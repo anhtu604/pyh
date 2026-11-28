@@ -154,6 +154,10 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .sum-i.run i{background:var(--st-run)} .sum-i.doctor i{background:var(--st-doctor)} .sum-i.paused i{background:var(--st-paused)} .sum-i.error i{background:var(--st-error)}
 .sum-i.doctor.has{border-color:color-mix(in srgb,var(--brand-yellow) 60%,transparent)}
 .sum-i.error.has{border-color:color-mix(in srgb,var(--st-error) 55%,transparent)}
+.dev-tickets-line{display:inline-flex;align-items:center;gap:8px;width:fit-content;min-height:30px;padding:4px 12px;border-radius:999px;font-size:var(--fs-sm);color:var(--muted);background:color-mix(in srgb,var(--st-paused) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--st-paused) 38%,transparent)}
+.dev-tickets-line[hidden]{display:none}
+.dev-tickets-line i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--st-paused);flex-shrink:0}
+.dev-tickets-line b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
 .todo-list{padding:4px 18px}
 .todo-list.has-items{border-color:color-mix(in srgb,var(--brand-yellow) 55%,transparent);background:color-mix(in srgb,var(--brand-yellow) 6%,var(--panel))}
 .todo-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px 14px;align-items:center;min-height:60px;padding:12px 0;border-top:1px solid var(--line)}
@@ -190,6 +194,12 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .prow:hover{border-color:var(--line-strong)}
 .prow.gate,.prow.st-doctor{border-color:color-mix(in srgb,var(--brand-yellow) 55%,transparent)}
 .prow.blocked{border-color:color-mix(in srgb,var(--st-error) 50%,transparent)}
+.prow.awaiting-dev{grid-template-columns:minmax(0,1fr) 236px;grid-template-areas:"head prog" "main prog";cursor:default;border-color:color-mix(in srgb,var(--st-paused) 42%,transparent)}
+.prow.awaiting-dev:hover{border-color:color-mix(in srgb,var(--st-paused) 55%,transparent)}
+.prow-title-static{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere;color:var(--text)}
+.prow-dev-note{display:grid;gap:3px;margin-top:5px;min-width:0}
+.prow-dev-summary{font-size:var(--fs-sm);line-height:1.45;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow-dev-date{font-size:var(--fs-xs);color:var(--faint);font-variant-numeric:tabular-nums}
 .prow-head{grid-area:head;display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
 .prow-code{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--text);letter-spacing:.02em;padding:2px 8px;border-radius:6px;background:color-mix(in srgb,var(--text) 8%,transparent)}
 .prow-main{grid-area:main;min-width:0}
@@ -241,6 +251,7 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .pmenu-pop .btn{justify-content:flex-start;width:100%}
 @media (max-width:860px){
   .prow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head act" "main main" "prog prog";row-gap:8px}
+  .prow.awaiting-dev{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "main" "prog"}
   .prow-prog{display:grid;gap:5px}
 }
 @media (max-width:520px){
@@ -295,6 +306,7 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .chip.done{background:color-mix(in srgb,var(--st-done) 15%,transparent);color:var(--st-done);border:1px solid color-mix(in srgb,var(--st-done) 42%,transparent)}
 .chip.bad{background:color-mix(in srgb,var(--st-error) 15%,transparent);color:var(--st-error);border-color:color-mix(in srgb,var(--st-error) 45%,transparent)}
 .chip.paused{background:color-mix(in srgb,var(--st-paused) 13%,transparent);color:var(--st-paused);border-color:color-mix(in srgb,var(--st-paused) 40%,transparent)}
+.chip.awaiting-dev{background:color-mix(in srgb,var(--st-paused) 14%,transparent);color:var(--st-paused);border-color:color-mix(in srgb,var(--st-paused) 44%,transparent)}
 .chip.work{background:color-mix(in srgb,var(--st-run) 15%,transparent);color:var(--st-run);border-color:color-mix(in srgb,var(--st-run) 42%,transparent)}
 .chip.pending{background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--muted);border-color:var(--line-strong)}
 
@@ -715,6 +727,24 @@ pre.md{white-space:pre-wrap;word-break:break-word;font-family:'Be Vietnam Pro',s
 .err-box.show{display:block}
 .draft-note{display:none;margin:4px 0 10px;padding:8px 11px;border-radius:10px;font-size:13px;background:hsl(38 96% 60% / .1);border:1px solid hsl(38 96% 60% / .35)}
 .draft-note.show{display:block}
+.loc-picker{margin:10px 0 12px;padding:12px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line-strong);display:grid;gap:8px}
+.loc-picker[hidden]{display:none}
+.loc-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.loc-picker-title{font-size:13.5px;font-weight:700;color:var(--text)}
+.loc-count{font-size:var(--fs-xs);font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.loc-count.has{color:var(--teal)}
+.loc-filter{min-height:36px;font-size:13.5px;padding:6px 10px}
+.loc-list{max-height:210px;overflow-y:auto;display:grid;gap:5px;padding-right:2px}
+.loc-group-label{font-size:12px;font-weight:700;color:var(--faint);margin:4px 0 2px}
+.loc-item{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--panel);cursor:pointer;transition:border-color .16s var(--ease),background .16s var(--ease)}
+.loc-item[hidden]{display:none}
+.loc-item:hover{border-color:var(--line-strong);background:color-mix(in srgb,var(--text) 5%,var(--panel))}
+.loc-item:has(input:checked){border-color:color-mix(in srgb,var(--teal) 65%,transparent);background:color-mix(in srgb,var(--teal) 10%,var(--panel))}
+.loc-item input[type=checkbox]{margin-top:3px;width:16px;height:16px;accent-color:var(--teal);flex-shrink:0}
+.loc-id{font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:700;color:var(--teal);padding:1px 7px;border-radius:6px;background:color-mix(in srgb,var(--teal) 14%,transparent);flex-shrink:0}
+.loc-excerpt{font-size:13.5px;line-height:1.45;color:var(--text);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.loc-hint{font-size:var(--fs-xs);color:var(--amber);font-weight:600}
+.loc-hint[hidden]{display:none}
 .ops-form{display:grid;gap:12px;margin-top:14px}.ops-form[hidden]{display:none}
 .ops-form label,.ops-filters label{display:grid;gap:5px;font-size:13.5px;font-weight:600;color:var(--muted)}
 .ops-form label:has(input[type=checkbox]){display:flex;align-items:center}
@@ -1113,6 +1143,7 @@ body.has-alert-bar .view{top:48px}
   <div class="home-head" data-home-view="home">
     <h2 class="home-title">Tổng quan xưởng</h2>
     <p class="home-summary" id="tiles" role="status" aria-label="Tóm tắt xưởng"></p>
+    <p class="dev-tickets-line" id="dev-tickets-line" role="status" hidden></p>
   </div>
 
   <!-- 2. Việc của bác sĩ -->
@@ -1491,9 +1522,19 @@ body.has-alert-bar .view{top:48px}
       <input class="inp" id="dlg-note" maxlength="2000">
     </div>
     <div id="dlg-reject" hidden>
+      <div class="loc-picker" id="dlg-loc-picker" hidden>
+        <div class="loc-picker-head">
+          <span class="loc-picker-title">Chọn vị trí cần sửa (bắt buộc ít nhất 1 dòng hoặc cảnh)</span>
+          <span class="loc-count" id="dlg-loc-count">Đã chọn: 0</span>
+        </div>
+        <input type="search" class="inp loc-filter" id="dlg-loc-filter" placeholder="Tìm nhanh theo ID hoặc trích đoạn…" hidden>
+        <div class="loc-list" id="dlg-loc-list" role="group" aria-label="Danh sách dòng và cảnh cần sửa"></div>
+        <div class="loc-hint" id="dlg-loc-hint" hidden>Chọn ít nhất 1 dòng hoặc cảnh để bật nút gửi.</div>
+      </div>
       <label class="f" for="dlg-reason">Lý do từ chối — agent sẽ sửa đúng theo đoạn này</label>
       <div class="draft-note" id="dlg-draft"></div>
       <textarea class="inp" id="dlg-reason" maxlength="6000" placeholder="Ví dụ: M11 đổi nguồn sang NIAMS kèm câu trích; cắt đuôi giải thích ở N07, N09…"></textarea>
+      <div class="err-box" id="dlg-reject-err" role="alert"></div>
       <label class="f" for="dlg-resume">Nơi làm lại</label>
       <select class="inp" id="dlg-resume"></select>
     </div>
@@ -1882,10 +1923,61 @@ function formatRetryHHMM(iso){
 function isXuongRunning(){
   return Boolean(state?.xuong?.running || state?.factory?.running);
 }
+let devTicketsData = null;
+function getAwaitingDev(p, ovp = {}){
+  const raw = (p && p.awaiting_dev && typeof p.awaiting_dev === 'object')
+    ? p.awaiting_dev
+    : ((ovp && ovp.awaiting_dev && typeof ovp.awaiting_dev === 'object') ? ovp.awaiting_dev : null);
+  if(!raw) return null;
+  return {
+    summary: String(raw.summary || '').trim() || 'Đội kỹ thuật đang kiểm tra và xử lý.',
+    opened_at: raw.opened_at ? String(raw.opened_at) : '',
+  };
+}
+function formatDevDate(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  if(Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+function renderDevTicketsSummary(){
+  const el = $('dev-tickets-line');
+  if(!el) return;
+  const count = Number(devTicketsData && devTicketsData.count);
+  if(!Number.isFinite(count) || count <= 0){
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  el.innerHTML = `<i></i><span>Phiếu kỹ thuật đang mở: <b>${Math.floor(count)}</b></span>`;
+  el.hidden = false;
+}
+async function loadDevTickets(){
+  try{
+    const r = await fetch('/api/dev-tickets', {cache:'no-store'});
+    if(!r.ok){
+      devTicketsData = null;
+      renderDevTicketsSummary();
+      return;
+    }
+    const parsed = await r.json().catch(()=>null);
+    if(parsed && typeof parsed === 'object' && typeof parsed.count === 'number'){
+      devTicketsData = parsed;
+    }else{
+      devTicketsData = null;
+    }
+  }catch(e){
+    devTicketsData = null;
+  }
+  renderDevTicketsSummary();
+}
 function activeProcessingInfo(p, ovp = {}){
   const isPaused = Boolean(ovp.paused ?? p.paused);
   const done = ['packaged','published_manual','video_approved'].includes(p.state);
-  if(!p || p.gate || p.doctor_question || isPaused || done){
+  if(!p || p.gate || p.doctor_question || getAwaitingDev(p, ovp) || isPaused || done){
     return {active:false, isRunning:false, chipText:'', statusText:'', detailText:''};
   }
   const isRunning = Boolean(p.is_running || ovp.is_running);
@@ -1915,6 +2007,7 @@ function activeProcessingInfo(p, ovp = {}){
 function chipClass(p){
   if(p.gate) return 'gate';
   if(p.doctor_question) return 'question';
+  if(getAwaitingDev(p)) return 'awaiting-dev';
   if(p.paused) return 'paused';
   if(p.active_processing) return 'work';
   if(p.blocked || p.state==='blocked') return 'bad';
@@ -1938,7 +2031,7 @@ function renderOverview(ov){
   projs.forEach(p => { projMap[p.slug] = p; });
   const xuongOn = isXuongRunning();
   const questionCount = projs.filter(p => p.doctor_question && !p.gate).length;
-  const attention = projs.filter(p => p.blocked && !p.gate && !p.doctor_question && !activeProcessingInfo(p).active).length;
+  const attention = projs.filter(p => p.blocked && !p.gate && !p.doctor_question && !getAwaitingDev(p) && !activeProcessingInfo(p).active).length;
   const total = projs.length;
   const sumPill = (cls, n, lbl, has=false) =>
     `<span class="sum-i ${cls}${has?' has':''}"><i></i><b>${n}</b><span> ${lbl}</span></span>`;
@@ -1957,7 +2050,7 @@ function renderOverview(ov){
   const gateOnly = projs.filter(p => p.gate && !seen.has(p.slug));
   const escOnly = projs.filter(p => !p.gate && !seen.has(p.slug) && p.doctor_question && p.doctor_question.kind === 'escalation');
   const unhandledBlocked = !xuongOn
-    ? projs.filter(p => p.blocked && !p.gate && !p.doctor_question && !p.paused && !['packaged','published_manual','video_approved'].includes(p.state))
+    ? projs.filter(p => p.blocked && !p.gate && !p.doctor_question && !getAwaitingDev(p) && !p.paused && !['packaged','published_manual','video_approved'].includes(p.state))
     : [];
   const rows = [
     ...decs.map(d => {
@@ -2713,8 +2806,17 @@ function formatHhmmFromIso(iso){
   return `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
 }
 function resolveProjectProgress(p, ovp, stages){
+  const devInfo = getAwaitingDev(p, ovp);
   const raw = (ovp && ovp.progress) || (p && p.progress) || null;
   if(raw && typeof raw === 'object' && typeof raw.percent === 'number'){
+    if(devInfo){
+      return {
+        ...raw,
+        status: 'paused',
+        label: 'Chờ sửa kỹ thuật',
+        detail: '',
+      };
+    }
     return raw;
   }
   const src = p || ovp || {};
@@ -2723,6 +2825,20 @@ function resolveProjectProgress(p, ovp, stages){
   const stageIdx = Math.min(Math.max(src.stage ?? src.stage_index ?? 0, 0), 6);
   const stageName = (stages && stages[stageIdx]) || 'Chủ đề';
   const pct = done ? 100 : (FALLBACK_STATE_PCT[st] ?? Math.round((stageIdx / 6) * 100));
+  if(devInfo){
+    return {
+      percent: Math.max(0, Math.min(100, Math.round(pct))),
+      stage_index: stageIdx,
+      stage_name: stageName,
+      status: 'paused',
+      label: 'Chờ sửa kỹ thuật',
+      detail: '',
+      sub_percent: null,
+      sub_label: '',
+      updated_hhmm: formatHhmmFromIso(ovp?.updated_at || src.updated_at || ''),
+      updated_at: ovp?.updated_at || src.updated_at || '',
+    };
+  }
   const isGate = Boolean(src.gate);
   const isQuestion = Boolean(src.doctor_question) && !isGate;
   const isError = Boolean(src.blocked) && !isGate && !done;
@@ -2795,16 +2911,38 @@ function renderProjects(d){
     const ovp = ovMap[p.slug] || {};
     const ap = activeProcessingInfo(p, ovp);
     if(p.gate || p.doctor_question) return 0;
+    if(getAwaitingDev(p, ovp)) return 3;
     if(p.blocked && !ap.active) return 1;
     if(Boolean(ovp.paused ?? p.paused)) return 3;
     return 2;
   };
   box.innerHTML=[...d.projects].sort((a,b)=>order(a)-order(b)).map(p=>{
     const ovp = ovMap[p.slug] || {};
+    const devInfo = getAwaitingDev(p, ovp);
     const isPaused = Boolean(ovp.paused ?? p.paused);
     const ap = activeProcessingInfo(p, ovp);
-    const cls=chipClass({...p, paused: isPaused, active_processing: ap.active});
+    const cls=chipClass({...p, awaiting_dev: devInfo, paused: isPaused, active_processing: ap.active});
     const done=['packaged','published_manual'].includes(p.state);
+    const prog = resolveProjectProgress(p, ovp, stages);
+    if(devInfo){
+      const openedDate = formatDevDate(devInfo.opened_at);
+      return `<article class="glass prow awaiting-dev" data-row-slug="${esc(p.slug)}">
+        <div class="prow-head">
+          ${p.code ? `<span class="prow-code">${esc(p.code)}</span>` : ''}
+          <span class="chip st awaiting-dev" title="Chờ sửa kỹ thuật">Chờ sửa kỹ thuật</span>
+        </div>
+        <div class="prow-main">
+          <div class="prow-title-static" title="${esc(p.title)}">${esc(p.title)}</div>
+          <div class="prow-dev-note">
+            <span class="prow-dev-summary" title="${esc(devInfo.summary)}">${esc(devInfo.summary)}</span>
+            ${openedDate ? `<span class="prow-dev-date">Mở ngày ${esc(openedDate)}</span>` : ''}
+          </div>
+        </div>
+        <div class="prow-prog">
+          ${renderProjectProgressHtml(prog)}
+        </div>
+      </article>`;
+    }
     const hv = handlerView(p, ovp);
     const q=encodeURIComponent(p.slug);
     const detailBtn = `<button type="button" class="btn" data-product="${esc(p.slug)}">Xem chi tiết</button>`;
@@ -2827,7 +2965,6 @@ function renderProjects(d){
     more.push(`<button type="button" class="btn ghost" data-chat-project="${esc(p.slug)}" data-revision="${esc(p.revision)}">💬 Nhắn điều phối</button>`);
     more.push(`<button type="button" class="btn ghost" data-act="/api/project/${q}/folder">Mở thư mục</button>`);
     more.push(`<button type="button" class="btn danger" data-delete-project="${esc(p.slug)}">Xoá dự án</button>`);
-    const prog = resolveProjectProgress(p, ovp, stages);
     const chipText = cls==='question' ? 'Chờ ý kiến bác sĩ'
       : (cls==='gate' ? (p.gate==='medical' ? 'Chờ bác sĩ · Duyệt y khoa' : (p.gate==='video' ? 'Chờ bác sĩ · Duyệt video' : 'Chờ bác sĩ'))
       : (cls==='bad' ? 'Lỗi cần xử lý'
@@ -2868,6 +3005,7 @@ function renderProjects(d){
   box.querySelectorAll('[data-chat-project]').forEach(b=>b.onclick=()=>openChatForProject(b.dataset.chatProject, b.dataset.revision, 'overview'));
   box.querySelectorAll('[data-delete-project]').forEach(b=>b.onclick=()=>openDeleteModal(b.dataset.deleteProject));
   box.querySelectorAll('.prow').forEach(row=>row.onclick=ev=>{
+    if(row.classList.contains('awaiting-dev')) return;
     if(ev.target.closest('button,summary,details,a,input')) return;
     openProduct(row.dataset.rowSlug);
   });
@@ -3165,6 +3303,12 @@ async function refresh(opts = {}){
       $('offline').classList.remove('show');
       companyData = compData;
       state = d;
+      if(pollPayload && pollPayload.dev_tickets && typeof pollPayload.dev_tickets.count === 'number'){
+        devTicketsData = pollPayload.dev_tickets;
+        renderDevTicketsSummary();
+      }else{
+        loadDevTickets().catch(()=>{});
+      }
       if(ov) renderOverview(ov);
       if(actData) renderActivityFeed(actData);
       render(d);
@@ -3368,6 +3512,90 @@ async function gotoScriptLine(where){
   if(body) body.scrollIntoView({behavior:'smooth', block:'start'});
 }
 
+function normalizeLocationItems(list){
+  if(!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  list.forEach(item => {
+    if(!item) return;
+    const id = typeof item === 'string' ? item.trim() : String(item.id || '').trim();
+    if(!id || seen.has(id)) return;
+    seen.add(id);
+    const excerpt = typeof item === 'string' ? '' : String(item.excerpt || '').trim();
+    out.push({id, excerpt});
+  });
+  return out;
+}
+function extractGateLocations(slug, bundle = null){
+  const b = bundle || (pv && pv.slug === slug ? pv : null);
+  const p = state && Array.isArray(state.projects) ? state.projects.find(x => x.slug === slug) : null;
+  const ovp = overviewData && Array.isArray(overviewData.projects) ? overviewData.projects.find(x => x.slug === slug) : null;
+  const sources = [b, b && b.card, p, p && p.card, ovp, ovp && ovp.card].filter(Boolean);
+  let lineIds = [], sceneIds = [];
+  for(const src of sources){
+    if(!lineIds.length && Array.isArray(src.line_ids)) lineIds = normalizeLocationItems(src.line_ids);
+    if(!sceneIds.length && Array.isArray(src.scene_ids)) sceneIds = normalizeLocationItems(src.scene_ids);
+  }
+  return {
+    line_ids: lineIds,
+    scene_ids: sceneIds,
+    hasAny: lineIds.length > 0 || sceneIds.length > 0,
+  };
+}
+function renderLocationPickerList(listEl, filterEl, locs, onChange){
+  if(!listEl) return;
+  const groups = [];
+  if(locs.line_ids.length) groups.push({kind:'line', title:'Dòng kịch bản', items:locs.line_ids});
+  if(locs.scene_ids.length) groups.push({kind:'scene', title:'Cảnh', items:locs.scene_ids});
+  const total = locs.line_ids.length + locs.scene_ids.length;
+  const showGroupHeaders = groups.length > 1;
+  listEl.innerHTML = groups.map(g => `
+    ${showGroupHeaders ? `<div class="loc-group-label" data-loc-group="${g.kind}">${esc(g.title)}</div>` : ''}
+    ${g.items.map(it => `
+      <label class="loc-item" data-loc-search="${esc((it.id + ' ' + it.excerpt).toLowerCase())}">
+        <input type="checkbox" value="${esc(it.id)}" data-loc-kind="${g.kind}">
+        <span class="loc-id">${esc(it.id)}</span>
+        <span class="loc-excerpt">${esc(it.excerpt || 'Không có trích đoạn')}</span>
+      </label>
+    `).join('')}
+  `).join('');
+  listEl.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.onchange = () => onChange();
+  });
+  if(filterEl){
+    filterEl.value = '';
+    filterEl.hidden = total <= 8;
+    filterEl.oninput = () => {
+      const q = filterEl.value.trim().toLowerCase();
+      listEl.querySelectorAll('.loc-item').forEach(row => {
+        row.hidden = Boolean(q) && !(row.dataset.locSearch || '').includes(q);
+      });
+    };
+  }
+}
+function readSelectedLocations(listEl){
+  const line_ids = [], scene_ids = [], all = [];
+  if(!listEl) return {line_ids, scene_ids, all};
+  listEl.querySelectorAll('input[type=checkbox]:checked').forEach(cb => {
+    const id = cb.value;
+    all.push(id);
+    if(cb.dataset.locKind === 'scene') scene_ids.push(id);
+    else line_ids.push(id);
+  });
+  return {line_ids, scene_ids, all};
+}
+function attachLocationsToText(rawText, selectedIds){
+  const text = String(rawText || '').trim();
+  if(!selectedIds.length) return text;
+  const missing = selectedIds.filter(id => {
+    const escaped = String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?<![\\w])${escaped}(?![\\w])`);
+    return !re.test(text);
+  });
+  if(!missing.length) return text;
+  return text ? `${missing.join(', ')}: ${text}` : missing.join(', ');
+}
+
 function renderDecisionCardSlot(b){
   const slot = $('pv-card-slot');
   const card = b && b.card;
@@ -3463,6 +3691,7 @@ function renderDecisionCardSlot(b){
   const needRev = !(state && state.reviewer);
   const gateLabel = gate === 'video' ? 'Duyệt video' : 'Duyệt y khoa';
   const revLabel = b.revision || card.revision || '';
+  const locs = extractGateLocations(b.slug, b);
 
   slot.innerHTML = `
     <form class="dcard" id="dc-form" autocomplete="off">
@@ -3480,6 +3709,17 @@ function renderDecisionCardSlot(b){
       ${moreHtml}
       <label class="f" for="dc-other">Ý khác (tùy chọn — nếu nhập sẽ gửi sửa)</label>
       <textarea class="inp" id="dc-other" rows="2" maxlength="2000" autocomplete="off" placeholder="Để trống nếu duyệt theo khuyến nghị…"></textarea>
+      <div class="err-box" id="dc-other-err" role="alert"></div>
+      ${locs.hasAny ? `
+      <div class="loc-picker" id="dc-loc-picker" hidden>
+        <div class="loc-picker-head">
+          <span class="loc-picker-title">Vị trí cho phần Ý khác (bắt buộc chọn ít nhất 1 dòng hoặc cảnh)</span>
+          <span class="loc-count" id="dc-loc-count">Đã chọn: 0</span>
+        </div>
+        <input type="search" class="inp loc-filter" id="dc-loc-filter" placeholder="Tìm nhanh theo ID hoặc trích đoạn…" hidden>
+        <div class="loc-list" id="dc-loc-list" role="group" aria-label="Danh sách dòng và cảnh cho Ý khác"></div>
+        <div class="loc-hint" id="dc-loc-hint" hidden>Chọn ít nhất 1 dòng hoặc cảnh trước khi gửi Ý khác.</div>
+      </div>` : ''}
       ${needRev ? `<label class="f" for="dc-reviewer">Tên bác sĩ duyệt</label><input class="inp" id="dc-reviewer" maxlength="80" required>` : ''}
       <div class="dcard-foot">
         <div>
@@ -3512,9 +3752,35 @@ function renderDecisionCardSlot(b){
     const btn = $('dc-submit');
     btn.textContent = anyFix ? 'Gửi sửa theo lựa chọn' : 'Duyệt';
     btn.className = 'btn ' + (anyFix ? 'warn' : 'primary');
+    if(locs.hasAny){
+      const picker = $('dc-loc-picker');
+      const listEl = $('dc-loc-list');
+      const countEl = $('dc-loc-count');
+      const hintEl = $('dc-loc-hint');
+      const sel = readSelectedLocations(listEl);
+      if(picker) picker.hidden = !other && sel.all.length === 0;
+      if(countEl){
+        countEl.textContent = sel.all.length
+          ? `Đã chọn: ${sel.all.length} (${sel.all.slice(0, 4).join(', ')}${sel.all.length > 4 ? '…' : ''})`
+          : 'Đã chọn: 0';
+        countEl.classList.toggle('has', sel.all.length > 0);
+      }
+      const missingLoc = Boolean(other) && sel.all.length === 0;
+      if(hintEl) hintEl.hidden = !missingLoc;
+      btn.disabled = missingLoc;
+    }else{
+      btn.disabled = false;
+    }
   };
+  if(locs.hasAny){
+    renderLocationPickerList($('dc-loc-list'), $('dc-loc-filter'), locs, syncDcButton);
+  }
   form.querySelectorAll('input[type=radio]').forEach(r => r.onchange = syncDcButton);
-  $('dc-other').oninput = syncDcButton;
+  $('dc-other').oninput = () => {
+    const oe = $('dc-other-err');
+    if(oe){ oe.className = 'err-box'; oe.textContent = ''; }
+    syncDcButton();
+  };
   syncDcButton();
 
   form.onsubmit = async (e) => {
@@ -3524,10 +3790,30 @@ function renderDecisionCardSlot(b){
       const checked = form.querySelector(`input[name="dc-${CSS.escape(String(item.id))}"]:checked`);
       if(checked) choices[item.id] = checked.value;
     });
+    const otherRaw = $('dc-other').value;
+    const hasOther = Boolean(otherRaw.trim());
+    const err = $('dc-err');
+    const otherErr = $('dc-other-err');
+    err.className = 'err-box';
+    err.textContent = '';
+    if(otherErr){ otherErr.className = 'err-box'; otherErr.textContent = ''; }
+    let otherOut = otherRaw;
+    let payloadLocs = {};
+    if(hasOther && locs.hasAny){
+      const sel = readSelectedLocations($('dc-loc-list'));
+      if(sel.all.length === 0){
+        if(otherErr){
+          otherErr.textContent = 'Chọn ít nhất 1 dòng hoặc cảnh cho phần Ý khác trước khi gửi.';
+          otherErr.className = 'err-box show';
+        }
+        syncDcButton();
+        return;
+      }
+      otherOut = attachLocationsToText(otherRaw, sel.all);
+      payloadLocs = {line_ids: sel.line_ids, scene_ids: sel.scene_ids};
+    }
     const pin = $('dc-pin').value;
     $('dc-pin').value = '';
-    const err = $('dc-err');
-    err.className = 'err-box';
     const btn = $('dc-submit');
     btn.disabled = true;
     try{
@@ -3535,7 +3821,8 @@ function renderDecisionCardSlot(b){
         action: 'card',
         revision: b.revision || card.revision,
         choices,
-        other: $('dc-other').value,
+        other: otherOut,
+        ...payloadLocs,
         reviewer: $('dc-reviewer') ? $('dc-reviewer').value : '',
         pin,
       });
@@ -3543,11 +3830,16 @@ function renderDecisionCardSlot(b){
       toast(msg);
       await refresh();
     }catch(ex){
-      err.textContent = ex.message;
-      err.className = 'err-box show';
+      if(hasOther && otherErr){
+        otherErr.textContent = ex.message;
+        otherErr.className = 'err-box show';
+      }else{
+        err.textContent = ex.message;
+        err.className = 'err-box show';
+      }
       $('dc-pin').focus();
     }finally{
-      btn.disabled = false;
+      syncDcButton();
     }
   };
 }
@@ -5527,7 +5819,8 @@ let current=null; const seen=new Set();
 function openReview(slug){
   const p=state&&state.projects.find(x=>x.slug===slug); if(!p||!p.gate) return;
   if(!state.pin_set){toast('Chưa đặt PIN duyệt. Chạy một lần: healthvideo review set-pin',true);return}
-  current={slug:p.slug,revision:p.revision,gate:p.gate};
+  const locs = extractGateLocations(slug);
+  current={slug:p.slug,revision:p.revision,gate:p.gate,locs};
   const video=p.gate==='video';
   $('dlg-title').textContent=(video?'Duyệt video · ':'Duyệt y khoa · ')+p.title;
   $('dlg-meta').textContent=`${p.slug} · revision ${p.revision}`;
@@ -5539,7 +5832,21 @@ function openReview(slug){
   $('dlg-resume').innerHTML=(state.resume_options[p.gate]||[]).map((l,i)=>`<option value="${i+1}">${i+1}. ${esc(l)}</option>`).join('');
   $('dlg-reviewer-box').hidden=!!state.reviewer;
   ['dlg-note','dlg-reason','dlg-pin'].forEach(id=>$(id).value='');
-  $('dlg-err').className='err-box';
+  $('dlg-err').className='err-box'; $('dlg-err').textContent='';
+  const rejErr=$('dlg-reject-err'); if(rejErr){rejErr.className='err-box'; rejErr.textContent='';}
+  const locPicker=$('dlg-loc-picker');
+  if(locPicker){
+    if(locs.hasAny){
+      locPicker.hidden=false;
+      renderLocationPickerList($('dlg-loc-list'), $('dlg-loc-filter'), locs, () => {
+        if(rejErr){rejErr.className='err-box'; rejErr.textContent='';}
+        syncChoice();
+      });
+    }else{
+      locPicker.hidden=true;
+      if($('dlg-loc-list')) $('dlg-loc-list').innerHTML='';
+    }
+  }
   const nDraft=pv&&pv.slug===p.slug?pv.draft.length:(p.comments||0);
   $('dlg-draft').textContent=nDraft?`${nDraft} góp ý theo dòng sẽ được gửi kèm; có thể để trống ô dưới hoặc thêm ý chung.`:'';
   $('dlg-draft').classList.toggle('show',nDraft>0);
@@ -5558,8 +5865,26 @@ function syncChoice(){
   $('dlg-reject').hidden=!rej; $('dlg-approve').hidden=rej;
   const s=$('dlg-submit'); s.className='btn '+(rej?'rose':'primary');
   s.textContent=rej?'Gửi yêu cầu sửa':'Xác nhận duyệt';
+  const hasLocs=Boolean(current&&current.locs&&current.locs.hasAny);
+  if(hasLocs){
+    const sel=readSelectedLocations($('dlg-loc-list'));
+    const cnt=$('dlg-loc-count');
+    if(cnt){
+      cnt.textContent=sel.all.length
+        ?`Đã chọn: ${sel.all.length} (${sel.all.slice(0,4).join(', ')}${sel.all.length>4?'…':''})`
+        :'Đã chọn: 0';
+      cnt.classList.toggle('has',sel.all.length>0);
+    }
+    const locked=rej&&sel.all.length===0;
+    const hint=$('dlg-loc-hint');
+    if(hint) hint.hidden=!locked;
+    s.disabled=locked;
+  }else{
+    s.disabled=false;
+  }
 }
 function closeReview(){$('dlg').classList.remove('show');$('dlg-pin').value='';current=null}
+$('dlg-reason').oninput=()=>{const re=$('dlg-reject-err'); if(re){re.className='err-box'; re.textContent='';}};
 $('dlg-open').onclick=async()=>{
   if(!current) return;
   try{toast(await post(`/api/project/${encodeURIComponent(current.slug)}/packet`));seen.add(current.slug+'@'+current.revision);markSeen()}
@@ -5578,16 +5903,42 @@ document.addEventListener('keydown',e=>{
 });
 $('dlg-form').onsubmit=async(e)=>{
   e.preventDefault(); if(!current) return;
-  const act=choice(), err=$('dlg-err');
+  const act=choice(), err=$('dlg-err'), rejErr=$('dlg-reject-err');
+  err.className='err-box'; err.textContent='';
+  if(rejErr){rejErr.className='err-box'; rejErr.textContent='';}
   if(act!=='reject'&&!seen.has(current.slug+'@'+current.revision)&&!confirm('Bác sĩ chưa mở gói duyệt của revision này trong app. Vẫn duyệt?')) return;
-  const body={action:act,revision:current.revision,note:$('dlg-note').value,reason:$('dlg-reason').value,
+  let reasonOut=$('dlg-reason').value;
+  let payloadLocs={};
+  if(act==='reject'&&current.locs&&current.locs.hasAny){
+    const sel=readSelectedLocations($('dlg-loc-list'));
+    if(sel.all.length===0){
+      if(rejErr){
+        rejErr.textContent='Chọn ít nhất 1 dòng hoặc cảnh trước khi gửi yêu cầu sửa.';
+        rejErr.className='err-box show';
+      }
+      syncChoice();
+      return;
+    }
+    reasonOut=attachLocationsToText(reasonOut, sel.all);
+    payloadLocs={line_ids:sel.line_ids, scene_ids:sel.scene_ids};
+  }
+  const body={action:act,revision:current.revision,note:$('dlg-note').value,reason:reasonOut,...payloadLocs,
     resume:Number($('dlg-resume').value||1),reviewer:$('dlg-reviewer').value,pin:$('dlg-pin').value};
   $('dlg-pin').value=''; const btn=$('dlg-submit'); btn.disabled=true;
   try{
     const msg=await post(`/api/project/${encodeURIComponent(current.slug)}/decide`,body);
     closeReview(); if(isOpen('pv')) closeProduct(); toast(msg); await refresh();
-  }catch(ex){err.textContent=ex.message;err.className='err-box show';$('dlg-pin').focus()}
-  finally{btn.disabled=false}
+  }catch(ex){
+    if(act==='reject'&&rejErr){
+      rejErr.textContent=ex.message;
+      rejErr.className='err-box show';
+    }else{
+      err.textContent=ex.message;
+      err.className='err-box show';
+    }
+    $('dlg-pin').focus();
+  }
+  finally{syncChoice()}
 };
 $('btn-start').onclick=()=>act('/api/factory/start');
 $('btn-stop').onclick=()=>act('/api/factory/stop', state&&state.agents.length?'Agent đang làm việc. Dừng xưởng bây giờ sẽ cắt ngang bước hiện tại. Vẫn dừng?':'Dừng xưởng nền?');
