@@ -16,6 +16,7 @@ import {
 import {FONT_FAMILY} from '../fonts';
 import type {Box} from '../layout';
 import type {ResolvedR5Shot} from '../types';
+import {checkLiverLeakClock} from '../validation/componentRules';
 
 export type LeakPhase = 'intact' | 'membrane_change' | 'blood_leak';
 export type LeakCompartment = 'intracellular' | 'membrane' | 'bloodstream' | 'vial';
@@ -164,46 +165,11 @@ export const resolveLeakClock = (
   stageActions?: R5LeakStageActions,
 ): ResolvedLeakClock => {
   const {actions} = shot;
-  if (actions.length < 3) {
-    throw new Error(
-      `R5LiverLeakSignature (${shot.id}) requires at least 3 resolved actions, got ${actions.length}`,
-    );
+  const checked = checkLiverLeakClock('', shot, stageActions);
+  if (checked.issues.length > 0 || !checked.stages) {
+    throw new Error(checked.issues[0].message);
   }
-
-  let intactAction: ResolvedLeakAction;
-  let membraneAction: ResolvedLeakAction;
-  let leakAction: ResolvedLeakAction;
-
-  if (stageActions) {
-    const indices = [stageActions.intact, stageActions.membraneChange, stageActions.bloodLeak];
-    for (const idx of indices) {
-      if (!Number.isInteger(idx) || idx < 0 || idx >= actions.length) {
-        throw new Error(
-          `R5LiverLeakSignature (${shot.id}) stageActions index ${idx} is out of range [0..${actions.length - 1}]`,
-        );
-      }
-    }
-    if (new Set(indices).size !== 3) {
-      throw new Error(
-        `R5LiverLeakSignature (${shot.id}) stageActions indices must be distinct`,
-      );
-    }
-    intactAction = actions[stageActions.intact];
-    membraneAction = actions[stageActions.membraneChange];
-    leakAction = actions[stageActions.bloodLeak];
-  } else {
-    const sorted = [...actions].sort((a, b) => a.start_frame - b.start_frame);
-    [intactAction, membraneAction, leakAction] = sorted;
-  }
-
-  if (
-    !(intactAction.start_frame < membraneAction.start_frame &&
-      membraneAction.start_frame < leakAction.start_frame)
-  ) {
-    throw new Error(
-      `R5LiverLeakSignature (${shot.id}) stage actions must have strictly increasing start_frame (${intactAction.start_frame}, ${membraneAction.start_frame}, ${leakAction.start_frame})`,
-    );
-  }
+  const {intactAction, membraneAction, leakAction} = checked.stages;
 
   const intactProgress = actionProgress(intactAction, frame);
   const membraneChangeProgress = actionProgress(membraneAction, frame);

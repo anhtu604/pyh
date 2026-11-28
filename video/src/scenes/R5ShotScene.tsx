@@ -24,17 +24,20 @@ import {ZoomChain, type ZoomAnchor, type ZoomLandmark} from '../components/r5/Zo
 import {useLayout, type FrameLayout} from '../layout';
 import {
   R5LiverLeakSignature,
-  resolveLeakClock,
   type R5LeakStageActions,
 } from '../medanim/R5LiverLeakSignature';
 import type {SceneTransitionProps} from '../motion/sceneEnvelope';
 import {
   R5_COMPONENT_IDS,
-  R5RevisionAssetSchema,
   type R5Contract,
   type ResolvedR5Shot,
   type Scene,
 } from '../types';
+import {
+  checkShot,
+  extractShotTiers,
+  resolveAndCheckShotAssets,
+} from '../validation/componentRules';
 
 export type R5ComponentId = (typeof R5_COMPONENT_IDS)[number];
 
@@ -57,57 +60,42 @@ const failShot = (sceneId: string, shotId: string, reason: string): never => {
   throw new Error(`R5ShotScene (${sceneId}/${shotId}): ${reason}`);
 };
 
+const assertShotValid = (
+  scene: Scene,
+  shot: ResolvedR5Shot,
+  allShots: readonly ResolvedR5Shot[],
+  assets: readonly R5RevisionAsset[],
+  stageActions?: R5LeakStageActions,
+): void => {
+  const issues = checkShot(shot, {
+    sceneId: scene.id,
+    allShots,
+    r5Assets: assets,
+    sceneVisualAssets: scene.visual_assets,
+    textWindows: shot.text_windows,
+    stageActions,
+  });
+  if (issues.length > 0) {
+    failShot(scene.id, shot.id, issues[0].message);
+  }
+};
+
 const resolveShotAssets = (
   sceneId: string,
   shot: ResolvedR5Shot,
   provided?: readonly R5RevisionAsset[],
 ): R5RevisionAsset[] => {
-  const byPath = new Map((provided ?? []).map((a) => [a.path, a]));
-  const paths = shot.asset_paths.length ? shot.asset_paths
-    : shot.component === 'CreditCard' ? [...byPath.keys()] : [];
-  return paths.map((path) => {
-    const asset = byPath.get(path);
-    if (!asset) return failShot(sceneId, shot.id, `asset ${path}: missing metadata`);
-    if (!asset.license?.trim()) return failShot(sceneId, shot.id, `asset ${path}: missing license`);
-    const parsed = R5RevisionAssetSchema.safeParse(asset);
-    if (!parsed.success) return failShot(sceneId, shot.id, `asset ${path}: invalid metadata/license`);
-    return {...parsed.data, name: parsed.data.title};
-  });
+  const {assets, issues} = resolveAndCheckShotAssets(sceneId, shot, provided);
+  if (issues.length > 0) {
+    return failShot(sceneId, shot.id, issues[0].message);
+  }
+  return assets;
 };
 
 const extractTiers = (
   shot: ResolvedR5Shot,
   allShots: readonly ResolvedR5Shot[],
-): ScaleTier[] => {
-  const barWindows = shot.text_windows.filter((w) => w.kind === 'scale_bar');
-  if (barWindows.length > 0) {
-    const parsed: ScaleTier[] = [];
-    const seen = new Set<string>();
-    for (const win of barWindows) {
-      const parts = win.text
-        .split(/\s*(?:→|->)\s*/)
-        .map((p) => p.trim())
-        .filter(Boolean);
-      for (const part of parts) {
-        if (!seen.has(part)) {
-          seen.add(part);
-          parsed.push({id: part, label: part});
-        }
-      }
-    }
-    if (parsed.length > 0) return parsed;
-  }
-
-  const seen = new Set<string>();
-  const tiers: ScaleTier[] = [];
-  for (const s of allShots) {
-    if (s.tier && !seen.has(s.tier)) {
-      seen.add(s.tier);
-      tiers.push({id: s.tier, label: s.tier});
-    }
-  }
-  return tiers;
-};
+): ScaleTier[] => extractShotTiers(shot, allShots);
 
 const resolveMascotForShot = (
   scene: Scene,
@@ -125,20 +113,11 @@ const resolveMascotForShot = (
   };
 };
 
-const parseLabRows = (scene: Scene, shot: ResolvedR5Shot): VnLabRow[] => {
+const parseLabRows = (shot: ResolvedR5Shot): VnLabRow[] => {
   const windows = shot.text_windows.filter((w) => w.kind === 'lab_sheet' || w.kind === 'table');
-  if (windows.length === 0) {
-    failShot(scene.id, shot.id, 'VnLabSheet requires at least one lab_sheet or table text_window');
-  }
   return windows.map((win, idx) => {
-    if (win.text.includes('\t')) {
-      failShot(scene.id, shot.id, 'VnLabSheet forbids tab-delimited text');
-    }
     const parts = win.text.split('|').map((part) => part.trim());
     const analyte = parts[0] || '';
-    if (!analyte) {
-      failShot(scene.id, shot.id, `VnLabSheet row ${idx} is missing analyte label`);
-    }
     const rawFlag = parts[4];
     const flag: 'H' | 'L' | null = rawFlag === 'H' || rawFlag === 'L' ? rawFlag : null;
     return {
@@ -164,10 +143,8 @@ const DEFAULT_ILLUSTRATIVE_CURVE: readonly DistributionPoint[] = [
 ];
 
 const renderScaleChain: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+  assertShotValid(scene, shot, allShots, assets);
   const tiers = extractTiers(shot, allShots);
-  if (tiers.length === 0) {
-    failShot(scene.id, shot.id, 'ScaleChain requires a non-null tier or scale_bar text_window');
-  }
   return (
     <ScaleChain
       shot={shot}
@@ -190,13 +167,8 @@ const renderZoomChain: R5ShotRenderer = ({
   assets,
   frame,
 }) => {
-  const tier = shot.tier;
-  if (!tier) {
-    return failShot(scene.id, shot.id, 'ZoomChain requires shot.tier');
-  }
-  if (shot.asset_paths.length === 0) {
-    return failShot(scene.id, shot.id, 'ZoomChain requires at least one licensed asset_path');
-  }
+  assertShotValid(scene, shot, allShots, assets);
+  const tier = shot.tier!;
   const labelWindows = shot.text_windows.filter((w) => w.kind === 'label');
   const landmarks: ZoomLandmark[] =
     labelWindows.length > 0
@@ -214,14 +186,6 @@ const renderZoomChain: R5ShotRenderer = ({
           y: Math.min(0.78, 0.36 + idx * 0.2),
           claimIds: [],
         }));
-
-  if (landmarks.length === 0) {
-    return failShot(
-      scene.id,
-      shot.id,
-      'ZoomChain requires at least one label text_window or action positioning landmark',
-    );
-  }
 
   const fromTierId = previousShot?.tier ?? tier;
   const toTierId = nextShot?.tier ?? tier;
@@ -252,13 +216,11 @@ const renderZoomChain: R5ShotRenderer = ({
   );
 };
 
-const renderTakeawayCard: R5ShotRenderer = ({scene, shot, layout, assets, frame}) => {
+const renderTakeawayCard: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+  assertShotValid(scene, shot, allShots, assets);
   const candidates = shot.text_windows.filter(
     (w) => w.kind === 'takeaway' || w.kind === 'question',
   );
-  if (candidates.length === 0) {
-    failShot(scene.id, shot.id, 'TakeawayCard requires a takeaway or question text_window');
-  }
   const active =
     candidates.find((w) => frame >= w.start_frame && frame < w.end_frame) ?? candidates[0];
   const mascot = resolveMascotForShot(scene, shot, assets);
@@ -277,8 +239,9 @@ const renderTakeawayCard: R5ShotRenderer = ({scene, shot, layout, assets, frame}
   );
 };
 
-const renderVnLabSheet: R5ShotRenderer = ({scene, shot, layout, assets, frame}) => {
-  const rows = parseLabRows(scene, shot);
+const renderVnLabSheet: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+  assertShotValid(scene, shot, allShots, assets);
+  const rows = parseLabRows(shot);
   return (
     <VnLabSheet
       shot={shot}
@@ -291,11 +254,9 @@ const renderVnLabSheet: R5ShotRenderer = ({scene, shot, layout, assets, frame}) 
   );
 };
 
-const renderReferenceDistribution: R5ShotRenderer = ({scene, shot, layout, assets, frame}) => {
+const renderReferenceDistribution: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
   // action.outcome is a machine id (lam_ro_y_chinh_1); never put it on screen.
-  if (shot.text_windows.length === 0) {
-    failShot(scene.id, shot.id, 'ReferenceDistribution requires text_windows; action outcomes are internal ids');
-  }
+  assertShotValid(scene, shot, allShots, assets);
   const bandSources = shot.text_windows.map((w) => ({label: w.text, claimIds: w.claim_ids}));
 
   const tones: readonly DistributionBand['tone'][] = ['teal', 'yellow', 'navy'];
@@ -333,11 +294,9 @@ const renderReferenceDistribution: R5ShotRenderer = ({scene, shot, layout, asset
   );
 };
 
-const renderCreditCard: R5ShotRenderer = ({scene, shot, layout, assets, frame}) => {
+const renderCreditCard: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+  assertShotValid(scene, shot, allShots, assets);
   const creditAssets = [...assets];
-  if (creditAssets.length === 0) {
-    failShot(scene.id, shot.id, 'CreditCard requires used asset metadata');
-  }
 
   return (
     <CreditCard
@@ -352,17 +311,13 @@ const renderCreditCard: R5ShotRenderer = ({scene, shot, layout, assets, frame}) 
 const renderLiverLeakSignature: R5ShotRenderer = ({
   scene,
   shot,
+  allShots,
   layout,
   assets,
   stageActions,
   frame,
 }) => {
-  try {
-    resolveLeakClock(shot, frame, stageActions);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    failShot(scene.id, shot.id, message);
-  }
+  assertShotValid(scene, shot, allShots, assets, stageActions);
   return (
     <R5LiverLeakSignature
       shot={shot}
@@ -374,14 +329,12 @@ const renderLiverLeakSignature: R5ShotRenderer = ({
   );
 };
 
-const renderStoryShot: R5ShotRenderer = ({scene, shot, layout, assets, frame}) => {
+const renderStoryShot: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+  assertShotValid(scene, shot, allShots, assets);
   const mascotAsset = (scene.visual_assets ?? []).find((a) => a.role === 'mascot');
   const mascot: StoryShotMascot | null = mascotAsset
     ? {assetPath: mascotAsset.path, pose: mascotAsset.pose ?? 'explain'}
     : null;
-  if (assets.length === 0 && !mascot) {
-    failShot(scene.id, shot.id, 'StoryShot requires at least one licensed asset_path or a scene mascot');
-  }
   return (
     <StoryShot
       shot={shot}
