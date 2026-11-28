@@ -614,6 +614,6 @@ phases:
     note: 'Xong: sau khi dựng, ffmpeg đo khung đen, đứng hình, im lặng, LUFS và true peak trên video dài và từng clip, ghi vào video-qa.json. Chặn: đen ≥0,5 s, im lặng giữa video ≥3 s, peak > -0,5 dBTP. Ghi chú cho agent chấm: đứng hình ≥6 s, LUFS ngoài -16..-12, im lặng ở màn kết. Thử trên Thay men gan: không báo nhầm.'
   - id: FIX.ROUTE3
     title: Playbook/chỉ đạo giao đúng vai sửa trình bày; lượt tự sửa tính theo từng lỗi; R5 bắt đủ lỗi component trước khi dựng
-    status: doing
+    status: done
     owner: codex
-    note: 'Đang sửa: PB-003 và nút "Giao làm lại" vẫn giao revise_production (không được sửa storyboard) cho PYH-004; lượt tự sửa dùng chung nên lỗi đã sửa xong ăn hết lượt của lỗi mới; ZoomChain thiếu hình chỉ lộ khi Remotion dựng (PYH-002).'
+    note: 'Xong 5b97de1: giao revise_product theo cảnh cho playbook và chỉ đạo bác sĩ; lượt tự sửa 2/lỗi, 6/revision; nút thử thêm cấp 1 vòng kiểm định; R5 bắt ZoomChain/ScaleChain/TakeawayCard.'
