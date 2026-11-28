@@ -1280,22 +1280,35 @@ def test_produce_validation_failure_waits_for_changed_inputs(tmp_path):
     profile.parent.mkdir()
     profile.write_text('model: changed', encoding='utf-8')
     run_queue(tmp_path, deps)
-    assert len(calls) == 3
+    assert len(calls) == 2
     code = tmp_path / 'src/healthvideo/workflows/produce.py'
     code.parent.mkdir(parents=True)
     code.write_text('# fixed production validation', encoding='utf-8')
     run_queue(tmp_path, deps)
-    assert len(calls) == 4
-    for relative in ('assets/illustration.png', 'reviews/visual-review.yaml',
-                     'reviews/visual/candidates.yaml', 'storyboard/storyboard.yaml'):
-        artifact = project / 'revisions/001' / relative
-        artifact.parent.mkdir(parents=True, exist_ok=True)
-        artifact.write_bytes(b'changed')
+    assert len(calls) == 2
+    for relative in ('reviews/visual-review.yaml', 'reviews/visual/candidates.yaml'):
+        non_input = project / 'revisions/002' / relative
+        non_input.parent.mkdir(parents=True, exist_ok=True)
+        non_input.write_bytes(b'ignored')
         before = len(calls)
         run_queue(tmp_path, deps)
-        assert len(calls) == before + 1
-        run_queue(tmp_path, deps)
-        assert len(calls) == before + 1
+        assert len(calls) == before
+    artifact = project / 'revisions/002/assets/illustration.png'
+    artifact.parent.mkdir(parents=True, exist_ok=True)
+    artifact.write_bytes(b'changed')
+    run_queue(tmp_path, deps)
+    assert len(calls) == 3
+    run_queue(tmp_path, deps)
+    assert len(calls) == 3
+    # Second failure on revision 002 exhausts technical budget for that target/code -> opens ticket.
+    board = project / 'revisions/002/storyboard/storyboard.yaml'
+    board.parent.mkdir(parents=True, exist_ok=True)
+    board.write_bytes(b'changed')
+    assert run_queue(tmp_path, deps).blocked == [entry.slug]
+    assert len(calls) == 3
+    manifest.write_text('revision: 003', encoding='utf-8')
+    run_queue(tmp_path, deps)
+    assert len(calls) == 4
 
 
 def test_transient_produce_failure_bounds_retries_with_backoff_and_clears_on_success(
@@ -1349,23 +1362,35 @@ def test_transient_produce_failure_bounds_retries_with_backoff_and_clears_on_suc
     assert run_queue(tmp_path, deps).blocked == [entry.slug]
     assert len(calls) == 2
 
-    # At 600s: attempt 3 fails -> permanently held for this fingerprint
+    # At 600s: attempt 3 fails -> backoff 1800s
     clock['now'] += timedelta(seconds=1)
     assert run_queue(tmp_path, deps).blocked == [entry.slug]
     assert len(calls) == 3
     assert read_yaml(retry_file)['attempts'] == 3
-    assert read_yaml(retry_file)['retry_after'] is None
+    assert read_yaml(retry_file)['retry_after'] == (clock['now'] + timedelta(seconds=1800)).isoformat()
 
-    # Even after hours/restart, attempt 4 is not made automatically
-    clock['now'] += timedelta(hours=5)
+    # Before 1800s: held
+    clock['now'] += timedelta(seconds=1799)
     assert run_queue(tmp_path, deps).blocked == [entry.slug]
     assert len(calls) == 3
+
+    # At 1800s: attempt 4 fails -> permanently held for this fingerprint & dev ticket opened
+    clock['now'] += timedelta(seconds=1)
+    assert run_queue(tmp_path, deps).blocked == [entry.slug]
+    assert len(calls) == 4
+    assert read_yaml(retry_file)['attempts'] == 4
+    assert read_yaml(retry_file)['retry_after'] is None
+
+    # Even after hours/restart, attempt 5 is not made automatically
+    clock['now'] += timedelta(hours=5)
+    assert run_queue(tmp_path, deps).blocked == [entry.slug]
+    assert len(calls) == 4
 
     # Input repair + successful produce clears retry record
     state['should_fail'] = False
     manifest.write_text('revision: 002', encoding='utf-8')
     report = run_queue(tmp_path, deps)
-    assert len(calls) == 4
+    assert len(calls) == 5
     assert report.at_gate == [entry.slug]
     assert not retry_file.exists()
 

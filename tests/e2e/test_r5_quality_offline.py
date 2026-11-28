@@ -1197,9 +1197,24 @@ def test_r5_blocks_missing_pin_stale_hash_missing_license_and_exhausted_budget(
         ("visual", D4_VISUAL_REVIEW_ROUNDS),
         ("product", D4_PRODUCT_REVIEW_ROUNDS),
     ):
+        report_file = revision / "reviews" / f"{stage}-review.yaml"
+        report_file.parent.mkdir(parents=True, exist_ok=True)
+        if not report_file.exists():
+            report_file.write_text("passed: false\n", encoding="utf-8")
         status = review_budget.review_budget_status(revision, stage)
         for idx in range(status["used"], limit):
-            review_budget.consume_review_budget(revision, stage, f"fill:{stage}:{idx + 1}")
+            ev_id = f"fill:{stage}:{idx + 1}"
+            review_budget.consume_review_budget(revision, stage, ev_id)
+            review_budget.finish_attempt(
+                revision, stage, ev_id, outcome="completed", detail="fixture", report=report_file
+            )
+            review_budget.record_evidence(
+                revision,
+                stage,
+                ev_id,
+                {"passed": False, "script_sha256": "1" * 64, "render_sha256": "1" * 64},
+                result=True,
+            )
         with pytest.raises(review_budget.ReviewBudgetExhausted) as exc_info:
             review_budget.consume_review_budget(revision, stage, f"over:{stage}")
         assert exc_info.value.brief["policy"] == "stop_and_present_to_doctor"

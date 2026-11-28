@@ -276,19 +276,17 @@ def test_repair_action_opens_dev_ticket_without_invoking_repair_engineer(tmp_pat
     assert phase == "awaiting_dev"
     assert stages == [("coordinator_senior", "repair_diagnose")]
 
-    tickets = list((tmp_path / "topics/dev-tickets").glob(f"*-{project.name}.yaml"))
+    tickets = list((tmp_path / "topics/dev-tickets").glob(f"{project.name}-*.yaml"))
     assert len(tickets) == 1
-    assert re.match(rf"^\d{{8}}T\d{{6}}-{re.escape(project.name)}\.yaml$", tickets[0].name)
+    assert re.match(rf"^{re.escape(project.name)}-[0-9a-f]{{12}}\.yaml$", tickets[0].name)
 
     ticket = read_yaml(tickets[0])
     assert ticket["slug"] == project.name
     assert ticket["revision"] == "001"
     assert ticket["cause"] == "Parser crash on empty scene payload"
-    assert ticket["files"] == ["src/healthvideo/workflows/runner.py"]
-    assert ticket["tests"] == ["tests/workflows/test_m3b_incidents.py"]
-    assert ticket["brief"] == "Guard empty payload before parsing."
+    assert "blocked.txt" in ticket["evidence"]
     assert ticket["status"] == "open"
-    assert datetime.fromisoformat(ticket["created_at"]).tzinfo is not None
+    assert datetime.fromisoformat(ticket["opened_at"]).tzinfo is not None
 
     report = read_yaml(logs / repair.REPORT)
     assert report["phase"] == "awaiting_dev"
@@ -301,7 +299,7 @@ def test_repair_action_opens_dev_ticket_without_invoking_repair_engineer(tmp_pat
 
     # Calling repair_once again does not re-diagnose or create duplicate tickets.
     assert repair.repair_once(tmp_path, project.name) == "awaiting_dev"
-    assert len(list((tmp_path / "topics/dev-tickets").glob(f"*-{project.name}.yaml"))) == 1
+    assert len(list((tmp_path / "topics/dev-tickets").glob(f"{project.name}-*.yaml"))) == 1
 
 
 def test_preflight_blocks_draft_missing_ledger_with_zero_agent_calls(tmp_path):

@@ -979,7 +979,7 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
             options=[{'id': 'retry_repair_cycle', 'label': 'Retry'},
                      {'id': 'pause_project', 'label': 'Pause'}],
         )
-    for _ in range(3 if exhausted else 1):
+    for _ in range(2 if exhausted else 1):
         assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'retry_requested'
         assert doctor_questions.open_question(tmp_path, project.name) is None
         assert read_yaml(log_dir / repair_service.REPORT)['phase'] == 'retry_requested'
@@ -993,15 +993,14 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
     assert not (rev / pr.LOG).exists()
     assert not (rev / 'reviews/video-approval.yaml').exists()
     if exhausted:
-        # The local visual gap uses one attempt; the new aggregate median fault gets two.
-        assert edits == ['S19', 'S03', 'S03']
-        assert renders == [WorkflowState.MEDICALLY_APPROVED] * 4
-        assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'exhausted'
-        question = doctor_questions.open_question(tmp_path, project.name)
-        assert question['kind'] == 'escalation'
-        assert 'D2 story median' in question['options'][0]['direction']
-        assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'needs_attention'
-        assert doctor_questions.open_question(tmp_path, project.name)['id'] == question['id']
+        # Local visual gap uses 1 attempt; 2nd D2 story median failure exhausts _MAX_TECHNICAL_ATTEMPTS and opens a dev ticket.
+        assert edits == ['S19', 'S03']
+        assert renders == [WorkflowState.MEDICALLY_APPROVED] * 3
+        assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'awaiting_dev'
+        assert read_yaml(log_dir / repair_service.REPORT)['phase'] == 'awaiting_dev'
+        tickets = list((tmp_path / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
+        assert len(tickets) == 1
+        assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'awaiting_dev'
     else:
         assert edits == ['S19']
         assert renders == [WorkflowState.MEDICALLY_APPROVED] * 2

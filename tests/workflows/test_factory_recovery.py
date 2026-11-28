@@ -112,10 +112,21 @@ def test_pyh003_double_lock_recovery_supersedes_duplicate_question_and_rebuilds(
         'và cách đọc ALT/AST mới; dựng lại video (kể cả giọng), rồi cho Trạm 12 chấm lại từ đầu.',
         now=datetime(2026, 11, 21, 16, 57, 0, tzinfo=UTC),
     )
-    doctor_questions.ask(
-        tmp_path, SLUG, station='12', kind='stuck_issue',
-        question='Trạm 12 kẹt', context=ctx, options=opts,
-        now=datetime(2026, 11, 21, 16, 59, 32, tzinfo=UTC),
+    # Simulate a legacy duplicate doctor-question.yaml written before Q6 deduplication.
+    write_yaml_atomic(
+        doctor_questions.question_path(tmp_path, SLUG),
+        {
+            'id': 'dq-legacy-dup',
+            'slug': SLUG,
+            'revision': '001',
+            'station': '12',
+            'kind': 'stuck_issue',
+            'status': 'open',
+            'question': 'Trạm 12 kẹt',
+            'context': ctx,
+            'options': opts,
+            'asked_at': datetime(2026, 11, 21, 16, 59, 32, tzinfo=UTC).isoformat(),
+        },
     )
     assert doctor_questions.open_question(tmp_path, SLUG) is not None
 

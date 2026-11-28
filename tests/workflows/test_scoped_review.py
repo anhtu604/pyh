@@ -560,3 +560,39 @@ def test_medical_note_line_range_names_every_line_inside(tmp_path):
     assert plan['scope']['script/script.yaml'] == numbered
     single = rework.prepare(project, f'Chỉ sửa {ids[0]}.')
     assert single['scope']['script/script.yaml'] == [ids[0]]
+
+
+def test_scope_diff_by_span_reports_first_node():
+    from healthvideo.workflows.scoped_review import check_script
+
+    before = (
+        b"title: Script\n"
+        b"lines:\n"
+        b"- id: N01\n  text: first unchanged\n"
+        b"- id: N02\n  text: editable\n"
+        b"- id: N03\n  text: third unchanged\n"
+    )
+    # Reordering/reserialization of unchanged nodes (N01, N03) while only editing allowed N02 succeeds.
+    reserialized = (
+        b"title: Script\n"
+        b"lines:\n"
+        b"- text: first unchanged\n  id: N01\n"
+        b"- id: N02\n  text: edited\n"
+        b"- id: N03\n  text: 'third unchanged'\n"
+    )
+    check_script(before, reserialized, {'N02'})
+
+    # Out-of-scope content change reports the exact first offending node (N03, not N01 or N02).
+    bad_n03 = (
+        b"title: Script\n"
+        b"lines:\n"
+        b"- id: N01\n  text: first unchanged\n"
+        b"- id: N02\n  text: edited\n"
+        b"- id: N03\n  text: modified out of scope\n"
+    )
+    with pytest.raises(ValueError, match=r'out-of-scope node N03 modified'):
+        check_script(before, bad_n03, {'N02'})
+
+    # Byte-integrity check for CRLF line endings remains enforced.
+    with pytest.raises(ValueError, match='line endings must remain exact'):
+        check_script(before.replace(b'\n', b'\r\n'), before, {'N02'})

@@ -36,6 +36,21 @@ class WriterQuestions(BaseModel):
     questions: list[WriterQuestion] = Field(default_factory=list)
 
 
+BLOCKED_REASON = 'blocked-reason.md'
+
+
+def blocked_reason(project: Path) -> str | None:
+    """Return stripped ``blocked-reason.md`` text when the expert stopped for missing evidence."""
+    path = project / BLOCKED_REASON
+    if not path.is_file():
+        return None
+    try:
+        text = read_agent_text(path).strip()
+    except (OSError, UnicodeError, ValueError):
+        text = path.read_text(encoding='utf-8', errors='replace').strip()
+    return text or None
+
+
 def expert_brief_ready(project: Path) -> bool:
     """True when the active revision has a non-empty expert brief."""
     try:

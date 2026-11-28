@@ -85,7 +85,7 @@ def test_review_report_gets_only_one_correction(tmp_path, monkeypatch, step, rep
             from healthvideo.workflows.review_budget import review_budget_status
 
             budget = review_budget_status(revision, 'script' if step == 'script_review' else 'product')
-            assert budget['used'] == 2
+            assert budget['used'] == 1
             assert rounds[0]['budget_event_id'] == budget['events'][-1]['event_id']
     else:
         assert report.blocked == [project.name]

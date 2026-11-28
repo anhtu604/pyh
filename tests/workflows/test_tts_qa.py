@@ -97,17 +97,27 @@ def test_pre_render_retry_question_and_exact_wav_acceptance(tmp_path, monkeypatc
         doctor_questions.answer(tmp_path, read_yaml(project / 'project.yaml')['slug'], question['id'], 'retry')
         with pytest.raises(ValueError, match='blocked before render'):
             production.produce_project(project, MockVibi(), runner, music=False)
-        retried = doctor_questions.open_question(tmp_path, read_yaml(project / 'project.yaml')['slug'])
-        assert retried['id'] != question['id']
+        # Q6 deduplicates identical pronunciation incident after 'retry' (no duplicate open question).
+        slug = read_yaml(project / 'project.yaml')['slug']
+        assert doctor_questions.open_question(tmp_path, slug) is None
+        assert doctor_questions.history(tmp_path, slug)[-1]['id'] == question['id']
         assert len(synthesis) == before + 2
-        question = retried
-        before = len(synthesis)
-        doctor_questions.answer(tmp_path, read_yaml(project / 'project.yaml')['slug'], question['id'], 'accept')
-        production.produce_project(project, MockVibi(), runner, music=False)
-        assert renders and len(synthesis) == before
-        report = json.loads((project / 'revisions/001/renders/pronunciation-qa.json').read_text(encoding='utf8'))
+
+        # Separate project verifies 'accept' accepts exact cached WAVs without re-synthesis.
+        accept_root = tmp_path / 'accept_case'
+        accept_project = _project(accept_root, monkeypatch)
+        with pytest.raises(ValueError, match='blocked before render'):
+            production.produce_project(accept_project, MockVibi(), runner, music=False)
+        accept_slug = read_yaml(accept_project / 'project.yaml')['slug']
+        accept_q = doctor_questions.open_question(accept_root, accept_slug)
+        assert accept_q is not None
+        before_accept = len(synthesis)
+        doctor_questions.answer(accept_root, accept_slug, accept_q['id'], 'accept')
+        production.produce_project(accept_project, MockVibi(), runner, music=False)
+        assert renders and len(synthesis) == before_accept
+        report = json.loads((accept_project / 'revisions/001/renders/pronunciation-qa.json').read_text(encoding='utf8'))
         assert not report['blocked']
-    assert sum('viêm gan bê' in text for text in synthesis) == (2 if correct_retry else 4)
+    assert sum('viêm gan bê' in text for text in synthesis) == (2 if correct_retry else 6)
 
 
 @pytest.mark.parametrize(('heard', 'written', 'spoken'), [
