@@ -41,6 +41,23 @@ def request(srv, method, path, *, headers=None):
     return response.status, body
 
 
+def test_api_dev_tickets(server):
+    from healthvideo.workflows.incidents import Incident, Target, open_ticket
+
+    srv, project, _ = server
+    path = open_ticket(srv.root, project.name, Incident("001", "produce", "test", Target(), "",
+                                                      "code_defect"), cause="Fixture cause")
+    status, body = request(srv, 'GET', '/api/dev-tickets')
+    assert status == 200
+    opened = read_yaml(path)['opened_at']
+    assert json.loads(body) == {'open': [{'id': path.stem, 'slug': project.name, 'code': 'test',
+                                        'summary': 'Fixture cause', 'opened_at': opened}], 'count': 1}
+    status, body = request(srv, 'GET', '/api/overview')
+    assert status == 200
+    assert json.loads(body)['projects'][0]['awaiting_dev'] == {
+        'ticket_id': path.stem, 'summary': 'Fixture cause', 'opened_at': opened}
+
+
 def test_status_reports_gate_stage_and_agents(server):
     srv, project, _ = server
     status, body = request(srv, 'GET', '/api/status')
@@ -2524,8 +2541,7 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
     )
     prod_retry_file = logs / 'production-retry.yaml'
     prod_rec = read_yaml(prod_retry_file)
-    prod_rec['retry_after'] = future_iso
-    write_yaml_atomic(prod_retry_file, prod_rec)
+    assert prod_rec['retry_after'] != future_iso
     (logs / 'blocked.txt').write_text('bước produce lỗi: timeout', encoding='utf-8')
     q = doctor_questions.ask(
         tmp_path,
@@ -2548,7 +2564,7 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
     assert card['repair']['phase'] == 'needs_attention'
     assert card['repair']['attempts'] == 2
     assert card['repair']['detail'] == 'Lỗi render SVG'
-    assert card['retry_after'] == future_iso
+    assert card['retry_after'] == prod_rec['retry_after']
 
     monkeypatch.setattr(dashboard_operations, '_retry_api', lambda: production_retry)
     res = dashboard.answer_doctor_question(tmp_path, project.name, {

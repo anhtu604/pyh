@@ -110,6 +110,7 @@ channel_app = typer.Typer(no_args_is_help=True, help="Chỉ số hiệu quả k�
 telegram_app = typer.Typer(no_args_is_help=True, help="Bot Telegram điều khiển Trưởng nhóm Điều phối.")
 step_app = typer.Typer(no_args_is_help=True)
 evidence_app = typer.Typer(no_args_is_help=True, help="Tra cứu Elsevier qua API chính thức.")
+ticket_app = typer.Typer(no_args_is_help=True, help="Quản lý phiếu kỹ thuật của xưởng.")
 app.add_typer(review_app, name="review")
 app.add_typer(topic_app, name="topic")
 app.add_typer(project_app, name="project")
@@ -117,6 +118,7 @@ app.add_typer(channel_app, name="channel")
 app.add_typer(telegram_app, name="telegram")
 app.add_typer(step_app, name="step", hidden=True)
 app.add_typer(evidence_app, name="evidence")
+app.add_typer(ticket_app, name="ticket")
 step_app.command("new")(operator.new)
 step_app.command("select")(operator.select)
 step_app.command("draft")(operator.draft)
@@ -580,6 +582,27 @@ def review_resume(
 
 
 Root = Annotated[Path, typer.Option("--root", help="Thư mục gốc xưởng")]
+
+
+@ticket_app.command("list")
+def ticket_list(root: Root = Path(".")) -> None:
+    from healthvideo.workflows.incidents import open_tickets
+
+    for ticket in open_tickets(root):
+        typer.echo(f"{ticket['id']}  {ticket.get('slug', '')}  {ticket.get('cause', '')}")
+
+
+@ticket_app.command("close")
+def ticket_close(ticket_id: str, *, commit: Annotated[str, typer.Option("--commit")],
+                 root: Root = Path(".")) -> None:
+    from healthvideo.workflows.incidents import close_ticket
+
+    try:
+        close_ticket(root, ticket_id, commit=commit)
+    except (OSError, ValueError) as error:
+        _echo_error(error)
+        raise typer.Exit(1) from error
+    typer.echo(f"Đã đóng phiếu {ticket_id} ({commit}).")
 
 
 def _nonempty_prompt(label: str) -> str:

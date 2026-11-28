@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -39,6 +40,7 @@ from healthvideo.workflows import (
     chat,
     doctor_questions,
     factory,
+    incidents,
     playbook,
     product_review,
     review_budget,
@@ -46,16 +48,18 @@ from healthvideo.workflows import (
     script_review,
 )
 from healthvideo.workflows.gate_review import GateKind, resume_gate
-from healthvideo.workflows.production_retry import _sanitize_reason
+from healthvideo.workflows.production_retry import (
+    _sanitize_reason,
+    legacy_render_target,
+    production_incident,
+)
 
 MAX_REPAIRS = 2
 _PRESENTATION_RETRY = 'repair:revise_product'
 _MAX_PRESENTATION_REPAIRS_PER_REVISION = 6
 _PRESENTATION_LIMIT_REASON = 'Đã hết lượt tự sửa phần trình bày (hai lượt mỗi nhóm lỗi, sáu lượt mỗi revision).'
 _R5_SCENE_ID = r'(?:S\d+|HOOK|OUTRO)'
-MAX_TRANSIENT_FAILURES = 3
 REPAIR_COOLDOWN_SECONDS = 120
-QUOTA_COOLDOWN_SECONDS = 300
 REPORT = 'leader-repair.yaml'
 MAINTENANCE_STATE = 'cache/repair-worker/maintenance.json'
 RESTARTING_STATE = 'cache/repair-worker/restarting.json'
@@ -708,8 +712,9 @@ def _release(root: Path, slug: str) -> None:
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             record = None
         if isinstance(record, dict) and record.get('revision') == revision:
-            durable_counts = record.get('playbook_auto_counts') or {}
-    retry_project(root, slug, expected_revision=revision, allow_repair_release=True)
+            durable_counts = playbook.normalize_auto_counts(record.get('playbook_auto_counts'))
+    retry_project(root, slug, expected_revision=revision, allow_repair_release=True,
+                  decision_authorized=True)
     # The dashboard clears the stopped repair report. Keep its revision-wide usage.
     if _PRESENTATION_RETRY in durable_counts and not record_path.exists():
         write_yaml_atomic(record_path, {
@@ -918,10 +923,15 @@ def _directed_presentation_plan(layout, role: str | None, direction: str) -> tup
 
 
 def _presentation_counts(counts: dict) -> dict:
-    stored = counts.get(_PRESENTATION_RETRY, 0)
-    if isinstance(stored, int):
-        return {'by_fault': {'legacy': stored} if stored else {}, 'total': stored}
-    return {'by_fault': dict(stored['by_fault']), 'total': stored['total']}
+    normalized = playbook.normalize_auto_counts(counts)
+    stored = normalized.get(_PRESENTATION_RETRY, normalized.get('legacy', 0))
+    if isinstance(stored, dict):
+        by_fault = {key: playbook.normalize_auto_counts(value).get('legacy', 0)
+                    for key, value in (stored.get('by_fault') or {}).items()}
+        total = playbook.normalize_auto_counts(stored.get('total')).get('legacy', sum(by_fault.values()))
+        return {'by_fault': by_fault, 'total': max(total, sum(by_fault.values()))}
+    legacy = playbook.normalize_auto_counts(stored).get('legacy', 0)
+    return {'by_fault': {'legacy': legacy} if legacy else {}, 'total': legacy}
 
 
 def _presentation_limit_reached(counts: dict, signature: str) -> bool:
@@ -1056,10 +1066,14 @@ def _has_post_retry_activity(layout, logs: Path, retry_requested_at: str) -> boo
         since_ts = datetime.fromisoformat(retry_requested_at).timestamp()
     except (TypeError, ValueError):
         return False
-    ignored_log_files = {'blocked.txt', REPORT, 'production-retry.yaml', 'agent-retry.yaml'}
+    ignored_log_files = {'blocked.txt', REPORT, 'production-retry.yaml', 'agent-retry.yaml', 'incidents.yaml'}
     candidates: list[Path] = []
     if logs.is_dir():
-        candidates.extend(p for p in logs.rglob('*') if p.is_file() and p.name not in ignored_log_files)
+        candidates.extend(
+            p for p in logs.rglob('*') if p.is_file() and p.name not in ignored_log_files
+            and not any(part.startswith('.') for part in p.relative_to(logs).parts)
+            and not p.name.startswith('diag-')
+        )
     proj_file = layout.project_dir / 'project.yaml'
     if proj_file.is_file():
         candidates.append(proj_file)
@@ -1154,6 +1168,86 @@ def _normalize_incident_reason(detail: str) -> str:
     return playbook.normalize_incident_reason(detail)
 
 
+def _blocked_incident(root: Path, slug: str, layout, detail: str) -> incidents.Incident:
+    revision = str(layout.manifest.active_revision)
+    failure = production_incident(root, slug, project_dir=getattr(layout, 'project_dir', None))
+    if failure is not None and failure.revision == revision:
+        return failure
+    step = (re.search(r'agent không làm đổi trạng thái \(([a-z_]+)', detail, re.IGNORECASE)
+            or re.search(r'^bước\s+([a-z_]+)', detail.strip(), re.IGNORECASE))
+    stage = playbook.review_budget_stage_from_detail(detail)
+    station = {'script': 'script_review', 'product': 'product_review', 'visual': 'visual_review'}.get(
+        stage, step[1] if step else 'repair')
+    reason = _normalize_incident_reason(detail)
+    error = ValueError(reason) if re.search(r'\bValueError:', detail) else RuntimeError(reason)
+    failure = incidents.classify_exception(error, revision=revision, station=station)
+    failure = replace(
+        failure, code=f'legacy:{incidents.normalize_legacy_reason(failure.message.partition(": ")[2])}',
+        evidence=tuple(re.findall(r'^\s*log_path:\s*([^\r\n]+)', detail, re.MULTILINE)),
+    )
+    if target := legacy_render_target(reason):
+        failure = replace(failure, station='produce', klass='deterministic_data',
+                          code=f'legacy:{incidents.normalize_legacy_reason(reason)}',
+                          target=target)
+        from healthvideo.workflows.production_retry import _target_hash
+
+        return replace(failure, input_hash=_target_hash(layout.project_dir, failure))
+    paths = {
+        'script_review': 'script/script.yaml', 'product_review': 'renders/render-manifest.json',
+        'visual_review': 'storyboard/storyboard.yaml', 'storyboard_design': 'script/script.yaml',
+        'produce': 'storyboard/storyboard.yaml',
+    }
+    from healthvideo.storage.files import sha256_file
+
+    relative = paths.get(station)
+    path = layout.artifact_root / relative if relative else None
+    if path is not None and path.is_file():
+        failure = replace(failure, input_hash=sha256_file(path))
+    return failure
+
+
+def _missing_dependencies(layout, detail: str, station: str) -> tuple[str, ...]:
+    outputs = {
+        'storyboard_design': {'storyboard/storyboard.yaml', 'assets/asset-manifest.yaml'},
+        'research': {'evidence/expert-brief.md'},
+    }
+    if not re.search(r'thiếu|missing|chưa có', detail, re.IGNORECASE):
+        return ()
+    paths = re.findall(
+        r'\b(?:assets|posts|storyboard|script|reviews|evidence)/[\w./-]+\.(?:yaml|md|json)\b', detail,
+    )
+    return tuple(dict.fromkeys(path for path in paths
+                               if path not in outputs.get(station, ())
+                               and '..' not in Path(path).parts
+                               and not (layout.artifact_root / path).is_file()))
+
+
+def _doctor_release(root: Path, slug: str, layout, question_id: str, detail: str) -> bool:
+    question = next((row for row in reversed(doctor_questions.history(root, slug))
+                     if row.get('id') == question_id), {})
+    failure = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
+    if failure is None:
+        failure = replace(_blocked_incident(root, slug, layout, detail), klass='doctor_decision')
+    if failure.revision != str(layout.manifest.active_revision):
+        return False
+    missing = _missing_dependencies(layout, detail, failure.station)
+    if missing:
+        incidents.decide(root, slug, failure, missing_inputs=missing)
+        return False
+    if any(ticket.get('slug') == slug and ticket.get('revision') == failure.revision
+           for ticket in incidents.open_tickets(root)):
+        return False
+    with incidents.claim_incident(root, slug, failure.key()) as claimed:
+        if not claimed or any(row.get('outcome') == f'doctor:{question_id}'
+                              for row in incidents.attempts_for(root, slug, failure.key())):
+            return False
+        incidents.record_release(root, slug, failure.key(), 'doctor_decision')
+        if incidents.decide(root, slug, failure).action != 'run':
+            return False
+        incidents.record_attempt(root, slug, failure, f'doctor:{question_id}')
+    return True
+
+
 def apply_retry_repair_cycle(
     root: Path, slug: str, layout, *, wake: bool = True, grant_id: str = ''
 ) -> None:
@@ -1164,6 +1258,8 @@ def apply_retry_repair_cycle(
     """
     blocked = root / 'topics' / 'logs' / slug / 'blocked.txt'
     detail = blocked.read_text(encoding='utf-8') if grant_id and blocked.is_file() else ''
+    if grant_id and not _doctor_release(root, slug, layout, grant_id.removeprefix('doctor:'), detail):
+        return
     stage = playbook.review_budget_stage_from_detail(detail)
     if stage and 'Review budget exhausted:' in detail:
         review_budget.grant_extra_round(
@@ -1212,6 +1308,11 @@ def apply_reopen_or_delegate(
     wake: bool = True,
 ) -> str:
     """Apply doctor or playbook delegation via change_request/guidance and release holds."""
+    if source == 'doctor-escalation' and question_id:
+        blocked = root / 'topics/logs' / slug / 'blocked.txt'
+        detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
+        if not _doctor_release(root, slug, layout, question_id, detail):
+            return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
     now = datetime.now(UTC)
     direction = str(direction or '')
     clean_direction = direction.strip()
@@ -1292,7 +1393,7 @@ def _try_apply_playbook(
     detail: str,
     record: dict | None = None,
 ) -> dict | None:
-    """Apply an active matching playbook rule or default auto-retry when safe and within budget."""
+    """Apply an active matching rule only after the shared decision permits it."""
     if playbook.is_auto_forbidden(
         kind='escalation',
         detail=detail,
@@ -1319,7 +1420,7 @@ def _try_apply_playbook(
             **(dict(record) if isinstance(record, dict) else {}),
             'revision': layout.manifest.active_revision,
         }
-    counts = dict(persisted.get('playbook_auto_counts') or {})
+    counts = playbook.normalize_auto_counts(persisted.get('playbook_auto_counts'))
     if isinstance(record, dict) and isinstance(record.get('playbook_auto_counts'), dict):
         for key, value in record['playbook_auto_counts'].items():
             if key == _PRESENTATION_RETRY:
@@ -1330,66 +1431,15 @@ def _try_apply_playbook(
                 counts[key] = max(int(counts.get(key) or 0), value)
 
     if rule is None:
-        # Never bypass an R5 diagnosis budget cap with default auto-retry.
-        if 'review budget exhausted: diagnosis:' in (detail or '').lower():
-            return None
-        default_key = f'default:{signature}'
-        used = int(counts.get(default_key) or 0)
-        if used >= playbook.DEFAULT_AUTO_RETRIES:
-            return None
-        new_count = used + 1
-        counts[default_key] = new_count
-        persisted['playbook_auto_counts'] = counts
-        write_yaml_atomic(record_path, persisted)
-
-        stage = playbook.review_budget_stage_from_detail(detail)
-        if stage and (review_budget.enabled(layout.artifact_root) or 'Review budget exhausted:' in detail):
-            review_budget.grant_extra_round(
-                layout.artifact_root,
-                stage,
-                source=f'default auto-retry {new_count}/{playbook.DEFAULT_AUTO_RETRIES}',
-                issue_key=signature,
-                grant_id=f'default:{signature}:{new_count}',
-            )
-
-        apply_retry_repair_cycle(root, slug, layout, wake=True)
-
-        now_iso = datetime.now(UTC).isoformat()
-        latest_record = read_yaml(record_path) if record_path.is_file() else persisted
-        if not isinstance(latest_record, dict):
-            latest_record = persisted
-        latest_record['playbook_auto_counts'] = counts
-        latest_record['phase'] = 'retry_requested'
-        latest_record['retry_requested_at'] = now_iso
-        for stale_key in ('attention_reason', 'error', 'retry_after', 'transient_retry_pending'):
-            latest_record.pop(stale_key, None)
-        write_yaml_atomic(record_path, latest_record)
-        if isinstance(record, dict):
-            record.clear()
-            record.update(latest_record)
-
-        doctor_questions.supersede_kind(
-            root,
-            slug,
-            'escalation',
-            reason=f'Xưởng tự chạy lại lần {new_count}/{playbook.DEFAULT_AUTO_RETRIES}.',
-        )
-        summary = ' '.join(str(reason or detail).split())[:180] or 'Sự cố tự động'
-        chat.post_coordinator_notice(
-            root,
-            slug,
-            f'Xưởng tự chạy lại lần {new_count}/{playbook.DEFAULT_AUTO_RETRIES}: {summary}',
-            {'slug': slug, 'revision': layout.manifest.active_revision, 'view': 'overview'},
-        )
-        return {
-            'playbook_applied': True,
-            'default_retry': True,
-            'attempt': new_count,
-            'action': 'retry_cycle',
-            'signature': signature,
-        }
-
-    used = int(counts.get(signature) or 0)
+        return None
+    failure = _blocked_incident(root, slug, layout, detail)
+    missing = _missing_dependencies(layout, detail, failure.station)
+    if playbook.review_budget_stage_from_detail(detail):
+        failure = replace(failure, klass='content_quality')
+    elif rule.action == 'delegate' and failure.code.startswith('legacy:'):
+        failure = replace(failure, klass='deterministic_data')
+    count_key = f'{signature}:{failure.key()}'
+    used = playbook.normalize_auto_counts(counts.get(count_key, counts.get(signature))).get('legacy', 0)
     if used >= rule.max_auto_per_incident:
         return None
 
@@ -1400,9 +1450,11 @@ def _try_apply_playbook(
             _, presentation_signature = directed
             if _presentation_limit_reached(_presentation_counts(counts), presentation_signature):
                 return None
+    if incidents.decide(root, slug, failure, role=rule.delegate_role, missing_inputs=missing).action != 'run':
+        return None
 
     new_count = used + 1
-    counts[signature] = new_count
+    counts[count_key] = new_count
     persisted['playbook_auto_counts'] = counts
     persisted['last_playbook_rule'] = rule.id
     write_yaml_atomic(record_path, persisted)
@@ -1438,6 +1490,7 @@ def _try_apply_playbook(
                 return None
             _count_presentation_repair(counts, presentation_signature)
 
+    incidents.record_attempt(root, slug, failure, 'dispatched')
     now_iso = datetime.now(UTC).isoformat()
     latest_record = read_yaml(record_path) if record_path.is_file() else persisted
     if not isinstance(latest_record, dict):
@@ -1541,6 +1594,45 @@ def _build_doctor_options(diag: dict) -> list[dict]:
     ]
 
 
+def _hold_for_dev(root: Path, slug: str, failure: incidents.Incident, record: dict, *,
+                  cause: str, files: tuple[str, ...] = ()) -> dict:
+    incidents.record_evidence(root, slug, failure)
+    ticket = incidents.open_ticket(root, slug, failure, cause=cause, files=files)
+    logs = root / 'topics/logs' / slug
+    record.update(phase='awaiting_dev', dev_ticket=ticket.relative_to(root).as_posix(),
+                  incident_key=failure.key())
+    write_yaml_atomic(logs / REPORT, record)
+    summary = ' '.join(cause.split())[:160]
+    write_text_atomic(logs / 'blocked.txt', f'Chờ dev lead sửa code: {summary}\n')
+    doctor_questions.supersede_kind(root, slug, 'escalation',
+                                    reason=f'Chuyển sang phiếu kỹ thuật {ticket.stem}.')
+    return {'awaiting_dev': True, 'ticket_id': ticket.stem}
+
+
+def _diagnosis_cache(logs: Path, failure: incidents.Incident) -> Path:
+    return logs / f'diag-{failure.key()[:24]}.yaml'
+
+
+def _stage_incident(root: Path, slug: str, failure: incidents.Incident, station: str) -> incidents.Incident:
+    stage = replace(failure, station=station, klass='deterministic_data')
+    return incidents.incident_by_key(root, slug, stage.key()) or stage
+
+
+def _diagnose_once(root: Path, slug: str, failure: incidents.Incident,
+                   prompt: str, report: Path, invoke) -> Diagnosis | None:
+    cache = _diagnosis_cache(root / 'topics/logs' / slug, failure)
+    if cache.is_file():
+        return Diagnosis.model_validate(read_yaml(cache))
+    diagnostic = _stage_incident(root, slug, failure, 'repair_diagnose')
+    if incidents.decide(root, slug, diagnostic).action != 'run':
+        return None
+    plan = _ask(root, slug, 'coordinator_senior', 'repair_diagnose', prompt,
+                report, Diagnosis, invoke)
+    write_yaml_atomic(cache, plan.model_dump(mode='json'))
+    incidents.record_attempt(root, slug, replace(diagnostic, klass='deterministic_data'), 'diagnosed')
+    return plan
+
+
 def _diagnose_editorial_stop(
     root: Path,
     slug: str,
@@ -1562,16 +1654,6 @@ def _diagnose_editorial_stop(
             and len(existing_diag['doctor_options']) >= 2)
     ):
         return
-    diagnosis_event = None
-    diagnosis_stage = 'diagnosis:' + canonical_json_hash({'reason': reason})
-    if review_budget.enabled(layout.artifact_root):
-        diagnosis_event = uuid4().hex
-        try:
-            review_budget.consume_review_budget(layout.artifact_root, diagnosis_stage, diagnosis_event)
-            review_budget.record_evidence(layout.artifact_root, diagnosis_stage, diagnosis_event,
-                                          {'incident': incident, 'reason': reason, 'outcome': 'diagnosing'})
-        except ValueError:
-            return
     work = root / 'topics/logs/repair' / slug / f'editorial-{int(record.get("attempts") or 0) + 1}'
     work.mkdir(parents=True, exist_ok=True)
     error = _sanitize_reason(RuntimeError(detail))
@@ -1587,17 +1669,15 @@ def _diagnose_editorial_stop(
         'Lượt repair_diagnose hiện tại chỉ đọc và viết diagnosis.yaml; không chép giới hạn đó vào `brief`, '
         'vì `brief` là nhiệm vụ cho vai nhận việc thực hiện.'
     )
+    failure = _blocked_incident(root, slug, layout, detail)
     try:
-        plan = _ask(root, slug, 'coordinator_senior', 'repair_diagnose', prompt,
-                    work / 'diagnosis.yaml', Diagnosis, invoke)
+        plan = _diagnose_once(root, slug, failure,
+                              prompt, work / 'diagnosis.yaml', invoke)
     except Exception:  # noqa: BLE001 — fallback to generic options if diagnosis unavailable
+        incidents.record_attempt(root, slug, _stage_incident(root, slug, failure, 'repair_diagnose'), 'failed')
         return
     if not isinstance(plan, Diagnosis):
         return
-    if diagnosis_event:
-        review_budget.record_evidence(layout.artifact_root, diagnosis_stage, diagnosis_event,
-                                      {'cause': plan.cause, 'evidence': plan.evidence, 'outcome': 'diagnosed',
-                                       'incident': incident, 'report': str(work / 'diagnosis.yaml')})
     record['diagnosis'] = plan.model_dump(mode='json')
     record['editorial_diagnosed_incident'] = incident
     write_yaml_atomic(record_path, record)
@@ -1613,7 +1693,7 @@ def _escalate_to_supervisor(
     record: dict | None = None,
     skip_playbook: bool = False,
 ) -> dict | None:
-    """Apply a matching playbook rule or default auto-retry when safe; otherwise ask the doctor."""
+    """Route a blocked incident to the playbook, dev lead, or the doctor."""
     rec = record if isinstance(record, dict) else {}
     presentation_limit = rec.get('attention_reason') == _PRESENTATION_LIMIT_REASON
     if not skip_playbook and not presentation_limit:
@@ -1623,29 +1703,44 @@ def _escalate_to_supervisor(
 
     existing = doctor_questions.open_question(root, slug)
     phase = str(rec.get('phase') or '')
-    attempts_before = int(rec.get('attempts_before_incident') or 0)
-    answered_escalations = sum(
-        1 for item in doctor_questions.history(root, slug)
-        if item.get('kind') == 'escalation' and item.get('status') == 'answered'
-    )
     signature = playbook.incident_signature('repair', detail)
-    fp = 'escalation:' + canonical_json_hash({
-        'revision': layout.manifest.active_revision,
-        'state': layout.manifest.state.value,
-        'reason': reason,
-        'phase': phase,
-        'attempts_before': attempts_before,
-        'answered_escalations': answered_escalations,
-    })[:16]
+    diag = rec.get('diagnosis') if isinstance(rec.get('diagnosis'), dict) else {}
+    cause = str(diag.get('cause') or rec.get('attention_reason') or reason or detail).strip()
+    failure = _blocked_incident(root, slug, layout, detail)
+    if ((presentation_limit and failure.klass != 'deterministic_data')
+            or diag.get('requires_doctor') in {'pin', 'gate', 'account', 'safety'}
+            or playbook.review_budget_stage_from_detail(detail)
+            or script_review.CYCLE_LIMIT_REASON in detail
+            or 'Góp ý y khoa chưa có vị trí:' in detail
+            or (rec.get('delegation') or {}).get('requires_doctor_reopen')):
+        failure = replace(failure, klass='doctor_decision')
+    else:
+        failure = replace(failure, klass='code_defect')
+    missing = _missing_dependencies(layout, detail, failure.station)
+    prior = next((row for row in reversed(doctor_questions.history(root, slug))
+                  if row.get('status') == 'answered' and row.get('kind') == 'escalation'
+                  and (row.get('incident_key') == failure.key()
+                       or (not row.get('incident_key') and row.get('signature') == signature
+                           and row.get('revision') in {None, failure.revision}))), None)
+    if prior is not None and failure.klass == 'doctor_decision':
+        incidents.record_evidence(root, slug, failure)
+        return prior
+    decision = incidents.decide(root, slug, failure, missing_inputs=missing)
+    if decision.action == 'ticket':
+        return _hold_for_dev(root, slug, failure, rec, cause=cause,
+                             files=tuple(diag.get('files') or ()))
+    if decision.action != 'ask_doctor':
+        return None
+    fp = 'escalation:' + failure.key()
     if existing is not None:
         if str(existing.get('kind') or '') != 'escalation':
             return None
-        if str(existing.get('fingerprint') or '') == fp:
+        if existing.get('incident_key') == failure.key() or (
+                not existing.get('incident_key') and existing.get('signature') == signature
+                and existing.get('revision') in {None, failure.revision}):
             return existing
         doctor_questions.supersede(root, slug, reason='Cập nhật chẩn đoán mới cho sự cố.')
 
-    diag = rec.get('diagnosis') if isinstance(rec.get('diagnosis'), dict) else {}
-    cause = str(diag.get('cause') or rec.get('attention_reason') or reason or detail).strip()
     summary = ' '.join(cause.split())[:220] or 'Sự cố cần quyết định của bác sĩ.'
     question = f'Sự cố cần chỉ đạo của bác sĩ: {summary}'
     context = [
@@ -1680,6 +1775,7 @@ def _escalate_to_supervisor(
         allow_free_text=True,
         fingerprint=fp,
         signature=signature,
+        incident=failure,
     )
 
 
@@ -1691,6 +1787,22 @@ def repair_once(
     run=subprocess.run,
     respect_cooldown: bool = False,
 ) -> str:
+    logs = root / 'topics/logs' / slug
+    blocked = logs / 'blocked.txt'
+    if blocked.is_file():
+        try:
+            layout = resolve_project_layout(root / 'projects' / slug)
+            failure = _blocked_incident(root, slug, layout, blocked.read_text(encoding='utf-8', errors='replace'))
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return 'repair_failed'
+        with incidents.claim_incident(root, slug, failure.key()) as claimed:
+            if not claimed:
+                return 'busy'
+            return _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
+    return _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
+
+
+def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> str:
     if app_update.update_pending(root):
         return 'busy'
     recover_interrupted_repairs(root)
@@ -1706,6 +1818,8 @@ def repair_once(
         return 'repair_failed'
     if record.get('revision') != layout.manifest.active_revision:
         record = {'revision': layout.manifest.active_revision, 'attempts': 0}
+    if 'playbook_auto_counts' in record:
+        record['playbook_auto_counts'] = playbook.normalize_auto_counts(record['playbook_auto_counts'])
     if record.get('phase') == 'diagnosing' and _repair_attempt_live(root, slug, int(record.get('attempts') or 0)):
         return 'busy'
     if _active(root, slug):
@@ -1735,8 +1849,36 @@ def repair_once(
             return 'waiting_retry'
         return 'idle'
     detail = blocked.read_text(encoding='utf-8', errors='replace')
-    if detail.strip().startswith('Chờ dev lead sửa code:'):
-        return 'awaiting_dev'
+    failure = _blocked_incident(root, slug, layout, detail)
+    if failure.klass == 'doctor_decision' and failure.code == 'tts_qa':
+        return 'needs_attention'
+    missing = _missing_dependencies(layout, detail, failure.station)
+    if missing:
+        incidents.decide(root, slug, failure, missing_inputs=missing)
+        return 'waiting_dependency'
+    linked_ticket = record.get('dev_ticket')
+    if detail.strip().startswith('Chờ dev lead sửa code:') or (
+            linked_ticket and record.get('incident_key') == failure.key()):
+        if not linked_ticket:
+            return 'awaiting_dev'
+        ticket = incidents.read_ticket(root, Path(linked_ticket).stem)
+        if ticket['status'] != 'fixed':
+            doctor_questions.supersede_kind(root, slug, 'escalation', reason='Đã chuyển sang phiếu kỹ thuật.')
+            return 'awaiting_dev'
+        incidents._record_ticket_release(root, ticket)
+        ticket_failure = incidents.incident_by_key(root, slug, ticket['incident_key'])
+        if ticket_failure is None:
+            ticket_failure = incidents.Incident(
+                ticket['revision'], ticket['station'], ticket['code'], incidents.Target(**ticket['target']),
+                ticket.get('input_hash', ''), ticket['klass'],
+            )
+        if incidents.decide(root, slug, ticket_failure).action != 'run':
+            return 'awaiting_dev'
+        _release(root, slug)
+        record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
+        record.pop('dev_ticket', None)
+        write_yaml_atomic(record_path, record)
+        return 'retry_requested'
     # Each retry gets a new log path. It is evidence, not a new failure.
     reason = _normalize_incident_reason(detail)
     product_plan = _product_review_presentation_plan(layout, reason)
@@ -1751,31 +1893,41 @@ def repair_once(
         )
         if applied is not None:
             return 'retry_requested'
+        stage = playbook.review_budget_stage_from_detail(detail)
+        if (stage and review_budget.enabled(layout.artifact_root)
+                and not review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']
+                and any(row.get('outcome') == 'dispatched'
+                        for row in incidents.attempts_for(root, slug, failure.key()))):
+            return 'waiting_input'
         _diagnose_editorial_stop(
             root, slug, layout, logs=logs, reason=reason, detail=detail,
             record=record, record_path=record_path, invoke=invoke,
         )
-        _escalate_to_supervisor(
+        outcome = _escalate_to_supervisor(
             root, slug, layout,
             reason=reason,
             detail=detail,
             record=record,
             skip_playbook=True,
         )
-        return 'needs_attention'
+        return 'awaiting_dev' if (outcome or {}).get('awaiting_dev') else 'needs_attention'
     incident = {'state': layout.manifest.state.value, 'reason': reason}
-    if record.get('incident') != incident or record.get('phase') == 'validated':
+    previous_key = record.get('incident_key')
+    same_incident = previous_key == failure.key() if previous_key else record.get('incident') == incident
+    if not same_incident or record.get('phase') == 'validated':
         doctor_questions.supersede_kind(
             root, slug, 'escalation', reason='Xuất hiện sự cố mới khác trước.',
         )
         # Keep attempt numbers and playbook auto counts monotonic across incidents.
         attempts = record.get('attempts', 0)
-        auto_counts = dict(record.get('playbook_auto_counts') or {})
+        auto_counts = playbook.normalize_auto_counts(record.get('playbook_auto_counts'))
         record = {'revision': layout.manifest.active_revision, 'attempts': attempts,
-                  'incident': incident, 'attempts_before_incident': attempts}
+                  'incident': incident, 'incident_key': failure.key(), 'attempts_before_incident': attempts}
         if auto_counts:
             record['playbook_auto_counts'] = auto_counts
         write_yaml_atomic(record_path, record)
+    else:
+        record.update(incident=incident, incident_key=failure.key())
     resumed_plan: Diagnosis | None = None
     if record.get('phase') == 'waiting_idle':
         if _active(root):
@@ -1786,8 +1938,16 @@ def repair_once(
                 resumed_plan = Diagnosis.model_validate(raw_diag)
             except (TypeError, ValueError):
                 resumed_plan = None
-    if record.get('phase') == 'awaiting_dev':
-        return 'awaiting_dev'
+    if failure.klass in {'code_defect', 'deterministic_data'} and production_incident(root, slug) is not None:
+        decision = incidents.decide(root, slug, failure)
+        if decision.action == 'ticket':
+            _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
+            return 'awaiting_dev'
+        if decision.action == 'run':
+            _release(root, slug)
+            record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
+            write_yaml_atomic(record_path, record)
+            return 'retry_requested'
     r5_plan = _r5_presentation_plan(layout, reason)
     presentation = r5_plan or product_plan
     presentation_plan, presentation_signature = presentation if presentation else (None, None)
@@ -1799,7 +1959,9 @@ def repair_once(
         record['attention_reason'] = _PRESENTATION_LIMIT_REASON
         record['diagnosis'] = presentation_plan.model_dump(mode='json')
         write_yaml_atomic(record_path, record)
-        _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
+        outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
+        if (outcome or {}).get('awaiting_dev'):
+            return 'awaiting_dev'
         return 'needs_attention' if already_escalated else 'exhausted'
     delegation = record.get('delegation') or {}
     legacy_r5_hold = (
@@ -1816,23 +1978,32 @@ def repair_once(
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
         if isinstance(outcome, dict) and outcome.get('playbook_applied'):
             return 'retry_requested'
-        return 'needs_attention'
-    now = datetime.now(UTC)
+        return 'awaiting_dev' if (outcome or {}).get('awaiting_dev') else 'needs_attention'
+    now = incidents._now()
     if record.get('phase') == 'cooldown' and _in_cooldown(record, now):
         return 'cooldown'
-    if record.get('transient_retry_pending'):
-        record.pop('transient_retry_pending', None)
-        record.pop('retry_after', None)
-        _release(root, slug)
-        record['phase'] = 'retry_requested'
-        record['retry_requested_at'] = now.isoformat()
+    if failure.klass == 'transient':
+        if not record.get('transient_retry_pending') and production_incident(root, slug) is None:
+            incidents.record_attempt(root, slug, failure, 'failed')
+        decision = incidents.decide(root, slug, failure)
+        if decision.action == 'retry_after':
+            record.update(phase='cooldown', transient_retry_pending=True,
+                          retry_after=decision.retry_at.isoformat(),
+                          transient_failures=len(incidents.attempts_for(root, slug, failure.key())))
+        elif decision.action == 'run':
+            _release(root, slug)
+            record.update(phase='retry_requested', retry_requested_at=now.isoformat())
+            record.pop('transient_retry_pending', None)
+            record.pop('retry_after', None)
+        elif decision.action == 'ticket':
+            _hold_for_dev(root, slug, failure, record, cause=failure.message or reason)
+            return 'awaiting_dev'
         write_yaml_atomic(record_path, record)
-        return 'retry_requested'
+        return record['phase']
     if respect_cooldown and record.get('phase') == 'repair_failed' and _in_cooldown(record, now):
         return 'cooldown'
-    if (record.get('transient_failures', 0) >= MAX_TRANSIENT_FAILURES
-            or (presentation_plan is None
-                and record.get('attempts', 0) - record.get('attempts_before_incident', 0) >= MAX_REPAIRS)):
+    if (presentation_plan is None
+            and record.get('attempts', 0) - record.get('attempts_before_incident', 0) >= MAX_REPAIRS):
         record['phase'] = 'needs_attention'
         record['attention_reason'] = (
             'Đã hết lượt tự sửa cho lỗi này. Cần người vận hành xem chẩn đoán '
@@ -1842,34 +2013,30 @@ def repair_once(
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
         if isinstance(outcome, dict) and outcome.get('playbook_applied'):
             return 'retry_requested'
-        return 'exhausted'
-    if playbook.is_transient_network_error(detail):
-        count = int(record.get('transient_failures') or 0) + 1
-        delay = playbook.TRANSIENT_BACKOFF_SECONDS[
-            min(count - 1, len(playbook.TRANSIENT_BACKOFF_SECONDS) - 1)
-        ]
-        record['transient_failures'] = count
-        record['phase'] = 'cooldown'
-        record['transient_retry_pending'] = True
-        record['retry_after'] = (now + timedelta(seconds=delay)).isoformat()
-        write_yaml_atomic(record_path, record)
-        return 'cooldown'
-    diagnosis_event = None
-    diagnosis_stage = 'diagnosis:' + canonical_json_hash({'reason': reason})
-    if resumed_plan is None and presentation_plan is None and review_budget.enabled(layout.artifact_root):
-        diagnosis_event = uuid4().hex
-        try:
-            review_budget.consume_review_budget(layout.artifact_root, diagnosis_stage, diagnosis_event)
-            review_budget.record_evidence(layout.artifact_root, diagnosis_stage, diagnosis_event,
-                                          {'incident': incident, 'reason': reason, 'outcome': 'diagnosing'})
-        except ValueError as exc:
-            record['phase'] = 'needs_attention'
-            record['attention_reason'] = str(exc)
-            write_yaml_atomic(record_path, record)
-            outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=str(exc), record=record)
-            if isinstance(outcome, dict) and outcome.get('playbook_applied'):
-                return 'retry_requested'
-            return 'exhausted'
+        return 'awaiting_dev' if (outcome or {}).get('awaiting_dev') else 'exhausted'
+    if failure.klass == 'deterministic_data' and failure.target.file and presentation_plan is None:
+        routing = incidents.decide(root, slug, failure, writable=lambda _: False)
+        target = failure.target
+        if routing.action == 'route_to_owner':
+            position = ' / '.join(filter(None, (target.file, target.scene, target.shot, target.clip, target.field)))
+            presentation_plan = Diagnosis(
+                action='delegate', delegate_role=routing.owner_role, cause=failure.message or failure.code,
+                evidence=list(failure.evidence) or ['production-retry.yaml'],
+                brief=f'Sửa đích {position}. {failure.message or failure.code}',
+            )
+        elif routing.action == 'ask_doctor':
+            record['delegation'] = {'requires_doctor_reopen': True}
+            _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
+            return 'needs_attention'
+        elif routing.action == 'ticket':
+            _hold_for_dev(root, slug, failure, record, cause=failure.message or reason)
+            return 'awaiting_dev'
+    for station in ('repair_diagnose', 'repair_accept'):
+        previous = _stage_incident(root, slug, failure, station)
+        if previous.klass == 'transient':
+            decision = incidents.preview_decision(root, slug, previous, now=now)
+            if decision.action == 'retry_after':
+                return 'cooldown'
     # Keep diagnosis and engineer output separate from project approval artifacts.
     record.update(
         attempts=record.get('attempts', 0) + 1,
@@ -1918,21 +2085,34 @@ def repair_once(
     maintenance = contextlib.ExitStack()
     before_bytes: dict[str, bytes] = {}
     before_paths: set[str] = set()
+    repair_stage = 'repair_diagnose'
     try:
         plan = presentation_plan or resumed_plan
         if plan is not None:
             write_yaml_atomic(work / 'diagnosis.yaml', plan.model_dump(mode='json'))
         else:
-            plan = _ask(root, slug, 'coordinator_senior', 'repair_diagnose', context,
-                        work / 'diagnosis.yaml', Diagnosis, invoke)
-            if diagnosis_event:
-                review_budget.record_evidence(layout.artifact_root, diagnosis_stage, diagnosis_event,
-                                              {'cause': plan.cause, 'evidence': plan.evidence, 'outcome': 'diagnosed',
-                                               'incident': incident, 'report': str(work / 'diagnosis.yaml')})
+            plan = _diagnose_once(root, slug, failure, context, work / 'diagnosis.yaml', invoke)
+            if plan is None:
+                _hold_for_dev(root, slug, failure, record, cause=reason)
+                return 'awaiting_dev'
         record['diagnosis'] = plan.model_dump(mode='json')
         if plan.action == 'hold':
             record['phase'] = 'needs_attention'
         elif plan.action == 'delegate':
+            prior = incidents.incident_by_key(root, slug, failure.key())
+            request_evidence = {
+                path.relative_to(root).as_posix() for path, item in change_request.pending(layout.project_dir)
+                if not str((item.get('context') or {}).get('source') or '').startswith(('leader-', 'playbook:'))
+            }
+            dispatched = any(row.get('outcome') == 'dispatched'
+                             for row in incidents.attempts_for(root, slug, failure.key()))
+            if dispatched and request_evidence.difference(prior.evidence if prior else ()):
+                incidents.record_release(root, slug, failure.key(), 'new_evidence')
+            # The first failed production attempt may be handed to its owner. A repeat
+            # with the same input requires new evidence or a change to that input.
+            if dispatched and incidents.decide(root, slug, failure).action != 'run':
+                record['phase'] = 'waiting_input'
+                return 'waiting_input'
             use_revise_product = not plan.requires_doctor and _can_delegate_revise_product(layout, plan.delegate_role)
             if use_revise_product and presentation_signature is None:
                 scenes = _presentation_scenes(reason) or _presentation_scenes(plan.brief)
@@ -1945,6 +2125,9 @@ def repair_once(
                 phase, delegation = _delegate_content_fix(root, slug, layout, plan, record['attempts'])
                 record['delegation'] = delegation
                 if phase == 'retry_requested':
+                    incidents.record_attempt(root, slug, replace(
+                        failure, evidence=tuple(sorted(set(failure.evidence) | request_evidence)),
+                    ), 'dispatched')
                     record['retry_requested_at'] = datetime.now(UTC).isoformat()
                     if delegation['step'] == 'revise_product':
                         _count_presentation_repair(record.setdefault('playbook_auto_counts', {}), presentation_signature)
@@ -1952,30 +2135,16 @@ def repair_once(
         elif plan.action == 'repair':
             # Repair engineer no longer edits code directly; open a dev ticket and hold for dev lead.
             record['attempts'] = max(0, record['attempts'] - 1)
-            ticket_now = datetime.now(UTC)
-            ticket_path = (
-                root / 'topics/dev-tickets' / f"{ticket_now.strftime('%Y%m%dT%H%M%S')}-{slug}.yaml"
-            )
-            write_yaml_atomic(ticket_path, {
-                'slug': slug,
-                'revision': layout.manifest.active_revision,
-                'cause': plan.cause,
-                'files': list(plan.files),
-                'tests': list(plan.tests),
-                'brief': plan.brief,
-                'created_at': ticket_now.isoformat(),
-                'status': 'open',
-            })
-            short_cause = ' '.join(plan.cause.split())[:160]
-            blocked_reason = f'Chờ dev lead sửa code: {short_cause}'
-            write_text_atomic(blocked, blocked_reason + '\n')
-            record['dev_ticket'] = ticket_path.relative_to(root).as_posix()
-            record['incident'] = {
-                'state': layout.manifest.state.value,
-                'reason': _normalize_incident_reason(blocked_reason),
-            }
-            record['phase'] = 'awaiting_dev'
+            failure = replace(failure, klass='code_defect',
+                              evidence=(*plan.evidence, _diagnosis_cache(logs, failure).relative_to(root).as_posix()))
+            if incidents.decide(root, slug, failure).action == 'ticket':
+                _hold_for_dev(root, slug, failure, record, cause=plan.cause, files=tuple(plan.files))
         else:
+            repair_stage = 'repair_accept'
+            acceptance = _stage_incident(root, slug, failure, repair_stage)
+            if incidents.decide(root, slug, acceptance).action != 'run':
+                _hold_for_dev(root, slug, failure, record, cause=plan.cause)
+                return 'awaiting_dev'
             repair_after = {relative: (root / relative).read_bytes()
                             for relative in record.get('changed_files', []) if relative in before_bytes}
             diff = scoped_review.packet(
@@ -1997,6 +2166,10 @@ def repair_once(
             record['acceptance'] = accepted.model_dump(mode='json')
             if not accepted.passed:
                 raise ValueError(accepted.reason)
+            incidents.record_evidence(root, slug, replace(
+                acceptance, evidence=((work / 'acceptance.yaml').relative_to(root).as_posix(),),
+            ))
+            incidents.record_attempt(root, slug, acceptance, 'dispatched')
             _release(root, slug)
             record['retry_requested_at'] = datetime.now(UTC).isoformat()
             record['phase'] = 'retry_requested'
@@ -2011,15 +2184,25 @@ def repair_once(
     ) as error:
         if before_bytes or before_paths:
             _restore_workspace(root, before_bytes, before_paths)
+        stage = _stage_incident(root, slug, failure, repair_stage)
         if isinstance(error, AllAgentsExhausted) or classify_failure(error) == 'transient':
+            stage = replace(stage, klass='transient')
+            incidents.record_attempt(root, slug, stage, 'failed')
+            decision = incidents.decide(root, slug, stage)
             record['attempts'] = max(0, record['attempts'] - 1)
-            record['transient_failures'] = record.get('transient_failures', 0) + 1
+            record['transient_failures'] = len(incidents.attempts_for(root, slug, stage.key()))
+            if decision.action == 'ticket':
+                _hold_for_dev(root, slug, stage, record, cause=_sanitize_reason(error))
+                return 'awaiting_dev'
             record['phase'] = 'cooldown'
-            delay = QUOTA_COOLDOWN_SECONDS
+            retry_at = decision.retry_at or now
+            if isinstance(error, AllAgentsExhausted) and error.earliest_return:
+                retry_at = max(retry_at, error.earliest_return)
         else:
+            incidents.record_attempt(root, slug, replace(stage, klass='deterministic_data'), 'failed')
             record['phase'] = 'repair_failed'
-            delay = REPAIR_COOLDOWN_SECONDS
-        record['retry_after'] = (datetime.now(UTC) + timedelta(seconds=delay)).isoformat()
+            retry_at = now + timedelta(seconds=REPAIR_COOLDOWN_SECONDS)
+        record['retry_after'] = retry_at.isoformat()
         record['error'] = _sanitize_reason(error)
     finally:
         write_yaml_atomic(record_path, record)

@@ -51,6 +51,7 @@ from healthvideo.workflows import (
     doctor_questions,
     factory,
     feedback_inbox,
+    incidents,
     medanim_library,
     playbook,
     product_review,
@@ -1430,6 +1431,23 @@ def _project_retry_after(
     return min(deadlines).isoformat() if deadlines else None
 
 
+def _dev_tickets(root: Path) -> list[dict]:
+    return [{
+        'id': ticket['id'], 'slug': ticket.get('slug'), 'code': ticket.get('code'),
+        'summary': _first_line(ticket.get('cause'))[:220], 'opened_at': ticket.get('opened_at'),
+        'revision': ticket.get('revision'),
+    } for ticket in incidents.open_tickets(root)]
+
+
+def _awaiting_dev(root: Path, slug: str, revision: str) -> dict | None:
+    matching = [row for row in _dev_tickets(root)
+                if row['slug'] == slug and row['revision'] in {None, revision}]
+    if not matching:
+        return None
+    ticket = max(matching, key=lambda row: str(row['opened_at'] or ''))
+    return {'ticket_id': ticket['id'], 'summary': ticket['summary'], 'opened_at': ticket['opened_at']}
+
+
 def overview(
     root: Path,
     *,
@@ -1624,6 +1642,7 @@ def overview(
             'r5': is_r5,
             'blocked': note,
             'doctor_question': open_q,
+            'awaiting_dev': _awaiting_dev(root, path.name, project.active_revision),
             'paused': is_paused,
             'is_running': is_running,
             'in_queue': path.name in queue_dates,
@@ -1783,6 +1802,7 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
             'gate': gate,
             'blocked': note,
             'doctor_question': open_q,
+            'awaiting_dev': _awaiting_dev(root, path.name, project.active_revision),
             'paused': is_paused,
             'progress': progress_info,
             'handler': project_handler(
@@ -2478,6 +2498,7 @@ def review_bundle(
             'gate': gate, 'revision': project.active_revision,
             'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
             'doctor_question': open_q,
+            'awaiting_dev': _awaiting_dev(root, project_dir.name, project.active_revision),
             'progress': progress_info,
             'stage_index': stage_index(project), 'stages': list(STAGES), 'revisions': revisions,
             'topic_card': _safe_yaml(rev / 'topic/card.yaml'),
@@ -2569,6 +2590,7 @@ def review_bundle(
         'gate': gate, 'revision': project.active_revision,
         'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
         'doctor_question': open_q,
+        'awaiting_dev': _awaiting_dev(root, project_dir.name, project.active_revision),
         'progress': progress_info,
         'stage_index': stage_index(project), 'stages': list(STAGES), 'revisions': revisions,
         'topic_card': _safe_yaml(rev / 'topic/card.yaml'),
@@ -2911,6 +2933,10 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(HTTPStatus.OK, self.server.html_bytes(), 'text/html; charset=utf-8')
             elif path == '/api/ping':
                 self._json({'app': APP_ID})
+            elif path == '/api/dev-tickets':
+                tickets = _dev_tickets(self.server.root)
+                self._json({'open': [{k: row[k] for k in ('id', 'slug', 'code', 'summary', 'opened_at')}
+                                     for row in tickets], 'count': len(tickets)})
             elif path == '/api/poll':
                 self._json({
                     'status': self.server.cached_state(),
@@ -3206,6 +3232,7 @@ def _logs_sig(root: Path) -> tuple:
 
 def _state_fingerprint(root: Path, agents: Callable[[], list[str]] | None = None) -> tuple:
     return (
+        _dir_sig(root / 'topics/dev-tickets', suffix='.yaml'),
         factory.running_pid(root),
         tuple(agents()) if agents is not None else None,
         _stat_sig(root / 'topics/.xuong.lock'),
@@ -3222,6 +3249,7 @@ def _state_fingerprint(root: Path, agents: Callable[[], list[str]] | None = None
 
 def _overview_fingerprint(root: Path) -> tuple:
     return (
+        _dir_sig(root / 'topics/dev-tickets', suffix='.yaml'),
         factory.running_pid(root),
         _stat_sig(root / 'topics/.xuong.lock'),
         _stat_sig(root / 'topics/queue.yaml'),

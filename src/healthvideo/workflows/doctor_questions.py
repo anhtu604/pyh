@@ -6,13 +6,16 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from functools import wraps
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import yaml
 
-from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
+from healthvideo.storage.revision_lock import revision_lock
+from healthvideo.workflows import incidents
 
 QUESTION_FILE = 'doctor-question.yaml'
 HISTORY_FILE = 'doctor-questions-history.yaml'
@@ -185,7 +188,15 @@ def has_matching_answered_history(
     return None
 
 
-def supersede(
+def _serialized(function):
+    @wraps(function)
+    def call(root, slug, *args, **kwargs):
+        with revision_lock(question_path(root, slug), timeout=5):
+            return function(root, slug, *args, **kwargs)
+    return call
+
+
+def _supersede(
     root: Path,
     slug: str,
     *,
@@ -216,6 +227,9 @@ def supersede(
     return archived
 
 
+supersede = _serialized(_supersede)
+
+
 def supersede_kind(
     root: Path,
     slug: str,
@@ -231,6 +245,7 @@ def supersede_kind(
     return supersede(root, slug, reason=reason, now=now)
 
 
+@_serialized
 def ask(
     root: Path,
     slug: str,
@@ -246,6 +261,7 @@ def ask(
     now: datetime | None = None,
     pronunciation_terms: Sequence[Mapping[str, Any]] | None = None,
     tts_lines: Sequence[Mapping[str, Any]] | None = None,
+    incident: incidents.Incident | None = None,
 ) -> dict[str, Any]:
     """Create an open question atomically; deduplicate open or answered questions."""
     path = question_path(root, slug)
@@ -263,19 +279,57 @@ def ask(
     normalized_context = _normalize_context(context)
     fp_clean = str(fingerprint or '').strip()
     sig_clean = str(signature or '').strip()
+    project_dir = root / 'projects' / slug
+    manifest = project_dir / 'project.yaml'
+    active_revision = str(read_yaml(manifest).get('active_revision') or '') if manifest.is_file() else ''
+    if incident is None:
+        direct_inputs = normalized_context
+        if tts_lines is not None:
+            direct_inputs = [
+                (line.get('line'), line.get('text'), sorted(
+                    (str(flag.get('script_word') or ''), str(flag.get('heard') or ''))
+                    for flag in line.get('flags', ()) if isinstance(flag, Mapping)
+                )) for line in tts_lines
+            ]
+        elif pronunciation_terms is not None:
+            direct_inputs = list(pronunciation_terms)
+        elif fp_clean:
+            direct_inputs = fp_clean
+        if kind_clean == 'stuck_issue' and station_clean in {'07', '12'} and re.fullmatch(r'\d{3}', active_revision):
+            critic = 'script' if station_clean == '07' else 'product'
+            report = project_dir / 'revisions' / active_revision / f'reviews/{critic}-review-log.yaml'
+            rounds = read_yaml(report).get('rounds') or [] if report.is_file() else []
+            if rounds and isinstance(rounds[-1], dict):
+                bound_hash = rounds[-1].get('script_sha256' if critic == 'script' else 'render_sha256')
+                if bound_hash:
+                    direct_inputs = [bound_hash, sorted(_context_signature(normalized_context))]
+        incident = incidents.Incident(active_revision, station_clean, kind_clean, incidents.Target(),
+                                      canonical_json_hash(direct_inputs), 'doctor_decision')
+    key = incident.key()
 
     existing = open_question(root, slug)
     if (
         existing is not None
         and str(existing.get('kind') or '') == kind_clean
         and str(existing.get('station') or '') == station_clean
+        and existing.get('revision') in {None, active_revision}
     ):
+        if existing.get('incident_key') in {None, key}:
+            incidents.record_evidence(root, slug, incident)
         return existing
 
+    prior = next((item for item in reversed(history(root, slug))
+                  if item.get('incident_key') == key), None)
+    if prior is not None:
+        incidents.record_evidence(root, slug, incident)
+        return prior
     if fp_clean:
         prior = answered_for_fingerprint(root, slug, fp_clean)
-        if prior is not None:
+        if prior is not None and prior.get('incident_key') in {None, key}:
             return prior
+    decision = incidents.decide(root, slug, incident)
+    if decision.action != 'ask_doctor':
+        return {'status': 'suppressed', 'incident_key': key}
 
     payload: dict[str, Any] = {
         'id': f'dq-{uuid4().hex[:12]}',
@@ -287,21 +341,22 @@ def ask(
         'allow_free_text': bool(allow_free_text),
         **({'fingerprint': fp_clean} if fp_clean else {}),
         **({'signature': sig_clean} if sig_clean else {}),
+        'incident_key': key,
         'created_at': (now or datetime.now(UTC)).isoformat(timespec='seconds'),
         'status': 'open',
         'answer': None,
         **({'pronunciation_terms': list(pronunciation_terms)} if pronunciation_terms is not None else {}),
         **({'tts_lines': list(tts_lines)} if tts_lines is not None else {}),
     }
-    from healthvideo.workflows.external_revision import external_revision_id
-
-    revision = external_revision_id(root / 'projects' / slug)
-    if revision is not None:
-        payload['revision'] = revision
+    if active_revision:
+        payload['revision'] = active_revision
+    if existing is not None:
+        _supersede(root, slug, reason='Đã mở câu hỏi khác cho dự án.')
     write_yaml_atomic(path, payload)
     return payload
 
 
+@_serialized
 def answer(
     root: Path,
     slug: str,
@@ -327,6 +382,10 @@ def answer(
         raise ValueError('Câu hỏi này đã được trả lời.')
     if str(data.get('id') or '') != qid:
         raise ValueError('Mã câu hỏi không khớp; vui lòng tải lại trang.')
+    manifest = root / 'projects' / slug / 'project.yaml'
+    if data.get('revision') and manifest.is_file() and (
+            str(read_yaml(manifest).get('active_revision')) != data['revision']):
+        raise ValueError('Revision của câu hỏi đã thay đổi; tải lại trước khi trả lời.')
 
     opt_id = str(option_id).strip() if option_id is not None else ''
     clean_text = str(text or '').strip()[:MAX_FREE_TEXT_CHARS]
@@ -402,15 +461,25 @@ def answer(
     hist_entries.append(answered)
     write_yaml_atomic(history_path(root, slug), {'version': 1, 'entries': hist_entries})
     path.unlink(missing_ok=True)
+    if data.get('kind') in {'pronunciation', 'tts_qa', 'stuck_issue'} and data.get('incident_key'):
+        incidents.record_release(root, slug, data['incident_key'], 'doctor_decision')
     if data.get('kind') == 'tts_qa' and opt_id in {'accept', 'retry'}:
-        from healthvideo.workflows.production_retry import clear_retry
+        from healthvideo.workflows.production_retry import (
+            clear_retry,
+            production_incident,
+        )
 
         # The runner records a validation hold after produce raises. The doctor's
         # explicit listening/retry decision releases only this TTS hold, so the
         # normal scheduler can resume without a separate technical retry button.
         marker = 'Whisper TTS QA blocked before render'
         hold = path.parent / 'production-retry.yaml'
-        if hold.is_file() and marker in str(read_yaml(hold).get('reason', '')):
+        retry = read_yaml(hold) if hold.is_file() else {}
+        if marker in str(retry.get('reason', '')):
+            if 'incident' in retry and (failure := production_incident(root, slug)) is not None:
+                incidents.record_release(root, slug, failure.key(), 'doctor_decision')
+                if incidents.decide(root, slug, failure).action != 'run':
+                    return answered
             clear_retry(root, slug)
         blocked = path.parent / 'blocked.txt'
         if blocked.is_file() and marker in blocked.read_text(encoding='utf-8'):

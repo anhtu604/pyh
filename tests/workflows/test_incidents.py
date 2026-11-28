@@ -1,0 +1,197 @@
+import subprocess
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.workflows import incidents
+
+
+def sample(**changes):
+    return replace(
+        incidents.Incident("002", "produce", "zod.too_small", incidents.Target(),
+                           "hash", "deterministic_data"), **changes
+    )
+
+
+def test_key_ignores_message_and_evidence():
+    assert sample().key() == sample(message="error", evidence=("render.log",)).key()
+
+
+def test_key_changes_with_input_hash():
+    assert sample().key() != sample(input_hash="changed").key()
+
+
+def test_normalize_legacy_reason():
+    normalize = incidents.normalize_legacy_reason
+    assert normalize("Scene S19 shot S19_SH01 frame [211,399): visual gap exceeds 6s") == normalize(
+        "Scene S04 shot S04_SH01 frame [215,298): visual gap exceeds 6s"
+    )
+
+
+def classify(error):
+    return incidents.classify_exception(error, revision="002", station="produce")
+
+
+def test_classify_zod_render_error_is_deterministic():
+    error = RuntimeError("Chunk CH01 render failed")
+    error.__cause__ = incidents.IncidentError(sample())
+    assert classify(error) == sample()
+    error.__cause__ = incidents.IncidentError(sample(klass="transient"))
+    assert classify(error).klass == "deterministic_data"
+
+
+def test_unknown_exception_is_code_defect():
+    assert classify(KeyError("S36")).klass == "code_defect"
+    assert classify(OSError("unrecognized failure")).klass == "code_defect"
+
+
+def test_timeout_is_transient():
+    assert classify(subprocess.TimeoutExpired("command", 120)).klass == "transient"
+
+
+def test_valueerror_domain_is_deterministic():
+    assert classify(ValueError("M6.4 final scene must be nonmedical brand_outro")).klass == (
+        "deterministic_data"
+    )
+
+
+def decide(root, incident=None, **kwargs):
+    return incidents.decide(root, "topic", incident or sample(), **kwargs)
+
+
+def fail(root, incident=None):
+    incidents.record_attempt(root, "topic", incident or sample(), "failed")
+
+
+def test_same_key_after_failure_skips(tmp_path):
+    fail(tmp_path)
+    assert decide(tmp_path).action == "skip_no_change"
+
+
+@pytest.mark.parametrize("why", ["input_changed", "ticket_fixed", "doctor_decision", "new_evidence"])
+def test_release_reasons_grant_one_run(tmp_path, why):
+    fail(tmp_path)
+    incidents.record_release(tmp_path, "topic", sample().key(), why)
+    assert decide(tmp_path).action == "run"
+    assert decide(tmp_path).action == "skip_no_change"
+
+
+def test_answer_grants_exactly_one_run(tmp_path):
+    incident = sample(klass="doctor_decision")
+    key = incident.key()
+    assert decide(tmp_path, incident).action == "ask_doctor"
+    incidents.record_release(tmp_path, "topic", key, "doctor_decision")
+    assert decide(tmp_path, incident).action == "run"
+    fail(tmp_path, incident)
+    assert decide(tmp_path, replace(incident, evidence=("new.log",))).action == "skip_no_change"
+    assert incident.key() == key
+
+
+def test_deterministic_never_retry_after(tmp_path):
+    assert decide(tmp_path).action == "run"
+    fail(tmp_path)
+    assert decide(tmp_path).action == "skip_no_change"
+
+
+def test_transient_backoff(tmp_path, monkeypatch):
+    now = datetime(2026, 11, 28, tzinfo=UTC)
+    monkeypatch.setattr(incidents, "_now", lambda: now)
+    incident = sample(klass="transient")
+    for delay in (120, 600, 1800):
+        fail(tmp_path, incident)
+        result = decide(tmp_path, incident)
+        assert result.action == "retry_after"
+        assert result.retry_at == now + timedelta(seconds=delay)
+        now = result.retry_at
+        assert decide(tmp_path, incident).action == "run"
+    fail(tmp_path, incident)
+    assert decide(tmp_path, incident).action == "ticket"
+
+
+def test_scope_route(tmp_path):
+    def route(file):
+        return decide(tmp_path, sample(target=incidents.Target(file=file)), writable=lambda _: False)
+
+    result = route("storyboard/storyboard.yaml")
+    assert (result.action, result.owner_role) == ("route_to_owner", "storyboard_director")
+    assert route("video/src/test.ts").action == "ticket"
+    approval = tmp_path / "projects/topic/revisions/002/reviews/medical-approval.yaml"
+    approval.parent.mkdir(parents=True)
+    approval.touch()
+    assert route("script/script.yaml").action == "ask_doctor"
+    assert decide(tmp_path, sample(target=incidents.Target(file="script/script.yaml")),
+                  writable=lambda _: True).action == "ask_doctor"
+
+
+def test_missing_inputs_wait(tmp_path):
+    fail(tmp_path)
+    incidents.record_release(tmp_path, "topic", sample().key(), "doctor_decision")
+    result = decide(tmp_path, missing_inputs=("assets/r5/catalog.yaml",))
+    assert result.action == "wait_dependency"
+    assert result.missing == ("assets/r5/catalog.yaml",)
+    assert decide(tmp_path).action == "run"
+
+
+def test_technical_budget_two_then_ticket(tmp_path):
+    fail(tmp_path, sample(input_hash="one"))
+    fail(tmp_path, sample(input_hash="two"))
+    assert decide(tmp_path, sample(input_hash="three")).action == "ticket"
+
+
+@pytest.mark.parametrize("code", ["pronunciation", "tts_qa", "stuck_issue", "medical_gate", "video_gate"])
+def test_doctor_decision_classes_still_ask(tmp_path, code):
+    assert decide(tmp_path, sample(code=code, klass="doctor_decision")).action == "ask_doctor"
+    assert decide(tmp_path, sample(klass="content_quality")).action == "run"
+
+
+def test_unclassified_defaults_to_ticket(tmp_path):
+    assert decide(tmp_path, sample(klass="code_defect")).action == "ticket"
+
+
+def test_open_ticket_dedups_by_key(tmp_path):
+    first = incidents.open_ticket(tmp_path, "topic", sample(evidence=("one.log",)), cause="cause")
+    second = incidents.open_ticket(tmp_path, "topic", sample(evidence=("two.log",)), cause="cause")
+    assert first == second
+    assert read_yaml(first)["evidence"] == ["one.log", "two.log"]
+    assert len(incidents.open_tickets(tmp_path)) == 1
+
+
+def test_close_ticket_releases_once(tmp_path):
+    incident = sample(klass="code_defect", target=incidents.Target(file="src/file.py"))
+    path = incidents.open_ticket(tmp_path, "topic", incident, cause="cause")
+    incidents.close_ticket(tmp_path, path.stem, commit="abc1234")
+    assert (read_yaml(path)["status"], read_yaml(path)["fixed_by"]) == ("fixed", "abc1234")
+    assert decide(tmp_path, incident).action == "run"
+    incidents.close_ticket(tmp_path, path.stem, commit="abc1234")
+    fail(tmp_path, incident)
+    assert decide(tmp_path, incident).action != "run"
+    assert incidents.open_ticket(tmp_path, "topic", incident, cause="recurrence") == path
+    with pytest.raises(ValueError, match="đã cấp"):
+        incidents.close_ticket(tmp_path, path.stem, commit="abc1234")
+
+
+def test_legacy_records_load(tmp_path):
+    from healthvideo.workflows.playbook import normalize_auto_counts
+
+    path = tmp_path / "topics/dev-tickets/20261128T112404-topic.yaml"
+    write_yaml_atomic(path, {"slug": "topic", "revision": "002", "cause": "CH01", "status": "open"})
+    legacy = incidents.open_tickets(tmp_path)[0]
+    assert legacy["id"] == path.stem
+    assert legacy["code"].startswith("legacy:")
+    equivalent = sample(code=legacy["code"], station="repair", input_hash="", klass="code_defect")
+    assert incidents.open_ticket(tmp_path, "topic", equivalent, cause="same fault") == path
+    for counts in (2, {"presentation": {"by_fault": {"old fault": 2}}}, {"old fault": 2}, "2"):
+        leader = tmp_path / "topics/logs/topic/leader-repair.yaml"
+        write_yaml_atomic(leader, {"playbook_auto_counts": counts})
+        assert normalize_auto_counts(read_yaml(leader)["playbook_auto_counts"])
+
+
+def test_incident_claim_is_exclusive(tmp_path):
+    key = sample().key()
+    with (incidents.claim_incident(tmp_path, "topic", key) as first,
+          incidents.claim_incident(tmp_path, "topic", key) as second):
+        assert first and not second
+    with incidents.claim_incident(tmp_path, "topic", key) as later:
+        assert later

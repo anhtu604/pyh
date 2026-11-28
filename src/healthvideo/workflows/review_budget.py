@@ -1,5 +1,6 @@
 """Revision-local D4 ledger. Submission markers and model choices grant no credit."""
 
+import re
 from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
@@ -94,20 +95,33 @@ def review_budget_status(revision: Path, stage: str) -> dict:
     events = data['stages'].get(stage)
     if events is None:
         events = _historical_events(revision, stage)
+    counted = [event for event in events if _counts_as_round(stage, event)]
     grants = list((data.get('grants') or {}).get(stage) or [])
     limit = base_limit + sum(int(g.get('extra_rounds', 0)) for g in grants)
     issue_sets = [{i.get('issue_id') for i in e.get('evidence', {}).get('issues', [])
-                   if i.get('issue_id')} for e in events]
+                   if i.get('issue_id')} for e in counted]
     repeated = sorted(issue_sets[-1] & issue_sets[-2]) if len(issue_sets) >= 2 else []
     pending_grant = any(
-        isinstance(g.get('at_used'), int) and len(events) <= g['at_used']
+        isinstance(g.get('at_used'), int) and len(counted) <= g['at_used']
         for g in grants
     )
     repeated_blocks = bool(repeated) and not pending_grant
-    return {'stage': stage, 'limit': limit, 'used': len(events), 'events': events,
+    return {'stage': stage, 'limit': limit, 'used': len(counted), 'events': events,
             'grants': grants, 'repeated_issues': repeated,
-            'exhausted': len(events) >= limit or repeated_blocks,
+            'exhausted': len(counted) >= limit or repeated_blocks,
             'policy': D4_EXHAUSTED_POLICY}
+
+
+def _counts_as_round(stage: str, event: dict) -> bool:
+    if stage.startswith('diagnosis:') or event['event_id'].startswith('legacy:'):
+        return True
+    result = event.get('recorded_result') or {}
+    return bool(event.get('input_sha256') or (
+        event.get('report_sha256') and (
+            result.get('script_sha256') or result.get('render_sha256')
+            or (stage == 'visual' and 'passed' in result)
+        )
+    ))
 
 
 def grant_extra_round(
@@ -138,7 +152,7 @@ def grant_extra_round(
             'extra_rounds': 1,
             'source': source_clean,
             'issue_key': issue_clean,
-            'at_used': len(events),
+            'at_used': sum(_counts_as_round(stage, event) for event in events),
             'granted_at': datetime.now(UTC).isoformat(),
         }
         stage_grants.append(entry)
@@ -169,9 +183,21 @@ def record_evidence(revision: Path, stage: str, event_id: str, evidence: dict, *
         data = _read(revision)
         for event in data['stages'][stage]:
             if event['event_id'] == event_id:
-                event['evidence'] = {**event.get('evidence', {}), **evidence}
                 if result:
+                    if 'recorded_result' in event:
+                        return
+                    input_hash = evidence.get('script_sha256') or evidence.get('render_sha256')
+                    if stage == 'visual':
+                        index = revision / 'reviews/visual/candidates.yaml'
+                        if index.is_file():
+                            input_hash = sha256_file(index)
+                    if (not event.get('report_sha256') or not isinstance(input_hash, str)
+                            or not re.fullmatch(r'[0-9a-f]{64}', input_hash)):
+                        raise ValueError('Review result requires a report binding and input hash')
+                    require_available(revision, stage)
+                    event['input_sha256'] = input_hash
                     event['recorded_result'] = evidence
+                event['evidence'] = {**event.get('evidence', {}), **evidence}
                 write_yaml_atomic(revision / LEDGER, data)
                 return
         raise ValueError('Unknown budget event')

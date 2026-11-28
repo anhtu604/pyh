@@ -22,6 +22,19 @@ from tests.helpers import (
 runner = CliRunner()
 
 
+def test_cli_ticket_close(tmp_path) -> None:
+    from healthvideo.workflows.incidents import Incident, Target, open_ticket
+
+    ticket = open_ticket(tmp_path, "topic", Incident("001", "produce", "test", Target(), "",
+                                                    "code_defect"), cause="cause")
+    listed = runner.invoke(app, ["ticket", "list", "--root", str(tmp_path)])
+    assert listed.exit_code == 0 and ticket.stem in listed.stdout
+    closed = runner.invoke(app, ["ticket", "close", ticket.stem, "--commit", "abc1234",
+                                "--root", str(tmp_path)])
+    assert closed.exit_code == 0, closed.stdout
+    assert read_yaml(ticket)["status"] == "fixed"
+
+
 @pytest.mark.parametrize(
     "command", [["tts-benchmark"], ["ai-clip"], ["ai-clip", "generate"], ["operator", "orientation"], ["operator", "orientation-search"], ["operator", "orientation-complete"], ["operator", "brief"], ["agent"], ["lease"], ["backup"], ["security-audit"], ["migrate"], ["project", "create"], ["project", "new"], ["project", "migrate"]]
 )
@@ -688,13 +701,14 @@ def test_public_command_surface():
     root = get_command(app)
     expected = {
         (): {"topic", "project", "channel", "telegram", "run", "status", "review", "preview", "produce", "package", "doctor",
-             "duyet", "xuong", "notify-test", "notify-setup", "app", "evidence", "import-revision"},
+             "duyet", "xuong", "notify-test", "notify-setup", "app", "evidence", "import-revision", "ticket"},
         ("topic",): {"discover", "add", "list", "sync-sheet", "discover-ai"},
         ("project",): {"adopt-r5"},
         ("channel",): {"sync-sheet", "import-csv", "analyze", "create-sheet"},
         ("telegram",): {"status", "start", "stop", "run"},
         ("review",): {"open", "approve", "reject", "reopen", "set-pin"},
         ("evidence",): {"elsevier-search", "elsevier-abstract"},
+        ("ticket",): {"list", "close"},
     }
     for path, names in expected.items():
         command = root
