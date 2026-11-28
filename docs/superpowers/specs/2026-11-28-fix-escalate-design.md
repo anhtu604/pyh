@@ -282,4 +282,9 @@ Mỗi gói một nhánh/worktree, một brief tự đủ. Dev lead đọc toàn 
     - "0 câu chuyên môn bị chặn nhầm" kiểm trên khoảng 14 câu chuyên môn đã biết: tất cả phải còn `ask_doctor`.
   - **Thử lại lỗi tạm thời:** tối đa 3 lượt mỗi khóa, chờ 2, 10, 30 phút. Đây là ngân sách riêng, không chung với 2 lượt kỹ thuật của Q7. Hết lượt thì `ticket`.
   - Model codex là `gpt-6.2-sol` (bác sĩ 28/11: thay 6.1 ở mọi chỗ).
-- **Còn mở, cần bác sĩ:** khoảng thời lượng chuẩn của clip dọc 9:16. Hiện có ba khoảng: 60–90 giây (kế hoạch Shorts), 66–162 giây (precheck), 60–180 giây (clip thường). Trong lúc chờ, P4 gom về một hằng số và dùng tạm 60–90 giây.
+- **Thời lượng clip dọc 9:16 (bác sĩ 28/11):** "tùy vào ý muốn trình bày trọn vẹn, không cần bó hẹp vào 1 khung thời gian".
+  - P4 bỏ các khoảng 60–90 / 66–162 / 60–180 giây làm luật chặn nội dung.
+  - Chỉ giữ một trần kỹ thuật duy nhất trong `domain/clip_plan.py`: giới hạn nền tảng của Shorts, 180 giây (5400 frame, tính cả hook, outro và 90 frame CTA). Precheck, kế hoạch Shorts và lúc dựng dùng cùng hằng số này.
+  - Độ dài cụ thể do biên kịch/đạo diễn chọn để ý được trình bày trọn vẹn.
+  - Clip vượt trần là lỗi `deterministic_data` giao người lập kế hoạch clip.
+  - Không có sàn tối thiểu ngoài việc clip phải có nội dung ngoài hook và outro.
