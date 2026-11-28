@@ -617,3 +617,8 @@ phases:
     status: done
     owner: codex
     note: 'Xong 5b97de1: giao revise_product theo cảnh cho playbook và chỉ đạo bác sĩ; lượt tự sửa 2/lỗi, 6/revision; nút thử thêm cấp 1 vòng kiểm định; R5 bắt ZoomChain/ScaleChain/TakeawayCard.'
+  - id: FIX.ESCALATE
+    title: 'Đợt sửa lớn: xưởng chỉ hỏi bác sĩ việc chuyên môn; lỗi kỹ thuật thành phiếu cho dev lead, không hỏi lặp'
+    status: doing
+    owner: claude
+    note: 'Xưởng tạm dừng 28/11. 163 câu hỏi bác sĩ từ 20/11, khoảng 150 do lỗi kỹ thuật. Đang tìm nguyên nhân gốc từng nhóm (codex), sau đó lập kế hoạch chia việc agy Neon và codex.'
