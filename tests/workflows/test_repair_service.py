@@ -1432,7 +1432,7 @@ def test_delegate_post_product_review_routes_to_revise_product_and_escapes_needs
     'Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng.',
     'agent không làm đổi trạng thái (revise_production, trạng thái needs_production_revision)',
 ])
-def test_chat_change_presentation_repair_carries_requests_and_shares_retry_limit(tmp_path, monkeypatch, block):
+def test_chat_change_presentation_repair_carries_requests_and_limits_same_fault(tmp_path, monkeypatch, block):
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
     rev = project / 'revisions/001'
     logs = tmp_path / 'topics/logs' / project.name
@@ -1493,9 +1493,106 @@ def test_chat_change_presentation_repair_carries_requests_and_shares_retry_limit
         'Scene S03 shot SH1 frame [0,120): ReferenceDistribution requires a text_window; owner=storyboard_director',
         encoding='utf-8',
     )
-    assert repair.repair_once(tmp_path, project.name) == 'exhausted'
+    assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
+    counts = read_yaml(logs / repair.REPORT)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
+    assert counts['total'] == 3
+    assert sorted(counts['by_fault'].values()) == [1, 2]
+
+
+@pytest.mark.parametrize('source', ['doctor-escalation', 'playbook:PB-003'])
+def test_directed_presentation_repair_resumes_video_and_carries_scope(tmp_path, monkeypatch, source):
+    project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
+    rev = project / 'revisions/001'
+    from_doctor = source == 'doctor-escalation'
+    direction = ('  Đổi nhịp ở S08_SH01.\nGiữ nguyên lời đọc.  ' if from_doctor
+                 else 'Sửa phần trình bày theo issue, không đổi lời đọc/claim.')
+    approval = rev / 'reviews/medical-approval.yaml'
+    approved = approval.read_bytes()
+    repair.change_request.request_change(
+        project, 'edit_production', 'S02: sửa màu nền.', {'scene': 'S02'}, now=datetime.now(UTC),
+    )
+    write_yaml_atomic(rev / repair.product_review.LOG, {
+        'submitted': 0,
+        'rounds': [{'passed': False, 'issues': [{
+            'at': 'S03@00:28', 'criterion': 'nhip_dung', 'problem': 'Giữ hình quá lâu.',
+            'fix': 'Đổi hình theo nhịp ở S03–S05.', 'fixable': False, 'edits': [],
+        }]}],
+    })
+    monkeypatch.setattr(factory, 'wake_background', lambda *args: None)
+    report_path = tmp_path / 'topics/logs' / project.name / repair.REPORT
+    used = 6 if from_doctor else 5
+    usage = {'by_fault': {'legacy': used}, 'total': used}
+    write_yaml_atomic(report_path, {
+        'revision': '001', 'attempts': 6, 'phase': 'needs_attention',
+        'playbook_auto_counts': {repair._PRESENTATION_RETRY: usage},
+    })
+    if from_doctor:
+        repair.apply_reopen_or_delegate(
+            tmp_path, project.name, repair.resolve_project_layout(project),
+            direction=direction, source=source, delegate_role='editor', wake=False,
+        )
+    else:
+        rule = playbook.PlaybookRule(
+            id='PB-003', created='2026-11-25', source='seed', action='delegate', delegate_role='editor',
+            direction=direction, match={'station': 'repair', 'signature': 'repair:station12_presentation_budget'},
+        )
+        write_yaml_atomic(tmp_path / playbook.PLAYBOOK_REL, {'rules': [rule.model_dump(exclude_none=True)]})
+        monkeypatch.setattr(repair, '_active', lambda *args: False)
+        (report_path.parent / 'blocked.txt').write_text('Review budget exhausted: product', encoding='utf-8')
+        assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
+    guidance = read_yaml(tmp_path / 'topics/logs' / project.name / 'leader-guidance.yaml')
+    assert guidance['step'] == 'revise_product'
+    assert guidance['role'] == 'editor'
+    assert guidance['source'] == source
+    assert direction in guidance['brief']
+    if from_doctor:
+        assert 'Cảnh trong chỉ đạo: S08' in guidance['brief']
+    assert 'S03, S04, S05: Giữ hình quá lâu. Hướng sửa: Đổi hình theo nhịp ở S03–S05.' in guidance['brief']
+    assert 'S02: sửa màu nền.' in guidance['brief']
+    assert repair.resolve_project_layout(project).manifest.state == WorkflowState.PRODUCTION_IN_PROGRESS
+    assert not repair.change_request.pending(project)
+    assert approval.read_bytes() == approved
+    counts = read_yaml(report_path)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
+    assert counts['total'] == 6
+    assert counts['by_fault']['legacy'] == used
+    assert sum(counts['by_fault'].values()) == 6
+
+
+@pytest.mark.parametrize('legacy_count', [0, 2])
+def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_path, monkeypatch, legacy_count):
+    project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
+    logs = tmp_path / 'topics/logs' / project.name
+    record = logs / repair.REPORT
+    logs.mkdir(parents=True)
+    write_yaml_atomic(record, {
+        'revision': '001', 'attempts': 0, 'playbook_auto_counts': {repair._PRESENTATION_RETRY: legacy_count},
+    })
+    monkeypatch.setattr(repair, '_active', lambda *args: False)
+    monkeypatch.setattr(repair, '_release', lambda *args: None)
+
+    def repair_fault(scene, start, measurement, expected):
+        (logs / 'blocked.txt').write_text(
+            'R5 quality failed (estimated=False):\n'
+            f'Scene/shot {scene}/SH1 frame [{start},{start + 100}): '
+            f'D1 text {measurement}/200 exceeds 25%; owner=storyboard_director',
+            encoding='utf-8',
+        )
+        assert repair.repair_once(tmp_path, project.name) == expected
+
+    repair_fault('S01', 0, 75, 'retry_requested')
+    repair_fault('S01', 10, 65, 'retry_requested')
+    repair_fault('S01', 20, 55, 'exhausted')
     assert repair.doctor_questions.open_question(tmp_path, project.name)['kind'] == 'escalation'
-    assert read_yaml(logs / repair.REPORT)['playbook_auto_counts'][repair._PRESENTATION_RETRY] == 2
+    for i in range(2, 6 - legacy_count):
+        repair_fault(f'S{i:02d}', 0, 75, 'retry_requested')
+    repair_fault('S09', 0, 75, 'exhausted')
+    assert repair.doctor_questions.open_question(tmp_path, project.name)['kind'] == 'escalation'
+    counts = read_yaml(record)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
+    assert counts['total'] == sum(counts['by_fault'].values()) == 6
+    assert counts['by_fault'].get('legacy', 0) == legacy_count
+    assert sorted(count for fault, count in counts['by_fault'].items() if fault != 'legacy') == (
+        [1] * (4 - legacy_count) + [2]
+    )
 
 
 def test_escalation_fingerprint_changes_after_answered_cycle_even_without_leader_repair(tmp_path, monkeypatch):
@@ -1565,3 +1662,35 @@ def test_r5_diagnosis_cannot_restart_sixty_times(job, monkeypatch):
         repair.repair_once(root, project.name)
     assert sum(step == 'repair_diagnose' for _, step in stages) == 2
     assert released == []
+
+
+def test_product_review_plan_unlocks_scene_ranges_named_in_problem_text(monkeypatch):
+    # PYH-001 rev 003: at='S23@04:16' but the problem names S23-S24 and S25-S50.
+    from types import SimpleNamespace
+
+    layout = SimpleNamespace(manifest=SimpleNamespace(state=WorkflowState.NEEDS_PRODUCTION_REVISION), artifact_root=None)
+    monkeypatch.setattr(repair.product_review, 'storyboard_repair_issues', lambda _root: [{
+        'at': 'S23@04:16', 'problem': 'S23-S24 dùng hình gan; S25–S50 lặp hình cơ.', 'fix': 'Thay hình.', 'criterion': 'hinh_khop_loi',
+    }])
+    plan = repair._product_review_presentation_plan(layout, 'Trạm 12 chưa đạt')
+    assert set(re.findall(r'\bS\d+\b', plan[0].brief.split(':')[0])) == {f'S{n}' for n in range(23, 51)}
+
+
+def test_doctor_retry_button_grants_one_review_round_for_a_budget_block(tmp_path, monkeypatch):
+    # PYH-001: the button released the hold but the next product review re-blocked at 4/4 at once.
+    from types import SimpleNamespace
+
+    logs = tmp_path / 'topics/logs/p'
+    logs.mkdir(parents=True)
+    (logs / 'blocked.txt').write_text(
+        'duyệt sản phẩm lỗi: Review budget exhausted: product; 4/4; stop_and_present_to_doctor', encoding='utf-8')
+    grants = []
+    monkeypatch.setattr(repair.review_budget, 'grant_extra_round', lambda *a, **k: grants.append((a, k)))
+    monkeypatch.setattr(repair, '_is_repair_production_side_state', lambda _layout: False)
+    monkeypatch.setattr(repair, '_release', lambda *_a: None)
+    layout = SimpleNamespace(artifact_root=tmp_path / 'rev')
+    repair.apply_retry_repair_cycle(tmp_path, 'p', layout, wake=False)
+    assert grants == []
+    repair.apply_retry_repair_cycle(tmp_path, 'p', layout, wake=False, grant_id='doctor:dq-1')
+    assert grants == [((layout.artifact_root, 'product'),
+                       {'source': 'doctor', 'issue_key': 'doctor:product', 'grant_id': 'doctor:dq-1'})]

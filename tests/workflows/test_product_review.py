@@ -950,7 +950,7 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
         path = rev / 'storyboard/storyboard.yaml'
         board = read_yaml(path)
         idx = 2 if edits else 1
-        board['scenes'][idx]['anatomy']['motion'] = 'Adjusted pacing'
+        board['scenes'][idx]['anatomy']['motion'] = f'Adjusted pacing pass {len(edits) + 1}'
         write_yaml_atomic(path, board)
         edits.append(board['scenes'][idx]['id'])
         return AgentResult(agents[0].cli, True, False, log_dir / 'fake.log')
@@ -979,7 +979,7 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
             options=[{'id': 'retry_repair_cycle', 'label': 'Retry'},
                      {'id': 'pause_project', 'label': 'Pause'}],
         )
-    for _ in range(2 if exhausted else 1):
+    for _ in range(3 if exhausted else 1):
         assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'retry_requested'
         assert doctor_questions.open_question(tmp_path, project.name) is None
         assert read_yaml(log_dir / repair_service.REPORT)['phase'] == 'retry_requested'
@@ -993,8 +993,9 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
     assert not (rev / pr.LOG).exists()
     assert not (rev / 'reviews/video-approval.yaml').exists()
     if exhausted:
-        assert edits == ['S19', 'S03']
-        assert renders == [WorkflowState.MEDICALLY_APPROVED] * 3
+        # The local visual gap uses one attempt; the new aggregate median fault gets two.
+        assert edits == ['S19', 'S03', 'S03']
+        assert renders == [WorkflowState.MEDICALLY_APPROVED] * 4
         assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'exhausted'
         question = doctor_questions.open_question(tmp_path, project.name)
         assert question['kind'] == 'escalation'

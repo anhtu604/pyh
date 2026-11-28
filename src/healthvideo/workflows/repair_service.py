@@ -50,7 +50,8 @@ from healthvideo.workflows.production_retry import _sanitize_reason
 
 MAX_REPAIRS = 2
 _PRESENTATION_RETRY = 'repair:revise_product'
-_PRESENTATION_LIMIT_REASON = 'Đã hết hai lượt tự sửa phần trình bày cho revision này.'
+_MAX_PRESENTATION_REPAIRS_PER_REVISION = 6
+_PRESENTATION_LIMIT_REASON = 'Đã hết lượt tự sửa phần trình bày (hai lượt mỗi nhóm lỗi, sáu lượt mỗi revision).'
 _R5_SCENE_ID = r'(?:S\d+|HOOK|OUTRO)'
 MAX_TRANSIENT_FAILURES = 3
 REPAIR_COOLDOWN_SECONDS = 120
@@ -699,7 +700,21 @@ def _release(root: Path, slug: str) -> None:
     from healthvideo.workflows.dashboard_operations import retry_project
 
     revision = resolve_project_layout(root / 'projects' / slug).manifest.active_revision
+    record_path = root / 'topics/logs' / slug / REPORT
+    durable_counts = {}
+    if record_path.is_file():
+        try:
+            record = read_yaml(record_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            record = None
+        if isinstance(record, dict) and record.get('revision') == revision:
+            durable_counts = record.get('playbook_auto_counts') or {}
     retry_project(root, slug, expected_revision=revision, allow_repair_release=True)
+    # The dashboard clears the stopped repair report. Keep its revision-wide usage.
+    if _PRESENTATION_RETRY in durable_counts and not record_path.exists():
+        write_yaml_atomic(record_path, {
+            'revision': revision, 'attempts': record.get('attempts', 0), 'playbook_auto_counts': durable_counts,
+        })
 
 
 def _append_expert_question(project_dir: Path, ask: str, attempt: int) -> None:
@@ -766,22 +781,43 @@ def _can_delegate_revise_product(layout, role: str | None) -> bool:
     }
 
 
-def _product_review_presentation_plan(layout, reason: str) -> Diagnosis | None:
+def _presentation_scenes(text: str) -> set[str]:
+    scenes = set(re.findall(rf'(?<![A-Za-z0-9])({_R5_SCENE_ID})(?![A-Za-z0-9])', text))
+    for first, last in re.findall(r'\bS(\d+)\s*[-–—−]\s*S(\d+)\b', text):
+        width = min(len(first), len(last))
+        scenes.update(f'S{number:0{width}d}' for number in range(int(first), int(last) + 1))
+    return scenes
+
+
+def _presentation_signature(faults: set[tuple[str, str]]) -> str:
+    normalized = set()
+    for scene, message in faults:
+        message = re.sub(r'\bframes?\s*(?:\[\s*\d+\s*,\s*\d+\s*\)|\d+\b)', '', message, flags=re.IGNORECASE)
+        message = re.sub(r'\bD1 text \d+/\d+(?= exceeds\b)', 'D1 text', message)
+        message = re.sub(r'(\bD2 (?:story|mechanism) median) [\d.]+s(?= outside\b)', r'\1', message)
+        normalized.add((scene, ' '.join(message.casefold().split()).rstrip('.')))
+    return canonical_json_hash(sorted(normalized))
+
+
+def _product_review_presentation_details(layout) -> tuple[list[str], set[tuple[str, str]]]:
+    rows = []
+    faults = set()
+    for issue in product_review.storyboard_repair_issues(layout.artifact_root):
+        scenes = _presentation_scenes(f"{issue['at']} {issue['problem']} {issue['fix']}")
+        if scenes:
+            rows.append(f"- {', '.join(sorted(scenes))}: {issue['problem']} Hướng sửa: {issue['fix']}")
+            faults.update((scene, f"{issue['criterion']}: {issue['problem']}") for scene in scenes)
+    return rows, faults
+
+
+def _product_review_presentation_plan(layout, reason: str) -> tuple[Diagnosis, str] | None:
     if layout.manifest.state != WorkflowState.NEEDS_PRODUCTION_REVISION:
         return None
     if 'Trạm 12 chưa đạt' not in reason and not reason.startswith(
         'agent không làm đổi trạng thái (revise_production,'
     ):
         return None
-    rows = []
-    for issue in product_review.storyboard_repair_issues(layout.artifact_root):
-        location = issue['at']
-        scenes = set(re.findall(rf'\b({_R5_SCENE_ID})\b', location))
-        for first, last in re.findall(r'\bS(\d+)\s*[-–—−]\s*S(\d+)\b', location):
-            width = min(len(first), len(last))
-            scenes.update(f'S{number:0{width}d}' for number in range(int(first), int(last) + 1))
-        if scenes:
-            rows.append(f"- {', '.join(sorted(scenes))}: {issue['problem']} Hướng sửa: {issue['fix']}")
+    rows, faults = _product_review_presentation_details(layout)
     if not rows:
         return None
     return Diagnosis(
@@ -791,10 +827,10 @@ def _product_review_presentation_plan(layout, reason: str) -> Diagnosis | None:
         evidence=[product_review.LOG],
         brief='Sửa phần trình bày trong storyboard/storyboard.yaml theo các cảnh dưới đây. '
         'Giữ nguyên lời đọc, claim, nguồn và các trường y khoa đã duyệt.\n' + '\n'.join(rows),
-    )
+    ), _presentation_signature(faults)
 
 
-def _r5_presentation_plan(layout, reason: str) -> Diagnosis | None:
+def _r5_presentation_plan(layout, reason: str) -> tuple[Diagnosis, str] | None:
     if not _can_delegate_revise_product(layout, 'storyboard_director'):
         return None
     packet = reason.removeprefix('dựng lại sau sửa lỗi: ')
@@ -808,7 +844,8 @@ def _r5_presentation_plan(layout, reason: str) -> Diagnosis | None:
 
     scenes: set[str] = set()
     messages: list[str] = []
-    all_scenes = False
+    faults: set[tuple[str, str]] = set()
+    global_messages: list[str] = []
     for issue in issues[:-1]:
         match = re.fullmatch(r'(.*?)\s*frame \[(\d+),\d+\): (.+)', issue.strip())
         if match is None or '; owner=' in issue:
@@ -816,28 +853,33 @@ def _r5_presentation_plan(layout, reason: str) -> Diagnosis | None:
         location, start, message = match.groups()
         local = re.fullmatch(rf'Scene ({_R5_SCENE_ID}) shot \S+', location)
         if local:
-            scenes.add(local[1])
+            issue_scenes = {local[1]}
         elif (
             start == '0'
             and re.match(r'D2 (?:story|mechanism) (?:median|P90)\b', message)
             and (location.startswith('Scene/shot ') or location in {'', 'Scene * shot *'})
         ):
-            all_scenes = True
+            global_messages.append(message)
+            messages.append(message)
+            continue
         elif location.startswith('Scene/shot '):
-            aggregate_scenes = re.findall(rf'\b({_R5_SCENE_ID})/', location)
-            if not aggregate_scenes:
+            issue_scenes = set(re.findall(rf'\b({_R5_SCENE_ID})/', location))
+            if not issue_scenes:
                 return None
-            scenes.update(aggregate_scenes)
         else:
             return None
+        scenes.update(issue_scenes)
+        faults.update((scene, message) for scene in issue_scenes)
         messages.append(message)
 
-    if all_scenes:
+    if global_messages:
         try:
             storyboard = read_yaml(layout.artifact_root / 'storyboard/storyboard.yaml')
-            scenes.update(scene['id'] for scene in storyboard['scenes'])
+            all_scenes = {scene['id'] for scene in storyboard['scenes']}
         except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
             return None
+        scenes.update(all_scenes)
+        faults.update((scene, message) for scene in all_scenes for message in global_messages)
     if not scenes:
         return None
     scope = ', '.join(sorted(scenes))
@@ -852,7 +894,47 @@ def _r5_presentation_plan(layout, reason: str) -> Diagnosis | None:
         cause='Storyboard không đạt chuẩn trình bày R5.',
         evidence=[reason],
         brief=brief,
+    ), _presentation_signature(faults)
+
+
+def _directed_presentation_plan(layout, role: str | None, direction: str) -> tuple[Diagnosis, str] | None:
+    if not _can_delegate_revise_product(layout, role):
+        return None
+    rows, faults = _product_review_presentation_details(layout)
+    directed_scenes = _presentation_scenes(direction)
+    if directed_scenes:
+        rows.append(f"- Cảnh trong chỉ đạo: {', '.join(sorted(directed_scenes))}")
+    if not rows:
+        return None
+    instruction = f'Chỉ đạo:\n{direction}\n\n' if direction.strip() else ''
+    brief = instruction + (
+        'Sửa phần trình bày trong storyboard/storyboard.yaml ở các cảnh dưới đây. '
+        'Giữ nguyên lời đọc, claim, nguồn và các trường y khoa đã duyệt.\n' + '\n'.join(rows)
     )
+    return Diagnosis(
+        action='delegate', delegate_role=role, cause='Giao sửa trình bày theo chỉ đạo.',
+        evidence=[product_review.LOG] if faults else ['direction'], brief=brief,
+    ), _presentation_signature(faults or {(scene, direction) for scene in directed_scenes})
+
+
+def _presentation_counts(counts: dict) -> dict:
+    stored = counts.get(_PRESENTATION_RETRY, 0)
+    if isinstance(stored, int):
+        return {'by_fault': {'legacy': stored} if stored else {}, 'total': stored}
+    return {'by_fault': dict(stored['by_fault']), 'total': stored['total']}
+
+
+def _presentation_limit_reached(counts: dict, signature: str) -> bool:
+    return (counts['by_fault'].get(signature, 0) >= MAX_REPAIRS
+            or counts['total'] >= _MAX_PRESENTATION_REPAIRS_PER_REVISION)
+
+
+def _count_presentation_repair(counts: dict, signature: str) -> None:
+    usage = _presentation_counts(counts)
+    by_fault = usage['by_fault']
+    by_fault[signature] = by_fault.get(signature, 0) + 1
+    usage['total'] += 1
+    counts[_PRESENTATION_RETRY] = usage
 
 
 def _delegate_content_fix(
@@ -861,6 +943,8 @@ def _delegate_content_fix(
     layout,
     plan: Diagnosis,
     attempt: int,
+    *,
+    source: str | None = None,
 ) -> tuple[str, dict]:
     """Route content/evidence/production-visual issues to the right role while respecting gates."""
     role = plan.delegate_role
@@ -926,8 +1010,8 @@ def _delegate_content_fix(
     resume_production = use_revise_product and state == WorkflowState.NEEDS_PRODUCTION_REVISION
     resumed_production = False
     try:
-        with chat.locked(root) if resume_production else contextlib.nullcontext():
-            requests = change_request.pending(project_dir) if resume_production else []
+        with chat.locked(root) if use_revise_product else contextlib.nullcontext():
+            requests = change_request.pending(project_dir) if use_revise_product else []
             if requests:
                 notes = [
                     f"{request['brief']}\n{change_request.context_label(request['context'])}".strip()
@@ -940,6 +1024,7 @@ def _delegate_content_fix(
                 'step': target_step,
                 'brief': brief,
                 'at': now.isoformat(),
+                **({'source': source} if source is not None else {}),
             })
             if resume_production:
                 resume_gate(project_dir, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=now)
@@ -1069,8 +1154,21 @@ def _normalize_incident_reason(detail: str) -> str:
     return playbook.normalize_incident_reason(detail)
 
 
-def apply_retry_repair_cycle(root: Path, slug: str, layout, *, wake: bool = True) -> None:
-    """Grant one fresh repair cycle and release holds, preserving durable playbook counters."""
+def apply_retry_repair_cycle(
+    root: Path, slug: str, layout, *, wake: bool = True, grant_id: str = ''
+) -> None:
+    """Grant one fresh repair cycle and release holds, preserving durable playbook counters.
+
+    With grant_id (the doctor's button), a review-budget block also gets one audited extra
+    round, as the playbook path does; otherwise the next review re-blocks at once (PYH-001).
+    """
+    blocked = root / 'topics' / 'logs' / slug / 'blocked.txt'
+    detail = blocked.read_text(encoding='utf-8') if grant_id and blocked.is_file() else ''
+    stage = playbook.review_budget_stage_from_detail(detail)
+    if stage and 'Review budget exhausted:' in detail:
+        review_budget.grant_extra_round(
+            layout.artifact_root, stage, source='doctor', issue_key=f'doctor:{stage}', grant_id=grant_id,
+        )
     repair_path = root / 'topics' / 'logs' / slug / REPORT
     if repair_path.is_file():
         try:
@@ -1115,8 +1213,19 @@ def apply_reopen_or_delegate(
 ) -> str:
     """Apply doctor or playbook delegation via change_request/guidance and release holds."""
     now = datetime.now(UTC)
-    clean_direction = str(direction or '').strip()
+    direction = str(direction or '')
+    clean_direction = direction.strip()
     state = layout.manifest.state
+    directed = _directed_presentation_plan(layout, delegate_role, direction)
+    if directed is not None:
+        plan, _ = directed
+        try:
+            _delegate_content_fix(root, slug, layout, plan, 0, source=source)
+            if wake:
+                factory.wake_background(root)
+        except ValueError as exc:
+            return f' ({exc})'
+        return ''
     if clean_direction:
         ctx: dict = {
             'source': source,
@@ -1213,7 +1322,11 @@ def _try_apply_playbook(
     counts = dict(persisted.get('playbook_auto_counts') or {})
     if isinstance(record, dict) and isinstance(record.get('playbook_auto_counts'), dict):
         for key, value in record['playbook_auto_counts'].items():
-            if isinstance(value, int):
+            if key == _PRESENTATION_RETRY:
+                usage = _presentation_counts(record['playbook_auto_counts'])
+                if key not in counts or usage['total'] >= _presentation_counts(counts)['total']:
+                    counts[key] = usage
+            elif isinstance(value, int):
                 counts[key] = max(int(counts.get(key) or 0), value)
 
     if rule is None:
@@ -1280,6 +1393,14 @@ def _try_apply_playbook(
     if used >= rule.max_auto_per_incident:
         return None
 
+    presentation_signature = None
+    if rule.action == 'delegate':
+        directed = _directed_presentation_plan(layout, rule.delegate_role, rule.direction or '')
+        if directed is not None:
+            _, presentation_signature = directed
+            if _presentation_limit_reached(_presentation_counts(counts), presentation_signature):
+                return None
+
     new_count = used + 1
     counts[signature] = new_count
     persisted['playbook_auto_counts'] = counts
@@ -1302,7 +1423,7 @@ def _try_apply_playbook(
     elif rule.action == 'retry_cycle':
         apply_retry_repair_cycle(root, slug, layout, wake=True)
     elif rule.action == 'delegate':
-        apply_reopen_or_delegate(
+        escalation_note = apply_reopen_or_delegate(
             root,
             slug,
             layout,
@@ -1312,6 +1433,10 @@ def _try_apply_playbook(
             delegate_role=rule.delegate_role,
             wake=True,
         )
+        if presentation_signature is not None:
+            if escalation_note:
+                return None
+            _count_presentation_repair(counts, presentation_signature)
 
     now_iso = datetime.now(UTC).isoformat()
     latest_record = read_yaml(record_path) if record_path.is_file() else persisted
@@ -1664,9 +1789,11 @@ def repair_once(
     if record.get('phase') == 'awaiting_dev':
         return 'awaiting_dev'
     r5_plan = _r5_presentation_plan(layout, reason)
-    presentation_plan = r5_plan or product_plan
-    presentation_attempts = record.get('playbook_auto_counts', {}).get(_PRESENTATION_RETRY, 0)
-    if presentation_plan and presentation_attempts >= MAX_REPAIRS:
+    presentation = r5_plan or product_plan
+    presentation_plan, presentation_signature = presentation if presentation else (None, None)
+    if presentation_signature and _presentation_limit_reached(
+        _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
+    ):
         already_escalated = record.get('phase') == 'needs_attention'
         record['phase'] = 'needs_attention'
         record['attention_reason'] = _PRESENTATION_LIMIT_REASON
@@ -1806,8 +1933,13 @@ def repair_once(
         if plan.action == 'hold':
             record['phase'] = 'needs_attention'
         elif plan.action == 'delegate':
-            if (presentation_attempts >= MAX_REPAIRS and not plan.requires_doctor
-                    and _can_delegate_revise_product(layout, plan.delegate_role)):
+            use_revise_product = not plan.requires_doctor and _can_delegate_revise_product(layout, plan.delegate_role)
+            if use_revise_product and presentation_signature is None:
+                scenes = _presentation_scenes(reason) or _presentation_scenes(plan.brief)
+                presentation_signature = _presentation_signature({(scene, reason) for scene in scenes or {''}})
+            if use_revise_product and _presentation_limit_reached(
+                _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
+            ):
                 record.update(phase='needs_attention', attention_reason=_PRESENTATION_LIMIT_REASON)
             else:
                 phase, delegation = _delegate_content_fix(root, slug, layout, plan, record['attempts'])
@@ -1815,7 +1947,7 @@ def repair_once(
                 if phase == 'retry_requested':
                     record['retry_requested_at'] = datetime.now(UTC).isoformat()
                     if delegation['step'] == 'revise_product':
-                        record.setdefault('playbook_auto_counts', {})[_PRESENTATION_RETRY] = presentation_attempts + 1
+                        _count_presentation_repair(record.setdefault('playbook_auto_counts', {}), presentation_signature)
                 record['phase'] = phase
         elif plan.action == 'repair':
             # Repair engineer no longer edits code directly; open a dev ticket and hold for dev lead.

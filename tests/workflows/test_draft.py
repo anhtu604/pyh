@@ -242,7 +242,7 @@ def test_r5_estimated_precheck_aggregates_scenes_without_tts(tmp_path, monkeypat
     second = b.scenes[0].model_copy(update={"id": "S2", "start_frame": 300,
         "shots": tuple(s.model_copy(update={"id": "SH2"}) for s in b.scenes[0].shots)})
     b = b.model_copy(update={"scenes": (*b.scenes, second)})
-    script = Script(title="Synthetic", lines=[{"id": "L1", "text": "w0 w250"}])
+    script = Script(title="Synthetic", lines=[{"id": "L1", "text": "w0 w250 Question1? Question2?"}])
     monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 20000})
     before = b.model_dump_json(), script.model_dump_json()
     with pytest.raises(ValueError) as exc:

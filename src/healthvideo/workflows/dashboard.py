@@ -3658,7 +3658,7 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
                     else (base_dir or extra_text or label)
                 )
                 if opt_action == 'retry_cycle':
-                    repair_service.apply_retry_repair_cycle(root, slug, layout, wake=True)
+                    repair_service.apply_retry_repair_cycle(root, slug, layout, wake=True, grant_id=f"doctor:{answered.get('id')}")
                     if can_learn:
                         playbook.append_rule(
                             root,
@@ -3694,7 +3694,7 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
                             slug=slug,
                         )
             elif opt_id == 'retry_repair_cycle':
-                repair_service.apply_retry_repair_cycle(root, slug, layout, wake=True)
+                repair_service.apply_retry_repair_cycle(root, slug, layout, wake=True, grant_id=f"doctor:{answered.get('id')}")
                 if can_learn:
                     playbook.append_rule(
                         root,

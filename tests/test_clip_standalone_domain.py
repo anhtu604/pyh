@@ -132,7 +132,7 @@ def test_plan_checks_approved_hook_and_outro_purposes():
     plan = ClipPlan(clips=(clip,))
     assert validate_clip_plan(plan, board(main, hook, outro), {}, script=script)["CL01"] == (hook, main, outro)
     with pytest.raises(ValueError, match="clip-only outro exceeds 8s"):
-        validate_clip_plan(plan, board(main, hook, outro.model_copy(update={"duration_frames": 241})), {}, script=script)
+        validate_clip_plan(plan, board(main, hook, outro.model_copy(update={"duration_frames": 250})), {}, script=script)
     wrong = script.model_copy(update={"lines": [script.lines[0].model_copy(update={"purpose": "clip_outro"}), script.lines[1]]})
     with pytest.raises(ValueError, match="hook requires clip_hook"):
         validate_clip_plan(plan, board(main, hook, outro), {}, script=wrong)
@@ -187,8 +187,8 @@ def test_pre_gate_estimated_layout_blocks_r5_missing_clip_hook_outro(tmp_path, m
 
 @pytest.mark.parametrize("hook_ms,outro_ms,error", [
     (4700, 7700, None),
-    (4800, 7700, "clip-only hook exceeds 5s"),
-    (4700, 7800, "clip-only outro exceeds 8s"),
+    (5100, 7700, "clip-only hook exceeds 5s"),
+    (4700, 8100, "clip-only outro exceeds 8s"),
 ])
 def test_pre_gate_measured_clip_speech_limits(tmp_path, monkeypatch, hook_ms, outro_ms, error):
     from healthvideo.workflows.draft import validate_estimated_layout

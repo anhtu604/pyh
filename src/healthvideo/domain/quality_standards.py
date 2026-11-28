@@ -5,6 +5,7 @@ report source intervals are composition-relative. No clinical values live here.
 """
 from __future__ import annotations
 
+import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Literal
 
@@ -301,38 +302,55 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
 
     if board.quality_profile is not None:
         # Clip-only scenes are filtered below, yet Remotion renders them too (TakeawayCard.tsx).
-        # Report every card at once so one rework round fixes them all.
+        # Report every affected shot so one rework round can address them all.
         too_long = []
-        missing_reference_text = []
+        component_issues = []
         for scene in board.scenes:
             has_mascot = any(asset.role == "mascot" for asset in scene.visual_assets)
+            # ScaleChain falls back to tiers from all resolved shots in this scene.
+            has_tier = any(shot.tier for shot in scene.shots)
+            scene_end = scene.start_frame + scene.duration_frames
             for shot in scene.shots:
                 # Mirror R5ShotScene.tsx preconditions so the storyboard fails here, not in Remotion.
                 kinds = {w.kind for w in shot.text_windows}
                 where = f"Scene {scene.id} shot {shot.id}: {shot.component}"
+                requirements = []
                 if shot.component == "VnLabSheet" and not kinds & {"lab_sheet", "table"}:
                     too_long.append(f"{where} requires a lab_sheet or table text_window")
                 if shot.component == "ReferenceDistribution" and not shot.text_windows:
+                    requirements.append("a text_window for its visible label")
+                if shot.component == "ZoomChain":
+                    if not shot.tier:
+                        requirements.append("shot.tier")
+                    if not shot.asset_paths:
+                        requirements.append("at least one licensed asset_path")
+                    if "label" not in kinds and not shot.actions:
+                        requirements.append("at least one label text_window or action positioning landmark")
+                if shot.component == "ScaleChain" and not has_tier and not any(
+                    part.strip()
+                    for window in shot.text_windows if window.kind == "scale_bar"
+                    for part in re.split(r"→|->", window.text)
+                ):
+                    requirements.append("a non-null tier or scale_bar text_window")
+                if shot.component == "TakeawayCard" and not kinds & {"takeaway", "question"}:
+                    requirements.append("a takeaway or question text_window")
+                for requirement in requirements:
                     # Shot anchors are unresolved here, so report the containing scene's frame span.
-                    scene_end = scene.start_frame + scene.duration_frames
-                    missing_reference_text.append(
+                    component_issues.append(
                         f"Scene {scene.id} shot {shot.id} frame [{scene.start_frame},{scene_end}): "
-                        "ReferenceDistribution requires a text_window for its visible label; owner=storyboard_director"
+                        f"{shot.component} requires {requirement}; owner=storyboard_director"
                     )
                 if shot.component == "StoryShot" and not (shot.asset_paths or has_mascot):
                     too_long.append(f"{where} requires asset_paths or a scene mascot in visual_assets")
                 if shot.component != "TakeawayCard":
                     continue
-                if not any(w.kind in {"takeaway", "question"} for w in shot.text_windows):
-                    too_long.append(f"Scene {scene.id} shot {shot.id}: TakeawayCard requires a takeaway or "
-                                    "question text_window; dùng StoryShot cho shot kể chuyện không chữ")
                 for window in shot.text_windows:
                     words = len(window.text.split())
                     if window.kind in {"takeaway", "question"} and not 1 <= words <= R5_MAX_TAKEAWAY_WORDS:
                         too_long.append(f"Scene {scene.id} shot {shot.id}: TakeawayCard {window.kind} needs "
                                         f"1..{R5_MAX_TAKEAWAY_WORDS} words, got {words}")
-        if missing_reference_text:
-            raise ValueError("R5 storyboard contract failed:\n" + "\n".join(missing_reference_text))
+        if component_issues:
+            raise ValueError("R5 storyboard contract failed:\n" + "\n".join(component_issues))
         if too_long:
             raise ValueError("\n".join(too_long))
     board = long_form_storyboard(board)

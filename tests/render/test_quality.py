@@ -21,7 +21,7 @@ def anchor(frame):
 
 
 def shot(start, end, *, id="SH1", kind="recap", windows=(), actions=(), reason=None):
-    return {"id": id, "kind": kind, "tier": None, "component": "ZoomChain", "asset_paths": [],
+    return {"id": id, "kind": kind, "tier": "cell", "component": "ScaleChain", "asset_paths": [],
                 "question_ids": ["Q1"], "start": anchor(start), "end": anchor(end),
                 "actions": list(actions), "text_windows": list(windows), "long_shot_reason": reason}
 

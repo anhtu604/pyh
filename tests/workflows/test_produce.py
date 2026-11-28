@@ -61,7 +61,7 @@ def _r5_project(tmp_path, *, state: WorkflowState = WorkflowState.AWAITING_MEDIC
                     "takeaway_line_id": ids[-1], "professional_update": True}],
     }
     for index, scene in enumerate(data["scenes"]):
-        scene["shots"] = [{"id": f"SH{index}", "kind": "recap", "tier": None,
+        scene["shots"] = [{"id": f"SH{index}", "kind": "recap", "tier": "cell",
             "component": "ScaleChain", "asset_paths": [], "question_ids": ["Q1"],
             "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
             "actions": [], "text_windows": []}]

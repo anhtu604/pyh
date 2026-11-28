@@ -212,9 +212,60 @@ def test_takeaway_card_without_text_window_is_rejected():
                                 "visual": "whiteboard", "on_screen_text": "Synthetic", "shots": [shot]}])
     with pytest.raises(
         ValueError,
-        match="S05 shot SH1: TakeawayCard requires a takeaway or question text_window; dùng StoryShot",
+        match=r"Scene S05 shot SH1 frame \[0,120\): TakeawayCard requires "
+              r"a takeaway or question text_window; owner=storyboard_director",
     ):
         validate_r5_contract(board, script)
+
+
+def test_r5_component_preconditions_report_all_missing_inputs():
+    script = Script(title="Synthetic", lines=[{"id": "L1", "text": "First? Second?"},
+                                               {"id": "L2", "text": "Body."},
+                                               {"id": "L3", "text": "Answer."}])
+    scale_bar = {"kind": "scale_bar", "text": " → -> ",
+                 "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[
+            {"id": "S08", "start_frame": 90, "duration_frames": 120, "narration": "Synthetic.",
+             "visual": "whiteboard", "on_screen_text": "Cell",
+             "shots": [{**shot_payload(), "tier": None, "asset_paths": []}]},
+            {"id": "S09", "start_frame": 210, "duration_frames": 60, "narration": "Synthetic.",
+             "visual": "whiteboard", "on_screen_text": "Scale",
+             "shots": [{**shot_payload(), "id": "SH2", "tier": None,
+                                               "component": "ScaleChain", "text_windows": [scale_bar]}]},
+        ],
+    )
+    with pytest.raises(ValueError) as error:
+        validate_r5_contract(board, script)
+    assert str(error.value).splitlines() == [
+        "R5 storyboard contract failed:",
+        "Scene S08 shot SH1 frame [90,210): ZoomChain requires shot.tier; owner=storyboard_director",
+        ("Scene S08 shot SH1 frame [90,210): ZoomChain requires at least one licensed asset_path; "
+         "owner=storyboard_director"),
+        ("Scene S08 shot SH1 frame [90,210): ZoomChain requires at least one label text_window or action "
+         "positioning landmark; owner=storyboard_director"),
+        ("Scene S09 shot SH2 frame [210,270): ScaleChain requires a non-null tier or scale_bar text_window; "
+         "owner=storyboard_director"),
+    ]
+
+
+@pytest.mark.parametrize("use_neighbor_tier", [False, True])
+def test_scale_chain_accepts_local_bar_or_tier_from_another_shot(use_neighbor_tier):
+    script = Script(title="Synthetic", lines=[{"id": "L1", "text": "First? Second?"},
+                                               {"id": "L2", "text": "Body."},
+                                               {"id": "L3", "text": "Answer."}])
+    scale = {**shot_payload(), "tier": None, "component": "ScaleChain"}
+    if use_neighbor_tier:
+        shots = [scale, {**shot_payload(), "id": "SH2", "component": "StoryShot"}]
+    else:
+        scale["text_windows"] = [{"kind": "scale_bar", "text": "cell → organ",
+                                  "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}]
+        shots = [scale]
+    board = Storyboard(title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+                       scenes=[{"id": "S09", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+                                "visual": "whiteboard", "on_screen_text": "Scale", "shots": shots}])
+    validate_r5_contract(board, script)
 
 
 @pytest.mark.parametrize("has_actions", [False, True])
