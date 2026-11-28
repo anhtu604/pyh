@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.storage.files import read_yaml
+from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows import production_retry
 from healthvideo.workflows.production_retry import (
     clear_retry,
@@ -63,7 +63,51 @@ def test_validation_failure_blocks_immediately_until_input_changes(tmp_path: Pat
     assert after_fix["attempts"] == 0
 
 
-def test_transient_failures_backoff_120s_then_600s_and_cap_at_three_attempts(
+def test_ch01_zod_not_rerendered(tmp_path):
+    from healthvideo.workflows import incidents
+
+    project = _setup_project(tmp_path)
+    state = WorkflowState.MEDICALLY_APPROVED
+    board = project / "revisions/001/storyboard/storyboard.yaml"
+    data = {"scenes": [{"id": "S19", "source_card": {"journal": ""}}, {"id": "S20", "visual": "old"}]}
+    write_yaml_atomic(board, data)
+    incident = incidents.Incident("001", "produce", "zod.too_small",
+                                  incidents.Target(file="storyboard/storyboard.yaml",
+                                                   scene="S19", field="source_card.journal"),
+                                  "", "deterministic_data")
+    error = RuntimeError("Chunk CH01 render failed")
+    error.__cause__ = incidents.IncidentError(incident)
+    record_failure(tmp_path, project, state, error)
+    assert not retry_status(tmp_path, project, state)["allowed"]
+    guidance = tmp_path / "topics/logs/gout-test/leader-guidance.yaml"
+    guidance.write_text("note: edit\n", encoding="utf-8")
+    assert not retry_status(tmp_path, project, state)["allowed"]
+    assert retry_status(tmp_path, project, state)["kind"] == "validation"
+    data["scenes"][1]["visual"] = "updated"
+    write_yaml_atomic(board, data)
+    assert not retry_status(tmp_path, project, state)["allowed"]
+    data["scenes"][0]["source_card"]["journal"] = "Corrected"
+    write_yaml_atomic(board, data)
+    assert retry_status(tmp_path, project, state)["allowed"]
+
+
+def test_aggregate_r5_failure_tracks_the_full_storyboard(tmp_path):
+    project = _setup_project(tmp_path)
+    state = WorkflowState.MEDICALLY_APPROVED
+    board = project / "revisions/001/storyboard/storyboard.yaml"
+    data = {"scenes": [{"id": "S19", "duration_frames": 100}, {"id": "S03", "duration_frames": 99}]}
+    write_yaml_atomic(board, data)
+    record_failure(tmp_path, project, state, ValueError(
+        "R5 quality failed (estimated=False):\n"
+        "Scene/shot S19/S19_SH01 frame [0,199): D2 story median 4s outside (2.5, 3.5); owner=storyboard_director"
+    ))
+    assert not retry_status(tmp_path, project, state)["allowed"]
+    data["scenes"][1]["duration_frames"] = 90
+    write_yaml_atomic(board, data)
+    assert retry_status(tmp_path, project, state)["allowed"]
+
+
+def test_transient_failures_backoff_120s_600s_1800s_and_cap_at_three_retries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     project = _setup_project(tmp_path)
@@ -86,7 +130,7 @@ def test_transient_failures_backoff_120s_then_600s_and_cap_at_three_attempts(
     assert retry_status(tmp_path, project, state)["allowed"] is True
 
     # Attempt 2 fails -> 600s backoff
-    record_failure(tmp_path, project, state, RuntimeError("vibi HTTP 503"))
+    record_failure(tmp_path, project, state, OSError("network reset"))
     st2 = retry_status(tmp_path, project, state)
     assert st2["allowed"] is False
     assert st2["kind"] == "transient"
@@ -99,13 +143,16 @@ def test_transient_failures_backoff_120s_then_600s_and_cap_at_three_attempts(
     clock["now"] += timedelta(seconds=1)
     assert retry_status(tmp_path, project, state)["allowed"] is True
 
-    # Attempt 3 fails -> permanently blocked for this fingerprint across restarts/time
-    record_failure(tmp_path, project, state, RuntimeError("vibi synthesis timed out"))
+    record_failure(tmp_path, project, state, OSError("network reset"))
     st3 = retry_status(tmp_path, project, state)
     assert st3["allowed"] is False
     assert st3["kind"] == "transient"
     assert st3["attempts"] == 3
-    assert st3["retry_after"] is None
+    assert datetime.fromisoformat(st3["retry_after"]) == clock["now"] + timedelta(seconds=1800)
+    clock["now"] += timedelta(seconds=1800)
+    assert retry_status(tmp_path, project, state)["allowed"] is True
+    record_failure(tmp_path, project, state, OSError("network reset"))
+    assert retry_status(tmp_path, project, state)["retry_after"] is None
 
     clock["now"] += timedelta(days=7)
     assert retry_status(tmp_path, project, state)["allowed"] is False

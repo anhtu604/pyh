@@ -39,6 +39,37 @@ def _sample_options() -> list[dict[str, str]]:
     ]
 
 
+def test_station12_same_review_input_keeps_one_question(tmp_path):
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    report = project / REV / 'reviews/product-review-log.yaml'
+    row = {'round': 2, 'render_sha256': 'a' * 64}
+    write_yaml_atomic(report, {'rounds': [row]})
+    question = {
+        'station': '12', 'kind': 'stuck_issue', 'question': 'Xin quyết định.',
+        'context': [{'code': 'issue-one', 'location': 'S03', 'summary': 'Nội dung còn kẹt.'}],
+        'options': _sample_options(),
+    }
+    first = doctor_questions.ask(tmp_path, project.name, fingerprint='round-two', **question)
+    doctor_questions.answer(tmp_path, project.name, first['id'], 'opt_a')
+    write_yaml_atomic(report, {'rounds': [row, {**row, 'round': 3}]})
+    again = doctor_questions.ask(tmp_path, project.name, fingerprint='round-three', **question)
+    assert again['id'] == first['id']
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+
+
+def test_legacy_answered_question_is_read_without_an_incident_key(tmp_path):
+    old = {'id': 'dq-legacy', 'station': '12', 'kind': 'stuck_issue', 'status': 'answered',
+           'fingerprint': 'old-fingerprint', 'answer': {'option_id': 'opt_a'}}
+    history = doctor_questions.history_path(tmp_path, SLUG)
+    write_yaml_atomic(history, {'version': 1, 'entries': [old]})
+    result = doctor_questions.ask(tmp_path, SLUG, station='12', kind='stuck_issue',
+                                  question='Xin quyết định.', options=_sample_options(),
+                                  fingerprint='old-fingerprint')
+    assert result == old
+    assert doctor_questions.history(tmp_path, SLUG) == [old]
+    assert doctor_questions.open_question(tmp_path, SLUG) is None
+
+
 def test_ask_creates_atomically_truncates_context_and_deduplicates(tmp_path: Path) -> None:
     long_desc = 'Mô tả dài ' * 40
     q1 = doctor_questions.ask(

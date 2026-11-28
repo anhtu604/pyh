@@ -6,6 +6,7 @@ import os
 import re
 import stat
 import time
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -20,6 +21,7 @@ from healthvideo.storage.files import (
     sha256_file,
     write_yaml_atomic,
 )
+from healthvideo.workflows import incidents
 
 MAX_TRANSIENT_ATTEMPTS = 3
 TRANSIENT_BACKOFF_SECONDS: dict[int, int] = {
@@ -69,11 +71,7 @@ _SKIP_CODE_WALK_DIRS = frozenset({
 
 
 def _is_transient_production_error(error: Exception) -> bool:
-    if not isinstance(error, ValueError):
-        return True
-    detail = str(error).lower()
-    return (classify_failure(error) == "transient"
-            or any(pattern in detail for pattern in _TRANSIENT_ERROR_PATTERNS))
+    return incidents.classify_exception(error, revision="", station="produce").klass == "transient"
 
 
 def _unlink_with_retry(path: Path) -> None:
@@ -234,14 +232,14 @@ def production_fingerprint(root: Path, project_dir: Path, state: WorkflowState) 
     return canonical_json_hash({"state": state.value, "files": files})
 
 
-def _sanitize_reason(error: Exception) -> str:
+def _sanitize_reason(error: BaseException) -> str:
     text = " ".join(f"{type(error).__name__}: {error}".split())
     for env_key in _SECRET_ENV_KEYS:
         secret = os.environ.get(env_key, "").strip()
         if secret:
             text = text.replace(secret, "[REDACTED]")
     text = re.sub(
-        r"(?i)\b(xi-api-key|api[_-]?key|token|secret|password|authorization)\s*([:=])\s*\S+",
+        r"(?i)\b(xi-api-key|api[_-]?key|token|secret|password|authorization|pin)\s*([:=])\s*\S+",
         r"\1\2[REDACTED]",
         text,
     )
@@ -308,17 +306,98 @@ def _read_retry_record(path: Path) -> dict[str, Any]:
             raise ValueError(
                 f"Invalid production retry record in {path}; restore or remove it before retrying"
             )
-    if kind == "transient" and attempts < MAX_TRANSIENT_ATTEMPTS and retry_after is None:
+    if (kind == "transient" and "incident" not in data
+            and attempts < MAX_TRANSIENT_ATTEMPTS and retry_after is None):
         raise ValueError(
             f"Invalid production retry record in {path}; restore or remove it before retrying"
         )
+    if "incident" in data:
+        try:
+            incident = incidents.incident_from_data(data["incident"])
+            if incident.key() != fingerprint or not isinstance(data.get("observed_hash"), str):
+                raise ValueError("incident key or observed hash does not match")
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"Invalid production incident in {path}") from error
     return {
         "fingerprint": fingerprint,
         "kind": kind,
         "attempts": attempts,
         "reason": reason,
         "retry_after": retry_after,
+        **{key: data[key] for key in ("incident", "observed_hash") if key in data},
     }
+
+
+def production_incident(root: Path, slug: str, *, project_dir: Path | None = None) -> incidents.Incident | None:
+    path = _retry_path(root, slug)
+    record = _read_retry_record(path) if path.is_file() else {}
+    if "incident" not in record:
+        return None
+    failure = incidents.incident_from_data(record["incident"])
+    if project_dir is not None:
+        current = _target_hash(project_dir, failure)
+        if current != record["observed_hash"]:
+            return replace(failure, input_hash=current)
+    return failure
+
+
+def _revision(project_dir: Path) -> str:
+    path = project_dir / "project.yaml"
+    manifest = read_yaml(path) if path.is_file() else {}
+    current = manifest.get("active_revision", manifest.get("revision", "001"))
+    revision = f"{current:03d}" if type(current) is int else str(current)
+    if not re.fullmatch(r"\d{3}", revision):
+        raise ValueError("Invalid active_revision for production retry")
+    return revision
+
+
+def legacy_render_target(detail: str) -> incidents.Target | None:
+    if not any(marker in detail for marker in ("R5 quality failed", "R5 storyboard contract failed")):
+        return None
+    if re.search(r"\bD2 (?:story|mechanism) (?:median|P90)\b", detail):
+        return incidents.Target(file="storyboard/storyboard.yaml")
+    scenes = set(re.findall(r"\b(?:Scene\s+|Scene/shot\s+)(S\d+|HOOK|OUTRO)\b", detail))
+    scene = next(iter(scenes)) if len(scenes) == 1 else None
+    return incidents.Target(file="storyboard/storyboard.yaml", scene=scene)
+
+
+def _target_hash(project_dir: Path, incident: incidents.Incident) -> str:
+    revision = project_dir / "revisions" / incident.revision
+    target = incident.target
+    if target.file and not target.file.startswith(("src/", "tools/", "video/", "renders/")):
+        path = (revision / target.file).resolve()
+        if path.is_relative_to(revision.resolve()) and path.is_file():
+            if (target.scene or target.shot or target.clip or target.field) and path.suffix == ".yaml":
+                try:
+                    data = read_yaml(path)
+                    for collection, ident in (("scenes", target.scene), ("shots", target.shot),
+                                              ("clips", target.clip)):
+                        if ident and isinstance(data, dict):
+                            rows = data.get(collection) or []
+                            data = next((row for row in rows if isinstance(row, dict)
+                                         and row.get("id") == ident), data)
+                    if target.field:
+                        field = data
+                        for part in re.findall(r"[^.\[\]]+", target.field):
+                            if isinstance(field, dict) and part in field:
+                                field = field[part]
+                            elif (isinstance(field, list) and part.isascii() and part.isdecimal()
+                                  and int(part) < len(field)):
+                                field = field[int(part)]
+                            else:
+                                break
+                        else:
+                            data = field
+                    return canonical_json_hash(data)
+                except (ValueError, TypeError, yaml.YAMLError):
+                    pass  # Invalid YAML is itself an input; hash its bytes until repaired.
+            return sha256_file(path)
+        return ""
+    # Legacy errors without a target can depend on the active production package.
+    paths = (path for folder in ("script", "storyboard", "assets", "posts", "evidence", "explainer")
+             for path in (revision / folder).rglob("*")
+             if path.is_file() and path.resolve().is_relative_to(revision.resolve()))
+    return canonical_json_hash({path.relative_to(revision).as_posix(): sha256_file(path) for path in paths})
 
 
 def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[str, Any]:
@@ -333,6 +412,19 @@ def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[st
             "retry_after": None,
         }
     record = _read_retry_record(path)
+    if "incident" in record:
+        incident = incidents.incident_from_data(record["incident"])
+        if incident.revision == _revision(project_dir):
+            current_hash = _target_hash(project_dir, incident)
+            changed = current_hash != record["observed_hash"]
+            current = replace(incident, input_hash=current_hash) if changed else incident
+            decision = incidents.preview_decision(root, project_dir.name, current, now=_now())
+            allowed = decision.action == "run"
+            return {"allowed": allowed, "kind": record["kind"],
+                    "attempts": 0 if allowed and changed else record["attempts"],
+                    "reason": record["reason"],
+                    "retry_after": decision.retry_at.isoformat() if decision.retry_at else None}
+        return {"allowed": True, "kind": None, "attempts": 0, "reason": None, "retry_after": None}
     current_fp = production_fingerprint(root, project_dir, state)
     if record["fingerprint"] != current_fp:
         return {
@@ -366,9 +458,19 @@ def record_failure(
     """Persist validation hold or bounded transient retry metadata atomically."""
     path = _retry_path(root, project_dir.name)
     existing = _read_retry_record(path) if path.exists() else None
-    fingerprint = production_fingerprint(root, project_dir, state)
+    incident = incidents.classify_exception(error, revision=_revision(project_dir), station="produce")
+    if incident.code.startswith("legacy:"):
+        detail = incident.message or _sanitize_reason(error)
+        if "Whisper TTS QA blocked before render" in detail:
+            incident = replace(incident, klass="doctor_decision", code="tts_qa")
+        elif target := legacy_render_target(detail):
+            incident = replace(incident, klass="deterministic_data", target=target)
+    observed = _target_hash(project_dir, incident)
+    if not incident.input_hash:
+        incident = replace(incident, input_hash=observed)
+    fingerprint = incident.key()
     kind: Literal["validation", "transient"] = (
-        "transient" if _is_transient_production_error(error) else "validation"
+        "transient" if incident.klass == "transient" else "validation"
     )
     if (
         existing is not None
@@ -378,10 +480,11 @@ def record_failure(
         attempts = existing["attempts"] + 1
     else:
         attempts = 1
-    retry_after: str | None = None
-    if kind == "transient" and attempts < MAX_TRANSIENT_ATTEMPTS:
-        delay = TRANSIENT_BACKOFF_SECONDS[attempts]
-        retry_after = (_now() + timedelta(seconds=delay)).isoformat()
+    now = _now()
+    incidents._record_attempt_at(root, project_dir.name, incident, "failed", now)
+    decision = incidents._decide(root, project_dir.name, incident, now=now)
+    if decision.action == "ticket":
+        incidents.open_ticket(root, project_dir.name, incident, cause=incident.message or incident.code)
     write_yaml_atomic(
         path,
         {
@@ -389,7 +492,9 @@ def record_failure(
             "kind": kind,
             "attempts": attempts,
             "reason": _sanitize_reason(error),
-            "retry_after": retry_after,
+            "retry_after": decision.retry_at.isoformat() if decision.retry_at else None,
+            "incident": {**asdict(incident), "evidence": list(incident.evidence)},
+            "observed_hash": observed,
         },
     )
 

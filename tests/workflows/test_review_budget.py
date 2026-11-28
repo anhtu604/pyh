@@ -3,16 +3,39 @@ from pathlib import Path
 
 import pytest
 
+from healthvideo.storage.files import write_yaml_atomic
 from healthvideo.workflows.review_budget import (
     consume_review_budget,
+    finish_attempt,
+    record_evidence,
     review_budget_status,
 )
+
+
+def _report_round(revision, stage, event, issues=()):
+    report = revision / 'reviews/critic.yaml'
+    write_yaml_atomic(report, {'summary': 'Fixture'})
+    if stage == 'visual':
+        write_yaml_atomic(revision / 'reviews/visual/candidates.yaml', {'assets': []})
+    finish_attempt(revision, stage, event, outcome='reported', detail='fixture', report=report)
+    record_evidence(revision, stage, event, {'script_sha256': '1' * 64, 'render_sha256': '2' * 64,
+                                           'issues': list(issues)}, result=True)
+
+
+def test_technical_failure_does_not_consume_quality_budget(tmp_path):
+    consume_review_budget(tmp_path, 'product', 'run-one')
+    finish_attempt(tmp_path, 'product', 'run-one', outcome='failed', detail='CLI timeout')
+    assert review_budget_status(tmp_path, 'product')['used'] == 0
+    assert review_budget_status(tmp_path, 'product')['events'][0]['evidence']['outcome'] == 'failed'
 
 
 def _consume(args):
     revision, event = args
     try:
-        return consume_review_budget(Path(revision), 'product', event)
+        root = Path(revision)
+        ordinal = consume_review_budget(root, 'product', event)
+        _report_round(root, 'product', event)
+        return ordinal
     except ValueError:
         return 'exhausted'
 
@@ -24,6 +47,7 @@ def test_durable_idempotent_budget(tmp_path, stage, limit):
     for index in range(limit):
         assert consume_review_budget(tmp_path, stage, str(index)) == index + 1
         assert consume_review_budget(tmp_path, stage, str(index)) == index + 1
+        _report_round(tmp_path, stage, str(index))
     for index in range(24):
         with pytest.raises(ValueError, match='budget'):
             consume_review_budget(tmp_path, stage, f'reset-{index}')
@@ -37,7 +61,7 @@ def test_durable_idempotent_budget(tmp_path, stage, limit):
 def test_processes_cannot_exceed_limit(tmp_path):
     with ProcessPoolExecutor(max_workers=2) as pool:
         result = list(pool.map(_consume, [(str(tmp_path), str(i)) for i in range(12)]))
-    assert sorted(x for x in result if isinstance(x, int)) == [1, 2, 3]
+    assert sum(isinstance(x, int) for x in result) == 3
     assert review_budget_status(tmp_path, 'product')['used'] == 3
 
 
@@ -65,15 +89,14 @@ def test_invalid_stage_and_corrupt_ledger_fail_closed(tmp_path):
 def test_exhausted_brief_routes_open_issue_with_evidence(tmp_path):
     from healthvideo.workflows.review_budget import (
         ReviewBudgetExhausted,
-        record_evidence,
         require_available,
     )
 
     for index in range(2):
         event = str(index)
         consume_review_budget(tmp_path, 'product', event)
-        record_evidence(tmp_path, 'product', event, {
-            'issues': [{'issue_id': 'same', 'fix': 'Scoped repair', 'blocking_safety': True}]})
+        _report_round(tmp_path, 'product', event,
+                      [{'issue_id': 'same', 'fix': 'Scoped repair', 'blocking_safety': True}])
     with pytest.raises(ReviewBudgetExhausted) as error:
         require_available(tmp_path, 'product')
     brief = error.value.brief
@@ -97,6 +120,8 @@ def test_report_binding_survives_restart_without_consuming_again(tmp_path):
                                  detail='fixture log', report=report)
     importlib.reload(review_budget)
     assert review_budget.report_event(tmp_path, 'script', report) == 'run-one'
+    assert review_budget_status(tmp_path, 'script')['used'] == 0
+    review_budget.record_evidence(tmp_path, 'script', 'run-one', {'script_sha256': 'a' * 64}, result=True)
     assert review_budget_status(tmp_path, 'script')['used'] == 1
 
 
@@ -125,7 +150,7 @@ def test_identical_concurrent_reports_keep_distinct_event_identities(tmp_path):
     for event in ('process-A', 'process-B'):
         assert review_budget.report_event(tmp_path, 'product', report, event_id=event) == event
         review_budget.record_evidence(tmp_path, 'product', event,
-                                       {'issues': [{'issue_id': 'same'}]}, result=True)
+                                       {'render_sha256': 'b' * 64, 'issues': [{'issue_id': 'same'}]}, result=True)
     status = review_budget_status(tmp_path, 'product')
     assert status['used'] == 2
     assert status['repeated_issues'] == ['same']
@@ -138,16 +163,13 @@ def test_grant_extra_round_adds_exactly_one_round_with_evidence(tmp_path):
     from healthvideo.workflows.review_budget import (
         ReviewBudgetExhausted,
         grant_extra_round,
-        record_evidence,
         require_available,
     )
 
     for index in range(2):
         event = f'ev-{index}'
         consume_review_budget(tmp_path, 'script', event)
-        record_evidence(tmp_path, 'script', event, {
-            'issues': [{'issue_id': 'style-01', 'fix': 'Tighten hook'}],
-        })
+        _report_round(tmp_path, 'script', event, [{'issue_id': 'style-01', 'fix': 'Tighten hook'}])
     with pytest.raises(ReviewBudgetExhausted):
         require_available(tmp_path, 'script')
 
@@ -172,5 +194,6 @@ def test_grant_extra_round_adds_exactly_one_round_with_evidence(tmp_path):
     assert status['limit'] == 3
     assert status['exhausted'] is False
     assert consume_review_budget(tmp_path, 'script', 'ev-extra') == 3
+    _report_round(tmp_path, 'script', 'ev-extra')
     with pytest.raises(ReviewBudgetExhausted):
         consume_review_budget(tmp_path, 'script', 'ev-fourth')
