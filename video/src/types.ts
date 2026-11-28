@@ -199,7 +199,7 @@ export const isMechanismVisual = (visual: string): boolean =>
 export const SourceCardSchema = z.object({
   source_id: z.string().trim().min(1),
   title: z.string().trim().min(1),
-  journal: z.string().trim().min(1),
+  journal: z.string().trim(),  // '' for guidelines/books, as Python allows (PYH-002 S21, S28)
   year: z.number().int().positive().nullable(),
   pmid: z.string().trim().min(1).nullable(),
   doi: z.string().trim().min(1).nullable(),

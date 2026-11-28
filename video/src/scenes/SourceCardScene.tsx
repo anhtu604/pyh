@@ -148,13 +148,17 @@ export const activeSentenceIndex = (timings: SentenceTiming[], frame: number): n
 const estimatedRowsHeight = (text: string, size: number, inner: number): number =>
   Math.ceil(Math.max(1, Array.from(text).length) * size * GLYPH_EM / inner) * size * LINE;
 
+// Guidelines and books carry no journal: show only what exists.
+const journalLine = (card: Card): string =>
+  [card.journal, card.year === null ? '' : String(card.year)].filter(Boolean).join(' · ');
+
 // Estimated stack height at scale 1 (title/journal/ids/interpretation); long strings shrink the card text, never the box.
 const cardHeight = (card: Card, inner: number, landscape: boolean, base: number, scale: number): number => {
   const rows = (text: string, size: number) => estimatedRowsHeight(text, size, inner);
   const s = (n: number) => n * scale;
   const ids = [card.pmid ? `PMID: ${card.pmid}` : '', card.doi ? `DOI: ${card.doi}` : ''].filter(Boolean);
   return rows(card.title, s(landscape ? 42 : 46)) + s(12 + 22)
-    + rows(`${card.journal}${card.year === null ? '' : ` · ${card.year}`}`, s(28))
+    + (journalLine(card) ? rows(journalLine(card), s(28)) : 0)
     + ids.reduce((sum, id) => sum + rows(id, s(24)), 0) + (ids.length ? s(12) : 0)
     + s(28 + 24 + 28 * LINE + 12) + rows(card.interpretation, s(base));
 };
@@ -229,7 +233,7 @@ export const SourceCardScene: React.FC<{scene: Scene; transition?: SceneTransiti
       borderRadius: 28, fontFamily: FONT_FAMILY, lineHeight: LINE,
     }}>
       <h2 style={{fontSize: s(landscape ? 42 : 46), margin: `0 0 ${s(22)}px`, overflowWrap: 'anywhere'}}>{card.title}</h2>
-      <div style={{fontSize: s(28), overflowWrap: 'anywhere'}}>{card.journal}{card.year === null ? '' : ` · ${card.year}`}</div>
+      {journalLine(card) ? <div style={{fontSize: s(28), overflowWrap: 'anywhere'}}>{journalLine(card)}</div> : null}
       <div style={{fontSize: s(24), marginTop: s(12), overflowWrap: 'anywhere'}}>
         {card.pmid ? <div>PMID: {card.pmid}</div> : null}
         {card.doi ? <div>DOI: {card.doi}</div> : null}

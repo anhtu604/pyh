@@ -266,3 +266,15 @@ describe('SourceCardScene progressive rendering & larger typography', () => {
     }
   });
 });
+
+describe('SourceCardScene without a journal', () => {
+  it('parses and renders a guideline card with an empty journal (PYH-002 S21, S28)', async () => {
+    const {SourceCardSchema} = await import('../types');
+    const scene = makeScene();
+    const card = {...scene.source_card!, journal: '', pmid: null, doi: null};
+    expect(SourceCardSchema.parse(card).journal).toBe('');
+    const html = renderCard({...scene, source_card: card});
+    expect(html).toContain('2024');
+    expect(html).not.toContain(' · 2024');
+  });
+});
