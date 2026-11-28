@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
-from tempfile import mkdtemp
+from tempfile import TemporaryDirectory, mkdtemp
+from urllib.parse import urlsplit
 
 from healthvideo.assets import referenced_storyboard_assets
 from healthvideo.domain.asset_manifest import (
@@ -16,6 +18,7 @@ from healthvideo.domain.clip_plan import (
     ClipPlan,
     validate_clip_plan,
     validate_clip_script,
+    vertical_clip_storyboard,
 )
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.hook_outro import validate_hook_outro
@@ -29,6 +32,11 @@ from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import Storyboard, validate_anatomy_subjects
 from healthvideo.domain.visual_budget import validate_visual_budget
 from healthvideo.qa.script import review_script
+from healthvideo.render.input import (
+    R5RevisionAsset,
+    build_render_input,
+    validate_render_inputs,
+)
 from healthvideo.storage.explainer import read_explainer
 from healthvideo.storage.files import (
     canonical_json_hash,
@@ -39,6 +47,7 @@ from healthvideo.storage.files import (
     write_yaml_atomic,
 )
 from healthvideo.workflows.citations import resolve_citations
+from healthvideo.workflows.incidents import IncidentError
 
 
 def validate_estimated_layout(
@@ -83,17 +92,31 @@ def validate_estimated_layout(
             validate_r5_quality(report, estimated=True)
         except ValueError as error:
             errors.append(str(error))
-        # Estimates miss the real voice by up to ~10% per line: per-shot rhythm must hold at
-        # both speeds. Whole-video medians average that error out, so they stay nominal.
+        # Estimates miss the real voice by up to ~10% per line: both per-shot rhythm
+        # and overall D1/D2 thresholds must still hold at +-10% speed.
         seen = set(report.issues)
         for factor in (0.9, 1.1):
             scaled, _ = retime_storyboard(storyboard, {k: round(v * factor) for k, v in line_ms.items()})
             scaled = R5RuntimeStoryboard.model_validate({**scaled.model_dump(), 'estimated': True})
-            extra = [i for i in measure_r5_quality(scaled).issues if i not in seen]
+            scaled_report = measure_r5_quality(scaled)
+            extra = [i for i in scaled_report.issues if i not in seen]
             seen.update(extra)
             if extra:
                 errors.append('R5 rhythm fails if the real voice is 10% faster/slower '
                               '(giọng thật nhanh/chậm 10%): keep each step 3.3-5.4s:\n' + '\n'.join(extra))
+            try:
+                validate_r5_quality(scaled_report.model_copy(update={'issues': ()}), estimated=True)
+            except ValueError as error:
+                threshold_lines = [
+                    line for line in str(error).splitlines()[1:]
+                    if line not in seen
+                ]
+                seen.update(threshold_lines)
+                if threshold_lines:
+                    errors.append(
+                        'R5 quality thresholds fail if the real voice is 10% faster/slower '
+                        '(giọng thật nhanh/chậm 10%):\n' + '\n'.join(threshold_lines)
+                    )
         if not report.issues:
             try:
                 timed = resolve_r5_shots(timed)
@@ -117,12 +140,14 @@ def validate_estimated_layout(
     revision = project_dir / 'revisions' / _project(project_dir).active_revision if (
         project_dir / 'project.yaml').is_file() else None
     used_assets = {path for scene in timed.scenes for shot in scene.shots for path in shot.asset_paths}
+    catalog_records = ()
     if storyboard.quality_profile == 'r5_v1' and used_assets and revision is not None:
         # submit_medical snapshots only catalogued assets; fail here with a fix the agent can apply.
         from healthvideo.visuals.medanim_assets import load_asset_catalog
 
         catalog = revision / 'assets/r5/catalog.yaml'
-        known = {record.file for record in load_asset_catalog(catalog)} if catalog.is_file() else set()
+        catalog_records = load_asset_catalog(catalog) if catalog.is_file() else ()
+        known = {record.file for record in catalog_records}
         # Name every scene: storyboard parts reopen only scenes the error mentions.
         for scene in timed.scenes:
             for shot in scene.shots:
@@ -132,6 +157,7 @@ def validate_estimated_layout(
                                       'in assets/r5/catalog.yaml (stage licensed assets with `healthvideo step '
                                       'stage-r5-assets`, or drop asset_paths and use the scene mascot for '
                                       'StoryShot); owner=storyboard_director')
+    resolved_clips: dict[str, tuple] = {}
     if timed.format_profile == 'youtube_long':
         if revision is not None and not (revision / 'script/outline.yaml').is_file():
             # The medical gate reads the outline; fail here so the writer adds it, not at approval.
@@ -150,12 +176,106 @@ def validate_estimated_layout(
                 EvidenceClaim.model_validate(data) for data in ledger.get('claims', []))}
         for clip in clip_plan.clips:
             try:
-                validate_clip_plan(ClipPlan(clips=(clip,)), timed, claims,
-                                   min_frames=1980, max_frames=4860, script=script)
+                resolved = validate_clip_plan(
+                    ClipPlan(clips=(clip,)), timed, claims, script=script
+                )
+                resolved_clips[clip.id] = resolved[clip.id]
+            except IncidentError as error:
+                raise IncidentError(
+                    replace(
+                        error.incident,
+                        revision=revision.name if revision is not None else '',
+                        station='storyboard_design',
+                    )
+                ) from error
             except ValueError as error:
                 errors.append(str(error))
     if errors:
         raise ValueError('Estimated layout precheck failed:\n' + '\n'.join(errors))
+
+    r5_assets: tuple[R5RevisionAsset, ...] = ()
+    if timed.quality_profile == 'r5_v1' and used_assets:
+        if catalog_records:
+            r5_assets = tuple(
+                R5RevisionAsset(
+                    id=record.id,
+                    path=record.file,
+                    title=record.attribution or Path(record.file).stem,
+                    author=record.author,
+                    repository=urlsplit(record.source_page).hostname or 'unknown',
+                    license=record.license,
+                    license_url=record.license_url,
+                    source_page=record.source_page,
+                    sha256=record.sha256,
+                )
+                for record in catalog_records
+                if record.file in used_assets
+            )
+        elif revision is None:
+            r5_assets = tuple(
+                R5RevisionAsset(
+                    id=f'asset-{idx}',
+                    path=path,
+                    title=Path(path).stem or f'asset-{idx}',
+                    author='Synthetic precheck',
+                    repository='example.org',
+                    license='CC0',
+                    license_url=None,
+                    source_page='https://example.org/asset',
+                    sha256='0' * 64,
+                )
+                for idx, path in enumerate(sorted(used_assets))
+            )
+
+    with TemporaryDirectory(prefix='pyh-precheck-') as tmp_dir:
+        tmp = Path(tmp_dir)
+        paths_to_validate: list[Path] = []
+        long_input = build_render_input(timed, 'audio/placeholder.wav', r5_assets=r5_assets)
+        long_path = tmp / 'long-form.render-input.json'
+        long_path.write_text(
+            json.dumps(long_input.model_dump(mode='json'), ensure_ascii=False),
+            encoding='utf-8',
+        )
+        paths_to_validate.append(long_path)
+        if timed.format_profile == 'youtube_long' and clip_plan is not None:
+            by_path = {asset.path: asset for asset in r5_assets}
+            for clip in clip_plan.clips:
+                scenes = resolved_clips[clip.id]
+                clip_board = vertical_clip_storyboard(timed, scenes)
+                selected_paths = {
+                    path for scene in scenes for shot in scene.shots for path in shot.asset_paths
+                }
+                clip_r5_assets = tuple(
+                    by_path[path] for path in sorted(selected_paths) if path in by_path
+                )
+                clip_input = build_render_input(
+                    clip_board, f'audio/clips/{clip.id}.wav', r5_assets=clip_r5_assets
+                )
+                clip_payload = {**clip_input.model_dump(mode='json'), 'clip_id': clip.id}
+                clip_path = tmp / f'{clip.id}.render-input.json'
+                clip_path.write_text(
+                    json.dumps(clip_payload, ensure_ascii=False),
+                    encoding='utf-8',
+                )
+                paths_to_validate.append(clip_path)
+        incidents = validate_render_inputs(
+            paths_to_validate,
+            revision=revision.name if revision is not None else '',
+            station='storyboard_design',
+        )
+        if incidents:
+            first = incidents[0]
+            target = (
+                replace(first.target, file='storyboard/storyboard.yaml')
+                if first.klass == 'deterministic_data'
+                else first.target
+            )
+            message = first.message
+            if len(incidents) > 1:
+                extra_msg = '; '.join(item.message for item in incidents[1:4])
+                message = f'{message} (+{len(incidents) - 1} more: {extra_msg})'
+            raise IncidentError(replace(first, target=target, message=message))
+
     return timed
 
 
@@ -395,7 +515,10 @@ def submit_medical_review(project_dir: Path) -> ProjectManifestV2:
     revision = project_dir / "revisions" / project.active_revision
     script_data = read_yaml(revision / "script/script.yaml")
     script = Script.model_validate(script_data)
-    storyboard = Storyboard.model_validate(read_yaml(revision / "storyboard/storyboard.yaml"))
+    storyboard = Storyboard.model_validate(
+        read_yaml(revision / "storyboard/storyboard.yaml"),
+        context={"allow_legacy_render_parity": True},
+    )
     assets = AssetManifest.model_validate(read_yaml(revision / "assets/asset-manifest.yaml"))
     validate_estimated_layout(project_dir, script, storyboard, assets)
     _validate(revision, script, storyboard, assets, project=project)

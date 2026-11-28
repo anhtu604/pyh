@@ -2,7 +2,14 @@ from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from healthvideo.domain.brand import MascotPose
 from healthvideo.domain.explainer import Nonblank
@@ -42,6 +49,11 @@ MotionTransition = Literal[
 ]
 
 
+def _allow_legacy_parity(info: ValidationInfo | None) -> bool:
+    ctx = info.context if info is not None else None
+    return isinstance(ctx, Mapping) and bool(ctx.get("allow_legacy_render_parity"))
+
+
 class SceneMotion(BaseModel):
     """Optional shotcraft motion overlay and transition_in for a scene."""
 
@@ -77,7 +89,7 @@ class StatGauge(BaseModel):
 
     @field_validator("value")
     @classmethod
-    def validate_value(cls, value: float | str) -> float | str:
+    def validate_value(cls, value: float | str, info: ValidationInfo) -> float | str:
         import math
 
         if isinstance(value, bool):
@@ -86,8 +98,11 @@ class StatGauge(BaseModel):
             if not math.isfinite(value):
                 raise ValueError("stat_gauge value must be finite")
             return value
-        if not any(ch.isdigit() for ch in value):
-            raise ValueError("stat_gauge string value must contain a number")
+        if _allow_legacy_parity(info):
+            if not any(ch.isdigit() for ch in value):
+                raise ValueError("stat_gauge string value must contain a number")
+        elif not any("0" <= ch <= "9" for ch in value):
+            raise ValueError("stat_gauge string value must contain an ASCII digit")
         return value
 
 
@@ -118,6 +133,29 @@ class SourceCard(BaseModel):
     pmid: str | None = None
     doi: str | None = None
     interpretation: Nonblank
+
+    @field_validator("year", mode="before")
+    @classmethod
+    def reject_bool_year(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise TypeError("source_card.year cannot be boolean")
+        return value
+
+    @field_validator("year")
+    @classmethod
+    def validate_year(cls, value: int | None, info: ValidationInfo) -> int | None:
+        if value is not None and not _allow_legacy_parity(info) and value <= 0:
+            raise ValueError("source_card.year must be positive")
+        return value
+
+    @field_validator("pmid", "doi")
+    @classmethod
+    def validate_nonblank_identifier(
+        cls, value: str | None, info: ValidationInfo
+    ) -> str | None:
+        if value is not None and not _allow_legacy_parity(info) and not value.strip():
+            raise ValueError(f"source_card.{info.field_name} must be nonblank when provided")
+        return value
 
     @classmethod
     def from_ledger(cls, ledger: Mapping[str, Any], claim_id: str, source_id: str) -> "SourceCard":
@@ -214,11 +252,13 @@ class VisualAssetRef(BaseModel):
     pose: MascotPose | None = None
 
     @model_validator(mode="after")
-    def _validate_reference(self) -> "VisualAssetRef":
+    def _validate_reference(self, info: ValidationInfo) -> "VisualAssetRef":
         path = PurePosixPath(self.path)
+        has_space = not _allow_legacy_parity(info) and any(c.isspace() for c in self.path)
         if (
             not self.path
             or not self.path.strip()
+            or has_space
             or self.path in {".", "./"}
             or not path.parts
             or "\\" in self.path
@@ -381,6 +421,17 @@ class Scene(BaseModel):
     visual_assets: tuple[VisualAssetRef, ...] = ()
     labels: tuple[AssetTextLabel, ...] = Field(default=(), exclude_if=lambda value: not value)
     annotations: tuple[AssetTextLabel, ...] = Field(default=(), exclude_if=lambda value: not value)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_visual_takeaway_alias(cls, data: Any) -> Any:
+        if not isinstance(data, Mapping) or "visualTakeaway" not in data:
+            return data
+        if data["visualTakeaway"] is None:
+            raise ValueError("visualTakeaway cannot be null")
+        updated = dict(data)
+        updated["visual_takeaway"] = updated.pop("visualTakeaway")
+        return updated
 
     @field_validator("visual_takeaway", mode="before")
     @classmethod

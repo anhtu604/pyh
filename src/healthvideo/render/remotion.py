@@ -1,15 +1,18 @@
 import contextvars
 import json
 import os
+import re
 import shutil
 import subprocess
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
+from typing import NoReturn
 
 from healthvideo.process import resolve_pnpm_argv, run_with_deadline
 from healthvideo.storage.files import canonical_json_hash, rmtree_long_path, sha256_file
+from healthvideo.workflows.incidents import Incident, IncidentError, Klass, Target
 
 RemotionRunner = Callable[[list[str]], int]
 BUNDLE_TIMEOUT_SECONDS = 300
@@ -21,6 +24,52 @@ _MEDANIM_MEDIA_SUFFIXES = frozenset({".svg", ".png", ".jpg", ".jpeg", ".webp"})
 _ACTIVE_BUNDLE_STATE: contextvars.ContextVar[dict[str, object] | None] = contextvars.ContextVar(
     "pyh_remotion_active_bundle", default=None,
 )
+
+
+def _revision_from_paths(*paths: Path | str | None) -> str:
+    for item in paths:
+        if item is None:
+            continue
+        parts = Path(item).parts
+        for idx, part in enumerate(parts[:-1]):
+            if part == "revisions" and re.fullmatch(r"\d{3}", parts[idx + 1]):
+                return parts[idx + 1]
+    return ""
+
+
+def _wrap_path_oserror(
+    operation: str,
+    src: Path | str | None,
+    dst: Path | str | None,
+    error: OSError,
+    *,
+    station: str = "produce",
+) -> IncidentError:
+    src_str = str(src) if src is not None else ""
+    dst_str = str(dst) if dst is not None else ""
+    winerror = getattr(error, "winerror", None)
+    code = "io.path_not_found" if isinstance(error, FileNotFoundError) or winerror == 3 else "io.os_error"
+    details = [
+        f"operation={operation}",
+        f"src={src_str} (len={len(src_str)})" if src is not None else "src=<none> (len=0)",
+        f"dst={dst_str} (len={len(dst_str)})" if dst is not None else "dst=<none> (len=0)",
+    ]
+    if winerror is not None:
+        details.append(f"winerror={winerror}")
+    if error.errno is not None:
+        details.append(f"errno={error.errno}")
+    details.append(f"error={type(error).__name__}: {error}")
+    return IncidentError(
+        Incident(
+            revision=_revision_from_paths(src, dst),
+            station=station,
+            code=code,
+            target=Target(file="src/healthvideo/render/remotion.py"),
+            input_hash="",
+            klass="code_defect",
+            message="; ".join(details),
+        )
+    )
 
 
 def _fs_path(path: Path) -> str:
@@ -43,8 +92,11 @@ def _copy_if_newer(src: Path, dst: Path) -> None:
                 return
         except OSError:
             pass
-    os.makedirs(os.path.dirname(dst_fs), exist_ok=True)
-    shutil.copy2(src_fs, dst_fs)
+    try:
+        os.makedirs(os.path.dirname(dst_fs), exist_ok=True)
+        shutil.copy2(src_fs, dst_fs)
+    except OSError as error:
+        raise _wrap_path_oserror("copy_if_newer", src, dst, error) from error
 
 
 def _iter_medanim_assets(repository_root: Path) -> Iterator[tuple[str, Path, Path]]:
@@ -83,7 +135,10 @@ def _stage_public_assets(repository_root: Path, public_dir: Path) -> None:
     fonts_dir = repository_root / "video" / "public" / "fonts"
     target_fonts = resolved_public / "fonts"
     if fonts_dir.is_dir() and target_fonts != fonts_dir.resolve():
-        shutil.copytree(fonts_dir, target_fonts, dirs_exist_ok=True)
+        try:
+            shutil.copytree(fonts_dir, target_fonts, dirs_exist_ok=True)
+        except OSError as error:
+            raise _wrap_path_oserror("stage_public_assets", fonts_dir, target_fonts, error) from error
     if resolved_public != builtin_public:
         stage_medanim_assets(repository_root, resolved_public)
 
@@ -188,7 +243,10 @@ def sync_bundle_public(public_dir: Path, bundle_dir: Path, *, verify_bytes: bool
     dst_root = (bundle_dir / "public").resolve()
     if not src_root.is_dir():
         return
-    os.makedirs(_fs_path(dst_root), exist_ok=True)
+    try:
+        os.makedirs(_fs_path(dst_root), exist_ok=True)
+    except OSError as error:
+        raise _wrap_path_oserror("sync_bundle_public.mkdir", src_root, dst_root, error) from error
     for item in src_root.rglob("*"):
         if not item.is_file():
             continue
@@ -200,10 +258,16 @@ def sync_bundle_public(public_dir: Path, bundle_dir: Path, *, verify_bytes: bool
         target = dst_root / rel
         # Bundles sit under long project slugs: every touch of target must be MAX_PATH-safe.
         target_fs = Path(_fs_path(target))
-        if verify_bytes and (not target_fs.is_file()
-                             or sha256_file(Path(_fs_path(item))) != sha256_file(target_fs)):
-            os.makedirs(os.path.dirname(target_fs), exist_ok=True)
-            shutil.copy2(_fs_path(item), target_fs)
+        if verify_bytes:
+            try:
+                needs_copy = not target_fs.is_file() or (
+                    sha256_file(Path(_fs_path(item))) != sha256_file(target_fs)
+                )
+                if needs_copy:
+                    os.makedirs(os.path.dirname(target_fs), exist_ok=True)
+                    shutil.copy2(_fs_path(item), target_fs)
+            except OSError as error:
+                raise _wrap_path_oserror("sync_bundle_public.copy", item, target, error) from error
         else:
             _copy_if_newer(item, target)
 
@@ -241,25 +305,31 @@ def create_bundle(
     stage_fonts: bool = True,
 ) -> Path | None:
     """Build a reusable Remotion bundle in ``out_dir``; return ``out_dir`` when valid."""
-    if out_dir.exists():
-        rmtree_long_path(out_dir)
+    try:
+        if out_dir.exists():
+            rmtree_long_path(out_dir)
+    except OSError as error:
+        raise _wrap_path_oserror("create_bundle.clean", public_dir, out_dir, error) from error
     argv = build_bundle_argv(public_dir, out_dir, stage_fonts=stage_fonts)
     if runner is not None:
         code = runner(argv)
     else:
-        resolved = resolve_pnpm_argv(argv[1:])
-        result = run_with_deadline(
-            resolved,
-            timeout=BUNDLE_TIMEOUT_SECONDS,
-            runner=subprocess.run,
-            check=False,
-            shell=False,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        code = result.returncode
+        try:
+            resolved = resolve_pnpm_argv(argv[1:])
+            result = run_with_deadline(
+                resolved,
+                timeout=BUNDLE_TIMEOUT_SECONDS,
+                runner=subprocess.run,
+                check=False,
+                shell=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            code = result.returncode
+        except OSError as error:
+            raise _wrap_path_oserror("create_bundle.exec", public_dir, out_dir, error) from error
     if code == 0 and render_bundle_ready(out_dir):
         return out_dir
     if out_dir.is_file():
@@ -396,3 +466,282 @@ def build_concat_argv(concat_list: Path, audio: Path, output: Path) -> list[str]
         "-movflags", "+faststart",
         str(output.resolve()),
     ]
+
+
+_RENDER_LOG_DIR = Path(__file__).resolve().parents[3] / "topics" / "logs" / "render"
+_R5_SCENE_SHOT_RE = re.compile(r"R5ShotScene\s*\(([^/)]+)/([^)]+)\):\s*(.+)")
+_R5_SCENE_ONLY_RE = re.compile(r"R5ShotScene\s*\(([^)]+)\):\s*(.+)")
+_COMPONENT_SHOT_RE = re.compile(
+    r"\b(R5LiverLeakSignature|TakeawayCard|ZoomChain|ScaleChain|VnLabSheet|"
+    r"ReferenceDistribution|CreditCard|StoryShot)\b\s*\(([^)]+)\)\s*[:\s]*(.+)"
+)
+_STRUCTURED_CODE_RE = re.compile(r"\b((?:zod|component|remotion)\.[A-Za-z0-9_.-]+)\b")
+_TRANSIENT_RENDER_PATTERNS = (
+    "timeouterror",
+    "timed out",
+    "target closed",
+    "protocol error",
+    "session closed",
+    "cannot allocate memory",
+    "econnrefused",
+    "err_connection_refused",
+)
+_KNOWN_COMPONENTS = (
+    "CreditCard",
+    "ZoomChain",
+    "ScaleChain",
+    "TakeawayCard",
+    "VnLabSheet",
+    "ReferenceDistribution",
+    "R5LiverLeakSignature",
+    "StoryShot",
+)
+
+
+def snapshot_render_logs(log_dir: Path | None = None) -> dict[Path, int]:
+    """Capture mtime_ns of existing render logs before invoking a render command."""
+    directory = log_dir or _RENDER_LOG_DIR
+    if not directory.is_dir():
+        return {}
+    snap: dict[Path, int] = {}
+    for entry in directory.glob("*.log"):
+        try:
+            snap[entry] = entry.stat().st_mtime_ns
+        except OSError:
+            continue
+    return snap
+
+
+def _extract_zod_incident(
+    log_text: str,
+    *,
+    revision: str,
+    station: str,
+    clip_id: str | None,
+    evidence: tuple[str, ...],
+) -> Incident | None:
+    if "zoderror" not in log_text.lower() and not re.search(r"\bzod\.[a-z_]+", log_text):
+        return None
+    code_match = re.search(r'"code"\s*:\s*"([^"]+)"', log_text)
+    explicit_code = re.search(r"\b(zod\.[A-Za-z0-9_.-]+)\b", log_text)
+    if explicit_code:
+        code = explicit_code.group(1)
+    elif code_match:
+        code = f"zod.{code_match.group(1)}"
+    else:
+        code = "zod.invalid_input"
+
+    field: str | None = None
+    scene: str | None = None
+    shot: str | None = None
+    path_match = re.search(r'"path"\s*:\s*\[([^\]]*)\]', log_text, re.DOTALL)
+    if path_match:
+        parts = [
+            item.strip().strip('"').strip("'")
+            for item in path_match.group(1).split(",")
+            if item.strip()
+        ]
+        if parts:
+            field = ".".join(parts)
+    scene_match = re.search(r"\b(S\d+|HOOK|OUTRO)\b", log_text)
+    if scene_match:
+        scene = scene_match.group(1)
+    shot_match = re.search(r"\b(SH\d+|S\d+_SH\d+)\b", log_text)
+    if shot_match:
+        shot = shot_match.group(1)
+
+    first_line = next(
+        (line.strip() for line in log_text.splitlines() if "zod" in line.lower() or "code" in line.lower()),
+        "ZodError during render",
+    )
+    return Incident(
+        revision=revision,
+        station=station,
+        code=code,
+        target=Target(
+            file="storyboard/storyboard.yaml",
+            scene=scene,
+            shot=shot,
+            clip=clip_id,
+            field=field,
+        ),
+        input_hash="",
+        klass="deterministic_data",
+        message=first_line[:500],
+        evidence=evidence,
+    )
+
+
+def parse_render_log_incident(
+    log_text: str,
+    *,
+    revision: str = "",
+    station: str = "produce",
+    clip_id: str | None = None,
+    chapter_id: str | None = None,
+    evidence: tuple[str, ...] = (),
+    fallback_code: str = "remotion.render_failed",
+    fallback_message: str = "Remotion render failed",
+) -> Incident:
+    """Parse a Remotion failure log into a structured Incident without losing root codes."""
+    zod_incident = _extract_zod_incident(
+        log_text, revision=revision, station=station, clip_id=clip_id, evidence=evidence
+    )
+    if zod_incident is not None:
+        return zod_incident
+
+    if match := _R5_SCENE_SHOT_RE.search(log_text):
+        scene_id, shot_id, detail = match.group(1).strip(), match.group(2).strip(), match.group(3).strip()
+        explicit = _STRUCTURED_CODE_RE.search(detail)
+        if explicit and explicit.group(1).startswith("component."):
+            code = explicit.group(1)
+        else:
+            comp = next((name for name in _KNOWN_COMPONENTS if name in detail), "R5ShotScene")
+            code = f"component.{comp}"
+        return Incident(
+            revision=revision,
+            station=station,
+            code=code,
+            target=Target(
+                file="storyboard/storyboard.yaml",
+                scene=scene_id,
+                shot=shot_id,
+                clip=clip_id,
+            ),
+            input_hash="",
+            klass="deterministic_data",
+            message=detail[:500],
+            evidence=evidence,
+        )
+
+    if match := _R5_SCENE_ONLY_RE.search(log_text):
+        scene_id, detail = match.group(1).strip(), match.group(2).strip()
+        return Incident(
+            revision=revision,
+            station=station,
+            code="component.R5ShotScene",
+            target=Target(file="storyboard/storyboard.yaml", scene=scene_id, clip=clip_id),
+            input_hash="",
+            klass="deterministic_data",
+            message=detail[:500],
+            evidence=evidence,
+        )
+
+    if match := _COMPONENT_SHOT_RE.search(log_text):
+        comp, shot_id, detail = match.group(1), match.group(2).strip(), match.group(3).strip()
+        scene_match = re.search(r"\b(S\d+|HOOK|OUTRO)\b", log_text)
+        return Incident(
+            revision=revision,
+            station=station,
+            code=f"component.{comp}",
+            target=Target(
+                file="storyboard/storyboard.yaml",
+                scene=scene_match.group(1) if scene_match else None,
+                shot=shot_id,
+                clip=clip_id,
+            ),
+            input_hash="",
+            klass="deterministic_data",
+            message=f"{comp} ({shot_id}) {detail}"[:500],
+            evidence=evidence,
+        )
+
+    if explicit := _STRUCTURED_CODE_RE.search(log_text):
+        code = explicit.group(1)
+        klass: Klass = "deterministic_data" if code.startswith(("zod.", "component.")) else "code_defect"
+        lowered = log_text.lower()
+        if code.startswith("remotion.") and any(tok in lowered for tok in _TRANSIENT_RENDER_PATTERNS):
+            klass = "transient"
+        scene_match = re.search(r"\b(S\d+|HOOK|OUTRO)\b", log_text)
+        shot_match = re.search(r"\b(SH\d+|S\d+_SH\d+)\b", log_text)
+        return Incident(
+            revision=revision,
+            station=station,
+            code=code,
+            target=Target(
+                file="storyboard/storyboard.yaml" if klass == "deterministic_data" else None,
+                scene=scene_match.group(1) if scene_match else None,
+                shot=shot_match.group(1) if shot_match else None,
+                clip=clip_id,
+            ),
+            input_hash="",
+            klass=klass,
+            message=fallback_message if not log_text.strip() else log_text.strip().splitlines()[-1][:500],
+            evidence=evidence,
+        )
+
+    lowered = log_text.lower()
+    if any(tok in lowered for tok in _TRANSIENT_RENDER_PATTERNS):
+        code = "remotion.timeout" if "timeout" in lowered or "timed out" in lowered else "remotion.transient"
+        return Incident(
+            revision=revision,
+            station=station,
+            code=code,
+            target=Target(clip=clip_id),
+            input_hash="",
+            klass="transient",
+            message=(log_text.strip().splitlines()[-1] if log_text.strip() else fallback_message)[:500],
+            evidence=evidence,
+        )
+
+    lines = [line.strip() for line in log_text.splitlines() if line.strip()]
+    summary = lines[-1] if lines else fallback_message
+    if chapter_id and chapter_id not in summary:
+        summary = f"{chapter_id}: {summary}"
+    return Incident(
+        revision=revision,
+        station=station,
+        code=fallback_code,
+        target=Target(clip=clip_id),
+        input_hash="",
+        klass="code_defect",
+        message=summary[:500],
+        evidence=evidence,
+    )
+
+
+def raise_for_render_failure(
+    *,
+    before_logs: Mapping[Path, int],
+    log_dir: Path | None = None,
+    revision: str = "",
+    station: str = "produce",
+    clip_id: str | None = None,
+    chapter_id: str | None = None,
+    default_error: str = "Remotion render failed",
+) -> NoReturn:
+    """Raise structured ``IncidentError`` when a render log was recorded, else ``RuntimeError``."""
+    directory = log_dir or _RENDER_LOG_DIR
+    repo_root = Path(__file__).resolve().parents[3]
+    newest: tuple[int, Path] | None = None
+    if directory.is_dir():
+        for entry in directory.glob("*.log"):
+            try:
+                mtime = entry.stat().st_mtime_ns
+            except OSError:
+                continue
+            if mtime > before_logs.get(entry, -1) and (newest is None or mtime > newest[0]):
+                newest = (mtime, entry)
+    if newest is None:
+        raise RuntimeError(default_error)
+
+    log_path = newest[1]
+    try:
+        evidence_path = log_path.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        evidence_path = str(log_path)
+    log_text = log_path.read_text(encoding="utf-8", errors="replace")
+    fallback_code = "remotion.chunk_failed" if chapter_id else (
+        "remotion.clip_failed" if clip_id else "remotion.render_failed"
+    )
+    incident = parse_render_log_incident(
+        log_text,
+        revision=revision,
+        station=station,
+        clip_id=clip_id,
+        chapter_id=chapter_id,
+        evidence=(evidence_path,),
+        fallback_code=fallback_code,
+        fallback_message=default_error,
+    )
+    raise IncidentError(incident)

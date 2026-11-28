@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -408,3 +410,26 @@ def test_r5_render_requires_real_metadata_and_resolved_shots():
 def test_legacy_render_omits_r5_assets():
     result = build_render_input(Storyboard(title="Muối", scenes=[valid_highlight_scene()]), "audio/a.wav")
     assert "r5_assets" not in result.model_dump(mode="json")
+
+
+def test_validate_render_inputs_cli_and_io_error(tmp_path: Path) -> None:
+    from healthvideo.render.input import validate_render_inputs
+
+    repo_root = Path(__file__).resolve().parents[2]
+    if not (repo_root / "video" / "node_modules" / "zod").exists():
+        pytest.skip("video/node_modules missing")
+
+    valid_board = Storyboard(title="Valid", scenes=[valid_highlight_scene()])
+    valid_path = tmp_path / "valid.json"
+    valid_path.write_text(
+        build_render_input(valid_board, "audio/narration.wav").model_dump_json(),
+        encoding="utf-8",
+    )
+    assert validate_render_inputs([valid_path], project_root=repo_root) == []
+
+    missing_path = tmp_path / "does-not-exist.json"
+    incidents = validate_render_inputs([missing_path], revision="002", project_root=repo_root)
+    assert len(incidents) == 1
+    assert incidents[0].klass == "code_defect"
+    assert incidents[0].code == "io.read_error"
+    assert incidents[0].revision == "002"
