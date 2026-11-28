@@ -3,13 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from healthvideo.domain.clip_plan import ClipPlan, ClipSpec
+from healthvideo.domain.clip_plan import MAX_CLIP_FRAMES, ClipPlan, ClipSpec
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.script import Script, ScriptLine
 from healthvideo.domain.storyboard import Scene, SceneBeat, Storyboard, TextEntrance
 from healthvideo.render.beats import resolve_scene_beats
 from healthvideo.render.timing import retime_storyboard
 from healthvideo.storage.files import read_yaml
+from healthvideo.workflows.incidents import IncidentError
 
 
 def fixture_board():
@@ -32,7 +33,7 @@ def fixture_board():
     ('budget', 'chart_crop=.*16-24%'),
     ('beat', 'S02.*outside timed scene'),
     ('entrance', 'S02.*first 15%'),
-    ('clip', 'CL02.*1980.*4860'),
+    ('clip', rf'CL02.*{MAX_CLIP_FRAMES}'),
 ])
 def test_precheck_catches_duration_failures(tmp_path, failure, match):
     from healthvideo.workflows.draft import validate_estimated_layout
@@ -47,11 +48,34 @@ def test_precheck_catches_duration_failures(tmp_path, failure, match):
     elif failure == 'entrance':
         scenes[1] = scenes[1].model_copy(update={'beats': (), 'entrances': (TextEntrance(text='early', start_frame=1),)})
     else:
-        plan = ClipPlan(clips=(ClipSpec(id='CL02', title='short', first_scene_id='S01', last_scene_id='S02'),))
+        start = 0
+        scaled = []
+        for scene in scenes:
+            dur = scene.duration_frames * 2
+            scaled.append(scene.model_copy(update={'start_frame': start, 'duration_frames': dur}))
+            start += dur
+        scenes = scaled
+        plan = ClipPlan(clips=(ClipSpec(id='CL02', title='too_long', first_scene_id='S01', last_scene_id='OUTRO'),))
     plan = plan or ClipPlan(clips=(ClipSpec(id='CL01', title='ok', first_scene_id='S01', last_scene_id='OUTRO'),))
     board = board.model_copy(update={'scenes': tuple(scenes)})
-    with pytest.raises(ValueError, match=match):
-        validate_estimated_layout(tmp_path, Script(title='Fixture'), board, clip_plan=plan)
+    if failure == 'clip':
+        with pytest.raises(IncidentError, match=match) as exc_info:
+            validate_estimated_layout(tmp_path, Script(title='Fixture'), board, clip_plan=plan)
+        assert exc_info.value.incident.klass == 'deterministic_data'
+        assert exc_info.value.incident.target.clip == 'CL02'
+    else:
+        with pytest.raises(ValueError, match=match):
+            validate_estimated_layout(tmp_path, Script(title='Fixture'), board, clip_plan=plan)
+
+
+def test_precheck_allows_short_clip_without_content_window(tmp_path):
+    from healthvideo.workflows.draft import validate_estimated_layout
+
+    board = fixture_board()
+    plan = ClipPlan(clips=(ClipSpec(id='CL02', title='short', first_scene_id='S01', last_scene_id='S02'),))
+    claims = {key: EvidenceClaim(id=key, text_public='Synthetic', text_technical='Synthetic',
+                                 type='evidence', sources=['R01']) for key in ('C01', 'C02')}
+    validate_estimated_layout(tmp_path, Script(title='Fixture'), board, clip_plan=plan, claims=claims)
 
 
 def test_valid_precheck_and_eight_percent_longer(tmp_path):

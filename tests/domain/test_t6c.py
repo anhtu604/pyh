@@ -4,11 +4,17 @@ import pytest
 from pydantic import ValidationError
 
 from healthvideo.domain.brand import load_brand_profile
-from healthvideo.domain.clip_plan import ClipPlan, validate_clip_plan
+from healthvideo.domain.clip_plan import (
+    CTA_FRAMES,
+    MAX_CLIP_FRAMES,
+    ClipPlan,
+    validate_clip_plan,
+)
 from healthvideo.domain.format_profile import FORMAT_SPECS
 from healthvideo.domain.outline import Outline
 from healthvideo.domain.storyboard import Scene, Storyboard, VisualAssetRef
 from healthvideo.domain.visual_budget import calculate_visual_budget
+from healthvideo.workflows.incidents import IncidentError
 from healthvideo.workflows.long_form import clip_render_input
 
 
@@ -49,7 +55,7 @@ def board(frames: int, mascot_frames: int = 0) -> Storyboard:
 
 
 @pytest.mark.parametrize(
-    "frames,valid", [(1709, False), (1710, True), (5310, True), (5311, False)]
+    "frames,valid", [(810, True), (1709, True), (5310, True), (5311, False)]
 )
 def test_clip_final_duration_includes_card(frames, valid):
     source = board(frames)
@@ -66,12 +72,14 @@ def test_clip_final_duration_includes_card(frames, valid):
     if valid:
         assert validate_clip_plan(plan, source, {})["CL01"] == source.scenes
         result = clip_render_input(source, source.scenes, "audio/test.wav")
-        assert result.youtube_cta.duration_frames == 90
+        assert result.youtube_cta.duration_frames == CTA_FRAMES
         assert len(result.scenes) == 1
     else:
-        with pytest.raises(ValueError, match="duration"):
+        with pytest.raises(IncidentError, match=str(MAX_CLIP_FRAMES)) as exc_info:
             validate_clip_plan(plan, source, {})
-        with pytest.raises(ValueError, match="duration"):
+        assert exc_info.value.incident.klass == "deterministic_data"
+        assert exc_info.value.incident.target.clip == "CL01"
+        with pytest.raises(ValueError, match=str(MAX_CLIP_FRAMES)):
             clip_render_input(source, source.scenes, "audio/test.wav")
 
 

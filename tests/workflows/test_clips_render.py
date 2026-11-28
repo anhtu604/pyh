@@ -5,11 +5,13 @@ from pathlib import Path
 
 import pytest
 
+from healthvideo.domain.clip_plan import CTA_FRAMES, MAX_CLIP_FRAMES
 from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.storage.files import read_yaml
 from healthvideo.tts.silent import SilentTTS
 from healthvideo.workflows.gate_review import approve_gate
+from healthvideo.workflows.incidents import IncidentError
 from healthvideo.workflows.long_form import clip_render_input
 from healthvideo.workflows.produce import produce_project
 from healthvideo.workflows.review_html import render_video_packet
@@ -19,16 +21,29 @@ REVIEWED_AT = datetime(2026, 9, 30, 9, 0, tzinfo=UTC)
 REVIEWER = "BS Nguyễn Văn An"
 
 
-@pytest.mark.parametrize("frames", [1799, 5401])
-def test_measured_clip_bounds_name_the_clip(tmp_path: Path, frames: int) -> None:
+def test_measured_clip_bounds_name_the_clip(tmp_path: Path) -> None:
     from healthvideo.workflows.long_form import render_clips
 
+    frames = MAX_CLIP_FRAMES + 1
     project = create_long_form_project_fixture(tmp_path)
     board = Storyboard.model_validate(read_yaml(project / "revisions/001/storyboard/storyboard.yaml"))
-    scene = board.scenes[0].model_copy(update={"duration_frames": frames - 90})
-    with pytest.raises(ValueError, match=f"CL01.*{frames} frames"):
+    scene = board.scenes[0].model_copy(update={"duration_frames": frames - CTA_FRAMES})
+    with pytest.raises(IncidentError, match=f"CL01.*{frames} frames") as exc_info:
         render_clips({"CL01": [scene]}, board, tmp_path / "stage", line_wavs={},
                      runner=lambda _: pytest.fail("Invalid clip rendered"))
+    assert exc_info.value.incident.klass == "deterministic_data"
+    assert exc_info.value.incident.target.clip == "CL01"
+
+
+def test_clip_render_input_allows_under_legacy_floor(tmp_path: Path) -> None:
+    project = create_long_form_project_fixture(tmp_path)
+    board = Storyboard.model_validate(read_yaml(project / "revisions/001/storyboard/storyboard.yaml"))
+    scene = board.scenes[0]
+    assert scene.duration_frames + CTA_FRAMES < 1800
+    render_input = clip_render_input(board, [scene], "audio/clips/CL01.wav")
+    assert render_input.youtube_cta is not None
+    assert render_input.youtube_cta.duration_frames == CTA_FRAMES
+    assert sum(s.duration_frames for s in render_input.scenes) == scene.duration_frames
 
 
 def test_clips_reuse_line_wavs_and_match_measured_scene_boundaries(tmp_path: Path) -> None:
