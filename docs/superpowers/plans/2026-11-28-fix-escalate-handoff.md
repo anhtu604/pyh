@@ -64,21 +64,25 @@
    - bật xưởng, đo;
    - `docs/progress.yaml` FIX.ESCALATE → `done`.
 
-## Mẫu brief và lệnh giao
-- Brief mẫu (P1, P3, P6): `C:\Users\anhtu\AppData\Local\Temp\claude\62a485a935ccc2c8\bff4fba6-783c-40c9-87b4-d2449cccd466\scratchpad\brief-esc-*.md`. Scratchpad có thể bị dọn; khung brief:
-  - quy tắc cứng;
-  - workspace + "KHÔNG commit";
-  - đọc spec/kế hoạch/Task;
-  - danh sách file được sửa và file cấm;
-  - bất biến;
-  - lệnh kiểm;
-  - báo cáo `report-<gói>-<người>.md`.
-- Lệnh:
-  ```powershell
-  Get-Content -Raw <brief.md> | codex exec -m gpt-6.2-sol --dangerously-bypass-approvals-and-sandbox -
-  agy -p "Đọc và làm đúng theo file <brief.md>" --model gemini-4-neon-medium --mode accept-edits --print-timeout 0s
-  ```
-  Chạy trong worktree, chạy nền.
+## Brief và lệnh giao (đợt 2 đã viết sẵn)
+Thư mục `docs/superpowers/plans/briefs/fix-escalate/`. Brief ưu tiên hơn dòng "Đợt 2 ... ba worktree codex" trong kế hoạch.
+
+| Thứ tự | Brief | Người | Worktree / nhánh | Task |
+|---|---|---|---|---|
+| 1 | `brief-p2-codex.md` | codex | `.worktrees/esc-p1` / `fix/esc-p1` | 2.1, 2.2, 15 test hỏng |
+| 2 (sau khi gộp P1+P2) | `brief-p4-agy.md` | agy | `.worktrees/esc-p4` / `fix/esc-p4` | 4.1, 4.2 |
+| 2 | `brief-p5a-codex.md` | codex | `.worktrees/esc-p5a` / `fix/esc-p5a` | 5.1, 5.2 (cổng, phát âm) |
+| 2 | `brief-p5b-agy.md` | agy | `.worktrees/esc-p5b` / `fix/esc-p5b` | 5.2 (tài sản) |
+
+Task 5.2 tách: P5a nhận `test_new_approval_records_hash_scheme`, `test_old_approval_verifies_with_old_scheme`, `test_mismatch_names_file_and_entries`; P5b nhận `test_catalog_absent_ok_without_asset_paths`, `test_preflight_reports_stage_target_before_shot`, `test_winerror3_ticket_has_paths`.
+Hai yêu cầu spec mà kế hoạch chưa có test đã thêm vào brief: biên an toàn của precheck R5 (P4), hash phát âm chỉ theo văn bản đem tổng hợp (P5a).
+P4, P5a, P5b chạy song song được vì không chung file.
+
+Lệnh (chạy trong worktree của gói, chạy nền; `<brief>` là đường dẫn tuyệt đối ở checkout chính):
+```powershell
+Get-Content -Raw -Encoding utf8 <brief> | codex exec -m gpt-6.2-sol --dangerously-bypass-approvals-and-sandbox -
+agy -p "Đọc và làm đúng theo file <brief>" --model gemini-4-neon-medium --mode accept-edits --print-timeout 0s
+```
 
 ## Quyết định của bác sĩ (28/11)
 - Cách 1, "làm triệt để".
