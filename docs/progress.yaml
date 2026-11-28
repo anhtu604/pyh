@@ -621,4 +621,4 @@ phases:
     title: 'Đợt sửa lớn: xưởng chỉ hỏi bác sĩ việc chuyên môn; lỗi kỹ thuật thành phiếu cho dev lead, không hỏi lặp'
     status: doing
     owner: claude
-    note: 'Đợt 1 đang làm: codex làm chốt quyết định chung và phiếu kỹ thuật (P1); agy Neon làm bộ kiểm của bộ dựng (P3) và giao diện app (P6). Thiết kế: docs/superpowers/specs/2026-11-28-fix-escalate-design.md'
+    note: 'Đợt 1: P3 bộ kiểm bộ dựng và P6 giao diện đã gộp (f3729d0, 9d38930). P1 chốt quyết định chung xong trên nhánh fix/esc-p1, chờ P2 rồi gộp cùng. Handoff: docs/superpowers/plans/2026-11-28-fix-escalate-handoff.md'

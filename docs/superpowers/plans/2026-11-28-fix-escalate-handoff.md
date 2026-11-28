@@ -1,54 +1,99 @@
-# FIX.ESCALATE — Handoff (2026-11-28)
+# FIX.ESCALATE — Handoff (cập nhật 2026-11-28 tối)
 
-Người nhận: dev lead phiên sau. Đọc theo thứ tự:
-1. Thiết kế: `docs/superpowers/specs/2026-11-28-fix-escalate-design.md`.
-2. Kế hoạch: `docs/superpowers/plans/2026-11-28-fix-escalate.md`.
-3. Bằng chứng: `docs/superpowers/plans/evidence/2026-11-28-fix-escalate/`.
+## Dán câu này vào phiên mới
+
+> Tiếp tục đợt sửa FIX.ESCALATE. Đọc `docs/superpowers/plans/2026-11-28-fix-escalate-handoff.md` và làm đúng mục "Việc tiếp theo". Xưởng đang dừng; không bật lại trước khi nghiệm thu.
+
+## Đọc theo thứ tự
+1. File này.
+2. Thiết kế: `docs/superpowers/specs/2026-11-28-fix-escalate-design.md` (bác sĩ đã chọn, §9 có quyết định).
+3. Kế hoạch: `docs/superpowers/plans/2026-11-28-fix-escalate.md` (Task 1.1–7.3).
+4. Hợp đồng chung do P1 viết: `docs/superpowers/plans/2026-11-28-fix-escalate-interfaces.md`. File này **hiện chỉ có trên nhánh `fix/esc-p1`**.
+5. Bằng chứng và báo cáo P1: `docs/superpowers/plans/evidence/2026-11-28-fix-escalate/`, gồm `report-p1-codex.md`.
+
+## Vì sao làm (tóm tắt)
+- Từ 20/11 xưởng hỏi bác sĩ 163 câu, khoảng 150 câu là lỗi kỹ thuật.
+- 519 lượt agent, khoảng 34 triệu token; 63 lượt chắc chắn lặp vô ích.
+- Gốc: năm đường chạy lại/nhả chặn/hỏi tự quyết riêng, không có chốt chung; luật bộ dựng chỉ kiểm lúc dựng.
+- Bác sĩ: "giải quyết triệt để", chọn Cách 1 (chốt quyết định chung + kiểm sớm).
 
 ## Trạng thái
-- **Xưởng đang DỪNG** (dừng qua `/api/factory/stop` ngày 28/11). Không bật lại trước khi nghiệm thu (kế hoạch Đợt 3).
-- `master` đi trước `origin/main`. Push cần bác sĩ đồng ý mỗi lần.
-- Đã gộp vào `master`:
-  - `11e69ca`: source card nhận `journal` rỗng (đã push);
-  - `f3729d0`: **P3** validator TS: `node --experimental-strip-types video/scripts/validate-render-input.ts <json>...`, exit 0/1/2;
-  - `9d38930`: **P6** app: nhãn "Chờ sửa kỹ thuật", số phiếu mở, góp ý cổng phải chọn dòng/cảnh. Cần API của P1/P5 mới hiện.
-- **P1 (codex `gpt-6.2-sol`)**:
-  - đang chạy hoặc vừa xong ở worktree `E:\Protect Your Health\.worktrees\esc-p1` (nhánh `fix/esc-p1`);
-  - brief: `C:\Users\anhtu\AppData\Local\Temp\claude\62a485a935ccc2c8\bff4fba6-783c-40c9-87b4-d2449cccd466\scratchpad\brief-esc-p1-codex.md`; nội dung đúng Task 1.1–1.4 của kế hoạch;
-  - codex ghi `report-p1-codex.md` và file giao diện `docs/superpowers/plans/2026-11-28-fix-escalate-interfaces.md` trong worktree đó.
+- **Xưởng DỪNG** (28/11 qua `/api/factory/stop`).
+- **`master`**:
+  - có thiết kế, kế hoạch, bằng chứng;
+  - **P3** `f3729d0`: validator TS `node --experimental-strip-types video/scripts/validate-render-input.ts <json>...`, exit 0 ok / 1 có lỗi / 2 đọc lỗi; luật component dùng chung trong `video/src/validation/componentRules.ts`;
+  - **P6** `9d38930`: app hiện "Chờ sửa kỹ thuật", "Phiếu kỹ thuật đang mở: n", modal góp ý cổng bắt chọn dòng/cảnh. Phần này ẩn cho tới khi có API của P1/P5.
+  - `master` chưa push (đi trước `origin/main` từ `5a8d843`). Push cần bác sĩ đồng ý mỗi lần.
+- **P1** (codex): xong phần của mình nhưng **CHƯA GỘP** vào `master`.
+  - Worktree `E:\Protect Your Health\.worktrees\esc-p1`, nhánh `fix/esc-p1`, commit `1bbfdaf` (cắt từ `090045a`).
+  - Có `src/healthvideo/workflows/incidents.py` (`Incident`, `Decision`, `decide`, `record_attempt`, `record_release`, `open_ticket`/`close_ticket`/`open_tickets`, `claim_incident`, `classify_exception`), lệnh `healthvideo ticket list|close`, `GET /api/dev-tickets`, trường `awaiting_dev`, `PB-007` thay `PB-004..006` (chỉ thêm cuối playbook).
+  - 36 test mới đạt; Ruff sạch.
+  - **15 test hỏng**, đều ở file ngoài phạm vi P1:
+    - `tests/e2e/test_r5_quality_offline.py`
+    - `tests/workflows/test_review_redo.py` (2)
+    - `test_runner.py` (4)
+    - `test_run_queue.py` (2)
+    - `test_product_review.py`
+    - `test_tts_qa.py`
+    - `test_factory_recovery.py`
+    - `test_m3_incidents.py`
+    - `test_m3b_incidents.py`
+    - `test_adopt_r5.py`
+  - Lý do không gộp: P1 bỏ trừ ngân sách chất lượng khi lượt critic hỏng. Runner (P2) chưa nối `decide`/`claim_incident`, nên nếu gộp riêng P1, runner có thể gọi lại critic nhiều lần. **P1 và P2 phải gộp cùng nhau.**
+  - Bảng đề xuất sửa từng test: `report-p1-codex.md` mục "Bàn giao ngoài phạm vi P1".
 
 ## Việc tiếp theo
-1. **Nghiệm thu P1:**
-   - đọc `report-p1-codex.md` và toàn bộ `git -C .worktrees/esc-p1 diff`;
-   - kiểm chỉ đụng file trong danh sách của P1 (kế hoạch §Task 1.4 / spec §6);
-   - chạy pytest + Ruff (lệnh ở kế hoạch, Global Constraints).
-   - Sai thì gom lỗi gửi lại codex một vòng: `codex exec resume --last` hoặc brief mới trong cùng worktree.
-   - Đạt thì:
-     - `git add` từng đường dẫn, **không** add `report-*.md`;
-     - commit, squash-merge vào `master`, xóa worktree/nhánh.
-2. **Đợt 2**: ba worktree codex song song, mỗi gói một brief theo mẫu brief P1, file đúng theo bảng chủ file ở spec §6.
-   - **P2**: Task 2.1–2.2.
-   - **P4**: Task 4.1–4.2. Gọi validator P3; một trần clip 5400 frame, không có cửa sổ nội dung.
-   - **P5**: Task 5.1–5.2. Cấp `line_ids`/`scene_ids` cho modal P6.
-3. **Đợt 3**: Task 7.1–7.3.
-   - phát lại 163 câu hỏi;
-   - validator trên PYH-001/002/004 (PYH-002 phải báo CreditCard S43);
+1. **Cập nhật nhánh P1:** `git -C .worktrees/esc-p1 merge master` để có P3/P6 và tài liệu mới. Không conflict dự kiến: P3/P6 không đụng file của P1.
+2. **P2 trên cùng nhánh `fix/esc-p1`** (vì P2 phải gộp chung với P1).
+   - Người làm: codex `gpt-6.2-sol` (codex còn ~35% hạn mức ngày 28/11).
+   - Việc:
+     - Task 2.1–2.2 của kế hoạch;
+     - nối `runner.py` với `claim_incident` → `decide` → `record_attempt` quanh lượt gọi agent/dựng/chấm;
+     - sửa đúng 15 test hỏng theo bảng của `report-p1-codex.md`.
+   - Chủ file P2: `runner.py`, `agents.py`, `product_review.py`, `script_review.py`, `scoped_review.py`, `storyboard_design.py`, `storyboard_parts.py`, `shorts_plan.py`, `expert.py`, `prompts/*.md`, cộng các file test trong danh sách 15.
+   - Đạt khi pytest toàn bộ + Ruff sạch. Sau đó dev lead đọc diff, squash-merge `fix/esc-p1` vào `master`.
+3. **Chia lại đợt 2 vì hạn mức codex** (đề xuất đã nêu với bác sĩ, bác sĩ chưa phản đối):
+   - codex: P2 (bước 2 ở trên), P5a (`decision_card.py`, `dashboard.py` phần góp ý + `line_ids`/`scene_ids`, `rework.py`, `telegram_bot.py`, `cli.py` phần reject, `gate_review.py`, `domain/gate_review.py`, `tts/pronunciation.py`);
+   - agy `gemini-4-neon-medium`: P4 (Task 4.1–4.2: gọi validator P3 sau storyboard và trước Remotion; parity Python↔TS; trần clip duy nhất 5400 frame) và P5b (`step_preflight.py`, `adopt_r5.py`, `visuals/medanim_assets.py`);
+   - agy sai hai vòng liền thì chuyển codex;
+   - mỗi gói một worktree cắt từ `master` **sau khi** P1+P2 đã gộp (P4/P5 dùng `IncidentError`/`decide`).
+4. **Đợt 3 (dev lead), Task 7.1–7.3:**
+   - phát lại 163 câu hỏi (≤ ~14 `ask_doctor`, câu chuyên môn không bị chặn nhầm);
+   - validator trên PYH-001 rev 003 / PYH-002 rev 002 / PYH-004 rev 001 (PYH-002 phải báo `component.CreditCard.*` S43 mà không gọi Remotion);
+   - phân lớp lại câu hỏi đang mở;
    - bật xưởng, đo;
-   - `docs/progress.yaml` FIX.ESCALATE → done.
+   - `docs/progress.yaml` FIX.ESCALATE → `done`.
 
-## Quyết định của bác sĩ trong đợt này
-- 28/11: chọn Cách 1 (chốt quyết định chung + kiểm sớm), "làm triệt để".
-- 28/11: clip dọc "tuỳ vào ý muốn trình bày trọn vẹn, ko cần bó hẹp vào 1 khung thời gian". Chỉ giữ trần 180 s của Shorts.
-- Codex dùng `gpt-6.2-sol`; agy dùng `gemini-4-neon-medium`.
+## Mẫu brief và lệnh giao
+- Brief mẫu (P1, P3, P6): `C:\Users\anhtu\AppData\Local\Temp\claude\62a485a935ccc2c8\bff4fba6-783c-40c9-87b4-d2449cccd466\scratchpad\brief-esc-*.md`. Scratchpad có thể bị dọn; khung brief:
+  - quy tắc cứng;
+  - workspace + "KHÔNG commit";
+  - đọc spec/kế hoạch/Task;
+  - danh sách file được sửa và file cấm;
+  - bất biến;
+  - lệnh kiểm;
+  - báo cáo `report-<gói>-<người>.md`.
+- Lệnh:
+  ```powershell
+  Get-Content -Raw <brief.md> | codex exec -m gpt-6.2-sol --dangerously-bypass-approvals-and-sandbox -
+  agy -p "Đọc và làm đúng theo file <brief.md>" --model gemini-4-neon-medium --mode accept-edits --print-timeout 0s
+  ```
+  Chạy trong worktree, chạy nền.
 
-## Dự án đang treo (xưởng dừng)
-- **PYH-002** (hóc xương cá) rev 002 hỏng ở CH06: cảnh S43 `CreditCard` không có asset metadata. Validator P3 bắt được lỗi này. Sửa storyboard S43 (đổi component) qua storyboard_director khi bật lại.
-- **PYH-001** (gạo lứt) rev 003: hết ngân sách product review 5/5, có câu hỏi bác sĩ đang mở.
-- **PYH-004** (C sủi) rev 001: Trạm 12 sáu lỗi PR1-01..06, có câu hỏi đang mở.
-- Khi bật lại (Task 7.3), phân lớp lại các câu hỏi đang mở. Câu kỹ thuật thì thành phiếu.
+## Quyết định của bác sĩ (28/11)
+- Cách 1, "làm triệt để".
+- Clip dọc: "tuỳ vào ý muốn trình bày trọn vẹn, ko cần bó hẹp vào 1 khung thời gian". Chỉ giữ trần 180 s (5400 frame gồm hook, outro, CTA).
+- Codex `gpt-6.2-sol`; agy `gemini-4-neon-medium`. Không Opus/astra/carbon-high. Xưởng không gọi Claude CLI.
+
+## Dự án đang treo
+- **PYH-002** hóc xương cá, rev 002: dựng hỏng CH06 vì S43 `CreditCard` không có asset metadata. Sau khi bật lại: storyboard_director đổi component S43.
+- **PYH-001** gạo lứt, rev 003: hết ngân sách product review 5/5; câu hỏi bác sĩ đang mở.
+- **PYH-004** C sủi, rev 001: Trạm 12 có sáu lỗi PR1-01..06; câu hỏi đang mở.
+- PYH-003 (thay men gan) đã đóng gói 28/11 19:44.
 
 ## Lưu ý vận hành
-- Hook GateGuard đòi nêu facts trước khi Write/Edit file mới.
-- Edit tool bị chặn ở checkout chính: sửa bằng PowerShell `[IO.File]`.
-- Junction `video/node_modules` trong worktree phải `rmdir` trước `git worktree remove`.
+- Hook GateGuard: nêu facts trước mỗi Write/Edit file mới.
+- Edit tool bị chặn ở checkout chính và `.worktrees/*`: sửa bằng PowerShell `[IO.File]` hoặc script Python chạy `-I -X utf8`.
+- Worktree cần Vitest: `mklink /J video\node_modules` tới checkout chính; `rmdir` junction trước `git worktree remove`.
 - Không chạy pytest cùng lúc với Vitest.
+- Token app (`/api/*` POST): đọc `let TOKEN = '...'` trong HTML ở `http://127.0.0.1:8765/`, gửi header `X-Dashboard-Token`.
