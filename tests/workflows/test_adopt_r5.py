@@ -434,7 +434,7 @@ def test_adopt_r5_releases_old_revision_repair_holds(tmp_path: Path) -> None:
     set_pin("654321", path=pin_file)
     logs = tmp_path / "topics" / "logs" / "men-gan-tang"
     logs.mkdir(parents=True)
-    for name in ("blocked.txt", "agent-retry.yaml", "leader-guidance.yaml"):
+    for name in ("blocked.txt", "agent-retry.yaml", "production-retry.yaml", "leader-guidance.yaml"):
         (logs / name).write_text("revision: '001'\n", encoding="utf-8")
     (logs / "leader-repair.yaml").write_text("revision: '001'\nphase: needs_attention\n", encoding="utf-8")
     doctor_questions.ask(tmp_path, "men-gan-tang", station="repair", kind="escalation",
@@ -442,8 +442,118 @@ def test_adopt_r5_releases_old_revision_repair_holds(tmp_path: Path) -> None:
 
     adopt_r5_project(tmp_path, "men-gan-tang", reason="R5", pin="654321", pin_file=pin_file)
 
-    assert sorted(p.name for p in logs.iterdir() if p.name != "doctor-questions-history.yaml") == []
+    for marker in (
+        "blocked.txt",
+        "agent-retry.yaml",
+        "production-retry.yaml",
+        "leader-guidance.yaml",
+        "leader-repair.yaml",
+        "doctor-question.yaml",
+    ):
+        assert not (logs / marker).exists()
     assert doctor_questions.open_question(tmp_path, "men-gan-tang") is None
+    history_entries = doctor_questions.history(tmp_path, "men-gan-tang")
+    assert len(history_entries) == 1
+    assert history_entries[0]["status"] == "superseded"
+    incident_journal = read_yaml(logs / "incidents.yaml")
+    assert incident_journal["version"] == 1
+    assert len(incident_journal["incidents"]) == 1
+    assert sorted(p.name for p in logs.iterdir() if not p.name.startswith(".")) == [
+        "doctor-questions-history.yaml",
+        "incidents.yaml",
+    ]
+
+
+def test_stage_r5_assets_verifies_existing_catalog_sha_before_accepting(tmp_path: Path) -> None:
+    lib_dst = tmp_path / "library" / "medanim" / "liver-anatomy"
+    lib_dst.mkdir(parents=True)
+    for src_file in LIVER_CATALOG.parent.iterdir():
+        if src_file.is_file():
+            (lib_dst / src_file.name).write_bytes(src_file.read_bytes())
+
+    project_dir = _seed_v2_project(tmp_path, slug="sha-guard", with_approvals=False, pin_r5=True)
+    stage_r5_assets(
+        tmp_path,
+        "sha-guard",
+        catalog=Path("library/medanim/liver-anatomy/assets.yaml"),
+        asset_ids=["servier-liver-lobule"],
+    )
+    # Tamper with previously staged file on disk; merging another asset must fail SHA verification.
+    staged_png = project_dir / "revisions" / "001" / "assets" / "r5" / "servier-liver-lobule.png"
+    staged_png.write_bytes(b"corrupted")
+
+    with pytest.raises(ValueError, match="SHA-256"):
+        stage_r5_assets(
+            tmp_path,
+            "sha-guard",
+            catalog=Path("library/medanim/liver-anatomy/assets.yaml"),
+            asset_ids=["niaid-human-anatomy-519"],
+        )
+
+
+def test_winerror3_ticket_has_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from healthvideo.workflows import incidents
+
+    lib_dst = tmp_path / "library" / "medanim" / "liver-anatomy"
+    lib_dst.mkdir(parents=True)
+    for src_file in LIVER_CATALOG.parent.iterdir():
+        if src_file.is_file():
+            (lib_dst / src_file.name).write_bytes(src_file.read_bytes())
+
+    project_dir = _seed_v2_project(tmp_path, slug="winerr-proj", with_approvals=False, pin_r5=True)
+    src_png = lib_dst / "servier-liver-lobule.png"
+    dst_png = project_dir / "revisions" / "001" / "assets" / "r5" / "servier-liver-lobule.png"
+
+    import os
+
+    real_replace = os.replace
+
+    def _boom_replace(src, dst):
+        if "servier-liver-lobule.png" in str(dst):
+            raise FileNotFoundError(
+                2,
+                "The system cannot find the path specified",
+                str(src),
+                3,
+                str(dst),
+            )
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", _boom_replace)
+
+    with pytest.raises(incidents.IncidentError) as exc_info:
+        stage_r5_assets(
+            tmp_path,
+            "winerr-proj",
+            catalog=Path("library/medanim/liver-anatomy/assets.yaml"),
+            asset_ids=["servier-liver-lobule"],
+        )
+
+    err = exc_info.value
+    assert isinstance(err, FileNotFoundError)
+    assert getattr(err, "winerror", None) == 3
+    assert err.incident.klass == "code_defect"
+    assert err.incident.code == "asset.winerror3"
+    assert incidents.classify_exception(err, revision="001", station="stage_r5_assets") == err.incident
+
+    tickets = incidents.open_tickets(tmp_path)
+    assert len(tickets) == 1
+    ticket = tickets[0]
+    assert ticket["klass"] == "code_defect"
+    assert ticket["code"] == "asset.winerror3"
+    joined_evidence = "\n".join(ticket["evidence"])
+    assert "operation=write_verified.replace" in joined_evidence
+    assert str(src_png) in joined_evidence
+    assert str(dst_png) in joined_evidence
+    assert f"source_len={len(str(src_png))}" in joined_evidence
+    assert f"dest_len={len(str(dst_png))}" in joined_evidence
+    assert "traceback:" in joined_evidence
+    log_rel = next(item for item in ticket["evidence"] if item.endswith(".log"))
+    log_text = (tmp_path / log_rel).read_text(encoding="utf-8")
+    assert "write_verified.replace" in log_text
+    assert str(src_png) in log_text
+    assert str(dst_png) in log_text
+    assert "FileNotFoundError" in log_text
 
 
 def test_overview_projects_include_r5_flag(tmp_path: Path) -> None:

@@ -292,3 +292,48 @@ def test_windows_case_collision_in_catalog_and_direct_copy(tmp_path):
         load_asset_catalog(path)
     with pytest.raises(ValueError, match='Duplicate'):
         copy_used_assets(records, ['liver', 'other'], tmp_path, tmp_path / 'out')
+
+
+def test_load_asset_catalog_verify_base_checks_sha(tmp_path):
+    source = tmp_path / 'source'
+    source.mkdir()
+    (source / 'liver.svg').write_bytes(DATA)
+    catalog = tmp_path / 'assets.yaml'
+    write_yaml_atomic(catalog, {'assets': [record().model_dump(mode='json')]})
+    assert load_asset_catalog(catalog, verify_base=source) == (record(),)
+
+    (source / 'liver.svg').write_bytes(b'corrupted')
+    with pytest.raises(ValueError, match='SHA-256'):
+        load_asset_catalog(catalog, verify_base=source)
+
+
+def test_winerror3_in_copy_used_assets_wraps_code_defect_incident(tmp_path, monkeypatch):
+    from healthvideo.workflows.incidents import IncidentError, classify_exception
+
+    source = tmp_path / 'source'
+    source.mkdir()
+    (source / 'liver.svg').write_bytes(DATA)
+    dest = tmp_path / 'dest'
+    catalog_records = (record(),)
+
+    def _boom_replace(src, dst):
+        raise FileNotFoundError(2, 'The system cannot find the path specified', str(src), 3, str(dst))
+
+    monkeypatch.setattr('healthvideo.visuals.medanim_assets.os.replace', _boom_replace)
+
+    with pytest.raises(IncidentError) as exc_info:
+        copy_used_assets(catalog_records, ['liver'], source, dest)
+
+    err = exc_info.value
+    assert isinstance(err, FileNotFoundError)
+    assert err.winerror == 3
+    assert err.incident.klass == 'code_defect'
+    assert err.incident.code == 'asset.winerror3'
+    assert classify_exception(err, revision='001', station='medanim_assets') == err.incident
+    joined = '\n'.join(err.incident.evidence)
+    assert 'operation=write_verified.replace' in joined
+    assert str(source / 'liver.svg') in joined
+    assert str(dest / 'liver.svg') in joined
+    assert f'source_len={len(str(source / "liver.svg"))}' in joined
+    assert f'dest_len={len(str(dest / "liver.svg"))}' in joined
+    assert 'traceback:' in joined
