@@ -1,6 +1,7 @@
 """Read critic decision cards and compose the doctor's choices; never approve gates."""
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -8,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.workflows import rework
 
 MAX_DECISIONS = 5
 
@@ -100,15 +102,41 @@ def card(project_dir: Path) -> dict | None:
         if len(rounds) > previous['rounds']:
             choices = ' · '.join(f'{key}={value}' for key, value in previous['choices'].items())
             followup = f'Đã sửa theo {choices or "ý khác"} · agent kiểm ✓'
+    locs = rework.revision_locations(root)
     return {
         'gate': gate, 'revision': project.active_revision,
         'title': 'Duyệt y khoa' if gate == 'medical' else 'Duyệt video',
         'checked': latest.get('checked', []), 'decisions': shown, 'key_points': key_points,
         'more': max(0, len(decisions) - MAX_DECISIONS), 'followup': followup,
+        'line_ids': locs['line_ids'], 'scene_ids': locs['scene_ids'],
     }
 
 
-def compose(card: dict, choices: dict[str, str], other: str) -> tuple[Literal['approve', 'send_fix'], str]:
+def _card_location_sets(card: dict) -> tuple[set[str], set[str]] | None:
+    if 'line_ids' not in card and 'scene_ids' not in card:
+        return None
+    lines = {
+        str(item['id'] if isinstance(item, dict) else item).strip()
+        for item in (card.get('line_ids') or ())
+        if (item.get('id') if isinstance(item, dict) else item)
+    }
+    scenes = {
+        str(item['id'] if isinstance(item, dict) else item).strip()
+        for item in (card.get('scene_ids') or ())
+        if (item.get('id') if isinstance(item, dict) else item)
+    }
+    return lines, scenes
+
+
+def compose(
+    card: dict,
+    choices: dict[str, str],
+    other: str,
+    *,
+    line_ids: Sequence[str] | None = None,
+    scene_ids: Sequence[str] | None = None,
+    revision_root: Path | None = None,
+) -> tuple[Literal['approve', 'send_fix'], str]:
     """Require an explicit valid choice for every visible decision, fail closed on stale IDs."""
     decisions = [Decision.model_validate({key: value for key, value in item.items()
                                          if key != 'selected'}) for item in card['decisions']]
@@ -125,9 +153,55 @@ def compose(card: dict, choices: dict[str, str], other: str) -> tuple[Literal['a
             raise ValueError(f'Phương án không hợp lệ: {item.id}')
         rows.append(f'{item.id} ({item.where}) → {option.id}: {option.label}')
         send_fix = send_fix or not option.keep
-    if other.strip():
-        if card.get('gate') == 'medical' and not re.search(r'(?<![\w])[A-Z]{1,4}\d{1,4}(?![\w])', other):
-            # rework scopes medical fixes by line/scene ID; a note without one can never be applied.
-            raise ValueError('Ý khác cần ghi rõ ID dòng/cảnh cần sửa (ví dụ N12, S03); để trống nếu duyệt.')
-        rows.append('Ý khác: ' + other.strip())
+    explicit_lines = rework._normalize_id_list(line_ids, 'line_ids') if line_ids is not None else []
+    explicit_scenes = rework._normalize_id_list(scene_ids, 'scene_ids') if scene_ids is not None else []
+    has_other = bool(other.strip())
+    require_loc = has_other and (
+        card.get('gate') == 'medical' or line_ids is not None or scene_ids is not None
+    )
+    if revision_root is not None:
+        if has_other or explicit_lines or explicit_scenes or line_ids is not None or scene_ids is not None:
+            rework.validate_gate_feedback_locations(
+                revision_root,
+                gate=str(card.get('gate') or 'medical'),
+                reason=other,
+                line_ids=line_ids,
+                scene_ids=scene_ids,
+                require_location=require_loc,
+            )
+    else:
+        card_locs = _card_location_sets(card)
+        if card_locs is not None:
+            valid_lines, valid_scenes = card_locs
+            for ident in explicit_lines:
+                if ident not in valid_lines:
+                    raise ValueError(f'ID dòng không tồn tại trong kịch bản: {ident}')
+            for ident in explicit_scenes:
+                if ident not in valid_scenes:
+                    raise ValueError(f'ID cảnh không tồn tại trong storyboard: {ident}')
+            found_any = bool(explicit_lines or explicit_scenes)
+            for token in rework._EXPLICIT_LOC_TOKEN.findall(other):
+                if token in valid_lines or token in valid_scenes:
+                    found_any = True
+                elif token.startswith('S'):
+                    raise ValueError(f'ID cảnh không tồn tại trong storyboard: {token}')
+                else:
+                    raise ValueError(f'ID dòng không tồn tại trong kịch bản: {token}')
+            if not found_any:
+                for ident in valid_lines | valid_scenes:
+                    if re.search(r'(?<![\w])' + re.escape(ident) + r'(?![\w])', other):
+                        found_any = True
+                        break
+            if require_loc and not found_any:
+                raise ValueError('Ý khác cần ghi rõ ID dòng/cảnh có thật trong revision.')
+        elif require_loc and not explicit_lines and not explicit_scenes:
+            if card.get('gate') == 'medical' and not re.search(r'(?<![\w])[A-Z]{1,4}\d{1,4}(?![\w])', other):
+                # rework scopes medical fixes by line/scene ID; a note without one can never be applied.
+                raise ValueError('Ý khác cần ghi rõ ID dòng/cảnh cần sửa (ví dụ N12, S03); để trống nếu duyệt.')
+    if has_other:
+        formatted_other = rework.attach_locations_to_reason(other, explicit_lines, explicit_scenes)
+        rows.append('Ý khác: ' + formatted_other)
+    elif explicit_lines or explicit_scenes:
+        rows.append('Ý khác: ' + rework.attach_locations_to_reason('', explicit_lines, explicit_scenes))
+        send_fix = True
     return ('send_fix' if send_fix else 'approve', '\n'.join(rows))

@@ -10,6 +10,7 @@ from typing import Annotated, Any
 
 import click
 import typer
+import yaml
 
 from healthvideo import __version__
 from healthvideo.approver_pin import PinError, pin_path, set_pin, verify_pin
@@ -46,7 +47,7 @@ from healthvideo.tts.base import TTSProvider
 from healthvideo.tts.command import CommandTTS
 from healthvideo.tts.normalize import NormalizedTTS
 from healthvideo.tts.silent import SilentTTS
-from healthvideo.workflows import doctor_questions, factory, factory_deps
+from healthvideo.workflows import doctor_questions, factory, factory_deps, rework
 from healthvideo.workflows.doctor import (
     check_environment,
     has_mandatory_failure,
@@ -464,6 +465,8 @@ def review_reject(
     reviewer: Reviewer,
     reason: Reason,
     resume_to: ResumeTo,
+    line_id: Annotated[list[str] | None, typer.Option("--line-id", help="Line ID in script.yaml")] = None,
+    scene_id: Annotated[list[str] | None, typer.Option("--scene-id", help="Scene ID in storyboard.yaml")] = None,
     yes: SkipConfirmation = False,
 ) -> None:
     """Từ chối cổng y khoa hoặc video, ghi lý do và điểm nối lại."""
@@ -472,14 +475,32 @@ def review_reject(
         if typed.strip() != REJECT_CONFIRMATION:
             typer.echo(f"Đã hủy: cần gõ {REJECT_CONFIRMATION} để xác nhận.")
             raise typer.Exit(code=1)
-    _require_approval_pin()
     try:
         resume_state = WorkflowState(resume_to)
+        manifest = read_yaml(project_dir / "project.yaml")
+        active_revision = str(manifest["active_revision"])
+        revision_root = project_dir / "revisions" / active_revision
+        validated = rework.validate_gate_feedback_locations(
+            revision_root,
+            gate=gate,
+            reason=reason,
+            line_ids=line_id,
+            scene_ids=scene_id,
+            require_location=True,
+        )
+        full_reason = rework.attach_locations_to_reason(
+            reason, validated["line_ids"], validated["scene_ids"],
+        )
+    except (FileNotFoundError, KeyError, TypeError, ValueError, yaml.YAMLError) as error:
+        typer.echo(str(error))
+        raise typer.Exit(code=1) from error
+    _require_approval_pin()
+    try:
         reject_gate(
             project_dir,
             gate,
             reviewer=reviewer,
-            reason=reason,
+            reason=full_reason,
             resume_state=resume_state,
             now=datetime.now().astimezone(),
         )

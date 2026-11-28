@@ -232,7 +232,7 @@ def test_card_all_keep_records_choices_in_approval(gate):
     assert approval['note'] == f'D1 ({line_id}) → a: Giữ nguyên'
 
 
-@pytest.mark.parametrize('other', ['', 'N01: Sửa cách diễn đạt'])
+@pytest.mark.parametrize('other', ['', 'L01: Sửa cách diễn đạt'])
 def test_card_preserves_existing_draft_comments(gate, other):
     root, project, _ = gate
     dashboard.save_comment(root, project.name, 'chung', 'Góp ý cần giữ lại')
@@ -289,7 +289,7 @@ def test_decide_restarts_stopped_factory_without_acceptance_standards(gate, monk
 def test_decide_reject_requires_reason_and_records_it(gate):
     with pytest.raises(ValueError, match='lý do'):
         _decide(gate, action='reject', pin='918273')
-    _decide(gate, action='reject', reason='Cắt đuôi N07', resume=1, pin='918273')
+    _decide(gate, action='reject', reason='Cắt đuôi L01', resume=1, pin='918273')
     data = read_yaml(gate[1] / 'project.yaml')
     assert data['state'] == 'needs_medical_revision'
     assert data['side_state']['resume_state'] == 'draft_ready'
@@ -406,7 +406,7 @@ def test_comment_drafts_fold_into_reject_and_are_remembered(live, monkeypatch):
     srv, project = live
     pin = srv.root / 'config' / 'approver-pin.json'
     set_pin('918273', path=pin)
-    assert post_json(srv, f'/api/project/{project.name}/comment', {'target': 'N07', 'text': 'Cắt đuôi'})[0] == 200
+    assert post_json(srv, f'/api/project/{project.name}/comment', {'target': 'L01', 'text': 'Cắt đuôi'})[0] == 200
     assert json.loads(request(srv, 'GET', '/api/status')[1])['projects'][0]['comments'] == 1
     rev = read_yaml(project / 'project.yaml')['active_revision']
     status, body = post_json(srv, f'/api/project/{project.name}/decide',
@@ -415,7 +415,7 @@ def test_comment_drafts_fold_into_reject_and_are_remembered(live, monkeypatch):
     assert 'ghi nhớ' in body['message']
     assert read_yaml(project / 'project.yaml')['state'] == 'needs_medical_revision'
     assert dashboard.load_draft(srv.root, project.name) == []
-    assert '- N07: Cắt đuôi' in standards.load(srv.root)[-1]['text']
+    assert '- L01: Cắt đuôi' in standards.load(srv.root)[-1]['text']
 
 
 def test_standards_add_and_list(live):
@@ -2791,5 +2791,108 @@ def test_project_progress_in_poll_state_overview_and_bundle_with_render_log(tmp_
             assert st_b == 200
             bundle = json.loads(body_b)
             assert bundle['progress']['percent'] == 73
+        finally:
+            srv.shutdown()
+
+
+def test_gate_payload_lists_valid_ids(tmp_path, monkeypatch):
+    from healthvideo.approver_pin import set_pin
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.storage.files import write_yaml_atomic
+    from tests.helpers import write_critic_review_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    rev = project / 'revisions/001'
+    write_yaml_atomic(
+        rev / 'script/script.yaml',
+        {
+            'schema_version': '1.0',
+            'title': 'Ăn mặn',
+            'lines': [
+                {'id': 'L01', 'text': 'Ăn mặn làm tăng huyết áp.'},
+                {'id': 'L02', 'text': 'Giảm muối giúp bảo vệ tim mạch.'},
+            ],
+        },
+    )
+    write_yaml_atomic(
+        rev / 'storyboard/storyboard.yaml',
+        {
+            'schema_version': '1.0',
+            'title': 'Ăn mặn',
+            'scenes': [
+                {'id': 'S01', 'start_frame': 0, 'duration_frames': 90, 'script_line_id': 'L01', 'narration': 'Cảnh một.'},
+                {'id': 'S02', 'start_frame': 90, 'duration_frames': 90, 'script_line_id': 'L02', 'narration': 'Cảnh hai.'},
+            ],
+        },
+    )
+    write_critic_review_fixture(project)
+    pin_file = tmp_path / 'config' / 'approver-pin.json'
+    set_pin('918273', path=pin_file)
+    monkeypatch.setattr(factory, 'running_pid', lambda _: 1)
+    monkeypatch.setattr(dashboard, 'pin_path', lambda: pin_file)
+
+    with dashboard.DashboardServer(tmp_path, 0, token='tok') as srv:
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        try:
+            expected_lines = [
+                {'id': 'L01', 'excerpt': 'Ăn mặn làm tăng huyết áp.'},
+                {'id': 'L02', 'excerpt': 'Giảm muối giúp bảo vệ tim mạch.'},
+            ]
+            expected_scenes = [
+                {'id': 'S01', 'excerpt': 'Cảnh một.'},
+                {'id': 'S02', 'excerpt': 'Cảnh hai.'},
+            ]
+            ov = json.loads(request(srv, 'GET', '/api/overview')[1])
+            st = json.loads(request(srv, 'GET', '/api/status')[1])
+            card_payload = json.loads(request(srv, 'GET', f'/api/project/{project.name}/card')[1])
+            bundle = json.loads(request(srv, 'GET', f'/api/project/{project.name}/bundle')[1])
+
+            for payload in (
+                ov['projects'][0],
+                st['projects'][0],
+                card_payload,
+                bundle,
+                bundle['card'],
+            ):
+                assert payload['line_ids'] == expected_lines
+                assert payload['scene_ids'] == expected_scenes
+
+            # Unknown ID via POST decide is rejected before writing any rejection file.
+            bad_status, bad_body = post_json(
+                srv,
+                f'/api/project/{project.name}/decide',
+                {
+                    'action': 'reject',
+                    'revision': '001',
+                    'reviewer': 'BS An',
+                    'reason': 'Sửa lại',
+                    'line_ids': ['L99'],
+                    'resume': 1,
+                    'pin': '918273',
+                },
+            )
+            assert bad_status == 400
+            assert 'L99' in bad_body['error']
+            assert not list((rev / 'reviews/medical').glob('*-rejected*.yaml'))
+
+            # Valid line_ids/scene_ids arrays in POST body succeed and scope the rejection reason.
+            ok_status, _ = post_json(
+                srv,
+                f'/api/project/{project.name}/decide',
+                {
+                    'action': 'reject',
+                    'revision': '001',
+                    'reviewer': 'BS An',
+                    'reason': 'Diễn đạt rõ hơn',
+                    'line_ids': ['L02'],
+                    'scene_ids': ['S01'],
+                    'resume': 1,
+                    'pin': '918273',
+                },
+            )
+            assert ok_status == 200
+            rej = read_yaml(next((rev / 'reviews/medical').glob('*-rejected*.yaml')))
+            assert 'L02' in rej['reason'] and 'S01' in rej['reason']
         finally:
             srv.shutdown()

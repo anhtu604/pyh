@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import healthvideo.tts.pronunciation as pronunciation_module
-from healthvideo.domain.gate_review import GateKind
+from healthvideo.domain.gate_review import CURRENT_HASH_SCHEME, GateKind
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.state_graph import (
     TransitionContext,
@@ -15,12 +15,14 @@ from healthvideo.domain.state_graph import (
 from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
 from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
+    PRONUNCIATION_SNAPSHOT_ARTIFACT,
     approve_gate,
     hash_reviewed_artifacts,
     medical_reviewed_paths,
     reject_gate,
     reopen_gate,
     resume_gate,
+    verify_approval_hashes,
 )
 from tests.helpers import (
     advance_v2_project_to_video_review,
@@ -884,6 +886,7 @@ def test_r5_medical_gate_is_read_only_and_rejects_missing_snapshot(tmp_path):
     }
     assert created_or_changed <= {
         MEDICAL_APPROVAL_ARTIFACT,
+        PRONUNCIATION_SNAPSHOT_ARTIFACT,
         "workflow/standards.yaml",
         "reviews/.results.preproduction.lock",
     }
@@ -894,3 +897,227 @@ def test_r5_medical_gate_is_read_only_and_rejects_missing_snapshot(tmp_path):
     # Snapshot must refuse to overwrite after medical approval exists.
     with pytest.raises(ValueError, match="reopening"):
         snapshot_r5_assets(revision, board, source_root=library_dir)
+
+
+def test_new_approval_records_hash_scheme(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    profile = tmp_path / "pronunciation.vi.yaml"
+    write_yaml_atomic(
+        profile,
+        {
+            "schema_version": "1.0",
+            "language": "vi",
+            "version": "3",
+            "entries": [
+                {"written": "uric", "spoken": "u-ríc", "needs_doctor_review": False},
+                {"written": "ESGE", "spoken": "e ét gờ e", "needs_doctor_review": False},
+            ],
+        },
+    )
+    monkeypatch.setattr(pronunciation_module, "PRONUNCIATION_PROFILE_PATH", profile)
+    project = create_v2_project_fixture(tmp_path, state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    rev = project / "revisions/001"
+    script = read_yaml(rev / "script/script.yaml")
+    script["lines"][0]["text"] = "Nồng độ uric máu tăng."
+    write_yaml_atomic(rev / "script/script.yaml", script)
+    board = read_yaml(rev / "storyboard/storyboard.yaml")
+    board["scenes"][0]["narration"] = script["lines"][0]["text"]
+    write_yaml_atomic(rev / "storyboard/storyboard.yaml", board)
+    write_critic_review_fixture(project)
+
+    record = approve_gate(project, GateKind.MEDICAL, reviewer=REVIEWER, now=NOW)
+    assert record.hash_scheme == CURRENT_HASH_SCHEME
+    raw_approval = read_yaml(rev / MEDICAL_APPROVAL_ARTIFACT)
+    assert raw_approval["hash_scheme"] == CURRENT_HASH_SCHEME
+    snapshot_path = rev / PRONUNCIATION_SNAPSHOT_ARTIFACT
+    assert snapshot_path.is_file()
+    snapshot = read_yaml(snapshot_path)
+    assert snapshot["hash_scheme"] == CURRENT_HASH_SCHEME
+    assert [e["written"] for e in snapshot["entries"]] == ["uric"]
+    assert verify_approval_hashes(rev, record)["valid"] is True
+
+
+def _move_medically_approved_to_video_review(project_dir: Path, *, now: datetime) -> None:
+    import json
+
+    from tests.helpers import write_posts_fixture
+
+    rev = project_dir / "revisions/001"
+    write_posts_fixture(rev)
+    (rev / "renders").mkdir(parents=True, exist_ok=True)
+    (rev / "renders/render-manifest.json").write_text(
+        json.dumps({"provider": "silent", "frames": 225}), encoding="utf-8",
+    )
+    (rev / "renders/video.mp4").write_bytes(b"synthetic-mp4")
+    (rev / "reviews").mkdir(parents=True, exist_ok=True)
+    (rev / "reviews/video-qa.json").write_text(
+        json.dumps({"status": "render_complete", "codec": "h264", "issues": []}), encoding="utf-8",
+    )
+    manifest = ProjectManifestV2.model_validate(read_yaml(project_dir / "project.yaml"))
+    context = TransitionContext(
+        active_revision="001",
+        current_input_hash="0" * 64,
+        validated_artifacts=frozenset({
+            "reviews/medical-approval.yaml",
+            "renders/render-manifest.json",
+            "reviews/video-qa.json",
+        }),
+    )
+    manifest = transition_v2(manifest, WorkflowState.PRODUCTION_IN_PROGRESS, context)
+    manifest = transition_v2(manifest, WorkflowState.AWAITING_VIDEO_REVIEW, context)
+    write_yaml_atomic(project_dir / "project.yaml", manifest.model_dump(mode="json"))
+    write_critic_review_fixture(project_dir, product=True)
+
+
+@pytest.mark.parametrize("scheme", ["whole_file", "used_raw_yaml_v1"])
+def test_old_approval_verifies_with_old_scheme(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scheme: str,
+) -> None:
+    from healthvideo.domain.gate_review import GateApprovalRecord
+    from healthvideo.storage.files import canonical_json_hash
+
+    profile = tmp_path / "pronunciation.vi.yaml"
+    write_yaml_atomic(
+        profile,
+        {
+            "schema_version": "1.0",
+            "language": "vi",
+            "version": "3",
+            "entries": [
+                {"written": "Synthetic", "spoken": "xin-thê-tíc", "needs_doctor_review": False},
+                {"written": "uric", "spoken": "u-ríc", "needs_doctor_review": False},
+            ],
+        },
+    )
+    monkeypatch.setattr(pronunciation_module, "PRONUNCIATION_PROFILE_PATH", profile)
+    project = create_v2_project_fixture(tmp_path, state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    rev = project / "revisions/001"
+    script = read_yaml(rev / "script/script.yaml")
+    # 'Synthetic' appears ONLY in YAML metadata (title), NOT in spoken text.
+    script["title"] = "Synthetic metadata only"
+    script["lines"][0]["text"] = "Kiểm tra uric."
+    write_yaml_atomic(rev / "script/script.yaml", script)
+    board = read_yaml(rev / "storyboard/storyboard.yaml")
+    board["scenes"][0]["narration"] = script["lines"][0]["text"]
+    write_yaml_atomic(rev / "storyboard/storyboard.yaml", board)
+    write_critic_review_fixture(project)
+
+    record = approve_gate(project, GateKind.MEDICAL, reviewer=REVIEWER, now=NOW)
+    # Rewrite approval to mimic a legacy approval without hash_scheme.
+    legacy_hashes = dict(record.artifact_hashes)
+    if scheme == "whole_file":
+        legacy_hashes["profiles/pronunciation.vi.yaml"] = canonical_json_hash(read_yaml(profile))
+    else:
+        legacy_hashes["profiles/pronunciation.vi.yaml"] = pronunciation_module.used_pronunciation_hash(
+            profile, rev / "script/script.yaml", raw_yaml=True,
+        )
+    approval_path = rev / MEDICAL_APPROVAL_ARTIFACT
+    approval_path.chmod(0o644)
+    legacy_payload = record.model_dump(mode="json")
+    legacy_payload.pop("hash_scheme", None)
+    legacy_payload["artifact_hashes"] = legacy_hashes
+    write_yaml_atomic(approval_path, legacy_payload)
+    before_bytes = approval_path.read_bytes()
+
+    if scheme == "used_raw_yaml_v1":
+        # Adding an unrelated entry for another project keeps raw-YAML legacy approval valid.
+        pronunciation_module.save_doctor_pronunciations(profile, {"ESGE": "e ét gờ e"}, "2026-11-29")
+
+    _move_medically_approved_to_video_review(project, now=NOW)
+    reject_gate(
+        project,
+        GateKind.VIDEO,
+        reviewer=REVIEWER,
+        reason="S01: chỉnh nhịp.",
+        resume_state=WorkflowState.PRODUCTION_IN_PROGRESS,
+        now=NOW,
+    )
+    loaded = read_yaml(approval_path)
+    assert "hash_scheme" not in loaded
+    assert verify_approval_hashes(rev, GateApprovalRecord.model_validate(loaded))["valid"] is True
+    assert resume_gate(project, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=NOW) is WorkflowState.PRODUCTION_IN_PROGRESS
+    # Legacy approval file must NEVER be mutated or overwritten during verification.
+    assert approval_path.read_bytes() == before_bytes
+
+
+def test_mismatch_names_file_and_entries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from healthvideo.approver_pin import set_pin
+    from healthvideo.workflows import dashboard, dashboard_operations
+
+    profile = tmp_path / "pronunciation.vi.yaml"
+    write_yaml_atomic(
+        profile,
+        {
+            "schema_version": "1.0",
+            "language": "vi",
+            "version": "3",
+            "entries": [
+                {"written": "HBsAg", "spoken": "hát bê", "needs_doctor_review": False},
+            ],
+        },
+    )
+    monkeypatch.setattr(pronunciation_module, "PRONUNCIATION_PROFILE_PATH", profile)
+    project = create_v2_project_fixture(tmp_path / "projects", state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    rev = project / "revisions/001"
+    script = read_yaml(rev / "script/script.yaml")
+    script["lines"][0]["text"] = "Xét nghiệm HBsAg định kỳ."
+    write_yaml_atomic(rev / "script/script.yaml", script)
+    board = read_yaml(rev / "storyboard/storyboard.yaml")
+    board["scenes"][0]["narration"] = script["lines"][0]["text"]
+    write_yaml_atomic(rev / "storyboard/storyboard.yaml", board)
+    write_critic_review_fixture(project)
+    approve_gate(project, GateKind.MEDICAL, reviewer=REVIEWER, now=NOW)
+
+    _move_medically_approved_to_video_review(project, now=NOW)
+    reject_gate(
+        project,
+        GateKind.VIDEO,
+        reviewer=REVIEWER,
+        reason="S01: chỉnh ánh sáng.",
+        resume_state=WorkflowState.PRODUCTION_IN_PROGRESS,
+        now=NOW,
+    )
+
+    pronunciation_module.save_doctor_pronunciations(profile, {"HBsAg": "hát bê mới"}, "2026-11-29")
+    with pytest.raises(ValueError) as exc_info:
+        resume_gate(project, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=NOW)
+    msg = str(exc_info.value)
+    assert "profiles/pronunciation.vi.yaml" in msg
+    assert "HBsAg" in msg
+    assert "hát bê" in msg
+    assert "hát bê mới" in msg
+    assert "PIN" in msg or "Mở lại cổng y khoa" in msg
+
+    # Reopening after pronunciation drift routes through the existing PIN check (from a post-medical state).
+    manifest_data = read_yaml(project / "project.yaml")
+    manifest_data["state"] = WorkflowState.PRODUCTION_IN_PROGRESS.value
+    manifest_data["side_state"] = None
+    write_yaml_atomic(project / "project.yaml", manifest_data)
+    pin_file = tmp_path / "config/approver-pin.json"
+    set_pin("918273", path=pin_file)
+    monkeypatch.setattr(dashboard, "pin_path", lambda: pin_file)
+    monkeypatch.setattr(dashboard, "reviewer_name", lambda: REVIEWER)
+    with pytest.raises(PermissionError):
+        dashboard_operations.reopen_project(
+            tmp_path,
+            project.name,
+            expected_revision="001",
+            reviewer=REVIEWER,
+            reason="Cập nhật phát âm HBsAg",
+            changed=["profiles/pronunciation.vi.yaml"],
+            limiter=dashboard.PinLimiter(),
+            pin="000000",
+        )
+    reopened = dashboard_operations.reopen_project(
+        tmp_path,
+        project.name,
+        expected_revision="001",
+        reviewer=REVIEWER,
+        reason="Cập nhật phát âm HBsAg",
+        changed=["profiles/pronunciation.vi.yaml"],
+        limiter=dashboard.PinLimiter(),
+        pin="918273",
+    )
+    assert reopened["changed_artifacts"] == ["profiles/pronunciation.vi.yaml"]
+    assert read_yaml(project / "project.yaml")["state"] == "needs_medical_revision"

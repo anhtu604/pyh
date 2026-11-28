@@ -16,6 +16,10 @@ class GateKind(StrEnum):
     VIDEO = "video"
 
 
+CURRENT_HASH_SCHEME = "used_spoken_v2"
+LEGACY_HASH_SCHEMES = frozenset({"whole_file", "used_raw_yaml_v1"})
+
+
 class GateApprovalRecord(BaseModel):
     """Audit trail of one gate approval, bound to the artifacts it covers."""
 
@@ -26,6 +30,7 @@ class GateApprovalRecord(BaseModel):
     reviewer: str
     reviewed_at: datetime
     artifact_hashes: dict[str, str]
+    hash_scheme: str | None = Field(default=None, min_length=1)
     note: str = ""
     pronunciation_acceptance: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 

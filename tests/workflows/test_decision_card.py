@@ -212,3 +212,28 @@ def test_medical_other_note_must_name_a_line_or_scene():
     with pytest.raises(ValueError, match='ID dòng/cảnh'):
         compose({'gate': 'medical', 'decisions': []}, {}, 'Anh Tu Vuong Dinh')
     assert compose({'gate': 'medical', 'decisions': []}, {}, 'N12: bỏ câu này')[0] == 'send_fix'
+
+
+def test_decision_card_validates_real_revision_ids(tmp_path):
+    from healthvideo.workflows.decision_card import card, compose
+
+    project = at_gate(tmp_path, 'medical')
+    loaded_card = card(project)
+    assert loaded_card is not None
+    expected_lines = [line['id'] for line in read_yaml(project / 'revisions/001/script/script.yaml')['lines']]
+    expected_scenes = [scene['id'] for scene in read_yaml(project / 'revisions/001/storyboard/storyboard.yaml')['scenes']]
+    assert [item['id'] for item in loaded_card['line_ids']] == expected_lines
+    assert [item['id'] for item in loaded_card['scene_ids']] == expected_scenes
+    assert loaded_card['line_ids'][0]['excerpt']
+    assert loaded_card['scene_ids'][0]['excerpt']
+
+    with pytest.raises(ValueError, match='L99'):
+        compose(loaded_card, {}, 'L99: không tồn tại')
+    with pytest.raises(ValueError, match='S99'):
+        compose(loaded_card, {}, 'Sửa', scene_ids=['S99'])
+    with pytest.raises(ValueError, match='ID dòng/cảnh'):
+        compose(loaded_card, {}, 'Ý chung không có vị trí')
+
+    kind, note = compose(loaded_card, {}, 'Đổi câu này', line_ids=['L01'])
+    assert kind == 'send_fix'
+    assert 'L01' in note

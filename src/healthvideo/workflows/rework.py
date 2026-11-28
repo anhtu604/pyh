@@ -1,13 +1,16 @@
 """Locate doctor's requested repairs without granting agents a whole-document rewrite."""
 
 import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import yaml
 
+from healthvideo.domain.gate_review import GateKind
 from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
-from healthvideo.workflows import scoped_review
+from healthvideo.workflows import doctor_questions, incidents, scoped_review
 
 PLAN = 'reviews/scoped-medical-rework.yaml'
 COLLECTIONS = {'script/script.yaml': 'lines', 'storyboard/storyboard.yaml': 'scenes',
@@ -149,6 +152,7 @@ def storyboard_context(project: Path) -> str:
 
 
 _RANGE = re.compile(r'(?<![\w])([A-Z]+)(\d+)\s*[–-]\s*(?:\1)?(\d+)(?![\w])')
+_EXPLICIT_LOC_TOKEN = re.compile(r'(?<![\w])(?:L|LN|N|S)\d{1,4}(?![\w])')
 
 
 def _in_range(identity: str, note: str) -> bool:
@@ -159,14 +163,235 @@ def _in_range(identity: str, note: str) -> bool:
         for prefix, low, high in _RANGE.findall(note))
 
 
-def prepare(project: Path, note: str) -> dict:
-    root = resolve_project_layout(project).artifact_root
-    path = root / PLAN
-    request = canonical_json_hash({'note': note})
-    if path.is_file() and read_yaml(path).get('request') == request:
-        return read_yaml(path)
-    scope = {}
-    snapshot = {}
+def revision_locations(revision_root: Path) -> dict[str, list[dict[str, str]]]:
+    """Return real script line IDs and storyboard scene IDs with excerpts for gate UI & validation."""
+    line_items: list[dict[str, str]] = []
+    seen_lines: set[str] = set()
+    script_path = revision_root / 'script/script.yaml'
+    if script_path.is_file():
+        try:
+            script_data = read_yaml(script_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            script_data = {}
+        if isinstance(script_data, Mapping):
+            for line in script_data.get('lines') or ():
+                if not isinstance(line, Mapping):
+                    continue
+                line_id = str(line.get('id') or '').strip()
+                if not line_id or line_id in seen_lines:
+                    continue
+                seen_lines.add(line_id)
+                excerpt = ' '.join(str(line.get('text') or '').split()).strip()[:120]
+                line_items.append({'id': line_id, 'excerpt': excerpt})
+
+    scene_items: list[dict[str, str]] = []
+    seen_scenes: set[str] = set()
+    board_path = revision_root / 'storyboard/storyboard.yaml'
+    if board_path.is_file():
+        try:
+            board_data = read_yaml(board_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            board_data = {}
+        if isinstance(board_data, Mapping):
+            for scene in board_data.get('scenes') or ():
+                if not isinstance(scene, Mapping):
+                    continue
+                scene_id = str(scene.get('id') or '').strip()
+                if not scene_id or scene_id in seen_scenes:
+                    continue
+                seen_scenes.add(scene_id)
+                raw_excerpt = scene.get('narration') or scene.get('on_screen_text') or ''
+                excerpt = ' '.join(str(raw_excerpt).split()).strip()[:120]
+                scene_items.append({'id': scene_id, 'excerpt': excerpt})
+
+    return {'line_ids': line_items, 'scene_ids': scene_items}
+
+
+def _normalize_id_list(values: Sequence[str] | None, label: str) -> list[str]:
+    if values is None:
+        return []
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+        raise TypeError(f'{label} phải là danh sách ID.')
+    out: list[str] = []
+    for raw in values:
+        if not isinstance(raw, str) or not raw.strip():
+            raise ValueError(f'{label} chứa ID không hợp lệ.')
+        ident = raw.strip()
+        if ident not in out:
+            out.append(ident)
+    return out
+
+
+def validate_gate_feedback_locations(
+    revision_root: Path,
+    *,
+    gate: str | GateKind,
+    reason: str = '',
+    line_ids: Sequence[str] | None = None,
+    scene_ids: Sequence[str] | None = None,
+    require_location: bool = False,
+) -> dict[str, list[str]]:
+    """Verify every referenced line/scene ID exists in the revision before recording a rejection."""
+    _ = gate
+    locs = revision_locations(revision_root)
+    valid_lines = [item['id'] for item in locs['line_ids']]
+    valid_scenes = [item['id'] for item in locs['scene_ids']]
+    valid_line_set = set(valid_lines)
+    valid_scene_set = set(valid_scenes)
+
+    explicit_lines = _normalize_id_list(line_ids, 'line_ids')
+    explicit_scenes = _normalize_id_list(scene_ids, 'scene_ids')
+
+    for ident in explicit_lines:
+        if ident not in valid_line_set:
+            raise ValueError(f'ID dòng không tồn tại trong kịch bản: {ident}')
+    for ident in explicit_scenes:
+        if ident not in valid_scene_set:
+            raise ValueError(f'ID cảnh không tồn tại trong storyboard: {ident}')
+
+    matched_lines = list(explicit_lines)
+    matched_scenes = list(explicit_scenes)
+
+    text = str(reason or '')
+    for prefix, low_s, high_s in _RANGE.findall(text):
+        width = max(len(low_s), len(high_s))
+        low_id = f'{prefix}{low_s}'
+        high_id = f'{prefix}{high_s}'
+        if prefix == 'S':
+            for endpoint in (low_id, high_id):
+                if endpoint not in valid_scene_set and endpoint not in valid_line_set:
+                    raise ValueError(f'ID cảnh không tồn tại trong storyboard: {endpoint}')
+        elif prefix in {'L', 'LN', 'N'}:
+            for endpoint in (low_id, high_id):
+                if endpoint not in valid_line_set and endpoint not in valid_scene_set:
+                    raise ValueError(f'ID dòng không tồn tại trong kịch bản: {endpoint}')
+        low, high = int(low_s), int(high_s)
+        for ident in valid_lines:
+            m = re.fullmatch(r'([A-Z]+)(\d+)', ident)
+            if m and m[1] == prefix and low <= int(m[2]) <= high and ident not in matched_lines:
+                matched_lines.append(ident)
+        for ident in valid_scenes:
+            m = re.fullmatch(r'([A-Z]+)(\d+)', ident)
+            if m and m[1] == prefix and low <= int(m[2]) <= high and ident not in matched_scenes:
+                matched_scenes.append(ident)
+        _ = width
+
+    for token in _EXPLICIT_LOC_TOKEN.findall(text):
+        if token in valid_line_set:
+            if token not in matched_lines:
+                matched_lines.append(token)
+        elif token in valid_scene_set:
+            if token not in matched_scenes:
+                matched_scenes.append(token)
+        elif token.startswith('S'):
+            raise ValueError(f'ID cảnh không tồn tại trong storyboard: {token}')
+        else:
+            raise ValueError(f'ID dòng không tồn tại trong kịch bản: {token}')
+
+    for ident in valid_lines:
+        if ident not in matched_lines and re.search(r'(?<![\w])' + re.escape(ident) + r'(?![\w])', text):
+            matched_lines.append(ident)
+    for ident in valid_scenes:
+        if ident not in matched_scenes and re.search(r'(?<![\w])' + re.escape(ident) + r'(?![\w])', text):
+            matched_scenes.append(ident)
+
+    if require_location and not matched_lines and not matched_scenes:
+        raise ValueError('Góp ý cổng cần ghi hoặc chọn ít nhất 1 ID dòng/cảnh có thật trong revision.')
+
+    return {'line_ids': matched_lines, 'scene_ids': matched_scenes}
+
+
+def attach_locations_to_reason(
+    reason: str,
+    line_ids: Sequence[str] = (),
+    scene_ids: Sequence[str] = (),
+) -> str:
+    """Prepend selected location IDs when absent from free text so rework can scope them."""
+    text = str(reason or '').strip()
+    missing = [
+        ident for ident in [*(line_ids or ()), *(scene_ids or ())]
+        if ident and not re.search(r'(?<![\w])' + re.escape(ident) + r'(?![\w])', text)
+    ]
+    if not missing:
+        return text
+    prefix = ', '.join(missing)
+    return f'{prefix}: {text}' if text else prefix
+
+
+def _workspace_root_and_slug(project: Path) -> tuple[Path, str]:
+    layout = resolve_project_layout(project)
+    pdir = layout.project_dir
+    root = pdir.parent.parent if pdir.parent.name == 'projects' else pdir.parent
+    raw_slug = pdir.name.strip() or str(layout.manifest.slug or 'project').strip()
+    slug = raw_slug if re.fullmatch(r'^[a-z0-9-]+$', raw_slug) else re.sub(r'[^a-z0-9-]+', '-', raw_slug.lower()).strip('-') or 'project'
+    return root, slug
+
+
+def _legacy_location_incident(project: Path, note: str, request_hash: str) -> incidents.Incident:
+    layout = resolve_project_layout(project)
+    return incidents.Incident(
+        revision=layout.manifest.active_revision,
+        station='revise_medical',
+        code='medical_feedback.missing_location',
+        target=incidents.Target(file='reviews/medical'),
+        input_hash=request_hash,
+        klass='doctor_decision',
+        message=note,
+    )
+
+
+def _clarified_note_from_history(root: Path, slug: str, incident_key: str) -> tuple[str | None, str | None]:
+    for entry in reversed(doctor_questions.history(root, slug)):
+        if entry.get('incident_key') == incident_key and entry.get('status') == 'answered':
+            ans = entry.get('answer') or {}
+            text = str(ans.get('text') or '').strip()
+            if text:
+                return text, str(entry.get('id') or '')
+    return None, None
+
+
+def request_legacy_location_clarification(project: Path, note: str) -> dict[str, Any]:
+    """Ask the doctor ONCE (Q6 dedup via incidents.py) to clarify a legacy rejection missing IDs."""
+    root, slug = _workspace_root_and_slug(project)
+    layout = resolve_project_layout(project)
+    request_hash = canonical_json_hash({'note': note})
+    incident = _legacy_location_incident(project, note, request_hash)
+    locs = revision_locations(layout.artifact_root)
+    available = [item['id'] for item in locs['line_ids'][:8]] + [item['id'] for item in locs['scene_ids'][:6]]
+    hint = ', '.join(available) if available else 'chưa có ID'
+    return doctor_questions.ask(
+        root,
+        slug,
+        station='revise_medical',
+        kind='medical_feedback_location',
+        question=(
+            'Góp ý y khoa trước đây chưa nêu rõ ID dòng hoặc cảnh cần sửa nên xưởng chưa thể định phạm vi. '
+            f'Vui lòng nhập ID cần sửa (ví dụ: {hint}).'
+        ),
+        context=[
+            {'code': 'legacy_rejection', 'location': 'reviews/medical', 'summary': note},
+            {'code': 'available_ids', 'location': layout.manifest.active_revision, 'summary': hint},
+        ],
+        options=[
+            {
+                'id': 'specify_lines',
+                'label': 'Bổ sung ID dòng/cảnh cần sửa',
+                'detail': 'Nhập ID dòng (Lxx) hoặc cảnh (Sxx) vào ô trả lời bên dưới.',
+            },
+            {
+                'id': 'keep_approved',
+                'label': 'Không cần sửa thêm',
+                'detail': 'Ghi nhận góp ý cũ đã được giải đáp nếu không cần sửa nội dung.',
+            },
+        ],
+        allow_free_text=True,
+        incident=incident,
+    )
+
+
+def _scan_scope(root: Path, effective_note: str) -> tuple[dict[str, list[str]], dict[str, str]]:
+    scope: dict[str, list[str]] = {}
+    snapshot: dict[str, str] = {}
     for relative, collection in COLLECTIONS.items():
         file = root / relative
         if not file.is_file():
@@ -175,20 +400,79 @@ def prepare(project: Path, note: str) -> dict:
         items = read_yaml(file).get(collection, [])
         identities = [str(item.get('id') or item.get('path', '')) for item in items]
         scope[relative] = [identity for identity in identities if identity and (re.search(
-            r'(?<![\w])' + re.escape(identity) + r'(?![\w])', note) or _in_range(identity, note))]
+            r'(?<![\w])' + re.escape(identity) + r'(?![\w])', effective_note) or _in_range(identity, effective_note))]
+    return scope, snapshot
+
+
+def prepare(project: Path, note: str) -> dict:
+    layout = resolve_project_layout(project)
+    root = layout.artifact_root
+    path = root / PLAN
+    request = canonical_json_hash({'note': note})
+    ws_root, slug = _workspace_root_and_slug(project)
+    incident = _legacy_location_incident(project, note, request)
+    clarified_text, clarified_qid = _clarified_note_from_history(ws_root, slug, incident.key())
+
+    if path.is_file():
+        existing = read_yaml(path)
+        if existing.get('request') == request and (
+            any((existing.get('scope') or {}).values()) or clarified_qid is None
+        ):
+            if 'target_ids' not in existing:
+                scope_map = existing.get('scope') or {}
+                existing = {
+                    **existing,
+                    'target_ids': {
+                        'line_ids': list(dict.fromkeys(scope_map.get('script/script.yaml', []))),
+                        'scene_ids': list(dict.fromkeys(scope_map.get('storyboard/storyboard.yaml', []))),
+                    },
+                }
+            return existing
+
+    scope, snapshot = _scan_scope(root, note)
+    effective_note = note
+    used_clarification = None
+    if not any(scope.values()) and clarified_text:
+        effective_note = f'{note}\n[Bác sĩ bổ sung vị trí ({clarified_qid})]: {clarified_text}'
+        scope, snapshot = _scan_scope(root, effective_note)
+        if any(scope.values()):
+            used_clarification = clarified_qid
+
+    target_ids_map = {
+        'line_ids': list(dict.fromkeys(scope.get('script/script.yaml', []))),
+        'scene_ids': list(dict.fromkeys(scope.get('storyboard/storyboard.yaml', []))),
+    }
     issues = [{'issue_id': 'medical-' + request[:12] + '-' + identity,
-               'line': identity, 'criterion': 'dung_yeu_cau', 'problem': note,
+               'line': identity, 'criterion': 'dung_yeu_cau', 'problem': effective_note,
                'fix': 'Sửa đúng góp ý bác sĩ; giữ nguyên mọi phần khác.'}
-              for identity in dict.fromkeys(scope.get('script/script.yaml', []))]
-    plan = {'request': request, 'scope': scope, 'snapshot': snapshot, 'issues': issues,
-            'note': note}
+              for identity in target_ids_map['line_ids']]
+    plan: dict[str, Any] = {
+        'request': request,
+        'scope': scope,
+        'target_ids': target_ids_map,
+        'snapshot': snapshot,
+        'issues': issues,
+        'note': effective_note,
+        **({'legacy_note': note, 'clarified_by_question': used_clarification} if used_clarification else {}),
+    }
     write_yaml_atomic(path, plan)
     return plan
+
+
+def target_ids(project: Path, note: str) -> dict[str, list[str]]:
+    """Return structured line_ids and scene_ids targeted by a rework note."""
+    plan = prepare(project, note)
+    targets = plan.get('target_ids') or {}
+    return {
+        'line_ids': list(targets.get('line_ids') or ()),
+        'scene_ids': list(targets.get('scene_ids') or ()),
+    }
 
 
 def context(project: Path, note: str) -> str:
     plan = prepare(project, note)
     if not any(plan['scope'].values()):
+        request_legacy_location_clarification(project, note)
         raise ValueError('Góp ý y khoa chưa có vị trí: cần bác sĩ chỉ rõ ID dòng/cảnh cần sửa.')
     fragments = {}
     for relative, identities in plan['scope'].items():
@@ -198,7 +482,8 @@ def context(project: Path, note: str) -> str:
                                    if str(item.get('id') or item.get('path', '')) in identities]
     return ('Góp ý bác sĩ (chỉ sửa các ID được nêu rõ):\n' + plan['note']
             + '\nIssue và đoạn liên quan:\n' + yaml.safe_dump(
-                {'issues': plan['issues'], 'fragments': fragments}, allow_unicode=True)
+                {'issues': plan['issues'], 'target_ids': plan['target_ids'], 'fragments': fragments},
+                allow_unicode=True)
             + '\nGiữ nguyên từng chữ ngoài các ID trên. Nếu thiếu vị trí thì dừng, '
             'báo cần bác sĩ chỉ rõ dòng/cảnh; không tự nhận toàn bài làm phạm vi.')
 

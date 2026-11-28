@@ -384,7 +384,7 @@ def test_review_reject_then_resume_round_trip(tmp_path: Path, authenticated_pin)
             "--reviewer",
             "BS Nguyễn Văn An",
             "--reason",
-            "Thiếu nguồn.",
+            "L01: Thiếu nguồn.",
             "--resume-to",
             "draft_ready",
             "--yes",
@@ -404,6 +404,50 @@ def test_review_reject_then_resume_round_trip(tmp_path: Path, authenticated_pin)
         ],
     )
     assert resume_result.exit_code == 0
+
+
+def test_review_reject_cli_refuses_missing_and_unknown_location(tmp_path: Path, authenticated_pin) -> None:
+    project_dir = create_v2_project_fixture(
+        tmp_path, state=WorkflowState.AWAITING_MEDICAL_REVIEW
+    )
+    before = (project_dir / "project.yaml").read_bytes()
+    reviews_dir = project_dir / "revisions" / "001" / "reviews" / "medical"
+
+    missing_res = runner.invoke(
+        app,
+        [
+            "review", "reject", str(project_dir),
+            "--gate", "medical", "--reviewer", "BS An",
+            "--reason", "Thiếu nguồn.", "--resume-to", "draft_ready", "--yes",
+        ],
+    )
+    assert missing_res.exit_code != 0
+    assert not list(reviews_dir.glob("*-rejected*.yaml"))
+    assert (project_dir / "project.yaml").read_bytes() == before
+
+    unknown_res = runner.invoke(
+        app,
+        [
+            "review", "reject", str(project_dir),
+            "--gate", "medical", "--reviewer", "BS An",
+            "--reason", "L99: Sai số liệu.", "--resume-to", "draft_ready", "--yes",
+        ],
+    )
+    assert unknown_res.exit_code != 0
+    assert not list(reviews_dir.glob("*-rejected*.yaml"))
+    assert (project_dir / "project.yaml").read_bytes() == before
+
+    explicit_id_res = runner.invoke(
+        app,
+        [
+            "review", "reject", str(project_dir),
+            "--gate", "medical", "--reviewer", "BS An",
+            "--reason", "Thiếu nguồn.", "--line-id", "L01",
+            "--resume-to", "draft_ready", "--yes",
+        ],
+    )
+    assert explicit_id_res.exit_code == 0
+    assert list(reviews_dir.glob("*-rejected*.yaml"))
 
 
 def test_review_open_prints_html_without_writing_project(tmp_path: Path) -> None:

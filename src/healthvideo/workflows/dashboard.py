@@ -59,6 +59,7 @@ from healthvideo.workflows import (
     project_progress,
     repair_service,
     researcher,
+    rework,
     standards,
 )
 from healthvideo.workflows.gate_review import approve_gate, reject_gate
@@ -1361,6 +1362,12 @@ def _gate_card_with_style(project_dir: Path) -> dict | None:
     return {**card_data, 'style_score': style}
 
 
+def _gate_locations(rev_dir: Path, gate: str | None) -> dict[str, list[dict[str, str]]]:
+    if gate is None:
+        return {'line_ids': [], 'scene_ids': []}
+    return rework.revision_locations(rev_dir)
+
+
 def _project_repair_summary(root: Path, slug: str, roles: dict[str, str]) -> dict | None:
     record = _safe_yaml(root / 'topics' / 'logs' / slug / 'leader-repair.yaml')
     if not record:
@@ -1629,6 +1636,7 @@ def overview(
             updated_dt=mtime_dt,
             render_logs=render_logs,
         )
+        gate_locs = _gate_locations(rev_dir, gate)
         project_cards.append({
             'slug': path.name,
             'code': codes[path.name],
@@ -1639,6 +1647,8 @@ def overview(
             'state_label': state_label,
             'gate': gate,
             'revision': project.active_revision,
+            'line_ids': gate_locs['line_ids'],
+            'scene_ids': gate_locs['scene_ids'],
             'r5': is_r5,
             'blocked': note,
             'doctor_question': open_q,
@@ -1792,6 +1802,7 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
             updated_dt=mtime_dt,
             render_logs=render_logs,
         )
+        gate_locs = _gate_locations(path / 'revisions' / project.active_revision, gate)
         items.append({
             'slug': path.name,
             'code': codes[path.name],
@@ -1800,6 +1811,8 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
             'state_label': state_label,
             'stage': stage_index(project),
             'gate': gate,
+            'line_ids': gate_locs['line_ids'],
+            'scene_ids': gate_locs['scene_ids'],
             'blocked': note,
             'doctor_question': open_q,
             'awaiting_dev': _awaiting_dev(root, path.name, project.active_revision),
@@ -2490,12 +2503,14 @@ def review_bundle(
             doctor_question=open_q,
             total_lines=lines_count,
         )
+        gate_locs = _gate_locations(rev, gate)
         return {
             'lite': True,
             'slug': project_dir.name, 'title': factory.project_title(project_dir, project),
             'code': project_codes(root)[project_dir.name],
             'state': project.state.value, 'state_label': state_label,
             'gate': gate, 'revision': project.active_revision,
+            'line_ids': gate_locs['line_ids'], 'scene_ids': gate_locs['scene_ids'],
             'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
             'doctor_question': open_q,
             'awaiting_dev': _awaiting_dev(root, project_dir.name, project.active_revision),
@@ -2583,11 +2598,13 @@ def review_bundle(
         doctor_question=open_q,
         total_lines=len(lines),
     )
+    gate_locs = _gate_locations(rev, gate)
     return {
         'slug': project_dir.name, 'title': factory.project_title(project_dir, project),
         'code': project_codes(root)[project_dir.name],
         'state': project.state.value, 'state_label': state_label,
         'gate': gate, 'revision': project.active_revision,
+        'line_ids': gate_locs['line_ids'], 'scene_ids': gate_locs['scene_ids'],
         'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
         'doctor_question': open_q,
         'awaiting_dev': _awaiting_dev(root, project_dir.name, project.active_revision),
@@ -2797,10 +2814,35 @@ def decide(root: Path, project_dir: Path, body: dict, *, limiter: PinLimiter,
     reviewer = reviewer_name() or str(body.get('reviewer', '')).strip()
     if not reviewer:
         raise ValueError('Nhập tên bác sĩ duyệt.')
+    revision_root = project_dir / 'revisions' / project.active_revision
+    body_line_ids = body.get('line_ids')
+    body_scene_ids = body.get('scene_ids')
     draft = load_draft(root, project_dir.name)
     reason = standards.compose_reason(str(body.get('reason', '')), draft)
-    if action == 'reject' and not reason:
-        raise ValueError('Nhập lý do từ chối hoặc góp ý vào từng dòng.')
+    if action == 'reject':
+        options = RESUME_TARGETS[gate]
+        choice = int(body.get('resume', 1))
+        if choice not in range(1, len(options) + 1):
+            raise ValueError('Nơi làm lại không hợp lệ.')
+        if not reason and not body_line_ids and not body_scene_ids:
+            raise ValueError('Nhập lý do từ chối hoặc góp ý vào từng dòng.')
+        resume_state = options[choice - 1][0]
+        require_loc = (
+            gate is GateKind.MEDICAL
+            or resume_state is WorkflowState.DRAFT_READY
+            or ('line_ids' in body or 'scene_ids' in body)
+        )
+        validated = rework.validate_gate_feedback_locations(
+            revision_root,
+            gate=gate,
+            reason=reason,
+            line_ids=body_line_ids,
+            scene_ids=body_scene_ids,
+            require_location=require_loc,
+        )
+        reason = rework.attach_locations_to_reason(
+            reason, validated['line_ids'], validated['scene_ids'],
+        )
     pin_file = pin_path()
     if not pin_file.is_file():
         raise ValueError('Chưa đặt PIN; chạy healthvideo review set-pin một lần.')
@@ -2813,10 +2855,22 @@ def decide(root: Path, project_dir: Path, body: dict, *, limiter: PinLimiter,
         if current_card is None:
             raise ValueError('Project này không ở cổng duyệt.')
         result, card_note = decision_card.compose(
-            current_card, body.get('choices', {}), body.get('other', ''))
+            current_card,
+            body.get('choices', {}),
+            body.get('other', ''),
+            line_ids=body_line_ids,
+            scene_ids=body_scene_ids,
+            revision_root=revision_root,
+        )
         card_fix = result == 'send_fix'
         action = 'reject' if card_fix else 'approve'
-        reason = standards.compose_reason(card_note, draft) if card_fix else reason
+        if card_fix:
+            draft_reason = standards.compose_reason('', draft)
+            if draft_reason:
+                rework.validate_gate_feedback_locations(
+                    revision_root, gate=gate, reason=draft_reason, require_location=False,
+                )
+            reason = standards.compose_reason(card_note, draft)
     if not _operator_config().exists():
         write_yaml_atomic(_operator_config(), {'reviewer': reviewer})
     if action == 'reject':
@@ -2828,7 +2882,7 @@ def decide(root: Path, project_dir: Path, body: dict, *, limiter: PinLimiter,
                     resume_state=options[choice - 1][0], now=now(),
                     reason_code='semantic_issue' if gate is GateKind.VIDEO and choice == 2 else None)
         if card_fix:
-            decision_card.remember_fix(project_dir / 'revisions' / project.active_revision,
+            decision_card.remember_fix(revision_root,
                                        gate.value, body.get('choices', {}), body.get('other', ''))
         message = f'Đã từ chối cổng {gate.value}; xưởng sẽ sửa theo lý do.'
     else:

@@ -70,3 +70,115 @@ def test_rejects_duplicate_normalized_written_terms() -> None:
             entries=[{"written": "AB", "spoken": "a bê"},
                      {"written": " ab ", "spoken": "a bê khác"}],
         )
+
+
+def test_pronunciation_hash_covers_only_synthesized_text(tmp_path) -> None:
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.tts.pronunciation import (
+        used_pronunciation_entries,
+        used_pronunciation_hash,
+    )
+
+    lexicon_path = tmp_path / "profiles/pronunciation.vi.yaml"
+    write_yaml_atomic(
+        lexicon_path,
+        {
+            "schema_version": "1.0",
+            "language": "vi",
+            "version": "3",
+            "entries": [
+                {"written": "MetadataTerm", "spoken": "mê-ta"},
+                {"written": "HBsAg", "spoken": "hát bê"},
+                {"written": "ClipTerm", "spoken": "cờ-líp"},
+                {"written": "OutroTerm", "spoken": "ao-trô"},
+            ],
+        },
+    )
+    rev = tmp_path / "revisions/001"
+    script_path = rev / "script/script.yaml"
+    write_yaml_atomic(
+        script_path,
+        {
+            "schema_version": "1.0",
+            "title": "MetadataTerm only in title",
+            "lines": [
+                {
+                    "id": "MetadataTerm",
+                    "text": "Xét nghiệm [pause] HBsAg.",
+                    "delivery": {"intent": "MetadataTerm"},
+                }
+            ],
+        },
+    )
+    write_yaml_atomic(
+        rev / "storyboard/storyboard.yaml",
+        {
+            "schema_version": "1.0",
+            "title": "MetadataTerm",
+            "scenes": [
+                {
+                    "id": "S01",
+                    "narration": "Xét nghiệm HBsAg.",
+                    "on_screen_text": "MetadataTerm visual only",
+                    "outro_text": "Nhớ OutroTerm nhé.",
+                }
+            ],
+        },
+    )
+    write_yaml_atomic(
+        rev / "posts/shorts-plan.yaml",
+        {
+            "schema_version": "1.0",
+            "clips": [
+                {
+                    "id": "CL01",
+                    "title": "MetadataTerm",
+                    "hook_text": "Lưu ý ClipTerm ngay!",
+                    "start_scene_id": "S01",
+                    "end_scene_id": "S01",
+                    "target_seconds": 60,
+                    "caption": "MetadataTerm caption",
+                    "safety_caveat": "MetadataTerm caveat",
+                    "safe_zone_checked": True,
+                }
+            ],
+        },
+    )
+
+    used = used_pronunciation_entries(lexicon_path, script_path, revision_root=rev)
+    assert [item["written"] for item in used] == ["ClipTerm", "HBsAg", "OutroTerm"]
+    before_hash = used_pronunciation_hash(lexicon_path, script_path, revision_root=rev)
+
+    # Changing a metadata-only entry must NOT change the spoken pronunciation hash.
+    write_yaml_atomic(
+        lexicon_path,
+        {
+            "schema_version": "1.0",
+            "language": "vi",
+            "version": "3",
+            "entries": [
+                {"written": "MetadataTerm", "spoken": "mê-ta-khác"},
+                {"written": "HBsAg", "spoken": "hát bê"},
+                {"written": "ClipTerm", "spoken": "cờ-líp"},
+                {"written": "OutroTerm", "spoken": "ao-trô"},
+            ],
+        },
+    )
+    assert used_pronunciation_hash(lexicon_path, script_path, revision_root=rev) == before_hash
+
+    # Changing a clip hook entry DOES change the hash.
+    write_yaml_atomic(
+        lexicon_path,
+        {
+            "schema_version": "1.0",
+            "language": "vi",
+            "version": "3",
+            "entries": [
+                {"written": "MetadataTerm", "spoken": "mê-ta-khác"},
+                {"written": "HBsAg", "spoken": "hát bê"},
+                {"written": "ClipTerm", "spoken": "cờ-líp-mới"},
+                {"written": "OutroTerm", "spoken": "ao-trô"},
+            ],
+        },
+    )
+    assert used_pronunciation_hash(lexicon_path, script_path, revision_root=rev) != before_hash
