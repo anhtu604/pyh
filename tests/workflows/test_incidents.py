@@ -1,3 +1,4 @@
+import json
 import subprocess
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -5,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.telemetry import ACTIVITY_FILE
 from healthvideo.workflows import incidents
 
 
@@ -195,3 +197,62 @@ def test_incident_claim_is_exclusive(tmp_path):
         assert first and not second
     with incidents.claim_incident(tmp_path, "topic", key) as later:
         assert later
+
+
+def _activity_decisions(root):
+    path = root / ACTIVITY_FILE
+    if not path.is_file():
+        return []
+    return [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def test_decide_dedups_repeated_idle_activity_events(tmp_path):
+    # 1. ask_doctor dedups until a release occurs
+    doctor_incident = sample(code="stuck_issue", klass="doctor_decision")
+    for _ in range(3):
+        assert decide(tmp_path, doctor_incident).action == "ask_doctor"
+    events = _activity_decisions(tmp_path)
+    assert [e["action"] for e in events] == ["ask_doctor"]
+
+    # Release logs a fresh run decision
+    incidents.record_release(tmp_path, "topic", doctor_incident.key(), "doctor_decision")
+    assert decide(tmp_path, doctor_incident).action == "run"
+    assert [e["action"] for e in _activity_decisions(tmp_path)] == ["ask_doctor", "run"]
+
+    # 2. skip_no_change dedups until a new attempt occurs
+    fail(tmp_path, doctor_incident)
+    for _ in range(3):
+        assert decide(tmp_path, doctor_incident).action == "skip_no_change"
+    assert [e["action"] for e in _activity_decisions(tmp_path)] == [
+        "ask_doctor", "run", "skip_no_change",
+    ]
+    fail(tmp_path, doctor_incident)
+    assert decide(tmp_path, doctor_incident).action == "skip_no_change"
+    assert decide(tmp_path, doctor_incident).action == "skip_no_change"
+    assert [e["action"] for e in _activity_decisions(tmp_path)] == [
+        "ask_doctor", "run", "skip_no_change", "skip_no_change",
+    ]
+
+    # 3. ticket dedups across repeated polls
+    ticket_incident = sample(code="bug", klass="code_defect")
+    for _ in range(3):
+        assert decide(tmp_path, ticket_incident).action == "ticket"
+    ticket_events = [e for e in _activity_decisions(tmp_path) if e["incident_key"] == ticket_incident.key()]
+    assert [e["action"] for e in ticket_events] == ["ticket"]
+
+    # 4. wait_dependency dedups until a release occurs
+    dep_incident = sample(code="dep_missing", klass="deterministic_data")
+    for _ in range(3):
+        assert decide(tmp_path, dep_incident, missing_inputs=("assets/r5/catalog.yaml",)).action == "wait_dependency"
+    dep_events = [e for e in _activity_decisions(tmp_path) if e["incident_key"] == dep_incident.key()]
+    assert [e["action"] for e in dep_events] == ["wait_dependency"]
+
+    incidents.record_release(tmp_path, "topic", dep_incident.key(), "new_evidence")
+    assert decide(tmp_path, dep_incident, missing_inputs=("assets/r5/catalog.yaml",)).action == "wait_dependency"
+    assert decide(tmp_path, dep_incident, missing_inputs=("assets/r5/catalog.yaml",)).action == "wait_dependency"
+    dep_events = [e for e in _activity_decisions(tmp_path) if e["incident_key"] == dep_incident.key()]
+    assert [e["action"] for e in dep_events] == ["wait_dependency", "wait_dependency"]

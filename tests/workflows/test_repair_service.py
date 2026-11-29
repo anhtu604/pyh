@@ -1717,3 +1717,73 @@ def test_doctor_retry_button_records_release(tmp_path, monkeypatch):
     assert [args[-1] for args in releases] == ['doctor_decision']
     assert grants == [((layout.artifact_root, 'product'),
                        {'source': 'doctor', 'issue_key': 'doctor:product', 'grant_id': 'doctor:dq-1'})]
+
+
+def test_repair_poll_with_open_question_does_not_spam_activity_log(tmp_path, monkeypatch):
+    from healthvideo.telemetry import ACTIVITY_FILE
+    from healthvideo.workflows import doctor_questions
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    logs = tmp_path / 'topics/logs' / project.name
+    logs.mkdir(parents=True)
+    (logs / 'blocked.txt').write_text(
+        'Review budget exhausted: script; 2/2; issues=[style-09].',
+        encoding='utf-8',
+    )
+    monkeypatch.setattr(repair, '_active', lambda *args: False)
+    monkeypatch.setattr(
+        repair, '_ask',
+        lambda *args: repair.Diagnosis(
+            action='hold',
+            cause='Kịch bản kẹt sau 2 vòng.',
+            evidence=['script-review-log.yaml'],
+            brief='Cần bác sĩ chọn phương án.',
+            doctor_options=[
+                repair.DoctorOption(
+                    label='Cắt gọn phần cơ chế',
+                    detail='Giao biên kịch rút gọn.',
+                    action='delegate',
+                    delegate_role='writer',
+                    direction='Rút gọn phần cơ chế.',
+                ),
+                repair.DoctorOption(
+                    label='Tách thành 2 tập',
+                    detail='Giao biên kịch tách bố cục.',
+                    action='delegate',
+                    delegate_role='writer',
+                    direction='Tách thành 2 tập ngắn hơn.',
+                ),
+            ],
+        ),
+    )
+
+    decide_calls = []
+    real_decide = repair.incidents.decide
+
+    def spy_decide(*args, **kwargs):
+        decision = real_decide(*args, **kwargs)
+        decide_calls.append(decision.action)
+        return decision
+
+    monkeypatch.setattr(repair.incidents, 'decide', spy_decide)
+
+    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
+    open_q = doctor_questions.open_question(tmp_path, project.name)
+    assert open_q is not None and open_q['kind'] == 'escalation'
+    calls_after_first_tick = len(decide_calls)
+
+    for _ in range(5):
+        assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
+
+    assert len(decide_calls) == calls_after_first_tick
+    activity_path = tmp_path / ACTIVITY_FILE
+    events = [
+        json.loads(line)
+        for line in activity_path.read_text(encoding='utf-8').splitlines()
+        if line.strip()
+    ]
+    ask_doctor_events = [
+        e for e in events
+        if e.get('event') == 'incident_decision' and e.get('action') == 'ask_doctor'
+    ]
+    assert len(ask_doctor_events) == 1
