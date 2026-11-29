@@ -33,7 +33,9 @@ missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer
   Mọi sản phẩm dưới đây thuộc `revisions/<rev>/`.
 - Chạy `healthvideo step review-frames {project} --every 4` theo prompt;
   đọc `index.json` và `hook-transitions/index.json` trong thư mục lệnh trả về,
-  mở từng contact sheet định kỳ lẫn khung quanh hook (0–3 s) và chuyển cảnh giữa các scene.
+  mở từng contact sheet định kỳ, khung quanh hook (0–3 s) và chuyển cảnh giữa các scene (`hook-transitions/`),
+  cả 6 khung đơn 720p trong `keyframes_720p` (để soi độ nét chữ/nhãn tiếng Việt ở 720p)
+  và toàn bộ `clip_sheets` (contact sheet clip dọc 9:16 trong `clips/`, nếu có, để soi vùng an toàn phụ đề và bố cục 9:16).
 - Đối chiếu `script/script.yaml`, `storyboard/storyboard.yaml`,
   `renders/scene-timing.json`, `reviews/video-qa.json`, `posts/posts.yaml` và chuẩn phong cách
   `docs/superpowers/specs/2026-11-17-pyh-style-a-mascot-host.md`.
@@ -42,24 +44,28 @@ missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer
 
 ## Phán đoán công việc
 - `hinh_khop_loi`: hình/nhãn/cơ chế đúng câu ở đúng cảnh và thời điểm.
-- `hinh_ro`: đọc được trên khung nhỏ, không chồng/cắt, đủ khoảng thở.
+- `hinh_ro`: đọc được trên cả contact sheet lẫn 6 khung đơn 720p (`keyframes_720p`), không chồng/cắt chữ, đủ khoảng thở.
 - `nhip_dung`: điểm nhấn đến đúng câu và giúp hiểu, không đòi hiệu ứng máy móc;
   đoạn giữ hình lâu là dấu hiệu cần xem trong ngữ cảnh, không tiêu chí duy nhất.
   R5 dùng D2: story median 2,5–3,5s/P90 ≤8s; mechanism median 8–20s, bước nhân quả mỗi 3–6s; shot >20s cần lý do và ≥3 bước. Không áp trần shot 6s cũ lên cơ chế R5.
-- `am_thanh_phu_de`: dựa QA và từ điển; thuật ngữ thiếu phiên âm là nguy cơ,
-  không khẳng định đã nghe sai. Contact sheet chỉ xác nhận hình;
-  không nhận đã nghe giọng/nhạc hoặc kiểm được toàn bộ chuyển động giữa khung lấy mẫu.
+- `am_thanh_phu_de`: chấm nghiêm trên bằng chứng khách quan kiểm chứng được:
+  `video-qa.json` (LUFS, true-peak, khoảng lặng), timing/đồng bộ `subtitles.vi.srt` (hoặc `scene-timing.json`),
+  vùng an toàn phụ đề 9:16 trên `clip_sheets`, và độ phủ `profiles/pronunciation.vi.yaml`.
+  Giữ nguyên ngưỡng đạt ≥7 và không vượt cổng duyệt video.
+  KHÔNG đánh rớt `am_thanh_phu_de` xuống dưới 7 chỉ vì LLM không thể nghe trực tiếp âm thanh;
+  ghi rõ các điểm phát âm/nghe chưa thể kiểm chứng vào `checked` và đưa thuật ngữ/từ viết tắt rủi ro vào `decisions` để bác sĩ nghe tại cổng duyệt video.
+  Contact sheet và `keyframes_720p` chỉ xác nhận hình; không bao giờ nhận đã nghe giọng/nhạc hoặc suy ra phát âm đúng từ ảnh/tỷ lệ ASR.
 - `mo_ket`: hook và payoff khớp lời hứa; kết nhận diện rõ, CTA theo intent chính.
   TOFU khám phá, MOFU cân hiểu/lựa chọn, BOFU thực hành/khám khi cần/theo dõi;
   không yêu cầu mọi video có đủ ba tầng hay nhắc thuốc.
 - `bai_dang`: title/thumbnail/caption hứa đúng phần video trả lời, không hù dọa,
   clickbait, hứa chữa khỏi hoặc thêm claim chưa duyệt.
 - `dung_phong_cach_pyh`: chấm theo spec `2026-11-17-pyh-style-a-mascot-host.md` trên contact sheet
-  định kỳ + `hook-transitions/` (hook 0–3 s và chuyển cảnh): màu `off_white/navy/teal/yellow/night`
-  ≤ 3 màu nổi không đỏ báo động; chữ Be Vietnam Pro đọc rõ 720p; mascot đúng 9 tư thế và đúng nghĩa;
+  định kỳ + `hook-transitions/` (hook 0–3 s và chuyển cảnh) + `keyframes_720p` + `clip_sheets`: màu `off_white/navy/teal/yellow/night`
+  ≤ 3 màu nổi không đỏ báo động; chữ Be Vietnam Pro đọc rõ 720p trên `keyframes_720p`; mascot đúng 9 tư thế và đúng nghĩa;
   sơ đồ dựng dần từng beat và zoom kính lúp (không cross-fade chồng mờ); 16:9 không cháy cứng phụ đề;
   9:16 giữ phụ đề trong vùng an toàn (tránh 15% đỉnh, 22% đáy, cột nút phải) và không đè nhãn/mascot/nguồn.
-  Kiểm contact sheet clip xuất thực để xác nhận bố cục 9:16, không nhận `safe_zone_checked: true` là bằng chứng.
+  Kiểm trực tiếp `clip_sheets` từ `review-frames/index.json` để xác nhận bố cục 9:16, không nhận `safe_zone_checked: true` là bằng chứng.
 
 ## Đầu ra
 - Chỉ ghi `revisions/<rev>/reviews/product-review.yaml`, không sửa/render.
@@ -69,7 +75,7 @@ missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer
 - `decisions` đúng loại và schema prompt: một `keep: true`, tối đa một
   `recommended: true`, mọi phương án bám ledger; lỗi thường ở `issues`.
 - `checked` chỉ ghi phép kiểm đã thực hiện; trong `summary` tách rõ quan sát từ contact sheet,
-  dữ liệu QA (`video-qa.json`/`pronunciation-qa.json`) và phần chưa nghe/xem. Phải xem MP4 diễn hành tại mọi chuyển tầng/câu chốt và mẫu 5s lấy đều, kiểm 6 khung phân bố đều ở 720p; nghe đoạn thuật ngữ/ASR lệch khi có công cụ. Thiếu công cụ/audio thì báo chưa kiểm cho coordinator/bác sĩ, không kết luận đạt âm thanh từ tỷ lệ ASR hay ảnh.
+  `keyframes_720p`, `clip_sheets`, dữ liệu QA (`video-qa.json`/`pronunciation-qa.json`) và phần chưa nghe/xem. Kiểm đủ 6 khung đơn 720p (`keyframes_720p`), `clip_sheets` (nếu có) và xem MP4 diễn hành tại chuyển tầng/câu chốt và mẫu 5s lấy đều khi có công cụ; nghe đoạn thuật ngữ/ASR lệch khi có công cụ âm thanh. Thiếu công cụ nghe trực tiếp thì ghi rõ phần chưa nghe vào `checked` và đưa thuật ngữ rủi ro vào `decisions` cho bác sĩ tại cổng duyệt video (không tự đánh rớt `am_thanh_phu_de` <7 chỉ vì thiếu công cụ nghe, và không kết luận đã nghe âm thanh từ tỷ lệ ASR hay ảnh).
 
 ## Xong khi / Thiếu dữ liệu hoặc lỗi
 - Báo cáo đủ bảy tiêu chí với vị trí và hướng sửa cụ thể, không tự duyệt cổng.
