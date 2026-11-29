@@ -152,6 +152,14 @@ HOOK_WINDOW_SECONDS = 3.0
 HOOK_SAMPLE_STEP_SECONDS = 0.5
 TRANSITION_BEFORE_SECONDS = 0.2
 TRANSITION_AFTER_SECONDS = 0.4
+KEYFRAME_720P_COUNT = 6
+KEYFRAME_720P_HOOK_SECONDS = 0.5
+KEYFRAME_720P_OUTRO_MARGIN_SECONDS = 1.0
+KEYFRAME_720P_SHORT_SIDE = 720
+CLIP_SHEET_FRAME_COUNT = 6
+CLIP_SHEET_COLS = 3
+CLIP_SHEET_ROWS = 2
+CLIP_SHEET_CELL_WIDTH = 360
 
 
 def _scene_for_frame(data: RenderInput, frame: int):
@@ -212,6 +220,178 @@ def sample_hook_and_transition_frames(
         if scene is not None:
             samples.append(FrameSample(scene.id, frame, "+".join(tagged[frame])))
     return samples
+
+
+def sample_keyframes(
+    data: RenderInput,
+    *,
+    count: int = KEYFRAME_720P_COUNT,
+) -> list[FrameSample]:
+    """Sample evenly-spaced keyframes from hook (~0.5s) through body to near-outro."""
+    if count < 2:
+        raise ValueError("Keyframe count must be at least 2")
+    if not data.scenes:
+        raise ValueError("Render input has no scenes")
+    ordered_scenes = sorted(data.scenes, key=lambda s: s.start_frame)
+    last_frame = max(s.start_frame + s.duration_frames for s in ordered_scenes) - 1
+    hook_frame = min(last_frame, round(KEYFRAME_720P_HOOK_SECONDS * data.fps))
+    outro_margin = min(
+        round(KEYFRAME_720P_OUTRO_MARGIN_SECONDS * data.fps),
+        max(0, last_frame // 10),
+    )
+    outro_frame = max(hook_frame, last_frame - outro_margin)
+    samples: list[FrameSample] = []
+    for index in range(count):
+        frame = round(hook_frame + (outro_frame - hook_frame) * index / (count - 1))
+        scene = _scene_for_frame(data, frame) or ordered_scenes[-1]
+        if index == 0:
+            tag = "hook"
+        elif index == count - 1:
+            tag = "outro"
+        else:
+            tag = "body"
+        samples.append(FrameSample(scene.id, frame, tag))
+    return samples
+
+
+def _save_keyframe_720p(source: Path, destination: Path) -> None:
+    """Save a single full-resolution PNG downscaled to 720p on the short side when larger."""
+    with Image.open(source) as image:
+        rgb = image.convert("RGB")
+        short_side = min(rgb.width, rgb.height)
+        if short_side > KEYFRAME_720P_SHORT_SIDE:
+            scale = KEYFRAME_720P_SHORT_SIDE / short_side
+            new_size = (round(rgb.width * scale), round(rgb.height * scale))
+            rgb = rgb.resize(new_size, Image.Resampling.LANCZOS)
+        rgb.save(destination)
+
+
+def _write_keyframes_720p(
+    samples: list[FrameSample],
+    frame_images: Mapping[int, Path],
+    output: Path,
+    fps: int,
+) -> list[dict]:
+    """Write 720p keyframe PNGs under output/keyframes-720p/ and return index metadata."""
+    keyframes_dir = output / "keyframes-720p"
+    keyframes_dir.mkdir(parents=True, exist_ok=True)
+    for old_keyframe in keyframes_dir.glob("keyframe-*.png"):
+        if re.fullmatch(r"keyframe-\d{2,}\.png", old_keyframe.name):
+            old_keyframe.unlink()
+    entries: list[dict] = []
+    for index, sample in enumerate(samples, start=1):
+        filename = f"keyframe-{index:02d}.png"
+        destination = keyframes_dir / filename
+        _save_keyframe_720p(frame_images[sample.frame], destination)
+        entries.append(
+            {
+                "path": f"keyframes-720p/{filename}",
+                "time_s": round(sample.frame / fps, 3),
+            }
+        )
+    return entries
+
+
+def _tile_clip_sheet(
+    clip_id: str,
+    samples: list[FrameSample],
+    images: list[Path],
+    destination: Path,
+    *,
+    width: int,
+    height: int,
+    fps: int,
+) -> None:
+    """Tile vertical clip frames into one compact 3x2 9:16 contact sheet."""
+    cell_width = CLIP_SHEET_CELL_WIDTH
+    cell_height = round(cell_width * height / width)
+    font = ImageFont.load_default(size=18)
+    sheet = Image.new(
+        "RGB",
+        (cell_width * CLIP_SHEET_COLS, cell_height * CLIP_SHEET_ROWS),
+        "#151b25",
+    )
+    max_cells = CLIP_SHEET_COLS * CLIP_SHEET_ROWS
+    for cell, (sample, image_path) in enumerate(
+        zip(samples[:max_cells], images[:max_cells], strict=True)
+    ):
+        with Image.open(image_path) as image:
+            tile = ImageOps.pad(
+                image.convert("RGB"), (cell_width, cell_height), color="black"
+            )
+        draw = ImageDraw.Draw(tile)
+        draw.rectangle((0, cell_height - 30, cell_width, cell_height), fill="black")
+        label = (
+            f"{clip_id} {sample.scene_id} {timestamp(sample.frame, fps)}"
+            if sample.scene_id != clip_id
+            else f"{clip_id} {timestamp(sample.frame, fps)}"
+        )
+        draw.text((8, cell_height - 26), label, font=font, fill="white")
+        sheet.paste(
+            tile,
+            (cell % CLIP_SHEET_COLS * cell_width, cell // CLIP_SHEET_COLS * cell_height),
+        )
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(destination)
+
+
+def _build_clip_sheets(
+    renders: Path,
+    output: Path,
+    *,
+    runner: RemotionRunner,
+) -> list[dict]:
+    """Generate compact 9:16 contact sheets for any renders/clips/CL*.mp4 files."""
+    sheets_dir = output / "clips"
+    if sheets_dir.is_dir():
+        for old_sheet in sheets_dir.glob("CL*.png"):
+            if re.fullmatch(r"CL\d{2}\.png", old_sheet.name):
+                old_sheet.unlink()
+    clips_dir = renders / "clips"
+    if not clips_dir.is_dir():
+        return []
+    clip_videos = [
+        path
+        for path in sorted(clips_dir.glob("CL*.mp4"))
+        if re.fullmatch(r"CL\d{2}\.mp4", path.name)
+    ]
+    if not clip_videos:
+        return []
+    entries: list[dict] = []
+    for clip_video in clip_videos:
+        clip_id = clip_video.stem
+        clip_input = clips_dir / f"{clip_id}.render-input.json"
+        if clip_input.is_file():
+            clip_data = RenderInput.model_validate_json(
+                clip_input.read_text(encoding="utf-8")
+            )
+            clip_samples = sample_keyframes(clip_data, count=CLIP_SHEET_FRAME_COUNT)
+            fps = clip_data.fps
+            aspect_w, aspect_h = clip_data.width, clip_data.height
+        else:
+            fps = 30
+            aspect_w, aspect_h = 1080, 1920
+            clip_samples = [
+                FrameSample(clip_id, frame)
+                for frame in (0, 15, 30, 45, 60, 75)
+            ]
+        with TemporaryDirectory(prefix=f".clip-{clip_id}-", dir=output) as clip_temp:
+            unique_frames = sorted({sample.frame for sample in clip_samples})
+            clip_images = _extract_selected_frames(
+                clip_video, unique_frames, Path(clip_temp), runner=runner
+            )
+            destination = sheets_dir / f"{clip_id}.png"
+            _tile_clip_sheet(
+                clip_id,
+                clip_samples,
+                [clip_images[sample.frame] for sample in clip_samples],
+                destination,
+                width=aspect_w,
+                height=aspect_h,
+                fps=fps,
+            )
+        entries.append({"clip_id": clip_id, "path": f"clips/{clip_id}.png"})
+    return entries
 
 
 def sample_frames(
@@ -406,6 +586,7 @@ def review_frames(
     if not samples:
         raise ValueError("No scene samples in the requested range; use --every")
     focus_samples = sample_hook_and_transition_frames(data, start=start, end=end)
+    keyframe_samples = sample_keyframes(data)
     output.mkdir(parents=True, exist_ok=True)
     # Invalidate the old QA index before doing work, including on failed retries.
     (output / "index.json").unlink(missing_ok=True)
@@ -439,6 +620,7 @@ def review_frames(
         selected_frames = sorted(
             {sample.frame for sample in samples}
             | {sample.frame for sample in focus_samples}
+            | {sample.frame for sample in keyframe_samples}
         )
         frame_images = _extract_selected_frames(
             video, selected_frames, Path(temp), runner=runner
@@ -464,6 +646,17 @@ def review_frames(
             output / "hook-transitions",
             data,
         )
+        keyframe_entries = _write_keyframes_720p(
+            keyframe_samples,
+            frame_images,
+            output,
+            data.fps,
+        )
+    clip_sheet_entries = (
+        _build_clip_sheets(renders, output, runner=runner)
+        if clip is None
+        else []
+    )
     if input_hash != sha256_file(input_path) or video_hash != sha256_file(video):
         raise RuntimeError("Render input or video changed during frame review; retry")
     resolved_repo = _resolve_repo_root(project_dir, repo)
@@ -475,6 +668,8 @@ def review_frames(
         "video": video.relative_to(renders).as_posix(),
         "hook_transitions_index": "hook-transitions/index.json",
         "hook_transition_sheets": list(dict.fromkeys(item["sheet"] for item in focus_entries)),
+        "keyframes_720p": keyframe_entries,
+        "clip_sheets": clip_sheet_entries,
         "unapproved_components_heading": (
             UNAPPROVED_COMPONENTS_HEADING if unapproved else None
         ),

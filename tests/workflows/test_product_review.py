@@ -1153,3 +1153,18 @@ def test_scoped_storyboard_repair_ignores_estimate_faults_it_did_not_add(monkeyp
     pr._check_no_new_layout_errors(tmp_path, None, before, SimpleNamespace(bad={'S10'}), None)
     with pytest.raises(ValueError, match='Scene S19 shot X: fault'):
         pr._check_no_new_layout_errors(tmp_path, None, before, SimpleNamespace(bad={'S10', 'S19'}), None)
+
+
+def test_product_review_prompt_and_skill_cover_keyframes_clips_and_honest_audio_boundary():
+    repo_root = Path(__file__).resolve().parents[2]
+    prompt_text = (repo_root / 'src/healthvideo/prompts/product_review.md').read_text(encoding='utf-8')
+    skill_text = (repo_root / '.agents/skills/pyh-product-critic/SKILL.md').read_text(encoding='utf-8')
+    for text in (prompt_text, skill_text):
+        assert 'keyframes_720p' in text
+        assert 'clip_sheets' in text
+        assert 'video-qa.json' in text
+        assert 'subtitles.vi.srt' in text
+        assert 'profiles/pronunciation.vi.yaml' in text
+        assert 'am_thanh_phu_de' in text
+        assert 'decisions' in text
+        assert 'checked' in text

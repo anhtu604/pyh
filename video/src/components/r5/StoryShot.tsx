@@ -16,6 +16,7 @@ import {
   type R5LayoutInput,
   type R5RevisionAsset,
 } from './ScaleChain';
+import {isValidRelativeAssetPath} from './TakeawayCard';
 
 export type StoryShotMascot = {
   assetPath: string;
@@ -26,10 +27,15 @@ export type StoryShotBrandAsset = {
   assetPath: string;
 };
 
+export type StoryShotSceneVisual = {
+  assetPath: string;
+};
+
 export type StoryShotProps = {
   shot: ResolvedR5Shot;
   layout: R5LayoutInput;
   assets: readonly R5RevisionAsset[];
+  sceneVisual?: StoryShotSceneVisual | null;
   mascot?: StoryShotMascot | null;
   brandAsset?: StoryShotBrandAsset | null;
   frame?: number;
@@ -50,6 +56,7 @@ export type StoryShotCreditBox = {
 
 export type StoryShotGeometry = {
   mode: 'asset' | 'mascot';
+  isSceneVisual: boolean;
   resolvedAssetPath: string | null;
   resolvedAsset: R5RevisionAsset | null;
   stageBox: Box;
@@ -89,7 +96,10 @@ const matchLicensedAsset = (
 };
 
 export const computeStoryShotGeometry = (
-  props: Pick<StoryShotProps, 'shot' | 'layout' | 'assets' | 'mascot' | 'brandAsset' | 'frame'>,
+  props: Pick<
+    StoryShotProps,
+    'shot' | 'layout' | 'assets' | 'sceneVisual' | 'mascot' | 'brandAsset' | 'frame'
+  >,
 ): StoryShotGeometry => {
   const layout = resolveR5Layout(props.layout);
   const portrait = isPortraitLayout(layout);
@@ -100,15 +110,21 @@ export const computeStoryShotGeometry = (
   const opacity = Number((0.92 + 0.08 * r5EaseOut(localFrame / 10)).toFixed(3));
 
   const resolvedAsset = matchLicensedAsset(props.shot, props.assets);
-  const hasMascot = Boolean(props.mascot?.assetPath);
-  if (!resolvedAsset && !hasMascot) {
+  const validSceneVisual =
+    !resolvedAsset && props.sceneVisual && isValidRelativeAssetPath(props.sceneVisual.assetPath)
+      ? props.sceneVisual
+      : null;
+  const hasMascot = Boolean(props.mascot && isValidRelativeAssetPath(props.mascot.assetPath));
+  if (!resolvedAsset && !validSceneVisual && !hasMascot) {
     throw new Error(
       `StoryShot (${props.shot.id}) requires at least one licensed asset or a scene mascot`,
     );
   }
 
-  const mode: 'asset' | 'mascot' = resolvedAsset ? 'asset' : 'mascot';
-  const hasBrand = Boolean(props.brandAsset?.assetPath?.trim());
+  const mainVisualPath = resolvedAsset?.path ?? validSceneVisual?.assetPath ?? null;
+  const isSceneVisual = Boolean(validSceneVisual && !resolvedAsset);
+  const mode: 'asset' | 'mascot' = mainVisualPath ? 'asset' : 'mascot';
+  const hasBrand = Boolean(props.brandAsset && isValidRelativeAssetPath(props.brandAsset.assetPath));
   const portraitBottom = r5PortraitContentBottom(layout);
 
   const stageBox: Box = portrait
@@ -166,6 +182,15 @@ export const computeStoryShotGeometry = (
             (portrait ? portraitBottom : stageBox.top + stageBox.height) - mascotHeight - 16,
           )
         : Math.round(stageBox.top + (stageBox.height - mascotHeight) / 2),
+      width: mascotWidth,
+      height: mascotHeight,
+    };
+  } else if (hasMascot) {
+    const mascotHeight = portrait ? 200 : 240;
+    const mascotWidth = Math.round(mascotHeight * 0.78);
+    mascotBox = {
+      left: stageBox.left + stageBox.width - mascotWidth - (portrait ? 16 : 24),
+      top: stageBox.top + stageBox.height - mascotHeight - 16,
       width: mascotWidth,
       height: mascotHeight,
     };
@@ -233,7 +258,8 @@ export const computeStoryShotGeometry = (
 
   return {
     mode,
-    resolvedAssetPath: resolvedAsset?.path ?? null,
+    isSceneVisual,
+    resolvedAssetPath: mainVisualPath,
     resolvedAsset,
     stageBox,
     mascotBox,
@@ -246,13 +272,14 @@ export const computeStoryShotGeometry = (
 
 /**
  * Pure storytelling R5 shot (narration + visual, no slide text/data).
- * Priority: licensed asset in shot.asset_paths (slow push-in/pan) -> scene mascot (gentle breath/tilt).
- * Never renders an empty frame; fails closed if neither asset nor mascot is available.
+ * Priority: licensed asset in shot.asset_paths (slow push-in/pan) -> declared scene visual (slow push-in/pan, with optional mascot corner badge) -> scene mascot (gentle breath/tilt).
+ * Never renders an empty frame; fails closed if none of licensed asset, scene visual, or mascot is available.
  */
 export const StoryShot: React.FC<StoryShotProps> = ({
   shot,
   layout: layoutInput,
   assets,
+  sceneVisual = null,
   mascot = null,
   brandAsset = null,
   frame,
@@ -266,12 +293,14 @@ export const StoryShot: React.FC<StoryShotProps> = ({
     shot,
     layout,
     assets,
+    sceneVisual,
     mascot,
     brandAsset,
     frame: effectiveFrame,
   });
 
   const haloSize = portrait ? 680 : 760;
+  const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
 
   return (
     <AbsoluteFill
@@ -279,10 +308,11 @@ export const StoryShot: React.FC<StoryShotProps> = ({
       data-shot-id={shot.id}
       data-layout={portrait ? '9:16' : '16:9'}
       data-story-mode={geom.mode}
+      data-story-scene-visual={geom.isSceneVisual ? 'true' : undefined}
       data-asset-path={geom.resolvedAssetPath ?? ''}
       data-asset-author={geom.resolvedAsset?.author ?? ''}
       data-asset-license={geom.resolvedAsset?.license ?? ''}
-      data-mascot-pose={geom.mode === 'mascot' ? mascot?.pose ?? '' : ''}
+      data-mascot-pose={geom.mascotBox ? mascot?.pose ?? '' : ''}
       style={{
         backgroundColor: R5_PALETTE.bg,
         backgroundImage:
@@ -316,6 +346,34 @@ export const StoryShot: React.FC<StoryShotProps> = ({
               objectFit: 'contain',
               transform: `translate(${geom.motion.tx.toFixed(2)}px, ${geom.motion.ty.toFixed(2)}px) scale(${geom.motion.scale.toFixed(4)})`,
               transformOrigin: '50% 50%',
+            }}
+          />
+        </div>
+      ) : null}
+
+      {geom.mode === 'asset' && mascot && geom.mascotBox ? (
+        <div
+          data-story-mascot="true"
+          data-story-mascot-badge="true"
+          data-mascot-pose={mascot.pose}
+          style={{
+            position: 'absolute',
+            left: geom.mascotBox.left,
+            top: geom.mascotBox.top,
+            width: geom.mascotBox.width,
+            height: geom.mascotBox.height,
+            opacity: geom.motion.opacity,
+            transform: `translateY(${(Math.sin(localFrame * 0.08) * 3).toFixed(2)}px)`,
+            filter: 'drop-shadow(0 8px 18px rgba(18, 48, 74, 0.22))',
+          }}
+        >
+          <Img
+            src={staticFile(mascot.assetPath)}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              objectPosition: 'bottom center',
             }}
           />
         </div>

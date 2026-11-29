@@ -494,4 +494,87 @@ describe('R5ShotScene registry routing and caption policy', () => {
       /S43-NO-MASCOT\/SH-S43-OUTRO.*StoryShot requires/i,
     );
   });
+
+  it('routes TakeawayCard S01 with mascot and whiteboard stageVisual from scene.visual_assets at frame 0', () => {
+    const hookShot = makeShotForComponent('TakeawayCard', {
+      id: 'SH-S01-HOOK',
+      asset_paths: [],
+      start_frame: 0,
+      end_frame: 180,
+      text_windows: [
+        {
+          kind: 'question',
+          text: 'Nuốt cơm khi hóc xương có an toàn?',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 180,
+        },
+      ],
+    });
+    const scene = makeScene([hookShot], {
+      id: 'S01',
+      visual_assets: [
+        {path: 'assets/illustrations/dining-table-rice.png', role: 'whiteboard'},
+        {path: 'assets/brand/caution.png', role: 'mascot', pose: 'caution'},
+      ],
+    });
+
+    const html = renderScene(scene, LAYOUTS.youtube_long, 0);
+    expect(html).toContain('data-r5-component="TakeawayCard"');
+    expect(html).toContain('data-takeaway-stage-visual="true"');
+    expect(html).toContain('static://assets/illustrations/dining-table-rice.png');
+    expect(html).toContain('data-takeaway-mascot="true"');
+    expect(html).toContain('static://assets/brand/caution.png');
+    expect(html).not.toContain('opacity:0.01');
+    const opacities = [...html.matchAll(/opacity:([0-9.]+)/g)].map((m) => Number(m[1]));
+    expect(opacities.length).toBeGreaterThanOrEqual(3);
+    for (const op of opacities) {
+      expect(op).toBeGreaterThanOrEqual(0.9);
+    }
+  });
+
+  it('routes StoryShot with scene.visual_assets whiteboard/illustration when shot.asset_paths is empty and fails closed when absent', () => {
+    const storyShot = makeShotForComponent('StoryShot', {
+      id: 'SH-S02-STORY',
+      asset_paths: [],
+      actions: [],
+      text_windows: [],
+    });
+
+    const whiteboardOnlyScene = makeScene([storyShot], {
+      id: 'S02',
+      visual_assets: [{path: 'assets/illustrations/dining-table-rice.png', role: 'whiteboard'}],
+    });
+    const whiteboardHtml = renderScene(whiteboardOnlyScene, LAYOUTS.youtube_long, 30);
+    expect(whiteboardHtml).toContain('data-r5-component="StoryShot"');
+    expect(whiteboardHtml).toContain('data-story-mode="asset"');
+    expect(whiteboardHtml).toContain('data-story-scene-visual="true"');
+    expect(whiteboardHtml).toContain('static://assets/illustrations/dining-table-rice.png');
+
+    const illustrationWithMascotScene = makeScene([storyShot], {
+      id: 'S03',
+      visual_assets: [
+        {
+          path: 'assets/illustrations/dining-table-rice.png',
+          role: 'illustration' as unknown as 'whiteboard',
+        },
+        {path: 'assets/brand/caution.png', role: 'mascot', pose: 'caution'},
+      ],
+    });
+    const illustrationHtml = renderScene(illustrationWithMascotScene, LAYOUTS.youtube_long, 30);
+    expect(illustrationHtml).toContain('data-story-mode="asset"');
+    expect(illustrationHtml).toContain('data-story-scene-visual="true"');
+    expect(illustrationHtml).toContain('static://assets/illustrations/dining-table-rice.png');
+    expect(illustrationHtml).toContain('data-story-mascot="true"');
+    expect(illustrationHtml).toContain('static://assets/brand/caution.png');
+
+    const emptyVisualScene = makeScene([storyShot], {
+      id: 'S04-EMPTY',
+      visual_assets: [],
+    });
+    expect(() => renderScene(emptyVisualScene, LAYOUTS.youtube_long, 30)).toThrow(
+      /S04-EMPTY\/SH-S02-STORY.*StoryShot requires/i,
+    );
+  });
 });

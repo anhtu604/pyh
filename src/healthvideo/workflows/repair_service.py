@@ -1683,6 +1683,18 @@ def _diagnose_editorial_stop(
     write_yaml_atomic(record_path, record)
 
 
+def _escalation_matches_failure(
+    existing: dict,
+    failure: incidents.Incident,
+    signature: str,
+) -> bool:
+    return existing.get('incident_key') == failure.key() or (
+        not existing.get('incident_key')
+        and existing.get('signature') == signature
+        and existing.get('revision') in {None, failure.revision}
+    )
+
+
 def _escalate_to_supervisor(
     root: Path,
     slug: str,
@@ -1716,6 +1728,11 @@ def _escalate_to_supervisor(
         failure = replace(failure, klass='doctor_decision')
     else:
         failure = replace(failure, klass='code_defect')
+    if existing is not None:
+        if str(existing.get('kind') or '') != 'escalation':
+            return None
+        if _escalation_matches_failure(existing, failure, signature):
+            return existing
     missing = _missing_dependencies(layout, detail, failure.station)
     prior = next((row for row in reversed(doctor_questions.history(root, slug))
                   if row.get('status') == 'answered' and row.get('kind') == 'escalation'
@@ -1733,12 +1750,6 @@ def _escalate_to_supervisor(
         return None
     fp = 'escalation:' + failure.key()
     if existing is not None:
-        if str(existing.get('kind') or '') != 'escalation':
-            return None
-        if existing.get('incident_key') == failure.key() or (
-                not existing.get('incident_key') and existing.get('signature') == signature
-                and existing.get('revision') in {None, failure.revision}):
-            return existing
         doctor_questions.supersede(root, slug, reason='Cập nhật chẩn đoán mới cho sự cố.')
 
     summary = ' '.join(cause.split())[:220] or 'Sự cố cần quyết định của bác sĩ.'
@@ -1881,6 +1892,12 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         return 'retry_requested'
     # Each retry gets a new log path. It is evidence, not a new failure.
     reason = _normalize_incident_reason(detail)
+    signature = playbook.incident_signature('repair', detail)
+    existing_question = doctor_questions.open_question(root, slug)
+    if existing_question is not None and (
+            str(existing_question.get('kind') or '') != 'escalation'
+            or _escalation_matches_failure(existing_question, failure, signature)):
+        return 'needs_attention'
     product_plan = _product_review_presentation_plan(layout, reason)
     if product_plan is None and (
             'Review budget exhausted:' in detail or script_review.CYCLE_LIMIT_REASON in detail

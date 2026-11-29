@@ -498,3 +498,115 @@ def test_review_frames_batches_select_filters_to_at_most_50_frames(tmp_path):
     assert captured_terms, "expected FFmpeg batch calls"
     assert all(1 <= count <= frames.FFMPEG_SELECT_BATCH_SIZE <= 50 for count in captured_terms)
     assert max(len(captured_terms), 1) >= 2
+
+
+def test_sample_keyframes_covers_hook_body_and_outro():
+    data = RenderInput(
+        title="Synthetic 120s",
+        audio_file="audio/test.wav",
+        scenes=tuple(
+            scene(i + 1, i * 150, 150, visual="whiteboard" if i % 2 else "anatomy_animation")
+            for i in range(24)
+        ),
+    )
+    samples = frames.sample_keyframes(data)
+    assert len(samples) == 6
+    assert samples[0].frame == 15  # hook ~0.5s at 30fps
+    assert samples[0].tag == "hook"
+    assert [s.tag for s in samples[1:5]] == ["body", "body", "body", "body"]
+    assert samples[-1].frame == 3569  # 1s before end (frame 3599 - 30)
+    assert samples[-1].tag == "outro"
+    assert [s.frame for s in samples] == sorted(s.frame for s in samples)
+    assert len({s.frame for s in samples}) == 6
+
+    short_data = RenderInput(
+        title="Short 1s",
+        audio_file="audio/test.wav",
+        scenes=(scene(1, 0, 30),),
+    )
+    short_samples = frames.sample_keyframes(short_data)
+    assert len(short_samples) == 6
+    assert 0 <= short_samples[0].frame <= short_samples[-1].frame <= 29
+
+
+def test_review_frames_extracts_6_keyframes_720p_and_records_index_schema(tmp_path):
+    project, _, _ = setup_project(tmp_path, video=True)
+    calls = []
+
+    def hd_runner(argv):
+        calls.append(argv)
+        if argv[0] == "ffmpeg":
+            selection = Path(argv[argv.index("-filter_script:v") + 1]).read_text(
+                encoding="ascii"
+            )
+            for idx, _ in enumerate(re.findall(r"eq\(n\\,\d+\)", selection)):
+                Image.new("RGB", (1920, 1080), "navy").save(argv[-1] % idx)
+        return 0
+
+    output = frames.review_frames(project, runner=hd_runner)
+    index = json.loads((output / "index.json").read_text(encoding="utf-8"))
+
+    # Backward-compatible fields remain intact.
+    assert [e["frame"] for e in index["frames"]] == [9, 99]
+    assert index["hook_transitions_index"] == "hook-transitions/index.json"
+    assert index["hook_transition_sheets"]
+    assert index["clip_sheets"] == []
+
+    # 6 full-resolution 720p keyframes recorded in index.json and written to disk.
+    keyframes = index["keyframes_720p"]
+    assert len(keyframes) == 6
+    assert [k["path"] for k in keyframes] == [
+        f"keyframes-720p/keyframe-{i:02d}.png" for i in range(1, 7)
+    ]
+    assert keyframes[0]["time_s"] == 0.5
+    assert keyframes[-1]["time_s"] > keyframes[0]["time_s"]
+    assert [k["time_s"] for k in keyframes] == sorted(k["time_s"] for k in keyframes)
+    for entry in keyframes:
+        kf_path = output / entry["path"]
+        assert kf_path.is_file()
+        with Image.open(kf_path) as image:
+            assert image.size == (1280, 720)
+
+
+def test_review_frames_generates_9_16_clip_sheets_when_clips_exist(tmp_path):
+    project, renders, _ = setup_project(tmp_path, video=True)
+    clips_dir = renders / "clips"
+    clips_dir.mkdir(parents=True, exist_ok=True)
+
+    clip1_data = RenderInput(
+        title="Clip 01",
+        width=1080,
+        height=1920,
+        audio_file="audio/clips/CL01.wav",
+        scenes=tuple(
+            scene(i + 1, i * 150, 150, visual="whiteboard" if i % 2 else "anatomy_animation")
+            for i in range(12)
+        ),
+    )
+    (clips_dir / "CL01.render-input.json").write_text(
+        clip1_data.model_dump_json(), encoding="utf-8"
+    )
+    (clips_dir / "CL01.mp4").write_bytes(b"fake-clip-1")
+    # CL02 without render-input.json verifies fallback vertical sheet extraction.
+    (clips_dir / "CL02.mp4").write_bytes(b"fake-clip-2")
+
+    calls = []
+    output = frames.review_frames(project, runner=fake_runner(calls))
+    index = json.loads((output / "index.json").read_text(encoding="utf-8"))
+
+    assert index["clip_sheets"] == [
+        {"clip_id": "CL01", "path": "clips/CL01.png"},
+        {"clip_id": "CL02", "path": "clips/CL02.png"},
+    ]
+    for entry in index["clip_sheets"]:
+        sheet_path = output / entry["path"]
+        assert sheet_path.is_file()
+        with Image.open(sheet_path) as sheet:
+            assert sheet.size == (360 * 3, 640 * 2)
+
+    # Removing CL02.mp4 and re-running removes stale clip sheet.
+    (clips_dir / "CL02.mp4").unlink()
+    output = frames.review_frames(project, runner=fake_runner([]))
+    refreshed = json.loads((output / "index.json").read_text(encoding="utf-8"))
+    assert refreshed["clip_sheets"] == [{"clip_id": "CL01", "path": "clips/CL01.png"}]
+    assert not (output / "clips/CL02.png").exists()

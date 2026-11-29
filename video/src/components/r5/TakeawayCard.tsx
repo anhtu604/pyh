@@ -19,10 +19,24 @@ export {R5_MAX_TAKEAWAY_WORDS};
 
 export const R5_MAX_MASCOT_AREA_RATIO = 0.25;
 
+const SAFE_RELATIVE_ASSET_PATH =
+  /^(?!\.?\/?$)(?![A-Za-z]:)(?!\/)(?!.*\\)(?!.*(?:^|\/)\.\.(?:\/|$))[^\s:]+$/;
+
+export const isValidRelativeAssetPath = (path: string | null | undefined): path is string =>
+  typeof path === 'string' &&
+  path.length > 0 &&
+  path === path.trim() &&
+  SAFE_RELATIVE_ASSET_PATH.test(path);
+
 export type TakeawayMascotConfig = {
   assetPath: string;
   pose: MascotPose;
   side?: 'left' | 'right';
+};
+
+export type TakeawayStageVisual = {
+  assetPath: string;
+  alt?: string;
 };
 
 export type TakeawayCardProps = {
@@ -34,6 +48,7 @@ export type TakeawayCardProps = {
   tag?: string;
   accent?: string;
   mascot?: TakeawayMascotConfig | null;
+  stageVisual?: TakeawayStageVisual | null;
   /** Optional close-up anatomy region that neither the takeaway card nor the mascot may overlap. */
   anatomyExclusionBox?: Box | null;
   frame?: number;
@@ -42,6 +57,7 @@ export type TakeawayCardProps = {
 export type TakeawayGeometry = {
   cardBox: Box;
   placement: 'bottom' | 'top';
+  stageVisualBox: Box | null;
   mascotBox: Box | null;
   mascotAreaRatio: number;
   wordCount: number;
@@ -59,41 +75,64 @@ export const computeTakeawayGeometry = (
   hasMascot: boolean,
   anatomyExclusionBox?: Box | null,
   mascotSide: 'left' | 'right' = 'right',
+  hasStageVisual = false,
 ): TakeawayGeometry => {
   const layout = resolveR5Layout(layoutInput);
   const portrait = isPortraitLayout(layout);
   const frameArea = layout.frame.width * layout.frame.height;
   const wordCount = countTakeawayWords(text);
-
-  const cardWidth = portrait ? layout.frame.width - 96 : 1120;
-  const cardHeight = portrait ? 104 : 96;
-  const cardLeft = Math.round((layout.frame.width - cardWidth) / 2);
+  const isStandalone = !hasStageVisual && !anatomyExclusionBox;
 
   const portraitBottom = r5PortraitContentBottom(layout);
-  const bottomTop = portrait ? portraitBottom - cardHeight - 16 : layout.frame.height - cardHeight - 44;
   const topTop = portrait ? 168 : 36;
 
-  let cardBox: Box = {left: cardLeft, top: bottomTop, width: cardWidth, height: cardHeight};
-  let placement: 'bottom' | 'top' = 'bottom';
+  let cardBox: Box;
+  let placement: 'bottom' | 'top';
 
-  if (anatomyExclusionBox && boxesIntersect(cardBox, anatomyExclusionBox)) {
-    const topCandidate: Box = {left: cardLeft, top: topTop, width: cardWidth, height: cardHeight};
-    if (!boxesIntersect(topCandidate, anatomyExclusionBox)) {
-      cardBox = topCandidate;
-      placement = 'top';
+  if (isStandalone) {
+    const cardWidth = portrait ? layout.frame.width - 96 : 1200;
+    const cardHeight = portrait ? 148 : 160;
+    const cardLeft = Math.round((layout.frame.width - cardWidth) / 2);
+    const cardTop = portrait
+      ? Math.round(topTop + Math.max(0, portraitBottom - topTop - cardHeight) * 0.34)
+      : Math.round(layout.frame.height * 0.36);
+    cardBox = {left: cardLeft, top: cardTop, width: cardWidth, height: cardHeight};
+    placement = 'top';
+  } else {
+    const cardWidth = portrait ? layout.frame.width - 96 : 1120;
+    const cardHeight = portrait ? 104 : 96;
+    const cardLeft = Math.round((layout.frame.width - cardWidth) / 2);
+    const bottomTop = portrait
+      ? portraitBottom - cardHeight - 16
+      : layout.frame.height - cardHeight - 44;
+
+    cardBox = {left: cardLeft, top: bottomTop, width: cardWidth, height: cardHeight};
+    placement = 'bottom';
+
+    if (anatomyExclusionBox && boxesIntersect(cardBox, anatomyExclusionBox)) {
+      const topCandidate: Box = {left: cardLeft, top: topTop, width: cardWidth, height: cardHeight};
+      if (!boxesIntersect(topCandidate, anatomyExclusionBox)) {
+        cardBox = topCandidate;
+        placement = 'top';
+      }
     }
   }
 
   let mascotBox: Box | null = null;
   if (hasMascot) {
-    const mascotHeight = portrait ? 220 : 280;
+    const mascotHeight = portrait ? 220 : isStandalone ? 320 : 280;
     const mascotWidth = Math.round(mascotHeight * 0.72);
     const mascotTop = portrait
-      ? Math.max(topTop, cardBox.top - mascotHeight - SAFE_GAP)
-      : layout.frame.height - mascotHeight - 24;
+      ? isStandalone && cardBox.top + cardBox.height + SAFE_GAP + mascotHeight <= portraitBottom
+        ? cardBox.top + cardBox.height + SAFE_GAP
+        : Math.max(topTop, cardBox.top - mascotHeight - SAFE_GAP)
+      : isStandalone
+        ? Math.round(cardBox.top + (cardBox.height - mascotHeight) / 2)
+        : layout.frame.height - mascotHeight - 24;
 
+    const sideMargin = !portrait && isStandalone ? 48 : 36;
     const makeSideBox = (side: 'left' | 'right'): Box => ({
-      left: side === 'right' ? layout.frame.width - mascotWidth - 36 : 36,
+      left: side === 'right' ? layout.frame.width - mascotWidth - sideMargin : sideMargin,
       top: mascotTop,
       width: mascotWidth,
       height: mascotHeight,
@@ -116,11 +155,60 @@ export const computeTakeawayGeometry = (
     }
   }
 
+  let stageVisualBox: Box | null = null;
+  if (hasStageVisual) {
+    if (portrait) {
+      const stageLeft = 48;
+      const stageWidth = layout.frame.width - 96;
+      const candidate: Box =
+        placement === 'bottom'
+          ? {
+              left: stageLeft,
+              top: topTop,
+              width: stageWidth,
+              height: Math.max(280, (mascotBox ? mascotBox.top - 20 : cardBox.top - 24) - topTop),
+            }
+          : {
+              left: stageLeft,
+              top: cardBox.top + cardBox.height + 24,
+              width: stageWidth,
+              height: Math.max(280, portraitBottom - (cardBox.top + cardBox.height + 24) - 20),
+            };
+      if (
+        candidate.top + candidate.height <= portraitBottom &&
+        (!anatomyExclusionBox || !boxesIntersect(candidate, anatomyExclusionBox))
+      ) {
+        stageVisualBox = candidate;
+      }
+    } else {
+      const stageWidth = 1440;
+      const stageLeft = Math.round((layout.frame.width - stageWidth) / 2);
+      const candidate: Box =
+        placement === 'bottom'
+          ? {
+              left: stageLeft,
+              top: 52,
+              width: stageWidth,
+              height: Math.max(360, cardBox.top - 52 - 32),
+            }
+          : {
+              left: stageLeft,
+              top: cardBox.top + cardBox.height + 28,
+              width: stageWidth,
+              height: Math.max(320, layout.frame.height - (cardBox.top + cardBox.height + 28) - 48),
+            };
+      if (!anatomyExclusionBox || !boxesIntersect(candidate, anatomyExclusionBox)) {
+        stageVisualBox = candidate;
+      }
+    }
+  }
+
   const mascotAreaRatio = mascotBox ? (mascotBox.width * mascotBox.height) / frameArea : 0;
 
   return {
     cardBox,
     placement,
+    stageVisualBox,
     mascotBox,
     mascotAreaRatio,
     wordCount,
@@ -128,18 +216,18 @@ export const computeTakeawayGeometry = (
 };
 
 /**
- * Concise takeaway card (<= R5_MAX_TAKEAWAY_WORDS) with optional pinned mascot (<= 25% frame area).
+ * Concise takeaway card (<= R5_MAX_TAKEAWAY_WORDS) with optional stage visual and pinned mascot (<= 25% frame area).
  * Automatically avoids overlapping close-up anatomy and 9:16 portrait subtitle zones.
  */
 export const TakeawayCard: React.FC<TakeawayCardProps> = ({
   shot,
   layout: layoutInput,
-  assets,
   text,
   claimIds,
   tag,
   accent = R5_PALETTE.yellow,
   mascot = null,
+  stageVisual = null,
   anatomyExclusionBox = null,
   frame,
 }) => {
@@ -158,22 +246,26 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
     );
   }
 
-  const allowedAssetPaths = new Set([...assets.map((a) => a.path), ...shot.asset_paths]);
-  const hasValidMascot = Boolean(mascot && allowedAssetPaths.has(mascot.assetPath));
+  const hasValidMascot = Boolean(mascot && isValidRelativeAssetPath(mascot.assetPath));
+  const hasValidStageVisual = Boolean(stageVisual && isValidRelativeAssetPath(stageVisual.assetPath));
+  const isStandalone = !hasValidStageVisual && !anatomyExclusionBox;
   const geom = computeTakeawayGeometry(
     layout,
     text,
     hasValidMascot,
     anatomyExclusionBox,
     mascot?.side ?? 'right',
+    hasValidStageVisual,
   );
 
   const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
+  const shotDuration = Math.max(1, shot.end_frame - shot.start_frame);
   const enterProgress = r5EaseOut(localFrame / 12);
   const opacity = Number((0.95 + 0.05 * enterProgress).toFixed(3));
   const scale = 0.98 + 0.02 * enterProgress;
   const shiftY = (1 - enterProgress) * (geom.placement === 'bottom' ? 12 : -12);
   const bob = Math.sin(localFrame * 0.14) * 3;
+  const stageVisualScale = 1 + 0.03 * Math.min(1, localFrame / shotDuration);
 
   return (
     <div
@@ -186,6 +278,39 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
       data-mascot-area-ratio={geom.mascotAreaRatio.toFixed(4)}
       style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}
     >
+      {hasValidStageVisual && stageVisual && geom.stageVisualBox ? (
+        <div
+          data-takeaway-stage-visual="true"
+          data-stage-visual-path={stageVisual.assetPath}
+          style={{
+            position: 'absolute',
+            left: geom.stageVisualBox.left,
+            top: geom.stageVisualBox.top,
+            width: geom.stageVisualBox.width,
+            height: geom.stageVisualBox.height,
+            borderRadius: 24,
+            overflow: 'hidden',
+            backgroundColor: R5_PALETTE.surface,
+            border: '2px solid rgba(18, 48, 74, 0.1)',
+            boxShadow: '0 14px 36px rgba(18, 48, 74, 0.12)',
+            opacity,
+            boxSizing: 'border-box',
+          }}
+        >
+          <Img
+            src={staticFile(stageVisual.assetPath)}
+            alt={stageVisual.alt ?? ''}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              transform: `scale(${stageVisualScale.toFixed(4)})`,
+              transformOrigin: '50% 50%',
+            }}
+          />
+        </div>
+      ) : null}
+
       <div
         data-takeaway-box="true"
         style={{
@@ -202,10 +327,16 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
           color: R5_PALETTE.bg,
           border: `4px solid ${accent}`,
           borderRadius: 20,
-          padding: portrait ? '14px 24px' : '16px 34px',
+          padding: isStandalone
+            ? portrait
+              ? '22px 28px'
+              : '26px 42px'
+            : portrait
+              ? '14px 24px'
+              : '16px 34px',
           boxShadow: '0 10px 26px rgba(18, 48, 74, 0.22)',
           fontFamily: FONT_FAMILY,
-          fontSize: portrait ? 34 : 38,
+          fontSize: isStandalone ? (portrait ? 38 : 44) : portrait ? 34 : 38,
           fontWeight: 800,
           lineHeight: 1.2,
           opacity,
@@ -241,7 +372,7 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
         <span>{text}</span>
       </div>
 
-      {mascot && geom.mascotBox ? (
+      {hasValidMascot && mascot && geom.mascotBox ? (
         <div
           data-takeaway-mascot="true"
           data-mascot-pose={mascot.pose}

@@ -2,13 +2,15 @@
 
 import json
 import logging
+import math
 import os
 import re
 import subprocess
+import tempfile
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -43,6 +45,9 @@ DEFAULT_REST = timedelta(hours=5)
 # Prompts longer than this reach argv-only CLIs (agy) through a file.
 MAX_ARGV_PROMPT = 8000
 AGENT_TIMEOUT = 15 * 60
+DEFAULT_IDLE_TIMEOUT = 300.0
+IDLE_TIMEOUT_ENV = "PYH_AGENT_IDLE_TIMEOUT_S"
+_SUBPROCESS_RUN = subprocess.run
 STEP_TIMEOUTS = {
     'chat': 120, 'chat_deep': 300, 'posts': 600, 'feedback_inbox': 300,
     'coordinator': 120, 'coordinator_senior': 300,
@@ -305,6 +310,148 @@ def _remove_job_marker(path: Path) -> bool:
     return False
 
 
+class _IdleTimeoutExpired(subprocess.TimeoutExpired):
+    """Raised when a CLI subprocess emits no new output within the idle window."""
+
+    def __init__(self, cmd: Sequence[str], idle_timeout: float, output: str = "") -> None:
+        super().__init__(cmd, idle_timeout, output=output)
+        self.idle_timeout = idle_timeout
+
+
+def _format_seconds(seconds: float) -> str:
+    if float(seconds).is_integer():
+        return str(int(seconds))
+    return f"{seconds:.2f}".rstrip("0").rstrip(".")
+
+
+def _resolve_idle_timeout(idle_timeout: float | None, timeout: float) -> float | None:
+    if idle_timeout is None:
+        raw = os.environ.get(IDLE_TIMEOUT_ENV, "").strip()
+        if raw:
+            try:
+                resolved = float(raw)
+            except ValueError:
+                resolved = DEFAULT_IDLE_TIMEOUT
+        else:
+            resolved = DEFAULT_IDLE_TIMEOUT
+    else:
+        resolved = float(idle_timeout)
+    if not math.isfinite(resolved) or resolved <= 0 or resolved >= timeout:
+        return None
+    return resolved
+
+
+def _run_with_idle_timeout(
+    argv: list[str],
+    *,
+    log_path: Path,
+    timeout: float,
+    idle_timeout: float,
+    on_spawn: Callable[[int, str | None], None] | None = None,
+    cwd: Path,
+    stdin_input: str | None,
+    env: dict[str, str],
+) -> subprocess.CompletedProcess[str]:
+    """Run a real CLI subprocess while monitoring its log file for silent hangs."""
+    if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be positive and finite")
+    poll_interval = min(0.05, idle_timeout / 10.0) if idle_timeout < 5.0 else 0.5
+    popen_kwargs: dict[str, Any] = (
+        {"creationflags": subprocess.CREATE_NO_WINDOW}
+        if os.name == "nt"
+        else {"start_new_session": True}
+    )
+    child: subprocess.Popen[bytes] | None = None
+    child_pid: int | None = None
+    child_token: str | None = None
+
+    def kill_tree() -> None:
+        if child is None or child.poll() is not None:
+            return
+        if child_pid is not None and (child_token is None or is_same_process(child_pid, child_token)):
+            terminate_process_tree(child_pid)
+        if child.poll() is None:
+            child.kill()
+        try:
+            child.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+
+    timed_out_reason: str | None = None
+    with ExitStack() as stack:
+        stdin_handle = None
+        if stdin_input is not None:
+            stdin_file = stack.enter_context(tempfile.TemporaryFile())
+            stdin_file.write(stdin_input.encode("utf-8"))
+            stdin_file.flush()
+            stdin_file.seek(0)
+            stdin_handle = stdin_file
+        log_stream = stack.enter_context(log_path.open("wb"))
+        try:
+            child = subprocess.Popen(
+                argv,
+                cwd=cwd,
+                stdin=stdin_handle,
+                stdout=log_stream,
+                stderr=subprocess.STDOUT,
+                env=env,
+                shell=False,
+                **popen_kwargs,
+            )
+            child_pid = child.pid
+            child_token = process_token(child_pid) if child_pid else None
+            if on_spawn is not None and child_pid:
+                on_spawn(child_pid, child_token)
+            started = time.monotonic()
+            wall_deadline = started + timeout
+            last_activity = started
+            initial_stat = os.fstat(log_stream.fileno())
+            last_sig = (initial_stat.st_size, initial_stat.st_mtime_ns)
+            while True:
+                now_mono = time.monotonic()
+                st = os.fstat(log_stream.fileno())
+                sig = (st.st_size, st.st_mtime_ns)
+                if sig != last_sig:
+                    last_sig = sig
+                    last_activity = now_mono
+                if child.poll() is not None:
+                    break
+                if now_mono >= wall_deadline:
+                    timed_out_reason = "wall"
+                    kill_tree()
+                    break
+                if now_mono - last_activity >= idle_timeout:
+                    timed_out_reason = "idle"
+                    kill_tree()
+                    break
+                remaining_wall = wall_deadline - now_mono
+                remaining_idle = (last_activity + idle_timeout) - now_mono
+                wait_s = max(0.005, min(poll_interval, remaining_wall, remaining_idle))
+                try:
+                    child.wait(timeout=wait_s)
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
+        except BaseException:
+            kill_tree()
+            raise
+        finally:
+            if child is not None and child.poll() is None:
+                kill_tree()
+
+    partial = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
+    if timed_out_reason == "idle":
+        raise _IdleTimeoutExpired(argv, idle_timeout, output=partial)
+    if timed_out_reason == "wall":
+        raise subprocess.TimeoutExpired(argv, timeout, output=partial)
+    return subprocess.CompletedProcess(
+        argv,
+        child.returncode if child is not None and child.returncode is not None else 1,
+        stdout=partial,
+        stderr="",
+    )
+
+
 def invoke(
     agent: AgentCli,
     prompt: str,
@@ -313,6 +460,7 @@ def invoke(
     log_dir: Path,
     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
     timeout: float = AGENT_TIMEOUT,
+    idle_timeout: float | None = None,
     job_id: str | None = None,
     meta: dict | None = None,
 ) -> AgentResult:
@@ -369,24 +517,51 @@ def invoke(
             dash = argv.index('-')
             argv[dash:dash] = ['-c', 'model_providers.pyh_omniroute.base_url='
                               + json.dumps(config.base_url)]
-        completed = run_with_deadline(
-            prepare_subprocess_argv(argv),
-            timeout=timeout,
-            runner=runner,
-            on_spawn=on_spawn,
-            cwd=cwd,
-            input=stdin_input,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            env=env,
-        )
+        prepared_argv = prepare_subprocess_argv(argv)
+        effective_idle_timeout = _resolve_idle_timeout(idle_timeout, timeout)
+        if runner is _SUBPROCESS_RUN and effective_idle_timeout is not None:
+            completed = _run_with_idle_timeout(
+                prepared_argv,
+                log_path=log_path,
+                timeout=timeout,
+                idle_timeout=effective_idle_timeout,
+                on_spawn=on_spawn,
+                cwd=cwd,
+                stdin_input=stdin_input,
+                env=env,
+            )
+        else:
+            completed = run_with_deadline(
+                prepared_argv,
+                timeout=timeout,
+                runner=runner,
+                on_spawn=on_spawn,
+                cwd=cwd,
+                input=stdin_input,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+            )
     except Exception as exc:  # noqa: BLE001 -- persist unexpected tool failures; never catch Ctrl+C.
-        detail = timeout_diagnostic(exc) if isinstance(exc, subprocess.TimeoutExpired) else str(exc)
+        if isinstance(exc, _IdleTimeoutExpired):
+            idle_label = _format_seconds(exc.idle_timeout)
+            partial = (
+                exc.output.decode("utf-8", errors="replace")
+                if isinstance(exc.output, bytes)
+                else exc.output or ""
+            )
+            prefix = f"CLI không xuất dữ liệu mới trong {idle_label}s (treo im lặng)"
+            detail = f"{prefix}\n{partial}" if partial else prefix
+        elif isinstance(exc, subprocess.TimeoutExpired):
+            detail = timeout_diagnostic(exc)
+        else:
+            detail = str(exc)
         for secret in credentials.values():
             detail = detail.replace(secret, '[redacted]')
-        log_path.write_text(f"{type(exc).__name__}: {detail}\n", encoding="utf-8")
+        exc_name = "TimeoutExpired" if isinstance(exc, _IdleTimeoutExpired) else type(exc).__name__
+        log_path.write_text(f"{exc_name}: {detail}\n", encoding="utf-8")
         was_cancelled = cancel_file.is_file()
         _remove_job_marker(cancel_file)
         kind = ('cancelled' if was_cancelled
@@ -454,6 +629,7 @@ def invoke_with_failover(
     quota: QuotaBook | None = None,
     activity: Path | None = None,
     timeout: float | None = None,
+    idle_timeout: float | None = None,
     exclude_slots: Sequence[ModelSlot] = (),
     local_task: str | None = None,
     local_schema: Any = None,
@@ -554,6 +730,7 @@ def invoke_with_failover(
                 log_dir=log_dir,
                 runner=runner,
                 timeout=deadline,
+                idle_timeout=idle_timeout,
                 job_id=job_id,
                 meta={"role": role, "slug": slug, "step": step},
             )

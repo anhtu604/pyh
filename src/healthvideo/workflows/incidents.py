@@ -30,6 +30,7 @@ Action = Literal["run", "skip_no_change", "wait_dependency", "route_to_owner", "
 ReleaseReason = Literal["input_changed", "ticket_fixed", "doctor_decision", "new_evidence"]
 _TRANSIENT_BACKOFF = (120, 600, 1800)
 _MAX_TECHNICAL_ATTEMPTS = 2
+_IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
 
 
 @dataclass(frozen=True)
@@ -320,6 +321,7 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
     now = now or _now()
     with _journal(root, slug) as entries:
         entry = _entry(entries, incident)
+        previous = entry.get("decision") if isinstance(entry.get("decision"), dict) else None
         if missing_inputs:
             decision = Decision("wait_dependency", "Còn thiếu đầu vào bắt buộc.",
                                 missing=tuple(missing_inputs))
@@ -327,15 +329,30 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
             decision = _scope_decision(root, slug, incident, role, writable) or _policy(
                 incident, entry, entries, now
             )
-        entry["decision"] = {**asdict(decision), "missing": list(decision.missing),
-                             "retry_at": decision.retry_at.isoformat() if decision.retry_at else None}
-    path = root / ACTIVITY_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    line = json.dumps({"at": now.isoformat(), "slug": slug, "step": incident.station,
-                       "event": "incident_decision", "incident_key": incident.key(),
-                       "action": decision.action, "reason": decision.reason}, ensure_ascii=False)
-    with path.open("ab", buffering=0) as stream:
-        stream.write((line + os.linesep).encode("utf-8"))
+        attempts_count = len(entry["attempts"])
+        releases_count = len(entry["releases"])
+        duplicate_idle = (
+            decision.action in _IDLE_DECISION_ACTIONS
+            and previous is not None
+            and previous.get("action") == decision.action
+            and previous.get("attempts_count") == attempts_count
+            and previous.get("releases_count") == releases_count
+        )
+        entry["decision"] = {
+            **asdict(decision),
+            "missing": list(decision.missing),
+            "retry_at": decision.retry_at.isoformat() if decision.retry_at else None,
+            "attempts_count": attempts_count,
+            "releases_count": releases_count,
+        }
+    if not duplicate_idle:
+        path = root / ACTIVITY_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        line = json.dumps({"at": now.isoformat(), "slug": slug, "step": incident.station,
+                           "event": "incident_decision", "incident_key": incident.key(),
+                           "action": decision.action, "reason": decision.reason}, ensure_ascii=False)
+        with path.open("ab", buffering=0) as stream:
+            stream.write((line + os.linesep).encode("utf-8"))
     return decision
 
 
