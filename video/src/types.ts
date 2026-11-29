@@ -458,8 +458,12 @@ const BaseRenderInputSchema = z.object({
   }
   if (input.youtube_cta) {
     const frames = Math.max(0, ...input.scenes.map((s) => s.start_frame + s.duration_frames)) + 90;
-    if (input.format_profile !== 'vertical_clip' || frames < 1800 || frames > 5400) {
-      context.addIssue({code: 'custom', path: ['youtube_cta'], message: 'CTA clip duration must be 60-180 s'});
+    if (input.format_profile !== 'vertical_clip' || frames <= 90 || frames > 5400) {
+      context.addIssue({
+        code: 'custom',
+        path: ['youtube_cta'],
+        message: 'CTA clip duration must be at most 180 s with non-empty content',
+      });
     }
   }
   const size = FORMAT_SIZES[input.format_profile];
