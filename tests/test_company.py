@@ -144,10 +144,10 @@ def test_role_skills_follow_spec_table():
         'researcher': ['content-strategy', 'pyh-researcher'],
         'scout': ['content-strategy', 'pyh-scout'],
         'medical_expert': ['pyh-medical-expert'],
-        'writer': ['youtube-scriptwriting', 'short-form-video', 'pyh-writer'],
+        'writer': ['youtube-scriptwriting', 'pyh-script-humanizer', 'pyh-writer'],
         'storyboard_director': ['scripting-and-storyboarding', 'visual-style', 'pyh-storyboard-director'],
         'voice_director': ['pyh-voice-director'],
-        'script_critic': ['copy-editing', 'pyh-script-critic'],
+        'script_critic': ['copy-editing', 'pyh-script-humanizer', 'pyh-script-critic'],
         'art_director': ['pyh-art-director'],
         'editor': ['remotion-best-practices', 'motion-design', 'pyh-editor'],
         'product_critic': ['character-animation-qa', 'pyh-product-critic'],
@@ -200,9 +200,16 @@ def test_role_skill_block_lists_skill_paths():
     block = role_skill_block('writer')
     assert block.startswith('## Skill của vai: Biên kịch viral')
     assert '- .agents/skills/youtube-scriptwriting/SKILL.md' in block
-    assert '- .agents/skills/short-form-video/SKILL.md' in block
+    assert '- .agents/skills/pyh-script-humanizer/SKILL.md' in block
     assert '- .agents/skills/pyh-writer/SKILL.md' in block
     assert SKILL_RULE in block
+
+
+def test_pyh_script_humanizer_skill_exists_and_wires_writer_and_script_critic():
+    skill_path = REPO_ROOT / '.agents/skills/pyh-script-humanizer/SKILL.md'
+    assert skill_path.is_file()
+    for role_id in ('writer', 'script_critic'):
+        assert '- .agents/skills/pyh-script-humanizer/SKILL.md' in role_skill_block(role_id)
 
 
 def test_writer_and_critic_skills_reference_doctor_principles():
@@ -218,6 +225,7 @@ def test_skill_section_guides_cover_general_skills_and_scope_role_blocks():
         'copy-editing',
         'social',
         'youtube-scriptwriting',
+        'pyh-script-humanizer',
         'short-form-video',
         'scripting-and-storyboarding',
         'visual-style',
@@ -227,12 +235,14 @@ def test_skill_section_guides_cover_general_skills_and_scope_role_blocks():
     }
     assert expected_guided <= SKILL_SECTION_GUIDES.keys()
     assert 'Binge Loop' in role_skill_block('writer')
+    assert 'pyh-script-humanizer' in role_skill_block('writer')
     assert 'Buyer Stage' in role_skill_block('researcher')
     assert 'Studio' in role_skill_block('editor')
     assert 'npm run sfx' in role_skill_block('editor')
     assert 'Playwright' in role_skill_block('product_critic')
     assert 'Publishing' in role_skill_block('copywriter')
     assert 'Sweep 4' in role_skill_block('script_critic')
+    assert 'pyh-script-humanizer' in role_skill_block('script_critic')
 
 
 def test_r35_pyh_skills_alignment_and_writer_ownership():

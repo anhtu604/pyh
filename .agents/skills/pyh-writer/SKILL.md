@@ -60,18 +60,24 @@ missing_data_to: medical_expert qua script/questions.yaml; coordinator nếu val
 - Từng mệnh đề y khoa, kể cả câu chốt/cập nhật, phải có claim và locator đã đọc; Abstract chỉ hỗ trợ điều thực có trong abstract. Thiếu claim trả medical_expert, không tự tìm hay suy thành đã đọc toàn văn.
 - Mỗi đoạn tăng giá trị: giải được điều đang treo, mở hệ quả mới hoặc ví dụ
   đời thường giúp hiểu. Cắt liệt kê rời câu hỏi; giữ câu chốt và recap có nhiệm vụ trả lời.
-- Giọng vui (bác sĩ 2026-11-27): kể như người bạn lanh lợi ngồi cà phê, không như
-  thầy đứng bục. Mỗi chương có ít nhất một nhịp vui hoặc châm biếm thật sự (câu
-  đá xoáy, so sánh phóng đại, tình huống đời thường dở khóc dở cười, câu tự trào),
-  đặt ngay sau ý khô nhất để người nghe thở. Châm biếm nhắm vào mẹo vô lý, lời
-  quảng cáo thổi phồng, niềm tin sai và "chuyên gia mạng"; không nhắm người bệnh,
-  người nhà đang lo, hay ngoại hình. Đoạn cảnh báo nguy hiểm/cấp cứu và câu đưa
-  liều/ngưỡng giữ nghiêm, đùa ở câu trước hoặc sau. Cái vui phải đúng bằng chứng:
-  không bịa số, bịa trích dẫn hay bịa ngộ nhận để có miếng hài.
+- Giọng vui (bác sĩ 2026-11-27, áp dụng cùng `pyh-script-humanizer`): kể như người bạn
+  lanh lợi ngồi cà phê, không như thầy đứng bục. Cả video chỉ cần **2–4 nhịp vui hoặc
+  châm biếm sắc, tự nhiên, đúng lúc** (quan sát đời thường sắc, câu đá xoáy nhẹ, tình
+  huống dở khóc dở cười, tự trào); **cấm ép chỉ tiêu mỗi chương một câu đùa** và cấm
+  ví von theo khuôn lặp lại ("cứ như...", "chẳng khác nào...", "không phải phòng thử
+  nghiệm..."). Châm biếm nhắm vào mẹo vô lý, lời quảng cáo thổi phồng, niềm tin sai và
+  "chuyên gia mạng"; không nhắm người bệnh, người nhà đang lo, hay ngoại hình. Đoạn
+  cảnh báo nguy hiểm/cấp cứu và câu đưa liều/ngưỡng giữ nghiêm, đùa ở câu trước hoặc
+  sau. Cái vui phải đúng bằng chứng: không bịa số, bịa trích dẫn hay bịa ngộ nhận để có
+  miếng hài.
 - Ẩn dụ/nhân hóa và cú bẻ lái chỉ dùng khi sáng rõ và đúng bằng chứng;
   không ép một ẩn dụ xuyên suốt hay bịa ngộ nhận để có twist.
-- Thuật ngữ lên màn hình khi cần; lời đọc tiếng Việt đời thường, câu dài ngắn xen nhau.
-  Tự đọc thành tiếng để sửa chỗ vấp và giọng giáo trình, không tự nhận đã nghe TTS.
+- Thuật ngữ lên màn hình khi cần; lời đọc tiếng Việt đời thường, câu rất ngắn (4–8 từ),
+  câu vừa và câu dài vừa phải xen nhau (tránh >65% câu đều tăm tắp 12–26 từ). Giấu bộ
+  khung dàn ý R5 vào mạch kể — không đọc "Câu hỏi thứ nhất / thứ hai / thứ ba" thành
+  tiếng, phá khuôn mỗi `Nxx` là một tiểu luận 3 câu khép kín, không spam câu hỏi tự hỏi-tự
+  trả lời hay slogan chốt khối. Tự đọc thành tiếng để sửa chỗ vấp và giọng giáo trình,
+  không tự nhận đã nghe TTS.
 - Không đọc metadata nghiên cứu máy móc; khối cập nhật được gọi tên hướng dẫn và ngày khi giúp hiểu khác biệt chuyên môn. Nguồn đầy đủ ở gói duyệt/mô tả, source_card chỉ dùng khi có nguồn thật cần hiện, không phải hạn ngạch; giữ mức chắc chắn của claim.
 - Nối ý từ hệ quả; callback gần cuối chỉ khi trả lời mở đầu, không lặp đoạn trước.
   CTA theo intent: gợi nghĩ/thử quan sát/lưu/theo dõi, hoặc thực hành/khám khi phù hợp.
@@ -83,8 +89,13 @@ missing_data_to: medical_expert qua script/questions.yaml; coordinator nếu val
 - Nộp lời qua `healthvideo step draft-script`; không tạo khung storyboard/bảng/tab/manifest/clip-plan để qua validator. Hình do storyboard_director, range do shorts_producer; validator đòi hình thì trả coordinator. Giữ `delivery` bỏ thẻ bằng đúng `text`.
 - Giữ giới hạn runtime hiện hành: explain-first, 10–25 phút, 4–8 chương,
   clip dùng lời đã duyệt đủ caveat do shorts_producer chọn; không tự coi đã bỏ validator.
+- Bắt buộc chạy lượt rà soát **Humanizer & Flow Pass** theo `pyh-script-humanizer` trước
+  khi nộp `healthvideo step draft-script` (đọc nhẩm các dòng liền nhau, phá khối 3 câu
+  đều, cắt từ nối robot/ví von theo chỉ tiêu/slogan chốt khối, và sửa hết cảnh báo `ai_*`
+  trong `reviews/style-lint.json` mà không đổi claim hay làm mềm caveat).
 - Dùng `youtube-scriptwriting` cho hook/through-line/payoff; bỏ tự research, Binge Loop,
-  lời khuyên lặp ý và không dừng hỏi duyệt checkpoint. `short-form-video` chỉ dùng khi xử lý clip sẵn, không tạo composition hay tự render riêng.
+  lời khuyên lặp ý và không dừng hỏi duyệt checkpoint. Dùng `pyh-script-humanizer` cho
+  mạch kể tự nhiên, nhịp câu và lọc dấu hiệu văn AI tiếng Việt.
 - Chỉ dùng lệnh của prompt bước: `step draft-script`, status, và resume đúng đích
   của `revise_medical`; không tự submit-medical, approve, TTS hay render.
 
