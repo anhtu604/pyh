@@ -992,3 +992,103 @@ def test_factory_never_calls_claude_directly():
                  {'cli': 'omniroute', 'model': 'cc/claude-sonnet-5-5'}):
         with pytest.raises(ValueError, match='Claude'):
             ModelSlot.model_validate(slot)
+
+
+def test_idle_timeout_kills_silent_hung_cli_and_fails_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    from healthvideo import agents
+
+    hung_argv = (
+        sys.executable,
+        "-u",
+        "-c",
+        "import sys, time; sys.stdout.write('boot banner 40b\\n'); sys.stdout.flush(); time.sleep(30)",
+    )
+    ok_argv = (sys.executable, "-u", "-c", "print('slot2 ok', flush=True)")
+
+    # Direct invoke: silent hang after initial bytes is killed quickly as transient.
+    t0 = time.monotonic()
+    hung_res = invoke(
+        AgentCli("codex", hung_argv, True),
+        "prompt",
+        cwd=tmp_path,
+        log_dir=tmp_path / "direct-logs",
+        timeout=10.0,
+        idle_timeout=0.4,
+    )
+    elapsed = time.monotonic() - t0
+    assert hung_res.ok is False
+    assert hung_res.timed_out is True
+    assert hung_res.failure_kind == "transient"
+    assert elapsed < 4.0
+    direct_log = hung_res.log_path.read_text(encoding="utf-8")
+    assert "CLI không xuất dữ liệu mới trong 0.4s (treo im lặng)" in direct_log
+    assert "boot banner 40b" in direct_log
+
+    # Failover: slot 1 hangs silently, is killed after idle_timeout, and slot 2 succeeds immediately.
+    def fake_argv_for(slot: ModelSlot) -> tuple[AgentCli, list[str]]:
+        if slot == CODEX_SLOT:
+            return AgentCli("codex", hung_argv, True), list(hung_argv)
+        return AgentCli("agy", ok_argv, False), list(ok_argv)
+
+    monkeypatch.setattr(agents, "argv_for", fake_argv_for)
+    t1 = time.monotonic()
+    res = invoke_with_failover(
+        [CODEX_SLOT, AGY_SLOT],
+        "prompt",
+        cwd=tmp_path,
+        log_dir=tmp_path / "failover-logs",
+        role="writer",
+        slug="gout",
+        step="draft",
+        now=lambda: NOW,
+        timeout=10.0,
+        idle_timeout=0.4,
+    )
+    assert res.ok is True
+    assert res.agent == "agy"
+    assert res.model == AGY_SLOT.model
+    assert time.monotonic() - t1 < 5.0
+    assert "slot2 ok" in res.log_path.read_text(encoding="utf-8")
+
+    codex_logs = list((tmp_path / "failover-logs").glob("*-codex.log"))
+    assert len(codex_logs) == 1
+    assert "CLI không xuất dữ liệu mới trong 0.4s (treo im lặng)" in codex_logs[0].read_text(
+        encoding="utf-8"
+    )
+    ends = [
+        json.loads(line)
+        for line in (tmp_path / "topics/logs/activity.jsonl").read_text(encoding="utf-8").splitlines()
+        if json.loads(line)["event"] == "end"
+    ]
+    assert len(ends) == 2
+    assert ends[0]["cli"] == "codex" and ends[0]["ok"] is False and ends[0]["failure_kind"] == "transient"
+    assert ends[1]["cli"] == "agy" and ends[1]["ok"] is True and ends[1]["failure_kind"] is None
+
+
+def test_active_output_resets_idle_timeout(tmp_path: Path) -> None:
+    active_code = (
+        "import time\n"
+        "for i in range(6):\n"
+        "    print(f'tick {i}', flush=True)\n"
+        "    time.sleep(0.15)\n"
+        "print('done', flush=True)\n"
+    )
+    active_cli = AgentCli("codex", (sys.executable, "-u", "-c", active_code), True)
+    result = invoke(
+        active_cli,
+        "prompt",
+        cwd=tmp_path,
+        log_dir=tmp_path / "logs",
+        timeout=10.0,
+        idle_timeout=0.4,
+    )
+    assert result.ok is True
+    assert result.timed_out is False
+    assert result.failure_kind is None
+    content = result.log_path.read_text(encoding="utf-8")
+    assert "tick 5" in content
+    assert "done" in content
