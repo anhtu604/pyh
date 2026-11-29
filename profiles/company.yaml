@@ -68,7 +68,7 @@ roles:
     name: Biên kịch viral
     skills:
     - youtube-scriptwriting
-    - short-form-video
+    - pyh-script-humanizer
     - pyh-writer
     steps:
     - draft
@@ -103,6 +103,7 @@ roles:
     name: Kiểm duyệt kịch bản
     skills:
     - copy-editing
+    - pyh-script-humanizer
     - pyh-script-critic
     steps:
     - script_review

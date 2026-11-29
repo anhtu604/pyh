@@ -437,3 +437,392 @@ def test_ai_writing_signs_warn_puffery_vocab_dash_and_parallelism() -> None:
 def test_plain_human_sentence_passes_ai_rules() -> None:
     rules = _rules("Urat là chất thải khi cơ thể phân giải purin. Máu có quá nhiều thì nó kết tinh.")
     assert not {rule for rule, _ in rules if rule.startswith("ai_")}
+
+
+def test_ai_outline_numbering_warns_from_second_line() -> None:
+    single = Script(
+        title="Single outline marker",
+        lines=[
+            ScriptLine(
+                id="L01",
+                claim_id="C01",
+                text="Câu hỏi thứ nhất là vì sao đường huyết tăng sau bữa ăn.",
+            ),
+            ScriptLine(
+                id="L02",
+                claim_id="C01",
+                text="Tuyến tụy tiết insulin để đưa đường vào tế bào.",
+            ),
+        ],
+    )
+    assert not any(i.rule == "ai_outline_numbering" for i in lint_script_style(single))
+
+    repeated = Script(
+        title="Spoken outline numbering",
+        lines=[
+            ScriptLine(
+                id="L01",
+                claim_id="C01",
+                text="Câu hỏi thứ nhất: vì sao tinh thể urat lại lắng ở ngón chân cái.",
+            ),
+            ScriptLine(
+                id="L02",
+                claim_id="C01",
+                text="Câu hỏi thứ hai: vì sao uống rượu bia tối nay thì sáng mai đau khớp.",
+            ),
+            ScriptLine(
+                id="L03",
+                claim_id="C01",
+                text="Điều thứ ba cần nhìn kỹ là thận thải urat chậm lại khi thiếu nước.",
+            ),
+            ScriptLine(
+                id="L04",
+                claim_id="C01",
+                text="Phần thứ nhất nói về ăn uống, còn ý thứ hai nằm ở giấc ngủ.",
+            ),
+        ],
+    )
+    outline_issues = [
+        i for i in lint_script_style(repeated) if i.rule == "ai_outline_numbering"
+    ]
+    assert [(i.line_id, i.severity) for i in outline_issues] == [
+        ("L02", "warn"),
+        ("L03", "warn"),
+        ("L04", "warn"),
+    ]
+
+
+def test_ai_rhetorical_question_spam_warns_above_allowance() -> None:
+    within_allowance = Script(
+        title="Within rhetorical allowance",
+        lines=[
+            ScriptLine(
+                id="L01",
+                claim_id="C01",
+                text="Vì sao khớp sưng về đêm? Nhiệt độ ở bàn chân hạ xuống khi ngủ.",
+            ),
+            ScriptLine(
+                id="L02",
+                claim_id="C01",
+                text="Còn chuyện ăn hải sản thì sao? Nó làm tăng nguồn purin trong ngày.",
+            ),
+            ScriptLine(
+                id="L03",
+                claim_id="C01",
+                text="Hôm qua bạn ăn gì đấy?",
+            ),
+            ScriptLine(
+                id="L04",
+                claim_id="C01",
+                text="Khớp đau nhói vào rạng sáng. Chuyện gì đang xảy ra trong dịch khớp?",
+            ),
+        ],
+    )
+    assert not any(
+        i.rule == "ai_rhetorical_question_spam"
+        for i in lint_script_style(within_allowance)
+    )
+
+    spam = Script(
+        title="Rhetorical Q&A spam",
+        lines=[
+            ScriptLine(
+                id="L01",
+                claim_id="C01",
+                text="Vì sao mạch máu cứng dần theo tuổi? Lớp nội mạc bị viêm âm ỉ kéo dài.",
+            ),
+            ScriptLine(
+                id="L02",
+                claim_id="C01",
+                text="Huyết áp tăng thì tim chịu gì? Cơ tim phải bóp mạnh hơn qua từng nhịp.",
+            ),
+            ScriptLine(
+                id="L03",
+                claim_id="C01",
+                text="Ăn mặn liên quan thế nào? Muối kéo nước vào lòng mạch làm tăng áp lực.",
+            ),
+            ScriptLine(
+                id="L04",
+                claim_id="C01",
+                text="Vậy đo ở nhà có ích không? Nó cho thấy con số thật ngoài phòng khám.",
+            ),
+        ],
+    )
+    qa_issues = [
+        i for i in lint_script_style(spam) if i.rule == "ai_rhetorical_question_spam"
+    ]
+    assert [(i.line_id, i.severity) for i in qa_issues] == [
+        ("L03", "warn"),
+        ("L04", "warn"),
+    ]
+
+    # 30 non-exempt lines => allowance is max(2, int(30 * 0.10)) == 3; 4th warns.
+    thirty_lines = [
+        ScriptLine(
+            id=f"L{idx:02}",
+            claim_id="C01",
+            text=(
+                f"Câu hỏi số {idx} là gì? Đây là câu trả lời ngắn gọn cho ý {idx}."
+                if idx <= 4
+                else f"Ý giải thích bình thường số {idx} về cơ chế mạch máu."
+            ),
+        )
+        for idx in range(1, 31)
+    ]
+    qa_30 = [
+        i
+        for i in lint_script_style(Script(title="30 lines", lines=thirty_lines))
+        if i.rule == "ai_rhetorical_question_spam"
+    ]
+    assert [(i.line_id, i.severity) for i in qa_30] == [("L04", "warn")]
+
+
+def test_ai_simile_crutch_warns_from_third_match() -> None:
+    two_matches = Script(
+        title="Two similes ok",
+        lines=[
+            ScriptLine(
+                id="L01",
+                claim_id="C01",
+                text="Áp lực trong lòng mạch cứ như ống nước bị bóp đầu vòi.",
+            ),
+            ScriptLine(
+                id="L02",
+                claim_id="C01",
+                text="Nghe hợp lý lắm, nhưng cơ thể phản ứng phức tạp hơn thế.",
+            ),
+        ],
+    )
+    assert not any(
+        i.rule == "ai_simile_crutch" for i in lint_script_style(two_matches)
+    )
+
+    four_matches = Script(
+        title="Simile crutch overuse",
+        lines=[
+            ScriptLine(
+                id="L01",
+                claim_id="C01",
+                text="Tinh thể cứ như mảnh kính nằm yên trong bao khớp.",
+            ),
+            ScriptLine(
+                id="L02",
+                claim_id="C01",
+                text="Nghe hợp lý lắm khi nghĩ rằng ăn đạm là lên cơn ngay.",
+            ),
+            ScriptLine(
+                id="L03",
+                claim_id="C01",
+                text="Chẳng khác nào đổ thêm dầu vào đốm lửa còn âm ỉ.",
+            ),
+            ScriptLine(
+                id="L04",
+                claim_id="C01",
+                text="Cơ thể không phải phòng thử nghiệm mà phản ứng giống hệt nhau.",
+            ),
+        ],
+    )
+    simile_issues = [
+        i for i in lint_script_style(four_matches) if i.rule == "ai_simile_crutch"
+    ]
+    assert [(i.line_id, i.severity) for i in simile_issues] == [
+        ("L03", "warn"),
+        ("L04", "warn"),
+    ]
+
+
+def test_ai_flat_cadence_ignores_short_scripts() -> None:
+    # 9 lines (< 10) with flat 16-word sentences and 3 sentences per line: must NOT warn.
+    flat_line = (
+        "Mỗi khi nồng độ đường trong máu tăng cao sau bữa ăn nhiều tinh bột trắng. "
+        "Tuyến tụy lập tức tiết thêm nội tiết tố để đưa đường vào bên trong tế bào. "
+        "Nhưng nếu tình trạng này lặp đi lặp lại mỗi ngày thì tế bào dần bớt nhạy."
+    )
+    short_script = Script(
+        title="Short flat fixture",
+        lines=[
+            ScriptLine(id=f"L{idx:02}", claim_id="C01", text=flat_line)
+            for idx in range(1, 10)
+        ],
+    )
+    assert not any(
+        i.rule == "ai_flat_cadence" for i in lint_script_style(short_script)
+    )
+
+
+def test_ai_flat_cadence_warns_on_low_burstiness() -> None:
+    # 10 lines x 3 sentences = 30 sentences, all 14-18 words, 0 short sentences (<= 8 words),
+    # and NO contrast pivots so only low_burstiness triggers.
+    lines = [
+        ScriptLine(
+            id=f"L{idx:02}",
+            claim_id="C01",
+            text=(
+                f"Mạch máu nhỏ ở đáy mắt và thận chịu áp lực cao trong giai đoạn {idx} kéo dài. "
+                f"Thành mạch phải dày lên từng chút một để chống lại dòng máu chảy xiết mỗi ngày. "
+                f"Người bệnh thường chưa thấy triệu chứng rõ rệt trong suốt nhiều năm đầu tiên của bệnh."
+            ),
+        )
+        for idx in range(1, 11)
+    ]
+    cadence_issues = [
+        i
+        for i in lint_script_style(Script(title="Low burstiness", lines=lines))
+        if i.rule == "ai_flat_cadence"
+    ]
+    assert len(cadence_issues) == 1
+    assert cadence_issues[0].severity == "warn"
+    assert cadence_issues[0].line_id == "L01"
+
+
+def test_ai_flat_cadence_warns_on_uniform_mini_essay_blocks() -> None:
+    # 10 lines: L01 is 2 sentences, L02-L09 are 3 sentences (80% >= 65%), L10 is 2 sentences.
+    # Many short sentences (<= 8 words) so low_burstiness is FALSE; uniform_blocks triggers
+    # and reports L02 as the start of the longest 3-4 sentence run.
+    lines: list[ScriptLine] = [
+        ScriptLine(
+            id="L01",
+            claim_id="C01",
+            text="Khớp đau nhói lúc nửa đêm. Nhiều người tưởng do bong gân.",
+        )
+    ]
+    pivots = ["Nhưng", "Tiếc là", "Thực ra", "Thực tế", "Có điều"]
+    for idx in range(2, 10):
+        pivot = pivots[(idx - 2) % len(pivots)]
+        lines.append(
+            ScriptLine(
+                id=f"L{idx:02}",
+                claim_id="C01",
+                text=(
+                    f"Ngón chân sưng đỏ ở bước {idx}. "
+                    f"{pivot} cơn viêm đã âm ỉ từ trước. "
+                    "Bạch cầu kéo đến làm khớp nóng rát."
+                ),
+            )
+        )
+    lines.append(
+        ScriptLine(
+            id="L10",
+            claim_id="C01",
+            text="Cơn đau rồi sẽ dịu xuống. Tinh thể vẫn nằm lại trong khớp.",
+        )
+    )
+    cadence_issues = [
+        i
+        for i in lint_script_style(Script(title="Uniform blocks", lines=lines))
+        if i.rule == "ai_flat_cadence"
+    ]
+    assert len(cadence_issues) == 1
+    assert cadence_issues[0].severity == "warn"
+    assert cadence_issues[0].line_id == "L02"
+
+
+def test_natural_varied_human_script_produces_zero_new_ai_warnings() -> None:
+    natural_lines = [
+        ScriptLine(
+            id="L01",
+            claim_id="C01",
+            text="Đau gút lúc ba giờ sáng là cảm giác khó quên.",
+        ),
+        ScriptLine(
+            id="L02",
+            claim_id="C01",
+            text=(
+                "Chạm nhẹ tấm chăn cũng buốt. "
+                "Người nhà nhìn vào hay hỏi ngay tối qua lỡ ăn món gì nhiều đạm."
+            ),
+        ),
+        ScriptLine(
+            id="L03",
+            claim_id="C01",
+            text="Chuyện không đơn giản chỉ nằm ở một bữa tiệc.",
+        ),
+        ScriptLine(
+            id="L04",
+            claim_id="C01",
+            text=(
+                "Trong máu ai cũng có sẵn urat, sinh ra khi cơ thể xử lý purin từ thức ăn "
+                "và từ chính các tế bào già bị phân hủy mỗi ngày. "
+                "Thận lọc phần lớn lượng urat này ra ngoài qua nước tiểu."
+            ),
+        ),
+        ScriptLine(
+            id="L05",
+            claim_id="C01",
+            text="Mọi thứ vẫn êm khi thận lọc kịp.",
+        ),
+        ScriptLine(
+            id="L06",
+            claim_id="C01",
+            text=(
+                "Vì sao lại có lúc urat lắng xuống thành tinh thể? "
+                "Khi nồng độ trong máu cao kéo dài, dịch khớp không còn giữ hết urat ở dạng hòa tan nữa."
+            ),
+        ),
+        ScriptLine(
+            id="L07",
+            claim_id="C01",
+            text=(
+                "Nó giống như pha đường vào ly nước nguội: cho thêm nữa là đường lắng xuống đáy. "
+                "Ở khớp ngón chân cái, nhiệt độ thường thấp hơn phần thân nên tinh thể dễ hình thành hơn."
+            ),
+        ),
+        ScriptLine(
+            id="L08",
+            claim_id="C01",
+            text=(
+                "Tinh thể hình kim cứ như nằm phục sẵn ở đó suốt nhiều tháng trời. "
+                "Không sưng. Không đỏ. Người mang tinh thể vẫn đi lại bình thường như chưa có chuyện gì."
+            ),
+        ),
+        ScriptLine(
+            id="L09",
+            claim_id="C01",
+            text=(
+                "Rồi một đêm bạn uống ít nước, ăn mặn, hoặc cơ thể mệt sau chuyến đi dài. "
+                "Nồng độ urat dao động mạnh khiến lớp tinh thể bong ra vào dịch khớp. "
+                "Tế bào miễn dịch lập tức nhận diện chúng là vật lạ. "
+                "Chúng nuốt tinh thể, vỡ ra, rồi gọi hàng loạt bạch cầu khác kéo tới. "
+                "Cả vùng khớp bùng viêm dữ dội chỉ sau vài giờ."
+            ),
+        ),
+        ScriptLine(
+            id="L10",
+            claim_id="C01",
+            text="Đó là lý do cơn đau ập tới nhanh đến vậy.",
+        ),
+        ScriptLine(
+            id="L11",
+            claim_id="C01",
+            text=(
+                "Hết đau có nghĩa là hết tinh thể chưa? "
+                "Chưa hẳn, vì cơn viêm tự lắng sau một hai tuần dù các tinh thể cũ vẫn còn nằm trong mô khớp."
+            ),
+        ),
+        ScriptLine(
+            id="L12",
+            claim_id="C01",
+            text=(
+                "Muốn giảm các đợt bùng phát về sau, bác sĩ thường theo dõi chỉ số axit uric máu "
+                "qua nhiều tháng để tinh thể tan dần thay vì chỉ dập đau từng cơn."
+            ),
+        ),
+        ScriptLine(
+            id="L13",
+            arc_beat=7,
+            claim_id=None,
+            text=(
+                "Video này chỉ giúp hiểu cơ chế bệnh. "
+                "Nó không thay được buổi khám và cũng đừng tự chọn hay đổi thuốc tại nhà."
+            ),
+        ),
+    ]
+    issues = lint_script_style(Script(title="Natural human gout script", lines=natural_lines))
+    new_ai_rules = {
+        "ai_outline_numbering",
+        "ai_rhetorical_question_spam",
+        "ai_simile_crutch",
+        "ai_flat_cadence",
+    }
+    assert not [i for i in issues if i.rule in new_ai_rules]
+    assert not [i for i in issues if i.severity == "block"]

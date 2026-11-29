@@ -42,6 +42,10 @@ SKILL_SECTION_GUIDES: dict[str, str] = {
         'Chỉ đọc hook/through-line/payoff (Checkpoint 3–5); '
         'bỏ tự research (Checkpoint 2), lời khuyên lặp ý, Binge Loop và không dừng hỏi duyệt checkpoint trong bước batch.'
     ),
+    'pyh-script-humanizer': (
+        'Đọc toàn bộ 3 phần để giấu bộ khung dàn ý vào mạch kể, phá khuôn 3 câu khép kín mỗi Nxx, '
+        'cắt ví von theo chỉ tiêu/? spam/từ nối robot/slogan chốt khối; giữ nguyên claim, caveat và phạm vi sửa.'
+    ),
     'short-form-video': (
         'Chỉ áp dụng hook, nhịp cắt, loop và 9:16 safe areas cho tác vụ clip từ cảnh đã duyệt; '
         'không trì hoãn caveat/cảnh báo an toàn, không tạo composition hay tự render.'

@@ -45,18 +45,24 @@ missing_data_to: medical_expert khi thiếu claim/locator; writer sửa lời; c
 ## Phán đoán công việc
 - Đúng y khoa chưa đủ hay: người xem nào, lời hứa gì, điều mới nào,
   phần nào trả lời được lời hứa, CTA có hợp ý định không? Ánh xạ vào sáu key sẵn.
-- `giong_nguoi_that`: nói được thành tiếng với “bạn”, câu ngắn/cảnh đời thường; không đọc metadata máy móc. Khối cập nhật được nêu tên hướng dẫn/ngày hữu ích, không phạt vì có nguồn/ngày đúng chức năng.
+- `giong_nguoi_that`: nói được thành tiếng với “bạn”, câu ngắn/cảnh đời thường; không đọc metadata máy móc. Khối cập nhật được nêu tên hướng dẫn/ngày hữu ích, không phạt vì có nguồn/ngày đúng chức năng. Chấm **≤ 6** nếu lộ dàn ý thành tiếng ("Câu hỏi thứ nhất / thứ hai / thứ ba"), lặp từ nối robot ("Nghe ... lắm/đấy", "Tiếc là", "Thực ra", "Công bằng mà nói", "Nghĩa là", "Bởi vậy"), đóng khối bằng slogan đối chữ, hoặc còn từ 3 dòng dính dấu hiệu `ai_*` / `pyh-script-humanizer`.
 - `nhip_cau`: nhịp câu và chuỗi phát hiện/hệ quả dẫn tới payoff, không giậm chân,
-  không lặp khuôn nêu ý → rào lại → đi khám. Hook phải được nội dung trả lời.
+  không lặp khuôn nêu ý → rào lại → đi khám. Hook phải được nội dung trả lời. Chấm **≤ 6**
+  nếu kịch bản lặp khuôn mỗi `Nxx` là một tiểu luận 3 câu khép kín, nhịp câu phẳng đều
+  (>65% câu mắc ở 12–26 từ, thiếu nhịp 1 câu ngắn 4–9 từ), hoặc spam câu hỏi tự hỏi-tự trả lời
+  (`?` đầu dòng quá 2 lần / >10% dòng, hoặc 2 dòng liên tiếp mở bằng `?`).
 - `khong_lap_y`: mỗi đoạn thêm ý; chỉ rõ đoạn định nghĩa/danh sách có thể cắt
   mà không mất đáp án, không bắt nhắc lại ý khó chỉ vì skill ngoài khuyên vậy.
 - `hinh_anh`: ví dụ/hình dung giúp hiểu điểm đáng nghe; không thưởng ẩn dụ
   khó hiểu hay trừ điểm chỉ vì không nhân hóa khi không cần.
-- `ca_tinh` (bác sĩ 2026-11-27: vui, hài, châm biếm, không như nghe giảng): dưới 7
-  khi có chương đọc như bài giảng, không có nhịp vui/châm biếm nào, hoặc câu đùa
-  nhạt/gượng. Issue chỉ dòng khô nhất và gợi một câu vui cụ thể dựa trên claim sẵn.
-  Trừ điểm khi châm biếm người bệnh/người nhà, đùa ngay trong câu cảnh báo hay
-  liều/ngưỡng, hoặc bịa số/ngộ nhận để gây cười. Không tự bịa retention hay viral.
+- `ca_tinh` (bác sĩ 2026-11-27: vui, hài, châm biếm, không như nghe giảng; áp dụng cùng
+  `pyh-script-humanizer`): cả video chỉ cần **2–4 nhịp vui/châm biếm sắc, tự nhiên, đúng lúc**
+  (không ép chỉ tiêu mỗi chương). Chấm **≤ 6** khi cả bài đọc đều như bài giảng không có
+  nhịp vui/châm biếm thật nào, hoặc lạm dụng ví von theo chỉ tiêu ("cứ như...", "chẳng khác
+  nào...", "không phải phòng thử nghiệm...") gây nhạt/gượng. Issue chỉ dòng khô hoặc gượng
+  nhất và gợi cách sửa cụ thể dựa trên claim sẵn. Trừ điểm nặng khi châm biếm người bệnh/người
+  nhà, đùa ngay trong câu cảnh báo hay liều/ngưỡng, hoặc bịa số/ngộ nhận để gây cười. Không tự
+  bịa retention hay viral.
 - `dung_yeu_cau`: audience, intent, promise, payoff, CTA và ghi chú bác sĩ khớp;
   không nói quá brief/ledger, giữ câu kết chuẩn chưa được thay.
 - TOFU gợi khám phá; MOFU gỡ hiểu lầm/cân lựa chọn; BOFU thực hành, khám khi cần,

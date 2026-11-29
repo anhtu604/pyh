@@ -17,5 +17,9 @@ Rút từ trang Wikipedia "Signs of AI writing" (WikiProject AI Cleanup), chuy�
 13. **Tóm tắt cuối đoạn.** Không "Tóm lại", "Nói tóm lại", "Tổng kết lại", "Kết luận lại". Kết bằng một câu có hình ảnh hoặc hành động.
 14. **Đổi tên chủ thể liên tục.** Đã gọi "urat" thì giữ "urat"; không xoay vòng "chất này / hợp chất ấy / nhân vật chính / phân tử đó" chỉ để khỏi lặp.
 15. **Dấu và định dạng.** Lời đọc là văn nói cho máy đọc: không markdown (`*`, `#`, `` ` ``), không emoji, không ngoặc vuông giữ chỗ, không gạch ngang dài thay dấu phẩy.
+16. **Đọc lộ bộ khung dàn ý thành tiếng.** Không đọc số thứ tự dàn ý ("Câu hỏi thứ nhất…", "Câu hỏi thứ hai…", "Câu hỏi thứ ba…", "Đầu tiên / Tiếp theo / Cuối cùng") trong lời thoại. Giấu khung câu hỏi R5 và phần recap vào mạch kể chuyện tự nhiên.
+17. **Mỗi dòng là một tiểu luận 3 câu khép kín & nhịp câu phẳng.** `script.yaml` là từng nhịp nói, không phải bài luận cắt ô: cho một ý chảy xuyên 2–3 dòng `Nxx`, xen dòng ngắn 1 câu (4–9 từ) đứng riêng, trộn câu rất ngắn (4–8 từ) với câu vừa (10–20 từ) và thỉnh thoảng câu trôi (22–32 từ); tránh để >65% câu đều chằn chặn 12–26 từ.
+18. **Spam câu hỏi tự hỏi-tự trả lời và từ nối robot.** Tối đa 2 dòng mở bằng câu hỏi tự hỏi-tự trả lời (hoặc ≤10% tổng số dòng), cấm 2 dòng liên tiếp mở bằng `?`. Cắt các "bản lề" chuyển ý lặp lại: "Nghe … lắm/đấy", "Tiếc là", "Thực ra", "Thực tế", "Công bằng mà nói", "Nghĩa là", "Bởi vậy".
+19. **Ví von theo chỉ tiêu và slogan đối chữ chốt khối.** Không ép mỗi chương một câu đùa bằng khuôn "cứ như…", "chẳng khác nào…", "không phải phòng thử nghiệm…" (cả video chỉ cần 2–4 nhịp dí dỏm sắc, tự nhiên). Không đóng mỗi khối bằng câu vè đối chữ kiểu "lời chẳng thấy đâu, rủi ro thì thấy rõ"; đã nói xong hậu quả/giới hạn cụ thể thì dừng.
 
 Dấu hiệu người thật: câu đơn giản với "là", "có"; động từ thường ("viết", "làm", "nói") thay vì từ sang trọng; có từ nhấn, có ví dụ lạ mà đúng; dám nói một điều cụ thể có thể kiểm chứng.
