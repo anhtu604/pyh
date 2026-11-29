@@ -169,8 +169,10 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
   );
 
   const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
-  const opacity = r5EaseOut(localFrame / 12);
-  const shiftY = (1 - opacity) * (geom.placement === 'bottom' ? 16 : -16);
+  const enterProgress = r5EaseOut(localFrame / 12);
+  const opacity = Number((0.95 + 0.05 * enterProgress).toFixed(3));
+  const scale = 0.98 + 0.02 * enterProgress;
+  const shiftY = (1 - enterProgress) * (geom.placement === 'bottom' ? 12 : -12);
   const bob = Math.sin(localFrame * 0.14) * 3;
 
   return (
@@ -206,8 +208,8 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
           fontSize: portrait ? 34 : 38,
           fontWeight: 800,
           lineHeight: 1.2,
-          opacity: Math.max(0.01, opacity),
-          transform: `translateY(${shiftY.toFixed(1)}px)`,
+          opacity,
+          transform: `translateY(${shiftY.toFixed(1)}px) scale(${scale.toFixed(3)})`,
           boxSizing: 'border-box',
         }}
       >
@@ -249,8 +251,8 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
             top: geom.mascotBox.top,
             width: geom.mascotBox.width,
             height: geom.mascotBox.height,
-            opacity: Math.max(0.01, opacity),
-            transform: `translateY(${((1 - opacity) * 24 + bob).toFixed(1)}px)`,
+            opacity,
+            transform: `translateY(${((1 - enterProgress) * 16 + bob).toFixed(1)}px)`,
             filter: 'drop-shadow(0 8px 18px rgba(18, 48, 74, 0.2))',
           }}
         >

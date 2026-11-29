@@ -280,6 +280,72 @@ def is_project_paused(root: Path, slug: str) -> bool:
     """Return True if automation for this project has been paused by the doctor."""
     return (root / "topics" / "logs" / slug / PAUSED_FILE).is_file()
 
+
+def _ticket_released_by_config_change(
+    root: Path,
+    slug: str,
+    ticket: Mapping[str, Any],
+    *,
+    project_dir: Path | None,
+    brief_context: str | None,
+) -> bool:
+    if project_dir is None or brief_context is None:
+        return False
+    station = str(ticket.get("station") or "")
+    ticket_hash = str(ticket.get("input_hash") or "")
+    if station not in AGENT_STEPS or not ticket_hash:
+        return False
+    retry_path = root / "topics" / "logs" / slug / "agent-retry.yaml"
+    if not retry_path.is_file():
+        return False
+    try:
+        retry_data = read_yaml(retry_path)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return False
+    if not isinstance(retry_data, Mapping):
+        return False
+    steps = retry_data.get("steps")
+    step_entry = steps.get(station) if isinstance(steps, Mapping) else None
+    if not isinstance(step_entry, Mapping):
+        return False
+    if step_entry.get("kind") != "configuration" or step_entry.get("fingerprint") != ticket_hash:
+        return False
+    try:
+        current_fp = agent_fingerprint(root, project_dir, station, brief_context)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return False
+    return current_fp != ticket_hash
+
+
+def _has_open_dev_ticket(
+    root: Path,
+    slug: str,
+    revision: str = "",
+    *,
+    project_dir: Path | None = None,
+    brief_context: str | None = None,
+) -> bool:
+    """Return True if an open dev ticket exists for this project and revision."""
+    try:
+        tickets = incidents.open_tickets(root)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return False
+    for ticket in tickets:
+        if ticket.get("slug") != slug:
+            continue
+        ticket_rev = ticket.get("revision")
+        if not ticket_rev or not revision or str(ticket_rev) == str(revision):
+            if _ticket_released_by_config_change(
+                root,
+                slug,
+                ticket,
+                project_dir=project_dir,
+                brief_context=brief_context,
+            ):
+                continue
+            return True
+    return False
+
 HARD_RULES: tuple[str, ...] = (
     AGENT_UTF8_RULE,
     "Không chép toàn văn hay đoạn dài từ nguồn vào project; trích dẫn ≤ 25 từ kèm locator.",
@@ -2368,15 +2434,34 @@ def _run_topic(
             return False
         if is_project_paused(root, entry.slug):
             continue
+        # Dynamic rejection/answer instructions are already tracked as consumed
+        # artifacts. Keep the queue brief stable when a failed agent mutates state.
+        brief_context = json.dumps({"title": entry.title, "question": entry.question,
+                                    "doctor_note": entry.doctor_note}, sort_keys=True)
         candidate_dir = root / "projects" / entry.slug
+        active_rev = ""
+        candidate_state: WorkflowState | None = None
         if (candidate_dir / "project.yaml").is_file():
             clear_obsolete_holds(root, candidate_dir)
             product_review.reconcile_doctor_question(root, candidate_dir)
-            if _waiting_for_repair_idle(root, entry.slug, deps.read_state(candidate_dir)):
+            active_rev = _active_revision_id(candidate_dir)
+            candidate_state = deps.read_state(candidate_dir)
+            if _waiting_for_repair_idle(root, entry.slug, candidate_state):
                 with _REPORT_LOCK:
                     if entry.slug not in report.blocked:
                         report.blocked.append(entry.slug)
                 continue
+        if (candidate_state is None or next_step(candidate_state) is not None) and _has_open_dev_ticket(
+            root,
+            entry.slug,
+            active_rev,
+            project_dir=candidate_dir,
+            brief_context=brief_context,
+        ):
+            with _REPORT_LOCK:
+                if entry.slug not in report.blocked:
+                    report.blocked.append(entry.slug)
+            continue
         if doctor_questions.open_question(root, entry.slug) is not None:
             with _REPORT_LOCK:
                 if entry.slug not in report.waiting_doctor:
@@ -2395,19 +2480,17 @@ def _run_topic(
             project_dir = deps.create_project(root, entry)
 
         steps_taken = 0
-        # Dynamic rejection/answer instructions are already tracked as consumed
-        # artifacts. Keep the queue brief stable when a failed agent mutates state.
-        brief_context = json.dumps({"title": entry.title, "question": entry.question,
-                                    "doctor_note": entry.doctor_note}, sort_keys=True)
         while True:
             with chat.step_boundary(root, entry.slug):
                 if app_update.update_pending(root):
                     break
                 if is_project_paused(root, entry.slug):
                     break
+                active_rev = ""
                 if (project_dir / "project.yaml").is_file():
                     clear_obsolete_holds(root, project_dir)
                     product_review.reconcile_doctor_question(root, project_dir)
+                    active_rev = _active_revision_id(project_dir)
                 if doctor_questions.open_question(root, entry.slug) is not None:
                     with _REPORT_LOCK:
                         if entry.slug not in report.waiting_doctor:
@@ -2415,6 +2498,17 @@ def _run_topic(
                     break
                 state = deps.read_state(project_dir)
                 if _waiting_for_repair_idle(root, entry.slug, state):
+                    with _REPORT_LOCK:
+                        if entry.slug not in report.blocked:
+                            report.blocked.append(entry.slug)
+                    break
+                if next_step(state) is not None and _has_open_dev_ticket(
+                    root,
+                    entry.slug,
+                    active_rev,
+                    project_dir=project_dir,
+                    brief_context=brief_context,
+                ):
                     with _REPORT_LOCK:
                         if entry.slug not in report.blocked:
                             report.blocked.append(entry.slug)
@@ -2756,9 +2850,17 @@ def _run_topic(
                                     f"{'chấm kịch bản' if step == 'script_review' else 'duyệt sản phẩm'} lỗi: {exc}"
                                 )
                                 _record_outcome(report, entry.slug, "submission_rejected")
+                                if pre_incident is not None:
+                                    incidents._record_attempt_at(
+                                        root, entry.slug, pre_incident, "failed", production_retry._now()
+                                    )
                                 _mark_blocked(root, entry.slug, reason, report)
                                 break
                         if not reused_review.get("passed"):
+                            if pre_incident is not None:
+                                incidents._record_attempt_at(
+                                    root, entry.slug, pre_incident, "failed", production_retry._now()
+                                )
                             _mark_blocked(
                                 root,
                                 entry.slug,
