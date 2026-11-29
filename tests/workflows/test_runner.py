@@ -990,3 +990,148 @@ def test_explicit_rereview_with_reason_runs(critic_job):
         event_id=second[3]['review_event_id'],
     )
     assert review_budget_status(revision, 'script')['used'] == 2
+
+
+def test_runner_skips_project_with_open_dev_ticket(tmp_path):
+    """An open dev ticket for (slug, rev) skips dispatch without logging run or overwriting blocked.txt."""
+    import json
+
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.workflows import incidents, runner
+    from tests.helpers import create_long_form_project_fixture
+
+    project = create_long_form_project_fixture(tmp_path / 'projects')
+    logs_dir = tmp_path / 'topics/logs' / project.name
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    blocked_path = logs_dir / 'blocked.txt'
+    sentinel_blocked = 'Chờ dev lead sửa code: lỗi dựng đã mở phiếu kỹ thuật.'
+    blocked_path.write_text(sentinel_blocked, encoding='utf-8')
+
+    incident = incidents.Incident(
+        revision='001',
+        station='product_review',
+        code='code_defect.render',
+        target=incidents.Target(file='renders/render-manifest.json'),
+        input_hash='hash-001',
+        klass='code_defect',
+        message='Lỗi dựng cần dev sửa.',
+    )
+    incidents.open_ticket(tmp_path, project.name, incident, cause=incident.message)
+
+    assert runner._has_open_dev_ticket(tmp_path, project.name, '001') is True
+    assert runner._has_open_dev_ticket(tmp_path, project.name, '') is True
+    assert runner._has_open_dev_ticket(tmp_path, project.name, '002') is False
+
+    calls: list[str] = []
+
+    def fail_invoke(*args, **kwargs):
+        calls.append('invoke')
+        raise AssertionError('agent/critic should not be invoked when a dev ticket is open')
+
+    def fail_python(*args, **kwargs):
+        calls.append('python')
+        raise AssertionError('python step should not run when a dev ticket is open')
+
+    deps = runner.RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={'produce': fail_python},
+        invoke=fail_invoke,
+        changed_code_paths=lambda _: [],
+        posts_ready=lambda _: True,
+        shorts_plan_ready=lambda _: True,
+        visual_review_pending=lambda _: False,
+        product_review_pending=lambda _: True,
+    )
+    entry = QueueEntry(slug=project.name, title='Open ticket', question='Q?', added='2026-11-29')
+    report = runner.RunReport()
+
+    advanced = runner._run_topic(tmp_path, deps, entry, report)
+    assert advanced is False
+    assert calls == []
+    assert project.name in report.blocked
+    assert blocked_path.read_text(encoding='utf-8') == sentinel_blocked
+
+    activity_path = tmp_path / incidents.ACTIVITY_FILE
+    if activity_path.is_file():
+        events = [
+            json.loads(line)
+            for line in activity_path.read_text(encoding='utf-8').splitlines()
+            if line.strip()
+        ]
+        assert not any(
+            ev.get('event') == 'incident_decision' and ev.get('action') == 'run'
+            for ev in events
+        )
+
+
+def test_reused_failed_review_records_failed_attempt_and_skips_next_poll(tmp_path, monkeypatch):
+    """Reusing a failed product_review records a failed attempt so the next poll returns skip_no_change."""
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.workflows import (
+        incidents,
+        product_review,
+        production_retry,
+        runner,
+    )
+    from tests.helpers import create_long_form_project_fixture
+
+    clock = {'now': datetime(2026, 11, 29, 9, 0, tzinfo=UTC)}
+    monkeypatch.setattr(production_retry, '_now', lambda: clock['now'])
+    monkeypatch.setattr(incidents, '_now', lambda: clock['now'])
+
+    project = create_long_form_project_fixture(tmp_path / 'projects')
+    monkeypatch.setattr(product_review, 'reconcile_doctor_question', lambda *a, **kw: None)
+    monkeypatch.setattr(product_review, 'next_product_action', lambda _: 'product_review')
+    monkeypatch.setattr(product_review, 'render_hash', lambda _: 'render-hash-same')
+    monkeypatch.setattr(
+        product_review,
+        'reusable_review',
+        lambda _: {'passed': False, 'render_hash': 'render-hash-same'},
+    )
+
+    calls: list[str] = []
+
+    def fail_invoke(*args, **kwargs):
+        calls.append('invoke')
+        raise AssertionError('critic should not be invoked when reusing a review')
+
+    deps = runner.RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={},
+        invoke=fail_invoke,
+        changed_code_paths=lambda _: [],
+        posts_ready=lambda _: True,
+        shorts_plan_ready=lambda _: True,
+        visual_review_pending=lambda _: False,
+        product_review_pending=lambda _: True,
+    )
+    entry = QueueEntry(slug=project.name, title='Reused fail', question='Q?', added='2026-11-29')
+
+    # First poll: incidents._decide returns 'run', runner reuses the failed review and records a failed attempt.
+    report1 = runner.RunReport()
+    runner._run_topic(tmp_path, deps, entry, report1)
+    assert calls == []
+    assert project.name in report1.blocked
+
+    # Second poll (2 minutes later, same hash): incidents._decide must return 'skip_no_change', not 'run'.
+    clock['now'] += timedelta(minutes=2)
+    report2 = runner.RunReport()
+    runner._run_topic(tmp_path, deps, entry, report2)
+    assert calls == []
+    assert project.name in report2.blocked
+
+    activity_path = tmp_path / incidents.ACTIVITY_FILE
+    events = [
+        json.loads(line)
+        for line in activity_path.read_text(encoding='utf-8').splitlines()
+        if line.strip()
+    ]
+    decisions = [ev['action'] for ev in events if ev.get('event') == 'incident_decision']
+    assert decisions == ['run', 'skip_no_change']
