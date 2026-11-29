@@ -17,7 +17,11 @@ import {
   type R5RevisionAsset,
   type ScaleTier,
 } from '../components/r5/ScaleChain';
-import {StoryShot, type StoryShotMascot} from '../components/r5/StoryShot';
+import {
+  StoryShot,
+  type StoryShotBrandAsset,
+  type StoryShotMascot,
+} from '../components/r5/StoryShot';
 import {TakeawayCard, type TakeawayMascotConfig} from '../components/r5/TakeawayCard';
 import {VnLabSheet, type VnLabRow} from '../components/r5/VnLabSheet';
 import {ZoomChain, type ZoomAnchor, type ZoomLandmark} from '../components/r5/ZoomChain';
@@ -152,6 +156,7 @@ const renderScaleChain: R5ShotRenderer = ({scene, shot, allShots, layout, assets
       assets={assets}
       tiers={tiers}
       activeTierId={shot.tier ?? tiers[0].id}
+      anatomy={scene.anatomy ?? null}
       frame={frame}
     />
   );
@@ -335,12 +340,17 @@ const renderStoryShot: R5ShotRenderer = ({scene, shot, allShots, layout, assets,
   const mascot: StoryShotMascot | null = mascotAsset
     ? {assetPath: mascotAsset.path, pose: mascotAsset.pose ?? 'explain'}
     : null;
+  const brandVisual = (scene.visual_assets ?? []).find((a) => a.role === 'brand');
+  const brandAsset: StoryShotBrandAsset | null = brandVisual
+    ? {assetPath: brandVisual.path}
+    : null;
   return (
     <StoryShot
       shot={shot}
       layout={layout}
       assets={assets}
       mascot={mascot}
+      brandAsset={brandAsset}
       frame={frame}
     />
   );

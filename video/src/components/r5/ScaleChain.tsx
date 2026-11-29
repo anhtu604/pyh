@@ -1,5 +1,10 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
+import {
+  ANATOMY_COMPONENTS,
+  ANATOMY_CUE_ACTIONS,
+  ANATOMY_LABELS,
+} from '../../anatomy/registry';
 import {FONT_FAMILY} from '../../fonts';
 import type {FormatProfile} from '../../format';
 import {
@@ -10,7 +15,7 @@ import {
   type Box,
   type FrameLayout,
 } from '../../layout';
-import type {ResolvedR5Shot} from '../../types';
+import type {Anatomy, ResolvedR5Shot} from '../../types';
 
 /** Brand palette tokens required by R5 (navy, teal, yellow, warm off-white). */
 export const R5_PALETTE = {
@@ -57,7 +62,27 @@ export type ScaleChainProps = {
   assets?: readonly R5RevisionAsset[];
   tiers: readonly ScaleTier[];
   activeTierId?: string | null;
+  anatomy?: Anatomy | null;
   frame?: number;
+};
+
+export type ScaleChainAnatomyState = {
+  stageBox: Box;
+  activeActionIndex: number;
+  shotProgress: number;
+  severity: number;
+  cueProgress: Record<string, number> | undefined;
+  visibleLabels: string[];
+  activeLabelWindows: Array<{
+    id: string;
+    text: string;
+    claimIds: readonly string[];
+  }>;
+  camera: {
+    scale: number;
+    tx: number;
+    ty: number;
+  };
 };
 
 export type ScaleChainGeometry = {
@@ -157,8 +182,138 @@ export const computeScaleChainGeometry = (
   };
 };
 
+export const computeScaleChainAnatomyState = (
+  shot: ResolvedR5Shot,
+  layoutInput: R5LayoutInput,
+  anatomy: Anatomy,
+  frame: number,
+): ScaleChainAnatomyState => {
+  const layout = resolveR5Layout(layoutInput);
+  const portrait = isPortraitLayout(layout);
+  const duration = Math.max(1, shot.end_frame - shot.start_frame);
+  const localFrame = Math.max(0, Math.min(duration, frame - shot.start_frame));
+  const shotProgress = r5Clamp01(localFrame / duration);
+
+  const portraitBottom = r5PortraitContentBottom(layout);
+  const stageBox: Box = portrait
+    ? {
+        left: 48,
+        top: 172,
+        width: layout.frame.width - 96,
+        height: Math.max(480, portraitBottom - 172 - 16),
+      }
+    : {
+        left: 64,
+        top: 108,
+        width: layout.frame.width - 128,
+        height: layout.frame.height - 152,
+      };
+
+  const actions = shot.actions;
+  let activeActionIndex = -1;
+  if (actions.length > 0) {
+    const exact = actions.findIndex((a) => frame >= a.start_frame && frame < a.end_frame);
+    if (exact >= 0) {
+      activeActionIndex = exact;
+    } else if (frame < actions[0].start_frame) {
+      activeActionIndex = 0;
+    } else {
+      let lastStarted = 0;
+      for (let i = 0; i < actions.length; i++) {
+        if (frame >= actions[i].start_frame) {
+          lastStarted = i;
+        }
+      }
+      activeActionIndex = lastStarted;
+    }
+  }
+
+  const cueActions = ANATOMY_CUE_ACTIONS[anatomy.subject] ?? [];
+  let cueProgress: Record<string, number> | undefined;
+  if (cueActions.length > 0) {
+    const result: Record<string, number> = Object.fromEntries(cueActions.map((a) => [a, 0]));
+    const resolvedAnatomyCues = (anatomy.cues ?? []).filter((c) => c.start_frame !== undefined);
+    for (const cue of resolvedAnatomyCues) {
+      const start = cue.start_frame!;
+      const next = resolvedAnatomyCues
+        .filter((other) => other.start_frame! > start)
+        .reduce((end, other) => Math.min(end, other.start_frame!), shot.end_frame);
+      const cueDur = Math.max(1, Math.min(45, next - start));
+      result[cue.action] = Math.max(result[cue.action] ?? 0, r5Clamp01((frame - start) / cueDur));
+    }
+
+    if (actions.length > 0) {
+      actions.forEach((action, idx) => {
+        const actionDur = Math.max(1, action.end_frame - action.start_frame);
+        const progress = r5Clamp01((frame - action.start_frame) / actionDur);
+        const target = cueActions.includes(action.change)
+          ? action.change
+          : cueActions.includes(action.outcome)
+            ? action.outcome
+            : cueActions[idx % cueActions.length];
+        result[target] = Math.max(result[target] ?? 0, progress);
+      });
+    } else if (resolvedAnatomyCues.length === 0) {
+      const seg = 1 / cueActions.length;
+      cueActions.forEach((actionName, idx) => {
+        result[actionName] = r5Clamp01((shotProgress - idx * seg) / seg);
+      });
+    }
+    cueProgress = result;
+  }
+
+  const allLabelIds = Object.keys(ANATOMY_LABELS[anatomy.subject] ?? {});
+  let visibleLabels: string[] = [];
+  if (allLabelIds.length > 0) {
+    if (actions.length > 0) {
+      const ratio = (activeActionIndex + 1) / actions.length;
+      const count = Math.max(1, Math.min(allLabelIds.length, Math.ceil(ratio * allLabelIds.length)));
+      visibleLabels = allLabelIds.slice(0, count);
+    } else {
+      const count = Math.max(
+        1,
+        Math.min(allLabelIds.length, Math.ceil((0.25 + 0.75 * shotProgress) * allLabelIds.length)),
+      );
+      visibleLabels = allLabelIds.slice(0, count);
+    }
+  }
+
+  const activeLabelWindows = shot.text_windows
+    .filter((w) => w.kind === 'label' && frame >= w.start_frame && frame < w.end_frame)
+    .slice(0, R5_MAX_SIMULTANEOUS_LABELS)
+    .map((w, idx) => ({
+      id: `${shot.id}-label-${idx}`,
+      text: w.text,
+      claimIds: w.claim_ids,
+    }));
+
+  const severity = anatomy.state === 'normal' ? 0 : anatomy.severity;
+  const cueBoost = activeActionIndex > 0 ? 0.025 * Math.min(activeActionIndex, 4) : 0;
+  const scale = Number((1.0 + 0.07 * shotProgress + cueBoost).toFixed(4));
+  const tx = Number(
+    (
+      r5Lerp(portrait ? -6 : -12, portrait ? 6 : 12, shotProgress) +
+      (activeActionIndex >= 0 ? (activeActionIndex % 2 === 0 ? -4 : 4) : 0)
+    ).toFixed(2),
+  );
+  const ty = Number(r5Lerp(5, -5, shotProgress).toFixed(2));
+
+  return {
+    stageBox,
+    activeActionIndex,
+    shotProgress,
+    severity,
+    cueProgress,
+    visibleLabels,
+    activeLabelWindows,
+    camera: {scale, tx, ty},
+  };
+};
+
 /**
  * Deterministic anatomical/conceptual scale chain bar ("A -> B -> C").
+ * When `anatomy` is provided, renders the registered anatomy SVG diagram in the main stage
+ * driven by `shot.actions` cues and overlays the scale chain bar at the top as a legend.
  * Tier labels come strictly from props; no organ-specific chain is hardcoded.
  */
 export const ScaleChain: React.FC<ScaleChainProps> = ({
@@ -166,6 +321,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
   layout: layoutInput,
   tiers,
   activeTierId,
+  anatomy = null,
   frame,
 }) => {
   const currentFrame = useCurrentFrame();
@@ -180,12 +336,12 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
   const resolvedActive = activeTierId !== undefined ? activeTierId : shot.tier;
   const geom = computeScaleChainGeometry(layout, tiers, resolvedActive);
   const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
-  const enterOpacity = r5EaseOut(localFrame / 10);
+  const enterOpacity = 0.92 + 0.08 * r5EaseOut(localFrame / 10);
 
   const firstVisible = geom.visibleTiers[0]?.index ?? 0;
   const lastVisible = geom.visibleTiers[geom.visibleTiers.length - 1]?.index ?? -1;
 
-  return (
+  const tierBar = (
     <div
       data-r5-component="ScaleChain"
       data-shot-id={shot.id}
@@ -210,9 +366,10 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
         fontFamily: FONT_FAMILY,
         fontSize: portrait ? 22 : 20,
         fontWeight: 800,
-        opacity: Math.max(0.01, enterOpacity),
+        opacity: Number(enterOpacity.toFixed(3)),
         boxSizing: 'border-box',
         whiteSpace: 'nowrap',
+        zIndex: 2,
       }}
     >
       {geom.compacted && firstVisible > 0 ? (
@@ -250,6 +407,154 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
           → …
         </span>
       ) : null}
+    </div>
+  );
+
+  const Organ = anatomy ? ANATOMY_COMPONENTS[anatomy.subject] : undefined;
+  if (!anatomy || !Organ) {
+    return tierBar;
+  }
+
+  const anatomyState = computeScaleChainAnatomyState(shot, layout, anatomy, effectiveFrame);
+  const diagramSize = Math.min(anatomyState.stageBox.width - 48, anatomyState.stageBox.height - 56);
+
+  return (
+    <div
+      data-scalechain-container="true"
+      style={{position: 'absolute', inset: 0, overflow: 'hidden'}}
+    >
+      <div
+        data-scalechain-anatomy-stage="true"
+        data-anatomy-subject={anatomy.subject}
+        data-anatomy-state={anatomy.state}
+        data-active-action-index={String(anatomyState.activeActionIndex)}
+        data-shot-progress={anatomyState.shotProgress.toFixed(3)}
+        style={{
+          position: 'absolute',
+          left: anatomyState.stageBox.left,
+          top: anatomyState.stageBox.top,
+          width: anatomyState.stageBox.width,
+          height: anatomyState.stageBox.height,
+          borderRadius: 28,
+          backgroundColor: R5_PALETTE.surface,
+          border: `2px solid ${R5_PALETTE.border}`,
+          boxShadow: '0 14px 36px rgba(18, 48, 74, 0.08)',
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1,
+        }}
+      >
+        <div
+          data-scalechain-anatomy-camera="true"
+          style={{
+            width: diagramSize,
+            height: diagramSize,
+            transform: `translate(${anatomyState.camera.tx}px, ${anatomyState.camera.ty}px) scale(${anatomyState.camera.scale})`,
+            transformOrigin: '50% 50%',
+          }}
+        >
+          <Organ
+            state={anatomy.state}
+            severity={anatomyState.severity}
+            lightBackground
+            cueProgress={anatomyState.cueProgress}
+            visibleLabels={anatomyState.visibleLabels}
+          />
+        </div>
+
+        {anatomyState.activeLabelWindows.length > 0 ? (
+          <div
+            data-scalechain-labels="true"
+            style={{
+              position: 'absolute',
+              left: 24,
+              top: 24,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              maxWidth: Math.min(420, anatomyState.stageBox.width - 48),
+            }}
+          >
+            {anatomyState.activeLabelWindows.map((win) => (
+              <div
+                key={win.id}
+                data-scalechain-label={win.id}
+                data-claim-ids={win.claimIds.join(',')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 18px',
+                  borderRadius: 999,
+                  backgroundColor: 'rgba(247, 244, 236, 0.96)',
+                  border: `2.5px solid ${R5_PALETTE.navy}`,
+                  boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
+                  fontFamily: FONT_FAMILY,
+                  fontSize: portrait ? 24 : 24,
+                  fontWeight: 800,
+                  color: R5_PALETTE.navy,
+                }}
+              >
+                <span
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: 5,
+                    backgroundColor: R5_PALETTE.teal,
+                    flexShrink: 0,
+                  }}
+                />
+                <span>{win.text}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {shot.actions.length > 1 ? (
+          <div
+            data-scalechain-cue-steps="true"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              bottom: 18,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '6px 14px',
+              borderRadius: 999,
+              backgroundColor: 'rgba(247, 244, 236, 0.92)',
+              border: `1.5px solid ${R5_PALETTE.border}`,
+            }}
+          >
+            {shot.actions.map((_, idx) => {
+              const active = idx === anatomyState.activeActionIndex;
+              const visited = idx < anatomyState.activeActionIndex;
+              return (
+                <span
+                  key={idx}
+                  data-scalechain-cue-step={String(idx)}
+                  data-cue-active={String(active)}
+                  style={{
+                    width: active ? 24 : 10,
+                    height: 10,
+                    borderRadius: 999,
+                    backgroundColor: active
+                      ? R5_PALETTE.teal
+                      : visited
+                        ? R5_PALETTE.navy
+                        : R5_PALETTE.border,
+                  }}
+                />
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+      {tierBar}
     </div>
   );
 };

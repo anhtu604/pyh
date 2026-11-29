@@ -22,16 +22,27 @@ export type StoryShotMascot = {
   pose: MascotPose;
 };
 
+export type StoryShotBrandAsset = {
+  assetPath: string;
+};
+
 export type StoryShotProps = {
   shot: ResolvedR5Shot;
   layout: R5LayoutInput;
   assets: readonly R5RevisionAsset[];
   mascot?: StoryShotMascot | null;
+  brandAsset?: StoryShotBrandAsset | null;
   frame?: number;
 };
 
 export type StoryShotLabelBox = {
   id: string;
+  text: string;
+  claimIds: readonly string[];
+  box: Box;
+};
+
+export type StoryShotCreditBox = {
   text: string;
   claimIds: readonly string[];
   box: Box;
@@ -43,6 +54,8 @@ export type StoryShotGeometry = {
   resolvedAsset: R5RevisionAsset | null;
   stageBox: Box;
   mascotBox: Box | null;
+  brandBox: Box | null;
+  creditBox: StoryShotCreditBox | null;
   motion: {
     scale: number;
     tx: number;
@@ -76,7 +89,7 @@ const matchLicensedAsset = (
 };
 
 export const computeStoryShotGeometry = (
-  props: Pick<StoryShotProps, 'shot' | 'layout' | 'assets' | 'mascot' | 'frame'>,
+  props: Pick<StoryShotProps, 'shot' | 'layout' | 'assets' | 'mascot' | 'brandAsset' | 'frame'>,
 ): StoryShotGeometry => {
   const layout = resolveR5Layout(props.layout);
   const portrait = isPortraitLayout(layout);
@@ -84,7 +97,7 @@ export const computeStoryShotGeometry = (
   const rawFrame = props.frame ?? props.shot.start_frame;
   const localFrame = Math.max(0, Math.min(duration, rawFrame - props.shot.start_frame));
   const progress = r5Clamp01(localFrame / duration);
-  const opacity = Math.max(0.01, r5EaseOut(localFrame / 10));
+  const opacity = Number((0.92 + 0.08 * r5EaseOut(localFrame / 10)).toFixed(3));
 
   const resolvedAsset = matchLicensedAsset(props.shot, props.assets);
   const hasMascot = Boolean(props.mascot?.assetPath);
@@ -95,6 +108,7 @@ export const computeStoryShotGeometry = (
   }
 
   const mode: 'asset' | 'mascot' = resolvedAsset ? 'asset' : 'mascot';
+  const hasBrand = Boolean(props.brandAsset?.assetPath?.trim());
   const portraitBottom = r5PortraitContentBottom(layout);
 
   const stageBox: Box = portrait
@@ -111,15 +125,47 @@ export const computeStoryShotGeometry = (
         height: layout.frame.height - 120,
       };
 
+  let brandBox: Box | null = null;
+  if (hasBrand) {
+    if (mode === 'mascot') {
+      const brandWidth = portrait ? 260 : 300;
+      const brandHeight = portrait ? 96 : 112;
+      brandBox = {
+        left: Math.round(stageBox.left + (stageBox.width - brandWidth) / 2),
+        top: stageBox.top + (portrait ? 20 : 28),
+        width: brandWidth,
+        height: brandHeight,
+      };
+    } else {
+      const brandWidth = portrait ? 200 : 220;
+      const brandHeight = portrait ? 76 : 84;
+      brandBox = {
+        left: stageBox.left + stageBox.width - brandWidth - 24,
+        top: stageBox.top + 24,
+        width: brandWidth,
+        height: brandHeight,
+      };
+    }
+  }
+
   let mascotBox: Box | null = null;
   if (mode === 'mascot') {
+    const reservedTop = brandBox ? brandBox.top + brandBox.height + 24 - stageBox.top : 0;
+    const availableHeight = Math.max(320, stageBox.height - reservedTop - (brandBox ? 76 : 0));
     const mascotHeight = portrait
-      ? Math.min(720, Math.max(360, Math.round(stageBox.height * 0.7)))
-      : 640;
+      ? Math.min(hasBrand ? 560 : 720, Math.max(320, Math.round(availableHeight * (hasBrand ? 0.82 : 0.7))))
+      : hasBrand
+        ? Math.min(540, availableHeight)
+        : 640;
     const mascotWidth = Math.round(mascotHeight * 0.78);
     mascotBox = {
       left: Math.round(stageBox.left + (stageBox.width - mascotWidth) / 2),
-      top: Math.round(stageBox.top + (stageBox.height - mascotHeight) / 2),
+      top: brandBox
+        ? Math.min(
+            stageBox.top + reservedTop + Math.max(0, Math.round((availableHeight - mascotHeight) / 2)),
+            (portrait ? portraitBottom : stageBox.top + stageBox.height) - mascotHeight - 16,
+          )
+        : Math.round(stageBox.top + (stageBox.height - mascotHeight) / 2),
       width: mascotWidth,
       height: mascotHeight,
     };
@@ -164,12 +210,35 @@ export const computeStoryShotGeometry = (
     };
   });
 
+  const activeCredit =
+    props.shot.text_windows.find(
+      (w) => w.kind === 'credit' && rawFrame >= w.start_frame && rawFrame < w.end_frame,
+    ) ?? null;
+
+  const creditBox: StoryShotCreditBox | null = activeCredit
+    ? {
+        text: activeCredit.text,
+        claimIds: activeCredit.claim_ids,
+        box: {
+          left: Math.round(stageBox.left + (stageBox.width - Math.min(820, stageBox.width - 48)) / 2),
+          top: Math.min(
+            stageBox.top + stageBox.height - 64,
+            (portrait ? portraitBottom : layout.frame.height - 60) - 56,
+          ),
+          width: Math.min(820, stageBox.width - 48),
+          height: 48,
+        },
+      }
+    : null;
+
   return {
     mode,
     resolvedAssetPath: resolvedAsset?.path ?? null,
     resolvedAsset,
     stageBox,
     mascotBox,
+    brandBox,
+    creditBox,
     motion,
     labelBoxes,
   };
@@ -185,6 +254,7 @@ export const StoryShot: React.FC<StoryShotProps> = ({
   layout: layoutInput,
   assets,
   mascot = null,
+  brandAsset = null,
   frame,
 }) => {
   const currentFrame = useCurrentFrame();
@@ -197,6 +267,7 @@ export const StoryShot: React.FC<StoryShotProps> = ({
     layout,
     assets,
     mascot,
+    brandAsset,
     frame: effectiveFrame,
   });
 
@@ -302,6 +373,66 @@ export const StoryShot: React.FC<StoryShotProps> = ({
               }}
             />
           </div>
+        </div>
+      ) : null}
+
+      {brandAsset && geom.brandBox ? (
+        <div
+          data-story-brand-logo="true"
+          data-brand-asset-path={brandAsset.assetPath}
+          style={{
+            position: 'absolute',
+            left: geom.brandBox.left,
+            top: geom.brandBox.top,
+            width: geom.brandBox.width,
+            height: geom.brandBox.height,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '10px 18px',
+            borderRadius: 20,
+            backgroundColor: 'rgba(255, 255, 255, 0.94)',
+            border: `2.5px solid ${R5_PALETTE.navy}`,
+            boxShadow: '0 8px 20px rgba(18, 48, 74, 0.12)',
+            boxSizing: 'border-box',
+            opacity: geom.motion.opacity,
+          }}
+        >
+          <Img
+            src={staticFile(brandAsset.assetPath)}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+            }}
+          />
+        </div>
+      ) : null}
+
+      {geom.creditBox ? (
+        <div
+          data-story-credit="true"
+          data-claim-ids={geom.creditBox.claimIds.join(',')}
+          style={{
+            position: 'absolute',
+            left: geom.creditBox.box.left,
+            top: geom.creditBox.box.top,
+            width: geom.creditBox.box.width,
+            minHeight: geom.creditBox.box.height,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '8px 20px',
+            borderRadius: 999,
+            backgroundColor: 'rgba(18, 48, 74, 0.92)',
+            color: R5_PALETTE.bg,
+            fontSize: portrait ? 22 : 22,
+            fontWeight: 700,
+            boxSizing: 'border-box',
+            opacity: geom.motion.opacity,
+          }}
+        >
+          <span>{geom.creditBox.text}</span>
         </div>
       ) : null}
 

@@ -23,6 +23,7 @@ import {
   ReferenceDistribution,
 } from './ReferenceDistribution';
 import {
+  computeScaleChainAnatomyState,
   computeScaleChainGeometry,
   R5_PALETTE,
   ScaleChain,
@@ -49,6 +50,7 @@ vi.mock('remotion', () => ({
   Img: 'img',
   staticFile: (path: string) => `static://${path}`,
   useCurrentFrame: () => 15,
+  useVideoConfig: () => ({fps: 30, width: 1920, height: 1080, durationInFrames: 180}),
 }));
 
 const makeShot = (overrides: Partial<ResolvedR5Shot> = {}): ResolvedR5Shot =>
@@ -141,6 +143,101 @@ describe('ScaleChain', () => {
       expect(html).not.toContain('aria-label="Phụ đề đang đọc"');
     }
   });
+
+  it.each([
+    ['16:9', LAYOUTS.youtube_long],
+    ['9:16', LAYOUTS.vertical_clip],
+  ] as const)(
+    'renders registered anatomy diagram and updates across shot.actions cues in %s',
+    (label, layout) => {
+      const shot = makeShot({
+        id: 'SH-ESOPHAGUS',
+        component: 'ScaleChain',
+        tier: 'organ',
+        start_frame: 0,
+        end_frame: 180,
+        actions: [
+          {
+            actor: 'bolus',
+            compartment: 'esophagus',
+            change: 'swallow',
+            outcome: 'descend',
+            start_frame: 0,
+            end_frame: 60,
+          },
+          {
+            actor: 'bolus',
+            compartment: 'aortic_arch',
+            change: 'press',
+            outcome: 'compress',
+            start_frame: 60,
+            end_frame: 120,
+          },
+          {
+            actor: 'bone',
+            compartment: 'wall',
+            change: 'penetrate',
+            outcome: 'impacted',
+            start_frame: 120,
+            end_frame: 180,
+          },
+        ],
+        text_windows: [
+          {
+            kind: 'label',
+            text: 'Chỗ hẹp cung động mạch chủ',
+            claim_ids: ['C01'],
+            exception_reason: null,
+            start_frame: 60,
+            end_frame: 150,
+          },
+        ],
+      });
+      const anatomy = {
+        subject: 'esophagus_aortic_arch_impaction' as const,
+        state: 'diseased' as const,
+        severity: 0.85,
+        motion: 'progressive',
+      };
+      const earlyState = computeScaleChainAnatomyState(shot, layout, anatomy, 15);
+      const midState = computeScaleChainAnatomyState(shot, layout, anatomy, 90);
+      const lateState = computeScaleChainAnatomyState(shot, layout, anatomy, 150);
+
+      const earlyHtml = renderWithLayout(
+        <ScaleChain shot={shot} layout={layout} tiers={customTiers} anatomy={anatomy} frame={15} />,
+        layout,
+      );
+      const midHtml = renderWithLayout(
+        <ScaleChain shot={shot} layout={layout} tiers={customTiers} anatomy={anatomy} frame={90} />,
+        layout,
+      );
+      const lateHtml = renderWithLayout(
+        <ScaleChain shot={shot} layout={layout} tiers={customTiers} anatomy={anatomy} frame={150} />,
+        layout,
+      );
+
+      expect(earlyHtml).toContain('data-r5-component="ScaleChain"');
+      expect(earlyHtml).toContain('data-scalechain-anatomy-stage="true"');
+      expect(earlyHtml).toContain('data-anatomy-subject="esophagus_aortic_arch_impaction"');
+      expect(earlyHtml).toContain('data-layer="esophagus-aortic-arch"');
+      expect(earlyHtml).toContain('data-active-action-index="0"');
+      expect(midHtml).toContain('data-active-action-index="1"');
+      expect(midHtml).toContain('Chỗ hẹp cung động mạch chủ');
+      expect(lateHtml).toContain('data-active-action-index="2"');
+
+      expect(earlyState.activeActionIndex).toBe(0);
+      expect(midState.activeActionIndex).toBe(1);
+      expect(lateState.activeActionIndex).toBe(2);
+      expect(lateState.camera.scale).toBeGreaterThan(earlyState.camera.scale);
+      expect(lateState.visibleLabels.length).toBeGreaterThan(earlyState.visibleLabels.length);
+      expect(earlyHtml).not.toBe(midHtml);
+      expect(midHtml).not.toBe(lateHtml);
+
+      if (label === '9:16') {
+        assertClearsPortraitCaptions(earlyState.stageBox, layout);
+      }
+    },
+  );
 });
 
 describe('ZoomChain', () => {
@@ -261,6 +358,28 @@ describe('TakeawayCard', () => {
     } else {
       expect(html).not.toContain('aria-label="Phụ đề đang đọc"');
     }
+  });
+
+  it('is immediately readable at frame 0 (opacity >= 0.9, never 0.01)', () => {
+    const html = renderWithLayout(
+      <TakeawayCard
+        shot={shot}
+        layout={LAYOUTS.youtube_long}
+        assets={revisionAssets}
+        text="Nuốt cơm khi hóc xương rất nguy hiểm"
+        claimIds={['C01']}
+        tag="Chốt"
+        mascot={mascot}
+        frame={shot.start_frame}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    const opacities = [...html.matchAll(/opacity:([0-9.]+)/g)].map((m) => Number(m[1]));
+    expect(opacities.length).toBeGreaterThanOrEqual(2);
+    for (const op of opacities) {
+      expect(op).toBeGreaterThanOrEqual(0.9);
+    }
+    expect(html).not.toContain('opacity:0.01');
   });
 
   it('rejects takeaway copy exceeding R5_MAX_TAKEAWAY_WORDS (8 words)', () => {
@@ -620,5 +739,83 @@ describe('StoryShot', () => {
         LAYOUTS.youtube_long,
       ),
     ).toThrow(/SH-STORY-EMPTY.*licensed asset or a scene mascot/i);
+
+    // Brand asset alone must NOT bypass fail-closed asset/mascot validation.
+    expect(() =>
+      renderWithLayout(
+        <StoryShot
+          shot={emptyShot}
+          layout={LAYOUTS.youtube_long}
+          assets={[]}
+          mascot={null}
+          brandAsset={{assetPath: 'assets/brand/pyh-logo.svg'}}
+          frame={15}
+        />,
+        LAYOUTS.youtube_long,
+      ),
+    ).toThrow(/SH-STORY-EMPTY.*licensed asset or a scene mascot/i);
   });
+
+  it.each([
+    ['16:9', LAYOUTS.youtube_long],
+    ['9:16', LAYOUTS.vertical_clip],
+  ] as const)(
+    'renders declared brand asset alongside mascot and optional credit window in %s',
+    (label, layout) => {
+      const outroShot = makeShot({
+        id: 'SH-BRAND-OUTRO',
+        kind: 'story',
+        tier: null,
+        component: 'StoryShot',
+        asset_paths: [],
+        actions: [],
+        text_windows: [
+          {
+            kind: 'credit',
+            text: 'Protect Your Health · Y học dự phòng',
+            claim_ids: [],
+            exception_reason: null,
+            start_frame: 0,
+            end_frame: 180,
+          },
+        ],
+      });
+      const mascot = {assetPath: 'assets/brand/mascot/welcome.png', pose: 'welcome' as const};
+      const brandAsset = {assetPath: 'assets/brand/pyh-logo.svg'};
+      const geom = computeStoryShotGeometry({
+        shot: outroShot,
+        layout,
+        assets: [],
+        mascot,
+        brandAsset,
+        frame: 30,
+      });
+      const html = renderWithLayout(
+        <StoryShot
+          shot={outroShot}
+          layout={layout}
+          assets={[]}
+          mascot={mascot}
+          brandAsset={brandAsset}
+          frame={30}
+        />,
+        layout,
+      );
+
+      expect(geom.brandBox).not.toBeNull();
+      expect(geom.mascotBox).not.toBeNull();
+      expect(geom.creditBox).not.toBeNull();
+      expect(html).toContain('data-story-brand-logo="true"');
+      expect(html).toContain('static://assets/brand/pyh-logo.svg');
+      expect(html).toContain('data-story-mascot="true"');
+      expect(html).toContain('data-story-credit="true"');
+      expect(html).toContain('Protect Your Health · Y học dự phòng');
+
+      if (label === '9:16') {
+        assertClearsPortraitCaptions(geom.brandBox!, layout);
+        assertClearsPortraitCaptions(geom.mascotBox!, layout);
+        assertClearsPortraitCaptions(geom.creditBox!.box, layout);
+      }
+    },
+  );
 });

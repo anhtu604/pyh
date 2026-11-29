@@ -21,6 +21,7 @@ vi.mock('remotion', () => ({
   Img: 'img',
   staticFile: (path: string) => `static://${path}`,
   useCurrentFrame: () => 15,
+  useVideoConfig: () => ({fps: 30, width: 1920, height: 1080, durationInFrames: 180}),
 }));
 
 const WORDS = [
@@ -374,5 +375,123 @@ describe('R5ShotScene registry routing and caption policy', () => {
     expect(() =>
       renderScene(makeScene([mascotOnlyShot], {id: 'S94', visual_assets: []}), LAYOUTS.youtube_long, 30),
     ).toThrow(/S94\/SH-STORY-M.*StoryShot requires/i);
+  });
+
+  it('renders ScaleChain with scene.anatomy and updates across shot.actions cues', () => {
+    const scaleShot = makeShotForComponent('ScaleChain', {
+      id: 'SH-S05',
+      tier: 'organ',
+      asset_paths: [],
+      actions: [
+        {
+          actor: 'bolus',
+          compartment: 'esophagus',
+          change: 'swallow',
+          outcome: 'descend',
+          start_frame: 0,
+          end_frame: 90,
+        },
+        {
+          actor: 'bone',
+          compartment: 'aortic_arch',
+          change: 'press',
+          outcome: 'impacted',
+          start_frame: 90,
+          end_frame: 180,
+        },
+      ],
+      text_windows: [
+        {
+          kind: 'scale_bar',
+          text: 'Cơ thể → Thực quản → Thành thực quản',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 180,
+        },
+      ],
+    });
+    const scene = makeScene([scaleShot], {
+      id: 'S05',
+      visual: 'anatomy_animation',
+      anatomy: {
+        subject: 'esophagus_aortic_arch_impaction',
+        state: 'diseased',
+        severity: 0.85,
+        motion: 'progressive',
+      },
+    });
+
+    const cue0 = renderScene(scene, LAYOUTS.youtube_long, 20);
+    const cue1 = renderScene(scene, LAYOUTS.youtube_long, 120);
+
+    expect(cue0).toContain('data-r5-component="ScaleChain"');
+    expect(cue0).toContain('data-scalechain-anatomy-stage="true"');
+    expect(cue0).toContain('data-anatomy-subject="esophagus_aortic_arch_impaction"');
+    expect(cue0).toContain('data-layer="esophagus-aortic-arch"');
+    expect(cue0).toContain('data-active-action-index="0"');
+    expect(cue1).toContain('data-active-action-index="1"');
+    expect(cue0).not.toBe(cue1);
+  });
+
+  it('renders TakeawayCard at frame 0 with readable opacity >= 0.9', () => {
+    const shot = makeShotForComponent('TakeawayCard', {
+      id: 'SH-S01-HOOK',
+      start_frame: 0,
+      end_frame: 180,
+    });
+    const scene = makeScene([shot], {id: 'S01'});
+    const frame0Html = renderScene(scene, LAYOUTS.youtube_long, 0);
+
+    expect(frame0Html).toContain('data-r5-component="TakeawayCard"');
+    expect(frame0Html).not.toContain('opacity:0.01');
+    const opacities = [...frame0Html.matchAll(/opacity:([0-9.]+)/g)].map((m) => Number(m[1]));
+    expect(opacities.length).toBeGreaterThanOrEqual(2);
+    for (const op of opacities) {
+      expect(op).toBeGreaterThanOrEqual(0.9);
+    }
+  });
+
+  it('routes StoryShot brand_outro with declared brand asset alongside mascot and still fails closed without asset/mascot', () => {
+    const outroShot = makeShotForComponent('StoryShot', {
+      id: 'SH-S43-OUTRO',
+      asset_paths: [],
+      actions: [],
+      text_windows: [
+        {
+          kind: 'credit',
+          text: 'Protect Your Health',
+          claim_ids: [],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 180,
+        },
+      ],
+    });
+    const outroScene = makeScene([outroShot], {
+      id: 'S43',
+      visual: 'brand_outro',
+      visual_assets: [
+        {path: 'assets/brand/pyh-logo.svg', role: 'brand'},
+        {path: 'assets/brand/mascot/welcome.png', role: 'mascot', pose: 'welcome'},
+      ],
+    });
+
+    const outroHtml = renderScene(outroScene, LAYOUTS.youtube_long, 30);
+    expect(outroHtml).toContain('data-r5-component="StoryShot"');
+    expect(outroHtml).toContain('data-story-brand-logo="true"');
+    expect(outroHtml).toContain('static://assets/brand/pyh-logo.svg');
+    expect(outroHtml).toContain('data-story-mascot="true"');
+    expect(outroHtml).toContain('data-story-credit="true"');
+
+    // Brand asset alone without licensed asset or mascot must still fail closed.
+    const brandOnlyScene = makeScene([outroShot], {
+      id: 'S43-NO-MASCOT',
+      visual: 'brand_outro',
+      visual_assets: [{path: 'assets/brand/pyh-logo.svg', role: 'brand'}],
+    });
+    expect(() => renderScene(brandOnlyScene, LAYOUTS.youtube_long, 30)).toThrow(
+      /S43-NO-MASCOT\/SH-S43-OUTRO.*StoryShot requires/i,
+    );
   });
 });
