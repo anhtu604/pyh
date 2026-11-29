@@ -61,6 +61,7 @@ from healthvideo.workflows.voice_prep import VoicePrepSheet, load_voice_prep_lex
 
 PENDING = 'reviews/product/pending.yaml'
 REBUILD_MARKER = 'reviews/product/rebuild-requested.yaml'
+REREVIEW_FILE = 'reviews/product/rereview.yaml'
 APPLIED_ANSWERS_FILE = 'reviews/product/applied-doctor-answers.yaml'
 REPORT = 'reviews/product-review.yaml'
 LOG = 'reviews/product-review-log.yaml'
@@ -220,6 +221,121 @@ def render_hash(project: Path) -> str:
         return canonical_json_hash({name: sha256_file(rev / name)
                                     for name in paths if (rev / name).is_file()})
     return sha256_file(rev / RENDER_MANIFEST)
+
+
+def review_bundle_hash(project: Path) -> str:
+    """Hash the full bundle inspected by product_critic."""
+    rev = _root(project)
+    bundle_paths = (
+        'renders/video.mp4',
+        'posts/posts.yaml',
+        'posts/shorts-plan.yaml',
+        'posts/thumbnail.png',
+        'reviews/video-qa.json',
+        'renders/pronunciation-qa.json',
+        'reviews/motion-report.json',
+        'storyboard/storyboard.yaml',
+    )
+    files = {rel: sha256_file(rev / rel) for rel in bundle_paths if (rev / rel).is_file()}
+    return canonical_json_hash({'render_sha256': render_hash(project), 'files': files})
+
+
+def rubric_version(root: Path) -> str:
+    """Identify the active Station 12 rubric version."""
+    criteria = criteria_for_revision(root)
+    digest = canonical_json_hash({
+        'criteria': sorted(criteria.items()),
+        'pass_score': PASS_SCORE,
+        'max_decisions': MAX_DECISIONS,
+        'style_a': style_a_active(root),
+    })
+    return f'product:{digest[:16]}'
+
+
+def explicit_rereview_reason(project: Path) -> str | None:
+    """Return explicit dev-lead/doctor re-review reason if recorded for Station 12."""
+    rev = _root(project)
+    marker = rev / REREVIEW_FILE
+    if marker.is_file():
+        try:
+            data = read_yaml(marker)
+            reason = str(data.get('reason') or '').strip() if isinstance(data, dict) else ''
+            if reason:
+                return reason
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            pass
+    try:
+        layout = resolve_project_layout(project)
+        guidance_path = project.parents[1] / 'topics/logs' / project.name / 'leader-guidance.yaml'
+        if guidance_path.is_file():
+            guidance = read_yaml(guidance_path)
+            if (isinstance(guidance, dict)
+                    and guidance.get('revision') == layout.manifest.active_revision
+                    and guidance.get('step') == 'product_review'):
+                reason = str(guidance.get('rereview_reason') or guidance.get('reason')
+                             or guidance.get('brief') or '').strip()
+                if reason:
+                    return reason
+    except (OSError, TypeError, ValueError, IndexError, yaml.YAMLError):
+        pass
+    wf_path = rev / 'workflow.yaml'
+    if wf_path.is_file():
+        try:
+            wf = read_yaml(wf_path)
+            reason = str(wf.get('rereview_reason') or '').strip() if isinstance(wf, dict) else ''
+            if reason:
+                return reason
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            pass
+    return None
+
+
+def request_rereview(project: Path, *, reason: str, requested_by: str = 'dev_lead') -> Path:
+    """Record an explicit Station 12 re-review reason for the current bundle."""
+    clean = str(reason or '').strip()
+    if not clean:
+        raise ValueError('Yêu cầu chấm lại phải ghi rõ lý do.')
+    rev = _root(project)
+    path = rev / REREVIEW_FILE
+    write_yaml_atomic(path, {
+        'version': 1,
+        'reason': clean,
+        'requested_by': str(requested_by or 'dev_lead').strip(),
+        'bundle_sha256': review_bundle_hash(project),
+        'rubric_version': rubric_version(rev),
+    })
+    return path
+
+
+def reusable_review(project: Path, *, rereview_reason: str | None = None) -> dict | None:
+    """Return an existing valid Station 12 report when bundle hash + rubric version match (Q8)."""
+    if str(rereview_reason or '').strip() or explicit_rereview_reason(project):
+        return None
+    if render_is_stale(project):
+        return None
+    rev = _root(project)
+    review_budget.recover_results(rev)
+    log = _log(rev)
+    start = int(log.get('submitted', 0))
+    rounds = list(log['rounds'])[start:]
+    if not rounds:
+        return None
+    latest = rounds[-1]
+    if latest.get('render_sha256') != render_hash(project):
+        return None
+    if latest.get('bundle_sha256') != review_bundle_hash(project):
+        return None
+    style_required = style_a_active(rev)
+    if latest.get('rubric_version') != rubric_version(rev):
+        return None
+    try:
+        report = ProductReviewReport.model_validate({
+            key: latest[key] for key in ProductReviewReport.model_fields if key in latest
+        })
+        _validated(report, allow_legacy=not style_required, style_required=style_required)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return None
+    return dict(latest)
 
 
 def _parse_utc_dt(value: object) -> datetime | None:
@@ -724,9 +840,19 @@ def _validated(
     validate_decisions(report.decisions)
     allowed_keys = (set(CRITERIA), set(LEGACY_CRITERIA)) if allow_legacy else (set(CRITERIA),)
     if set(report.scores) not in allowed_keys:
-        raise ValueError('Báo cáo duyệt sản phẩm phải có đủ đúng các tiêu chí.')
-    if any(not 1 <= score <= 10 for score in report.scores.values()):
-        raise ValueError('Điểm duyệt sản phẩm phải từ 1 đến 10.')
+        expected = set(CRITERIA) if style_required else set(LEGACY_CRITERIA)
+        missing_keys = sorted(expected - set(report.scores))
+        extra_keys = sorted(set(report.scores) - set(CRITERIA))
+        parts = []
+        if missing_keys:
+            parts.append('thiếu: ' + ', '.join(missing_keys))
+        if extra_keys:
+            parts.append('thừa: ' + ', '.join(extra_keys))
+        detail = f" ({'; '.join(parts)})" if parts else ''
+        raise ValueError(f'Báo cáo duyệt sản phẩm phải có đủ đúng các tiêu chí{detail}.')
+    bad_scores = [f'{key}={score}' for key, score in report.scores.items() if not 1 <= score <= 10]
+    if bad_scores:
+        raise ValueError(f"Điểm duyệt sản phẩm phải từ 1 đến 10 ({', '.join(bad_scores)}).")
     for issue in report.issues:
         if issue.criterion not in CRITERIA:
             raise ValueError(f'Tiêu chí không tồn tại: {issue.criterion}')
@@ -888,6 +1014,8 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
     entry = {
         'round': len(log['rounds']) + 1,
         'render_sha256': reviewed_hash,
+        'bundle_sha256': review_bundle_hash(project),
+        'rubric_version': rubric_version(root),
         'passed': (all(score >= PASS_SCORE for key, score in report.scores.items() if key in blocking)
                    and len(report.decisions) <= MAX_DECISIONS
                    and not any(i.blocking_safety for i in report.issues)),
@@ -902,6 +1030,7 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
         for old_round in log['rounds'][:-1]:
             old_round.pop('snapshot', None)
     write_yaml_atomic(root / LOG, {'version': 1, **log})
+    (root / REREVIEW_FILE).unlink(missing_ok=True)
     report_file.unlink()
     return entry
 

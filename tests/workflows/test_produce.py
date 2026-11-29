@@ -1370,3 +1370,144 @@ def test_remotion_bundle_outside_staging_dir_and_cleaned_on_error(tmp_path, monk
     assert not out_dir.is_relative_to(public_dir)
     assert out_dir.parent == public_dir.parent
     assert not out_dir.exists()
+
+
+def test_real_props_validated_before_remotion(tmp_path: Path, monkeypatch) -> None:
+    from healthvideo.workflows import draft as draft_workflow
+    from healthvideo.workflows.incidents import IncidentError
+
+    if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
+        pytest.skip("video/node_modules missing")
+
+    project = _r5_project(tmp_path, monkeypatch=monkeypatch)
+    revision = project / "revisions/001"
+    board_data = read_yaml(revision / "storyboard/storyboard.yaml")
+    board_data["scenes"][0]["shots"][0] = {
+        "id": "SH0",
+        "kind": "credit",
+        "tier": None,
+        "component": "CreditCard",
+        "asset_paths": [],
+        "question_ids": ["Q1"],
+        "start": {"kind": "scene_start"},
+        "end": {"kind": "scene_end"},
+        "actions": [],
+        "text_windows": [],
+    }
+    write_yaml_atomic(revision / "storyboard/storyboard.yaml", board_data)
+    # Simulate a legacy medical approval created before the TS precheck existed.
+    with monkeypatch.context() as m:
+        m.setattr(draft_workflow, "validate_estimated_layout", lambda *a, **kw: None)
+        approve_gate(project, GateKind.MEDICAL, reviewer="doctor", now=V2_REVIEWED_AT)
+    _r5_alignment(monkeypatch)
+
+    with pytest.raises(IncidentError) as exc_info:
+        produce_project(
+            project,
+            SilentTTS(),
+            lambda _: pytest.fail("Remotion must not be invoked when real props fail validation"),
+            music=False,
+        )
+    inc = exc_info.value.incident
+    assert inc.klass == "deterministic_data"
+    assert inc.code == "component.CreditCard.missing_assets"
+    assert inc.target.scene == "S01"
+    assert inc.target.shot == "SH0"
+
+
+def test_realtime_r5_failure_routes_deterministic_data_with_scene_and_shot(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from healthvideo.render import timing
+    from healthvideo.workflows.incidents import IncidentError, decide
+    from tests.helpers import write_critic_review_fixture
+
+    if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
+        pytest.skip("video/node_modules missing")
+
+    project = _r5_project(tmp_path, monkeypatch=monkeypatch)
+    revision = project / "revisions/001"
+    script_data = read_yaml(revision / "script/script.yaml")
+    line_ids = [line["id"] for line in script_data["lines"]]
+    first_line_id = line_ids[0]
+    narration = "AlphaOne BetaTwo GammaThree DeltaFour"
+    script_data["lines"][0]["text"] = narration
+    write_yaml_atomic(revision / "script/script.yaml", script_data)
+
+    board_data = read_yaml(revision / "storyboard/storyboard.yaml")
+    board_data["r5_contract"]["questions"][0]["text"] = "AlphaOne"
+    board_data["r5_contract"]["questions"][1]["text"] = "AlphaOne"
+    board_data["scenes"][0]["narration"] = narration
+    board_data["scenes"][0]["shots"][0] = {
+        "id": "SH_MECH",
+        "kind": "mechanism",
+        "tier": "cell",
+        "component": "ScaleChain",
+        "asset_paths": [],
+        "question_ids": ["Q1"],
+        "start": {"kind": "scene_start"},
+        "end": {"kind": "scene_end"},
+        "actions": [
+            {
+                "actor": "cell",
+                "compartment": "liver",
+                "change": "swells",
+                "outcome": "stress",
+                "start": {"kind": "scene_start"},
+                "end": {"kind": "phrase", "line_id": first_line_id, "phrase": "GammaThree"},
+            },
+            {
+                "actor": "cell",
+                "compartment": "membrane",
+                "change": "leaks",
+                "outcome": "release",
+                "start": {"kind": "phrase", "line_id": first_line_id, "phrase": "GammaThree"},
+                "end": {"kind": "scene_end"},
+            },
+        ],
+        "text_windows": [],
+    }
+    write_yaml_atomic(revision / "storyboard/storyboard.yaml", board_data)
+    write_critic_review_fixture(project, product=False)
+    with monkeypatch.context() as m:
+        m.setattr(
+            timing,
+            "estimate_line_ms",
+            lambda *a, **kw: {lid: (9000 if lid == first_line_id else 3000) for lid in line_ids},
+        )
+        approve_gate(project, GateKind.MEDICAL, reviewer="doctor", now=V2_REVIEWED_AT)
+    _r5_alignment(monkeypatch)
+
+    class LongActionTTS(SilentTTS):
+        def synthesize(self, request, output):
+            result = super().synthesize(request, output)
+            if "AlphaOne" not in request.text:
+                return result
+            with wave.open(str(output), "rb") as stream:
+                params = stream.getparams()
+                frames = stream.readframes(stream.getnframes())
+            target_frames = round(14.0 * params.framerate)
+            padded = (frames * ((target_frames // max(1, len(frames) // (params.sampwidth * params.nchannels))) + 2))[
+                : target_frames * params.sampwidth * params.nchannels
+            ]
+            with wave.open(str(output), "wb") as stream:
+                stream.setparams(params)
+                stream.writeframes(padded)
+            return result
+
+    with pytest.raises(IncidentError) as exc_info:
+        produce_project(
+            project,
+            LongActionTTS(),
+            lambda _: pytest.fail("Remotion must not run on real-time R5 failure"),
+            music=False,
+        )
+    inc = exc_info.value.incident
+    assert inc.klass == "deterministic_data"
+    assert inc.target.file == "storyboard/storyboard.yaml"
+    assert inc.target.scene == "S01"
+    assert inc.target.shot == "SH_MECH"
+
+    decision = decide(tmp_path / "topics-root", project.name, inc, role="editor")
+    assert decision.action == "route_to_owner"
+    assert decision.owner_role == "storyboard_director"

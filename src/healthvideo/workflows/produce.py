@@ -7,6 +7,7 @@ import shutil
 import sys
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack, contextmanager
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from tempfile import mkdtemp
 from typing import Any
@@ -42,6 +43,7 @@ from healthvideo.domain.asset_manifest import (
     load_asset_manifest,
 )
 from healthvideo.domain.brand import load_brand_profile
+from healthvideo.domain.clip_plan import CTA_FRAMES, MAX_CLIP_FRAMES
 from healthvideo.domain.format_profile import FORMAT_SPECS
 from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
 from healthvideo.domain.hook_outro import validate_hook_outro
@@ -71,6 +73,7 @@ from healthvideo.render.input import (
     R5RevisionAsset,
     audio_timing_qa,
     build_render_input,
+    validate_render_inputs,
 )
 from healthvideo.render.openmontage import require_preview_renderer, selected_renderer
 from healthvideo.render.quality import (
@@ -82,8 +85,10 @@ from healthvideo.render.remotion import (
     active_bundle,
     build_render_argv,
     default_windows_gl_options,
+    raise_for_render_failure,
     render_gl_fallback_argv,
     renderer_identity,
+    snapshot_render_logs,
 )
 from healthvideo.render.run import (
     OUTPUT_NAME,
@@ -134,6 +139,7 @@ from healthvideo.workflows.gate_review import (
     medical_reviewed_paths,
     validate_r5_render_report,
 )
+from healthvideo.workflows.incidents import Incident, IncidentError, Target
 from healthvideo.workflows.long_form import (
     CLIP_PLAN_ARTIFACT,
     _resolve_effective_clip_plan,
@@ -210,6 +216,38 @@ def _ensure_contact_sheet(artifact_root: Path) -> None:
         prepare_contact_sheet(artifact_root)
     if reviewed:
         prepare_contact_sheet(artifact_root, final=True)
+
+
+def _r5_runtime_incident_error(
+    error: ValueError, *, revision: str, input_hash: str
+) -> IncidentError:
+    """Map real-time R5 resolution/quality errors to deterministic_data with exact scene/shot."""
+    detail = str(error)
+    scene_id: str | None = None
+    shot_id: str | None = None
+    match = re.search(r"\bScene\s+([^\s:]+)\s+shot\s+([^\s:]+)", detail)
+    if match:
+        scene_id = None if match.group(1) == "*" else match.group(1)
+        shot_id = None if match.group(2) == "*" else match.group(2)
+    else:
+        pair = re.search(r"\bScene/shot\s+([^/\s]+)/(?:([^\s,]+))", detail)
+        if pair and "," not in detail[pair.start() : pair.end() + 4]:
+            scene_id = None if pair.group(1) == "*" else pair.group(1)
+            shot_id = None if pair.group(2) == "*" else pair.group(2)
+    code = "r5.shot_resolution_failed" if "resolution failed" in detail else "r5.quality_failed"
+    if "visual gap" in detail or "action gap" in detail:
+        code = "r5.visual_gap"
+    return IncidentError(
+        Incident(
+            revision=revision,
+            station="produce",
+            code=code,
+            target=Target(file="storyboard/storyboard.yaml", scene=scene_id, shot=shot_id),
+            input_hash=input_hash,
+            klass="deterministic_data",
+            message=detail,
+        )
+    )
 
 
 def _gpu_fallback_runner(base_runner: Runner) -> Runner:
@@ -527,7 +565,8 @@ def _produce_v2_inner(
         read_yaml(layout.artifact_root / "script" / "script.yaml")
     )
     storyboard = Storyboard.model_validate(
-        read_yaml(layout.artifact_root / "storyboard" / "storyboard.yaml")
+        read_yaml(layout.artifact_root / "storyboard" / "storyboard.yaml"),
+        context={"allow_legacy_render_parity": True},
     )
     validate_anatomy_subjects(storyboard)
     style_spec = pinned_style_spec(layout.artifact_root)
@@ -916,9 +955,16 @@ def _produce_v2_inner(
         )})
         r5_quality_report = None
         if storyboard.quality_profile == "r5_v1":
-            storyboard = resolve_r5_shots(storyboard)
-            r5_quality_report = measure_r5_quality(storyboard)
-            validate_r5_quality(r5_quality_report, estimated=False)
+            try:
+                storyboard = resolve_r5_shots(storyboard)
+                r5_quality_report = measure_r5_quality(storyboard)
+                validate_r5_quality(r5_quality_report, estimated=False)
+            except ValueError as error:
+                raise _r5_runtime_incident_error(
+                    error,
+                    revision=project.active_revision,
+                    input_hash=input_hash,
+                ) from error
         narration_board = long_form_storyboard(storyboard)
         narration_lines = {scene.script_line_id for scene in narration_board.scenes
                            if scene.script_line_id is not None}
@@ -1058,6 +1104,20 @@ def _produce_v2_inner(
             )
             r5_report_sha256 = sha256_file(staged_r5_report)
         gc.collect()
+        incidents = validate_render_inputs(
+            [staged_render_input],
+            revision=project.active_revision,
+            station="produce",
+            input_hash=input_hash,
+        )
+        if incidents:
+            first = incidents[0]
+            target = (
+                replace(first.target, file="storyboard/storyboard.yaml")
+                if first.klass == "deterministic_data"
+                else first.target
+            )
+            raise IncidentError(replace(first, target=target))
         media_probe: dict[str, Any] | None = None
         clip_probes: dict[str, dict[str, Any]] = {}
         with (
@@ -1144,9 +1204,15 @@ def _produce_v2_inner(
                                 )
                         else:
                             argv = build_render_argv(staged_render_input, staged_output, staging_dir)
+                            before_logs = snapshot_render_logs()
                             exit_code = render_runner(argv)
                             if exit_code != 0:
-                                raise RuntimeError(f"Remotion render failed with exit code {exit_code}")
+                                raise_for_render_failure(
+                                    before_logs=before_logs,
+                                    revision=project.active_revision,
+                                    station="produce",
+                                    default_error=f"Remotion render failed with exit code {exit_code}",
+                                )
                             if not staged_output.is_file():
                                 raise FileNotFoundError(
                                     f"Remotion render did not create output: {staged_output}"
@@ -1672,7 +1738,7 @@ def _clip_qa_is_valid(run_dir: Path, clip_id: str) -> bool:
         scenes = render_input["scenes"]
         end = scenes[-1]["start_frame"] + scenes[-1]["duration_frames"]
         frames = end + render_input["youtube_cta"]["duration_frames"]
-        if not 1800 <= frames <= 5400 or timing.get("intentional_tail_frames") != 90:
+        if frames <= CTA_FRAMES or frames > MAX_CLIP_FRAMES or timing.get("intentional_tail_frames") != CTA_FRAMES:
             return False
         expected_alignment = [
             (scene["id"], round(scene["start_frame"] * 1000 / 30)) for scene in scenes

@@ -22,6 +22,7 @@ from healthvideo.storage.files import (
     read_agent_yaml,
     read_yaml,
     replace_directory_atomic,
+    sha256_file,
     write_text_atomic,
     write_yaml_atomic,
 )
@@ -30,6 +31,25 @@ from healthvideo.workflows.draft import _project, _validate, validate_estimated_
 from healthvideo.workflows.factory_standards import style_a_active
 
 _PINNED_OUTRO_TEXTS = frozenset({CHANNEL_OUTRO_TEXT, OUTRO_TEXT})
+STORYBOARD_CONTRACT_VERSION = 1
+_STORYBOARD_INPUT_FILES = (
+    "script/script.yaml",
+    "script/outline.yaml",
+    "explainer/explainer.yaml",
+    "evidence/ledger.yaml",
+    "workflow/standards.yaml",
+    "assets/r5/catalog.yaml",
+)
+
+
+def storyboard_input_hash(revision: Path) -> str:
+    """Hash direct revision inputs and contract version for storyboard checkpoints."""
+    files = {
+        rel: sha256_file(revision / rel)
+        for rel in _STORYBOARD_INPUT_FILES
+        if (revision / rel).is_file()
+    }
+    return canonical_json_hash({"contract_version": STORYBOARD_CONTRACT_VERSION, "files": files})
 
 
 def normalize_outro(data: dict, script) -> dict:
@@ -167,6 +187,7 @@ def submit_storyboard_design(
             rework.storyboard_failure(project_dir, files, error)
             raise
         (revision / rework.STORYBOARD_PLAN).unlink(missing_ok=True)
+        (revision / "storyboard/parts-checkpoint.yaml").unlink(missing_ok=True)
         return result
 
 

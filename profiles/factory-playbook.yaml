@@ -67,3 +67,8 @@ rules:
   action: retry_cycle
   direction: Cho phép xử lý / thử sửa thêm 1 chu kỳ
   max_auto_per_incident: 1
+- id: PB-007
+  created: '2026-11-28'
+  source: seed
+  supersedes: [PB-004, PB-005, PB-006]
+  direction: Kiểm đầu vào và lịch sử sự cố trước khi cấp lượt chạy storyboard.

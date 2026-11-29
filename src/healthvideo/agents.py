@@ -157,6 +157,7 @@ class AgentResult:
     failure_kind: str | None = None
     used_local: bool = False
     local_data: Any = None
+    timed_out: bool = False
 
 
 class AllAgentsExhausted(RuntimeError):
@@ -398,6 +399,7 @@ def invoke(
             quota_exhausted=False,
             log_path=log_path,
             failure_kind=kind,
+            timed_out=isinstance(exc, subprocess.TimeoutExpired),
         )
     finally:
         # Keep the child identity available if the running marker survives.

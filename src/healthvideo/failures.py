@@ -17,11 +17,19 @@ _CONFIGURATION = (
 _TRANSIENT = (
     'văn bản bị mất dấu (mã hóa)',
     "no capacity available", "high traffic", "code 503", "overloaded",
-    "connection reset", "connection refused", "connection timed out",
-    "network error", "network is unreachable", "temporary failure", "timed out",
+    "connection reset", "connectionreset", "connection refused", "connection timed out",
+    "network reset", "urlopen error", "timeout",
+    "network error", "network is unreachable", "temporary failure", "temporary network failure", "timed out",
     "econnreset", "enotfound", "rate limit", "quota", "temporarily unavailable",
     "service unavailable",
 )
+
+
+def has_transient_http_status(text: str) -> bool:
+    return bool(re.search(
+        r"\b(?:http(?:\s+error)?|status(?:\s+code)?|code)\s*[:=]?\s*(?:429|5\d\d)\b",
+        text, re.IGNORECASE,
+    ))
 
 
 def is_file_contention(value: BaseException | str) -> bool:
@@ -50,7 +58,7 @@ def classify_failure(value: BaseException | str, *, consecutive_failures: int = 
         return "configuration" if consecutive_failures >= MAX_FILE_LOCK_FAILURES else "transient"
     text = str(value).lower()
     if (isinstance(value, (ConnectionError, TimeoutError, subprocess.TimeoutExpired))
-            or re.search(r"\b(?:429|502|503|504)\b", text)
+            or has_transient_http_status(text)
             or any(pattern in text for pattern in _TRANSIENT)):
         return "transient"
     if isinstance(value, PermissionError) or any(pattern in text for pattern in _CONFIGURATION):

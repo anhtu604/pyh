@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import (
     change_request,
@@ -16,11 +16,23 @@ from healthvideo.workflows import (
     dashboard,
     doctor_questions,
     factory,
+    incidents,
     playbook,
     repair_service,
     review_budget,
 )
 from tests.helpers import create_v2_project_fixture
+
+
+def _record_script_round(revision, event, issue_id):
+    report = revision / 'reviews/script-review.yaml'
+    write_yaml_atomic(report, {'summary': 'Fixture'})
+    review_budget.consume_review_budget(revision, 'script', event)
+    review_budget.finish_attempt(revision, 'script', event, outcome='reported', detail='fixture', report=report)
+    review_budget.record_evidence(revision, 'script', event, {
+        'script_sha256': sha256_file(revision / 'script/script.yaml'),
+        'issues': [{'issue_id': issue_id}],
+    }, result=True)
 
 
 @pytest.fixture(autouse=True)
@@ -137,10 +149,10 @@ def test_playbook_is_append_only_and_disables_turns_off_rule(tmp_path):
         'ConnectionResetError: [WinError 10054] ConnectionReset',
         'HTTP 429 Too Many Requests',
         'HTTP 503 Service Unavailable',
-        'RuntimeError: OA retrieval failed',
+        'RuntimeError: OA retrieval failed (HTTP 503)',
     ],
 )
-def test_transient_network_errors_backoff_then_escalate_without_diagnose(tmp_path, monkeypatch, error_text):
+def test_transient_network_errors_backoff_then_ticket_without_diagnose(tmp_path, monkeypatch, error_text):
     project = create_v2_project_fixture(tmp_path / 'projects')
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
@@ -148,15 +160,16 @@ def test_transient_network_errors_backoff_then_escalate_without_diagnose(tmp_pat
     blocked.write_text(error_text, encoding='utf-8')
 
     monkeypatch.setattr(repair_service, '_active', lambda *args: False)
-    monkeypatch.setattr(playbook, 'DEFAULT_AUTO_RETRIES', 0)
     released = []
     monkeypatch.setattr(repair_service, '_release', lambda root, slug: released.append((root, slug)))
     ask_calls = []
     monkeypatch.setattr(repair_service, '_ask', lambda *args, **kwargs: ask_calls.append(args))
 
-    expected_delays = playbook.TRANSIENT_BACKOFF_SECONDS
+    now = datetime.now(UTC)
+    monkeypatch.setattr(incidents, '_now', lambda: now)
+    expected_delays = (120, 600, 1800)
     for idx, expected_delay in enumerate(expected_delays, start=1):
-        before = datetime.now(UTC)
+        before = now
         assert repair_service.repair_once(tmp_path, project.name) == 'cooldown'
         rec = read_yaml(logs / repair_service.REPORT)
         assert rec['transient_failures'] == idx
@@ -171,18 +184,15 @@ def test_transient_network_errors_backoff_then_escalate_without_diagnose(tmp_pat
         assert repair_service.repair_once(tmp_path, project.name) == 'cooldown'
 
         # Expire cooldown -> releases project for retry
-        rec['retry_after'] = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
-        write_yaml_atomic(logs / repair_service.REPORT, rec)
+        now += timedelta(seconds=expected_delay)
         assert repair_service.repair_once(tmp_path, project.name) == 'retry_requested'
         assert len(released) == idx
         assert ask_calls == []
 
-    # 4th failure after MAX_TRANSIENT_FAILURES -> escalates to doctor (no playbook rule in tmp_path)
-    assert repair_service.repair_once(tmp_path, project.name) == 'exhausted'
+    assert repair_service.repair_once(tmp_path, project.name) == 'awaiting_dev'
     assert ask_calls == []
-    q = doctor_questions.open_question(tmp_path, project.name)
-    assert q is not None and q['kind'] == 'escalation'
-    assert q['signature'] == playbook.incident_signature('repair', error_text)
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    assert len(incidents.open_tickets(tmp_path)) == 1
 
 
 def test_matching_playbook_rule_applies_without_doctor_question_logs_chat_and_respects_budget(tmp_path, monkeypatch):
@@ -196,9 +206,7 @@ def test_matching_playbook_rule_applies_without_doctor_question_logs_chat_and_re
     # Exhaust script review budget cleanly
     (rev / 'reviews/script-review-log.yaml').unlink(missing_ok=True)
     for idx in range(2):
-        ev = f'ev-{idx}'
-        review_budget.consume_review_budget(rev, 'script', ev)
-        review_budget.record_evidence(rev, 'script', ev, {'issues': [{'issue_id': 'style-01', 'fix': 'Rewrite'}]})
+        _record_script_round(rev, f'ev-{idx}', 'style-01')
     assert review_budget.review_budget_status(rev, 'script')['exhausted'] is True
 
     playbook.append_rule(
@@ -214,7 +222,6 @@ def test_matching_playbook_rule_applies_without_doctor_question_logs_chat_and_re
     )
 
     monkeypatch.setattr(repair_service, '_active', lambda *args: False)
-    monkeypatch.setattr(playbook, 'DEFAULT_AUTO_RETRIES', 0)
     released = []
     monkeypatch.setattr(repair_service, '_release', lambda root, slug: released.append((root, slug)))
     monkeypatch.setattr(factory, 'wake_background', lambda root: None)
@@ -244,39 +251,37 @@ def test_matching_playbook_rule_applies_without_doctor_question_logs_chat_and_re
     messages = chat.load(tmp_path, project.name)
     assert any('Xưởng tự xử lý theo định hướng PB-001 (ngày 2026-11-25):' in m['text'] for m in messages)
 
-    # Durable counter in leader-repair.yaml: 2nd hit exceeds max_auto_per_incident=1 -> asks doctor
-    assert repair_service.repair_once(tmp_path, project.name) == 'needs_attention'
-    q = doctor_questions.open_question(tmp_path, project.name)
-    assert q is not None and q['kind'] == 'escalation'
-    assert q['signature'] == 'repair:station07_review_budget_style'
+    # A second poll sees the same input and the newly granted round is still unused.
+    assert repair_service.repair_once(tmp_path, project.name) == 'waiting_input'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    assert len(released) == 1
 
 
-def test_doctor_answer_learns_rule_and_auto_applies_next_time(tmp_path, monkeypatch):
+def test_doctor_answer_learns_project_specific_rule(tmp_path, monkeypatch):
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    detail = 'ValueError: Custom renderer layout overflow on caption box'
+    detail = 'Trạm 07 cần hướng dẫn: kịch bản còn quá dài.'
     (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
 
-    # Pre-exhaust repair attempts and default auto-retries so it escalates to doctor
-    sig = playbook.incident_signature('repair', detail)
+    # Preserve the context of an editorial stop that has reached its quality limit.
     write_yaml_atomic(logs / repair_service.REPORT, {
         'revision': '001',
         'attempts': repair_service.MAX_REPAIRS,
         'attempts_before_incident': 0,
-        'playbook_auto_counts': {f'default:{sig}': playbook.DEFAULT_AUTO_RETRIES},
         'incident': {'state': WorkflowState.DRAFT_READY.value, 'reason': repair_service._normalize_incident_reason(detail)},
         'diagnosis': {'action': 'hold', 'cause': 'Layout overflow', 'evidence': ['log'], 'delegate_role': 'writer', 'brief': 'Check caption'},
     })
 
     monkeypatch.setattr(repair_service, '_active', lambda *args: False)
-    monkeypatch.setattr(playbook, 'DEFAULT_AUTO_RETRIES', 0)
+    monkeypatch.setattr(repair_service, '_ask', lambda *args: repair_service.Diagnosis(
+        action='hold', cause='Kịch bản còn quá dài.', evidence=['critic'], brief='Chọn phạm vi cắt gọn.'))
     released = []
     monkeypatch.setattr(repair_service, '_release', lambda root, slug: released.append((root, slug)))
     monkeypatch.setattr(factory, 'wake_background', lambda root: None)
     monkeypatch.setattr(chat, 'start', lambda *args, **kwargs: None)
 
-    assert repair_service.repair_once(tmp_path, project.name) == 'exhausted'
+    assert repair_service.repair_once(tmp_path, project.name) == 'needs_attention'
     q = doctor_questions.open_question(tmp_path, project.name)
     assert q is not None and q['signature']
 
@@ -317,7 +322,7 @@ def test_doctor_answer_learns_rule_and_auto_applies_next_time(tmp_path, monkeypa
         'incident': {'state': WorkflowState.DRAFT_READY.value, 'reason': repair_service._normalize_incident_reason(detail)},
     })
     # M3 2026-11-27: a learned rule is scoped to its project; another project asks the doctor.
-    assert repair_service.repair_once(tmp_path, project2.name) == 'exhausted'
+    assert repair_service.repair_once(tmp_path, project2.name) == 'needs_attention'
     assert doctor_questions.open_question(tmp_path, project2.name) is not None
     assert not any(learned.id in m['text'] for m in chat.load(tmp_path, project2.name))
 
@@ -404,7 +409,6 @@ def test_safety_guards_never_auto_handle_pronunciation_pin_account_or_blocking_s
         created='2026-11-25',
     )
     monkeypatch.setattr(repair_service, '_active', lambda *args: False)
-    monkeypatch.setattr(playbook, 'DEFAULT_AUTO_RETRIES', 0)
     released = []
     monkeypatch.setattr(repair_service, '_release', lambda root, slug: released.append((root, slug)))
 
@@ -456,7 +460,7 @@ def test_repair_diagnose_prompt_mentions_transient_auto_retry(tmp_path, monkeypa
     assert 'requires_doctor' in prompts[0]
 
 
-def test_default_auto_retries_twice_without_playbook_rule_then_asks_doctor_with_options(tmp_path, monkeypatch):
+def test_quality_stop_asks_doctor_once_without_default_retries(tmp_path, monkeypatch):
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
     rev = project / 'revisions/001'
     logs = tmp_path / 'topics/logs' / project.name
@@ -465,9 +469,7 @@ def test_default_auto_retries_twice_without_playbook_rule_then_asks_doctor_with_
     (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
     (rev / 'reviews/script-review-log.yaml').unlink(missing_ok=True)
     for idx in range(2):
-        ev = f'ev-{idx}'
-        review_budget.consume_review_budget(rev, 'script', ev)
-        review_budget.record_evidence(rev, 'script', ev, {'issues': [{'issue_id': 'style-09', 'fix': 'Shorten'}]})
+        _record_script_round(rev, f'ev-{idx}', 'style-09')
 
     monkeypatch.setattr(repair_service, '_active', lambda *args: False)
     released = []
@@ -503,23 +505,9 @@ def test_default_auto_retries_twice_without_playbook_rule_then_asks_doctor_with_
 
     monkeypatch.setattr(repair_service, '_ask', fake_ask)
 
-    # Attempt 1 & 2: default auto-retry applies without playbook file, posts chat, grants extra round
-    assert repair_service.repair_once(tmp_path, project.name) == 'retry_requested'
-    assert doctor_questions.open_question(tmp_path, project.name) is None
-    assert not playbook.playbook_path(tmp_path).exists()
-    assert diag_calls == []
-
-    assert repair_service.repair_once(tmp_path, project.name) == 'retry_requested'
-    assert doctor_questions.open_question(tmp_path, project.name) is None
-    assert not playbook.playbook_path(tmp_path).exists()
-    assert len(released) == 2
-
-    msgs = [m['text'] for m in chat.load(tmp_path, project.name)]
-    assert any('Xưởng tự chạy lại lần 1/2:' in t for t in msgs)
-    assert any('Xưởng tự chạy lại lần 2/2:' in t for t in msgs)
-
-    # Attempt 3: default retries exhausted -> runs editorial diagnosis and asks with concrete opt-1/opt-2 (no retry_repair_cycle)
     assert repair_service.repair_once(tmp_path, project.name) == 'needs_attention'
+    assert repair_service.repair_once(tmp_path, project.name) == 'needs_attention'
+    assert not released
     assert diag_calls == ['repair_diagnose']
     q = doctor_questions.open_question(tmp_path, project.name)
     assert q is not None and q['kind'] == 'escalation'

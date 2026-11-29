@@ -1,9 +1,15 @@
 import pytest
 from pydantic import ValidationError
 
-from healthvideo.domain.clip_plan import ClipPlan, validate_clip_plan
+from healthvideo.domain.clip_plan import (
+    CTA_FRAMES,
+    MAX_CLIP_FRAMES,
+    ClipPlan,
+    validate_clip_plan,
+)
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.storyboard import Scene, Storyboard
+from healthvideo.workflows.incidents import IncidentError
 
 LAYOUT = (("S01", "CH01", 900, "C01"), ("S02", "CH02", 900, "C02"), ("S03", "CH03", 900, None),
           ("S04", "CH04", 900, None), ("S05", "CH05", 900, None), ("S06", "CH05", 900, None))
@@ -95,11 +101,49 @@ def test_caveat_must_be_in_ledger() -> None:
         validate_clip_plan(_plan(), _board(), {"C01": CLAIMS["C01"]})
 
 
-@pytest.mark.parametrize(("first", "last", "frames"), [("S06", "S06", 990), ("S01", "S06", 5490)])
-def test_clip_must_last_60_to_180_seconds_including_cta(first: str, last: str, frames: int) -> None:
-    plan = _with(_clip("CL01", first, last))
-    with pytest.raises(ValueError, match=f"CL01: duration {frames} frames"):
-        validate_clip_plan(plan, _board(), CLAIMS)
+def test_clip_has_no_content_window() -> None:
+    # 900 frames total (810 content outside hook/outro + 90 CTA) must be accepted.
+    board = _board()
+    scenes = [scene.model_dump() for scene in board.scenes]
+    scenes[2]["duration_frames"] = 120  # hook S03
+    scenes[3]["duration_frames"] = 570  # content S04
+    scenes[4]["duration_frames"] = 120  # outro S05
+    start = 0
+    for scene in scenes:
+        scene["start_frame"] = start
+        scene["words"] = [w for w in scene["words"] if w["end_frame"] <= scene["duration_frames"]]
+        start += scene["duration_frames"]
+    updated = Storyboard.model_validate({**board.model_dump(), "scenes": scenes})
+    plan = _with(_clip("CL01", "S04", "S04", hook_scene_id="S03", outro_scene_id="S05"))
+    resolved = validate_clip_plan(plan, updated, CLAIMS)
+    assert sum(scene.duration_frames for scene in resolved["CL01"]) + CTA_FRAMES == 900
+
+
+def test_clip_single_cap() -> None:
+    assert MAX_CLIP_FRAMES == 5400
+    assert CTA_FRAMES == 90
+    board = _board()
+    scenes = [scene.model_dump() for scene in board.scenes]
+    # Make S05 content = 5310 frames -> 5310 + 90 CTA = 5400 (exact cap, valid).
+    scenes[4]["duration_frames"] = 5310
+    start = 0
+    for scene in scenes:
+        scene["start_frame"] = start
+        scene["words"] = [w for w in scene["words"] if w["end_frame"] <= scene["duration_frames"]]
+        start += scene["duration_frames"]
+    at_cap = Storyboard.model_validate({**board.model_dump(), "scenes": scenes})
+    plan = _plan(_clip("CL01", "S05", "S05"))
+    resolved = validate_clip_plan(plan, at_cap, CLAIMS)
+    assert sum(scene.duration_frames for scene in resolved["CL01"]) + CTA_FRAMES == 5400
+
+    # 5311 + 90 CTA = 5401 -> IncidentError(klass='deterministic_data').
+    scenes[4]["duration_frames"] = 5311
+    scenes[5]["start_frame"] = scenes[4]["start_frame"] + 5311
+    over_cap = Storyboard.model_validate({**board.model_dump(), "scenes": scenes})
+    with pytest.raises(IncidentError) as exc_info:
+        validate_clip_plan(plan, over_cap, CLAIMS)
+    assert exc_info.value.incident.klass == "deterministic_data"
+    assert exc_info.value.incident.target.clip == "CL01"
 
 
 def test_unknown_scene() -> None:

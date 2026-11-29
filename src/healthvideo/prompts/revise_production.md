@@ -17,7 +17,7 @@
 6. Test component liên quan và posts-check nếu được giao posts phải đạt trong budget; báo file/dải dòng, lệnh/kết quả thật. Không tự render/TTS/nhạc, mở Studio, đổi hash/approval hoặc tự chấm đạt. Python dựng lại và critic độc lập chấm. Cùng issue mở hai lần hoặc hết budget thì dừng trình bác sĩ, không lặp dựng lại bản không đổi.
 
 ## Đầu ra và đích trả
-Chỉ component/posts đúng edits kèm test liên quan, hoặc brief nêu file khóa/thiếu dữ liệu cho coordinator. Không tạo báo cáo/schema mới. Ghi UTF-8 sạch dấu.
+Chỉ component/posts đúng edits kèm test liên quan, hoặc dừng ngay và trả target/file khóa/dữ liệu thiếu (`returned_out_of_scope` / `waiting_dependency`) kèm owner role cho coordinator; không tự bịa phạm vi hoặc ghi đè file ngoài quyền. Không tạo báo cáo/schema mới. Ghi UTF-8 sạch dấu.
 
 ## Lệnh và xong khi
 Sau sửa hợp lệ, healthvideo step resume {project} --gate video --to production_in_progress và healthvideo status {project}; chỉ khi giữ nguyên đầu vào cổng y khoa. Nếu cần file khóa thì giữ chưa đạt, báo coordinator cho bác sĩ mở lại đúng luồng, không tự resume hoặc nhận đã sản xuất xong.

@@ -36,5 +36,6 @@ Khi nhận lại lỗi validator, chỉ sửa vị trí/cảnh và trường đ�
 
 ## Xong khi
 - `revisions/<rev>/storyboard/storyboard.yaml` và `assets/asset-manifest.yaml` hợp lệ và khớp `script.yaml` hiện hành.
+- Nếu thiếu `shorts-plan.yaml` khi được giao nối clip hoặc yêu cầu sửa file ngoài quyền (`script.yaml`, `shorts-plan.yaml`, `voice-prep.yaml`, file đã khóa), dừng ngay với phạm vi/target chính xác để runner định tuyến (`waiting_dependency` hoặc `returned_out_of_scope`), không sửa lấn quyền.
 
 Quyền agent xưởng hiện tại vẫn theo HARD_RULES: chỉ ghi trong project được giao; ngoại lệ duy nhất là thêm SVG mới trong video/src/anatomy/ kèm test. Hợp đồng R5 không cấp quyền sửa component/thư viện dùng chung ngoài phạm vi đó; trả coordinator để lập brief kỹ thuật riêng. Nối hợp đồng R5 vào runner thuộc R5.3.9, gate theo quality_profile: r5_v1; không tự bật hành vi tương lai hoặc đổi revision legacy.

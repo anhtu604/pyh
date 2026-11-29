@@ -3,8 +3,10 @@
 import json
 import shutil
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from pydantic import ValidationError
 
@@ -17,7 +19,8 @@ from healthvideo.domain.brand import (
     load_brand_profile,
 )
 from healthvideo.domain.clip_plan import (
-    CLIP_MIN_FRAMES,
+    CTA_FRAMES,
+    MAX_CLIP_FRAMES,
     ClipPlan,
     validate_clip_plan,
     vertical_clip_storyboard,
@@ -34,8 +37,14 @@ from healthvideo.render.input import (
     YouTubeCTA,
     audio_timing_qa,
     build_render_input,
+    validate_render_inputs,
 )
-from healthvideo.render.remotion import build_concat_argv, build_render_argv
+from healthvideo.render.remotion import (
+    build_concat_argv,
+    build_render_argv,
+    raise_for_render_failure,
+    snapshot_render_logs,
+)
 from healthvideo.render.timing import concat_scene_audio
 from healthvideo.storage.files import (
     canonical_json_hash,
@@ -47,8 +56,8 @@ from healthvideo.tts.audio_checks import inspect_wav
 from healthvideo.visuals.brand import render_pyh_logo
 from healthvideo.visuals.mascot import mascot_asset
 from healthvideo.workflows.factory_standards import style_a_active
+from healthvideo.workflows.incidents import Incident, IncidentError, Target
 from healthvideo.workflows.shorts_plan import (
-    SHORTS_CLIP_MAX_FRAMES,
     SHORTS_PLAN_ARTIFACT,
     ShortsPlan,
     _revision_hash,
@@ -72,6 +81,24 @@ def render_r5_long_form(
     """R5-only chapter cache: bind selected provenance and verify cached MP4 bytes."""
     if render_input.quality_profile != "r5_v1":
         raise ValueError("R5 chapter cache requires r5_v1")
+    if render_input_path.is_file():
+        incidents = validate_render_inputs([render_input_path], station="produce")
+    else:
+        with TemporaryDirectory(prefix="pyh-r5-validate-") as tmp_dir:
+            temp_input = Path(tmp_dir) / "render-input.json"
+            temp_input.write_text(
+                json.dumps(render_input.model_dump(mode="json"), ensure_ascii=False),
+                encoding="utf-8",
+            )
+            incidents = validate_render_inputs([temp_input], station="produce")
+    if incidents:
+        first = incidents[0]
+        target = (
+            replace(first.target, file="storyboard/storyboard.yaml")
+            if first.klass == "deterministic_data"
+            else first.target
+        )
+        raise IncidentError(replace(first, target=target))
     cache_dir.mkdir(parents=True, exist_ok=True)
     parts = []
     for span in chapter_spans(render_input):
@@ -96,9 +123,15 @@ def render_r5_long_form(
         if not valid:
             staged = part.with_name(f".{part.stem}.partial.mp4")
             try:
+                before_logs = snapshot_render_logs()
                 if runner(build_render_argv(render_input_path, staged, public_dir,
                         frames=(span.start_frame, span.end_frame - 1), muted=True)) != 0 or not staged.is_file():
-                    raise RuntimeError(f"R5 chapter {span.chapter_id} render failed")
+                    raise_for_render_failure(
+                        before_logs=before_logs,
+                        station="produce",
+                        chapter_id=span.chapter_id,
+                        default_error=f"R5 chapter {span.chapter_id} render failed",
+                    )
                 staged.replace(part)
                 write_yaml_atomic(receipt, {"key": key, "sha256": sha256_file(part)})
             finally:
@@ -253,17 +286,23 @@ def load_clip_scenes(
         plan, from_shorts = _resolve_effective_clip_plan(
             revision, require_medical_approval=require_medical_approval
         )
-        if from_shorts:
+        try:
             return validate_clip_plan(
                 plan,
                 storyboard,
                 claims,
-                min_frames=CLIP_MIN_FRAMES,
-                max_frames=SHORTS_CLIP_MAX_FRAMES,
-                require_style_a=True,
+                require_style_a=from_shorts,
                 script=script,
             )
-        return validate_clip_plan(plan, storyboard, claims, script=script)
+        except IncidentError as error:
+            target = (
+                replace(error.incident.target, file="posts/shorts-plan.yaml")
+                if from_shorts
+                else error.incident.target
+            )
+            raise IncidentError(
+                replace(error.incident, revision=revision.name, station="produce", target=target)
+            ) from error
 
 
 def clip_render_input(
@@ -300,7 +339,6 @@ def render_clips(
     brand: BrandProfile | None = None,
     revision: str = "001",
     sfx_events: list[dict] | None = None,
-    min_frames: int = CLIP_MIN_FRAMES,
     r5_assets: tuple[R5RevisionAsset, ...] = (),
 ) -> dict[str, str]:
     """Reuse measured line audio for each clip; return run-relative mp4 paths."""
@@ -309,10 +347,37 @@ def render_clips(
     _register_clip_mascot(staging_dir, brand, revision)
     outputs: dict[str, str] = {}
     for clip_id, scenes in clip_scenes.items():
-        frames = sum(scene.duration_frames for scene in scenes) + 90
-        if not min_frames <= frames <= 5400:
-            raise ValueError(
-                f"Clip {clip_id}: {frames} frames including CTA; requires {min_frames}–5400 frames"
+        if not scenes or sum(scene.duration_frames for scene in scenes) <= 0:
+            raise IncidentError(
+                Incident(
+                    revision=revision,
+                    station="produce",
+                    code="clip.empty_content",
+                    target=Target(file="storyboard/storyboard.yaml", clip=clip_id),
+                    input_hash="",
+                    klass="deterministic_data",
+                    message=f"Clip {clip_id}: requires non-empty content",
+                )
+            )
+        frames = sum(scene.duration_frames for scene in scenes) + CTA_FRAMES
+        if frames > MAX_CLIP_FRAMES:
+            raise IncidentError(
+                Incident(
+                    revision=revision,
+                    station="produce",
+                    code="clip.duration_exceeded",
+                    target=Target(
+                        file="storyboard/storyboard.yaml",
+                        clip=clip_id,
+                        field="duration_frames",
+                    ),
+                    input_hash="",
+                    klass="deterministic_data",
+                    message=(
+                        f"Clip {clip_id}: {frames} frames including CTA exceeds "
+                        f"{MAX_CLIP_FRAMES} frames"
+                    ),
+                )
             )
         selected_lines = {scene.script_line_id for scene in scenes if scene.script_line_id}
         audio = f"audio/clips/{clip_id}.wav"
@@ -321,7 +386,7 @@ def render_clips(
             r5_assets=tuple(a for a in r5_assets if a.path in selected_paths))
         # The reviewed clip content is followed by an intentional silent CTA.
         cta = Scene(
-            id=f"{clip_id}-CTA", start_frame=frames - 90, duration_frames=90,
+            id=f"{clip_id}-CTA", start_frame=frames - CTA_FRAMES, duration_frames=CTA_FRAMES,
             narration="", visual="whiteboard", on_screen_text=brand.cta.youtube_full_video,
         )
         board = storyboard.model_copy(update={"scenes": (*render_input.scenes, cta)})
@@ -346,7 +411,7 @@ def render_clips(
         duration_ms = inspect_wav(staging_dir / audio).duration_ms
         timing_record = {
             "schema_version": "1.0", "fps": 30, "audio_alignment": alignment,
-            "intentional_tail_frames": 90,
+            "intentional_tail_frames": CTA_FRAMES,
         }
         timing_qa = audio_timing_qa(
             duration_ms, frames, timing_record=timing_record
@@ -368,12 +433,28 @@ def render_clips(
             ),
             encoding="utf-8",
         )
+        incidents = validate_render_inputs([input_path], revision=revision, station="produce")
+        if incidents:
+            first = incidents[0]
+            target = replace(
+                first.target,
+                clip=first.target.clip or clip_id,
+                file="storyboard/storyboard.yaml" if first.klass == "deterministic_data" else first.target.file,
+            )
+            raise IncidentError(replace(first, target=target))
         output = staging_dir / "clips" / f"{clip_id}.mp4"
+        before_logs = snapshot_render_logs()
         if (
             runner(build_render_argv(input_path, output, staging_dir)) != 0
             or not output.is_file()
         ):
-            raise RuntimeError(f"Clip {clip_id} render failed")
+            raise_for_render_failure(
+                before_logs=before_logs,
+                revision=revision,
+                station="produce",
+                clip_id=clip_id,
+                default_error=f"Clip {clip_id} render failed",
+            )
         outputs[clip_id] = f"clips/{clip_id}.mp4"
     return outputs
 

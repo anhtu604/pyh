@@ -1,14 +1,21 @@
-from collections.abc import Mapping
-from pathlib import PurePosixPath
+import json
+import re
+import subprocess
+import tempfile
+from collections.abc import Mapping, Sequence
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from healthvideo.domain.clip_plan import CTA_FRAMES, MAX_CLIP_FRAMES
 from healthvideo.domain.format_profile import FORMAT_SPECS, FormatProfile
 from healthvideo.domain.long_form import long_form_storyboard
 from healthvideo.domain.quality_standards import QualityProfile, R5Contract
 from healthvideo.domain.storyboard import Scene, Storyboard, VisualStyle
 from healthvideo.domain.visual_budget import VisualBudgetProfile
+from healthvideo.process import prepare_subprocess_argv, run_bounded
+from healthvideo.workflows.incidents import Incident, Klass, Target
 
 FRAMES_PER_SECOND = 30
 MIN_DURATION_FRAMES = 45 * FRAMES_PER_SECOND
@@ -34,7 +41,7 @@ class R5RevisionAsset(BaseModel):
     @model_validator(mode="after")
     def safe_provenance(self) -> "R5RevisionAsset":
         _validate_relative_posix_path(self.path, "R5 asset")
-        if self.license_url is not None and not self.license_url.startswith("https://"):
+        if self.license_url is not None and not re.fullmatch(r"https://\S+", self.license_url):
             raise ValueError("R5 asset license_url requires HTTPS")
         if self.license.startswith("CC BY") and not self.license_url:
             raise ValueError("R5 attribution license requires license_url")
@@ -47,7 +54,7 @@ class YouTubeCTA(BaseModel):
     text: str = Field(pattern=r"\S")
     mascot_path: str = "clips/cta/welcome.svg"
     logo_path: str = "clips/cta/logo.svg"
-    duration_frames: Literal[90] = 90
+    duration_frames: Literal[90] = CTA_FRAMES
 
     @model_validator(mode="after")
     def validate_path(self) -> "YouTubeCTA":
@@ -122,8 +129,15 @@ class RenderInput(BaseModel):
             final_frame = max(
                 (scene.start_frame + scene.duration_frames for scene in self.scenes), default=0
             ) + self.youtube_cta.duration_frames
-            if self.format_profile != "vertical_clip" or not 1800 <= final_frame <= 5400:
-                raise ValueError("YouTube CTA clip duration must be between 1800 and 5400 frames")
+            if (
+                self.format_profile != "vertical_clip"
+                or final_frame <= self.youtube_cta.duration_frames
+                or final_frame > MAX_CLIP_FRAMES
+            ):
+                raise ValueError(
+                    f"YouTube CTA clip duration must be at most {MAX_CLIP_FRAMES} frames "
+                    "with non-empty clip content"
+                )
         if self.visual_budget_profile != "m6_5_v1":
             return self
         for scene in self.scenes:
@@ -236,6 +250,8 @@ def _validate_relative_posix_path(path: str, location: str) -> None:
     parts = normalized.parts
     if (
         not path
+        or path in {".", "./"}
+        or any(c.isspace() for c in path)
         or not parts
         or "\\" in path
         or normalized.is_absolute()
@@ -243,3 +259,148 @@ def _validate_relative_posix_path(path: str, location: str) -> None:
         or ":" in parts[0]
     ):
         raise ValueError(f"Scene {location}: media path must be relative POSIX")
+
+
+def validate_render_inputs(
+    paths: Sequence[Path],
+    *,
+    revision: str = "",
+    station: str = "storyboard_design",
+    input_hash: str = "",
+    project_root: Path | None = None,
+) -> list[Incident]:
+    """Validate render-input JSON files with the TypeScript Zod/component CLI."""
+    if not paths:
+        return []
+    root = (project_root or Path(__file__).resolve().parents[3]).resolve()
+    script = root / "video" / "scripts" / "validate-render-input.ts"
+    if not script.is_file():
+        return [
+            Incident(
+                revision=revision,
+                station=station,
+                code="io.missing_validator",
+                target=Target(file="video/scripts/validate-render-input.ts"),
+                input_hash=input_hash,
+                klass="code_defect",
+                message=f"TS validator script not found: {script}",
+            )
+        ]
+
+    try:
+        argv = prepare_subprocess_argv(
+            ["node", "--experimental-strip-types", str(script), *(str(p) for p in paths)]
+        )
+    except OSError as error:
+        return [
+            Incident(
+                revision=revision,
+                station=station,
+                code="io.validator_exec",
+                target=Target(file="video/scripts/validate-render-input.ts"),
+                input_hash=input_hash,
+                klass="code_defect",
+                message=str(error),
+            )
+        ]
+
+    with tempfile.TemporaryDirectory(prefix="pyh-ts-validate-") as tmp_dir:
+        tmp = Path(tmp_dir)
+        stdout_path = tmp / "stdout.json"
+        stderr_path = tmp / "stderr.log"
+        try:
+            with stdout_path.open("wb") as out_f, stderr_path.open("wb") as err_f:
+                completed = run_bounded(
+                    argv,
+                    timeout=60,
+                    cwd=str(root),
+                    stdout=out_f,
+                    stderr=err_f,
+                    check=False,
+                )
+        except subprocess.TimeoutExpired as error:
+            return [
+                Incident(
+                    revision=revision,
+                    station=station,
+                    code="io.validator_timeout",
+                    target=Target(file="video/scripts/validate-render-input.ts"),
+                    input_hash=input_hash,
+                    klass="code_defect",
+                    message=f"TS validator timed out after {error.timeout}s",
+                )
+            ]
+        except OSError as error:
+            return [
+                Incident(
+                    revision=revision,
+                    station=station,
+                    code="io.validator_exec",
+                    target=Target(file="video/scripts/validate-render-input.ts"),
+                    input_hash=input_hash,
+                    klass="code_defect",
+                    message=str(error),
+                )
+            ]
+        stdout_text = stdout_path.read_text(encoding="utf-8", errors="replace").strip()
+        stderr_text = stderr_path.read_text(encoding="utf-8", errors="replace").strip()
+
+    try:
+        payload = json.loads(stdout_text) if stdout_text else None
+    except json.JSONDecodeError:
+        payload = None
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("issues"), list):
+        if completed.returncode == 0:
+            return []
+        detail = (stderr_text or stdout_text or f"TS validator exited with code {completed.returncode}")[:500]
+        return [
+            Incident(
+                revision=revision,
+                station=station,
+                code="io.validator_error",
+                target=Target(file="video/scripts/validate-render-input.ts"),
+                input_hash=input_hash,
+                klass="code_defect",
+                message=detail,
+            )
+        ]
+
+    incidents: list[Incident] = []
+    for raw_issue in payload["issues"]:
+        if not isinstance(raw_issue, dict):
+            continue
+        code = str(raw_issue.get("code") or "zod.custom")
+        is_io = completed.returncode == 2 or code.startswith("io.")
+        klass: Klass = "code_defect" if is_io else "deterministic_data"
+        incidents.append(
+            Incident(
+                revision=revision,
+                station=station,
+                code=code,
+                target=Target(
+                    file=str(raw_issue["file"]) if raw_issue.get("file") else None,
+                    scene=str(raw_issue["scene_id"]) if raw_issue.get("scene_id") else None,
+                    shot=str(raw_issue["shot_id"]) if raw_issue.get("shot_id") else None,
+                    clip=str(raw_issue["clip_id"]) if raw_issue.get("clip_id") else None,
+                    field=str(raw_issue["path"]) if raw_issue.get("path") else None,
+                ),
+                input_hash=input_hash,
+                klass=klass,
+                message=str(raw_issue.get("message") or code),
+            )
+        )
+    if completed.returncode != 0 and not incidents:
+        detail = (stderr_text or stdout_text or f"TS validator exited with code {completed.returncode}")[:500]
+        return [
+            Incident(
+                revision=revision,
+                station=station,
+                code="io.validator_error",
+                target=Target(file="video/scripts/validate-render-input.ts"),
+                input_hash=input_hash,
+                klass="code_defect",
+                message=detail,
+            )
+        ]
+    return incidents

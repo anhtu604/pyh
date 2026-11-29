@@ -1,5 +1,5 @@
 version: 1
-updated: '2026-11-28'
+updated: '2026-11-29'
 phases:
 - id: R1
   title: Hoàn thiện xưởng trước khi làm video mới
@@ -621,4 +621,4 @@ phases:
     title: 'Đợt sửa lớn: xưởng chỉ hỏi bác sĩ việc chuyên môn; lỗi kỹ thuật thành phiếu cho dev lead, không hỏi lặp'
     status: doing
     owner: claude
-    note: 'Đợt 1: P3 bộ kiểm bộ dựng và P6 giao diện đã gộp (f3729d0, 9d38930). P1 chốt quyết định chung xong trên nhánh fix/esc-p1, chờ P2 rồi gộp cùng. Handoff: docs/superpowers/plans/2026-11-28-fix-escalate-handoff.md'
+    note: 'Đợt 1 (P1/P3/P6) + Đợt 2 (P2/P4/P5a/P5b) và nghiệm thu đọc-chỉ Task 7.1–7.2 đạt trên nhánh fix_escalate_next_tasks: pytest 3479 passed/4 skipped, Ruff sạch, tsc sạch, Vitest 59/59 (523 tests). Task 7.1 phát lại 163 câu từ 20/11: còn 14 ask_doctor (14/14 câu chuyên môn giữ nguyên, 0 chặn nhầm; skip_no_change=22, route_to_owner=10, wait_dependency=7, ticket=94, retry_after=4, run=12). Task 7.2 precheck dự án thật không gọi Remotion: PYH-001 rev 003 và PYH-004 rev 001 sạch; PYH-002 rev 002 bắt đúng component.CreditCard.missing_assets tại S43/S43_SH01. Xưởng đang dừng, chờ bác sĩ duyệt trước Task 7.3 (đối soát PB-007..PB-056 trên checkout chính, gộp master và bật xưởng).'

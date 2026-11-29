@@ -232,4 +232,41 @@ describe('validateRenderInput', () => {
       fs.rmSync(tmpDir, {recursive: true, force: true});
     }
   });
+
+  it('validates vertical clip CTA duration bounds (900f ok, 5401f and 0-frame content rejected)', () => {
+    const baseClip = {
+      schema_version: '1.0',
+      title: 'Short vertical clip',
+      audio_file: 'audio/clips/CL01.wav',
+      format_profile: 'vertical_clip',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      youtube_cta: {
+        text: 'Xem thêm trên YouTube',
+        mascot_path: 'clips/cta/welcome.svg',
+        duration_frames: 90,
+      },
+    };
+    const makeScene = (duration_frames: number) => ({
+      id: 'S01',
+      start_frame: 0,
+      duration_frames,
+      narration: 'Nội dung ngắn.',
+      visual: 'whiteboard',
+      visual_assets: [],
+    });
+
+    expect(
+      validateRenderInput({...baseClip, scenes: [makeScene(810)]}, 'cl01-900.json'),
+    ).toEqual({ok: true, issues: []});
+
+    const tooLong = validateRenderInput({...baseClip, scenes: [makeScene(5311)]}, 'cl01-5401.json');
+    expect(tooLong.ok).toBe(false);
+    expect(tooLong.issues[0]?.message).toContain('CTA clip duration must be at most 180 s with non-empty content');
+
+    const emptyContent = validateRenderInput({...baseClip, scenes: []}, 'cl01-empty.json');
+    expect(emptyContent.ok).toBe(false);
+    expect(emptyContent.issues[0]?.message).toContain('CTA clip duration must be at most 180 s with non-empty content');
+  });
 });

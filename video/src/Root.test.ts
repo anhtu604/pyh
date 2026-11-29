@@ -63,3 +63,37 @@ it('accepts PNG mascots and defaults the logo for legacy CTA input', () => {
     expect(() => parseRenderInput({...input, youtube_cta: {...input.youtube_cta, logo_path: path}})).toThrow();
   }
 });
+
+describe('vertical clip CTA duration bounds', () => {
+  const cta = {text: 'Custom YouTube invitation', mascot_path: 'clips/cta/welcome.svg', duration_frames: 90 as const};
+
+  it('accepts a 900-frame vertical clip (810f scene + 90f CTA)', () => {
+    const input = {
+      ...verticalClipDefaults,
+      scenes: [{...scene, duration_frames: 810}],
+      youtube_cta: cta,
+    };
+    expect(parseRenderInput(input).youtube_cta?.duration_frames).toBe(90);
+    expect(metadataFromProps(input)).toEqual({durationInFrames: 900, width: 1080, height: 1920});
+  });
+
+  it('rejects a 5401-frame vertical clip with youtube_cta', () => {
+    const input = {
+      ...verticalClipDefaults,
+      scenes: [{...scene, duration_frames: 5311}],
+      youtube_cta: cta,
+    };
+    expect(() => parseRenderInput(input))
+      .toThrow(/CTA clip duration must be at most 180 s with non-empty content/);
+  });
+
+  it('rejects a 0-frame content clip with youtube_cta (frames <= 90)', () => {
+    const input = {
+      ...verticalClipDefaults,
+      scenes: [],
+      youtube_cta: cta,
+    };
+    expect(() => parseRenderInput(input))
+      .toThrow(/CTA clip duration must be at most 180 s with non-empty content/);
+  });
+});

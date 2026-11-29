@@ -349,3 +349,50 @@ def test_probe_rejects_bad_assembly(tmp_path, monkeypatch, wrong):
         [], 1 if wrong == "probe" else 0, json.dumps(result), "bad" if wrong == "probe" else ""))
     with pytest.raises(RuntimeError):
         chunked.validate_media(tmp_path / "bad.mp4", 120, 30, require_audio=True)
+
+
+def test_chunk_failure_keeps_structured_code(tmp_path: Path, monkeypatch) -> None:
+    from healthvideo.render import remotion
+    from healthvideo.workflows.incidents import Incident, IncidentError, Target
+
+    monkeypatch.setattr(chunked, "validate_media", lambda *a, **kw: None)
+    opts = setup(tmp_path)
+
+    # 1. Direct IncidentError raised by runner propagates intact (not wrapped in RuntimeError).
+    direct = Incident(
+        revision="002",
+        station="produce",
+        code="zod.too_small",
+        target=Target(file="storyboard/storyboard.yaml", scene="S21", field="source_card.journal"),
+        input_hash="abc",
+        klass="deterministic_data",
+        message="Too small",
+    )
+
+    def raise_incident(argv):
+        raise IncidentError(direct)
+
+    with pytest.raises(IncidentError) as exc_direct:
+        chunked.render_chunked(**opts, runner=raise_incident)
+    assert exc_direct.value.incident == direct
+
+    # 2. Non-zero exit with Remotion render log preserves component.* / zod.* structured code.
+    log_dir = tmp_path / "render-logs"
+    log_dir.mkdir()
+    monkeypatch.setattr(remotion, "_RENDER_LOG_DIR", log_dir)
+
+    def fail_with_log(argv):
+        (log_dir / "20261128T200314898507.log").write_text(
+            "Error: R5ShotScene (S43/SH08): CreditCard requires used asset metadata\n",
+            encoding="utf-8",
+        )
+        return 1
+
+    with pytest.raises(IncidentError) as exc_logged:
+        chunked.render_chunked(**opts, runner=fail_with_log)
+    inc = exc_logged.value.incident
+    assert inc.code == "component.CreditCard"
+    assert inc.klass == "deterministic_data"
+    assert inc.target.scene == "S43"
+    assert inc.target.shot == "SH08"
+    assert inc.evidence

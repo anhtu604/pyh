@@ -266,3 +266,214 @@ def test_r5_estimated_precheck_returns_runtime_and_preserves_sources(tmp_path, m
     assert runtime.estimated is True
     assert runtime.scenes[0].resolved_shots[0].end_frame == 90
     assert before == (b.model_dump_json(), script.model_dump_json())
+
+
+def test_storyboard_precheck_runs_ts_validator(tmp_path: Path) -> None:
+    from healthvideo.domain.script import Script
+    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.workflows.draft import validate_estimated_layout
+    from healthvideo.workflows.incidents import IncidentError
+
+    if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
+        pytest.skip("video/node_modules missing")
+
+    board = Storyboard.model_validate(
+        {
+            "title": "Precheck TS",
+            "scenes": [
+                {
+                    "id": "S01",
+                    "start_frame": 0,
+                    "duration_frames": 200,
+                    "narration": "Nguồn không hợp lệ.",
+                    "visual": "source_card",
+                    "claim_id": "C01",
+                    "source_marker": "[1]",
+                    "source_card": {
+                        "source_id": "R01",
+                        "title": "Study",
+                        "journal": "Lancet",
+                        "year": 0,
+                        "pmid": "12345",
+                        "doi": None,
+                        "interpretation": "Claim text",
+                    },
+                },
+                {
+                    "id": "S02",
+                    "start_frame": 200,
+                    "duration_frames": 680,
+                    "narration": "Cơ chế.",
+                    "visual": "process_animation",
+                    "anatomy": {"subject": "heart", "state": "normal", "motion": "flow"},
+                    "beats": [
+                        {"at": 0, "focus": "overview"},
+                        {"at": 5, "focus": None},
+                        {"at": 10, "focus": "overview"},
+                        {"at": 15, "focus": None},
+                        {"at": 20, "focus": "overview"},
+                    ],
+                },
+                {
+                    "id": "S03",
+                    "start_frame": 880,
+                    "duration_frames": 120,
+                    "narration": "Tóm tắt.",
+                    "visual": "whiteboard",
+                    "on_screen_text": "Tóm tắt",
+                },
+            ],
+        },
+        context={"allow_legacy_render_parity": True},
+    )
+    script = Script(title="Precheck TS", lines=[])
+    with pytest.raises(IncidentError) as exc_info:
+        validate_estimated_layout(tmp_path, script, board)
+    inc = exc_info.value.incident
+    assert inc.klass == "deterministic_data"
+    assert inc.code == "zod.too_small"
+    assert inc.target.scene == "S01"
+    assert inc.target.file == "storyboard/storyboard.yaml"
+
+
+def test_precheck_validates_each_clip(tmp_path: Path, monkeypatch) -> None:
+    from healthvideo.domain.clip_plan import ClipPlan, ClipSpec
+    from healthvideo.domain.evidence import EvidenceClaim
+    from healthvideo.domain.script import Script, ScriptLine
+    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.workflows.draft import validate_estimated_layout
+    from healthvideo.workflows.incidents import IncidentError
+    from tests.render.test_quality import board as r5_board
+    from tests.render.test_quality import shot
+
+    if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
+        pytest.skip("video/node_modules missing")
+
+    base = r5_board([shot(0, 1800)], frames=1800)
+    main = base.scenes[0].model_copy(update={"chapter_id": "CH01"})
+    scene_shot = {
+        **shot(0, 90),
+        "asset_paths": [],
+        "start": {"kind": "scene_start"},
+        "end": {"kind": "scene_end"},
+    }
+    valid_hook = {
+        "id": "H01", "start_frame": 0, "duration_frames": 90,
+        "narration": "Hook 1", "script_line_id": "LH1", "clip_only": "CL01",
+        "visual": "whiteboard", "on_screen_text": "Hook 1",
+        "shots": [{**scene_shot, "id": "SH_H1"}],
+    }
+    valid_outro = {
+        "id": "O01", "start_frame": 0, "duration_frames": 90,
+        "narration": "Outro 1", "script_line_id": "LO1", "clip_only": "CL01",
+        "visual": "whiteboard", "on_screen_text": "Outro 1",
+        "shots": [{**scene_shot, "id": "SH_O1"}],
+    }
+    bad_hook_cl02 = {
+        "id": "H02", "start_frame": 0, "duration_frames": 90,
+        "narration": "Hook 2", "script_line_id": "LH2", "clip_only": "CL02",
+        "visual": "whiteboard", "on_screen_text": "Hook 2",
+        "shots": [{
+            "id": "SH_H2", "kind": "credit", "tier": None, "component": "CreditCard",
+            "asset_paths": [], "question_ids": ["Q1"],
+            "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
+            "actions": [], "text_windows": [],
+        }],
+    }
+    valid_outro_cl02 = {
+        "id": "O02", "start_frame": 0, "duration_frames": 90,
+        "narration": "Outro 2", "script_line_id": "LO2", "clip_only": "CL02",
+        "visual": "whiteboard", "on_screen_text": "Outro 2",
+        "shots": [{**scene_shot, "id": "SH_O2"}],
+    }
+    storyboard = Storyboard.model_validate({
+        **base.model_dump(mode="json"),
+        "format_profile": "youtube_long",
+        "scenes": [valid_hook, bad_hook_cl02, main.model_dump(mode="json"), valid_outro, valid_outro_cl02],
+    })
+    script = Script(title="Clip check", lines=[
+        ScriptLine(id="L1", text=f"{main.narration} Question1? Question2?"),
+        ScriptLine(id="LH1", text="Hook 1", purpose="clip_hook", clip_id="CL01"),
+        ScriptLine(id="LO1", text="Outro 1", purpose="clip_outro", clip_id="CL01"),
+        ScriptLine(id="LH2", text="Hook 2", purpose="clip_hook", clip_id="CL02"),
+        ScriptLine(id="LO2", text="Outro 2", purpose="clip_outro", clip_id="CL02"),
+    ])
+    plan = ClipPlan(clips=(
+        ClipSpec(id="CL01", title="Clip 1", first_scene_id="S1", last_scene_id="S1",
+                 hook_scene_id="H01", outro_scene_id="O01"),
+        ClipSpec(id="CL02", title="Clip 2", first_scene_id="S1", last_scene_id="S1",
+                 hook_scene_id="H02", outro_scene_id="O02"),
+    ))
+    monkeypatch.setattr(
+        "healthvideo.workflows.voice_preview.draft_line_ms",
+        lambda *_: {"L1": 60000, "LH1": 2700, "LO1": 2700, "LH2": 2700, "LO2": 2700},
+    )
+    claims = {"C01": EvidenceClaim(id="C01", text_public="a", text_technical="b", type="evidence", sources=["R01"])}
+    with pytest.raises(IncidentError) as exc_info:
+        validate_estimated_layout(tmp_path, script, storyboard, clip_plan=plan, claims=claims)
+    inc = exc_info.value.incident
+    assert inc.klass == "deterministic_data"
+    assert inc.code == "component.CreditCard.missing_assets"
+    assert inc.target.clip == "CL02"
+    assert inc.target.scene == "H02"
+    assert inc.target.shot == "SH_H2"
+
+
+def test_credit_card_without_assets_blocked_at_precheck(tmp_path: Path, monkeypatch) -> None:
+    from healthvideo.domain.script import Script
+    from healthvideo.render import timing
+    from healthvideo.workflows.draft import validate_estimated_layout
+    from healthvideo.workflows.incidents import IncidentError
+    from tests.render.test_quality import board, shot
+
+    if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
+        pytest.skip("video/node_modules missing")
+
+    cc_shot = {**shot(0, 90, kind="credit"), "tier": None, "component": "CreditCard", "asset_paths": []}
+    b = board([cc_shot], 90)
+    script = Script(title="CreditCard", lines=[{"id": "L1", "text": "w0 Question1? Question2?"}])
+    monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 2700})
+
+    with pytest.raises(IncidentError) as exc_info:
+        validate_estimated_layout(tmp_path, script, b)
+    inc = exc_info.value.incident
+    assert inc.klass == "deterministic_data"
+    assert inc.code == "component.CreditCard.missing_assets"
+    assert inc.target.scene == "S1"
+    assert inc.target.shot == "SH1"
+
+
+def test_estimated_r5_precheck_uses_margin(tmp_path: Path, monkeypatch) -> None:
+    from healthvideo.domain.quality_standards import D2_STORY_MEDIAN_SECONDS
+    from healthvideo.domain.script import Script
+    from healthvideo.render import timing
+    from healthvideo.render.quality import measure_r5_quality, validate_r5_quality
+    from healthvideo.render.timing import retime_storyboard
+    from healthvideo.workflows.draft import validate_estimated_layout
+    from tests.render.test_quality import board, shot
+
+    if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
+        pytest.skip("video/node_modules missing")
+
+    assert D2_STORY_MEDIAN_SECONDS == (2.5, 3.5)
+    b = board([shot(0, 90, kind="story")], 90)
+    script = Script(title="Margin", lines=[{"id": "L1", "text": "w0 Question1? Question2?"}])
+
+    # 3100ms + 9 pad frames = 102 frames (3.4s): passes nominal 3.5s cap, but +10% exceeds 3.5s.
+    monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 3100})
+    with pytest.raises(ValueError, match="10% faster/slower"):
+        validate_estimated_layout(tmp_path, script, b)
+
+    # 2700ms + 9 pad frames = 90 frames (3.0s): safe margin passes both precheck and +-10% real TTS.
+    monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 2700})
+    runtime = validate_estimated_layout(tmp_path, script, b)
+    assert runtime.estimated is True
+    from healthvideo.domain.storyboard import CaptionWord
+    for factor in (0.9, 1.1):
+        real_timed, _ = retime_storyboard(b, {"L1": round(2700 * factor)})
+        real_timed = real_timed.model_copy(update={
+            "scenes": (real_timed.scenes[0].model_copy(update={
+                "words": (CaptionWord(text="w0", start_frame=0, end_frame=1),)
+            }),)
+        })
+        validate_r5_quality(measure_r5_quality(real_timed), estimated=False)

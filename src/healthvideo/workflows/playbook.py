@@ -15,6 +15,17 @@ from healthvideo.storage.files import read_yaml, write_yaml_atomic
 
 PLAYBOOK_REL = Path('profiles/factory-playbook.yaml')
 
+
+def normalize_auto_counts(value: object) -> dict:
+    """Read both current per-rule counters and counters from older repairs."""
+    if isinstance(value, dict):
+        if isinstance(value.get('by_fault'), dict):
+            return {'repair:revise_product': value.copy()}
+        return value.copy()
+    if (type(value) is int and value >= 0) or (isinstance(value, str) and value.isascii() and value.isdecimal()):
+        return {'legacy': int(value)}
+    return {}
+
 DelegateRole = Literal[
     'writer',
     'medical_expert',
@@ -26,7 +37,7 @@ DelegateRole = Literal[
 PlaybookAction = Literal['retry', 'retry_cycle', 'delegate']
 PlaybookSource = Literal['seed', 'doctor']
 
-TRANSIENT_BACKOFF_SECONDS: tuple[int, ...] = (300, 900, 2700)
+# Older integrations use this when reading historical default counters.
 DEFAULT_AUTO_RETRIES = 2
 _REQUIRES_DOCTOR_VALUES = frozenset({'pin', 'gate', 'account', 'safety'})
 
@@ -99,6 +110,7 @@ class PlaybookRule(BaseModel):
     direction: str | None = None
     max_auto_per_incident: int = Field(default=1, ge=1, le=5)
     disables: str | None = Field(default=None, pattern=r'^PB-\d{3,}$')
+    supersedes: str | list[str] | None = None
 
     @field_validator('created')
     @classmethod
@@ -112,9 +124,13 @@ class PlaybookRule(BaseModel):
 
     @model_validator(mode='after')
     def _validate_rule_shape(self) -> PlaybookRule:
-        if self.disables is not None:
+        if self.disables is not None or self.supersedes is not None:
             if any(v is not None for v in (self.match, self.action, self.delegate_role)):
-                raise ValueError('Mục disables không được chứa match, action hoặc delegate_role.')
+                raise ValueError('Mục thay thế không được chứa match, action hoặc delegate_role.')
+            if self.supersedes is not None:
+                ids = [self.supersedes] if isinstance(self.supersedes, str) else self.supersedes
+                if not ids or any(not _RULE_ID_RE.fullmatch(item) or item == self.id for item in ids):
+                    raise ValueError('Mã supersedes không hợp lệ.')
             return self
         if not self.created or self.source is None or self.match is None or self.action is None:
             raise ValueError('Luật playbook cần đủ created, source, match và action.')
@@ -154,9 +170,15 @@ def load_playbook(root: Path) -> Playbook:
 
 def active_rules(playbook: Playbook) -> list[PlaybookRule]:
     disabled = {rule.disables for rule in playbook.rules if rule.disables}
+    for rule in playbook.rules:
+        superseded = rule.supersedes
+        if isinstance(superseded, str):
+            disabled.add(superseded)
+        elif superseded:
+            disabled.update(superseded)
     return [
         rule for rule in playbook.rules
-        if rule.disables is None and rule.id not in disabled
+        if rule.disables is None and rule.supersedes is None and rule.id not in disabled
     ]
 
 

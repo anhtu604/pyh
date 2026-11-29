@@ -470,6 +470,7 @@ def retry_project(
     *,
     expected_revision: str,
     allow_repair_release: bool = False,
+    decision_authorized: bool = False,
 ) -> dict:
     with _MUTATION_LOCK, chat.locked(root):
         layout = _editable(root, slug, expected_revision)
@@ -509,7 +510,36 @@ def retry_project(
         inside(root, agent_hold)
         inside(root, blocked_note)
         retry = api.retry_status(root, layout.project_dir, layout.manifest.state)
-        if not allow_repair_release and retry.get('kind') == 'validation' and not retry.get('allowed'):
+        if not decision_authorized:
+            from healthvideo.workflows import incidents, repair_service
+
+            if any(ticket.get('slug') == slug and ticket.get('revision') in {None, expected_revision}
+                   for ticket in incidents.open_tickets(root)):
+                raise ValueError('Dự án đang chờ dev lead xử lý phiếu kỹ thuật.')
+            if blocked_note.is_file() or retry.get('kind'):
+                detail = (blocked_note.read_text(encoding='utf-8') if blocked_note.is_file()
+                          else retry.get('reason') or '')
+                incident = repair_service._blocked_incident(root, slug, layout, detail)
+                missing = repair_service._missing_dependencies(layout, detail, incident.station)
+                if allow_repair_release:
+                    from uuid import uuid4
+
+                    grant_id = f'doctor:{uuid4().hex}'
+                    authorized = repair_service._doctor_release(
+                        root, slug, layout, grant_id.removeprefix('doctor:'), detail,
+                    )
+                    if authorized:
+                        stage = repair_service.playbook.review_budget_stage_from_detail(detail)
+                        if stage and 'Review budget exhausted:' in detail:
+                            repair_service.review_budget.grant_extra_round(
+                                rev, stage, source='doctor', issue_key=f'doctor:{stage}', grant_id=grant_id,
+                            )
+                else:
+                    decision = incidents.decide(root, slug, incident, missing_inputs=missing)
+                    authorized = decision.action == 'run' and (not retry.get('kind') or retry['allowed'])
+                if not authorized:
+                    raise ValueError(retry.get('reason') or 'Sửa đầu vào trước khi thử lại.')
+        if not decision_authorized and not allow_repair_release and retry.get('kind') and not retry['allowed']:
             raise ValueError(retry.get('reason') or 'Sửa đầu vào trước khi thử lại.')
         api.clear_retry(root, slug)
         agent_hold.unlink(missing_ok=True)
@@ -526,7 +556,9 @@ def retry_project(
                     'needs_attention',
                     'repair_failed',
                 }:
-                    repair_path.unlink(missing_ok=True)
+                    for field in ('phase', 'attention_reason', 'error', 'retry_after', 'transient_retry_pending'):
+                        repair_data.pop(field, None)
+                    write_yaml_atomic(repair_path, repair_data)
         factory.wake_background(root)
         return project_operations(root, slug)
 

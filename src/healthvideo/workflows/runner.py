@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -60,9 +60,12 @@ from healthvideo.workflows import (
     chat,
     doctor_questions,
     expert,
+    incidents,
     product_review,
+    production_retry,
     review_budget,
     rework,
+    script_review,
 )
 from healthvideo.workflows.adopt_r5 import r5_active
 from healthvideo.workflows.factory_standards import style_a_active
@@ -127,6 +130,13 @@ StepKind = Literal[
     "submit_video",
     "revise_medical",
     "revise_production",
+]
+AgentOutcome = Literal[
+    "submitted",
+    "waiting_dependency",
+    "returned_out_of_scope",
+    "blocked_with_reason",
+    "submission_rejected",
 ]
 AGENT_STEPS: frozenset[str] = frozenset(
     {
@@ -480,6 +490,12 @@ class RunReport:
     waiting_model: list[str] = field(default_factory=list)
     # Topics paused waiting for a doctor question outside formal approval gates.
     waiting_doctor: list[str] = field(default_factory=list)
+    outcomes: dict[str, list[AgentOutcome]] = field(default_factory=dict)
+
+
+def _record_outcome(report: RunReport, slug: str, outcome: AgentOutcome) -> None:
+    with _REPORT_LOCK:
+        report.outcomes.setdefault(slug, []).append(outcome)
 
 
 WAITING_MODEL_FILE = "waiting-model.txt"
@@ -864,6 +880,407 @@ def _artifact_report_path(project_dir: Path, step: str) -> Path:
     return resolve_project_layout(project_dir).artifact_root / f"reviews/{step.replace('_', '-')}.yaml"
 
 
+_KEEP_SCRIPT_RE = re.compile(
+    r"giữ\s+nguyên\s+(?:kịch\s+bản|script)|không\s+sửa\s+(?:kịch\s+bản|script)"
+    r"|keep\s+(?:approved\s+)?script\s+unchanged|no\s+script\s+change",
+    re.IGNORECASE,
+)
+_SHORTS_HANDOFF_RE = re.compile(
+    r"shorts-plan\.yaml|shorts_producer|cut\s+range|bàn\s+giao\s+shorts|clip\s+range",
+    re.IGNORECASE,
+)
+_FILE_TARGET_RE = re.compile(
+    r"(?:src|video|tools|script|storyboard|assets|evidence|explainer|posts|reviews)"
+    r"/[A-Za-z0-9_./-]+\.(?:py|ts|tsx|yaml|yml|json|md)"
+)
+_SCENE_TARGET_RE = re.compile(r"\b(S\d+|HOOK|OUTRO)\b")
+
+
+def _active_revision_id(project_dir: Path) -> str:
+    manifest = project_dir / "project.yaml"
+    if not manifest.is_file():
+        return "001"
+    try:
+        data = read_yaml(manifest)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return "001"
+    if not isinstance(data, Mapping):
+        return "001"
+    raw = data.get("active_revision", data.get("revision", "001"))
+    rev = f"{raw:03d}" if type(raw) is int else str(raw or "001")
+    return rev if re.fullmatch(r"\d{3}", rev) else "001"
+
+
+def _step_default_target(step: str) -> incidents.Target:
+    mapping = {
+        "research": "evidence/ledger.yaml",
+        "draft": "script/script.yaml",
+        "revise_medical": "script/script.yaml",
+        "script_review": "reviews/script-review.yaml",
+        "storyboard_design": "storyboard/storyboard.yaml",
+        "voice_prep": "script/voice-prep.yaml",
+        "shorts_plan": "posts/shorts-plan.yaml",
+        "posts": "posts/posts.yaml",
+        "visual_review": "reviews/visual-review.yaml",
+        "product_review": "reviews/product-review.yaml",
+        "revise_product": "storyboard/storyboard.yaml",
+        "revise_production": "storyboard/storyboard.yaml",
+        "produce": "renders/render-manifest.json",
+    }
+    return incidents.Target(file=mapping.get(step))
+
+
+def _matching_failed_incident(
+    root: Path,
+    slug: str,
+    revision: str,
+    station: str,
+    input_hash: str,
+) -> incidents.Incident | None:
+    journal = root / "topics/logs" / slug / "incidents.yaml"
+    if not journal.is_file():
+        return None
+    try:
+        data = read_yaml(journal)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return None
+    rows = data.get("incidents") if isinstance(data, Mapping) else None
+    if not isinstance(rows, list):
+        return None
+    for row in reversed(rows):
+        if not isinstance(row, Mapping):
+            continue
+        raw_inc = row.get("incident")
+        if not isinstance(raw_inc, Mapping):
+            continue
+        if (
+            raw_inc.get("revision") == revision
+            and raw_inc.get("station") == station
+            and raw_inc.get("input_hash") == input_hash
+        ):
+            attempts = row.get("attempts") or []
+            if any(isinstance(a, Mapping) and a.get("outcome") in {"failed", "dispatched"} for a in attempts):
+                try:
+                    return incidents.incident_from_data(dict(raw_inc))
+                except (KeyError, TypeError, ValueError):
+                    return None
+    return None
+
+
+def _allowed_revise_product_scope(root: Path, project_dir: Path) -> tuple[set[str], bool]:
+    """Return (allowed_scenes, allows_whole_storyboard) for active revise_product work."""
+    allowed_scenes: set[str] = set()
+    allows_whole_storyboard = False
+    has_rounds = False
+    if (project_dir / "project.yaml").is_file():
+        try:
+            rev = resolve_project_layout(project_dir).artifact_root
+            rounds = product_review._cycle(rev)
+            if not rounds:
+                all_rounds = product_review._log(rev)["rounds"]
+                latest = all_rounds[-1] if all_rounds else {}
+            else:
+                latest = rounds[-1]
+            if latest:
+                has_rounds = True
+            fixable = [item for item in latest.get("issues", []) if item.get("fixable")]
+            allowed_scenes.update(product_review._allowed_scene_ids(fixable))
+            for item in fixable:
+                for scope in item.get("edits", []):
+                    if (
+                        isinstance(scope, Mapping)
+                        and str(scope.get("path", "")).endswith("storyboard.yaml")
+                        and not _SCENE_TARGET_RE.findall(str(item.get("at", "")))
+                    ):
+                        allows_whole_storyboard = True
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            pass
+    guidance = _active_leader_guidance(root, project_dir)
+    if guidance and guidance.get("step") == "revise_product":
+        brief = str(guidance.get("brief") or "")
+        scenes = set(_SCENE_TARGET_RE.findall(brief))
+        allowed_scenes.update(scenes)
+        if not scenes and ("storyboard" in brief.lower() or "d2 " in brief.lower() or "r5" in brief.lower()):
+            allows_whole_storyboard = True
+    elif not has_rounds:
+        allows_whole_storyboard = True
+    return allowed_scenes, allows_whole_storyboard
+
+
+def _step_writable_checker(
+    root: Path,
+    project_dir: Path,
+    step: str,
+    role_id: str,
+) -> Callable[[incidents.Target], bool]:
+    """Return a Q3 writable predicate for ``step`` and ``role_id``."""
+    allowed_product_scenes, whole_sb_product = (
+        _allowed_revise_product_scope(root, project_dir)
+        if step == "revise_product"
+        else (set(), False)
+    )
+
+    def writable(target: incidents.Target) -> bool:
+        path = (target.file or "").replace("\\", "/").lstrip("./")
+        if not path:
+            return True
+        if path.startswith("/") or ":" in path or ".." in Path(path).parts:
+            return False
+        if path.startswith(("src/", "tools/")):
+            return False
+        if path.startswith("video/"):
+            if step in {"revise_product", "revise_production"}:
+                return path.startswith(product_review._VIDEO_SRC_DIRS) and path.endswith((".ts", ".tsx"))
+            return False
+        if step == "research":
+            return path.startswith(("evidence/", "explainer/")) or path == expert.QUESTIONS
+        if step in {"draft", "revise_medical"}:
+            return path in {"script/script.yaml", "script/outline.yaml", expert.QUESTIONS}
+        if step == "storyboard_design":
+            return (
+                path.startswith("storyboard/")
+                or path in {"assets/asset-manifest.yaml", "script/clip-plan.yaml", "script/outline.yaml"}
+            )
+        if step == "voice_prep":
+            return path == VOICE_PREP_ARTIFACT
+        if step == "shorts_plan":
+            return path == SHORTS_PLAN_ARTIFACT
+        if step == "posts":
+            return path == POSTS_ARTIFACT
+        if step in {"script_review", "visual_review", "product_review"}:
+            return path.startswith("reviews/")
+        if step == "revise_product":
+            if product_review._is_locked_medical_rel(path):
+                return False
+            if path == "storyboard/storyboard.yaml":
+                if target.scene:
+                    return target.scene in allowed_product_scenes
+                return bool(allowed_product_scenes or whole_sb_product)
+            return path in product_review._EDITABLE_REV_YAMLS
+        if step == "revise_production":
+            if product_review._is_locked_medical_rel(path):
+                return False
+            if path == "storyboard/storyboard.yaml":
+                guidance = _active_leader_guidance(root, project_dir)
+                if guidance and guidance.get("step") == "revise_production":
+                    scenes = set(_SCENE_TARGET_RE.findall(str(guidance.get("brief") or "")))
+                    if scenes:
+                        return bool(target.scene and target.scene in scenes)
+                return target.scene is None
+            return path in {POSTS_ARTIFACT, "assets/asset-manifest.yaml"}
+        return role_id != ""
+
+    return writable
+
+
+def _extract_target_from_text(text: str) -> incidents.Target | None:
+    if not text:
+        return None
+    file_match = _FILE_TARGET_RE.search(text)
+    scene_match = _SCENE_TARGET_RE.search(text)
+    file_path = file_match.group(0) if file_match else None
+    scene = scene_match.group(1) if scene_match else None
+    if file_path is None and scene is None:
+        if "zod" in text.lower() or "renderinputschema" in text.lower():
+            return incidents.Target(file="storyboard/storyboard.yaml")
+        return None
+    if file_path is None and scene is not None:
+        file_path = "storyboard/storyboard.yaml"
+    return incidents.Target(file=file_path, scene=scene)
+
+
+def _missing_shorts_handoff(
+    root: Path,
+    project_dir: Path,
+    entry: QueueEntry,
+    deps: RunDeps,
+) -> bool:
+    if not (project_dir / "project.yaml").is_file():
+        return False
+    try:
+        rev = resolve_project_layout(project_dir).artifact_root
+    except (OSError, ValueError):
+        return False
+    if (rev / SHORTS_PLAN_ARTIFACT).is_file():
+        return False
+    texts: list[str] = [entry.doctor_note or "", deps.reject_note(project_dir) or ""]
+    guidance = _active_leader_guidance(root, project_dir)
+    if guidance and guidance.get("step") == "storyboard_design":
+        texts.append(str(guidance.get("brief") or ""))
+    blocked = root / "topics/logs" / entry.slug / "blocked.txt"
+    if blocked.is_file():
+        try:
+            texts.append(blocked.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            pass
+    return any(_SHORTS_HANDOFF_RE.search(item) for item in texts if item)
+
+
+def _pre_dispatch_incident(
+    root: Path,
+    deps: RunDeps,
+    entry: QueueEntry,
+    project_dir: Path,
+    step: str,
+    fingerprint: str,
+    *,
+    allow_missing_storyboard: bool = False,
+) -> tuple[incidents.Incident, tuple[str, ...], list[str]]:
+    from healthvideo.workflows import shorts_plan
+    from healthvideo.workflows.step_preflight import preflight
+
+    rev_id = _active_revision_id(project_dir)
+    errors = preflight(step, project_dir)
+    if allow_missing_storyboard and step == "voice_prep":
+        errors = [e for e in errors if "storyboard/storyboard.yaml" not in e]
+    missing: list[str] = list(errors)
+    if step == "shorts_plan" and (project_dir / "project.yaml").is_file():
+        for dep in shorts_plan.missing_dependencies(project_dir):
+            if dep not in missing:
+                missing.append(dep)
+    if (
+        step == "storyboard_design"
+        and _missing_shorts_handoff(root, project_dir, entry, deps)
+        and SHORTS_PLAN_ARTIFACT not in missing
+    ):
+        missing.append(SHORTS_PLAN_ARTIFACT)
+
+    prior_failed = _matching_failed_incident(root, entry.slug, rev_id, step, fingerprint)
+    if prior_failed is not None:
+        return prior_failed, tuple(missing), errors
+
+    target: incidents.Target | None = None
+    klass: incidents.Klass = "content_quality" if step in {"script_review", "visual_review", "product_review"} else "deterministic_data"
+    code = "missing_inputs" if missing else "dispatch"
+    message = "; ".join(missing)
+
+    guidance = _active_leader_guidance(root, project_dir)
+    if guidance and guidance.get("step") == step:
+        extracted = _extract_target_from_text(str(guidance.get("brief") or ""))
+        if extracted is not None:
+            target = extracted
+            message = str(guidance.get("brief") or "").strip()
+
+    if target is None and step in {"revise_product", "revise_production", "storyboard_design"}:
+        prod_inc = production_retry.production_incident(root, entry.slug, project_dir=project_dir)
+        if prod_inc is not None and prod_inc.target.file:
+            target = prod_inc.target
+            code = prod_inc.code
+            klass = prod_inc.klass
+            message = prod_inc.message
+
+    if target is None and step == "revise_product" and (project_dir / "project.yaml").is_file():
+        try:
+            rev = resolve_project_layout(project_dir).artifact_root
+            rounds = product_review._cycle(rev)
+            if rounds and not rounds[-1].get("passed"):
+                issues = rounds[-1].get("issues") or []
+                unfixable = [item for item in issues if not item.get("fixable")]
+                fixable = [item for item in issues if item.get("fixable")]
+                if unfixable and not fixable:
+                    first = unfixable[0]
+                    target = _extract_target_from_text(
+                        f"{first.get('at', '')} {first.get('problem', '')} {first.get('fix', '')}"
+                    ) or incidents.Target(file="storyboard/storyboard.yaml")
+                    message = str(first.get("problem") or "")
+                elif fixable:
+                    for item in fixable:
+                        for scope in item.get("edits") or ():
+                            if isinstance(scope, Mapping) and scope.get("path"):
+                                target = incidents.Target(file=str(scope["path"]))
+                                break
+                        if target is not None:
+                            break
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            pass
+
+    if target is None and step in {"revise_product", "revise_production"}:
+        blocked = root / "topics/logs" / entry.slug / "blocked.txt"
+        if blocked.is_file():
+            try:
+                target = _extract_target_from_text(blocked.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                target = None
+
+    incident = incidents.Incident(
+        revision=rev_id,
+        station=step,
+        code=code,
+        target=target or _step_default_target(step),
+        input_hash=fingerprint,
+        klass=klass,
+        message=message,
+    )
+    return incident, tuple(missing), errors
+
+
+def _instructed_keep_script(
+    root: Path,
+    deps: RunDeps,
+    entry: QueueEntry,
+    project_dir: Path,
+    pending_change: str | None,
+) -> bool:
+    texts = [
+        pending_change or "",
+        deps.reject_note(project_dir) or "",
+        entry.doctor_note or "",
+    ]
+    guidance = _active_leader_guidance(root, project_dir)
+    if guidance and guidance.get("step") in {"draft", "revise_medical"}:
+        texts.append(str(guidance.get("brief") or ""))
+    return any(_KEEP_SCRIPT_RE.search(item) for item in texts if item)
+
+
+def _agent_timed_out(result: AgentResult) -> bool:
+    if getattr(result, "timed_out", False):
+        return True
+    if result.failure_kind == "transient" and result.log_path.is_file():
+        try:
+            text = result.log_path.read_text(encoding="utf-8", errors="replace").lower()
+            return "timeoutexpired" in text
+        except OSError:
+            return False
+    return False
+
+
+def _failure_incident_from_result(
+    root: Path,
+    project_dir: Path,
+    step: str,
+    fingerprint: str,
+    result: AgentResult,
+    detail: str,
+) -> incidents.Incident:
+    rev_id = _active_revision_id(project_dir)
+    kind = getattr(result, "failure_kind", None)
+    if kind == "transient":
+        klass: incidents.Klass = "transient"
+        code = "timeout" if _agent_timed_out(result) else f"legacy:{incidents.normalize_legacy_reason(detail or 'transient')}"
+    elif kind == "configuration":
+        klass = "code_defect"
+        code = f"legacy:{incidents.normalize_legacy_reason(detail or 'configuration')}"
+    else:
+        classified = incidents.classify_exception(
+            RuntimeError(detail or f"agent {result.agent} failed at {step}"),
+            revision=rev_id,
+            station=step,
+            input_hash=fingerprint,
+        )
+        klass = classified.klass
+        code = classified.code
+    return incidents.Incident(
+        revision=rev_id,
+        station=step,
+        code=code,
+        target=_step_default_target(step),
+        input_hash=fingerprint,
+        klass=klass,
+        message=f"agent {result.agent} thất bại ở bước {step}",
+        evidence=(str(result.log_path),) if result.log_path else (),
+    )
+
+
 def _run_agent_invocation(
     root: Path,
     deps: RunDeps,
@@ -880,19 +1297,12 @@ def _run_agent_invocation(
     mark_blocked_on_failure: bool = True,
     allow_missing_storyboard: bool = False,
     review_correction: str = "",
-) -> tuple[str, Path | None, str | None, dict[str, str] | None]:
-    """Run one agent step with fingerprint retry gating, failover & quarantine."""
-    from healthvideo.workflows import storyboard_parts
-    from healthvideo.workflows.step_preflight import preflight
+) -> tuple[str, Path | None, str | None, dict[str, Any] | None]:
+    """Run one agent step with incident decision, fingerprint retry gating, failover & quarantine."""
+    from contextlib import ExitStack
 
-    errors = preflight(step, project_dir)
-    if allow_missing_storyboard and step == 'voice_prep':
-        errors = [e for e in errors if 'storyboard/storyboard.yaml' not in e]
-    if errors:
-        reason = f'Đầu vào bước {step}:\n' + '\n'.join(f'- {error}' for error in errors)
-        if mark_blocked_on_failure:
-            _mark_blocked(root, entry.slug, reason, report)
-        return 'blocked', None, None, {'error': reason}
+    from healthvideo.workflows import storyboard_parts
+
     prompt = _build_step_prompt(
         root, deps, entry, project_dir, step, rewriting=rewriting, answering=answering
     )
@@ -909,357 +1319,545 @@ def _run_agent_invocation(
                    'Không viết lại lời, nguồn, video hay tạo storyboard. Không tự nhận đã nghe/xem nếu chưa kiểm. '
                    'Giữ nguyên schema báo cáo critic, chấm theo bằng chứng thực tế; thiếu dữ liệu thì ghi vấn đề.')
     fingerprint = agent_fingerprint(root, project_dir, step, brief_context)
-    with _topic_lock(entry.slug):
-        status = agent_retry_status(root, project_dir, step, fingerprint)
-        if not status["allowed"]:
-            waiting = (
-                f"đang chờ thử lại lúc {status['retry_after']}"
-                if status["retry_after"]
-                else "cần sửa đầu vào hoặc cấu hình"
-            )
-            blocked_reason = f"bước {step}: {waiting}; {status['reason']}"
-            if mark_blocked_on_failure:
-                _mark_blocked(root, entry.slug, blocked_reason, report)
-            return "blocked", None, None, {"error": blocked_reason}
-    before = deps.code_snapshot(root) if deps.code_snapshot is not None else None
-    reviewing = step in {"script_review", "product_review"}
-    reviewed_hash = (
-        script_hash(project_dir)
-        if step == "script_review"
-        else product_review.render_hash(project_dir)
-        if reviewing
-        else ""
-    )
     role = deps.company.role_for_step(step)
-    critic_step = step in {'script_review', 'visual_review', 'product_review'}
-    budget_root: Path | None = None
-    budget_event: str | None = None
-    budget_stage = step.removesuffix('_review')
-    invoke_kwargs: dict[str, object] = {}
-    checkpoint: dict[Path, bytes] = {}
-    restore_repair: Callable[[], None] | None = None
-    parts_root = (resolve_project_layout(project_dir).artifact_root
-                  if step == 'storyboard_design' and (project_dir / 'project.yaml').is_file() else None)
-    granular = parts_root is not None and storyboard_parts.enabled(parts_root)
-    parts_before = storyboard_parts.part_status(parts_root) if granular else {}
-    locked_parts = {parts_root / f'storyboard/parts/{scene_id}.yaml':
-                    (parts_root / f'storyboard/parts/{scene_id}.yaml').read_bytes()
-                    for scene_id, status in parts_before.items() if status == 'ok'}
-    final_path = parts_root / 'storyboard/storyboard.yaml' if granular else None
-    final_before = final_path.read_bytes() if final_path is not None and final_path.is_file() else None
-    parts_errors: list[str] = []
+    pre_incident, missing_inputs, preflight_errors = _pre_dispatch_incident(
+        root,
+        deps,
+        entry,
+        project_dir,
+        step,
+        fingerprint,
+        allow_missing_storyboard=allow_missing_storyboard,
+    )
+    writable_fn = _step_writable_checker(root, project_dir, step, role.id)
 
-    def invoke_agent(*args, **kwargs):
-        try:
-            return deps.invoke(*args, **kwargs)
-        finally:
-            for path, raw in locked_parts.items():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                if not path.is_file() or path.read_bytes() != raw:
-                    path.write_bytes(raw)
-            # In parts mode Python alone promotes the final, even if an agent follows
-            # an obsolete submit instruction or stops after writing a partial board.
-            if final_path is not None:
-                if final_before is None:
-                    final_path.unlink(missing_ok=True)
-                else:
-                    final_path.parent.mkdir(parents=True, exist_ok=True)
-                    final_path.write_bytes(final_before)
+    with ExitStack() as claim_stack:
+        claimed = claim_stack.enter_context(
+            incidents.claim_incident(root, entry.slug, pre_incident.key())
+        )
+        if not claimed:
+            reason = f"bước {step} đang được tiến trình khác giữ khóa"
+            if mark_blocked_on_failure:
+                _mark_blocked(root, entry.slug, reason, report)
+            return "blocked", None, None, {"error": reason}
+        decision = incidents._decide(
+            root,
+            entry.slug,
+            pre_incident,
+            role=role.id,
+            writable=writable_fn,
+            missing_inputs=missing_inputs,
+            now=production_retry._now(),
+        )
+        if decision.action != "run":
+            if decision.action == "wait_dependency":
+                _record_outcome(report, entry.slug, "waiting_dependency")
+                items = preflight_errors or list(decision.missing)
+                reason = f"Đầu vào bước {step}:\n" + "\n".join(f"- {item}" for item in items)
+                if mark_blocked_on_failure:
+                    _mark_blocked(root, entry.slug, reason, report)
+                return "blocked", None, None, {
+                    "error": reason,
+                    "agent_outcome": "waiting_dependency",
+                    "decision": decision,
+                }
+            if decision.action == "route_to_owner":
+                _record_outcome(report, entry.slug, "returned_out_of_scope")
+                reason = (
+                    f"bước {step} ngoài quyền sửa ({role.id}); "
+                    f"{decision.reason} -> {decision.owner_role}"
+                )
+                if mark_blocked_on_failure:
+                    _mark_blocked(root, entry.slug, reason, report)
+                return "blocked", None, None, {
+                    "error": reason,
+                    "agent_outcome": "returned_out_of_scope",
+                    "decision": decision,
+                }
+            if decision.action == "ticket":
+                out_of_scope = not writable_fn(pre_incident.target)
+                agent_outcome: AgentOutcome = (
+                    "returned_out_of_scope" if out_of_scope else "submission_rejected"
+                )
+                _record_outcome(report, entry.slug, agent_outcome)
+                cause = pre_incident.message or decision.reason
+                files = (pre_incident.target.file,) if pre_incident.target.file else ()
+                incidents.open_ticket(root, entry.slug, pre_incident, cause=cause, files=files)
+                reason = f"Chờ dev lead sửa code: {cause}"
+                if mark_blocked_on_failure:
+                    _mark_blocked(root, entry.slug, reason, report)
+                return "blocked", None, None, {
+                    "error": reason,
+                    "agent_outcome": agent_outcome,
+                    "decision": decision,
+                }
+            if decision.action == "ask_doctor":
+                _record_outcome(report, entry.slug, "returned_out_of_scope")
+                reason = f"bước {step}: {decision.reason}"
+                if mark_blocked_on_failure:
+                    _mark_blocked(root, entry.slug, reason, report)
+                return "blocked", None, None, {
+                    "error": reason,
+                    "agent_outcome": "returned_out_of_scope",
+                    "decision": decision,
+                }
+            if decision.action == "skip_no_change":
+                detail = pre_incident.message
+                if not detail:
+                    with _topic_lock(entry.slug):
+                        detail = str(
+                            agent_retry_status(root, project_dir, step, fingerprint).get("reason") or ""
+                        )
+                reason = (
+                    f"bước {step}: {decision.reason} ({detail})"
+                    if detail
+                    else f"bước {step}: {decision.reason}"
+                )
+            elif decision.retry_at is not None:
+                reason = f"bước {step}: đang chờ thử lại lúc {decision.retry_at.isoformat()}"
+            else:
+                reason = f"bước {step}: {decision.reason}"
+            if mark_blocked_on_failure:
+                _mark_blocked(root, entry.slug, reason, report)
+            return "blocked", None, None, {"error": reason, "decision": decision}
 
-    def part_artifact(path: Path) -> bool:
-        return bool(granular and (path.is_relative_to(parts_root / 'storyboard/parts')
-                                  or path in {parts_root / storyboard_parts.METADATA,
-                                             parts_root / 'storyboard/parts-validation.yaml'}))
+        with _topic_lock(entry.slug):
+            status = agent_retry_status(root, project_dir, step, fingerprint)
+            if not status["allowed"]:
+                waiting = (
+                    f"đang chờ thử lại lúc {status['retry_after']}"
+                    if status["retry_after"]
+                    else "cần sửa đầu vào hoặc cấu hình"
+                )
+                blocked_reason = f"bước {step}: {waiting}; {status['reason']}"
+                if mark_blocked_on_failure:
+                    _mark_blocked(root, entry.slug, blocked_reason, report)
+                return "blocked", None, None, {"error": blocked_reason}
+        before = deps.code_snapshot(root) if deps.code_snapshot is not None else None
+        reviewing = step in {"script_review", "product_review"}
+        reviewed_hash = (
+            script_hash(project_dir)
+            if step == "script_review"
+            else product_review.render_hash(project_dir)
+            if reviewing
+            else ""
+        )
+        if reviewing and not review_correction and (project_dir / "project.yaml").is_file():
+            protocol = script_review if step == "script_review" else product_review
+            reused = protocol.reusable_review(project_dir)
+            if reused is not None:
+                _record_outcome(report, entry.slug, "submitted")
+                return "ok", None, reviewed_hash, {
+                    "fingerprint": fingerprint,
+                    "pre_incident": pre_incident,
+                    "reused_review": reused,
+                    "agent_outcome": "submitted",
+                }
+        critic_step = step in {'script_review', 'visual_review', 'product_review'}
+        budget_root: Path | None = None
+        budget_event: str | None = None
+        budget_stage = step.removesuffix('_review')
+        invoke_kwargs: dict[str, object] = {}
+        checkpoint: dict[Path, bytes] = {}
+        restore_repair: Callable[[], None] | None = None
+        parts_root = (resolve_project_layout(project_dir).artifact_root
+                      if step == 'storyboard_design' and (project_dir / 'project.yaml').is_file() else None)
+        granular = parts_root is not None and storyboard_parts.enabled(parts_root)
+        parts_before = storyboard_parts.part_status(parts_root) if granular else {}
+        before_ok_parts = {scene_id for scene_id, st in parts_before.items() if st == 'ok'}
+        locked_parts = {parts_root / f'storyboard/parts/{scene_id}.yaml':
+                        (parts_root / f'storyboard/parts/{scene_id}.yaml').read_bytes()
+                        for scene_id, st in parts_before.items() if st == 'ok'}
+        final_path = parts_root / 'storyboard/storyboard.yaml' if granular else None
+        final_before = final_path.read_bytes() if final_path is not None and final_path.is_file() else None
+        parts_errors: list[str] = []
 
-    try:
-        from healthvideo.workflows import script_review
-
-        scoped_storyboard = (step == 'storyboard_design' and (project_dir / 'project.yaml').is_file()
-                             and (resolve_project_layout(project_dir).artifact_root
-                                  / 'reviews/storyboard-rework.yaml').is_file())
-        scoped_script = step == 'draft' and rewriting and not answering
-        scoped_product = step == 'revise_product' and (project_dir / 'project.yaml').is_file()
-        scoped_medical = step == 'revise_medical' and (project_dir / 'project.yaml').is_file()
-        repair_root = (resolve_project_layout(project_dir).artifact_root
-                       if scoped_script or scoped_product or scoped_medical or scoped_storyboard else project_dir)
-        # Keep a full textual checkpoint so an invalid agent save/state transition is reversible.
-        checkpoint = ({p: p.read_bytes() for p in repair_root.rglob('*.yaml')}
-                      | {project_dir / 'project.yaml': (project_dir / 'project.yaml').read_bytes()}
-                      if scoped_script or scoped_product or scoped_medical or scoped_storyboard else {})
-        checkpoint = {p: raw for p, raw in checkpoint.items() if not part_artifact(p)}
-        storyboard_before = (read_yaml(repair_root / 'reviews/storyboard-rework.yaml')
-                             if scoped_storyboard else None)
-        product_before = product_review.repair_files(project_dir) if scoped_product else {}
-        protected_dirs = (('script', 'storyboard', 'assets', 'evidence', 'explainer', 'posts', 'reviews')
-                          if scoped_script or scoped_product or scoped_medical or scoped_storyboard else ())
-        protected_before = {p for name in protected_dirs for p in (repair_root / name).rglob('*.yaml')}
-        protected_before = {p for p in protected_before if not part_artifact(p)}
-        # Voice preparation owns this sibling artifact and may save it concurrently.
-        sibling_files = {repair_root / 'script/voice-prep.yaml'} if scoped_storyboard else set()
-        protected_before -= sibling_files
-        for sibling in sibling_files:
-            checkpoint.pop(sibling, None)
-
-        changes_dir = repair_root / 'reviews/changes'
-
-        def restore_repair() -> None:
-            current_paths = {p for name in protected_dirs for p in (repair_root / name).rglob('*.yaml')
-                             if not part_artifact(p) and not p.is_relative_to(changes_dir)}
-            for path in current_paths - protected_before - sibling_files:
-                path.unlink(missing_ok=True)
-            for path, raw in checkpoint.items():
-                if path.is_relative_to(changes_dir):
-                    continue
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(raw)
-            if scoped_product:
-                repo = project_dir.parent.parent
-                for relative in product_review.repair_files(project_dir).keys() - product_before.keys():
-                    (repo / relative).unlink(missing_ok=True)
-                for relative, raw in product_before.items():
-                    (repo / relative).parent.mkdir(parents=True, exist_ok=True)
-                    (repo / relative).write_bytes(raw)
-        slots = deps.company.chain(
-            role.id, rework=scoped_script or scoped_medical or scoped_product or scoped_storyboard)
-        # Retry status is already scoped by the input fingerprint (including revision).
-        # Preserve its allow/block decision; escalation never resets a retry hold.
-        if role.tier == 'medium' and status.get('consecutive_failures', 0) >= 2:
-            slots = list(deps.company.tiers['hard'])
-        if critic_step:
-            excluded = _maker_slots_for_critic(root, entry.slug, role.id, company=deps.company)
-            identities = {slot.model_identity for slot in excluded}
-            slots = tuple(slot for slot in slots if slot.model_identity not in identities)
-            if not slots:
-                raise ValueError('No independent critic model remains after excluding maker models; stopped.')
-            if excluded and _invoke_supports_exclude(deps.invoke):
-                invoke_kwargs['exclude_slots'] = excluded
-            revision = (
-                resolve_project_layout(project_dir).artifact_root
-                if (project_dir / "project.yaml").is_file()
-                else project_dir
-            )
-            if reviewing or review_budget.enabled(revision):
-                _quarantine_review(project_dir, step, log_dir)
-            if review_budget.enabled(revision):
-                quota = QuotaBook(root / QUOTA_FILE)
-                now = datetime.now().astimezone()
-                if all(quota.resting(slot, now) for slot in slots):
-                    raise AllAgentsExhausted(quota.earliest_return(slots, now))
-                budget_root = revision
-                budget_event = uuid4().hex
-                review_budget.consume_review_budget(revision, budget_stage, budget_event)
-        try:
-            result = invoke_agent(
-                slots,
-                prompt,
-                cwd=root,
-                log_dir=log_dir,
-                role=role.id,
-                slug=entry.slug,
-                step=step,
-                **invoke_kwargs,
-            )
-        except BaseException as exc:
-            if budget_root is not None and budget_event is not None:
-                review_budget.finish_attempt(budget_root, budget_stage, budget_event,
-                                             outcome='failed', detail=_sanitize_reason(exc))
-            raise
-        if budget_root is not None and budget_event is not None:
-            review_budget.finish_attempt(
-                budget_root, budget_stage, budget_event,
-                outcome='reported' if result.ok else 'failed', detail=str(result.log_path),
-                report=budget_root / f'reviews/{step.replace("_", "-")}.yaml' if result.ok else None)
-
-        if granular:
-            parts_errors = storyboard_parts.assemble(parts_root)
-
-        for correction in range(2):
-            if not (scoped_script or scoped_product or scoped_medical or scoped_storyboard):
-                if result.ok:
-                    _validate_agent_step_files(project_dir, step)
-                break
+        def invoke_agent(*args, **kwargs):
             try:
-                if result.ok:
-                    _validate_agent_step_files(project_dir, step)
-                protected_after = {p for name in protected_dirs
-                                   for p in (repair_root / name).rglob('*.yaml')
-                                   if not part_artifact(p)} - sibling_files
-                extra_allowed = ({repair_root / 'script/questions.yaml'} if scoped_medical
-                                 and deps.read_state(project_dir) == WorkflowState.RESEARCH_IN_PROGRESS
-                                 else set())
-                if scoped_storyboard:
-                    extra_allowed.add(repair_root / 'reviews/storyboard-rework.yaml')
-                if (protected_after - extra_allowed) != (protected_before - extra_allowed):
-                    raise ValueError('Repair scope violation: file creation/deletion')
-                for original, raw in checkpoint.items():
-                    if (original.is_relative_to(repair_root / 'reviews') and original not in extra_allowed
-                            and original.read_bytes() != raw):
-                        raise ValueError(f'Repair scope violation: review record is read-only: {original}')
-                if scoped_script:
-                    path = script_review.script_path(project_dir)
-                    script_review.check_rewrite(project_dir, checkpoint[path], path.read_bytes())
-                    for original, raw in checkpoint.items():
-                        if original != path and original.is_relative_to(repair_root) and (
-                            original.parts[len(repair_root.parts)] in
-                            {'script', 'storyboard', 'assets', 'evidence', 'explainer'}
-                        ) and original.read_bytes() != raw:
-                            raise ValueError(f'Repair scope violation: {original}')
-                elif scoped_product:
-                    manifest_path = project_dir / 'project.yaml'
-                    if manifest_path.read_bytes() != checkpoint[manifest_path]:
-                        raise ValueError('Repair scope violation: project manifest is read-only')
-                    product_review.check_repair(project_dir, product_before)
-                    product_review.finalize_product_repair(project_dir, product_before)
-                elif scoped_storyboard:
-                    from healthvideo.workflows import rework
+                return deps.invoke(*args, **kwargs)
+            finally:
+                for path, raw in locked_parts.items():
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    if not path.is_file() or path.read_bytes() != raw:
+                        path.write_bytes(raw)
+                # In parts mode Python alone promotes the final, even if an agent follows
+                # an obsolete submit instruction or stops after writing a partial board.
+                if final_path is not None:
+                    if final_before is None:
+                        final_path.unlink(missing_ok=True)
+                    else:
+                        final_path.parent.mkdir(parents=True, exist_ok=True)
+                        final_path.write_bytes(final_before)
 
-                    rework.check_storyboard(project_dir,
-                                           {name: repair_root / name for name in storyboard_before['snapshot']},
-                                           plan=storyboard_before)
-                    for original, raw in checkpoint.items():
-                        if original.is_relative_to(repair_root) and (
-                            original.parts[len(repair_root.parts)] in {'script', 'evidence', 'explainer'}
-                        ) and (original.relative_to(repair_root).as_posix() not in storyboard_before['snapshot']
-                               and original.read_bytes() != raw):
-                            raise ValueError(f'Repair scope violation: {original}')
-                else:
-                    from healthvideo.workflows import rework
+        def part_artifact(path: Path) -> bool:
+            return bool(granular and (path.is_relative_to(parts_root / 'storyboard/parts')
+                                      or path in {parts_root / storyboard_parts.METADATA,
+                                                  parts_root / storyboard_parts.CHECKPOINT_FILE,
+                                                  parts_root / 'storyboard/parts-validation.yaml'}))
 
-                    rework.check(project_dir)
-                    for original, raw in checkpoint.items():
-                        if original.is_relative_to(repair_root) and (
-                            original.parts[len(repair_root.parts)] in {'evidence', 'explainer'}
-                        ) and original.read_bytes() != raw:
-                            raise ValueError(f'Repair scope violation: {original}')
-                break
-            except (ValueError, OSError) as scope_error:
-                restore_repair()
-                write_text_atomic(log_dir / 'repair-scope-rejection.txt', str(scope_error))
-                if correction or not result.ok:
-                    raise
-                correction_prompt = prompt
-                if granular:
-                    correction_prompt = _build_step_prompt(
-                        root, deps, entry, project_dir, step, rewriting=rewriting, answering=answering)
-                    for scene_id, part_state in storyboard_parts.part_status(parts_root).items():
-                        if part_state == 'ok':
-                            path = parts_root / f'storyboard/parts/{scene_id}.yaml'
-                            locked_parts[path] = path.read_bytes()
+        try:
+            scoped_storyboard = (step == 'storyboard_design' and (project_dir / 'project.yaml').is_file()
+                                 and (resolve_project_layout(project_dir).artifact_root
+                                      / 'reviews/storyboard-rework.yaml').is_file())
+            scoped_script = step == 'draft' and rewriting and not answering
+            scoped_product = step == 'revise_product' and (project_dir / 'project.yaml').is_file()
+            scoped_medical = step == 'revise_medical' and (project_dir / 'project.yaml').is_file()
+            repair_root = (resolve_project_layout(project_dir).artifact_root
+                           if scoped_script or scoped_product or scoped_medical or scoped_storyboard else project_dir)
+            # Keep a full textual checkpoint so an invalid agent save/state transition is reversible.
+            checkpoint = ({p: p.read_bytes() for p in repair_root.rglob('*.yaml')}
+                          | {project_dir / 'project.yaml': (project_dir / 'project.yaml').read_bytes()}
+                          if scoped_script or scoped_product or scoped_medical or scoped_storyboard else {})
+            checkpoint = {p: raw for p, raw in checkpoint.items() if not part_artifact(p)}
+            storyboard_before = (read_yaml(repair_root / 'reviews/storyboard-rework.yaml')
+                                 if scoped_storyboard else None)
+            product_before = product_review.repair_files(project_dir) if scoped_product else {}
+            protected_dirs = (('script', 'storyboard', 'assets', 'evidence', 'explainer', 'posts', 'reviews')
+                              if scoped_script or scoped_product or scoped_medical or scoped_storyboard else ())
+            protected_before = {p for name in protected_dirs for p in (repair_root / name).rglob('*.yaml')}
+            protected_before = {p for p in protected_before if not part_artifact(p)}
+            # Voice preparation owns this sibling artifact and may save it concurrently.
+            sibling_files = {repair_root / 'script/voice-prep.yaml'} if scoped_storyboard else set()
+            protected_before -= sibling_files
+            for sibling in sibling_files:
+                checkpoint.pop(sibling, None)
+
+            changes_dir = repair_root / 'reviews/changes'
+
+            def restore_repair() -> None:
+                current_paths = {p for name in protected_dirs for p in (repair_root / name).rglob('*.yaml')
+                                 if not part_artifact(p) and not p.is_relative_to(changes_dir)}
+                for path in current_paths - protected_before - sibling_files:
+                    path.unlink(missing_ok=True)
+                for path, raw in checkpoint.items():
+                    if path.is_relative_to(changes_dir):
+                        continue
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(raw)
+                if scoped_product:
+                    repo = project_dir.parent.parent
+                    for relative in product_review.repair_files(project_dir).keys() - product_before.keys():
+                        (repo / relative).unlink(missing_ok=True)
+                    for relative, raw in product_before.items():
+                        (repo / relative).parent.mkdir(parents=True, exist_ok=True)
+                        (repo / relative).write_bytes(raw)
+            slots = deps.company.chain(
+                role.id, rework=scoped_script or scoped_medical or scoped_product or scoped_storyboard)
+            # Retry status is already scoped by the input fingerprint (including revision).
+            # Preserve its allow/block decision; escalation never resets a retry hold.
+            if role.tier == 'medium' and status.get('consecutive_failures', 0) >= 2:
+                slots = list(deps.company.tiers['hard'])
+            if critic_step:
+                excluded = _maker_slots_for_critic(root, entry.slug, role.id, company=deps.company)
+                identities = {slot.model_identity for slot in excluded}
+                slots = tuple(slot for slot in slots if slot.model_identity not in identities)
+                if not slots:
+                    raise ValueError('No independent critic model remains after excluding maker models; stopped.')
+                if excluded and _invoke_supports_exclude(deps.invoke):
+                    invoke_kwargs['exclude_slots'] = excluded
+                revision = (
+                    resolve_project_layout(project_dir).artifact_root
+                    if (project_dir / "project.yaml").is_file()
+                    else project_dir
+                )
+                if reviewing or review_budget.enabled(revision):
+                    _quarantine_review(project_dir, step, log_dir)
+                if review_budget.enabled(revision):
+                    quota = QuotaBook(root / QUOTA_FILE)
+                    now = datetime.now().astimezone()
+                    if all(quota.resting(slot, now) for slot in slots):
+                        raise AllAgentsExhausted(quota.earliest_return(slots, now))
+                    budget_root = revision
+                    budget_event = uuid4().hex
+                    review_budget.consume_review_budget(revision, budget_stage, budget_event)
+            try:
                 result = invoke_agent(
                     slots,
-                    correction_prompt + '\nĐầu ra bị trả lại: ' + str(scope_error)
-                    + '\nĐã khôi phục checkpoint. Sửa lại đúng phạm vi một lần duy nhất.',
-                    cwd=root, log_dir=log_dir, role=role.id, slug=entry.slug, step=step,
+                    prompt,
+                    cwd=root,
+                    log_dir=log_dir,
+                    role=role.id,
+                    slug=entry.slug,
+                    step=step,
                     **invoke_kwargs,
                 )
-                if granular:
-                    parts_errors = storyboard_parts.assemble(parts_root)
-        if granular and scoped_storyboard and result.ok and not parts_errors:
-            (parts_root / 'reviews/storyboard-rework.yaml').unlink(missing_ok=True)
-    except AllAgentsExhausted as exc:
-        if checkpoint and restore_repair is not None:
-            restore_repair()
-        with _topic_lock(entry.slug):
-            record_model_resume(root, project_dir, step, brief_context)
-        _record_code_changes(root, entry.slug, deps, report, before)
-        back = exc.earliest_return
-        write_text_atomic(
-            root / "topics" / "logs" / entry.slug / WAITING_MODEL_FILE,
-            back.isoformat() if back else "",
-        )
-        with _REPORT_LOCK:
-            if entry.slug not in report.waiting_model:
-                report.waiting_model.append(entry.slug)
-        return "waiting_model", None, None, None
-    except Exception as exc:  # noqa: BLE001 — a failed tool holds only this topic
-        if checkpoint and restore_repair is not None:
-            restore_repair()
-        if is_project_paused(root, entry.slug):
-            return "paused", None, None, None
-        kind = classify_failure(exc)
-        observed_fp = agent_fingerprint(root, project_dir, step, brief_context)
-        with _topic_lock(entry.slug):
-            record_agent_failure(
-                root,
-                project_dir,
-                step,
-                fingerprint,
-                kind,
-                exc,
-                observed_fingerprint=observed_fp,
-            )
-        _record_code_changes(root, entry.slug, deps, report, before)
-        blocked_reason = f"bước {step} lỗi: {_sanitize_reason(exc)}"
-        if mark_blocked_on_failure:
-            _mark_blocked(root, entry.slug, blocked_reason, report)
-        return "blocked", None, None, {"error": blocked_reason}
+            except BaseException as exc:
+                if budget_root is not None and budget_event is not None:
+                    review_budget.finish_attempt(budget_root, budget_stage, budget_event,
+                                                 outcome='failed', detail=_sanitize_reason(exc))
+                raise
+            if budget_root is not None and budget_event is not None:
+                review_budget.finish_attempt(
+                    budget_root, budget_stage, budget_event,
+                    outcome='reported' if result.ok else 'failed', detail=str(result.log_path),
+                    report=budget_root / f'reviews/{step.replace("_", "-")}.yaml' if result.ok else None)
 
-    if not result.ok:
-        if is_project_paused(root, entry.slug):
-            return "paused", result.log_path, None, None
-        failure = RuntimeError(
-            f"agent {result.agent} thất bại ở bước {step}; log_path: {result.log_path}"
-        )
-        try:
-            detail = result.log_path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            detail = ""
-        if is_file_contention(detail):
-            # Log filenames change on every invocation. Persist the actual lock
-            # diagnostic so identical consecutive failures share the same count.
-            failure = RuntimeError(f"agent {result.agent} thất bại ở bước {step}: {detail}")
-        observed_fp = agent_fingerprint(root, project_dir, step, brief_context)
-        with _topic_lock(entry.slug):
-            record_agent_failure(
-                root,
-                project_dir,
-                step,
-                fingerprint,
-                getattr(result, "failure_kind", None),
-                failure,
-                observed_fingerprint=observed_fp,
-            )
-        _record_code_changes(root, entry.slug, deps, report, before)
-        blocked_reason = f"agent {result.agent} thất bại ở bước {step}"
-        if mark_blocked_on_failure:
-            _mark_blocked(
-                root,
-                entry.slug,
-                blocked_reason,
-                report,
-                log_path=result.log_path,
-            )
-        return "blocked", result.log_path, None, {"error": blocked_reason}
+            if granular and result.ok:
+                parts_errors = storyboard_parts.assemble(parts_root)
 
-    if granular and parts_errors and result.ok:
-        _record_code_changes(root, entry.slug, deps, report, before)
-        after_parts = storyboard_parts.part_status(parts_root)
-        progress = any(status == 'ok' and parts_before.get(scene_id) != 'ok'
-                       for scene_id, status in after_parts.items())
-        reason = 'Phân cảnh chưa hoàn tất:\n' + '\n'.join(parts_errors)
-        if progress:
-            return 'partial', result.log_path, None, {'error': reason}
-        _record_agent_validation_failure(
-            root, entry.slug, project_dir, step, brief_context, fingerprint, reason)
-        if mark_blocked_on_failure:
-            _mark_blocked(root, entry.slug, reason, report, log_path=result.log_path)
-        return 'blocked', result.log_path, None, {'error': reason}
-
-    if not defer_validation_record:
-        observed_fp = agent_fingerprint(root, project_dir, step, brief_context)
-        with _topic_lock(entry.slug):
-            record_agent_failure(
-                root,
-                project_dir,
-                step,
-                fingerprint,
-                "validation",
-                ValueError(f"bước {step}: đầu ra hoặc trạng thái chưa hợp lệ"),
-                observed_fingerprint=observed_fp,
+            for correction in range(2):
+                if not (scoped_script or scoped_product or scoped_medical or scoped_storyboard):
+                    if result.ok:
+                        _validate_agent_step_files(project_dir, step)
+                    break
+                try:
+                    if result.ok:
+                        _validate_agent_step_files(project_dir, step)
+                    protected_after = {p for name in protected_dirs
+                                       for p in (repair_root / name).rglob('*.yaml')
+                                       if not part_artifact(p)} - sibling_files
+                    extra_allowed = ({repair_root / 'script/questions.yaml'} if scoped_medical
+                                     and deps.read_state(project_dir) == WorkflowState.RESEARCH_IN_PROGRESS
+                                     else set())
+                    if scoped_storyboard:
+                        extra_allowed.add(repair_root / 'reviews/storyboard-rework.yaml')
+                    if (protected_after - extra_allowed) != (protected_before - extra_allowed):
+                        raise ValueError('Repair scope violation: file creation/deletion')
+                    for original, raw in checkpoint.items():
+                        if (original.is_relative_to(repair_root / 'reviews') and original not in extra_allowed
+                                and original.read_bytes() != raw):
+                            raise ValueError(f'Repair scope violation: review record is read-only: {original}')
+                    if scoped_script:
+                        path = script_review.script_path(project_dir)
+                        script_review.check_rewrite(project_dir, checkpoint[path], path.read_bytes())
+                        for original, raw in checkpoint.items():
+                            if original != path and original.is_relative_to(repair_root) and (
+                                original.parts[len(repair_root.parts)] in
+                                {'script', 'storyboard', 'assets', 'evidence', 'explainer'}
+                            ) and original.read_bytes() != raw:
+                                raise ValueError(f'Repair scope violation: {original}')
+                    elif scoped_product:
+                        manifest_path = project_dir / 'project.yaml'
+                        if manifest_path.read_bytes() != checkpoint[manifest_path]:
+                            raise ValueError('Repair scope violation: project manifest is read-only')
+                        product_review.check_repair(project_dir, product_before)
+                        product_review.finalize_product_repair(project_dir, product_before)
+                    elif scoped_storyboard:
+                        rework.check_storyboard(project_dir,
+                                               {name: repair_root / name for name in storyboard_before['snapshot']},
+                                               plan=storyboard_before)
+                        for original, raw in checkpoint.items():
+                            if original.is_relative_to(repair_root) and (
+                                original.parts[len(repair_root.parts)] in {'script', 'evidence', 'explainer'}
+                            ) and (original.relative_to(repair_root).as_posix() not in storyboard_before['snapshot']
+                                   and original.read_bytes() != raw):
+                                raise ValueError(f'Repair scope violation: {original}')
+                    else:
+                        rework.check(project_dir)
+                        for original, raw in checkpoint.items():
+                            if original.is_relative_to(repair_root) and (
+                                original.parts[len(repair_root.parts)] in {'evidence', 'explainer'}
+                            ) and original.read_bytes() != raw:
+                                raise ValueError(f'Repair scope violation: {original}')
+                    break
+                except (ValueError, OSError) as scope_error:
+                    restore_repair()
+                    write_text_atomic(log_dir / 'repair-scope-rejection.txt', str(scope_error))
+                    if correction or not result.ok:
+                        raise
+                    correction_prompt = prompt
+                    if granular:
+                        correction_prompt = _build_step_prompt(
+                            root, deps, entry, project_dir, step, rewriting=rewriting, answering=answering)
+                        for scene_id, part_state in storyboard_parts.part_status(parts_root).items():
+                            if part_state == 'ok':
+                                path = parts_root / f'storyboard/parts/{scene_id}.yaml'
+                                locked_parts[path] = path.read_bytes()
+                    result = invoke_agent(
+                        slots,
+                        correction_prompt + '\nĐầu ra bị trả lại: ' + str(scope_error)
+                        + '\nĐã khôi phục checkpoint. Sửa lại đúng phạm vi một lần duy nhất.',
+                        cwd=root, log_dir=log_dir, role=role.id, slug=entry.slug, step=step,
+                        **invoke_kwargs,
+                    )
+                    if granular and result.ok:
+                        parts_errors = storyboard_parts.assemble(parts_root)
+            if granular and scoped_storyboard and result.ok and not parts_errors:
+                (parts_root / 'reviews/storyboard-rework.yaml').unlink(missing_ok=True)
+        except AllAgentsExhausted as exc:
+            if checkpoint and restore_repair is not None:
+                restore_repair()
+            with _topic_lock(entry.slug):
+                record_model_resume(root, project_dir, step, brief_context)
+            _record_code_changes(root, entry.slug, deps, report, before)
+            back = exc.earliest_return
+            write_text_atomic(
+                root / "topics" / "logs" / entry.slug / WAITING_MODEL_FILE,
+                back.isoformat() if back else "",
             )
-    _record_code_changes(root, entry.slug, deps, report, before)
-    return "ok", result.log_path, reviewed_hash, {"fingerprint": fingerprint,
-                                                **({"review_event_id": budget_event} if budget_event else {})}
+            with _REPORT_LOCK:
+                if entry.slug not in report.waiting_model:
+                    report.waiting_model.append(entry.slug)
+            return "waiting_model", None, None, None
+        except Exception as exc:  # noqa: BLE001 — a failed tool holds only this topic
+            if checkpoint and restore_repair is not None:
+                restore_repair()
+            if is_project_paused(root, entry.slug):
+                return "paused", None, None, None
+            kind = classify_failure(exc)
+            observed_fp = agent_fingerprint(root, project_dir, step, brief_context)
+            with _topic_lock(entry.slug):
+                record_agent_failure(
+                    root,
+                    project_dir,
+                    step,
+                    fingerprint,
+                    kind,
+                    exc,
+                    observed_fingerprint=observed_fp,
+                )
+            fail_inc = incidents.classify_exception(
+                exc, revision=_active_revision_id(project_dir), station=step, input_hash=fingerprint,
+            )
+            if fail_inc.target == incidents.Target():
+                fail_inc = incidents.Incident(
+                    fail_inc.revision,
+                    fail_inc.station,
+                    fail_inc.code,
+                    _step_default_target(step),
+                    fail_inc.input_hash,
+                    fail_inc.klass,
+                    fail_inc.message,
+                    fail_inc.evidence,
+                )
+            now = production_retry._now()
+            incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
+            fail_decision = incidents._decide(root, entry.slug, fail_inc, now=now)
+            if fail_decision.action == "ticket":
+                incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message or _sanitize_reason(exc))
+            _record_code_changes(root, entry.slug, deps, report, before)
+            agent_outcome = "returned_out_of_scope" if "Repair scope violation" in str(exc) else "submission_rejected"
+            _record_outcome(report, entry.slug, agent_outcome)
+            blocked_reason = f"bước {step} lỗi: {_sanitize_reason(exc)}"
+            if mark_blocked_on_failure:
+                _mark_blocked(root, entry.slug, blocked_reason, report)
+            return "blocked", None, None, {"error": blocked_reason, "agent_outcome": agent_outcome}
+
+        if not result.ok:
+            if is_project_paused(root, entry.slug):
+                return "paused", result.log_path, None, None
+            if granular and _agent_timed_out(result):
+                cp = storyboard_parts.record_checkpoint(
+                    parts_root, timed_out=True, previous_ok=before_ok_parts,
+                )
+                if cp["added_parts"]:
+                    _record_code_changes(root, entry.slug, deps, report, before)
+                    return "partial", result.log_path, None, {
+                        "error": "Phân cảnh hết giờ nhưng đã lưu checkpoint từng phần.",
+                        "checkpoint": cp,
+                    }
+                if cp["consecutive_timeouts_without_progress"] >= 2:
+                    stalled_inc = incidents.Incident(
+                        _active_revision_id(project_dir),
+                        step,
+                        "timeout.no_progress",
+                        incidents.Target(file="storyboard/parts"),
+                        storyboard_parts.checkpoint_input_hash(parts_root),
+                        "code_defect",
+                        message="Hai lượt storyboard_design liên tiếp hết giờ không thêm phần nào.",
+                        evidence=(str(result.log_path),) if result.log_path else (),
+                    )
+                    now = production_retry._now()
+                    incidents._record_attempt_at(root, entry.slug, stalled_inc, "failed", now)
+                    stalled_decision = incidents._decide(root, entry.slug, stalled_inc, now=now)
+                    if stalled_decision.action == "ticket":
+                        incidents.open_ticket(
+                            root,
+                            entry.slug,
+                            stalled_inc,
+                            cause=stalled_inc.message,
+                            files=("storyboard/parts-checkpoint.yaml",),
+                        )
+                    _record_code_changes(root, entry.slug, deps, report, before)
+                    reason = f"Chờ dev lead sửa code: {stalled_inc.message}"
+                    if mark_blocked_on_failure:
+                        _mark_blocked(root, entry.slug, reason, report, log_path=result.log_path)
+                    return "blocked", result.log_path, None, {
+                        "error": reason,
+                        "decision": stalled_decision,
+                        "checkpoint": cp,
+                    }
+            failure = RuntimeError(
+                f"agent {result.agent} thất bại ở bước {step}; log_path: {result.log_path}"
+            )
+            try:
+                detail = result.log_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                detail = ""
+            if is_file_contention(detail):
+                # Log filenames change on every invocation. Persist the actual lock
+                # diagnostic so identical consecutive failures share the same count.
+                failure = RuntimeError(f"agent {result.agent} thất bại ở bước {step}: {detail}")
+            observed_fp = agent_fingerprint(root, project_dir, step, brief_context)
+            with _topic_lock(entry.slug):
+                record_agent_failure(
+                    root,
+                    project_dir,
+                    step,
+                    fingerprint,
+                    getattr(result, "failure_kind", None),
+                    failure,
+                    observed_fingerprint=observed_fp,
+                )
+            fail_inc = _failure_incident_from_result(root, project_dir, step, fingerprint, result, detail)
+            now = production_retry._now()
+            incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
+            fail_decision = incidents._decide(root, entry.slug, fail_inc, now=now)
+            if fail_decision.action == "ticket":
+                incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message)
+            _record_code_changes(root, entry.slug, deps, report, before)
+            blocked_reason = f"agent {result.agent} thất bại ở bước {step}"
+            if mark_blocked_on_failure:
+                _mark_blocked(
+                    root,
+                    entry.slug,
+                    blocked_reason,
+                    report,
+                    log_path=result.log_path,
+                )
+            return "blocked", result.log_path, None, {"error": blocked_reason, "decision": fail_decision}
+
+        if granular and parts_errors and result.ok:
+            cp = storyboard_parts.record_checkpoint(
+                parts_root, timed_out=False, previous_ok=before_ok_parts,
+            )
+            _record_code_changes(root, entry.slug, deps, report, before)
+            after_parts = storyboard_parts.part_status(parts_root)
+            progress = bool(cp["added_parts"]) or any(
+                st == 'ok' and parts_before.get(scene_id) != 'ok'
+                for scene_id, st in after_parts.items()
+            )
+            reason = 'Phân cảnh chưa hoàn tất:\n' + '\n'.join(parts_errors)
+            if progress:
+                return 'partial', result.log_path, None, {'error': reason, 'checkpoint': cp}
+            _record_agent_validation_failure(
+                root, entry.slug, project_dir, step, brief_context, fingerprint, reason)
+            _record_outcome(report, entry.slug, "submission_rejected")
+            if mark_blocked_on_failure:
+                _mark_blocked(root, entry.slug, reason, report, log_path=result.log_path)
+            return 'blocked', result.log_path, None, {'error': reason, 'agent_outcome': 'submission_rejected'}
+
+        if granular and result.ok and not parts_errors:
+            (parts_root / storyboard_parts.CHECKPOINT_FILE).unlink(missing_ok=True)
+
+        if not defer_validation_record:
+            observed_fp = agent_fingerprint(root, project_dir, step, brief_context)
+            with _topic_lock(entry.slug):
+                record_agent_failure(
+                    root,
+                    project_dir,
+                    step,
+                    fingerprint,
+                    "validation",
+                    ValueError(f"bước {step}: đầu ra hoặc trạng thái chưa hợp lệ"),
+                    observed_fingerprint=observed_fp,
+                )
+        _record_code_changes(root, entry.slug, deps, report, before)
+        return "ok", result.log_path, reviewed_hash, {
+            "fingerprint": fingerprint,
+            "pre_incident": pre_incident,
+            **({"review_event_id": budget_event} if budget_event else {}),
+        }
 
 
 def _record_agent_validation_failure(
@@ -1579,6 +2177,68 @@ def _validate_agent_step_files(project_dir: Path, step: str) -> None:
             read_agent_text(path)
 
 
+def _execute_produce(
+    root: Path,
+    deps: RunDeps,
+    entry: QueueEntry,
+    project_dir: Path,
+    report: RunReport,
+) -> tuple[bool, str | None, Exception | None]:
+    """Run ``produce`` inside an incident claim/decide/record_attempt gate."""
+    from contextlib import ExitStack
+
+    now = production_retry._now()
+    rev_id = _active_revision_id(project_dir)
+    fp = agent_fingerprint(root, project_dir, "produce", "")
+    prod_inc = production_retry.production_incident(root, entry.slug, project_dir=project_dir)
+    if prod_inc is not None:
+        if prod_inc.revision != rev_id:
+            prod_inc = None
+        else:
+            current_hash = production_retry._target_hash(project_dir, prod_inc)
+            if current_hash != prod_inc.input_hash:
+                prod_inc = replace(prod_inc, input_hash=current_hash)
+    if prod_inc is None:
+        prod_inc = incidents.Incident(
+            revision=rev_id,
+            station="produce",
+            code="dispatch",
+            target=incidents.Target(file="storyboard/storyboard.yaml"),
+            input_hash=fp,
+            klass="transient",
+        )
+    with ExitStack() as claim_stack:
+        claimed = claim_stack.enter_context(incidents.claim_incident(root, entry.slug, prod_inc.key()))
+        if not claimed:
+            return False, "bước produce đang được tiến trình khác giữ khóa", None
+        decision = incidents._decide(root, entry.slug, prod_inc, role=None, now=now)
+        if decision.action != "run":
+            if decision.action == "ticket":
+                _record_outcome(report, entry.slug, "submission_rejected")
+                cause = prod_inc.message or decision.reason
+                files = (prod_inc.target.file,) if prod_inc.target.file else ()
+                incidents.open_ticket(root, entry.slug, prod_inc, cause=cause, files=files)
+                return False, f"Chờ dev lead sửa code: {cause}", None
+            if decision.retry_at is not None:
+                return False, f"bước produce đang chờ thử lại lúc {decision.retry_at.isoformat()}", None
+            return False, f"bước produce: {decision.reason}", None
+        try:
+            with gpu_mutex(root), _production_running(root, entry.slug):
+                deps.python_steps["produce"](project_dir)
+        except Exception as exc:  # noqa: BLE001
+            try:
+                failed_state = deps.read_state(project_dir)
+            except Exception:  # noqa: BLE001
+                failed_state = WorkflowState.MEDICALLY_APPROVED
+            record_failure(root, project_dir, failed_state, exc)
+            _record_outcome(report, entry.slug, "submission_rejected")
+            return False, _sanitize_reason(exc), exc
+        incidents._record_attempt_at(root, entry.slug, prod_inc, "submitted", production_retry._now())
+        clear_retry(root, entry.slug)
+        _record_outcome(report, entry.slug, "submitted")
+        return True, None, None
+
+
 def _run_parallel_branches(
     root: Path,
     deps: RunDeps,
@@ -1594,18 +2254,10 @@ def _run_parallel_branches(
 
     def run_branch(b_step: str) -> tuple[str, Path | None, str | None]:
         if b_step == "produce":
-            try:
-                with gpu_mutex(root), _production_running(root, entry.slug):
-                    deps.python_steps["produce"](project_dir)
-                clear_retry(root, entry.slug)
+            ok, err, _ = _execute_produce(root, deps, entry, project_dir, report)
+            if ok:
                 return "ok", None, None
-            except Exception as exc:  # noqa: BLE001
-                try:
-                    failed_state = deps.read_state(project_dir)
-                except Exception:  # noqa: BLE001
-                    failed_state = WorkflowState.MEDICALLY_APPROVED
-                record_failure(root, project_dir, failed_state, exc)
-                return "blocked", None, f"bước produce lỗi: {_sanitize_reason(exc)}"
+            return "blocked", None, f"bước produce lỗi: {err}"
         b_log_dir = root / "topics" / "logs" / entry.slug / f"parallel-{b_step}"
         status, log_p, _, meta = _run_agent_invocation(
             root,
@@ -1622,6 +2274,7 @@ def _run_parallel_branches(
         )
         if status != "ok":
             return status, log_p, (meta or {}).get("error")
+        pre_inc = (meta or {}).get("pre_incident")
         problem = _validate_nonstate_agent_step(deps, project_dir, b_step)
         if problem:
             _record_agent_validation_failure(
@@ -1633,7 +2286,17 @@ def _run_parallel_branches(
                 (meta or {}).get("fingerprint"),
                 problem,
             )
+            _record_outcome(report, entry.slug, "submission_rejected")
+            if pre_inc is not None:
+                incidents._record_attempt_at(
+                    root, entry.slug, pre_inc, "failed", production_retry._now()
+                )
             return "blocked", log_p, problem
+        if pre_inc is not None:
+            incidents._record_attempt_at(
+                root, entry.slug, pre_inc, "submitted", production_retry._now()
+            )
+        _record_outcome(report, entry.slug, "submitted")
         with _topic_lock(entry.slug):
             clear_agent_retry(root, entry.slug, b_step)
         return "ok", log_p, None
@@ -2035,12 +2698,15 @@ def _run_topic(
                 log_dir = root / "topics" / "logs" / entry.slug
                 result_log_path: Path | None = None
                 pre_fingerprint: str | None = None
+                pre_incident: incidents.Incident | None = None
 
                 pre_script_hash: str | None = None
                 if step in AGENT_STEPS:
-                    if rewriting and pending_edit_script is not None:
+                    if step in {"draft", "revise_medical"}:
                         try:
-                            pre_script_hash = script_hash(project_dir)
+                            rev_root_tmp, _ = _revision_root_or_error(project_dir)
+                            if rev_root_tmp is not None and (rev_root_tmp / "script/script.yaml").is_file():
+                                pre_script_hash = script_hash(project_dir)
                         except (OSError, ValueError, TypeError, yaml.YAMLError):
                             pre_script_hash = None
                     if pending_edit_script is not None and step in {"draft", "revise_medical"}:
@@ -2076,6 +2742,43 @@ def _run_topic(
                     if is_project_paused(root, entry.slug):
                         break
                     pre_fingerprint = (invoke_meta or {}).get("fingerprint")
+                    pre_incident = (invoke_meta or {}).get("pre_incident")
+                    reused_review = (invoke_meta or {}).get("reused_review")
+                    if reused_review is not None:
+                        if external:
+                            try:
+                                if step == "script_review":
+                                    external_script_review.require_passed_review(project_dir)
+                                else:
+                                    product_review.require_passed_review(project_dir)
+                            except (OSError, ValueError) as exc:
+                                reason = (
+                                    f"{'chấm kịch bản' if step == 'script_review' else 'duyệt sản phẩm'} lỗi: {exc}"
+                                )
+                                _record_outcome(report, entry.slug, "submission_rejected")
+                                _mark_blocked(root, entry.slug, reason, report)
+                                break
+                        if not reused_review.get("passed"):
+                            _mark_blocked(
+                                root,
+                                entry.slug,
+                                f"bước {step}: tái sử dụng kết quả đánh giá cùng hash (chưa đạt)",
+                                report,
+                            )
+                            break
+                        if pre_incident is not None:
+                            incidents._record_attempt_at(
+                                root, entry.slug, pre_incident, "submitted", production_retry._now()
+                            )
+                        with _topic_lock(entry.slug):
+                            clear_agent_retry(root, entry.slug, step)
+                            clear_model_resume(root, entry.slug)
+                        _mark_advanced(root, entry.slug, report)
+                        if once:
+                            return True
+                        if deps.read_state(project_dir) != state:
+                            continue
+                        break
                     if reviewing:
                         record = (record_review if step == "script_review"
                                   else product_review.record_review)
@@ -2101,6 +2804,7 @@ def _run_topic(
                                 if is_project_paused(root, entry.slug):
                                     break
                                 pre_fingerprint = (invoke_meta or {}).get('fingerprint', pre_fingerprint)
+                                pre_incident = (invoke_meta or {}).get('pre_incident', pre_incident)
                                 if outcome != 'ok':
                                     raise ValueError((invoke_meta or {}).get('error') or outcome) from exc
                                 event_id = (invoke_meta or {}).get('review_event_id')
@@ -2124,6 +2828,11 @@ def _run_topic(
                                 pre_fingerprint,
                                 reason,
                             )
+                            _record_outcome(report, entry.slug, "submission_rejected")
+                            if pre_incident is not None:
+                                incidents._record_attempt_at(
+                                    root, entry.slug, pre_incident, "failed", production_retry._now()
+                                )
                             _mark_blocked(
                                 root,
                                 entry.slug,
@@ -2134,18 +2843,15 @@ def _run_topic(
                             break
                     if step == "revise_product":
                         # Python re-renders the fix at once; an unchanged render goes to the doctor.
-                        try:
-                            product_review.mark_fix_attempted(project_dir)
-                            with _topic_lock(entry.slug):
-                                clear_agent_retry(root, entry.slug, step)
-                                clear_model_resume(root, entry.slug)
-                            with gpu_mutex(root), _production_running(root, entry.slug):
-                                deps.python_steps["produce"](project_dir)
-                        except Exception as exc:  # noqa: BLE001
-                            record_failure(root, project_dir, deps.read_state(project_dir), exc)
-                            _mark_blocked(root, entry.slug, f"dựng lại sau sửa lỗi: {exc}", report)
+                        product_review.mark_fix_attempted(project_dir)
+                        with _topic_lock(entry.slug):
+                            clear_agent_retry(root, entry.slug, step)
+                            clear_model_resume(root, entry.slug)
+                        ok, err, prod_exc = _execute_produce(root, deps, entry, project_dir, report)
+                        if not ok:
+                            detail = str(prod_exc) if prod_exc is not None else err
+                            _mark_blocked(root, entry.slug, f"dựng lại sau sửa lỗi: {detail}", report)
                             break
-                        clear_retry(root, entry.slug)
                     if step == "visual_review":
                         # Python validates the report, bounds regeneration and renders the
                         # chosen candidate/fallback before it can enter the physician gate.
@@ -2164,12 +2870,10 @@ def _run_topic(
                                 report,
                             )
                             break
-                        try:
-                            with gpu_mutex(root), _production_running(root, entry.slug):
-                                deps.python_steps["produce"](project_dir)
-                        except Exception as exc:  # noqa: BLE001
-                            reason = f"visual_review lỗi: {exc}"
-                            if isinstance(exc, ValueError):
+                        ok, err, prod_exc = _execute_produce(root, deps, entry, project_dir, report)
+                        if not ok:
+                            reason = f"visual_review lỗi: {err}"
+                            if isinstance(prod_exc, ValueError):
                                 _record_agent_validation_failure(
                                     root,
                                     entry.slug,
@@ -2179,37 +2883,29 @@ def _run_topic(
                                     pre_fingerprint,
                                     reason,
                                 )
-                            else:
+                            elif prod_exc is not None:
                                 with _topic_lock(entry.slug):
                                     clear_agent_retry(root, entry.slug, step)
                                     clear_model_resume(root, entry.slug)
-                            record_failure(
-                                root, project_dir, deps.read_state(project_dir), exc
-                            )
                             _mark_blocked(root, entry.slug, reason, report)
                             break
-                        clear_retry(root, entry.slug)
                 elif step in deps.python_steps:
-                    try:
-                        if step == "produce":
-                            with gpu_mutex(root), _production_running(root, entry.slug):
-                                deps.python_steps[step](project_dir)
-                        else:
-                            deps.python_steps[step](project_dir)
-                    except Exception as exc:  # noqa: BLE001 — one failing topic is blocked, the queue keeps going
-                        if step == "produce":
-                            record_failure(
-                                root, project_dir, deps.read_state(project_dir), exc
-                            )
-                        _mark_blocked(
-                            root,
-                            entry.slug,
-                            f"bước {step} lỗi: {type(exc).__name__}: {exc}",
-                            report,
-                        )
-                        break
                     if step == "produce":
-                        clear_retry(root, entry.slug)
+                        ok, err, _ = _execute_produce(root, deps, entry, project_dir, report)
+                        if not ok:
+                            _mark_blocked(root, entry.slug, f"bước {step} lỗi: {err}", report)
+                            break
+                    else:
+                        try:
+                            deps.python_steps[step](project_dir)
+                        except Exception as exc:  # noqa: BLE001 — one failing topic is blocked, the queue keeps going
+                            _mark_blocked(
+                                root,
+                                entry.slug,
+                                f"bước {step} lỗi: {type(exc).__name__}: {exc}",
+                                report,
+                            )
+                            break
                 else:
                     _mark_blocked(
                         root,
@@ -2221,7 +2917,42 @@ def _run_topic(
 
                 steps_taken += 1
                 new_state = deps.read_state(project_dir)
+                blocked_note = (
+                    expert.blocked_reason(project_dir)
+                    if step in {"research", "revise_medical"}
+                    else None
+                )
+                if blocked_note and (
+                    new_state == state or new_state == WorkflowState.RESEARCH_IN_PROGRESS
+                ):
+                    _record_outcome(report, entry.slug, "blocked_with_reason")
+                    blocked_inc = incidents.Incident(
+                        revision=_active_revision_id(project_dir),
+                        station=step,
+                        code="agent.blocked_with_reason",
+                        target=_step_default_target(step),
+                        input_hash=pre_fingerprint or agent_fingerprint(root, project_dir, step, brief_context),
+                        klass="doctor_decision",
+                        message=blocked_note,
+                        evidence=(expert.BLOCKED_REASON,),
+                    )
+                    incidents._record_attempt_at(
+                        root, entry.slug, blocked_inc, "blocked_with_reason", production_retry._now()
+                    )
+                    _mark_blocked(
+                        root,
+                        entry.slug,
+                        f"bước {step} dừng có lý do: {blocked_note}",
+                        report,
+                        log_path=result_log_path,
+                    )
+                    break
                 if step in {"visual_review", "script_review", "product_review", "revise_product"}:
+                    if pre_incident is not None:
+                        incidents._record_attempt_at(
+                            root, entry.slug, pre_incident, "submitted", production_retry._now()
+                        )
+                    _record_outcome(report, entry.slug, "submitted")
                     _mark_advanced(root, entry.slug, report)
                 elif rewriting:
                     unused = _unused_answers(project_dir)
@@ -2229,6 +2960,11 @@ def _run_topic(
                         _record_agent_validation_failure(
                             root, entry.slug, project_dir, step, brief_context, pre_fingerprint, unused
                         )
+                        _record_outcome(report, entry.slug, "submission_rejected")
+                        if pre_incident is not None:
+                            incidents._record_attempt_at(
+                                root, entry.slug, pre_incident, "failed", production_retry._now()
+                            )
                         _mark_blocked(root, entry.slug, unused, report, log_path=result_log_path)
                         break
                     try:
@@ -2238,30 +2974,63 @@ def _run_topic(
                         _record_agent_validation_failure(
                             root, entry.slug, project_dir, step, brief_context, pre_fingerprint, reason
                         )
+                        _record_outcome(report, entry.slug, "submission_rejected")
+                        if pre_incident is not None:
+                            incidents._record_attempt_at(
+                                root, entry.slug, pre_incident, "failed", production_retry._now()
+                            )
                         _mark_blocked(root, entry.slug, reason, report, log_path=result_log_path)
                         break
                     if rewrite_action == "wait_doctor":
+                        if pre_incident is not None:
+                            incidents._record_attempt_at(
+                                root, entry.slug, pre_incident, "submitted", production_retry._now()
+                            )
+                        _record_outcome(report, entry.slug, "submitted")
                         with _REPORT_LOCK:
                             if entry.slug not in report.waiting_doctor:
                                 report.waiting_doctor.append(entry.slug)
                         break
                     if rewrite_action == "draft":
-                        if (
-                            pending_edit_script is not None
-                            and pre_script_hash is not None
+                        unchanged_script = (
+                            pre_script_hash is not None
                             and script_hash(project_dir) == pre_script_hash
-                            and not _request_mentions_script_lines(project_dir, pending_change or "")
-                        ):
-                            change_request.mark_applied(project_dir, outcome="no_script_change")
-                            reset_for_doctor_guidance(
-                                project_dir,
-                                str(pending_edit_script[0]),
-                                require_script_rewrite=False,
+                        )
+                        keep_requested = (
+                            unchanged_script
+                            and (
+                                (
+                                    pending_edit_script is not None
+                                    and not _request_mentions_script_lines(
+                                        project_dir, pending_change or ""
+                                    )
+                                )
+                                or _instructed_keep_script(
+                                    root, deps, entry, project_dir, pending_change
+                                )
                             )
+                        )
+                        if keep_requested:
+                            if pending_edit_script is not None:
+                                change_request.mark_applied(project_dir, outcome="no_script_change")
+                                reset_for_doctor_guidance(
+                                    project_dir,
+                                    str(pending_edit_script[0]),
+                                    require_script_rewrite=False,
+                                )
+                            if pre_incident is not None:
+                                incidents._record_attempt_at(
+                                    root, entry.slug, pre_incident, "submitted", production_retry._now()
+                                )
+                            _record_outcome(report, entry.slug, "submitted")
                             with _topic_lock(entry.slug):
                                 clear_agent_retry(root, entry.slug, "draft")
                                 clear_model_resume(root, entry.slug)
                             _mark_advanced(root, entry.slug, report)
+                            if pending_edit_script is None:
+                                if once:
+                                    return True
+                                break
                         else:
                             rev_root, _ = _revision_root_or_error(project_dir)
                             detail = _diagnose_script_error(rev_root) if rev_root is not None else None
@@ -2273,6 +3042,11 @@ def _run_topic(
                             _record_agent_validation_failure(
                                 root, entry.slug, project_dir, step, brief_context, pre_fingerprint, reason
                             )
+                            _record_outcome(report, entry.slug, "submission_rejected")
+                            if pre_incident is not None:
+                                incidents._record_attempt_at(
+                                    root, entry.slug, pre_incident, "failed", production_retry._now()
+                                )
                             _mark_blocked(
                                 root,
                                 entry.slug,
@@ -2282,6 +3056,11 @@ def _run_topic(
                             )
                             break
                     else:
+                        if pre_incident is not None:
+                            incidents._record_attempt_at(
+                                root, entry.slug, pre_incident, "submitted", production_retry._now()
+                            )
+                        _record_outcome(report, entry.slug, "submitted")
                         _mark_advanced(root, entry.slug, report)
                 elif step in {"posts", "storyboard_design", "voice_prep", "shorts_plan"}:
                     nonstate_problem = _validate_nonstate_agent_step(deps, project_dir, step)
@@ -2295,6 +3074,11 @@ def _run_topic(
                             pre_fingerprint,
                             nonstate_problem,
                         )
+                        _record_outcome(report, entry.slug, "submission_rejected")
+                        if pre_incident is not None:
+                            incidents._record_attempt_at(
+                                root, entry.slug, pre_incident, "failed", production_retry._now()
+                            )
                         _mark_blocked(
                             root,
                             entry.slug,
@@ -2303,6 +3087,11 @@ def _run_topic(
                             log_path=result_log_path,
                         )
                         break
+                    if pre_incident is not None:
+                        incidents._record_attempt_at(
+                            root, entry.slug, pre_incident, "submitted", production_retry._now()
+                        )
+                    _record_outcome(report, entry.slug, "submitted")
                     _mark_advanced(root, entry.slug, report)
                 elif step == "research" and (
                     state in {
@@ -2317,15 +3106,53 @@ def _run_topic(
                         _record_agent_validation_failure(
                             root, entry.slug, project_dir, step, brief_context, pre_fingerprint, problem
                         )
+                        _record_outcome(report, entry.slug, "submission_rejected")
+                        if pre_incident is not None:
+                            incidents._record_attempt_at(
+                                root, entry.slug, pre_incident, "failed", production_retry._now()
+                            )
                         _mark_blocked(root, entry.slug, problem, report, log_path=result_log_path)
                         break
+                    if pre_incident is not None:
+                        incidents._record_attempt_at(
+                            root, entry.slug, pre_incident, "submitted", production_retry._now()
+                        )
+                    _record_outcome(report, entry.slug, "submitted")
                     _mark_advanced(root, entry.slug, report)
                 else:
                     if step in AGENT_STEPS and new_state == state:
+                        unchanged_keep = (
+                            step in {"draft", "revise_medical"}
+                            and pre_script_hash is not None
+                            and script_hash(project_dir) == pre_script_hash
+                            and _instructed_keep_script(
+                                root, deps, entry, project_dir, pending_change
+                            )
+                        )
+                        if unchanged_keep:
+                            if pending_edit_script is not None:
+                                change_request.mark_applied(project_dir, outcome="no_script_change")
+                            if pre_incident is not None:
+                                incidents._record_attempt_at(
+                                    root, entry.slug, pre_incident, "submitted", production_retry._now()
+                                )
+                            _record_outcome(report, entry.slug, "submitted")
+                            with _topic_lock(entry.slug):
+                                clear_agent_retry(root, entry.slug, step)
+                                clear_model_resume(root, entry.slug)
+                            _mark_advanced(root, entry.slug, report)
+                            if once:
+                                return True
+                            break
                         reason = _diagnose_unchanged_state(deps, project_dir, step, state)
                         _record_agent_validation_failure(
                             root, entry.slug, project_dir, step, brief_context, pre_fingerprint, reason
                         )
+                        _record_outcome(report, entry.slug, "submission_rejected")
+                        if pre_incident is not None:
+                            incidents._record_attempt_at(
+                                root, entry.slug, pre_incident, "failed", production_retry._now()
+                            )
                         _mark_blocked(
                             root,
                             entry.slug,
@@ -2334,6 +3161,12 @@ def _run_topic(
                             log_path=result_log_path,
                         )
                         break
+                    if step in AGENT_STEPS and pre_incident is not None:
+                        incidents._record_attempt_at(
+                            root, entry.slug, pre_incident, "submitted", production_retry._now()
+                        )
+                    if step in AGENT_STEPS:
+                        _record_outcome(report, entry.slug, "submitted")
                     if new_state != state:
                         _mark_advanced(root, entry.slug, report)
 

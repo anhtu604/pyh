@@ -17,6 +17,8 @@ from healthvideo.domain.asset_manifest import (
 )
 from healthvideo.domain.evidence import EvidenceClaim, SourceRecord
 from healthvideo.domain.gate_review import (
+    CURRENT_HASH_SCHEME,
+    LEGACY_HASH_SCHEMES,
     GateApprovalRecord,
     GateKind,
     GateRejectionRecord,
@@ -77,6 +79,7 @@ from healthvideo.workflows.visual_assets import recover_chart_asset_binding
 
 MEDICAL_APPROVAL_ARTIFACT = "reviews/medical-approval.yaml"
 VIDEO_APPROVAL_ARTIFACT = "reviews/video-approval.yaml"
+PRONUNCIATION_SNAPSHOT_ARTIFACT = "reviews/pronunciation-snapshot.yaml"
 POSTS_ARTIFACT = "posts/posts.yaml"
 R5_CATALOG = "assets/r5/catalog.yaml"
 R5_USED_ASSETS = "assets/r5/used-assets.yaml"
@@ -450,24 +453,173 @@ _REVIEWED_PATHS = {
 }
 
 
-def hash_reviewed_artifacts(paths: dict[str, Path]) -> dict[str, str]:
+def hash_reviewed_artifacts(
+    paths: dict[str, Path],
+    *,
+    hash_scheme: str | None = CURRENT_HASH_SCHEME,
+    revision_root: Path | None = None,
+) -> dict[str, str]:
     """Hash whichever of `paths` exist; missing artifacts are silently omitted.
 
     Approve relies on the caller checking nothing is missing first; reject
     tolerates gaps, since "an asset is missing" can itself be the rejection
     reason and must not crash the audit trail.
     """
+    effective_scheme = CURRENT_HASH_SCHEME if hash_scheme is None else hash_scheme
+    if effective_scheme not in ({CURRENT_HASH_SCHEME} | LEGACY_HASH_SCHEMES):
+        raise ValueError(f"Unsupported approval hash_scheme: {effective_scheme!r}")
     script = paths.get("script/script.yaml")
     hashes = {}
     for name, path in paths.items():
         if not path.is_file():
             continue
-        if name == "profiles/pronunciation.vi.yaml" and script is not None and script.is_file():
-            # The lexicon is shared: hash only entries this script uses (doctor 2026-11-28).
-            hashes[name] = pronunciation_module.used_pronunciation_hash(path, script)
+        if name == "profiles/pronunciation.vi.yaml":
+            if effective_scheme == pronunciation_module.PRONUNCIATION_HASH_SCHEME_WHOLE_FILE:
+                hashes[name] = _hash_artifact(path)
+            elif script is not None and script.is_file():
+                raw_yaml = effective_scheme == pronunciation_module.PRONUNCIATION_HASH_SCHEME_LEGACY_RAW
+                rev = revision_root if revision_root is not None else script.parent.parent
+                hashes[name] = pronunciation_module.used_pronunciation_hash(
+                    path, script, revision_root=rev, raw_yaml=raw_yaml,
+                )
+            else:
+                hashes[name] = _hash_artifact(path)
         else:
             hashes[name] = sha256_file(path) if name.startswith("r5-byte:") else _hash_artifact(path)
     return hashes
+
+
+def _save_pronunciation_snapshot(
+    revision_root: Path,
+    paths: dict[str, Path],
+    artifact_hashes: dict[str, str],
+) -> Path | None:
+    lexicon_path = paths.get("profiles/pronunciation.vi.yaml")
+    script_path = paths.get("script/script.yaml")
+    if lexicon_path is None or not lexicon_path.is_file() or script_path is None or not script_path.is_file():
+        return None
+    entries = pronunciation_module.used_pronunciation_entries(
+        lexicon_path, script_path, revision_root=revision_root, raw_yaml=False,
+    )
+    snapshot_path = revision_root / PRONUNCIATION_SNAPSHOT_ARTIFACT
+    snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+    write_yaml_atomic(
+        snapshot_path,
+        {
+            "schema_version": "1.0",
+            "hash_scheme": CURRENT_HASH_SCHEME,
+            "file": "profiles/pronunciation.vi.yaml",
+            "artifact_hash": artifact_hashes.get("profiles/pronunciation.vi.yaml"),
+            "entries": entries,
+        },
+    )
+    return snapshot_path
+
+
+def _format_pronunciation_change(change: dict[str, str]) -> str:
+    written = change.get("written", "")
+    kind = change.get("change", "")
+    before = change.get("before", "")
+    after = change.get("after", "")
+    if kind == "modified":
+        return f"{written} ('{before}' -> '{after}')"
+    if kind == "added":
+        return f"{written} (thêm '{after}')"
+    if kind == "removed":
+        return f"{written} (xóa '{before}')"
+    return f"{written}: '{after}'" if after else written
+
+
+def verify_approval_hashes(
+    revision_root: Path,
+    approval: GateApprovalRecord,
+) -> dict[str, object]:
+    """Verify an approval against current artifacts using its own hash_scheme without mutating it."""
+    paths = _REVIEWED_PATHS[approval.kind](revision_root)
+    scheme = approval.hash_scheme
+    if scheme is not None and scheme not in ({CURRENT_HASH_SCHEME} | LEGACY_HASH_SCHEMES):
+        raise ValueError(f"Unsupported approval hash_scheme: {scheme!r}")
+
+    if scheme is not None:
+        current_hashes = hash_reviewed_artifacts(paths, hash_scheme=scheme, revision_root=revision_root)
+        mismatched_files = sorted(
+            key
+            for key in (paths.keys() | approval.artifact_hashes.keys())
+            if current_hashes.get(key) != approval.artifact_hashes.get(key)
+        )
+        effective_scheme = scheme
+    else:
+        spoken_hashes = hash_reviewed_artifacts(paths, hash_scheme=CURRENT_HASH_SCHEME, revision_root=revision_root)
+        raw_hashes = hash_reviewed_artifacts(
+            paths, hash_scheme=pronunciation_module.PRONUNCIATION_HASH_SCHEME_LEGACY_RAW, revision_root=revision_root,
+        )
+        whole_hashes = hash_reviewed_artifacts(
+            paths, hash_scheme=pronunciation_module.PRONUNCIATION_HASH_SCHEME_WHOLE_FILE, revision_root=revision_root,
+        )
+        mismatched_files = []
+        effective_scheme = "legacy"
+        for key in sorted(paths.keys() | approval.artifact_hashes.keys()):
+            expected_hash = approval.artifact_hashes.get(key)
+            if key == "profiles/pronunciation.vi.yaml":
+                if expected_hash is not None and expected_hash == whole_hashes.get(key):
+                    effective_scheme = pronunciation_module.PRONUNCIATION_HASH_SCHEME_WHOLE_FILE
+                    continue
+                if expected_hash is not None and expected_hash == raw_hashes.get(key):
+                    effective_scheme = pronunciation_module.PRONUNCIATION_HASH_SCHEME_LEGACY_RAW
+                    continue
+                if expected_hash is not None and expected_hash == spoken_hashes.get(key):
+                    effective_scheme = CURRENT_HASH_SCHEME
+                    continue
+                mismatched_files.append(key)
+            elif spoken_hashes.get(key) != expected_hash:
+                mismatched_files.append(key)
+
+    pronunciation_changes: list[dict[str, str]] = []
+    if "profiles/pronunciation.vi.yaml" in mismatched_files:
+        lexicon_path = paths.get("profiles/pronunciation.vi.yaml")
+        script_path = paths.get("script/script.yaml")
+        snapshot_path = revision_root / PRONUNCIATION_SNAPSHOT_ARTIFACT
+        current_entries: list[dict[str, str]] = []
+        if lexicon_path is not None and lexicon_path.is_file() and script_path is not None and script_path.is_file():
+            raw_yaml = effective_scheme == pronunciation_module.PRONUNCIATION_HASH_SCHEME_LEGACY_RAW
+            current_entries = pronunciation_module.used_pronunciation_entries(
+                lexicon_path, script_path, revision_root=revision_root, raw_yaml=raw_yaml,
+            )
+        if snapshot_path.is_file():
+            snapshot_data = read_yaml(snapshot_path)
+            expected_entries = snapshot_data.get("entries", []) if isinstance(snapshot_data, dict) else []
+            pronunciation_changes = pronunciation_module.diff_pronunciation_entries(
+                expected_entries, current_entries,
+            )
+        elif current_entries:
+            pronunciation_changes = [
+                {
+                    "written": item["written"],
+                    "change": "changed",
+                    "before": "",
+                    "after": item["spoken"],
+                }
+                for item in current_entries
+            ]
+
+    valid = not mismatched_files
+    message = ""
+    if not valid:
+        details = ", ".join(mismatched_files)
+        if pronunciation_changes:
+            entry_desc = "; ".join(_format_pronunciation_change(item) for item in pronunciation_changes)
+            details = f"{details} — mục phát âm thay đổi: {entry_desc}"
+        message = (
+            f"Tệp đã duyệt y khoa ({details}) đã đổi; "
+            "bác sĩ bấm \"Mở lại cổng y khoa để sửa\" trên thẻ dự án trong app (cần PIN bác sĩ)"
+        )
+    return {
+        "valid": valid,
+        "hash_scheme": effective_scheme,
+        "mismatched_files": mismatched_files,
+        "pronunciation_changes": pronunciation_changes,
+        "message": message,
+    }
 
 
 def _hash_artifact(path: Path) -> str:
@@ -625,8 +777,9 @@ def approve_gate(
             validate_render(revision_root)
         if not external and read_yaml(revision_root / "storyboard/storyboard.yaml").get("quality_profile") == "r5_v1":
             approval = GateApprovalRecord.model_validate(read_yaml(revision_root / MEDICAL_APPROVAL_ARTIFACT))
-            if hash_reviewed_artifacts(medical_reviewed_paths(revision_root)) != approval.artifact_hashes:
-                raise ValueError("R5 video gate requires current medical approval")
+            check = verify_approval_hashes(revision_root, approval)
+            if not check["valid"]:
+                raise ValueError(f"R5 video gate requires current medical approval: {check['message']}")
             validate_r5_render_report(revision_root)
             if sha256_file(revision_root / R5_QUALITY_REPORT) != sha256_file(revision_root / "renders/quality-report.json"):
                 raise ValueError("R5 quality report is stale")
@@ -661,7 +814,9 @@ def approve_gate(
         raise FileNotFoundError(
             f"{kind.value} gate needs artifacts: {', '.join(sorted(missing))}"
         )
-    artifact_hashes = hash_reviewed_artifacts(paths)
+    artifact_hashes = hash_reviewed_artifacts(
+        paths, hash_scheme=CURRENT_HASH_SCHEME, revision_root=revision_root,
+    )
 
     from healthvideo.workflows import product_review, script_review
 
@@ -674,10 +829,13 @@ def approve_gate(
         reviewer=reviewer,
         reviewed_at=now,
         artifact_hashes=artifact_hashes,
+        hash_scheme=CURRENT_HASH_SCHEME,
         note=note,
         pronunciation_acceptance=pronunciation_acceptance,
     )
     write_yaml_once(approval_path, record.model_dump(mode="json"))
+    if kind is GateKind.MEDICAL:
+        _save_pronunciation_snapshot(revision_root, paths, artifact_hashes)
 
     context = TransitionContext(
         active_revision=project.active_revision,
@@ -822,15 +980,15 @@ def resume_gate(
     if target is WorkflowState.PRODUCTION_IN_PROGRESS:
         revision_root = _revision_root(project_dir, project)
         approval_path = revision_root / MEDICAL_APPROVAL_ARTIFACT
-        approved = (
-            GateApprovalRecord.model_validate(read_yaml(approval_path)).artifact_hashes
-            if approval_path.is_file() else None
-        )
-        if approved != hash_reviewed_artifacts(medical_reviewed_paths(revision_root)):
+        if not approval_path.is_file():
             raise ValueError(
                 "Tệp đã duyệt y khoa (storyboard, assets, script, ledger…) đã đổi; "
                 "bác sĩ bấm \"Mở lại cổng y khoa để sửa\" trên thẻ dự án trong app"
             )
+        approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
+        check = verify_approval_hashes(revision_root, approval)
+        if not check["valid"]:
+            raise ValueError(str(check["message"]))
     context = TransitionContext(
         active_revision=project.active_revision,
         current_input_hash=canonical_json_hash(

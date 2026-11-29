@@ -505,7 +505,8 @@ def test_r5_reservation_precedes_call_and_report_does_not_charge_again(critic_jo
 
     def invoke(chain, prompt, **kwargs):
         status = review_budget_status(revision, 'script')
-        assert status['used'] == 1
+        assert status['used'] == 0
+        assert len(status['events']) == 1
         assert status['events'][0]['event_id']
         assert tuple(chain) == (slots[2],)
         return original(chain, prompt, **kwargs)
@@ -538,9 +539,11 @@ def test_critic_with_no_independent_fallback_stops_before_budget(critic_job, r5)
 @pytest.mark.parametrize(('step', 'stage', 'limit'), [
     ('script_review', 'script', 2), ('product_review', 'product', 3), ('visual_review', 'visual', 3)])
 def test_r5_interrupted_calls_survive_twenty_four_resets(critic_job, step, stage, limit):
+    from healthvideo.storage.files import read_yaml
     from healthvideo.workflows.review_budget import review_budget_status
 
-    _, revision, _, _, calls, run = critic_job
+    project, revision, _, _, calls, run = critic_job
+    root = project.parents[1]
 
     def fail(*args, **kwargs):
         calls.append(kwargs['step'])
@@ -548,10 +551,14 @@ def test_r5_interrupted_calls_survive_twenty_four_resets(critic_job, step, stage
 
     for _ in range(24):
         assert run(step, invoke=fail)[0] == 'blocked'
-    assert len(calls) == limit
+    # Technical interruptions obey incident backoff without burning quality review budget.
+    assert len(calls) == 1
+    assert limit >= 2
     status = review_budget_status(revision, stage)
-    assert status['used'] == limit
-    assert all(e['evidence']['outcome'] == 'failed' for e in status['events'])
+    assert status['used'] == 0
+    journal = read_yaml(root / 'topics/logs' / project.name / 'incidents.yaml')
+    station_rows = [row for row in journal['incidents'] if row['incident']['station'] == step]
+    assert any(a['outcome'] == 'failed' for row in station_rows for a in row['attempts'])
 
 
 def test_legacy_invocations_do_not_create_quality_budget(critic_job):
@@ -633,3 +640,353 @@ def test_r5_recovers_result_if_history_write_is_interrupted(critic_job, monkeypa
     assert script_review.record_review(project, script_review.script_hash(project), event_id=event_id)['passed']
     assert len(read_yaml(revision / script_review.LOG)['rounds']) == 1
     assert review_budget_status(revision, 'script')['used'] == 1
+
+
+def test_research_blocked_reason_is_not_missing_output(tmp_path):
+    from healthvideo.agents import AgentResult
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml
+    from healthvideo.storage.queue import add_to_queue
+    from healthvideo.workflows.runner import RunDeps, run_queue
+    from tests.helpers import create_v2_project_fixture
+
+    add_to_queue(tmp_path, QueueEntry(slug='muoi-va-huyet-ap-v2', title='Research blocked', question='Test?', added='2026-11-28'))
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.TOPIC_SELECTED)
+    (project / 'revisions/001/evidence/expert-brief.md').unlink(missing_ok=True)
+
+    def invoke(slots, prompt, *, log_dir, step, **kwargs):
+        assert step == 'research'
+        (project / 'blocked-reason.md').write_text(
+            'Thiếu toàn văn RCT gốc để xác minh cơ chế.', encoding='utf-8',
+        )
+        return AgentResult(slots[0].cli, True, False, log_dir / 'agent.log')
+
+    deps = RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.TOPIC_SELECTED,
+        reject_note=lambda _: None,
+        python_steps={},
+        invoke=invoke,
+        changed_code_paths=lambda _: [],
+        expert_brief_ready=lambda _: False,
+    )
+    report = run_queue(tmp_path, deps, once=True)
+    assert report.blocked == [project.name]
+    assert report.outcomes[project.name] == ['blocked_with_reason']
+    logs = tmp_path / 'topics/logs' / project.name
+    blocked = (logs / 'blocked.txt').read_text(encoding='utf-8')
+    assert 'Thiếu toàn văn RCT gốc' in blocked
+    assert 'expert-brief' not in blocked
+    assert 'không làm đổi trạng thái' not in blocked
+    assert not (logs / 'agent-retry.yaml').exists()
+    journal = read_yaml(logs / 'incidents.yaml')
+    assert any(
+        a['outcome'] == 'blocked_with_reason'
+        for row in journal['incidents']
+        for a in row['attempts']
+    )
+
+
+def test_writer_keep_script_is_submitted_unchanged(tmp_path):
+    from healthvideo.agents import AgentResult
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml
+    from healthvideo.storage.queue import add_to_queue
+    from healthvideo.workflows.runner import RunDeps, run_queue
+    from tests.helpers import create_v2_project_fixture
+
+    add_to_queue(tmp_path, QueueEntry(
+        slug='muoi-va-huyet-ap-v2', title='Keep script', question='Test?', added='2026-11-28',
+        doctor_note='Giữ nguyên kịch bản đã duyệt, không sửa lời.',
+    ))
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    script_file = project / 'revisions/001/script/script.yaml'
+    before_bytes = script_file.read_bytes()
+
+    def invoke(slots, prompt, *, log_dir, step, **kwargs):
+        assert step == 'revise_medical'
+        return AgentResult(slots[0].cli, True, False, log_dir / 'agent.log')
+
+    deps = RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.NEEDS_MEDICAL_REVISION,
+        reject_note=lambda _: 'L01: giữ nguyên kịch bản đã duyệt, không sửa lời.',
+        python_steps={},
+        invoke=invoke,
+        changed_code_paths=lambda _: [],
+    )
+    report = run_queue(tmp_path, deps, once=True)
+    assert report.blocked == []
+    assert report.advanced == [project.name]
+    assert report.outcomes[project.name] == ['submitted']
+    assert script_file.read_bytes() == before_bytes
+    journal = read_yaml(tmp_path / 'topics/logs' / project.name / 'incidents.yaml')
+    assert any(
+        row['incident']['station'] == 'revise_medical'
+        and any(a['outcome'] == 'submitted' for a in row['attempts'])
+        for row in journal['incidents']
+    )
+
+
+def test_out_of_scope_target_routes_before_invoke(tmp_path):
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.storage.queue import add_to_queue
+    from healthvideo.workflows.runner import RunDeps, run_queue
+    from tests.helpers import create_v2_project_fixture
+
+    add_to_queue(tmp_path, QueueEntry(slug='muoi-va-huyet-ap-v2', title='Out of scope', question='Test?', added='2026-11-28'))
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    write_yaml_atomic(tmp_path / 'topics/logs' / project.name / 'leader-guidance.yaml', {
+        'revision': '001',
+        'step': 'storyboard_design',
+        'brief': 'Sửa script/script.yaml để rút ngắn lời đọc.',
+    })
+    calls = []
+
+    def unexpected_invoke(*args, **kwargs):
+        calls.append(kwargs.get('step'))
+        raise AssertionError('Agent must not be invoked when target belongs to another role')
+
+    deps = RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.DRAFT_READY,
+        reject_note=lambda _: None,
+        python_steps={},
+        invoke=unexpected_invoke,
+        changed_code_paths=lambda _: [],
+        storyboard_ready=lambda _: False,
+        voice_prep_ready=lambda _: True,
+    )
+    report = run_queue(tmp_path, deps, once=True)
+    assert calls == []
+    assert report.blocked == [project.name]
+    assert report.outcomes[project.name] == ['returned_out_of_scope']
+    blocked = (tmp_path / 'topics/logs' / project.name / 'blocked.txt').read_text(encoding='utf-8')
+    assert 'writer' in blocked
+
+
+def test_missing_shorts_handoff_waits(tmp_path):
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.storage.queue import add_to_queue
+    from healthvideo.workflows.runner import RunDeps, run_queue
+    from tests.helpers import create_v2_project_fixture
+
+    add_to_queue(tmp_path, QueueEntry(slug='muoi-va-huyet-ap-v2', title='Missing shorts', question='Test?', added='2026-11-28'))
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    (project / 'revisions/001/posts/shorts-plan.yaml').unlink(missing_ok=True)
+    write_yaml_atomic(tmp_path / 'topics/logs' / project.name / 'leader-guidance.yaml', {
+        'revision': '001',
+        'step': 'storyboard_design',
+        'brief': 'Nối cut range clip CL01 theo posts/shorts-plan.yaml.',
+    })
+    calls = []
+
+    def unexpected_invoke(*args, **kwargs):
+        calls.append(kwargs.get('step'))
+        raise AssertionError('storyboard_design must wait when shorts-plan.yaml handoff is missing')
+
+    deps = RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.DRAFT_READY,
+        reject_note=lambda _: None,
+        python_steps={},
+        invoke=unexpected_invoke,
+        changed_code_paths=lambda _: [],
+        storyboard_ready=lambda _: False,
+        voice_prep_ready=lambda _: True,
+    )
+    report = run_queue(tmp_path, deps, once=True)
+    assert calls == []
+    assert report.blocked == [project.name]
+    assert report.outcomes[project.name] == ['waiting_dependency']
+    blocked = (tmp_path / 'topics/logs' / project.name / 'blocked.txt').read_text(encoding='utf-8')
+    assert 'posts/shorts-plan.yaml' in blocked
+
+
+def test_timeout_resumes_missing_parts_only(tmp_path, monkeypatch):
+    from healthvideo.agents import AgentResult
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import runner
+    from healthvideo.workflows import storyboard_parts as parts
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    rev = project / 'revisions/001'
+    (rev / 'storyboard/storyboard.yaml').unlink(missing_ok=True)
+    lines = [{'id': f'L{i:02}', 'text': f'Lời cảnh {i}.'} for i in (1, 2)]
+    write_yaml_atomic(rev / 'script/script.yaml', {'title': 'Test', 'lines': lines})
+    monkeypatch.setattr(parts, '_validation_error', lambda _: None)
+    monkeypatch.setattr(runner, '_validate_agent_step_files', lambda *a: None)
+    prompts = []
+    hashes = parts.script_hashes(rev)
+
+    def _scene_part(idx: int) -> dict:
+        return {
+            'id': f'S{idx:02}',
+            'script_line_id': f'L{idx:02}',
+            'narration': lines[idx - 1]['text'],
+            'start_frame': (idx - 1) * 100,
+            'duration_frames': 100,
+            'visual': 'whiteboard',
+            'on_screen_text': f'Nhãn {idx}',
+            'script_sha256': hashes[f'S{idx:02}'],
+        }
+
+    def invoke(slots, prompt, *, log_dir, step, **kwargs):
+        prompts.append(prompt)
+        if len(prompts) == 1:
+            write_yaml_atomic(rev / 'storyboard/parts/S01.yaml', _scene_part(1))
+            return AgentResult(slots[0].cli, False, False, log_dir / 'p1.log',
+                               failure_kind='transient', timed_out=True)
+        assert 'đã khoá, không sửa: S01' in prompt
+        write_yaml_atomic(rev / 'storyboard/parts/S02.yaml', _scene_part(2))
+        return AgentResult(slots[0].cli, True, False, log_dir / 'p2.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.DRAFT_READY,
+        reject_note=lambda _: None,
+        python_steps={},
+        invoke=invoke,
+        changed_code_paths=lambda _: [],
+    )
+    entry = QueueEntry(slug=project.name, title='Parts resume', question='Q?', added='2026-11-28')
+    report = runner.RunReport()
+    log_dir = tmp_path / 'topics/logs' / project.name
+
+    res1 = runner._run_agent_invocation(
+        tmp_path, deps, entry, project, report,
+        step='storyboard_design', brief_context='sb', log_dir=log_dir,
+        defer_validation_record=True, mark_blocked_on_failure=False,
+    )
+    assert res1[0] == 'partial'
+    cp = read_yaml(rev / parts.CHECKPOINT_FILE)
+    assert cp['verified_parts'] == ['S01']
+    assert parts.part_status(rev) == {'S01': 'ok', 'S02': 'missing'}
+
+    res2 = runner._run_agent_invocation(
+        tmp_path, deps, entry, project, report,
+        step='storyboard_design', brief_context='sb', log_dir=log_dir,
+        defer_validation_record=True, mark_blocked_on_failure=False,
+    )
+    assert res2[0] == 'ok'
+    assert not (rev / parts.CHECKPOINT_FILE).exists()
+    assert [s['id'] for s in read_yaml(rev / 'storyboard/storyboard.yaml')['scenes']] == ['S01', 'S02']
+
+
+def test_two_timeouts_without_progress_ticket(tmp_path, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from healthvideo.agents import AgentResult
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import production_retry, runner
+    from healthvideo.workflows import storyboard_parts as parts
+    from tests.helpers import create_v2_project_fixture
+
+    clock = {'now': datetime(2026, 11, 28, 9, 0, tzinfo=UTC)}
+    monkeypatch.setattr(production_retry, '_now', lambda: clock['now'])
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    rev = project / 'revisions/001'
+    (rev / 'storyboard/storyboard.yaml').unlink(missing_ok=True)
+    lines = [{'id': f'L{i:02}', 'text': f'Lời cảnh {i}.'} for i in (1, 2)]
+    write_yaml_atomic(rev / 'script/script.yaml', {'title': 'Test', 'lines': lines})
+    monkeypatch.setattr(parts, '_validation_error', lambda _: None)
+    monkeypatch.setattr(runner, '_validate_agent_step_files', lambda *a: None)
+
+    def timeout_invoke(slots, prompt, *, log_dir, step, **kwargs):
+        return AgentResult(slots[0].cli, False, False, log_dir / 'timeout.log',
+                           failure_kind='transient', timed_out=True)
+
+    deps = runner.RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.DRAFT_READY,
+        reject_note=lambda _: None,
+        python_steps={},
+        invoke=timeout_invoke,
+        changed_code_paths=lambda _: [],
+    )
+    entry = QueueEntry(slug=project.name, title='Two timeouts', question='Q?', added='2026-11-28')
+    report = runner.RunReport()
+    log_dir = tmp_path / 'topics/logs' / project.name
+
+    res1 = runner._run_agent_invocation(
+        tmp_path, deps, entry, project, report,
+        step='storyboard_design', brief_context='sb', log_dir=log_dir,
+        defer_validation_record=True,
+    )
+    assert res1[0] == 'blocked'
+    assert read_yaml(rev / parts.CHECKPOINT_FILE)['consecutive_timeouts_without_progress'] == 1
+    assert list((tmp_path / 'topics/dev-tickets').glob(f'{project.name}-*.yaml')) == []
+
+    # Advance past the 120s transient cooldown so the second timeout runs and opens a ticket.
+    clock['now'] += timedelta(seconds=121)
+    res2 = runner._run_agent_invocation(
+        tmp_path, deps, entry, project, report,
+        step='storyboard_design', brief_context='sb', log_dir=log_dir,
+        defer_validation_record=True,
+    )
+    assert res2[0] == 'blocked'
+    assert res2[3]['decision'].action == 'ticket'
+    tickets = list((tmp_path / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
+    assert len(tickets) == 1
+
+
+def test_same_bundle_hash_reuses_review(critic_job):
+    from healthvideo.workflows import script_review
+    from healthvideo.workflows.review_budget import review_budget_status
+
+    project, revision, _, _, calls, run = critic_job
+    first = run()
+    assert first[0] == 'ok'
+    assert len(calls) == 1
+    script_review.record_review(
+        project,
+        script_review.script_hash(project),
+        event_id=first[3]['review_event_id'],
+    )
+    assert review_budget_status(revision, 'script')['used'] == 1
+
+    # Same bundle hash + rubric version reuses valid review without calling critic or charging budget.
+    second = run()
+    assert second[0] == 'ok'
+    assert second[3]['reused_review']['passed'] is True
+    assert len(calls) == 1
+    assert review_budget_status(revision, 'script')['used'] == 1
+
+
+def test_explicit_rereview_with_reason_runs(critic_job):
+    from healthvideo.workflows import script_review
+    from healthvideo.workflows.review_budget import review_budget_status
+
+    project, revision, _, _, calls, run = critic_job
+    first = run()
+    assert first[0] == 'ok'
+    script_review.record_review(
+        project,
+        script_review.script_hash(project),
+        event_id=first[3]['review_event_id'],
+    )
+    assert len(calls) == 1
+    assert review_budget_status(revision, 'script')['used'] == 1
+
+    script_review.request_rereview(project, reason='Kiểm lại sau khi đối chiếu ghi chú mới')
+    second = run()
+    assert second[0] == 'ok'
+    assert 'reused_review' not in second[3]
+    assert len(calls) == 2
+    script_review.record_review(
+        project,
+        script_review.script_hash(project),
+        event_id=second[3]['review_event_id'],
+    )
+    assert review_budget_status(revision, 'script')['used'] == 2

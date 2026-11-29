@@ -13,11 +13,14 @@ from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.long_form import CLIP_PURPOSES, long_form_scenes
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Scene, Storyboard
+from healthvideo.workflows.incidents import Incident, IncidentError, Target
 
 FPS = 30
+MAX_CLIP_FRAMES = 180 * FPS
+CTA_FRAMES = 3 * FPS
 CLIP_MIN_FRAMES = 60 * FPS
-CLIP_MAX_FRAMES = 180 * FPS
-CLIP_CTA_FRAMES = 3 * FPS
+CLIP_MAX_FRAMES = MAX_CLIP_FRAMES
+CLIP_CTA_FRAMES = CTA_FRAMES
 STYLE_A_MASCOT_MAX_WIDTH_PERCENT = 28.0
 STYLE_A_SUBTITLE_POSITION = "bottom_center"
 STYLE_A_HOOK_MAX_SECONDS = 2.0
@@ -158,11 +161,11 @@ def vertical_clip_storyboard(storyboard: Storyboard, scenes: Sequence[Scene]) ->
 
 def validate_clip_plan(
     plan: ClipPlan, storyboard: Storyboard, claims: Mapping[str, EvidenceClaim],
-    *, min_frames: int = CLIP_MIN_FRAMES, max_frames: int = CLIP_MAX_FRAMES,
+    *, min_frames: int = 0, max_frames: int = MAX_CLIP_FRAMES,
     require_style_a: bool = False,
     script: Script | None = None,
 ) -> dict[str, tuple[Scene, ...]]:
-    """Block clips that run too short/long, cite unknown claims, or drop a caveat."""
+    """Block clips with empty content, over-cap duration, unknown claims, or missing caveats."""
     if storyboard.format_profile != "youtube_long":
         raise ValueError("clip plan requires a youtube_long storyboard")
     if script is not None:
@@ -202,8 +205,48 @@ def validate_clip_plan(
                     "(hoặc có ít hơn 2 cảnh cơ chế)"
                 )
             raise ValueError(f"{clip.id}: {reason}; chủ thể từng cảnh: {subjects}") from error
-        frames = sum(scene.duration_frames for scene in scenes) + CLIP_CTA_FRAMES
-        if not min_frames <= frames <= max_frames:
+        content_scenes = [
+            scene for scene in scenes
+            if scene.id not in {clip.hook_scene_id, clip.outro_scene_id}
+        ]
+        if not content_scenes or sum(scene.duration_frames for scene in content_scenes) <= 0:
+            raise IncidentError(
+                Incident(
+                    revision="",
+                    station="storyboard_design",
+                    code="clip.empty_content",
+                    target=Target(file="storyboard/storyboard.yaml", clip=clip.id),
+                    input_hash="",
+                    klass="deterministic_data",
+                    message=f"{clip.id}: clip requires non-empty content outside hook and outro",
+                )
+            )
+        frames = sum(scene.duration_frames for scene in scenes) + CTA_FRAMES
+        if frames > max_frames:
+            if max_frames == MAX_CLIP_FRAMES:
+                raise IncidentError(
+                    Incident(
+                        revision="",
+                        station="storyboard_design",
+                        code="clip.duration_exceeded",
+                        target=Target(
+                            file="storyboard/storyboard.yaml",
+                            clip=clip.id,
+                            field="duration_frames",
+                        ),
+                        input_hash="",
+                        klass="deterministic_data",
+                        message=(
+                            f"{clip.id}: duration {frames} frames exceeds maximum "
+                            f"{MAX_CLIP_FRAMES} frames (including {CTA_FRAMES} CTA frames)"
+                        ),
+                    )
+                )
+            raise ValueError(
+                f"{clip.id}: duration {frames} frames must be between "
+                f"{min_frames} and {max_frames}"
+            )
+        if min_frames > 0 and frames < min_frames:
             raise ValueError(
                 f"{clip.id}: duration {frames} frames must be between "
                 f"{min_frames} and {max_frames}"

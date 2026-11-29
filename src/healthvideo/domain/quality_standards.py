@@ -315,8 +315,17 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
                 kinds = {w.kind for w in shot.text_windows}
                 where = f"Scene {scene.id} shot {shot.id}: {shot.component}"
                 requirements = []
-                if shot.component == "VnLabSheet" and not kinds & {"lab_sheet", "table"}:
-                    too_long.append(f"{where} requires a lab_sheet or table text_window")
+                if shot.component == "VnLabSheet":
+                    if not kinds & {"lab_sheet", "table"}:
+                        too_long.append(f"{where} requires a lab_sheet or table text_window")
+                    elif any(
+                        not window.text.split("|")[0].strip()
+                        for window in shot.text_windows
+                        if window.kind in {"lab_sheet", "table"}
+                    ):
+                        requirements.append("a non-empty analyte label before '|'")
+                if shot.component == "R5LiverLeakSignature" and len(shot.actions) < 3:
+                    requirements.append("at least 3 actions")
                 if shot.component == "ReferenceDistribution" and not shot.text_windows:
                     requirements.append("a text_window for its visible label")
                 if shot.component == "ZoomChain":

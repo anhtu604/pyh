@@ -174,13 +174,14 @@ def test_dashboard_does_not_learn_from_inferred_role_and_slug_scopes_match_rule(
     assert playbook.match_rule(tmp_path, station='repair', signature=sig) is None
     assert playbook.load_playbook(tmp_path).rules == []
 
-    # 2. Doctor selects explicit delegate_role option -> learns rule scoped to project.name.
+    # 2. Distinct incident with explicit delegate_role option -> learns rule scoped to project.name.
+    sig2 = 'repair:valueerror:explicit_delegate_rule_guard_test'
     q2 = doctor_questions.ask(
         tmp_path,
         project.name,
         station='repair',
         kind='escalation',
-        question='Storyboard lệch lời cảnh S25',
+        question='Storyboard lệch lời cảnh S25 (giao đạo diễn)',
         options=[
             {
                 'id': 'opt-sb',
@@ -192,7 +193,8 @@ def test_dashboard_does_not_learn_from_inferred_role_and_slug_scopes_match_rule(
             },
             {'id': 'pause_project', 'label': 'Tạm dừng', 'detail': 'Để xem sau'},
         ],
-        signature=sig,
+        fingerprint=sig2,
+        signature=sig2,
     )
     dashboard.answer_doctor_question(
         tmp_path,
@@ -204,13 +206,13 @@ def test_dashboard_does_not_learn_from_inferred_role_and_slug_scopes_match_rule(
             'expected_revision': '001',
         },
     )
-    matched_a = playbook.match_rule(tmp_path, station='repair', signature=sig, slug=project.name)
+    matched_a = playbook.match_rule(tmp_path, station='repair', signature=sig2, slug=project.name)
     assert matched_a is not None
     assert matched_a.slug == project.name
     assert matched_a.delegate_role == 'storyboard_director'
 
     # Rule with slug A must NOT match project B.
-    assert playbook.match_rule(tmp_path, station='repair', signature=sig, slug='other-project-b') is None
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig2, slug='other-project-b') is None
 
     # General rule (slug=None) still matches any project.
     general_sig = 'repair:valueerror:general_seed_rule'

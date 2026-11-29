@@ -119,7 +119,10 @@ def test_retry_releases_blocked_research_while_factory_is_running(tmp_path, monk
     assert production_retry.outstanding_agent_retry(tmp_path, project, 'fixture') is not None
     marker.unlink()
 
-    result = ops.retry_project(tmp_path, project.name, expected_revision='001')
+    with pytest.raises(ValueError, match='Sửa đầu vào'):
+        ops.retry_project(tmp_path, project.name, expected_revision='001')
+    assert blocked.is_file()
+    result = ops.retry_project(tmp_path, project.name, expected_revision='001', allow_repair_release=True)
 
     assert result['next_step'] == 'research'
     assert result['blocked'] == ''
@@ -430,7 +433,7 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
         assert status == 200
         assert 'd.retry_status.retry_after' in html
 
-        # 4. POST retry with force=True clears agent-retry, blocked.txt, stuck leader-repair, and wakes xuong
+        # 4. The doctor's retry releases the hold and keeps the repair history.
         logs = retry_file.parent
         (logs / 'agent-retry.yaml').write_text('steps: {}', encoding='utf-8')
         (logs / 'blocked.txt').write_text('visual_review lỗi', encoding='utf-8')
@@ -444,7 +447,7 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
         assert not (logs / 'production-retry.yaml').exists()
         assert not (logs / 'agent-retry.yaml').exists()
         assert not (logs / 'blocked.txt').exists()
-        assert not (logs / 'leader-repair.yaml').exists()
+        assert read_yaml(logs / 'leader-repair.yaml') == {'revision': '001'}
         assert (root / 'cache/xuong-wakeup.stamp').is_file()
     finally:
         srv.shutdown()

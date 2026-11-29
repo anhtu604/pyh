@@ -1,18 +1,23 @@
 """Literal, word-boundary-aware pronunciation resolution."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from healthvideo.domain.pronunciation import PronunciationLexicon
+from healthvideo.domain.script import strip_delivery_tags
 from healthvideo.storage.files import canonical_json_hash, read_yaml, write_text_atomic
 from healthvideo.storage.revision_lock import revision_lock
 
 PRONUNCIATION_PROFILE_PATH = (
     Path(__file__).resolve().parents[3] / "profiles" / "pronunciation.vi.yaml"
 )
+PRONUNCIATION_HASH_SCHEME_WHOLE_FILE = "whole_file"
+PRONUNCIATION_HASH_SCHEME_LEGACY_RAW = "used_raw_yaml_v1"
+PRONUNCIATION_HASH_SCHEME_SPOKEN = "used_spoken_v2"
 
 
 def load_pronunciation_lexicon(path: Path) -> PronunciationLexicon:
@@ -35,18 +40,138 @@ def apply_pronunciation(text: str, lexicon: PronunciationLexicon) -> str:
     return pattern.sub(lambda match: mapping[match.group().casefold()], text)
 
 
-def used_pronunciation_hash(lexicon_path: Path, script_path: Path) -> str:
-    """Hash only the entries the script can speak, so choices for other projects keep this approval valid.
+def _spoken_line_text(line: Mapping[str, Any]) -> str:
+    delivery = line.get("delivery")
+    if isinstance(delivery, str) and delivery.strip():
+        return strip_delivery_tags(delivery)
+    return str(line.get("text") or "").strip()
 
-    Matches the raw script file (a superset of the TTS text), with apply_pronunciation's word boundaries.
-    """
-    text = script_path.read_text(encoding="utf-8")
-    used = sorted({
-        (entry.written.casefold(), entry.spoken)
-        for entry in load_pronunciation_lexicon(lexicon_path).entries
-        if re.search(r"(?<!\w)" + re.escape(entry.written) + r"(?!\w)", text, flags=re.IGNORECASE | re.UNICODE)
-    })
-    return canonical_json_hash([list(pair) for pair in used])
+
+def collect_spoken_texts(revision_root: Path, script_path: Path | None = None) -> list[str]:
+    """Collect synthesized spoken text only (lines, scene narrations, clip hooks/outros)."""
+    texts: list[str] = []
+    script_file = script_path if script_path is not None else (revision_root / "script" / "script.yaml")
+    if script_file.is_file():
+        script_data = read_yaml(script_file)
+        if isinstance(script_data, Mapping):
+            for line in script_data.get("lines") or ():
+                if isinstance(line, Mapping):
+                    spoken = _spoken_line_text(line)
+                    if spoken:
+                        texts.append(spoken)
+
+    storyboard_file = revision_root / "storyboard" / "storyboard.yaml"
+    if storyboard_file.is_file():
+        board_data = read_yaml(storyboard_file)
+        if isinstance(board_data, Mapping):
+            for scene in board_data.get("scenes") or ():
+                if not isinstance(scene, Mapping):
+                    continue
+                for field in ("narration", "hook_text", "outro_text"):
+                    spoken = str(scene.get(field) or "").strip()
+                    if spoken:
+                        texts.append(spoken)
+
+    for rel in ("posts/shorts-plan.yaml", "script/clip-plan.yaml", "storyboard/clip-plan.yaml"):
+        clip_file = revision_root / rel
+        if not clip_file.is_file():
+            continue
+        clip_data = read_yaml(clip_file)
+        if not isinstance(clip_data, Mapping):
+            continue
+        for clip in clip_data.get("clips") or ():
+            if not isinstance(clip, Mapping):
+                continue
+            for field in ("hook_text", "outro_text", "narration", "loop_bridge"):
+                spoken = str(clip.get(field) or "").strip()
+                if spoken:
+                    texts.append(spoken)
+    return texts
+
+
+def used_pronunciation_entries(
+    lexicon_path: Path,
+    script_path: Path,
+    *,
+    revision_root: Path | None = None,
+    raw_yaml: bool = False,
+) -> list[dict[str, str]]:
+    """Return sorted lexicon entries matched by word boundaries in spoken text (or raw YAML)."""
+    if raw_yaml:
+        text = script_path.read_text(encoding="utf-8")
+    else:
+        rev = revision_root if revision_root is not None else script_path.parent.parent
+        text = "\n".join(collect_spoken_texts(rev, script_path=script_path))
+    by_pair: dict[tuple[str, str], dict[str, str]] = {}
+    for entry in load_pronunciation_lexicon(lexicon_path).entries:
+        if re.search(
+            r"(?<!\w)" + re.escape(entry.written) + r"(?!\w)",
+            text,
+            flags=re.IGNORECASE | re.UNICODE,
+        ):
+            pair = (entry.written.casefold(), entry.spoken)
+            by_pair.setdefault(
+                pair,
+                {"written": entry.written, "key": pair[0], "spoken": entry.spoken},
+            )
+    return [by_pair[pair] for pair in sorted(by_pair)]
+
+
+def used_pronunciation_hash(
+    lexicon_path: Path,
+    script_path: Path,
+    *,
+    revision_root: Path | None = None,
+    raw_yaml: bool = False,
+) -> str:
+    """Hash only the entries the spoken script/clips use, ignoring YAML metadata."""
+    entries = used_pronunciation_entries(
+        lexicon_path, script_path, revision_root=revision_root, raw_yaml=raw_yaml,
+    )
+    return canonical_json_hash([[item["key"], item["spoken"]] for item in entries])
+
+
+def diff_pronunciation_entries(
+    expected_entries: Sequence[Mapping[str, Any]],
+    current_entries: Sequence[Mapping[str, Any]],
+) -> list[dict[str, str]]:
+    """Compare snapshot entries against current used entries by normalized written key."""
+    expected_by_key = {
+        str(item.get("key") or item.get("written") or "").strip().casefold(): item
+        for item in expected_entries
+        if isinstance(item, Mapping) and str(item.get("key") or item.get("written") or "").strip()
+    }
+    current_by_key = {
+        str(item.get("key") or item.get("written") or "").strip().casefold(): item
+        for item in current_entries
+        if isinstance(item, Mapping) and str(item.get("key") or item.get("written") or "").strip()
+    }
+    diffs: list[dict[str, str]] = []
+    for key in sorted(expected_by_key.keys() | current_by_key.keys()):
+        before = expected_by_key.get(key)
+        after = current_by_key.get(key)
+        if before is None and after is not None:
+            diffs.append({
+                "written": str(after.get("written") or key),
+                "change": "added",
+                "before": "",
+                "after": str(after.get("spoken") or ""),
+            })
+        elif after is None and before is not None:
+            diffs.append({
+                "written": str(before.get("written") or key),
+                "change": "removed",
+                "before": str(before.get("spoken") or ""),
+                "after": "",
+            })
+        elif before is not None and after is not None and str(before.get("spoken") or "") != str(after.get("spoken") or ""):
+            diffs.append({
+                "written": str(after.get("written") or before.get("written") or key),
+                "change": "modified",
+                "before": str(before.get("spoken") or ""),
+                "after": str(after.get("spoken") or ""),
+            })
+    return diffs
 
 
 def save_doctor_pronunciations(path: Path, choices: Mapping[str, str], date: str) -> None:

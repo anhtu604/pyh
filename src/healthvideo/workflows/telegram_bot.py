@@ -39,6 +39,7 @@ from healthvideo.workflows import (
     factory,
     repair_service,
     researcher,
+    rework,
     telegram,
 )
 
@@ -989,6 +990,10 @@ def _execute_gate_decision(
         body["action"] = "reject"
         body["reason"] = str(pending.get("reason") or "")
         body["resume"] = 1 if mode == "reject_1" else 2
+        if "line_ids" in pending:
+            body["line_ids"] = pending["line_ids"]
+        if "scene_ids" in pending:
+            body["scene_ids"] = pending["scene_ids"]
     else:
         state["pending_gate_input"] = None
         save_state(root, state)
@@ -1480,6 +1485,27 @@ def handle_update(
             send_fn("⌛ Phiên duyệt cổng đã hết hạn; vui lòng gõ /duyet để mở lại.", chat_id=chat_id)
             return True
         if pending.get("step") == "await_reason" and not raw_text.startswith("/"):
+            loaded = _load_project(root, str(pending.get("slug") or ""))
+            if loaded is not None:
+                project_dir, project, rev = loaded
+                gate_name = factory.gate_for_project(project_dir, project) or (
+                    "medical" if project.state.value == "awaiting_medical_review" else "video"
+                )
+                require_loc = gate_name == "medical" or pending.get("mode") == "reject_2"
+                try:
+                    rework.validate_gate_feedback_locations(
+                        rev,
+                        gate=gate_name,
+                        reason=raw_text,
+                        require_location=require_loc,
+                    )
+                except ValueError as exc:
+                    send_fn(
+                        f"⚠️ [{pending.get('slug', '')}] {exc}\n"
+                        "Vui lòng nhập lại lý do kèm ID dòng/cảnh có thật (hoặc gõ /huy để hủy).",
+                        chat_id=chat_id,
+                    )
+                    return True
             pending["reason"] = raw_text
             pending["step"] = "await_pin"
             pending["expires_at"] = time.time() + 180

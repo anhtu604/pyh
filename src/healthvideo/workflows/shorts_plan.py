@@ -337,6 +337,25 @@ def save_shorts_plan(project_dir: Path, file_path: Path) -> Path:
         return target
 
 
+def missing_dependencies(project_dir: Path) -> tuple[str, ...]:
+    """Return missing or stale prerequisites before running `shorts_plan` (Q4)."""
+    if not (project_dir / "project.yaml").is_file():
+        return ("project.yaml",)
+    try:
+        revision = resolve_revision_root(project_dir)
+    except (OSError, ValueError):
+        return ("project.yaml",)
+    missing: list[str] = []
+    for rel in ("script/script.yaml", "storyboard/storyboard.yaml", "evidence/ledger.yaml"):
+        if not (revision / rel).is_file():
+            missing.append(rel)
+    try:
+        _verify_medical_gate(revision, require_medical_approval=True)
+    except (OSError, TypeError, ValueError):
+        missing.append("reviews/medical-approval.yaml")
+    return tuple(missing)
+
+
 def shorts_plan_ready(project_dir: Path) -> bool:
     """Return True when active revision has a valid ``posts/shorts-plan.yaml`` for current revision."""
     if not (project_dir / "project.yaml").is_file():

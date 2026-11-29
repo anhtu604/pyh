@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from healthvideo.render.remotion import build_render_argv
 
 
@@ -329,3 +331,31 @@ def test_stage_medanim_assets_identity_and_bundle_sync(tmp_path: Path, monkeypat
     id2 = remotion.renderer_identity()
     assert id2["source_sha256"] != id1["source_sha256"]
     assert id2["fonts_sha256"] == id1["fonts_sha256"]
+
+
+def test_remotion_oserror_wrapped_with_paths_and_lengths(tmp_path: Path, monkeypatch) -> None:
+    from healthvideo.render import remotion
+    from healthvideo.workflows.incidents import IncidentError
+
+    pub = tmp_path / "revisions/002/renders/public"
+    pub.mkdir(parents=True)
+    asset = pub / "assets/cell.svg"
+    asset.parent.mkdir(parents=True)
+    asset.write_text("<svg/>", encoding="utf-8")
+    bundle = tmp_path / "revisions/002/renders/bundle"
+    bundle.mkdir(parents=True)
+
+    err = FileNotFoundError(2, "The system cannot find the path specified", str(asset))
+    err.winerror = 3
+    monkeypatch.setattr(remotion.shutil, "copy2", lambda *a, **kw: (_ for _ in ()).throw(err))
+
+    with pytest.raises(IncidentError) as exc_info:
+        remotion.sync_bundle_public(pub, bundle)
+    inc = exc_info.value.incident
+    assert inc.klass == "code_defect"
+    assert inc.code == "io.path_not_found"
+    assert "operation=sync_bundle_public" in inc.message or "operation=copy_if_newer" in inc.message
+    assert str(asset) in inc.message
+    assert f"len={len(str(asset))}" in inc.message
+    assert "winerror=3" in inc.message
+    assert isinstance(exc_info.value.__cause__, FileNotFoundError)

@@ -13,9 +13,38 @@ from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.storage.revision_lock import revision_lock
 
-PART_FIELDS = {'script_sha256', 'status', 'missing', 'validation_error', 'rework_request'}
+PART_FIELDS = {
+    'script_sha256',
+    'input_hash',
+    'contract_version',
+    'status',
+    'missing',
+    'validation_error',
+    'rework_request',
+}
 METADATA = 'storyboard/parts-metadata.yaml'
+CHECKPOINT_FILE = 'storyboard/parts-checkpoint.yaml'
+CONTRACT_VERSION = 1
 _PRE_GATE_STATES = frozenset({WorkflowState.DRAFT_READY, WorkflowState.NEEDS_MEDICAL_REVISION})
+
+
+def checkpoint_input_hash(artifact_root: Path) -> str:
+    """Return canonical input hash bound to direct storyboard inputs and contract version."""
+    from healthvideo.workflows.storyboard_design import storyboard_input_hash
+
+    return storyboard_input_hash(artifact_root)
+
+
+def load_checkpoint(artifact_root: Path) -> dict:
+    """Read persisted per-part checkpoint metadata, or empty dict when absent/invalid."""
+    path = artifact_root / CHECKPOINT_FILE
+    if not path.is_file():
+        return {}
+    try:
+        data = read_yaml(path)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return {}
+    return dict(data) if isinstance(data, dict) else {}
 
 
 def _can_migrate(root: Path) -> bool:
@@ -115,6 +144,15 @@ def _scene(data: dict) -> dict:
 def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:
     result = {}
     hashes = script_hashes(artifact_root)
+    current_input_hash = checkpoint_input_hash(artifact_root)
+    checkpoint = load_checkpoint(artifact_root)
+    checkpoint_stale = bool(
+        checkpoint
+        and (
+            checkpoint.get('contract_version') not in {None, CONTRACT_VERSION}
+            or checkpoint.get('input_hash') not in {None, current_input_hash}
+        )
+    )
     for scene_id, line in _lines(artifact_root).items():
         path = artifact_root / f'storyboard/parts/{scene_id}.yaml'
         if not path.is_file():
@@ -122,6 +160,15 @@ def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:
             continue
         try:
             data = read_yaml(path)
+            if data.get('contract_version') is not None and data.get('contract_version') != CONTRACT_VERSION:
+                raise ValueError('contract_version không khớp')
+            if data.get('input_hash') is not None and data.get('input_hash') != current_input_hash:
+                raise ValueError('input_hash không khớp')
+            if (
+                checkpoint_stale
+                and (data.get('input_hash') != current_input_hash or data.get('contract_version') != CONTRACT_VERSION)
+            ):
+                raise ValueError('checkpoint input_hash hoặc contract_version đã thay đổi')
             if data.get('script_sha256') != hashes[scene_id]:
                 raise ValueError('script_sha256 thiếu hoặc dòng kịch bản đã đổi')
             if data.get('status') == 'needs_asset':
@@ -144,6 +191,44 @@ def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:
 
 def part_status(artifact_root: Path) -> dict[str, str]:
     return {scene_id: status for scene_id, (status, _) in part_details(artifact_root).items()}
+
+
+def record_checkpoint(
+    artifact_root: Path,
+    *,
+    timed_out: bool = False,
+    previous_ok: set[str] | None = None,
+) -> dict:
+    """Verify completed parts, bind them to input_hash/contract_version, and track timeouts."""
+    current_input_hash = checkpoint_input_hash(artifact_root)
+    existing = load_checkpoint(artifact_root)
+    details = part_details(artifact_root)
+    ok_parts = sorted(sid for sid, (status, _) in details.items() if status == 'ok')
+    prev_ok = previous_ok if previous_ok is not None else set(existing.get('verified_parts') or ())
+    added_parts = sorted(set(ok_parts) - prev_ok)
+    for scene_id in added_parts:
+        part_path = artifact_root / f'storyboard/parts/{scene_id}.yaml'
+        if part_path.is_file():
+            data = read_yaml(part_path)
+            if (
+                isinstance(data, dict)
+                and (data.get('input_hash') != current_input_hash or data.get('contract_version') != CONTRACT_VERSION)
+            ):
+                data['input_hash'] = current_input_hash
+                data['contract_version'] = CONTRACT_VERSION
+                write_yaml_atomic(part_path, data)
+    prev_timeouts = int(existing.get('consecutive_timeouts_without_progress') or 0)
+    consecutive_timeouts = (0 if added_parts else prev_timeouts + 1) if timed_out else 0
+    payload = {
+        'version': 1,
+        'contract_version': CONTRACT_VERSION,
+        'input_hash': current_input_hash,
+        'verified_parts': ok_parts,
+        'added_parts': added_parts,
+        'consecutive_timeouts_without_progress': consecutive_timeouts,
+    }
+    write_yaml_atomic(artifact_root / CHECKPOINT_FILE, payload)
+    return payload
 
 
 def apply_rework(root: Path) -> None:

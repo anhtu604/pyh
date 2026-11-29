@@ -410,3 +410,45 @@ def test_shorts_plan_ready_read_error(tmp_path: Path, monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(shorts_plan, "_project", unreadable)
     assert shorts_plan_ready(project) is False
+
+
+def test_shorts_plan_waits_for_current_approval(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.queue import add_to_queue
+    from healthvideo.workflows import runner, shorts_plan
+
+    project = _approved_long_form(tmp_path)
+    revision = project / "revisions/001"
+    approval = revision / "reviews/medical-approval.yaml"
+    assert shorts_plan.missing_dependencies(project) == ()
+
+    # Missing medical approval -> missing_dependencies reports it & runner waits before invoking agent.
+    approval.unlink()
+    assert "reviews/medical-approval.yaml" in shorts_plan.missing_dependencies(project)
+
+    add_to_queue(tmp_path, QueueEntry(slug=project.name, title="Test", question="Test?", added="2026-11-28"))
+    calls: list[str] = []
+
+    def unexpected_invoke(*args, **kwargs):
+        calls.append(kwargs.get("step", ""))
+        raise AssertionError("shorts_plan must wait for current medical approval before invoking agent")
+
+    monkeypatch.setattr(runner, "next_step", lambda _: "shorts_plan")
+    deps = runner.RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: WorkflowState.MEDICALLY_APPROVED,
+        reject_note=lambda _: None,
+        python_steps={},
+        invoke=unexpected_invoke,
+        changed_code_paths=lambda _: [],
+        shorts_plan_ready=lambda _: False,
+        posts_ready=lambda _: True,
+        visual_review_pending=lambda _: False,
+    )
+    report = runner.run_queue(tmp_path, deps, once=True)
+    assert calls == []
+    assert report.blocked == [project.name]
+    assert report.outcomes[project.name] == ["waiting_dependency"]
+    blocked = (tmp_path / "topics/logs" / project.name / "blocked.txt").read_text(encoding="utf-8")
+    assert "reviews/medical-approval.yaml" in blocked

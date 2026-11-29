@@ -141,28 +141,77 @@ def packet(issues: list[dict], before: dict[str, str], after: dict[str, str],
 
 
 def check_nodes(before: bytes, after: bytes, allowed: set[str], collection: str) -> None:
-    """Compare exact YAML source outside explicitly editable line nodes, not reserialized text."""
-    def masked(raw):
+    """Compare YAML nodes by span outside explicitly editable IDs, preserving byte integrity."""
+    def extract(raw: bytes):
         text = raw.decode('utf-8')
-        doc = yaml.compose(text)
-        fields = {key.value: value for key, value in doc.value}
-        lines = fields[collection].value
-        ids, spans = [], []
-        for node in lines:
-            values = {key.value: value.value for key, value in node.value}
-            identity = values.get('id') or values['path']
-            ids.append(identity)
-            if identity in allowed:
-                spans.append((node.start_mark.index, node.end_mark.index, identity))
-        for start, end, identity in reversed(spans):
-            text = text[:start] + '<editable:' + identity + '>' + text[end:]
-        return ids, text
+        loader = yaml.SafeLoader(text)
+        doc = loader.get_single_node()
+        if not isinstance(doc, yaml.MappingNode):
+            raise TypeError('Document root must be a YAML mapping')
+        fields: dict[str, yaml.Node] = {}
+        for key_node, value in doc.value:
+            key = key_node.value
+            if key in fields:
+                raise ValueError(f'Duplicate mapping key: {key}')
+            fields[key] = value
+        collection_node = fields[collection]
+        if not isinstance(collection_node, yaml.SequenceNode):
+            raise TypeError(f'Collection {collection} must be a YAML sequence')
+        nodes: list[tuple[str, int, int, object]] = []
+        by_id: dict[str, tuple[int, int, object]] = {}
+        for node in collection_node.value:
+            if not isinstance(node, yaml.MappingNode):
+                raise TypeError('Collection node must be a YAML mapping')
+            node_keys: set[str] = set()
+            for k_node, _ in node.value:
+                if k_node.value in node_keys:
+                    raise ValueError(f'Duplicate node key: {k_node.value}')
+                node_keys.add(k_node.value)
+            parsed = loader.construct_object(node, deep=True)
+            if not isinstance(parsed, dict):
+                raise TypeError('Collection node must be a YAML mapping')
+            identity = parsed.get('id') or parsed['path']
+            if not isinstance(identity, str) or not identity:
+                raise ValueError('Collection node missing identity')
+            if identity in by_id:
+                raise ValueError(f'Duplicate node identity: {identity}')
+            start, end = node.start_mark.index, node.end_mark.index
+            nodes.append((identity, start, end, parsed))
+            by_id[identity] = (start, end, parsed)
+        metadata = {
+            key: loader.construct_object(val, deep=True)
+            for key, val in fields.items()
+            if key != collection
+        }
+        return text, metadata, nodes, by_id
+
     try:
-        changed = masked(before) != masked(after)
+        before_text, before_meta, before_nodes, before_by_id = extract(before)
+        after_text, after_meta, after_nodes, after_by_id = extract(after)
     except (yaml.YAMLError, UnicodeError, AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ValueError('Repair scope violation: malformed document') from exc
-    if changed:
-        raise ValueError('Repair scope violation: unchanged script lines/metadata must remain exact')
+
+    if ('\r\n' in before_text) != ('\r\n' in after_text):
+        raise ValueError('Repair scope violation: line endings must remain exact')
+    if before_meta.keys() != after_meta.keys():
+        raise ValueError('Repair scope violation: unchanged metadata keys must remain exact')
+    for key in before_meta:
+        if before_meta[key] != after_meta[key]:
+            raise ValueError(f'Repair scope violation: metadata {key} modified')
+    for identity, _, _, _ in before_nodes:
+        if identity not in after_by_id:
+            raise ValueError(f'Repair scope violation: out-of-scope node {identity} removed')
+    for identity, _, _, _ in after_nodes:
+        if identity not in before_by_id:
+            raise ValueError(f'Repair scope violation: unexpected node {identity} added')
+    for identity, b_start, b_end, b_parsed in before_nodes:
+        if identity in allowed:
+            continue
+        a_start, a_end, a_parsed = after_by_id[identity]
+        if before_text[b_start:b_end] == after_text[a_start:a_end]:
+            continue
+        if b_parsed != a_parsed:
+            raise ValueError(f'Repair scope violation: out-of-scope node {identity} modified')
     if before != after:
         validate_agent_text(yaml.safe_load(after), 'repair')
 

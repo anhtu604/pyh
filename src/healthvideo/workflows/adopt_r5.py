@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, NoReturn
 
 from healthvideo.approver_pin import PinError, pin_path, verify_pin
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.revision import RevisionRecord
-from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.storage.files import read_yaml, write_text_atomic, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.storage.revisions import create_revision
 from healthvideo.visuals.medanim_assets import (
     assert_safe_path,
     copy_used_assets,
     load_asset_catalog,
+    verify_asset_file,
+    wrap_asset_os_error,
 )
+from healthvideo.workflows import incidents
 from healthvideo.workflows.factory_standards import SNAPSHOT, pin_standards
 from healthvideo.workflows.gate_review import MEDICAL_APPROVAL_ARTIFACT, R5_CATALOG
 
@@ -200,6 +203,78 @@ def adopt_r5_project(
     }
 
 
+def _raise_stage_os_error(
+    root: Path,
+    slug: str,
+    revision: str,
+    exc: OSError,
+    *,
+    operation: str,
+    source: Path,
+    destination: Path,
+) -> NoReturn:
+    """Wrap OSError/WinError into IncidentError(code_defect), log traceback, and open dev ticket."""
+    wrapped = wrap_asset_os_error(
+        exc,
+        operation=operation,
+        source=source,
+        destination=destination,
+        revision=revision,
+        station="stage_r5_assets",
+        target_file=R5_CATALOG,
+    )
+    detail = getattr(wrapped, "detail", {})
+    log_rel: str | None = None
+    try:
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+        safe_op = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(detail.get("operation") or operation)).strip("-")
+        log_path = root / "topics" / "logs" / slug / "asset-errors" / f"{stamp}-{safe_op}.log"
+        log_body = "\n".join(
+            [
+                f"slug: {slug}",
+                f"revision: {revision}",
+                f"code: {wrapped.incident.code}",
+                f"operation: {detail.get('operation', operation)}",
+                f"winerror: {detail.get('winerror')}",
+                f"errno: {detail.get('errno')}",
+                f"source: {detail.get('source', str(source))}",
+                f"source_len: {detail.get('source_len', len(str(source)))}",
+                f"dest: {detail.get('destination', str(destination))}",
+                f"dest_len: {detail.get('dest_len', len(str(destination)))}",
+                "traceback:",
+                str(detail.get("traceback") or ""),
+            ]
+        )
+        write_text_atomic(log_path, log_body + "\n")
+        log_rel = log_path.relative_to(root).as_posix()
+    except OSError:
+        log_rel = None
+
+    extra = (log_rel,) if log_rel else ()
+    if extra:
+        wrapped = wrap_asset_os_error(
+            wrapped,
+            operation=operation,
+            source=source,
+            destination=destination,
+            revision=revision,
+            station="stage_r5_assets",
+            target_file=R5_CATALOG,
+            extra_evidence=extra,
+        )
+    try:
+        incidents.open_ticket(
+            root,
+            slug,
+            wrapped.incident,
+            cause=wrapped.incident.message,
+            files=(R5_CATALOG,),
+        )
+    except OSError:
+        pass
+    raise wrapped from exc
+
+
 def stage_r5_assets(
     root: Path,
     slug_or_project: str | Path,
@@ -216,6 +291,8 @@ def stage_r5_assets(
     root = Path(root)
     project_dir = _resolve_project_dir(root, slug_or_project)
     layout = resolve_project_layout(project_dir)
+    slug = layout.manifest.slug
+    revision = layout.manifest.active_revision
     revision_root = assert_safe_path(layout.artifact_root)
     if (revision_root / MEDICAL_APPROVAL_ARTIFACT).exists():
         raise ValueError(
@@ -228,16 +305,42 @@ def stage_r5_assets(
     resolved_catalog = catalog_path.resolve()
     if not resolved_catalog.is_relative_to(library_root):
         raise ValueError("Catalog phải nằm trong thư viện library/medanim của repo.")
+
+    r5_dir = assert_safe_path(revision_root / "assets" / "r5")
+    rev_catalog_path = assert_safe_path(revision_root / R5_CATALOG)
     if not resolved_catalog.is_file():
-        raise FileNotFoundError(f"Không tìm thấy catalog: {catalog_path}")
+        missing_exc = FileNotFoundError(
+            2,
+            f"Không tìm thấy catalog: {catalog_path}",
+            str(resolved_catalog),
+        )
+        _raise_stage_os_error(
+            root,
+            slug,
+            revision,
+            missing_exc,
+            operation="stage_r5_assets.check_catalog",
+            source=resolved_catalog,
+            destination=rev_catalog_path,
+        )
 
     cleaned_ids = [item.strip() for item in asset_ids if item and item.strip()]
     if not cleaned_ids:
         raise ValueError("Cần chỉ định ít nhất một asset id qua --ids.")
 
-    records = load_asset_catalog(resolved_catalog)
-    r5_dir = assert_safe_path(revision_root / "assets" / "r5")
-    used = copy_used_assets(records, cleaned_ids, resolved_catalog.parent, r5_dir)
+    try:
+        records = load_asset_catalog(resolved_catalog)
+        used = copy_used_assets(records, cleaned_ids, resolved_catalog.parent, r5_dir)
+    except OSError as exc:
+        _raise_stage_os_error(
+            root,
+            slug,
+            revision,
+            exc,
+            operation="stage_r5_assets.copy_assets",
+            source=resolved_catalog,
+            destination=r5_dir,
+        )
 
     staged_records = [
         record.model_copy(
@@ -245,24 +348,38 @@ def stage_r5_assets(
         )
         for record in used
     ]
+    staged_ids = {record.id for record in staged_records}
 
-    rev_catalog_path = assert_safe_path(revision_root / R5_CATALOG)
-    existing = list(load_asset_catalog(rev_catalog_path)) if rev_catalog_path.is_file() else []
-    merged_by_id = {item.id: item for item in existing}
-    for staged_record in staged_records:
-        merged_by_id[staged_record.id] = staged_record
+    try:
+        existing = list(load_asset_catalog(rev_catalog_path)) if rev_catalog_path.is_file() else []
+        for item in existing:
+            if item.id not in staged_ids:
+                verify_asset_file(item, revision_root)
+        merged_by_id = {item.id: item for item in existing}
+        for staged_record in staged_records:
+            merged_by_id[staged_record.id] = staged_record
 
-    write_yaml_atomic(
-        rev_catalog_path,
-        {"assets": [item.model_dump(mode="json") for item in merged_by_id.values()]},
-    )
-    # Re-validate the merged revision catalog to guarantee uniqueness and provenance.
-    load_asset_catalog(rev_catalog_path)
+        write_yaml_atomic(
+            rev_catalog_path,
+            {"assets": [item.model_dump(mode="json") for item in merged_by_id.values()]},
+        )
+        # Re-validate provenance and SHA-256 on disk before accepting the merged catalog.
+        load_asset_catalog(rev_catalog_path, verify_base=revision_root)
+    except OSError as exc:
+        _raise_stage_os_error(
+            root,
+            slug,
+            revision,
+            exc,
+            operation="stage_r5_assets.write_catalog",
+            source=resolved_catalog,
+            destination=rev_catalog_path,
+        )
 
     return {
         "ok": True,
-        "slug": layout.manifest.slug,
-        "revision": layout.manifest.active_revision,
+        "slug": slug,
+        "revision": revision,
         "catalog": R5_CATALOG,
         "staged": [
             {

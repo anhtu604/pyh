@@ -30,7 +30,6 @@ def job(tmp_path, monkeypatch):
     test.parent.mkdir()
     test.write_text('def test_fault(): pass\n', encoding='utf-8')
     monkeypatch.setattr(repair, '_active', lambda *args: False)
-    monkeypatch.setattr(playbook, 'DEFAULT_AUTO_RETRIES', 0)
     monkeypatch.setattr(repair, '_maintenance', lambda *args, **kwargs: nullcontext((
         {'src/fault.py': source.read_bytes()},
         repair._workspace_paths(tmp_path),
@@ -54,7 +53,7 @@ def job(tmp_path, monkeypatch):
     return tmp_path, project, logs, source, released, stages
 
 
-def test_leader_assigns_independent_engineer_and_accepts_before_retry(job):
+def test_code_defect_opens_ticket_not_question(job):
     root, project, logs, source, released, stages = job
     commands = []
 
@@ -70,8 +69,9 @@ def test_leader_assigns_independent_engineer_and_accepts_before_retry(job):
     report = read_yaml(logs / repair.REPORT)
     assert report['phase'] == 'awaiting_dev'
     assert report['attempts'] == 0
-    tickets = list((root / 'topics/dev-tickets').glob(f'*-{project.name}.yaml'))
+    tickets = list((root / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
     assert len(tickets) == 1
+    assert not (logs / 'doctor-question.yaml').exists()
     assert 'Chờ dev lead sửa code:' in (logs / 'blocked.txt').read_text(encoding='utf-8')
 
 
@@ -90,10 +90,10 @@ def test_failed_tests_restore_original_code_and_never_release_retry(job, monkeyp
     assert repair.repair_once(root, project.name) == 'repair_failed'
     assert source.read_bytes() == before
     assert released == []
-    repair.repair_once(root, project.name)
-    assert repair.repair_once(root, project.name) == 'exhausted'
+    assert repair.repair_once(root, project.name) == 'awaiting_dev'
+    assert repair.repair_once(root, project.name) == 'awaiting_dev'
     assert read_yaml(logs / repair.REPORT)['attempts'] == repair.MAX_REPAIRS
-    assert read_yaml(logs / repair.REPORT)['phase'] == 'needs_attention'
+    assert read_yaml(logs / repair.REPORT)['phase'] == 'awaiting_dev'
 
 
 def test_new_block_reason_gets_repair_after_previous_budget_is_exhausted(job, monkeypatch):
@@ -108,15 +108,14 @@ def test_new_block_reason_gets_repair_after_previous_budget_is_exhausted(job, mo
         return repair.Acceptance(passed=False, reason='Still failing')
 
     monkeypatch.setattr(repair, '_ask', ask_retry_declined)
-    for attempt in range(repair.MAX_REPAIRS):
-        blocked.write_text(f'First fault\nlog_path: attempt-{attempt}.log\n', encoding='utf-8')
-        assert repair.repair_once(root, project.name) == 'repair_failed'
+    blocked.write_text('First fault\nlog_path: attempt-1.log\n', encoding='utf-8')
+    assert repair.repair_once(root, project.name) == 'repair_failed'
     blocked.write_text('First fault\nlog_path: latest.log\n', encoding='utf-8')
-    assert repair.repair_once(root, project.name) == 'exhausted'
+    assert repair.repair_once(root, project.name) == 'awaiting_dev'
 
     blocked.write_text('Different fault\nlog_path: current.log\n', encoding='utf-8')
     assert repair.repair_once(root, project.name) == 'repair_failed'
-    assert stages.count(('coordinator_senior', 'repair_diagnose')) == repair.MAX_REPAIRS + 1
+    assert stages.count(('coordinator_senior', 'repair_diagnose')) == 2
 
 
 def test_declined_acceptance_restores_code_and_keeps_hold(job, monkeypatch):
@@ -458,6 +457,7 @@ def test_quota_and_timeout_enter_cooldown_without_burning_attempts(job, monkeypa
     assert repair.repair_once(root, project.name) == 'cooldown'
 
     # Timeout during acceptance also enters cooldown without burning attempts
+    monkeypatch.setattr(repair.incidents, '_now', lambda: datetime.now(UTC) + timedelta(minutes=6))
     write_yaml_atomic(logs / repair.REPORT, {'revision': '001', 'attempts': 0})
 
     def ask_timeout(root, slug, role, step, *args):
@@ -836,7 +836,7 @@ def test_repair_once_does_not_burn_max_repairs_when_maintenance_infrastructure_f
     assert report['attempts'] == 0
     assert report.get('transient_failures', 0) == 0
     assert restarted == []
-    assert list((tmp_path / 'topics/dev-tickets').glob(f'*-{project.name}.yaml'))
+    assert list((tmp_path / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
 
 
 def test_main_updates_parent_identity_and_survives_maintenance_restart(tmp_path, monkeypatch):
@@ -890,14 +890,15 @@ def test_temporary_infrastructure_failure_refunds_repair_with_total_cap(job, mon
         raise error
 
     monkeypatch.setattr(repair, '_ask', fail)
-    for index in range(repair.MAX_TRANSIENT_FAILURES):
+    now = datetime.now(UTC)
+    monkeypatch.setattr(repair.incidents, '_now', lambda: now)
+    for index, delay in enumerate((120, 600, 1800)):
         assert repair.repair_once(root, project.name) == 'cooldown'
         record = read_yaml(logs / repair.REPORT)
         assert record['attempts'] == 0
         assert record['transient_failures'] == index + 1
-        record['retry_after'] = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
-        write_yaml_atomic(logs / repair.REPORT, record)
-    assert repair.repair_once(root, project.name) == 'exhausted'
+        now += timedelta(seconds=delay)
+    assert repair.repair_once(root, project.name) == 'awaiting_dev'
     assert not released
     assert source.read_text(encoding='utf-8') == 'broken = True\n'
 
@@ -967,9 +968,8 @@ def test_normalize_incident_reason_preserves_cooldown_and_max_repairs(job, monke
     # Runner ticks wrap the same reason with a hold prefix and drop log_path: cooldown & budget stay intact.
     blocked.write_text(variants[1], encoding='utf-8')
     assert repair.repair_once(root, project.name, respect_cooldown=True) == 'cooldown'
-    assert repair.repair_once(root, project.name, respect_cooldown=False) == 'repair_failed'
-    assert repair.repair_once(root, project.name, respect_cooldown=False) == 'exhausted'
-    assert stages.count(('coordinator_senior', 'repair_diagnose')) == repair.MAX_REPAIRS
+    assert repair.repair_once(root, project.name, respect_cooldown=False) == 'awaiting_dev'
+    assert stages.count(('coordinator_senior', 'repair_diagnose')) == 1
     assert not released
 
 
@@ -1004,7 +1004,6 @@ def test_paths_and_repair_once_support_video_tests_vitest_and_typecheck(tmp_path
             repair._paths(tmp_path, [invalid], tests=True)
 
     monkeypatch.setattr(repair, '_active', lambda *args: False)
-    monkeypatch.setattr(playbook, 'DEFAULT_AUTO_RETRIES', 0)
     released = []
     monkeypatch.setattr(repair, '_release', lambda *args: released.append(args))
 
@@ -1031,11 +1030,12 @@ def test_paths_and_repair_once_support_video_tests_vitest_and_typecheck(tmp_path
     assert commands == []
     assert released == []
     assert tsx.read_text(encoding='utf-8') == 'export const ok = false;\n'
-    tickets = list((tmp_path / 'topics/dev-tickets').glob(f'*-{project.name}.yaml'))
+    tickets = list((tmp_path / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
     assert len(tickets) == 1
     ticket = read_yaml(tickets[0])
     assert ticket['files'] == ['video/src/scenes/SourceCardScene.tsx']
-    assert ticket['tests'] == ['video/src/scenes/SourceCardScene.test.tsx']
+    diagnosis = next(path for path in ticket['evidence'] if path.endswith('.yaml'))
+    assert read_yaml(tmp_path / diagnosis)['tests'] == ['video/src/scenes/SourceCardScene.test.tsx']
 
 
 def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respects_gates(tmp_path, monkeypatch):
@@ -1203,7 +1203,6 @@ def test_station12_stop_video_qa_error_yaml_resilience_and_fingerprints(tmp_path
     logs.mkdir(parents=True)
 
     # 1. 'Trạm 12 chưa đạt' stops at needs_attention after default auto-retries are exhausted
-    monkeypatch.setattr(playbook, 'DEFAULT_AUTO_RETRIES', 0)
     called = []
     monkeypatch.setattr(repair, '_ask', lambda *args: called.append(args))
     (logs / 'blocked.txt').write_text('Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét.', encoding='utf-8')
@@ -1300,14 +1299,14 @@ def test_factory_package_writes_and_clears_blocked_and_resists_yaml_errors(tmp_p
     repair.main()
 
 
-def test_repair_waiting_idle_reuses_diagnosis_and_escalates_on_stops(tmp_path, monkeypatch):
+def test_repair_reuses_diagnosis_until_dev_closes_ticket(tmp_path, monkeypatch):
     from healthvideo.workflows import doctor_questions
 
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.MEDICALLY_APPROVED)
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     blocked = logs / 'blocked.txt'
-    blocked.write_text('bước produce lỗi: timeout', encoding='utf-8')
+    blocked.write_text('bước produce lỗi: exported component missing', encoding='utf-8')
     target_src = tmp_path / 'src/healthvideo/workflows/sample.py'
     target_test = tmp_path / 'tests/workflows/test_sample.py'
     target_src.parent.mkdir(parents=True, exist_ok=True)
@@ -1344,34 +1343,46 @@ def test_repair_waiting_idle_reuses_diagnosis_and_escalates_on_stops(tmp_path, m
     assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
     assert doctor_questions.open_question(tmp_path, project.name) is None
     assert steps_called == ['repair_diagnose']
-    assert list((tmp_path / 'topics/dev-tickets').glob(f'*-{project.name}.yaml'))
+    tickets = list((tmp_path / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
+    assert len(tickets) == 1
 
     # Second call stays awaiting_dev without re-diagnosing
     active['value'] = False
     assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
     assert steps_called == ['repair_diagnose']
 
-    # When exhausted (with default auto-retries disabled) -> escalates with kind='escalation' and 3 options
-    monkeypatch.setattr(playbook, 'DEFAULT_AUTO_RETRIES', 0)
-    blocked.write_text('bước produce lỗi: timeout', encoding='utf-8')
-    rec = read_yaml(logs / repair.REPORT)
-    rec['phase'] = 'repair_failed'
-    rec['incident'] = {
-        'state': read_yaml(project / 'project.yaml')['state'],
-        'reason': repair._normalize_incident_reason('bước produce lỗi: timeout'),
-    }
-    rec['attempts'] = rec['attempts_before_incident'] + repair.MAX_REPAIRS
-    write_yaml_atomic(logs / repair.REPORT, rec)
-    assert repair.repair_once(tmp_path, project.name) == 'exhausted'
-    esc = doctor_questions.open_question(tmp_path, project.name)
-    assert esc is not None and esc['kind'] == 'escalation'
-    assert [opt['id'] for opt in esc['options']] == [
-        'retry_repair_cycle', 'reopen_or_delegate', 'pause_project',
-    ]
-
-    blocked.unlink()
-    assert repair.repair_once(tmp_path, project.name) == 'idle'
+    monkeypatch.setattr(repair, '_release', lambda *_: blocked.unlink())
+    repair.incidents.close_ticket(tmp_path, tickets[0].stem, commit='abc1234')
+    assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
+    assert repair.repair_once(tmp_path, project.name) == 'waiting_retry'
+    assert steps_called == ['repair_diagnose']
     assert doctor_questions.open_question(tmp_path, project.name) is None
+
+
+
+def test_production_ticket_can_be_closed_before_repair_worker_sees_it(tmp_path, monkeypatch):
+    from healthvideo.workflows import production_retry
+
+    state = WorkflowState.MEDICALLY_APPROVED
+    project = _make_v2_project_in_state(tmp_path / 'projects', state)
+    production_retry.record_failure(tmp_path, project, state, KeyError('fixture'))
+    logs = tmp_path / 'topics/logs' / project.name
+    blocked = logs / 'blocked.txt'
+    blocked.write_text('bước produce lỗi: KeyError', encoding='utf-8')
+    ticket = repair.incidents.open_tickets(tmp_path)[0]
+    repair.incidents.close_ticket(tmp_path, ticket['id'], commit='abc1234')
+    monkeypatch.setattr(repair, '_active', lambda *_: False)
+    released = []
+
+    def release(root, slug):
+        released.append(slug)
+        production_retry.clear_retry(root, slug)
+        blocked.unlink()
+
+    monkeypatch.setattr(repair, '_release', release)
+    assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
+    assert repair.repair_once(tmp_path, project.name) == 'waiting_retry'
+    assert released == [project.name]
 
 
 def test_delegate_post_product_review_routes_to_revise_product_and_escapes_needs_production_revision(
@@ -1580,13 +1591,16 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
         assert repair.repair_once(tmp_path, project.name) == expected
 
     repair_fault('S01', 0, 75, 'retry_requested')
-    repair_fault('S01', 10, 65, 'retry_requested')
-    repair_fault('S01', 20, 55, 'exhausted')
-    assert repair.doctor_questions.open_question(tmp_path, project.name)['kind'] == 'escalation'
+    repair_fault('S01', 10, 65, 'waiting_input')
+    board = project / 'revisions/001/storyboard/storyboard.yaml'
+    data = read_yaml(board)
+    data['scenes'][0]['evidence_highlight']['x'] = 0.2
+    write_yaml_atomic(board, data)
+    repair_fault('S01', 20, 55, 'retry_requested')
     for i in range(2, 6 - legacy_count):
         repair_fault(f'S{i:02d}', 0, 75, 'retry_requested')
-    repair_fault('S09', 0, 75, 'exhausted')
-    assert repair.doctor_questions.open_question(tmp_path, project.name)['kind'] == 'escalation'
+    repair_fault('S09', 0, 75, 'awaiting_dev')
+    assert repair.doctor_questions.open_question(tmp_path, project.name) is None
     counts = read_yaml(record)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
     assert counts['total'] == sum(counts['by_fault'].values()) == 6
     assert counts['by_fault'].get('legacy', 0) == legacy_count
@@ -1595,7 +1609,7 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
     )
 
 
-def test_escalation_fingerprint_changes_after_answered_cycle_even_without_leader_repair(tmp_path, monkeypatch):
+def test_retry_answer_does_not_create_new_question(tmp_path, monkeypatch):
     from healthvideo.workflows import doctor_questions
 
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
@@ -1638,11 +1652,10 @@ def test_escalation_fingerprint_changes_after_answered_cycle_even_without_leader
 
     assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
     q2 = doctor_questions.open_question(tmp_path, project.name)
-    assert q2 is not None and q2['id'] != q1['id']
-    assert q2['fingerprint'] != q1['fingerprint']
+    assert q2 is None
 
 
-def test_r5_diagnosis_cannot_restart_sixty_times(job, monkeypatch):
+def test_diagnosis_reused_same_key(job, monkeypatch):
     root, project, logs, _source, released, stages = job
     revision = project / 'revisions/001'
     write_yaml_atomic(revision / 'workflow/standards.yaml',
@@ -1660,7 +1673,7 @@ def test_r5_diagnosis_cannot_restart_sixty_times(job, monkeypatch):
         # Simulate recovery/reset of the old ephemeral incident counter.
         (logs / repair.REPORT).unlink(missing_ok=True)
         repair.repair_once(root, project.name)
-    assert sum(step == 'repair_diagnose' for _, step in stages) == 2
+    assert sum(step == 'repair_diagnose' for _, step in stages) == 1
     assert released == []
 
 
@@ -1676,7 +1689,7 @@ def test_product_review_plan_unlocks_scene_ranges_named_in_problem_text(monkeypa
     assert set(re.findall(r'\bS\d+\b', plan[0].brief.split(':')[0])) == {f'S{n}' for n in range(23, 51)}
 
 
-def test_doctor_retry_button_grants_one_review_round_for_a_budget_block(tmp_path, monkeypatch):
+def test_doctor_retry_button_records_release(tmp_path, monkeypatch):
     # PYH-001: the button released the hold but the next product review re-blocked at 4/4 at once.
     from types import SimpleNamespace
 
@@ -1685,12 +1698,22 @@ def test_doctor_retry_button_grants_one_review_round_for_a_budget_block(tmp_path
     (logs / 'blocked.txt').write_text(
         'duyệt sản phẩm lỗi: Review budget exhausted: product; 4/4; stop_and_present_to_doctor', encoding='utf-8')
     grants = []
+    releases = []
     monkeypatch.setattr(repair.review_budget, 'grant_extra_round', lambda *a, **k: grants.append((a, k)))
+    record_release = repair.incidents.record_release
+
+    def track_release(*args):
+        releases.append(args)
+        return record_release(*args)
+
+    monkeypatch.setattr(repair.incidents, 'record_release', track_release)
     monkeypatch.setattr(repair, '_is_repair_production_side_state', lambda _layout: False)
     monkeypatch.setattr(repair, '_release', lambda *_a: None)
-    layout = SimpleNamespace(artifact_root=tmp_path / 'rev')
+    layout = SimpleNamespace(artifact_root=tmp_path / 'rev', manifest=SimpleNamespace(
+        active_revision='001', state=WorkflowState.PRODUCTION_IN_PROGRESS))
     repair.apply_retry_repair_cycle(tmp_path, 'p', layout, wake=False)
     assert grants == []
     repair.apply_retry_repair_cycle(tmp_path, 'p', layout, wake=False, grant_id='doctor:dq-1')
+    assert [args[-1] for args in releases] == ['doctor_decision']
     assert grants == [((layout.artifact_root, 'product'),
                        {'source': 'doctor', 'issue_key': 'doctor:product', 'grant_id': 'doctor:dq-1'})]
