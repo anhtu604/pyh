@@ -397,6 +397,124 @@ describe('TakeawayCard', () => {
       ),
     ).toThrow(/1\.\.8 words/);
   });
+
+  it.each([
+    ['16:9', LAYOUTS.youtube_long],
+    ['9:16', LAYOUTS.vertical_clip],
+  ] as const)(
+    'renders scene mascot (even outside shot.asset_paths) and stageVisual at frame 0 with readable opacity in %s',
+    (label, layout) => {
+      const hookShot = makeShot({
+        id: 'SH-S01-HOOK',
+        component: 'TakeawayCard',
+        asset_paths: [],
+        start_frame: 0,
+        end_frame: 180,
+      });
+      const cautionMascot = {
+        assetPath: 'assets/brand/caution.png',
+        pose: 'caution' as const,
+        side: 'right' as const,
+      };
+      const stageVisual = {
+        assetPath: 'assets/illustrations/dining-table-rice.png',
+        alt: 'Bữa cơm tối',
+      };
+      const geom = computeTakeawayGeometry(
+        layout,
+        'Nuốt cơm khi hóc xương có an toàn?',
+        true,
+        null,
+        'right',
+        true,
+      );
+      const html = renderWithLayout(
+        <TakeawayCard
+          shot={hookShot}
+          layout={layout}
+          assets={[]}
+          text="Nuốt cơm khi hóc xương có an toàn?"
+          claimIds={['C01']}
+          tag="Câu hỏi"
+          mascot={cautionMascot}
+          stageVisual={stageVisual}
+          frame={0}
+        />,
+        layout,
+      );
+
+      expect(geom.stageVisualBox).not.toBeNull();
+      expect(geom.mascotBox).not.toBeNull();
+      expect(geom.placement).toBe('bottom');
+      expect(html).toContain('data-takeaway-stage-visual="true"');
+      expect(html).toContain('static://assets/illustrations/dining-table-rice.png');
+      expect(html).toContain('data-takeaway-mascot="true"');
+      expect(html).toContain('static://assets/brand/caution.png');
+
+      const opacities = [...html.matchAll(/opacity:([0-9.]+)/g)].map((m) => Number(m[1]));
+      expect(opacities.length).toBeGreaterThanOrEqual(3);
+      for (const op of opacities) {
+        expect(op).toBeGreaterThanOrEqual(0.9);
+      }
+
+      if (label === '9:16') {
+        assertClearsPortraitCaptions(geom.cardBox, layout);
+        assertClearsPortraitCaptions(geom.stageVisualBox!, layout);
+        assertClearsPortraitCaptions(geom.mascotBox!, layout);
+      }
+    },
+  );
+
+  it('rejects path-traversal or blank mascot/stageVisual paths and centers standalone hook cards', () => {
+    const standaloneShot = makeShot({
+      id: 'SH-STANDALONE',
+      component: 'TakeawayCard',
+      asset_paths: [],
+      start_frame: 0,
+      end_frame: 180,
+    });
+    const html = renderWithLayout(
+      <TakeawayCard
+        shot={standaloneShot}
+        layout={LAYOUTS.youtube_long}
+        assets={[]}
+        text="Nuốt cơm có đẩy được xương cá?"
+        claimIds={['C01']}
+        tag="Câu hỏi"
+        mascot={{assetPath: '../secret.png', pose: 'caution'}}
+        stageVisual={{assetPath: '   '}}
+        frame={0}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(html).not.toContain('data-takeaway-mascot="true"');
+    expect(html).not.toContain('data-takeaway-stage-visual="true"');
+    expect(html).toContain('data-placement="top"');
+
+    const landscapeGeom = computeTakeawayGeometry(
+      LAYOUTS.youtube_long,
+      'Nuốt cơm có đẩy được xương cá?',
+      false,
+      null,
+      'right',
+      false,
+    );
+    expect(landscapeGeom.cardBox.top).toBeLessThan(LAYOUTS.youtube_long.frame.height * 0.5);
+    expect(landscapeGeom.cardBox.top).toBeGreaterThan(200);
+
+    const portraitGeom = computeTakeawayGeometry(
+      LAYOUTS.vertical_clip,
+      'Nuốt cơm có đẩy được xương cá?',
+      true,
+      null,
+      'right',
+      false,
+    );
+    assertClearsPortraitCaptions(portraitGeom.cardBox, LAYOUTS.vertical_clip);
+    if (portraitGeom.mascotBox) {
+      assertClearsPortraitCaptions(portraitGeom.mascotBox, LAYOUTS.vertical_clip);
+    }
+  });
 });
 
 describe('VnLabSheet', () => {
@@ -816,6 +934,85 @@ describe('StoryShot', () => {
         assertClearsPortraitCaptions(geom.mascotBox!, layout);
         assertClearsPortraitCaptions(geom.creditBox!.box, layout);
       }
+    },
+  );
+
+  it.each([
+    ['16:9', LAYOUTS.youtube_long],
+    ['9:16', LAYOUTS.vertical_clip],
+  ] as const)(
+    'renders declared sceneVisual with push-in/pan motion and optional mascot badge when shot.asset_paths is empty in %s',
+    (label, layout) => {
+      const storyShot = makeShot({
+        id: 'SH-STORY-VISUAL',
+        kind: 'story',
+        tier: null,
+        component: 'StoryShot',
+        asset_paths: [],
+        actions: [],
+        text_windows: [],
+      });
+      const sceneVisual = {assetPath: 'assets/illustrations/dining-table-rice.png'};
+      const mascot = {assetPath: 'assets/brand/caution.png', pose: 'caution' as const};
+      const earlyGeom = computeStoryShotGeometry({
+        shot: storyShot,
+        layout,
+        assets: [],
+        sceneVisual,
+        mascot,
+        frame: 10,
+      });
+      const lateGeom = computeStoryShotGeometry({
+        shot: storyShot,
+        layout,
+        assets: [],
+        sceneVisual,
+        mascot,
+        frame: 200,
+      });
+      const html = renderWithLayout(
+        <StoryShot
+          shot={storyShot}
+          layout={layout}
+          assets={[]}
+          sceneVisual={sceneVisual}
+          mascot={mascot}
+          frame={30}
+        />,
+        layout,
+      );
+
+      expect(earlyGeom.mode).toBe('asset');
+      expect(earlyGeom.isSceneVisual).toBe(true);
+      expect(earlyGeom.mascotBox).not.toBeNull();
+      expect(lateGeom.motion.scale).toBeGreaterThan(earlyGeom.motion.scale);
+      expect(lateGeom.motion.tx).not.toBe(earlyGeom.motion.tx);
+      expect(html).toContain('data-story-mode="asset"');
+      expect(html).toContain('data-story-scene-visual="true"');
+      expect(html).toContain('static://assets/illustrations/dining-table-rice.png');
+      expect(html).toContain('data-story-mascot="true"');
+      expect(html).toContain('data-story-mascot-badge="true"');
+      expect(html).toContain('static://assets/brand/caution.png');
+
+      if (label === '9:16') {
+        assertClearsPortraitCaptions(earlyGeom.stageBox, layout);
+        assertClearsPortraitCaptions(earlyGeom.mascotBox!, layout);
+      }
+
+      // Invalid traversal/blank sceneVisual must still fail closed when no asset/mascot exists.
+      expect(() =>
+        renderWithLayout(
+          <StoryShot
+            shot={storyShot}
+            layout={layout}
+            assets={[]}
+            sceneVisual={{assetPath: '../escape.png'}}
+            mascot={null}
+            frame={15}
+          />,
+          layout,
+        ),
+      ).toThrow(/SH-STORY-VISUAL.*licensed asset or a scene mascot/i);
     },
   );
 });

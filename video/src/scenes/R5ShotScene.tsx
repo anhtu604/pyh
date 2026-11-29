@@ -21,8 +21,14 @@ import {
   StoryShot,
   type StoryShotBrandAsset,
   type StoryShotMascot,
+  type StoryShotSceneVisual,
 } from '../components/r5/StoryShot';
-import {TakeawayCard, type TakeawayMascotConfig} from '../components/r5/TakeawayCard';
+import {
+  isValidRelativeAssetPath,
+  TakeawayCard,
+  type TakeawayMascotConfig,
+  type TakeawayStageVisual,
+} from '../components/r5/TakeawayCard';
 import {VnLabSheet, type VnLabRow} from '../components/r5/VnLabSheet';
 import {ZoomChain, type ZoomAnchor, type ZoomLandmark} from '../components/r5/ZoomChain';
 import {useLayout, type FrameLayout} from '../layout';
@@ -101,15 +107,23 @@ const extractTiers = (
   allShots: readonly ResolvedR5Shot[],
 ): ScaleTier[] => extractShotTiers(shot, allShots);
 
-const resolveMascotForShot = (
+const isStageVisualRole = (role: string): boolean =>
+  role === 'whiteboard' || role === 'illustration';
+
+const resolveSceneStageVisual = (
   scene: Scene,
-  shot: ResolvedR5Shot,
-  assets: readonly R5RevisionAsset[],
-): TakeawayMascotConfig | null => {
-  const mascotAsset = (scene.visual_assets ?? []).find((a) => a.role === 'mascot');
+): (TakeawayStageVisual & StoryShotSceneVisual) | null => {
+  const visualAsset = (scene.visual_assets ?? []).find(
+    (a) => isStageVisualRole(a.role) && isValidRelativeAssetPath(a.path),
+  );
+  return visualAsset ? {assetPath: visualAsset.path} : null;
+};
+
+const resolveMascotForShot = (scene: Scene): TakeawayMascotConfig | null => {
+  const mascotAsset = (scene.visual_assets ?? []).find(
+    (a) => a.role === 'mascot' && isValidRelativeAssetPath(a.path),
+  );
   if (!mascotAsset) return null;
-  const allowed = new Set([...shot.asset_paths, ...assets.map((a) => a.path)]);
-  if (!allowed.has(mascotAsset.path)) return null;
   return {
     assetPath: mascotAsset.path,
     pose: mascotAsset.pose ?? 'explain',
@@ -228,7 +242,13 @@ const renderTakeawayCard: R5ShotRenderer = ({scene, shot, allShots, layout, asse
   );
   const active =
     candidates.find((w) => frame >= w.start_frame && frame < w.end_frame) ?? candidates[0];
-  const mascot = resolveMascotForShot(scene, shot, assets);
+  const mascot = resolveMascotForShot(scene);
+  const candidateStageVisual = resolveSceneStageVisual(scene);
+  const stageVisual =
+    candidateStageVisual &&
+    (shot.asset_paths.length === 0 || shot.asset_paths.includes(candidateStageVisual.assetPath))
+      ? candidateStageVisual
+      : null;
 
   return (
     <TakeawayCard
@@ -239,6 +259,7 @@ const renderTakeawayCard: R5ShotRenderer = ({scene, shot, allShots, layout, asse
       claimIds={active.claim_ids}
       tag={active.kind === 'question' ? 'Câu hỏi' : 'Chốt'}
       mascot={mascot}
+      stageVisual={stageVisual}
       frame={frame}
     />
   );
@@ -335,12 +356,29 @@ const renderLiverLeakSignature: R5ShotRenderer = ({
 };
 
 const renderStoryShot: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
-  assertShotValid(scene, shot, allShots, assets);
-  const mascotAsset = (scene.visual_assets ?? []).find((a) => a.role === 'mascot');
+  const sceneVisual = shot.asset_paths.length === 0 ? resolveSceneStageVisual(scene) : null;
+  const issues = checkShot(shot, {
+    sceneId: scene.id,
+    allShots,
+    r5Assets: assets,
+    sceneVisualAssets: scene.visual_assets,
+    textWindows: shot.text_windows,
+  }).filter(
+    (issue) =>
+      !(issue.code === 'component.StoryShot.missing_asset_or_mascot' && sceneVisual !== null),
+  );
+  if (issues.length > 0) {
+    failShot(scene.id, shot.id, issues[0].message);
+  }
+  const mascotAsset = (scene.visual_assets ?? []).find(
+    (a) => a.role === 'mascot' && isValidRelativeAssetPath(a.path),
+  );
   const mascot: StoryShotMascot | null = mascotAsset
     ? {assetPath: mascotAsset.path, pose: mascotAsset.pose ?? 'explain'}
     : null;
-  const brandVisual = (scene.visual_assets ?? []).find((a) => a.role === 'brand');
+  const brandVisual = (scene.visual_assets ?? []).find(
+    (a) => a.role === 'brand' && isValidRelativeAssetPath(a.path),
+  );
   const brandAsset: StoryShotBrandAsset | null = brandVisual
     ? {assetPath: brandVisual.path}
     : null;
@@ -349,6 +387,7 @@ const renderStoryShot: R5ShotRenderer = ({scene, shot, allShots, layout, assets,
       shot={shot}
       layout={layout}
       assets={assets}
+      sceneVisual={sceneVisual}
       mascot={mascot}
       brandAsset={brandAsset}
       frame={frame}
