@@ -13,7 +13,10 @@ def test_motion_qa_never_changes_status_and_promotes_evidence(tmp_path, monkeypa
     run.mkdir()
     (run / "video.mp4").write_bytes(b"synthetic")
     produce._write_json_atomic(run / "video-qa.json", {"status": "render_complete"})
-    produce._write_json_atomic(run / "scene-timing.json", {"scenes": []})
+    produce._write_json_atomic(run / "scene-timing.json", {
+        "fps": 30,
+        "scenes": [{"scene_id": "S01", "start_frame": 0, "duration_frames": 210}],
+    })
     report = {"passed": False, "max_static_s": 7, "scenes_with_violation": ["S01"],
               "video_sha256": sha256_file(run / "video.mp4"), "static_runs": [
                   {"scene_ids": ["S01"], "start_s": 0, "end_s": 7, "duration_s": 7}]}
@@ -24,7 +27,7 @@ def test_motion_qa_never_changes_status_and_promotes_evidence(tmp_path, monkeypa
         return report
 
     monkeypatch.setattr(motion_report, "measure_video", measure)
-    produce._record_motion_qa(run, {})
+    produce._record_motion_qa(run, {"S01": "whiteboard"})
     qa = json.loads((run / "video-qa.json").read_text())
     assert qa["status"] == "render_complete"
     if failed:
