@@ -1943,7 +1943,11 @@ def _record_motion_qa(run_dir: Path, visuals: Mapping[str, str]) -> None:
 
     try:
         timing = json.loads((run_dir / "scene-timing.json").read_text(encoding="utf-8"))
-        report = measure_video(run_dir / OUTPUT_NAME, timing, visuals)
+        # The shared timing includes clip-only hooks/outros; visuals identifies the measured cut.
+        cut_scenes = [row for row in timing["scenes"] if row["scene_id"] in visuals]
+        if not cut_scenes or visuals.keys() - {row["scene_id"] for row in cut_scenes}:
+            raise ValueError("Scene timing does not cover the measured cut")
+        report = measure_video(run_dir / OUTPUT_NAME, {**timing, "scenes": cut_scenes}, visuals)
         _write_json_atomic(run_dir / "motion-report.json", report)
         summary = {"passed": report["passed"], "max_static_s": report["max_static_s"],
                    "violation_count": len(report["scenes_with_violation"])}

@@ -1347,6 +1347,41 @@ def _failure_incident_from_result(
     )
 
 
+def _capture_stat_ns(path: Path) -> tuple[int, int] | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (st.st_atime_ns, st.st_mtime_ns)
+
+
+def _restore_file_if_changed(
+    path: Path,
+    raw: bytes,
+    orig_times: tuple[int, int] | None,
+) -> None:
+    needs_write = True
+    if path.is_file():
+        try:
+            if path.read_bytes() == raw:
+                needs_write = False
+        except OSError:
+            needs_write = True
+    if needs_write:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+    if orig_times is not None:
+        try:
+            st = path.stat()
+        except OSError:
+            st = None
+        if needs_write or st is None or st.st_mtime_ns != orig_times[1]:
+            try:
+                os.utime(path, ns=orig_times)
+            except OSError:
+                pass
+
+
 def _run_agent_invocation(
     root: Path,
     deps: RunDeps,
@@ -1570,14 +1605,37 @@ def _run_agent_invocation(
             scoped_medical = step == 'revise_medical' and (project_dir / 'project.yaml').is_file()
             repair_root = (resolve_project_layout(project_dir).artifact_root
                            if scoped_script or scoped_product or scoped_medical or scoped_storyboard else project_dir)
+            if scoped_product:
+                claim_stack.enter_context(product_review.product_state_checkpoint(repair_root))
             # Keep a full textual checkpoint so an invalid agent save/state transition is reversible.
-            checkpoint = ({p: p.read_bytes() for p in repair_root.rglob('*.yaml')}
-                          | {project_dir / 'project.yaml': (project_dir / 'project.yaml').read_bytes()}
-                          if scoped_script or scoped_product or scoped_medical or scoped_storyboard else {})
-            checkpoint = {p: raw for p, raw in checkpoint.items() if not part_artifact(p)}
+            checkpoint = {}
+            checkpoint_times: dict[Path, tuple[int, int]] = {}
+            if scoped_script or scoped_product or scoped_medical or scoped_storyboard:
+                checkpoint_paths = [
+                    p for p in repair_root.rglob('*.yaml')
+                    if p.is_file() and not part_artifact(p)
+                ]
+                manifest_file = project_dir / 'project.yaml'
+                if manifest_file not in checkpoint_paths:
+                    checkpoint_paths.append(manifest_file)
+                for p in checkpoint_paths:
+                    st = _capture_stat_ns(p)
+                    checkpoint[p] = p.read_bytes()
+                    if st is not None:
+                        checkpoint_times[p] = st
             storyboard_before = (read_yaml(repair_root / 'reviews/storyboard-rework.yaml')
                                  if scoped_storyboard else None)
             product_before = product_review.repair_files(project_dir) if scoped_product else {}
+            product_before_times: dict[str, tuple[int, int]] = {}
+            if scoped_product:
+                repo = project_dir.parent.parent
+                for relative in product_before:
+                    target = repo / relative
+                    st = checkpoint_times.get(target)
+                    if st is None:
+                        st = _capture_stat_ns(target)
+                    if st is not None:
+                        product_before_times[relative] = st
             protected_dirs = (('script', 'storyboard', 'assets', 'evidence', 'explainer', 'posts', 'reviews')
                               if scoped_script or scoped_product or scoped_medical or scoped_storyboard else ())
             protected_before = {p for name in protected_dirs for p in (repair_root / name).rglob('*.yaml')}
@@ -1587,6 +1645,7 @@ def _run_agent_invocation(
             protected_before -= sibling_files
             for sibling in sibling_files:
                 checkpoint.pop(sibling, None)
+                checkpoint_times.pop(sibling, None)
 
             changes_dir = repair_root / 'reviews/changes'
 
@@ -1598,15 +1657,15 @@ def _run_agent_invocation(
                 for path, raw in checkpoint.items():
                     if path.is_relative_to(changes_dir):
                         continue
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(raw)
+                    _restore_file_if_changed(path, raw, checkpoint_times.get(path))
                 if scoped_product:
                     repo = project_dir.parent.parent
                     for relative in product_review.repair_files(project_dir).keys() - product_before.keys():
                         (repo / relative).unlink(missing_ok=True)
                     for relative, raw in product_before.items():
-                        (repo / relative).parent.mkdir(parents=True, exist_ok=True)
-                        (repo / relative).write_bytes(raw)
+                        _restore_file_if_changed(
+                            repo / relative, raw, product_before_times.get(relative)
+                        )
             slots = deps.company.chain(
                 role.id, rework=scoped_script or scoped_medical or scoped_product or scoped_storyboard)
             # Retry status is already scoped by the input fingerprint (including revision).

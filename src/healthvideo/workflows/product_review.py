@@ -7,7 +7,10 @@ Only a passing current review allows submission to the doctor.
 
 import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+import threading
+import time
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
@@ -44,6 +47,7 @@ from healthvideo.storage.files import (
     write_yaml_atomic,
 )
 from healthvideo.storage.project_layout import resolve_project_layout
+from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.tts import pronunciation as pronunciation_module
 from healthvideo.tts.pronunciation import load_pronunciation_lexicon, pronunciation_hash
 from healthvideo.visuals.anatomy_library import LIBRARY_PATH, load_library
@@ -61,6 +65,7 @@ from healthvideo.workflows.voice_prep import VoicePrepSheet, load_voice_prep_lex
 
 PENDING = 'reviews/product/pending.yaml'
 REBUILD_MARKER = 'reviews/product/rebuild-requested.yaml'
+PRODUCT_STATE_LOCK = 'reviews/product-state'
 REREVIEW_FILE = 'reviews/product/rereview.yaml'
 APPLIED_ANSWERS_FILE = 'reviews/product/applied-doctor-answers.yaml'
 REPORT = 'reviews/product-review.yaml'
@@ -523,6 +528,82 @@ def classify_doctor_answer(answered: Mapping[str, Any]) -> Literal['rebuild', 'a
     return 'other'
 
 
+_PRODUCT_STATE_LOCKS_GUARD = threading.Lock()
+_PRODUCT_STATE_LOCKS: dict[Path, threading.Lock] = {}
+_PRODUCT_STATE_WRITER_LOCAL = threading.local()
+
+
+def _product_state_lock_target(project_or_rev: Path) -> Path:
+    rev = _root(project_or_rev) if (project_or_rev / 'project.yaml').is_file() else project_or_rev
+    return (rev / PRODUCT_STATE_LOCK).resolve()
+
+
+def _product_state_thread_lock(target: Path) -> threading.Lock:
+    with _PRODUCT_STATE_LOCKS_GUARD:
+        lock = _PRODUCT_STATE_LOCKS.get(target)
+        if lock is None:
+            lock = threading.Lock()
+            _PRODUCT_STATE_LOCKS[target] = lock
+        return lock
+
+
+def _writer_held_set() -> set[Path]:
+    held: set[Path] | None = getattr(_PRODUCT_STATE_WRITER_LOCAL, 'held', None)
+    if held is None:
+        held = set()
+        _PRODUCT_STATE_WRITER_LOCAL.held = held
+    return held
+
+
+@contextmanager
+def product_state_checkpoint(project_or_rev: Path, *, timeout: float = 5.0) -> Iterator[None]:
+    """Hold the independent product-state lock across a revise_product checkpoint."""
+    target = _product_state_lock_target(project_or_rev)
+    thread_lock = _product_state_thread_lock(target)
+    deadline = time.monotonic() + max(0.0, timeout)
+    acquired = (
+        thread_lock.acquire(blocking=False)
+        if timeout <= 0
+        else thread_lock.acquire(timeout=timeout)
+    )
+    if not acquired:
+        raise TimeoutError('Timed out waiting for product-state checkpoint lock')
+    try:
+        remaining = max(0.0, deadline - time.monotonic())
+        with revision_lock(target, timeout=remaining):
+            yield
+    finally:
+        thread_lock.release()
+
+
+@contextmanager
+def _try_product_state_writer(rev: Path) -> Iterator[bool]:
+    """Try acquiring the product-state lock with timeout=0 for cooperating writers."""
+    target = (rev / PRODUCT_STATE_LOCK).resolve()
+    held = _writer_held_set()
+    if target in held:
+        yield True
+        return
+    thread_lock = _product_state_thread_lock(target)
+    if not thread_lock.acquire(blocking=False):
+        yield False
+        return
+    try:
+        with ExitStack() as stack:
+            try:
+                stack.enter_context(revision_lock(target, timeout=0))
+            except TimeoutError:
+                yield False
+                return
+            held.add(target)
+            try:
+                yield True
+            finally:
+                held.discard(target)
+    finally:
+        thread_lock.release()
+
+
 def reset_cycle_for_rebuild(
     project: Path,
     *,
@@ -531,30 +612,33 @@ def reset_cycle_for_rebuild(
 ) -> None:
     """Clear stale pending hold, advance log cycle, and mark rebuild required before produce."""
     rev = _root(project)
-    if question_id:
-        _mark_answer_applied(rev, question_id)
-    manifest_path = rev / RENDER_MANIFEST
-    before_sha = sha256_file(manifest_path) if manifest_path.is_file() else ''
-    write_yaml_atomic(
-        rev / REBUILD_MARKER,
-        {
-            'version': 1,
-            'before_render_sha256': before_sha,
-            'question_id': question_id or None,
-            'reason': str(reason or '').strip(),
-            'requested_at': datetime.now(UTC).isoformat(timespec='seconds'),
-        },
-    )
-    log_path = rev / LOG
-    if log_path.is_file():
-        log = _log(rev)
-        if log['submitted'] < len(log['rounds']):
-            if not review_budget.enabled(rev):
-                for old_round in log['rounds']:
-                    old_round.pop('snapshot', None)
-            log['submitted'] = len(log['rounds'])
-            write_yaml_atomic(log_path, {'version': 1, **log})
-    (rev / PENDING).unlink(missing_ok=True)
+    with _try_product_state_writer(rev) as acquired:
+        if not acquired:
+            return
+        if question_id:
+            _mark_answer_applied(rev, question_id)
+        manifest_path = rev / RENDER_MANIFEST
+        before_sha = sha256_file(manifest_path) if manifest_path.is_file() else ''
+        write_yaml_atomic(
+            rev / REBUILD_MARKER,
+            {
+                'version': 1,
+                'before_render_sha256': before_sha,
+                'question_id': question_id or None,
+                'reason': str(reason or '').strip(),
+                'requested_at': datetime.now(UTC).isoformat(timespec='seconds'),
+            },
+        )
+        log_path = rev / LOG
+        if log_path.is_file():
+            log = _log(rev)
+            if log['submitted'] < len(log['rounds']):
+                if not review_budget.enabled(rev):
+                    for old_round in log['rounds']:
+                        old_round.pop('snapshot', None)
+                log['submitted'] = len(log['rounds'])
+                write_yaml_atomic(log_path, {'version': 1, **log})
+        (rev / PENDING).unlink(missing_ok=True)
 
 
 def apply_doctor_answer(project: Path, answered: Mapping[str, Any]) -> str:
@@ -564,12 +648,15 @@ def apply_doctor_answer(project: Path, answered: Mapping[str, Any]) -> str:
     rev = _root(project)
     qid = str(answered.get('id') or '').strip()
     action = classify_doctor_answer(answered)
-    if action == 'rebuild':
-        ans = answered.get('answer') or {}
-        reason = str(ans.get('text') or ans.get('option_label') or ans.get('option_id') or '').strip()
-        reset_cycle_for_rebuild(project, question_id=qid or None, reason=reason)
-    elif qid:
-        _mark_answer_applied(rev, qid)
+    with _try_product_state_writer(rev) as acquired:
+        if not acquired:
+            return action
+        if action == 'rebuild':
+            ans = answered.get('answer') or {}
+            reason = str(ans.get('text') or ans.get('option_label') or ans.get('option_id') or '').strip()
+            reset_cycle_for_rebuild(project, question_id=qid or None, reason=reason)
+        elif qid:
+            _mark_answer_applied(rev, qid)
     return action
 
 
@@ -629,52 +716,55 @@ def reconcile_doctor_question(root: Path, project: Path) -> None:
 
     if is_external(rev):
         return  # External revisions never consume internal rewrite/rebuild answers.
-    slug = project.name
-    open_q = doctor_questions.open_question(root, slug)
-    render_dt = _render_mtime_utc(rev)
-    stale = render_is_stale(project)
+    with _try_product_state_writer(rev) as acquired:
+        if not acquired:
+            return
+        slug = project.name
+        open_q = doctor_questions.open_question(root, slug)
+        render_dt = _render_mtime_utc(rev)
+        stale = render_is_stale(project)
 
-    if (
-        open_q is not None
-        and str(open_q.get('station') or '') == '12'
-        and str(open_q.get('kind') or '') == 'stuck_issue'
-    ):
-        approved_at = _medical_approval_time(rev)
-        created_at = _parse_utc_dt(open_q.get('created_at'))
-        approval_newer = (
-            approved_at is not None and created_at is not None and approved_at > created_at
-        )
-        matched_hist = doctor_questions.has_matching_answered_history(
-            root, slug, open_q, min_answered_at=render_dt,
-        )
-        if approval_newer or stale or matched_hist is not None:
-            reason = (
-                'medical_approval_newer' if approval_newer
-                else 'stale_render' if stale
-                else 'already_answered_in_history'
+        if (
+            open_q is not None
+            and str(open_q.get('station') or '') == '12'
+            and str(open_q.get('kind') or '') == 'stuck_issue'
+        ):
+            approved_at = _medical_approval_time(rev)
+            created_at = _parse_utc_dt(open_q.get('created_at'))
+            approval_newer = (
+                approved_at is not None and created_at is not None and approved_at > created_at
             )
-            doctor_questions.supersede(root, slug, reason=reason)
-            if approval_newer or stale:
-                reset_cycle_for_rebuild(project, reason=reason)
-            open_q = None
+            matched_hist = doctor_questions.has_matching_answered_history(
+                root, slug, open_q, min_answered_at=render_dt,
+            )
+            if approval_newer or stale or matched_hist is not None:
+                reason = (
+                    'medical_approval_newer' if approval_newer
+                    else 'stale_render' if stale
+                    else 'already_answered_in_history'
+                )
+                doctor_questions.supersede(root, slug, reason=reason)
+                if approval_newer or stale:
+                    reset_cycle_for_rebuild(project, reason=reason)
+                open_q = None
 
-    if open_q is None:
-        applied = _applied_answers_set(rev)
-        for entry in reversed(doctor_questions.history(root, slug)):
-            if (
-                entry.get('status') == 'answered'
-                and str(entry.get('station') or '') == '12'
-                and str(entry.get('kind') or '') == 'stuck_issue'
-            ):
-                qid = str(entry.get('id') or '').strip()
-                ans = entry.get('answer')
-                ans_at = _parse_utc_dt(ans.get('at')) if isinstance(ans, Mapping) else None
-                if qid and qid not in applied and (render_dt is None or ans_at is None or ans_at >= render_dt):
-                    apply_doctor_answer(project, entry)
-                break
+        if open_q is None:
+            applied = _applied_answers_set(rev)
+            for entry in reversed(doctor_questions.history(root, slug)):
+                if (
+                    entry.get('status') == 'answered'
+                    and str(entry.get('station') or '') == '12'
+                    and str(entry.get('kind') or '') == 'stuck_issue'
+                ):
+                    qid = str(entry.get('id') or '').strip()
+                    ans = entry.get('answer')
+                    ans_at = _parse_utc_dt(ans.get('at')) if isinstance(ans, Mapping) else None
+                    if qid and qid not in applied and (render_dt is None or ans_at is None or ans_at >= render_dt):
+                        apply_doctor_answer(project, entry)
+                    break
 
-    if (rev / PENDING).is_file() and render_is_stale(project):
-        reset_cycle_for_rebuild(project, reason='stale_render')
+        if (rev / PENDING).is_file() and render_is_stale(project):
+            reset_cycle_for_rebuild(project, reason='stale_render')
 
 
 def next_product_action(

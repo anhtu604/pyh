@@ -1511,3 +1511,29 @@ def test_realtime_r5_failure_routes_deterministic_data_with_scene_and_shot(
     decision = decide(tmp_path / "topics-root", project.name, inc, role="editor")
     assert decision.action == "route_to_owner"
     assert decision.owner_role == "storyboard_director"
+
+
+def test_motion_qa_excludes_clip_only_scenes_from_long_cut(tmp_path, monkeypatch):
+    import json
+
+    from healthvideo.render import motion_report
+    from healthvideo.workflows.produce import _record_motion_qa
+
+    main_scene = {"scene_id": "S01", "start_frame": 0, "duration_frames": 240}
+    clip_scene = {"scene_id": "S44", "start_frame": 0, "duration_frames": 96}
+    (tmp_path / "scene-timing.json").write_text(
+        json.dumps({"fps": 30, "scenes": [main_scene, clip_scene]}), encoding="utf8"
+    )
+    qa = tmp_path / "video-qa.json"
+    qa.write_text("{}", encoding="utf8")
+
+    def measure(_video, timing, visuals):
+        assert timing == {"fps": 30, "scenes": [main_scene]}
+        return motion_report.build_motion_report([0.0], timing, visuals, video_sha256="fixture")
+
+    monkeypatch.setattr(motion_report, "measure_video", measure)
+    _record_motion_qa(tmp_path, {"S01": "whiteboard"})
+    assert json.loads(qa.read_text(encoding="utf8"))["motion"] == {
+        "passed": True, "max_static_s": 0.5, "violation_count": 0,
+    }
+    assert (tmp_path / "motion-report.json").is_file()

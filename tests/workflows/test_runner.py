@@ -1,6 +1,8 @@
 """Tests for workflow state to factory step mapping."""
 
+import os
 import typing
+from pathlib import Path
 
 import pytest
 
@@ -1297,3 +1299,425 @@ def test_execute_produce_resume_and_code_defect_paths_preserve_incident_key(tmp_
     assert production_retry.retry_status(tmp_path, project, state)['allowed'] is True
     runner._run_topic(tmp_path, deps, entry, runner.RunReport(), once=True)
     assert produce_calls == 2
+
+
+def _setup_station12_revise_project(tmp_path: Path):
+    """Create a medically approved production project held at Station 12 with a fixable S02 round."""
+    import json
+    import time
+    from datetime import UTC, date, datetime
+
+    from healthvideo.domain.gate_review import GateKind
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.storage.queue import add_to_queue
+    from healthvideo.workflows import product_review as pr
+    from healthvideo.workflows.gate_review import approve_gate
+    from tests.helpers import create_v2_project_fixture, write_critic_review_fixture
+
+    add_to_queue(
+        tmp_path,
+        QueueEntry(slug='muoi-va-huyet-ap-v2', title='Fixture', question='Q?', added=date(2026, 11, 20)),
+    )
+    project = create_v2_project_fixture(
+        tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW
+    )
+    rev = project / 'revisions/001'
+    write_critic_review_fixture(project)
+    approve_gate(
+        project, GateKind.MEDICAL, reviewer='BS An', now=datetime(2026, 11, 20, tzinfo=UTC)
+    )
+
+    video_src = tmp_path / 'video/src/scenes/OutroScene.tsx'
+    video_src.parent.mkdir(parents=True, exist_ok=True)
+    video_src.write_text('export const OutroScene = () => null;\n', encoding='utf-8')
+
+    (rev / 'renders').mkdir(parents=True, exist_ok=True)
+    pron_sha = pr.current_pronunciation_sha256(rev) or 'pron-sha'
+    (rev / pr.RENDER_MANIFEST).write_text(
+        json.dumps({'version': 1, 'input_hash': '1' * 64, 'pronunciation_sha256': pron_sha}),
+        encoding='utf-8',
+    )
+    (rev / 'renders/video.mp4').write_bytes(b'rendered-mp4-v1')
+    pr.hold(rev, '1' * 64)
+
+    write_yaml_atomic(
+        rev / pr.REPORT,
+        {
+            'scores': {**dict.fromkeys(pr.CRITERIA, 8), 'nhip_dung': 5},
+            'summary': 'S02 cần chỉnh nhịp.',
+            'issues': [{
+                'at': 'S02',
+                'criterion': 'nhip_dung',
+                'problem': 'Nhịp chậm.',
+                'fix': 'Chỉnh motion S02.',
+                'fixable': True,
+            }],
+        },
+    )
+    pr.record_review(project, pr.render_hash(project))
+
+    # Set source timestamps older than the render so render_is_stale is cleanly False.
+    t_source_ns = time.time_ns() - 600_000_000_000
+    t_render_ns = time.time_ns() - 60_000_000_000
+    for p in [*rev.rglob('*.yaml'), project / 'project.yaml', video_src]:
+        if p.is_file():
+            os.utime(p, ns=(t_source_ns, t_source_ns))
+    for p in (rev / 'renders/video.mp4', rev / pr.RENDER_MANIFEST):
+        os.utime(p, ns=(t_render_ns, t_render_ns))
+
+    assert read_yaml(rev / pr.PENDING)['input_hash'] == '1' * 64
+    assert pr.render_is_stale(project) is False
+    assert pr.pending(project) is True
+    return project, rev, video_src
+
+
+def test_restore_repair_preserves_untouched_files_and_original_timestamps_avoiding_false_stale_rebuild(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Ticket 02d54af76dcb: rejected edits restore original mtimes and never rewrite untouched files."""
+    from healthvideo.agents import AgentResult
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import product_review as pr
+    from healthvideo.workflows import runner
+
+    project, rev, video_src = _setup_station12_revise_project(tmp_path)
+    sb_path = rev / 'storyboard/storyboard.yaml'
+    script_path = rev / 'script/script.yaml'
+    assets_path = rev / 'assets/asset-manifest.yaml'
+    pending_path = rev / pr.PENDING
+
+    orig_sb_bytes = sb_path.read_bytes()
+    orig_sb_mtime_ns = sb_path.stat().st_mtime_ns
+    orig_script_mtime_ns = script_path.stat().st_mtime_ns
+    orig_assets_mtime_ns = assets_path.stat().st_mtime_ns
+    orig_video_src_mtime_ns = video_src.stat().st_mtime_ns
+    orig_pending_mtime_ns = pending_path.stat().st_mtime_ns
+
+    written_during_restore: list[Path] = []
+    real_write_bytes = Path.write_bytes
+    in_agent = {'active': False}
+
+    def tracked_write_bytes(self: Path, data: bytes) -> int:
+        if not in_agent['active']:
+            written_during_restore.append(self.resolve())
+        return real_write_bytes(self, data)
+
+    monkeypatch.setattr(Path, 'write_bytes', tracked_write_bytes)
+
+    calls = 0
+
+    def bad_editor(agents, prompt, *, cwd, log_dir, step, **_):
+        nonlocal calls
+        del cwd, prompt
+        assert step == 'revise_product'
+        calls += 1
+        log_dir.mkdir(parents=True, exist_ok=True)
+        in_agent['active'] = True
+        try:
+            # Edit locked S01 narration inside storyboard (rejected by check_repair),
+            # leaving script.yaml, asset-manifest.yaml, and OutroScene.tsx untouched.
+            sb = read_yaml(sb_path)
+            sb['scenes'][0]['narration'] = f'Invalid locked edit attempt {calls}'
+            write_yaml_atomic(sb_path, sb)
+        finally:
+            in_agent['active'] = False
+        return AgentResult(agents[0].cli, True, False, log_dir / f'revise-{calls}.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={'produce': lambda _: pytest.fail('produce must not run after rejected revise_product')},
+        changed_code_paths=lambda _: [],
+        invoke=bad_editor,
+        visual_review_pending=lambda _: False,
+    )
+
+    report = runner.run_queue(tmp_path, deps, once=True)
+    assert calls == 2
+    assert report.blocked == [project.name]
+
+    # Untouched files were NOT rewritten and kept their exact original timestamps.
+    for untouched, expected_mtime in (
+        (script_path, orig_script_mtime_ns),
+        (assets_path, orig_assets_mtime_ns),
+        (video_src, orig_video_src_mtime_ns),
+        (pending_path, orig_pending_mtime_ns),
+    ):
+        assert untouched.resolve() not in written_during_restore
+        assert untouched.stat().st_mtime_ns == expected_mtime
+
+    # Rejected storyboard edit was restored with original bytes AND original mtime.
+    assert sb_path.read_bytes() == orig_sb_bytes
+    assert sb_path.stat().st_mtime_ns == orig_sb_mtime_ns
+
+    # No false stale rebuild was triggered.
+    assert pr.render_is_stale(project) is False
+    assert pr.pending(project) is True
+    assert pending_path.is_file()
+    assert not (rev / pr.REBUILD_MARKER).exists()
+
+    # Running reconcile_doctor_question on a free step boundary still keeps pending intact.
+    pr.reconcile_doctor_question(tmp_path, project)
+    assert pending_path.is_file()
+    assert not (rev / pr.REBUILD_MARKER).exists()
+
+
+def test_revise_product_checkpoint_defers_cooperating_writers_across_invoke_and_correction(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Ticket 02d54af76dcb: dashboard answer & reconcile cannot mutate pending during revise_product."""
+    import subprocess
+    import sys
+    import threading
+    from datetime import UTC, datetime
+
+    from healthvideo.agents import AgentResult
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import chat, dashboard, doctor_questions, runner
+    from healthvideo.workflows import product_review as pr
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    sb_path = rev / 'storyboard/storyboard.yaml'
+    pending_path = rev / pr.PENDING
+    rebuild_path = rev / pr.REBUILD_MARKER
+
+    # Seed an open Station 12 stuck_issue question before revise_product runs.
+    q = doctor_questions.ask(
+        tmp_path,
+        project.name,
+        station='12',
+        kind='stuck_issue',
+        question='Trạm 12 cần hướng xử lý.',
+        context=[{'code': 'PR-1', 'location': 'S02', 'summary': 'Nhịp chậm.'}],
+        options=[
+            {'id': 'fix_visuals', 'label': 'Sửa hình', 'detail': 'Sửa hình S02.'},
+            {'id': 'split_long_scenes', 'label': 'Tách cảnh', 'detail': 'Tách cảnh dài.'},
+        ],
+        now=datetime(2026, 11, 25, 10, 0, 0, tzinfo=UTC),
+    )
+    monkeypatch.setattr(chat, 'start', lambda root, msg_id: None)
+
+    calls = 0
+    thread_errors: list[BaseException] = []
+    dashboard_response: dict = {}
+
+    def overlapping_invoke(agents, prompt, *, cwd, log_dir, step, **_):
+        nonlocal calls
+        del cwd, prompt
+        assert step == 'revise_product'
+        calls += 1
+        log_dir.mkdir(parents=True, exist_ok=True)
+
+        # Write a rejected edit so storyboard.yaml mtime > render mtime mid-invoke!
+        sb = read_yaml(sb_path)
+        sb['scenes'][0]['narration'] = f'Rejected edit {calls}'
+        write_yaml_atomic(sb_path, sb)
+        assert pr.render_is_stale(project) is True
+
+        if calls == 1:
+            # First invoke: overlapping dashboard answer (from another thread) + reconcile.
+            def run_dashboard_answer() -> None:
+                try:
+                    dashboard_response['res'] = dashboard.answer_doctor_question(
+                        tmp_path,
+                        project.name,
+                        {
+                            'question_id': q['id'],
+                            'option_id': 'fix_visuals',
+                            'text': '',
+                            'expected_revision': '001',
+                        },
+                    )
+                except BaseException as exc:  # noqa: BLE001
+                    thread_errors.append(exc)
+
+            worker = threading.Thread(target=run_dashboard_answer)
+            worker.start()
+            worker.join(timeout=5)
+            assert not worker.is_alive(), 'dashboard answer deadlocked on revise_product lock'
+            assert not thread_errors, thread_errors
+            pr.reconcile_doctor_question(tmp_path, project)
+            assert pending_path.is_file()
+            assert not rebuild_path.exists()
+        else:
+            # Correction invoke: checkpoint lock must STILL block reconcile & cross-process writers!
+            pr.reconcile_doctor_question(tmp_path, project)
+            pr.reset_cycle_for_rebuild(project, reason='should-defer-during-correction')
+            child_code = (
+                'import pathlib; '
+                'from healthvideo.workflows import product_review as pr; '
+                f'pr.reset_cycle_for_rebuild(pathlib.Path({str(project)!r}), reason="cross-proc")'
+            )
+            child_env = {**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[2] / 'src')}
+            proc = subprocess.run(
+                [sys.executable, '-c', child_code],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=10,
+                env=child_env,
+            )
+            assert proc.returncode == 0
+            assert pending_path.is_file()
+            assert not rebuild_path.exists()
+
+        return AgentResult(agents[0].cli, True, False, log_dir / f'revise-{calls}.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={'produce': lambda _: pytest.fail('produce must not run inside rejected revise_product')},
+        changed_code_paths=lambda _: [],
+        invoke=overlapping_invoke,
+        visual_review_pending=lambda _: False,
+    )
+    entry = runner.load_queue(tmp_path)[0]
+    outcome, _, _, _ = runner._run_agent_invocation(
+        tmp_path,
+        deps,
+        entry,
+        project,
+        runner.RunReport(),
+        step='revise_product',
+        brief_context='ctx',
+        log_dir=tmp_path / 'topics/logs' / project.name,
+        defer_validation_record=True,
+    )
+    assert outcome == 'blocked'
+    assert calls == 2
+
+    # Authored answer was durably stored by dashboard, while pending stayed intact during checkpoint.
+    assert dashboard_response['res']['answered']['status'] == 'answered'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    assert any(
+        item.get('id') == q['id'] and item.get('status') == 'answered'
+        for item in doctor_questions.history(tmp_path, project.name)
+    )
+    assert pending_path.is_file()
+    assert not rebuild_path.exists()
+    assert pr.render_is_stale(project) is False
+
+    # On a free step boundary, reconcile_doctor_question applies the stored answer cleanly.
+    pr.reconcile_doctor_question(tmp_path, project)
+    assert not pending_path.exists()
+    assert rebuild_path.is_file()
+    assert pr.rebuild_requested(rev) is True
+    assert pr.next_product_action(project, root=tmp_path) == 'produce'
+
+
+def test_revise_product_preserves_detection_when_agent_mutates_protected_files(tmp_path: Path) -> None:
+    """Agent deleting pending.yaml / creating rebuild-requested.yaml must still be rejected & restored."""
+    from healthvideo.agents import AgentResult
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows import product_review as pr
+    from healthvideo.workflows import runner
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    pending_path = rev / pr.PENDING
+    rebuild_path = rev / pr.REBUILD_MARKER
+    rogue_path = rev / 'storyboard/rogue.yaml'
+    orig_pending_bytes = pending_path.read_bytes()
+    orig_pending_mtime_ns = pending_path.stat().st_mtime_ns
+
+    calls = 0
+
+    def rogue_agent(agents, prompt, *, cwd, log_dir, step, **_):
+        nonlocal calls
+        del cwd, prompt, step
+        calls += 1
+        log_dir.mkdir(parents=True, exist_ok=True)
+        pending_path.unlink()
+        write_yaml_atomic(rebuild_path, {'version': 1, 'reason': 'agent-tamper'})
+        write_yaml_atomic(rogue_path, {'bad': True})
+        return AgentResult(agents[0].cli, True, False, log_dir / f'rogue-{calls}.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={'produce': lambda _: pytest.fail('produce must not run after scope violation')},
+        changed_code_paths=lambda _: [],
+        invoke=rogue_agent,
+        visual_review_pending=lambda _: False,
+    )
+    report = runner.run_queue(tmp_path, deps, once=True)
+    assert calls == 2
+    assert report.blocked == [project.name]
+    rejection = (tmp_path / 'topics/logs' / project.name / 'repair-scope-rejection.txt').read_text(
+        encoding='utf-8'
+    )
+    assert 'file creation/deletion' in rejection
+    assert pending_path.read_bytes() == orig_pending_bytes
+    assert pending_path.stat().st_mtime_ns == orig_pending_mtime_ns
+    assert not rebuild_path.exists()
+    assert not rogue_path.exists()
+    assert pr.render_is_stale(project) is False
+
+
+def test_revise_product_valid_correction_succeeds_under_overlapping_reconcile(tmp_path: Path) -> None:
+    """Overlapping reconcile_doctor_question during rejected first invoke + valid correction cannot break check_repair."""
+    import json
+
+    from healthvideo.agents import AgentResult
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import product_review as pr
+    from healthvideo.workflows import runner
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    sb_path = rev / 'storyboard/storyboard.yaml'
+    pending_path = rev / pr.PENDING
+    rebuild_path = rev / pr.REBUILD_MARKER
+    produced: list[bool] = []
+    calls = 0
+
+    def fake_produce(proj: Path) -> None:
+        produced.append(True)
+        r = proj / 'revisions/001'
+        pron_sha = pr.current_pronunciation_sha256(r) or 'pron-sha'
+        (r / pr.RENDER_MANIFEST).write_text(
+            json.dumps({'version': 2, 'input_hash': '2' * 64, 'pronunciation_sha256': pron_sha}),
+            encoding='utf-8',
+        )
+        (r / 'renders/video.mp4').write_bytes(b'rendered-mp4-v2')
+        pr.hold(r, '2' * 64)
+
+    def invoke_with_correction(agents, prompt, *, cwd, log_dir, step, **_):
+        nonlocal calls
+        del cwd, prompt
+        assert step == 'revise_product'
+        calls += 1
+        log_dir.mkdir(parents=True, exist_ok=True)
+        sb = read_yaml(sb_path)
+        if calls == 1:
+            # First invoke: illegal edit makes render_is_stale transiently True; overlapping reconcile defers.
+            sb['scenes'][0]['narration'] = 'Illegal S01 narration edit'
+            write_yaml_atomic(sb_path, sb)
+            pr.reconcile_doctor_question(tmp_path, project)
+            assert pending_path.is_file()
+            assert not rebuild_path.exists()
+        else:
+            # Correction invoke: valid S02 edit + overlapping reconcile still defers -> check_repair passes.
+            sb['scenes'][1]['anatomy']['motion'] = 'Updated valid S02 motion'
+            write_yaml_atomic(sb_path, sb)
+            pr.reconcile_doctor_question(tmp_path, project)
+            assert pending_path.is_file()
+            assert not rebuild_path.exists()
+        return AgentResult(agents[0].cli, True, False, log_dir / f'corr-{calls}.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={'produce': fake_produce},
+        changed_code_paths=lambda _: [],
+        invoke=invoke_with_correction,
+        visual_review_pending=lambda _: False,
+    )
+    report = runner.run_queue(tmp_path, deps, once=True)
+    assert calls == 2
+    assert report.blocked == []
+    assert produced == [True]
+    assert (rev / pr.MEDICAL_HASH_SYNC_LOG).is_file()

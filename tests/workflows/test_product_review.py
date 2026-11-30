@@ -1168,3 +1168,113 @@ def test_product_review_prompt_and_skill_cover_keyframes_clips_and_honest_audio_
         assert 'am_thanh_phu_de' in text
         assert 'decisions' in text
         assert 'checked' in text
+
+
+def test_product_state_checkpoint_defers_cooperating_writers_and_preserves_budget_gates(tmp_path):
+    """Ticket 02d54af76dcb: product_state_checkpoint blocks busy writers with timeout=0 without deadlock."""
+    import os
+    import subprocess
+    import sys
+    import threading
+    import time
+    from datetime import UTC, datetime
+
+    from healthvideo.workflows import doctor_questions, review_budget
+
+    project = _project(tmp_path)
+    rev = project / REV
+    write_yaml_atomic(rev / 'workflow/standards.yaml', {'quality_standard': {'profile': 'r5_v1'}})
+    (rev / 'renders/video.mp4').write_bytes(b'render-v1')
+    t_old = time.time_ns() - 600_000_000_000
+    t_render = time.time_ns() - 60_000_000_000
+    for p in (rev / 'renders/video.mp4', rev / pr.RENDER_MANIFEST):
+        os.utime(p, ns=(t_render, t_render))
+    for rel in ('storyboard/storyboard.yaml', 'script/script.yaml', 'assets/asset-manifest.yaml'):
+        p = rev / rel
+        if p.is_file():
+            os.utime(p, ns=(t_old, t_old))
+
+    q = doctor_questions.ask(
+        tmp_path,
+        project.name,
+        station='12',
+        kind='stuck_issue',
+        question='Chọn hướng xử lý?',
+        context=[{'code': 'PR-01', 'location': 'S02', 'summary': 'Nhịp chậm.'}],
+        options=[
+            {'id': 'fix_visuals', 'label': 'Sửa hình', 'detail': 'Sửa hình S02.'},
+            {'id': 'split_long_scenes', 'label': 'Tách cảnh', 'detail': 'Tách cảnh dài.'},
+        ],
+        now=datetime(2026, 11, 25, 10, 0, 0, tzinfo=UTC),
+    )
+    answered = doctor_questions.answer(
+        tmp_path,
+        project.name,
+        q['id'],
+        'fix_visuals',
+        '',
+        now=datetime(2026, 11, 30, 12, 0, 0, tzinfo=UTC),
+    )
+
+    pending_path = rev / pr.PENDING
+    rebuild_path = rev / pr.REBUILD_MARKER
+    applied_path = rev / pr.APPLIED_ANSWERS_FILE
+    assert pending_path.is_file()
+    assert not rebuild_path.exists()
+
+    with pr.product_state_checkpoint(project):
+        # Independent short-named lock file sits alongside review locks without touching them.
+        assert (rev / 'reviews/.product-state.preproduction.lock').is_file()
+        # Independent review budget lock must not deadlock with product_state_checkpoint.
+        review_budget.require_available(rev, 'product')
+
+        # Same-thread cooperating writers defer immediately (timeout=0).
+        assert pr.apply_doctor_answer(project, answered) == 'rebuild'
+        pr.reset_cycle_for_rebuild(project, question_id=q['id'], reason='busy')
+        pr.reconcile_doctor_question(tmp_path, project)
+        assert pending_path.is_file()
+        assert not rebuild_path.exists()
+        assert not applied_path.exists()
+
+        # Cross-thread cooperating writer defers immediately without blocking.
+        thread_done = threading.Event()
+
+        def run_thread_writer() -> None:
+            pr.reconcile_doctor_question(tmp_path, project)
+            pr.apply_doctor_answer(project, answered)
+            thread_done.set()
+
+        t = threading.Thread(target=run_thread_writer)
+        t.start()
+        assert thread_done.wait(timeout=5), 'cooperating thread writer deadlocked'
+        t.join(timeout=5)
+        assert pending_path.is_file()
+        assert not rebuild_path.exists()
+
+        # Cross-process cooperating writer sees busy OS revision_lock (timeout=0) and defers.
+        child_code = (
+            'import pathlib; '
+            'from healthvideo.workflows import product_review as pr; '
+            f'pr.reconcile_doctor_question(pathlib.Path({str(tmp_path)!r}), pathlib.Path({str(project)!r}))'
+        )
+        child_env = {**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[2] / 'src')}
+        subprocess.run(
+            [sys.executable, '-c', child_code],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+            env=child_env,
+        )
+        assert pending_path.is_file()
+        assert not rebuild_path.exists()
+        assert not applied_path.exists()
+
+    # Once checkpoint exits, reconcile_doctor_question applies the stored answer cleanly
+    # (nested reconcile -> apply_doctor_answer -> reset_cycle_for_rebuild does not self-deadlock).
+    pr.reconcile_doctor_question(tmp_path, project)
+    assert not pending_path.exists()
+    assert rebuild_path.is_file()
+    assert applied_path.is_file()
+    assert q['id'] in read_yaml(applied_path)['question_ids']
+    assert pr.rebuild_requested(rev) is True
