@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 from contextlib import nullcontext
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from subprocess import CompletedProcess
 
@@ -1787,3 +1788,356 @@ def test_repair_poll_with_open_question_does_not_spam_activity_log(tmp_path, mon
         if e.get('event') == 'incident_decision' and e.get('action') == 'ask_doctor'
     ]
     assert len(ask_doctor_events) == 1
+
+
+def test_legacy_answered_escalation_reopens_when_newer_review_evidence_exists(tmp_path, monkeypatch):
+    import os
+    from datetime import UTC, datetime
+
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows import doctor_questions, playbook
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    logs = tmp_path / 'topics/logs' / project.name
+    logs.mkdir(parents=True)
+    detail = 'duyệt sản phẩm lỗi: Review budget exhausted: product; 3/5; issues=[PR1-01].'
+    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    rev_dir = project / 'revisions/001'
+    budget_path = rev_dir / 'reviews/review-budget.yaml'
+    budget_path.parent.mkdir(parents=True, exist_ok=True)
+    budget_path.write_text('version: 1\nstages: {}\n', encoding='utf-8')
+
+    answered_at = datetime(2026, 11, 29, 13, 0, 0, tzinfo=UTC)
+    newer_ts = datetime(2026, 11, 30, 0, 21, 0, tzinfo=UTC).timestamp()
+    os.utime(budget_path, (newer_ts, newer_ts))
+
+    sig = playbook.incident_signature('repair', detail)
+    write_yaml_atomic(
+        doctor_questions.history_path(tmp_path, project.name),
+        {
+            'version': 1,
+            'entries': [
+                {
+                    'id': 'dq-legacy-old',
+                    'status': 'answered',
+                    'kind': 'escalation',
+                    'station': 'repair',
+                    'revision': '001',
+                    'signature': sig,
+                    'answer': {'option_id': 'opt-1', 'at': answered_at.isoformat()},
+                }
+            ],
+        },
+    )
+
+    monkeypatch.setattr(repair, '_active', lambda *args: False)
+    monkeypatch.setattr(
+        repair,
+        '_ask',
+        lambda *args: repair.Diagnosis(
+            action='hold',
+            cause='Trạm 12 dừng sau vòng review mới.',
+            evidence=['product-review-log.yaml'],
+            brief='Cần bác sĩ chỉ đạo hướng sửa mới.',
+            doctor_options=[
+                repair.DoctorOption(
+                    label='Sửa storyboard theo cảnh',
+                    detail='Giao storyboard_director sửa.',
+                    action='delegate',
+                    delegate_role='storyboard_director',
+                    direction='Sửa cảnh lỗi.',
+                ),
+                repair.DoctorOption(
+                    label='Dựng lại và chấm lại',
+                    detail='Thử chu kỳ sửa mới.',
+                    action='retry_repair_cycle',
+                ),
+            ],
+        ),
+    )
+
+    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
+    open_q = doctor_questions.open_question(tmp_path, project.name)
+    assert open_q is not None
+    assert open_q['kind'] == 'escalation'
+    assert open_q['id'] != 'dq-legacy-old'
+
+
+def test_legacy_answered_escalation_still_suppressed_without_newer_evidence(tmp_path, monkeypatch):
+    import os
+    from datetime import UTC, datetime
+
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows import doctor_questions, playbook
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    logs = tmp_path / 'topics/logs' / project.name
+    logs.mkdir(parents=True)
+    detail = 'duyệt sản phẩm lỗi: Review budget exhausted: product; 3/5; issues=[PR1-01].'
+    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    rev_dir = project / 'revisions/001'
+    budget_path = rev_dir / 'reviews/review-budget.yaml'
+    budget_path.parent.mkdir(parents=True, exist_ok=True)
+    budget_path.write_text('version: 1\nstages: {}\n', encoding='utf-8')
+
+    older_ts = datetime(2026, 11, 29, 12, 0, 0, tzinfo=UTC).timestamp()
+    os.utime(budget_path, (older_ts, older_ts))
+    answered_at = datetime(2026, 11, 29, 13, 0, 0, tzinfo=UTC)
+
+    sig = playbook.incident_signature('repair', detail)
+    write_yaml_atomic(
+        doctor_questions.history_path(tmp_path, project.name),
+        {
+            'version': 1,
+            'entries': [
+                {
+                    'id': 'dq-legacy-fresh',
+                    'status': 'answered',
+                    'kind': 'escalation',
+                    'station': 'repair',
+                    'revision': '001',
+                    'signature': sig,
+                    'answer': {'option_id': 'opt-1', 'at': answered_at.isoformat()},
+                }
+            ],
+        },
+    )
+
+    monkeypatch.setattr(repair, '_active', lambda *args: False)
+    monkeypatch.setattr(
+        repair,
+        '_ask',
+        lambda *args: repair.Diagnosis(
+            action='hold',
+            cause='Trạm 12 dừng.',
+            evidence=['product-review-log.yaml'],
+            brief='Chờ bác sĩ.',
+        ),
+    )
+
+    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+
+
+@pytest.mark.parametrize('changed_render', [False, True])
+@pytest.mark.parametrize('answered', [False, True])
+def test_budget_escalation_deduplicates_old_path_keys(tmp_path, monkeypatch, changed_render, answered):
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    slug = project.name
+    layout = repair.resolve_project_layout(project)
+    log = tmp_path / 'topics/logs' / slug
+    render = layout.artifact_root / 'renders/render-manifest.json'
+    write_yaml_atomic(render, {'render': 'first'})
+    relative = rf'projects\{slug}\revisions\001\reviews\review-budget.yaml'
+    absolute = 'E:\\Protect Your Health\\' + relative
+    detail = f'Review budget exhausted: product; 3/5; evidence={absolute}; issues=[PR1-01].'
+    current = repair._blocked_incident(tmp_path, slug, layout, detail)
+    assert current.key() == repair._blocked_incident(
+        tmp_path, slug, layout, detail.replace(absolute, relative),
+    ).key()
+    old_answered = replace(current, code=current.code.replace('<review-budget>',
+                           repair.incidents.normalize_legacy_reason(relative)))
+    old_open = replace(current, code=current.code.replace('<review-budget>',
+                       repair.incidents.normalize_legacy_reason(absolute)))
+    for incident in (old_answered, old_open):
+        repair.incidents.record_evidence(tmp_path, slug, incident)
+
+    questions = repair.doctor_questions
+    if answered:
+        write_yaml_atomic(questions.history_path(tmp_path, slug), {'entries': [{
+            'id': 'dq-prior', 'kind': 'escalation', 'status': 'answered', 'incident_key': old_answered.key(),
+        }]})
+    write_yaml_atomic(questions.question_path(tmp_path, slug), {
+        'id': 'dq-open', 'kind': 'escalation', 'status': 'open', 'incident_key': old_open.key(),
+    })
+    (log / 'blocked.txt').write_text(detail, encoding='utf8')
+    monkeypatch.setattr(repair, '_active', lambda *args: False)
+    monkeypatch.setattr(repair, '_try_apply_playbook', lambda *args, **kwargs: None)
+    monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
+    if changed_render:
+        write_yaml_atomic(render, {'render': 'second'})
+
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    history = questions.history(tmp_path, slug)
+    if answered:
+        assert history[0]['status'] == 'answered'
+    assert history[-1]['id'] == 'dq-open' and history[-1]['status'] == 'superseded'
+    opened = questions.open_question(tmp_path, slug)
+    if changed_render or not answered:
+        assert opened is not None and opened['incident_key'] != current.key()
+    else:
+        assert 'dq-prior' in history[-1]['superseded_reason']
+        assert opened is None
+
+
+def _editorial_stop_fixture(root, monkeypatch):
+    project = create_v2_project_fixture(root / 'projects', state=WorkflowState.DRAFT_READY)
+    layout = repair.resolve_project_layout(project)
+    logs = root / 'topics/logs' / project.name
+    logs.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(repair, '_active', lambda *args: False)
+    monkeypatch.setattr(repair, '_release', lambda *args: None)
+    return project.name, layout, logs / 'blocked.txt'
+
+
+@pytest.mark.parametrize('change', ['both', 'render', 'budget', 'issues', 'none'])
+def test_editorial_diagnosis_tracks_current_visual_evidence(tmp_path, monkeypatch, change):
+    slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
+    rev = layout.artifact_root
+    render = rev / 'renders/render-manifest.json'
+    write_yaml_atomic(render, {'render_input_sha256': 'old-render'})
+    old_detail = 'Review budget exhausted: visual; 2/4; issues=[VIS-OLD]'
+    blocked.write_text(old_detail, encoding='utf-8')
+
+    def write_budget(used, issue_id, extra):
+        events = [{'event_id': f'legacy:{i}', 'evidence': {
+            'issues': [{'issue_id': issue_id, 'scene': 'S07', 'criterion': 'layout'}],
+        }} for i in range(used)]
+        write_yaml_atomic(rev / repair.review_budget.LEDGER, {
+            'version': 1, 'stages': {'visual': events},
+            'grants': {'visual': [{'grant_id': 'visual-old', 'source': 'doctor',
+                                   'extra_rounds': 1, 'at_used': 1}]} if extra else {},
+        })
+
+    write_budget(2, 'VIS-OLD', True)
+    prompts = []
+
+    def diagnose(root, slug, role, step, prompt, *args):
+        assert step == 'repair_diagnose'
+        prompts.append(prompt)
+        label = 'Hướng xử lý cũ' if len(prompts) == 1 else 'Hướng xử lý hiện hành'
+        return repair.Diagnosis(
+            action='hold', cause=label, evidence=['visual-review.yaml'], brief=label,
+            doctor_options=[
+                repair.DoctorOption(label=f'{label} {i}', action='retry_cycle',
+                                    detail=label, direction=label) for i in range(3)
+            ],
+        )
+
+    monkeypatch.setattr(repair, '_ask', diagnose)
+    questions = repair.doctor_questions
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    first = questions.open_question(tmp_path, slug)
+    assert first is not None
+    questions.answer(tmp_path, slug, first['id'], 'opt-1')
+    assert len(read_yaml(blocked.parent / repair.REPORT)['diagnosis']['doctor_options']) == 3
+
+    if change in {'both', 'render'}:
+        write_yaml_atomic(render, {'render_input_sha256': 'new-render'})
+    if change == 'both':
+        # Simulate the legacy leader record carried forward from an older decision.
+        report_path = blocked.parent / repair.REPORT
+        report = read_yaml(report_path)
+        report['editorial_diagnosed_incident'] = {
+            'state': layout.manifest.state.value, 'reason': old_detail,
+        }
+        write_yaml_atomic(report_path, report)
+        write_budget(3, 'VIS-NEW', False)
+    elif change == 'budget':
+        write_budget(3, 'VIS-OLD', False)
+    elif change == 'issues':
+        write_budget(2, 'VIS-NEW', True)
+
+    # Keep the old blocked.txt to verify that context comes from current artifacts.
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    current = questions.open_question(tmp_path, slug)
+    if change == 'none':
+        assert len(prompts) == 1
+        assert current is None
+    else:
+        assert len(prompts) == 2
+        assert current is not None and current['id'] != first['id']
+        assert current['question'] != first['question']
+        assert current['options'] != first['options']
+        if change == 'both':
+            assert '3/3' in prompts[-1]
+            assert '3/3' in str(current['context'])
+            assert 'VIS-NEW' in str(current['context']) and 'S07' in str(current['context'])
+            assert '2/4' not in str(current['context'])
+
+
+@pytest.mark.parametrize(('first_stage', 'second_stage'), [('visual', 'product'), ('product', 'visual')])
+@pytest.mark.parametrize('legacy', [False, True])
+def test_doctor_retry_grant_cannot_cross_review_stages(tmp_path, monkeypatch, first_stage, second_stage, legacy):
+    slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
+    first_detail = f'Review budget exhausted: {first_stage}; 3/3'
+    blocked.write_text(first_detail, encoding='utf-8')
+    monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
+    monkeypatch.setattr(repair, '_is_repair_production_side_state', lambda layout: False)
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    questions = repair.doctor_questions
+    first = questions.open_question(tmp_path, slug)
+    questions.answer(tmp_path, slug, first['id'], 'retry_repair_cycle')
+    if legacy:
+        write_yaml_atomic(questions.history_path(tmp_path, slug), {'entries': [{
+            'id': first['id'], 'status': 'answered', 'kind': 'escalation', 'revision': '001',
+            'signature': first['signature'], 'context': [{'summary': first_detail}],
+        }]})
+    repair.playbook.append_rule(
+        tmp_path, source='doctor', station='repair', signature=first['signature'],
+        action='retry_cycle', direction='Thử thêm một lượt tại trạm đang dừng.',
+        question_id=first['id'], slug=slug,
+    )
+
+    blocked.write_text(f'Review budget exhausted: {second_stage}; 3/3', encoding='utf-8')
+    repair.apply_retry_repair_cycle(tmp_path, slug, layout, wake=False, grant_id=f'doctor:{first["id"]}')
+    assert repair.review_budget.review_budget_status(layout.artifact_root, second_stage)['grants'] == []
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    assert repair.review_budget.review_budget_status(layout.artifact_root, second_stage)['grants'] == []
+    second = questions.open_question(tmp_path, slug)
+    assert second is not None and second['id'] != first['id']
+
+    blocked.write_text(first_detail, encoding='utf-8')
+    repair.apply_retry_repair_cycle(tmp_path, slug, layout, wake=False, grant_id=f'doctor:{first["id"]}')
+    assert len(repair.review_budget.review_budget_status(layout.artifact_root, first_stage)['grants']) == 1
+
+
+@pytest.mark.parametrize('change', ['none', 'render', 'target', 'decision'])
+@pytest.mark.parametrize('legacy', [True, False])
+def test_product_stop_reuses_answer_after_consumed_release(tmp_path, monkeypatch, change, legacy):
+    slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
+    render = layout.artifact_root / 'renders/render-manifest.json'
+    write_yaml_atomic(render, {'render_input_sha256': 'same-render'})
+    first_detail = 'duyệt sản phẩm lỗi: Review budget exhausted: product; 3/5'
+    questions = repair.doctor_questions
+    monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
+    if legacy:
+        first_failure = repair._blocked_incident(tmp_path, slug, layout, first_detail)
+        old_failure = replace(
+            first_failure, klass='doctor_decision', code=(
+                'legacy:duyệt sản phẩm lỗi: review budget exhausted: product; <n>/<n>'
+            ),
+        )
+        first = questions.ask(
+            tmp_path, slug, station='repair', kind='escalation', question='Hết lượt duyệt sản phẩm',
+            options=repair._build_doctor_options({}), incident=old_failure,
+            signature='repair:station12_presentation_budget',
+        )
+    else:
+        blocked.write_text(first_detail, encoding='utf-8')
+        assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+        first = questions.open_question(tmp_path, slug)
+    questions.answer(tmp_path, slug, first['id'], 'retry_repair_cycle')
+    assert repair._doctor_release(tmp_path, slug, layout, first['id'], first_detail)
+    attempts = repair.incidents.attempts_for(tmp_path, slug, first['incident_key'])
+    assert attempts[-1]['outcome'] == f'doctor:{first["id"]}'
+
+    detail = 'duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng, cần xử lý trước khi nộp bác sĩ.'
+    if change == 'render':
+        write_yaml_atomic(render, {'render_input_sha256': 'new-render'})
+    elif change == 'target':
+        original = repair._blocked_incident
+
+        def scoped_failure(*args):
+            return replace(original(*args), target=repair.incidents.Target(scene='S07'))
+
+        monkeypatch.setattr(repair, '_blocked_incident', scoped_failure)
+    elif change == 'decision':
+        detail = 'Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét trước khi nộp bác sĩ.'
+    blocked.write_text(detail, encoding='utf-8')
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    current = questions.open_question(tmp_path, slug)
+    if change == 'none':
+        assert current is None
+    else:
+        assert current is not None and current['id'] != first['id']

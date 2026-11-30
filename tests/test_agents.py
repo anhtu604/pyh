@@ -1092,3 +1092,27 @@ def test_active_output_resets_idle_timeout(tmp_path: Path) -> None:
     content = result.log_path.read_text(encoding="utf-8")
     assert "tick 5" in content
     assert "done" in content
+
+
+@pytest.mark.parametrize("writes_heartbeat", [True, False])
+def test_agy_idle_detection_tracks_native_log_without_changing_stdout(tmp_path: Path, writes_heartbeat: bool) -> None:
+    code = (
+        "from pathlib import Path\n"
+        "import sys, time\n"
+        "path = Path(sys.argv[sys.argv.index('--log-file') + 1])\n"
+        "for _ in range(12):\n"
+        "    if sys.argv[1] == 'True':\n"
+        "        with path.open('a') as stream: stream.write('tick\\n')\n"
+        "    time.sleep(0.1)\n"
+        "print('final response')\n"
+    )
+    cli = AgentCli("agy", (sys.executable, "-c", code, str(writes_heartbeat)), False)
+    result = invoke(cli, "prompt", cwd=tmp_path, log_dir=tmp_path / "logs",
+                    timeout=8, idle_timeout=0.8)
+
+    assert result.ok is writes_heartbeat
+    assert result.timed_out is not writes_heartbeat
+    if writes_heartbeat:
+        assert result.log_path.read_text(encoding="utf-8").strip() == "final response"
+    else:
+        assert result.failure_kind == "transient"

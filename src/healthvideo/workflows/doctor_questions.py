@@ -202,6 +202,7 @@ def _supersede(
     *,
     reason: str,
     now: datetime | None = None,
+    expected_id: str | None = None,
 ) -> dict[str, Any] | None:
     """Archive an obsolete open question as superseded and clear ``doctor-question.yaml``."""
     path = question_path(root, slug)
@@ -212,6 +213,8 @@ def _supersede(
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return None
     if not isinstance(data, Mapping) or data.get('status') != 'open':
+        return None
+    if expected_id is not None and data.get('id') != expected_id:
         return None
     superseded_at = (now or datetime.now(UTC)).isoformat(timespec='seconds')
     archived: dict[str, Any] = {

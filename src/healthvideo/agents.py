@@ -351,6 +351,7 @@ def _run_with_idle_timeout(
     cwd: Path,
     stdin_input: str | None,
     env: dict[str, str],
+    heartbeat_path: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a real CLI subprocess while monitoring its log file for silent hangs."""
     if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
@@ -376,6 +377,15 @@ def _run_with_idle_timeout(
             child.wait(timeout=5)
         except subprocess.TimeoutExpired:
             pass
+
+    def heartbeat_signature() -> tuple[int, int] | None:
+        if heartbeat_path is not None:
+            try:
+                stat = heartbeat_path.stat()
+            except OSError:
+                return None
+            return stat.st_size, stat.st_mtime_ns
+        return None
 
     timed_out_reason: str | None = None
     with ExitStack() as stack:
@@ -406,11 +416,11 @@ def _run_with_idle_timeout(
             wall_deadline = started + timeout
             last_activity = started
             initial_stat = os.fstat(log_stream.fileno())
-            last_sig = (initial_stat.st_size, initial_stat.st_mtime_ns)
+            last_sig = (initial_stat.st_size, initial_stat.st_mtime_ns, heartbeat_signature())
             while True:
                 now_mono = time.monotonic()
                 st = os.fstat(log_stream.fileno())
-                sig = (st.st_size, st.st_mtime_ns)
+                sig = (st.st_size, st.st_mtime_ns, heartbeat_signature())
                 if sig != last_sig:
                     last_sig = sig
                     last_activity = now_mono
@@ -520,16 +530,24 @@ def invoke(
         prepared_argv = prepare_subprocess_argv(argv)
         effective_idle_timeout = _resolve_idle_timeout(idle_timeout, timeout)
         if runner is _SUBPROCESS_RUN and effective_idle_timeout is not None:
-            completed = _run_with_idle_timeout(
-                prepared_argv,
-                log_path=log_path,
-                timeout=timeout,
-                idle_timeout=effective_idle_timeout,
-                on_spawn=on_spawn,
-                cwd=cwd,
-                stdin_input=stdin_input,
-                env=env,
-            )
+            with ExitStack() as stack:
+                heartbeat_path = None
+                if agent.name == 'agy':
+                    # Agy print mode flushes its answer at turn end, even while tools run.
+                    heartbeat_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix='pyh-agy-'))
+                    heartbeat_path = Path(heartbeat_dir) / 'cli.log'
+                    prepared_argv.extend(['--log-file', str(heartbeat_path)])
+                completed = _run_with_idle_timeout(
+                    prepared_argv,
+                    log_path=log_path,
+                    timeout=timeout,
+                    idle_timeout=effective_idle_timeout,
+                    on_spawn=on_spawn,
+                    cwd=cwd,
+                    stdin_input=stdin_input,
+                    env=env,
+                    heartbeat_path=heartbeat_path,
+                )
         else:
             completed = run_with_deadline(
                 prepared_argv,
