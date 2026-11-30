@@ -59,6 +59,23 @@ def test_valueerror_domain_is_deterministic():
     )
 
 
+def test_classify_exception_domain_valueerror_precedes_transient_patterns():
+    assert classify(ValueError("FFmpeg timed out: invalid storyboard data")).klass == "deterministic_data"
+    assert classify(subprocess.TimeoutExpired("ffmpeg", 30)).klass == "transient"
+
+    wrapped_timeout = RuntimeError("render failed")
+    wrapped_timeout.__cause__ = subprocess.TimeoutExpired("ffmpeg", 30)
+    assert classify(wrapped_timeout).klass == "transient"
+    assert classify(RuntimeError("FFmpeg timed out")).klass == "transient"
+
+    wrapped_domain = RuntimeError("render failed")
+    wrapped_domain.__cause__ = ValueError("FFmpeg timed out: invalid storyboard data")
+    assert classify(wrapped_domain).klass == "deterministic_data"
+
+    assert classify(PermissionError("sharing violation")).klass == "transient"
+    assert classify(ValueError("sharing violation")).klass == "transient"
+
+
 def decide(root, incident=None, **kwargs):
     return incidents.decide(root, "topic", incident or sample(), **kwargs)
 

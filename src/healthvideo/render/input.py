@@ -350,10 +350,9 @@ def validate_render_inputs(
     except json.JSONDecodeError:
         payload = None
 
-    if not isinstance(payload, dict) or not isinstance(payload.get("issues"), list):
-        if completed.returncode == 0:
-            return []
-        detail = (stderr_text or stdout_text or f"TS validator exited with code {completed.returncode}")[:500]
+    def _validator_protocol_error(reason: str) -> list[Incident]:
+        detail = stderr_text or stdout_text
+        message = f"{reason}: {detail}" if detail else reason
         return [
             Incident(
                 revision=revision,
@@ -362,14 +361,39 @@ def validate_render_inputs(
                 target=Target(file="video/scripts/validate-render-input.ts"),
                 input_hash=input_hash,
                 klass="code_defect",
-                message=detail,
+                message=message[:500],
             )
         ]
 
+    if (
+        not isinstance(payload, dict)
+        or not isinstance(payload.get("ok"), bool)
+        or not isinstance(payload.get("issues"), list)
+        or not all(isinstance(raw_issue, dict) for raw_issue in payload["issues"])
+    ):
+        return _validator_protocol_error(
+            f"TS validator returned invalid protocol payload (exit code {completed.returncode})"
+        )
+
+    ok: bool = payload["ok"]
+    raw_issues: list[dict[str, Any]] = payload["issues"]
+
+    if completed.returncode == 0:
+        if ok and not raw_issues:
+            return []
+        return _validator_protocol_error(
+            f"TS validator exit code 0 contradicted protocol payload "
+            f"(ok={ok}, issues={len(raw_issues)})"
+        )
+
+    if completed.returncode not in (1, 2) or ok or not raw_issues:
+        return _validator_protocol_error(
+            f"TS validator exit code {completed.returncode} contradicted protocol payload "
+            f"(ok={ok}, issues={len(raw_issues)})"
+        )
+
     incidents: list[Incident] = []
-    for raw_issue in payload["issues"]:
-        if not isinstance(raw_issue, dict):
-            continue
+    for raw_issue in raw_issues:
         code = str(raw_issue.get("code") or "zod.custom")
         is_io = completed.returncode == 2 or code.startswith("io.")
         klass: Klass = "code_defect" if is_io else "deterministic_data"
@@ -390,17 +414,4 @@ def validate_render_inputs(
                 message=str(raw_issue.get("message") or code),
             )
         )
-    if completed.returncode != 0 and not incidents:
-        detail = (stderr_text or stdout_text or f"TS validator exited with code {completed.returncode}")[:500]
-        return [
-            Incident(
-                revision=revision,
-                station=station,
-                code="io.validator_error",
-                target=Target(file="video/scripts/validate-render-input.ts"),
-                input_hash=input_hash,
-                klass="code_defect",
-                message=detail,
-            )
-        ]
     return incidents

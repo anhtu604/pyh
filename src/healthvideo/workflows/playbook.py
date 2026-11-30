@@ -282,6 +282,10 @@ def disable_rule(
     return _append_raw_entry(root, rule)
 
 
+def _clean_slug(slug: str | None) -> str | None:
+    return slug.strip() if isinstance(slug, str) and slug.strip() else None
+
+
 def match_rule(
     root: Path,
     *,
@@ -295,13 +299,17 @@ def match_rule(
     sig_clean = signature.strip()
     if not station_clean or not sig_clean:
         return None
-    slug_clean = slug.strip() if isinstance(slug, str) and slug.strip() else None
+    slug_clean = _clean_slug(slug)
     matched = [
         rule for rule in active_rules(pb)
         if rule.match is not None
         and rule.match.station == station_clean
         and rule.match.signature == sig_clean
-        and (slug_clean is None or rule.slug is None or rule.slug == slug_clean)
+        and (
+            _clean_slug(rule.slug) is None
+            if slug_clean is None
+            else _clean_slug(rule.slug) in (None, slug_clean)
+        )
     ]
     return matched[-1] if matched else None
 

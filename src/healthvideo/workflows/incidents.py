@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
@@ -31,6 +32,16 @@ ReleaseReason = Literal["input_changed", "ticket_fixed", "doctor_decision", "new
 _TRANSIENT_BACKOFF = (120, 600, 1800)
 _MAX_TECHNICAL_ATTEMPTS = 2
 _IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
+_TRANSIENT_EXCEPTION_TYPES = (ConnectionError, TimeoutError, subprocess.TimeoutExpired)
+_VALUE_ERROR_ENV_TRANSIENT_PATTERNS = (
+    "os error 1455",
+    "paging file is too small",
+    "cannot allocate memory",
+    "memory allocation",
+    "vibi connection failed",
+    "3221225477",
+    "3221226505",
+)
 
 
 @dataclass(frozen=True)
@@ -105,17 +116,21 @@ def classify_exception(
     reason = _sanitize_reason(chain[-1])
     text = " ".join(_sanitize_reason(error).lower() for error in chain)
     klass: Klass = "code_defect"
-    explicit_transient = (has_transient_http_status(text)
-                          or any(is_file_contention(error) for error in chain)
-                          or any(pattern in text for pattern in _TRANSIENT_ERROR_PATTERNS))
     if re.search(r"zoderror|\bzod\.|\bvalidator\b|\bvalidation\b|\bscope[. :]|locked hash|"
                  r"(?:sha256|hash) mismatch", text):
         klass = "deterministic_data"
-    elif explicit_transient:
+    elif (any(isinstance(error, _TRANSIENT_EXCEPTION_TYPES) for error in chain)
+          or any(is_file_contention(error) for error in chain)):
         klass = "transient"
     elif any(isinstance(error, (ValueError, yaml.YAMLError)) for error in chain):
-        klass = "deterministic_data"
-    elif any(classify_failure(error) == "transient" for error in chain):
+        if (has_transient_http_status(text)
+                or any(pattern in text for pattern in _VALUE_ERROR_ENV_TRANSIENT_PATTERNS)):
+            klass = "transient"
+        else:
+            klass = "deterministic_data"
+    elif (has_transient_http_status(text)
+          or any(pattern in text for pattern in _TRANSIENT_ERROR_PATTERNS)
+          or any(classify_failure(error) == "transient" for error in chain)):
         klass = "transient"
     return Incident(revision, station, f"legacy:{normalize_legacy_reason(reason)}",
                     Target(), input_hash, klass, reason)

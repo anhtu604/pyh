@@ -126,7 +126,14 @@ def test_playbook_is_append_only_and_disables_turns_off_rule(tmp_path):
     assert r2.id == 'PB-002'
     raw_after_2 = read_yaml(playbook.playbook_path(tmp_path))['rules']
     assert raw_after_2[0] == raw_after_1[0]
-    matched = playbook.match_rule(tmp_path, station='repair', signature='repair:valueerror:missing_foo')
+    matched_global = playbook.match_rule(tmp_path, station='repair', signature='repair:valueerror:missing_foo')
+    assert matched_global is not None and matched_global.id == 'PB-001'
+    matched = playbook.match_rule(
+        tmp_path,
+        station='repair',
+        signature='repair:valueerror:missing_foo',
+        slug='topic-a',
+    )
     assert matched is not None and matched.id == 'PB-002'
 
     # Disable PB-002 -> falls back to PB-001; disable PB-001 -> no active match
@@ -134,11 +141,75 @@ def test_playbook_is_append_only_and_disables_turns_off_rule(tmp_path):
     assert d1.id == 'PB-003'
     raw_after_3 = read_yaml(playbook.playbook_path(tmp_path))['rules']
     assert raw_after_3[:2] == raw_after_2
-    matched_after_d1 = playbook.match_rule(tmp_path, station='repair', signature='repair:valueerror:missing_foo')
+    matched_after_d1 = playbook.match_rule(
+        tmp_path,
+        station='repair',
+        signature='repair:valueerror:missing_foo',
+        slug='topic-a',
+    )
     assert matched_after_d1 is not None and matched_after_d1.id == 'PB-001'
 
     playbook.disable_rule(tmp_path, 'PB-001', created='2026-11-25')
     assert playbook.match_rule(tmp_path, station='repair', signature='repair:valueerror:missing_foo') is None
+    assert (
+        playbook.match_rule(
+            tmp_path,
+            station='repair',
+            signature='repair:valueerror:missing_foo',
+            slug='topic-a',
+        )
+        is None
+    )
+
+
+def test_match_rule_slug_scoping_global_vs_project_specific(tmp_path):
+    sig = 'repair:station07_review_budget_style'
+    global_rule = playbook.append_rule(
+        tmp_path,
+        source='seed',
+        station='repair',
+        signature=sig,
+        action='delegate',
+        delegate_role='writer',
+        direction='Quy tắc chung.',
+        created='2026-11-25',
+    )
+    alpha_rule = playbook.append_rule(
+        tmp_path,
+        source='doctor',
+        station='repair',
+        signature=sig,
+        action='retry_cycle',
+        direction='Quy tắc riêng cho alpha.',
+        question_id='dq-alpha',
+        slug='synthetic-topic-alpha',
+        created='2026-11-26',
+    )
+
+    # 1. slug=None / blank selects only global rule, never later project-specific rules.
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig).id == global_rule.id
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig, slug='   ').id == global_rule.id
+
+    # 2. Matching slug selects its project-specific rule (latest eligible).
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig, slug='synthetic-topic-alpha').id == alpha_rule.id
+
+    # 3. Different slug ignores alpha's rule and falls back to global rule.
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig, slug='synthetic-topic-beta').id == global_rule.id
+
+    # 4. Append-order semantics: a newer global rule after a scoped rule wins for both slug=None and matching slug.
+    newer_global = playbook.append_rule(
+        tmp_path,
+        source='seed',
+        station='repair',
+        signature=sig,
+        action='delegate',
+        delegate_role='writer',
+        direction='Quy tắc chung mới hơn.',
+        created='2026-11-28',
+    )
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig).id == newer_global.id
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig, slug='synthetic-topic-alpha').id == newer_global.id
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig, slug='synthetic-topic-beta').id == newer_global.id
 
 
 @pytest.mark.parametrize(
@@ -296,7 +367,8 @@ def test_doctor_answer_learns_project_specific_rule(tmp_path, monkeypatch):
             'expected_revision': '001',
         },
     )
-    learned = playbook.match_rule(tmp_path, station='repair', signature=q['signature'])
+    assert playbook.match_rule(tmp_path, station='repair', signature=q['signature']) is None
+    learned = playbook.match_rule(tmp_path, station='repair', signature=q['signature'], slug=project.name)
     assert learned is not None
     assert learned.source == 'doctor'
     assert learned.action == 'retry_cycle'
@@ -568,7 +640,8 @@ def test_selecting_doctor_option_opt_n_applies_action_and_learns_rule(tmp_path, 
             'expected_revision': '001',
         },
     )
-    learned = playbook.match_rule(tmp_path, station='repair', signature=sig)
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig) is None
+    learned = playbook.match_rule(tmp_path, station='repair', signature=sig, slug=project.name)
     assert learned is not None
     assert learned.source == 'doctor'
     assert learned.action == 'delegate'

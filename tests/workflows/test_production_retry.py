@@ -452,3 +452,39 @@ def test_identical_file_lock_escalates_per_agent_task_and_resets(tmp_path):
     record = read_yaml(production_retry._agent_path(tmp_path, project.name))['steps']['draft']
     assert record['kind'] == 'transient'
     assert record['consecutive_failures'] == 1
+
+
+def test_code_defect_keeps_ticket_key_across_target_edits(tmp_path: Path) -> None:
+    from healthvideo.workflows import incidents
+
+    project = _setup_project(tmp_path)
+    state = WorkflowState.MEDICALLY_APPROVED
+    board = project / "revisions/001/storyboard/storyboard.yaml"
+    data = {"scenes": [{"id": "S43", "visual": "credit_card"}]}
+    write_yaml_atomic(board, data)
+
+    failure = incidents.Incident(
+        "001",
+        "produce",
+        "io.validator_error",
+        incidents.Target(file="storyboard/storyboard.yaml", scene="S43"),
+        "whole-package-hash-001",
+        "code_defect",
+        "validator protocol error",
+    )
+    record_failure(tmp_path, project, state, incidents.IncidentError(failure))
+    ticket = incidents.open_tickets(tmp_path)[0]
+    assert ticket["incident_key"] == failure.key()
+    assert retry_status(tmp_path, project, state)["allowed"] is False
+
+    # Editing the target does not drift a code_defect incident key or lose its ticket release.
+    data["scenes"][0]["visual"] = "updated_card"
+    write_yaml_atomic(board, data)
+    assert retry_status(tmp_path, project, state)["allowed"] is False
+    resolved = production_retry.production_incident(tmp_path, project.name, project_dir=project)
+    assert resolved is not None and resolved.key() == failure.key()
+
+    incidents.close_ticket(tmp_path, ticket["id"], commit="abc1234")
+    assert retry_status(tmp_path, project, state)["allowed"] is True
+    resolved_after_close = production_retry.production_incident(tmp_path, project.name, project_dir=project)
+    assert resolved_after_close is not None and resolved_after_close.key() == failure.key()

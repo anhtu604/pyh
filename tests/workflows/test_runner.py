@@ -1135,3 +1135,165 @@ def test_reused_failed_review_records_failed_attempt_and_skips_next_poll(tmp_pat
     ]
     decisions = [ev['action'] for ev in events if ev.get('event') == 'incident_decision']
     assert decisions == ['run', 'skip_no_change']
+
+
+def test_execute_produce_and_orchestration_respect_package_hash_mismatch_and_retry_on_change(tmp_path):
+    """Whole-package hash != target hash must still hold produce until the real target changes."""
+    from datetime import UTC, datetime
+
+    from healthvideo.domain.gate_review import GateKind
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import incidents, production_retry, runner
+    from healthvideo.workflows.gate_review import approve_gate
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    board_path = project / 'revisions/001/storyboard/storyboard.yaml'
+    board_data = read_yaml(board_path)
+    board_data['scenes'].append({**board_data['scenes'][0], 'id': 'S43'})
+    write_yaml_atomic(board_path, board_data)
+
+    state = WorkflowState.MEDICALLY_APPROVED
+    pkg_hash = 'whole-package-hash-different-from-target-s43'
+    failure = incidents.Incident(
+        revision='001',
+        station='produce',
+        code='component.CreditCard.missing_assets',
+        target=incidents.Target(file='storyboard/storyboard.yaml', scene='S43'),
+        input_hash=pkg_hash,
+        klass='deterministic_data',
+        message='CreditCard missing asset metadata',
+    )
+    assert production_retry._target_hash(project, failure) != pkg_hash
+    production_retry.record_failure(tmp_path, project, state, incidents.IncidentError(failure))
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is False
+
+    produce_calls = 0
+
+    def fake_produce(_project_dir):
+        nonlocal produce_calls
+        produce_calls += 1
+
+    deps = runner.RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: state,
+        reject_note=lambda _: None,
+        python_steps={'produce': fake_produce},
+        invoke=lambda *a, **kw: pytest.fail('no agent should run'),
+        changed_code_paths=lambda _: [],
+        posts_ready=lambda _: True,
+        shorts_plan_ready=lambda _: True,
+        visual_review_pending=lambda _: False,
+        product_review_pending=lambda _: False,
+    )
+    entry = QueueEntry(slug=project.name, title='CreditCard S43', question='Q?', added='2026-11-30')
+
+    # Unchanged target: both direct _execute_produce and full _run_topic must NOT invoke produce.
+    ok, _, _ = runner._execute_produce(tmp_path, deps, entry, project, runner.RunReport())
+    assert ok is False
+    report = runner.RunReport()
+    runner._run_topic(tmp_path, deps, entry, report, once=True)
+    assert produce_calls == 0
+    assert project.name in report.blocked
+
+    # Editing an unrelated scene does not change S43 target hash -> produce still held.
+    board_data['scenes'][0]['visual'] = 'unrelated_change'
+    write_yaml_atomic(board_path, board_data)
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is False
+    ok_unrelated, _, _ = runner._execute_produce(tmp_path, deps, entry, project, runner.RunReport())
+    assert ok_unrelated is False
+    assert produce_calls == 0
+
+    # Editing real target scene S43 changes target hash -> evaluated and retried properly.
+    board_data['scenes'][-1]['visual'] = 'fixed_s43_visual'
+    write_yaml_atomic(board_path, board_data)
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is True
+    retry_report = runner.RunReport()
+    runner._run_topic(tmp_path, deps, entry, retry_report, once=True)
+    assert produce_calls == 1
+    assert project.name not in retry_report.blocked
+
+
+def test_execute_produce_resume_and_code_defect_paths_preserve_incident_key(tmp_path):
+    """Resume releases and code_defect tickets stay bound to the recorded package-hash key."""
+    from datetime import UTC, datetime
+
+    from healthvideo.domain.gate_review import GateKind
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import incidents, production_retry, runner
+    from healthvideo.workflows.gate_review import approve_gate
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    state = WorkflowState.MEDICALLY_APPROVED
+
+    produce_calls = 0
+
+    def fake_produce(_project_dir):
+        nonlocal produce_calls
+        produce_calls += 1
+
+    deps = runner.RunDeps(
+        create_project=lambda *a: project,
+        read_state=lambda _: state,
+        reject_note=lambda _: None,
+        python_steps={'produce': fake_produce},
+        invoke=lambda *a, **kw: pytest.fail('no agent should run'),
+        changed_code_paths=lambda _: [],
+        posts_ready=lambda _: True,
+        shorts_plan_ready=lambda _: True,
+        visual_review_pending=lambda _: False,
+        product_review_pending=lambda _: False,
+    )
+    entry = QueueEntry(slug=project.name, title='Resume and defect', question='Q?', added='2026-11-30')
+
+    # 1. Resume path (doctor_decision release on deterministic_data with whole-package hash != target hash).
+    det_inc = incidents.Incident(
+        revision='001',
+        station='produce',
+        code='component.CreditCard.missing_assets',
+        target=incidents.Target(file='storyboard/storyboard.yaml', scene='S01'),
+        input_hash='pkg-hash-resume-001',
+        klass='deterministic_data',
+        message='CreditCard missing asset metadata',
+    )
+    production_retry.record_failure(tmp_path, project, state, incidents.IncidentError(det_inc))
+    incidents.record_release(tmp_path, project.name, det_inc.key(), 'doctor_decision')
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is True
+    runner._run_topic(tmp_path, deps, entry, runner.RunReport(), once=True)
+    assert produce_calls == 1
+    # Release on det_inc.key() was consumed (not left unspent on a different key).
+    assert incidents.preview_decision(tmp_path, project.name, det_inc).action == 'skip_no_change'
+
+    # 2. code_defect path with whole-package hash != target hash: open ticket blocks without duplicating,
+    #    and close_ticket resumes produce once even if storyboard was also edited.
+    defect_inc = incidents.Incident(
+        revision='001',
+        station='produce',
+        code='io.validator_error',
+        target=incidents.Target(file='storyboard/storyboard.yaml', scene='S01'),
+        input_hash='pkg-hash-defect-001',
+        klass='code_defect',
+        message='TS validator returned empty stdout',
+    )
+    production_retry.record_failure(tmp_path, project, state, incidents.IncidentError(defect_inc))
+    open_before = incidents.open_tickets(tmp_path)
+    assert len(open_before) == 1 and open_before[0]['incident_key'] == defect_inc.key()
+
+    ok_open, _, _ = runner._execute_produce(tmp_path, deps, entry, project, runner.RunReport())
+    assert ok_open is False
+    assert produce_calls == 1
+    assert len(incidents.open_tickets(tmp_path)) == 1
+
+    board_path = project / 'revisions/001/storyboard/storyboard.yaml'
+    board_data = read_yaml(board_path)
+    board_data['scenes'][0]['visual'] = 'edited_during_ticket'
+    write_yaml_atomic(board_path, board_data)
+    incidents.close_ticket(tmp_path, open_before[0]['id'], commit='abc1234')
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is True
+    runner._run_topic(tmp_path, deps, entry, runner.RunReport(), once=True)
+    assert produce_calls == 2

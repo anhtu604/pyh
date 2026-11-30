@@ -433,3 +433,135 @@ def test_validate_render_inputs_cli_and_io_error(tmp_path: Path) -> None:
     assert incidents[0].klass == "code_defect"
     assert incidents[0].code == "io.read_error"
     assert incidents[0].revision == "002"
+
+
+def _stub_validator_run(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *,
+    returncode: int,
+    stdout_text: str = "",
+    stderr_text: str = "",
+    captured: list[dict[str, object]] | None = None,
+) -> tuple[Path, Path]:
+    import subprocess
+
+    from healthvideo.render import input as render_input_mod
+
+    root = tmp_path / "repo"
+    script = root / "video" / "scripts" / "validate-render-input.ts"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("// stub\n", encoding="utf-8")
+    input_path = tmp_path / "render-input.json"
+    input_path.write_text("{}", encoding="utf-8")
+
+    def fake_run_bounded(argv, *, timeout, cwd, stdout, stderr, check):
+        if captured is not None:
+            captured.append({"argv": list(argv), "cwd": cwd, "check": check})
+        stdout.write(stdout_text.encode("utf-8"))
+        stderr.write(stderr_text.encode("utf-8"))
+        return subprocess.CompletedProcess(argv, returncode)
+
+    monkeypatch.setattr(render_input_mod, "run_bounded", fake_run_bounded)
+    return root, input_path
+
+
+@pytest.mark.parametrize(
+    ("returncode", "stdout_text"),
+    [
+        (0, ""),
+        (0, "   \n"),
+        (0, "not json"),
+        (0, "[]"),
+        (0, '{"issues": []}'),
+        (0, '{"ok": 1, "issues": []}'),
+        (0, '{"ok": true, "issues": ["bad"]}'),
+        (0, '{"ok": false, "issues": []}'),
+        (0, '{"ok": false, "issues": [{"code": "zod.too_small", "message": "bad"}]}'),
+        (0, '{"ok": true, "issues": [{"code": "zod.too_small", "message": "bad"}]}'),
+        (1, '{"ok": true, "issues": []}'),
+        (1, '{"ok": false, "issues": []}'),
+        (1, '{"ok": false, "issues": ["not-a-dict"]}'),
+        (2, '{"ok": true, "issues": []}'),
+        (2, '{"ok": false, "issues": []}'),
+        (2, "malformed stdout"),
+        (3, '{"ok": false, "issues": [{"code": "zod.too_small", "message": "bad"}]}'),
+    ],
+)
+def test_validate_render_inputs_reports_code_defect_on_invalid_or_contradictory_protocol(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, returncode: int, stdout_text: str
+) -> None:
+    from healthvideo.render.input import validate_render_inputs
+    from healthvideo.workflows.incidents import Target
+
+    root, input_path = _stub_validator_run(
+        monkeypatch, tmp_path, returncode=returncode, stdout_text=stdout_text
+    )
+    incidents = validate_render_inputs(
+        [input_path], revision="002", station="produce", input_hash="h1", project_root=root
+    )
+    assert len(incidents) == 1
+    assert incidents[0].klass == "code_defect"
+    assert incidents[0].code == "io.validator_error"
+    assert incidents[0].target == Target(file="video/scripts/validate-render-input.ts")
+    assert (incidents[0].revision, incidents[0].station, incidents[0].input_hash) == ("002", "produce", "h1")
+
+
+def test_validate_render_inputs_verified_ok_and_v2_exit_1_2_issue_lists(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import json
+
+    from healthvideo.render.input import validate_render_inputs
+    from healthvideo.workflows.incidents import Target
+
+    captured: list[dict[str, object]] = []
+    root, input_path = _stub_validator_run(
+        monkeypatch, tmp_path / "ok", returncode=0,
+        stdout_text='{"ok": true, "issues": []}\n',
+        stderr_text="ExperimentalWarning: Type Stripping\n",
+        captured=captured,
+    )
+    assert validate_render_inputs([input_path], project_root=root) == []
+    argv = captured[0]["argv"]
+    assert isinstance(argv, list) and Path(argv[0]).stem.lower() == "node"
+    assert argv[1:] == [
+        "--experimental-strip-types",
+        str(root.resolve() / "video" / "scripts" / "validate-render-input.ts"),
+        str(input_path),
+    ]
+    assert captured[0]["cwd"] == str(root.resolve()) and captured[0]["check"] is False
+
+    issues = [
+        {"file": "render-input.json", "path": "scenes.0.source_card.journal", "scene_id": "S21",
+         "shot_id": None, "clip_id": None, "code": "zod.too_small", "message": "too small"},
+        {"file": "CL01.render-input.json", "path": "scenes.2.resolved_shots.1", "scene_id": "S43",
+         "shot_id": "SH02", "clip_id": "CL01", "code": "component.CreditCard.missing_assets",
+         "message": "missing r5_assets"},
+    ]
+    root1, p1 = _stub_validator_run(
+        monkeypatch, tmp_path / "exit1", returncode=1, stdout_text=json.dumps({"ok": False, "issues": issues})
+    )
+    inc1 = validate_render_inputs([p1], revision="002", station="storyboard_design", project_root=root1)
+    assert [(i.klass, i.code) for i in inc1] == [
+        ("deterministic_data", "zod.too_small"),
+        ("deterministic_data", "component.CreditCard.missing_assets"),
+    ]
+    assert inc1[1].target == Target(
+        file="CL01.render-input.json", scene="S43", shot="SH02", clip="CL01", field="scenes.2.resolved_shots.1"
+    )
+
+    exit2 = [
+        issues[1],
+        {"file": "missing.json", "path": "", "scene_id": None, "shot_id": None, "clip_id": None,
+         "code": "io.read_error", "message": "ENOENT"},
+    ]
+    root2, p2 = _stub_validator_run(
+        monkeypatch, tmp_path / "exit2", returncode=2, stdout_text=json.dumps({"ok": False, "issues": exit2})
+    )
+    inc2 = validate_render_inputs([p2], revision="002", station="produce", project_root=root2)
+    assert [(i.klass, i.code) for i in inc2] == [
+        ("code_defect", "component.CreditCard.missing_assets"),
+        ("code_defect", "io.read_error"),
+    ]
+    assert inc2[1].target == Target(file="missing.json")

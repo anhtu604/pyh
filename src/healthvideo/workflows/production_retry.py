@@ -334,7 +334,7 @@ def production_incident(root: Path, slug: str, *, project_dir: Path | None = Non
     if "incident" not in record:
         return None
     failure = incidents.incident_from_data(record["incident"])
-    if project_dir is not None:
+    if project_dir is not None and failure.klass != "code_defect":
         current = _target_hash(project_dir, failure)
         if current != record["observed_hash"]:
             return replace(failure, input_hash=current)
@@ -416,7 +416,7 @@ def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[st
         incident = incidents.incident_from_data(record["incident"])
         if incident.revision == _revision(project_dir):
             current_hash = _target_hash(project_dir, incident)
-            changed = current_hash != record["observed_hash"]
+            changed = incident.klass != "code_defect" and current_hash != record["observed_hash"]
             current = replace(incident, input_hash=current_hash) if changed else incident
             decision = incidents.preview_decision(root, project_dir.name, current, now=_now())
             allowed = decision.action == "run"

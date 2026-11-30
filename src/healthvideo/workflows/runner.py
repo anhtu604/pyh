@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 from contextlib import contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -2257,13 +2257,8 @@ def _execute_produce(
     rev_id = _active_revision_id(project_dir)
     fp = agent_fingerprint(root, project_dir, "produce", "")
     prod_inc = production_retry.production_incident(root, entry.slug, project_dir=project_dir)
-    if prod_inc is not None:
-        if prod_inc.revision != rev_id:
-            prod_inc = None
-        else:
-            current_hash = production_retry._target_hash(project_dir, prod_inc)
-            if current_hash != prod_inc.input_hash:
-                prod_inc = replace(prod_inc, input_hash=current_hash)
+    if prod_inc is not None and prod_inc.revision != rev_id:
+        prod_inc = None
     if prod_inc is None:
         prod_inc = incidents.Incident(
             revision=rev_id,
