@@ -637,3 +637,8 @@ phases:
     status: done
     owner: codex
     note: 'Xong 209e8c8: bộ kiểm Python/TS nhận hình minh họa cấp cảnh cho StoryShot như bộ dựng; bác sĩ chọn giao đạo diễn storyboard hoặc thợ dựng thì guidance được ghi trước khi gỡ chặn, câu trả lời đã bị tiêu được áp dụng lại một lần. pytest 3577 đạt, 4 bỏ qua; Vitest validation và tsc sạch; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+  - id: FIX.ROUTE5
+    title: 'Sau sửa có phạm vi thì dựng và chấm lại; bỏ chặn product cũ; lỗi bộ kiểm trả về agent một lần trước khi mở phiếu'
+    status: doing
+    owner: codex
+    note: 'Codex đang sửa ba điểm dừng sau 209e8c8: gạo lứt lặp giao đạo diễn theo issue chấm cũ; PYH-004 bị chặn lại bởi lý do product_review cũ đã trả lời; hóc xương cá lỗi mascot đầu chương bị coi là lỗi code.'
