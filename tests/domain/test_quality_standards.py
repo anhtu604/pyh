@@ -313,7 +313,7 @@ def test_story_shot_without_text_passes_with_asset_or_mascot_and_rejects_empty()
     )
     validate_r5_contract(board_with_mascot, script)
 
-    # Rejected when neither asset_paths nor scene mascot is present.
+    # Rejected when no scene visual or shot asset is available.
     board_empty = Storyboard(
         title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
         scenes=[{"id": "S09", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
@@ -322,3 +322,17 @@ def test_story_shot_without_text_passes_with_asset_or_mascot_and_rejects_empty()
     )
     with pytest.raises(ValueError, match="S09 shot SH1: StoryShot requires asset_paths or a scene mascot"):
         validate_r5_contract(board_empty, script)
+
+    scene_with_whiteboard = board_empty.scenes[0].model_dump()
+    scene_with_whiteboard["visual_assets"] = [{"path": "assets/r5/story.png", "role": "whiteboard"}]
+    board_with_whiteboard = Storyboard.model_validate({
+        **board_empty.model_dump(), "scenes": [scene_with_whiteboard],
+    })
+    validate_r5_contract(board_with_whiteboard, script)
+
+    scene_with_whiteboard["visual_assets"][0]["path"] = "assets/r5/story:broken.png"
+    board_with_invalid_visual = Storyboard.model_validate({
+        **board_empty.model_dump(), "scenes": [scene_with_whiteboard],
+    })
+    with pytest.raises(ValueError, match="StoryShot requires asset_paths"):
+        validate_r5_contract(board_with_invalid_visual, script)

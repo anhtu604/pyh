@@ -13,6 +13,10 @@ export type RuleIssue = {
   shot_id: string;
 };
 
+// Match TakeawayCard's path rule without loading a TSX module in the headless validator.
+const SAFE_RELATIVE_ASSET_PATH =
+  /^(?!\.?\/?$)(?![A-Za-z]:)(?!\/)(?!.*\\)(?!.*(?:^|\/)\.\.(?:\/|$))[^\s:]+$/;
+
 export type AssetLike = {
   path: string;
   license?: string;
@@ -40,7 +44,7 @@ export type CheckShotContext = {
   sceneId: string;
   allShots?: readonly ResolvedR5Shot[];
   r5Assets: readonly AssetLike[];
-  sceneVisualAssets?: Scene['visual_assets'];
+  sceneVisualAssets?: ReadonlyArray<Omit<NonNullable<Scene['visual_assets']>[number], 'role'> & {role: string}>;
   textWindows?: readonly ResolvedR5Shot['text_windows'][number][];
   stageActions?: LeakStageActions;
 };
@@ -343,13 +347,16 @@ export const checkShot = (
     }
 
     case 'StoryShot': {
-      const hasMascot = Boolean(
-        (ctx.sceneVisualAssets ?? []).some((a) => a.role === 'mascot'),
+      const sceneAssets = ctx.sceneVisualAssets ?? [];
+      const hasMascot = sceneAssets.some((asset) => asset.role === 'mascot');
+      const hasSceneIllustration = shot.asset_paths.length === 0 && sceneAssets.some(
+        ({role, path}) => (role === 'whiteboard' || role === 'illustration')
+          && path === path.trim() && SAFE_RELATIVE_ASSET_PATH.test(path),
       );
-      if (ctx.r5Assets.length === 0 && !hasMascot) {
+      if (ctx.r5Assets.length === 0 && !hasMascot && !hasSceneIllustration) {
         push(
           'component.StoryShot.missing_asset_or_mascot',
-          'StoryShot requires at least one licensed asset_path or a scene mascot',
+          'StoryShot requires at least one licensed asset_path or a scene mascot or illustration',
         );
       }
       break;

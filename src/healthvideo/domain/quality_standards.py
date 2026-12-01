@@ -307,6 +307,12 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
         component_issues = []
         for scene in board.scenes:
             has_mascot = any(asset.role == "mascot" for asset in scene.visual_assets)
+            # VisualAssetRef enforces relative POSIX paths. Remotion also rejects
+            # colons anywhere and whitespace in older scene asset references.
+            has_scene_illustration = any(
+                asset.role in {"whiteboard", "illustration"} and not re.search(r"[\s:]", asset.path)
+                for asset in scene.visual_assets
+            )
             # ScaleChain falls back to tiers from all resolved shots in this scene.
             has_tier = any(shot.tier for shot in scene.shots)
             scene_end = scene.start_frame + scene.duration_frames
@@ -349,8 +355,8 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
                         f"Scene {scene.id} shot {shot.id} frame [{scene.start_frame},{scene_end}): "
                         f"{shot.component} requires {requirement}; owner=storyboard_director"
                     )
-                if shot.component == "StoryShot" and not (shot.asset_paths or has_mascot):
-                    too_long.append(f"{where} requires asset_paths or a scene mascot in visual_assets")
+                if shot.component == "StoryShot" and not (shot.asset_paths or has_mascot or has_scene_illustration):
+                    too_long.append(f"{where} requires asset_paths or a scene mascot or illustration in visual_assets")
                 if shot.component != "TakeawayCard":
                     continue
                 for window in shot.text_windows:

@@ -2607,6 +2607,7 @@ def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monke
 
     from healthvideo.storage.files import write_yaml_atomic
     from healthvideo.workflows import (
+        chat,
         doctor_questions,
         incidents,
         product_review,
@@ -2644,6 +2645,7 @@ def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monke
     guidance_path = logs / 'leader-guidance.yaml'
     seen = []
     original_wake = factory.wake_background
+    monkeypatch.setattr(chat, 'start', lambda *_: None)
 
     def wake(root):
         seen.append(read_yaml(guidance_path) if guidance_path.is_file() else None)
@@ -2684,6 +2686,127 @@ def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monke
         with pytest.raises(ValueError, match='[Ss]cope|S06'):
             product_review.check_repair(project, before)
         board_path.write_bytes(before[board_path.relative_to(tmp_path).as_posix()])
+
+
+@pytest.mark.parametrize(('selected_role', 'busy_boundary'), [
+    ('storyboard_director', False), ('editor', False), ('pause_project', False), ('storyboard_director', True),
+])
+def test_worker_station12_escalation_applies_the_selected_route(tmp_path, monkeypatch, selected_role, busy_boundary):
+    from dataclasses import replace
+    from datetime import UTC, datetime, timedelta
+
+    from healthvideo.agents import AllAgentsExhausted
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import canonical_json_hash, write_yaml_atomic
+    from healthvideo.workflows import (
+        chat,
+        doctor_questions,
+        incidents,
+        product_review,
+        review_budget,
+        runner,
+    )
+    from healthvideo.workflows import repair_service as repair
+    from healthvideo.workflows.gate_review import GateKind, approve_gate
+    from tests.helpers import create_long_form_project_fixture
+
+    project = create_long_form_project_fixture(tmp_path / 'projects')
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    manifest_path = project / 'project.yaml'
+    write_yaml_atomic(manifest_path, {**read_yaml(manifest_path), 'state': 'production_in_progress'})
+    layout = repair.resolve_project_layout(project)
+    rev, slug = layout.artifact_root, project.name
+    logs = tmp_path / 'topics/logs' / slug
+    logs.mkdir(parents=True)
+    detail = 'duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng.'
+    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_yaml_atomic(rev / product_review.RENDER_MANIFEST, {'input_hash': 'render-5'})
+    budget_path = rev / review_budget.LEDGER
+    write_yaml_atomic(budget_path, {'version': 1, 'stages': {'product': [
+        {'event_id': f'legacy:{i}', 'recorded_result': {'passed': False}} for i in range(5)
+    ]}})
+    for i in range(3):
+        review_budget.grant_extra_round(rev, 'product', source='doctor', issue_key='PR3-01', grant_id=f'g{i}')
+    budget_before = budget_path.read_bytes()
+    status = review_budget.review_budget_status(rev, 'product')
+    assert (status['used'], status['limit']) == (5, 6)
+    write_yaml_atomic(rev / product_review.LOG, {'rounds': [{
+        'round': 5, 'passed': False, 'summary': 'Cần chỉnh bố cục.', 'issues': [
+            {'issue_id': 'PR3-01', 'criterion': 'hinh_ro', 'at': 'S09@00:30',
+             'problem': 'Bảng khó đọc.', 'fix': 'Chỉnh bố cục.', 'fixable': False, 'edits': []},
+        ],
+    }]})
+    approval = rev / 'reviews/medical-approval.yaml'
+    approval_before = approval.read_bytes()
+    raw = repair._blocked_incident(tmp_path, slug, layout, detail)
+    evidence = repair._editorial_evidence(layout, raw, detail)
+    failure = replace(raw, input_hash=canonical_json_hash(evidence), klass='doctor_decision')
+    incidents.record_evidence(tmp_path, slug, failure)
+    direction = 'Chỉnh bố cục storyboard/storyboard.yaml ở S05–S06.'
+    options = repair._build_doctor_options({'doctor_options': [
+        {'label': role, 'action': 'delegate', 'delegate_role': role, 'direction': direction}
+        for role in ('storyboard_director', 'editor')
+    ]})
+    question = doctor_questions.ask(
+        tmp_path, slug, station='repair', kind='escalation', question='Chọn cách sửa trình bày.',
+        signature='repair:station12_presentation_budget', options=options, incident=failure,
+        context=repair._editorial_context(evidence, detail),
+    )
+    option_id = {'storyboard_director': 'opt-1', 'editor': 'opt-2', 'pause_project': 'pause_project'}[selected_role]
+    monkeypatch.setattr(factory, 'wake_background', lambda _: None)
+    monkeypatch.setattr(chat, 'start', lambda *_: None)
+    delegate = repair._delegate_content_fix
+    before_guidance = []
+
+    def observe_delegate(*args, **kwargs):
+        before_guidance.append((
+            runner._waiting_for_repair_idle(tmp_path, slug, layout.manifest.state),
+            incidents.preview_decision(tmp_path, slug, failure).action,
+        ))
+        if busy_boundary and len(before_guidance) == 1:
+            with chat.step_boundary(tmp_path, slug):
+                return delegate(*args, **kwargs)
+        return delegate(*args, **kwargs)
+
+    monkeypatch.setattr(repair, '_delegate_content_fix', observe_delegate)
+    dashboard.answer_doctor_question(tmp_path, slug, {
+        'question_id': question['id'], 'option_id': option_id, 'expected_revision': '001',
+    })
+    assert budget_path.read_bytes() == budget_before
+    assert approval.read_bytes() == approval_before
+    guidance_path = logs / 'leader-guidance.yaml'
+    if selected_role == 'pause_project':
+        assert (logs / 'paused.yaml').is_file()
+        assert not guidance_path.exists()
+        return
+
+    if busy_boundary:
+        assert not guidance_path.exists()
+        assert (logs / 'blocked.txt').is_file()
+        assert repair.repair_once(tmp_path, slug) == 'retry_requested'
+    assert before_guidance == [(True, 'ask_doctor')] * (2 if busy_boundary else 1)
+    guidance = read_yaml(guidance_path)
+    assert (guidance['revision'], guidance['role'], guidance['step']) == ('001', selected_role, 'revise_product')
+    assert direction in guidance['brief']
+    assert guidance['question_id'] == question['id']
+    assert runner._allowed_revise_product_scope(tmp_path, project) == ({'S05', 'S06'}, False)
+    assert not (logs / 'blocked.txt').exists()
+
+    dispatched = []
+
+    def invoke(*args, step, **kwargs):
+        dispatched.append(step)
+        raise AllAgentsExhausted(datetime.now(UTC) + timedelta(hours=1))
+
+    deps = runner.RunDeps(
+        create_project=lambda *a: project, read_state=lambda _: layout.manifest.state, reject_note=lambda _: None,
+        python_steps={}, invoke=invoke, changed_code_paths=lambda _: [], visual_review_pending=lambda _: False,
+        product_review_pending=lambda _: True, posts_ready=lambda _: True, shorts_plan_ready=lambda _: True,
+    )
+    entry = QueueEntry(slug=slug, title='Presentation', question='Fixture?', added='2026-12-01')
+    runner._run_topic(tmp_path, deps, entry, runner.RunReport(), once=True)
+    assert dispatched == ['revise_product']
+    assert budget_path.read_bytes() == budget_before
 
 
 def test_repair_summary_hides_stale_interrupted_when_project_not_blocked(tmp_path):

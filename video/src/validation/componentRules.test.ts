@@ -351,6 +351,23 @@ describe('componentRules.checkShot', () => {
     expect(passed).toEqual([]);
   });
 
+  it.each([
+    ['whiteboard', 'assets/r5/story.png', true],
+    ['illustration', 'assets/r5/story.png', true],
+    ['chart', 'assets/r5/story.png', false],
+    ['whiteboard', 'assets/r5/story:broken.png', false],
+  ] as const)('checks a StoryShot scene visual with role %s and path %s', (role, path, valid) => {
+    const shot = makeShot('StoryShot', {asset_paths: []});
+    const issues = checkShot(shot, {
+      sceneId: 'S17',
+      allShots: [shot],
+      r5Assets: [],
+      // The renderer also accepts the illustration alias in direct scene props.
+      sceneVisualAssets: [{path, role}],
+    });
+    expect(issues.map(issue => issue.code)).toEqual(valid ? [] : ['component.StoryShot.missing_asset_or_mascot']);
+  });
+
   it('checks shot asset metadata provenance and scene-level R5 rules', () => {
     const shot = makeShot('ZoomChain');
     const missingMeta = resolveAndCheckShotAssets('S20', shot, []);

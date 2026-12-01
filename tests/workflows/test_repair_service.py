@@ -1386,7 +1386,10 @@ def test_production_ticket_can_be_closed_before_repair_worker_sees_it(tmp_path, 
     assert released == [project.name]
 
 
-def test_fixed_storyboard_routing_ticket_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch):
+@pytest.mark.parametrize('role', [None, 'storyboard_director', 'editor'])
+def test_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch, role):
+    from dataclasses import replace
+
     from healthvideo.storage.files import sha256_file
     from healthvideo.workflows import runner
 
@@ -1412,37 +1415,61 @@ def test_fixed_storyboard_routing_ticket_recovers_consumed_doctor_direction_once
         '001', 'product_review', 'legacy:review stopped', repair.incidents.Target(),
         sha256_file(render), 'doctor_decision',
     )
+    option = {'id': 'retry_repair_cycle', 'label': 'Sửa hình', 'direction': direction}
+    detail = 'duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng.'
+    if role:
+        logs.mkdir(parents=True)
+        (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+        raw = repair._blocked_incident(tmp_path, slug, layout, detail)
+        evidence = repair._editorial_evidence(layout, raw, detail)
+        prior = replace(raw, input_hash=repair.canonical_json_hash(evidence), klass='doctor_decision')
+        option.update(id='opt-1', action='delegate', delegate_role=role)
     repair.incidents.record_evidence(tmp_path, slug, prior)
     question = repair.doctor_questions.ask(
         tmp_path, slug, station='repair', kind='escalation', question='Chọn cách sửa trình bày',
-        options=[{'id': 'retry_repair_cycle', 'label': 'Sửa hình', 'direction': direction},
-                 {'id': 'pause_project', 'label': 'Tạm dừng'}],
+        options=[option, {'id': 'pause_project', 'label': 'Tạm dừng'}],
         incident=prior,
     )
-    repair.doctor_questions.answer(tmp_path, slug, question['id'], 'retry_repair_cycle')
-    assert repair._doctor_release(tmp_path, slug, layout, question['id'], 'bước product_review dừng')
-    route_error = repair.incidents.Incident(
-        '001', 'revise_product', 'legacy:bước revise_product ngoài quyền sửa (editor); -> storyboard_director',
-        repair.incidents.Target(), '', 'code_defect',
-    )
-    ticket = repair._hold_for_dev(tmp_path, slug, route_error, {'revision': '001'}, cause='Sai vai')
-    repair.incidents.close_ticket(tmp_path, ticket['ticket_id'], commit='abc1234')
+    repair.doctor_questions.answer(tmp_path, slug, question['id'], option['id'])
+    assert repair._doctor_release(tmp_path, slug, layout, question['id'], detail)
+    if role is None:
+        route_error = repair.incidents.Incident(
+            '001', 'revise_product', 'legacy:bước revise_product ngoài quyền sửa (editor); -> storyboard_director',
+            repair.incidents.Target(), '', 'code_defect',
+        )
+        ticket = repair._hold_for_dev(tmp_path, slug, route_error, {'revision': '001'}, cause='Sai vai')
+        repair.incidents.close_ticket(tmp_path, ticket['ticket_id'], commit='abc1234')
+    else:
+        repair.doctor_questions.ask(
+            tmp_path, slug, station='repair', kind='escalation', question='Hỏi lại cùng bước.',
+            options=[option, {'id': 'pause_project', 'label': 'Tạm dừng'}],
+            fingerprint='duplicate-escalation',
+        )
     guidance = logs / 'leader-guidance.yaml'
     before = budget.read_bytes()
     monkeypatch.setattr(repair, '_active', lambda *_: False)
 
     assert repair.repair_once(tmp_path, slug) == 'retry_requested'
-    assert read_yaml(guidance)['role'] == 'storyboard_director'
+    assert read_yaml(guidance)['role'] == (role or 'storyboard_director')
     assert read_yaml(guidance)['step'] == 'revise_product'
     assert direction in read_yaml(guidance)['brief']
     assert runner._allowed_revise_product_scope(tmp_path, project) == ({'S05'}, False)
     stamp = guidance.stat().st_mtime_ns
-    assert repair.repair_once(tmp_path, slug) == 'waiting_retry'
+    if role is None:
+        assert repair.repair_once(tmp_path, slug) == 'waiting_retry'
+    else:
+        assert repair.repair_once(tmp_path, slug) == 'idle'
     assert guidance.stat().st_mtime_ns == stamp
     assert budget.read_bytes() == before
     assert approval.read_bytes() == approved
     assert repair.doctor_questions.open_question(tmp_path, slug) is None
-    assert len(repair.doctor_questions.history(tmp_path, slug)) == 1
+    history = repair.doctor_questions.history(tmp_path, slug)
+    assert [row['status'] for row in history] == (['answered'] if role is None else ['answered', 'superseded'])
+    if role is not None:
+        guidance.unlink()
+        (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+        assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+        assert not guidance.exists()
 
 
 @pytest.mark.parametrize('used', [1, 3])

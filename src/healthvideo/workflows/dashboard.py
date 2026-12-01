@@ -3737,8 +3737,8 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
                 ):
                     opt_action = 'delegate'
                     selected_opt = {**selected_opt, 'delegate_role': 'storyboard_director'}
-            if (opt_action == 'delegate' and (selected_opt or {}).get('delegate_role') == 'storyboard_director'
-                    and repair_service._can_delegate_revise_product(layout, 'storyboard_director')):
+            if (opt_action == 'delegate'
+                    and repair_service._can_delegate_revise_product(layout, (selected_opt or {}).get('delegate_role'))):
                 # A scoped presentation assignment is permission for this decision only.
                 can_learn = False
             if opt_id == 'pause_project':

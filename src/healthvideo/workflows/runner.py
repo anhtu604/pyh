@@ -1060,10 +1060,18 @@ def _matching_failed_incident(
     return None
 
 
+def _storyboard_only_product_guidance(guidance: dict[str, Any] | None) -> bool:
+    return bool(guidance and guidance.get("step") == "revise_product" and (
+        guidance.get("role") == "storyboard_director"
+        or (guidance.get("role") == "editor" and guidance.get("source") == "doctor-escalation"
+            and guidance.get("question_id"))
+    ))
+
+
 def _allowed_revise_product_scope(root: Path, project_dir: Path) -> tuple[set[str], bool]:
     """Return (allowed_scenes, allows_whole_storyboard) for active revise_product work."""
     guidance = _active_leader_guidance(root, project_dir)
-    if guidance and guidance.get("step") == "revise_product" and guidance.get("role") == "storyboard_director":
+    if guidance and _storyboard_only_product_guidance(guidance):
         return set(_SCENE_TARGET_RE.findall(str(guidance.get("brief") or ""))), False
     allowed_scenes: set[str] = set()
     allows_whole_storyboard = False
@@ -1440,8 +1448,10 @@ def _run_agent_invocation(
     from healthvideo.workflows import storyboard_parts
 
     role = deps.company.role_for_step(step)
+    storyboard_only_product = False
     if step == "revise_product":
         guidance = _active_leader_guidance(root, project_dir)
+        storyboard_only_product = _storyboard_only_product_guidance(guidance)
         if (guidance and guidance.get("step") == step and guidance.get("role") == "storyboard_director"
                 and "storyboard_director" in deps.company.roles):
             role = deps.company.roles["storyboard_director"]
@@ -1831,7 +1841,7 @@ def _run_agent_invocation(
                         manifest_path = project_dir / 'project.yaml'
                         if manifest_path.read_bytes() != checkpoint[manifest_path]:
                             raise ValueError('Repair scope violation: project manifest is read-only')
-                        if role.id == 'storyboard_director':
+                        if role.id == 'storyboard_director' or storyboard_only_product:
                             board_key = (repair_root / 'storyboard/storyboard.yaml').relative_to(
                                 project_dir.parent.parent,
                             ).as_posix()
