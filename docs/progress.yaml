@@ -634,6 +634,6 @@ phases:
     note: 'Xong db7bbc9: chỉ đạo trình bày bác sĩ chọn được giao đúng đạo diễn storyboard theo cảnh; chẩn đoán hold có phương án mở câu hỏi, không đứng im; dừng ngân sách cũ không còn chặn bước còn lượt; hết quota không tiêu quyết định bác sĩ. pytest 3571 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
   - id: FIX.ROUTE4
     title: 'Bộ kiểm nhận hình minh họa cấp cảnh cho StoryShot; câu trả lời bác sĩ chọn giao đạo diễn storyboard thành việc thật'
-    status: doing
+    status: done
     owner: codex
-    note: 'Codex đang sửa hai lỗi lộ ra sau bản db7bbc9: hóc xương cá bị bộ kiểm cũ chặn hình minh họa cấp cảnh; gạo lứt câu trả lời giao đạo diễn storyboard bị bước chấm tiêu mất.'
+    note: 'Xong 209e8c8: bộ kiểm Python/TS nhận hình minh họa cấp cảnh cho StoryShot như bộ dựng; bác sĩ chọn giao đạo diễn storyboard hoặc thợ dựng thì guidance được ghi trước khi gỡ chặn, câu trả lời đã bị tiêu được áp dụng lại một lần. pytest 3577 đạt, 4 bỏ qua; Vitest validation và tsc sạch; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
