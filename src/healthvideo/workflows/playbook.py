@@ -384,11 +384,18 @@ def incident_signature(station: str, detail: str, *, error_kind: str = '') -> st
     return f'{st}:{detected_kind}:{cleaned or "unknown"}'
 
 
+def review_budget_exhaustion_stage(detail: str) -> str | None:
+    """Identify an explicit revision review-budget exhaustion."""
+    match = re.search(r'Review budget exhausted:\s*(script|visual|product)\s*;\s*\d+/\d+',
+                      detail or '', re.IGNORECASE)
+    return match[1].lower() if match else None
+
+
 def review_budget_stage_from_detail(detail: str) -> str | None:
-    """Extract the editorial review_budget stage name when ``detail`` reports a budget exhaustion."""
+    """Identify the review stage associated with a reported editorial stop."""
     match = re.search(r'Review budget exhausted:\s*([a-z0-9:_-]+)', detail or '', re.IGNORECASE)
     if match:
-        stage = match.group(1).strip()
+        stage = match[1].lower()
         return stage if stage in {'script', 'visual', 'product'} else None
     lower = (detail or '').lower()
     if 'trạm 07 chưa đạt sau' in lower or 'trạm 07 cần hướng dẫn:' in lower:

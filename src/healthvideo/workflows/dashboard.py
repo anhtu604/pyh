@@ -1447,12 +1447,14 @@ def _dev_tickets(root: Path) -> list[dict]:
 
 
 def _awaiting_dev(root: Path, slug: str, revision: str) -> dict | None:
-    matching = [row for row in _dev_tickets(root)
-                if row['slug'] == slug and row['revision'] in {None, revision}]
+    matching = [row for row in incidents.open_tickets(root)
+                if row.get('slug') == slug and row.get('revision') in {None, revision}
+                and not repair_service.obsolete_review_budget_ticket(row, root / 'projects' / slug)]
     if not matching:
         return None
     ticket = max(matching, key=lambda row: str(row['opened_at'] or ''))
-    return {'ticket_id': ticket['id'], 'summary': ticket['summary'], 'opened_at': ticket['opened_at']}
+    return {'ticket_id': ticket['id'], 'summary': _first_line(ticket.get('cause'))[:220],
+            'opened_at': ticket['opened_at']}
 
 
 def overview(
@@ -3723,6 +3725,22 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
                 None,
             )
             opt_action = str(selected_opt.get('action') or '').strip() if isinstance(selected_opt, dict) else ''
+            direction = str((selected_opt or {}).get('direction') or '').strip()
+            if direction and (opt_id == 'retry_repair_cycle' or opt_action == 'retry_cycle'):
+                blocked = root / 'topics/logs' / slug / 'blocked.txt'
+                detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
+                stage = playbook.review_budget_stage_from_detail(detail)
+                if repair_service._can_delegate_revise_product(layout, 'storyboard_director') and (
+                    stage == 'product' or (stage is None and (
+                        opt_id == 'retry_repair_cycle' or 'storyboard/storyboard.yaml' in direction.replace('\\', '/')
+                    ))
+                ):
+                    opt_action = 'delegate'
+                    selected_opt = {**selected_opt, 'delegate_role': 'storyboard_director'}
+            if (opt_action == 'delegate' and (selected_opt or {}).get('delegate_role') == 'storyboard_director'
+                    and repair_service._can_delegate_revise_product(layout, 'storyboard_director')):
+                # A scoped presentation assignment is permission for this decision only.
+                can_learn = False
             if opt_id == 'pause_project':
                 dashboard_operations.pause_project(
                     root,
@@ -3740,7 +3758,10 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
                     else (base_dir or extra_text or label)
                 )
                 if opt_action == 'retry_cycle':
-                    repair_service.apply_retry_repair_cycle(root, slug, layout, wake=True, grant_id=f"doctor:{answered.get('id')}")
+                    repair_service.apply_retry_repair_cycle(
+                        root, slug, layout, grant_id=f"doctor:{answered.get('id')}", defer_review=True,
+                        direction=full_direction,
+                    )
                     if can_learn:
                         playbook.append_rule(
                             root,
@@ -3776,7 +3797,10 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
                             slug=slug,
                         )
             elif opt_id == 'retry_repair_cycle':
-                repair_service.apply_retry_repair_cycle(root, slug, layout, wake=True, grant_id=f"doctor:{answered.get('id')}")
+                repair_service.apply_retry_repair_cycle(
+                    root, slug, layout, grant_id=f"doctor:{answered.get('id')}", defer_review=True,
+                    direction=extra_text,
+                )
                 if can_learn:
                     playbook.append_rule(
                         root,

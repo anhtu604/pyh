@@ -1386,6 +1386,116 @@ def test_production_ticket_can_be_closed_before_repair_worker_sees_it(tmp_path, 
     assert released == [project.name]
 
 
+def test_fixed_storyboard_routing_ticket_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch):
+    from healthvideo.storage.files import sha256_file
+    from healthvideo.workflows import runner
+
+    project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
+    layout = repair.resolve_project_layout(project)
+    rev, slug = layout.artifact_root, project.name
+    logs = tmp_path / 'topics/logs' / slug
+    render = rev / 'renders/render-manifest.json'
+    write_yaml_atomic(render, {'render_input_sha256': 'current-render'})
+    approval = rev / 'reviews/medical-approval.yaml'
+    approved = approval.read_bytes()
+    budget = rev / repair.review_budget.LEDGER
+    write_yaml_atomic(budget, {'version': 1, 'stages': {'product': []}})
+    write_yaml_atomic(rev / repair.product_review.LOG, {'rounds': [{
+        'round': 1, 'passed': False, 'issues': [
+            {'issue_id': 'PR1-01', 'at': 'S05@00:48', 'criterion': 'hinh_ro',
+             'problem': 'S05 cần chỉnh bố cục; S44 cần phiếu kỹ thuật riêng.',
+             'fix': 'Chỉnh bố cục S05.', 'fixable': False, 'edits': []},
+        ],
+    }]})
+    direction = 'Chỉnh bố cục S05 trong storyboard/storyboard.yaml.'
+    prior = repair.incidents.Incident(
+        '001', 'product_review', 'legacy:review stopped', repair.incidents.Target(),
+        sha256_file(render), 'doctor_decision',
+    )
+    repair.incidents.record_evidence(tmp_path, slug, prior)
+    question = repair.doctor_questions.ask(
+        tmp_path, slug, station='repair', kind='escalation', question='Chọn cách sửa trình bày',
+        options=[{'id': 'retry_repair_cycle', 'label': 'Sửa hình', 'direction': direction},
+                 {'id': 'pause_project', 'label': 'Tạm dừng'}],
+        incident=prior,
+    )
+    repair.doctor_questions.answer(tmp_path, slug, question['id'], 'retry_repair_cycle')
+    assert repair._doctor_release(tmp_path, slug, layout, question['id'], 'bước product_review dừng')
+    route_error = repair.incidents.Incident(
+        '001', 'revise_product', 'legacy:bước revise_product ngoài quyền sửa (editor); -> storyboard_director',
+        repair.incidents.Target(), '', 'code_defect',
+    )
+    ticket = repair._hold_for_dev(tmp_path, slug, route_error, {'revision': '001'}, cause='Sai vai')
+    repair.incidents.close_ticket(tmp_path, ticket['ticket_id'], commit='abc1234')
+    guidance = logs / 'leader-guidance.yaml'
+    before = budget.read_bytes()
+    monkeypatch.setattr(repair, '_active', lambda *_: False)
+
+    assert repair.repair_once(tmp_path, slug) == 'retry_requested'
+    assert read_yaml(guidance)['role'] == 'storyboard_director'
+    assert read_yaml(guidance)['step'] == 'revise_product'
+    assert direction in read_yaml(guidance)['brief']
+    assert runner._allowed_revise_product_scope(tmp_path, project) == ({'S05'}, False)
+    stamp = guidance.stat().st_mtime_ns
+    assert repair.repair_once(tmp_path, slug) == 'waiting_retry'
+    assert guidance.stat().st_mtime_ns == stamp
+    assert budget.read_bytes() == before
+    assert approval.read_bytes() == approved
+    assert repair.doctor_questions.open_question(tmp_path, slug) is None
+    assert len(repair.doctor_questions.history(tmp_path, slug)) == 1
+
+
+@pytest.mark.parametrize('used', [1, 3])
+def test_visual_budget_stop_rechecks_current_usage(tmp_path, monkeypatch, used):
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.workflows import runner
+
+    state = WorkflowState.PRODUCTION_IN_PROGRESS
+    project = _make_v2_project_in_state(tmp_path / 'projects', state)
+    slug = project.name
+    logs = tmp_path / 'topics/logs' / slug
+    blocked = logs / 'blocked.txt'
+    logs.mkdir(parents=True)
+    blocked.write_text(
+        'bước visual_review lỗi: ReviewBudgetExhausted: Review budget exhausted: visual; 3/3',
+        encoding='utf-8',
+    )
+    budget = project / 'revisions/001' / repair.review_budget.LEDGER
+    write_yaml_atomic(budget, {'version': 1, 'stages': {'visual': [
+        {'event_id': f'visual-{i}', 'recorded_result': {'passed': i >= used}} for i in range(3)
+    ]}})
+    failure = repair.incidents.Incident(
+        '001', 'visual_review', 'legacy:reviewbudgetexhausted: review budget exhausted: visual; <n>/<n>',
+        repair.incidents.Target(file='reviews/visual-review.yaml'), 'old-fingerprint', 'deterministic_data',
+    )
+    repair.incidents.open_ticket(tmp_path, slug, failure, cause='Review budget exhausted: visual; 3/3')
+    before = budget.read_bytes()
+    monkeypatch.setattr(repair, '_active', lambda *_: False)
+    monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *a, **kw: None)
+    outcome = repair.repair_once(tmp_path, slug)
+    assert budget.read_bytes() == before
+    if used == 3:
+        assert outcome == 'needs_attention'
+        assert blocked.is_file()
+        return
+    assert outcome == 'retry_requested'
+    assert not blocked.exists()
+    assert repair.doctor_questions.history(tmp_path, slug) == []
+    steps = []
+
+    def invoke(slots, prompt, *, step, **kwargs):
+        steps.append(step)
+        raise AllAgentsExhausted(datetime.now(UTC) + timedelta(hours=1))
+
+    deps = runner.RunDeps(
+        create_project=lambda *a: project, read_state=lambda _: state, reject_note=lambda _: None,
+        python_steps={}, invoke=invoke, changed_code_paths=lambda _: [], visual_review_pending=lambda _: False,
+    )
+    entry = QueueEntry(slug=slug, title='Visual review', question='Fixture?', added='2026-12-01')
+    runner._run_topic(tmp_path, deps, entry, runner.RunReport())
+    assert steps == ['visual_review']
+
+
 def test_delegate_post_product_review_routes_to_revise_product_and_escapes_needs_production_revision(
     tmp_path, monkeypatch
 ):
@@ -1978,6 +2088,71 @@ def _editorial_stop_fixture(root, monkeypatch):
     monkeypatch.setattr(repair, '_active', lambda *args: False)
     monkeypatch.setattr(repair, '_release', lambda *args: None)
     return project.name, layout, logs / 'blocked.txt'
+
+
+@pytest.mark.parametrize('option_count', [0, 2])
+def test_hold_diagnosis_routes_to_doctor_or_dev(tmp_path, monkeypatch, option_count):
+    slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
+    blocked.write_text('RuntimeError: presentation needs a decision', encoding='utf-8')
+    failure = repair._blocked_incident(tmp_path, slug, layout, blocked.read_text(encoding='utf-8'))
+    options = [
+        {'label': f'Phương án {i}', 'detail': 'Chỉnh hình.', 'action': 'delegate',
+         'delegate_role': 'storyboard_director', 'direction': f'Chỉnh S0{i}.'}
+        for i in range(1, option_count + 1)
+    ]
+    write_yaml_atomic(repair._diagnosis_cache(blocked.parent, failure), {
+        'action': 'hold', 'cause': 'Cần chọn cách trình bày.', 'evidence': ['fixture'],
+        'brief': 'Chỉnh hình.', 'requires_doctor': None, 'doctor_options': options,
+    })
+    questions = repair.doctor_questions
+    if not options:
+        assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
+        assert questions.open_question(tmp_path, slug) is None
+        ticket, = repair.incidents.open_tickets(tmp_path)
+        assert 'Cần chọn cách trình bày.' in ticket['cause']
+        return
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    q = questions.open_question(tmp_path, slug)
+    assert q and [item['direction'] for item in q['options'][:-1]] == ['Chỉnh S01.', 'Chỉnh S02.']
+    assert not repair.incidents.open_tickets(tmp_path)
+    assert not (blocked.parent / 'leader-guidance.yaml').exists()
+    questions.answer(tmp_path, slug, q['id'], 'opt-1')
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    assert questions.open_question(tmp_path, slug) is None
+    assert not repair.incidents.open_tickets(tmp_path)
+
+
+def test_product_hold_reopens_after_legacy_budget_evidence_changes(tmp_path, monkeypatch):
+    slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
+    rev = layout.artifact_root
+    write_yaml_atomic(rev / 'renders/render-manifest.json', {'render_input_sha256': 'same-render'})
+    first_detail = 'duyệt sản phẩm lỗi: Review budget exhausted: product; 5/5'
+    old = replace(repair._blocked_incident(tmp_path, slug, layout, first_detail), klass='doctor_decision')
+    questions = repair.doctor_questions
+    first = questions.ask(
+        tmp_path, slug, station='repair', kind='escalation', question='Hết lượt duyệt sản phẩm',
+        options=repair._build_doctor_options({}), incident=old,
+        context=[{'code': 'escalation', 'summary': first_detail}],
+    )
+    questions.answer(tmp_path, slug, first['id'], 'retry_repair_cycle')
+    assert repair._doctor_release(tmp_path, slug, layout, first['id'], first_detail)
+    monkeypatch.setattr(repair.review_budget, 'review_budget_status',
+                        lambda *args: {'used': 5, 'limit': 6, 'exhausted': False, 'events': []})
+    blocked.write_text('duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng', encoding='utf-8')
+    monkeypatch.setattr(repair, '_ask', lambda *args: repair.Diagnosis(
+        action='hold', cause='Cần chọn cách sửa sau khi ngân sách đổi.', evidence=['fixture'], brief='Chỉnh hình.',
+        doctor_options=[repair.DoctorOption(
+            label=f'Sửa S0{i}', detail='Chỉnh hình.', action='delegate',
+            delegate_role='storyboard_director', direction=f'Chỉnh S0{i}.',
+        ) for i in (1, 2)],
+    ))
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    new = questions.open_question(tmp_path, slug)
+    assert new and new['id'] != first['id']
+    assert [item['direction'] for item in new['options'][:-1]] == ['Chỉnh S01.', 'Chỉnh S02.']
+    questions.answer(tmp_path, slug, new['id'], 'opt-1')
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    assert questions.open_question(tmp_path, slug) is None
 
 
 @pytest.mark.parametrize('change', ['both', 'render', 'budget', 'issues', 'none'])

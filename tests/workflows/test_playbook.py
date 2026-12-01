@@ -346,7 +346,18 @@ def test_doctor_answer_learns_project_specific_rule(tmp_path, monkeypatch):
 
     monkeypatch.setattr(repair_service, '_active', lambda *args: False)
     monkeypatch.setattr(repair_service, '_ask', lambda *args: repair_service.Diagnosis(
-        action='hold', cause='Kịch bản còn quá dài.', evidence=['critic'], brief='Chọn phạm vi cắt gọn.'))
+        action='hold', cause='Kịch bản còn quá dài.', evidence=['critic'], brief='Chọn phạm vi cắt gọn.',
+        doctor_options=[
+            repair_service.DoctorOption(
+                label='Thử lại sau khi rút gọn', detail='Rút gọn chú thích rồi kiểm lại.',
+                action='retry_cycle', direction='Rút gọn chú thích.',
+            ),
+            repair_service.DoctorOption(
+                label='Giao biên kịch rà lại', detail='Khoanh các đoạn quá dài.',
+                action='delegate', delegate_role='writer', direction='Khoanh đoạn cần rút gọn.',
+            ),
+        ],
+    ))
     released = []
     monkeypatch.setattr(repair_service, '_release', lambda root, slug: released.append((root, slug)))
     monkeypatch.setattr(factory, 'wake_background', lambda root: None)
@@ -356,13 +367,13 @@ def test_doctor_answer_learns_project_specific_rule(tmp_path, monkeypatch):
     q = doctor_questions.open_question(tmp_path, project.name)
     assert q is not None and q['signature']
 
-    # Doctor answers with retry_repair_cycle -> learns PB-001 (explicit action, not inferred role)
+    # The explicit retry action learns a rule scoped to this project.
     dashboard.answer_doctor_question(
         tmp_path,
         project.name,
         {
             'question_id': q['id'],
-            'option_id': 'retry_repair_cycle',
+            'option_id': 'opt-1',
             'text': 'Rút ngắn dòng chú thích dưới 12 từ rồi chạy lại.',
             'expected_revision': '001',
         },

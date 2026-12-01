@@ -771,6 +771,53 @@ def test_out_of_scope_target_routes_before_invoke(tmp_path):
     assert 'writer' in blocked
 
 
+def test_revise_product_dispatch_uses_storyboard_guidance_role(tmp_path):
+    from datetime import UTC, datetime
+
+    from healthvideo.agents import AgentResult
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows import runner
+    from healthvideo.workflows.gate_review import GateKind, approve_gate
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    entry = QueueEntry(slug=project.name, title='Storyboard repair', question='Test?', added='2026-12-01')
+    logs = tmp_path / 'topics/logs' / project.name
+    brief = 'Chỉnh bố cục S01 trong storyboard/storyboard.yaml.'
+    write_yaml_atomic(logs / 'leader-guidance.yaml', {
+        'revision': '001', 'step': 'revise_product', 'role': 'storyboard_director', 'brief': brief,
+    })
+    calls = []
+
+    def invoke(slots, prompt, *, role, **kwargs):
+        calls.append((slots, prompt, role))
+        return AgentResult(slots[0].cli, True, False, logs / 'agent.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *args: project,
+        read_state=lambda _: WorkflowState.MEDICALLY_APPROVED,
+        reject_note=lambda _: None,
+        python_steps={},
+        changed_code_paths=lambda _: [],
+        invoke=invoke,
+    )
+    status, *_ = runner._run_agent_invocation(
+        tmp_path, deps, entry, project, runner.RunReport(),
+        step='revise_product', brief_context='', log_dir=logs,
+    )
+    assert status == 'ok'
+    slots, prompt, role = calls[0]
+    assert role == 'storyboard_director'
+    assert slots == deps.company.chain(role, rework=True)
+    assert brief in prompt
+    assert 'pyh-storyboard-director' in prompt
+    assert 'Chỉ chỉnh cách trình bày trong storyboard/storyboard.yaml' in prompt
+    assert 'cùng phạm vi skill pyh-editor' not in prompt
+
+
 def test_missing_shorts_handoff_waits(tmp_path):
     from healthvideo.domain.project_v2 import WorkflowState
     from healthvideo.domain.queue import QueueEntry
@@ -1721,3 +1768,69 @@ def test_revise_product_valid_correction_succeeds_under_overlapping_reconcile(tm
     assert report.blocked == []
     assert produced == [True]
     assert (rev / pr.MEDICAL_HASH_SYNC_LOG).is_file()
+
+
+@pytest.mark.parametrize('unavailable', [False, True])
+def test_doctor_review_retry_waits_for_provider_without_consuming_decision(critic_job, monkeypatch, unavailable):
+    from dataclasses import replace
+    from datetime import UTC, datetime, timedelta
+
+    from healthvideo.agents import AgentResult, AllAgentsExhausted
+    from healthvideo.storage.files import write_text_atomic
+    from healthvideo.workflows import (
+        dashboard,
+        doctor_questions,
+        factory,
+        incidents,
+        repair_service,
+        review_budget,
+    )
+
+    project, revision, _, _, _, run = critic_job
+    root, slug = project.parent.parent, project.name
+    logs = root / 'topics/logs' / slug
+    detail = 'bước visual_review lỗi: ReviewBudgetExhausted: Review budget exhausted: visual; 3/3'
+    write_text_atomic(logs / 'blocked.txt', detail)
+    layout = repair_service.resolve_project_layout(project)
+    failure = replace(repair_service._blocked_incident(root, slug, layout, detail), klass='doctor_decision')
+    question = doctor_questions.ask(
+        root, slug, station='repair', kind='escalation', question='Chấm lại bộ ảnh?',
+        options=[{'id': 'retry', 'label': 'Chấm lại', 'action': 'retry_cycle', 'direction': 'Chấm bộ ảnh.'},
+                 {'id': 'pause_project', 'label': 'Tạm dừng'}],
+        incident=failure,
+    )
+    monkeypatch.setattr(factory, 'wake_background', lambda *_: None)
+    dashboard.answer_doctor_question(root, slug, {
+        'question_id': question['id'], 'option_id': 'retry', 'expected_revision': '001',
+    })
+    deadline = datetime.now(UTC) + timedelta(hours=1)
+
+    def invoke(slots, prompt, **kwargs):
+        if not unavailable:
+            raise AllAgentsExhausted(deadline)
+        log = logs / 'unavailable.log'
+        write_text_atomic(log, 'model not available')
+        return AgentResult('fixture', False, False, log, failure_kind='configuration')
+
+    outcome, *_ = run('visual_review', invoke=invoke)
+    assert outcome == 'waiting_model'
+    assert (logs / 'waiting-model-step.yaml').is_file()
+    assert not (logs / 'blocked.txt').is_file()
+    assert incidents.attempts_for(root, slug, failure.key()) == []
+    budget = review_budget.review_budget_status(revision, 'visual')
+    assert (budget['used'], budget['limit']) == (0, 3)
+    outcome, *_ = run('visual_review')
+    assert outcome == 'ok'
+    assert [row['outcome'] for row in incidents.attempts_for(root, slug, failure.key())] == [
+        f'doctor:{question["id"]}',
+    ]
+
+
+def test_storyboard_repair_prompt_is_loaded_from_template(tmp_path, monkeypatch):
+    from healthvideo.workflows import runner
+
+    role = runner.load_company().roles['storyboard_director']
+    (tmp_path / 'revise_product_storyboard.md').write_text('Brief for {title} in {project}', encoding='utf-8')
+    monkeypatch.setattr(runner, 'PROMPTS_DIR', tmp_path)
+    prompt = runner.render_prompt('revise_product', role=role, project='demo', title='A title')
+    assert prompt.startswith('Brief for A title in demo')

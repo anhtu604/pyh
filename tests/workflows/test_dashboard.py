@@ -2601,6 +2601,91 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
     assert (logs / 'paused.yaml').is_file()
 
 
+@pytest.mark.parametrize('explicit_delegate', [False, True])
+def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monkeypatch, explicit_delegate):
+    from datetime import UTC, datetime
+
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows import (
+        doctor_questions,
+        incidents,
+        product_review,
+        repair_service,
+        review_budget,
+        runner,
+    )
+    from healthvideo.workflows.gate_review import GateKind, approve_gate
+    from tests.helpers import create_long_form_project_fixture
+
+    project = create_long_form_project_fixture(tmp_path / 'projects')
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    rev = project / 'revisions/001'
+    logs = tmp_path / 'topics/logs' / project.name
+    logs.mkdir(parents=True)
+    (logs / 'blocked.txt').write_text('Review budget exhausted: product; 3/3', encoding='utf-8')
+    write_yaml_atomic(rev / product_review.LOG, {'rounds': [{
+        'round': 3, 'passed': False, 'issues': [
+            {'issue_id': f'PR1-{i:02d}', 'criterion': 'hinh_ro', 'at': 'S05@00:48',
+             'problem': 'Bố cục khó đọc.', 'fix': 'Chỉnh bố cục.', 'fixable': False, 'edits': []}
+            for i in (1, 3, 6)
+        ],
+    }]})
+    direction = 'Chỉnh storyboard/storyboard.yaml theo PR1-01, PR1-03 và PR1-06.'
+    option = {'id': 'retry_repair_cycle', 'label': 'Chỉnh phần trình bày', 'direction': direction}
+    if explicit_delegate:
+        option.update(id='opt-1', action='delegate', delegate_role='storyboard_director')
+    q = doctor_questions.ask(
+        tmp_path, project.name, station='repair', kind='escalation', question='Chọn cách sửa.',
+        options=[option, {'id': 'pause_project', 'label': 'Tạm dừng'}],
+    )
+    budget_before = review_budget.review_budget_status(rev, 'product')
+    approval = rev / 'reviews/medical-approval.yaml'
+    approval_before = approval.read_bytes()
+    guidance_path = logs / 'leader-guidance.yaml'
+    seen = []
+    original_wake = factory.wake_background
+
+    def wake(root):
+        seen.append(read_yaml(guidance_path) if guidance_path.is_file() else None)
+        original_wake(root)
+
+    monkeypatch.setattr(factory, 'wake_background', wake)
+    payload = {'question_id': q['id'], 'option_id': option['id'], 'expected_revision': '001'}
+    dashboard.answer_doctor_question(tmp_path, project.name, payload)
+    guidance = read_yaml(guidance_path) if guidance_path.is_file() else {}
+    assert guidance.get('revision') == '001'
+    assert guidance['step'] == 'revise_product'
+    assert guidance['role'] == 'storyboard_director'
+    assert direction in guidance['brief']
+    assert all(seen) and seen
+    assert runner._allowed_revise_product_scope(tmp_path, project) == ({'S05'}, False)
+    writable = runner._step_writable_checker(tmp_path, project, 'revise_product', guidance['role'])
+    assert writable(incidents.Target(file='storyboard/storyboard.yaml', scene='S05'))
+    assert not writable(incidents.Target(file='storyboard/storyboard.yaml', scene='S06'))
+    assert not incidents.open_tickets(tmp_path)
+    assert not (logs / 'blocked.txt').exists()
+    assert approval.read_bytes() == approval_before
+    assert review_budget.review_budget_status(rev, 'product') == budget_before
+    snapshot = guidance_path.read_bytes()
+    with pytest.raises(ValueError):
+        dashboard.answer_doctor_question(tmp_path, project.name, payload)
+    assert repair_service.apply_reopen_or_delegate(
+        tmp_path, project.name, repair_service.resolve_project_layout(project),
+        direction='Sửa cả S06.', delegate_role='storyboard_director', question_id=q['id'],
+    )
+    assert guidance_path.read_bytes() == snapshot
+
+    board_path = rev / 'storyboard/storyboard.yaml'
+    before = product_review.repair_files(project)
+    for scene, field in [('S06', 'visual'), ('S05', 'narration'), ('S05', 'claim_id'), ('S05', 'source_marker')]:
+        board = read_yaml(board_path)
+        next(item for item in board['scenes'] if item['id'] == scene)[field] = 'Thay đổi ngoài phạm vi'
+        write_yaml_atomic(board_path, board)
+        with pytest.raises(ValueError, match='[Ss]cope|S06'):
+            product_review.check_repair(project, before)
+        board_path.write_bytes(before[board_path.relative_to(tmp_path).as_posix()])
+
+
 def test_repair_summary_hides_stale_interrupted_when_project_not_blocked(tmp_path):
     from healthvideo.storage.files import write_yaml_atomic
 

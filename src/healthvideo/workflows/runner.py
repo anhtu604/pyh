@@ -19,16 +19,21 @@ import yaml
 
 from healthvideo.agents import (
     ACTIVITY_FILE,
+    BUSY_REST,
+    DEFAULT_REST,
+    MODEL_UNAVAILABLE,
     QUOTA_FILE,
     AgentResult,
     AllAgentsExhausted,
     QuotaBook,
     invoke_with_failover,
+    parse_reset,
 )
 from healthvideo.company import (
     CRITIC_OF,
     Company,
     ModelSlot,
+    Role,
     load_company,
     role_skill_block,
 )
@@ -54,6 +59,7 @@ from healthvideo.storage.files import (
 )
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.storage.queue import load_queue
+from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows import (
     app_update,
     change_request,
@@ -65,6 +71,7 @@ from healthvideo.workflows import (
     production_retry,
     review_budget,
     rework,
+    scoped_review,
     script_review,
 )
 from healthvideo.workflows.adopt_r5 import r5_active
@@ -170,12 +177,18 @@ _GUIDANCE_STEPS_BY_STATE: dict[WorkflowState, frozenset[str]] = {
     WorkflowState.TOPIC_SELECTED: frozenset({"research"}),
     WorkflowState.RESEARCH_IN_PROGRESS: frozenset({"research"}),
     WorkflowState.EVIDENCE_READY: frozenset({"draft", "research"}),
-    WorkflowState.DRAFT_READY: frozenset({"draft", "storyboard_design", "voice_prep", "research"}),
+    WorkflowState.DRAFT_READY: frozenset({"draft", "script_review", "storyboard_design", "voice_prep", "research"}),
     WorkflowState.NEEDS_MEDICAL_REVISION: frozenset({"revise_medical", "research"}),
     WorkflowState.MEDICALLY_APPROVED: frozenset({"shorts_plan", "posts", "visual_review", "revise_product"}),
-    WorkflowState.PRODUCTION_IN_PROGRESS: frozenset({"shorts_plan", "posts", "visual_review", "revise_product"}),
+    WorkflowState.PRODUCTION_IN_PROGRESS: frozenset({
+        "shorts_plan", "posts", "visual_review", "revise_product", "product_review",
+    }),
     WorkflowState.NEEDS_PRODUCTION_REVISION: frozenset({"revise_production", "shorts_plan"}),
 }
+
+
+def guidance_step_allowed(state: WorkflowState, step: str) -> bool:
+    return step in _GUIDANCE_STEPS_BY_STATE.get(state, ())
 
 
 def _leader_guidance_path(root: Path, slug: str) -> Path:
@@ -326,6 +339,8 @@ def _has_open_dev_ticket(
     brief_context: str | None = None,
 ) -> bool:
     """Return True if an open dev ticket exists for this project and revision."""
+    from healthvideo.workflows.repair_service import obsolete_review_budget_ticket
+
     try:
         tickets = incidents.open_tickets(root)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
@@ -335,6 +350,8 @@ def _has_open_dev_ticket(
             continue
         ticket_rev = ticket.get("revision")
         if not ticket_rev or not revision or str(ticket_rev) == str(revision):
+            if project_dir is not None and obsolete_review_budget_ticket(ticket, project_dir):
+                continue
             if _ticket_released_by_config_change(
                 root,
                 slug,
@@ -367,7 +384,9 @@ PROMPT_FIELDS: tuple[str, ...] = (
 )
 
 
-def render_prompt(step: str, *, company: Company | None = None, **fields: str) -> str:
+def render_prompt(
+    step: str, *, company: Company | None = None, role: Role | None = None, **fields: str,
+) -> str:
     """Render the fixed prompt template for an agent workflow step."""
     if step not in AGENT_STEPS:
         msg = f"Unknown agent step: {step!r}"
@@ -376,7 +395,11 @@ def render_prompt(step: str, *, company: Company | None = None, **fields: str) -
     if unknown:
         msg = f"Unknown prompt fields: {sorted(unknown)!r}"
         raise ValueError(msg)
-    text = (PROMPTS_DIR / f"{step}.md").read_text(encoding="utf-8")
+    template = (
+        "revise_product_storyboard" if step == "revise_product" and role and role.id == "storyboard_director"
+        else step
+    )
+    text = (PROMPTS_DIR / f"{template}.md").read_text(encoding="utf-8")
     for name in PROMPT_FIELDS:
         value = fields.get(name)
         replacement = value if value is not None else "(không có)"
@@ -388,7 +411,7 @@ def render_prompt(step: str, *, company: Company | None = None, **fields: str) -
                 examples = examples_path.read_text(encoding="utf-8").strip()
                 text = f"{text.rstrip()}\n\n{examples}\n"
     company = company or load_company()
-    skills_block = role_skill_block(company.role_for_step(step).id, company)
+    skills_block = role_skill_block((role or company.role_for_step(step)).id, company)
     if skills_block:
         text = f"{text.rstrip()}\n\n{skills_block.rstrip()}\n"
     rules_block = "\n".join(f"- {rule}" for rule in HARD_RULES)
@@ -520,7 +543,10 @@ def _maker_slots_for_critic(
         if role == critic_role:
             since_last_critic.clear()
             continue
-        if role in maker_roles and row.get("cli") and row.get("model"):
+        scoped_storyboard_maker = (
+            critic_role == "product_critic" and role == "storyboard_director" and row.get("step") == "revise_product"
+        )
+        if (role in maker_roles or scoped_storyboard_maker) and row.get("cli") and row.get("model"):
             try:
                 slot = ModelSlot(cli=str(row["cli"]), model=str(row["model"]))
             except ValueError:
@@ -759,6 +785,7 @@ def _build_step_prompt(
     *,
     rewriting: bool = False,
     answering: bool = False,
+    role: Role | None = None,
 ) -> str:
     prompt_fields: dict[str, str] = {
         "project": str(project_dir),
@@ -810,7 +837,7 @@ def _build_step_prompt(
             prompt_fields['reject_note'] = (prompt_fields.get('reject_note', '')
                                            + '\nLỗi kiểm tra cần sửa trong phạm vi bước này: '
                                            + diagnostic[-6000:])
-    prompt = render_prompt(step, company=deps.company, **prompt_fields)
+    prompt = render_prompt(step, company=deps.company, role=role, **prompt_fields)
     from healthvideo.workflows import script_review
 
     protocol = script_review if step in {'script_review', 'draft'} else product_review
@@ -1035,6 +1062,9 @@ def _matching_failed_incident(
 
 def _allowed_revise_product_scope(root: Path, project_dir: Path) -> tuple[set[str], bool]:
     """Return (allowed_scenes, allows_whole_storyboard) for active revise_product work."""
+    guidance = _active_leader_guidance(root, project_dir)
+    if guidance and guidance.get("step") == "revise_product" and guidance.get("role") == "storyboard_director":
+        return set(_SCENE_TARGET_RE.findall(str(guidance.get("brief") or ""))), False
     allowed_scenes: set[str] = set()
     allows_whole_storyboard = False
     has_rounds = False
@@ -1061,7 +1091,6 @@ def _allowed_revise_product_scope(root: Path, project_dir: Path) -> tuple[set[st
                         allows_whole_storyboard = True
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             pass
-    guidance = _active_leader_guidance(root, project_dir)
     if guidance and guidance.get("step") == "revise_product":
         brief = str(guidance.get("brief") or "")
         scenes = set(_SCENE_TARGET_RE.findall(brief))
@@ -1212,6 +1241,12 @@ def _pre_dispatch_incident(
         missing.append(SHORTS_PLAN_ARTIFACT)
 
     prior_failed = _matching_failed_incident(root, entry.slug, rev_id, step, fingerprint)
+    if (prior_failed is not None and step in {"script_review", "visual_review", "product_review"}
+            and f"review budget exhausted: {step.removesuffix('_review')}" in prior_failed.code
+            and (project_dir / "project.yaml").is_file()):
+        revision = resolve_project_layout(project_dir).artifact_root
+        if not review_budget.review_budget_status(revision, step.removesuffix('_review'))["exhausted"]:
+            prior_failed = None
     if prior_failed is not None:
         return prior_failed, tuple(missing), errors
 
@@ -1221,7 +1256,7 @@ def _pre_dispatch_incident(
     message = "; ".join(missing)
 
     guidance = _active_leader_guidance(root, project_dir)
-    if guidance and guidance.get("step") == step:
+    if guidance and guidance.get("step") == step and guidance.get("source") != "doctor-review-retry":
         extracted = _extract_target_from_text(str(guidance.get("brief") or ""))
         if extracted is not None:
             target = extracted
@@ -1404,8 +1439,14 @@ def _run_agent_invocation(
 
     from healthvideo.workflows import storyboard_parts
 
+    role = deps.company.role_for_step(step)
+    if step == "revise_product":
+        guidance = _active_leader_guidance(root, project_dir)
+        if (guidance and guidance.get("step") == step and guidance.get("role") == "storyboard_director"
+                and "storyboard_director" in deps.company.roles):
+            role = deps.company.roles["storyboard_director"]
     prompt = _build_step_prompt(
-        root, deps, entry, project_dir, step, rewriting=rewriting, answering=answering
+        root, deps, entry, project_dir, step, rewriting=rewriting, answering=answering, role=role,
     )
     if review_correction:
         prompt += '\n\n' + review_correction
@@ -1420,7 +1461,6 @@ def _run_agent_invocation(
                    'Không viết lại lời, nguồn, video hay tạo storyboard. Không tự nhận đã nghe/xem nếu chưa kiểm. '
                    'Giữ nguyên schema báo cáo critic, chấm theo bằng chứng thực tế; thiếu dữ liệu thì ghi vấn đề.')
     fingerprint = agent_fingerprint(root, project_dir, step, brief_context)
-    role = deps.company.role_for_step(step)
     pre_incident, missing_inputs, preflight_errors = _pre_dispatch_incident(
         root,
         deps,
@@ -1536,6 +1576,11 @@ def _run_agent_invocation(
                 return "blocked", None, None, {"error": blocked_reason}
         before = deps.code_snapshot(root) if deps.code_snapshot is not None else None
         reviewing = step in {"script_review", "product_review"}
+        guidance = _active_leader_guidance(root, project_dir)
+        pending_review = (
+            guidance if guidance and guidance.get("source") == "doctor-review-retry"
+            and guidance.get("step") == step else None
+        )
         reviewed_hash = (
             script_hash(project_dir)
             if step == "script_review"
@@ -1543,7 +1588,7 @@ def _run_agent_invocation(
             if reviewing
             else ""
         )
-        if reviewing and not review_correction and (project_dir / "project.yaml").is_file():
+        if reviewing and not review_correction and not pending_review and (project_dir / "project.yaml").is_file():
             protocol = script_review if step == "script_review" else product_review
             reused = protocol.reusable_review(project_dir)
             if reused is not None:
@@ -1706,6 +1751,29 @@ def _run_agent_invocation(
                     step=step,
                     **invoke_kwargs,
                 )
+                if not result.ok and (result.quota_exhausted
+                                      or result.failure_kind in {'configuration', 'model_unavailable'}):
+                    try:
+                        detail = result.log_path.read_text(encoding="utf-8", errors="replace")[-8000:]
+                    except OSError:
+                        detail = ""
+                    if (result.quota_exhausted or result.failure_kind == 'model_unavailable'
+                            or MODEL_UNAVAILABLE.search(detail)):
+                        now = datetime.now(UTC)
+                        back = QuotaBook(root / QUOTA_FILE).earliest_return(slots, now)
+                        if back is None:
+                            back = ((parse_reset(detail, now) or now + DEFAULT_REST) if result.quota_exhausted
+                                    else now + BUSY_REST)
+                        raise AllAgentsExhausted(back)
+            except AllAgentsExhausted:
+                if budget_root is not None and budget_event is not None:
+                    # This reservation never reached a provider. Preserve all other ledger entries.
+                    with revision_lock(budget_root / "reviews/budget"):
+                        ledger = review_budget._read(budget_root)
+                        events = ledger["stages"][budget_stage]
+                        events[:] = [event for event in events if event["event_id"] != budget_event]
+                        write_yaml_atomic(budget_root / review_budget.LEDGER, ledger)
+                raise
             except BaseException as exc:
                 if budget_root is not None and budget_event is not None:
                     review_budget.finish_attempt(budget_root, budget_stage, budget_event,
@@ -1716,6 +1784,14 @@ def _run_agent_invocation(
                     budget_root, budget_stage, budget_event,
                     outcome='reported' if result.ok else 'failed', detail=str(result.log_path),
                     report=budget_root / f'reviews/{step.replace("_", "-")}.yaml' if result.ok else None)
+            if pending_review:
+                from healthvideo.workflows.repair_service import _doctor_release
+
+                if _doctor_release(
+                    root, entry.slug, resolve_project_layout(project_dir), pending_review["question_id"],
+                    pending_review["blocked_detail"],
+                ):
+                    _leader_guidance_path(root, entry.slug).unlink(missing_ok=True)
 
             if granular and result.ok:
                 parts_errors = storyboard_parts.assemble(parts_root)
@@ -1755,6 +1831,19 @@ def _run_agent_invocation(
                         manifest_path = project_dir / 'project.yaml'
                         if manifest_path.read_bytes() != checkpoint[manifest_path]:
                             raise ValueError('Repair scope violation: project manifest is read-only')
+                        if role.id == 'storyboard_director':
+                            board_key = (repair_root / 'storyboard/storyboard.yaml').relative_to(
+                                project_dir.parent.parent,
+                            ).as_posix()
+                            product_after = product_review.repair_files(project_dir)
+                            if any(product_after.get(key) != product_before.get(key)
+                                   for key in (product_after.keys() | product_before.keys()) - {board_key}):
+                                raise ValueError('Repair scope violation: only the assigned storyboard is writable')
+                            if product_after.get(board_key) != product_before.get(board_key):
+                                scenes, _ = _allowed_revise_product_scope(root, project_dir)
+                                scoped_review.check_nodes(
+                                    product_before[board_key], product_after[board_key], scenes, 'scenes',
+                                )
                         product_review.check_repair(project_dir, product_before)
                         product_review.finalize_product_repair(project_dir, product_before)
                     elif scoped_storyboard:
@@ -2616,7 +2705,7 @@ def _run_topic(
                         guidance_step = guidance.get("step")
                         if (
                             isinstance(guidance_step, str)
-                            and guidance_step in _GUIDANCE_STEPS_BY_STATE.get(state, ())
+                            and guidance_step_allowed(state, guidance_step)
                         ):
                             forced_step = guidance_step
                 repair_shorts = (
