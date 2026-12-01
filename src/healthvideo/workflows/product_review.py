@@ -642,8 +642,9 @@ def reset_cycle_for_rebuild(
     *,
     question_id: str | None = None,
     reason: str = '',
+    advance_cycle: bool = True,
 ) -> None:
-    """Clear stale pending hold, advance log cycle, and mark rebuild required before produce."""
+    """Clear the pending hold and request a rebuild, optionally starting a new cycle."""
     rev = _root(project)
     with _try_product_state_writer(rev) as acquired:
         if not acquired:
@@ -663,7 +664,7 @@ def reset_cycle_for_rebuild(
             },
         )
         log_path = rev / LOG
-        if log_path.is_file():
+        if advance_cycle and log_path.is_file():
             log = _log(rev)
             if log['submitted'] < len(log['rounds']):
                 if not review_budget.enabled(rev):

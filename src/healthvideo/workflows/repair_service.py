@@ -1657,7 +1657,7 @@ def waiting_idle_for_topic(root: Path, slug: str, state: WorkflowState | str) ->
     if (record.get('phase') == 'awaiting_dev' and record.get('dev_ticket')
             and detail.startswith('Chờ dev lead sửa code:')):
         ticket = incidents.read_ticket(root, Path(record['dev_ticket']).stem)
-        return _storyboard_routing_ticket_code(ticket)
+        return _storyboard_routing_ticket_code(ticket) or bool(_product_validation_feedback(logs, ticket))
     if record.get('phase') != 'waiting_idle':
         return False
     state_value = state.value if isinstance(state, WorkflowState) else str(state)
@@ -1975,6 +1975,87 @@ def _supersede_answered_duplicate(root: Path, slug: str, existing: dict, prior: 
                                reason=f'Sự cố đã được trả lời trong {prior["id"]}.')
 
 
+def _product_question_issues(question: dict) -> dict:
+    return {row['code']: row['location'] for row in question.get('context') or []
+            if row.get('summary', '').startswith('Vấn đề còn mở')}
+
+
+def completed_product_direction(rev: Path, event: dict) -> dict | None:
+    """Find a doctor-directed edit completed after the review that caused the stop."""
+    result = event.get('recorded_result') or event.get('evidence') or {}
+    if rev.parent.name != 'revisions' or result.get('passed') or not event.get('consumed_at'):
+        return None
+    project = rev.parent.parent
+    root = project.parent.parent
+    board = rev / 'storyboard/storyboard.yaml'
+    snapshot = (result.get('snapshot') or {}).get(board.relative_to(root).as_posix())
+    if snapshot is None or not board.is_file() or board.read_bytes() == snapshot.encode('utf-8'):
+        return None
+    statuses = result.get('issue_statuses') or {}
+    issues = {row['issue_id']: str(row.get('at') or '') for row in result.get('issues', [])
+              if row.get('issue_id') and statuses.get(row['issue_id'], 'still_open') == 'still_open'}
+    if not issues:
+        return None
+    reviewed_at = datetime.fromisoformat(event['consumed_at'])
+    for question in reversed(doctor_questions.history(root, project.name)):
+        if (question.get('status') != 'answered' or question.get('kind') != 'escalation'
+                or _question_review_station(question) != 'product_review'
+                or _product_question_issues(question) != issues):
+            continue
+        asked_at = product_review._parse_utc_dt(question.get('created_at'))
+        if asked_at is None or asked_at < reviewed_at:
+            continue
+        failure = incidents.incident_by_key(root, project.name, question.get('incident_key', ''))
+        if failure is None or failure.revision != rev.name or not _product_stop_key(failure):
+            continue
+        attempts = incidents.attempts_for(root, project.name, failure.key())
+        outcomes = {attempt['outcome']: attempt['at'] for attempt in attempts}
+        question_id = question['id']
+        guidance_at = outcomes.get(f'guidance:{question_id}')
+        if (f'doctor:{question_id}' in outcomes and guidance_at
+                and incidents.submitted_after(
+                    root, project.name, rev.name, 'revise_product', max(
+                        datetime.fromisoformat(guidance_at),
+                        datetime.fromtimestamp(board.stat().st_mtime, tz=UTC),
+                    ),
+                )):
+            return question
+    return None
+
+
+def _resume_completed_product_direction(root: Path, slug: str, layout, failure: incidents.Incident) -> bool:
+    """Release a replayed stop only when it still describes the answered review evidence."""
+    if not _product_stop_key(failure):
+        return False
+    rev = layout.artifact_root
+    status = review_budget.review_budget_status(rev, 'product')
+    if status['used'] >= status['limit']:
+        return False
+    latest = next((event for event in reversed(status['events'])
+                   if review_budget._counts_as_round('product', event)), {})
+    prior = completed_product_direction(rev, latest)
+    if prior is None:
+        return False
+    origin = incidents.incident_by_key(root, slug, prior['incident_key'])
+    if origin is None or _budget_incident_code(origin.code) != _budget_incident_code(failure.code):
+        return False
+    if any(ticket.get('slug') == slug and ticket.get('revision') == rev.name
+           and not obsolete_review_budget_ticket(ticket, layout.project_dir)
+           for ticket in incidents.open_tickets(root)):
+        return False
+    existing = doctor_questions.open_question(root, slug)
+    if existing is not None:
+        current = incidents.incident_by_key(root, slug, existing.get('incident_key', ''))
+        if (existing.get('kind') != 'escalation' or current is None or current.revision != rev.name
+                or not _product_stop_key(current)
+                or _product_question_issues(existing) != _product_question_issues(prior)):
+            return False
+    if existing is not None:
+        _supersede_answered_duplicate(root, slug, existing, prior)
+    _release(root, slug)
+    return True
+
+
 def _escalate_to_supervisor(
     root: Path,
     slug: str,
@@ -2096,6 +2177,17 @@ def _storyboard_routing_ticket_code(ticket: dict) -> bool:
     code = str(ticket.get('code') or '').casefold()
     return (ticket.get('klass') == 'code_defect' and ticket.get('station') == 'revise_product'
             and 'ngoài quyền sửa (editor)' in code and code.endswith('-> storyboard_director'))
+
+
+def _product_validation_feedback(logs: Path, ticket: dict) -> str:
+    if ticket.get('station') != 'revise_product':
+        return ''
+    try:
+        feedback = (logs / 'repair-scope-rejection.txt').read_text(encoding='utf-8')
+    except FileNotFoundError:
+        return ''
+    code = str(ticket.get('code') or '').removeprefix('legacy:').removeprefix('valueerror: ')
+    return feedback if code == incidents.normalize_legacy_reason(feedback) else ''
 
 
 def obsolete_review_budget_ticket(ticket: dict, project: Path) -> bool:
@@ -2299,6 +2391,16 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         if recovered:
             return 'awaiting_dev'
         if recovered is None:
+            guidance_path = logs / 'leader-guidance.yaml'
+            feedback = _product_validation_feedback(logs, ticket)
+            if feedback and guidance_path.is_file():
+                guidance = read_yaml(guidance_path)
+                if (guidance.get('step') == 'revise_product'
+                        and guidance.get('revision') == layout.manifest.active_revision == ticket['revision']):
+                    write_yaml_atomic(guidance_path, {
+                        **guidance, 'validation_feedback': feedback,
+                        'validation_ticket_fixed_at': ticket['fixed_at'],
+                    })
             if incidents.decide(root, slug, ticket_failure).action != 'run':
                 return 'awaiting_dev'
             _release(root, slug)
@@ -2309,6 +2411,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         write_yaml_atomic(record_path, record)
         return 'retry_requested'
     if _product_stop_key(failure):
+        if _resume_completed_product_direction(root, slug, layout, failure):
+            return 'retry_requested'
         recovered = _recover_storyboard_direction(root, slug, layout, logs, detail=detail)
         if recovered is not None:
             return 'needs_attention' if recovered else 'retry_requested'

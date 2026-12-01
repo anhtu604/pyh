@@ -106,6 +106,19 @@ def review_budget_status(revision: Path, stage: str) -> dict:
         for g in grants
     )
     repeated_blocks = bool(repeated) and not pending_grant
+    if stage == 'product' and repeated_blocks and len(counted) < limit:
+        from healthvideo.workflows import product_review
+        from healthvideo.workflows.repair_service import completed_product_direction
+
+        latest = counted[-1]
+        result = latest.get('recorded_result') or latest['evidence']
+        reviewed_hash = result.get('render_sha256')
+        render = revision / product_review.RENDER_MANIFEST
+        if (reviewed_hash and render.is_file() and sha256_file(render) != reviewed_hash
+                and completed_product_direction(revision, latest) is not None):
+            # Prior approval of scoped changes permits rechecking the new cut
+            # within the remaining count. The next result evaluates repetition anew.
+            repeated_blocks = False
     return {'stage': stage, 'limit': limit, 'used': len(counted), 'events': events,
             'grants': grants, 'repeated_issues': repeated,
             'exhausted': len(counted) >= limit or repeated_blocks,

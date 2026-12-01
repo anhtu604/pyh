@@ -916,6 +916,15 @@ def _build_step_prompt(
                 "- Revision này đã ghim Chuẩn phong cách PYH — Hướng A trong `workflow/standards.yaml`: "
                 "bắt buộc chấm đủ 7 tiêu chí (gồm `dung_phong_cach_pyh >= 7`) để qua Trạm 12."
             )
+            if step == "revise_product":
+                from healthvideo.domain.storyboard import MascotPose
+
+                poses = ", ".join(pose.value for pose in MascotPose)
+                style_note += (
+                    "\n- Bộ kiểm yêu cầu `mascot_pose` hợp lệ ở hook, mỗi cảnh mở chương và outro bản dài. "
+                    "Giữ tư thế hợp lệ khi đổi shot, bố cục hoặc tài sản mascot. "
+                    f"Các tư thế hợp lệ gồm {poses}."
+                )
         else:
             style_note = (
                 "## Chuẩn phong cách áp dụng (Trạm 12)\n"
@@ -947,6 +956,9 @@ def _build_step_prompt(
         if guidance and str(guidance.get("brief") or "").strip()
         else ""
     )
+    if (guidance and step == "revise_product" and guidance.get("step") == step
+            and guidance.get("validation_feedback")):
+        guidance_note += "\n\nĐầu ra trước bị trả lại:\n" + guidance["validation_feedback"]
     extra_blocks = "\n\n".join(
         part
         for part in (
@@ -1681,6 +1693,7 @@ def _run_agent_invocation(
             storyboard_before = (read_yaml(repair_root / 'reviews/storyboard-rework.yaml')
                                  if scoped_storyboard else None)
             product_before = product_review.repair_files(project_dir) if scoped_product else {}
+            storyboard_changed = False
             product_before_times: dict[str, tuple[int, int]] = {}
             if scoped_product:
                 repo = project_dir.parent.parent
@@ -1856,6 +1869,10 @@ def _run_agent_invocation(
                                 )
                         product_review.check_repair(project_dir, product_before)
                         product_review.finalize_product_repair(project_dir, product_before)
+                        board = repair_root / 'storyboard/storyboard.yaml'
+                        storyboard_changed = board.is_file() and (
+                            board.read_bytes() != checkpoint.get(board)
+                        )
                     elif scoped_storyboard:
                         rework.check_storyboard(project_dir,
                                                {name: repair_root / name for name in storyboard_before['snapshot']},
@@ -1877,7 +1894,9 @@ def _run_agent_invocation(
                 except (ValueError, OSError) as scope_error:
                     restore_repair()
                     write_text_atomic(log_dir / 'repair-scope-rejection.txt', str(scope_error))
-                    if correction or not result.ok:
+                    if (correction or not result.ok
+                            or (scoped_product and guidance and guidance.get("step") == step
+                                and guidance.get("validation_feedback"))):
                         raise
                     correction_prompt = prompt
                     if granular:
@@ -2081,6 +2100,7 @@ def _run_agent_invocation(
             "fingerprint": fingerprint,
             "pre_incident": pre_incident,
             **({"review_event_id": budget_event} if budget_event else {}),
+            **({"storyboard_changed": True} if storyboard_changed else {}),
         }
 
 
@@ -2738,6 +2758,10 @@ def _run_topic(
                                   f"bước {forced_step}: {waiting}; {status['reason']}", report)
                     break
                 step = forced_step or next_step(state)
+                if (step == "product_review" and forced_step
+                        and (project_dir / "project.yaml").is_file()
+                        and product_review.render_is_stale(project_dir)):
+                    step = "produce"
                 from healthvideo.workflows.external_revision import (
                     is_external,
                     produce_external,
@@ -3097,8 +3121,22 @@ def _run_topic(
                             )
                             break
                     if step == "revise_product":
-                        # Python re-renders the fix at once; an unchanged render goes to the doctor.
-                        product_review.mark_fix_attempted(project_dir)
+                        if (invoke_meta or {}).get("storyboard_changed"):
+                            product_review.reset_cycle_for_rebuild(
+                                project_dir, reason="validated_product_repair", advance_cycle=False,
+                            )
+                            # Production can yield for visual review or fail. The accepted
+                            # repair is already complete and must not be assigned again.
+                            if pre_incident is not None:
+                                incidents._record_attempt_at(
+                                    root, entry.slug, pre_incident, "submitted", production_retry._now()
+                                )
+                                pre_incident = None
+                            guidance = _active_leader_guidance(root, project_dir)
+                            if guidance and guidance.get("step") == step:
+                                _leader_guidance_path(root, entry.slug).unlink(missing_ok=True)
+                        else:
+                            product_review.mark_fix_attempted(project_dir)
                         with _topic_lock(entry.slug):
                             clear_agent_retry(root, entry.slug, step)
                             clear_model_resume(root, entry.slug)
@@ -3437,7 +3475,12 @@ def _run_topic(
                     guidance_path = _leader_guidance_path(root, entry.slug)
                     if guidance_path.is_file():
                         active_guidance = _active_leader_guidance(root, project_dir)
-                        if active_guidance is None or active_guidance.get("step") == step or new_state != state:
+                        keep_review = (active_guidance and active_guidance.get("step") == "product_review"
+                                       and active_guidance.get("source") == "doctor-review-retry"
+                                       and step == "visual_review")
+                        if not keep_review and (
+                            active_guidance is None or active_guidance.get("step") == step or new_state != state
+                        ):
                             guidance_path.unlink(missing_ok=True)
                     with _topic_lock(entry.slug):
                         clear_agent_retry(root, entry.slug, step)

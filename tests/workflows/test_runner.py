@@ -1425,8 +1425,8 @@ def test_restore_repair_preserves_untouched_files_and_original_timestamps_avoidi
     """Ticket 02d54af76dcb: rejected edits restore original mtimes and never rewrite untouched files."""
     from healthvideo.agents import AgentResult
     from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import incidents, runner
     from healthvideo.workflows import product_review as pr
-    from healthvideo.workflows import runner
 
     project, rev, video_src = _setup_station12_revise_project(tmp_path)
     sb_path = rev / 'storyboard/storyboard.yaml'
@@ -1454,11 +1454,15 @@ def test_restore_repair_preserves_untouched_files_and_original_timestamps_avoidi
 
     calls = 0
 
-    def bad_editor(agents, prompt, *, cwd, log_dir, step, **_):
+    def bad_editor(agents, prompt, *, cwd, log_dir, step, role, **_):
         nonlocal calls
-        del cwd, prompt
+        del cwd
         assert step == 'revise_product'
+        assert role == 'editor'
         calls += 1
+        assert ('Repair scope violation: unchanged script lines/metadata must remain exact'
+                in prompt) == (calls == 2)
+        assert not incidents.open_tickets(tmp_path)
         log_dir.mkdir(parents=True, exist_ok=True)
         in_agent['active'] = True
         try:
@@ -1484,6 +1488,9 @@ def test_restore_repair_preserves_untouched_files_and_original_timestamps_avoidi
     report = runner.run_queue(tmp_path, deps, once=True)
     assert calls == 2
     assert report.blocked == [project.name]
+    assert 'Repair scope violation' in (tmp_path / 'topics/logs' / project.name / 'blocked.txt').read_text(
+        encoding='utf-8',
+    )
 
     # Untouched files were NOT rewritten and kept their exact original timestamps.
     for untouched, expected_mtime in (
@@ -1834,3 +1841,94 @@ def test_storyboard_repair_prompt_is_loaded_from_template(tmp_path, monkeypatch)
     monkeypatch.setattr(runner, 'PROMPTS_DIR', tmp_path)
     prompt = runner.render_prompt('revise_product', role=role, project='demo', title='A title')
     assert prompt.startswith('Brief for A title in demo')
+
+def test_changed_storyboard_supersedes_old_review_across_worker_runs(tmp_path):
+    import json
+
+    from healthvideo.agents import AgentResult
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import incidents, runner
+    from healthvideo.workflows import product_review as pr
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    logs = tmp_path / 'topics/logs' / project.name
+    log = read_yaml(rev / pr.LOG)
+    log['rounds'][-1]['issues'][0]['fixable'] = False
+    write_yaml_atomic(rev / pr.LOG, log)
+    write_yaml_atomic(logs / 'leader-guidance.yaml', {
+        'revision': '001', 'step': 'revise_product', 'role': 'storyboard_director',
+        'brief': 'Sửa nhịp S02 trong storyboard/storyboard.yaml.',
+    })
+    calls = []
+
+    def invoke(agents, prompt, *, log_dir, step, role, **_):
+        calls.append((step, role))
+        assert step == 'revise_product'
+        board = rev / 'storyboard/storyboard.yaml'
+        data = read_yaml(board)
+        data['scenes'][1]['anatomy']['motion'] = 'Updated S02 motion'
+        write_yaml_atomic(board, data)
+        return AgentResult(agents[0].cli, True, False, log_dir / 'revise.log')
+
+    def produce(_):
+        # Production can yield while preparing visual candidates, leaving the old render intact.
+        calls.append(('produce', None))
+        if calls.count(('produce', None)) == 2:
+            (rev / pr.RENDER_MANIFEST).write_text(json.dumps({'input_hash': '2' * 64}), encoding='utf-8')
+            (rev / 'renders/video.mp4').write_bytes(b'rendered-mp4-v2')
+            pr.hold(rev, '2' * 64)
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project, read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None, python_steps={'produce': produce}, changed_code_paths=lambda _: [],
+        invoke=invoke, visual_review_pending=lambda _: False,
+    )
+    first = runner.run_queue(tmp_path, deps, once=True)
+    assert not first.blocked
+    assert (rev / pr.REBUILD_MARKER).exists()
+    assert read_yaml(rev / pr.LOG) == log
+    second = runner.run_queue(tmp_path, deps, once=True)
+    assert not second.blocked
+    assert calls == [('revise_product', 'storyboard_director'), ('produce', None), ('produce', None)]
+    assert not (logs / 'leader-guidance.yaml').exists()
+    assert not incidents.open_tickets(tmp_path)
+    assert pr.next_product_action(project) == 'product_review'
+
+
+def test_unchanged_storyboard_still_routes_open_issue_to_owner(tmp_path):
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import product_review as pr
+    from healthvideo.workflows import runner
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    log = read_yaml(rev / pr.LOG)
+    log['rounds'][-1]['issues'][0]['fixable'] = False
+    write_yaml_atomic(rev / pr.LOG, log)
+    pr.mark_fix_attempted(project)
+    deps = runner.RunDeps(
+        create_project=lambda *_: project, read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None, python_steps={}, changed_code_paths=lambda _: [],
+        invoke=lambda *_, **__: pytest.fail('the editor cannot repair the unfixable issue'),
+        visual_review_pending=lambda _: False,
+    )
+    report = runner.run_queue(tmp_path, deps, once=True)
+    assert report.blocked == [project.name]
+    assert '-> storyboard_director' in (tmp_path / 'topics/logs' / project.name / 'blocked.txt').read_text(
+        encoding='utf-8',
+    )
+    assert not (rev / pr.REBUILD_MARKER).exists()
+
+def test_style_a_storyboard_director_prompt_lists_chapter_opening_poses(tmp_path, monkeypatch):
+    from healthvideo.domain.storyboard import MascotPose
+    from healthvideo.storage.queue import load_queue
+    from healthvideo.workflows import runner
+
+    project, _, _ = _setup_station12_revise_project(tmp_path)
+    entry = load_queue(tmp_path)[0]
+    monkeypatch.setattr(runner, 'style_a_active', lambda _: True)
+    deps = runner.RunDeps(create_project=lambda *_: project, read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+                          reject_note=lambda _: None, python_steps={}, changed_code_paths=lambda _: [])
+    role = deps.company.roles['storyboard_director']
+    prompt = runner._build_step_prompt(tmp_path, deps, entry, project, 'revise_product', role=role)
+    assert 'cảnh mở chương' in prompt
+    assert ', '.join(pose.value for pose in MascotPose) in prompt

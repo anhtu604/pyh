@@ -140,6 +140,17 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def submitted_after(root: Path, slug: str, revision: str, station: str, since: datetime) -> bool:
+    """Look for an accepted submission from this revision after another journal event."""
+    for row in _read_journal(_logs(root, slug) / "incidents.yaml")["incidents"]:
+        incident = row.get("incident") or {}
+        if (incident.get("revision") == revision and incident.get("station") == station
+                and any(attempt["outcome"] == "submitted" and datetime.fromisoformat(attempt["at"]) >= since
+                        for attempt in row["attempts"])):
+            return True
+    return False
+
+
 def _logs(root: Path, slug: str) -> Path:
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", slug):
         raise ValueError("Mã dự án không hợp lệ.")

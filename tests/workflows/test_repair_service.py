@@ -2343,3 +2343,126 @@ def test_product_stop_reuses_answer_after_consumed_release(tmp_path, monkeypatch
         assert current is None
     else:
         assert current is not None and current['id'] != first['id']
+
+@pytest.mark.parametrize('answered', [True, False])
+def test_completed_product_direction_releases_only_stale_duplicate(tmp_path, monkeypatch, answered):
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    from healthvideo.storage.files import sha256_file
+    from tests.workflows.test_runner import _setup_station12_revise_project
+
+    project, _, _ = _setup_station12_revise_project(tmp_path)
+    layout = repair.resolve_project_layout(project)
+    rev = layout.artifact_root
+    slug = project.name
+    board = rev / 'storyboard/storyboard.yaml'
+    render = rev / repair.product_review.RENDER_MANIFEST
+    original_board = board.read_text(encoding='utf-8')
+    events = []
+    started = datetime.now(UTC) - timedelta(hours=1)
+    previous_render = 'a' * 64
+    issue = {'issue_id': 'PR1-01', 'at': 'S01'}
+    for n in (1, 2):
+        result = {'round': n, 'render_sha256': previous_render, 'passed': False, 'issues': [issue],
+                  'snapshot': {board.relative_to(tmp_path).as_posix(): original_board}}
+        events.append({'event_id': str(n), 'input_sha256': previous_render,
+                       'consumed_at': started.isoformat(), 'evidence': result, 'recorded_result': result})
+    write_yaml_atomic(rev / repair.product_review.LOG, {
+        'version': 1, 'submitted': 2, 'rounds': [event['recorded_result'] for event in events],
+    })
+    write_yaml_atomic(rev / repair.review_budget.LEDGER, {'version': 1, 'stages': {'product': events}})
+    board.write_text(original_board + '\n# repaired\n', encoding='utf-8')
+    render.parent.mkdir(parents=True, exist_ok=True)
+    (rev / 'renders/video.mp4').write_bytes(b'new cut')
+    render.write_text(json.dumps({'input_hash': 'b' * 64}), encoding='utf-8')
+    repair.product_review.hold(rev, 'b' * 64)
+    logs = tmp_path / 'topics/logs' / slug
+    detail = 'duyệt sản phẩm lỗi: Review budget exhausted: product; 2/3; stop_and_present_to_doctor.'
+    failure = repair._blocked_incident(tmp_path, slug, layout, detail)
+    prior = replace(failure, input_hash=previous_render)
+    repair.incidents.record_evidence(tmp_path, slug, failure)
+    context = [{'code': 'product', 'location': 'rev 001 · product_review',
+                'summary': 'Ngân sách product đã dùng 2/3 lượt.'},
+               {'code': 'PR1-01', 'location': 'S01', 'summary': 'Vấn đề còn mở'}]
+    questions = repair.doctor_questions
+    if answered:
+        write_yaml_atomic(questions.history_path(tmp_path, slug), {'entries': [{
+            'id': 'dq-prior', 'kind': 'escalation', 'status': 'answered', 'incident_key': prior.key(),
+            'context': context, 'created_at': (started + timedelta(minutes=1)).isoformat(),
+        }]})
+        repair.incidents.record_attempt(tmp_path, slug, prior, 'doctor:dq-prior')
+        repair.incidents.record_attempt(tmp_path, slug, prior, 'guidance:dq-prior')
+        repair.incidents.record_attempt(tmp_path, slug, replace(prior, station='revise_product'), 'submitted')
+    write_yaml_atomic(questions.question_path(tmp_path, slug), {
+        'id': 'dq-duplicate', 'kind': 'escalation', 'status': 'open',
+        'incident_key': failure.key(), 'context': context,
+    })
+    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    monkeypatch.setattr(repair, '_release', lambda *_: (logs / 'blocked.txt').unlink())
+    monkeypatch.setattr(repair, '_active', lambda *_: False)
+    monkeypatch.setattr(repair, '_try_apply_playbook', lambda *_, **__: None)
+    monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *_, **__: pytest.fail('old evidence'))
+    before = (logs / 'incidents.yaml').read_bytes()
+    if answered:
+        assert repair.repair_once(tmp_path, slug) == 'retry_requested'
+        assert questions.open_question(tmp_path, slug) is None
+        assert questions.history(tmp_path, slug)[-1]['status'] == 'superseded'
+        assert not (logs / 'blocked.txt').exists()
+        assert (logs / 'incidents.yaml').read_bytes() == before
+        assert repair.product_review.next_product_action(project) == 'product_review'
+        status = repair.review_budget.review_budget_status(rev, 'product')
+        assert (status['used'], status['limit'], status['grants']) == (2, 3, [])
+        assert repair.product_review.render_hash(project) == sha256_file(render)
+    else:
+        assert repair.review_budget.review_budget_status(rev, 'product')['exhausted']
+        assert questions.open_question(tmp_path, slug)['id'] == 'dq-duplicate'
+
+
+def test_fixed_rejected_storyboard_ticket_retries_with_validator_feedback(tmp_path):
+    from healthvideo.agents import AgentResult
+    from healthvideo.workflows import runner
+    from tests.workflows.test_runner import _setup_station12_revise_project
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    slug = project.name
+    logs = tmp_path / 'topics/logs' / slug
+    guidance = logs / 'leader-guidance.yaml'
+    brief = 'Chỉnh phần trình bày S02 trong storyboard/storyboard.yaml.'
+    write_yaml_atomic(guidance, {'revision': '001', 'role': 'storyboard_director',
+                                 'step': 'revise_product', 'brief': brief})
+    error = 'Storyboard không đạt chuẩn phong cách A — thiếu mascot_pose tại: Scene S02 (đầu chương CH02)'
+    (logs / 'repair-scope-rejection.txt').write_text(error, encoding='utf-8')
+    incident = repair.incidents.Incident(
+        revision='001', station='revise_product', klass='code_defect', input_hash='',
+        code=f'legacy:{repair.incidents.normalize_legacy_reason(error)}', target=repair.incidents.Target(),
+    )
+    ticket = repair.incidents.open_ticket(tmp_path, slug, incident, cause=error)
+    (logs / 'blocked.txt').write_text('Chờ dev lead sửa code: ' + error, encoding='utf-8')
+    write_yaml_atomic(logs / repair.REPORT, {
+        'revision': '001', 'phase': 'awaiting_dev', 'dev_ticket': ticket.name,
+    })
+    repair.incidents.close_ticket(tmp_path, ticket.stem, commit='123abcd')
+    assert repair.repair_once(tmp_path, slug) == 'retry_requested'
+    assert read_yaml(guidance)['validation_feedback'] == error
+    assert read_yaml(guidance)['brief'] == brief
+
+    calls = []
+
+    def invoke(agents, prompt, *, log_dir, role, **_):
+        assert error in prompt
+        calls.append(role)
+        board = rev / 'storyboard/storyboard.yaml'
+        data = read_yaml(board)
+        data['scenes'][0]['narration'] = 'Out of scope'
+        write_yaml_atomic(board, data)
+        return AgentResult(agents[0].cli, True, False, log_dir / 'rework.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project, read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None, python_steps={'produce': lambda _: pytest.fail('invalid output')},
+        changed_code_paths=lambda _: [], invoke=invoke, visual_review_pending=lambda _: False,
+    )
+    assert runner.run_queue(tmp_path, deps, once=True).blocked == [slug]
+    assert calls == ['storyboard_director']
+    assert not repair.incidents.open_tickets(tmp_path)
