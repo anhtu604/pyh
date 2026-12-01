@@ -51,7 +51,12 @@ from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.tts import pronunciation as pronunciation_module
 from healthvideo.tts.pronunciation import load_pronunciation_lexicon, pronunciation_hash
 from healthvideo.visuals.anatomy_library import LIBRARY_PATH, load_library
-from healthvideo.workflows import doctor_questions, review_budget, scoped_review
+from healthvideo.workflows import (
+    doctor_questions,
+    incidents,
+    review_budget,
+    scoped_review,
+)
 from healthvideo.workflows.citations import resolve_citations
 from healthvideo.workflows.decision_card import (
     MAX_DECISIONS,
@@ -409,7 +414,7 @@ def _render_mtime_utc(rev: Path) -> datetime | None:
 
 
 def render_is_stale(project: Path) -> bool:
-    """Return True when the rendered cut does not match current script, storyboard, or pronunciation."""
+    """Check that the rendered cut matches the current production inputs."""
     try:
         rev = _root(project)
     except (OSError, ValueError):
@@ -441,6 +446,34 @@ def render_is_stale(project: Path) -> bool:
             current_pron = None
         if current_pron is not None and manifest.get('pronunciation_sha256') != current_pron:
             return True
+
+    asset_hashes = manifest.get('asset_sha256', {})
+    if not isinstance(asset_hashes, Mapping):
+        return True
+    for rel, expected in asset_hashes.items():
+        path = (rev / rel).resolve()
+        if not path.is_relative_to(rev.resolve()) or not path.is_file() or sha256_file(path) != expected:
+            return True
+
+    renderer = manifest.get('renderer_identity') or {}
+    if not isinstance(renderer, Mapping):
+        return True
+    if renderer.get('name') == 'remotion' and renderer.get('source_sha256'):
+        from healthvideo.render.remotion import renderer_identity
+
+        if renderer_identity()['source_sha256'] != renderer['source_sha256']:
+            return True
+    elif not renderer:
+        # Older manifests can still use the source recorded by the critic for this cut.
+        rounds = _log(rev)['rounds']
+        if rounds and rounds[-1].get('render_sha256') == sha256_file(manifest_path):
+            repo = project.parent.parent
+            for rel, original in (rounds[-1].get('snapshot') or {}).items():
+                if rel.startswith('video/src/'):
+                    path = (repo / rel).resolve()
+                    if (not path.is_relative_to((repo / 'video/src').resolve())
+                            or not path.is_file() or path.read_bytes() != original.encode('utf-8')):
+                        return True
 
     video_path = rev / 'renders/video.mp4'
     has_real_render = video_path.is_file() or 'input_hash' in manifest
@@ -784,22 +817,46 @@ def next_product_action(
             return 'product_review'
         require_passed_review(project)
         return 'submit_video'
-    if review_budget.enabled(rev):
-        history = _log(rev)['rounds']
-        current_pass = (history and history[-1].get('passed')
-                        and history[-1].get('render_sha256') == render_hash(project)
-                        and not render_is_stale(project))
-        if not current_pass:
-            review_budget.require_available(rev, 'product')
     if render_is_stale(project):
         if create_question:
             reset_cycle_for_rebuild(project, reason='stale_render')
         return 'produce'
-    rev = _root(project)
+    render_sha = render_hash(project)
     rounds = _cycle(rev)
+    latest = rounds[-1] if rounds else None
+    if latest and latest['render_sha256'] == render_sha and not latest['passed']:
+        attempts = _fix_attempt_count(latest)
+        if attempts == 1:
+            return 'revise_product'
+        if attempts >= 2:
+            issues = '\n'.join(f"- {item['at']}: {item['problem']}" for item in latest['issues'])
+            reason = 'Hai lần sửa ở Trạm 12 không làm đổi bản dựng. Dev lead cần đối soát với thợ dựng.'
+            if issues:
+                reason += '\n' + issues
+            if create_question:
+                from healthvideo.workflows.production_retry import record_failure
+
+                layout = resolve_project_layout(project)
+                incident = incidents.Incident(
+                    revision=layout.manifest.active_revision,
+                    station='revise_product',
+                    code='product_repair_unchanged',
+                    target=incidents.Target(file=RENDER_MANIFEST),
+                    input_hash=render_sha,
+                    klass='code_defect',
+                    message=reason,
+                    evidence=(LOG,),
+                )
+                factory_root = root or project.resolve().parents[1]
+                record_failure(factory_root, project, layout.manifest.state, incidents.IncidentError(incident))
+            raise ValueError(reason)
     # A rebuilt render deserves a fresh review: "stuck" only applies to the render already reviewed.
-    if not rounds or rounds[-1]['render_sha256'] != render_hash(project):
+    if latest is None or latest['render_sha256'] != render_sha:
+        if review_budget.enabled(rev):
+            review_budget.require_available(rev, 'product')
         return 'product_review'
+    if not latest['passed'] and review_budget.enabled(rev):
+        review_budget.require_available(rev, 'product')
     if scoped_review.stuck(rounds) and not rounds[-1]['passed']:
         latest_round = rounds[-1]
         context, options = _stuck_context_and_options(latest_round)
@@ -837,16 +894,13 @@ def next_product_action(
                 fingerprint=fingerprint,
             )
         return 'wait_doctor'
-    latest = rounds[-1]
     if latest['passed']:
         require_passed_review(project)
         return 'submit_video'
     if len(rounds) >= MAX_REVIEWS:
         raise ValueError('Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét trước khi nộp bác sĩ.')
     if len(latest.get('decisions', [])) > MAX_DECISIONS:
-        return 'product_review' if latest.get('fix_attempted') else 'revise_product'
-    if latest.get('fix_attempted'):
-        return 'product_review'
+        return 'revise_product'
     if not any(item['fixable'] for item in latest['issues']):
         raise ValueError('Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng, cần xử lý trước khi nộp bác sĩ.')
     return 'revise_product'
@@ -1800,12 +1854,18 @@ def finalize_product_repair(project: Path, before: dict[str, bytes]) -> None:
     write_yaml_atomic(sync_log_path, {'version': 1, 'entries': entries})
 
 
+def _fix_attempt_count(round_: Mapping[str, Any]) -> int:
+    return int(round_.get('fix_attempts', bool(round_.get('fix_attempted'))))
+
+
 def mark_fix_attempted(project: Path) -> None:
     root = _root(project)
     log = _log(root)
     if not log['rounds']:
         return
-    log['rounds'][-1]['fix_attempted'] = True
+    latest = log['rounds'][-1]
+    latest['fix_attempts'] = _fix_attempt_count(latest) + 1
+    latest['fix_attempted'] = True
     write_yaml_atomic(root / LOG, {'version': 1, **log})
 
 
@@ -1850,6 +1910,9 @@ def revision_notes(project: Path) -> str:
     rows = [f"- {item['at']} ({CRITERIA[item['criterion']]}): {item['problem']} "
             f"Hướng sửa: {item['fix']}"
             for item in active_issues]
+    if (_fix_attempt_count(latest) and (root / RENDER_MANIFEST).is_file()
+            and latest.get('render_sha256') == render_hash(project)):
+        rows.insert(0, '- Lần sửa trước không làm đổi bản dựng. Xử lý các lỗi còn mở dưới đây.')
     if len(latest.get('decisions', [])) > MAX_DECISIONS:
         rows.append('Còn quá 5 điểm khó: tự xử lý các lỗi thuộc thẩm quyền; '
                     'không tự quyết điểm cần bác sĩ. Xếp điểm nặng nhất trước.')

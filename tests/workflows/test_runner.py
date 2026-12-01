@@ -553,11 +553,11 @@ def test_r5_interrupted_calls_survive_twenty_four_resets(critic_job, step, stage
 
     for _ in range(24):
         assert run(step, invoke=fail)[0] == 'blocked'
-    # Technical interruptions obey incident backoff without burning quality review budget.
+    # Technical interruptions obey incident backoff. Visual keeps the interrupted reservation.
     assert len(calls) == 1
     assert limit >= 2
     status = review_budget_status(revision, stage)
-    assert status['used'] == 0
+    assert status['used'] == (1 if stage == 'visual' else 0)
     journal = read_yaml(root / 'topics/logs' / project.name / 'incidents.yaml')
     station_rows = [row for row in journal['incidents'] if row['incident']['station'] == step]
     assert any(a['outcome'] == 'failed' for row in station_rows for a in row['attempts'])

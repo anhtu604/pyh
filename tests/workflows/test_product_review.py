@@ -109,17 +109,76 @@ def test_failed_fixable_review_asks_for_fix_then_new_render_is_reviewed(tmp_path
     assert pr.next_product_action(project) == 'submit_video'
 
 
-def test_unchanged_render_after_fix_requires_review_and_unfixable_faults_stay_held(tmp_path):
-    project = _project(tmp_path)
-    _review(project, 5)
-    pr.mark_fix_attempted(project)
-    assert pr.next_product_action(project) == 'product_review'
+def test_unchanged_render_returns_to_editor_once_then_opens_technical_ticket(tmp_path, monkeypatch):
+    from healthvideo.workflows import doctor_questions, incidents, review_budget
 
-    other = _project(tmp_path / 'b')
-    _review(other, 5, fixable=False)
+    project = _approved_r5_project(tmp_path)
+    _render(project, 1)
+    revision = project / REV
+    write_yaml_atomic(revision / 'workflow/standards.yaml',
+                      {'quality_standard': {'profile': 'r5_v1'}})
+    _review(project, 5)
+    before = review_budget.review_budget_status(revision, 'product')
+
+    def unexpected_consume(*args, **kwargs):
+        pytest.fail('An unchanged render must not consume a product review round')
+
+    monkeypatch.setattr(review_budget, 'consume_review_budget', unexpected_consume)
+    log_path = revision / pr.LOG
+    log = read_yaml(log_path)
+    log['rounds'][-1]['fix_attempted'] = True  # Pre-upgrade logs only persisted a boolean.
+    write_yaml_atomic(log_path, log)
+    assert pr.next_product_action(project) == 'revise_product'
+    notes = pr.revision_notes(project)
+    assert 'Lần sửa trước không làm đổi bản dựng' in notes
+    assert 'Nhãn bị cắt.' in notes
+    assert not incidents.open_tickets(tmp_path)
+
+    pr.mark_fix_attempted(project)
+    with pytest.raises(ValueError, match='Hai lần sửa.*không làm đổi bản dựng'):
+        pr.next_product_action(project)
+    tickets = incidents.open_tickets(tmp_path)
+    assert len(tickets) == 1
+    assert tickets[0]['station'] == 'revise_product'
+    assert tickets[0]['code'] == 'product_repair_unchanged'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    assert review_budget.review_budget_status(revision, 'product') == before
+
+
+@pytest.mark.parametrize('relative', ['video/src/components/Label.tsx', 'assets/example.png'])
+def test_changed_render_input_requires_produce_before_review(tmp_path, relative):
+    project = _project(tmp_path)
+    source = (tmp_path if relative.startswith('video/') else project / REV) / relative
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b'before')
+    manifest = project / REV / pr.RENDER_MANIFEST
+    if relative.startswith('assets/'):
+        from healthvideo.storage.files import sha256_file
+
+        manifest.write_text(json.dumps({'asset_sha256': {relative: sha256_file(source)}}),
+                            encoding='utf-8')
+    kwargs = {}
+    if relative.startswith('video/'):
+        kwargs['scores'] = {**dict.fromkeys(pr.CRITERIA, 8), 'hinh_ro': 5}
+        kwargs['issues'] = [{
+            'at': 'S02', 'criterion': 'hinh_ro', 'problem': 'Nhãn bị cắt.',
+            'fix': 'Thu nhỏ nhãn.', 'fixable': True,
+            'edits': [{'path': relative, 'start_line': 1, 'end_line': 1}],
+        }]
+    reviewed = _review(project, 5, **kwargs)
+    pr.mark_fix_attempted(project)
+    source.write_bytes(b'after')
+    assert pr.render_hash(project) == reviewed['render_sha256']
+    assert pr.render_is_stale(project)
+    assert pr.next_product_action(project, create_question=False) == 'produce'
+
+
+def test_unfixable_faults_stay_held(tmp_path):
+    project = _project(tmp_path)
+    _review(project, 5, fixable=False)
     with pytest.raises(ValueError, match='Trạm 12 chưa đạt'):
-        pr.next_product_action(other)
-    assert 'cần bác sĩ mở cổng y khoa' in pr.review_view(other / REV)['issues'][0]['fix']
+        pr.next_product_action(project)
+    assert 'cần bác sĩ mở cổng y khoa' in pr.review_view(project / REV)['issues'][0]['fix']
 
 
 def test_rounds_are_bounded_and_reset_after_submission(tmp_path):
@@ -138,7 +197,7 @@ def test_rounds_are_bounded_and_reset_after_submission(tmp_path):
     assert pr.review_view(project / REV)['round'] == pr.MAX_REVIEWS
 
 
-def test_excess_decisions_recheck_after_unchanged_fix_and_stay_bounded(tmp_path):
+def test_excess_decisions_recheck_after_new_render_and_stay_bounded(tmp_path):
     from tests.workflows.test_decision_card import decision
 
     project = _project(tmp_path)
@@ -151,6 +210,7 @@ def test_excess_decisions_recheck_after_unchanged_fix_and_stay_bounded(tmp_path)
         else:
             assert pr.next_product_action(project) == 'revise_product'
             pr.mark_fix_attempted(project)
+            _render(project, attempt + 2)
             assert pr.next_product_action(project) == 'product_review'
 
 
@@ -234,6 +294,50 @@ def test_run_reviews_fixes_rerenders_then_submits_without_approving(tmp_path):
     assert not pr.pending(project)
     rounds = read_yaml(project / REV / pr.LOG)['rounds']
     assert [row['passed'] for row in rounds] == [False, True]
+
+
+def test_run_queue_does_not_consume_product_budget_after_unchanged_fixes(tmp_path, monkeypatch):
+    from healthvideo.workflows import (
+        doctor_questions,
+        incidents,
+        repair_service,
+        review_budget,
+    )
+
+    project = _queue(tmp_path)
+    revision = project / REV
+    write_yaml_atomic(revision / 'workflow/standards.yaml',
+                      {'quality_standard': {'profile': 'r5_v1'}})
+    _review(project, 5)
+    state = {'value': WorkflowState.PRODUCTION_IN_PROGRESS}
+    calls = []
+
+    def invoke(agents, prompt, *, log_dir, step, **_):
+        assert step == 'revise_product'
+        assert 'Thu nhỏ nhãn.' in prompt
+        if calls:
+            assert 'Lần sửa trước không làm đổi bản dựng' in prompt
+        calls.append(step)
+        return AgentResult(agents[0].cli, True, False, log_dir / 'fake.log')
+
+    def unexpected_consume(*args, **kwargs):
+        pytest.fail('An unchanged render must not consume a product review round')
+
+    monkeypatch.setattr(review_budget, 'consume_review_budget', unexpected_consume)
+    deps = replace(_deps(project, state, invoke), python_steps={'produce': lambda _: None})
+    report = run_queue(tmp_path, deps)
+    assert calls == ['revise_product', 'revise_product']
+    assert report.blocked == [project.name]
+    assert incidents.open_tickets(tmp_path)[0]['code'] == 'product_repair_unchanged'
+    assert review_budget.review_budget_status(revision, 'product')['used'] == 1
+    rounds = read_yaml(project / REV / pr.LOG)['rounds']
+    assert [row['passed'] for row in rounds] == [False]
+
+    def unexpected_diagnosis(*args, **kwargs):
+        pytest.fail('The repair worker must leave the technical ticket with the dev lead')
+
+    assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'awaiting_dev'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
 
 
 def test_run_blocks_when_critic_writes_no_report(tmp_path):
@@ -1176,7 +1280,6 @@ def test_product_state_checkpoint_defers_cooperating_writers_and_preserves_budge
     import subprocess
     import sys
     import threading
-    import time
     from datetime import UTC, datetime
 
     from healthvideo.workflows import doctor_questions, review_budget
@@ -1185,8 +1288,8 @@ def test_product_state_checkpoint_defers_cooperating_writers_and_preserves_budge
     rev = project / REV
     write_yaml_atomic(rev / 'workflow/standards.yaml', {'quality_standard': {'profile': 'r5_v1'}})
     (rev / 'renders/video.mp4').write_bytes(b'render-v1')
-    t_old = time.time_ns() - 600_000_000_000
-    t_render = time.time_ns() - 60_000_000_000
+    t_render = int(datetime(2026, 11, 29, tzinfo=UTC).timestamp()) * 1_000_000_000
+    t_old = t_render - 600_000_000_000
     for p in (rev / 'renders/video.mp4', rev / pr.RENDER_MANIFEST):
         os.utime(p, ns=(t_render, t_render))
     for rel in ('storyboard/storyboard.yaml', 'script/script.yaml', 'assets/asset-manifest.yaml'):

@@ -346,6 +346,11 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
             )
         attempts_count = len(entry["attempts"])
         releases_count = len(entry["releases"])
+        normal_produce_dispatch = (
+            incident.station == "produce" and incident.code == "dispatch"
+            and decision.action == "run"
+            and all(attempt.get("outcome") == "submitted" for attempt in entry["attempts"])
+        )
         duplicate_idle = (
             decision.action in _IDLE_DECISION_ACTIONS
             and previous is not None
@@ -360,7 +365,7 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
             "attempts_count": attempts_count,
             "releases_count": releases_count,
         }
-    if not duplicate_idle:
+    if not duplicate_idle and not normal_produce_dispatch:
         path = root / ACTIVITY_FILE
         path.parent.mkdir(parents=True, exist_ok=True)
         line = json.dumps({"at": now.isoformat(), "slug": slug, "step": incident.station,

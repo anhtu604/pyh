@@ -68,7 +68,7 @@ def submit(root, *, reject=False):
     from healthvideo.workflows import review_budget
 
     if review_budget.enabled(root):
-        event = str(review_budget.review_budget_status(root, 'visual')['used'])
+        event = str(len(review_budget.review_budget_status(root, 'visual')['events']))
         review_budget.consume_review_budget(root, 'visual', event)
         review_budget.finish_attempt(root, 'visual', event, outcome='reported', detail='Fixture',
                                      report=root / REPORT)
@@ -930,4 +930,6 @@ def test_r5_visual_result_recovers_after_archive_write_failure(tmp_path, monkeyp
     result = visual_review.ensure_candidates(tmp_path, board, manifest, generate=_generate)
     assert result['assets'][0]['selected']
     assert result['review_count'] == 1
-    assert review_budget_status(tmp_path, 'visual')['used'] == 1
+    status = review_budget_status(tmp_path, 'visual')
+    assert status['used'] == 0
+    assert len(status['events']) == 1

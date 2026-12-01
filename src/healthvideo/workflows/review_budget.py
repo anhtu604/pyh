@@ -113,13 +113,14 @@ def review_budget_status(revision: Path, stage: str) -> dict:
 
 
 def _counts_as_round(stage: str, event: dict) -> bool:
+    result = event.get('recorded_result') or {}
+    if stage == 'visual':
+        return result.get('passed') is not True
     if stage.startswith('diagnosis:') or event['event_id'].startswith('legacy:'):
         return True
-    result = event.get('recorded_result') or {}
     return bool(event.get('input_sha256') or (
         event.get('report_sha256') and (
             result.get('script_sha256') or result.get('render_sha256')
-            or (stage == 'visual' and 'passed' in result)
         )
     ))
 
@@ -194,7 +195,9 @@ def record_evidence(revision: Path, stage: str, event_id: str, evidence: dict, *
                     if (not event.get('report_sha256') or not isinstance(input_hash, str)
                             or not re.fullmatch(r'[0-9a-f]{64}', input_hash)):
                         raise ValueError('Review result requires a report binding and input hash')
-                    require_available(revision, stage)
+                    # Visual invocations reserve their slot before producing a report.
+                    if stage != 'visual':
+                        require_available(revision, stage)
                     event['input_sha256'] = input_hash
                     event['recorded_result'] = evidence
                 event['evidence'] = {**event.get('evidence', {}), **evidence}

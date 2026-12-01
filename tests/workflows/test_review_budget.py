@@ -7,7 +7,9 @@ from healthvideo.storage.files import write_yaml_atomic
 from healthvideo.workflows.review_budget import (
     consume_review_budget,
     finish_attempt,
+    grant_extra_round,
     record_evidence,
+    require_available,
     review_budget_status,
 )
 
@@ -27,6 +29,34 @@ def test_technical_failure_does_not_consume_quality_budget(tmp_path):
     finish_attempt(tmp_path, 'product', 'run-one', outcome='failed', detail='CLI timeout')
     assert review_budget_status(tmp_path, 'product')['used'] == 0
     assert review_budget_status(tmp_path, 'product')['events'][0]['evidence']['outcome'] == 'failed'
+
+
+@pytest.mark.parametrize('passed', [True, False, None])
+def test_visual_rounds_count_without_a_pass(tmp_path, passed):
+    report = tmp_path / 'reviews/visual-review.yaml'
+    write_yaml_atomic(tmp_path / 'reviews/visual/candidates.yaml', {'assets': []})
+    for index in range(3):
+        event = str(index)
+        consume_review_budget(tmp_path, 'visual', event)
+        if passed is not None:
+            write_yaml_atomic(report, {'passed': passed})
+            finish_attempt(tmp_path, 'visual', event, outcome='reported', detail='fixture', report=report)
+            record_evidence(tmp_path, 'visual', event, {'passed': passed}, result=True)
+        elif index == 0:
+            finish_attempt(tmp_path, 'visual', event, outcome='failed', detail='interrupted')
+
+    status = review_budget_status(tmp_path, 'visual')
+    used = 0 if passed is True else 3
+    assert status['used'] == used
+    assert status['limit'] == len(status['events']) == 3
+    if used:
+        with pytest.raises(ValueError, match='visual.*3/3'):
+            require_available(tmp_path, 'visual')
+    else:
+        require_available(tmp_path, 'visual')
+    grant = grant_extra_round(tmp_path, 'visual', source='fixture', issue_key='visual', grant_id='one')
+    assert grant['at_used'] == used
+    assert review_budget_status(tmp_path, 'visual')['limit'] == 4
 
 
 def _consume(args):

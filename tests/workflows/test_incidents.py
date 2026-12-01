@@ -25,6 +25,28 @@ def test_key_changes_with_input_hash():
     assert sample().key() != sample(input_hash="changed").key()
 
 
+def test_successful_produce_dispatch_is_only_bookkeeping(tmp_path):
+    from healthvideo.workflows.runner import _matching_failed_incident
+
+    dispatch = sample(code="dispatch", klass="transient")
+    with incidents.claim_incident(tmp_path, "sample", dispatch.key()) as claimed:
+        assert claimed
+        assert incidents.decide(tmp_path, "sample", dispatch).action == "run"
+        incidents.record_attempt(tmp_path, "sample", dispatch, "submitted")
+    assert [row["outcome"] for row in incidents.attempts_for(tmp_path, "sample", dispatch.key())] == [
+        "submitted",
+    ]
+    assert _matching_failed_incident(tmp_path, "sample", "002", "produce", "hash") is None
+    assert not incidents.open_tickets(tmp_path)
+    assert not _activity_decisions(tmp_path)
+
+    failure = sample()
+    incidents.record_attempt(tmp_path, "sample", failure, "failed")
+    assert incidents.decide(tmp_path, "sample", failure).action == "skip_no_change"
+    assert _matching_failed_incident(tmp_path, "sample", "002", "produce", "hash") == failure
+    assert _activity_decisions(tmp_path)
+
+
 def test_normalize_legacy_reason():
     normalize = incidents.normalize_legacy_reason
     assert normalize("Scene S19 shot S19_SH01 frame [211,399): visual gap exceeds 6s") == normalize(
