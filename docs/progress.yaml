@@ -624,6 +624,6 @@ phases:
     note: 'Hoàn tất Đợt 1 (P1/P3/P6), Đợt 2 (P2/P4/P5a/P5b), đồng bộ TS clip (d547ddf), đối soát playbook (PB-057) và nghiệm thu Đợt 3 (57342c9, d719eed): pytest 3479+ passed, Ruff sạch, tsc 0, Vitest 59/59 (535 tests). Task 7.1 phát lại 163 câu: còn 14 ask_doctor (14/14 câu chuyên môn giữ nguyên, 0 chặn nhầm). Task 7.2 precheck dự án thật: bắt đúng PYH-002 rev 002 S43 component.CreditCard.missing_assets không gọi Remotion. Task 7.3 chạy thật: 0 câu hỏi bác sĩ mới (PYH-001 & PYH-004 giữ ổn định 2 câu Trạm 12), 0 lần dựng hỏng, PYH-002 tự sửa S43, dựng xong MP4, Q8 tái dùng chấm không lặp critic, mở 1 phiếu kỹ thuật 73a38bb36fa3 (đã sửa 4 file R5 + vá runner bỏ qua awaiting_dev ở d719eed và đóng phiếu).'
   - id: FIX.BUDGET
     title: 'Không đốt lượt chấm vô ích: không chấm lại bản dựng chưa đổi; chấm hình đạt không trừ lượt; giao dựng không ghi thành sự cố'
-    status: doing
+    status: done
     owner: codex
-    note: 'Codex đang sửa product_review (fix không đổi bản dựng thì không chấm lại), review_budget (chỉ trừ lượt chấm hình khi không đạt, bác sĩ đồng ý 2026-12-01) và sổ sự cố (giao dựng bình thường không tính là lỗi).'
+    note: 'Xong 35c1517: Trạm 12 không chấm lại bản dựng chưa đổi (sửa không đổi lần 2 thành phiếu dev lead); kiểm bản dựng cũ thêm asset và mã Remotion; chấm hình đạt không trừ lượt; giao dựng bình thường không ghi thành sự cố. pytest 3559 đạt, 4 bỏ qua; Ruff sạch.'
