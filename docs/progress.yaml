@@ -627,3 +627,8 @@ phases:
     status: done
     owner: codex
     note: 'Xong 35c1517: Trạm 12 không chấm lại bản dựng chưa đổi (sửa không đổi lần 2 thành phiếu dev lead); kiểm bản dựng cũ thêm asset và mã Remotion; chấm hình đạt không trừ lượt; giao dựng bình thường không ghi thành sự cố. pytest 3559 đạt, 4 bỏ qua; Ruff sạch.'
+  - id: FIX.ROUTE
+    title: 'Chuyển chỉ đạo bác sĩ thành việc có phạm vi cho đạo diễn storyboard ở Trạm 12; chẩn đoán "hold" có phương án không được đứng im'
+    status: doing
+    owner: codex
+    note: 'Codex đang sửa đường chuyển việc từ quyết định bác sĩ sang storyboard_director cho lỗi trình bày fixable=false (video gạo lứt, hóc xương cá đang kẹt).'
