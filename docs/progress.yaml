@@ -642,3 +642,8 @@ phases:
     status: done
     owner: codex
     note: 'Xong fc09f19: sửa có phạm vi đạt thì dựng và chấm lại thay vì giao lại theo issue chấm cũ; chặn product đã được bác sĩ trả lời không dựng lại, câu hỏi trùng tự thành superseded; prompt nêu tư thế mascot bắt buộc, lỗi bộ kiểm được trả về agent khi đóng phiếu. pytest 3583 đạt, 4 bỏ qua; 432 test liên quan và Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+  - id: FIX.TICKET
+    title: 'Phiếu kỹ thuật không treo dự án: chỉ lỗi code thật mới thành phiếu; cập nhật app tự cấp một lượt thử; thiếu hình thành câu hỏi có phương án'
+    status: doing
+    owner: agy
+    note: 'agy đang sửa chung cơ chế phiếu: lỗi agent bị bộ kiểm trả lại và thiếu asset không còn thành phiếu dev; phiếu mở tự gỡ một lượt khi xưởng chạy commit mới; phiếu ngân sách cũ tự đóng.'
