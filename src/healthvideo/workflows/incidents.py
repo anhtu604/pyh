@@ -100,6 +100,7 @@ def classify_exception(
         _TRANSIENT_ERROR_PATTERNS,
         _sanitize_reason,
     )
+    from healthvideo.workflows.review_budget import ReviewBudgetExhausted
 
     chain = []
     current = exc
@@ -116,8 +117,12 @@ def classify_exception(
     reason = _sanitize_reason(chain[-1])
     text = " ".join(_sanitize_reason(error).lower() for error in chain)
     klass: Klass = "code_defect"
-    if re.search(r"zoderror|\bzod\.|\bvalidator\b|\bvalidation\b|\bscope[. :]|locked hash|"
-                 r"(?:sha256|hash) mismatch", text):
+    if (any(isinstance(error, ReviewBudgetExhausted) for error in chain)
+            or "review budget exhausted:" in text
+            or "stop_and_present_to_doctor" in text):
+        klass = "doctor_decision"
+    elif re.search(r"zoderror|\bzod\.|\bvalidator\b|\bvalidation\b|\bscope[. :]|locked hash|"
+                   r"(?:sha256|hash) mismatch", text):
         klass = "deterministic_data"
     elif (any(isinstance(error, _TRANSIENT_EXCEPTION_TYPES) for error in chain)
           or any(is_file_contention(error) for error in chain)):
@@ -432,11 +437,15 @@ def open_tickets(root: Path) -> list[dict[str, Any]]:
 
 def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
                 files: Sequence[str] = ()) -> Path:
+    from healthvideo.workflows import app_update
+
     _logs(root, slug)
     directory = _ticket_directory(root)
     key = incident.key()
     ticket_id = f"{slug}-{key[:12]}"
     path = directory / f"{ticket_id}.yaml"
+    raw_hash = app_update.startup_version().get("hash")
+    code_version = (str(raw_hash).strip() or None) if raw_hash else None
     with _lock(directory / ".tickets-lock"):
         existing = read_ticket(root, ticket_id) if path.is_file() else None
         if existing is None:
@@ -456,12 +465,31 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
             payload = {"incident_key": key, "slug": slug, "revision": incident.revision,
                        "station": incident.station, "code": incident.code, "target": asdict(incident.target),
                        "input_hash": incident.input_hash, "klass": incident.klass, "cause": cause,
+                       "code_version": code_version,
                        "status": "open", "opened_at": _now().isoformat(), "fixed_at": None, "fixed_by": None,
                        "previous_fixes": previous_fixes}
         payload["evidence"] = sorted(set((existing or {}).get("evidence", [])).union(incident.evidence))
         payload["files"] = sorted(set((existing or {}).get("files", [])).union(files))
         write_yaml_atomic(path, payload)
     return path
+
+
+def mark_ticket_obsolete(root: Path, ticket_id: str, *, reason: str = "") -> dict[str, Any]:
+    """Mark an open ticket obsolete so it cannot block the project or accept commit closes."""
+    directory = _ticket_directory(root)
+    with _lock(directory / ".tickets-lock"):
+        ticket = read_ticket(root, ticket_id)
+        _logs(root, ticket.get("slug") or "")
+        if ticket["status"] == "open":
+            ticket["status"] = "obsolete"
+            ticket["obsolete_at"] = _now().isoformat()
+            if reason:
+                ticket["obsolete_reason"] = reason
+            write_yaml_atomic(
+                directory / f"{ticket_id}.yaml",
+                {k: v for k, v in ticket.items() if k != "id"},
+            )
+        return ticket
 
 
 def _record_ticket_release(root: Path, ticket: dict[str, Any]) -> None:
@@ -482,6 +510,8 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str) -> None:
     with _lock(directory / ".tickets-lock"):
         ticket = read_ticket(root, ticket_id)
         _logs(root, ticket.get("slug") or "")
+        if ticket["status"] == "obsolete":
+            raise ValueError("Phiếu kỹ thuật đã lỗi thời (obsolete), không thể đóng bằng commit.")
         if ticket["status"] == "open":
             for fix in ticket.get("previous_fixes", ()):
                 previous = str(fix.get("fixed_by") or "").lower()

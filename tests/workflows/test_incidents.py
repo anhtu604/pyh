@@ -295,3 +295,54 @@ def test_decide_dedups_repeated_idle_activity_events(tmp_path):
     assert decide(tmp_path, dep_incident, missing_inputs=("assets/r5/catalog.yaml",)).action == "wait_dependency"
     dep_events = [e for e in _activity_decisions(tmp_path) if e["incident_key"] == dep_incident.key()]
     assert [e["action"] for e in dep_events] == ["wait_dependency", "wait_dependency"]
+
+
+def test_open_ticket_records_code_version_and_updates_on_reopen(tmp_path, monkeypatch):
+    from healthvideo.workflows import app_update
+
+    monkeypatch.setattr(app_update, "startup_version", lambda: {"hash": "aaaaaaa", "date": "2026-12-01T10:00:00+00:00"})
+    incident = sample(klass="code_defect", target=incidents.Target(file="src/file.py"))
+    path = incidents.open_ticket(tmp_path, "topic", incident, cause="bug 1")
+    assert read_yaml(path)["code_version"] == "aaaaaaa"
+
+    # Dedup on open ticket keeps original code_version.
+    monkeypatch.setattr(app_update, "startup_version", lambda: {"hash": "bbbbbbb", "date": "2026-12-01T11:00:00+00:00"})
+    incidents.open_ticket(tmp_path, "topic", incident, cause="bug 1 again")
+    assert read_yaml(path)["code_version"] == "aaaaaaa"
+
+    # Reopening a fixed ticket updates code_version to the running commit.
+    incidents.close_ticket(tmp_path, path.stem, commit="bbbbbbb")
+    incidents.open_ticket(tmp_path, "topic", incident, cause="recurrence")
+    assert read_yaml(path)["status"] == "open"
+    assert read_yaml(path)["code_version"] == "bbbbbbb"
+
+
+def test_open_ticket_handles_missing_startup_hash(tmp_path, monkeypatch):
+    from healthvideo.workflows import app_update
+
+    monkeypatch.setattr(app_update, "startup_version", lambda: {"hash": None, "date": None})
+    incident = sample(klass="code_defect", target=incidents.Target(file="src/file.py"))
+    path = incidents.open_ticket(tmp_path, "topic", incident, cause="no hash")
+    assert read_yaml(path)["code_version"] is None
+
+
+def test_mark_ticket_obsolete_and_reject_close_ticket(tmp_path):
+    incident = sample(klass="code_defect", target=incidents.Target(file="src/file.py"))
+    path = incidents.open_ticket(tmp_path, "topic", incident, cause="stale")
+    updated = incidents.mark_ticket_obsolete(tmp_path, path.stem, reason="obsolete budget")
+    assert updated["status"] == "obsolete"
+    assert updated.get("obsolete_at")
+    assert not incidents.open_tickets(tmp_path)
+    with pytest.raises(ValueError, match="obsolete"):
+        incidents.close_ticket(tmp_path, path.stem, commit="abc1234")
+
+
+def test_classify_exception_review_budget_is_doctor_decision(tmp_path):
+    from healthvideo.workflows.review_budget import ReviewBudgetExhausted
+
+    err = ReviewBudgetExhausted(
+        tmp_path,
+        {"stage": "visual", "used": 3, "limit": 3, "repeated_issues": [], "events": []},
+    )
+    inc = incidents.classify_exception(err, revision="001", station="visual_review")
+    assert inc.klass == "doctor_decision"

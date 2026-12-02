@@ -72,7 +72,6 @@ roles:
     - pyh-writer
     steps:
     - draft
-    - revise_medical
     tier: hard
     rework_models:
     - {cli: agy, model: gemini-4-neon-medium}
@@ -129,10 +128,23 @@ roles:
     - remotion-best-practices
     - motion-design
     - pyh-editor
+    steps: []
+    tier: medium
+  # 2026-12-01 bác sĩ: việc sửa giao vai khác tác giả, có skill sửa riêng (pyh-fixer).
+  # Phạm vi ghi vẫn theo vai sở hữu file (writer/editor/storyboard_director); chỉ model và skill là của fixer.
+  fixer:
+    name: Thợ sửa có phạm vi
+    skills:
+    - pyh-fixer
     steps:
+    - revise_medical
     - revise_production
     - revise_product
     tier: medium
+    models:
+    - {cli: agy, model: claude-sonnet-5-5-medium}
+    - {cli: agy, model: gemini-4-carbon-high}
+    - {cli: omniroute, model: codex/gpt-6.2-sol}
   product_critic:
     name: Kiểm định sản phẩm
     skills:

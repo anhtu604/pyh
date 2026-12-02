@@ -201,6 +201,12 @@
       "skillPath": ".agents/skills/pyh-feedback-analyst/SKILL.md",
       "computedHash": "c8d4594ef82edea01ccd2f22de44425898033d4259e6a67928100aef50d29585"
     },
+    "pyh-fixer": {
+      "source": "local",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/pyh-fixer/SKILL.md",
+      "computedHash": "a64ff8f76b0c8656f4f464f524822e09423f7ab056025728763300e3b2c46d89"
+    },
     "pyh-medical-expert": {
       "source": "local",
       "sourceType": "local",

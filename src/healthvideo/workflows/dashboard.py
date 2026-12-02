@@ -1449,7 +1449,8 @@ def _dev_tickets(root: Path) -> list[dict]:
 def _awaiting_dev(root: Path, slug: str, revision: str) -> dict | None:
     matching = [row for row in incidents.open_tickets(root)
                 if row.get('slug') == slug and row.get('revision') in {None, revision}
-                and not repair_service.obsolete_review_budget_ticket(row, root / 'projects' / slug)]
+                and not repair_service.obsolete_review_budget_ticket(row, root / 'projects' / slug)
+                and not repair_service._is_review_budget_ticket(row)]
     if not matching:
         return None
     ticket = max(matching, key=lambda row: str(row['opened_at'] or ''))

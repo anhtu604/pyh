@@ -1,5 +1,6 @@
 """Company roles and model tiers: which (cli, model) chain runs each factory step."""
 
+import re
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -81,6 +82,21 @@ CRITIC_OF: dict[str, tuple[str, ...]] = {
     'product_critic': ('editor',),
 }
 
+# 2026-12-01: bác sĩ yêu cầu việc sửa giao vai khác tác giả. Mọi bước revise_* và mọi lượt làm lại
+# sau chấm/bộ kiểm chạy bằng vai fixer; vai sở hữu phạm vi (ghi file, khóa trường) vẫn là vai dưới đây.
+FIXER_ROLE = 'fixer'
+FIXER_SCOPE_OWNER: dict[str, str] = {
+    'revise_medical': 'writer',
+    'revise_production': 'editor',
+    'revise_product': 'editor',
+}
+# Authors the fixer repairs, and the graders: the fixer must not start on any of their models.
+FIXER_AUTHORS: tuple[str, ...] = ('writer', 'storyboard_director', 'editor', 'shorts_producer')
+FIXER_CRITICS: tuple[str, ...] = ('script_critic', 'art_director', 'product_critic')
+FIXER_DISTINCT_FROM: tuple[str, ...] = (*FIXER_AUTHORS, *FIXER_CRITICS)
+MAX_ROLE_SKILLS = 3
+_EFFORT_SUFFIX_RE = re.compile(r'-(?:low|medium|high|xhigh)$', re.IGNORECASE)
+
 # A skill is a folder name under .agents/skills/, never a path.
 SkillName = Annotated[str, StringConstraints(pattern=r'^[a-z0-9][a-z0-9-]*$')]
 
@@ -114,6 +130,12 @@ class ModelSlot(BaseModel):
             return provider, model
         return self.cli, self.model
 
+    @property
+    def model_family(self) -> str:
+        """Model family name without effort suffix (-low/-medium/-high/-xhigh)."""
+        _, model = self.model_identity
+        return _EFFORT_SUFFIX_RE.sub('', model).casefold()
+
 
 class Role(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -144,6 +166,16 @@ class Company(BaseModel):
             if step in role.steps:
                 return role
         raise KeyError(f'Không có vai nào làm bước {step!r}')
+
+    def scope_role_for_step(self, step: str) -> Role:
+        """Role that owns the write scope of ``step`` (revise_* are executed by the fixer)."""
+        owner = FIXER_SCOPE_OWNER.get(step)
+        if owner is not None and owner in self.roles:
+            return self.roles[owner]
+        return self.role_for_step(step)
+
+    def fixer_role(self) -> Role:
+        return self.roles[FIXER_ROLE]
 
 
 def load_company(path: Path = COMPANY_PATH) -> Company:
@@ -185,7 +217,31 @@ def load_company(path: Path = COMPANY_PATH) -> Company:
                 critic_models = {slot.model_identity for slot in company.chain(critic)}
                 if critic_models & {slot.model_identity for slot in company.chain(maker, rework=True)}:
                     raise ValueError(f'{path.name}: {critic!r} trùng model sửa của {maker!r}')
+    if FIXER_ROLE in company.roles:
+        fixer_slot = company.chain(FIXER_ROLE)[0]
+        fixer_first = fixer_slot.model_identity
+        for other in FIXER_DISTINCT_FROM:
+            if other not in company.roles:
+                continue
+            other_slot = company.chain(other)[0]
+            if other_slot.model_identity == fixer_first:
+                raise ValueError(
+                    f'{path.name}: {FIXER_ROLE!r} không được bắt đầu cùng model với {other!r} '
+                    '(người sửa phải khác tác giả và khác người chấm)')
+            if other in FIXER_CRITICS and other_slot.model_family == fixer_slot.model_family:
+                raise ValueError(
+                    f'{path.name}: {FIXER_ROLE!r} không được bắt đầu cùng dòng model '
+                    f'({fixer_slot.model_family}) với vai chấm {other!r}')
     return company
+
+
+def _skill_lines(skills: list[str]) -> str:
+    lines = []
+    for name in skills:
+        path = (SKILLS_DIR / name / 'SKILL.md').as_posix()
+        guide = SKILL_SECTION_GUIDES.get(name)
+        lines.append(f'- {path} — {guide}' if guide else f'- {path}')
+    return '\n'.join(lines)
 
 
 def role_skill_block(role_id: str, company: Company | None = None) -> str:
@@ -193,10 +249,20 @@ def role_skill_block(role_id: str, company: Company | None = None) -> str:
     role = (company or load_company()).roles[role_id]
     if not role.skills:
         return ''
-    lines = []
-    for name in role.skills:
-        path = (SKILLS_DIR / name / 'SKILL.md').as_posix()
-        guide = SKILL_SECTION_GUIDES.get(name)
-        lines.append(f'- {path} — {guide}' if guide else f'- {path}')
-    paths = '\n'.join(lines)
-    return f'## Skill của vai: {role.name}\n{paths}\n\n{SKILL_RULE}\n'
+    return f'## Skill của vai: {role.name}\n{_skill_lines(role.skills)}\n\n{SKILL_RULE}\n'
+
+
+def fixer_skill_block(owner_id: str, company: Company | None = None) -> str:
+    """Skill section of a fixer turn: the fixer's own skill plus the owner's specialist skills.
+
+    A role holds at most ``MAX_ROLE_SKILLS`` skills, so the fixer keeps its own and borrows the
+    *last* ones of the scope owner (by convention the role-specific ``pyh-*`` skill comes last).
+    """
+    company = company or load_company()
+    fixer = company.fixer_role()
+    owner = company.roles[owner_id]
+    room = max(MAX_ROLE_SKILLS - len(fixer.skills), 0)
+    borrowed = [name for name in owner.skills[-room:] if name not in fixer.skills] if room else []
+    skills = [*fixer.skills, *borrowed]
+    return (f'## Skill của vai: {fixer.name} (sửa phạm vi của {owner.name})\n'
+            f'{_skill_lines(skills)}\n\n{SKILL_RULE}\n')

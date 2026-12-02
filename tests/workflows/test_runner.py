@@ -810,9 +810,10 @@ def test_revise_product_dispatch_uses_storyboard_guidance_role(tmp_path):
     )
     assert status == 'ok'
     slots, prompt, role = calls[0]
-    assert role == 'storyboard_director'
-    assert slots == deps.company.chain(role, rework=True)
+    assert role == 'fixer'
+    assert slots == deps.company.chain('fixer')
     assert brief in prompt
+    assert 'pyh-fixer' in prompt
     assert 'pyh-storyboard-director' in prompt
     assert 'Chỉ chỉnh cách trình bày trong storyboard/storyboard.yaml' in prompt
     assert 'cùng phạm vi skill pyh-editor' not in prompt
@@ -1458,7 +1459,7 @@ def test_restore_repair_preserves_untouched_files_and_original_timestamps_avoidi
         nonlocal calls
         del cwd
         assert step == 'revise_product'
-        assert role == 'editor'
+        assert role == 'fixer'
         calls += 1
         assert ('Repair scope violation: unchanged script lines/metadata must remain exact'
                 in prompt) == (calls == 2)
@@ -1889,7 +1890,7 @@ def test_changed_storyboard_supersedes_old_review_across_worker_runs(tmp_path):
     assert read_yaml(rev / pr.LOG) == log
     second = runner.run_queue(tmp_path, deps, once=True)
     assert not second.blocked
-    assert calls == [('revise_product', 'storyboard_director'), ('produce', None), ('produce', None)]
+    assert calls == [('revise_product', 'fixer'), ('produce', None), ('produce', None)]
     assert not (logs / 'leader-guidance.yaml').exists()
     assert not incidents.open_tickets(tmp_path)
     assert pr.next_product_action(project) == 'product_review'

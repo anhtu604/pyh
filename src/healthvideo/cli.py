@@ -1444,6 +1444,28 @@ def channel_analyze(
     typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
 
 
+@app.command("validate", hidden=True)
+def validate_step(
+    slug: Annotated[str, typer.Argument(help="Mã dự án (slug)")],
+    *,
+    step: Annotated[str, typer.Option("--step", help="Tên bước cần kiểm (ví dụ revise_medical, revise_product)")],
+    root: Root = Path("."),
+) -> None:
+    """Chạy chỉ đọc các bộ kiểm mà runner dùng cho bước trước khi bàn giao."""
+    from healthvideo.workflows.runner import validate_step_outputs
+
+    try:
+        errors = validate_step_outputs(root, slug, step)
+    except (OSError, ValueError) as error:
+        _echo_error(error)
+        raise typer.Exit(code=1) from error
+    if errors:
+        for err in errors:
+            typer.echo(err)
+        raise typer.Exit(code=1)
+    typer.echo(f"Đạt kiểm tra bước {step} cho {slug}.")
+
+
 @channel_app.command("create-sheet")
 def channel_create_sheet(
     title: Annotated[str, typer.Option("--title", help="Tiêu đề Google Sheet mới")] = "PYH - Theo dõi Hiệu quả Kênh",

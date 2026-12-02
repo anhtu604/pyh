@@ -853,11 +853,11 @@ def test_company_route_returns_all_roles_recent_five_and_drops_dead_pid(tmp_path
         by_id = {role['id']: role for role in data['roles']}
         expected_roles = {
             'scout', 'medical_expert', 'writer', 'script_critic', 'art_director',
-            'editor', 'product_critic', 'copywriter', 'coordinator',
+            'editor', 'fixer', 'product_critic', 'copywriter', 'coordinator',
             'coordinator_senior', 'feedback_analyst', 'repair_engineer',
         }
         assert expected_roles <= set(by_id)
-        assert len(by_id) == 16
+        assert len(by_id) == 17
         assert by_id['writer']['running'] == []
         assert by_id['writer']['last_error'] is False
         assert len(by_id['copywriter']['running']) == 1
@@ -1137,7 +1137,7 @@ def test_quota_retry_error_and_malformed_sidecar_states(tmp_path, monkeypatch):
     bad_sidecar.parent.mkdir(parents=True, exist_ok=True)
     bad_sidecar.write_text('version: 1\nsteps: [not-a-dict\n', encoding='utf-8')
 
-    # 5. Blocked project at editor -> error.
+    # 5. Blocked project at fixer (revise_production) -> error.
     _create_named_v2_project(
         tmp_path / 'projects', 'sua-hinh', 'needs_production_revision',
         resume_state='production_in_progress',
@@ -1155,7 +1155,7 @@ def test_quota_retry_error_and_malformed_sidecar_states(tmp_path, monkeypatch):
     assert by_id['medical_expert']['work_state'] == 'waiting_retry'
     assert 'Chờ thử lại' in by_id['medical_expert']['work_label']
     assert by_id['script_critic']['work_state'] in {'unknown', 'error'}
-    assert by_id['editor']['work_state'] == 'error'
+    assert by_id['fixer']['work_state'] == 'error'
 
 
 def test_html_includes_workshop_3d_and_preserves_section_order():
@@ -1198,11 +1198,11 @@ def test_html_workshop_places_all_16_roles_including_repair_engineer():
     counter_match = re.search(r"const WS_COUNTER_BASE = \[([^\]]+)\];", html)
     assert counter_match is not None
     counter_ids = re.findall(r"'([^']+)'", counter_match.group(1))
-    assert counter_ids == ['coordinator', 'coordinator_senior', 'feedback_analyst', 'repair_engineer']
+    assert counter_ids == ['coordinator', 'coordinator_senior', 'feedback_analyst', 'repair_engineer', 'fixer']
 
     workshop_slice = html[html.index('const WS_LINE_1 ='):html.index('const WS_SHIRTS =')]
     company = load_company()
-    assert len(company.roles) == 16
+    assert len(company.roles) == 17
     for role_id in company.roles:
         assert f"'{role_id}'" in workshop_slice, role_id
 

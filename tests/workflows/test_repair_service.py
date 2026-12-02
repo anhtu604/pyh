@@ -2269,7 +2269,7 @@ def test_doctor_retry_grant_cannot_cross_review_stages(tmp_path, monkeypatch, fi
     assert repair.repair_once(tmp_path, slug) == 'needs_attention'
     questions = repair.doctor_questions
     first = questions.open_question(tmp_path, slug)
-    questions.answer(tmp_path, slug, first['id'], 'retry_repair_cycle')
+    questions.answer(tmp_path, slug, first['id'], first['options'][0]['id'])
     if legacy:
         write_yaml_atomic(questions.history_path(tmp_path, slug), {'entries': [{
             'id': first['id'], 'status': 'answered', 'kind': 'escalation', 'revision': '001',
@@ -2319,7 +2319,7 @@ def test_product_stop_reuses_answer_after_consumed_release(tmp_path, monkeypatch
         blocked.write_text(first_detail, encoding='utf-8')
         assert repair.repair_once(tmp_path, slug) == 'needs_attention'
         first = questions.open_question(tmp_path, slug)
-    questions.answer(tmp_path, slug, first['id'], 'retry_repair_cycle')
+    questions.answer(tmp_path, slug, first['id'], first['options'][0]['id'])
     assert repair._doctor_release(tmp_path, slug, layout, first['id'], first_detail)
     attempts = repair.incidents.attempts_for(tmp_path, slug, first['incident_key'])
     assert attempts[-1]['outcome'] == f'doctor:{first["id"]}'
@@ -2464,5 +2464,5 @@ def test_fixed_rejected_storyboard_ticket_retries_with_validator_feedback(tmp_pa
         changed_code_paths=lambda _: [], invoke=invoke, visual_review_pending=lambda _: False,
     )
     assert runner.run_queue(tmp_path, deps, once=True).blocked == [slug]
-    assert calls == ['storyboard_director']
+    assert calls == ['fixer']
     assert not repair.incidents.open_tickets(tmp_path)

@@ -840,7 +840,7 @@ html[data-theme="light"]{
 .ws-zone-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .ws-zone-title{font-size:13.5px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:7px}
 .ws-zone-hint{font-size:12.5px;color:var(--muted)}
-.ws-counter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ws-counter-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 
 /* Sàn dây chuyền 3D cắt lớp */
 .ws-floor-wrap{position:relative;overflow:hidden;padding:14px 14px 18px;border-radius:16px;border:1px solid var(--line-strong);
@@ -6143,7 +6143,7 @@ const WS_LINE_2 = [
   {id:'copywriter', num:'14', short:'Đóng gói & Bài đăng'},
   {id:'shorts_producer', num:'15', short:'Shorts & Reels'},
 ];
-const WS_COUNTER_BASE = ['coordinator', 'coordinator_senior', 'feedback_analyst', 'repair_engineer'];
+const WS_COUNTER_BASE = ['coordinator', 'coordinator_senior', 'feedback_analyst', 'repair_engineer', 'fixer'];
 const WS_STEP_VI_FIX = {Repair: 'Tự sửa lỗi kỹ thuật', repair: 'Tự sửa lỗi kỹ thuật'};
 const WS_SHIRTS = {
   researcher:'#38bdf8', scout:'#38bdf8', medical_expert:'#f8fafc', writer:'#2dd4bf',
@@ -6151,7 +6151,7 @@ const WS_SHIRTS = {
   art_director:'#c084fc', editor:'#60a5fa', product_critic:'#fb7185',
   copywriter:'#34d399', shorts_producer:'#fb923c',
   coordinator:'#2dd4bf', coordinator_senior:'#818cf8', feedback_analyst:'#fbbf24',
-  repair_engineer:'#f59e0b',
+  repair_engineer:'#f59e0b', fixer:'#14b8a6',
   gate_medical:'#fef3c7', gate_video:'#fef3c7',
 };
 const WS_ROLE_ACT = {
@@ -6171,6 +6171,7 @@ const WS_ROLE_ACT = {
   coordinator_senior:'ws-act-coordinator',
   feedback_analyst:'ws-act-analyst',
   repair_engineer:'ws-act-repair',
+  fixer:'ws-act-repair',
 };
 const WS_STATE_META = {
   working:       {badgeClass:'work',       symbol:'●', label:'Đang làm',      machineLabel:'Đang chạy',     aria:'đang làm việc',          stationClass:'is-working'},
@@ -6729,7 +6730,7 @@ function wsPropSvg(id, workState){
       </g>
     </g>`;
   }
-  if(id === 'repair_engineer'){
+  if(id === 'repair_engineer' || id === 'fixer'){
     return `<g opacity="${dim}">
       <polygon points="108,55 127,45.5 136,50 117,59.5" fill="#1e293b" stroke="#f59e0b" stroke-width="1"/>
       <g class="ws-repair-gear">

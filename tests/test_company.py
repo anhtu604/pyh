@@ -8,10 +8,14 @@ import yaml
 from healthvideo.company import (
     COMPANY_PATH,
     CRITIC_OF,
+    FIXER_CRITICS,
+    FIXER_DISTINCT_FROM,
+    FIXER_ROLE,
     REPO_ROOT,
     SKILL_RULE,
     SKILL_SECTION_GUIDES,
     ModelSlot,
+    fixer_skill_block,
     load_company,
     role_skill_block,
 )
@@ -47,18 +51,28 @@ def test_chain_uses_override_then_tier():
     assert company.chain('script_critic')[0] == ModelSlot(cli='agy', model='gemini-4-carbon-medium')
     assert company.chain('writer')[0] == ModelSlot(cli='codex', model='gpt-6.2-sol')
     assert company.chain('medical_expert')[0] == ModelSlot(cli='codex', model='gpt-6.2-sol')
-    # Claude is only the last resort of the hard roles, never first anywhere.
-    assert all(company.chain(r)[0].model != 'claude-sonnet-5-5-medium' for r in company.roles)
+    # Claude is only first on fixer (kept distinct from Carbon critics) and last resort elsewhere.
+    assert company.chain(FIXER_ROLE)[0] == ModelSlot(cli='agy', model='claude-sonnet-5-5-medium')
+    assert all(company.chain(r)[0].model != 'claude-sonnet-5-5-medium' for r in company.roles if r != FIXER_ROLE)
     assert company.chain('scout') == company.tiers['bulk']
 
 
 def test_every_role_uses_verified_direct_models_and_safe_fallbacks():
     company = load_company()
-    for chain in [*company.tiers.values(), *(company.chain(r) for r in company.roles)]:
+    for role_id in company.roles:
+        chain = company.chain(role_id)
+        assert chain[0].cli in {'agy', 'codex', 'claude'}
+        assert len(set(chain)) == len(chain)
+        banned = ('opus', 'astra', 'orchestrator', 'auto/') if role_id == FIXER_ROLE else (
+            'opus', 'astra', 'carbon-high', 'orchestrator', 'auto/',
+        )
+        for slot in chain:
+            assert not any(token in slot.model.lower() for token in banned), (role_id, slot)
+    for chain in company.tiers.values():
         assert chain[0].cli in {'agy', 'codex', 'claude'}
         assert len(set(chain)) == len(chain)
         for slot in chain:
-            assert not any(banned in slot.model.lower() for banned in (
+            assert not any(token in slot.model.lower() for token in (
                 'opus', 'astra', 'carbon-high', 'orchestrator', 'auto/',
             ))
 
@@ -72,6 +86,8 @@ def test_r534_primary_assignment_and_critic_independence():
             expected = ('codex', 'gpt-6.2-sol')
         elif role in critics:
             expected = ('agy', 'gemini-4-carbon-medium')
+        elif role == FIXER_ROLE:
+            expected = ('agy', 'claude-sonnet-5-5-medium')
         else:
             expected = ('agy', 'gemini-4-neon-medium')
         assert company.chain(role)[0].model_identity == expected, role
@@ -150,6 +166,7 @@ def test_role_skills_follow_spec_table():
         'script_critic': ['copy-editing', 'pyh-script-humanizer', 'pyh-script-critic'],
         'art_director': ['pyh-art-director'],
         'editor': ['remotion-best-practices', 'motion-design', 'pyh-editor'],
+        'fixer': ['pyh-fixer'],
         'product_critic': ['character-animation-qa', 'pyh-product-critic'],
         'copywriter': ['social', 'copy-editing', 'pyh-copywriter'],
         'shorts_producer': ['short-form-video', 'social', 'pyh-shorts-producer'],
@@ -164,17 +181,25 @@ def test_role_skills_follow_spec_table():
 
 def test_split_script_roles_have_new_names():
     company = load_company()
-    assert len(company.roles) == 16
+    assert len(company.roles) == 17
     assert 'researcher' in company.roles
     assert 'repair_engineer' in company.roles
+    assert 'fixer' in company.roles
     assert company.role_for_step('topic_research').id == 'researcher'
     assert company.role_for_step('channel_analytics').id == 'researcher'
     assert company.role_for_step('research').id == 'medical_expert'
     assert company.role_for_step('repair').id == 'repair_engineer'
+    assert company.role_for_step('revise_medical').id == 'fixer'
+    assert company.role_for_step('revise_production').id == 'fixer'
+    assert company.role_for_step('revise_product').id == 'fixer'
+    assert company.scope_role_for_step('revise_medical').id == 'writer'
+    assert company.scope_role_for_step('revise_production').id == 'editor'
+    assert company.scope_role_for_step('revise_product').id == 'editor'
     assert company.roles['medical_expert'].name == 'Chuyên gia y học'
     assert company.roles['writer'].name == 'Biên kịch viral'
     assert company.roles['coordinator'].name == 'Trưởng nhóm Điều phối'
     assert company.roles['repair_engineer'].name == 'Kỹ sư sửa lỗi'
+    assert company.roles['fixer'].name == 'Thợ sửa có phạm vi'
 
 
 def test_critic_of_invariant_for_all_makers_and_no_banned_models():
@@ -333,3 +358,61 @@ def test_r534_exhausted_independent_models_never_invoke_maker(tmp_path, critic):
             runner=forbidden_runner,
         )
     assert calls == []
+
+
+@pytest.mark.parametrize('other', FIXER_DISTINCT_FROM)
+def test_fixer_cannot_share_first_model_with_authors_or_critics(tmp_path, other):
+    data = _raw()
+    other_first = load_company().chain(other)[0]
+    data['roles'][FIXER_ROLE]['models'][0] = {'cli': other_first.cli, 'model': other_first.model}
+    with pytest.raises(ValueError, match=FIXER_ROLE):
+        load_company(_write(tmp_path, data))
+
+    # OmniRoute proxy alias of the same model is also rejected.
+    data['roles'][FIXER_ROLE]['models'][0] = {
+        'cli': 'omniroute',
+        'model': f'{other_first.cli}/{other_first.model}',
+    }
+    with pytest.raises(ValueError, match=FIXER_ROLE):
+        load_company(_write(tmp_path, data))
+
+
+@pytest.mark.parametrize('effort', ['low', 'high', 'xhigh'])
+def test_fixer_cannot_share_first_model_family_with_critics(tmp_path, effort):
+    data = _raw()
+    critic_family = load_company().chain(FIXER_CRITICS[0])[0].model_family
+    data['roles'][FIXER_ROLE]['models'][0] = {'cli': 'agy', 'model': f'{critic_family}-{effort}'}
+    with pytest.raises(ValueError, match='cùng dòng model'):
+        load_company(_write(tmp_path, data))
+
+    data['roles'][FIXER_ROLE]['models'][0] = {
+        'cli': 'omniroute',
+        'model': f'agy/{critic_family}-{effort}',
+    }
+    with pytest.raises(ValueError, match='cùng dòng model'):
+        load_company(_write(tmp_path, data))
+
+
+def test_fixer_skill_block_combines_fixer_and_owner_capped_at_three():
+    company = load_company()
+    writer_block = fixer_skill_block('writer', company)
+    assert 'pyh-fixer' in writer_block
+    assert 'pyh-script-humanizer' in writer_block
+    assert 'pyh-writer' in writer_block
+    assert 'youtube-scriptwriting' not in writer_block
+
+    sb_block = fixer_skill_block('storyboard_director', company)
+    assert 'pyh-fixer' in sb_block
+    assert 'visual-style' in sb_block
+    assert 'pyh-storyboard-director' in sb_block
+    assert 'scripting-and-storyboarding' not in sb_block
+
+    editor_block = fixer_skill_block('editor', company)
+    assert 'pyh-fixer' in editor_block
+    assert 'motion-design' in editor_block
+    assert 'pyh-editor' in editor_block
+    assert 'remotion-best-practices' not in editor_block
+
+    expert_block = fixer_skill_block('medical_expert', company)
+    assert 'pyh-fixer' in expert_block
+    assert 'pyh-medical-expert' in expert_block
