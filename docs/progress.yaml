@@ -659,6 +659,6 @@ phases:
     note: 'Xong 8688b02: người chấm luôn chấm khi được gọi, chỉ Python giữ ngân sách; lượt không ra kết quả không bị trừ, ba dự án lấy lại lượt chấm hình bị trừ oan. pytest 3639 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
   - id: FIX.FALLBACK
     title: 'Hết lượt tạo hình không còn cần hình tổng quan gout; CreditCard thiếu thông tin hình không thành phiếu treo'
-    status: doing
+    status: done
     owner: codex
-    note: 'Hóc xương cá kẹt vì hình dự phòng chỉ có cho gout; HIV mở phiếu vì cảnh CreditCard không có thông tin hình đã dùng.'
+    note: 'Xong 7e167b6: hết lượt tạo hình ở chủ đề không phải gout và thẻ ghi công rỗng giờ giao Thợ sửa rồi hỏi bác sĩ có phương án, không chặn hay mở phiếu. pytest 3640 đạt, 4 bỏ qua; Ruff sạch.'
