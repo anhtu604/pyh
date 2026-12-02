@@ -948,4 +948,4 @@ def test_r2_item5_legacy_revise_product_ticket_auto_releases_to_fixer(
         brief_context='',
         log_dir=logs,
     )
-    assert seen_calls == [('fixer', 'claude-sonnet-5-5-medium')]
+    assert seen_calls == [('fixer', 'gemini-4-neon-medium')]

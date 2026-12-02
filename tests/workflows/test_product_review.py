@@ -285,8 +285,8 @@ def test_run_reviews_fixes_rerenders_then_submits_without_approving(tmp_path):
 
     report = run_queue(tmp_path, _deps(project, state, invoke))
 
-    # Critic (Carbon) remains independent of the fixer (Sonnet) across both reviews.
-    assert calls == [('gemini-4-carbon-medium', 'review'), ('claude-sonnet-5-5-medium', 'fix'), ('gemini-4-carbon-medium', 'review')]
+    # Critic (Carbon) remains independent of the fixer (Neon) across both reviews.
+    assert calls == [('gemini-4-carbon-medium', 'review'), ('gemini-4-neon-medium', 'fix'), ('gemini-4-carbon-medium', 'review')]
     assert state['renders'] == 2
     assert state['value'] == WorkflowState.AWAITING_VIDEO_REVIEW
     assert report.at_gate == [SLUG]

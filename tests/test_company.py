@@ -9,7 +9,6 @@ from healthvideo.company import (
     COMPANY_PATH,
     CRITIC_OF,
     FIXER_CRITICS,
-    FIXER_DISTINCT_FROM,
     FIXER_ROLE,
     REPO_ROOT,
     SKILL_RULE,
@@ -51,30 +50,30 @@ def test_chain_uses_override_then_tier():
     assert company.chain('script_critic')[0] == ModelSlot(cli='agy', model='gemini-4-carbon-medium')
     assert company.chain('writer')[0] == ModelSlot(cli='codex', model='gpt-6.2-sol')
     assert company.chain('medical_expert')[0] == ModelSlot(cli='codex', model='gpt-6.2-sol')
-    # Claude is only first on fixer (kept distinct from Carbon critics) and last resort elsewhere.
-    assert company.chain(FIXER_ROLE)[0] == ModelSlot(cli='agy', model='claude-sonnet-5-5-medium')
-    assert all(company.chain(r)[0].model != 'claude-sonnet-5-5-medium' for r in company.roles if r != FIXER_ROLE)
+    # Fixer uses only agy Neon then Sol 6.2 (no Sonnet, no Carbon); Claude is never first on any role.
+    assert company.chain(FIXER_ROLE) == [
+        ModelSlot(cli='agy', model='gemini-4-neon-medium'),
+        ModelSlot(cli='codex', model='gpt-6.2-sol'),
+        ModelSlot(cli='omniroute', model='codex/gpt-6.2-sol'),
+    ]
+    assert all(company.chain(r)[0].model != 'claude-sonnet-5-5-medium' for r in company.roles)
     assert company.chain('scout') == company.tiers['bulk']
 
 
 def test_every_role_uses_verified_direct_models_and_safe_fallbacks():
     company = load_company()
+    banned = ('opus', 'astra', 'carbon-high', 'orchestrator', 'auto/')
     for role_id in company.roles:
         chain = company.chain(role_id)
         assert chain[0].cli in {'agy', 'codex', 'claude'}
         assert len(set(chain)) == len(chain)
-        banned = ('opus', 'astra', 'orchestrator', 'auto/') if role_id == FIXER_ROLE else (
-            'opus', 'astra', 'carbon-high', 'orchestrator', 'auto/',
-        )
         for slot in chain:
             assert not any(token in slot.model.lower() for token in banned), (role_id, slot)
     for chain in company.tiers.values():
         assert chain[0].cli in {'agy', 'codex', 'claude'}
         assert len(set(chain)) == len(chain)
         for slot in chain:
-            assert not any(token in slot.model.lower() for token in (
-                'opus', 'astra', 'carbon-high', 'orchestrator', 'auto/',
-            ))
+            assert not any(token in slot.model.lower() for token in banned)
 
 
 def test_r534_primary_assignment_and_critic_independence():
@@ -86,8 +85,6 @@ def test_r534_primary_assignment_and_critic_independence():
             expected = ('codex', 'gpt-6.2-sol')
         elif role in critics:
             expected = ('agy', 'gemini-4-carbon-medium')
-        elif role == FIXER_ROLE:
-            expected = ('agy', 'claude-sonnet-5-5-medium')
         else:
             expected = ('agy', 'gemini-4-neon-medium')
         assert company.chain(role)[0].model_identity == expected, role
@@ -360,18 +357,35 @@ def test_r534_exhausted_independent_models_never_invoke_maker(tmp_path, critic):
     assert calls == []
 
 
-@pytest.mark.parametrize('other', FIXER_DISTINCT_FROM)
-def test_fixer_cannot_share_first_model_with_authors_or_critics(tmp_path, other):
+@pytest.mark.parametrize('author', ('writer', 'storyboard_director', 'editor', 'shorts_producer'))
+def test_fixer_may_share_first_model_with_authors(tmp_path, author):
     data = _raw()
-    other_first = load_company().chain(other)[0]
-    data['roles'][FIXER_ROLE]['models'][0] = {'cli': other_first.cli, 'model': other_first.model}
+    author_first = load_company().chain(author)[0]
+    data['roles'][FIXER_ROLE]['models'][0] = {'cli': author_first.cli, 'model': author_first.model}
+    company = load_company(_write(tmp_path, data))
+    assert company.chain(FIXER_ROLE)[0].model_identity == author_first.model_identity
+
+    # OmniRoute proxy alias of the author's model is also allowed.
+    data['roles'][FIXER_ROLE]['models'][0] = {
+        'cli': 'omniroute',
+        'model': f'{author_first.cli}/{author_first.model}',
+    }
+    company = load_company(_write(tmp_path, data))
+    assert company.chain(FIXER_ROLE)[0].model_identity == author_first.model_identity
+
+
+@pytest.mark.parametrize('critic', FIXER_CRITICS)
+def test_fixer_cannot_share_first_model_with_critics(tmp_path, critic):
+    data = _raw()
+    critic_first = load_company().chain(critic)[0]
+    data['roles'][FIXER_ROLE]['models'][0] = {'cli': critic_first.cli, 'model': critic_first.model}
     with pytest.raises(ValueError, match=FIXER_ROLE):
         load_company(_write(tmp_path, data))
 
-    # OmniRoute proxy alias of the same model is also rejected.
+    # OmniRoute proxy alias of the same critic model is also rejected.
     data['roles'][FIXER_ROLE]['models'][0] = {
         'cli': 'omniroute',
-        'model': f'{other_first.cli}/{other_first.model}',
+        'model': f'{critic_first.cli}/{critic_first.model}',
     }
     with pytest.raises(ValueError, match=FIXER_ROLE):
         load_company(_write(tmp_path, data))

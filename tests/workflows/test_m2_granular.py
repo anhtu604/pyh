@@ -238,7 +238,7 @@ def test_scoped_writer_rework_uses_neon_even_for_scope_retry(storyboard_job, mon
     result, _ = run(step='revise_medical', invoke=invoke)
     assert result[0] == 'ok', result
     assert len(chains) == 2
-    assert all(chain[0].model == 'claude-sonnet-5-5-medium' for chain in chains)
+    assert all(chain[0].model == 'gemini-4-neon-medium' for chain in chains)
 
 
 @pytest.mark.parametrize('failures,expected', [(0, 'gemini-4-neon-medium'),

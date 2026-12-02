@@ -411,7 +411,7 @@ def test_factory_uses_moderate_models_and_critics_away_from_the_author():
         assert company.chain(company.role_for_step(step).id)[0].model_identity == ('codex', 'gpt-6.2-sol'), step
     for step in ('revise_medical', 'revise_production', 'revise_product'):
         assert company.chain(company.role_for_step(step).id)[0].model_identity == (
-            'agy', 'claude-sonnet-5-5-medium'
+            'agy', 'gemini-4-neon-medium'
         ), step
     for step in ('storyboard_design', 'repair'):
         assert company.chain(company.role_for_step(step).id)[0].model_identity == ('agy', 'gemini-4-neon-medium'), step
@@ -424,8 +424,7 @@ def test_factory_uses_moderate_models_and_critics_away_from_the_author():
     for role in company.roles:
         for slot in company.chain(role):
             assert 'opus' not in slot.model and 'astra' not in slot.model, (role, slot)
-            if role != 'fixer':
-                assert 'carbon-high' not in slot.model, (role, slot)
+            assert 'carbon-high' not in slot.model, (role, slot)
     for critic_id, makers in CRITIC_OF.items():
         for maker_id in makers:
             assert company.chain(critic_id)[0].model_identity != company.chain(maker_id)[0].model_identity, (critic_id, maker_id)

@@ -90,10 +90,9 @@ FIXER_SCOPE_OWNER: dict[str, str] = {
     'revise_production': 'editor',
     'revise_product': 'editor',
 }
-# Authors the fixer repairs, and the graders: the fixer must not start on any of their models.
-FIXER_AUTHORS: tuple[str, ...] = ('writer', 'storyboard_director', 'editor', 'shorts_producer')
+# Graders: the fixer may share an author's model (distinct by role and skill),
+# but must not start on any critic's model or model family.
 FIXER_CRITICS: tuple[str, ...] = ('script_critic', 'art_director', 'product_critic')
-FIXER_DISTINCT_FROM: tuple[str, ...] = (*FIXER_AUTHORS, *FIXER_CRITICS)
 MAX_ROLE_SKILLS = 3
 _EFFORT_SUFFIX_RE = re.compile(r'-(?:low|medium|high|xhigh)$', re.IGNORECASE)
 
@@ -220,18 +219,17 @@ def load_company(path: Path = COMPANY_PATH) -> Company:
     if FIXER_ROLE in company.roles:
         fixer_slot = company.chain(FIXER_ROLE)[0]
         fixer_first = fixer_slot.model_identity
-        for other in FIXER_DISTINCT_FROM:
-            if other not in company.roles:
+        for critic in FIXER_CRITICS:
+            if critic not in company.roles:
                 continue
-            other_slot = company.chain(other)[0]
-            if other_slot.model_identity == fixer_first:
+            critic_slot = company.chain(critic)[0]
+            if critic_slot.model_identity == fixer_first:
                 raise ValueError(
-                    f'{path.name}: {FIXER_ROLE!r} không được bắt đầu cùng model với {other!r} '
-                    '(người sửa phải khác tác giả và khác người chấm)')
-            if other in FIXER_CRITICS and other_slot.model_family == fixer_slot.model_family:
+                    f'{path.name}: {FIXER_ROLE!r} không được bắt đầu cùng model với vai chấm {critic!r}')
+            if critic_slot.model_family == fixer_slot.model_family:
                 raise ValueError(
                     f'{path.name}: {FIXER_ROLE!r} không được bắt đầu cùng dòng model '
-                    f'({fixer_slot.model_family}) với vai chấm {other!r}')
+                    f'({fixer_slot.model_family}) với vai chấm {critic!r}')
     return company
 
 
