@@ -687,3 +687,8 @@ phases:
     status: doing
     owner: codex
     note: 'Sau ROOT.1.'
+  - id: ROOT.5
+    title: 'Hội chẩn có khuôn: người chấm, vai sửa và điều phối viên chốt một phương án khi lỗi lặp hoặc ngoài quyền'
+    status: todo
+    owner: codex
+    note: 'Bác sĩ chọn 2026-12-02: làm sau ROOT.2. Một vòng, biên bản YAML có người làm và lối ra; không ai làm được thì thành câu hỏi bác sĩ có phương án.'
