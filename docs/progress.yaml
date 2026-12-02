@@ -649,6 +649,6 @@ phases:
     note: 'Xong 22e6e15: vai Thợ sửa riêng (skill pyh-fixer, model Sonnet khác tác giả và người chấm, sổ sửa chống lặp) làm mọi lượt sửa; lỗi bộ kiểm và thiếu hình giao Thợ sửa rồi hỏi bác sĩ, không mở phiếu; phiếu tự thử lại một lần mỗi commit mới; hết lượt chấm thành câu hỏi có phương án cụ thể. pytest 3612 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
   - id: FIX.GRANT
     title: 'Bác sĩ chọn giao Thợ sửa khi hết lượt chấm thì sửa xong được chấm lại đúng một lượt'
-    status: doing
+    status: done
     owner: codex
-    note: 'Ba dự án treo sau khi Thợ sửa xong: lựa chọn giao việc không cấp lượt chấm nên bước kiểm hình gặp lại ngân sách hết và bị bỏ qua, không hỏi lại.'
+    note: 'Xong 04e3ca0: bác sĩ chọn giao Thợ sửa khi hết lượt chấm thì được cấp đúng một lượt chấm lại; dự án đã áp dụng chỉ đạo theo code cũ được tự cấp lượt đó một lần; chấm lại vẫn hỏng thì hỏi bác sĩ câu mới. pytest 3628 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
