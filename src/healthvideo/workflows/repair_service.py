@@ -994,6 +994,7 @@ def _delegate_content_fix(
     *,
     source: str | None = None,
     question_id: str | None = None,
+    review_grant_stage: str | None = None,
 ) -> tuple[str, dict]:
     """Route content/evidence/production-visual issues to the right role while respecting gates."""
     role = plan.delegate_role
@@ -1085,6 +1086,8 @@ def _delegate_content_fix(
                 resumed_production = True
                 if requests:
                     change_request.mark_applied(project_dir)
+        if review_grant_stage and question_id:
+            _grant_doctor_review_round(layout, review_grant_stage, f'doctor:{question_id}')
         _release(root, slug)
     except Exception:
         # After resuming, this brief carries the requests even if hold release fails.
@@ -1341,6 +1344,18 @@ def _doctor_release(
     return True
 
 
+def _exhausted_review_stage(detail: str) -> str | None:
+    if 'review budget exhausted:' in detail.lower():
+        return playbook.review_budget_stage_from_detail(detail)
+    return None
+
+
+def _grant_doctor_review_round(layout, stage: str, grant_id: str) -> None:
+    review_budget.grant_extra_round(
+        layout.artifact_root, stage, source='doctor', issue_key=f'doctor:{stage}', grant_id=grant_id,
+    )
+
+
 def apply_retry_repair_cycle(
     root: Path, slug: str, layout, *, wake: bool = True, grant_id: str = '',
     defer_review: bool = False, direction: str = '', blocked_detail: str | None = None,
@@ -1369,8 +1384,8 @@ def _apply_retry_repair_cycle(
     if detail is None:
         detail = blocked.read_text(encoding='utf-8') if grant_id and blocked.is_file() else ''
     question_id = grant_id.removeprefix('doctor:')
-    stage = playbook.review_budget_stage_from_detail(detail)
-    budget_stop = stage is not None and 'Review budget exhausted:' in detail
+    stage = _exhausted_review_stage(detail)
+    budget_stop = stage is not None
     pending_review = (defer_review and budget_stop and bool(playbook.review_budget_exhaustion_stage(detail))
                       and review_budget.enabled(layout.artifact_root))
     if grant_id:
@@ -1387,9 +1402,7 @@ def _apply_retry_repair_cycle(
     if grant_id and not _doctor_release(root, slug, layout, question_id, detail, consume=not pending_review):
         return False
     if budget_stop and (not pending_review or review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']):
-        review_budget.grant_extra_round(
-            layout.artifact_root, stage, source='doctor', issue_key=f'doctor:{stage}', grant_id=grant_id,
-        )
+        _grant_doctor_review_round(layout, stage, grant_id)
     if pending_review:
         write_yaml_atomic(logs / 'leader-guidance.yaml', {
             'revision': layout.manifest.active_revision, 'step': _REVIEW_STATIONS[stage],
@@ -1442,14 +1455,21 @@ def apply_reopen_or_delegate(
 ) -> str:
     """Apply doctor or playbook delegation via change_request/guidance and release holds."""
     direction = str(direction or '')
+    logs = root / 'topics/logs' / slug
+    blocked = logs / 'blocked.txt'
+    detail = ''
+    grant_stage = None
     if source == 'doctor-escalation' and question_id:
+        detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
         question_row = _historical_question(root, slug, question_id)
         answer_row = question_row.get('answer') if isinstance(question_row, dict) else None
         selected_opt_id = str((answer_row or {}).get('option_id') or '').strip()
+        if (question_row.get('kind') == 'escalation' and question_row.get('status') == 'answered'
+                and question_row.get('revision') in {None, layout.manifest.active_revision}
+                and selected_opt_id != 'pause_project'
+                and (selected_opt_id or str((answer_row or {}).get('text') or '').strip())):
+            grant_stage = _exhausted_review_stage(detail)
         if selected_opt_id in {'keep_existing_drop_fix', 'accept_current_stage', 'open_asset_ticket'}:
-            logs = root / 'topics/logs' / slug
-            blocked = logs / 'blocked.txt'
-            detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
             if not recover_consumed and not _doctor_release(root, slug, layout, question_id, detail):
                 return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
             if selected_opt_id == 'open_asset_ticket':
@@ -1496,6 +1516,8 @@ def apply_reopen_or_delegate(
                         now=datetime.now(UTC),
                     )
             try:
+                if grant_stage:
+                    _grant_doctor_review_round(layout, grant_stage, f'doctor:{question_id}')
                 _release(root, slug)
                 if wake:
                     factory.wake_background(root)
@@ -1503,9 +1525,6 @@ def apply_reopen_or_delegate(
             except ValueError as exc:
                 return f' ({exc})'
         if selected_opt_id == 'fixer_replace_existing_asset':
-            logs = root / 'topics/logs' / slug
-            blocked = logs / 'blocked.txt'
-            detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
             if not recover_consumed and not _doctor_release(root, slug, layout, question_id, detail):
                 return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
             target_step = (
@@ -1527,6 +1546,8 @@ def apply_reopen_or_delegate(
             if layout.manifest.state == WorkflowState.NEEDS_PRODUCTION_REVISION:
                 resume_gate(layout.project_dir, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=now_dt)
             try:
+                if grant_stage:
+                    _grant_doctor_review_round(layout, grant_stage, f'doctor:{question_id}')
                 _release(root, slug)
                 if wake:
                     factory.wake_background(root)
@@ -1545,8 +1566,6 @@ def apply_reopen_or_delegate(
         with incidents.claim_incident(root, slug, lock_key) as claimed:
             if not claimed:
                 return ' (Đang áp dụng chỉ đạo trình bày.)'
-            logs = root / 'topics/logs' / slug
-            blocked = logs / 'blocked.txt'
             guidance = logs / 'leader-guidance.yaml'
             prior = incidents.incident_by_key(root, slug, _historical_question(root, slug, question_id).get(
                 'incident_key', '',
@@ -1565,7 +1584,10 @@ def apply_reopen_or_delegate(
             ):
                 return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
             try:
-                _delegate_content_fix(root, slug, layout, directed[0], 0, source=source, question_id=question_id)
+                _delegate_content_fix(
+                    root, slug, layout, directed[0], 0, source=source, question_id=question_id,
+                    review_grant_stage=grant_stage if grant_stage == _exhausted_review_stage(detail) else None,
+                )
                 if prior is not None:
                     incidents.record_attempt(root, slug, prior, f'guidance:{question_id}')
             except ValueError as exc:
@@ -1573,11 +1595,9 @@ def apply_reopen_or_delegate(
             if wake:
                 factory.wake_background(root)
             return ''
-    if source == 'doctor-escalation' and question_id and not recover_consumed:
-        blocked = root / 'topics/logs' / slug / 'blocked.txt'
-        detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
-        if not _doctor_release(root, slug, layout, question_id, detail):
-            return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
+    if (source == 'doctor-escalation' and question_id and not recover_consumed
+            and not _doctor_release(root, slug, layout, question_id, detail)):
+        return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
     now = datetime.now(UTC)
     clean_direction = direction.strip()
     state = layout.manifest.state
@@ -1640,6 +1660,8 @@ def apply_reopen_or_delegate(
         )
     escalation_note = ''
     try:
+        if grant_stage and question_id:
+            _grant_doctor_review_round(layout, grant_stage, f'doctor:{question_id}')
         _release(root, slug)
         if source == 'doctor-escalation' and question_id:
             prior = incidents.incident_by_key(
@@ -1678,6 +1700,17 @@ def _try_apply_playbook(
         return None
     signature = playbook.incident_signature('repair', detail)
     rule = playbook.match_rule(root, station='repair', signature=signature, slug=slug)
+    if rule is None:
+        return None
+    stage = playbook.review_budget_stage_from_detail(detail)
+    if _exhausted_review_stage(detail):
+        status = review_budget.review_budget_status(layout.artifact_root, stage)
+        if status['exhausted'] and any(
+            grant.get('source') == 'doctor' and grant.get('at_used') == status['used'] - 1
+            for grant in status.get('grants', ())
+        ):
+            # A failed recheck after a doctor grant needs a new decision.
+            return None
 
     record_path = root / 'topics/logs' / slug / REPORT
     persisted: dict = {}
@@ -1703,9 +1736,6 @@ def _try_apply_playbook(
             elif isinstance(value, int):
                 counts[key] = max(int(counts.get(key) or 0), value)
 
-    if rule is None:
-        return None
-    stage = playbook.review_budget_stage_from_detail(detail)
     if stage in {'product', 'visual'} and rule.source == 'doctor':
         origin = _historical_question(root, slug, rule.question_id or '')
         incident = incidents.incident_by_key(root, slug, origin.get('incident_key', ''))
@@ -2128,25 +2158,26 @@ def _latest_escalation_evidence_at(layout, failure: incidents.Incident) -> datet
     return max(mtimes) if mtimes else None
 
 
+def _question_budget_usage(question: dict, stage: str) -> tuple[int, int] | None:
+    budget_pattern = (
+        rf'(?:Review budget exhausted:\s*{re.escape(stage)};|'
+        rf'Ngân sách {re.escape(stage)} đã dùng)\s*(\d+)\s*/\s*(\d+)'
+    )
+    for item in question.get('context') or []:
+        previous_budget = re.search(budget_pattern, item.get('summary', ''), re.IGNORECASE)
+        if previous_budget:
+            return int(previous_budget[1]), int(previous_budget[2])
+    return None
+
+
 def _evidence_matches_question_context(
     question: dict, stage: str | None, editorial_evidence: dict | None,
 ) -> bool:
     if not editorial_evidence or not stage:
         return True
-    context = question.get('context') or []
     budget = editorial_evidence.get('budget') or {}
-    budget_pattern = (
-        rf'(?:Review budget exhausted:\s*{re.escape(stage)};|'
-        rf'Ngân sách {re.escape(stage)} đã dùng)\s*(\d+)\s*/\s*(\d+)'
-    )
-    previous_budget = None
-    for item in context:
-        previous_budget = re.search(budget_pattern, item.get('summary', ''), re.IGNORECASE)
-        if previous_budget:
-            break
-    if previous_budget and budget and tuple(map(int, previous_budget.groups())) != (
-        budget['used'], budget['limit'],
-    ):
+    previous_budget = _question_budget_usage(question, stage)
+    if previous_budget and budget and previous_budget != (budget['used'], budget['limit']):
         return False
     previous_issues = _product_question_issues(question)
     if previous_issues:
@@ -3180,7 +3211,7 @@ def _handle_needs_asset(
 @dataclass(frozen=True)
 class _PendingDoctorAnswer:
     question_id: str
-    mode: Literal['delegate', 'retry_cycle', 'special']
+    mode: Literal['delegate', 'retry_cycle', 'special', 'review_grant']
     role: str | None
     direction: str
     consumed: bool
@@ -3309,6 +3340,7 @@ def _pending_doctor_answer(
     if raw_failure is None:
         return None
     stage = playbook.review_budget_stage_from_detail(detail)
+    exhausted_stage = _exhausted_review_stage(detail)
     p_stop_key = product_stop_key or _product_stop_key(raw_failure)
     ev = editorial_evidence
     if ev is None and detail:
@@ -3346,6 +3378,23 @@ def _pending_doctor_answer(
             )
             if asked_station and asked_station != _REVIEW_STATIONS[stage]:
                 continue
+        outcomes = {
+            item.get('outcome')
+            for key in ({prior.key()} if prior is not None else {cur_failure.key(), raw_failure.key()})
+            for item in incidents.attempts_for(root, slug, key)
+        }
+        answer = row.get('answer') or {}
+        opt_id = str(answer.get('option_id') or '').strip()
+        if (exhausted_stage and f'guidance:{question_id}' in outcomes and prior is not None
+                and prior.station == _REVIEW_STATIONS[exhausted_stage]
+                and opt_id not in {'pause_project', 'open_asset_ticket'}
+                and (opt_id or str(answer.get('text') or '').strip())):
+            # An applied fix can change open issues without spending a review round.
+            status = review_budget.review_budget_status(layout.artifact_root, exhausted_stage)
+            if (status['exhausted']
+                    and _question_budget_usage(row, exhausted_stage) == (status['used'], status['limit'])
+                    and not any(g.get('grant_id') == f'doctor:{question_id}' for g in status['grants'])):
+                return _PendingDoctorAnswer(question_id, 'review_grant', None, '', True, opt_id)
         if question is None:
             matched = (
                 _escalation_matches_failure(
@@ -3370,20 +3419,10 @@ def _pending_doctor_answer(
                     continue
         if guidance_data.get('revision') == revision and guidance_data.get('question_id') == question_id:
             return None
-        if prior is not None:
-            outcomes = {item.get('outcome') for item in incidents.attempts_for(root, slug, prior.key())}
-        else:
-            outcomes = {
-                item.get('outcome')
-                for k in {cur_failure.key(), raw_failure.key()}
-                for item in incidents.attempts_for(root, slug, k)
-            }
         if f'guidance:{question_id}' in outcomes:
             return None
         consumed = f'doctor:{question_id}' in outcomes
 
-        answer = row.get('answer') or {}
-        opt_id = str(answer.get('option_id') or '').strip()
         if opt_id == 'pause_project':
             return None
         extra_text = str(answer.get('text') or '').strip()
@@ -3481,6 +3520,14 @@ def _recover_doctor_answer(
            and not _is_obsolete_review_budget_ticket(root, t, layout.project_dir)
            for t in incidents.open_tickets(root)):
         return 'needs_attention'
+    if pending.mode == 'review_grant':
+        stage = _exhausted_review_stage(detail)
+        try:
+            _grant_doctor_review_round(layout, stage, f'doctor:{pending.question_id}')
+            _release(root, slug)
+        except ValueError:
+            return 'needs_attention'
+        return 'retry_requested'
     if pending.mode == 'retry_cycle':
         try:
             applied = apply_retry_repair_cycle(

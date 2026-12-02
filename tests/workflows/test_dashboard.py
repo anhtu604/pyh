@@ -2667,7 +2667,11 @@ def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monke
     assert not incidents.open_tickets(tmp_path)
     assert not (logs / 'blocked.txt').exists()
     assert approval.read_bytes() == approval_before
-    assert review_budget.review_budget_status(rev, 'product') == budget_before
+    budget_after = review_budget.review_budget_status(rev, 'product')
+    assert budget_after['used'] == budget_before['used']
+    assert budget_after['events'] == budget_before['events']
+    assert budget_after['limit'] == budget_before['limit'] + 1
+    assert [grant['grant_id'] for grant in budget_after['grants']] == [f"doctor:{q['id']}"]
     snapshot = guidance_path.read_bytes()
     with pytest.raises(ValueError):
         dashboard.answer_doctor_question(tmp_path, project.name, payload)
@@ -2676,6 +2680,7 @@ def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monke
         direction='Sửa cả S06.', delegate_role='storyboard_director', question_id=q['id'],
     )
     assert guidance_path.read_bytes() == snapshot
+    assert review_budget.review_budget_status(rev, 'product') == budget_after
 
     board_path = rev / 'storyboard/storyboard.yaml'
     before = product_review.repair_files(project)
