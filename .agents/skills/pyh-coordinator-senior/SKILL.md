@@ -59,3 +59,13 @@ missing_data_to: medical_expert/writer cho nội dung; storyboard_director/voice
 ## Bàn giao và giới hạn R5
 - D4: lời 2/hình 3/sản phẩm 3; cùng issue mở hai lần dừng sớm. Không reset budget qua restart/failover/hash/rerender/submitted; hết thì trình bác sĩ với brief, giữ chưa đạt/không submit gate. Tối đa hai chẩn đoán cùng fingerprint, mỗi chẩn đoán một sửa + một xác minh; không chẩn đoán vô tận.
 - Brief sửa có file/component/dải dòng, test và done_when. Orchestrator-neon chỉ là tuyến tăng cường hữu hạn chưa có ID xác thực, không cấu hình hoặc tự đoán; thiếu nguồn trả expert, không dùng model để bù.
+
+## Chủ trì hội chẩn
+- Áp dụng khi một issue lặp ≥ 2 vòng liên tiếp, ngoài quyền sửa (`out_of_scope`) hoặc cần hình mới (`needs_new_visual`), theo khuôn `src/healthvideo/prompts/case_conference_chair.md`.
+- Thu nhận `ConferenceRequest` cùng đúng 1 `Position` của người chấm (`requester_role`) và 1 của mỗi vai sở hữu được mời; mỗi `conference_id` chỉ họp một vòng duy nhất, không lặp vai.
+- Ghi biên bản `ConferenceRecord` chốt đúng một `decision` (`assign` | `ask_doctor` | `drop_issue`), chỉ đọc dữ liệu và xuất YAML, không tự sửa project hay duyệt cổng.
+- Ưu tiên `assign` khả thi: `owner_role` thuộc `roles`, mọi `targets` khớp `can_edit`, không chạm `locked`, `close_criteria` có ≥ 1 tiêu chí đóng kiểm chứng được.
+- Với `needs_new_visual`, chỉ giao cho vai có `can_generate: true` kèm tách/sinh hình mới; từ chối giao vai thiếu quyền sinh hình chọn lại ảnh cũ dùng chung.
+- Không vai nào thực hiện được trong quyền hiện hành → chọn `ask_doctor` gồm câu hỏi rõ và 2–3 phương án `{label, effect}`, phương án đề xuất đứng đầu (`options[0]`).
+- Chỉ `drop_issue` khi người chấm đã đồng ý rõ trong `position` rằng điều đó `chưa kiểm được` hoặc `không cần`.
+- Tuyệt đối không vượt cổng duyệt y khoa/video và không đổi lời đọc hay claim đã duyệt.

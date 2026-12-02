@@ -181,7 +181,7 @@
       "source": "local",
       "sourceType": "local",
       "skillPath": ".agents/skills/pyh-coordinator-senior/SKILL.md",
-      "computedHash": "72743e5d5cad63cded4118889197cbec933c3348d7cb76e2b3b178beeff900ef"
+      "computedHash": "cb17cf8b8854ad61187be8e7469345be7cab0bc8a88436a1162c4eae236ed605"
     },
     "pyh-copywriter": {
       "source": "local",
