@@ -674,9 +674,9 @@ phases:
     note: 'Chụp tình trạng thật của các dự án kẹt (log, sổ, phiếu; không media) làm test phát lại.'
   - id: ROOT.3W
     title: 'Bộ canh: dự án đứng yên không có câu hỏi hay phiếu thì báo ngay'
-    status: doing
+    status: done
     owner: agy
-    note: 'Module đọc trạng thái mới và cảnh báo trên app.'
+    note: 'Xong 96f7afe: app báo ngay dự án đứng yên quá 3 giờ không câu hỏi/phiếu, hoặc quay vòng cùng sự cố. Chạy thử bắt đúng Hóc xương cá và Uống 1 viên C. pytest 3658 đạt; Ruff sạch.'
   - id: ROOT.1
     title: 'Lỗi mang mã có cấu trúc từ nơi phát sinh; Thợ sửa không đoán bằng chữ'
     status: todo
