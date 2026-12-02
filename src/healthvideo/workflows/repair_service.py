@@ -11,7 +11,8 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import replace
+from contextvars import ContextVar
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -1279,6 +1280,19 @@ def _historical_question(root: Path, slug: str, question_id: str) -> dict:
                  if row.get('id') == question_id), {})
 
 
+def _record_deferred_answer(root: Path, slug: str, failure: incidents.Incident, question_id: str) -> None:
+    if not question_id:
+        return
+    outcome = f'deferred:{question_id}'
+    if any(row.get('outcome') == outcome for row in incidents.attempts_for(root, slug, failure.key())):
+        return
+    incidents.record_attempt(root, slug, failure, outcome)
+
+
+# Recovery can release the incident already claimed by repair_once in this worker.
+_repair_claim: ContextVar[tuple[Path, str, str] | None] = ContextVar('_repair_claim', default=None)
+
+
 def _doctor_release(
     root: Path, slug: str, layout, question_id: str, detail: str, *,
     consume: bool = True, delegation: bool = False,
@@ -1298,12 +1312,20 @@ def _doctor_release(
     missing = _missing_dependencies(layout, detail, failure.station)
     if missing:
         incidents.decide(root, slug, failure, missing_inputs=missing)
+        _record_deferred_answer(root, slug, failure, question_id)
+        return False
+    open_question = doctor_questions.open_question(root, slug)
+    if open_question is not None and open_question.get('kind') != 'escalation':
+        _record_deferred_answer(root, slug, failure, question_id)
         return False
     if any(ticket.get('slug') == slug and ticket.get('revision') == failure.revision
            and not _is_obsolete_review_budget_ticket(root, ticket, root / 'projects' / slug)
            for ticket in incidents.open_tickets(root)):
+        _record_deferred_answer(root, slug, failure, question_id)
         return False
-    with incidents.claim_incident(root, slug, failure.key()) as claimed:
+    lock = (contextlib.nullcontext(True) if _repair_claim.get() == (root, slug, failure.key())
+            else incidents.claim_incident(root, slug, failure.key()))
+    with lock as claimed:
         if not claimed or any(row.get('outcome') == f'doctor:{question_id}'
                               for row in incidents.attempts_for(root, slug, failure.key())):
             return False
@@ -1321,33 +1343,60 @@ def _doctor_release(
 
 def apply_retry_repair_cycle(
     root: Path, slug: str, layout, *, wake: bool = True, grant_id: str = '',
-    defer_review: bool = False, direction: str = '',
-) -> None:
+    defer_review: bool = False, direction: str = '', blocked_detail: str | None = None,
+) -> bool:
     """Grant one fresh repair cycle and release holds, preserving durable playbook counters.
 
     A doctor may authorize an extra round for a review stage that remains exhausted.
     The dashboard leaves the decision pending until the reviewer gets past provider failover.
     """
-    blocked = root / 'topics' / 'logs' / slug / 'blocked.txt'
-    detail = blocked.read_text(encoding='utf-8') if grant_id and blocked.is_file() else ''
+    lock = (incidents.claim_incident(root, slug, canonical_json_hash(['doctor-retry', grant_id]))
+            if grant_id else contextlib.nullcontext(True))
+    with lock as claimed:
+        return claimed and _apply_retry_repair_cycle(
+            root, slug, layout, wake=wake, grant_id=grant_id, defer_review=defer_review,
+            direction=direction, blocked_detail=blocked_detail,
+        )
+
+
+def _apply_retry_repair_cycle(
+    root: Path, slug: str, layout, *, wake: bool, grant_id: str, defer_review: bool,
+    direction: str, blocked_detail: str | None,
+) -> bool:
+    logs = root / 'topics' / 'logs' / slug
+    blocked = logs / 'blocked.txt'
+    detail = blocked_detail
+    if detail is None:
+        detail = blocked.read_text(encoding='utf-8') if grant_id and blocked.is_file() else ''
     question_id = grant_id.removeprefix('doctor:')
     stage = playbook.review_budget_stage_from_detail(detail)
     budget_stop = stage is not None and 'Review budget exhausted:' in detail
     pending_review = (defer_review and budget_stop and bool(playbook.review_budget_exhaustion_stage(detail))
                       and review_budget.enabled(layout.artifact_root))
+    if grant_id:
+        guidance_path = logs / 'leader-guidance.yaml'
+        guidance = read_yaml(guidance_path) if guidance_path.is_file() else {}
+        if (guidance.get('revision') == layout.manifest.active_revision
+                and guidance.get('question_id') == question_id):
+            return False
+        if budget_stop and any(
+            grant.get('grant_id') == grant_id
+            for grant in review_budget.review_budget_status(layout.artifact_root, stage)['grants']
+        ):
+            return False
     if grant_id and not _doctor_release(root, slug, layout, question_id, detail, consume=not pending_review):
-        return
+        return False
     if budget_stop and (not pending_review or review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']):
         review_budget.grant_extra_round(
             layout.artifact_root, stage, source='doctor', issue_key=f'doctor:{stage}', grant_id=grant_id,
         )
     if pending_review:
-        write_yaml_atomic(blocked.parent / 'leader-guidance.yaml', {
+        write_yaml_atomic(logs / 'leader-guidance.yaml', {
             'revision': layout.manifest.active_revision, 'step': _REVIEW_STATIONS[stage],
             'source': 'doctor-review-retry', 'question_id': question_id, 'blocked_detail': detail,
             'brief': direction,
         })
-    repair_path = root / 'topics' / 'logs' / slug / REPORT
+    repair_path = logs / REPORT
     if repair_path.is_file():
         try:
             rep = read_yaml(repair_path)
@@ -1375,6 +1424,7 @@ def apply_retry_repair_cycle(
     _release(root, slug)
     if wake:
         factory.wake_background(root)
+    return True
 
 
 def apply_reopen_or_delegate(
@@ -1575,6 +1625,7 @@ def apply_reopen_or_delegate(
                 'brief': clean_direction,
                 'source': source,
                 'at': now.isoformat(),
+                **({'question_id': question_id} if question_id else {}),
             })
     elif (
         _is_repair_production_side_state(layout)
@@ -1590,6 +1641,15 @@ def apply_reopen_or_delegate(
     escalation_note = ''
     try:
         _release(root, slug)
+        if source == 'doctor-escalation' and question_id:
+            prior = incidents.incident_by_key(
+                root, slug, _historical_question(root, slug, question_id).get('incident_key', ''),
+            )
+            if prior is not None and not any(
+                row.get('outcome') == f'guidance:{question_id}'
+                for row in incidents.attempts_for(root, slug, prior.key())
+            ):
+                incidents.record_attempt(root, slug, prior, f'guidance:{question_id}')
         if wake:
             factory.wake_background(root)
     except ValueError as exc:
@@ -1754,10 +1814,9 @@ def waiting_idle_for_topic(root: Path, slug: str, state: WorkflowState | str) ->
         return False
     try:
         detail = blocked.read_text(encoding='utf-8', errors='replace')
-        if (state in {WorkflowState.PRODUCTION_IN_PROGRESS, WorkflowState.NEEDS_PRODUCTION_REVISION}
-                and playbook.review_budget_stage_from_detail(detail) == 'product'):
+        if (root / 'projects' / slug / 'project.yaml').is_file():
             layout = resolve_project_layout(root / 'projects' / slug)
-            if _pending_storyboard_direction(root, slug, layout, detail=detail, include_live=True) is not None:
+            if _pending_doctor_answer(root, slug, layout, detail=detail, include_live=True) is not None:
                 return True
         record = read_yaml(record_path) if record_path.is_file() else {}
     except (OSError, TypeError, ValueError, yaml.YAMLError):
@@ -2069,6 +2128,37 @@ def _latest_escalation_evidence_at(layout, failure: incidents.Incident) -> datet
     return max(mtimes) if mtimes else None
 
 
+def _evidence_matches_question_context(
+    question: dict, stage: str | None, editorial_evidence: dict | None,
+) -> bool:
+    if not editorial_evidence or not stage:
+        return True
+    context = question.get('context') or []
+    budget = editorial_evidence.get('budget') or {}
+    budget_pattern = (
+        rf'(?:Review budget exhausted:\s*{re.escape(stage)};|'
+        rf'Ngân sách {re.escape(stage)} đã dùng)\s*(\d+)\s*/\s*(\d+)'
+    )
+    previous_budget = None
+    for item in context:
+        previous_budget = re.search(budget_pattern, item.get('summary', ''), re.IGNORECASE)
+        if previous_budget:
+            break
+    if previous_budget and budget and tuple(map(int, previous_budget.groups())) != (
+        budget['used'], budget['limit'],
+    ):
+        return False
+    previous_issues = _product_question_issues(question)
+    if previous_issues:
+        current_issues = {
+            code: at or f'rev {editorial_evidence["revision"]} · {editorial_evidence["station"]}'
+            for code, at in editorial_evidence['open_issues'].items()
+        }
+        if previous_issues != current_issues:
+            return False
+    return True
+
+
 def _answered_escalation(root: Path, slug: str, layout, failure: incidents.Incident,
                          signature: str, *, product_stop_key: str = '',
                          editorial_evidence: dict | None = None) -> dict | None:
@@ -2078,29 +2168,10 @@ def _answered_escalation(root: Path, slug: str, layout, failure: incidents.Incid
         if not _escalation_matches_failure(root, slug, row, failure, signature,
                                            product_stop_key=product_stop_key):
             continue
-        if product_stop_key and editorial_evidence and row.get('incident_key') != failure.key():
-            # Equivalent stops can share a render while the review evidence changes.
-            context = row.get('context') or []
-            budget = editorial_evidence['budget']
-            for item in context:
-                previous_budget = re.search(
-                    r'(?:Review budget exhausted:\s*product;|Ngân sách product đã dùng)\s*(\d+)\s*/\s*(\d+)',
-                    item.get('summary', ''), re.IGNORECASE,
-                )
-                if previous_budget:
-                    break
-            else:
-                previous_budget = None
-            if previous_budget and budget and tuple(map(int, previous_budget.groups())) != (
-                budget['used'], budget['limit'],
-            ):
-                continue
-            previous_issues = {
-                item['code']: item['location'] for item in context
-                if item.get('summary', '').startswith('Vấn đề còn mở')
-            }
-            if previous_issues and previous_issues != editorial_evidence['open_issues']:
-                continue
+        # Equivalent stops can share a render while the review evidence changes.
+        if (editorial_evidence and row.get('incident_key') != failure.key()
+                and not _evidence_matches_question_context(row, editorial_evidence.get('stage'), editorial_evidence)):
+            continue
         if row.get('incident_key'):
             return row
         answered_at = _prior_answer_time(row)
@@ -2348,6 +2419,17 @@ def escalate_review_budget_exhausted(
     reason = _normalize_incident_reason(clean_detail)
     signature = playbook.incident_signature('repair', clean_detail)
 
+    recovered = _recover_doctor_answer(
+        root, slug, layout, logs, detail=clean_detail, failure=editorial_failure,
+        editorial_evidence=evidence, product_stop_key=product_stop_key,
+    )
+    if recovered == 'retry_requested':
+        return {'recovered': True}
+    if recovered == 'awaiting_dev':
+        return {'awaiting_dev': True}
+    if recovered is not None:
+        return None
+
     existing_question = doctor_questions.open_question(root, slug)
     if existing_question is not None:
         if existing_question.get('kind') != 'escalation':
@@ -2401,7 +2483,7 @@ def escalate_review_budget_exhausted(
         editorial_evidence=evidence,
         product_stop_key=product_stop_key,
     )
-    if not (outcome or {}).get('awaiting_dev'):
+    if not (outcome or {}).get('awaiting_dev') and not (outcome or {}).get('recovered'):
         record.update(phase='needs_attention', attention_reason=reason)
         record.pop('dev_ticket', None)
         write_yaml_atomic(record_path, record)
@@ -2490,6 +2572,18 @@ def _escalate_to_supervisor(
                 root, slug, existing, failure, signature, product_stop_key=product_stop_key,
             ):
                 _supersede_answered_duplicate(root, slug, existing, prior)
+            recovered = _recover_doctor_answer(
+                root, slug, layout, logs,
+                detail=detail,
+                failure=failure,
+                editorial_evidence=editorial_evidence,
+                product_stop_key=product_stop_key,
+                question=prior,
+            )
+            if recovered == 'retry_requested':
+                return {'recovered': True, 'question_id': prior.get('id')}
+            if recovered == 'awaiting_dev':
+                return {'awaiting_dev': True, 'question_id': prior.get('id')}
             incidents.record_evidence(root, slug, failure)
             return prior
     if hold and not budget_stage and not any(option.get('action') for option in options):
@@ -2737,6 +2831,19 @@ def _agent_validation_feedback(
     return None
 
 
+def _validation_feedback_key(revision: str, step: str, feedback: str) -> str:
+    return canonical_json_hash([revision, step, incidents.normalize_legacy_reason(feedback)])[:16]
+
+
+def _validation_escalation(
+    failure: incidents.Incident, step: str, feedback: str, key: str, count: int,
+) -> incidents.Incident:
+    evidence = {'kind': 'validation_rejection', 'revision': failure.revision,
+                'step': step, 'val_key': key, 'count': max(count, 1)}
+    return replace(failure, station=step, input_hash=canonical_json_hash(evidence),
+                   klass='doctor_decision', message=feedback)
+
+
 def _handle_validation_rejection(
     root: Path,
     slug: str,
@@ -2756,7 +2863,7 @@ def _handle_validation_rejection(
     feedback, guidance = matched
     guidance_step = str(guidance['step'])
     norm_fb = incidents.normalize_legacy_reason(feedback)
-    val_key = canonical_json_hash([revision, guidance_step, norm_fb])[:16]
+    val_key = _validation_feedback_key(revision, guidance_step, feedback)
     counts = dict(record.get('validation_feedback_counts') or {})
     prior_count = int(counts.get(val_key) or 0)
     already_sent = (
@@ -2793,20 +2900,7 @@ def _handle_validation_rejection(
         existing_key = existing.get('fingerprint') or ''
         if existing_key.startswith(f'escalation:validation:{val_key}'):
             return 'needs_attention'
-    doctor_hash = canonical_json_hash({
-        'kind': 'validation_rejection',
-        'revision': revision,
-        'step': guidance_step,
-        'val_key': val_key,
-        'count': max(prior_count, 1),
-    })
-    doctor_failure = replace(
-        failure,
-        station=guidance_step,
-        input_hash=doctor_hash,
-        klass='doctor_decision',
-        message=feedback,
-    )
+    doctor_failure = _validation_escalation(failure, guidance_step, feedback, val_key, prior_count)
     decision = incidents.decide(root, slug, doctor_failure)
     if decision.action == 'ask_doctor':
         if existing is not None:
@@ -2926,6 +3020,11 @@ def _detect_needs_asset(
     }
 
 
+def _needs_asset_escalation(failure: incidents.Incident, key: str, count: int) -> incidents.Incident:
+    evidence = {'kind': 'needs_asset', 'revision': failure.revision, 'key': key, 'count': count}
+    return replace(failure, input_hash=canonical_json_hash(evidence), klass='doctor_decision')
+
+
 def _handle_needs_asset(
     root: Path,
     slug: str,
@@ -3018,13 +3117,7 @@ def _handle_needs_asset(
     if (existing is not None and existing.get('kind') == 'escalation'
             and str(existing.get('fingerprint') or '').startswith(f'escalation:needs_asset:{key}')):
         return 'needs_attention'
-    doctor_hash = canonical_json_hash({
-        'kind': 'needs_asset',
-        'revision': revision,
-        'key': key,
-        'count': prior_count,
-    })
-    doctor_failure = replace(failure, input_hash=doctor_hash, klass='doctor_decision')
+    doctor_failure = _needs_asset_escalation(failure, key, prior_count)
     decision = incidents.decide(root, slug, doctor_failure)
     if decision.action == 'ask_doctor':
         if existing is not None:
@@ -3084,88 +3177,339 @@ def _handle_needs_asset(
     return 'needs_attention'
 
 
-def _pending_storyboard_direction(
-    root: Path, slug: str, layout, *, detail: str = '', ticket: dict | None = None, include_live: bool = False,
-) -> tuple[str, str, str, bool] | None:
-    revision = layout.manifest.active_revision
-    if not _can_delegate_revise_product(layout, 'storyboard_director'):
+@dataclass(frozen=True)
+class _PendingDoctorAnswer:
+    question_id: str
+    mode: Literal['delegate', 'retry_cycle', 'special']
+    role: str | None
+    direction: str
+    consumed: bool
+    option_id: str
+
+
+_SPECIAL_ESCALATION_OPTIONS = frozenset({
+    'keep_existing_drop_fix',
+    'accept_current_stage',
+    'open_asset_ticket',
+    'fixer_replace_existing_asset',
+})
+
+
+def _special_escalation_key(
+    layout, logs: Path, failure: incidents.Incident, detail: str,
+) -> str | None:
+    validation = _agent_validation_feedback(
+        logs, revision=failure.revision, step=failure.station, detail=detail, code=failure.code,
+    )
+    asset = None if validation else _detect_needs_asset(layout, detail)
+    if not validation and asset is None:
         return None
+    path = logs / REPORT
+    record = read_yaml(path) if path.is_file() else {}
+    if not isinstance(record, dict):
+        record = {}
+    if validation:
+        feedback, guidance = validation
+        step = guidance['step']
+        key = _validation_feedback_key(failure.revision, step, feedback)
+        count = int((record.get('validation_feedback_counts') or {}).get(key) or 1)
+        return _validation_escalation(failure, step, feedback, key, count).key()
+    key = asset['key']
+    count = int((record.get('needs_asset_counts') or {}).get(key) or 1)
+    return _needs_asset_escalation(failure, key, count).key()
+
+
+def _pending_doctor_answer(
+    root: Path,
+    slug: str,
+    layout,
+    *,
+    detail: str = '',
+    ticket: dict | None = None,
+    include_live: bool = False,
+    failure: incidents.Incident | None = None,
+    editorial_evidence: dict | None = None,
+    product_stop_key: str = '',
+    question: dict | None = None,
+) -> _PendingDoctorAnswer | None:
+    revision = layout.manifest.active_revision
+    logs = root / 'topics/logs' / slug
+    guidance_path = logs / 'leader-guidance.yaml'
+    guidance_data: dict = {}
+    if guidance_path.is_file():
+        try:
+            loaded = read_yaml(guidance_path)
+            if isinstance(loaded, dict):
+                guidance_data = loaded
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            guidance_data = {}
+
+    if question is not None:
+        questions = [question]
+    else:
+        # The answer is written to the live card before it is appended to history.
+        # Read in that order so the runner also sees an answer being archived.
+        questions = []
+        if include_live:
+            try:
+                live = read_yaml(doctor_questions.question_path(root, slug))
+            except FileNotFoundError:
+                pass
+            else:
+                if isinstance(live, dict) and live.get('status') == 'answered':
+                    questions.append(live)
+        questions.extend(reversed(doctor_questions.history(root, slug)))
+    if not questions:
+        return None
+
     if ticket is not None:
+        if not _can_delegate_revise_product(layout, 'storyboard_director'):
+            return None
         if not _storyboard_routing_ticket_code(ticket) or ticket.get('revision') != revision:
+            return None
+        if guidance_data.get('revision') == revision:
             return None
         render = layout.artifact_root / product_review.RENDER_MANIFEST
         if not render.is_file():
             return None
         input_hashes = {sha256_file(render)}
-    else:
-        failure = _blocked_incident(root, slug, layout, detail)
-        if not _product_stop_key(failure):
+        for row in questions:
+            if row.get('status') != 'answered' or row.get('kind') != 'escalation':
+                continue
+            prior = incidents.incident_by_key(root, slug, row.get('incident_key', ''))
+            if (prior is None or prior.revision != revision or prior.station != 'product_review'
+                    or prior.input_hash not in input_hashes):
+                continue
+            question_id = str(row.get('id') or '').strip()
+            if not question_id:
+                continue
+            outcomes = {item.get('outcome') for item in incidents.attempts_for(root, slug, prior.key())}
+            consumed = f'doctor:{question_id}' in outcomes
+            if f'guidance:{question_id}' in outcomes or not consumed:
+                return None
+            answer = row.get('answer') or {}
+            selected = next((opt for opt in (row.get('options') or []) if opt.get('id') == answer.get('option_id')), {})
+            role = selected.get('delegate_role') if selected.get('action') == 'delegate' else None
+            if selected.get('id') == 'retry_repair_cycle' or selected.get('action') == 'retry_cycle':
+                role = 'storyboard_director'
+            if role not in {'storyboard_director', 'editor'}:
+                return None
+            direction = str(selected.get('direction') or '').strip()
+            if not direction:
+                return None
+            direction = '. '.join(filter(None, (direction, str(answer.get('text') or '').strip())))
+            if _directed_presentation_plan(layout, role, direction, scope_to_direction=True) is None:
+                return None
+            return _PendingDoctorAnswer(
+                question_id, 'delegate', role, direction, consumed, str(answer.get('option_id') or ''),
+            )
+        return None
+
+    raw_failure = _blocked_incident(root, slug, layout, detail) if detail else failure
+    if raw_failure is None:
+        return None
+    stage = playbook.review_budget_stage_from_detail(detail)
+    p_stop_key = product_stop_key or _product_stop_key(raw_failure)
+    ev = editorial_evidence
+    if ev is None and detail:
+        is_editorial_stop = (
+            'Review budget exhausted:' in detail
+            or script_review.CYCLE_LIMIT_REASON in detail
+            or 'Trạm 07 cần hướng dẫn:' in detail
+            or 'Trạm 12 cần hướng dẫn:' in detail
+            or 'Trạm 12 chưa đạt' in detail
+            or 'Storyboard cần hướng dẫn:' in detail
+            or 'Góp ý y khoa chưa có vị trí:' in detail
+        )
+        if is_editorial_stop:
+            ev = _editorial_evidence(layout, raw_failure, detail)
+    cur_failure = failure or (
+        replace(raw_failure, input_hash=canonical_json_hash(ev)) if ev is not None else raw_failure
+    )
+    signature = playbook.incident_signature('repair', detail) if detail else ''
+    special_key = _special_escalation_key(layout, logs, raw_failure, detail) if ev is None and detail else None
+
+    for row in questions:
+        if row.get('status') != 'answered' or row.get('kind') != 'escalation':
+            continue
+        question_id = str(row.get('id') or '').strip()
+        if not question_id:
+            continue
+        prior = incidents.incident_by_key(root, slug, row.get('incident_key', ''))
+        if row.get('revision') not in {None, revision} or (prior is not None and prior.revision != revision):
+            continue
+        if stage:
+            asked_station = (
+                prior.station
+                if (prior is not None and prior.station in _REVIEW_STATIONS.values())
+                else _question_review_station(row)
+            )
+            if asked_station and asked_station != _REVIEW_STATIONS[stage]:
+                continue
+        if question is None:
+            matched = (
+                _escalation_matches_failure(
+                    root, slug, row, cur_failure, signature, product_stop_key=p_stop_key,
+                )
+                or row.get('incident_key') == raw_failure.key()
+                or (special_key is not None and row.get('incident_key') == special_key)
+            )
+            if not matched:
+                continue
+            if ev is not None and row.get('incident_key') != cur_failure.key():
+                if not _evidence_matches_question_context(row, stage, ev):
+                    continue
+                if (row.get('incident_key') == raw_failure.key() and prior is not None
+                        and ev.get('render_manifest_sha256') and prior.station == 'product_review'
+                        and prior.input_hash != ev['render_manifest_sha256']):
+                    continue
+            if not row.get('incident_key'):
+                answered_at = _prior_answer_time(row)
+                latest_evidence_at = _latest_escalation_evidence_at(layout, cur_failure)
+                if answered_at is None or (latest_evidence_at is not None and latest_evidence_at > answered_at):
+                    continue
+        if guidance_data.get('revision') == revision and guidance_data.get('question_id') == question_id:
             return None
-        evidence = _editorial_evidence(layout, failure, detail)
-        input_hashes = {failure.input_hash, canonical_json_hash(evidence)}
-    # The answer is written to the live card before it is appended to history.
-    # Read in that order so the runner also sees an answer being archived.
-    questions = []
-    if include_live:
-        try:
-            live = read_yaml(doctor_questions.question_path(root, slug))
-        except FileNotFoundError:
-            pass
+        if prior is not None:
+            outcomes = {item.get('outcome') for item in incidents.attempts_for(root, slug, prior.key())}
         else:
-            if live.get('status') == 'answered':
-                questions.append(live)
-    questions.extend(reversed(doctor_questions.history(root, slug)))
-    for question in questions:
-        if question.get('status') != 'answered' or question.get('kind') != 'escalation':
-            continue
-        prior = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
-        if (prior is None or prior.revision != revision or prior.station != 'product_review'
-                or prior.input_hash not in input_hashes):
-            continue
-        question_id = question['id']
-        outcomes = {row.get('outcome') for row in incidents.attempts_for(root, slug, prior.key())}
+            outcomes = {
+                item.get('outcome')
+                for k in {cur_failure.key(), raw_failure.key()}
+                for item in incidents.attempts_for(root, slug, k)
+            }
+        if f'guidance:{question_id}' in outcomes:
+            return None
         consumed = f'doctor:{question_id}' in outcomes
-        if f'guidance:{question_id}' in outcomes or (ticket is not None and not consumed):
+
+        answer = row.get('answer') or {}
+        opt_id = str(answer.get('option_id') or '').strip()
+        if opt_id == 'pause_project':
             return None
-        answer = question.get('answer') or {}
-        selected = next((opt for opt in question['options'] if opt['id'] == answer.get('option_id')), {})
-        role = selected.get('delegate_role') if selected.get('action') == 'delegate' else None
-        if ticket is not None and (selected.get('id') == 'retry_repair_cycle'
-                                   or selected.get('action') == 'retry_cycle'):
+        extra_text = str(answer.get('text') or '').strip()
+        selected = next(
+            (opt for opt in (row.get('options') or []) if isinstance(opt, dict) and opt.get('id') == opt_id),
+            {},
+        )
+        opt_action = str(selected.get('action') or '').strip()
+        base_dir = str(selected.get('direction') or '').strip()
+        label = str(selected.get('label') or answer.get('option_label') or '').strip()
+
+        if opt_id in _SPECIAL_ESCALATION_OPTIONS:
+            if consumed:
+                return None
+            direction = '. '.join(filter(None, (base_dir, extra_text)))
+            role = str(selected.get('delegate_role') or '').strip() or None
+            return _PendingDoctorAnswer(question_id, 'special', role, direction, False, opt_id)
+
+        role = str(selected.get('delegate_role') or '').strip() or None
+        retry_choice = opt_action == 'retry_cycle' or (not opt_action and opt_id == 'retry_repair_cycle')
+        if (base_dir and retry_choice
+                and _can_delegate_revise_product(layout, 'storyboard_director') and (
+                stage == 'product' or (stage is None and (
+                    opt_id == 'retry_repair_cycle' or 'storyboard/storyboard.yaml' in base_dir.replace('\\', '/')
+                ))
+        )):
+            retry_choice = False
+            opt_action = 'delegate'
             role = 'storyboard_director'
-        if role not in {'storyboard_director', 'editor'}:
-            return None
-        direction = str(selected.get('direction') or '').strip()
-        if not direction:
-            return None
-        direction = '. '.join(filter(None, (direction, str(answer.get('text') or '').strip())))
-        if _directed_presentation_plan(layout, role, direction, scope_to_direction=True) is None:
-            return None
-        return question_id, role, direction, consumed
+
+        if retry_choice:
+            if consumed:
+                return None
+            grant_stage = stage or next(
+                (k for k, v in _REVIEW_STATIONS.items() if prior is not None and prior.station == v),
+                None,
+            )
+            if grant_stage and review_budget.enabled(layout.artifact_root) and any(
+                g.get('grant_id') == f'doctor:{question_id}'
+                for g in review_budget.review_budget_status(layout.artifact_root, grant_stage).get('grants', ())
+            ):
+                return None
+            direction = (
+                f'{base_dir}. {extra_text}'.strip()
+                if (base_dir and extra_text)
+                else (base_dir or extra_text or label)
+            )
+            return _PendingDoctorAnswer(question_id, 'retry_cycle', None, direction, False, opt_id)
+
+        if opt_action == 'delegate' or (opt_id == 'reopen_or_delegate' and extra_text):
+            direction = '. '.join(filter(None, (base_dir, extra_text))) or label
+            directed = _directed_presentation_plan(layout, role, direction, scope_to_direction=True)
+            if role == 'storyboard_director' and _can_delegate_revise_product(layout, role) and directed is None:
+                return None
+            if consumed and directed is None:
+                return None
+            return _PendingDoctorAnswer(question_id, 'delegate', role, direction, consumed, opt_id)
+
+        return None
     return None
 
 
-def _recover_storyboard_direction(
-    root: Path, slug: str, layout, logs: Path, *, detail: str = '', ticket: dict | None = None,
+def _recover_doctor_answer(
+    root: Path,
+    slug: str,
+    layout,
+    logs: Path,
+    *,
+    detail: str = '',
+    ticket: dict | None = None,
+    failure: incidents.Incident | None = None,
+    editorial_evidence: dict | None = None,
+    product_stop_key: str = '',
+    question: dict | None = None,
 ) -> str | None:
-    guidance = logs / 'leader-guidance.yaml'
-    if guidance.is_file() and read_yaml(guidance).get('revision') == layout.manifest.active_revision:
-        return None
-    pending = _pending_storyboard_direction(root, slug, layout, detail=detail, ticket=ticket)
+    pending = _pending_doctor_answer(
+        root,
+        slug,
+        layout,
+        detail=detail,
+        ticket=ticket,
+        failure=failure,
+        editorial_evidence=editorial_evidence,
+        product_stop_key=product_stop_key,
+        question=question,
+    )
     if pending is None:
         return None
-    question_id, role, direction, consumed = pending
+    if _active(root, slug):
+        return 'needs_attention'
     open_question = doctor_questions.open_question(root, slug)
     if open_question is not None and open_question.get('kind') != 'escalation':
         return None
     if any(t.get('slug') == slug and t.get('revision') == layout.manifest.active_revision
            and not _is_obsolete_review_budget_ticket(root, t, layout.project_dir)
            for t in incidents.open_tickets(root)):
-        return ' (Đang chờ phiếu kỹ thuật.)'
-    return apply_reopen_or_delegate(
-        root, slug, layout, direction=direction, question_id=question_id, recover_consumed=consumed,
-        delegate_role=role,
+        return 'needs_attention'
+    if pending.mode == 'retry_cycle':
+        try:
+            applied = apply_retry_repair_cycle(
+                root,
+                slug,
+                layout,
+                grant_id=f'doctor:{pending.question_id}',
+                defer_review=True,
+                direction=pending.direction,
+                blocked_detail=detail or None,
+            )
+        except ValueError:
+            return 'needs_attention'
+        return 'retry_requested' if applied else 'needs_attention'
+    note = apply_reopen_or_delegate(
+        root,
+        slug,
+        layout,
+        direction=pending.direction,
+        source='doctor-escalation',
+        question_id=pending.question_id,
+        delegate_role=pending.role,
+        recover_consumed=pending.consumed,
     )
+    if note:
+        return 'needs_attention'
+    if pending.option_id == 'open_asset_ticket':
+        return 'awaiting_dev'
+    return 'retry_requested'
 
 
 def repair_once(
@@ -3187,7 +3531,11 @@ def repair_once(
         with incidents.claim_incident(root, slug, failure.key()) as claimed:
             if not claimed:
                 return 'busy'
-            return _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
+            token = _repair_claim.set((root, slug, failure.key()))
+            try:
+                return _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
+            finally:
+                _repair_claim.reset(token)
     return _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
 
 
@@ -3281,7 +3629,14 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             if ticket and ticket.get('id') == open_t.get('id'):
                 ticket = None
                 record.pop('dev_ticket', None)
-    if ticket is not None and _is_obsolete_review_budget_ticket(root, ticket, project):
+    if ticket is not None and ticket.get('status') == 'obsolete':
+        if detail.strip().startswith('Chờ dev lead sửa code:') and ticket.get('cause'):
+            detail = str(ticket['cause'])
+            failure = _blocked_incident(root, slug, layout, detail)
+        ticket = None
+        if record.pop('dev_ticket', None) is not None and record_path.is_file():
+            write_yaml_atomic(record_path, record)
+    elif ticket is not None and _is_obsolete_review_budget_ticket(root, ticket, project):
         ticket = None
         record.pop('dev_ticket', None)
     elif ticket is not None and _is_review_budget_ticket(ticket):
@@ -3330,8 +3685,10 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             )
         if incidents.preview_decision(root, slug, ticket_failure).action != 'run':
             return 'awaiting_dev'
-        recovered = _recover_storyboard_direction(root, slug, layout, logs, ticket=ticket)
-        if recovered:
+        recovered = _recover_doctor_answer(root, slug, layout, logs, detail=detail)
+        if recovered is None:
+            recovered = _recover_doctor_answer(root, slug, layout, logs, ticket=ticket)
+        if recovered in {'needs_attention', 'awaiting_dev'}:
             return 'awaiting_dev'
         if recovered is None:
             guidance_path = logs / 'leader-guidance.yaml'
@@ -3349,16 +3706,18 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             _release(root, slug)
         else:
             incidents.decide(root, slug, ticket_failure)
+            record = read_yaml(record_path) if record_path.is_file() else {
+                'revision': layout.manifest.active_revision, 'attempts': record.get('attempts', 0),
+            }
         record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
         record.pop('dev_ticket', None)
         write_yaml_atomic(record_path, record)
         return 'retry_requested'
-    if _product_stop_key(failure):
-        if _resume_completed_product_direction(root, slug, layout, failure):
-            return 'retry_requested'
-        recovered = _recover_storyboard_direction(root, slug, layout, logs, detail=detail)
-        if recovered is not None:
-            return 'needs_attention' if recovered else 'retry_requested'
+    if _product_stop_key(failure) and _resume_completed_product_direction(root, slug, layout, failure):
+        return 'retry_requested'
+    recovered = _recover_doctor_answer(root, slug, layout, logs, detail=detail)
+    if recovered is not None:
+        return recovered
     stage = playbook.review_budget_exhaustion_stage(detail)
     from healthvideo.workflows.runner import guidance_step_allowed
 
@@ -3468,6 +3827,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             editorial_evidence=evidence,
             product_stop_key=product_stop_key,
         )
+        if (outcome or {}).get('recovered'):
+            return 'retry_requested'
         if not (outcome or {}).get('awaiting_dev'):
             record.update(phase='needs_attention', attention_reason=reason)
             record.pop('dev_ticket', None)
@@ -3522,6 +3883,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         record['diagnosis'] = presentation_plan.model_dump(mode='json')
         write_yaml_atomic(record_path, record)
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
+        if (outcome or {}).get('recovered'):
+            return 'retry_requested'
         if (outcome or {}).get('awaiting_dev'):
             return 'awaiting_dev'
         return 'needs_attention' if already_escalated else 'exhausted'
@@ -3538,7 +3901,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     )
     if record.get('phase') == 'needs_attention' and not recover_presentation_hold:
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
-        if isinstance(outcome, dict) and outcome.get('playbook_applied'):
+        if isinstance(outcome, dict) and (outcome.get('playbook_applied') or outcome.get('recovered')):
             return 'retry_requested'
         return 'awaiting_dev' if (outcome or {}).get('awaiting_dev') else 'needs_attention'
     now = incidents._now()
@@ -3573,7 +3936,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         )
         write_yaml_atomic(record_path, record)
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
-        if isinstance(outcome, dict) and outcome.get('playbook_applied'):
+        if isinstance(outcome, dict) and (outcome.get('playbook_applied') or outcome.get('recovered')):
             return 'retry_requested'
         return 'awaiting_dev' if (outcome or {}).get('awaiting_dev') else 'exhausted'
     if failure.klass == 'deterministic_data' and failure.target.file and presentation_plan is None:
@@ -3588,7 +3951,11 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             )
         elif routing.action == 'ask_doctor':
             record['delegation'] = {'requires_doctor_reopen': True}
-            _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
+            outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
+            if (outcome or {}).get('recovered'):
+                return 'retry_requested'
+            if (outcome or {}).get('awaiting_dev'):
+                return 'awaiting_dev'
             return 'needs_attention'
         elif routing.action == 'ticket':
             _hold_for_dev(root, slug, failure, record, cause=failure.message or reason)
@@ -3779,8 +4146,10 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         write_yaml_atomic(record_path, record)
         if record.get('phase') == 'needs_attention':
             outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
-            if isinstance(outcome, dict) and outcome.get('playbook_applied'):
+            if isinstance(outcome, dict) and (outcome.get('playbook_applied') or outcome.get('recovered')):
                 record['phase'] = 'retry_requested'
+            elif (outcome or {}).get('awaiting_dev'):
+                record['phase'] = 'awaiting_dev'
         maintenance.close()
     return record['phase']
 

@@ -1747,7 +1747,7 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
     )
 
 
-def test_retry_answer_does_not_create_new_question(tmp_path, monkeypatch):
+def test_delegate_answer_reapplies_without_creating_new_question(tmp_path, monkeypatch):
     from healthvideo.workflows import doctor_questions
 
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
@@ -1788,9 +1788,11 @@ def test_retry_answer_does_not_create_new_question(tmp_path, monkeypatch):
     doctor_questions.answer(tmp_path, project.name, q1['id'], option_id='opt-1')
     (logs / repair.REPORT).unlink(missing_ok=True)
 
-    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
-    q2 = doctor_questions.open_question(tmp_path, project.name)
-    assert q2 is None
+    assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
+    guidance = read_yaml(logs / 'leader-guidance.yaml')
+    assert guidance['question_id'] == q1['id']
+    assert guidance['step'] == 'revise_product'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
 
 
 def test_diagnosis_reused_same_key(job, monkeypatch):
@@ -2144,7 +2146,8 @@ def test_hold_diagnosis_routes_to_doctor_or_dev(tmp_path, monkeypatch, option_co
     assert not repair.incidents.open_tickets(tmp_path)
     assert not (blocked.parent / 'leader-guidance.yaml').exists()
     questions.answer(tmp_path, slug, q['id'], 'opt-1')
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    assert repair.repair_once(tmp_path, slug) == 'retry_requested'
+    assert read_yaml(blocked.parent / 'leader-guidance.yaml')['question_id'] == q['id']
     assert questions.open_question(tmp_path, slug) is None
     assert not repair.incidents.open_tickets(tmp_path)
 
@@ -2178,7 +2181,8 @@ def test_product_hold_reopens_after_legacy_budget_evidence_changes(tmp_path, mon
     assert new and new['id'] != first['id']
     assert [item['direction'] for item in new['options'][:-1]] == ['Chỉnh S01.', 'Chỉnh S02.']
     questions.answer(tmp_path, slug, new['id'], 'opt-1')
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    assert repair.repair_once(tmp_path, slug) == 'retry_requested'
+    assert read_yaml(blocked.parent / 'leader-guidance.yaml')['question_id'] == new['id']
     assert questions.open_question(tmp_path, slug) is None
 
 
@@ -2241,11 +2245,13 @@ def test_editorial_diagnosis_tracks_current_visual_evidence(tmp_path, monkeypatc
         write_budget(2, 'VIS-NEW', True)
 
     # Keep the old blocked.txt to verify that context comes from current artifacts.
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    assert repair.repair_once(tmp_path, slug) == ('retry_requested' if change == 'none' else 'needs_attention')
     current = questions.open_question(tmp_path, slug)
     if change == 'none':
         assert len(prompts) == 1
         assert current is None
+        guidance = read_yaml(blocked.parent / 'leader-guidance.yaml')
+        assert (guidance['question_id'], guidance['step']) == (first['id'], 'visual_review')
     else:
         assert len(prompts) == 2
         assert current is not None and current['id'] != first['id']
