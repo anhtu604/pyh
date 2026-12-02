@@ -105,8 +105,7 @@ def members(root: Path, slug: str) -> dict[Path, str]:
               *(root / "library/medanim").glob("*/assets.yaml")]
     tickets = (root / "topics/dev-tickets").glob(f"{slug}-*.yaml")
     for path in (*config, *tickets):
-        # The color tokens are only read by video tooling, outside the Python runner.
-        if path.name != "medical-entity-colors.vi.yaml" and regular(path, root):
+        if regular(path, root):
             files[path] = "text"
     return files
 

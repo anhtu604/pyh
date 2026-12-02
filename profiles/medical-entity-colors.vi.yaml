@@ -26,7 +26,7 @@ entities:
   drug_or_supplement:
     color: charcoal
     opacity: 1.0
-    note: Viên thuốc/chế phẩm: thân off_white, viền charcoal; vòng yellow chỉ khi lời đọc nói tới nguy cơ.
+    note: "Viên thuốc/chế phẩm: thân off_white, viền charcoal; vòng yellow chỉ khi lời đọc nói tới nguy cơ."
   scar_fibrosis:
     color: charcoal
     opacity: 0.50
