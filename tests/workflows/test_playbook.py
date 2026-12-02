@@ -31,6 +31,7 @@ def _record_script_round(revision, event, issue_id):
     review_budget.finish_attempt(revision, 'script', event, outcome='reported', detail='fixture', report=report)
     review_budget.record_evidence(revision, 'script', event, {
         'script_sha256': sha256_file(revision / 'script/script.yaml'),
+        'passed': False,
         'issues': [{'issue_id': issue_id}],
     }, result=True)
 

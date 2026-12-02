@@ -460,8 +460,11 @@ def critic_job(tmp_path, monkeypatch):
 
     def invoke(chain, prompt, **kwargs):
         calls.append(tuple(chain))
-        write_yaml_atomic(revision / 'reviews/script-review.yaml',
-                          {'scores': dict.fromkeys(script_review.CRITERIA, 8), 'summary': 'Fixture pass'})
+        step = kwargs['step']
+        report = {'summary': 'Fixture pass'}
+        if step == 'script_review':
+            report['scores'] = dict.fromkeys(script_review.CRITERIA, 8)
+        write_yaml_atomic(revision / f'reviews/{step.replace("_", "-")}.yaml', report)
         return AgentResult('fixture', True, False, kwargs['log_dir'] / 'agent.log')
 
     deps = runner.RunDeps(create_project=lambda *a: project,
@@ -538,14 +541,14 @@ def test_critic_with_no_independent_fallback_stops_before_budget(critic_job, r5)
     assert review_budget_status(revision, 'script')['used'] == 0
 
 
-@pytest.mark.parametrize(('step', 'stage', 'limit'), [
-    ('script_review', 'script', 2), ('product_review', 'product', 3), ('visual_review', 'visual', 3)])
-def test_r5_interrupted_calls_survive_twenty_four_resets(critic_job, step, stage, limit):
+@pytest.mark.parametrize('stage', ['script', 'product', 'visual'])
+def test_r5_interrupted_calls_back_off_without_using_budget(critic_job, stage):
     from healthvideo.storage.files import read_yaml
     from healthvideo.workflows.review_budget import review_budget_status
 
     project, revision, _, _, calls, run = critic_job
     root = project.parents[1]
+    step = f'{stage}_review'
 
     def fail(*args, **kwargs):
         calls.append(kwargs['step'])
@@ -553,14 +556,41 @@ def test_r5_interrupted_calls_survive_twenty_four_resets(critic_job, step, stage
 
     for _ in range(24):
         assert run(step, invoke=fail)[0] == 'blocked'
-    # Technical interruptions obey incident backoff. Visual keeps the interrupted reservation.
+    # Technical interruptions obey incident backoff, and remain in the ledger for audit.
     assert len(calls) == 1
-    assert limit >= 2
     status = review_budget_status(revision, stage)
-    assert status['used'] == (1 if stage == 'visual' else 0)
+    assert status['used'] == 0
+    assert status['events'][0]['evidence']['outcome'] == 'failed'
     journal = read_yaml(root / 'topics/logs' / project.name / 'incidents.yaml')
     station_rows = [row for row in journal['incidents'] if row['incident']['station'] == step]
     assert any(a['outcome'] == 'failed' for row in station_rows for a in row['attempts'])
+
+
+@pytest.mark.parametrize('stage', ['script', 'product', 'visual'])
+def test_r5_successful_exit_without_fresh_report_is_retryable(critic_job, stage):
+    from healthvideo.agents import AgentResult
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows.review_budget import review_budget_status
+
+    project, revision, _, _, _, run = critic_job
+    step = f'{stage}_review'
+    review = revision / 'reviews' / f'{stage}-review.yaml'
+    write_yaml_atomic(review, {'summary': 'Previous invocation'})
+
+    def invoke(*args, log_dir, **kwargs):
+        assert not review.exists()
+        log = log_dir / 'agent.log'
+        log.write_text('Agent finished without writing a review.', encoding='utf-8')
+        return AgentResult('fixture', True, False, log)
+
+    assert run(step, invoke=invoke)[0] == 'blocked'
+    retry = read_yaml(project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml')['steps'][step]
+    assert retry['kind'] == 'transient'
+    assert f'{stage}-review.yaml' in retry['reason']
+    status = review_budget_status(revision, stage)
+    assert status['used'] == 0
+    assert status['events'][0]['evidence']['outcome'] == 'failed'
+    assert 'report_sha256' not in status['events'][0]
 
 
 def test_legacy_invocations_do_not_create_quality_budget(critic_job):
@@ -589,12 +619,13 @@ def test_context_building_is_read_only_for_quality_budget(critic_job):
 def test_critic_adapter_without_exclude_support_receives_only_independent_slots(critic_job):
     from healthvideo.agents import AgentResult
 
-    _, _, _, slots, calls, run = critic_job
+    _, revision, _, slots, calls, run = critic_job
 
     def invoke(chain, prompt, *, cwd, log_dir, role, slug, step):
         # Any adapter's fallback iterates a prefiltered chain, without maker slots.
         assert tuple(chain) == (slots[2],)
         calls.extend(chain)
+        (revision / 'reviews/script-review.yaml').write_text('summary: Fixture\n', encoding='utf-8')
         return AgentResult('fixture', True, False, log_dir / 'agent.log')
 
     assert run(invoke=invoke)[0] == 'ok'

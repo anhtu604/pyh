@@ -216,24 +216,18 @@ def test_r534_packet_preserves_evidence_and_role_boundaries(step, packet, requir
         assert 'không bán hàng' in rendered
 
 
-@pytest.mark.parametrize(('step', 'skill', 'constant'), [
-    ('script_review', 'pyh-script-critic', 'D4_SCRIPT_REVIEW_ROUNDS'),
-    ('visual_review', 'pyh-art-director', 'D4_VISUAL_REVIEW_ROUNDS'),
-    ('product_review', 'pyh-product-critic', 'D4_PRODUCT_REVIEW_ROUNDS'),
+@pytest.mark.parametrize(('step', 'quality_rule'), [
+    ('script_review', 'Độc lập maker'),
+    ('visual_review', 'Thiếu hình/mapping/quyền'),
+    ('product_review', 'Độc lập editor'),
 ])
-def test_r534_review_budgets_match_domain_and_cannot_reset(step, skill, constant):
-    import re
-    from pathlib import Path
-
-    from healthvideo.domain import quality_standards
-
-    for path in (PROMPTS_DIR / f'{step}.md', Path('.agents/skills') / skill / 'SKILL.md'):
-        text = path.read_text(encoding='utf-8')
-        match = re.search(r'[Tt]ối đa (\d) lần chấm/revision', text)
-        assert match, path
-        assert int(match[1]) == getattr(quality_standards, constant)
-        assert 'không tự submit gate' in text
-        assert 'fingerprint' in text and 'submitted' in text and 'failover' in text
+def test_critic_prompt_leaves_round_limits_to_python(step, quality_rule):
+    text = render_prompt(step, project='fixture-only')
+    assert 'D4' not in text
+    assert 'review-budget' not in text
+    assert 'lần chấm/revision' not in text
+    assert 'khi được gọi là đã được phép chấm' in text.lower()
+    assert quality_rule in text
 
 
 @pytest.mark.parametrize('step', ['draft', 'revise_medical', 'script_review'])

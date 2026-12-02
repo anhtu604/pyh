@@ -149,6 +149,14 @@ def test_every_role_skill_exists():
             assert (REPO_ROOT / '.agents/skills' / skill / 'SKILL.md').is_file(), (role.id, skill)
 
 
+@pytest.mark.parametrize('skill', ['pyh-art-director', 'pyh-product-critic', 'pyh-script-critic'])
+def test_critic_skill_leaves_round_limits_to_python(skill):
+    skill_text = (REPO_ROOT / '.agents/skills' / skill / 'SKILL.md').read_text(encoding='utf-8')
+    assert 'D4' not in skill_text
+    assert 'review-budget' not in skill_text
+    assert 'khi được gọi là đã được phép chấm' in skill_text.lower()
+
+
 def test_role_skills_follow_spec_table():
     # Company 2.0 standardized 16-role skills (1-3 skills per role).
     expected = {

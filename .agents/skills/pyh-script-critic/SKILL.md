@@ -10,8 +10,8 @@ Quyền agent xưởng hiện tại vẫn theo HARD_RULES: chỉ ghi trong proje
 ```yaml
 input: Script, outline, ledger, brief, contract và issue/diff của revision hiện hành.
 output: 'reviews/script-review.yaml: sáu tiêu chí, issue có dòng thật, checked, decisions và key_points.'
-done_when: Từng mệnh đề được đối chiếu locator và từng câu hỏi có đáp án; báo cáo trung thực trong budget D4.
-missing_data_to: medical_expert khi thiếu claim/locator; writer sửa lời; coordinator trình bác sĩ khi hết budget.
+done_when: Đã đối chiếu từng mệnh đề với locator, kiểm đáp án cho từng câu hỏi và ghi báo cáo đầy đủ.
+missing_data_to: medical_expert khi thiếu claim/locator; writer sửa lời.
 ```
 
 
@@ -27,7 +27,7 @@ missing_data_to: medical_expert khi thiếu claim/locator; writer sửa lời; c
   an toàn y khoa nghiêm trọng: `blocking_safety: true`, nêu rõ nguy cơ và vị trí.
 - Giữ ID, vị trí, phạm vi issue còn mở. Trả `issue_statuses` cho từng issue
   (`resolved`/`still_open`) và `overall` ngắn; giữ điểm tiêu chí không có issue.
-- Không hạ ngưỡng hay tự mở budget; Python dừng khi cùng issue còn mở hai vòng.
+- Giữ nguyên ngưỡng chấm.
 
 ## Đầu vào
 - Đọc prompt `script_review.md`, doctor_note/reject_note và `active_revision`
@@ -72,9 +72,9 @@ missing_data_to: medical_expert khi thiếu claim/locator; writer sửa lời; c
 - Kiểm 2–4 câu hỏi ở hook, khối sâu gắn câu hỏi và câu chốt, recap trả đúng thứ tự/ID. Không trừ câu chốt/recap đúng chức năng như lặp ý. TOFU có bất ngờ có nguồn ≤30s (ước lượng trước WAV); BOFU hành động có căn cứ, không bán hàng.
 - D3: khối cập nhật có phạm vi, nguồn/ngày nguồn/ngày tìm, mức chắc chắn; thiếu nguồn mới thì công khai nguồn mới nhất tìm được và chưa có cập nhật đủ chắc, không bịa tính mới.
 
-## D4 — budget lời
-- Tối đa 2 lần chấm/revision (đầu + một lần sửa). Cùng issue còn mở hai lần liên tiếp thì dừng sớm, gom brief/bằng chứng cho coordinator trình bác sĩ. Hết budget dừng, giữ chưa đạt; không tự submit gate/duyệt.
-- Đếm bền theo revision/stage/issue_id/fingerprint; restart, failover, reset submitted, đổi hash/rerender không reset. Chỉ revision mới do bác sĩ yêu cầu nội dung/phạm vi rõ mới có budget mới. Sau vòng đầu kiểm diff/ảnh hưởng, vẫn báo nguy cơ an toàn mới; không mở thêm chu kỳ.
+## Trách nhiệm khi được gọi
+- Ngân sách lượt chấm do Python quản lý. Khi được gọi là đã được phép chấm. Luôn đọc kịch bản và bằng chứng được giao rồi ghi báo cáo đầy đủ. Không đọc sổ ngân sách, không tự dừng vì số lượt.
+- Sau vòng đầu kiểm diff và ảnh hưởng, vẫn báo nguy cơ an toàn mới. Không tự tạo revision, không tự submit gate hoặc duyệt.
 
 ## Đầu ra
 - Chỉ ghi `revisions/<rev>/reviews/script-review.yaml`, không sửa script.

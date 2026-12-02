@@ -2196,9 +2196,12 @@ def test_editorial_diagnosis_tracks_current_visual_evidence(tmp_path, monkeypatc
     blocked.write_text(old_detail, encoding='utf-8')
 
     def write_budget(used, issue_id, extra):
-        events = [{'event_id': f'legacy:{i}', 'evidence': {
+        result = {
+            'passed': False,
             'issues': [{'issue_id': issue_id, 'scene': 'S07', 'criterion': 'layout'}],
-        }} for i in range(used)]
+        }
+        events = [{'event_id': f'visual:{i}', 'recorded_result': result, 'evidence': result}
+                  for i in range(used)]
         write_yaml_atomic(rev / repair.review_budget.LEDGER, {
             'version': 1, 'stages': {'visual': events},
             'grants': {'visual': [{'grant_id': 'visual-old', 'source': 'doctor',

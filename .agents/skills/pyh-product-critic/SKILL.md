@@ -10,8 +10,8 @@ Quyền agent xưởng hiện tại vẫn theo HARD_RULES: chỉ ghi trong proje
 ```yaml
 input: MP4 thực, quality report/timing, script/ledger/contract, posts và clip xuất thực.
 output: 'reviews/product-review.yaml: bảy tiêu chí, timestamp/issue_id/edits và checked trung thực.'
-done_when: Xem diễn hành/chuyển tầng và nghe phần cần kiểm khi có công cụ; báo thiếu nếu chưa xem/nghe, D4 tối đa ba lần.
-missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer xử lý nội dung; coordinator/bác sĩ khi thiếu MP4/âm thanh hoặc hết budget.
+done_when: Đã xem diễn hành/chuyển tầng, nghe phần cần kiểm khi có công cụ, ghi báo cáo đầy đủ và nêu rõ phần chưa xem/nghe.
+missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer xử lý nội dung; coordinator/bác sĩ khi thiếu MP4/âm thanh.
 ```
 
 
@@ -80,11 +80,11 @@ missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer
 ## Xong khi / Thiếu dữ liệu hoặc lỗi
 - Báo cáo đủ bảy tiêu chí với vị trí và hướng sửa cụ thể, không tự duyệt cổng.
 - Thiếu contact sheet/QA/timing: chỉ rõ phần chưa kiểm, không chấm như đã xem đủ.
-  Lỗi công cụ ghi log thật, retry đúng budget prompt; không sửa trạng thái/hash
+  Lỗi công cụ ghi log thật. Không sửa trạng thái/hash
   hoặc giả bước lấy khung hình lỗi đã thành công.
 
-## R5 — hợp đồng và D4 sản phẩm
+## R5 — hợp đồng sản phẩm
 - Kiểm MP4 thực trả đúng 2–4 câu hỏi theo thứ tự/ID, khối sâu/câu chốt/cập nhật có nguồn/ngày/giới hạn D3; TOFU bất ngờ có nguồn ≤30s theo WAV, BOFU hành động có căn cứ, không bán hàng. Không dùng đếm từ khóa để chứng nhận đúng y khoa.
 - D1: hợp khoảng thẻ/bảng/cây chữ/credit ≤15% toàn MP4 kể cả outro, mỗi lần giữ ≤6s; câu chốt ≤8 đơn vị cách trắng. Quality report cần frame intervals, median/P90 từng nhóm story/mechanism, nhóm trống N/A. Đổi nhãn/hạt nền/caption không tạo shot/beat nhân quả. Kiểm hình có phép/provenance, không FLUX cơ chế; mascot chỉ ở câu chốt, vắng giải phẫu cận.
-- D4 tối đa 3 lần chấm/revision (đầu + hai lần sửa); cùng issue còn mở hai lần liên tiếp dừng sớm. Hết budget dừng, giữ chưa đạt, trình brief/bằng chứng qua coordinator cho bác sĩ, không tự submit gate.
-- Budget bền revision/stage/issue_id/fingerprint, không reset khi restart/failover/reset submitted/đổi hash/rerender. Chỉ revision mới do bác sĩ yêu cầu rõ nội dung/phạm vi mới có budget mới; không tự tạo revision. Sau vòng đầu kiểm diff/ảnh hưởng, vẫn báo nguy cơ an toàn mới. Giữ độc lập editor cả model fallback/session; không gộp ba khâu chấm.
+- Ngân sách lượt chấm do Python quản lý. Khi được gọi là đã được phép chấm. Luôn mở video và contact sheet hiện hành rồi ghi báo cáo đầy đủ. Không đọc sổ ngân sách, không tự dừng vì số lượt.
+- Sau vòng đầu kiểm diff và ảnh hưởng, vẫn báo nguy cơ an toàn mới. Giữ độc lập với editor cả khi đổi model hoặc phiên. Không gộp ba khâu chấm, không tự tạo revision hoặc tự submit gate.

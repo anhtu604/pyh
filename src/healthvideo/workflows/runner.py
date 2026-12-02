@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -288,6 +288,12 @@ def next_step(state: WorkflowState | None) -> StepKind | None:
 
 
 PROMPTS_DIR: Path = Path(__file__).resolve().parent.parent / "prompts"
+_CRITIC_STEPS = {"script_review", "visual_review", "product_review"}
+_CRITIC_REVIEW_INSTRUCTIONS = (
+    "Ngân sách lượt chấm do Python quản lý. Khi được gọi là đã được phép chấm. "
+    "Luôn kiểm các đầu vào được giao và ghi báo cáo đầy đủ. "
+    "Không đọc sổ ngân sách, không tự dừng vì số lượt, không tự tạo revision hay nộp cổng duyệt."
+)
 PAUSED_FILE: str = "paused.yaml"
 
 
@@ -405,6 +411,11 @@ def render_prompt(
         else step
     )
     text = (PROMPTS_DIR / f"{template}.md").read_text(encoding="utf-8")
+    if step in _CRITIC_STEPS:
+        # The source templates still contain old budget policy. Keep the quality
+        # instructions that share those paragraphs and send only Python-owned policy.
+        text = re.sub(r"(?m)^(?:D4|Budget bền) .*?(Thiếu hình/mapping/quyền.*|Độc lập .*|$)", r"\1", text)
+        text = f"{text.replace(' và D4', '').rstrip()}\n\n{_CRITIC_REVIEW_INSTRUCTIONS}\n"
     for name in PROMPT_FIELDS:
         value = fields.get(name)
         replacement = value if value is not None else "(không có)"
@@ -1106,6 +1117,7 @@ def _build_step_prompt(
             prompt = (f'Project: {project_dir}\nBước: (`{step}`)\n'
                       f'Ghi chú bác sĩ: {entry.doctor_note or ""}\n'
                       f'Yêu cầu bác sĩ: {deps.reject_note(project_dir) or ""}\n'
+                      f'{_CRITIC_REVIEW_INSTRUCTIONS}\n'
                       'Đây là vòng sửa/duyệt từng phần. Gói bên dưới là đầu vào chính; '
                       'không đọc lại toàn bộ bài để chấm lại từ đầu. Ngữ cảnh diff chỉ để đọc. '
                       'Chỉ kiểm issue mở và ảnh hưởng ngữ cảnh quanh chỗ sửa; xem tổng thể ngắn. '
@@ -1908,10 +1920,11 @@ def _run_agent_invocation(
                     "reused_review": reused,
                     "agent_outcome": "submitted",
                 }
-        critic_step = step in {'script_review', 'visual_review', 'product_review'}
+        critic_step = step in _CRITIC_STEPS
         budget_root: Path | None = None
         budget_event: str | None = None
         budget_stage = step.removesuffix('_review')
+        missing_review = ""
         invoke_kwargs: dict[str, object] = {}
         checkpoint: dict[Path, bytes] = {}
         restore_repair: Callable[[], None] | None = None
@@ -2095,11 +2108,16 @@ def _run_agent_invocation(
                                                  outcome='failed', detail=_sanitize_reason(exc))
                 raise
             if budget_root is not None and budget_event is not None:
+                review_path = budget_root / f'reviews/{step.replace("_", "-")}.yaml'
+                if result.ok and not review_path.is_file():
+                    missing_review = f"Agent không ghi báo cáo mới tại reviews/{review_path.name}"
+                    result = replace(result, ok=False, failure_kind='transient')
                 review_budget.finish_attempt(
                     budget_root, budget_stage, budget_event,
-                    outcome='reported' if result.ok else 'failed', detail=str(result.log_path),
-                    report=budget_root / f'reviews/{step.replace("_", "-")}.yaml' if result.ok else None)
-            if pending_review:
+                    outcome='reported' if result.ok else 'failed',
+                    detail=f'{missing_review}; {result.log_path}' if missing_review else str(result.log_path),
+                    report=review_path if result.ok else None)
+            if pending_review and not missing_review:
                 from healthvideo.workflows.repair_service import _doctor_release
 
                 if _doctor_release(
@@ -2364,7 +2382,10 @@ def _run_agent_invocation(
                 detail = result.log_path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 detail = ""
-            if is_file_contention(detail):
+            if missing_review:
+                failure = RuntimeError(missing_review)
+                detail = missing_review
+            elif is_file_contention(detail):
                 # Log filenames change on every invocation. Persist the actual lock
                 # diagnostic so identical consecutive failures share the same count.
                 failure = RuntimeError(f"agent {result.agent} thất bại ở bước {step}: {detail}")
@@ -2389,6 +2410,8 @@ def _run_agent_invocation(
                 incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message)
             _record_code_changes(root, entry.slug, deps, report, before)
             blocked_reason = f"agent {result.agent} thất bại ở bước {step}"
+            if missing_review:
+                blocked_reason = f"{blocked_reason}. {missing_review}"
             if is_fixer:
                 fx_scenes, fx_issues = _extract_fix_context(root, project_dir, step, extra_text=detail)
                 record_fix_attempt(

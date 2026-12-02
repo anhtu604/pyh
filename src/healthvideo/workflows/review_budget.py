@@ -126,16 +126,18 @@ def review_budget_status(revision: Path, stage: str) -> dict:
 
 
 def _counts_as_round(stage: str, event: dict) -> bool:
-    result = event.get('recorded_result') or {}
-    if stage == 'visual':
-        return result.get('passed') is not True
-    if stage.startswith('diagnosis:') or event['event_id'].startswith('legacy:'):
+    if stage.startswith('diagnosis:'):
         return True
-    return bool(event.get('input_sha256') or (
-        event.get('report_sha256') and (
-            result.get('script_sha256') or result.get('render_sha256')
-        )
-    ))
+    result = event.get('recorded_result')
+    if result is None and event['event_id'].startswith('legacy:'):
+        # Pre-ledger canonical histories were written by the Python reviewers.
+        result = event.get('evidence')
+        scenes = result.get('scenes') if isinstance(result, dict) else None
+        if stage == 'visual' and isinstance(scenes, list):
+            return any(isinstance(row, dict) and (row.get('decision') == 'reject' or row.get('blocking_safety'))
+                       for row in scenes)
+    passed = result.get('passed') if isinstance(result, dict) else None
+    return passed is False if stage == 'visual' else isinstance(passed, bool)
 
 
 def grant_extra_round(
@@ -200,6 +202,8 @@ def record_evidence(revision: Path, stage: str, event_id: str, evidence: dict, *
                 if result:
                     if 'recorded_result' in event:
                         return
+                    if not isinstance(evidence.get('passed'), bool):
+                        raise ValueError('Review result requires a boolean passed verdict')
                     input_hash = evidence.get('script_sha256') or evidence.get('render_sha256')
                     if stage == 'visual':
                         index = revision / 'reviews/visual/candidates.yaml'
@@ -208,8 +212,8 @@ def record_evidence(revision: Path, stage: str, event_id: str, evidence: dict, *
                     if (not event.get('report_sha256') or not isinstance(input_hash, str)
                             or not re.fullmatch(r'[0-9a-f]{64}', input_hash)):
                         raise ValueError('Review result requires a report binding and input hash')
-                    # Visual invocations reserve their slot before producing a report.
-                    if stage != 'visual':
+                    # Check again under the ledger lock: a concurrent result may have used the last round.
+                    if stage != 'visual' or evidence['passed'] is False:
                         require_available(revision, stage)
                     event['input_sha256'] = input_hash
                     event['recorded_result'] = evidence

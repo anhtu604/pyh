@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from healthvideo.storage.files import write_yaml_atomic
+from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows.review_budget import (
     consume_review_budget,
     finish_attempt,
@@ -20,7 +20,7 @@ def _report_round(revision, stage, event, issues=()):
     if stage == 'visual':
         write_yaml_atomic(revision / 'reviews/visual/candidates.yaml', {'assets': []})
     finish_attempt(revision, stage, event, outcome='reported', detail='fixture', report=report)
-    record_evidence(revision, stage, event, {'script_sha256': '1' * 64, 'render_sha256': '2' * 64,
+    record_evidence(revision, stage, event, {'passed': False, 'script_sha256': '1' * 64, 'render_sha256': '2' * 64,
                                            'issues': list(issues)}, result=True)
 
 
@@ -46,7 +46,7 @@ def test_visual_rounds_count_without_a_pass(tmp_path, passed):
             finish_attempt(tmp_path, 'visual', event, outcome='failed', detail='interrupted')
 
     status = review_budget_status(tmp_path, 'visual')
-    used = 0 if passed is True else 3
+    used = 3 if passed is False else 0
     assert status['used'] == used
     assert status['limit'] == len(status['events']) == 3
     if used:
@@ -57,6 +57,43 @@ def test_visual_rounds_count_without_a_pass(tmp_path, passed):
     grant = grant_extra_round(tmp_path, 'visual', source='fixture', issue_key='visual', grant_id='one')
     assert grant['at_used'] == used
     assert review_budget_status(tmp_path, 'visual')['limit'] == 4
+
+
+@pytest.mark.parametrize('stage', ['visual', 'product', 'script'])
+def test_only_recorded_boolean_results_count(tmp_path, stage):
+    events = [
+        {'event_id': 'no-output', 'evidence': {'outcome': 'reported', 'detail': 'old log'}},
+        {'event_id': 'unvalidated', 'input_sha256': 'a' * 64, 'report_sha256': 'b' * 64},
+        {'event_id': 'invalid', 'input_sha256': 'c' * 64, 'recorded_result': {'passed': 'false'}},
+        {'event_id': 'failed-review', 'input_sha256': 'd' * 64, 'recorded_result': {'passed': False}},
+        {'event_id': 'passed-review', 'input_sha256': 'e' * 64, 'recorded_result': {'passed': True}},
+    ]
+    write_yaml_atomic(tmp_path / 'reviews/review-budget.yaml', {'version': 1, 'stages': {stage: events}})
+    status = review_budget_status(tmp_path, stage)
+    assert status['events'] == events
+    assert status['used'] == (1 if stage == 'visual' else 2)
+
+
+def test_visual_legacy_empty_reports_leave_one_round_after_grant(tmp_path):
+    grant_extra_round(tmp_path, 'visual', source='fixture', issue_key='visual', grant_id='one')
+    for index in range(3):
+        event = f'valid-{index}'
+        consume_review_budget(tmp_path, 'visual', event)
+        _report_round(tmp_path, 'visual', event)
+    ledger = tmp_path / 'reviews/review-budget.yaml'
+    data = read_yaml(ledger)
+    data['stages']['visual'].extend(
+        {'event_id': f'old-empty-{index}', 'evidence': {'outcome': 'reported', 'detail': 'old log'}}
+        for index in range(2)
+    )
+    write_yaml_atomic(ledger, data)
+    before = ledger.read_bytes()
+
+    status = review_budget_status(tmp_path, 'visual')
+    assert status['used'] == 3
+    assert status['limit'] - status['used'] == 1
+    assert status['exhausted'] is False
+    assert ledger.read_bytes() == before
 
 
 def _consume(args):
@@ -93,6 +130,19 @@ def test_processes_cannot_exceed_limit(tmp_path):
         result = list(pool.map(_consume, [(str(tmp_path), str(i)) for i in range(12)]))
     assert sum(isinstance(x, int) for x in result) == 3
     assert review_budget_status(tmp_path, 'product')['used'] == 3
+
+
+def test_visual_attempts_cannot_both_charge_last_round(tmp_path):
+    for event in ('first', 'second'):
+        consume_review_budget(tmp_path, 'visual', event)
+        _report_round(tmp_path, 'visual', event)
+    for event in ('pending-a', 'pending-b'):
+        consume_review_budget(tmp_path, 'visual', event)
+
+    _report_round(tmp_path, 'visual', 'pending-a')
+    with pytest.raises(ValueError, match='visual.*3/3'):
+        _report_round(tmp_path, 'visual', 'pending-b')
+    assert review_budget_status(tmp_path, 'visual')['used'] == 3
 
 
 def test_diagnosis_fingerprint_survives_sixty_restarts(tmp_path):
@@ -151,7 +201,8 @@ def test_report_binding_survives_restart_without_consuming_again(tmp_path):
     importlib.reload(review_budget)
     assert review_budget.report_event(tmp_path, 'script', report) == 'run-one'
     assert review_budget_status(tmp_path, 'script')['used'] == 0
-    review_budget.record_evidence(tmp_path, 'script', 'run-one', {'script_sha256': 'a' * 64}, result=True)
+    review_budget.record_evidence(tmp_path, 'script', 'run-one',
+                                  {'script_sha256': 'a' * 64, 'passed': False}, result=True)
     assert review_budget_status(tmp_path, 'script')['used'] == 1
 
 
@@ -180,7 +231,8 @@ def test_identical_concurrent_reports_keep_distinct_event_identities(tmp_path):
     for event in ('process-A', 'process-B'):
         assert review_budget.report_event(tmp_path, 'product', report, event_id=event) == event
         review_budget.record_evidence(tmp_path, 'product', event,
-                                       {'render_sha256': 'b' * 64, 'issues': [{'issue_id': 'same'}]}, result=True)
+                                      {'render_sha256': 'b' * 64, 'passed': False,
+                                       'issues': [{'issue_id': 'same'}]}, result=True)
     status = review_budget_status(tmp_path, 'product')
     assert status['used'] == 2
     assert status['repeated_issues'] == ['same']

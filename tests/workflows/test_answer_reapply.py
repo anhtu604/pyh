@@ -249,9 +249,16 @@ def test_visual_failed_granted_round_asks_again(tmp_path, visual_stop, monkeypat
     question_id, _ = _answer(tmp_path, visual_stop)
     assert repair_service.repair_once(tmp_path, slug, invoke=_unexpected_agent) == 'retry_requested'
     (logs / 'leader-guidance.yaml').unlink()
+    report = layout.artifact_root / 'reviews/visual-review.yaml'
+    review_result = {'passed': False, 'issues': [{'issue_id': 'VIS-OLD', 'scene': 'S02'}]}
+    write_yaml_atomic(report, review_result)
+    write_yaml_atomic(layout.artifact_root / 'reviews/visual/candidates.yaml', {'assets': []})
     review_budget.consume_review_budget(layout.artifact_root, 'visual', 'visual-recheck')
+    review_budget.finish_attempt(
+        layout.artifact_root, 'visual', 'visual-recheck', outcome='reported', detail='fixture', report=report,
+    )
     review_budget.record_evidence(
-        layout.artifact_root, 'visual', 'visual-recheck', {'issues': [{'issue_id': 'VIS-OLD', 'scene': 'S02'}]},
+        layout.artifact_root, 'visual', 'visual-recheck', review_result, result=True,
     )
     detail = DETAIL.replace('4/4', '5/5')
     (logs / 'blocked.txt').write_text(detail, encoding='utf-8')

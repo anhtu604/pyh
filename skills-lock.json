@@ -169,7 +169,7 @@
       "source": "local",
       "sourceType": "local",
       "skillPath": ".agents/skills/pyh-art-director/SKILL.md",
-      "computedHash": "02f9952f07763c7aa2e2595296a8095507df824938faf12253d2b6daf7b5b4c8"
+      "computedHash": "613cff85d0d7a64c458afa1a9581181dfeae37646ed85127f3753aa4f7c0fb70"
     },
     "pyh-coordinator": {
       "source": "local",
@@ -217,7 +217,7 @@
       "source": "local",
       "sourceType": "local",
       "skillPath": ".agents/skills/pyh-product-critic/SKILL.md",
-      "computedHash": "7fd0b9e1f8a6cb557f75d86cd7531b718e438d2baf88aa0e7d92fd949dcea83e"
+      "computedHash": "e4e6c55513f1cf4b00fcd8d5507b7fbdbbea25573139f8b40fd4a14dc068b9b2"
     },
     "pyh-scout": {
       "source": "local",
@@ -229,7 +229,7 @@
       "source": "local",
       "sourceType": "local",
       "skillPath": ".agents/skills/pyh-script-critic/SKILL.md",
-      "computedHash": "4ace95ead2584f68307617644e24f4c7bfe8ca87be4aae7b24c1e83d7e08bbe8"
+      "computedHash": "1ac681cf08263737caa3e9ebb7d94eea91a81663df556a7e9e26a55acc2b2b9c"
     },
     "pyh-writer": {
       "source": "local",

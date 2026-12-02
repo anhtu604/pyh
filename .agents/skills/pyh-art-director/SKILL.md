@@ -10,8 +10,8 @@ Quyền agent xưởng hiện tại vẫn theo HARD_RULES: chỉ ghi trong proje
 ```yaml
 input: Asset/index/contact sheet và mẫu chuyển tầng có thể mở, script/manifest/nguồn cùng revision.
 output: reviews/visual-review.yaml có inspected_images, quyết định và lỗi pixel/giải phẫu/quyền/đọc rõ.
-done_when: Ảnh thực đã mở và phần chưa kiểm được ghi đúng; D4 không vượt ba lần chấm.
-missing_data_to: storyboard_director sửa hình; medical_expert xác minh giải phẫu; coordinator/bác sĩ khi thiếu ảnh/quyền hoặc hết budget.
+done_when: Đã mở ảnh thực và contact sheet, ghi báo cáo đầy đủ, nêu rõ phần chưa kiểm.
+missing_data_to: storyboard_director sửa hình; medical_expert xác minh giải phẫu; coordinator/bác sĩ khi thiếu ảnh/quyền.
 ```
 
 
@@ -61,11 +61,11 @@ missing_data_to: storyboard_director sửa hình; medical_expert xác minh giả
   `reason`, `layout_issues`, `style_issues` (dùng mã `style_*`), `new_prompt` đúng schema prompt.
 - `reason` nêu thứ thật thấy và liên hệ lời thoại; layout lỗi vẫn phải ghi.
 - Không sửa script/storyboard/manifest/index/ảnh/approval, không tự chạy GPU.
-  Python áp dụng báo cáo trong budget D4; không dùng fallback tự vẽ cơ quan thay asset có phép. Thiếu mapping/asset đúng chủ đề trả storyboard_director và coordinator, không chọn ảnh sai để xong.
+  Python áp dụng báo cáo. Không dùng fallback tự vẽ cơ quan thay asset có phép. Thiếu mapping/asset đúng chủ đề trả storyboard_director và coordinator, không chọn ảnh sai để xong.
 
-## D4 — budget hình
-- Tối đa 3 lần chấm/revision (đầu + hai lần sửa); cùng issue còn mở hai lần liên tiếp dừng sớm. Hết budget dừng, giữ chưa đạt và trình brief/bằng chứng qua coordinator cho bác sĩ; không tự submit gate.
-- Revision/stage/issue_id/fingerprint giữ đếm bền qua restart/failover/đổi hash/rerender/reset submitted; không tự tạo revision để reset. Chỉ bác sĩ yêu cầu rõ nội dung/phạm vi mới đi revision mới. Sau vòng đầu kiểm diff/ảnh hưởng, vẫn báo nguy cơ an toàn mới.
+## Trách nhiệm khi được gọi
+- Ngân sách lượt chấm do Python quản lý. Khi được gọi là đã được phép chấm. Luôn mở ảnh và contact sheet rồi ghi báo cáo đầy đủ. Không đọc sổ ngân sách, không tự dừng vì số lượt.
+- Sau vòng đầu kiểm diff và ảnh hưởng, vẫn báo nguy cơ an toàn mới. Không tự tạo revision, không tự submit gate.
 - Độc lập storyboard_director cả fallback và session; chỉ ghi đã xem khi mở pixel thật. Kiểm cấu trúc/quyền/SHA, chuyển tầng mẫu có anchor, mascot có sẵn chỉ ở câu chốt và vắng trong giải phẫu cận; cơ chế dùng Servier/NIAID/DBCLS/Reactome có phép + vector Remotion, không FLUX. Không chấm âm thanh bằng ảnh.
 
 ## Xong khi
@@ -73,5 +73,5 @@ missing_data_to: storyboard_director sửa hình; medical_expert xác minh giả
 
 ## Thiếu dữ liệu hoặc lỗi
 - Không mở được ảnh/index thì ghi rõ ảnh nào chưa kiểm, không nhận đã xem đủ.
-- Lỗi công cụ ghi log/thông báo thật, chỉ thử trong budget prompt;
+- Lỗi công cụ ghi log/thông báo thật;
   không sửa index/hash hay đổi lời/claim để hợp thức ảnh sai.
