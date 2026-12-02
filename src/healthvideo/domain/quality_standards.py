@@ -277,6 +277,7 @@ class QualityReport(R5Model):
     mechanism: ShotStatistics
     manual_review: Literal["pending", "passed", "failed"] = "pending"
     issues: tuple[str, ...] = ()
+    runtime_findings: tuple[dict, ...] = Field(default=(), exclude=True, repr=False)
 
     @model_validator(mode="after")
     def report_bounds(self) -> QualityReport:
@@ -305,6 +306,7 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
         # Report every affected shot so one rework round can address them all.
         too_long = []
         component_issues = []
+        component_findings = []
         for scene in board.scenes:
             has_mascot = any(asset.role == "mascot" for asset in scene.visual_assets)
             # VisualAssetRef enforces relative POSIX paths. Remotion also rejects
@@ -329,27 +331,30 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
                         for window in shot.text_windows
                         if window.kind in {"lab_sheet", "table"}
                     ):
-                        requirements.append("a non-empty analyte label before '|'")
+                        requirements.append(("analyte_label", "a non-empty analyte label before '|'"))
                 if shot.component == "R5LiverLeakSignature" and len(shot.actions) < 3:
-                    requirements.append("at least 3 actions")
+                    requirements.append(("action_count", "at least 3 actions"))
                 if shot.component == "ReferenceDistribution" and not shot.text_windows:
-                    requirements.append("a text_window for its visible label")
+                    requirements.append(("label_window", "a text_window for its visible label"))
                 if shot.component == "ZoomChain":
                     if not shot.tier:
-                        requirements.append("shot.tier")
+                        requirements.append(("tier", "shot.tier"))
                     if not shot.asset_paths:
-                        requirements.append("at least one licensed asset_path")
+                        requirements.append(("asset_path", "at least one licensed asset_path"))
                     if "label" not in kinds and not shot.actions:
-                        requirements.append("at least one label text_window or action positioning landmark")
+                        requirements.append(("landmark", "at least one label text_window or action positioning landmark"))
                 if shot.component == "ScaleChain" and not has_tier and not any(
                     part.strip()
                     for window in shot.text_windows if window.kind == "scale_bar"
                     for part in re.split(r"→|->", window.text)
                 ):
-                    requirements.append("a non-null tier or scale_bar text_window")
+                    requirements.append(("tier_or_scale_bar", "a non-null tier or scale_bar text_window"))
                 if shot.component == "TakeawayCard" and not kinds & {"takeaway", "question"}:
-                    requirements.append("a takeaway or question text_window")
-                for requirement in requirements:
+                    requirements.append(("takeaway_window", "a takeaway or question text_window"))
+                for rule, requirement in requirements:
+                    component_findings.append({'scenes': [scene.id], 'shot': shot.id,
+                                               'rule': f'component.{shot.component}.{rule}',
+                                               'message': f'{shot.component} requires {requirement}'})
                     # Shot anchors are unresolved here, so report the containing scene's frame span.
                     component_issues.append(
                         f"Scene {scene.id} shot {shot.id} frame [{scene.start_frame},{scene_end}): "
@@ -365,7 +370,15 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
                         too_long.append(f"Scene {scene.id} shot {shot.id}: TakeawayCard {window.kind} needs "
                                         f"1..{R5_MAX_TAKEAWAY_WORDS} words, got {words}")
         if component_issues:
-            raise ValueError("R5 storyboard contract failed:\n" + "\n".join(component_issues))
+            from healthvideo.workflows import incidents
+
+            first = component_findings[0]
+            raise incidents.validation_error(
+                'storyboard_design', 'r5.presentation',
+                incidents.Target(file='storyboard/storyboard.yaml', scene=first['scenes'][0], shot=first['shot']),
+                "R5 storyboard contract failed:\n" + "\n".join(component_issues),
+                details={'findings': component_findings},
+            )
         if too_long:
             raise ValueError("\n".join(too_long))
     board = long_form_storyboard(board)

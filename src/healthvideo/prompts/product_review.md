@@ -36,7 +36,7 @@ scores:
   dung_phong_cach_pyh: 8
 summary: "Nhận xét chung, ngắn gọn"
 issues:
-  - at: "S03"            # mã cảnh Sxx, Sxx@mm:ss, hoặc posts
+  - at: "S03"            # mã cảnh Sxx, Sxx@mm:ss, dải S03–S05, hoặc posts
     criterion: hinh_ro
     problem: "Nhãn 'bạch cầu' bị cắt mép phải"
     fix: "Thu nhỏ nhãn hoặc dời leader line trong component SVG"

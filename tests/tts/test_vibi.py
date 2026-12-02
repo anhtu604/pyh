@@ -176,8 +176,8 @@ def test_http_errors_redact_provider_response_and_key(status):
 
 
 def test_ffmpeg_decode_has_bounded_transient_timeout(tmp_path):
-    from healthvideo.failures import classify_failure
     from healthvideo.tts.vibi import FFMPEG_TIMEOUT_SECONDS
+    from healthvideo.workflows import incidents
 
     opener, _ = _opener(['completed'])
 
@@ -188,7 +188,9 @@ def test_ffmpeg_decode_has_bounded_transient_timeout(tmp_path):
     tts = VibiTTS(PROFILE, api_key='secret-key', opener=opener, runner=timeout)
     with pytest.raises(TimeoutError, match='ffmpeg') as caught:
         tts.synthesize(TTSRequest(text='Gút', language='vi'), tmp_path / 'voice.wav')
-    assert classify_failure(caught.value) == 'transient'
+    failure = incidents.classify_exception(caught.value, revision='001', station='produce')
+    assert failure.klass == 'transient'
+    assert failure.code == 'tts.vibi.decode_timeout'
     assert 'secret-key' not in str(caught.value)
 
 

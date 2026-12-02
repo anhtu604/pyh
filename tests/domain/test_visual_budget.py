@@ -107,8 +107,14 @@ def test_default_inclusive_boundaries_pass(
 def test_one_frame_boundary_violation_fails_without_rounding(
     durations: Sequence[tuple[str, int]],
 ) -> None:
-    with pytest.raises(ValueError, match="visual budget failed"):
+    from healthvideo.workflows import incidents
+
+    with pytest.raises(incidents.ValidationIncidentError, match="visual budget failed") as caught:
         validate_visual_budget(storyboard(durations))
+    failure = incidents.classify_exception(caught.value, revision="001", station="produce")
+    assert failure.code == "visual_budget.out_of_range"
+    assert failure.klass == "deterministic_data"
+    assert failure.target.file == "storyboard/storyboard.yaml"
 
 
 def test_cross_multiplication_rejects_sub_basis_boundary_violation() -> None:

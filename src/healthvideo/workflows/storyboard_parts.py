@@ -1,6 +1,6 @@
 """Incremental scene checkpoints, with the unchanged final storyboard contract."""
 
-import re
+from dataclasses import asdict
 from pathlib import Path
 
 import yaml
@@ -12,6 +12,7 @@ from healthvideo.domain.storyboard import Scene, Storyboard
 from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.storage.revision_lock import revision_lock
+from healthvideo.workflows import incidents
 
 PART_FIELDS = {
     'script_sha256',
@@ -277,10 +278,10 @@ def prompt_context(root: Path) -> str:
             + ('\nLỗi ghép cần xử lý: ' + str(read_yaml(error_path)) if error_path.is_file() else ''))
 
 
-def _validation_error(root: Path) -> str | None:
-    from healthvideo.workflows.storyboard_design import storyboard_validation_error
+def _validation_error(root: Path) -> incidents.Incident | None:
+    from healthvideo.workflows.storyboard_design import storyboard_failure
 
-    return storyboard_validation_error(root.parents[1])
+    return storyboard_failure(root.parents[1])
 
 
 def assemble(artifact_root: Path) -> list[str]:
@@ -311,17 +312,24 @@ def _assemble(artifact_root: Path) -> list[str]:
         data = normalize_outro(data, script)
         Storyboard.model_validate(data)
         write_yaml_atomic(target, data)
-        error = _validation_error(root)
-        if error:
-            raise ValueError(error)
+        failure = _validation_error(root)
+        if failure:
+            raise incidents.ValidationIncidentError(failure)
     except (OSError, ValueError, TypeError, yaml.YAMLError) as exc:
         if original is None:
             target.unlink(missing_ok=True)
         else:
             target.write_bytes(original)
         error = str(exc)
-        affected = {scene_id for scene_id in details
-                    if re.search(r'(?<!\w)' + re.escape(scene_id) + r'(?!\w)', error)}
+        target = incidents.Target(file='storyboard/storyboard.yaml')
+        if isinstance(exc, incidents.IncidentError):
+            failure = exc.incident
+        else:
+            failure = incidents.Incident(root.name, 'storyboard_design', 'agent.validation.storyboard_parts',
+                                         target, '', 'deterministic_data', error)
+        affected = {failure.target.scene} if failure.target.scene in details else set()
+        for finding in (failure.details or {}).get('findings', ()):
+            affected.update(scene for scene in finding['scenes'] if scene in details)
         if isinstance(exc, ValidationError):
             for issue in exc.errors():
                 loc = issue['loc']
@@ -333,7 +341,8 @@ def _assemble(artifact_root: Path) -> list[str]:
             part.update(status='invalid', validation_error=error)
             write_yaml_atomic(path, part)
         # Unlocalized errors belong to metadata/shared inputs; never unlock all scenes.
-        write_yaml_atomic(root / 'storyboard/parts-validation.yaml', {'error': error})
+        write_yaml_atomic(root / 'storyboard/parts-validation.yaml',
+                          {'error': error, 'incident': asdict(failure)})
         return [error]
     (root / 'storyboard/parts-validation.yaml').unlink(missing_ok=True)
     return []

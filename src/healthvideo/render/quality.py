@@ -7,6 +7,7 @@ serialized back into the approved storyboard. Semantic/pixel review stays pendin
 from __future__ import annotations
 
 import itertools
+from dataclasses import dataclass
 from math import ceil
 
 from pydantic import Field
@@ -33,6 +34,7 @@ from healthvideo.domain.quality_standards import (
     ShotStatistics,
 )
 from healthvideo.domain.storyboard import CaptionWord, Scene, Storyboard
+from healthvideo.workflows import incidents
 
 
 class R5RuntimeStoryboard(Storyboard):
@@ -46,9 +48,24 @@ class R5RuntimeStoryboard(Storyboard):
     estimated: bool = Field(default=False, strict=True)
 
 
-def _issue(scene: Scene, shot: str, start: int, end: int, message: str) -> str:
-    return (f"Scene {scene.id} shot {shot} frame [{start},{end}): {message}; "
-            "owner=storyboard_director")
+@dataclass(frozen=True)
+class _Issue:
+    text: str
+    scenes: tuple[str, ...]
+    message: str
+    shot: str | None = None
+    global_scope: bool = False
+    rule: str = "r5.shot_resolution"
+
+    def data(self) -> dict:
+        return {'scenes': list(self.scenes), 'shot': self.shot,
+                'message': self.message, 'global': self.global_scope, 'rule': self.rule}
+
+
+def _issue(scene: Scene, shot: str, start: int, end: int, message: str, *,
+           rule: str = "r5.shot_resolution") -> _Issue:
+    text = f"Scene {scene.id} shot {shot} frame [{start},{end}): {message}; owner=storyboard_director"
+    return _Issue(text, (scene.id,), message, shot if shot != '*' else None, rule=rule)
 
 
 def _estimated_words(board: Storyboard) -> dict[str, tuple[CaptionWord, ...]]:
@@ -98,7 +115,7 @@ def _anchor(anchor: R5Anchor, scene: Scene, words: tuple[CaptionWord, ...]) -> i
     return selected[0].start_frame
 
 
-def _resolve(board: Storyboard) -> tuple[Storyboard, list[str]]:
+def _resolve(board: Storyboard) -> tuple[Storyboard, list[_Issue]]:
     estimated = getattr(board, "estimated", False)
     estimates = _estimated_words(board) if estimated else {}
     scenes, issues, ids = [], [], set()
@@ -155,7 +172,13 @@ def resolve_r5_shots(board: Storyboard) -> Storyboard:
         return board
     result, issues = _resolve(board)
     if issues:
-        raise ValueError("R5 shot resolution failed:\n" + "\n".join(issues))
+        first = issues[0]
+        raise incidents.validation_error(
+            'produce', 'r5.shot_resolution',
+            incidents.Target(file='storyboard/storyboard.yaml', scene=first.scenes[0], shot=first.shot),
+            "R5 shot resolution failed:\n" + "\n".join(issue.text for issue in issues),
+            details={'findings': [issue.data() for issue in issues]},
+        )
     return result
 
 
@@ -202,12 +225,14 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
         if scene.shots and scene.resolved_shots:
             try:
                 visual_rhythm_qa(scene)
-            except ValueError as error:
-                issues.append(str(error))
+            except incidents.ValidationIncidentError as error:
+                target = error.incident.target
+                issues.append(_Issue(str(error), (scene.id,), str(error), target.shot, rule=error.incident.code))
         for shot in scene.resolved_shots:
             start, end = scene.start_frame+shot.start_frame, scene.start_frame+shot.end_frame
             if not 0 <= start < end <= denominator:
-                issues.append(_issue(scene, shot.id, start, end, "shot outside composition"))
+                issues.append(_issue(scene, shot.id, start, end, "shot outside composition",
+                                     rule="r5.shot_outside_composition"))
                 continue
             shots.append(QualityShotInterval(scene_id=scene.id, shot_id=shot.id, kind=shot.kind,
                                              start_frame=start, end_frame=end))
@@ -222,25 +247,30 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                         scene, shot.id))
                 if window.kind not in {"label", "scale_bar"} and window.end_frame-window.start_frame > D1_MAX_TEXT_SECONDS*30:
                     issues.append(_issue(scene, shot.id, window.start_frame, window.end_frame,
-                                         f"D1 {window.kind} exceeds {D1_MAX_TEXT_SECONDS}s"))
+                                         f"D1 {window.kind} exceeds {D1_MAX_TEXT_SECONDS}s",
+                                         rule=f"r5.d1.window_duration.{window.kind}"))
             if shot.kind == "mechanism":
                 actions = causal_actions(shot)
                 if end-start > D2_LONG_SHOT_SECONDS*30 and (
                         not shot.long_shot_reason or len(actions) < D2_LONG_SHOT_MIN_STEPS):
                     issues.append(_issue(scene, shot.id, shot.start_frame, shot.end_frame,
-                        f"D2 long shot needs reason and >= {D2_LONG_SHOT_MIN_STEPS} causal steps"))
+                        f"D2 long shot needs reason and >= {D2_LONG_SHOT_MIN_STEPS} causal steps",
+                        rule="r5.d2.long_shot"))
                 for action in actions:
                     if not D2_ACTION_STEP_SECONDS[0]*30 <= action.end_frame-action.start_frame <= D2_ACTION_STEP_SECONDS[1]*30:
                         issues.append(_issue(scene, shot.id, action.start_frame, action.end_frame,
-                                             f"D2 action step must last {D2_ACTION_STEP_SECONDS} seconds"))
+                                             f"D2 action step must last {D2_ACTION_STEP_SECONDS} seconds",
+                                             rule="r5.d2.step_duration"))
                 for first, last in itertools.pairwise(actions):
                     if not D2_ACTION_STEP_SECONDS[0]*30 <= last.start_frame-first.start_frame <= D2_ACTION_STEP_SECONDS[1]*30:
                         issues.append(_issue(scene, shot.id, first.start_frame, last.start_frame,
-                                             f"D2 step onsets must be {D2_ACTION_STEP_SECONDS} seconds apart"))
+                                             f"D2 step onsets must be {D2_ACTION_STEP_SECONDS} seconds apart",
+                                             rule="r5.d2.step_onsets"))
                 changes = sorted({shot.start_frame, shot.end_frame, *(a.start_frame for a in actions)})
                 for first, last in itertools.pairwise(changes):
                     if last-first > D2_ACTION_STEP_SECONDS[1]*30:
-                        issues.append(_issue(scene, shot.id, first, last, "D2 causal action gap exceeds 6s"))
+                        issues.append(_issue(scene, shot.id, first, last, "D2 causal action gap exceeds 6s",
+                                             rule="r5.d2.causal_gap"))
     # A continuously visible card cannot reset its clock by splitting its data
     # into several overlapping/touching windows or adjacent shots/scenes.
     for intervals in appearances.values():
@@ -252,7 +282,8 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                 last = max(last, end)
             if last-first > D1_MAX_TEXT_SECONDS*30:
                 issues.append(_issue(owner, shot_id, first-owner.start_frame, last-owner.start_frame,
-                                     f"D1 continuous text exceeds {D1_MAX_TEXT_SECONDS}s"))
+                                     f"D1 continuous text exceeds {D1_MAX_TEXT_SECONDS}s",
+                                     rule="r5.d1.continuous_text"))
     union: list[FrameInterval] = []
     for interval in sorted((s for s in sources if s.kind not in {"label", "scale_bar"}),
                            key=lambda s: (s.start_frame, s.end_frame)):
@@ -264,24 +295,44 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
     return QualityReport(estimated=getattr(board, "estimated", False), denominator_frames=denominator,
         numerator_frames=sum(i.end_frame-i.start_frame for i in union),
         shot_intervals=tuple(shots), source_intervals=tuple(sources), text_union_intervals=tuple(union),
-        story=_statistics(groups["story"]), mechanism=_statistics(groups["mechanism"]), issues=tuple(issues))
+        story=_statistics(groups["story"]), mechanism=_statistics(groups["mechanism"]), issues=tuple(issue.text for issue in issues),
+        runtime_findings=tuple(issue.data() for issue in issues))
 
 
 def validate_r5_quality(report: QualityReport, *, estimated: bool) -> None:
     """Raise one actionable packet; manual review remains a separate pending check."""
     issues = list(report.issues)
+    findings = list(report.runtime_findings) if issues else []
     if report.estimated != estimated:
         issues.append("Scene * shot * frame [0,0): estimated provenance mismatch; owner=repair_engineer")
     location = ", ".join(f"{s.scene_id}/{s.shot_id}" for s in report.shot_intervals)
     prefix = f"Scene/shot {location} frame [0,{report.denominator_frames}): "
     if report.numerator_frames*100 > report.denominator_frames*D1_MAX_TEXT_PERCENT:
-        issues.append(prefix + f"D1 text {report.numerator_frames}/{report.denominator_frames} exceeds "
-                      f"{D1_MAX_TEXT_PERCENT}%; owner=storyboard_director")
+        message = (f"D1 text {report.numerator_frames}/{report.denominator_frames} exceeds "
+                   f"{D1_MAX_TEXT_PERCENT}%")
+        issues.append(prefix + message + "; owner=storyboard_director")
+        findings.append(_Issue(issues[-1], tuple(dict.fromkeys(s.scene_id for s in report.shot_intervals)),
+                               message, rule="r5.d1.text_fraction").data())
     for kind, bounds in (("story", D2_STORY_MEDIAN_SECONDS), ("mechanism", D2_MECHANISM_MEDIAN_SECONDS)):
         stats = getattr(report, kind)
         if stats.count and not bounds[0] <= stats.median_seconds <= bounds[1]:
-            issues.append(prefix + f"D2 {kind} median {stats.median_seconds}s outside {bounds}; owner=storyboard_director")
+            message = f"D2 {kind} median {stats.median_seconds}s outside {bounds}"
+            issues.append(prefix + message + "; owner=storyboard_director")
+            findings.append(_Issue(issues[-1], (), message, global_scope=True, rule=f"r5.d2.{kind}.median").data())
         if kind == "story" and stats.count and stats.p90_seconds > D2_STORY_P90_MAX_SECONDS:
-            issues.append(prefix + f"D2 story P90 exceeds {D2_STORY_P90_MAX_SECONDS}s; owner=storyboard_director")
+            message = f"D2 story P90 exceeds {D2_STORY_P90_MAX_SECONDS}s"
+            issues.append(prefix + message + "; owner=storyboard_director")
+            findings.append(_Issue(issues[-1], (), message, global_scope=True, rule="r5.d2.story.p90").data())
     if issues:
-        raise ValueError("R5 quality failed (estimated=" + str(estimated) + "):\n" + "\n".join(issues))
+        scenes = {scene for finding in findings for scene in finding['scenes']}
+        shots = {finding['shot'] for finding in findings if finding['shot']}
+        scene = next(iter(scenes)) if len(scenes) == 1 else None
+        shot = next(iter(shots)) if scene and len(shots) == 1 else None
+        actionable = report.estimated == estimated and len(findings) == len(issues)
+        raise incidents.validation_error(
+            'storyboard_design' if estimated else 'produce',
+            'r5.presentation' if actionable else 'r5.quality',
+            incidents.Target(file='storyboard/storyboard.yaml', scene=scene, shot=shot),
+            "R5 quality failed (estimated=" + str(estimated) + "):\n" + "\n".join(issues),
+            details={'findings': findings} if actionable and not estimated else None,
+        )

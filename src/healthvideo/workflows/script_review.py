@@ -14,7 +14,12 @@ from healthvideo.storage.files import (
     write_yaml_atomic,
 )
 from healthvideo.storage.project_layout import resolve_project_layout
-from healthvideo.workflows import doctor_questions, review_budget, scoped_review
+from healthvideo.workflows import (
+    doctor_questions,
+    incidents,
+    review_budget,
+    scoped_review,
+)
 from healthvideo.workflows.adopt_r5 import r5_active
 from healthvideo.workflows.decision_card import (
     MAX_DECISIONS,
@@ -372,8 +377,10 @@ def next_script_action(
             stuck = 'còn quá 5 điểm khó cần bác sĩ quyết định'
         start = max(int(log.get('submitted', 0)), int(log.get('guidance_start', 0)))
         total = len(log['rounds']) - start
-        raise ValueError(f'{CYCLE_LIMIT_REASON} ({total} vòng); tiêu chí kẹt: {stuck}. '
-                         'Bác sĩ gửi hướng dẫn cho Biên kịch qua chat để mở chu kỳ mới.')
+        raise incidents.validation_error("script_review", "script_review.editorial_stop",
+                    incidents.Target(file=LOG),
+                    f'{CYCLE_LIMIT_REASON} ({total} vòng); tiêu chí kẹt: {stuck}. '
+                         'Bác sĩ gửi hướng dẫn cho Biên kịch qua chat để mở chu kỳ mới.', klass='doctor_decision')
     if not rounds:
         # Resubmitting a byte-identical script (e.g. after a storyboard-only reopen) keeps its
         # passed review; a new critic round would only burn the revision budget. A pending

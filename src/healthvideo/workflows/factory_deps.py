@@ -19,6 +19,7 @@ from healthvideo.process import (
     prepare_subprocess_argv,
     resolve_pnpm_argv,
     run_with_deadline,
+    timeout_diagnostic,
 )
 from healthvideo.storage.files import read_yaml
 from healthvideo.storage.project_layout import resolve_project_layout
@@ -35,6 +36,7 @@ from healthvideo.workflows.create_project_v2 import create_project_v2
 from healthvideo.workflows.draft import submit_medical_review
 from healthvideo.workflows.expert import expert_brief_ready
 from healthvideo.workflows.gate_review import check_revision_posts
+from healthvideo.workflows.incidents import Incident, IncidentError, Target
 from healthvideo.workflows.produce import produce_project, submit_video
 from healthvideo.workflows.runner import RunDeps
 from healthvideo.workflows.shorts_plan import shorts_plan_ready
@@ -47,6 +49,15 @@ DEFAULT_TTS_PYTHON = REPO_ROOT / "cache" / "tts-venv" / "Scripts" / "python.exe"
 VIENEU_WRAPPER = REPO_ROOT / "tools" / "tts" / "vieneu_synth.py"
 _EXCLUDED_TOP_DIRS = frozenset({"projects", "topics", "cache", ".claude"})
 RENDER_TIMEOUT = 2 * 60 * 60  # A full 25-minute video can render slower than real time.
+
+
+class _RenderTimeout(IncidentError, subprocess.TimeoutExpired):
+    def __init__(self, error: subprocess.TimeoutExpired, evidence: Path):
+        subprocess.TimeoutExpired.__init__(self, error.cmd, error.timeout, error.output, error.stderr)
+        self.incident = Incident(
+            "", "produce", "remotion.timeout", Target(file="renders"), "", "transient",
+            timeout_diagnostic(error), (str(evidence),),
+        )
 
 
 def _build_vieneu_tts(*, python: Path, voice: str, precision: str) -> NormalizedTTS:
@@ -95,6 +106,10 @@ def _run_render_argv(argv: list[str]) -> int:
             code = run_with_deadline(resolved, timeout=RENDER_TIMEOUT, runner=subprocess.run,
                                      check=False, shell=False,
                                      stdout=stream, stderr=subprocess.STDOUT).returncode
+        except subprocess.TimeoutExpired as error:
+            stream.write('\nTimeoutExpired: render interrupted or failed\n')
+            stream.flush()
+            raise _RenderTimeout(error, log) from error
         except BaseException as error:
             stream.write(f'\n{type(error).__name__}: render interrupted or failed\n')
             stream.flush()

@@ -124,13 +124,15 @@ def render_r5_long_form(
             staged = part.with_name(f".{part.stem}.partial.mp4")
             try:
                 before_logs = snapshot_render_logs()
-                if runner(build_render_argv(render_input_path, staged, public_dir,
-                        frames=(span.start_frame, span.end_frame - 1), muted=True)) != 0 or not staged.is_file():
+                exit_code = runner(build_render_argv(render_input_path, staged, public_dir,
+                                   frames=(span.start_frame, span.end_frame - 1), muted=True))
+                if exit_code != 0 or not staged.is_file():
                     raise_for_render_failure(
                         before_logs=before_logs,
                         station="produce",
                         chapter_id=span.chapter_id,
                         default_error=f"R5 chapter {span.chapter_id} render failed",
+                        returncode=exit_code,
                     )
                 staged.replace(part)
                 write_yaml_atomic(receipt, {"key": key, "sha256": sha256_file(part)})
@@ -444,16 +446,15 @@ def render_clips(
             raise IncidentError(replace(first, target=target))
         output = staging_dir / "clips" / f"{clip_id}.mp4"
         before_logs = snapshot_render_logs()
-        if (
-            runner(build_render_argv(input_path, output, staging_dir)) != 0
-            or not output.is_file()
-        ):
+        exit_code = runner(build_render_argv(input_path, output, staging_dir))
+        if exit_code != 0 or not output.is_file():
             raise_for_render_failure(
                 before_logs=before_logs,
                 revision=revision,
                 station="produce",
                 clip_id=clip_id,
                 default_error=f"Clip {clip_id} render failed",
+                returncode=exit_code,
             )
         outputs[clip_id] = f"clips/{clip_id}.mp4"
     return outputs

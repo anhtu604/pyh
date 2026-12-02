@@ -124,7 +124,9 @@ def check_storyboard(project: Path, files: dict[str, Path], *, plan: dict | None
     if not plan:
         return
     if plan['still_open_rounds'] >= 2:
-        raise ValueError('Storyboard cần hướng dẫn: cùng issue kẹt hai vòng; chờ bác sĩ hướng dẫn.')
+        raise incidents.validation_error("storyboard_design", "visual_review.editorial_stop",
+                    incidents.Target(file=PLAN),
+                    'Storyboard cần hướng dẫn: cùng issue kẹt hai vòng; chờ bác sĩ hướng dẫn.', klass='doctor_decision')
     for relative, before in plan['snapshot'].items():
         file = files.get(relative)
         if file is None:
@@ -473,7 +475,9 @@ def context(project: Path, note: str) -> str:
     plan = prepare(project, note)
     if not any(plan['scope'].values()):
         request_legacy_location_clarification(project, note)
-        raise ValueError('Góp ý y khoa chưa có vị trí: cần bác sĩ chỉ rõ ID dòng/cảnh cần sửa.')
+        raise incidents.validation_error("revise_medical", "medical_revision.missing_location",
+                    incidents.Target(file='script/script.yaml'),
+                    'Góp ý y khoa chưa có vị trí: cần bác sĩ chỉ rõ ID dòng/cảnh cần sửa.', klass='doctor_decision')
     fragments = {}
     for relative, identities in plan['scope'].items():
         if identities:

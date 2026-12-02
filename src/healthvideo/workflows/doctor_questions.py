@@ -85,8 +85,8 @@ def open_question(root: Path, slug: str) -> dict[str, Any] | None:
     return data
 
 
-def _normalize_context(items: Sequence[Mapping[str, Any]] | None) -> list[dict[str, str]]:
-    normalized: list[dict[str, str]] = []
+def _normalize_context(items: Sequence[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
+    normalized: list[dict[str, Any]] = []
     for item in items or ():
         if not isinstance(item, Mapping):
             continue
@@ -95,7 +95,12 @@ def _normalize_context(items: Sequence[Mapping[str, Any]] | None) -> list[dict[s
         summary = ' '.join(str(item.get('summary') or item.get('description') or '').split()).strip()
         if len(summary) > MAX_SUMMARY_CHARS:
             summary = summary[: MAX_SUMMARY_CHARS - 1].rstrip() + '…'
-        normalized.append({'code': code, 'location': location, 'summary': summary})
+        entry = {'code': code, 'location': location, 'summary': summary}
+        if item.get('kind') == 'open_review_issue':
+            entry['kind'] = 'open_review_issue'
+        if type(item.get('used')) is int and type(item.get('limit')) is int:
+            entry.update(used=item['used'], limit=item['limit'])
+        normalized.append(entry)
     return normalized
 
 

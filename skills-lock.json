@@ -181,7 +181,7 @@
       "source": "local",
       "sourceType": "local",
       "skillPath": ".agents/skills/pyh-coordinator-senior/SKILL.md",
-      "computedHash": "9368d701389522cdc12f8263b3991f0edd4f85ca6bd1c7c149bd58adca81fbe1"
+      "computedHash": "72743e5d5cad63cded4118889197cbec933c3348d7cb76e2b3b178beeff900ef"
     },
     "pyh-copywriter": {
       "source": "local",
@@ -217,7 +217,7 @@
       "source": "local",
       "sourceType": "local",
       "skillPath": ".agents/skills/pyh-product-critic/SKILL.md",
-      "computedHash": "cc193a9f143aca1508b2e9b3c4c0d4eb2e3ae203708a154bba743fbe3c858e0d"
+      "computedHash": "befe718ac2e2b1a3c74598f2eeef219f68470191dbb1cf8b2432518538129497"
     },
     "pyh-scout": {
       "source": "local",

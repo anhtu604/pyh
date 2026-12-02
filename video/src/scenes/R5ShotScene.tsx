@@ -66,8 +66,12 @@ export type R5ShotRenderContext = {
 
 export type R5ShotRenderer = (ctx: R5ShotRenderContext) => React.ReactElement;
 
-const failShot = (sceneId: string, shotId: string, reason: string): never => {
-  throw new Error(`R5ShotScene (${sceneId}/${shotId}): ${reason}`);
+const failShot = (
+  sceneId: string, shotId: string | null, reason: string, code = 'component.R5ShotScene',
+): never => {
+  const location = shotId === null ? sceneId : `${sceneId}/${shotId}`;
+  const packet = JSON.stringify({code, scene: sceneId, shot: shotId, message: reason});
+  throw new Error(`R5ShotScene (${location}): ${reason}\nPYH_INCIDENT ${packet}`);
 };
 
 const assertShotValid = (
@@ -86,7 +90,7 @@ const assertShotValid = (
     stageActions,
   });
   if (issues.length > 0) {
-    failShot(scene.id, shot.id, issues[0].message);
+    failShot(scene.id, shot.id, issues[0].message, issues[0].code);
   }
 };
 
@@ -97,7 +101,7 @@ const resolveShotAssets = (
 ): R5RevisionAsset[] => {
   const {assets, issues} = resolveAndCheckShotAssets(sceneId, shot, provided);
   if (issues.length > 0) {
-    return failShot(sceneId, shot.id, issues[0].message);
+    return failShot(sceneId, shot.id, issues[0].message, issues[0].code);
   }
   return assets;
 };
@@ -368,7 +372,7 @@ const renderStoryShot: R5ShotRenderer = ({scene, shot, allShots, layout, assets,
       !(issue.code === 'component.StoryShot.missing_asset_or_mascot' && sceneVisual !== null),
   );
   if (issues.length > 0) {
-    failShot(scene.id, shot.id, issues[0].message);
+    failShot(scene.id, shot.id, issues[0].message, issues[0].code);
   }
   const mascotAsset = (scene.visual_assets ?? []).find(
     (a) => a.role === 'mascot' && isValidRelativeAssetPath(a.path),
@@ -440,7 +444,7 @@ export const resolveActiveR5Shot = (
 
   const rawShots = scene.resolved_shots;
   if (!rawShots || rawShots.length === 0) {
-    throw new Error(`R5ShotScene (${scene.id}): missing resolved_shots`);
+    return failShot(scene.id, null, 'missing resolved_shots', 'component.R5ShotScene.missing_shots');
   }
   const shots: ResolvedR5Shot[] = rawShots.map(normalizeResolvedShot);
 

@@ -19,6 +19,7 @@ missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer
 
 ## Duyệt lại từng phần (ưu tiên hơn việc đọc toàn bộ bên dưới)
 - Vòng đầu kiểm toàn bộ, mỗi issue có `issue_id` ổn định, `at` thật, `criterion` và `kind`.
+- Khi một lỗi trải trên nhiều cảnh liền nhau, ghi cả dải trong `at` như `S03–S05`. Nếu các cảnh rời nhau, ghi mỗi vị trí thành một issue. Phạm vi sửa lấy từ `at` và `edits`.
   Lỗi sửa được phải có `edits` gồm path tương đối repo, start_line/end_line chính xác.
 - Vòng sau chỉ nhận issue mở + diff nguồn; lấy contact sheet hiện hành, kiểm cảnh
   có issue và ngữ cảnh kề, xem tổng thể ngắn. Không suy diễn hình từ source diff.

@@ -42,6 +42,7 @@ class StoryboardPreflightReport:
     verified_asset_ids: tuple[str, ...]
     declared_asset_paths: tuple[str, ...] = ()
     r5_active: bool = False
+    missing_paths: tuple[str, ...] = ()
 
     def summary(self) -> str:
         target = str(self.stage_target) if self.stage_target is not None else ''
@@ -53,10 +54,11 @@ class StoryboardPreflightReport:
         )
 
 
-def _validate_script(root: Path, errors: list[str]) -> None:
+def _validate_script(root: Path, errors: list[str], missing: list[str]) -> None:
     script_path = root / 'script/script.yaml'
     if not script_path.is_file():
         errors.append('Thiếu đầu vào script/script.yaml trong revision hiện hành.')
+        missing.append('script/script.yaml')
         return
     try:
         script = Script.model_validate(read_yaml(script_path))
@@ -142,6 +144,7 @@ def preflight_report(
     project_dir: Path,
     *,
     repo_root: Path | None = None,
+    allow_missing_storyboard: bool = False,
 ) -> StoryboardPreflightReport:
     """Run input preflight checks and return stage target + verified R5 asset IDs."""
     resolved_repo = repo_root if repo_root is not None else (
@@ -158,6 +161,7 @@ def preflight_report(
             verified_asset_ids=(),
         )
     errors: list[str] = []
+    missing: list[str] = []
     stage_target: Path | None = None
     catalog: Path | None = None
     catalog_present = False
@@ -174,8 +178,10 @@ def preflight_report(
         if step == 'draft':
             if not (root / expert.EXPERT_BRIEF).is_file():
                 errors.append(f'Thiếu đầu vào {expert.EXPERT_BRIEF} trong revision hiện hành.')
+                missing.append(expert.EXPERT_BRIEF)
             if not (root / 'evidence/ledger.yaml').is_file():
                 errors.append('Thiếu đầu vào evidence/ledger.yaml trong revision hiện hành.')
+                missing.append('evidence/ledger.yaml')
             return StoryboardPreflightReport(
                 errors=tuple(errors),
                 stage_target=stage_target,
@@ -185,9 +191,10 @@ def preflight_report(
                 library_asset_ids=(),
                 verified_asset_ids=(),
                 r5_active=is_r5,
+                missing_paths=tuple(missing),
             )
         if step == 'script_review':
-            _validate_script(root, errors)
+            _validate_script(root, errors, missing)
             return StoryboardPreflightReport(
                 errors=tuple(errors),
                 stage_target=stage_target,
@@ -197,15 +204,19 @@ def preflight_report(
                 library_asset_ids=(),
                 verified_asset_ids=(),
                 r5_active=is_r5,
+                missing_paths=tuple(missing),
             )
         declared = _declared_shot_asset_paths(root) if is_r5 else []
         declared_paths = tuple(dict.fromkeys(path for _, _, path in declared))
         if step in {'voice_prep', 'shorts_plan'}:
             if not (root / 'script/script.yaml').is_file():
                 errors.append('Thiếu đầu vào script/script.yaml trong revision hiện hành.')
-            if not (root / 'storyboard/storyboard.yaml').is_file():
+                missing.append('script/script.yaml')
+            if not (root / 'storyboard/storyboard.yaml').is_file() and not allow_missing_storyboard:
                 errors.append('Thiếu đầu vào storyboard/storyboard.yaml trong revision hiện hành.')
+                missing.append('storyboard/storyboard.yaml')
             if is_r5 and declared and not catalog_present:
+                missing.append('assets/r5/catalog.yaml')
                 refs = ', '.join(f'{s}/{sh}:{p}' for s, sh, p in declared[:5])
                 errors.append(
                     f'Thiếu assets/r5/catalog.yaml (đích dàn: {stage_target}) cho shot đã khai asset_paths: {refs}.'
@@ -220,8 +231,9 @@ def preflight_report(
                 verified_asset_ids=(),
                 declared_asset_paths=declared_paths,
                 r5_active=is_r5,
+                missing_paths=tuple(missing),
             )
-        _validate_script(root, errors)
+        _validate_script(root, errors, missing)
         if not is_r5:
             return StoryboardPreflightReport(
                 errors=tuple(errors),
@@ -233,11 +245,13 @@ def preflight_report(
                 verified_asset_ids=(),
                 declared_asset_paths=declared_paths,
                 r5_active=False,
+                missing_paths=tuple(missing),
             )
         library_ids = _verified_library_asset_ids(resolved_repo)
         if not catalog_present:
             # Absent R5 catalog is valid when no shot declares asset_paths; skip reading catalog.
             if declared:
+                missing.append('assets/r5/catalog.yaml')
                 refs = ', '.join(f'{s}/{sh}:{p}' for s, sh, p in declared[:5])
                 errors.append(
                     f'Thiếu assets/r5/catalog.yaml (đích dàn: {stage_target}) cho shot đã khai asset_paths: {refs}.'
@@ -252,6 +266,7 @@ def preflight_report(
                 verified_asset_ids=library_ids,
                 declared_asset_paths=declared_paths,
                 r5_active=True,
+                missing_paths=tuple(missing),
             )
         # Give field errors an asset identity even when strict catalog loading fails.
         raw = read_yaml(catalog)
@@ -291,6 +306,7 @@ def preflight_report(
         verified_asset_ids=verified,
         declared_asset_paths=declared_paths,
         r5_active=is_r5,
+        missing_paths=tuple(missing),
     )
 
 
@@ -303,5 +319,5 @@ def preflight_storyboard_assets(
     return preflight_report('storyboard_design', project_dir, repo_root=repo_root)
 
 
-def preflight(step: str, project_dir: Path) -> list[str]:
-    return list(preflight_report(step, project_dir).errors)
+def preflight(step: str, project_dir: Path, *, allow_missing_storyboard: bool = False) -> list[str]:
+    return list(preflight_report(step, project_dir, allow_missing_storyboard=allow_missing_storyboard).errors)

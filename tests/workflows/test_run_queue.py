@@ -20,6 +20,7 @@ from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.domain.queue import QueueEntry
 from healthvideo.storage.files import read_yaml
 from healthvideo.storage.queue import add_to_queue
+from healthvideo.workflows import incidents
 from healthvideo.workflows.runner import (
     HARD_RULES,
     RunDeps,
@@ -154,7 +155,10 @@ def test_retry_nested_production_resumes_renderer_before_review_or_gate(tmp_path
         marker = tmp_path / 'topics/logs' / entry.slug / '.production-running'
         assert marker.exists()
         if calls.count('produce') == 1:
-            raise RuntimeError('render timeout')
+            raise incidents.RuntimeIncidentError(incidents.Incident(
+                '', 'produce', 'remotion.timeout', incidents.Target(file='renders'),
+                '', 'transient', 'render timeout',
+            ))
         state['value'] = WorkflowState.AWAITING_VIDEO_REVIEW
 
     deps = RunDeps(create_project=lambda *_: project, read_state=lambda _: state['value'],
@@ -1259,7 +1263,10 @@ def test_produce_validation_failure_waits_for_changed_inputs(tmp_path):
 
     def produce(_):
         calls.append('produce')
-        raise ValueError('visual budget failed: chart_crop')
+        raise incidents.validation_error(
+            'produce', 'visual_budget.out_of_range', incidents.Target(file='assets/illustration.png'),
+            'visual budget failed: chart_crop',
+        )
 
     deps = RunDeps(
         create_project=lambda *_: project,
@@ -1330,7 +1337,10 @@ def test_transient_produce_failure_bounds_retries_with_backoff_and_clears_on_suc
     def produce(_):
         calls.append(clock['now'])
         if state['should_fail']:
-            raise OSError('temporary network failure')
+            raise incidents.RuntimeIncidentError(incidents.Incident(
+                '', 'produce', 'tts.vibi.connection', incidents.Target(file='profiles/voice.yaml'),
+                '', 'transient', 'temporary network failure',
+            ))
         state['value'] = WorkflowState.AWAITING_VIDEO_REVIEW
 
     deps = RunDeps(

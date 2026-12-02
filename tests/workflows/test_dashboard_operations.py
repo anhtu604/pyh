@@ -355,7 +355,7 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
     from http.client import HTTPConnection
 
     from healthvideo.domain.project_v2 import WorkflowState
-    from healthvideo.workflows import production_retry
+    from healthvideo.workflows import incidents, production_retry
 
     root, project_dir = project
     clock = {'now': datetime(2026, 10, 25, 10, 0, 0, tzinfo=UTC)}
@@ -388,7 +388,9 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
             root,
             project_dir,
             WorkflowState.MEDICALLY_APPROVED,
-            ValueError('visual budget failed: chart_crop'),
+            incidents.validation_error('produce', 'visual_budget.out_of_range',
+                                       incidents.Target(file='storyboard/storyboard.yaml'),
+                                       'visual budget failed: chart_crop'),
         )
         assert retry_file.is_file()
         status, err = call('POST', f'/api/project/{project_dir.name}/retry', {'expected_revision': '001'})
@@ -418,7 +420,10 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
             root,
             project_dir,
             WorkflowState.MEDICALLY_APPROVED,
-            RuntimeError('temporary provider timeout'),
+            incidents.RuntimeIncidentError(incidents.Incident(
+                '001', 'produce', 'tts.vibi.timeout', incidents.Target(file='profiles/voice.yaml'),
+                '', 'transient', 'temporary provider timeout',
+            )),
         )
         assert retry_file.is_file()
         clock['now'] += timedelta(seconds=30)

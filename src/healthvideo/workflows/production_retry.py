@@ -14,7 +14,7 @@ from typing import Any, Literal
 import yaml
 
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.failures import classify_failure, is_file_contention
+from healthvideo.failures import MAX_FILE_LOCK_FAILURES
 from healthvideo.storage.files import (
     canonical_json_hash,
     read_yaml,
@@ -35,24 +35,6 @@ _SECRET_ENV_KEYS = (
     "YOUTUBE_API_KEY",
     "NCBI_API_KEY",
 )
-_TRANSIENT_ERROR_PATTERNS = (
-    "os error 1455",
-    "paging file is too small",
-    "cannot allocate memory",
-    "vibi connection failed",
-    "3221225477",
-    "3221226505",
-    "memory allocation",
-    "connection reset",
-    "connection refused",
-    "connection timed out",
-    "timed out",
-    "temporarily unavailable",
-    "service unavailable",
-    "http 502",
-    "http 503",
-    "http 504",
-)
 _WINDOWS_TRANSIENT_UNLINK_ERRORS = frozenset({5, 32, 33})
 _CODE_HASH_CACHE: dict[tuple[str, int, int], str] = {}
 _STATIC_CODE_FILES_CACHE: dict[tuple[str, bool], list[tuple[str, Path]]] = {}
@@ -72,6 +54,11 @@ _SKIP_CODE_WALK_DIRS = frozenset({
 
 def _is_transient_production_error(error: Exception) -> bool:
     return incidents.classify_exception(error, revision="", station="produce").klass == "transient"
+
+
+def _retryable_os_error(error: OSError) -> bool:
+    return (getattr(error, "winerror", None) in _WINDOWS_TRANSIENT_UNLINK_ERRORS
+            or isinstance(error, (BlockingIOError, ConnectionError, TimeoutError)))
 
 
 def _unlink_with_retry(path: Path) -> None:
@@ -258,7 +245,7 @@ def _read_retry_yaml(path: Path) -> dict[str, Any]:
         try:
             return read_yaml(path)
         except OSError as error:
-            if classify_failure(error) != 'transient' or attempt == 4:
+            if not _retryable_os_error(error) or attempt == 4:
                 raise
     raise AssertionError('unreachable')
 
@@ -272,7 +259,7 @@ def _read_retry_record(path: Path) -> dict[str, Any]:
         reason = data.get("reason")
         retry_after = data.get("retry_after")
     except OSError as error:
-        if classify_failure(error) == "transient":
+        if _retryable_os_error(error):
             raise
         raise ValueError(f"Invalid production retry record in {path}") from error
     except (ValueError, TypeError, AttributeError, yaml.YAMLError) as error:
@@ -352,13 +339,9 @@ def _revision(project_dir: Path) -> str:
 
 
 def legacy_render_target(detail: str) -> incidents.Target | None:
-    if not any(marker in detail for marker in ("R5 quality failed", "R5 storyboard contract failed")):
-        return None
-    if re.search(r"\bD2 (?:story|mechanism) (?:median|P90)\b", detail):
-        return incidents.Target(file="storyboard/storyboard.yaml")
-    scenes = set(re.findall(r"\b(?:Scene\s+|Scene/shot\s+)(S\d+|HOOK|OUTRO)\b", detail))
-    scene = next(iter(scenes)) if len(scenes) == 1 else None
-    return incidents.Target(file="storyboard/storyboard.yaml", scene=scene)
+    """Compatibility for the offline replay tool reading unstructured historical logs."""
+    legacy = incidents.legacy_incident(detail)
+    return legacy.target if legacy.code == "r5.presentation" and legacy.target.file else None
 
 
 def _target_hash(project_dir: Path, incident: incidents.Incident) -> str:
@@ -459,13 +442,7 @@ def record_failure(
     """Persist validation hold or bounded transient retry metadata atomically."""
     path = _retry_path(root, project_dir.name)
     existing = _read_retry_record(path) if path.exists() else None
-    incident = incidents.classify_exception(error, revision=_revision(project_dir), station="produce")
-    if incident.code.startswith("legacy:"):
-        detail = incident.message or _sanitize_reason(error)
-        if "Whisper TTS QA blocked before render" in detail:
-            incident = replace(incident, klass="doctor_decision", code="tts_qa")
-        elif target := legacy_render_target(detail):
-            incident = replace(incident, klass="deterministic_data", target=target)
+    incident = incidents.exception_incident(error, revision=_revision(project_dir), station="produce")
     observed = _target_hash(project_dir, incident)
     if not incident.input_hash:
         incident = replace(incident, input_hash=observed)
@@ -484,7 +461,8 @@ def record_failure(
     now = _now()
     incidents._record_attempt_at(root, project_dir.name, incident, "failed", now)
     decision = incidents._decide(root, project_dir.name, incident, now=now)
-    if decision.action == "ticket":
+    # The repair worker owns unexpected failures once the runner has published the hold.
+    if decision.action == "ticket" and not incident.code.startswith("unclassified."):
         incidents.open_ticket(root, project_dir.name, incident, cause=incident.message or incident.code)
     write_yaml_atomic(
         path,
@@ -618,9 +596,11 @@ def _agent_records(path: Path) -> dict[str, dict[str, Any]]:
             if (record["kind"] == "transient" and record["attempts"] < MAX_TRANSIENT_ATTEMPTS
                     and deadline is None):
                 raise ValueError("missing agent retry deadline")
+            if "incident" in record:
+                incidents.incident_from_data(record["incident"])
         return steps
     except OSError as exc:
-        if classify_failure(exc) == "transient":
+        if _retryable_os_error(exc):
             raise
         raise ValueError(f"Invalid retry record in {path}") from exc
     except (ValueError, TypeError, KeyError, yaml.YAMLError) as exc:
@@ -642,26 +622,34 @@ def agent_retry_status(root: Path, project_dir: Path, step: str, fingerprint: st
 
 def record_agent_failure(root: Path, project_dir: Path, step: str, fingerprint: str,
                          kind: str | None, error: Exception, *,
-                         observed_fingerprint: str | None = None) -> None:
+                         observed_fingerprint: str | None = None,
+                         failure: incidents.Incident | None = None) -> None:
     path = _agent_path(root, project_dir.name)
     records = _agent_records(path)
     previous = records.get(step)
     attempts = (previous["attempts"] if previous and previous["fingerprint"] == fingerprint else 0) + 1
     reason = _sanitize_reason(error)
+    from healthvideo.workflows.external_revision import external_revision_id
+
+    revision = external_revision_id(project_dir)
+    failure = failure or incidents.exception_incident(
+        error, revision=revision or _revision(project_dir), station=step, input_hash=fingerprint,
+    )
+    previous_key = (incidents.incident_from_data(previous["incident"]).key()
+                    if previous and "incident" in previous else None)
     consecutive = (previous.get("consecutive_failures", 1)
                    if previous and previous["fingerprint"] == fingerprint
-                   and previous["reason"] == reason else 0) + 1
+                   and previous_key == failure.key() else 0) + 1
     kind = kind if kind in _AGENT_FAILURE_KINDS else "agent_error"
-    if is_file_contention(error):
-        kind = classify_failure(error, consecutive_failures=consecutive)
+    if failure.code == "agent.file_contention" and consecutive >= MAX_FILE_LOCK_FAILURES:
+        kind = "configuration"
+        failure = replace(failure, klass="code_defect")
     deadline = None
     if kind == "transient" and attempts < MAX_TRANSIENT_ATTEMPTS:
         deadline = (_now() + timedelta(seconds=TRANSIENT_BACKOFF_SECONDS[attempts])).isoformat()
     records[step] = {"fingerprint": observed_fingerprint or fingerprint, "kind": kind, "attempts": attempts,
-                     "reason": reason, "retry_after": deadline, "consecutive_failures": consecutive}
-    from healthvideo.workflows.external_revision import external_revision_id
-
-    revision = external_revision_id(project_dir)
+                     "reason": reason, "retry_after": deadline, "consecutive_failures": consecutive,
+                     "incident": asdict(failure)}
     if revision is not None:
         records[step]['revision'] = revision
     write_yaml_atomic(path, {"version": 1, "steps": records})
@@ -694,7 +682,7 @@ def model_resume_step(root: Path, project_dir: Path, brief_context: str) -> str 
                 or not isinstance(fingerprint, str) or not fingerprint):
             raise ValueError("invalid model resumption")
     except OSError as exc:
-        if classify_failure(exc) == "transient":
+        if _retryable_os_error(exc):
             raise
         raise ValueError(f"Invalid retry record in {path}") from exc
     except (ValueError, TypeError, KeyError, yaml.YAMLError) as exc:

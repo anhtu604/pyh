@@ -203,6 +203,7 @@ def test_assemble_uses_real_validator(storyboard_job):
 
 
 def test_validator_invalidates_only_named_scene_and_rolls_back(storyboard_job, monkeypatch):
+    from healthvideo.workflows import incidents
     from healthvideo.workflows import storyboard_parts as parts
 
     _, root, _, _ = storyboard_job
@@ -211,7 +212,10 @@ def test_validator_invalidates_only_named_scene_and_rolls_back(storyboard_job, m
     for scene in scenes:
         write_yaml_atomic(root / f"storyboard/parts/{scene['id']}.yaml", scene)
     locked = (root / 'storyboard/parts/S01.yaml').read_bytes()
-    monkeypatch.setattr(parts, '_validation_error', lambda _: 'Scene S02: synthetic failure')
+    failure = incidents.Incident(root.name, 'storyboard_design', 'r5.presentation',
+                                 incidents.Target(scene='S02'), '', 'deterministic_data',
+                                 'Scene S02: synthetic failure')
+    monkeypatch.setattr(parts, '_validation_error', lambda _: failure)
     assert parts.assemble(root) == ['Scene S02: synthetic failure']
     assert parts.part_status(root) == {'S01': 'ok', 'S02': 'invalid', 'S03': 'ok'}
     assert (root / 'storyboard/storyboard.yaml').read_bytes() == before

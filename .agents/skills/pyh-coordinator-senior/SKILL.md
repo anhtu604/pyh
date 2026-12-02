@@ -41,6 +41,7 @@ missing_data_to: medical_expert/writer cho nội dung; storyboard_director/voice
 
 ## Đầu ra
 - `chat_deep` dùng `CoordinatorReply` theo prompt; `repair_diagnose` / `repair_accept` dùng đúng schema JSON được truyền (`Diagnosis` / `Acceptance`), không pha trường chat.
+- Khi cần định tuyến theo một chẩn đoán mới, điền đồng thời `code`, `klass` và `target` có vị trí cụ thể. Thiếu asset dùng `needs_asset.missing` với lớp `deterministic_data` hoặc `content_quality` và `target.scene` hay `target.file`. `cause` và `brief` là lời giải thích cho người đọc.
 - Không escalate tiếp ở vòng này; điểm chưa rõ dùng `ask` với 2–3 lựa chọn
   có `label`, `effect`, hoặc ghi giới hạn trong câu trả lời.
 - Chỉ đọc project/code/log và viết báo cáo; không sửa code, project, queue,

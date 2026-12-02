@@ -520,7 +520,7 @@ def retry_project(
                 detail = (blocked_note.read_text(encoding='utf-8') if blocked_note.is_file()
                           else retry.get('reason') or '')
                 incident = repair_service._blocked_incident(root, slug, layout, detail)
-                missing = repair_service._missing_dependencies(layout, detail, incident.station)
+                missing = repair_service._missing_dependencies(layout, incident)
                 if allow_repair_release:
                     from uuid import uuid4
 
@@ -529,8 +529,8 @@ def retry_project(
                         root, slug, layout, grant_id.removeprefix('doctor:'), detail,
                     )
                     if authorized:
-                        stage = repair_service.playbook.review_budget_stage_from_detail(detail)
-                        if stage and 'Review budget exhausted:' in detail:
+                        stage = incidents.review_stage(incident, exhausted=True)
+                        if stage:
                             repair_service.review_budget.grant_extra_round(
                                 rev, stage, source='doctor', issue_key=f'doctor:{stage}', grant_id=grant_id,
                             )

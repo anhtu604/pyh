@@ -152,19 +152,28 @@ def reopen_product_visuals(project: Path, product_round: dict, issues: list[dict
     root = resolve_project_layout(project).artifact_root
     locations = ', '.join(item['at'] for item in issues)
     stop = f'needs_new_visual ({locations})'
+    target = incidents.Target(file='storyboard/storyboard.yaml')
+    details = {'locations': [issue['at'] for issue in issues]}
+
     try:
         _ensure_v2_medical_approval_current(root)
     except (OSError, ValueError) as exc:
-        raise ValueError(f'{stop}: cần duyệt y khoa còn hiệu lực.') from exc
+        raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
+                                             target, f'{stop}: cần duyệt y khoa còn hiệu lực.',
+                                             klass='doctor_decision', details=details) from exc
     index_path = root / CANDIDATES
     if not index_path.is_file():
-        raise ValueError(f'{stop}: không có recipe FLUX đã duyệt cho cảnh cần hình mới.')
+        raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
+                                             target, f'{stop}: không có recipe FLUX đã duyệt cho cảnh cần hình mới.',
+                                             klass='doctor_decision', details=details)
     data = read_yaml(index_path)
     request = canonical_json_hash([product_round['round'], product_round['render_sha256'], issues])
     if data.get('product_visual_request') == request:
         return
     if not review_complete(root):
-        raise ValueError(f'{stop}: lượt duyệt hình hiện hành chưa hoàn tất.')
+        raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
+                                             target, f'{stop}: lượt duyệt hình hiện hành chưa hoàn tất.',
+                                             klass='doctor_decision', details=details)
     records = load_asset_manifest(root / 'assets/asset-manifest.yaml').assets
     board = Storyboard.model_validate(read_yaml(root / 'storyboard/storyboard.yaml'),
                                      context={'allow_legacy_render_parity': True})
@@ -172,7 +181,9 @@ def reopen_product_visuals(project: Path, product_round: dict, issues: list[dict
     references = {ref.path for scene in board.scenes for ref in scene.visual_assets}
     illustrations = [a for a in records if a.kind is AssetKind.ILLUSTRATION and a.path in references]
     if data.get('recipes_sha256') != _illustrated_recipes_hash(board, illustrations, spec.width, spec.height):
-        raise ValueError(f'{stop}: chỉ mục hình lệch recipe đã duyệt.')
+        raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
+                                             target, f'{stop}: chỉ mục hình lệch recipe đã duyệt.',
+                                             klass='doctor_decision', details=details)
     unlocked = {a.path: a for a in illustrations if a.sha256 is None and a.storyboard_role != 'brand'}
     scene_ids = [scene.id for scene in board.scenes]
     requested: dict[str, list[str]] = {}
@@ -180,15 +191,21 @@ def reopen_product_visuals(project: Path, product_round: dict, issues: list[dict
         match = re.fullmatch(r'(S\d+|HOOK|OUTRO)(?:\s*[-–—]\s*(S\d+|HOOK|OUTRO))?(?:@\S+)?',
                              issue['at'].strip())
         if match is None or any(s not in scene_ids for s in match.groups() if s):
-            raise ValueError(f'{stop}: cần ID cảnh cụ thể trong storyboard.')
+            raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
+                                             target, f'{stop}: cần ID cảnh cụ thể trong storyboard.',
+                                             klass='doctor_decision', details=details)
         start, end = match.groups()
         targets = scene_ids[scene_ids.index(start):scene_ids.index(end or start) + 1]
         if not targets:
-            raise ValueError(f'{stop}: dải cảnh bị đảo ngược.')
+            raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
+                                             target, f'{stop}: dải cảnh bị đảo ngược.',
+                                             klass='doctor_decision', details=details)
         for scene in targets:
             choices = [a for a in data['assets'] if scene in a['scenes'] and a['path'] in unlocked]
             if len(choices) != 1:
-                raise ValueError(f'{stop}: cảnh {scene} thiếu một recipe FLUX trang trí có thể mở lại.')
+                raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
+                                             target, f'{stop}: cảnh {scene} thiếu một recipe FLUX trang trí có thể mở lại.',
+                                             klass='doctor_decision', details=details)
             directions = requested.setdefault(choices[0]['path'], [])
             if issue['fix'] not in directions:
                 directions.append(issue['fix'])
@@ -197,7 +214,9 @@ def reopen_product_visuals(project: Path, product_round: dict, issues: list[dict
             continue
         if (asset.get('locked') or not asset.get('selected')
                 or asset['round'] >= MAX_REGENERATIONS or len(asset['scenes']) != 1):
-            raise ValueError(f"{stop}: asset {asset['path']} bị khóa, dùng chung giữa các cảnh hoặc hết lượt tạo.")
+            raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
+                                             target, f"{stop}: asset {asset['path']} bị khóa, dùng chung giữa các cảnh hoặc hết lượt tạo.",
+                                             klass='doctor_decision', details=details)
         prompt = (
             f"{unlocked[asset['path']].prompt}\n"
             'Replacement composition for the same decorative subject. No anatomy, labels, or new medical meaning.\n'
@@ -966,10 +985,20 @@ def _run_contact_sheet_batch(
     except subprocess.TimeoutExpired as error:
         for partial in pattern.parent.glob(pattern.name.replace('%03d', '*')):
             partial.unlink(missing_ok=True)
-        raise RuntimeError(f'Visual review contact sheet {timeout_diagnostic(error)}') from error
+        raise incidents.RuntimeIncidentError(incidents.Incident(
+            '', 'produce', 'visual_review.contact_sheet_timeout',
+            incidents.Target(file='renders/contact-sheet.png'), '', 'transient',
+            f'Visual review contact sheet {timeout_diagnostic(error)}',
+        )) from error
     paths = sorted(pattern.parent.glob(pattern.name.replace('%03d', '*')))
     if result.returncode or len(paths) != expected_count:
-        raise RuntimeError(f'Visual review contact sheet failed: {result.stderr}')
+        klass = 'transient' if result.returncode in {3221225477, 3221226505, -1073741819, -1073740791} else 'code_defect'
+        raise incidents.RuntimeIncidentError(incidents.Incident(
+            '', 'produce', 'visual_review.contact_sheet_failed',
+            incidents.Target(file='renders/contact-sheet.png'), '', klass,
+            f'Visual review contact sheet failed: {result.stderr}',
+            details={'returncode': result.returncode},
+        ))
     return paths
 
 

@@ -917,11 +917,15 @@ def next_product_action(
         require_passed_review(project)
         return 'submit_video'
     if len(rounds) >= MAX_REVIEWS:
-        raise ValueError('Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét trước khi nộp bác sĩ.')
+        raise incidents.validation_error("product_review", "product_review.editorial_stop",
+                    incidents.Target(file=LOG),
+                    'Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét trước khi nộp bác sĩ.', klass='doctor_decision')
     if len(latest.get('decisions', [])) > MAX_DECISIONS:
         return 'revise_product'
     if not any(item['fixable'] for item in latest['issues']):
-        raise ValueError('Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng, cần xử lý trước khi nộp bác sĩ.')
+        raise incidents.validation_error("product_review", "product_review.outside_scope",
+                    incidents.Target(file=LOG),
+                    'Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng, cần xử lý trước khi nộp bác sĩ.', klass='doctor_decision')
     return 'revise_product'
 
 
@@ -975,7 +979,9 @@ def require_passed_review(project: Path, *, root: Path | None = None) -> None:
                unverified_criteria=unchecked)
     unchecked_only = unchecked - {issue.criterion for issue in report.issues}
     if any(issue.kind == 'needs_new_visual' for issue in report.issues):
-        raise ValueError('Trạm 12 còn needs_new_visual; chưa được nộp bác sĩ duyệt video.')
+        raise incidents.validation_error("product_review", "needs_new_visual.unavailable",
+                    incidents.Target(file=LOG),
+                    'Trạm 12 còn needs_new_visual; chưa được nộp bác sĩ duyệt video.', klass='doctor_decision')
     from healthvideo.workflows.external_revision import is_external, validate_render
 
     if is_external(rev_root):
@@ -994,7 +1000,9 @@ def require_passed_review(project: Path, *, root: Path | None = None) -> None:
             or any(report.scores[key] < PASS_SCORE for key in blocking if key not in unchecked_only)
             or len(report.decisions) > MAX_DECISIONS
             or any(i.blocking_safety for i in report.issues)):
-        raise ValueError('Trạm 12 chưa đạt; chưa được nộp bác sĩ duyệt video.')
+        raise incidents.validation_error("product_review", "product_review.editorial_stop",
+                    incidents.Target(file=LOG),
+                    'Trạm 12 chưa đạt; chưa được nộp bác sĩ duyệt video.', klass='doctor_decision')
 
 
 def _recorded_unverified_criteria(round_: Mapping[str, Any]) -> frozenset[str]:

@@ -27,6 +27,7 @@ from healthvideo.storage.files import (
     write_yaml_atomic,
 )
 from healthvideo.storage.revision_lock import revision_lock
+from healthvideo.workflows import incidents
 from healthvideo.workflows.draft import _project, _validate, validate_estimated_layout
 from healthvideo.workflows.factory_standards import style_a_active
 
@@ -93,49 +94,62 @@ def normalize_outro(data: dict, script) -> dict:
     return {**data, "scenes": updated_scenes}
 
 
-def storyboard_validation_error(project_dir: Path) -> str | None:
-    """Return the first concrete validation error blocking ``storyboard_ready``, or None."""
+def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
+    """Return the first failed storyboard check with its artifact target."""
+    revision_id = ""
+
+    def failure(path: str, message: str, *, missing: tuple[str, ...] = ()) -> incidents.Incident:
+        return incidents.Incident(
+            revision_id, "storyboard_design",
+            "missing_inputs" if missing else "agent.validation.storyboard",
+            incidents.Target(file=path), "", "deterministic_data", message,
+            details={"missing": list(missing)} if missing else None,
+        )
+
     project_file = project_dir / "project.yaml"
     if not project_file.is_file():
-        return "thiếu project.yaml"
+        return failure("project.yaml", "thiếu project.yaml", missing=("project.yaml",))
     try:
         project = _project(project_dir)
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-        return f"project.yaml lỗi: {exc}"
-    revision = project_dir / "revisions" / project.active_revision
+        return failure("project.yaml", f"project.yaml lỗi: {exc}")
+    revision_id = project.active_revision
+    revision = project_dir / "revisions" / revision_id
     required = (
         "script/script.yaml",
         "storyboard/storyboard.yaml",
         "assets/asset-manifest.yaml",
     )
-    missing = [rel for rel in required if not (revision / rel).is_file()]
+    missing = tuple(rel for rel in required if not (revision / rel).is_file())
     if missing:
-        return "thiếu " + ", ".join(missing)
+        return failure(missing[0], "thiếu " + ", ".join(missing), missing=missing)
     try:
         script = Script.model_validate(read_yaml(revision / required[0]))
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-        return f"script/script.yaml lỗi: {exc}"
+        return failure(required[0], f"script/script.yaml lỗi: {exc}")
     try:
         storyboard = Storyboard.model_validate(read_yaml(revision / required[1]))
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-        return f"storyboard/storyboard.yaml lỗi: {exc}"
+        return failure(required[1], f"storyboard/storyboard.yaml lỗi: {exc}")
     try:
         assets = AssetManifest.model_validate(read_yaml(revision / required[2]))
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-        return f"assets/asset-manifest.yaml lỗi: {exc}"
+        return failure(required[2], f"assets/asset-manifest.yaml lỗi: {exc}")
     try:
         _validate(revision, script, storyboard, assets, project=project)
         if style_a_active(revision):
             validate_style_a_mascot_poses(storyboard)
         validate_estimated_layout(project_dir, script, storyboard, assets)
+    except incidents.IncidentError as exc:
+        return incidents.exception_incident(exc, revision=revision_id, station="storyboard_design")
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-        return str(exc) or type(exc).__name__
+        return failure(required[1], str(exc) or type(exc).__name__)
     clip_path = revision / "script/clip-plan.yaml"
     if storyboard.format_profile == "youtube_long" and clip_path.is_file():
         try:
             ClipPlan.model_validate(read_yaml(clip_path))
         except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-            return f"script/clip-plan.yaml lỗi: {exc}"
+            return failure("script/clip-plan.yaml", f"script/clip-plan.yaml lỗi: {exc}")
     outline_path = revision / "script/outline.yaml"
     if outline_path.is_file():
         try:
@@ -147,8 +161,13 @@ def storyboard_validation_error(project_dir: Path) -> str | None:
             ]
             validate_outline(Outline.model_validate(read_yaml(outline_path)), storyboard, claim_ids)
         except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-            return f"script/outline.yaml lỗi: {exc}"
+            return failure("script/outline.yaml", f"script/outline.yaml lỗi: {exc}")
     return None
+
+
+def storyboard_validation_error(project_dir: Path) -> str | None:
+    failure = storyboard_failure(project_dir)
+    return failure.message if failure is not None else None
 
 
 def storyboard_ready(project_dir: Path) -> bool:

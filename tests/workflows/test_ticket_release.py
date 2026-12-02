@@ -259,8 +259,7 @@ def test_section_b_needs_asset_never_opens_ticket_unless_doctor_chooses_option_2
     slug = project.name
     logs = tmp_path / 'topics/logs' / slug
     logs.mkdir(parents=True)
-    # Use a non-needs_asset wording in blocked.txt so diagnosis runs and returns action='repair' with src/video files,
-    # while diagnosis.cause mentions missing anatomy components.
+    # The agent reports the missing asset with an explicit code and scene.
     (logs / 'blocked.txt').write_text('agent storyboard_director thất bại ở bước storyboard_design', encoding='utf-8')
 
     monkeypatch.setattr(repair_service, '_active', lambda *_: False)
@@ -277,6 +276,9 @@ def test_section_b_needs_asset_never_opens_ticket_unless_doctor_chooses_option_2
             files=['src/healthvideo/workflows/storyboard_design.py', 'video/src/anatomy/library.json'],
             tests=['tests/test_company.py'],
             brief='Cần thêm component anatomy mới.',
+            code='needs_asset.missing',
+            klass='deterministic_data',
+            target=incidents.Target(scene='S03'),
         ),
     )
 
@@ -572,7 +574,7 @@ def test_r2_item3_runner_storyboard_needs_asset_never_opens_ticket_and_routes_to
     assert report1.blocked == [slug]
     assert not list((tmp_path / 'topics/dev-tickets').glob('*.yaml'))
 
-    # 2. Even if an exception classified as code_defect occurs on storyboard_design with needs_asset -> NO dev ticket.
+    # 2. A separate unexpected exception still needs a dev ticket.
     root_exc = tmp_path / 'exc_case'
     add_to_queue(
         root_exc,
@@ -605,7 +607,9 @@ def test_r2_item3_runner_storyboard_needs_asset_never_opens_ticket_and_routes_to
         brief_context='',
         log_dir=root_exc / 'topics/logs' / project_exc.name,
     )
-    assert not list((root_exc / 'topics/dev-tickets').glob('*.yaml'))
+    ticket, = incidents.open_tickets(root_exc)
+    assert ticket['code'] == 'unclassified.RuntimeError'
+    assert ticket['target']['field'].endswith(':boom')
 
     # 3. Repair detects needs_asset and routes to fixer (scope storyboard_director) without LLM diagnosis.
     logs = tmp_path / 'topics/logs' / slug

@@ -4,6 +4,7 @@ from itertools import pairwise
 from healthvideo.audio.align import normalize_word
 from healthvideo.domain.storyboard import CaptionWord, Scene
 from healthvideo.render.word_timing import _keyword_frame, resolve_scene_entrances
+from healthvideo.workflows import incidents
 
 
 def resolve_scene_beats(scene: Scene, *, fps: int = 30, clamp_outside: bool = False) -> Scene:
@@ -25,7 +26,9 @@ def resolve_scene_beats(scene: Scene, *, fps: int = 30, clamp_outside: bool = Fa
         if start is None:
             raise ValueError(f"Scene {scene.id}: beat keyword has no scene-local alignment: {beat.at}")
         if not 0 <= start < scene.duration_frames and not clamp_outside:
-            raise ValueError(f"Scene {scene.id}: beat at {beat.at!r} ({start} frames) "
+            raise incidents.validation_error("produce", "beat.outside_scene",
+                    incidents.Target(file='storyboard/storyboard.yaml', scene=scene.id, field='beats'),
+                    f"Scene {scene.id}: beat at {beat.at!r} ({start} frames) "
                              f"outside timed scene of {scene.duration_frames} frames")
         beats.append(beat.model_copy(update={"start_frame": start}))
     starts = [beat.start_frame for beat in beats]
@@ -55,8 +58,11 @@ def visual_rhythm_qa(scene: Scene, *, fps: int = 30) -> None:
         from healthvideo.render.quality import causal_actions
 
         if not scene.resolved_shots:
-            raise ValueError(f"Scene {scene.id} shot * frame [0,{scene.duration_frames}): "
-                             "R5 requires resolved shots; owner=storyboard_director")
+            raise incidents.validation_error(
+                "produce", "r5.shot_resolution", incidents.Target(file="storyboard/storyboard.yaml", scene=scene.id),
+                f"Scene {scene.id} shot * frame [0,{scene.duration_frames}): "
+                "R5 requires resolved shots; owner=storyboard_director",
+            )
         for shot in scene.resolved_shots:
             if shot.kind not in {"story", "mechanism"}:
                 continue
@@ -64,8 +70,12 @@ def visual_rhythm_qa(scene: Scene, *, fps: int = 30) -> None:
                               *(a.start_frame for a in causal_actions(shot))})
             for start, end in pairwise(changes):
                 if end-start > D2_ACTION_STEP_SECONDS[1]*fps:
-                    raise ValueError(f"Scene {scene.id} shot {shot.id} frame [{start},{end}): "
-                                     "visual gap exceeds 6s; owner=storyboard_director")
+                    raise incidents.validation_error(
+                        "produce", "r5.visual_gap",
+                        incidents.Target(file="storyboard/storyboard.yaml", scene=scene.id, shot=shot.id),
+                        f"Scene {scene.id} shot {shot.id} frame [{start},{end}): "
+                        "visual gap exceeds 6s; owner=storyboard_director",
+                    )
         return
     changes = {0, scene.duration_frames}
     focus, labels = None, ()

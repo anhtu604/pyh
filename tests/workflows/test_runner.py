@@ -52,7 +52,7 @@ def test_run_topic_shorts_repair_through_all_hold_layers(
     from healthvideo.domain.gate_review import GateKind
     from healthvideo.domain.queue import QueueEntry
     from healthvideo.storage.files import read_yaml, write_yaml_atomic
-    from healthvideo.workflows import production_retry, runner
+    from healthvideo.workflows import incidents, production_retry, runner
     from healthvideo.workflows.gate_review import approve_gate
     from healthvideo.workflows.shorts_plan import save_shorts_plan, shorts_plan_ready
     from tests.helpers import create_long_form_project_fixture
@@ -84,10 +84,14 @@ def test_run_topic_shorts_repair_through_all_hold_layers(
                         'doctor_note': entry.doctor_note}, sort_keys=True)
     state = WorkflowState.MEDICALLY_APPROVED
     fingerprint = production_retry.agent_fingerprint(tmp_path, project, held_step, brief)
+    target = incidents.Target(file="posts/shorts-plan.yaml")
     production_retry.record_agent_failure(
-        tmp_path, project, held_step, fingerprint, 'validation', ValueError('invalid clip input'),
+        tmp_path, project, held_step, fingerprint, 'validation',
+        incidents.validation_error(held_step, "shorts_plan.invalid", target, 'invalid clip input'),
     )
-    production_retry.record_failure(tmp_path, project, state, ValueError('invalid clip input'))
+    production_retry.record_failure(tmp_path, project, state, incidents.validation_error(
+        "produce", "shorts_plan.invalid", target, 'invalid clip input',
+    ))
     logs = tmp_path / 'topics/logs' / project.name
     (logs / 'blocked.txt').write_text('invalid clip input', encoding='utf-8')
     write_yaml_atomic(logs / 'leader-repair.yaml', {
@@ -332,7 +336,11 @@ def test_production_validation_hold_allows_only_invalid_shorts_repair(
     ready = plan_status == 'valid'
     problem = 'CL02: clip dọc cần ít nhất 2 anatomy.subject khác nhau'
     monkeypatch.setattr(runner, '_shorts_plan_validation_problem', lambda _: problem)
-    record_failure(tmp_path, project, state, ValueError(problem))
+    from healthvideo.workflows import incidents
+
+    record_failure(tmp_path, project, state, incidents.validation_error(
+        "produce", "shorts_plan.invalid", incidents.Target(file="posts/shorts-plan.yaml"), problem,
+    ))
     assert not retry_status(tmp_path, project, state)['allowed']
     retry_path = tmp_path / 'topics/logs' / project.name / 'production-retry.yaml'
     original_retry = retry_path.read_bytes()
@@ -417,10 +425,11 @@ def test_runner_persists_shared_exception_classification(tmp_path, monkeypatch, 
         runner.RunReport(), step='research', brief_context='fixture', log_dir=tmp_path / 'logs')
     assert status == 'blocked'
     record = read_yaml(tmp_path / 'topics/logs' / project.name / 'agent-retry.yaml')['steps']['research']
-    assert record['kind'] == kind
+    expected_kind = kind if returned_result else 'configuration'
+    assert record['kind'] == expected_kind
     if returned_result and isinstance(error, PermissionError):
         assert 'sharing violation' in record['reason']
-    assert bool(record['retry_after']) == (kind == 'transient')
+    assert bool(record['retry_after']) == (expected_kind == 'transient')
 
 @pytest.fixture
 def critic_job(tmp_path, monkeypatch):
@@ -1388,7 +1397,9 @@ def test_closed_ticket_dispatches_same_production_hold_once(tmp_path, legacy_rel
 
     state = WorkflowState.MEDICALLY_APPROVED
     project = create_v2_project_fixture(tmp_path / 'projects')
-    error = ValueError('Visual review exhausted: topic-specific SVG overview is required')
+    error = incidents.validation_error("produce", "visual_review.render_packet",
+        incidents.Target(file="storyboard/storyboard.yaml"),
+        'Visual review exhausted: topic-specific SVG overview is required')
     production_retry.record_failure(tmp_path, project, state, error)
     held = production_retry.production_incident(tmp_path, project.name)
     ticket = incidents.open_ticket(tmp_path, project.name, held, cause=str(error))
@@ -1884,8 +1895,8 @@ def test_doctor_review_retry_waits_for_provider_without_consuming_decision(criti
         if not unavailable:
             raise AllAgentsExhausted(deadline)
         log = logs / 'unavailable.log'
-        write_text_atomic(log, 'model not available')
-        return AgentResult('fixture', False, False, log, failure_kind='configuration')
+        write_text_atomic(log, 'provider receipt')
+        return AgentResult('fixture', False, False, log, failure_kind='model_unavailable')
 
     outcome, *_ = run('visual_review', invoke=invoke)
     assert outcome == 'waiting_model'

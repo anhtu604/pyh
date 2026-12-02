@@ -223,11 +223,13 @@ def render_chunked(
     """
     if os.environ.get("PYH_RENDER_CHUNKS", "1").strip().lower() in {"0", "false", "off"}:
         before_logs = snapshot_render_logs()
-        if runner(build_render_argv(render_input_path, output, public_dir)) or not output.is_file():
+        exit_code = runner(build_render_argv(render_input_path, output, public_dir))
+        if exit_code or not output.is_file():
             raise_for_render_failure(
                 before_logs=before_logs,
                 station="produce",
                 default_error="Remotion render failed",
+                returncode=exit_code,
             )
         return ()
     if render_input.quality_profile != "r5_v1" or (render_input.width, render_input.height) != (1920, 1080):
@@ -275,12 +277,14 @@ def render_chunked(
                     frames=(span.start_frame, span.end_frame - 1), muted=True,
                     hardware_acceleration="disable", verify_public=True) + list(ENCODING)
                 before_logs = snapshot_render_logs()
-                if runner(argv) or not temporary.is_file() or not temporary.stat().st_size:
+                exit_code = runner(argv)
+                if exit_code or not temporary.is_file() or not temporary.stat().st_size:
                     raise_for_render_failure(
                         before_logs=before_logs,
                         station="produce",
                         chapter_id=span.chapter_id,
                         default_error=f"Chunk {span.chapter_id} render failed",
+                        returncode=exit_code,
                     )
                 if verify_media or is_mp4_container(temporary):
                     validate_media(temporary, span.end_frame - span.start_frame, render_input.fps)

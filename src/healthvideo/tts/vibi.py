@@ -20,6 +20,7 @@ from healthvideo.storage.files import read_yaml
 from healthvideo.tts.audio_checks import inspect_wav
 from healthvideo.tts.base import TTSRequest, TTSResult
 from healthvideo.tts.voicestudio import VoiceStudioSettings
+from healthvideo.workflows.incidents import Incident, IncidentError, Target
 
 FFMPEG_TIMEOUT_SECONDS = 120
 
@@ -56,6 +57,21 @@ def load_voice_profile(path: Path = VOICE_PROFILE_PATH) -> VoiceProfile:
 
 class VibiError(RuntimeError):
     """A deliberately sanitized provider error."""
+
+
+class VibiIncidentError(IncidentError, VibiError):
+    pass
+
+
+class VibiDecodeTimeout(IncidentError, TimeoutError):
+    pass
+
+
+def _transient_vibi_error(code: str, message: str) -> VibiIncidentError:
+    return VibiIncidentError(Incident(
+        "", "produce", code, Target(file="profiles/voice.yaml", field="provider"),
+        "", "transient", message,
+    ))
 
 
 def _sanitize_error_detail(body: bytes, *, api_key: str) -> str:
@@ -121,11 +137,15 @@ def vibi_request(
                 sleep(1)
                 continue
             detail = _sanitize_error_detail(body, api_key=api_key)
-            if detail:
-                raise VibiError(f"vibi HTTP {status}: {detail}; check credit, voice and API key.") from None
-            raise VibiError(f"vibi HTTP {status}; check credit, voice and API key.") from None
+            message = f"vibi HTTP {status}" + (f": {detail}" if detail else "")
+            message += "; check credit, voice and API key."
+            if status == 429 or 500 <= status < 600:
+                raise _transient_vibi_error("tts.vibi.http_transient", message) from None
+            raise VibiError(message) from None
         except (OSError, ValueError):
-            raise VibiError("vibi connection failed; check network and API configuration.") from None
+            raise _transient_vibi_error(
+                "tts.vibi.connection", "vibi connection failed; check network and API configuration.",
+            ) from None
 
 
 def account(*, api_key: str, opener=None) -> dict[str, Any]:
@@ -236,7 +256,7 @@ class VibiTTS:
             if info.get("status") == "failed":
                 raise VibiError("vibi synthesis failed; check the voice and text.")
             if waited >= self.max_wait_seconds:
-                raise VibiError("vibi synthesis timed out.")
+                raise _transient_vibi_error("tts.vibi.timeout", "vibi synthesis timed out.")
             self.sleep(self.poll_seconds)
             waited += self.poll_seconds
         audio_url = (info.get("result") or {}).get("audio_url")
@@ -256,7 +276,9 @@ class VibiTTS:
                     capture_output=True, check=False, timeout=FFMPEG_TIMEOUT_SECONDS,
                 )
             except subprocess.TimeoutExpired:
-                raise TimeoutError(f"ffmpeg decode timed out after {FFMPEG_TIMEOUT_SECONDS}s") from None
+                raise VibiDecodeTimeout(_transient_vibi_error(
+                    "tts.vibi.decode_timeout", f"ffmpeg decode timed out after {FFMPEG_TIMEOUT_SECONDS}s",
+                ).incident) from None
             except OSError:
                 raise VibiError("ffmpeg is required to decode vibi audio.") from None
             if result.returncode:

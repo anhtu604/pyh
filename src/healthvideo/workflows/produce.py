@@ -1,13 +1,16 @@
+import errno
 import gc
 import inspect
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import replace
+from functools import partial
 from pathlib import Path, PurePosixPath
 from tempfile import mkdtemp
 from typing import Any
@@ -27,8 +30,10 @@ from healthvideo.audio.music import (
     MUSIC_DB,
     MUSIC_SECONDS,
     MUSIC_SEED,
-    generate_music,
     mix_with_ducking,
+)
+from healthvideo.audio.music import (
+    generate_music as _generate_music,
 )
 from healthvideo.audio.sfx import (
     SFX_ROOT,
@@ -64,6 +69,7 @@ from healthvideo.domain.storyboard import (
     validate_style_a_mascot_poses,
 )
 from healthvideo.domain.visual_budget import validate_visual_budget
+from healthvideo.process import run_with_deadline, timeout_diagnostic
 from healthvideo.render import remotion as remotion_module
 from healthvideo.render.beats import resolve_scene_beats
 from healthvideo.render.chapters import render_long_form
@@ -126,7 +132,9 @@ from healthvideo.tts.pronunciation import (
     pronunciation_hash,
 )
 from healthvideo.visuals.flux import (
-    generate_illustration,
+    generate_illustration as _generate_illustration,
+)
+from healthvideo.visuals.flux import (
     illustration_recipe_hash,
     validate_illustration_png,
 )
@@ -139,7 +147,13 @@ from healthvideo.workflows.gate_review import (
     medical_reviewed_paths,
     validate_r5_render_report,
 )
-from healthvideo.workflows.incidents import Incident, IncidentError, Target
+from healthvideo.workflows.incidents import (
+    Incident,
+    IncidentError,
+    RuntimeIncidentError,
+    Target,
+    validation_error,
+)
 from healthvideo.workflows.long_form import (
     CLIP_PLAN_ARTIFACT,
     _resolve_effective_clip_plan,
@@ -172,6 +186,39 @@ AUTHOR_PROFILE_PATH = (
 V2_RENDER_MANIFEST_NAME = "render-manifest.json"
 V2_VIDEO_QA_ARTIFACT = "reviews/video-qa.json"
 CHAPTER_CACHE_DIRECTORY = "renders-cache"
+
+
+def _run_generator(engine: str, target: Target, argv: list[str], *, timeout=None, check=False, **kwargs):
+    def failure(code: str, message: str, *, transient: bool = False) -> RuntimeIncidentError:
+        return RuntimeIncidentError(Incident(
+            "", "produce", f"{engine}.{code}", target, "", "transient" if transient else "code_defect", message,
+        ))
+
+    try:
+        result = (subprocess.run(argv, check=check, **kwargs) if timeout is None else
+                  run_with_deadline(argv, timeout=timeout, runner=subprocess.run, check=check, **kwargs))
+    except subprocess.TimeoutExpired as error:
+        raise failure("timeout", f"{engine} {timeout_diagnostic(error)}", transient=True) from error
+    except OSError as error:
+        if error.errno == errno.ENOMEM or getattr(error, "winerror", None) == 1455:
+            raise failure("resource_unavailable", f"{engine} could not start: {error}", transient=True) from error
+        raise failure("launch_failed", f"{engine} could not start: {error}") from error
+    if result.returncode:
+        detail = (result.stderr or result.stdout or "no diagnostic output").strip()
+        resources = result.returncode in {3221225477, 3221226505, -1073741819, -1073740791}
+        raise failure(
+            "resource_unavailable" if resources else "failed",
+            f"{engine} failed (exit {result.returncode}): {detail[-4000:]}", transient=resources,
+        )
+    return result
+
+
+generate_music = partial(
+    _generate_music, runner=partial(_run_generator, "music", Target(file="audio/music.wav")),
+)
+generate_illustration = partial(
+    _generate_illustration, runner=partial(_run_generator, "flux", Target(file="assets/asset-manifest.yaml")),
+)
 
 
 def _accepts_asr_lexicon(fn: Callable[..., Any]) -> bool:
@@ -219,35 +266,9 @@ def _ensure_contact_sheet(artifact_root: Path) -> None:
 
 
 def _r5_runtime_incident_error(
-    error: ValueError, *, revision: str, input_hash: str
+    error: IncidentError, *, revision: str, input_hash: str
 ) -> IncidentError:
-    """Map real-time R5 resolution/quality errors to deterministic_data with exact scene/shot."""
-    detail = str(error)
-    scene_id: str | None = None
-    shot_id: str | None = None
-    match = re.search(r"\bScene\s+([^\s:]+)\s+shot\s+([^\s:]+)", detail)
-    if match:
-        scene_id = None if match.group(1) == "*" else match.group(1)
-        shot_id = None if match.group(2) == "*" else match.group(2)
-    else:
-        pair = re.search(r"\bScene/shot\s+([^/\s]+)/(?:([^\s,]+))", detail)
-        if pair and "," not in detail[pair.start() : pair.end() + 4]:
-            scene_id = None if pair.group(1) == "*" else pair.group(1)
-            shot_id = None if pair.group(2) == "*" else pair.group(2)
-    code = "r5.shot_resolution_failed" if "resolution failed" in detail else "r5.quality_failed"
-    if "visual gap" in detail or "action gap" in detail:
-        code = "r5.visual_gap"
-    return IncidentError(
-        Incident(
-            revision=revision,
-            station="produce",
-            code=code,
-            target=Target(file="storyboard/storyboard.yaml", scene=scene_id, shot=shot_id),
-            input_hash=input_hash,
-            klass="deterministic_data",
-            message=detail,
-        )
-    )
+    return IncidentError(replace(error.incident, revision=revision, input_hash=input_hash))
 
 
 def _gpu_fallback_runner(base_runner: Runner) -> Runner:
@@ -573,7 +594,7 @@ def _produce_v2_inner(
     if style_a_active(layout.artifact_root):
         validate_style_a_mascot_poses(storyboard)
     asset_manifest = load_asset_manifest(layout.artifact_root / "assets/asset-manifest.yaml")
-    visual_budget_report = validate_visual_budget(storyboard, asset_manifest)
+    visual_budget_report = validate_visual_budget(storyboard, asset_manifest, station="produce")
     visual_budget_qa = visual_budget_report.model_dump(mode="json")
     r5_assets: tuple[R5RevisionAsset, ...] = ()
     if storyboard.quality_profile == "r5_v1":
@@ -700,7 +721,7 @@ def _produce_v2_inner(
             if timing_record["fps"] != 30 or timing_record["pad_frames"] != PAD_FRAMES:
                 raise ValueError("Cached scene timing uses another timing policy")
             storyboard = restore_timed_storyboard(approved_storyboard, timing_record)
-            visual_budget_report = validate_visual_budget(storyboard, asset_manifest)
+            visual_budget_report = validate_visual_budget(storyboard, asset_manifest, station="produce")
             visual_budget_qa = visual_budget_report.model_dump(mode="json")
             final_scene = long_form_scenes(storyboard)[-1]
             final_frame = final_scene.start_frame + final_scene.duration_frames
@@ -900,7 +921,9 @@ def _produce_v2_inner(
                               'detail': 'Nhập mỗi dòng: từ = cách đọc. Đổi từ điển sẽ cần duyệt lại y khoa.'},
                              {'id': 'retry', 'label': 'Đọc lại'}],
                     fingerprint=canonical_json_hash(failed_lines), tts_lines=failed_lines)
-                raise ValueError('Whisper TTS QA blocked before render; chờ bác sĩ nghe lại.')
+                raise validation_error("produce", "tts_qa",
+                    Target(file="renders/pronunciation-qa.json"),
+                    'Whisper TTS QA blocked before render; chờ bác sĩ nghe lại.', klass='doctor_decision')
             usage_path = layout.artifact_root / "audio/tts-usage.json"
             if provider_name in {"vibi_minimax"} and usage_path.is_file():
                 shutil.copyfile(usage_path, staging_dir / "audio/tts-usage.json")
@@ -959,7 +982,7 @@ def _produce_v2_inner(
                 storyboard = resolve_r5_shots(storyboard)
                 r5_quality_report = measure_r5_quality(storyboard)
                 validate_r5_quality(r5_quality_report, estimated=False)
-            except ValueError as error:
+            except IncidentError as error:
                 raise _r5_runtime_incident_error(
                     error,
                     revision=project.active_revision,
@@ -1049,7 +1072,7 @@ def _produce_v2_inner(
                 generated_visual_hashes = {entry.path: entry.sha256 for entry in illustration_rights}
                 generated_visual_hashes["license-ledger.yaml"] = ledger_hash
         _write_json_atomic(staging_dir / "scene-timing.json", timing_record)
-        visual_budget_report = validate_visual_budget(storyboard, asset_manifest)
+        visual_budget_report = validate_visual_budget(storyboard, asset_manifest, station="produce")
         visual_budget_qa = visual_budget_report.model_dump(mode="json")
         storyboard = apply_visual_fallbacks(layout.artifact_root, storyboard)
         render_input = build_render_input(
@@ -1212,6 +1235,7 @@ def _produce_v2_inner(
                                     revision=project.active_revision,
                                     station="produce",
                                     default_error=f"Remotion render failed with exit code {exit_code}",
+                                    returncode=exit_code,
                                 )
                             if not staged_output.is_file():
                                 raise FileNotFoundError(

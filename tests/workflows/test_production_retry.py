@@ -7,7 +7,7 @@ import pytest
 
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
-from healthvideo.workflows import production_retry
+from healthvideo.workflows import incidents, production_retry
 from healthvideo.workflows.production_retry import (
     clear_retry,
     production_fingerprint,
@@ -29,6 +29,12 @@ def _setup_project(root: Path, slug: str = "gout-test") -> Path:
     return project
 
 
+def _transient(message: str, code: str = "tts.vibi.connection") -> incidents.IncidentError:
+    return incidents.IncidentError(incidents.Incident(
+        "", "produce", code, incidents.Target(), "", "transient", message,
+    ))
+
+
 def test_validation_failure_blocks_immediately_until_input_changes(tmp_path: Path) -> None:
     project = _setup_project(tmp_path)
     state = WorkflowState.MEDICALLY_APPROVED
@@ -42,7 +48,10 @@ def test_validation_failure_blocks_immediately_until_input_changes(tmp_path: Pat
         "retry_after": None,
     }
 
-    record_failure(tmp_path, project, state, ValueError("visual budget failed: chart_crop"))
+    record_failure(tmp_path, project, state, incidents.validation_error(
+        "produce", "visual_budget.out_of_range", incidents.Target(file="storyboard/storyboard.yaml"),
+        "visual budget failed: chart_crop",
+    ))
     retry_file = tmp_path / "topics/logs/gout-test/production-retry.yaml"
     assert retry_file.is_file()
     stored = read_yaml(retry_file)
@@ -97,7 +106,8 @@ def test_aggregate_r5_failure_tracks_the_full_storyboard(tmp_path):
     board = project / "revisions/001/storyboard/storyboard.yaml"
     data = {"scenes": [{"id": "S19", "duration_frames": 100}, {"id": "S03", "duration_frames": 99}]}
     write_yaml_atomic(board, data)
-    record_failure(tmp_path, project, state, ValueError(
+    record_failure(tmp_path, project, state, incidents.validation_error(
+        "produce", "r5.presentation", incidents.Target(file="storyboard/storyboard.yaml"),
         "R5 quality failed (estimated=False):\n"
         "Scene/shot S19/S19_SH01 frame [0,199): D2 story median 4s outside (2.5, 3.5); owner=storyboard_director"
     ))
@@ -116,7 +126,7 @@ def test_transient_failures_backoff_120s_600s_1800s_and_cap_at_three_retries(
     monkeypatch.setattr(production_retry, "_now", lambda: clock["now"])
 
     # Attempt 1 fails -> 120s backoff
-    record_failure(tmp_path, project, state, OSError("network reset"))
+    record_failure(tmp_path, project, state, _transient("network reset"))
     st1 = retry_status(tmp_path, project, state)
     assert st1["allowed"] is False
     assert st1["kind"] == "transient"
@@ -130,7 +140,7 @@ def test_transient_failures_backoff_120s_600s_1800s_and_cap_at_three_retries(
     assert retry_status(tmp_path, project, state)["allowed"] is True
 
     # Attempt 2 fails -> 600s backoff
-    record_failure(tmp_path, project, state, OSError("network reset"))
+    record_failure(tmp_path, project, state, _transient("network reset"))
     st2 = retry_status(tmp_path, project, state)
     assert st2["allowed"] is False
     assert st2["kind"] == "transient"
@@ -143,7 +153,7 @@ def test_transient_failures_backoff_120s_600s_1800s_and_cap_at_three_retries(
     clock["now"] += timedelta(seconds=1)
     assert retry_status(tmp_path, project, state)["allowed"] is True
 
-    record_failure(tmp_path, project, state, OSError("network reset"))
+    record_failure(tmp_path, project, state, _transient("network reset"))
     st3 = retry_status(tmp_path, project, state)
     assert st3["allowed"] is False
     assert st3["kind"] == "transient"
@@ -151,7 +161,7 @@ def test_transient_failures_backoff_120s_600s_1800s_and_cap_at_three_retries(
     assert datetime.fromisoformat(st3["retry_after"]) == clock["now"] + timedelta(seconds=1800)
     clock["now"] += timedelta(seconds=1800)
     assert retry_status(tmp_path, project, state)["allowed"] is True
-    record_failure(tmp_path, project, state, OSError("network reset"))
+    record_failure(tmp_path, project, state, _transient("network reset"))
     assert retry_status(tmp_path, project, state)["retry_after"] is None
 
     clock["now"] += timedelta(days=7)
@@ -342,7 +352,7 @@ def test_agent_recovery_tracks_reopened_rejection_and_semantic_workflow_reason(t
         lambda: ValueError("FLUX subprocess crashed with exit 3221226505"),
     ],
 )
-def test_transient_environment_errors_even_as_value_error_remain_transient(
+def test_unstructured_environment_messages_route_to_dev(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error_factory
 ) -> None:
     project = _setup_project(tmp_path)
@@ -352,12 +362,13 @@ def test_transient_environment_errors_even_as_value_error_remain_transient(
 
     record_failure(tmp_path, project, state, error_factory())
     status = retry_status(tmp_path, project, state)
-    assert status["kind"] == "transient"
+    assert status["kind"] == "validation"
     assert status["attempts"] == 1
     assert status["allowed"] is False
 
     clock["now"] += timedelta(seconds=120)
-    assert retry_status(tmp_path, project, state)["allowed"] is True
+    assert retry_status(tmp_path, project, state)["allowed"] is False
+    assert production_retry.production_incident(tmp_path, project.name).code == "unclassified.ValueError"
 
 
 def test_clear_retry_retries_windows_sharing_violation(
@@ -436,19 +447,24 @@ def test_persistent_retry_read_lock_preserves_oserror_and_record(tmp_path, monke
 
 
 @pytest.mark.parametrize('message', ['sharing violation', 'being used by another process', 'HTTP 429'])
-def test_production_validation_wrapper_retries_temporary_errors(message):
-    assert production_retry._is_transient_production_error(ValueError(message))
+def test_production_validation_wrapper_uses_incident_klass(message):
+    assert not production_retry._is_transient_production_error(ValueError(message))
+    assert production_retry._is_transient_production_error(_transient(message))
 
 
 def test_identical_file_lock_escalates_per_agent_task_and_resets(tmp_path):
     project = _setup_project(tmp_path)
+    def contention(field):
+        return incidents.validation_error("draft", "agent.file_contention", incidents.Target(field=field),
+                                          "file locked", klass="transient")
+
     for attempt in range(1, 6):
         production_retry.record_agent_failure(tmp_path, project, 'draft', 'fp', 'transient',
-                                              PermissionError('sharing violation'))
+                                              contention("first"))
         record = read_yaml(production_retry._agent_path(tmp_path, project.name))['steps']['draft']
         assert record['kind'] == ('configuration' if attempt == 5 else 'transient')
     production_retry.record_agent_failure(tmp_path, project, 'draft', 'fp', 'transient',
-                                          PermissionError('being used by another process'))
+                                          contention("second"))
     record = read_yaml(production_retry._agent_path(tmp_path, project.name))['steps']['draft']
     assert record['kind'] == 'transient'
     assert record['consecutive_failures'] == 1

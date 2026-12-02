@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from healthvideo.domain.asset_manifest import AssetKind, AssetManifest
+from healthvideo.workflows import incidents
 
 if TYPE_CHECKING:
     from healthvideo.domain.storyboard import Storyboard
@@ -205,7 +206,7 @@ def calculate_visual_budget(storyboard: Storyboard, assets: AssetManifest | None
 
 
 def validate_visual_budget(storyboard: Storyboard, assets: AssetManifest | None = None,
-                           *, margin_percent: int = 0) -> VisualBudgetReport:
+                           *, margin_percent: int = 0, station: str = "storyboard_design") -> VisualBudgetReport:
     report = calculate_visual_budget(storyboard, assets, margin_percent=margin_percent)
     if not report.passed:
         failures = []
@@ -220,5 +221,8 @@ def validate_visual_budget(storyboard: Storyboard, assets: AssetManifest | None 
                     f"{category.value}={frames}/{report.total_frames} frames "
                     f"outside {bound.min_percent}-{bound.max_percent}%"
                 )
-        raise ValueError(f"visual budget failed: {'; '.join(failures)}")
+        raise incidents.validation_error(
+            station, "visual_budget.out_of_range", incidents.Target(file="storyboard/storyboard.yaml"),
+            f"visual budget failed: {'; '.join(failures)}",
+        )
     return report

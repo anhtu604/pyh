@@ -883,7 +883,7 @@ def test_main_updates_parent_identity_and_survives_maintenance_restart(tmp_path,
 
 
 @pytest.mark.parametrize('error', [ConnectionError('offline'), TimeoutError('late'),
-                                 PermissionError('sharing violation')])
+                                 PermissionError(13, 'sharing violation', 'diagnosis.yaml', 32)])
 def test_temporary_infrastructure_failure_refunds_repair_with_total_cap(job, monkeypatch, error):
     root, project, logs, source, released, _ = job
 
@@ -1156,7 +1156,10 @@ def test_retry_project_allow_repair_release_and_orphaned_chat_step_marker(tmp_pa
     monkeypatch.setattr(dashboard_operations.factory, 'running_pid', lambda _: None)
     monkeypatch.setattr(dashboard_operations, '_retry_api', lambda: production_retry)
     production_retry.record_failure(
-        tmp_path, project, WorkflowState.MEDICALLY_APPROVED, ValueError('visual budget failed'),
+        tmp_path, project, WorkflowState.MEDICALLY_APPROVED,
+        repair.incidents.validation_error('produce', 'visual_budget.out_of_range',
+                                          repair.incidents.Target(file='storyboard/storyboard.yaml'),
+                                          'visual budget failed'),
     )
     (logs / 'blocked.txt').write_text('visual budget failed', encoding='utf-8')
 
@@ -1366,7 +1369,10 @@ def test_production_ticket_can_be_closed_before_repair_worker_sees_it(tmp_path, 
 
     state = WorkflowState.MEDICALLY_APPROVED
     project = _make_v2_project_in_state(tmp_path / 'projects', state)
-    production_retry.record_failure(tmp_path, project, state, KeyError('fixture'))
+    production_retry.record_failure(tmp_path, project, state, repair.incidents.RuntimeIncidentError(
+        repair.incidents.Incident('001', 'produce', 'remotion.render_failed',
+                                  repair.incidents.Target(file='renders'), '', 'code_defect', 'fixture'),
+    ))
     logs = tmp_path / 'topics/logs' / project.name
     blocked = logs / 'blocked.txt'
     blocked.write_text('bước produce lỗi: KeyError', encoding='utf-8')
@@ -1400,7 +1406,10 @@ def test_over_step_diagnosis_only_mentions_exhausted_assets(tmp_path):
         'và xử lý needs_asset. Runner ghi submitted, giữ production_in_progress rồi lại '
         'chọn produce cho cùng đầu vào.'
     )
-    assert repair._detect_needs_asset(resolve_project_layout(project), 'vượt số bước', cause=cause) is None
+    failure = repair.incidents.Incident('001', 'runner', 'runner.blocked', repair.incidents.Target(),
+                                      '', 'content_quality', 'vượt số bước')
+    diagnosis = repair.Diagnosis(action='hold', cause=cause, evidence=['fixture'], brief='fixture')
+    assert repair._detect_needs_asset(resolve_project_layout(project), failure, diagnosis=diagnosis) is None
 
 
 @pytest.mark.parametrize('role', [None, 'storyboard_director', 'editor'])
@@ -1680,7 +1689,7 @@ def test_directed_presentation_repair_resumes_video_and_carries_scope(tmp_path, 
     write_yaml_atomic(rev / repair.product_review.LOG, {
         'submitted': 0,
         'rounds': [{'passed': False, 'issues': [{
-            'at': 'S03@00:28', 'criterion': 'nhip_dung', 'problem': 'Giữ hình quá lâu.',
+            'at': 'S03–S05', 'criterion': 'nhip_dung', 'problem': 'Giữ hình quá lâu.',
             'fix': 'Đổi hình theo nhịp ở S03–S05.', 'fixable': False, 'edits': [],
         }]}],
     })
@@ -1834,15 +1843,16 @@ def test_diagnosis_reused_same_key(job, monkeypatch):
     assert released == []
 
 
-def test_product_review_plan_unlocks_scene_ranges_named_in_problem_text(monkeypatch):
-    # PYH-001 rev 003: at='S23@04:16' but the problem names S23-S24 and S25-S50.
+def test_product_review_plan_unlocks_scene_ranges_from_location(monkeypatch):
     from types import SimpleNamespace
 
     layout = SimpleNamespace(manifest=SimpleNamespace(state=WorkflowState.NEEDS_PRODUCTION_REVISION), artifact_root=None)
     monkeypatch.setattr(repair.product_review, 'storyboard_repair_issues', lambda _root: [{
-        'at': 'S23@04:16', 'problem': 'S23-S24 dùng hình gan; S25–S50 lặp hình cơ.', 'fix': 'Thay hình.', 'criterion': 'hinh_khop_loi',
+        'at': 'S23–S50', 'problem': 'Dùng lặp hình cơ.', 'fix': 'Thay hình.', 'criterion': 'hinh_khop_loi',
     }])
-    plan = repair._product_review_presentation_plan(layout, 'Trạm 12 chưa đạt')
+    failure = repair.incidents.Incident('001', 'product_review', 'product_review.editorial_stop',
+                                      repair.incidents.Target(), '', 'doctor_decision')
+    plan = repair._product_review_presentation_plan(layout, failure)
     assert set(re.findall(r'\bS\d+\b', plan[0].brief.split(':')[0])) == {f'S{n}' for n in range(23, 51)}
 
 

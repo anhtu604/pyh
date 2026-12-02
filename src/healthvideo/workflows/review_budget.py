@@ -14,6 +14,7 @@ from healthvideo.domain.quality_standards import (
 from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.storage.revision_lock import revision_lock
+from healthvideo.workflows import incidents
 
 LEDGER = 'reviews/review-budget.yaml'
 LIMITS = {'script': D4_SCRIPT_REVIEW_ROUNDS, 'visual': D4_VISUAL_REVIEW_ROUNDS,
@@ -223,7 +224,7 @@ def record_evidence(revision: Path, stage: str, event_id: str, evidence: dict, *
         raise ValueError('Unknown budget event')
 
 
-class ReviewBudgetExhausted(ValueError):
+class ReviewBudgetExhausted(incidents.ValidationIncidentError):
     """A failed stage remains blocked; this brief asks for guidance, never approval."""
 
     def __init__(self, revision: Path, status: dict):
@@ -242,10 +243,17 @@ class ReviewBudgetExhausted(ValueError):
             'request': 'Present evidence and open issues to the doctor; await scoped guidance. '
                        'Do not submit a gate or reset this revision budget.',
         }
-        super().__init__(f'Review budget exhausted: {status["stage"]}; '
+        message = (f'Review budget exhausted: {status["stage"]}; '
                          f'{status["used"]}/{status["limit"]}; {D4_EXHAUSTED_POLICY}; '
                          f'assigned_role={role}; evidence={revision / LEDGER}; '
                          f'issues={status["repeated_issues"]}. {self.brief["request"]}')
+        stage = status['stage']
+        super().__init__(incidents.Incident(
+            revision.name if revision.name.isdecimal() else '', f'{stage}_review',
+            f'review_budget.exhausted.{stage}', incidents.Target(file=LEDGER, field=stage),
+            '', 'doctor_decision', message, (LEDGER,),
+            {'usage': [status['used'], status['limit']], 'issues': status['repeated_issues']},
+        ))
 
 
 def require_available(revision: Path, stage: str) -> None:

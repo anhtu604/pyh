@@ -1317,31 +1317,36 @@ def test_produce_gpu_steps_hold_gpu_mutex_and_collect_memory(tmp_path, monkeypat
 
 
 def test_transient_failures_propagate_as_retryable_exceptions(tmp_path, monkeypatch):
-    """Vibi connection and FFmpeg memory errors stay non-ValueError and match transient retry rules."""
-    from healthvideo.workflows import produce
+    """Provider and contact-sheet incidents keep their classes through production."""
+    from healthvideo.workflows import incidents, produce
     from healthvideo.workflows.production_retry import _is_transient_production_error
 
     project = _v2_medically_approved_project(tmp_path)
 
     class FailingVibiTTS(SilentTTS):
         def synthesize(self, request, output):
-            raise RuntimeError("vibi connection failed: upstream 503")
+            raise incidents.RuntimeIncidentError(incidents.Incident(
+                "", "produce", "tts.vibi.connection", incidents.Target(file="profiles/voice.yaml"),
+                "", "transient", "vibi connection failed: upstream 503",
+            ))
 
     with pytest.raises(RuntimeError, match="vibi connection failed") as exc_info:
         produce_project(project, FailingVibiTTS(), lambda _: 0, music=False)
     assert not isinstance(exc_info.value, ValueError)
     assert _is_transient_production_error(exc_info.value)
 
-    # Ensure prepare_contact_sheet runs via candidates.yaml and propagates OSError("Cannot allocate memory").
+    # The contact-sheet runner passes through a structured process failure.
     cand_file = project / "revisions/001/reviews/visual/candidates.yaml"
     cand_file.parent.mkdir(parents=True, exist_ok=True)
     write_yaml_atomic(cand_file, {"assets": []})
-    monkeypatch.setattr(
-        produce,
-        "prepare_contact_sheet",
-        lambda *a, **k: (_ for _ in ()).throw(OSError("Cannot allocate memory")),
-    )
-    with pytest.raises(OSError, match="Cannot allocate memory") as oom_info:
+    def fail_sheet(*args, **kwargs):
+        raise incidents.RuntimeIncidentError(incidents.Incident(
+            "", "produce", "visual_review.contact_sheet_failed", incidents.Target(file="renders/contact-sheet.png"),
+            "", "transient", "Cannot allocate memory",
+        ))
+
+    monkeypatch.setattr(produce, "prepare_contact_sheet", fail_sheet)
+    with pytest.raises(RuntimeError, match="Cannot allocate memory") as oom_info:
         produce_project(project, SilentTTS(), lambda argv: (_write_synthetic_output(argv), 0)[1], music=False)
     assert not isinstance(oom_info.value, ValueError)
     assert _is_transient_production_error(oom_info.value)

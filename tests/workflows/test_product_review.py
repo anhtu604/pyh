@@ -1157,7 +1157,7 @@ def _approved_r5_project(root):
 
 @pytest.mark.parametrize(('exhausted', 'legacy_hold'), [(False, False), (True, False), (False, True)])
 def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review(tmp_path, exhausted, legacy_hold):
-    from healthvideo.workflows import doctor_questions, repair_service
+    from healthvideo.workflows import doctor_questions, incidents, repair_service
     from healthvideo.workflows.produce import _ensure_v2_medical_approval_current
 
     add_to_queue(tmp_path, QueueEntry(slug=SLUG, title='Synthetic fixture',
@@ -1176,14 +1176,22 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
         renders.append(read_state(proj))
         if exhausted or len(renders) == 1:
             if len(renders) > 1:
-                raise ValueError(
+                message = f'D2 story median {3.5 + len(renders) / 10}s outside (2.5, 3.5)'
+                raise incidents.validation_error(
+                    'produce', 'r5.presentation', incidents.Target(file='storyboard/storyboard.yaml'),
                     'R5 quality failed (estimated=False):\n'
                     'Scene/shot S19/S19_SH01 frame [0,10601): '
-                    f'D2 story median {3.5 + len(renders) / 10}s outside (2.5, 3.5); owner=storyboard_director'
+                    f'{message}; owner=storyboard_director',
+                    details={'findings': [{'scenes': [], 'global': True, 'rule': 'r5.d2.story.median',
+                                           'message': message}]},
                 )
-            raise ValueError(
+            raise incidents.validation_error(
+                'produce', 'r5.presentation',
+                incidents.Target(file='storyboard/storyboard.yaml', scene='S19', shot='S19_SH01'),
                 'R5 quality failed (estimated=False):\n'
-                'Scene S19 shot S19_SH01 frame [211,399): visual gap exceeds 6s; owner=storyboard_director'
+                'Scene S19 shot S19_SH01 frame [211,399): visual gap exceeds 6s; owner=storyboard_director',
+                details={'findings': [{'scenes': ['S19'], 'shot': 'S19_SH01',
+                                       'rule': 'r5.visual_gap', 'message': 'visual gap exceeds 6s'}]},
             )
         manifest = ProjectManifestV2.model_validate(read_yaml(proj / 'project.yaml'))
         producing = transition_v2(manifest, WorkflowState.PRODUCTION_IN_PROGRESS, TransitionContext(

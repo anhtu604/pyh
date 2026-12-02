@@ -58,12 +58,12 @@ def classify(error):
     return incidents.classify_exception(error, revision="002", station="produce")
 
 
-def test_classify_zod_render_error_is_deterministic():
+def test_classify_preserves_the_structured_error():
     error = RuntimeError("Chunk CH01 render failed")
     error.__cause__ = incidents.IncidentError(sample())
     assert classify(error) == sample()
     error.__cause__ = incidents.IncidentError(sample(klass="transient"))
-    assert classify(error).klass == "deterministic_data"
+    assert classify(error).klass == "transient"
 
 
 def test_unknown_exception_is_code_defect():
@@ -71,31 +71,25 @@ def test_unknown_exception_is_code_defect():
     assert classify(OSError("unrecognized failure")).klass == "code_defect"
 
 
-def test_timeout_is_transient():
-    assert classify(subprocess.TimeoutExpired("command", 120)).klass == "transient"
+def test_unreported_timeout_is_unclassified():
+    failure = classify(subprocess.TimeoutExpired("command", 120))
+    assert failure.klass == "code_defect"
+    assert failure.code == "unclassified.TimeoutExpired"
 
 
-def test_valueerror_domain_is_deterministic():
-    assert classify(ValueError("M6.4 final scene must be nonmedical brand_outro")).klass == (
-        "deterministic_data"
-    )
-
-
-def test_classify_exception_domain_valueerror_precedes_transient_patterns():
-    assert classify(ValueError("FFmpeg timed out: invalid storyboard data")).klass == "deterministic_data"
-    assert classify(subprocess.TimeoutExpired("ffmpeg", 30)).klass == "transient"
-
-    wrapped_timeout = RuntimeError("render failed")
-    wrapped_timeout.__cause__ = subprocess.TimeoutExpired("ffmpeg", 30)
-    assert classify(wrapped_timeout).klass == "transient"
-    assert classify(RuntimeError("FFmpeg timed out")).klass == "transient"
-
-    wrapped_domain = RuntimeError("render failed")
-    wrapped_domain.__cause__ = ValueError("FFmpeg timed out: invalid storyboard data")
-    assert classify(wrapped_domain).klass == "deterministic_data"
-
-    assert classify(PermissionError("sharing violation")).klass == "transient"
-    assert classify(ValueError("sharing violation")).klass == "transient"
+@pytest.mark.parametrize('error', [
+    ValueError("M6.4 final scene must be nonmedical brand_outro"),
+    ValueError("FFmpeg timed out: invalid storyboard data"),
+    RuntimeError("FFmpeg timed out"),
+    PermissionError("sharing violation"),
+    ValueError("sharing violation"),
+])
+def test_free_text_does_not_classify_exception(error):
+    wrapped = RuntimeError("render failed")
+    wrapped.__cause__ = error
+    failure = classify(wrapped)
+    assert failure.klass == "code_defect"
+    assert failure.code == f"unclassified.{type(error).__name__}"
 
 
 def decide(root, incident=None, **kwargs):

@@ -140,10 +140,14 @@ def test_music_manifest_parameters_verified_on_reuse(approved_project, fake_musi
 def test_music_transient_errors_preserve_state_and_classify_transient(
     approved_project, monkeypatch, exc_factory, match,
 ):
+    from healthvideo.workflows import incidents
     from healthvideo.workflows.production_retry import _is_transient_production_error
 
     def fail(*args, **kwargs):
-        raise exc_factory()
+        raise incidents.RuntimeIncidentError(incidents.Incident(
+            "", "produce", "music.resource_unavailable", incidents.Target(file="audio/music.wav"),
+            "", "transient", str(exc_factory()),
+        ))
 
     monkeypatch.setattr(produce, "generate_music", fail, raising=False)
     with pytest.raises((OSError, RuntimeError), match=match) as exc_info:

@@ -3,6 +3,7 @@ from pydantic import ValidationError
 
 from healthvideo.domain.storyboard import Scene, SceneBeat, Storyboard
 from healthvideo.render.beats import resolve_scene_beats, visual_rhythm_qa
+from healthvideo.workflows import incidents
 
 
 def scene(**updates):
@@ -51,8 +52,13 @@ def test_keyword_beat_uses_existing_whisper_words():
 
 
 def test_seconds_rechecked_after_timing():
-    with pytest.raises(ValueError, match="outside timed scene"):
+    with pytest.raises(incidents.ValidationIncidentError, match="outside timed scene") as caught:
         resolve_scene_beats(scene(duration_frames=90, beats=[{"at": 3, "action": "grow"}]))
+    failure = incidents.classify_exception(caught.value, revision="001", station="produce")
+    assert failure.code == "beat.outside_scene"
+    assert failure.klass == "deterministic_data"
+    assert failure.target.scene == "S01"
+    assert failure.target.field == "beats"
 
 
 def test_identical_focus_and_labels_do_not_hide_static_gap():

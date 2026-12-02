@@ -376,14 +376,16 @@ def test_chunk_failure_keeps_structured_code(tmp_path: Path, monkeypatch) -> Non
         chunked.render_chunked(**opts, runner=raise_incident)
     assert exc_direct.value.incident == direct
 
-    # 2. Non-zero exit with Remotion render log preserves component.* / zod.* structured code.
+    # 2. Non-zero exit transports the code emitted by the Remotion component.
     log_dir = tmp_path / "render-logs"
     log_dir.mkdir()
     monkeypatch.setattr(remotion, "_RENDER_LOG_DIR", log_dir)
 
     def fail_with_log(argv):
         (log_dir / "20261128T200314898507.log").write_text(
-            "Error: R5ShotScene (S43/SH08): CreditCard requires used asset metadata\n",
+            'Error: R5ShotScene (S43/SH08): CreditCard requires used asset metadata\n'
+            'PYH_INCIDENT {"code":"component.CreditCard.missing_assets","scene":"S43",'
+            '"shot":"SH08","message":"CreditCard requires used asset metadata"}\n',
             encoding="utf-8",
         )
         return 1
@@ -391,8 +393,8 @@ def test_chunk_failure_keeps_structured_code(tmp_path: Path, monkeypatch) -> Non
     with pytest.raises(IncidentError) as exc_logged:
         chunked.render_chunked(**opts, runner=fail_with_log)
     inc = exc_logged.value.incident
-    assert inc.code == "component.CreditCard"
-    assert inc.klass == "deterministic_data"
+    assert inc.code == "needs_asset.credit_card"
+    assert inc.klass == "content_quality"
     assert inc.target.scene == "S43"
     assert inc.target.shot == "SH08"
     assert inc.evidence

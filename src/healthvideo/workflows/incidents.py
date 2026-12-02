@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
@@ -16,12 +15,13 @@ from typing import Any, Literal
 
 import yaml
 
-from healthvideo.failures import (
-    classify_failure,
-    has_transient_http_status,
-    is_file_contention,
+from healthvideo.storage.files import (
+    AgentEncodingError,
+    canonical_json_hash,
+    read_yaml,
+    write_text_atomic,
+    write_yaml_atomic,
 )
-from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.telemetry import ACTIVITY_FILE
 
 Klass = Literal["code_defect", "deterministic_data", "transient", "content_quality",
@@ -32,16 +32,6 @@ ReleaseReason = Literal["input_changed", "ticket_fixed", "doctor_decision", "new
 _TRANSIENT_BACKOFF = (120, 600, 1800)
 _MAX_TECHNICAL_ATTEMPTS = 2
 _IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
-_TRANSIENT_EXCEPTION_TYPES = (ConnectionError, TimeoutError, subprocess.TimeoutExpired)
-_VALUE_ERROR_ENV_TRANSIENT_PATTERNS = (
-    "os error 1455",
-    "paging file is too small",
-    "cannot allocate memory",
-    "memory allocation",
-    "vibi connection failed",
-    "3221225477",
-    "3221226505",
-)
 
 
 @dataclass(frozen=True)
@@ -63,6 +53,7 @@ class Incident:
     klass: Klass
     message: str = ""
     evidence: tuple[str, ...] = ()
+    details: dict[str, Any] | None = None
 
     def key(self) -> str:
         return canonical_json_hash([*self._fault(), self.input_hash])
@@ -93,52 +84,268 @@ def normalize_legacy_reason(text: str) -> str:
     return " ".join(text.split())
 
 
+class ValidationIncidentError(IncidentError, ValueError):
+    """An expected validation failure that retains the ValueError API."""
+
+
+class RuntimeIncidentError(IncidentError, RuntimeError):
+    """A reported operation failure that retains the RuntimeError API."""
+
+
+class EncodingIncidentError(IncidentError, AgentEncodingError):
+    """A lossy agent artifact that can be submitted again."""
+
+
+def encoding_error(station: str, file: str, error: AgentEncodingError) -> EncodingIncidentError:
+    return EncodingIncidentError(Incident(
+        "", station, "agent.encoding", Target(file=file), "", "transient", str(error),
+    ))
+
+
+def validation_error(
+    station: str, code: str, target: Target, message: str, *,
+    revision: str = "", klass: Klass = "deterministic_data",
+    evidence: tuple[str, ...] = (), details: dict[str, Any] | None = None,
+) -> ValidationIncidentError:
+    return ValidationIncidentError(Incident(revision, station, code, target, "", klass,
+                                            message, evidence, details))
+
+
 def classify_exception(
     exc: BaseException, *, revision: str, station: str, input_hash: str = "",
 ) -> Incident:
-    from healthvideo.workflows.production_retry import (
-        _TRANSIENT_ERROR_PATTERNS,
-        _sanitize_reason,
-    )
-    from healthvideo.workflows.review_budget import ReviewBudgetExhausted
+    from healthvideo.workflows.production_retry import _sanitize_reason
 
-    chain = []
+    seen: set[int] = set()
     current = exc
-    while current is not None and all(current is not error for error in chain):
+    while id(current) not in seen:
         if isinstance(current, IncidentError):
-            incident = current.incident
-            if incident.code.startswith(("zod.", "component.", "scope.")):
-                return replace(incident, klass="deterministic_data")
-            return incident
-        chain.append(current)
-        current = current.__cause__ or (
-            None if current.__suppress_context__ else current.__context__
-        )
-    reason = _sanitize_reason(chain[-1])
-    text = " ".join(_sanitize_reason(error).lower() for error in chain)
-    klass: Klass = "code_defect"
-    if (any(isinstance(error, ReviewBudgetExhausted) for error in chain)
-            or "review budget exhausted:" in text
-            or "stop_and_present_to_doctor" in text):
+            return current.incident
+        seen.add(id(current))
+        cause = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
+        if cause is None:
+            break
+        current = cause
+
+    origin = current.__traceback__
+    while origin is not None and origin.tb_next is not None:
+        origin = origin.tb_next
+    if origin is None:
+        location = f"{type(current).__module__}:{type(current).__name__}"
+    else:
+        frame = origin.tb_frame
+        location = f"{frame.f_globals.get('__name__', frame.f_code.co_filename)}:{frame.f_code.co_name}"
+    return Incident(revision, station, f"unclassified.{type(current).__name__}",
+                    Target(field=location), input_hash, "code_defect", _sanitize_reason(current))
+
+
+def exception_incident(exc: BaseException, *, revision: str, station: str, input_hash: str = "") -> Incident:
+    """Bind runtime context where the runner or retry ledger persists a failure."""
+    failure = classify_exception(exc, revision=revision, station=station, input_hash=input_hash)
+    return replace(failure, revision=failure.revision or revision, input_hash=failure.input_hash or input_hash)
+
+
+@dataclass(frozen=True)
+class LegacyIncident:
+    code: str
+    station: str
+    klass: Klass
+    identity: str
+    reason: str
+    signature: str
+    target: Target = Target()
+    scenes: tuple[str, ...] = ()
+    missing: tuple[str, ...] = ()
+    log_paths: tuple[str, ...] = ()
+    waiting_dev: bool = False
+    usage: tuple[int, int] | None = None
+    issues: tuple[str, ...] = ()
+    findings: tuple[dict, ...] = ()
+    auto_forbidden: bool = False
+    matches_feedback: bool = False
+    open_review_issue: bool = False
+    shorts_handoff: bool = False
+    guidance_target: Target | None = None
+    whole_storyboard: bool = False
+
+
+def legacy_incident(text: str, *, feedback: str = '') -> LegacyIncident:
+    # ponytail: legacy text parse, xóa khi sổ cũ hết hạn
+    from healthvideo.workflows import playbook
+
+    reason = playbook.normalize_incident_reason(text.removeprefix("legacy:"))
+    lower = reason.casefold()
+    station_match = (re.search(r"agent không làm đổi trạng thái \(([a-z_]+)", text, re.IGNORECASE)
+                     or re.search(r"^bước\s+([a-z_]+)", text.strip(), re.IGNORECASE))
+    station = station_match[1] if station_match else "repair"
+    identity = f"legacy:{normalize_legacy_reason(reason)}"
+    stage = playbook.review_budget_stage_from_detail(text)
+    budget = re.search(r"review\s*budget\s*exhausted[^a-z]*(script|visual|product)\b", text, re.IGNORECASE)
+    if budget:
+        stage = budget[1].lower()
+        identity = re.sub(r"(?<=evidence=)[^;\r\n]*[/\\]review-budget\.yaml(?=;|$)",
+                          "<review-budget>", identity, flags=re.IGNORECASE)
+    if stage:
+        station = f"{stage}_review"
+    kind = "legacy.unknown"
+    klass: Klass = "deterministic_data" if re.search(r"\bValueError:", text) else "code_defect"
+    target = Target()
+    scenes: set[str] = set()
+    missing: list[str] = []
+    findings: list[dict] = []
+    if budget:
+        kind = f"review_budget.exhausted.{stage}"
         klass = "doctor_decision"
-    elif re.search(r"zoderror|\bzod\.|\bvalidator\b|\bvalidation\b|\bscope[. :]|locked hash|"
-                   r"(?:sha256|hash) mismatch", text):
-        klass = "deterministic_data"
-    elif (any(isinstance(error, _TRANSIENT_EXCEPTION_TYPES) for error in chain)
-          or any(is_file_contention(error) for error in chain)):
-        klass = "transient"
-    elif any(isinstance(error, (ValueError, yaml.YAMLError)) for error in chain):
-        if (has_transient_http_status(text)
-                or any(pattern in text for pattern in _VALUE_ERROR_ENV_TRANSIENT_PATTERNS)):
-            klass = "transient"
-        else:
+    elif stage:
+        kind = f"{stage}_review.editorial_stop"
+        if stage == "product" and "lỗi vượt phạm vi thợ dựng" in lower:
+            kind = "product_review.outside_scope"
+        klass = "doctor_decision"
+    elif lower.startswith("góp ý y khoa chưa có vị trí:"):
+        kind, klass = "medical_revision.missing_location", "doctor_decision"
+    elif lower.startswith(("needs_new_visual (", "needs_new_visual.exhausted:")):
+        kind, klass = "needs_new_visual.exhausted", "doctor_decision"
+    elif lower.startswith(("whisper tts qa blocked before render", "valueerror: whisper tts qa blocked before render")):
+        kind, klass = "tts_qa", "doctor_decision"
+    elif station == "revise_production" and text.casefold().startswith("agent không làm đổi trạng thái"):
+        kind = "agent.no_state_change"
+    elif "ngoài quyền sửa (editor)" in lower and lower.endswith("-> storyboard_director"):
+        kind = "scope.storyboard_owner"
+    elif "r5 quality failed" in lower or "r5 storyboard contract failed" in lower:
+        kind, klass, station = "r5.presentation", "deterministic_data", "produce"
+        target = Target(file="storyboard/storyboard.yaml")
+        if not re.search(r"\bD2 (?:story|mechanism) (?:median|P90)\b", reason):
+            local = set(re.findall(r"\b(?:Scene\s+|Scene/shot\s+)(S\d+|HOOK|OUTRO)\b", reason))
+            if len(local) == 1:
+                target = Target(file="storyboard/storyboard.yaml", scene=local.pop())
+        header = next((h for h in ("R5 quality failed (estimated=False):", "R5 storyboard contract failed:")
+                       if h in reason), None)
+        if header:
+            rows = reason.partition(header)[2].split("; owner=storyboard_director")
+            for row in rows[:-1] if not rows[-1].strip() else ():
+                match = re.fullmatch(r"(.*?)\s*frame \[(\d+),\d+\): (.+)", row.strip())
+                if match is None or "; owner=" in row:
+                    findings.clear()
+                    break
+                location, start, message = match.groups()
+                local_scene = re.fullmatch(r"Scene (S\d+|HOOK|OUTRO) shot \S+", location)
+                is_global = (start == "0" and re.match(r"D2 (?:story|mechanism) (?:median|P90)\b", message)
+                             and (location.startswith("Scene/shot ") or location in {"", "Scene * shot *"}))
+                issue_scenes = ([local_scene[1]] if local_scene else
+                                re.findall(r"\b(S\d+|HOOK|OUTRO)/", location))
+                if not issue_scenes and not is_global:
+                    findings.clear()
+                    break
+                fault = re.sub(r"\bframes?\s*(?:\[\s*\d+\s*,\s*\d+\s*\)|\d+\b)", "", message,
+                               flags=re.IGNORECASE)
+                fault = re.sub(r"\bD1 text \d+/\d+(?= exceeds\b)", "D1 text", fault)
+                fault = re.sub(r"(\bD2 (?:story|mechanism) median) [\d.]+s(?= outside\b)", r"\1", fault)
+                findings.append({"scenes": issue_scenes, "global": bool(is_global), "message": message,
+                                 "rule": " ".join(fault.casefold().split()).rstrip(".")})
+    else:
+        asset = re.search(
+            r"(?:^|:\s)(needs_asset\.(?:credit_card|visual_exhausted)|"
+            r"thiếu asset y khoa có phép|thiếu component anatomy|creditcard requires used asset metadata|"
+            r"visual review exhausted)\b",
+            reason, re.IGNORECASE,
+        )
+        explicit = re.search(
+            r"(?:^|:\s)(?:scene|part|cảnh)\s+(S\d+|HOOK|OUTRO)\s+needs_asset\b", reason, re.IGNORECASE,
+        )
+        if asset or explicit:
+            marker = asset[1].casefold() if asset else ""
+            kind = {"creditcard requires used asset metadata": "needs_asset.credit_card",
+                    "visual review exhausted": "needs_asset.visual_exhausted"}.get(marker, marker)
+            if not kind.startswith("needs_asset."):
+                kind = "needs_asset.missing"
             klass = "deterministic_data"
-    elif (has_transient_http_status(text)
-          or any(pattern in text for pattern in _TRANSIENT_ERROR_PATTERNS)
-          or any(classify_failure(error) == "transient" for error in chain)):
-        klass = "transient"
-    return Incident(revision, station, f"legacy:{normalize_legacy_reason(reason)}",
-                    Target(), input_hash, klass, reason)
+            if explicit:
+                scenes.add(explicit[1].upper())
+            elif asset:
+                scenes.update(re.findall(r"\b(?:S\d+|HOOK|OUTRO)\b", reason[asset.end():]))
+            missing.extend(re.findall(r"\bvideo/src/anatomy/([A-Za-z0-9_]+)\.tsx\b", reason))
+            names = re.search(r"thiếu component anatomy\s*[:(]\s*(\w+(?:\s*,\s*\w+)*)", reason, re.IGNORECASE)
+            if names:
+                missing.extend(re.findall(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b", names[1]))
+        elif re.search(r"thiếu|missing|chưa có", reason, re.IGNORECASE):
+            missing.extend(re.findall(
+                r"\b(?:assets|posts|storyboard|script|reviews|evidence)/[\w./-]+\.(?:yaml|md|json)\b", reason,
+            ))
+    if kind == "legacy.unknown" and playbook.is_transient_network_error(text):
+        kind, klass = "legacy.network_transient", "transient"
+    usage = re.search(r"(?:Review budget exhausted:\s*\w+;|Ngân sách \w+ đã dùng)\s*(\d+)\s*/\s*(\d+)",
+                      reason, re.IGNORECASE)
+    issues = re.search(r"issues=\[([^\]]+)\]", reason)
+    expected_feedback = normalize_legacy_reason(feedback)
+    file_hint = re.search(
+        r"(?:src|video|tools|script|storyboard|assets|evidence|explainer|posts|reviews)"
+        r"/[A-Za-z0-9_./-]+\.(?:py|ts|tsx|yaml|yml|json|md)", text,
+    )
+    scene_hint = re.search(r"\b(S\d+|HOOK|OUTRO)\b", text)
+    guidance_target = None
+    if file_hint or scene_hint or re.search(r"zod|renderinputschema", text, re.IGNORECASE):
+        guidance_target = Target(file=file_hint[0] if file_hint else "storyboard/storyboard.yaml",
+                                 scene=scene_hint[0] if scene_hint else None)
+    return LegacyIncident(
+        kind, station, klass, identity, reason, playbook.incident_signature("repair", text),
+        target, tuple(sorted(scenes)), tuple(dict.fromkeys(missing)),
+        tuple(re.findall(r"^\s*log_path:\s*([^\r\n]+)", text, re.MULTILINE)),
+        text.strip().startswith("Chờ dev lead sửa code:"),
+        (int(usage[1]), int(usage[2])) if usage else None,
+        tuple(item.strip(" '\"") for item in issues[1].split(",")) if issues else (),
+        tuple(findings), playbook.is_auto_forbidden(detail=text),
+        bool(expected_feedback and expected_feedback in normalize_legacy_reason(reason)),
+        reason.startswith("Vấn đề còn mở"),
+        bool(re.search(r"shorts-plan\.yaml|shorts_producer|cut\s+range|bàn\s+giao\s+shorts|clip\s+range",
+                       reason, re.IGNORECASE)),
+        guidance_target, bool(re.search(r"storyboard|d2 |r5", text, re.IGNORECASE)),
+    )
+
+
+def canonical_legacy_code(code: str) -> str:
+    if code.startswith("legacy:"):
+        old = legacy_incident(code)
+        if old.code.startswith("review_budget.exhausted."):
+            return old.identity
+    return code
+
+
+def routing_code(incident: Incident) -> str:
+    if incident.code.startswith("legacy:"):
+        return (incident.details or {}).get("legacy_code") or legacy_incident(incident.code).code
+    return incident.code
+
+
+def review_stage(incident: Incident, *, exhausted: bool = False) -> str | None:
+    code = routing_code(incident)
+    for stage in ("script", "visual", "product"):
+        if code == f"review_budget.exhausted.{stage}":
+            return stage
+        if not exhausted and code in {f"{stage}_review.editorial_stop", f"{stage}_review.outside_scope"}:
+            return stage
+    return None
+
+
+def blocked_metadata_path(path: Path) -> Path:
+    return path.with_name("blocked-incident.yaml")
+
+
+def write_blocked(path: Path, detail: str, failure: Incident) -> None:
+    write_yaml_atomic(blocked_metadata_path(path), {
+        "text_hash": canonical_json_hash(detail), "incident": asdict(failure),
+    })
+    write_text_atomic(path, detail)
+
+
+def read_blocked_incident(path: Path, revision: str) -> Incident | None:
+    metadata = blocked_metadata_path(path)
+    if not metadata.is_file() or not path.is_file():
+        return None
+    payload = read_yaml(metadata)
+    if payload["text_hash"] != canonical_json_hash(path.read_bytes().decode("utf-8")):
+        return None
+    failure = incident_from_data(payload["incident"])
+    return failure if failure.revision == revision else None
 
 
 def _now() -> datetime:
@@ -443,7 +650,7 @@ def read_ticket(root: Path, ticket_id: str) -> dict[str, Any]:
     ticket = read_yaml(path)
     if not ticket.get("incident_key"):
         legacy = Incident(str(ticket.get("revision") or ""), str(ticket.get("station") or "repair"),
-                          f"legacy:{normalize_legacy_reason(str(ticket.get('cause') or ticket_id))}",
+                          legacy_incident(str(ticket.get('cause') or ticket_id)).identity,
                           Target(), "", "code_defect")
         ticket = {**asdict(legacy), **ticket, "target": asdict(legacy.target),
                   "incident_key": legacy.key(), "legacy": True}

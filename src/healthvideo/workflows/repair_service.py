@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -25,9 +25,9 @@ from healthvideo.agents import AllAgentsExhausted, invoke_with_failover
 from healthvideo.company import load_company, role_skill_block
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.env import background_popen_kwargs, background_python, child_env
-from healthvideo.failures import classify_failure
 from healthvideo.process import is_same_process, process_token
 from healthvideo.storage.files import (
+    AgentEncodingError,
     canonical_json_hash,
     read_agent_yaml,
     read_yaml,
@@ -53,7 +53,6 @@ from healthvideo.workflows import (
 from healthvideo.workflows.gate_review import GateKind, resume_gate
 from healthvideo.workflows.production_retry import (
     _sanitize_reason,
-    legacy_render_target,
     production_incident,
 )
 
@@ -164,6 +163,10 @@ class Diagnosis(BaseModel):
     brief: str = Field(min_length=1)
     requires_doctor: Literal['pin', 'gate', 'account', 'safety'] | None = None
     doctor_options: list[DoctorOption] = Field(default_factory=list)
+    klass: incidents.Klass | None = None
+    code: str | None = Field(default=None, pattern=r'^[a-z][a-z0-9_.]+$')
+    target: incidents.Target | None = None
+    scenes: list[str] | None = None
 
     @model_validator(mode='after')
     def _validate_action_fields(self) -> Diagnosis:
@@ -174,6 +177,23 @@ class Diagnosis(BaseModel):
             )
         if self.action == 'repair' and self.delegate_role is not None:
             raise ValueError('action=repair không được đặt delegate_role.')
+        if self.code is not None and (self.klass is None or self.target is None
+                                      or not any(asdict(self.target).values())):
+            raise ValueError('Mã chẩn đoán yêu cầu klass và target cụ thể.')
+        if self.target is not None:
+            if self.target.scene and not re.fullmatch(r'(?:S\d+|HOOK|OUTRO)', self.target.scene):
+                raise ValueError('target.scene phải là ID cảnh.')
+            if self.target.file:
+                path = Path(self.target.file)
+                if path.is_absolute() or '..' in path.parts or ':' in self.target.file:
+                    raise ValueError('target.file phải nằm trong phạm vi dự án hoặc repo.')
+        if self.code and self.code.startswith('needs_asset.') and (
+            self.klass not in {'content_quality', 'deterministic_data'}
+            or self.target is None or not (self.target.scene or self.target.file)
+        ):
+            raise ValueError('needs_asset yêu cầu klass và target có scene hoặc file.')
+        if self.scenes is not None and any(not re.fullmatch(r'(?:S\d+|HOOK|OUTRO)', scene) for scene in self.scenes):
+            raise ValueError('scenes chỉ nhận ID cảnh.')
         if len(self.doctor_options) > 3:
             raise ValueError('doctor_options tối đa 3 phương án.')
         return self
@@ -698,8 +718,19 @@ def _ask(root, slug, role, step, prompt, report, model, invoke):
     result = invoke(company.chain(role), prompt, cwd=root, log_dir=report.parent,
                     role=role, slug=slug, step=step, timeout=600)
     if not result.ok:
-        raise RuntimeError(f'{role} thất bại; log: {result.log_path}')
-    return model.model_validate(read_agent_yaml(report))
+        raise incidents.RuntimeIncidentError(incidents.Incident(
+            '', step, 'agent.submission_failed', incidents.Target(file=report.name),
+            '', 'transient' if result.failure_kind == 'transient' else 'deterministic_data',
+            f'{role} thất bại; log: {result.log_path}', (str(result.log_path),),
+        ))
+    try:
+        return model.model_validate(read_agent_yaml(report))
+    except AgentEncodingError as error:
+        raise incidents.encoding_error(step, report.name, error) from error
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as error:
+        raise incidents.validation_error(
+            step, 'agent.validation.report', incidents.Target(file=report.name), _sanitize_reason(error),
+        ) from error
 
 
 def _release(root: Path, slug: str) -> None:
@@ -816,13 +847,7 @@ def _presentation_scenes(text: str) -> set[str]:
 
 
 def _presentation_signature(faults: set[tuple[str, str]]) -> str:
-    normalized = set()
-    for scene, message in faults:
-        message = re.sub(r'\bframes?\s*(?:\[\s*\d+\s*,\s*\d+\s*\)|\d+\b)', '', message, flags=re.IGNORECASE)
-        message = re.sub(r'\bD1 text \d+/\d+(?= exceeds\b)', 'D1 text', message)
-        message = re.sub(r'(\bD2 (?:story|mechanism) median) [\d.]+s(?= outside\b)', r'\1', message)
-        normalized.add((scene, ' '.join(message.casefold().split()).rstrip('.')))
-    return canonical_json_hash(sorted(normalized))
+    return canonical_json_hash(sorted(faults))
 
 
 def _product_review_presentation_details(
@@ -841,18 +866,19 @@ def _product_review_presentation_details(
             directed_issues and issue_id not in directed_issues
         ):
             continue
-        scenes = _presentation_scenes(f"{issue['at']} {issue['problem']} {issue['fix']}")
+        scenes = _presentation_scenes(issue['at'])
         if scenes:
             rows.append(f"- {', '.join(sorted(scenes))}: {issue['problem']} Hướng sửa: {issue['fix']}")
-            faults.update((scene, f"{issue['criterion']}: {issue['problem']}") for scene in scenes)
+            faults.update((scene, f"{issue['criterion']}:{issue_id or ''}") for scene in scenes)
     return rows, faults
 
 
-def _product_review_presentation_plan(layout, reason: str) -> tuple[Diagnosis, str] | None:
+def _product_review_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosis, str] | None:
     if layout.manifest.state != WorkflowState.NEEDS_PRODUCTION_REVISION:
         return None
-    if 'Trạm 12 chưa đạt' not in reason and not reason.startswith(
-        'agent không làm đổi trạng thái (revise_production,'
+    code = incidents.routing_code(failure)
+    if code not in {'product_review.editorial_stop', 'product_review.outside_scope'} and not (
+        code == 'agent.no_state_change' and failure.station == 'revise_production'
     ):
         return None
     rows, faults = _product_review_presentation_details(layout)
@@ -863,61 +889,35 @@ def _product_review_presentation_plan(layout, reason: str) -> tuple[Diagnosis, s
         delegate_role='storyboard_director',
         cause='Trạm 12 phát hiện lỗi trình bày cần sửa trong storyboard.',
         evidence=[product_review.LOG],
+        target=incidents.Target(file='storyboard/storyboard.yaml'),
+        scenes=sorted({scene for scene, _ in faults}),
         brief='Sửa phần trình bày trong storyboard/storyboard.yaml theo các cảnh dưới đây. '
         'Giữ nguyên lời đọc, claim, nguồn và các trường y khoa đã duyệt.\n' + '\n'.join(rows),
     ), _presentation_signature(faults)
 
 
-def _r5_presentation_plan(layout, reason: str) -> tuple[Diagnosis, str] | None:
-    if not _can_delegate_revise_product(layout, 'storyboard_director'):
+def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosis, str] | None:
+    if (incidents.routing_code(failure) != 'r5.presentation'
+            or not _can_delegate_revise_product(layout, 'storyboard_director')):
         return None
-    packet = reason.removeprefix('dựng lại sau sửa lỗi: ')
-    headers = ('R5 quality failed (estimated=False):', 'R5 storyboard contract failed:')
-    header = next((header for header in headers if packet.startswith(header)), None)
-    if header is None:
-        return None
-    issues = packet.removeprefix(header).split('; owner=storyboard_director')
-    if len(issues) < 2 or issues[-1].strip():
-        return None
-
+    findings = (failure.details or {}).get('findings', ())
     scenes: set[str] = set()
     messages: list[str] = []
     faults: set[tuple[str, str]] = set()
-    global_messages: list[str] = []
-    for issue in issues[:-1]:
-        match = re.fullmatch(r'(.*?)\s*frame \[(\d+),\d+\): (.+)', issue.strip())
-        if match is None or '; owner=' in issue:
-            return None
-        location, start, message = match.groups()
-        local = re.fullmatch(rf'Scene ({_R5_SCENE_ID}) shot \S+', location)
-        if local:
-            issue_scenes = {local[1]}
-        elif (
-            start == '0'
-            and re.match(r'D2 (?:story|mechanism) (?:median|P90)\b', message)
-            and (location.startswith('Scene/shot ') or location in {'', 'Scene * shot *'})
-        ):
-            global_messages.append(message)
-            messages.append(message)
-            continue
-        elif location.startswith('Scene/shot '):
-            issue_scenes = set(re.findall(rf'\b({_R5_SCENE_ID})/', location))
-            if not issue_scenes:
+    for finding in findings:
+        issue_scenes = set(finding['scenes'])
+        if finding.get('global'):
+            try:
+                storyboard = read_yaml(layout.artifact_root / 'storyboard/storyboard.yaml')
+                issue_scenes = {scene['id'] for scene in storyboard['scenes']}
+            except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
                 return None
-        else:
+        if not issue_scenes:
             return None
+        message = finding['message']
         scenes.update(issue_scenes)
-        faults.update((scene, message) for scene in issue_scenes)
+        faults.update((scene, finding['rule']) for scene in issue_scenes)
         messages.append(message)
-
-    if global_messages:
-        try:
-            storyboard = read_yaml(layout.artifact_root / 'storyboard/storyboard.yaml')
-            all_scenes = {scene['id'] for scene in storyboard['scenes']}
-        except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
-            return None
-        scenes.update(all_scenes)
-        faults.update((scene, message) for scene in all_scenes for message in global_messages)
     if not scenes:
         return None
     scope = ', '.join(sorted(scenes))
@@ -930,7 +930,9 @@ def _r5_presentation_plan(layout, reason: str) -> tuple[Diagnosis, str] | None:
         action='delegate',
         delegate_role='storyboard_director',
         cause='Storyboard không đạt chuẩn trình bày R5.',
-        evidence=[reason],
+        evidence=list(failure.evidence) or ['storyboard/storyboard.yaml'],
+        target=incidents.Target(file='storyboard/storyboard.yaml'),
+        scenes=sorted(scenes),
         brief=brief,
     ), _presentation_signature(faults)
 
@@ -957,7 +959,9 @@ def _directed_presentation_plan(
     return Diagnosis(
         action='delegate', delegate_role=role, cause='Giao sửa trình bày theo chỉ đạo.',
         evidence=[product_review.LOG] if faults else ['direction'], brief=brief,
-    ), _presentation_signature(faults or {(scene, direction) for scene in directed_scenes})
+        target=incidents.Target(file='storyboard/storyboard.yaml'),
+        scenes=sorted(directed_scenes | {scene for scene, _ in faults}),
+    ), _presentation_signature(faults or {(scene, 'doctor_direction') for scene in directed_scenes})
 
 
 def _presentation_counts(counts: dict) -> dict:
@@ -1078,6 +1082,8 @@ def _delegate_content_fix(
                 'step': target_step,
                 'brief': brief,
                 'at': now.isoformat(),
+                **({'target': asdict(plan.target)} if plan.target is not None else {}),
+                **({'scenes': plan.scenes} if plan.scenes is not None else {}),
                 **({'source': source} if source is not None else {}),
                 **({'question_id': question_id} if question_id else {}),
             })
@@ -1113,7 +1119,8 @@ def _has_post_retry_activity(layout, logs: Path, retry_requested_at: str) -> boo
         since_ts = datetime.fromisoformat(retry_requested_at).timestamp()
     except (TypeError, ValueError):
         return False
-    ignored_log_files = {'blocked.txt', REPORT, 'production-retry.yaml', 'agent-retry.yaml', 'incidents.yaml'}
+    metadata = incidents.blocked_metadata_path(logs / 'blocked.txt').name
+    ignored_log_files = {'blocked.txt', metadata, REPORT, 'production-retry.yaml', 'agent-retry.yaml', 'incidents.yaml'}
     candidates: list[Path] = []
     if logs.is_dir():
         candidates.extend(
@@ -1215,38 +1222,26 @@ def _normalize_incident_reason(detail: str) -> str:
     return playbook.normalize_incident_reason(detail)
 
 
-def _budget_incident_code(code: str) -> str:
-    """Keep the review-budget identity independent of the launcher's working directory."""
-    if not code.startswith('legacy:') or 'review budget exhausted:' not in code.lower():
-        return code
-    return re.sub(r'(?<=evidence=)[^;\r\n]*[/\\]review-budget\.yaml(?=;|$)',
-                  '<review-budget>', code, flags=re.IGNORECASE)
-
-
 def _blocked_incident(root: Path, slug: str, layout, detail: str) -> incidents.Incident:
     revision = str(layout.manifest.active_revision)
-    stage = playbook.review_budget_stage_from_detail(detail)
+    stored = incidents.read_blocked_incident(root / 'topics/logs' / slug / 'blocked.txt', revision)
+    if stored is not None:
+        return stored
     failure = production_incident(root, slug, project_dir=getattr(layout, 'project_dir', None))
     if (failure is not None and failure.revision == revision
-            and (not stage or failure.station == _REVIEW_STATIONS[stage])):
+            and not failure.code.startswith('legacy:')):
         return failure
-    step = (re.search(r'agent không làm đổi trạng thái \(([a-z_]+)', detail, re.IGNORECASE)
-            or re.search(r'^bước\s+([a-z_]+)', detail.strip(), re.IGNORECASE))
-    station = _REVIEW_STATIONS.get(stage, step[1] if step else 'repair')
-    reason = _normalize_incident_reason(detail)
-    error = ValueError(reason) if re.search(r'\bValueError:', detail) else RuntimeError(reason)
-    failure = incidents.classify_exception(error, revision=revision, station=station)
-    failure = replace(
-        failure,
-        code=_budget_incident_code(
-            f'legacy:{incidents.normalize_legacy_reason(failure.message.partition(": ")[2])}'
-        ),
-        evidence=tuple(re.findall(r'^\s*log_path:\s*([^\r\n]+)', detail, re.MULTILINE)),
+    legacy = incidents.legacy_incident(detail)
+    if (failure is not None and failure.revision == revision
+            and not legacy.code.startswith('review_budget.exhausted.')):
+        return failure
+    failure = incidents.Incident(
+        revision, legacy.station, legacy.identity, legacy.target, '', legacy.klass,
+        legacy.reason, legacy.log_paths,
+        {'legacy_code': legacy.code, 'scenes': list(legacy.scenes), 'missing': list(legacy.missing),
+         'findings': list(legacy.findings), 'usage': legacy.usage, 'issues': list(legacy.issues)},
     )
-    if target := legacy_render_target(reason):
-        failure = replace(failure, station='produce', klass='deterministic_data',
-                          code=f'legacy:{incidents.normalize_legacy_reason(reason)}',
-                          target=target)
+    if legacy.code == 'r5.presentation' and legacy.target.file:
         from healthvideo.workflows.production_retry import _target_hash
 
         return replace(failure, input_hash=_target_hash(layout.project_dir, failure))
@@ -1255,27 +1250,42 @@ def _blocked_incident(root: Path, slug: str, layout, detail: str) -> incidents.I
         'visual_review': 'storyboard/storyboard.yaml', 'storyboard_design': 'script/script.yaml',
         'produce': 'storyboard/storyboard.yaml',
     }
-    relative = paths.get(station)
+    relative = paths.get(failure.station)
     path = layout.artifact_root / relative if relative else None
-    if path is not None and path.is_file():
-        failure = replace(failure, input_hash=sha256_file(path))
-    return failure
+    return replace(failure, input_hash=sha256_file(path)) if path and path.is_file() else failure
 
 
-def _missing_dependencies(layout, detail: str, station: str) -> tuple[str, ...]:
+def _missing_dependencies(layout, failure: incidents.Incident) -> tuple[str, ...]:
     outputs = {
         'storyboard_design': {'storyboard/storyboard.yaml', 'assets/asset-manifest.yaml'},
         'research': {'evidence/expert-brief.md'},
     }
-    if not re.search(r'thiếu|missing|chưa có', detail, re.IGNORECASE):
+    if incidents.routing_code(failure).startswith('needs_asset.'):
         return ()
-    paths = re.findall(
-        r'\b(?:assets|posts|storyboard|script|reviews|evidence)/[\w./-]+\.(?:yaml|md|json)\b', detail,
-    )
-    return tuple(dict.fromkeys(path for path in paths
-                               if path not in outputs.get(station, ())
+    return tuple(dict.fromkeys(path for path in (failure.details or {}).get('missing', ())
+                               if path not in outputs.get(failure.station, ())
+                               and not Path(path).is_absolute() and '..' not in Path(path).parts
                                and '..' not in Path(path).parts
                                and not (layout.artifact_root / path).is_file()))
+
+
+def _incident_signature(failure: incidents.Incident, detail: str) -> str:
+    if failure.code.startswith('legacy:'):
+        return incidents.legacy_incident(detail).signature
+    stage = incidents.review_stage(failure)
+    if stage == 'script':
+        return 'repair:station07_review_budget_style'
+    if stage in {'product', 'visual'}:
+        return 'repair:station12_presentation_budget'
+    if failure.code in {'dependency.expert_brief', 'research.fulltext_unavailable'}:
+        return 'repair:research_missing_fulltext'
+    return f'repair:{failure.code}'
+
+
+def _waiting_for_dev(failure: incidents.Incident, detail: str, record: dict) -> bool:
+    if failure.code.startswith('legacy:'):
+        return incidents.legacy_incident(detail).waiting_dev
+    return record.get('phase') == 'awaiting_dev' and record.get('incident_key') == failure.key()
 
 
 def _historical_question(root: Path, slug: str, question_id: str) -> dict:
@@ -1302,7 +1312,8 @@ def _doctor_release(
 ) -> bool:
     question = _historical_question(root, slug, question_id)
     failure = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
-    stage = playbook.review_budget_stage_from_detail(detail)
+    current = _blocked_incident(root, slug, layout, detail)
+    stage = incidents.review_stage(current)
     if failure is None:
         asked_station = _question_review_station(question)
         if stage and asked_station and asked_station != _REVIEW_STATIONS[stage]:
@@ -1312,7 +1323,7 @@ def _doctor_release(
         return False
     if stage and failure.station in _REVIEW_STATIONS.values() and failure.station != _REVIEW_STATIONS[stage]:
         return False
-    missing = _missing_dependencies(layout, detail, failure.station)
+    missing = _missing_dependencies(layout, failure)
     if missing:
         incidents.decide(root, slug, failure, missing_inputs=missing)
         _record_deferred_answer(root, slug, failure, question_id)
@@ -1342,12 +1353,6 @@ def _doctor_release(
             return False
         incidents.record_attempt(root, slug, failure, f'doctor:{question_id}')
     return True
-
-
-def _exhausted_review_stage(detail: str) -> str | None:
-    if 'review budget exhausted:' in detail.lower():
-        return playbook.review_budget_stage_from_detail(detail)
-    return None
 
 
 def _grant_doctor_review_round(layout, stage: str, grant_id: str) -> None:
@@ -1384,9 +1389,9 @@ def _apply_retry_repair_cycle(
     if detail is None:
         detail = blocked.read_text(encoding='utf-8') if grant_id and blocked.is_file() else ''
     question_id = grant_id.removeprefix('doctor:')
-    stage = _exhausted_review_stage(detail)
+    stage = incidents.review_stage(_blocked_incident(root, slug, layout, detail), exhausted=True)
     budget_stop = stage is not None
-    pending_review = (defer_review and budget_stop and bool(playbook.review_budget_exhaustion_stage(detail))
+    pending_review = (defer_review and budget_stop
                       and review_budget.enabled(layout.artifact_root))
     if grant_id:
         guidance_path = logs / 'leader-guidance.yaml'
@@ -1468,7 +1473,7 @@ def apply_reopen_or_delegate(
                 and question_row.get('revision') in {None, layout.manifest.active_revision}
                 and selected_opt_id != 'pause_project'
                 and (selected_opt_id or str((answer_row or {}).get('text') or '').strip())):
-            grant_stage = _exhausted_review_stage(detail)
+            grant_stage = incidents.review_stage(_blocked_incident(root, slug, layout, detail), exhausted=True)
         if selected_opt_id in {'keep_existing_drop_fix', 'accept_current_stage', 'open_asset_ticket'}:
             if not recover_consumed and not _doctor_release(root, slug, layout, question_id, detail):
                 return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
@@ -1586,7 +1591,7 @@ def apply_reopen_or_delegate(
             try:
                 _delegate_content_fix(
                     root, slug, layout, directed[0], 0, source=source, question_id=question_id,
-                    review_grant_stage=grant_stage if grant_stage == _exhausted_review_stage(detail) else None,
+                    review_grant_stage=grant_stage if grant_stage == incidents.review_stage(_blocked_incident(root, slug, layout, detail), exhausted=True) else None,
                 )
                 if prior is not None:
                     incidents.record_attempt(root, slug, prior, f'guidance:{question_id}')
@@ -1689,21 +1694,18 @@ def _try_apply_playbook(
     record: dict | None = None,
 ) -> dict | None:
     """Apply an active matching rule only after the shared decision permits it."""
+    failure = _blocked_incident(root, slug, layout, detail)
     if playbook.is_auto_forbidden(
-        kind='escalation',
-        detail=detail,
-        reason=reason,
-        record=record,
-        artifact_root=layout.artifact_root,
+        kind='escalation', record=record, artifact_root=layout.artifact_root,
         state=layout.manifest.state.value,
-    ):
+    ) or (failure.code.startswith('legacy:') and incidents.legacy_incident(detail).auto_forbidden):
         return None
-    signature = playbook.incident_signature('repair', detail)
+    signature = _incident_signature(failure, detail)
     rule = playbook.match_rule(root, station='repair', signature=signature, slug=slug)
     if rule is None:
         return None
-    stage = playbook.review_budget_stage_from_detail(detail)
-    if _exhausted_review_stage(detail):
+    stage = incidents.review_stage(failure)
+    if incidents.review_stage(failure, exhausted=True):
         status = review_budget.review_budget_status(layout.artifact_root, stage)
         if status['exhausted'] and any(
             grant.get('source') == 'doctor' and grant.get('at_used') == status['used'] - 1
@@ -1742,9 +1744,8 @@ def _try_apply_playbook(
         asked_station = incident.station if incident is not None else _question_review_station(origin)
         if asked_station != _REVIEW_STATIONS[stage]:
             return None
-    failure = _blocked_incident(root, slug, layout, detail)
-    missing = _missing_dependencies(layout, detail, failure.station)
-    if playbook.review_budget_stage_from_detail(detail):
+    missing = _missing_dependencies(layout, failure)
+    if stage:
         failure = replace(failure, klass='content_quality')
     elif rule.action == 'delegate' and failure.code.startswith('legacy:'):
         failure = replace(failure, klass='deterministic_data')
@@ -1769,7 +1770,7 @@ def _try_apply_playbook(
     persisted['last_playbook_rule'] = rule.id
     write_yaml_atomic(record_path, persisted)
 
-    if stage and (review_budget.enabled(layout.artifact_root) or 'Review budget exhausted:' in detail):
+    if stage and (review_budget.enabled(layout.artifact_root) or incidents.review_stage(failure, exhausted=True)):
         review_budget.grant_extra_round(
             layout.artifact_root,
             stage,
@@ -1842,6 +1843,7 @@ def waiting_idle_for_topic(root: Path, slug: str, state: WorkflowState | str) ->
     record_path = logs / REPORT
     if not blocked.is_file():
         return False
+    layout = None
     try:
         detail = blocked.read_text(encoding='utf-8', errors='replace')
         if (root / 'projects' / slug / 'project.yaml').is_file():
@@ -1853,8 +1855,8 @@ def waiting_idle_for_topic(root: Path, slug: str, state: WorkflowState | str) ->
         return False
     if not isinstance(record, dict):
         return False
-    if (record.get('phase') == 'awaiting_dev' and record.get('dev_ticket')
-            and detail.startswith('Chờ dev lead sửa code:')):
+    if (layout is not None and record.get('phase') == 'awaiting_dev' and record.get('dev_ticket')
+            and _waiting_for_dev(_blocked_incident(root, slug, layout, detail), detail, record)):
         ticket = incidents.read_ticket(root, Path(record['dev_ticket']).stem)
         return _storyboard_routing_ticket_code(ticket) or bool(_product_validation_feedback(logs, ticket))
     if record.get('phase') != 'waiting_idle':
@@ -1948,7 +1950,7 @@ def _hold_for_dev(root: Path, slug: str, failure: incidents.Incident, record: di
                   incident_key=failure.key())
     write_yaml_atomic(logs / REPORT, record)
     summary = ' '.join(cause.split())[:160]
-    write_text_atomic(logs / 'blocked.txt', f'Chờ dev lead sửa code: {summary}\n')
+    incidents.write_blocked(logs / 'blocked.txt', f'Chờ dev lead sửa code: {summary}\n', failure)
     doctor_questions.supersede_kind(root, slug, 'escalation',
                                     reason=f'Chuyển sang phiếu kỹ thuật {ticket.stem}.')
     return {'awaiting_dev': True, 'ticket_id': ticket.stem}
@@ -1971,6 +1973,12 @@ def _diagnose_once(root: Path, slug: str, failure: incidents.Incident,
     diagnostic = _stage_incident(root, slug, failure, 'repair_diagnose')
     if incidents.decide(root, slug, diagnostic).action != 'run':
         return None
+    prompt += (
+        '\nIncident có cấu trúc: ' + json.dumps(asdict(failure), ensure_ascii=False)
+        + '\nMuốn định tuyến theo chẩn đoán mới thì ghi code, klass và target có vị trí cụ thể. '
+        'Với thiếu asset, ghi code needs_asset.missing, klass deterministic_data hoặc content_quality, '
+        'và target.scene hoặc target.file. Chỉ dùng cause và brief để giải thích cho người đọc.'
+    )
     plan = _ask(root, slug, 'coordinator_senior', 'repair_diagnose', prompt,
                 report, Diagnosis, invoke)
     write_yaml_atomic(cache, plan.model_dump(mode='json'))
@@ -1980,7 +1988,7 @@ def _diagnose_once(root: Path, slug: str, failure: incidents.Incident,
 
 def _editorial_evidence(layout, failure: incidents.Incident, detail: str) -> dict:
     rev = layout.artifact_root
-    stage = playbook.review_budget_stage_from_detail(detail)
+    stage = incidents.review_stage(failure)
     render_manifest = rev / product_review.RENDER_MANIFEST
     render_hash = sha256_file(render_manifest) if render_manifest.is_file() else ''
     budget, issues = {}, {}
@@ -2014,15 +2022,17 @@ def _editorial_context(evidence: dict, detail: str) -> list[dict]:
     if budget:
         context.append({
             'code': evidence['stage'], 'location': location,
+            'used': budget['used'], 'limit': budget['limit'],
             'summary': (
                 f'Ngân sách {evidence["stage"]} đã dùng {budget["used"]}/{budget["limit"]} lượt '
                 f'({review_budget.LEDGER}).'
             ),
         })
-    if not budget or 'review budget exhausted:' not in detail.lower():
+    if not budget or not budget['exhausted']:
         context.append({'code': 'escalation', 'location': location, 'summary': ' '.join(detail.split())[:200]})
     context.extend(
         {'code': code, 'location': at or location,
+         'kind': 'open_review_issue',
          'summary': 'Vấn đề còn mở' if len(code) <= 40 else f'Vấn đề còn mở ({code})'}
         for code, at in sorted(evidence['open_issues'].items())
     )
@@ -2082,10 +2092,7 @@ def _product_stop_key(failure: incidents.Incident) -> str:
     """Identify the two equivalent Trạm 12 stops on a particular render and target."""
     if failure.station != 'product_review' or not failure.input_hash:
         return ''
-    code = failure.code
-    if code.startswith('legacy:') and (
-            'review budget exhausted: product' in code
-            or 'trạm <n> chưa đạt; lỗi vượt phạm vi thợ dựng' in code):
+    if incidents.routing_code(failure) in {'review_budget.exhausted.product', 'product_review.outside_scope'}:
         return replace(failure, code=_PRODUCT_STOP_CODE).key()
     return ''
 
@@ -2094,7 +2101,8 @@ def _question_review_station(question: dict) -> str | None:
     for row in question.get('context') or []:
         stage = row.get('code')
         if stage not in _REVIEW_STATIONS:
-            stage = playbook.review_budget_stage_from_detail(row.get('summary', ''))
+            old = incidents.legacy_incident(row.get('summary', ''))
+            stage = next((stage for stage, station in _REVIEW_STATIONS.items() if station == old.station), None)
         if stage:
             return _REVIEW_STATIONS[stage]
     return None
@@ -2117,13 +2125,12 @@ def _escalation_matches_failure(
             return existing.get('status') == 'answered'
         previous = incidents.incident_by_key(root, slug, key)
         return previous is not None and _product_stop_key(previous) == product_stop_key
-    canonical_code = _budget_incident_code(failure.code)
-    if '<review-budget>' not in canonical_code:
+    if not incidents.review_stage(failure, exhausted=True):
         return False
     previous = incidents.incident_by_key(root, slug, key)
     return previous is not None and (
-        replace(previous, code=_budget_incident_code(previous.code)).key()
-        == replace(failure, code=canonical_code).key()
+        replace(previous, code=incidents.canonical_legacy_code(previous.code)).key()
+        == replace(failure, code=incidents.canonical_legacy_code(failure.code)).key()
     )
 
 
@@ -2159,14 +2166,13 @@ def _latest_escalation_evidence_at(layout, failure: incidents.Incident) -> datet
 
 
 def _question_budget_usage(question: dict, stage: str) -> tuple[int, int] | None:
-    budget_pattern = (
-        rf'(?:Review budget exhausted:\s*{re.escape(stage)};|'
-        rf'Ngân sách {re.escape(stage)} đã dùng)\s*(\d+)\s*/\s*(\d+)'
-    )
     for item in question.get('context') or []:
-        previous_budget = re.search(budget_pattern, item.get('summary', ''), re.IGNORECASE)
-        if previous_budget:
-            return int(previous_budget[1]), int(previous_budget[2])
+        if item.get('code') == stage and type(item.get('used')) is int and type(item.get('limit')) is int:
+            return item['used'], item['limit']
+        if 'used' not in item and item.get('code') in {None, stage, 'escalation'}:
+            usage = incidents.legacy_incident(item.get('summary', '')).usage
+            if usage is not None:
+                return usage
     return None
 
 
@@ -2219,7 +2225,8 @@ def _supersede_answered_duplicate(root: Path, slug: str, existing: dict, prior: 
 
 def _product_question_issues(question: dict) -> dict:
     return {row['code']: row['location'] for row in question.get('context') or []
-            if row.get('summary', '').startswith('Vấn đề còn mở')}
+            if row.get('kind') == 'open_review_issue'
+            or ('kind' not in row and incidents.legacy_incident(row.get('summary', '')).open_review_issue)}
 
 
 def completed_product_direction(rev: Path, event: dict) -> dict | None:
@@ -2279,7 +2286,7 @@ def _resume_completed_product_direction(root: Path, slug: str, layout, failure: 
     if prior is None:
         return False
     origin = incidents.incident_by_key(root, slug, prior['incident_key'])
-    if origin is None or _budget_incident_code(origin.code) != _budget_incident_code(failure.code):
+    if origin is None or incidents.canonical_legacy_code(origin.code) != incidents.canonical_legacy_code(failure.code):
         return False
     if any(ticket.get('slug') == slug and ticket.get('revision') == rev.name
            and not _is_obsolete_review_budget_ticket(root, ticket, layout.project_dir)
@@ -2310,7 +2317,7 @@ _STAGE_OWNER_ROLES = {
 }
 
 
-def _open_review_issues(artifact_root: Path | None, stage: str, detail: str = '') -> dict[str, str]:
+def _open_review_issues(artifact_root: Path | None, stage: str, issue_codes: tuple[str, ...] = ()) -> dict[str, str]:
     issues: dict[str, str] = {}
     if artifact_root is not None:
         try:
@@ -2355,13 +2362,8 @@ def _open_review_issues(artifact_root: Path | None, stage: str, detail: str = ''
                                 issues[li_code] = scene
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             pass
-    if not issues and detail:
-        match = re.search(r'issues=\[([^\]]+)\]', detail)
-        if match:
-            for item in match[1].split(','):
-                code = item.strip()
-                if code:
-                    issues[code] = ''
+    if not issues:
+        issues.update((code, '') for code in issue_codes)
     return issues
 
 
@@ -2369,14 +2371,14 @@ def _review_budget_doctor_options(
     stage: str,
     *,
     open_issues: dict[str, str] | None = None,
-    detail: str = '',
+    issue_codes: tuple[str, ...] = (),
     artifact_root: Path | None = None,
 ) -> list[dict]:
     stage_label = _STAGE_LABELS.get(stage, stage)
     owner_role = _STAGE_OWNER_ROLES.get(stage, 'editor')
     issues = dict(open_issues or {})
     if not issues:
-        issues = _open_review_issues(artifact_root, stage, detail)
+        issues = _open_review_issues(artifact_root, stage, issue_codes)
     issues_text = ', '.join(f'{code} ({loc})' if loc else code for code, loc in sorted(issues.items()))
     if issues_text:
         delegate_detail = (
@@ -2428,8 +2430,6 @@ def escalate_review_budget_exhausted(
 ) -> dict | None:
     """Diagnose an exhausted review-budget stop once per evidence and escalate to the doctor."""
     clean_detail = str(detail or '').strip()
-    if clean_detail.startswith('Chờ dev lead sửa code:') and playbook.review_budget_stage_from_detail(clean_detail):
-        clean_detail = clean_detail.removeprefix('Chờ dev lead sửa code:').strip()
     layout = resolve_project_layout(project_dir)
     logs = root / 'topics/logs' / slug
     logs.mkdir(parents=True, exist_ok=True)
@@ -2448,7 +2448,7 @@ def escalate_review_budget_exhausted(
     editorial_failure = replace(failure, input_hash=canonical_json_hash(evidence))
     product_stop_key = _product_stop_key(failure)
     reason = _normalize_incident_reason(clean_detail)
-    signature = playbook.incident_signature('repair', clean_detail)
+    signature = _incident_signature(failure, clean_detail)
 
     recovered = _recover_doctor_answer(
         root, slug, layout, logs, detail=clean_detail, failure=editorial_failure,
@@ -2468,7 +2468,7 @@ def escalate_review_budget_exhausted(
         if _escalation_matches_failure(
             root, slug, existing_question, editorial_failure, signature, product_stop_key=product_stop_key,
         ):
-            if product_stop_key or '<review-budget>' in failure.code:
+            if product_stop_key or incidents.review_stage(failure, exhausted=True):
                 prior = _answered_escalation(
                     root, slug, layout, editorial_failure, signature,
                     product_stop_key=product_stop_key, editorial_evidence=evidence,
@@ -2548,9 +2548,9 @@ def _escalate_to_supervisor(
 
     existing = doctor_questions.open_question(root, slug)
     phase = str(rec.get('phase') or '')
-    signature = playbook.incident_signature('repair', detail)
     cause = str(diag.get('cause') or rec.get('attention_reason') or reason or detail).strip()
     failure = editorial_failure or _blocked_incident(root, slug, layout, detail)
+    signature = _incident_signature(failure, detail)
     logs = root / 'topics/logs' / slug
     if not editorial_failure:
         val_outcome = _handle_validation_rejection(
@@ -2558,14 +2558,14 @@ def _escalate_to_supervisor(
         )
         if val_outcome is not None:
             return {'routed': val_outcome}
-        detected_asset = _detect_needs_asset(layout, detail, cause=cause)
+        detected_asset = _detect_needs_asset(layout, failure)
         if detected_asset is not None:
             asset_outcome = _handle_needs_asset(
                 root, slug, layout, logs, failure, detail, dict(rec), logs / REPORT, detected_asset,
                 diag_files=tuple(diag.get('files') or ()),
             )
             return {'routed': asset_outcome}
-    budget_stage = playbook.review_budget_stage_from_detail(detail)
+    budget_stage = incidents.review_stage(failure)
     diagnosed_options = _diagnosed_doctor_options(diag)
     if diagnosed_options is not None:
         options = diagnosed_options
@@ -2578,7 +2578,7 @@ def _escalate_to_supervisor(
         options = _review_budget_doctor_options(
             budget_stage,
             open_issues=open_issues,
-            detail=detail,
+            issue_codes=tuple((failure.details or {}).get('issues', ())),
             artifact_root=getattr(layout, 'artifact_root', None),
         )
     else:
@@ -2587,8 +2587,7 @@ def _escalate_to_supervisor(
             or hold
             or diag.get('requires_doctor') in {'pin', 'gate', 'account', 'safety'}
             or budget_stage
-            or script_review.CYCLE_LIMIT_REASON in detail
-            or 'Góp ý y khoa chưa có vị trí:' in detail
+            or incidents.routing_code(failure) in {'script_review.editorial_stop', 'medical_revision.missing_location'}
             or (rec.get('delegation') or {}).get('requires_doctor_reopen')):
         failure = replace(failure, klass='doctor_decision')
     else:
@@ -2626,7 +2625,7 @@ def _escalate_to_supervisor(
     if (existing is not None and (not product_stop_key or existing.get('incident_key') == failure.key())
             and _escalation_matches_failure(root, slug, existing, failure, signature)):
         return existing
-    missing = _missing_dependencies(layout, detail, failure.station)
+    missing = _missing_dependencies(layout, failure)
     decision = incidents.decide(root, slug, failure, missing_inputs=missing)
     if decision.action == 'ticket':
         return _hold_for_dev(root, slug, failure, rec, cause=cause,
@@ -2681,10 +2680,19 @@ def _escalate_to_supervisor(
     )
 
 
+def _ticket_code(ticket: dict) -> str:
+    code = str(ticket.get('code') or '')
+    if not code or code.startswith('legacy:'):
+        previous = incidents.legacy_incident(code)
+        if previous.code == 'legacy.unknown':
+            previous = incidents.legacy_incident(str(ticket.get('cause') or ''))
+        return previous.code
+    return code
+
+
 def _storyboard_routing_ticket_code(ticket: dict) -> bool:
-    code = str(ticket.get('code') or '').casefold()
     return (ticket.get('klass') == 'code_defect' and ticket.get('station') == 'revise_product'
-            and 'ngoài quyền sửa (editor)' in code and code.endswith('-> storyboard_director'))
+            and _ticket_code(ticket) == 'scope.storyboard_owner')
 
 
 def _product_validation_feedback(logs: Path, ticket: dict) -> str:
@@ -2694,41 +2702,34 @@ def _product_validation_feedback(logs: Path, ticket: dict) -> str:
         feedback = (logs / 'repair-scope-rejection.txt').read_text(encoding='utf-8').strip()
     except FileNotFoundError:
         return ''
-    norm_fb = incidents.normalize_legacy_reason(feedback)
-    code = str(ticket.get('code') or '').removeprefix('legacy:').removeprefix('valueerror: ')
-    return feedback if norm_fb and (code == norm_fb or norm_fb in code) else ''
+    code = str(ticket.get('code') or '')
+    if (code.startswith(('scope.', 'agent.validation.'))
+            and 'repair-scope-rejection.txt' in [Path(path).name for path in ticket.get('evidence', ())]):
+        return feedback
+    if code.startswith('legacy:') and incidents.legacy_incident(code, feedback=feedback).matches_feedback:
+        return feedback
+    return ''
 
 
 def obsolete_review_budget_ticket(ticket: dict, project: Path) -> bool:
     """A ticket for the old count cannot hold a stage that can run today."""
-    code = str(ticket.get('code') or '')
-    stage = playbook.review_budget_stage_from_detail(code)
-    if (not stage or 'review budget exhausted:' not in code.lower()
-            or ticket.get('station') != _REVIEW_STATIONS[stage]):
+    stage = _is_review_budget_ticket(ticket)
+    if not stage or ticket.get('station') != _REVIEW_STATIONS[stage]:
         return False
     try:
         layout = resolve_project_layout(project)
-        return (ticket.get('revision') == layout.manifest.active_revision
-                and review_budget.enabled(layout.artifact_root)
-                and not review_budget.review_budget_status(layout.artifact_root, stage)['exhausted'])
+        if str(ticket.get('revision') or '') != str(layout.manifest.active_revision):
+            return False
+        return not review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return False
 
 
 def _is_review_budget_ticket(ticket: dict) -> str | None:
-    code = str(ticket.get('code') or '')
-    cause = str(ticket.get('cause') or '')
-    combined = '\n'.join(filter(None, (code, cause)))
-    lower = combined.lower()
-    if 'review budget exhausted' not in lower and 'reviewbudgetexhausted' not in lower:
+    _prefix, _separator, stage = _ticket_code(ticket).rpartition('.')
+    if _prefix != 'review_budget.exhausted' or stage not in _REVIEW_STATIONS:
         return None
-    stage = playbook.review_budget_stage_from_detail(combined)
-    if not stage:
-        match = re.search(r'review\s*budget\s*exhausted[^a-z]*(script|visual|product)\b', lower)
-        stage = match[1] if match else None
-    if not stage or ticket.get('station') not in {None, '', 'repair', _REVIEW_STATIONS[stage]}:
-        return None
-    return stage
+    return stage if ticket.get('station') in {None, '', 'repair', _REVIEW_STATIONS[stage]} else None
 
 
 def sweep_review_budget_tickets(
@@ -2761,10 +2762,10 @@ def sweep_review_budget_tickets(
             continue
         try:
             detail = blocked.read_text(encoding='utf-8', errors='replace')
-            blocked_stage = playbook.review_budget_exhaustion_stage(detail)
+            layout = resolve_project_layout(project)
+            blocked_stage = incidents.review_stage(_blocked_incident(root, t_slug, layout, detail), exhausted=True)
             if blocked_stage != ticket_stage:
                 continue
-            layout = resolve_project_layout(project)
             if not review_budget.enabled(layout.artifact_root):
                 continue
             if not review_budget.review_budget_status(layout.artifact_root, blocked_stage)['exhausted']:
@@ -2832,6 +2833,7 @@ def _agent_validation_feedback(
     step: str,
     detail: str,
     code: str = '',
+    evidence: tuple[str, ...] = (),
 ) -> tuple[str, dict] | None:
     from healthvideo.workflows.runner import AGENT_STEPS
 
@@ -2851,13 +2853,11 @@ def _agent_validation_feedback(
         return None
     if step in AGENT_STEPS and step != guidance_step:
         return None
-    norm_fb = incidents.normalize_legacy_reason(feedback)
-    if not norm_fb:
-        return None
-    code_body = str(code or '').removeprefix('legacy:').removeprefix('valueerror: ').strip()
-    norm_detail = incidents.normalize_legacy_reason(_normalize_incident_reason(detail))
-    if (norm_fb == code_body or norm_fb in code_body
-            or norm_fb == norm_detail or norm_fb in norm_detail):
+    if (code.startswith(('scope.', 'agent.validation.'))
+            and 'repair-scope-rejection.txt' in [Path(path).name for path in evidence]):
+        return feedback, guidance
+    if ((not code or code.startswith('legacy:'))
+            and any(incidents.legacy_incident(text, feedback=feedback).matches_feedback for text in (code, detail))):
         return feedback, guidance
     return None
 
@@ -2887,7 +2887,7 @@ def _handle_validation_rejection(
 ) -> str | None:
     revision = layout.manifest.active_revision
     matched = _agent_validation_feedback(
-        logs, revision=revision, step=failure.station, detail=detail, code=failure.code,
+        logs, revision=revision, step=failure.station, detail=detail, code=failure.code, evidence=failure.evidence,
     )
     if matched is None:
         return None
@@ -2977,7 +2977,7 @@ def _handle_validation_rejection(
             options=options,
             allow_free_text=True,
             fingerprint=f'escalation:validation:{val_key}:{doctor_failure.key()[:12]}',
-            signature=playbook.incident_signature('repair', detail),
+            signature=_incident_signature(failure, detail),
             incident=doctor_failure,
         )
     record.update(phase='needs_attention', attention_reason=feedback)
@@ -2986,86 +2986,61 @@ def _handle_validation_rejection(
 
 
 def _detect_needs_asset(
-    layout,
-    detail: str,
-    *,
-    cause: str = '',
-    brief: str = '',
+    layout, failure: incidents.Incident, *, diagnosis: Diagnosis | None = None,
 ) -> dict | None:
+    if failure.code.startswith('unclassified.'):
+        return None
     rev = layout.artifact_root
-    part_scenes: list[str] = []
-    part_missing: list[str] = []
-    try:
-        from healthvideo.workflows import storyboard_parts
+    code = incidents.routing_code(failure)
+    target = failure.target
+    if diagnosis and diagnosis.code and diagnosis.code.startswith('needs_asset.'):
+        code = diagnosis.code
+        target = diagnosis.target or target
+    details = failure.details or {}
+    scenes = set(details.get('scenes', ()))
+    missing = list(details.get('missing', ())) if code.startswith('needs_asset.') else []
+    from healthvideo.workflows import storyboard_parts, visual_review
 
+    try:
         if (rev / 'script/script.yaml').is_file() and storyboard_parts.enabled(rev):
-            for sid, (st, msg) in sorted(storyboard_parts.part_details(rev).items()):
-                if st == 'needs_asset':
-                    part_scenes.append(sid)
-                    if msg:
-                        part_missing.append(msg)
+            for scene, (status, message) in sorted(storyboard_parts.part_details(rev).items()):
+                if status == 'needs_asset':
+                    scenes.add(scene)
+                    if message:
+                        missing.append(message)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         pass
-    combined = '\n'.join(filter(None, (detail, cause, brief, *part_missing)))
-    lower = combined.casefold()
-    credit_card = 'needs_asset.credit_card' in lower or 'creditcard requires used asset metadata' in lower
-    text_match = (
-        'needs_asset' in lower
-        or credit_card
-        or 'thiếu asset y khoa có phép' in lower
-        or 'thiếu component anatomy' in lower
-    )
-    if not text_match and not part_scenes:
+    if not code.startswith('needs_asset.') and not scenes:
         return None
-    from healthvideo.workflows.visual_review import (
-        EXHAUSTED_CODE,
-        exhausted_asset_evidence,
-    )
-
     try:
-        visual_evidence = exhausted_asset_evidence(rev) if EXHAUSTED_CODE in lower else []
+        visual_evidence = (visual_review.exhausted_asset_evidence(rev)
+                           if code == visual_review.EXHAUSTED_CODE else [])
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
         visual_evidence = []
-    visual_scenes = {scene for item in visual_evidence for scene in item['scenes']}
-    explicit_targets = re.findall(
-        rf'(?im)\b(?:scene|part|cảnh)\s+({_R5_SCENE_ID})\s+needs_asset\b'
-        rf'|\bneeds_asset\.credit_card +({_R5_SCENE_ID})\b',
-        combined,
-    )
-    for group in re.findall(rf'\b{re.escape(EXHAUSTED_CODE)}:\s*({_R5_SCENE_ID}(?:,\s*{_R5_SCENE_ID})*)',
-                            combined):
-        visual_scenes.update(re.findall(_R5_SCENE_ID, group))
-    scenes = sorted(set(part_scenes) | visual_scenes | {a or b for a, b in explicit_targets})
-    missing = list(dict.fromkeys(re.findall(
-        r'\bvideo/src/anatomy/([A-Za-z0-9_]+)\.tsx\b', combined)))
-    for names in re.findall(
-        r'thiếu component anatomy\s*[:(]\s*(\w+(?:\s*,\s*\w+)*)', combined, re.IGNORECASE,
-    ):
-        for token in re.findall(r'\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b', names):
-            if token not in missing:
-                missing.append(token)
-    for item in part_missing:
-        clean = ' '.join(item.split()).strip()
-        if clean and clean not in missing:
-            missing.append(clean)
-    for item in visual_evidence:
-        if item['asset'] not in missing:
-            missing.append(item['asset'])
-    if not scenes and not missing:
-        return None
+    scenes.update(scene for item in visual_evidence for scene in item['scenes'])
+    missing.extend(item['asset'] for item in visual_evidence)
+    if target.scene:
+        scenes.add(target.scene)
+    elif diagnosis and diagnosis.code == code and target.file and not missing:
+        missing.append(target.file)
+    credit_card = code == 'needs_asset.credit_card'
     if credit_card:
         missing.append('metadata ghi công của các asset thực sự được dùng')
+    if not scenes and not missing:
+        return None
+    scenes = sorted(scenes)
+    missing = list(dict.fromkeys(missing))
     key = canonical_json_hash([
         layout.manifest.active_revision,
         'needs_asset',
         scenes,
-        missing or [incidents.normalize_legacy_reason(cause or detail)],
+        missing or [code],
     ])[:16]
     return {
         'key': key,
         'scenes': scenes,
         'missing': missing,
-        'summary': ' '.join((cause or detail).split())[:200],
+        'summary': ' '.join(failure.message.split())[:200],
         'visual_evidence': visual_evidence,
         'credit_card': credit_card,
     }
@@ -3235,7 +3210,7 @@ def _handle_needs_asset(
             options=options,
             allow_free_text=True,
             fingerprint=f'escalation:needs_asset:{key}:{doctor_failure.key()[:12]}',
-            signature=playbook.incident_signature('repair', detail),
+            signature=_incident_signature(failure, detail),
             incident=doctor_failure,
         )
     record.update(
@@ -3271,9 +3246,9 @@ def _special_escalation_key(
     layout, logs: Path, failure: incidents.Incident, detail: str,
 ) -> str | None:
     validation = _agent_validation_feedback(
-        logs, revision=failure.revision, step=failure.station, detail=detail, code=failure.code,
+        logs, revision=failure.revision, step=failure.station, detail=detail, code=failure.code, evidence=failure.evidence,
     )
-    asset = None if validation else _detect_needs_asset(layout, detail)
+    asset = None if validation else _detect_needs_asset(layout, failure)
     if not validation and asset is None:
         return None
     path = logs / REPORT
@@ -3380,26 +3355,18 @@ def _pending_doctor_answer(
     raw_failure = _blocked_incident(root, slug, layout, detail) if detail else failure
     if raw_failure is None:
         return None
-    stage = playbook.review_budget_stage_from_detail(detail)
-    exhausted_stage = _exhausted_review_stage(detail)
+    stage = incidents.review_stage(raw_failure)
+    exhausted_stage = incidents.review_stage(raw_failure, exhausted=True)
     p_stop_key = product_stop_key or _product_stop_key(raw_failure)
     ev = editorial_evidence
     if ev is None and detail:
-        is_editorial_stop = (
-            'Review budget exhausted:' in detail
-            or script_review.CYCLE_LIMIT_REASON in detail
-            or 'Trạm 07 cần hướng dẫn:' in detail
-            or 'Trạm 12 cần hướng dẫn:' in detail
-            or 'Trạm 12 chưa đạt' in detail
-            or 'Storyboard cần hướng dẫn:' in detail
-            or 'Góp ý y khoa chưa có vị trí:' in detail
-        )
+        is_editorial_stop = stage or incidents.routing_code(raw_failure) == 'medical_revision.missing_location'
         if is_editorial_stop:
             ev = _editorial_evidence(layout, raw_failure, detail)
     cur_failure = failure or (
         replace(raw_failure, input_hash=canonical_json_hash(ev)) if ev is not None else raw_failure
     )
-    signature = playbook.incident_signature('repair', detail) if detail else ''
+    signature = _incident_signature(raw_failure, detail) if detail else ''
     special_key = _special_escalation_key(layout, logs, raw_failure, detail) if ev is None and detail else None
 
     for row in questions:
@@ -3562,7 +3529,7 @@ def _recover_doctor_answer(
            for t in incidents.open_tickets(root)):
         return 'needs_attention'
     if pending.mode == 'review_grant':
-        stage = _exhausted_review_stage(detail)
+        stage = incidents.review_stage(_blocked_incident(root, slug, layout, detail), exhausted=True)
         try:
             _grant_doctor_review_round(layout, stage, f'doctor:{pending.question_id}')
             _release(root, slug)
@@ -3675,26 +3642,27 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             return 'waiting_retry'
         return 'idle'
     detail = blocked.read_text(encoding='utf-8', errors='replace')
-    if detail.strip().startswith('Chờ dev lead sửa code:') and playbook.review_budget_stage_from_detail(detail):
-        detail = detail.strip().removeprefix('Chờ dev lead sửa code:').strip()
-        record.pop('dev_ticket', None)
     failure = _blocked_incident(root, slug, layout, detail)
-    if re.search(r'\bneeds_new_visual(?: \(|[.]exhausted:)', detail):
+    waiting_dev = _waiting_for_dev(failure, detail, record)
+    if waiting_dev and incidents.review_stage(failure, exhausted=True):
+        record.pop('dev_ticket', None)
+        waiting_dev = False
+    if incidents.routing_code(failure) in {'needs_new_visual.unavailable', 'needs_new_visual.exhausted'}:
         # A confirmed Station 12 replacement requires new output. Keep this stop
         # outside the fixer route, which can only select assets already on disk.
         return 'needs_attention'
-    if failure.klass == 'doctor_decision' and failure.code == 'tts_qa':
+    if failure.klass == 'doctor_decision' and incidents.routing_code(failure) == 'tts_qa':
         return 'needs_attention'
-    missing = _missing_dependencies(layout, detail, failure.station)
+    missing = _missing_dependencies(layout, failure)
     if missing:
         incidents.decide(root, slug, failure, missing_inputs=missing)
         return 'waiting_dependency'
     linked_ticket = record.get('dev_ticket')
     ticket = incidents.read_ticket(root, Path(linked_ticket).stem) if (
-        linked_ticket and (detail.strip().startswith('Chờ dev lead sửa code:')
+        linked_ticket and (waiting_dev
                            or record.get('incident_key') == failure.key())
     ) else None
-    if ticket is None and detail.strip().startswith('Chờ dev lead sửa code:'):
+    if ticket is None and waiting_dev:
         ticket = next(
             (t for t in incidents.open_tickets(root)
              if t.get('slug') == slug
@@ -3715,14 +3683,14 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 str(open_t['id']),
                 reason='Hết lượt chấm là quyết định của bác sĩ; chuyển sang câu hỏi bác sĩ.',
             )
-            if detail.strip().startswith('Chờ dev lead sửa code:') and open_t.get('cause'):
+            if waiting_dev and open_t.get('cause'):
                 detail = str(open_t['cause'])
                 failure = _blocked_incident(root, slug, layout, detail)
             if ticket and ticket.get('id') == open_t.get('id'):
                 ticket = None
                 record.pop('dev_ticket', None)
     if ticket is not None and ticket.get('status') == 'obsolete':
-        if detail.strip().startswith('Chờ dev lead sửa code:') and ticket.get('cause'):
+        if waiting_dev and ticket.get('cause'):
             detail = str(ticket['cause'])
             failure = _blocked_incident(root, slug, layout, detail)
         ticket = None
@@ -3738,12 +3706,12 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 str(ticket['id']),
                 reason='Hết lượt chấm là quyết định của bác sĩ; chuyển sang câu hỏi bác sĩ.',
             )
-        if detail.strip().startswith('Chờ dev lead sửa code:') and ticket.get('cause'):
+        if waiting_dev and ticket.get('cause'):
             detail = str(ticket['cause'])
             failure = _blocked_incident(root, slug, layout, detail)
         ticket = None
         record.pop('dev_ticket', None)
-    if detail.strip().startswith('Chờ dev lead sửa code:') or ticket is not None:
+    if waiting_dev or ticket is not None:
         if ticket is None:
             return 'awaiting_dev'
         if ticket['status'] == 'open':
@@ -3819,7 +3787,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     recovered = _recover_doctor_answer(root, slug, layout, logs, detail=detail)
     if recovered is not None:
         return recovered
-    stage = playbook.review_budget_exhaustion_stage(detail)
+    stage = incidents.review_stage(failure, exhausted=True)
     from healthvideo.workflows.runner import guidance_step_allowed
 
     if stage and review_budget.enabled(layout.artifact_root):
@@ -3851,20 +3819,17 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     )
     if val_outcome is not None:
         return val_outcome
-    detected_asset = _detect_needs_asset(layout, detail)
+    detected_asset = _detect_needs_asset(layout, failure)
     if detected_asset is not None:
         return _handle_needs_asset(
             root, slug, layout, logs, failure, detail, record, record_path, detected_asset,
         )
     # Each retry gets a new log path. It is evidence, not a new failure.
     reason = _normalize_incident_reason(detail)
-    signature = playbook.incident_signature('repair', detail)
-    product_plan = _product_review_presentation_plan(layout, reason)
+    signature = _incident_signature(failure, detail)
+    product_plan = _product_review_presentation_plan(layout, failure)
     editorial_stop = product_plan is None and (
-        'Review budget exhausted:' in detail or script_review.CYCLE_LIMIT_REASON in detail
-        or 'Trạm 07 cần hướng dẫn:' in detail or 'Trạm 12 cần hướng dẫn:' in detail
-        or 'Trạm 12 chưa đạt' in detail
-        or 'Storyboard cần hướng dẫn:' in detail or 'Góp ý y khoa chưa có vị trí:' in detail
+        incidents.review_stage(failure) or incidents.routing_code(failure) == 'medical_revision.missing_location'
     )
     evidence = _editorial_evidence(layout, failure, detail) if editorial_stop else None
     editorial_failure = replace(failure, input_hash=canonical_json_hash(evidence)) if evidence else failure
@@ -3876,7 +3841,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         if _escalation_matches_failure(
             root, slug, existing_question, editorial_failure, signature, product_stop_key=product_stop_key,
         ):
-            if product_stop_key or '<review-budget>' in failure.code:
+            if product_stop_key or incidents.review_stage(failure, exhausted=True):
                 prior = _answered_escalation(root, slug, layout, editorial_failure, signature,
                                              product_stop_key=product_stop_key, editorial_evidence=evidence)
                 if prior is not None:
@@ -3908,7 +3873,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             )
             if applied is not None:
                 return 'retry_requested'
-        stage = playbook.review_budget_stage_from_detail(detail)
+        stage = incidents.review_stage(failure)
         if (stage and review_budget.enabled(layout.artifact_root)
                 and not review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']
                 and any(row.get('outcome') == 'dispatched'
@@ -3977,7 +3942,10 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
             write_yaml_atomic(record_path, record)
             return 'retry_requested'
-    r5_plan = _r5_presentation_plan(layout, reason)
+    if failure.code.startswith('unclassified.'):
+        _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
+        return 'awaiting_dev'
+    r5_plan = _r5_presentation_plan(layout, failure)
     presentation = r5_plan or product_plan
     presentation_plan, presentation_signature = presentation if presentation else (None, None)
     if presentation_signature and _presentation_limit_reached(
@@ -4131,9 +4099,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 _hold_for_dev(root, slug, failure, record, cause=reason)
                 return 'awaiting_dev'
         record['diagnosis'] = plan.model_dump(mode='json')
-        detected_asset = _detect_needs_asset(
-            layout, detail, cause=plan.cause, brief=plan.brief,
-        )
+        detected_asset = _detect_needs_asset(layout, failure, diagnosis=plan)
         if detected_asset is not None:
             record['attempts'] = max(0, record['attempts'] - 1)
             return _handle_needs_asset(
@@ -4159,8 +4125,11 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 return 'waiting_input'
             use_revise_product = not plan.requires_doctor and _can_delegate_revise_product(layout, plan.delegate_role)
             if use_revise_product and presentation_signature is None:
-                scenes = _presentation_scenes(reason) or _presentation_scenes(plan.brief)
-                presentation_signature = _presentation_signature({(scene, reason) for scene in scenes or {''}})
+                scene = (plan.target or failure.target).scene
+                scenes = set(plan.scenes or ()) | ({scene} if scene else set())
+                presentation_signature = _presentation_signature(
+                    {(scene, plan.code or incidents.routing_code(failure)) for scene in scenes or {''}},
+                )
             if use_revise_product and _presentation_limit_reached(
                 _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
             ):
@@ -4229,7 +4198,10 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         if before_bytes or before_paths:
             _restore_workspace(root, before_bytes, before_paths)
         stage = _stage_incident(root, slug, failure, repair_stage)
-        if isinstance(error, AllAgentsExhausted) or classify_failure(error) == 'transient':
+        error_incident = incidents.classify_exception(error, revision=failure.revision, station=repair_stage)
+        if (isinstance(error, (AllAgentsExhausted, ConnectionError, TimeoutError, subprocess.TimeoutExpired))
+                or (isinstance(error, OSError) and getattr(error, 'winerror', None) in {32, 33})
+                or error_incident.klass == 'transient'):
             stage = replace(stage, klass='transient')
             incidents.record_attempt(root, slug, stage, 'failed')
             decision = incidents.decide(root, slug, stage)

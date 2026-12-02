@@ -27,7 +27,7 @@ from healthvideo.env import (
 from healthvideo.storage.files import read_yaml, write_text_atomic, write_yaml_atomic
 from healthvideo.storage.queue import load_queue
 from healthvideo.storage.revisions import create_revision
-from healthvideo.workflows import app_update, doctor_questions
+from healthvideo.workflows import app_update, doctor_questions, incidents
 from healthvideo.workflows.gate_review import resume_gate
 from healthvideo.workflows.package import package_project
 from healthvideo.workflows.production_retry import clear_retry, retry_deadlines
@@ -458,7 +458,10 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
                                 event = 'đã đóng gói'
                             except (OSError, TypeError, ValueError) as error:
                                 event = f'bị chặn đóng gói: {error}'
-                                write_text_atomic(logs / path.name / 'blocked.txt', f'{event}\n')
+                                failure = incidents.exception_incident(
+                                    error, revision=project.active_revision, station='package',
+                                )
+                                incidents.write_blocked(logs / path.name / 'blocked.txt', f'{event}\n', failure)
                         elif project.state == WorkflowState.PACKAGED:
                             event = 'đã đóng gói'
                         elif project.state == WorkflowState.BLOCKED or path.name in report.blocked:
