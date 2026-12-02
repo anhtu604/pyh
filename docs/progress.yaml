@@ -664,6 +664,6 @@ phases:
     note: 'Xong 7e167b6: hết lượt tạo hình ở chủ đề không phải gout và thẻ ghi công rỗng giờ giao Thợ sửa rồi hỏi bác sĩ có phương án, không chặn hay mở phiếu. pytest 3640 đạt, 4 bỏ qua; Ruff sạch.'
   - id: FIX.SPLIT
     title: 'Lỗi chưa kiểm được không chặn; lỗi cần hình mới đi đường tạo hình; dự án được nhả phiếu phải chạy lại'
-    status: doing
+    status: done
     owner: codex
-    note: 'Gạo lứt cần hình mới ở hook; Hóc xương cá nhả phiếu nhưng không dựng lại; Uống 1 viên C bị đường thiếu asset bắt nhầm.'
+    note: 'Xong ce18b0e: lỗi người chấm chưa kiểm được không chặn mà lên cổng video; lỗi cần hình mới mở lượt FLUX mới khi an toàn; dự án được nhả phiếu dựng lại đúng một lần; đường thiếu asset cần cảnh/asset cụ thể. pytest 3651 đạt, 4 bỏ qua; Ruff sạch.'
