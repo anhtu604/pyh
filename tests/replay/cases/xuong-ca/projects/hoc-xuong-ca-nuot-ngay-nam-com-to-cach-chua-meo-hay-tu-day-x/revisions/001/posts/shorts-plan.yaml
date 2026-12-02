@@ -1,0 +1,26 @@
+schema_version: '1.0'
+revision_hash: e0f741cf0cf958e6e5e9ec71ebbbbeadc8224e13d306d85bd7deaab57e45785c
+clips:
+- id: CL01
+  title: 'Hóc xương cá: nuốt cơm có làm xương trôi?'
+  hook_text: Hóc xương cá, nuốt nắm cơm to có làm xương trôi không?
+  start_scene_id: S02
+  end_scene_id: S08
+  hook_scene_id: S44
+  outro_scene_id: S45
+  target_seconds: 88
+  loop_bridge: Từ câu hỏi hóc xương cá có nên nuốt nắm cơm to ở đầu clip, chốt lại
+    bằng ba bước dừng ăn, không móc họng và đi khám để lấy xương an toàn.
+  caption: 'Hóc xương cá mà cố nuốt nắm cơm to không bảo đảm lấy xương ra, ngược lại
+    có thể đẩy xương sắc cắm sâu hơn vào thành thực quản [claim:M04]. Thực quản có
+    đoạn hẹp tự nhiên nằm sát động mạch chủ [claim:M01], nên cố đẩy mù dễ tăng rủi
+    ro thay vì xử trí an toàn. Khi nghi mắc xương: dừng ăn, không tự móc họng, đến
+    cơ sở y tế để được khám và lấy xương khi cần [claim:P01].'
+  safety_caveat: Cố nuốt cơm không bảo đảm lấy xương ra và có thể làm xương cắm sâu
+    hơn; biến chứng mạch máu phụ thuộc vị trí mắc và việc xuyên thành thực quản, không
+    thể tự đoán tại nhà. Khi nghi mắc xương cá, dừng ăn, không tự móc họng và đến
+    cơ sở y tế để được khám, lấy xương khi cần.
+  safe_zone_checked: true
+  mascot_max_width_percent: 25.0
+  subtitle_position: bottom_center
+  hook_window_seconds: 2.0

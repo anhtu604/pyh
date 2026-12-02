@@ -1,0 +1,109 @@
+schema_version: '1.0'
+id: S03
+start_frame: 866
+duration_frames: 436
+narration: 'Có một chỗ dễ nghĩ nhầm: đường trong cơ thể không chỉ đến từ bữa ăn. Khi
+  nhịn kéo dài và kho đường dự trữ đã cạn, cơ thể vẫn có thể tạo đường từ nguyên liệu
+  khác. Gan là nơi chính làm việc này; phần vỏ thận cũng góp một phần nhỏ hơn.'
+shots:
+- id: S03_SH01
+  kind: mechanism
+  tier: organ
+  component: ScaleChain
+  asset_paths:
+  - assets/r5/servier-liver-gallbladder.png
+  - assets/r5/servier-kidney-section.png
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: kho_duong_du_tru
+    compartment: gan
+    change: giam_du_tru_khi_nhin
+    outcome: kich_hoat_tao_duong_noi_sinh
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N03
+      phrase: nhịn kéo
+  - actor: gan
+    compartment: vung_gan
+    change: nhan_nguyen_lieu_khac
+    outcome: tao_duong_chinh_o_gan
+    start:
+      kind: phrase
+      line_id: N03
+      phrase: nhịn kéo
+    end:
+      kind: phrase
+      line_id: N03
+      phrase: nguyên liệu
+  - actor: vo_than
+    compartment: mat_cat_than
+    change: ho_tro_tao_duong
+    outcome: dong_gop_phan_nho_hon
+    start:
+      kind: phrase
+      line_id: N03
+      phrase: nguyên liệu
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Gan
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N03
+      phrase: nhịn kéo
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Vỏ thận
+    start:
+      kind: phrase
+      line_id: N03
+      phrase: nhịn kéo
+    end:
+      kind: phrase
+      line_id: N03
+      phrase: nguyên liệu
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Gan là nơi chính tạo đường mới khi kho dự trữ cạn, vỏ thận góp một
+  phần nhỏ hơn.
+on_screen_text: Gan và vỏ thận đều có thể tạo đường mới
+script_line_id: N03
+claim_id: C01
+chapter_id: CH01
+source_marker: '[5]'
+visual: anatomy_animation
+explainer_layer_id: L1
+anatomy:
+  subject: liver_organ
+  state: normal
+  severity: 0.0
+  motion: Định vị gan và phần vỏ thận bằng hình giải phẫu có phép khi kho đường dự
+    trữ cạn; sơ đồ định vị chức năng, không vẽ cấp máu hay vi thể chưa có nguồn.
+evidence_highlight: null
+motion:
+  transition_in: wipe-transitions
+visual_assets: []
+script_sha256: b984fea3caafe62a3af37427fe842949de9837943ac8eb5a4bdb7c58d7dbc175
+status: ok

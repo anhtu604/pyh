@@ -1,0 +1,86 @@
+schema_version: '1.0'
+id: S28
+start_frame: 4433
+duration_frames: 224
+narration: Bác sĩ còn có thể đánh giá vết thương và nguy cơ viêm gan B, C tùy trường
+  hợp. Vì thế việc đi khám vẫn có ích ngay cả khi bạn không được kê thuốc dự phòng.
+script_line_id: N28
+claim_id: E05
+chapter_id: CH01
+source_marker: '[3, 4]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Bác sĩ đánh giá vết thương và viêm gan B, C
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S28_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N28
+    phrase: viêm gan
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S28_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N28
+    phrase: có ích
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S28_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 3965e8aa4275975cc2a6920e3120b29e797b8b702bc2444f0a962535d0372716
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

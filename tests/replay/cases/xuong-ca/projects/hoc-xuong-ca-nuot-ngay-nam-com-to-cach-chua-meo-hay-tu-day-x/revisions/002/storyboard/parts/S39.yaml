@@ -1,0 +1,123 @@
+schema_version: '1.0'
+id: S39
+start_frame: 13386
+duration_frames: 316
+narration: Dừng ăn, không móc, đi khám. Nếu cả bàn vẫn đang cãi nhau xem nên nuốt
+  thêm món gì cho trôi, bạn cứ lặng lẽ gác đũa rồi đứng dậy. Thắng một cuộc tranh
+  luận ở bàn ăn chẳng đáng bằng việc xương được xử trí đúng.
+script_line_id: N39
+claim_id: P01
+chapter_id: CH06
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/thumbs_up.png
+  role: mascot
+  pose: thumbs_up
+script_sha256: 4a7deaf27358497272362b05fe940bce3b48959bb8704502548ab7ffc0e03cf2
+status: ok
+mascot_pose: thumbs_up
+visual: whiteboard
+on_screen_text: Dừng ăn, không móc, đi khám.
+shots:
+- id: S39_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id001
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N39
+    phrase: bạn cứ lặng lẽ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S39_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N39
+      phrase: bạn cứ lặng lẽ
+  text_windows:
+  - kind: takeaway
+    text: Dừng ăn, không móc, đi khám.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N39
+      phrase: bạn cứ lặng lẽ
+    claim_ids:
+    - P01
+    exception_reason: null
+  long_shot_reason: null
+- id: S39_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N39
+    phrase: bạn cứ lặng lẽ
+  end:
+    kind: phrase
+    line_id: N39
+    phrase: Thắng một cuộc tranh luận
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S39_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N39
+      phrase: bạn cứ lặng lẽ
+    end:
+      kind: phrase
+      line_id: N39
+      phrase: Thắng một cuộc tranh luận
+  text_windows: []
+  long_shot_reason: null
+- id: S39_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N39
+    phrase: Thắng một cuộc tranh luận
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S39_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N39
+      phrase: Thắng một cuộc tranh luận
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null

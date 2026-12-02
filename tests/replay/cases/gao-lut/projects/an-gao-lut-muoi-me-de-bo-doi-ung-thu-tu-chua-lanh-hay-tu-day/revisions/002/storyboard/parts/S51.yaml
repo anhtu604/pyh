@@ -1,0 +1,60 @@
+schema_version: '1.0'
+id: S51
+start_frame: 22974
+duration_frames: 333
+narration: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu
+  thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình.
+  Cảm ơn bạn đã xem video!
+shots:
+- id: S51_SH01
+  kind: credit
+  tier: null
+  component: CreditCard
+  asset_paths:
+  - assets/r5/servier-liver-gallbladder.png
+  - assets/r5/servier-kidney-section.png
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q1
+  - Q2
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions: []
+  text_windows:
+  - kind: credit
+    text: 'Hình giải phẫu: Servier Medical Art (CC BY 4.0) · Reactome Icon Library
+      (CC BY 4.0)'
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N51
+      phrase: hay và
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+script_line_id: N51
+claim_id: null
+chapter_id: CH06
+source_marker: null
+visual: brand_outro
+evidence_highlight: null
+mascot_pose: thumbs_up
+visual_assets:
+- path: assets/brand/pyh-logo.svg
+  role: brand
+  pose: null
+- path: assets/brand/thumbs_up.png
+  role: mascot
+  pose: thumbs_up
+script_sha256: fdc940b71f4f7fa8949cd1b1fb14d13979cb229dfe1f02864f9c95957ea2bedd
+status: ok

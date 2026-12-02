@@ -1,0 +1,24 @@
+at: '2026-11-27T11:20:02.610647+00:00'
+by: doctor-chat
+kind: edit_script
+brief: 'Chỉ rút gọn lời đọc dòng N53 (clip_outro của CL01) trong revisions/002/script/script.yaml,
+  còn khoảng 30-33 từ, để ước lượng thời lượng (estimate_line_ms cộng đệm) không quá
+  8,0 s (240 frames). Giữ nguyên claim_id C08, source_marker [1], purpose clip_outro,
+  clip_id CL01 và ý chốt: không tự thử nhịn đói theo lời truyền miệng; ăn kém hoặc
+  sụt cân thì báo đội điều trị để được đánh giá dinh dưỡng sớm; xem bản đầy đủ trên
+  kênh. Không thêm hay đổi claim y khoa, không đụng các dòng khác. Sau đó storyboard_director
+  đồng bộ S53.yaml theo lời mới và ghép lại storyboard để validate_estimated_layout
+  không còn lỗi. Revision đã có product-review-log, nên đi qua quy trình mở lại và
+  duyệt lại hiện hành vì lời đọc thay đổi.'
+context:
+  source: leader-repair
+  cause: Lời đọc dòng N53 (purpose clip_outro, clip CL01, cảnh S53) dài 44 từ. Khi
+    validate_estimated_layout chạy retime_storyboard theo estimate_line_ms, N53 ước
+    ~9078 ms nên S53 thành ~282 frames (9,4 s), vượt giới hạn cứng 8 s (240 frames)
+    của clip-only outro trong validate_clip_plan (clip_plan.py). Đây không phải lỗi
+    code. Quy tắc 8 s đúng, và các kiểm tra R5 khác đều đạt (0 lỗi R5, D1 6,25%).
+    Storyboard_director không được sửa script.yaml nên không tự khắc phục được. Lỗi
+    nằm ở độ dài lời đọc của script, không phải ở bố cục hay hình.
+  revision: '002'
+applied: true
+attempts: 1

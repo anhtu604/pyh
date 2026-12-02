@@ -1,0 +1,25 @@
+sources:
+- source_id: europepmc-31082163
+  decision: included
+  reason: 'Chọn theo câu hỏi: StatPearls physiology chapter; Abstract only; định danh
+    đối chiếu Europe PMC core, mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-40055608
+  decision: included
+  reason: 'Chọn theo câu hỏi: Systematic review and meta-analysis; định danh đối chiếu
+    Europe PMC core, mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-40970988
+  decision: included
+  reason: 'Chọn theo câu hỏi: Systematic review; định danh đối chiếu Europe PMC core,
+    mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-34144781
+  decision: included
+  reason: 'Chọn theo câu hỏi: Clinical practice guideline; định danh đối chiếu Europe
+    PMC core, mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-33946039
+  decision: included
+  reason: 'Chọn theo câu hỏi: Practical clinical guideline; định danh đối chiếu Europe
+    PMC core, mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-36567081
+  decision: included
+  reason: 'Chọn theo câu hỏi: Linked corrigendum; metadata only, not used for medical
+    claims; định danh đối chiếu Europe PMC core, mức đã đọc sẽ ghi trong brief.'

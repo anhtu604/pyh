@@ -1,0 +1,88 @@
+schema_version: '1.0'
+id: S45
+start_frame: 0
+duration_frames: 165
+narration: Dừng ăn, không móc họng, đến cơ sở y tế khám, lấy xương khi cần. Xem đầy
+  đủ trên kênh!
+script_line_id: CL01_O
+claim_id: P01
+chapter_id: null
+clip_only: CL01
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/illustrations/clinic-visit-desk.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thumbs_up.png
+  role: mascot
+  pose: thumbs_up
+script_sha256: b7d198e6f2650cbf6f04cc3335895ce12c95fb848e3d6e778e8e7952d396fb2a
+status: ok
+mascot_pose: thumbs_up
+visual: whiteboard
+on_screen_text: Dừng ăn · Không móc họng · Đi khám ngay
+shots:
+- id: S45_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: CL01_O
+    phrase: cơ sở y tế
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S45_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: CL01_O
+      phrase: cơ sở y tế
+  text_windows: []
+  long_shot_reason: null
+- id: S45_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: CL01_O
+    phrase: cơ sở y tế
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S45_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: CL01_O
+      phrase: cơ sở y tế
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: Dừng ăn, không móc họng

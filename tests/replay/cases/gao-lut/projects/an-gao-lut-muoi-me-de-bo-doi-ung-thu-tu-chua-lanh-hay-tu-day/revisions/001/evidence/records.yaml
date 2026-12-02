@@ -1,0 +1,171 @@
+records:
+- schema_version: '1.0'
+  id: RICE_ESMO21
+  title: 'Cancer cachexia in adult patients: ESMO Clinical Practice Guidelines ☆ .'
+  authors:
+  - Arends J
+  - Strasser F
+  - Gonella S
+  - Solheim TS
+  - Madeddu C
+  - Ravasco P
+  - Buonaccorso L
+  - de van der Schueren MAE
+  - Baldwin C
+  - Chasen M
+  - Ripamonti CI
+  - 'ESMO Guidelines Committee. Electronic address: clinicalguidelines@esmo.org.'
+  year: 2021
+  study_design: Clinical practice guideline
+  sample_size: null
+  doi: 10.1016/j.esmoop.2021.100092
+  pmid: '34144781'
+  pmcid: PMC8233663
+  url: https://europepmc.org/article/MED/34144781
+  journal: ESMO open
+  retraction_status: clean
+  conflict_of_interest: 'Đã đọc Funding/Disclosure: kinh phí trung tâm ESMO, nhiều
+    tác giả khai quan hệ ngành dinh dưỡng/dược; không suy rằng quan hệ này tự làm
+    mất giá trị khuyến cáo.'
+  key_findings: Suy mòn là tương tác đa yếu tố, gồm giảm ăn, viêm và dị hóa; mất cơ
+    có thể sớm trước giảm cân rõ. Tăng ăn có thể chưa chặn được mất cân. Đã đọc các
+    phần liên quan, chưa đọc được corrigendum 2022.
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: RICE_ESPEN21
+  title: 'ESPEN practical guideline: Clinical Nutrition in cancer.'
+  authors:
+  - Muscaritoli M
+  - Arends J
+  - Bachmann P
+  - Baracos V
+  - Barthelemy N
+  - Bertz H
+  - Bozzetti F
+  - Hütterer E
+  - Isenring E
+  - Kaasa S
+  - Krznaric Z
+  - Laird B
+  - Larsson M
+  - Laviano A
+  - Mühlebach S
+  - Oldervoll L
+  - Ravasco P
+  - Solheim TS
+  - Strasser F
+  - de van der Schueren M
+  - Preiser JC
+  - Bischoff SC.
+  year: 2021
+  study_design: Practical clinical guideline
+  sample_size: null
+  doi: 10.1016/j.clnu.2021.02.005
+  pmid: '33946039'
+  pmcid: null
+  url: https://europepmc.org/article/MED/33946039
+  journal: Clinical nutrition (Edinburgh, Scotland)
+  retraction_status: clean
+  conflict_of_interest: 'PDF p.13: không xung đột lợi ích được khai; hỗ trợ ESPEN,
+    EPAAC và UEG.'
+  key_findings: B3-2 tránh hạn chế năng lượng khi suy dinh dưỡng/có nguy cơ; B2-2
+    đạm trên 1 và nếu có thể tới 1,5 g/kg/ngày; B3-1 tư vấn và xử lý cản trở ăn; C6-3
+    ưu tiên thoải mái cuối đời. Đọc PDF hội chuyên ngành, không phải Abstract để rút
+    khuyến cáo.
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: RICE_SR25A
+  title: 'The effects of intermittent fasting on anthropometric indices, glycemic
+    profile, chemotherapy-related toxicity, and subjective perception in gynecological
+    and breast cancer patients: a systematic review and meta-analysis.'
+  authors:
+  - Liu X
+  - Meng Q
+  - Fan W
+  - Ning L
+  - Ge L.
+  year: 2025
+  study_design: Systematic review and meta-analysis
+  sample_size: 625
+  doi: 10.1186/s12885-025-13806-9
+  pmid: '40055608'
+  pmcid: PMC11887389
+  url: https://europepmc.org/article/MED/40055608
+  journal: BMC cancer
+  retraction_status: clean
+  conflict_of_interest: 'Funding/Competing interests: nguồn tài trợ công Trung Quốc;
+    tác giả khai không có xung đột lợi ích.'
+  key_findings: 'Chín nghiên cứu/625 người, sáu nghiên cứu vào phân tích gộp. Độc
+    tính hóa trị trên độ 2: RR 1.038, KTC 95% 0.844–1.278; chưa thấy khác biệt có
+    ý nghĩa. Kết quả cân nặng/chuyển hóa không chứng minh chữa ung thư. Đã đọc các
+    phần liên quan; chưa kiểm mọi phụ lục/nghiên cứu gốc.'
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: RICE_SR25B
+  title: Impact of intermittent fasting on patients with cancer undergoing chemotherapy
+    and/or targeted therapies: a systematic review of the literature.
+  authors:
+  - Maes J
+  - Durieux V
+  - Liebmann M
+  - Salmon M
+  - Preiser JC.
+  year: 2025
+  study_design: Systematic review
+  sample_size: null
+  doi: 10.1007/s00520-025-09907-7
+  pmid: '40970988'
+  pmcid: null
+  url: https://europepmc.org/article/MED/40970988
+  journal: 'Supportive care in cancer : official journal of the Multinational Association
+    of Supportive Care in Cancer'
+  retraction_status: clean
+  conflict_of_interest: Chưa đọc được COI toàn văn.
+  key_findings: 'Chỉ Abstract: chín nghiên cứu, chủ yếu ung thư vú; chưa chứng minh
+    tác động lên kết quả điều trị/độc tính. Không khái quát tính khả thi/an toàn sang
+    suy mòn hoặc nhịn kéo dài.'
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: RICE_GNG23
+  title: Physiology, Gluconeogenesis
+  authors:
+  - Melkonian EA
+  - Asuka E
+  - Schury MP.
+  year: 2023
+  study_design: StatPearls physiology chapter; Abstract only
+  sample_size: null
+  doi: null
+  pmid: '31082163'
+  pmcid: null
+  url: https://europepmc.org/article/MED/31082163
+  journal: ''
+  retraction_status: clean
+  conflict_of_interest: Chưa đọc được COI toàn chương.
+  key_findings: 'Chỉ Abstract: tân tạo đường sau cạn glycogen, chủ yếu ở gan và ít
+    hơn ở vỏ thận; cơ chất gồm lactate, glycerol và axit amin tạo đường. Không dùng
+    mô tả cơ quan chỉ dùng glucose trong câu đầu abstract.'
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: RICE_CORR22
+  title: 'Corrigendum to ''Towards a novel approach guiding the decision-making process
+    for anticancer treatment in patients with advanced cancer: framework for systemic
+    anticancer treatment with palliative intent'': [ESMO Open volume 7 (2022) 100496].'
+  authors:
+  - Ribi K
+  - Kalbermatten N
+  - Eicher M
+  - Strasser F.
+  year: 2022
+  study_design: Linked corrigendum; metadata only, not used for medical claims
+  sample_size: null
+  doi: 10.1016/j.esmoop.2022.100614
+  pmid: '36567081'
+  pmcid: PMC9808468
+  url: https://europepmc.org/article/MED/36567081
+  journal: ESMO open
+  retraction_status: clean
+  conflict_of_interest: Chưa đọc được toàn văn/COI.
+  key_findings: 'Chỉ metadata: corrigendum liên kết ESMO cachexia cùng hai bài khác.
+    Không có claim y khoa dựa vào nội dung chưa đọc; thiếu toàn văn đã báo bác sĩ.'
+  synthetic_test_record: false

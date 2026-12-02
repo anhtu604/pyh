@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S49
+start_frame: 8228
+duration_frames: 114
+narration: Hai chữ giờ vàng nghe sang thật. Nghe như có hẹn, trong khi mình có thể
+  đi ngay.
+script_line_id: N49
+claim_id: null
+chapter_id: CH03
+source_marker: null
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 72 giờ không phải lịch hẹn để chờ
+visual_assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S49_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N49
+    phrase: có hẹn,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S49_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S49_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S49_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 8d4674a355e8b4f097712c0d0363ff409fba1e9fd7ca8c0e324c407432820f22
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

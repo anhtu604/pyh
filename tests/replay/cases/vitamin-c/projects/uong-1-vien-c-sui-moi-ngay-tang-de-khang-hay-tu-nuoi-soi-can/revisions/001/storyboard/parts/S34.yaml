@@ -1,0 +1,97 @@
+schema_version: '1.0'
+id: S34
+start_frame: 7442
+duration_frames: 308
+narration: Và cuối cùng, hãy ưu tiên vitamin C từ rau quả tươi trước, còn viên liều
+  cao thì hỏi bác sĩ sau. Viên C sủi sáng nay không phải kẻ thù, nhưng chưa đủ tư
+  cách làm bạn đồng hành mỗi ngày. Bạn uống viên C bao lâu rồi? Lưu video này để hỏi
+  bác sĩ nhé.
+script_line_id: N34
+claim_id: C17
+chapter_id: CH05
+source_marker: '[3, 4]'
+evidence_highlight: null
+script_sha256: d377e3720fe4db18107f8f455f2297312129c1ebf9f011aa9734d8f9c6d4b355
+status: ok
+visual: whiteboard
+on_screen_text: 'Q4: Rau quả tươi trước, viên liều cao hỏi bác sĩ sau'
+mascot_pose: point_up
+visual_assets:
+- path: assets/illustrations/fresh-produce-table.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+shots:
+- id: S34_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id003
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N34
+    phrase: sủi sáng
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S34_1
+    change: hien_the_chot_1
+    outcome: lam_ro_cau_chot_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: takeaway
+    text: Rau quả tươi trước, đừng tự uống.
+    start: *id001
+    end: *id002
+    claim_ids:
+    - C17
+    exception_reason: null
+  long_shot_reason: null
+- id: S34_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id005 []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N34
+    phrase: mỗi ngày.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S34_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S34_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id005
+  question_ids: *id003
+  start: *id004
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S34_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

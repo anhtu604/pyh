@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S44
+start_frame: 19983
+duration_frames: 533
+narration: Khi người bệnh đã có suy mòn, trên mâm cơm gia đình cũng nên gỡ bớt áp
+  lực ép ăn. Bài toán lúc này cần điều trị phối hợp nhiều mặt, chứ không giải quyết
+  nổi chỉ bằng chuyện thúc ép người bệnh nuốt thêm vài thìa.
+shots:
+- id: S44_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N44
+    phrase: áp lực
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N44
+      phrase: áp lực
+  text_windows: []
+  long_shot_reason: null
+- id: S44_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N44
+    phrase: áp lực
+  end:
+    kind: phrase
+    line_id: N44
+    phrase: giải quyết
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N44
+      phrase: áp lực
+    end:
+      kind: phrase
+      line_id: N44
+      phrase: giải quyết
+  text_windows: []
+  long_shot_reason: null
+- id: S44_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N44
+    phrase: giải quyết
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N44
+      phrase: giải quyết
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Suy mòn cần chăm sóc chuyển hóa, triệu chứng và vận động
+script_line_id: N44
+claim_id: C13
+chapter_id: CH05
+source_marker: '[2]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 1c099bd7502e5610a3b8f2947c3fefc0c7d99f9878d9bf83002aa490b8f4ff88
+status: ok
+mascot_pose: point_up

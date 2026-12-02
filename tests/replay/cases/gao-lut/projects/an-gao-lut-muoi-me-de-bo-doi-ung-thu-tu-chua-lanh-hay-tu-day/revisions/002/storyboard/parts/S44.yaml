@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S44
+start_frame: 19983
+duration_frames: 533
+narration: Khi đã có suy mòn, tư vấn bữa ăn chỉ là một mảnh ghép. Đội điều trị còn
+  phối hợp chăm sóc chuyển hóa, triệu chứng và vận động vừa sức. Với gia đình, bữa
+  ăn đừng thành bài kiểm tra sự cố gắng.
+shots:
+- id: S44_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N44
+    phrase: điều trị
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N44
+      phrase: điều trị
+  text_windows: []
+  long_shot_reason: null
+- id: S44_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N44
+    phrase: điều trị
+  end:
+    kind: phrase
+    line_id: N44
+    phrase: vừa sức.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N44
+      phrase: điều trị
+    end:
+      kind: phrase
+      line_id: N44
+      phrase: vừa sức.
+  text_windows: []
+  long_shot_reason: null
+- id: S44_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N44
+    phrase: vừa sức.
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N44
+      phrase: vừa sức.
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Suy mòn cần chăm sóc chuyển hóa, triệu chứng và vận động
+script_line_id: N44
+claim_id: C13
+chapter_id: CH05
+source_marker: '[2]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 1da13c210b3fa280bce60ee29a49014fb5ace6a22e2ea73bd2c33d31fcb4276a
+status: ok
+mascot_pose: point_up

@@ -1,0 +1,45 @@
+schema_version: '1.0'
+id: S88
+start_frame: 14604
+duration_frames: 88
+narration: Bạn có thể lưu lại để lúc cần nhớ mình phải kể gì khi đi khám.
+script_line_id: N88
+claim_id: null
+chapter_id: CH04
+source_marker: null
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Lưu video để nhớ cần kể gì khi đi khám
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S88_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S88_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+script_sha256: a2e311fdbbff0a8e5c7e5db4793a5cc6ccd431a7068c3c972085ddd425a14c64
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

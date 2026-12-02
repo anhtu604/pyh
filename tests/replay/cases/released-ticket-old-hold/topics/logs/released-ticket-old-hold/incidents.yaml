@@ -1,0 +1,32 @@
+version: 1
+incidents:
+- key: ea0289d984db33890626afaddcce1623bacf85bdefc034dc6c61886e8f0f8b3b
+  attempts:
+  - at: '2026-12-02T13:43:23.413825+00:00'
+    outcome: failed
+  releases:
+  - at: '2026-12-02T13:43:23.749533+00:00'
+    why: ticket_fixed
+    source: released-ticket-old-hold-ea0289d984db:2026-12-02T13:43:23.749533+00:00
+  decision:
+    action: ticket
+    reason: Sự cố cần dev lead xử lý kỹ thuật.
+    owner_role: null
+    retry_at: null
+    missing: []
+    attempts_count: 1
+    releases_count: 0
+  incident:
+    revision: '001'
+    station: produce
+    code: fixture_renderer_error
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: previous-render-input
+    klass: code_defect
+    message: Synthetic renderer failure before fix.
+    evidence: []

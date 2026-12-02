@@ -1,0 +1,37 @@
+schema_version: '1.0'
+slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+title: 'Ăn gạo lứt muối mè để ''bỏ đói ung thư'': Tự chữa lành hay tự đẩy mình vào
+  suy kiệt?'
+question: Chế độ ăn kiêng hà khắc có bỏ đói được tế bào ung thư hay gây suy mòn cơ
+  thể?
+origin: google_sheet
+source_tab: TRANH_CAI_MXH
+source_row: 4
+recorded_date: '2026-09-30'
+claim_or_headline: Ăn thực dưỡng số 7 gạo lứt muối mè bỏ đói tế bào ung thư, chữa
+  lành suy thận không cần viện.
+source_signal: Báo Dân Trí / Báo Tiền Phong (Nhiều người bệnh ung thư bỏ viện ăn thực
+  dưỡng tử vong
+source_url: https://dantri.com.vn/suc-khoe/nguoi-benh-ung-thu-bi-anh-huong-boi-trao-luu-thuc-duong-keto-lan-tran-mang-20250405180347727.htm
+pmid_doi: 'PMID: 27664109'
+preliminary_verdict: Có khả năng gây hại
+nuance_notes: 'Đúng: Gạo lứt là ngũ cốc tốt khi ăn trong chế độ dinh dưỡng cân bằng
+  | Sai/thiếu: Tế bào ung thư tự rút kiệt cơ mỡ cơ thể; nhịn ăn làm suy kiệt miễn
+  dịch tử vong | Ngoại lệ: Bệnh nhân ung thư cần ăn đủ đạm và năng lượng cao để dung
+  nạp phác đồ | Nguy cơ: Bỏ lỡ thời gian vàng điều trị; suy kiệt tử vong trước khi
+  tế bào ung thư phát tác'
+doctor_review_points: Nhấn mạnh thông điệp dinh dưỡng đủ đạm chống suy mòn ung thư
+neutral_hook: 'Ăn gạo lứt muối mè để ''bỏ đói ung thư'': Tự chữa lành hay tự đẩy mình
+  vào suy kiệt?'
+recommended_format: vertical_clip
+target_seconds: 75
+rubric:
+  viral_engagement: 40
+  urgency_prevention: 25
+  evidence_readiness: 20
+  short_feasibility: 15
+rubric_total: 100
+tier: A
+status: selected
+rejection_reason: null
+synced_at: '2026-11-23T08:03:27.856250+07:00'

@@ -1,0 +1,80 @@
+action: hold
+cause: 'Revision 003 dừng ở Trạm 12 sau lượt chấm product thứ 5 trên bản dựng hiện
+  hành. Năm lỗi còn mở đều có fixable: false và edits: [], nên thợ dựng chưa có phạm
+  vi sửa từ critic. Vấn đề nằm ở nhịp hình, mức khớp hình với lời, độ rõ của bảng
+  và các đoạn chưa được xem khi phát liên tục. Ngân sách hiện dùng 5/6 lượt.'
+evidence:
+- product · rev 003 · product_review — reviews/review-budget.yaml ghi đã dùng 5/6
+  lượt khi đọc bằng review_budget_status. Mốc 5/5 trong incidents.yaml thuộc lần dừng
+  trước.
+- 'escalation · rev 003 · product_review — blocked.txt và mục cuối incidents.yaml
+  ghi mã legacy:duyệt sản phẩm lỗi: trạm <n> chưa đạt. RuntimeError nêu Trạm 12 chưa
+  đạt và các lỗi vượt phạm vi thợ dựng, cần xử lý trước khi nộp bác sĩ.'
+- 'reviews/product-review-log.yaml, dòng 26529–26605 — vòng 5 passed: false, SHA-256
+  của renders/render-manifest.json khớp 73c0f0afafdce7bc503385c293fdd689d8db409f4f1abf280896bbf31b7d442c.
+  Lượt này xem khung mẫu, chưa phát liên tục hoặc nghe trực tiếp.'
+- PR3-01 · S01@00:00 — Hook đã dùng hình bát gạo lứt. Hai nhóm mẫu ở 0–3 giây và 4–12
+  giây gần như giữ nguyên hình, chưa chứng minh hình chuyển theo lời.
+- PR3-02 · S03@00:28 — Critic dẫn QA báo đứng hình ở S03 (27,87–38,97 giây) và S09
+  (90,90–102,27 giây). S04 và S13–S18 cần đối chiếu hình với từng bước nhân quả trong
+  lời đọc.
+- PR3-03 · S23@04:16 — S23–S24 đã có bảng dữ liệu, các cảnh sau lặp hình bát cơm.
+  S37–S46 phần lớn lặp hình cơ khi lời chuyển sang ghi nhận bữa ăn, hỏi bác sĩ và
+  chăm sóc cuối đời.
+- PR3-04 · S23@04:16 — Chữ bảng nhỏ trong khung mẫu. Sáu khung 720p đã xem thiếu cụm
+  bảng S23–S31, nên khả năng đọc chữ ở 720p chưa được xác nhận.
+- PR3-05 · S52@00:00 — Khung mẫu CL01 có câu hỏi và hình bát cơm. QA hiện hành không
+  còn báo lỗi S52 riêng. Cần xem liền mạch hook và outro CL01, cùng đoạn kết bản dài.
+- 'Kiểm tra chỉ đọc bằng verify_approval_hashes cho revision 003 trả valid: true và
+  không có tệp lệch hash. Năm mục của critic đều có blocking_safety: false.'
+files:
+- revisions/003/storyboard/storyboard.yaml
+tests: []
+delegate_role: null
+brief: Đạo diễn storyboard khoanh phạm vi trình bày trong revisions/003/storyboard/storyboard.yaml
+  theo các khối S01 (dòng 155–354), S03–S04 (548–774), S09 (1418–1526), S13–S18 (1976–2721),
+  S23–S31 (3479–5242) và S37–S46 (6144–7804). Thiết kế nhịp mở theo câu đọc, dựng
+  dần từng bước nhân quả, giữ bảng S23–S24 và thay hình lặp ở các cảnh kế tiếp bằng
+  hình bám từng ý. Chỉnh cỡ chữ hoặc chia bảng theo nhịp đọc nếu khung 720p khó đọc.
+  Dùng S51 và S52–S53 để kiểm đoạn kết bản dài và hook/outro CL01; chỉ khoanh chỉnh
+  trình bày ở các cảnh này nếu phát hiện lỗi khi phát liên tục. Giao thực hiện qua
+  luồng revise_product được cấp phạm vi cho từng cảnh, giữ nguyên lời đọc, claim,
+  số liệu, nguồn, hồ sơ duyệt và PIN. Nếu thay đổi cần chạm phần ngoài phạm vi trình
+  bày, chuyển điều phối viên xác định thủ tục mở lại cổng trước khi sửa. Bàn giao
+  bản dựng, mốc phát có tiếng cho từng mã PR3, khung của từng bảng ở 720p và kết quả
+  QA hai đoạn đứng hình. Dùng lượt product còn lại để critic chấm độc lập khi đủ bằng
+  chứng kiểm trên hash bản dựng sau sửa.
+requires_doctor: null
+doctor_options:
+- label: Giao đạo diễn storyboard chỉnh nhịp hình và bố cục bảng
+  detail: Phương án đề xuất. Thiết kế lại các đoạn đã khoanh hình lặp hoặc đứng hình
+    theo lời đọc hiện hành. Dành lượt chấm thứ 6 cho bản đã qua kiểm bản phát và độ
+    rõ chữ.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Lập chỉ đạo trình bày cho revise_product trong storyboard/storyboard.yaml
+    với phạm vi S01, S03, S04, S09, S13, S14, S15, S16, S17, S18, S23, S24, S25, S26,
+    S27, S28, S29, S30, S31, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S51,
+    S52 và S53. Thêm các bước hình có nghĩa cho hook và cơ chế, bố trí phần bảng để
+    đọc được ở 720p, dùng hình bám ý ghi nhận bữa ăn, hỏi đội điều trị và chăm sóc
+    cuối đời. Phát có tiếng qua S51 và toàn bộ CL01 (S52–S53 ở phần mở và kết), chỉnh
+    nhịp trình bày nếu lỗi tái hiện. Đối chiếu QA hai khoảng đứng hình và lưu khung
+    720p của bảng trước khi dùng lượt chấm còn lại. Giữ nguyên nội dung y khoa đã
+    duyệt.
+- label: Giao thợ dựng chỉnh trên hình có sẵn theo các đoạn kiểm
+  detail: Giới hạn khối lượng dựng bằng cách dùng lại hình đã duyệt, chỉnh thời điểm
+    hiện lớp, cỡ chữ và chuyển cảnh. Chuyển lại đạo diễn storyboard nếu hình hiện
+    có thiếu chi tiết để thể hiện đúng lời.
+  action: delegate
+  delegate_role: editor
+  direction: Cấp phạm vi revise_product trong storyboard/storyboard.yaml cho S01,
+    S03, S04, S09, S13, S14, S15, S16, S17, S18, S23, S24, S25, S26, S27, S28, S29,
+    S30, S31, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S51, S52 và S53. Ở
+    S01, chia lần hiện các lớp của hình bát gạo lứt theo câu đọc. Ở S03, S04, S09
+    và S13–S18, dùng lớp có sẵn để cho thấy lần lượt các bước của cơ chế tại đúng
+    mốc lời đọc. Ở S23–S31, giữ số liệu và nguồn, phóng chữ hoặc chia bảng theo nhịp,
+    rồi kiểm trực tiếp ở 720p. Ở S37–S46, chọn hình đã duyệt đúng từng ý thay cho
+    cảnh lặp; gửi điều phối viên danh sách cảnh thiếu hình phù hợp. Phát có tiếng
+    đoạn kết bản dài và CL01, kiểm S52–S53, rồi báo từng mã PR3 đã xử lý hoặc còn
+    cần đạo diễn thiết kế hình. Chỉ đề nghị dùng lượt chấm thứ 6 khi các điểm còn
+    mở đã có bằng chứng kiểm trên bản dựng.

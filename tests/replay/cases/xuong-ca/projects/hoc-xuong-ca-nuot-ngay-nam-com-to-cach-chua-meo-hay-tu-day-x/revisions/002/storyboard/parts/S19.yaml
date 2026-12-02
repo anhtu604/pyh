@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S19
+start_frame: 5953
+duration_frames: 373
+narration: Ngồi ở bàn ăn, chẳng ai có mắt tia X để biết xương mình nằm nông hay sát
+  động mạch chủ. Biết rằng không phải ai nuốt cơm cũng thủng mạch, bạn cũng đừng nhẹ
+  dạ nghĩ thôi chắc mình hên rồi xúc thêm một thìa. Hên xui để dành cho xổ số, xương
+  cá thì nên để bác sĩ xem.
+script_line_id: N19
+claim_id: M05
+chapter_id: CH04
+source_marker: '[2]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: 7383896cd61be23ce67416b4cec28a24db0e5a662735382e9737f1e866ed4e48
+status: ok
+visual: comparison
+explainer_layer_id: L4
+visual_takeaway: Tổn thương động mạch chủ là nguy cơ có cơ sở, không phải hệ quả tất
+  định khi nuốt cơm.
+on_screen_text: Có cơ sở về nguy cơ ≠ chắc chắn thủng động mạch chủ
+anatomy:
+  subject: esophagus_wall_penetration
+  state: diseased
+  severity: 0.55
+  motion: 'Đặt hai vế cạnh nhau: nguy cơ có cơ sở vs kết luận chắc chắn thủng mạch
+    đi quá bằng chứng.'
+shots:
+- id: S19_SH01
+  kind: mechanism
+  tier: tissue
+  component: ZoomChain
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: ve_co_co_so
+    compartment: bang_doi_chieu
+    change: xac_nhan_kha_nang_ton_thuong_mach
+    outcome: giu_canh_giac_de_xu_tri
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N19
+      phrase: sát động mạch chủ.
+  - actor: ve_qua_bang_chung
+    compartment: bang_doi_chieu
+    change: tach_ket_luan_chac_chan_thung
+    outcome: tranh_doan_dinh_thieu_co_so
+    start:
+      kind: phrase
+      line_id: N19
+      phrase: sát động mạch chủ.
+    end:
+      kind: phrase
+      line_id: N19
+      phrase: nghĩ thôi chắc mình hên
+  - actor: muc_tieu_hieu_dung
+    compartment: khung_xu_tri
+    change: huong_ve_hanh_dong_dung
+    outcome: khong_tao_hoang_loan
+    start:
+      kind: phrase
+      line_id: N19
+      phrase: nghĩ thôi chắc mình hên
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Nguy cơ có cơ sở
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N19
+      phrase: sát động mạch chủ.
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Không tất định
+    start:
+      kind: phrase
+      line_id: N19
+      phrase: sát động mạch chủ.
+    end:
+      kind: phrase
+      line_id: N19
+      phrase: nghĩ thôi chắc mình hên
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

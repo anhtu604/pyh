@@ -1,0 +1,18 @@
+at: '2026-11-26T11:10:41.255006+00:00'
+by: doctor-chat
+kind: edit_script
+brief: 'Tiếp nhận gói hình vỏ thận do bác sĩ cung cấp, kiểm cấu trúc với medical_expert
+  và kiểm provenance/giấy phép/SHA trước khi stage. Chỉ tiếp tục tạo storyboard/manifest/clip-plan
+  sau khi gói đủ điều kiện; xử lý cả provenance gan, đường dẫn cơ và bàn giao CL01
+  nêu trong brief.. Hình đã có sẵn trong thư viện repo, không cần tải: library/medanim/kidney-anatomy/assets.yaml,
+  id servier-kidney-section (Servier Medical Art, CC BY 4.0, smart.servier.com/smart_image/kidney/,
+  SHA đã ghi; mặt cắt dọc phân biệt vỏ thận hồng, tháp tủy trắng, bể thận vàng). Dàn
+  vào revision bằng healthvideo step stage-r5-assets với --catalog library/medanim/kidney-anatomy/assets.yaml
+  --ids servier-kidney-section, dùng cho N03–N04. Catalog library/medanim/liver-enzyme-leak/assets.yaml
+  đã sửa đường dẫn assets/ cho cả 10 mục, gồm ảnh cơ reactome-muscle-r-ico-014108.
+  Dựng đủ storyboard, asset-manifest và clip-plan (CL01 theo bàn giao shorts_producer).'
+context:
+  source: doctor-escalation
+  revision: '002'
+  question_id: dq-c538fcf34fcf
+applied: true

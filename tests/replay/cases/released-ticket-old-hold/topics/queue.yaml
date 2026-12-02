@@ -1,0 +1,6 @@
+version: 1
+entries:
+- slug: released-ticket-old-hold
+  title: Replay test
+  question: Synthetic factory input?
+  added: '2026-12-02'

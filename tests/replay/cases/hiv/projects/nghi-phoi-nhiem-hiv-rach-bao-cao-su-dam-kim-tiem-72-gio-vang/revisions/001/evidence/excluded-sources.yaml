@@ -1,0 +1,233 @@
+sources:
+- source_id: europepmc-42726508
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42304728
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-41342257
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-39478321
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-41094598
+  decision: excluded
+  reason: Bình luận chuyên môn về hướng dẫn CDC. Đã chọn hướng dẫn và phần phụ lục
+    gốc.
+- source_id: europepmc-41100695
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42912188
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-41882553
+  decision: excluded
+  reason: Đoàn hệ không ngẫu nhiên so sánh phác đồ. Không dùng để suy ra mốc khởi
+    trị hay đổi thời lượng.
+- source_id: europepmc-42383908
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-43084472
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42492499
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42979201
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42825277
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-43011527
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42316308
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42752371
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-41063661
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-40739518
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-39513741
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42747330
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-40676363
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42855639
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-40958115
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-41877744
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-PMC13628583
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-PMC13439031
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-39252016
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-PPR1361202
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42920774
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42841414
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-43075395
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42944036
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-43021341
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42223176
+  decision: excluded
+  reason: Nguồn nền mô niêm mạc chuyên sâu. Dùng hướng dẫn đường phơi nhiễm và nguồn
+    giáo khoa đã đọc cho phạm vi video.
+- source_id: europepmc-42979326
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42944002
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42631558
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42158389
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42837915
+  decision: excluded
+  reason: Nghiên cứu tiếp cận và tái khám sau cấp cứu. Không kiểm định mốc khởi trị
+    hay thời lượng.
+- source_id: europepmc-25493598
+  decision: excluded
+  reason: Tổng quan về tuân thủ, không xác định mốc khởi trị hay liệu trình ngắn nhất.
+    Ưu tiên tổng quan so sánh cách cấp thuốc của Ford.
+- source_id: europepmc-9637578
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-41574002
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-41323588
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-29630199
+  decision: excluded
+  reason: Tiêu đề về kim đâm chưa xác minh chi tiết áp dụng. Đã có hướng dẫn gốc phân
+    tầng kim bị bỏ ngoài cộng đồng.
+- source_id: europepmc-40784774
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-40080876
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-40186212
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-35834492
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-30252321
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-43099876
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42666274
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42596899
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42858176
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42013444
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-42639052
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-41012610
+  decision: excluded
+  reason: Qua tiêu đề và tóm tắt nếu có, không chọn cho câu hỏi khởi trị, thời lượng,
+    sơ cứu, đường phơi nhiễm hoặc triển khai PEP tại Việt Nam. Không dùng để lập claim.
+- source_id: europepmc-25972498
+  decision: excluded
+  reason: Tổng quan trên linh trưởng được CDC dẫn. Không dùng thêm kết quả định lượng
+    tiền lâm sàng cho lời khuyên ở người.
+- source_id: europepmc-9557716
+  decision: excluded
+  reason: Nghiên cứu gốc ở linh trưởng đã được tổng hợp trong hướng dẫn CDC và Canada.
+    Dùng hướng dẫn để giữ đúng giới hạn ngoại suy.

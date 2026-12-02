@@ -1,0 +1,11 @@
+schema_version: '2.0'
+entries:
+- path: posts/thumbnail-background.png
+  source: generated:flux2-klein-4b
+  creator: Protect Your Health
+  license: Apache-2.0
+  rights_basis: Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B
+    weights
+  source_license: null
+  revision: '001'
+  sha256: df30f109c2565e1732a2bf1a904b0bd78b4b7a3f59279a0d067041a316accd9b

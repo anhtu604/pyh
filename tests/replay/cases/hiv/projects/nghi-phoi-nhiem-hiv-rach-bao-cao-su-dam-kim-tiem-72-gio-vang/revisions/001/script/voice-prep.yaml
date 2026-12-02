@@ -1,0 +1,89 @@
+schema_version: '1.0'
+script_hash: 400fa577f2ae6ffa6c42423dfb8df7a5f3217702059281c4ce455ea25cdb2f7d
+pronunciations:
+- written: PEP
+  spoken: pép
+  note: Thuật ngữ dự phòng sau phơi nhiễm (N05, N43, N55, N62, N71, N74, N79, N83,
+    N85, N86); đề xuất đọc 'pép' (hoặc đánh vần 'pê-e-pê' / 'pi-i-pi'), cần bác sĩ/medical_expert
+    xác nhận trước TTS.
+  needs_doctor_review: true
+- written: HIV
+  spoken: hát i vê
+  note: Viết tắt tên vi rút (N31, N32, N39, N40, N61, N71, N78, N79, N82, N85); nhất
+    quán với kiểu đọc chữ cái tiếng Việt 'hát xê vê' của HCV trong từ điển chuẩn,
+    cần bác sĩ xác nhận trước TTS.
+  needs_doctor_review: true
+- written: tế bào T
+  spoken: tế bào tê
+  note: Chữ cái đơn T trong 'tế bào T hỗ trợ' và 'tế bào T CD4' (N15); tránh Vibi
+    đọc lệch âm chữ cái đơn, cần bác sĩ xác nhận trước TTS.
+  needs_doctor_review: true
+- written: CD4
+  spoken: xê đê bốn
+  note: Dấu nhận diện miễn dịch (N15, N30); nhất quán với 'xê' (C) và 'đê' (D) trong
+    từ điển chuẩn (hoặc phương án tiếng Anh 'xi-đi bốn'), cần bác sĩ/medical_expert
+    xác nhận trước TTS.
+  needs_doctor_review: true
+- written: RNA
+  spoken: a-rê-en-ây
+  note: Vật liệu di truyền của vi rút (N33); đối chiếu theo phần 'RNA' trong 'HCV
+    RNA' ('hát xê vê a-rê-en-ây') bác sĩ đã chọn 2026-11-25, cần bác sĩ xác nhận cho
+    dạng đứng độc lập trước TTS.
+  needs_doctor_review: true
+- written: DNA
+  spoken: đi-en-ây
+  note: Vật liệu di truyền (N33, N34); nhất quán kiểu chữ cái tiếng Anh với RNA ('a-rê-en-ây'),
+    hoặc phương án tiếng Việt 'đê-en-a', cần bác sĩ/medical_expert xác nhận trước
+    TTS.
+  needs_doctor_review: true
+- written: CDC
+  spoken: xê đê xê
+  note: Tên cơ quan y tế 'CDC Mỹ' (N62); đề xuất đọc 'xê đê xê' (hoặc tiếng Anh 'xi
+    đi xi'), cần bác sĩ xác nhận trước TTS.
+  needs_doctor_review: true
+- written: WHO
+  spoken: vê kép hát ô
+  note: Tên tổ chức y tế thế giới (N64); đề xuất đọc 'vê kép hát ô' (hoặc 'hu' / 'đắp-liu
+    ếtch ô'), cần bác sĩ xác nhận trước TTS.
+  needs_doctor_review: true
+pacing_notes:
+- 'Giọng ghim R5: Anh Tu (voice_id c081d39a-4922-4c88-9615-78bb240337cd, provider
+  vibi_minimax, model speech-2.8-hd, speed 1.18, mục tiêu ~265 âm tiết/phút). Chưa
+  có mẫu âm thanh thực nên toàn bộ mục đọc là phương án cần nghe kiểm trong QA.'
+- 'N01–N04 ([curious]): Bốn câu hỏi mở đầu nhịp nhanh; nghe kiểm ngữ điệu hỏi tự nhiên
+  ở tốc độ 1.18, không lên giọng gượng và khớp nhịp cắt hình.'
+- 'N05, N06, N47, N50, N52, N54–N56, N64–N66, N79–N81 (24 giờ, 72 giờ, giờ thứ 24,
+  giờ thứ 70, giờ thứ 72, 28 ngày): Các mốc thời gian và liệu trình cốt lõi; nghe
+  kiểm Vibi đọc rõ chữ số và đơn vị giờ/ngày, giữ sắc thái nghiêm ở câu ngưỡng và
+  cảnh báo.'
+- 'N15, N30 (tế bào T hỗ trợ, CD4, tế bào T CD4): Nhịp chậm nhẹ quanh cụm thuật ngữ
+  miễn dịch để khớp đồ họa; chờ bác sĩ/medical_expert xác nhận cách đọc ''tế bào T''
+  và ''CD4'' trước TTS.'
+- 'N28 (viêm gan B, C): Từ điển chuẩn đã có ''viêm gan B'' (viêm gan bê) và ''C''
+  (xê); nghe kiểm Vibi đọc rõ ''viêm gan bê, xê'' và có nhịp ngắt nhẹ ở dấu phẩy.'
+- 'N31–N34 (HIV, RNA, DNA): Mật độ viết tắt dày ở đoạn cơ chế nhân lên (đặc biệt N33
+  lặp RNA và DNA); chờ bác sĩ xác nhận cách đọc và nghe kiểm tốc độ 1.18 để người
+  nghe phân biệt rõ RNA với DNA.'
+- 'N38 ([sarcastic]), N49 ([chuckles]), N75 ([sarcastic]): Nhịp châm biếm và hài ngắn;
+  nghe kiểm chuyển tag tự nhiên, không nuốt chữ đầu câu và giữ đúng sắc thái châm
+  biếm nhẹ.'
+- 'N62, N63 (PEP, CDC Mỹ, ngày 7 tháng 10 năm 2026, ngày 1 tháng 12 năm 2026): Dòng
+  dày ngày/tháng/năm kèm viết tắt; nghe kiểm cách đọc ngày tháng và ngắt hơi cuối
+  câu để đồng bộ hình.'
+- 'N64 (WHO, 28 ngày): Từ WHO lặp 2 lần trong cùng một đoạn dài; chờ bác sĩ xác nhận
+  cách đọc và nghe kiểm độ trôi chảy.'
+- 'N71, N74, N79, N83, N85, N86 (PEP, HIV): Tần suất lặp PEP và HIV cao ở cụm hướng
+  dẫn đi khám; nghe kiểm độ đồng nhất phát âm trên toàn bài.'
+- 'N89 (1 lượt like và subscribe, video): Từ điển chuẩn đã có ''like'' (lai) và ''subscribe''
+  (xáp-xcrai); từ ''video'' giữ nguyên theo quy ước bác sĩ 2026-11-25; nghe kiểm câu
+  kết cố định của kênh.'
+notes: 'Đã đối chiếu profiles/pronunciation.vi.yaml (sha256: ed13d2dbba3e7887df726cea794381d64897485cb0a75cf2480b65b9edc2eb9c)
+  và profiles/voice.yaml (xác nhận đủ voice_id Anh Tu c081d39a-4922-4c88-9615-78bb240337cd,
+  provider vibi_minimax, model speech-2.8-hd, speed 1.18). Chưa có voice-prep-cache.yaml
+  hợp lệ trước đó nên quét đầy đủ ứng viên trên 91 dòng của revisions/001/script/script.yaml.
+  Các mục đã được bác sĩ duyệt trong từ điển chuẩn (viêm gan B, C, like, subscribe)
+  không lặp lại; từ ''video'' (N89) không thêm mục riêng theo quy ước bác sĩ 2026-11-25.
+  Đã đề xuất 8 mục mới (PEP, HIV, tế bào T, CD4, RNA, DNA, CDC, WHO) đều đánh dấu
+  needs_doctor_review: true để chuyển bác sĩ/medical_expert xác nhận trước khi tổng
+  hợp TTS. Không sửa script/script.yaml hay thay đổi claim/số liệu. Chưa có audio
+  mẫu nên chưa ghi nhận đã nghe kiểm.'

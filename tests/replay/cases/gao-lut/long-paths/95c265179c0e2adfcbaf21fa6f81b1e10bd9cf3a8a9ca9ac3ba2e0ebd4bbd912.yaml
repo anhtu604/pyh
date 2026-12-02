@@ -1,0 +1,10 @@
+at: '2026-11-28T01:21:41.321301+00:00'
+by: doctor-chat
+kind: edit_production
+brief: Rà lexicon phát âm dùng chung so với script 002, chỉ báo ảnh hưởng, không sửa
+  lời đọc; sau đó trình bác sĩ duyệt lại cổng.
+context:
+  source: doctor-escalation
+  revision: '002'
+  question_id: dq-49f93f2a9706
+applied: true

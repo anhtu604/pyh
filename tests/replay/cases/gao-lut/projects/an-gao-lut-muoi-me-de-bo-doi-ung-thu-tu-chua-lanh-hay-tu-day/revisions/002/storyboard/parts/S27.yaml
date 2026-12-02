@@ -1,0 +1,121 @@
+schema_version: '1.0'
+id: S27
+start_frame: 11691
+duration_frames: 504
+narration: Ước lượng so sánh nguy cơ độc tính trên độ hai giữa hai nhóm còn vắt qua
+  mốc một, mốc của không khác biệt. Nên chưa phân biệt rõ bên nào an toàn hay rủi
+  ro hơn.
+shots:
+- id: S27_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N27
+    phrase: hai nhóm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N27
+      phrase: hai nhóm
+  text_windows:
+  - kind: source_card
+    text: 'Độc tính > độ 2: RR 1,038 (KTC 95%: 0,844–1,278)'
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N27
+      phrase: hai nhóm
+    claim_ids:
+    - C10
+    exception_reason: null
+  long_shot_reason: null
+- id: S27_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N27
+    phrase: hai nhóm
+  end:
+    kind: phrase
+    line_id: N27
+    phrase: chưa phân
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N27
+      phrase: hai nhóm
+    end:
+      kind: phrase
+      line_id: N27
+      phrase: chưa phân
+  text_windows: []
+  long_shot_reason: null
+- id: S27_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N27
+    phrase: chưa phân
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N27
+      phrase: chưa phân
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: 'RR 1,038 (KTC 95%: 0,844–1,278) chứa mức 1'
+script_line_id: N27
+claim_id: C10
+chapter_id: CH04
+source_marker: '[3]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: a5f11756b38db513712f918fc1c8121b9f08c91d3ae2366ab83e7d8ddbc5b1ad
+status: ok

@@ -1,0 +1,75 @@
+schema_version: '1.0'
+id: S29
+start_frame: 6813
+duration_frames: 171
+narration: Đừng tự uống kéo dài liều 1000 miligam. Nếu từng bị sỏi canxi oxalat, hoặc
+  chức năng thận đã giảm, hãy hỏi bác sĩ trước.
+script_line_id: N29
+claim_id: C17
+chapter_id: CH04
+source_marker: '[3, 4]'
+evidence_highlight: null
+script_sha256: 7866b54a943e3c8ce4757cb1cf0547c63adec504d3e20c13f118271c3a6e2dac
+status: ok
+visual: whiteboard
+on_screen_text: Đừng tự uống kéo dài 1000 mg; có sỏi hoặc thận yếu hãy hỏi bác sĩ
+mascot_pose: caution
+visual_assets:
+- path: assets/illustrations/fresh-produce-table.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+shots:
+- id: S29_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id003
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N29
+    phrase: canxi oxalat,
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S29_1
+    change: hien_the_chot_1
+    outcome: lam_ro_cau_chot_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: takeaway
+    text: Đừng tự uống 1000 mg kéo dài.
+    start: *id001
+    end: *id002
+    claim_ids:
+    - C17
+    exception_reason: null
+  long_shot_reason: null
+- id: S29_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S29_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null

@@ -1,0 +1,143 @@
+schema_version: '1.0'
+id: S37
+start_frame: 16440
+duration_frames: 513
+narration: Hướng dẫn chuyên môn khuyên khá dứt khoát về đạm, dù bằng chứng thử nghiệm
+  trực tiếp ở mức vừa phải. Nói nôm na, đây là hướng thực hành nên làm, chứ chưa phải
+  lời hứa đủ đạm là hết suy mòn. Cả năng lượng cũng phải đủ. Đội điều trị sẽ đặt mục
+  tiêu ấy vào tình trạng cụ thể của bạn.
+shots:
+- id: S37_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: tiếp ở
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: tiếp ở
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: tiếp ở
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: chưa phải
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: tiếp ở
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: chưa phải
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: chưa phải
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: đủ. Đội
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: chưa phải
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: đủ. Đội
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: đủ. Đội
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: đủ. Đội
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Khuyến cáo mạnh về đạm nhưng chưa hứa hết suy mòn
+script_line_id: N37
+claim_id: C07
+chapter_id: CH05
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: 392a99e94aa534261ba86b4c10925a93215402770d11cad40b420c291a7de19f
+status: ok
+mascot_pose: caution

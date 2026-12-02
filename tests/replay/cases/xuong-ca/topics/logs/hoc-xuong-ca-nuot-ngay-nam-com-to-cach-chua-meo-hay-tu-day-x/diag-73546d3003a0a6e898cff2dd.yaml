@@ -1,0 +1,51 @@
+action: delegate
+cause: Revision 002, phiếu repair-7f9ac697e6cb3445. Lượt revise_product ngày 30/11
+  kiểm bản dựng vòng 3 nhưng kết thúc mà không đổi storyboard hoặc gói sản phẩm. Trạm
+  12 vì vậy dùng lại kết quả chưa đạt của đúng bản dựng, đúng gói và đúng rubric.
+  Điểm chặn còn xử lý được trong storyboard là nhịp hình ở S05–S20 và các shot S21–S29
+  thiếu hình minh họa riêng. Tại S21, S25 và S28 đã khai báo thẻ nguồn ở cấp cảnh,
+  nhưng các shot R5 vẫn là StoryShot với asset_paths rỗng và bản dựng chỉ hiện mascot.
+  Báo lỗi QA motion S44 thuộc lần dựng trước khi luồng QA lọc cảnh riêng của clip,
+  nên riêng cảnh báo đó chưa chứng minh bản dựng còn lỗi chuyển động.
+evidence:
+- blocked.txt, leader-repair.yaml và incidents.yaml trong thư mục log dự án ghi nhận
+  lần 11, revision 002, lỗi product_review lúc 17:34:47 UTC+7 ngày 30/11.
+- 'Đối chiếu trực tiếp gói hiện hành với reviews/product-review-log.yaml vòng 3: render_sha256=c79bb72406e39b0934ea1c5df9e9633ebdc71d2f3ce8225d0a2b8b366e09bfc3,
+  bundle_sha256=b0931f9f59000c2a521e9b22470de19222d4a58b9d3df4c42fb485f015616c75,
+  rubric_version=product:f5f042d557ff317b, passed=false. PR1-01 tại S05@00:48, PR1-03
+  tại S05@00:47 và PR1-06 tại S05@00:48 đều còn mở. product_review.py:315–343 đối
+  chiếu ba giá trị trước khi dùng lại báo cáo.'
+- 20261130T101550505068-agy.log ghi lượt revise_product giữ nguyên tệp. Báo cáo kiểm
+  bản dựng trong log ghi S05 và đầu S06 gần như trùng hình, S21–S29 có nhiều shot
+  chỉ hiện mascot. storyboard/storyboard.yaml dòng 642–2308 khai báo khối cơ chế,
+  dòng 2309–3547 cho thấy các shot S21–S29 đều dùng StoryShot với asset_paths rỗng.
+  Log cũng ghi sơ đồ, hook, logo và phần phát âm đã kiểm trên bản dựng hiện tại.
+- Phiên bản duyệt y khoa hiện hành của 002 qua kiểm tra hash bằng produce._ensure_v2_medical_approval_current.
+  Review budget Trạm 12 ghi đã dùng 3 trên 6 lượt, exhausted=false, với lượt bổ sung
+  gần nhất do bác sĩ cấp lúc 17:12:29 UTC+7 ngày 30/11.
+files: []
+tests: []
+delegate_role: storyboard_director
+brief: "Thực hiện revise_product cho revision 002, sửa phần trình bày trong storyboard/storyboard.yaml.\n\
+  Dùng các issue còn mở PR1-01 (S05@00:48), PR1-03 (S05@00:47) và PR1-06 (S05@00:48)\
+  \ làm căn cứ.\n\n- Dòng 642–2308, các cảnh S05, S06, S07, S08, S09, S10, S11, S12,\
+  \ S13, S14, S15, S16, S17,\n  S18, S19, S20. Cho các bước cơ chế có thay đổi hình\
+  \ đọc được đúng nhịp lời bằng cue, bố cục,\n  góc nhìn và chuyển động mà bộ dựng\
+  \ hỗ trợ. Làm rõ nhịp chuyển S05 sang S06 bằng tổng quan\n  rồi cận chi tiết. Giữ\
+  \ nguyên cấu trúc giải phẫu và ý nghĩa hình đã duyệt, kiểm độ đọc ở 720p.\n- Dòng\
+  \ 2309–3547, các cảnh S21, S22, S23, S24, S25, S26, S27, S28, S29. Chọn cue, bố\
+  \ cục\n  và asset phi ngữ nghĩa có sẵn, được phép dùng để tạo thay đổi hình thực\
+  \ giữa các shot.\n  Cho phần thẻ nguồn ở S21, S25, S28 hiện rõ bằng cách trình bày\
+  \ tương thích với bộ dựng R5\n  và dùng nguyên thông tin nguồn đã duyệt. Giảm thời\
+  \ lượng mascot độc chiếm khung và đối chiếu\n  ngân sách hình theo chuẩn hiện hành.\n\
+  - Theo dõi S44 khi kiểm QA sau dựng, vì PR1-03 nhắc cảnh này trong mô tả. Kiểm QA\
+  \ bản dài\n  theo tập cảnh bản dài và kiểm S44 trong CL01. Kết quả kiểm gần nhất\
+  \ đã thấy hook S44 đúng,\n  nên giữ nguyên storyboard của cảnh này.\n\nGiữ nguyên\
+  \ lời đọc, claim, nguồn, trường y khoa, cấu trúc clip và các cảnh ngoài phạm vi\
+  \ sửa.\nNếu một hiệu ứng cần thay component dùng chung, ghi rõ cảnh, giới hạn bộ\
+  \ dựng và bằng chứng\ncho Điều phối viên. Sau khi storyboard có thay đổi thực, dùng\
+  \ luồng xưởng để dựng lại, kiểm\nMP4 theo nhịp lời và đối chiếu QA hình, rồi chuyển\
+  \ Trạm 12 đánh giá độc lập đúng gói mới trong\nbudget hiện hành. Giữ nguyên hồ sơ\
+  \ duyệt, kết quả critic và cổng PIN."
+requires_doctor: null
+doctor_options: []

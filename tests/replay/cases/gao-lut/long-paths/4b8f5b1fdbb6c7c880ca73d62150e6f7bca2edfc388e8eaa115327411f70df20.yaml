@@ -1,0 +1,14 @@
+at: '2026-11-28T07:17:58.555795+00:00'
+by: doctor-chat
+kind: edit_production
+brief: 'Revision 002, chỉ sửa storyboard/storyboard.yaml cảnh S25 (N25): narration
+  = line.text N25 từng chữ; căn lại anchor start/end, actions, text_windows của S25_SH01..
+  vào cụm có thật ("Cải thiện là cải thiện cái gì?", "cân nặng và chuyển hóa", "chưa
+  chứng minh khối u đã bị tiêu diệt", "thừa cân hoặc béo phì"); giữ component, asset_paths,
+  question_ids, claim_ids; không sửa script.yaml hay reviews/*. Sau sửa, so khớp 53/53
+  narration và chạy validator.'
+context:
+  source: playbook:PB-014
+  revision: '003'
+  playbook_rule: PB-014
+applied: true

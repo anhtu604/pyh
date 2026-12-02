@@ -1,0 +1,86 @@
+schema_version: '1.0'
+id: S60
+start_frame: 10502
+duration_frames: 215
+narration: Độ chắc chắn của kết quả này rất thấp. Các thử nghiệm trong tổng quan không
+  trực tiếp chia ngẫu nhiên người tham gia vào hai cách cấp thuốc để so sánh.
+script_line_id: N60
+claim_id: E09
+chapter_id: CH03
+source_marker: '[1, 14]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'Độ chắc chắn rất thấp: không chia ngẫu nhiên trực tiếp'
+visual_assets:
+- path: assets/illustrations/medicine-28day-pack.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S60_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N60
+    phrase: nghiệm trong
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S60_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S60_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N60
+    phrase: người tham
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S60_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S60_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S60_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: d1a1a567de1107fca91a92bd7fb45fb4f6e7a577d62a103fe237aa21b1267512
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

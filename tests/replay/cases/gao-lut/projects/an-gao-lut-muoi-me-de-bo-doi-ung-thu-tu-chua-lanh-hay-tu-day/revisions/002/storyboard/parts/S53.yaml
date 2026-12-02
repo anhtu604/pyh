@@ -1,0 +1,65 @@
+schema_version: '1.0'
+id: S53
+start_frame: 0
+duration_frames: 195
+narration: Đừng tự thử nhịn đói theo lời truyền miệng. Ăn kém hoặc sụt cân, hãy báo
+  đội điều trị để được đánh giá dinh dưỡng sớm. Xem bản đầy đủ trên kênh nhé.
+shots:
+- id: S53_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: outro_clip_ngan
+    compartment: khung_doc_9_16
+    change: chot_hanh_dong_an_toan
+    outcome: goi_y_xem_ban_day_du
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: 'Ăn kém, sụt cân: báo đội điều trị.'
+    start:
+      kind: phrase
+      line_id: N53
+      phrase: Ăn kém
+    end:
+      kind: phrase
+      line_id: N53
+      phrase: dinh dưỡng sớm
+    claim_ids:
+    - C08
+    exception_reason: null
+  long_shot_reason: null
+on_screen_text: 'Ăn kém, sụt cân: báo đội điều trị đánh giá dinh dưỡng'
+script_line_id: N53
+claim_id: C08
+chapter_id: null
+clip_only: CL01
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+mascot_pose: point_up
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 28a1f944695d0cde987f109c0c121ff8a1c34b3c9c1bbd74339071e9a245de93
+status: ok

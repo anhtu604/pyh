@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S42
+start_frame: 6984
+duration_frames: 194
+narration: Có hai việc diễn ra song song ở buổi khám. Bác sĩ đánh giá xem có cần dự
+  phòng ngay và sắp xếp xét nghiệm phù hợp với thời điểm bạn đến.
+script_line_id: N42
+claim_id: E07
+chapter_id: CH02
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Đánh giá dự phòng song song xếp lịch xét nghiệm
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S42_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N42
+    phrase: cần dự
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S42_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 739e15ad055430ea781ee256520a4c937ba93d309d2798ee5b6cc9804242e539
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

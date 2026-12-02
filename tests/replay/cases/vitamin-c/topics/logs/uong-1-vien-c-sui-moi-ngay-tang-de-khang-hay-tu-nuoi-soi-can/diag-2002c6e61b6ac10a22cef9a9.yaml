@@ -1,0 +1,79 @@
+action: hold
+cause: Rev 001 dừng sớm theo D4 tại product_review vì nhiều lỗi còn mở qua các lượt
+  liên tiếp. Đã ghi nhận 4/5 lượt, không phải đã dùng đủ 5 lượt. Lượt 4 giữ điểm và
+  trạng thái lỗi từ lượt 3; ảnh mẫu mới cho thấy một số cảnh đã thay đổi nhưng chưa
+  đủ để kết luận lỗi nào còn trên MP4 hiện hành. Báo cáo chất lượng không cùng đầu
+  vào dựng với index ảnh; critic chưa xem video liên tục hoặc nghe trực tiếp, nên
+  chưa có căn cứ khép lỗi hay trình cổng.
+evidence:
+- 'blocked.txt và reviews/review-budget.yaml: rev 001 · product_review, 4/5 lượt,
+  stop_and_present_to_doctor; mã legacy:duyệt sản phẩm lỗi: review budget exhausted:
+  product. Số 3/5 trong lịch sử là mốc trước lượt 4; sổ lượt đã ghi sự kiện f547db733e3a4260b63f2a3bf2495405.'
+- 'Log 20261201T150917260422-omniroute.log và reviews/product-review-log.yaml vòng
+  4: manifest khớp phiếu (SHA-256 453e9fed29a0eae11fd01b436d0987fb7a17dec08b77ffe67782c14cc1476849).
+  SHA-256 MP4 là f0552c463413b306672d1b4924853dc3a4ba2fe0f904727abaadf88bd3418bd2,
+  khớp index ảnh theo log; render_input_sha256 của index bắt đầu bằng d36e54f6, khác
+  4f826186 của quality-report. Không dùng chỉ số nhịp từ report đó để nghiệm thu MP4.'
+- 'PR1-01 · S01@00:00: lỗi lịch sử là hook 0–3 giây thiếu hình cụ thể; mẫu mới có
+  ly, mascot và câu hỏi ở 0,5 giây, nhưng chưa xem trọn đoạn mở.'
+- 'PR1-03 · S10@01:44: từng lặp ảnh thận tĩnh ở S10–S30. Mẫu mới đã đa dạng hơn; chưa
+  xác minh hình đổi đúng lúc lời chuyển ý trong đoạn 01:44–05:08.'
+- 'PR1-04 · S10@01:44: từng có ảnh thận cắt mép, thiếu nhãn tiếng Việt và sơ đồ hiện
+  theo từng bước, mascot dùng ngoài câu chốt. Chưa xác minh đủ các điểm này trên MP4
+  mới.'
+- 'PR1-05 · S05@00:52: từng có nhãn chụm ở vùng mạch S05/S06 và nhãn “Ống thận” trên
+  hình gan S06. Mẫu mới cho thấy S05 là gan, S06 là sơ đồ ống thận; vẫn cần kiểm nhãn
+  và đường dẫn trong lúc chuyển cảnh.'
+- 'PR1-06 · S01@00:00: lịch sử ghi lỗi kiểm chuyển động S36; lượt 4 ghi cảnh báo freeze
+  3–5,7 giây nhưng chưa xác minh bằng phát liên tục. Số đo QA và cảnh báo ASR không
+  thay thế việc nghe phát âm, cân bằng nhạc–lời và kiểm đồng bộ phụ đề trên MP4.'
+files:
+- storyboard/storyboard.yaml
+- renders/render-manifest.json
+- renders/video.mp4
+- renders/scene-timing.json
+- reviews/visual/final-contact-sheets.yaml
+- reviews/video-qa.json
+- reviews/quality-report.json
+- reviews/pronunciation-qa.json
+tests:
+- Đối chiếu hash manifest, MP4 và index; lấy QA cùng đầu vào dựng trước khi dùng chỉ
+  số nhịp. Xem liên tục S01–S02, S05–S07 và S10–S30; ghi mốc xác nhận hoặc tái hiện
+  cho từng mã PR1.
+- Định vị S36 và các khoảng freeze bằng timing của bản đang kiểm; nghe trực tiếp oxalat,
+  ascorbic, citrat, EDTA, đối chiếu phụ đề với tiếng và kiểm độ rõ lời trên nền nhạc.
+delegate_role: null
+brief: Đề xuất giao editor đối soát MP4 theo manifest của phiếu, xác định lỗi nào
+  tái hiện trước khi sửa. Với lỗi thuộc bố cục dựng, chỉnh trong phạm vi được phép
+  ở S01–S02 (hook có câu hỏi và hình ly), S05–S07 (nhãn đúng cơ quan, đường dẫn không
+  chồng nhau) và S10–S30 (đổi hình theo lời, giữ trọn cơ quan, dùng nhãn tiếng Việt
+  và hạn chế mascot ở câu chốt). Kiểm S36, các khoảng freeze, phụ đề và tiếng trực
+  tiếp. Nếu lỗi nằm ở thiết kế shot hoặc tệp khóa, bàn giao vị trí và bằng chứng cho
+  điều phối viên thay vì sửa vượt quyền. Nghiệm thu khi có bảng đối chiếu đủ năm mã
+  với mốc thời gian, hash bản kiểm và kết quả xem/nghe thực tế; nêu mục nào còn mở.
+  Giữ lời đọc, claim, dữ liệu y khoa, sổ lượt, kết quả critic và các cổng hiện hành.
+requires_doctor: null
+doctor_options:
+- label: Đối soát và sửa bản dựng hiện hành · Đề xuất
+  detail: Ưu tiên xác định lỗi thật trên MP4 mới vì khung mẫu cho thấy hook và phần
+    hình cơ chế đã thay đổi. Chỉ sửa lỗi tái hiện thuộc phạm vi dựng, không dùng thêm
+    lượt chấm chỉ để xác minh ảnh mẫu.
+  action: delegate
+  delegate_role: editor
+  direction: Khớp manifest, MP4 và index; xem liên tục hook 0–3 giây (PR1-01), S05–S07
+    (PR1-05), S10–S30 (PR1-03/04) và các đoạn báo freeze cùng S36. Nghe thuật ngữ,
+    kiểm tiếng–nhạc và phụ đề (PR1-06). Chỉnh lỗi dựng đã tái hiện, ghi mốc trước/sau
+    và hash bản kiểm; chuyển lỗi thuộc storyboard hoặc tệp khóa về điều phối viên.
+    Không đổi lời, claim hay kết quả critic, không trình cổng.
+- label: Sửa storyboard nếu lỗi nằm ở thiết kế cảnh
+  detail: Chọn khi MP4 xác nhận hình không đổi theo lời, nhãn sai cơ quan hoặc bố
+    cục mở đầu thiếu hình và nguyên nhân nằm trong thiết kế shot chứ không phải khâu
+    dựng.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: 'Đối chiếu MP4 và storyboard/storyboard.yaml: S01–S02 từ dòng 129, S05–S07
+    từ dòng 691, S10–S30 từ dòng 1221. Trong phần được phép sửa, đặt câu hỏi và hình
+    ly vào 0–3 giây; tách nhãn và đường dẫn, chỉ đặt nhãn ống thận lên sơ đồ thận;
+    thay shot lặp bằng hình minh họa theo từng ý, giữ trọn cơ quan và dùng mascot
+    ở câu chốt. Bàn giao danh sách shot, mốc kiểm cho PR1-01/03/04/05 và chuyển PR1-06
+    cho editor xác minh trên MP4; không tự mở tệp khóa, không đổi lời hay claim.'

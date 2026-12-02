@@ -1,0 +1,12 @@
+at: '2026-11-26T13:44:40.245492+00:00'
+by: doctor-chat
+kind: edit_script
+brief: 'Đã xác minh provenance hình gan servier-liver-gallbladder: tải lại từ original_url
+  ngày 2026-11-26, SHA-256 trùng từng byte; catalog thư viện và rev 002 đã ghi retrieved_at
+  2026-11-26. Cả 3 hình (gan, thận, cơ) đủ điều kiện. Storyboard_director tiếp tục
+  tạo storyboard.yaml, asset-manifest.yaml, clip-plan.yaml.'
+context:
+  source: playbook:PB-009
+  revision: '002'
+  playbook_rule: PB-009
+applied: true

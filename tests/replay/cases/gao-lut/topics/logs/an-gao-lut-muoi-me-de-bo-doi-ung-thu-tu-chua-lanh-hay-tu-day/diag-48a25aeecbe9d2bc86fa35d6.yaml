@@ -1,0 +1,70 @@
+action: hold
+cause: 'Revision 003 dừng tại visual_review với mã legacy:reviewbudgetexhausted: review
+  budget exhausted: visual. Đã dùng 5/5 lượt (3 lượt cơ sở và 2 lượt bác sĩ cấp).
+  Lượt thứ 5 đã tính vào ngân sách, nhưng chỉ đối soát ảnh và không tạo kết quả critic
+  cho đầu vào hiện hành. Hai nhóm ảnh chưa có lựa chọn được ghi nhận trong danh mục
+  hiện tại; báo cáo chọn ảnh và bộ khung kiểm bản dựng cũ đều không khớp hash. issues=[]
+  ở điểm dừng không đồng nghĩa đã đạt.'
+evidence:
+- 'visual · rev 003 · visual_review: Ngân sách visual đã dùng 5/5 lượt (reviews/review-budget.yaml).
+  Log blocked.txt:1 và incidents.yaml:3069 ghi stop_and_present_to_doctor, assigned_role=storyboard_director,
+  issues=[].'
+- 'reviews/review-budget.yaml:2138 và :45060: lượt bổ sung thứ hai được cấp ngày 02/12/2026
+  lúc 10:45:29 (UTC+7); sự kiện thứ 5 được tính lúc 10:45:58 với outcome=reported,
+  không có recorded_result.'
+- Log 20261202T034600690940-omniroute.log:11181 và :11183 ghi đã mở 6 ảnh và 3 contact
+  sheet trong danh mục, nhưng không ghi reviews/visual-review.yaml hoặc quyết định
+  chọn mới; các sheet trong danh mục chỉ có khung ngang, chưa kiểm được vùng cắt Shorts
+  9:16.
+- 'reviews/visual/candidates.yaml:41 và :80: selected/fallback của cả hai nhóm đều
+  rỗng; SHA-256 danh mục hiện hành 7340ff955c5d09392a943925e575e854e63e4969bad58c9f4f5bce009595856c
+  khác hash adb8c3ef… trong reviews/visual/review-04.yaml:2.'
+- renders/render-manifest.json có SHA-256 ee6addf51fa8ca0a942138423048b411ceedf3cd330f2a0f126b68249fc3384a;
+  reviews/visual/final-contact-sheets.yaml:2 trỏ đến manifest 2530be16… nên không
+  chứng minh bố cục bản dựng hiện hành.
+files:
+- reviews/review-budget.yaml
+- reviews/visual/candidates.yaml
+- reviews/visual/review-04.yaml
+- reviews/visual/final-contact-sheets.yaml
+- renders/render-manifest.json
+- renders/video.mp4
+tests:
+- Đối chiếu SHA-256 danh mục ứng viên, MP4 và manifest với bảng khung kiểm; không
+  dùng hồ sơ lệch hash.
+- Kiểm bằng khung thực rằng ảnh đúng cảnh, không che chữ hoặc bị cắt; kiểm riêng khung
+  9:16 nếu có cảnh dùng trong Shorts.
+- Nếu được cấp một lượt chấm, xác nhận có kết quả critic mới gắn với đúng đầu vào,
+  ghi mã cảnh và khung hình cho lỗi còn mở; không tính log đối soát là đạt.
+delegate_role: null
+brief: 'Chuẩn bị hồ sơ hình rev 003 để chấm lại có căn cứ: đối chiếu ảnh bát gạo lứt
+  ở S01/S20/S48/S52 và ảnh bữa ăn ở S34/S36/S37/S41/S42/S44 với bản dựng đúng manifest.
+  Bàn giao bảng cảnh–ảnh đề xuất–khung kiểm kèm hash, kèm khung 9:16 cho cảnh dùng
+  trong Shorts. Chỉ rõ ảnh cần thay hoặc vùng cắt cần sửa nếu khung thực xác nhận
+  lỗi; không chép lựa chọn từ báo cáo lệch hash, không đổi lời đọc hay dữ liệu y khoa.'
+requires_doctor: null
+doctor_options:
+- label: Giao Thợ sửa bộ hình theo chỉ đạo
+  detail: Đề xuất. Chốt ảnh đề xuất cho hai nhóm đang trống và dựng lại bộ khung kiểm
+    gắn đúng manifest, chưa dùng thêm lượt critic. Xử lý đúng hai chỗ lệch đầu vào
+    khiến lần trước chỉ dừng ở đối soát.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Rà sáu ảnh sẵn có theo từng cảnh của hai nhóm; bàn giao lựa chọn chính
+    và dự phòng đề xuất, cùng khung lấy từ bản dựng đúng hash. Nếu ảnh bị cắt hoặc
+    che chữ, chỉ rõ cảnh, timecode và vùng cần chỉnh; kiểm thêm khung 9:16 cho cảnh
+    dùng trong Shorts. Nếu thấy nhãn “Vỏ thận” hoặc hình gan ở S03 như log đã nêu,
+    đánh dấu khung để chuyên gia xác minh, không tự đổi nội dung y khoa. Không ghi
+    đè kết quả critic, không xin chấm khi chưa đủ hồ sơ và không mở cổng.
+- label: Cấp một lượt chấm visual có điều kiện
+  detail: Chỉ chọn khi đã có đề xuất ảnh cho cả hai nhóm và khung kiểm khớp bản dựng.
+    Giới hạn một lượt độc lập để lấy kết quả gắn đúng đầu vào, không chấm lại bộ khung
+    cũ.
+  action: retry_cycle
+  delegate_role: null
+  direction: Trước khi chạy visual_review, đối chiếu hash danh mục, MP4, manifest
+    và khung kiểm; xác nhận có một lượt bổ sung được cấp và người chấm có thể ghi
+    kết quả trong lượt đó. Nếu thiếu một điều kiện, giữ dừng và báo đúng mục thiếu,
+    không khởi chạy. Nếu đủ, kiểm ảnh theo cảnh, vùng chữ và vùng cắt 9:16 nếu có;
+    ghi kết quả critic với bằng chứng theo cảnh và hash. Không chạy thêm vòng, không
+    reset ngân sách, không trình duyệt cổng.

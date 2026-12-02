@@ -1,0 +1,61 @@
+version: 1
+entries:
+- at: '2026-12-02T06:53:00.864058+00:00'
+  revision: '003'
+  step: revise_product
+  owner_role: storyboard_director
+  scenes:
+  - S01
+  - S03
+  - S23
+  - S52
+  issues:
+  - PR3-01
+  - PR3-02
+  - PR3-03
+  - PR3-04
+  - PR3-05
+  outcome: accepted
+  rejection: ''
+- at: '2026-12-02T09:29:27.096671+00:00'
+  revision: '003'
+  step: revise_product
+  owner_role: storyboard_director
+  scenes:
+  - S01
+  - S03
+  - S04
+  - S13
+  - S14
+  - S15
+  - S16
+  - S17
+  - S18
+  - S23
+  - S24
+  - S25
+  - S26
+  - S27
+  - S28
+  - S29
+  - S30
+  - S31
+  - S37
+  - S38
+  - S39
+  - S40
+  - S41
+  - S42
+  - S43
+  - S44
+  - S45
+  - S46
+  - S52
+  issues:
+  - PR3-01
+  - PR3-02
+  - PR3-03
+  - PR3-04
+  - PR3-05
+  outcome: accepted
+  rejection: ''

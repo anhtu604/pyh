@@ -1,0 +1,22 @@
+schema_version: '2.0'
+id: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+title: 'Ăn gạo lứt muối mè để ''bỏ đói ung thư'': Tự chữa lành hay tự đẩy mình vào
+  suy kiệt?'
+question: Chế độ ăn kiêng hà khắc có bỏ đói được tế bào ung thư hay gây suy mòn cơ
+  thể?
+target_audience: ''
+signals: []
+scores:
+  novelty: 0.5
+  preventive_value: 0.5
+  evidence_readiness: 0.5
+  clarity: 0.5
+  harm_risk: 0.5
+  production_cost: 0.5
+status: selected
+rejection_reason: null
+created_at: '2026-11-25T16:08:11.747797+07:00'
+expires_at: null
+synthetic_test_record: false
+origin: null

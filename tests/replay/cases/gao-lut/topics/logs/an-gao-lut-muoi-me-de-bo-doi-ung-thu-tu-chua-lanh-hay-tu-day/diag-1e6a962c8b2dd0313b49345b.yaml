@@ -1,0 +1,75 @@
+action: hold
+cause: Revision 003 dừng tại product_review do dùng hết 6/6 lượt kiểm định hợp lệ,
+  với cả năm vấn đề PR3-01 đến PR3-05 còn mở. Lượt 6 không đạt và chấm bản dựng trước
+  đó; manifest hiện hành chưa có kết quả product_review khớp hash. Lỗi dừng hiện tại
+  là hết ngân sách, không phải lỗi PIN, tài khoản hay chỉ định y khoa mới. Lần giao
+  editor trước đó bị chặn vì đích sửa storyboard thuộc storyboard_director.
+evidence:
+- 'topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt
+  và incidents.yaml: revision 003, mã legacy:duyệt sản phẩm lỗi: review budget exhausted:
+  product; 6/6; stop_and_present_to_doctor. reviews/review-budget.yaml xác nhận cả
+  năm mã lặp lại; số 6 là lượt được tính, không phải tổng dòng sự kiện.'
+- 'renders/render-manifest.json: SHA-256 hiện hành 2530be160c0889ba114d747907068a8d862ef3baaf552188bdc8ae0d3aad4883;
+  reviews/product-review-log.yaml ghi lượt 6 không đạt với render_sha256 aa8037a5a4880da5f24e9c433db9ace3a4163d10703ec5753c6dce66fe3f3877.
+  Các nhận xét dưới đây là vấn đề mở được chuyển tiếp, không phải kết quả đã chấm
+  bản hiện hành.'
+- 'PR3-01 · S01@00:00: hook 0–3 giây và khung mẫu 4–12 giây gần như cùng hình bát
+  cơm; chưa chứng minh nhịp hình bám lời.'
+- 'PR3-02 · S03@00:28: QA lượt 6 ghi đứng hình 27,87–38,97 giây ở S03 và 90,90–102,27
+  giây ở S09; bước nhân quả ở S04 và S13–S18 chưa được xác nhận bằng phát liên tục.'
+- 'PR3-03 · S23@04:16: có bảng dữ liệu ở S23–S24 nhưng sau đó lặp hình bát cơm; S37–S46
+  lặp hình cơ khi lời đã chuyển sang chăm sóc và hỏi bác sĩ.'
+- 'PR3-04 · S23@04:16: chữ bảng S23–S31 trông nhỏ trên contact sheet; sáu khung 720p
+  không trúng bảng nên chưa thể kết luận khả năng đọc ở 720p.'
+- 'PR3-05 · S52@00:00: sheet CL01 có câu hỏi và hình bát cơm; chưa phát liên tục hook/outro
+  CL01 và kết bản dài để xác nhận nhịp và nhận diện kênh.'
+- 'topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/leader-repair.yaml:
+  lần trước đích S01 trong storyboard/storyboard.yaml bị phân quyền chuyển từ editor
+  sang storyboard_director; bản ghi còn nêu Trạm 12 cần kiểm định lại bản dựng hiện
+  hành.'
+files:
+- storyboard/storyboard.yaml
+tests:
+- Chạy precheck storyboard và kiểm phạm vi thay đổi; xác nhận lời đọc, claim, dữ liệu,
+  nguồn và trường y khoa không đổi.
+- Phát liên tục có tiếng các đoạn thuộc phạm vi; ghi mốc chuyển hình theo lời, đối
+  chiếu khoảng đứng hình bằng QA mới, trích đúng khung bảng ở 720p và kiểm hook/outro
+  CL01 cùng kết bản dài nếu được giao.
+- Ghi hash manifest của bản dùng để kiểm và trạng thái từng PR3-01 đến PR3-05; không
+  dùng nhận xét lượt 6 thay cho kết quả kiểm định bản hiện hành.
+delegate_role: null
+brief: Sau khi bác sĩ chọn phạm vi, giao storyboard_director xử lý phần trình bày
+  ở đúng các cảnh ghi trong chỉ đạo của revision 003. Đối chiếu từng vấn đề với bản
+  dựng hiện hành trước khi sửa; giữ nguyên lời đọc, claim, số liệu, nguồn, dữ liệu
+  y khoa, phần việc ngoài phạm vi và kết quả critic đã ghi. Bàn giao đối chiếu theo
+  mã lỗi, mốc phát và hash manifest dùng làm bằng chứng. Mã ngoài phạm vi hoặc chưa
+  kiểm được vẫn để mở. Duy trì trạng thái chưa đạt; không reset ngân sách, không nộp
+  cổng video và không đánh dấu đạt nếu chưa có kiểm định độc lập hợp lệ trên bản dựng
+  cuối. Nếu cần lượt product_review mới, trình bác sĩ quyết định theo quy trình hiện
+  hành; giao sửa không đồng nghĩa cấp lượt chấm.
+requires_doctor: null
+doctor_options:
+- label: Sửa hook và nhịp cơ chế trước (đề xuất)
+  detail: 'Ưu tiên hai lỗi có dấu hiệu cụ thể nhất: hình mở lặp và hai khoảng đứng
+    hình theo QA. Chỉ xử lý PR3-01 và PR3-02, giữ PR3-03 đến PR3-05 mở; không tiêu
+    thêm lượt chấm chỉ để xác nhận đã nhận việc.'
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Trong storyboard/storyboard.yaml, chia nhịp xuất hiện các lớp hình ở
+    S01 từ 0–12 giây theo lời đã duyệt, làm rõ ngay chuyển biến trong 0–3 giây. Ở
+    S03 và S09, đối chiếu hai khoảng đứng hình với bản hiện hành rồi sửa nhịp tiết
+    lộ từng bước hình nếu lỗi còn; kiểm phát liên tục S04 và S13–S18 để xác nhận trình
+    tự nhân quả, chỉ sửa hình nơi chuyển ý chưa rõ và không thêm diễn giải y khoa.
+    Bàn giao mốc chuyển hình và kết quả QA cho PR3-01, PR3-02.
+- label: Ưu tiên bảng nguồn và hình chăm sóc
+  detail: Xử lý PR3-03 và PR3-04 nếu bác sĩ ưu tiên khả năng đọc và hình minh họa
+    phần bằng chứng. Giữ PR3-01, PR3-02 và PR3-05 mở; không suy ra chữ bảng không
+    đọc được chỉ từ contact sheet.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Trong storyboard/storyboard.yaml, kiểm trực tiếp khung có bảng của S23–S31
+    ở 720p; nếu chữ khó đọc, tăng cỡ chữ hoặc chia bảng thành các nhịp hiển thị giữ
+    nguyên dữ liệu, nhãn và nguồn. Thay hình bát cơm lặp trong dải này bằng lớp hình
+    bám phần lời tương ứng; trong S37–S46, thay hình cơ lặp ở các nhịp đã chuyển sang
+    chăm sóc và câu hỏi dành cho bác sĩ bằng hình phù hợp với lời đã duyệt. Bàn giao
+    khung 720p đúng mốc bảng và mốc chuyển hình có tiếng cho PR3-03, PR3-04.

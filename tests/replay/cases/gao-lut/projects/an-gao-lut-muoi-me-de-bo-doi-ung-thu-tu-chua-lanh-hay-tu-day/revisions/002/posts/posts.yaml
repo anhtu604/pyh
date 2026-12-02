@@ -1,0 +1,91 @@
+schema_version: '1.0'
+youtube_titles:
+  - 'Gạo lứt muối mè có bỏ đói ung thư? Chuyển hóa, khối cơ và cách hỏi về khẩu phần'
+  - 'Bớt cơm để bỏ đói khối u: Gan tự tạo đường, mất cơ và điều cần hỏi đội điều trị'
+  - 'Ăn gạo lứt muối mè chữa ung thư? Vì sao cần giữ đạm thay vì tự cắt khẩu phần'
+youtube_description: |
+  Nếu bạn hoặc người nhà đang cân nhắc chỉ ăn gạo lứt muối mè để “bỏ đói ung thư”, khoan tự cắt khẩu phần. Video này tách rõ ba chuyện dễ bị trộn lẫn: cơ thể tạo đường thế nào khi nhịn kéo dài, vì sao người mắc ung thư có thể mất cơ ngay cả khi cân nặng chưa tụt rõ, và các tổng quan nghiên cứu về nhịn ăn gián đoạn thực sự trả lời được đến đâu.
+
+  Những điểm cốt lõi có căn cứ trong video:
+  - Chưa có bằng chứng trực tiếp đủ để khuyên dùng khẩu phần gạo lứt muối mè hà khắc nhằm chữa ung thư hoặc thay thế phác đồ điều trị [claim:C06] [claim:C11].
+  - Khi nhịn kéo dài làm cạn kho đường dự trữ, gan và phần vỏ thận vẫn có thể tạo đường mới từ nguyên liệu khác như glycerol, lactate và một số axit amin [claim:C01]. Tuy nhiên, sinh lý tạo đường không thể dùng để kết luận khối u sẽ lớn lên hay bị tiêu diệt khi ăn ít [claim:C11].
+  - Nếu đang suy dinh dưỡng hoặc có nguy cơ suy dinh dưỡng, hướng dẫn ESPEN khuyên tránh chế độ hạn chế năng lượng [claim:C05].
+  - Khối cơ và sức cơ có thể giảm trước khi cân nặng tụt rõ, kể cả ở người béo phì [claim:C04]. Trong suy mòn do ung thư, ăn kém có thể đi cùng viêm và thay đổi chuyển hóa khiến cơ thể nghiêng về phân giải mô, nên chỉ tăng ăn có thể chưa chặn hết hao hụt [claim:C03] [claim:C13].
+  - Hướng dẫn chăm sóc dinh dưỡng ung thư ESPEN năm 2021 đề nghị đáp ứng đủ năng lượng và đạm ở mức trên 1 g/kg/ngày, nếu có thể tới 1,5 g/kg/ngày (tính theo gam protein, không phải gam thịt, và cần đội điều trị cá thể hóa theo từng người) [claim:C07].
+  - Hai tổng quan hệ thống năm 2025 về nhịn ăn gián đoạn (tìm đến ngày 25/11/2026) chưa chứng minh cải thiện kết quả điều trị ung thư hay giảm độc tính hóa trị trên độ 2 [claim:C09] [claim:C10], và không áp thẳng sang khẩu phần gạo lứt muối mè kéo dài ở người đang suy mòn [claim:C11].
+  - Ở những tuần cuối đời, mục tiêu chuyển sang giữ sự dễ chịu và tôn trọng mong muốn của người bệnh, mọi điều chỉnh hỗ trợ dinh dưỡng cần bàn trực tiếp với đội chăm sóc [claim:C12].
+
+  Câu hỏi bạn có thể lưu lại để mang vào buổi khám tới [claim:C08]:
+  “Tôi đang ăn như vậy có đủ năng lượng và đạm không, có cần đánh giá suy dinh dưỡng hoặc mất cơ không?”
+  Nếu đang ăn kém hoặc sụt cân, hãy báo đội điều trị sớm kèm ghi chép bữa ăn, cân nặng và triệu chứng cản trở ăn uống [claim:C08].
+
+  Mục lục chương:
+  00:00 Bớt ăn có cắt riêng nhiên liệu của u?
+  01:50 Cơ thể còn cần vật liệu để giữ cơ
+  02:53 Vì sao ăn thêm có thể vẫn hao cơ?
+  04:25 Cập nhật: nhịn ăn được nghiên cứu đến đâu?
+  08:17 Bữa tới hỏi gì để biết mình ăn đủ?
+  12:00 Ba câu trả lời mang vào cuộc hẹn
+
+  Nguồn tham khảo:
+  - Cancer cachexia in adult patients: ESMO Clinical Practice Guidelines ☆ .
+  - ESPEN practical guideline: Clinical Nutrition in cancer.
+  - The effects of intermittent fasting on anthropometric indices, glycemic profile, chemotherapy-related toxicity, and subjective perception in gynecological and breast cancer patients: a systematic review and meta-analysis.
+  - Impact of intermittent fasting on patients with cancer undergoing chemotherapy and/or targeted therapies: a systematic review of the literature.
+  - Physiology, Gluconeogenesis
+  - [claim:C03] Corrigendum to 'Towards a novel approach guiding the decision-making process for anticancer treatment in patients with advanced cancer: framework for systemic anticancer treatment with palliative intent': [ESMO Open volume 7 (2022) 100496].
+
+  Lưu ý: Nội dung trong video chỉ mang tính thông tin tổng hợp, không thay thế khám, chẩn đoán hoặc lời khuyên y khoa cá nhân. Hãy trao đổi với bác sĩ và chuyên gia dinh dưỡng của bạn trước khi thay đổi chế độ ăn hoặc kế hoạch điều trị.
+youtube_tags:
+  - gạo lứt muối mè ung thư
+  - bỏ đói ung thư
+  - dinh dưỡng người bệnh ung thư
+  - suy mòn ung thư
+  - mất cơ khi điều trị ung thư
+  - đạm cho người bệnh ung thư
+  - nhịn ăn khi hóa trị
+  - tân tạo đường ở gan
+  - ăn kiêng ung thư
+  - chăm sóc dinh dưỡng ung thư
+  - Protect Your Health
+clip_captions:
+  CL01:
+    tiktok: |
+      Chỉ ăn gạo lứt muối mè có bỏ đói riêng được khối u không? Khi nhịn kéo dài làm cạn kho đường dự trữ, gan và phần vỏ thận vẫn tạo đường mới từ nguyên liệu khác như glycerol, lactate và một số axit amin [claim:C01]. Tuy nhiên, sinh lý tạo đường chưa trả lời được khối u sẽ lớn hay chết; với khẩu phần gạo lứt muối mè hà khắc, hiện chưa có bằng chứng trực tiếp đủ để khuyên dùng chữa ung thư hay thay phác đồ [claim:C06] [claim:C11]. Nếu bạn đang suy dinh dưỡng hoặc có nguy cơ, hướng dẫn chuyên môn khuyên tránh chế độ hạn chế năng lượng và cần đánh giá dinh dưỡng trước khi bàn chuyện giảm khẩu phần [claim:C05]. Đang ăn kém hay sụt cân, hãy báo sớm cho đội điều trị nhé [claim:C08]. Xem bản đầy đủ trên YouTube Protect Your Health.
+      #dinhduongungthu #gaolutmuoime #suckhoechudong #ProtectYourHealth
+    shorts: |
+      Chỉ ăn gạo lứt muối mè có bỏ đói riêng được khối u không?
+      Đường trong cơ thể không chỉ đến từ bát cơm: khi kho đường dự trữ cạn do nhịn kéo dài, gan (chính) và phần vỏ thận (ít hơn) vẫn tạo đường từ glycerol, lactate và một số axit amin [claim:C01]. Sinh lý này không dùng để suy đoán khối u lớn hay chết; để kiểm lời hứa chữa bệnh cần bằng chứng kết quả điều trị, và hiện chưa có cơ sở dùng khẩu phần gạo lứt muối mè hà khắc chữa ung thư hay thay phác đồ [claim:C06] [claim:C11].
+      Nếu người bệnh đang suy dinh dưỡng hoặc có nguy cơ, nên tránh chế độ hạn chế năng lượng và được đánh giá dinh dưỡng cụ thể trước khi giảm khẩu phần [claim:C05]. Ăn kém hay sụt cân, bạn hãy trao đổi sớm với đội điều trị [claim:C08]. Xem video đầy đủ trên kênh để hiểu thêm về giữ khối cơ và cách hỏi về khẩu phần.
+    reels: |
+      Khoan tự cắt khẩu phần nếu bạn đang nghe lời khuyên chỉ ăn gạo lứt muối mè để “bỏ đói ung thư” [claim:C11]. Khi nhịn kéo dài và kho đường cạn, gan cùng phần vỏ thận vẫn tạo đường mới từ glycerol, lactate và một số axit amin [claim:C01]. Nhưng cơ chế tạo đường cũng chưa đủ để kết luận về khối u; hiện chưa có bằng chứng trực tiếp để khuyên ăn kiêng hà khắc nhằm chữa ung thư hoặc thay điều trị [claim:C06] [claim:C11]. Với người đang suy dinh dưỡng hoặc có nguy cơ, cần tránh hạn chế năng lượng và trao đổi sớm với đội chăm sóc khi ăn kém hay sụt cân [claim:C05] [claim:C08]. Xem bản đầy đủ trên YouTube Protect Your Health.
+facebook_post: |
+  “Bớt một bát cơm, khối u có bị bỏ đói riêng không?”
+
+  Khi người nhà mắc ung thư, lời khuyên chỉ ăn gạo lứt muối mè để “tự chữa lành” nghe có vẻ gọn gàng và dễ bám víu. Nhưng trước khi tự cắt khẩu phần, có ba điều rõ ràng từ y văn mà bạn nên nắm vững:
+
+  Thứ nhất, đường trong cơ thể không chỉ đến từ bữa ăn. Khi nhịn kéo dài làm cạn kho dự trữ, gan và một phần vỏ thận vẫn tự tạo đường mới từ các nguyên liệu như glycerol, lactate và một số axit amin [claim:C01]. Dĩ nhiên, cơ chế sinh lý này cũng chưa trả lời được chuyện khối u lớn hay chết; muốn tin một cách ăn có chữa được bệnh hay không thì phải xem kết quả điều trị ở người bệnh. Hiện chưa có bằng chứng trực tiếp đủ để khuyên dùng gạo lứt muối mè hà khắc chữa ung thư hoặc thay phác đồ [claim:C06] [claim:C11].
+
+  Thứ hai, người mắc ung thư có thể mất khối cơ và sức cơ trước khi cân nặng trên bàn cân tụt rõ, kể cả ở người béo phì [claim:C04]. Suy mòn do ung thư có thể gồm cả ăn kém, viêm và rối loạn chuyển hóa khiến cơ thể nghiêng về phân giải mô, nên có những trường hợp gia đình đã cố nấu thật nhiều mà cân vẫn xuống [claim:C03] [claim:C13]. Hiểu đúng điểm này giúp người chăm sóc không tự trách hay gây áp lực ép ăn lên người bệnh, đặc biệt ở những tuần cuối đời khi sự thoải mái cần được đặt lên trước [claim:C12].
+
+  Thứ ba, nếu đang suy dinh dưỡng hoặc có nguy cơ, hướng dẫn ESPEN khuyên tránh các chế độ hạn chế năng lượng [claim:C05], đồng thời trao đổi sớm với đội điều trị khi ăn kém hay sụt cân [claim:C08]. Trong buổi tái khám tới, bạn có thể lưu lại và hỏi trực tiếp một câu rất thực tế:
+  “Tôi đang ăn như vậy có đủ năng lượng và đạm không, có cần đánh giá suy dinh dưỡng hoặc mất cơ không?” [claim:C08]
+
+  Xem video đầy đủ của Protect Your Health để hiểu rõ cả cập nhật từ hai tổng quan hệ thống năm 2025 về nhịn ăn gián đoạn và ranh giới áp dụng của chúng [claim:C09] [claim:C10] [claim:C11].
+
+  (Nội dung chỉ nhằm cung cấp thông tin tổng hợp, không thay thế tư vấn hay điều trị của bác sĩ.)
+youtube_community: |
+  Nếu người nhà đang điều trị ung thư và phân vân trước lời khuyên ăn gạo lứt muối mè để “bỏ đói khối u”, bạn có thể lưu lại một câu hỏi ngắn này cho buổi gặp bác sĩ hoặc chuyên gia dinh dưỡng sắp tới:
+
+  “Tôi đang ăn như vậy có đủ năng lượng và đạm không, có cần đánh giá suy dinh dưỡng hoặc mất cơ không?” [claim:C08]
+
+  Trong video mới, tụi mình gỡ rõ vì sao hiện chưa có bằng chứng trực tiếp dùng ăn kiêng hà khắc để chữa ung thư hay thay phác đồ [claim:C06] [claim:C11], cơ thể tạo đường thế nào khi nhịn kéo dài [claim:C01], và vì sao mất cơ trong suy mòn cần nhiều hơn chuyện chỉ nhìn con số trên cân [claim:C04] [claim:C13]. Mời bạn xem bản đầy đủ trên kênh và chia sẻ cho người cần nhé.
+thumbnail:
+  headline: 'Bỏ đói khối u?'
+  mascot_pose: thinking
+  mechanism_visual: 'Hình giải phẫu gan trong cảnh tân tạo đường khi kho đường dự trữ cạn (assets/r5/servier-liver-gallbladder.png)'
+  background_theme: off_white
+  font_family: Be Vietnam Pro
+  font_weight: 800
+  background_prompt: 'Flat 2D matte editorial illustration background on solid off-white #F7F4EC canvas, clean uncluttered open space on the left half for bold headline text and mascot overlay, simple geometric dining table silhouette with a plain ceramic bowl of brown rice and small sesame dish positioned neatly on the right side as a visual anchor, uniform navy #12304A outlines, teal #18A6A6 and warm yellow #F4B942 accents only, maximum three accent colors, no alarm red, no gradients, no shadows, no grain, no text, no numbers, no labels, no logos.'
+  seed: 42091

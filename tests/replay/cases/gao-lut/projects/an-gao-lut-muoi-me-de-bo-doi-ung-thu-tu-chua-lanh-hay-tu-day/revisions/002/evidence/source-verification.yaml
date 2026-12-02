@@ -1,0 +1,75 @@
+sources:
+- source_id: RICE_ESMO21
+  europepmc_id: '34144781'
+  checked_on: '2026-11-25'
+  method: 'Europe PMC core metadata: title, DOI/PMID, publication types and linked
+    corrections; no retraction/concern flag found. Not an exhaustive independent retraction
+    audit.'
+  publication_date: '2021-06-01'
+  relations:
+  - source: MED
+    id: '36567081'
+    reference: 'ESMO Open. 2022 Dec;7(6):100614. doi: 10.1016/j.esmoop.2022.100614.'
+    type: Erratum in
+    orderIn: 1
+  abstract_available: false
+- source_id: RICE_ESPEN21
+  europepmc_id: '33946039'
+  checked_on: '2026-11-25'
+  method: 'Europe PMC core metadata: title, DOI/PMID, publication types and linked
+    corrections; no retraction/concern flag found. Not an exhaustive independent retraction
+    audit.'
+  publication_date: '2021-03-15'
+  relations: []
+  abstract_available: true
+- source_id: RICE_SR25A
+  europepmc_id: '40055608'
+  checked_on: '2026-11-25'
+  method: 'Europe PMC core metadata: title, DOI/PMID, publication types and linked
+    corrections; no retraction/concern flag found. Not an exhaustive independent retraction
+    audit.'
+  publication_date: '2025-03-07'
+  relations: []
+  abstract_available: true
+- source_id: RICE_SR25B
+  europepmc_id: '40970988'
+  checked_on: '2026-11-25'
+  method: 'Europe PMC core metadata: title, DOI/PMID, publication types and linked
+    corrections; no retraction/concern flag found. Not an exhaustive independent retraction
+    audit.'
+  publication_date: '2025-09-19'
+  relations: []
+  abstract_available: true
+- source_id: RICE_GNG23
+  europepmc_id: '31082163'
+  checked_on: '2026-11-25'
+  method: 'Europe PMC core metadata: title, DOI/PMID, publication types and linked
+    corrections; no retraction/concern flag found. Not an exhaustive independent retraction
+    audit.'
+  publication_date: '2023-11-13'
+  relations: []
+  abstract_available: true
+- source_id: RICE_CORR22
+  europepmc_id: '36567081'
+  checked_on: '2026-11-25'
+  method: 'Europe PMC core metadata: title, DOI/PMID, publication types and linked
+    corrections; no retraction/concern flag found. Not an exhaustive independent retraction
+    audit.'
+  publication_date: '2022-10-19'
+  relations:
+  - source: MED
+    id: '33984671'
+    reference: 'ESMO Open. 2021 Jun;6(3):100147. doi: 10.1016/j.esmoop.2021.100147.'
+    type: Erratum for
+    orderIn: 1
+  - source: MED
+    id: '34144781'
+    reference: 'ESMO Open. 2021 Jun;6(3):100092. doi: 10.1016/j.esmoop.2021.100092.'
+    type: Erratum for
+    orderIn: 2
+  - source: MED
+    id: '35597176'
+    reference: 'ESMO Open. 2022 Jun;7(3):100496. doi: 10.1016/j.esmoop.2022.100496.'
+    type: Erratum for
+    orderIn: 3
+  abstract_available: false

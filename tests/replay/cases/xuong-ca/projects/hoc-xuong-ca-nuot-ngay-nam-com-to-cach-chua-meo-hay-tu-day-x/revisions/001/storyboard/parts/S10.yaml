@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S10
+start_frame: 2828
+duration_frames: 340
+narration: Sự khác biệt nằm ở chỗ lực đẩy được trải rộng ra hay gom hết vào một điểm
+  tí xíu. Miếng cơm bạn nuốt trông có vẻ mềm, nhưng chỗ chạm thẳng vào thành thực
+  quản lại là mũi xương nhỏ và sắc. Khi có thêm lực, toàn bộ áp lực dồn ngay vào điểm
+  tỳ ấy.
+script_line_id: N10
+claim_id: M03
+chapter_id: CH03
+source_marker: '[4]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: e25bb259efd537ce9c2b5b13c4362ca54cfec0232720adf32b1b7465482a602d
+status: ok
+visual: comparison
+explainer_layer_id: L3
+visual_takeaway: Cùng một lực nhưng dồn vào đầu nhọn tạo khác biệt lớn so với bề mặt
+  rộng.
+on_screen_text: Lực đẩy khác áp lực vì phụ thuộc diện tích tiếp xúc
+anatomy:
+  subject: esophagus_wall_penetration
+  state: diseased
+  severity: 0.45
+  motion: So sánh định tính cùng một lực tác động trên bề mặt rộng và trên đầu nhọn
+    nhỏ của xương; không gắn con số định lượng.
+shots:
+- id: S10_SH01
+  kind: mechanism
+  tier: tissue
+  component: ZoomChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: luc_day
+    compartment: be_mat_rong
+    change: phan_bo_luc_tren_vung_rong
+    outcome: minh_hoa_khai_niem_luc
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N10
+      phrase: Miếng cơm bạn nuốt
+  - actor: luc_day
+    compartment: dau_nhon_xuong
+    change: don_luc_vao_dau_nhon
+    outcome: nhan_manh_dien_tich_tiep_xuc
+    start:
+      kind: phrase
+      line_id: N10
+      phrase: Miếng cơm bạn nuốt
+    end:
+      kind: phrase
+      line_id: N10
+      phrase: lại là mũi xương
+  - actor: dau_xuong_nho
+    compartment: niem_mac_thuc_quan
+    change: giu_trong_tam_diem_ty
+    outcome: khong_bo_qua_ap_luc_tai_cho
+    start:
+      kind: phrase
+      line_id: N10
+      phrase: lại là mũi xương
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Lực đẩy
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N10
+      phrase: Miếng cơm bạn nuốt
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Diện tích nhỏ
+    start:
+      kind: phrase
+      line_id: N10
+      phrase: Miếng cơm bạn nuốt
+    end:
+      kind: phrase
+      line_id: N10
+      phrase: lại là mũi xương
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

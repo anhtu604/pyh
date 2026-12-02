@@ -1,0 +1,1 @@
+Storyboard không đạt chuẩn phong cách A — thiếu mascot_pose (9 tư thế hợp lệ: welcome, explain, caution, point_up, thinking, surprised, thumbs_up, blank_board, myth_bust) tại: Scene S05 (đầu chương CH02), Scene S09 (đầu chương CH03), Scene S16 (đầu chương CH04), Scene S21 (đầu chương CH05)

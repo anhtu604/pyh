@@ -1,0 +1,191 @@
+schema_version: '1.0'
+id: S34
+start_frame: 14927
+duration_frames: 526
+narration: Trở lại bữa ăn của bạn. Hướng dẫn dinh dưỡng ung thư ESPEN năm hai nghìn
+  không trăm hai mươi mốt đề nghị đáp ứng đủ năng lượng và đạm. Đây là hướng dẫn chăm
+  sóc dinh dưỡng, không phải phát hiện mới về một cách chữa ung thư. Lượng ăn cụ thể
+  cần được đội điều trị tính cho từng người.
+shots:
+- id: S34_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N34
+    phrase: ESPEN năm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S34_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N34
+      phrase: ESPEN năm
+  text_windows:
+  - kind: source_card
+    text: ESPEN 2021 · Đáp ứng đủ năng lượng và đạm
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N34
+      phrase: ESPEN năm
+    claim_ids:
+    - C07
+    exception_reason: null
+  long_shot_reason: null
+- id: S34_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N34
+    phrase: ESPEN năm
+  end:
+    kind: phrase
+    line_id: N34
+    phrase: đủ năng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S34_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N34
+      phrase: ESPEN năm
+    end:
+      kind: phrase
+      line_id: N34
+      phrase: đủ năng
+  text_windows: []
+  long_shot_reason: null
+- id: S34_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N34
+    phrase: đủ năng
+  end:
+    kind: phrase
+    line_id: N34
+    phrase: dưỡng, không
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S34_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N34
+      phrase: đủ năng
+    end:
+      kind: phrase
+      line_id: N34
+      phrase: dưỡng, không
+  text_windows: []
+  long_shot_reason: null
+- id: S34_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N34
+    phrase: dưỡng, không
+  end:
+    kind: phrase
+    line_id: N34
+    phrase: ăn cụ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S34_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N34
+      phrase: dưỡng, không
+    end:
+      kind: phrase
+      line_id: N34
+      phrase: ăn cụ
+  text_windows: []
+  long_shot_reason: null
+- id: S34_SH05
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N34
+    phrase: ăn cụ
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S34_5
+    change: chuyen_nhip_y_5
+    outcome: lam_ro_y_chinh_5
+    start:
+      kind: phrase
+      line_id: N34
+      phrase: ăn cụ
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: 'ESPEN 2021: đủ năng lượng và đạm, tính cho từng người'
+script_line_id: N34
+claim_id: C07
+chapter_id: CH05
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+motion:
+  transition_in: wipe-transitions
+mascot_pose: point_up
+visual_assets:
+- path: assets/illustrations/balanced-meal-desk.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 547520d570bf2d4db5c8131acffd282efb6bf35b47b4ffb92f282f7a748d4083
+status: ok

@@ -1,0 +1,108 @@
+schema_version: '1.0'
+id: S26
+start_frame: 11204
+duration_frames: 487
+narration: Gộp sáu nghiên cứu lại, người ta vẫn chưa thấy nhịn ăn làm giảm độc tính
+  hóa trị trên độ hai. Cỡ mẫu còn nhỏ, người tham gia mỗi nhóm một khác, kiểu nhịn
+  ăn cũng chẳng giống nhau.
+shots:
+- id: S26_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N26
+    phrase: làm giảm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S26_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N26
+      phrase: làm giảm
+  text_windows: []
+  long_shot_reason: null
+- id: S26_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N26
+    phrase: làm giảm
+  end:
+    kind: phrase
+    line_id: N26
+    phrase: tham gia
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S26_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N26
+      phrase: làm giảm
+    end:
+      kind: phrase
+      line_id: N26
+      phrase: tham gia
+  text_windows: []
+  long_shot_reason: null
+- id: S26_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N26
+    phrase: tham gia
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S26_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N26
+      phrase: tham gia
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Độc tính > độ 2 chưa thấy khác biệt có ý nghĩa
+script_line_id: N26
+claim_id: C10
+chapter_id: CH04
+source_marker: '[3]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: 2c473360532d526525a79b5a4dd29191e381dc60b1a8a55cd72eb3d0bba394d0
+status: ok

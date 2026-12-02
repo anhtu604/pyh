@@ -1,0 +1,34 @@
+{
+  "issues": [
+    {
+      "line_id": "N26",
+      "rule": "triad",
+      "excerpt": "Cỡ mẫu nhỏ, người tham gia và cách nhịn ăn lại khác nhau",
+      "severity": "warn"
+    },
+    {
+      "line_id": "N36",
+      "rule": "triad",
+      "excerpt": "Đội điều trị cần xem cân nặng, chức năng cơ quan và tình trạng dinh dưỡng của bạn theo mục ti",
+      "severity": "warn"
+    },
+    {
+      "line_id": "N39",
+      "rule": "triad",
+      "excerpt": "Họ sẽ xem lượng ăn, diễn biến cân nặng và cả triệu chứng đang cản bạn ăn",
+      "severity": "warn"
+    },
+    {
+      "line_id": "N44",
+      "rule": "triad",
+      "excerpt": "điều trị còn phối hợp chăm sóc chuyển hóa, triệu chứng và vận động vừa sức",
+      "severity": "warn"
+    },
+    {
+      "line_id": "N45",
+      "rule": "triad",
+      "excerpt": "Ở những tuần cuối đời, mục tiêu chuyển sang giữ sự dễ chịu và tôn trọng mong muốn của người bệnh",
+      "severity": "warn"
+    }
+  ]
+}

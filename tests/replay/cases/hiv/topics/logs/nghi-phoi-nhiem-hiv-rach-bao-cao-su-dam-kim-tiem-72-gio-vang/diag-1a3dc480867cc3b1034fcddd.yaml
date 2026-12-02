@@ -1,0 +1,42 @@
+action: delegate
+cause: 'Revision 001 (r5_v1) dùng CreditCard cho cảnh kết brand_outro S89, shot S89_SH01,
+  dù bản dựng không có metadata asset R5 thực dùng để ghi công. Shot khai asset_paths:
+  []; logo và mascot nằm trong visual_assets, còn dòng tên nguồn là chữ trên hình,
+  không phải metadata ghi công. CreditCard dùng tập metadata R5 của bản dựng khi shot
+  không chỉ định đường dẫn; tập này rỗng nên precheck toàn storyboard từ chối đúng
+  hợp đồng component. Đây là lỗi chọn component cho cảnh kết, không phải lỗi mạng
+  hay lỗi kỹ thuật của validator.'
+evidence:
+- 'topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/incidents.yaml:1573:
+  incident component.CreditCard.missing_assets của revision 001 ghi đích S89 / S89_SH01,
+  scenes.88.resolved_shots.0; hai lượt lỗi ngày 2026-12-02, không có lượt release.'
+- 'topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/20261202T084259595005-omniroute.log:1743:
+  kiểm tra ghi nhận 91 part ok, lời và timing khớp, nhưng used R5 asset metadata =
+  0; gọi storyboard_validation_error vẫn tái hiện đúng IncidentError tại S89 / S89_SH01.
+  Log cũng ghi S89 bị khóa và không có part pending trong lượt trước.'
+- 'Revision 001, storyboard/parts/S89.yaml:16 và storyboard/storyboard.yaml:5983:
+  brand_outro có logo và mascot; shot CreditCard có asset_paths rỗng và cửa sổ chữ
+  ghi tên nguồn. src/healthvideo/workflows/gate_review.py:90 gom asset_paths của shot;
+  video/src/validation/componentRules.ts:97 và :333 giải thích vì sao CreditCard báo
+  lỗi khi tập metadata rỗng.'
+- project.yaml ghi active_revision 001, state draft_ready; không có reviews/medical-approval.yaml
+  hay reviews/product-review.yaml trong revision. Đích sửa lấy từ incident, không
+  phải từ product review.
+files: []
+tests: []
+delegate_role: storyboard_director
+brief: Phiếu repair-7a98a5dd222bbadd — giao storyboard_director ở bước storyboard_design,
+  revision 001, chỉ cảnh S89, shot S89_SH01. Phối hợp mở lại đúng part S89 qua cơ
+  chế phân phạm vi của bước; không mở lại các part khác. Trong storyboard/parts/S89.yaml,
+  chuyển shot kết sang component đã đăng ký phù hợp với logo và mascot (ưu tiên StoryShot),
+  với loại shot, neo và cửa sổ chữ hợp lệ cho bố cục kết. Giữ brand_outro M6.4, logo,
+  mascot, lời đọc N89, thời lượng, claim, nguồn và mọi trường y khoa; bảo toàn thông
+  tin nguồn hiện có, không dùng nó làm metadata ghi công, không thêm asset giả hay
+  asset không thực dùng. Ghép lại storyboard/storyboard.yaml qua luồng parts chuẩn
+  và xác nhận precheck toàn storyboard không còn lỗi tại S89/S89_SH01, các cảnh khác
+  và dữ liệu được bảo vệ không đổi. Nếu cơ chế phân phạm vi chưa cấp quyền sửa S89,
+  báo lại đúng vướng mắc; không tự sửa checkpoint, cổng PIN hay kết quả critic, không
+  tự tạo báo cáo critic, không đăng nội dung. Không dùng revise_product vì revision
+  đang ở draft_ready.
+requires_doctor: null
+doctor_options: []

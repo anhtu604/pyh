@@ -1,0 +1,61 @@
+schema_version: '1.0'
+topic_question: Chế độ ăn kiêng hà khắc có bỏ đói được tế bào ung thư hay gây suy mòn cơ thể?
+organ_system: metabolic_musculoskeletal
+layers:
+  - id: L1
+    layer: anatomy
+    concept: Định vị nơi tạo đường và khối cơ cần giữ.
+    plain_explanation: Bản đồ chức năng gồm gan và vỏ thận là nơi tân tạo đường, cùng khối cơ có hoạt động tổng hợp protein; đây là sơ đồ định vị, chưa mô tả cấp máu hoặc vi thể. [C01, C02]
+    analogy:
+      text: Bản đồ khu xưởng, nơi làm nhiên liệu và nơi dùng vật liệu sửa chữa.
+      limits: Các cơ quan tương tác qua nhiều tín hiệu; không có một công tắc chung hoặc một đường ống riêng cho khối u. Không dùng ẩn dụ để khẳng định cấp máu khối u đã được khảo sát.
+    terms_introduced: []
+    visual:
+      kind: anatomy_animation
+      subject: liver_renal_cortex_skeletal_muscle_functional_map
+      motion: Dùng hình giải phẫu có phép để định vị gan, vùng vỏ thận và cơ; đánh dấu vùng đích trước khi chuyển tỷ lệ. Không vẽ đường cấp máu chưa có nguồn.
+      reuse_of: null
+    claim_ids: [C01, C02]
+  - id: L2
+    layer: physiology
+    concept: Bớt thức ăn không có nghĩa cơ thể tắt sản xuất đường; cơ vẫn cần nguyên liệu để tổng hợp protein.
+    plain_explanation: Khi kho đường dự trữ cạn, gan và vỏ thận tạo đường từ nguyên liệu khác; trong khối cơ, quá trình tổng hợp protein vẫn đáp ứng với axit amin từ thức ăn. Hai quá trình là hai nhánh chức năng, không vẽ như một phản ứng duy nhất. [C01, C02]
+    analogy:
+      text: Xưởng chuyển sang nguyên liệu dự trữ khi xe giao hàng ít đi.
+      limits: Không phải mọi axit amin đều tạo đường; không suy rằng tất cả đường đến từ cơ, đường máu luôn giữ nguyên, hoặc cắt thức ăn không gây hại. Đây không phải bằng chứng kết cục khối u.
+    terms_introduced: [tân tạo đường]
+    visual:
+      kind: process_animation
+      subject: liver_renal_cortex_skeletal_muscle_functional_map
+      motion: Giữ vị trí cơ quan L1; thể hiện nhánh nguyên liệu khác thành glucose ở gan/vỏ thận và nhánh axit amin thành protein cơ. Chỉ sơ đồ chức năng, không dựng enzyme hay tế bào gan chưa có nguồn.
+      reuse_of: L1
+    claim_ids: [C01, C02]
+  - id: L3
+    layer: pathophysiology
+    concept: Suy mòn thêm viêm và tăng phân giải lên vấn đề ăn kém.
+    plain_explanation: Trong ung thư có suy mòn, ăn kém, viêm và thay đổi chuyển hóa cùng đẩy cân bằng về phân giải mô; tăng ăn đơn thuần có thể chưa chặn được mất cân. Không phải mọi người mắc ung thư đều có suy mòn. [C03, C13]
+    analogy:
+      text: Xưởng vừa thiếu nguyên liệu vừa tăng tháo dỡ.
+      limits: Viêm và chuyển hóa không phải đội công nhân có chủ ý. Không vẽ khối u ăn cơ hay hút riêng dinh dưỡng khỏi người; không đồng nhất suy mòn với đói đơn thuần.
+    terms_introduced: [suy mòn]
+    visual:
+      kind: comparison
+      subject: liver_renal_cortex_skeletal_muscle_functional_map
+      motion: Trên cùng bản đồ, so sánh nhánh tổng hợp và phân giải trong khối cơ; đánh dấu ảnh hưởng viêm ở mức sơ đồ, không tự thêm cytokine hoặc tế bào miễn dịch. Giữ ranh mô và danh tính cơ quan.
+      reuse_of: L2
+    claim_ids: [C03, C13]
+  - id: L4
+    layer: pathology
+    concept: Khối cơ hao hụt có thể bị cân nặng hoặc lớp mỡ che khuất.
+    plain_explanation: Khối cơ và sức cơ có thể giảm sớm, trước sụt cân rõ, kể cả khi người bệnh còn béo phì. Hình biến đổi theo thời gian chỉ minh họa khái niệm, không phải số đo bệnh nhân. [C04]
+    analogy:
+      text: Vật liệu trong xưởng hao đi trước khi tổng trọng lượng cả khu thay đổi rõ.
+      limits: Cân nặng có nhiều thành phần; không thể nhìn hình rồi chẩn đoán suy mòn, không mô phỏng tốc độ mất cơ hay tỷ lệ khối cơ chưa có dữ liệu.
+    terms_introduced: []
+    visual:
+      kind: timelapse
+      subject: liver_renal_cortex_skeletal_muscle_functional_map
+      motion: Giữ hình cơ có phép và minh họa giảm lượng mô bằng mask có giới hạn; cân tổng chỉ là biểu tượng, không gắn số. Không giả hình mô học hoặc kết quả xét nghiệm.
+      reuse_of: L3
+    claim_ids: [C04]
+skipped_layers: []

@@ -1,0 +1,93 @@
+schema_version: '1.0'
+id: S20
+start_frame: 6326
+duration_frames: 367
+narration: 'Nguy hiểm phụ thuộc vị trí xuyên thành. Câu này giúp bạn giữ đúng hai
+  đầu: không xem thường vật sắc mắc lại, cũng không coi biến chứng mạch là kết quả
+  mặc định. Muốn nói đến động mạch chủ thì phải xét chiếc xương nằm ở đâu và tổn thương
+  đã đi đến đâu.'
+script_line_id: N20
+claim_id: M05
+chapter_id: CH04
+source_marker: '[2]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: aa66579f8f35014297c2ca1942a28bfb961be37dbda74b7b4607180a630b96f8
+status: ok
+mascot_pose: caution
+visual: comparison
+explainer_layer_id: L4
+visual_takeaway: Mức nguy hiểm phụ thuộc vị trí chiếc xương và mức độ tổn thương thành
+  thực quản.
+on_screen_text: Nguy hiểm phụ thuộc vị trí xuyên thành.
+anatomy:
+  subject: esophagus_aortic_arch_impaction
+  state: diseased
+  severity: 0.55
+  motion: 'Chốt ý khối B2 trên toàn cảnh thực quản – động mạch chủ: giữ cân bằng giữa
+    tôn trọng nguy cơ vật sắc và xét đúng vị trí xuyên thành.'
+shots:
+- id: S20_SH01
+  kind: mechanism
+  tier: organ
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: thong_diep_b2
+    compartment: vung_cung_dong_mach
+    change: chot_vai_tro_vi_tri_xuyen_thanh
+    outcome: giu_can_bang_hai_dau
+    start: *id001
+    end: &id002
+      kind: phrase
+      line_id: N20
+      phrase: thường vật
+  - actor: hai_cuc_can_tranh
+    compartment: khung_so_sanh
+    change: khong_chu_quan_khong_mac_dinh
+    outcome: dinh_huong_danh_gia_y_te
+    start: *id002
+    end: &id003
+      kind: phrase
+      line_id: N20
+      phrase: động mạch
+  - actor: cau_hoi_vi_tri
+    compartment: toan_canh_thuc_quan
+    change: nhac_xac_dinh_vi_tri_ton_thuong
+    outcome: chuyen_sang_ca_lam_sang
+    start: *id003
+    end: *id004
+  text_windows:
+  - kind: label
+    text: Vị trí xương
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Xuyên thành
+    start: *id002
+    end: *id003
+    claim_ids: []
+    exception_reason: null
+  - kind: takeaway
+    text: Nguy hiểm phụ thuộc vị trí xuyên thành.
+    start: *id001
+    end: *id002
+    claim_ids:
+    - M05
+    exception_reason: null
+  long_shot_reason: null

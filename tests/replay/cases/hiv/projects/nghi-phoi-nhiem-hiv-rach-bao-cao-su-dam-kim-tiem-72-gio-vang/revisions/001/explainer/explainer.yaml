@@ -1,0 +1,61 @@
+schema_version: '1.0'
+topic_question: Vì sao phải đi đánh giá PEP ngay sau nghi phơi nhiễm HIV và dùng thuốc trong bao lâu nếu được chỉ định?
+organ_system: integumentary_immune
+layers:
+  - id: L1
+    layer: anatomy
+    concept: Hàng rào da và mạch máu bên dưới
+    plain_explanation: Biểu bì là lớp mô ngoài cùng và không có mạch máu. Trung bì nằm bên dưới, gồm mô liên kết và có mạch máu.
+    analogy:
+      text: Tấm phủ bên trên một lớp có những đường ống nhỏ.
+      limits: Da là mô sống có nhiều lớp. Sơ đồ không dùng để đo độ sâu vết đâm hoặc suy ra kim đã chạm mạch.
+    terms_introduced: [biểu bì, trung bì, mạch máu]
+    visual:
+      kind: anatomy_animation
+      subject: skin_barrier_cross_section
+      motion: Làm nổi lớp biểu bì ở trên, rồi hiện mạch ở trung bì. Dùng mặt cắt giản lược.
+    claim_ids: [M01]
+  - id: L2
+    layer: physiology
+    concept: Tế bào T CD4 trong đáp ứng miễn dịch
+    plain_explanation: Tế bào T hỗ trợ mang dấu CD4 phát tín hiệu điều phối hoạt động của các tế bào miễn dịch khác.
+    analogy:
+      text: Người điều phối liên lạc của một đội.
+      limits: Hệ miễn dịch có nhiều nhóm điều hòa lẫn nhau, và CD4 cũng là tên của dấu nhận diện trên bề mặt tế bào.
+    terms_introduced: [tế bào T CD4]
+    visual:
+      kind: process_animation
+      subject: helper_t_cell_signaling
+      motion: Vẽ một tế bào phát tín hiệu ra vài tế bào khác, có nhãn CD4 nhỏ.
+    claim_ids: [M02]
+  - id: L3
+    layer: pathophysiology
+    concept: Đường tiếp xúc qua da tổn thương và qua niêm mạc
+    plain_explanation: Kim đâm xuyên làm gián đoạn hàng rào da. Dịch có khả năng mang HIV cũng có thể tiếp xúc niêm mạc khi bao rách trong lúc quan hệ. Mỗi tình huống cần đánh giá nguy cơ riêng.
+    analogy:
+      text: Một tấm phủ bị thủng và một bề mặt tiếp xúc khác bên cạnh.
+      limits: Niêm mạc là mô còn nguyên có cấu tạo khác da ngoài. Hình minh họa đường tiếp xúc, không biểu thị chắc chắn lây hoặc mạch phải bị đâm.
+    terms_introduced: [niêm mạc, phơi nhiễm]
+    visual:
+      kind: comparison
+      subject: skin_barrier_cross_section
+      reuse_of: L1
+      motion: So sánh giọt dịch trên da lành với đường qua vết đâm, sau đó hiện riêng sơ đồ niêm mạc khi mất lớp chắn của bao.
+    claim_ids: [M01, M03]
+  - id: L4
+    layer: pathophysiology
+    concept: Nhân lên ở tế bào đích và thời điểm có triệu chứng
+    plain_explanation: HIV có thể dùng tế bào CD4 để tạo thêm vi rút ngay trong giai đoạn nhiễm sớm. Thuốc ARV tác động vào các bước nhân lên. Triệu chứng giống cúm nếu có thường xuất hiện muộn hơn thời điểm cần đánh giá PEP.
+    analogy:
+      text: Một máy sao chép chạy trước khi có tín hiệu báo.
+      limits: Tế bào không phải máy và không có chuông báo đáng tin. Không vẽ HIV bắt đầu nhân lên hay dừng tác động của ARV đúng tại giờ 72.
+    terms_introduced: [HIV, ARV, nhiễm HIV cấp]
+    visual:
+      kind: process_animation
+      subject: helper_t_cell_signaling
+      reuse_of: L2
+      motion: Phóng vào một tế bào đích với hai bước sao chép và tích hợp dạng ký hiệu. Hình kế tiếp tách dòng thời gian khởi trị khỏi dòng triệu chứng.
+    claim_ids: [M04, M05]
+skipped_layers:
+  - layer: pathology
+    reason: Tổn thương mô, suy giảm CD4 kéo dài và AIDS không quyết định xử trí trong giờ đầu. HIV cấp và ý nghĩa xét nghiệm nền đã được đưa vào lớp sinh lý bệnh và brief.

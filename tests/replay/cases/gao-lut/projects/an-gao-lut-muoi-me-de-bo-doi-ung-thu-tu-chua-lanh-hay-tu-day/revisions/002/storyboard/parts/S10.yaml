@@ -1,0 +1,94 @@
+schema_version: '1.0'
+id: S10
+start_frame: 3747
+duration_frames: 480
+narration: Hình dung đạm là vật liệu sửa chữa của cơ. Cơ ở người bệnh vẫn còn nhận
+  vật liệu ấy để tổng hợp protein. Nhưng nhận được vật liệu chưa bảo đảm tự động tăng
+  khối cơ, hay sống lâu hơn chỉ nhờ ăn thêm đạm.
+shots:
+- id: S10_SH01
+  kind: mechanism
+  tier: physiology
+  component: ZoomChain
+  asset_paths:
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: vat_lieu_dam
+    compartment: khoi_co_van
+    change: dua_vao_qua_trinh_sua_chua
+    outcome: co_van_nhan_nguyen_lieu_tong_hop_protein
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N10
+      phrase: Nhưng nhận
+  - actor: gioi_han_bang_chung
+    compartment: ket_cuc_lam_sang
+    change: tach_bach_voi_tang_co
+    outcome: khong_hua_song_lau_hon
+    start:
+      kind: phrase
+      line_id: N10
+      phrase: Nhưng nhận
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Vật liệu đạm
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N10
+      phrase: Nhưng nhận
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Giới hạn
+    start:
+      kind: phrase
+      line_id: N10
+      phrase: Nhưng nhận
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Đạm là vật liệu tổng hợp protein cơ nhưng chưa tự bảo đảm tăng cơ
+  hay kéo dài sống còn.
+on_screen_text: Đáp ứng tổng hợp đạm chưa bảo đảm tăng cơ
+script_line_id: N10
+claim_id: C02
+chapter_id: CH02
+source_marker: '[1]'
+visual: process_animation
+explainer_layer_id: L2
+anatomy:
+  subject: muscle_protein_turnover
+  state: normal
+  severity: 0.0
+  motion: Giữ hình cơ vân; nối vật liệu đạm vào tổng hợp protein cơ đồng thời nêu
+    giới hạn không đồng nhất với tăng cơ hay sống lâu hơn.
+evidence_highlight: null
+visual_assets: []
+script_sha256: d478ebf26d87dfd1d8e0a6a2de6564a5702b3eea8b6a3c96aeced2f641aa2a95
+status: ok

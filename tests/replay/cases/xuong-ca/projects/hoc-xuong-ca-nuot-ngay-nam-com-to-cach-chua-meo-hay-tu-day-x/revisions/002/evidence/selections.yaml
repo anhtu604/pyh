@@ -1,0 +1,22 @@
+sources:
+  - source_id: europepmc-27461891
+    decision: included
+    reason: Tổng quan nền, vị trí hẹp thực quản sát cung động mạch chủ và biến chứng; đã đối chiếu toàn văn cache đúng DOI/PMID.
+  - source_id: europepmc-40269939
+    decision: included
+    reason: Bổ sung từ truy tìm cơ chế, có toàn văn Europe PMC; nói trực tiếp về nắm cơm và di chuyển xương. Không coi tổng quan báo cáo ca là thử nghiệm lực.
+  - source_id: europepmc-32144333
+    decision: included
+    reason: Đọc toàn văn nghiên cứu hồi cứu; phần bàn luận giải thích điểm tỳ và lực, không phải phép đo lực cơm.
+  - source_id: europepmc-26862844
+    decision: included
+    reason: Hướng dẫn ESGE, đọc abstract đã cache; dùng đúng khuyến cáo xử trí dị vật sắc nhọn, không nhận đã đọc toàn văn.
+  - source_id: europepmc-31082115
+    decision: included
+    reason: Nguồn nền StatPearls, chỉ dùng mô tả đường đi khi nuốt thực có trong abstract.
+  - source_id: europepmc-41809319
+    decision: included
+    reason: Báo cáo ca cập nhật 2026, có toàn văn, nuốt cơm không thành công và tổn thương mạch sau đó; không chứng minh nhân quả giữa hai việc.
+  - source_id: europepmc-33936794
+    decision: excluded
+    reason: Abstract tổng quan hình ảnh không thêm đáp án cơ chế; lấy toàn văn bị timeout. Không dùng cho claim.

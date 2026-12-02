@@ -1,0 +1,55 @@
+schema_version: '1.0'
+script_hash: 7c793178b02b768ce221bca02e41924ddbd87563b5c9ea73fc103b4d61708807
+pronunciations:
+- written: video
+  spoken: vi-đê-ô
+  note: Cách đọc tiếng Việt phổ thông cho N51 (bác sĩ 2026-11-25 xác nhận đọc thường
+    không cần hỏi thêm); cần nghe kiểm nhịp đọc trên Vibi trong QA.
+  needs_doctor_review: false
+pacing_notes:
+- line: N01
+  note: Câu mở bài có nhịp dí dỏm ('cứ như khối u có bàn ăn riêng, cắt cơm là mỗi
+    nó chịu trận vậy'); ngắt nghỉ tự nhiên ở dấu phẩy để rõ ý châm biếm nhẹ, sau đó
+    hạ giọng chững lại ở câu cảnh báo 'Khoan tự cắt khẩu phần nhé bạn.' ở speed 1.18.
+- line: N04
+  note: Chuỗi thuật ngữ glycerol, lactate và axit amin (đã duyệt Trạm 09 là gli-xê-rôn,
+    lác-tát, a-xít a-min) đứng liền nhau; giữ nhịp ngắt nhẹ ở dấu phẩy, nghe kiểm
+    phát âm trên giọng Anh Tu (speed 1.18) và đối chiếu chữ hiển thị trên hình.
+- line: N08, N19, N33, N47
+  note: Các câu chốt ngắn một dòng dùng để nhấn ý; giữ khoảng nghỉ đầu và cuối câu
+    rõ ở tốc độ 1.18 để đồng bộ thẻ chữ chuyển cảnh.
+- line: N09, N10
+  note: Có thuật ngữ protein và axit amin (đã duyệt prô-tê-in, a-xít a-min) xuất hiện
+    liên tiếp; nghe kiểm Vibi đọc rõ âm tiết ở speed 1.18 và đồng bộ nhãn chữ trên
+    hình.
+- line: N21, N23
+  note: Chuỗi ngày tháng và số lượng (sáu trăm hai mươi lăm người) viết đầy đủ bằng
+    chữ khá dài; cần nghe kiểm QA ở speed 1.18 để tránh đọc dính âm hoặc hụt nhịp.
+- line: N27
+  note: Cụm 'vắt qua mốc một, mốc của không khác biệt' cần ngắt nhịp rõ ở dấu phẩy
+    và đồng bộ chặt với đồ họa khoảng tin cậy ở speed 1.18.
+- line: N34
+  note: Viết tắt ESPEN đã được bác sĩ duyệt đọc ét-pen; tách nhịp nhẹ trước năm hai
+    nghìn không trăm hai mươi mốt và nghe kiểm QA ở speed 1.18.
+- line: N35
+  note: Đoạn liều đạm tham khảo (trên một gam đến một phẩy năm gam cho mỗi ki lô gam
+    cân nặng mỗi ngày) và câu đối chiếu 'gam protein, không phải gam thịt'; cần ngắt
+    nhịp rõ và nghe kiểm QA để tránh nhầm đơn vị.
+- line: N43, N46
+  note: Các câu hỏi mẫu dành cho người bệnh và người nhà hỏi đội điều trị; ngắt nghỉ
+    rõ sau dấu hai chấm và giữ ngữ điệu tự nhiên.
+- line: N51
+  note: Câu kết cố định có số '1' và các từ video (vi-đê-ô), like (lai), subscribe
+    (xáp-xcrai); nghe kiểm Vibi đọc tự nhiên không bị nuốt âm.
+- line: N52, N53
+  note: Đoạn clip_hook (tag [curious], câu mở dí dỏm 'khối u có ngoan ngoãn ngồi đói
+    một mình không bạn?') và clip_outro cho CL01; nghe kiểm sắc thái mở câu hỏi tự
+    nhiên và nhịp kết gọn ở speed 1.18.
+notes: Giữ nguyên giọng đã ghim Anh Tu (vibi_minimax, model speech-2.8-hd, voice_id
+  c081d39a-4922-4c88-9615-78bb240337cd, speed 1.18, mục tiêu ~265 âm tiết/phút) đã
+  kiểm khớp trong profiles/voice.yaml. Toàn bộ thuật ngữ chuyên môn và từ vay mượn
+  đã duyệt ở Trạm 09 (amin, axit, ESPEN, glycerol, kia, lactate, like, protein, subscribe)
+  đều đã có trong profiles/pronunciation.vi.yaml với needs_doctor_review=false; chỉ
+  bổ sung mục video cho N51 theo chuẩn đọc thường. Chưa có mẫu audio TTS để nghe thử
+  nên toàn bộ các mốc pacing_notes cần nghe kiểm ở bước QA âm thanh (không nhận đã
+  nghe). Không chỉnh sửa script/script.yaml hay số liệu/claim.

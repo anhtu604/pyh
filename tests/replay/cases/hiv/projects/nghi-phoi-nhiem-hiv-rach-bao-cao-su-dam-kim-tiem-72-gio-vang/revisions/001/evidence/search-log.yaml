@@ -1,0 +1,179 @@
+schema_version: '1.0'
+searches:
+- queries:
+  - query: (HIV AND postexposure prophylaxis AND (guideline OR WHO) AND (72 hours
+      OR 28 days))
+    query_ids:
+    - PubMedClient-0
+    - EuropePMCClient-1
+  - query: (HIV AND postexposure prophylaxis AND (macaque OR systematic review OR
+      randomized) AND (timing OR duration OR adherence))
+    query_ids:
+    - PubMedClient-2
+    - EuropePMCClient-3
+  - query: (HIV AND (community discarded needles OR community needlestick OR condom
+      breakage) AND postexposure prophylaxis)
+    query_ids:
+    - PubMedClient-4
+    - EuropePMCClient-5
+  - query: (StatPearls AND (Histology Skin OR Physiology T Cell OR HIV and AIDS))
+    query_ids:
+    - PubMedClient-6
+    - EuropePMCClient-7
+  - query: (HIV AND early infection AND (mucosal transmission OR CD4) AND (viral dissemination
+      OR eclipse phase))
+    query_ids:
+    - PubMedClient-8
+    - EuropePMCClient-9
+  database: multi
+  query: (HIV AND postexposure prophylaxis AND (guideline OR WHO) AND (72 hours OR
+    28 days)); (HIV AND postexposure prophylaxis AND (macaque OR systematic review
+    OR randomized) AND (timing OR duration OR adherence)); (HIV AND (community discarded
+    needles OR community needlestick OR condom breakage) AND postexposure prophylaxis);
+    (StatPearls AND (Histology Skin OR Physiology T Cell OR HIV and AIDS)); (HIV AND
+    early infection AND (mucosal transmission OR CD4) AND (viral dissemination OR
+    eclipse phase))
+  searched_at: '2026-12-01T21:06:44.019173+07:00'
+  total_results: 37
+  retrieved_count: 37
+  provider_outcomes:
+  - provider: PubMedClient
+    query_id: PubMedClient-0
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-1
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-2
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-3
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-4
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-5
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+  - provider: PubMedClient
+    query_id: PubMedClient-6
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-7
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-8
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-9
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+- queries:
+  - query: (TITLE_ABS:HIV AND TITLE_ABS:postexposure AND (TITLE_ABS:guideline OR TITLE_ABS:recommendations))
+      AND FIRST_PDATE:[2024-01-01 TO 2026-12-01]
+    query_ids:
+    - EuropePMCClient-0
+  - query: (EXT_ID:25972501 OR EXT_ID:9637578 OR EXT_ID:25493598)
+    query_ids:
+    - EuropePMCClient-1
+  - query: (HIV AND TITLE_ABS:needlestick AND (TITLE_ABS:community OR TITLE_ABS:discarded))
+    query_ids:
+    - EuropePMCClient-2
+  - query: (EXT_ID:30726010 OR EXT_ID:30252321 OR (JOURNAL:StatPearls AND TITLE_ABS:immune))
+    query_ids:
+    - EuropePMCClient-3
+  - query: (HIV AND TITLE_ABS:acute AND (TITLE_ABS:eclipse OR TITLE_ABS:seroconversion))
+    query_ids:
+    - EuropePMCClient-4
+  database: multi
+  query: (TITLE_ABS:HIV AND TITLE_ABS:postexposure AND (TITLE_ABS:guideline OR TITLE_ABS:recommendations))
+    AND FIRST_PDATE:[2024-01-01 TO 2026-12-01]; (EXT_ID:25972501 OR EXT_ID:9637578
+    OR EXT_ID:25493598); (HIV AND TITLE_ABS:needlestick AND (TITLE_ABS:community OR
+    TITLE_ABS:discarded)); (EXT_ID:30726010 OR EXT_ID:30252321 OR (JOURNAL:StatPearls
+    AND TITLE_ABS:immune)); (HIV AND TITLE_ABS:acute AND (TITLE_ABS:eclipse OR TITLE_ABS:seroconversion))
+  searched_at: '2026-12-01T21:08:57.774965+07:00'
+  total_results: 26
+  retrieved_count: 26
+  provider_outcomes:
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-0
+    status: completed
+    result_count: 7
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-1
+    status: completed
+    result_count: 3
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-2
+    status: completed
+    result_count: 7
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-3
+    status: completed
+    result_count: 2
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-4
+    status: completed
+    result_count: 7
+    failure_class: null
+    error_summary: null
+- queries:
+  - query: (DOI:10.15585/mmwr.rr7401a1 OR DOI:10.1093/cid/civ069 OR DOI:10.1128/JVI.72.5.4265-4273.1998
+      OR EXT_ID:30726010 OR EXT_ID:25972501 OR EXT_ID:41326046) AND SRC:MED
+    query_ids:
+    - EuropePMCClient-0
+  database: multi
+  query: (DOI:10.15585/mmwr.rr7401a1 OR DOI:10.1093/cid/civ069 OR DOI:10.1128/JVI.72.5.4265-4273.1998
+    OR EXT_ID:30726010 OR EXT_ID:25972501 OR EXT_ID:41326046) AND SRC:MED
+  searched_at: '2026-12-01T21:10:25.707913+07:00'
+  total_results: 6
+  retrieved_count: 6
+  provider_outcomes:
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-0
+    status: completed
+    result_count: 6
+    failure_class: null
+    error_summary: null

@@ -1,0 +1,1 @@
+bước produce: phiếu đã nhả, hold đầu vào cũ vẫn thắng.

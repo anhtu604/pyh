@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S12
+start_frame: 3527
+duration_frames: 327
+narration: 'Nói vậy chứ chưa ai đo được nắm cơm đẩy mạnh cỡ nào, hay ép xương sâu
+  thêm mấy milimét. Mô hình điểm tì chỉ giải thích cơ chế, không cho ra con số. Nên
+  gặp chuyên gia mạng nào phán số chắc nịch như đã gắn cảm biến trong họng bạn, cứ
+  hỏi lại: số này đo ở đâu?'
+script_line_id: N12
+claim_id: M03
+chapter_id: CH03
+source_marker: '[4]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: 96049939ab2b8b1b122fccd57185b06de5db7baf0b2465a382b9822bc86c486c
+status: ok
+visual: comparison
+explainer_layer_id: L3
+visual_takeaway: Mô hình đầu nhọn giúp hiểu nguy cơ, không đo được diễn biến từng
+  chiếc xương.
+on_screen_text: Hiểu nguy cơ ≠ tính ra con số lực cho nắm cơm
+anatomy:
+  subject: esophagus_transverse_impaction
+  state: diseased
+  severity: 0.4
+  motion: Đặt ranh giới giữa mô hình hiểu nguy cơ và việc dự đoán diễn biến của một
+    chiếc xương cụ thể; không gán độ sâu hay lực.
+shots:
+- id: S12_SH01
+  kind: mechanism
+  tier: tissue
+  component: ZoomChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: con_so_truyen_mieng
+    compartment: bang_kiem_chung
+    change: dat_cau_hoi_nguon_do
+    outcome: tach_suy_doan_khoi_bang_chung
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N12
+      phrase: Mô hình điểm tì
+  - actor: mo_hinh_ap_luc
+    compartment: diem_ty_dau_nhon
+    change: giu_vai_tro_giai_thich_nguy_co
+    outcome: khong_suy_dien_qua_muc
+    start:
+      kind: phrase
+      line_id: N12
+      phrase: Mô hình điểm tì
+    end:
+      kind: phrase
+      line_id: N12
+      phrase: phán số chắc nịch
+  - actor: chiec_xuong_cu_the
+    compartment: long_thuc_quan
+    change: giu_khoang_chua_biet
+    outcome: can_kham_truc_tiep
+    start:
+      kind: phrase
+      line_id: N12
+      phrase: phán số chắc nịch
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Mô hình nguy cơ
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N12
+      phrase: Mô hình điểm tì
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Giới hạn đo
+    start:
+      kind: phrase
+      line_id: N12
+      phrase: Mô hình điểm tì
+    end:
+      kind: phrase
+      line_id: N12
+      phrase: phán số chắc nịch
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

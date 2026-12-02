@@ -1,0 +1,96 @@
+schema_version: '1.0'
+id: S08
+start_frame: 1871
+duration_frames: 295
+narration: Vitamin C tự phân hủy ra oxalat mà chẳng cần enzyme nào ra tay. Nghe cứ
+  như viên C lén mở xưởng riêng sau lưng bạn, nhưng thực ra đây chỉ là phản ứng hóa
+  học bình thường.
+script_line_id: N08
+claim_id: C01
+chapter_id: CH01
+source_marker: '[1]'
+evidence_highlight: null
+script_sha256: fd93b69df574b713578f18061d7ae5132a8aaca88c70a63b2cb2c06f1ea92edf
+status: ok
+visual: whiteboard
+on_screen_text: Vitamin C tự phân hủy thành oxalat, không cần enzyme
+mascot_pose: myth_bust
+visual_assets:
+- path: assets/illustrations/effervescent-c-glass.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/myth_bust.png
+  role: mascot
+  pose: myth_bust
+shots:
+- id: S08_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N08
+    phrase: ra tay.
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S08_1
+    change: hien_the_chot_1
+    outcome: lam_ro_cau_chot_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: takeaway
+    text: Vitamin C tự phân hủy không cần enzyme.
+    start: *id001
+    end: *id002
+    claim_ids:
+    - C01
+    exception_reason: null
+  long_shot_reason: null
+- id: S08_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id005 []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N08
+    phrase: nhưng thực
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S08_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S08_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id005
+  question_ids: *id003
+  start: *id004
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S08_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

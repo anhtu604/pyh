@@ -1,0 +1,159 @@
+schema_version: '1.0'
+id: S04
+start_frame: 738
+duration_frames: 339
+narration: Vậy ngay lúc đang ngồi ở bàn ăn, bạn nên làm gì? Tạm cất hết bí kíp truyền
+  miệng từ nuốt cơm tới uống giấm sang một bên, đừng biến mâm cơm thành sân thử nghiệm
+  mà để bác sĩ đánh giá. Giờ mình cùng ngó qua đường đi của miếng ăn xem vì sao cố
+  nuốt thêm cơm lại dễ rước rủi ro nhé.
+script_line_id: N04
+claim_id: P01
+chapter_id: CH01
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/illustrations/dining-table-rice.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 1a3b5d3c95693419f373a37f53959e2ec3c749e3f7ab6af93b8b497166bf3e77
+status: ok
+visual: whiteboard
+on_screen_text: Ngừng tự xoay xở mẹo truyền miệng — để bác sĩ đánh giá
+shots:
+- id: S04_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N04
+    phrase: Tạm cất hết bí kíp
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S04_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N04
+      phrase: Tạm cất hết bí kíp
+  text_windows:
+  - kind: question
+    text: Ngay tại bàn ăn, bạn nên làm gì?
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N04
+      phrase: Tạm cất hết bí kíp
+    claim_ids:
+    - P01
+    exception_reason: null
+  long_shot_reason: null
+- id: S04_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N04
+    phrase: Tạm cất hết bí kíp
+  end:
+    kind: phrase
+    line_id: N04
+    phrase: đừng biến mâm cơm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S04_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N04
+      phrase: Tạm cất hết bí kíp
+    end:
+      kind: phrase
+      line_id: N04
+      phrase: đừng biến mâm cơm
+  text_windows: []
+  long_shot_reason: null
+- id: S04_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N04
+    phrase: đừng biến mâm cơm
+  end:
+    kind: phrase
+    line_id: N04
+    phrase: Giờ mình cùng ngó qua
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S04_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N04
+      phrase: đừng biến mâm cơm
+    end:
+      kind: phrase
+      line_id: N04
+      phrase: Giờ mình cùng ngó qua
+  text_windows: []
+  long_shot_reason: null
+- id: S04_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N04
+    phrase: Giờ mình cùng ngó qua
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S04_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N04
+      phrase: Giờ mình cùng ngó qua
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: point_up

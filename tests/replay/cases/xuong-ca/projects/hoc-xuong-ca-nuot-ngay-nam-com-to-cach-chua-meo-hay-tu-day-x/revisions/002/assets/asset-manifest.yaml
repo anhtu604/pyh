@@ -1,0 +1,142 @@
+schema_version: '2.0'
+assets:
+- path: assets/illustrations/dining-table-rice.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường bàn ăn cơm cá; không mang dữ
+    kiện y khoa và không có chữ, số hay nhãn trong ảnh.
+  sha256: null
+  prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden dining
+    table filling the lower half of the frame: a plain ceramic bowl of steamed white
+    rice sits centered beside a small dish with a cooked fish silhouette and a pair
+    of navy chopsticks resting neatly on a teal coaster, empty space around the dishes,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat color fills,
+    uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting
+    with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal
+    #18A6A6, and yellow #F4B942.'
+  seed: 51011
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/illustrations/clinic-visit-desk.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường bàn tiếp đón phòng khám; không
+    mang dữ kiện y khoa và không có chữ, số hay nhãn trong ảnh.
+  sha256: null
+  prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling the
+    frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51021
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/brand/pyh-logo.svg
+  kind: flourish
+  semantic: false
+  classification_reason: null
+  sha256: 6c1607e2b9e9ac9493df88e05d4f3e31f4f6b30fddb786810bde98c0ace03b42
+  source: built_in:pyh-logo
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: brand
+- path: assets/brand/blank_board.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 5bfa76642794b97458948208601c3445912af31fa42820f55f2131ccd6e73125
+  source: repository:assets/brand/mascot/blank_board.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/caution.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 76e6e2ee49e0c4817dddcaa448dc6248be07eb62b24f562c40f882514ae1173f
+  source: repository:assets/brand/mascot/caution.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/explain.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 156edb47bae626e527597a09b3ab0ee7d26773181a90f24475f0fefca830075a
+  source: repository:assets/brand/mascot/explain.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/myth_bust.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 5b40174a96384f9bdae66360197925974d71a3cd3634785e2aa9c21a6fe11f37
+  source: repository:assets/brand/mascot/myth_bust.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/point_up.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 0bf0eed765f5c44140eecd7c1733922a63cad87e98a71a77ae19c04892f3b352
+  source: repository:assets/brand/mascot/point_up.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/thinking.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 6bc8948feb018334f7c09e9922ecbc7c03006227990b69fddd9fbc8872279ae1
+  source: repository:assets/brand/mascot/thinking.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/thumbs_up.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 147f9995f416fe79de394d2b78f75b858ddf63d44323a546e8713397dbf70e14
+  source: repository:assets/brand/mascot/thumbs_up.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/surprised.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 00e28c112bcbcaef7fc4a2db4350f8824a52e8e2f0c090c030ab8af672bd0391
+  source: repository:assets/brand/mascot/surprised.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot

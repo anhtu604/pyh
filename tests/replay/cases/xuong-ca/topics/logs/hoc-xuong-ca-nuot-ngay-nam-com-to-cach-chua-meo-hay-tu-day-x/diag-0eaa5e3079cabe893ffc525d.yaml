@@ -1,0 +1,62 @@
+action: repair
+cause: Phiếu repair-bdc17d9ca5179690 của revision 002 phát sinh do bộ kiểm định còn
+  áp dụng điều kiện cũ của StoryShot. Lượt revise_product thay mascot bằng hình minh
+  họa vai trò whiteboard trong visual_assets của tám cảnh. Bộ dựng đã hỗ trợ lấy hình
+  này trực tiếp từ cảnh khi shot.asset_paths rỗng. Tuy nhiên Python validate_r5_contract
+  chỉ xét asset_paths hoặc mascot, nên tiền kiểm báo 27 lỗi mới và runner khôi phục
+  storyboard. Bộ kiểm đầu vào TypeScript cũng thiếu nhánh chấp nhận hình cấp cảnh,
+  dù renderer đã có nhánh đó.
+evidence:
+- topics/logs của dự án, incidents.yaml từ dòng 1457 và repair-scope-rejection.txt,
+  ghi lỗi revise_product của revision 002 lúc 11:01:21 UTC ngày 01/12/2026. Log 20261201T104838889403-agy.log
+  ghi thay mascot bằng dining-table-rice.png tại S22, S27 và clinic-visit-desk.png
+  tại S23, S24, S25, S26, S28, S29. Cả hai ảnh có mục whiteboard trong revisions/002/assets/asset-manifest.yaml.
+- Kiểm trên bản sao trong bộ nhớ của storyboard revision 002 đã được khôi phục. validate_r5_contract
+  cho 0 lỗi StoryShot ở bản gốc và tái hiện đúng 27 lỗi mới theo từng shot sau khi
+  thay mascot bằng hai ảnh whiteboard và giữ cấu hình thẻ mở cảnh như log. Kiểm tra
+  bằng produce._ensure_v2_medical_approval_current xác nhận duyệt y khoa còn khớp.
+- src/healthvideo/domain/quality_standards.py:308–353 chỉ nhận asset_paths hoặc mascot.
+  src/healthvideo/workflows/product_review.py:1449–1473 so chênh lệch lỗi tiền kiểm
+  trước và sau. src/healthvideo/workflows/runner.py:1867–1869 khôi phục đầu vào và
+  ghi lỗi. video/src/scenes/R5ShotScene.tsx:113–120 và 358–369 đã lấy whiteboard từ
+  visual_assets; test renderer tại video/src/scenes/R5ShotScene.test.tsx:537 xác nhận.
+  Quy tắc video/src/validation/componentRules.ts:345–355 vẫn từ chối hình cấp cảnh
+  khi gọi từ validateRenderInput qua checkR5Scene.
+- revisions/002/reviews/product-review-log.yaml:9511–9543 ghi PR1-01 tại S05@00:48,
+  PR1-03 tại S05@00:47, PR1-06 tại S05@00:48. Các mốc này là ngữ cảnh của lượt sửa
+  trình bày. Log tiền kiểm xác định tám cảnh lỗi S22, S23, S24, S25, S26, S27, S28,
+  S29.
+files:
+- src/healthvideo/domain/quality_standards.py
+- video/src/validation/componentRules.ts
+tests:
+- tests/domain/test_quality_standards.py
+- tests/workflows/test_layout_precheck.py
+- tests/workflows/test_product_review.py
+- video/src/validation/componentRules.test.ts
+- video/src/validation/validateRenderInput.test.ts
+- video/src/scenes/R5ShotScene.test.tsx
+delegate_role: null
+brief: 'Đồng bộ điều kiện StoryShot trong validate_r5_contract của Python và checkShot
+  của TypeScript với hình whiteboard cấp cảnh mà R5ShotScene đã hỗ trợ. Khi asset_paths
+  rỗng, công nhận visual_assets có hình whiteboard hợp lệ hoặc mascot. Giữ kiểm tra
+  đường dẫn, manifest, quyền sử dụng ảnh và lỗi khi shot thiếu mọi nguồn hình hợp
+  lệ hoặc khai báo asset_paths sai. Giữ cơ chế so lỗi tiền kiểm và khôi phục của revise_product.
+
+
+  Dùng fixture trong các tệp test hiện có để kiểm hình whiteboard ở cấp cảnh với asset_paths
+  rỗng và không có mascot qua cả tiền kiểm revise_product lẫn kiểm đầu vào bộ dựng.
+  Xác nhận trường hợp thiếu hình, chỉ có brand, đường dẫn sai hoặc asset_paths không
+  hợp lệ vẫn bị chặn theo các quy tắc hiện hành. Chạy lại test renderer hiện có cho
+  StoryShot.
+
+
+  Đối chiếu hồi quy trên S22, S23, S24, S25, S26, S27, S28, S29 của revision 002 bằng
+  dữ liệu sao trong bộ nhớ. Các mốc nguồn của lượt sửa trình bày là PR1-01 (S05@00:48),
+  PR1-03 (S05@00:47) và PR1-06 (S05@00:48). Giữ nguyên storyboard dự án, lời đọc,
+  kịch bản, claim, nguồn, hồ sơ y khoa, cổng PIN, approval và báo cáo critic. Bàn
+  giao kết quả kiểm để xưởng chạy lại revise_product theo phạm vi và cổng hiện hành.
+
+  '
+requires_doctor: null
+doctor_options: []

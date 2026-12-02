@@ -1,0 +1,50 @@
+action: repair
+cause: 'Revision 002 lặp ở `produce` vì nhánh trả sớm của `_produce_v2_inner` coi
+  bản dựng xem trước có contact sheet và báo cáo hình đã xử lý là có thể tái sử dụng,
+  dù hai nhóm ảnh đã được đánh dấu `needs_asset: true`. Cùng lúc, `review_pending`
+  trả False đúng theo trạng thái hết phương án hình. Vì `produce` trả về video cũ
+  trước khi tới `ensure_candidates`, xưởng không nhận được lỗi có cấu trúc `needs_asset.visual_exhausted`.
+  Runner ghi mỗi lần trả về là submitted và lại chọn `produce` trên cùng đầu vào.
+  Giới hạn 20 bước chặn vòng lặp và sinh thông báo của phiếu này.'
+evidence:
+- '`leader-repair.yaml` và `blocked.txt` trong thư mục log chủ đề xác nhận lượt 16,
+  revision 002, state production_in_progress và lý do vượt số bước. `topics/logs/xuong.log:169`
+  ghi cùng kết quả lúc 20:15:32 ngày 02/12/2026.'
+- Log chủ đề `incidents.yaml:3275–3364` ghi một lượt produce sau revise_product, rồi
+  19 lượt produce/dispatch đều submitted từ 13:14:49 đến 13:15:12 UTC, cùng input_hash
+  bắt đầu bằng 9639d181f89a. `runner.py:2826–2881` ghi submitted khi produce trả bình
+  thường. `runner.py:3239,3371,3621` cho thấy điều kiện chọn bước, giới hạn và cách
+  đếm.
+- '`revisions/002/reviews/visual/candidates.yaml:46,87,141` đánh dấu dining-table-rice.png
+  và clinic-visit-desk.png là needs_asset, đồng thời review_sha256 khớp báo cáo hiện
+  hành. Đọc trực tiếp revision 002 xác nhận SHA-256 của cả hai contact sheet đều khớp,
+  review_pending=False, review_complete=False, video.mp4 tồn tại và duyệt y khoa còn
+  hiệu lực.'
+- Gọi kiểm chứng nhánh `produce.py:550–563` trên revision 002 với hàm phục hồi binding
+  được thay bằng stub trong bộ nhớ và chốt trước xử lý dựng cho kết quả trả về renders/video.mp4.
+  `visual_review.py:133–144` loại needs_asset khỏi bước chấm hình. `visual_review.py:834–854`
+  đã có đường phát lỗi needs_asset.visual_exhausted kèm cảnh và chỉ mục khi ensure_candidates
+  được chạy.
+files:
+- src/healthvideo/workflows/produce.py
+tests:
+- tests/workflows/test_produce_illustrations.py
+- tests/workflows/test_visual_review.py
+- tests/workflows/test_runner.py
+delegate_role: null
+brief: Kỹ sư sửa lỗi chỉnh điều kiện trả sớm của `_produce_v2_inner` tại `src/healthvideo/workflows/produce.py:550–563`.
+  Chỉ tái sử dụng bản xem trước khi lượt hình thực sự có thể chuyển sang visual_review
+  và không có báo cáo mới cần xử lý. Nếu chỉ mục có needs_asset, để luồng kiểm đầu
+  vào hiện có đi tới ensure_candidates. Với recipe chưa thay đổi, xưởng phải nhận
+  lại lỗi needs_asset.visual_exhausted và bằng chứng đã lưu ngay ở lượt produce đầu,
+  thay vì ghi submitted cho video cũ. Nếu một lần sửa đúng thẩm quyền đã đổi recipe,
+  giữ đường đối chiếu recipe hiện có để xử lý đầu vào mới. Bổ sung ca hồi quy vào
+  test_produce_illustrations.py với video xem trước còn trên đĩa, contact sheet hợp
+  lệ, báo cáo đã xử lý và ảnh needs_asset. Xác nhận lỗi có cấu trúc, không gọi dựng
+  lại hay tạo thêm ảnh cho recipe đã hết lượt. Chạy các test đã khai báo để kiểm cả
+  đường chờ critic hợp lệ, xử lý báo cáo mới và dừng runner ở lỗi đầu vào cụ thể.
+  Giữ nguyên trần số bước, ngân sách duyệt, cổng PIN, approval, kết quả critic, lời
+  đọc, claim, nguồn và dữ liệu y khoa. Kỹ sư chỉ sửa mã kỹ thuật nêu trên và ca hồi
+  quy trong file test đã chỉ định.
+requires_doctor: null
+doctor_options: []

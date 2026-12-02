@@ -1,0 +1,143 @@
+schema_version: '1.0'
+id: S07
+start_frame: 2718
+duration_frames: 509
+narration: Còn nếu bạn đang suy dinh dưỡng hoặc có nguy cơ, lời khuyên là tránh chế
+  độ hạn chế năng lượng. Phạm vi ở đây rất cụ thể. Người bệnh cần được đánh giá dinh
+  dưỡng trước khi bàn chuyện giảm khẩu phần; không thể đem một kế hoạch giảm cân áp
+  chung cho tất cả người mắc ung thư.
+shots:
+- id: S07_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N07
+    phrase: chế độ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S07_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N07
+      phrase: chế độ
+  text_windows: []
+  long_shot_reason: null
+- id: S07_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N07
+    phrase: chế độ
+  end:
+    kind: phrase
+    line_id: N07
+    phrase: cần được
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S07_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N07
+      phrase: chế độ
+    end:
+      kind: phrase
+      line_id: N07
+      phrase: cần được
+  text_windows: []
+  long_shot_reason: null
+- id: S07_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N07
+    phrase: cần được
+  end:
+    kind: phrase
+    line_id: N07
+    phrase: đem một
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S07_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N07
+      phrase: cần được
+    end:
+      kind: phrase
+      line_id: N07
+      phrase: đem một
+  text_windows: []
+  long_shot_reason: null
+- id: S07_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N07
+    phrase: đem một
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S07_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N07
+      phrase: đem một
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Tránh hạn chế năng lượng khi suy dinh dưỡng
+script_line_id: N07
+claim_id: C05
+chapter_id: CH01
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: 37499462cc9905709999e4dde49694e9481d876ce5302fa49c55d8bfbc0eb16f
+status: ok
+mascot_pose: caution

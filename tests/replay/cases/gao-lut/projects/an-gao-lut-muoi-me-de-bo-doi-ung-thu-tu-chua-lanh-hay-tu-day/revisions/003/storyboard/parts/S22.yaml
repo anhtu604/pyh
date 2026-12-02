@@ -1,0 +1,139 @@
+schema_version: '1.0'
+id: S22
+start_frame: 9076
+duration_frames: 504
+narration: Qua phần tóm tắt công bố tháng chín năm hai nghìn không trăm hai mươi lăm,
+  chín nghiên cứu chủ yếu đều ở người bệnh ung thư vú. Kết quả vẫn chưa chứng minh
+  nhịn ăn cải thiện điều trị hay giảm độc tính hóa trị. Lợi ích bổ trợ chưa đủ chắc,
+  nên càng chưa thể lấy đó làm lý do tự nhịn ăn kéo dài khi cơ thể đang suy mòn.
+shots:
+- id: S22_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: chủ yếu
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: chủ yếu
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: chủ yếu
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: cải thiện
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: chủ yếu
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: cải thiện
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: cải thiện
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: nên càng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: cải thiện
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: nên càng
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH04
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: nên càng
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: nên càng
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: '9 nghiên cứu: chưa chứng minh cải thiện kết quả điều trị'
+script_line_id: N22
+claim_id: C09
+chapter_id: CH04
+source_marker: '[4]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: e9dddf62594adc780cb60e8e37caac10e538f27ed586de84b15d0dc1b936fa8a
+status: ok

@@ -1,0 +1,81 @@
+schema_version: '1.0'
+id: S18
+start_frame: 5607
+duration_frames: 346
+narration: Mạch máu lớn mình đang nói là động mạch chủ. Bạn có thể gặp tên giả phình
+  động mạch chủ hoặc rò giữa mạch này với thực quản khi đọc về các biến chứng. Những
+  tên ấy mô tả tổn thương có thể xảy ra, chưa nói rằng bạn đang có biến chứng đó.
+script_line_id: N18
+claim_id: M05
+chapter_id: CH04
+source_marker: '[2]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: 73f66a9db5cae9649ee991000dc945b84e7995a604a8893b31daabc486c425c0
+status: ok
+visual: comparison
+explainer_layer_id: L4
+visual_takeaway: Giả phình và đường rò là các biến chứng động mạch chủ có thể gặp,
+  không phải chẩn đoán sẵn.
+on_screen_text: 'Động mạch chủ: giả phình hoặc đường rò (khả năng biến chứng)'
+anatomy:
+  subject: esophagus_aortic_arch_impaction
+  state: diseased
+  severity: 0.6
+  motion: Gọi tên động mạch chủ ngay cạnh thực quản và chú thích hai biến chứng có
+    thể gặp (giả phình, rò) như khả năng, không khẳng định người xem đang mắc.
+shots:
+- id: S18_SH01
+  kind: mechanism
+  tier: organ
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: dong_mach_chu
+    compartment: vung_cung_dong_mach
+    change: goi_ten_mach_mau_lon
+    outcome: xac_dinh_cau_truc_lien_quan
+    start: *id001
+    end: &id002
+      kind: phrase
+      line_id: N18
+      phrase: mạch chủ hoặc
+  - actor: bien_chung_mach
+    compartment: vach_thuc_quan_mach
+    change: hien_hai_nhanh_gia_phinh_ro
+    outcome: giai_thich_thuat_ngu_y_khoa
+    start: *id002
+    end: &id003
+      kind: phrase
+      line_id: N18
+      phrase: ấy mô
+  - actor: ranh_gioi_chan_doan
+    compartment: khung_thong_diep
+    change: phan_biet_kha_nang_voi_hien_tai
+    outcome: giam_hoang_mang_khong_can
+    start: *id003
+    end: *id004
+  text_windows:
+  - kind: label
+    text: Động mạch chủ
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Giả phình / rò
+    start: *id002
+    end: *id003
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

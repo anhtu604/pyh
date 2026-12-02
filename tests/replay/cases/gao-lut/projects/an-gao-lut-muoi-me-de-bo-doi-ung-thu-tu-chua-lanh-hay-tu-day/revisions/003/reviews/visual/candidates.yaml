@@ -1,0 +1,144 @@
+recipes_sha256: 7673e77caaa96c7159051afd66aba99e54f116b06f9600c22e2649c9d4c3dbea
+review_count: 6
+assets:
+- path: assets/illustrations/rice-bowl-table.png
+  prompt: 'Eye-level straight-on view of a plain white ceramic bowl of brown rice
+    with a small dish of sesame salt beside it on a simple table, no hands in frame,
+    single centered subject with generous empty space above. Table is a thin flat
+    solid off-white #F7F4EC strip with a single navy #12304A edge line, whole background
+    one uniform flat #F7F4EC. Strictly flat 2D matte vector style, solid single-color
+    fills only, uniform navy #12304A outlines, no gradient, no drop shadow, no cast
+    shadow, no highlights, no texture, no grain. Only teal #18A6A6 accent on a small
+    coaster, no large yellow area. Blank unbranded dishes, no text.'
+  recipe_prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden
+    dining table filling the lower half of the frame: a single plain ceramic bowl
+    of brown rice sits centered beside a small dish of sesame salt and a pair of navy
+    chopsticks resting neatly on a teal coaster, empty space around the bowl, no hands
+    in frame. Flat 2D vector editorial illustration, solid flat color fills, uniform
+    navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting with
+    solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6,
+    and yellow #F4B942.'
+  seed: 42011
+  width: 1920
+  height: 1080
+  round: 1
+  scenes:
+  - S01
+  - S20
+  - S48
+  - S52
+  scene_signature: 8162a4e6755baf06a3de8ba70ce09d2d8495f4167860b77dc1b68acb2a59f608
+  candidates:
+  - path: reviews/visual/asset-00/round-1/candidate-1.png
+    sha256: b401ffef7f45d248d25b127d7373084998b139877c5147c600030acdfd8e80b7
+    seed: 42014
+  - path: reviews/visual/asset-00/round-1/candidate-2.png
+    sha256: 9fb85ec4f293ad97da0bf666748811b920627c4f791c8c591db8b8344063537e
+    seed: 42015
+  - path: reviews/visual/asset-00/round-1/candidate-3.png
+    sha256: d672e9b8ebd358a8a63cba78b6de04847a9fd0f1ab91319b03f26f99d9ac5342
+    seed: 42016
+  selected: reviews/visual/asset-00/round-1/candidate-1.png
+  fallback: null
+- path: assets/illustrations/balanced-meal-desk.png
+  prompt: 'Top-down tabletop view of a clean flat desk filling the frame: a plain
+    ceramic plate with simple geometric food portions sits on the left beside a blank
+    unmarked folded notebook and a teal pen on the right, empty blank paper surfaces,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat color fills,
+    uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting
+    with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal
+    #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Top-down tabletop view of a clean flat desk filling the frame: a
+    plain ceramic plate with simple geometric food portions sits on the left beside
+    a blank unmarked folded notebook and a teal pen on the right, empty blank paper
+    surfaces, no hands in frame. Flat 2D vector editorial illustration, solid flat
+    color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+    even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy
+    #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 42021
+  width: 1920
+  height: 1080
+  round: 0
+  scenes:
+  - S34
+  - S36
+  - S37
+  - S41
+  - S42
+  - S44
+  scene_signature: 49746b6dae6bb6701750dcea3af4e576fe6bc03f8d279439e5e718a5f0fbffc8
+  candidates:
+  - path: reviews/visual/asset-01/round-0/candidate-1.png
+    sha256: bd4c96c455f113d1046a0ed83275c283495dc0e24c7e0ce56d358bbe25d35378
+    seed: 42021
+  - path: reviews/visual/asset-01/round-0/candidate-2.png
+    sha256: dac263b4095b07e045f293ce2cbe4b8f205a5ef6ccfb9cc8cb1764aad01e8b54
+    seed: 42022
+  - path: reviews/visual/asset-01/round-0/candidate-3.png
+    sha256: 5904ceb9f7c047ddbce21958153a9c020f4a40fb0061e924da2b772394d5b9d8
+    seed: 42023
+  selected: reviews/visual/asset-01/round-0/candidate-3.png
+  fallback: null
+contact_sheet: &id001
+  path: reviews/visual/contact-sheet-001.jpg
+  sha256: 259e399a2e571d2d9be5ff7fcaf7ea3c2febe7051fba5576adf7d2616768edbc
+contact_sheets:
+- *id001
+- path: reviews/visual/contact-sheet-002.jpg
+  sha256: c2674a7ceb6da887e6005f3c0e909bc85a263545b39d3227a401c7ea3b13b0b4
+- path: reviews/visual/contact-sheet-003.jpg
+  sha256: 5232014337e2e0de396e11180e84fad6cf4d7cc9dcae968beda47cc79e5c9109
+sample_frames:
+- 0
+- 229
+- 640
+- 1005
+- 1383
+- 1753
+- 2108
+- 2468
+- 2680
+- 2900
+- 3244
+- 3671
+- 4088
+- 4401
+- 4769
+- 5134
+- 5484
+- 5777
+- 6118
+- 6386
+- 6625
+- 7020
+- 7420
+- 7852
+- 8230
+- 8537
+- 8816
+- 9090
+- 9403
+- 9724
+- 10087
+- 10457
+- 10863
+- 11142
+- 11359
+- 11722
+- 12113
+- 12513
+- 12880
+- 13202
+- 13538
+- 13866
+- 14160
+- 14500
+- 14824
+- 15123
+- 15396
+- 15548
+- 15750
+- 16112
+- 16488
+- 16795
+review_sha256: b4fc774ade70046dc2e53aa8b8b3292199effb78694c7390a3f710afbd4b0124

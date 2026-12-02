@@ -1,0 +1,11 @@
+at: '2026-11-26T15:07:32.390901+00:00'
+by: doctor-chat
+kind: edit_script
+brief: Kịch bản rev 002 đã qua kiểm duyệt, giữ nguyên, không giao biên kịch. Cả 3
+  hình (gan, thận, cơ) đã đủ nguồn, giấy phép, SHA-256 và ngày lấy. Đạo diễn phân
+  cảnh tạo storyboard.yaml, asset-manifest.yaml, clip-plan.yaml.
+context:
+  source: playbook:PB-011
+  revision: '002'
+  playbook_rule: PB-011
+applied: true

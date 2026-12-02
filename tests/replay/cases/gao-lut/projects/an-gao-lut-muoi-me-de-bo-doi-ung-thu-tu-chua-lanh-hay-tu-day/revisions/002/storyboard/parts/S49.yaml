@@ -1,0 +1,143 @@
+schema_version: '1.0'
+id: S49
+start_frame: 22060
+duration_frames: 454
+narration: 'Câu thứ hai: vì sao mất cơ, và ăn thêm có giải quyết hết không? Suy mòn
+  có thể gồm ăn kém cùng viêm và thay đổi chuyển hóa. Tăng ăn đơn thuần có thể chưa
+  đủ chặn hao hụt. Người bệnh cần được chăm sóc cả những yếu tố đó, đừng chỉ bị giục
+  cố ăn.'
+shots:
+- id: S49_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N49
+    phrase: không? Suy
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S49_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N49
+      phrase: không? Suy
+  text_windows: []
+  long_shot_reason: null
+- id: S49_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: phrase
+    line_id: N49
+    phrase: không? Suy
+  end:
+    kind: phrase
+    line_id: N49
+    phrase: hóa. Tăng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S49_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N49
+      phrase: không? Suy
+    end:
+      kind: phrase
+      line_id: N49
+      phrase: hóa. Tăng
+  text_windows: []
+  long_shot_reason: null
+- id: S49_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: phrase
+    line_id: N49
+    phrase: hóa. Tăng
+  end:
+    kind: phrase
+    line_id: N49
+    phrase: được chăm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S49_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N49
+      phrase: hóa. Tăng
+    end:
+      kind: phrase
+      line_id: N49
+      phrase: được chăm
+  text_windows: []
+  long_shot_reason: null
+- id: S49_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: phrase
+    line_id: N49
+    phrase: được chăm
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S49_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N49
+      phrase: được chăm
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Suy mòn gồm ăn kém, viêm và chuyển hóa — cần chăm sóc đa mặt
+script_line_id: N49
+claim_id: C13
+chapter_id: CH06
+source_marker: '[2]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 6c47697cbb77215cd0c2fde6581160698d1bfef748055e6b171868ec8abe601a
+status: ok
+mascot_pose: point_up

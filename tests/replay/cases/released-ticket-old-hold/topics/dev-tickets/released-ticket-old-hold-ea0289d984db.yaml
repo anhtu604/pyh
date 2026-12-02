@@ -1,0 +1,22 @@
+incident_key: ea0289d984db33890626afaddcce1623bacf85bdefc034dc6c61886e8f0f8b3b
+slug: released-ticket-old-hold
+revision: '001'
+station: produce
+code: fixture_renderer_error
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: previous-render-input
+klass: code_defect
+cause: Synthetic renderer failure before fix.
+code_version: 2f177fb
+status: fixed
+opened_at: '2026-12-02T13:43:23.725630+00:00'
+fixed_at: '2026-12-02T13:43:23.749533+00:00'
+fixed_by: 123abcd
+previous_fixes: []
+evidence: []
+files: []

@@ -1,0 +1,63 @@
+incident_key: 73a38bb36fa32732008aef1eeb5b5b166cd453ef76f374df22afd9d4b896dcfd
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: product_review
+code: 'legacy:bước product_review: tái sử dụng kết quả đánh giá cùng hash (chưa đạt)'
+target:
+  file: null
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: 8bb442fd6ae4d18cd878f4e8293427beefb809ff2cd78a89215714e505e707d2
+klass: code_defect
+cause: 'Revision 002, phiếu repair-7f9ac697e6cb3445: vòng revise_product không tạo
+  thay đổi, nên Trạm 12 gặp lại đúng bản dựng và gói đã chấm không đạt. Việc dùng
+  lại kết quả cùng hash là cơ chế giữ kết quả, không phải lỗi cần vô hiệu hóa. Nguyên
+  nhân kỹ thuật của điểm chặn chính là tuyến dựng R5: S05–S20 có subject giải phẫu
+  nhưng renderScaleChain không chuyển đầu vào này thành hình; ScaleChain chỉ vẽ thanh
+  tầng. Cùng bản dựng, thẻ mở S01 gần trong suốt ở frame đầu và StoryShot của S43
+  chỉ nhận mascot chứ không nhận asset brand đã khai báo. PR1-04 mới là phần kiểm
+  âm thanh/phụ đề còn thiếu, chưa chứng minh lỗi phát âm hoặc kịch bản.'
+status: fixed
+opened_at: '2026-11-29T09:20:13.072155+00:00'
+fixed_at: '2026-11-29T09:44:24.265352+00:00'
+fixed_by: d5a9361
+previous_fixes:
+- status: fixed
+  opened_at: '2026-11-29T05:21:28.212703+00:00'
+  fixed_at: '2026-11-29T09:18:59.596990+00:00'
+  fixed_by: d719eed
+  cause: 'Revision 002, phiếu repair-7f9ac697e6cb3445: vòng revise_product không tạo
+    thay đổi, nên Trạm 12 gặp lại đúng bản dựng và gói đã chấm không đạt. Việc dùng
+    lại kết quả cùng hash là cơ chế giữ kết quả, không phải lỗi cần vô hiệu hóa. Nguyên
+    nhân kỹ thuật của điểm chặn chính là tuyến dựng R5: S05–S20 có subject giải phẫu
+    nhưng renderScaleChain không chuyển đầu vào này thành hình; ScaleChain chỉ vẽ
+    thanh tầng. Cùng bản dựng, thẻ mở S01 gần trong suốt ở frame đầu và StoryShot
+    của S43 chỉ nhận mascot chứ không nhận asset brand đã khai báo. PR1-04 mới là
+    phần kiểm âm thanh/phụ đề còn thiếu, chưa chứng minh lỗi phát âm hoặc kịch bản.'
+evidence:
+- 'revisions/002/renders/render-input.json: S05–S20 đi qua ScaleChain với bốn subject
+  thực quản; S01 có TakeawayCard và asset whiteboard, S43 có StoryShot và asset brand/mascot.
+  R5ShotScene.tsx:145 không truyền hình giải phẫu; ScaleChain.tsx:164 chỉ dựng thanh
+  tầng. TakeawayCard.tsx:172 và :209 cho opacity 0,01 ở frame đầu; R5ShotScene.tsx:332
+  chỉ lấy mascot từ visual_assets cho StoryShot.'
+- 'revisions/002/reviews/product-review-log.yaml, vòng 1: passed=false, PR1-01 đến
+  PR1-06 vẫn mở, fixable=false và edits rỗng. SHA-256 đo trực tiếp của renders/render-manifest.json
+  là 8bb442fd6ae4d18cd878f4e8293427beefb809ff2cd78a89215714e505e707d2, trùng trường
+  render_sha256 của vòng này.'
+- revisions/002/reviews/video-qa.json đo đoạn đứng hình 47,133–245,100 giây, phù hợp
+  với đánh giá khung mẫu gần trống. Product review chưa nghe MP4 hoặc kiểm clip dọc;
+  revisions/002/reviews/medical-approval.yaml có hồ sơ duyệt y khoa.
+- src/healthvideo/workflows/product_review.py:310 chỉ dùng lại kết quả hợp lệ khi
+  hash bản dựng, hash gói và phiên bản rubric khớp; src/healthvideo/workflows/runner.py:2747
+  giữ chặn nếu chưa đạt.
+- topics/logs/<slug>/20261129T051338693694-agy.log ghi revise_product không sửa tệp
+  nào; topics/logs/<slug>/leader-repair.yaml xác nhận lần 11, revision 002, đang chẩn
+  đoán lỗi cùng hash.
+- topics/logs/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/diag-73a38bb36fa32732008aef1e.yaml
+files:
+- video/src/components/r5/ScaleChain.tsx
+- video/src/components/r5/StoryShot.tsx
+- video/src/components/r5/TakeawayCard.tsx
+- video/src/scenes/R5ShotScene.tsx

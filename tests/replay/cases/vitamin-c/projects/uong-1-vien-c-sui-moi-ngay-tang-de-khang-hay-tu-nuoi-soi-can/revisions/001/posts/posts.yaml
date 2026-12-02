@@ -1,0 +1,104 @@
+schema_version: '1.0'
+youtube_titles:
+- 'Uống C sủi mỗi ngày: Tăng đề kháng hay thêm gánh oxalat cho thận?'
+- Viên C sủi biến thành oxalat thế nào? Sự thật về nguy cơ sỏi thận
+- Uống vitamin C liều cao mỗi ngày có dễ bị sỏi thận? Nhìn từ bằng chứng
+youtube_description: |-
+  Sáng nào cũng thả viên C sủi tan xèo xèo vào cốc nước, nghe rất yên tâm cho đề kháng. Nhưng thực tế vitamin C đi đâu sau khi uống, chuyển thành oxalat nhiều hay ít, và chuyện tăng oxalat nước tiểu khác gì với hình thành sỏi thận thật?
+
+  Video này đi thẳng qua bốn câu hỏi cốt lõi dựa trên bằng chứng y khoa hiện có:
+  - Cơ chế tự phân hủy không cần enzyme của axit ascorbic thành oxalat, ngay cả khi không uống viên bổ sung, cơ thể vẫn tự phân hủy khoảng 60 mg vitamin C mỗi ngày [claim:C01] [claim:C02].
+  - Tỷ lệ chuyển đổi thực tế ở liều bổ sung 1–2 g chỉ khoảng 0,4–1,2% (vài miligam oxalat cho mỗi gam vitamin C), nhưng vẫn cộng thêm vào nước tiểu và dữ liệu gốc có độ chắc chắn thấp vì chỉ 3 trong 10 nghiên cứu có nguy cơ sai lệch thấp [claim:C06] [claim:C07].
+  - Sự khác biệt giữa chỉ số oxalat nước tiểu tăng (ghi nhận khi gộp 9 thử nghiệm can thiệp) với nguy cơ sỏi thật: nghiên cứu theo dõi hơn 11 năm ghi nhận nguy cơ sỏi cao hơn ở nam dùng từ 1000 mg/ngày trở lên, chưa thấy liên quan rõ ở nữ, và đây vẫn là dữ liệu quan sát [claim:C09] [claim:C11].
+  - Đặt lên bàn cân lợi ích: với cảm thông thường, uống vitamin C đều đặn không giảm số đợt mắc ở người bình thường mà chỉ rút ngắn nhẹ khoảng 8% thời gian bị cảm ở người lớn [claim:C13].
+
+  Cách dùng thực tế: ưu tiên vitamin C từ rau quả tươi [claim:C11]. Không tự uống kéo dài liều 1000 mg mỗi ngày; nếu từng bị sỏi canxi oxalat hoặc chức năng thận đã giảm, hãy hỏi bác sĩ trước khi dùng bổ sung [claim:C16] [claim:C17].
+  Cập nhật chuyên môn tính đến ngày 27/11/2026: chưa có thử nghiệm đo sỏi mới xuất hiện ở người khỏe mạnh [claim:C17].
+
+  Mốc thời gian:
+  00:00 Viên C sủi đi đâu và biến thành chất tạo sỏi thế nào?
+  01:12 Chuyển thành oxalat nhiều hay ít, và con số ấy có chắc không?
+  02:00 Oxalat tăng có thành sỏi thật? Nhìn vào dữ liệu trên người
+  03:17 Đặt lên bàn cân lợi ích cảm cúm và cách dùng khôn ngoan
+  03:57 Tóm lại bốn câu hỏi và nguyên tắc dùng viên C sủi
+
+  Nguồn tham khảo:
+  - Ascorbic acid intake and oxalate synthesis.
+  - Total, Dietary, and Supplemental Vitamin C Intake and Risk of Incident Kidney Stones.
+  - Effect of vitamin C supplements on urinary oxalate and pH in calcium stone-forming patients.
+  - The Effect of Vitamin C Supplements on Urinary Stone Risk: A Systematic Review and Meta-Analysis.
+  - Where does endogenous oxalate come from? - a systematic review of endogenous sources of urinary oxalate.
+  - Contribution of Dietary Oxalate and Oxalate Precursors to Urinary Oxalate Excretion.
+  - Brazilian Guidelines on evaluation and clinical management of Nephrolithiasis: Brazilian Society of Nephrology.
+  - Vitamin C for preventing and treating the common cold.
+  - Physiology, Renal
+
+  Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu thấy video hữu ích, bạn có thể lưu lại để mang theo câu hỏi khi đi khám và đăng ký kênh để xem thêm các video sức khỏe dựa trên bằng chứng.
+youtube_tags:
+- vitamin c sủi
+- uống c sủi mỗi ngày
+- sỏi thận
+- sỏi canxi oxalat
+- oxalat nước tiểu
+- vitamin c liều cao
+- tăng đề kháng
+- sức khỏe thận
+- cảm thông thường
+- protect your health
+clip_captions:
+  CL01:
+    tiktok: |-
+      Nhiều người nghe nói vitamin C tan trong nước nên uống thừa sẽ trôi sạch hết. Thực ra, axit ascorbic tự phân hủy không cần enzyme thành oxalat rồi theo máu ra nước tiểu [claim:C01] [claim:C04].
+      Ngay cả ngày bạn không uống viên nào, cơ thể vẫn tự phân hủy khoảng 60 mg vitamin C [claim:C02]. Khi uống bổ sung liều 1–2 g, tỷ lệ chuyển thành oxalat chỉ khoảng 0,4–1,2% (vài miligam mỗi gam), nhưng vẫn âm thầm cộng thêm vào lượng oxalat sẵn có trong nước tiểu [claim:C06]. Liều quá lớn cũng không tăng tỷ lệ thuận vì có giả thuyết thận kịp lọc thải bớt trước khi kịp chuyển nhiều [claim:C08].
+      Ưu tiên vitamin C từ rau quả tươi trước, không tự uống kéo dài liều 1000 mg và hỏi bác sĩ nếu từng bị sỏi thận [claim:C17].
+      Xem bản đầy đủ trên YouTube. #vitaminc #csui #soithan #oxalat #suckhoe
+    shorts: |-
+      Viên C sủi đi đâu sau khi bạn uống? Axit ascorbic tự phân hủy không cần enzyme thành oxalat, rồi gần như toàn bộ được thận lọc và bài tiết vào nước tiểu [claim:C01] [claim:C04].
+      Mỗi ngày cơ thể vốn tự phân hủy khoảng 60 mg vitamin C [claim:C02]. Ở liều bổ sung 1–2 g, chỉ khoảng 0,4–1,2% biến thành oxalat, nhưng phần nhỏ này vẫn cộng thêm vào nước tiểu [claim:C06]. Còn ở liều rất lớn, có giả thuyết thận đã kịp lọc thải bớt nên oxalat không tăng theo tỷ lệ thẳng [claim:C08].
+      Ưu tiên rau quả tươi, đừng tự uống kéo dài liều 1000 mg, và nếu từng có sỏi thì hỏi bác sĩ trước [claim:C17]. Xem bản đầy đủ trên YouTube.
+    reels: |-
+      Uống vitamin C thừa có trôi sạch hết? Axit ascorbic tự phân hủy không cần enzyme thành oxalat rồi dồn vào nước tiểu qua thận [claim:C01] [claim:C04].
+      Ở liều bổ sung 1–2 g, tỷ lệ chuyển thành oxalat chỉ khoảng 0,4–1,2% (vài miligam mỗi gam vitamin C), nhỏ nhưng vẫn góp thêm vào oxalat niệu [claim:C06]. Ở liều rất lớn, có giả thuyết thận kịp lọc thải bớt trước khi chuyển nhiều [claim:C08].
+      Ưu tiên rau quả tươi, tránh tự uống kéo dài liều 1000 mg và hỏi bác sĩ nếu từng bị sỏi thận [claim:C17]. Xem bản đầy đủ trên YouTube.
+  CL02:
+    tiktok: |-
+      Từng bị sỏi thận mà vẫn uống C sủi mỗi ngày? Bằng chứng hiện có phân tách rất rõ hai chuyện: oxalat nước tiểu tăng là chắc, còn sỏi thật là bài toán xác suất [claim:C17].
+      Theo dõi hàng chục nghìn người hơn 11 năm cho thấy nam dùng từ 1000 mg/ngày trở lên có nguy cơ mắc sỏi cao hơn, còn nữ chưa thấy liên quan rõ rệt, và đây vẫn là dữ liệu quan sát [claim:C11]. Với cảm thông thường, uống vitamin C đều đặn không giảm số lần mắc ở người bình thường mà chỉ rút ngắn nhẹ khoảng 8% thời gian bị cảm ở người lớn [claim:C13].
+      Ưu tiên rau quả tươi vì vitamin C từ thức ăn trong nghiên cứu theo dõi không thấy liên quan tới sỏi [claim:C11]. Đừng tự uống kéo dài liều 1000 mg; người từng bị sỏi canxi oxalat hoặc suy giảm chức năng thận nên hỏi bác sĩ trước khi dùng [claim:C16] [claim:C17].
+      Xem bản đầy đủ trên YouTube. #soithan #vitaminc #csui #suckhoethan #hoibacsi
+    shorts: |-
+      Từng bị sỏi thận có nên uống C sủi hằng ngày? Theo dõi hơn 11 năm ghi nhận nam giới dùng từ 1000 mg vitamin C mỗi ngày trở lên có nguy cơ sỏi cao hơn, nữ chưa thấy liên quan rõ, nhưng đây là dữ liệu quan sát chứ chưa chốt nhân quả [claim:C11].
+      Người đã suy giảm chức năng thận cần thận trọng nhất vì đã có báo cáo ca tổn thương thận do oxalat ở liều lớn [claim:C16]. Trong khi đó, với cảm thông thường, uống đều đặn không giảm số đợt mắc ở người bình thường mà chỉ rút ngắn nhẹ khoảng 8% ở người lớn [claim:C13].
+      Hãy ưu tiên rau quả tươi, đừng tự uống kéo dài liều 1000 mg và mang câu hỏi cụ thể đi hỏi bác sĩ nếu từng có sỏi hoặc thận yếu [claim:C17]. Xem bản đầy đủ trên YouTube.
+    reels: |-
+      Từng có sỏi thận thì có nên duy trì viên C sủi mỗi ngày? Oxalat niệu tăng là chắc chắn, còn hình thành sỏi thật là bài toán xác suất và chưa có thử nghiệm đo sỏi mới ở người khỏe [claim:C17].
+      Nghiên cứu theo dõi hơn 11 năm ghi nhận nguy cơ sỏi cao hơn ở nam dùng từ 1000 mg/ngày trở lên, còn nữ chưa thấy liên quan rõ, với giới hạn là dữ liệu quan sát [claim:C11]. Đặt cạnh lợi ích cảm thông thường khá khiêm tốn (rút ngắn nhẹ khoảng 8% ở người lớn, không giảm số đợt mắc), kèo uống đều quanh năm không thật sự hời [claim:C13].
+      Ưu tiên rau quả tươi [claim:C11]. Nếu từng bị sỏi canxi oxalat hoặc chức năng thận đã giảm, hãy hỏi bác sĩ trước khi uống kéo dài liều 1000 mg [claim:C16] [claim:C17]. Xem bản đầy đủ trên YouTube.
+facebook_post: |-
+  Sáng nào cũng thả viên C sủi vào cốc nước để "tăng đề kháng" là thói quen quen thuộc của nhiều người. Nhưng chuyện viên C có "tự nuôi sỏi thận" hay không cần nhìn thẳng vào hai vế tách bạch thay vì tin quảng cáo hay lời hù dọa.
+
+  Thứ nhất, cơ chế và tỷ lệ chuyển đổi:
+  Vitamin C (axit ascorbic) tự phân hủy không cần enzyme thành oxalat rồi thải qua nước tiểu [claim:C01] [claim:C04]. Ngay cả khi không uống viên nào, cơ thể vẫn tự phân hủy khoảng 60 mg vitamin C mỗi ngày [claim:C02]. Khi uống bổ sung 1–2 g, chỉ khoảng 0,4–1,2% thành oxalat (vài miligam mỗi gam vitamin C), nhưng vẫn cộng thêm vào lượng oxalat sẵn có và độ chắc chắn của con số gốc còn thấp [claim:C06] [claim:C07].
+
+  Thứ hai, oxalat tăng khác gì sỏi thận thật:
+  Gộp 9 thử nghiệm can thiệp cho thấy vitamin C bổ sung làm tăng oxalat nước tiểu ở cả người từng bị sỏi lẫn người chưa từng bị [claim:C09]. Tuy vậy, chưa có thử nghiệm ở người khỏe đo xem sỏi mới có thực sự xuất hiện hay không [claim:C17]. Dữ liệu theo dõi hơn 11 năm cho thấy nam dùng từ 1000 mg/ngày trở lên có nguy cơ mắc sỏi cao hơn, nữ chưa thấy liên quan rõ rệt, và đây vẫn là nghiên cứu quan sát [claim:C11]. Người suy giảm chức năng thận là nhóm cần thận trọng nhất vì đã có báo cáo ca tổn thương thận do oxalat sau liều lớn [claim:C16].
+
+  Thứ ba, đặt lên bàn cân lợi ích và cách dùng hợp lý:
+  Với cảm thông thường, uống vitamin C đều đặn không giảm số đợt mắc ở người bình thường mà chỉ rút ngắn nhẹ khoảng 8% thời gian bị cảm ở người lớn [claim:C13]. Vì vậy, cách chọn an toàn là ưu tiên vitamin C từ rau quả tươi [claim:C11]. Đừng tự uống kéo dài liều 1000 mg mỗi ngày; nếu từng bị sỏi canxi oxalat hoặc chức năng thận đã giảm, hãy hỏi bác sĩ xem việc bổ sung có phù hợp với bạn hay không [claim:C16] [claim:C17].
+
+  Xem video đầy đủ trên YouTube để theo dõi trọn vẹn cơ chế, bằng chứng và lưu lại câu hỏi cần trao đổi với bác sĩ khi đi khám.
+youtube_community: |-
+  Nhiều người quen uống C sủi mỗi sáng với kỳ vọng tăng đề kháng, nhưng cũng phân vân trước tin đồn uống nhiều sẽ tạo sỏi thận.
+
+  Thực tế từ các nghiên cứu cho thấy: vitamin C bổ sung làm tăng oxalat nước tiểu là điều ghi nhận rõ, nhưng việc hình thành sỏi thật là bài toán xác suất (rõ hơn trong dữ liệu quan sát hơn 11 năm ở nam giới dùng từ 1000 mg/ngày trở lên và ở người từng có sỏi) [claim:C09] [claim:C11] [claim:C17]. Trong khi đó, lợi ích với cảm thông thường ở người bình thường chỉ dừng ở việc rút ngắn nhẹ khoảng 8% thời gian bị cảm chứ không giảm số lần mắc [claim:C13].
+
+  Video mới trên kênh giải thích gọn đường đi của viên C trong cơ thể, tỷ lệ chuyển sang oxalat và cách chọn giữa rau quả tươi với viên bổ sung. Bạn có thể lưu video để mang theo câu hỏi khi đi khám nếu đang cân nhắc dùng liều cao.
+thumbnail:
+  headline: "C sủi hóa oxalat?"
+  background_prompt: "Flat 2D matte vector editorial illustration on a plain solid off-white #F7F4EC background. Keep the entire left half completely clean and empty for headline text and mascot placement. On the right half, show a clean minimalist clear glass of warm yellow fizzy water with tiny rising bubbles next to a simple stylized pathway of teal flow dots curving toward a clean matte kidney cross-section outline in uniform navy #12304A strokes. Strictly limit the palette to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942. No red alert colors, no gradients, no drop shadows, no grain, no hands, no text, no numbers, no labels, and no logos."
+  seed: 51041
+  mascot_pose: thinking
+  mechanism_visual: "Sơ đồ vitamin C tự phân hủy không cần enzyme thành oxalat và đường lọc thải qua mặt cắt dọc thận (vitamin_c_oxalate_pathway + servier-kidney-section.png)"
+  background_theme: off_white
+  font_family: "Be Vietnam Pro"
+  font_weight: 800

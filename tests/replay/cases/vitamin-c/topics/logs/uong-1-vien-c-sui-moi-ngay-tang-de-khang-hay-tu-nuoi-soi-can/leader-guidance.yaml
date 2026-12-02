@@ -1,0 +1,9 @@
+revision: '001'
+role: storyboard_director
+step: revise_product
+brief: Dựng lại đúng các cảnh các cảnh needs_asset đang báo needs_asset (production_in_progress,
+  library) bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;
+  không đặt subject mới.
+source: doctor-escalation
+question_id: dq-1df1e0448341
+at: '2026-12-02T12:00:42.056313+00:00'

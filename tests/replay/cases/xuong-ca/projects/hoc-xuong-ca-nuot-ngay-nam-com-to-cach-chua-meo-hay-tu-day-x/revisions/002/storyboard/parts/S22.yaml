@@ -1,0 +1,169 @@
+schema_version: '1.0'
+id: S22
+start_frame: 7068
+duration_frames: 420
+narration: 'Nghe xong rất dễ phán ngay: tại nắm cơm! Khoan đã. Xương hình dạng ra
+  sao, cắm ở đâu, tổn thương diễn tiến thế nào, một ca không tách riêng được vai trò
+  của nắm cơm khỏi mấy thứ đó. Ca bệnh kể một chuyện đã xảy ra, nó không chỉ tay vào
+  thủ phạm.'
+script_line_id: N22
+claim_id: C02
+chapter_id: CH05
+source_marker: '[5]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/explain.png
+  role: mascot
+  pose: explain
+script_sha256: 5777ff14cc5b448de7b7b77732a36e43d4a4801572b26cc68ce698633a348de4
+status: ok
+visual: whiteboard
+on_screen_text: Một ca bệnh chưa tách riêng được vai trò của cơm
+shots:
+- id: S22_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id001
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: tại nắm cơm!
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: tại nắm cơm!
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: tại nắm cơm!
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: cắm ở đâu,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: tại nắm cơm!
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: cắm ở đâu,
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: cắm ở đâu,
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: một ca không
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: cắm ở đâu,
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: một ca không
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: một ca không
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: Ca bệnh kể
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: một ca không
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: Ca bệnh kể
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH05
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: Ca bệnh kể
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_5
+    change: chuyen_nhip_y_5
+    outcome: lam_ro_y_chinh_5
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: Ca bệnh kể
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: explain

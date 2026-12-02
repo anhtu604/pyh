@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S41
+start_frame: 6791
+duration_frames: 193
+narration: Bạn có thể nghe gọi lần xét nghiệm này là xét nghiệm nền. Kết quả âm tính
+  lúc đó có giá trị làm mốc, nhưng chưa khép lại việc theo dõi.
+script_line_id: N41
+claim_id: E07
+chapter_id: CH02
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Âm tính lúc đầu chưa khép lại theo dõi
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S41_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N41
+    phrase: tính lúc
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S41_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S41_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S41_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 9adbdef3399004a12294e67f6716d69c003d48716a0a03ce94250337fe4fba02
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

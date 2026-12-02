@@ -1,0 +1,33 @@
+at: '2026-11-27T09:18:02.914025+00:00'
+by: doctor-chat
+kind: edit_script
+brief: Revision 001 ở draft_ready, trong script/script.yaml chưa có dòng clip_hook
+  và clip_outro. Hãy bổ sung cho clip CL01 một dòng purpose clip_hook (3-5 giây, đọc
+  độc lập) và một dòng purpose clip_outro (5-8 giây, chốt ý và lưu ý đến cơ sở y tế
+  khi không lấy ra được), cùng clip_id CL01, đúng chuẩn R5 và schema script hiện hành.
+  Chọn khoảng cắt từ các dòng content đã có (ưu tiên N01-N04 BOFU). Mọi claim phải
+  bám claim_ids đã có trong ledger (P01, M04, M05...), không thêm số liệu hay nguồn
+  mới; nếu cần claim mới thì dừng và trả medical_expert. Không sửa 43 dòng content
+  hiện có, outline hay dữ liệu y khoa. Sau khi nộp script, giao storyboard_director
+  thêm các cảnh clip_only CL01 và lập script/clip-plan.yaml, rồi chạy lại storyboard_design.
+  Done khi validate_clip_script và validate_clip_plan qua, storyboard.yaml và asset-manifest.yaml
+  được ghi.
+context:
+  source: leader-repair
+  cause: 'Lỗi Errno 2 thiếu script/clip-plan.yaml chỉ là triệu chứng. Nguyên nhân
+    thật nằm ở nội dung: outline.yaml chốt format_profile youtube_long nên validate_estimated_layout
+    (draft.py dòng 109-123) bắt buộc có script/clip-plan.yaml ngay ở storyboard_design.
+    Cổng y khoa cũng duyệt clip-plan.yaml của storyboard youtube_long (gate_review.py
+    khoảng dòng 350-354), nên không thể coi clip-plan là tùy chọn trong draft.py:
+    làm vậy chỉ đẩy lỗi sang cổng. Với quality_profile r5_v1, mỗi clip phải có hook_scene_id
+    và outro_scene_id trỏ tới cảnh clip_only khớp các dòng purpose clip_hook (3-5
+    giây) và clip_outro (5-8 giây) mang clip_id trong script.yaml (clip_plan.py, validate_clip_script).
+    script.yaml hiện có 43 dòng (N01-N39, N46-N48 là content, N49 là outro), không
+    có dòng clip_hook, clip_outro hay clip_id nào. Agent storyboard_director đã dừng
+    đúng phạm vi ở hai lượt (log agy 090721 và 091124) vì bị cấm sửa lời đọc. Không
+    có bằng chứng lỗi mã. Chưa có shorts-plan.yaml (shorts_plan chỉ mở sau duyệt y
+    khoa), nên writer chọn khoảng cắt CL01 từ các dòng content đã có, rồi storyboard_director
+    lập clip-plan.'
+  revision: '001'
+applied: true
+attempts: 1

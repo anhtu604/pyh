@@ -1,0 +1,16 @@
+{
+  "captured_at": "2026-12-02T13:43:23.902873+00:00",
+  "code_version": "2f177fb",
+  "source_root": ".",
+  "mtimes_ns": {
+    "projects/critic-no-result/project.yaml": 1796219003836508600,
+    "topics/queue.yaml": 1796219003841842600,
+    "projects/critic-no-result/revisions/001/evidence/ledger.yaml": 1796219003846552500,
+    "projects/critic-no-result/revisions/001/reviews/review-budget.yaml": 1796219003847559700,
+    "projects/critic-no-result/revisions/001/script/script.yaml": 1796219003845347000,
+    "topics/logs/critic-no-result/blocked.txt": 1796219003836508600,
+    "topics/logs/critic-no-result/leader-guidance.yaml": 1796219003851852900
+  },
+  "stored_as": {},
+  "stubs": {}
+}

@@ -1,0 +1,29 @@
+incident_key: 3da4fcb2a2cf1c2fb6f914f7f57b31e33a9ef61940e29848909ad44ab3d50d8c
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: revise_product
+code: 'legacy:storyboard không đạt chuẩn phong cách a — thiếu mascot_pose (<n> tư
+  thế hợp lệ: welcome, explain, caution, point_up, thinking, surprised, thumbs_up,
+  blank_board, myth_bust) tại: scene <id> (đầu chương <id>), scene <id> (đầu chương
+  <id>), scene <id> (đầu chương <id>), scene <id> (đầu chương <id>)'
+target:
+  file: null
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: ''
+klass: code_defect
+cause: Lỗi repair-30a28deb780c1a9e thuộc phần trình bày của storyboard revision 002.
+  Lượt revise_product đã gỡ mascot ở S05, S09 và S16 khi chỉnh ScaleChain, đồng thời
+  gỡ mascot ở S21 khi chuyển sang hình minh họa. Bản sửa làm mất cả mascot_pose cấp
+  cảnh lẫn tư thế dự phòng từ visual_assets có role mascot ở bốn cảnh mở chương CH02,
+  CH03, CH04 và CH05. Bộ kiểm tra phong cách A từ chối bản sửa và runner khôi phục
+  checkpoint, nên storyboard trên đĩa hiện vẫn có đủ bốn tư thế.
+status: fixed
+opened_at: '2026-12-01T14:11:59.132470+00:00'
+fixed_at: '2026-12-02T03:07:36.597383+00:00'
+fixed_by: d5753e8
+previous_fixes: []
+evidence: []
+files: []

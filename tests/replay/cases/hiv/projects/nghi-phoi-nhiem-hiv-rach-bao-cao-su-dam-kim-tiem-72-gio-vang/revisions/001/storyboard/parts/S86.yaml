@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S86
+start_frame: 14391
+duration_frames: 145
+narration: Bạn có thể nói với nơi tiếp nhận là mình vừa gặp sự cố và cần được đánh
+  giá xem có chỉ định PEP không.
+script_line_id: N86
+claim_id: E06
+chapter_id: CH04
+source_marker: '[5, 6, 7]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Nói rõ vừa gặp sự cố và cần đánh giá PEP
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S86_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N86
+    phrase: sự cố
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S86_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S86_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S86_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 57b9d4c218e5f3ea4648c9258bd69853bdf3c6986134d354614bb44096cffd44
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

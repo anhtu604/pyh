@@ -1,0 +1,130 @@
+schema_version: '1.0'
+claims:
+  - id: E01
+    type: evidence
+    text_public: Khi được chỉ định PEP, bắt đầu càng sớm càng tốt, lý tưởng trong 24 giờ và muộn nhất 72 giờ tính từ lúc phơi nhiễm.
+    text_technical: Mốc dùng cho liều đầu sau lần phơi nhiễm đang đánh giá. Qua mốc này vẫn đi khám để được xét nghiệm và tư vấn theo dõi. Dữ liệu chưa đủ để khuyên khởi trị nPEP thường quy sau 72 giờ.
+    sources: [HIVPEP-WHO2024, HIVPEP-CDC2025, HIVPEP-NEXUS2026]
+    population: Người nghi phơi nhiễm HIV cần đánh giá chỉ định PEP.
+    applicability: WHO tóm tắt điều hành và CDC hướng dẫn thực hành. Cơ sở trực tiếp cho ngưỡng ở người còn hạn chế.
+    support:
+      - {source_id: HIVPEP-WHO2024, locator: "Overview, khởi trị", quote: "ideally within 24 hours and no later than 72 hours after exposure"}
+      - {source_id: HIVPEP-NEXUS2026, locator: "Key points", quote: "Start PEP as soon as possible"}
+  - id: E02
+    type: evidence
+    text_public: Uống PEP theo đơn hằng ngày, đủ 28 ngày liên tục. Liều đầu chỉ là bước khởi trị.
+    text_technical: WHO khuyến cáo mạnh, bằng chứng độ chắc chắn thấp cho việc cấp đơn 28 ngày sau đánh giá ban đầu. Liên hệ cơ sở kê đơn khi có tác dụng phụ hoặc cần điều chỉnh.
+    sources: [HIVPEP-WHO2024, HIVPEP-VN5968, HIVPEP-VNBNDTW]
+    certainty: low
+    population: Người được cơ sở y tế chỉ định PEP.
+    applicability: WHO Executive summary và Chương 2, mục II.4 của Bộ Y tế. Mức low gắn với khuyến cáo cấp đơn đủ 28 ngày của WHO.
+    support:
+      - {source_id: HIVPEP-WHO2024, locator: "Overview, liệu trình", quote: "people be given a 28-day prescription for PEP"}
+      - {source_id: HIVPEP-VNBNDTW, locator: "3.5. Phác đồ điều trị PEP", quote: "Thời gian điều trị: 28 ngày liên tục."}
+  - id: E03
+    type: evidence
+    text_public: Nếu kim đâm xuyên da, rửa ngay vết thương dưới vòi nước sạch bằng xà phòng, tránh nặn bóp, rồi đi khám ngay.
+    text_technical: Hướng dẫn Bộ Y tế khuyên để vết thương chảy tự nhiên trong thời gian ngắn. Rửa tại chỗ là sơ cứu, sau đó cần đánh giá nguy cơ. Chỉ dẫn xà phòng ở đây áp dụng cho vết thương da.
+    sources: [HIVPEP-VN5968, HIVPEP-NEXUS2026]
+    applicability: Quy trình Bộ Y tế, bước 1, sau tổn thương da chảy máu. Không suy ra mức giảm lây HIV do rửa hoặc do nặn.
+    support:
+      - {source_id: HIVPEP-VN5968, locator: "Chương 2, II.5, Bước 1", quote: "Rửa ngay vết thương dưới vòi nước sạch bằng xà phòng"}
+      - {source_id: HIVPEP-VN5968, locator: "Chương 2, II.5, Bước 1", quote: "không nặn bóp vết thương"}
+  - id: E04
+    type: evidence
+    text_public: Bao rách khi quan hệ qua đường âm đạo hoặc hậu môn cần được đánh giá sớm nếu có khả năng tiếp xúc dịch mang HIV.
+    text_technical: Xem loại quan hệ, dịch tiếp xúc, HIV và ức chế vi rút bền vững của nguồn. Khi chưa biết tình trạng nguồn, quyết định theo nguy cơ từng ca. Khái niệm K=K ở đây thuộc lây qua đường tình dục khi ức chế bền vững.
+    sources: [HIVPEP-APP2025, HIVPEP-CDC2025]
+    applicability: Khung đánh giá ngoài nghề nghiệp. Việc bao rách là thông tin để đánh giá loại và mức phơi nhiễm.
+    support:
+      - {source_id: HIVPEP-APP2025, locator: "Appendix A, Sexual exposure with an intact condom", quote: "as though the sexual exposure was without a condom"}
+  - id: E05
+    type: evidence
+    text_public: Kim bỏ ngoài cộng đồng đâm xuyên da cần được đánh giá riêng. PEP HIV thường không được chỉ định, ngoại lệ có thể là kim còn máu mới đâm xuyên.
+    text_technical: CDC không ghi nhận ca HIV xác nhận qua đường kim bỏ trong cộng đồng trong dữ liệu được dẫn. Khám vẫn cần để xem xét vết thương và nguy cơ viêm gan B, C tùy trường hợp.
+    sources: [HIVPEP-APP2025, HIVPEP-VN5968]
+    applicability: CDC Appendix A và Bộ Y tế II.5, Bước 5–6. Không dùng số liệu kim đâm nghề nghiệp để ước tính nguy cơ cá nhân này.
+    support:
+      - {source_id: HIVPEP-APP2025, locator: "Appendix A, Injury from a discarded needle in the community", quote: "nPEP not recommended unless exceptional circumstances"}
+  - id: E06
+    type: evidence
+    text_public: Tại Việt Nam, đến ngay cơ sở có dịch vụ PEP như bệnh viện chuyên khoa truyền nhiễm hoặc phòng khám ngoại trú HIV/AIDS có PEP. Dùng thuốc theo đơn của bác sĩ đủ điều kiện và tránh tự mua thuốc trôi nổi.
+    text_technical: Khoa truyền nhiễm của bệnh viện có dịch vụ và phòng khám ngoại trú HIV ở bệnh viện hoặc CDC địa phương là các điểm có thể tiếp cận. Nếu cơ sở ban đầu chưa cấp được, hỏi hướng chuyển ngay. Điều 52 quy định điều kiện bác sĩ kê đơn và sử dụng đúng chỉ dẫn.
+    sources: [HIVPEP-VN141, HIVPEP-VNBNDTW, HIVPEP-VNSONLA]
+    applicability: Quy định quốc gia và ví dụ triển khai tại cơ sở. Khả năng tiếp nhận, giờ trực và thuốc sẵn có thay đổi theo điểm.
+    support:
+      - {source_id: HIVPEP-VN141, locator: "Điều 52, khoản 1–3, p.35", quote: "thực hiện theo đúng chỉ dẫn của bác sĩ"}
+      - {source_id: HIVPEP-VNSONLA, locator: "Nội dung tập huấn và đơn vị tham gia", quote: "Dự phòng PREP/PEP tại Phòng khám ngoại trú HIV/AIDS"}
+  - id: E07
+    type: evidence
+    text_public: Đi đánh giá ngay dù vẫn thấy khỏe. Có thể cần xét nghiệm HIV ban đầu và xét nghiệm lại, và nếu đã có chỉ định PEP thì không trì hoãn liều đầu để chờ kết quả xét nghiệm ở labo.
+    text_technical: Kết quả HIV nền giúp xác định tình trạng trước sự cố, không loại trừ lần phơi nhiễm mới trong cửa sổ 72 giờ. Tái xét nghiệm theo lịch của cơ sở điều trị.
+    sources: [HIVPEP-CDC2025, HIVPEP-NEXUS2026, HIVPEP-VN5968]
+    applicability: Xét nghiệm ban đầu theo quy trình tại cơ sở, tái xét nghiệm theo hướng dẫn Việt Nam. Không tráo lịch xét nghiệm theo các hướng dẫn hoặc loại xét nghiệm.
+    support:
+      - {source_id: HIVPEP-NEXUS2026, locator: "Key points, baseline assessment", quote: "do not delay the first dose while waiting for results"}
+      - {source_id: HIVPEP-CDC2025, locator: "HIV Testing at the Initial Visit", quote: "this testing cannot detect HIV acquisition from the recent"}
+  - id: E08
+    type: evidence
+    text_public: Khuyến cáo đi sớm dựa một phần vào nghiên cứu động vật. Dữ liệu ở người không cho phép tính chính xác lợi ích của giờ thứ 24 so với giờ thứ 70.
+    text_technical: Trong mô hình linh trưởng, trì hoãn khởi trị hay rút ngắn liệu trình gắn với kém bảo vệ hơn. CDC không có RCT nPEP đối chứng giả dược đo hiệu quả. Không đổi hiệu quả trên mô hình thành tỷ lệ ở người.
+    sources: [HIVPEP-CDC2025, HIVPEP-CMAJ2025]
+    applicability: Gián tiếp cho mốc giờ và độ dài liệu trình. Xem các mô hình phơi nhiễm, thuốc và kết cục được tổng hợp trong hướng dẫn.
+    support:
+      - {source_id: HIVPEP-CDC2025, locator: "Time to Initiation of HIV nPEP", quote: "decreasing PEP efficacy with increasing time"}
+      - {source_id: HIVPEP-CMAJ2025, locator: "Duration and timing", quote: "there are no data on adult humans regarding the maximum time threshold"}
+  - id: M01
+    type: mechanism
+    text_public: Lớp ngoài của da là biểu bì, ở dưới là trung bì giàu mô liên kết và có mạch máu.
+    text_technical: Biểu bì là biểu mô nhiều lớp, không có mạch máu bên trong. Trung bì nằm sâu hơn và chứa mạch máu.
+    sources: [HIVPEP-SKIN, HIVPEP-STATSKIN]
+    applicability: Nguồn nền giải phẫu, minh họa mặt cắt da người.
+    support:
+      - {source_id: HIVPEP-SKIN, locator: "§5.1, Figure 5.2 Layers of Skin", quote: "dense, irregular connective tissue that houses blood vessels"}
+      - {source_id: HIVPEP-SKIN, locator: "§5.1, Epidermis", quote: "it is avascular"}
+      - {source_id: HIVPEP-STATSKIN, locator: Abstract, quote: "the epidermis, the dermis, and the hypodermis"}
+  - id: M02
+    type: mechanism
+    text_public: Tế bào T hỗ trợ mang dấu CD4 có vai trò điều phối đáp ứng miễn dịch.
+    text_technical: T hỗ trợ dùng tín hiệu điều hòa hoạt động của tế bào miễn dịch khác. Mô tả chức năng đủ để hiểu vì sao HIV nhắm vào một tế bào có vai trò miễn dịch.
+    sources: [HIVPEP-TCELL, HIVPEP-NIHLIFE]
+    applicability: Sinh lý miễn dịch người.
+    support:
+      - {source_id: HIVPEP-TCELL, locator: "§21.3, Helper T Cells", quote: "cytokines that regulate the immunological activity"}
+  - id: M03
+    type: mechanism
+    text_public: Dịch có khả năng mang HIV tiếp xúc niêm mạc hoặc đi qua da tổn thương là các đường phơi nhiễm cần đánh giá. Máu chỉ chạm da lành khác với kim đâm xuyên da.
+    text_technical: Phân biệt đường qua mô tổn thương với đường qua niêm mạc, nơi có thể phơi nhiễm mà không nhìn thấy vết rách. Không suy ra kim phải đâm trúng mạch mới có nguy cơ.
+    sources: [HIVPEP-VN5968, HIVPEP-APP2025, HIVPEP-NEXUS2026]
+    applicability: Hướng dẫn mô tả đường phơi nhiễm, không định lượng nguy cơ.
+    support:
+      - {source_id: HIVPEP-VN5968, locator: "Chương 2, II.5, Bước 3", quote: "bắn vào vùng da lành"}
+      - {source_id: HIVPEP-NEXUS2026, locator: "Exposure to HIV is a medical emergency", quote: "nonintact skin, or perforated skin"}
+  - id: M04
+    type: mechanism
+    text_public: Nếu nhiễm HIV được thiết lập, HIV dùng tế bào CD4 để tạo thêm vi rút. Thuốc ARV tác động lên các bước trong chu kỳ này.
+    text_technical: HIV dùng vật liệu di truyền RNA, sao chép thành DNA rồi tích hợp vào DNA tế bào. Các nhóm ARV trong phác đồ PEP hiện hành tác động vào các bước của chu kỳ nhân lên. Cơ chế không tự chứng minh hiệu quả cụ thể của PEP.
+    sources: [HIVPEP-NIHLIFE, HIVPEP-CDC2025]
+    applicability: Chu kỳ HIV và đích tác động ARV, chỉ dùng để giải thích sinh học.
+    support:
+      - {source_id: HIVPEP-NIHLIFE, locator: "Reverse transcription", quote: "convert its genetic material (HIV RNA) into HIV DNA"}
+      - {source_id: HIVPEP-NIHLIFE, locator: "Integration", quote: "integrate its viral DNA into the DNA of the CD4 cell"}
+  - id: M05
+    type: mechanism
+    text_public: Khi nhiễm HIV cấp, vi rút có thể nhân lên sớm. Triệu chứng giống cúm, nếu xuất hiện, thường đến sau cửa sổ bắt đầu PEP.
+    text_technical: HIV.gov mô tả triệu chứng giống cúm trong 2–4 tuần sau nhiễm ở một phần người nhiễm. Sự hiện diện hay vắng mặt của triệu chứng không khẳng định hay loại trừ HIV. Xét nghiệm có cửa sổ phát hiện, xem E07.
+    sources: [HIVPEP-HIVGOV, HIVPEP-NEXUS2026]
+    applicability: Diễn tiến nhiễm cấp, không dự đoán ngày xuất hiện triệu chứng của một cá nhân.
+    support:
+      - {source_id: HIVPEP-HIVGOV, locator: "Acute HIV Infection", quote: "Within 2 to 4 weeks after infection with HIV"}
+      - {source_id: HIVPEP-HIVGOV, locator: "Acute HIV Infection", quote: "HIV is multiplying rapidly throughout the body"}
+  - id: E09
+    type: evidence
+    text_public: Sắp xếp để có đủ thuốc cho cả liệu trình có thể hỗ trợ hoàn thành PEP.
+    text_technical: Tổng quan hệ thống so sánh cách cấp đơn đủ liệu trình ngay tại lần khám đầu với gói thuốc khởi đầu. Hoàn thành liệu trình cao hơn ở nhóm được cấp đủ theo so sánh gộp gián tiếp. Không dùng kết quả này để suy ra hiệu quả phòng HIV của liệu trình ngắn hơn.
+    sources: [HIVPEP-FORD2015, HIVPEP-WHO2024]
+    certainty: very_low
+    applicability: Abstract của Ford, chưa thẩm định toàn văn. RCT được đưa vào không trực tiếp phân ngẫu nhiên cách cấp thuốc. Kết cục là hoàn thành liệu trình, không phải nhiễm HIV.
+    support:
+      - {source_id: HIVPEP-FORD2015, locator: Abstract, quote: "none of the RCTs specifically assessed starter packs"}
+      - {source_id: HIVPEP-FORD2015, locator: Abstract, quote: "may result in lower adherence and completion rates"}

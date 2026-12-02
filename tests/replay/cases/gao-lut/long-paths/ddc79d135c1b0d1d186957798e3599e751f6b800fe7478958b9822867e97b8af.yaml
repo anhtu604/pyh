@@ -1,0 +1,18 @@
+at: '2026-11-27T11:03:49.210674+00:00'
+by: doctor-chat
+kind: edit_script
+brief: 'Chỉ sửa lời (text) ở các dòng bác sĩ nêu trong revisions/002/script/script.yaml;
+  thêm hài hước và châm biếm nhẹ vào giọng kể, không chế giễu người bệnh hay người
+  theo gạo lứt muối mè. Giữ nguyên id, claim_id, purpose, clip_id (N52/N53), nguồn
+  và mọi con số; không thêm claim mới; cảnh báo an toàn (không bỏ điều trị, không
+  tự cắt tinh bột) giữ đủ rõ. Ghi danh sách dòng đã đổi và so băm claim để chứng minh
+  claim không đổi.. Bác sĩ giao biên kịch tự chọn, không cần duyệt danh sách: chọn
+  tối đa 12 dòng khô nhất trong N01–N53 (ưu tiên mở bài, câu chuyển ý, ví dụ đời thường)
+  và viết lại vui, hài, châm biếm theo mục Giọng vui của pyh-writer. Giữ nguyên nghĩa
+  claim, số liệu, câu cảnh báo/liều và câu kết chuẩn.'
+context:
+  source: doctor-escalation
+  revision: '002'
+  question_id: dq-be038b789213
+applied: true
+attempts: 1

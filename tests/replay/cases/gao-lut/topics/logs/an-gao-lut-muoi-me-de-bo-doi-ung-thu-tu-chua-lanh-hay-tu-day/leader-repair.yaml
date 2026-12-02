@@ -1,0 +1,71 @@
+revision: '003'
+attempts: 11
+incident:
+  state: production_in_progress
+  reason: bước revise_product ngoài quyền sửa (editor); Chuyển sự cố đến vai có quyền
+    sửa đích. -> storyboard_director
+incident_key: 0bafd23c5b6d2e9e3388af3648de1f5ef5c3026b56e3d80bb46cd77e6ccbc3a3
+attempts_before_incident: 9
+playbook_auto_counts:
+  repair:station12_presentation_budget: 1
+  ? 'repair:incident:review budget exhausted: diagnosis:<id>; <n>; stop_and_present_to_doctor;
+    assigned_role=repair_engineer; evidence=<path>; issues=[]. present'
+  : 1
+  ? 'default:repair:incident:agent không làm đổi trạng thái (revise_production, trạng
+    thái needs_production_revision): agent không thay đổi trạng thái needs_production_r'
+  : 2
+  ? 'default:repair:valueerror:agent không làm đổi trạng thái (revise_production,
+    trạng thái needs_production_revision): agent không thay đổi trạng thái needs_production_r'
+  : 1
+  repair:revise_product:
+    by_fault:
+      legacy: 2
+      c681dbd811c67dbc65ddae3c6e43bbdc66aacbca106963ae79f07721fccd6117: 1
+      ef43d9571e983929a02b4e7db68b46be76978f454917eec03d96c71399d431fe: 1
+      39487b0fcad94c1ca862dfdf152ab9bc451f11c3bd01731fadc5037a825b7032: 1
+      fdc9e92b0f4fa6e3425b24fec56d61613f400419d77e7db75ff80173fca70c63: 1
+    total: 6
+phase: awaiting_dev
+started_at: '2026-12-02T10:06:16.498255+00:00'
+state_before: production_in_progress
+diagnosis:
+  action: delegate
+  cause: 'Phiếu repair-844190768063d0eb của revision 003 phát sinh khi xưởng chạy
+    revise_product với vai editor cho đích storyboard/storyboard.yaml, cảnh S01. Bộ
+    phân quyền trả route_to_owner về storyboard_director trước khi chạy agent. Đích
+    sửa đến từ PR3-01 ở S01@00:00: hình bát cơm gần như giữ nguyên trong hook 0–3
+    giây và các mẫu 4–12 giây, nên bản dựng chưa thể hiện rõ các nhịp chuyển ý theo
+    lời đã duyệt. Cổng y khoa revision 003 đã được kiểm tra và hash hiện hành khớp
+    bản duyệt.'
+  evidence:
+  - blocked.txt dòng 1 và leader-repair.yaml ghi cùng lỗi ngoài quyền của editor tại
+    lượt chẩn đoán 8, revision 003, trạng thái production_in_progress.
+  - incidents.yaml dòng 1729–1779 ghi đích revise_product là storyboard/storyboard.yaml,
+    cảnh S01, quyết định route_to_owner với owner_role=storyboard_director; mục kế
+    tiếp ghi lại đúng RuntimeError của phiếu.
+  - revisions/003/reviews/product-review-log.yaml dòng 33400–33424, vòng 6, định vị
+    PR3-01 tại S01@00:00 và mô tả đúng lỗi lặp hình trong incident. SHA-256 của renders/render-manifest.json
+    khớp render_sha256 của vòng 6 (aa8037a5a4880da5f24e9c433db9ace3a4163d10703ec5753c6dce66fe3f3877).
+  - doctor-questions-history.yaml, phiếu dq-61d7acf99713 của revision 003, ghi bác
+    sĩ đã chọn giao storyboard_director và phạm vi đã chọn có S01. Kiểm tra chỉ đọc
+    _ensure_v2_medical_approval_current xác nhận cổng y khoa revision 003 còn hiệu
+    lực, duyệt lúc 11:07:44 ngày 28/11/2026 (UTC+7).
+  files: []
+  tests: []
+  delegate_role: storyboard_director
+  brief: Thực hiện revise_product cho PR3-01 trên revision 003. Chỉ chỉnh phần trình
+    bày trong khối S01 của storyboard/storyboard.yaml (dòng 154–353 ở bản hiện tại),
+    đoạn hook 0–12 giây. Phân nhịp hiện các lớp hình hoặc chuyển bố cục theo các mốc
+    lời đọc đã duyệt để nhịp mở 0–3 giây và các nhịp tiếp theo ở 4–12 giây có chuyển
+    biến dễ nhận ra và bám ý. Giữ nguyên lời đọc, claim, số liệu, nguồn, các trường
+    y khoa và phạm vi các cảnh khác. Nộp sửa theo luồng revise_product. Nghiệm thu
+    bằng kiểm phạm vi và precheck storyboard hiện hành, sau đó phát liên tục đoạn
+    0–12 giây có tiếng trên bản dựng mới, ghi mốc chuyển hình theo lời để người kiểm
+    định sản phẩm đối chiếu PR3-01. Giữ nguyên kết quả critic đã ghi và tuân thủ ngân
+    sách kiểm định, quy trình cổng duyệt hiện hành.
+  requires_doctor: null
+  doctor_options: []
+attention_reason: Đã hết lượt tự sửa cho lỗi này. Cần người vận hành xem chẩn đoán
+  và quyết định hướng sửa trước khi cho thử lại.
+retry_requested_at: '2026-12-02T13:11:06.189952+00:00'
+dev_ticket: topics/dev-tickets/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-0bafd23c5b6d.yaml

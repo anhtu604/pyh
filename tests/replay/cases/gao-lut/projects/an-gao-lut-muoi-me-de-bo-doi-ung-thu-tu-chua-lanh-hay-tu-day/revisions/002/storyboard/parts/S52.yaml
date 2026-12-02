@@ -1,0 +1,70 @@
+schema_version: '1.0'
+id: S52
+start_frame: 0
+duration_frames: 121
+narration: Chỉ ăn gạo lứt muối mè, khối u có ngoan ngoãn ngồi đói một mình không bạn?
+shots:
+- id: S52_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: hook_clip_ngan
+    compartment: khung_doc_9_16
+    change: dat_cau_hoi_mo_dau
+    outcome: dan_vao_co_che_tao_duong
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: question
+    text: Gạo lứt có bỏ đói riêng khối u?
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+on_screen_text: Gạo lứt có bỏ đói riêng khối u?
+script_line_id: N52
+claim_id: null
+chapter_id: null
+clip_only: CL01
+source_marker: null
+visual: whiteboard
+evidence_highlight: null
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: ngồi đói một mình
+  transition_in: crash-zoom-punch
+mascot_pose: thinking
+visual_assets:
+- path: assets/illustrations/rice-bowl-table.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: 0b3f1fea8fa1f761302fac1ff19ad8da199294b7f13512fbe55fce5c87b508ae
+status: ok

@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S83
+start_frame: 13889
+duration_frames: 202
+narration: Kim bỏ ngoài cộng đồng đâm xuyên da cũng cần khám. Thường không chỉ định
+  PEP, trừ khi có tình huống ngoại lệ như kim còn máu mới đâm xuyên da.
+script_line_id: N83
+claim_id: E05
+chapter_id: CH04
+source_marker: '[3, 4]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'Kim cộng đồng: vẫn khám; ngoại lệ nếu kim còn máu mới'
+visual_assets:
+- path: assets/illustrations/street-path-caution.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S83_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N83
+    phrase: trừ khi
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S83_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S83_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S83_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 94fb47547512a99909056e478b217b1a092b88903dfc567ab607b003ffbac829
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

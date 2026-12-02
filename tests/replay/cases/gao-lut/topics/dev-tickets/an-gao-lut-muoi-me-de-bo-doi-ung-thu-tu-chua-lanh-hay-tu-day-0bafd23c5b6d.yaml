@@ -1,0 +1,39 @@
+incident_key: 0bafd23c5b6d2e9e3388af3648de1f5ef5c3026b56e3d80bb46cd77e6ccbc3a3
+slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+revision: '003'
+station: revise_product
+code: legacy:bước revise_product ngoài quyền sửa (editor); chuyển sự cố đến vai có
+  quyền sửa đích. -> storyboard_director
+target:
+  file: null
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: ''
+klass: code_defect
+cause: 'Phiếu repair-844190768063d0eb của revision 003 phát sinh khi xưởng chạy revise_product
+  với vai editor cho đích storyboard/storyboard.yaml, cảnh S01. Bộ phân quyền trả
+  route_to_owner về storyboard_director trước khi chạy agent. Đích sửa đến từ PR3-01
+  ở S01@00:00: hình bát cơm gần như giữ nguyên trong hook 0–3 giây và các mẫu 4–12
+  giây, nên bản dựng chưa thể hiện rõ các nhịp chuyển ý theo lời đã duyệt. Cổng y
+  khoa revision 003 đã được kiểm tra và hash hiện hành khớp bản duyệt.'
+code_version: 20d033f
+status: open
+opened_at: '2026-12-02T13:11:25.007552+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes:
+- status: fixed
+  opened_at: '2026-12-02T10:06:35.178647+00:00'
+  fixed_at: '2026-12-02T13:11:01.986108+00:00'
+  fixed_by: 20d033f
+  cause: 'Phiếu repair-844190768063d0eb của revision 003 phát sinh khi xưởng chạy
+    revise_product với vai editor cho đích storyboard/storyboard.yaml, cảnh S01. Bộ
+    phân quyền trả route_to_owner về storyboard_director trước khi chạy agent. Đích
+    sửa đến từ PR3-01 ở S01@00:00: hình bát cơm gần như giữ nguyên trong hook 0–3
+    giây và các mẫu 4–12 giây, nên bản dựng chưa thể hiện rõ các nhịp chuyển ý theo
+    lời đã duyệt. Cổng y khoa revision 003 đã được kiểm tra và hash hiện hành khớp
+    bản duyệt.'
+evidence: []
+files: []

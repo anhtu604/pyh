@@ -1,0 +1,144 @@
+schema_version: '1.0'
+id: S48
+start_frame: 21628
+duration_frames: 432
+narration: 'Trả lại câu đầu: bớt ăn có bỏ đói riêng khối u và chữa được ung thư không?
+  Chưa có bằng chứng đủ để dùng gạo lứt muối mè hà khắc cho mục đích ấy hoặc thay
+  phác đồ. Việc nhịn ăn được nghiên cứu chưa phải lời khuyên tự áp dụng ở nhà.'
+shots:
+- id: S48_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N48
+    phrase: được ung
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S48_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N48
+      phrase: được ung
+  text_windows: []
+  long_shot_reason: null
+- id: S48_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N48
+    phrase: được ung
+  end:
+    kind: phrase
+    line_id: N48
+    phrase: muối mè
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S48_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N48
+      phrase: được ung
+    end:
+      kind: phrase
+      line_id: N48
+      phrase: muối mè
+  text_windows: []
+  long_shot_reason: null
+- id: S48_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N48
+    phrase: muối mè
+  end:
+    kind: phrase
+    line_id: N48
+    phrase: nhịn ăn
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S48_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N48
+      phrase: muối mè
+    end:
+      kind: phrase
+      line_id: N48
+      phrase: nhịn ăn
+  text_windows: []
+  long_shot_reason: null
+- id: S48_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N48
+    phrase: nhịn ăn
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S48_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N48
+      phrase: nhịn ăn
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Chưa có bằng chứng dùng gạo lứt muối mè thay điều trị
+script_line_id: N48
+claim_id: C11
+chapter_id: CH06
+source_marker: '[1, 3, 4]'
+visual: whiteboard
+evidence_highlight: null
+motion:
+  transition_in: wipe-transitions
+mascot_pose: point_up
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: f73818777c96eac43aa51c75a169cf4a76797cac8200be56dfea37d744fd7653
+status: ok

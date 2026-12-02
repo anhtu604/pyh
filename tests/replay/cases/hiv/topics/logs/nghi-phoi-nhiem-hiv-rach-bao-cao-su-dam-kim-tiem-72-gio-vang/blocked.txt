@@ -1,0 +1,1 @@
+bước storyboard_design: cần sửa đầu vào hoặc cấu hình; IncidentError: needs_asset.credit_card S89 / S89_SH01: CreditCard requires used asset metadata

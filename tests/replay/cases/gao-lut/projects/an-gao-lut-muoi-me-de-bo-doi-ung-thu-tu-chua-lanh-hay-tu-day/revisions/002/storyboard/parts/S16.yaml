@@ -1,0 +1,107 @@
+schema_version: '1.0'
+id: S16
+start_frame: 6539
+duration_frames: 504
+narration: 'Gia đình có thể rất sốt ruột: đã chuẩn bị đồ ăn rồi, sao cân vẫn xuống?
+  Chăm sóc suy mòn còn phải xem chuyển hóa. Cần xử lý triệu chứng cản ăn và xem mức
+  hoạt động phù hợp. Chỉ đặt thêm thức ăn trước mặt người bệnh chưa giải quyết hết
+  những chuyện đang khiến họ hao hụt.'
+shots:
+- id: S16_SH01
+  kind: mechanism
+  tier: pathophysiology
+  component: ZoomChain
+  asset_paths:
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: lo_lang_gia_dinh
+    compartment: bua_an_tai_nha
+    change: can_nang_van_xuong
+    outcome: khong_chi_do_it_thuc_an
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N16
+      phrase: mòn còn
+  - actor: cham_soc_chuyen_hoa
+    compartment: co_the
+    change: xem_xet_yeu_to_nen
+    outcome: mo_rong_huong_cham_soc
+    start:
+      kind: phrase
+      line_id: N16
+      phrase: mòn còn
+    end:
+      kind: phrase
+      line_id: N16
+      phrase: Chỉ đặt
+  - actor: dat_them_thuc_an
+    compartment: bua_an
+    change: chua_giai_quyet_het
+    outcome: can_phoi_hop_doi_cham_soc
+    start:
+      kind: phrase
+      line_id: N16
+      phrase: Chỉ đặt
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Chuyển hóa
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N16
+      phrase: mòn còn
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Triệu chứng
+    start:
+      kind: phrase
+      line_id: N16
+      phrase: mòn còn
+    end:
+      kind: phrase
+      line_id: N16
+      phrase: Chỉ đặt
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Chăm sóc suy mòn cần nhìn chuyển hóa, triệu chứng cản ăn và hoạt
+  động phù hợp chứ không chỉ đặt thêm thức ăn.
+on_screen_text: 'Chăm sóc suy mòn: chuyển hóa, triệu chứng, vận động'
+script_line_id: N16
+claim_id: C13
+chapter_id: CH03
+source_marker: '[2]'
+visual: comparison
+explainer_layer_id: L3
+anatomy:
+  subject: muscle_tumor_amino_acid_balance
+  state: diseased
+  severity: 0.55
+  motion: Trên bản đồ cơ vân, đặt dinh dưỡng cùng xử lý triệu chứng cản ăn, chuyển
+    hóa và hoạt động phù hợp thành chăm sóc nhiều mặt.
+evidence_highlight: null
+visual_assets: []
+script_sha256: 341e99670a74e44c320add175e1fbfbfef5b23a64454f5b0918236e88ad9acb7
+status: ok

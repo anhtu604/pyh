@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S42
+start_frame: 18983
+duration_frames: 533
+narration: Hướng hỗ trợ có thể đi từ chọn món giàu năng lượng và đạm mà người bệnh
+  dung nạp được. Sau đó cân nhắc bổ sung dinh dưỡng cùng đội chăm sóc. Chọn cách nào
+  nên bàn với họ, thay vì chạy theo nhãn sản phẩm.
+shots:
+- id: S42_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N42
+    phrase: người bệnh
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N42
+      phrase: người bệnh
+  text_windows: []
+  long_shot_reason: null
+- id: S42_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N42
+    phrase: người bệnh
+  end:
+    kind: phrase
+    line_id: N42
+    phrase: sóc. Chọn
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N42
+      phrase: người bệnh
+    end:
+      kind: phrase
+      line_id: N42
+      phrase: sóc. Chọn
+  text_windows: []
+  long_shot_reason: null
+- id: S42_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N42
+    phrase: sóc. Chọn
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N42
+      phrase: sóc. Chọn
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Tư vấn, thức ăn giàu đạm, xử lý triệu chứng, cân nhắc bổ sung
+script_line_id: N42
+claim_id: C08
+chapter_id: CH05
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: bc634fb821f418ab62362f6c9722a03b17ed9ebdef75a9ceba0d6250ad4e3ade
+status: ok
+mascot_pose: point_up

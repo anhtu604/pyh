@@ -1,0 +1,6 @@
+schema_version: '2.0'
+slug: released-ticket-old-hold
+language: vi
+content_profile: explain_first_v1
+state: production_in_progress
+active_revision: '001'

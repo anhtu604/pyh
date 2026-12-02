@@ -1,0 +1,113 @@
+schema_version: '1.0'
+searches:
+- queries:
+  - query: fish bone esophagus rice bolus swallowing penetration perforation
+    query_ids:
+    - PubMedClient-0
+    - EuropePMCClient-1
+  - query: fish bone foreign body esophagus guideline sharp pointed objects
+    query_ids:
+    - PubMedClient-2
+    - EuropePMCClient-3
+  - query: fish bone aortoesophageal fistula rice swallowing
+    query_ids:
+    - PubMedClient-4
+    - EuropePMCClient-5
+  - query: esophagus anatomy physiology StatPearls
+    query_ids:
+    - PubMedClient-6
+    - EuropePMCClient-7
+  - query: fish bone ingestion systematic review management 2020 2026
+    query_ids:
+    - PubMedClient-8
+    - EuropePMCClient-9
+  database: multi
+  query: fish bone esophagus rice bolus swallowing penetration perforation; fish bone
+    foreign body esophagus guideline sharp pointed objects; fish bone aortoesophageal
+    fistula rice swallowing; esophagus anatomy physiology StatPearls; fish bone ingestion
+    systematic review management 2020 2026
+  searched_at: '2026-11-25T16:09:48.125394+07:00'
+  total_results: 27
+  retrieved_count: 27
+  provider_outcomes:
+  - provider: PubMedClient
+    query_id: PubMedClient-0
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-1
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-2
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-3
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+  - provider: PubMedClient
+    query_id: PubMedClient-4
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-5
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-6
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-7
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-8
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-9
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+- queries:
+  - query: fish bone AND (rice OR swallowing) AND (perforation OR migration)
+    query_ids:
+    - EuropePMCClient-0
+  database: multi
+  query: fish bone AND (rice OR swallowing) AND (perforation OR migration)
+  searched_at: '2026-11-25T16:12:18.800044+07:00'
+  total_results: 0
+  retrieved_count: 0
+  provider_outcomes:
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-0
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out

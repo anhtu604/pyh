@@ -1,0 +1,6 @@
+action: delegate
+delegate_role: storyboard_director
+cause: Scene S01 needs_asset
+brief: Use the local library component.
+evidence:
+- script/script.yaml

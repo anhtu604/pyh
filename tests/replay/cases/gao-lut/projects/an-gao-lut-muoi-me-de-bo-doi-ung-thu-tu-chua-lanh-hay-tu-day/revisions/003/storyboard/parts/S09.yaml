@@ -1,0 +1,111 @@
+schema_version: '1.0'
+id: S09
+start_frame: 3304
+duration_frames: 443
+narration: Bạn nghĩ đến cơ là nghĩ đến bắp tay, bắp chân. Bên trong khối cơ ấy, quá
+  trình làm ra protein vẫn diễn ra. Ở người mắc ung thư, quá trình này còn đáp ứng
+  với axit amin từ thức ăn. Đó là lý do mình vẫn phải bàn đến nguồn đạm trong bữa
+  ăn.
+shots:
+- id: S09_SH01
+  kind: mechanism
+  tier: tissue
+  component: ScaleChain
+  asset_paths:
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khoi_co_van
+    compartment: co_van
+    change: dinh_vi_mo_co
+    outcome: hien_hoat_dong_tao_protein
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N09
+      phrase: làm ra
+  - actor: axit_amin_bua_an
+    compartment: khoi_co_van
+    change: cap_nguyen_lieu_cho_co
+    outcome: duy_tri_tong_hop_protein
+    start:
+      kind: phrase
+      line_id: N09
+      phrase: làm ra
+    end:
+      kind: phrase
+      line_id: N09
+      phrase: amin từ
+  - actor: tong_hop_protein
+    compartment: co_van
+    change: dap_ung_voi_thuc_an
+    outcome: giu_co_so_cho_dinh_duong
+    start:
+      kind: phrase
+      line_id: N09
+      phrase: amin từ
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Khối cơ
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N09
+      phrase: làm ra
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Tổng hợp đạm
+    start:
+      kind: phrase
+      line_id: N09
+      phrase: làm ra
+    end:
+      kind: phrase
+      line_id: N09
+      phrase: amin từ
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Bên trong khối cơ vân, quá trình tạo protein vẫn đáp ứng với axit
+  amin từ thức ăn.
+on_screen_text: Khối cơ vẫn đáp ứng với axit amin từ thức ăn
+script_line_id: N09
+claim_id: C02
+chapter_id: CH02
+source_marker: '[1]'
+visual: process_animation
+explainer_layer_id: L2
+anatomy:
+  subject: muscle_protein_turnover
+  state: normal
+  severity: 0.0
+  motion: Định vị khối cơ vân bằng hình Reactome có phép; minh họa quá trình tổng
+    hợp protein cơ còn đáp ứng với axit amin từ bữa ăn. Không vẽ cấu trúc sợi cơ hay
+    thụ thể chưa có nguồn.
+evidence_highlight: null
+motion:
+  transition_in: circle-match-iris
+mascot_pose: explain
+visual_assets: []
+script_sha256: 0b4f0377975ac1b1308d5c1d8fa1614490b7c0da22f8092d62915cd7063a0c94
+status: ok

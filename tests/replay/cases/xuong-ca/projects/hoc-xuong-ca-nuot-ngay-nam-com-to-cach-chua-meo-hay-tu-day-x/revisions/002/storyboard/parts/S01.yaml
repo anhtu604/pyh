@@ -1,0 +1,163 @@
+schema_version: '1.0'
+id: S01
+start_frame: 0
+duration_frames: 199
+narration: Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra để no bụng,
+  chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang mắc xương,
+  cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để được khám và
+  lấy xương khi cần.
+script_line_id: N01
+claim_id: P01
+chapter_id: CH01
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/illustrations/dining-table-rice.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: 884e44b867662ccbe04044d123fcdb897a7f0f3667e06f7fd111d871bdfff56f
+status: ok
+mascot_pose: caution
+visual: whiteboard
+on_screen_text: Khoan nuốt cơm! Dừng ăn · Không móc họng · Đi khám
+shots:
+- id: S01_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N01
+    phrase: đó xuống!
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S01_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: đó xuống!
+  text_windows:
+  - kind: question
+    text: 'Khoan nuốt cơm: xử trí 3 bước!'
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: đó xuống!
+    claim_ids:
+    - P01
+    exception_reason: null
+  long_shot_reason: null
+- id: S01_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N01
+    phrase: đó xuống!
+  end:
+    kind: phrase
+    line_id: N01
+    phrase: xương cá đâu.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S01_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: đó xuống!
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: xương cá đâu.
+  text_windows: []
+  long_shot_reason: null
+- id: S01_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N01
+    phrase: xương cá đâu.
+  end:
+    kind: phrase
+    line_id: N01
+    phrase: đến cơ sở y tế
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S01_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: xương cá đâu.
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: đến cơ sở y tế
+  text_windows: []
+  long_shot_reason: null
+- id: S01_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N01
+    phrase: đến cơ sở y tế
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S01_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: đến cơ sở y tế
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: Khoan đã bạn ơi
+  transition_in: crash-zoom-punch

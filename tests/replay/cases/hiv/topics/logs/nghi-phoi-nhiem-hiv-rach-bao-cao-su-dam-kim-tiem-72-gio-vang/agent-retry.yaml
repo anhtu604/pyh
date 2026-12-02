@@ -1,0 +1,10 @@
+version: 1
+steps:
+  storyboard_design:
+    fingerprint: 8fe5113d601553dcf180b0081aba7349023b4fbc6e49bf0da6b5ec1f3e1a8c90
+    kind: agent_error
+    attempts: 1
+    reason: 'IncidentError: needs_asset.credit_card S89 / S89_SH01: CreditCard requires
+      used asset metadata'
+    retry_after: null
+    consecutive_failures: 1

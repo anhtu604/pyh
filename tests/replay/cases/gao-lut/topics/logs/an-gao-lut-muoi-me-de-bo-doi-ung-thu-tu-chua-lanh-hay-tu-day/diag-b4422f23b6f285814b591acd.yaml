@@ -1,0 +1,84 @@
+action: hold
+cause: 'Revision 003 đã hết lượt tự xử lý biên tập. Vòng 4 của Trạm 12 chưa đạt trên
+  đúng bản dựng hiện hành: hình khớp lời 5/10, độ rõ 6/10, nhịp dựng 5/10, mở/kết
+  6/10. Cả năm lỗi còn mở đều có fixable: false. PR3-01–04 cần sửa storyboard vì hook
+  cắt mép và lệch ý, sơ đồ cơ chế thiếu bước, hình gan/cơ bị lặp và một số chuyển
+  cảnh gần trống. Với PR3-05, QA chuyển động của bản dài tra S52 trong bảng visual
+  của bản dài, trong khi timing chứa cả S52 và S53 của CL01. Lỗi tra cảnh làm báo
+  cáo chuyển động bị thiếu. Trạng thái chuyển động và vùng an toàn của CL01 vẫn cần
+  kiểm trên clip thực tế.'
+evidence:
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt:1
+  và topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/incidents.yaml
+  — cùng ghi lỗi vượt phạm vi thợ dựng ở Trạm 12, sự cố thuộc revision 003.
+- 'projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/product-review-log.yaml:19742
+  — vòng 4 có passed: false. Hash render_sha256 46777a918842ac9248985c3efcedabbf67e107026d791ca8742db80a38ff63e5
+  khớp SHA-256 tệp renders/render-manifest.json hiện hành.'
+- 'projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/product-review-log.yaml:19761
+  — PR3-01–05 đều fixable: false. Mục checked ghi đã mở sheet CL01, chưa xem phát
+  liên tục hay nghe trực tiếp. PR3-06 đã được ghi nhận xử lý.'
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/20261129T140553891975-codex.log:3886
+  — PR3-01–05 còn mở, PR3-06 resolved.
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/video-qa.json
+  — motion.error là 'S52'. Đối chiếu renders/scene-timing.json với renders/render-input.json
+  cho thấy S52 và S53 chỉ có trong danh sách timing.
+- src/healthvideo/workflows/produce.py:1315 và src/healthvideo/render/motion_report.py:69
+  — QA truyền bảng visual theo input bản dài và tra trực tiếp visual theo từng ID
+  trong timing.
+- src/healthvideo/workflows/product_review.py:760 — nhánh chặn tương ứng khi vòng
+  mới nhất chưa đạt và không có issue fixable.
+files:
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/storyboard/storyboard.yaml
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/renders/render-input.json
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/renders/scene-timing.json
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/renders/video.mp4
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/renders/clips/CL01.mp4
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/video-qa.json
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/posts/posts.yaml
+tests:
+- Bàn giao khung trước/sau cùng timecode đúng bản dựng ở từng cụm PR3-01–04. Kiểm
+  hình đúng câu đang đọc, các bước cơ chế hiện theo nhịp lời, nhãn đọc được ở 720p,
+  hình đủ trong khung và chuyển cảnh không để trống kéo dài.
+- Xem/nghe liên tục bản dài và CL01. Kiểm riêng mở S52, kết S53, vùng an toàn 9:16
+  và đuôi lặng 61,743–65,109 giây mà QA ghi nhận. Lập bằng chứng theo từng đầu ra
+  và hash. Nếu sửa công cụ, kiểm hồi quy timing chứa S52/S53 để báo cáo bản dài chạy
+  được và clip dọc được đo theo timing riêng.
+- Đối chiếu lời đọc, claim, số liệu và nguồn với bản đã duyệt. Kiểm định độc lập trên
+  gói hiện hành chỉ khi có lượt hợp lệ. Giữ cổng video ở trạng thái chưa nộp cho đến
+  khi Trạm 12 đạt.
+delegate_role: null
+brief: Người nhận lấy vòng 4 của revision 003 làm mốc, đối chiếu từng lỗi theo mã,
+  cảnh và mô tả. Thực hiện phạm vi bác sĩ chọn qua luồng được phép, giữ khóa lời đọc,
+  claim, số liệu, nguồn và hồ sơ duyệt. Bàn giao khung hình, timecode, hash gói và
+  trạng thái từng lỗi. Chuyển riêng lỗi ghép timing/visual S52–S53 cho điều phối lập
+  phiếu kỹ thuật nếu công cụ còn lỗi. Giữ nguyên hồ sơ critic và số lượt đã dùng.
+requires_doctor: null
+doctor_options:
+- label: Dựng lại hình theo lời ở các cảnh trọng điểm
+  detail: Đề xuất giao giám đốc storyboard xác định thay đổi trình bày cho PR3-01–04
+    và bàn giao qua luồng sửa sản phẩm. Sau khi có bản dựng mới, đối soát riêng CL01
+    theo PR3-05.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Trong storyboard/storyboard.yaml, sửa hook S01 (dòng 155–355) để hình
+    vào ngay theo câu mở và nằm trọn khung. Chia bước minh họa cơ chế theo lời ở S04,
+    S10 và S13–S18 (các khối bắt đầu tại dòng 656, 1514 và 1950). Dùng thẻ nguồn hoặc
+    bảng dữ liệu theo ledger đã duyệt ở S23–S24 (dòng 3372–3824). Thay hình cơ lặp
+    ở từng cảnh S25–S50 khi hình hiện tại lệch ý đang đọc. Khoanh các khung gần trống
+    S18/S19/S36 và kiểm lại cỡ nhãn, fit hình. Bàn giao khung trước/sau, timecode
+    và phạm vi cảnh. Phối hợp kiểm CL01 từ S52 tới S53 trên clip thực, ghi riêng khiếm
+    khuyết QA để chuyển kỹ thuật. Nếu thay đổi vượt khóa trình bày của luồng, chuyển
+    điều phối trước khi sửa.
+- label: Xử lý riêng CL01 và mốc chương sai
+  detail: Giao thợ dựng kiểm hook, outro và vùng an toàn CL01 bằng clip thực, đồng
+    thời chỉnh mốc chương 12:00 đang vượt thời lượng video. Bốn lỗi hình bản dài PR3-01–04
+    tiếp tục mở và Trạm 12 tiếp tục dừng.
+  action: delegate
+  delegate_role: editor
+  direction: Xem/nghe renders/clips/CL01.mp4 từ đầu đến cuối. Lấy timecode cùng khung
+    S52 và S53, rà thẻ mở/kết và phụ đề sát đáy, kiểm khoảng lặng cuối clip. Chỉ chỉnh
+    bố cục hoặc đuôi lặng nếu luồng cho phép và giữ nguyên lời đọc. Đối chiếu posts/posts.yaml
+    dòng 21 với thời điểm thực của chương cuối, sửa về mốc xác minh được hoặc bỏ dòng
+    chương sai nếu không xác định được. Giữ PR3-06 đã xử lý. Bàn giao riêng bằng chứng
+    S52/S53 bị lẫn vào timing bản dài để điều phối giao kỹ thuật, cùng kết quả kiểm
+    thủ công PR3-05.

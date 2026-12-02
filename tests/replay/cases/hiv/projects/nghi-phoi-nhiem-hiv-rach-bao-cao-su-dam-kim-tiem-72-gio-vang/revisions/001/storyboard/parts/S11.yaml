@@ -1,0 +1,49 @@
+schema_version: '1.0'
+id: S11
+start_frame: 1255
+duration_frames: 96
+narration: Sâu xuống một lớp là trung bì. Ở đây có mô liên kết và có mạch máu.
+script_line_id: N11
+claim_id: M01
+chapter_id: CH01
+source_marker: '[11]'
+explainer_layer_id: L1
+evidence_highlight: null
+visual: anatomy_animation
+on_screen_text: Trung bì bên dưới có mô liên kết và mạch máu
+visual_takeaway: Bên dưới lớp biểu bì là trung bì chứa mô liên kết và hệ mạch máu nhỏ.
+anatomy:
+  subject: artery_cross_section
+  state: normal
+  severity: 0.0
+  motion: Đưa tiêu điểm xuống lớp sâu hơn để thấy mô liên kết và lòng mạch máu.
+visual_assets: []
+shots:
+- id: S11_SH01
+  kind: story
+  tier: Biểu bì → Trung bì có mạch
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: lop_trung_bi
+    compartment: tang_duoi_bieu_bi
+    change: lam_noi_mo_lien_ket_va_mach
+    outcome: hien_vi_tri_mach_mau_o_trung_bi
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 08ac2426569f416fa91a3b45df34b5eb6bba37a2abd903126fdb257afc07e118
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

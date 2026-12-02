@@ -1,0 +1,87 @@
+schema_version: '1.0'
+id: S52
+start_frame: 8758
+duration_frames: 261
+narration: Loài, cách phơi nhiễm và thuốc trong mô hình có thể khác tình huống của
+  bạn. Mình không thể lấy kết quả đó để tính cho bạn uống ở giờ thứ 24 sẽ có lợi hơn
+  bao nhiêu so với giờ thứ 70.
+script_line_id: N52
+claim_id: E08
+chapter_id: CH03
+source_marker: '[2, 12]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Không đổi mô hình động vật thành lợi ích từng giờ
+visual_assets:
+- path: assets/illustrations/medicine-28day-pack.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S52_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N52
+    phrase: của bạn.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S52_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S52_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N52
+    phrase: ở giờ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S52_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S52_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S52_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 86c335ff33f59d345e5e3758325feffb84e82d09fd7a0db4466fca3bc8e789dc
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

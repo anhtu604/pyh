@@ -1,0 +1,60 @@
+action: repair
+cause: Phiếu repair-844190768063d0eb của revision 002 phát sinh tại bước phân việc.
+  Phương án bác sĩ đã chọn có brief sửa storyboard, nhưng được tạo với ID retry_repair_cycle.
+  Dashboard xử lý phương án này bằng đường thử lại chung, chỉ gỡ chặn và đánh thức
+  xưởng mà không chuyển brief cùng phạm vi cảnh vào revise_product. Runner lấy S05
+  từ kết quả Trạm 12 và giao bước cho editor theo cấu hình. Cả ba nhận xét còn mở
+  đều ở ngoài phạm vi sửa trực tiếp của critic (fixable=false), nên khi thiếu brief
+  đang hiệu lực, S05 không thuộc tập cảnh được phép sửa. Kiểm tra quyền dừng trước
+  khi gọi agent và trả đích storyboard về storyboard_director.
+evidence:
+- topics/logs/xuong.log:1507 và blocked.txt của dự án ghi lỗi lúc 10:19:23 ngày 01/12/2026
+  (UTC+7). Journal incidents.yaml của dự án, dòng 1330–1354, ghi revision 002, đích
+  storyboard/storyboard.yaml tại S05, route_to_owner là storyboard_director và không
+  có lượt agent thực thi.
+- doctor-questions-history.yaml của dự án, mục dq-a1dd956586bf, ghi phương án retry_repair_cycle
+  có direction nêu rõ file và cảnh, được bác sĩ chọn lúc 03:19:16 UTC ngày 01/12/2026.
+  incidents.yaml:1246–1275 ghi lượt giải phóng do bác sĩ cho phiếu product_review.
+  repair_service.py:1947–1953 tạo phương án có direction, dashboard.py:3778–3789 gọi
+  đường retry chung và repair_service.py:1273–1317 không ghi leader-guidance.yaml
+  cho brief đó.
+- reviews/product-review-log.yaml của revision 002, dòng 9494–9543 và 9588–9591, ghi
+  vòng 3 chưa đạt. PR1-01 ở S05@00:48, PR1-03 ở S05@00:47 và PR1-06 ở S05@00:48 đều
+  còn mở, fixable=false và không có edits. Kiểm tra trực tiếp bằng runner._allowed_revise_product_scope
+  và runner._step_writable_checker cho kết quả tập cảnh rỗng và S05 bị từ chối. Hàm
+  produce._ensure_v2_medical_approval_current xác nhận duyệt y khoa revision 002 còn
+  khớp hồ sơ hiện hành.
+files:
+- src/healthvideo/workflows/dashboard.py
+- src/healthvideo/workflows/repair_service.py
+tests:
+- tests/workflows/test_dashboard.py
+- tests/workflows/test_repair_service.py
+- tests/workflows/test_runner.py
+delegate_role: null
+brief: 'Khôi phục việc chuyển brief đã được bác sĩ chọn sang luồng giao việc trình
+  bày có giới hạn cho storyboard_director tại revise_product. Sửa phần tạo và xử lý
+  phương án “Thử dựng lại sau khi kiểm tra và chỉnh phần trình bày”, gồm cả thẻ đã
+  lưu với ID retry_repair_cycle và direction. Dùng luồng giao việc có phạm vi hiện
+  có để ghi guidance cho đúng revision trước khi đánh thức xưởng. Giữ kiểm tra quyền
+  theo cảnh, tính một lần của quyết định bác sĩ và ngân sách review hiện hành. Giữ
+  hành vi thử lại chung của phương án không kèm brief trình bày.
+
+
+  Dùng fixture tái hiện lựa chọn của bác sĩ trên revision đã duyệt y khoa, có ba vấn
+  đề trình bày fixable=false. Xác nhận guidance revise_product mang đúng brief và
+  bước được phép chạy với đích S05. Xác nhận cảnh ngoài brief và sửa lời đọc, claim,
+  nguồn hoặc trường y khoa vẫn bị từ chối.
+
+
+  Phạm vi brief cần được chuyển nguyên vẹn vào nhiệm vụ trình bày của revision 002
+  là storyboard/storyboard.yaml. PR1-01 (S05@00:48), PR1-03 (S05@00:47) và PR1-06
+  (S05@00:48) trỏ đến S05. Khối hình cơ chế tại dòng 642–2308 gồm S05, S06, S07, S08,
+  S09, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20. Khối nhịp hình tại dòng
+  2309–3547 gồm S21, S22, S23, S24, S25, S26, S27, S28, S29. Kỹ sư chỉ sửa tuyến bàn
+  giao và test hiện có. Giữ nguyên storyboard dự án, kịch bản, bằng chứng y khoa,
+  approval, PIN và báo cáo critic trong lượt sửa kỹ thuật.
+
+  '
+requires_doctor: null
+doctor_options: []

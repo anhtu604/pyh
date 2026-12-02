@@ -1,0 +1,1 @@
+Chờ dev lead sửa code: Dựng lại đúng các cảnh các cảnh needs_asset đang báo needs_asset (production_in_progress, library) bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`; không đặt subject mới.

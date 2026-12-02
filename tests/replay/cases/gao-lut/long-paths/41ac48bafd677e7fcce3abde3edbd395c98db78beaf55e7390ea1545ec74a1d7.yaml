@@ -1,0 +1,11 @@
+at: '2026-11-27T08:20:59.299899+00:00'
+by: doctor-chat
+kind: edit_script
+brief: Sửa đúng các issue critic nêu, giữ nguyên claim và nguồn.
+context:
+  source: playbook:PB-002
+  revision: '002'
+  playbook_rule: PB-002
+applied: true
+attempts: 1
+outcome: no_script_change

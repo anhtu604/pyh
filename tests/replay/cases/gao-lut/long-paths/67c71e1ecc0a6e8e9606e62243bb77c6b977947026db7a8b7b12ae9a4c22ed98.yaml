@@ -1,0 +1,32 @@
+scores:
+  giong_nguoi_that: 8
+  nhip_cau: 7
+  khong_lap_y: 7
+  hinh_anh: 7
+  ca_tinh: 7
+  dung_yeu_cau: 8
+summary: Bản sửa từng phần tại N53 (clip_outro của CL01) rút gọn câu nói tự nhiên,
+  đồng bộ chính xác text và delivery, giữ đúng khuyến cáo báo đội điều trị để đánh
+  giá dinh dưỡng sớm khi ăn kém hoặc sụt cân theo C08 và lời cảnh báo không tự nhịn
+  đói theo lời truyền miệng mà không châm biếm người bệnh. Rà soát ngữ cảnh N51–N53
+  và tổng thể ngắn N01–N53 không có issue mở và không phát sinh nguy cơ an toàn y
+  khoa (blocking_safety).
+issues: []
+dropped_issues: []
+resolved_issues: []
+checked:
+- 'Kiểm diff dòng N53 (clip_outro của CL01) và ngữ cảnh liền kề N51–N52: câu rút gọn
+  gãy gọn, tự nhiên khi đọc thành tiếng, khớp hoàn toàn giữa text và delivery ([pause]),
+  giữ mạch nối với câu mở N52 và lời mời xem bản đầy đủ không bán hàng.'
+- 'Đối chiếu nội dung N53 với C08 (cùng giới hạn C05, C11) trong evidence/ledger.yaml
+  và evidence/expert-brief.md: giữ nguyên thông điệp không tự thử nhịn đói theo lời
+  truyền miệng và báo đội điều trị để đánh giá dinh dưỡng sớm khi ăn kém hoặc sụt
+  cân.'
+- 'Xem tổng thể ngắn script/script.yaml (N01–N53), script/outline.yaml và reviews/style-lint.json
+  (0 lỗi chặn): không có nguy cơ an toàn y khoa nghiêm trọng (blocking_safety), bảo
+  toàn giới hạn nguồn Abstract-only (C01, C09), cá thể hóa đạm (C07), ngoại lệ chăm
+  sóc cuối đời (C12) và câu kết chuẩn kênh (N51).'
+decisions: []
+issue_statuses: {}
+overall: 'Đạt duyệt từng phần: dòng N53 rút gọn tự nhiên, đúng C08, đồng bộ delivery;
+  không có lỗi mở hay nguy cơ an toàn y khoa.'

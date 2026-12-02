@@ -1,0 +1,34 @@
+schema_version: '2.0'
+kind: medical
+reviewer: Tu
+reviewed_at: '2026-11-28T08:21:50.996639+07:00'
+reason: 'Ý khác: Anh Tu Vuong Dinh'
+resume_state: draft_ready
+artifact_hashes:
+  evidence/ledger.yaml: 40a47f6624d8a0f7153b0105671cf25f323d0ec2a042e30575d8039c6fd30b84
+  script/script.yaml: c712031b2ebe878590985dcdf44d8dbf130821d130e2948e3ee0e31e1d26c11e
+  storyboard/storyboard.yaml: 19d03ac24e86945916d1f99ac93149f568be76a656b2f7e79f4c89425fb8b937
+  assets/asset-manifest.yaml: fb7f1cc85336e31e2efd24b382d634463d587ac1306824b22dcc5124e69287a9
+  profiles/pronunciation.vi.yaml: 9806ba02bafbfbdd0db59584994378f1975b74662f7a0f412f09bd2d1dbb9021
+  workflow/standards.yaml: fc7e7074955756eca7497c38a1bc4893fd891ece1a5eed3f6c0746f0a34488d3
+  script/clip-plan.yaml: 73baf70e6dd9c9b6f9ec18551e3883b1534da78d3bf4d26186992efd48227d2c
+  asset:assets/r5/servier-kidney-section.png: c6be1fdfddb42c279bd71e5b0e3a2e267c3691c58cf9aa716cd9683b33549200
+  asset:assets/r5/servier-liver-gallbladder.png: 4769ba659b015920ac960fe06c41d66ef9751fe97ad757e861928126e932bfcf
+  asset:assets/brand/pyh-logo.svg: 6c1607e2b9e9ac9493df88e05d4f3e31f4f6b30fddb786810bde98c0ace03b42
+  r5-byte:assets/r5/servier-kidney-section.png: c6be1fdfddb42c279bd71e5b0e3a2e267c3691c58cf9aa716cd9683b33549200
+  r5-byte:assets/r5/servier-liver-gallbladder.png: 4769ba659b015920ac960fe06c41d66ef9751fe97ad757e861928126e932bfcf
+  r5-byte:assets/r5/catalog.yaml: 70f8753b513190be71dafcf62534127292f03434650bcb27d0145c77648293e7
+  r5-byte:assets/r5/used-assets.yaml: 88259f4d6ddb20e20cebd997d13cd731bfdac643008e6ef9a225860f377a5157
+  r5-byte:assets/r5/license-ledger.yaml: f860a7ea1b1894cd123f78e856adde83daebede33e6a0d252c2428ff414023d5
+  r5-byte:evidence/candidates.jsonl: c24629e3a680b48d0500761565bdd059e4a6a79230c1b0d5815154283fa8d8c1
+  r5-byte:evidence/claims.yaml: e6a836a2f145aeef350352f096a0d22a65e9175c753968cfc8ed67a2addbcc9a
+  r5-byte:evidence/criteria.yaml: 1b67bf2b5184621e43558ce92b88669b8087b328fe5ecb3607bb5c2b4e147fde
+  r5-byte:evidence/excluded-sources.yaml: f306b85b98942b7695337e5c1fe3613d282c917f3521216eb7be71e770e4259d
+  r5-byte:evidence/expert-brief.md: 1825d08f45133f04359e85cf6ddb762a6f9fdc2494ea755b5045101f04724c89
+  r5-byte:evidence/included-sources.yaml: dcffdaf5bf138fabcdf1635287393a9fb60a15746121fff3a5f401cd2ff28d0a
+  r5-byte:evidence/ledger.yaml: 8e81b0348a8cb7b9fc09d481bbf1841044af79cfaf9bccacfe3e1a8a91dc8ca8
+  r5-byte:evidence/question.yaml: afa87e8b1dfe874efe1c7e40fc8251020b2f2cef30c8d61e53551867280ff9f9
+  r5-byte:evidence/records.yaml: c9d3f73d50e9adf2b349bf31da5562a5bb8d237b63bad44b56e8d2e5f83bdee7
+  r5-byte:evidence/screening.csv: b428eeaefc5013f56184c0133778363daa76ad740d9332f0cc572722a0381ee3
+  r5-byte:evidence/search-log.yaml: 8b04da4fb34ff33e60ca0cffc3248a3b7e651e1f2b11ce3e93910c68170661a5
+  r5-byte:evidence/selections.yaml: a2d821747dd7da4c2cf0cee6dde29233cd990a207d088a3f56898cbb331c95ed

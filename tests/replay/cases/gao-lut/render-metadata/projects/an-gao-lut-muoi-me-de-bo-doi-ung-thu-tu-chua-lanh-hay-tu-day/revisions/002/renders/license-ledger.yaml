@@ -1,0 +1,36 @@
+schema_version: '2.0'
+entries:
+- path: assets/illustrations/rice-bowl-table.png
+  source: generated:flux2-klein-4b
+  creator: PYH / FLUX.2 klein 4B
+  license: Apache-2.0
+  rights_basis: Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B
+    weights
+  source_license: null
+  revision: '002'
+  sha256: b033fad1422bfe32275cb41f885b3cbfbf2aa38ee8bcf96bb0718b5eb720dce1
+- path: assets/illustrations/balanced-meal-desk.png
+  source: generated:flux2-klein-4b
+  creator: PYH / FLUX.2 klein 4B
+  license: Apache-2.0
+  rights_basis: Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B
+    weights
+  source_license: null
+  revision: '002'
+  sha256: bd4c96c455f113d1046a0ed83275c283495dc0e24c7e0ce56d358bbe25d35378
+- path: audio/music.wav
+  source: generated:ace-step-1.5
+  creator: ACE-Step 1.5
+  license: MIT
+  rights_basis: Generated instrumental using MIT-licensed ACE-Step 1.5 weights
+  source_license: null
+  revision: '002'
+  sha256: 7d70ab8b6b3cddee904e990eac5ecbeb0a150abb47e6965682ea802b8cb7ff4b
+- path: audio/sfx/whoosh-soft.wav
+  source: https://kenney.nl/assets/interface-sounds
+  creator: Kenney
+  license: CC0-1.0
+  rights_basis: Kenney CC0; softened/normalized derivative
+  source_license: null
+  revision: '002'
+  sha256: dc3a57bafc641478a3c625ad2316a1b47d6f3b67dfe9672d7b0535408c477740

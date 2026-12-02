@@ -1,0 +1,69 @@
+sources:
+- source_id: RICE_ESMO21
+  origin: open_access
+  license: cc by-nc-nd
+  sha256: f0ec8ef2080d2ddcfa6cfd76f44fdedf6fa1eee199fcbf808f54a7fbdcdd7549
+  cache_path: E:\Protect Your Health\cache\fulltext\RICE_ESMO21.json
+  sections: 51
+  pages: 0
+- source_id: RICE_ESPEN21
+  origin: open_access
+  license: Copyright ESPEN 2021, all rights reserved; publicly hosted society PDF,
+    reading only; not a figure reuse license. Cache origin denotes public retrieval,
+    not CC licensing.
+  sha256: 01454b384c55c2d6a8027b081ff7bea4498c7ac75058eb0979156b505b2dfa74
+  cache_path: E:\Protect Your Health\cache\fulltext\RICE_ESPEN21.json
+  sections: 16
+  pages: 16
+- source_id: RICE_SR25A
+  origin: open_access
+  license: Open Access This article is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives
+    4.0 International License, which permits any non-commercial use, sharing, distribution
+    and reproduction in any medium or format, as long as you give appropriate credit
+    to the original author(s) and the source, provide a link to the Creative Commons
+    licence, and indicate if you modified the licensed material. You do not have permission
+    under this licence to share adapted material derived from this article or parts
+    of it. The images or other third party material in this article are included in
+    the article’s Creative Commons licence, unless indicated otherwise in a credit
+    line to the material. If material is not included in the article’s Creative Commons
+    licence and your intended use is not permitted by statutory regulation or exceeds
+    the permitted use, you will need to obtain permission directly from the copyright
+    holder. To view a copy of this licence, visit http://creativecommons.org/licenses/by-nc-nd/4.0/.
+  sha256: 69aa4e7964501031493ea34b169dba986d91fe642936798c0eab5b74ec7f0b07
+  cache_path: E:\Protect Your Health\cache\fulltext\RICE_SR25A.json
+  sections: 34
+  pages: 0
+- source_id: RICE_SR25B
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1007/s00520-025-09907-7
+  inbox_filenames:
+  - 40970988.pdf
+  - 10.1007_s00520-025-09907-7.pdf
+  warning: 'TimeoutError: OA retrieval failed'
+- source_id: RICE_GNG23
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: null
+  inbox_filenames:
+  - 31082163.pdf
+- source_id: RICE_CORR22
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1016/j.esmoop.2022.100614
+  inbox_filenames:
+  - 36567081.pdf
+  - 10.1016_j.esmoop.2022.100614.pdf
+  warning: 'TimeoutError: OA retrieval failed'

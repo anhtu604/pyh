@@ -1,0 +1,93 @@
+candidate_index_sha256: "0c654c10eeba462a3bb3142e9a8cbb8f0fb223083a70e7ada55772dc0e252b81"
+inspected_images:
+  - "reviews/visual/asset-00/round-0/candidate-1.png"
+  - "reviews/visual/asset-00/round-0/candidate-2.png"
+  - "reviews/visual/asset-00/round-0/candidate-3.png"
+  - "reviews/visual/asset-01/round-0/candidate-1.png"
+  - "reviews/visual/asset-01/round-0/candidate-2.png"
+  - "reviews/visual/asset-01/round-0/candidate-3.png"
+  - "reviews/visual/contact-sheet-001.jpg"
+  - "reviews/visual/contact-sheet-002.jpg"
+scenes:
+  - scene: S01
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    mascot_pose: caution
+    reason: "Ảnh candidate-2 hiển thị mặt bàn ăn phẳng màu vàng ấm #F4B942 trên nền trắng ngà #F7F4EC, bên trái là bát gốm xanh đậm viền navy #12304A đầy cơm trắng dẻo, bên phải là đĩa nhỏ lòng teal #18A6A6 đặt hình bóng cá chín màu navy và đôi đũa navy xếp song song gọn trên mép đĩa (vượt trội hơn candidate-1 bị lệch màu cá nâu và tách đũa hai ngả, cũng như candidate-3 bị gradient mặt bàn và đũa đè che thân cá). Không có bàn tay, không có chữ AI hay nhãn hiệu. Bối cảnh bát cơm và đĩa cá trên bàn ăn khớp trực tiếp lời mở đầu cảnh báo đặt nắm cơm xuống, dừng ăn, không tự móc họng và đi khám; tư thế mascot caution khớp nhịp can ngăn khẩn trương."
+    layout_issues:
+      - "Trên contact-sheet-001.jpg, ô r1c1 (frame 0, S01_SH01 TakeawayCard) chỉ thấy nền trắng ngà #F7F4EC trống ở đầu chuyển cảnh, chưa hiện chữ hay chủ thể."
+      - "Trên contact-sheet-001.jpg, ô r1c2 (frame 199, S01_SH03 StoryShot) chỉ hiện mascot caution đứng giữa khung trên nền #F7F4EC mà chưa hiển thị ảnh minh họa bàn ăn dining-table-rice.png và on_screen_text do shots[].asset_paths đang để rỗng ([])."
+      - "Ngữ cảnh chung trên contact-sheet-001.jpg (các ô r2c1–r5c1, cảnh cơ chế S05–S20 dùng ScaleChain): khung 16:9 không có phụ đề cháy cứng đúng quy định, nhưng toàn bộ 16 ô cơ chế đang trống nền #F7F4EC, chỉ hiện nhãn viên thuốc teal rất nhỏ ở góc trên trái (organ/physiology/tissue) khó đọc ở 720p và thiếu sơ đồ giải phẫu thực quản – động mạch chủ do shots[].asset_paths rỗng."
+    style_issues:
+      - "style_stroke: Ảnh candidate-2 có bóng đổ elip phẳng nhẹ dưới đáy bát cơm/đĩa cá và mảng chuyển tông cel nhẹ trên thân bát gốm"
+    new_prompt: null
+  - scene: S02
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    mascot_pose: thinking
+    reason: "Chọn đồng nhất candidate-2 cho asset dining-table-rice.png: bát cơm trắng dẻo đặt cạnh đĩa cá màu navy lòng đĩa teal và đôi đũa navy song song trên mặt bàn vàng phẳng, không có bàn tay hay chi tiết thương hiệu, minh họa trực tiếp tình huống đang ăn cá và cơm tại bàn ăn rồi thấy vướng họng trước câu hỏi nắm cơm lấy xương ra hay làm xương cắm sâu hơn; tư thế mascot thinking khớp đúng ý đặt câu hỏi thứ nhất."
+    layout_issues:
+      - "Trên contact-sheet-001.jpg, ô r1c3 (frame 584, S02_SH02 StoryShot) chỉ hiển thị mascot thinking ở giữa khung nền #F7F4EC, chưa hiển thị ảnh minh họa bàn ăn dining-table-rice.png và on_screen_text do shots[].asset_paths đang để rỗng ([])."
+    style_issues:
+      - "style_stroke: Ảnh candidate-2 có bóng đổ elip phẳng nhẹ dưới đáy bát cơm/đĩa cá và mảng chuyển tông cel nhẹ trên thân bát gốm"
+    new_prompt: null
+  - scene: S04
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    mascot_pose: point_up
+    reason: "Chọn đồng nhất candidate-2 cho asset dining-table-rice.png: hình ảnh bát cơm trắng, đĩa cá và đôi đũa đặt ngay ngắn trên bàn ăn phẳng (không có tay, không chữ rác AI, đúng bảng màu off-white/navy/teal/yellow) gắn trực tiếp với câu hỏi xử trí ngay tại bàn ăn và lời dẫn đi theo miếng cơm xuống họng; tư thế mascot point_up khớp ý nhấn mạnh ba bước xử trí sắp nêu."
+    layout_issues:
+      - "Trên contact-sheet-001.jpg, ô r1c5 (frame 1208, S04_SH03 StoryShot) chỉ hiển thị mascot point_up ở giữa khung nền #F7F4EC, chưa hiển thị ảnh minh họa bàn ăn dining-table-rice.png và on_screen_text do shots[].asset_paths đang để rỗng ([])."
+    style_issues:
+      - "style_stroke: Ảnh candidate-2 có bóng đổ elip phẳng nhẹ dưới đáy bát cơm/đĩa cá và mảng chuyển tông cel nhẹ trên thân bát gốm"
+    new_prompt: null
+  - scene: S30
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-2.png
+    mascot_pose: caution
+    reason: "Ảnh candidate-2 hiển thị góc nhìn từ trên xuống mặt bàn tiếp đón phẳng nền #F7F4EC với tờ giấy trắng hoàn toàn trống viền navy #12304A sắc nét ở giữa, cặp kính gọng navy bên trái, bút teal #18A6A6 đặt dọc và mẩu giấy nhớ vàng ấm #F4B942 trống bên phải (tốt hơn hẳn candidate-1 có viền giấy xám mờ kèm mảng loang vàng nhạt dưới giấy nhớ, và candidate-3 có mảnh gọng kính navy gãy rời bên dưới kính). Không có bàn tay, không chữ/số AI, không logo thương hiệu. Bối cảnh bàn tiếp nhận cơ sở y tế khớp lời giải thích mốc 2–6 giờ là mốc tổ chức nội soi cấp cứu tại viện chứ không phải thời gian chờ ở nhà; mascot caution khớp ý cảnh báo."
+    layout_issues:
+      - "Trên contact-sheet-002.jpg, ô r2c1 (frame 10866, S30_SH03 StoryShot) chỉ hiển thị mascot caution ở giữa khung nền #F7F4EC, chưa hiển thị ảnh minh họa bàn tiếp đón clinic-visit-desk.png và on_screen_text do shots[].asset_paths đang để rỗng ([])."
+    style_issues:
+      - "style_stroke: Ảnh candidate-2 có viền bóng rất mảnh sát cạnh dưới giấy nhớ vàng và dải sáng phẳng trên tròng kính/thân bút"
+    new_prompt: null
+  - scene: S35
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    mascot_pose: myth_bust
+    reason: "Chọn đồng nhất candidate-2 cho asset dining-table-rice.png: đôi đũa navy đã gác gọn trên mép đĩa cá cạnh bát cơm trắng đầy trên mặt bàn vàng phẳng (không có bàn tay cầm đũa hay bưng bát), khớp trực tiếp hành động 'Bước một, dừng ăn. Đặt đũa xuống ngay. Đừng cố nuốt nốt nắm cơm'; tư thế mascot myth_bust khớp nhịp bác bỏ thói quen cố ăn thêm món khác để đẩy xương."
+    layout_issues:
+      - "Trên contact-sheet-002.jpg, ô r3c1 (frame 12432, S35_SH03 StoryShot) chỉ hiển thị mascot myth_bust ở giữa khung nền #F7F4EC, chưa hiển thị ảnh minh họa bàn ăn dining-table-rice.png và on_screen_text do shots[].asset_paths đang để rỗng ([])."
+    style_issues:
+      - "style_stroke: Ảnh candidate-2 có bóng đổ elip phẳng nhẹ dưới đáy bát cơm/đĩa cá và mảng chuyển tông cel nhẹ trên thân bát gốm"
+    new_prompt: null
+  - scene: S38
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-2.png
+    mascot_pose: point_up
+    reason: "Chọn đồng nhất candidate-2 cho asset clinic-visit-desk.png: tờ giấy khám trắng trống viền navy cùng kính navy, bút teal và giấy nhớ vàng trống trên bàn khám phẳng (không có bàn tay, không chữ/logo) minh họa bối cảnh trao đổi tại phòng khám khi người bệnh hỏi bác sĩ về vị trí xương và chỉ định nội soi cấp cứu; tư thế mascot point_up khớp ý gợi ý câu hỏi trọng tâm khi đi khám."
+    layout_issues:
+      - "Trên contact-sheet-002.jpg, ô r3c4 (frame 13393, S38_SH02 StoryShot) chỉ hiển thị mascot point_up ở giữa khung nền #F7F4EC, chưa hiển thị ảnh minh họa bàn khám clinic-visit-desk.png và on_screen_text do shots[].asset_paths đang để rỗng ([])."
+    style_issues:
+      - "style_stroke: Ảnh candidate-2 có viền bóng rất mảnh sát cạnh dưới giấy nhớ vàng và dải sáng phẳng trên tròng kính/thân bút"
+    new_prompt: null
+  - scene: S44
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    mascot_pose: thinking
+    reason: "Chọn đồng nhất candidate-2 cho asset dining-table-rice.png: bát cơm trắng, đĩa cá navy trong lòng đĩa teal và đôi đũa navy đặt gọn trên mặt bàn vàng phẳng trực tiếp minh họa câu hỏi mở đầu clip ngắn CL01 ('Hóc xương cá, nuốt nắm cơm to có làm xương trôi không?'); tư thế mascot thinking khớp đúng chuẩn hook đặt câu hỏi."
+    layout_issues:
+      - "Cảnh clip_only CL01 (9:16): chỉ mục candidates.yaml hiện chưa có contact sheet 9:16 nên chưa kiểm được thực tế phụ đề cháy cứng, highlight từ/cụm và vùng an toàn khung dọc; đồng thời trong storyboard shot S44_SH01 (StoryShot) cũng để asset_paths rỗng ([]) nên cần lưu ý nguy cơ không hiện ảnh dining-table-rice.png khi dựng clip."
+    style_issues:
+      - "style_stroke: Ảnh candidate-2 có bóng đổ elip phẳng nhẹ dưới đáy bát cơm/đĩa cá và mảng chuyển tông cel nhẹ trên thân bát gốm"
+    new_prompt: null
+  - scene: S45
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-2.png
+    mascot_pose: thumbs_up
+    reason: "Chọn đồng nhất candidate-2 cho asset clinic-visit-desk.png: bàn tiếp đón cơ sở y tế với giấy trắng trống viền navy, kính navy, bút teal và giấy nhớ vàng trống khớp trực tiếp lời chốt 3 bước an toàn ở kết clip ngắn CL01 ('Dừng ăn, không móc họng, đến cơ sở y tế khám, lấy xương khi cần'); tư thế mascot thumbs_up khớp đúng ý việc nên làm và lời kết."
+    layout_issues:
+      - "Cảnh clip_only CL01 (9:16): chỉ mục candidates.yaml hiện chưa có contact sheet 9:16 nên chưa kiểm được thực tế phụ đề cháy cứng, highlight từ/cụm và vùng an toàn khung dọc; đồng thời trong storyboard các shot S45_SH01/S45_SH02 (StoryShot) cũng để asset_paths rỗng ([]) nên cần lưu ý nguy cơ không hiện ảnh clinic-visit-desk.png khi dựng clip."
+    style_issues:
+      - "style_stroke: Ảnh candidate-2 có viền bóng rất mảnh sát cạnh dưới giấy nhớ vàng và dải sáng phẳng trên tròng kính/thân bút"
+    new_prompt: null

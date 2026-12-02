@@ -1,0 +1,39 @@
+candidate_index_sha256: "d000549926c6c805ced6749dd42b293317cf8796cb15583670a31b17259eed59"
+inspected_images:
+  - reviews/visual/asset-00/round-1/candidate-1.png
+  - reviews/visual/asset-00/round-1/candidate-2.png
+  - reviews/visual/asset-00/round-1/candidate-3.png
+  - reviews/visual/asset-01/round-0/candidate-1.png
+  - reviews/visual/asset-01/round-0/candidate-2.png
+  - reviews/visual/asset-01/round-0/candidate-3.png
+  - reviews/visual/contact-sheet-001.jpg
+  - reviews/visual/contact-sheet-002.jpg
+  - reviews/visual/contact-sheet-003.jpg
+scenes:
+  - scene: S01
+    decision: select
+    selected: reviews/visual/asset-00/round-1/candidate-1.png
+    reason: "Chọn candidate-1: bát cơm gạo lứt trong bát sứ trắng và đĩa nhỏ muối mè trên đế teal, đặt trên bàn có hai nét navy, không có bàn tay, không logo hay nhãn hiệu, không chữ. Nền kem phẳng, nét navy đều, chỉ một mảng teal nhỏ. Hợp với chủ đề ăn gạo lứt muối mè. Nửa trên trống đủ chỗ cho thẻ chữ. Candidate-2 có quầng xanh nhạt như bóng đổ dưới bát và đế; candidate-3 có nền chuyển sắc xanh lục nhạt ở nửa trên và bóng đổ dưới đế, nên không chọn."
+    layout_issues:
+      - "Chủ thể nằm ở nửa dưới, nửa trên trống; giữ vùng trống này cho thẻ chữ và phụ đề, không đặt mascot đè lên bát."
+      - "Màu nâu của cơm gạo lứt và màu be của mè nằm ngoài bảng màu minh họa; đây là màu thực phẩm nên chấp nhận."
+    style_issues: []
+    new_prompt: null
+  - scene: S52
+    decision: select
+    selected: reviews/visual/asset-00/round-1/candidate-1.png
+    reason: "Cảnh dùng chung asset với S01 nên chọn cùng candidate-1 (bát gạo lứt và đĩa muối mè, không tay, không nhãn hiệu, nền phẳng). Phù hợp cảnh chốt về dinh dưỡng đủ đạm chứ không ăn kiêng hà khắc."
+    layout_issues:
+      - "Giữ vùng trống phía trên cho thẻ chữ chốt; không để thẻ chữ đè lên bát hoặc đĩa."
+      - "Ghi nhận từ contact sheet 001: ở vài khung gan có nhãn con \"Vỏ thận\" đặt trên hình gan và mật (asset servier-liver-gallbladder), nhãn chú thích rất nhỏ ở 720p và một số nhãn như \"Viêm chuyển hóa\" bị sát mép chip. Không đổi quyết định cảnh; chuyển storyboard_director/bác sĩ xem lại ở lượt sau, không phải rủi ro an toàn chặn."
+    style_issues: []
+    new_prompt: null
+  - scene: S34
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-3.png
+    reason: "Chọn candidate-3: nhìn từ trên xuống, đĩa tròn bên trái chia các phần ăn hình khối (vàng, teal đậm, một viên cầu teal), bên phải là một tờ giấy trắng trống và một sổ tay trống kèm bút teal, nền off_white phẳng, nét navy đều, không tay, không chữ, không logo. Hợp với ý bữa ăn cân bằng và ghi chép. Candidate-1 có các khối xanh lục, đĩa trong lòng tối chuyển sắc xanh đậm và bóng xám quanh đĩa; candidate-2 có nét vẽ đĩa bị rối, mảng xám trong đĩa, bóng đổ xám nặng dưới sổ và đĩa nên không chọn."
+    layout_issues:
+      - "Có hai vật trống (một tờ rời, một sổ) thay vì một sổ như prompt; vẫn đọc được là vật dụng ghi chép."
+    style_issues:
+      - "style_stroke: viên cầu teal ở đĩa có điểm sáng nhẹ, thêm vệt bóng xám mờ dưới đĩa và quanh sổ; lệch nhẹ khỏi phẳng matte, chấp nhận được"
+    new_prompt: null

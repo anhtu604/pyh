@@ -1,0 +1,71 @@
+schema_version: '1.0'
+id: S01
+start_frame: 0
+duration_frames: 91
+narration: Rách bao rồi. Bạn vẫn thấy khỏe, mình đợi xem có sốt được không?
+script_line_id: N01
+claim_id: null
+chapter_id: CH01
+source_marker: null
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'Rách bao rồi: vẫn khỏe có đợi sốt được không?'
+visual_assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+shots:
+- id: S01_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S01_1
+    change: hien_the_chot_ngan
+    outcome: lam_ro_thong_diep_chinh
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: question
+    text: Còn khỏe, có đợi sốt được không?
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+script_sha256: e7d0bdcdbcb4f927f169457300025e8bfc818ade27f2a533391847c644d7cc05
+status: ok
+mascot_pose: thinking
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: Rách bao rồi
+  transition_in: crash-zoom-punch
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1
