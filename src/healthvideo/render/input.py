@@ -22,6 +22,7 @@ MIN_DURATION_FRAMES = 45 * FRAMES_PER_SECOND
 MAX_DURATION_FRAMES = 180 * FRAMES_PER_SECOND
 MAX_TRAILING_VISUAL_MS = 1500
 MAX_SCENE_DRIFT_MS = 120
+CREDIT_CARD_MISSING_ASSETS = "component.CreditCard.missing_assets"
 
 
 class R5RevisionAsset(BaseModel):
@@ -397,21 +398,31 @@ def validate_render_inputs(
         code = str(raw_issue.get("code") or "zod.custom")
         is_io = completed.returncode == 2 or code.startswith("io.")
         klass: Klass = "code_defect" if is_io else "deterministic_data"
+        message = str(raw_issue.get("message") or code)
+        file = str(raw_issue["file"]) if raw_issue.get("file") else None
+        scene = str(raw_issue["scene_id"]) if raw_issue.get("scene_id") else None
+        shot = str(raw_issue["shot_id"]) if raw_issue.get("shot_id") else None
+        if not is_io and code == CREDIT_CARD_MISSING_ASSETS:
+            code = "needs_asset.credit_card"
+            klass = "content_quality"
+            file = "storyboard/storyboard.yaml"
+            location = " / ".join(filter(None, (scene, shot)))
+            message = f"{code} {location}: {message}"
         incidents.append(
             Incident(
                 revision=revision,
                 station=station,
                 code=code,
                 target=Target(
-                    file=str(raw_issue["file"]) if raw_issue.get("file") else None,
-                    scene=str(raw_issue["scene_id"]) if raw_issue.get("scene_id") else None,
-                    shot=str(raw_issue["shot_id"]) if raw_issue.get("shot_id") else None,
+                    file=file,
+                    scene=scene,
+                    shot=shot,
                     clip=str(raw_issue["clip_id"]) if raw_issue.get("clip_id") else None,
                     field=str(raw_issue["path"]) if raw_issue.get("path") else None,
                 ),
                 input_hash=input_hash,
                 klass=klass,
-                message=str(raw_issue.get("message") or code),
+                message=message,
             )
         )
     return incidents

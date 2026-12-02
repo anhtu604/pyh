@@ -26,11 +26,12 @@ from healthvideo.visuals.flux import (
     illustration_recipe_hash,
     validate_illustration_png,
 )
-from healthvideo.workflows import review_budget
+from healthvideo.workflows import incidents, review_budget
 
 CANDIDATES = 'reviews/visual/candidates.yaml'
 REPORT = 'reviews/visual-review.yaml'
 MAX_REGENERATIONS = 2
+EXHAUSTED_CODE = 'needs_asset.visual_exhausted'
 CONTACT_SHEET_TIMEOUT = 15 * 60  # Decode the full video and sample every scene/beat.
 _FFMPEG_SELECT_BATCH_SIZE = 50
 _WINDOWS_RETRY_ERRORS = frozenset({5, 32})
@@ -136,6 +137,8 @@ def review_pending(project: Path) -> bool:
         return False
     data = read_yaml(root / CANDIDATES)
     if not has_current_contact_sheet(root, data):
+        return False
+    if any(asset.get('needs_asset') for asset in data.get('assets', [])):
         return False
     return not review_complete(root)
 
@@ -258,10 +261,10 @@ def _check_candidates(root: Path, data: dict) -> None:
                 raise ValueError(f"Visual review candidate changed: {candidate['path']}")
 
 
-def _fallback_subject(board: Storyboard, scenes: list[str]) -> str:
+def _fallback_subject(board: Storyboard, scenes: list[str]) -> str | None:
     narrated = ' '.join(scene.narration for scene in board.scenes if scene.id in scenes).casefold()
     if not any(term in (board.title + ' ' + narrated).casefold() for term in ('gout', 'gút', 'urat')):
-        raise ValueError('Visual review exhausted: topic-specific SVG overview is required')
+        return None
     return ('gout_foot_overview' if any(term in narrated for term in
                                      ('bàn chân', 'ngón chân', 'toe', 'foot'))
             else 'joint_fluid_urate_to_inflammation')
@@ -353,9 +356,13 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
             if asset['round'] < MAX_REGENERATIONS:
                 asset.update(round=asset['round'] + 1, prompt=prompts.pop(), candidates=[], selected=None)
             else:
-                asset['fallback'] = _fallback_subject(board, asset['scenes'])
-                asset['fallback_reason'] = ('Normal qualitative overview only; no new disease state, '
-                                            'labels or unsupported foot localization added.')
+                subject = _fallback_subject(board, asset['scenes'])
+                if subject is None:
+                    asset['needs_asset'] = True
+                else:
+                    asset['fallback'] = subject
+                    asset['fallback_reason'] = ('Normal qualitative overview only; no new disease state, '
+                                                'labels or unsupported foot localization added.')
         else:
             raise ValueError('Scenes sharing one asset must agree on select/reject and candidate')
     if decisions != report.get('scenes', []) or report.get('dropped_issues'):
@@ -369,7 +376,7 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
         review_budget.record_evidence(root, 'visual', budget_event,
                                       {'issues': issues, 'scenes': decisions, 'passed': not issues},
                                       result=True)
-        if issues:
+        if issues and not any(asset.get('needs_asset') for asset in data['assets']):
             review_budget.require_available(root, 'visual')
     data.pop('stale_review_count', None)
     data['review_sha256'] = sha256_file(report_path)
@@ -599,6 +606,9 @@ def _reusable_unlocked_asset(
         }
         if same_scenes and prev.get('fallback_reason'):
             entry['fallback_reason'] = prev['fallback_reason']
+        if same_scenes and prev.get('needs_asset'):
+            entry['needs_asset'] = True
+            entry['exhausted_review_count'] = prev.get('exhausted_review_count', 0)
         return entry
     return None
 
@@ -645,17 +655,22 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     spec = FORMAT_SPECS[board.format_profile]
     referenced = {PurePosixPath(ref.path).as_posix() for scene in board.scenes for ref in scene.visual_assets}
     assets = [a for a in manifest.assets if a.kind is AssetKind.ILLUSTRATION and a.path in referenced]
+    path = root / CANDIDATES
+    prior_exists = path.is_file()
+    prior = read_yaml(path) if prior_exists else {}
     if not assets:
+        if any(asset.get('needs_asset') for asset in prior.get('assets', [])):
+            # The last exhausted recipe was replaced. Keep the archived review rounds.
+            (root / REPORT).unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
         return {}
     locked_sources = restore_locked_illustrations(root, board, manifest)
     by_path = {a.path: a for a in assets}
     locked_hashes = {a.sha256 for a in assets if a.sha256 is not None}
     recipes = _illustrated_recipes_hash(board, assets, spec.width, spec.height)
-    path = root / CANDIDATES
-    prior_exists = path.is_file()
-    prior = read_yaml(path) if prior_exists else {}
     prior_assets = list(prior.get('assets', [])) if isinstance(prior, dict) else []
-    if prior.get('recipes_sha256') != recipes:
+    recipes_changed = prior.get('recipes_sha256') != recipes
+    if recipes_changed:
         if (root / REPORT).is_file():
             old = root / REPORT
             (root / 'reviews/visual').mkdir(parents=True, exist_ok=True)
@@ -728,6 +743,7 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     else:
         data = prior
         _check_candidates(root, data)
+    if not recipes_changed and not any(asset.get('needs_asset') for asset in data['assets']):
         report_file = root / REPORT
         if (
             report_file.is_file()
@@ -744,6 +760,24 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
             if mismatches:
                 _archive_stale_selection(root, data, mismatches)
         _consume_report(root, data, board)
+    exhausted = [asset for asset in data['assets'] if asset.get('needs_asset')]
+    if exhausted:
+        for asset in exhausted:
+            asset.setdefault('exhausted_review_count', data['review_count'])
+        if not prior_exists or read_yaml(path) != data:
+            write_yaml_atomic(path, data)
+        scenes = sorted({scene for asset in exhausted for scene in asset['scenes']})
+        raise incidents.IncidentError(incidents.Incident(
+            revision=root.name,
+            station='produce',
+            code=EXHAUSTED_CODE,
+            target=incidents.Target(file='storyboard/storyboard.yaml',
+                                    scene=scenes[0] if len(scenes) == 1 else None),
+            input_hash='',
+            klass='content_quality',
+            message=f'{EXHAUSTED_CODE}: {", ".join(scenes)}',
+            evidence=(CANDIDATES,),
+        ))
     if not prior_exists and all(a.sha256 is not None for a in assets):
         return data
     claimed_paths = {
@@ -786,6 +820,33 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     return data
 
 
+def exhausted_asset_evidence(root: Path) -> list[dict]:
+    index = root / CANDIDATES
+    if not index.is_file():
+        return []
+    evidence = []
+    for asset in read_yaml(index)['assets']:
+        if not asset.get('needs_asset'):
+            continue
+        count = asset['exhausted_review_count']
+        rejections = []
+        for number in range(max(0, count - asset['round'] - 1), count):
+            archive = f'reviews/visual/review-{number:02d}.yaml'
+            if not (root / archive).is_file():
+                continue
+            for row in read_yaml(root / archive)['scenes']:
+                if row['scene'] in asset['scenes'] and row['decision'] == 'reject':
+                    rejections.append({
+                        'report': archive, 'scene': row['scene'], 'reason': row['reason'],
+                        'layout_issues': row['layout_issues'], 'style_issues': row.get('style_issues', []),
+                    })
+        evidence.append({
+            'asset': asset['path'], 'scenes': asset['scenes'], 'last_prompt': asset['prompt'],
+            'rejections': rejections,
+        })
+    return evidence
+
+
 def visual_identity(root: Path) -> dict:
     if (root / CANDIDATES).is_file():
         _check_candidates(root, read_yaml(root / CANDIDATES))
@@ -798,6 +859,8 @@ def apply_visual_fallbacks(root: Path, board: Storyboard) -> Storyboard:
         return board
     fallback = {scene: _fallback_subject(board, a['scenes']) for a in read_yaml(root / CANDIDATES)['assets']
                 if a.get('fallback') for scene in a['scenes']}
+    if None in fallback.values():
+        raise ValueError('Visual fallback requires a supported topic-specific SVG overview')
     return board.model_copy(update={'scenes': tuple(
         scene.model_copy(update={
             'visual': 'anatomy_animation', 'visual_assets': (),

@@ -538,6 +538,8 @@ def test_validate_render_inputs_verified_ok_and_v2_exit_1_2_issue_lists(
         {"file": "CL01.render-input.json", "path": "scenes.2.resolved_shots.1", "scene_id": "S43",
          "shot_id": "SH02", "clip_id": "CL01", "code": "component.CreditCard.missing_assets",
          "message": "missing r5_assets"},
+        {"file": "CL01.render-input.json", "scene_id": "S43", "shot_id": "SH03",
+         "code": "component.CreditCard.missing_asset_metadata", "message": "asset assets/cell.svg: missing metadata"},
     ]
     root1, p1 = _stub_validator_run(
         monkeypatch, tmp_path / "exit1", returncode=1, stdout_text=json.dumps({"ok": False, "issues": issues})
@@ -545,10 +547,11 @@ def test_validate_render_inputs_verified_ok_and_v2_exit_1_2_issue_lists(
     inc1 = validate_render_inputs([p1], revision="002", station="storyboard_design", project_root=root1)
     assert [(i.klass, i.code) for i in inc1] == [
         ("deterministic_data", "zod.too_small"),
-        ("deterministic_data", "component.CreditCard.missing_assets"),
+        ("content_quality", "needs_asset.credit_card"),
+        ("deterministic_data", "component.CreditCard.missing_asset_metadata"),
     ]
     assert inc1[1].target == Target(
-        file="CL01.render-input.json", scene="S43", shot="SH02", clip="CL01", field="scenes.2.resolved_shots.1"
+        file="storyboard/storyboard.yaml", scene="S43", shot="SH02", clip="CL01", field="scenes.2.resolved_shots.1"
     )
 
     exit2 = [

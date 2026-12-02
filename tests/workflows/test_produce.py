@@ -1373,13 +1373,20 @@ def test_remotion_bundle_outside_staging_dir_and_cleaned_on_error(tmp_path, monk
 
 
 def test_real_props_validated_before_remotion(tmp_path: Path, monkeypatch) -> None:
+    from healthvideo.storage.files import write_text_atomic
     from healthvideo.workflows import draft as draft_workflow
+    from healthvideo.workflows import (
+        factory,
+        incidents,
+        production_retry,
+        repair_service,
+    )
     from healthvideo.workflows.incidents import IncidentError
 
     if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
         pytest.skip("video/node_modules missing")
 
-    project = _r5_project(tmp_path, monkeypatch=monkeypatch)
+    project = _r5_project(tmp_path / "projects", monkeypatch=monkeypatch)
     revision = project / "revisions/001"
     board_data = read_yaml(revision / "storyboard/storyboard.yaml")
     board_data["scenes"][0]["shots"][0] = {
@@ -1409,10 +1416,24 @@ def test_real_props_validated_before_remotion(tmp_path: Path, monkeypatch) -> No
             music=False,
         )
     inc = exc_info.value.incident
-    assert inc.klass == "deterministic_data"
-    assert inc.code == "component.CreditCard.missing_assets"
+    assert inc.klass == "content_quality"
+    assert inc.code == "needs_asset.credit_card"
     assert inc.target.scene == "S01"
     assert inc.target.shot == "SH0"
+    for _ in range(3):
+        production_retry.record_failure(tmp_path, project, WorkflowState.MEDICALLY_APPROVED, exc_info.value)
+    assert not incidents.open_tickets(tmp_path)
+    logs = tmp_path / "topics/logs" / project.name
+    write_text_atomic(logs / "blocked.txt", str(exc_info.value))
+    monkeypatch.setattr(repair_service, "_active", lambda *_: False)
+    monkeypatch.setattr(factory, "wake_background", lambda *_: None)
+    assert repair_service.repair_once(
+        tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail("must not call diagnose"),
+    ) == "retry_requested"
+    guidance = read_yaml(logs / "leader-guidance.yaml")
+    assert guidance["scenes"] == ["S01"]
+    assert guidance["step"] == "revise_product"
+    assert "CreditCard" in guidance["brief"]
 
 
 def test_realtime_r5_failure_routes_deterministic_data_with_scene_and_shot(

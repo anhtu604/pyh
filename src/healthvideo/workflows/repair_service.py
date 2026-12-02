@@ -3002,12 +3002,12 @@ def _detect_needs_asset(
     cause: str = '',
     brief: str = '',
 ) -> dict | None:
+    rev = layout.artifact_root
     part_scenes: list[str] = []
     part_missing: list[str] = []
     try:
         from healthvideo.workflows import storyboard_parts
 
-        rev = layout.artifact_root
         if (rev / 'script/script.yaml').is_file() and storyboard_parts.enabled(rev):
             for sid, (st, msg) in sorted(storyboard_parts.part_details(rev).items()):
                 if st == 'needs_asset':
@@ -3018,14 +3018,27 @@ def _detect_needs_asset(
         pass
     combined = '\n'.join(filter(None, (detail, cause, brief, *part_missing)))
     lower = combined.casefold()
+    credit_card = 'needs_asset.credit_card' in lower or 'creditcard requires used asset metadata' in lower
     text_match = (
         'needs_asset' in lower
+        or credit_card
         or 'thiếu asset y khoa có phép' in lower
         or 'thiếu component anatomy' in lower
     )
     if not text_match and not part_scenes:
         return None
-    scenes = sorted(set(part_scenes) | _presentation_scenes(combined))
+    from healthvideo.workflows.visual_review import (
+        EXHAUSTED_CODE,
+        exhausted_asset_evidence,
+    )
+
+    try:
+        visual_evidence = exhausted_asset_evidence(rev) if EXHAUSTED_CODE in lower else []
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
+        visual_evidence = []
+    credit_scenes = set(re.findall(r'needs_asset\.credit_card ([A-Za-z0-9_-]+)(?= /|:)', combined))
+    visual_scenes = {scene for item in visual_evidence for scene in item['scenes']}
+    scenes = sorted(set(part_scenes) | _presentation_scenes(combined) | visual_scenes | credit_scenes)
     missing: list[str] = []
     for token in re.findall(r'\b[a-z][a-z0-9]*(?:_[a-z0-9]+){2,}\b', combined):
         if token not in _NON_ASSET_SNAKE_WORDS and token not in missing:
@@ -3037,6 +3050,11 @@ def _detect_needs_asset(
         clean = ' '.join(item.split()).strip()
         if clean and clean not in missing:
             missing.append(clean)
+    for item in visual_evidence:
+        if item['asset'] not in missing:
+            missing.append(item['asset'])
+    if credit_card:
+        missing.append('metadata ghi công của các asset thực sự được dùng')
     key = canonical_json_hash([
         layout.manifest.active_revision,
         'needs_asset',
@@ -3048,6 +3066,8 @@ def _detect_needs_asset(
         'scenes': scenes,
         'missing': missing,
         'summary': ' '.join((cause or detail).split())[:200],
+        'visual_evidence': visual_evidence,
+        'credit_card': credit_card,
     }
 
 
@@ -3092,6 +3112,22 @@ def _handle_needs_asset(
                 prior_count = 1
     scenes_str = ', '.join(scenes) if scenes else 'các cảnh needs_asset'
     missing_str = ', '.join(missing) if missing else (detected['summary'] or 'asset/component y khoa')
+    visual_evidence = detected['visual_evidence']
+    direction = (
+        f'Dựng lại đúng các cảnh {scenes_str} đang báo needs_asset ({missing_str}) '
+        'bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`; '
+        'không đặt subject mới.'
+    )
+    if detected['credit_card']:
+        direction += (
+            ' Nếu bản dựng này không dùng asset cần ghi công, thay shot CreditCard bằng shot '
+            'phù hợp với nội dung và thời lượng cảnh. Nếu có dùng asset, giữ ghi công và khôi phục '
+            'đầy đủ metadata, nguồn và giấy phép từ hồ sơ asset.'
+        )
+    if visual_evidence:
+        direction += '\nBằng chứng các lượt duyệt hình:\n' + yaml.safe_dump(
+            visual_evidence, allow_unicode=True, sort_keys=False,
+        )
     now = datetime.now(UTC)
 
     if prior_count == 0:
@@ -3102,11 +3138,7 @@ def _handle_needs_asset(
             else ('revise_product' if _can_delegate_revise_product(layout, 'storyboard_director')
                   else _DELEGATION_STEPS.get(('storyboard_director', state), 'storyboard_design'))
         )
-        brief = (
-            f'Dựng lại đúng các cảnh {scenes_str} đang báo needs_asset ({missing_str}) '
-            'bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`; '
-            'không đặt subject mới.'
-        )
+        brief = direction
         guidance_path = logs / 'leader-guidance.yaml'
         write_yaml_atomic(guidance_path, {
             'revision': revision,
@@ -3163,10 +3195,7 @@ def _handle_needs_asset(
                 ),
                 'action': 'delegate',
                 'delegate_role': 'storyboard_director',
-                'direction': (
-                    f'Dựng lại đúng các cảnh {scenes_str} bằng asset/component đã có trong '
-                    'library/medanim/ và video/src/anatomy/library.json, không đặt subject mới.'
-                ),
+                'direction': direction,
             },
             {
                 'id': 'open_asset_ticket',
@@ -3190,7 +3219,19 @@ def _handle_needs_asset(
                 'code': 'needs_asset',
                 'location': f'rev {revision} · {scenes_str}',
                 'summary': f'Thiếu: {missing_str}',
-            }],
+            }, *[
+                {
+                    'code': 'visual_last_prompt',
+                    'location': ', '.join(item['scenes']),
+                    'summary': item['last_prompt'],
+                } for item in visual_evidence
+            ], *[
+                {
+                    'code': 'visual_rejection',
+                    'location': f"{row['scene']} · {row['report']}",
+                    'summary': row['reason'],
+                } for item in visual_evidence for row in item['rejections']
+            ]],
             options=options,
             allow_free_text=True,
             fingerprint=f'escalation:needs_asset:{key}:{doctor_failure.key()[:12]}',

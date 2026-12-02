@@ -9,7 +9,12 @@ from PIL import Image
 
 from healthvideo.domain.asset_manifest import AssetManifest
 from healthvideo.domain.storyboard import Storyboard
-from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
+from healthvideo.storage.files import (
+    read_yaml,
+    sha256_file,
+    write_text_atomic,
+    write_yaml_atomic,
+)
 from tests.test_flux import illustration_record
 
 
@@ -132,6 +137,67 @@ def test_visual_review_reject_regenerates_then_falls_back(tmp_path):
     assert derived.scenes[0].anatomy.subject == 'joint_fluid_urate_to_inflammation'
     assert not derived.scenes[0].visual_assets
     assert board.scenes[0].visual == 'whiteboard'
+
+
+def test_non_gout_exhaustion_preserves_evidence_and_routes_to_fixer(tmp_path, monkeypatch):
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.workflows import (
+        factory,
+        incidents,
+        production_retry,
+        repair_service,
+        visual_review,
+    )
+    from tests.workflows.test_repair_service import _make_v2_project_in_state
+
+    project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.MEDICALLY_APPROVED)
+    rev = project / 'revisions/001'
+    board = _board()
+    board = board.model_copy(update={'title': 'Fish bone', 'scenes': (
+        board.scenes[0].model_copy(update={'narration': 'A fish bone.'}),
+    )})
+    manifest = AssetManifest.model_validate({'assets': [illustration_record()]})
+    for round_number in range(3):
+        visual_review.ensure_candidates(rev, board, manifest, generate=_generate)
+        submit(rev, reject=True)
+        report = read_yaml(rev / visual_review.REPORT)
+        report['scenes'][0].update(
+            reason=f'Rejection round {round_number}', new_prompt=f'Revised prompt {round_number}',
+        )
+        write_yaml_atomic(rev / visual_review.REPORT, report)
+    for _ in range(3):
+        with pytest.raises(incidents.IncidentError) as caught:
+            visual_review.ensure_candidates(
+                rev, board, manifest, generate=lambda *a, **kw: pytest.fail('must not regenerate'),
+            )
+        production_retry.record_failure(tmp_path, project, WorkflowState.MEDICALLY_APPROVED, caught.value)
+    assert not visual_review.review_complete(rev)
+    assert not visual_review.review_pending(project)
+    assert not incidents.open_tickets(tmp_path)
+    logs = tmp_path / 'topics/logs' / project.name
+    monkeypatch.setattr(repair_service, '_active', lambda *_: False)
+    monkeypatch.setattr(factory, 'wake_background', lambda *_: None)
+    for expected in ('retry_requested', 'needs_attention'):
+        write_text_atomic(logs / 'blocked.txt', str(caught.value))
+        assert repair_service.repair_once(
+            tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail('must not call diagnose'),
+        ) == expected
+    guidance = read_yaml(logs / 'leader-guidance.yaml')
+    assert guidance['scenes'] == ['S01']
+    assert guidance['step'] == 'revise_product'
+    question = repair_service.doctor_questions.open_question(tmp_path, project.name)
+    assert [option['id'] for option in question['options']] == [
+        'fixer_replace_existing_asset', 'open_asset_ticket', 'pause_project',
+    ]
+    for output in (guidance['brief'], str(question['context'])):
+        assert 'Revised prompt 1' in output
+        assert all(f'Rejection round {i}' in output for i in range(3))
+    replacement = board.model_copy(update={'scenes': (
+        board.scenes[0].model_copy(update={'visual_assets': ()}),
+    )})
+    visual_review.ensure_candidates(rev, replacement, manifest, generate=_generate)
+    assert visual_review.review_complete(rev)
+    assert (rev / 'reviews/visual/review-02.yaml').is_file()
 
 
 def test_visual_review_binds_inspected_candidate_bytes_and_selection(tmp_path):

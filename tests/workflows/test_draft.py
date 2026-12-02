@@ -412,8 +412,8 @@ def test_precheck_validates_each_clip(tmp_path: Path, monkeypatch) -> None:
     with pytest.raises(IncidentError) as exc_info:
         validate_estimated_layout(tmp_path, script, storyboard, clip_plan=plan, claims=claims)
     inc = exc_info.value.incident
-    assert inc.klass == "deterministic_data"
-    assert inc.code == "component.CreditCard.missing_assets"
+    assert inc.klass == "content_quality"
+    assert inc.code == "needs_asset.credit_card"
     assert inc.target.clip == "CL02"
     assert inc.target.scene == "H02"
     assert inc.target.shot == "SH_H2"
@@ -437,8 +437,8 @@ def test_credit_card_without_assets_blocked_at_precheck(tmp_path: Path, monkeypa
     with pytest.raises(IncidentError) as exc_info:
         validate_estimated_layout(tmp_path, script, b)
     inc = exc_info.value.incident
-    assert inc.klass == "deterministic_data"
-    assert inc.code == "component.CreditCard.missing_assets"
+    assert inc.klass == "content_quality"
+    assert inc.code == "needs_asset.credit_card"
     assert inc.target.scene == "S1"
     assert inc.target.shot == "SH1"
 
