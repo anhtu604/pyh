@@ -2852,7 +2852,7 @@ def _execute_produce(
         claimed = claim_stack.enter_context(incidents.claim_incident(root, entry.slug, prod_inc.key()))
         if not claimed:
             return False, "bước produce đang được tiến trình khác giữ khóa", None
-        decision = incidents._decide(root, entry.slug, prod_inc, role=None, now=now)
+        decision = incidents._decide(root, entry.slug, prod_inc, now=now, production_dispatch=True)
         if decision.action != "run":
             if decision.action == "ticket":
                 _record_outcome(report, entry.slug, "submission_rejected")

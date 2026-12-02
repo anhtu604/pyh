@@ -3607,6 +3607,14 @@ function renderDecisionCardSlot(b){
   const isMedical = gate === 'medical';
   const decisions = Array.isArray(card.decisions) ? card.decisions : [];
   const checkedList = Array.isArray(card.checked) ? card.checked : [];
+  const unverifiedChecks = !isMedical && Array.isArray(card.unverified_checks) ? card.unverified_checks : [];
+  const unverifiedHtml = unverifiedChecks.length ? `
+    <section class="dcard-kp">
+      <h4>Cần bác sĩ xem ở cổng video</h4>
+      <ul class="dcard-kp-list">${unverifiedChecks.map(item => `
+        <li class="dcard-kp-item"><b>${esc(item.at)}</b> · ${esc(item.problem)}<br>${esc(item.fix)}</li>
+      `).join('')}</ul>
+    </section>` : '';
   const keyPoints = isMedical && Array.isArray(card.key_points) ? card.key_points : [];
   const moreCount = Number(card.more || 0);
   const followup = card.followup ? String(card.followup).trim() : '';
@@ -3704,6 +3712,7 @@ function renderDecisionCardSlot(b){
       ${followupHtml}
       ${checksHtml ? `<div class="dcard-checks">${checksHtml}</div>` : ''}
       ${keyPointsHtml}
+      ${unverifiedHtml}
       ${decisions.length && isMedical ? `<h4 class="dcard-sec-title">Điểm khó cần quyết định (${decisions.length})</h4>` : ''}
       ${itemsHtml}
       ${moreHtml}

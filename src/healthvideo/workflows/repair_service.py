@@ -2985,16 +2985,6 @@ def _handle_validation_rejection(
     return 'needs_attention'
 
 
-_NON_ASSET_SNAKE_WORDS = frozenset({
-    'storyboard_design', 'storyboard_director', 'revise_product', 'revise_production',
-    'revise_medical', 'script_review', 'visual_review', 'product_review',
-    'medical_expert', 'repair_engineer', 'shorts_producer', 'voice_director',
-    'feedback_analyst', 'coordinator_senior', 'needs_asset', 'needs_attention',
-    'retry_requested', 'awaiting_dev', 'doctor_decision', 'code_defect',
-    'deterministic_data', 'script_line_id', 'mascot_pose', 'asset_manifest',
-})
-
-
 def _detect_needs_asset(
     layout,
     detail: str,
@@ -3036,16 +3026,24 @@ def _detect_needs_asset(
         visual_evidence = exhausted_asset_evidence(rev) if EXHAUSTED_CODE in lower else []
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
         visual_evidence = []
-    credit_scenes = set(re.findall(r'needs_asset\.credit_card ([A-Za-z0-9_-]+)(?= /|:)', combined))
     visual_scenes = {scene for item in visual_evidence for scene in item['scenes']}
-    scenes = sorted(set(part_scenes) | _presentation_scenes(combined) | visual_scenes | credit_scenes)
-    missing: list[str] = []
-    for token in re.findall(r'\b[a-z][a-z0-9]*(?:_[a-z0-9]+){2,}\b', combined):
-        if token not in _NON_ASSET_SNAKE_WORDS and token not in missing:
-            missing.append(token)
-    for token in re.findall(r'video/src/anatomy/([A-Za-z0-9_]+)(?:\.tsx)?', combined):
-        if token not in missing:
-            missing.append(token)
+    explicit_targets = re.findall(
+        rf'(?im)\b(?:scene|part|cảnh)\s+({_R5_SCENE_ID})\s+needs_asset\b'
+        rf'|\bneeds_asset\.credit_card +({_R5_SCENE_ID})\b',
+        combined,
+    )
+    for group in re.findall(rf'\b{re.escape(EXHAUSTED_CODE)}:\s*({_R5_SCENE_ID}(?:,\s*{_R5_SCENE_ID})*)',
+                            combined):
+        visual_scenes.update(re.findall(_R5_SCENE_ID, group))
+    scenes = sorted(set(part_scenes) | visual_scenes | {a or b for a, b in explicit_targets})
+    missing = list(dict.fromkeys(re.findall(
+        r'\bvideo/src/anatomy/([A-Za-z0-9_]+)\.tsx\b', combined)))
+    for names in re.findall(
+        r'thiếu component anatomy\s*[:(]\s*(\w+(?:\s*,\s*\w+)*)', combined, re.IGNORECASE,
+    ):
+        for token in re.findall(r'\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b', names):
+            if token not in missing:
+                missing.append(token)
     for item in part_missing:
         clean = ' '.join(item.split()).strip()
         if clean and clean not in missing:
@@ -3053,6 +3051,8 @@ def _detect_needs_asset(
     for item in visual_evidence:
         if item['asset'] not in missing:
             missing.append(item['asset'])
+    if not scenes and not missing:
+        return None
     if credit_card:
         missing.append('metadata ghi công của các asset thực sự được dùng')
     key = canonical_json_hash([
@@ -3110,11 +3110,11 @@ def _handle_needs_asset(
                     or (missing and prev_missing and (set(missing) & prev_missing))
                     or (not scenes and not prev_scenes)):
                 prior_count = 1
-    scenes_str = ', '.join(scenes) if scenes else 'các cảnh needs_asset'
+    scenes_str = 'cảnh ' + ', '.join(scenes) if scenes else 'asset/component được nêu'
     missing_str = ', '.join(missing) if missing else (detected['summary'] or 'asset/component y khoa')
     visual_evidence = detected['visual_evidence']
     direction = (
-        f'Dựng lại đúng các cảnh {scenes_str} đang báo needs_asset ({missing_str}) '
+        f'Dựng lại {scenes_str} đang báo needs_asset ({missing_str}) '
         'bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`; '
         'không đặt subject mới.'
     )
@@ -3679,6 +3679,10 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         detail = detail.strip().removeprefix('Chờ dev lead sửa code:').strip()
         record.pop('dev_ticket', None)
     failure = _blocked_incident(root, slug, layout, detail)
+    if re.search(r'\bneeds_new_visual(?: \(|[.]exhausted:)', detail):
+        # A confirmed Station 12 replacement requires new output. Keep this stop
+        # outside the fixer route, which can only select assets already on disk.
+        return 'needs_attention'
     if failure.klass == 'doctor_decision' and failure.code == 'tts_qa':
         return 'needs_attention'
     missing = _missing_dependencies(layout, detail, failure.station)
@@ -3771,7 +3775,11 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 ticket['revision'], ticket['station'], ticket['code'], incidents.Target(**ticket['target']),
                 ticket.get('input_hash', ''), ticket['klass'],
             )
-        if incidents.preview_decision(root, slug, ticket_failure).action != 'run':
+        held_production = production_incident(root, slug, project_dir=project)
+        resumes_production = held_production is not None and held_production.key() == ticket_failure.key()
+        if incidents.preview_decision(
+            root, slug, ticket_failure, production_dispatch=resumes_production,
+        ).action != 'run':
             return 'awaiting_dev'
         recovered = _recover_doctor_answer(root, slug, layout, logs, detail=detail)
         if recovered is None:
@@ -3789,11 +3797,16 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                         **guidance, 'validation_feedback': feedback,
                         'validation_ticket_fixed_at': ticket['fixed_at'],
                     })
-            if incidents.decide(root, slug, ticket_failure).action != 'run':
-                return 'awaiting_dev'
-            _release(root, slug)
+            if resumes_production:
+                # Keep the fingerprint until the runner reserves the ticket release and runs produce.
+                blocked.unlink(missing_ok=True)
+            else:
+                if incidents.decide(root, slug, ticket_failure).action != 'run':
+                    return 'awaiting_dev'
+                _release(root, slug)
         else:
-            incidents.decide(root, slug, ticket_failure)
+            if not resumes_production:
+                incidents.decide(root, slug, ticket_failure)
             record = read_yaml(record_path) if record_path.is_file() else {
                 'revision': layout.manifest.active_revision, 'attempts': record.get('attempts', 0),
             }
@@ -3950,12 +3963,17 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             except (TypeError, ValueError):
                 resumed_plan = None
     if failure.klass in {'code_defect', 'deterministic_data'} and production_incident(root, slug) is not None:
-        decision = incidents.decide(root, slug, failure)
+        ticket_retry = incidents.production_ticket_retry_pending(root, slug, failure.key())
+        decision = (incidents.preview_decision(root, slug, failure, production_dispatch=True)
+                    if ticket_retry else incidents.decide(root, slug, failure))
         if decision.action == 'ticket':
             _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
             return 'awaiting_dev'
         if decision.action == 'run':
-            _release(root, slug)
+            if ticket_retry:
+                blocked.unlink(missing_ok=True)
+            else:
+                _release(root, slug)
             record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
             write_yaml_atomic(record_path, record)
             return 'retry_requested'

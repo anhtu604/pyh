@@ -217,7 +217,7 @@
       "source": "local",
       "sourceType": "local",
       "skillPath": ".agents/skills/pyh-product-critic/SKILL.md",
-      "computedHash": "e4e6c55513f1cf4b00fcd8d5507b7fbdbbea25573139f8b40fd4a14dc068b9b2"
+      "computedHash": "cc193a9f143aca1508b2e9b3c4c0d4eb2e3ae203708a154bba743fbe3c858e0d"
     },
     "pyh-scout": {
       "source": "local",

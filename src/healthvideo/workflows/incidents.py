@@ -292,15 +292,38 @@ def _scope_decision(root: Path, slug: str, incident: Incident, role: str | None,
     return None
 
 
-def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: datetime) -> Decision:
+def _production_ticket_release(entry: dict) -> dict | None:
+    # Older repair workers could consume the release while waking the queue.
+    for item in reversed(entry["releases"]):
+        if item["why"] != "ticket_fixed" or item.get("dispatched_at"):
+            continue
+        used = item.get("used_at")
+        if not used or all(datetime.fromisoformat(attempt["at"]) < datetime.fromisoformat(used)
+                           for attempt in entry["attempts"]):
+            return item
+    return None
+
+
+def production_ticket_retry_pending(root: Path, slug: str, key: str) -> bool:
+    path = _logs(root, slug) / "incidents.yaml"
+    return any(entry["key"] == key and _production_ticket_release(entry)
+               for entry in _read_journal(path)["incidents"])
+
+
+def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: datetime, *,
+            production_dispatch: bool = False) -> Decision:
     attempts = entry["attempts"]
     failures = [attempt for attempt in attempts if attempt["outcome"] == "failed"]
     release = next((item for item in reversed(entry["releases"]) if not item.get("used_at")), None)
+    if production_dispatch and release is None:
+        release = _production_ticket_release(entry)
     if release:
         release["used_at"] = now.isoformat()
         # Several approvals or evidence updates before a run coalesce into one entitlement.
         for item in entry["releases"]:
             item.setdefault("used_at", release["used_at"])
+            if production_dispatch and item["why"] == "ticket_fixed":
+                item.setdefault("dispatched_at", now.isoformat())
         return Decision("run", "Đã ghi nhận lý do mới cho một lượt xử lý.")
     if incident.klass == "transient" and failures:
         if len(failures) > len(_TRANSIENT_BACKOFF):
@@ -333,11 +356,13 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
     return Decision("run", "Đủ điều kiện để xử lý sự cố.")
 
 
-def preview_decision(root: Path, slug: str, incident: Incident, *, now: datetime | None = None) -> Decision:
+def preview_decision(root: Path, slug: str, incident: Incident, *, now: datetime | None = None,
+                     production_dispatch: bool = False) -> Decision:
     """Inspect retry eligibility without spending a release during a dashboard poll."""
     path = _logs(root, slug) / "incidents.yaml"
     entries = {item["key"]: item for item in _read_journal(path)["incidents"]}
-    return _policy(incident, _entry(entries, incident), entries, now or _now())
+    return _policy(incident, _entry(entries, incident), entries, now or _now(),
+                   production_dispatch=production_dispatch)
 
 
 def decide(root: Path, slug: str, incident: Incident, *, role: str | None = None,
@@ -348,7 +373,8 @@ def decide(root: Path, slug: str, incident: Incident, *, role: str | None = None
 
 def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = None,
             writable: Callable[[Target], bool] | None = None,
-            missing_inputs: Sequence[str] = (), now: datetime | None = None) -> Decision:
+            missing_inputs: Sequence[str] = (), now: datetime | None = None,
+            production_dispatch: bool = False) -> Decision:
     now = now or _now()
     with _journal(root, slug) as entries:
         entry = _entry(entries, incident)
@@ -358,7 +384,7 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
                                 missing=tuple(missing_inputs))
         else:
             decision = _scope_decision(root, slug, incident, role, writable) or _policy(
-                incident, entry, entries, now
+                incident, entry, entries, now, production_dispatch=production_dispatch
             )
         attempts_count = len(entry["attempts"])
         releases_count = len(entry["releases"])
@@ -513,6 +539,11 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str) -> None:
         if ticket["status"] == "obsolete":
             raise ValueError("Phiếu kỹ thuật đã lỗi thời (obsolete), không thể đóng bằng commit.")
         if ticket["status"] == "open":
+            opened_on = str(ticket.get("code_version") or "").lower()
+            if ticket["station"] == "produce" and opened_on and (
+                opened_on.startswith(commit) or commit.startswith(opened_on)
+            ):
+                raise ValueError("Cần commit mới để thử lại bước produce.")
             for fix in ticket.get("previous_fixes", ()):
                 previous = str(fix.get("fixed_by") or "").lower()
                 if previous and (previous.startswith(commit) or commit.startswith(previous)):

@@ -1357,9 +1357,9 @@ def _gate_card_with_style(project_dir: Path) -> dict | None:
         return card_data
     rev = project_dir / 'revisions' / card_data['revision']
     style = product_review.style_score(rev)
-    if style is None:
-        return card_data
-    return {**card_data, 'style_score': style}
+    checks = product_review.video_gate_checks(project_dir)
+    return {**card_data, **({'style_score': style} if style else {}),
+            **({'unverified_checks': checks} if checks else {})}
 
 
 def _gate_locations(rev_dir: Path, gate: str | None) -> dict[str, list[dict[str, str]]]:

@@ -18,12 +18,14 @@ missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer
 # Kiểm định sản phẩm xưởng PYH
 
 ## Duyệt lại từng phần (ưu tiên hơn việc đọc toàn bộ bên dưới)
-- Vòng đầu kiểm toàn bộ, mỗi issue có `issue_id` ổn định, `at` thật.
+- Vòng đầu kiểm toàn bộ, mỗi issue có `issue_id` ổn định, `at` thật, `criterion` và `kind`.
   Lỗi sửa được phải có `edits` gồm path tương đối repo, start_line/end_line chính xác.
 - Vòng sau chỉ nhận issue mở + diff nguồn; lấy contact sheet hiện hành, kiểm cảnh
   có issue và ngữ cảnh kề, xem tổng thể ngắn. Không suy diễn hình từ source diff.
 - Giữ điểm tiêu chí không có issue, ID/vị trí/edits lỗi còn mở. Trả `issue_statuses`
   (`resolved`/`still_open`) cho từng ID và `overall` ngắn. Không mở lại lỗi resolved.
+- Rà lại `unverified_checks` của vòng trước. Nếu vẫn chưa kiểm được trên bản mới, ghi lại vào `issues` với
+  `kind: unverified`. Chỉ ghi trạng thái mở/đóng cho lỗi đã quan sát.
 - Chỉ nêu lỗi mới ở phần không đổi khi có nguy cơ y khoa nghiêm trọng,
   ghi `blocking_safety: true` cùng lý do. Không hạ ngưỡng hoặc vượt cổng.
 
@@ -53,7 +55,7 @@ missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer
   vùng an toàn phụ đề 9:16 trên `clip_sheets`, và độ phủ `profiles/pronunciation.vi.yaml`.
   Giữ nguyên ngưỡng đạt ≥7 và không vượt cổng duyệt video.
   KHÔNG đánh rớt `am_thanh_phu_de` xuống dưới 7 chỉ vì LLM không thể nghe trực tiếp âm thanh;
-  ghi rõ các điểm phát âm/nghe chưa thể kiểm chứng vào `checked` và đưa thuật ngữ/từ viết tắt rủi ro vào `decisions` để bác sĩ nghe tại cổng duyệt video.
+  ghi các đoạn phát âm chưa nghe được dưới dạng `kind: unverified` để bác sĩ nghe tại cổng duyệt video.
   Contact sheet và `keyframes_720p` chỉ xác nhận hình; không bao giờ nhận đã nghe giọng/nhạc hoặc suy ra phát âm đúng từ ảnh/tỷ lệ ASR.
 - `mo_ket`: hook và payoff khớp lời hứa; kết nhận diện rõ, CTA theo intent chính.
   TOFU khám phá, MOFU cân hiểu/lựa chọn, BOFU thực hành/khám khi cần/theo dõi;
@@ -71,11 +73,17 @@ missing_data_to: editor chỉ sửa component/dải dòng; medical_expert/writer
 - Chỉ ghi `revisions/<rev>/reviews/product-review.yaml`, không sửa/render.
 - Giữ đủ bảy key `scores` trên (gồm `dung_phong_cach_pyh`), `summary`, `issues`, `checked`, `decisions`;
   điểm 1–10, dưới 7 phải có issue với `at`, `criterion`, `problem`, `fix`, `fixable`.
+- Chỉ chấm điểm dựa trên bằng chứng đã kiểm được. Phân loại mỗi issue theo ba trường hợp.
+  Quy tắc này cập nhật phần báo cáo trong `product_review.md`: ghi chỗ chưa xem/nghe trong `issues` với
+  `kind: unverified`. Dùng `checked` cho điều đã kiểm và `decisions` cho câu hỏi cần bác sĩ quyết định.
+  - `kind: defect` khi có lỗi quan sát được. Ví dụ nhãn ở S07 bị cắt trong khung đơn 720p.
+  - `kind: unverified` khi chưa quan sát hoặc chưa nghe đủ. Ví dụ chưa nghe đoạn ASR lệch ở 00:42. Ghi `problem` là điều chưa kiểm, `fix` là cách bác sĩ xem hoặc nghe lại tại `at`, và `fixable: false`. Không kèm `edits`, `blocking_safety` hay lựa chọn sửa trong `decisions`. Không hạ điểm vì điều chưa kiểm được.
+  - `kind: needs_new_visual` khi thấy cảnh cần hình mới. Ví dụ S02 lặp nguyên khung bát cơm vừa dùng ở hook. Ghi ID cảnh tại `at` và mô tả bố cục/hành động mới cụ thể trong `fix`. Đặt `fixable: false` và bỏ `edits`. FLUX chỉ dùng cho hình trang trí theo recipe hiện hành. Hình y khoa cần xử lý qua đường duyệt y khoa.
 - `fixable: true` chỉ nếu sửa trọn bằng component R5 hoặc posts đúng path/dải dòng `edits` và trong quyền HARD_RULES hiện hành. Component dùng chung ngoài project cần sửa thì false, trả coordinator lập brief kỹ thuật riêng; không suy quyền sửa từ fixable. Cần đổi script/storyboard/manifest/clip-plan/voice-prep/shot plan/shorts-plan/nguồn/profiles khóa thì false và trả coordinator; không coi mọi lỗi hình/âm thanh đều sửa được. `blocking_safety` dành cho nguy cơ an toàn có bằng chứng.
 - `decisions` đúng loại và schema prompt: một `keep: true`, tối đa một
   `recommended: true`, mọi phương án bám ledger; lỗi thường ở `issues`.
 - `checked` chỉ ghi phép kiểm đã thực hiện; trong `summary` tách rõ quan sát từ contact sheet,
-  `keyframes_720p`, `clip_sheets`, dữ liệu QA (`video-qa.json`/`pronunciation-qa.json`) và phần chưa nghe/xem. Kiểm đủ 6 khung đơn 720p (`keyframes_720p`), `clip_sheets` (nếu có) và xem MP4 diễn hành tại chuyển tầng/câu chốt và mẫu 5s lấy đều khi có công cụ; nghe đoạn thuật ngữ/ASR lệch khi có công cụ âm thanh. Thiếu công cụ nghe trực tiếp thì ghi rõ phần chưa nghe vào `checked` và đưa thuật ngữ rủi ro vào `decisions` cho bác sĩ tại cổng duyệt video (không tự đánh rớt `am_thanh_phu_de` <7 chỉ vì thiếu công cụ nghe, và không kết luận đã nghe âm thanh từ tỷ lệ ASR hay ảnh).
+  `keyframes_720p`, `clip_sheets`, dữ liệu QA (`video-qa.json`/`pronunciation-qa.json`) và phần chưa nghe/xem. Kiểm đủ 6 khung đơn 720p (`keyframes_720p`), `clip_sheets` (nếu có) và xem MP4 diễn hành tại chuyển tầng/câu chốt và mẫu 5s lấy đều khi có công cụ. Nghe đoạn thuật ngữ/ASR lệch khi có công cụ âm thanh. Ghi từng đoạn cần nghe trực tiếp mà chưa kiểm được vào `issues` với `kind: unverified`.
 
 ## Xong khi / Thiếu dữ liệu hoặc lỗi
 - Báo cáo đủ bảy tiêu chí với vị trí và hướng sửa cụ thể, không tự duyệt cổng.

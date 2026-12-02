@@ -418,7 +418,8 @@ def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[st
             current_hash = _target_hash(project_dir, incident)
             changed = incident.klass != "code_defect" and current_hash != record["observed_hash"]
             current = replace(incident, input_hash=current_hash) if changed else incident
-            decision = incidents.preview_decision(root, project_dir.name, current, now=_now())
+            decision = incidents.preview_decision(root, project_dir.name, current, now=_now(),
+                                                  production_dispatch=True)
             allowed = decision.action == "run"
             return {"allowed": allowed, "kind": record["kind"],
                     "attempts": 0 if allowed and changed else record["attempts"],

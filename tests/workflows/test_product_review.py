@@ -94,6 +94,150 @@ def test_product_utf8_review_and_question_are_preserved(tmp_path):
     assert saved['checked'] == [text]
 
 
+@pytest.mark.parametrize('audio_score', [6, 8])
+def test_unverified_checks_go_to_doctor_without_blocking(tmp_path, audio_score):
+    from healthvideo.workflows import dashboard, review_budget
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    rev = project / REV
+    write_yaml_atomic(rev / 'workflow/standards.yaml',
+                      {'quality_standard': {'profile': 'r5_v1'}})
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    manifest = ProjectManifestV2.model_validate(read_yaml(project / 'project.yaml'))
+    manifest = transition_v2(manifest, WorkflowState.PRODUCTION_IN_PROGRESS, TransitionContext(
+        active_revision='001', current_input_hash='2' * 64,
+        validated_artifacts=frozenset({'reviews/medical-approval.yaml'})))
+    manifest = manifest.model_copy(update={'artifact_hashes': {
+        **manifest.artifact_hashes, 'production': '2' * 64}})
+    write_yaml_atomic(project / 'project.yaml', manifest.model_dump(mode='json'))
+    issue = {'at': '00:42', 'criterion': 'am_thanh_phu_de', 'kind': 'unverified',
+             'issue_id': 'PR1-01', 'problem': 'Chưa nghe đoạn ASR lệch.',
+             'fix': 'Mở MP4 và nghe từ giây 42.', 'fixable': False}
+    scores = {**dict.fromkeys(pr.CRITERIA, 8), 'am_thanh_phu_de': audio_score}
+    for version in (1, 2):
+        _render(project, version)
+        saved = _review(project, 8, issues=[issue], scores=scores)
+        assert saved['passed'] is True
+        assert saved['scores']['am_thanh_phu_de'] == audio_score
+        assert saved['issues'] == []
+        assert saved['issue_statuses'] == {}
+        assert saved['unverified_checks'] == [issue]
+    assert review_budget.review_budget_status(rev, 'product')['repeated_issues'] == []
+    assert 'ASR' not in pr.revision_notes(project)
+    assert pr.next_product_action(project) == 'submit_video'
+    submit_video(project)
+    assert dashboard._gate_card_with_style(project)['unverified_checks'] == [issue]
+
+
+def test_unverified_check_rejects_edits(tmp_path):
+    project = _project(tmp_path)
+    issue = {'at': '00:42', 'criterion': 'am_thanh_phu_de', 'kind': 'unverified',
+             'problem': 'Chưa nghe đoạn ASR lệch.', 'fix': 'Nghe lại.', 'fixable': False,
+             'edits': [{'path': 'posts/posts.yaml', 'start_line': 1, 'end_line': 1}]}
+    with pytest.raises(ValueError, match='unverified.*edits'):
+        _review(project, 8, issues=[issue])
+
+
+def test_unverified_check_does_not_excuse_confirmed_defect_on_same_criterion(tmp_path):
+    project = _project(tmp_path)
+    unchecked = {'at': 'S02', 'criterion': 'hinh_ro', 'kind': 'unverified',
+                 'problem': 'Chưa xem được ở 720p.', 'fix': 'Mở bản 720p.', 'fixable': False}
+    defect = {'at': 'S03', 'criterion': 'hinh_ro', 'problem': 'Nhãn bị cắt.',
+              'fix': 'Thu nhỏ nhãn.', 'fixable': True}
+    scores = {**dict.fromkeys(pr.CRITERIA, 8), 'hinh_ro': 6}
+    assert not _review(project, 8, scores=scores, issues=[unchecked, defect])['passed']
+    assert pr.next_product_action(project) == 'revise_product'
+    assert 'Thu nhỏ nhãn' in pr.revision_notes(project)
+    assert '720p' not in pr.incremental_context(project, writer=True)
+
+
+def test_new_round_can_classify_legacy_open_issue_as_unverified(tmp_path):
+    project = _project(tmp_path)
+    issue = {'at': '00:42', 'criterion': 'am_thanh_phu_de', 'issue_id': 'PR1-06',
+             'problem': 'Chưa nghe được đoạn ASR lệch.', 'fix': 'Nghe lại đoạn này.',
+             'fixable': True}
+    scores = {**dict.fromkeys(pr.CRITERIA, 8), 'am_thanh_phu_de': 6}
+    _review(project, 8, scores=scores, issues=[issue])
+    log_path = project / REV / pr.LOG
+    log = read_yaml(log_path)
+    log['rounds'][0]['issues'][0].pop('kind')
+    write_yaml_atomic(log_path, log)
+    _render(project, 2)
+    new = _review(project, 8, scores=scores, issues=[{**issue, 'kind': 'unverified', 'fixable': False}])
+    old = read_yaml(log_path)['rounds'][0]
+    assert 'kind' not in old['issues'][0]
+    assert old['issue_statuses'][issue['issue_id']] == 'still_open'
+    assert new['passed'] and new['issue_statuses'][issue['issue_id']] == 'resolved'
+    assert pr._stuck_context_and_options(new)[0] == []
+
+
+def test_legacy_product_issue_defaults_to_defect():
+    issue = pr.ProductIssue(at='S02', criterion='hinh_ro', problem='Nhãn bị cắt.',
+                            fix='Thu nhỏ nhãn.', fixable=True)
+    assert issue.kind == 'defect'
+
+
+def test_new_visual_without_an_approved_flux_recipe_stops_before_editor(tmp_path):
+    project = _approved_r5_project(tmp_path)
+    _render(project, 1)
+    issue = {'at': 'S02', 'criterion': 'nhip_dung', 'kind': 'needs_new_visual',
+             'problem': 'Giữ nguyên hình quá lâu.', 'fix': 'Tạo hình mới cho S02.',
+             'fixable': False}
+    assert _review(project, 8, issues=[issue])['passed'] is False
+    with pytest.raises(ValueError, match='needs_new_visual.*S02'):
+        pr.next_product_action(project)
+    assert not pr.storyboard_repair_issues(project / REV)
+
+
+def test_new_visual_regenerates_the_approved_decorative_recipe(tmp_path):
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.workflows import visual_review
+    from healthvideo.workflows.produce import _ensure_v2_medical_approval_current
+    from tests.test_flux import illustration_record
+    from tests.workflows.test_visual_review import _generate, submit
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    rev = project / REV
+    board_path = rev / 'storyboard/storyboard.yaml'
+    manifest_path = rev / 'assets/asset-manifest.yaml'
+    board_data = read_yaml(board_path)
+    record = illustration_record()
+    board_data['scenes'][0]['visual_assets'] = [{'path': record['path'], 'role': 'whiteboard'}]
+    write_yaml_atomic(board_path, board_data)
+    assets = read_yaml(manifest_path)
+    assets['assets'].append(record)
+    write_yaml_atomic(manifest_path, assets)
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    approvals = _ensure_v2_medical_approval_current(rev)
+    board = Storyboard.model_validate(board_data)
+    asset_manifest = load_asset_manifest(manifest_path)
+    visual_review.ensure_candidates(rev, board, asset_manifest, generate=_generate)
+    submit(rev)
+    first = visual_review.ensure_candidates(rev, board, asset_manifest, generate=_generate)['assets'][0]
+
+    _render(project, 1)
+    issue = {'at': 'S01@00:02', 'criterion': 'nhip_dung', 'kind': 'needs_new_visual',
+             'problem': 'Hình trang trí lặp ở phần mở.', 'fix': 'Show the bench from a different angle.',
+             'fixable': False}
+    _review(project, 8, issues=[issue])
+    assert pr.next_product_action(project) == 'produce'
+    assert pr.next_product_action(project) == 'produce'
+    reopened = read_yaml(rev / visual_review.CANDIDATES)['assets'][0]
+    assert reopened['scenes'] == ['S01']
+    assert reopened['round'] == first['round'] + 1
+    assert not reopened['candidates']
+    assert issue['fix'] in reopened['prompt']
+    next_asset = visual_review.ensure_candidates(rev, board, asset_manifest, generate=_generate)['assets'][0]
+    assert {c['path'] for c in first['candidates']}.isdisjoint(c['path'] for c in next_asset['candidates'])
+    assert not visual_review.review_complete(rev)
+    submit(rev)
+    assert visual_review.review_pending(project)
+    visual_review.ensure_candidates(rev, board, asset_manifest, generate=_generate)
+    assert visual_review.review_complete(rev)
+    assert _ensure_v2_medical_approval_current(rev) == approvals
+
+
 def test_failed_fixable_review_asks_for_fix_then_new_render_is_reviewed(tmp_path):
     project = _project(tmp_path)
     assert pr.pending(project)

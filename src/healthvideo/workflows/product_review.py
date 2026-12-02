@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from healthvideo.domain.asset_manifest import (
     AssetManifest,
@@ -164,12 +164,21 @@ class ProductIssue(BaseModel):
 
     at: str = Field(min_length=1)  # scene id, mm:ss, or 'posts'
     criterion: str
+    kind: Literal['defect', 'unverified', 'needs_new_visual'] = 'defect'
     problem: str = Field(min_length=1)
     fix: str = Field(min_length=1)
     fixable: bool  # the production agent may fix it without reopening the medical gate
     issue_id: str = ''
     blocking_safety: bool = False
     edits: list[scoped_review.EditScope] = Field(default_factory=list)
+
+    @model_validator(mode='after')
+    def _validate_kind(self) -> 'ProductIssue':
+        if self.kind == 'unverified' and (self.edits or self.blocking_safety):
+            raise ValueError('unverified không được kèm edits hoặc blocking_safety')
+        if self.kind == 'needs_new_visual' and self.edits:
+            raise ValueError('needs_new_visual không được kèm edits')
+        return self
 
 
 class ProductReviewReport(BaseModel):
@@ -215,7 +224,8 @@ def storyboard_repair_issues(root: Path) -> list[dict]:
         return []
     return [
         item for item in issues
-        if not item.get('fixable') and not item.get('edits')
+        if item.get('kind', 'defect') == 'defect'
+        and not item.get('fixable') and not item.get('edits')
         and item.get('criterion') in _VIDEO_VISUAL_CRITERIA
     ]
 
@@ -258,6 +268,7 @@ def rubric_version(root: Path) -> str:
         'pass_score': PASS_SCORE,
         'max_decisions': MAX_DECISIONS,
         'style_a': style_a_active(root),
+        'issue_kinds': 1,
     })
     return f'product:{digest[:16]}'
 
@@ -342,7 +353,8 @@ def reusable_review(project: Path, *, rereview_reason: str | None = None) -> dic
         report = ProductReviewReport.model_validate({
             key: latest[key] for key in ProductReviewReport.model_fields if key in latest
         })
-        _validated(report, allow_legacy=not style_required, style_required=style_required)
+        _validated(report, allow_legacy=not style_required, style_required=style_required,
+                   unverified_criteria=_recorded_unverified_criteria(latest))
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return None
     return dict(latest)
@@ -706,7 +718,7 @@ def _stuck_fingerprint(latest_round: Mapping[str, Any], context: Sequence[Mappin
 
 def _stuck_context_and_options(latest_round: Mapping[str, Any]) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     statuses = latest_round.get('issue_statuses') or {}
-    issues = list(latest_round.get('issues') or [])
+    issues = [item for item in latest_round.get('issues', []) if item.get('kind') != 'unverified']
     open_issues = [
         item for item in issues
         if not statuses or statuses.get(item.get('issue_id', '')) == 'still_open'
@@ -858,6 +870,12 @@ def next_product_action(
         return 'product_review'
     if not latest['passed'] and review_budget.enabled(rev):
         review_budget.require_available(rev, 'product')
+    new_visuals = [item for item in latest['issues'] if item.get('kind') == 'needs_new_visual']
+    if new_visuals and not any(item.get('blocking_safety') for item in latest['issues']):
+        from healthvideo.workflows.visual_review import reopen_product_visuals
+
+        reopen_product_visuals(project, latest, new_visuals, write=create_question)
+        return 'produce'
     if scoped_review.stuck(rounds) and not rounds[-1]['passed']:
         latest_round = rounds[-1]
         context, options = _stuck_context_and_options(latest_round)
@@ -952,7 +970,12 @@ def require_passed_review(project: Path, *, root: Path | None = None) -> None:
         key: latest[key] for key in ProductReviewReport.model_fields if key in latest
     })
     style_required = style_a_active(rev_root)
-    _validated(report, allow_legacy=not style_required, style_required=style_required)
+    unchecked = _recorded_unverified_criteria(latest)
+    _validated(report, allow_legacy=not style_required, style_required=style_required,
+               unverified_criteria=unchecked)
+    unchecked_only = unchecked - {issue.criterion for issue in report.issues}
+    if any(issue.kind == 'needs_new_visual' for issue in report.issues):
+        raise ValueError('Trạm 12 còn needs_new_visual; chưa được nộp bác sĩ duyệt video.')
     from healthvideo.workflows.external_revision import is_external, validate_render
 
     if is_external(rev_root):
@@ -968,10 +991,15 @@ def require_passed_review(project: Path, *, root: Path | None = None) -> None:
         return
     blocking = criteria_for_revision(rev_root)
     if (latest.get('passed') is not True
-            or any(report.scores[key] < PASS_SCORE for key in blocking)
+            or any(report.scores[key] < PASS_SCORE for key in blocking if key not in unchecked_only)
             or len(report.decisions) > MAX_DECISIONS
             or any(i.blocking_safety for i in report.issues)):
         raise ValueError('Trạm 12 chưa đạt; chưa được nộp bác sĩ duyệt video.')
+
+
+def _recorded_unverified_criteria(round_: Mapping[str, Any]) -> frozenset[str]:
+    return frozenset(item['criterion'] for item in round_.get('unverified_checks', [])
+                     if item.get('kind') == 'unverified')
 
 
 def _validated(
@@ -979,6 +1007,7 @@ def _validated(
     *,
     allow_legacy: bool = False,
     style_required: bool | None = None,
+    unverified_criteria: frozenset[str] = frozenset(),
 ) -> None:
     if style_required is None:
         style_required = not allow_legacy
@@ -1001,7 +1030,7 @@ def _validated(
     for issue in report.issues:
         if issue.criterion not in CRITERIA:
             raise ValueError(f'Tiêu chí không tồn tại: {issue.criterion}')
-    covered = {issue.criterion for issue in report.issues}
+    covered = {issue.criterion for issue in report.issues} | unverified_criteria
     checked_keys = CRITERIA if style_required else LEGACY_CRITERIA
     missing = [key for key in checked_keys
                if report.scores.get(key, PASS_SCORE) < PASS_SCORE and key not in covered]
@@ -1149,11 +1178,40 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
         raise ValueError(f'Báo cáo duyệt sản phẩm sai YAML: {exc}') from exc
     log = _log(root)
     previous = log['rounds'][-1] if len(log['rounds']) > log['submitted'] else None
-    report = ProductReviewReport.model_validate(scoped_review.reconcile(
-        previous if previous and not previous['passed'] and previous.get('snapshot') is not None else None,
-        report.model_dump(mode='json'), 'at'))
+    raw = report.model_dump(mode='json')
+    unverified = [scoped_review.identify(item, 'at') for item in raw['issues']
+                  if item['kind'] == 'unverified']
+    raw['issues'] = [item for item in raw['issues'] if item['kind'] != 'unverified']
+    ids = [scoped_review.identify(item, 'at')['issue_id'] for item in raw['issues']] + [
+        item['issue_id'] for item in unverified]
+    if len(set(ids)) != len(ids):
+        raise ValueError('Duplicate issue_id')
+    prior = previous if previous and not previous['passed'] and previous.get('snapshot') is not None else None
+    if prior:
+        unchecked_ids = {item['issue_id'] for item in unverified}
+        visual_ids = {scoped_review.identify(item, 'at')['issue_id'] for item in raw['issues']
+                      if item['kind'] == 'needs_new_visual'}
+        old_issues = [scoped_review.identify(item, 'at') for item in prior['issues']]
+        if any(item.get('blocking_safety') and item['issue_id'] in unchecked_ids for item in old_issues):
+            raise ValueError('Không thể chuyển blocking_safety sang unverified')
+        # On a new report, the critic can send a previously scoped issue to visual generation.
+        # Keep the historical round and its original edit scope in the log.
+        prior = {**prior, 'issues': [
+            {**item, 'edits': []} if item['issue_id'] in visual_ids and not item.get('blocking_safety') else item
+            for item in old_issues
+        ]}
+    unchecked_criteria = frozenset(item['criterion'] for item in unverified)
+    unknown = unchecked_criteria - CRITERIA.keys()
+    if unknown:
+        raise ValueError('Tiêu chí không tồn tại: ' + ', '.join(sorted(unknown)))
+    report = ProductReviewReport.model_validate(scoped_review.reconcile(prior, raw, 'at'))
+    # An unchecked criterion must not inherit a stale score that its own report did not assign.
+    for key in unchecked_criteria & raw['scores'].keys():
+        report.scores[key] = raw['scores'][key]
     style_required = style_a_active(root)
-    _validated(report, allow_legacy=not style_required, style_required=style_required)
+    _validated(report, allow_legacy=not style_required, style_required=style_required,
+               unverified_criteria=unchecked_criteria - {item['criterion'] for item in raw['issues']})
+    unchecked_only = unchecked_criteria - {item.criterion for item in report.issues}
     blocking = criteria_for_revision(root)
     edit_paths = {scope.path for item in report.issues for scope in item.edits}
     entry = {
@@ -1161,10 +1219,15 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
         'render_sha256': reviewed_hash,
         'bundle_sha256': review_bundle_hash(project),
         'rubric_version': rubric_version(root),
-        'passed': (all(score >= PASS_SCORE for key, score in report.scores.items() if key in blocking)
+        'passed': (all(score >= PASS_SCORE for key, score in report.scores.items()
+                       if key in blocking and key not in unchecked_only)
                    and len(report.decisions) <= MAX_DECISIONS
-                   and not any(i.blocking_safety for i in report.issues)),
+                   and not any(i.blocking_safety or i.kind == 'needs_new_visual' for i in report.issues)),
         **report.model_dump(mode='json'),
+        'unverified_checks': [
+            {key: value for key, value in item.items() if key not in {'edits', 'blocking_safety'}}
+            for item in unverified
+        ],
         'snapshot': snapshot(project, extra_paths=edit_paths),
     }
     if budget_event:
@@ -1238,18 +1301,19 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
         return ''
     latest = rounds[-1]
     if writer:
+        editor_issues = [item for item in latest['issues'] if item.get('kind', 'defect') == 'defect']
         current = snapshot(project)
         fragments: dict[str, str] = {}
-        for item in latest['issues']:
+        for item in editor_issues:
             for scope in item.get('edits', []):
                 path = scope['path']
                 fragments[f"{path}:{scope['start_line']}-{scope['end_line']}"] = ''.join(
                     current.get(path, '').splitlines(keepends=True)[scope['start_line']-1:scope['end_line']])
         parts = [
-            'Open issues:\n' + yaml.safe_dump(latest['issues'], allow_unicode=True),
+            'Open issues:\n' + yaml.safe_dump(editor_issues, allow_unicode=True),
             '\nEditable fragments:\n' + yaml.safe_dump(fragments, allow_unicode=True),
         ]
-        allowed_scenes = sorted(_allowed_scene_ids(latest['issues']))
+        allowed_scenes = sorted(_allowed_scene_ids(editor_issues))
         sb_path = root / 'storyboard/storyboard.yaml'
         if allowed_scenes and sb_path.is_file():
             sb_data = read_yaml(sb_path)
@@ -1268,8 +1332,13 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
         return ''.join(parts)
     return (scoped_review.packet(latest['issues'], latest['snapshot'], snapshot(project))
             + _motion_evidence(root)
+            + '\nPhân loại theo skill pyh-product-critic. Ghi criterion và kind cho mỗi issue. '
+            'Chỉ chấm điều đã kiểm. Với unverified, ghi at, problem và fix là cách bác sĩ xem/nghe; '
+            'bỏ edits và issue_statuses cho các mục đó. Ghi lại mục vòng trước nếu vẫn chưa kiểm được. '
+            'Với needs_new_visual, ghi ID cảnh và mô tả bố cục mới trong fix, bỏ edits.\n'
             + '\nĐiểm và điểm khó đã ghi (chỉ đọc):\n' + yaml.safe_dump(
-                {'scores': latest['scores'], 'decisions': latest.get('decisions', [])}, allow_unicode=True))
+                {'scores': latest['scores'], 'decisions': latest.get('decisions', []),
+                 'unverified_checks': latest.get('unverified_checks', [])}, allow_unicode=True))
 
 
 def _motion_evidence(root: Path) -> str:
@@ -1728,7 +1797,8 @@ def check_repair(project: Path, before: dict[str, bytes]) -> None:
     else:
         all_rounds = _log(root)['rounds']
         latest = all_rounds[-1] if all_rounds else {'issues': []}
-    fixable_issues = [item for item in latest.get('issues', []) if item.get('fixable')]
+    fixable_issues = [item for item in latest.get('issues', [])
+                      if item.get('kind', 'defect') == 'defect' and item.get('fixable')]
     if guidance_brief:
         fixable_issues.append({
             'at': guidance_brief,
@@ -1906,7 +1976,8 @@ def revision_notes(project: Path) -> str:
     style_required = style_a_active(root)
     active_issues = [
         item for item in latest['issues']
-        if item['fixable'] and (style_required or item['criterion'] != STYLE_CRITERION)
+        if item.get('kind', 'defect') == 'defect' and item['fixable']
+        and (style_required or item['criterion'] != STYLE_CRITERION)
     ]
     rows = [f"- {item['at']} ({CRITERIA[item['criterion']]}): {item['problem']} "
             f"Hướng sửa: {item['fix']}"
@@ -1954,6 +2025,13 @@ def style_score(root: Path) -> dict | None:
         'passed': value >= PASS_SCORE,
         'round': latest.get('round'),
     }
+
+
+def video_gate_checks(project: Path) -> list[dict]:
+    """Return checks from the review of the cut currently at the video gate."""
+    rounds = _log(_root(project))['rounds']
+    checks = rounds[-1].get('unverified_checks', []) if rounds else []
+    return checks if checks and rounds[-1].get('render_sha256') == render_hash(project) else []
 
 
 def review_view(root: Path) -> dict | None:

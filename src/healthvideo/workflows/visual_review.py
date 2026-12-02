@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -141,6 +142,76 @@ def review_pending(project: Path) -> bool:
     if any(asset.get('needs_asset') for asset in data.get('assets', [])):
         return False
     return not review_complete(root)
+
+
+def reopen_product_visuals(project: Path, product_round: dict, issues: list[dict], *, write: bool) -> None:
+    """Reopen existing decorative recipes using the normal candidate regeneration state."""
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.workflows.produce import _ensure_v2_medical_approval_current
+
+    root = resolve_project_layout(project).artifact_root
+    locations = ', '.join(item['at'] for item in issues)
+    stop = f'needs_new_visual ({locations})'
+    try:
+        _ensure_v2_medical_approval_current(root)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f'{stop}: cần duyệt y khoa còn hiệu lực.') from exc
+    index_path = root / CANDIDATES
+    if not index_path.is_file():
+        raise ValueError(f'{stop}: không có recipe FLUX đã duyệt cho cảnh cần hình mới.')
+    data = read_yaml(index_path)
+    request = canonical_json_hash([product_round['round'], product_round['render_sha256'], issues])
+    if data.get('product_visual_request') == request:
+        return
+    if not review_complete(root):
+        raise ValueError(f'{stop}: lượt duyệt hình hiện hành chưa hoàn tất.')
+    records = load_asset_manifest(root / 'assets/asset-manifest.yaml').assets
+    board = Storyboard.model_validate(read_yaml(root / 'storyboard/storyboard.yaml'),
+                                     context={'allow_legacy_render_parity': True})
+    spec = FORMAT_SPECS[board.format_profile]
+    references = {ref.path for scene in board.scenes for ref in scene.visual_assets}
+    illustrations = [a for a in records if a.kind is AssetKind.ILLUSTRATION and a.path in references]
+    if data.get('recipes_sha256') != _illustrated_recipes_hash(board, illustrations, spec.width, spec.height):
+        raise ValueError(f'{stop}: chỉ mục hình lệch recipe đã duyệt.')
+    unlocked = {a.path: a for a in illustrations if a.sha256 is None and a.storyboard_role != 'brand'}
+    scene_ids = [scene.id for scene in board.scenes]
+    requested: dict[str, list[str]] = {}
+    for issue in issues:
+        match = re.fullmatch(r'(S\d+|HOOK|OUTRO)(?:\s*[-–—]\s*(S\d+|HOOK|OUTRO))?(?:@\S+)?',
+                             issue['at'].strip())
+        if match is None or any(s not in scene_ids for s in match.groups() if s):
+            raise ValueError(f'{stop}: cần ID cảnh cụ thể trong storyboard.')
+        start, end = match.groups()
+        targets = scene_ids[scene_ids.index(start):scene_ids.index(end or start) + 1]
+        if not targets:
+            raise ValueError(f'{stop}: dải cảnh bị đảo ngược.')
+        for scene in targets:
+            choices = [a for a in data['assets'] if scene in a['scenes'] and a['path'] in unlocked]
+            if len(choices) != 1:
+                raise ValueError(f'{stop}: cảnh {scene} thiếu một recipe FLUX trang trí có thể mở lại.')
+            directions = requested.setdefault(choices[0]['path'], [])
+            if issue['fix'] not in directions:
+                directions.append(issue['fix'])
+    for asset in data['assets']:
+        if asset['path'] not in requested:
+            continue
+        if (asset.get('locked') or not asset.get('selected')
+                or asset['round'] >= MAX_REGENERATIONS or len(asset['scenes']) != 1):
+            raise ValueError(f"{stop}: asset {asset['path']} bị khóa, dùng chung giữa các cảnh hoặc hết lượt tạo.")
+        prompt = (
+            f"{unlocked[asset['path']].prompt}\n"
+            'Replacement composition for the same decorative subject. No anatomy, labels, or new medical meaning.\n'
+            + '\n'.join(requested[asset['path']])
+        )
+        asset.update(round=asset['round'] + 1, prompt=prompt, candidates=[], selected=None,
+                     product_visual_request=request)
+    if review_budget.enabled(root):
+        review_budget.require_available(root, 'visual')
+    if write:
+        data.pop('contact_sheet', None)
+        data.pop('contact_sheets', None)
+        data['product_visual_request'] = request
+        write_yaml_atomic(index_path, data)
 
 
 def _report_selection_mismatches(data: dict, report: dict) -> list[str]:
@@ -356,7 +427,7 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
             if asset['round'] < MAX_REGENERATIONS:
                 asset.update(round=asset['round'] + 1, prompt=prompts.pop(), candidates=[], selected=None)
             else:
-                subject = _fallback_subject(board, asset['scenes'])
+                subject = None if asset.get('product_visual_request') else _fallback_subject(board, asset['scenes'])
                 if subject is None:
                     asset['needs_asset'] = True
                 else:
@@ -767,15 +838,17 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
         if not prior_exists or read_yaml(path) != data:
             write_yaml_atomic(path, data)
         scenes = sorted({scene for asset in exhausted for scene in asset['scenes']})
+        code = ('needs_new_visual.exhausted' if any(asset.get('product_visual_request') for asset in exhausted)
+                else EXHAUSTED_CODE)
         raise incidents.IncidentError(incidents.Incident(
             revision=root.name,
             station='produce',
-            code=EXHAUSTED_CODE,
+            code=code,
             target=incidents.Target(file='storyboard/storyboard.yaml',
                                     scene=scenes[0] if len(scenes) == 1 else None),
             input_hash='',
             klass='content_quality',
-            message=f'{EXHAUSTED_CODE}: {", ".join(scenes)}',
+            message=f'{code}: {", ".join(scenes)}',
             evidence=(CANDIDATES,),
         ))
     if not prior_exists and all(a.sha256 is not None for a in assets):

@@ -1380,6 +1380,42 @@ def test_execute_produce_resume_and_code_defect_paths_preserve_incident_key(tmp_
     assert produce_calls == 2
 
 
+@pytest.mark.parametrize('legacy_release', [False, True])
+def test_closed_ticket_dispatches_same_production_hold_once(tmp_path, legacy_release):
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.workflows import incidents, production_retry, runner
+    from tests.helpers import create_v2_project_fixture
+
+    state = WorkflowState.MEDICALLY_APPROVED
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    error = ValueError('Visual review exhausted: topic-specific SVG overview is required')
+    production_retry.record_failure(tmp_path, project, state, error)
+    held = production_retry.production_incident(tmp_path, project.name)
+    ticket = incidents.open_ticket(tmp_path, project.name, held, cause=str(error))
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is False
+    incidents.close_ticket(tmp_path, ticket.stem, commit='760d42e')
+    if legacy_release:
+        assert incidents.decide(tmp_path, project.name, held).action == 'run'
+
+    calls = []
+
+    def fail_again(project_dir):
+        calls.append(project_dir)
+        raise error
+
+    deps = runner.RunDeps(create_project=lambda *_: project, read_state=lambda _: state,
+                          reject_note=lambda _: None, changed_code_paths=lambda _: [],
+                          python_steps={'produce': fail_again})
+    entry = QueueEntry(slug=project.name, title='Fixture', question='Q?', added='2026-12-02')
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is True
+    assert runner._execute_produce(tmp_path, deps, entry, project, runner.RunReport())[2] is error
+    status = production_retry.retry_status(tmp_path, project, state)
+    assert status['attempts'] == 2
+    assert status['allowed'] is False
+    assert runner._execute_produce(tmp_path, deps, entry, project, runner.RunReport())[2] is None
+    assert calls == [project]
+
+
 def _setup_station12_revise_project(tmp_path: Path):
     """Create a medically approved production project held at Station 12 with a fixable S02 round."""
     import json

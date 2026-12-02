@@ -1383,7 +1383,24 @@ def test_production_ticket_can_be_closed_before_repair_worker_sees_it(tmp_path, 
     monkeypatch.setattr(repair, '_release', release)
     assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
     assert repair.repair_once(tmp_path, project.name) == 'waiting_retry'
-    assert released == [project.name]
+    assert released == []
+    assert production_retry.production_incident(tmp_path, project.name) is not None
+    assert production_retry.retry_status(tmp_path, project, state)['allowed']
+
+
+def test_over_step_diagnosis_only_mentions_exhausted_assets(tmp_path):
+    from healthvideo.storage.project_layout import resolve_project_layout
+
+    project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
+    cause = (
+        'Phiếu repair-4dc93c627a23cb06, revision 001: lỗi kỹ thuật là vòng lặp produce '
+        'không tiến triển. Ba asset đã hết lượt duyệt hình và còn needs_asset; vì vậy review_pending '
+        'trả false. Đồng thời _produce_v2_inner thấy contact sheet, MP4 cũ và báo cáo hình '
+        'đã tiêu thụ nên trả đường dẫn MP4 như một lượt thành công trước khi đối soát storyboard/recipe '
+        'và xử lý needs_asset. Runner ghi submitted, giữ production_in_progress rồi lại '
+        'chọn produce cho cùng đầu vào.'
+    )
+    assert repair._detect_needs_asset(resolve_project_layout(project), 'vượt số bước', cause=cause) is None
 
 
 @pytest.mark.parametrize('role', [None, 'storyboard_director', 'editor'])
