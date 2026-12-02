@@ -10,5 +10,12 @@
     "topics/logs/diagnosis-needs-asset/blocked.txt": 1796219003920890900
   },
   "stored_as": {},
-  "stubs": {}
+  "stubs": {},
+  "digests": {
+    "projects/diagnosis-needs-asset/project.yaml": "437f823d5c596dbb6da873ccbc66ffe79973cb30cc1febbf35fecd3f2d758127",
+    "topics/queue.yaml": "85cb3e1b65567dcfc2157042f4470927f8eab23fdf77e6254643ab12a4dc4244",
+    "projects/diagnosis-needs-asset/revisions/001/evidence/ledger.yaml": "11b7f5bb4e62bd21a55adbb8a384f4d0a27f39c4ac683f5cdc56865770a06a32",
+    "projects/diagnosis-needs-asset/revisions/001/script/script.yaml": "e804dafd5a6d9c074a9c86d12af41519f4dda0b3caa07ae08290d65d21d85e3e",
+    "topics/logs/diagnosis-needs-asset/blocked.txt": "07736f40d60ff268131b3ace0cd73bbda815a12fa7ae824757f4e0943daa706c"
+  }
 }

@@ -27,14 +27,14 @@ def test_snapshot_filters_and_preserves_inputs(tmp_path):
     files = {
         source / "projects/demo/project.yaml": b"active_revision: '001'\n",
         revision / "script/script.yaml": b"lines: []\n",
-        revision / "storyboard/storyboard.yaml": b"quality_profile: r5_v1\n",
+        revision / "storyboard/storyboard.yaml": b"quality_profile: r5_v1\r\ntitle: Demo\r\n",
         revision / "evidence/source-cache/book.txt": b"full text",
         revision / "evidence/paper.txt": b"full text",
         revision / "audio/line.wav": b"audio",
         source / "src/healthvideo/audio/synth.py": b"# module\r\n",
         revision / "assets/picture.png": b"image",
         source / "topics/logs/demo/agent.log": b"verbose output",
-        source / "topics/logs/demo/blocked.txt": b"blocked",
+        source / "topics/logs/demo/blocked.txt": b"line1\r\nline2\n",
         source / "topics/queue.yaml": b"version: 1\nentries: [{slug: demo}, {slug: other}]\n",
         source / ".env": b"key=secret",
     }
@@ -51,7 +51,7 @@ def test_snapshot_filters_and_preserves_inputs(tmp_path):
     module.capture(source, "demo", case, commit="test")
     assert (case / "projects/demo/revisions/001/script/script.yaml").read_bytes() == b"lines: []\n"
     assert yaml.safe_load((case / "topics/queue.yaml").read_bytes())["entries"] == [{"slug": "demo"}]
-    assert (case / "topics/logs/demo/blocked.txt").read_bytes() == b"blocked"
+    assert (case / "topics/logs/demo/blocked.txt.xz").is_file()
     metadata = loads((case / "replay.json").read_bytes())
     assert metadata["code_version"] == "test"
     assert datetime.fromisoformat(metadata["captured_at"]).tzinfo == UTC
@@ -60,8 +60,30 @@ def test_snapshot_filters_and_preserves_inputs(tmp_path):
     assert metadata["code_digests"]["src/healthvideo/audio/synth.py"] == [
         sha256(b"# module\r\n").hexdigest(), sha256(b"# module\n").hexdigest(),
     ]
+    digests = metadata["digests"]
+    assert digests["projects/demo/revisions/001/script/script.yaml"] == sha256(b"lines: []\n").hexdigest()
+    assert digests["projects/demo/revisions/001/storyboard/storyboard.yaml"] == (
+        sha256(b"quality_profile: r5_v1\r\ntitle: Demo\r\n").hexdigest()
+    )
+    assert digests["topics/logs/demo/blocked.txt"] == sha256(b"line1\r\nline2\n").hexdigest()
     stubs = metadata["stubs"]
     assert stubs["projects/demo/revisions/001/evidence/paper.txt"] == sha256(b"full text").hexdigest()
     assert stubs["projects/demo/revisions/001/assets/picture.png"] == sha256(b"image").hexdigest()
     assert not any(path.name in {".env", "paper.txt", "book.txt", "line.wav", "picture.png",
                                  "agent.log"} for path in case.rglob("*"))
+
+    # Simulate Git core.autocrlf rewriting uncompressed text files in both directions.
+    script_case = case / "projects/demo/revisions/001/script/script.yaml"
+    board_case = case / "projects/demo/revisions/001/storyboard/storyboard.yaml"
+    script_case.write_bytes(b"lines: []\r\n")
+    board_case.write_bytes(b"quality_profile: r5_v1\ntitle: Demo\n")
+
+    from tests.replay import test_replay
+
+    restored = tmp_path / "restored"
+    test_replay._restore(case, restored)
+    assert (restored / "projects/demo/revisions/001/script/script.yaml").read_bytes() == b"lines: []\n"
+    assert (restored / "projects/demo/revisions/001/storyboard/storyboard.yaml").read_bytes() == (
+        b"quality_profile: r5_v1\r\ntitle: Demo\r\n"
+    )
+    assert (restored / "topics/logs/demo/blocked.txt").read_bytes() == b"line1\r\nline2\n"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt_module
 import json
 import lzma
 import os
@@ -14,17 +15,30 @@ from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 import yaml
 
+from healthvideo import agents, company
+from healthvideo import env as hv_env
 from healthvideo.agents import AgentResult
 from healthvideo.company import load_company
+from healthvideo.domain import (
+    brand as brand_domain,
+)
+from healthvideo.domain import (
+    script as script_domain,
+)
+from healthvideo.domain import (
+    storyboard as storyboard_domain,
+)
 from healthvideo.domain.project_v2 import WorkflowState
+from healthvideo.render import remotion, timing
 from healthvideo.storage import files
 from healthvideo.storage.queue import load_queue
-from healthvideo.tts import pronunciation
+from healthvideo.tts import pronunciation, vibi
+from healthvideo.visuals import anatomy_library
 from healthvideo.workflows import (
     app_update,
     auto_publish,
@@ -32,11 +46,13 @@ from healthvideo.workflows import (
     factory,
     factory_deps,
     incidents,
+    product_review,
     production_retry,
     repair_service,
     review_budget,
     runner,
     standards,
+    visual_assets,
 )
 from healthvideo.workflows import (
     produce as production,
@@ -55,22 +71,63 @@ BASELINE = {
 }
 
 
+_AMBIENT_ENV_PREFIXES = (
+    "PYH_",
+    "HEALTHVIDEO_",
+    "AUTOTOK_",
+    "OMNIROUTE_",
+    "VIBI_",
+    "ELEVENLABS_",
+    "TELEGRAM_",
+    "YOUTUBE_",
+    "NCBI_",
+    "ELSEVIER_",
+    "OPENAI_",
+    "ANTHROPIC_",
+    "GEMINI_",
+    "GOOGLE_",
+    "CODEX_",
+    "CLAUDE_",
+)
+
+
 class ReplayStall(AssertionError):
     """Only observed stalls may be covered by the strict baseline marks."""
 
 
-def _windows_path(path: Path) -> Path:
-    if os.name == "nt" and len(str(path)) >= 240:
-        return Path("\\\\?\\" + str(path))
+def _clean_path(path: Path) -> Path:
+    raw = str(path)
+    if os.name == "nt" and raw.startswith("\\\\?\\"):
+        return Path(raw[4:])
     return path
+
+
+def _windows_path(path: Path) -> Path:
+    clean = _clean_path(path)
+    if os.name == "nt" and len(str(clean)) >= 240:
+        return Path("\\\\?\\" + str(clean))
+    return clean
+
+
+def _exact_member_bytes(case: Path, key: str, raw: bytes, expected: str | None) -> bytes:
+    if expected is None or sha256(raw).hexdigest() == expected:
+        return raw
+    lf = raw.replace(b"\r\n", b"\n")
+    if sha256(lf).hexdigest() == expected:
+        return lf
+    crlf = lf.replace(b"\n", b"\r\n")
+    if sha256(crlf).hexdigest() == expected:
+        return crlf
+    raise ValueError(f"{case.name}: digest mismatch for {key}")
 
 
 def _restore(case: Path, root: Path) -> tuple[dict, dict[Path, tuple[str, int]]]:
     metadata = json.loads((case / "replay.json").read_bytes())
+    digests = metadata.get("digests", {})
     # Older render manifests compare local renderer source. Storyboard
     # preflight also resolves the versioned MedAnim catalog's asset files.
     for source in ("video/src", "library/medanim"):
-        shutil.copytree(REPO / source, root / source)
+        shutil.copytree(REPO / source, _windows_path(root / source))
     stubs = {}
     for key, mtime in metadata["mtimes_ns"].items():
         target = _windows_path(root / key)
@@ -79,14 +136,17 @@ def _restore(case: Path, root: Path) -> tuple[dict, dict[Path, tuple[str, int]]]
             target.write_bytes(b"")
             digest = metadata["stubs"][key]
             os.utime(target, ns=(mtime, mtime))
-            stubs[root / key] = (digest, target.stat().st_mtime_ns)
+            canonical = _clean_path(target.resolve())
+            stubs[canonical] = (digest, target.stat().st_mtime_ns)
         else:
             source = case / metadata["stored_as"].get(key, key)
             packed = source.with_suffix(source.suffix + ".xz")
             if packed.is_file():
-                target.write_bytes(lzma.decompress(packed.read_bytes()))
+                raw = lzma.decompress(packed.read_bytes())
             else:
-                shutil.copyfile(source, target)
+                raw = source.read_bytes()
+            raw = _exact_member_bytes(case, key, raw, digests.get(key))
+            target.write_bytes(raw)
             os.utime(target, ns=(mtime, mtime))
     return metadata, stubs
 
@@ -100,12 +160,13 @@ def _offline(monkeypatch, root: Path, stubs: dict[Path, tuple[str, int]]) -> lis
         raise RuntimeError(safety_errors[-1])
 
     def sha_with_stubs(path: Path) -> str:
-        stub = stubs.get(path)
+        win_path = _windows_path(path)
+        stub = stubs.get(_clean_path(win_path.resolve()))
         if stub is not None:
-            stat = _windows_path(path).stat()
+            stat = win_path.stat()
             if stat.st_size == 0 and stat.st_mtime_ns == stub[1]:
                 return stub[0]
-        return sha256_file(path)
+        return sha256_file(win_path)
 
     # Most workflow modules import the helper directly. Keep their normal checks
     # and substitute the measured hash only for the exact untouched replay stub.
@@ -123,7 +184,91 @@ def _offline(monkeypatch, root: Path, stubs: dict[Path, tuple[str, int]]) -> lis
     return safety_errors
 
 
-def _capture_context(case: Path, metadata: dict) -> tuple[datetime, str]:
+def _hermetic_environment(monkeypatch, root: Path, metadata: dict) -> None:
+    """Seal ambient HOME, env vars, caches, quota and checkout-anchored paths."""
+    home = _clean_path(_windows_path(root.parent / f".replay-home-{root.name}").resolve())
+    shutil.rmtree(_windows_path(home), ignore_errors=True)
+    for subdir in ("AppData/Roaming", "AppData/Local", ".config", ".local/share", ".cache", ".codex"):
+        _windows_path(home / subdir).mkdir(parents=True, exist_ok=True)
+    for key in list(os.environ):
+        upper = key.upper()
+        if upper.startswith(_AMBIENT_ENV_PREFIXES) or upper in {"TZ", "HOMEDRIVE", "HOMEPATH"}:
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("APPDATA", str(home / "AppData/Roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData/Local"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / ".local/share"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(home / ".cache"))
+    monkeypatch.setenv("CODEX_HOME", str(home / ".codex"))
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: home))
+    monkeypatch.setattr(hv_env, "load_dotenv", lambda _path: {})
+
+    monkeypatch.setattr(production_retry, "_CODE_HASH_CACHE", {})
+    monkeypatch.setattr(production_retry, "_STATIC_CODE_FILES_CACHE", {})
+    monkeypatch.setattr(agents, "REPO_ROOT", root)
+    monkeypatch.setattr(agents.QuotaBook.__init__, "__defaults__", (root / agents.QUOTA_FILE,))
+    monkeypatch.setattr(company, "REPO_ROOT", root)
+    if (root / "profiles/company.yaml").is_file():
+        monkeypatch.setattr(company, "COMPANY_PATH", root / "profiles/company.yaml")
+    monkeypatch.setattr(brand_domain, "REPO_ROOT", root)
+    monkeypatch.setattr(factory_deps, "REPO_ROOT", root)
+    monkeypatch.setattr(product_review, "_REPO_ROOT", root)
+
+    voice_profile = root / "profiles/voice.yaml"
+    if voice_profile.is_file():
+        for module in (script_domain, timing, vibi, factory_deps):
+            monkeypatch.setattr(module, "VOICE_PROFILE_PATH", voice_profile)
+    pron_profile = root / "profiles/pronunciation.vi.yaml"
+    if pron_profile.is_file():
+        monkeypatch.setattr(pronunciation, "PRONUNCIATION_PROFILE_PATH", pron_profile)
+    brand_profile = root / "profiles/brand.vi.yaml"
+    if brand_profile.is_file():
+        for module in (visual_assets, production):
+            monkeypatch.setattr(module, "BRAND_PROFILE_PATH", brand_profile)
+    author_profile = root / "profiles/author-voice.vi.yaml"
+    if author_profile.is_file():
+        monkeypatch.setattr(production, "AUTHOR_PROFILE_PATH", author_profile)
+
+    orig_load_library = anatomy_library.load_library
+    orig_cue_actions = anatomy_library.cue_actions
+    monkeypatch.setattr(
+        storyboard_domain,
+        "load_library",
+        lambda repo: orig_load_library(root if _clean_path(Path(repo).resolve()) == REPO else repo),
+    )
+    monkeypatch.setattr(
+        anatomy_library,
+        "cue_actions",
+        lambda repo, subject: orig_cue_actions(
+            root if _clean_path(Path(repo).resolve()) == REPO else repo, subject,
+        ),
+    )
+
+    video_hashes = {
+        key.removeprefix("video/src/"): raw
+        for key, (raw, _) in metadata.get("code_digests", {}).items()
+        if key.startswith("video/src/")
+    }
+    if video_hashes:
+        for anim_id, assets_dir, asset in remotion._iter_medanim_assets(root):
+            rel_asset = asset.relative_to(assets_dir).as_posix()
+            video_hashes[f"medanim/{anim_id}/{rel_asset}"] = files.sha256_file(_windows_path(asset))
+        pinned_source_sha = files.canonical_json_hash(video_hashes)
+        monkeypatch.setattr(
+            remotion,
+            "renderer_identity",
+            lambda s=pinned_source_sha: {
+                "name": "remotion",
+                "package_version": "4.0.522",
+                "source_sha256": s,
+                "fonts_sha256": "",
+            },
+        )
+
+
+def _capture_context(case: Path, metadata: dict) -> tuple[dt_module.datetime, str]:
     stamp = metadata.get("captured_at")
     version = metadata.get("code_version")
     if not (stamp and version):
@@ -136,25 +281,35 @@ def _capture_context(case: Path, metadata: dict) -> tuple[datetime, str]:
                 stamp = stamp or line[1]
                 version = version or line[2]
     if stamp:
-        captured_at = datetime.fromisoformat(stamp)
+        captured_at = dt_module.datetime.fromisoformat(stamp)
         if captured_at.tzinfo is None:
             raise ValueError(f"{case.name}: captured_at must include a time zone")
     else:
         # Checkout mtimes change on every clone. Only the stored source mtimes are useful.
-        captured_at = datetime.fromtimestamp(max(metadata["mtimes_ns"].values()) / 1e9, UTC)
+        captured_at = dt_module.datetime.fromtimestamp(max(metadata["mtimes_ns"].values()) / 1e9, UTC)
     if not version:
         raise ValueError(f"{case.name}: missing captured code version")
     return captured_at.astimezone(UTC), version
 
 
-def _pin_runtime(monkeypatch, captured_at: datetime, version: str, *, release: bool) -> None:
-    class ReplayDateTime(datetime):
+def _pin_runtime(monkeypatch, captured_at: dt_module.datetime, version: str, *, release: bool) -> None:
+    real_datetime = dt_module.datetime
+
+    class ReplayDateTime(real_datetime):
         @classmethod
         def now(cls, tz=None):
             if tz is None:
-                return captured_at.astimezone().replace(tzinfo=None)
+                return cls.fromtimestamp(captured_at.timestamp(), UTC).replace(tzinfo=None)
             return captured_at.astimezone(tz)
 
+        def astimezone(self, tz=None):
+            aware = self.replace(tzinfo=UTC) if self.tzinfo is None else self
+            return real_datetime.astimezone(aware, UTC if tz is None else tz)
+
+    for name, module in list(sys.modules.items()):
+        attr = getattr(module, "datetime", None)
+        if name.startswith("healthvideo.") and isinstance(attr, type) and issubclass(attr, real_datetime):
+            monkeypatch.setattr(module, "datetime", ReplayDateTime)
     for module in (runner, repair_service, doctor_questions, review_budget, standards, factory_deps):
         monkeypatch.setattr(module, "datetime", ReplayDateTime)
     for module in (incidents, production_retry, auto_publish):
@@ -188,7 +343,8 @@ def _fingerprint_code_input(key: str, *, include_agent_inputs: bool) -> bool:
 def _relocate_fingerprints(monkeypatch, root: Path, metadata: dict) -> None:
     original_hash = production_retry.canonical_json_hash
     source_root = metadata["source_root"]
-    source = PureWindowsPath(source_root) if PureWindowsPath(source_root).drive else Path(source_root)
+    is_win_source = bool(PureWindowsPath(source_root).drive)
+    source = PureWindowsPath(source_root) if is_win_source else PurePosixPath(source_root)
     code_inputs = {
         agent: {
             str(source / key): raw
@@ -207,8 +363,13 @@ def _relocate_fingerprints(monkeypatch, root: Path, metadata: dict) -> None:
         if isinstance(payload, dict) and {"state", "step"} & payload.keys() and "files" in payload:
             remapped = {}
             for name, value in payload["files"].items():
-                path = Path(name)
-                key = str(source / path.relative_to(root)) if path.is_relative_to(root) else name
+                path = _clean_path(Path(name))
+                if path.is_absolute():
+                    path = _clean_path(_windows_path(path).resolve())
+                if path.is_relative_to(root):
+                    key = str(source / path.relative_to(root).as_posix())
+                else:
+                    key = name
                 remapped[key] = value
             payload = {**payload, "files": remapped}
         return original_hash(payload)
@@ -304,41 +465,46 @@ def _prepare_synthetic(case, root, project, brief):
 
 
 def _replay(case, root, monkeypatch):
-    metadata, stubs = _restore(case, root)
+    _windows_path(root).mkdir(parents=True, exist_ok=True)
+    clean_root = _clean_path(_windows_path(root).resolve())
+    metadata, stubs = _restore(case, clean_root)
     captured_at, version = _capture_context(case, metadata)
     release = metadata.get("release_with_new_code", False)
     if type(release) is not bool:
         raise ValueError(f"{case.name}: release_with_new_code must be a boolean")
+    _hermetic_environment(monkeypatch, clean_root, metadata)
     _pin_runtime(monkeypatch, captured_at, version, release=release)
-    entry, = load_queue(root)
+    exec_root = (
+        Path("\\\\?\\" + str(clean_root))
+        if os.name == "nt" and len(str(clean_root)) >= 115
+        else clean_root
+    )
+    entry, = load_queue(exec_root)
     slug = entry.slug
-    project = root / "projects" / slug
-    blocked = root / "topics/logs" / slug / "blocked.txt"
+    project = exec_root / "projects" / slug
+    blocked = exec_root / "topics/logs" / slug / "blocked.txt"
     initial = blocked.read_text(encoding="utf-8").strip() if blocked.is_file() else ""
     initial = initial or "blocked.txt không có nội dung"
     manifest = runner.resolve_project_layout(project).manifest
     brief = json.dumps({"title": entry.title, "question": entry.question,
                         "doctor_note": entry.doctor_note}, sort_keys=True)
     calls: Counter[tuple[str, str]] = Counter()
-    safety_errors = _offline(monkeypatch, root, stubs)
-    _relocate_fingerprints(monkeypatch, root, metadata)
-    _prepare_synthetic(case, root, project, brief)
-    previous = _failure_hashes(root, slug, manifest.active_revision)
-    profile = root / "profiles/pronunciation.vi.yaml"
-    if profile.is_file():
-        monkeypatch.setattr(pronunciation, "PRONUNCIATION_PROFILE_PATH", profile)
+    safety_errors = _offline(monkeypatch, clean_root, stubs)
+    _relocate_fingerprints(monkeypatch, clean_root, metadata)
+    _prepare_synthetic(case, exec_root, project, brief)
+    previous = _failure_hashes(exec_root, slug, manifest.active_revision)
 
     def invoke(slots, _prompt, *, log_dir, step, **_kwargs):
-        digest = production_retry.agent_fingerprint(root, project, step, brief)
+        digest = production_retry.agent_fingerprint(exec_root, project, step, brief)
         calls[step, digest] += 1
         return AgentResult(slots[0].cli, True, False, log_dir / "stub.log", model=slots[0].model)
 
     def produce(path):
-        incident = production_retry.production_incident(root, slug, project_dir=path)
+        incident = production_retry.production_incident(exec_root, slug, project_dir=path)
         if incident:
             digest = production_retry._target_hash(path, incident)
         else:
-            digest = production_retry.production_fingerprint(root, path, factory_deps.read_state(path))
+            digest = production_retry.production_fingerprint(exec_root, path, factory_deps.read_state(path))
         calls["produce", digest] += 1
         raise ValueError("Replay: producer stub has no render output")
 
@@ -352,8 +518,8 @@ def _replay(case, root, monkeypatch):
                         lambda **kw: stub_engine("tts", kw))
     monkeypatch.setattr(factory_deps, "_run_render_argv", lambda argv: stub_engine("remotion", argv))
 
-    defaults = factory_deps.default_run_deps(root)
-    company_path = root / "profiles/company.yaml"
+    defaults = factory_deps.default_run_deps(exec_root)
+    company_path = exec_root / "profiles/company.yaml"
     deps = replace(
         defaults, company=load_company(company_path) if company_path.is_file() else defaults.company,
         invoke=invoke,
@@ -364,17 +530,17 @@ def _replay(case, root, monkeypatch):
     if release or case.name == "diagnosis-needs-asset":
         # Production runs repair in a separate service. Give it one turn
         # before scanning the queue to pick up the handoff or ticket release.
-        repair_service.repair_once(root, slug, invoke=invoke)
+        repair_service.repair_once(exec_root, slug, invoke=invoke)
 
     for _ in range(MAX_TICKS):
-        runner.run_queue(root, deps, max_steps_per_topic=6)
+        runner.run_queue(exec_root, deps, max_steps_per_topic=6)
         assert not safety_errors, safety_errors
         for (step, digest), count in calls.items():
             if count > 2:
                 raise ReplayStall(f"quay vòng — station {step}, {count} lần với {digest}; "
-                                  f"blocked.txt: {_reason(root, slug, initial)}")
+                                  f"blocked.txt: {_reason(exec_root, slug, initial)}")
         manifest = runner.resolve_project_layout(project).manifest
-        outcome = _exit(root, slug, project, manifest, calls, previous, captured_at)
+        outcome = _exit(exec_root, slug, project, manifest, calls, previous, captured_at)
         if not calls and outcome:
             break
     if case.name == "critic-no-result":
@@ -387,10 +553,10 @@ def _replay(case, root, monkeypatch):
             "chẩn đoán needs_asset chưa giao lại bước storyboard_design"
         )
     manifest = runner.resolve_project_layout(project).manifest
-    outcome = _exit(root, slug, project, manifest, calls, previous, captured_at)
+    outcome = _exit(exec_root, slug, project, manifest, calls, previous, captured_at)
     if outcome:
         return outcome, calls
-    reason = _reason(root, slug, initial)
+    reason = _reason(exec_root, slug, initial)
     raise ReplayStall(f"dừng im lặng — station {_station(manifest.state, reason, calls)}; "
                       f"blocked.txt: {reason}")
 
@@ -450,7 +616,6 @@ def test_replay_ticket_release_opt_in(tmp_path, monkeypatch, release):
     metadata = json.loads(metadata_path.read_bytes())
     if release:
         metadata["release_with_new_code"] = True
-    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
     ticket_path, = case.glob("topics/dev-tickets/*.yaml")
     ticket = yaml.safe_load(ticket_path.read_bytes())
     ticket.update(status="open", code_version="123abcd")
@@ -465,6 +630,10 @@ def test_replay_ticket_release_opt_in(tmp_path, monkeypatch, release):
     journal = yaml.safe_load(journal_path.read_bytes())
     journal["incidents"][0]["releases"].clear()
     journal_path.write_text(yaml.safe_dump(journal, allow_unicode=True), encoding="utf-8")
+    for mutated in (ticket_path, repair_path, journal_path):
+        rel = mutated.relative_to(case).as_posix()
+        metadata.setdefault("digests", {})[rel] = sha256(mutated.read_bytes()).hexdigest()
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
 
     root = tmp_path / "factory"
     with monkeypatch.context() as replay_env:
@@ -495,3 +664,81 @@ def test_legacy_capture_context(tmp_path):
     assert _capture_context(tmp_path, {"mtimes_ns": {"project.yaml": 0}, "code_version": "2f177fb"}) == (
         datetime(1970, 1, 1, tzinfo=UTC), "2f177fb",
     )
+
+
+def test_replay_hermetic_across_roots_and_homes(tmp_path, monkeypatch):
+    home_a = tmp_path / "poisoned-home-alpha"
+    (home_a / ".codex/pyh").mkdir(parents=True)
+    (home_a / ".codex/pyh/omniroute-key").write_text("leaked-omniroute-key\n", encoding="utf-8")
+    (home_a / ".omniroute").mkdir(parents=True)
+    (home_a / ".omniroute/config.json").write_text('{"port": 20128}\n', encoding="utf-8")
+    (home_a / ".healthvideo").mkdir(parents=True)
+    (home_a / ".healthvideo/approver-pin.json").write_text('{"pin": "leaked"}\n', encoding="utf-8")
+    (home_a / "agent-quota.yaml").write_text(
+        "version: 1\nentries:\n  - cli: codex\n    model: '*'\n    resting_until: '2099-01-01T00:00:00+00:00'\n"
+        "    reason: host quota leak\n",
+        encoding="utf-8",
+    )
+    home_b = tmp_path / "clean-home-bravo"
+    home_b.mkdir(parents=True)
+
+    environments = (
+        (
+            tmp_path / "short-a" / "ws",
+            home_a,
+            {
+                "VIBI_API_KEY": "IncidentError",
+                "PYH_AGENT_IDLE_TIMEOUT_S": "5",
+                "TZ": "America/Los_Angeles",
+            },
+        ),
+        (
+            tmp_path / "bravo-nested" / "ws-two",
+            home_b,
+            {
+                "ELEVENLABS_API_KEY": "needs_asset",
+                "HEALTHVIDEO_TTS_PYTHON": str(home_b / "missing-python"),
+                "TZ": "Asia/Tokyo",
+            },
+        ),
+    )
+
+    orig_retry_status = runner.agent_retry_status
+    hiv_runs = []
+    dispatch_runs = []
+    for root_dir, fake_home, extra_env in environments:
+        seen_fingerprints: list[tuple[str, str]] = []
+
+        def spy_retry_status(r, project_dir, step, fingerprint, _seen=seen_fingerprints):
+            _seen.append((step, fingerprint))
+            return orig_retry_status(r, project_dir, step, fingerprint)
+
+        with monkeypatch.context() as env:
+            env.setenv("HOME", str(fake_home))
+            env.setenv("USERPROFILE", str(fake_home))
+            env.setenv("APPDATA", str(fake_home / "AppData/Roaming"))
+            env.setenv("LOCALAPPDATA", str(fake_home / "AppData/Local"))
+            env.setenv("CODEX_HOME", str(fake_home / ".codex"))
+            for key, value in extra_env.items():
+                env.setenv(key, value)
+            env.setattr(runner, "agent_retry_status", spy_retry_status)
+            env.setattr(production_retry, "agent_retry_status", spy_retry_status)
+            with pytest.raises(ReplayStall) as stalled:
+                _replay(CASES / "hiv", root_dir / "hiv", env)
+            hiv_runs.append((str(stalled.value), list(seen_fingerprints)))
+
+        with monkeypatch.context() as env:
+            env.setenv("HOME", str(fake_home))
+            env.setenv("USERPROFILE", str(fake_home))
+            env.setenv("APPDATA", str(fake_home / "AppData/Roaming"))
+            env.setenv("LOCALAPPDATA", str(fake_home / "AppData/Local"))
+            env.setenv("CODEX_HOME", str(fake_home / ".codex"))
+            for key, value in extra_env.items():
+                env.setenv(key, value)
+            dispatch_runs.append(_replay(CASES / "diagnosis-needs-asset", root_dir / "diag", env))
+
+    expected_hiv_fp = "8fe5113d601553dcf180b0081aba7349023b4fbc6e49bf0da6b5ec1f3e1a8c90"
+    assert hiv_runs[0] == hiv_runs[1]
+    assert ("storyboard_design", expected_hiv_fp) in hiv_runs[0][1]
+    assert "IncidentError" in hiv_runs[0][0]
+    assert dispatch_runs[0] == dispatch_runs[1]

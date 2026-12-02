@@ -110,6 +110,11 @@ def members(root: Path, slug: str) -> dict[Path, str]:
     return files
 
 
+def _mixed_newlines(data: bytes) -> bool:
+    without_crlf = data.replace(b"\r\n", b"")
+    return (b"\r\n" in data and b"\n" in without_crlf) or b"\r" in without_crlf
+
+
 def write_member(path: Path, data: bytes, *, compress: bool = True) -> None:
     if path.suffix in {".yaml", ".yml"}:
         parse(data)
@@ -121,7 +126,7 @@ def write_member(path: Path, data: bytes, *, compress: bool = True) -> None:
                 json.loads(line)
     else:
         data.decode("utf-8")
-    if compress and len(data) >= COMPRESS_BYTES:
+    if compress and (len(data) >= COMPRESS_BYTES or _mixed_newlines(data)):
         path = path.with_suffix(path.suffix + ".xz")
         data = lzma.compress(data)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -150,8 +155,8 @@ def _capture(root: Path, slug: str, stage: Path, commit: str) -> None:
         raise ValueError("source project or queue is missing, or uses a symlink")
     before = {path: signature(path) for path in files}
     metadata = {"captured_at": captured_at, "code_version": commit,
-                "source_root": str(root), "stubs": {}, "mtimes_ns": {}, "stored_as": {},
-                "code_digests": code_digests(root)}
+                "source_root": str(root), "stubs": {}, "digests": {}, "mtimes_ns": {},
+                "stored_as": {}, "code_digests": code_digests(root)}
     for path, kind in files.items():
         relative = path.relative_to(root)
         key = relative.as_posix()
@@ -167,6 +172,7 @@ def _capture(root: Path, slug: str, stage: Path, commit: str) -> None:
             if len(queue["entries"]) != 1:
                 raise ValueError(f"expected exactly one queue entry for {slug}")
             data = yaml.safe_dump(queue, allow_unicode=True, sort_keys=False).encode("utf-8")
+        metadata["digests"][key] = hashlib.sha256(data).hexdigest()
         if kind == "render":
             relative = Path("render-metadata") / relative
         if len(relative.as_posix()) > 130:

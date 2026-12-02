@@ -12,5 +12,14 @@
     "topics/logs/critic-no-result/leader-guidance.yaml": 1796219003851852900
   },
   "stored_as": {},
-  "stubs": {}
+  "stubs": {},
+  "digests": {
+    "projects/critic-no-result/project.yaml": "9cd4f4ac183be05e4b90dbc32227a8037bdefa29f084c73c1c663e5201571387",
+    "topics/queue.yaml": "31f9d7727598678bbb04cea2f22baee4128b2fe14503a64b246f0e28337e458b",
+    "projects/critic-no-result/revisions/001/evidence/ledger.yaml": "11b7f5bb4e62bd21a55adbb8a384f4d0a27f39c4ac683f5cdc56865770a06a32",
+    "projects/critic-no-result/revisions/001/reviews/review-budget.yaml": "f2f39b9aeccb3c2c4432752d4ff8bd43c44bbe58d727271e39b7f58711565ace",
+    "projects/critic-no-result/revisions/001/script/script.yaml": "e804dafd5a6d9c074a9c86d12af41519f4dda0b3caa07ae08290d65d21d85e3e",
+    "topics/logs/critic-no-result/blocked.txt": "b80d5de45834f2fb7faee124b90d7048b741ba03ef2e25b0c9a2dd1828f4a00b",
+    "topics/logs/critic-no-result/leader-guidance.yaml": "a213cb1fa479002632f09620ded8ac8644c4201790218613d8b1f65e80b89130"
+  }
 }
