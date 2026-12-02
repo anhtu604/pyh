@@ -652,3 +652,8 @@ phases:
     status: done
     owner: codex
     note: 'Xong 04e3ca0: bác sĩ chọn giao Thợ sửa khi hết lượt chấm thì được cấp đúng một lượt chấm lại; dự án đã áp dụng chỉ đạo theo code cũ được tự cấp lượt đó một lần; chấm lại vẫn hỏng thì hỏi bác sĩ câu mới. pytest 3628 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+  - id: FIX.CRITIC
+    title: 'Người chấm không tự áp ngân sách; lượt chấm không có kết quả không bị trừ'
+    status: doing
+    owner: codex
+    note: 'Người chấm hình tự đọc sổ ngân sách, áp quy tắc D4 cũ rồi từ chối chấm, nhưng lượt đó vẫn bị trừ nên lượt bác sĩ cấp mất trắng.'
