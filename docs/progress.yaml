@@ -669,9 +669,9 @@ phases:
     note: 'Xong ce18b0e: lỗi người chấm chưa kiểm được không chặn mà lên cổng video; lỗi cần hình mới mở lượt FLUX mới khi an toàn; dự án được nhả phiếu dựng lại đúng một lần; đường thiếu asset cần cảnh/asset cụ thể. pytest 3651 đạt, 4 bỏ qua; Ruff sạch.'
   - id: ROOT.4
     title: 'Bộ phát lại ca kẹt thật: bản sửa chỉ xong khi dự án thật đi tiếp'
-    status: doing
+    status: done
     owner: codex
-    note: 'Chụp tình trạng thật của các dự án kẹt (log, sổ, phiếu; không media) làm test phát lại.'
+    note: 'Xong bb8e846: 7 ca phát lại (4 dự án thật, 3 ca tổng hợp), tất định theo giờ và phiên bản lúc chụp; 2 ca kẹt làm mốc (HIV CreditCard, phiếu nhả mà hold cũ chặn).'
   - id: ROOT.3W
     title: 'Bộ canh: dự án đứng yên không có câu hỏi hay phiếu thì báo ngay'
     status: done
@@ -679,7 +679,7 @@ phases:
     note: 'Xong 96f7afe: app báo ngay dự án đứng yên quá 3 giờ không câu hỏi/phiếu, hoặc quay vòng cùng sự cố. Chạy thử bắt đúng Hóc xương cá và Uống 1 viên C. pytest 3658 đạt; Ruff sạch.'
   - id: ROOT.1
     title: 'Lỗi mang mã có cấu trúc từ nơi phát sinh; Thợ sửa không đoán bằng chữ'
-    status: todo
+    status: doing
     owner: codex
     note: 'Sau ROOT.4.'
   - id: ROOT.2
