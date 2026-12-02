@@ -679,11 +679,11 @@ phases:
     note: 'Xong 96f7afe: app báo ngay dự án đứng yên quá 3 giờ không câu hỏi/phiếu, hoặc quay vòng cùng sự cố. Chạy thử bắt đúng Hóc xương cá và Uống 1 viên C. pytest 3658 đạt; Ruff sạch.'
   - id: ROOT.1
     title: 'Lỗi mang mã có cấu trúc từ nơi phát sinh; Thợ sửa không đoán bằng chữ'
-    status: doing
+    status: done
     owner: codex
-    note: 'Sau ROOT.4.'
+    note: 'Xong 8c60745: lỗi mang mã và đích từ nơi kiểm; Thợ sửa định tuyến theo mã (dò chữ 47 → 7, chỉ kiểm định dạng); lỗi bất ngờ thành phiếu dev có nguồn. pytest 3743 đạt, vitest 546, tsc, Ruff sạch; replay giữ mốc.'
   - id: ROOT.2
     title: 'Một hàm quyết định chạy tiếp; mọi chỗ dừng có đúng một người chịu trách nhiệm và lối ra'
-    status: todo
+    status: doing
     owner: codex
     note: 'Sau ROOT.1.'
