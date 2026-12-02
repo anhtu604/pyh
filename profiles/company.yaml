@@ -1,6 +1,7 @@
 # 2026-11-28 bác sĩ (codex có lại hạn mức): ưu tiên agy; việc khó (biên kịch, chuyên gia y học,
 # điều phối chuyên sâu) dùng codex Sol; Claude chỉ là dự phòng cuối của việc cực khó, chạy qua agy
 # (cấm gọi Claude CLI trực tiếp). Kiểm duyệt chạy agy Carbon medium, khác model người làm (Neon/Sol).
+# 2026-12-02 bác sĩ: bỏ Gemini 3.8 Flash, mọi dự phòng Gemini dùng dòng 4.
 # M2 (2026-11-26): vai làm theo skill dùng Neon. M1 (2026-11-24): kiểm duyệt khác model người làm.
 tiers:
   hard:
@@ -9,11 +10,11 @@ tiers:
   medium:
   - {cli: agy, model: gemini-4-neon-medium}
   - {cli: omniroute, model: agy/gemini-4-hydrogen-medium}
-  - {cli: omniroute, model: agy/gemini-3.8-flash-medium}
+  - {cli: agy, model: gemini-4-hydrogen-medium}
   bulk:
   - {cli: agy, model: gemini-4-neon-medium}
   - {cli: omniroute, model: agy/gemini-4-hydrogen-medium}
-  - {cli: omniroute, model: agy/gemini-3.8-flash-medium}
+  - {cli: agy, model: gemini-4-hydrogen-medium}
 roles:
   coordinator:
     name: Trưởng nhóm Điều phối
