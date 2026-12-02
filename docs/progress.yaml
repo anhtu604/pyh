@@ -667,3 +667,23 @@ phases:
     status: done
     owner: codex
     note: 'Xong ce18b0e: lỗi người chấm chưa kiểm được không chặn mà lên cổng video; lỗi cần hình mới mở lượt FLUX mới khi an toàn; dự án được nhả phiếu dựng lại đúng một lần; đường thiếu asset cần cảnh/asset cụ thể. pytest 3651 đạt, 4 bỏ qua; Ruff sạch.'
+  - id: ROOT.4
+    title: 'Bộ phát lại ca kẹt thật: bản sửa chỉ xong khi dự án thật đi tiếp'
+    status: doing
+    owner: codex
+    note: 'Chụp tình trạng thật của các dự án kẹt (log, sổ, phiếu; không media) làm test phát lại.'
+  - id: ROOT.3W
+    title: 'Bộ canh: dự án đứng yên không có câu hỏi hay phiếu thì báo ngay'
+    status: doing
+    owner: agy
+    note: 'Module đọc trạng thái mới và cảnh báo trên app.'
+  - id: ROOT.1
+    title: 'Lỗi mang mã có cấu trúc từ nơi phát sinh; Thợ sửa không đoán bằng chữ'
+    status: todo
+    owner: codex
+    note: 'Sau ROOT.4.'
+  - id: ROOT.2
+    title: 'Một hàm quyết định chạy tiếp; mọi chỗ dừng có đúng một người chịu trách nhiệm và lối ra'
+    status: todo
+    owner: codex
+    note: 'Sau ROOT.1.'
