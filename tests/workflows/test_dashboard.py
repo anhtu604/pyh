@@ -3109,3 +3109,58 @@ def test_gate_payload_lists_valid_ids(tmp_path, monkeypatch):
             assert 'L02' in rej['reason'] and 'S01' in rej['reason']
         finally:
             srv.shutdown()
+
+
+def test_api_state_includes_stalls_and_survives_watcher_error(tmp_path, monkeypatch):
+    from datetime import UTC, date, datetime, timedelta
+
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.queue import add_to_queue
+    from healthvideo.workflows import stall_watch
+
+    add_to_queue(
+        tmp_path,
+        QueueEntry(
+            slug='muoi-va-huyet-ap-v2',
+            title='Chủ đề đứng yên',
+            question='Câu hỏi?',
+            doctor_note='',
+            added=date(2026, 12, 1),
+        ),
+    )
+    project = create_v2_project_fixture(
+        tmp_path / 'projects',
+        state='draft_ready',
+    )
+    old_ts = (datetime.now(UTC) - timedelta(hours=5)).timestamp()
+    os.utime(project / 'project.yaml', (old_ts, old_ts))
+    monkeypatch.setattr(factory, 'running_pid', lambda _: None)
+    monkeypatch.setattr(dashboard, 'pin_path', lambda: tmp_path / 'config' / 'approver-pin.json')
+
+    srv = dashboard.DashboardServer(tmp_path, 0, token='tok', agents=list)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        status, body = request(srv, 'GET', '/api/state')
+        assert status == 200
+        data = json.loads(body)
+        assert 'stalls' in data
+        assert len(data['stalls']) == 1
+        assert data['stalls'][0]['slug'] == project.name
+        assert data['stalls'][0]['kind'] == 'dung_yen'
+
+        # HTML includes the stall strip container and renderer.
+        html_status, html = request(srv, 'GET', '/')
+        assert html_status == 200
+        assert 'id="stall-strip"' in html
+        assert 'renderStalls(' in html
+
+        # Watcher failure must never break /api/state.
+        monkeypatch.setattr(stall_watch, 'stalls', lambda root: (_ for _ in ()).throw(RuntimeError('boom')))
+        srv.invalidate_cache()
+        err_status, err_body = request(srv, 'GET', '/api/state')
+        assert err_status == 200
+        assert json.loads(err_body)['stalls'] == []
+    finally:
+        srv.shutdown()
+        srv.server_close()

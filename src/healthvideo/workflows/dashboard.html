@@ -158,6 +158,27 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .dev-tickets-line[hidden]{display:none}
 .dev-tickets-line i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--st-paused);flex-shrink:0}
 .dev-tickets-line b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.stall-strip{display:grid;gap:8px;padding:12px 16px;border-radius:var(--r-md);
+  background:color-mix(in srgb,var(--st-error) 8%,var(--panel));
+  border:1px solid color-mix(in srgb,var(--st-error) 44%,transparent)}
+.stall-strip[hidden]{display:none}
+.stall-strip-head{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+.stall-strip-title{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sm);font-weight:700;color:var(--st-error)}
+.stall-strip-title svg{width:16px;height:16px;flex-shrink:0}
+.stall-strip-hint{font-size:var(--fs-xs);color:var(--muted)}
+.stall-list{list-style:none;display:grid;gap:6px;margin:0;padding:0}
+.stall-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;padding-top:6px;border-top:1px solid var(--line);font-size:var(--fs-sm);line-height:1.45}
+.stall-row:first-child{padding-top:0;border-top:0}
+.stall-name{font-weight:700;color:var(--text);overflow-wrap:anywhere}
+.stall-kind{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;
+  background:color-mix(in srgb,var(--st-error) 16%,transparent);color:var(--st-error);
+  border:1px solid color-mix(in srgb,var(--st-error) 42%,transparent)}
+.stall-since{font-family:'JetBrains Mono',monospace;font-size:var(--fs-xs);color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stall-reason{color:var(--muted);font-size:var(--fs-xs);overflow-wrap:anywhere;flex:1 1 220px}
+@media (max-width:640px){
+  .stall-strip{padding:10px 12px}
+  .stall-reason{flex-basis:100%}
+}
 .todo-list{padding:4px 18px}
 .todo-list.has-items{border-color:color-mix(in srgb,var(--brand-yellow) 55%,transparent);background:color-mix(in srgb,var(--brand-yellow) 6%,var(--panel))}
 .todo-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px 14px;align-items:center;min-height:60px;padding:12px 0;border-top:1px solid var(--line)}
@@ -1144,6 +1165,7 @@ body.has-alert-bar .view{top:48px}
     <h2 class="home-title">Tổng quan xưởng</h2>
     <p class="home-summary" id="tiles" role="status" aria-label="Tóm tắt xưởng"></p>
     <p class="dev-tickets-line" id="dev-tickets-line" role="status" hidden></p>
+    <section class="stall-strip" id="stall-strip" role="alert" aria-live="polite" hidden></section>
   </div>
 
   <!-- 2. Việc của bác sĩ -->
@@ -1953,6 +1975,60 @@ function renderDevTicketsSummary(){
     return;
   }
   el.innerHTML = `<i></i><span>Phiếu kỹ thuật đang mở: <b>${Math.floor(count)}</b></span>`;
+  el.hidden = false;
+}
+const STALL_KIND_LABEL = {
+  dung_yen: 'Đứng yên',
+  quay_vong: 'Quay vòng',
+  khong_doc_duoc: 'Không đọc được',
+};
+function formatStallSince(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  if(Number.isNaN(d.getTime())) return String(iso);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const rel = ago(iso);
+  return rel ? `${hh}:${mi} ${dd}/${mm} (${rel})` : `${hh}:${mi} ${dd}/${mm}`;
+}
+function renderStalls(d){
+  const el = $('stall-strip');
+  if(!el) return;
+  const list = Array.isArray(d && d.stalls) ? d.stalls : [];
+  if(!list.length){
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  const bySlug = {};
+  (d && Array.isArray(d.projects) ? d.projects : []).forEach(p => { if(p && p.slug) bySlug[p.slug] = p; });
+  (overviewData && Array.isArray(overviewData.projects) ? overviewData.projects : []).forEach(p => {
+    if(p && p.slug && !bySlug[p.slug]) bySlug[p.slug] = p;
+  });
+  const hint = String(list[0].hint || 'Lỗi phía xưởng, dev lead cần xem; bác sĩ không cần làm gì');
+  const rows = list.map(item => {
+    const proj = bySlug[item.slug] || null;
+    const name = (proj && proj.title) ? proj.title : (item.slug || '');
+    const kindLabel = STALL_KIND_LABEL[item.kind] || String(item.kind || '');
+    const sinceText = formatStallSince(item.since);
+    const reasonText = String(item.reason || item.station || '').trim();
+    return `<li class="stall-row">`
+      + `<span class="stall-name">${esc(name)}</span>`
+      + `<span class="stall-kind">${esc(kindLabel)}</span>`
+      + (sinceText ? `<span class="stall-since">từ ${esc(sinceText)}</span>` : '')
+      + (reasonText ? `<span class="stall-reason">${esc(reasonText)}</span>` : '')
+      + `</li>`;
+  }).join('');
+  el.innerHTML = `<div class="stall-strip-head">`
+    + `<span class="stall-strip-title">`
+    + `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+    + `<span>Cảnh báo đứng yên (${list.length})</span>`
+    + `</span>`
+    + `<span class="stall-strip-hint">${esc(hint)}</span>`
+    + `</div>`
+    + `<ul class="stall-list">${rows}</ul>`;
   el.hidden = false;
 }
 async function loadDevTickets(){
@@ -3250,6 +3326,7 @@ function render(d){
   $('agent-orb').innerHTML=ag.length?'<div class="spin"></div>':'<span style="color:var(--faint)">●</span>';
   $('agent-title').textContent=ag.length?`${ag.map(x=>x[0].toUpperCase()+x.slice(1)).join(', ')} đang làm việc`:(on?'Xưởng đang chờ':'Không có agent nào chạy');
   $('agent-sub').textContent=ag.length?'Đang nghiên cứu, viết hoặc sửa theo góp ý.':(d.waiting?'Đang đợi bác sĩ duyệt.':(on?'Vòng kiểm tra kế tiếp trong ≤ 2 phút.':'Bấm “Bật xưởng” để chạy tiếp.'));
+  renderStalls(d);
   renderProjects(d); renderLog(d.log);
   $('std-count').textContent=d.standards??0;
   const tgOn = Boolean(d.telegram && d.telegram.running);

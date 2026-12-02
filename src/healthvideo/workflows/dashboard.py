@@ -60,6 +60,7 @@ from healthvideo.workflows import (
     repair_service,
     researcher,
     rework,
+    stall_watch,
     standards,
 )
 from healthvideo.workflows.gate_review import approve_gate, reject_gate
@@ -1832,6 +1833,10 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
     from healthvideo.workflows import telegram_bot
 
     pid = factory.running_pid(root)
+    try:
+        stalls_list = stall_watch.stalls(root)
+    except Exception:  # noqa: BLE001
+        stalls_list = []
     return {
         'app': APP_ID,
         'factory': {'running': pid is not None, 'pid': pid},
@@ -1840,6 +1845,7 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
         'agents': agents() if agents is not None else running_agents(root),
         'stages': list(STAGES),
         'projects': items,
+        'stalls': stalls_list,
         'waiting': sum(1 for item in items if item['gate']),
         'reviewer': reviewer_name(),
         'pin_set': pin_path().is_file(),
@@ -3255,6 +3261,7 @@ def _logs_sig(root: Path) -> tuple:
         _stat_sig(logs_dir),
         _stat_sig(logs_dir / 'xuong.log'),
         _stat_sig(logs_dir / 'activity.jsonl'),
+        _stat_sig(logs_dir / 'station-telemetry.jsonl'),
         _stat_sig(logs_dir / 'quota.yaml'),
     ]
     try:
@@ -3280,6 +3287,8 @@ def _logs_sig(root: Path) -> tuple:
             _stat_sig(sdir / 'waiting-model-step.yaml'),
             _stat_sig(sdir / 'agent-retry.yaml'),
             _stat_sig(sdir / 'production-retry.yaml'),
+            _stat_sig(sdir / 'incidents.yaml'),
+            _stat_sig(sdir / 'doctor-question.yaml'),
             _stat_sig(sdir / 'doctor-questions.yaml'),
             _stat_sig(sdir / RUNNING_MARKER),
             _stat_sig(sdir / PRODUCTION_RUNNING_MARKER),
@@ -3293,6 +3302,7 @@ def _state_fingerprint(root: Path, agents: Callable[[], list[str]] | None = None
         factory.running_pid(root),
         tuple(agents()) if agents is not None else None,
         _stat_sig(root / 'topics/.xuong.lock'),
+        _stat_sig(root / 'topics/queue.yaml'),
         _stat_sig(root / 'topics/.telegram-bot.lock'),
         _stat_sig(root / 'cache/telegram/bot-state.yaml'),
         _stat_sig(root / 'profiles/doctor-feedback.yaml'),
