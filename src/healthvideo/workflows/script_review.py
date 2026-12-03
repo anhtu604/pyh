@@ -147,7 +147,9 @@ def explicit_rereview_reason(project: Path) -> str | None:
         layout = resolve_project_layout(project)
         guidance_path = project.parents[1] / 'topics/logs' / project.name / 'leader-guidance.yaml'
         if guidance_path.is_file():
-            guidance = read_yaml(guidance_path)
+            from healthvideo.workflows.guidance import read
+
+            guidance = read(guidance_path, project, layout.manifest.active_revision)
             if (isinstance(guidance, dict)
                     and guidance.get('revision') == layout.manifest.active_revision
                     and guidance.get('step') == 'script_review'):

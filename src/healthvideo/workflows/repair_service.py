@@ -54,6 +54,7 @@ from healthvideo.workflows import (
 from healthvideo.workflows import (
     decision as project_decision,
 )
+from healthvideo.workflows import guidance as persisted_guidance
 from healthvideo.workflows.gate_review import GateKind, resume_gate
 from healthvideo.workflows.production_retry import (
     _sanitize_reason,
@@ -1003,6 +1004,7 @@ def _delegate_content_fix(
     source: str | None = None,
     question_id: str | None = None,
     review_grant_stage: str | None = None,
+    failure: incidents.Incident | None = None,
 ) -> tuple[str, dict]:
     """Route content/evidence/production-visual issues to the right role while respecting gates."""
     role = plan.delegate_role
@@ -1081,6 +1083,8 @@ def _delegate_content_fix(
                 ]
                 brief += '\n\nYêu cầu sửa đang mở (giữ các khóa y khoa của bước này)\n' + '\n\n'.join(notes)
             write_yaml_atomic(guidance_path, {
+                'guidance_version': persisted_guidance.VERSION,
+                **({'origin': persisted_guidance.binding(project_dir, failure)} if failure else {}),
                 'revision': layout.manifest.active_revision,
                 'role': effective_role,
                 'step': target_step,
@@ -1414,6 +1418,7 @@ def _apply_retry_repair_cycle(
         _grant_doctor_review_round(layout, stage, grant_id)
     if pending_review:
         write_yaml_atomic(logs / 'leader-guidance.yaml', {
+            'guidance_version': persisted_guidance.VERSION,
             'revision': layout.manifest.active_revision, 'step': _REVIEW_STATIONS[stage],
             'source': 'doctor-review-retry', 'question_id': question_id, 'blocked_detail': detail,
             'brief': direction,
@@ -1543,6 +1548,7 @@ def apply_reopen_or_delegate(
             )
             now_dt = datetime.now(UTC)
             write_yaml_atomic(logs / 'leader-guidance.yaml', {
+                'guidance_version': persisted_guidance.VERSION,
                 'revision': layout.manifest.active_revision,
                 'role': 'storyboard_director',
                 'step': target_step,
@@ -1647,6 +1653,7 @@ def apply_reopen_or_delegate(
         if delegate_role:
             guidance_path = root / 'topics/logs' / slug / 'leader-guidance.yaml'
             write_yaml_atomic(guidance_path, {
+                'guidance_version': persisted_guidance.VERSION,
                 'revision': layout.manifest.active_revision,
                 'role': delegate_role,
                 'step': _DELEGATION_STEPS.get((delegate_role, state), ''),
@@ -2838,6 +2845,9 @@ def _ticket_code_changed(root: Path, ticket: dict, commit: str) -> bool:
     files = [path for path in ticket.get("files", ())
              if path.startswith(("src/", "video/", "tools/", "profiles/"))]
     files = files or list(station_code_paths(ticket["station"], include_agent_inputs=True))
+    if ticket["station"] == "repair" or ticket["code"] == "decision.no_exit":
+        files.extend(f"src/healthvideo/workflows/{name}.py"
+                     for name in ("runner", "decision", "repair_service"))
     if not files:
         return False
     try:
@@ -2867,7 +2877,8 @@ def _agent_validation_feedback(
         return None
     try:
         feedback = rejection_path.read_text(encoding='utf-8').strip()
-        guidance = read_yaml(guidance_path)
+        project = logs.parents[2] / 'projects' / logs.name
+        guidance = persisted_guidance.read(guidance_path, project, revision)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return None
     if not feedback or not isinstance(guidance, dict):
@@ -3140,6 +3151,8 @@ def _handle_needs_asset(
         brief = direction
         guidance_path = logs / 'leader-guidance.yaml'
         write_yaml_atomic(guidance_path, {
+            'guidance_version': persisted_guidance.VERSION,
+            'origin': persisted_guidance.binding(layout.project_dir, failure),
             'revision': revision,
             'role': 'storyboard_director',
             'step': target_step,
@@ -3692,6 +3705,24 @@ def repair_once(
     return _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
 
 
+def _auto_release_ticket(root: Path, slug: str, ticket: dict) -> dict:
+    if ticket['status'] != 'open':
+        return ticket
+    commit = _should_auto_release_ticket(ticket, app_update.startup_version())
+    if not commit or not _ticket_code_changed(root, ticket, commit):
+        return ticket
+    try:
+        incidents.close_ticket(root, ticket['id'], commit=commit)
+    except ValueError:
+        return incidents.read_ticket(root, ticket['id'])
+    _record_activity_event(root, {
+        'at': datetime.now(UTC).isoformat(), 'slug': slug,
+        'step': ticket.get('station') or 'repair', 'event': 'ticket_auto_release',
+        'ticket_id': ticket['id'], 'commit': commit, 'previous_code_version': ticket.get('code_version'),
+    })
+    return incidents.read_ticket(root, ticket['id'])
+
+
 def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> str:
     if app_update.update_pending(root):
         return 'busy'
@@ -3721,6 +3752,13 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         holds.clear_block(root, slug)
         block = None
     if not block:
+        for ticket in incidents.open_tickets(root):
+            if (ticket.get('slug') == slug
+                    and ticket.get('revision') in {None, '', layout.manifest.active_revision}
+                    and not _is_review_budget_ticket(ticket)):
+                fixed = _auto_release_ticket(root, slug, ticket)
+                if fixed['status'] == 'fixed':
+                    incidents._record_ticket_release(root, fixed)
         doctor_questions.supersede_kind(
             root, slug, 'escalation', reason='Lỗi chặn đã được giải quyết.',
         )
@@ -3811,25 +3849,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     if waiting_dev or ticket is not None:
         if ticket is None:
             return 'awaiting_dev'
-        if ticket['status'] == 'open':
-            auto_commit = _should_auto_release_ticket(ticket, app_update.startup_version())
-            if auto_commit and _ticket_code_changed(root, ticket, auto_commit):
-                prev_ver = ticket.get('code_version')
-                try:
-                    incidents.close_ticket(root, ticket['id'], commit=auto_commit)
-                except ValueError:
-                    doctor_questions.supersede_kind(root, slug, 'escalation', reason='Đã chuyển sang phiếu kỹ thuật.')
-                    return 'awaiting_dev'
-                ticket = incidents.read_ticket(root, ticket['id'])
-                _record_activity_event(root, {
-                    'at': datetime.now(UTC).isoformat(),
-                    'slug': slug,
-                    'step': ticket.get('station') or 'repair',
-                    'event': 'ticket_auto_release',
-                    'ticket_id': ticket['id'],
-                    'commit': auto_commit,
-                    'previous_code_version': prev_ver,
-                })
+        ticket = _auto_release_ticket(root, slug, ticket)
         if ticket['status'] != 'fixed':
             doctor_questions.supersede_kind(root, slug, 'escalation', reason='Đã chuyển sang phiếu kỹ thuật.')
             return 'awaiting_dev'
@@ -3854,14 +3874,13 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         if recovered is None:
             guidance_path = logs / 'leader-guidance.yaml'
             feedback = _product_validation_feedback(logs, ticket)
-            if feedback and guidance_path.is_file():
-                guidance = read_yaml(guidance_path)
-                if (guidance.get('step') == 'revise_product'
-                        and guidance.get('revision') == layout.manifest.active_revision == ticket['revision']):
-                    write_yaml_atomic(guidance_path, {
-                        **guidance, 'validation_feedback': feedback,
-                        'validation_ticket_fixed_at': ticket['fixed_at'],
-                    })
+            guidance = persisted_guidance.read(guidance_path, project, layout.manifest.active_revision)
+            if (feedback and guidance and guidance.get('step') == 'revise_product'
+                    and layout.manifest.active_revision == ticket['revision']):
+                write_yaml_atomic(guidance_path, {
+                    **guidance, 'validation_feedback': feedback,
+                    'validation_ticket_fixed_at': ticket['fixed_at'],
+                })
             if resumes_production:
                 # Keep the fingerprint until the runner reserves the ticket release and runs produce.
                 holds.clear_block(root, slug)
@@ -3906,6 +3925,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                     return 'waiting_input'
             else:
                 write_yaml_atomic(guidance, {
+                    'guidance_version': persisted_guidance.VERSION,
                     'revision': layout.manifest.active_revision, 'step': _REVIEW_STATIONS[stage],
                     'source': 'review-budget-recovery',
                 })
@@ -4232,7 +4252,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             ):
                 record.update(phase='needs_attention', attention_reason=_PRESENTATION_LIMIT_REASON)
             else:
-                phase, delegation = _delegate_content_fix(root, slug, layout, plan, record['attempts'])
+                phase, delegation = _delegate_content_fix(
+                    root, slug, layout, plan, record['attempts'], failure=failure,
+                )
                 record['delegation'] = delegation
                 if phase == 'retry_requested':
                     incidents.record_attempt(root, slug, replace(

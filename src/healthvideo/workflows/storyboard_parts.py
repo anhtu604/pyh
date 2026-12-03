@@ -13,6 +13,7 @@ from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows import incidents
+from healthvideo.workflows.gate_review import MEDICAL_APPROVAL_ARTIFACT
 
 PART_FIELDS = {
     'script_sha256',
@@ -235,7 +236,7 @@ def record_checkpoint(
 def apply_rework(root: Path) -> None:
     """Invalidate only named scenes, once per review request."""
     plan_path = root / 'reviews/storyboard-rework.yaml'
-    if not plan_path.is_file():
+    if not plan_path.is_file() or (root / MEDICAL_APPROVAL_ARTIFACT).is_file():
         return
     plan = read_yaml(plan_path)
     if plan.get('script_sha256') != canonical_json_hash(read_yaml(root / 'script/script.yaml')):
@@ -252,6 +253,32 @@ def apply_rework(root: Path) -> None:
             data.update(status='invalid', validation_error=plan.get('problem', 'Cần sửa theo kiểm duyệt'),
                         rework_request=request)
             write_yaml_atomic(path, data)
+
+
+def invalidate_scene(root: Path, failure: incidents.Incident) -> bool:
+    """Mark a localized whole-board failure before taking the repair snapshot."""
+    scene = failure.target.scene
+    if (root / MEDICAL_APPROVAL_ARTIFACT).is_file() or part_status(root).get(scene) != 'ok':
+        return False
+    path = root / 'storyboard/parts' / f'{scene}.yaml'
+    part = read_yaml(path)
+    board = read_yaml(root / 'storyboard/storyboard.yaml')
+    original = next((item for item in board['scenes'] if item['id'] == scene), None)
+    # A part saved in an earlier turn may already fix the last promoted board.
+    if original is None:
+        return False
+    if failure.target.shot:
+        shot_id = failure.target.shot
+        previous_shot = next((shot for shot in original.get('shots') or () if shot['id'] == shot_id), None)
+        current_shot = next((shot for shot in part.get('shots') or () if shot['id'] == shot_id), None)
+        if previous_shot != current_shot:
+            return False
+    else:
+        if Scene.model_validate(original) != Scene.model_validate(_scene(part)):
+            return False
+    part.update(status='invalid', validation_error=failure.message)
+    write_yaml_atomic(path, part)
+    return True
 
 
 def prompt_context(root: Path) -> str:
@@ -291,6 +318,8 @@ def assemble(artifact_root: Path) -> list[str]:
 
 
 def _assemble(artifact_root: Path) -> list[str]:
+    if (artifact_root / MEDICAL_APPROVAL_ARTIFACT).is_file():
+        return ['Cần bác sĩ mở lại cổng y khoa trước khi ghép lại storyboard.']
     details = part_details(artifact_root)
     if any(status != 'ok' for status, _ in details.values()):
         return [f'{scene_id}: {status}: {reason}' for scene_id, (status, reason) in details.items()

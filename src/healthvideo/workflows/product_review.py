@@ -289,7 +289,9 @@ def explicit_rereview_reason(project: Path) -> str | None:
         layout = resolve_project_layout(project)
         guidance_path = project.parents[1] / 'topics/logs' / project.name / 'leader-guidance.yaml'
         if guidance_path.is_file():
-            guidance = read_yaml(guidance_path)
+            from healthvideo.workflows.guidance import read
+
+            guidance = read(guidance_path, project, layout.manifest.active_revision)
             if (isinstance(guidance, dict)
                     and guidance.get('revision') == layout.manifest.active_revision
                     and guidance.get('step') == 'product_review'):
@@ -1774,23 +1776,19 @@ def _revise_product_guidance_path(project: Path) -> Path:
     return project.parent.parent / 'topics/logs' / project.name / 'leader-guidance.yaml'
 
 
-def _revise_product_guidance_brief(project: Path, active_revision: str) -> str:
+def _revise_product_guidance_brief(
+    project: Path, active_revision: str, *, verify_input: bool = True,
+) -> str:
     """Return active Coordinator brief targeting ``revise_product`` for this revision, if any."""
-    path = _revise_product_guidance_path(project)
-    if not path.is_file():
-        return ''
-    try:
-        data = read_yaml(path)
-    except (OSError, TypeError, ValueError, yaml.YAMLError):
-        return ''
-    if not isinstance(data, Mapping):
-        return ''
-    if str(data.get('revision') or '') != active_revision or str(data.get('step') or '') != 'revise_product':
+    from healthvideo.workflows.guidance import read
+
+    data = read(_revise_product_guidance_path(project), project, active_revision, verify_input=verify_input)
+    if not data or data.get('step') != 'revise_product':
         return ''
     return str(data.get('brief') or '').strip()
 
 
-def check_repair(project: Path, before: dict[str, bytes]) -> None:
+def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str | None = None) -> None:
     """Verify surgical Station 12 repair stayed strictly within permitted product targets."""
     root = _root(project)
     layout = resolve_project_layout(project)
@@ -1799,7 +1797,10 @@ def check_repair(project: Path, before: dict[str, bytes]) -> None:
     guidance_key = _revise_product_guidance_path(project).relative_to(repo).as_posix()
     if after.get(guidance_key) != before.get(guidance_key):
         raise ValueError('Repair scope violation: leader guidance is read-only')
-    guidance_brief = _revise_product_guidance_brief(project, layout.manifest.active_revision)
+    if guidance_brief is None:
+        guidance_brief = _revise_product_guidance_brief(
+            project, layout.manifest.active_revision, verify_input=False,
+        )
     rounds = _cycle(root)
     if not rounds and not guidance_brief:
         return
@@ -1859,7 +1860,7 @@ def check_repair(project: Path, before: dict[str, bytes]) -> None:
     _check_video_src_repairs(repo, before, after, before_sb, after_sb, fixable_issues, edits_by_path)
 
 
-def finalize_product_repair(project: Path, before: dict[str, bytes]) -> None:
+def finalize_product_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str | None = None) -> None:
     """Sync derived presentation hashes after surgical Station 12 repairs pass check_repair."""
     from healthvideo.workflows.gate_review import (
         MEDICAL_APPROVAL_ARTIFACT,
@@ -1918,7 +1919,8 @@ def finalize_product_repair(project: Path, before: dict[str, bytes]) -> None:
     existing = read_yaml(sync_log_path) if sync_log_path.is_file() else {}
     entries = list(existing.get('entries', []))
     rounds = _cycle(root)
-    guidance_brief = _revise_product_guidance_brief(project, layout.manifest.active_revision)
+    if guidance_brief is None:
+        guidance_brief = _revise_product_guidance_brief(project, layout.manifest.active_revision)
     scope_rounds = rounds or (_log(root)['rounds'] if guidance_brief else [])
     allowed_scenes = set(_SCENE_ID_RE.findall(guidance_brief))
     if scope_rounds:

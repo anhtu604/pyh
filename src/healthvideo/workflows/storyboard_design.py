@@ -135,6 +135,16 @@ def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
         assets = AssetManifest.model_validate(read_yaml(revision / required[2]))
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
         return failure(required[2], f"assets/asset-manifest.yaml lỗi: {exc}")
+    # Report this structural error before timing checks can mask its scene.
+    if storyboard.quality_profile == "r5_v1":
+        for scene in storyboard.scenes:
+            for shot in scene.shots or ():
+                if shot.component == "CreditCard" and not shot.asset_paths:
+                    return incidents.Incident(
+                        revision_id, "storyboard_design", "needs_asset.credit_card",
+                        incidents.Target(file=required[1], scene=scene.id, shot=shot.id), "",
+                        "content_quality", "CreditCard requires used asset metadata",
+                    )
     try:
         _validate(revision, script, storyboard, assets, project=project)
         if style_a_active(revision):

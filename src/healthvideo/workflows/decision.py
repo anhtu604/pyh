@@ -195,8 +195,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             failure = repair_service._blocked_incident(root, slug, layout, block["reason"])
             return _repair_action(root, slug, layout, failure, now)
 
-        guide_path = path.with_name("leader-guidance.yaml")
-        guide = read_or_empty(guide_path)
+        guide = runner._active_leader_guidance(root, project) or {}
         guided = guide.get("step")
         if (guide.get("revision") != revision or not isinstance(guided, str)
                 or not runner.guidance_step_allowed(state, guided)):
@@ -239,6 +238,12 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             if state in factory.GATES:
                 return _no_exit(revision, f"submit_{factory.GATES[state]}", "Current gate lacks a valid critic result.")
             return _no_exit(revision, step, "Project state has no runnable step or exit.")
+        stalled = None if agent or resume or (prod and selected == "produce") else stalled_submission(
+            root, project, state, selected, brief,
+        )
+        if stalled and not (selected == "produce" and not (agent or resume or guided)
+                            and (runner.review_pending(project) or runner.product_review.pending(project))):
+            return stalled
         return _run_step(root, selected, "Step eligible for dispatch.",
                          fixer=runner._is_fixer_turn(root, project, selected, guidance=guide if guided else None),
                          forced=bool(agent or resume or guided))
@@ -255,6 +260,63 @@ def read_or_empty(path: Path) -> dict:
         return read_yaml(path)
     except FileNotFoundError:
         return {}
+
+
+_SUBMISSION_OUTPUTS = {
+    "research": ("evidence/*.yaml", "explainer/*.yaml", "script/questions.yaml"),
+    "draft": ("script/*.yaml",),
+    "revise_medical": ("script/*.yaml", "storyboard/*.yaml"),
+    "storyboard_design": ("storyboard/*.yaml", "storyboard/parts/*.yaml", "assets/*.yaml"),
+    "voice_prep": ("script/voice-prep.yaml",),
+    "shorts_plan": ("posts/shorts-plan.yaml",),
+    "posts": ("posts/posts.yaml",),
+    "produce": ("reviews/visual/candidates.yaml", "renders/render-manifest.json", "renders/scene-timing.json",
+                "reviews/product/*.yaml", "reviews/product-review-log.yaml"),
+    "script_review": ("reviews/script-review*.yaml",),
+    "visual_review": ("reviews/visual-review.yaml", "reviews/visual/candidates.yaml",
+                      "renders/render-manifest.json"),
+    "product_review": ("reviews/product-review*.yaml", "reviews/product/*.yaml"),
+    "revise_product": ("storyboard/*.yaml", "assets/*.yaml", "posts/*.yaml", "reviews/product/*.yaml",
+                       "reviews/product-review-log.yaml"),
+    "revise_production": ("storyboard/*.yaml", "assets/*.yaml", "posts/*.yaml"),
+}
+
+
+def submission_fingerprint(root: Path, project: Path, state: WorkflowState, step: str, brief: str) -> str:
+    from healthvideo.storage.files import sha256_file
+    from healthvideo.workflows import runner
+
+    revision = project / "revisions" / runner._active_revision_id(project)
+    outputs = {
+        path.relative_to(revision).as_posix(): sha256_file(path)
+        for pattern in _SUBMISSION_OUTPUTS.get(step, ()) for path in revision.glob(pattern)
+        if path.is_file()
+    }
+    if step == "produce":
+        outputs["video_exists"] = (revision / "renders/video.mp4").is_file()
+    return canonical_json_hash([state, production_retry.agent_fingerprint(root, project, step, brief), outputs])
+
+
+def record_submission(root: Path, project: Path, step: str, before: str, after: str) -> None:
+    path = holds.path_for(root, project.name)
+    if before != after and step not in (holds.read(path, "stalled_submissions") or {}):
+        return
+    with holds.edit(path) as ledger:
+        rows = ledger.setdefault("stalled_submissions", {})
+        if before == after:
+            rows[step] = before
+        else:
+            rows.pop(step, None)
+
+
+def stalled_submission(root: Path, project: Path, state: WorkflowState, step: str, brief: str) -> Action | None:
+    from healthvideo.workflows import runner
+
+    saved = (holds.read(holds.path_for(root, project.name), "stalled_submissions") or {}).get(step)
+    if saved and saved == submission_fingerprint(root, project, state, step, brief):
+        return _no_exit(runner._active_revision_id(project), step,
+                        "Step reported a submission without changing state, inputs or outputs.", key=saved)
+    return None
 
 
 def review_status(revision: Path, stage: str) -> dict:
@@ -329,7 +391,10 @@ def _repair_action(root, slug, layout, failure, now) -> Action:
 def prepare_action(root: Path, slug: str, **context) -> Action:
     """Migrate at a worker boundary and materialize an ownerless-stop ticket."""
     holds.migrate(root, slug)
-    action = next_action(root, slug, **context)
+    return prepare_exit(root, slug, next_action(root, slug, **context))
+
+
+def prepare_exit(root: Path, slug: str, action: Action) -> Action:
     if action.kind == "run" and action.step == "open_ticket":
         failure = action.incident
         assert failure is not None

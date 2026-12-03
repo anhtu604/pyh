@@ -1953,6 +1953,7 @@ def test_changed_storyboard_supersedes_old_review_across_worker_runs(tmp_path):
     def produce(_):
         # Production can yield while preparing visual candidates, leaving the old render intact.
         calls.append(('produce', None))
+        (rev / 'renders/scene-timing.json').write_text('{}', encoding='utf-8')
         if calls.count(('produce', None)) == 2:
             (rev / pr.RENDER_MANIFEST).write_text(json.dumps({'input_hash': '2' * 64}), encoding='utf-8')
             (rev / 'renders/video.mp4').write_bytes(b'rendered-mp4-v2')

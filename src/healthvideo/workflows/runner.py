@@ -201,23 +201,16 @@ def _leader_guidance_path(root: Path, slug: str) -> Path:
 
 
 def _active_leader_guidance(root: Path, project_dir: Path) -> dict[str, Any] | None:
+    from healthvideo.workflows import guidance
+
     path = _leader_guidance_path(root, project_dir.name)
     if not path.is_file():
         return None
     try:
-        data = read_yaml(path)
-        if not isinstance(data, dict):
-            return None
         active_revision = resolve_project_layout(project_dir).manifest.active_revision
     except (OSError, ValueError, TypeError, yaml.YAMLError):
         return None
-    if data.get("revision") != active_revision:
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            pass
-        return None
-    return data
+    return guidance.read(path, project_dir, active_revision, prune_other_revision=True)
 
 
 def _change_touches_script(project_dir: Path, note: str) -> bool:
@@ -1748,6 +1741,31 @@ def _run_agent_invocation(
 
     from healthvideo.workflows import storyboard_parts
 
+    localized_storyboard_failure = False
+    if step == "storyboard_design" and (project_dir / "project.yaml").is_file():
+        parts_root = resolve_project_layout(project_dir).artifact_root
+        medical_locked = (parts_root / MEDICAL_APPROVAL_ARTIFACT).is_file()
+        if ((parts_root / "storyboard/storyboard.yaml").is_file()
+                and (medical_locked or storyboard_parts.enabled(parts_root))):
+            failure = storyboard_failure(project_dir)
+            if failure is not None and failure.target.scene:
+                if medical_locked:
+                    hold = replace(failure, code="storyboard.medical_lock", klass="doctor_decision")
+                    doctor_questions.ask(
+                        root, entry.slug, station=step, kind="storyboard_medical_lock",
+                        question=f"Cảnh {failure.target.scene} đã duyệt y khoa cần sửa. {failure.message}",
+                        options=[
+                            {"id": "reopen_medical_manually", "label": "Mở lại cổng y khoa",
+                             "detail": "Tạm dừng xưởng cho dự án này. Bác sĩ mở lại cổng y khoa "
+                                       "trong hồ sơ dự án, sau đó cho xưởng tiếp tục."},
+                            {"id": "pause_project", "label": "Tạm dừng dự án", "detail": "Giữ bản đã duyệt."},
+                        ],
+                        allow_free_text=False,
+                        incident=hold,
+                    )
+                    return "blocked", None, None, {"incident": failure}
+                localized_storyboard_failure = storyboard_parts.invalidate_scene(parts_root, failure)
+
     guidance = _active_leader_guidance(root, project_dir)
     owner_role = deps.company.scope_role_for_step(step)
     storyboard_only_product = False
@@ -1756,7 +1774,7 @@ def _run_agent_invocation(
         if (guidance and guidance.get("step") == step and guidance.get("role") == "storyboard_director"
                 and "storyboard_director" in deps.company.roles):
             owner_role = deps.company.roles["storyboard_director"]
-    is_fixer = _is_fixer_turn(
+    is_fixer = localized_storyboard_failure or _is_fixer_turn(
         root, project_dir, step, rewriting=rewriting, answering=answering, guidance=guidance,
     )
     exec_role = (
@@ -1988,6 +2006,11 @@ def _run_agent_invocation(
                            if scoped_script or scoped_product or scoped_medical or scoped_storyboard else project_dir)
             if scoped_product:
                 claim_stack.enter_context(product_review.product_state_checkpoint(repair_root))
+                product_guidance_brief = str(guidance.get('brief') or '') if (
+                    guidance and guidance.get('step') == 'revise_product'
+                ) else ''
+                if owner_role.id == 'storyboard_director' or storyboard_only_product:
+                    assigned_product_scenes, _ = _allowed_revise_product_scope(root, project_dir)
             # Keep a full textual checkpoint so an invalid agent save/state transition is reversible.
             checkpoint = {}
             checkpoint_times: dict[Path, tuple[int, int]] = {}
@@ -2183,12 +2206,14 @@ def _run_agent_invocation(
                                    for key in (product_after.keys() | product_before.keys()) - {board_key}):
                                 raise incidents.validation_error(step, 'scope.locked', _step_default_target(step), 'Repair scope violation: only the assigned storyboard is writable')
                             if product_after.get(board_key) != product_before.get(board_key):
-                                scenes, _ = _allowed_revise_product_scope(root, project_dir)
                                 scoped_review.check_nodes(
-                                    product_before[board_key], product_after[board_key], scenes, 'scenes',
+                                    product_before[board_key], product_after[board_key],
+                                    assigned_product_scenes, 'scenes',
                                 )
-                        product_review.check_repair(project_dir, product_before)
-                        product_review.finalize_product_repair(project_dir, product_before)
+                        product_review.check_repair(project_dir, product_before, guidance_brief=product_guidance_brief)
+                        product_review.finalize_product_repair(
+                            project_dir, product_before, guidance_brief=product_guidance_brief,
+                        )
                         board = repair_root / 'storyboard/storyboard.yaml'
                         storyboard_changed = board.is_file() and (
                             board.read_bytes() != checkpoint.get(board)
@@ -2442,7 +2467,8 @@ def _run_agent_invocation(
                 for scene_id, st in after_parts.items()
             )
             reason = 'Phân cảnh chưa hoàn tất:\n' + '\n'.join(parts_errors)
-            if progress:
+            assembly = parts_root / "storyboard/parts-validation.yaml"
+            if progress and not (assembly.is_file() and all(status == 'ok' for status in after_parts.values())):
                 return 'partial', result.log_path, None, {'error': reason, 'checkpoint': cp}
             part_details = storyboard_parts.part_details(parts_root)
             absent = {scene: message for scene, (status, message) in part_details.items()
@@ -2454,7 +2480,6 @@ def _run_agent_invocation(
                 fingerprint, "deterministic_data", reason,
                 details={"scenes": list(absent), "missing": list(absent.values())} if absent else None,
             )
-            assembly = parts_root / "storyboard/parts-validation.yaml"
             if not absent and assembly.is_file():
                 stored = read_yaml(assembly).get("incident")
                 if stored and stored.get("revision") == failure.revision:
@@ -2868,11 +2893,17 @@ def _execute_produce(
 
     now = production_retry._now()
     rev_id = _active_revision_id(project_dir)
+    state = deps.read_state(project_dir)
+    brief = decision._brief(root, entry.slug)
     fp = agent_fingerprint(root, project_dir, "produce", "")
     prod_inc = production_retry.production_incident(root, entry.slug, project_dir=project_dir)
     if prod_inc is not None and prod_inc.revision != rev_id:
         prod_inc = None
     if prod_inc is None:
+        stalled = decision.stalled_submission(root, project_dir, state, "produce", brief)
+        if stalled:
+            decision.prepare_exit(root, entry.slug, stalled)
+            return False, stalled.reason, None
         prod_inc = incidents.Incident(
             revision=rev_id,
             station="produce",
@@ -2885,19 +2916,20 @@ def _execute_produce(
         claimed = claim_stack.enter_context(incidents.claim_incident(root, entry.slug, prod_inc.key()))
         if not claimed:
             return False, "bước produce đang được tiến trình khác giữ khóa", None
-        decision = incidents._decide(root, entry.slug, prod_inc, now=now, production_dispatch=True)
-        if decision.action != "run":
-            if decision.action == "ticket":
+        dispatch = incidents._decide(root, entry.slug, prod_inc, now=now, production_dispatch=True)
+        if dispatch.action != "run":
+            if dispatch.action == "ticket":
                 _record_outcome(report, entry.slug, "submission_rejected")
-                cause = prod_inc.message or decision.reason
+                cause = prod_inc.message or dispatch.reason
                 files = (prod_inc.target.file,) if prod_inc.target.file else ()
                 incidents.open_ticket(root, entry.slug, prod_inc, cause=cause, files=files)
                 return False, f"Chờ dev lead sửa code: {cause}", None
-            if decision.retry_at is not None:
-                return False, f"bước produce đang chờ thử lại lúc {decision.retry_at.isoformat()}", None
-            return False, f"bước produce: {decision.reason}", None
+            if dispatch.retry_at is not None:
+                return False, f"bước produce đang chờ thử lại lúc {dispatch.retry_at.isoformat()}", None
+            return False, f"bước produce: {dispatch.reason}", None
         if prod_inc.code != "dispatch":
             clear_agent_retry(root, entry.slug, "produce")
+        progress_before = decision.submission_fingerprint(root, project_dir, state, "produce", brief)
         try:
             with gpu_mutex(root), _production_running(root, entry.slug):
                 deps.python_steps["produce"](project_dir)
@@ -2911,6 +2943,10 @@ def _execute_produce(
             return False, _sanitize_reason(exc), exc
         incidents._record_attempt_at(root, entry.slug, prod_inc, "submitted", production_retry._now())
         clear_retry(root, entry.slug)
+        decision.record_submission(
+            root, project_dir, "produce", progress_before,
+            decision.submission_fingerprint(root, project_dir, deps.read_state(project_dir), "produce", brief),
+        )
         _record_outcome(report, entry.slug, "submitted")
         return True, None, None
 
@@ -2936,6 +2972,12 @@ def _run_parallel_branches(
             return ("blocked", None, f"bước produce lỗi: {err}",
                     production_retry.production_incident(root, entry.slug))
         b_log_dir = root / "topics" / "logs" / entry.slug / f"parallel-{b_step}"
+        state = deps.read_state(project_dir)
+        stalled = decision.stalled_submission(root, project_dir, state, b_step, brief_context)
+        if stalled:
+            decision.prepare_exit(root, entry.slug, stalled)
+            return "blocked", None, stalled.reason, stalled.incident
+        progress_before = decision.submission_fingerprint(root, project_dir, state, b_step, brief_context)
         status, log_p, _, meta = _run_agent_invocation(
             root,
             deps,
@@ -2980,6 +3022,10 @@ def _run_parallel_branches(
                 root, entry.slug, pre_inc, "submitted", production_retry._now()
             )
         _record_outcome(report, entry.slug, "submitted")
+        decision.record_submission(
+            root, project_dir, b_step, progress_before,
+            decision.submission_fingerprint(root, project_dir, deps.read_state(project_dir), b_step, brief_context),
+        )
         with _topic_lock(entry.slug):
             clear_agent_retry(root, entry.slug, b_step)
         return "ok", log_p, None, None
@@ -3372,6 +3418,13 @@ def _run_topic(
                 pre_script_hash: str | None = None
                 invoke_meta: dict[str, Any] | None = None
                 if step in AGENT_STEPS:
+                    used_guidance = _active_leader_guidance(root, project_dir)
+                    stalled = decision.stalled_submission(root, project_dir, state, step, brief_context)
+                    if stalled:
+                        decision.prepare_exit(root, entry.slug, stalled)
+                        _mark_blocked(root, entry.slug, stalled.reason, report, failure=stalled.incident)
+                        break
+                    progress_before = decision.submission_fingerprint(root, project_dir, state, step, brief_context)
                     if step in {"draft", "revise_medical"}:
                         try:
                             rev_root_tmp, _ = _revision_root_or_error(project_dir)
@@ -3938,17 +3991,20 @@ def _run_topic(
                 if step in AGENT_STEPS:
                     guidance_path = _leader_guidance_path(root, entry.slug)
                     if guidance_path.is_file():
-                        active_guidance = _active_leader_guidance(root, project_dir)
+                        active_guidance = used_guidance
                         keep_review = (active_guidance and active_guidance.get("step") == "product_review"
                                        and active_guidance.get("source") == "doctor-review-retry"
                                        and step == "visual_review")
-                        if not keep_review and (
-                            active_guidance is None or active_guidance.get("step") == step or new_state != state
-                        ):
+                        if (active_guidance and not keep_review and read_yaml(guidance_path) == active_guidance
+                                and (active_guidance.get("step") == step or new_state != state)):
                             guidance_path.unlink(missing_ok=True)
                     with _topic_lock(entry.slug):
                         clear_agent_retry(root, entry.slug, step)
                         clear_model_resume(root, entry.slug)
+                    decision.record_submission(
+                        root, project_dir, step, progress_before,
+                        decision.submission_fingerprint(root, project_dir, new_state, step, brief_context),
+                    )
 
                 if once:
                     return True

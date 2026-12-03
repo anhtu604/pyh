@@ -16,6 +16,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -42,6 +43,7 @@ from healthvideo.visuals import anatomy_library
 from healthvideo.workflows import (
     app_update,
     auto_publish,
+    decision,
     doctor_questions,
     factory,
     factory_deps,
@@ -52,6 +54,7 @@ from healthvideo.workflows import (
     review_budget,
     runner,
     standards,
+    storyboard_parts,
     visual_assets,
 )
 from healthvideo.workflows import (
@@ -61,6 +64,11 @@ from healthvideo.workflows import (
 REPO = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).with_name("cases")
 MAX_TICKS = 6
+LIVE3_TICKETS = {
+    "xuong-ca-produce-loop-ticket": "6f647c6fb6da",
+    "hiv-credit-card-ticket": "604b61dd80c4",
+    "vitamin-c-revise-product-ticket": "560108d2c7bc",
+}
 FINISHED = {
     WorkflowState.VIDEO_APPROVED, WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL,
     WorkflowState.TOPIC_REJECTED,
@@ -471,7 +479,8 @@ def _replay(case, root, monkeypatch):
     _pin_runtime(monkeypatch, captured_at, version, release=release)
     exec_root = (
         Path("\\\\?\\" + str(clean_root))
-        if os.name == "nt" and len(str(clean_root)) >= 115
+        if os.name == "nt" and (len(str(clean_root)) >= 115
+                              or case.name in {*LIVE3_TICKETS, "gao-lut-product-review-stall"})
         else clean_root
     )
     entry, = load_queue(exec_root)
@@ -490,9 +499,33 @@ def _replay(case, root, monkeypatch):
     previous = _failure_hashes(exec_root, slug, manifest.active_revision)
 
     invoked = []
+    hiv_pending = []
+    revision = runner.resolve_project_layout(project).artifact_root
+    guidance_path = blocked.with_name("leader-guidance.yaml")
+    old_guidance = guidance_path.read_bytes() if case.name == "vitamin-c-revise-product-ticket" else None
+    hiv_original = {}
+    if case.name == "hiv-credit-card-ticket":
+        hiv_original = {p.name: p.read_bytes() for p in (revision / "storyboard/parts").glob("*.yaml")}
 
     def invoke(slots, _prompt, *, log_dir, step, **_kwargs):
         invoked.append((step, _kwargs.get("role"), _prompt))
+        if case.name == "hiv-credit-card-ticket" and step == "storyboard_design":
+            pending = {
+                sid for sid, status in storyboard_parts.part_status(revision).items() if status != "ok"
+            }
+            hiv_pending.append(pending)
+            if pending == {"S89"}:
+                part_path = revision / "storyboard/parts/S89.yaml"
+                part = files.read_yaml(part_path)
+                first, = part["shots"]
+                split = {"kind": "phrase", "line_id": part["script_line_id"], "phrase": "lời khuyên y khoa"}
+                first.update(kind="recap", component="StoryShot", text_windows=[])
+                second = {**first, "id": "S89_SH02", "start": split}
+                first["end"] = split
+                part["shots"].append(second)
+                part.pop("validation_error")
+                part["status"] = "ok"
+                files.write_yaml_atomic(part_path, part)
         digest = production_retry.agent_fingerprint(exec_root, project, step, brief)
         calls[step, digest] += 1
         return AgentResult(slots[0].cli, True, False, log_dir / "stub.log", model=slots[0].model)
@@ -504,6 +537,11 @@ def _replay(case, root, monkeypatch):
         else:
             digest = production_retry.production_fingerprint(exec_root, path, factory_deps.read_state(path))
         calls["produce", digest] += 1
+        if case.name == "xuong-ca-produce-loop-ticket":
+            return production.produce_project(
+                path, SimpleNamespace(provider_name="replay"), factory_deps._run_render_argv, dry_run=False,
+                hold_for_product_review=True,
+            )
         raise ValueError("Replay: producer stub has no render output")
 
     def stub_engine(step, input_value):
@@ -529,6 +567,9 @@ def _replay(case, root, monkeypatch):
         # Production runs repair in a separate service. Give it one turn
         # before scanning the queue to pick up the handoff or ticket release.
         repair_service.repair_once(exec_root, slug, invoke=invoke)
+    if case.name == "vitamin-c-revise-product-ticket":
+        released_action = decision.next_action(exec_root, slug, now=captured_at)
+        assert released_action.step == "produce" and not released_action.forced, released_action
 
     for _ in range(MAX_TICKS):
         runner.run_queue(exec_root, deps, max_steps_per_topic=6)
@@ -539,8 +580,49 @@ def _replay(case, root, monkeypatch):
                                   f"blocked.txt: {_reason(exec_root, slug, initial)}")
         manifest = runner.resolve_project_layout(project).manifest
         outcome = _exit(exec_root, slug, project, manifest, calls, previous, captured_at)
-        if not calls and outcome:
+        if outcome and (not calls or case.name in LIVE3_TICKETS):
             break
+    if case.name in LIVE3_TICKETS:
+        suffix = LIVE3_TICKETS[case.name]
+        assert incidents.read_ticket(exec_root, f"{slug}-{suffix}")["status"] == "fixed"
+        action = decision.next_action(exec_root, slug, now=captured_at)
+        assert action.kind != "await_dev", action
+        if case.name == "xuong-ca-produce-loop-ticket":
+            assert action.kind == "ask_doctor" or (
+                action.step == "repair" and action.incident.code == "needs_asset.visual_exhausted"
+            ), action
+            assert sum(n for (step, _), n in calls.items() if step == "produce") == 1
+            if action.kind != "ask_doctor":
+                action = runner._queue_action(exec_root, slug, runner.RunReport(), deps, brief, manifest.state)
+                assert action.kind == "ask_doctor" or action.owner == "fixer", action
+        elif case.name == "hiv-credit-card-ticket":
+            assert hiv_pending == [{"S89"}], hiv_pending
+            assert any(step == "storyboard_design" and role == "fixer" and "S89:" in prompt
+                       for step, role, prompt in invoked)
+            assert storyboard_parts.part_status(revision)["S89"] == "ok"
+            assert files.read_yaml(revision / "storyboard/parts/S89.yaml")["shots"][0]["component"] == "StoryShot"
+            assert all((revision / "storyboard/parts" / name).read_bytes() == raw
+                       for name, raw in hiv_original.items() if name != "S89.yaml")
+            runner.run_queue(exec_root, deps, max_steps_per_topic=6)
+            assert hiv_pending == [{"S89"}], hiv_pending
+            assert decision.next_action(exec_root, slug, now=captured_at).kind != "await_dev"
+        else:
+            assert runner._active_leader_guidance(exec_root, project) is None
+            assert guidance_path.read_bytes() == old_guidance
+            assert all("production_in_progress, library" not in prompt for _, _, prompt in invoked)
+            assert [step for (step, _), n in calls.items() for _ in range(n)] == ["produce"]
+            history = incidents._read_journal(blocked.with_name("holds.yaml"))["incidents"]
+            assert any(
+                row["incident"] and row["incident"]["station"] == "produce"
+                and row["incident"]["code"] == "dispatch"
+                and row["incident"]["target"]["file"] == "storyboard/storyboard.yaml"
+                for row in history
+            )
+        assert not safety_errors, safety_errors
+        assert outcome, action
+        return outcome, calls
+    if case.name == "gao-lut-product-review-stall":
+        assert any(step == "product_review" for step, _, _ in invoked), decision.next_action(exec_root, slug)
     if case.name == "hiv":
         assert "8fe5113d601553dcf180b0081aba7349023b4fbc6e49bf0da6b5ec1f3e1a8c90" in previous["storyboard_design"]
         assert any(step == "storyboard_design" and role == "fixer" and "S89" in prompt

@@ -3681,6 +3681,8 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
                     delegate_role=inferred_role,
                     wake=True,
                 )
+        if answered.get('kind') == 'storyboard_medical_lock':
+            dashboard_operations.pause_project(root, slug, reason=label)
         decision_text = '. '.join(part for part in (label, extra_text) if part)
         chat_text = (
             f'Quyết định Trạm {station}: {decision_text}'

@@ -577,7 +577,9 @@ def _produce_v2_inner(
     if visual_index.is_file() and not review_complete(layout.artifact_root):
         pending = read_yaml(visual_index)
         unprocessed = visual_report.is_file() and pending.get('review_sha256') != sha256_file(visual_report)
-        if pending.get('contact_sheet') and not unprocessed and (layout.artifact_root / 'renders' / OUTPUT_NAME).is_file():
+        if (pending.get('contact_sheet') and not unprocessed
+                and not any(asset.get('needs_asset') for asset in pending.get('assets', ()))
+                and (layout.artifact_root / 'renders' / OUTPUT_NAME).is_file()):
             require_preview_renderer(layout.artifact_root / 'renders' / V2_RENDER_MANIFEST_NAME,
                                      renderer.__name__.rsplit('.', 1)[-1])
             visual_identity(layout.artifact_root)
