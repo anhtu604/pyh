@@ -85,6 +85,11 @@ from healthvideo.workflows.gate_review import (
     hash_reviewed_artifacts,
     medical_reviewed_paths,
 )
+from healthvideo.workflows.guidance import (
+    BRIEF_MAX_BYTES,
+    FEEDBACK_MAX_BYTES,
+    truncate_utf8,
+)
 from healthvideo.workflows.production_retry import (
     _sanitize_reason,
     agent_fingerprint,
@@ -369,6 +374,7 @@ HARD_RULES: tuple[str, ...] = (
     "Không commit, không push, không đổi nhánh git.",
     "Chỉ sửa file trong thư mục project được giao; ngoại lệ duy nhất là thêm component SVG mới trong `video/src/anatomy/` kèm test.",
     "Không đăng bài hay tải gì lên mạng xã hội.",
+    "Báo cáo cuối lượt ngắn gọn, chỉ gồm các tệp đã sửa, lệnh kiểm đã chạy và kết quả (không áp cho nội dung sản phẩm như lời đọc, kịch bản, bài đăng vốn cần giữ đầy đủ chất lượng).",
 )
 
 PROMPT_FIELDS: tuple[str, ...] = (
@@ -862,20 +868,41 @@ def rejected_fix_entries(
     ]
 
 
+FIX_LEDGER_PROMPT_LIMIT = 3
+FIX_LEDGER_MAX_BYTES = 1200
+_FIX_LEDGER_REASON_CHARS = 180
+
+
 def _fix_ledger_prompt_block(root: Path, slug: str, *, revision: str, step: str) -> str:
     rejected = rejected_fix_entries(root, slug, revision=revision, step=step)
     if not rejected:
         return ""
+    ledger_pointer = f"topics/logs/{slug}/fix-ledger.yaml"
+    recent = rejected[-FIX_LEDGER_PROMPT_LIMIT:]
     lines = ["## Các lượt sửa trước đã bị trả về (KHÔNG lặp lại cùng cách)"]
-    for row in rejected[-6:]:
-        scenes = ", ".join(row.get("scenes") or ()) or "(không nêu cảnh)"
+    seen_keys: set[tuple[str, str]] = set()
+    for row in reversed(recent):
+        raw_scenes = list(row.get("scenes") or ())
+        if len(raw_scenes) > 8:
+            scenes = f"{', '.join(raw_scenes[:6])} … (+{len(raw_scenes) - 6})"
+        else:
+            scenes = ", ".join(raw_scenes) or "(không nêu cảnh)"
         issues = ", ".join(row.get("issues") or ()) or "(không nêu mã issue)"
-        reason = str(row.get("rejection") or "").strip() or "(không rõ lý do)"
+        reason = " ".join(str(row.get("rejection") or "").split()) or "(không rõ lý do)"
+        if len(reason) > _FIX_LEDGER_REASON_CHARS:
+            reason = reason[: _FIX_LEDGER_REASON_CHARS - 3].rstrip() + "..."
+        dedup_key = (scenes, reason)
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
         lines.append(
             f"- [{row.get('at', '')}] vai={row.get('owner_role', '')} | cảnh={scenes} "
             f"| mục={issues} | bị trả về vì: {reason}"
         )
-    return "\n".join(lines)
+    omitted = len(rejected) - len(recent)
+    if omitted > 0:
+        lines.append(f"- … còn {omitted} lượt cũ hơn trong `{ledger_pointer}`.")
+    return truncate_utf8("\n".join(lines), FIX_LEDGER_MAX_BYTES, pointer=ledger_pointer)
 
 
 def _extract_fix_context(
@@ -1058,7 +1085,16 @@ def _build_step_prompt(
     if step.startswith("revise_") or step in {"draft", "script_review", "storyboard_design"}:
         prompt_fields["reject_note"] = deps.reject_note(project_dir) or ""
     if step == "revise_product":
-        prompt_fields["reject_note"] = product_review.revision_notes(project_dir)
+        rev_notes = product_review.revision_notes(project_dir)
+        leader_prefix = "- Yêu cầu điều phối từ Leader: "
+        if leader_prefix in rev_notes and len(rev_notes.encode("utf-8")) > BRIEF_MAX_BYTES:
+            guidance_pointer = f"topics/logs/{entry.slug}/leader-guidance.yaml"
+            # Preserve the trailing allowed-scenes / medical-lock note while capping the duplicated leader brief.
+            marker = "\nCảnh được phép sửa trong storyboard/assets:"
+            head, sep, tail = rev_notes.partition(marker)
+            head = truncate_utf8(head, 1536, pointer=guidance_pointer)
+            rev_notes = f"{head}{sep}{tail}" if sep else truncate_utf8(rev_notes, BRIEF_MAX_BYTES, pointer=guidance_pointer)
+        prompt_fields["reject_note"] = rev_notes
     if step == 'revise_medical' and (project_dir / 'project.yaml').is_file():
         from healthvideo.workflows import rework
 
@@ -1095,9 +1131,12 @@ def _build_step_prompt(
         block = holds.block(root, entry.slug)
         if block:
             diagnostic = _sanitize_reason(RuntimeError(block['reason']))
+            diagnostic_short = truncate_utf8(
+                diagnostic, 2048, pointer=f"topics/logs/{entry.slug}/blocked.txt",
+            )
             prompt_fields['reject_note'] = (prompt_fields.get('reject_note', '')
                                            + '\nLỗi kiểm tra cần sửa trong phạm vi bước này: '
-                                           + diagnostic[-6000:])
+                                           + diagnostic_short)
     prompt = render_prompt(step, company=deps.company, role=role, use_fixer=use_fixer, **prompt_fields)
     from healthvideo.workflows import script_review
 
@@ -1214,7 +1253,7 @@ def _build_step_prompt(
         revision_dir = resolve_project_layout(project_dir).artifact_root
         if r5_active(revision_dir):
             r5_note = _r5_prompt_block(step, entry.slug)
-    standards_block = prompt_block(root, slug=entry.slug)
+    standards_block = prompt_block(root, slug=entry.slug, step=step)
     stale_visual_note = (
         prepare_stale_review(resolve_project_layout(project_dir).artifact_root)
         if step == 'visual_review' and (project_dir / 'project.yaml').is_file() else ''
@@ -1230,16 +1269,22 @@ def _build_step_prompt(
         if problem:
             shorts_plan_note = f'Lỗi kế hoạch short cần sửa trong phạm vi bước này: {problem}'
     guidance = _active_leader_guidance(root, project_dir)
+    guidance_matches = bool(guidance and (not guidance.get("step") or guidance.get("step") == step))
+    guidance_pointer = f"topics/logs/{entry.slug}/leader-guidance.yaml"
     guidance_note = (
-        "## Hướng dẫn xử lý lỗi từ Điều phối viên trưởng\n" + _execution_brief(str(guidance["brief"]))
-        if guidance and str(guidance.get("brief") or "").strip()
+        "## Hướng dẫn xử lý lỗi từ Điều phối viên trưởng\n"
+        + truncate_utf8(_execution_brief(str(guidance["brief"])), BRIEF_MAX_BYTES, pointer=guidance_pointer)
+        if guidance_matches and str(guidance.get("brief") or "").strip()
         else ""
     )
     if guidance and guidance.get("step") == step and guidance.get("validation_feedback"):
+        feedback_text = truncate_utf8(
+            str(guidance["validation_feedback"]), FEEDBACK_MAX_BYTES, pointer=guidance_pointer,
+        )
         guidance_note = (
             (guidance_note + "\n\n" if guidance_note else "")
             + "Đầu ra trước bị trả lại:\n"
-            + str(guidance["validation_feedback"])
+            + feedback_text
         )
     fix_ledger_note = (
         _fix_ledger_prompt_block(

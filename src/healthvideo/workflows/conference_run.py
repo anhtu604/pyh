@@ -580,9 +580,10 @@ def visual_closure_notes(root: Path, project: Path, revision: str) -> str:
             if row['revision'] == revision and row['requester'] == 'art_director' and row['status'] == 'dropped']
     if not rows:
         return ''
+    recent = rows[-5:]
     return ('Hội chẩn đã đóng các issue dưới đây. Không lặp lại cùng nhận xét trên cùng bằng chứng. '
             'Vẫn phải kiểm hình hiện hành và báo lỗi an toàn.\n'
-            + '\n'.join(f"- {row['location']} ({row['criterion']}): {row['decision']['reason']}" for row in rows))
+            + '\n'.join(f"- {row['location']} ({row['criterion']}): {row['decision']['reason']}" for row in recent))
 
 
 def check_script_assignment(guide: dict, before: bytes, after: bytes) -> None:

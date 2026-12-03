@@ -9,7 +9,35 @@ from healthvideo.storage.files import canonical_json_hash, read_yaml
 from healthvideo.workflows import holds, incidents, production_retry
 
 VERSION = 1
+BRIEF_MAX_BYTES = 4096
+FEEDBACK_MAX_BYTES = 4096
 _LEGACY_LOCATION = re.compile(r"\b(?:(?:S|CL|L|N)\d+|OUTRO)\b")
+
+
+def truncate_utf8(text: str, max_bytes: int, *, pointer: str | None = None) -> str:
+    """Keep the leading prefix within ``max_bytes`` UTF-8 bytes and append a file pointer if trimmed."""
+    cleaned = text.strip()
+    if max_bytes <= 0 or len(cleaned.encode('utf-8')) <= max_bytes:
+        return cleaned
+    suffix = (
+        f'\n… (đã rút gọn; đọc bản đầy đủ tại `{pointer}`)'
+        if pointer
+        else '\n… (đã rút gọn)'
+    )
+    suffix_bytes = suffix.encode('utf-8')
+    budget = max_bytes - len(suffix_bytes)
+    if budget <= 0:
+        return suffix.lstrip()
+    raw = cleaned.encode('utf-8')[:budget]
+    head = raw.decode('utf-8', errors='ignore').rstrip()
+    # Prefer cutting at a newline or space near the end to avoid chopping words mid-token.
+    min_cut = int(len(head) * 0.85)
+    for sep in ('\n', ' '):
+        pos = head.rfind(sep)
+        if pos >= min_cut:
+            head = head[:pos].rstrip()
+            break
+    return f'{head}{suffix}'
 
 
 def _observed_hash(project: Path, failure: incidents.Incident, visual_candidates: bool) -> str:

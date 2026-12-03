@@ -1078,11 +1078,20 @@ def _delegate_content_fix(
                 and not (source == 'doctor-escalation' and question_id) else []
             )
             if requests:
-                notes = [
-                    f"{request['brief']}\n{change_request.context_label(request['context'])}".strip()
-                    for _, request in requests
-                ]
-                brief += '\n\nYêu cầu sửa đang mở (giữ các khóa y khoa của bước này)\n' + '\n\n'.join(notes)
+                seen_briefs: set[str] = {plan.brief.strip()}
+                notes: list[str] = []
+                for _, request in reversed(requests):
+                    req_brief = str(request.get('brief') or '').strip()
+                    if not req_brief or req_brief in seen_briefs:
+                        continue
+                    seen_briefs.add(req_brief)
+                    label = change_request.context_label(request['context'])
+                    notes.append(f'{req_brief}\n{label}'.strip())
+                    if len(notes) >= 3:
+                        break
+                if notes:
+                    notes.reverse()
+                    brief += '\n\nYêu cầu sửa đang mở (giữ các khóa y khoa của bước này)\n' + '\n\n'.join(notes)
             write_yaml_atomic(guidance_path, {
                 'guidance_version': persisted_guidance.VERSION,
                 **({'origin': persisted_guidance.binding(project_dir, failure)} if failure else {}),
@@ -2950,11 +2959,14 @@ def _handle_validation_rejection(
     if decision.action == 'ask_doctor':
         if existing is not None:
             doctor_questions.supersede(root, slug, reason='Cập nhật câu hỏi bác sĩ về lỗi bộ kiểm lặp.')
-        direction_base = str(guidance.get('brief') or '').strip()
+        direction_base = re.sub(
+            r'\n*Lỗi bộ kiểm cần tránh:.*$', '', str(guidance.get('brief') or '').strip(), flags=re.DOTALL,
+        ).strip()
+        short_feedback = persisted_guidance.truncate_utf8(feedback, 1500)
         direction = (
-            f'{direction_base}\nLỗi bộ kiểm cần tránh: {feedback}'.strip()
+            f'{direction_base}\nLỗi bộ kiểm cần tránh: {short_feedback}'.strip()
             if direction_base
-            else f'Sửa lại đúng phạm vi bước {guidance_step}; tránh lỗi: {feedback}'
+            else f'Sửa lại đúng phạm vi bước {guidance_step}; tránh lỗi: {short_feedback}'
         )
         options = [
             {
@@ -3306,6 +3318,49 @@ def _needs_asset_escalation(failure: incidents.Incident, key: str, count: int) -
     return replace(failure, input_hash=canonical_json_hash(evidence), klass='doctor_decision')
 
 
+def _summarize_visual_evidence(visual_evidence: list[dict], *, max_bytes: int = 2800) -> str:
+    """Compact visual review rejections by asset and report so shared assets do not bloat briefs."""
+    lines: list[str] = []
+    for item in visual_evidence:
+        asset = str(item.get('asset') or '').strip()
+        scenes = [str(s).strip() for s in (item.get('scenes') or ()) if str(s).strip()]
+        scene_label = ', '.join(scenes[:12]) + (f' (+{len(scenes) - 12})' if len(scenes) > 12 else '')
+        lines.append(f'- {asset} ({scene_label})' if scene_label else f'- {asset}')
+        last_prompt = ' '.join(str(item.get('last_prompt') or '').split())
+        if last_prompt:
+            if len(last_prompt) > 220:
+                last_prompt = last_prompt[:217].rstrip() + '...'
+            lines.append(f'  last_prompt: {last_prompt}')
+        rejections = item.get('rejections') or []
+        grouped: dict[tuple[str, str], list[str]] = {}
+        report_order: list[str] = []
+        for row in rejections:
+            if not isinstance(row, Mapping):
+                continue
+            report = str(row.get('report') or '').strip()
+            reason = ' '.join(str(row.get('reason') or '').split())
+            if len(reason) > 220:
+                reason = reason[:217].rstrip() + '...'
+            if report and report not in report_order:
+                report_order.append(report)
+            scene = str(row.get('scene') or '').strip()
+            grouped.setdefault((report, reason), [])
+            if scene and scene not in grouped[(report, reason)]:
+                grouped[(report, reason)].append(scene)
+        keep_reports = set(report_order[-3:])
+        emitted = 0
+        for (report, reason), r_scenes in grouped.items():
+            if keep_reports and report not in keep_reports:
+                continue
+            r_label = ', '.join(r_scenes[:6]) + (f' (+{len(r_scenes) - 6})' if len(r_scenes) > 6 else '')
+            prefix = f'{report} [{r_label}]' if r_label else report
+            lines.append(f'  - {prefix}: {reason}')
+            emitted += 1
+            if emitted >= 4:
+                break
+    return persisted_guidance.truncate_utf8('\n'.join(lines), max_bytes, pointer='reviews/visual/')
+
+
 def _handle_needs_asset(
     root: Path,
     slug: str,
@@ -3355,9 +3410,10 @@ def _handle_needs_asset(
             'đầy đủ metadata, nguồn và giấy phép từ hồ sơ asset.'
         )
     if visual_evidence:
-        direction += '\nBằng chứng các lượt duyệt hình:\n' + yaml.safe_dump(
-            visual_evidence, allow_unicode=True, sort_keys=False,
-        )
+        direction += '\nBằng chứng các lượt duyệt hình:\n' + _summarize_visual_evidence(visual_evidence)
+    direction = persisted_guidance.truncate_utf8(
+        direction, persisted_guidance.BRIEF_MAX_BYTES, pointer='reviews/visual/',
+    )
     now = datetime.now(UTC)
 
     if prior_count == 0:
