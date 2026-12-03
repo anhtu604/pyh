@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Literal
 
 import yaml
@@ -31,7 +31,11 @@ Action = Literal["run", "skip_no_change", "wait_dependency", "route_to_owner", "
 ReleaseReason = Literal["input_changed", "ticket_fixed", "doctor_decision", "new_evidence"]
 _TRANSIENT_BACKOFF = (120, 600, 1800)
 _MAX_TECHNICAL_ATTEMPTS = 2
+AGENT_LOOP_LIMIT = 3
+AGENT_LOOP_CODE = "decision.agent_loop"
 _IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
+_AGENT_FAILURE_OUTCOMES = frozenset({"validation_rejected", "locked_output_discarded", "failed"})
+_AGENT_COMPLETION_OUTCOMES = frozenset({"submitted", "agent_progress"})
 
 
 @dataclass(frozen=True)
@@ -436,7 +440,10 @@ def _entry(entries: dict[str, dict], incident: Incident) -> dict:
 def _record_attempt_at(root: Path, slug: str, incident: Incident, outcome: str, at: datetime) -> None:
     with _journal(root, slug) as entries:
         entry = _entry(entries, incident)
-        entry["attempts"].append({"at": at.isoformat(), "outcome": outcome})
+        attempt = {"at": at.isoformat(), "outcome": outcome}
+        if outcome in _AGENT_FAILURE_OUTCOMES:
+            attempt.update(message=incident.message, klass=incident.klass, evidence=list(incident.evidence))
+        entry["attempts"].append(attempt)
         if outcome == "failed":
             for release in entry["releases"]:
                 if datetime.fromisoformat(release["at"]) <= at:
@@ -445,6 +452,98 @@ def _record_attempt_at(root: Path, slug: str, incident: Incident, outcome: str, 
 
 def record_attempt(root: Path, slug: str, incident: Incident, outcome: str) -> None:
     _record_attempt_at(root, slug, incident, outcome, _now())
+
+
+_AGENT_LOG_NAME = re.compile(r"\d{8}T\d{12}-(?:agy|claude|codex|omniroute)\.log")
+_VALIDATION_PASSED = re.compile(
+    r"(?:validat\w*|kiểm tra)[^\r\n]{0,160}(?<!không )(?<!chưa )(?<!not )\b(?:passed|passes|đạt)\b",
+    re.IGNORECASE,
+)
+
+
+def _agent_reported_validation(logs: Path, failure: Incident) -> bool:
+    if not failure.code.startswith("agent.validation."):
+        return False
+    for item in failure.evidence:
+        name = PureWindowsPath(item).name
+        path = logs / name
+        if not _AGENT_LOG_NAME.fullmatch(name) or path.is_symlink():
+            continue
+        try:
+            with path.open("rb") as stream:
+                end = stream.seek(0, os.SEEK_END)
+                stream.seek(max(0, end - 16_384))
+                summary = stream.read(16_384).decode("utf-8", errors="replace")
+        except FileNotFoundError:
+            continue
+        if _VALIDATION_PASSED.search(summary):
+            return True
+    return False
+
+
+def repeated_agent_fault(root: Path, slug: str, revision: str, station: str) -> Incident | None:
+    """Find the current streak of agent outcomes, independent of the input hash."""
+    events = []
+    logs = _logs(root, slug)
+    journal = _read_journal(logs / "incidents.yaml")
+    for row in journal["incidents"]:
+        data = row.get("incident") or {}
+        if data.get("revision") != revision or data.get("station") != station:
+            continue
+        failure = incident_from_data(data)
+        if failure.code == AGENT_LOOP_CODE:
+            events.extend((datetime.fromisoformat(item["at"]), None, False)
+                          for item in row["releases"] if item["why"] in {"ticket_fixed", "doctor_decision"})
+            continue
+        outcomes = _AGENT_FAILURE_OUTCOMES | _AGENT_COMPLETION_OUTCOMES
+        attempts = [item for item in row["attempts"] if item["outcome"] in outcomes]
+        if not attempts and failure.code.startswith("agent.validation.") and failure.evidence:
+            # Historical validation failures were journaled only when routed back to their owner.
+            attempts = [item for item in row["attempts"] if item["outcome"] == "dispatched"][:1]
+        for attempt in attempts:
+            outcome = attempt["outcome"]
+            if outcome == "failed" and (
+                failure.code == "dispatch"
+                or ("message" not in attempt
+                    and not any(_AGENT_LOG_NAME.fullmatch(PureWindowsPath(item).name) for item in failure.evidence))
+            ):
+                # A dispatch row or legacy diagnosis without an agent log is not an agent result.
+                continue
+            observed = replace(failure, message=attempt.get("message", failure.message),
+                               klass=attempt.get("klass", failure.klass),
+                               evidence=tuple(attempt.get("evidence", failure.evidence)))
+            resolved = outcome in _AGENT_COMPLETION_OUTCOMES or observed.klass == "transient"
+            technical = (outcome == "locked_output_discarded" or observed.klass == "code_defect"
+                         or observed.code.startswith("agent.no_"))
+            events.append((datetime.fromisoformat(attempt["at"]), None if resolved else observed, technical))
+    streak = []
+    identity = None
+    for at, failure, technical in sorted(events, key=lambda event: event[0], reverse=True):
+        if failure is None:
+            break
+        message = " ".join(re.sub(r"\b[0-9a-f]{32,64}\b", "<hash>", failure.message.casefold()).split())
+        signature = (*failure._fault(), message)
+        if identity is not None and signature != identity:
+            break
+        identity = signature
+        streak.append((at, failure, technical))
+    if len(streak) < AGENT_LOOP_LIMIT:
+        return None
+    latest = streak[0][1]
+    evidence = {
+        item
+        for at, failure, _ in streak[:AGENT_LOOP_LIMIT]
+        for item in (*failure.evidence, f"{at.isoformat()} | incident {failure.key()}")
+    }
+    start = streak[-1][0].isoformat()
+    return Incident(
+        revision, station, AGENT_LOOP_CODE, latest.target,
+        canonical_json_hash([identity, start]),
+        "code_defect" if any(technical or _agent_reported_validation(logs, failure)
+                             for _, failure, technical in streak[:AGENT_LOOP_LIMIT]) else "doctor_decision",
+        f"Cùng lỗi sau {len(streak)} lượt ở {station}: {latest.message or latest.code}",
+        tuple(sorted(evidence)),
+    )
 
 
 def incident_from_data(data: dict) -> Incident:
@@ -693,6 +792,10 @@ def ticket_asset_paths(ticket: dict) -> list[str]:
     return sorted(set(paths).union(path for path in ticket.get("files", ()) if _TICKET_PNG.fullmatch(path)))
 
 
+def replacement_asset_paths(text: str) -> set[str]:
+    return set(_TICKET_PNG.findall(text))
+
+
 def _ticket_asset_root(root: Path, ticket: dict) -> Path:
     from healthvideo.storage.project_layout import resolve_project_layout
 
@@ -894,7 +997,6 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, asset
                 if commit and previous and (previous.startswith(commit) or commit.startswith(previous)):
                     raise ValueError("Commit này đã cấp một lượt thử cho phiếu.")
             if assets:
-                from healthvideo.workflows import repair_service
                 from healthvideo.workflows.production_retry import production_incident
 
                 # Escalations have their own key. Match the stored, un-rebased
@@ -905,7 +1007,6 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, asset
                 ):
                     ticket["release_incident_key"] = held.key()
                 fixed_by = _asset_ticket_fix(root, ticket, paths)
-                repair_service.retire_existing_asset_guidance(root, ticket)
             else:
                 fixed_by = commit
             ticket.update(status="fixed", fixed_by=fixed_by, fixed_at=_now().isoformat())
@@ -913,3 +1014,7 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, asset
         elif ticket["status"] != "fixed" or not (fixed_by.startswith("assets:") if assets else fixed_by.lower() == commit):
             raise ValueError("Phiếu kỹ thuật đã đóng.")
         _record_ticket_release(root, ticket)
+        if assets:
+            from healthvideo.workflows import repair_service
+
+            repair_service.retire_existing_asset_guidance(root, ticket)

@@ -1,0 +1,70 @@
+records:
+- id: europepmc-40269939
+  title: 'Fish bone migration: complications, diagnostic challenges, and treatment
+    strategies'
+  authors:
+  - Li D
+  - Zeng W
+  - Chen J
+  year: 2025
+  study_design: narrative review of case reports and case series
+  doi: 10.1186/s13017-025-00611-9
+  pmid: '40269939'
+  pmcid: PMC12016485
+  url: https://europepmc.org/articles/PMC12016485
+  journal: World Journal of Emergency Surgery
+  retraction_status: clean
+  key_findings: Có mô tả trực tiếp việc cố nuốt nắm cơm hoặc thức ăn gây xương di
+    chuyển sâu; không đo lực của cơm và không có nhóm so sánh để tính nguy cơ do cơm.
+    Crossmark báo Document is current ngày tra 2026-11-25.
+- id: europepmc-27461891
+  title: Oroesophageal Fish Bone Foreign Body.
+  authors:
+  - Kim HU
+  year: 2016
+  study_design: narrative review
+  doi: 10.5946/ce.2016.087
+  pmid: '27461891'
+  pmcid: PMC4977739
+  url: https://europepmc.org/articles/PMC4977739
+  retraction_status: clean
+- id: europepmc-26862844
+  title: 'Removal of foreign bodies in the upper gastrointestinal tract in adults:
+    European Society of Gastrointestinal Endoscopy (ESGE) Clinical Guideline.'
+  year: 2016
+  study_design: clinical guideline
+  doi: 10.1055/s-0042-100456
+  pmid: '26862844'
+  url: https://europepmc.org/article/MED/26862844
+  retraction_status: unverified
+- id: europepmc-31082115
+  title: Physiology, Swallowing
+  year: 2023
+  authors:
+  - Panara K
+  - Ramezanpour Ahangar E
+  - Padalia D
+  study_design: StatPearls textbook chapter
+  pmid: '31082115'
+  url: https://europepmc.org/article/MED/31082115
+  retraction_status: clean
+- id: europepmc-41809319
+  title: 'Esophageal Perforation Caused by an Ingested Fish Bone Leading to Aortic
+    Pseudoaneurysm: A Rare Vascular Complication in a 54-Year-Old Patient.'
+  year: 2026
+  study_design: case report
+  doi: 10.7759/cureus.103083
+  pmid: '41809319'
+  pmcid: PMC12968089
+  url: https://europepmc.org/articles/PMC12968089
+  retraction_status: unverified
+- id: europepmc-32144333
+  title: 'Retrospective observational analysis of esophageal foreign bodies: a novel
+    characterization based on shape.'
+  year: 2020
+  study_design: retrospective observational study
+  doi: 10.1038/s41598-020-61207-8
+  pmid: '32144333'
+  pmcid: PMC7060256
+  url: https://europepmc.org/articles/PMC7060256
+  retraction_status: clean

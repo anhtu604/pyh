@@ -1,0 +1,17 @@
+schema_version: '2.0'
+patient_population: general
+intervention: ascorbic acid vitamin C 1000 mg urinary oxalate randomized trial; vitamin
+  C supplementation incident kidney stones 26463139; ascorbate oxalate metabolism
+  kidney physiology review; kidney stone guideline vitamin C supplementation 2024
+  2025 2026; StatPearls renal physiology nephron oxalate; vitamin C common cold systematic
+  review supplementation
+comparison: ''
+outcome: health
+search_keywords:
+- ascorbic acid vitamin C 1000 mg urinary oxalate randomized trial
+- vitamin C supplementation incident kidney stones 26463139
+- ascorbate oxalate metabolism kidney physiology review
+- kidney stone guideline vitamin C supplementation 2024 2025 2026
+- StatPearls renal physiology nephron oxalate
+- vitamin C common cold systematic review supplementation
+language: vi

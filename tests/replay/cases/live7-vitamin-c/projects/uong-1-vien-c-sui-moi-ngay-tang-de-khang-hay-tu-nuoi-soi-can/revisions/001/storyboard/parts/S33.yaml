@@ -1,0 +1,67 @@
+schema_version: '1.0'
+id: S33
+start_frame: 7324
+duration_frames: 118
+narration: Thứ ba, về nguy cơ sỏi thận, oxalat tăng là điều chắc chắn, còn sỏi thật
+  là bài toán xác suất. Nguy cơ này rõ nhất ở nam giới và ở người đã từng có sỏi.
+script_line_id: N33
+claim_id: C17
+chapter_id: CH05
+source_marker: '[3, 4]'
+evidence_highlight: null
+script_sha256: 81946606507b8b68fb96f3647c304bddf32abd20eb19baf4208aceb5bc230dd7
+status: ok
+visual: whiteboard
+on_screen_text: 'Q3: Oxalat tăng là chắc, sỏi là xác suất ở nam và người có sỏi'
+visual_assets:
+- path: assets/illustrations/lab-urine-sample-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S33_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths:
+  - assets/r5/servier-kidney-section.png
+  question_ids:
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N33
+    phrase: xác suất.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S33_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths:
+  - assets/r5/servier-kidney-section.png
+  question_ids:
+  - Q3
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null

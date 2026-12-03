@@ -1,0 +1,28 @@
+incident_key: 85fbda9205e44846cc38671f6c3e59eddaa48f6a609b14c0ebe5e5a12a47fd73
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: produce
+code: 'legacy:valueerror: visual review exhausted: topic-specific svg overview is
+  required'
+target:
+  file: null
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: baec37438f413ed0c9293680b63ba02cfccaa775a70124f0951254e8b297f9a9
+klass: code_defect
+cause: Hai hình minh họa được gán chung cho 17 cảnh có ý khác nhau. Sau hai lượt tái
+  sinh, critic vẫn từ chối cả hai nhóm vì hình lặp, không khớp từng ý và nguồn ảnh
+  thay thế chưa được xác minh. Khi đọc quyết định reject ở round 2, visual_review
+  gọi _fallback_subject; nhánh này chỉ hỗ trợ gout/gút/urat nên ném ValueError cho
+  chủ đề hóc xương cá. Đây là điểm dừng tất định do phương án hình chưa đạt, không
+  phải lỗi mạng hay bằng chứng cần vá renderer hoặc ép fallback giải phẫu.
+code_version: 5a030ab
+status: fixed
+opened_at: '2026-12-02T09:28:25.791225+00:00'
+fixed_at: '2026-12-02T10:05:40.361296+00:00'
+fixed_by: 760d42e
+previous_fixes: []
+evidence: []
+files: []

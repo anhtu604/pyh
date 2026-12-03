@@ -51,6 +51,10 @@ def guard_real_processes(monkeypatch, request):
                 or shell and agent.search(payload)
                 or exe == "node" and re.search(r"[/\\]omniroute\.[cm]?js\b", payload, re.IGNORECASE)):
             forbidden(f"agent CLI ({exe})")
+        if (exe == "healthvideo"
+                or shell and re.search(r"\bhealthvideo(?:\.exe)?\b", payload, re.IGNORECASE)
+                or exe.startswith("python") and re.search(r"(?:^|\s)-m\s+healthvideo(?:\.cli)?(?:\s|$)", payload)):
+            forbidden("healthvideo CLI")
         if (shell or exe in {"python", "pythonw", "healthvideo"} or exe.startswith("python3")) and (
             worker.search(payload) or exe == "healthvideo" and re.match(r"app(?:\s|$)", payload)
         ):

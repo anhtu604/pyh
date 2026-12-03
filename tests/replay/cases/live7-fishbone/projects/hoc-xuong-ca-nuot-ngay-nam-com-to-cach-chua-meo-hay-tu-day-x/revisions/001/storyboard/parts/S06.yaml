@@ -1,0 +1,105 @@
+schema_version: '1.0'
+id: S06
+start_frame: 1426
+duration_frames: 366
+narration: Ống dẫn thức ăn ấy chính là thực quản. Chạy dọc xuống dạ dày, thực quản
+  có những đoạn thắt hẹp tự nhiên. Một đoạn hẹp nằm ngay sát cạnh một mạch máu rất
+  lớn trong lồng ngực. Hai ống này hoàn toàn riêng biệt, không thông nhau, nhưng nằm
+  kề sát nhau nên chuyện đường ăn mới liên quan tới mạch máu.
+script_line_id: N06
+claim_id: M01
+chapter_id: CH02
+source_marker: '[2]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: ae1d4303b219ef2c12412480b08860c771121d47a637f6f237fbe120d5145a02
+status: ok
+visual: anatomy_animation
+explainer_layer_id: L1
+visual_takeaway: Thực quản có vùng hẹp sinh lý nằm sát cung động mạch chủ.
+on_screen_text: Chỗ hẹp sinh lý của thực quản cạnh động mạch chủ
+anatomy:
+  subject: esophagus_aortic_arch_impaction
+  state: normal
+  severity: 0.0
+  motion: Đánh dấu vùng hẹp tự nhiên của thực quản gần cung động mạch chủ; giữ hai
+    cấu trúc tách biệt, không coi lòng ống thông nhau.
+shots:
+- id: S06_SH01
+  kind: mechanism
+  tier: organ
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: thuc_quan
+    compartment: vung_hep_sinh_ly
+    change: danh_dau_cho_hep_tu_nhien
+    outcome: nhan_dien_vi_tri_de_mac
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N06
+      phrase: Một đoạn hẹp
+  - actor: cung_dong_mach_chu
+    compartment: trung_that_canh_thuc_quan
+    change: hien_mach_mau_lon_ben_canh
+    outcome: thay_quan_he_giai_phau
+    start:
+      kind: phrase
+      line_id: N06
+      phrase: Một đoạn hẹp
+    end:
+      kind: phrase
+      line_id: N06
+      phrase: không thông nhau,
+  - actor: vach_ngan_mo
+    compartment: ranh_gioi_thuc_quan_mach
+    change: giu_ranh_gioi_hai_cau_truc
+    outcome: phan_biet_vi_tri_voi_ket_luan
+    start:
+      kind: phrase
+      line_id: N06
+      phrase: không thông nhau,
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Chỗ hẹp
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N06
+      phrase: Một đoạn hẹp
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Động mạch chủ
+    start:
+      kind: phrase
+      line_id: N06
+      phrase: Một đoạn hẹp
+    end:
+      kind: phrase
+      line_id: N06
+      phrase: không thông nhau,
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

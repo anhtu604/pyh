@@ -1,0 +1,86 @@
+schema_version: '1.0'
+id: S17
+start_frame: 4020
+duration_frames: 218
+narration: Một thử nghiệm ngắn ba ngày cho uống một hoặc hai gam, có giữ mẫu bằng
+  EDTA để loại nhiễu trong lọ. Ngay cả khi đó, chỉ số đo độ dễ kết cặn canxi oxalat
+  vẫn nhích lên ở cả người có sỏi lẫn người khỏe.
+script_line_id: N17
+claim_id: C10
+chapter_id: CH03
+source_marker: '[5]'
+evidence_highlight: null
+script_sha256: 94d0345f3952bf23290bcc5e4dc4773b1235faefdd7e13d47096e0bef22968a6
+status: ok
+visual: whiteboard
+on_screen_text: '3 ngày uống 1–2 g: tăng oxalat và nguy cơ kết tinh'
+visual_assets:
+- path: assets/illustrations/lab-urine-sample-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S17_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N17
+    phrase: bằng EDTA
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S17_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S17_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: phrase
+    line_id: N17
+    phrase: độ dễ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S17_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S17_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S17_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

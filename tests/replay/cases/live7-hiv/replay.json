@@ -1,0 +1,2872 @@
+{
+  "captured_at": "2026-12-03T12:53:36.381234+00:00",
+  "code_version": "38d066c",
+  "source_root": "E:\\Protect Your Health",
+  "stubs": {
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/caution.png": "76e6e2ee49e0c4817dddcaa448dc6248be07eb62b24f562c40f882514ae1173f",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/explain.png": "156edb47bae626e527597a09b3ab0ee7d26773181a90f24475f0fefca830075a",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/myth_bust.png": "5b40174a96384f9bdae66360197925974d71a3cd3634785e2aa9c21a6fe11f37",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/point_up.png": "0bf0eed765f5c44140eecd7c1733922a63cad87e98a71a77ae19c04892f3b352",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/pyh-logo.svg": "6c1607e2b9e9ac9493df88e05d4f3e31f4f6b30fddb786810bde98c0ace03b42",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/thinking.png": "6bc8948feb018334f7c09e9922ecbc7c03006227990b69fddd9fbc8872279ae1",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/thumbs_up.png": "147f9995f416fe79de394d2b78f75b858ddf63d44323a546e8713397dbf70e14",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/screening.csv": "368bcf0edd1bd867650cf58713200179fa279da1d222373b3d19d8b7f4dd2448"
+  },
+  "digests": {
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/project.yaml": "044603ad5a955f824997529384b5444372de2b667d5cc76e73ea2ffa820d9b32",
+    "topics/queue.yaml": "4946b05a1c09e1f4b53e5f602c5e846e3d250bb8e2ea00fd6b646e5df081c4e1",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/asset-manifest.yaml": "df316b938ffc353a8d2265efc8de8a87419013eb21b9929ad8ca8b73a38d196e",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/candidates.jsonl": "2e15597fb0a417d22a594dd4c7ec9e7322e6a94a0aa4122a720da002927a81a8",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/claims.yaml": "c1034bac4e353edce141eaa3ad886dafbff14eebcd53fd685ca0eb532d778b55",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/criteria.yaml": "a575018f7c6545d17e241f86918eba29bcfe1e84b315148ff703c9f3bb32fbd4",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/excluded-sources.yaml": "600fa31bc7be86fb8f736467b14ae76c8ff4588d83952b84b1d3b2091384069e",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/expert-brief.md": "29298f17116d549a68465497a6e833d8aa8e000f5309eb3658d3a836e02ef09d",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/included-sources.yaml": "702120452fa137eaa96c4dedae3ffb8bf698515c75d4879fa026e1db64f8ebfa",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/ledger.yaml": "4e22575f5a1bbf5f28fd4540aa489e1fc1a3936e4113b236209879ef5631c6ee",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/question.yaml": "29a6a3e8c370f97a476464c0d661875f036ccf01d48caf75981908c6c6e675c0",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/records.yaml": "1c3ee0f32d2fad67c185a1f4df9fbc497c37f7b700b26d42bb49d40a0e12a384",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/search-log.yaml": "d399de908ebfd86506ab35ef2f0a664f804c6dff067aae7779374d8b9358745d",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/selections.yaml": "f3b4b8b3dbcf222878f513ca7e720c6764f471c39bbd5247a67f196e76b67c3c",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/explainer/explainer.yaml": "cba81a0e840326d9298e32574413e9424225abf94ad6e31c270a145aa6c9da14",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/research/fulltext-index.yaml": "198752da391d16da2f1ed8d23799c9ab1a242a6a7463a2122a8a122f596699a5",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/reviews/style-lint.json": "8783ac5790c938aa7ea683df5f7b30e6f1faa364fd145dbe8ab26985d07a6bfc",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/clip-plan.yaml": "4fe84f3047b10aeae606c7acb56f89712309db358ac9af9400763c9972975378",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/outline.yaml": "98d7058501acfa6ec9ab385b9d6edf97f6b20336b72308cb5baafb105c29d7e5",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/script.yaml": "79f90d8007771778efe9cb6337cb77963c2b03f5f40e5715b277755a78c4142c",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/voice-prep.yaml": "48452277255d95bef8d53a42c704530b08e8a79566ad5e05b4caf1b88d9fa578",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts-checkpoint.yaml": "06619678f310f7c81134a7a97b3be34d1a3e094948addbf56966b328833270c0",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts-metadata.yaml": "4545f47a1bccd4a3696050a326b954fd97caf8b487375e5a82379871d910f7b7",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts-validation.yaml": "13f403bb5cc107ba530b1b07109e16bd7a353c35ab74fa7126124097420bc407",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/storyboard.yaml": "b01bbc693ccb6b550ba359dc8a02635a1b25aceeb56c2b0bce6ebe162f7324ec",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S01.yaml": "c7d1514c03836875e0b2a407daa7945be2c31ca98308a42d551d92aa1d3840be",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S02.yaml": "628db32521b10df5e5a5f98a9b4bafc42e608e067281ae5ee77f08315188e9f7",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S03.yaml": "c5e0d361599318d94f397c37d8b0f86ca958bb39a794d6e0dbeeac88bb85c2aa",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S04.yaml": "ac692c580c3c2dd5a6378c2dfbaa8806895e709dcbc5a44338b3464becb41f67",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S05.yaml": "7b389ba8c3bdd9c67b8cb11ed76dc4097ad5ec2443fa7c14a520be3933f281b4",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S06.yaml": "2838dd9920658a823c2936f7b6484c92431325d8d9ccee4333fe527ba9b2b9f6",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S07.yaml": "76fd5792dcd0805ec06c3d3fad75dc6851d726ff5a79bd893722c5bae6ebf079",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S08.yaml": "6fbbf5b8359a06e105b45d7923f523f8d85a4cf0ea8bbda8b311961e7910f54b",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S09.yaml": "3409d384996cac3f3d82bc86cd2b6d2d54f23130eb2637b35c727f23b5e59114",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S10.yaml": "a597d224ff459fbbdbc22b23532d241403a54ad1499147ae083c030b7d7cccf7",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S11.yaml": "d7a6cf34a75f8b9a060cdec8fe2ccb44ad3fd00048f1f79962595494fbdb7d94",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S12.yaml": "acc34151f3c6b4a80dd3ea5ab5ab327911047891e3a272b25579000f17a9b9df",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S13.yaml": "04fb7caadef0bad8ca606035fe8f2df59958fc82f1785afd3d0e37fca335d4d6",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S14.yaml": "2351a8a96f85cbe952aeac5126a804d50c5850871022a01043963bcf10fdf89f",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S15.yaml": "50947b6c357f847e49205b93675f0a44fda388b397f13282dd60770f281d1ba5",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S16.yaml": "a06271b24fe9c8eb221a416b4701c226453c1814dd7c089ec0a1815dfcb74e1b",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S17.yaml": "14f215a60c8b7d07820edd7e150481a2f1ffefd027251668b212c8fe3d455509",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S18.yaml": "321dbfb32bf7f60b3988781a99971c4a215ec8df9cbb041f99711dc6b6b748b0",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S19.yaml": "10c4906ed99091452763c7dc97768746ff7358155cd4a6c7d072d64481360b2f",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S20.yaml": "a8ef7403504566a24d9829d5f93411c438b043181bd1917e5f67757181a811ad",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S21.yaml": "b5fff74f0ea3d795bbe563a2246d75f20e148bc326eef50e02be18661fdf278c",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S22.yaml": "cd43b84015285138f80ce0ca555b4380384c5ca96d3c8446594d9cb3416593d2",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S23.yaml": "4d4b6516b68c72c68f0b11f24ec6053261dada65c0491a7fc512e273133342a3",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S24.yaml": "1d4cf0da24afe43cd9998dd5ebf08469472a99f231975b06a965f2ec752f523e",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S25.yaml": "e52a100b80320c9843f72ac1383db3415c609aa1a667c2ec93aca08de166b4d7",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S26.yaml": "15184b68e601f1b7e39802b312bd081df394a905362fa7bcd8bfee1a34f54fff",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S27.yaml": "0c2c372249810ff745583f659d25dce777eb3dfebfec70d981d871249930a434",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S28.yaml": "bda6c28ed337d15480028c308f68f20523d69209bd7994c68c097d8def601ba3",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S29.yaml": "ce60ada36265d243f2970877adfc1be98d3254af74cca1523cb6eb0648522695",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S30.yaml": "46f45f8c1e8d21d76a87d4982d5c71ad6025972aaa4f5351345869b4e9d35b81",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S31.yaml": "a53d88983f1818ec1033133e3003e46bbf1b4514a9c843b0d698f4e8d93266f1",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S32.yaml": "d8598dd2359e6e901c995c8b1ce231cb25b95f7755ae57e47bf68522bfc20f03",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S33.yaml": "f1d59490e7f943c036ca45cd39b5c6dda3b1e684e067784bf272c051e6aae662",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S34.yaml": "cf103e0d72f35a5743968ab4ec769d15a765cc67709df2ca7c7b8cbd683783d6",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S35.yaml": "30455355640b79f6d3cd60785272ec214375ec3c9134e436942414be29b12cec",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S36.yaml": "f721c32d7dbc4168d6531ec934daacb76bfb4d6a5ee36131d2c0c9be1ec2290c",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S37.yaml": "19de7afdf8b0380e890fc965518d6948eab6608bcb7f2d28fa8aadd13d5cfd81",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S38.yaml": "e42735a989a2a94d0f1c89a94e0ffdd4a097f3eb26b4f6e7829f28327b825a7d",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S39.yaml": "d5fbe9d8d455c47b2a97acb81a0f65e65ca9349cc821d1573009fc0c622e9c23",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S40.yaml": "639c32167beaecf6a0372fe3808b64a6fb77deba17919d8752bcfdb3cf5f5e97",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S41.yaml": "10239ddf0ff7cb4e66b322563eb9aaccc3a7428bc86bd6d90eedc620fee8e0ec",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S42.yaml": "e057557ea8bafe2244111f87f4e6134b6d6d148b92680a8b35d8138759f0ac85",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S43.yaml": "6a3de6ecb9d0dfb13e6caa6c4724070fb7ec7739dd7e401cabf1cd5bc69daa6d",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S44.yaml": "fc2a5cf2ba0e5c7a99bd8bb9c56b8e4a5e87e0365388760b5a90cd9f27ae20a7",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S45.yaml": "87d1c0fd960edfc72c7f41f5eb6f5279e9f36690c750eb184195ae2f3ddc02b2",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S46.yaml": "04f261c2d7601e8f376c8ccf420d58a963bf316f0fd2f3fc8afb45bf31d31cb2",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S47.yaml": "d0613516a8c8f886b6f2167884d55b380f5ce1a1da81b66f2d82e31a80bfd626",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S48.yaml": "801bc6d9d9eff90d564187c54c9dad3f4bdaa2e1caf5360ed4579bc817b21c28",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S49.yaml": "386a4e100cd88137b9fe1881312fbf2c62c5ae7840fb588e134930f59a097392",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S50.yaml": "565f7829064519c43eb8d5075d8365278f76d84517833608cf1abeffbec2da42",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S51.yaml": "cdb8632f55b60f9add33a96eb3e1b8c74e9161bbaf8dcff19a447635eed1da2c",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S52.yaml": "3dfb1ae1a693fa26b3da3cf792ee43be73725369d64088a519af803d3c21ab7c",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S53.yaml": "a358d94e6a6b0a06c1f08672c2505e8c6cb405e290aeef9886c97332521281f7",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S54.yaml": "2c992094b08768e9ec69d0ffa586137654c5dd7b8ebec585c07c91b792cf3cd9",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S55.yaml": "5bc92270697fbbd7dcbe77c40ea8a0c8a8089e92814a3d333b5ef4e4f15ab462",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S56.yaml": "2b47d303a66c07ea19384f73a0249237df66b3c1867bd1db356b37da3fa84df6",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S57.yaml": "73fb9f98bab328fb3bc60f11c8064e7799f8bfb45d0a654a137c81fa124a2f55",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S58.yaml": "667110f272b8a346ec563b295d84b908738b12a5f7f7c14817c37a5a58ccdb24",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S59.yaml": "da36b2c5e28d2f7105a82326fb1c3cad89a7430e42d77685a84595aa9c4b0d96",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S60.yaml": "ba30f55dc1d59f367dc2444d0bc552087a6ac15fa1db124f9e2cb618540c2483",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S61.yaml": "473ead240b55e14354ed2d219ef6d0d6d33eac850b9c4e2f37f94d4529c06a3a",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S62.yaml": "d7fd7b9fb2ce15a902011804bae9b22edcee017218d4aee894db5f2296d31a42",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S63.yaml": "34f53f67bdcd4ea275ed8a268bf23352e9dc82bcee870bbed77d9562c93ce425",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S64.yaml": "2e8d58129ad80600c1359971961ac65d2544094b8ba0ae813d86268bb5d979e7",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S65.yaml": "c04d34af7efa97dc91486875e6e2972019d147536421c183ee788904e6521c73",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S66.yaml": "dab2d2ee75a9a051ef2443c127a1310203cea6d32b616bbdd83f955a1b713ad1",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S67.yaml": "29e914283489b720bfe19fb5fee7ed260f22e8fa4514a01f4b23cde62c5f6464",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S68.yaml": "d143157814bc5693d4580e1ae75384b3ba4678d97269a8efcbe2d2a628b73ae0",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S69.yaml": "41a659759f5ae422bbe2b86f5dbb58fe8033393b10e5cbae09d4ed0852d7da36",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S70.yaml": "8caa1507a6362b80b9b344ef4445bb1969649e530fc5ea2c1a4febd906c66c9b",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S71.yaml": "a70cb4fac1ecf7a0a42bc55e07a05bace54c223ffcc8fb4e790a5152bfb7d22d",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S72.yaml": "1fd47847209ea81833f93b428bdbbd8c0d89cf7bd47793fd004cef2702a4526b",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S73.yaml": "33cf216b603265c08b0288fa8b1e954745e41f9cca0ba4c990605ede3c806aa4",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S74.yaml": "e6c2d5b247be09dbe450d34e488af7dae3b74fb1fa294bc5d995670d919f5401",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S75.yaml": "5dd1b2cf807d15fb86ccb66068ed901bfed88bd16d2b5b5db7aa72c547ab2cdd",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S76.yaml": "dcaf3112e9215eaa3ee0e00b8fb814904b876b661eb3320db2b1f7a618e6275b",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S77.yaml": "85177cde5fcd64b193567be2ba96890d24dd00e42887d5dd2ec916b03acaad31",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S78.yaml": "41e8deee457511652c186a4b46c3c5b345ec88b6e7f1ff2cad363e0af71b5468",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S79.yaml": "58caafad3a15a5b63fb011bb2622fd11066a12caaa3a17ec1009637096ad7941",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S80.yaml": "599a956f76303dd89e3ac5a3ded515b142982523fa9656adac0b01f0df009b64",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S81.yaml": "6785d82fcf68c2e695bf8e6f7ffbeaf98f4f7af7d28a5d7c5ea1b342db0d2f01",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S82.yaml": "1d5bff1b8bcac7a425a45378f228838cf611bb1379b2e9e1bd4b60de27b68df5",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S83.yaml": "001170c16eda4035488e2ee493a2c004a82120164db617ac6edd374f3c52f897",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S84.yaml": "6c3978f19f82469485b8a9823c7672dbb628eaf761cf2d3fc18f71afe8a804c5",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S85.yaml": "876c34c30725f3d8ff49ff8877633c11f44e68f0685569af40b12484571c10e3",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S86.yaml": "b55d0b525b7c27e7329e47334dff8c0dc8e986f54dc742e2234db83693faf006",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S87.yaml": "285d3ddafba6653080d7968e8f8c2ba668a7544d7cdcde7915475f633a9bb00f",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S88.yaml": "042ab7e3294418b5b3a0d950679932bf4dd199ec509ef0c2f32cd7fe9b840022",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S89.yaml": "6f361fa64f7b543db33679a0be063ce9e6d7abf1b964a445ce67140b359b3bb0",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S90.yaml": "872258cf167c97261f1c94422f69076374503d43f6e51e107ce961a4cd0ff1d8",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S91.yaml": "4545a74c127afb94f03b0d5d39b871837f833fd48e04225307d8d50256d719b5",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/topic/card.yaml": "0d481291c37e9fe9d20645c151b4e40e407ff3277a8d8f0dba730c5f16f8f6cd",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/topic/dossier.yaml": "e066e8728327344825215e4d13333ad5d9eb1c81f838eb13c68007ed78ac424e",
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/workflow/standards.yaml": "55eaa26c45758ca0b15ef18baa348d36db6fdb0d7d4bb698208a73355f434e4a",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/agent-retry.yaml": "636882cbafed02a9a1a7f12226005fc6f0a759b4659a7773e89848bca5206d5b",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/blocked-incident.yaml": "9c1e93e3fc83caa75c2f30ecc0576783e9dc18fbd6708916acc826c2669ea74b",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/blocked.txt": "a6d6e4718cdd8ddb025b4f72ecd75bbbb07e6163ca71b133ec2f2bdb7052f40a",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/diag-1a3dc480867cc3b1034fcddd.yaml": "8b530ed4d68e28cec9115f75758a68b2c5c275f3115ead269a9190d71bff327a",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/diag-604b61dd80c44d243908f074.yaml": "3945d29f52fa312648e3d8f3284263e738f7a3cb3362ac59d4482030b19510f1",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/diag-b3ce4be87322a2a940368e53.yaml": "819cd4e5324c7901426f4951efe269d9303de308074863a668465651366cd518",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/doctor-questions-history.yaml": "c59b2f05c35223e1ace4421b77e78aa0e2fe4c607ef488c5efda3422c6648406",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/fix-ledger.yaml": "d3792f367e4a1ebb7c7339d0e4d76b1bb586f7ccb5c37bcc39de084e201b550a",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/holds.yaml": "0adc198ffed8cdc9adc31126b132608f0b14c2e0bdea3b10bc365b82c3233646",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/incidents.yaml": "051a9987614070cf5605aa905b8a4e856b1239ae2c16550b1ae12b331ae334d1",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/leader-guidance.yaml": "b86ec784d4bc3c1e2343ebd5153fe303a90e24cdfe1fc5eb0d921e595e7eabf6",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/leader-repair.yaml": "41c157414710760dc1f682560dc7f046327f30adec82b1649d049603fdcf6244",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/paused.yaml": "9da2b110feff0804aa7a5371742b9269d0447ecfbaee783ae1bd5fd7ebdfe57c",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/voice-prep-cache.yaml": "3f139f0faa1e6aac23ada3341b0a858783778f4c9238d9b7fbc0f99817068a46",
+    "profiles/author-voice.vi.yaml": "62ce23cdf77c6f72d90079ec68025e300ec648327850f5edae66e46e2313d4f3",
+    "profiles/brand.vi.yaml": "493d433a42536bf74e1fe1f890635dbbeab6d75c8835111549277ccc1569a145",
+    "profiles/company.yaml": "cb489ca03711c335d085231e44ae31123746c99a797c24c5fda8ab9ad534e613",
+    "profiles/doctor-feedback.yaml": "29f9ed322b8969be86aee7419d5424d7b91812a989b4af99f49eaca0adc0d7dc",
+    "profiles/evidence-policy.yaml": "43a0922a43767bb303e9a0484cd6de28e2c17808d4a57313de68b0b0d071f824",
+    "profiles/factory-playbook.yaml": "2b1cfa147e5e560ea1ff7814472d1e4b293b2423b0fa49285db1c068dbbfd18a",
+    "profiles/factory-standards.yaml": "9cca9a2016568d3bee00fee4888df9de96788f518dc8165725e754d36b7ac39d",
+    "profiles/medical-entity-colors.vi.yaml": "34970e9009e9b25fd04eeef0206322ccbe5ed8456497ad279e649c4147f91975",
+    "profiles/omniroute.yaml": "55c828efbf71d7df2de7f28a3f3e7bc9f5bcf9a111683768c199a66125ac411d",
+    "profiles/pronunciation.vi.yaml": "c1a31b6769caf39aa9ba28f03579156333614c8ffa11e71c6da7f7a814e4811b",
+    "profiles/voice.yaml": "f1ca6eb29206322c57c750398210bda0ff609175363f2815fbad9687cf0f1297",
+    "video/src/anatomy/library.json": "7356eab847b532b577b0a5190586215cab36dc8e3393083da43c3d33825ce63b",
+    "library/medanim/kidney-anatomy/assets.yaml": "387fede3376a89eb0936cddfa3c5dde075ec177580847680e23a2507c73684d0",
+    "library/medanim/liver-anatomy/assets.yaml": "7ce4e3c70bf1b74bb729cf6709d2e4a2929bda46e6543c74b6ad808aec554d12",
+    "library/medanim/liver-enzyme-leak/assets.yaml": "b66f204a39f191bcbb7c1f7e97309c8a7f740c398baa91381a8009e778fa7e05",
+    "topics/dev-tickets/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-604b61dd80c4.yaml": "5a7e172593ff47c275033fb8d8c34779366ddd7b52abb8b6cd7f66335e11a679",
+    "topics/dev-tickets/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-85453a637360.yaml": "b8dda7f7417d713b4640a4ed54fac3519f60ac9b13dca473a9df0c64f0220fdc",
+    "topics/dev-tickets/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-b3ce4be87322.yaml": "cda003fb11cc7d95aa6d6fd76bf5b244783d243933c529eb784f154c0a68d75d",
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/20261203T123602311180-agy.log": "463fe5b2798bdfed79524ec0792e49503351ebbd81c6ff30520225ee25bc3deb",
+    "topics/logs/activity.jsonl": "fce183d1cb125cdf690488c19e7419a9ebb8e94b7ea18623de41129d4349abcf"
+  },
+  "mtimes_ns": {
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/project.yaml": 1796135276029063900,
+    "topics/queue.yaml": 1796133665798515600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/asset-manifest.yaml": 1796135669432401200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/caution.png": 1793120513081975600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/explain.png": 1793120513084978800,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/myth_bust.png": 1793120513088978300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/point_up.png": 1793120513092541600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/pyh-logo.svg": 1795706075222738500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/thinking.png": 1793120513115311400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/assets/brand/thumbs_up.png": 1793120513119511400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/candidates.jsonl": 1796134881791711000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/claims.yaml": 1796134822573708600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/criteria.yaml": 1796133996585865500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/excluded-sources.yaml": 1796134720150475900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/expert-brief.md": 1796134900687467400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/included-sources.yaml": 1796134720087774600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/ledger.yaml": 1796134925441619200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/question.yaml": 1796134198669559900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/records.yaml": 1796134344331924700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/search-log.yaml": 1796134225714232900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/selections.yaml": 1796134719123454600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/explainer/explainer.yaml": 1796134527057453300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/research/fulltext-index.yaml": 1796134739046087700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/reviews/style-lint.json": 1796135275955039800,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/clip-plan.yaml": 1796135694931534700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/outline.yaml": 1796135275841628300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/script.yaml": 1796135275809515800,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/voice-prep.yaml": 1796135456133675000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts-checkpoint.yaml": 1796301866020593600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts-metadata.yaml": 1796135694040128200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts-validation.yaml": 1796301865754803900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/storyboard.yaml": 1796301865753301100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S01.yaml": 1796135873080786200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S02.yaml": 1796135873115575200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S03.yaml": 1796135873175934300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S04.yaml": 1796135873237417700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S05.yaml": 1796135873282213400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S06.yaml": 1796135873342475000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S07.yaml": 1796135873391704600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S08.yaml": 1796135873439642100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S09.yaml": 1796199350315913600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S10.yaml": 1796199350317977600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S11.yaml": 1796199350319982200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S12.yaml": 1796199350322488700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S13.yaml": 1796135873505473900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S14.yaml": 1796199350325517600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S15.yaml": 1796199350326519900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S16.yaml": 1796199350330026800,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S17.yaml": 1796199350332533200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S18.yaml": 1796199350335038400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S19.yaml": 1796199350337038400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S20.yaml": 1796135873547916100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S21.yaml": 1796135873596979000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S22.yaml": 1796135873647710600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S23.yaml": 1796135873694428400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S24.yaml": 1796135873744943100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S25.yaml": 1796135873795548600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S26.yaml": 1796135873861077500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S27.yaml": 1796135873904982500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S28.yaml": 1796135873970986400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S29.yaml": 1796135874027267600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S30.yaml": 1796299797178027300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S31.yaml": 1796199350341544100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S32.yaml": 1796199350344053500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S33.yaml": 1796199350346053800,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S34.yaml": 1796199350349698500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S35.yaml": 1796199350352500100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S36.yaml": 1796199350354754400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S37.yaml": 1796199350357419400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S38.yaml": 1796135874081289600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S39.yaml": 1796199350359419800,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S40.yaml": 1796135874132874700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S41.yaml": 1796135874292418900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S42.yaml": 1796135874407838200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S43.yaml": 1796135874484386100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S44.yaml": 1796135874538195500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S45.yaml": 1796135874605768100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S46.yaml": 1796135874654928200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S47.yaml": 1796135874692793700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S48.yaml": 1796135874749433300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S49.yaml": 1796301860461856900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S50.yaml": 1796135874860362300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S51.yaml": 1796135874904958700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S52.yaml": 1796135874970540000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S53.yaml": 1796135875025145500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S54.yaml": 1796135875081470300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S55.yaml": 1796135875138037000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S56.yaml": 1796135875180804100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S57.yaml": 1796135875229057400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S58.yaml": 1796135875291974500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S59.yaml": 1796135875349506900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S60.yaml": 1796135875403065700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S61.yaml": 1796135875456531900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S62.yaml": 1796135875516299600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S63.yaml": 1796135875658696700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S64.yaml": 1796135875745136900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S65.yaml": 1796135875821593900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S66.yaml": 1796135875915215800,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S67.yaml": 1796135876022386000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S68.yaml": 1796135876131822700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S69.yaml": 1796135876223231600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S70.yaml": 1796135876310813100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S71.yaml": 1796135876409073200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S72.yaml": 1796135876481983300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S73.yaml": 1796135876577083500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S74.yaml": 1796135876632658700,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S75.yaml": 1796135876745618900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S76.yaml": 1796135876787955200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S77.yaml": 1796135876820538600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S78.yaml": 1796135876869620100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S79.yaml": 1796135876915529100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S80.yaml": 1796135877035755000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S81.yaml": 1796135877119851200,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S82.yaml": 1796135877225303600,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S83.yaml": 1796135877260170500,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S84.yaml": 1796135877329040900,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S85.yaml": 1796135877385311400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S86.yaml": 1796135877426465400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S87.yaml": 1796135877475572300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S88.yaml": 1796135877529152100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S89.yaml": 1796277643716301000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S90.yaml": 1796135877615622300,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S91.yaml": 1796135877670541800,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/topic/card.yaml": 1796133834442173400,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/topic/dossier.yaml": 1796133834499086000,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/workflow/standards.yaml": 1796133834395936100,
+    "projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/evidence/screening.csv": 1796134719106358500,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/agent-retry.yaml": 1796228342447876600,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/blocked-incident.yaml": 1796228764330896900,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/blocked.txt": 1796301867248711800,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/diag-1a3dc480867cc3b1034fcddd.yaml": 1796201360089643800,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/diag-604b61dd80c44d243908f074.yaml": 1796228763416819800,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/diag-b3ce4be87322a2a940368e53.yaml": 1796137940075798900,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/doctor-questions-history.yaml": 1796292884024714700,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/fix-ledger.yaml": 1796277759163543100,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/holds.yaml": 1796301867189106100,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/incidents.yaml": 1796228763866062400,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/leader-guidance.yaml": 1796301786422933200,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/leader-repair.yaml": 1796228764523662100,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/paused.yaml": 1796301795475236000,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/voice-prep-cache.yaml": 1796135456184579100,
+    "profiles/author-voice.vi.yaml": 1795700362011861300,
+    "profiles/brand.vi.yaml": 1795700362011861300,
+    "profiles/company.yaml": 1796203422767051800,
+    "profiles/doctor-feedback.yaml": 1796301380721459500,
+    "profiles/evidence-policy.yaml": 1795700362012861400,
+    "profiles/factory-playbook.yaml": 1796217072733040200,
+    "profiles/factory-standards.yaml": 1795700362012861400,
+    "profiles/medical-entity-colors.vi.yaml": 1796222860767357100,
+    "profiles/omniroute.yaml": 1795700362014042200,
+    "profiles/pronunciation.vi.yaml": 1796292883977706400,
+    "profiles/voice.yaml": 1795700362014042200,
+    "video/src/anatomy/library.json": 1795700362296173900,
+    "library/medanim/kidney-anatomy/assets.yaml": 1795691371400932400,
+    "library/medanim/liver-anatomy/assets.yaml": 1795697003274085300,
+    "library/medanim/liver-enzyme-leak/assets.yaml": 1795766983487342300,
+    "topics/dev-tickets/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-604b61dd80c4.yaml": 1796277488583652500,
+    "topics/dev-tickets/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-85453a637360.yaml": 1796213098151689700,
+    "topics/dev-tickets/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-b3ce4be87322.yaml": 1796180858982189800,
+    "topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/20261203T123602311180-agy.log": 1796301550020559700,
+    "topics/logs/activity.jsonl": 1796302112484852500
+  },
+  "stored_as": {},
+  "code_digests": {
+    ".agents/skills/character-animation-qa/SKILL.md": [
+      "1d6910fe25637ecfb318c1f94f30ffccbb4bdd4cd1f2dba1b088b306e662047c",
+      "1d6910fe25637ecfb318c1f94f30ffccbb4bdd4cd1f2dba1b088b306e662047c"
+    ],
+    ".agents/skills/content-strategy/SKILL.md": [
+      "18586d380e09531e9309341e6afe851ce5daef7697eabfbc61e68a873fbe33e6",
+      "18586d380e09531e9309341e6afe851ce5daef7697eabfbc61e68a873fbe33e6"
+    ],
+    ".agents/skills/content-strategy/evals/evals.json": [
+      "c1394df7a6148f76855157c08571afc0428d257f3c442dd22ee95f9f2993e82a",
+      "10167e7125ee77cbabe4f03953750dd99ea147f7461027fdbb0cf8e089e5506d"
+    ],
+    ".agents/skills/content-strategy/references/content-distribution.md": [
+      "7c752892cfd6504621872584ca461c5e564aa66ae7fc0756f8344a2bb1972cb4",
+      "1861a1aab0627ab29c279000879a9889242da1ba85e677acdc759c66a6241778"
+    ],
+    ".agents/skills/content-strategy/references/headless-cms.md": [
+      "6e79cc642da23d7eb09f61c27a9fedb20accb0971eb0a50626fd60456c31192d",
+      "efc796ae9596d1efcb876683db2d9b7c10c83e76e1cb69e527097907d5b4fc3f"
+    ],
+    ".agents/skills/copy-editing/SKILL.md": [
+      "647d4a85f0f103ba84c70b78f98d18bda5dfdc49d279e0db4a28a50b291a9ffe",
+      "647d4a85f0f103ba84c70b78f98d18bda5dfdc49d279e0db4a28a50b291a9ffe"
+    ],
+    ".agents/skills/copy-editing/evals/evals.json": [
+      "9a35b8642640b1623c80e040ac7d88aed9b58f80b3623b9c40728fe5c2cde660",
+      "cc18c9f51094058759267d465cfcc50da65f248f66b923326781aa642d622ca7"
+    ],
+    ".agents/skills/copy-editing/references/checklist.md": [
+      "3ee21b8b58ab852090f05d669d8c121a46f59f638e8e5cdea278e5fda5ee827e",
+      "4cf94c922286223681fc53721fcc65ae7299f1e36e797e7397d369d674580c60"
+    ],
+    ".agents/skills/copy-editing/references/content-refresh.md": [
+      "33a3a7dbf4fc4b9425a10378ea05ed177929ab04d3b9f532650b5f01f55b7144",
+      "ba73cdf278fe6b552eee27eb1452494f11f9d17ef67d720657e0982f76fb961b"
+    ],
+    ".agents/skills/copy-editing/references/plain-english-alternatives.md": [
+      "0bde00902bb1ae02d6fda0b87928d5f2caa9eb4bd0367015eae368cb0f7d3c0f",
+      "df4f820d4c63ae8a517c64a243c101658352cd07d002355bf3c97de0a00f3775"
+    ],
+    ".agents/skills/motion-design/SKILL.md": [
+      "afffcc4d585f662c9718aa8877612636f5c1de25910fdac678172d709336e130",
+      "afffcc4d585f662c9718aa8877612636f5c1de25910fdac678172d709336e130"
+    ],
+    ".agents/skills/pyh/SKILL.md": [
+      "22a4ab948f33c47d0a48e51594371db93e2e5b61996b005e62d122d9d316f13d",
+      "901fc64967f1026229de22b4a4ff396beb4c9e89e75658dfadf769af670d7b14"
+    ],
+    ".agents/skills/pyh-art-director/SKILL.md": [
+      "ff2aeff827d6b8c19a2fa7e2d0697c448b70a040630586b9eaf3883cc436d4a1",
+      "613cff85d0d7a64c458afa1a9581181dfeae37646ed85127f3753aa4f7c0fb70"
+    ],
+    ".agents/skills/pyh-coordinator/SKILL.md": [
+      "d9e70a8f820c90c7a073fa64b6243fd4d75221b9cd28e5678828ce87036aa636",
+      "42f9d5b85485bc5b4a1625dbd41eb924968cef70f325035bffb8a40ba40068df"
+    ],
+    ".agents/skills/pyh-coordinator-senior/SKILL.md": [
+      "7154d0488951c6c6c7daf7944a97a4e45ab2eb238c136890fdb07fe2d901978e",
+      "cb17cf8b8854ad61187be8e7469345be7cab0bc8a88436a1162c4eae236ed605"
+    ],
+    ".agents/skills/pyh-copywriter/SKILL.md": [
+      "9ba6e566c91ceeaaaaf61810bce1ac46f255f6631d32345b8911040aa93cbf90",
+      "9ba71f87e21662dde80fd81713e9a9f428bb226eb71de3f4f104ad023a635d06"
+    ],
+    ".agents/skills/pyh-editor/SKILL.md": [
+      "4c20ddc4cd6ef91c1679c8bb93b198b8cafb5b8ce56cd9a83d75d112f84db026",
+      "571dfa4f2c84b86e3e9818a1ba8fbb583e579952c998f935ecdde2f7f20bfd80"
+    ],
+    ".agents/skills/pyh-feedback-analyst/SKILL.md": [
+      "0c9a33a668fc921a0cc52b01a4776b42b1ba56509adeb19d84195331393c7b12",
+      "d06f7c44a45b0225322c162a858490ede86e3696b153dc23dbe0d736e33d9241"
+    ],
+    ".agents/skills/pyh-fixer/SKILL.md": [
+      "7cd5303271b74c63fce56aa62cf3087f44c43961bf6abc471db70683b0baf0dd",
+      "a64ff8f76b0c8656f4f464f524822e09423f7ab056025728763300e3b2c46d89"
+    ],
+    ".agents/skills/pyh-medical-expert/SKILL.md": [
+      "ab4cb730fc870dc45cb261b921e28cbf1fcb96c0a52a4b56b1b2110b5bc110fc",
+      "1bb093aafb5f1566090a3a90dd218049fa6af991d23ee1266b82dd9eb62391e9"
+    ],
+    ".agents/skills/pyh-product-critic/SKILL.md": [
+      "74c82db01a8dc8eefab79d7b2a69703e7478ee9b9988f9a8eb1bbcab608ef671",
+      "befe718ac2e2b1a3c74598f2eeef219f68470191dbb1cf8b2432518538129497"
+    ],
+    ".agents/skills/pyh-repair-engineer/SKILL.md": [
+      "ee93fcd16640a6365a8367abb8cc982ea63c4ec638218af6768d933eb9cd0085",
+      "985da89a8aa38f8e8a99aa76beae44612738a8e65562f63486770ce52c98682f"
+    ],
+    ".agents/skills/pyh-researcher/SKILL.md": [
+      "46727b8e6df824e2648e188119b04df133c953f4c9d282a3177d58f5e63733da",
+      "ac85b3dae24bfc12c1eb03759d9e240cc10749455ab683526d90f8bcbb53e0ca"
+    ],
+    ".agents/skills/pyh-scout/SKILL.md": [
+      "8f5865fa27b6ac3122edf8c1258684c3da35f295973b7d0a4aa5286a9d7ccd20",
+      "e39fb4f091193d560b941d466614674db59c6dee6fe5dc9d62280d586b98876e"
+    ],
+    ".agents/skills/pyh-script-critic/SKILL.md": [
+      "823ec8b2ebc021c243942d31d7c23cd8eba3c7b795da68770410dc40773e6f35",
+      "1ac681cf08263737caa3e9ebb7d94eea91a81663df556a7e9e26a55acc2b2b9c"
+    ],
+    ".agents/skills/pyh-script-humanizer/SKILL.md": [
+      "67ef8c6c8fe5e69b951dad8fbdd3c6c206b8afc7bbd92a91c4532b52e04d2053",
+      "ca372e8244fa62859150bb3e2e77022e623ce2a7337875f3de833cb8568c4b31"
+    ],
+    ".agents/skills/pyh-shorts-producer/SKILL.md": [
+      "88ace8550e7e08b6672b1c356cfbfc2d8a55d2889b073ccf9f2f60d1860d3689",
+      "41e8e4a0ebb073a483ca4bf5c44233a1649dad4b262acd85ddef42a7ece0bd95"
+    ],
+    ".agents/skills/pyh-storyboard-director/SKILL.md": [
+      "f04cc1fda76e1c90d31e168a0c1aa9896ebb246ac75c380bc8d1d5d2f527ecd5",
+      "8c98b15646e70001fbca759dfa90575c08e542f595b3142aa895c01f264e8c9a"
+    ],
+    ".agents/skills/pyh-voice-director/SKILL.md": [
+      "1e28b9a0dabfd393b60044f198050f2d9e8be29eff8ffff2692b35b3fe380c34",
+      "c677b97f4e7fc73fe04088fb4d22d2e869c5fd92a5a6ce776380ef1fec02d9a7"
+    ],
+    ".agents/skills/pyh-writer/SKILL.md": [
+      "d71181d95a2f56860928db5d486094122ab642a166b15979ed098ad6f91c411e",
+      "eed9fdbb96fdbba407dd902eea44e0c2797a534be88173d560dfb35ac618b1ee"
+    ],
+    ".agents/skills/remotion-best-practices/SKILL.md": [
+      "bf76da853e7e666b875ab8a4a91372d4c1bae81f99fa7e1edb4f872a94c96fa9",
+      "bf76da853e7e666b875ab8a4a91372d4c1bae81f99fa7e1edb4f872a94c96fa9"
+    ],
+    ".agents/skills/remotion-best-practices/agents/openai.yaml": [
+      "752b402c013ba6f02bd827a7cc56d19e8facb159b52e2e3cecaf2d0229fdefb3",
+      "752b402c013ba6f02bd827a7cc56d19e8facb159b52e2e3cecaf2d0229fdefb3"
+    ],
+    ".agents/skills/remotion-best-practices/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-captions/REFERENCE.md": [
+      "f8b204bafd5d234289141f9a206a06a3247226f604284ed96361f25a0a81aef4",
+      "f8b204bafd5d234289141f9a206a06a3247226f604284ed96361f25a0a81aef4"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-captions/display-captions.md": [
+      "12676a7250f33f126a8ccb0a2b28de22f5ccc9cad0d5baab53a736e205690a17",
+      "12676a7250f33f126a8ccb0a2b28de22f5ccc9cad0d5baab53a736e205690a17"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-captions/import-srt-captions.md": [
+      "e328b6845babd08ed2a747f82c59796fd1d7b85140c8eb4d36e41639779473ad",
+      "e328b6845babd08ed2a747f82c59796fd1d7b85140c8eb4d36e41639779473ad"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-captions/transcribe-captions.md": [
+      "0830184ed1f634a6912536768a3aabc0092313db22796c4455e8b46dad874803",
+      "0830184ed1f634a6912536768a3aabc0092313db22796c4455e8b46dad874803"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-captions/agents/openai.yaml": [
+      "3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045",
+      "3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-captions/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-create/REFERENCE.md": [
+      "f5ba0061f1b6a2ca7166e64e8a43bd58e1e02fca47e5430a7d844d1047ba35c2",
+      "f5ba0061f1b6a2ca7166e64e8a43bd58e1e02fca47e5430a7d844d1047ba35c2"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-create/tailwind.md": [
+      "3ef07d3225d212af6a5076e62797a04d22d394434dcdbe2c050dab0d92806f36",
+      "3ef07d3225d212af6a5076e62797a04d22d394434dcdbe2c050dab0d92806f36"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-create/video-layout.md": [
+      "7ad94c22e3ad87671292ebb9b22f234c544d6c7fed13f8cb112b84b0f7077d4c",
+      "7ad94c22e3ad87671292ebb9b22f234c544d6c7fed13f8cb112b84b0f7077d4c"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-create/agents/openai.yaml": [
+      "ff3b357b492da1791c672e18ae401a23c31bd1e6f1fa6f98c5efabbb3124bd9c",
+      "ff3b357b492da1791c672e18ae401a23c31bd1e6f1fa6f98c5efabbb3124bd9c"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-create/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-docs/REFERENCE.md": [
+      "2b896a4b0f252af2a47514f06f195d8adeff4722291cb4d0c37bce8862096da2",
+      "2b896a4b0f252af2a47514f06f195d8adeff4722291cb4d0c37bce8862096da2"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-docs/agents/openai.yaml": [
+      "ab02cb3008e6fc0702d7a601bfdd2f332e1224fda3c37de0265c24311c00d456",
+      "ab02cb3008e6fc0702d7a601bfdd2f332e1224fda3c37de0265c24311c00d456"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-docs/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-interactivity/REFERENCE.md": [
+      "57f60292d314e5a49df25e3692a0f6ca7b598de029e5745a1fb7ce9863cc68c6",
+      "57f60292d314e5a49df25e3692a0f6ca7b598de029e5745a1fb7ce9863cc68c6"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-interactivity/inline-effects.md": [
+      "e2204691164855f195ffefc88706785089153a1e97dae06781841575892a30a6",
+      "e2204691164855f195ffefc88706785089153a1e97dae06781841575892a30a6"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-interactivity/timeline-structure.md": [
+      "e3a747829f1b167447310a4265a17e55844ef387d7f0f02c590d82efe19bcfea",
+      "e3a747829f1b167447310a4265a17e55844ef387d7f0f02c590d82efe19bcfea"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-interactivity/agents/openai.yaml": [
+      "84cd86b0b10e1f8b5be97bbd46677d5f618304303d922f1016ce0ea6a015d4b9",
+      "84cd86b0b10e1f8b5be97bbd46677d5f618304303d922f1016ce0ea6a015d4b9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-interactivity/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/REFERENCE.md": [
+      "b6973344c4319e6570a8e56fa93f33452cefa9428b6d6dc5e55864e1c6186e56",
+      "b6973344c4319e6570a8e56fa93f33452cefa9428b6d6dc5e55864e1c6186e56"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/agents/openai.yaml": [
+      "9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee",
+      "9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/TECHNIQUE.md": [
+      "09057e77b67dcda23eed8ddbf1b5bd44541a952f380913a00b3bfddaa39ab675",
+      "09057e77b67dcda23eed8ddbf1b5bd44541a952f380913a00b3bfddaa39ab675"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx": [
+      "4d4a90e373176e840ae76ae91533fcd9dc445407693b17091c376bb597dbcb10",
+      "4d4a90e373176e840ae76ae91533fcd9dc445407693b17091c376bb597dbcb10"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/cesium-path.json": [
+      "329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44",
+      "329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/city-path.json": [
+      "3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630",
+      "3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/example-Root.tsx": [
+      "51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e",
+      "51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/flight-path.ts": [
+      "fab65d2d9cc0c4ca56f8a1422494d178c0e57f92a048a4720358d236ced980f0",
+      "fab65d2d9cc0c4ca56f8a1422494d178c0e57f92a048a4720358d236ced980f0"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-data-sources.md": [
+      "23ac1acc576d49d599b33c812dc697b264ebe28849088c04e9827cb47b95275f",
+      "23ac1acc576d49d599b33c812dc697b264ebe28849088c04e9827cb47b95275f"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md": [
+      "09e1891cec991a246eec60dbcf76c4ea84c52e0bee14321471197703395d0a91",
+      "09e1891cec991a246eec60dbcf76c4ea84c52e0bee14321471197703395d0a91"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-troubleshooting.md": [
+      "c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2",
+      "c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs": [
+      "6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463",
+      "6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/mapbox/TECHNIQUE.md": [
+      "8c434f680988a7212a9443ef9be0f62ef734f3d92af4dc47c11dad184677eec9",
+      "8c434f680988a7212a9443ef9be0f62ef734f3d92af4dc47c11dad184677eec9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/mapbox/references/render-stability.md": [
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9",
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maplibre/TECHNIQUE.md": [
+      "8a13debcd2abfce415b5c8b7f323420ec77092d81ceb935853171ca9697b902c",
+      "8a13debcd2abfce415b5c8b7f323420ec77092d81ceb935853171ca9697b902c"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maplibre/references/render-stability.md": [
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9",
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/TECHNIQUE.md": [
+      "72896873e63d675caaab765941dbb8d668f2790090a63b94e165f254b77ef887",
+      "72896873e63d675caaab765941dbb8d668f2790090a63b94e165f254b77ef887"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/CountryLabel.tsx": [
+      "6be8c7d5b3435c8d933f05394ce5e807da5fc9fe0565db94ccaee6ac049df137",
+      "6be8c7d5b3435c8d933f05394ce5e807da5fc9fe0565db94ccaee6ac049df137"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts": [
+      "c8137792824323b9db997a88c3b923e8072cf2886cd90c38d84fdbbaad8258ed",
+      "c8137792824323b9db997a88c3b923e8072cf2886cd90c38d84fdbbaad8258ed"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/RiverReveal.tsx": [
+      "c3091e23dfd80178788d05c0bc43b17aee12aa4236d658f1a97c5acfb29a0f92",
+      "c3091e23dfd80178788d05c0bc43b17aee12aa4236d658f1a97c5acfb29a0f92"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/example-Root.tsx": [
+      "e53677a7a207e37cbc04693eca8ccbab5f5f040efdc67a8b5c030c3913895e83",
+      "e53677a7a207e37cbc04693eca8ccbab5f5f040efdc67a8b5c030c3913895e83"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/tokens.ts": [
+      "29ae05eedb4988b5b8f2eb44d241b9c472533fb6ed05d4b33df3e71e0eabc71c",
+      "29ae05eedb4988b5b8f2eb44d241b9c472533fb6ed05d4b33df3e71e0eabc71c"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/sample-data/country-meta.json": [
+      "470a76cc5a45e58e7e1702cd80f74fcacf9d6e8b1ef7b05011f69853a999ba7b",
+      "470a76cc5a45e58e7e1702cd80f74fcacf9d6e8b1ef7b05011f69853a999ba7b"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/sample-data/yarlung-flow.json": [
+      "73a99e77a2ce31cb3ac39be8fe4775d53ecf127a56137b587fca090067dfbb96",
+      "73a99e77a2ce31cb3ac39be8fe4775d53ecf127a56137b587fca090067dfbb96"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/map-data-sources.md": [
+      "b99680cbda8e7d70dc2cb1a8823f66247a21fc59d10c6dae0dd9ba24d2f15b80",
+      "b99680cbda8e7d70dc2cb1a8823f66247a21fc59d10c6dae0dd9ba24d2f15b80"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/map-explainer-architecture.md": [
+      "e09de8a4d00ea9a82b992918ec4d0302ee18979b73e6c777d584a9743092344f",
+      "e09de8a4d00ea9a82b992918ec4d0302ee18979b73e6c777d584a9743092344f"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/map-geo-prep.md": [
+      "a97b1913f06195601889d4e090ad056db2fffb7b83918924c8cd92847b3829ef",
+      "a97b1913f06195601889d4e090ad056db2fffb7b83918924c8cd92847b3829ef"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/render-stability.md": [
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9",
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/scripts/prep-geo.mjs": [
+      "8265f56bd7c27a7d1a5fa528a77bbe1b29c6acc0e6730233583ca53e2632d490",
+      "8265f56bd7c27a7d1a5fa528a77bbe1b29c6acc0e6730233583ca53e2632d490"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-maps/techniques/static-map/TECHNIQUE.md": [
+      "1d2b15f2e09cbb2b2ba0d5a6ec54ecf619b6696acced0b7bec7e010fbe1f1f03",
+      "1d2b15f2e09cbb2b2ba0d5a6ec54ecf619b6696acced0b7bec7e010fbe1f1f03"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/3d.md": [
+      "42cef6d68fb4a266ab495d35df0c60e03672b0d85c043f9b567f6aa7ff00dd0d",
+      "42cef6d68fb4a266ab495d35df0c60e03672b0d85c043f9b567f6aa7ff00dd0d"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/REFERENCE.md": [
+      "1afa4c51a81f7336a08f289471b0b3484d04b394c23e1bacaeb5051046f83048",
+      "1afa4c51a81f7336a08f289471b0b3484d04b394c23e1bacaeb5051046f83048"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/audio-visualization.md": [
+      "0f4043de86639b6390e5ab888eaa66a24a10a8bd540f1443327cb88107eae1e9",
+      "0f4043de86639b6390e5ab888eaa66a24a10a8bd540f1443327cb88107eae1e9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/audio.md": [
+      "857bf47188c6de8936f51e862f670da7e1cafa38aea8e1ae4a4920789f224077",
+      "857bf47188c6de8936f51e862f670da7e1cafa38aea8e1ae4a4920789f224077"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/calculate-metadata.md": [
+      "711743642a475970dcadddb71805939dd6ee8f348825818cc8897b6a01e1eef0",
+      "711743642a475970dcadddb71805939dd6ee8f348825818cc8897b6a01e1eef0"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/color-correction.md": [
+      "0cab0efa3cc9bce42f136e4f22f58d7f332ba229997bb8b79dbdb923b5bb59f9",
+      "0cab0efa3cc9bce42f136e4f22f58d7f332ba229997bb8b79dbdb923b5bb59f9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/compositions.md": [
+      "2b09427165c8708510153c83add50c0f03992bf968962bfd5e3c373860d3853c",
+      "2b09427165c8708510153c83add50c0f03992bf968962bfd5e3c373860d3853c"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/connected-compositions.md": [
+      "49a64e5de329b593663bb226b3ab62bc0c1b63f51c3c4597e994070346c5af2b",
+      "49a64e5de329b593663bb226b3ab62bc0c1b63f51c3c4597e994070346c5af2b"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/cropping.md": [
+      "e775c020c44261ceb11e8aec83233b8d0dcc00517e512d30eb88fe955d6b64cd",
+      "e775c020c44261ceb11e8aec83233b8d0dcc00517e512d30eb88fe955d6b64cd"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/effects.md": [
+      "9c4efc0ae7d3e31e9681a26e91e94bca8556bc8be2622d8290e8737bcf7009da",
+      "9c4efc0ae7d3e31e9681a26e91e94bca8556bc8be2622d8290e8737bcf7009da"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/embedding-videos.md": [
+      "3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551",
+      "3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/ffmpeg.md": [
+      "1d83085dfb63724f374acc5f01967f6c18f3aa7df62146438262a4061a839770",
+      "1d83085dfb63724f374acc5f01967f6c18f3aa7df62146438262a4061a839770"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/gifs.md": [
+      "91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22",
+      "91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/google-fonts.md": [
+      "fff29cf692ccab0cda263cd85255cf634dbb4d1d2d99e8372b01d9fedbd6cbfd",
+      "fff29cf692ccab0cda263cd85255cf634dbb4d1d2d99e8372b01d9fedbd6cbfd"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/html-in-canvas.md": [
+      "9b896dab368f8d9aec41114f8d0b96c1fbee981419b7077d6fd61621a0a54be4",
+      "9b896dab368f8d9aec41114f8d0b96c1fbee981419b7077d6fd61621a0a54be4"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/images.md": [
+      "0e6c2af8ad73483ebbc761237f230c8c0db1bd9db6b60d01d48a24b8a4059284",
+      "0e6c2af8ad73483ebbc761237f230c8c0db1bd9db6b60d01d48a24b8a4059284"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/light-leaks.md": [
+      "531514d4740c5a1a3798782300db69ebfe8f61191fc7852960bc5bdf5b82200b",
+      "531514d4740c5a1a3798782300db69ebfe8f61191fc7852960bc5bdf5b82200b"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/local-fonts.md": [
+      "fcad2a2e3a05419d4555c59a75454c4891455dbea91ad596c1095e2887d26a11",
+      "fcad2a2e3a05419d4555c59a75454c4891455dbea91ad596c1095e2887d26a11"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/lottie.md": [
+      "666268c8151d91042162f9efe3f02fe8c62b4c45053614eb1a9325c169428826",
+      "666268c8151d91042162f9efe3f02fe8c62b4c45053614eb1a9325c169428826"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/measuring-dom-nodes.md": [
+      "a677b976eaf1cbc3cdd29cf29a3fd546c557b9a31e6b1fd70e473fde7e828733",
+      "a677b976eaf1cbc3cdd29cf29a3fd546c557b9a31e6b1fd70e473fde7e828733"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/measuring-text.md": [
+      "4bed81d1ea818db3975f878152dc24ecbc17e163117dcab10761dc8690c33f0c",
+      "4bed81d1ea818db3975f878152dc24ecbc17e163117dcab10761dc8690c33f0c"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/motion-blur.md": [
+      "bc7559c9d0e56dffef72dcc4fb2d89d42c587ec2204ac21d33ae0c583d59632d",
+      "bc7559c9d0e56dffef72dcc4fb2d89d42c587ec2204ac21d33ae0c583d59632d"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/multi-scene-video.md": [
+      "89be77fbfc10e53bf25ee48dee667df1f8be6b7dd757788af96c0b2b4a6542e1",
+      "89be77fbfc10e53bf25ee48dee667df1f8be6b7dd757788af96c0b2b4a6542e1"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/parameters.md": [
+      "b002ac9959105b2b91da5786bcb20aa6ff4c6632ed37074b32711f248867dff0",
+      "b002ac9959105b2b91da5786bcb20aa6ff4c6632ed37074b32711f248867dff0"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/sequencing.md": [
+      "d7fe788a39d1cca99718fceb58a517e0e2bc8319524b1f28699c140becdfad60",
+      "d7fe788a39d1cca99718fceb58a517e0e2bc8319524b1f28699c140becdfad60"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/sfx.md": [
+      "1f72e2d8858505ae2d31fa89231432714f8bc34c36164d3c0cc43a290b3f826a",
+      "1f72e2d8858505ae2d31fa89231432714f8bc34c36164d3c0cc43a290b3f826a"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/silence-detection.md": [
+      "7e777b141e339ade03bbdc1d002390e849781ebd3059183f60e1b24a91210f14",
+      "7e777b141e339ade03bbdc1d002390e849781ebd3059183f60e1b24a91210f14"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/text-highlights.md": [
+      "70773952286e1aec2ba02f2f54d2d776dad7799d87744df03b0c75637ebfb21f",
+      "70773952286e1aec2ba02f2f54d2d776dad7799d87744df03b0c75637ebfb21f"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/timing-props.md": [
+      "9401cb2bb5754af3c4868cb4e5c02a98f19bfcf7d8e74802377be8c9686894ba",
+      "9401cb2bb5754af3c4868cb4e5c02a98f19bfcf7d8e74802377be8c9686894ba"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/timing.md": [
+      "48047e758b96aea519916479ede62b832bf51f982924978e091c37f569ab4bac",
+      "48047e758b96aea519916479ede62b832bf51f982924978e091c37f569ab4bac"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/transitions.md": [
+      "ab1f33f5ecbca6c12c5dbb3c2845189a036fdf782e13a820d28780bd18dd0707",
+      "ab1f33f5ecbca6c12c5dbb3c2845189a036fdf782e13a820d28780bd18dd0707"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/video-editing.md": [
+      "d77460afe7fbfcc1d7e7879475f3d9137888c0a25574b59e76d09f2976306dfd",
+      "d77460afe7fbfcc1d7e7879475f3d9137888c0a25574b59e76d09f2976306dfd"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/voiceover.md": [
+      "c310b9425559fac09c4ac660ae18243621565a00fb2aa052fd6e73ef34c57c7f",
+      "c310b9425559fac09c4ac660ae18243621565a00fb2aa052fd6e73ef34c57c7f"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/agents/openai.yaml": [
+      "79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6",
+      "79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/REFERENCE.md": [
+      "b6973344c4319e6570a8e56fa93f33452cefa9428b6d6dc5e55864e1c6186e56",
+      "b6973344c4319e6570a8e56fa93f33452cefa9428b6d6dc5e55864e1c6186e56"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/agents/openai.yaml": [
+      "9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee",
+      "9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md": [
+      "09057e77b67dcda23eed8ddbf1b5bd44541a952f380913a00b3bfddaa39ab675",
+      "09057e77b67dcda23eed8ddbf1b5bd44541a952f380913a00b3bfddaa39ab675"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx": [
+      "4d4a90e373176e840ae76ae91533fcd9dc445407693b17091c376bb597dbcb10",
+      "4d4a90e373176e840ae76ae91533fcd9dc445407693b17091c376bb597dbcb10"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json": [
+      "329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44",
+      "329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json": [
+      "3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630",
+      "3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx": [
+      "51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e",
+      "51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts": [
+      "fab65d2d9cc0c4ca56f8a1422494d178c0e57f92a048a4720358d236ced980f0",
+      "fab65d2d9cc0c4ca56f8a1422494d178c0e57f92a048a4720358d236ced980f0"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md": [
+      "23ac1acc576d49d599b33c812dc697b264ebe28849088c04e9827cb47b95275f",
+      "23ac1acc576d49d599b33c812dc697b264ebe28849088c04e9827cb47b95275f"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md": [
+      "09e1891cec991a246eec60dbcf76c4ea84c52e0bee14321471197703395d0a91",
+      "09e1891cec991a246eec60dbcf76c4ea84c52e0bee14321471197703395d0a91"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md": [
+      "c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2",
+      "c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs": [
+      "6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463",
+      "6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/mapbox/TECHNIQUE.md": [
+      "8c434f680988a7212a9443ef9be0f62ef734f3d92af4dc47c11dad184677eec9",
+      "8c434f680988a7212a9443ef9be0f62ef734f3d92af4dc47c11dad184677eec9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/mapbox/references/render-stability.md": [
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9",
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maplibre/TECHNIQUE.md": [
+      "8a13debcd2abfce415b5c8b7f323420ec77092d81ceb935853171ca9697b902c",
+      "8a13debcd2abfce415b5c8b7f323420ec77092d81ceb935853171ca9697b902c"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maplibre/references/render-stability.md": [
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9",
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/TECHNIQUE.md": [
+      "72896873e63d675caaab765941dbb8d668f2790090a63b94e165f254b77ef887",
+      "72896873e63d675caaab765941dbb8d668f2790090a63b94e165f254b77ef887"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/CountryLabel.tsx": [
+      "6be8c7d5b3435c8d933f05394ce5e807da5fc9fe0565db94ccaee6ac049df137",
+      "6be8c7d5b3435c8d933f05394ce5e807da5fc9fe0565db94ccaee6ac049df137"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts": [
+      "c8137792824323b9db997a88c3b923e8072cf2886cd90c38d84fdbbaad8258ed",
+      "c8137792824323b9db997a88c3b923e8072cf2886cd90c38d84fdbbaad8258ed"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/RiverReveal.tsx": [
+      "c3091e23dfd80178788d05c0bc43b17aee12aa4236d658f1a97c5acfb29a0f92",
+      "c3091e23dfd80178788d05c0bc43b17aee12aa4236d658f1a97c5acfb29a0f92"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/example-Root.tsx": [
+      "e53677a7a207e37cbc04693eca8ccbab5f5f040efdc67a8b5c030c3913895e83",
+      "e53677a7a207e37cbc04693eca8ccbab5f5f040efdc67a8b5c030c3913895e83"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/tokens.ts": [
+      "29ae05eedb4988b5b8f2eb44d241b9c472533fb6ed05d4b33df3e71e0eabc71c",
+      "29ae05eedb4988b5b8f2eb44d241b9c472533fb6ed05d4b33df3e71e0eabc71c"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/sample-data/country-meta.json": [
+      "470a76cc5a45e58e7e1702cd80f74fcacf9d6e8b1ef7b05011f69853a999ba7b",
+      "470a76cc5a45e58e7e1702cd80f74fcacf9d6e8b1ef7b05011f69853a999ba7b"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/sample-data/yarlung-flow.json": [
+      "73a99e77a2ce31cb3ac39be8fe4775d53ecf127a56137b587fca090067dfbb96",
+      "73a99e77a2ce31cb3ac39be8fe4775d53ecf127a56137b587fca090067dfbb96"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/references/map-data-sources.md": [
+      "b99680cbda8e7d70dc2cb1a8823f66247a21fc59d10c6dae0dd9ba24d2f15b80",
+      "b99680cbda8e7d70dc2cb1a8823f66247a21fc59d10c6dae0dd9ba24d2f15b80"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/references/map-explainer-architecture.md": [
+      "e09de8a4d00ea9a82b992918ec4d0302ee18979b73e6c777d584a9743092344f",
+      "e09de8a4d00ea9a82b992918ec4d0302ee18979b73e6c777d584a9743092344f"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/references/map-geo-prep.md": [
+      "a97b1913f06195601889d4e090ad056db2fffb7b83918924c8cd92847b3829ef",
+      "a97b1913f06195601889d4e090ad056db2fffb7b83918924c8cd92847b3829ef"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/references/render-stability.md": [
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9",
+      "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/scripts/prep-geo.mjs": [
+      "8265f56bd7c27a7d1a5fa528a77bbe1b29c6acc0e6730233583ca53e2632d490",
+      "8265f56bd7c27a7d1a5fa528a77bbe1b29c6acc0e6730233583ca53e2632d490"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/static-map/TECHNIQUE.md": [
+      "6fcb61a66084f4037a2fa0deb988500dd18e4ae7fa3c6923fb1142c1e521e9be",
+      "6fcb61a66084f4037a2fa0deb988500dd18e4ae7fa3c6923fb1142c1e521e9be"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-multimedia/REFERENCE.md": [
+      "56605add808a2b71e1f987843dc734a2c436e8f3e201b0941d08223dcdd3aa67",
+      "56605add808a2b71e1f987843dc734a2c436e8f3e201b0941d08223dcdd3aa67"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-multimedia/get-audio-duration.md": [
+      "53b2e2ff232cae14ff9c0f7bb3ddf95c6137f7f1804cdaf50f7fe742befe0fd0",
+      "53b2e2ff232cae14ff9c0f7bb3ddf95c6137f7f1804cdaf50f7fe742befe0fd0"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-multimedia/get-video-dimensions.md": [
+      "9d4cd07f11ce8fabda258b4d826e7c9b3d6827e87ee036a2c4c8a7a5aca7db76",
+      "9d4cd07f11ce8fabda258b4d826e7c9b3d6827e87ee036a2c4c8a7a5aca7db76"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-multimedia/get-video-duration.md": [
+      "6df955602cf7fb591ecb3f529fa9740d26ec1a4893a816aa08ea9b780379a8a0",
+      "6df955602cf7fb591ecb3f529fa9740d26ec1a4893a816aa08ea9b780379a8a0"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-multimedia/agents/openai.yaml": [
+      "74e07a383bbf02808320ede199873d00a5fc976cb99d407056456b9abdfb0cb7",
+      "74e07a383bbf02808320ede199873d00a5fc976cb99d407056456b9abdfb0cb7"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-multimedia/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-render/REFERENCE.md": [
+      "f986a1d12807b1279ca54194ac6f154e97795d71ce66ddd9484bbe034977af7f",
+      "f986a1d12807b1279ca54194ac6f154e97795d71ce66ddd9484bbe034977af7f"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-render/transparent-videos.md": [
+      "394ccda476e084522d544471fee92d7c65672e2cbaf2201a785c3dd5c74f31a4",
+      "394ccda476e084522d544471fee92d7c65672e2cbaf2201a785c3dd5c74f31a4"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-render/agents/openai.yaml": [
+      "386699c32fdc63840ce7ff7412953831095dc4cdf60368648378c32895281290",
+      "386699c32fdc63840ce7ff7412953831095dc4cdf60368648378c32895281290"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-render/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-saas/REFERENCE.md": [
+      "6aacd9f08d7602be06dba51c0a8f6c88901ce9f400ecef8b986487787f6463c5",
+      "6aacd9f08d7602be06dba51c0a8f6c88901ce9f400ecef8b986487787f6463c5"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-saas/framework.md": [
+      "5e35ca3306ac15ad1df189789642cefbc62c59f4929372ffc10a67165d7b04b5",
+      "5e35ca3306ac15ad1df189789642cefbc62c59f4929372ffc10a67165d7b04b5"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-saas/player.md": [
+      "cc2f2944f1158d6ff1ddfc421a6a790f99ae86f54bbe0f0b18ef8bc7485e1b05",
+      "cc2f2944f1158d6ff1ddfc421a6a790f99ae86f54bbe0f0b18ef8bc7485e1b05"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-saas/rendering.md": [
+      "b2f30b53e0191ef9e7f2da7360b36c0c5448ab5bdcf55575e1f7e55c5bbd257f",
+      "b2f30b53e0191ef9e7f2da7360b36c0c5448ab5bdcf55575e1f7e55c5bbd257f"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-saas/agents/openai.yaml": [
+      "66be5403b3d10194c99e886372bbc1f4bdb2994fe560278bc7a39b4fbe7753a2",
+      "66be5403b3d10194c99e886372bbc1f4bdb2994fe560278bc7a39b4fbe7753a2"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-saas/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-studio/REFERENCE.md": [
+      "d6fa60691f3f4ce094caac9904698470b240f7aedc17a311f9d47b964ad11dbd",
+      "d6fa60691f3f4ce094caac9904698470b240f7aedc17a311f9d47b964ad11dbd"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-studio/agents/openai.yaml": [
+      "43afba3c8088614ece62949e33a7c8350092e76436bad87ad41e1a1ccaebea5d",
+      "43afba3c8088614ece62949e33a7c8350092e76436bad87ad41e1a1ccaebea5d"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-studio/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md": [
+      "4fd2300d8b6e1fdfad35883587c1718e813ddac7f782b669d4d9af0da2545cf2",
+      "4fd2300d8b6e1fdfad35883587c1718e813ddac7f782b669d4d9af0da2545cf2"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml": [
+      "3f3bc995d3531cfb5a714fd8f951954e118909b749217cc8418a235326d003cb",
+      "3f3bc995d3531cfb5a714fd8f951954e118909b749217cc8418a235326d003cb"
+    ],
+    ".agents/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg": [
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58",
+      "5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58"
+    ],
+    ".agents/skills/scripting-and-storyboarding/SKILL.md": [
+      "dcd2be96cb5e96969e44dba730e904ba29b8d61920103f26ddb9cdc85ad6a556",
+      "dcd2be96cb5e96969e44dba730e904ba29b8d61920103f26ddb9cdc85ad6a556"
+    ],
+    ".agents/skills/scripting-and-storyboarding/evals/evals.json": [
+      "379f7d1c82a9499e7bea6d87dc66e14ce5cd5996ef2f967c701288f0191357c8",
+      "15b372152bb2e83509904f2f106281cee9b8bdbeba512fd3cda1fb77b4f97bf4"
+    ],
+    ".agents/skills/scripting-and-storyboarding/references/scope-and-connections.md": [
+      "ef618be1648739ea5bd04f01d1960e573eb288c0e2f84a25986025b72ddb7269",
+      "3c7952ff44991f12722bd811bd58cf0918b0608662cad791e3538988f37e5290"
+    ],
+    ".agents/skills/scripting-and-storyboarding/references/scripting-and-storyboarding-2026-reality.md": [
+      "352e4ac216f24f06b053a8676d0f00f967b76a1b155e0721691fc3b4326414bc",
+      "12de01867e66b7eaba06fdd3d501adf6dfa4d5e2cdd8b8d9f34e26021ce11b4e"
+    ],
+    ".agents/skills/scripting-and-storyboarding/references/templates-and-examples.md": [
+      "1b5b98f7aa4f16b2a36ea4f9fbc0aa4cf68b0df7ba69050c8b2992437994b547",
+      "15523b2b62251b1d3cadd6dfdb09fc9851d9bb472dbac19f6c381cd644afd547"
+    ],
+    ".agents/skills/scripting-and-storyboarding/references/the-scene-framework.md": [
+      "7907462b53dfce8fefacbd030116335c254eccd38d120c27129557e12bdc5a96",
+      "5758073f7ec8131b8315935474775a841aab879ebd453157647eeca01f59baf1"
+    ],
+    ".agents/skills/short-form-video/README.md": [
+      "3eb7a90fee92a3ce6b8185e12dfb86ca0bac667aeadd566a14660f8a50550d6d",
+      "70b13e673a73d68fc2235bcd86681229c02159aae24439ba56d4d0e09ccf3e27"
+    ],
+    ".agents/skills/short-form-video/SKILL.md": [
+      "bb2b2d1707cf07f0676756e9244a2642b4456a147644a4d75afdc62b3b459f60",
+      "bb2b2d1707cf07f0676756e9244a2642b4456a147644a4d75afdc62b3b459f60"
+    ],
+    ".agents/skills/short-form-video/references/retention-pacing.md": [
+      "675d7aac2666578f5176c4cb183f8b4e9c8d54c5033391034d70a8a95a04bd6e",
+      "6cd820af4467c3e933bd5e444caca656a7b85f34170be23068f54385543525c1"
+    ],
+    ".agents/skills/social/SKILL.md": [
+      "7665b5f7afa1f5a190e772ecad9bade1e4f9d5e40d7f79fd0bfc92321a217d16",
+      "7665b5f7afa1f5a190e772ecad9bade1e4f9d5e40d7f79fd0bfc92321a217d16"
+    ],
+    ".agents/skills/social/evals/evals.json": [
+      "e4f28982c71b3ecc35f2dd868b516e0f34530800ff0153826b867a3cbc878fa7",
+      "1d2592a0cfc6378ba8742ce6e19f5974663b1d8018c4f136e5f529373bf17198"
+    ],
+    ".agents/skills/social/references/carousel-frameworks.md": [
+      "88dabd955dda8b6683d5ffe6906549916e8a028cd3cfd0110fd6559c15eb8e90",
+      "e703aa530ec9f68cdf5b58e8e0d4d1a5cc3f22b9e2d3e3222f16a9763d423247"
+    ],
+    ".agents/skills/social/references/listening-sources-template.md": [
+      "7a756c72e1210365fa7182898d3f944a374dcc9aa63e68307d1ee3588e81c117",
+      "c68bc6f57b0a48c432b1ce72c9324d41a04d0e7784d0bab91afb4a6065a43e38"
+    ],
+    ".agents/skills/social/references/listening.md": [
+      "a79924afb89333eab14f198085fddf6e73a73f5ab24c5dc865671f067a6430e5",
+      "52cf68aaaa57a69b69b3587ffd9b848a6f1ca7e0d51378f566339ad7f2b730e0"
+    ],
+    ".agents/skills/social/references/platform-limits.md": [
+      "39fbf03f9ae4b470f8a242d48e563ed0ab3a943fe78880ccba3859e1ad0d382f",
+      "6ecc6b40ff82b95c48906341f7d3c58337671d4d94f624c858764f1ed5a77c3c"
+    ],
+    ".agents/skills/social/references/platforms.md": [
+      "ddb828de977097990ffa3380b70ec21ce16a3f47ad9f4ed98f7a18fe2044fd33",
+      "bb8c2f466184518a1290edbea99eef6b7dcad8e1f8091453d4dc5a21831b66b9"
+    ],
+    ".agents/skills/social/references/post-templates.md": [
+      "aed94b32ebcf2bbd6c30c49b811c883a8688f566865d930eef19c03090ff6120",
+      "9cca4680c95801daedfd8acadf9089d0083784c2567784888807569896f71d9b"
+    ],
+    ".agents/skills/social/references/reverse-engineering.md": [
+      "8d2a8637deecaa41baf6d3d529868289c58b544bab1fd3247412cb6607e63959",
+      "c27bef59d463b3b11331c1770f4a23e9e6bbce7d7c8db1e7f7f4f14ba206243f"
+    ],
+    ".agents/skills/social/references/short-form-video.md": [
+      "51172fc828c84385b2f498a36fd31ec7efdc9e62009614571d2abe9503476176",
+      "04b567900eaac90833f3abf370a3e1c4d650f83a0672108e07a7f01bde3a64ad"
+    ],
+    ".agents/skills/social/references/x-algorithm.md": [
+      "62d2076caffef6640863ff6fa1f0820be3ac0db0eabad31f180a68937cc3050a",
+      "943b2c5a819aad53ebf62a1652adc47956d6fdf738e18cd98eeb609819a66180"
+    ],
+    ".agents/skills/systematic-literature-review/SKILL.md": [
+      "f062289492e6909b2d72d8cf000dd4e3f3df7eec5b18810cd1484039ebec422e",
+      "f062289492e6909b2d72d8cf000dd4e3f3df7eec5b18810cd1484039ebec422e"
+    ],
+    ".agents/skills/systematic-literature-review/evals/evals.json": [
+      "cfb2c86c640e87793e6395e3879584229172003845e6561bba68ad319ee07f4f",
+      "c2f0ac1f53f6599567034c81fad7b358c512b44595c65791268feda4d9eb61e9"
+    ],
+    ".agents/skills/systematic-literature-review/evals/trigger_eval_set.json": [
+      "7b48f162a3278709293acf5d8cb29a3526e20865a367c61aed9843758794e562",
+      "b04f49c4bc252d1465b4577310874927a1e449e7f4c346805ea8a80f17029597"
+    ],
+    ".agents/skills/systematic-literature-review/scripts/arxiv_search.py": [
+      "cc556fab6ea4462793361033c0a92f6de6b2236ed2d0eda3ab94d8bf91fc1f62",
+      "8394239ec2e4be19f3cfe9e430bc02b53b921fc4692d93873656841e64dc1605"
+    ],
+    ".agents/skills/systematic-literature-review/templates/apa.md": [
+      "9655c8fb79488186fc2dcdf8bc12404f78cc8866a36dc3b4fe6304142ba7a618",
+      "eec7beba46eaa6b9693110e83c90dd5b7a899c693101f1e79930b5a0ccd37c0b"
+    ],
+    ".agents/skills/systematic-literature-review/templates/bibtex.md": [
+      "469ba14e280fe5f46cea038bb9c42e5f4ee62ecb82816ae7c9d74d021f2997b3",
+      "1c4d2fafb49231513ecc59f7224f45817000573d07e3fdf1453784c0533c5fe7"
+    ],
+    ".agents/skills/systematic-literature-review/templates/ieee.md": [
+      "4ff5c365057ccbc41504c62bb0f75cbd233daa6b632d3e8c34c9db8404c6550c",
+      "fb07cf49613508fa1bc53de0a6179e3c8647af6c1fe1e047390db8e1562782f2"
+    ],
+    ".agents/skills/video-understand/SKILL.md": [
+      "f50a7f5d4614e39f69b3187a7937d2f2ba7424e228325f99497efee6bcc16261",
+      "f50a7f5d4614e39f69b3187a7937d2f2ba7424e228325f99497efee6bcc16261"
+    ],
+    ".agents/skills/video-understand/references/output-format.md": [
+      "f26b12a25fb6e13a13375f57751dae682ecbd88571701b3796bf5242dda1513e",
+      "f26b12a25fb6e13a13375f57751dae682ecbd88571701b3796bf5242dda1513e"
+    ],
+    ".agents/skills/video-understand/scripts/understand_video.py": [
+      "af7d389e86af881412730d21d97445c6c34511ad4c1e7364a592ff2818bc62f9",
+      "af7d389e86af881412730d21d97445c6c34511ad4c1e7364a592ff2818bc62f9"
+    ],
+    ".agents/skills/visual-style/SKILL.md": [
+      "a4def92175d0397b33fd23a4a6e48e82541f33df4ad21e738941664b3963f876",
+      "a4def92175d0397b33fd23a4a6e48e82541f33df4ad21e738941664b3963f876"
+    ],
+    ".agents/skills/visual-style/references/spec.md": [
+      "c17a24faf0a16dc94d09dc673ea1aef4a492b1b8fed144042930d09dfe8e62e5",
+      "c17a24faf0a16dc94d09dc673ea1aef4a492b1b8fed144042930d09dfe8e62e5"
+    ],
+    ".agents/skills/visual-style/references/connectors/figma.md": [
+      "5a6d6d97fe3188f6f5418e36c75d2dd22ab75e03f0318d9be7fa864443815cc0",
+      "5a6d6d97fe3188f6f5418e36c75d2dd22ab75e03f0318d9be7fa864443815cc0"
+    ],
+    ".agents/skills/visual-style/references/connectors/heygen-video-agent.md": [
+      "4b0a385b1c3930c517c6fff55fcb429fe4030cb49f9281041a57df718a912a4d",
+      "4b0a385b1c3930c517c6fff55fcb429fe4030cb49f9281041a57df718a912a4d"
+    ],
+    ".agents/skills/visual-style/references/connectors/html-slides.md": [
+      "6dc205d9939d507b3f80b020a93ce2f68d015181353421833b074c44b218bc4d",
+      "6dc205d9939d507b3f80b020a93ce2f68d015181353421833b074c44b218bc4d"
+    ],
+    ".agents/skills/visual-style/references/connectors/paper-design.md": [
+      "746b77c37d7db3658bd6a9520b9abc9011aff8311607c2d56d7eb7c50d390ab8",
+      "746b77c37d7db3658bd6a9520b9abc9011aff8311607c2d56d7eb7c50d390ab8"
+    ],
+    ".agents/skills/visual-style/references/extractors/from-pdf.md": [
+      "9b2ef4001dfd519e720523e13bfe36f0c4281bd0228bf4dbfcb4e148d4427f1f",
+      "9b2ef4001dfd519e720523e13bfe36f0c4281bd0228bf4dbfcb4e148d4427f1f"
+    ],
+    ".agents/skills/visual-style/references/extractors/from-video.md": [
+      "9e8e0bae3101d872076fc8aebad91a8ad1a4fbe1741d0589dd2023479b31c166",
+      "9e8e0bae3101d872076fc8aebad91a8ad1a4fbe1741d0589dd2023479b31c166"
+    ],
+    ".agents/skills/visual-style/references/extractors/from-website.md": [
+      "3729dccec055c5fcaab688a1ecbee3a67ca796bd3ee81b3fd99a94b7360ce172",
+      "3729dccec055c5fcaab688a1ecbee3a67ca796bd3ee81b3fd99a94b7360ce172"
+    ],
+    ".agents/skills/visual-style/references/gallery/game-boy-color.visual-style.md": [
+      "a2a1018ca020b798976b6533de1db9ee4466eba8bdfb2b1eb70ed3ad71f9919a",
+      "a2a1018ca020b798976b6533de1db9ee4466eba8bdfb2b1eb70ed3ad71f9919a"
+    ],
+    ".agents/skills/visual-style/references/gallery/heygen-ai-video.visual-style.md": [
+      "ddb662572202b5a30b612d72828d2f0907127ad38d0a28a0337fac7819af5bda",
+      "ddb662572202b5a30b612d72828d2f0907127ad38d0a28a0337fac7819af5bda"
+    ],
+    ".agents/skills/visual-style/references/gallery/mueller-brockmann-swiss.visual-style.md": [
+      "984484ff9ffb758a4a249405e47a2e78625960f6b0d70365038fe91a4d2fb172",
+      "984484ff9ffb758a4a249405e47a2e78625960f6b0d70365038fe91a4d2fb172"
+    ],
+    ".agents/skills/visual-style/references/gallery/neville-brody-industrial.visual-style.md": [
+      "2b386345e3588f62cd122f46823584f0e8f3ccdf0d1fbf7da044f4fa5f9726da",
+      "2b386345e3588f62cd122f46823584f0e8f3ccdf0d1fbf7da044f4fa5f9726da"
+    ],
+    ".agents/skills/visual-style/references/gallery/saul-bass-cinematic.visual-style.md": [
+      "bb4a3cc84c084e737f675d6efea26bdee1848796f64e274b2560e58b175bfb26",
+      "bb4a3cc84c084e737f675d6efea26bdee1848796f64e274b2560e58b175bfb26"
+    ],
+    ".agents/skills/visual-style/references/templates/full.visual-style.md": [
+      "dfb6d9ac057710b83a8b01fd445ff082c35dff22f164077fb1893e956ed66bbc",
+      "dfb6d9ac057710b83a8b01fd445ff082c35dff22f164077fb1893e956ed66bbc"
+    ],
+    ".agents/skills/visual-style/references/templates/minimal.visual-style.md": [
+      "880ee6e18243ca22331c2588116ecf1168e5734d516f485e3fb8c5477002bc10",
+      "880ee6e18243ca22331c2588116ecf1168e5734d516f485e3fb8c5477002bc10"
+    ],
+    ".agents/skills/youtube-scriptwriting/SKILL.md": [
+      "877f06af8292b58b9c32cede97533b5616676f25a2217f337a1209c281737190",
+      "877f06af8292b58b9c32cede97533b5616676f25a2217f337a1209c281737190"
+    ],
+    ".agents/skills/youtube-scriptwriting/assets/script-template.md": [
+      "913c998e01bccf6e5c55dd3a28e24a53e89209ba8426a505358440b0d6a6472b",
+      "d9faba3d9ba79d8397d4b8587101a4a93fcd0e374e7885db3ba95205df72a3d4"
+    ],
+    ".agents/skills/youtube-scriptwriting/references/editing.md": [
+      "339d57573200ab1e52da25be2d2d270794495856a4461277f8f1701a8299a953",
+      "fea26d0b6b5ef021fdb415686c88b81078ef78360126ea928b812a4922e3294c"
+    ],
+    ".agents/skills/youtube-scriptwriting/references/hooks.md": [
+      "9d67208407fe85f3bab0428abba75d09b12af2744ad9711a51f19108638f73fa",
+      "9cfbeb1cd913388e4aea6b2d61a4225c3cc9751dd416b719d842fab5360f71c6"
+    ],
+    ".agents/skills/youtube-scriptwriting/references/research.md": [
+      "b8156622cec0f34aac20cdd2d82094caf9a2084f8919e117756c2e76bce7478f",
+      "d2c8c3b7261555bd7809fa23eb92f9074d69471fa968e2294ca3256182ab76de"
+    ],
+    ".agents/skills/youtube-scriptwriting/references/retention.md": [
+      "ea9d5eef580f1fce69bb27167c00a07000d17167b6421a089cc77367eb499bff",
+      "9c6335b8392d8e98699484aa7f79d762ddc5638080670d78b7f39f19492b23e5"
+    ],
+    ".agents/skills/youtube-scriptwriting/references/structures.md": [
+      "092c776fb70ae646657a9392facda3af257c186b13170fcbc36a8d5ea4047195",
+      "a8442323100ea219df668e0d4078fedc2ec48dc8adf1c10ef025ceb480d10910"
+    ],
+    "profiles/author-voice.vi.yaml": [
+      "62ce23cdf77c6f72d90079ec68025e300ec648327850f5edae66e46e2313d4f3",
+      "bd6deea4dcd4e96050a5fe793e3a7388f420da83f3ea38d0f6107ae15461fed5"
+    ],
+    "profiles/brand.vi.yaml": [
+      "493d433a42536bf74e1fe1f890635dbbeab6d75c8835111549277ccc1569a145",
+      "a1dec6c29a1212f9abbfc173464324db6647e991ded0404ff7ba68b827360025"
+    ],
+    "profiles/company.yaml": [
+      "cb489ca03711c335d085231e44ae31123746c99a797c24c5fda8ab9ad534e613",
+      "02d461d99502f8a29132981edbb5eb844a55aed434bf98b0963608e0d7cf0337"
+    ],
+    "profiles/doctor-feedback.yaml": [
+      "29f9ed322b8969be86aee7419d5424d7b91812a989b4af99f49eaca0adc0d7dc",
+      "29f9ed322b8969be86aee7419d5424d7b91812a989b4af99f49eaca0adc0d7dc"
+    ],
+    "profiles/evidence-policy.yaml": [
+      "43a0922a43767bb303e9a0484cd6de28e2c17808d4a57313de68b0b0d071f824",
+      "6095598e4d8c11c2a378456c736b9f1eb764098e17a7b66f252be3f951dff28c"
+    ],
+    "profiles/factory-playbook.yaml": [
+      "2b1cfa147e5e560ea1ff7814472d1e4b293b2423b0fa49285db1c068dbbfd18a",
+      "2b1cfa147e5e560ea1ff7814472d1e4b293b2423b0fa49285db1c068dbbfd18a"
+    ],
+    "profiles/factory-standards.yaml": [
+      "9cca9a2016568d3bee00fee4888df9de96788f518dc8165725e754d36b7ac39d",
+      "e63e0968dc4844d2f3debf30a0d4e9138b2c38a5a0850cf663356030687fde3f"
+    ],
+    "profiles/medical-entity-colors.vi.yaml": [
+      "34970e9009e9b25fd04eeef0206322ccbe5ed8456497ad279e649c4147f91975",
+      "e525c7a61b1b92d1716df56890a1da604554a3ef5f9aaa5f6d5f07ac7fda67ab"
+    ],
+    "profiles/omniroute.yaml": [
+      "55c828efbf71d7df2de7f28a3f3e7bc9f5bcf9a111683768c199a66125ac411d",
+      "55c828efbf71d7df2de7f28a3f3e7bc9f5bcf9a111683768c199a66125ac411d"
+    ],
+    "profiles/pronunciation.vi.yaml": [
+      "c1a31b6769caf39aa9ba28f03579156333614c8ffa11e71c6da7f7a814e4811b",
+      "b4e22163a16912c9cc75f35d9256a592123a43f5c9cc49359c043016895be813"
+    ],
+    "profiles/voice.yaml": [
+      "f1ca6eb29206322c57c750398210bda0ff609175363f2815fbad9687cf0f1297",
+      "551ec69192c8c9d22176e7a6ac5089559ea00adfe4cbaa7ee64aa9a510b0b3a7"
+    ],
+    "src/healthvideo/__init__.py": [
+      "41362a5ea4931c546433d4c48290c5707bf02dbbea1c3aafa9f43d1225e47003",
+      "91447944015cec709e8aa7655f7e9d64e1e4508e7023a57fe3746911c0fc6fed"
+    ],
+    "src/healthvideo/agents.py": [
+      "8f34f208fa61a3e40c23611f18c9bb52cdb9bdb59bb58558cf3c30c2780e4e4d",
+      "279503b5c47f3bdf4b2f08969ff9816afeaf5ff3b832a393e52fe1d0456dff51"
+    ],
+    "src/healthvideo/approver_pin.py": [
+      "cc9e01f49c8a43d39850783bc2f05aaf24f3eb34c0bf3c57e7e7637d1744687e",
+      "ab5dc7d544d7da7b5b79b4abecc8ffc081217830de3c95bafb2b27e8faa9bb82"
+    ],
+    "src/healthvideo/assets.py": [
+      "c2ef02da4314598c54b8a0b12dac5eb48835804848fd91da93b347b117e05519",
+      "974900b9b64d61b600c32d5b06fe73c171bc1a58450862fc7a543bc167548e3b"
+    ],
+    "src/healthvideo/cli.py": [
+      "6ad8d5b94d588248a14cf50cc8fae35d71ed9d0b881b24c5331cd3c994a49252",
+      "d64de898d2fa098b252b9b4c750afe9a1a83aad8ec60d87d58aa72dac089820b"
+    ],
+    "src/healthvideo/company.py": [
+      "e0767ce7d7a549d888141a8939ff90e633d62beed33be696a56d0763a7413e2c",
+      "be88558a3f0637a78edcfc77067869a694ec09063a13aad381371fe16524608a"
+    ],
+    "src/healthvideo/env.py": [
+      "23c609e436a14562f7f281406a687dd9f2cf8a51d45f1a88bdf40100eeeacedc",
+      "fcc93f1ad09a19cec16e27032a24b79de3d5997559d3005d587edbb8a6213399"
+    ],
+    "src/healthvideo/failures.py": [
+      "58d0d3031a81b0c2d67e59a9264d31bfd517407b2b6af29efb357a320b712726",
+      "114b5de115c5ce609d3cb45692b69a4a40d932844fa268e35c2c0e643cd0801b"
+    ],
+    "src/healthvideo/local_llm.py": [
+      "0059d5e1bc00f3c459407466ef38d112d05e2865b26b224047d7f137db092ff1",
+      "0059d5e1bc00f3c459407466ef38d112d05e2865b26b224047d7f137db092ff1"
+    ],
+    "src/healthvideo/omniroute.py": [
+      "47cf73504a5560a8a6ae6263dfea47d46134d61f5a7a6879401b2a4092b0fcb5",
+      "47cf73504a5560a8a6ae6263dfea47d46134d61f5a7a6879401b2a4092b0fcb5"
+    ],
+    "src/healthvideo/process.py": [
+      "a0eac4142c185d4308346637173dc3d3ada56bddec2456ee2420ac895861d54f",
+      "43d322fff075ee88071b13d8e933038b14e3b92a5a24067f961b5c4fff58f92c"
+    ],
+    "src/healthvideo/project_codes.py": [
+      "057620934f506780c800d222773b527a292ba2798bc25b82c477b3851766aa38",
+      "057620934f506780c800d222773b527a292ba2798bc25b82c477b3851766aa38"
+    ],
+    "src/healthvideo/telemetry.py": [
+      "13f8a1f53d04f2422a3da55ae566b0859a3767647cfb2f2695c71a5f95808b91",
+      "13f8a1f53d04f2422a3da55ae566b0859a3767647cfb2f2695c71a5f95808b91"
+    ],
+    "src/healthvideo/audio/__init__.py": [
+      "3358a14e4ff0b397d937d25cd3369500fd51e7c26dc25f7783e25c88d53e1412",
+      "7d8a741eef5c5bf7baa60ffdd4769413afb8a793c4dc2f0f99e25c9e1c60346d"
+    ],
+    "src/healthvideo/audio/align.py": [
+      "268d0bd28b6d8927d873c3c2557199e343d41619b7d6485d34359914228cc961",
+      "2dcc14f4b6e06d104e53c12d4f82c8945f4820dcf1510d25fb17a2287f60e845"
+    ],
+    "src/healthvideo/audio/music.py": [
+      "4cf6d52ae1037253551bbea2f30bc1a0c053a194087d6f5bdd8d12fc1805156e",
+      "47b7614f38227352e8331a92545d25238a88f5294571c0d2942c2a42a07e9037"
+    ],
+    "src/healthvideo/audio/sfx.py": [
+      "92b904f80c470a7d57e09158302f807b5ad53479d445d57923f0a81fa54ff801",
+      "c01f44b3a7280d5f450cb60d006b1afa3a565f07d00a286484c2e6f6f2141fb4"
+    ],
+    "src/healthvideo/audio/tts_qa.py": [
+      "870064f2553656704ec18994126d6a083bc5806476e6ae97c918040ee27756fc",
+      "b3bccc60d1b55f77b7e5d8f7a7cadb65e3c08430901f21849c9e7dbaf177de52"
+    ],
+    "src/healthvideo/commands/__init__.py": [
+      "5cd8f6c8295ca1a90358fdf7cfb0669f72b12a1d8efc1978fee3b33610ca1e92",
+      "c70eeabe36e9d84d63cad629b67b63da565425fbf699c21fc2f8b8b37497c333"
+    ],
+    "src/healthvideo/commands/operator.py": [
+      "00e89ce9e9529c83bf25b00540bbbc84941ad4271a5f0f6c01b3dc5a1de45cc0",
+      "6af53c736b6799805ef9a0adcdf1aee9c3002ce1c17e6dd341232aa0253e715e"
+    ],
+    "src/healthvideo/discovery/__init__.py": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "src/healthvideo/discovery/cards.py": [
+      "e59c47aecd01ef5befa0e15fd7fdfdd8e38dfa5cbb87e4df63fe0599387ee50f",
+      "64bb83db79c929e916b85da2366a9f106f5d696613bca8511996c37573ead799"
+    ],
+    "src/healthvideo/discovery/models.py": [
+      "1a613b135cf8d07bb0177048938dc0504a410fff00359eb07ad9bd2794d39961",
+      "a10f2abb4845e50eaffe5e2f32c08123445ff7ec5bd93f5c46a0c07f737e8351"
+    ],
+    "src/healthvideo/discovery/reddit.py": [
+      "5fa0868e56d7050fb336d8f16b70dc343d2e7b164e13f297fef94781c3fd0d09",
+      "a2e328ae7c80e983fa657e14f5afc75cc1e2a5e4fee7cd1c0802f72ba3a7a6e8"
+    ],
+    "src/healthvideo/discovery/trends.py": [
+      "1ed065e0e1660d1a2db8031e10ed4b58879f3586adc1828d14f5c7aef4756f1f",
+      "c816955c8109ed2b3be26ecacb9271ed2535d33fe751fc2c3d2b811c541d398a"
+    ],
+    "src/healthvideo/discovery/youtube.py": [
+      "c1b76fd020c37f0d358be71f3c07c6b31a9f284a5d4d9e80ef05bb0ed7fce114",
+      "dc47a6300f3e2f2ee922526eb6f4e748c0919527ed3f625658d810e6edd81af1"
+    ],
+    "src/healthvideo/domain/__init__.py": [
+      "9052e3a4b092fc7f5f3b20b59e8b046f5d83c4df1f2469cd7e5723730681ddc7",
+      "c7b7eeae68574660bb77be441121207c2f33bca7c9afeae90b79f3dfc6cab0c2"
+    ],
+    "src/healthvideo/domain/asset_manifest.py": [
+      "5af40f257f08509e811bb8e45ffdaa7def4567bbbed2e1942bd5da9dd1892edd",
+      "eb04e716e69500d022b217d794df25afa4787065ae29378a06b3d43957536fc3"
+    ],
+    "src/healthvideo/domain/brand.py": [
+      "c03f5726f159643c468da4b9736ddb174c4f2c2e8164b4a5862b649e66de2659",
+      "e59586654be3908564af09b1d9d6b0362265507550f4a66b205a31b78f1d1696"
+    ],
+    "src/healthvideo/domain/clip_plan.py": [
+      "1a97afcb39210dcf9f05ac0c9f7e9bd0bd11223bf5ab57e750bd6b17f858c3c3",
+      "b1110c2ef9a21cdb6b8d879b93289cacfb8c6eaca16fe6f3b9106fc72e4419bf"
+    ],
+    "src/healthvideo/domain/evidence.py": [
+      "161c41cc0ce793ac6918bbd2e43cf5c1a81567887474fce0ebe07f0679d3cfe7",
+      "580bad4d56e7f9a6682f6eea6aec5041d008955651a1666d8717bbb1532ee745"
+    ],
+    "src/healthvideo/domain/explainer.py": [
+      "b85bb0a0f2ca0ff950bc67b2fabb7767df0f4d483ffd3c45e53d86c9d9fb7931",
+      "b85bb0a0f2ca0ff950bc67b2fabb7767df0f4d483ffd3c45e53d86c9d9fb7931"
+    ],
+    "src/healthvideo/domain/format_profile.py": [
+      "461277a2afbe78186c8c09048bdc17daa1f98be418564bdee52a427cebe6d0c1",
+      "7f4e9eb8342ccba9fd371fe36550c316a8f0f1387d5a62c3655165cd44674186"
+    ],
+    "src/healthvideo/domain/frame_slop_lint.py": [
+      "ba5805933f93cbec8e05550a80447a33cac92bc1d03d5cbaaace7b87529172ee",
+      "ba5805933f93cbec8e05550a80447a33cac92bc1d03d5cbaaace7b87529172ee"
+    ],
+    "src/healthvideo/domain/gate_review.py": [
+      "51854c0dde8c1e6444bd84eb7dc48647b0e23a1ac122adde3ab5884f8d3c637b",
+      "2cff71908ed21f3ab5cf5e9d850baf546d14999c23d15774a36e3cd6244a2c65"
+    ],
+    "src/healthvideo/domain/hook_outro.py": [
+      "8f74865cbd17106fadd8fc07ccdb38ac419d2568d57ad7de7714116194a5585f",
+      "8fff868e5d824ce5f040bd381c790f38885d43d8197ec0142b0992f0cda82569"
+    ],
+    "src/healthvideo/domain/invalidation.py": [
+      "b34d52269d4bf9229f86a09d0235f87cd93ed628b85005a65730b4baf1c78a6f",
+      "fdff9d33a5d5aaa10a2dde7557bd929acfe3dbfd7543caf2db15c472ae69f495"
+    ],
+    "src/healthvideo/domain/license_ledger.py": [
+      "50f4aafe20bd371d89eae7edf50481ac9751cd5faf4bcd3a1434eb183e3e0866",
+      "f0bf7231d0c014a30ba8467d0d7bdb08997202a04912a0d6f4d9fcc1fba969da"
+    ],
+    "src/healthvideo/domain/long_form.py": [
+      "46a41030a8322cb43095fba6437a239bf02569e8d8ae3d988d1b081342970c31",
+      "53add20805c4c1aaa4389180f295cc484b062943320d58dd1423a6f747f16717"
+    ],
+    "src/healthvideo/domain/mascot_usage.py": [
+      "000a7a11ad12cde5e6a08d03f04e55b7c2e2f7169ad2abead1e3fc5cc94eb2e2",
+      "97e046cbea33fddb1a171345d210a82bf7d04a12e4953f9641ba58bfd61eded7"
+    ],
+    "src/healthvideo/domain/medanim_library.py": [
+      "24f10516711d31d6485759bca432c45bb60e4b7edd14cb35cde9341e9b81109d",
+      "9696cda26271687a0e165c49f5c0dec2bd7d785a77107ba8d21347b26afaec13"
+    ],
+    "src/healthvideo/domain/outline.py": [
+      "342653c8a274a4535199bdc1c24d692a5fac5d77d39542ff5241c2ba2c1b1b00",
+      "aadfdab80b09dee04f51379e2a2374cc35897ab28bac63ced17d9209ad8676fa"
+    ],
+    "src/healthvideo/domain/posts.py": [
+      "988f03edb921fb5a000c455e144bc2d8a28953666bba2011336facf675f294a0",
+      "b3ff164be9a496f85141d8295d513a2e9681fe5077c63946bad695956544dc86"
+    ],
+    "src/healthvideo/domain/project_v2.py": [
+      "ad42b130f78fee05d015d6b0c018ce82b084913f1c0828dc2c9b670db78c56db",
+      "6de336e880fa4d6b7ab9c65cfa649b0f75416f741164313ace2f9e59e0f18ad4"
+    ],
+    "src/healthvideo/domain/pronunciation.py": [
+      "9589d8b10a83ac783201fd3bd3ae2d54168aee418af01d57cba922a0e5d9468e",
+      "c62588f80d440c8b0f5d065f7cf763b63d864d3086c414067fb7c05b7d6a2f5e"
+    ],
+    "src/healthvideo/domain/quality_standards.py": [
+      "da3db12797b425ee56236600e52d21074b31ee750c963dcf54bb1147ff06aea5",
+      "f58a0427914d3bc90c6a94a397e5641293b64c8fed5441e25767e5e65788aed8"
+    ],
+    "src/healthvideo/domain/queue.py": [
+      "0ce74b404894eda17a12898087ab020a5f5ff6d267cd494324ee4eb2470331cb",
+      "f70664844908baa5d338a69b5b7e6eccadc5bc9dee01b1408fed6d1d09a3949e"
+    ],
+    "src/healthvideo/domain/revision.py": [
+      "fbdfd2ccc81954b9b5f5a0ea562fd2e3dbf8ad1613c97548d85527a77184dd96",
+      "f777f9a8d35add2376d03619d5598536a846a04c443594576563040c3013c6d6"
+    ],
+    "src/healthvideo/domain/script.py": [
+      "bb648f5cc98628b0f58a6f77cb8157a7f87eab22b60bed414480609d3ff59038",
+      "2f86c46cc28fb4ee14ef5647d86aaa92455310ddc6815a424c8fef73c87465bb"
+    ],
+    "src/healthvideo/domain/script_style.py": [
+      "28a421e608217bafccbb90c2ab7e183c99d14722b5dd73642bd8eebbb4cc3a8c",
+      "ce68f5ccbfde5a35ec2b6b02a1059cf7d6d96c07cf73b6810e215ad5fa316156"
+    ],
+    "src/healthvideo/domain/stage.py": [
+      "29c1aba3c3444d5f27ce9a8acd0a9a886810355dc7ad6b13d45fffa1a5fab6ef",
+      "e749e1790e28f2884123cad5f7cfe7494946355a716a794dc75bf6c6886385bb"
+    ],
+    "src/healthvideo/domain/state_graph.py": [
+      "cef8e6dc681dadd797559187d2d16d41997efa02b01065eb6518dea6189ca47c",
+      "f4e49659a5d059a223eed4bec26936347e2ec81c2b6648f210087445d3bd18cd"
+    ],
+    "src/healthvideo/domain/storyboard.py": [
+      "c06e267daa94d4e7aef126f3d3d2123adae1fa35afb9ff1243cb90c5f5ac6b87",
+      "fbb6ac0c261c3abc27398f46b4738c0b83cb397d7f4c443dd69458116bd90774"
+    ],
+    "src/healthvideo/domain/topic.py": [
+      "d66053300f309078c54c9c7c92d71a74b65066116f0384fe393504666db22e36",
+      "1609f9ee22518357e7c568eb4a9e36c6a191dc59f965b7974887e4541f620444"
+    ],
+    "src/healthvideo/domain/visual_budget.py": [
+      "245bf2ead032f18477fa413dcf9c5a668e22dfa94a595f39b28aa94d55b7803b",
+      "8baf106ef95141f6d537f3820537788bcaa870f76663b927ac57dc9273f3de02"
+    ],
+    "src/healthvideo/evidence/__init__.py": [
+      "a7b410f88502b9b91a65c4fb14e5bd16ebece38cc55363e301270da715638adc",
+      "558a153948231c960f8ec02ffb58c46c28703cf9dfa8bf7d7a72375d3de562b8"
+    ],
+    "src/healthvideo/evidence/clients.py": [
+      "ccf17813cae11b6c2c7c9a75c2f79bb7ac0bb0c6f9cd07659063cb2da98f7d43",
+      "28628a07ea14c2a1d68436966dcffeeac431357c052760592e7ebeeba21cbfd7"
+    ],
+    "src/healthvideo/evidence/elsevier.py": [
+      "9a5f2e5dc54146bf6ea40685dc0288893e0b75077e1f71aec6f09fbc158a52cf",
+      "39b7264ee22b7b6d879f2952a6e4827f085c63a09b02792cc57744097fa1f466"
+    ],
+    "src/healthvideo/evidence/fulltext.py": [
+      "dc1da932e6dc1309e23512e6113d9337cc0cb1773e27c41ca73d58ffea4be8f2",
+      "2c5f6bd17a6399432d3cbe2e646dd4695d50d5f07bd9ddcd93f38a7353f0629b"
+    ],
+    "src/healthvideo/evidence/screening.py": [
+      "0a4c359439da7e4d6a4749908e05d3b298a4e585db4831f82c1082ac0a6af6d2",
+      "0a4c359439da7e4d6a4749908e05d3b298a4e585db4831f82c1082ac0a6af6d2"
+    ],
+    "src/healthvideo/prompts/ai_writing_signs.vi.md": [
+      "283c71c2114b5cb6b107e7253b269ff948bf1d5bddd92f8977b109d870f27b8e",
+      "14995ac577c93013b1c3b59f856a2b39a86a31915b9c29b4b53e73e95366a4e5"
+    ],
+    "src/healthvideo/prompts/case_conference_chair.md": [
+      "d0d36bd3e37dbe5920436daaf9a2276c9fb923a76685a29d585490e87e185216",
+      "efbcaefad780b1d3210baa6adad6d0578651491cc2b38b7d6bc7ab4557a6c3c2"
+    ],
+    "src/healthvideo/prompts/case_conference_critic.md": [
+      "2faf0ae28b869648efe2b9255571b838da8ed176c6b33ce2034eeb55449c02ed",
+      "7057a0798f15020a2bc7df666c4c9448ff8839bc884f5173fee8588acf8c05cb"
+    ],
+    "src/healthvideo/prompts/case_conference_owner.md": [
+      "6242c538186be817ad55e05270a45cc0ae3c9d46a71d67fc61475c93320bf553",
+      "9d6b6017f4b8b5c1b2c8142d7a8a78e2ba1d07868ef77e0237e5ca939b9e957c"
+    ],
+    "src/healthvideo/prompts/coordinator.md": [
+      "f7871c6c951d6f38d134504b801ad7e2ba1bb3246e24a7d17ac7d7b65098789d",
+      "7df5aef1d0b889bb8e6318f71113d619f851fe32d4c9de4d904ada786c6e1dc2"
+    ],
+    "src/healthvideo/prompts/draft.md": [
+      "52f70b2d63f412bf40d79a037dede8dfa9f8ad7a1e259c40a1594b72afaf69e9",
+      "6e5a1a82568e914592d7cc54d26ae9d4e565dc762d35c0deb7c7a6bb14e0184c"
+    ],
+    "src/healthvideo/prompts/feedback_triage.md": [
+      "7d1a6acd7c82c8f8a350992ec6532a135a5b11960698ea89b98d7b0b9e34ae2a",
+      "5d17119ada7bc48340443116b7533e609b2d7beb6fd5361de612c7381e94828e"
+    ],
+    "src/healthvideo/prompts/posts.md": [
+      "aa4119b5e27eb221baefcf35f39fec295bc094990ac78af7cd5d6ee456995ae0",
+      "49f1f96ec394f785ff242873fe23fbd52236fd5c4e19ebf575b5ece8ed66e410"
+    ],
+    "src/healthvideo/prompts/product_review.md": [
+      "911d10b9893693138128efcb5bdc0e514185dd0b9c98526cb48ab3f0eddcc17b",
+      "5e3533b0826b005eac64dcb4e742d702a7780ec7345e5d6769acad9384120dbc"
+    ],
+    "src/healthvideo/prompts/research.md": [
+      "e82fddbb8d4404412923286bfea04c5f6cee5ba129c01a4022105686d713cbb6",
+      "dc5ce1e5d67367d95ab602f72ca56b8b173f4e1c6a478ff3f004a4535f2d97cf"
+    ],
+    "src/healthvideo/prompts/revise_medical.md": [
+      "33c9a38da4732f67355fbbd08da40b47bdb7c4539c6524519ceb63c29d76559d",
+      "26730a89fc4f35adc56b8e897f8ab7ef28cdea5e34fcc5a3863f23fabb11a160"
+    ],
+    "src/healthvideo/prompts/revise_product.md": [
+      "54cea1473db8e5041367f4f2e584ec0cbd6952f8402399bb6061bea3d199c166",
+      "f70ab70e6b17b268621d56b78e59d7d013b480fd933727502f4a47e0223e3b6c"
+    ],
+    "src/healthvideo/prompts/revise_product_storyboard.md": [
+      "85a332f630d4f0371903f4f86887e0bb76a2b92add0082716ab88f442ba210d5",
+      "a41c3da35a21dc302e8e9d9cc8430c20fb3fdad658666d9932c5fbb463ce79b8"
+    ],
+    "src/healthvideo/prompts/revise_production.md": [
+      "fd8faa922294fe949aa6beb7ad85d381afd47754b63d81603cf0c03eafadb3b8",
+      "97b44e3f5ea8115aadaaf4fc0391da7300404cfd39c84c9cca4c7b0a12dce28c"
+    ],
+    "src/healthvideo/prompts/script_review.md": [
+      "eb435b2e0ac5fb7df5f1f9b588e03b3906813004e918b8187f75ea2da79731bb",
+      "c071d7c99ae3073422d25d952cb86c09282ffbc08b96c28758f392a3f28a7309"
+    ],
+    "src/healthvideo/prompts/shorts_plan.md": [
+      "1a7f4571dbce32b435904c4f6d779cc53c0ef723997f1e5dabc6491d7166f69c",
+      "2ca014e1714ded0d64d0e71c30556919f39341f7f88e59a0078554cdbbbcb432"
+    ],
+    "src/healthvideo/prompts/storyboard_design.md": [
+      "06fb43e4288bfc30fa0ee85e6fdd92da3be35eba2e9cf6a0637d6b755beb5977",
+      "ba236b689a30d6c0f27ad58a63ec63f1b7a15758a056a9384fd1a62af660a487"
+    ],
+    "src/healthvideo/prompts/style_examples.vi.md": [
+      "cebf60d521f1c6d79866355221085965414c8037b01123afa496637ead957fbb",
+      "e446eddd431e723585c3fc0dc399329632887c42ca62acbf1b4ea269f8101c86"
+    ],
+    "src/healthvideo/prompts/visual_review.md": [
+      "3d944aa954a743ab7364c6e595653f92b4ce2d7780b768155278b440f4924075",
+      "a7d7cdcae61ffabec7c300a6ab48b0e8bc4d27cc473e783a76b375708faa13c9"
+    ],
+    "src/healthvideo/prompts/voice_prep.md": [
+      "0ef5ee1b47ee40ea0919e9470fb13757034ed2ef2b00fb6a156d178651647d0a",
+      "877933401a878aedd479092c3a686e24c0fdb6839ca3515a29eb56b87185addc"
+    ],
+    "src/healthvideo/qa/__init__.py": [
+      "ab7bd65126a57eb10920d8e12fde42fdda181bcaa61d2fb0bca33730519502dc",
+      "ab7bd65126a57eb10920d8e12fde42fdda181bcaa61d2fb0bca33730519502dc"
+    ],
+    "src/healthvideo/qa/pipeline.py": [
+      "b005bd929e14ab8ecd1c046b71632cbea4cc85d3387ad6610dcba7b89438afff",
+      "b005bd929e14ab8ecd1c046b71632cbea4cc85d3387ad6610dcba7b89438afff"
+    ],
+    "src/healthvideo/qa/safe_zone.py": [
+      "02cba8082424cb79c9d094ef0e8fb1643d1e80982ba4b87b5ea4d48e7ec00568",
+      "02cba8082424cb79c9d094ef0e8fb1643d1e80982ba4b87b5ea4d48e7ec00568"
+    ],
+    "src/healthvideo/qa/script.py": [
+      "8d37b78f3962e11101629b6c22a0f8057f4d1f253e5baf7057c5db0404060e95",
+      "60908595a6670c1d9ceb32071744b327f42444ff82fb664a1f95d6778193ce02"
+    ],
+    "src/healthvideo/qa/subtitles.py": [
+      "6e9cdb3aec1dee0b4aab74d333e6409af41d43544ad7d7fc962176988ca042d8",
+      "6e9cdb3aec1dee0b4aab74d333e6409af41d43544ad7d7fc962176988ca042d8"
+    ],
+    "src/healthvideo/render/__init__.py": [
+      "39e481cfab5557df5e66f4189a9fbb9623f3198efdb5eaa17f4c98fe846035c6",
+      "0b57ed9f759387961fea2938abffcbce8d94b5f34be74dd487cc17d8f366d975"
+    ],
+    "src/healthvideo/render/beats.py": [
+      "ec690549f8af0f853d09fa072408f1f7aa80e4e59aeb972bec910ff16260b2ea",
+      "3fbfb64fe42101e8cd0d32131a0b4577d420d9d6518dcc6eae3ad82883fc14c8"
+    ],
+    "src/healthvideo/render/chapters.py": [
+      "23a2d5857479744d65083988bb4e07cd63b0b2183aa3b8a865af1958767848e7",
+      "e5e5f905816867f2c0e64c422c1275fd1e6455861836841696f5e71d58d616d8"
+    ],
+    "src/healthvideo/render/chunked.py": [
+      "58dbe89c2d4dfb758dc9ef2d81e98b2bccefddce1db5b44d57c2a87f04f087d7",
+      "78fbd6fd46687b00818773b5e6fbb8d7a90284f2aaa19f2b25c37a2fee879d04"
+    ],
+    "src/healthvideo/render/frame_qa.py": [
+      "134d44e33ee390a8640dec35d0dee24f56915a190d15b9846a432936c71e8a79",
+      "118f64f07271d51539b2c4b78bf1775c7b4253aa74a303c4ad3df938fc476773"
+    ],
+    "src/healthvideo/render/input.py": [
+      "dd95650d9a22027a169281f1959c667e82028cf62391d28ca6fd8b182e126909",
+      "ab81e7497680eaac1af82b8498e370eeb7b9bbd5cc571b095aa7d86aeac5d33a"
+    ],
+    "src/healthvideo/render/motion_report.py": [
+      "6f536f366af311e0aa227b53880fd4bd7cca899efccf42d797018e68031ba228",
+      "6f536f366af311e0aa227b53880fd4bd7cca899efccf42d797018e68031ba228"
+    ],
+    "src/healthvideo/render/openmontage.py": [
+      "246a49e88a4ab479a98cd3fa5cf25d484aabbe57a578d3e9087a6919e7d3d666",
+      "64317031dca93d7b3a0a4efb8e6c25e4056a19aa36f8bf4bcd0edcd246338622"
+    ],
+    "src/healthvideo/render/quality.py": [
+      "f1a1214e2b3b40abc4abb8c9dbd56e246148c940eeef82d9d6c73fda5bb304c6",
+      "3be140b6a922e55cddaca68fd606ea6ecfd97e9488cc614842eec0605451df77"
+    ],
+    "src/healthvideo/render/remotion.py": [
+      "21ed2eaadad66104c8b00aab7e44a102003c49581363168d797b4c63334da3ac",
+      "55979be497b79efd0eaa38be90f2819af8311450ad27567295dea46990682432"
+    ],
+    "src/healthvideo/render/run.py": [
+      "ae2631e1cdab3e1ded5bb1d070a9fb3fe83b0278f69126c2b1ef541e472002ff",
+      "38565f47861ad9b281bc3078995d5ceb910b0d71e9a49af7fc6a5cd2071b84a9"
+    ],
+    "src/healthvideo/render/thumbnail.py": [
+      "4ec9b36df0267ea4965599b352c2a25297a5cf2c45505a9e779e722d8ec755c2",
+      "a5b059ce831e966816c87cbd10e61fd735110e8e015706e5459b3bc7710292cb"
+    ],
+    "src/healthvideo/render/timing.py": [
+      "705c1447aab895a981f48ff2445808116aa97693bc943847b58c084e4ebe62b1",
+      "4dac0a14a73ff78c34d870d4958a785b3bd763cb96198e698276411ea786f487"
+    ],
+    "src/healthvideo/render/word_timing.py": [
+      "adbf1b3bf8c177b462fb9846283c257568b67004c84b9b74306e02e76ec6b07f",
+      "267d2a63479f63517f6b4791381bd49f044d3c1171920d0161f456d87e78f57c"
+    ],
+    "src/healthvideo/storage/__init__.py": [
+      "37ef4f8528c109ae95b1c366e9b96f1bc084fef702bb5a8a61feb36f49ba8bc0",
+      "be506991c7096093c727e289b1a2eebad2cdd15785f46eddf67b6dd1ac59d1b6"
+    ],
+    "src/healthvideo/storage/explainer.py": [
+      "ba0f2323b46a03ad326b732b1fe6aa6a2a0146cd9ced5e488c2d99652003ca1f",
+      "ba0f2323b46a03ad326b732b1fe6aa6a2a0146cd9ced5e488c2d99652003ca1f"
+    ],
+    "src/healthvideo/storage/files.py": [
+      "24b869d75f6f8cf9b63e739166f5445242d99768e45ec255f0cc0d53d1982a23",
+      "b35b633a8377d5b9f825d08897b8c6630429060e44f318fbfdd863ab77b13413"
+    ],
+    "src/healthvideo/storage/immutable.py": [
+      "8e0dbd010ca2ece6eb4544b9d047a6e4ebf4f2e73f0ceda210a80e08a7e6df1d",
+      "a70a42bab75acf9a078e656745f7f8e232505b64693889905046a03e2764f542"
+    ],
+    "src/healthvideo/storage/project_layout.py": [
+      "4c208dd07bac896c3742564663d68b7f5e2d8dcf4170bcaee4a2fa4a6bcba6ce",
+      "f56944c952fedf59cefb028c6afcf71f562f74c9773a81c955e586e85c9e277b"
+    ],
+    "src/healthvideo/storage/queue.py": [
+      "8e6829b8e46401f5aeea654762c40b325e71031c561048aa9294773400b23b9a",
+      "14e76aeda96b8a95880e96593a4ec2db5557d79381d1a947b87957219e260a34"
+    ],
+    "src/healthvideo/storage/revision_lock.py": [
+      "4d3340d7035bab981fcd008ae87d2dbb701c4368fadb99c3ef9b99f6b567ebbc",
+      "bf6c261e5334d8889c86d4b9dbcca61cf6421745068e47d199771e92d15a1638"
+    ],
+    "src/healthvideo/storage/revisions.py": [
+      "12538db1a53d96b19de6758279eddba9dac682dc78bc96a303ee7be752f9089f",
+      "3a3ae3dffe29f0352dfb5461b5a918bedf6f48d7081305fafe32c170dbab02ad"
+    ],
+    "src/healthvideo/storage/stages.py": [
+      "6851cffa16dbab4080d93cb45493ce2487589a694fc9c8a65a16568e133ef370",
+      "145c6fe7e096935dec0c97b0be64c289690e381252b5bc337bde9b7c8374510c"
+    ],
+    "src/healthvideo/tts/__init__.py": [
+      "2ad6f862224e7587929c8acb4599b53a703ec7556ca32bbca44f562fd9aa265d",
+      "a333a70639c96e3e154737be93d131fb4b2e7be0afdc046aca3f63317be8d064"
+    ],
+    "src/healthvideo/tts/audio_checks.py": [
+      "0679d3dc5becea8d88d74030d7c4eecc5234f49a690e715af3be28fe61e602b7",
+      "ead0da4b18812aa2269e6a769b9ec791be5f25f05e47a8ecb13ffb4dd8e144a1"
+    ],
+    "src/healthvideo/tts/base.py": [
+      "664423035104c4d2fc6596c51fb11ab2241af93f1a2731b4dc64fa8b7df758b2",
+      "812467fed832aa8c86f9fe601becb5fd4b58e08ac5a78783227c220054fd1db9"
+    ],
+    "src/healthvideo/tts/command.py": [
+      "76a075c3c33d20d3c60b88d3821c13fabdca0d61e7e4c80226ecd0803ffcd7e5",
+      "53bacc02542cf5ab5a008d7f35176526df298b6a8b08a37a6514e50e57434d6c"
+    ],
+    "src/healthvideo/tts/normalize.py": [
+      "54b773cd2de805c9a5b4028b096e2664f1c844bc39b92b0bf35d83a94900e16a",
+      "832643d5d0a86ef1b936d0501b88c06efb6e2c6ad792a2de09e437c26b50273f"
+    ],
+    "src/healthvideo/tts/pronunciation.py": [
+      "9db4cbbd7a8d480f28ac7b9e38738438b359e0a23069fc79177a5f26fa9247f5",
+      "34b91a2cf275ba10a355379ddaa5a452a62fef025a050bf3c4983a7e8e4b0256"
+    ],
+    "src/healthvideo/tts/silent.py": [
+      "cf1f3d61f35ce2042b370f2a392a335bd3e62656b90fd3228030d9f20a5f702c",
+      "75f9938993f5fb44869ecd1690caa75d0cd3b5c9e9f3e0e503c7e5401538664e"
+    ],
+    "src/healthvideo/tts/vibi.py": [
+      "64938db8468e7aac50f1c8d262b865e8a5a607af78f414834423c039bc258f48",
+      "a88c8b042aa2d7ba6f5e7f92ca956f336cf5b4dcc1f5d3d21363721f0b3699e0"
+    ],
+    "src/healthvideo/tts/voicestudio.py": [
+      "512e43ef405e6d880f240beb9ea92c3e07ff58ed474c21dd365babf9e45db4d0",
+      "52791bb2185a3f4ab882e492b28e72558571ff8be7fddfd1e2ba9833d59b95fc"
+    ],
+    "src/healthvideo/visuals/__init__.py": [
+      "82943e0df7b1921d389eb132a4adc51d6e7d1cadd03aa90a97c20010f143a6a7",
+      "10bdaabcf3d6a6d3b97d5ed313364d1d8b02a9e1f14f54ef85ec9fb72c714531"
+    ],
+    "src/healthvideo/visuals/_logo_glyphs.py": [
+      "6b48c2eb7abbd31f93f018f8c0155a36f002806f944fb805760bf60f1bd31398",
+      "6b48c2eb7abbd31f93f018f8c0155a36f002806f944fb805760bf60f1bd31398"
+    ],
+    "src/healthvideo/visuals/anatomy_library.py": [
+      "c71e07851d473a33bcf2c4cc76df3e3c151f71e67126f55e411a4164af375477",
+      "a031a98c8ae7e70e2803c2fc7ff8bc1138e1b6eba503bb660a196008b4838ecd"
+    ],
+    "src/healthvideo/visuals/brand.py": [
+      "78f60b4bba53bd12e4bf7d48baecaf30c03990be48b0e805c7e735d38691cc23",
+      "c6b6fe2275e4944a519811b3f732015a13fab44a5dfb43c02127167185089699"
+    ],
+    "src/healthvideo/visuals/charts.py": [
+      "0ded08ad7a1886239b135d0e269ff8ee4df79247b6c30c344c5a07d1d9f6360b",
+      "e25cb923bba9bcb946feb073fe4260a33c09eb4a55f19f79014ac818af963477"
+    ],
+    "src/healthvideo/visuals/flux.py": [
+      "d620a34c2cf5c0265a11782b179650fb58c9c02dff44486fb5e742961c8b1da5",
+      "1cb40312faddb8ac847887d3cfeb84f03cf020dc1bda257ebc9b4bb79154c51a"
+    ],
+    "src/healthvideo/visuals/highlights.py": [
+      "8333d138823b4570c3ab4fd8a4c3ee46a68087b0273c9b707dcf56d87f6b84e7",
+      "3db4357a3f07c69275a15fe4e5a243287b51bd81bf568ddc0407f255055741a0"
+    ],
+    "src/healthvideo/visuals/mascot.py": [
+      "bf99de17e55da1b41f3d27a735b1545e03c7ac49bbf5dd4a219e5628af89bd0d",
+      "835210c82a3c67406814dc3a91f6e018c4bb41aeebfb124efa7e9a0f28f17ac2"
+    ],
+    "src/healthvideo/visuals/medanim_assets.py": [
+      "49dde98312a161036fafd5c015d399d399aac5e3139bbdf09deb3e350b33ba72",
+      "0ac59c5b67d9690c2cfba72f6f41fab37b62c43dc8844c59a9ef52f6353cd617"
+    ],
+    "src/healthvideo/visuals/whiteboard.py": [
+      "06efb627a009127575bae361e94ff83c4388288cd95bf51464d56796e0844b54",
+      "832d7b06be25aa6d3eb4496407ce7d61573f0748f2f3c6874d53692e87812a81"
+    ],
+    "src/healthvideo/workflows/__init__.py": [
+      "1ef64c5c8a7fa5dc0145e876c984058d7d33dbb443c1070b30a95afdd16ad307",
+      "e2b63ca7625526dfc6af7dc1c83a2e399ccbc35c324f1265c7e70818ef44d823"
+    ],
+    "src/healthvideo/workflows/adopt_r5.py": [
+      "23eaeb461d061bc5ef142538cc9534e68c59fd8263c8938300b97eb74abbfb1f",
+      "78a3dd5e450adc42bc57e3d23cdab66c3b84f0acc4d55b255112805b1116fc11"
+    ],
+    "src/healthvideo/workflows/app_update.py": [
+      "d4555e6bbccf07554c673b99a6670e857cfeabc5a5145a09bb4f5dbca5661cb8",
+      "4c1e7c732853feae7d25af929692f6356af17ca0336cc53d6bbbc1b3b99f4854"
+    ],
+    "src/healthvideo/workflows/asset_library.py": [
+      "a927d1197ddc915b75b4ebe7e6a75a9745522985710e5fe2c1437d205f0ac108",
+      "aab5a597e61e8984d7a58067ef6c16d6636ce22753219ef4ddfcb511c9e22c4b"
+    ],
+    "src/healthvideo/workflows/auto_publish.py": [
+      "c492066ea83920c4da492b574b1b84f7a2f3a5ba81eb7e790be3af07bfdf4f47",
+      "52789e29b54c66d255ed7dede72080371c812bc063aa74b56cd5321042f71399"
+    ],
+    "src/healthvideo/workflows/case_conference.py": [
+      "255d76caaa8fdaf7114746a60883022cd91f86d34b32de45c81a849447de3103",
+      "bcc912954d2b7930509bc2b311e1999abecc64077bc3d55aa169d8281e049472"
+    ],
+    "src/healthvideo/workflows/change_request.py": [
+      "99c761986cea7c8f8a26e8abccd85199d7f6c008d78d5357772010af8ba3de61",
+      "02de54716f9337ccf07111c93f512974a287942744db1a3e37003b44fd0c3d1b"
+    ],
+    "src/healthvideo/workflows/channel_analytics.py": [
+      "95014952b9538645c617331c8dfdcb63e07861db92b49fe47abe956525add5d7",
+      "cdcc91c165f94a28c22374231846cc2bd45779fa0926408626335f9f202c4f03"
+    ],
+    "src/healthvideo/workflows/channel_connections.py": [
+      "09f93ca6d4af029980d6b70f7e8cdedab7b8dd1aaa8422691a9fe1442993a73c",
+      "09f93ca6d4af029980d6b70f7e8cdedab7b8dd1aaa8422691a9fe1442993a73c"
+    ],
+    "src/healthvideo/workflows/channel_publishing.py": [
+      "03461fa9f008d19313a19101b1ec83374ebf026849b8b450b266657c0e64016a",
+      "b0733c1b48be7e0f303279ce549851f2c0476e734945381aecc6d641b625e57e"
+    ],
+    "src/healthvideo/workflows/chat.py": [
+      "ef2d1d887e126efc8446e2910919f429daf3aed34d89b4beee4d12fcd4459b4c",
+      "096cf044c0dac4f2e5bb27682f90feb007ee7268306a4e8c5f454d6b15ec8f97"
+    ],
+    "src/healthvideo/workflows/citations.py": [
+      "bc6e6dafcc3341af3ffe16e468ddbb3b2dd3462cc1cda1f292a725ac47947310",
+      "4dff48c0facd64d0989695992533f0eabec69eac1bfd49a0bf4e00d8a680553b"
+    ],
+    "src/healthvideo/workflows/conference_run.py": [
+      "f508872b044e61606fcbe5c7381c3cd00e2f243ac953b5432fefe0c575ddb683",
+      "b17b0dd4a470d685d1d4c1f01951945c1206a6f96c1119fae082e32e5e0bd193"
+    ],
+    "src/healthvideo/workflows/create_project_v2.py": [
+      "b15a30d6686a55881599ec1d79151b9609347c226af4782ea3a724f8d9f0ee70",
+      "558c1a6e73d3256319e8305c922bce5e8428c9673b95a282b6f7cb22e69fbcd9"
+    ],
+    "src/healthvideo/workflows/dashboard.py": [
+      "e054f796a9d1a455654d454de3b5c6ed62178418d3b330685e4500aa581f4410",
+      "eecb9c7d5429ac239c0d588788fc7f54f13d32266b933ec6e5aa419bd7d07ac5"
+    ],
+    "src/healthvideo/workflows/dashboard_operations.py": [
+      "d825f5f93dc26e843035f4d9b961eb7de5d174a37fa46fc80e37035da96c92d6",
+      "f65112f0467a71ddb30a8595ade6a5b0d313cc052c7dadb974d349ff6b2820ed"
+    ],
+    "src/healthvideo/workflows/decision.py": [
+      "557aa85c0ccad4253a069f27c3c0f9fca025c6d2706dc0c29f102c94d4c89436",
+      "0eaf46d4d5634c58ae0a6ee3250f182a36c1651a86cfae77339b9f0a3c0e746c"
+    ],
+    "src/healthvideo/workflows/decision_card.py": [
+      "d98224194190560d25ddf80b6b1ad81e89e3bcfc333137a085dc294f25804faa",
+      "d2d54bdcf457b2b2a5850d2ccf8794b1c8438d73c264f33fd3c78aba2788a60f"
+    ],
+    "src/healthvideo/workflows/doctor.py": [
+      "1d87156d0f462fc06774f1d8c504f5ff56b5b4f928f34c1f038d2465151f120e",
+      "c5618103dfedcebff610739277e67378a30b2a9c33506e5023a054d598c853f4"
+    ],
+    "src/healthvideo/workflows/doctor_questions.py": [
+      "459e1f7672d3fd48f66ca3ef639265b623edba489cf0ade15c35dba6e7c186b6",
+      "2576baeb9c6aac4ed50e27da8674584f9bc722de7001046a598e6386fa801306"
+    ],
+    "src/healthvideo/workflows/draft.py": [
+      "20e94ec3f6ef9bebf292eedbfa2261946109b36edba56a1e6a7f586eb3ad3e5d",
+      "23d9a9be191ce3f4bfcb8cc750cc518affdf3809495c66d176b3dcab634306a9"
+    ],
+    "src/healthvideo/workflows/evidence.py": [
+      "b350e629c56c1514f778892dab8406edebd7ca12b7897bfb4a8d14204c83bd92",
+      "b674f3483ea18de4aba30e4f2f0525cc45cc2cbc2c789a084f730f8fc44c22f3"
+    ],
+    "src/healthvideo/workflows/expert.py": [
+      "4b817e3c395cb6ffa2fe0d76a31abfa9915edacfde16e63fddcb8c82f7059f76",
+      "01d580abb1e9350a8545faef06a1fdb864cf50f4dd0f79641ffe37c51e0c9d3b"
+    ],
+    "src/healthvideo/workflows/external_revision.py": [
+      "0497a2b32c01a4e7e6adc0217e27ef49cca19515e1c826230b1c574c547c2823",
+      "7f2684930abfecfd366fd96383e1a7cdee1df8afef907189376e22e379da3742"
+    ],
+    "src/healthvideo/workflows/factory.py": [
+      "058c7ca31b11f17a0497f4c7fa8347fc272c1f51ae2e861f159d77d16dc3558d",
+      "90072cd9fb6cc26fac9150da9ee3edba377f3adba840eaf8d06e65ae61e7dd4c"
+    ],
+    "src/healthvideo/workflows/factory_deps.py": [
+      "3286665553e45064e5c7dd2e7fc989bcb8e7f96ebb8efd1df379c58f1f00d81d",
+      "e7929463dc384f65bd59748d7fd224919bf5bf1fb79d7c991c92c04d11e0a8d4"
+    ],
+    "src/healthvideo/workflows/factory_standards.py": [
+      "ca9aa1ff598dcde5b6d36921cf561ff0318439fdb8f392b8ed96f24189501d04",
+      "66547813d881edf5afbd961fa378d0cd92ab9232fa0c8d13f93cd98432cba609"
+    ],
+    "src/healthvideo/workflows/feedback_inbox.py": [
+      "58443a439a93ed3fb4397555c45f8f09663ef869ce95063f1e7fcc71d902407a",
+      "bf004d2092e443bef7ca507c4844df95fa82a23e29c94cfeb6fc1c30d9b1ba5f"
+    ],
+    "src/healthvideo/workflows/fulltext.py": [
+      "5f99e02e1c51c5cb689998615ea43a4d281fb0388f53514814972e5970eca06f",
+      "47337f2522f224d010c97ebc5e82517449cf77568cff5b143a6782b67b684ea4"
+    ],
+    "src/healthvideo/workflows/gate_review.py": [
+      "80b5e0e8207b3fe8d3b1bcdc1aeaaddeb35cd467c47ff1f5d7b9c452c7ea3427",
+      "373f97a3a4f6c7786e3dd2f1ef62ea688ff43dac1321fefdcafff80fb1cc1048"
+    ],
+    "src/healthvideo/workflows/guidance.py": [
+      "29be1cb00a14035cb785160caa9d9b99786919404466e186ac28d9f2e9d68ef7",
+      "693918ca32ee565f62456db95374357452709025983eebc8d019a02c8ea30fc1"
+    ],
+    "src/healthvideo/workflows/holds.py": [
+      "bbe063e9d35e0a5aa0cb7fba52393255d5b6b92565430006ec3b997ba4dc35f0",
+      "700130ec4d015c90b91d2ffbfe04a15bd1e8f9a42d53f30f003c4f1a9312d384"
+    ],
+    "src/healthvideo/workflows/hook_outro.py": [
+      "99371b92c3a2bce62aa8eb38e471efd0b4271bc0a1423a29e3165b66b650d249",
+      "61d2f547219216023efaf0f3a93f88c01caf3f8ca25bfa7b5b3ba1332e44ee65"
+    ],
+    "src/healthvideo/workflows/incidents.py": [
+      "ea341595abc2f698414c6475c0de34d966053799190b83600d0c07af562a2e90",
+      "618dae2369d2955f82dedfc235816fa73896f5a520eac850d835d038d68b4ffc"
+    ],
+    "src/healthvideo/workflows/long_form.py": [
+      "282044d7192c2faf218f2059b4aebeb8d1435b981678122426b738f00b21a58e",
+      "4eaabcd5c205d6d2d2b56f26b7ebf19124f43229742df33d05181bbbc658269a"
+    ],
+    "src/healthvideo/workflows/medanim_library.py": [
+      "a3f76b673ae9a318e7cce7479d3ff00abee7bb2f4785f6e09968d605cf1fd2d9",
+      "327a465bbf42a8864b8aca2b5b0134831dfce6c105778d83b223aa53c5935560"
+    ],
+    "src/healthvideo/workflows/operator.py": [
+      "0a29393c6fc2a97be682c1bf03e8a43a481f998d786175767274332a508a2584",
+      "076159db175c0da2aa37c576ee1bea93d4cebbe0826714e8ae69158c1e37501f"
+    ],
+    "src/healthvideo/workflows/package.py": [
+      "22bec4ffacf61764e11ddb3a29824c420b9eaf9f3e9bbc752f26659235180dbf",
+      "ece2bd0a1dd7cf04c55ca72a194d460aee546a95176b358056ecf2fa58cbedb0"
+    ],
+    "src/healthvideo/workflows/playbook.py": [
+      "62297101012f64b2dc0eee7d0a866c273fbd1b874b48252191267a80bcf4d553",
+      "5ad47c90f200c466dce4a0b96159d49db89e9a96a16d5f23a227f090b5f1c75e"
+    ],
+    "src/healthvideo/workflows/produce.py": [
+      "42ec9661b4c6e14c6573fb54952802127a09450680700ab5a7619ab9d8d37c45",
+      "d36189e543bfcc39bf5ec6ed22a7bdbf28150f50536ff83d3e5a0d761a40ee34"
+    ],
+    "src/healthvideo/workflows/product_review.py": [
+      "810123d4030811c7b540f9a8dc41d306d3d36efc3b38dbf47333e780b8a4a30e",
+      "9328c39833183ed841e322ca475201cf2ed180e43ee9a35d06ea6ac6d9cf2d18"
+    ],
+    "src/healthvideo/workflows/production_retry.py": [
+      "71a20803072537d9c040b3a699bbae6d46148edaada7ba532354e2f81975017e",
+      "5bbf9ac732065bc87a58cba072737cbab5ae4b2ead6dea1bae8eb0d0c8ba663c"
+    ],
+    "src/healthvideo/workflows/project_progress.py": [
+      "c4c6869e3ed5b4e7759d9335bbfd685ec84e1912f20b3f69dac9207994f7f457",
+      "612baaaa148213af270223b784cdf3ec9b35ff97683850b5bb11620ecf1f8d13"
+    ],
+    "src/healthvideo/workflows/repair_service.py": [
+      "2038a982c0e61559fad67138782bf358623a53f9f878aa6b93ff483df416b1aa",
+      "0d0519d63753771755c3e0431b6b174bcf99b8511620f70fbb6374d4e490bdb6"
+    ],
+    "src/healthvideo/workflows/researcher.py": [
+      "fa165634b09d14294b8be458437f681e24dfce50674f33dfa688598a49e63b3b",
+      "cab75b610fc3e216f7fa46237d5aaa43d267aecec5da81970dd886fb6fa15e4d"
+    ],
+    "src/healthvideo/workflows/review.py": [
+      "312c9531ec5df6f7e7565c1b834425b7052dbdb728ca405cf187e30400bd1fe3",
+      "a93f49a40f3d0059c0db9cb21573ae57345a7d69c771fc0ccbd9a8015667dddf"
+    ],
+    "src/healthvideo/workflows/review_budget.py": [
+      "75c34dd75b8319b97cf924fc19c65be0fccc74eb9c39b32b49c5c2c79d67361e",
+      "a20f3b7d05cff53b147ae2423c17dd10d7041eb155242649264f66e1bc50058d"
+    ],
+    "src/healthvideo/workflows/review_frames.py": [
+      "4dbb6e3df11dea6768b1c85f64fd7d87084b7075ef0ebcdaa7452b1ce25bfdd6",
+      "668d555abeb04773d2bf2e46fc3d7c87106d523fb88b5940c095234cb86ff738"
+    ],
+    "src/healthvideo/workflows/review_html.py": [
+      "02f5a1ff76172124ba1e71485c389f19d3275e18b86245dbc99391e2b201df3c",
+      "a6ce463d5dff76e3c1212ab93299f43b81d0ea9bb700b910e271b0cc04d92cfe"
+    ],
+    "src/healthvideo/workflows/rework.py": [
+      "41e1d8e2a8835478f97f272751e5ef8ca8ed528eaf4c241cd173633b496c8aca",
+      "08e9696c78020a8d97a3e03543069dfd4def4a965b6d0137d81e30d794296cfc"
+    ],
+    "src/healthvideo/workflows/runner.py": [
+      "87956d00a74325f046650218e9d4160ea24d48f281f2854b863f4caaf38c8afc",
+      "9ead2aa76fe79db8fad3ab8811936bbc8dc971839e2cc1abbadd9317411ef851"
+    ],
+    "src/healthvideo/workflows/scoped_review.py": [
+      "6bbcab2dec3eac1e65b7bd5c009ea4db0483ae68d84b6dbd646a11423332cdd6",
+      "9ba92f120dd810a0b050aa45450cb24c6b3a3d5a68aec58a4e59dca76ae1685e"
+    ],
+    "src/healthvideo/workflows/screening.py": [
+      "0c9df0a17e901b3d9949c2cdd4a4728d9754d1753b7667bcd0369f55673f662c",
+      "dd3175c4cf38e6c8420f0fcbe4b570cc86e703a26d50bf069c33200cf538cea6"
+    ],
+    "src/healthvideo/workflows/script_review.py": [
+      "3c4b09a194f1dde4fe2b932aa37d2b4dbe0c1f0ed08f45872d100409f51ac9f6",
+      "a125712c45389c4d7d67ddf73527db2febd9debcca25e2f4f84ddabc463fba18"
+    ],
+    "src/healthvideo/workflows/shorts_plan.py": [
+      "20c08d7d1107aa83a858d66afc54bba33e3cfb57e8efbff302410358f621f9df",
+      "ba54c9f543fe6275a955ae9b438e34319bb65f901d1bcfc1bb7c231ab3afa231"
+    ],
+    "src/healthvideo/workflows/stall_watch.py": [
+      "9145215de0a7b48be955a0ea22ea4111fec0e6dd1fbc5793704a0f920239252e",
+      "b698e52b2f080efbc4ab24f48df509a36add2ae31369735ea0249867f0a1a2c7"
+    ],
+    "src/healthvideo/workflows/standards.py": [
+      "6ff8f07d2ac7117fdef7921de96562f6485493848bd0668329ce9a37ab1a9b47",
+      "351381e8b72ccebb2df2e15c83ee39d44252bfdc02f885bb5526551ccad4320f"
+    ],
+    "src/healthvideo/workflows/step_preflight.py": [
+      "9085d51c01a592ade85d0ad24cb52aa72ec419e68179759e47e8d64d7a974fc1",
+      "f75e8ad8d9d8e7b96ab4f6a0a74dbb5e740fde65f50c7caca81cfb8e9ed74c62"
+    ],
+    "src/healthvideo/workflows/storyboard_design.py": [
+      "262a94ef14d6516c47cc468afc79c9c29ed72c1bcec547444ae148d6ab561d70",
+      "94d77f07ed51d4824b66178ed719b8a4c163d014c28222e3bcfc749b2824ecc7"
+    ],
+    "src/healthvideo/workflows/storyboard_parts.py": [
+      "7f5fad19d9ec830027b7a736f0b55481fa6ee5075b6de335af19d3f815104a76",
+      "9359e882f658b9561e029cbbd00a4d1c6612488485204d7cc851bf5c06e39e2e"
+    ],
+    "src/healthvideo/workflows/subtitles.py": [
+      "e53db3c9691785bb525339bd40bd20be0ce2e1f95640fd3dba6ec52551880433",
+      "cffc221004ed59d8bdd74dda0f1784e73bb787d98d5a00f4766e81381714392f"
+    ],
+    "src/healthvideo/workflows/telegram.py": [
+      "d4a62deaccd999b5ce844635336c7b46b08b2a434b2dc311838779b2c8bea085",
+      "f62c748878935cf591872862da2b69719c1d51b459d20e63ea76eb66564c360d"
+    ],
+    "src/healthvideo/workflows/telegram_bot.py": [
+      "81a9d9254aa88663ca96c156630d8d96919b9bdc02dc9cf353d7e9d29ab84ae0",
+      "613b5eed672639b02b4a2e3f2450eaa8d89c0e08cf1b9002c993a6dd69efc0e5"
+    ],
+    "src/healthvideo/workflows/tiktok_browser.py": [
+      "705d0a3cb300c92ebc000c1e98108302b4f2035633f44bd18b0ab1197e42996b",
+      "705d0a3cb300c92ebc000c1e98108302b4f2035633f44bd18b0ab1197e42996b"
+    ],
+    "src/healthvideo/workflows/tiktok_browser_bridge.py": [
+      "a456cb91b02a4e73ef854146d553f4c3ea4d3d733e23234f85d1f5c6e27fc8c0",
+      "a456cb91b02a4e73ef854146d553f4c3ea4d3d733e23234f85d1f5c6e27fc8c0"
+    ],
+    "src/healthvideo/workflows/topic.py": [
+      "dc1a41a017c90c09a5b5269de2200d082da5f2f59b9d1153325c8ddded950b4a",
+      "810a76a4ff55d2d9d68801a6046e07abca0688eab4a4899b5accd4c5c103ba41"
+    ],
+    "src/healthvideo/workflows/visual_assets.py": [
+      "5374be07c719e7dba2db157b198294b82fb7ec6e748fcca5efb99aae38e3c564",
+      "d9896c681a721749263ea4677a5fc97e7979850701d9835684bdc90a55bd81d6"
+    ],
+    "src/healthvideo/workflows/visual_review.py": [
+      "1876e2a591f700b4d4927d1cdf90b00024c192d6c65bafa3b25e3ab02ca4ffc9",
+      "0453aa6b111d3fccd545e59bf4df6cb55caed6e90b89b3758029f063d66dbef4"
+    ],
+    "src/healthvideo/workflows/voice_prep.py": [
+      "b85e6cb84096c62696e53907d112fd06aaf23fd20e5cd88e35428e0aed22b67d",
+      "8cb620e3db9afa75990a04df7cceb91c3a1c732a89acbcb39ea0ab47fd7d8a85"
+    ],
+    "src/healthvideo/workflows/voice_preview.py": [
+      "4c1151e7420151ff2dbe3daf8ed685ce5f4f454affb615b1ac63437a85d7ce33",
+      "efc9b3d5ebd8b642d58f0c2cba51d5117f8d59b540d7d2bcdd57e579ec42d59f"
+    ],
+    "tools/benchmark_ollama_r34.py": [
+      "2d1ef1898a72dd8dd355b0e73cd9f4f2f8b1821819e2dfbdef504e4fc8031fa3",
+      "2d1ef1898a72dd8dd355b0e73cd9f4f2f8b1821819e2dfbdef504e4fc8031fa3"
+    ],
+    "tools/build_logo_glyphs.py": [
+      "8bd1ac9c7d68dbfbb0243a074c74dece63a9cc0388b3b2bce6fa853655410afd",
+      "8bd1ac9c7d68dbfbb0243a074c74dece63a9cc0388b3b2bce6fa853655410afd"
+    ],
+    "tools/build_mascot_artwork.py": [
+      "dd42d4c773b851d2beb466fa52fc6434061fb15e083a2ae6cc632431c2d6f947",
+      "f1d4fd6537fde1995636dd93e9ca4f780076ac37e165e8d4aa43eb5d874189de"
+    ],
+    "tools/build_pyh003_import.py": [
+      "f70db60fb9b196ad704722ea4a082b52796888e7bdd57cbccf097d56c86f115b",
+      "413aade7aa9999fa1071ef621f2e39ed9620f7a8c0487b407ef2c4537126d764"
+    ],
+    "tools/export_schemas.py": [
+      "d63367695a9a3a187006c6a9edcb9ebcf3c0e47ab61ee72b00a960707bb46161",
+      "d17faf01176d042d12735136de109c5bb0797732ff34f3c21be3acf68585d292"
+    ],
+    "tools/replay_incidents.py": [
+      "deab4b7d87cdbe9cbb281fe064461f74c9b6442ac90236f970afaa066d214e93",
+      "32e68fe8451598fb0d98830b2589bf1ec4c736dc98768b133c3f477da37c85a9"
+    ],
+    "tools/replay_snapshot.py": [
+      "9396c821af546b4e05ffe0ec7fb0547547a67958b5b5c73c3901dddd6ac1e6ae",
+      "de81d2566377735f2e566cd8788767710c04cfc411efb0bbcde406f1d5f5b565"
+    ],
+    "tools/flux/generate.py": [
+      "9af82d5db054ccd9f778eede017b5440b95e392b6d0ed3e1746c98ffe1687bd3",
+      "4449202697ed3d0727d7aed41ffe6d00221b03391454f2d9c774015b34bf6c22"
+    ],
+    "tools/flux/mascot_poses.py": [
+      "4b4801f2a73663c1780caa7c8b1ce612daecfbd2b2484947c166dcb53b4599ae",
+      "95d738f18a9a561e9d59d4359f61302e8211e5ac54319ec1d1bb1b054df96ae9"
+    ],
+    "tools/medanim/__init__.py": [
+      "59d9dfb5e72ca39e291311d9a6b9931fe81f52d72f08deb5fa5171576bba4b42",
+      "59d9dfb5e72ca39e291311d9a6b9931fe81f52d72f08deb5fa5171576bba4b42"
+    ],
+    "tools/medanim/bioicons.py": [
+      "9a3c9fc81cf3111b8167fc10bbb9effc4ef520e39addd86511f4da03ff0f1dab",
+      "9a3c9fc81cf3111b8167fc10bbb9effc4ef520e39addd86511f4da03ff0f1dab"
+    ],
+    "tools/music/generate.py": [
+      "1164023e1c622eadd626413e898f1f6adf1f89598bf55a196d36d08217f90c11",
+      "232c1d99390386ac69c8cd59a9f20feb5a79961957b42ac7417e9cd53a7f4d4f"
+    ],
+    "tools/sfx/prepare.py": [
+      "4acc15aba866a54ba76079df30fb800b4487d42b05d68946cc51f96ce356c3a5",
+      "d1365a9b5ae88eb719778cdf99301be9340257f971fe35c00c3e3cfccda4e8a1"
+    ],
+    "tools/tts/vieneu_synth.py": [
+      "d0b2d52b0a4a7558ca0f4d992a7cd1a74161ff56db09dc9be8c7aab9a53bbd14",
+      "55be11ecc025923f0f146b60dc727b04ff12754a56db4fa637e93fe784313093"
+    ],
+    "tools/tts/whisper_transcribe.py": [
+      "5a846789c1b11ecbe6d13eb3b1e9df3241f35b62c5f24e56cfc6bf1861372108",
+      "aa91e7bf36c74ac807721db5822c3f4995d19caa95346fb71b06a3dd7c38b485"
+    ],
+    "tools/whisper/README.md": [
+      "54843e6642ff256115f35db5b459a6d3d2f3914616df0ec9b1603fab90a0a2c4",
+      "1b24ffdb25ff5b41d5d30e7778234e5691cac4f58e884b70dc1afa4d50cd4acf"
+    ],
+    "tools/whisper/benchmark.py": [
+      "c2bda8614113827997b044245deed7229b15eab24aca2e0f3d883204a83fb266",
+      "1ed7d0b1ad06b987181d6794ee45c286906bab8e59d93a040a54fb7ce3e29b8a"
+    ],
+    "tools/whisper/requirements.txt": [
+      "d75a4c13418833b4e3877bfe4ee61ba13f09db3b8c47d99d23ea958dc8fba5a2",
+      "0cff101220d458b55501d57a0ee16fc61483cbaca18d1b5427397cb2d1295bc0"
+    ],
+    "tools/whisper/setup.py": [
+      "dc2b897351c3f0c4c180c0d6fdd05fc1e6678dd8c83aeafb1581688b5100d2cd",
+      "43ed349d4f828b4fc1ed5aa2da0f0ef794a5b79abb1e193e43436724b334f931"
+    ],
+    "tools/whisper/transcribe.py": [
+      "75e68548d0fc4e6c91a505a397f08331e56f48fb3ef57b8b0e9c7ea201f67a29",
+      "1ec925db9d491e3b6ff221da92013910ceb6d1579bc740b2b77416a9ebe1afef"
+    ],
+    "video/src/HealthVideo.test.tsx": [
+      "388a2b3455301af23bb1248ea61404f3dfac1e09ca59b7c960397afdd763f088",
+      "f061a679fed13f91841d0dd99c071c8e80a7ac0777315ed8132f936ec213e43c"
+    ],
+    "video/src/HealthVideo.tsx": [
+      "8d800f23878d5d1e8c9ebc2645b4ad13c681a38f747bc243317b01b3132e0e6b",
+      "d77a3ff407cab970185f99b7bd71f168030bf97cb31287f075e5911ce33a860e"
+    ],
+    "video/src/Root.test.ts": [
+      "31678a535b61f66234428fb29440c96ee0a409262b67a48f46153cd91d6a4345",
+      "6966446c90f885b39ab9cad93ce1ea1403a7775185a40222669c53b03c35f641"
+    ],
+    "video/src/Root.tsx": [
+      "b387255105fc65a2d7c46164a6f2b4116ae2883ce8c512e1a540520ba8c5fcc7",
+      "d061bd451c3ddaf02e981669ce8f3a38ae12594526c3f3a848306095635ef116"
+    ],
+    "video/src/Thumbnail.test.tsx": [
+      "e1211ec668735a05becbe4340deba4a950bc844154ac4436b4505bd031bacd65",
+      "7fb1fdbb3da5503b125fb59af0ced4de6f3e159f909a8023b84ec9ec390c32f1"
+    ],
+    "video/src/Thumbnail.tsx": [
+      "ab9d4da7d728a7003f45cddbee89d436fb8cb8a3064e4f4734ea81eedac277b1",
+      "71570498f948f92bb5a45c72faae824a32377003064876765fe8ab7772aac3ae"
+    ],
+    "video/src/anatomy.test.tsx": [
+      "476bacda48da84c69d6cc5501f8dc4e62891b5f8438d934860af305504da414c",
+      "291f5f0a8aaac3085431616b51d6ed8d2ed6f97deec55175b7b3d7c66332255c"
+    ],
+    "video/src/captions.test.ts": [
+      "b1381b8d333681ef823fd843301a32276e80caa08b3939cd89630dd50b9b0e64",
+      "1dec913da036df9ebb432c0379c0e14dbc805d0c594df90e082bd8b623192571"
+    ],
+    "video/src/fonts.test.ts": [
+      "a862d1330b0ab6be4207dd8554e1e73dade40a0b16073e48da6d4a9de0528797",
+      "efe92ef9aa6dcb5033b3c79c42a9f108efdbc4ff688ea96b211396c5c56de749"
+    ],
+    "video/src/fonts.ts": [
+      "fb525594b54d7d36766ad74deff970f528a1204ca624b6bfe7abd9d068511057",
+      "3bfc1679aee763030e49b4a6109647d0e4b363a7d242a41541c04362c5d23808"
+    ],
+    "video/src/format.ts": [
+      "5b1e49fb7f1437a82c5d81cd87609ca01f4abce1d96db438a0e8d00d1a8943e9",
+      "bc65b18eab947d04d6b11f9561c57ff641664db937e2b046e7e266f40d15c512"
+    ],
+    "video/src/index.ts": [
+      "ffe09e2b6bcd6a3fac7d84ab6e7ad5f970678720bb34d3178ab2c617ff36b11e",
+      "1724e7983c887326d88408070b6fd95d3509dd8b9a3fc7c39f80021c7ff1c142"
+    ],
+    "video/src/layout.test.ts": [
+      "98540654c1bb09d87545007f0536f42d01545a1f6ff115a112e51512c7e2784c",
+      "502c6f058e34bf8c9c0b0e9930d4cca9bea7b702b85a3019e63b12406b213c4a"
+    ],
+    "video/src/layout.ts": [
+      "d4af171ce2526970f8e3436b9b83cc13b136e975bb29672d0dd5697394504517",
+      "a1b02a61000069b952a70cd1966e3cd4290260b5e33a40f11a16f91fc9a2e1b4"
+    ],
+    "video/src/safeZones.test.tsx": [
+      "b9b103b211dc2b7859be28c6d0f08a710d1630281448bcb791deb93fb4b1b360",
+      "bc701ed325d7c3154ce70a8b21880dcf6a08cfcbf18d5d942882534c4a221451"
+    ],
+    "video/src/timing.test.ts": [
+      "e970c6b8f273d09d6b9019c32f861aea4c442e58c69f6de97e898a71c8ce249c",
+      "7c42693f3d963ad1abf1925d1f4f529b73ef52a0027928aa1bfc23a89039810e"
+    ],
+    "video/src/types.test.ts": [
+      "5bb02c3f9bc60c2f73e48850331c94f69531b395c7ddbd9483df9f3837d1826b",
+      "5523258704666c5be983e74236c50cd19d8e7351b17c5ea064d7b1e4a5d2243e"
+    ],
+    "video/src/types.ts": [
+      "7e54e0717c19f81bb5214496ff1708695629bc797d70b76c4e6ee2a7b6c00686",
+      "a653e59e77c23dc91c019d7932350bc899711653e596f4bec0696adb2bdcd6e1"
+    ],
+    "video/src/anatomy/AltAstTissueDistribution.test.tsx": [
+      "2debede3ae2ed6a0e83701fe062d17bedc6e6d60856974f2bce575c45486d6a8",
+      "2debede3ae2ed6a0e83701fe062d17bedc6e6d60856974f2bce575c45486d6a8"
+    ],
+    "video/src/anatomy/AltAstTissueDistribution.tsx": [
+      "b9b07ff2a4e37f30ddf6de7f497437f4904644a0843313c4ddecff8ff8e79888",
+      "b9b07ff2a4e37f30ddf6de7f497437f4904644a0843313c4ddecff8ff8e79888"
+    ],
+    "video/src/anatomy/ArterySection.tsx": [
+      "cb75ee78f5144dfcffaa680b2d24f7475bdd0b128d3dec3b580d70d8630fc190",
+      "89c94954e3613f38f208865545bebf2608d1ffae93149a32933921f65fc16fbd"
+    ],
+    "video/src/anatomy/CalciumOxalateCrystal.tsx": [
+      "38e07712fa60a83526970c2ce4a5317b38ca6d3302bb2b435833d15a0b2f7bf5",
+      "1da6d08d4eb446ee4fef2231b62d318d490bff8a79ec82a6b63031eaef969072"
+    ],
+    "video/src/anatomy/CancerProteinViews.test.tsx": [
+      "035d69edfb1d72b807b2d0cccbfee10d7f207b4ca6fd81b53579816f2db31e6c",
+      "25f7a6d5dbc24bd8d50802c28f649a35ebc464a6fd2568b0838ca3deb5cf5a36"
+    ],
+    "video/src/anatomy/EsophagusAorticArch.tsx": [
+      "8d2a563f3bc22ff823095621091182f13ef1bda5c8d85f7c05f788e60bc757e5",
+      "c048da1505aa319e29122ef5a109b199214a85f46e464d9f15f897a4e248c8f4"
+    ],
+    "video/src/anatomy/EsophagusDiagram.test.tsx": [
+      "a120b6bf2aab459aa405896498533685216c00c3937f30f9c9e3ffcd60ba3f64",
+      "9f5767e404d6dd1b9a7c32bb6c80c0364489c22833f89d32718d157708368c22"
+    ],
+    "video/src/anatomy/EsophagusDiagram.tsx": [
+      "9f4710b2f3605c66e0a0247245f697a00e52277c15e899a02e47767adb4a16a7",
+      "547e7b15a4b9167922925fa99df53c39e3d6f16f9af15babaa8ddc6ff9456d60"
+    ],
+    "video/src/anatomy/EsophagusFoodBolus.tsx": [
+      "58c54e15069eb84e9c3abac65e495b88fd4d4e3ff1fc5baab013a7d091594ce9",
+      "7b42766e963488cfe340dc145372a8d62bbc752928783a038f7fe105b20a26ed"
+    ],
+    "video/src/anatomy/EsophagusTransverseImpaction.tsx": [
+      "526584ce86723a040c9492f979f27322fcc0a6549c1623330ef5b859d9a3df0f",
+      "a51bd5998bbfbf8db0732d263b455acb5eb60db60801f640c784c632df078f56"
+    ],
+    "video/src/anatomy/EsophagusWallPenetration.tsx": [
+      "c891680172b9a08bc0f524c8e7ec757ed3d55bd865e736d4f9b49358177e91a9",
+      "a4ebb0b319b6fc576797a0ddca9b9105b8e5c8203ef24b0e50703407247d14f3"
+    ],
+    "video/src/anatomy/GoutFootOverview.tsx": [
+      "8de7365fd8153834f54a4af557df9df7d29d9819f2087f65911697f113889037",
+      "9d8801e723d3f66920c3c5f2a69ceb397714ff44b3fab0f8a2e9323fbf851a32"
+    ],
+    "video/src/anatomy/GoutViews.test.tsx": [
+      "19f4c793a000e748eb1c9e62f8dcb36511fccd172e394ba2be60aaa58d2c0836",
+      "1579e7c386f0124c326f675ef51ed47d53c8c88bd519dc44f6e159252774cd46"
+    ],
+    "video/src/anatomy/Heart.tsx": [
+      "65f4c7402090781caff1bf5e42ab2d338748e049982229e44ec18982ed69dd1f",
+      "6b9c909b23decec86ed3b05060673c10933805ead6fe78456645d622869223e9"
+    ],
+    "video/src/anatomy/HepaticCell.test.tsx": [
+      "61832b5183c9fac89d7885bf37e8caae77a4d2591b4110568b11303e36502040",
+      "fccc2a8f8c399e79f3419b9d38bb95f80410abcb9e2831ebd64da17194e5ee01"
+    ],
+    "video/src/anatomy/HepaticCell.tsx": [
+      "a76f4f688ca0fe9dae71b3608ff9c1e2ce711fe21c22e58364b442ac3a30644f",
+      "548098ee44d880635d501a720d000d801a71c36676d2f8b984553b053da2779d"
+    ],
+    "video/src/anatomy/HepaticFibrosisSection.tsx": [
+      "75088698dec647efe45958ff0300f00bb809a3a6cf6edd12ca4d5dd84871a48e",
+      "163b4b45589122c374c391b7125d0074158c48a477407fa1a8ba90315517b93e"
+    ],
+    "video/src/anatomy/HepaticSynthesisAndBile.tsx": [
+      "7137db16f9592caf5df6bab9931f1c62e2724ed9513bbe5f4c33b73b4ad64a70",
+      "67ad86de8dce8cf40bdb568c85b0f210c370d13963819aef6683ec2ee659263b"
+    ],
+    "video/src/anatomy/HepaticToxicInjury.tsx": [
+      "c9b4f90c0e11872eedd0958919fe8be36d4088bfc6f008156b5268e2b7a1dbd2",
+      "ce4f175bfa2b8d5cec108097edb7eda59a796a4243995addddf5c1b4d025c8c2"
+    ],
+    "video/src/anatomy/HepatocyteDiagram.test.tsx": [
+      "6fd890ddd9d0caae6325305e20c29ec145f4d00ba03ae517b44fcc08a3cf3db8",
+      "b00c1736efdce1e8f2a5705b3b44f46eaa62665cd85f7d19c974bf59d6c61674"
+    ],
+    "video/src/anatomy/HepatocyteDiagram.tsx": [
+      "821035492832638fcc0bbd6c4c7c92706cb47885162290323ce8452b59062c3b",
+      "f9bc211056fa81b35c43e85dba5a76cffc660ea9692cedb89e368e76cf41f383"
+    ],
+    "video/src/anatomy/HepatocyteSinusoidUnit.tsx": [
+      "156f8bea058d7d20ea0629d8ace45b2c6ae80a4e052bca697a2776b8f8bc8ed5",
+      "98f106061a3a8e628b33a71d9dee4d7ba0ca04db8812d5e32ff89dc09c961b1a"
+    ],
+    "video/src/anatomy/InflammationSignal.test.tsx": [
+      "3d496fc2f54a781e54605000846bfc605844ffd8101b4145252ae10acd8f3007",
+      "a2ac82d3f9be0cdbf236321c53182d2e0ed93ca66b7ffe9339e1980249978775"
+    ],
+    "video/src/anatomy/InflammationSignal.tsx": [
+      "8d233b579503700be88ce37b34aa6396bff25e376253a22245c998ef98890874",
+      "bad8c5a86e9eadd3a0d5c51231926048956c5ce58b1d2465fda50ed686ef603e"
+    ],
+    "video/src/anatomy/IntestinalVitaminCAbsorption.tsx": [
+      "9d1b13a3ba307031e102e36cc46312150d8b0c26f508a73e81a22f930554e981",
+      "2f000a35f4a1e5e144a8c22bc855934b26bef2518d767f7f47348d6ca563f2ea"
+    ],
+    "video/src/anatomy/LiverLobule.test.tsx": [
+      "af82b3708db1616d8cfa0fdb0dddba6b2ac35cae2137e08458256ef9e86aa384",
+      "4c726708af0c278ba0b09616e4eedeb936e226bcd9c3f6960d96f5684980689e"
+    ],
+    "video/src/anatomy/LiverLobule.tsx": [
+      "d40391bebee2d648ee763e75a8a26540a7f245e652420a7cd0ecbe18cd7eb523",
+      "91fca1c439159a122bffee62e57e0bc455c966109a914cb6e4903c4d3b2f8f2c"
+    ],
+    "video/src/anatomy/LiverOrgan.test.tsx": [
+      "25aa2767faa2cd11dbe6feca14d0df626ff6d94125c50ccc2bcbb0ce53ad7cd6",
+      "692852e524cc616657d791c882fadba2a31da99129c0d911939e1b9a300c1c70"
+    ],
+    "video/src/anatomy/LiverOrgan.tsx": [
+      "9c9ff6d0a82d8f324cf16350144ee3d4e5030123d3b7c9e7760701ce4bdd8e59",
+      "6b27145a202499fd1dbcb34fe576e1d5f337ba22ad5ac03f2a62441a544b7307"
+    ],
+    "video/src/anatomy/MuscleProteinTurnover.tsx": [
+      "e98fb311e506b849c937fc00eeaddda3c3c6e7d40aa8c5c01b40a524250e2df9",
+      "fa3e3876b2d6d8868f9a97e7aec266c022912fa6365883077d79acd391d5adf5"
+    ],
+    "video/src/anatomy/MuscleTumorAminoAcidBalance.tsx": [
+      "2922efcd97db37f6d2ad4d11a493b782e065eb4221a71a90df8207897edf2260",
+      "e81886d4f9899d5492400a4584bfd0968bda61b15cc7bd9c3af60b20c43e9a42"
+    ],
+    "video/src/anatomy/MuscleWastingSection.tsx": [
+      "8e99d2aeaca77c821898e42421af9efd6781309532d9761da9cdea684bb8d46a",
+      "8bb68d0ac62f909feeacab3964ad6ba53d69770b433d53f6ce8e249b8f74cf81"
+    ],
+    "video/src/anatomy/README.md": [
+      "f290bc01ebacaef9ce9ce668f931fee06635b28e4773d3236dc231f278bb0ff2",
+      "939c8bfec7bcfb1e20c11cb33156c48907ae74e338e8c29e5371d4f3c96c825e"
+    ],
+    "video/src/anatomy/RenalTubuleOxalate.tsx": [
+      "6bd4ede828b0036423c867e8a465247c094205ee84471c1f52dab0921c4bcf73",
+      "76df80ba91433fca9bb92e58c1df044576faa05abfff1f41db2354f7dbf58170"
+    ],
+    "video/src/anatomy/TumorProteinUptake.tsx": [
+      "5478647a2dc7414ce720803f3e26537b207bf7e795f13faf1cd93e5bd3aadf49",
+      "0b1c2c551ed43da782c1aab898371cf90e243eac0a531db8d3bdb3d1712c126b"
+    ],
+    "video/src/anatomy/UrateCrystalCloseUp.tsx": [
+      "28576c9ea2b0c22afcc1311d7d8b1be3a047e0bff738248401846c9831c57f54",
+      "8b369f76c7a0d7975eb6988836551447458c2760d1b0be21d3470e68db7cfbd7"
+    ],
+    "video/src/anatomy/UrateDeposition.tsx": [
+      "bddb9f5b723ecac0c273a2f64e74822aca01f34f8cb6740bbb60d03b55f02361",
+      "aacc0c6f39f58937a253be80760190a449d4b7583c703fd51351abe0bf0852ae"
+    ],
+    "video/src/anatomy/UrateFluid.test.tsx": [
+      "e86dd426073dfed18c78b027ca729c0e9f33e9511256c69234c0c1440a0c23e4",
+      "2bec96af8f9c4eef75280bbf2097587bab0f21cbb94b91ee67e2fa66f0dabb9e"
+    ],
+    "video/src/anatomy/UrateFluid.tsx": [
+      "68a802b9ff7dc545f95124d1b908cff11c5352f72f420235441242e1b1321893",
+      "4dc23b284b3c535dd2be77a42be453395bb76765c621e8e4617adea496594521"
+    ],
+    "video/src/anatomy/VitaminCOxalatePathway.tsx": [
+      "b0ce39ee935b63263adb16d864ced23d165115a8341bd5dc4db1cf81e7fbabaa",
+      "3769a4cde55900bae311870949a3c5dbde39e100461c4f79361c2e8571a1f587"
+    ],
+    "video/src/anatomy/VitaminCRenal.test.tsx": [
+      "013f9a77521b1685924dbd2713cb005a67ab673ecec46c26f07d17fd91e60f42",
+      "0596c7f0bfa07b7aa15f67946582ed85e9002f37933f016d5bee151f4cca0519"
+    ],
+    "video/src/anatomy/VitaminCTransport.tsx": [
+      "b8008e40a2f8239177b279ebdb832c2bca13fce5484e25d9beb8280e6e2e69ec",
+      "b8a873e8ab6f53a4496582912acb17634013339c7f514c525e8a2589b3688abe"
+    ],
+    "video/src/anatomy/annotations.test.tsx": [
+      "584656c131422f320e8066c2436ab0edf8803f982492916c6290983a0a889e82",
+      "34b03ba4f0f95783fe20da9abf8fdff4365f773d4a87d0ffc21b8f9078401bb9"
+    ],
+    "video/src/anatomy/annotations.tsx": [
+      "7dfbce14eaf0a2ec8e1654410726cf1293a5c51d8313d0474f6028811949a206",
+      "c2d665b1822a9c33447ab7ba250a690ee75ece9ca7296259b0b8ccd18929bd78"
+    ],
+    "video/src/anatomy/approved.json": [
+      "072759722443016bf044a0ba918d3098aa33fbd633e93d22a0834aac9d9b0f07",
+      "9d679cf10ced08c4928f62ddb8bddbe4c05afdc62828ab340bfe73898aa062cc"
+    ],
+    "video/src/anatomy/colorPaletteGuard.test.ts": [
+      "66cf2f1578aec8f2cc3c3ad1ce1750aa1c9529b8201531f3c67db830a645d6f3",
+      "66cf2f1578aec8f2cc3c3ad1ce1750aa1c9529b8201531f3c67db830a645d6f3"
+    ],
+    "video/src/anatomy/entityColors.test.ts": [
+      "41bd010b14b7e7f7cf859de72a05e679ee4376db4dc6d60c864168dbedc24694",
+      "41bd010b14b7e7f7cf859de72a05e679ee4376db4dc6d60c864168dbedc24694"
+    ],
+    "video/src/anatomy/entityColors.ts": [
+      "fbe0b209c8db50c99487332a2dcf275a5634a6dce15ea67b61a024b0353d390d",
+      "fbe0b209c8db50c99487332a2dcf275a5634a6dce15ea67b61a024b0353d390d"
+    ],
+    "video/src/anatomy/library.json": [
+      "7356eab847b532b577b0a5190586215cab36dc8e3393083da43c3d33825ce63b",
+      "85803fa05c9b18cd69ec5b3c8310fa9d6670db57785000f0c91adc6b08e27bba"
+    ],
+    "video/src/anatomy/palette.ts": [
+      "c4c0144540891b3f02cc2d7d978014b1e064e678768248346c2cdab068f5d152",
+      "763baa1374f7489225554f57ab2478a86a3798b1c3c75469d0b6a69ea44b1834"
+    ],
+    "video/src/anatomy/registry.test.ts": [
+      "61c1d6974dfb20289fa1da66df491b09d989b74905007c4c0ff0392616b2452e",
+      "a8f65113f0096707c1c45039bb0c6cd5f5f6d0e9c40ee3a8bd8fb2956ef26aab"
+    ],
+    "video/src/anatomy/registry.ts": [
+      "5b2529457618e3a32f9569c45a814a16b2b02c330f7f5c4c4864b0e37ee21d0d",
+      "6dfea1530aaa986980923d978f149d1bbfe4620e37cac9405ab95ce335a41e23"
+    ],
+    "video/src/anatomy/shade.ts": [
+      "324093b19629dad8ce1fce8be50d9976910e20d5846ba233391bd224a0440619",
+      "b2577a08096eb64497d65cb27909ef8137cf14f64694745472749d703cc105a7"
+    ],
+    "video/src/components/AuthoredPanels.tsx": [
+      "38f9b7c404ee8cee02caf1f843967a403c73a6ba4e8dc79beef3828303d7b545",
+      "4f5760cb5054a0fadd4f34be58dfaf04e97db346476304f2d02af128ee548450"
+    ],
+    "video/src/components/Captions.test.tsx": [
+      "08aa38a4ab5dff5dae82c01b43ce516b849a5407142fa028c354db3f7fcf7f78",
+      "054ebeb2d38d60afc1b3e6145de584226c8ce97a24d676eee0fc7ed61045dc4f"
+    ],
+    "video/src/components/Captions.tsx": [
+      "21a9f5b075ed73183a5b7d96464f7d50588e7acee65b2860727ce4df6f163fb1",
+      "e812fe0b01973bdf343f59952ee81afaa95bea460561feb7cb78350e100245b6"
+    ],
+    "video/src/components/MagnifierZoom.test.tsx": [
+      "0b9d6961321017532363692c3ef41c256117063f8f4da0273bbea3b2c2d40c25",
+      "a59fa260963a6697982600d89f332216614a32c3dd5b6573150a134105778f1a"
+    ],
+    "video/src/components/MagnifierZoom.tsx": [
+      "2d6838277c9d07e6c94b61ae22e6f23ff99bbc0fd7b9cdbe3f20fed4a3b4c5f2",
+      "c31a94028f1c690b3e8aa536d8eb97d93c9d6913d3125f78f4b070e423711e23"
+    ],
+    "video/src/components/MascotGuide.tsx": [
+      "e582faa1c4e7b3c864bbf536737ddb50e404d32d2ab2388184fab6835b5f0986",
+      "fc1828823c9656e49d5cf5d49e2e468daba55bd42a2ea1a565ae16a3cb8ec6e5"
+    ],
+    "video/src/components/MascotHost.tsx": [
+      "fc77efd686c674c5c219a052ce060e259cf5bb24aed760e2d8b12425e22e345e",
+      "4a94904e7472f537ee0f3424350afcc05ce21ab32f4ae6d4450102db37f39bbc"
+    ],
+    "video/src/components/PresenterMascot.test.tsx": [
+      "5e0d3fdca07b830089354fa1a0e9237c6d420ed8c90d61df4c84708d12290ea4",
+      "5e0d3fdca07b830089354fa1a0e9237c6d420ed8c90d61df4c84708d12290ea4"
+    ],
+    "video/src/components/PresenterMascot.tsx": [
+      "2ce7e017cf8dff502d082fb9842b527285e4e6a8360e0d37201113abd24c58b1",
+      "42bbe1215f17da19ec1541f9be12df869d0809b96568aef1b6f6b9e3017e3abf"
+    ],
+    "video/src/components/StyleCaptions.test.tsx": [
+      "8ac486c6f402d7848db2327bc0af058c6d11a6ce93687aece5ce3c9b5f7eb5f6",
+      "49092ab68cfb2fe0e52ae132f7a5fef8698c6e07f6ecb116c8468ebe86974cb1"
+    ],
+    "video/src/components/StyleCaptions.tsx": [
+      "b0bec5dc72b91764ae954940057d944be8efa869c0821324f97acbbad525a77a",
+      "a7f01ca8a890e6a54b56d6834d7b94ecedbf86e89f0fc7017ad24354ea005fa5"
+    ],
+    "video/src/components/VisualAsset.test.tsx": [
+      "d73792a8770e2de8a954507f829c776b8fece2c069d174d2358caa3e3c677aa2",
+      "50c6fe7ee85f1cf97d60d208dca2c518a7bc3eafa4e96584976a123d54338bb2"
+    ],
+    "video/src/components/VisualAsset.tsx": [
+      "b8b0243dff65ba041c29999a65d8e8c6068ccf1b0567c0e839a68ce32bc3b6dc",
+      "365ca8bea7027389e302dcf9b5ce9cc0f1a989ce5fc2d8a65593b9c746e4d5c7"
+    ],
+    "video/src/components/captionPaging.ts": [
+      "4e23aa71d3cc85089bc3da8ef91b4de20a5059a1a4daee87bedaec62431246f3",
+      "42e91c6ec846ae073b24a41e5a09b3e86a43aeaa61802df02e77506e40e58c63"
+    ],
+    "video/src/components/entrances.test.ts": [
+      "519c17c9b8b6a9b70ea7d908cd1ae69794d92256bd549ce914ce1b756f844d51",
+      "e77f7caf759ee560a37530ffb21e92fb6c0f3457f2daa394bbc20b2201b1728c"
+    ],
+    "video/src/components/entrances.ts": [
+      "18b4499958615014218d808d73fd72dce781df3256870b8eff0641147de0a620",
+      "8d3fdf5e7fa2ad8e4a1700c0dd6dc20cf301d6a334e884cb8b832f167d9b8bf2"
+    ],
+    "video/src/components/logoContrast.test.tsx": [
+      "6c0b29b86162494cb9c4f5ba11c6f4834b4a5a5ee3e090808a277269514353f8",
+      "17a5ca96a4f25d0906885680e2a06cc942cb75cbe0dce22a8d6699537a07f620"
+    ],
+    "video/src/components/logoContrast.ts": [
+      "148862d70b2b9786f8f2b579d0264e61654d4941d43dd0e5473e0da1a6b52dad",
+      "e7b1a437cee91c1830628059b88f52677294a78330af2e88166de25a71860f2d"
+    ],
+    "video/src/components/mascotMotion.test.ts": [
+      "db88161d08ec37655ee8c7a9e4e4e457efb02e23b913fc3295923f50f223301f",
+      "016dc0c8403d504e8ac562f8fa74142f796719380a78eda2b17b5cb390aa59ae"
+    ],
+    "video/src/components/mascotMotion.ts": [
+      "a2bc6f7bc8f4f8d571b4c587ae8121a2174acfb36ad248550a4f34124b6dcc34",
+      "96a5b46874018e922774809acb40093cb7547bf40a333bc19457fd1fb8af818d"
+    ],
+    "video/src/components/slowDrift.test.tsx": [
+      "7ed45c4fdf2b594226da5c2bee92f0dc5701d6a4428d707b12ec5dbdbd9e4ca3",
+      "1f1af3fe9452d668977d200e6aa2f0aa709bca95626efd6a1bb376cf9a08872c"
+    ],
+    "video/src/components/slowDrift.ts": [
+      "8e95f1881ae501f9d4edd6562fd7dc97cf0ac11517479dcdc9c4e777735906f8",
+      "ab5ab1869747e03bceda7d1153165bf698f564938d314e2ce67b3e2d24f1c839"
+    ],
+    "video/src/components/r5/CreditCard.tsx": [
+      "21b6595ba795098cab3f41ba8a9336c92f428599fd7ef3dfd82631481eaeec57",
+      "44881d10cfd51cef4ba3fcd21368a129f31a259254bd124f6caf0fe1107d551f"
+    ],
+    "video/src/components/r5/R5Components.test.tsx": [
+      "6d1b514a470361bfe9c7d3f3d504654050a35a80d5a48c650cf559db3eb40e55",
+      "fb390b978d755f4d44c24fcdcf4fabf6d1ca7b009cbe77e2dc20bda5da816c6c"
+    ],
+    "video/src/components/r5/ReferenceDistribution.tsx": [
+      "c716f5545f4344a8c834a0a34286fc2301ea3dc3a1315024083368918d315c46",
+      "3bfb1314f103a4582c236ab1ca164ece90adfaa63d5ca18d1f089c174e55f8f4"
+    ],
+    "video/src/components/r5/ScaleChain.tsx": [
+      "20e184e529c750540a01578d81a7c300d007cb5539f44e142412cfde7cb3999c",
+      "6f42c9bc7de775e76ee670dda202e33ca45e1957ce1fa1d473096d5823fb462d"
+    ],
+    "video/src/components/r5/StoryShot.tsx": [
+      "fbe777d6b8f1a8264c43e58be5a4e888ee628c965976d6ec7f6ce0a3d7116100",
+      "ffe1465171bfc50e169e4c0736af7c60c1e9d83b9247905bd2bc4d7a3199bb96"
+    ],
+    "video/src/components/r5/TakeawayCard.tsx": [
+      "f44de746afec11ea6555543cd140879feb0ced6063fc84fb9c9af1b5ed44b528",
+      "d2b60e757e7dece62e449d2f8ff8d54f619dae823ca402e466c4238974574301"
+    ],
+    "video/src/components/r5/VnLabSheet.tsx": [
+      "67c5e9072cfefad3f2b3114bf051d17a9e4c025738d7b05ad6dcad3573185d65",
+      "abbfff744f93eb2f49d5e9315221257e2aeb29f1e314958536c7bc6295a2b713"
+    ],
+    "video/src/components/r5/ZoomChain.tsx": [
+      "c0b9d9e95192de9a4375e490d04fddbb6b9c13bfa245cdcc4f37b773a5f6bbdb",
+      "46ce8da092f75bc6914d909e9682ce7667a6436a4502bda5cc31bc1ba5c89980"
+    ],
+    "video/src/isoinfo/IsoInfographicStage.test.tsx": [
+      "a0cdee8b2a5cf7cecbf124d3df2cd7553177ef22c742c43b4995c96b6172ceee",
+      "a0cdee8b2a5cf7cecbf124d3df2cd7553177ef22c742c43b4995c96b6172ceee"
+    ],
+    "video/src/isoinfo/IsoInfographicStage.tsx": [
+      "41b9e51e9199e9fa2e44aab7d63075892bcaa2f00901473ac737de0738e68235",
+      "41b9e51e9199e9fa2e44aab7d63075892bcaa2f00901473ac737de0738e68235"
+    ],
+    "video/src/medanim/MedAnimAlveolarGasExchange.tsx": [
+      "503d8ba3a157a79e01ce1893474fff04c9d28582cdb29bb228917495c8b9f9f2",
+      "503d8ba3a157a79e01ce1893474fff04c9d28582cdb29bb228917495c8b9f9f2"
+    ],
+    "video/src/medanim/MedAnimAtheroscleroticPlaqueRupture.tsx": [
+      "c678bc8f0363052809005804660b9108054d849aceb16e5e1ac9633f6031992f",
+      "c678bc8f0363052809005804660b9108054d849aceb16e5e1ac9633f6031992f"
+    ],
+    "video/src/medanim/MedAnimLiverEnzymeLeak.test.tsx": [
+      "46af2748a1492c653b52dac5b88e4e4da4339a888bfbc4cf229b21df31e85a42",
+      "f68de5e0e3d874fd55e62bb5490472b820da6b12c7ba1243c95c3bf1b505f3cf"
+    ],
+    "video/src/medanim/MedAnimLiverEnzymeLeak.tsx": [
+      "12400f0ba84d9d8a248520b82763c03e4fa705d16afc83a958fd904ff6012f15",
+      "742cb094cd93e313a6cb6335515aa9f93d38ebdaa49302640046484e5c9b4d2a"
+    ],
+    "video/src/medanim/MedAnimMacrophagePhagocytosis.tsx": [
+      "32170f38dd904328de1f65e0109366fbd610e17a045e97684e00998ef57fd414",
+      "32170f38dd904328de1f65e0109366fbd610e17a045e97684e00998ef57fd414"
+    ],
+    "video/src/medanim/NewMedAnims.test.tsx": [
+      "a0f84aebcc640fe77753cc065c0b1830e47811aa8f2db566fb7441cc1ca80af4",
+      "a0f84aebcc640fe77753cc065c0b1830e47811aa8f2db566fb7441cc1ca80af4"
+    ],
+    "video/src/medanim/R5LiverLeakSignature.test.tsx": [
+      "bfbbced7f6fcca67d5ce6b73d10ac51d3384e68dc9c48208c96330e7952e10af",
+      "04e985cf39f3d76f6efe99fc93b1f6b470d0fc3fe30bc224fc7b6563f29834d6"
+    ],
+    "video/src/medanim/R5LiverLeakSignature.tsx": [
+      "575535dcd0ae556701537b0ea61dccdaf8284e0a07f9dc3a2eaf7a1afc29090c",
+      "a4b3260b9ce71934ba1d21055480de4349a31c85cae6d4fac36173eb3835e227"
+    ],
+    "video/src/medanim/ScientificHepaticArtwork.test.tsx": [
+      "d90e302397dad48852bc54b4d387596ef805b92479d49b385af0e80b93938ae9",
+      "d90e302397dad48852bc54b4d387596ef805b92479d49b385af0e80b93938ae9"
+    ],
+    "video/src/medanim/ScientificHepaticArtwork.tsx": [
+      "a2ad683682853079700df29638b8b43085f724d898feba688e0f02643feb76df",
+      "a2ad683682853079700df29638b8b43085f724d898feba688e0f02643feb76df"
+    ],
+    "video/src/medanim/SplitClinicalWorksheetStage.tsx": [
+      "73f09dac30bbd49346808f77db0c16fb42b905c38bd2a9a34d952a5412889f8e",
+      "73f09dac30bbd49346808f77db0c16fb42b905c38bd2a9a34d952a5412889f8e"
+    ],
+    "video/src/medanim/alveolarGasExchange.ts": [
+      "08b3dc1134213a2654f2398c80d38fb6448833302b00f8a48b96559dc1a5b4f4",
+      "08b3dc1134213a2654f2398c80d38fb6448833302b00f8a48b96559dc1a5b4f4"
+    ],
+    "video/src/medanim/atheroscleroticPlaqueRupture.ts": [
+      "ab36eb55ebbcb208ff7425c806f71a00ce07cdd03b96ef0d4777c6d2d16547d1",
+      "ab36eb55ebbcb208ff7425c806f71a00ce07cdd03b96ef0d4777c6d2d16547d1"
+    ],
+    "video/src/medanim/liverEnzymeLeak.ts": [
+      "f9f31aaea6c4f636b8a83b1cc72d004c10b1f42eabadea7e5f9554f3e807a85d",
+      "c8f2f26c241e721e2bec410a58a82beae65b15aaa0d34bae27f61c9769309d29"
+    ],
+    "video/src/medanim/macrophagePhagocytosis.ts": [
+      "175cb2584bf9991237b47da398ab6796e8f935746cb2d69dd2abfa56fb5336c2",
+      "175cb2584bf9991237b47da398ab6796e8f935746cb2d69dd2abfa56fb5336c2"
+    ],
+    "video/src/medanim/medAnimShared.tsx": [
+      "f2f03b00ddec8d352a64b0fc5d5c05483a0ddc2c9cf2719a04901503899e3512",
+      "f2f03b00ddec8d352a64b0fc5d5c05483a0ddc2c9cf2719a04901503899e3512"
+    ],
+    "video/src/motion/BeforeAfterSliderScrub.tsx": [
+      "595a9e07e4bb8e204c384c1998cd85b6e7431ab4a671089acd6fde4da49d006f",
+      "db104e110a62f6eca03b334bc7e4282d351f62433806733896657503568eb6fa"
+    ],
+    "video/src/motion/ChartLiveMoves.tsx": [
+      "65341da965f3f25b736310f1c6b6c6f88b3225e83308aeffcf3c4503de91634a",
+      "39165131395b2d7414b45f76339953aa488b3a8f0c802169b458fdbe28aaa4e6"
+    ],
+    "video/src/motion/CircleMatchIris.tsx": [
+      "210cc61c279527a19dda42f43af4fc021b571da1223e1eb21689c5f5b26e03f5",
+      "f51e699e29603d7d18ce43e878cad1d44169a9e83577ea7e9ac751f3e041d774"
+    ],
+    "video/src/motion/CrashZoomPunch.tsx": [
+      "7bac70f230f0b8e3d2ed25effb2a23abcd5c712b06f16c2e7ca8cfb242fcf8b8",
+      "63b49a8009f411f0426d6ebb2681e816c30e83b60f81a78936d6674cdbfc131f"
+    ],
+    "video/src/motion/GaugeReadoutMoves.tsx": [
+      "d190501323141a9587b901b4084a62b11f762e02e617c53e49565b6e15122171",
+      "77219e8c3cfc5a86e425d60ecdfa8823fa108883e875d23e186e23edd2481dcb"
+    ],
+    "video/src/motion/LeadWordZoomAssemble.tsx": [
+      "2fee74d3cb682fe92b5622fb209147d3ec5e868e3597404cd30a1f2b7b52d9d5",
+      "3b4dd6d946fa594cbd4de4b953b28609f3c1d76972488defbcf43f85abc0c9ca"
+    ],
+    "video/src/motion/MarkerUnderlineTitle.tsx": [
+      "bd4a606babe6ef146cb30e4b1658ec06494c6f8522f2b31f9f8baa2e3ab70744",
+      "89a3b207a761e9320035ec0842527931f0b9c29d284f8783d4aeb8ec602db84e"
+    ],
+    "video/src/motion/OutlineWordFill.tsx": [
+      "d0cf1e9b720386804843d55ce45d5e36a8d5833e46bcf58623893366177641fc",
+      "1ee5470be36ac22e9e9ec99af1b4623cb4394cad94bac4901d3a190376becbf7"
+    ],
+    "video/src/motion/ScanBracketSweep.tsx": [
+      "a0742f7f96b91cc46a2ab4a8b63f9a84c1b3435cae15ba44e41916d0dad438a8",
+      "dae40a334ef56b54706e8e141431242542cb3854515b6d73ce07bf6c129a73ab"
+    ],
+    "video/src/motion/ScanlineAnnotateFocus.tsx": [
+      "393343ff010fb2d92d3eb29acbf3a9d926b107866bc1acd573b8046ce829751e",
+      "df305d4aecb4b807ac772d6ab394bcc4949b431172dd7af968da45486dadbf8f"
+    ],
+    "video/src/motion/SceneMotionOverlay.tsx": [
+      "efe46437225779941502435903e17ea7d296949b7edf6d8055ab96e335b9039e",
+      "13639a237c771052e9fa5076cd8d094e3acc0b990fe710c044b3faab26d175bd"
+    ],
+    "video/src/motion/SpotlightSweepMoves.tsx": [
+      "75d3ec1cd27114cf8109787e1d82c374d211bd49bc28f1d9993220f4ae9d27ba",
+      "aa287962f13da0a8e923032ffefbbfd4994898d9d3a782ae53a7823f3c181f89"
+    ],
+    "video/src/motion/TimelineTravel.tsx": [
+      "0217c126825e4e3d7ce9dfe01e06c249591e7b9740bafe0b8b3d0aceb51c7a6c",
+      "94eb01ae155c3cd3469d2dcfbaf3df20251a2746480b548a357581655b423b37"
+    ],
+    "video/src/motion/TitleDemoteToLabel.tsx": [
+      "d122fd733831040125d8ffdff675cd9828c64fbe62bdf551ed5e9fb88eeadaca",
+      "4a3bf66cec982e4a80dcd7e23a92d9bf6ab3fff92cf8e369c3f0a02fb628d1a8"
+    ],
+    "video/src/motion/WipeTransitions.tsx": [
+      "77df1f2d7c56a3833914580c3919a6c5ef71be12e892eb98fb07c15ff5d59d3e",
+      "758e2bbc6c5aa14fd8220f144c681f095c2e38ac17eec75cc0cf69876eeb7946"
+    ],
+    "video/src/motion/motion.test.tsx": [
+      "a773777f9c803e2c4a92e353847c471cbe9e917c902d4969654e96f2dd822045",
+      "21ac6ecc00b6fb0014fa9d87a265943468ffaf9db894743a9b3e15e0a129f682"
+    ],
+    "video/src/motion/scale.ts": [
+      "e14f0df1e5a312de0591796d6ebaa713360a0fdd60d5c02752d00fd9aa9088a1",
+      "21a6e0f6e79e743d6689ed778e3fdd0ececa5242b2715559330c60bbafd6260b"
+    ],
+    "video/src/motion/sceneEnvelope.test.ts": [
+      "9590e1800931a60e6c67bdfce6a9af03edebb8395d59fde98d52d4a18e706ec7",
+      "9590e1800931a60e6c67bdfce6a9af03edebb8395d59fde98d52d4a18e706ec7"
+    ],
+    "video/src/motion/sceneEnvelope.ts": [
+      "4ea326ee49e35ba7da8aae41b6ccf4382a6595f2c0e19fd5ca5395f82f998639",
+      "4ea326ee49e35ba7da8aae41b6ccf4382a6595f2c0e19fd5ca5395f82f998639"
+    ],
+    "video/src/scalezoom/MembraneMolecularCloseup.tsx": [
+      "5842b380fe37729c22fdd2823f84f043dfa9c3a8ab95586435472e1cbf3ac5ba",
+      "5842b380fe37729c22fdd2823f84f043dfa9c3a8ab95586435472e1cbf3ac5ba"
+    ],
+    "video/src/scalezoom/ScaleBar.tsx": [
+      "b224db7ae463e9298ec4e1236b1767a4884b281fc676038b10682bf58920d381",
+      "b224db7ae463e9298ec4e1236b1767a4884b281fc676038b10682bf58920d381"
+    ],
+    "video/src/scalezoom/ScaleZoom.test.tsx": [
+      "5f55cfeea503baffe100c6687c83bd1ddec90dfc521b4996f7ab4a374159790e",
+      "5f55cfeea503baffe100c6687c83bd1ddec90dfc521b4996f7ab4a374159790e"
+    ],
+    "video/src/scalezoom/ScaleZoomStage.tsx": [
+      "312d5f76b4439a671dbf2877ba0abd53b666400d904a11d0a029b40b1e54dd45",
+      "312d5f76b4439a671dbf2877ba0abd53b666400d904a11d0a029b40b1e54dd45"
+    ],
+    "video/src/scalezoom/SingleLabel.tsx": [
+      "542bec7ac6f28dd4b45762e4d3e9f353be6a4de115893ae67fd46c496a0c02c1",
+      "542bec7ac6f28dd4b45762e4d3e9f353be6a4de115893ae67fd46c496a0c02c1"
+    ],
+    "video/src/scalezoom/context.ts": [
+      "e87dc7da96538f49b51262dde841c193a19955f65f652c9fe0f8b1362a3f5691",
+      "e87dc7da96538f49b51262dde841c193a19955f65f652c9fe0f8b1362a3f5691"
+    ],
+    "video/src/scalezoom/levels.ts": [
+      "9c34eafdc4da0d54b5bde59f81075d3f2c99e157ed7a82910566e15b1312a902",
+      "9c34eafdc4da0d54b5bde59f81075d3f2c99e157ed7a82910566e15b1312a902"
+    ],
+    "video/src/scenes/AnatomyScene.tsx": [
+      "38bb170085499b9563ade49251bf31c82db11c1c6ef5695b8a25e446db350c7a",
+      "38bb170085499b9563ade49251bf31c82db11c1c6ef5695b8a25e446db350c7a"
+    ],
+    "video/src/scenes/AuthoredPanels.test.tsx": [
+      "a93cfb7d201833ac3bbadb2ceefea51a636927e64f1f1b34af0e05092f53b708",
+      "998927303af9782038fdef1d1d675d6a1181cf2abedf4f39a542783da1e01b5b"
+    ],
+    "video/src/scenes/ChartScene.test.tsx": [
+      "16fa0e7746ca6a3e68fd42a54a9929dbf8db9b77d02ecf7cb2c529478784a725",
+      "9f98918beda8b829c29a65bb4457d126794f3c35ef6560284c204591e1056dd7"
+    ],
+    "video/src/scenes/ChartScene.tsx": [
+      "daef843d9df7c168b17b4304957683f088457b6996ab5322aa6f24becf6e5b01",
+      "fdcae257c6e5bc137d290c782d0c7b8f75f144f664c005b52f3a4c2f9f09406e"
+    ],
+    "video/src/scenes/ComparisonScene.tsx": [
+      "5ac20c39af36c30f1df8c313e32c44bf746bb33150527dc6fb46d60bb0fb2695",
+      "5ac20c39af36c30f1df8c313e32c44bf746bb33150527dc6fb46d60bb0fb2695"
+    ],
+    "video/src/scenes/EvidenceHighlightScene.tsx": [
+      "8abc76a4357ae8632fd9075627fe7f6923f4ffe94c81fa831dd9862222964cac",
+      "103ff5de835802df76d23d16b723a8980657e96d3a703b36bad38da0c55511eb"
+    ],
+    "video/src/scenes/KineticTermScene.tsx": [
+      "eb3d0d2ad654baea75665b46345ef5784e8cb4e0326f521774473212f8d0fa9d",
+      "c449fd9fb72d4b6d1192e84f2a55c449b7de6f4f0ad00221875e0e3c2871502d"
+    ],
+    "video/src/scenes/MechanismCamera.bounds.test.tsx": [
+      "89e18b8e1246b216132aa8d7800f880d3cf9449e59be7fce0e0dbe846ce1ffb9",
+      "b3401478a45047307730c2de9ebed7a68d62f971785151ed3c3aa948711114a5"
+    ],
+    "video/src/scenes/MechanismScene.motion.test.tsx": [
+      "eac6cdf41a87c933423a2ce1da9619511700e619f6f2a7947d548c6a39864929",
+      "1c06b0bf168e4f566fe9f78a2a65f3172ebaf0e723d9822128e9f5d386387c74"
+    ],
+    "video/src/scenes/MechanismScene.test.ts": [
+      "bed3ba7de97fa1c427f721f68e526186e15504868639c875f4ded426375666c3",
+      "88b8d2a1358fb65eff46a94a93ebe68eb3713f3541d78e0f093ef8c05195ba26"
+    ],
+    "video/src/scenes/MechanismScene.tsx": [
+      "5ed77566af8460e9094cdc0efe3ddef704d17115bd07fcb6beac4094401107b1",
+      "403a3ce11ef08b6df544ff1ca534c0ad48a7ea78b0c9fc7d9c6c90517576096d"
+    ],
+    "video/src/scenes/OutroScene.test.tsx": [
+      "635a803a092611eca6ce3588216499ebfab7b5aaa7fae098562836ad1668202a",
+      "91c64a247eb1058d44e32b3801aded2a211c2bce63f95f7bcd622da9e2d3a150"
+    ],
+    "video/src/scenes/OutroScene.tsx": [
+      "30045ec6792146ef95ad1d6c95796eb64abead049c9d8671e78d731a60185b79",
+      "7899ac20a894157d959332a80f5fa48787bab581209d40b3d1f149847f071696"
+    ],
+    "video/src/scenes/ProcessScene.tsx": [
+      "6e443ed38194594a1033366c064f31e39042798408518c3c699a1e06bba39a4d",
+      "6e443ed38194594a1033366c064f31e39042798408518c3c699a1e06bba39a4d"
+    ],
+    "video/src/scenes/R5ShotScene.test.tsx": [
+      "18508bd99be425056b4de6fa2735943934bfc118c85c856bcd755da226592318",
+      "71c8618f211fc7d94cd896d71d4a2582d604d4b4dffc50c90a06561ac5c30825"
+    ],
+    "video/src/scenes/R5ShotScene.tsx": [
+      "81ed790ea4bae68193e82f6f1a285b8099fefe210a885555bac6ed0534b44e9a",
+      "f29f71bdde95e61cfdb07cac6ecf38e0391cf85bd3799252e6d8c823a529a830"
+    ],
+    "video/src/scenes/SourceCardScene.test.tsx": [
+      "9abb2cacf148eefd77f7930aa70ebd55abf4feded07e323380249decdef078d2",
+      "04bcf7168cd9f2bcacd53d6169ace87430d3d9e6c8ba0476eee0ddee0b1da3ce"
+    ],
+    "video/src/scenes/SourceCardScene.tsx": [
+      "55b112454ef63d19c4cac0d2adfc77c69c2bd81e8b1da804dce9a6ad0a5aed81",
+      "c13f4fd460c728cac17e81599b20f1832929697c501edc9965d05bdd33c12fcb"
+    ],
+    "video/src/scenes/SpokenVisuals.test.tsx": [
+      "61293f047aa295835e817a5a1879c5830546c6816ff5fb5c2d33b188414ed933",
+      "79da8c1eb9dc0155dcb3f9878c0e6df348a728269bf203cab90ca53713948249"
+    ],
+    "video/src/scenes/StatGaugeScene.tsx": [
+      "91b23a03ec32d9e1dd6c1e529a809b7a5637b8ae6f6718689d35c3a5d4cad774",
+      "a35d6ea1fe2c0f7b719bb2daaa33a3cf1198aee0464bf72fd310feafa9893ae1"
+    ],
+    "video/src/scenes/TimelapseScene.tsx": [
+      "6b236745e6ef302cf734576b6a04c91e4e88b23bb3d78a1825ac816b2aa83406",
+      "6b236745e6ef302cf734576b6a04c91e4e88b23bb3d78a1825ac816b2aa83406"
+    ],
+    "video/src/scenes/WhiteboardScene.layout.test.tsx": [
+      "ded029eec84240aac82c8794cc85324b5e1cd128eebda228a6540f1f97065eb3",
+      "c5eb14514d7ee0fac0b63ad826f3c344016f8105889c36200645ed13ba234fe7"
+    ],
+    "video/src/scenes/WhiteboardScene.test.tsx": [
+      "c22559a66ce4338dc8ada114785861383fe896583977f91109f70983b357bf76",
+      "3f69d9e0a456fe51d6de2cc2808b2b143d2b311aa967bd75eb95c838579a0f11"
+    ],
+    "video/src/scenes/WhiteboardScene.tsx": [
+      "bad5618c441fbdabe75f3367d01fbb17978d93a52253d0065b6e65bae595ca59",
+      "b40c9265845be8bb8659db61c17a54971dbc14714a65bb80ef6ba1d3b6be1b34"
+    ],
+    "video/src/scenes/YouTubeEndCard.test.tsx": [
+      "d61d3dbb5ef3ba84b1ef8da053c4c5be618401344318ada6aad791594f09c1e8",
+      "1a9cad48ff3f24d550bd6f4692eed78b08af86f3085bd0eb50804d4a2369d30d"
+    ],
+    "video/src/scenes/YouTubeEndCard.tsx": [
+      "c3b16699a488b66cad25f19eff6a8b6a679fddb68771a8afd339abc7e7f12341",
+      "1b67eae4768391bd3943e36f45579f3e2b0e5c7425467d367b2020a72a898fab"
+    ],
+    "video/src/scenes/highlightGeometry.test.ts": [
+      "4c66cb05faee8537e670a75dc3847829da2f6c195b89463c1d29c770d9091aff",
+      "f10a194c318d8c9a8518751d159e105d6542ed3028db35013bb08971f99ffa75"
+    ],
+    "video/src/scenes/highlightGeometry.ts": [
+      "e3eccebf176f7a105a288eebe72b8a8a67a30fd51c1bd33e6bfd5ab47a19fbe1",
+      "17008e5e2358ea9a53f28f7560caa570f0d909cceaa1b91acecc80a9794cfe47"
+    ],
+    "video/src/scenes/mechanismBeats.test.ts": [
+      "31e63b63a523081b60d2ee029775a4d8600a3e9e1949a954c79f9b4d03098bdd",
+      "6a854857304154a899cd256ab45d8f822ef120db8cfeeef831ade68f8ce511cd"
+    ],
+    "video/src/scenes/mechanismBeats.ts": [
+      "4dccc0198219465a37e7274df0779ac7098e54f27c761903acb29daaeaa1c421",
+      "a324afb3d497dabc2ff0de76c45e2552073ef5a7dae318cd3127b6ca71dcb1c6"
+    ],
+    "video/src/style/diagramBuild.ts": [
+      "1766abe81faa635ba4dc437a151d4e8e82f98d1fb8efe5c953e4886e3ed10bca",
+      "0d06e5df733e9a2b08de8c2d5056d8aa3d2c8238ffa063caa834ad0af33a8199"
+    ],
+    "video/src/style/pyhStyle.ts": [
+      "40057fb17a4ef8e05214b6f11064b52b7ae30c5658699d32396029c8f3b7b1d5",
+      "ecd2743e6d59b85d1f0cafc2d5ff34b90d884decbd4d38caad6a58bd6091af68"
+    ],
+    "video/src/validation/componentRules.test.ts": [
+      "33bd03d2f7088ad5d647b204ba4611934e8acf2230961c97a43f0a9b69c4bcb7",
+      "e414b0f95aef2c6b57662e7d0c84fc5a514cc03dc841477aeba7c36832db275c"
+    ],
+    "video/src/validation/componentRules.ts": [
+      "58b87d088ae1ccc6497cbfc143e38cce88f46ee2082685962cf8579ae62c619c",
+      "ff35b8c6f063bba276f59a7cce22240e1417084d28e665e126d79379ea77ecd0"
+    ],
+    "video/src/validation/validateRenderInput.test.ts": [
+      "9f1c0c8ebff3905130104b544cf1dc8a273d2ef7544b41b96118b388ae8b435a",
+      "2dcc9b314be51684e6c681b2d399094cd1f3f1ee98a5ab62745c7506b9dd7b12"
+    ],
+    "video/src/validation/validateRenderInput.ts": [
+      "14025f31c71ab36f7e139e56b7f2dc511e4a63345175ff66ef5a0fc10ffdaa89",
+      "3d477fd235889685e325fb5561089b8bd6d4be6c7caaecebdfda7ded7733e99c"
+    ]
+  },
+  "activity_window": [
+    "2026-12-03T17:30:00+07:00",
+    "2026-12-03T19:40:59+07:00"
+  ]
+}

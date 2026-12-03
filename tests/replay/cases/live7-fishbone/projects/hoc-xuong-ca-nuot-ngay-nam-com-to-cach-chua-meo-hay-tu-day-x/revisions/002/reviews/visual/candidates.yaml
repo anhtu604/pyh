@@ -1,0 +1,143 @@
+recipes_sha256: 0fe5a49694adf28be011c7a592d6495777a1601eef89e03af108f93984c64bc1
+review_count: 4
+assets:
+- path: assets/illustrations/dining-table-rice.png
+  prompt: Use a verified non-FLUX production method. Create a flat 2D matte close-up
+    of a plain bowl of rice beside a small fish dish on an off-white background, navy
+    outlines with teal and yellow accents, solid fills, no shading, no gradients,
+    no shadows, no hands in frame, no logos, no branding, no text. Assign distinct
+    licensed or vector visuals to other narrative beats rather than repeating this
+    image.
+  recipe_prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden
+    dining table filling the lower half of the frame: a plain ceramic bowl of steamed
+    white rice sits centered beside a small dish with a cooked fish silhouette and
+    a pair of navy chopsticks resting neatly on a teal coaster, empty space around
+    the dishes, no hands in frame. Flat 2D vector editorial illustration, solid flat
+    color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+    even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy
+    #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51011
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S01
+  - S02
+  - S04
+  - S21
+  - S22
+  - S26
+  - S27
+  - S35
+  - S44
+  scene_signature: 6adba99219c8cbb8935ae73216c3cd55d3bd0022030c787b994e194b14babc09
+  candidates:
+  - path: reviews/visual/asset-00/round-2/candidate-1.png
+    sha256: c7b2a61f39a68232ea1e2b24967490b8239f140fe63e3126f7bd935f63ca8c68
+    seed: 51017
+  - path: reviews/visual/asset-00/round-2/candidate-2.png
+    sha256: 00cee7d240be65dcf937ab72556eddac45fd68b28c3f4a3ee580294ac8d0ff2a
+    seed: 51018
+  - path: reviews/visual/asset-00/round-2/candidate-3.png
+    sha256: b5312fc306860d1c592073e06f09264f06ccba924c255d2a51d2d26bf9b6cb6d
+    seed: 51019
+  selected: null
+  fallback: null
+  needs_asset: true
+  exhausted_review_count: 4
+  ticket_replacement_sha256: b9cd2601476c8581a03e8a66ddfa0b004622d8e2da8357186c4e2983b1427a02
+- path: assets/illustrations/clinic-visit-desk.png
+  prompt: Use a verified non-FLUX production method. Create a flat 2D matte overhead
+    view of a blank unbranded sheet and a pen on an off-white desk, navy outlines
+    with teal and yellow accents, solid fills, no shadows, no gradients, no hands
+    in frame, no logos, no branding, no text. Assign separate licensed source visuals
+    or non-anatomical vectors to the case, evidence limits, and clinical advice beats.
+  recipe_prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling
+    the frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51021
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S23
+  - S24
+  - S25
+  - S28
+  - S29
+  - S30
+  - S38
+  - S45
+  scene_signature: 86f508a70a6bfd09ec2f884b846affb8eee48524144a0ea43655b8b441b028f9
+  candidates:
+  - path: reviews/visual/asset-01/round-2/candidate-1.png
+    sha256: a933c40676d72796b55fc6ce946c322ec67d74f2fef0824fb75d5f488d9594ac
+    seed: 51027
+  - path: reviews/visual/asset-01/round-2/candidate-2.png
+    sha256: d2b6d32d7b2bcf2447a165917c6b37a3cc9baced2bc550f1f44b93fe517ab43f
+    seed: 51028
+  - path: reviews/visual/asset-01/round-2/candidate-3.png
+    sha256: 326299b64362dccb37819b80b582da277bbea0831614025c306a13bb032960cf
+    seed: 51029
+  selected: null
+  fallback: null
+  needs_asset: true
+  exhausted_review_count: 4
+  ticket_replacement_sha256: 222ed9f4aa8bf0516b7e75ea8bd60ac38bf8295abd2832136bb4e565000b0caf
+contact_sheet: &id001
+  path: reviews/visual/contact-sheet-001.jpg
+  sha256: c34d4a103e36df8c8f5333ac9f807bd391a4efe80487cc6460fe299a6e1b3e48
+contact_sheets:
+- *id001
+- path: reviews/visual/contact-sheet-002.jpg
+  sha256: 5f70790f4a94db4ffe865939970f486f49c7d7cb36d3b78dde3d73f47744836f
+sample_frames:
+- 0
+- 199
+- 584
+- 886
+- 1208
+- 1583
+- 1964
+- 2374
+- 2749
+- 3090
+- 3414
+- 3756
+- 4139
+- 4559
+- 4980
+- 5328
+- 5720
+- 6158
+- 6499
+- 6850
+- 7201
+- 7544
+- 7931
+- 8294
+- 8669
+- 9065
+- 9448
+- 9824
+- 10184
+- 10529
+- 10866
+- 11242
+- 11608
+- 11868
+- 12128
+- 12432
+- 12688
+- 13002
+- 13393
+- 13741
+- 14053
+- 14391
+- 14736
+- 15019
+review_sha256: 16b1bad21c467cb4e0f088e57ca22e0710ce26d53a23e3dfa9d21a3fb01ec44d

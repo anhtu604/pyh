@@ -32,6 +32,7 @@ class Action:
     retry: bool = False
     forced: bool = False
     conference_id: str | None = None
+    superseded_asset_guidance: bool = False
 
     def __post_init__(self) -> None:
         requirements = {
@@ -91,6 +92,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         conference_run,
         doctor_questions,
         factory,
+        guidance,
         repair_service,
         runner,
     )
@@ -151,17 +153,33 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                           step=ticket["station"], ticket_id=ticket["id"])
 
         question = doctor_questions.open_question(root, slug)
+        guidance_path = path.with_name("leader-guidance.yaml")
+        if step == "produce" and layout:
+            saved_guide = guidance.read(guidance_path, project, revision, verify_input=False) or {}
+            if (saved_guide.get("step") == "revise_product"
+                    and (question is None or repair_service.asset_handoff_question(saved_guide, question))
+                    and repair_service.superseded_asset_guidance(root, slug, saved_guide)):
+                return _run_step(root, "produce", "Phiếu đã cung cấp hình thay thế.",
+                                 forced=True, superseded_asset_guidance=True)
+
         if question is not None:
             options = question.get("options")
             if (question.get("id") and isinstance(options, list)
                     and any(isinstance(item, dict) and item.get("id") for item in options)):
+                fingerprint = str(question.get("fingerprint") or "")
+                owned_exit = (incidents.incident_by_key(root, slug, question.get("incident_key", ""))
+                              if (question.get("revision") == revision and fingerprint.startswith(
+                                  (f"{incidents.AGENT_LOOP_CODE}:", "asset-handoff:")
+                              )) else None)
                 return Action("ask_doctor", "doctor", "Awaiting the doctor's choice.",
                               step=question.get("station") or step, question_id=question["id"],
                               conference_id=(question.get("fingerprint")
-                                             if question.get("kind") == "case_conference" else None))
+                                             if question.get("kind") == "case_conference" else None),
+                              incident=owned_exit)
             return _no_exit(revision, step, "Doctor question has no selectable option.",
                             key=str(question.get("id") or ""))
 
+        guide = (guidance.read(guidance_path, project, revision) or {}) if layout else {}
         raw_until = holds.read(path, "model_until")
         until = _timestamp(raw_until) if raw_until else None
         try:
@@ -173,6 +191,19 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 saved_step = None
             station = saved_step if isinstance(saved_step, str) and saved_step in runner.AGENT_STEPS else step
             return _no_exit(revision, station, production_retry._sanitize_reason(error))
+        block = holds.block(root, slug)
+        repair = holds.read_repair(path) if layout else {}
+        blocked_station = ((block or {}).get("incident") or {}).get("station")
+        delegated = (repair.get("delegation") or {}).get("step") if repair.get("phase") == "retry_requested" else None
+        if not gate and state is not None:
+            guided_station = guide.get("step")
+            if not isinstance(guided_station, str) or not runner.guidance_step_allowed(state, guided_station):
+                guided_station = None
+            for station in dict.fromkeys((resume, guided_station, delegated, blocked_station, step)):
+                if station in runner.AGENT_STEPS:
+                    loop = agent_loop_action(root, slug, revision, station)
+                    if loop:
+                        return loop
         if until and (model_now or now) < until:
             pending = resume
             if (pending is None and step == "produce" and layout
@@ -183,7 +214,6 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         if raw_until is not None and until is None:
             return _no_exit(revision, resume or step, "Model hold has no deadline.")
 
-        block = holds.block(root, slug)
         if state is None:
             if block and block.get("incident"):
                 return _no_exit(revision, step, block["reason"])
@@ -206,7 +236,6 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             return _run_step(root, "produce", "A fixed ticket grants one retry.", retry=True, forced=True, incident=prod)
 
         if layout and state == layout.manifest.state and resume is None:
-            repair = holds.read_repair(path)
             failure = (repair_service._blocked_incident(root, slug, layout, block["reason"])
                        if block else prod)
             allow_new = not (repair.get("revision") == revision and repair.get("phase") == "retry_requested")
@@ -244,7 +273,6 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             failure = repair_service._blocked_incident(root, slug, layout, block["reason"])
             return _repair_action(root, slug, layout, failure, now)
 
-        guide = runner._active_leader_guidance(root, project) or {}
         guided = guide.get("step")
         if (guide.get("revision") != revision or not isinstance(guided, str)
                 or not runner.guidance_step_allowed(state, guided)):
@@ -255,6 +283,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         agent = production_retry.outstanding_agent_retry(root, project, brief, now=now)
         if agent and not agent[1]["allowed"]:
             agent_step, status = agent
+            if loop := agent_loop_action(root, slug, revision, agent_step):
+                return loop
             if (agent_step in {"visual_review", "produce"} and status["kind"] == "validation"
                     and step == "produce" and invalid_shorts()):
                 return _run_step(root, "shorts_plan", "Repair the failed production prerequisite.", forced=True)
@@ -438,6 +468,14 @@ def _repair_action(root, slug, layout, failure, now) -> Action:
     return Action("run", "fixer", reason, "repair", "repair_engineer", incident=failure)
 
 
+def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Action | None:
+    failure = incidents.repeated_agent_fault(root, slug, revision, station)
+    if failure is None:
+        return None
+    step = "open_ticket" if failure.klass == "code_defect" else "ask_about_agent_loop"
+    return Action("run", "factory", failure.message, step, "factory", incident=failure)
+
+
 def prepare_action(root: Path, slug: str, **context) -> Action:
     """Migrate at a worker boundary and materialize an ownerless-stop ticket."""
     holds.migrate(root, slug)
@@ -445,9 +483,36 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
 
 
 def prepare_exit(root: Path, slug: str, action: Action) -> Action:
+    if action.superseded_asset_guidance:
+        from healthvideo.workflows import repair_service
+
+        repair_service.retire_existing_asset_guidance_for_project(root, slug)
+    if action.step == "ask_about_agent_loop":
+        from healthvideo.workflows import doctor_questions
+
+        failure = action.incident
+        assert failure is not None
+        question = doctor_questions.ask(
+            root, slug, station=failure.station, kind="escalation", incident=failure,
+            fingerprint=f"{incidents.AGENT_LOOP_CODE}:{failure.key()}",
+            question=f"{failure.message}. Bác sĩ muốn xử lý đầu vào thế nào?",
+            options=[
+                {"id": "retry_repair_cycle", "label": "Thử lại sau khi sửa đầu vào (đề xuất)",
+                 "detail": "Sửa đầu vào liên quan trước khi chọn để cấp một chu kỳ xử lý mới."},
+                {"id": "pause_project", "label": "Tạm dừng dự án", "detail": "Giữ nguyên bản hiện tại."},
+            ],
+            allow_free_text=False,
+        )
+        if question.get("status") == "open" and question.get("id"):
+            action = Action("ask_doctor", "doctor", action.reason, step=failure.station,
+                            question_id=question["id"], incident=failure)
+        else:
+            action = _no_exit(failure.revision, failure.station, action.reason, key=failure.key())
     if action.kind == "run" and action.step == "open_ticket":
         failure = action.incident
         assert failure is not None
+        if failure.code == incidents.AGENT_LOOP_CODE:
+            incidents.record_evidence(root, slug, failure)
         path = incidents.open_ticket(root, slug, failure, cause=action.reason)
         action = Action("await_dev", "dev", action.reason, step=failure.station, ticket_id=path.stem,
                         incident=failure)

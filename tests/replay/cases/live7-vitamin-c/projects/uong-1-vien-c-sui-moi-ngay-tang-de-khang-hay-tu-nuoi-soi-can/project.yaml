@@ -1,0 +1,9 @@
+schema_version: '2.0'
+slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+language: vi
+content_profile: explain_first_v1
+state: production_in_progress
+active_revision: '001'
+side_state: null
+artifact_hashes:
+  production: ca2fabb3005911b1f542f7219f0cacfa03243fcaa39557f663b32cc7e09254c2

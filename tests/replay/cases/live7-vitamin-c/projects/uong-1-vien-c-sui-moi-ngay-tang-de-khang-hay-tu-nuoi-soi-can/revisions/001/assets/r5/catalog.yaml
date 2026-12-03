@@ -1,0 +1,27 @@
+assets:
+- file: assets/r5/servier-kidney-section.png
+  source_page: https://smart.servier.com/smart_image/kidney/
+  original_url: https://smart.servier.com/wp-content/uploads/2016/10/rein_01.png
+  author: Servier Medical Art (Laboratoires Servier)
+  license: CC BY 4.0
+  sha256: c6be1fdfddb42c279bd71e5b0e3a2e267c3691c58cf9aa716cd9683b33549200
+  role: Mặt cắt dọc thận phân biệt vỏ thận, tháp tủy và bể thận/niệu quản; dùng cho cảnh định vị thận và đường thải oxalat
+  license_url: https://creativecommons.org/licenses/by/4.0/
+  attribution: null
+  id: servier-kidney-section
+  retrieved_at: '2026-11-26'
+  transformations: null
+  license_evidence: null
+- file: assets/r5/servier-liver-gallbladder.png
+  source_page: https://smart.servier.com/smart_image/liver-and-gallbladder/
+  original_url: https://smart.servier.com/wp-content/uploads/2016/10/foie_vesicule.png
+  author: Servier Medical Art (Laboratoires Servier)
+  license: CC BY 4.0
+  sha256: 4769ba659b015920ac960fe06c41d66ef9751fe97ad757e861928126e932bfcf
+  role: Gan cận cảnh dùng cho cảnh nguồn tạo oxalat nội sinh chính ở gan trước khi đi theo máu tới thận
+  license_url: https://creativecommons.org/licenses/by/4.0/
+  attribution: null
+  id: servier-liver-gallbladder
+  retrieved_at: '2026-11-26'
+  transformations: null
+  license_evidence: null

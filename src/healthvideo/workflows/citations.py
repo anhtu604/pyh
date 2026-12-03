@@ -8,6 +8,13 @@ from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Scene, SourceCard
 
 
+class SceneCitationError(ValueError):
+    def __init__(self, scene: str, field: str, message: str):
+        self.scene = scene
+        self.field = field
+        super().__init__(f"Scene {scene}: {message}")
+
+
 def resolve_citations(
     script: Script,
     ledger: Mapping[str, Any],
@@ -32,7 +39,8 @@ def resolve_citations(
     for index, scene in enumerate(scenes):
         if (scene.on_screen_text and any(char.isdigit() for char in scene.on_screen_text)
                 and (scene.claim_id not in claims or not scene.source_marker)):
-            raise ValueError(f"Scene {scene.id}: on_screen_text numbers require a ledger claim/source mapping")
+            raise SceneCitationError(scene.id, "on_screen_text",
+                                     "on_screen_text numbers require a ledger claim/source mapping")
         if (scene.visual == "stat_gauge" or scene.stat_gauge is not None) and (
             not scene.claim_id or scene.claim_id not in claims
         ):

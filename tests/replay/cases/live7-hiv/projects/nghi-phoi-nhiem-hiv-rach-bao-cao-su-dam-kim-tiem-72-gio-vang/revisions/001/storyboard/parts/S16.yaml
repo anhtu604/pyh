@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S16
+start_frame: 2088
+duration_frames: 212
+narration: Nếu ví chúng với người điều phối liên lạc thì phần giống nhau nằm ở việc gửi tín hiệu. Việc
+  phối hợp đáp ứng miễn dịch còn có nhiều nhóm tế bào khác.
+script_line_id: N16
+claim_id: M02
+chapter_id: CH01
+source_marker: '[15]'
+explainer_layer_id: L2
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Điều phối tín hiệu cùng nhiều nhóm tế bào miễn dịch
+visual_takeaway: Tế bào T CD4 đóng vai trò gửi tín hiệu liên lạc trong mạng lưới gồm nhiều nhóm tế bào
+  khác.
+anatomy:
+  subject: immune_cell_alarm
+  state: normal
+  severity: 0.0
+  motion: Mở rộng góc nhìn từ tế bào phát tín hiệu sang nhiều nhóm tế bào nhận tín hiệu phối hợp.
+visual_assets: []
+shots:
+- id: S16_SH01
+  kind: story
+  tier: T CD4 → Mạng lưới miễn dịch
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N16
+    phrase: Việc phối hợp
+  actions:
+  - actor: te_bao_t_cd4
+    compartment: trung_tam_tin_hieu
+    change: gui_tin_hieu_dieu_phoi
+    outcome: lien_he_vai_tro_dieu_phoi_lien_lac
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S16_SH02
+  kind: story
+  tier: T CD4 → Mạng lưới miễn dịch
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: nhieu_nhom_te_bao
+    compartment: mang_luoi_dap_ung
+    change: phoi_hop_da_nhom
+    outcome: nhac_gioi_han_an_du_he_mien_dich
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 34f18d80794101b461cdf0bab49e49016c68ce6123481719ce0a1f068cf948e5
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

@@ -1,0 +1,9 @@
+Đã xử lý xong lỗi validator ở cảnh `S49` (`Scene S49: on_screen_text numbers require a ledger claim/source mapping`) theo đúng phạm vi yêu cầu:
+
+- **Nguyên nhân:** Dòng `N49` trong [script.yaml](file:///E:/Protect%20Your%20Health/projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/script/script.yaml#L537-L547) có `claim_id: null` và `source_marker: null`, trong khi `on_screen_text` của `S49` trước đó chứa số `72` (`72 giờ không phải lịch hẹn để chờ`).
+- **Thay đổi đã thực hiện:** Đổi duy nhất `on_screen_text` của `S49` thành `Giờ vàng không phải lịch hẹn để chờ` (khớp đúng lời đọc `N49`, không chứa chữ số, không tạo claim mới, giữ nguyên toàn bộ các trường và cảnh khác) tại:
+  - [S49.yaml](file:///E:/Protect%20Your%20Health/projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S49.yaml#L13)
+  - [storyboard.yaml](file:///E:/Protect%20Your%20Health/projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/storyboard.yaml#L3390)
+- **Kiểm tra:**
+  - `Storyboard.model_validate` và `resolve_citations(..., strict_line_ids=True)` đạt, không còn lỗi citation/số liệu nào trên toàn bộ storyboard.
+  - Đã đọc lại [S49.yaml](file:///E:/Protect%20Your%20Health/projects/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001/storyboard/parts/S49.yaml) xác nhận tiếng Việt UTF-8 nguyên vẹn, `status: ok`, không gọi lệnh submit storyboard trong chế độ parts.

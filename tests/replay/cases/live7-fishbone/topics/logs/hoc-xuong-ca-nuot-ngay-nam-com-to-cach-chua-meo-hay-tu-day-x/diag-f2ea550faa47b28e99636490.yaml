@@ -1,0 +1,83 @@
+action: hold
+cause: Trạm 12 của revision 002 dừng sớm ở 2/4 lượt vì PR1-01 đến PR1-06 đều còn mở
+  trong hai vòng chấm liên tiếp. Vòng 2 thấy lại sơ đồ trong khung mẫu S05–S20 và
+  logo ở S43, và QA hiện hành hết báo đoạn đứng hình kéo dài ở S05–S20. Critic vẫn
+  chấm chưa đạt vì thiếu kiểm chứng trực tiếp chuyển động, nhãn, nhịp, âm thanh và
+  clip dọc. Khung mẫu còn cho thấy hook S01 thiếu câu hỏi và hình cụ thể trong ba
+  giây đầu, còn phép QA chuyển động báo lỗi S44.
+evidence:
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/project.yaml:5
+  — project đang ở production_in_progress với active_revision 002.
+- topics/logs/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/blocked.txt:1
+  và incidents.yaml:529 trong cùng thư mục — ghi stop_and_present_to_doctor ở 2/4,
+  vai editor và đủ sáu mã lỗi.
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/review-budget.yaml:1650
+  và :6663 — cả hai vòng passed=false. Vòng 2 giữ cả sáu mã ở still_open, fixable=false,
+  edits rỗng, và dẫn log 20261129T100639622318-codex.log. SHA-256 của renders/render-manifest.json
+  hiện tại khớp render_sha256 ffe96409… của vòng 2.
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/review-budget.yaml:6685
+  — PR1-01 (S05, 00:48) còn thiếu kiểm hình khớp lời qua toàn đoạn S05–S20. PR1-02
+  (S06, 01:00) còn thiếu sáu khung 720p để kiểm độ đọc của nhãn. PR1-03 (S05, 00:47)
+  còn thiếu kiểm liên tục nhịp dựng và các bước nhân quả, QA chuyển động báo lỗi S44.
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/review-budget.yaml:6709
+  — PR1-04 (S28/N28, 05:33) còn thiếu nghe ESGE, đoạn ASR lệch, cân bằng nhạc và kiểm
+  phụ đề CL01. PR1-05 (S01, 00:00) có mẫu 0–1,5 giây chỉ thấy nền, mẫu 2–3 giây chỉ
+  thấy mascot, và logo S43 đã thấy. PR1-06 (S05, 00:48) còn thiếu kiểm các bước hiện
+  dần của sơ đồ, zoom kính lúp và vùng an toàn của CL01.
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/video-qa.json
+  — bản dài 504,766 giây và CL01 84,843 giây đều có hình và tiếng. QA chuyển động
+  có error S44, QA phát âm có 0 lỗi chặn. QA còn ghi một đoạn đen khoảng 81,80 giây
+  và đuôi im lặng 81,49–84,84 giây ở CL01 cần đối chiếu khi xem thực tế.
+files:
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/renders/render-manifest.json
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/renders/video.mp4
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/renders/clips/CL01.mp4
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/storyboard.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/posts/shorts-plan.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/review-budget.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/video-qa.json
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/pronunciation-qa.json
+tests:
+- Đối chiếu manifest với vòng 2, rồi xem liên tục S05–S20 cùng lời đọc. Lấy sáu khung
+  720p quanh S06 và các nhịp cơ chế, ghi mốc đọc được từng nhãn, từng bước hiện hình,
+  chuyển cảnh và zoom.
+- Xem S01 từ 0 đến 3 giây, xác nhận logo tại S43, xem trọn CL01 gồm hook S44, vùng
+  an toàn, phụ đề và mốc chuyển sang outro gần 81,80 giây.
+- Nghe S28/N28, các mốc ASR lệch trong pronunciation-qa.json và tiếng của CL01. Đối
+  chiếu cách đọc ESGE, độ rõ lời trên nền nhạc và sự đồng bộ của phụ đề. Ghi mốc,
+  kết quả và bằng chứng cho từng PR1-01 đến PR1-06.
+delegate_role: null
+brief: Editor đối chiếu MP4 vòng 2 với lời đọc và storyboard, ghi bằng chứng có mốc
+  thời gian cho từng PR1-01 đến PR1-06. Khoanh đúng tệp, cảnh, shot và dải dòng cho
+  mọi lỗi dựng đã xác nhận. Ưu tiên hook S01 và kiểm hook dọc S44 cùng phụ đề, âm
+  thanh CL01. Chuyển lỗi ở tệp khóa hoặc component dùng chung về điều phối kèm phạm
+  vi cụ thể. Giữ nguyên lời đọc và claim đã duyệt.
+requires_doctor: null
+doctor_options:
+- label: Giao editor kiểm bản MP4 hiện tại
+  detail: Đề xuất. Dùng bản dài và CL01 của vòng 2 để xác định lỗi nào còn thấy trên
+    video và lỗi nào chỉ thiếu bằng chứng. Bác sĩ nhận bảng sáu mã lỗi có mốc hình,
+    tiếng và phần việc cần sửa.
+  action: delegate
+  delegate_role: editor
+  direction: Xem renders/video.mp4 và renders/clips/CL01.mp4 theo manifest vòng 2.
+    Kiểm liên tục S05–S20, lấy sáu khung 720p quanh S06 và các nhịp cơ chế, kiểm S01
+    0–3 giây và logo S43. Nghe ESGE ở S28/N28, các mốc ASR lệch và mức nhạc. Xem CL01
+    từ hook S44 đến outro, kiểm vùng an toàn, phụ đề và đoạn đen gần 81,80 giây. Nộp
+    bảng PR1-01 đến PR1-06 có mốc, bằng chứng, kết luận kỹ thuật và file/shot/dải
+    dòng đề xuất sửa. Giữ bản dựng hiện tại để đối chiếu.
+- label: Giao editor sửa hook trước
+  detail: Ưu tiên lỗi PR1-05 đã có dấu hiệu cụ thể trên khung mẫu. Đưa câu hỏi và
+    hình minh họa của hook lên sớm, đồng thời kiểm hook dọc vì QA chuyển động báo
+    lỗi S44. Các mục còn lại cần kiểm trên bản dựng sau chỉnh.
+  action: delegate
+  delegate_role: editor
+  direction: Đối chiếu S01 trong storyboard/storyboard.yaml, dòng 139–294, với ba
+    giây đầu bản MP4. Nếu xác nhận hook đến muộn, chỉnh thời điểm hiện câu hỏi và
+    hình minh họa qua lớp dựng được phép để cả hai xuất hiện trong ba giây đầu, giữ
+    logo S43. Đối chiếu S44 trong storyboard/storyboard.yaml, dòng 5280–5335, và hook
+    CL01 trong posts/shorts-plan.yaml với đầu clip dọc. Nếu MP4 xác nhận lỗi hiển
+    thị, chỉnh lớp dựng được phép để hook và phụ đề nằm trong vùng an toàn. Nếu lỗi
+    thuộc tệp khóa hoặc component dùng chung, trình lại vị trí và bằng chứng để giao
+    đúng vai. Kiểm đoạn mở ngang và dọc sau chỉnh rồi ghi bằng chứng MP4 cho cả sáu
+    mã theo các phép kiểm trong phiếu.

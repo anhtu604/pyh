@@ -66,6 +66,7 @@ CASES = Path(__file__).with_name("cases")
 MAX_TICKS = 6
 LIVE4_ASSET_CASE = 'vitamin-c-existing-asset-live4'
 LIVE5_CONFERENCE_CASE = 'gaolut-conference-blank'
+LIVE7_CASES = ('live7-fishbone', 'live7-vitamin-c', 'live7-hiv')
 LIVE3_TICKETS = {
     "xuong-ca-produce-loop-ticket": "6f647c6fb6da",
     "hiv-credit-card-ticket": "604b61dd80c4",
@@ -445,7 +446,7 @@ def _exit(root, slug, project, layout, calls, previous, now) -> str | None:
 
 def _params():
     for case in sorted(CASES.iterdir()):
-        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE} or not (case / "replay.json").is_file():
+        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE, *LIVE7_CASES} or not (case / "replay.json").is_file():
             continue
         yield pytest.param(case, id=case.name)
 
@@ -828,6 +829,33 @@ def test_replay_ticket_release_opt_in(tmp_path, monkeypatch, release):
         assert any(json.loads(line)["event"] == "ticket_auto_release" for line in events)
     else:
         assert ticket["status"] == "open"
+
+
+@pytest.mark.parametrize("name", LIVE7_CASES)
+def test_live7_dispatch(name, tmp_path, monkeypatch):
+    root = (tmp_path / 'factory').resolve()
+    metadata, stubs = _restore(CASES / name, root)
+    _hermetic_environment(monkeypatch, root, metadata)
+    now = datetime(2026, 12, 3, 13, tzinfo=UTC)
+    _pin_runtime(monkeypatch, now, metadata['code_version'], release=False)
+    safety_errors = _offline(monkeypatch, root, stubs)
+    _relocate_fingerprints(monkeypatch, root, metadata)
+    if os.name == 'nt':
+        root = Path('\\\\?\\' + str(root))
+    entry, = load_queue(root)
+    # The captures include the later operator pause. Replay the preceding dispatch.
+    (root / 'topics/logs' / entry.slug / runner.PAUSED_FILE).unlink(missing_ok=True)
+    action = decision.prepare_action(root, entry.slug, now=now, model_now=now)
+    if name == 'live7-hiv':
+        assert action.kind == 'await_dev', action
+        ticket = incidents.read_ticket(root, action.ticket_id)
+        assert ticket['code'] == incidents.AGENT_LOOP_CODE
+        assert any('20261203T123602311180-agy.log' in item for item in ticket['evidence'])
+    else:
+        assert (action.kind, action.step) == ('run', 'produce'), action
+        assert not (root / 'topics/logs' / entry.slug / 'leader-guidance.yaml').exists()
+        assert decision.next_action(root, entry.slug, now=now, model_now=now).step != 'revise_product'
+    assert not safety_errors
 
 
 def test_legacy_capture_context(tmp_path):

@@ -34,7 +34,14 @@ def test_snapshot_filters_and_preserves_inputs(tmp_path):
         source / "src/healthvideo/audio/synth.py": b"# module\r\n",
         revision / "assets/picture.png": b"image",
         source / "topics/logs/demo/agent.log": b"verbose output",
+        source / "topics/logs/demo/20261203T123602311180-agy.log": b"Validation passed.\n",
         source / "topics/logs/demo/blocked.txt": b"line1\r\nline2\n",
+        source / "topics/logs/activity.jsonl": (
+            b'{"slug":"demo","at":"2026-12-03T10:00:00Z"}\n'
+            b'{"slug":"demo","at":"2026-12-03T10:39:00Z"}\r\n'
+            b'{"slug":"other","at":"2026-12-03T10:39:00Z"}\n'
+            b'{"slug":"demo","at":'
+        ),
         source / "topics/queue.yaml": b"version: 1\nentries: [{slug: demo}, {slug: other}]\n",
         source / ".env": b"key=secret",
     }
@@ -48,7 +55,9 @@ def test_snapshot_filters_and_preserves_inputs(tmp_path):
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     case = tmp_path / "case"
-    module.capture(source, "demo", case, commit="test")
+    window = tuple(datetime.fromisoformat(at) for at in ("2026-12-03T10:30:00Z", "2026-12-03T10:40:00Z"))
+    module.capture(source, "demo", case, commit="test", activity_window=window,
+                   agent_logs=("20261203T123602311180-agy.log",))
     assert (case / "projects/demo/revisions/001/script/script.yaml").read_bytes() == b"lines: []\n"
     assert yaml.safe_load((case / "topics/queue.yaml").read_bytes())["entries"] == [{"slug": "demo"}]
     assert (case / "topics/logs/demo/blocked.txt.xz").is_file()
@@ -87,3 +96,7 @@ def test_snapshot_filters_and_preserves_inputs(tmp_path):
         b"quality_profile: r5_v1\r\ntitle: Demo\r\n"
     )
     assert (restored / "topics/logs/demo/blocked.txt").read_bytes() == b"line1\r\nline2\n"
+    assert (restored / "topics/logs/activity.jsonl").read_bytes() == (
+        b'{"slug":"demo","at":"2026-12-03T10:39:00Z"}\r\n'
+    )
+    assert (restored / "topics/logs/demo/20261203T123602311180-agy.log").read_bytes() == b"Validation passed.\n"

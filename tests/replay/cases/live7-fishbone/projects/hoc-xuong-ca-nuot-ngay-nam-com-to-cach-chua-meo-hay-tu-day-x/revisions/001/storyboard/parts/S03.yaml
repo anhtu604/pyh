@@ -1,0 +1,93 @@
+schema_version: '1.0'
+id: S03
+start_frame: 462
+duration_frames: 276
+narration: Rồi nghe thêm chuyện xương cá có thể làm tổn thương mạch máu lớn, bạn càng
+  hoảng. Xương đang ở đường ăn, vì sao lại có thể đụng đến mạch máu? Có phải cứ hóc
+  xương là sẽ gặp biến chứng ấy?
+script_line_id: N03
+claim_id: M05
+chapter_id: CH01
+source_marker: '[2]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/surprised.png
+  role: mascot
+  pose: surprised
+script_sha256: f3fdfccc7218bb0f51bff192b09ce386e907be4201992ef32224d025df8b71c9
+status: ok
+visual: whiteboard
+on_screen_text: Xương ở đường ăn vì sao có thể đụng đến mạch máu?
+shots:
+- id: S03_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N03
+    phrase: bạn càng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S03_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: question
+    text: Vì sao xương cá đụng đến mạch máu?
+    start: *id001
+    end: *id002
+    claim_ids:
+    - M05
+    exception_reason: null
+  long_shot_reason: null
+- id: S03_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N03
+    phrase: đến mạch
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S03_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S03_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S03_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: surprised

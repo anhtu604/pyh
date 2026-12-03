@@ -267,6 +267,48 @@ def test_existing_retry_hold_is_not_bypassed_for_escalation(storyboard_job, monk
     assert run()[0][0] == 'blocked' and calls == []
 
 
+def test_citation_failure_unlocks_only_its_part(storyboard_job, monkeypatch):
+    from healthvideo.agents import AgentResult
+    from healthvideo.workflows import storyboard_design as design
+    from healthvideo.workflows import storyboard_parts as parts
+    from healthvideo.workflows.citations import resolve_citations
+
+    project, root, _, run = storyboard_job
+    scenes = _three_scenes(root)
+    scenes[1]['on_screen_text'] = '72 giờ'
+    for scene in scenes:
+        write_yaml_atomic(root / f"storyboard/parts/{scene['id']}.yaml", scene)
+    board_path = root / 'storyboard/storyboard.yaml'
+    write_yaml_atomic(board_path, {'title': 'Test', 'scenes': [
+        {k: v for k, v in scene.items() if k != 'script_sha256'} for scene in scenes]})
+    write_yaml_atomic(root / 'assets/asset-manifest.yaml', {'assets': []})
+    monkeypatch.setattr(design, '_validate', lambda _root, script, board, *_args, **_kwargs:
+                        resolve_citations(script, {}, board.scenes, strict_line_ids=True))
+    monkeypatch.setattr(design, 'validate_estimated_layout', lambda *_args: None)
+    failure = design.storyboard_failure(project)
+    assert failure.target.scene == 'S02'
+    assert failure.target.field == 'on_screen_text'
+
+    locked = root / 'storyboard/parts/S01.yaml'
+    old_locked = locked.read_bytes()
+
+    def invoke(slots, prompt, **kwargs):
+        assert parts.part_status(root) == {'S01': 'ok', 'S02': 'invalid', 'S03': 'ok'}
+        part = root / 'storyboard/parts/S02.yaml'
+        data = read_yaml(part)
+        data.pop('validation_error')
+        data.update(status='ok', on_screen_text='Giờ vàng')
+        write_yaml_atomic(part, data)
+        locked.write_bytes(old_locked + b'# outside assignment\n')
+        return AgentResult('fixture', True, False, kwargs['log_dir'] / 'agent.log')
+
+    result, _ = run(invoke=invoke)
+    assert result[0] == 'ok', result
+    assert locked.read_bytes() == old_locked
+    assert read_yaml(board_path)['scenes'][1]['on_screen_text'] == 'Giờ vàng'
+    assert design.storyboard_failure(project) is None
+
+
 def test_storyboard_rework_unlocks_only_named_part(storyboard_job, monkeypatch):
     from healthvideo.agents import AgentResult
     from healthvideo.workflows import rework

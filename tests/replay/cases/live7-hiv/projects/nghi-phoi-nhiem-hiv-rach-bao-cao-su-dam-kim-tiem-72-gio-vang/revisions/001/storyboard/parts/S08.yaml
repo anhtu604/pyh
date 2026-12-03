@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S08
+start_frame: 774
+duration_frames: 143
+narration: Để hiểu vì sao bác sĩ hỏi kỹ chuyện cái kim và cái bao, mình bắt đầu ngay
+  ở chỗ hai sự cố khác nhau.
+script_line_id: N08
+claim_id: null
+chapter_id: CH01
+source_marker: null
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Hai sự cố khác nhau từ đường tiếp xúc
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S08_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N08
+    phrase: cái bao,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S08_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S08_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S08_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 89e6dc0abf40e2cebc37f760486d70db18046cc3d4b924c7b8e1486109907837
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

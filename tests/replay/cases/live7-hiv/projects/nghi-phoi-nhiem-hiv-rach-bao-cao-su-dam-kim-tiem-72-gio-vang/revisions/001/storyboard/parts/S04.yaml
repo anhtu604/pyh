@@ -1,0 +1,45 @@
+schema_version: '1.0'
+id: S04
+start_frame: 311
+duration_frames: 93
+narration: Nếu kim vừa đâm xuyên da, bạn xử lý vết thương ra sao rồi đi đâu?
+script_line_id: N04
+claim_id: null
+chapter_id: CH01
+source_marker: null
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'Kim đâm xuyên da: sơ cứu ra sao, đi đâu?'
+visual_assets:
+- path: assets/illustrations/sink-soap-firstaid.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S04_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S04_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+script_sha256: e187399697ff51a05a342cb91a7266a05804951c9496876515505924a9d4af92
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

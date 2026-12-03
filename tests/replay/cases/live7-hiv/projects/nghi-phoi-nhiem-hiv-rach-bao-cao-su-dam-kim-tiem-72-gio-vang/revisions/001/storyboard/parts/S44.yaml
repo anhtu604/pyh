@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S44
+start_frame: 7352
+duration_frames: 204
+narration: Nếu bạn mang theo một kết quả âm tính lấy ngay sau sự cố, cứ đưa bác sĩ
+  xem. Bác sĩ vẫn đánh giá lần tiếp xúc đó và hẹn xét nghiệm lại nếu cần.
+script_line_id: N44
+claim_id: E07
+chapter_id: CH02
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Đem kết quả âm tính sớm cho bác sĩ xem lại
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S44_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N44
+    phrase: xem. Bác
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S44_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 4cfddc4687dfab336f819b6df1e64235e73e72b7d417eea32bad879de022f939
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

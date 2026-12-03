@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S14
+start_frame: 4209
+duration_frames: 369
+narration: 'Có người còn thỏa hiệp: nắm to quá thì vo viên nhỏ thôi, như đàm phán
+  với cái xương. Nghe khôn đấy. Nhưng chưa nghiên cứu nào so nắm nhỏ với nắm to, và
+  cũng chẳng có cái gọi là định mức cơm an toàn. Cổ họng bạn không phải phòng thử
+  nghiệm cơm cỡ nhỏ.'
+script_line_id: N14
+claim_id: M04
+chapter_id: CH03
+source_marker: '[1]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: 9b3da716170f803f0ae8a793f39a2318f5c6fd4cc562b7afbcd9690315ccec6d
+status: ok
+visual: comparison
+explainer_layer_id: L3
+visual_takeaway: Không có ngưỡng nắm cơm nhỏ an toàn để thay cho việc ngừng cố đẩy
+  xương.
+on_screen_text: Chưa có ngưỡng nắm cơm nhỏ an toàn
+anatomy:
+  subject: esophagus_transverse_impaction
+  state: diseased
+  severity: 0.45
+  motion: 'Đối chiếu câu hỏi đổi sang nắm cơm nhỏ hơn: hiển thị rõ không có ngưỡng
+    khối lượng an toàn hay so sánh nắm nhỏ – nắm to.'
+shots:
+- id: S14_SH01
+  kind: mechanism
+  tier: tissue
+  component: ZoomChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: nam_com_nho
+    compartment: long_thuc_quan
+    change: dat_cau_hoi_giam_khoi_luong
+    outcome: kiem_tra_bang_chung
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N14
+      phrase: Nghe khôn đấy.
+  - actor: du_lieu_so_sanh
+    compartment: khung_bang_chung
+    change: hien_trang_thai_chua_co_nguong
+    outcome: khong_co_phep_so_nho_to
+    start:
+      kind: phrase
+      line_id: N14
+      phrase: Nghe khôn đấy.
+    end:
+      kind: phrase
+      line_id: N14
+      phrase: định mức cơm an toàn.
+  - actor: nguyen_tac_xu_tri
+    compartment: vung_mac_xuong
+    change: giu_nguyen_khong_co_day
+    outcome: khong_doi_thanh_day_it
+    start:
+      kind: phrase
+      line_id: N14
+      phrase: định mức cơm an toàn.
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Không có ngưỡng
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N14
+      phrase: Nghe khôn đấy.
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Ngừng cố đẩy
+    start:
+      kind: phrase
+      line_id: N14
+      phrase: Nghe khôn đấy.
+    end:
+      kind: phrase
+      line_id: N14
+      phrase: định mức cơm an toàn.
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

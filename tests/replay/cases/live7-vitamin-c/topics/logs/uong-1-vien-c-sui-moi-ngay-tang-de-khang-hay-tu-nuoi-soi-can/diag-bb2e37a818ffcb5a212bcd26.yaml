@@ -1,0 +1,60 @@
+action: hold
+cause: 'Rev 001 · visual_review dừng với mã legacy:reviewbudgetexhausted: review budget
+  exhausted: visual vì sổ visual đã dùng 4/4 lượt. Năm trong chín sự kiện có kết quả
+  đạt đã ghi và không tính vào số lượt sử dụng; bốn sự kiện còn lại chưa có kết quả
+  đạt được ghi. Chưa xác minh nguyên nhân khiến chỉ mục hiện hành mất lựa chọn hoặc
+  vì sao các sự kiện đó thiếu kết quả. Phiếu dừng ghi issues=[], không chỉ ra cảnh
+  có lỗi hình cụ thể; cũng không có kết quả chấm hiện hành để kết luận hình đã đạt.'
+evidence:
+- 'blocked.txt:1 và agent-retry.yaml:3 — mã visual, vị trí rev 001 · visual_review;
+  ReviewBudgetExhausted, 4/4, stop_and_present_to_doctor, issues=[]. Hash manifest
+  bản dựng do phiếu cấp: cda842e79353502a7d9a28df4292b37b10835b81e12191b8062eb5ae1f30b37c.'
+- 'reviews/review-budget.yaml:1432 và :23154 — hàm review_budget_status đọc được 4/4
+  trên 9 sự kiện visual; hạn mức gồm 3 lượt cơ sở và 1 lượt bác sĩ đã cấp. review_count:
+  5 trong chỉ mục không phải số lượt dùng của sổ.'
+- 20261202T033723144043-omniroute.log:13609 — lượt ngày 02/12/2026 báo chưa mở ảnh
+  ứng viên hoặc contact sheet, chưa kiểm hình trực tiếp và chưa ghi reviews/visual-review.yaml.
+  Sổ ghi sự kiện 08da041e80a8402ab9b8258a0d864434 ở lượt này nhưng không có recorded_result.
+- reviews/visual/candidates.yaml:44, :90, :131 — ba nhóm ảnh ly C sủi, bàn mẫu xét
+  nghiệm và bàn rau quả đều chưa có selected hoặc fallback. SHA-256 tệp hiện hành
+  là 23e4425e668299151572e126544912c2744dc951aebc18079b0b3db39d097f3a, khác candidate_index_sha256
+  920f97830c5e3ba62576884a9b0c7056550ce627bd50b31dd59166cbbeaa270c trong reviews/visual/review-04.yaml:1;
+  reviews/visual-review.yaml không có tại thời điểm kiểm tra.
+files:
+- reviews/review-budget.yaml
+- reviews/visual/candidates.yaml
+- reviews/visual/review-04.yaml
+- reviews/visual-review.yaml
+tests:
+- Đối chiếu hash chỉ mục, ảnh ứng viên và chữ ký nhóm cảnh với kết quả visual đã lưu;
+  thiếu hoặc không khớp thì không tái sử dụng kết quả.
+- Nếu có lượt bổ sung được bác sĩ chỉ định, xác nhận đầu ra gắn đúng hash chỉ mục
+  và có quyết định kiểm hình cho cả ba nhóm; nếu thiếu, giữ chưa đạt.
+delegate_role: null
+brief: Đối soát chỉ mục visual rev 001 với ảnh ứng viên, contact sheet và các bản
+  chấm lưu để xác định quyết định nào còn hiệu lực cho nhóm ly C sủi, bàn mẫu xét
+  nghiệm và bàn rau quả. Bàn giao bảng đối chiếu từng nhóm với hash và quyết định
+  giữ hoặc cần chấm mới; nêu rõ vì sao không dùng lại được nếu không khớp. Giữ nguyên
+  kết quả critic cũ, dữ liệu y khoa, sổ ngân sách và các cổng duyệt; không lấy kết
+  quả cũ làm bằng chứng đạt cho đầu vào khác.
+requires_doctor: null
+doctor_options:
+- label: Giao Thợ sửa đối soát lựa chọn hình theo chỉ đạo
+  detail: Phương án đề xuất; xác định ba nhóm hình có quyết định nào còn dùng được
+    mà không tiêu thêm lượt visual.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Đối chiếu reviews/visual/candidates.yaml với các bản chấm lưu trong reviews/visual
+    và ảnh gốc theo từng nhóm. Bàn giao đường dẫn ảnh, hash và chữ ký cảnh làm căn
+    cứ cho từng kết luận; nếu không khớp, liệt kê nhóm cần chấm mới. Không chép bản
+    chấm cũ sang chỉ mục mới, không tự cấp thêm lượt hoặc đổi cổng.
+- label: Cấp đúng một lượt kiểm ba nhóm hình chưa chốt
+  detail: Chỉ chọn nếu đối soát không tìm thấy kết quả còn hiệu lực; dùng một lượt
+    visual bổ sung thay vì dựng lại hoặc chấm lại toàn dự án.
+  action: retry_cycle
+  delegate_role: null
+  direction: Xác nhận lượt bổ sung do bác sĩ cấp cho rev 001 rồi dùng đúng chỉ mục
+    hiện hành để mở ảnh ứng viên và contact sheet của ba nhóm. Ghi lựa chọn hoặc phương
+    án thay thế có căn cứ cho từng nhóm, kèm hash chỉ mục đã kiểm. Nếu thiếu ảnh,
+    contact sheet hoặc không lập được kết quả hợp lệ, dừng và báo đúng nhóm còn vướng;
+    không xin thêm lượt tự động, không reset sổ hoặc nộp cổng.

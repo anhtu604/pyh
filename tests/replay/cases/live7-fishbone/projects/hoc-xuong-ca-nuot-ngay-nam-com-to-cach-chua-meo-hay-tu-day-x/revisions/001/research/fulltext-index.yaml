@@ -1,0 +1,51 @@
+sources:
+- source_id: europepmc-40269939
+  origin: open_access
+  license: cc by-nc-nd
+  sha256: 4efc94421a27619f58f5c7e6b01cdca236cc108c36fe6ea6a5a37fdb69413aae
+  cache_path: E:\Protect Your Health\cache\fulltext\europepmc-40269939.json
+  sections: 13
+  pages: 0
+- source_id: europepmc-27461891
+  origin: open_access
+  license: cc by-nc
+  sha256: e3318cbe20405c42c0ea6e460591b77d7fc30fb8abbdc0f72cb9012eef10bcd6
+  cache_path: E:\Protect Your Health\cache\fulltext\europepmc-27461891.json
+  sections: 15
+  pages: 0
+- source_id: europepmc-26862844
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1055/s-0042-100456
+  inbox_filenames:
+  - 26862844.pdf
+  - 10.1055_s-0042-100456.pdf
+- source_id: europepmc-31082115
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: null
+  inbox_filenames:
+  - 31082115.pdf
+  warning: 'TimeoutError: OA retrieval failed'
+- source_id: europepmc-41809319
+  origin: open_access
+  license: cc by
+  sha256: 37390808db43e4896306468224186acbc06b10df51e820ae400039ca2c736688
+  cache_path: E:\Protect Your Health\cache\fulltext\europepmc-41809319.json
+  sections: 6
+  pages: 0
+- source_id: europepmc-32144333
+  origin: open_access
+  license: cc by
+  sha256: bf3d4d52f62cee56230fc2b63631ac4de5c857a62e9b1acbc8d05b64cc1a6dc7
+  cache_path: E:\Protect Your Health\cache\fulltext\europepmc-32144333.json
+  sections: 16
+  pages: 0

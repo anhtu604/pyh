@@ -1,0 +1,92 @@
+schema_version: '1.0'
+id: S89
+start_frame: 14692
+duration_frames: 252
+narration: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu
+  thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình.
+  Cảm ơn bạn đã xem video!
+script_line_id: N89
+claim_id: null
+chapter_id: CH04
+source_marker: null
+evidence_highlight: null
+visual: brand_outro
+mascot_pose: thumbs_up
+visual_assets:
+- path: assets/brand/pyh-logo.svg
+  role: brand
+  pose: null
+- path: assets/brand/thumbs_up.png
+  role: mascot
+  pose: thumbs_up
+shots:
+- id: S89_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  - Q2
+  - Q3
+  - Q4
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N89
+    phrase: Nếu thấy hay
+  actions:
+  - actor: mascot_thumbs_up
+    compartment: canh_S89_1
+    change: nhac_thong_tin_tong_hop
+    outcome: phan_tach_thong_tin_va_tu_van_y_khoa
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N89
+      phrase: Nếu thấy hay
+  text_windows: []
+  long_shot_reason: null
+- id: S89_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  - Q2
+  - Q3
+  - Q4
+  start:
+    kind: phrase
+    line_id: N89
+    phrase: Nếu thấy hay
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: pyh_brand_outro
+    compartment: canh_S89_2
+    change: chao_ket_va_keu_goi_dang_ky
+    outcome: dong_khung_thuong_hieu_va_cam_on
+    start:
+      kind: phrase
+      line_id: N89
+      phrase: Nếu thấy hay
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 146dd5fe0b471763f5fa53a8f1fc1868765f6bc8c6afcbf1271517f25f2d9265
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

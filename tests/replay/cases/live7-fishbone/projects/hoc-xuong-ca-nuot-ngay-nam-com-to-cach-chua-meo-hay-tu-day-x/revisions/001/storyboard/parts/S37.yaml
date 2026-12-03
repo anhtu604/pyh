@@ -1,0 +1,139 @@
+schema_version: '1.0'
+id: S37
+start_frame: 12662
+duration_frames: 330
+narration: Còn nếu bạn là người nhà đang sốt ruột cầm sẵn bát cơm trên tay, mình hiểu
+  ai cũng muốn giúp người thân hết khó chịu ngay. Cách giúp thiết thực nhất lúc này
+  là đặt bát cơm xuống, trấn an họ bình tĩnh rồi đưa tới cơ sở y tế gần nhất.
+script_line_id: N37
+claim_id: P01
+chapter_id: CH06
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: 8a6b79721b13dc723aff53a050d411fac4b00234e37b1e0d5f70591c1dcddb19
+status: ok
+visual: whiteboard
+on_screen_text: 'Người nhà: đặt bát cơm xuống, đưa đi khám sớm'
+shots:
+- id: S37_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id001
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: mình hiểu ai cũng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: mình hiểu ai cũng
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: mình hiểu ai cũng
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: Cách giúp thiết thực
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: mình hiểu ai cũng
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: Cách giúp thiết thực
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: Cách giúp thiết thực
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: trấn an họ bình tĩnh
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: Cách giúp thiết thực
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: trấn an họ bình tĩnh
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: trấn an họ bình tĩnh
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: trấn an họ bình tĩnh
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: thinking

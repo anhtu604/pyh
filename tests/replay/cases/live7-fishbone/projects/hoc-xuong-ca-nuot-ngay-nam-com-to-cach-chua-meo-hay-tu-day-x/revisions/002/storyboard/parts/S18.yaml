@@ -1,0 +1,90 @@
+schema_version: '1.0'
+id: S18
+start_frame: 5607
+duration_frames: 346
+narration: Mạch lớn ấy là động mạch chủ. Khi bị tổn thương, nó có thể thành giả phình
+  hoặc có đường rò với thực quản. Nghe tên đã thấy ghê, nhưng đó là biến chứng có
+  thể xảy ra, không phải bản án cho mọi người hóc xương.
+script_line_id: N18
+claim_id: M05
+chapter_id: CH04
+source_marker: '[2]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: 17c83eca3b3667931b8499c398c82ceb3605da55127d5fdc0759f98535ac94b3
+status: ok
+visual: comparison
+explainer_layer_id: L4
+visual_takeaway: Giả phình và đường rò là các biến chứng động mạch chủ có thể gặp,
+  không phải chẩn đoán sẵn.
+on_screen_text: 'Động mạch chủ: giả phình hoặc đường rò (khả năng biến chứng)'
+anatomy:
+  subject: esophagus_aortic_arch_impaction
+  state: diseased
+  severity: 0.6
+  motion: Gọi tên động mạch chủ ngay cạnh thực quản và chú thích hai biến chứng có
+    thể gặp (giả phình, rò) như khả năng, không khẳng định người xem đang mắc.
+shots:
+- id: S18_SH01
+  kind: mechanism
+  tier: organ
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: dong_mach_chu
+    compartment: vung_cung_dong_mach
+    change: goi_ten_mach_mau_lon
+    outcome: xac_dinh_cau_truc_lien_quan
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: Nghe tên đã thấy
+  - actor: bien_chung_mach
+    compartment: vach_thuc_quan_mach
+    change: hien_hai_nhanh_gia_phinh_ro
+    outcome: giai_thich_thuat_ngu_y_khoa
+    start:
+      kind: phrase
+      line_id: N18
+      phrase: Nghe tên đã thấy
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Động mạch chủ
+    start: *id001
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: Nghe tên đã thấy
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Giả phình / rò
+    start:
+      kind: phrase
+      line_id: N18
+      phrase: Nghe tên đã thấy
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

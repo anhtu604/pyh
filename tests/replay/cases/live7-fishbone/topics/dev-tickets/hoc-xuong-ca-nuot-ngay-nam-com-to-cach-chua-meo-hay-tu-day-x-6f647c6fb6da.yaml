@@ -1,0 +1,29 @@
+incident_key: 6f647c6fb6da040880a8f0e43810f34fbd9a94603496b15182023ecdf5604131
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: repair
+code: legacy:vượt số bước
+target:
+  file: null
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: ''
+klass: code_defect
+cause: 'Revision 002 lặp ở `produce` vì nhánh trả sớm của `_produce_v2_inner` coi
+  bản dựng xem trước có contact sheet và báo cáo hình đã xử lý là có thể tái sử dụng,
+  dù hai nhóm ảnh đã được đánh dấu `needs_asset: true`. Cùng lúc, `review_pending`
+  trả False đúng theo trạng thái hết phương án hình. Vì `produce` trả về video cũ
+  trước khi tới `ensure_candidates`, xưởng không nhận được lỗi có cấu trúc `needs_asset.visual_exhausted`.
+  Runner ghi mỗi lần trả về là submitted và lại chọn `produce` trên cùng đầu vào.
+  Giới hạn 20 bước chặn vòng lặp và sinh thông báo của phiếu này.'
+code_version: 525da2f
+status: fixed
+opened_at: '2026-12-02T16:23:33.609547+00:00'
+fixed_at: '2026-12-03T05:58:04.401901+00:00'
+fixed_by: cd2f5ca
+previous_fixes: []
+evidence: []
+files:
+- src/healthvideo/workflows/produce.py

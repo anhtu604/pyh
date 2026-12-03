@@ -1,0 +1,44 @@
+schema_version: '2.0'
+entries:
+- path: assets/illustrations/dining-table-rice.png
+  source: generated:flux2-klein-4b
+  creator: PYH / FLUX.2 klein 4B
+  license: Apache-2.0
+  rights_basis: Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B
+    weights
+  source_license: null
+  revision: '001'
+  sha256: c7b2a61f39a68232ea1e2b24967490b8239f140fe63e3126f7bd935f63ca8c68
+- path: assets/illustrations/clinic-visit-desk.png
+  source: generated:flux2-klein-4b
+  creator: PYH / FLUX.2 klein 4B
+  license: Apache-2.0
+  rights_basis: Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B
+    weights
+  source_license: null
+  revision: '001'
+  sha256: a933c40676d72796b55fc6ce946c322ec67d74f2fef0824fb75d5f488d9594ac
+- path: audio/music.wav
+  source: generated:ace-step-1.5
+  creator: ACE-Step 1.5
+  license: MIT
+  rights_basis: Generated instrumental using MIT-licensed ACE-Step 1.5 weights
+  source_license: null
+  revision: '002'
+  sha256: 16c3e04016413b359b1d5ad86b854aa9f214fcbd8bbc1c616576edad6c480bcb
+- path: audio/sfx/chime-soft.wav
+  source: https://kenney.nl/assets/interface-sounds
+  creator: Kenney
+  license: CC0-1.0
+  rights_basis: Kenney CC0; softened/normalized derivative
+  source_license: null
+  revision: '002'
+  sha256: 8f6e5cf297aea1c580ca241ed626050add00c0bd8532cd1369722763f54f02c3
+- path: audio/sfx/whoosh-soft.wav
+  source: https://kenney.nl/assets/interface-sounds
+  creator: Kenney
+  license: CC0-1.0
+  rights_basis: Kenney CC0; softened/normalized derivative
+  source_license: null
+  revision: '002'
+  sha256: dc3a57bafc641478a3c625ad2316a1b47d6f3b67dfe9672d7b0535408c477740

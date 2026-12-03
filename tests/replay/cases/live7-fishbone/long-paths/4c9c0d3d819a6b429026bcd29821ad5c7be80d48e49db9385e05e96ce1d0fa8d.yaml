@@ -1,0 +1,17 @@
+at: '2026-11-27T11:04:02.743197+00:00'
+by: doctor-chat
+kind: edit_script
+brief: Viết lại giọng văn cho tối đa 8 dòng không mang claim_ids số liệu hoặc cảnh
+  báo an toàn (ưu tiên hook N01-N04, câu chuyển ý, N49). Hài hước, châm biếm nhẹ về
+  thói quen dân gian (nuốt cơm, uống giấm) nhưng không chế giễu người bệnh và không
+  làm giảm lời khuyên đi cấp cứu. Giữ nguyên claim_ids, số liệu, nguồn, thứ tự dòng
+  và các dòng clip_hook/clip_outro CL01. Liệt kê ID dòng đã sửa trong báo cáo; nếu
+  một dòng cần claim mới thì dừng và trả medical_expert.. Bác sĩ giao biên kịch tự
+  chọn dòng khô nhất và viết lại vui, hài, châm biếm theo mục Giọng vui của pyh-writer.
+  Giữ nguyên nghĩa claim, số liệu và câu cảnh báo an toàn.
+context:
+  source: doctor-escalation
+  revision: '001'
+  question_id: dq-920b4d79b51f
+applied: true
+attempts: 1

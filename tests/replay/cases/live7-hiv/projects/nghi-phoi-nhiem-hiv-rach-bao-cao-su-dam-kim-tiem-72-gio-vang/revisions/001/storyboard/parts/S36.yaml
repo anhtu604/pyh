@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S36
+start_frame: 5964
+duration_frames: 163
+narration: Khi mới nhiễm, vi rút có thể đã nhân lên dù bạn chưa thấy mình ốm. Hai chuyện ấy không nhất
+  thiết xảy ra cùng lúc.
+script_line_id: N36
+claim_id: M05
+chapter_id: CH02
+source_marker: '[10]'
+explainer_layer_id: L4
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Vi rút nhân lên sớm chưa đi kèm cảm giác ốm
+visual_takeaway: Ở giai đoạn mới nhiễm, quá trình nhân lên bên trong có thể diễn ra khi bên ngoài cơ thể
+  vẫn thấy bình thường.
+anatomy:
+  subject: immune_cell_alarm
+  state: diseased
+  severity: 0.4
+  motion: Đặt hình nhân lên sớm bên trong tế bào tách riêng với trạng thái bên ngoài chưa thấy ốm.
+visual_assets: []
+shots:
+- id: S36_SH01
+  kind: story
+  tier: Nhân lên sớm ↔ Chưa thấy ốm
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N36
+    phrase: Hai chuyện ấy
+  actions:
+  - actor: nhan_len_som
+    compartment: noi_bao_cd4
+    change: vi_rut_nhan_len_am_tham
+    outcome: tach_hoat_dong_vi_rut_va_cam_giac
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S36_SH02
+  kind: story
+  tier: Nhân lên sớm ↔ Chưa thấy ốm
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: trang_thai_chua_om
+    compartment: truc_bieu_hien
+    change: khong_xay_ra_cung_luc
+    outcome: giai_thich_vi_sao_thay_khoe_khong_du
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 30c0cefc457a6b73d5bc5dff007023e20ac24218d816ee0486a0aa1bf9d7588a
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

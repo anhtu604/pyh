@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from contextlib import nullcontext
 from dataclasses import replace
+from datetime import datetime, timedelta
 from hashlib import sha256
 from os import utime
 from pathlib import Path
@@ -67,9 +68,20 @@ def test_asset_ticket_requires_changes_to_each_named_png_and_releases_produce(tm
     production_retry.record_failure(tmp_path, project, state, error)
     held = production_retry.production_incident(tmp_path, project.name)
     guidance = tmp_path / 'topics/logs' / project.name / 'leader-guidance.yaml'
-    write_yaml_atomic(guidance, {**_answered_existing_asset_repair(tmp_path, project), 'at': '2026-01-01T00:00:00Z'})
+    guide = _answered_existing_asset_repair(tmp_path, project)
     escalation = replace(held, input_hash='doctor-escalation-input', klass='code_defect')
     ticket = incidents.open_ticket(tmp_path, project.name, escalation, cause=f'Thay {first}, {second}')
+    # A recovery can recreate the guidance after the ticket was opened.
+    opened = datetime.fromisoformat(read_yaml(ticket)['opened_at'])
+    write_yaml_atomic(guidance, {**guide, 'at': (opened + timedelta(seconds=1)).isoformat()})
+    if change == 'png':
+        question = doctor_questions.ask(
+            tmp_path, project.name, station='produce', kind='escalation',
+            question='Còn cảnh cần thay hình?', fingerprint=f"asset-handoff:{guide['question_id']}",
+            options=[{'id': 'open_asset_ticket', 'label': 'Mở phiếu', 'detail': 'Dựng hình mới.'},
+                     {'id': 'pause_project', 'label': 'Tạm dừng', 'detail': 'Giữ bản hiện tại.'}],
+        )
+        assert question['status'] == 'open'
     if change == 'legacy':
         payload = read_yaml(ticket)
         payload.pop('asset_baseline', None)
@@ -98,6 +110,7 @@ def test_asset_ticket_requires_changes_to_each_named_png_and_releases_produce(tm
     assert fixed['fixed_by'].startswith(f"assets:{sha256(b'first replacement').hexdigest()},")
     assert production_retry.retry_status(tmp_path, project, state)['allowed'] is True
     assert not guidance.exists()
+    assert doctor_questions.open_question(tmp_path, project.name) is None
 
 
 def test_section_e_fixer_runs_all_revise_and_rework_steps_with_owner_scope(tmp_path: Path) -> None:

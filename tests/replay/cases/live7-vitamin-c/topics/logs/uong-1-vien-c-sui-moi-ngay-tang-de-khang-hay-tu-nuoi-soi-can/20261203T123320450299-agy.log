@@ -1,0 +1,22 @@
+Dừng và báo **xung đột validator trong mã runner** (ngoài phạm vi ghi được cấp của Thợ sửa) khiến nhiệm vụ thay 3 asset FLUX (`needs_asset`) tại bước `revise_product` không thể qua kiểm tra bằng bất kỳ bản sửa hợp lệ nào:
+
+### 1. Xung đột kỹ thuật đã xác minh
+Nhiệm vụ yêu cầu gỡ 3 ảnh FLUX đang báo `needs_asset`:
+- `assets/illustrations/effervescent-c-glass.png` (9 cảnh: `S01, S02, S08, S10, S14, S27, S31, S32, S36`)
+- `assets/illustrations/lab-urine-sample-desk.png` (13 cảnh: `S09, S12, S13, S16, S17, S18, S19, S20, S21, S23, S24, S33, S38`)
+- `assets/illustrations/fresh-produce-table.png` (8 cảnh: `S25, S26, S28, S29, S30, S34, S37, S39`)
+
+30 cảnh trên là **toàn bộ** các cảnh trong [storyboard.yaml](file:///E:/Protect%20Your%20Health/projects/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/revisions/001/storyboard/storyboard.yaml) tham chiếu 3 file FLUX này. Để xóa `needs_asset` theo [visual_review.py](file:///E:/Protect%20Your%20Health/src/healthvideo/workflows/visual_review.py#L766-L775), cả 3 đường dẫn phải được gỡ khỏi `visual_assets` ở cả 30 cảnh. Tuy nhiên:
+
+1. **Nếu chỉ sửa `storyboard/storyboard.yaml` (giữ nguyên `assets/asset-manifest.yaml`)**:
+   - `_check_storyboard_repair` trong [product_review.py](file:///E:/Protect%20Your%20Health/src/healthvideo/workflows/product_review.py) kiểm tra `orphaned = sorted((before_refs & manifest_paths) - after_refs)` và sẽ báo lỗi:
+     `ValueError: visual asset is not referenced by storyboard: assets/illustrations/effervescent-c-glass.png`
+2. **Nếu sửa cả `storyboard/storyboard.yaml` và `assets/asset-manifest.yaml`** (xóa 3 mục FLUX đã hết tham chiếu — điều mà `_check_asset_manifest_repair` đã thiết kế để cho phép):
+   - [runner.py](file:///E:/Protect%20Your%20Health/src/healthvideo/workflows/runner.py#L2260-L2267) kiểm tra nhánh `owner_role.id == 'storyboard_director' or storyboard_only_product` (khớp với [leader-guidance.yaml](file:///E:/Protect%20Your%20Health/topics/logs/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/leader-guidance.yaml#L1-L4)) và khóa mọi file trong `repair_files` trừ `storyboard/storyboard.yaml` (trong khi `repair_files` bao gồm cả `assets/asset-manifest.yaml`), nên sẽ báo lỗi:
+     `Repair scope violation: only the assigned storyboard is writable`
+3. **Nếu giữ lại tham chiếu 3 ảnh FLUX**: vi phạm R5 (cấm FLUX) và không giải quyết được `needs_asset`.
+
+### 2. Trạng thái project & đề xuất cho Điều phối viên trưởng / Dev Lead
+- **Không sửa file nào** trong project `uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can` và không sửa mã nguồn ngoài phạm vi (tuân thủ `HARD_RULES` và `pyh-fixer`).
+- Đã kiểm tra lệnh đọc `healthvideo validate uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can --step revise_product` (trạng thái hiện tại trước sửa thoát mã `0`).
+- **Đề xuất mở phiếu kỹ thuật cho Dev Lead**: tại [runner.py](file:///E:/Protect%20Your%20Health/src/healthvideo/workflows/runner.py#L2260-L2267), cho phép ghi thêm `assets/asset-manifest.yaml` (đã được bảo vệ phạm vi bởi `_check_asset_manifest_repair`) khi `owner_role.id == 'storyboard_director'` hoặc khi có `asset_assignment` thay thế asset `needs_asset`. Sau khi gỡ khóa này, Thợ sửa có thể thay toàn bộ 30 cảnh sang các component đã có (`vitamin_c_oxalate_pathway`, `renal_tubule_oxalate`, `calcium_oxalate_crystal`, `intestinal_vitamin_c_absorption`, `vitamin_c_transport`, `servier-kidney-section.png`, `ScaleChain`, `VnLabSheet`, `ReferenceDistribution`, `TakeawayCard`, `StoryShot`) và dọn 3 mục FLUX khỏi [asset-manifest.yaml](file:///E:/Protect%20Your%20Health/projects/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/revisions/001/assets/asset-manifest.yaml).

@@ -1,0 +1,45 @@
+schema_version: '1.0'
+topic_question: Lực đẩy cơ học của khối cơm đặc tác động thế nào lên xương cá tại thực quản?
+organ_system: gastrointestinal
+layers:
+  - id: L1
+    layer: anatomy
+    concept: Vùng hẹp thực quản liên quan cung động mạch chủ
+    plain_explanation: Xác định thực quản và vùng hẹp liên quan cung động mạch chủ trước khi cho thấy xương mắc.
+    analogy:
+      text: Một lối đi có đoạn thắt hẹp cạnh đường lớn.
+      limits: Không phải mọi chỗ hóc đều sát động mạch chủ; sơ đồ phải giữ vị trí giải phẫu từ hình khoa học có phép, không coi hai lòng ống thông nhau.
+    terms_introduced: [thực quản]
+    visual: {kind: anatomy_animation, subject: esophagus_aortic_arch, motion: Từ vị trí thực quản đánh dấu vùng hẹp liên quan cung động mạch chủ trên hình khoa học có phép., reuse_of: null}
+    claim_ids: [M01]
+  - id: L2
+    layer: physiology
+    concept: Đường đi bình thường của thức ăn
+    plain_explanation: Thức ăn đi từ miệng qua hầu và thực quản đến dạ dày.
+    analogy:
+      text: Hàng đi qua một lối vận chuyển.
+      limits: Chỉ minh họa đường đi; không mô phỏng nhu động, tế bào cơ hoặc áp lực nuốt vì abstract nguồn nền chưa đủ chi tiết.
+    terms_introduced: []
+    visual: {kind: process_animation, subject: esophagus_aortic_arch, motion: 'Cho thấy tuyến đi của thức ăn, không dùng số áp lực hoặc tốc độ.', reuse_of: L1}
+    claim_ids: [M02]
+  - id: L3
+    layer: pathophysiology
+    concept: Đầu nhọn chịu lực và nguy cơ cắm sâu khi cố đẩy bằng thức ăn
+    plain_explanation: Đầu xương có vùng tiếp xúc nhỏ. Cố nuốt thức ăn để đẩy xương có thể làm xương cắm sâu và di chuyển vào mô.
+    analogy:
+      text: Ép một vật mắc có đầu nhọn không giống dọn đường cho hàng mềm đi qua.
+      limits: Đây là sơ đồ định tính; không vẽ cơm như búa, piston hoặc viên đạn, không tự đặt lực, góc xoay, độ sâu hay kết quả chắc chắn.
+    terms_introduced: []
+    visual: {kind: comparison, subject: esophagus_aortic_arch, motion: 'Giữ cùng vị trí, đánh dấu đầu nhọn và vùng tiếp xúc; biểu diễn khả năng cắm sâu bằng nhánh có thể thay vì quỹ đạo tất định.', reuse_of: L2}
+    claim_ids: [M03, M04]
+  - id: L4
+    layer: pathology
+    concept: Xuyên thành và tổn thương mạch là một khả năng nghiêm trọng
+    plain_explanation: Ở vị trí phù hợp, xương xuyên thành thực quản có thể làm tổn thương động mạch chủ, tạo giả phình hoặc đường rò.
+    analogy:
+      text: Vật sắc vượt khỏi lối đi và làm hỏng công trình bên cạnh.
+      limits: Không phải xương tự tìm đến tim; không nối thẳng nuốt cơm với vỡ mạch, không coi biến chứng hiếm là kết quả mặc định.
+    terms_introduced: [động mạch chủ]
+    visual: {kind: comparison, subject: esophagus_aortic_arch, motion: 'Phóng vùng đã định vị ở L1, minh họa nhánh xương xuyên thành sát mạch và ghi rõ khả năng biến chứng, không dùng hình máu phun.', reuse_of: L3}
+    claim_ids: [M05]
+skipped_layers: []

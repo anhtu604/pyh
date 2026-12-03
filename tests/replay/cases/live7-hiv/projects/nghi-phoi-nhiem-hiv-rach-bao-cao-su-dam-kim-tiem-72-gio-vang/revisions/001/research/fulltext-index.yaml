@@ -1,0 +1,115 @@
+sources:
+- source_id: HIVPEP-WHO2024
+  origin: open_access
+  license: null
+  sha256: 913d163958ed15f4f1ef9069b56c8449f9b177e96d74ec1ac5d86f6f481fbc87
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-WHO2024.json
+  sections: 2
+  pages: 0
+- source_id: HIVPEP-CDC2025
+  origin: open_access
+  license: null
+  sha256: cd26b59a257efadcc8c9bb1a2c8c794585738de0e16d7818cfbbbd85775a9bb8
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-CDC2025.json
+  sections: 2
+  pages: 0
+- source_id: HIVPEP-APP2025
+  origin: open_access
+  license: null
+  sha256: ca48f76beb4b62a2631d6f2886257137ce026c1a1b955809c810ab49d55542f4
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-APP2025.json
+  sections: 2
+  pages: 0
+- source_id: HIVPEP-VN5968
+  origin: open_access
+  license: null
+  sha256: db0b56144d8123e2f490dc3f879e2af31e19f92844722833ebc1f787b6ed8799
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-VN5968.json
+  sections: 3
+  pages: 0
+- source_id: HIVPEP-VN141
+  origin: open_access
+  license: null
+  sha256: 33c26d9d81684d1144fb150fef7ba832a126c3c6798448f97c996c1578d45620
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-VN141.json
+  sections: 1
+  pages: 0
+- source_id: HIVPEP-VNBNDTW
+  origin: open_access
+  license: null
+  sha256: ee498b4f761c2485e147d17d4389cb4e8b7dd20de68776b21f5db10cb12e27e0
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-VNBNDTW.json
+  sections: 1
+  pages: 0
+- source_id: HIVPEP-VNSONLA
+  origin: open_access
+  license: null
+  sha256: 966a2b1ed520e33682ec3fe07cb440ad7d49cf426b811da6a6f43a979e0055fe
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-VNSONLA.json
+  sections: 1
+  pages: 0
+- source_id: HIVPEP-NEXUS2026
+  origin: open_access
+  license: null
+  sha256: ba3c6b5676c8ba44e98853d22747059cad9236aa47ec5ef87216200f968a6091
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-NEXUS2026.json
+  sections: 3
+  pages: 0
+- source_id: HIVPEP-NIHLIFE
+  origin: open_access
+  license: null
+  sha256: 4506c65251d583491bb54071104930dc20304cd3828ec1b41a5fa21688dc6b22
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-NIHLIFE.json
+  sections: 2
+  pages: 0
+- source_id: HIVPEP-HIVGOV
+  origin: open_access
+  license: null
+  sha256: e4d582ca50700aa64de5ce632e7970c66ae2e79a7886581232f29a5ab0a0cedf
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-HIVGOV.json
+  sections: 2
+  pages: 0
+- source_id: HIVPEP-SKIN
+  origin: open_access
+  license: null
+  sha256: e162871030ffef0ce736a855d180f3ef021f9e0889f1d6f5f8fb33564b0677b4
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-SKIN.json
+  sections: 2
+  pages: 0
+- source_id: HIVPEP-CMAJ2025
+  origin: open_access
+  license: cc by-nc-nd
+  sha256: 5829df62b465258816b63bae8a53fdad10ec9dee5b672eda79a3460347920c87
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-CMAJ2025.json
+  sections: 37
+  pages: 0
+- source_id: HIVPEP-STATSKIN
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: null
+  inbox_filenames:
+  - 30726010.pdf
+  warning: 'HTTPError: OA retrieval failed'
+- source_id: HIVPEP-FORD2015
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1093/cid/civ093
+  inbox_filenames:
+  - 25972501.pdf
+  - 10.1093_cid_civ093.pdf
+  warning: 'HTTPError: OA retrieval failed'
+- source_id: HIVPEP-TCELL
+  origin: open_access
+  license: null
+  sha256: b58c7a71d28934c91f7c51f65378631d5bd0c3e3bc99ba76acf7e233b02218c0
+  cache_path: E:\Protect Your Health\cache\fulltext\HIVPEP-TCELL.json
+  sections: 1
+  pages: 0

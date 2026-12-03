@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S38
+start_frame: 6314
+duration_frames: 135
+narration: Giao cho cái nhiệt kế quyền quyết định có đi khám hay không thì nó được
+  thăng chức hơi quá tay.
+script_line_id: N38
+claim_id: null
+chapter_id: CH02
+source_marker: null
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Nhiệt kế không có quyền quyết định đi khám
+visual_assets:
+- path: assets/illustrations/thermometer-tea-table.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S38_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N38
+    phrase: khám hay
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S38_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S38_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S38_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 671fb905487779e5ac89b9a05902483be3d096fd9cf741f00bb93a1306ba7619
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

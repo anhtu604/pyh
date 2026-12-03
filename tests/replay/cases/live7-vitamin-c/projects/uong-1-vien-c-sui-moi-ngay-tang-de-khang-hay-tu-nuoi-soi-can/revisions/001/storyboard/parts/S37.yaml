@@ -1,0 +1,68 @@
+schema_version: '1.0'
+id: S37
+start_frame: 0
+duration_frames: 175
+narration: Rau quả tươi trước. Đừng tự uống kéo dài liều 1000 miligam, từng bị sỏi
+  thì hỏi bác sĩ. Video đầy đủ có trên kênh của mình.
+script_line_id: CL01-O
+claim_id: C17
+chapter_id: null
+source_marker: '[3, 4]'
+evidence_highlight: null
+script_sha256: 22c28f37b34833e88ab45708ad5b2c80d72f9d4375b19881aef706942514165c
+status: ok
+clip_only: CL01
+visual: whiteboard
+on_screen_text: Rau quả tươi trước; từng bị sỏi hãy hỏi bác sĩ
+mascot_pose: point_up
+visual_assets:
+- path: assets/illustrations/fresh-produce-table.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+shots:
+- id: S37_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q4
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: outro_clip_ngan
+    compartment: khung_doc_9_16
+    change: chot_hanh_dong_an_toan
+    outcome: goi_y_xem_ban_day_du
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: Rau quả tươi trước, tránh uống kéo dài.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: CL01-O
+      phrase: Video đầy
+    claim_ids:
+    - C17
+    exception_reason: null
+  long_shot_reason: null

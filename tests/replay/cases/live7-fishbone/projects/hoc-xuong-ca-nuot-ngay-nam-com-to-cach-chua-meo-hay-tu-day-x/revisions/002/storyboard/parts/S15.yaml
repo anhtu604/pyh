@@ -1,0 +1,110 @@
+schema_version: '1.0'
+id: S15
+start_frame: 4578
+duration_frames: 313
+narration: Cố đẩy có thể làm xương cắm sâu. Miếng cơm mềm thật, nhưng thứ tì vào thành
+  thực quản của bạn là đầu xương cứng và nhọn. Cảm giác dễ nuốt chỉ nói về cơm, nó
+  chẳng nói gì về chiếc xương.
+script_line_id: N15
+claim_id: M04
+chapter_id: CH03
+source_marker: '[1]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/myth_bust.png
+  role: mascot
+  pose: myth_bust
+script_sha256: bf20743ecc1b10fb99fc88a3607e9946199e64f14f4c2c60d5ed4b04fd4bf825
+status: ok
+mascot_pose: myth_bust
+visual: comparison
+explainer_layer_id: L3
+visual_takeaway: Cảm giác cơm mềm không xóa được nguy cơ đẩy vật sắc cắm sâu vào thành
+  thực quản.
+on_screen_text: Cố đẩy có thể làm xương cắm sâu.
+anatomy:
+  subject: esophagus_wall_penetration
+  state: diseased
+  severity: 0.55
+  motion: 'Chốt ý khối B1: tác động cơ học lên vật sắc đang mắc khiến cảm giác cơm
+    mềm không thể bảo đảm an toàn.'
+shots:
+- id: S15_SH01
+  kind: mechanism
+  tier: tissue
+  component: ZoomChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: hanh_dong_co_day
+    compartment: niem_mac_thuc_quan
+    change: chot_nguy_co_cam_sau
+    outcome: tra_loi_cau_hoi_nam_com
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N15
+      phrase: đầu xương cứng
+  - actor: vat_sac_mac
+    compartment: thanh_thuc_quan
+    change: nhan_diem_dang_lo_o_vat_sac
+    outcome: khong_nhin_moi_do_mem_com
+    start:
+      kind: phrase
+      line_id: N15
+      phrase: đầu xương cứng
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Vật sắc mắc
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N15
+      phrase: đầu xương cứng
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Cắm sâu
+    start:
+      kind: phrase
+      line_id: N15
+      phrase: đầu xương cứng
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  - kind: takeaway
+    text: Cố đẩy có thể làm xương cắm sâu.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N15
+      phrase: đầu xương cứng
+    claim_ids:
+    - M04
+    exception_reason: null
+  long_shot_reason: null

@@ -1,0 +1,107 @@
+schema_version: '1.0'
+youtube_titles:
+- 'Hóc xương cá: nuốt nắm cơm là lấy xương ra hay đẩy xương cắm sâu hơn?'
+- 'Đang hóc xương cá, khoan nuốt cơm đã! Hiểu cơ chế và ba bước xử trí đúng'
+- 'Hóc xương cá nuốt cơm có trôi không? Chuyện gì xảy ra trong thực quản'
+youtube_description: |-
+  Cơm dẻo sinh ra để no bụng, chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Khi vừa thấy vướng sau bữa cá, phản xạ quen thuộc ở nhiều bàn ăn là vo một nắm cơm to nuốt cho trôi. Video này đi theo miếng cơm xuống thực quản để giải thích vì sao cố đẩy khác hẳn chuyện lấy xương ra, khi nào dị vật mới có thể liên quan tới động mạch chủ, và ba bước xử trí gọn gàng ngay lúc ở bàn ăn.
+
+  Những điểm chính trong video:
+  - Cố nuốt nắm cơm hoặc thức ăn để đẩy xương có thể làm xương cắm sâu hơn và di chuyển vào mô [claim:M04].
+  - Lực ép dồn vào vùng tiếp xúc nhỏ ở đầu xương nhọn làm tăng áp lực lên thành thực quản, nhưng hiện chưa có nghiên cứu đo lực đẩy cụ thể của nắm cơm [claim:M03].
+  - Chỉ một đoạn hẹp của thực quản nằm sát động mạch chủ; tổn thương mạch như giả phình hay đường rò phụ thuộc vị trí và việc xương xuyên thành, không phải hậu quả chắc chắn của mọi ca hóc xương [claim:M01] [claim:M05].
+  - Với vật sắc nhọn nằm trong thực quản ở người trưởng thành, hướng dẫn ESGE năm 2016 khuyến cáo nội soi điều trị cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6 giờ; đây là mốc để cơ sở y tế tổ chức điều trị, không phải thời gian ngồi chờ ở nhà [claim:C01].
+  - Xử trí ngay khi nghi mắc xương: dừng ăn, không tự móc họng, đến cơ sở y tế để được khám và lấy xương khi cần [claim:P01]. Khi đi khám, bạn có thể hỏi bác sĩ xương đang nằm ở vị trí nào, có ở trong thực quản không và có cần nội soi cấp cứu hay không [claim:C01].
+
+  Mốc thời gian:
+  00:00 Nắm cơm đang được đưa tới
+  00:35 Miếng ăn đi xuống, vật sắc có thể mắc
+  01:23 Lực đi vào đầu nhọn
+  02:43 Muốn nói đến mạch máu, phải xét vị trí
+  03:43 Một ca bệnh trả lời được đến đâu
+  05:36 Bỏ mẹo đẩy, chuyển sang xử trí đúng
+
+  Nguồn tham khảo:
+  - Fish bone migration: complications, diagnostic challenges, and treatment strategies (Li D, Zeng W, Chen J, World Journal of Emergency Surgery) [claim:M04]
+  - Oroesophageal Fish Bone Foreign Body. (Kim HU) [claim:M01] [claim:M05]
+  - Removal of foreign bodies in the upper gastrointestinal tract in adults: European Society of Gastrointestinal Endoscopy (ESGE) Clinical Guideline. [claim:C01]
+  - Physiology, Swallowing (Panara K, Ramezanpour Ahangar E, Padalia D, StatPearls) [claim:M02]
+  - [claim:C02] Esophageal Perforation Caused by an Ingested Fish Bone Leading to Aortic Pseudoaneurysm: A Rare Vascular Complication in a 54-Year-Old Patient.
+  - Retrospective observational analysis of esophageal foreign bodies: a novel characterization based on shape. [claim:M03]
+
+  Lưu ý: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu bạn đang nghi mình hoặc người thân mắc xương cá, hãy dừng ăn, không tự móc họng và đến cơ sở y tế để được thăm khám trực tiếp [claim:P01].
+youtube_tags:
+- hóc xương cá
+- nuốt cơm khi hóc xương cá
+- xử trí hóc xương cá
+- dị vật thực quản
+- thủng thực quản
+- động mạch chủ
+- nội soi gắp xương cá
+- sơ cứu hóc xương cá
+- mẹo chữa hóc xương cá
+- bảo vệ sức khỏe
+clip_captions:
+  CL01:
+    tiktok: |-
+      Hóc xương cá mà nuốt nắm cơm to, xương có ngoan ngoãn trôi theo không? Cố nuốt cơm để đẩy dị vật thực ra có thể làm xương cắm sâu hơn và di chuyển vào mô [claim:M04].
+
+      Thực quản có những chỗ hẹp tự nhiên, trong đó có một đoạn nằm sát mạch máu lớn trong lồng ngực [claim:M01]. Tuy không phải ca mắc xương nào cũng nằm ngay sát mạch máu lớn, ngồi ở bàn ăn chúng ta không tự đoán được chiếc xương đang vướng ở đâu [claim:M01].
+
+      Lưu lại ba bước xử trí gọn gàng cho bữa cá tới: dừng ăn, không tự móc họng, đến cơ sở y tế để được khám và lấy xương khi cần [claim:P01]. Xem bản đầy đủ trên YouTube để hiểu thêm cơ chế lực ở đầu xương và mốc xử trí tại viện. #hocxuongca #suckhoe #baovesuckhoe #socuu
+    shorts: |-
+      Hóc xương cá: nuốt nắm cơm to có làm xương trôi ra ngoài không? Cơm dẻo mềm nhưng cố nuốt để đẩy xương có thể làm xương cắm sâu hơn và di chuyển vào mô [claim:M04].
+
+      Đường ăn từ miệng xuống dạ dày đi qua thực quản với các chỗ hẹp tự nhiên, và một đoạn hẹp nằm ngay sát mạch máu lớn trong lồng ngực [claim:M02] [claim:M01]. Dù không phải ca mắc xương nào cũng nằm sát mạch máu lớn, cố đẩy mù ở nhà vẫn mang rủi ro thay vì giải quyết chiếc xương [claim:M01] [claim:M04].
+
+      Nếu nghi mắc xương cá, hãy làm đúng ba bước: dừng ăn, không tự móc họng, đến cơ sở y tế để được khám và lấy xương khi cần [claim:P01]. Xem video đầy đủ trên kênh để biết thêm về cơ chế điểm tì và hướng dẫn xử trí tại cơ sở y tế.
+    reels: |-
+      Đang ăn cá thấy vướng ở họng, khoan vo nắm cơm nuốt vội đã. Cố nuốt cơm để đẩy xương xuống có thể làm xương cắm sâu hơn và di chuyển vào mô, khác hẳn chuyện lấy xương ra [claim:M04].
+
+      Thực quản có các chỗ hẹp tự nhiên dễ làm dị vật mắc lại, trong đó một đoạn nằm sát mạch máu lớn trong lồng ngực [claim:M01]. Không phải trường hợp nào mắc xương cũng nằm ở đoạn này, nhưng khi đang ở bàn ăn chẳng ai nhìn thấy vị trí xương để tự đẩy an toàn [claim:M01].
+
+      Nhớ ba bước gọn nhẹ để nhắc nhau lúc cần: dừng ăn, không tự móc họng, đến cơ sở y tế khám và lấy xương khi cần [claim:P01]. Xem bản đầy đủ trên YouTube của kênh nhé.
+facebook_post: |-
+  Cơm dẻo sinh ra để no bụng, chưa ai tuyển nó vào đội cứu hộ xương cá đâu.
+
+  Thế nhưng ở nhiều bàn ăn, hễ có người vừa thấy vướng sau bữa cá là cả nhà lại xúm vào khuyên nuốt nhanh một nắm cơm to cho trôi. Nghe thì thuận tai, nhưng cố nuốt cơm hoặc thức ăn khô để đẩy xương có thể làm chiếc xương cắm sâu hơn và di chuyển vào mô [claim:M04].
+
+  Vì sao miếng cơm mềm mà vẫn đáng ngại? Xương cá có đầu cứng và nhọn; khi lực đẩy dồn vào diện tích tiếp xúc bé tí ở mũi xương, áp lực lên thành thực quản tăng lên rất mạnh [claim:M03]. Thực quản lại có ba chỗ hẹp tự nhiên, trong đó đoạn giữa nằm sát cung động mạch chủ [claim:M01]. Nếu xương nằm đúng vùng sát mạch và xuyên qua thành thực quản, nó có thể gây tổn thương mạch máu lớn như giả phình hoặc đường rò [claim:M05].
+
+  Nói cho công bằng, đó là biến chứng phụ thuộc vị trí chứ hóc xương cá rồi nuốt cơm không có nghĩa là chắc chắn thủng động mạch chủ [claim:M05]. Ngay cả báo cáo ca năm 2026 về một phụ nữ 54 tuổi thử nuốt cơm không thành công rồi bị thủng thực quản và giả phình động mạch chủ cũng chỉ cho thấy biến chứng nặng có thật, chưa đủ để tách riêng vai trò của nắm cơm hay tính tỷ lệ nguy cơ chung [claim:C02].
+
+  Chỉ có điều ngồi ở bàn ăn, chẳng ai có mắt tia X để biết chiếc xương đang nằm nông hay sát mạch lớn. Với dị vật sắc nhọn trong thực quản ở người trưởng thành, hướng dẫn ESGE khuyến cáo nội soi cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6 giờ — mốc để cơ sở y tế tổ chức điều trị, đừng hiểu nhầm là thời gian ngồi nhà thử thêm mẹo [claim:C01].
+
+  Bạn lưu lại ba bước này để nhắc người nhà ở bữa cá tới:
+  - Dừng ăn, đặt bát cơm xuống ngay.
+  - Không tự móc họng bằng tay hay bất kỳ dụng cụ nào.
+  - Đến cơ sở y tế để được khám và lấy xương khi cần [claim:P01].
+
+  Khi đi khám, bạn có thể hỏi thẳng bác sĩ: xương đang nằm ở vị trí nào, có ở trong thực quản không và có cần nội soi cấp cứu không [claim:C01].
+
+  Video đầy đủ đã có trên YouTube để bạn xem rõ sơ đồ đường ăn và cơ chế điểm tì. Thông tin trên chỉ mang tính tổng hợp kiến thức, không thay thế thăm khám y khoa trực tiếp.
+youtube_community: |-
+  Ngồi ở bàn ăn thấy vướng xương cá, khoan vội vo nắm cơm to nuốt cho trôi nhé.
+
+  Đẩy xuống khác hẳn với lấy ra: cố nuốt cơm hoặc thức ăn khô có thể làm xương cắm sâu hơn và di chuyển vào mô [claim:M04]. Chưa kể thực quản có đoạn hẹp nằm sát động mạch chủ; tổn thương mạch tuy phụ thuộc vị trí và việc xuyên thành chứ không xảy ra ở mọi ca, nhưng ở nhà không ai nhìn thấy mũi xương đang cắm hướng nào [claim:M01] [claim:M05].
+
+  Video mới trên kênh đi thẳng vào cơ chế áp lực ở đầu xương nhọn, ranh giới bằng chứng từ ca lâm sàng năm 2026 [claim:C02], mốc nội soi cấp cứu 2 đến 6 giờ cho vật sắc trong thực quản [claim:C01], và ba bước xử trí gọn gàng ngay tại bàn ăn: dừng ăn, không tự móc họng, đến cơ sở y tế khám và lấy xương khi cần [claim:P01].
+
+  Bạn lưu lại ba bước này cho bữa cá tới và ghé xem video đầy đủ trên kênh nhé.
+thumbnail:
+  headline: Khoan nuốt nắm cơm!
+  mascot_pose: caution
+  mechanism_visual: Sơ đồ mặt cắt thực quản với một chiếc xương cá đầu nhọn vướng
+    tại chỗ hẹp sinh lý và mũi tên teal minh họa lực ép dồn vào điểm tì ở mũi xương
+  background_theme: off_white
+  font_family: Be Vietnam Pro
+  font_weight: 800
+  background_prompt: Flat 2D matte medical explainer background in warm off-white (#F7F4EC),
+    clean uncluttered composition with generous open space on the left half for headline
+    text and mascot overlay, and a clear minimalist 2D anatomical cross-section diagram
+    on the right half showing the esophagus narrowing with a small sharp fish bone
+    lodging against the wall and a subtle teal (#18A6A6) directional force arrow pointing
+    toward the tip, uniform navy (#12304A) 6px outlines, muted yellow (#F4B942) accent
+    highlight only at the contact point, no gradients, no drop shadows, no grain, no
+    red alarm colors, no text, no numbers, no labels, no logos.
+  seed: 20261128

@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S07
+start_frame: 1792
+duration_frames: 347
+narration: Bình thường với cơm, rau, canh thì tuyến vận chuyển này trôi êm ru, chẳng
+  ai phải bận tâm. Thức ăn mềm đi qua rất gọn. Nhưng nếu trên đường đi lại có một vật
+  cứng và sắc đang vướng sẵn, liệu nhét thêm đồ ăn vào có kéo nó trôi theo dễ như vậy
+  không?
+script_line_id: N07
+claim_id: M02
+chapter_id: CH02
+source_marker: '[3]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: a5a664e55c5b4d19a99d3a76a5651ac589ec8c9a7f71f7f1535b2c01ac1b815f
+status: ok
+visual: process_animation
+explainer_layer_id: L2
+visual_takeaway: Khối thức ăn mềm đi dọc lòng thực quản xuống dạ dày theo tuyến bình
+  thường trước khi xuất hiện vật cứng sắc vướng lại.
+on_screen_text: Đường đi bình thường của thức ăn khi nuốt
+anatomy:
+  subject: esophagus_food_bolus
+  state: normal
+  severity: 0.0
+  motion: Minh họa tuyến đi bình thường của khối thức ăn từ miệng qua hầu và thực
+    quản xuống dạ dày; không mô phỏng sóng nhu động hay áp lực nuốt.
+shots:
+- id: S07_SH01
+  kind: mechanism
+  tier: physiology
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khoi_thuc_an
+    compartment: vung_mieng_hau
+    change: di_chuyen_qua_hau
+    outcome: vao_dau_tren_thuc_quan
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N07
+      phrase: Thức ăn mềm
+  - actor: khoi_thuc_an
+    compartment: long_thuc_quan
+    change: di_doc_tuyen_thuc_quan
+    outcome: huong_xuong_da_day
+    start:
+      kind: phrase
+      line_id: N07
+      phrase: Thức ăn mềm
+    end:
+      kind: phrase
+      line_id: N07
+      phrase: đang vướng sẵn,
+  - actor: diem_mac_gia_dinh
+    compartment: thanh_thuc_quan
+    change: chuyen_khung_dat_cau_hoi
+    outcome: chuan_bi_so_sanh_vat_sac
+    start:
+      kind: phrase
+      line_id: N07
+      phrase: đang vướng sẵn,
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Thức ăn
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N07
+      phrase: Thức ăn mềm
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Thực quản
+    start:
+      kind: phrase
+      line_id: N07
+      phrase: Thức ăn mềm
+    end:
+      kind: phrase
+      line_id: N07
+      phrase: đang vướng sẵn,
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

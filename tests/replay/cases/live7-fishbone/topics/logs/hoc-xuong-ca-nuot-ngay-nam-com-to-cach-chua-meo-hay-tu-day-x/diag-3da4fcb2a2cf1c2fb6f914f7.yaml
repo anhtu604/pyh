@@ -1,0 +1,61 @@
+action: delegate
+cause: Lỗi repair-30a28deb780c1a9e thuộc phần trình bày của storyboard revision 002.
+  Lượt revise_product đã gỡ mascot ở S05, S09 và S16 khi chỉnh ScaleChain, đồng thời
+  gỡ mascot ở S21 khi chuyển sang hình minh họa. Bản sửa làm mất cả mascot_pose cấp
+  cảnh lẫn tư thế dự phòng từ visual_assets có role mascot ở bốn cảnh mở chương CH02,
+  CH03, CH04 và CH05. Bộ kiểm tra phong cách A từ chối bản sửa và runner khôi phục
+  checkpoint, nên storyboard trên đĩa hiện vẫn có đủ bốn tư thế.
+evidence:
+- Trong topics/logs của dự án, blocked.txt, repair-scope-rejection.txt và incidents.yaml
+  ghi ValueError của revise_product cho cùng bốn cảnh. Log 20261201T134931756345-agy.log
+  dòng 8–12 ghi xóa mascot_pose và visual_assets mascot ở các cảnh giải phẫu rồi gỡ
+  mascot khỏi nhóm S21–S29. Log 20261201T140040807830-agy.log dòng 7–10 và 24 xác
+  nhận lượt chỉnh tiếp vẫn gỡ mascot tại S05, S09, S16 và S21 khi đổi cách trình bày.
+- src/healthvideo/workflows/product_review.py:1405–1408 gọi bộ kiểm tra phong cách
+  A. src/healthvideo/domain/storyboard.py:567–574 và 700–727 yêu cầu tư thế hợp lệ
+  ở đầu mỗi chương, lấy từ mascot_pose hoặc asset mascot có pose. src/healthvideo/workflows/runner.py:1877–1893
+  khôi phục checkpoint khi tiền kiểm từ chối đầu ra.
+- Đã kiểm chỉ đọc revision 002. Bộ kiểm tra xác nhận phong cách A đang bật và storyboard
+  hiện hành đạt kiểm tra tư thế. Bản sao trong bộ nhớ tái hiện đúng bốn cảnh lỗi khi
+  bỏ mascot_pose và visual_assets mascot. Tư thế hợp lệ trên checkpoint là S05 explain
+  (CH02), S09 point_up (CH03), S16 thinking (CH04), S21 blank_board (CH05). Hàm _ensure_v2_medical_approval_current
+  xác nhận hồ sơ duyệt y khoa còn khớp.
+- revisions/002/reviews/product-review-log.yaml:9511–9542 ghi mốc at PR1-01 tại S05@00:48,
+  PR1-03 tại S05@00:47 và PR1-06 tại S05@00:48. Bốn cảnh trong brief lấy từ lỗi tiền
+  kiểm của lượt sửa trình bày này.
+files: []
+tests: []
+delegate_role: storyboard_director
+brief: 'Thực hiện revise_product cho revision 002 trong revisions/002/storyboard/storyboard.yaml.
+
+  Chỉ chỉnh phần trình bày của S05 (CH02), S09 (CH03), S16 (CH04) và S21 (CH05).
+
+  Các mốc product review liên quan là PR1-01 (S05@00:48), PR1-03 (S05@00:47)
+
+  và PR1-06 (S05@00:48).
+
+
+  Khi chỉnh hoặc thay hình tại bốn cảnh này, giữ tư thế mascot hợp lệ ở từng
+
+  cảnh mở chương. Ưu tiên giữ các tư thế trên checkpoint: S05 explain,
+
+  S09 point_up, S16 thinking, S21 blank_board. Nếu khai báo asset mascot
+
+  kèm pose thì dùng tư thế khớp với mascot_pose. Bố trí mascot trong nhịp
+
+  mở chương phù hợp với bố cục và ngân sách hình của R5, giữ phần sơ đồ
+
+  và thẻ nguồn đã duyệt. Giữ nguyên lời đọc, kịch bản, claim, nguồn,
+
+  các trường y khoa, phạm vi các cảnh khác và kiểu xuống dòng của tệp.
+
+
+  Trước khi bàn giao, kiểm bản sửa qua validate_style_a_mascot_poses và
+
+  tiền kiểm revise_product, đối chiếu trường khóa và xác nhận đủ tư thế
+
+  ở cả bốn cảnh. Giữ nguyên hồ sơ duyệt, kết quả critic và cổng PIN.
+
+  '
+requires_doctor: null
+doctor_options: []

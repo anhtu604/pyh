@@ -1,0 +1,128 @@
+schema_version: '1.0'
+id: S24
+start_frame: 5441
+duration_frames: 489
+narration: Cập nhật chuyên môn tính đến ngày 27 tháng 11 năm 2026. Hai bài tổng hợp
+  mới nhất tìm được đều ra mắt năm 2026. Tổng quan về nguồn oxalat nội sinh xếp bằng
+  chứng tỷ lệ chuyển đổi ở mức thấp. Còn bài gộp về chỉ số nước tiểu mới đọc tóm tắt
+  nên chưa thẩm định hết nguy cơ sai lệch. Đến nay vẫn chưa có cập nhật đủ chắc từ
+  thử nghiệm đo sỏi mới xuất hiện.
+script_line_id: N24
+claim_id: C17
+chapter_id: CH03
+source_marker: '[3, 4]'
+evidence_highlight: null
+script_sha256: 939d681bf0c974151edcf03743f5f4ef7b1416deef1cb45f6ae593b814ed4b3a
+status: ok
+visual: whiteboard
+on_screen_text: 'Cập nhật 27/11/2026: hai tổng hợp 2026, chưa có RCT sỏi mới'
+visual_assets:
+- path: assets/illustrations/lab-urine-sample-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S24_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N24
+    phrase: tìm được
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S24_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: phrase
+    line_id: N24
+    phrase: xếp bằng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S24_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id005
+  end: &id006
+    kind: phrase
+    line_id: N24
+    phrase: nước tiểu
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null
+- id: S24_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id006
+  end: &id007
+    kind: phrase
+    line_id: N24
+    phrase: Đến nay
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start: *id006
+    end: *id007
+  text_windows: []
+  long_shot_reason: null
+- id: S24_SH05
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id007
+  end: &id008
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_5
+    change: chuyen_nhip_y_5
+    outcome: lam_ro_y_chinh_5
+    start: *id007
+    end: *id008
+  text_windows: []
+  long_shot_reason: null

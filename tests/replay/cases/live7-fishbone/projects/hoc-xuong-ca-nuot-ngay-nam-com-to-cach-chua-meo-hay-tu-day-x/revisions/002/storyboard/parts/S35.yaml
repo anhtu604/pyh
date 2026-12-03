@@ -1,0 +1,142 @@
+schema_version: '1.0'
+id: S35
+start_frame: 11953
+duration_frames: 357
+narration: Bước một, dừng ăn. Đặt đũa xuống ngay. Đừng cố nuốt nốt nắm cơm người bên
+  cạnh vừa đưa, cũng đừng thử thêm món khác xem xương có chịu trôi không. Xương cá
+  đâu phải khách đi chọn món.
+script_line_id: N35
+claim_id: P01
+chapter_id: CH06
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/illustrations/dining-table-rice.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/myth_bust.png
+  role: mascot
+  pose: myth_bust
+script_sha256: 95bfb534b835bce0611585d136c9c7529b22870953971466ebc0b3b1eeca76d2
+status: ok
+visual: whiteboard
+on_screen_text: Dừng ăn ngay — không nuốt nốt nắm cơm
+shots:
+- id: S35_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id001
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N35
+    phrase: Đặt đũa xuống ngay.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S35_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N35
+      phrase: Đặt đũa xuống ngay.
+  text_windows: []
+  long_shot_reason: null
+- id: S35_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N35
+    phrase: Đặt đũa xuống ngay.
+  end:
+    kind: phrase
+    line_id: N35
+    phrase: người bên cạnh
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S35_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N35
+      phrase: Đặt đũa xuống ngay.
+    end:
+      kind: phrase
+      line_id: N35
+      phrase: người bên cạnh
+  text_windows: []
+  long_shot_reason: null
+- id: S35_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N35
+    phrase: người bên cạnh
+  end:
+    kind: phrase
+    line_id: N35
+    phrase: xem xương có chịu
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S35_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N35
+      phrase: người bên cạnh
+    end:
+      kind: phrase
+      line_id: N35
+      phrase: xem xương có chịu
+  text_windows: []
+  long_shot_reason: null
+- id: S35_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N35
+    phrase: xem xương có chịu
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S35_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N35
+      phrase: xem xương có chịu
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: myth_bust

@@ -1,0 +1,94 @@
+schema_version: '1.0'
+id: S07
+start_frame: 1613
+duration_frames: 258
+narration: Giờ nhìn thẳng vào viên C. Khi vào cơ thể, phân tử vitamin C, tên khoa
+  học là axit ascorbic, có thể tự bẻ gãy qua một nấc trung gian rồi tách ra mảnh oxalat.
+  Mảnh này mà gặp canxi trong nước tiểu thì rất dễ bắt cặp thành nguyên liệu của sỏi.
+script_line_id: N07
+claim_id: C01
+chapter_id: CH01
+source_marker: '[1]'
+evidence_highlight: null
+script_sha256: fc5899c925fbbb0c4e27ed407656b97f03c41ce812edfd91997e35431e4a8d96
+status: ok
+explainer_layer_id: L3
+visual: process_animation
+visual_takeaway: Axit ascorbic tự tách thành chất trung gian rồi ra oxalat, gặp canxi
+  thành nguyên liệu sỏi.
+on_screen_text: Axit ascorbic → chất trung gian → oxalat + canxi
+anatomy:
+  subject: vitamin_c_oxalate_pathway
+  state: diseased
+  severity: 0.35
+  motion: Minh họa axit ascorbic tự phân hủy thành chất trung gian rồi tách ra oxalat;
+    oxalat gặp canxi tạo nguyên liệu sỏi.
+visual_assets: []
+shots:
+- id: S07_SH01
+  kind: mechanism
+  tier: pathway
+  component: ZoomChain
+  asset_paths:
+  - assets/r5/servier-kidney-section.png
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: vitamin_c
+    compartment: co_the
+    change: nhan_dien_axit_ascorbic
+    outcome: bat_dau_nhanh_phan_huy
+    start: &id003
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id001
+      kind: phrase
+      line_id: N07
+      phrase: axit ascorbic,
+  - actor: axit_ascorbic
+    compartment: nhanh_phan_huy
+    change: tu_be_gay_qua_nac_trung_gian
+    outcome: tach_ra_manh_oxalat
+    start: *id001
+    end: &id002
+      kind: phrase
+      line_id: N07
+      phrase: mảnh oxalat.
+  - actor: oxalat_va_canxi
+    compartment: nuoc_tieu
+    change: bat_cap_tao_phuc
+    outcome: hinh_thanh_nguyen_lieu_soi
+    start: *id002
+    end: &id004
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Axit ascorbic
+    start: *id003
+    end: *id001
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Nấc trung gian
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Oxalat + Canxi
+    start: *id002
+    end: *id004
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

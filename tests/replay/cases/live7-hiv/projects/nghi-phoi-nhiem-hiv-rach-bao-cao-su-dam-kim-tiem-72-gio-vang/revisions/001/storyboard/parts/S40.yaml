@@ -1,0 +1,87 @@
+schema_version: '1.0'
+id: S40
+start_frame: 6559
+duration_frames: 232
+narration: Ở lần khám đầu, xét nghiệm HIV ban đầu giúp bác sĩ biết thêm về tình trạng
+  trước sự cố. Mẫu lấy rất sớm chưa trả lời được bạn có nhiễm từ lần vừa xảy ra hay
+  không.
+script_line_id: N40
+claim_id: E07
+chapter_id: CH02
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Xét nghiệm HIV ban đầu làm mốc trước sự cố
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S40_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N40
+    phrase: thêm về
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S40_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S40_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N40
+    phrase: trả lời
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S40_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S40_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S40_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: f0a1f49ec956741fc6b1d446f6dbb3d721797797a5cacfffb05fa5124589daaf
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

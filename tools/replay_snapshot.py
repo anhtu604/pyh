@@ -148,9 +148,26 @@ def code_digests(root: Path) -> dict[str, tuple[str, str]]:
     return digests
 
 
-def _capture(root: Path, slug: str, stage: Path, commit: str) -> None:
+def _project_activity(data: bytes, slug: str, since: datetime, until: datetime) -> bytes:
+    rows = []
+    # A concurrent append can leave a partial last line in this read.
+    for line in data.splitlines(keepends=True):
+        if not line.endswith(b"\n") or not line.strip():
+            continue
+        row = json.loads(line)
+        if row.get("slug") == slug and since <= datetime.fromisoformat(row["at"]) <= until:
+            rows.append(line)
+    return b"".join(rows)
+
+
+def _capture(root: Path, slug: str, stage: Path, commit: str,
+             activity_window: tuple[datetime, datetime] | None, agent_logs: tuple[str, ...]) -> None:
     captured_at = datetime.now(UTC).isoformat()
     files = members(root, slug)
+    for name in agent_logs:
+        if not re.fullmatch(r"\d{8}T\d{12}-(?:agy|claude|codex|omniroute)\.log", name):
+            raise ValueError(f"invalid agent summary name: {name!r}")
+        files[root / "topics/logs" / slug / name] = "text"
     if any(not regular(path, root) for path in files):
         raise ValueError("source project or queue is missing, or uses a symlink")
     before = {path: signature(path) for path in files}
@@ -181,7 +198,22 @@ def _capture(root: Path, slug: str, stage: Path, commit: str) -> None:
         if relative.as_posix() != key:
             metadata["stored_as"][key] = relative.as_posix()
         write_member(stage / relative, data, compress=relative.name != "project.yaml")
-    if files != members(root, slug) or before != {path: signature(path) for path in files}:
+    if activity_window:
+        relative = Path("topics/logs/activity.jsonl")
+        source = root / relative
+        if not regular(source, root):
+            raise ValueError("activity log is missing or uses a symlink")
+        with source.open("rb") as stream:
+            # Preserve the sampled prefix while the live factory continues appending.
+            info = os.fstat(stream.fileno())
+            data = _project_activity(stream.read(info.st_size), slug, *activity_window)
+        key = relative.as_posix()
+        metadata["digests"][key] = hashlib.sha256(data).hexdigest()
+        metadata["mtimes_ns"][key] = info.st_mtime_ns
+        metadata["activity_window"] = [bound.isoformat() for bound in activity_window]
+        write_member(stage / relative, data)
+    if ({path: kind for path, kind in files.items() if path.name not in agent_logs} != members(root, slug)
+            or before != {path: signature(path) for path in files}):
         raise OSError("factory files changed during capture")
     (stage / "replay.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     project = parse((stage / "projects" / slug / "project.yaml").read_bytes())
@@ -205,9 +237,13 @@ def _capture(root: Path, slug: str, stage: Path, commit: str) -> None:
         raise ValueError(f"snapshot is {size:,} bytes (limit {MAX_CASE_BYTES:,})")
 
 
-def capture(root: Path, slug: str, destination: Path, *, commit: str) -> None:
+def capture(root: Path, slug: str, destination: Path, *, commit: str,
+            activity_window: tuple[datetime, datetime] | None = None, agent_logs: tuple[str, ...] = ()) -> None:
     root = root.resolve()
     safe_name(slug, "slug")
+    if activity_window and (any(bound.utcoffset() is None for bound in activity_window)
+                            or activity_window[0] > activity_window[1]):
+        raise ValueError("activity window needs ordered timezone-aware timestamps")
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():
         raise FileExistsError(destination)
@@ -216,7 +252,7 @@ def capture(root: Path, slug: str, destination: Path, *, commit: str) -> None:
             stage = Path(tmp) / "case"
             stage.mkdir()
             try:
-                _capture(root, slug, stage, commit)
+                _capture(root, slug, stage, commit, activity_window, agent_logs)
             except (OSError, yaml.YAMLError, json.JSONDecodeError):
                 if attempt == 2:
                     raise
@@ -231,6 +267,8 @@ def main() -> None:
     parser.add_argument("slug")
     parser.add_argument("--case", required=True)
     parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--activity-window", nargs=2, type=datetime.fromisoformat, metavar=("SINCE", "UNTIL"))
+    parser.add_argument("--agent-log", action="append", default=[], help="Include one named agent summary.")
     args = parser.parse_args()
     try:
         destination = CASES / safe_name(args.case, "case")
@@ -238,7 +276,9 @@ def main() -> None:
         commit = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=args.root, check=True, capture_output=True, text=True,
         ).stdout.strip()
-        capture(args.root, args.slug, destination, commit=commit)
+        activity_window = tuple(args.activity_window) if args.activity_window else None
+        capture(args.root, args.slug, destination, commit=commit, activity_window=activity_window,
+                agent_logs=tuple(args.agent_log))
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError, yaml.YAMLError) as exc:
         parser.error(str(exc))
     print(destination)

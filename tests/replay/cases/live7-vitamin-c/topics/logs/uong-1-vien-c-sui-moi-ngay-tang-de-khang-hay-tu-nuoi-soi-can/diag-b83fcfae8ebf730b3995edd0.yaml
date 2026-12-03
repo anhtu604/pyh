@@ -1,0 +1,51 @@
+action: repair
+cause: 'Phiếu repair-4dc93c627a23cb06, revision 001: lỗi kỹ thuật là vòng lặp produce
+  không tiến triển. Ba asset đã hết lượt duyệt hình và còn needs_asset; vì vậy review_pending
+  trả false. Đồng thời _produce_v2_inner thấy contact sheet, MP4 cũ và báo cáo hình
+  đã tiêu thụ nên trả đường dẫn MP4 như một lượt thành công trước khi đối soát storyboard/recipe
+  và xử lý needs_asset. Runner ghi submitted, giữ production_in_progress rồi lại chọn
+  produce cho cùng đầu vào. Giới hạn 20 bước chỉ cắt vòng lặp, không phải nguyên nhân
+  gốc. Việc thay hình vẫn là công việc nội dung riêng, không thuộc bản vá này.'
+evidence:
+- 'topics/logs/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/leader-repair.yaml:
+  lần 15, revision 001, production_in_progress, lý do vượt số bước.'
+- 'topics/logs/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/incidents.yaml:2882:
+  19 lần produce/dispatch đều submitted với cùng input_hash 1124b9c55ae2a0cdd5fd437914e936c9628cc159f1971b25d6c5c9c3ef1eedbf
+  từ 10:52:46 đến 10:53:07 UTC ngày 2026-12-02; dòng 3703 ghi RuntimeError: vượt số
+  bước.'
+- 'topics/logs/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/incidents.yaml:2945:
+  cùng revision đã ghi lỗi chuyên biệt needs_asset.visual_exhausted. topics/logs/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/fix-ledger.yaml
+  ghi nhận lượt revise_product gần nhất accepted; kết quả đó không đồng nghĩa duyệt
+  hình hoặc thay xong ba recipe.'
+- 'projects/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/revisions/001/reviews/visual/candidates.yaml:43,89,129,175:
+  cả ba asset vẫn needs_asset; review_sha256 trùng SHA-256 của visual-review.yaml.
+  Kiểm tra chỉ đọc: contact sheet hiện hành và MP4 đều tồn tại, review_complete=false,
+  review_pending=false; hash recipe tính từ storyboard và asset manifest hiện tại
+  trùng hash trong index. Duyệt y khoa revision 001 còn hiệu lực.'
+- src/healthvideo/workflows/produce.py:553 trả MP4 sớm; src/healthvideo/workflows/visual_review.py:132
+  không xếp lịch duyệt khi needs_asset, còn nhánh quanh dòng 770 tạo lỗi chuyên biệt.
+  src/healthvideo/workflows/runner.py:173,2866,3371,3621 chọn lại produce, ghi submitted
+  khi không có exception và chỉ dừng khi chạm giới hạn.
+files:
+- src/healthvideo/workflows/produce.py
+tests:
+- tests/workflows/test_produce_illustrations.py
+- tests/workflows/test_visual_review.py
+- tests/workflows/test_run_queue.py
+delegate_role: null
+brief: 'Kỹ sư sửa lỗi: sửa nhánh trả preview sớm trong _produce_v2_inner. Chỉ cho
+  trả preview khi vòng duyệt hình thực sự đang chờ và index còn phù hợp; không để
+  preview cũ che trạng thái needs_asset hoặc đầu vào đã thay đổi. Cho luồng đối soát
+  hiện có xử lý: recipe chưa đổi và đã hết lượt phải trả đúng incident needs_asset.visual_exhausted,
+  không phát sinh lượt tạo ảnh hoặc ghi nhận produce thành công; nếu recipe đã được
+  thay hợp lệ thì để luồng bình thường đối soát và xử lý đầu vào mới mà không cấp
+  lại ngân sách. Thêm ca hồi quy bằng fixture hiện có: state production_in_progress,
+  có MP4/contact sheet và report đã tiêu thụ, index còn needs_asset và recipe chưa
+  đổi; xác nhận lỗi chuyên biệt ngay, runner không ghi submitted hoặc lặp đến vượt
+  số bước. Kiểm tra thêm nhánh preview thực sự chờ duyệt và nhánh recipe thay hợp
+  lệ. Không tăng giới hạn bước, không sửa storyboard, claim, bằng chứng, kịch bản
+  hay dữ liệu dự án, không tạo hoặc sửa báo cáo critic, không mở cổng và không đổi
+  ngân sách duyệt. Hoàn tất khi các test được liệt kê đạt và ca hồi quy chứng minh
+  đúng lý do dừng.'
+requires_doctor: null
+doctor_options: []

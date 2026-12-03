@@ -1,0 +1,87 @@
+claims:
+  - id: M01
+    type: mechanism
+    text_public: Thực quản có các chỗ hẹp sinh lý, trong đó có vùng liên quan cung động mạch chủ.
+    text_technical: Ba vùng hẹp sinh lý gồm cơ thắt trên, vùng cung động mạch chủ hoặc phế quản gốc trái, và cơ thắt dưới; đây là các vị trí có thể mắc dị vật.
+    sources: [europepmc-27461891]
+    certainty: unrated
+    support:
+      - source_id: europepmc-27461891
+        locator: Lodging site
+        quote: eminence of the aortic arch or the left main bronchus
+  - id: M02
+    type: mechanism
+    text_public: Khi nuốt bình thường, thức ăn đi từ miệng qua hầu và thực quản xuống dạ dày.
+    text_technical: Chỉ mô tả tuyến đường vận chuyển có trong abstract StatPearls; không dùng abstract này để mô tả vi thể, sóng nhu động hay định lượng áp lực.
+    sources: [europepmc-31082115]
+    certainty: unrated
+    support:
+      - source_id: europepmc-31082115
+        locator: Abstract
+        quote: movement of substances from the mouth (oral cavity) to the stomach via the pharynx and esophagus
+  - id: M03
+    type: mechanism
+    text_public: Khi dị vật sắc mắc lại, lực tác động tại vùng tiếp xúc nhỏ ở đầu nhọn có thể tạo áp lực lớn lên thành thực quản.
+    text_technical: Bàn luận nghiên cứu hồi cứu dùng P=F/S để giải thích điểm tỳ của dị vật. Đây là mô hình cơ học định tính của tác giả; không đo lực hay diện tích tiếp xúc của nắm cơm, không giả định tải chia đều giữa mọi đầu xương.
+    sources: [europepmc-32144333]
+    certainty: unrated
+    applicability: Giúp hiểu đầu nhọn gây tổn thương; không dùng tỷ lệ biến chứng của mẫu bệnh viện làm nguy cơ cho người ăn cá nói chung.
+    support:
+      - source_id: europepmc-32144333
+        locator: Discussion, paragraph beginning The concept of pressure points
+        quote: the esophageal wall exerts a force that pushes against the EFB
+  - id: M04
+    type: mechanism
+    text_public: Cố nuốt nắm cơm hoặc thức ăn để đẩy xương có thể làm xương cắm sâu hơn và di chuyển vào mô.
+    text_technical: Tổng quan tường thuật mô tả trực tiếp rice ball/dry food và food boluses liên quan deeper penetration/migration. Không có thí nghiệm lực của cơm, nhóm đối chứng hay mức tăng nguy cơ được xác định cho mẹo này.
+    sources: [europepmc-40269939]
+    certainty: unrated
+    applicability: Chỉ cho phép nói có thể, không mô phỏng hướng, tốc độ, độ sâu hoặc lực bằng giá trị tự đặt.
+    support:
+      - source_id: europepmc-40269939
+        locator: Background
+        quote: forcing the ingestion of a rice ball or dry food
+      - source_id: europepmc-40269939
+        locator: Causes of a stuck fishbone, final sentence
+        quote: resulting in deeper penetration and migration of the bone
+  - id: M05
+    type: mechanism
+    text_public: Xương mắc ở vùng sát động mạch chủ có thể xuyên thành thực quản, gây tổn thương mạch như giả phình hoặc rò động mạch chủ–thực quản.
+    text_technical: Đây là biến chứng phụ thuộc vị trí và sự xuyên thành; không phải hậu quả tất yếu khi hóc, cũng không chứng minh riêng cơm đã gây tổn thương mạch.
+    sources: [europepmc-27461891]
+    certainty: unrated
+    support:
+      - source_id: europepmc-27461891
+        locator: Complications, paragraph beginning The major concern
+        quote: a pseudoaneurysm [77] or AEF [78,79] can develop
+  - id: C01
+    type: evidence
+    text_public: Dị vật sắc nhọn nằm trong thực quản cần được xử trí nội soi cấp cứu tại cơ sở y tế.
+    text_technical: ESGE khuyến cáo nội soi điều trị lý tưởng trong 2 giờ, chậm nhất 6 giờ cho vật sắc nhọn thực quản; CT khi nghi thủng hoặc biến chứng cần phẫu thuật. Đây là mốc tổ chức điều trị, không phải thời gian người bệnh được chờ ở nhà.
+    sources: [europepmc-26862844]
+    certainty: unrated
+    population: Người trưởng thành có dị vật đường tiêu hóa trên.
+    doctor_notes: Chỉ đọc Abstract, Recommendations 3 và 7. Hướng dẫn ghi khuyến cáo mạnh, chất lượng bằng chứng thấp; không tự gán GRADE cho toàn bộ câu chuyện cơm.
+    support:
+      - source_id: europepmc-26862844
+        locator: Abstract
+        quote: emergent (preferably within 2 hours, but at the latest within 6 hours)
+  - id: C02
+    type: evidence
+    text_public: Một báo cáo ca năm 2026 ghi nhận nuốt cơm không gỡ được xương; người bệnh có thủng thực quản và sau đó xuất hiện giả phình động mạch chủ.
+    text_technical: Case presentation và diễn biến theo dõi mô tả sự kiện cùng bệnh nhân. Không có đối chứng và không đo lực; không chứng minh cơm là nguyên nhân độc lập gây thủng hoặc giả phình.
+    sources: [europepmc-41809319]
+    certainty: unrated
+    population: Một phụ nữ 54 tuổi.
+    applicability: Minh họa lâm sàng và giới hạn suy luận; không dùng để ước lượng tần suất biến chứng.
+    support:
+      - source_id: europepmc-41809319
+        locator: Case presentation
+        quote: Attempts to dislodge it by swallowing rice were unsuccessful
+  - id: P01
+    type: professional_opinion
+    text_public: Dừng ăn, không tự móc họng, đến cơ sở y tế để được khám và lấy xương khi cần.
+    text_technical: Chỉ dẫn ba bước do bác sĩ giao trong brief research ngày 2026-11-25; đây là ý kiến chuyên môn được cung cấp, không giả làm kết quả thử nghiệm. Phần tránh cố nuốt thức ăn có M04, phần xử trí dị vật sắc thực quản có C01.
+    sources: []
+    certainty: unrated
+    doctor_notes: 'Locator: prompt research, Ghi chú bác sĩ 2026-11-25: Nhấn mạnh 3 bước xử trí đúng: dừng ăn, không móc họng, đi viện gắp xương. Không gán tỷ lệ giảm thủng cho thao tác không móc họng; không dạy tự gắp bằng ngón tay hay dụng cụ.'

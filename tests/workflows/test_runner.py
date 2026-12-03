@@ -2021,7 +2021,7 @@ def test_style_a_storyboard_director_prompt_lists_chapter_opening_poses(tmp_path
 def test_existing_asset_repair_asks_only_for_unreplaced_scenes(tmp_path, edit):
     from healthvideo.agents import AgentResult
     from healthvideo.storage.files import read_yaml, write_yaml_atomic
-    from healthvideo.workflows import doctor_questions, runner
+    from healthvideo.workflows import doctor_questions, repair_service, runner
     from tests.workflows.test_repair_service import _answered_existing_asset_repair
 
     project, rev, _ = _setup_station12_revise_project(tmp_path)
@@ -2069,5 +2069,8 @@ def test_existing_asset_repair_asks_only_for_unreplaced_scenes(tmp_path, edit):
     assert calls == ['revise_product']
     assert 'S03' in followup['question']
     assert ('S02' in followup['question']) == (edit in {'no_edit', 'text_only'})
+    assert repair_service.repair_once(tmp_path, project.name, invoke=invoke) == 'waiting_doctor'
+    assert doctor_questions.open_question(tmp_path, project.name)['id'] == followup['id']
+    assert calls == ['revise_product']
     if edit in {'no_edit', 'text_only'}:
         assert board_path.read_bytes() == before

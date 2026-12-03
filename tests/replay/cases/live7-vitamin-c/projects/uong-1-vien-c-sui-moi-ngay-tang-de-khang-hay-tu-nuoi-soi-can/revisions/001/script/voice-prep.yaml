@@ -1,0 +1,46 @@
+schema_version: '1.0'
+script_hash: c712031b2ebe878590985dcdf44d8dbf130821d130e2948e3ee0e31e1d26c11e
+pronunciations:
+- written: EDTA
+  spoken: ê-đê-tê-a
+  note: Viết tắt chất giữ mẫu xét nghiệm trong N17 ('giữ mẫu bằng EDTA'); đề xuất
+    đọc 'ê-đê-tê-a' (hoặc đọc chữ cái tiếng Anh 'i-đi-ti-ây'), cần bác sĩ/medical_expert
+    xác nhận trước TTS.
+  needs_doctor_review: true
+- written: mức D
+  spoken: mức đê
+  note: Chữ cái đơn trong 'mức khuyến cáo yếu nhất, mức D' (N21); nhất quán với cách
+    đọc 'đê' trong MASLD, cần bác sĩ xác nhận trước TTS.
+  needs_doctor_review: true
+pacing_notes:
+- 'Giọng ghim R5: Anh Tu (voice_id c081d39a-4922-4c88-9615-78bb240337cd, provider
+  vibi_minimax, model speech-2.8-hd, speed 1.18, mục tiêu ~265 âm tiết/phút). Chưa
+  có mẫu âm thanh thực nên toàn bộ mục đọc là phương án cần nghe kiểm trong QA.'
+- 'N07 (axit ascorbic, oxalat, canxi): Nhịp hơi chậm nhẹ quanh cụm tên hóa chất để
+  người nghe bắt kịp thuật ngữ ở tốc độ 1.18.'
+- 'N09 (không phẩy bốn đến một phẩy hai phần trăm): Nghe kiểm nhịp đọc khoảng số thập
+  phân bằng chữ để không bị dính vần hoặc quá nhanh.'
+- 'N14, N19, N29, CL01-O (1000 miligam): Nghe kiểm Vibi đọc đúng ''một nghìn miligam'',
+  không tách chữ số và không nuốt đơn vị liều.'
+- 'N16 (canxi và citrat): Nghe kiểm phát âm rõ ''citrat'' tách biệt với ''oxalat''
+  ở câu trước.'
+- 'N17 (EDTA, canxi oxalat): Chuyển bác sĩ/medical_expert xác nhận cách đọc ''EDTA''
+  (''ê-đê-tê-a'' hay ''i-đi-ti-ây'') trước TTS; nghe kiểm độ rõ cụm ''canxi oxalat''.'
+- 'N21 (Brazil, mức D): Nghe kiểm đọc ''brazil'' (đã duyệt Trạm 09) và ''mức đê''
+  (chờ bác sĩ xác nhận), tránh Vibi đọc chữ D lệch âm.'
+- 'N22 ([whispers]): Đoạn cảnh báo an toàn cho người suy giảm chức năng thận; cần
+  nghe kiểm âm lượng và độ rõ chữ để không quá nhỏ hay mất uy nghiêm cảnh báo.'
+- 'N24 (ngày 27 tháng 11 năm 2026; năm 2026): Dòng dài và dày thông tin cập nhật;
+  nghe kiểm cách đọc ngày/tháng/năm và ngắt hơi cuối mỗi câu để khớp hình.'
+- 'N27 ([sarcastic][chuckles]): Dòng ghép hai tag cảm xúc; nghe kiểm chuyển nhịp tự
+  nhiên ở tốc độ 1.18, tránh gượng hoặc nuốt chữ đầu câu.'
+notes: 'Đã đối chiếu profiles/pronunciation.vi.yaml (sha256: 1b4d7494594a41dc1b88813757a9836f6e4024fe37a18fc6954b7838afb5961a)
+  và profiles/voice.yaml (xác nhận đủ voice_id Anh Tu c081d39a-4922-4c88-9615-78bb240337cd,
+  speed 1.18). Các thuật ngữ đã được bác sĩ duyệt tại Trạm 09 (C, vitamin, miligam,
+  enzyme, oxalat, ascorbic, canxi, citrat, Brazil) cùng axit, like, subscribe đều
+  đã có trong từ điển chuẩn với needs_doctor_review: false nên không lặp lại. Từ ''video''
+  (N31, N34, N35, CL01-O, CL02-O) không thêm mục riêng theo quy ước bác sĩ 2026-11-25
+  (đọc thường đã đúng). Kịch bản hiện hành đã bỏ Q1–Q4 và đổi ''acid'' thành ''axit'',
+  bổ sung thuật ngữ mới ''EDTA'' (N17). Không sửa script/script.yaml hay claim/số
+  liệu. Chưa có audio mẫu nên chưa ghi nhận đã nghe kiểm; ''EDTA'' và ''mức D'' (needs_doctor_review:
+  true) chờ bác sĩ/medical_expert xác nhận trước khi tổng hợp TTS.'

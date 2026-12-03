@@ -1,0 +1,52 @@
+sources:
+- source_id: europepmc-41326046
+  decision: included
+  reason: Hướng dẫn Canada, đọc mục thời điểm và thời lượng để đối chiếu cơ sở gián
+    tiếp của hai mốc.
+- source_id: europepmc-25972501
+  decision: included
+  reason: Tổng quan hệ thống về cấp đủ hoặc cấp gói khởi đầu và hoàn thành liệu trình.
+    Chỉ dùng dữ liệu trong tóm tắt.
+- source_id: europepmc-30726010
+  decision: included
+  reason: StatPearls về mô da, đọc tóm tắt Europe PMC. Chi tiết cấp máu lấy từ sách
+    OpenStax.
+- source_id: europepmc-40331832
+  decision: included
+  reason: Hướng dẫn CDC ngoài nghề nghiệp, đọc các mục chỉ định, thời điểm và xét
+    nghiệm trên bản HTML chính thức đã đính chính.
+- source_id: HIVPEP-WHO2024
+  decision: included
+  reason: Hướng dẫn quốc tế đầu mối bác sĩ, xác minh ISBN và hai mốc.
+- source_id: HIVPEP-APP2025
+  decision: included
+  reason: Phụ lục chính thức của CDC về bao cao su và kim bị bỏ ngoài cộng đồng.
+- source_id: HIVPEP-VN5968
+  decision: included
+  reason: Hướng dẫn Bộ Y tế về sơ cứu, xem xét nguy cơ và theo dõi.
+- source_id: HIVPEP-VN141
+  decision: included
+  reason: Nghị định chính thức về điều kiện kê đơn và sử dụng ARV tại Việt Nam.
+- source_id: HIVPEP-VNBNDTW
+  decision: included
+  reason: Ví dụ thực hành PEP tại bệnh viện chuyên khoa trong nước.
+- source_id: HIVPEP-VNSONLA
+  decision: included
+  reason: Nguồn địa phương xác nhận mô hình cung cấp PEP qua phòng khám ngoại trú
+    HIV/AIDS.
+- source_id: HIVPEP-NEXUS2026
+  decision: included
+  reason: Cập nhật thực hành 07/10/2026 kiểm tra mốc khởi trị và việc không trì hoãn
+    liều đầu.
+- source_id: HIVPEP-HIVGOV
+  decision: included
+  reason: Nguồn chính thức về thời điểm triệu chứng trong nhiễm HIV cấp.
+- source_id: HIVPEP-SKIN
+  decision: included
+  reason: Nguồn giáo khoa đọc được về biểu bì, trung bì và mạch.
+- source_id: HIVPEP-TCELL
+  decision: included
+  reason: Nguồn giáo khoa đọc được về vai trò của tế bào T hỗ trợ.
+- source_id: HIVPEP-NIHLIFE
+  decision: included
+  reason: Nguồn NIH về cơ chế tác động của ARV và chu kỳ HIV.

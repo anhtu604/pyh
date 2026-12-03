@@ -1765,7 +1765,13 @@ def _run_agent_invocation(
     """Run one agent step with incident decision, fingerprint retry gating, failover & quarantine."""
     from contextlib import ExitStack
 
+    from healthvideo.workflows import decision as dispatch_policy
     from healthvideo.workflows import storyboard_parts
+
+    revision = _active_revision_id(project_dir)
+    if loop := dispatch_policy.agent_loop_action(root, entry.slug, revision, step):
+        exit_action = dispatch_policy.prepare_exit(root, entry.slug, loop)
+        return "blocked", None, None, {"error": exit_action.reason, "incident": exit_action.incident}
 
     localized_storyboard_failure = False
     if step == "storyboard_design" and (project_dir / "project.yaml").is_file():
@@ -2003,6 +2009,7 @@ def _run_agent_invocation(
         final_path = parts_root / 'storyboard/storyboard.yaml' if granular else None
         final_before = final_path.read_bytes() if final_path is not None and final_path.is_file() else None
         parts_errors: list[str] = []
+        locked_edits: set[str] = set()
 
         def invoke_agent(*args, **kwargs):
             try:
@@ -2011,6 +2018,7 @@ def _run_agent_invocation(
                 for path, raw in locked_parts.items():
                     path.parent.mkdir(parents=True, exist_ok=True)
                     if not path.is_file() or path.read_bytes() != raw:
+                        locked_edits.add(path.stem)
                         path.write_bytes(raw)
                 # In parts mode Python alone promotes the final, even if an agent follows
                 # an obsolete submit instruction or stops after writing a partial board.
@@ -2562,6 +2570,7 @@ def _run_agent_invocation(
             reason = 'Phân cảnh chưa hoàn tất:\n' + '\n'.join(parts_errors)
             assembly = parts_root / "storyboard/parts-validation.yaml"
             if progress and not (assembly.is_file() and all(status == 'ok' for status in after_parts.values())):
+                incidents.record_attempt(root, entry.slug, pre_incident, "agent_progress")
                 return 'partial', result.log_path, None, {'error': reason, 'checkpoint': cp}
             part_details = storyboard_parts.part_details(parts_root)
             absent = {scene: message for scene, (status, message) in part_details.items()
@@ -2578,7 +2587,9 @@ def _run_agent_invocation(
                 if stored and stored.get("revision") == failure.revision:
                     failure = replace(incidents.incident_from_data(stored), input_hash=fingerprint)
             _record_agent_validation_failure(
-                root, entry.slug, project_dir, step, brief_context, fingerprint, reason, failure=failure)
+                root, entry.slug, project_dir, step, brief_context, fingerprint, reason, failure=failure,
+                log_path=result.log_path, discarded_locked_output=failure.target.scene in locked_edits,
+            )
             _record_outcome(report, entry.slug, "submission_rejected")
             if is_fixer:
                 fx_scenes, fx_issues = _extract_fix_context(root, project_dir, step, extra_text=reason)
@@ -2649,6 +2660,8 @@ def _record_agent_validation_failure(
     reason: str,
     *,
     failure: incidents.Incident | None = None,
+    log_path: Path | None = None,
+    discarded_locked_output: bool = False,
 ) -> incidents.Incident:
     """Record a concrete post-step validation error in the hold ledger once."""
     observed = agent_fingerprint(root, project_dir, step, brief_context)
@@ -2658,6 +2671,8 @@ def _record_agent_validation_failure(
                if failure is not None else
                incidents.Incident(_active_revision_id(project_dir), step, "agent.validation.output",
                                   _step_default_target(step), fingerprint, "deterministic_data", reason))
+    if log_path is not None and str(log_path) not in failure.evidence:
+        failure = replace(failure, evidence=(*failure.evidence, str(log_path)))
     with _topic_lock(slug):
         record_agent_failure(
             root,
@@ -2669,6 +2684,8 @@ def _record_agent_validation_failure(
             observed_fingerprint=observed,
             failure=failure,
         )
+    incidents.record_attempt(root, slug, failure,
+                             "locked_output_discarded" if discarded_locked_output else "validation_rejected")
     return failure
 
 
@@ -3100,6 +3117,7 @@ def _run_parallel_branches(
                 (meta or {}).get("fingerprint"),
                 problem,
                 failure=nonstate_failure,
+                log_path=log_p,
             )
             _record_deferred_fix_outcome(
                 root, entry.slug, project_dir, b_step, meta, accepted=False, rejection=problem,
@@ -3709,6 +3727,14 @@ def _run_topic(
                                     root, entry.slug, project_dir, step, invoke_meta, accepted=False, rejection=reason,
                                 )
                                 break
+                            failure = incidents.Incident(
+                                _active_revision_id(project_dir), step, "agent.no_visual_change",
+                                _step_default_target(step), pre_fingerprint or "", "code_defect", reason,
+                                evidence=(str(result_log_path),) if result_log_path else (),
+                            )
+                            incidents.open_ticket(root, entry.slug, failure, cause=reason)
+                            _mark_blocked(root, entry.slug, reason, report, failure=failure)
+                            break
                         if (invoke_meta or {}).get("storyboard_changed"):
                             product_review.reset_cycle_for_rebuild(
                                 project_dir, reason="validated_product_repair", advance_cycle=False,
@@ -4003,6 +4029,7 @@ def _run_topic(
                             pre_fingerprint,
                             nonstate_problem,
                             failure=nonstate_failure,
+                            log_path=result_log_path,
                         )
                         _record_deferred_fix_outcome(
                             root, entry.slug, project_dir, step, invoke_meta,

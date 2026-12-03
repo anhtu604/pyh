@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S17
+start_frame: 2300
+duration_frames: 177
+narration: Bây giờ quay lại chỗ đầu kim chạm vào chân. Câu bác sĩ cần làm rõ là vật đó chỉ chạm da hay
+  đã xuyên qua hàng rào bên ngoài.
+script_line_id: N17
+claim_id: M03
+chapter_id: CH01
+source_marker: '[4, 8]'
+explainer_layer_id: L3
+evidence_highlight: null
+visual: comparison
+on_screen_text: Chạm bề mặt da khác với xuyên qua hàng rào ngoài
+visual_takeaway: Bác sĩ cần phân biệt đầu kim chỉ chạm bề mặt da với trường hợp đã xuyên qua hàng rào
+  ngoài.
+anatomy:
+  subject: esophagus_wall_penetration
+  state: diseased
+  severity: 0.35
+  motion: Đối chiếu điểm chạm dừng ở lớp ngoài với đường xuyên qua hàng rào mô bảo vệ.
+visual_assets: []
+shots:
+- id: S17_SH01
+  kind: story
+  tier: Hàng rào da → Đường xuyên
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N17
+    phrase: làm rõ là
+  actions:
+  - actor: dau_kim_va_da
+    compartment: be_mat_hang_rao
+    change: quay_lai_diem_cham_chan
+    outcome: dat_cau_hoi_danh_gia_ban_dau
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S17_SH02
+  kind: story
+  tier: Hàng rào da → Đường xuyên
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: duong_xuyen_hang_rao
+    compartment: lop_bao_ve_ngoai
+    change: so_sanh_cham_va_xuyen
+    outcome: tach_nguy_co_cham_voi_xuyen_qua
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 086931eaa254926cadabccb94faad867c387d6a2bf4ea90d33fbfe11ff86f66a
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

@@ -28,6 +28,7 @@ from healthvideo.storage.files import (
 )
 from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows import incidents
+from healthvideo.workflows.citations import SceneCitationError
 from healthvideo.workflows.draft import _project, _validate, validate_estimated_layout
 from healthvideo.workflows.factory_standards import style_a_active
 
@@ -152,6 +153,12 @@ def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
         validate_estimated_layout(project_dir, script, storyboard, assets)
     except incidents.IncidentError as exc:
         return incidents.exception_incident(exc, revision=revision_id, station="storyboard_design")
+    except SceneCitationError as exc:
+        return incidents.Incident(
+            revision_id, "storyboard_design", "agent.validation.storyboard",
+            incidents.Target(file=required[1], scene=exc.scene, field=exc.field),
+            "", "deterministic_data", str(exc),
+        )
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
         return failure(required[1], str(exc) or type(exc).__name__)
     clip_path = revision / "script/clip-plan.yaml"

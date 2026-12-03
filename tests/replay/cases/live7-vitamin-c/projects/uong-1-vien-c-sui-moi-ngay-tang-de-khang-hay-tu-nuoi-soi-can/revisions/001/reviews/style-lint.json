@@ -1,0 +1,16 @@
+{
+  "issues": [
+    {
+      "line_id": "N16",
+      "rule": "triad",
+      "excerpt": "Trong khi đó, canxi và citrat",
+      "severity": "warn"
+    },
+    {
+      "line_id": "N23",
+      "rule": "triad",
+      "excerpt": "còn sỏi thật là bài toán xác suất, rõ nhất ở nam và ở người từng có sỏi",
+      "severity": "warn"
+    }
+  ]
+}

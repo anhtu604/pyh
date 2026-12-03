@@ -1,0 +1,87 @@
+schema_version: '1.0'
+id: S53
+start_frame: 9019
+duration_frames: 272
+narration: Các nghiên cứu động vật cũng xem chuyện rút ngắn đợt thuốc. Trong những
+  mô hình được tổng hợp, đợt ngắn hơn đi cùng mức bảo vệ kém hơn, nhưng không thể
+  đổi kết quả ấy thành phần trăm ở người.
+script_line_id: N53
+claim_id: E08
+chapter_id: CH03
+source_marker: '[2, 12]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Đợt thuốc ngắn hơn kém bảo vệ trên mô hình
+visual_assets:
+- path: assets/illustrations/medicine-28day-pack.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S53_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N53
+    phrase: mô hình
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S53_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S53_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N53
+    phrase: kém hơn,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S53_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S53_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S53_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 977004e24646de5cf151d2fc80e4defa9985afff3cdc9d15f6cbbe99f7e4f37a
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1
