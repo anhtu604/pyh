@@ -1,0 +1,49 @@
+schema_version: '1.0'
+topic_question: Vitamin C liều cao 1000mg/ngày chuyển hóa thành oxalat gây sỏi thận như thế nào?
+organ_system: urinary_renal
+layers:
+  - id: L1
+    layer: anatomy
+    concept: Định vị đường đi của oxalat dư ra khỏi cơ thể.
+    plain_explanation: Hệ tiết niệu gồm thận, niệu quản, bàng quang và niệu đạo; thận lọc khoảng 200 lít dịch mỗi ngày từ máu. Đây là sơ đồ định vị cơ quan, chưa mô tả cấp máu hay cấu trúc nephron. [C14]
+    analogy:
+      text: Một trạm lọc nước thải với đường ống dẫn ra bể chứa.
+      limits: Thận không chỉ lọc thụ động; vừa giữ chất cần thiết vừa bài tiết. Không dùng ẩn dụ để vẽ vị trí kết tinh trong thận vì nguồn đã đọc không nêu.
+    terms_introduced: []
+    visual:
+      kind: anatomy_animation
+      subject: urinary_tract_kidney_overview
+      motion: Dùng hình giải phẫu có phép để định vị thận, niệu quản, bàng quang; đánh dấu thận trước khi chuyển sang sơ đồ chức năng. Không vẽ nephron hay sỏi tại vị trí chưa có nguồn.
+      reuse_of: null
+    claim_ids: [C14]
+  - id: L2
+    layer: physiology
+    concept: Oxalat là chất thải cuối, luôn được tạo nội sinh một ít và thải qua nước tiểu.
+    plain_explanation: Gan tạo oxalat nội sinh từ các chất tiền thân; một phần đến từ sự phân hủy tự nhiên của vitamin C mỗi ngày. Gần như toàn bộ oxalat đi vào nước tiểu qua lọc và bài tiết ở thận. [C02, C03, C04]
+    analogy:
+      text: Rác bếp hằng ngày luôn có một ít, rồi được gom ra thùng rác chung.
+      limits: Rác bếp do người bỏ ra ý thức, còn oxalat sinh ra từ nhiều đường chuyển hóa. Không suy tỷ lệ đóng góp của từng đường từ ẩn dụ; nguồn ước tính còn tranh luận.
+    terms_introduced: [oxalat]
+    visual:
+      kind: process_animation
+      subject: urinary_tract_kidney_overview
+      motion: Giữ vị trí thận từ L1; thể hiện nhánh oxalat tạo ở gan đi theo máu tới thận rồi vào nước tiểu. Chỉ sơ đồ chức năng, không dựng enzyme hay tế bào chưa có nguồn.
+      reuse_of: L1
+    claim_ids: [C02, C03, C04]
+  - id: L3
+    layer: pathophysiology
+    concept: Vitamin C dư tự phân hủy thành chất trung gian rồi tách ra oxalat, làm oxalat nước tiểu tăng; oxalat cộng canxi có thể thành sỏi.
+    plain_explanation: Vitamin C phân hủy không cần enzyme thành chất trung gian, từ đó tách ra oxalat. Bổ sung 1–2 g/ngày làm tăng oxalat nước tiểu vài miligam; oxalat gặp canxi có thể tạo sỏi. Liều rất lớn thì thận lọc thải trước khi chuyển nhiều. Ở người khỏe chưa có bằng chứng thử nghiệm đo sỏi mới xuất hiện. [C01, C05, C06, C08]
+    analogy:
+      text: Một giọt mực nhỏ thêm vào cốc nước đã có sẵn chút màu; đủ nhiều lần thì đục.
+      limits: Cốc nước không mô tả bão hòa, pH hay chất ức chế kết tinh. Không dùng để hứa mức oxalat nào chắc chắn gây sỏi; chuyển đổi chỉ khoảng 0,4–1,2% và nguồn cũ.
+    terms_introduced: [sỏi canxi oxalat]
+    visual:
+      kind: process_animation
+      subject: urinary_tract_kidney_overview
+      motion: Trên cùng sơ đồ, thể hiện phân tử vitamin C tách thành oxalat theo dấu mũi tên, cộng canxi thành phức; nhấn nhánh nhỏ chỉ vài phần trăm. Không vẽ tinh thể trong nephron chưa có nguồn.
+      reuse_of: L2
+    claim_ids: [C01, C05, C06, C08]
+skipped_layers:
+  - layer: pathology
+    reason: Các nguồn đã đọc không cung cấp mô bệnh học hay thành phần sỏi cho từng ca; đoàn hệ Ferraro nêu rõ thiếu dữ liệu thành phần sỏi. Không dựng hình tinh thể hoặc tổn thương mô khi chưa có nguồn, và không cần để trả lời câu hỏi cơ chế chuyển hóa.

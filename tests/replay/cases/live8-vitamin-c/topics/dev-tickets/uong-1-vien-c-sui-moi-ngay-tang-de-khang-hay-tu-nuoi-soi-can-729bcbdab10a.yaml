@@ -1,0 +1,35 @@
+incident_key: 729bcbdab10a6e29ea008c6100458d39a941fdcdf001a3f3e4ad68a1a1102c02
+slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+revision: '001'
+station: produce
+code: needs_asset.visual_exhausted
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: cb6c573cfcb439fa3be5ee98424f877dc9fd0829d0010a6cbed4554c5ce63e64
+klass: code_defect
+cause: 'Bác sĩ yêu cầu dựng asset/component mới: assets/illustrations/effervescent-c-glass.png,
+  assets/illustrations/lab-urine-sample-desk.png, assets/illustrations/fresh-produce-table.png'
+code_version: 527c5ce
+status: fixed
+opened_at: '2026-12-03T09:02:22.561036+00:00'
+fixed_at: '2026-12-03T10:55:32.776879+00:00'
+fixed_by: assets:d3b7c29ad6d07c1549e44735d7e92a8f6f2ef36bf3c4dde9cc8f69f94caebd87,77837500833a4d79a9db64b0540ddb8b33efba0de71efc40d4c392d2138bda67,d6d200a35c3f31915eb82e8a92e0e58cf8f6681c2988fe9fa51b376eb29e4167
+previous_fixes: []
+evidence:
+- reviews/visual/candidates.yaml
+files: []
+release_incident_key: 456b2e424843ec15c33216706e75915fd5372a8b9d4cf631d64dc5739cc5fa2a
+asset_fix_evidence:
+  assets/illustrations/effervescent-c-glass.png:
+    png: d3b7c29ad6d07c1549e44735d7e92a8f6f2ef36bf3c4dde9cc8f69f94caebd87
+    sidecar: 8988c27dd725a82cf1a1f1e5cd698b5deb8b0ccac546740cb732d127f6b40194
+  assets/illustrations/fresh-produce-table.png:
+    png: 77837500833a4d79a9db64b0540ddb8b33efba0de71efc40d4c392d2138bda67
+    sidecar: ccdcdae4f9605dff2ce8474fd9651110839b4c9b0663e27b86d5fe1a5efd64ac
+  assets/illustrations/lab-urine-sample-desk.png:
+    png: d6d200a35c3f31915eb82e8a92e0e58cf8f6681c2988fe9fa51b376eb29e4167
+    sidecar: ee515e4f83e493dedb024b4331a96057130b21def43c19f6a98e8c1c980ef416

@@ -170,8 +170,10 @@ from healthvideo.workflows.visual_review import (
     apply_visual_fallbacks,
     ensure_candidates,
     has_current_contact_sheet,
+    has_unmaterialized_ticket_replacement,
     prepare_contact_sheet,
     restore_locked_illustrations,
+    restore_ticket_replacements,
     review_complete,
     visual_identity,
 )
@@ -437,7 +439,16 @@ def _prepare_illustrations(
     rights = []
     if generate:
         restore_locked_illustrations(root, storyboard, manifest)
+        restore_ticket_replacements(root, storyboard, manifest)
     candidates = ensure_candidates(root, storyboard, manifest, generate=generate_illustration) if generate else {}
+    candidate_governed: set[str] = set()
+    if not generate and (root / CANDIDATES).is_file():
+        existing_index = read_yaml(root / CANDIDATES)
+        if isinstance(existing_index, dict):
+            candidate_governed = {
+                row["path"] for row in existing_index.get("assets", ())
+                if isinstance(row, dict) and isinstance(row.get("path"), str)
+            }
     for asset in manifest.assets:
         if asset.kind is not AssetKind.ILLUSTRATION or asset.path not in references:
             continue
@@ -464,7 +475,7 @@ def _prepare_illustrations(
                     }
                 except (OSError, ValueError):
                     needs_generation = True
-            if candidates:
+            if candidates or (asset.path in candidate_governed and path.is_file()):
                 # Selection is a derived production choice, never a change to the reviewed recipe.
                 needs_generation = False
             # The shared resolver has already checked path/symlink safety and label policy.
@@ -579,6 +590,7 @@ def _produce_v2_inner(
         unprocessed = visual_report.is_file() and pending.get('review_sha256') != sha256_file(visual_report)
         if (pending.get('contact_sheet') and not unprocessed
                 and not any(asset.get('needs_asset') for asset in pending.get('assets', ()))
+                and not has_unmaterialized_ticket_replacement(layout.artifact_root, pending)
                 and (layout.artifact_root / 'renders' / OUTPUT_NAME).is_file()):
             require_preview_renderer(layout.artifact_root / 'renders' / V2_RENDER_MANIFEST_NAME,
                                      renderer.__name__.rsplit('.', 1)[-1])
@@ -633,6 +645,7 @@ def _produce_v2_inner(
     should_generate_flux = not dry_run and project.state is not WorkflowState.AWAITING_VIDEO_REVIEW
     if should_generate_flux:
         restore_locked_illustrations(layout.artifact_root, storyboard, asset_manifest)
+        restore_ticket_replacements(layout.artifact_root, storyboard, asset_manifest)
     referenced_storyboard_assets(layout.artifact_root, storyboard, asset_manifest)
     flux_references = {
         PurePosixPath(ref.path).as_posix()

@@ -64,7 +64,7 @@ def submit(root, *, reject=False):
         'candidate_index_sha256': sha256_file(root / CANDIDATES),
         'inspected_images': [c['path'] for c in candidates] + [index['contact_sheet']['path']],
         'scenes': [{'scene': 'S01', 'decision': 'reject' if reject else 'select',
-                    'selected': None if reject else candidates[1]['path'],
+                    'selected': None if reject else candidates[1 if len(candidates) > 1 else 0]['path'],
                     'reason': 'wrong subject' if reject else 'big toe matches narration',
                     'layout_issues': [], 'new_prompt': 'red swollen big toe, no text' if reject else None}],
     })
@@ -231,8 +231,211 @@ def test_asset_ticket_png_with_unchanged_recipe_goes_to_visual_review(tmp_path):
     )
     replacement = reviewed['assets'][0]['candidates'][0]
     assert replacement['sha256'] == sha256_file(png)
+    assert reviewed['assets'][0]['ticket_replacement_sha256'] == sha256_file(png)
     assert sha256_file(rev / first_candidate['path']) == first_candidate['sha256']
     assert not visual_review.review_complete(rev)
+
+
+def test_ticket_replacement_survives_recipe_change_and_overwritten_official_png(tmp_path):
+    from healthvideo.workflows import gate_review, incidents, visual_review
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    rev = project / 'revisions/001'
+    record = illustration_record()
+    name = record['path']
+    manifest_path = rev / 'assets/asset-manifest.yaml'
+    write_yaml_atomic(manifest_path, {'assets': [record]})
+    manifest = AssetManifest.model_validate({'assets': [record]})
+    board = _board()
+    index = visual_review.ensure_candidates(rev, board, manifest, generate=_generate)
+    index['assets'][0].update(needs_asset=True, exhausted_review_count=3, round=2)
+    write_yaml_atomic(rev / visual_review.CANDIDATES, index)
+
+    manifest_bytes_before = manifest_path.read_bytes()
+    gate_hashes_before = gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    )
+
+    held = incidents.Incident(
+        '001', 'produce', visual_review.EXHAUSTED_CODE,
+        incidents.Target(file='storyboard/storyboard.yaml'), 'fixture', 'code_defect',
+    )
+    ticket = incidents.open_ticket(tmp_path, project.name, held, cause=f'Thay {name}')
+    png = rev / name
+    with Image.open(png) as image:
+        size = image.size
+    Image.new('RGB', size, (30, 50, 70)).save(png)
+    expected_sha = sha256_file(png)
+    incidents.close_ticket(tmp_path, ticket.stem, assets=True)
+
+    # Backup by SHA is persisted at close time.
+    backup = rev / visual_review.TICKET_REPLACEMENTS_DIR / f'{expected_sha}.png'
+    assert backup.is_file() and sha256_file(backup) == expected_sha
+
+    # Even if the official PNG is overwritten before ensure_candidates runs, SHA backup restores it.
+    Image.new('RGB', size, (210, 20, 20)).save(png)
+    assert sha256_file(png) != expected_sha
+    forbid_flux = lambda *a, **kw: pytest.fail('FLUX must not run when ticket replacement is valid')
+
+    first_pass = visual_review.ensure_candidates(rev, board, manifest, generate=forbid_flux)
+    assert first_pass['assets'][0]['ticket_replacement_sha256'] == expected_sha
+    assert [c['sha256'] for c in first_pass['assets'][0]['candidates']] == [expected_sha]
+    assert sha256_file(png) == expected_sha
+
+    # Recipe change + overwritten official PNG: ticket_replacement_sha256 and image survive candidates.yaml rewrite.
+    Image.new('RGB', size, (90, 90, 10)).save(png)
+    changed_manifest = AssetManifest.model_validate({
+        'assets': [{**record, 'prompt': 'Changed recipe prompt', 'seed': 99999}],
+    })
+    second_pass = visual_review.ensure_candidates(rev, board, changed_manifest, generate=forbid_flux)
+    assert second_pass['recipes_sha256'] != first_pass['recipes_sha256']
+    assert second_pass['assets'][0]['ticket_replacement_sha256'] == expected_sha
+    assert [c['sha256'] for c in second_pass['assets'][0]['candidates']] == [expected_sha]
+    assert sha256_file(png) == expected_sha
+    assert read_yaml(rev / visual_review.CANDIDATES)['assets'][0]['ticket_replacement_sha256'] == expected_sha
+
+    # On-disk manifest and medical gate hashes never changed.
+    assert manifest_path.read_bytes() == manifest_bytes_before
+    assert gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    ) == gate_hashes_before
+
+    # Once art_director selects the candidate, review completes and the pending mark is retired.
+    submit(rev)
+    accepted = visual_review.ensure_candidates(rev, board, changed_manifest, generate=forbid_flux)
+    assert visual_review.review_complete(rev)
+    assert 'ticket_replacement_sha256' not in accepted['assets'][0]
+    assert sha256_file(png) == expected_sha
+
+
+def test_ticket_replacement_explicit_rejection_retires_mark_without_flux_regeneration(tmp_path):
+    from healthvideo.workflows import incidents, visual_review
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    rev = project / 'revisions/001'
+    record = illustration_record()
+    name = record['path']
+    write_yaml_atomic(rev / 'assets/asset-manifest.yaml', {'assets': [record]})
+    manifest = AssetManifest.model_validate({'assets': [record]})
+    board = _board()
+    board = board.model_copy(update={'title': 'Vitamin C', 'scenes': (
+        board.scenes[0].model_copy(update={'narration': 'Một viên C sủi.'}),
+    )})
+    index = visual_review.ensure_candidates(rev, board, manifest, generate=_generate)
+    index['assets'][0].update(needs_asset=True, exhausted_review_count=3, round=2)
+    write_yaml_atomic(rev / visual_review.CANDIDATES, index)
+    held = incidents.Incident(
+        '001', 'produce', visual_review.EXHAUSTED_CODE,
+        incidents.Target(file='storyboard/storyboard.yaml'), 'fixture', 'code_defect',
+    )
+    ticket = incidents.open_ticket(tmp_path, project.name, held, cause=f'Thay {name}')
+    png = rev / name
+    with Image.open(png) as image:
+        size = image.size
+    Image.new('RGB', size, (40, 60, 80)).save(png)
+    incidents.close_ticket(tmp_path, ticket.stem, assets=True)
+
+    forbid_flux = lambda *a, **kw: pytest.fail('FLUX must not regenerate after ticket replacement rejection')
+    visual_review.ensure_candidates(rev, board, manifest, generate=forbid_flux)
+    submit(rev, reject=True)
+    with pytest.raises(incidents.IncidentError) as caught:
+        visual_review.ensure_candidates(rev, board, manifest, generate=forbid_flux)
+    assert caught.value.incident.code == visual_review.EXHAUSTED_CODE
+    after = read_yaml(rev / visual_review.CANDIDATES)['assets'][0]
+    assert after.get('needs_asset') is True
+    assert 'ticket_replacement_sha256' not in after
+
+
+def test_requeue_assets_cli_recovers_lost_mark_from_flux_retry_cache(tmp_path):
+    import shutil
+
+    from typer.testing import CliRunner
+
+    from healthvideo.cli import app
+    from healthvideo.workflows import (
+        gate_review,
+        incidents,
+        review_budget,
+        visual_review,
+    )
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    rev = project / 'revisions/001'
+    write_yaml_atomic(rev / 'workflow/standards.yaml', {'quality_standard': {'profile': 'r5_v1'}})
+    record = illustration_record()
+    name = record['path']
+    manifest_path = rev / 'assets/asset-manifest.yaml'
+    write_yaml_atomic(manifest_path, {'assets': [record]})
+    manifest = AssetManifest.model_validate({'assets': [record]})
+    board = _board()
+    index = visual_review.ensure_candidates(rev, board, manifest, generate=_generate)
+    index['assets'][0].update(needs_asset=True, exhausted_review_count=3, round=2)
+    write_yaml_atomic(rev / visual_review.CANDIDATES, index)
+
+    held = incidents.Incident(
+        '001', 'produce', visual_review.EXHAUSTED_CODE,
+        incidents.Target(file='storyboard/storyboard.yaml'), 'fixture', 'code_defect',
+    )
+    ticket = incidents.open_ticket(tmp_path, project.name, held, cause=f'Thay {name}')
+    png = rev / name
+    with Image.open(png) as image:
+        size = image.size
+    retry_cached = tmp_path / 'cache/flux-retry/park/candidate-3.png'
+    retry_cached.parent.mkdir(parents=True, exist_ok=True)
+    Image.new('RGB', size, (18, 48, 74)).save(retry_cached)
+    shutil.copyfile(retry_cached, png)
+    expected_sha = sha256_file(retry_cached)
+    incidents.close_ticket(tmp_path, ticket.stem, assets=True)
+
+    manifest_bytes_before = manifest_path.read_bytes()
+    gate_hashes_before = gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    )
+
+    # Simulate pre-fix corruption: backup missing, official PNG overwritten by FLUX, candidates.yaml lost mark,
+    # unconsumed stale visual-review.yaml present, and visual review budget exhausted.
+    shutil.rmtree(rev / visual_review.TICKET_REPLACEMENTS_DIR, ignore_errors=True)
+    Image.new('RGB', size, (220, 100, 10)).save(png)
+    corrupted = read_yaml(rev / visual_review.CANDIDATES)
+    corrupted['assets'][0].pop('ticket_replacement_sha256', None)
+    corrupted['assets'][0].pop('needs_asset', None)
+    corrupted['assets'][0]['round'] = 1
+    write_yaml_atomic(rev / visual_review.CANDIDATES, corrupted)
+    write_yaml_atomic(rev / visual_review.REPORT, {'candidate_index_sha256': 'stale', 'scenes': []})
+    for idx in range(5):
+        eid = f'exhaust-{idx}'
+        review_budget.consume_review_budget(rev, 'visual', eid)
+        write_yaml_atomic(rev / 'reviews/review-budget.yaml', {
+            'version': 1,
+            'stages': {'visual': [
+                {'event_id': f'e{i}', 'report_sha256': f'{i:064x}', 'input_sha256': f'{i:064x}',
+                 'recorded_result': {'passed': False, 'issues': [{'issue_id': f'id-{i}'}]},
+                 'evidence': {'passed': False, 'issues': [{'issue_id': f'id-{i}'}]}}
+                for i in range(5)
+            ]},
+        })
+        break
+    assert review_budget.review_budget_status(rev, 'visual')['exhausted'] is True
+
+    cli = CliRunner()
+    res = cli.invoke(app, ['ticket', 'requeue-assets', ticket.stem, '--root', str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    assert not (rev / visual_review.REPORT).exists()
+    assert review_budget.review_budget_status(rev, 'visual')['exhausted'] is False
+
+    recovered = visual_review.ensure_candidates(
+        rev, board, manifest, generate=lambda *a, **kw: pytest.fail('Must use requeued PNG'),
+    )
+    assert recovered['assets'][0]['ticket_replacement_sha256'] == expected_sha
+    assert [c['sha256'] for c in recovered['assets'][0]['candidates']] == [expected_sha]
+    assert sha256_file(png) == expected_sha
+    assert manifest_path.read_bytes() == manifest_bytes_before
+    assert gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    ) == gate_hashes_before
 
 
 def test_visual_review_binds_inspected_candidate_bytes_and_selection(tmp_path):

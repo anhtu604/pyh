@@ -67,6 +67,7 @@ MAX_TICKS = 6
 LIVE4_ASSET_CASE = 'vitamin-c-existing-asset-live4'
 LIVE5_CONFERENCE_CASE = 'gaolut-conference-blank'
 LIVE7_CASES = ('live7-fishbone', 'live7-vitamin-c', 'live7-hiv')
+LIVE8_CASE = 'live8-vitamin-c'
 LIVE3_TICKETS = {
     "xuong-ca-produce-loop-ticket": "6f647c6fb6da",
     "hiv-credit-card-ticket": "604b61dd80c4",
@@ -446,7 +447,7 @@ def _exit(root, slug, project, layout, calls, previous, now) -> str | None:
 
 def _params():
     for case in sorted(CASES.iterdir()):
-        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE, *LIVE7_CASES} or not (case / "replay.json").is_file():
+        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE, *LIVE7_CASES, LIVE8_CASE} or not (case / "replay.json").is_file():
             continue
         yield pytest.param(case, id=case.name)
 
@@ -856,6 +857,130 @@ def test_live7_dispatch(name, tmp_path, monkeypatch):
         assert not (root / 'topics/logs' / entry.slug / 'leader-guidance.yaml').exists()
         assert decision.next_action(root, entry.slug, now=now, model_now=now).step != 'revise_product'
     assert not safety_errors
+
+
+def test_live8_vitamin_c_ticket_replacement_replay(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+
+    from healthvideo.cli import app
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.workflows import gate_review, visual_review
+
+    root = (tmp_path / 'factory').resolve()
+    metadata, stubs = _restore(CASES / LIVE8_CASE, root)
+    captured_at, version = _capture_context(CASES / LIVE8_CASE, metadata)
+    _hermetic_environment(monkeypatch, root, metadata)
+    _pin_runtime(monkeypatch, captured_at, version, release=False)
+    safety_errors = _offline(monkeypatch, root, stubs)
+    _relocate_fingerprints(monkeypatch, root, metadata)
+
+    orig_copy_atomic = visual_review._copy_file_atomic
+    orig_valid_png = visual_review._valid_illustration_png
+
+    def copy_with_stubs(source: Path, destination: Path) -> None:
+        src_win = _windows_path(source)
+        stub = stubs.get(_clean_path(src_win.resolve()))
+        orig_copy_atomic(src_win, _windows_path(destination))
+        dst_win = _windows_path(destination)
+        if stub is not None and src_win.stat().st_size == 0 and src_win.stat().st_mtime_ns == stub[1]:
+            stubs[_clean_path(dst_win.resolve())] = (stub[0], dst_win.stat().st_mtime_ns)
+
+    def valid_with_stubs(path: Path, width: int, height: int) -> bool:
+        win_path = _windows_path(path)
+        if not win_path.is_file():
+            return False
+        stub = stubs.get(_clean_path(win_path.resolve()))
+        if stub is not None and win_path.stat().st_size == 0 and win_path.stat().st_mtime_ns == stub[1]:
+            return True
+        return orig_valid_png(win_path, width, height)
+
+    monkeypatch.setattr(visual_review, '_copy_file_atomic', copy_with_stubs)
+    monkeypatch.setattr(visual_review, '_valid_illustration_png', valid_with_stubs)
+
+    exec_root = Path('\\\\?\\' + str(root)) if os.name == 'nt' else root
+    entry, = load_queue(exec_root)
+    slug = entry.slug
+    project = exec_root / 'projects' / slug
+    rev = runner.resolve_project_layout(project).artifact_root
+    ticket_id = f'{slug}-729bcbdab10a'
+    ticket = incidents.read_ticket(exec_root, ticket_id)
+    expected_shas = {
+        path: row['png'] for path, row in ticket['asset_fix_evidence'].items()
+    }
+    assert len(expected_shas) == 3
+
+    manifest_path = rev / 'assets/asset-manifest.yaml'
+    manifest_bytes_before = manifest_path.read_bytes()
+    medical_hashes_before = gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    )
+    production._ensure_v2_medical_approval_current(rev)
+
+    # Observed live failure: official PNGs were overwritten by FLUX and candidates.yaml lost ticket_replacement_sha256.
+    before_candidates = files.read_yaml(rev / visual_review.CANDIDATES)
+    assert all('ticket_replacement_sha256' not in a for a in before_candidates['assets'])
+    assert all(visual_review.sha256_file(rev / path) != sha for path, sha in expected_shas.items())
+
+    # Remove old archived candidate folders for round-0 replacements to force lookup from cache/flux-retry/.
+    for slot in ('asset-03', 'asset-04', 'asset-05'):
+        shutil.rmtree(_windows_path(rev / 'reviews/visual' / slot), ignore_errors=True)
+
+    # Requeue assets via CLI using ticket evidence + cache/flux-retry/.
+    cli = CliRunner()
+    res = cli.invoke(app, ['ticket', 'requeue-assets', ticket_id, '--root', str(exec_root)])
+    assert res.exit_code == 0, res.output
+
+    board = Storyboard.model_validate(
+        files.read_yaml(rev / 'storyboard/storyboard.yaml'),
+        context={'allow_legacy_render_parity': True},
+    )
+    manifest = load_asset_manifest(manifest_path)
+
+    def forbid_flux(*_args, **_kwargs):
+        pytest.fail('FLUX must not run when ticket replacement is valid')
+
+    data = visual_review.ensure_candidates(rev, board, manifest, generate=forbid_flux)
+    for asset in data['assets']:
+        want = expected_shas[asset['path']]
+        assert asset.get('ticket_replacement_sha256') == want
+        assert [c['sha256'] for c in asset['candidates']] == [want]
+        assert visual_review.sha256_file(rev / asset['path']) == want
+
+    monkeypatch.setattr(production, 'generate_illustration', forbid_flux)
+    monkeypatch.setattr(
+        production, 'validate_illustration_png',
+        lambda p, w, h: None if valid_with_stubs(p, w, h) else pytest.fail(f'invalid png {p}'),
+    )
+    rights = production._prepare_illustrations(rev, board, manifest, generate=True)
+    assert {r.path: r.sha256 for r in rights} == expected_shas
+    rights_dry = production._prepare_illustrations(rev, board, manifest, generate=False)
+    assert {r.path: r.sha256 for r in rights_dry} == expected_shas
+
+    # Overwrite official PNGs again AND trigger a recipe/scene change: replacement mark and SHA backup must survive.
+    for path in expected_shas:
+        overwritten = _windows_path(rev / path)
+        overwritten.write_bytes(b'overwritten-by-stale-step')
+    first_scene = board.scenes[0].model_copy(update={'narration': board.scenes[0].narration + ' (chỉnh nhịp)'})
+    changed_board = board.model_copy(update={'scenes': (first_scene, *board.scenes[1:])})
+
+    data_after_change = visual_review.ensure_candidates(rev, changed_board, manifest, generate=forbid_flux)
+    for asset in data_after_change['assets']:
+        want = expected_shas[asset['path']]
+        assert asset.get('ticket_replacement_sha256') == want
+        assert [c['sha256'] for c in asset['candidates']] == [want]
+        assert visual_review.sha256_file(rev / asset['path']) == want
+
+    # Medical gate hashes and asset-manifest.yaml remain 100% untouched (except our synthetic changed_board in memory).
+    assert manifest_path.read_bytes() == manifest_bytes_before
+    assert gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    ) == medical_hashes_before
+    production._ensure_v2_medical_approval_current(rev)
+
+    action = decision.prepare_action(exec_root, slug, now=captured_at, model_now=captured_at)
+    assert (action.kind, action.step) == ('run', 'produce'), action
+    assert not safety_errors, safety_errors
 
 
 def test_legacy_capture_context(tmp_path):

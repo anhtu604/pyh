@@ -1,0 +1,127 @@
+schema_version: '1.0'
+title: 'Uống 1 viên C sủi mỗi ngày: Tăng đề kháng hay tự ''nuôi'' sỏi canxi trong
+  thận?'
+quality_profile: r5_v1
+r5_contract:
+  questions:
+  - id: Q1
+    text: Nó biến thành chất tạo sỏi như thế nào
+    hook_line_id: N01
+    answer_line_ids:
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    - N31
+  - id: Q2
+    text: lượng chuyển ra nhiều hay ít, và con số ấy có chắc không?
+    hook_line_id: N01
+    answer_line_ids:
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N32
+  - id: Q3
+    text: Khi chất tạo sỏi ấy tăng lên thì chuyện gì xảy ra với nguy cơ sỏi thận,
+      và dữ liệu theo dõi trên người cho thấy gì?
+    hook_line_id: N02
+    answer_line_ids:
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N33
+  - id: Q4
+    text: bạn nên làm gì khi đặt lên bàn cân với lợi ích thật của viên C?
+    hook_line_id: N02
+    answer_line_ids:
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N30
+    - N34
+  blocks:
+  - id: B1
+    line_ids:
+    - N01
+    - N02
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    question_ids:
+    - Q1
+    takeaway_line_id: N08
+    professional_update: false
+  - id: B2
+    line_ids:
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    question_ids:
+    - Q2
+    takeaway_line_id: N14
+    professional_update: false
+  - id: B3
+    line_ids:
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    question_ids:
+    - Q3
+    takeaway_line_id: N23
+    professional_update: true
+  - id: B4
+    line_ids:
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N30
+    question_ids:
+    - Q4
+    takeaway_line_id: N29
+    professional_update: false
+  - id: B5
+    line_ids:
+    - N31
+    - N32
+    - N33
+    - N34
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    - Q4
+    takeaway_line_id: N34
+    professional_update: false
+visual_style: scale_zoom
+visual_budget_profile: explain_first_v1
+visual_budget_override: null
+format_profile: youtube_long

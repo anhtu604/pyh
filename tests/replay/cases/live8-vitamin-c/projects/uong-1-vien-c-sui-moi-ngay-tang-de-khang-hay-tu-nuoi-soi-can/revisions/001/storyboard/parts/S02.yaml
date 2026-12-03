@@ -1,0 +1,97 @@
+schema_version: '1.0'
+id: S02
+start_frame: 317
+duration_frames: 235
+narration: Khi chất tạo sỏi ấy tăng lên thì chuyện gì xảy ra với nguy cơ sỏi thận,
+  và dữ liệu theo dõi trên người cho thấy gì? Cuối cùng, bạn nên làm gì khi đặt lên
+  bàn cân với lợi ích thật của viên C? Để trả lời, mình bắt đầu từ ngay trong cơ thể
+  bạn.
+script_line_id: N02
+claim_id: null
+chapter_id: CH01
+source_marker: null
+evidence_highlight: null
+script_sha256: bcec83818109be548fa4ec22455d0937587c1405dac1e8853b5a85d32389a0b0
+status: ok
+visual: whiteboard
+on_screen_text: 'Bốn câu hỏi: cơ chế, tỷ lệ, sỏi thật và hành động'
+mascot_pose: thinking
+visual_assets:
+- path: assets/illustrations/effervescent-c-glass.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+shots:
+- id: S02_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id003
+  - Q3
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N02
+    phrase: cho thấy
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S02_1
+    change: hien_the_chot_1
+    outcome: lam_ro_cau_chot_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: question
+    text: Sỏi thận ra sao và nên làm gì?
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+- id: S02_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id005 []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N02
+    phrase: lợi ích
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S02_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id005
+  question_ids: *id003
+  start: *id004
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

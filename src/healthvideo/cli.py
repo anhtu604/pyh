@@ -627,6 +627,19 @@ def ticket_close(ticket_id: str, *, commit: Annotated[str | None, typer.Option("
     typer.echo(f"Đã đóng phiếu {ticket_id} ({'assets' if assets else commit}).")
 
 
+@ticket_app.command("requeue-assets")
+def ticket_requeue_assets(ticket_id: str, *, root: Root = Path(".")) -> None:
+    """Nạp lại hình thay thế theo SHA từ bằng chứng của phiếu dựng hình đã đóng."""
+    from healthvideo.workflows.incidents import requeue_ticket_assets
+
+    try:
+        requeued = requeue_ticket_assets(root, ticket_id)
+    except (OSError, ValueError) as error:
+        _echo_error(error)
+        raise typer.Exit(1) from error
+    typer.echo(f"Đã nạp lại hình thay thế cho phiếu {ticket_id}: {', '.join(requeued)}.")
+
+
 def _nonempty_prompt(label: str) -> str:
     while True:
         value = typer.prompt(label).strip()

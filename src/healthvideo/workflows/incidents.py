@@ -887,6 +887,11 @@ def _asset_ticket_fix(root: Path, ticket: dict, paths: list[str]) -> str:
             verified[name] = {key: evidence[key] for key in sorted(changed)}
     if missing:
         raise ValueError("Chưa có bằng chứng thay hình sau khi mở phiếu: " + ", ".join(missing))
+    for name, sha in replacements.items():
+        if isinstance(sha, str):
+            visual_review.store_ticket_replacement_png(
+                revision, visual_review._safe_path(revision, name), sha,
+            )
     visual_review.queue_ticket_replacements(revision, replacements)
     ticket["asset_fix_evidence"] = verified
     return "assets:" + ",".join(current[name]["png"] for name in paths)
@@ -1017,4 +1022,173 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, asset
         if assets:
             from healthvideo.workflows import repair_service
 
+            _ensure_visual_review_turn(
+                _ticket_asset_root(root, ticket),
+                source=f"ticket {ticket_id}",
+                issue_key=ticket["incident_key"],
+                prefix=f"ticket-assets:{ticket_id}:{ticket['fixed_at']}",
+            )
             repair_service.retire_existing_asset_guidance(root, ticket)
+
+
+def _ensure_visual_review_turn(revision: Path, *, source: str, issue_key: str, prefix: str) -> None:
+    from healthvideo.workflows import review_budget
+
+    if not review_budget.enabled(revision):
+        return
+    idx = 0
+    while review_budget.review_budget_status(revision, "visual")["exhausted"]:
+        idx += 1
+        review_budget.grant_extra_round(
+            revision, "visual", source=source, issue_key=issue_key, grant_id=f"{prefix}:{idx}",
+        )
+        if idx >= 16:
+            break
+
+
+def _scan_png_cache_by_sha(cache_dir: Path, wanted: set[str]) -> dict[str, Path]:
+    found: dict[str, Path] = {}
+    if not wanted or not cache_dir.is_dir() or cache_dir.is_symlink():
+        return found
+    resolved_base = cache_dir.resolve()
+    for dirpath, dirnames, filenames in os.walk(cache_dir):
+        base = Path(dirpath)
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if not (base / d).is_symlink() and (base / d).resolve().is_relative_to(resolved_base)
+        )
+        for fname in sorted(filenames):
+            candidate = base / fname
+            if (candidate.suffix.lower() != ".png" or candidate.is_symlink()
+                    or not candidate.is_file() or not candidate.resolve().is_relative_to(resolved_base)):
+                continue
+            digest = sha256_file(candidate)
+            if digest in wanted and digest not in found:
+                found[digest] = candidate
+                if len(found) == len(wanted):
+                    return found
+    return found
+
+
+def requeue_ticket_assets(root: Path, ticket_id: str) -> list[str]:
+    """Requeue replacement PNGs for an already-closed asset ticket using recorded SHA evidence."""
+    from healthvideo.workflows import (
+        doctor_questions,
+        gate_review,
+        holds,
+        production_retry,
+        repair_service,
+        visual_review,
+    )
+
+    directory = _ticket_directory(root)
+    with _lock(directory / ".tickets-lock"):
+        ticket = read_ticket(root, ticket_id)
+        slug = str(ticket.get("slug") or "")
+        _logs(root, slug)
+        paths = ticket_asset_paths(ticket)
+        fixed_by = str(ticket.get("fixed_by") or "")
+        if ticket["status"] != "fixed" or not paths or not fixed_by.startswith("assets:"):
+            raise ValueError("Chỉ nạp lại hình cho phiếu dựng hình đã đóng bằng --assets.")
+        fixed_list = [s.strip() for s in fixed_by.removeprefix("assets:").split(",") if s.strip()]
+        evidence_map = ticket.get("asset_fix_evidence") or {}
+        expected_shas: dict[str, str] = {}
+        for idx, name in enumerate(paths):
+            ev = evidence_map.get(name) if isinstance(evidence_map, dict) else None
+            sha = (
+                (ev.get("png") if isinstance(ev, dict) else None)
+                or (fixed_list[idx] if len(fixed_list) == len(paths) else None)
+            )
+            if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+                raise ValueError(f"Phiếu thiếu SHA-256 hợp lệ cho hình thay thế: {name}")
+            expected_shas[name] = sha
+
+        revision = _ticket_asset_root(root, ticket)
+        med_paths = {p.resolve() for p in gate_review.medical_reviewed_paths(revision).values()}
+        for name in paths:
+            if visual_review._safe_path(revision, name).resolve() in med_paths:
+                raise ValueError(f"Không ghi đè file thuộc cổng y khoa: {name}")
+
+        sources: dict[str, Path] = {}
+        internal_by_sha: dict[str, Path] | None = None
+        for name, sha in expected_shas.items():
+            official = visual_review._win_io_path(visual_review._safe_path(revision, name))
+            if official.is_file() and not official.is_symlink() and sha256_file(official) == sha:
+                sources[name] = official
+                continue
+            backup = visual_review._win_io_path(visual_review._ticket_replacement_backup_path(revision, sha))
+            if backup.is_file() and not backup.is_symlink() and sha256_file(backup) == sha:
+                sources[name] = backup
+                continue
+            if internal_by_sha is None:
+                internal_by_sha = {
+                    sha256_file(visual_review._win_io_path(p)): visual_review._win_io_path(p)
+                    for p in visual_review._internal_png_candidates(revision)
+                }
+            if sha in internal_by_sha:
+                sources[name] = internal_by_sha[sha]
+
+        remaining_shas = {sha for name, sha in expected_shas.items() if name not in sources}
+        if remaining_shas:
+            retry_hits = _scan_png_cache_by_sha(root / "cache/flux-retry", remaining_shas)
+            for name, sha in expected_shas.items():
+                if name not in sources and sha in retry_hits:
+                    sources[name] = retry_hits[sha]
+        remaining_shas = {sha for name, sha in expected_shas.items() if name not in sources}
+        if remaining_shas:
+            flux_hits = _scan_png_cache_by_sha(root / "cache/flux", remaining_shas)
+            for name, sha in expected_shas.items():
+                if name not in sources and sha in flux_hits:
+                    sources[name] = flux_hits[sha]
+
+        missing = [f"{name} ({sha[:12]})" for name, sha in expected_shas.items() if name not in sources]
+        if missing:
+            raise ValueError("Không tìm thấy file PNG khớp SHA của phiếu: " + ", ".join(missing))
+
+        for name, sha in expected_shas.items():
+            src = sources[name]
+            visual_review.store_ticket_replacement_png(revision, src, sha)
+            official = visual_review._safe_path(revision, name)
+            if not official.is_file() or sha256_file(official) != sha:
+                visual_review._copy_file_atomic(src, official)
+        visual_review.queue_ticket_replacements(revision, expected_shas, force=True)
+
+        requeue_at = _now().isoformat()
+        _ensure_visual_review_turn(
+            revision,
+            source=f"ticket-requeue {ticket_id}",
+            issue_key=ticket["incident_key"],
+            prefix=f"ticket-requeue:{ticket_id}:{requeue_at}",
+        )
+        release_keys = {ticket.get("release_incident_key") or ticket["incident_key"]}
+        held = production_retry.production_incident(root, slug)
+        if held and held.revision == ticket["revision"] and held.station == "produce":
+            release_keys.add(held.key())
+        source = f"{ticket_id}:requeue:{requeue_at}"
+        with _journal(root, slug) as entries:
+            for key in release_keys:
+                entry = entries.setdefault(key, {
+                    "key": key, "incident": None, "attempts": [], "releases": [], "decision": None,
+                })
+                entry["releases"].append({
+                    "at": requeue_at, "why": "ticket_fixed", "source": source, "commit": fixed_by,
+                })
+
+        repair_service.retire_existing_asset_guidance(root, ticket)
+        production_retry.clear_agent_retry(root, slug, "visual_review")
+        question = doctor_questions.open_question(root, slug)
+        if (question and str(question.get("revision") or ticket["revision"]) == ticket["revision"]
+                and question.get("station") in {"produce", "visual_review"}):
+            doctor_questions.supersede(
+                root, slug, expected_id=question["id"],
+                reason=f"Đã nạp lại hình thay thế từ phiếu {ticket_id}.",
+            )
+        block = holds.block(root, slug)
+        if block:
+            stored = block.get("incident")
+            if isinstance(stored, dict):
+                failure = incident_from_data(stored)
+                if failure.revision == ticket["revision"] and failure.station in {"produce", "visual_review"}:
+                    holds.clear_block(root, slug)
+                    (_logs(root, slug) / "blocked.txt").unlink(missing_ok=True)
+        return paths

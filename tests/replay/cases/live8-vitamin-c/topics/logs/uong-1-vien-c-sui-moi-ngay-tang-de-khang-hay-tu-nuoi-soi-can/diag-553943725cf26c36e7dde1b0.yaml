@@ -1,0 +1,72 @@
+action: hold
+cause: 'Revision 001 dừng sớm theo D4 ở product_review. Bộ đếm ghi đã dùng 3/5 lượt
+  và critic vòng 3 ghi dừng vì các vấn đề còn mở qua các lượt liên tiếp. Bản được
+  chấm còn lỗi ở bố cục mở đầu, nhịp và cách trình bày hình, nhãn giải phẫu và khâu
+  xác minh hình–tiếng. Cả năm lỗi còn mở đều được critic đánh dấu fixable: false,
+  không kèm bản vá. Hash MP4 hiện tại khác hash của bản chấm vòng 3, nên cần kiểm
+  lại từng lỗi trên bản gắn với manifest của phiếu trước khi sửa.'
+evidence:
+- 'blocked.txt và incidents.yaml ghi mã legacy:duyệt sản phẩm lỗi: review budget exhausted:
+  product, rev 001 · product_review, 3/5 lượt, stop_and_present_to_doctor. reviews/product-review-log.yaml
+  vòng 3 ghi chưa đạt và dừng sớm D4.'
+- SHA-256 của renders/render-manifest.json khớp phiếu (453e9fed29a0eae11fd01b436d0987fb7a17dec08b77ffe67782c14cc1476849).
+  renders/video.mp4 có SHA-256 f0552c463413b306672d1b4924853dc3a4ba2fe0f904727abaadf88bd3418bd2,
+  trong khi vòng 3 ghi render_sha256 49e2fe7d4afedb8a3a2c10d8dc201c9c96c3514162d52851a8e287fd664cf603.
+- PR1-01 · S01@00:00. Vòng 3 thấy thẻ câu hỏi ở khung 00:00,5 nhưng phần mở 0–3 giây
+  thiếu hình cụ thể hoặc mascot.
+- PR1-03 · S10@01:44. Các khung mẫu S10–S30 lặp hình thận tĩnh khi lời đọc chuyển
+  ý, thiếu chuyển động nhấn theo lời.
+- PR1-04 · S10@01:44. Cùng dải S10–S30 có ảnh thận bị cắt mép, thiếu nhãn tiếng Việt
+  và sơ đồ dựng dần. Mascot chiếm khoảng 30% khung và xuất hiện ngoài câu chốt.
+- PR1-05 · S05@00:52. Nhãn và đường dẫn chụm vào vùng mạch ở S05/S06. Cảnh S06 khoảng
+  01:00–01:09 còn đặt nhãn “Ống thận” trên hình gan.
+- PR1-06 · S01@00:00. Vòng 3 ghi motion lỗi S36 và frame_qa cảnh báo đứng hình tại
+  S05–S07. Critic đã đọc số đo âm lượng và cảnh báo ASR nhưng chưa nghe đối chiếu
+  phát âm, âm lượng và nhạc trực tiếp trên MP4.
+files:
+- storyboard/storyboard.yaml
+- renders/render-manifest.json
+- renders/video.mp4
+- renders/scene-timing.json
+- reviews/video-qa.json
+- reviews/pronunciation-qa.json
+tests:
+- Đối chiếu SHA-256 manifest, MP4 và index khung trước khi kiểm. Xem liên tục phần
+  mở S01–S02, S05–S07 và các chuyển ý S10–S30. Kiểm chữ câu hỏi, nhãn đúng cơ quan,
+  mép hình, vị trí mascot và chuyển động theo lời.
+- Đối soát S36 theo timing và đầu vào QA của đúng bản dựng. Kiểm lại các đoạn bị cảnh
+  báo đứng hình và nghe trực tiếp các đoạn ASR lệch, gồm oxalat, ascorbic, citrat
+  và EDTA. Đối chiếu âm lượng, nhạc nền và phụ đề với MP4.
+delegate_role: null
+brief: Đề xuất giao storyboard_director đối chiếu bản dựng hiện hành rồi sửa thiết
+  kế hình trong storyboard/storyboard.yaml ở S01–S02 (dòng 129–506), S05–S07 (691–1038)
+  và S10–S30 (1221–4837). Giữ nguyên lời đọc, claim và dữ liệu y khoa. Bàn giao danh
+  sách shot đã chỉnh và các vị trí cần editor kiểm trên MP4. Với PR1-06, editor đối
+  chiếu S36 với timing, kiểm chuyển động và nghe trực tiếp các đoạn ASR đánh dấu.
+  Nếu lỗi nằm ở component dùng chung hoặc cần sửa tệp đã khóa, trình điều phối viên
+  phạm vi và bằng chứng để xử lý qua quy trình hiện hành. Điều kiện bàn giao là có
+  kết quả theo từng mã PR1 trên cùng bản dựng, kèm các mục còn mở. Giữ sổ lượt và
+  kết quả critic.
+requires_doctor: null
+doctor_options:
+- label: Sửa storyboard theo cảnh · đề xuất
+  detail: Xử lý cùng lượt phần mở, đoạn lặp ảnh thận và nhãn sai cơ quan. Phù hợp
+    nếu đối chiếu MP4 hiện hành xác nhận các lỗi xuất phát từ bố cục shot.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Kiểm và chỉnh S01–S02 để câu hỏi có hình ly C sủi ngay trong 0–3 giây
+    (PR1-01). Ở S10–S30, thay các đoạn lặp hình thận bằng nhãn tiếng Việt và sơ đồ
+    hiện theo từng ý, giữ khung cơ quan trọn và dùng mascot ở điểm nhấn (PR1-03/04).
+    Ở S05–S06 dời nhãn khỏi vùng mạch và bỏ “Ống thận” trên hình gan. Chỉ đặt nhãn
+    đó ở S07 nếu hình thận thể hiện đúng cấu trúc (PR1-05). Bàn giao editor kiểm các
+    shot và PR1-06 trên bản xuất.
+- label: Khoanh lỗi trên MP4 hiện hành
+  detail: Ưu tiên xác định lỗi nào còn tái hiện trên bản hiện hành và xác minh hình–tiếng
+    trước khi quyết định có cần sửa storyboard.
+  action: delegate
+  delegate_role: editor
+  direction: Đối chiếu manifest, MP4 và timing. Xem hook S01–S02, nhãn S05–S07 và
+    các chuyển ý S10–S30, đối chiếu từng cảnh với shot đã khai báo để xác định lỗi
+    thuộc khâu dựng hay storyboard. Với PR1-06, khoanh nguyên nhân QA motion báo S36,
+    xác minh các đoạn đứng hình S05–S07 và nghe các điểm ASR lệch, âm lượng, nhạc.
+    Bàn giao timecode và kết quả theo từng mã, chuyển các lỗi phải đổi shot cho storyboard_director.

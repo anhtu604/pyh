@@ -1,0 +1,2 @@
+agent omniroute thất bại ở bước visual_review
+log_path: E:\Protect Your Health\topics\logs\uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\20261203T160718617367-omniroute.log

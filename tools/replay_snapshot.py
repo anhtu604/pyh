@@ -103,10 +103,28 @@ def members(root: Path, slug: str) -> dict[Path, str]:
             files[path] = "text"
     config = [*(root / "profiles").glob("*.yaml"), *(root / p for p in CONFIG),
               *(root / "library/medanim").glob("*/assets.yaml")]
-    tickets = (root / "topics/dev-tickets").glob(f"{slug}-*.yaml")
+    tickets = sorted((root / "topics/dev-tickets").glob(f"{slug}-*.yaml"))
     for path in (*config, *tickets):
         if regular(path, root):
             files[path] = "text"
+    wanted_shas: set[str] = set()
+    for path in tickets:
+        if not regular(path, root):
+            continue
+        ticket = parse(path.read_bytes()) or {}
+        fixed_by = str(ticket.get("fixed_by") or "")
+        if fixed_by.startswith("assets:"):
+            wanted_shas.update(s for s in fixed_by.removeprefix("assets:").split(",")
+                               if re.fullmatch(r"[0-9a-f]{64}", s))
+        for row in (ticket.get("asset_fix_evidence") or {}).values():
+            if isinstance(row, dict) and re.fullmatch(r"[0-9a-f]{64}", str(row.get("png") or "")):
+                wanted_shas.add(str(row["png"]))
+    if wanted_shas and (root / "cache/flux-retry").is_dir():
+        for path in walk(root / "cache/flux-retry", root, skip_dirs=()):
+            if path.suffix.lower() == ".png":
+                with path.open("rb") as stream:
+                    if hashlib.file_digest(stream, "sha256").hexdigest() in wanted_shas:
+                        files[path] = "stub"
     return files
 
 

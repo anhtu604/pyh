@@ -1,0 +1,37 @@
+sources:
+- source_id: europepmc-27002809
+  decision: included
+  reason: Chọn nguồn nền cơ chế; đã đối chiếu định danh và đọc abstract, chưa đọc
+    toàn văn.
+- source_id: europepmc-26463139
+  decision: included
+  reason: Chọn đoàn hệ đầu mối bác sĩ; đã đọc abstract, cần giữ phân biệt giới và
+    nguồn vitamin C.
+- source_id: europepmc-12631089
+  decision: included
+  reason: Chọn nghiên cứu chuyển hóa liều uống 1 g/ngày; abstract mô tả trước–sau,
+    không xác nhận là RCT.
+- source_id: europepmc-42535313
+  decision: included
+  reason: Chọn SR/MA cập nhật năm 2026 về thông số nước tiểu; chưa đọc toàn văn, chưa
+    thẩm định đầy đủ nguy cơ sai lệch.
+- source_id: europepmc-42060186
+  decision: included
+  reason: Chọn SR cập nhật năm 2026 về nguồn oxalat nội sinh; chưa đọc toàn văn để
+    xác minh chi tiết cơ chế.
+- source_id: europepmc-33379176
+  decision: included
+  reason: Chọn tổng quan nền sinh lý oxalat; abstract không đủ cho mọi chi tiết vận
+    chuyển tế bào.
+- source_id: europepmc-40080792
+  decision: included
+  reason: Chọn guideline năm 2025; mới đọc abstract giới thiệu, chưa được dùng để
+    xác nhận khuyến nghị vitamin C cụ thể.
+- source_id: europepmc-23440782
+  decision: included
+  reason: Chọn Cochrane về cảm lạnh để giới hạn phạm vi lời hứa; đã đọc abstract,
+    không suy thành mọi kết cục miễn dịch.
+- source_id: europepmc-30855923
+  decision: included
+  reason: Chọn StatPearls qua Europe PMC làm nguồn nền thận; chỉ đọc abstract, chưa
+    xác minh phần sâu.

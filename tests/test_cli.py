@@ -752,7 +752,7 @@ def test_public_command_surface():
         ("telegram",): {"status", "start", "stop", "run"},
         ("review",): {"open", "approve", "reject", "reopen", "set-pin"},
         ("evidence",): {"elsevier-search", "elsevier-abstract"},
-        ("ticket",): {"list", "close"},
+        ("ticket",): {"list", "close", "requeue-assets"},
     }
     for path, names in expected.items():
         command = root

@@ -1,0 +1,80 @@
+action: hold
+cause: 'Revision 001 dừng tại product_review với mã legacy:duyệt sản phẩm lỗi: review
+  budget exhausted: product. Đã dùng 3/5 lượt. Critic vòng 3 ghi dừng sớm D4 vì lỗi
+  mở qua hai lượt liên tiếp. Năm mục còn mở thuộc kết quả critic của MP4 trước đó.
+  Bản dựng hiện hành đã có QA chuyển động đạt và storyboard đã được chỉnh, nhưng chưa
+  có kết quả critic cho chính MP4 này để xác nhận các lỗi hình, nhịp và phần nghe
+  đã được xử lý.'
+evidence:
+- product · rev 001 · product_review · blocked.txt và reviews/review-budget.yaml ghi
+  3/5 lượt. reviews/product-review-log.yaml vòng 3 ghi passed=false, dừng sớm D4 và
+  giữ năm mã dưới đây ở trạng thái still_open.
+- PR1-01 · S01@00:00 · Critic thấy chữ ở khung 00:00,5 nhưng thiếu hình cụ thể hoặc
+  mascot trong 0–3 giây. Kiểm cả thẻ câu hỏi kế tiếp ở S02@00:16.
+- PR1-03 · S10@01:44 · Critic ghi phần S10–S30 lặp mặt cắt thận tĩnh, thiếu nhãn và
+  thay đổi hình theo từng ý lời đọc.
+- PR1-04 · S10@01:44 · Cùng đoạn S10–S30 thiếu sơ đồ dựng dần hoặc kính lúp, ảnh thận
+  bị cắt mép và mascot khoảng 30% trên bản đã chấm. video-qa.json hiện hành ghi 2403
+  điểm cơ bản (24,03%). Còn phải xem mascot xuất hiện ở đâu.
+- PR1-05 · S05@00:52 · Nhãn và đường gióng khó đọc ở vùng mạch gan. S06@01:00–01:09
+  từng gắn nhãn “Ống thận” lên ảnh gan. Kiểm ảnh và nhãn đúng cơ quan trên các khung
+  S05–S07 của MP4 hiện hành.
+- PR1-06 · S01@00:00 · Critic ghi motion lỗi S36 và chưa nghe các đoạn có cảnh báo
+  ASR. video-qa.json hiện hành ghi motion đạt, 0 vi phạm, và pronunciation đạt, 0
+  lỗi chặn. QA tự động chưa thay thế việc nghe “oxalat”, “ascorbic”, “EDTA” và đối
+  chiếu âm lượng, nhạc nền, phụ đề.
+- Log 20261130T135042011287-agy.log ghi đã bổ sung hình cho S01, tách hình gan/thận
+  và sửa 10 cảnh trong storyboard. SHA-256 manifest hiện hành là da87f570912645f1d64d74ab1923ec4424f54a58012c15f464afb67127fd6ff3.
+  SHA-256 MP4 hiện hành là ea3be0181ddd1ccaecb7c95c3beb42af76879447e289e59070c784a1e76e7d5e,
+  khác render_sha256 49e2fe7d4afedb8a3a2c10d8dc201c9c96c3514162d52851a8e287fd664cf603
+  ở vòng 3.
+files:
+- revisions/001/storyboard/storyboard.yaml
+- revisions/001/renders/video.mp4
+- revisions/001/renders/render-manifest.json
+- revisions/001/reviews/video-qa.json
+- revisions/001/reviews/pronunciation-qa.json
+- revisions/001/reviews/product-review-log.yaml
+tests:
+- Đối chiếu hash manifest, MP4 và đầu vào QA. Xem liên tục 0–3 giây, S02, S05–S07
+  và S10–S30 trên bản được nghiệm thu.
+- Kiểm phạm vi thay đổi storyboard, bố cục nhãn và tài sản minh họa. Đối chiếu vị
+  trí mascot với các câu chốt.
+- Đối chiếu motion và loudness của bản dài và clip dọc. Nghe trực tiếp oxalat, ascorbic,
+  EDTA và so khớp lời, phụ đề, nhạc nền.
+delegate_role: null
+brief: Storyboard director dùng MP4 hiện hành làm mốc, đối chiếu từng mã PR1 với cảnh
+  và khung hình thực. Trong revisions/001/storyboard/storyboard.yaml, chỉ chỉnh phần
+  trình bày còn lỗi ở S01–S02, S05–S07 và S10–S30 theo phương án bác sĩ chọn. Giữ
+  lời đọc, claim, nguồn và các trường y khoa đã duyệt. Bàn giao danh sách cảnh đã
+  kiểm, cảnh đã sửa và bằng chứng trước/sau để điều phối viên đối chiếu QA và nghe
+  MP4 theo PR1-06. Nếu lỗi thẻ câu hỏi, bố cục nhãn hoặc QA tái hiện ngoài phạm vi
+  storyboard, bàn giao khung hình và điều kiện tái hiện để lập brief kỹ thuật riêng.
+  Chỉ đề nghị chấm sản phẩm khi có bằng chứng trên bản dựng đúng hash và chỉ đạo hợp
+  lệ cho lượt chấm tiếp theo.
+requires_doctor: null
+doctor_options:
+- label: Giữ bản mới, chỉnh đúng cảnh còn lỗi
+  detail: Ưu tiên tận dụng các sửa đổi đã dựng. Xem bản MP4 hiện hành để xác định
+    cảnh nào còn lỗi, rồi chỉ giao sửa các cảnh có bằng chứng.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Đối chiếu S01–S02 để câu hỏi và hình viên C sủi rõ từ lúc mở đầu. Xem
+    S05–S07 để tách hình gan và ống thận, dời nhãn và đường gióng khỏi mạch máu, giữ
+    thẻ nguồn trong khung. Ở S10–S30, giữ những shot mới đã khớp lời, thay các đoạn
+    còn lặp ảnh thận bằng nhãn hoặc sơ đồ hiện theo từng ý và thu mascot về điểm nhấn
+    cần thiết. Trả mốc hình cho PR1-01, PR1-03, PR1-04 và PR1-05, kèm mốc âm thanh
+    PR1-06 để điều phối viên nghe trên MP4 đúng hash và đối chiếu QA chuyển động,
+    âm lượng.
+- label: Dùng sơ đồ đơn giản cho các đoạn minh họa dài
+  detail: Thay các chuỗi ảnh thận lặp bằng sơ đồ gọn theo ý lời đọc. Phương án này
+    thay nhiều shot hơn và ưu tiên nhãn dễ đọc cùng bố cục ổn định.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Ở S01–S02, dùng cốc C sủi và thẻ câu hỏi rõ chữ ngay ở khung mở. Ở S05–S07,
+    mỗi shot dùng một hình cơ quan đúng với lời đọc và một nhãn chính, đặt thẻ nguồn
+    trong vùng an toàn. Ở S10–S30, dùng tài sản đã duyệt để dựng sơ đồ theo từng ý,
+    chuyển sang hình xét nghiệm hoặc rau quả khi lời chuyển chủ đề, chỉ giữ mascot
+    ở câu chốt trong đoạn này. Giữ nguyên lời, claim và nguồn. Bàn giao các khung
+    đại diện cho PR1-01, PR1-03, PR1-04, PR1-05 và mốc nghe PR1-06 để điều phối viên
+    đối chiếu MP4, kiểm chuyển động, âm lượng và phụ đề.

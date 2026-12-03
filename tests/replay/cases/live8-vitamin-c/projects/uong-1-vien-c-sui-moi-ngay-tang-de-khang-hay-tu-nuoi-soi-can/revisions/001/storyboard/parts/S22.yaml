@@ -1,0 +1,85 @@
+schema_version: '1.0'
+id: S22
+start_frame: 5014
+duration_frames: 220
+narration: Người suy giảm chức năng thận cần thận trọng nhất. Đã có báo cáo ca tổn
+  thương thận do oxalat sau khi dùng vitamin C liều lớn, uống hoặc truyền tĩnh mạch.
+script_line_id: N22
+claim_id: C16
+chapter_id: CH03
+source_marker: '[1]'
+evidence_highlight: null
+script_sha256: 7584acfefb1fde73698666ace55ba04242e63c7471915a1c3865af76a2e25635
+status: ok
+visual: whiteboard
+on_screen_text: Suy giảm chức năng thận cần thận trọng nhất
+visual_assets:
+- path: assets/illustrations/lab-urine-sample-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S22_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N22
+    phrase: có báo
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: phrase
+    line_id: N22
+    phrase: khi dùng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

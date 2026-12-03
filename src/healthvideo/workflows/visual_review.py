@@ -31,11 +31,13 @@ from healthvideo.workflows import incidents, review_budget
 
 CANDIDATES = 'reviews/visual/candidates.yaml'
 REPORT = 'reviews/visual-review.yaml'
+TICKET_REPLACEMENTS_DIR = 'reviews/visual/ticket-replacements'
 MAX_REGENERATIONS = 2
 EXHAUSTED_CODE = 'needs_asset.visual_exhausted'
 CONTACT_SHEET_TIMEOUT = 15 * 60  # Decode the full video and sample every scene/beat.
 _FFMPEG_SELECT_BATCH_SIZE = 50
 _WINDOWS_RETRY_ERRORS = frozenset({5, 32})
+_HEX_SHA256 = re.compile(r'[0-9a-f]{64}')
 STYLE_ERROR_CODES: dict[str, str] = {
     'style_palette': 'Sai bảng màu PYH (off_white/navy/teal/yellow/night, >3 màu nổi hoặc đỏ báo động)',
     'style_typography': 'Sai font Be Vietnam Pro, cỡ chữ nhỏ dưới ngưỡng hoặc tương phản < 4.5:1',
@@ -446,11 +448,13 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
             if selected not in {c['path'] for c in asset['candidates']}:
                 raise ValueError('Visual review must select an existing candidate')
             asset['selected'] = selected
+            asset.pop('ticket_replacement_sha256', None)
         elif kinds == {'reject'}:
             prompts = {row.get('new_prompt') for row in rows}
             if len(prompts) != 1 or not str(next(iter(prompts)) or '').strip():
                 raise ValueError('Rejected illustrations require one concrete new_prompt')
-            if asset['round'] < MAX_REGENERATIONS:
+            had_ticket_replacement = bool(asset.pop('ticket_replacement_sha256', None))
+            if not had_ticket_replacement and asset['round'] < MAX_REGENERATIONS:
                 asset.update(round=asset['round'] + 1, prompt=prompts.pop(), candidates=[], selected=None)
             else:
                 subject = None if asset.get('product_visual_request') else _fallback_subject(board, asset['scenes'])
@@ -483,11 +487,21 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
     data['review_count'] = data.get('review_count', 0) + 1
 
 
+def _win_io_path(path: Path) -> Path:
+    if os.name == 'nt':
+        raw = str(path.absolute() if not path.is_absolute() else path)
+        if not raw.startswith('\\\\?\\') and len(raw) >= 240:
+            return Path('\\\\?\\' + raw)
+    return path
+
+
 def _replace_atomic_with_retry(source: Path, destination: Path) -> None:
     """Replace destination atomically with short backoff for transient Windows file locks."""
+    src_io = _win_io_path(source)
+    dst_io = _win_io_path(destination)
     for attempt in range(6):
         try:
-            os.replace(source, destination)
+            os.replace(src_io, dst_io)
             return
         except PermissionError as error:
             if os.name != 'nt' or getattr(error, 'winerror', None) not in _WINDOWS_RETRY_ERRORS or attempt == 5:
@@ -497,14 +511,20 @@ def _replace_atomic_with_retry(source: Path, destination: Path) -> None:
 
 def _copy_file_atomic(source: Path, destination: Path) -> None:
     """Copy a file to destination atomically via a sibling temporary file."""
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=f'.{destination.name}.', dir=destination.parent) as temp_dir:
-        staged = Path(temp_dir) / destination.name
-        with source.open('rb') as src, staged.open('wb') as dst:
+    src_io = _win_io_path(source)
+    dst_io = _win_io_path(destination)
+    dst_io.parent.mkdir(parents=True, exist_ok=True)
+    staged = dst_io.parent / f'.{dst_io.name}.{os.urandom(4).hex()}.tmp'
+    try:
+        with src_io.open('rb') as src, staged.open('wb') as dst:
             shutil.copyfileobj(src, dst)
             dst.flush()
             os.fsync(dst.fileno())
-        _replace_atomic_with_retry(staged, destination)
+        _replace_atomic_with_retry(staged, dst_io)
+        staged = None
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
 
 
 def _valid_illustration_png(path: Path, width: int, height: int) -> bool:
@@ -544,6 +564,115 @@ def _find_locked_illustration_match(
         if sha256_file(candidate) == locked_sha256 and _valid_illustration_png(candidate, width, height):
             return candidate
     return None
+
+
+def _ticket_replacement_backup_path(root: Path, sha256_hex: str) -> Path:
+    if not isinstance(sha256_hex, str) or not _HEX_SHA256.fullmatch(sha256_hex):
+        raise ValueError('Ticket replacement SHA-256 must be 64 lowercase hex characters')
+    return _safe_path(root, f'{TICKET_REPLACEMENTS_DIR}/{sha256_hex}.png')
+
+
+def store_ticket_replacement_png(root: Path, source: Path, expected_sha256: str) -> Path:
+    """Persist a SHA-addressed copy of a ticket replacement PNG inside reviews/visual."""
+    backup = _ticket_replacement_backup_path(root, expected_sha256)
+    src_io = _win_io_path(source)
+    backup_io = _win_io_path(backup)
+    if not src_io.is_file() or sha256_file(src_io) != expected_sha256:
+        raise ValueError(f'Ticket replacement PNG does not match expected SHA-256: {expected_sha256}')
+    if not backup_io.is_file() or sha256_file(backup_io) != expected_sha256:
+        _copy_file_atomic(src_io, backup_io)
+    return backup
+
+
+def _resolve_ticket_replacement_source(
+    root: Path,
+    asset_path: str,
+    replacement_sha: str,
+    width: int,
+    height: int,
+) -> Path | None:
+    if not isinstance(replacement_sha, str) or not _HEX_SHA256.fullmatch(replacement_sha):
+        return None
+    official = _win_io_path(_safe_path(root, asset_path))
+    if _valid_illustration_png(official, width, height) and sha256_file(official) == replacement_sha:
+        store_ticket_replacement_png(root, official, replacement_sha)
+        return official
+    backup = _win_io_path(_ticket_replacement_backup_path(root, replacement_sha))
+    if _valid_illustration_png(backup, width, height) and sha256_file(backup) == replacement_sha:
+        return backup
+    for candidate in _internal_png_candidates(root):
+        cand_io = _win_io_path(candidate)
+        if sha256_file(cand_io) == replacement_sha and _valid_illustration_png(cand_io, width, height):
+            store_ticket_replacement_png(root, cand_io, replacement_sha)
+            return cand_io
+    return None
+
+
+def has_unmaterialized_ticket_replacement(root: Path, data: dict | None = None) -> bool:
+    """Return True when any asset carries a ticket replacement not yet materialized on disk."""
+    if data is None:
+        index_path = root / CANDIDATES
+        if not index_path.is_file():
+            return False
+        data = read_yaml(index_path)
+    if not isinstance(data, dict):
+        return False
+    for asset in data.get('assets', ()):
+        if not isinstance(asset, dict) or 'ticket_replacement_sha256' not in asset:
+            continue
+        sha = asset['ticket_replacement_sha256']
+        if sha is None:
+            if asset.get('needs_asset') or not asset.get('candidates'):
+                return True
+            continue
+        if not isinstance(sha, str) or not _HEX_SHA256.fullmatch(sha):
+            return True
+        if asset.get('needs_asset'):
+            return True
+        cands = asset.get('candidates') or []
+        if len(cands) != 1 or not isinstance(cands[0], dict) or cands[0].get('sha256') != sha:
+            return True
+        try:
+            cand_path = _safe_path(root, cands[0].get('path', ''))
+            dest_path = _safe_path(root, asset.get('path', ''))
+        except ValueError:
+            return True
+        if (not cand_path.is_file() or sha256_file(cand_path) != sha
+                or not dest_path.is_file() or sha256_file(dest_path) != sha):
+            return True
+    return False
+
+
+def restore_ticket_replacements(
+    root: Path,
+    board: Storyboard,
+    manifest: AssetManifest,
+) -> None:
+    """Restore any overwritten official PNG covered by an active ticket_replacement_sha256."""
+    index_path = root / CANDIDATES
+    if not index_path.is_file():
+        return
+    spec = FORMAT_SPECS[board.format_profile]
+    referenced = {PurePosixPath(ref.path).as_posix() for scene in board.scenes for ref in scene.visual_assets}
+    unlocked = {
+        a.path for a in manifest.assets
+        if a.kind is AssetKind.ILLUSTRATION and a.path in referenced and a.sha256 is None
+    }
+    data = read_yaml(index_path)
+    for asset in data.get('assets', ()) if isinstance(data, dict) else ():
+        if not isinstance(asset, dict):
+            continue
+        path = asset.get('path')
+        sha = asset.get('ticket_replacement_sha256')
+        if path not in unlocked or not isinstance(sha, str) or not _HEX_SHA256.fullmatch(sha):
+            continue
+        destination = _safe_path(root, path)
+        if _valid_illustration_png(destination, spec.width, spec.height) and sha256_file(destination) == sha:
+            store_ticket_replacement_png(root, destination, sha)
+            continue
+        source = _resolve_ticket_replacement_source(root, path, sha, spec.width, spec.height)
+        if source is not None:
+            _copy_file_atomic(source, destination)
 
 
 def restore_locked_illustrations(
@@ -655,16 +784,22 @@ def _reusable_unlocked_asset(
     for prev in prior_assets:
         if prev.get('path') != record.path:
             continue
+        rep_sha = prev.get('ticket_replacement_sha256')
+        has_active_rep = isinstance(rep_sha, str) and bool(_HEX_SHA256.fullmatch(rep_sha))
         prev_recipe_prompt = prev.get('recipe_prompt', prev.get('prompt'))
-        if (
-            prev_recipe_prompt != record.prompt
-            or prev.get('seed') != record.seed
-            or prev.get('width', width) != width
-            or prev.get('height', height) != height
-        ):
+        if prev.get('width', width) != width or prev.get('height', height) != height:
+            continue
+        if not has_active_rep and (prev_recipe_prompt != record.prompt or prev.get('seed') != record.seed):
             continue
         prev_candidates = prev.get('candidates') or []
         if not prev_candidates:
+            continue
+        if has_active_rep and (
+            prev.get('needs_asset')
+            or len(prev_candidates) != 1
+            or not isinstance(prev_candidates[0], dict)
+            or prev_candidates[0].get('sha256') != rep_sha
+        ):
             continue
         valid = True
         for cand in prev_candidates:
@@ -678,6 +813,11 @@ def _reusable_unlocked_asset(
                 valid = False
                 break
             if not _valid_illustration_png(cand_path, width, height) or sha256_file(cand_path) != cand.get('sha256'):
+                if has_active_rep:
+                    src = _resolve_ticket_replacement_source(root, record.path, rep_sha, width, height)
+                    if src is not None:
+                        _copy_file_atomic(src, cand_path)
+                        continue
                 valid = False
                 break
         if not valid:
@@ -694,16 +834,18 @@ def _reusable_unlocked_asset(
             'seed': record.seed,
             'width': width,
             'height': height,
-            'round': prev.get('round', 0),
+            'round': prev.get('round', MAX_REGENERATIONS if has_active_rep else 0),
             'scenes': scene_ids,
             'scene_signature': scene_sig,
             'candidates': [dict(c) for c in prev_candidates],
             'selected': selected,
             'fallback': fallback,
         }
+        if has_active_rep and selected is None and fallback is None:
+            entry['ticket_replacement_sha256'] = rep_sha
         if same_scenes and prev.get('fallback_reason'):
             entry['fallback_reason'] = prev['fallback_reason']
-        if same_scenes and prev.get('needs_asset'):
+        if same_scenes and prev.get('needs_asset') and not has_active_rep:
             entry['needs_asset'] = True
             entry['exhausted_review_count'] = prev.get('exhausted_review_count', 0)
         return entry
@@ -748,17 +890,50 @@ def _next_review_count(root: Path, prior: dict) -> int:
     return max(prior_count, highest_archived)
 
 
-def queue_ticket_replacements(root: Path, replacements: dict[str, str | None]) -> None:
-    """Invalidate only the exhausted candidates covered by the fixed ticket."""
+def queue_ticket_replacements(
+    root: Path,
+    replacements: dict[str, str | None],
+    *,
+    force: bool = False,
+) -> None:
+    """Queue replacement PNGs for ticket-covered assets and preserve SHA-addressed backups."""
+    for asset_path, sha in replacements.items():
+        if isinstance(sha, str) and _HEX_SHA256.fullmatch(sha):
+            official = _safe_path(root, asset_path)
+            if official.is_file() and sha256_file(official) == sha:
+                store_ticket_replacement_png(root, official, sha)
     index = _safe_path(root, CANDIDATES)
     if not index.is_file():
         return
     prior = read_yaml(index)
     updated = False
+    invalidate_sheet = False
     for asset in prior['assets']:
-        if asset.get('needs_asset') and asset['path'] in replacements:
-            asset['ticket_replacement_sha256'] = replacements[asset['path']]
-            updated = True
+        if asset.get('locked') or asset['path'] not in replacements:
+            continue
+        if not force and not asset.get('needs_asset'):
+            continue
+        sha = replacements[asset['path']]
+        asset['ticket_replacement_sha256'] = sha
+        if force:
+            cands = asset.get('candidates') or []
+            if (sha is None or asset.get('needs_asset') or asset.get('selected') or asset.get('fallback')
+                    or [c.get('sha256') for c in cands if isinstance(c, dict)] != [sha]):
+                asset['candidates'] = []
+                asset['selected'] = None
+                asset['fallback'] = None
+                asset['round'] = max(int(asset.get('round', 0)), MAX_REGENERATIONS)
+                for key in ('needs_asset', 'exhausted_review_count', 'fallback_reason', 'product_visual_request'):
+                    asset.pop(key, None)
+                invalidate_sheet = True
+        updated = True
+    if invalidate_sheet:
+        for key in ('contact_sheet', 'contact_sheets', 'review_sha256', 'stale_review_count'):
+            prior.pop(key, None)
+        if (root / REPORT).is_file():
+            old = root / REPORT
+            (root / 'reviews/visual').mkdir(parents=True, exist_ok=True)
+            _replace_atomic_with_retry(old, root / 'reviews/visual' / f'stale-review-{sha256_file(old)}.yaml')
     if updated:
         write_yaml_atomic(index, prior)
 
@@ -781,9 +956,13 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     locked_hashes = {a.sha256 for a in assets if a.sha256 is not None}
     recipes = _illustrated_recipes_hash(board, assets, spec.width, spec.height)
     prior_assets = list(prior.get('assets', [])) if isinstance(prior, dict) else []
+    prior_by_path = {a['path']: a for a in prior_assets if isinstance(a, dict) and 'path' in a}
     ticket_replacements = {a['path']: a['ticket_replacement_sha256'] for a in prior_assets
-                           if 'ticket_replacement_sha256' in a}
-    recipes_changed = prior.get('recipes_sha256') != recipes or bool(ticket_replacements)
+                           if isinstance(a, dict) and 'ticket_replacement_sha256' in a}
+    unmaterialized_replacements = (
+        has_unmaterialized_ticket_replacement(root, prior) if ticket_replacements else False
+    )
+    recipes_changed = prior.get('recipes_sha256') != recipes or unmaterialized_replacements
     if recipes_changed:
         if (root / REPORT).is_file():
             old = root / REPORT
@@ -823,7 +1002,7 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
                     'locked': True,
                 })
                 continue
-            reused = None if a.path in ticket_replacements else _reusable_unlocked_asset(
+            reused = _reusable_unlocked_asset(
                 root,
                 record=a,
                 scene_ids=scene_ids,
@@ -835,20 +1014,26 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
             if reused is not None:
                 new_assets.append(reused)
             else:
-                new_assets.append({
+                rep_sha = ticket_replacements.get(a.path)
+                has_rep_sha = isinstance(rep_sha, str) and bool(_HEX_SHA256.fullmatch(rep_sha))
+                prev_round = int(prior_by_path.get(a.path, {}).get('round', 0))
+                entry = {
                     'path': a.path,
                     'prompt': a.prompt,
                     'recipe_prompt': a.prompt,
                     'seed': a.seed,
                     'width': spec.width,
                     'height': spec.height,
-                    'round': 0,
+                    'round': max(prev_round, MAX_REGENERATIONS) if has_rep_sha else 0,
                     'scenes': scene_ids,
                     'scene_signature': scene_sig,
                     'candidates': [],
                     'selected': None,
                     'fallback': None,
-                })
+                }
+                if has_rep_sha:
+                    entry['ticket_replacement_sha256'] = rep_sha
+                new_assets.append(entry)
         data = {
             'recipes_sha256': recipes,
             'review_count': _next_review_count(root, prior),
@@ -856,6 +1041,16 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
         }
     else:
         data = prior
+        for asset in data.get('assets', ()):
+            rep_sha = asset.get('ticket_replacement_sha256')
+            cands = asset.get('candidates') or []
+            if (isinstance(rep_sha, str) and _HEX_SHA256.fullmatch(rep_sha)
+                    and len(cands) == 1 and cands[0].get('sha256') == rep_sha):
+                cand_path = _safe_path(root, cands[0]['path'])
+                if not cand_path.is_file() or sha256_file(cand_path) != rep_sha:
+                    src = _resolve_ticket_replacement_source(root, asset['path'], rep_sha, spec.width, spec.height)
+                    if src is not None:
+                        _copy_file_atomic(src, cand_path)
         _check_candidates(root, data)
     if not recipes_changed and not any(asset.get('needs_asset') for asset in data['assets']):
         report_file = root / REPORT
@@ -878,9 +1073,12 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     if exhausted:
         for asset in exhausted:
             asset.setdefault('exhausted_review_count', data['review_count'])
-        for asset in data['assets']:
-            if asset['path'] in ticket_replacements and not asset.get('locked'):
-                asset['ticket_replacement_sha256'] = ticket_replacements[asset['path']]
+        if recipes_changed:
+            for asset in data['assets']:
+                if (asset['path'] in ticket_replacements
+                        and not asset.get('locked')
+                        and not asset.get('needs_asset')):
+                    asset.setdefault('ticket_replacement_sha256', ticket_replacements[asset['path']])
         if not prior_exists or read_yaml(path) != data:
             write_yaml_atomic(path, data)
         scenes = sorted({scene for asset in exhausted for scene in asset['scenes']})
@@ -902,17 +1100,18 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     claimed_paths = {
         c['path'] for item in data['assets'] for c in item.get('candidates', []) if isinstance(c, dict) and 'path' in c
     }
-    if ticket_replacements:
+    if ticket_replacements or any('ticket_replacement_sha256' in item for item in data['assets']):
         # Keep old candidate images available to the archived rejection reports.
         claimed_paths.update(
-            path.relative_to(root).as_posix()
-            for path in (root / 'reviews/visual').glob('asset-*/round-*/candidate-*.png')
+            p.relative_to(root).as_posix()
+            for p in (root / 'reviews/visual').glob('asset-*/round-*/candidate-*.png')
         )
     for number, asset in enumerate(data['assets']):
         record = by_path[asset['path']]
         if record.sha256 is not None:
             # Locked illustrations are already verified/restored; never regenerate or overwrite them.
             continue
+        replacement_sha = asset.get('ticket_replacement_sha256')
         if not asset['candidates']:
             out_dir = _candidate_out_dir(
                 root,
@@ -921,10 +1120,14 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
                 claimed_paths=claimed_paths,
                 locked_hashes=locked_hashes,
             )
-            replacement_sha = ticket_replacements.get(record.path)
-            source = _safe_path(root, record.path)
-            if (replacement_sha and _valid_illustration_png(source, spec.width, spec.height)
-                    and sha256_file(source) == replacement_sha):
+            if isinstance(replacement_sha, str) and _HEX_SHA256.fullmatch(replacement_sha):
+                source = _resolve_ticket_replacement_source(
+                    root, record.path, replacement_sha, spec.width, spec.height,
+                )
+                if source is None:
+                    raise ValueError(
+                        f'Missing valid ticket replacement PNG ({replacement_sha}) for {record.path}'
+                    )
                 candidate = out_dir / 'candidate-1.png'
                 _copy_file_atomic(source, candidate)
                 paths = (candidate,)
