@@ -489,8 +489,17 @@ def test_parse_reset_reads_cli_hint():
     assert parse_reset('resets 17:00', NOW) == NOW.replace(hour=17, minute=0) + timedelta(days=1)
     assert parse_reset('resets in 2 hours', NOW) == NOW + timedelta(hours=2)
     assert parse_reset('resets in 15 minutes', NOW) == NOW + timedelta(minutes=15)
+    assert (
+        parse_reset('RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 34m8s.', NOW)
+        == NOW + timedelta(minutes=34, seconds=8)
+    )
+    assert parse_reset('Resets in 3h0m39s', NOW) == NOW + timedelta(hours=3, seconds=39)
+    assert parse_reset('Resets in 1h', NOW) == NOW + timedelta(hours=1)
+    assert parse_reset('try again in 45s', NOW) == NOW + timedelta(seconds=45)
     assert parse_reset('usage limit', NOW) is None
     assert parse_reset('resets 5', NOW) is None
+    assert parse_reset('resets in 5 months', NOW) is None
+    assert parse_reset('resets in 500ms', NOW) is None
 
 
 def test_weekly_limit_fails_over_and_rests_all_slots_until_reset(tmp_path):

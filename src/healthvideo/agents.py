@@ -264,7 +264,12 @@ _RESET_AT = re.compile(
     re.IGNORECASE,
 )
 _RESET_IN = re.compile(
-    r"(?:resets?|try again)\s+in\s+(\d+)\s*(hours?|hrs?|minutes?|mins?)", re.IGNORECASE
+    r"(?:resets?|try again)\s+in\s+"
+    r"(?=\d+\s*(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z]))"
+    r"(?:(?P<hours>\d+)\s*(?:hours?|hrs?|h)(?![a-z]))?"
+    r"\s*(?:(?P<minutes>\d+)\s*(?:minutes?|mins?|m)(?![a-z]))?"
+    r"\s*(?:(?P<seconds>\d+)\s*(?:seconds?|secs?|s)(?![a-z]))?",
+    re.IGNORECASE,
 )
 _ACCOUNT = re.compile(r"\b(account|plan|weekly|subscription|session)\b", re.IGNORECASE)
 
@@ -283,8 +288,11 @@ def parse_reset(output: str, now: datetime) -> datetime | None:
         return moment if moment > now else moment + timedelta(days=1)
     match = _RESET_IN.search(output)
     if match:
-        unit = "hours" if match[2].lower().startswith("h") else "minutes"
-        return now + timedelta(**{unit: int(match[1])})
+        return now + timedelta(
+            hours=int(match.group("hours") or 0),
+            minutes=int(match.group("minutes") or 0),
+            seconds=int(match.group("seconds") or 0),
+        )
     return None
 
 
