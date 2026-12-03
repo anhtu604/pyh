@@ -704,6 +704,6 @@ phases:
     note: 'Xong 6c90193: pytest 3789 đạt, Ruff sạch. Uống: câu trả lời thay hình luôn có lối ra (khe giữa lưu trả lời và ghi hướng dẫn). Hội chẩn: vai hết giờ được gọi lại một lần rồi ghi vắng.'
   - id: FIX.LIVE5
     title: 'Gạo lứt: trả lời hội chẩn thiếu hướng xử lý thì mở phiếu dev thay vì hỏi lại; bộ test gọi agy và tiến trình thật'
-    status: doing
+    status: done
     owner: codex
-    note: 'Phát hiện 2026-12-03 sau FIX.LIVE4. Test gọi CLI thật tốn hạn mức Gemini và bật cửa sổ console.'
+    note: 'Xong dce572c: pytest 3804 đạt, Ruff sạch. Trả lời hội chẩn trống thì hỏi lại; chốt chung trong conftest chặn test gọi agy, codex hay tiến trình thật.'
