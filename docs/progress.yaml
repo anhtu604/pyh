@@ -1,5 +1,5 @@
 version: 1
-updated: '2026-12-02'
+updated: '2026-12-03'
 phases:
 - id: R1
   title: Hoàn thiện xưởng trước khi làm video mới
@@ -697,3 +697,8 @@ phases:
     status: done
     owner: codex
     note: 'Xong 30b1954: pytest 3773 đạt, Ruff sạch. Ba ca phát lại thật nay đạt; ba phiếu dev nhả khi bác sĩ bấm Cập nhật.'
+  - id: FIX.LIVE4
+    title: 'Uống 1 viên C không có lối ra sau khi bác sĩ chọn thay hình có sẵn; hội chẩn không chốt được khi một vai hết giờ'
+    status: doing
+    owner: codex
+    note: 'Phát hiện lần chạy thật đầu tiên sau a2294fe (2026-12-03). Codex sửa gốc, kèm ca phát lại từ dữ liệu thật.'
