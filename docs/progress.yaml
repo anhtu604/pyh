@@ -722,3 +722,8 @@ phases:
     status: doing
     owner: agy
     note: 'Đo 2026-12-03: 62 prompt/ngày, trung bình 46 KB, lớn nhất 80 KB; 53 KB là chỉ đạo dồn lại.'
+  - id: FIX.LIVE8
+    title: 'Hình thay thế của phiếu dựng hình bị bỏ qua, Máy dựng vẽ lại FLUX từ đầu'
+    status: doing
+    owner: codex
+    note: 'Phát hiện 2026-12-03 23:00: Uống mất ticket_replacement_sha256 khi candidates.yaml ghi lại lúc 22:05, vẽ lại 10+ hình.'
