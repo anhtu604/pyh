@@ -692,3 +692,8 @@ phases:
     status: doing
     owner: codex
     note: 'Phần A xong d99de17 (agy): khuôn biên bản, bộ kiểm, prompt ba vai, 165 test đạt; chưa nối vào xưởng. Phần B (codex) nối vào hàm quyết định sau ROOT.2.'
+  - id: FIX.LIVE3
+    title: 'Ba phiếu dev đang mở: Hóc xương cá dựng lặp dùng lại bản xem trước; HIV S89 không mở khóa được; Uống 1 viên C còn chỉ dẫn cũ sai'
+    status: todo
+    owner: codex
+    note: 'Sau ROOT.2. Xưởng để dừng tới khi sửa xong (bác sĩ chọn 2026-12-03); nghiệm thu bằng ca phát lại mới của agy.'
