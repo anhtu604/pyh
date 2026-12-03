@@ -1,0 +1,28 @@
+{
+  "issues": [
+    {
+      "line_id": "N36",
+      "rule": "triad",
+      "excerpt": "chức năng cơ quan, tình trạng dinh dưỡng và mục tiêu chăm sóc của riêng bạn",
+      "severity": "warn"
+    },
+    {
+      "line_id": "N37",
+      "rule": "triad",
+      "excerpt": "Với người bệnh, ăn đủ đạm và đủ năng lượng là nền tảng chăm sóc cần là",
+      "severity": "warn"
+    },
+    {
+      "line_id": "N39",
+      "rule": "triad",
+      "excerpt": "Họ sẽ xem lượng ăn, diễn biến cân nặng và cả triệu chứng đang cản bạn ăn",
+      "severity": "warn"
+    },
+    {
+      "line_id": "N45",
+      "rule": "triad",
+      "excerpt": "Ở những tuần cuối đời, mục tiêu chuyển sang giữ sự dễ chịu và tôn trọng mong muốn của người bệnh",
+      "severity": "warn"
+    }
+  ]
+}

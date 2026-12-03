@@ -1,10 +1,114 @@
+import re
+import subprocess
+from functools import wraps
 from hashlib import sha256
+from os import fsdecode
+from pathlib import PureWindowsPath
 
 import pytest
 
 from healthvideo.domain.brand import MascotPose
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.workflows.factory import wake_background as write_wakeup_stamp
 from tests.brand_artwork import png_bytes
+
+
+@pytest.fixture(autouse=True)
+def guard_real_processes(monkeypatch, request):
+    """Stop agent and factory launches at the boundary, including captured Popen aliases."""
+    from healthvideo.workflows import chat, factory
+
+    def forbidden(operation):
+        pytest.fail(f"Real process blocked in {request.node.nodeid}: {operation}. Inject a fake.")
+
+    original = subprocess.Popen.__init__
+    allow_media = request.node.get_closest_marker("real_process") is not None
+    agent = re.compile(
+        r"(?<![\w.-])(?:agy|codex|claude|omniroute)(?:\.(?:exe|cmd|bat|ps1))?(?![\w.-])", re.IGNORECASE,
+    )
+    worker = re.compile(
+        r"(?:healthvideo\.workflows\.(?:repair_service|dashboard|telegram_bot)\b|(?:^|\s)xuong(?:\s|$)"
+        r"|(?:^|\s)telegram\s+run(?:\s|$)|healthvideo\.cli import app; app\(\)[\"']?\s+app(?:\s|$))",
+        re.IGNORECASE,
+    )
+
+    def guarded(self, args, *positional, **kwargs):
+        executable = kwargs.get("executable") or (positional[1] if len(positional) > 1 else None)
+        if isinstance(args, (list, tuple)):
+            if not args:
+                return original(self, args, *positional, **kwargs)
+            command = [fsdecode(value) for value in args]
+            exe = PureWindowsPath(fsdecode(executable or command[0])).stem.lower()
+            payload = subprocess.list2cmdline(command[1:])
+        else:
+            command = fsdecode(args)
+            match = re.match(r'\s*(?:"([^"]+)"|(\S+))', command)
+            first = (match[1] or match[2]) if match else ""
+            exe = PureWindowsPath(fsdecode(executable or first)).stem.lower()
+            payload = command[match.end():] if match else ""
+        shell = kwargs.get("shell") or exe in {"cmd", "powershell", "pwsh", "bash", "sh"}
+        if (exe in {"agy", "codex", "claude", "omniroute"}
+                or shell and agent.search(payload)
+                or exe == "node" and re.search(r"[/\\]omniroute\.[cm]?js\b", payload, re.IGNORECASE)):
+            forbidden(f"agent CLI ({exe})")
+        if (shell or exe in {"python", "pythonw", "healthvideo"} or exe.startswith("python3")) and (
+            worker.search(payload) or exe == "healthvideo" and re.match(r"app(?:\s|$)", payload)
+        ):
+            forbidden(f"factory worker ({exe})")
+        remotion_cli = exe in {"node", "pnpm", "npm", "npx"} and re.search(
+            r"(?:^|\s)remotion(?:\s|$)|[/\\]remotion(?:-cli)?\.[cm]?js\b|@remotion[/\\]cli", payload,
+        )
+        if not allow_media and (exe in {"ffmpeg", "ffprobe", "remotion"} or remotion_cli):
+            pytest.fail(f"Real media process blocked in {request.node.nodeid}: {exe}. "
+                        "Inject a fake or mark the test real_process.")
+        return original(self, args, *positional, **kwargs)
+
+    # hide_child_consoles can wrap __init__ and mark the wrapper on this same class.
+    monkeypatch.setattr(subprocess.Popen, "_hides_console",
+                        getattr(subprocess.Popen, "_hides_console", False), raising=False)
+    monkeypatch.setattr(subprocess.Popen, "__init__", guarded)
+    monkeypatch.setattr(chat, "start", wraps(chat.start)(lambda *_: forbidden("chat.start")))
+    monkeypatch.setattr(factory, "wake_background", lambda *_: forbidden("factory.wake_background"))
+
+
+@pytest.fixture
+def fake_coordinator(monkeypatch):
+    """Capture queued coordinator work without starting the daemon thread."""
+    from healthvideo.workflows import chat
+
+    calls = []
+    monkeypatch.setattr(chat, "start", lambda root, message_id: calls.append((root, message_id)))
+    return calls
+
+
+@pytest.fixture
+def fake_factory_wake(monkeypatch):
+    from healthvideo.workflows import factory
+
+    calls = []
+    monkeypatch.setattr(factory, "wake_background", calls.append)
+    return calls
+
+
+@pytest.fixture
+def wakeup_stamp_only(monkeypatch):
+    """Exercise the stamp contract with a temporary root and no running factory."""
+    from healthvideo.workflows import factory
+
+    monkeypatch.setattr(factory, "wake_background", write_wakeup_stamp)
+    return write_wakeup_stamp
+
+
+@pytest.fixture(autouse=True)
+def synthetic_motion_decoder(monkeypatch, request):
+    """Stub MP4s from synthetic renderers have no decodable frames."""
+    from healthvideo.render import motion_report
+
+    def no_frames(*_args, **_kwargs):
+        raise RuntimeError("Synthetic video has no decodable frames")
+
+    if request.node.get_closest_marker("real_process") is None:
+        monkeypatch.setattr(motion_report, "measure_video", no_frames)
 
 
 @pytest.fixture(scope='session')

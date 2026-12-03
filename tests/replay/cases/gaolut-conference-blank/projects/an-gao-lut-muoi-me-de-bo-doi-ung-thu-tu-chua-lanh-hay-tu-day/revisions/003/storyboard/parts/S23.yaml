@@ -1,0 +1,182 @@
+schema_version: '1.0'
+id: S23
+start_frame: 9580
+duration_frames: 566
+narration: Một tổng quan khác công bố tháng ba năm hai nghìn không trăm hai mươi lăm.
+  Tổng quan xem xét ung thư vú và phụ khoa. Tổng cộng có sáu trăm hai mươi lăm người
+  trong chín nghiên cứu. Có nhóm so với ăn thường, có nhóm so với hạn chế năng lượng
+  liên tục. Ngay cái tên nhịn ăn đã bao gồm nhiều cách khác nhau.
+shots:
+- id: S23_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N23
+    phrase: không trăm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S23_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N23
+      phrase: không trăm
+  text_windows:
+  - kind: source_card
+    text: Tổng quan 03/2025 · 625 người · 9 nghiên cứu
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N23
+      phrase: không trăm
+    claim_ids:
+    - C10
+    exception_reason: null
+  long_shot_reason: null
+- id: S23_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N23
+    phrase: không trăm
+  end:
+    kind: phrase
+    line_id: N23
+    phrase: cộng có
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S23_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N23
+      phrase: không trăm
+    end:
+      kind: phrase
+      line_id: N23
+      phrase: cộng có
+  text_windows: []
+  long_shot_reason: null
+- id: S23_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N23
+    phrase: cộng có
+  end:
+    kind: phrase
+    line_id: N23
+    phrase: cứu. Có
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S23_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N23
+      phrase: cộng có
+    end:
+      kind: phrase
+      line_id: N23
+      phrase: cứu. Có
+  text_windows: []
+  long_shot_reason: null
+- id: S23_SH04
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N23
+    phrase: cứu. Có
+  end:
+    kind: phrase
+    line_id: N23
+    phrase: tục. Ngay
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S23_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N23
+      phrase: cứu. Có
+    end:
+      kind: phrase
+      line_id: N23
+      phrase: tục. Ngay
+  text_windows: []
+  long_shot_reason: null
+- id: S23_SH05
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N23
+    phrase: tục. Ngay
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S23_5
+    change: chuyen_nhip_y_5
+    outcome: lam_ro_y_chinh_5
+    start:
+      kind: phrase
+      line_id: N23
+      phrase: tục. Ngay
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: 'Tổng quan 03/2025: 625 người, nhiều kiểu nhịn ăn khác nhau'
+script_line_id: N23
+claim_id: C10
+chapter_id: CH04
+source_marker: '[3]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: 61054744e6a6671950915ce2f2246931cfacbad8ca2170f7bdb7c95a0f2fdcaa
+status: ok

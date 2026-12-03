@@ -1,0 +1,17 @@
+text_hash: 3b3c9000e53cd902c050ecdf236a5301451f7d42b61c0028080e8639e2fe6aa6
+incident:
+  revision: '003'
+  station: product_review
+  code: timeout
+  target:
+    file: reviews/product-review.yaml
+    scene: null
+    shot: null
+    clip: null
+    field: null
+  input_hash: 1338c09387f267161ad4c0a8c3a7699a3a82f7483d82419c38b8fde82495f56f
+  klass: transient
+  message: agent omniroute thất bại ở bước product_review
+  evidence:
+  - E:\Protect Your Health\topics\logs\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day\20261202T165119786548-omniroute.log
+  details: null

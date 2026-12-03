@@ -1,0 +1,207 @@
+version: 1
+entries:
+- at: '2026-11-28T07:11:43.267136+00:00'
+  round: null
+  allowed_scenes: []
+  changed_artifacts:
+  - storyboard/storyboard.yaml
+  updated_hashes:
+    storyboard/storyboard.yaml:
+      before: a4bc2934ebdfe70f57179e81e659ddd2cabbe2dd330b2254e5ebcfaa4f78d0c7
+      after: ffa8b116ae203db100146ef8f878758d3d6db135b90ea4f3a6a2a96c64a585a5
+- at: '2026-11-28T08:09:57.107806+00:00'
+  round: null
+  allowed_scenes:
+  - S01
+  - S02
+  - S03
+  - S04
+  - S05
+  - S06
+  - S07
+  - S08
+  - S09
+  - S10
+  - S11
+  - S12
+  - S13
+  - S14
+  - S15
+  - S16
+  - S17
+  - S18
+  - S19
+  - S20
+  - S21
+  - S22
+  - S23
+  - S24
+  - S25
+  - S26
+  - S27
+  - S28
+  - S29
+  - S30
+  - S31
+  - S32
+  - S33
+  - S34
+  - S35
+  - S36
+  - S37
+  - S38
+  - S39
+  - S40
+  - S41
+  - S42
+  - S43
+  - S44
+  - S45
+  - S46
+  - S47
+  - S48
+  - S49
+  - S50
+  - S52
+  changed_artifacts:
+  - storyboard/storyboard.yaml
+  updated_hashes:
+    storyboard/storyboard.yaml:
+      before: ffa8b116ae203db100146ef8f878758d3d6db135b90ea4f3a6a2a96c64a585a5
+      after: 4f9e0e529e1c60fa93b40996d603c6739592d23fa71f6d276445af57e20124fb
+- at: '2026-11-29T13:31:31.089190+00:00'
+  round: null
+  allowed_scenes:
+  - S10
+  - S13
+  - S14
+  - S15
+  - S16
+  - S17
+  - S18
+  changed_artifacts:
+  - storyboard/storyboard.yaml
+  updated_hashes:
+    storyboard/storyboard.yaml:
+      before: 4f9e0e529e1c60fa93b40996d603c6739592d23fa71f6d276445af57e20124fb
+      after: ef9a028b94589aed9d7d3e3fcbf12bc146a9b9b8a8a58054e66a2aac7f7fa4af
+- at: '2026-11-30T09:05:50.413341+00:00'
+  round: null
+  allowed_scenes:
+  - S01
+  - S04
+  - S10
+  - S13
+  - S14
+  - S15
+  - S16
+  - S17
+  - S18
+  - S19
+  - S20
+  - S23
+  - S24
+  - S25
+  - S26
+  - S27
+  - S28
+  - S29
+  - S30
+  - S31
+  - S32
+  - S33
+  - S34
+  - S35
+  - S36
+  - S37
+  - S38
+  - S39
+  - S40
+  - S41
+  - S42
+  - S43
+  - S44
+  - S45
+  - S46
+  - S47
+  - S48
+  - S49
+  - S50
+  - S52
+  - S53
+  changed_artifacts:
+  - storyboard/storyboard.yaml
+  updated_hashes:
+    storyboard/storyboard.yaml:
+      before: ef9a028b94589aed9d7d3e3fcbf12bc146a9b9b8a8a58054e66a2aac7f7fa4af
+      after: d9b03711daa9d5e6eea092dbeb64673979dad8d8dea0837e8c050a6b794d6ea6
+- at: '2026-12-01T14:37:30.688168+00:00'
+  round: 6
+  allowed_scenes:
+  - S01
+  changed_artifacts:
+  - storyboard/storyboard.yaml
+  updated_hashes:
+    storyboard/storyboard.yaml:
+      before: d9b03711daa9d5e6eea092dbeb64673979dad8d8dea0837e8c050a6b794d6ea6
+      after: 636703aaeadb08ed1f42313d0446a9db45f43b7d8ec1a5bd9944a31cf66b305e
+- at: '2026-12-01T15:46:09.814815+00:00'
+  round: 6
+  allowed_scenes:
+  - S01
+  - S02
+  - S03
+  - S04
+  - S05
+  - S06
+  - S07
+  - S08
+  - S09
+  - S10
+  - S11
+  - S12
+  - S13
+  - S14
+  - S15
+  - S16
+  - S17
+  - S18
+  - S19
+  - S20
+  - S21
+  - S22
+  - S23
+  - S24
+  - S25
+  - S26
+  - S27
+  - S28
+  - S29
+  - S30
+  - S31
+  - S32
+  - S33
+  - S34
+  - S35
+  - S36
+  - S37
+  - S38
+  - S39
+  - S40
+  - S41
+  - S42
+  - S43
+  - S44
+  - S45
+  - S46
+  - S47
+  - S48
+  - S49
+  - S50
+  - S51
+  changed_artifacts:
+  - storyboard/storyboard.yaml
+  updated_hashes:
+    storyboard/storyboard.yaml:
+      before: 636703aaeadb08ed1f42313d0446a9db45f43b7d8ec1a5bd9944a31cf66b305e
+      after: 28f34ada5de9543bcd4c7c70d3e231272934d10254dfbe18c777a4129c96b6bc

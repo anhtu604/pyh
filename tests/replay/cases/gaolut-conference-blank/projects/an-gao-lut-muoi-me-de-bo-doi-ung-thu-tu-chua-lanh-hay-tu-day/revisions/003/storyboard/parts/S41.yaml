@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S41
+start_frame: 18457
+duration_frames: 526
+narration: Có người đã ráng ăn thêm bữa, tăng món mà khẩu phần vẫn hụt. Lúc đó cần
+  quay lại rà kỹ xem triệu chứng nào đang cản trở chuyện ăn uống để xử lý tận gốc
+  và chỉnh lại kế hoạch cho khớp.
+shots:
+- id: S41_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N41
+    phrase: Lúc đó
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S41_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N41
+      phrase: Lúc đó
+  text_windows: []
+  long_shot_reason: null
+- id: S41_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N41
+    phrase: Lúc đó
+  end:
+    kind: phrase
+    line_id: N41
+    phrase: ăn uống
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S41_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N41
+      phrase: Lúc đó
+    end:
+      kind: phrase
+      line_id: N41
+      phrase: ăn uống
+  text_windows: []
+  long_shot_reason: null
+- id: S41_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N41
+    phrase: ăn uống
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S41_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N41
+      phrase: ăn uống
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: 'Cố tăng ăn vẫn thiếu: xem lại triệu chứng và hỗ trợ'
+script_line_id: N41
+claim_id: C08
+chapter_id: CH05
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: bc019cce7a5a3dfd5a0f817ca55e06ffe0ba7412f704f5ea894cdcaa22a084da
+status: ok
+mascot_pose: point_up

@@ -1,0 +1,47 @@
+incident_key: 02d54af76dcbad2e687f4b83208645a5c91cc15a1cd3f74649433b32013a6b8f
+slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+revision: '003'
+station: revise_product
+code: 'legacy:repair scope violation: file creation/deletion'
+target:
+  file: null
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: ''
+klass: code_defect
+cause: Checkpoint của revise_product revision 003 dùng chung các tệp trạng thái Trạm
+  12 với luồng điều phối dựng lại. Giữa lượt editor đầu và lượt sửa bù, danh sách
+  YAML đổi từ reviews/product/pending.yaml sang reviews/product/rebuild-requested.yaml.
+  Đây là cặp thao tác của reset_cycle_for_rebuild. Runner vẫn so với tập đường dẫn
+  trước lượt đầu nên báo file creation/deletion và hoàn nguyên trước khi nghiệm thu
+  storyboard. Lỗi xuống dòng của lượt đầu đã qua kiểm tra cấp cảnh ở lượt sau. Mã
+  cho thấy rollback ghi lại cả tệp nguồn không đổi, làm mới mtime mà render_is_stale
+  dùng để xét bản dựng. Log xác nhận cặp tệp thay đổi và nhánh stale_render, nhưng
+  không ghi tiến trình nào đã gọi reset lần đầu giữa hai lượt.
+status: fixed
+opened_at: '2026-11-30T03:21:59.603713+00:00'
+fixed_at: '2026-11-30T08:33:37.453673+00:00'
+fixed_by: 97ba0aeeda54a051c76bbea57fea78470d28903a
+previous_fixes: []
+evidence:
+- src/healthvideo/workflows/product_review.py dòng 406–468 và 526–557 cho thấy phép
+  kiểm mtime và thao tác tạo marker, cập nhật sổ vòng chấm, xóa pending. Revision
+  003 hiện có marker với reason stale_render, requested_at 2026-11-30T03:18:44+00:00.
+  Mốc này là lần ghi thấy trên đĩa sau lỗi, trong khi marker đã xuất hiện trong danh
+  sách của lượt sửa bù.
+- src/healthvideo/workflows/runner.py dòng 1573–1609 và 1664–1738 dùng checkpoint
+  chung cho hai lượt, so tập YAML trước check_repair, ghi lại cả byte không đổi khi
+  rollback và báo lỗi mà thiếu danh sách đường dẫn thêm/xóa.
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/ 20261130T024100967644-omniroute.log
+  dòng 1515 liệt kê pending.yaml. Log sửa bù 20261130T030609465989-omniroute.log dòng
+  213 ghi lỗi xuống dòng của lượt đầu, dòng 1468 liệt kê rebuild-requested.yaml thay
+  cho pending.yaml, và dòng 8776–8778 ghi check_nodes đạt rồi lưu storyboard với LF.
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt
+  và leader-repair.yaml ghi revise_product, revision 003 và lỗi file creation/deletion
+  của phiếu repair-087942fc2f4fb766.
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/diag-02d54af76dcbad2e687f4b83.yaml
+files:
+- src/healthvideo/workflows/product_review.py
+- src/healthvideo/workflows/runner.py

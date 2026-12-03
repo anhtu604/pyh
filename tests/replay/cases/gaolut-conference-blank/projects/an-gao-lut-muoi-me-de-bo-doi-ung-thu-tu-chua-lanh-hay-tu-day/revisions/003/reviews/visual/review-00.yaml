@@ -1,0 +1,44 @@
+# Ghi chú contact sheet (ngữ cảnh, không chấm lại cảnh đã chọn): biểu đồ minh họa phân bố ở contact-sheet-001/002 hiển thị
+# nhãn thô "lam_ro_y_chinh_2/3" giữa hình; nhiều khung S01/S34/S52 còn trống vì ảnh nền chưa được chọn. Mascot dùng poses
+# explain/thinking/point_up/myth_bust, không thấy tay sai ở contact sheet. Chưa nghe âm thanh, chưa xem mọi khung.
+candidate_index_sha256: "8d127e8ecd255f6b7690619e9d6906f56a910554e1557f297a44b017909f581f"
+inspected_images:
+  - reviews/visual/asset-00/round-0/candidate-1.png
+  - reviews/visual/asset-00/round-0/candidate-2.png
+  - reviews/visual/asset-00/round-0/candidate-3.png
+  - reviews/visual/asset-01/round-0/candidate-1.png
+  - reviews/visual/asset-01/round-0/candidate-2.png
+  - reviews/visual/asset-01/round-0/candidate-3.png
+  - reviews/visual/contact-sheet-001.jpg
+  - reviews/visual/contact-sheet-002.jpg
+  - reviews/visual/contact-sheet-003.jpg
+scenes:
+  - scene: S01
+    decision: reject
+    selected: null
+    reason: "Cả ba ảnh vẽ bát gạo lứt, đĩa muối mè và đũa đúng chủ đề, không có tay, không thấy logo hay thương hiệu. Nhưng mặt bàn vàng chiếm nửa khung có gradient dọc rõ (sáng ở trên, đậm dần xuống dưới). Ứng viên 1 còn có bóng đổ lớn bên trái bát và bát xám có đổ bóng. Không ảnh nào đạt chuẩn phẳng matte."
+    layout_issues:
+      - "Mặt bàn vàng chiếm gần nửa khung, là mảng màu nổi lớn tranh với phần chữ thẻ takeaway"
+    style_issues:
+      - "style_palette: mặt bàn vàng #F4B942 có gradient dọc ở cả ba ứng viên; nền trên hơi ngả kem thay vì off_white phẳng"
+      - "style_stroke: có bóng đổ dưới bát/đĩa (ứng viên 1 rõ nhất), bát có mảng đổ sáng tối"
+    new_prompt: "Eye-level straight-on view of a plain white ceramic bowl of brown rice with a small dish of sesame salt beside it on a simple table, no hands in frame, single centered subject with generous empty space above. Table is a thin flat solid off-white #F7F4EC strip with a single navy #12304A edge line, whole background one uniform flat #F7F4EC. Strictly flat 2D matte vector style, solid single-color fills only, uniform navy #12304A outlines, no gradient, no drop shadow, no cast shadow, no highlights, no texture, no grain. Only teal #18A6A6 accent on a small coaster, no large yellow area. Blank unbranded dishes, no text."
+  - scene: S52
+    decision: reject
+    selected: null
+    reason: "Dùng chung asset-00 với S01 nên quyết định giống nhau: bát gạo lứt và đĩa muối mè đúng chủ đề nhưng mặt bàn vàng có gradient và bóng đổ ở cả ba ứng viên."
+    layout_issues:
+      - "Mặt bàn vàng chiếm gần nửa khung, tranh với thẻ takeaway/clip CL01"
+    style_issues:
+      - "style_palette: mặt bàn vàng có gradient dọc ở cả ba ứng viên"
+      - "style_stroke: bóng đổ dưới bát/đĩa"
+    new_prompt: "Eye-level straight-on view of a plain white ceramic bowl of brown rice with a small dish of sesame salt beside it on a simple table, no hands in frame, single centered subject with generous empty space above. Table is a thin flat solid off-white #F7F4EC strip with a single navy #12304A edge line, whole background one uniform flat #F7F4EC. Strictly flat 2D matte vector style, solid single-color fills only, uniform navy #12304A outlines, no gradient, no drop shadow, no cast shadow, no highlights, no texture, no grain. Only teal #18A6A6 accent on a small coaster, no large yellow area. Blank unbranded dishes, no text."
+  - scene: S34
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-3.png
+    reason: "Nhìn từ trên xuống: đĩa tròn có các phần ăn hình khối (vàng, teal) bên trái và sổ tay trắng trống cùng bút teal bên phải, nền off_white phẳng, nét navy đều, không tay, không chữ, không logo. Hợp với ý bữa ăn cân bằng và ghi chép. Ứng viên 1 có thêm màu xanh lá và chuyển sắc trong đĩa, ứng viên 2 có nét vẽ đĩa bị rối và bóng đổ nặng nên không chọn."
+    layout_issues:
+      - "Có hai tờ giấy trắng (một tờ rời, một sổ) thay vì một sổ như prompt; vẫn trống và đọc được là vật dụng ghi chép"
+    style_issues:
+      - "style_stroke: viên cầu teal ở đĩa có điểm sáng nhẹ và vệt đổ bóng mờ dưới đĩa/sổ; lệch nhẹ khỏi phẳng matte, chấp nhận được"
+    new_prompt: null

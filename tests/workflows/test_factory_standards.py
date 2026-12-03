@@ -86,13 +86,16 @@ def test_gate_hashes_cover_snapshot_and_deletion(tmp_path):
 
 
 def test_start_needs_no_acceptance_standards(tmp_path, monkeypatch):
-    from healthvideo.workflows import dashboard, factory
+    from healthvideo.workflows import dashboard, factory, repair_service
     calls = []
+    repairs = []
     monkeypatch.setattr(factory, 'start_background', lambda root: calls.append(root) or 123)
+    monkeypatch.setattr(repair_service, 'ensure_background', lambda root: repairs.append(root) or 456)
     server = dashboard.DashboardServer(tmp_path, 0)
     try:
         assert '123' in server.dispatch(['api', 'factory', 'start'])
         assert calls == [tmp_path.resolve()]
+        assert repairs == calls
     finally:
         server.server_close()
 

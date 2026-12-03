@@ -1,0 +1,108 @@
+schema_version: '1.0'
+id: S04
+start_frame: 1302
+duration_frames: 478
+narration: Gan và phần vỏ thận có thể dùng những nguyên liệu như glycerol, lactate
+  và một số axit amin để làm ra đường. Nghĩa là khi kho đường cạn, cơ thể còn có cách
+  tạo đường mới. Chỉ nhìn lượng cơm vừa bớt trong bát, bạn chưa biết hết nguồn đường
+  bên trong cơ thể.
+shots:
+- id: S04_SH01
+  kind: mechanism
+  tier: physiology
+  component: ZoomChain
+  asset_paths:
+  - assets/r5/servier-liver-gallbladder.png
+  - assets/r5/servier-kidney-section.png
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: glycerol_lactate
+    compartment: gan
+    change: di_vao_nhanh_tan_tao
+    outcome: cung_cap_co_chat_tao_duong
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N04
+      phrase: amin để
+  - actor: axit_amin_tao_duong
+    compartment: gan_va_vo_than
+    change: chuyen_doi_thanh_duong
+    outcome: hinh_thanh_duong_moi
+    start:
+      kind: phrase
+      line_id: N04
+      phrase: amin để
+    end:
+      kind: phrase
+      line_id: N04
+      phrase: Chỉ nhìn
+  - actor: khau_phan_bot_com
+    compartment: bua_an
+    change: doi_chieu_voi_noi_sinh
+    outcome: chua_phan_anh_het_nguon_duong
+    start:
+      kind: phrase
+      line_id: N04
+      phrase: Chỉ nhìn
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Tân tạo đường
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N04
+      phrase: amin để
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Vỏ thận
+    start:
+      kind: phrase
+      line_id: N04
+      phrase: amin để
+    end:
+      kind: phrase
+      line_id: N04
+      phrase: Chỉ nhìn
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Gan và vỏ thận dùng glycerol, lactate và một số axit amin để tạo
+  đường mới.
+on_screen_text: Tân tạo đường từ glycerol, lactate, axit amin
+script_line_id: N04
+claim_id: C01
+chapter_id: CH01
+source_marker: '[5]'
+visual: process_animation
+explainer_layer_id: L2
+anatomy:
+  subject: liver_organ
+  state: normal
+  severity: 0.0
+  motion: Giữ định vị gan và vỏ thận; dẫn luồng glycerol, lactate và một số axit amin
+    sang nhánh tạo đường mới. Chỉ sơ đồ chức năng, không dựng enzyme chưa có nguồn.
+evidence_highlight: null
+visual_assets: []
+script_sha256: 9f1661a319dba851a2288884b5d766f33dcc6bce1864980fd239f053bd38a0e3
+status: ok

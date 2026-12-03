@@ -1701,6 +1701,7 @@ def test_review_bundle_and_overview_include_rich_inspector_fields(tmp_path):
     _with_server(tmp_path, check)
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_project_pause_resume_delete_and_restore_http_lifecycle(tmp_path):
     from datetime import date
 
@@ -2510,6 +2511,7 @@ def test_dashboard_server_persists_token_across_restarts(tmp_path) -> None:
         srv2.server_close()
 
 
+@pytest.mark.usefixtures("wakeup_stamp_only")
 def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, monkeypatch) -> None:
     from datetime import UTC, datetime, timedelta
 
@@ -2606,6 +2608,7 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
 
 
 @pytest.mark.parametrize('explicit_delegate', [False, True])
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monkeypatch, explicit_delegate):
     from datetime import UTC, datetime
 

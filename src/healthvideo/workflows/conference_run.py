@@ -22,6 +22,9 @@ _LINE = re.compile(r'script/script\.yaml:lines\.([A-Za-z0-9_-]+)')
 _SCENE = re.compile(r'storyboard/storyboard\.yaml:scenes\.([A-Za-z0-9_-]+)')
 _STEPS = {'script_critic': 'script_review', 'product_critic': 'product_review', 'art_director': 'visual_review'}
 _PRODUCTION = {WorkflowState.MEDICALLY_APPROVED, WorkflowState.PRODUCTION_IN_PROGRESS}
+_DIRECTION = 'Chỉ định hướng xử lý'
+_DROP = 'Bỏ issue này'
+_PAUSE = 'Tạm dừng dự án'
 
 
 @dataclass(frozen=True)
@@ -176,8 +179,12 @@ def pending(
                     step, dispatch_role = 'conference_followup', 'coordinator_senior'
                 elif not current:
                     continue
-            elif status in {'interrupted', 'attempted', 'question'}:
+            elif status in {'interrupted', 'attempted', 'question', 'answered'}:
                 step = 'conference_followup'
+            elif status == 'question_error':
+                step = 'conference_question_error'
+            elif status == 'paused':
+                continue
             elif status == 'review':
                 if latest['round'] <= previous['round'] and not has_hold:
                     if role == 'product_critic' and not _product_ready(layout):
@@ -185,15 +192,10 @@ def pending(
                     step, dispatch_role = stage, role
                 elif latest['round'] > previous['round'] and not current:
                     continue
+                elif previous.get('doctor_assignment') and latest['round'] > previous['round']:
+                    step = 'conference_unresolved'
                 else:
                     step = 'conference_followup'
-            elif status == 'answered':
-                if latest['round'] > previous['round'] or has_hold:
-                    step = 'conference_unresolved'
-                elif role != 'product_critic' or _product_ready(layout):
-                    step, dispatch_role = stage, role
-                else:
-                    continue
             elif status in {'drop', 'dropped'}:
                 if status == 'drop':
                     step = 'conference_followup'
@@ -206,9 +208,13 @@ def pending(
             roles, locked = _capabilities(company, layout, role, issue, location)
             if status == 'ready':
                 assignment = cc.Decision.model_validate(previous['decision'])
-                if any(cc._target_is_locked(target, locked) or not cc._target_matches_can_edit(
-                    target, roles.get(assignment.owner_role, cc.RoleCapability()).can_edit,
-                ) for target in assignment.targets):
+                capability = roles.get(assignment.owner_role, cc.RoleCapability())
+                cannot_generate = previous['trigger'] == 'needs_new_visual' and not capability.can_generate
+                invalid_target = any(
+                    cc._target_is_locked(target, locked) or not cc._target_matches_can_edit(target, capability.can_edit)
+                    for target in assignment.targets
+                )
+                if cannot_generate or invalid_target:
                     step, dispatch_role = 'conference_followup', 'coordinator_senior'
             new_visual = issue.get('kind') == 'needs_new_visual'
             outside = issue.get('fixable') is False or (
@@ -279,9 +285,9 @@ def _fallback(work: Work, reason: str) -> cc.ConferenceRecord:
             kind='ask_doctor', reason=reason,
             question=f'Issue {request.issue.issue_id} tại {request.issue.at} cần xử lý thế nào?',
             options=[
-                cc.DecisionOption(label='Chỉ định hướng xử lý',
+                cc.DecisionOption(label=_DIRECTION,
                                   effect='Ghi hướng xử lý ở ô ý kiến để kiểm định lại đúng điểm này.'),
-                cc.DecisionOption(label='Tạm dừng dự án',
+                cc.DecisionOption(label=_PAUSE,
                                   effect='Giữ bản hiện tại để bác sĩ xem và quyết định bước tiếp theo.'),
             ],
         ),
@@ -351,32 +357,101 @@ def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.Confe
     return _fallback(work, correction.strip())
 
 
-def _ask(root: Path, project: Path, work: Work, record: cc.ConferenceRecord) -> None:
+def _open_question(root: Path, work: Work, payload: dict, *, reason: str | None = None) -> None:
     from healthvideo.workflows.runner import _leader_guidance_path
 
-    path = _leader_guidance_path(root, project.name)
+    path = _leader_guidance_path(root, work.request.slug)
     if path.is_file() and read_yaml(path).get('conference_id') == work.request.conference_id:
         path.unlink(missing_ok=True)
-    payload = cc.to_doctor_question(work.request, record)
-    _save(root, work, status='question', question=payload, escalation_reason=record.decision.reason)
+    _save(root, work, status='question', question=payload, escalation_reason=reason)
     _apply_question(root, work, payload)
 
 
+def _ask(root: Path, work: Work, record: cc.ConferenceRecord) -> None:
+    _open_question(root, work, cc.to_doctor_question(work.request, record), reason=record.decision.reason)
+
+
 def _apply_question(root: Path, work: Work, payload: dict) -> None:
+    project = root / 'projects' / work.request.slug
+    signature = payload.get('signature', '')
+    incident = None
+    if ':followup:' in signature:
+        incident = incidents.Incident(work.request.revision, payload['station'], payload['kind'],
+                                      incidents.Target(), signature, 'doctor_decision')
+    question = doctor_questions.ask(root, **payload, incident=incident)
+    if question.get('status') == 'answered':
+        _apply_answer(root, project, work, question)
+    elif question.get('status') != 'open':
+        _save(root, work, status='question_error')
+
+
+def _owner_targets(project: Path, work: Work) -> tuple[str | None, list[str]]:
+    for role, capability in work.request.roles.items():
+        position = work.output_dir(project) / f'position-{role}.yaml'
+        if role == work.request.requester_role or not position.is_file() or read_yaml(position).get('absent'):
+            continue
+        if work.request.trigger == 'needs_new_visual' and not capability.can_generate:
+            continue
+        targets = [target for target in capability.can_edit if not cc._target_is_locked(target, work.request.locked)]
+        if targets:
+            return role, targets
+    return None, []
+
+
+def _ask_again(root: Path, work: Work, question: dict, *, reason: str, allow_text: bool) -> None:
+    signature = f'case_conference:{work.request.conference_id}:followup:{question["id"]}'
+    options = [{'id': 'opt_1', 'label': _PAUSE, 'detail': 'Giữ bản hiện tại và chờ bác sĩ cho chạy lại.'}]
+    if not work.issue.get('blocking_safety'):
+        options.insert(0, {'id': 'drop', 'label': _DROP, 'detail': 'Đóng điểm này và tiếp tục kiểm tra bản hiện tại.'})
+    payload = {
+        'slug': work.request.slug, 'station': question['station'], 'kind': 'case_conference',
+        'question': reason, 'context': question['context'], 'options': options, 'allow_free_text': allow_text,
+        'fingerprint': work.request.conference_id, 'signature': signature,
+    }
+    _open_question(root, work, payload, reason=reason)
+
+
+def _assignment_needs_doctor(root: Path, project: Path, work: Work, reason: str) -> None:
+    question_id = work.saved.get('doctor_assignment')
+    prior = next((row for row in reversed(doctor_questions.history(root, project.name))
+                  if row['id'] == question_id), None) if question_id else None
+    if prior:
+        _ask_again(root, work, prior, reason='Lượt sửa chưa được kiểm tra xong. Bác sĩ muốn xử lý thế nào?',
+                   allow_text=bool(_owner_targets(project, work)[0]))
+    else:
+        _ask(root, work, _fallback(work, reason))
+
+
+def _apply_answer(root: Path, project: Path, work: Work, question: dict) -> None:
     from healthvideo.workflows.runner import PAUSED_FILE
 
-    question = doctor_questions.ask(root, **payload)
-    if question.get('status') == 'answered':
-        answer = question.get('answer') or {}
-        option = next((row for row in payload['options'] if row['id'] == answer.get('option_id')), {})
-        if option.get('label') == 'Tạm dừng dự án':
-            write_yaml_atomic(holds.path_for(root, work.request.slug).with_name(PAUSED_FILE),
-                              {'reason': option['label'], 'question_id': question['id']})
-        _save(root, work, status='answered', round=work.latest['round'],
-              answer=' '.join(str(value) for value in (option.get('label'), option.get('detail'),
-                                                       answer.get('text')) if value))
-    elif question.get('status') != 'open':
-        _save(root, work, status='answered', round=-1, answer='Không mở được câu hỏi hội chẩn.')
+    answer = question['answer']
+    option = next((row for row in question['options'] if row['id'] == answer.get('option_id')), {})
+    label = option.get('label', '')
+    if label in {_PAUSE, 'Tạm dừng'}:
+        write_yaml_atomic(holds.path_for(root, work.request.slug).with_name(PAUSED_FILE),
+                          {'reason': label, 'question_id': question['id']})
+        _save(root, work, status='paused')
+        return
+    if label in {_DROP, 'Đóng issue', 'Bỏ issue'} and not work.issue.get('blocking_safety'):
+        verdict = cc.Decision(kind='drop_issue', reason=f'Bác sĩ chọn {label} ({question["id"]}).')
+        _save(root, work, status='drop', round=work.latest['round'], decision=verdict.model_dump(mode='json'))
+        _drop(root, work, verdict)
+        return
+    owner, targets = _owner_targets(project, work)
+    text = (answer.get('text') or '').strip()
+    if not text and label not in {_DIRECTION, _DROP, 'Đóng issue', 'Bỏ issue'}:
+        text = option.get('detail', '')
+    if not text:
+        _ask_again(root, work, question, reason='Bác sĩ muốn xử lý điểm này cụ thể thế nào?', allow_text=True)
+    elif not owner:
+        _ask_again(root, work, question,
+                   reason='Chưa có vai phù hợp để thực hiện hướng này. Bác sĩ chọn phương án nào?',
+                   allow_text=False)
+    else:
+        verdict = cc.Decision(kind='assign', owner_role=owner, action=text, targets=targets, close_criteria=[text])
+        _save(root, work, status='ready', round=work.latest['round'], decision=verdict.model_dump(mode='json'),
+              doctor_assignment=question['id'])
 
 
 def _drop(root: Path, work: Work, verdict: cc.Decision) -> None:
@@ -405,7 +480,7 @@ def _generate(root: Path, project: Path, work: Work, verdict: cc.Decision) -> No
         )
         product_review.reset_cycle_for_rebuild(project, reason=cc.STATION, advance_cycle=False)
     except (OSError, ValueError, incidents.IncidentError) as exc:
-        _ask(root, project, work, _fallback(work, str(exc)))
+        _assignment_needs_doctor(root, project, work, str(exc))
     else:
         finish_assignment(root, work)
 
@@ -434,7 +509,7 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
             _save(root, work, status='drop')
             _drop(root, work, verdict)
         else:
-            _ask(root, project, work, record)
+            _ask(root, work, record)
     elif (work.saved['status'] == 'ready' and work.request.trigger == 'needs_new_visual'
           and work.role != 'coordinator_senior'):
         _generate(root, project, work, cc.Decision.model_validate(work.saved['decision']))
@@ -442,11 +517,17 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
         _drop(root, work, cc.Decision.model_validate(work.saved['decision']))
     elif work.saved['status'] == 'question':
         _apply_question(root, work, work.saved['question'])
+    elif work.saved['status'] == 'answered':
+        answer = doctor_questions.answered_for_fingerprint(root, project.name, work.request.conference_id)
+        if answer:
+            _apply_answer(root, project, work, answer)
+        else:
+            _ask(root, work, _fallback(work, 'Cần xác nhận lại hướng xử lý của bác sĩ.'))
     else:
         reason = ('Issue vẫn mở sau khi giao sửa.' if work.saved['status'] != 'interrupted'
                   else 'Hội chẩn bị gián đoạn trước khi có quyết định.')
         _activity(root, work, f'Hội chẩn chuyển issue {work.request.issue.issue_id} cho bác sĩ. {reason}')
-        _ask(root, project, work, _fallback(work, reason))
+        _assignment_needs_doctor(root, project, work, reason)
 
 
 def _assignment_brief(verdict: cc.Decision) -> str:
@@ -490,8 +571,6 @@ def review_note(work: Work) -> str:
     if work.saved.get('status') == 'dropped':
         return (f'Issue {work.request.issue.issue_id} đã đóng qua hội chẩn. Giữ trạng thái resolved '
                 'và chấm lại tiêu chí theo bằng chứng hiện hành. Vẫn báo lỗi an toàn nếu có.')
-    if work.saved.get('status') == 'answered':
-        return f'Ý kiến bác sĩ cho issue {work.request.issue.issue_id}: {work.saved["answer"]}'
     verdict = cc.Decision.model_validate(work.saved['decision'])
     return f'Kiểm tra lại issue {work.request.issue.issue_id}. {_assignment_brief(verdict)}'
 

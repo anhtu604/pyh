@@ -1598,6 +1598,7 @@ def test_restore_repair_preserves_untouched_files_and_original_timestamps_avoidi
     assert not (rev / pr.REBUILD_MARKER).exists()
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_revise_product_checkpoint_defers_cooperating_writers_across_invoke_and_correction(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -1858,7 +1859,9 @@ def test_revise_product_valid_correction_succeeds_under_overlapping_reconcile(tm
 
 
 @pytest.mark.parametrize('unavailable', [False, True])
-def test_doctor_review_retry_waits_for_provider_without_consuming_decision(critic_job, monkeypatch, unavailable):
+def test_doctor_review_retry_waits_for_provider_without_consuming_decision(
+    critic_job, monkeypatch, unavailable, fake_coordinator,
+):
     from dataclasses import replace
     from datetime import UTC, datetime, timedelta
 
@@ -1890,6 +1893,7 @@ def test_doctor_review_retry_waits_for_provider_without_consuming_decision(criti
     dashboard.answer_doctor_question(root, slug, {
         'question_id': question['id'], 'option_id': 'retry', 'expected_revision': '001',
     })
+    assert len(fake_coordinator) == 1
     deadline = datetime.now(UTC) + timedelta(hours=1)
 
     def invoke(slots, prompt, **kwargs):

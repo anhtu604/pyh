@@ -1160,6 +1160,7 @@ def _approved_r5_project(root):
 
 
 @pytest.mark.parametrize(('exhausted', 'legacy_hold'), [(False, False), (True, False), (False, True)])
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review(tmp_path, exhausted, legacy_hold):
     from healthvideo.workflows import doctor_questions, incidents, repair_service
     from healthvideo.workflows.produce import _ensure_v2_medical_approval_current

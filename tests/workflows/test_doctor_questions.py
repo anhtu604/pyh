@@ -278,6 +278,7 @@ def test_runner_and_factory_skip_open_question_without_blocked_txt(tmp_path: Pat
     assert layout.manifest.active_revision == '001'
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_dashboard_answer_question_endpoint(tmp_path: Path, monkeypatch) -> None:
     project = create_v2_project_fixture(tmp_path / 'projects')
     monkeypatch.setattr(chat, 'start', lambda root, msg_id: None)

@@ -28,6 +28,7 @@ from tests.workflows.test_draft import _draft_args, _evidence_ready
     os.environ.get("PYH_REAL_RENDER_SMOKE") != "1",
     reason="set PYH_REAL_RENDER_SMOKE=1 to run actual Remotion",
 )
+@pytest.mark.real_process
 def test_real_production_and_package(
     tmp_path: Path,
     synthetic_workflow_brand,

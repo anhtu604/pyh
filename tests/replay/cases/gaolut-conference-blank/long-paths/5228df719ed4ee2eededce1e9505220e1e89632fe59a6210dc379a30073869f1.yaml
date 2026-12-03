@@ -1,0 +1,21 @@
+role: "fixer"
+can_do:
+  - "Đối chiếu phạm vi PR3-01 tại S03–S04 với danh sách đích khóa và đề xuất cách thực hiện, cách nghiệm thu trong lập trường hội chẩn."
+cannot_do:
+  - "Không có quyền sửa bất kỳ tệp sản phẩm nào vì can_edit rỗng. Storyboard, manifest và các đích locked nằm ngoài phạm vi thực hiện, kể cả các trường y khoa đã duyệt."
+  - "Không sinh được hình mới vì can_generate là false. Không chọn lại ảnh cũ dùng chung nếu làm lặp hình hoặc ảnh hưởng cảnh khác."
+  - "Không thay đổi lời đọc hoặc bất kỳ claim đã duyệt nào."
+proposal: >-
+  Chuyển PR3-01 cho điều phối viên xác định tệp thực thi phần hình nằm ngoài danh
+  sách locked và giao vai có quyền sửa tệp đó. Đề nghị đạo diễn hình lập mốc
+  theo từng cụm lời đọc đã duyệt trong đoạn 00:27–00:52 của S03–S04, lần lượt cho
+  thấy gan và vỏ thận, các nguyên liệu glycerol, lactate, axit amin, rồi đường được
+  tạo ra. Canh từng lần xuất hiện theo âm thanh, dùng hình y khoa có phép và chỉ
+  thể hiện các quan hệ có trong claim đã duyệt. Nếu cần hình mới, chuyển cho vai
+  có quyền sinh hình và quyền ghi tương ứng. Nếu chưa có cách thực hiện ngoài
+  đích locked, chuyển bác sĩ quyết định bước duyệt tiếp theo. Giữ nguyên lời đọc,
+  claim và mọi đích khóa trong phạm vi hội chẩn này.
+needs:
+  - "Điều phối viên xác định đường dẫn tệp không bị khóa và giao vai có quyền chỉnh sửa. Nếu cần hình mới, xác nhận thêm quyền sinh hình và quyền ghi của vai thực hiện."
+  - "Bản dựng S03–S04 có âm thanh, lời đọc và claim đã duyệt để đối chiếu từng mốc, cùng hồ sơ giấy phép và phạm vi sử dụng của hình y khoa dự kiến."
+  - "Product critic kiểm trực tiếp đoạn 00:27–00:52 của bản dựng cập nhật trước khi đóng PR3-01."

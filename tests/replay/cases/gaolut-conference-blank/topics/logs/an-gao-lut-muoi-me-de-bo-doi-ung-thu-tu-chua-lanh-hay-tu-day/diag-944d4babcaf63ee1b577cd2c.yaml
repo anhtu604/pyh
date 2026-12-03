@@ -1,0 +1,76 @@
+action: hold
+cause: 'legacy:duyệt sản phẩm lỗi: review budget exhausted: product. Rev 003 đã dùng
+  7/7 lượt product_review; lượt 7 không đạt trên đúng manifest hiện hành. Năm lỗi
+  còn mở vì hình vẫn lặp qua các ý và bằng chứng duyệt chưa đủ: ảnh tĩnh và báo cáo
+  chuyển động không thay được phát liên tục, khung 720p đã lấy không trúng bảng, và
+  chưa nghe âm thanh.'
+evidence:
+- 'Rev 003 · product_review: 7/7 lượt theo reviews/review-budget.yaml; topics/logs
+  của dự án, blocked.txt, xác nhận dừng ở bước duyệt sản phẩm.'
+- 'renders/render-manifest.json: SHA-256 40580a98cffc196ca15071127c5e5b31925074f5fc8840b0d9fd7e24adfcb2ec,
+  khớp render_sha256 của lượt 7 trong reviews/product-review-log.yaml; passed: false.'
+- 'PR3-01 · S01@00:00: hình bát cơm gần như giữ nguyên giữa 0–3 giây và 4–12 giây;
+  chưa đối chiếu nhịp hình với lời bằng phát liên tục.'
+- 'PR3-02 · S03@00:28: motion report đạt ngưỡng đứng hình 5 giây, nhưng S03–S04 vẫn
+  cùng hình gan trên mẫu; chưa xác nhận bước hình nhân quả ở S04 và S13–S18.'
+- 'PR3-03 · S23@04:16: sau bảng, mascot đổi chỗ hình bát cơm nhưng lặp tư thế; S37–S46
+  vẫn lặp mascot và hình bữa ăn khi lời chuyển ý.'
+- 'PR3-04 · S23@04:16: chữ bảng S23–S31 nhỏ trên contact sheet; khung 720p được kiểm
+  ở lượt 7 không chứa bảng, nên chưa xác nhận khả năng đọc.'
+- 'PR3-05 · S52@00:00: sheet CL01 có câu hỏi và thẻ kết, nhưng chưa phát liên tục
+  hook/outro CL01 và kết bản dài để xác nhận nhịp và nhận diện kênh.'
+- Log 20261202T084601032548-omniroute.log xác nhận cả năm issue còn mở, chưa xem phát
+  liên tục, chưa kiểm bảng trực tiếp ở 720p và chưa nghe âm thanh.
+files:
+- storyboard/storyboard.yaml
+- renders/video.mp4
+- renders/clips/CL01.mp4
+- renders/scene-timing.json
+- renders/clips/CL01.scene-timing.json
+- reviews/product-review-log.yaml
+tests:
+- Phát liền mạch có tiếng hook S01 0–12 giây, S03–S04, S13–S18, cụm sau bảng và S37–S46;
+  đối chiếu từng chuyển ý với lời đọc, ghi mã lỗi và mốc kiểm.
+- Xem trực tiếp bảng ở từng cảnh có bảng trong S23–S31 trên bản 720p, không phóng
+  to; ghi cảnh và mốc cho ô hoặc nhãn chưa đọc được.
+- Phát liền mạch hook/outro CL01 và kết bản dài; ghi nhận nhịp, nhận diện kênh và
+  điểm nào chưa kiểm được.
+delegate_role: null
+brief: Sau khi bác sĩ chọn hướng, đối chiếu bản dài và CL01 của rev 003 theo đúng
+  manifest nêu trên. Trả kết quả theo từng mã PR3-01 đến PR3-05, có mốc phát, bằng
+  chứng và thay đổi hình/dựng cụ thể cho phần chưa đạt. Giữ nguyên lời đọc, claim,
+  số liệu và hồ sơ duyệt y khoa. Không đặt lại budget hay tự xin thêm lượt; nếu sửa
+  đụng đầu vào đã khóa, dừng xin chỉ đạo mở lại đúng quy trình. Chỉ coi sản phẩm đạt
+  sau khi có kết quả duyệt sản phẩm độc lập trên đúng bản dựng.
+requires_doctor: null
+doctor_options:
+- label: Giao Thợ sửa hình theo chỉ đạo
+  detail: 'Đề xuất: xử lý gốc ba lỗi hình chưa theo lời và gom đủ bằng chứng cho hai
+    lỗi kiểm định, thay vì chấm lại từ ảnh tĩnh. Nếu cần đổi storyboard đã khóa, nộp
+    bản đề xuất theo cảnh để bác sĩ quyết định mở lại; không ghi đè.'
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Đối chiếu storyboard/storyboard.yaml với hai MP4 và scene timing. Với
+    PR3-01 tại S01@00:00, tách các nhịp hình 0–3 và 4–12 giây theo lời, tránh giữ
+    mãi khung bát cơm. Với PR3-02 tại S03@00:28, phân biệt trực quan các bước S03–S04
+    và S13–S18 theo đúng lời đã duyệt. Với PR3-03 tại S23@04:16, thay tư thế mascot
+    lặp sau bảng và tránh lặp hình bữa ăn qua S37–S46; gắn mỗi hình với một ý chăm
+    sóc đang nói. Với PR3-04 tại S23@04:16, kiểm chữ bảng S23–S31 ở 720p và đề xuất
+    phóng chữ hoặc chia bảng nếu không đọc được, giữ nguyên số liệu và nhãn. Với PR3-05
+    tại S52@00:00, phát liền hook/outro CL01 và kết bản dài để kiểm nhịp và nhận diện
+    kênh. Trả danh sách cảnh, mốc và chỉ dẫn dựng cho từng mã; phần nào đụng đầu vào
+    đã khóa thì chỉ đề xuất, chờ mở lại đúng quy trình.
+- label: Giao Thợ sửa nhịp dựng và độ rõ theo chỉ đạo
+  detail: Giữ cấu trúc storyboard và lời đọc. Ưu tiên kiểm đúng đoạn còn thiếu và
+    chỉ chỉnh trình bày khi phát hiện lỗi có thể sửa ở khâu dựng; nếu thiếu hình để
+    diễn đạt bước nhân quả thì báo lại, không che bằng hiệu ứng.
+  action: delegate
+  delegate_role: editor
+  direction: 'Dùng renders/video.mp4 và renders/clips/CL01.mp4 có tiếng để lập bảng
+    mốc PR3-01 S01@00:00, PR3-02 S03@00:28, PR3-03 và PR3-04 S23@04:16, PR3-05 S52@00:00.
+    Chỉ chỉnh phạm vi dựng được phép: canh điểm cắt theo nhịp lời ở hook, giảm giữ
+    khung lặp sau bảng và S37–S46 bằng hình đã có nếu khớp ý, tăng độ rõ chữ bảng
+    S23–S31 nếu khung 720p cho thấy khó đọc, và canh lại thẻ kết nếu phát liên tục
+    xác nhận lệch nhịp. Kiểm lại các đoạn tương ứng sau chỉnh. Nếu PR3-02 hoặc bất
+    kỳ mã nào cần đổi thiết kế cảnh hay đầu vào đã khóa, ghi mốc và chuyển điều phối,
+    không tự đóng lỗi.'

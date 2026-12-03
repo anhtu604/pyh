@@ -228,6 +228,7 @@ def test_asset_sha_and_provenance_required(tmp_path):
 
 
 @pytest.mark.skipif(os.environ.get('PYH_OPENMONTAGE_SMOKE') != '1', reason='Opt-in OpenMontage runtime smoke')
+@pytest.mark.real_process
 def test_real_audio_subtitle_smoke(tmp_path):
     props = fixture_props(tmp_path)
     output = tmp_path / 'smoke.mp4'

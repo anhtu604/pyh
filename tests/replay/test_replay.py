@@ -65,6 +65,7 @@ REPO = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).with_name("cases")
 MAX_TICKS = 6
 LIVE4_ASSET_CASE = 'vitamin-c-existing-asset-live4'
+LIVE5_CONFERENCE_CASE = 'gaolut-conference-blank'
 LIVE3_TICKETS = {
     "xuong-ca-produce-loop-ticket": "6f647c6fb6da",
     "hiv-credit-card-ticket": "604b61dd80c4",
@@ -180,6 +181,7 @@ def _offline(monkeypatch, root: Path, stubs: dict[Path, tuple[str, int]]) -> lis
         if name.startswith("healthvideo.") and getattr(module, "sha256_file", None) is sha256_file:
             monkeypatch.setattr(module, "sha256_file", sha_with_stubs)
     monkeypatch.setattr(subprocess, "Popen", forbidden)
+    monkeypatch.setattr(factory, "wake_background", lambda *_: None)
     monkeypatch.setattr(socket.socket, "connect", forbidden)
     monkeypatch.setattr(socket.socket, "connect_ex", forbidden)
     monkeypatch.setattr(socket, "getaddrinfo", forbidden)
@@ -443,7 +445,7 @@ def _exit(root, slug, project, layout, calls, previous, now) -> str | None:
 
 def _params():
     for case in sorted(CASES.iterdir()):
-        if case.name == LIVE4_ASSET_CASE or not (case / "replay.json").is_file():
+        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE} or not (case / "replay.json").is_file():
             continue
         yield pytest.param(case, id=case.name)
 
@@ -707,6 +709,38 @@ def test_replay_vitamin_c_existing_asset_live4(tmp_path, monkeypatch, can_releas
         assert 'Cần mở lại cổng y khoa.' in followup['question']
     assert not safety_errors, safety_errors
     assert not ticket.exists()
+
+
+def test_replay_gaolut_blank_conference_answer(tmp_path, monkeypatch):
+    root = (tmp_path / 'factory').resolve()
+    metadata, stubs = _restore(CASES / LIVE5_CONFERENCE_CASE, root)
+    captured_at, version = _capture_context(CASES / LIVE5_CONFERENCE_CASE, metadata)
+    _hermetic_environment(monkeypatch, root, metadata)
+    _pin_runtime(monkeypatch, captured_at, version, release=False)
+    safety_errors = _offline(monkeypatch, root, stubs)
+    if os.name == 'nt':
+        root = Path('\\\\?\\' + str(root))
+    entry, = load_queue(root)
+    project = root / 'projects' / entry.slug
+    ticket = root / 'topics/dev-tickets' / f'{entry.slug}-43562fc69171.yaml'
+    observed = files.read_yaml(ticket)
+    assert observed['code'] == 'conference.unresolved'
+    assert observed['input_hash'] == '28dc81da9341bfab'
+    assert doctor_questions.answered_for_fingerprint(root, entry.slug, observed['input_hash'])['answer']['text'] == ''
+    with_legacy_ticket = decision.next_action(root, entry.slug, now=captured_at)
+    # Replay the dispatch before the observed bad ticket was written.
+    ticket.unlink()
+    action = decision.next_action(root, entry.slug, now=captured_at)
+    assert action.step == 'conference_followup', action
+    assert with_legacy_ticket.step == 'conference_followup', with_legacy_ticket
+    deps = factory_deps.default_run_deps(root)
+    assert runner._run_topic(root, deps, entry, runner.RunReport(), once=True)
+    action = decision.next_action(root, entry.slug, now=captured_at)
+    question = doctor_questions.open_question(root, project.name)
+    assert action.kind == 'ask_doctor' and action.question_id == question['id']
+    assert question['fingerprint'] == observed['input_hash']
+    assert not ticket.exists()
+    assert not safety_errors, safety_errors
 
 
 def test_replay_deterministic(tmp_path, monkeypatch):

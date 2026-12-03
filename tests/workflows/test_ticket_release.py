@@ -19,7 +19,6 @@ from healthvideo.storage.queue import add_to_queue
 from healthvideo.telemetry import ACTIVITY_FILE
 from healthvideo.workflows import (
     app_update,
-    chat,
     dashboard,
     doctor_questions,
     factory,
@@ -38,13 +37,6 @@ from tests.helpers import (
 )
 from tests.workflows.test_repair_service import _make_v2_project_in_state
 from tests.workflows.test_runner import _setup_station12_revise_project
-
-
-@pytest.fixture(autouse=True)
-def _no_coordinator_worker(monkeypatch):
-    # Doctor answers still write chat history. These tests exercise ticket routing,
-    # so a coordinator must not outlive the fixture and invoke a real CLI.
-    monkeypatch.setattr(chat, 'start', lambda *_: None)
 
 
 def test_section_e_fixer_runs_all_revise_and_rework_steps_with_owner_scope(tmp_path: Path) -> None:
@@ -214,7 +206,7 @@ def test_section_e_cli_validate_is_readonly_and_uses_runner_validators(tmp_path:
     ('revise_medical', WorkflowState.NEEDS_MEDICAL_REVISION, 'writer'),
 ])
 def test_section_a_validation_rejection_never_opens_ticket(
-    tmp_path: Path, monkeypatch, step: str, state: WorkflowState, owner_role: str,
+    tmp_path: Path, monkeypatch, step: str, state: WorkflowState, owner_role: str, fake_coordinator,
 ) -> None:
     project = _make_v2_project_in_state(tmp_path / 'projects', state)
     slug = project.name
@@ -261,13 +253,14 @@ def test_section_a_validation_rejection_never_opens_ticket(
         'option_id': 'keep_existing_drop_fix',
         'expected_revision': '001',
     })
+    assert len(fake_coordinator) == 1
     assert not (logs / 'leader-guidance.yaml').exists()
     assert not (logs / 'blocked.txt').exists()
     assert not incidents.open_tickets(tmp_path)
 
 
 def test_section_b_needs_asset_never_opens_ticket_unless_doctor_chooses_option_2(
-    tmp_path: Path, monkeypatch,
+    tmp_path: Path, monkeypatch, fake_coordinator,
 ) -> None:
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.DRAFT_READY)
     slug = project.name
@@ -325,6 +318,7 @@ def test_section_b_needs_asset_never_opens_ticket_unless_doctor_chooses_option_2
         'option_id': 'open_asset_ticket',
         'expected_revision': '001',
     })
+    assert len(fake_coordinator) == 1
     tickets = incidents.open_tickets(tmp_path)
     assert len(tickets) == 1
     assert 'skin_barrier_cross_section' in tickets[0]['cause']
@@ -410,6 +404,7 @@ def test_section_c_ticket_auto_releases_once_per_new_commit(tmp_path: Path, monk
     assert read_yaml(legacy_path)['fixed_by'] == 'bbbbbbb'
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_section_d_obsolete_review_budget_ticket_persisted_and_excluded(tmp_path: Path, monkeypatch) -> None:
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
     slug = project.name

@@ -1156,6 +1156,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
     assert not (logs_r / 'leader-guidance.yaml').exists()
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_retry_project_allow_repair_release_and_orphaned_chat_step_marker(tmp_path, monkeypatch):
     from healthvideo.workflows import chat, dashboard_operations, production_retry
 
@@ -1425,6 +1426,7 @@ def test_over_step_diagnosis_only_mentions_exhausted_assets(tmp_path):
 
 
 @pytest.mark.parametrize('role', [None, 'storyboard_director', 'editor'])
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch, role):
     from dataclasses import replace
 
@@ -1511,6 +1513,7 @@ def test_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch, role):
 
 
 @pytest.mark.parametrize('used', [1, 3])
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_visual_budget_stop_rechecks_current_usage(tmp_path, monkeypatch, used):
     from healthvideo.domain.queue import QueueEntry
     from healthvideo.workflows import runner
@@ -1619,6 +1622,7 @@ def test_delegate_post_product_review_routes_to_revise_product_and_escapes_needs
     'Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng.',
     'agent không làm đổi trạng thái (revise_production, trạng thái needs_production_revision)',
 ])
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_chat_change_presentation_repair_carries_requests_and_limits_same_fault(tmp_path, monkeypatch, block):
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
     rev = project / 'revisions/001'
@@ -1785,6 +1789,7 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
     )
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_delegate_answer_reapplies_without_creating_new_question(tmp_path, monkeypatch):
     from healthvideo.workflows import doctor_questions
 
@@ -2159,6 +2164,7 @@ def _editorial_stop_fixture(root, monkeypatch):
 
 
 @pytest.mark.parametrize('option_count', [0, 2])
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_hold_diagnosis_routes_to_doctor_or_dev(tmp_path, monkeypatch, option_count):
     slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
     write_block_fixture(blocked, 'RuntimeError: presentation needs a decision', encoding='utf-8')
@@ -2191,6 +2197,7 @@ def test_hold_diagnosis_routes_to_doctor_or_dev(tmp_path, monkeypatch, option_co
     assert not repair.incidents.open_tickets(tmp_path)
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_product_hold_reopens_after_legacy_budget_evidence_changes(tmp_path, monkeypatch):
     slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
     rev = layout.artifact_root
@@ -2226,6 +2233,7 @@ def test_product_hold_reopens_after_legacy_budget_evidence_changes(tmp_path, mon
 
 
 @pytest.mark.parametrize('change', ['both', 'render', 'budget', 'issues', 'none'])
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_editorial_diagnosis_tracks_current_visual_evidence(tmp_path, monkeypatch, change):
     slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
     rev = layout.artifact_root
@@ -2467,6 +2475,7 @@ def test_completed_product_direction_releases_only_stale_duplicate(tmp_path, mon
         assert questions.open_question(tmp_path, slug)['id'] == 'dq-duplicate'
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_fixed_rejected_storyboard_ticket_retries_with_validator_feedback(tmp_path):
     from healthvideo.agents import AgentResult
     from healthvideo.workflows import runner

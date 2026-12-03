@@ -1,0 +1,108 @@
+schema_version: '1.0'
+id: S28
+start_frame: 12195
+duration_frames: 511
+narration: Chỗ rất dễ đọc nhầm trên mạng là thấy bài tóm tắt ghi hai nhóm chưa khác
+  biệt về độc tính. Nhiều người liền dịch vội thành nhịn ăn khi hóa trị an toàn tuyệt
+  đối y như ăn đủ. Chưa thấy khác biệt không có nghĩa là đã có giấy bảo đảm an toàn.
+shots:
+- id: S28_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N28
+    phrase: độc tính.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N28
+      phrase: độc tính.
+  text_windows: []
+  long_shot_reason: null
+- id: S28_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N28
+    phrase: độc tính.
+  end:
+    kind: phrase
+    line_id: N28
+    phrase: Chưa thấy
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N28
+      phrase: độc tính.
+    end:
+      kind: phrase
+      line_id: N28
+      phrase: Chưa thấy
+  text_windows: []
+  long_shot_reason: null
+- id: S28_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N28
+    phrase: Chưa thấy
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N28
+      phrase: Chưa thấy
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Chưa khác biệt không đồng nghĩa chắc chắn an toàn như nhau
+script_line_id: N28
+claim_id: C10
+chapter_id: CH04
+source_marker: '[3]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: 49d82877b26a0680cf84c4b89c0f2d9c2134f4e7e832606a87fda252d222938d
+status: ok

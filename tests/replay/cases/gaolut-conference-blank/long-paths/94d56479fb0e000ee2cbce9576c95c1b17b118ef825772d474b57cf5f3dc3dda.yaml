@@ -1,0 +1,33 @@
+scores:
+  giong_nguoi_that: 8
+  nhip_cau: 7
+  khong_lap_y: 7
+  hinh_anh: 7
+  ca_tinh: 7
+  dung_yeu_cau: 8
+summary: Bản sửa từng phần rút gọn dòng N53 (clip_outro của CL01) từ 44 từ xuống 33
+  từ, khớp nguyên văn giữa text và delivery, giữ trọn ý cảnh báo không tự thử nhịn
+  đói theo lời truyền miệng, hướng dẫn báo đội điều trị để đánh giá dinh dưỡng sớm
+  khi ăn kém hoặc sụt cân theo claim C08 [1], và lời mời xem bản đầy đủ tự nhiên,
+  không bán hàng. Rà tổng thể ngắn N01–N53 không phát hiện lỗi an toàn y khoa nghiêm
+  trọng.
+issues: []
+dropped_issues: []
+resolved_issues: []
+checked:
+- 'Đối chiếu diff tại N53 (purpose: clip_outro, clip_id: CL01, claim_id: C08, source_marker:
+  ''[1]''): lời đọc rút gọn còn 33 từ trong khung thời lượng mục tiêu, đồng bộ chính
+  xác giữa text và delivery (''[pause] ...''), giữ đủ cảnh báo không tự nhịn đói theo
+  truyền miệng, hành động báo đội điều trị đánh giá dinh dưỡng sớm (C08) và CTA mời
+  xem bản đầy đủ trên kênh.'
+- 'Kiểm tra ngữ cảnh liền kề N50–N52 trong script/script.yaml và cấu trúc clip dọc
+  CL01 trong posts/shorts-plan.yaml (S52 -> S04..S08 -> S53): mạch hỏi đáp khép trọn
+  từ câu hỏi mở đầu N52 tới lời chốt N53, câu kết chuẩn kênh N51 giữ nguyên.'
+- 'Xem tổng thể ngắn N01–N53 đối chiếu với script/outline.yaml, evidence/ledger.yaml
+  (C01–C13) và reviews/style-lint.json về an toàn y khoa (blocking_safety): không
+  có nguy cơ an toàn mới, giữ đúng giới hạn nguồn Abstract-only (RICE_GNG23, RICE_SR25B),
+  cá thể hóa mục tiêu đạm (C07) và nguyên tắc chăm sóc cuối đời (C12).'
+decisions: []
+issue_statuses: {}
+overall: 'Đạt vòng duyệt từng phần: dòng N53 rút gọn gọn nhịp (33 từ), đồng bộ delivery,
+  bám đúng claim C08 và giữ vững chuẩn an toàn y khoa toàn bài.'

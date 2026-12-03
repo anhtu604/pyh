@@ -329,6 +329,7 @@ def test_contact_sheets_sample_each_scene_and_beat_and_bind_final_render(tmp_pat
 
 
 @pytest.mark.skipif(shutil.which('ffmpeg') is None, reason='needs ffmpeg')
+@pytest.mark.real_process
 def test_contact_sheet_survives_more_than_100_sampled_frames(tmp_path):
     """Regression 2026-11-13: gout's beats produced >100 select terms and FFmpeg refused them."""
     import subprocess

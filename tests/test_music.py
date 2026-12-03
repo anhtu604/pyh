@@ -120,6 +120,7 @@ def test_music_rejects_invalid_duration(tmp_path, seconds):
         music.generate_music("calm", seconds=seconds, seed=42, out=tmp_path / "out.wav")
 
 
+@pytest.mark.real_process
 def test_mix_keeps_narration_duration(tmp_path):
     narration, background, out = (tmp_path / name for name in ("voice.wav", "music.wav", "mix.wav"))
     write_wav(narration, 1.137, channels=1)
@@ -144,6 +145,7 @@ def test_mix_keeps_narration_duration(tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg is not installed")
+@pytest.mark.real_process
 def test_mix_ducks_music_during_speech(tmp_path):
     voice, bed, mixed = (tmp_path / name for name in ("voice.wav", "bed.wav", "mixed.wav"))
     # -20 dBFS RMS voice is representative of narration, below the compressor's old threshold.

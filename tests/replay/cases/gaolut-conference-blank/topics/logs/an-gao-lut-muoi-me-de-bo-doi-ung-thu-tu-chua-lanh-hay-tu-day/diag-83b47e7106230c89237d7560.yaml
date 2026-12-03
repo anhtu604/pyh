@@ -1,0 +1,79 @@
+action: hold
+cause: 'Visual review của revision 003 đã dùng đủ 3/3 lượt. Lượt thứ ba ghi passed:
+  true và issues: [] trên danh mục ảnh cũ. Sau lượt sửa trình bày, storyboard đổi
+  các cảnh tham chiếu hai ảnh minh họa, gồm bổ sung ảnh bát gạo lứt ở nhóm cảnh bằng
+  chứng và ảnh bữa ăn ở S36. Bộ ứng viên hiện hành chưa có lựa chọn hoặc fallback
+  cho cả hai ảnh. Báo cáo thứ ba đã được lưu trong hồ sơ cũ và hash danh mục mà báo
+  cáo đó dùng khác hash của candidates.yaml hiện hành. Vì vậy xưởng dừng trước khi
+  chấm bộ hiện hành. issues: [] phản ánh lượt đã ghi, còn bộ hiện hành chưa có kết
+  luận chấm. Ghi chú bố cục về vùng chữ quanh bát và nhãn giải phẫu thuộc bộ khung
+  cũ, cần đối chiếu trên hình hiện hành để biết còn xuất hiện ở đâu.'
+evidence:
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt:1
+  — visual_review dừng ở 3/3, assigned_role=storyboard_director, issues=[].
+- 'projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/review-budget.yaml:1349
+  — có ba lượt visual. Lượt cuối tại dòng 1487–1550 ghi passed: true và issues: [],
+  với báo cáo SHA-256 f8659be1….'
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/visual/review-02.yaml:1
+  — báo cáo cũ ghi candidate_index_sha256 d0005499…. Bản cùng lượt được lưu thành
+  stale-review-f8659be135f7bc444f47978736634c34db00853271000d6cffec29558352190c.yaml.
+  Tệp reviews/visual-review.yaml hiện vắng mặt.
+- 'projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/visual/candidates.yaml:1
+  — SHA-256 f42e5da1…, review_count: 3. Ảnh bát ở S01, S20, S23–S29, S31–S32, S48
+  và S52, ảnh bữa ăn ở S34 và S36. Dòng 50–51 và 85–86 đều ghi selected và fallback
+  là null.'
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/20261130T085610626696-agy.log:3–20
+  — lượt sửa trình bày báo đổi cách dùng ảnh ở hook, nhóm cảnh nguồn và cảnh dinh
+  dưỡng. src/healthvideo/workflows/visual_review.py:476–505, 658–662 ghi rõ cách tính
+  hash từ các cảnh tham chiếu ảnh và lưu báo cáo cũ khi hash đổi.
+- src/healthvideo/workflows/repair_service.py:1262–1279 — lựa chọn retry_cycle của
+  bác sĩ có thể ghi thêm đúng một lượt cho bước đang bị chặn bằng grant_id, bảo toàn
+  lịch sử lượt đã dùng.
+files:
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/storyboard/storyboard.yaml
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/visual/candidates.yaml
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/visual/review-02.yaml
+- projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/reviews/review-budget.yaml
+tests:
+- Đối chiếu ba contact sheet hiện hành với danh mục ứng viên và các cảnh dùng hai
+  ảnh. Kiểm riêng bát và vùng chữ ở S01 16:9 và S52 9:16, ảnh bữa ăn ở S34/S36, và
+  ghi theo mã cảnh nếu nhãn giải phẫu cũ còn sai vị trí, quá nhỏ hoặc bị cắt trên
+  khung hiện hành.
+- Nếu bác sĩ cấp lượt bổ sung, xác nhận sổ ghi đúng một grant visual, giữ ba lượt
+  cũ, và báo cáo độc lập dùng hash của candidates.yaml tại thời điểm chấm. Xác nhận
+  mỗi nhóm ảnh có quyết định hợp lệ theo validator. Nếu vẫn chưa đạt, giữ trạng thái
+  dừng và bàn giao cảnh, khung hình cùng lỗi còn mở.
+delegate_role: null
+brief: Dùng storyboard revision 003 và ba contact sheet trong reviews/visual để rà
+  hai nhóm ảnh rice-bowl-table.png và balanced-meal-desk.png. Theo phạm vi bác sĩ
+  chọn, hoặc chuẩn bị bộ hình hiện hành cho lượt chấm độc lập, hoặc xử lý có giới
+  hạn phần bố cục ở các cảnh ưu tiên trước khi xin lượt chấm. Bàn giao mã cảnh, đường
+  dẫn ảnh, khung hình và hash danh mục để đối chiếu. Giữ dữ liệu y khoa, hồ sơ critic,
+  ngân sách đã dùng và cổng PIN. Việc chấm bộ ảnh hiện hành cần một lượt bổ sung được
+  bác sĩ chọn qua luồng của xưởng.
+requires_doctor: null
+doctor_options:
+- label: Cấp một lượt chấm hình cho bộ hiện hành
+  detail: Phương án đề xuất. Hai nhóm ảnh đã có ứng viên và contact sheet mới, danh
+    mục chỉ đang thiếu quyết định hợp lệ trên phạm vi cảnh đã sửa. Nút này ghi thêm
+    một lượt visual cho revision 003 và giữ lịch sử 3/3.
+  action: retry_cycle
+  delegate_role: null
+  direction: Dùng lượt bổ sung cho critic hình độc lập chấm ba contact sheet hiện
+    hành và các PNG trong candidates.yaml. Chốt mỗi nhóm ảnh bằng quyết định hợp lệ,
+    kiểm khung S01/S52 và S34/S36, cùng các cảnh mới dùng ảnh bát trong đoạn bằng
+    chứng. Báo cáo phải gắn hash danh mục hiện hành. Nếu còn lỗi, ghi mã cảnh, khung
+    hình và lý do rồi giữ dừng. Giữ nguyên báo cáo cũ và cổng duyệt.
+- label: Rà bố cục hook và cảnh bữa ăn trước khi chấm
+  detail: Giao giám đốc storyboard kiểm và xử lý các điểm nhìn thấy trên khung hiện
+    hành trước khi dùng thêm một lượt. Hướng này phù hợp nếu bác sĩ muốn chốt vùng
+    chữ của hook 16:9 và clip 9:16 trước. Việc giao vai chưa cấp lượt chấm.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Qua luồng sửa trình bày, giới hạn storyboard/storyboard.yaml ở S01/S52
+    và S34/S36. Dùng contact sheet hiện hành rà mép bát, thẻ chữ và mascot ở S01/S52,
+    cùng khung ảnh bữa ăn ở S34/S36. Chỉ chỉnh vị trí hoặc tỷ lệ phần tử nếu thấy
+    chồng chữ, sát mép hoặc khuất ảnh. Nếu khung đã ổn, bàn giao khung xác nhận và
+    giữ bố cục. Ghi kèm các cảnh khác dùng lại hai ảnh để critic kiểm theo danh mục
+    cuối. Bàn giao khung trước và sau nếu có sửa, giữ lời đọc, claim, nguồn, kết quả
+    critic và cổng PIN. Bộ hiện hành tiếp tục chờ lượt chấm hợp lệ sau bước này.

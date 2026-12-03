@@ -1,0 +1,29 @@
+incident_key: 5593287658798169792034c90e5c9920d52011d3d72717612cdfcdd4f403b446
+slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+revision: '003'
+station: visual_review
+code: 'legacy:reviewbudgetexhausted: review budget exhausted: visual; <n>/<n>; stop_and_present_to_doctor;
+  assigned_role=storyboard_director; evidence=e:\protect your health\projects\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day\revisions\<n>\reviews\review-budget.yaml;
+  issues=[]. present evidence and open issues to the doctor; await scoped guidance.
+  do not submit a gate or reset this revision budget.'
+target:
+  file: reviews/visual-review.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: 660d35b2ed3d8c8ce0741720f048f0c70133ca53a048f2eab275482babb87e6a
+klass: deterministic_data
+cause: 'ReviewBudgetExhausted: Review budget exhausted: visual; 4/4; stop_and_present_to_doctor;
+  assigned_role=storyboard_director; evidence=E:\Protect Your Health\projects\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day\revisions\003\reviews\review-budget.yaml;
+  issues=[]. Present evidence and open issues to the doctor; await scoped guidance.
+  Do not submit a gate or reset this revision budget.'
+status: obsolete
+opened_at: '2026-12-01T16:04:25.050374+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+evidence: []
+files: []
+obsolete_at: '2026-12-02T03:07:34.856263+00:00'
+obsolete_reason: Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật.

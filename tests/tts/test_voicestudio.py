@@ -33,6 +33,7 @@ def settings(tmp_path):
     return VoiceStudioSettings(ref_audio=ref, ref_text='Lời của file mẫu.')
 
 
+@pytest.mark.real_process
 def test_multipart_and_resample_and_separate_usage(tmp_path):
     calls = []
 
@@ -85,6 +86,7 @@ def test_reference_and_settings_are_bound_to_cache_identity(tmp_path):
         tts.cache_identity()
 
 
+@pytest.mark.real_process
 def test_real_local_voicestudio(tmp_path):
     from healthvideo.tts.vibi import load_voice_profile
 

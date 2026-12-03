@@ -1,0 +1,63 @@
+schema_version: '1.0'
+id: S47
+start_frame: 21562
+duration_frames: 66
+narration: Hỏi nhu cầu đạm, đừng tự kiêng.
+shots:
+- id: S47_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: cau_chot_khoi
+    compartment: khoi_S47
+    change: hien_cau_chot_ngan
+    outcome: dong_dinh_thong_diep
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: Hỏi nhu cầu đạm, đừng tự kiêng.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids:
+    - C07
+    exception_reason: null
+  long_shot_reason: null
+on_screen_text: Hỏi nhu cầu đạm, đừng tự kiêng.
+script_line_id: N47
+claim_id: C07
+chapter_id: CH05
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+mascot_pose: point_up
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: b404a1430e45f7008be3836b71234fcaa66b1525eb8fe27f38f11c8300820dba
+status: ok

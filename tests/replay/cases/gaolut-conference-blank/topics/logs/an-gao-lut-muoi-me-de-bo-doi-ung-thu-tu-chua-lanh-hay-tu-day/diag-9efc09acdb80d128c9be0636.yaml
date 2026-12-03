@@ -1,0 +1,82 @@
+action: hold
+cause: 'Revision 003 dừng ở product_review với mã legacy:duyệt sản phẩm lỗi: review
+  budget exhausted: product. Ngân sách đã dùng 6/6 lượt. Vòng 6 chưa đạt trên đúng
+  bản dựng hiện hành. QA xác nhận hai đoạn đứng hình, còn critic ghi nhận hình minh
+  họa lặp và giữ mở cả năm lỗi. Độ đọc của bảng ở 720p và nhịp mở, kết CL01 vẫn cần
+  kiểm khi phát video.'
+evidence:
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt:1
+  — rev 003 · product_review, 6/6 lượt, stop_and_present_to_doctor.
+- revisions/003/reviews/review-budget.yaml:44379 và :44743 — kết quả vòng 6 được ghi
+  với hash hiện hành sau khi bác sĩ cấp thêm một lượt tại mốc đã dùng 5 lượt.
+- 'revisions/003/renders/render-manifest.json — SHA-256 đã đối chiếu: aa8037a5a4880da5f24e9c433db9ace3a4163d10703ec5753c6dce66fe3f3877.'
+- 'revisions/003/reviews/product-review-log.yaml:33398 — vòng 6 chưa đạt, PR3-01 đến
+  PR3-05 đều còn mở, fixable: false, edits: [], blocking_safety: false.'
+- PR3-01 · S01@00:00 — Các mẫu ở 0–3 giây và 4–12 giây gần như cùng hình bát cơm.
+  Critic chưa xác nhận nhịp hình theo lời khi phát liên tục.
+- PR3-02 · S03@00:28 — reviews/video-qa.json ghi đứng hình ở S03 (27,87–38,97 giây)
+  và S09 (90,90–102,27 giây). S04 và S13–S18 cần kiểm diễn tiến hình theo từng bước
+  nhân quả.
+- PR3-03 · S23@04:16 — S23–S24 có bảng dữ liệu, các khung sau lặp hình bát cơm. S37–S46
+  phần lớn lặp hình cơ khi lời chuyển sang chăm sóc và hỏi bác sĩ.
+- PR3-04 · S23@04:16 — Chữ bảng S23–S31 nhỏ trên ảnh mẫu. Sáu khung 720p của vòng
+  6 đều ngoài các bảng cần kiểm.
+- PR3-05 · S52@00:00 — Sheet CL01 có câu hỏi và hình bát cơm. Critic chưa phát liên
+  tục phần mở S52, phần kết S53 và đoạn kết bản dài. QA ghi đuôi lặng CL01 từ 61,74
+  đến 65,11 giây.
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/20261201T124759852832-codex.log
+  — critic xác nhận đã xem contact sheet nhưng chưa phát video liên tục hoặc nghe
+  trực tiếp.
+files:
+- revisions/003/storyboard/storyboard.yaml
+tests:
+- Đối chiếu storyboard theo ID cảnh, lời đọc, claim, số liệu và nguồn đã duyệt.
+- Phát có tiếng đoạn mở, hai đoạn QA báo đứng hình, cụm cơ chế, cụm bảng, phần chăm
+  sóc, đoạn kết bản dài và toàn bộ CL01 trên bản dựng sau sửa. Kiểm lại QA chuyển
+  động và ghi mốc hoặc khung hình cho từng mã PR3.
+- Trích đúng khung bảng S23–S31 ở 720p, kiểm chữ, đơn vị và nguồn trên các bảng khi
+  phát.
+delegate_role: null
+brief: Đạo diễn storyboard xử lý theo phạm vi revise_product được bác sĩ chọn. Trong
+  revisions/003/storyboard/storyboard.yaml, chỉnh nhịp xuất hiện các lớp hình theo
+  lời ở S01 (khối khoảng dòng 155–354). Dùng các lớp hình được phép để thể hiện từng
+  bước nhân quả ở S03–S04, S09 và S13–S18 (các khối khoảng dòng 548–774, 1418–1526
+  và 1976–2721), ưu tiên hai đoạn QA báo đứng hình. Ở S23–S31 (khoảng dòng 3479–5242),
+  thay hình lặp bằng thẻ hoặc sơ đồ bám ý, lấy khung 720p đúng thời điểm hiện bảng
+  và tăng cỡ chữ hoặc chia bảng theo nhịp nếu khó đọc. Ở S37–S46 (khoảng dòng 6144–7804),
+  chọn hình có sẵn phù hợp từng ý về chăm sóc và trao đổi với đội điều trị. Đối chiếu
+  S52–S53 (từ khoảng dòng 8521) với CL01 trong posts/shorts-plan.yaml, phát có tiếng
+  renders/clips/CL01.mp4 và phần kết renders/video.mp4. Chỉnh nhịp hoặc bố cục hình
+  ở các cảnh được giao nếu bản phát xác nhận lỗi. Giữ lời đọc, claim, số liệu, nguồn
+  và tài sản đã duyệt. Bàn giao diff theo cảnh, mốc phát có tiếng, khung bảng 720p
+  và kết quả QA theo từng mã PR3. Chỉ đề nghị chấm độc lập khi đã có bằng chứng trên
+  bản dựng sau sửa và lượt được cấp theo quy trình.
+requires_doctor: null
+doctor_options:
+- label: Giao đạo diễn storyboard sửa nhịp hình và cụm bảng
+  detail: Phương án đề xuất. Sửa các đoạn đứng hình và hình lặp, kiểm đúng khung bảng
+    ở 720p, rồi xác minh nhịp mở, kết của CL01 và phần kết bản dài trên video phát
+    có tiếng.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Giao phạm vi revise_product trong storyboard/storyboard.yaml cho S01,
+    S03–S04, S09, S13–S18, S23–S31, S37–S46, S51 và S52–S53. Chia nhịp hiện hình theo
+    lời ở S01, thể hiện từng bước cơ chế và xử lý hai đoạn đứng hình tại S03, S09.
+    Thay hình lặp bằng hình bám ý ở cụm bảng và phần chăm sóc. Kiểm chữ, đơn vị và
+    nguồn ở 720p, sau đó tăng cỡ chữ hoặc chia bảng nếu cần. Phát có tiếng CL01 và
+    phần kết bản dài để xác nhận nhịp, nhận diện kênh và đuôi lặng. Bàn giao mốc phát,
+    khung 720p và QA cho từng mã PR3-01 đến PR3-05, giữ nguyên lời đọc và dữ liệu
+    y khoa.
+- label: Giao thợ dựng xử lý hai đoạn đứng hình và kiểm các điểm còn thiếu
+  detail: Khoanh trước phần sửa vào hai đoạn có cảnh báo QA. Dùng video phát liên
+    tục và khung bảng 720p để xác định chính xác phần còn lại cần giao đạo diễn storyboard.
+  action: delegate
+  delegate_role: editor
+  direction: Trong storyboard/storyboard.yaml, chỉ chỉnh thời điểm hiện các lớp hình
+    có sẵn ở S03 và S09 theo lời đọc, tại các đoạn 27,87–38,97 và 90,90–102,27 giây.
+    Kiểm QA sau sửa và báo lại nếu lớp hình hiện có vẫn thiếu bước minh họa. Đối chiếu
+    PR3-01, PR3-03, PR3-04 và PR3-05 trên bản dựng bằng phát có tiếng đoạn mở, cụm
+    bảng, phần chăm sóc và kết bản dài, cùng toàn bộ CL01. Trích đúng khung bảng 720p
+    để xác định dòng chữ khó đọc, ghi mốc hình còn lặp hoặc bị cắt và thời lượng đuôi
+    lặng. Bàn giao từng mã còn mở cho điều phối viên để khoanh cảnh cần thiết kế lại
+    trước khi xin lượt chấm độc lập.

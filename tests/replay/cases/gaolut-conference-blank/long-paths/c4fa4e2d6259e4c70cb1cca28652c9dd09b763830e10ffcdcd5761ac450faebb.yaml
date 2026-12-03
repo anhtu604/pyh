@@ -1,0 +1,12 @@
+role: "art_director"
+can_do:
+  - "Đề xuất diễn tiến hình và tiêu chí kiểm tra cho S03–S04 trong lập trường hội chẩn; quyền hiện tại không cho phép sửa tệp sản phẩm nào."
+cannot_do:
+  - "Không được sửa storyboard, manifest, component, tài nguyên hình hay bất kỳ tệp sản phẩm nào vì can_edit rỗng."
+  - "Không sinh được hình mới vì can_generate là false; không thay đổi các đích locked, lời đọc hoặc claim đã duyệt."
+  - "Không tự chọn lại ảnh cũ dùng chung khi có thể gây lặp hình hoặc làm hỏng cảnh khác; chưa có bằng chứng để xác nhận phương án hình đã khả thi."
+proposal: "Chuyển PR3-01 cho điều phối viên cấp quyền phù hợp cho vai thực hiện trên tệp sản phẩm không bị khóa, hoặc xin bác sĩ quyết định quy trình khi việc sửa cần chạm đích locked. Đề xuất diễn tiến S03–S04: theo đúng thứ tự và thời điểm của lời đọc đã duyệt, lần lượt thể hiện gan và vỏ thận, các nguyên liệu glycerol, lactate, axit amin, rồi đường được tạo ra; dùng hình y khoa có phép và chỉ biểu diễn quan hệ được claim trong ledger cho phép. Trước khi chọn lại tài nguyên hiện có, kiểm tra phạm vi sử dụng để tránh lặp hoặc ảnh hưởng cảnh khác. Giữ nguyên lời đọc, claim và mọi đích locked."
+needs:
+  - "Điều phối viên xác định tệp thực thi không bị khóa và giao vai có can_edit phù hợp; nếu cần hình mới, giao vai có can_generate và quyền ghi tương ứng."
+  - "Bản dựng S03–S04 có âm thanh, đối chiếu lời đọc với claim đã duyệt và danh mục hình y khoa cùng giấy phép, phạm vi dùng hiện tại."
+  - "Product critic kiểm trực tiếp bản dựng cập nhật; nếu phương án đòi thay đổi đích khóa hoặc nội dung y khoa đã duyệt, cần bác sĩ quyết định theo quy trình duyệt."

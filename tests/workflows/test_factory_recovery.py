@@ -187,6 +187,7 @@ def test_pyh003_double_lock_recovery_supersedes_duplicate_question_and_rebuilds(
     assert any(item.get('status') == 'superseded' for item in doctor_questions.history(tmp_path, SLUG))
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_doctor_answer_endpoint_marks_rebuild_and_avoids_duplicate_question(tmp_path: Path, monkeypatch) -> None:
     project = create_v2_project_fixture(tmp_path / 'projects')
     rev = project / REV
@@ -257,6 +258,7 @@ def test_doctor_answer_endpoint_marks_rebuild_and_avoids_duplicate_question(tmp_
         pr.require_passed_review(proj2, root=root2)
 
 
+@pytest.mark.usefixtures("wakeup_stamp_only")
 def test_accept_for_video_gate_submits_project_and_exposes_video_gate(tmp_path: Path, monkeypatch) -> None:
     proj = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
     rev = proj / REV
@@ -429,6 +431,7 @@ def test_cli_status_company_summary_and_coordinator_reply_topic(tmp_path: Path) 
     assert r3.topic == {'slug': 'abc', 'title': 'T', 'question': 'Q'}
 
 
+@pytest.mark.usefixtures("wakeup_stamp_only")
 def test_factory_wakeup_stamp_interrupts_sleep_and_runner_auto_voice_prep(
     tmp_path: Path, monkeypatch,
 ) -> None:

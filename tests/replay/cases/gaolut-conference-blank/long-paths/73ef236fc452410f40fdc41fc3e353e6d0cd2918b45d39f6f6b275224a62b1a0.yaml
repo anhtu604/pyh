@@ -1,0 +1,74 @@
+scores:
+  hinh_khop_loi: 4
+  hinh_ro: 3
+  nhip_dung: 5
+  am_thanh_phu_de: 6
+  mo_ket: 4
+  bai_dang: 5
+  dung_phong_cach_pyh: 5
+summary: "Chưa đạt, chưa nên chuyển bác sĩ. Quan sát từ contact sheet (18 sheet định kỳ + 20 sheet hook/chuyển cảnh + 4 sheet cơ chế): (1) S21-S31 (03:46-06:00) là khối bằng chứng nhưng hình chỉ là một đường cong tam giác giữ chỗ, giữa hình hiện mã nội bộ 'lam_ro_y_chinh_1..5' và có chữ đè lên nhau (S21@03:48, S27@05:00); không có số liệu hay biểu đồ thật. (2) Hook S01 0-3 s hoàn toàn là nền kem trống, mascot chỉ vào ở khoảng 00:04; câu hỏi mở bài không hiện lên hình. (3) Cảnh cơ chế S03, S09, S13, S15, S17 trống 8-12 s (chỉ có thẻ nhỏ góc trái) rồi mới hiện hình; S04 và S10 chỉ có 2 nhãn chung chung, S14/S16/S18 dùng lại cùng một hình cơ chỉ đổi nhãn, nên không dựng được chuỗi nhân quả. (4) Mascot chiếm 60,8% khung hình storyboard (video-qa cảnh báo >35%), nhiều đoạn dài chỉ có mascot đứng yên (S35-S50) không có hình minh họa; trái hợp đồng R5 'mascot chỉ ở câu chốt'. (5) Posts: mục lục trong mô tả có mốc 12:00 vượt quá độ dài video (09:24) và các mốc 04:25/02:53 lệch với cảnh thực tế. Dữ liệu QA (không phải quan sát): quality-report story median 3,07 s/P90 3,83 s đạt; mechanism median 12,2 s/P90 13,6 s đạt nhưng S18_SH01 dài 15,9 s; video-qa ghi motion error 'S52' và 4 component giải phẫu mới (liver_organ, muscle_protein_turnover, muscle_tumor_amino_acid_balance, muscle_wasting_section) chưa được duyệt. Chưa nghe âm thanh: pronunciation-qa còn cảnh báo N01 'bàn'->'bản', N06 'xuôi'->'xôi' và 'acid amine' không xác nhận được; chuyển coordinator/bác sĩ nghe lại trước cổng. Chưa xem clip dọc CL01 (chỉ có thông số probe 1080x1920 đạt), chưa xem MP4 liên tục."
+issues:
+  - issue_id: PR3-01
+    at: "S21@03:46-S31@06:00"
+    criterion: hinh_khop_loi
+    problem: "Khối cập nhật bằng chứng (9 nghiên cứu, 625 người, 7 RCT, RR 1,038 KTC 95% 0,844-1,278...) chỉ hiện đường cong tam giác giữ chỗ, không có số liệu hay sơ đồ thật; hình không minh họa nội dung lời đọc."
+    fix: "Storyboard director thay hình giữ chỗ bằng thẻ nguồn/biểu đồ đúng số liệu trong ledger (visual source_card hoặc diagram vector có giấy phép), mỗi ý một nhịp 3-6 s."
+    fixable: false
+  - issue_id: PR3-02
+    at: "S21@03:48"
+    criterion: hinh_ro
+    problem: "Mã nội bộ 'lam_ro_y_chinh_1..5' hiện giữa khung hình ở S21-S31 (thấy rõ ở S21@03:52, S24@04:32, S27@05:04, S29@05:20); ở S21@03:48 và S27@05:00 chữ tiêu đề đè lên nhau/bị cắt."
+    fix: "Loại token placeholder khỏi nhãn hiển thị và rút gọn nhãn trong storyboard/shot plan; render lại. Cần storyboard director sửa nguồn nhãn."
+    fixable: false
+  - issue_id: PR3-03
+    at: "S01@00:00-00:03"
+    criterion: mo_ket
+    problem: "Hook 0-3 s toàn nền kem trống (hook-transitions sheet-01), không chữ, không hình; mascot chỉ xuất hiện khoảng 00:04. Câu hỏi mở đầu không hiện trên hình nên hook yếu."
+    fix: "Storyboard director đặt thẻ câu hỏi hoặc hình hook xuất hiện từ khung 0 và đưa hook vào cửa sổ 0-3 s."
+    fixable: false
+  - issue_id: PR3-04
+    at: "S03@00:28-00:39"
+    criterion: hinh_khop_loi
+    problem: "Cảnh cơ chế S03 trống khoảng 12 s (chỉ có thẻ 'organ' nhỏ ở góc), hình gan chỉ hiện từ S04@00:40; tương tự S09 (01:32-01:43), S13 (02:24-02:35), S15 (02:48-02:59), S17 (03:12) trống 8-12 s. Lời đang giải thích nhưng hình không có gì."
+    fix: "Storyboard director dựng dần sơ đồ ngay từ đầu cảnh cơ chế, mỗi bước nhân quả 3-6 s, thay vì nền trống rồi mới hiện hình."
+    fixable: false
+  - issue_id: PR3-05
+    at: "S04"
+    criterion: hinh_khop_loi
+    problem: "Cơ chế tân tạo đường chỉ có 2 nhãn chung chung ('Tân tạo đường', 'Vỏ thận') trên hình gan tĩnh; S14/S16/S18 dùng lại cùng hình cơ chỉ đổi nhãn ('Thiếu vật liệu'/'Tăng tháo dỡ', 'Chuyển hóa'/'Triệu chứng', 'Cơn nặng'/'Khối cơ'), không có mũi tên hay bước nhân quả dựng dần nên không minh họa được cơ chế. S18_SH01 dài 15,9 s."
+    fix: "Storyboard director làm sơ đồ có ít nhất 3 bước nhân quả (nguyên liệu -> gan/vỏ thận -> đường; thiếu đạm + viêm -> tháo dỡ cơ), tách S18 thành các bước 3-6 s."
+    fixable: false
+  - issue_id: PR3-06
+    at: "S11-S20, S32-S50"
+    criterion: dung_phong_cach_pyh
+    problem: "Mascot chiếm 60,8% khung hình (video-qa cảnh báo vượt 35%), nhiều đoạn dài chỉ có mascot đứng yên không kèm hình minh họa (vd S35-S42 từ 06:28 đến 07:56); trái hợp đồng R5 mascot chỉ ở câu chốt."
+    fix: "Storyboard director thay các cảnh mascot dài bằng thẻ/sơ đồ, giữ mascot ở câu chốt."
+    fixable: false
+  - issue_id: PR3-07
+    at: "S51@09:16"
+    criterion: hinh_ro
+    problem: "Thẻ nguồn ảnh giữ khoảng 8,2 s (quá 6 s theo D1) và hiện ID nội bộ 'servier-liver-gallbladder', 'servier-kidney-section' thay vì tên hình tiếng Việt."
+    fix: "Rút gọn thời gian giữ thẻ credit còn <=6 s và thay ID bằng tên mô tả trong storyboard/manifest."
+    fixable: false
+  - issue_id: PR3-08
+    at: posts
+    criterion: bai_dang
+    problem: "Mục lục chương trong youtube_description có mốc 12:00 vượt độ dài video (09:24) và 08:17 nằm gần cuối; các mốc 02:53 và 04:25 không khớp điểm bắt đầu cảnh thực (S15 ~02:46, S21 ~03:46). Mô tả nói 'ba câu hỏi' nhưng liệt kê bốn gạch đầu dòng."
+    fix: "Tính lại mốc chương theo scene-timing.json (không vượt 09:24) và đồng bộ số câu hỏi trong mô tả."
+    fixable: true
+    edits:
+      - path: "projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/003/posts/posts.yaml"
+        start_line: 16
+        end_line: 21
+  - issue_id: PR3-09
+    at: "N01, N04, N06"
+    criterion: am_thanh_phu_de
+    problem: "Chưa nghe audio. pronunciation-qa còn cảnh báo N01 'bàn'->'bản', N06 'xuôi'->'xôi' và 'acid amine' (N04) không xác nhận được cách đọc Việt; video-qa ghi motion error 'S52'."
+    fix: "Coordinator/bác sĩ nghe lại các đoạn này và kiểm profiles/pronunciation.vi.yaml; kiểm lỗi motion S52."
+    fixable: false
+checked:
+  - "Đã mở đủ 18 contact sheet định kỳ (S01-S51), 4 sheet cơ chế và 3 sheet hook/chuyển cảnh đầu (sheet-01 đến sheet-03, tới S06) từ review-frames; chưa mở sheet-04 đến sheet-20 của hook-transitions."
+  - "Đã đọc quality-report.json (story median 3,07 s/P90 3,83 s; mechanism median 12,2 s/P90 13,6 s), video-qa.json (video 1920x1080, drift 1 ms, clip CL01 1080x1920 probe đạt, pronunciation blocking 0), pronunciation-qa.json, style-lint.json, posts.yaml và shorts-plan.yaml."
+  - "Chưa nghe âm thanh, chưa xem MP4 liên tục và chưa xem contact sheet clip dọc CL01; không kết luận đạt về âm thanh/phụ đề cháy."
+  - "Posts: không hứa chữa khỏi, có caveat không thay thế điều trị và dẫn claim ledger."
+decisions: []

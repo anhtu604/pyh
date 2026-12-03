@@ -114,6 +114,7 @@ def fake_runner(calls):
 
 @pytest.mark.skipif(shutil.which('ffmpeg') is None, reason='FFmpeg unavailable')
 @pytest.mark.parametrize('dense', [False, True])
+@pytest.mark.real_process
 def test_batch_extraction_matches_individual_video_frames(tmp_path, monkeypatch, dense):
     project, renders, _ = setup_project(tmp_path, video=True)
     video = renders / 'video.mp4'

@@ -132,6 +132,7 @@ def test_scene_fallback_and_repeated_chapter_ids():
         ("A", 0, 60), ("B", 60, 120), ("A", 120, 180)]
 
 
+@pytest.mark.real_process
 def test_ffmpeg_copy_and_single_audio_mux(tmp_path):
     opts = setup(tmp_path)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",

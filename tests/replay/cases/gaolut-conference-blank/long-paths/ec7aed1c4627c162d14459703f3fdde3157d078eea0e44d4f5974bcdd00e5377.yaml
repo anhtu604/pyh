@@ -1,0 +1,8 @@
+role: "product_critic"
+can_do:
+  - "Kiểm lại đúng tiêu chí và cảnh của issue sau khi vai sở hữu cập nhật"
+cannot_do:
+  - "Không tự sửa storyboard, asset hay component"
+proposal: "Để đóng PR3-01 theo tiêu chí hinh_khop_loi tại S03–S04, cần thấy diễn tiến hình trong khoảng 00:27–00:52 tương ứng với lời đọc đã duyệt: gan, vỏ thận, các nguyên liệu glycerol, lactate, axit amin và đường được tạo ra xuất hiện theo các bước phù hợp với lời; hình y khoa phải có phép và nội dung bám claim đã duyệt. Điều này giúp người xem theo được nội dung thay vì nhìn một hình gan gần như không đổi. Giữ nguyên lời đọc, claim và các đích locked. Chưa kiểm được kết quả sau cập nhật vì hồ sơ hội chẩn chưa cung cấp bản dựng hoặc bằng chứng cập nhật; chỉ đóng issue sau khi kiểm trực tiếp bản dựng đó."
+needs:
+  - "Bản dựng cập nhật đoạn 00:27–00:52 có âm thanh, cùng đối chiếu claim đã duyệt và giấy phép của hình y khoa được sử dụng."

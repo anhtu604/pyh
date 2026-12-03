@@ -1,0 +1,48 @@
+guidance_version: 1
+revision: '003'
+role: storyboard_director
+step: revise_product
+brief: 'Sửa phần trình bày trong storyboard/storyboard.yaml ở các cảnh dưới đây. Giữ
+  nguyên lời đọc, claim, nguồn và các trường y khoa đã duyệt.
+
+  - Cảnh trong chỉ đạo: S01, S03, S04, S11, S12, S21, S22, S23, S24, S25, S26, S27,
+  S28, S29, S30, S31, S32
+
+
+  Chỉ đạo:
+
+  Sửa storyboard/storyboard.yaml tại S03–S04 bằng chuỗi hình gan, vỏ thận, glycerol,
+  lactate, axit amin và bước tạo đường theo lời đã duyệt. Ở S11–S12, dùng hình bữa
+  ăn để minh họa riêng năng lượng, đạm và vi chất. Ở S21–S22, minh họa đối tượng,
+  kết quả và giới hạn nghiên cứu theo từng ý. Ở S01, dựng năm shot có hành động khác
+  nhau theo câu hỏi và lời cảnh báo. Ở S23–S32, thay tư thế mascot lặp bằng hình theo
+  từng ý nghiên cứu và dành mascot cho câu chốt khi phù hợp. Dùng hình y khoa có quyền
+  sử dụng, giữ phần y khoa đã duyệt và xem các đoạn dựng mẫu liên tục để đối chiếu
+  hình với lời và đo lại nhịp shot thực.'
+at: '2026-12-03T06:38:13.226831+00:00'
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+scenes:
+- S01
+- S03
+- S04
+- S11
+- S12
+- S21
+- S22
+- S23
+- S24
+- S25
+- S26
+- S27
+- S28
+- S29
+- S30
+- S31
+- S32
+source: doctor-escalation
+question_id: dq-2ea282cf0554

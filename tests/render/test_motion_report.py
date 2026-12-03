@@ -81,6 +81,7 @@ def test_brand_outro_allows_twelve_seconds_static_and_flags_over_fifteen():
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+@pytest.mark.real_process
 def test_ffmpeg_pipe_reads_static_video_and_propagates_errors(tmp_path):
     video = tmp_path / "still.mp4"
     subprocess.run([

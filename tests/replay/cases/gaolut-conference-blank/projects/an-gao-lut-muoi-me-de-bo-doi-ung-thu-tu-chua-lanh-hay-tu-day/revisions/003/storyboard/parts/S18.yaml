@@ -1,0 +1,120 @@
+schema_version: '1.0'
+id: S18
+start_frame: 7466
+duration_frames: 449
+narration: Cái cân ở nhà thật thà lắm, có bao nhiêu ký là nó cộng gộp hết vào một
+  cục. Nó đâu có mắt thần soi riêng xem cơ đang rút đi hay mỡ đang che hộ. Thấy kim
+  cân đứng yên mà vội mừng cơ bắp vẫn nguyên vẹn là dễ bị nó đánh lừa đấy. Nhìn ngoại
+  hình hay đứng lên cân một lần cũng không đủ để tự loại trừ hay tự chẩn đoán suy
+  mòn.
+shots:
+- id: S18_SH01
+  kind: mechanism
+  tier: pathology
+  component: ZoomChain
+  asset_paths:
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: can_nang_tong
+    compartment: bieu_tuong_can
+    change: cong_gop_tong_can_nang
+    outcome: khong_tach_rieng_co_va_mo
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: Nó đâu
+  - actor: khoi_co_va_mo
+    compartment: co_van
+    change: co_rut_di_khi_mo_che_ho
+    outcome: can_tong_khong_soi_rieng_duoc_co
+    start:
+      kind: phrase
+      line_id: N18
+      phrase: Nó đâu
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: kim cân
+  - actor: kim_can_dung_yen
+    compartment: bieu_tuong_can
+    change: tao_cam_giac_an_toan_gia
+    outcome: de_bi_danh_lua_ve_khoi_co
+    start:
+      kind: phrase
+      line_id: N18
+      phrase: kim cân
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: ngoại hình
+  - actor: nhin_ngoai_hinh
+    compartment: danh_gia_lam_sang
+    change: chua_du_loai_tru_suy_mon
+    outcome: can_danh_gia_chuyen_mon
+    start:
+      kind: phrase
+      line_id: N18
+      phrase: ngoại hình
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Cân nặng
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: soi riêng
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Khối cơ
+    start:
+      kind: phrase
+      line_id: N18
+      phrase: soi riêng
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: đánh lừa
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Con số cân nặng ổn định hoặc ngoại hình đầy đặn chưa đủ loại trừ
+  hay chẩn đoán mất cơ.
+on_screen_text: Cân nặng chưa trả lời riêng chuyện khối cơ
+script_line_id: N18
+claim_id: C04
+chapter_id: CH03
+source_marker: '[2]'
+visual: timelapse
+explainer_layer_id: L4
+anatomy:
+  subject: muscle_wasting_section
+  state: diseased
+  severity: 0.55
+  motion: Giữ hình cơ vân với mask hao hụt định tính bên cạnh biểu tượng cân tổng
+    không gắn số; không chẩn đoán suy mòn từ ngoại hình.
+evidence_highlight: null
+visual_assets: []
+script_sha256: a5306d1f1c6a081ef08e45db0fa7d39128e246c605a8f06cb034909342f324bc
+status: ok

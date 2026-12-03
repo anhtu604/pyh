@@ -136,6 +136,10 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         for ticket in incidents.open_tickets(root):
             if ticket.get("slug") != slug or ticket.get("revision") not in {"", None, revision}:
                 continue
+            if (ticket["code"] == "conference.unresolved"
+                    and ticket.get("input_hash") in (holds.read(path, "conferences") or {})):
+                # Older tickets used the conference ID alone and did not require a completed doctor assignment.
+                continue
             if (repair_service._is_review_budget_ticket(ticket)
                     or runner._ticket_released_by_config_change(
                         root, slug, ticket, project_dir=project, brief_context=brief,
@@ -214,11 +218,18 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 root, layout, _company(), has_hold=bool(block or prod), allow_new=allow_new,
             )
             if conference:
+                if conference.step == "conference_question_error":
+                    return _no_exit(revision, conference.step, "Không mở được câu hỏi hội chẩn.",
+                                    key=conference.request.conference_id)
                 if conference.step == "conference_unresolved":
+                    assignment = conference.saved["decision"]
                     failure = incidents.Incident(
                         revision, conference.step, "conference.unresolved", incidents.Target(),
-                        conference.request.conference_id, "deterministic_data",
-                        "Issue vẫn cần xử lý sau khi bác sĩ trả lời hội chẩn.",
+                        canonical_json_hash([conference.request.conference_id, conference.saved["doctor_assignment"]]),
+                        "deterministic_data",
+                        f"Issue {conference.request.issue.issue_id} vẫn mở. "
+                        f"Đã giao {assignment['owner_role']} theo hướng bác sĩ: {assignment['action']} "
+                        f"(đích sửa: {', '.join(assignment['targets'])}).",
                     )
                     ticket_path = incidents._ticket_directory(root) / f"{slug}-{failure.key()[:12]}.yaml"
                     if not ticket_path.is_file():

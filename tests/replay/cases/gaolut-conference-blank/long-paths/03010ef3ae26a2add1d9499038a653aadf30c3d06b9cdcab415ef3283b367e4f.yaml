@@ -1,0 +1,132 @@
+scores:
+  hinh_khop_loi: 5
+  hinh_ro: 6
+  nhip_dung: 5
+  am_thanh_phu_de: 7
+  mo_ket: 6
+  bai_dang: 7
+  dung_phong_cach_pyh: 6
+summary: Chưa đạt; lượt kiểm hình được bác sĩ cấp cho bộ hiện hành. Đã xem khung mẫu
+  nhưng chưa xem phát liên tục hoặc nghe trực tiếp. Giữ điểm vòng trước và chuyển
+  coordinator đối soát issue, ngân sách và phần chưa kiểm; không tự nộp cổng.
+issues:
+- at: S01@00:00
+  criterion: hinh_khop_loi
+  problem: Hình gan sai ở hook đã được thay bằng bát gạo lứt, nhưng các mẫu 0–3 giây
+    và 4–12 giây vẫn gần như cùng một hình; chưa chứng minh nhịp hình theo lời.
+  fix: Giao storyboard director kiểm và thiết kế lại nhịp hình hook theo lời; xác
+    nhận bằng video phát liên tục.
+  fixable: false
+  issue_id: PR3-01
+  blocking_safety: false
+  edits: []
+- at: S03@00:28
+  criterion: nhip_dung
+  problem: QA ghi đứng hình 27,87–38,97 giây và 90,90–102,27 giây tại S03 và S09;
+    các khung mẫu lặp gần như nguyên hình. S04 và S13–S18 cần kiểm bước nhân quả thực,
+    không tính đổi nhãn là beat.
+  fix: Giao storyboard director kiểm và bổ sung bước hình nhân quả có căn cứ, sau
+    đó đối chiếu bản dựng và QA.
+  fixable: false
+  issue_id: PR3-02
+  blocking_safety: false
+  edits: []
+- at: S23@04:16
+  criterion: hinh_khop_loi
+  problem: S23–S24 đã có bảng dữ liệu; tuy nhiên các khung tiếp theo trở lại bát cơm
+    lặp, và S37–S46 phần lớn lặp hình cơ khi lời chuyển sang ghi nhận bữa ăn, hỏi
+    bác sĩ và chăm sóc cuối đời.
+  fix: Giao storyboard director thiết kế hình cụ thể theo từng ý và lời đã duyệt.
+  fixable: false
+  issue_id: PR3-03
+  blocking_safety: false
+  edits: []
+- at: S23@04:16
+  criterion: hinh_ro
+  problem: Các bảng dữ liệu hiện khá nhỏ trong khung mẫu; sáu khung 720p không bao
+    gồm bảng S23–S31 nên chưa xác nhận chữ bảng đọc được ở 720p. Các cảnh S18 và S19
+    trong ảnh hiện hành không trống như báo cáo cũ.
+  fix: Kiểm khung 720p thực của các bảng và chỉnh thiết kế chữ nếu không đọc được;
+    coordinator phân đúng phạm vi.
+  fixable: false
+  issue_id: PR3-04
+  blocking_safety: false
+  edits: []
+- at: S52@00:00
+  criterion: mo_ket
+  problem: 'Đã xem sheet CL01: hook có câu hỏi và hình bát cơm, song ảnh mẫu không
+    chứng minh nhịp chuyển động hook hay kết liên tục; QA hiện tại không còn nêu lỗi
+    S52 riêng.'
+  fix: Kiểm phát liên tục hook và outro của CL01 cùng kết bản dài, xác nhận nhịp và
+    nhận diện kênh.
+  fixable: false
+  issue_id: PR3-05
+  blocking_safety: false
+  edits: []
+checked:
+- Đã chạy review-frames --every 4 thành công, đọc hai index, mở 18 sheet định kỳ,
+  20 sheet hook/chuyển cảnh, đủ sáu khung 720p và sheet CL01. Ảnh chỉ chứng minh các
+  khung mẫu.
+- Đối chiếu script, storyboard, scene-timing, video-qa, quality-report, posts, pronunciation
+  profile và chuẩn A. Chuẩn A chỉ tham khảo, không chặn riêng revision này.
+- 'QA: video dài 563,933 giây, -14,0 LUFS, true peak -1,0 dBTP, không phát hiện khoảng
+  lặng; CL01 65,109 giây, -16,4 LUFS, -4,5 dBTP, đuôi lặng 61,743–65,109 giây. Đây
+  là số đo, không phải nghe trực tiếp.'
+- Quality report khai báo story median 3,07 giây, P90 3,83 giây; mechanism median
+  12,2 giây; frame intervals không tự chứng minh thay nhãn là shot hoặc beat nhân
+  quả. QA ghi hai khoảng freeze dài S03 và S09; chưa xem MP4 phát liên tục để đối
+  chiếu.
+- Timing có thời điểm và độ dài từng cảnh; chưa xác minh đồng bộ từng chữ. Sheet CL01
+  có phụ đề ở sáu thời điểm, chưa đủ chứng minh vùng an toàn hoặc timing toàn clip.
+  Không trừ điểm vì thiếu phụ đề cháy cứng 16:9.
+- Lexicon có ESPEN, glycerol, lactate, protein, axit và amin. Chưa nghe trực tiếp
+  giọng, nhạc, âm lượng hoặc các thuật ngữ; cần bác sĩ nghe tại cổng video sau khi
+  đủ điều kiện.
+- Mô tả YouTube có mốc chương 12:00 vượt thời lượng thực 9:23,933; đã nêu cho coordinator
+  xem xét, không mở issue mới ở phần không đổi của vòng sau.
+- 'Báo cáo trước ghi PR3-06 đã xử lý: dòng Corrigendum hiện phân biệt không dùng làm
+  nguồn cho C03. Nhật ký ghi mã issue từng tái sử dụng và ngân sách đã vượt mức cơ
+  bản; bác sĩ đã cấp một lượt chấm hình hiện hành.'
+- Đã mở 18 sheet định kỳ, 20 sheet chuyển cảnh, sáu khung 720p và sheet CL01; chưa
+  xem video liên tục, chưa nghe âm thanh. Giữ điểm gần nhất vì hết ngân sách D4; chuyển
+  coordinator đối soát.
+issue_statuses:
+  PR3-01: still_open
+  PR3-02: still_open
+  PR3-03: still_open
+  PR3-04: still_open
+  PR3-05: still_open
+overall: Chưa đạt; chuyển coordinator đối soát các lỗi còn mở và bằng chứng, không
+  submit cổng.
+decisions:
+- id: D1
+  where: S03@00:28
+  question: Nhãn vỏ thận có chỉ đúng giải phẫu không?
+  why_hard: Cần bác sĩ đối chiếu vùng được chỉ với ảnh gốc.
+  options:
+  - id: A
+    label: Giữ để đối chiếu
+    effect: Giữ bản hiện hành trong lúc kiểm tra.
+    recommended: false
+    keep: true
+  - id: B
+    label: Đối chiếu hình thận có phép
+    effect: Giao đúng vai xử lý nếu nhãn sai.
+    recommended: true
+    keep: false
+- id: D2
+  where: S04@00:40
+  question: Bác sĩ nghe giúp glycerol, lactate, axit amin, ESPEN và protein có đúng
+    lexicon không?
+  why_hard: Chưa nghe trực tiếp; thuật ngữ gắn claim C01 và C07 cần xác nhận.
+  options:
+  - id: A
+    label: Giữ bản thu chờ nghe
+    effect: Giữ âm thanh hiện tại.
+    recommended: false
+    keep: true
+  - id: B
+    label: Giao giám đốc giọng đọc nếu sai
+    effect: Xử lý phát âm theo đúng vai.
+    recommended: true
+    keep: false

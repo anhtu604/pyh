@@ -1,0 +1,63 @@
+schema_version: '1.0'
+id: S33
+start_frame: 14857
+duration_frames: 70
+narration: Giảm cân không chứng minh diệt u.
+shots:
+- id: S33_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: cau_chot_khoi
+    compartment: khoi_S33
+    change: hien_cau_chot_ngan
+    outcome: dong_dinh_thong_diep
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: Giảm cân không chứng minh diệt u.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids:
+    - C11
+    exception_reason: null
+  long_shot_reason: null
+on_screen_text: Giảm cân không chứng minh diệt u.
+script_line_id: N33
+claim_id: C11
+chapter_id: CH04
+source_marker: '[1, 3, 4]'
+visual: whiteboard
+evidence_highlight: null
+mascot_pose: myth_bust
+visual_assets:
+- path: assets/brand/myth_bust.png
+  role: mascot
+  pose: myth_bust
+script_sha256: bad372568f23c6a5d958e5874def1ff858c6995a400889ce2a37be74437e70df
+status: ok

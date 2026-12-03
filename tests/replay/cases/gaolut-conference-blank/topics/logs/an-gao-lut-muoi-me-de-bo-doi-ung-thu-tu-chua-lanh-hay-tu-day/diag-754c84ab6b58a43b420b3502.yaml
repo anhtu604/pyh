@@ -1,0 +1,66 @@
+action: hold
+cause: Revision 003 dừng ở product_review vì đã dùng 5/5 lượt theo trạng thái chặn
+  hiện hành. Vòng 5 chưa đạt và giữ mở PR3-01 đến PR3-05 trên đúng hash manifest bản
+  dựng. Nhịp hình còn lặp ở hook, các đoạn cơ chế và phần chăm sóc, cùng hai khoảng
+  đứng hình do QA ghi nhận. Lượt cuối chỉ kiểm khung mẫu, nên khả năng đọc bảng ở
+  720p, nhịp hook và outro lúc phát liền mạch, và âm thanh nghe trực tiếp vẫn cần
+  xác minh.
+evidence:
+- 'topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt
+  — mã dừng legacy:duyệt sản phẩm lỗi: review budget exhausted: product. Rev 003 ·
+  product_review đã dùng 5/5 lượt, với năm issue còn mở.'
+- reviews/review-budget.yaml và log 20261130T104932537711-codex.log của dự án ghi
+  vòng 5 chưa đạt. SHA-256 của renders/render-manifest.json khớp 73c0f0afafdce7bc503385c293fdd689d8db409f4f1abf280896bbf31b7d442c.
+- PR3-01 · S01@00:00 — Hook đã dùng hình bát gạo lứt, nhưng các mẫu 0–3 giây và 4–12
+  giây gần như cùng một hình. Chưa xác nhận hình chuyển theo lời khi phát liên tục.
+- PR3-02 · S03@00:28 — QA ghi đứng hình 27,87–38,97 giây ở S03 và 90,90–102,27 giây
+  ở S09. S04 và S13–S18 còn cần đối chiếu chuyển động với từng bước nhân quả.
+- PR3-03 · S23@04:16 — S23–S24 đã có bảng dữ liệu. Các cảnh tiếp theo lặp hình bát
+  cơm. S37–S46 phần lớn lặp hình cơ khi lời chuyển sang ghi nhận bữa ăn, hỏi bác sĩ
+  và chăm sóc cuối đời.
+- PR3-04 · S23@04:16 — Chữ bảng trông nhỏ trong khung mẫu. Sáu ảnh 720p đã xem thiếu
+  các bảng S23–S31, nên khả năng đọc bảng ở 720p vẫn chưa được xác nhận.
+- PR3-05 · S52@00:00 — Ảnh mẫu CL01 có câu hỏi và hình bát cơm. QA hiện hành không
+  còn báo riêng lỗi S52. Nhịp hook, outro CL01 và đoạn kết bản dài cần được kiểm khi
+  phát liên tục.
+files: []
+tests: []
+delegate_role: null
+brief: Đạo diễn storyboard phụ trách các khối cảnh S01, S03–S04, S09, S13–S18, S23–S31
+  và S37–S46 trong revisions/003/storyboard/storyboard.yaml, cùng các mục hình tương
+  ứng trong assets/asset-manifest.yaml nếu cần thay asset. Bám lời đã duyệt để thiết
+  kế lại nhịp mở đầu, thể hiện từng bước nhân quả bằng chuyển động có nghĩa, và dùng
+  hình riêng cho bảng dữ liệu, ghi nhận bữa ăn, hỏi đội điều trị và chăm sóc cuối
+  đời. Kiểm chữ ở 720p và chỉnh cỡ chữ hoặc bố cục khi khó đọc. Đối chiếu S52 và outro
+  S53 theo posts/shorts-plan.yaml và bản phát CL01 để bàn giao điểm cần chỉnh cho
+  vai phụ trách clip. Bàn giao danh sách cảnh và mục asset cần đổi theo từng mã PR3,
+  kèm mẫu 720p của bảng và đoạn phát có tiếng ở hook, vùng QA báo đứng hình, đoạn
+  kết bản dài và CL01. Giữ nguyên lời, claim, kết quả critic và hồ sơ duyệt. Nghiệm
+  thu bằng QA và phát liên tục trên bản dựng sau sửa trước khi đề nghị kiểm định độc
+  lập theo quy trình.
+requires_doctor: null
+doctor_options:
+- label: Giao đạo diễn storyboard sửa các cảnh đã khoanh
+  detail: Phương án đề xuất. Sửa nhịp hình ở S01, S03/S09, các cảnh cơ chế và cụm
+    bảng, thay hình cơ lặp ở S37–S46. Dùng bản phát có tiếng và ảnh bảng 720p để quyết
+    định phần cần chỉnh thêm, gồm cả hook và outro CL01.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Thực hiện brief theo PR3-01 đến PR3-05. Khoanh thay đổi theo ID cảnh
+    trong storyboard.yaml và asset-manifest.yaml, bàn giao đầu việc CL01 theo S52–S53.
+    Đối chiếu hai khoảng đứng hình với QA và bản phát thực, đọc bảng S23–S31 ở 720p,
+    rồi kiểm liền mạch mở và kết của bản dài và CL01. Giữ nguyên nội dung y khoa đã
+    duyệt.
+- label: Kiểm đoạn phát và bảng 720p trước khi chốt phạm vi sửa
+  detail: Chọn hướng này nếu muốn xác định chính xác cảnh nào cần dựng lại. Bác sĩ
+    chỉ đạo một vòng kiểm định có phạm vi trên bản dựng hiện hành, tập trung vào các
+    bằng chứng chưa có ở lượt 5.
+  action: retry_cycle
+  delegate_role: null
+  direction: Chỉ thực hiện khi lượt kiểm bổ sung được cấp theo quy trình. Trên đúng
+    hash manifest hiện hành, phát video.mp4 có tiếng qua S01, hai khoảng QA báo đứng
+    hình, S04 và S13–S18, cụm S23–S31, S37–S46 và đoạn kết. Kiểm chữ bảng bằng ảnh
+    trích đúng các cảnh S23–S31 ở 720p. Phát toàn bộ renders/clips/CL01.mp4 có tiếng
+    để kiểm nhịp hook S52, phụ đề và kết S53. Ghi mốc thời gian và ảnh minh chứng
+    cho từng mã PR3-01 đến PR3-05 rồi giao sửa các lỗi còn tái hiện. Giữ nguyên lịch
+    sử 5/5 lượt và chỉ chuyển bước khi đủ điều kiện hiện hành.

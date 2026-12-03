@@ -1,0 +1,70 @@
+action: hold
+cause: Revision 003 dừng tại visual_review vì bộ đếm vận hành đã chạm 4/4 lượt (3
+  lượt cơ sở và 1 lượt bác sĩ đã cấp ngày 30/11/2026). Ba sự kiện cuối được tính vào
+  ngân sách nhưng sổ không có recorded_result cho chúng. Báo cáo cũ không khớp danh
+  mục ảnh hiện hành, còn bảng khung hình bản dựng cuối gắn với manifest cũ. Chưa có
+  căn cứ kết luận một cảnh cụ thể trên bản hiện hành bị loại hoặc đã đạt; issues=[]
+  ở điểm dừng không thay thế kết quả critic.
+evidence:
+- 'visual · rev 003 · visual_review: Ngân sách visual đã dùng 4/4 lượt. blocked.txt
+  và incidents.yaml:2759 ghi mã dừng legacy:reviewbudgetexhausted: review budget exhausted:
+  visual; issues=[].'
+- 'reviews/review-budget.yaml:1349 và :45055: review_budget_status xác nhận used=4,
+  limit=4, exhausted=true. Ba sự kiện 23:00:25, 23:01:42 và 23:03:01 ngày 01/12/2026
+  (UTC+7) được tính nhưng không có recorded_result; review_count: 5 trong candidates.yaml
+  không phải bộ đếm vận hành.'
+- Log 20261201T160027436363-omniroute.log, 20261201T160144236579-omniroute.log và
+  20261201T160302993061-omniroute.log ghi các lượt dừng rà soát; log cuối xác nhận
+  chưa mở ảnh hoặc contact sheet và không ghi visual-review.yaml.
+- 'reviews/visual/candidates.yaml: cả hai nhóm ảnh có selected và fallback rỗng. SHA-256
+  danh mục hiện hành bắt đầu bằng 7340ff95, không khớp adb8c3ef trong review-04.yaml.'
+- 'renders/render-manifest.json: SHA-256 hiện hành là ee6addf51fa8ca0a942138423048b411ceedf3cd330f2a0f126b68249fc3384a;
+  reviews/visual/final-contact-sheets.yaml:2 trỏ tới manifest khác (2530be16…), không
+  dùng để xác nhận bản dựng này.'
+files:
+- storyboard/storyboard.yaml
+- reviews/visual/candidates.yaml
+- reviews/visual/review-04.yaml
+- reviews/visual/final-contact-sheets.yaml
+- reviews/review-budget.yaml
+- renders/render-manifest.json
+- renders/video.mp4
+tests:
+- Đối chiếu SHA-256 của manifest, MP4 và danh mục ứng viên với hồ sơ ảnh dùng để bàn
+  giao hoặc chấm; không dùng bảng khung hình của bản khác.
+- Trước khi chấm, xác nhận có lượt visual được bác sĩ cấp rõ phạm vi và phép kiểm
+  ngân sách cho phép chạy; sau khi chấm, xác nhận báo cáo critic gắn đúng đầu vào
+  và mọi lỗi còn mở có mã cảnh, khung hình và tiêu chí.
+delegate_role: null
+brief: 'Chốt bộ đầu vào hình của revision 003 trước khi xin chấm: đối chiếu hai nhóm
+  ảnh trong storyboard/storyboard.yaml với candidates.yaml và lấy khung kiểm từ MP4
+  có manifest hiện hành. Bàn giao một bảng cảnh–ứng viên–khung hình kèm hash, nêu
+  rõ cảnh thiếu ảnh hoặc bố cục không đạt nếu có. Giữ nguyên lời đọc, dữ liệu y khoa,
+  báo cáo critic, sổ ngân sách và các cổng; không ghi nhận đạt nếu chưa có kết quả
+  critic độc lập cho đúng đầu vào.'
+requires_doctor: null
+doctor_options:
+- label: Giao đối soát bộ hình hiện hành trước
+  detail: Đề xuất. Kiểm hai nhóm ảnh chưa có lựa chọn trong danh mục và lấy khung
+    từ bản MP4 hiện hành thay cho bảng khung cũ. Không dùng thêm lượt visual.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: 'Đối chiếu storyboard/storyboard.yaml với reviews/visual/candidates.yaml:
+    nhóm ảnh bát gạo lứt ở S01/S20/S48/S52, nhóm ảnh bữa ăn ở S34/S36/S37/S41/S42/S44.
+    Trích khung từ MP4 hiện hành để rà ảnh có hiện hay không, vùng chữ và phần mascot
+    che ảnh. Bàn giao bảng cảnh–ứng viên–khung kèm hash danh mục, MP4 và manifest;
+    chỉ ghi ứng viên đề xuất, không điền quyết định critic, không dựng lại hoặc xin
+    mở cổng. Nếu đầu vào chưa khớp, chỉ rõ cảnh và tệp cần xử lý trước khi xin một
+    lượt chấm có phạm vi.'
+- label: Cấp một lượt chấm hình có điều kiện
+  detail: Chỉ chọn nếu hai nhóm ảnh và bộ khung đã được đối soát theo bản hiện hành.
+    Cấp đúng một lượt bổ sung cho visual của revision 003, giữ lịch sử 4/4; không
+    cấp lượt cho bước sản phẩm và không mở cổng.
+  action: retry_cycle
+  delegate_role: null
+  direction: Trước khi dùng lượt bổ sung, xác nhận bộ ảnh và khung hình khớp danh
+    mục cùng manifest đã đối soát; nếu chưa khớp, giữ dừng và báo đầu vào lệch. Cho
+    critic hình độc lập chấm đúng hai nhóm ảnh và các cảnh dùng lại ảnh, ưu tiên thẻ
+    chữ và mascot ở S01/S52, bố cục ảnh bữa ăn ở S34/S36. Yêu cầu báo cáo gắn hash
+    danh mục hiện hành và nêu mã cảnh, khung hình, tiêu chí cho mọi lỗi còn mở. Không
+    tự cấp lượt tiếp, sửa kết quả cũ hoặc nộp cổng.

@@ -76,6 +76,7 @@ def test_retry_stale_busy_and_changed_approval_fail_before_clear(project, monkey
     assert read_yaml(project / 'project.yaml')['state'] == 'medically_approved'
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_retry_clears_via_api_without_worker_or_approval_change(project, monkeypatch):
     root, project = project
     cleared = []
@@ -101,6 +102,7 @@ def test_retry_does_not_release_unchanged_validation_failure(project, monkeypatc
     assert cleared == []
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_retry_releases_blocked_research_while_factory_is_running(tmp_path, monkeypatch):
     from healthvideo.workflows import production_retry
 
@@ -136,6 +138,7 @@ def test_retry_releases_blocked_research_while_factory_is_running(tmp_path, monk
     assert (project / 'project.yaml').read_bytes() == before
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
 def test_pause_and_resume_writes_sidecar_without_killing_production(project, monkeypatch):
     import json
     import os
@@ -354,6 +357,7 @@ def test_project_traversal(tmp_path, slug):
         ops.project_operations(tmp_path, slug)
 
 
+@pytest.mark.usefixtures("wakeup_stamp_only")
 def test_real_production_retry_integration_with_app_routes(project, monkeypatch):
     import json
     import threading

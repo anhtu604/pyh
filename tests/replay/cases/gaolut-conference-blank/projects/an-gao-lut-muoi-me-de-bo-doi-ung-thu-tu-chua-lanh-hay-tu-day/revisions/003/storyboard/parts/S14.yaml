@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S14
+start_frame: 5650
+duration_frames: 493
+narration: Nếu ví cơ thể như xưởng sửa chữa, chuyện này giống vừa ít vật liệu đưa
+  vào, vừa tăng tháo dỡ bên trong. Ăn kém và tăng phân giải có thể cùng xảy ra. Cái
+  tên suy mòn dùng cho một vấn đề như thế; đừng hiểu thành khối u đang ngoạm cơ hay
+  hút riêng từng miếng thức ăn.
+shots:
+- id: S14_SH01
+  kind: mechanism
+  tier: pathophysiology
+  component: ZoomChain
+  asset_paths:
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: vat_lieu_vao
+    compartment: xuong_co
+    change: giam_luong_dua_vao
+    outcome: thieu_nguyen_lieu_sua_chua
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N14
+      phrase: dỡ bên
+  - actor: qua_trinh_thao_do
+    compartment: xuong_co
+    change: tang_phan_giai_ben_trong
+    outcome: hao_hut_mo_co_song_song
+    start:
+      kind: phrase
+      line_id: N14
+      phrase: dỡ bên
+    end:
+      kind: phrase
+      line_id: N14
+      phrase: một vấn
+  - actor: hieu_lam_khoi_u
+    compartment: hinh_anh_khai_niem
+    change: bac_bo_u_ngoam_co
+    outcome: giu_mo_ta_khoa_hoc
+    start:
+      kind: phrase
+      line_id: N14
+      phrase: một vấn
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Thiếu vật liệu
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N14
+      phrase: dỡ bên
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Tăng tháo dỡ
+    start:
+      kind: phrase
+      line_id: N14
+      phrase: dỡ bên
+    end:
+      kind: phrase
+      line_id: N14
+      phrase: một vấn
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Suy mòn giống xưởng vừa thiếu vật liệu vào vừa tăng tháo dỡ bên trong.
+on_screen_text: Vừa thiếu vật liệu vào, vừa tăng tháo dỡ
+script_line_id: N14
+claim_id: C03
+chapter_id: CH03
+source_marker: '[2]'
+visual: comparison
+explainer_layer_id: L3
+anatomy:
+  subject: muscle_tumor_amino_acid_balance
+  state: diseased
+  severity: 0.55
+  motion: 'So sánh hai chiều trên khối cơ vân: giảm vật liệu đưa vào đi cùng tăng
+    tháo dỡ bên trong; không vẽ khối u ăn cơ.'
+evidence_highlight: null
+visual_assets: []
+script_sha256: 60d89c651d19ba4cc86f40f3dbe610594f0ee96cd2fcd5aed0a8cb3da6fdc20d
+status: ok

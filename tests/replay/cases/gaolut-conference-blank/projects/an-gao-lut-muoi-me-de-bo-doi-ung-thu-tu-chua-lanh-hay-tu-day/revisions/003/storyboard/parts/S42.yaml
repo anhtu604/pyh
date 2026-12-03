@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S42
+start_frame: 18983
+duration_frames: 533
+narration: Cứ bắt đầu từ những món giàu năng lượng, giàu đạm mà bụng mình êm cái đã,
+  rồi thiếu đâu mới bàn chuyện bổ sung dinh dưỡng cùng đội chăm sóc. Đừng để mấy vỏ
+  hộp in chữ đại bổ lấp lánh ngoài kia giành quyền kê thực đơn của bác sĩ.
+shots:
+- id: S42_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N42
+    phrase: rồi thiếu
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N42
+      phrase: rồi thiếu
+  text_windows: []
+  long_shot_reason: null
+- id: S42_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N42
+    phrase: rồi thiếu
+  end:
+    kind: phrase
+    line_id: N42
+    phrase: vỏ hộp
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N42
+      phrase: rồi thiếu
+    end:
+      kind: phrase
+      line_id: N42
+      phrase: vỏ hộp
+  text_windows: []
+  long_shot_reason: null
+- id: S42_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N42
+    phrase: vỏ hộp
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N42
+      phrase: vỏ hộp
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Tư vấn, thức ăn giàu đạm, xử lý triệu chứng, cân nhắc bổ sung
+script_line_id: N42
+claim_id: C08
+chapter_id: CH05
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 87695e80d8d2ebb66f2c4be7d1af47f8f528a395a4e51e32f35052bcfb6bf216
+status: ok
+mascot_pose: point_up

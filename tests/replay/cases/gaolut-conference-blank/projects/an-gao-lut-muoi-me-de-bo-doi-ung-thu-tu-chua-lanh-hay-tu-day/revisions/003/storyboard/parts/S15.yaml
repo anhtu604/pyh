@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S15
+start_frame: 6143
+duration_frames: 396
+narration: Khi viêm và rối loạn chuyển hóa còn hoạt động thì tăng ăn có thể vẫn chưa
+  chặn được mất cân hoặc tạo lại mô. Bởi vậy, một người đã cố ăn mà vẫn hao đi cần
+  được đánh giá thêm. Đừng vội kết tội họ chưa cố gắng đủ.
+shots:
+- id: S15_SH01
+  kind: mechanism
+  tier: pathophysiology
+  component: ScaleChain
+  asset_paths:
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: viem_chuyen_hoa
+    compartment: co_the
+    change: van_dang_hoat_dong
+    outcome: can_tro_tao_lai_mo
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N15
+      phrase: chặn được
+  - actor: tang_an_don_thuan
+    compartment: khoi_co_van
+    change: chua_du_chan_mat_can
+    outcome: van_con_hao_hut
+    start:
+      kind: phrase
+      line_id: N15
+      phrase: chặn được
+    end:
+      kind: phrase
+      line_id: N15
+      phrase: hao đi
+  - actor: nguoi_benh_co_an
+    compartment: cham_soc_lam_sang
+    change: can_danh_gia_them
+    outcome: khong_ket_toi_nguoi_benh
+    start:
+      kind: phrase
+      line_id: N15
+      phrase: hao đi
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Viêm chuyển hóa
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N15
+      phrase: chặn được
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Cần đánh giá
+    start:
+      kind: phrase
+      line_id: N15
+      phrase: chặn được
+    end:
+      kind: phrase
+      line_id: N15
+      phrase: hao đi
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Khi viêm và rối loạn chuyển hóa còn hoạt động, tăng ăn đơn thuần
+  có thể chưa chặn hao hụt.
+on_screen_text: Tăng ăn đơn thuần có thể chưa chặn mất cân
+script_line_id: N15
+claim_id: C13
+chapter_id: CH03
+source_marker: '[2]'
+visual: comparison
+explainer_layer_id: L3
+anatomy:
+  subject: muscle_tumor_amino_acid_balance
+  state: diseased
+  severity: 0.6
+  motion: Giữ khối cơ vân; thể hiện khi viêm và rối loạn chuyển hóa còn hoạt động,
+    tăng ăn đơn thuần có thể chưa chặn được mất cân.
+evidence_highlight: null
+visual_assets: []
+script_sha256: e93150fce7b62d918b649ab3ed80b11b1418b8e71c3ecceec1d84a4ece55ea0d
+status: ok

@@ -1,0 +1,79 @@
+action: hold
+cause: Trạm 12 chưa đạt ở revision 003. Báo cáo chấm vòng 5 đánh dấu PR3-01 đến PR3-05
+  còn mở và vượt phạm vi thợ dựng trong lượt đó. Các cảnh mở, cơ chế và phần diễn
+  giải vẫn cần thiết kế lại nhịp hình hoặc chọn hình sát lời đã duyệt. Báo cáo còn
+  thiếu khung 720p đúng cảnh có bảng và bằng chứng xem liên tục phần mở, kết.
+evidence:
+- 'product · rev 003 · product_review: Ngân sách product đã dùng 5/6 lượt theo phiếu
+  dừng. Đối chiếu reviews/review-budget.yaml, lượt đặt chỗ phát sinh trong lúc điều
+  tra chưa có kết quả vòng mới để thay báo cáo vòng 5. Kiểm lại ngân sách thực tế
+  trước khi đặt lượt chấm.'
+- 'escalation · rev 003 · product_review: blocked.txt và incidents.yaml ghi mã legacy:duyệt
+  sản phẩm lỗi: trạm <n> chưa đạt và RuntimeError: duyệt sản phẩm lỗi: Trạm 12 chưa
+  đạt; lỗi vượt phạm vi thợ dựng, cần xử lý trước khi nộp bác sĩ.'
+- 'renders/render-manifest.json · SHA-256 đã đối chiếu: aa8037a5a4880da5f24e9c433db9ace3a4163d10703ec5753c6dce66fe3f3877.'
+- 'PR3-01 · S01@00:00: Bát gạo lứt đã thay hình gan, nhưng mẫu 0–3 giây và 4–12 giây
+  gần như cùng một hình. Chưa xác nhận nhịp theo lời khi phát liên tục.'
+- 'PR3-02 · S03@00:28: QA ghi hai khoảng đứng hình 27,87–38,97 giây và 90,90–102,27
+  giây tại S03 và S09. S04 và S13–S18 cần kiểm các bước hình nhân quả.'
+- 'PR3-03 · S23@04:16: S23–S24 đã có bảng dữ liệu. Các khung tiếp theo lặp hình bát
+  cơm. S37–S46 phần lớn lặp hình cơ khi lời chuyển sang ghi bữa ăn, hỏi bác sĩ và
+  chăm sóc cuối đời.'
+- 'PR3-04 · S23@04:16: Bảng nhỏ trong khung mẫu. Sáu khung 720p đã xem chưa bao phủ
+  bảng ở S23–S31 nên còn thiếu kiểm tra độ đọc.'
+- 'PR3-05 · S52@00:00: Đã xem sheet CL01. QA hiện hành không còn báo riêng lỗi S52.
+  Còn thiếu kiểm tra phát liên tục phần mở và kết của CL01 cùng phần kết bản dài.'
+files:
+- storyboard/storyboard.yaml
+- renders/video.mp4
+- renders/clips/CL01.mp4
+- reviews/video-qa.json
+- reviews/product-review-log.yaml
+- reviews/review-budget.yaml
+tests:
+- Xem liên tục S01 trong 12 giây đầu và các đoạn S03, S04, S09, S13–S18. Đối chiếu
+  video với QA để xác nhận hình tiến theo từng ý hoặc bước nhân quả và hai khoảng
+  đứng đã được xử lý.
+- Trích bảng thực ở 720p tại các cảnh có bảng trong S23–S31. Kiểm chữ, số và nhãn
+  đọc được ở kích thước phát thực. Đối chiếu hình với lời ở các đoạn đổi ý, đặc biệt
+  S37–S46.
+- Phát có tiếng phần mở S52 và kết S53 của CL01 9:16 cùng phần kết bản dài. Kiểm nhịp,
+  vùng an toàn của phụ đề, nhận diện kênh và phần đuôi lặng.
+- Đối chiếu manifest và ngân sách tại thời điểm nghiệm thu. Chỉ đưa bản đủ bằng chứng
+  sang lượt chấm độc lập hợp lệ và chỉ nộp cổng video khi các điều kiện hiện hành
+  đều đạt.
+delegate_role: null
+brief: Giao đạo diễn storyboard xử lý phần trình bày trong storyboard/storyboard.yaml
+  của revision 003 theo các cảnh của PR3-01 đến PR3-05. Chia nhịp hình S01 theo lời
+  và đưa các bước nhân quả lên hình ở S03, S04, S09 và S13–S18. Rà hình theo từng
+  ý sau phần bảng S23–S24 và ở S37–S46. Kiểm độ đọc các bảng ở 720p trong S23–S31.
+  Phối hợp thợ dựng kiểm phát liên tục phần mở và kết của CL01 và phần kết bản dài,
+  rồi bàn giao bằng chứng theo từng mã lỗi để critic chấm độc lập khi còn lượt hợp
+  lệ. Dùng lời đọc, claim, số liệu và nguồn đã duyệt. Giữ hiệu lực các cổng theo quy
+  trình.
+requires_doctor: null
+doctor_options:
+- label: Giao đạo diễn storyboard sửa nhịp và hình minh họa
+  detail: Phương án đề xuất. Xử lý nguyên nhân trình bày của PR3-01 đến PR3-04 trong
+    một đợt, rồi lấy bằng chứng phát liên tục cho PR3-05 trước khi xin chấm tiếp.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Trong storyboard/storyboard.yaml, tạo thay đổi hình theo từng ý trong
+    12 giây đầu S01. Dựng các bước cơ chế ở S03, S04, S09 và S13–S18 thành hình có
+    diễn tiến. Chọn hình theo ý ở S23–S31 và S37–S46, ưu tiên hình ghi bữa ăn và trao
+    đổi với đội điều trị ở các cảnh tương ứng. Chỉnh cỡ chữ và bố cục bảng sau khi
+    xem khung 720p thực. Phối hợp thợ dựng kiểm phát có tiếng S52, S53 của CL01 và
+    kết bản dài. Bàn giao mốc phát, khung bảng 720p và đối chiếu QA theo năm mã lỗi.
+- label: Giao thợ dựng kiểm đúng đoạn trước khi chốt phạm vi sửa
+  detail: Ưu tiên xác định phần nào cần sửa thật và phần nào chỉ thiếu bằng chứng,
+    đặc biệt độ đọc của bảng và nhịp mở, kết của CL01. Giữ lượt chấm cho khi các lỗi
+    có đủ bằng chứng xử lý.
+  action: delegate
+  delegate_role: editor
+  direction: Trên bản dựng gắn manifest của phiếu, phát liên tục S01, S03, S04, S09,
+    S13–S18 và lấy mốc chính xác của các đoạn giữ hình. Đối chiếu lời và hình tại
+    S23–S31, S37–S46, trích khung 720p các bảng, rồi xem có tiếng S52, S53 của CL01
+    và phần kết bản dài. Trả bằng chứng và kết luận cho từng mã PR3. Nếu xác nhận
+    lỗi chữ, vùng an toàn hoặc đuôi lặng, khoanh đúng cảnh và đề xuất chỉnh cỡ chữ,
+    căn khung hoặc nhịp kết. Chuyển các đoạn cần đổi cách kể bằng hình và bước nhân
+    quả cho đạo diễn storyboard trước khi chấm lại.

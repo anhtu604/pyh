@@ -185,7 +185,7 @@ def test_assignment_cannot_edit_medically_locked_file(script_case):
     assert ((revision / 'script/script.yaml').read_bytes(), approval.read_bytes()) == before
 
 
-def test_doctor_answer_returns_to_review(script_case):
+def test_doctor_direction_assigns_then_opens_ticket_if_issue_persists(script_case):
     from healthvideo.workflows import conference_run
 
     root, project, _ = script_case
@@ -198,13 +198,121 @@ def test_doctor_answer_returns_to_review(script_case):
     doctor_questions.answer(root, project.name, question['id'], option_id='opt_1',
                             text='Đối chiếu ý của câu đầu.')
     layout = runner.resolve_project_layout(project)
+    apply_conference_answer(root, project)
+    action = decision.next_action(root, project.name)
+    assert (action.step, action.role) == ('draft', 'writer')
     work = conference_run.pending(root, layout, decision._company())
-    conference_run.run(root, project, work, decision._company(),
-                       lambda *args, **kwargs: pytest.fail('second meeting'))
-    assert 'Đối chiếu ý của câu đầu.' in conference_run.review_note(
-        conference_run.pending(root, layout, decision._company())
-    )
+    guide = conference_run.begin_assignment(root, project, work)
+    assert guide['close_criteria'] == ['Đối chiếu ý của câu đầu.']
+    assert guide['role'] == 'writer'
+    assert not incidents.open_tickets(root)
+    conference_run.finish_assignment(root, work)
     assert decision.next_action(root, project.name).step == 'script_review'
+    path = layout.artifact_root / script_review.LOG
+    log = read_yaml(path)
+    log['rounds'].append({**log['rounds'][-1], 'round': 3})
+    write_yaml_atomic(path, log)
+    action = decision.next_action(root, project.name)
+    assert action.step == 'open_ticket' and action.incident.code == 'conference.unresolved'
+    assert 'writer' in action.incident.message
+    assert 'Đối chiếu ý của câu đầu.' in action.incident.message
+
+
+def apply_conference_answer(root, project):
+    from healthvideo.workflows import conference_run
+
+    layout = runner.resolve_project_layout(project)
+    company = decision._company()
+    work = conference_run.pending(root, layout, company)
+    assert work.step == 'conference_followup'
+    conference_run.run(root, project, work, company, lambda *a, **kw: pytest.fail('second meeting'))
+
+
+@pytest.mark.parametrize('choice, outcome', [('drop', 'script_review'), ('opt_1', 'paused')])
+def test_blank_direction_asks_once_then_applies_choice(script_case, choice, outcome):
+    root, project, _ = script_case
+    run_conference(root, project, {'kind': 'invalid'})
+    first = doctor_questions.open_question(root, project.name)
+    doctor_questions.answer(root, project.name, first['id'], option_id='opt_1', text='   ')
+    apply_conference_answer(root, project)
+    question = doctor_questions.open_question(root, project.name)
+    assert question['id'] != first['id'] and question['fingerprint'] == first['fingerprint']
+    assert question['question'] == 'Bác sĩ muốn xử lý điểm này cụ thể thế nào?'
+    assert [row['label'] for row in question['options']] == ['Bỏ issue này', 'Tạm dừng dự án']
+    assert decision.next_action(root, project.name).question_id == question['id']
+    assert not incidents.open_tickets(root)
+    doctor_questions.answer(root, project.name, question['id'], option_id=choice)
+    apply_conference_answer(root, project)
+    action = decision.next_action(root, project.name)
+    assert outcome in {action.kind, action.step}
+    assert not doctor_questions.open_question(root, project.name)
+    if choice == 'drop':
+        latest = read_yaml(project / 'revisions/001' / script_review.LOG)['rounds'][-1]
+        assert latest['issue_statuses']['I1'] == 'resolved'
+    else:
+        assert runner.is_project_paused(root, project.name)
+
+
+@pytest.mark.parametrize('unavailable', ['absent', 'locked'])
+def test_doctor_direction_cannot_assign_to_an_absent_or_unauthorized_role(script_case, unavailable):
+    from healthvideo.workflows import case_conference
+
+    root, project, _ = script_case
+    run_conference(root, project, {'kind': 'invalid'}, owner_timeouts=2)
+    question = doctor_questions.open_question(root, project.name)
+    folder = project / 'revisions/001/reviews/conferences' / question['fingerprint']
+    if unavailable == 'absent':
+        # All maker roles with the same editing capability are unavailable.
+        for path in folder.glob('position-*.yaml'):
+            write_yaml_atomic(path, case_conference.Position(
+                role=path.stem.removeprefix('position-'), proposal='Vắng.',
+                absent=True, absence_reason='Agent hết giờ.',
+            ).model_dump(mode='json'))
+    else:
+        write_yaml_atomic(project / 'revisions/001' / gate_review.MEDICAL_APPROVAL_ARTIFACT,
+                          {'artifact_hashes': {'script/script.yaml': 'locked'}})
+    doctor_questions.answer(root, project.name, question['id'], option_id='opt_1', text='Viết rõ câu đầu.')
+    apply_conference_answer(root, project)
+    followup = doctor_questions.open_question(root, project.name)
+    assert not followup['allow_free_text']
+    assert decision.next_action(root, project.name).question_id == followup['id']
+    assert not incidents.open_tickets(root)
+
+
+def test_safety_issue_clarification_keeps_a_selectable_exit(script_case):
+    root, project, _ = script_case
+    log_path = project / 'revisions/001' / script_review.LOG
+    log = read_yaml(log_path)
+    log['rounds'][-1]['issues'][0]['blocking_safety'] = True
+    write_yaml_atomic(log_path, log)
+    run_conference(root, project, {'kind': 'invalid'})
+    first = doctor_questions.open_question(root, project.name)
+    doctor_questions.answer(root, project.name, first['id'], option_id='opt_1')
+    apply_conference_answer(root, project)
+    followup = doctor_questions.open_question(root, project.name)
+    assert [option['label'] for option in followup['options']] == ['Tạm dừng dự án']
+    assert decision.next_action(root, project.name).question_id == followup['id']
+    doctor_questions.answer(root, project.name, followup['id'], text='Đối chiếu đúng nội dung câu đầu.')
+    apply_conference_answer(root, project)
+    assert decision.next_action(root, project.name).role == 'writer'
+    assert not incidents.open_tickets(root)
+
+
+def test_interrupted_doctor_assignment_does_not_repeat_the_consumed_answer(script_case):
+    from healthvideo.workflows import conference_run
+
+    root, project, _ = script_case
+    run_conference(root, project, {'kind': 'invalid'})
+    first = doctor_questions.open_question(root, project.name)
+    doctor_questions.answer(root, project.name, first['id'], option_id='opt_1', text='Viết rõ câu đầu.')
+    apply_conference_answer(root, project)
+    work = conference_run.pending(root, runner.resolve_project_layout(project), decision._company())
+    conference_run.begin_assignment(root, project, work)
+    apply_conference_answer(root, project)
+    question = doctor_questions.open_question(root, project.name)
+    assert question['id'] != first['id']
+    assert decision.next_action(root, project.name).question_id == question['id']
+    assert not incidents.open_tickets(root)
 
 
 def test_rice_bowl_editor_cannot_generate(tmp_path, monkeypatch):

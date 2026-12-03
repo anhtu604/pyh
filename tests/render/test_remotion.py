@@ -118,6 +118,7 @@ def test_remotion_bundle_reuse_syncs_public_and_supports_gl_fallback(tmp_path: P
     assert render_gl_fallback_argv(fallback) is None
 
 
+@pytest.mark.real_process
 def test_probe_video_streams_validates_streams_and_duration(tmp_path: Path) -> None:
     import json
     import shutil

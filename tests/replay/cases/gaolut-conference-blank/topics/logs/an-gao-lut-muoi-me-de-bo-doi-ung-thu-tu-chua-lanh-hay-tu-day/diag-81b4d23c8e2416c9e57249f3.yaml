@@ -1,0 +1,88 @@
+action: hold
+cause: Revision 003 dừng tại product_review vì đã dùng hết 8/8 lượt. Báo cáo vòng
+  8 của đúng bản dựng chưa đạt, với điểm hình khớp lời và nhịp dựng cùng 5/10. Phiếu
+  dừng nêu PR3-01 đến PR3-05. Báo cáo cùng hash ghi thêm PR3-06 đến PR3-10 ở trạng
+  thái còn mở, trong đó PR3-10 là góp ý phong cách tham khảo. Hai bàn giao dựng trước
+  đã được nhận trong fix ledger, còn bản dựng vòng 8 vẫn có hình lặp và thiếu diễn
+  tiến theo lời. Cần bác sĩ chọn phạm vi sửa trước khi cân nhắc cấp thêm lượt chấm.
+evidence:
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt:1
+  và holds.yaml:3938 ghi product_review rev 003 dừng ở 8/8, với PR3-01 đến PR3-05
+  trong phiếu.
+- reviews/review-budget.yaml:52168 ghi sự kiện 07c7dd175eb34d35899ef157f1614844 của
+  vòng 8. Log thực thi là topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/20261203T061108314768-codex.log.
+- SHA-256 kiểm trực tiếp của renders/render-manifest.json là 018dd5d8002f8b6889780858c3d486f36fbd21c5cb0378a8fb1ba39f28438ff4,
+  khớp reviews/product-review-log.yaml:47116.
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/fix-ledger.yaml
+  ghi đã nhận hai bàn giao revise_product ngày 02/12 của storyboard_director.
+- PR3-01 · S03–S04 · 00:27–00:52 giữ gần như nguyên hình gan, thiếu vỏ thận, các nguyên
+  liệu và diễn tiến tạo đường.
+- PR3-02 · S11–S12 · 01:53–02:21 lặp hình cơ khi lời chuyển sang khẩu phần thiếu năng
+  lượng, đạm và vi chất.
+- PR3-03 · S21–S22 · 03:52–04:12 lặp hình gan qua phần phạm vi, kết quả và giới hạn
+  nghiên cứu nhịn ăn.
+- PR3-04 · S01 · Đoạn mở lặp hình bát cơm, các lần đổi nhãn chưa thể hiện năm shot
+  kể chuyện đã khai báo.
+- PR3-05 · S23–S32 · Các shot sau bảng lặp tư thế mascot hoặc chỉ đổi nhãn. Median
+  3,07 giây từ khai báo chưa chứng minh nhịp trên bản dựng.
+- PR3-06 · S51@09:15 · Credit từ 09:15,73 đến 09:23,93 giữ khoảng 8,2 giây, vượt giới
+  hạn 6 giây. Báo cáo chất lượng chỉ tính 94 frame đầu.
+- PR3-07 · S04@00:12 · Mốc theo CL01. Mẫu phụ đề ở khoảng 73–81% chiều cao, lấn vùng
+  22% đáy khung dọc.
+- PR3-08 · S51@09:15 · Các khung cuối đã trích có credit và dòng miễn trừ, chưa thấy
+  nhận diện Protect Your Health.
+- PR3-09 · posts · posts/posts.yaml:16–21 lệch mốc bản dựng. Mốc 12:00 vượt thời lượng
+  09:23,93.
+- PR3-10 · S23–S32 · Mascot xuất hiện kéo dài trong phần nghiên cứu. Critic ghi Style
+  A chỉ tham khảo đối với revision này.
+- reviews/product-review-log.yaml:47255 ghi cơ sở đánh giá là khung mẫu và QA. Chuyển
+  động liên tục, phát âm và đồng bộ từng từ còn cần kiểm trực tiếp.
+files: []
+tests: []
+delegate_role: null
+brief: Ở bước revise_product, xử lý đúng phạm vi bác sĩ chọn trong storyboard/storyboard.yaml
+  và giữ nguyên lời đọc, claim, số liệu, nguồn đã duyệt. Phạm vi đề xuất gồm S01,
+  S03, S04, S11, S12, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30, S31 và S32.
+  Bàn giao bảng đối chiếu mã lỗi, cảnh, mốc, hình trước và sau, cùng các đoạn dựng
+  mẫu đã xem liên tục. Đếm shot từ hành động hình thực tế và ghi các lỗi còn mở. Sau
+  khi chốt hình, điều phối ghi việc còn lại cho đúng người phụ trách gồm credit và
+  nhận diện S51 (PR3-06, PR3-08), vùng an toàn phụ đề CL01 (PR3-07) và mốc chương
+  tại posts/posts.yaml:16–21 (PR3-09). Với CL01, kiểm hộp phụ đề xuyên clip nằm trên
+  vùng 22% đáy. Với bài đăng, đối chiếu toàn bộ mốc với renders/scene-timing.json
+  và bản MP4 cuối. Dùng PR3-10 làm góp ý khi đang sửa S23–S32. Trình bằng chứng sửa
+  trước khi đề nghị bác sĩ cấp thêm lượt kiểm định cho bản dựng mới.
+requires_doctor: null
+doctor_options:
+- label: Giao Thợ sửa hình theo chỉ đạo
+  detail: Đề xuất sửa năm lỗi cần hình mới PR3-01 đến PR3-05 trong một gói storyboard.
+    Ưu tiên hình diễn đạt từng ý đã duyệt và thay các đoạn lặp bằng hành động hình
+    có nội dung.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Sửa storyboard/storyboard.yaml tại S03–S04 bằng chuỗi hình gan, vỏ thận,
+    glycerol, lactate, axit amin và bước tạo đường theo lời đã duyệt. Ở S11–S12, dùng
+    hình bữa ăn để minh họa riêng năng lượng, đạm và vi chất. Ở S21–S22, minh họa
+    đối tượng, kết quả và giới hạn nghiên cứu theo từng ý. Ở S01, dựng năm shot có
+    hành động khác nhau theo câu hỏi và lời cảnh báo. Ở S23–S32, thay tư thế mascot
+    lặp bằng hình theo từng ý nghiên cứu và dành mascot cho câu chốt khi phù hợp.
+    Dùng hình y khoa có quyền sử dụng, giữ phần y khoa đã duyệt và xem các đoạn dựng
+    mẫu liên tục để đối chiếu hình với lời và đo lại nhịp shot thực.
+- label: Giao Thợ sửa phần kết theo chỉ đạo
+  detail: Chọn xử lý trước PR3-06 và PR3-08 nếu bác sĩ muốn ưu tiên phần kết có phạm
+    vi gọn. Các lỗi cần hình mới, vùng an toàn CL01 và mốc chương vẫn chờ xử lý.
+  action: delegate
+  delegate_role: editor
+  direction: Sửa phần trình bày của S51 tại khoảng 09:15 trong storyboard/storyboard.yaml.
+    Giữ credit nguồn, dòng miễn trừ và lời đọc đã duyệt. Bổ sung nhận diện Protect
+    Your Health dễ đọc và bố trí diễn tiến phần kết để một thẻ credit giữ tối đa 6
+    giây. Đo từ lúc thẻ xuất hiện đến lúc chuyển trên MP4 và bàn giao các khung trước,
+    trong, sau chuyển thẻ cùng mốc đo.
+klass: doctor_decision
+code: review_budget.exhausted.product
+target:
+  file: reviews/review-budget.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: product
+scenes: null

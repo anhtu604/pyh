@@ -1,0 +1,81 @@
+schema_version: '1.0'
+id: S46
+start_frame: 21069
+duration_frames: 493
+narration: 'Với người ở những tuần cuối đời, bạn có thể mở lời với đội chăm sóc. Ví
+  dụ: người nhà tôi muốn ăn thế nào, và hỗ trợ ra sao để họ thoải mái hơn?'
+shots:
+- id: S46_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N46
+    phrase: người nhà
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S46_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N46
+      phrase: người nhà
+  text_windows: []
+  long_shot_reason: null
+- id: S46_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N46
+    phrase: người nhà
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S46_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N46
+      phrase: người nhà
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Bàn với đội chăm sóc về mục tiêu ăn uống thoải mái
+script_line_id: N46
+claim_id: C12
+chapter_id: CH05
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 3028b56482fe4d5922ade548ac25f4ff4d0095b64691b8ac8a27683d780e1fe4
+status: ok
+mascot_pose: point_up

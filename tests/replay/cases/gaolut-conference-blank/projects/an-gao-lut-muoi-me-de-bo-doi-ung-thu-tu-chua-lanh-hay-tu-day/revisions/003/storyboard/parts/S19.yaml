@@ -1,0 +1,63 @@
+schema_version: '1.0'
+id: S19
+start_frame: 7915
+duration_frames: 61
+narration: Giữ cơ cần hơn chỉ nhìn cân.
+shots:
+- id: S19_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: cau_chot_khoi
+    compartment: khoi_S19
+    change: hien_cau_chot_ngan
+    outcome: dong_dinh_thong_diep
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: Giữ cơ cần hơn chỉ nhìn cân.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids:
+    - C04
+    exception_reason: null
+  long_shot_reason: null
+on_screen_text: Giữ cơ cần hơn chỉ nhìn cân.
+script_line_id: N19
+claim_id: C04
+chapter_id: CH03
+source_marker: '[2]'
+visual: whiteboard
+evidence_highlight: null
+mascot_pose: caution
+visual_assets:
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: ef6424f6a1a6be8be09bb998189111a5daba1f6bd6a583acd84a157b418d7dc8
+status: ok

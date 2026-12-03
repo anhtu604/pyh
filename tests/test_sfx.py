@@ -71,6 +71,7 @@ def test_ledger_records_sfx():
 
 
 @pytest.mark.skipif(not shutil.which('ffmpeg'), reason='ffmpeg required')
+@pytest.mark.real_process
 def test_sfx_mixed_below_voice(tmp_path):
     from healthvideo.audio.sfx import mix_sfx
     voice = tmp_path / 'voice.wav'
@@ -104,6 +105,7 @@ def test_video_packet_lists_sfx(tmp_path):
     assert 'S01' in html and 'tick' in html and '2.5' in html
 
 
+@pytest.mark.real_process
 def test_sfx_production_package_and_cache(tmp_path):
     from datetime import UTC, datetime
     from pathlib import Path
@@ -144,6 +146,7 @@ def test_sfx_production_package_and_cache(tmp_path):
     assert read_yaml(package / 'audio/license-ledger.yaml')['entries'][0]['sha256'] == entries[0]['sha256']
 
 
+@pytest.mark.real_process
 def test_clips_preserve_sfx_scene_offsets(tmp_path, monkeypatch):
     from datetime import UTC, datetime
     from pathlib import Path
@@ -174,6 +177,7 @@ def test_clips_preserve_sfx_scene_offsets(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not shutil.which('ffmpeg'), reason='ffmpeg required')
+@pytest.mark.real_process
 def test_mix_sfx_with_music_ducks_first_and_overlays_sfx_post_duck(tmp_path):
     from healthvideo.audio.sfx import SFX_VERSION, mix_sfx
 

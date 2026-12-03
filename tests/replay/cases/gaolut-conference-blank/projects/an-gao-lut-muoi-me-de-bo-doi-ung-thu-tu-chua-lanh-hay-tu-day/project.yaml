@@ -1,0 +1,9 @@
+schema_version: '2.0'
+slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+language: vi
+content_profile: explain_first_v1
+state: production_in_progress
+active_revision: '003'
+side_state: null
+artifact_hashes:
+  production: d9bca3f46f5fcaf34ab9ffdeacf3b96804dec7bf6fe5bb41179e13ebb9f5c385

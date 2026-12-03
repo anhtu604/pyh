@@ -87,6 +87,7 @@ def test_normalized_invalid_output_raises_runtime_error_not_value_error(tmp_path
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+@pytest.mark.real_process
 def test_normalized_real_ffmpeg_outputs_48k_mono_pcm16(tmp_path: Path) -> None:
     from healthvideo.tts.audio_checks import inspect_wav
 
@@ -98,6 +99,7 @@ def test_normalized_real_ffmpeg_outputs_48k_mono_pcm16(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+@pytest.mark.real_process
 def test_master_loudnorm_targets_14_lufs_long_and_16_lufs_shorts(tmp_path: Path) -> None:
     import math
     import struct

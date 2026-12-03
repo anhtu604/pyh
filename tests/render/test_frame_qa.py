@@ -80,6 +80,7 @@ def test_terminal_intervals_and_loudness_boundaries(lufs: str, warns: bool) -> N
     ]
 
 
+@pytest.mark.real_process
 def test_measure_real_mp4(tmp_path: Path) -> None:
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:

@@ -35,3 +35,4 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["real_process: explicitly exercises real Remotion or FFmpeg processes"]

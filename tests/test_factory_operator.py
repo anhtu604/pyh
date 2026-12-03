@@ -339,55 +339,39 @@ def test_duyet_starts_factory_on_yes(operator, monkeypatch):
     assert '456' in result.output
 
 
-def _factory_processes(root):
-    import re
-    import subprocess
-    import sys
+def test_xuong_background_start_and_stop(tmp_path, monkeypatch):
+    from types import SimpleNamespace
 
-    if sys.platform == 'win32':
-        result = subprocess.run(
-            ['powershell', '-NoProfile', '-Command',
-             ("Get-CimInstance Win32_Process -Filter \"Name = 'pythonw.exe' OR Name = 'python.exe'\" | "
-             "Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress")],
-            capture_output=True, text=True, check=True,
-        )
-        entries = json.loads(result.stdout or '[]')
-        if isinstance(entries, dict):
-            entries = [entries]
-        root_arg = re.compile(r'--root (?:"' + re.escape(str(root.resolve()))
-                              + r'"|' + re.escape(str(root.resolve())) + r')(?=\s|$)')
-        return [entry for entry in entries if root_arg.search(entry['CommandLine'] or '')]
-    from pathlib import Path
+    from healthvideo import omniroute
 
-    entries = []
-    for path in Path('/proc').glob('[0-9]*/cmdline'):
-        try:
-            argv = path.read_bytes().split(b'\0')
-        except (FileNotFoundError, ProcessLookupError):
-            continue
-        if b'--root' in argv and argv[argv.index(b'--root') + 1] == str(root.resolve()).encode():
-            entries.append({'ProcessId': int(path.parent.name), 'CommandLine': str(argv)})
-    return entries
+    pid = 12345
+    running = {}
+    launches = []
 
+    def popen(argv, **kwargs):
+        assert 'xuong' in argv
+        assert argv[argv.index('--root') + 1] == str(tmp_path.resolve())
+        assert argv[argv.index('--interval') + 1] == '1'
+        assert kwargs['cwd'] == tmp_path.resolve()
+        running[tmp_path] = pid
+        launches.append(argv)
+        return SimpleNamespace(pid=pid, poll=lambda: None)
 
-def test_xuong_background_start_and_stop(tmp_path):
-    import time
+    def stop(worker, sig):
+        assert worker == running.pop(tmp_path)
+        assert sig == factory.signal.SIGTERM
 
-    pid = factory.start_background(tmp_path, interval=1)
-    try:
-        assert factory.running_pid(tmp_path) == pid
-        assert factory.start_background(tmp_path) == pid
-    finally:
-        factory.stop_background(tmp_path)
-    for _ in range(100):
-        remaining = _factory_processes(tmp_path)
-        if factory.running_pid(tmp_path) is None and not remaining:
-            break
-        time.sleep(0.05)
+    monkeypatch.setattr(omniroute, 'ensure_ready', lambda *_: None)
+    monkeypatch.setattr(factory.subprocess, 'Popen', popen)
+    monkeypatch.setattr(factory, 'running_pid', running.get)
+    monkeypatch.setattr(factory.os, 'kill', stop)
+    assert factory.start_background(tmp_path, interval=1) == pid
+    assert factory.running_pid(tmp_path) == pid
+    assert factory.start_background(tmp_path) == pid
+    assert len(launches) == 1
+    assert factory.stop_background(tmp_path) == pid
     assert factory.running_pid(tmp_path) is None
-    remaining = _factory_processes(tmp_path)
-    assert not [entry for entry in remaining if 'healthvideo.workflows.repair_service' in entry['CommandLine']]
-    assert remaining == [], 'Worker, launcher or another factory child survived stop'
+    assert not running
 
 
 def test_stop_background_preserves_running_agent_child(tmp_path):

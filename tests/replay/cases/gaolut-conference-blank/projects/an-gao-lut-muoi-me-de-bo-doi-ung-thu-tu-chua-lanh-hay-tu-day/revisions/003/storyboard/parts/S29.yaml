@@ -1,0 +1,138 @@
+schema_version: '1.0'
+id: S29
+start_frame: 12706
+duration_frames: 531
+narration: 'Nghiên cứu ăn uống còn vướng một chuyện rất đời thường: người nhịn ăn
+  tất nhiên biết bụng mình đang đói, đâu thể giấu như uống viên thuốc giống hệt nhau.
+  Lại thêm vài nghiên cứu không chia nhóm ngẫu nhiên, nên kết quả rất dễ bị nhiễu.'
+shots:
+- id: S29_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N29
+    phrase: nhịn ăn
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S29_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N29
+      phrase: nhịn ăn
+  text_windows: []
+  long_shot_reason: null
+- id: S29_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N29
+    phrase: nhịn ăn
+  end:
+    kind: phrase
+    line_id: N29
+    phrase: uống viên
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S29_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N29
+      phrase: nhịn ăn
+    end:
+      kind: phrase
+      line_id: N29
+      phrase: uống viên
+  text_windows: []
+  long_shot_reason: null
+- id: S29_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N29
+    phrase: uống viên
+  end:
+    kind: phrase
+    line_id: N29
+    phrase: chia nhóm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S29_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N29
+      phrase: uống viên
+    end:
+      kind: phrase
+      line_id: N29
+      phrase: chia nhóm
+  text_windows: []
+  long_shot_reason: null
+- id: S29_SH04
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N29
+    phrase: chia nhóm
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S29_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N29
+      phrase: chia nhóm
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Nguy cơ sai lệch cao ở làm mù và chọn mẫu
+script_line_id: N29
+claim_id: C10
+chapter_id: CH04
+source_marker: '[3]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: 7261b78bcfa3658033cbb11e71789869591d6b79a486a4fe082ed80bf701f06c
+status: ok
