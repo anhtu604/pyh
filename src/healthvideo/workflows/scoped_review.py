@@ -65,19 +65,32 @@ def identify(item: dict, location: str) -> dict:
     return item
 
 
-def reconcile(previous: dict | None, report: dict, location: str) -> dict:
+def reconcile(
+    previous: dict | None, report: dict, location: str, *, closed: list[dict] | None = None,
+) -> dict:
     """Freeze accepted work and trace unsolicited issues without failing the review."""
     report = deepcopy(report)
     report['issues'] = [identify(item, location) for item in report.get('issues', [])]
+    closed_by_id = {row['issue']['issue_id']: row for row in closed or []}
+    if closed_by_id:
+        kept = []
+        for item in report['issues']:
+            closure = closed_by_id.get(item['issue_id'])
+            if closure and not item.get('blocking_safety'):
+                report.setdefault('dropped_issues', []).append({'issue': item, 'reason': closure['reason']})
+            else:
+                kept.append(item)
+        report['issues'] = kept
     ids = [item['issue_id'] for item in report['issues']]
     if len(ids) != len(set(ids)):
         raise ValueError('Duplicate issue_id')
     if not previous:
-        report['issue_statuses'] = dict.fromkeys(ids, 'still_open')
+        report['issue_statuses'] = {**dict.fromkeys(closed_by_id, 'resolved'),
+                                    **dict.fromkeys(ids, 'still_open')}
         return report
     old = [identify(item, location) for item in previous.get('issues', [])]
     by_id = {item['issue_id']: item for item in old}
-    active = {item['criterion'] for item in old}
+    active = {item['criterion'] for item in old} | {row['issue']['criterion'] for row in closed_by_id.values()}
     kept = []
     for item in report['issues']:
         prior = by_id.get(item['issue_id'])

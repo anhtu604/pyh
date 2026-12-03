@@ -521,7 +521,9 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
         scoped_review.check_script(previous['snapshot']['script/script.yaml'].encode('utf-8'),
                                    script_path(project).read_bytes(), allowed)
     report = ScriptReviewReport.model_validate(scoped_review.reconcile(
-        previous, report.model_dump(mode='json'), 'line'))
+        previous, report.model_dump(mode='json'), 'line',
+        closed=rounds[-1].get('conference_dropped', []) if len(rounds) > start else [],
+    ))
     if not report.key_points:
         # Scoped critics may omit these; older intermediate rounds may have none either.
         points = next((row['key_points'] for row in reversed(rounds)

@@ -1219,6 +1219,11 @@ def _build_step_prompt(
         prepare_stale_review(resolve_project_layout(project_dir).artifact_root)
         if step == 'visual_review' and (project_dir / 'project.yaml').is_file() else ''
     )
+    conference_note = ''
+    if step == 'visual_review' and (project_dir / 'project.yaml').is_file():
+        from healthvideo.workflows.conference_run import visual_closure_notes
+
+        conference_note = visual_closure_notes(root, project_dir, _active_revision_id(project_dir))
     shorts_plan_note = ''
     if step == 'shorts_plan':
         problem = _shorts_plan_validation_problem(project_dir)
@@ -1250,6 +1255,7 @@ def _build_step_prompt(
             r5_note,
             standards_block.rstrip(),
             stale_visual_note,
+            conference_note,
             shorts_plan_note,
             guidance_note,
             fix_ledger_note,
@@ -1350,6 +1356,7 @@ def _matching_failed_incident(
 def _storyboard_only_product_guidance(guidance: dict[str, Any] | None) -> bool:
     return bool(guidance and guidance.get("step") == "revise_product" and (
         guidance.get("role") == "storyboard_director"
+        or (guidance.get("source") == "case_conference" and not guidance.get("edits"))
         or (guidance.get("role") == "editor" and guidance.get("source") == "doctor-escalation"
             and guidance.get("question_id"))
     ))
@@ -1777,6 +1784,12 @@ def _run_agent_invocation(
     is_fixer = localized_storyboard_failure or _is_fixer_turn(
         root, project_dir, step, rewriting=rewriting, answering=answering, guidance=guidance,
     )
+    conference_guide = guidance if (
+        guidance and guidance.get('source') == 'case_conference' and guidance.get('step') == step
+    ) else None
+    if conference_guide:
+        owner_role = deps.company.roles[conference_guide['role']]
+        is_fixer = False
     exec_role = (
         deps.company.fixer_role()
         if is_fixer and FIXER_ROLE in deps.company.roles
@@ -2187,17 +2200,39 @@ def _run_agent_invocation(
                     if scoped_script:
                         path = script_review.script_path(project_dir)
                         script_review.check_rewrite(project_dir, checkpoint[path], path.read_bytes())
+                        if conference_guide:
+                            from healthvideo.workflows.conference_run import (
+                                check_script_assignment,
+                            )
+
+                            check_script_assignment(conference_guide, checkpoint[path], path.read_bytes())
+                            if path.read_bytes() == checkpoint[path]:
+                                raise ValueError('Việc giao qua hội chẩn chưa sửa dòng kịch bản.')
+                            if (project_dir / 'project.yaml').read_bytes() != checkpoint[project_dir / 'project.yaml']:
+                                raise ValueError('Việc giao qua hội chẩn chỉ được sửa dòng kịch bản.')
                         for original, raw in checkpoint.items():
                             if original != path and original.is_relative_to(repair_root) and (
                                 original.parts[len(repair_root.parts)] in
                                 {'script', 'storyboard', 'assets', 'evidence', 'explainer'}
+                                | ({'posts'} if conference_guide else set())
                             ) and original.read_bytes() != raw:
                                 raise incidents.validation_error(step, 'scope.locked', _step_default_target(step), f'Repair scope violation: {original}')
                     elif scoped_product:
                         manifest_path = project_dir / 'project.yaml'
                         if manifest_path.read_bytes() != checkpoint[manifest_path]:
                             raise incidents.validation_error(step, 'scope.locked', _step_default_target(step), 'Repair scope violation: project manifest is read-only')
-                        if owner_role.id == 'storyboard_director' or storyboard_only_product:
+                        if conference_guide:
+                            from healthvideo.workflows.conference_run import (
+                                check_product_assignment,
+                            )
+
+                            board_key = (repair_root / 'storyboard/storyboard.yaml').relative_to(
+                                project_dir.parent.parent,
+                            ).as_posix()
+                            check_product_assignment(
+                                conference_guide, board_key, product_before, product_review.repair_files(project_dir),
+                            )
+                        elif owner_role.id == 'storyboard_director' or storyboard_only_product:
                             board_key = (repair_root / 'storyboard/storyboard.yaml').relative_to(
                                 project_dir.parent.parent,
                             ).as_posix()
@@ -3120,6 +3155,7 @@ def _run_topic(
     max_steps_per_topic: int = 20,
 ) -> bool:
     """Advance queued topics automatically until a review gate or blocker."""
+    from healthvideo.workflows import conference_run
     from healthvideo.workflows.external_revision import clear_obsolete_holds
 
     entries = [topic]
@@ -3159,6 +3195,25 @@ def _run_topic(
                 action = _queue_action(root, entry.slug, report, deps, brief_context, state)
                 if action.kind != "run" or action.step == "repair":
                     break
+                conference = None
+                if action.conference_id:
+                    conference = conference_run.pending(
+                        root, resolve_project_layout(project_dir), deps.company,
+                        conference_id=action.conference_id,
+                        has_hold=bool(holds.block(root, entry.slug)
+                                      or production_retry.production_incident(root, entry.slug,
+                                                                              project_dir=project_dir)),
+                    )
+                    if conference is None or conference.request.conference_id != action.conference_id:
+                        break
+                    if action.step in {"case_conference", "conference_followup"}:
+                        if steps_taken >= max_steps_per_topic:
+                            break
+                        conference_run.run(root, project_dir, conference, deps.company, deps.invoke)
+                        steps_taken += 1
+                        if once:
+                            return True
+                        continue
                 pending_change = change_request.pending_note(project_dir)
                 pending_edit_script: tuple[Path, dict[str, Any]] | None = None
                 touches_script: bool | None = None
@@ -3417,7 +3472,10 @@ def _run_topic(
 
                 pre_script_hash: str | None = None
                 invoke_meta: dict[str, Any] | None = None
+                assigned_conference = bool(conference and conference.saved.get('status') == 'ready')
                 if step in AGENT_STEPS:
+                    if assigned_conference:
+                        conference_run.begin_assignment(root, project_dir, conference)
                     used_guidance = _active_leader_guidance(root, project_dir)
                     stalled = decision.stalled_submission(root, project_dir, state, step, brief_context)
                     if stalled:
@@ -3454,6 +3512,8 @@ def _run_topic(
                         project_dir,
                         report,
                         step=step,
+                        review_correction=(conference_run.review_note(conference)
+                                           if conference and not assigned_conference else ''),
                         brief_context=brief_context,
                         log_dir=log_dir,
                         rewriting=rewriting,
@@ -3735,7 +3795,7 @@ def _run_topic(
                         _mark_blocked(root, entry.slug, unused, report, log_path=result_log_path, station=step)
                         break
                     try:
-                        rewrite_action = next_script_action(project_dir)
+                        rewrite_action = "script_review" if assigned_conference else next_script_action(project_dir)
                     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
                         reason = f"agent không sửa kịch bản theo nhận xét biên tập: {_sanitize_reason(exc)}"
                         failure = _record_agent_validation_failure(
@@ -4006,6 +4066,8 @@ def _run_topic(
                         decision.submission_fingerprint(root, project_dir, new_state, step, brief_context),
                     )
 
+                if assigned_conference:
+                    conference_run.finish_assignment(root, conference)
                 if once:
                     return True
 

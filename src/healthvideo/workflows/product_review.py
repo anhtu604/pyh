@@ -1217,7 +1217,9 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
     unknown = unchecked_criteria - CRITERIA.keys()
     if unknown:
         raise ValueError('Tiêu chí không tồn tại: ' + ', '.join(sorted(unknown)))
-    report = ProductReviewReport.model_validate(scoped_review.reconcile(prior, raw, 'at'))
+    report = ProductReviewReport.model_validate(scoped_review.reconcile(
+        prior, raw, 'at', closed=previous.get('conference_dropped', []) if previous else [],
+    ))
     # An unchecked criterion must not inherit a stale score that its own report did not assign.
     for key in unchecked_criteria & raw['scores'].keys():
         report.scores[key] = raw['scores'][key]

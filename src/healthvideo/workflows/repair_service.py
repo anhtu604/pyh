@@ -3672,6 +3672,10 @@ def repair_once(
         return "paused"
     if current.kind == "done":
         return "idle"
+    if current.conference_id:
+        # The runner owns the conference and its scoped assignment, including any
+        # pre-existing review block. Do not delegate the same issue concurrently.
+        return "idle"
     if respect_cooldown and current.kind == "wait_model":
         return "cooldown"
     block = holds.block(root, slug)

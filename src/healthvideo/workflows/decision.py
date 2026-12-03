@@ -31,6 +31,7 @@ class Action:
     incident: incidents.Incident | None = None
     retry: bool = False
     forced: bool = False
+    conference_id: str | None = None
 
     def __post_init__(self) -> None:
         requirements = {
@@ -85,7 +86,14 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 state: WorkflowState | None = None, brief: str | None = None, model_now: datetime | None = None,
                 invalid_shorts: Callable[[], bool] | None = None) -> Action:
     """Read a project snapshot without migrating data, consuming releases or invoking agents."""
-    from healthvideo.workflows import doctor_questions, factory, repair_service, runner
+    from healthvideo.workflows import (
+        change_request,
+        conference_run,
+        doctor_questions,
+        factory,
+        repair_service,
+        runner,
+    )
 
     path = holds.path_for(root, slug)
     project = root / "projects" / slug
@@ -144,7 +152,9 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             if (question.get("id") and isinstance(options, list)
                     and any(isinstance(item, dict) and item.get("id") for item in options)):
                 return Action("ask_doctor", "doctor", "Awaiting the doctor's choice.",
-                              step=question.get("station") or step, question_id=question["id"])
+                              step=question.get("station") or step, question_id=question["id"],
+                              conference_id=(question.get("fingerprint")
+                                             if question.get("kind") == "case_conference" else None))
             return _no_exit(revision, step, "Doctor question has no selectable option.",
                             key=str(question.get("id") or ""))
 
@@ -190,6 +200,34 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         if (step == "produce" and prod and prod.revision == revision
                 and incidents.production_ticket_retry_pending(root, slug, prod.key())):
             return _run_step(root, "produce", "A fixed ticket grants one retry.", retry=True, forced=True, incident=prod)
+
+        if layout and state == layout.manifest.state and resume is None:
+            repair = holds.read_repair(path)
+            failure = (repair_service._blocked_incident(root, slug, layout, block["reason"])
+                       if block else prod)
+            allow_new = not (repair.get("revision") == revision and repair.get("phase") == "retry_requested")
+            if failure is not None and not incidents.review_stage(failure):
+                allow_new &= incidents.routing_code(failure).startswith("needs_new_visual.")
+            if allow_new and change_request.pending(project):
+                allow_new = False
+            conference = conference_run.pending(
+                root, layout, _company(), has_hold=bool(block or prod), allow_new=allow_new,
+            )
+            if conference:
+                if conference.step == "conference_unresolved":
+                    failure = incidents.Incident(
+                        revision, conference.step, "conference.unresolved", incidents.Target(),
+                        conference.request.conference_id, "deterministic_data",
+                        "Issue vẫn cần xử lý sau khi bác sĩ trả lời hội chẩn.",
+                    )
+                    ticket_path = incidents._ticket_directory(root) / f"{slug}-{failure.key()[:12]}.yaml"
+                    if not ticket_path.is_file():
+                        return Action("run", "factory", failure.message, "open_ticket", "factory", incident=failure)
+                    # Once the developer closes the handoff, resume the ordinary review route.
+                else:
+                    return Action("run", "factory", "Xử lý issue qua hội chẩn.",
+                                  conference.step, conference.role, forced=True,
+                                  conference_id=conference.request.conference_id)
 
         if layout and block and repair_service.waiting_idle_for_topic(root, slug, state):
             failure = repair_service._blocked_incident(root, slug, layout, block["reason"])

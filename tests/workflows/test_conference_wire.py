@@ -1,0 +1,225 @@
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from healthvideo.agents import AgentResult
+from healthvideo.domain.project_v2 import WorkflowState
+from healthvideo.domain.queue import QueueEntry
+from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.workflows import (
+    decision,
+    doctor_questions,
+    gate_review,
+    product_review,
+    runner,
+    script_review,
+    visual_review,
+)
+from tests.helpers import create_v2_project_fixture
+
+
+@pytest.fixture
+def script_case(tmp_path):
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    revision = project / 'revisions/001'
+    line = read_yaml(revision / 'script/script.yaml')['lines'][0]['id']
+    issue = {'issue_id': 'I1', 'line': line, 'criterion': 'nhip_cau',
+             'problem': 'Mở bài khó hiểu', 'fix': 'Viết rõ hơn'}
+    report = {'script_sha256': script_review.script_hash(project), 'passed': False,
+              'issues': [issue], 'issue_statuses': {'I1': 'still_open'}, 'summary': 'Cần sửa câu đầu',
+              'scores': {key: 6 if key == 'nhip_cau' else 8 for key in script_review.CRITERIA}}
+    write_yaml_atomic(revision / script_review.LOG, {'rounds': [
+        {**report, 'round': 1}, {**report, 'round': 2},
+    ]})
+    return tmp_path, project, line
+
+
+def test_repeat_routes_to_conference(script_case):
+    root, project, _ = script_case
+    assert decision.next_action(root, project.name).step == 'case_conference'
+
+
+def run_conference(root, project, verdict):
+    from healthvideo.workflows import conference_run
+
+    work = conference_run.pending(root, runner.resolve_project_layout(project), decision._company())
+    calls = []
+
+    def invoke(slots, prompt, **kwargs):
+        role = kwargs['role']
+        calls.append(role)
+        folder = work.output_dir(project)
+        if role == 'coordinator_senior':
+            positions = [read_yaml(folder / f'position-{owner}.yaml')
+                         for owner in work.request.roles]
+            write_yaml_atomic(folder / 'record.yaml', {
+                'conference_id': work.request.conference_id,
+                'positions': positions, 'decision': verdict,
+            })
+            if calls.count(role) == 2:
+                assert 'Lỗi kiểm tra' in prompt
+        else:
+            write_yaml_atomic(folder / f'position-{role}.yaml', {'role': role, 'proposal': 'drop_issue'})
+        assert slots == decision._company().chain(role)
+        return AgentResult(slots[0].cli, True, False, kwargs['log_dir'] / 'agent.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda path: runner.resolve_project_layout(path).manifest.state,
+        reject_note=lambda _: '',
+        python_steps={},
+        changed_code_paths=lambda _: [],
+        invoke=invoke,
+    )
+    topic = QueueEntry(slug=project.name, title='Hội chẩn', question='Cần sửa thế nào?', added=date(2026, 12, 3))
+    assert runner._run_topic(root, deps, topic, runner.RunReport(), once=True)
+    return calls
+
+
+@pytest.mark.parametrize('verdict, chair_calls', [
+    ({'kind': 'ask_doctor', 'question': 'Bác sĩ chọn hướng nào?',
+      'options': [{'label': 'Sửa mở bài', 'effect': 'Góp ý cho biên kịch'},
+                  {'label': 'Tạm dừng', 'effect': 'Chờ xem lại'}]}, 1),
+    ({'kind': 'invalid'}, 2),
+    ({'kind': 'assign', 'owner_role': 'writer', 'action': 'Sửa nguồn',
+      'targets': ['evidence/ledger.yaml'], 'close_criteria': ['Nguồn đúng']}, 2),
+])
+def test_asks_doctor_with_concrete_exit(script_case, verdict, chair_calls):
+    root, project, _ = script_case
+    assert run_conference(root, project, verdict).count('coordinator_senior') == chair_calls
+    action = decision.next_action(root, project.name)
+    question = doctor_questions.open_question(root, project.name)
+    assert action.kind == 'ask_doctor' and action.question_id == question['id']
+    assert len(question['options']) >= 2 and question['options'][0]['id'] == 'opt_1'
+
+
+def test_assign_then_escalate_if_issue_persists(script_case):
+    from healthvideo.workflows import conference_run
+
+    root, project, line = script_case
+    target = f'script/script.yaml:lines.{line}'
+    run_conference(root, project, {'kind': 'assign', 'owner_role': 'writer',
+                                  'action': 'Viết rõ hơn', 'targets': [target],
+                                  'close_criteria': ['Câu đầu dễ hiểu']})
+    action = decision.next_action(root, project.name)
+    assert (action.step, action.role) == ('draft', 'writer')
+    layout = runner.resolve_project_layout(project)
+    work = conference_run.pending(root, layout, decision._company())
+    guide = conference_run.begin_assignment(root, project, work)
+    assert guide['targets'] == [target]
+    assert guide['close_criteria'] == ['Câu đầu dễ hiểu']
+    conference_run.finish_assignment(root, work)
+    assert decision.next_action(root, project.name).step == 'script_review'
+    path = layout.artifact_root / script_review.LOG
+    log = read_yaml(path)
+    log['rounds'].append({**log['rounds'][-1], 'round': 3})
+    write_yaml_atomic(path, log)
+    assert decision.next_action(root, project.name).step == 'conference_followup'
+    conference_run.run(root, project, conference_run.pending(root, layout, decision._company()),
+                       decision._company(), lambda *args, **kwargs: pytest.fail('second meeting'))
+    assert decision.next_action(root, project.name).kind == 'ask_doctor'
+
+
+def test_drop_closes_issue_and_requests_review(script_case):
+    root, project, _ = script_case
+    run_conference(root, project, {'kind': 'drop_issue', 'reason': 'Thiếu bằng chứng'})
+    latest = read_yaml(project / 'revisions/001' / script_review.LOG)['rounds'][-1]
+    assert latest['issue_statuses']['I1'] == 'resolved'
+    assert latest['issues'] == []
+    assert latest['conference_dropped'][0]['reason'] == 'Thiếu bằng chứng'
+    assert decision.next_action(root, project.name).step == 'script_review'
+
+
+def test_assignment_cannot_edit_medically_locked_file(script_case):
+    root, project, line = script_case
+    revision = project / 'revisions/001'
+    approval = revision / gate_review.MEDICAL_APPROVAL_ARTIFACT
+    write_yaml_atomic(approval, {'artifact_hashes': {'script/script.yaml': 'locked'}})
+    before = (revision / 'script/script.yaml').read_bytes(), approval.read_bytes()
+    calls = run_conference(root, project, {
+        'kind': 'assign', 'owner_role': 'writer', 'action': 'Sửa mở bài',
+        'targets': [f'script/script.yaml:lines.{line}'], 'close_criteria': ['Câu đầu dễ hiểu'],
+    })
+    assert calls.count('coordinator_senior') == 2
+    assert decision.next_action(root, project.name).kind == 'ask_doctor'
+    assert ((revision / 'script/script.yaml').read_bytes(), approval.read_bytes()) == before
+
+
+def test_doctor_answer_returns_to_review(script_case):
+    from healthvideo.workflows import conference_run
+
+    root, project, _ = script_case
+    run_conference(root, project, {
+        'kind': 'ask_doctor', 'question': 'Bác sĩ chọn hướng nào?',
+        'options': [{'label': 'Kiểm tra mở bài', 'effect': 'Chấm lại câu đầu'},
+                    {'label': 'Tạm dừng dự án', 'effect': 'Chờ bác sĩ xem lại'}],
+    })
+    question = doctor_questions.open_question(root, project.name)
+    doctor_questions.answer(root, project.name, question['id'], option_id='opt_1',
+                            text='Đối chiếu ý của câu đầu.')
+    layout = runner.resolve_project_layout(project)
+    work = conference_run.pending(root, layout, decision._company())
+    conference_run.run(root, project, work, decision._company(),
+                       lambda *args, **kwargs: pytest.fail('second meeting'))
+    assert 'Đối chiếu ý của câu đầu.' in conference_run.review_note(
+        conference_run.pending(root, layout, decision._company())
+    )
+    assert decision.next_action(root, project.name).step == 'script_review'
+
+
+def test_rice_bowl_editor_cannot_generate(tmp_path, monkeypatch):
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    manifest = project / 'project.yaml'
+    write_yaml_atomic(manifest, {**read_yaml(manifest), 'state': WorkflowState.PRODUCTION_IN_PROGRESS.value})
+    revision = project / 'revisions/001'
+    replay = Path(__file__).resolve().parents[1] / 'replay/cases/gao-lut-product-review-stall/long-paths'
+    issue = read_yaml(next(replay.glob('030*.yaml')))['issues'][0]
+    assert issue['at'].startswith('S01') and not issue['fixable']
+    issue = {**issue, 'kind': 'needs_new_visual', 'edits': []}
+    monkeypatch.setattr(product_review, 'render_hash', lambda _: 'current')
+    monkeypatch.setattr(product_review, 'render_is_stale', lambda _: False)
+    write_yaml_atomic(revision / product_review.PENDING, {'input_hash': 'test'})
+    write_yaml_atomic(revision / product_review.LOG, {'rounds': [{
+        'round': 1, 'passed': False, 'render_sha256': 'current',
+        'issues': [issue], 'issue_statuses': {issue['issue_id']: 'still_open'},
+    }]})
+    assert decision.next_action(tmp_path, project.name).step == 'case_conference'
+    calls = run_conference(tmp_path, project, {
+        'kind': 'assign', 'owner_role': 'editor', 'action': 'Đổi hình',
+        'targets': ['storyboard/storyboard.yaml:scenes.S01.visual_assets'],
+        'close_criteria': ['Hình riêng cho S01'],
+    })
+    assert calls.count('coordinator_senior') == 2
+    assert decision.next_action(tmp_path, project.name).kind == 'ask_doctor'
+
+
+def test_art_director_rejects_same_visual_twice(tmp_path, monkeypatch):
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    manifest = project / 'project.yaml'
+    write_yaml_atomic(manifest, {**read_yaml(manifest), 'state': WorkflowState.PRODUCTION_IN_PROGRESS.value})
+    revision = project / 'revisions/001'
+    monkeypatch.setattr(visual_review, 'review_complete', lambda _: False)
+    write_yaml_atomic(revision / visual_review.CANDIDATES, {'assets': [{'scenes': ['S01']}]})
+    for round_no in range(2):
+        write_yaml_atomic(revision / f'reviews/visual/review-{round_no:02d}.yaml', {'scenes': [{
+            'scene': 'S01', 'decision': 'reject', 'layout_issues': ['Bố cục'],
+            'reason': 'Che điểm cần nhìn', 'new_prompt': 'Đổi vị trí hình chính',
+        }]})
+        assert (decision.next_action(tmp_path, project.name).step == 'case_conference') == (round_no == 1)
+    calls = run_conference(tmp_path, project, {'kind': 'drop_issue', 'reason': 'Nhận xét chưa kiểm chứng'})
+    assert calls[0] == 'art_director'
+    assert decision.next_action(tmp_path, project.name).step == 'produce'
+
+
+def test_product_assignment_keeps_other_lines_and_files_locked():
+    from healthvideo.workflows.conference_run import check_product_assignment
+
+    path = 'video/src/scenes/HookScene.tsx'
+    guide = {'scenes': [], 'edits': {path: [{'path': path, 'start_line': 2, 'end_line': 2}]}}
+    before = {path: b'\nold\n'}
+    check_product_assignment(guide, 'storyboard.yaml', before, {path: b'\nnew\n'})
+    with pytest.raises(ValueError, match='scope violation'):
+        check_product_assignment(guide, 'storyboard.yaml', before, {path: b'outside\nold\n'})
+    with pytest.raises(ValueError, match='đúng đích'):
+        check_product_assignment(guide, 'storyboard.yaml', before, {**before, 'other.tsx': b'new'})

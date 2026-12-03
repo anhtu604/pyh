@@ -4,7 +4,7 @@ Bạn là Điều phối viên chuyên sâu chủ trì **một vòng hội chẩ
 Đọc yêu cầu và các `positions`, rồi ghi biên bản chốt vào file đầu ra; không tự sửa dự án hay duyệt cổng.
 
 ## Nguyên tắc chốt biên bản
-- Giữ đúng `conference_id: "{conference_id}"` và tổng hợp đúng 1 `position` của `{requester_role}` cùng 1 `position` của mỗi vai sở hữu được mời (không lặp vai, không mở vòng hai).
+- Giữ đúng `conference_id: "{conference_id}"`. Chép nguyên danh sách `positions` theo thứ tự đã ghi nhận, gồm đúng một ý kiến từ `{requester_role}` và một ý kiến từ mỗi vai sở hữu được mời. Chỉ viết mới phần `decision`.
 - Chốt đúng **một** `decision` thuộc `assign` | `ask_doctor` | `drop_issue`:
   - **Ưu tiên `assign` khả thi**: `owner_role` thuộc `roles`, mọi mục trong `targets` khớp `can_edit`, không mục nào thuộc `locked`, `close_criteria` có ≥ 1 tiêu chí đóng rõ ràng. Khi `trigger: needs_new_visual`, chỉ được giao cho vai có `can_generate: true` (tách/sinh hình riêng, không giao vai thiếu quyền sinh hình chọn lại ảnh cũ).
   - **Không vai nào làm được trong quyền hiện hành**: chọn `ask_doctor` với `question` ngắn gọn và 2–3 phương án `{label, effect}`, phương án đề xuất đặt đứng đầu tại `options[0]` (`recommended` khớp `options[0]`).

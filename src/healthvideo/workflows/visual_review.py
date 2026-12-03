@@ -144,7 +144,9 @@ def review_pending(project: Path) -> bool:
     return not review_complete(root)
 
 
-def reopen_product_visuals(project: Path, product_round: dict, issues: list[dict], *, write: bool) -> None:
+def reopen_product_visuals(
+    project: Path, product_round: dict, issues: list[dict], *, write: bool, targets: set[str] | None = None,
+) -> None:
     """Reopen existing decorative recipes using the normal candidate regeneration state."""
     from healthvideo.domain.asset_manifest import load_asset_manifest
     from healthvideo.workflows.produce import _ensure_v2_medical_approval_current
@@ -195,12 +197,12 @@ def reopen_product_visuals(project: Path, product_round: dict, issues: list[dict
                                              target, f'{stop}: cần ID cảnh cụ thể trong storyboard.',
                                              klass='doctor_decision', details=details)
         start, end = match.groups()
-        targets = scene_ids[scene_ids.index(start):scene_ids.index(end or start) + 1]
-        if not targets:
+        scenes = scene_ids[scene_ids.index(start):scene_ids.index(end or start) + 1]
+        if not scenes:
             raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: dải cảnh bị đảo ngược.',
                                              klass='doctor_decision', details=details)
-        for scene in targets:
+        for scene in scenes:
             choices = [a for a in data['assets'] if scene in a['scenes'] and a['path'] in unlocked]
             if len(choices) != 1:
                 raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
@@ -209,6 +211,11 @@ def reopen_product_visuals(project: Path, product_round: dict, issues: list[dict
             directions = requested.setdefault(choices[0]['path'], [])
             if issue['fix'] not in directions:
                 directions.append(issue['fix'])
+    if targets is not None and requested.keys() != targets:
+        raise incidents.validation_error(
+            'visual_review', 'needs_new_visual.unavailable', target,
+            f'{stop}: đích giao qua hội chẩn không khớp recipe của cảnh.', klass='doctor_decision', details=details,
+        )
     for asset in data['assets']:
         if asset['path'] not in requested:
             continue
