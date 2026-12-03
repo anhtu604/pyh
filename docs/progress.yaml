@@ -707,3 +707,8 @@ phases:
     status: done
     owner: codex
     note: 'Xong dce572c: pytest 3804 đạt, Ruff sạch. Trả lời hội chẩn trống thì hỏi lại; chốt chung trong conftest chặn test gọi agy, codex hay tiến trình thật.'
+  - id: FIX.LIVE6
+    title: 'Phiếu dựng hình đóng được bằng bằng chứng hình mới; câu hỏi thay hình ghi đúng cảnh; thợ sửa không thay gì thì không tính là xong'
+    status: doing
+    owner: codex
+    note: 'Phát hiện 2026-12-03 khi xử lý hai phiếu dựng hình của Hóc xương cá và Uống 1 viên C.'
