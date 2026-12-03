@@ -1,0 +1,164 @@
+records:
+- id: VC27002809
+  title: Ascorbic acid intake and oxalate synthesis.
+  authors:
+  - Knight J
+  - Madduma-Liyanage K
+  - Mobley JA
+  - Assimos DG
+  - Holmes RP
+  year: 2016
+  study_design: Mechanistic narrative review
+  pmid: '27002809'
+  pmcid: PMC4946963
+  doi: 10.1007/s00240-016-0868-7
+  url: https://europepmc.org/article/MED/27002809
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata/abstract Europe PMC core ngày 2026-11-25. Không thấy dấu rút bài
+    hoặc quan ngại trong pubTypeList/commentCorrectionList đã đọc; kiểm tra có phạm vi theo chỉ mục. Toàn
+    văn missing, chưa đủ để xác nhận mọi chi tiết cơ chế hoặc đánh giá đầy đủ nguy cơ sai lệch.
+- id: VC26463139
+  title: Total, Dietary, and Supplemental Vitamin C Intake and Risk of Incident Kidney Stones.
+  authors:
+  - Ferraro PM
+  - Curhan GC
+  - Gambaro G
+  - Taylor EN
+  year: 2016
+  study_design: Prospective cohort analysis
+  pmid: '26463139'
+  pmcid: PMC4769668
+  doi: 10.1053/j.ajkd.2015.09.005
+  url: https://europepmc.org/article/MED/26463139
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata/abstract Europe PMC core ngày 2026-11-25. Không thấy dấu rút bài
+    hoặc quan ngại trong pubTypeList/commentCorrectionList đã đọc; kiểm tra có phạm vi theo chỉ mục. Toàn
+    văn missing, chưa đủ để xác nhận mọi chi tiết cơ chế hoặc đánh giá đầy đủ nguy cơ sai lệch.
+- id: VC12631089
+  title: Effect of vitamin C supplements on urinary oxalate and pH in calcium stone-forming patients.
+  authors:
+  - Baxmann AC
+  - De O G  Mendonça C
+  - Heilberg IP
+  year: 2003
+  study_design: Short-term before-after metabolic intervention; not randomized in abstract
+  pmid: '12631089'
+  pmcid: null
+  doi: 10.1046/j.1523-1755.2003.00815.x
+  url: https://europepmc.org/article/MED/12631089
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata/abstract Europe PMC core ngày 2026-11-25. Không thấy dấu rút bài
+    hoặc quan ngại trong pubTypeList/commentCorrectionList đã đọc; kiểm tra có phạm vi theo chỉ mục. Toàn
+    văn missing, chưa đủ để xác nhận mọi chi tiết cơ chế hoặc đánh giá đầy đủ nguy cơ sai lệch.
+- id: VC42535313
+  title: 'The Effect of Vitamin C Supplements on Urinary Stone Risk: A Systematic Review and Meta-Analysis.'
+  authors:
+  - Farkouh A
+  - Seibly E
+  - Buell MI
+  - Jhang D
+  - Amasyali AS
+  - Okhunov Z
+  - Baldwin DD
+  year: 2026
+  study_design: Systematic review and meta-analysis
+  pmid: '42535313'
+  pmcid: null
+  doi: 10.1177/08927790261471733
+  url: https://europepmc.org/article/MED/42535313
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata/abstract Europe PMC core ngày 2026-11-25. Không thấy dấu rút bài
+    hoặc quan ngại trong pubTypeList/commentCorrectionList đã đọc; kiểm tra có phạm vi theo chỉ mục. Toàn
+    văn missing, chưa đủ để xác nhận mọi chi tiết cơ chế hoặc đánh giá đầy đủ nguy cơ sai lệch.
+- id: VC42060186
+  title: Where does endogenous oxalate come from? - a systematic review of endogenous sources of urinary
+    oxalate.
+  authors:
+  - Dick B
+  - Mena J
+  - Stoller M
+  year: 2026
+  study_design: Systematic review
+  pmid: '42060186'
+  pmcid: PMC13133231
+  doi: 10.1007/s00240-026-01995-2
+  url: https://europepmc.org/article/MED/42060186
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata Europe PMC va doc toan van open access (CC BY) qua step fulltext
+    ngay 2026-11-27; trich dan theo muc (locator) trong claims. Chua danh gia day du nguy co sai lech
+    cua nghien cuu goc.
+- id: VC33379176
+  title: Contribution of Dietary Oxalate and Oxalate Precursors to Urinary Oxalate Excretion.
+  authors:
+  - Crivelli JJ
+  - Mitchell T
+  - Knight J
+  - Wood KD
+  - Assimos DG
+  - Holmes RP
+  - Fargue S
+  year: 2020
+  study_design: Narrative physiology review
+  pmid: '33379176'
+  pmcid: PMC7823532
+  doi: 10.3390/nu13010062
+  url: https://europepmc.org/article/MED/33379176
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata Europe PMC va doc toan van open access (CC BY) qua step fulltext
+    ngay 2026-11-27; trich dan theo muc (locator) trong claims. Chua danh gia day du nguy co sai lech
+    cua nghien cuu goc.
+- id: VC40080792
+  title: 'Brazilian Guidelines on evaluation and clinical management of Nephrolithiasis: Brazilian Society
+    of Nephrology.'
+  authors:
+  - Carvalho M
+  - Matos ACC
+  - Santos DRD
+  - Barreto DV
+  - Barreto FC
+  - Rodrigues FG
+  - Pietrobom IG
+  - Luz LGD
+  - Constancio NS
+  - Gomes SA
+  - Heilberg IP
+  year: 2025
+  study_design: Clinical practice guideline
+  pmid: '40080792'
+  pmcid: PMC11913452
+  doi: 10.1590/2175-8239-jbn-2024-0189en
+  url: https://europepmc.org/article/MED/40080792
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata Europe PMC va doc toan van open access (CC BY) qua step fulltext
+    ngay 2026-11-27; trich dan theo muc (locator) trong claims. Chua danh gia day du nguy co sai lech
+    cua nghien cuu goc.
+- id: VC23440782
+  title: Vitamin C for preventing and treating the common cold.
+  authors:
+  - Hemilä H
+  - Chalker E
+  year: 2013
+  study_design: Cochrane systematic review
+  pmid: '23440782'
+  pmcid: PMC8078152
+  doi: 10.1002/14651858.cd000980.pub4
+  url: https://europepmc.org/article/MED/23440782
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata/abstract Europe PMC core ngày 2026-11-25. Không thấy dấu rút bài
+    hoặc quan ngại trong pubTypeList/commentCorrectionList đã đọc; kiểm tra có phạm vi theo chỉ mục. Toàn
+    văn missing, chưa đủ để xác nhận mọi chi tiết cơ chế hoặc đánh giá đầy đủ nguy cơ sai lệch.
+- id: VC30855923
+  title: Physiology, Renal
+  authors:
+  - Ogobuiro I
+  - Tuma F
+  year: 2023
+  study_design: StatPearls physiology reference
+  pmid: '30855923'
+  pmcid: null
+  doi: null
+  url: https://europepmc.org/article/MED/30855923
+  retraction_status: clean
+  key_findings: Đã đối chiếu metadata/abstract Europe PMC core ngày 2026-11-25. Không thấy dấu rút bài
+    hoặc quan ngại trong pubTypeList/commentCorrectionList đã đọc; kiểm tra có phạm vi theo chỉ mục. Toàn
+    văn missing, chưa đủ để xác nhận mọi chi tiết cơ chế hoặc đánh giá đầy đủ nguy cơ sai lệch.

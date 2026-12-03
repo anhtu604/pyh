@@ -2357,7 +2357,17 @@ def _run_agent_invocation(
             needs_asset_failure = _is_needs_asset_failure(
                 project_dir, fail_inc,
             )
-            if fail_decision.action == "ticket" and not guided_scope_rejection and not needs_asset_failure:
+            asked_about_asset = False
+            if fail_inc.klass in {"deterministic_data", "content_quality"} and guidance and guidance.get("step") == step:
+                from healthvideo.workflows.repair_service import (
+                    ask_after_existing_asset_repair,
+                )
+
+                asked_about_asset = ask_after_existing_asset_repair(
+                    root, entry.slug, guidance, _sanitize_reason(exc),
+                )
+            if (fail_decision.action == "ticket" and not guided_scope_rejection
+                    and not needs_asset_failure and not asked_about_asset):
                 incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message or _sanitize_reason(exc))
             _record_code_changes(root, entry.slug, deps, report, before)
             agent_outcome = ("returned_out_of_scope" if scope_rejected or fail_inc.code.startswith("scope.")
@@ -2457,7 +2467,16 @@ def _run_agent_invocation(
             now = production_retry._now()
             incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
             fail_decision = incidents._decide(root, entry.slug, fail_inc, now=now)
-            if fail_decision.action == "ticket" and not _is_needs_asset_failure(
+            asked_about_asset = False
+            if fail_inc.klass == "deterministic_data" and guidance and guidance.get("step") == step:
+                from healthvideo.workflows.repair_service import (
+                    ask_after_existing_asset_repair,
+                )
+
+                asked_about_asset = ask_after_existing_asset_repair(
+                    root, entry.slug, guidance, fail_inc.message or _sanitize_reason(failure),
+                )
+            if fail_decision.action == "ticket" and not asked_about_asset and not _is_needs_asset_failure(
                 project_dir, fail_inc,
             ):
                 incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message)
@@ -3648,6 +3667,14 @@ def _run_topic(
                             if guidance and guidance.get("step") == step:
                                 _leader_guidance_path(root, entry.slug).unlink(missing_ok=True)
                         else:
+                            from healthvideo.workflows.repair_service import (
+                                ask_after_existing_asset_repair,
+                            )
+
+                            if ask_after_existing_asset_repair(
+                                root, entry.slug, used_guidance, "Thợ sửa chưa thay được hình ở các cảnh được giao.",
+                            ):
+                                break
                             product_review.mark_fix_attempted(project_dir)
                         with _topic_lock(entry.slug):
                             clear_agent_retry(root, entry.slug, step)

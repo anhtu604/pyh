@@ -1,0 +1,86 @@
+schema_version: '1.0'
+id: S16
+start_frame: 3783
+duration_frames: 237
+narration: Khi gộp chín thử nghiệm can thiệp, vitamin C bổ sung đều làm tăng oxalat
+  nước tiểu ở cả người từng bị sỏi lẫn người chưa từng bị. Trong khi đó, canxi và
+  citrat, thứ vốn giúp cản đóng cặn trong nước tiểu, hầu như không đổi.
+script_line_id: N16
+claim_id: C09
+chapter_id: CH03
+source_marker: '[4]'
+evidence_highlight: null
+script_sha256: a2c65b08ddeabc289e9d517a7f1800351ffa779696b5435b9320a5e38081dd52
+status: ok
+visual: whiteboard
+on_screen_text: '9 thử nghiệm: vitamin C bổ sung làm tăng oxalat niệu'
+visual_assets:
+- path: assets/illustrations/lab-urine-sample-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S16_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N16
+    phrase: oxalat nước
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S16_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S16_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: phrase
+    line_id: N16
+    phrase: Trong khi
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S16_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S16_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S16_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

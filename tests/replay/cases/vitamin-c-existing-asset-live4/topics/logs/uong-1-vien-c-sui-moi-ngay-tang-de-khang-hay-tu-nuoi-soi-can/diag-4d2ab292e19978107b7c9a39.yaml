@@ -1,0 +1,43 @@
+action: delegate
+cause: 'Runner chặn revise_product trước khi gọi agent: editor là vai mặc định, nhưng
+  đích của preflight là storyboard/storyboard.yaml, cảnh S01. Vòng product review
+  hiện hành đánh dấu mọi issue là fixable: false và không có edits, nên phạm vi mặc
+  định không cấp quyền sửa S01. Không có brief storyboard theo cảnh đang hiệu lực;
+  cơ chế phân quyền trả route_to_owner cho storyboard_director. RuntimeError là thông
+  báo của quyết định định tuyến này, không phải lỗi render, lỗi ghi YAML hay bằng
+  chứng lỗi kỹ thuật cần vá mã.'
+evidence:
+- 'topics/logs/<slug>/leader-repair.yaml: revision 001, lần 14, production_in_progress,
+  lý do chặn editor và chuyển storyboard_director; blocked.txt ghi cùng lý do.'
+- 'topics/logs/<slug>/incidents.yaml:1699: preflight revise_product, code dispatch,
+  target storyboard/storyboard.yaml tại S01, route_to_owner, owner_role storyboard_director,
+  chưa có lần chạy agent cho incident này.'
+- 'src/healthvideo/workflows/runner.py:1083,1166,1293,1462,1527: chỉ nhận cảnh đã
+  được cấp phạm vi; khi có brief đang hiệu lực cho storyboard_director, runner chọn
+  vai đó và giới hạn phạm vi theo ID cảnh trong brief.'
+- 'revisions/001/reviews/product-review-log.yaml:13063,13082: _cycle đọc được vòng
+  4 chưa đạt; các mốc at là S01@00:00, S10@01:44 (hai issue), S05@00:52 và S01@00:00
+  (issue QA âm thanh/chuyển động). Tất cả đều fixable: false, edits rỗng. Vòng này
+  có ghi nhận bản dựng đã thay đổi nhưng chưa xác nhận khép lỗi.'
+- 'revisions/001/reviews/medical-approval.yaml: đối chiếu chỉ đọc bằng _ensure_v2_medical_approval_current
+  xác nhận duyệt y khoa còn hiệu lực cho revision 001.'
+files: []
+tests: []
+delegate_role: storyboard_director
+brief: 'Thực hiện revise_product cho revision 001. Chỉ sửa phần trình bày trong storyboard/storyboard.yaml,
+  đúng các cảnh sau. PR1-01 (at S01@00:00): kiểm S01, S02 và chỉnh hook để câu hỏi
+  rõ ngay từ đầu, có hình minh họa phù hợp. PR1-03 và PR1-04 (at S10@01:44): kiểm
+  và sửa những điểm còn lỗi về nhịp, bố cục, nhãn tiếng Việt và cách dựng dần hình
+  ở S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25,
+  S26, S27, S28, S29, S30; không thay hình đã đạt chỉ dựa vào nhận xét cũ. PR1-05
+  (at S05@00:52): kiểm S05, S06, S07; tách nhãn khỏi vùng mạch, không gắn nhãn ống
+  thận lên hình gan, giữ đúng nội dung y khoa đã duyệt. PR1-06 (at S01@00:00) thuộc
+  QA âm thanh/chuyển động, không cấp thêm cảnh hoặc quyền sửa âm thanh cho phiếu này.
+  Nếu phát hiện lỗi nằm ở component dùng chung, báo lại, không sửa component trong
+  lượt này. Sửa từng node từ bytes đầu lượt; giữ nguyên metadata, newline và cảnh
+  ngoài phạm vi, không ghi lại toàn tệp. Đối chiếu kiểm tra phạm vi với checkpoint
+  đầu lượt; giữ nguyên lời đọc, claim, nguồn, trường y khoa, kết quả critic và cổng
+  PIN. Sau khi runner xác nhận phạm vi, kiểm lại các cảnh được giao trên bản dựng
+  mới qua quy trình QA hiện hành; không tự xác nhận đạt hoặc mở cổng video.'
+requires_doctor: null
+doctor_options: []

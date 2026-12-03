@@ -1,0 +1,237 @@
+candidate_index_sha256: "23e4425e668299151572e126544912c2744dc951aebc18079b0b3db39d097f3a"
+inspected_images:
+  - reviews/visual/asset-00/round-0/candidate-1.png
+  - reviews/visual/asset-00/round-0/candidate-2.png
+  - reviews/visual/asset-00/round-0/candidate-3.png
+  - reviews/visual/asset-01/round-0/candidate-1.png
+  - reviews/visual/asset-01/round-0/candidate-2.png
+  - reviews/visual/asset-01/round-0/candidate-3.png
+  - reviews/visual/asset-02/round-0/candidate-1.png
+  - reviews/visual/asset-02/round-0/candidate-2.png
+  - reviews/visual/asset-02/round-0/candidate-3.png
+  - reviews/visual/contact-sheet-001.jpg
+  - reviews/visual/contact-sheet-002.jpg
+scenes:
+  - scene: S01
+    decision: reject
+    selected: null
+    mascot_pose: thinking
+    reason: "Ba ảnh có cốc vàng nổi bọt và ống trắng không chữ; gợi đúng cốc C sủi trong câu hỏi mở đầu nhưng manifest ghi nguồn FLUX, không phù hợp hợp đồng R5. Không thấy tay, logo hay nhãn thương hiệu trong ba ảnh."
+    layout_issues: &glass_layout ["Contact sheet 16:9 cho thấy hình cốc lặp ở nhiều ý; ảnh đời sống không tự giải thích cơ chế hay độ chắc của con số. Chưa có mẫu 9:16 trong index để kiểm phụ đề, vùng an toàn và độ đọc ở 720p."]
+    style_issues: &glass_style ["style_medical_art: manifest xác định ứng viên là FLUX; yêu cầu R5 của lượt này không dùng FLUX", "style_stroke: ứng viên 1 có bóng xám dưới cốc; các ảnh có mảng sáng tối tạo chiều sâu"]
+    new_prompt: &glass_prompt "Use a non-FLUX flat Remotion vector illustration, eye-level tabletop composition: one clear glass of fizzy yellow water beside a plain cylindrical tube with a blank unbranded label, both fully visible, no hands in frame. Off-white background, flat navy outlines, teal and yellow accents, no gradient, no shadow, no logo, no text."
+  - scene: S02
+    decision: reject
+    selected: null
+    reason: "Cốc sủi và ống trắng gợi viên C trong câu hỏi về lợi ích và nguy cơ, nhưng không thể hiện nguy cơ sỏi; nguồn FLUX không phù hợp R5."
+    layout_issues: *glass_layout
+    style_issues: *glass_style
+    new_prompt: *glass_prompt
+  - scene: S08
+    decision: reject
+    selected: null
+    mascot_pose: myth_bust
+    reason: "Cốc sủi gợi vitamin C nhưng không cho thấy chuyển hóa thành oxalat không cần enzyme; nguồn FLUX không phù hợp R5."
+    layout_issues: *glass_layout
+    style_issues: *glass_style
+    new_prompt: *glass_prompt
+  - scene: S10
+    decision: reject
+    selected: null
+    reason: "Cốc vàng có bọt liên hệ viên C trong lời phản biện việc uống thừa; hình không chứng minh thải trừ, và nguồn FLUX không phù hợp R5."
+    layout_issues: *glass_layout
+    style_issues: *glass_style
+    new_prompt: *glass_prompt
+  - scene: S14
+    decision: reject
+    selected: null
+    mascot_pose: myth_bust
+    reason: "Cốc sủi liên hệ câu chốt về viên C nhưng không thể hiện độ bất định của tỷ lệ chuyển đổi; nguồn FLUX không phù hợp R5."
+    layout_issues: *glass_layout
+    style_issues: *glass_style
+    new_prompt: *glass_prompt
+  - scene: S27
+    decision: reject
+    selected: null
+    reason: "Cốc sủi gợi thói quen uống đều được đem cân nhắc trong lời đọc; nguồn FLUX không phù hợp R5."
+    layout_issues: *glass_layout
+    style_issues: *glass_style
+    new_prompt: *glass_prompt
+  - scene: S31
+    decision: reject
+    selected: null
+    mascot_pose: point_up
+    reason: "Cốc sủi chỉ nhắc đến vitamin C, không cho thấy phản ứng thành oxalat; nguồn FLUX không phù hợp R5."
+    layout_issues: *glass_layout
+    style_issues: *glass_style
+    new_prompt: *glass_prompt
+  - scene: S32
+    decision: reject
+    selected: null
+    reason: "Cốc sủi gợi vitamin C nhưng không giải thích mức chuyển đổi hay giới hạn dữ liệu cũ; nguồn FLUX không phù hợp R5."
+    layout_issues: *glass_layout
+    style_issues: *glass_style
+    new_prompt: *glass_prompt
+  - scene: S36
+    decision: reject
+    selected: null
+    mascot_pose: thinking
+    reason: "Cốc sủi phù hợp vật được hỏi trong hook clip; ảnh không cho thấy đường chuyển thành oxalat và nguồn FLUX không phù hợp R5."
+    layout_issues: *glass_layout
+    style_issues: *glass_style
+    new_prompt: *glass_prompt
+  - scene: S09
+    decision: reject
+    selected: null
+    mascot_pose: point_up
+    reason: "Ba ảnh có tờ giấy trống và vật giống cốc mẫu; hai ảnh đầu có kính, ảnh ba có hai vật rời khó nhận dạng. Không có kết quả xét nghiệm để minh họa tỷ lệ trong lời đọc; nguồn FLUX không phù hợp R5. Không thấy tay hay nhãn thương hiệu."
+    layout_issues: &lab_layout ["Contact sheet cho thấy tờ giấy trắng và cốc lặp lại tại nhiều câu nghiên cứu; không có dữ liệu nguồn thật trên giấy. Nhãn nhỏ trên contact sheet không đủ để xác nhận đọc được ở 720p."]
+    style_issues: &lab_style ["style_medical_art: manifest xác định ứng viên là FLUX; yêu cầu R5 của lượt này không dùng FLUX", "style_stroke: ảnh 2 có bóng đổ dưới tờ giấy; ảnh 3 có vật dạng kính bị tách rời"]
+    new_prompt: &lab_prompt "Use a non-FLUX flat Remotion vector illustration, overhead view of one blank sheet and one closed unbranded sample cup on a desk, both fully visible, no hands in frame. Off-white background, uniform navy outline, teal and yellow accents, no gradient, no shadow, no logo, no text. Use separately registered real licensed evidence for any study result."
+  - scene: S12
+    decision: reject
+    selected: null
+    reason: "Tờ giấy trống và vật giống cốc mẫu gợi việc xét nghiệm nước tiểu trong lời đọc, không thể hiện sai số trong lọ; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S13
+    decision: reject
+    selected: null
+    reason: "Giấy trống gợi hồ sơ nghiên cứu nhưng không cho thấy độ chắc của mười nghiên cứu; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S16
+    decision: reject
+    selected: null
+    reason: "Vật giống cốc mẫu gợi nước tiểu được đo trong thử nghiệm, song không thể hiện kết quả tổng hợp; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S17
+    decision: reject
+    selected: null
+    reason: "Cốc mẫu cạnh giấy gợi việc lưu mẫu trong thử nghiệm, nhưng không thể hiện EDTA hay kết quả; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S18
+    decision: reject
+    selected: null
+    reason: "Tờ giấy trống gợi phiếu xét nghiệm trong lời đọc nhưng không có chỉ số; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S19
+    decision: reject
+    selected: null
+    reason: "Giấy và cốc mẫu không minh họa được nghiên cứu theo dõi nguy cơ sỏi ở nam và nữ; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S20
+    decision: reject
+    selected: null
+    reason: "Giấy và cốc mẫu không thể hiện giới hạn nhân quả của nghiên cứu quan sát; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S21
+    decision: reject
+    selected: null
+    reason: "Tờ giấy trống không phải hình nguồn hướng dẫn thận học hay bằng chứng mức D; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S23
+    decision: reject
+    selected: null
+    mascot_pose: myth_bust
+    reason: "Cốc mẫu gợi chỉ số nước tiểu nhưng không phân biệt được oxalat tăng với sỏi thật theo lời chốt; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S24
+    decision: reject
+    selected: null
+    reason: "Giấy trống không cho thấy hai bài tổng hợp hoặc giới hạn thẩm định; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S33
+    decision: reject
+    selected: null
+    reason: "Cốc mẫu gợi xét nghiệm nước tiểu nhưng không biểu diễn nguy cơ sỏi theo nhóm trong lời đọc; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S38
+    decision: reject
+    selected: null
+    mascot_pose: thinking
+    reason: "Giấy và cốc mẫu gợi bối cảnh đi khám trong câu hỏi clip nhưng không biểu diễn tiền sử sỏi; nguồn FLUX không phù hợp R5."
+    layout_issues: *lab_layout
+    style_issues: *lab_style
+    new_prompt: *lab_prompt
+  - scene: S25
+    decision: reject
+    selected: null
+    mascot_pose: thinking
+    reason: "Ba ảnh có đĩa rau và lát quả vàng bên sổ trắng; phù hợp chủ đề thực phẩm nhưng không biểu diễn lợi ích với cảm trong lời đọc. Nguồn FLUX không phù hợp R5; không thấy tay, logo hay chữ thương hiệu."
+    layout_issues: &food_layout ["Contact sheet đặt rau quả và sổ trắng lặp qua nhiều ý; ảnh không biểu diễn riêng lợi ích, liều hay tiền sử sỏi. Chưa có contact sheet 9:16 để kiểm phụ đề."]
+    style_issues: &food_style ["style_medical_art: manifest xác định ứng viên là FLUX; yêu cầu R5 của lượt này không dùng FLUX", "style_palette: ảnh 2 và 3 thêm đỏ/cam hoặc tím và nhiều sắc xanh", "style_stroke: ba ảnh có bóng đổ dưới đĩa hoặc sổ"]
+    new_prompt: &food_prompt "Use a non-FLUX flat Remotion vector illustration, overhead view of one bowl of yellow citrus slices and teal leafy greens next to a blank notebook, fully visible, no hands in frame. Off-white background, uniform navy outlines, teal and yellow accents, no gradient, no shadow, no logo, no text."
+  - scene: S26
+    decision: reject
+    selected: null
+    reason: "Rau quả và sổ trắng không biểu diễn được giới hạn bằng chứng về dự phòng cảm; nguồn FLUX không phù hợp R5."
+    layout_issues: *food_layout
+    style_issues: *food_style
+    new_prompt: *food_prompt
+  - scene: S28
+    decision: reject
+    selected: null
+    reason: "Lá xanh và lát quả vàng trực tiếp gợi rau quả tươi trong lời khuyên; nguồn FLUX không phù hợp R5."
+    layout_issues: *food_layout
+    style_issues: *food_style
+    new_prompt: *food_prompt
+  - scene: S29
+    decision: reject
+    selected: null
+    mascot_pose: caution
+    reason: "Rau quả và sổ trống không thể hiện riêng cảnh báo dùng 1000 mg kéo dài hay tiền sử sỏi; nguồn FLUX không phù hợp R5."
+    layout_issues: *food_layout
+    style_issues: *food_style
+    new_prompt: *food_prompt
+  - scene: S30
+    decision: reject
+    selected: null
+    reason: "Sổ trắng và bút gợi ghi câu hỏi khi đi khám, nhưng không cho thấy nội dung câu hỏi; nguồn FLUX không phù hợp R5."
+    layout_issues: *food_layout
+    style_issues: *food_style
+    new_prompt: *food_prompt
+  - scene: S34
+    decision: reject
+    selected: null
+    mascot_pose: point_up
+    reason: "Rau xanh và lát quả gợi lời chốt ưu tiên rau quả; nguồn FLUX không phù hợp R5. Tư thế thumbs_up phù hợp ý việc nên làm hơn point_up nếu dùng mascot ở câu chốt."
+    layout_issues: *food_layout
+    style_issues: ["style_medical_art: ứng viên FLUX không phù hợp R5", "style_mascot_pose: point_up trong storyboard ít phù hợp câu chốt hành động hơn thumbs_up", "style_stroke: có bóng đổ dưới đĩa hoặc sổ"]
+    new_prompt: *food_prompt
+  - scene: S37
+    decision: reject
+    selected: null
+    mascot_pose: point_up
+    reason: "Lá xanh và lát quả gợi ưu tiên rau quả trong câu kết clip; nguồn FLUX không phù hợp R5."
+    layout_issues: *food_layout
+    style_issues: *food_style
+    new_prompt: *food_prompt
+  - scene: S39
+    decision: reject
+    selected: null
+    mascot_pose: caution
+    reason: "Sổ trắng có thể gợi chuẩn bị câu hỏi cho bác sĩ nhưng không biểu diễn tiền sử sỏi hay thận yếu; nguồn FLUX không phù hợp R5."
+    layout_issues: *food_layout
+    style_issues: *food_style
+    new_prompt: *food_prompt

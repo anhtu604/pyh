@@ -120,6 +120,17 @@ class Position(BaseModel):
     cannot_do: list[str] = Field(default_factory=list)
     proposal: str = Field(min_length=1)
     needs: list[str] = Field(default_factory=list)
+    absent: bool = False
+    absence_reason: str | None = None
+
+    @model_validator(mode="after")
+    def _check_absence(self) -> Position:
+        if self.absent:
+            if not (self.absence_reason or "").strip() or self.can_do or self.cannot_do or self.needs:
+                raise ValueError("Vai vắng cần lý do và không được có ý kiến chuyên môn.")
+        elif self.absence_reason is not None:
+            raise ValueError("Chỉ vai vắng mới có absence_reason.")
+        return self
 
 
 class DecisionOption(BaseModel):
@@ -395,6 +406,8 @@ def _target_is_locked(target: str, locked_entries: Sequence[str]) -> bool:
 
 
 def _critic_agrees_to_drop(position: Position) -> bool:
+    if position.absent:
+        return False
     statements = [position.proposal, *position.can_do, *position.cannot_do]
     combined = " ; ".join(s.casefold() for s in statements if s and s.strip())
     if not combined:
@@ -443,6 +456,8 @@ def validate_record(request: ConferenceRequest, record: ConferenceRecord) -> lis
             errors.append("Quyết định assign thiếu owner_role.")
         elif owner == request.requester_role or owner not in request.roles:
             errors.append(f"owner_role {owner!r} không thuộc danh sách vai sở hữu hợp lệ.")
+        elif any(pos.role == owner and pos.absent for pos in record.positions):
+            errors.append(f"Không được giao sửa cho vai vắng mặt {owner!r}.")
         else:
             capability = request.roles[owner]
             if request.trigger == "needs_new_visual" and not capability.can_generate:
@@ -660,9 +675,9 @@ def render_prompt(
     template = template_path.read_text(encoding="utf-8")
 
     normalized_positions = [
-        pos.model_dump(mode="json")
-        if isinstance(pos, Position)
-        else Position.model_validate(pos).model_dump(mode="json")
+        (pos if isinstance(pos, Position) else Position.model_validate(pos)).model_dump(
+            mode="json", exclude_unset=True,
+        )
         for pos in positions
     ]
     request_yaml = yaml.safe_dump(

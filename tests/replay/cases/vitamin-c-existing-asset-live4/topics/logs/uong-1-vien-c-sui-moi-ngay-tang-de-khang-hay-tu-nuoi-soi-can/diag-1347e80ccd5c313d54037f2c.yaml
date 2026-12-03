@@ -1,0 +1,63 @@
+action: hold
+cause: 'Rev 001 · visual_review dừng với mã legacy:reviewbudgetexhausted (ReviewBudgetExhausted:
+  review budget exhausted: visual). Ngân sách visual đã dùng 5/5 lượt. Lượt gần nhất
+  đã được ghi vào sổ nhưng không có kết quả chấm; log xác nhận chưa mở ảnh ứng viên
+  hoặc bảng ảnh tổng hợp. Chỉ mục vẫn chưa chốt cả ba nhóm hình. Chưa xác minh vì
+  sao các lựa chọn cũ không còn trên chỉ mục hiện hành; chưa có căn cứ kết luận cảnh
+  nào lỗi hoặc hình đã đạt.'
+evidence:
+- 'Mã visual, vị trí rev 001 · visual_review: reviews/review-budget.yaml:3984 và :23159
+  ghi lượt gần nhất 601afc4b6dc342638165515da5113dd6 lúc 08:37:20 UTC ngày 02/12/2026
+  không có recorded_result; kiểm tra bằng review_budget_status xác nhận 5/5 (3 lượt
+  cơ sở và 2 lượt bổ sung). blocked.txt:1 còn ghi 4/4 và issues=[], là dấu vết cũ,
+  không phải số lượt hiện hành.'
+- '20261202T083721856581-omniroute.log:19587: lượt gần nhất chưa xem ảnh ứng viên
+  hoặc bảng ảnh tổng hợp, chưa kiểm trực quan bản dựng và chưa tạo reviews/visual-review.yaml.'
+- 'reviews/visual/candidates.yaml:2, :44, :90 và :131: review_count là 5 nhưng cả
+  ba nhóm asset-00 đến asset-02 vẫn có selected và fallback bằng null. review_count
+  là số trên chỉ mục, không phải phép tính ngân sách.'
+- 'SHA-256 của renders/render-manifest.json khớp phiếu: cda842e79353502a7d9a28df4292b37b10835b81e12191b8062eb5ae1f30b37c.'
+files:
+- reviews/review-budget.yaml
+- reviews/visual/candidates.yaml
+- reviews/visual/review-00.yaml
+- reviews/visual/review-01.yaml
+- reviews/visual/review-02.yaml
+- reviews/visual/review-03.yaml
+- reviews/visual/review-04.yaml
+- renders/render-manifest.json
+tests:
+- Đối chiếu từng nhóm theo cảnh, đường dẫn, dấu vân tay đầu vào và hash ảnh; đánh
+  dấu rõ bằng chứng nào còn dùng được và bằng chứng nào không khớp.
+- Xác nhận không ghi đè kết quả critic, không đặt lại sổ ngân sách và không thay đổi
+  dữ liệu y khoa, cổng PIN hay trạng thái duyệt.
+delegate_role: null
+brief: 'Đối soát ba nhóm asset-00, asset-01 và asset-02 của rev 001: so chỉ mục hiện
+  hành với ảnh gốc, bảng ảnh tổng hợp và review-00 đến review-04. Bàn giao bảng từng
+  nhóm gồm cảnh, đường dẫn ảnh, hash và kết luận lựa chọn cũ còn dùng được hay cần
+  chấm mới; nếu không khớp, chỉ rõ chỗ lệch. Không coi báo cáo cũ là kết quả đạt cho
+  đầu vào khác và không tự cấp thêm lượt hay nộp cổng.'
+requires_doctor: null
+doctor_options:
+- label: Giao Thợ sửa đối soát ba nhóm hình theo chỉ đạo
+  detail: Phương án đề xuất. Làm rõ vì sao ba nhóm chưa có lựa chọn và xác định phần
+    cần chấm mới trước khi cân nhắc cấp lượt.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Đối chiếu asset-00, asset-01 và asset-02 trong candidates.yaml với review-00
+    đến review-04, ảnh gốc và bảng ảnh tổng hợp. Trả bảng đối chiếu theo nhóm và cảnh,
+    nêu đường dẫn, hash và chỗ lệch giữa quyết định cũ với chỉ mục hiện hành. Không
+    gán lại lựa chọn cũ, không ghi đè critic và không dùng thêm lượt visual cho việc
+    đối soát.
+- label: Cấp một lượt kiểm ba nhóm hình chưa chốt
+  detail: Chỉ chọn nếu đối soát không tìm được quyết định còn hiệu lực và đã xác nhận
+    đủ ảnh cùng bảng ảnh tổng hợp; hai lượt bổ sung trước đã hết.
+  action: retry_cycle
+  delegate_role: null
+  direction: Dùng đúng một lượt bổ sung được bác sĩ cấp qua cơ chế hiện hành cho rev
+    001, không đặt lại sổ. Trước khi dùng lượt, xác nhận đủ ảnh và bảng ảnh tổng hợp
+    cho ba nhóm, đúng chỉ mục và hash manifest nêu trong phiếu; nếu thiếu hoặc không
+    khớp, báo rõ đầu vào cần bổ sung. Mở ảnh để kiểm từng nhóm và ghi lựa chọn hoặc
+    phương án thay thế có căn cứ vào báo cáo visual hợp lệ, kèm cảnh và đường dẫn
+    ảnh. Nếu không lập được kết quả hợp lệ, dừng và báo nhóm còn vướng; không tự xin
+    thêm lượt, ghi đè kết quả cũ hay nộp cổng.

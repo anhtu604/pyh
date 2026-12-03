@@ -1,0 +1,9 @@
+at: '2026-11-28T10:04:31.904548+00:00'
+by: doctor-chat
+kind: edit_production
+brief: Sửa phần trình bày theo issue, không đổi lời đọc/claim.
+context:
+  source: playbook:PB-003
+  revision: '001'
+  playbook_rule: PB-003
+applied: true

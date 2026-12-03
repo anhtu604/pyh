@@ -1,0 +1,65 @@
+schema_version: '1.0'
+id: S30
+start_frame: 6984
+duration_frames: 143
+narration: 'Câu nên hỏi khi đi khám: tôi đã từng bị sỏi, hoặc chưa, uống vitamin C
+  bổ sung có hợp với tôi không?'
+script_line_id: N30
+claim_id: C17
+chapter_id: CH04
+source_marker: '[3, 4]'
+evidence_highlight: null
+script_sha256: 2b4f0720aedd6d48534dfe19b89bc02bc333859ea168aa529bbb1e057a3ec63d
+status: ok
+visual: whiteboard
+on_screen_text: 'Câu nên hỏi bác sĩ: uống vitamin C bổ sung có hợp với tôi?'
+visual_assets:
+- path: assets/illustrations/fresh-produce-table.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S30_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N30
+    phrase: chưa, uống
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null

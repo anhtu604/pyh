@@ -1,0 +1,87 @@
+schema_version: '1.0'
+id: S12
+start_frame: 2959
+duration_frames: 267
+narration: Còn những con số cao ngất từng gặp ở các đo đạc cũ thì sao? Phần lớn bị
+  cho là do nước tiểu để trong lọ cũng tự biến vitamin C thành oxalat trong lúc chờ
+  đo. Vì thế ngày nay phòng xét nghiệm phải nhỏ chất giữ mẫu bằng axit để chặn phản
+  ứng ấy lại.
+script_line_id: N12
+claim_id: C15
+chapter_id: CH02
+source_marker: '[3, 1]'
+evidence_highlight: null
+script_sha256: 624bc92f0e1815571f181522cf951f47ae053bd6eed4a0a633ef5e9378887ee1
+status: ok
+visual: whiteboard
+on_screen_text: Nghiên cứu hiện đại phải acid hóa mẫu nước tiểu
+visual_assets:
+- path: assets/illustrations/lab-urine-sample-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S12_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N12
+    phrase: bị cho
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S12_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S12_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: phrase
+    line_id: N12
+    phrase: chờ đo.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S12_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S12_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S12_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

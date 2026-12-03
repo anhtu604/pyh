@@ -1,0 +1,78 @@
+schema_version: '1.0'
+id: S11
+start_frame: 2660
+duration_frames: 299
+narration: Nghe vậy dễ đoán uống càng nhiều C thì oxalat càng tăng theo tỷ lệ. Thực
+  tế không đơn giản thế. Có giả thuyết cho rằng ở liều rất lớn, thận đã kịp lọc thải
+  bớt vitamin C trước khi kịp chuyển nhiều thành oxalat.
+script_line_id: N11
+claim_id: C08
+chapter_id: CH02
+source_marker: '[3, 1]'
+evidence_highlight: null
+script_sha256: 9143bb7d2d7203f4e577489c8f8ad154cfd4018072d77908e37a03e954d81a61
+status: ok
+visual: process_animation
+visual_takeaway: Uống liều rất lớn không tỷ lệ thuận với oxalat vì thận lọc thải bớt
+  vitamin C trước.
+on_screen_text: 'Liều rất lớn: thận lọc thải bớt vitamin C trước'
+anatomy:
+  subject: renal_tubule_oxalate
+  state: normal
+  severity: 0.2
+  motion: 'Minh họa cú bẻ lái liều rất lớn: thận lọc thải bớt vitamin C trước khi
+    kịp chuyển nhiều thành oxalat.'
+visual_assets: []
+shots:
+- id: S11_SH01
+  kind: mechanism
+  tier: physiology
+  component: ScaleChain
+  asset_paths:
+  - assets/r5/servier-kidney-section.png
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: lieu_vitamin_c_lon
+    compartment: tuan_hoan
+    change: khong_tang_oxalat_ty_le_thuan
+    outcome: pha_hieu_lam_tuyen_tinh
+    start: &id002
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id001
+      kind: phrase
+      line_id: N11
+      phrase: giả thuyết
+  - actor: than
+    compartment: mat_cat_than
+    change: loc_thai_bot_vitamin_c
+    outcome: han_che_chuyen_thanh_oxalat
+    start: *id001
+    end: &id003
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Liều rất lớn
+    start: *id002
+    end: *id001
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Thận lọc thải
+    start: *id001
+    end: *id003
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

@@ -64,6 +64,7 @@ from healthvideo.workflows import (
 REPO = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).with_name("cases")
 MAX_TICKS = 6
+LIVE4_ASSET_CASE = 'vitamin-c-existing-asset-live4'
 LIVE3_TICKETS = {
     "xuong-ca-produce-loop-ticket": "6f647c6fb6da",
     "hiv-credit-card-ticket": "604b61dd80c4",
@@ -442,7 +443,7 @@ def _exit(root, slug, project, layout, calls, previous, now) -> str | None:
 
 def _params():
     for case in sorted(CASES.iterdir()):
-        if not (case / "replay.json").is_file():
+        if case.name == LIVE4_ASSET_CASE or not (case / "replay.json").is_file():
             continue
         yield pytest.param(case, id=case.name)
 
@@ -656,6 +657,56 @@ def _replay(case, root, monkeypatch):
 def test_replay(case, tmp_path, monkeypatch):
     outcome, calls = _replay(case, tmp_path / "factory", monkeypatch)
     print(outcome, sorted((step, n) for (step, _), n in calls.items()))
+
+
+@pytest.mark.parametrize('can_release', [True, False], ids=['dispatch', 'ask-doctor'])
+def test_replay_vitamin_c_existing_asset_live4(tmp_path, monkeypatch, can_release):
+    case = CASES / LIVE4_ASSET_CASE
+    root = tmp_path / 'factory'
+    metadata, stubs = _restore(case, root.resolve())
+    captured_at, version = _capture_context(case, metadata)
+    _hermetic_environment(monkeypatch, root, metadata)
+    _pin_runtime(monkeypatch, captured_at, version, release=False)
+    safety_errors = _offline(monkeypatch, root, stubs)
+    _relocate_fingerprints(monkeypatch, root, metadata)
+    if os.name == 'nt':
+        root = Path('\\\\?\\' + str(root))
+    entry, = load_queue(root)
+    ticket = root / 'topics/dev-tickets' / f'{entry.slug}-f91d43e4a5ce.yaml'
+    observed = files.read_yaml(ticket)
+    assert observed['code'] == 'decision.no_exit'
+    # Reconstruct the dispatch window from the observed incident and the post-answer capture.
+    ticket.unlink()
+    project = root / 'projects' / entry.slug
+    ledger = root / 'topics/logs' / entry.slug / 'holds.yaml'
+    ledger.with_name('leader-guidance.yaml').unlink()
+    question = next(row for row in doctor_questions.history(root, entry.slug) if row['id'] == 'dq-ebf49e1335bf')
+    answered = incidents.incident_by_key(root, entry.slug, question['incident_key'])
+    failure = replace(answered, klass='content_quality', input_hash=production_retry._target_hash(project, answered))
+    assert failure.key() == observed['input_hash']
+    incidents.write_blocked(ledger, failure.message, failure)
+    data = files.read_yaml(ledger)
+    data['repair']['phase'] = 'needs_attention'
+    files.write_yaml_atomic(ledger, data)
+    action = decision.next_action(root, entry.slug, now=captured_at)
+    assert (action.kind, action.step) == ('run', 'repair'), action
+    if not can_release:
+        def fail_release(*_args):
+            raise ValueError('Cần mở lại cổng y khoa.')
+
+        monkeypatch.setattr(repair_service, '_release', fail_release)
+    action = runner._queue_action(root, entry.slug, runner.RunReport(), factory_deps.default_run_deps(root),
+                                  '', WorkflowState.PRODUCTION_IN_PROGRESS)
+    if can_release:
+        assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'fixer'), action
+        scenes, whole = runner._allowed_revise_product_scope(root, project)
+        assert scenes == set(data['repair']['needs_asset_scenes']) and len(scenes) == 30 and not whole
+    else:
+        followup = doctor_questions.open_question(root, entry.slug)
+        assert action.kind == 'ask_doctor' and action.question_id == followup['id']
+        assert 'Cần mở lại cổng y khoa.' in followup['question']
+    assert not safety_errors, safety_errors
+    assert not ticket.exists()
 
 
 def test_replay_deterministic(tmp_path, monkeypatch):

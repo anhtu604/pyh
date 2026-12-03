@@ -11,6 +11,7 @@ from healthvideo.workflows import (
     decision,
     doctor_questions,
     gate_review,
+    incidents,
     product_review,
     runner,
     script_review,
@@ -40,7 +41,7 @@ def test_repeat_routes_to_conference(script_case):
     assert decision.next_action(root, project.name).step == 'case_conference'
 
 
-def run_conference(root, project, verdict):
+def run_conference(root, project, verdict, *, owner_timeouts=0):
     from healthvideo.workflows import conference_run
 
     work = conference_run.pending(root, runner.resolve_project_layout(project), decision._company())
@@ -60,6 +61,8 @@ def run_conference(root, project, verdict):
             if calls.count(role) == 2:
                 assert 'Lỗi kiểm tra' in prompt
         else:
+            if role == 'writer' and calls.count(role) <= owner_timeouts:
+                return AgentResult(slots[0].cli, False, False, kwargs['log_dir'] / 'agent.log', timed_out=True)
             write_yaml_atomic(folder / f'position-{role}.yaml', {'role': role, 'proposal': 'drop_issue'})
         assert slots == decision._company().chain(role)
         return AgentResult(slots[0].cli, True, False, kwargs['log_dir'] / 'agent.log')
@@ -75,6 +78,42 @@ def run_conference(root, project, verdict):
     topic = QueueEntry(slug=project.name, title='Hội chẩn', question='Cần sửa thế nào?', added=date(2026, 12, 3))
     assert runner._run_topic(root, deps, topic, runner.RunReport(), once=True)
     return calls
+
+
+@pytest.mark.parametrize('timeouts, assign', [(2, False), (2, True), (1, True)])
+def test_conference_retries_missing_owner(script_case, timeouts, assign):
+    from healthvideo.workflows import case_conference, conference_run
+
+    root, project, line = script_case
+    work = conference_run.pending(root, runner.resolve_project_layout(project), decision._company())
+    verdict = ({'kind': 'assign', 'owner_role': 'writer', 'action': 'Sửa mở bài',
+                'targets': [f'script/script.yaml:lines.{line}'], 'close_criteria': ['Câu đầu dễ hiểu']}
+               if assign else {'kind': 'ask_doctor', 'question': 'Bác sĩ muốn sửa câu đầu thế nào?',
+                               'options': [{'label': 'Sửa', 'effect': 'Bổ sung chỉ đạo'},
+                                           {'label': 'Tạm dừng', 'effect': 'Chờ xem lại'}]})
+    calls = run_conference(root, project, verdict, owner_timeouts=timeouts)
+    assert calls.count('writer') == 2
+    folder = work.output_dir(project)
+    writer = read_yaml(folder / 'position-writer.yaml')
+    assert writer.get('absent', False) == (timeouts == 2)
+    if timeouts == 2:
+        assert writer['absence_reason'] == 'Agent hết giờ.'
+    else:
+        assert writer['proposal'] == 'drop_issue'
+    action = decision.next_action(root, project.name)
+    if assign and timeouts == 2:
+        assert calls.count('coordinator_senior') == 2
+        with pytest.raises(incidents.IncidentError, match='vai vắng mặt'):
+            case_conference.load_record(folder / 'record.yaml', work.request)
+        assert action.kind == 'ask_doctor'
+    else:
+        assert calls.count('coordinator_senior') == 1
+        record = case_conference.load_record(folder / 'record.yaml', work.request)
+        assert next(pos for pos in record.positions if pos.role == 'writer').absent == (timeouts == 2)
+        if assign:
+            assert (action.step, action.role) == ('draft', 'writer')
+        else:
+            assert action.kind == 'ask_doctor'
 
 
 @pytest.mark.parametrize('verdict, chair_calls', [

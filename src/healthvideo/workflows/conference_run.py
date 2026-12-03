@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from subprocess import TimeoutExpired
 
 import yaml
 
@@ -300,7 +301,7 @@ def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.Confe
     def call(kind, role, path, correction=''):
         path.unlink(missing_ok=True)
         prompt = cc.render_prompt(kind, request, positions, output_path=path, role=role)
-        invoke(company.chain(role), prompt + correction + '\n\n## Quy tắc cứng\n'
+        return invoke(company.chain(role), prompt + correction + '\n\n## Quy tắc cứng\n'
                + '- Chỉ đọc hồ sơ, ghi đúng tệp đầu ra. Không gọi NCBI hoặc tìm nguồn mới.\n'
                + '\n'.join(f'- {rule}' for rule in HARD_RULES), cwd=root, log_dir=log_dir,
                role=role, slug=request.slug, step=cc.STATION)
@@ -308,13 +309,30 @@ def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.Confe
     try:
         for role in request.roles:
             path = folder / f'position-{role}.yaml'
-            call('critic' if role == request.requester_role else 'owner', role, path)
-            try:
-                position = cc.Position.model_validate(read_agent_yaml(path))
-                if position.role == role:
+            kind = 'critic' if role == request.requester_role else 'owner'
+            reason = ''
+            for _ in range(2):
+                correction = f'\n\nLượt trước chưa có position hợp lệ: {reason}\n' if reason else ''
+                try:
+                    result = call(kind, role, path, correction)
+                    if result.timed_out:
+                        raise TimeoutError('Agent hết giờ.')
+                    if not result.ok:
+                        raise ValueError(f'Agent lỗi ({result.failure_kind or "không nộp kết quả"}).')
+                    position = cc.Position.model_validate(read_agent_yaml(path))
+                    if position.role != role or position.absent:
+                        raise ValueError('Position phải do đúng vai được mời nộp.')
                     positions.append(position)
-            except (OSError, ValueError, yaml.YAMLError):
-                continue
+                    break
+                except (TimeoutError, TimeoutExpired):
+                    reason = 'Agent hết giờ.'
+                except (AllAgentsExhausted, OSError, ValueError, yaml.YAMLError) as exc:
+                    reason = f'Agent không nộp position hợp lệ ({type(exc).__name__}).'
+            else:
+                position = cc.Position(role=role, absent=True, absence_reason=reason,
+                                       proposal='Vai vắng mặt sau hai lượt gọi.')
+                write_yaml_atomic(path, position.model_dump(mode='json', exclude_unset=True))
+                positions.append(position)
         path = folder / 'record.yaml'
         correction = ''
         for _ in range(2):

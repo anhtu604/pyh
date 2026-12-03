@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Mapping
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -1538,36 +1539,12 @@ def apply_reopen_or_delegate(
             except ValueError as exc:
                 return f' ({exc})'
         if selected_opt_id == 'fixer_replace_existing_asset':
-            if not recover_consumed and not _doctor_release(root, slug, layout, question_id, detail):
-                return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
-            target_step = (
-                'storyboard_design'
-                if layout.manifest.state in {WorkflowState.DRAFT_READY, WorkflowState.EVIDENCE_READY}
-                else ('revise_product' if _can_delegate_revise_product(layout, 'storyboard_director')
-                      else _DELEGATION_STEPS.get(('storyboard_director', layout.manifest.state), 'storyboard_design'))
-            )
-            now_dt = datetime.now(UTC)
-            write_yaml_atomic(logs / 'leader-guidance.yaml', {
-                'guidance_version': persisted_guidance.VERSION,
-                'revision': layout.manifest.active_revision,
-                'role': 'storyboard_director',
-                'step': target_step,
-                'brief': direction.strip() or 'Dựng lại các cảnh needs_asset bằng asset/component đã có.',
-                'source': 'doctor-escalation',
-                'question_id': question_id,
-                'at': now_dt.isoformat(),
-            })
-            if layout.manifest.state == WorkflowState.NEEDS_PRODUCTION_REVISION:
-                resume_gate(layout.project_dir, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=now_dt)
-            try:
-                if grant_stage:
-                    _grant_doctor_review_round(layout, grant_stage, f'doctor:{question_id}')
-                _release(root, slug)
-                if wake:
-                    factory.wake_background(root)
-                return ''
-            except ValueError as exc:
-                return f' ({exc})'
+            lock_key = canonical_json_hash(['doctor-existing-asset', question_id])
+            with incidents.claim_incident(root, slug, lock_key) as claimed:
+                if not claimed:
+                    return ' (Đang áp dụng chỉ đạo thay hình.)'
+                return _apply_asset_answer(root, slug, layout, question_row, detail, direction,
+                                           grant_stage=grant_stage, wake=wake, recover_consumed=recover_consumed)
     scoped_decision = source == 'doctor-escalation' and bool(question_id)
     directed = _directed_presentation_plan(layout, delegate_role, direction, scope_to_direction=scoped_decision)
     if (source == 'doctor-escalation' and question_id and delegate_role == 'storyboard_director'
@@ -3081,6 +3058,117 @@ def _detect_needs_asset(
     }
 
 
+def _apply_asset_answer(
+    root: Path, slug: str, layout, question: dict, detail: str, direction: str, *,
+    grant_stage: str | None, wake: bool, recover_consumed: bool,
+) -> str:
+    question_id = question['id']
+    path = holds.path_for(root, slug).with_name('leader-guidance.yaml')
+    if recover_consumed and not holds.block(root, slug):
+        return ' (Dự án đã tiếp tục.)'
+    if not recover_consumed and not _doctor_release(root, slug, layout, question_id, detail):
+        return ' (Đang chờ đầu vào hoặc đã ghi nhận quyết định này.)'
+    state = layout.manifest.state
+    target_step = ('revise_product' if _can_delegate_revise_product(layout, 'storyboard_director')
+                   else 'storyboard_design')
+    failure = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
+    asset = _detect_needs_asset(layout, failure) if failure is not None else None
+    fp = str(question.get('fingerprint', ''))
+    scoped = failure is not None and fp.startswith('escalation:needs_asset:')
+    scenes = asset['scenes'] if asset else []
+    if scoped:
+        if not scenes or not _asset_handoff_allowed(layout, target_step):
+            reason = ('Không xác định được cảnh thiếu hình.' if not scenes else
+                      f'Bước {target_step} không khả dụng ở trạng thái {state.value}.')
+            _ask_asset_handoff_failure(root, slug, failure, question_id, scenes, reason)
+            return ''
+        if target_step == 'revise_product':
+            board = layout.artifact_root / 'storyboard/storyboard.yaml'
+            try:
+                known = {row['id'] for row in read_yaml(board).get('scenes', [])} if board.is_file() else set()
+            except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+                _ask_asset_handoff_failure(root, slug, failure, question_id, scenes,
+                                           f'Storyboard hiện hành không đọc được ({type(exc).__name__}).')
+                return ''
+            if missing := sorted(set(scenes) - known):
+                _ask_asset_handoff_failure(root, slug, failure, question_id, scenes,
+                                           f'Storyboard hiện hành thiếu {", ".join(missing)}.')
+                return ''
+    now = datetime.now(UTC)
+    write_yaml_atomic(path, {
+        'guidance_version': persisted_guidance.VERSION,
+        'revision': layout.manifest.active_revision,
+        'role': 'storyboard_director',
+        'step': target_step,
+        'brief': direction.strip() or 'Dựng lại các cảnh needs_asset bằng asset/component đã có.',
+        'source': 'doctor-escalation',
+        'question_id': question_id,
+        **({'scenes': scenes, 'target': asdict(incidents.Target(file='storyboard/storyboard.yaml'))} if scoped else {}),
+        'at': now.isoformat(),
+    })
+    try:
+        if state == WorkflowState.NEEDS_PRODUCTION_REVISION:
+            resume_gate(layout.project_dir, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=now)
+        if grant_stage:
+            _grant_doctor_review_round(layout, grant_stage, f'doctor:{question_id}')
+        _release(root, slug)
+    except ValueError as exc:
+        if scoped:
+            path.unlink(missing_ok=True)
+            _ask_asset_handoff_failure(root, slug, failure, question_id, scenes, str(exc))
+            return ''
+        return f' ({exc})'
+    if scoped:
+        incidents.record_attempt(root, slug, failure, f'guidance:{question_id}')
+    if wake:
+        factory.wake_background(root)
+    return ''
+
+
+def _asset_handoff_allowed(layout, step: str) -> bool:
+    from healthvideo.workflows import external_revision, runner
+
+    state = layout.manifest.state
+    if step == 'revise_product' and state == WorkflowState.NEEDS_PRODUCTION_REVISION:
+        state = WorkflowState.PRODUCTION_IN_PROGRESS  # The existing video reopen path applies first.
+    return (runner.guidance_step_allowed(state, step)
+            and not external_revision.is_external(layout.artifact_root))
+
+
+def _ask_asset_handoff_failure(
+    root: Path, slug: str, failure: incidents.Incident, question_id: str, scenes: list[str], reason: str,
+) -> None:
+    location = ', '.join(scenes) or 'chưa xác định được cảnh'
+    followup = replace(failure, input_hash=canonical_json_hash([failure.key(), 'asset-handoff', question_id]))
+    doctor_questions.ask(
+        root, slug, station=failure.station, kind='escalation',
+        question=f'Chưa giao được lượt thay hình có sẵn ({location}). {reason}',
+        options=[
+            {'id': 'open_asset_ticket', 'label': 'Mở phiếu dựng hình cho dev lead',
+             'detail': f'Kiểm tra phương án hình cho {location}.'},
+            {'id': 'pause_project', 'label': 'Tạm dừng dự án',
+             'detail': 'Giữ bản hiện tại để xem lại.'},
+        ],
+        fingerprint=f'asset-handoff:{question_id}', incident=followup,
+    )
+
+
+def ask_after_existing_asset_repair(root: Path, slug: str, guide: Mapping | None, reason: str) -> bool:
+    if not guide or guide.get('source') != 'doctor-escalation' or not guide.get('question_id'):
+        return False
+    question_id = guide['question_id']
+    question = _historical_question(root, slug, question_id)
+    if (question.get('revision') != guide.get('revision')
+            or (question.get('answer') or {}).get('option_id') != 'fixer_replace_existing_asset'
+            or not str(question.get('fingerprint', '')).startswith('escalation:needs_asset:')):
+        return False
+    failure = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
+    if failure is None:
+        return False
+    _ask_asset_handoff_failure(root, slug, failure, question_id, guide.get('scenes') or [], reason)
+    return True
+
+
 def _needs_asset_escalation(failure: incidents.Incident, key: str, count: int) -> incidents.Incident:
     evidence = {'kind': 'needs_asset', 'revision': failure.revision, 'key': key, 'count': count}
     return replace(failure, input_hash=canonical_json_hash(evidence), klass='doctor_decision')
@@ -3480,11 +3568,12 @@ def _pending_doctor_answer(
         label = str(selected.get('label') or answer.get('option_label') or '').strip()
 
         if opt_id in _SPECIAL_ESCALATION_OPTIONS:
-            if consumed:
+            if consumed and not (opt_id == 'fixer_replace_existing_asset' and special_key
+                                 and row.get('incident_key') == special_key):
                 return None
             direction = '. '.join(filter(None, (base_dir, extra_text)))
             role = str(selected.get('delegate_role') or '').strip() or None
-            return _PendingDoctorAnswer(question_id, 'special', role, direction, False, opt_id)
+            return _PendingDoctorAnswer(question_id, 'special', role, direction, consumed, opt_id)
 
         role = str(selected.get('delegate_role') or '').strip() or None
         retry_choice = opt_action == 'retry_cycle' or (not opt_action and opt_id == 'retry_repair_cycle')
@@ -3623,6 +3712,11 @@ def asset_answer_for_hold(root: Path, slug: str, layout, failure: incidents.Inci
     return {"id": question_id, "step": guide["step"], "answer": answer["answer"]}
 
 
+def pending_asset_answer(root: Path, slug: str, layout, failure: incidents.Incident) -> bool:
+    pending = _pending_doctor_answer(root, slug, layout, detail=failure.message, include_live=True)
+    return pending is not None and pending.option_id == 'fixer_replace_existing_asset'
+
+
 def repair_asset_hold(root: Path, slug: str, failure: incidents.Incident) -> bool:
     """Route an asset hold at a step boundary without invoking any model."""
     with incidents.claim_incident(root, slug, failure.key()) as claimed:
@@ -3655,6 +3749,10 @@ def repair_asset_hold(root: Path, slug: str, failure: incidents.Incident) -> boo
                 record.update(phase="retry_requested", retry_requested_at=incidents._now().isoformat())
                 ledger["repair"] = record
             return True
+        if pending_asset_answer(root, slug, layout, failure):
+            # A live answer protects the routing window. Apply it only after
+            # doctor_questions has finished appending it to history.
+            return _recover_doctor_answer(root, slug, layout, logs, detail=failure.message) == 'retry_requested'
         _handle_needs_asset(root, slug, layout, logs, failure, failure.message, record, path, detected)
         return True
 

@@ -1,0 +1,14 @@
+at: '2026-11-28T01:30:22.062209+00:00'
+by: doctor-chat
+kind: edit_script
+brief: Đọc script/script.yaml và evidence/ledger.yaml của revision 001. Lập danh sách
+  tối đa 10 dòng hay cảnh có thể cần sửa y khoa, mỗi dòng gồm ID, nguyên văn, lý do
+  và claim hay nguồn liên quan. Không sửa tệp, không bịa nguồn, thiếu dữ liệu thì
+  ghi rõ giới hạn.
+context:
+  source: doctor-escalation
+  revision: '001'
+  question_id: dq-23f5129b72e1
+applied: true
+attempts: 1
+outcome: abandoned

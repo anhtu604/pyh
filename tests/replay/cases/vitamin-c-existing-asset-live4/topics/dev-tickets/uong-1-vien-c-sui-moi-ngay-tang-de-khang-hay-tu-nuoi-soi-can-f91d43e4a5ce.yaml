@@ -1,0 +1,24 @@
+incident_key: f91d43e4a5ceda2b4f7cf2dea23c262aba80844e1c5e4d7c384881bf61e90272
+slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+revision: '001'
+station: produce
+code: decision.no_exit
+target:
+  file: null
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: 456b2e424843ec15c33216706e75915fd5372a8b9d4cf631d64dc5739cc5fa2a
+klass: code_defect
+cause: 'needs_asset.visual_exhausted: S01, S02, S08, S09, S10, S12, S13, S14, S16,
+  S17, S18, S19, S20, S21, S23, S24, S25, S26, S27, S28, S29, S30, S31, S32, S33,
+  S34, S36, S37, S38, S39'
+code_version: cd2f5ca
+status: open
+opened_at: '2026-12-03T06:16:32.519055+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+evidence: []
+files: []

@@ -409,7 +409,8 @@ def _repair_action(root, slug, layout, failure, now) -> Action:
     from healthvideo.workflows import repair_service
 
     if (incidents.routing_code(failure).startswith("needs_asset.")
-            and repair_service.asset_answer_for_hold(root, slug, layout, failure)):
+            and (repair_service.asset_answer_for_hold(root, slug, layout, failure)
+                 or repair_service.pending_asset_answer(root, slug, layout, failure))):
         return Action("run", "fixer", failure.message or failure.code, "repair", "repair_engineer", incident=failure)
     record = holds.read_repair(holds.path_for(root, slug))
     reason = failure.message or failure.code

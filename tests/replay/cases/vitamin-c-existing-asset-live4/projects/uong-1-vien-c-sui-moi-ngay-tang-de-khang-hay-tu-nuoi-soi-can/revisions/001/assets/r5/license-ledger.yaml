@@ -1,0 +1,18 @@
+schema_version: '2.0'
+entries:
+- path: assets/r5/servier-kidney-section.png
+  source: https://smart.servier.com/smart_image/kidney/
+  creator: Servier Medical Art (Laboratoires Servier)
+  license: CC BY 4.0
+  rights_basis: https://creativecommons.org/licenses/by/4.0/
+  source_license: null
+  revision: '001'
+  sha256: c6be1fdfddb42c279bd71e5b0e3a2e267c3691c58cf9aa716cd9683b33549200
+- path: assets/r5/servier-liver-gallbladder.png
+  source: https://smart.servier.com/smart_image/liver-and-gallbladder/
+  creator: Servier Medical Art (Laboratoires Servier)
+  license: CC BY 4.0
+  rights_basis: https://creativecommons.org/licenses/by/4.0/
+  source_license: null
+  revision: '001'
+  sha256: 4769ba659b015920ac960fe06c41d66ef9751fe97ad757e861928126e932bfcf

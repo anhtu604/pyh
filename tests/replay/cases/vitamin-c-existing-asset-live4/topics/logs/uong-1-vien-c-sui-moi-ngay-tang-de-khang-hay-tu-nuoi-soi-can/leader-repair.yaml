@@ -1,0 +1,57 @@
+revision: '001'
+attempts: 15
+incident:
+  state: production_in_progress
+  reason: 'Chờ dev lead sửa code: Dựng lại đúng các cảnh các cảnh needs_asset đang
+    báo needs_asset (production_in_progress, library) bằng asset/component đã có trong
+    `library/medanim/` và `video/src/anatomy/library.json`; không đặt subject mới.'
+incident_key: 560108d2c7bcbab66fdb33a19ef4890fc3924b2f98d528a411c89a918f87638e
+attempts_before_incident: 14
+playbook_auto_counts:
+  ? 'default:repair:valueerror:r5 quality failed (estimated=false): scene/shot s01/s01_sh01,
+    s01/s01_sh02, s01/s01_sh03, s02/s02_sh01, s02/s02_sh02, s02/s02_sh03, s03/s03_'
+  : 1
+  repair:revise_product:
+    by_fault:
+      legacy: 2
+      2203f67c536232948ba593d414f017d6980c8111b3896b211b5e499395a35ff0: 1
+      146f59ff4268eace02ab9cb80c5efda588d5dfcd2bc5bca87e5575b553176ca2: 1
+      fc601b84e1e5c262f3373e00285d9f8593f649300ff89007f80400e4ec5878f9: 1
+    total: 5
+  repair:station12_presentation_budget: 1
+phase: retry_requested
+started_at: '2026-12-02T16:26:21.667408+00:00'
+state_before: production_in_progress
+diagnosis:
+  action: delegate
+  cause: Dựng lại đúng các cảnh các cảnh needs_asset đang báo needs_asset (production_in_progress,
+    library) bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;
+    không đặt subject mới.
+  evidence:
+  - production-retry.yaml
+  files: []
+  tests: []
+  delegate_role: storyboard_director
+  brief: Sửa đích storyboard/storyboard.yaml. Dựng lại đúng các cảnh các cảnh needs_asset
+    đang báo needs_asset (production_in_progress, library) bằng asset/component đã
+    có trong `library/medanim/` và `video/src/anatomy/library.json`; không đặt subject
+    mới.
+  requires_doctor: null
+  doctor_options: []
+  klass: null
+  code: null
+  target: null
+  scenes: null
+delegation:
+  role: editor
+  step: revise_product
+  status: delegated
+  requires_doctor_reopen: false
+  brief: Sửa đích storyboard/storyboard.yaml. Dựng lại đúng các cảnh các cảnh needs_asset
+    đang báo needs_asset (production_in_progress, library) bằng asset/component đã
+    có trong `library/medanim/` và `video/src/anatomy/library.json`; không đặt subject
+    mới.
+  cause: Dựng lại đúng các cảnh các cảnh needs_asset đang báo needs_asset (production_in_progress,
+    library) bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;
+    không đặt subject mới.
+retry_requested_at: '2026-12-02T16:26:23.423052+00:00'

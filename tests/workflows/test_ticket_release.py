@@ -19,6 +19,7 @@ from healthvideo.storage.queue import add_to_queue
 from healthvideo.telemetry import ACTIVITY_FILE
 from healthvideo.workflows import (
     app_update,
+    chat,
     dashboard,
     doctor_questions,
     factory,
@@ -37,6 +38,13 @@ from tests.helpers import (
 )
 from tests.workflows.test_repair_service import _make_v2_project_in_state
 from tests.workflows.test_runner import _setup_station12_revise_project
+
+
+@pytest.fixture(autouse=True)
+def _no_coordinator_worker(monkeypatch):
+    # Doctor answers still write chat history. These tests exercise ticket routing,
+    # so a coordinator must not outlive the fixture and invoke a real CLI.
+    monkeypatch.setattr(chat, 'start', lambda *_: None)
 
 
 def test_section_e_fixer_runs_all_revise_and_rework_steps_with_owner_scope(tmp_path: Path) -> None:

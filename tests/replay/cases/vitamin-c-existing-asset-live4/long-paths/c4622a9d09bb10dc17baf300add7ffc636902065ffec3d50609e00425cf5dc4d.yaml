@@ -1,0 +1,13 @@
+at: '2026-11-28T02:18:15.815902+00:00'
+by: doctor-chat
+kind: edit_script
+brief: Chỉ đọc script/script.yaml và evidence/ledger.yaml revision 001; ghi danh sách
+  tối đa 10 dòng/cảnh nghi ngờ gồm ID, nguyên văn, lý do, claim/nguồn. Không sửa tệp,
+  không thêm nguồn ngoài ledger.
+context:
+  source: doctor-escalation
+  revision: '001'
+  question_id: dq-a38392c54f73
+applied: true
+attempts: 1
+outcome: abandoned

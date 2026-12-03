@@ -1,0 +1,244 @@
+schema_version: '1.0'
+searches:
+- queries:
+  - query: ascorbic acid vitamin C 1000 mg urinary oxalate randomized trial
+    query_ids:
+    - PubMedClient-0
+    - EuropePMCClient-1
+  - query: vitamin C supplementation incident kidney stones 26463139
+    query_ids:
+    - PubMedClient-2
+    - EuropePMCClient-3
+  - query: ascorbate oxalate metabolism kidney physiology review
+    query_ids:
+    - PubMedClient-4
+    - EuropePMCClient-5
+  - query: kidney stone guideline vitamin C supplementation 2024 2025 2026
+    query_ids:
+    - PubMedClient-6
+    - EuropePMCClient-7
+  - query: StatPearls renal physiology nephron oxalate
+    query_ids:
+    - PubMedClient-8
+    - EuropePMCClient-9
+  - query: vitamin C common cold systematic review supplementation
+    query_ids:
+    - PubMedClient-10
+    - EuropePMCClient-11
+  database: multi
+  query: ascorbic acid vitamin C 1000 mg urinary oxalate randomized trial; vitamin
+    C supplementation incident kidney stones 26463139; ascorbate oxalate metabolism
+    kidney physiology review; kidney stone guideline vitamin C supplementation 2024
+    2025 2026; StatPearls renal physiology nephron oxalate; vitamin C common cold
+    systematic review supplementation
+  searched_at: '2026-11-25T16:09:16.046406+07:00'
+  total_results: 30
+  retrieved_count: 30
+  provider_outcomes:
+  - provider: PubMedClient
+    query_id: PubMedClient-0
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-1
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-2
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-3
+    status: zero_results
+    result_count: 0
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-4
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-5
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-6
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-7
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-8
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-9
+    status: completed
+    result_count: 1
+    failure_class: null
+    error_summary: null
+  - provider: PubMedClient
+    query_id: PubMedClient-10
+    status: failed
+    result_count: null
+    failure_class: ProviderResponseError
+    error_summary: PubMed returned a non-JSON (likely HTML) response; NCBI may be
+      blocking this IP — set NCBI_EMAIL / NCBI_API_KEY or retry from another network
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-11
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+- queries:
+  - query: EXT_ID:26463139 AND SRC:MED
+    query_ids:
+    - EuropePMCClient-0
+  - query: TITLE_ABS:ascorbic AND TITLE_ABS:oxalate AND TITLE_ABS:metabolism
+    query_ids:
+    - EuropePMCClient-1
+  - query: TITLE_ABS:vitamin C AND TITLE_ABS:urinary oxalate AND TITLE_ABS:supplementation
+    query_ids:
+    - EuropePMCClient-2
+  - query: TITLE_ABS:urolithiasis AND TITLE_ABS:guideline AND FIRST_PDATE:[2022-01-01
+      TO 2026-11-25]
+    query_ids:
+    - EuropePMCClient-3
+  - query: TITLE_ABS:renal physiology AND TITLE_ABS:StatPearls
+    query_ids:
+    - EuropePMCClient-4
+  - query: TITLE_ABS:vitamin C AND TITLE_ABS:common cold AND AUTH_LAST:Hemila
+    query_ids:
+    - EuropePMCClient-5
+  database: multi
+  query: EXT_ID:26463139 AND SRC:MED; TITLE_ABS:ascorbic AND TITLE_ABS:oxalate AND
+    TITLE_ABS:metabolism; TITLE_ABS:vitamin C AND TITLE_ABS:urinary oxalate AND TITLE_ABS:supplementation;
+    TITLE_ABS:urolithiasis AND TITLE_ABS:guideline AND FIRST_PDATE:[2022-01-01 TO
+    2026-11-25]; TITLE_ABS:renal physiology AND TITLE_ABS:StatPearls; TITLE_ABS:vitamin
+    C AND TITLE_ABS:common cold AND AUTH_LAST:Hemila
+  searched_at: '2026-11-25T16:10:55.147683+07:00'
+  total_results: 30
+  retrieved_count: 30
+  provider_outcomes:
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-0
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-1
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-2
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-3
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-4
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-5
+    status: completed
+    result_count: 10
+    failure_class: null
+    error_summary: null
+- queries:
+  - query: EXT_ID:26463139 AND SRC:MED
+    query_ids:
+    - EuropePMCClient-0
+  - query: ascorbic acid urinary oxalate supplementation
+    query_ids:
+    - EuropePMCClient-1
+  - query: ascorbate oxalate synthesis metabolism review
+    query_ids:
+    - EuropePMCClient-2
+  - query: urolithiasis guideline vitamin C 2022 2026
+    query_ids:
+    - EuropePMCClient-3
+  - query: renal physiology StatPearls
+    query_ids:
+    - EuropePMCClient-4
+  - query: vitamin C common cold systematic review
+    query_ids:
+    - EuropePMCClient-5
+  database: multi
+  query: EXT_ID:26463139 AND SRC:MED; ascorbic acid urinary oxalate supplementation;
+    ascorbate oxalate synthesis metabolism review; urolithiasis guideline vitamin
+    C 2022 2026; renal physiology StatPearls; vitamin C common cold systematic review
+  searched_at: '2026-11-25T16:16:02.567680+07:00'
+  total_results: 17
+  retrieved_count: 17
+  provider_outcomes:
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-0
+    status: completed
+    result_count: 1
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-1
+    status: completed
+    result_count: 8
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-2
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-3
+    status: completed
+    result_count: 8
+    failure_class: null
+    error_summary: null
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-4
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
+  - provider: EuropePMCClient
+    query_id: EuropePMCClient-5
+    status: failed
+    result_count: null
+    failure_class: TimeoutError
+    error_summary: The read operation timed out
