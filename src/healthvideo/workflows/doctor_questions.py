@@ -15,7 +15,7 @@ import yaml
 
 from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.storage.revision_lock import revision_lock
-from healthvideo.workflows import incidents
+from healthvideo.workflows import holds, incidents
 
 QUESTION_FILE = 'doctor-question.yaml'
 HISTORY_FILE = 'doctor-questions-history.yaml'
@@ -470,7 +470,8 @@ def answer(
     write_yaml_atomic(history_path(root, slug), {'version': 1, 'entries': hist_entries})
     path.unlink(missing_ok=True)
     if data.get('kind') in {'pronunciation', 'tts_qa', 'stuck_issue'} and data.get('incident_key'):
-        incidents.record_release(root, slug, data['incident_key'], 'doctor_decision')
+        incidents.record_release(root, slug, data['incident_key'], 'doctor_decision',
+                                 source=data['id'], answer=answered['answer'])
     if data.get('kind') == 'tts_qa' and opt_id in {'accept', 'retry'}:
         from healthvideo.workflows.production_retry import (
             clear_retry,
@@ -481,15 +482,15 @@ def answer(
         # explicit listening/retry decision releases only this TTS hold, so the
         # normal scheduler can resume without a separate technical retry button.
         marker = 'Whisper TTS QA blocked before render'
-        hold = path.parent / 'production-retry.yaml'
-        retry = read_yaml(hold) if hold.is_file() else {}
+        retry = holds.read(holds.path_for(root, slug), 'production') or {}
         if marker in str(retry.get('reason', '')):
             if 'incident' in retry and (failure := production_incident(root, slug)) is not None:
-                incidents.record_release(root, slug, failure.key(), 'doctor_decision')
+                incidents.record_release(root, slug, failure.key(), 'doctor_decision',
+                                         source=data['id'], answer=answered['answer'])
                 if incidents.decide(root, slug, failure).action != 'run':
                     return answered
             clear_retry(root, slug)
-        blocked = path.parent / 'blocked.txt'
-        if blocked.is_file() and marker in blocked.read_text(encoding='utf-8'):
-            blocked.unlink(missing_ok=True)
+        blocked = holds.block(root, slug)
+        if blocked and marker in blocked['reason']:
+            holds.clear_block(root, slug)
     return answered

@@ -27,6 +27,10 @@ from healthvideo.workflows.runner import (
     render_prompt,
     run_queue,
 )
+from tests.helpers import (
+    hold_fixture_exists,
+    read_hold_yaml,
+)
 
 
 def _reliability_deps(tmp_path, *, invoke=None, read_state=None, python_steps=None):
@@ -79,7 +83,7 @@ def test_agent_transient_retry_persists_backoff_and_cap_without_output_reset(tmp
     clock['now'] += timedelta(days=1)
     run_queue(tmp_path, deps)
     assert calls.count('broken') == 3
-    stored = read_yaml(tmp_path / 'topics/logs/broken/agent-retry.yaml')
+    stored = read_hold_yaml(tmp_path / 'topics/logs/broken/agent-retry.yaml')
     assert stored['steps']['research']['attempts'] == 3
 
 
@@ -173,7 +177,7 @@ def test_retry_nested_production_resumes_renderer_before_review_or_gate(tmp_path
     clock['now'] += timedelta(seconds=120)
     assert run_queue(tmp_path, deps).at_gate == [entry.slug]
     assert calls == [*agents, 'produce', 'produce']
-    assert not (tmp_path / 'topics/logs' / entry.slug / 'production-retry.yaml').exists()
+    assert not hold_fixture_exists(tmp_path / 'topics/logs' / entry.slug / 'production-retry.yaml')
 
 
 def test_tool_failure_holds_and_keyboard_interrupt_propagates(tmp_path):
@@ -183,7 +187,7 @@ def test_tool_failure_holds_and_keyboard_interrupt_propagates(tmp_path):
     deps, _ = _reliability_deps(tmp_path, invoke=invoke)
     assert run_queue(tmp_path, deps).blocked == ['broken', 'healthy']
     for slug in ['broken', 'healthy']:
-        stored = read_yaml(tmp_path / 'topics/logs' / slug / 'agent-retry.yaml')
+        stored = read_hold_yaml(tmp_path / 'topics/logs' / slug / 'agent-retry.yaml')
         assert stored['steps']['research']['kind'] == 'configuration'
     def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
@@ -229,7 +233,7 @@ def test_configuration_hold_releases_on_real_input_change_and_success_clears(tmp
     source.write_text('questions: [{id: Q1, ask: Updated brief}]\n', encoding='utf-8')
     assert run_queue(tmp_path, deps).at_gate == ['broken', 'healthy']
     assert calls.count('broken') == 2
-    assert not (tmp_path / 'topics/logs/broken/agent-retry.yaml').exists()
+    assert not hold_fixture_exists(tmp_path / 'topics/logs/broken/agent-retry.yaml')
 
 
 def test_once_stops_after_one_completed_step_even_if_producer_state_is_unchanged(tmp_path):
@@ -320,7 +324,7 @@ def test_failed_research_output_cannot_route_to_writer_before_retry_success(tmp_
     clock['now'] += timedelta(seconds=120)
     run_queue(tmp_path, deps)
     assert calls == ['research', 'research']
-    assert read_yaml(tmp_path / 'topics/logs' / project.name / 'agent-retry.yaml')['steps']['research']['attempts'] == 2
+    assert read_hold_yaml(tmp_path / 'topics/logs' / project.name / 'agent-retry.yaml')['steps']['research']['attempts'] == 2
 
 
 def test_all_overloaded_cli_slots_remain_capped_across_restarted_queue_ticks(tmp_path, monkeypatch):
@@ -351,11 +355,11 @@ def test_all_overloaded_cli_slots_remain_capped_across_restarted_queue_ticks(tmp
                        changed_code_paths=lambda _: [], invoke=invoke)
         assert run_queue(tmp_path, deps).blocked == [entry.slug]
         assert len(calls) == min(attempt, 3) * 2
-        stored = read_yaml(tmp_path / 'topics/logs' / entry.slug / 'agent-retry.yaml')
+        stored = read_hold_yaml(tmp_path / 'topics/logs' / entry.slug / 'agent-retry.yaml')
         assert stored['steps']['research']['attempts'] == min(attempt, 3)
         # Expire both the 120/600s queue backoff and every provider's 10min busy rest.
         clock['now'] += timedelta(minutes=11)
-    assert not (tmp_path / 'topics/logs' / entry.slug / 'waiting-model.txt').exists()
+    assert not hold_fixture_exists(tmp_path / 'topics/logs' / entry.slug / 'waiting-model.txt')
 
 
 @pytest.mark.parametrize('interrupted', [False, True])
@@ -375,7 +379,7 @@ def test_quarantined_review_remains_diagnostic_on_quota_or_interrupt(tmp_path, i
     else:
         assert run_queue(tmp_path, deps).waiting_model == [project.name]
     logs = tmp_path / 'topics/logs' / project.name
-    assert (logs / 'waiting-model.txt').exists() is not interrupted
+    assert hold_fixture_exists(logs / 'waiting-model.txt') is not interrupted
     assert not source.exists()
     assert not (project / 'revisions/001/reviews/script-review-log.yaml').exists()
     assert any(path.read_bytes() == stale_bytes for path in (logs / 'review-artifacts').glob('*.yaml'))
@@ -419,8 +423,8 @@ def test_quota_partial_output_resumes_original_step_after_model_returns(tmp_path
     assert run_queue(tmp_path, deps).at_gate == [project.name]
     assert calls == ['research', 'research', 'draft']
     logs = tmp_path / 'topics/logs' / project.name
-    assert not (logs / 'waiting-model-step.yaml').exists()
-    assert not (logs / 'agent-retry.yaml').exists()
+    assert not hold_fixture_exists(logs / 'waiting-model-step.yaml')
+    assert not hold_fixture_exists(logs / 'agent-retry.yaml')
 
 
 def test_malformed_quota_resume_metadata_blocks_only_its_topic(tmp_path):
@@ -460,7 +464,7 @@ def test_quota_observes_own_partial_changes_without_resetting_transient_cap(tmp_
     sidecar = tmp_path / 'topics/logs' / project.name / 'agent-retry.yaml'
     for attempts in [1, 1, 2, 2, 3]:
         run_queue(tmp_path, deps)
-        assert read_yaml(sidecar)['steps']['draft']['attempts'] == attempts
+        assert read_hold_yaml(sidecar)['steps']['draft']['attempts'] == attempts
         clock['now'] += timedelta(seconds=600)
     run_queue(tmp_path, deps)
     assert calls == ['draft'] * 5
@@ -770,7 +774,7 @@ def test_exhausted_topic_waits_others_continue(tmp_path: Path) -> None:
     assert report.blocked == ["chu-de-2"]  # only the step cap stops it
     assert states["chu-de-1"] == WorkflowState.TOPIC_SELECTED
     waiting = tmp_path / "topics/logs/chu-de-1/waiting-model.txt"
-    assert datetime.fromisoformat(waiting.read_text(encoding="utf-8")) > datetime.now(UTC)
+    assert datetime.fromisoformat(read_hold_yaml(waiting)) > datetime.now(UTC)
 
     calls: list = []
     again = run_queue(tmp_path, _quota_deps(states, set(), calls), max_steps_per_topic=1)
@@ -789,7 +793,7 @@ def test_waiting_topic_resumes_after_return(tmp_path: Path) -> None:
 
     assert report.waiting_model == []
     assert "chu-de-1" in report.advanced
-    assert not waiting.exists()
+    assert not hold_fixture_exists(waiting)
 
 
 def test_code_changes_recorded(tmp_path: Path) -> None:
@@ -1278,8 +1282,8 @@ def test_produce_validation_failure_waits_for_changed_inputs(tmp_path):
         assert run_queue(tmp_path, deps).blocked == [entry.slug]
     assert calls == ['produce']
     retry_file = tmp_path / 'topics/logs' / entry.slug / 'production-retry.yaml'
-    assert retry_file.is_file()
-    assert read_yaml(retry_file)['kind'] == 'validation'
+    assert hold_fixture_exists(retry_file)
+    assert read_hold_yaml(retry_file)['kind'] == 'validation'
     manifest.write_text('revision: 002', encoding='utf-8')
     run_queue(tmp_path, deps)
     assert calls == ['produce', 'produce']
@@ -1354,7 +1358,7 @@ def test_transient_produce_failure_bounds_retries_with_backoff_and_clears_on_suc
     # Attempt 1 fails -> backoff 120s
     assert run_queue(tmp_path, deps).blocked == [entry.slug]
     assert len(calls) == 1
-    assert read_yaml(retry_file)['attempts'] == 1
+    assert read_hold_yaml(retry_file)['attempts'] == 1
 
     # Before 120s: held without calling produce
     clock['now'] += timedelta(seconds=60)
@@ -1365,7 +1369,7 @@ def test_transient_produce_failure_bounds_retries_with_backoff_and_clears_on_suc
     clock['now'] += timedelta(seconds=60)
     assert run_queue(tmp_path, deps).blocked == [entry.slug]
     assert len(calls) == 2
-    assert read_yaml(retry_file)['attempts'] == 2
+    assert read_hold_yaml(retry_file)['attempts'] == 2
 
     # Before 600s: held
     clock['now'] += timedelta(seconds=599)
@@ -1376,8 +1380,8 @@ def test_transient_produce_failure_bounds_retries_with_backoff_and_clears_on_suc
     clock['now'] += timedelta(seconds=1)
     assert run_queue(tmp_path, deps).blocked == [entry.slug]
     assert len(calls) == 3
-    assert read_yaml(retry_file)['attempts'] == 3
-    assert read_yaml(retry_file)['retry_after'] == (clock['now'] + timedelta(seconds=1800)).isoformat()
+    assert read_hold_yaml(retry_file)['attempts'] == 3
+    assert read_hold_yaml(retry_file)['retry_after'] == (clock['now'] + timedelta(seconds=1800)).isoformat()
 
     # Before 1800s: held
     clock['now'] += timedelta(seconds=1799)
@@ -1388,8 +1392,8 @@ def test_transient_produce_failure_bounds_retries_with_backoff_and_clears_on_suc
     clock['now'] += timedelta(seconds=1)
     assert run_queue(tmp_path, deps).blocked == [entry.slug]
     assert len(calls) == 4
-    assert read_yaml(retry_file)['attempts'] == 4
-    assert read_yaml(retry_file)['retry_after'] is None
+    assert read_hold_yaml(retry_file)['attempts'] == 4
+    assert read_hold_yaml(retry_file)['retry_after'] is None
 
     # Even after hours/restart, attempt 5 is not made automatically
     clock['now'] += timedelta(hours=5)
@@ -1402,7 +1406,7 @@ def test_transient_produce_failure_bounds_retries_with_backoff_and_clears_on_suc
     report = run_queue(tmp_path, deps)
     assert len(calls) == 5
     assert report.at_gate == [entry.slug]
-    assert not retry_file.exists()
+    assert not hold_fixture_exists(retry_file)
 
 
 def test_corrupt_retry_file_blocks_without_calling_produce(tmp_path):
@@ -1486,7 +1490,7 @@ def test_pause_during_running_step_stops_without_blocking(tmp_path, mode):
     first_report = run_queue(tmp_path, deps)
     assert first_report.blocked == []
     assert not (paused.parent / 'blocked.txt').exists()
-    assert not (paused.parent / 'agent-retry.yaml').exists()
+    assert not hold_fixture_exists(paused.parent / 'agent-retry.yaml')
     assert state['calls'] == 1
 
     paused.unlink()

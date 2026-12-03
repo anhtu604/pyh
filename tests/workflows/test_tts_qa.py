@@ -13,7 +13,12 @@ from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.tts.silent import SilentTTS
 from healthvideo.workflows import doctor_questions
 from healthvideo.workflows.gate_review import approve_gate
-from tests.helpers import submit_medical_review_fixture
+from tests.helpers import (
+    hold_fixture_exists,
+    submit_medical_review_fixture,
+    write_block_fixture,
+    write_hold_yaml,
+)
 from tests.workflows.test_produce import (
     V2_REVIEWED_AT,
     _r5_project,
@@ -149,8 +154,8 @@ def test_doctor_answer_releases_only_tts_validation_hold(tmp_path, option):
                              options=[{'id': 'accept', 'label': 'Đúng'}, {'id': 'retry', 'label': 'Đọc lại'}])
     logs = doctor_questions.question_path(tmp_path, 'gan').parent
     hold = logs / 'production-retry.yaml'
-    write_yaml_atomic(hold, {'reason': 'Whisper TTS QA blocked before render; chờ bác sĩ nghe lại.'})
-    (logs / 'blocked.txt').write_text('bước produce lỗi: Whisper TTS QA blocked before render', encoding='utf8')
+    write_hold_yaml(hold, {'reason': 'Whisper TTS QA blocked before render; chờ bác sĩ nghe lại.'})
+    write_block_fixture(logs / 'blocked.txt', 'bước produce lỗi: Whisper TTS QA blocked before render', encoding='utf8')
     doctor_questions.answer(tmp_path, 'gan', q['id'], option)
-    assert not hold.exists()
+    assert not hold_fixture_exists(hold)
     assert not (logs / 'blocked.txt').exists()

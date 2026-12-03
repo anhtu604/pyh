@@ -33,7 +33,12 @@ from healthvideo.workflows import (
 from healthvideo.workflows import product_review as pr
 from healthvideo.workflows.gate_review import approve_gate
 from healthvideo.workflows.runner import RunDeps, run_queue
-from tests.helpers import create_v2_project_fixture, write_critic_review_fixture
+from tests.helpers import (
+    create_v2_project_fixture,
+    write_block_fixture,
+    write_critic_review_fixture,
+    write_hold_yaml,
+)
 
 SLUG = 'muoi-va-huyet-ap-v2'
 REV = Path('revisions/001')
@@ -488,8 +493,8 @@ def test_runner_yields_when_repair_service_waiting_idle(tmp_path: Path) -> None:
     slug = project.name
     logs = tmp_path / 'topics/logs' / slug
     logs.mkdir(parents=True, exist_ok=True)
-    (logs / 'blocked.txt').write_text('bước produce lỗi: timeout', encoding='utf-8')
-    write_yaml_atomic(logs / repair_service.REPORT, {
+    write_block_fixture(logs / 'blocked.txt', 'bước produce lỗi: timeout', encoding='utf-8')
+    write_hold_yaml(logs / repair_service.REPORT, {
         'revision': '001',
         'phase': 'waiting_idle',
         'attempts': 0,

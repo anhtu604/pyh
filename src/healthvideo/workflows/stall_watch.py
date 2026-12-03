@@ -13,7 +13,7 @@ from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.storage.files import read_yaml
 from healthvideo.storage.queue import load_queue, queue_path
 from healthvideo.telemetry import ACTIVITY_FILE, STATION_TELEMETRY_FILE
-from healthvideo.workflows import doctor_questions, factory, incidents, runner
+from healthvideo.workflows import decision, holds, incidents, runner
 
 STALL_HOURS: int = 3
 SPIN_HOURS: int = 6
@@ -123,46 +123,8 @@ def _index_activity(
     return success_by_slug, decisions_by_key
 
 
-def _open_ticket_slugs(root: Path) -> set[str]:
-    try:
-        return {
-            str(ticket.get("slug") or "").strip()
-            for ticket in incidents.open_tickets(root)
-            if str(ticket.get("slug") or "").strip()
-        }
-    except _READ_ERRORS:
-        slugs: set[str] = set()
-        tickets_dir = root / "topics" / "dev-tickets"
-        if not tickets_dir.is_dir():
-            return slugs
-        for path in sorted(tickets_dir.glob("*.yaml")):
-            if path.is_symlink():
-                continue
-            try:
-                ticket = incidents.read_ticket(root, path.stem)
-            except _READ_ERRORS:
-                continue
-            if ticket.get("status") == "open":
-                slug = str(ticket.get("slug") or "").strip()
-                if slug:
-                    slugs.add(slug)
-        return slugs
-
-
 def _read_incidents_journal(root: Path, slug: str) -> list[dict[str, Any]]:
-    path = root / "topics" / "logs" / slug / "incidents.yaml"
-    if not path.is_file():
-        return []
-    data = read_yaml(path)
-    if not isinstance(data, dict) or data.get("version") != 1:
-        raise ValueError(f"Lịch sử sự cố không hợp lệ: {path}")
-    rows = data.get("incidents")
-    if not isinstance(rows, list):
-        raise TypeError(f"Danh sách sự cố không hợp lệ: {path}")
-    for row in rows:
-        if not isinstance(row, dict) or not isinstance(row.get("key"), str):
-            raise TypeError(f"Mục sự cố không hợp lệ: {path}")
-    return rows
+    return incidents._read_journal(holds.path_for(root, slug))["incidents"]
 
 
 def _detect_spin(
@@ -257,7 +219,6 @@ def stalls(root: Path, now: datetime | None = None) -> list[dict[str, str]]:
         return []
 
     success_by_slug, decisions_by_key = _index_activity(root)
-    ticket_slugs = _open_ticket_slugs(root)
     q_path = queue_path(root)
     queue_mtime: datetime | None = None
     if q_path.is_file():
@@ -271,7 +232,8 @@ def stalls(root: Path, now: datetime | None = None) -> list[dict[str, str]]:
 
     for entry in entries:
         slug = entry.slug
-        if runner.is_project_paused(root, slug):
+        action = decision.next_action(root, slug, now=current_now)
+        if action.kind in {"paused", "done"}:
             continue
 
         project_dir = root / "projects" / slug
@@ -331,17 +293,7 @@ def stalls(root: Path, now: datetime | None = None) -> list[dict[str, str]]:
 
         # 2. Stall detection exclusions: doctor gate, open doctor question, open dev ticket,
         # or future model quota wait.
-        if project is not None and factory.gate_for_project(project_dir, project) is not None:
-            continue
-        try:
-            if doctor_questions.open_question(root, slug) is not None:
-                continue
-        except _READ_ERRORS:
-            pass
-        if slug in ticket_slugs:
-            continue
-        quota_until = runner.waiting_until(root, slug)
-        if quota_until is not None and _as_utc(quota_until) > current_now:
+        if action.kind in {"ask_doctor", "await_dev", "await_gate", "wait_model"}:
             continue
 
         progress_times: list[datetime] = [

@@ -28,7 +28,13 @@ from healthvideo.workflows import (
     runner,
     script_review,
 )
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import (
+    clear_block_fixture,
+    clear_hold_fixture,
+    create_v2_project_fixture,
+    write_block_fixture,
+    write_hold_yaml,
+)
 from tests.workflows.test_repair_service import _make_v2_project_in_state
 from tests.workflows.test_runner import _setup_station12_revise_project
 
@@ -212,13 +218,13 @@ def test_section_a_validation_rejection_never_opens_ticket(
     })
     rejection = 'Repair scope violation: locked field modified on S01'
     (logs / 'repair-scope-rejection.txt').write_text(rejection, encoding='utf-8')
-    (logs / 'blocked.txt').write_text(f'bước {step} lỗi: {rejection}', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', f'bước {step} lỗi: {rejection}', encoding='utf-8')
 
     released = []
     monkeypatch.setattr(repair_service, '_active', lambda *_: False)
     monkeypatch.setattr(repair_service, '_release', lambda r, s: (
         released.append((r, s)),
-        (logs / 'blocked.txt').unlink(missing_ok=True),
+        clear_block_fixture(logs / 'blocked.txt', missing_ok=True),
     ))
 
     # 1st occurrence -> records validation_feedback in guidance, releases without opening a ticket.
@@ -228,7 +234,7 @@ def test_section_a_validation_rejection_never_opens_ticket(
     assert len(released) == 1
 
     # 2nd occurrence with same error -> 3-option escalation question, still NO ticket.
-    (logs / 'blocked.txt').write_text(f'bước {step} lỗi: {rejection}', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', f'bước {step} lỗi: {rejection}', encoding='utf-8')
     assert repair_service.repair_once(tmp_path, slug) == 'needs_attention'
     assert not incidents.open_tickets(tmp_path)
     question = doctor_questions.open_question(tmp_path, slug)
@@ -260,11 +266,11 @@ def test_section_b_needs_asset_never_opens_ticket_unless_doctor_chooses_option_2
     logs = tmp_path / 'topics/logs' / slug
     logs.mkdir(parents=True)
     # The agent reports the missing asset with an explicit code and scene.
-    (logs / 'blocked.txt').write_text('agent storyboard_director thất bại ở bước storyboard_design', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'agent storyboard_director thất bại ở bước storyboard_design', encoding='utf-8')
 
     monkeypatch.setattr(repair_service, '_active', lambda *_: False)
     monkeypatch.setattr(repair_service, '_maintenance', lambda *a, **kw: nullcontext(({}, set())))
-    monkeypatch.setattr(repair_service, '_release', lambda r, s: (logs / 'blocked.txt').unlink(missing_ok=True))
+    monkeypatch.setattr(repair_service, '_release', lambda r, s: clear_block_fixture(logs / 'blocked.txt', missing_ok=True))
     monkeypatch.setattr(factory, 'wake_background', lambda *_: None)
     monkeypatch.setattr(
         repair_service,
@@ -292,7 +298,7 @@ def test_section_b_needs_asset_never_opens_ticket_unless_doctor_chooses_option_2
     assert 'library/medanim/' in guidance['brief']
 
     # 2nd occurrence -> 3-option doctor question, still NO ticket.
-    (logs / 'blocked.txt').write_text(
+    write_block_fixture(logs / 'blocked.txt',
         'Phân cảnh chưa hoàn tất: Scene S03 needs_asset thiếu component anatomy: skin_barrier_cross_section',
         encoding='utf-8',
     )
@@ -326,8 +332,8 @@ def test_section_c_ticket_auto_releases_once_per_new_commit(tmp_path: Path, monk
         repair_service,
         '_release',
         lambda r, s: (
-            (logs / 'blocked.txt').unlink(missing_ok=True),
-            (logs / 'agent-retry.yaml').unlink(missing_ok=True),
+            clear_block_fixture(logs / 'blocked.txt', missing_ok=True),
+            clear_hold_fixture(logs / 'agent-retry.yaml', missing_ok=True),
         ),
     )
 
@@ -344,11 +350,11 @@ def test_section_c_ticket_auto_releases_once_per_new_commit(tmp_path: Path, monk
     monkeypatch.setattr(app_update, 'startup_version', lambda: {'hash': 'aaaaaaa', 'date': '2026-12-01T10:00:00+00:00'})
     ticket_path = incidents.open_ticket(tmp_path, slug, inc, cause='render crash')
     assert read_yaml(ticket_path)['code_version'] == 'aaaaaaa'
-    write_yaml_atomic(logs / repair_service.REPORT, {
+    write_hold_yaml(logs / repair_service.REPORT, {
         'revision': '001', 'phase': 'awaiting_dev', 'dev_ticket': ticket_path.relative_to(tmp_path).as_posix(),
         'incident_key': inc.key(),
     })
-    (logs / 'blocked.txt').write_text('Chờ dev lead sửa code: render crash\n', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'Chờ dev lead sửa code: render crash\n', encoding='utf-8')
 
     # Same commit aaaaaaa -> stays awaiting_dev.
     assert repair_service.repair_once(tmp_path, slug) == 'awaiting_dev'
@@ -358,6 +364,7 @@ def test_section_c_ticket_auto_releases_once_per_new_commit(tmp_path: Path, monk
     monkeypatch.setattr(app_update, 'startup_version', lambda: {'hash': None, 'date': None})
     assert repair_service.repair_once(tmp_path, slug) == 'awaiting_dev'
 
+    monkeypatch.setattr(repair_service, "_ticket_code_changed", lambda *_: True)
     # Running on new commit bbbbbbb -> auto-closes ticket with bbbbbbb, logs activity, returns retry_requested.
     monkeypatch.setattr(app_update, 'startup_version', lambda: {'hash': 'bbbbbbb', 'date': '2026-12-01T11:00:00+00:00'})
     assert repair_service.repair_once(tmp_path, slug) == 'retry_requested'
@@ -372,11 +379,11 @@ def test_section_c_ticket_auto_releases_once_per_new_commit(tmp_path: Path, monk
     incidents.record_attempt(tmp_path, slug, inc, 'failed')
     incidents.open_ticket(tmp_path, slug, inc, cause='render crash again')
     assert read_yaml(ticket_path)['code_version'] == 'bbbbbbb'
-    write_yaml_atomic(logs / repair_service.REPORT, {
+    write_hold_yaml(logs / repair_service.REPORT, {
         'revision': '001', 'phase': 'awaiting_dev', 'dev_ticket': ticket_path.relative_to(tmp_path).as_posix(),
         'incident_key': inc.key(),
     })
-    (logs / 'blocked.txt').write_text('Chờ dev lead sửa code: render crash again\n', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'Chờ dev lead sửa code: render crash again\n', encoding='utf-8')
     assert repair_service.repair_once(tmp_path, slug) == 'awaiting_dev'
 
     # Legacy ticket without code_version, opened_at before startup_version date -> auto-released once.
@@ -386,11 +393,11 @@ def test_section_c_ticket_auto_releases_once_per_new_commit(tmp_path: Path, monk
     legacy_raw.pop('code_version', None)
     legacy_raw['opened_at'] = '2026-12-01T08:00:00+00:00'
     write_yaml_atomic(legacy_path, legacy_raw)
-    write_yaml_atomic(logs / repair_service.REPORT, {
+    write_hold_yaml(logs / repair_service.REPORT, {
         'revision': '001', 'phase': 'awaiting_dev', 'dev_ticket': legacy_path.relative_to(tmp_path).as_posix(),
         'incident_key': legacy_inc.key(),
     })
-    (logs / 'blocked.txt').write_text('Chờ dev lead sửa code: old crash\n', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'Chờ dev lead sửa code: old crash\n', encoding='utf-8')
     assert repair_service.repair_once(tmp_path, slug) == 'retry_requested'
     assert read_yaml(legacy_path)['fixed_by'] == 'bbbbbbb'
 
@@ -410,7 +417,7 @@ def test_section_d_obsolete_review_budget_ticket_persisted_and_excluded(tmp_path
         incidents.Target(file='reviews/visual-review.yaml'), 'old-fp', 'deterministic_data',
     )
     ticket_path = incidents.open_ticket(tmp_path, slug, failure, cause='Review budget exhausted: visual; 3/3')
-    (logs / 'blocked.txt').write_text(
+    write_block_fixture(logs / 'blocked.txt',
         'bước visual_review lỗi: ReviewBudgetExhausted: Review budget exhausted: visual; 3/3',
         encoding='utf-8',
     )
@@ -516,10 +523,10 @@ def test_section_f_review_budget_exhausted_never_opens_ticket_and_converts_legac
     legacy_ticket = incidents.open_ticket(
         tmp_path, slug, legacy_inc, cause='Review budget exhausted: visual; 3/3; stop_and_present_to_doctor.',
     )
-    write_yaml_atomic(logs / repair_service.REPORT, {
+    write_hold_yaml(logs / repair_service.REPORT, {
         'revision': '001', 'phase': 'awaiting_dev', 'dev_ticket': legacy_ticket.relative_to(tmp_path).as_posix(),
     })
-    (logs / 'blocked.txt').write_text('Chờ dev lead sửa code: Review budget exhausted: visual; 3/3', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'Chờ dev lead sửa code: Review budget exhausted: visual; 3/3', encoding='utf-8')
     monkeypatch.setattr(repair_service, '_active', lambda *_: False)
 
     assert repair_service.repair_once(tmp_path, slug) == 'needs_attention'
@@ -703,8 +710,8 @@ def test_r2_item4_stuck_review_budget_projects_diagnose_once_and_obsolete_ticket
         incidents.Target(file='reviews/visual-review.yaml'), 'fp-gao', 'deterministic_data',
     )
     t_gao = incidents.open_ticket(root_gao, p_gao.name, inc_gao, cause='Review budget exhausted: visual; 4/4')
-    write_yaml_atomic(logs_gao / repair_service.REPORT, {'revision': '003', 'phase': 'retry_requested'})
-    (logs_gao / 'blocked.txt').write_text(
+    write_hold_yaml(logs_gao / repair_service.REPORT, {'revision': '003', 'phase': 'retry_requested'})
+    write_block_fixture(logs_gao / 'blocked.txt',
         'bước visual_review lỗi: ReviewBudgetExhausted: Review budget exhausted: visual; 4/4; stop_and_present_to_doctor.',
         encoding='utf-8',
     )
@@ -738,7 +745,7 @@ def test_r2_item4_stuck_review_budget_projects_diagnose_once_and_obsolete_ticket
         incidents.Target(file='reviews/visual-review.yaml'), 'fp-c', 'deterministic_data',
     )
     t_c = incidents.open_ticket(root_c, p_c.name, inc_c, cause='Review budget exhausted: visual; 3/3')
-    write_yaml_atomic(logs_c / repair_service.REPORT, {'revision': '001', 'phase': 'retry_requested'})
+    write_hold_yaml(logs_c / repair_service.REPORT, {'revision': '001', 'phase': 'retry_requested'})
 
     assert dashboard._awaiting_dev(root_c, p_c.name, '001') is None
     assert repair_service.repair_once(root_c, p_c.name) == 'waiting_retry'
@@ -782,7 +789,7 @@ def test_r3_review_budget_diagnosis_failure_uses_delegate_fallback_with_open_iss
             'issue_statuses': {'SR2-01': 'still_open', 'SR2-02': 'still_open', 'SR2-03': 'resolved'},
         }],
     })
-    (logs_s / 'blocked.txt').write_text(
+    write_block_fixture(logs_s / 'blocked.txt',
         'bước script_review lỗi: ReviewBudgetExhausted: Review budget exhausted: script; 2/2; issues=[SR2-01, SR2-02].',
         encoding='utf-8',
     )
@@ -904,21 +911,22 @@ def test_r2_item5_legacy_revise_product_ticket_auto_releases_to_fixer(
     raw_ticket.pop('code_version', None)
     raw_ticket['opened_at'] = '2026-11-30T08:00:00+00:00'
     write_yaml_atomic(ticket_path, raw_ticket)
-    write_yaml_atomic(logs / repair_service.REPORT, {
+    write_hold_yaml(logs / repair_service.REPORT, {
         'revision': '001', 'phase': 'awaiting_dev', 'dev_ticket': ticket_path.relative_to(tmp_path).as_posix(),
         'incident_key': inc.key(),
     })
-    (logs / 'blocked.txt').write_text('Chờ dev lead sửa code: ' + rejection, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'Chờ dev lead sửa code: ' + rejection, encoding='utf-8')
 
     monkeypatch.setattr(repair_service, '_active', lambda *_: False)
     monkeypatch.setattr(
         repair_service,
         '_release',
         lambda r, s: (
-            (logs / 'blocked.txt').unlink(missing_ok=True),
-            (logs / 'agent-retry.yaml').unlink(missing_ok=True),
+            clear_block_fixture(logs / 'blocked.txt', missing_ok=True),
+            clear_hold_fixture(logs / 'agent-retry.yaml', missing_ok=True),
         ),
     )
+    monkeypatch.setattr(repair_service, "_ticket_code_changed", lambda *_: True)
     monkeypatch.setattr(
         app_update, 'startup_version', lambda: {'hash': 'c0ffee99', 'date': '2026-12-02T00:00:00+00:00'},
     )

@@ -54,31 +54,31 @@ def clear_obsolete_holds(root: Path, project_dir: Path) -> None:
     revision = external_revision_id(project_dir)
     if revision is None:
         return
-    logs = root / 'topics/logs' / project_dir.name
-    for name in ('blocked.txt', 'agent-retry.yaml', 'doctor-question.yaml'):
-        path = logs / name
-        if not path.is_file():
-            continue
-        try:
-            data = read_yaml(path)
-        except (ValueError, TypeError, yaml.YAMLError):
-            continue  # Old untagged text cannot safely be assigned to a revision.
-        if not isinstance(data, dict):
-            continue
-        if data.get('revision') is not None and str(data['revision']) != revision:
-            if name == 'doctor-question.yaml':
-                from healthvideo.workflows import doctor_questions
+    from healthvideo.workflows import doctor_questions, holds
 
-                doctor_questions.supersede(root, project_dir.name, reason='external_revision_changed')
-            else:
-                path.unlink()
-        elif name == 'agent-retry.yaml' and isinstance(data.get('steps'), dict):
-            steps = data['steps']
-            kept = {key: value for key, value in steps.items()
-                    if not isinstance(value, dict) or value.get('revision') is None
-                    or str(value['revision']) == revision}
-            if kept != steps:
-                write_yaml_atomic(path, {**data, 'steps': kept})
+    slug = project_dir.name
+    path = holds.path_for(root, slug)
+    block = holds.block(root, slug)
+    if block:
+        try:
+            raw = block.get("incident") or yaml.safe_load(block["reason"])
+        except yaml.YAMLError:
+            raw = None
+        if isinstance(raw, dict) and raw.get("revision") not in {None, revision}:
+            holds.clear_block(root, slug)
+
+    data = holds.read(path, "agents")
+    if isinstance(data, dict) and data.get("revision") not in {None, revision}:
+        holds.set_section(path, "agents", None)
+    elif isinstance(data, dict) and isinstance(steps := data.get("steps"), dict):
+        kept = {key: value for key, value in steps.items()
+                if not isinstance(value, dict) or value.get("revision") in {None, revision}}
+        if kept != steps:
+            holds.set_section(path, "agents", {**data, "steps": kept})
+
+    question = doctor_questions.open_question(root, slug)
+    if question and question.get("revision") not in {None, revision}:
+        doctor_questions.supersede(root, slug, reason="external_revision_changed")
 
 
 def _load(root: Path, relative: str, model):

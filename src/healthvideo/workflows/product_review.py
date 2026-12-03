@@ -960,11 +960,14 @@ def _has_doctor_video_gate_override(
     return answered is not None and classify_doctor_answer(answered) == 'accept'
 
 
-def require_passed_review(project: Path, *, root: Path | None = None) -> None:
+def require_passed_review(project: Path, *, root: Path | None = None, recover: bool = True) -> None:
     """Require a current pass, or a valid non-safety advisory round for external cuts."""
     rev_root = _root(project)
-    review_budget.recover_results(rev_root)
+    if recover:
+        review_budget.recover_results(rev_root)
     rounds = _log(rev_root)['rounds']
+    if not recover:
+        rounds = [*rounds, *review_budget.unprojected_results(rev_root, 'product', rounds)]
     if not rounds:
         raise ValueError('Trạm 12 chưa có kết quả kiểm định sản phẩm.')
     latest = rounds[-1]

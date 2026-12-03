@@ -64,8 +64,10 @@ from healthvideo.workflows import (
     app_update,
     change_request,
     chat,
+    decision,
     doctor_questions,
     expert,
+    holds,
     incidents,
     product_review,
     production_retry,
@@ -90,8 +92,6 @@ from healthvideo.workflows.production_retry import (
     clear_agent_retry,
     clear_model_resume,
     clear_retry,
-    model_resume_step,
-    outstanding_agent_retry,
     record_agent_failure,
     record_failure,
     record_model_resume,
@@ -122,6 +122,8 @@ from healthvideo.workflows.voice_prep import (
 from healthvideo.workflows.voice_prep import (
     voice_prep_ready as default_voice_prep_ready,
 )
+
+model_resume_step = production_retry.model_resume_step
 
 StepKind = Literal[
     "create",
@@ -317,17 +319,10 @@ def _ticket_released_by_config_change(
     ticket_hash = str(ticket.get("input_hash") or "")
     if station not in AGENT_STEPS or not ticket_hash:
         return False
-    retry_path = root / "topics" / "logs" / slug / "agent-retry.yaml"
-    if not retry_path.is_file():
-        return False
     try:
-        retry_data = read_yaml(retry_path)
+        step_entry = production_retry.agent_records(root, slug).get(station)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return False
-    if not isinstance(retry_data, Mapping):
-        return False
-    steps = retry_data.get("steps")
-    step_entry = steps.get(station) if isinstance(steps, Mapping) else None
     if not isinstance(step_entry, Mapping):
         return False
     if step_entry.get("kind") != "configuration" or step_entry.get("fingerprint") != ticket_hash:
@@ -336,7 +331,7 @@ def _ticket_released_by_config_change(
         current_fp = agent_fingerprint(root, project_dir, station, brief_context)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return False
-    return current_fp != ticket_hash
+    return current_fp != production_retry._effective_fingerprint(step_entry)
 
 
 def _has_open_dev_ticket(
@@ -620,12 +615,11 @@ WAITING_MODEL_FILE = "waiting-model.txt"
 
 def waiting_until(root: Path, slug: str) -> datetime | None:
     """When a topic paused for quota may run again; None if unknown or not paused."""
-    path = root / "topics" / "logs" / slug / WAITING_MODEL_FILE
     try:
-        moment = datetime.fromisoformat(path.read_text(encoding="utf-8").strip())
-    except (OSError, ValueError):
+        raw = holds.read(holds.path_for(root, slug), "model_until")
+        return decision._timestamp(raw) if raw else None
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
         return None
-    return moment if moment.tzinfo else moment.astimezone()
 
 
 def _mark_advanced(root: Path, slug: str, report: RunReport) -> None:
@@ -633,9 +627,7 @@ def _mark_advanced(root: Path, slug: str, report: RunReport) -> None:
     with _REPORT_LOCK:
         if slug not in report.advanced:
             report.advanced.append(slug)
-        blocked = root / "topics" / "logs" / slug / "blocked.txt"
-        blocked.unlink(missing_ok=True)
-        incidents.blocked_metadata_path(blocked).unlink(missing_ok=True)
+        holds.clear_block(root, slug)
 
 
 def _mark_blocked(
@@ -1107,9 +1099,9 @@ def _build_step_prompt(
             'point tóm tắt khẳng định/lời khuyên tối đa 40 từ, và risk giải thích vì sao bác sĩ cần xem; '
             'bác sĩ chỉ đọc các điểm này thay vì cả bài.')
     if step in {"draft", "storyboard_design", "revise_product", "revise_production"}:
-        blocked = root / 'topics/logs' / entry.slug / 'blocked.txt'
-        if blocked.is_file():
-            diagnostic = _sanitize_reason(RuntimeError(blocked.read_text(encoding='utf-8', errors='replace')))
+        block = holds.block(root, entry.slug)
+        if block:
+            diagnostic = _sanitize_reason(RuntimeError(block['reason']))
             prompt_fields['reject_note'] = (prompt_fields.get('reject_note', '')
                                            + '\nLỗi kiểm tra cần sửa trong phạm vi bước này: '
                                            + diagnostic[-6000:])
@@ -1338,15 +1330,9 @@ def _matching_failed_incident(
     station: str,
     input_hash: str,
 ) -> incidents.Incident | None:
-    journal = root / "topics/logs" / slug / "incidents.yaml"
-    if not journal.is_file():
-        return None
     try:
-        data = read_yaml(journal)
+        rows = incidents._read_journal(holds.path_for(root, slug))["incidents"]
     except (OSError, TypeError, ValueError, yaml.YAMLError):
-        return None
-    rows = data.get("incidents") if isinstance(data, Mapping) else None
-    if not isinstance(rows, list):
         return None
     for row in reversed(rows):
         if not isinstance(row, Mapping):
@@ -1525,15 +1511,15 @@ def _missing_shorts_handoff(
         target = _guidance_target(guidance)
         if target and target.file == SHORTS_PLAN_ARTIFACT:
             return True
-    blocked = root / "topics/logs" / entry.slug / "blocked.txt"
-    if blocked.is_file():
+    block = holds.block(root, entry.slug)
+    if block:
         try:
-            failure = incidents.read_blocked_incident(blocked, _active_revision_id(project_dir))
+            failure = incidents.read_blocked_incident(holds.path_for(root, entry.slug), _active_revision_id(project_dir))
             if failure is not None:
                 if (failure.target.file == SHORTS_PLAN_ARTIFACT
                         or SHORTS_PLAN_ARTIFACT in (failure.details or {}).get("missing", ())):
                     return True
-            elif incidents.legacy_incident(blocked.read_text(encoding="utf-8", errors="replace")).shorts_handoff:
+            elif incidents.legacy_incident(block["reason"]).shorts_handoff:
                 return True
         except OSError:
             pass
@@ -1577,7 +1563,7 @@ def _pre_dispatch_incident(
             and incidents.review_stage(prior_failed, exhausted=True) == step.removesuffix("_review")
             and (project_dir / "project.yaml").is_file()):
         revision = resolve_project_layout(project_dir).artifact_root
-        if not review_budget.review_budget_status(revision, step.removesuffix('_review'))["exhausted"]:
+        if not decision.review_status(revision, step.removesuffix('_review'))["exhausted"]:
             prior_failed = None
     if prior_failed is not None:
         return prior_failed, tuple(missing), errors
@@ -1632,12 +1618,12 @@ def _pre_dispatch_incident(
             pass
 
     if target is None and step in {"revise_product", "revise_production"}:
-        blocked = root / "topics/logs" / entry.slug / "blocked.txt"
-        if blocked.is_file():
+        block = holds.block(root, entry.slug)
+        if block:
             try:
-                prior = incidents.read_blocked_incident(blocked, rev_id)
+                prior = incidents.read_blocked_incident(holds.path_for(root, entry.slug), rev_id)
                 target = (prior.target if prior is not None else
-                          incidents.legacy_incident(blocked.read_text(encoding="utf-8", errors="replace")).guidance_target)
+                          incidents.legacy_incident(block["reason"]).guidance_target)
             except OSError:
                 target = None
 
@@ -2274,14 +2260,10 @@ def _run_agent_invocation(
         except AllAgentsExhausted as exc:
             if checkpoint and restore_repair is not None:
                 restore_repair()
+            back = exc.earliest_return or (datetime.now(UTC) + DEFAULT_REST)
             with _topic_lock(entry.slug):
-                record_model_resume(root, project_dir, step, brief_context)
+                record_model_resume(root, project_dir, step, brief_context, until=back)
             _record_code_changes(root, entry.slug, deps, report, before)
-            back = exc.earliest_return
-            write_text_atomic(
-                root / "topics" / "logs" / entry.slug / WAITING_MODEL_FILE,
-                back.isoformat() if back else "",
-            )
             with _REPORT_LOCK:
                 if entry.slug not in report.waiting_model:
                     report.waiting_model.append(entry.slug)
@@ -2549,7 +2531,7 @@ def _record_agent_validation_failure(
     *,
     failure: incidents.Incident | None = None,
 ) -> incidents.Incident:
-    """Record a concrete post-step validation error in agent-retry.yaml once."""
+    """Record a concrete post-step validation error in the hold ledger once."""
     observed = agent_fingerprint(root, project_dir, step, brief_context)
     fingerprint = pre_fingerprint or observed
     failure = (replace(failure, revision=failure.revision or _active_revision_id(project_dir),
@@ -2914,6 +2896,8 @@ def _execute_produce(
             if decision.retry_at is not None:
                 return False, f"bước produce đang chờ thử lại lúc {decision.retry_at.isoformat()}", None
             return False, f"bước produce: {decision.reason}", None
+        if prod_inc.code != "dispatch":
+            clear_agent_retry(root, entry.slug, "produce")
         try:
             with gpu_mutex(root), _production_running(root, entry.slug):
                 deps.python_steps["produce"](project_dir)
@@ -3014,7 +2998,7 @@ def _run_parallel_branches(
         return "paused", len(branches)
     blocked_items = [(b_step, *outcomes[b_step][1:]) for b_step in branches if outcomes[b_step][0] == "blocked"]
     if blocked_items:
-        (root / "topics" / "logs" / entry.slug / WAITING_MODEL_FILE).unlink(missing_ok=True)
+        holds.set_section(holds.path_for(root, entry.slug), "model_until", None)
         with _REPORT_LOCK:
             if entry.slug in report.waiting_model:
                 report.waiting_model.remove(entry.slug)
@@ -3046,6 +3030,40 @@ def _waiting_for_repair_idle(root: Path, slug: str, state: WorkflowState) -> boo
     return waiting_idle_for_topic(root, slug, state)
 
 
+def _queue_action(
+    root: Path, slug: str, report: RunReport, deps: RunDeps, brief: str,
+    state: WorkflowState | None,
+) -> decision.Action:
+    project = root / "projects" / slug
+    context = {"state": state, "brief": brief, "model_now": datetime.now(UTC),
+               "invalid_shorts": lambda: _existing_invalid_shorts_plan(deps, project)}
+    action = decision.prepare_action(root, slug, **context)
+    if (action.kind == "run" and action.step == "repair" and action.incident is not None
+            and incidents.routing_code(action.incident).startswith("needs_asset.")):
+        # This route writes scoped guidance or an escalation, without invoking a maker.
+        from healthvideo.workflows.repair_service import repair_asset_hold
+
+        if repair_asset_hold(root, slug, action.incident):
+            action = decision.prepare_action(root, slug, **context)
+    bucket = {
+        "ask_doctor": report.waiting_doctor, "await_gate": report.at_gate,
+        "await_dev": report.blocked, "wait_model": report.waiting_model,
+    }.get(action.kind)
+    if (action.kind == "run" and action.step == "repair") or (action.kind == "wait_model" and action.retry):
+        bucket = report.blocked
+    if bucket is not None:
+        with _REPORT_LOCK:
+            if slug not in bucket:
+                bucket.append(slug)
+            # Report the manifest's gate position to legacy callers. Gate
+            # invitations still require the independent approval eligibility check.
+            if (action.kind == "await_dev" and action.step in {"submit_medical", "submit_video"}
+                    and state in {WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW}
+                    and slug not in report.at_gate):
+                report.at_gate.append(slug)
+    return action
+
+
 def _run_topic(
     root: Path,
     deps: RunDeps,
@@ -3070,42 +3088,13 @@ def _run_topic(
         brief_context = json.dumps({"title": entry.title, "question": entry.question,
                                     "doctor_note": entry.doctor_note}, sort_keys=True)
         candidate_dir = root / "projects" / entry.slug
-        active_rev = ""
-        candidate_state: WorkflowState | None = None
         if (candidate_dir / "project.yaml").is_file():
             clear_obsolete_holds(root, candidate_dir)
             product_review.reconcile_doctor_question(root, candidate_dir)
-            active_rev = _active_revision_id(candidate_dir)
-            candidate_state = deps.read_state(candidate_dir)
-            if _waiting_for_repair_idle(root, entry.slug, candidate_state):
-                with _REPORT_LOCK:
-                    if entry.slug not in report.blocked:
-                        report.blocked.append(entry.slug)
-                continue
-        if (candidate_state is None or next_step(candidate_state) is not None) and _has_open_dev_ticket(
-            root,
-            entry.slug,
-            active_rev,
-            project_dir=candidate_dir,
-            brief_context=brief_context,
-        ):
-            with _REPORT_LOCK:
-                if entry.slug not in report.blocked:
-                    report.blocked.append(entry.slug)
+        candidate_state = deps.read_state(candidate_dir) if candidate_dir.exists() else None
+        action = _queue_action(root, entry.slug, report, deps, brief_context, candidate_state)
+        if action.kind != "run" or action.step == "repair":
             continue
-        if doctor_questions.open_question(root, entry.slug) is not None:
-            with _REPORT_LOCK:
-                if entry.slug not in report.waiting_doctor:
-                    report.waiting_doctor.append(entry.slug)
-            continue
-        waiting = root / "topics" / "logs" / entry.slug / WAITING_MODEL_FILE
-        if waiting.exists():
-            back = waiting_until(root, entry.slug)
-            if back is not None and back > datetime.now(UTC):
-                with _REPORT_LOCK:
-                    report.waiting_model.append(entry.slug)
-                continue
-            waiting.unlink()
         project_dir = root / "projects" / entry.slug
         if not project_dir.exists():
             project_dir = deps.create_project(root, entry)
@@ -3117,32 +3106,12 @@ def _run_topic(
                     break
                 if is_project_paused(root, entry.slug):
                     break
-                active_rev = ""
                 if (project_dir / "project.yaml").is_file():
                     clear_obsolete_holds(root, project_dir)
                     product_review.reconcile_doctor_question(root, project_dir)
-                    active_rev = _active_revision_id(project_dir)
-                if doctor_questions.open_question(root, entry.slug) is not None:
-                    with _REPORT_LOCK:
-                        if entry.slug not in report.waiting_doctor:
-                            report.waiting_doctor.append(entry.slug)
-                    break
                 state = deps.read_state(project_dir)
-                if _waiting_for_repair_idle(root, entry.slug, state):
-                    with _REPORT_LOCK:
-                        if entry.slug not in report.blocked:
-                            report.blocked.append(entry.slug)
-                    break
-                if next_step(state) is not None and _has_open_dev_ticket(
-                    root,
-                    entry.slug,
-                    active_rev,
-                    project_dir=project_dir,
-                    brief_context=brief_context,
-                ):
-                    with _REPORT_LOCK:
-                        if entry.slug not in report.blocked:
-                            report.blocked.append(entry.slug)
+                action = _queue_action(root, entry.slug, report, deps, brief_context, state)
+                if action.kind != "run" or action.step == "repair":
                     break
                 pending_change = change_request.pending_note(project_dir)
                 pending_edit_script: tuple[Path, dict[str, Any]] | None = None
@@ -3183,41 +3152,8 @@ def _run_topic(
                                 str(req_path),
                                 require_script_rewrite=touches_script,
                             )
-                with _topic_lock(entry.slug):
-                    quota_step = model_resume_step(root, project_dir, brief_context)
-                    outstanding = outstanding_agent_retry(root, project_dir, brief_context)
-                forced_step = outstanding[0] if outstanding else quota_step
-                if forced_step is None:
-                    guidance = _active_leader_guidance(root, project_dir)
-                    if guidance is not None:
-                        guidance_step = guidance.get("step")
-                        if (
-                            isinstance(guidance_step, str)
-                            and guidance_step_allowed(state, guidance_step)
-                        ):
-                            forced_step = guidance_step
-                repair_shorts = (
-                    outstanding is not None
-                    and outstanding[0] in {"visual_review", "produce"}
-                    and outstanding[1]["kind"] == "validation"
-                    and next_step(state) == "produce"
-                    and _existing_invalid_shorts_plan(deps, project_dir)
-                )
-                if repair_shorts:
-                    # Preserve the downstream hold; only its prerequisite may run.
-                    # Keep this forced through final selection, and let shorts_plan's
-                    # own persisted budget block a second failed repair.
-                    forced_step = "shorts_plan"
-                elif outstanding and not outstanding[1]["allowed"]:
-                    status = outstanding[1]
-                    waiting = (f"đang chờ thử lại lúc {status['retry_after']}"
-                               if status['retry_after'] else "cần sửa đầu vào hoặc cấu hình")
-                    _mark_blocked(root, entry.slug,
-                                  f"bước {forced_step}: {waiting}; {status['reason']}", report,
-                                  failure=incidents.incident_from_data(status["incident"])
-                                  if "incident" in status else None, station=forced_step)
-                    break
-                step = forced_step or next_step(state)
+                forced_step = action.step if action.forced else None
+                step = action.step
                 if (step == "product_review" and forced_step
                         and (project_dir / "project.yaml").is_file()
                         and product_review.render_is_stale(project_dir)):
@@ -4064,8 +4000,7 @@ def run_queue(
             logs = root / 'topics/logs' / entry.slug
             paths = [root / 'projects' / entry.slug / 'project.yaml']
             paths.extend(logs / name for name in (
-                'blocked.txt', 'production-retry.yaml', 'agent-retry.yaml',
-                WAITING_MODEL_FILE, 'waiting-model-step.yaml', PAUSED_FILE,
+                'leader-guidance.yaml', PAUSED_FILE,
                 doctor_questions.QUESTION_FILE,
             ))
             contents = []
@@ -4076,7 +4011,7 @@ def run_queue(
                     contents.append(None)
             quota_until = waiting_until(root, entry.slug)
             quota_waiting = quota_until is not None and quota_until > datetime.now(UTC)
-            return (entry.model_dump_json(), *contents,
+            return (entry.model_dump_json(), *contents, holds.change_token(holds.path_for(root, entry.slug)),
                     tuple(retry_deadlines(root, entry.slug)), quota_waiting)
 
         def run_and_snapshot(entry: QueueEntry) -> tuple:

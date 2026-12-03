@@ -12,7 +12,6 @@ from healthvideo.domain.storyboard import Storyboard
 from healthvideo.storage.files import (
     read_yaml,
     sha256_file,
-    write_text_atomic,
     write_yaml_atomic,
 )
 from tests.test_flux import illustration_record
@@ -148,6 +147,7 @@ def test_non_gout_exhaustion_preserves_evidence_and_routes_to_fixer(tmp_path, mo
         repair_service,
         visual_review,
     )
+    from tests.helpers import write_block_fixture
     from tests.workflows.test_repair_service import _make_v2_project_in_state
 
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.MEDICALLY_APPROVED)
@@ -178,7 +178,7 @@ def test_non_gout_exhaustion_preserves_evidence_and_routes_to_fixer(tmp_path, mo
     monkeypatch.setattr(repair_service, '_active', lambda *_: False)
     monkeypatch.setattr(factory, 'wake_background', lambda *_: None)
     for expected in ('retry_requested', 'needs_attention'):
-        write_text_atomic(logs / 'blocked.txt', str(caught.value))
+        write_block_fixture(logs / 'blocked.txt', str(caught.value))
         assert repair_service.repair_once(
             tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail('must not call diagnose'),
         ) == expected

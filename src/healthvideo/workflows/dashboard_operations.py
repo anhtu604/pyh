@@ -36,11 +36,11 @@ from healthvideo.workflows import (
     chat,
     doctor_questions,
     factory,
+    holds,
     researcher,
 )
 from healthvideo.workflows.adopt_r5 import adopt_r5_project
 from healthvideo.workflows.gate_review import reopen_gate
-from healthvideo.workflows.production_retry import AGENT_RETRY_FILE
 from healthvideo.workflows.review import approval_is_stale, latest_approval
 from healthvideo.workflows.runner import next_step
 
@@ -504,10 +504,8 @@ def retry_project(
         api = _retry_api()
         if api is None:
             raise ValueError('API retry chưa sẵn sàng; chưa thay đổi trạng thái.')
-        inside(root, log_dir / 'production-retry.yaml')
-        agent_hold = log_dir / AGENT_RETRY_FILE
+        inside(root, holds.path_for(root, slug))
         blocked_note = log_dir / 'blocked.txt'
-        inside(root, agent_hold)
         inside(root, blocked_note)
         retry = api.retry_status(root, layout.project_dir, layout.manifest.state)
         if not decision_authorized:
@@ -542,14 +540,13 @@ def retry_project(
         if not decision_authorized and not allow_repair_release and retry.get('kind') and not retry['allowed']:
             raise ValueError(retry.get('reason') or 'Sửa đầu vào trước khi thử lại.')
         api.clear_retry(root, slug)
-        agent_hold.unlink(missing_ok=True)
-        blocked_note.unlink(missing_ok=True)
+        holds.clear_retry_holds(root, slug, keep_model=True)
         doctor_questions.supersede_kind(root, slug, 'escalation', reason='Bác sĩ đã cho thử lại dự án.')
         if allow_repair_release:
             repair_path = inside(root, log_dir / 'leader-repair.yaml')
-            if repair_path.is_file():
+            if holds.read_repair(repair_path):
                 try:
-                    repair_data = read_yaml(repair_path)
+                    repair_data = holds.read_repair(repair_path)
                 except (OSError, TypeError, ValueError, yaml.YAMLError):
                     repair_data = {}
                 if isinstance(repair_data, dict) and repair_data.get('phase') in {
@@ -558,7 +555,7 @@ def retry_project(
                 }:
                     for field in ('phase', 'attention_reason', 'error', 'retry_after', 'transient_retry_pending'):
                         repair_data.pop(field, None)
-                    write_yaml_atomic(repair_path, repair_data)
+                    holds.write_repair(repair_path, repair_data)
         factory.wake_background(root)
         return project_operations(root, slug)
 

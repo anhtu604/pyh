@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.storage.files import write_yaml_atomic
 from healthvideo.workflows import incidents, production_retry
 from healthvideo.workflows.production_retry import (
     clear_retry,
@@ -14,6 +14,7 @@ from healthvideo.workflows.production_retry import (
     record_failure,
     retry_status,
 )
+from tests.helpers import hold_fixture_exists, read_hold_yaml
 
 
 def _setup_project(root: Path, slug: str = "gout-test") -> Path:
@@ -53,8 +54,8 @@ def test_validation_failure_blocks_immediately_until_input_changes(tmp_path: Pat
         "visual budget failed: chart_crop",
     ))
     retry_file = tmp_path / "topics/logs/gout-test/production-retry.yaml"
-    assert retry_file.is_file()
-    stored = read_yaml(retry_file)
+    assert hold_fixture_exists(retry_file)
+    stored = read_hold_yaml(retry_file)
     assert stored["kind"] == "validation"
     assert stored["attempts"] == 1
     assert stored["retry_after"] is None
@@ -177,10 +178,10 @@ def test_clear_retry_removes_only_retry_record_not_blocked_note(tmp_path: Path) 
 
     record_failure(tmp_path, project, state, ValueError("bad input"))
     retry_file = tmp_path / "topics/logs/gout-test/production-retry.yaml"
-    assert retry_file.is_file()
+    assert hold_fixture_exists(retry_file)
 
     clear_retry(tmp_path, "gout-test")
-    assert not retry_file.exists()
+    assert not hold_fixture_exists(retry_file)
     assert blocked_note.read_text(encoding="utf-8") == "other blocker\n"
 
 
@@ -203,9 +204,9 @@ def test_corrupt_retry_yaml_raises_and_never_allows_paid_calls(
     retry_file.parent.mkdir(parents=True, exist_ok=True)
     retry_file.write_text(corrupt_content, encoding="utf-8")
 
-    with pytest.raises(ValueError, match="production-retry.yaml"):
+    with pytest.raises(ValueError, match="production-retry.yaml|holds.yaml"):
         retry_status(tmp_path, project, state)
-    with pytest.raises(ValueError, match="production-retry.yaml"):
+    with pytest.raises(ValueError, match="production-retry.yaml|holds.yaml"):
         record_failure(tmp_path, project, state, RuntimeError("new failure"))
 
 
@@ -284,7 +285,7 @@ def test_corrupt_agent_retry_fails_closed_even_if_inputs_changed(tmp_path, conte
     sidecar = tmp_path / 'topics/logs/gout-test/agent-retry.yaml'
     sidecar.parent.mkdir(parents=True)
     sidecar.write_text(content, encoding='utf-8')
-    with pytest.raises(ValueError, match='agent-retry.yaml'):
+    with pytest.raises(ValueError, match='agent-retry.yaml|holds.yaml'):
         production_retry.agent_retry_status(tmp_path, project, 'research', 'new fingerprint')
 
 
@@ -296,7 +297,9 @@ def test_agent_retry_reset_clear_and_step_budgets_are_independent(tmp_path, monk
     assert production_retry.agent_retry_status(tmp_path, project, 'research', 'fixed')['allowed']
     assert not production_retry.agent_retry_status(tmp_path, project, 'draft', 'fp')['allowed']
     production_retry.clear_agent_retry(tmp_path, project.name, 'draft')
-    assert not (tmp_path / 'topics/logs/gout-test/agent-retry.yaml').exists()
+    # A read observes changed inputs without deleting the durable prior hold.
+    assert {step: row['fingerprint'] for step, row in
+            production_retry.agent_records(tmp_path, project.name).items()} == {'research': 'fp'}
 
 
 def test_writer_questions_and_critic_diagnostics_cannot_reset_their_retry_budget(tmp_path):
@@ -372,18 +375,18 @@ def test_unstructured_environment_messages_route_to_dev(
 
 
 def test_clear_retry_retries_windows_sharing_violation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from healthvideo.workflows import holds
+
     project = _setup_project(tmp_path)
     state = WorkflowState.MEDICALLY_APPROVED
     record_failure(tmp_path, project, state, ValueError("Generated illustration sha256 mismatch"))
-    retry_file = tmp_path / "topics/logs/gout-test/production-retry.yaml"
-    assert retry_file.is_file()
-
-    original_unlink = Path.unlink
+    retry_file = holds.path_for(tmp_path, project.name)
+    original = production_retry.read_yaml
     attempts = 0
 
-    def flaky_unlink(path: Path, *args, **kwargs) -> None:
+    def flaky_read(path: Path):
         nonlocal attempts
         if path == retry_file:
             attempts += 1
@@ -391,14 +394,14 @@ def test_clear_retry_retries_windows_sharing_violation(
                 err = PermissionError("sharing violation")
                 err.winerror = 32
                 raise err
-        return original_unlink(path, *args, **kwargs)
+        return original(path)
 
-    monkeypatch.setattr(Path, "unlink", flaky_unlink)
+    monkeypatch.setattr(production_retry, "read_yaml", flaky_read)
     monkeypatch.setattr(production_retry.time, "sleep", lambda _: None)
 
-    clear_retry(tmp_path, "gout-test")
+    clear_retry(tmp_path, project.name)
     assert attempts == 3
-    assert not retry_file.exists()
+    assert holds.read(retry_file, "production") is None
 
 
 @pytest.mark.parametrize('reader', ['_read_retry_record', '_agent_records'])
@@ -430,7 +433,7 @@ def test_retry_metadata_file_lock_recovers_without_corruption_hold(tmp_path, mon
 
 @pytest.mark.parametrize('reader', ['_read_retry_record', '_agent_records'])
 def test_persistent_retry_read_lock_preserves_oserror_and_record(tmp_path, monkeypatch, reader):
-    path = tmp_path / 'retry.yaml'
+    path = tmp_path / 'holds.yaml'
     path.write_text('version: 1', encoding='utf-8')
     before = path.read_bytes()
     error = PermissionError('sharing violation')
@@ -461,11 +464,11 @@ def test_identical_file_lock_escalates_per_agent_task_and_resets(tmp_path):
     for attempt in range(1, 6):
         production_retry.record_agent_failure(tmp_path, project, 'draft', 'fp', 'transient',
                                               contention("first"))
-        record = read_yaml(production_retry._agent_path(tmp_path, project.name))['steps']['draft']
+        record = production_retry.agent_records(tmp_path, project.name)['draft']
         assert record['kind'] == ('configuration' if attempt == 5 else 'transient')
     production_retry.record_agent_failure(tmp_path, project, 'draft', 'fp', 'transient',
                                           contention("second"))
-    record = read_yaml(production_retry._agent_path(tmp_path, project.name))['steps']['draft']
+    record = production_retry.agent_records(tmp_path, project.name)['draft']
     assert record['kind'] == 'transient'
     assert record['consecutive_failures'] == 1
 

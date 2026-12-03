@@ -71,21 +71,16 @@ def _resolve_project_dir(root: Path, slug_or_project: str | Path) -> Path:
     return project_dir
 
 
-_PARENT_HOLDS = ("blocked.txt", "agent-retry.yaml", "production-retry.yaml", "leader-guidance.yaml")
-
-
 def _release_parent_holds(root: Path, slug: str) -> None:
     """The doctor's PIN-approved restart supersedes the old revision's repair holds."""
-    from healthvideo.workflows import doctor_questions
+    from healthvideo.workflows import doctor_questions, holds
 
     logs = root / "topics" / "logs" / slug
-    for name in _PARENT_HOLDS:
-        (logs / name).unlink(missing_ok=True)
+    holds.clear_retry_holds(root, slug)
+    (logs / "leader-guidance.yaml").unlink(missing_ok=True)
     repair = logs / "leader-repair.yaml"
-    if repair.is_file():
-        data = read_yaml(repair)
-        if isinstance(data, dict) and data.get("phase") in {"needs_attention", "repair_failed"}:
-            repair.unlink()
+    if holds.read_repair(repair).get("phase") in {"needs_attention", "repair_failed"}:
+        holds.write_repair(repair, None)
     doctor_questions.supersede_kind(root, slug, "escalation", reason="Bác sĩ đã làm lại theo chuẩn R5.")
 
 

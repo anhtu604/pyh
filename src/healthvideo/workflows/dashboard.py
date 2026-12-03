@@ -35,7 +35,6 @@ from healthvideo.approver_pin import pin_path, verify_pin
 from healthvideo.company import COMPANY_PATH, REPO_ROOT, load_company
 from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
-from healthvideo.domain.queue import QueueEntry
 from healthvideo.env import child_env, hide_child_consoles
 from healthvideo.process import is_same_process, process_token, resolve_pnpm_argv
 from healthvideo.project_codes import project_codes
@@ -47,15 +46,16 @@ from healthvideo.workflows import (
     channel_analytics,
     chat,
     dashboard_operations,
+    decision,
     decision_card,
     doctor_questions,
     factory,
     feedback_inbox,
+    holds,
     incidents,
     medanim_library,
     playbook,
     product_review,
-    production_retry,
     project_progress,
     repair_service,
     researcher,
@@ -695,7 +695,7 @@ def project_handler(
             or 'Góp ý y khoa chưa có vị trí:' in (blocked_note or '')):
         return {'label': 'Chờ bác sĩ xác định phạm vi sửa', 'kind': 'doctor',
                 'reason': _first_line(blocked_note)}
-    record = _safe_yaml(logs_dir / 'leader-repair.yaml')
+    record = _repair_record(logs_dir / holds.FILE)
     phase = str(record.get('phase') or '')
     incident = record.get('incident')
     repair_reason = _first_line(incident.get('reason') if isinstance(incident, dict) else '')
@@ -723,8 +723,7 @@ def project_handler(
         return {'label': 'Bị chặn', 'kind': 'blocked', 'reason': _first_line(blocked_note)}
     if producing:
         return {'label': f'{role_name("render_machine")} đang dựng', 'kind': 'agent', 'reason': ''}
-    waiting = logs_dir / 'waiting-model.txt'
-    if waiting.is_file():
+    if decision.next_action(root, slug).kind == 'wait_model':
         return {'label': 'Chờ model trở lại', 'kind': 'idle', 'reason': ''}
     return {'label': 'Chờ xưởng nhận việc', 'kind': 'idle', 'reason': ''}
 
@@ -736,7 +735,8 @@ def _blocked_step(note: str) -> str | None:
     return (match.group(1) or match.group(2) or '').lower() or None
 
 
-def _project_pending_step(root: Path, path: Path, project: ProjectManifestV2, blocked_note: str) -> str | None:
+def _project_pending_step(root: Path, path: Path, project: ProjectManifestV2, blocked_note: str,
+                          *, waiting_model: bool = False) -> str | None:
     """Infer which step a project currently sits at without making external calls."""
     if blocked_note:
         step = _blocked_step(blocked_note)
@@ -762,10 +762,8 @@ def _project_pending_step(root: Path, path: Path, project: ProjectManifestV2, bl
         rev = path / 'revisions' / project.active_revision
         if (rev / 'reviews/visual/candidates.yaml').is_file() and not (rev / 'reviews/visual-review.yaml').is_file():
             return 'visual_review'
-        if not (rev / 'posts/posts.yaml').is_file():
-            waiting_model = (root / 'topics/logs' / path.name / 'waiting-model.txt').is_file()
-            if waiting_model or (rev / 'renders/video.mp4').is_file():
-                return 'posts'
+        if not (rev / 'posts/posts.yaml').is_file() and (waiting_model or (rev / 'renders/video.mp4').is_file()):
+            return 'posts'
         if (rev / 'renders/video.mp4').is_file() and product_review.pending(path):
             try:
                 action = product_review.next_product_action(path, root=root, create_question=False)
@@ -774,54 +772,6 @@ def _project_pending_step(root: Path, path: Path, project: ProjectManifestV2, bl
                 return 'product_review'
         return 'produce'
     return None
-
-
-def _read_agent_retry_sidecar(path: Path) -> tuple[dict[str, dict], bool]:
-    """Read topics/logs/<slug>/agent-retry.yaml defensively; never trust malformed files."""
-    if not path.exists():
-        return {}, False
-    valid_kinds = {'transient', 'validation', 'configuration', 'agent_error'}
-    try:
-        data = read_yaml(path)
-        if not isinstance(data, dict) or data.get('version') != 1:
-            return {}, True
-        steps = data.get('steps')
-        if not isinstance(steps, dict):
-            return {}, True
-        parsed: dict[str, dict] = {}
-        for step, record in steps.items():
-            if not isinstance(step, str) or not isinstance(record, dict):
-                return {}, True
-            fp = record.get('fingerprint')
-            kind = record.get('kind')
-            attempts = record.get('attempts')
-            reason = record.get('reason')
-            deadline = record.get('retry_after')
-            if (
-                not isinstance(fp, str) or not fp.strip()
-                or kind not in valid_kinds
-                or type(attempts) is not int or attempts < 1
-                or not isinstance(reason, str) or not reason.strip()
-            ):
-                return {}, True
-            deadline_dt = None
-            if deadline is not None:
-                if not isinstance(deadline, str):
-                    return {}, True
-                deadline_dt = _parse_iso(deadline)
-                if deadline_dt is None or datetime.fromisoformat(deadline).tzinfo is None:
-                    return {}, True
-            parsed[step] = {
-                'fingerprint': fp,
-                'kind': kind,
-                'attempts': attempts,
-                'reason': reason,
-                'retry_after': deadline,
-                'retry_after_dt': deadline_dt,
-            }
-        return parsed, False
-    except (OSError, ValueError, TypeError, OverflowError, yaml.YAMLError):
-        return {}, True
 
 
 def company_roster(
@@ -889,124 +839,40 @@ def company_roster(
         for s_name in r_cfg.steps:
             step_to_role[s_name] = r_id
 
-    queue_entries: dict[str, QueueEntry] = {}
-    try:
-        queue_entries = {entry.slug: entry for entry in load_queue(root)}
-    except (OSError, ValueError, TypeError, yaml.YAMLError):
-        pass
-
     for path, project in factory.projects(root):
         if project.state in _TERMINAL_STATES:
             continue
         slug = path.name
         note = _blocked_note(root, path, project)
-        p_step = _project_pending_step(root, path, project, note)
+        action = decision.next_action(root, slug, now=current_now)
+        station = action.incident.station if action.incident else action.step
+        p_step = station if station in step_to_role or station == 'produce' else None
+        p_step = p_step or _project_pending_step(root, path, project, note, waiting_model=action.kind == 'wait_model')
         owner_role = step_to_role.get(p_step or '')
 
-        a_records, a_bad = _read_agent_retry_sidecar(logs_dir / slug / 'agent-retry.yaml')
-        quota_step: str | None = None
-        resume_error = False
-        resume_unknown_role: str | None = None
-        resume_path = logs_dir / slug / 'waiting-model-step.yaml'
-        if resume_path.is_file():
-            saved_step: object = None
-            try:
-                resume = read_yaml(resume_path)
-                if not isinstance(resume, dict):
-                    raise TypeError('Invalid model resume')
-                saved_step = resume.get('step')
-                saved_fp = resume.get('fingerprint')
-                if (
-                    resume.get('version') != 1
-                    or not isinstance(saved_step, str)
-                    or saved_step not in step_to_role
-                    or saved_step not in production_retry._AGENT_INPUTS
-                    or not isinstance(saved_fp, str)
-                    or not saved_fp
-                ):
-                    raise ValueError('Invalid model resume')
-                entry = queue_entries.get(slug)
-                brief_context = (
-                    json.dumps(
-                        {
-                            'title': entry.title,
-                            'question': entry.question,
-                            'doctor_note': entry.doctor_note,
-                        },
-                        sort_keys=True,
-                    )
-                    if entry is not None
-                    else ''
-                )
-                expected_fp = production_retry.agent_fingerprint(root, path, saved_step, brief_context)
-                if expected_fp == saved_fp:
-                    quota_step = saved_step
-            except (OSError, ValueError, TypeError, KeyError, AttributeError, yaml.YAMLError):
-                resume_error = True
-                if isinstance(saved_step, str):
-                    resume_unknown_role = step_to_role.get(saved_step)
-
-        # Match runner._run_topic: outstanding agent retry takes precedence over model resume step.
-        forced_step = next(iter(a_records)) if a_records else quota_step
-        if forced_step is not None:
-            p_step = forced_step
-            owner_role = step_to_role.get(p_step)
-
         if slug in unverified_scopes and owner_role:
-            role_unknowns.setdefault(owner_role, f'Marker thiếu định danh · {slug}')
-        if resume_error:
-            unknown_role = resume_unknown_role or owner_role
-            if unknown_role:
-                role_unknowns.setdefault(unknown_role, f'Hồ sơ chờ model không hợp lệ · {slug}')
-        if a_bad and owner_role:
-            role_unknowns.setdefault(owner_role, f'Chưa xác minh (agent-retry lỗi · {slug})')
-
-        p_bad = False
-        try:
-            p_record = production_retry.retry_status(root, path, project.state)
-            if p_record['kind'] is None:
-                p_record = None
-            elif p_record['retry_after']:
-                p_record['retry_after_dt'] = _parse_iso(p_record['retry_after'])
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, yaml.YAMLError):
-            p_record, p_bad = None, True
-        if p_bad:
-            prod_malformed = True
-        elif p_record is not None and p_step == 'produce':
-            r_dt = p_record.get('retry_after_dt')
-            if p_record['kind'] == 'transient' and r_dt is not None and r_dt > current_now:
-                if prod_retry_wait is None or r_dt < prod_retry_wait[1]:
-                    prod_retry_wait = (slug, r_dt, p_record['reason'])
-            elif p_record['kind'] == 'validation' or p_record['attempts'] >= 3:
-                prod_error = prod_error or (slug, p_record['reason'])
-
-        waiting_file = logs_dir / slug / 'waiting-model.txt'
-        if waiting_file.is_file() and owner_role:
-            until_raw = waiting_file.read_text(encoding='utf-8', errors='replace').strip()
-            until_dt = _parse_iso(until_raw)
-            chain = company.chain(owner_role)
-            chain_exhausted = not quota_bad and bool(chain) and all(quota_book.resting(s, current_now) for s in chain)
-            if (until_dt is not None and until_dt > current_now) or (not until_raw and chain_exhausted):
-                effective_dt = until_dt or quota_book.earliest_return(chain, current_now)
-                role_waiting_model.setdefault(owner_role, (slug, effective_dt))
-
-        if p_step and owner_role:
-            step_rec = a_records.get(p_step)
-            if step_rec is not None:
-                r_dt = step_rec.get('retry_after_dt')
-                if step_rec['kind'] == 'transient' and r_dt is not None and r_dt > current_now:
-                    existing = role_waiting_retry.get(owner_role)
-                    if existing is None or r_dt < existing[1]:
-                        role_waiting_retry[owner_role] = (slug, r_dt, step_rec['reason'])
-                elif step_rec['kind'] != 'transient' or step_rec['attempts'] >= production_retry.MAX_TRANSIENT_ATTEMPTS:
-                    role_errors.setdefault(owner_role, (slug, step_rec['reason']))
-
-        if note:
+            role_unknowns.setdefault(owner_role, f'Marker thiếu định danh ở {slug}')
+        if action.step == 'open_ticket' and action.incident:
+            if action.incident.station == 'produce':
+                prod_malformed = True
+            if owner_role:
+                role_unknowns.setdefault(owner_role, action.reason)
+        if action.kind == 'wait_model' and action.until:
+            if action.retry and p_step == 'produce':
+                if prod_retry_wait is None or action.until < prod_retry_wait[1]:
+                    prod_retry_wait = (slug, action.until, action.reason)
+            elif action.retry and owner_role:
+                existing = role_waiting_retry.get(owner_role)
+                if existing is None or action.until < existing[1]:
+                    role_waiting_retry[owner_role] = (slug, action.until, action.reason)
+            elif owner_role:
+                role_waiting_model.setdefault(owner_role, (slug, action.until))
+        elif action.kind == 'await_dev' or action.step == 'repair' or note:
             if p_step == 'produce':
-                prod_error = prod_error or (slug, note)
-            elif owner_role and owner_role not in role_waiting_retry:
-                role_errors.setdefault(owner_role, (slug, note))
-        elif owner_role and (forced_step is not None or project.state not in factory.GATES):
+                prod_error = prod_error or (slug, note or action.reason)
+            elif owner_role:
+                role_errors.setdefault(owner_role, (slug, note or action.reason))
+        elif action.kind == 'run' and owner_role:
             role_pending_work.setdefault(owner_role, slug)
 
     prod_running, prod_unverified = _inspect_production_markers(root, now_dt=current_now)
@@ -1021,7 +887,7 @@ def company_roster(
         prod_label = 'Chưa xác minh trạng thái máy dựng'
         prod_detail = (
             prod_unverified[0]['reason']
-            if prod_unverified else 'Hồ sơ production-retry.yaml không hợp lệ'
+            if prod_unverified else 'Hồ sơ thử lại dựng video không hợp lệ'
         )
         prod_retry_iso = None
     elif prod_retry_wait is not None:
@@ -1334,12 +1200,9 @@ def _project_status_line(
     if paused_file.is_file():
         paused_reason = str(_safe_yaml(paused_file).get('reason') or '').strip()
         return f'Đã tạm dừng · {paused_reason}' if paused_reason else 'Đã tạm dừng tự động'
-    waiting_file = root / 'topics/logs' / path.name / 'waiting-model.txt'
-    if waiting_file.is_file():
-        until_raw = waiting_file.read_text(encoding='utf-8', errors='replace').strip()
-        until_dt = _parse_iso(until_raw)
-        when = _format_hhmm(until_dt) if until_dt else until_raw
-        return f'Chờ model trở lại ({when})'
+    action = decision.next_action(root, path.name)
+    if action.kind == 'wait_model' and action.until and not action.retry:
+        return f'Chờ model trở lại ({_format_hhmm(action.until)})'
     if blocked_note:
         return f'Bị chặn · {STAGES[stage_index(project)].lower()}'
     label = STATE_LABELS.get(project.state, project.state.value)
@@ -1369,8 +1232,15 @@ def _gate_locations(rev_dir: Path, gate: str | None) -> dict[str, list[dict[str,
     return rework.revision_locations(rev_dir)
 
 
+def _repair_record(path: Path) -> dict:
+    try:
+        return holds.read_repair(path)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return {}
+
+
 def _project_repair_summary(root: Path, slug: str, roles: dict[str, str]) -> dict | None:
-    record = _safe_yaml(root / 'topics' / 'logs' / slug / 'leader-repair.yaml')
+    record = _repair_record(holds.path_for(root, slug))
     if not record:
         return None
     phase = str(record.get('phase') or '')
@@ -1417,26 +1287,8 @@ def _project_retry_after(
     state: WorkflowState,
     current_now: datetime,
 ) -> str | None:
-    deadlines: list[datetime] = []
-    try:
-        p_rec = production_retry.retry_status(root, path, state)
-        p_dt = _parse_iso(p_rec.get('retry_after')) if isinstance(p_rec, dict) else None
-        if p_dt is not None and p_dt > current_now:
-            deadlines.append(p_dt)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, yaml.YAMLError):
-        pass
-    logs_dir = root / 'topics' / 'logs' / path.name
-    a_records, _ = _read_agent_retry_sidecar(logs_dir / 'agent-retry.yaml')
-    for rec in a_records.values():
-        r_dt = rec.get('retry_after_dt')
-        if r_dt is not None and r_dt > current_now:
-            deadlines.append(r_dt)
-    repair_rec = _safe_yaml(logs_dir / 'leader-repair.yaml')
-    if repair_rec.get('phase') in {'cooldown', 'repair_failed'}:
-        rep_dt = _parse_iso(repair_rec.get('retry_after'))
-        if rep_dt is not None and rep_dt > current_now:
-            deadlines.append(rep_dt)
-    return min(deadlines).isoformat() if deadlines else None
+    action = decision.next_action(root, path.name, now=current_now)
+    return action.until.isoformat() if action.kind == 'wait_model' and action.retry and action.until else None
 
 
 def _dev_tickets(root: Path) -> list[dict]:
@@ -2458,7 +2310,7 @@ def review_bundle(
             return {
                 'tab': 'log',
                 'activity': activity(root, limit=50, slug=project_dir.name)['items'],
-                'repair': _safe_yaml(logs_dir / 'leader-repair.yaml'),
+                'repair': _repair_record(logs_dir / holds.FILE),
                 'cli_logs': _recent_cli_logs(root, project_dir.name),
                 'notes': _read_text(rev / 'reviews/medical-revision-notes.md'),
                 'feedback': [e for e in standards.load(root) if e.get('slug') == project_dir.name][::-1],
@@ -2662,7 +2514,7 @@ def review_bundle(
             'video': _safe_yaml(rev / 'reviews/video-approval.yaml'),
         },
         'running_jobs': [j for j in _active_running_jobs(root) if j.get('slug') == project_dir.name],
-        'repair': _safe_yaml(logs_dir / 'leader-repair.yaml'),
+        'repair': _repair_record(logs_dir / holds.FILE),
         'cli_logs': _recent_cli_logs(root, project_dir.name),
         'draft': load_draft(root, project_dir.name),
         'feedback': [e for e in standards.load(root) if e.get('slug') == project_dir.name][::-1],
@@ -3281,13 +3133,8 @@ def _logs_sig(root: Path) -> tuple:
             _stat_sig(sdir),
             _stat_sig(sdir / 'blocked.txt'),
             _stat_sig(sdir / 'paused.yaml'),
-            _stat_sig(sdir / 'leader-repair.yaml'),
             _stat_sig(sdir / 'review-draft.yaml'),
-            _stat_sig(sdir / 'waiting-model.txt'),
-            _stat_sig(sdir / 'waiting-model-step.yaml'),
-            _stat_sig(sdir / 'agent-retry.yaml'),
-            _stat_sig(sdir / 'production-retry.yaml'),
-            _stat_sig(sdir / 'incidents.yaml'),
+            _stat_sig(sdir / holds.FILE),
             _stat_sig(sdir / 'doctor-question.yaml'),
             _stat_sig(sdir / 'doctor-questions.yaml'),
             _stat_sig(sdir / RUNNING_MARKER),

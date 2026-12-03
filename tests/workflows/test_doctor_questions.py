@@ -26,7 +26,7 @@ from healthvideo.workflows import (
 from healthvideo.workflows import product_review as pr
 from healthvideo.workflows import script_review as sr
 from healthvideo.workflows.runner import RunDeps, run_queue
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import create_v2_project_fixture, hold_fixture_exists
 
 SLUG = 'muoi-va-huyet-ap-v2'
 REV = Path('revisions/001')
@@ -255,7 +255,7 @@ def test_runner_and_factory_skip_open_question_without_blocked_txt(tmp_path: Pat
     assert project.name not in report.blocked
     assert invoked == []
     assert not (tmp_path / 'topics/logs' / project.name / 'blocked.txt').exists()
-    assert not (tmp_path / 'topics/logs' / project.name / 'agent-retry.yaml').exists()
+    assert not hold_fixture_exists(tmp_path / 'topics/logs' / project.name / 'agent-retry.yaml')
     assert doctor_questions.open_question(tmp_path, project.name) is not None
 
     # Subsequent factory pass skips cleanly, logs waiting line, and never writes blocked.txt.

@@ -7,10 +7,10 @@ import pytest
 
 from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.storage.files import write_yaml_atomic
 from healthvideo.workflows import doctor_questions, rework
 from healthvideo.workflows.gate_review import reject_gate
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import create_v2_project_fixture, read_hold_yaml
 
 
 def test_rework_returns_structured_target_ids(tmp_path: Path) -> None:
@@ -84,7 +84,7 @@ def test_legacy_rejection_asks_once(tmp_path: Path) -> None:
 
     # Audit trail (original rejection file) is preserved intact.
     assert rejection_files[0].read_bytes() == before_rejection_bytes
-    incidents_log = read_yaml(root / "topics/logs" / project.name / "incidents.yaml")
+    incidents_log = read_hold_yaml(root / "topics/logs" / project.name / "incidents.yaml")
     assert len(incidents_log["incidents"]) == 1
 
     # Doctor answers with a valid line ID -> rework routes cleanly on next run without re-asking.

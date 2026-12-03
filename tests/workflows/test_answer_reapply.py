@@ -12,6 +12,7 @@ from healthvideo.workflows import (
     repair_service,
     review_budget,
 )
+from tests.helpers import write_block_fixture, write_hold_yaml
 from tests.workflows.test_runner import _setup_station12_revise_project
 
 DETAIL = 'Review budget exhausted: visual; 4/4; stop_and_present_to_doctor.'
@@ -43,7 +44,7 @@ def visual_stop(tmp_path, monkeypatch):
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     _visual_budget(layout)
-    (logs / 'blocked.txt').write_text(DETAIL, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', DETAIL, encoding='utf-8')
     monkeypatch.setattr(repair_service.factory, 'wake_background', lambda *_: None)
     monkeypatch.setattr(chat, 'start', lambda *_: None)
     return project.name, layout, logs
@@ -86,7 +87,7 @@ def _defer(root, visual_stop, *, action='delegate', legacy=False, ticket_status=
     })
     assert f'deferred:{question_id}' in _outcomes(root, slug, failure)
     if ticket_status == 'fixed':
-        write_yaml_atomic(logs / repair_service.REPORT, {
+        write_hold_yaml(logs / repair_service.REPORT, {
             'revision': layout.manifest.active_revision, 'phase': 'awaiting_dev', 'dev_ticket': ticket.name,
             'incident_key': repair_service._blocked_incident(root, slug, layout, DETAIL).key(),
         })
@@ -146,7 +147,7 @@ def test_applied_guidance_recovers_missing_grant_without_reapplying(tmp_path, vi
     # A completed repair can change the input hash while the budget evidence is unchanged.
     storyboard = layout.artifact_root / 'storyboard/storyboard.yaml'
     storyboard.write_bytes(storyboard.read_bytes() + b'\n# repaired\n')
-    (logs / 'blocked.txt').write_text(f'bước visual_review: Sự cố đã được xử lý ({DETAIL})', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', f'bước visual_review: Sự cố đã được xử lý ({DETAIL})', encoding='utf-8')
     monkeypatch.setattr(repair_service, 'apply_reopen_or_delegate', _unexpected_agent)
     assert repair_service.repair_once(tmp_path, slug, invoke=_unexpected_agent) == 'retry_requested'
     assert not (logs / 'blocked.txt').exists()
@@ -167,7 +168,7 @@ def test_applied_guidance_with_changed_issues_checks_budget(tmp_path, visual_sto
     question_id, failure = _answer(tmp_path, visual_stop)
     incidents.record_attempt(tmp_path, slug, failure, f'guidance:{question_id}')
     _visual_budget(layout, used=used, issue='C')
-    (logs / 'blocked.txt').write_text(DETAIL.replace('4/4', f'{used}/{used}'), encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', DETAIL.replace('4/4', f'{used}/{used}'), encoding='utf-8')
     monkeypatch.setattr(repair_service, 'apply_reopen_or_delegate', _unexpected_agent)
     monkeypatch.setattr(repair_service, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
 
@@ -192,7 +193,7 @@ def test_visual_answer_is_stale_when_budget_and_open_issue_change(tmp_path, visu
     slug, layout, logs = visual_stop
     question_id, _ = _defer(tmp_path, visual_stop, legacy=True)
     _visual_budget(layout, used=5, issue='VIS-NEW')
-    (logs / 'blocked.txt').write_text(DETAIL.replace('4/4', '5/5'), encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', DETAIL.replace('4/4', '5/5'), encoding='utf-8')
     monkeypatch.setattr(repair_service, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
     assert repair_service.repair_once(tmp_path, slug) == 'needs_attention'
     fresh = doctor_questions.open_question(tmp_path, slug)
@@ -261,7 +262,7 @@ def test_visual_failed_granted_round_asks_again(tmp_path, visual_stop, monkeypat
         layout.artifact_root, 'visual', 'visual-recheck', review_result, result=True,
     )
     detail = DETAIL.replace('4/4', '5/5')
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     repair_service.playbook.append_rule(
         tmp_path, source='doctor', station='repair', signature=repair_service.playbook.incident_signature('repair', detail),
         action='delegate', direction=DIRECTION, delegate_role='storyboard_director', question_id=question_id, slug=slug,
@@ -280,7 +281,7 @@ def test_visual_failed_granted_round_asks_again(tmp_path, visual_stop, monkeypat
 def test_only_answered_budget_fix_gets_grant(tmp_path, visual_stop, monkeypatch, selection):
     slug, layout, logs = visual_stop
     detail = 'Storyboard cần hướng dẫn: chỉnh bố cục cảnh S02.' if selection == 'opt-1' else DETAIL
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     question_id, _ = _ask(tmp_path, visual_stop, detail=detail)
     if selection is not None:
         dashboard.answer_doctor_question(tmp_path, slug, {

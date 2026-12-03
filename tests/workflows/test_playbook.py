@@ -21,7 +21,12 @@ from healthvideo.workflows import (
     repair_service,
     review_budget,
 )
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import (
+    create_v2_project_fixture,
+    read_hold_yaml,
+    write_block_fixture,
+    write_hold_yaml,
+)
 
 
 def _record_script_round(revision, event, issue_id):
@@ -229,7 +234,7 @@ def test_transient_network_errors_backoff_then_ticket_without_diagnose(tmp_path,
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     blocked = logs / 'blocked.txt'
-    blocked.write_text(error_text, encoding='utf-8')
+    write_block_fixture(blocked, error_text, encoding='utf-8')
 
     monkeypatch.setattr(repair_service, '_active', lambda *args: False)
     released = []
@@ -243,7 +248,7 @@ def test_transient_network_errors_backoff_then_ticket_without_diagnose(tmp_path,
     for idx, expected_delay in enumerate(expected_delays, start=1):
         before = now
         assert repair_service.repair_once(tmp_path, project.name) == 'cooldown'
-        rec = read_yaml(logs / repair_service.REPORT)
+        rec = read_hold_yaml(logs / repair_service.REPORT)
         assert rec['transient_failures'] == idx
         assert rec['transient_retry_pending'] is True
         retry_after = datetime.fromisoformat(rec['retry_after'])
@@ -273,7 +278,7 @@ def test_matching_playbook_rule_applies_without_doctor_question_logs_chat_and_re
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     detail = 'Review budget exhausted: script; 2/2; issues=[style-01].'
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
 
     # Exhaust script review budget cleanly
     (rev / 'reviews/script-review-log.yaml').unlink(missing_ok=True)
@@ -334,10 +339,10 @@ def test_doctor_answer_learns_project_specific_rule(tmp_path, monkeypatch):
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     detail = 'Trạm 07 cần hướng dẫn: kịch bản còn quá dài.'
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
 
     # Preserve the context of an editorial stop that has reached its quality limit.
-    write_yaml_atomic(logs / repair_service.REPORT, {
+    write_hold_yaml(logs / repair_service.REPORT, {
         'revision': '001',
         'attempts': repair_service.MAX_REPAIRS,
         'attempts_before_incident': 0,
@@ -398,8 +403,8 @@ def test_doctor_answer_learns_project_specific_rule(tmp_path, monkeypatch):
         ch.unlink(missing_ok=True)
     logs2 = tmp_path / 'topics/logs' / project2.name
     logs2.mkdir(parents=True)
-    (logs2 / 'blocked.txt').write_text(detail, encoding='utf-8')
-    write_yaml_atomic(logs2 / repair_service.REPORT, {
+    write_block_fixture(logs2 / 'blocked.txt', detail, encoding='utf-8')
+    write_hold_yaml(logs2 / repair_service.REPORT, {
         'revision': '001',
         'attempts': repair_service.MAX_REPAIRS,
         'attempts_before_incident': 0,
@@ -475,7 +480,7 @@ def test_safety_guards_never_auto_handle_pronunciation_pin_account_or_blocking_s
     rev = project / 'revisions/001'
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('Trạm 07 chưa đạt sau 3 chu kỳ (6 vòng)', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'Trạm 07 chưa đạt sau 3 chu kỳ (6 vòng)', encoding='utf-8')
     write_yaml_atomic(rev / 'reviews/script-review-log.yaml', {
         'rounds': [{
             'passed': False,
@@ -507,7 +512,7 @@ def test_repair_diagnose_prompt_mentions_transient_auto_retry(tmp_path, monkeypa
     project = create_v2_project_fixture(tmp_path / 'projects')
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('ValueError: deterministic bug', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'ValueError: deterministic bug', encoding='utf-8')
     monkeypatch.setattr(repair_service, '_active', lambda *args: False)
     prompts = []
 
@@ -550,7 +555,7 @@ def test_quality_stop_asks_doctor_once_without_default_retries(tmp_path, monkeyp
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     detail = 'Review budget exhausted: script; 2/2; issues=[style-09].'
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     (rev / 'reviews/script-review-log.yaml').unlink(missing_ok=True)
     for idx in range(2):
         _record_script_round(rev, f'ev-{idx}', 'style-09')

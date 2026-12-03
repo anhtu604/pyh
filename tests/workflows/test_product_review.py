@@ -24,7 +24,11 @@ from healthvideo.workflows.factory_standards import (
 from healthvideo.workflows.gate_review import approve_gate
 from healthvideo.workflows.produce import submit_video
 from healthvideo.workflows.runner import RunDeps, run_queue
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import (
+    create_v2_project_fixture,
+    read_hold_yaml,
+    write_hold_yaml,
+)
 
 SLUG = 'muoi-va-huyet-ap-v2'
 REV = Path('revisions/001')
@@ -81,7 +85,7 @@ def test_corrupt_product_review_is_not_logged(tmp_path, field):
     with pytest.raises(ValueError, match=r'văn bản bị mất dấu \(mã hóa\)'):
         pr.record_review(project, pr.render_hash(project))
     assert (log.read_bytes() if log.exists() else None) == before
-    assert (project / REV / pr.REPORT).exists()
+    assert (project / REV / pr.REPORT).is_file()
 
 
 def test_product_utf8_review_and_question_are_preserved(tmp_path):
@@ -243,7 +247,7 @@ def test_failed_fixable_review_asks_for_fix_then_new_render_is_reviewed(tmp_path
     assert pr.pending(project)
     assert pr.next_product_action(project) == 'product_review'
     assert _review(project, 6)['passed'] is False
-    assert not (project / REV / pr.REPORT).exists()
+    assert not (project / REV / pr.REPORT).is_file()
     assert pr.next_product_action(project) == 'revise_product'
     assert 'S02' in pr.revision_notes(project) and 'Thu nhỏ nhãn.' in pr.revision_notes(project)
     pr.mark_fix_attempted(project)
@@ -702,7 +706,7 @@ def test_run_queue_pre_style_a_passes_gate_and_missing_report_records_retry_reas
     assert blocked_report.blocked == [SLUG]
     blocked_text = (other_root / 'topics/logs' / SLUG / 'blocked.txt').read_text(encoding='utf-8')
     assert 'reviews/product-review.yaml' in blocked_text
-    retry_data = read_yaml(other_root / 'topics/logs' / SLUG / 'agent-retry.yaml')
+    retry_data = read_hold_yaml(other_root / 'topics/logs' / SLUG / 'agent-retry.yaml')
     assert 'reviews/product-review.yaml' in retry_data['steps']['product_review']['reason']
 
 
@@ -1224,7 +1228,7 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
     if legacy_hold:
         detail = (log_dir / 'blocked.txt').read_text(encoding='utf-8')
         reason = repair_service.playbook.normalize_incident_reason(detail)
-        write_yaml_atomic(log_dir / repair_service.REPORT, {
+        write_hold_yaml(log_dir / repair_service.REPORT, {
             'revision': '001', 'attempts': 1, 'phase': 'needs_attention',
             'incident': {'state': WorkflowState.MEDICALLY_APPROVED.value, 'reason': reason},
             'delegation': {'role': 'storyboard_director', 'status': 'awaiting_doctor_reopen'},
@@ -1238,7 +1242,7 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
     for _ in range(2 if exhausted else 1):
         assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'retry_requested'
         assert doctor_questions.open_question(tmp_path, project.name) is None
-        assert read_yaml(log_dir / repair_service.REPORT)['phase'] == 'retry_requested'
+        assert read_hold_yaml(log_dir / repair_service.REPORT)['phase'] == 'retry_requested'
         guidance = read_yaml(log_dir / 'leader-guidance.yaml')
         assert guidance['step'] == 'revise_product'
         assert 'S19' in guidance['brief']
@@ -1253,7 +1257,7 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
         assert edits == ['S19', 'S03']
         assert renders == [WorkflowState.MEDICALLY_APPROVED] * 3
         assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'awaiting_dev'
-        assert read_yaml(log_dir / repair_service.REPORT)['phase'] == 'awaiting_dev'
+        assert read_hold_yaml(log_dir / repair_service.REPORT)['phase'] == 'awaiting_dev'
         tickets = list((tmp_path / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
         assert len(tickets) == 1
         assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'awaiting_dev'

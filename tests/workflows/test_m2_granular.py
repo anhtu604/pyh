@@ -4,6 +4,7 @@ import pytest
 
 from healthvideo.company import COMPANY_PATH, load_company
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from tests.helpers import hold_fixture_exists, read_hold_yaml
 
 
 def test_writer_rework_chain_and_independence(tmp_path):
@@ -130,7 +131,7 @@ def test_catalog_preflight_and_zero_agent_calls(storyboard_job, defect):
         result, report = run()
         assert result[0] == 'blocked'
         assert calls == [] and report.blocked == [project.name]
-        assert not (project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml').exists()
+        assert not hold_fixture_exists(project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml')
 
 
 def _three_scenes(root):
@@ -176,7 +177,7 @@ def test_runner_resumes_only_unfinished_and_restores_locked(storyboard_job, monk
     result, report = run(invoke=invoke)
     assert result[0] == 'partial' and report.blocked == []
     assert not (root / 'storyboard/storyboard.yaml').exists()
-    assert not (project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml').exists()
+    assert not hold_fixture_exists(project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml')
     locked = {i: (root / f'storyboard/parts/S{i:02}.yaml').read_bytes() for i in (1, 2)}
     result, _ = run(invoke=invoke)
     assert result[0] == 'ok'
@@ -334,7 +335,7 @@ def test_no_progress_uses_existing_hold_and_does_not_reinvoke(storyboard_job):
     assert run()[0][0] == 'blocked'
     assert len(calls) == 1
     retry = project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml'
-    assert read_yaml(retry)['steps']['storyboard_design']['kind'] == 'validation'
+    assert read_hold_yaml(retry)['steps']['storyboard_design']['kind'] == 'validation'
     assert run()[0][0] == 'blocked'
     assert len(calls) == 1
 
@@ -346,4 +347,4 @@ def test_invalid_script_schema_blocks_before_prompt_or_agent(storyboard_job):
     assert result[0] == 'blocked' and calls == [] and report.blocked == [project.name]
     assert 'script/script.yaml' in result[-1]['error']
     retry = project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml'
-    assert not retry.exists()
+    assert not hold_fixture_exists(retry)

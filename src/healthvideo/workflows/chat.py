@@ -487,13 +487,10 @@ def _project_passed_gate(root: Path, target_slug: str | None) -> bool:
 
 def _retry_project_state(root: Path, target_slug: str) -> dict:
     from healthvideo.workflows.dashboard_operations import project_layout
-    from healthvideo.workflows.production_retry import clear_retry
+    from healthvideo.workflows.holds import clear_retry_holds
 
     layout = project_layout(root, target_slug)
-    log_dir = root / 'topics/logs' / target_slug
-    for fname in ('blocked.txt', 'waiting-model.txt', 'waiting-model-step.yaml', 'agent-retry.yaml'):
-        (log_dir / fname).unlink(missing_ok=True)
-    clear_retry(root, target_slug)
+    clear_retry_holds(root, target_slug)
     manifest = layout.manifest
     if manifest.state is WorkflowState.BLOCKED and manifest.side_state is not None:
         target_state = manifest.side_state.resume_state

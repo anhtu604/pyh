@@ -300,19 +300,35 @@ def recorded_result(revision: Path, stage: str, event_id: str | None) -> dict | 
                  if e['event_id'] == event_id), None)
 
 
+def _committed_results(ledger: dict, stage: str) -> list[dict]:
+    return [event['recorded_result'] for event in ledger['stages'].get(stage, [])
+            if 'recorded_result' in event]
+
+
+def _unprojected(rounds: list[dict], results: list[dict]) -> list[dict]:
+    known = {row.get('budget_event_id') for row in rounds}
+    return [item for item in results if item.get('budget_event_id') not in known]
+
+
+def unprojected_results(revision: Path, stage: str, rounds: list[dict]) -> list[dict]:
+    """Read results already committed to the budget but absent from the review log."""
+    if not enabled(revision):
+        return []
+    return _unprojected(rounds, _committed_results(_read(revision), stage))
+
+
 def _recover_results(revision: Path) -> None:
     """Replay committed result journals into missing canonical history, never re-score."""
+    ledger = _read(revision)
     for stage in ('script', 'product'):
-        results = [e['recorded_result'] for e in _read(revision)['stages'].get(stage, [])
-                   if 'recorded_result' in e]
+        results = _committed_results(ledger, stage)
         if not results:
             continue
         path = revision / f'reviews/{stage}-review-log.yaml'
         log = read_yaml(path) if path.is_file() else {'version': 1, 'rounds': [], 'submitted': 0}
-        known = {row.get('budget_event_id') for row in log.get('rounds', [])}
-        missing = [r for r in results if r.get('budget_event_id') not in known]
-        if missing:
-            log['rounds'] = [*log.get('rounds', []), *missing]
+        rounds = log.get('rounds', [])
+        if missing := _unprojected(rounds, results):
+            log['rounds'] = [*rounds, *missing]
             write_yaml_atomic(path, log)
 
 

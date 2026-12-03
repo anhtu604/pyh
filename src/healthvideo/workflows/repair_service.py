@@ -43,12 +43,16 @@ from healthvideo.workflows import (
     chat,
     doctor_questions,
     factory,
+    holds,
     incidents,
     playbook,
     product_review,
     review_budget,
     scoped_review,
     script_review,
+)
+from healthvideo.workflows import (
+    decision as project_decision,
 )
 from healthvideo.workflows.gate_review import GateKind, resume_gate
 from healthvideo.workflows.production_retry import (
@@ -505,9 +509,9 @@ def _recover_interrupted_diagnoses(root: Path) -> bool:
     if not logs_root.is_dir():
         return False
     recovered = False
-    for record_path in sorted(logs_root.glob(f'*/{REPORT}')):
+    for record_path in holds.repair_records(root):
         try:
-            record = read_yaml(record_path)
+            record = holds.read_repair(record_path)
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             continue
         if not isinstance(record, dict) or record.get('phase') != 'diagnosing':
@@ -527,7 +531,7 @@ def _recover_interrupted_diagnoses(root: Path) -> bool:
         record['attempts'] = max(0, attempt - 1)
         record['phase'] = 'interrupted'
         record['error'] = 'Tiến trình chẩn đoán lỗi bị gián đoạn trước khi hoàn tất; đã hoàn lượt.'
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         recovered = True
     return recovered
 
@@ -610,15 +614,15 @@ def recover_interrupted_repairs(root: Path) -> bool:
         slug = state.get('slug')
         if isinstance(slug, str) and slug:
             record_path = root / 'topics/logs' / slug / REPORT
-            if record_path.is_file():
+            if holds.read_repair(record_path):
                 try:
-                    record = read_yaml(record_path)
+                    record = holds.read_repair(record_path)
                 except (OSError, TypeError, ValueError, yaml.YAMLError):
                     record = None
                 if isinstance(record, dict) and record.get('phase') in {'diagnosing', 'repairing'}:
                     record['phase'] = 'repair_failed'
                     record['error'] = 'Tiến trình sửa lỗi bị gián đoạn giữa chừng; đã khôi phục mã nguồn.'
-                    write_yaml_atomic(record_path, record)
+                    holds.write_repair(record_path, record)
         backup_dir = state.get('backup_dir')
         if isinstance(backup_dir, str) and backup_dir:
             shutil.rmtree(backup_dir, ignore_errors=True)
@@ -742,9 +746,9 @@ def _release(root: Path, slug: str) -> None:
     durable_counts = {}
     preserved: dict = {}
     record: dict | None = None
-    if record_path.is_file():
+    if holds.read_repair(record_path):
         try:
-            loaded = read_yaml(record_path)
+            loaded = holds.read_repair(record_path)
             if isinstance(loaded, dict):
                 record = loaded
         except (OSError, TypeError, ValueError, yaml.YAMLError):
@@ -763,7 +767,7 @@ def _release(root: Path, slug: str) -> None:
     retry_project(root, slug, expected_revision=revision, allow_repair_release=True,
                   decision_authorized=True)
     # The dashboard clears the stopped repair report. Keep its revision-wide usage.
-    if not record_path.exists() and (_PRESENTATION_RETRY in durable_counts or preserved):
+    if not holds.read_repair(record_path) and (_PRESENTATION_RETRY in durable_counts or preserved):
         payload: dict = {
             'revision': revision,
             'attempts': (record or {}).get('attempts', 0),
@@ -771,7 +775,7 @@ def _release(root: Path, slug: str) -> None:
         if _PRESENTATION_RETRY in durable_counts:
             payload['playbook_auto_counts'] = durable_counts
         payload.update(preserved)
-        write_yaml_atomic(record_path, payload)
+        holds.write_repair(record_path, payload)
 
 
 def _append_expert_question(project_dir: Path, ask: str, attempt: int) -> None:
@@ -1120,7 +1124,7 @@ def _has_post_retry_activity(layout, logs: Path, retry_requested_at: str) -> boo
     except (TypeError, ValueError):
         return False
     metadata = incidents.blocked_metadata_path(logs / 'blocked.txt').name
-    ignored_log_files = {'blocked.txt', metadata, REPORT, 'production-retry.yaml', 'agent-retry.yaml', 'incidents.yaml'}
+    ignored_log_files = {'blocked.txt', metadata, REPORT, holds.FILE}
     candidates: list[Path] = []
     if logs.is_dir():
         candidates.extend(
@@ -1384,10 +1388,10 @@ def _apply_retry_repair_cycle(
     direction: str, blocked_detail: str | None,
 ) -> bool:
     logs = root / 'topics' / 'logs' / slug
-    blocked = logs / 'blocked.txt'
     detail = blocked_detail
     if detail is None:
-        detail = blocked.read_text(encoding='utf-8') if grant_id and blocked.is_file() else ''
+        block = holds.block(root, slug) if grant_id else None
+        detail = block['reason'] if block else ''
     question_id = grant_id.removeprefix('doctor:')
     stage = incidents.review_stage(_blocked_incident(root, slug, layout, detail), exhausted=True)
     budget_stop = stage is not None
@@ -1401,12 +1405,12 @@ def _apply_retry_repair_cycle(
             return False
         if budget_stop and any(
             grant.get('grant_id') == grant_id
-            for grant in review_budget.review_budget_status(layout.artifact_root, stage)['grants']
+            for grant in project_decision.review_status(layout.artifact_root, stage)['grants']
         ):
             return False
     if grant_id and not _doctor_release(root, slug, layout, question_id, detail, consume=not pending_review):
         return False
-    if budget_stop and (not pending_review or review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']):
+    if budget_stop and (not pending_review or project_decision.review_status(layout.artifact_root, stage)['exhausted']):
         _grant_doctor_review_round(layout, stage, grant_id)
     if pending_review:
         write_yaml_atomic(logs / 'leader-guidance.yaml', {
@@ -1415,9 +1419,9 @@ def _apply_retry_repair_cycle(
             'brief': direction,
         })
     repair_path = logs / REPORT
-    if repair_path.is_file():
+    if holds.read_repair(repair_path):
         try:
-            rep = read_yaml(repair_path)
+            rep = holds.read_repair(repair_path)
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             rep = None
         if isinstance(rep, dict):
@@ -1427,7 +1431,7 @@ def _apply_retry_repair_cycle(
             rep['transient_failures'] = 0
             for stale_key in ('phase', 'attention_reason', 'error', 'retry_after', 'transient_retry_pending'):
                 rep.pop(stale_key, None)
-            write_yaml_atomic(repair_path, rep)
+            holds.write_repair(repair_path, rep)
     if (
         _is_repair_production_side_state(layout)
         and (layout.artifact_root / product_review.LOG).is_file()
@@ -1461,11 +1465,10 @@ def apply_reopen_or_delegate(
     """Apply doctor or playbook delegation via change_request/guidance and release holds."""
     direction = str(direction or '')
     logs = root / 'topics/logs' / slug
-    blocked = logs / 'blocked.txt'
     detail = ''
     grant_stage = None
     if source == 'doctor-escalation' and question_id:
-        detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
+        detail = (holds.block(root, slug) or {}).get('reason', '')
         question_row = _historical_question(root, slug, question_id)
         answer_row = question_row.get('answer') if isinstance(question_row, dict) else None
         selected_opt_id = str((answer_row or {}).get('option_id') or '').strip()
@@ -1483,7 +1486,7 @@ def apply_reopen_or_delegate(
                     {},
                 )
                 record_path = logs / REPORT
-                rec = read_yaml(record_path) if record_path.is_file() else {}
+                rec = holds.read_repair(record_path)
                 if not isinstance(rec, dict):
                     rec = {}
                 missing_list = [str(x).strip() for x in (rec.get('needs_asset_missing') or ()) if str(x).strip()]
@@ -1581,9 +1584,9 @@ def apply_reopen_or_delegate(
                         for row in incidents.attempts_for(root, slug, prior.key())
                     ))):
                 return ' (Đã áp dụng chỉ đạo trình bày.)'
-            if recover_consumed and not blocked.is_file():
+            if recover_consumed and not holds.block(root, slug):
                 return ' (Dự án đã tiếp tục.)'
-            detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
+            detail = (holds.block(root, slug) or {}).get('reason', '')
             if not recover_consumed and not _doctor_release(
                 root, slug, layout, question_id, detail, consume=False, delegation=True,
             ):
@@ -1706,7 +1709,7 @@ def _try_apply_playbook(
         return None
     stage = incidents.review_stage(failure)
     if incidents.review_stage(failure, exhausted=True):
-        status = review_budget.review_budget_status(layout.artifact_root, stage)
+        status = project_decision.review_status(layout.artifact_root, stage)
         if status['exhausted'] and any(
             grant.get('source') == 'doctor' and grant.get('at_used') == status['used'] - 1
             for grant in status.get('grants', ())
@@ -1716,9 +1719,9 @@ def _try_apply_playbook(
 
     record_path = root / 'topics/logs' / slug / REPORT
     persisted: dict = {}
-    if record_path.is_file():
+    if holds.read_repair(record_path):
         try:
-            loaded = read_yaml(record_path)
+            loaded = holds.read_repair(record_path)
             if isinstance(loaded, dict):
                 persisted = loaded
         except (OSError, TypeError, ValueError, yaml.YAMLError):
@@ -1768,7 +1771,7 @@ def _try_apply_playbook(
     counts[count_key] = new_count
     persisted['playbook_auto_counts'] = counts
     persisted['last_playbook_rule'] = rule.id
-    write_yaml_atomic(record_path, persisted)
+    holds.write_repair(record_path, persisted)
 
     if stage and (review_budget.enabled(layout.artifact_root) or incidents.review_stage(failure, exhausted=True)):
         review_budget.grant_extra_round(
@@ -1802,7 +1805,7 @@ def _try_apply_playbook(
 
     incidents.record_attempt(root, slug, failure, 'dispatched')
     now_iso = datetime.now(UTC).isoformat()
-    latest_record = read_yaml(record_path) if record_path.is_file() else persisted
+    latest_record = holds.read_repair(record_path) or persisted
     if not isinstance(latest_record, dict):
         latest_record = persisted
     latest_record['playbook_auto_counts'] = counts
@@ -1811,7 +1814,7 @@ def _try_apply_playbook(
     latest_record['retry_requested_at'] = now_iso
     for stale_key in ('attention_reason', 'error', 'retry_after', 'transient_retry_pending'):
         latest_record.pop(stale_key, None)
-    write_yaml_atomic(record_path, latest_record)
+    holds.write_repair(record_path, latest_record)
     if isinstance(record, dict):
         record.clear()
         record.update(latest_record)
@@ -1839,18 +1842,18 @@ def _try_apply_playbook(
 def waiting_idle_for_topic(root: Path, slug: str, state: WorkflowState | str) -> bool:
     """Keep the active incident on hold until the repair worker can release it."""
     logs = root / 'topics/logs' / slug
-    blocked = logs / 'blocked.txt'
     record_path = logs / REPORT
-    if not blocked.is_file():
+    block = holds.block(root, slug)
+    if not block:
         return False
     layout = None
     try:
-        detail = blocked.read_text(encoding='utf-8', errors='replace')
+        detail = block['reason']
         if (root / 'projects' / slug / 'project.yaml').is_file():
             layout = resolve_project_layout(root / 'projects' / slug)
             if _pending_doctor_answer(root, slug, layout, detail=detail, include_live=True) is not None:
                 return True
-        record = read_yaml(record_path) if record_path.is_file() else {}
+        record = holds.read_repair(record_path)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return False
     if not isinstance(record, dict):
@@ -1948,7 +1951,7 @@ def _hold_for_dev(root: Path, slug: str, failure: incidents.Incident, record: di
     logs = root / 'topics/logs' / slug
     record.update(phase='awaiting_dev', dev_ticket=ticket.relative_to(root).as_posix(),
                   incident_key=failure.key())
-    write_yaml_atomic(logs / REPORT, record)
+    holds.write_repair(logs / REPORT, record)
     summary = ' '.join(cause.split())[:160]
     incidents.write_blocked(logs / 'blocked.txt', f'Chờ dev lead sửa code: {summary}\n', failure)
     doctor_questions.supersede_kind(root, slug, 'escalation',
@@ -1993,7 +1996,7 @@ def _editorial_evidence(layout, failure: incidents.Incident, detail: str) -> dic
     render_hash = sha256_file(render_manifest) if render_manifest.is_file() else ''
     budget, issues = {}, {}
     if stage:
-        status = review_budget.review_budget_status(rev, stage)
+        status = project_decision.review_status(rev, stage)
         budget = {key: status[key] for key in ('used', 'limit', 'exhausted')}
         latest = next((event['evidence'] for event in reversed(status['events'])
                        if 'issues' in event.get('evidence', {})), {})
@@ -2085,7 +2088,7 @@ def _diagnose_editorial_stop(
         return
     record['diagnosis'] = plan.model_dump(mode='json')
     record['editorial_diagnosed_incident'] = evidence
-    write_yaml_atomic(record_path, record)
+    holds.write_repair(record_path, record)
 
 
 def _product_stop_key(failure: incidents.Incident) -> str:
@@ -2277,7 +2280,7 @@ def _resume_completed_product_direction(root: Path, slug: str, layout, failure: 
     if not _product_stop_key(failure):
         return False
     rev = layout.artifact_root
-    status = review_budget.review_budget_status(rev, 'product')
+    status = project_decision.review_status(rev, 'product')
     if status['used'] >= status['limit']:
         return False
     latest = next((event for event in reversed(status['events'])
@@ -2321,7 +2324,7 @@ def _open_review_issues(artifact_root: Path | None, stage: str, issue_codes: tup
     issues: dict[str, str] = {}
     if artifact_root is not None:
         try:
-            status = review_budget.review_budget_status(artifact_root, stage)
+            status = project_decision.review_status(artifact_root, stage)
             latest = next(
                 (event['evidence'] for event in reversed(status['events'])
                  if 'issues' in event.get('evidence', {})),
@@ -2435,7 +2438,7 @@ def escalate_review_budget_exhausted(
     logs.mkdir(parents=True, exist_ok=True)
     record_path = logs / REPORT
     try:
-        loaded = read_yaml(record_path) if record_path.is_file() else {}
+        loaded = holds.read_repair(record_path)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         loaded = {}
     record = (
@@ -2496,7 +2499,7 @@ def escalate_review_budget_exhausted(
     ):
         record.pop('editorial_diagnosed_incident', None)
         record.pop('diagnosis', None)
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
 
     _diagnose_editorial_stop(
         root, slug, layout, logs=logs, detail=clean_detail, failure=editorial_failure, evidence=evidence,
@@ -2517,7 +2520,7 @@ def escalate_review_budget_exhausted(
     if not (outcome or {}).get('awaiting_dev') and not (outcome or {}).get('recovered'):
         record.update(phase='needs_attention', attention_reason=reason)
         record.pop('dev_ticket', None)
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
     return outcome
 
 
@@ -2720,7 +2723,7 @@ def obsolete_review_budget_ticket(ticket: dict, project: Path) -> bool:
         layout = resolve_project_layout(project)
         if str(ticket.get('revision') or '') != str(layout.manifest.active_revision):
             return False
-        return not review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']
+        return not project_decision.review_status(layout.artifact_root, stage)['exhausted']
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return False
 
@@ -2757,18 +2760,18 @@ def sweep_review_budget_tickets(
         if not escalate or not t_slug:
             continue
         project = root / 'projects' / t_slug
-        blocked = root / 'topics/logs' / t_slug / 'blocked.txt'
-        if not (project / 'project.yaml').is_file() or not blocked.is_file():
+        block = holds.block(root, t_slug)
+        if not (project / 'project.yaml').is_file() or not block:
             continue
         try:
-            detail = blocked.read_text(encoding='utf-8', errors='replace')
+            detail = block['reason']
             layout = resolve_project_layout(project)
             blocked_stage = incidents.review_stage(_blocked_incident(root, t_slug, layout, detail), exhausted=True)
             if blocked_stage != ticket_stage:
                 continue
             if not review_budget.enabled(layout.artifact_root):
                 continue
-            if not review_budget.review_budget_status(layout.artifact_root, blocked_stage)['exhausted']:
+            if not project_decision.review_status(layout.artifact_root, blocked_stage)['exhausted']:
                 continue
             existing = doctor_questions.open_question(root, t_slug)
             if existing is None or existing.get('kind') != 'escalation':
@@ -2824,6 +2827,27 @@ def _should_auto_release_ticket(ticket: dict, version: dict[str, str | None]) ->
     if opened_dt is not None and commit_dt is not None and opened_dt < commit_dt:
         return running_hash
     return None
+
+
+def _ticket_code_changed(root: Path, ticket: dict, commit: str) -> bool:
+    from healthvideo.workflows.production_retry import station_code_paths
+
+    old = ticket.get("code_version")
+    if not old or not (root / ".git").exists():
+        return False
+    files = [path for path in ticket.get("files", ())
+             if path.startswith(("src/", "video/", "tools/", "profiles/"))]
+    files = files or list(station_code_paths(ticket["station"], include_agent_inputs=True))
+    if not files:
+        return False
+    try:
+        result = subprocess.run(
+            ["git", "diff", "--quiet", old, commit, "--", *files],
+            cwd=root, capture_output=True, check=False, timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 1
 
 
 def _agent_validation_feedback(
@@ -2913,14 +2937,14 @@ def _handle_validation_rejection(
         })
         counts[val_key] = 1
         record['validation_feedback_counts'] = counts
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         _release(root, slug)
         record.update(
             phase='retry_requested',
             retry_requested_at=now_iso,
             validation_feedback_counts=counts,
         )
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         return 'retry_requested'
 
     owner_role = str(
@@ -2981,7 +3005,7 @@ def _handle_validation_rejection(
             incident=doctor_failure,
         )
     record.update(phase='needs_attention', attention_reason=feedback)
-    write_yaml_atomic(record_path, record)
+    holds.write_repair(record_path, record)
     return 'needs_attention'
 
 
@@ -3131,7 +3155,7 @@ def _handle_needs_asset(
         record['needs_asset_missing'] = missing
         record['needs_asset_scenes'] = scenes
         record['needs_asset_files'] = list(diag_files)
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         _release(root, slug)
         record.update(
             phase='retry_requested',
@@ -3148,7 +3172,7 @@ def _handle_needs_asset(
             needs_asset_scenes=scenes,
             needs_asset_files=list(diag_files),
         )
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         return 'retry_requested'
 
     existing = doctor_questions.open_question(root, slug)
@@ -3220,7 +3244,7 @@ def _handle_needs_asset(
         needs_asset_scenes=scenes,
         needs_asset_files=list(diag_files),
     )
-    write_yaml_atomic(record_path, record)
+    holds.write_repair(record_path, record)
     return 'needs_attention'
 
 
@@ -3252,7 +3276,7 @@ def _special_escalation_key(
     if not validation and asset is None:
         return None
     path = logs / REPORT
-    record = read_yaml(path) if path.is_file() else {}
+    record = holds.read_repair(path)
     if not isinstance(record, dict):
         record = {}
     if validation:
@@ -3398,7 +3422,7 @@ def _pending_doctor_answer(
                 and opt_id not in {'pause_project', 'open_asset_ticket'}
                 and (opt_id or str(answer.get('text') or '').strip())):
             # An applied fix can change open issues without spending a review round.
-            status = review_budget.review_budget_status(layout.artifact_root, exhausted_stage)
+            status = project_decision.review_status(layout.artifact_root, exhausted_stage)
             if (status['exhausted']
                     and _question_budget_usage(row, exhausted_stage) == (status['used'], status['limit'])
                     and not any(g.get('grant_id') == f'doctor:{question_id}' for g in status['grants'])):
@@ -3470,7 +3494,7 @@ def _pending_doctor_answer(
             )
             if grant_stage and review_budget.enabled(layout.artifact_root) and any(
                 g.get('grant_id') == f'doctor:{question_id}'
-                for g in review_budget.review_budget_status(layout.artifact_root, grant_stage).get('grants', ())
+                for g in project_decision.review_status(layout.artifact_root, grant_stage).get('grants', ())
             ):
                 return None
             direction = (
@@ -3567,6 +3591,61 @@ def _recover_doctor_answer(
     return 'retry_requested'
 
 
+def asset_answer_for_hold(root: Path, slug: str, layout, failure: incidents.Incident) -> dict | None:
+    """Match a persisted, scoped doctor handoff to the asset incident that blocked it."""
+    path = holds.path_for(root, slug)
+    guide = project_decision.read_or_empty(path.with_name("leader-guidance.yaml"))
+    if (guide.get("revision") != failure.revision or guide.get("source") != "doctor-escalation"
+            or guide.get("role") != "storyboard_director"):
+        return None
+    question_id = guide.get("question_id")
+    if not question_id or question_id in (holds.read(path, "asset_dispatches") or {}):
+        return None
+    answer = _historical_question(root, slug, question_id)
+    asset = _detect_needs_asset(layout, failure)
+    if (not asset or answer.get("status") != "answered" or answer.get("revision") != failure.revision
+            or (answer.get("answer") or {}).get("option_id") != "fixer_replace_existing_asset"
+            or not str(answer.get("fingerprint", "")).startswith(f"escalation:needs_asset:{asset['key']}:")):
+        return None
+    return {"id": question_id, "step": guide["step"], "answer": answer["answer"]}
+
+
+def repair_asset_hold(root: Path, slug: str, failure: incidents.Incident) -> bool:
+    """Route an asset hold at a step boundary without invoking any model."""
+    with incidents.claim_incident(root, slug, failure.key()) as claimed:
+        if not claimed:
+            return False
+        current = project_decision.next_action(root, slug)
+        if current.step != "repair" or current.incident != failure:
+            return False
+        logs = holds.path_for(root, slug).parent
+        layout = resolve_project_layout(root / "projects" / slug)
+        detected = _detect_needs_asset(layout, failure)
+        if detected is None:
+            return False
+        path = logs / REPORT
+        record = holds.read_repair(path)
+        if record.get("revision") != failure.revision:
+            record = {"revision": failure.revision, "attempts": 0}
+        answer = asset_answer_for_hold(root, slug, layout, failure)
+        if answer is not None:
+            with holds.edit(holds.path_for(root, slug)) as ledger:
+                ledger.setdefault("asset_dispatches", {})[answer["id"]] = {
+                    "incident_key": failure.key(), "station": answer["step"],
+                    "fingerprint": failure.input_hash, "owner": "fixer",
+                    "reason": "doctor_decision", "answer": answer["answer"],
+                    "used_at": incidents._now().isoformat(),
+                }
+                if ledger.get("agents"):
+                    ledger["agents"]["steps"].pop(answer["step"], None)
+                ledger.pop("block", None)
+                record.update(phase="retry_requested", retry_requested_at=incidents._now().isoformat())
+                ledger["repair"] = record
+            return True
+        _handle_needs_asset(root, slug, layout, logs, failure, failure.message, record, path, detected)
+        return True
+
+
 def repair_once(
     root: Path,
     slug: str,
@@ -3575,12 +3654,31 @@ def repair_once(
     run=subprocess.run,
     respect_cooldown: bool = False,
 ) -> str:
-    logs = root / 'topics/logs' / slug
-    blocked = logs / 'blocked.txt'
-    if blocked.is_file():
+    current = project_decision.next_action(root, slug)
+    if current.kind == "paused":
+        return "paused"
+    if current.kind == "done":
+        return "idle"
+    if respect_cooldown and current.kind == "wait_model":
+        return "cooldown"
+    block = holds.block(root, slug)
+    if current.step == "open_ticket" and not block:
+        try:
+            record = holds.read_repair(holds.path_for(root, slug))
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            return "repair_failed"
+        if record.get("phase") != "retry_requested":
+            project_decision.prepare_action(root, slug)
+            return "awaiting_dev"
+    if current.step == "repair" and current.incident is not None and not block:
+        # A worker can stop after recording the failed attempt and before
+        # projecting the block. Rebuild the repair input from the durable hold.
+        incidents.write_blocked(holds.path_for(root, slug), current.reason, current.incident)
+        block = holds.block(root, slug)
+    if block:
         try:
             layout = resolve_project_layout(root / 'projects' / slug)
-            failure = _blocked_incident(root, slug, layout, blocked.read_text(encoding='utf-8', errors='replace'))
+            failure = _blocked_incident(root, slug, layout, block['reason'])
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             return 'repair_failed'
         with incidents.claim_incident(root, slug, failure.key()) as claimed:
@@ -3599,13 +3697,11 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         return 'busy'
     recover_interrupted_repairs(root)
     logs = root / 'topics/logs' / slug
-    if (logs / 'paused.yaml').is_file():
-        return 'paused'
     record_path = logs / REPORT
     project = root / 'projects' / slug
     try:
         layout = resolve_project_layout(project)
-        record = read_yaml(record_path) if record_path.exists() else {}
+        record = holds.read_repair(record_path)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return 'repair_failed'
     if record.get('revision') != layout.manifest.active_revision:
@@ -3617,13 +3713,14 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     if _active(root, slug):
         return 'busy'
     sweep_review_budget_tickets(root, slug=slug, escalate=False)
-    blocked = logs / 'blocked.txt'
+    block = holds.block(root, slug)
     if (layout.manifest.state in {WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW}
-            and blocked.is_file()
-            and blocked.stat().st_mtime < (project / 'project.yaml').stat().st_mtime):
+            and block
+            and block['mtime_ns'] < (project / 'project.yaml').stat().st_mtime_ns):
         # A block written before the project was (re)submitted to the gate is already resolved.
-        blocked.unlink(missing_ok=True)
-    if not blocked.is_file():
+        holds.clear_block(root, slug)
+        block = None
+    if not block:
         doctor_questions.supersede_kind(
             root, slug, 'escalation', reason='Lỗi chặn đã được giải quyết.',
         )
@@ -3634,14 +3731,14 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 record['validated_at'] = datetime.now(UTC).isoformat()
                 record['validated_evidence'] = evidence
                 record.pop('validation_error', None)
-                write_yaml_atomic(record_path, record)
+                holds.write_repair(record_path, record)
                 return 'validated'
             if err:
                 record['validation_error'] = err
-                write_yaml_atomic(record_path, record)
+                holds.write_repair(record_path, record)
             return 'waiting_retry'
         return 'idle'
-    detail = blocked.read_text(encoding='utf-8', errors='replace')
+    detail = block['reason']
     failure = _blocked_incident(root, slug, layout, detail)
     waiting_dev = _waiting_for_dev(failure, detail, record)
     if waiting_dev and incidents.review_stage(failure, exhausted=True):
@@ -3694,8 +3791,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             detail = str(ticket['cause'])
             failure = _blocked_incident(root, slug, layout, detail)
         ticket = None
-        if record.pop('dev_ticket', None) is not None and record_path.is_file():
-            write_yaml_atomic(record_path, record)
+        if record.pop('dev_ticket', None) is not None and holds.read_repair(record_path):
+            holds.write_repair(record_path, record)
     elif ticket is not None and _is_obsolete_review_budget_ticket(root, ticket, project):
         ticket = None
         record.pop('dev_ticket', None)
@@ -3716,7 +3813,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             return 'awaiting_dev'
         if ticket['status'] == 'open':
             auto_commit = _should_auto_release_ticket(ticket, app_update.startup_version())
-            if auto_commit:
+            if auto_commit and _ticket_code_changed(root, ticket, auto_commit):
                 prev_ver = ticket.get('code_version')
                 try:
                     incidents.close_ticket(root, ticket['id'], commit=auto_commit)
@@ -3767,7 +3864,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                     })
             if resumes_production:
                 # Keep the fingerprint until the runner reserves the ticket release and runs produce.
-                blocked.unlink(missing_ok=True)
+                holds.clear_block(root, slug)
             else:
                 if incidents.decide(root, slug, ticket_failure).action != 'run':
                     return 'awaiting_dev'
@@ -3775,12 +3872,12 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         else:
             if not resumes_production:
                 incidents.decide(root, slug, ticket_failure)
-            record = read_yaml(record_path) if record_path.is_file() else {
+            record = holds.read_repair(record_path) or {
                 'revision': layout.manifest.active_revision, 'attempts': record.get('attempts', 0),
             }
         record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
         record.pop('dev_ticket', None)
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         return 'retry_requested'
     if _product_stop_key(failure) and _resume_completed_product_direction(root, slug, layout, failure):
         return 'retry_requested'
@@ -3791,7 +3888,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     from healthvideo.workflows.runner import guidance_step_allowed
 
     if stage and review_budget.enabled(layout.artifact_root):
-        budget_status = review_budget.review_budget_status(layout.artifact_root, stage)
+        budget_status = project_decision.review_status(layout.artifact_root, stage)
         if (not budget_status['exhausted']
                 and guidance_step_allowed(layout.manifest.state, _REVIEW_STATIONS[stage])):
             question = doctor_questions.open_question(root, slug)
@@ -3866,7 +3963,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         ):
             record.pop('editorial_diagnosed_incident', None)
             record.pop('diagnosis', None)
-            write_yaml_atomic(record_path, record)
+            holds.write_repair(record_path, record)
         if (record.get('diagnosis') or {}).get('action') != 'hold':
             applied = _try_apply_playbook(
                 root, slug, layout, reason=reason, detail=detail, record=record,
@@ -3875,7 +3972,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 return 'retry_requested'
         stage = incidents.review_stage(failure)
         if (stage and review_budget.enabled(layout.artifact_root)
-                and not review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']
+                and not project_decision.review_status(layout.artifact_root, stage)['exhausted']
                 and any(row.get('outcome') == 'dispatched'
                         for row in incidents.attempts_for(root, slug, failure.key()))):
             return 'waiting_input'
@@ -3898,7 +3995,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         if not (outcome or {}).get('awaiting_dev'):
             record.update(phase='needs_attention', attention_reason=reason)
             record.pop('dev_ticket', None)
-            write_yaml_atomic(record_path, record)
+            holds.write_repair(record_path, record)
         return 'awaiting_dev' if (outcome or {}).get('awaiting_dev') else 'needs_attention'
     incident = {'state': layout.manifest.state.value, 'reason': reason}
     previous_key = record.get('incident_key')
@@ -3914,7 +4011,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                   'incident': incident, 'incident_key': failure.key(), 'attempts_before_incident': attempts}
         if auto_counts:
             record['playbook_auto_counts'] = auto_counts
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
     else:
         record.update(incident=incident, incident_key=failure.key())
     resumed_plan: Diagnosis | None = None
@@ -3936,11 +4033,11 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             return 'awaiting_dev'
         if decision.action == 'run':
             if ticket_retry:
-                blocked.unlink(missing_ok=True)
+                holds.clear_block(root, slug)
             else:
                 _release(root, slug)
             record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
-            write_yaml_atomic(record_path, record)
+            holds.write_repair(record_path, record)
             return 'retry_requested'
     if failure.code.startswith('unclassified.'):
         _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
@@ -3955,7 +4052,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         record['phase'] = 'needs_attention'
         record['attention_reason'] = _PRESENTATION_LIMIT_REASON
         record['diagnosis'] = presentation_plan.model_dump(mode='json')
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
         if (outcome or {}).get('recovered'):
             return 'retry_requested'
@@ -3997,7 +4094,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         elif decision.action == 'ticket':
             _hold_for_dev(root, slug, failure, record, cause=failure.message or reason)
             return 'awaiting_dev'
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         return record['phase']
     if respect_cooldown and record.get('phase') == 'repair_failed' and _in_cooldown(record, now):
         return 'cooldown'
@@ -4008,7 +4105,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             'Đã hết lượt tự sửa cho lỗi này. Cần người vận hành xem chẩn đoán '
             'và quyết định hướng sửa trước khi cho thử lại.'
         )
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
         if isinstance(outcome, dict) and (outcome.get('playbook_applied') or outcome.get('recovered')):
             return 'retry_requested'
@@ -4020,7 +4117,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             position = ' / '.join(filter(None, (target.file, target.scene, target.shot, target.clip, target.field)))
             presentation_plan = Diagnosis(
                 action='delegate', delegate_role=routing.owner_role, cause=failure.message or failure.code,
-                evidence=list(failure.evidence) or ['production-retry.yaml'],
+                evidence=list(failure.evidence) or [holds.FILE],
                 brief=f'Sửa đích {position}. {failure.message or failure.code}',
             )
         elif routing.action == 'ask_doctor':
@@ -4048,7 +4145,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         state_before=layout.manifest.state.value,
     )
     record.pop('retry_after', None)
-    write_yaml_atomic(record_path, record)
+    holds.write_repair(record_path, record)
     work = root / 'topics/logs/repair' / slug / str(record['attempts'])
     work.mkdir(parents=True, exist_ok=True)
     error = _sanitize_reason(RuntimeError(detail))
@@ -4221,7 +4318,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         record['retry_after'] = retry_at.isoformat()
         record['error'] = _sanitize_reason(error)
     finally:
-        write_yaml_atomic(record_path, record)
+        holds.write_repair(record_path, record)
         if record.get('phase') == 'needs_attention':
             outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
             if isinstance(outcome, dict) and (outcome.get('playbook_applied') or outcome.get('recovered')):

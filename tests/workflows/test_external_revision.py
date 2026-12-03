@@ -4,6 +4,7 @@ import pytest
 
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows.external_revision import import_revision, validate_import
+from tests.helpers import read_hold_yaml
 
 
 def bundle(tmp_path):
@@ -185,7 +186,10 @@ def test_external_holds_only_clear_explicit_obsolete_revision(tmp_path, tag):
     for name in ('blocked.txt', 'agent-retry.yaml', 'doctor-question.yaml'):
         write_yaml_atomic(logs / name, data)
     clear_obsolete_holds(tmp_path, target)
-    for name in ('blocked.txt', 'agent-retry.yaml', 'doctor-question.yaml'):
+    from healthvideo.workflows import holds
+
+    assert (holds.read(holds.path_for(tmp_path, target.name), 'agents') is not None) is (tag != '001')
+    for name in ('blocked.txt', 'doctor-question.yaml'):
         assert (logs / name).exists() is (tag != '001')
 
 
@@ -215,7 +219,7 @@ def test_external_retry_keeps_current_and_untagged_steps(tmp_path):
         'old': {'revision': '001'}, 'current': {'revision': '002'}, 'unknown': {},
     }})
     clear_obsolete_holds(tmp_path, target)
-    assert set(read_yaml(path)['steps']) == {'current', 'unknown'}
+    assert set(read_hold_yaml(path)['steps']) == {'current', 'unknown'}
 
 
 @pytest.mark.parametrize('relative', ['posts/posts.yaml', 'posts/thumbnail.png'])

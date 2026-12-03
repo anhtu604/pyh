@@ -1378,7 +1378,6 @@ def test_remotion_bundle_outside_staging_dir_and_cleaned_on_error(tmp_path, monk
 
 
 def test_real_props_validated_before_remotion(tmp_path: Path, monkeypatch) -> None:
-    from healthvideo.storage.files import write_text_atomic
     from healthvideo.workflows import draft as draft_workflow
     from healthvideo.workflows import (
         factory,
@@ -1387,6 +1386,7 @@ def test_real_props_validated_before_remotion(tmp_path: Path, monkeypatch) -> No
         repair_service,
     )
     from healthvideo.workflows.incidents import IncidentError
+    from tests.helpers import write_block_fixture
 
     if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
         pytest.skip("video/node_modules missing")
@@ -1429,7 +1429,7 @@ def test_real_props_validated_before_remotion(tmp_path: Path, monkeypatch) -> No
         production_retry.record_failure(tmp_path, project, WorkflowState.MEDICALLY_APPROVED, exc_info.value)
     assert not incidents.open_tickets(tmp_path)
     logs = tmp_path / "topics/logs" / project.name
-    write_text_atomic(logs / "blocked.txt", str(exc_info.value))
+    write_block_fixture(logs / "blocked.txt", str(exc_info.value))
     monkeypatch.setattr(repair_service, "_active", lambda *_: False)
     monkeypatch.setattr(factory, "wake_background", lambda *_: None)
     assert repair_service.repair_once(

@@ -8,7 +8,13 @@ from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows import dashboard
 from healthvideo.workflows import dashboard_operations as ops
 from healthvideo.workflows.gate_review import approve_gate
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import (
+    create_v2_project_fixture,
+    hold_fixture_exists,
+    read_hold_yaml,
+    write_block_fixture,
+    write_hold_yaml,
+)
 
 
 def test_topic_valid_duplicate_and_invalid(tmp_path):
@@ -107,7 +113,7 @@ def test_retry_releases_blocked_research_while_factory_is_running(tmp_path, monk
         tmp_path, project, 'research', fingerprint, 'agent_error', RuntimeError('agy failed'),
     )
     blocked = logs / 'blocked.txt'
-    blocked.write_text('bước research: agy failed', encoding='utf-8')
+    write_block_fixture(blocked, 'bước research: agy failed', encoding='utf-8')
     before = (project / 'project.yaml').read_bytes()
     monkeypatch.setattr(ops.factory, 'running_pid', lambda _: 99)
 
@@ -219,7 +225,7 @@ def test_delete_and_restore_project_archives_cleanly_and_starts_paused(project, 
     slug = project.name
     logs = root / 'topics/logs' / slug
     logs.mkdir(parents=True, exist_ok=True)
-    (logs / 'blocked.txt').write_text('lỗi thử\n', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'lỗi thử\n', encoding='utf-8')
     write_yaml_atomic(root / 'topics/queue.yaml', {
         'version': 1,
         'entries': [{
@@ -309,7 +315,7 @@ def test_blocked_project_reopens_while_factory_runs_but_not_mid_agent(project, m
             'reviewer': 'Fixture doctor', 'reason': 'Giảm cảnh biểu đồ', 'changed': ['storyboard/storyboard.yaml']}
     logs = root / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('visual budget failed', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'visual budget failed', encoding='utf-8')
     (logs / ops.RUNNING_MARKER).write_text('agy', encoding='utf-8')
     with pytest.raises(ValueError, match='dừng'):
         ops.reopen_project(root, project.name, **args)
@@ -392,11 +398,11 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
                                        incidents.Target(file='storyboard/storyboard.yaml'),
                                        'visual budget failed: chart_crop'),
         )
-        assert retry_file.is_file()
+        assert hold_fixture_exists(retry_file)
         status, err = call('POST', f'/api/project/{project_dir.name}/retry', {'expected_revision': '001'})
         assert status == 400
         assert 'chart_crop' in err['error']
-        assert retry_file.is_file()
+        assert hold_fixture_exists(retry_file)
 
         # 2. Repair storyboard (and re-approve medical gate so approval matches) -> fingerprint changes -> retry succeeds & deletes record
         board_path = project_dir / 'revisions/001/storyboard/storyboard.yaml'
@@ -411,7 +417,7 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
 
         status, ok = call('POST', f'/api/project/{project_dir.name}/retry', {'expected_revision': '001'})
         assert status == 200, ok
-        assert not retry_file.exists()
+        assert not hold_fixture_exists(retry_file)
         assert ok['message']['retry_status']['allowed'] is True
         assert ok['message']['retry_status']['kind'] is None
 
@@ -425,7 +431,7 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
                 '', 'transient', 'temporary provider timeout',
             )),
         )
-        assert retry_file.is_file()
+        assert hold_fixture_exists(retry_file)
         clock['now'] += timedelta(seconds=30)
         status, info = call('GET', f'/api/project/{project_dir.name}/operations')
         assert status == 200
@@ -441,18 +447,18 @@ def test_real_production_retry_integration_with_app_routes(project, monkeypatch)
         # 4. The doctor's retry releases the hold and keeps the repair history.
         logs = retry_file.parent
         (logs / 'agent-retry.yaml').write_text('steps: {}', encoding='utf-8')
-        (logs / 'blocked.txt').write_text('visual_review lỗi', encoding='utf-8')
-        write_yaml_atomic(logs / 'leader-repair.yaml', {'phase': 'needs_attention', 'revision': '001'})
+        write_block_fixture(logs / 'blocked.txt', 'visual_review lỗi', encoding='utf-8')
+        write_hold_yaml(logs / 'leader-repair.yaml', {'phase': 'needs_attention', 'revision': '001'})
         status, forced = call(
             'POST',
             f'/api/project/{project_dir.name}/retry',
             {'expected_revision': '001', 'force': True},
         )
         assert status == 200, forced
-        assert not (logs / 'production-retry.yaml').exists()
-        assert not (logs / 'agent-retry.yaml').exists()
+        assert not hold_fixture_exists(logs / 'production-retry.yaml')
+        assert not hold_fixture_exists(logs / 'agent-retry.yaml')
         assert not (logs / 'blocked.txt').exists()
-        assert read_yaml(logs / 'leader-repair.yaml') == {'revision': '001'}
+        assert read_hold_yaml(logs / 'leader-repair.yaml') == {'revision': '001'}
         assert (root / 'cache/xuong-wakeup.stamp').is_file()
     finally:
         srv.shutdown()

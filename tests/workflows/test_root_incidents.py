@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.render import remotion
 from healthvideo.workflows import incidents, production_retry, repair_service
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import clear_block_fixture, create_v2_project_fixture
 
 
 def test_unclassified_exception_uses_origin_and_opens_dev_ticket(tmp_path):
@@ -42,7 +42,7 @@ def test_block_metadata_is_not_evidence_of_a_completed_retry(tmp_path):
     failure = incidents.Incident("001", "produce", "needs_asset.credit_card",
                                  incidents.Target(scene="S01"), "", "content_quality")
     incidents.write_blocked(note, "still blocked\n", failure)
-    note.unlink()
+    clear_block_fixture(note)
     layout = SimpleNamespace(project_dir=tmp_path / "project", artifact_root=tmp_path / "revision")
     before = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
     assert not repair_service._has_post_retry_activity(layout, logs, before)

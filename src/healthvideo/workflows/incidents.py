@@ -19,7 +19,6 @@ from healthvideo.storage.files import (
     AgentEncodingError,
     canonical_json_hash,
     read_yaml,
-    write_text_atomic,
     write_yaml_atomic,
 )
 from healthvideo.telemetry import ACTIVITY_FILE
@@ -331,20 +330,20 @@ def blocked_metadata_path(path: Path) -> Path:
 
 
 def write_blocked(path: Path, detail: str, failure: Incident) -> None:
-    write_yaml_atomic(blocked_metadata_path(path), {
-        "text_hash": canonical_json_hash(detail), "incident": asdict(failure),
+    from healthvideo.workflows import holds
+
+    holds.write_block(path.with_name(holds.FILE), {
+        "reason": detail, "mtime_ns": time.time_ns(), "incident": asdict(failure),
     })
-    write_text_atomic(path, detail)
 
 
 def read_blocked_incident(path: Path, revision: str) -> Incident | None:
-    metadata = blocked_metadata_path(path)
-    if not metadata.is_file() or not path.is_file():
+    from healthvideo.workflows import holds
+
+    block = holds.read(path.with_name(holds.FILE), "block") or {}
+    if "incident" not in block:
         return None
-    payload = read_yaml(metadata)
-    if payload["text_hash"] != canonical_json_hash(path.read_bytes().decode("utf-8")):
-        return None
-    failure = incident_from_data(payload["incident"])
+    failure = incident_from_data(block["incident"])
     return failure if failure.revision == revision else None
 
 
@@ -391,22 +390,27 @@ def _lock(path: Path, *, wait: bool = True) -> Iterator[bool]:
 
 @contextmanager
 def _journal(root: Path, slug: str) -> Iterator[dict[str, dict]]:
-    path = _logs(root, slug) / "incidents.yaml"
-    with _lock(path.parent / ".incidents-lock"):
-        data = _read_journal(path)
+    from healthvideo.workflows import holds
+
+    path = holds.path_for(root, slug)
+    with holds.edit(path) as ledger:
+        data = _validate_journal(ledger.get("journal"), path)
         entries = {item["key"]: item for item in data["incidents"]}
         yield entries
-        updated = list(entries.values())
-        # Nested records are mutated in place, so compare against the persisted bytes.
-        if updated and _read_journal(path)["incidents"] != updated:
-            write_yaml_atomic(path, {**data, "incidents": updated})
+        if entries:
+            ledger["journal"] = {**data, "incidents": list(entries.values())}
 
 
 def _read_journal(path: Path) -> dict:
-    if not path.is_file():
+    from healthvideo.workflows import holds
+
+    return _validate_journal(holds.read(path.with_name(holds.FILE), "journal"), path)
+
+
+def _validate_journal(data: dict | None, path: Path) -> dict:
+    if data is None:
         return {"version": 1, "incidents": []}
     try:
-        data = read_yaml(path)
         entries = data["incidents"]
         if data.get("version") != 1 or not isinstance(entries, list) or any(
                 not isinstance(row, dict) or not isinstance(row.get("key"), str)
@@ -465,11 +469,19 @@ def attempts_for(root: Path, slug: str, key: str) -> list[dict]:
     return next((row["attempts"] for row in _read_journal(path)["incidents"] if row["key"] == key), [])
 
 
-def record_release(root: Path, slug: str, incident_key: str, why: ReleaseReason) -> None:
+def record_release(root: Path, slug: str, incident_key: str, why: ReleaseReason, *,
+                   source: str | None = None, answer: dict | None = None) -> None:
     with _journal(root, slug) as entries:
         entry = entries.setdefault(incident_key, {"key": incident_key, "incident": None,
                                                   "attempts": [], "releases": [], "decision": None})
-        entry["releases"].append({"at": _now().isoformat(), "why": why})
+        if source and any(item.get("source") == source for item in entry["releases"]):
+            return
+        release = {"at": _now().isoformat(), "why": why}
+        if source:
+            release["source"] = source
+        if answer:
+            release["answer"] = answer
+        entry["releases"].append(release)
 
 
 def _scope_decision(root: Path, slug: str, incident: Incident, role: str | None,
@@ -732,7 +744,7 @@ def _record_ticket_release(root: Path, ticket: dict[str, Any]) -> None:
             "key": ticket["incident_key"], "incident": None, "attempts": [], "releases": [], "decision": None,
         })
         if not any(release.get("source") == source for release in entry["releases"]):
-            entry["releases"].append({"at": ticket["fixed_at"], "why": "ticket_fixed", "source": source})
+            entry["releases"].append({"at": ticket["fixed_at"], "why": "ticket_fixed", "source": source, "commit": ticket["fixed_by"]})
 
 
 def close_ticket(root: Path, ticket_id: str, *, commit: str) -> None:
@@ -747,7 +759,7 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str) -> None:
             raise ValueError("Phiếu kỹ thuật đã lỗi thời (obsolete), không thể đóng bằng commit.")
         if ticket["status"] == "open":
             opened_on = str(ticket.get("code_version") or "").lower()
-            if ticket["station"] == "produce" and opened_on and (
+            if opened_on and (
                 opened_on.startswith(commit) or commit.startswith(opened_on)
             ):
                 raise ValueError("Cần commit mới để thử lại bước produce.")

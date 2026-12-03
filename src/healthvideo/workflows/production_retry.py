@@ -19,9 +19,8 @@ from healthvideo.storage.files import (
     canonical_json_hash,
     read_yaml,
     sha256_file,
-    write_yaml_atomic,
 )
-from healthvideo.workflows import incidents
+from healthvideo.workflows import holds, incidents
 
 MAX_TRANSIENT_ATTEMPTS = 3
 TRANSIENT_BACKOFF_SECONDS: dict[int, int] = {
@@ -37,19 +36,45 @@ _SECRET_ENV_KEYS = (
 )
 _WINDOWS_TRANSIENT_UNLINK_ERRORS = frozenset({5, 32, 33})
 _CODE_HASH_CACHE: dict[tuple[str, int, int], str] = {}
-_STATIC_CODE_FILES_CACHE: dict[tuple[str, bool], list[tuple[str, Path]]] = {}
 _SKIP_CODE_WALK_DIRS = frozenset({
-    "__pycache__",
-    ".git",
-    "node_modules",
-    ".venv",
-    "venv",
-    "dist",
-    "build",
-    "out",
-    ".pytest_cache",
-    ".ruff_cache",
+    "__pycache__", ".git", "node_modules", ".venv", "venv", "dist", "build",
+    "out", ".pytest_cache", ".ruff_cache",
 })
+
+
+
+def _effective_fingerprint(record: dict) -> str:
+    return record.get("scoped_fingerprint") or record["fingerprint"]
+
+
+def anchor_legacy_fingerprints(path: Path, data: dict) -> None:
+    """Preserve old holds on import and compare against a station-scoped baseline thereafter."""
+    from healthvideo.storage.project_layout import resolve_project_layout
+    from healthvideo.workflows.decision import _brief
+
+    slug = path.parent.name
+    root = path.parents[3]
+    project = root / "projects" / slug
+    if not (project / "project.yaml").is_file():
+        return
+    try:
+        brief = _brief(root, slug)
+        layout = resolve_project_layout(project)
+        agents = data.get("agents")
+        if isinstance(agents, dict) and isinstance(agents.get("steps"), dict):
+            for step, record in agents["steps"].items():
+                if (step in _AGENT_INPUTS and isinstance(record, dict) and record.get("fingerprint")
+                        and record.get("revision") in {None, layout.manifest.active_revision}):
+                    record["scoped_fingerprint"] = agent_fingerprint(root, project, step, brief)
+        resume = data.get("model_resume")
+        if isinstance(resume, dict) and resume.get("step") in _AGENT_INPUTS and resume.get("fingerprint"):
+            resume["scoped_fingerprint"] = agent_fingerprint(root, project, resume["step"], brief)
+        production = data.get("production")
+        if isinstance(production, dict) and production.get("fingerprint") and "incident" not in production:
+            production["scoped_fingerprint"] = production_fingerprint(root, project, layout.manifest.state)
+    except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError):
+        # Keep the original data available for diagnosis when inputs cannot be read.
+        pass
 
 
 def _is_transient_production_error(error: Exception) -> bool:
@@ -79,7 +104,7 @@ def _now() -> datetime:
 
 
 def _retry_path(root: Path, slug: str) -> Path:
-    return root / "topics" / "logs" / slug / "production-retry.yaml"
+    return holds.path_for(root, slug)
 
 
 def _hash_path(path: Path, *, cacheable: bool) -> str:
@@ -119,77 +144,78 @@ _CODE_SUFFIXES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _walk_code_files(base: Path, *, include_agent_inputs: bool) -> list[Path]:
-    found: list[Path] = []
-    prompts_dir = (base / "src/healthvideo/prompts").resolve()
-    folders: tuple[str, ...] = (
-        ("profiles", "src/healthvideo", ".agents/skills", "tools", "video/src")
-        if include_agent_inputs
-        else ("profiles", "src/healthvideo", "tools", "video/src")
-    )
-    for folder in folders:
-        start = base / folder
-        if not start.is_dir():
-            continue
-        suffixes = _CODE_SUFFIXES.get(folder)
-        for dirpath, dirnames, filenames in os.walk(start):
-            dirnames[:] = [d for d in dirnames if d not in _SKIP_CODE_WALK_DIRS]
-            dir_path = Path(dirpath)
-            if suffixes is not None:
-                found.extend(dir_path / name for name in filenames if name.endswith(suffixes))
-            elif folder == ".agents/skills":
-                found.extend(dir_path / name for name in filenames if name == "SKILL.md")
-            elif folder == "src/healthvideo":
-                in_prompts = include_agent_inputs and (
-                    dir_path == prompts_dir or dir_path.resolve().is_relative_to(prompts_dir)
-                )
-                for name in filenames:
-                    if name.endswith(".py") or (in_prompts and name.endswith(".md")):
-                        found.append(dir_path / name)
-    return found
+# Paths relative to src/healthvideo. Each station owns the code it actually runs.
+STATION_MODULES = {
+    "research": ("workflows/expert.py", "workflows/evidence.py"),
+    "draft": ("workflows/draft.py",),
+    "revise_medical": ("workflows/draft.py", "workflows/expert.py"),
+    "script_review": ("workflows/script_review.py", "workflows/review_budget.py"),
+    "storyboard_design": (
+        "workflows/storyboard_design.py", "workflows/storyboard_parts.py",
+        "domain/storyboard.py", "domain/asset_manifest.py",
+    ),
+    "voice_prep": ("workflows/voice_prep.py",),
+    "shorts_plan": ("workflows/shorts_plan.py",),
+    "visual_review": ("workflows/visual_review.py", "workflows/review_budget.py"),
+    "posts": ("workflows/package.py",),
+    "produce": (
+        "workflows/produce.py", "workflows/long_form.py", "workflows/factory_deps.py",
+        "workflows/visual_assets.py", "render/input.py", "domain/asset_manifest.py",
+    ),
+    "product_review": ("workflows/product_review.py", "workflows/review_budget.py"),
+    "revise_product": ("workflows/product_review.py", "render/input.py"),
+    "revise_production": ("workflows/produce.py", "render/input.py"),
+}
+
+
+def station_code_paths(station: str, *, include_agent_inputs: bool) -> tuple[str, ...]:
+    paths = tuple("src/healthvideo/" + path for path in STATION_MODULES.get(station, ()))
+    if station == "produce":
+        paths += ("profiles/voice.yaml", "video/src/Root.tsx")
+    if include_agent_inputs:
+        paths += (f"src/healthvideo/prompts/{station}.md",)
+        if station in {"draft", "revise_medical", "script_review"}:
+            paths += ("src/healthvideo/prompts/style_examples.vi.md",
+                      "src/healthvideo/prompts/ai_writing_signs.vi.md")
+    return paths
 
 
 def _collect_code_hashes(
-    files: dict[str, Any],
-    root: Path,
-    project_dir: Path,
-    *,
-    include_agent_inputs: bool,
+    files: dict[str, Any], root: Path, project_dir: Path, *,
+    include_agent_inputs: bool, station: str = "produce",
 ) -> None:
     code_root = Path(__file__).resolve().parents[3]
-    root_resolved = root.resolve()
-    project_resolved = project_dir.resolve()
-    for base in dict.fromkeys((root_resolved, code_root)):
-        in_work_root = base.is_relative_to(root_resolved) or base.is_relative_to(
-            project_resolved
-        )
-        if in_work_root:
-            for path in _walk_code_files(base, include_agent_inputs=include_agent_inputs):
-                try:
-                    resolved = path.resolve()
-                    if not resolved.is_file():
-                        continue
-                    files[str(resolved)] = _hash_path(resolved, cacheable=False)
-                except OSError:
-                    continue
-        else:
-            cache_key = (str(base), include_agent_inputs)
-            entries = _STATIC_CODE_FILES_CACHE.get(cache_key)
-            if entries is None:
-                scanned: list[tuple[str, Path]] = []
-                for path in _walk_code_files(base, include_agent_inputs=include_agent_inputs):
-                    try:
-                        resolved = path.resolve()
-                        if resolved.is_file():
-                            scanned.append((str(resolved), resolved))
-                    except OSError:
-                        continue
-                entries = scanned
-                _STATIC_CODE_FILES_CACHE[cache_key] = entries
-            for resolved_str, resolved in entries:
-                digest = _hash_cached_entry(resolved)
-                if digest is not None:
-                    files[resolved_str] = digest
+    for name in station_code_paths(station, include_agent_inputs=include_agent_inputs):
+        for base in dict.fromkeys((root, code_root)):
+            digest = _hash_cached_entry(base / name)
+            if digest is not None:
+                files[name] = digest
+                break
+
+    if include_agent_inputs and station in _AGENT_INPUTS:
+        for base in dict.fromkeys((root, code_root)):
+            profile = base / "profiles/company.yaml"
+            if profile.is_file():
+                files["profiles/company.yaml"] = _company_digest(profile, station)
+                break
+
+
+def _company_digest(path: Path, station: str) -> str:
+    from healthvideo.company import FIXER_ROLE, load_company
+
+    try:
+        company = load_company(path)
+        role = company.scope_role_for_step(station)
+        fingerprints = [role.model_dump(mode="json"), [slot.model_dump(mode="json") for slot in company.chain(role.id)]]
+        if FIXER_ROLE in company.roles and station in {
+            "draft", "storyboard_design", "revise_medical", "revise_product", "revise_production",
+            "shorts_plan", "voice_prep",
+        }:
+            fingerprints.extend([company.fixer_role().model_dump(mode="json"),
+                                 [slot.model_dump(mode="json") for slot in company.chain(FIXER_ROLE)]])
+        return canonical_json_hash(fingerprints)
+    except (ValueError, KeyError, TypeError, yaml.YAMLError):
+        return sha256_file(path)
 
 
 def production_fingerprint(root: Path, project_dir: Path, state: WorkflowState) -> str:
@@ -210,12 +236,12 @@ def production_fingerprint(root: Path, project_dir: Path, state: WorkflowState) 
         if not path.is_file():
             continue
         resolved = path.resolve()
-        files[str(resolved)] = _hash_path(resolved, cacheable=False)
+        files[path.relative_to(project_dir).as_posix()] = _hash_path(resolved, cacheable=False)
     _collect_code_hashes(files, root, project_dir, include_agent_inputs=False)
     guidance = root / "topics/logs" / project_dir.name / "leader-guidance.yaml"
     if guidance.is_file():
         resolved = guidance.resolve()
-        files[str(resolved)] = _hash_path(resolved, cacheable=False)
+        files["leader-guidance.yaml"] = _hash_path(resolved, cacheable=False)
     return canonical_json_hash({"state": state.value, "files": files})
 
 
@@ -250,9 +276,11 @@ def _read_retry_yaml(path: Path) -> dict[str, Any]:
     raise AssertionError('unreachable')
 
 
-def _read_retry_record(path: Path) -> dict[str, Any]:
+def _read_retry_record(path: Path) -> dict[str, Any] | None:
     try:
-        data = _read_retry_yaml(path)
+        data = holds.read(path.with_name(holds.FILE), "production")
+        if data is None:
+            return None
         fingerprint = data.get("fingerprint")
         kind = data.get("kind")
         attempts = data.get("attempts")
@@ -311,17 +339,18 @@ def _read_retry_record(path: Path) -> dict[str, Any]:
         "attempts": attempts,
         "reason": reason,
         "retry_after": retry_after,
-        **{key: data[key] for key in ("incident", "observed_hash") if key in data},
+        **{key: data[key] for key in ("incident", "observed_hash", "scoped_fingerprint") if key in data},
     }
 
 
 def production_incident(root: Path, slug: str, *, project_dir: Path | None = None) -> incidents.Incident | None:
     path = _retry_path(root, slug)
-    record = _read_retry_record(path) if path.is_file() else {}
+    record = _read_retry_record(path) or {}
     if "incident" not in record:
         return None
     failure = incidents.incident_from_data(record["incident"])
-    if project_dir is not None and failure.klass != "code_defect":
+    if (project_dir is not None and failure.klass != "code_defect"
+            and not incidents.production_ticket_retry_pending(root, slug, failure.key())):
         current = _target_hash(project_dir, failure)
         if current != record["observed_hash"]:
             return replace(failure, input_hash=current)
@@ -383,10 +412,12 @@ def _target_hash(project_dir: Path, incident: incidents.Incident) -> str:
     return canonical_json_hash({path.relative_to(revision).as_posix(): sha256_file(path) for path in paths})
 
 
-def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[str, Any]:
+def _production_status(root: Path, project_dir: Path, state: WorkflowState, *,
+                       now: datetime | None = None) -> dict[str, Any]:
     """Return whether production may run without making any network calls."""
     path = _retry_path(root, project_dir.name)
-    if not path.exists():
+    record = _read_retry_record(path)
+    if record is None:
         return {
             "allowed": True,
             "kind": None,
@@ -394,14 +425,14 @@ def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[st
             "reason": None,
             "retry_after": None,
         }
-    record = _read_retry_record(path)
     if "incident" in record:
         incident = incidents.incident_from_data(record["incident"])
         if incident.revision == _revision(project_dir):
             current_hash = _target_hash(project_dir, incident)
-            changed = incident.klass != "code_defect" and current_hash != record["observed_hash"]
+            changed = (incident.klass != "code_defect" and current_hash != record["observed_hash"]
+                       and not incidents.production_ticket_retry_pending(root, project_dir.name, incident.key()))
             current = replace(incident, input_hash=current_hash) if changed else incident
-            decision = incidents.preview_decision(root, project_dir.name, current, now=_now(),
+            decision = incidents.preview_decision(root, project_dir.name, current, now=now or _now(),
                                                   production_dispatch=True)
             allowed = decision.action == "run"
             return {"allowed": allowed, "kind": record["kind"],
@@ -410,7 +441,7 @@ def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[st
                     "retry_after": decision.retry_at.isoformat() if decision.retry_at else None}
         return {"allowed": True, "kind": None, "attempts": 0, "reason": None, "retry_after": None}
     current_fp = production_fingerprint(root, project_dir, state)
-    if record["fingerprint"] != current_fp:
+    if _effective_fingerprint(record) != current_fp:
         return {
             "allowed": True,
             "kind": None,
@@ -428,7 +459,7 @@ def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[st
         }
     retry_after_dt = datetime.fromisoformat(record["retry_after"])
     return {
-        "allowed": _now() >= retry_after_dt,
+        "allowed": (now or _now()) >= retry_after_dt,
         "kind": "transient",
         "attempts": record["attempts"],
         "reason": record["reason"],
@@ -436,12 +467,17 @@ def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[st
     }
 
 
+def retry_status(root: Path, project_dir: Path, state: WorkflowState) -> dict[str, Any]:
+    """Compatibility view for explicit production retry operations."""
+    return _production_status(root, project_dir, state)
+
+
 def record_failure(
     root: Path, project_dir: Path, state: WorkflowState, error: Exception
 ) -> None:
     """Persist validation hold or bounded transient retry metadata atomically."""
     path = _retry_path(root, project_dir.name)
-    existing = _read_retry_record(path) if path.exists() else None
+    existing = _read_retry_record(path)
     incident = incidents.exception_incident(error, revision=_revision(project_dir), station="produce")
     observed = _target_hash(project_dir, incident)
     if not incident.input_hash:
@@ -460,12 +496,12 @@ def record_failure(
         attempts = 1
     now = _now()
     incidents._record_attempt_at(root, project_dir.name, incident, "failed", now)
-    decision = incidents._decide(root, project_dir.name, incident, now=now)
+    decision = incidents.preview_decision(root, project_dir.name, incident, now=now)
     # The repair worker owns unexpected failures once the runner has published the hold.
     if decision.action == "ticket" and not incident.code.startswith("unclassified."):
         incidents.open_ticket(root, project_dir.name, incident, cause=incident.message or incident.code)
-    write_yaml_atomic(
-        path,
+    holds.set_section(
+        path, "production",
         {
             "fingerprint": fingerprint,
             "kind": kind,
@@ -480,12 +516,13 @@ def record_failure(
 
 def clear_retry(root: Path, slug: str) -> None:
     """Remove only the production retry record, preserving unrelated block notes."""
-    _unlink_with_retry(_retry_path(root, slug))
+    path = _retry_path(root, slug)
+    if path.parent.is_dir():
+        holds.set_section(path, "production", None)
 
 
 # Agent budgets are independent of the existing production budget. Only a clearly
 # classified transient CLI failure can spend another automatic attempt.
-AGENT_RETRY_FILE = "agent-retry.yaml"
 _AGENT_FAILURE_KINDS = {"transient", "validation", "configuration", "agent_error"}
 _AGENT_INPUTS = {
     "research": ("script/questions.yaml", "script/script.yaml"),
@@ -543,62 +580,37 @@ def agent_fingerprint(root: Path, project_dir: Path, step: str, prompt: str) -> 
                 questions = [question for question in questions if str(question.get("answer") or "").strip()]
             # An absent questions file and no consumed questions are equivalent.
             if questions:
-                files[str(path.resolve())] = questions
+                files[path.relative_to(revision_dir).as_posix()] = questions
         elif path == revision_dir / "workflow.yaml":
             reason = read_yaml(path).get("reason")
             if reason:
-                files[str(path.resolve())] = {"reason": reason}
+                files[path.relative_to(revision_dir).as_posix()] = {"reason": reason}
         elif path in {revision_dir / "reviews/product-review-log.yaml",
                       revision_dir / "reviews/script-review-log.yaml"}:
             rounds = read_yaml(path).get("rounds", [])
             if not isinstance(rounds, list) or not all(isinstance(item, dict) for item in rounds):
                 raise ValueError("Invalid product review history for agent retry fingerprint")
             if rounds:
-                files[str(path.resolve())] = {key: value for key, value in rounds[-1].items()
+                files[path.relative_to(revision_dir).as_posix()] = {key: value for key, value in rounds[-1].items()
                                              if key != "fix_attempted"}
         else:
-            files[str(path.resolve())] = _hash_path(path, cacheable=False)
-    _collect_code_hashes(files, root, project_dir, include_agent_inputs=True)
+            files[path.relative_to(revision_dir).as_posix()] = _hash_path(path, cacheable=False)
+    _collect_code_hashes(files, root, project_dir, include_agent_inputs=True, station=step)
     guidance = root / "topics/logs" / project_dir.name / "leader-guidance.yaml"
     if guidance.is_file():
         resolved = guidance.resolve()
-        files[str(resolved)] = _hash_path(resolved, cacheable=False)
+        files["leader-guidance.yaml"] = _hash_path(resolved, cacheable=False)
     return canonical_json_hash({"step": step, "revision": revision, "prompt": prompt, "files": files})
 
 
 def _agent_path(root: Path, slug: str) -> Path:
-    return root / "topics" / "logs" / slug / AGENT_RETRY_FILE
+    return holds.path_for(root, slug)
 
 
 def _agent_records(path: Path) -> dict[str, dict[str, Any]]:
-    if not path.exists():
-        return {}
     try:
-        data = _read_retry_yaml(path)
-        steps = data["steps"]
-        if data.get("version") != 1 or not isinstance(steps, dict):
-            raise ValueError("invalid agent retry schema")
-        for step, record in steps.items():
-            if step not in _AGENT_INPUTS or not isinstance(record, dict):
-                raise ValueError("invalid agent retry step")
-            if (not isinstance(record.get("fingerprint"), str) or not record["fingerprint"]
-                    or record.get("kind") not in _AGENT_FAILURE_KINDS
-                    or type(record.get("attempts")) is not int or record["attempts"] < 1
-                    or not isinstance(record.get("reason"), str) or not record["reason"]):
-                raise ValueError("invalid agent retry record")
-            consecutive = record.get("consecutive_failures", 1)
-            if type(consecutive) is not int or consecutive < 1:
-                raise ValueError("invalid consecutive failure count")
-            deadline = record.get("retry_after")
-            if deadline is not None and (not isinstance(deadline, str)
-                                         or datetime.fromisoformat(deadline).tzinfo is None):
-                raise ValueError("invalid agent retry deadline")
-            if (record["kind"] == "transient" and record["attempts"] < MAX_TRANSIENT_ATTEMPTS
-                    and deadline is None):
-                raise ValueError("missing agent retry deadline")
-            if "incident" in record:
-                incidents.incident_from_data(record["incident"])
-        return steps
+        data = holds.read(path.with_name(holds.FILE), "agents")
+        return _validate_agent_records(data)
     except OSError as exc:
         if _retryable_os_error(exc):
             raise
@@ -607,16 +619,48 @@ def _agent_records(path: Path) -> dict[str, dict[str, Any]]:
         raise ValueError(f"Invalid agent retry record in {path}; restore or remove it before retrying") from exc
 
 
-def agent_retry_status(root: Path, project_dir: Path, step: str, fingerprint: str) -> dict[str, Any]:
+def _validate_agent_records(data) -> dict[str, dict[str, Any]]:
+    if data is None:
+        return {}
+    steps = data["steps"]
+    if data.get("version") != 1 or not isinstance(steps, dict):
+        raise ValueError("invalid agent retry schema")
+    for step, record in steps.items():
+        if step not in _AGENT_INPUTS or not isinstance(record, dict):
+            raise ValueError("invalid agent retry step")
+        if (not isinstance(record.get("fingerprint"), str) or not record["fingerprint"]
+                or record.get("kind") not in _AGENT_FAILURE_KINDS
+                or type(record.get("attempts")) is not int or record["attempts"] < 1
+                or not isinstance(record.get("reason"), str) or not record["reason"]):
+            raise ValueError("invalid agent retry record")
+        consecutive = record.get("consecutive_failures", 1)
+        if type(consecutive) is not int or consecutive < 1:
+            raise ValueError("invalid consecutive failure count")
+        deadline = record.get("retry_after")
+        if deadline is not None and (not isinstance(deadline, str)
+                                     or datetime.fromisoformat(deadline).tzinfo is None):
+            raise ValueError("invalid agent retry deadline")
+        if (record["kind"] == "transient" and record["attempts"] < MAX_TRANSIENT_ATTEMPTS
+                and deadline is None):
+            raise ValueError("missing agent retry deadline")
+        if "incident" in record:
+            incidents.incident_from_data(record["incident"])
+    return steps
+
+
+def agent_records(root: Path, slug: str) -> dict[str, dict[str, Any]]:
+    return _agent_records(_agent_path(root, slug))
+
+
+def agent_retry_status(root: Path, project_dir: Path, step: str, fingerprint: str, *,
+                       now: datetime | None = None) -> dict[str, Any]:
     """Read a persisted budget before invoking a paid agent; corrupt records hold."""
     records = _agent_records(_agent_path(root, project_dir.name))
     record = records.get(step)
-    if record is None or record["fingerprint"] != fingerprint:
-        if record is not None:
-            clear_agent_retry(root, project_dir.name, step)
+    if record is None or _effective_fingerprint(record) != fingerprint:
         return {"allowed": True, "kind": None, "attempts": 0, "reason": None, "retry_after": None}
     allowed = (record["kind"] == "transient" and record["attempts"] < MAX_TRANSIENT_ATTEMPTS
-               and _now() >= datetime.fromisoformat(record["retry_after"]))
+               and (now or _now()) >= datetime.fromisoformat(record["retry_after"]))
     return {**record, "allowed": allowed}
 
 
@@ -625,58 +669,59 @@ def record_agent_failure(root: Path, project_dir: Path, step: str, fingerprint: 
                          observed_fingerprint: str | None = None,
                          failure: incidents.Incident | None = None) -> None:
     path = _agent_path(root, project_dir.name)
-    records = _agent_records(path)
-    previous = records.get(step)
-    attempts = (previous["attempts"] if previous and previous["fingerprint"] == fingerprint else 0) + 1
-    reason = _sanitize_reason(error)
-    from healthvideo.workflows.external_revision import external_revision_id
+    with holds.edit(path) as ledger:
+        records = _validate_agent_records(ledger.get("agents"))
+        previous = records.get(step)
+        attempts = (previous["attempts"] if previous and _effective_fingerprint(previous) == fingerprint else 0) + 1
+        reason = _sanitize_reason(error)
+        from healthvideo.workflows.external_revision import external_revision_id
 
-    revision = external_revision_id(project_dir)
-    failure = failure or incidents.exception_incident(
-        error, revision=revision or _revision(project_dir), station=step, input_hash=fingerprint,
-    )
-    previous_key = (incidents.incident_from_data(previous["incident"]).key()
-                    if previous and "incident" in previous else None)
-    consecutive = (previous.get("consecutive_failures", 1)
-                   if previous and previous["fingerprint"] == fingerprint
-                   and previous_key == failure.key() else 0) + 1
-    kind = kind if kind in _AGENT_FAILURE_KINDS else "agent_error"
-    if failure.code == "agent.file_contention" and consecutive >= MAX_FILE_LOCK_FAILURES:
-        kind = "configuration"
-        failure = replace(failure, klass="code_defect")
-    deadline = None
-    if kind == "transient" and attempts < MAX_TRANSIENT_ATTEMPTS:
-        deadline = (_now() + timedelta(seconds=TRANSIENT_BACKOFF_SECONDS[attempts])).isoformat()
-    records[step] = {"fingerprint": observed_fingerprint or fingerprint, "kind": kind, "attempts": attempts,
-                     "reason": reason, "retry_after": deadline, "consecutive_failures": consecutive,
-                     "incident": asdict(failure)}
-    if revision is not None:
-        records[step]['revision'] = revision
-    write_yaml_atomic(path, {"version": 1, "steps": records})
+        revision = external_revision_id(project_dir)
+        failure = failure or incidents.exception_incident(
+            error, revision=revision or _revision(project_dir), station=step, input_hash=fingerprint,
+        )
+        previous_key = (incidents.incident_from_data(previous["incident"]).key()
+                        if previous and "incident" in previous else None)
+        consecutive = (previous.get("consecutive_failures", 1)
+                       if previous and _effective_fingerprint(previous) == fingerprint
+                       and previous_key == failure.key() else 0) + 1
+        kind = kind if kind in _AGENT_FAILURE_KINDS else "agent_error"
+        if failure.code == "agent.file_contention" and consecutive >= MAX_FILE_LOCK_FAILURES:
+            kind = "configuration"
+            failure = replace(failure, klass="code_defect")
+        deadline = None
+        if kind == "transient" and attempts < MAX_TRANSIENT_ATTEMPTS:
+            deadline = (_now() + timedelta(seconds=TRANSIENT_BACKOFF_SECONDS[attempts])).isoformat()
+        records[step] = {"fingerprint": observed_fingerprint or fingerprint, "kind": kind, "attempts": attempts,
+                         "reason": reason, "retry_after": deadline, "consecutive_failures": consecutive,
+                         "incident": asdict(failure)}
+        if revision is not None:
+            records[step]['revision'] = revision
+        ledger["agents"] = {"version": 1, "steps": records}
 
 
 def outstanding_agent_retry(root: Path, project_dir: Path,
-                            brief_context: str) -> tuple[str, dict[str, Any]] | None:
+                            brief_context: str, *, now: datetime | None = None) -> tuple[str, dict[str, Any]] | None:
     """Guard a failed step before its partial outputs can select a different role."""
     for step in _agent_records(_agent_path(root, project_dir.name)):
         fingerprint = agent_fingerprint(root, project_dir, step, brief_context)
-        status = agent_retry_status(root, project_dir, step, fingerprint)
+        status = agent_retry_status(root, project_dir, step, fingerprint, now=now)
         if status["kind"] is not None:
             return step, status
     return None
 
 
 def _model_resume_path(root: Path, slug: str) -> Path:
-    return root / "topics" / "logs" / slug / "waiting-model-step.yaml"
+    return holds.path_for(root, slug)
 
 
 def model_resume_step(root: Path, project_dir: Path, brief_context: str) -> str | None:
     """Bind quota resumption to the original task without spending a retry."""
     path = _model_resume_path(root, project_dir.name)
-    if not path.exists():
-        return None
     try:
-        data = _read_retry_yaml(path)
+        data = holds.read(path, "model_resume")
+        if data is None:
+            return None
         step, fingerprint = data["step"], data["fingerprint"]
         if (data.get("version") != 1 or step not in _AGENT_INPUTS
                 or not isinstance(fingerprint, str) or not fingerprint):
@@ -687,49 +732,60 @@ def model_resume_step(root: Path, project_dir: Path, brief_context: str) -> str 
         raise ValueError(f"Invalid retry record in {path}") from exc
     except (ValueError, TypeError, KeyError, yaml.YAMLError) as exc:
         raise ValueError(f"Invalid model resume record in {path}; restore or remove it before retrying") from exc
-    if agent_fingerprint(root, project_dir, step, brief_context) != fingerprint:
-        _unlink_with_retry(path)
+    if agent_fingerprint(root, project_dir, step, brief_context) != _effective_fingerprint(data):
         return None
     return step
 
 
-def record_model_resume(root: Path, project_dir: Path, step: str, brief_context: str) -> None:
+def record_model_resume(root: Path, project_dir: Path, step: str, brief_context: str, *,
+                        until: datetime | None = None) -> None:
     """Observe quota-attempt writes while keeping an existing budget unchanged."""
     model_resume_step(root, project_dir, brief_context)  # corrupt metadata always fails closed
     fingerprint = agent_fingerprint(root, project_dir, step, brief_context)
     path = _agent_path(root, project_dir.name)
-    records = _agent_records(path)
-    if step in records:
-        records[step]["fingerprint"] = fingerprint
-        write_yaml_atomic(path, {"version": 1, "steps": records})
-    write_yaml_atomic(_model_resume_path(root, project_dir.name),
-                      {"version": 1, "step": step, "fingerprint": fingerprint})
+    with holds.edit(path) as ledger:
+        records = _validate_agent_records(ledger.get("agents"))
+        if step in records:
+            records[step]["fingerprint"] = fingerprint
+            records[step].pop("scoped_fingerprint", None)
+        ledger["model_resume"] = {"version": 1, "step": step, "fingerprint": fingerprint}
+        if until is not None:
+            ledger["model_until"] = until.isoformat()
 
 
 def clear_model_resume(root: Path, slug: str) -> None:
-    _unlink_with_retry(_model_resume_path(root, slug))
+    path = _model_resume_path(root, slug)
+    if path.parent.is_dir():
+        with holds.edit(path) as ledger:
+            ledger.pop("model_resume", None)
+            ledger.pop("model_until", None)
 
 
 def clear_agent_retry(root: Path, slug: str, step: str) -> None:
     path = _agent_path(root, slug)
-    records = _agent_records(path)
-    records.pop(step, None)
-    if records:
-        write_yaml_atomic(path, {"version": 1, "steps": records})
-    else:
-        _unlink_with_retry(path)
+    if path.parent.is_dir():
+        with holds.edit(path) as ledger:
+            records = _validate_agent_records(ledger.get("agents"))
+            records.pop(step, None)
+            if records:
+                ledger["agents"] = {"version": 1, "steps": records}
+            else:
+                ledger.pop("agents", None)
 
 
-def retry_deadlines(root: Path, slug: str) -> list[datetime]:
-    """Future retry wakeups; bad records remain held by the runner."""
+def retry_deadlines(root: Path, slug: str, *, reported_blocked: bool = False) -> list[datetime]:
+    """Wake at the effective deadline or retain a retry hint for the scan that just failed."""
+    from healthvideo.workflows.decision import next_action
+
     try:
-        records = list(_agent_records(_agent_path(root, slug)).values())
-        production = _retry_path(root, slug)
-        if production.exists():
-            records.append(_read_retry_record(production))
-        return [moment for record in records if record.get("retry_after")
-                and (moment := datetime.fromisoformat(record["retry_after"])) > _now()]
-    except OSError:
+        action = next_action(root, slug)
+        if action.retry and action.until:
+            return [action.until]
+        if reported_blocked and action.kind == "run":
+            now = _now()
+            records = [*agent_records(root, slug).values(), _read_retry_record(_retry_path(root, slug)) or {}]
+            return [moment for record in records if record.get("retry_after")
+                    and (moment := datetime.fromisoformat(record["retry_after"])) > now]
+    except (OSError, ValueError):
         return []
-    except ValueError:
-        return []
+    return []

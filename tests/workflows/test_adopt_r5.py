@@ -22,6 +22,7 @@ from healthvideo.workflows.dashboard import PinLimiter
 from healthvideo.workflows.dashboard_operations import post_route
 from healthvideo.workflows.factory_standards import pin_standards
 from healthvideo.workflows.runner import RunDeps, _build_step_prompt, next_step
+from tests.helpers import read_hold_yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LIVER_CATALOG = REPO_ROOT / "library" / "medanim" / "liver-anatomy" / "assets.yaml"
@@ -427,7 +428,7 @@ def test_dashboard_adopt_r5_route_enforces_confirm_and_pin(
 
 
 def test_adopt_r5_releases_old_revision_repair_holds(tmp_path: Path) -> None:
-    from healthvideo.workflows import doctor_questions
+    from healthvideo.workflows import doctor_questions, holds
 
     _seed_v2_project(tmp_path)
     pin_file = tmp_path / "approver-pin.json"
@@ -444,10 +445,7 @@ def test_adopt_r5_releases_old_revision_repair_holds(tmp_path: Path) -> None:
 
     for marker in (
         "blocked.txt",
-        "agent-retry.yaml",
-        "production-retry.yaml",
         "leader-guidance.yaml",
-        "leader-repair.yaml",
         "doctor-question.yaml",
     ):
         assert not (logs / marker).exists()
@@ -455,13 +453,11 @@ def test_adopt_r5_releases_old_revision_repair_holds(tmp_path: Path) -> None:
     history_entries = doctor_questions.history(tmp_path, "men-gan-tang")
     assert len(history_entries) == 1
     assert history_entries[0]["status"] == "superseded"
-    incident_journal = read_yaml(logs / "incidents.yaml")
+    incident_journal = read_hold_yaml(logs / "incidents.yaml")
     assert incident_journal["version"] == 1
     assert len(incident_journal["incidents"]) == 1
-    assert sorted(p.name for p in logs.iterdir() if not p.name.startswith(".")) == [
-        "doctor-questions-history.yaml",
-        "incidents.yaml",
-    ]
+    ledger = holds.path_for(tmp_path, "men-gan-tang")
+    assert all(holds.read(ledger, section) is None for section in ("agents", "production", "repair"))
 
 
 def test_stage_r5_assets_verifies_existing_catalog_sha_before_accepting(tmp_path: Path) -> None:

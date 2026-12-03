@@ -65,10 +65,7 @@ FINISHED = {
     WorkflowState.VIDEO_APPROVED, WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL,
     WorkflowState.TOPIC_REJECTED,
 }
-BASELINE = {
-    "hiv": "storyboard_design dừng ở hold cũ do CreditCard S89 (S89_SH01) thiếu metadata asset.",
-    "released-ticket-old-hold": "Phiếu produce đã có lượt chạy lại nhưng agent-retry cũ chặn điều phối.",
-}
+
 
 
 _AMBIENT_ENV_PREFIXES = (
@@ -206,7 +203,6 @@ def _hermetic_environment(monkeypatch, root: Path, metadata: dict) -> None:
     monkeypatch.setattr(hv_env, "load_dotenv", lambda _path: {})
 
     monkeypatch.setattr(production_retry, "_CODE_HASH_CACHE", {})
-    monkeypatch.setattr(production_retry, "_STATIC_CODE_FILES_CACHE", {})
     monkeypatch.setattr(agents, "REPO_ROOT", root)
     monkeypatch.setattr(agents.QuotaBook.__init__, "__defaults__", (root / agents.QUOTA_FILE,))
     monkeypatch.setattr(company, "REPO_ROOT", root)
@@ -316,6 +312,7 @@ def _pin_runtime(monkeypatch, captured_at: dt_module.datetime, version: str, *, 
         monkeypatch.setattr(module, "_now", lambda: captured_at)
 
     if release:
+        monkeypatch.setattr(repair_service, "_ticket_code_changed", lambda *_: True)
         # A valid synthetic commit for the real auto-release comparison, including legacy tickets.
         version = sha256(f"replay-fix:{version}".encode()).hexdigest()[:40]
         commit_date = (captured_at + timedelta(seconds=1)).isoformat()
@@ -354,7 +351,7 @@ def _relocate_fingerprints(monkeypatch, root: Path, metadata: dict) -> None:
         for agent in (False, True)
     }
 
-    def collect(payload, _root, _project_dir, *, include_agent_inputs):
+    def collect(payload, _root, _project_dir, *, include_agent_inputs, station="produce"):
         # A checkout change must not silently spend a retry budget. The runner
         # still executes current code and hashes the project's actual inputs.
         payload.update(code_inputs[include_agent_inputs])
@@ -439,9 +436,7 @@ def _params():
     for case in sorted(CASES.iterdir()):
         if not (case / "replay.json").is_file():
             continue
-        reason = BASELINE.get(case.name)
-        marks = pytest.mark.xfail(strict=True, raises=ReplayStall, reason=reason) if reason else ()
-        yield pytest.param(case, id=case.name, marks=marks)
+        yield pytest.param(case, id=case.name)
 
 
 def _prepare_synthetic(case, root, project, brief):
@@ -494,7 +489,10 @@ def _replay(case, root, monkeypatch):
     _prepare_synthetic(case, exec_root, project, brief)
     previous = _failure_hashes(exec_root, slug, manifest.active_revision)
 
+    invoked = []
+
     def invoke(slots, _prompt, *, log_dir, step, **_kwargs):
+        invoked.append((step, _kwargs.get("role"), _prompt))
         digest = production_retry.agent_fingerprint(exec_root, project, step, brief)
         calls[step, digest] += 1
         return AgentResult(slots[0].cli, True, False, log_dir / "stub.log", model=slots[0].model)
@@ -527,7 +525,7 @@ def _replay(case, root, monkeypatch):
         code_snapshot=None, changed_code_paths=lambda _root: [],
     )
 
-    if release or case.name == "diagnosis-needs-asset":
+    if release or case.name in {"diagnosis-needs-asset", "released-ticket-old-hold"}:
         # Production runs repair in a separate service. Give it one turn
         # before scanning the queue to pick up the handoff or ticket release.
         repair_service.repair_once(exec_root, slug, invoke=invoke)
@@ -543,6 +541,17 @@ def _replay(case, root, monkeypatch):
         outcome = _exit(exec_root, slug, project, manifest, calls, previous, captured_at)
         if not calls and outcome:
             break
+    if case.name == "hiv":
+        assert "8fe5113d601553dcf180b0081aba7349023b4fbc6e49bf0da6b5ec1f3e1a8c90" in previous["storyboard_design"]
+        assert any(step == "storyboard_design" and role == "fixer" and "S89" in prompt
+                   for step, role, prompt in invoked)
+        assert all(role == "fixer" for step, role, _ in invoked if step == "storyboard_design")
+    if (case.name == "released-ticket-old-hold" or release) and calls:
+        assert sum(count for (step, _), count in calls.items() if step == "produce") == 1
+        assert any(item.get("dispatched_at")
+                   for row in incidents._read_journal(blocked.with_name("holds.yaml"))["incidents"]
+                   for item in row["releases"] if item["why"] == "ticket_fixed")
+        return "Đã dựng đúng một lượt nhờ phiếu", calls
     if case.name == "critic-no-result":
         revision = runner.resolve_project_layout(project).artifact_root
         budget = review_budget.review_budget_status(revision, "script")
@@ -638,8 +647,8 @@ def test_replay_ticket_release_opt_in(tmp_path, monkeypatch, release):
     root = tmp_path / "factory"
     with monkeypatch.context() as replay_env:
         if release:
-            with pytest.raises(ReplayStall, match="producer stub has no render output"):
-                _replay(case, root, replay_env)
+            _, calls = _replay(case, root, replay_env)
+            assert sum(calls.values()) == 1
         else:
             _, calls = _replay(case, root, replay_env)
             assert not calls
@@ -709,9 +718,9 @@ def test_replay_hermetic_across_roots_and_homes(tmp_path, monkeypatch):
     for root_dir, fake_home, extra_env in environments:
         seen_fingerprints: list[tuple[str, str]] = []
 
-        def spy_retry_status(r, project_dir, step, fingerprint, _seen=seen_fingerprints):
+        def spy_retry_status(r, project_dir, step, fingerprint, _seen=seen_fingerprints, **kwargs):
             _seen.append((step, fingerprint))
-            return orig_retry_status(r, project_dir, step, fingerprint)
+            return orig_retry_status(r, project_dir, step, fingerprint, **kwargs)
 
         with monkeypatch.context() as env:
             env.setenv("HOME", str(fake_home))
@@ -723,9 +732,8 @@ def test_replay_hermetic_across_roots_and_homes(tmp_path, monkeypatch):
                 env.setenv(key, value)
             env.setattr(runner, "agent_retry_status", spy_retry_status)
             env.setattr(production_retry, "agent_retry_status", spy_retry_status)
-            with pytest.raises(ReplayStall) as stalled:
-                _replay(CASES / "hiv", root_dir / "hiv", env)
-            hiv_runs.append((str(stalled.value), list(seen_fingerprints)))
+            outcome, calls = _replay(CASES / "hiv", root_dir / "hiv", env)
+            hiv_runs.append((outcome, calls, list(seen_fingerprints)))
 
         with monkeypatch.context() as env:
             env.setenv("HOME", str(fake_home))
@@ -737,8 +745,6 @@ def test_replay_hermetic_across_roots_and_homes(tmp_path, monkeypatch):
                 env.setenv(key, value)
             dispatch_runs.append(_replay(CASES / "diagnosis-needs-asset", root_dir / "diag", env))
 
-    expected_hiv_fp = "8fe5113d601553dcf180b0081aba7349023b4fbc6e49bf0da6b5ec1f3e1a8c90"
     assert hiv_runs[0] == hiv_runs[1]
-    assert ("storyboard_design", expected_hiv_fp) in hiv_runs[0][1]
-    assert "IncidentError" in hiv_runs[0][0]
+    assert any(step == "storyboard_design" for step, _ in hiv_runs[0][2])
     assert dispatch_runs[0] == dispatch_runs[1]

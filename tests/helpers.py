@@ -663,3 +663,54 @@ def write_passing_script_review(revision: Path) -> None:
         revision / REPORT,
         {"scores": dict.fromkeys(CRITERIA, 8), "summary": "Đạt.", "issues": []},
     )
+
+
+def _hold_fixture_key(path):
+    from healthvideo.workflows import holds
+
+    return next(key for key, filename in holds.LEGACY.items() if filename == path.name)
+
+
+def read_hold_yaml(path):
+    from healthvideo.workflows import holds
+
+    return holds.read(path.with_name(holds.FILE), _hold_fixture_key(path))
+
+
+def write_hold_yaml(path, payload):
+    from healthvideo.workflows import holds
+
+    holds.set_section(path.with_name(holds.FILE), _hold_fixture_key(path), payload)
+
+
+def hold_fixture_exists(path):
+    try:
+        return read_hold_yaml(path) is not None
+    except (ValueError, TypeError):
+        return True
+
+
+def clear_hold_fixture(path, *, missing_ok=True):
+    write_hold_yaml(path, None)
+
+
+def hold_fixture_bytes(path):
+    import yaml
+
+    return yaml.safe_dump(read_hold_yaml(path), allow_unicode=True).encode("utf-8")
+
+
+def write_block_fixture(path, text, *, mtime_ns=None, **kwargs):
+    import time
+
+    from healthvideo.workflows import holds
+
+    holds.write_block(path.with_name(holds.FILE), {
+        "reason": text, "mtime_ns": time.time_ns() if mtime_ns is None else mtime_ns,
+    })
+
+
+def clear_block_fixture(path, *, missing_ok=True):
+    from healthvideo.workflows import holds
+
+    holds.write_block(path.with_name(holds.FILE), None)

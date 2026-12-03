@@ -15,7 +15,16 @@ from healthvideo.process import process_token
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows import factory, playbook
 from healthvideo.workflows import repair_service as repair
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import (
+    clear_block_fixture,
+    clear_hold_fixture,
+    create_v2_project_fixture,
+    hold_fixture_bytes,
+    hold_fixture_exists,
+    read_hold_yaml,
+    write_block_fixture,
+    write_hold_yaml,
+)
 
 
 @pytest.fixture
@@ -23,7 +32,7 @@ def job(tmp_path, monkeypatch):
     project = create_v2_project_fixture(tmp_path / 'projects')
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('RuntimeError: fixture fault', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'RuntimeError: fixture fault', encoding='utf-8')
     source = tmp_path / 'src/fault.py'
     source.parent.mkdir()
     source.write_text('broken = True\n', encoding='utf-8')
@@ -67,7 +76,7 @@ def test_code_defect_opens_ticket_not_question(job):
     assert commands == []
     assert released == []
     assert 'True' in source.read_text()
-    report = read_yaml(logs / repair.REPORT)
+    report = read_hold_yaml(logs / repair.REPORT)
     assert report['phase'] == 'awaiting_dev'
     assert report['attempts'] == 0
     tickets = list((root / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
@@ -93,8 +102,8 @@ def test_failed_tests_restore_original_code_and_never_release_retry(job, monkeyp
     assert released == []
     assert repair.repair_once(root, project.name) == 'awaiting_dev'
     assert repair.repair_once(root, project.name) == 'awaiting_dev'
-    assert read_yaml(logs / repair.REPORT)['attempts'] == repair.MAX_REPAIRS
-    assert read_yaml(logs / repair.REPORT)['phase'] == 'awaiting_dev'
+    assert read_hold_yaml(logs / repair.REPORT)['attempts'] == repair.MAX_REPAIRS
+    assert read_hold_yaml(logs / repair.REPORT)['phase'] == 'awaiting_dev'
 
 
 def test_new_block_reason_gets_repair_after_previous_budget_is_exhausted(job, monkeypatch):
@@ -109,12 +118,12 @@ def test_new_block_reason_gets_repair_after_previous_budget_is_exhausted(job, mo
         return repair.Acceptance(passed=False, reason='Still failing')
 
     monkeypatch.setattr(repair, '_ask', ask_retry_declined)
-    blocked.write_text('First fault\nlog_path: attempt-1.log\n', encoding='utf-8')
+    write_block_fixture(blocked, 'First fault\nlog_path: attempt-1.log\n', encoding='utf-8')
     assert repair.repair_once(root, project.name) == 'repair_failed'
-    blocked.write_text('First fault\nlog_path: latest.log\n', encoding='utf-8')
+    write_block_fixture(blocked, 'First fault\nlog_path: latest.log\n', encoding='utf-8')
     assert repair.repair_once(root, project.name) == 'awaiting_dev'
 
-    blocked.write_text('Different fault\nlog_path: current.log\n', encoding='utf-8')
+    write_block_fixture(blocked, 'Different fault\nlog_path: current.log\n', encoding='utf-8')
     assert repair.repair_once(root, project.name) == 'repair_failed'
     assert stages.count(('coordinator_senior', 'repair_diagnose')) == 2
 
@@ -139,7 +148,7 @@ def test_busy_project_gets_no_repair_job(job, monkeypatch):
     root, project, logs, _, released, stages = job
     monkeypatch.setattr(repair, '_active', lambda *args: True)
     assert repair.repair_once(root, project.name) == 'busy'
-    assert not (logs / repair.REPORT).exists()
+    assert not hold_fixture_exists(logs / repair.REPORT)
     assert not stages and not released
 
 
@@ -149,12 +158,12 @@ def test_script_cycle_limit_is_left_for_doctor_without_spending_repairs(job):
     root, project, logs, _, released, _stages = job
     path = logs / repair.REPORT
     original = {'revision': '001', 'attempts': 1, 'phase': 'repair_failed'}
-    write_yaml_atomic(path, original)
+    write_hold_yaml(path, original)
     detail = f'chấm kịch bản lỗi: {CYCLE_LIMIT_REASON} (6 vòng); Bác sĩ gửi hướng dẫn qua chat.'
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     for _ in range(2):
         assert repair.repair_once(root, project.name) == 'needs_attention'
-    assert read_yaml(path)['attempts'] == original['attempts']
+    assert read_hold_yaml(path)['attempts'] == original['attempts']
     assert (logs / 'blocked.txt').read_text(encoding='utf-8') == detail
     assert not released
 
@@ -231,7 +240,7 @@ def test_maintenance_blocks_factory_start_and_crash_recovery_restores_disk_state
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     record_path = logs / repair.REPORT
-    write_yaml_atomic(record_path, {'revision': '001', 'attempts': 1, 'phase': 'repairing'})
+    write_hold_yaml(record_path, {'revision': '001', 'attempts': 1, 'phase': 'repairing'})
 
     # Simulate factory was running, then stopped for maintenance
     monkeypatch.setattr(factory, 'stop_background', lambda root: 4321)
@@ -272,7 +281,7 @@ def test_maintenance_blocks_factory_start_and_crash_recovery_restores_disk_state
     assert src.read_text(encoding='utf-8') == 'original = 1\n'
     assert not rogue.exists()
     assert not (tmp_path / repair.MAINTENANCE_STATE).exists()
-    assert read_yaml(record_path)['phase'] == 'repair_failed'
+    assert read_hold_yaml(record_path)['phase'] == 'repair_failed'
     assert started == [tmp_path]
 
 
@@ -280,7 +289,7 @@ def test_scope_violation_detects_new_and_out_of_scope_files_and_rolls_back(tmp_p
     project = create_v2_project_fixture(tmp_path / 'projects')
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('RuntimeError: fault', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'RuntimeError: fault', encoding='utf-8')
     assigned = tmp_path / 'src/assigned.py'
     other = tmp_path / 'src/other.py'
     assigned.parent.mkdir(parents=True)
@@ -323,7 +332,7 @@ def test_retry_requested_requires_actual_retry_and_passing_validator_before_vali
     logs.mkdir(parents=True)
     # retry_requested_at is strictly after fixture creation
     future_req = (datetime.now(UTC) + timedelta(seconds=5)).isoformat()
-    write_yaml_atomic(logs / repair.REPORT, {
+    write_hold_yaml(logs / repair.REPORT, {
         'revision': '001',
         'attempts': 1,
         'phase': 'retry_requested',
@@ -334,7 +343,7 @@ def test_retry_requested_requires_actual_retry_and_passing_validator_before_vali
 
     # 1. blocked.txt is gone, but no retry has run yet -> must NOT mark validated
     assert repair.repair_once(tmp_path, project.name) == 'waiting_retry'
-    assert read_yaml(logs / repair.REPORT)['phase'] == 'retry_requested'
+    assert read_hold_yaml(logs / repair.REPORT)['phase'] == 'retry_requested'
 
     # 2. Retry advances state to AWAITING_MEDICAL_REVIEW, but script_review has NOT passed -> still not validated
     def fail_review(proj):
@@ -345,12 +354,12 @@ def test_retry_requested_requires_actual_retry_and_passing_validator_before_vali
     manifest['state'] = WorkflowState.AWAITING_MEDICAL_REVIEW.value
     write_yaml_atomic(project / 'project.yaml', manifest)
     assert repair.repair_once(tmp_path, project.name) == 'waiting_retry'
-    assert 'script_review' in read_yaml(logs / repair.REPORT)['validation_error']
+    assert 'script_review' in read_hold_yaml(logs / repair.REPORT)['validation_error']
 
     # 3. Now script_review passes -> transitions to validated with evidence
     monkeypatch.setattr(repair.script_review, 'require_passed_review', lambda proj: None)
     assert repair.repair_once(tmp_path, project.name) == 'validated'
-    report = read_yaml(logs / repair.REPORT)
+    report = read_hold_yaml(logs / repair.REPORT)
     assert report['phase'] == 'validated'
     assert report['validated_evidence']['state_after'] == WorkflowState.AWAITING_MEDICAL_REVIEW.value
 
@@ -380,7 +389,7 @@ def test_leader_delegates_content_issues_to_writer_expert_editor_respecting_gate
     proj_a = create_v2_project_fixture(root_a / 'projects', state=WorkflowState.DRAFT_READY)
     logs_a = root_a / 'topics/logs' / proj_a.name
     logs_a.mkdir(parents=True)
-    (logs_a / 'blocked.txt').write_text('Script rejected by critic', encoding='utf-8')
+    write_block_fixture(logs_a / 'blocked.txt', 'Script rejected by critic', encoding='utf-8')
     monkeypatch.setattr(
         repair, '_ask',
         lambda *args: repair.Diagnosis(
@@ -397,7 +406,7 @@ def test_leader_delegates_content_issues_to_writer_expert_editor_respecting_gate
     proj_b = create_v2_project_fixture(root_b / 'projects', state=WorkflowState.DRAFT_READY)
     logs_b = root_b / 'topics/logs' / proj_b.name
     logs_b.mkdir(parents=True)
-    (logs_b / 'blocked.txt').write_text('Missing PMID', encoding='utf-8')
+    write_block_fixture(logs_b / 'blocked.txt', 'Missing PMID', encoding='utf-8')
     monkeypatch.setattr(
         repair, '_ask',
         lambda *args: repair.Diagnosis(
@@ -414,9 +423,9 @@ def test_leader_delegates_content_issues_to_writer_expert_editor_respecting_gate
     proj_c = create_v2_project_fixture(root_c / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
     logs_c = root_c / 'topics/logs' / proj_c.name
     logs_c.mkdir(parents=True)
-    (logs_c / 'blocked.txt').write_text('Medical claim question', encoding='utf-8')
+    write_block_fixture(logs_c / 'blocked.txt', 'Medical claim question', encoding='utf-8')
     assert repair.repair_once(root_c, proj_c.name) == 'needs_attention'
-    rep_c = read_yaml(logs_c / repair.REPORT)
+    rep_c = read_hold_yaml(logs_c / repair.REPORT)
     assert rep_c['delegation']['requires_doctor_reopen'] is True
 
     # Case D: editor in PRODUCTION_IN_PROGRESS receives a scoped presentation repair before review.
@@ -427,7 +436,7 @@ def test_leader_delegates_content_issues_to_writer_expert_editor_respecting_gate
     write_yaml_atomic(proj_d / 'project.yaml', manifest_d)
     logs_d = root_d / 'topics/logs' / proj_d.name
     logs_d.mkdir(parents=True)
-    (logs_d / 'blocked.txt').write_text('Storyboard timing mismatch', encoding='utf-8')
+    write_block_fixture(logs_d / 'blocked.txt', 'Storyboard timing mismatch', encoding='utf-8')
     monkeypatch.setattr(
         repair, '_ask',
         lambda *args: repair.Diagnosis(
@@ -449,7 +458,7 @@ def test_quota_and_timeout_enter_cooldown_without_burning_attempts(job, monkeypa
 
     monkeypatch.setattr(repair, '_ask', ask_quota)
     assert repair.repair_once(root, project.name) == 'cooldown'
-    report = read_yaml(logs / repair.REPORT)
+    report = read_hold_yaml(logs / repair.REPORT)
     assert report['attempts'] == 0
     assert report['transient_failures'] == 1
     assert source.read_bytes() == before
@@ -459,7 +468,7 @@ def test_quota_and_timeout_enter_cooldown_without_burning_attempts(job, monkeypa
 
     # Timeout during acceptance also enters cooldown without burning attempts
     monkeypatch.setattr(repair.incidents, '_now', lambda: datetime.now(UTC) + timedelta(minutes=6))
-    write_yaml_atomic(logs / repair.REPORT, {'revision': '001', 'attempts': 0})
+    write_hold_yaml(logs / repair.REPORT, {'revision': '001', 'attempts': 0})
 
     def ask_timeout(root, slug, role, step, *args):
         if step == 'repair_diagnose':
@@ -477,11 +486,11 @@ def test_isolated_smoke_chain_leader_engineer_test_accept_retry_validated(tmp_pa
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('ZeroDivisionError in helper', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'ZeroDivisionError in helper', encoding='utf-8')
 
     monkeypatch.setattr(factory, 'stop_background', lambda root: None)
     monkeypatch.setattr(factory, 'running_pid', lambda root: None)
-    monkeypatch.setattr(repair, '_release', lambda root, slug: (logs / 'blocked.txt').unlink(missing_ok=True))
+    monkeypatch.setattr(repair, '_release', lambda root, slug: clear_block_fixture(logs / 'blocked.txt', missing_ok=True))
 
     def ask_smoke(root, slug, role, step, *args):
         if step == 'repair_diagnose':
@@ -503,7 +512,7 @@ def test_isolated_smoke_chain_leader_engineer_test_accept_retry_validated(tmp_pa
     write_yaml_atomic(project / 'project.yaml', manifest)
     monkeypatch.setattr(repair.script_review, 'require_passed_review', lambda proj: None)
     assert repair.repair_once(tmp_path, project.name) == 'validated'
-    assert read_yaml(logs / repair.REPORT)['validated_evidence']['state_after'] == WorkflowState.AWAITING_MEDICAL_REVIEW.value
+    assert read_hold_yaml(logs / repair.REPORT)['validated_evidence']['state_after'] == WorkflowState.AWAITING_MEDICAL_REVIEW.value
 
 
 def test_restore_and_crash_recovery_never_touch_projects_topics_docs_or_runtime_profiles(tmp_path):
@@ -638,13 +647,13 @@ def test_recover_interrupted_diagnoses_refunds_attempt_and_cleans_dead_markers(j
         encoding='utf-8',
     )
     record_path = logs / repair.REPORT
-    write_yaml_atomic(record_path, {'revision': '001', 'attempts': 1, 'phase': 'diagnosing'})
+    write_hold_yaml(record_path, {'revision': '001', 'attempts': 1, 'phase': 'diagnosing'})
 
     assert repair.recover_interrupted_repairs(root) is True
     assert not dead_agent.exists()
     assert not dead_job.exists()
     assert log_file.exists()
-    recovered = read_yaml(record_path)
+    recovered = read_hold_yaml(record_path)
     assert recovered['attempts'] == 0
     assert recovered['phase'] == 'interrupted'
 
@@ -662,7 +671,7 @@ def test_repair_once_returns_busy_when_diagnosing_attempt_is_live(job):
         f"coordinator_senior\n2026-11-15T12:00:00Z\n{json.dumps({'pid': os.getpid(), 'process_token': live_token})}\n",
         encoding='utf-8',
     )
-    write_yaml_atomic(logs / repair.REPORT, {'revision': '001', 'attempts': 1, 'phase': 'diagnosing'})
+    write_hold_yaml(logs / repair.REPORT, {'revision': '001', 'attempts': 1, 'phase': 'diagnosing'})
     assert repair._repair_attempt_live(root, project.name, 1) is True
     assert repair.repair_once(root, project.name) == 'busy'
 
@@ -800,7 +809,7 @@ def test_repair_once_does_not_burn_max_repairs_when_maintenance_infrastructure_f
     project = create_v2_project_fixture(tmp_path / 'projects')
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('ValueError: sha256 mismatch', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'ValueError: sha256 mismatch', encoding='utf-8')
     src = tmp_path / 'src/fix.py'
     src.parent.mkdir(parents=True)
     src.write_text('ok = False\n', encoding='utf-8')
@@ -833,7 +842,7 @@ def test_repair_once_does_not_burn_max_repairs_when_maintenance_infrastructure_f
 
     monkeypatch.setattr(repair, '_ask', ask_repair)
     assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
-    report = read_yaml(logs / repair.REPORT)
+    report = read_hold_yaml(logs / repair.REPORT)
     assert report['attempts'] == 0
     assert report.get('transient_failures', 0) == 0
     assert restarted == []
@@ -895,7 +904,7 @@ def test_temporary_infrastructure_failure_refunds_repair_with_total_cap(job, mon
     monkeypatch.setattr(repair.incidents, '_now', lambda: now)
     for index, delay in enumerate((120, 600, 1800)):
         assert repair.repair_once(root, project.name) == 'cooldown'
-        record = read_yaml(logs / repair.REPORT)
+        record = read_hold_yaml(logs / repair.REPORT)
         assert record['attempts'] == 0
         assert record['transient_failures'] == index + 1
         now += timedelta(seconds=delay)
@@ -963,11 +972,11 @@ def test_normalize_incident_reason_preserves_cooldown_and_max_repairs(job, monke
         return repair.Acceptance(passed=False, reason='Still failing')
 
     monkeypatch.setattr(repair, '_ask', ask_retry_declined)
-    blocked.write_text(variants[0], encoding='utf-8')
+    write_block_fixture(blocked, variants[0], encoding='utf-8')
     assert repair.repair_once(root, project.name, respect_cooldown=True) == 'repair_failed'
 
     # Runner ticks wrap the same reason with a hold prefix and drop log_path: cooldown & budget stay intact.
-    blocked.write_text(variants[1], encoding='utf-8')
+    write_block_fixture(blocked, variants[1], encoding='utf-8')
     assert repair.repair_once(root, project.name, respect_cooldown=True) == 'cooldown'
     assert repair.repair_once(root, project.name, respect_cooldown=False) == 'awaiting_dev'
     assert stages.count(('coordinator_senior', 'repair_diagnose')) == 1
@@ -978,7 +987,7 @@ def test_paths_and_repair_once_support_video_tests_vitest_and_typecheck(tmp_path
     project = create_v2_project_fixture(tmp_path / 'projects')
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('SourceCardScene semicolon split bug', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'SourceCardScene semicolon split bug', encoding='utf-8')
 
     tsx = tmp_path / 'video/src/scenes/SourceCardScene.tsx'
     tsx.parent.mkdir(parents=True)
@@ -1050,7 +1059,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
         proj = _make_v2_project_in_state(root / 'projects', WorkflowState.NEEDS_MEDICAL_REVISION)
         logs = root / 'topics/logs' / proj.name
         logs.mkdir(parents=True)
-        (logs / 'blocked.txt').write_text('agent không làm đổi trạng thái', encoding='utf-8')
+        write_block_fixture(logs / 'blocked.txt', 'agent không làm đổi trạng thái', encoding='utf-8')
         monkeypatch.setattr(
             repair, '_ask',
             lambda *args, _role=role: repair.Diagnosis(
@@ -1074,7 +1083,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
         proj = _make_v2_project_in_state(root / 'projects', WorkflowState.DRAFT_READY)
         logs = root / 'topics/logs' / proj.name
         logs.mkdir(parents=True)
-        (logs / 'blocked.txt').write_text('Draft artifact invalid', encoding='utf-8')
+        write_block_fixture(logs / 'blocked.txt', 'Draft artifact invalid', encoding='utf-8')
         monkeypatch.setattr(
             repair, '_ask',
             lambda *args, _role=role, _step=expected_step: repair.Diagnosis(
@@ -1090,7 +1099,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
     proj_s = _make_v2_project_in_state(root_s / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
     logs_s = root_s / 'topics/logs' / proj_s.name
     logs_s.mkdir(parents=True)
-    (logs_s / 'blocked.txt').write_text('Invalid shorts-plan.yaml', encoding='utf-8')
+    write_block_fixture(logs_s / 'blocked.txt', 'Invalid shorts-plan.yaml', encoding='utf-8')
     monkeypatch.setattr(
         repair, '_ask',
         lambda *args: repair.Diagnosis(
@@ -1114,7 +1123,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
         proj_g = _make_v2_project_in_state(root_g / 'projects', state)
         logs_g = root_g / 'topics/logs' / proj_g.name
         logs_g.mkdir(parents=True)
-        (logs_g / 'blocked.txt').write_text('Post-gate issue', encoding='utf-8')
+        write_block_fixture(logs_g / 'blocked.txt', 'Post-gate issue', encoding='utf-8')
         monkeypatch.setattr(
             repair, '_ask',
             lambda *args, _role=role: repair.Diagnosis(
@@ -1124,7 +1133,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
             ),
         )
         assert repair.repair_once(root_g, proj_g.name) == 'needs_attention'
-        delegation = read_yaml(logs_g / repair.REPORT)['delegation']
+        delegation = read_hold_yaml(logs_g / repair.REPORT)['delegation']
         assert delegation['requires_doctor_reopen'] is True
         assert delegation['status'] == 'awaiting_doctor_reopen'
         assert not (logs_g / 'leader-guidance.yaml').exists()
@@ -1134,7 +1143,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
     proj_r = _make_v2_project_in_state(root_r / 'projects', WorkflowState.NEEDS_MEDICAL_REVISION)
     logs_r = root_r / 'topics/logs' / proj_r.name
     logs_r.mkdir(parents=True)
-    (logs_r / 'blocked.txt').write_text('Release check error', encoding='utf-8')
+    write_block_fixture(logs_r / 'blocked.txt', 'Release check error', encoding='utf-8')
     monkeypatch.setattr(repair, '_release', lambda *args: (_ for _ in ()).throw(ValueError('release blocked')))
     monkeypatch.setattr(
         repair, '_ask',
@@ -1161,7 +1170,7 @@ def test_retry_project_allow_repair_release_and_orphaned_chat_step_marker(tmp_pa
                                           repair.incidents.Target(file='storyboard/storyboard.yaml'),
                                           'visual budget failed'),
     )
-    (logs / 'blocked.txt').write_text('visual budget failed', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'visual budget failed', encoding='utf-8')
 
     # Without allow_repair_release, unchanged validation failure stays held.
     with pytest.raises(ValueError, match='visual budget failed'):
@@ -1195,7 +1204,7 @@ def test_retry_project_allow_repair_release_and_orphaned_chat_step_marker(tmp_pa
     )
     assert not step_marker.exists()
     assert not (logs / 'blocked.txt').exists()
-    assert not (logs / 'production-retry.yaml').exists()
+    assert not hold_fixture_exists(logs / 'production-retry.yaml')
     assert result['retry_status']['allowed'] is True
 
 
@@ -1209,12 +1218,12 @@ def test_station12_stop_video_qa_error_yaml_resilience_and_fingerprints(tmp_path
     # 1. 'Trạm 12 chưa đạt' stops at needs_attention after default auto-retries are exhausted
     called = []
     monkeypatch.setattr(repair, '_ask', lambda *args: called.append(args))
-    (logs / 'blocked.txt').write_text('Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét.', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét.', encoding='utf-8')
     assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
     assert len(called) <= 1
 
     # 2. _verify_retry_validated rejects video-qa.json with status == 'error'
-    (logs / 'blocked.txt').unlink()
+    clear_block_fixture(logs / 'blocked.txt')
     qa_path = project / 'revisions/001/renders/video-qa.json'
     qa_path.parent.mkdir(parents=True, exist_ok=True)
     qa_path.write_text(json.dumps({'status': 'error'}), encoding='utf-8')
@@ -1226,13 +1235,16 @@ def test_station12_stop_video_qa_error_yaml_resilience_and_fingerprints(tmp_path
     assert not ok
     assert 'video-qa.json báo lỗi' in err
 
-    # 3. Corrupt YAML in leader-repair.yaml does not crash repair_once
-    (logs / repair.REPORT).write_text('bad: [yaml', encoding='utf-8')
+    # 3. A corrupt imported repair section does not crash repair_once.
+    from healthvideo.workflows import holds
+
+    with holds.edit(holds.path_for(tmp_path, project.name)) as ledger:
+        ledger.setdefault("migration_errors", {})["repair"] = "Invalid leader-repair.yaml"
     assert repair.repair_once(tmp_path, project.name) == 'repair_failed'
 
     # 4. production_fingerprint & agent_fingerprint track tools/*.py and leader-guidance.yaml
-    tool_file = tmp_path / 'tools/helper.py'
-    tool_file.parent.mkdir(parents=True)
+    tool_file = tmp_path / 'src/healthvideo/workflows/produce.py'
+    tool_file.parent.mkdir(parents=True, exist_ok=True)
     tool_file.write_text('x = 1\n', encoding='utf-8')
     prod_fp0 = production_retry.production_fingerprint(tmp_path, project, WorkflowState.PRODUCTION_IN_PROGRESS)
     agent_fp0 = production_retry.agent_fingerprint(tmp_path, project, 'revise_production', 'brief')
@@ -1310,7 +1322,7 @@ def test_repair_reuses_diagnosis_until_dev_closes_ticket(tmp_path, monkeypatch):
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     blocked = logs / 'blocked.txt'
-    blocked.write_text('bước produce lỗi: exported component missing', encoding='utf-8')
+    write_block_fixture(blocked, 'bước produce lỗi: exported component missing', encoding='utf-8')
     target_src = tmp_path / 'src/healthvideo/workflows/sample.py'
     target_test = tmp_path / 'tests/workflows/test_sample.py'
     target_src.parent.mkdir(parents=True, exist_ok=True)
@@ -1355,7 +1367,7 @@ def test_repair_reuses_diagnosis_until_dev_closes_ticket(tmp_path, monkeypatch):
     assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
     assert steps_called == ['repair_diagnose']
 
-    monkeypatch.setattr(repair, '_release', lambda *_: blocked.unlink())
+    monkeypatch.setattr(repair, '_release', lambda *_: clear_block_fixture(blocked))
     repair.incidents.close_ticket(tmp_path, tickets[0].stem, commit='abc1234')
     assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
     assert repair.repair_once(tmp_path, project.name) == 'waiting_retry'
@@ -1375,7 +1387,7 @@ def test_production_ticket_can_be_closed_before_repair_worker_sees_it(tmp_path, 
     ))
     logs = tmp_path / 'topics/logs' / project.name
     blocked = logs / 'blocked.txt'
-    blocked.write_text('bước produce lỗi: KeyError', encoding='utf-8')
+    write_block_fixture(blocked, 'bước produce lỗi: KeyError', encoding='utf-8')
     ticket = repair.incidents.open_tickets(tmp_path)[0]
     repair.incidents.close_ticket(tmp_path, ticket['id'], commit='abc1234')
     monkeypatch.setattr(repair, '_active', lambda *_: False)
@@ -1384,7 +1396,7 @@ def test_production_ticket_can_be_closed_before_repair_worker_sees_it(tmp_path, 
     def release(root, slug):
         released.append(slug)
         production_retry.clear_retry(root, slug)
-        blocked.unlink()
+        clear_block_fixture(blocked, )
 
     monkeypatch.setattr(repair, '_release', release)
     assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
@@ -1445,7 +1457,7 @@ def test_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch, role):
     detail = 'duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng.'
     if role:
         logs.mkdir(parents=True)
-        (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+        write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
         raw = repair._blocked_incident(tmp_path, slug, layout, detail)
         evidence = repair._editorial_evidence(layout, raw, detail)
         prior = replace(raw, input_hash=repair.canonical_json_hash(evidence), klass='doctor_decision')
@@ -1493,7 +1505,7 @@ def test_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch, role):
     assert [row['status'] for row in history] == (['answered'] if role is None else ['answered', 'superseded'])
     if role is not None:
         guidance.unlink()
-        (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+        write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
         assert repair.repair_once(tmp_path, slug) == 'needs_attention'
         assert not guidance.exists()
 
@@ -1509,7 +1521,7 @@ def test_visual_budget_stop_rechecks_current_usage(tmp_path, monkeypatch, used):
     logs = tmp_path / 'topics/logs' / slug
     blocked = logs / 'blocked.txt'
     logs.mkdir(parents=True)
-    blocked.write_text(
+    write_block_fixture(blocked,
         'bước visual_review lỗi: ReviewBudgetExhausted: Review budget exhausted: visual; 3/3',
         encoding='utf-8',
     )
@@ -1582,7 +1594,7 @@ def test_delegate_post_product_review_routes_to_revise_product_and_escapes_needs
 
         logs = root / 'topics/logs' / proj.name
         logs.mkdir(parents=True, exist_ok=True)
-        (logs / 'blocked.txt').write_text('ValueError: M6.4 final scene must be nonmedical brand_outro', encoding='utf-8')
+        write_block_fixture(logs / 'blocked.txt', 'ValueError: M6.4 final scene must be nonmedical brand_outro', encoding='utf-8')
         monkeypatch.setattr(
             repair, '_ask',
             lambda *args, _role=role: repair.Diagnosis(
@@ -1650,7 +1662,7 @@ def test_chat_change_presentation_repair_carries_requests_and_limits_same_fault(
                 'edits': [],
             }]}],
         })
-        blocked.write_text(block, encoding='utf-8')
+        write_block_fixture(blocked, block, encoding='utf-8')
         assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
         assert repair.doctor_questions.open_question(tmp_path, project.name) is None
         assert read_yaml(project / 'project.yaml')['state'] == 'production_in_progress'
@@ -1663,13 +1675,13 @@ def test_chat_change_presentation_repair_carries_requests_and_limits_same_fault(
         assert not change_request.pending(project)
         assert approval.read_bytes() == approved
 
-    blocked.write_text(
+    write_block_fixture(blocked,
         'dựng lại sau sửa lỗi: R5 storyboard contract failed:\n'
         'Scene S03 shot SH1 frame [0,120): ReferenceDistribution requires a text_window; owner=storyboard_director',
         encoding='utf-8',
     )
     assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
-    counts = read_yaml(logs / repair.REPORT)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
+    counts = read_hold_yaml(logs / repair.REPORT)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
     assert counts['total'] == 3
     assert sorted(counts['by_fault'].values()) == [1, 2]
 
@@ -1697,7 +1709,7 @@ def test_directed_presentation_repair_resumes_video_and_carries_scope(tmp_path, 
     report_path = tmp_path / 'topics/logs' / project.name / repair.REPORT
     used = 6 if from_doctor else 5
     usage = {'by_fault': {'legacy': used}, 'total': used}
-    write_yaml_atomic(report_path, {
+    write_hold_yaml(report_path, {
         'revision': '001', 'attempts': 6, 'phase': 'needs_attention',
         'playbook_auto_counts': {repair._PRESENTATION_RETRY: usage},
     })
@@ -1713,7 +1725,7 @@ def test_directed_presentation_repair_resumes_video_and_carries_scope(tmp_path, 
         )
         write_yaml_atomic(tmp_path / playbook.PLAYBOOK_REL, {'rules': [rule.model_dump(exclude_none=True)]})
         monkeypatch.setattr(repair, '_active', lambda *args: False)
-        (report_path.parent / 'blocked.txt').write_text('Review budget exhausted: product', encoding='utf-8')
+        write_block_fixture(report_path.parent / 'blocked.txt', 'Review budget exhausted: product', encoding='utf-8')
         assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
     guidance = read_yaml(tmp_path / 'topics/logs' / project.name / 'leader-guidance.yaml')
     assert guidance['step'] == 'revise_product'
@@ -1727,7 +1739,7 @@ def test_directed_presentation_repair_resumes_video_and_carries_scope(tmp_path, 
     assert repair.resolve_project_layout(project).manifest.state == WorkflowState.PRODUCTION_IN_PROGRESS
     assert not repair.change_request.pending(project)
     assert approval.read_bytes() == approved
-    counts = read_yaml(report_path)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
+    counts = read_hold_yaml(report_path)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
     assert counts['total'] == 6
     assert counts['by_fault']['legacy'] == used
     assert sum(counts['by_fault'].values()) == 6
@@ -1739,14 +1751,14 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
     logs = tmp_path / 'topics/logs' / project.name
     record = logs / repair.REPORT
     logs.mkdir(parents=True)
-    write_yaml_atomic(record, {
+    write_hold_yaml(record, {
         'revision': '001', 'attempts': 0, 'playbook_auto_counts': {repair._PRESENTATION_RETRY: legacy_count},
     })
     monkeypatch.setattr(repair, '_active', lambda *args: False)
     monkeypatch.setattr(repair, '_release', lambda *args: None)
 
     def repair_fault(scene, start, measurement, expected):
-        (logs / 'blocked.txt').write_text(
+        write_block_fixture(logs / 'blocked.txt',
             'R5 quality failed (estimated=False):\n'
             f'Scene/shot {scene}/SH1 frame [{start},{start + 100}): '
             f'D1 text {measurement}/200 exceeds 25%; owner=storyboard_director',
@@ -1765,7 +1777,7 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
         repair_fault(f'S{i:02d}', 0, 75, 'retry_requested')
     repair_fault('S09', 0, 75, 'awaiting_dev')
     assert repair.doctor_questions.open_question(tmp_path, project.name) is None
-    counts = read_yaml(record)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
+    counts = read_hold_yaml(record)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
     assert counts['total'] == sum(counts['by_fault'].values()) == 6
     assert counts['by_fault'].get('legacy', 0) == legacy_count
     assert sorted(count for fault, count in counts['by_fault'].items() if fault != 'legacy') == (
@@ -1779,7 +1791,7 @@ def test_delegate_answer_reapplies_without_creating_new_question(tmp_path, monke
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('bước produce lỗi: M6.4 final scene must be nonmedical brand_outro', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'bước produce lỗi: M6.4 final scene must be nonmedical brand_outro', encoding='utf-8')
     monkeypatch.setattr(repair, '_active', lambda *args: False)
     monkeypatch.setattr(
         repair, '_ask',
@@ -1812,7 +1824,7 @@ def test_delegate_answer_reapplies_without_creating_new_question(tmp_path, monke
     assert q1 is not None
 
     doctor_questions.answer(tmp_path, project.name, q1['id'], option_id='opt-1')
-    (logs / repair.REPORT).unlink(missing_ok=True)
+    clear_hold_fixture(logs / repair.REPORT, missing_ok=True)
 
     assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
     guidance = read_yaml(logs / 'leader-guidance.yaml')
@@ -1837,7 +1849,7 @@ def test_diagnosis_reused_same_key(job, monkeypatch):
     monkeypatch.setattr(repair, '_ask', ask_retry_declined)
     for _ in range(60):
         # Simulate recovery/reset of the old ephemeral incident counter.
-        (logs / repair.REPORT).unlink(missing_ok=True)
+        clear_hold_fixture(logs / repair.REPORT, missing_ok=True)
         repair.repair_once(root, project.name)
     assert sum(step == 'repair_diagnose' for _, step in stages) == 1
     assert released == []
@@ -1862,7 +1874,7 @@ def test_doctor_retry_button_records_release(tmp_path, monkeypatch):
 
     logs = tmp_path / 'topics/logs/p'
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text(
+    write_block_fixture(logs / 'blocked.txt',
         'duyệt sản phẩm lỗi: Review budget exhausted: product; 4/4; stop_and_present_to_doctor', encoding='utf-8')
     grants = []
     releases = []
@@ -1893,7 +1905,7 @@ def test_repair_poll_with_open_question_does_not_spam_activity_log(tmp_path, mon
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text(
+    write_block_fixture(logs / 'blocked.txt',
         'Review budget exhausted: script; 2/2; issues=[style-09].',
         encoding='utf-8',
     )
@@ -1967,7 +1979,7 @@ def test_legacy_answered_escalation_reopens_when_newer_review_evidence_exists(tm
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     detail = 'duyệt sản phẩm lỗi: Review budget exhausted: product; 3/5; issues=[PR1-01].'
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     rev_dir = project / 'revisions/001'
     budget_path = rev_dir / 'reviews/review-budget.yaml'
     budget_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2040,7 +2052,7 @@ def test_legacy_answered_escalation_still_suppressed_without_newer_evidence(tmp_
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     detail = 'duyệt sản phẩm lỗi: Review budget exhausted: product; 3/5; issues=[PR1-01].'
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     rev_dir = project / 'revisions/001'
     budget_path = rev_dir / 'reviews/review-budget.yaml'
     budget_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2116,7 +2128,7 @@ def test_budget_escalation_deduplicates_old_path_keys(tmp_path, monkeypatch, cha
     write_yaml_atomic(questions.question_path(tmp_path, slug), {
         'id': 'dq-open', 'kind': 'escalation', 'status': 'open', 'incident_key': old_open.key(),
     })
-    (log / 'blocked.txt').write_text(detail, encoding='utf8')
+    write_block_fixture(log / 'blocked.txt', detail, encoding='utf8')
     monkeypatch.setattr(repair, '_active', lambda *args: False)
     monkeypatch.setattr(repair, '_try_apply_playbook', lambda *args, **kwargs: None)
     monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
@@ -2149,7 +2161,7 @@ def _editorial_stop_fixture(root, monkeypatch):
 @pytest.mark.parametrize('option_count', [0, 2])
 def test_hold_diagnosis_routes_to_doctor_or_dev(tmp_path, monkeypatch, option_count):
     slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
-    blocked.write_text('RuntimeError: presentation needs a decision', encoding='utf-8')
+    write_block_fixture(blocked, 'RuntimeError: presentation needs a decision', encoding='utf-8')
     failure = repair._blocked_incident(tmp_path, slug, layout, blocked.read_text(encoding='utf-8'))
     options = [
         {'label': f'Phương án {i}', 'detail': 'Chỉnh hình.', 'action': 'delegate',
@@ -2195,7 +2207,7 @@ def test_product_hold_reopens_after_legacy_budget_evidence_changes(tmp_path, mon
     assert repair._doctor_release(tmp_path, slug, layout, first['id'], first_detail)
     monkeypatch.setattr(repair.review_budget, 'review_budget_status',
                         lambda *args: {'used': 5, 'limit': 6, 'exhausted': False, 'events': []})
-    blocked.write_text('duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng', encoding='utf-8')
+    write_block_fixture(blocked, 'duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng', encoding='utf-8')
     monkeypatch.setattr(repair, '_ask', lambda *args: repair.Diagnosis(
         action='hold', cause='Cần chọn cách sửa sau khi ngân sách đổi.', evidence=['fixture'], brief='Chỉnh hình.',
         doctor_options=[repair.DoctorOption(
@@ -2220,7 +2232,7 @@ def test_editorial_diagnosis_tracks_current_visual_evidence(tmp_path, monkeypatc
     render = rev / 'renders/render-manifest.json'
     write_yaml_atomic(render, {'render_input_sha256': 'old-render'})
     old_detail = 'Review budget exhausted: visual; 2/4; issues=[VIS-OLD]'
-    blocked.write_text(old_detail, encoding='utf-8')
+    write_block_fixture(blocked, old_detail, encoding='utf-8')
 
     def write_budget(used, issue_id, extra):
         result = {
@@ -2256,18 +2268,18 @@ def test_editorial_diagnosis_tracks_current_visual_evidence(tmp_path, monkeypatc
     first = questions.open_question(tmp_path, slug)
     assert first is not None
     questions.answer(tmp_path, slug, first['id'], 'opt-1')
-    assert len(read_yaml(blocked.parent / repair.REPORT)['diagnosis']['doctor_options']) == 3
+    assert len(read_hold_yaml(blocked.parent / repair.REPORT)['diagnosis']['doctor_options']) == 3
 
     if change in {'both', 'render'}:
         write_yaml_atomic(render, {'render_input_sha256': 'new-render'})
     if change == 'both':
         # Simulate the legacy leader record carried forward from an older decision.
         report_path = blocked.parent / repair.REPORT
-        report = read_yaml(report_path)
+        report = read_hold_yaml(report_path)
         report['editorial_diagnosed_incident'] = {
             'state': layout.manifest.state.value, 'reason': old_detail,
         }
-        write_yaml_atomic(report_path, report)
+        write_hold_yaml(report_path, report)
         write_budget(3, 'VIS-NEW', False)
     elif change == 'budget':
         write_budget(3, 'VIS-OLD', False)
@@ -2299,7 +2311,7 @@ def test_editorial_diagnosis_tracks_current_visual_evidence(tmp_path, monkeypatc
 def test_doctor_retry_grant_cannot_cross_review_stages(tmp_path, monkeypatch, first_stage, second_stage, legacy):
     slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
     first_detail = f'Review budget exhausted: {first_stage}; 3/3'
-    blocked.write_text(first_detail, encoding='utf-8')
+    write_block_fixture(blocked, first_detail, encoding='utf-8')
     monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
     monkeypatch.setattr(repair, '_is_repair_production_side_state', lambda layout: False)
     assert repair.repair_once(tmp_path, slug) == 'needs_attention'
@@ -2317,7 +2329,7 @@ def test_doctor_retry_grant_cannot_cross_review_stages(tmp_path, monkeypatch, fi
         question_id=first['id'], slug=slug,
     )
 
-    blocked.write_text(f'Review budget exhausted: {second_stage}; 3/3', encoding='utf-8')
+    write_block_fixture(blocked, f'Review budget exhausted: {second_stage}; 3/3', encoding='utf-8')
     repair.apply_retry_repair_cycle(tmp_path, slug, layout, wake=False, grant_id=f'doctor:{first["id"]}')
     assert repair.review_budget.review_budget_status(layout.artifact_root, second_stage)['grants'] == []
     assert repair.repair_once(tmp_path, slug) == 'needs_attention'
@@ -2325,7 +2337,7 @@ def test_doctor_retry_grant_cannot_cross_review_stages(tmp_path, monkeypatch, fi
     second = questions.open_question(tmp_path, slug)
     assert second is not None and second['id'] != first['id']
 
-    blocked.write_text(first_detail, encoding='utf-8')
+    write_block_fixture(blocked, first_detail, encoding='utf-8')
     repair.apply_retry_repair_cycle(tmp_path, slug, layout, wake=False, grant_id=f'doctor:{first["id"]}')
     assert len(repair.review_budget.review_budget_status(layout.artifact_root, first_stage)['grants']) == 1
 
@@ -2352,7 +2364,7 @@ def test_product_stop_reuses_answer_after_consumed_release(tmp_path, monkeypatch
             signature='repair:station12_presentation_budget',
         )
     else:
-        blocked.write_text(first_detail, encoding='utf-8')
+        write_block_fixture(blocked, first_detail, encoding='utf-8')
         assert repair.repair_once(tmp_path, slug) == 'needs_attention'
         first = questions.open_question(tmp_path, slug)
     questions.answer(tmp_path, slug, first['id'], first['options'][0]['id'])
@@ -2372,7 +2384,7 @@ def test_product_stop_reuses_answer_after_consumed_release(tmp_path, monkeypatch
         monkeypatch.setattr(repair, '_blocked_incident', scoped_failure)
     elif change == 'decision':
         detail = 'Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét trước khi nộp bác sĩ.'
-    blocked.write_text(detail, encoding='utf-8')
+    write_block_fixture(blocked, detail, encoding='utf-8')
     assert repair.repair_once(tmp_path, slug) == 'needs_attention'
     current = questions.open_question(tmp_path, slug)
     if change == 'none':
@@ -2434,18 +2446,18 @@ def test_completed_product_direction_releases_only_stale_duplicate(tmp_path, mon
         'id': 'dq-duplicate', 'kind': 'escalation', 'status': 'open',
         'incident_key': failure.key(), 'context': context,
     })
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
-    monkeypatch.setattr(repair, '_release', lambda *_: (logs / 'blocked.txt').unlink())
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
+    monkeypatch.setattr(repair, '_release', lambda *_: clear_block_fixture(logs / 'blocked.txt'))
     monkeypatch.setattr(repair, '_active', lambda *_: False)
     monkeypatch.setattr(repair, '_try_apply_playbook', lambda *_, **__: None)
     monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *_, **__: pytest.fail('old evidence'))
-    before = (logs / 'incidents.yaml').read_bytes()
+    before = hold_fixture_bytes(logs / 'incidents.yaml')
     if answered:
         assert repair.repair_once(tmp_path, slug) == 'retry_requested'
         assert questions.open_question(tmp_path, slug) is None
         assert questions.history(tmp_path, slug)[-1]['status'] == 'superseded'
         assert not (logs / 'blocked.txt').exists()
-        assert (logs / 'incidents.yaml').read_bytes() == before
+        assert hold_fixture_bytes(logs / 'incidents.yaml') == before
         assert repair.product_review.next_product_action(project) == 'product_review'
         status = repair.review_budget.review_budget_status(rev, 'product')
         assert (status['used'], status['limit'], status['grants']) == (2, 3, [])
@@ -2474,8 +2486,8 @@ def test_fixed_rejected_storyboard_ticket_retries_with_validator_feedback(tmp_pa
         code=f'legacy:{repair.incidents.normalize_legacy_reason(error)}', target=repair.incidents.Target(),
     )
     ticket = repair.incidents.open_ticket(tmp_path, slug, incident, cause=error)
-    (logs / 'blocked.txt').write_text('Chờ dev lead sửa code: ' + error, encoding='utf-8')
-    write_yaml_atomic(logs / repair.REPORT, {
+    write_block_fixture(logs / 'blocked.txt', 'Chờ dev lead sửa code: ' + error, encoding='utf-8')
+    write_hold_yaml(logs / repair.REPORT, {
         'revision': '001', 'phase': 'awaiting_dev', 'dev_ticket': ticket.name,
     })
     repair.incidents.close_ticket(tmp_path, ticket.stem, commit='123abcd')

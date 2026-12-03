@@ -29,6 +29,7 @@ from healthvideo.workflows.runner import RunDeps, gpu_mutex, run_queue
 from tests.helpers import (
     create_long_form_project_fixture,
     create_v2_project_fixture,
+    read_hold_yaml,
     write_posts_fixture,
 )
 from tests.workflows.test_draft import SOURCE, _evidence_ready
@@ -656,7 +657,7 @@ def test_parallel_branches_aggregates_errors_and_preserves_waiting_model_step(
     blocked_text = (tmp_path / "topics/logs" / slug / "blocked.txt").read_text(encoding="utf-8")
     assert "Estimated layout precheck failed" in blocked_text
     assert "voice-prep.yaml script_hash lệch" in blocked_text
-    retry_data = read_yaml(tmp_path / "topics/logs" / slug / "agent-retry.yaml")
+    retry_data = read_hold_yaml(tmp_path / "topics/logs" / slug / "agent-retry.yaml")
     assert "Estimated layout precheck failed" in retry_data["steps"]["storyboard_design"]["reason"]
     assert "voice-prep.yaml script_hash lệch" in retry_data["steps"]["voice_prep"]["reason"]
 
@@ -699,7 +700,7 @@ def test_parallel_branches_aggregates_errors_and_preserves_waiting_model_step(
     report2 = run_queue(root2, deps2, once=True)
     assert report2.waiting_model == [slug2]
     assert report2.blocked == []
-    resume = read_yaml(root2 / "topics/logs" / slug2 / "waiting-model-step.yaml")
+    resume = read_hold_yaml(root2 / "topics/logs" / slug2 / "waiting-model-step.yaml")
     assert resume["step"] == "shorts_plan"
 
 
@@ -751,7 +752,7 @@ def test_unchanged_state_diagnostics_surface_exact_causes_across_steps(tmp_path:
     blocked1 = (root1 / "topics/logs" / slug1 / "blocked.txt").read_text(encoding="utf-8")
     assert "agent không làm đổi trạng thái" in blocked1
     assert "M6.4 final outro must match pinned text" in blocked1
-    retry1 = read_yaml(root1 / "topics/logs" / slug1 / "agent-retry.yaml")
+    retry1 = read_hold_yaml(root1 / "topics/logs" / slug1 / "agent-retry.yaml")
     assert "M6.4 final outro must match pinned text" in retry1["steps"]["draft"]["reason"]
 
     # 2. posts step leaves posts/posts.yaml missing -> exact cause in blocked.txt + agent-retry.yaml
@@ -784,7 +785,7 @@ def test_unchanged_state_diagnostics_surface_exact_causes_across_steps(tmp_path:
     blocked2 = (root2 / "topics/logs" / slug2 / "blocked.txt").read_text(encoding="utf-8")
     assert "agent không làm đổi trạng thái (posts)" in blocked2
     assert POSTS_ARTIFACT in blocked2
-    retry2 = read_yaml(root2 / "topics/logs" / slug2 / "agent-retry.yaml")
+    retry2 = read_hold_yaml(root2 / "topics/logs" / slug2 / "agent-retry.yaml")
     assert POSTS_ARTIFACT in retry2["steps"]["posts"]["reason"]
 
     # 3. research at TOPIC_SELECTED leaves evidence/question.yaml missing -> exact cause

@@ -8,6 +8,13 @@ import pytest
 
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.workflows.runner import AGENT_STEPS, StepKind, next_step
+from tests.helpers import (
+    hold_fixture_bytes,
+    hold_fixture_exists,
+    read_hold_yaml,
+    write_block_fixture,
+    write_hold_yaml,
+)
 
 EXPECTED_STEPS: dict[WorkflowState | None, StepKind] = {
     None: "create",
@@ -93,13 +100,13 @@ def test_run_topic_shorts_repair_through_all_hold_layers(
         "produce", "shorts_plan.invalid", target, 'invalid clip input',
     ))
     logs = tmp_path / 'topics/logs' / project.name
-    (logs / 'blocked.txt').write_text('invalid clip input', encoding='utf-8')
-    write_yaml_atomic(logs / 'leader-repair.yaml', {
+    write_block_fixture(logs / 'blocked.txt', 'invalid clip input', encoding='utf-8')
+    write_hold_yaml(logs / 'leader-repair.yaml', {
         'revision': '001', 'phase': 'needs_attention', 'attempts': 20,
     })
-    leader_bytes = (logs / 'leader-repair.yaml').read_bytes()
-    production_bytes = (logs / 'production-retry.yaml').read_bytes()
-    agent_bytes = (logs / 'agent-retry.yaml').read_bytes()
+    leader_bytes = hold_fixture_bytes(logs / 'leader-repair.yaml')
+    production_bytes = hold_fixture_bytes(logs / 'production-retry.yaml')
+    agent_bytes = hold_fixture_bytes(logs / 'agent-retry.yaml')
     steps = []
 
     def invoke(slots, prompt, **kwargs):
@@ -107,8 +114,8 @@ def test_run_topic_shorts_repair_through_all_hold_layers(
         steps.append(step)
         if step == 'shorts_plan':
             # Selection must preserve every hold until the repair actually succeeds.
-            assert (logs / 'agent-retry.yaml').read_bytes() == agent_bytes
-            assert (logs / 'production-retry.yaml').read_bytes() == production_bytes
+            assert hold_fixture_bytes(logs / 'agent-retry.yaml') == agent_bytes
+            assert hold_fixture_bytes(logs / 'production-retry.yaml') == production_bytes
             assert (logs / 'blocked.txt').is_file()
             if repaired:
                 plan.write_bytes(valid_plan)
@@ -132,8 +139,8 @@ def test_run_topic_shorts_repair_through_all_hold_layers(
     report = runner.RunReport()
     runner._run_topic(tmp_path, deps, entry, report, once=True)
     assert steps == (['shorts_plan'] if plan_status == 'invalid' else [])
-    assert (logs / 'production-retry.yaml').read_bytes() == production_bytes
-    assert (logs / 'leader-repair.yaml').read_bytes() == leader_bytes
+    assert hold_fixture_bytes(logs / 'production-retry.yaml') == production_bytes
+    assert hold_fixture_bytes(logs / 'leader-repair.yaml') == leader_bytes
     assert approval.read_bytes() == approval_bytes
     if plan_status == 'invalid' and repaired:
         assert not report.blocked
@@ -150,11 +157,11 @@ def test_run_topic_shorts_repair_through_all_hold_layers(
             assert again.blocked == [project.name]
         assert steps == (['shorts_plan'] if plan_status == 'invalid' else [])
         if plan_status == 'invalid':
-            record = read_yaml(logs / 'agent-retry.yaml')['steps']['shorts_plan']
+            record = read_hold_yaml(logs / 'agent-retry.yaml')['steps']['shorts_plan']
             assert record['kind'] == 'validation' and record['attempts'] == 1
             assert 'shorts-plan.yaml' in (logs / 'blocked.txt').read_text(encoding='utf-8')
         else:
-            assert (logs / 'agent-retry.yaml').read_bytes() == agent_bytes
+            assert hold_fixture_bytes(logs / 'agent-retry.yaml') == agent_bytes
     assert approval.read_bytes() == approval_bytes
 
 
@@ -202,7 +209,6 @@ def test_existing_invalid_shorts_plan_precedes_visual_review(
     from healthvideo.agents import AgentResult
     from healthvideo.domain.gate_review import GateKind
     from healthvideo.domain.queue import QueueEntry
-    from healthvideo.storage.files import read_yaml
     from healthvideo.workflows import runner
     from healthvideo.workflows.gate_review import approve_gate
     from tests.helpers import create_v2_project_fixture
@@ -258,7 +264,7 @@ def test_existing_invalid_shorts_plan_precedes_visual_review(
             assert report.blocked == [project.name]
             log_dir = tmp_path / 'topics/logs' / project.name
             assert problem in (log_dir / 'blocked.txt').read_text(encoding='utf-8')
-            retry = read_yaml(log_dir / 'agent-retry.yaml')['steps']['shorts_plan']
+            retry = read_hold_yaml(log_dir / 'agent-retry.yaml')['steps']['shorts_plan']
             assert retry['kind'] == 'validation'
             assert problem in retry['reason']
         else:
@@ -318,7 +324,6 @@ def test_production_validation_hold_allows_only_invalid_shorts_repair(
     from healthvideo.agents import AgentResult
     from healthvideo.domain.gate_review import GateKind
     from healthvideo.domain.queue import QueueEntry
-    from healthvideo.storage.files import read_yaml
     from healthvideo.workflows import runner
     from healthvideo.workflows.gate_review import approve_gate
     from healthvideo.workflows.production_retry import record_failure, retry_status
@@ -343,7 +348,7 @@ def test_production_validation_hold_allows_only_invalid_shorts_repair(
     ))
     assert not retry_status(tmp_path, project, state)['allowed']
     retry_path = tmp_path / 'topics/logs' / project.name / 'production-retry.yaml'
-    original_retry = retry_path.read_bytes()
+    original_retry = hold_fixture_bytes(retry_path)
     steps = []
     prompts = []
 
@@ -371,7 +376,7 @@ def test_production_validation_hold_allows_only_invalid_shorts_repair(
     report = runner.RunReport()
     runner._run_topic(tmp_path, deps, entry, report, once=True)
     assert steps == (['shorts_plan'] if plan_status == 'invalid' else [])
-    assert retry_path.read_bytes() == original_retry
+    assert hold_fixture_bytes(retry_path) == original_retry
     if plan_status == 'invalid':
         assert problem in prompts[0]
         assert report.blocked == ([] if repaired else [project.name])
@@ -379,7 +384,7 @@ def test_production_validation_hold_allows_only_invalid_shorts_repair(
         if not repaired:
             # One validation attempt per agent input fingerprint, persisted across scans.
             log_dir = retry_path.parent
-            record = read_yaml(log_dir / 'agent-retry.yaml')['steps']['shorts_plan']
+            record = read_hold_yaml(log_dir / 'agent-retry.yaml')['steps']['shorts_plan']
             assert record['kind'] == 'validation'
             assert record['attempts'] == 1
             for _ in range(3):
@@ -401,7 +406,6 @@ def test_production_validation_hold_allows_only_invalid_shorts_repair(
 ])
 def test_runner_persists_shared_exception_classification(tmp_path, monkeypatch, error, kind, returned_result):
     from healthvideo.domain.queue import QueueEntry
-    from healthvideo.storage.files import read_yaml
     from healthvideo.workflows import runner
     from tests.helpers import create_v2_project_fixture
 
@@ -424,7 +428,7 @@ def test_runner_persists_shared_exception_classification(tmp_path, monkeypatch, 
     status, *_ = runner._run_agent_invocation(tmp_path, deps, entry, project,
         runner.RunReport(), step='research', brief_context='fixture', log_dir=tmp_path / 'logs')
     assert status == 'blocked'
-    record = read_yaml(tmp_path / 'topics/logs' / project.name / 'agent-retry.yaml')['steps']['research']
+    record = read_hold_yaml(tmp_path / 'topics/logs' / project.name / 'agent-retry.yaml')['steps']['research']
     expected_kind = kind if returned_result else 'configuration'
     assert record['kind'] == expected_kind
     if returned_result and isinstance(error, PermissionError):
@@ -552,7 +556,6 @@ def test_critic_with_no_independent_fallback_stops_before_budget(critic_job, r5)
 
 @pytest.mark.parametrize('stage', ['script', 'product', 'visual'])
 def test_r5_interrupted_calls_back_off_without_using_budget(critic_job, stage):
-    from healthvideo.storage.files import read_yaml
     from healthvideo.workflows.review_budget import review_budget_status
 
     project, revision, _, _, calls, run = critic_job
@@ -570,7 +573,7 @@ def test_r5_interrupted_calls_back_off_without_using_budget(critic_job, stage):
     status = review_budget_status(revision, stage)
     assert status['used'] == 0
     assert status['events'][0]['evidence']['outcome'] == 'failed'
-    journal = read_yaml(root / 'topics/logs' / project.name / 'incidents.yaml')
+    journal = read_hold_yaml(root / 'topics/logs' / project.name / 'incidents.yaml')
     station_rows = [row for row in journal['incidents'] if row['incident']['station'] == step]
     assert any(a['outcome'] == 'failed' for row in station_rows for a in row['attempts'])
 
@@ -578,7 +581,7 @@ def test_r5_interrupted_calls_back_off_without_using_budget(critic_job, stage):
 @pytest.mark.parametrize('stage', ['script', 'product', 'visual'])
 def test_r5_successful_exit_without_fresh_report_is_retryable(critic_job, stage):
     from healthvideo.agents import AgentResult
-    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.storage.files import write_yaml_atomic
     from healthvideo.workflows.review_budget import review_budget_status
 
     project, revision, _, _, _, run = critic_job
@@ -593,7 +596,7 @@ def test_r5_successful_exit_without_fresh_report_is_retryable(critic_job, stage)
         return AgentResult('fixture', True, False, log)
 
     assert run(step, invoke=invoke)[0] == 'blocked'
-    retry = read_yaml(project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml')['steps'][step]
+    retry = read_hold_yaml(project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml')['steps'][step]
     assert retry['kind'] == 'transient'
     assert f'{stage}-review.yaml' in retry['reason']
     status = review_budget_status(revision, stage)
@@ -688,7 +691,6 @@ def test_research_blocked_reason_is_not_missing_output(tmp_path):
     from healthvideo.agents import AgentResult
     from healthvideo.domain.project_v2 import WorkflowState
     from healthvideo.domain.queue import QueueEntry
-    from healthvideo.storage.files import read_yaml
     from healthvideo.storage.queue import add_to_queue
     from healthvideo.workflows.runner import RunDeps, run_queue
     from tests.helpers import create_v2_project_fixture
@@ -721,8 +723,8 @@ def test_research_blocked_reason_is_not_missing_output(tmp_path):
     assert 'Thiếu toàn văn RCT gốc' in blocked
     assert 'expert-brief' not in blocked
     assert 'không làm đổi trạng thái' not in blocked
-    assert not (logs / 'agent-retry.yaml').exists()
-    journal = read_yaml(logs / 'incidents.yaml')
+    assert not hold_fixture_exists(logs / 'agent-retry.yaml')
+    journal = read_hold_yaml(logs / 'incidents.yaml')
     assert any(
         a['outcome'] == 'blocked_with_reason'
         for row in journal['incidents']
@@ -734,7 +736,6 @@ def test_writer_keep_script_is_submitted_unchanged(tmp_path):
     from healthvideo.agents import AgentResult
     from healthvideo.domain.project_v2 import WorkflowState
     from healthvideo.domain.queue import QueueEntry
-    from healthvideo.storage.files import read_yaml
     from healthvideo.storage.queue import add_to_queue
     from healthvideo.workflows.runner import RunDeps, run_queue
     from tests.helpers import create_v2_project_fixture
@@ -764,7 +765,7 @@ def test_writer_keep_script_is_submitted_unchanged(tmp_path):
     assert report.advanced == [project.name]
     assert report.outcomes[project.name] == ['submitted']
     assert script_file.read_bytes() == before_bytes
-    journal = read_yaml(tmp_path / 'topics/logs' / project.name / 'incidents.yaml')
+    journal = read_hold_yaml(tmp_path / 'topics/logs' / project.name / 'incidents.yaml')
     assert any(
         row['incident']['station'] == 'revise_medical'
         and any(a['outcome'] == 'submitted' for a in row['attempts'])
@@ -1095,7 +1096,7 @@ def test_runner_skips_project_with_open_dev_ticket(tmp_path):
     logs_dir.mkdir(parents=True, exist_ok=True)
     blocked_path = logs_dir / 'blocked.txt'
     sentinel_blocked = 'Chờ dev lead sửa code: lỗi dựng đã mở phiếu kỹ thuật.'
-    blocked_path.write_text(sentinel_blocked, encoding='utf-8')
+    write_block_fixture(blocked_path, sentinel_blocked, encoding='utf-8')
 
     incident = incidents.Incident(
         revision='001',
@@ -1900,7 +1901,7 @@ def test_doctor_review_retry_waits_for_provider_without_consuming_decision(criti
 
     outcome, *_ = run('visual_review', invoke=invoke)
     assert outcome == 'waiting_model'
-    assert (logs / 'waiting-model-step.yaml').is_file()
+    assert hold_fixture_exists(logs / 'waiting-model-step.yaml')
     assert not (logs / 'blocked.txt').is_file()
     assert incidents.attempts_for(root, slug, failure.key()) == []
     budget = review_budget.review_budget_status(revision, 'visual')

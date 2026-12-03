@@ -8,7 +8,12 @@ import pytest
 from healthvideo import cli
 from healthvideo.storage.files import read_yaml
 from healthvideo.workflows import dashboard, factory
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import (
+    create_v2_project_fixture,
+    read_hold_yaml,
+    write_block_fixture,
+    write_hold_yaml,
+)
 
 
 @pytest.fixture
@@ -1085,7 +1090,7 @@ def test_quota_retry_error_and_malformed_sidecar_states(tmp_path, monkeypatch):
 
     from healthvideo.agents import QUOTA_FILE, QuotaBook
     from healthvideo.company import load_company
-    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows import production_retry
 
     monkeypatch.setattr(factory, 'running_pid', lambda _: None)
     fixed_now = datetime(2026, 11, 14, 15, 0, 0, tzinfo=UTC)
@@ -1117,12 +1122,12 @@ def test_quota_retry_error_and_malformed_sidecar_states(tmp_path, monkeypatch):
         posts_yaml.unlink()
 
     # 3. Valid transient agent-retry.yaml with future retry_after -> waiting_retry.
-    _create_named_v2_project(tmp_path / 'projects', 'nghien-cuu', 'research_in_progress')
-    write_yaml_atomic(tmp_path / 'topics/logs/nghien-cuu/agent-retry.yaml', {
+    research = _create_named_v2_project(tmp_path / 'projects', 'nghien-cuu', 'research_in_progress')
+    write_hold_yaml(tmp_path / 'topics/logs/nghien-cuu/agent-retry.yaml', {
         'version': 1,
         'steps': {
             'research': {
-                'fingerprint': 'fp1',
+                'fingerprint': production_retry.agent_fingerprint(tmp_path, research, 'research', ''),
                 'kind': 'transient',
                 'attempts': 1,
                 'reason': 'TimeoutExpired: network slow',
@@ -1144,7 +1149,7 @@ def test_quota_retry_error_and_malformed_sidecar_states(tmp_path, monkeypatch):
     )
     ed_log = tmp_path / 'topics/logs/sua-hinh'
     ed_log.mkdir(parents=True, exist_ok=True)
-    (ed_log / 'blocked.txt').write_text('bước revise_production lỗi: invalid svg\n', encoding='utf-8')
+    write_block_fixture(ed_log / 'blocked.txt', 'bước revise_production lỗi: invalid svg\n', encoding='utf-8')
 
     comp = dashboard.company_roster(tmp_path, now=lambda: fixed_now)
     by_id = {r['id']: r for r in comp['roles']}
@@ -1323,11 +1328,11 @@ def test_waiting_model_step_precedence_staleness_terminal_and_corrupt(tmp_path, 
     brief_a = json.dumps({'title': entry_a.title, 'question': entry_a.question, 'doctor_note': entry_a.doctor_note}, sort_keys=True)
     p_prio = _create_named_v2_project(tmp_path / 'projects', 'prio-case', 'awaiting_medical_review')
     production_retry.record_model_resume(tmp_path, p_prio, 'draft', brief_a)
-    write_yaml_atomic(tmp_path / 'topics/logs/prio-case/agent-retry.yaml', {
+    write_hold_yaml(tmp_path / 'topics/logs/prio-case/agent-retry.yaml', {
         'version': 1,
         'steps': {
             'research': {
-                'fingerprint': 'fp-res',
+                'fingerprint': production_retry.agent_fingerprint(tmp_path, p_prio, 'research', brief_a),
                 'kind': 'transient',
                 'attempts': 1,
                 'reason': 'Timeout',
@@ -1380,7 +1385,7 @@ def test_waiting_model_step_precedence_staleness_terminal_and_corrupt(tmp_path, 
     dashboard.company_roster(tmp_path, now=lambda: fixed_now)
 
     _create_named_v2_project(tmp_path / 'projects', 'corrupt-step', 'awaiting_video_review')
-    write_yaml_atomic(
+    write_hold_yaml(
         tmp_path / 'topics/logs/corrupt-step/waiting-model-step.yaml',
         {'version': 2, 'step': 'posts', 'fingerprint': 'abc'},
     )
@@ -1418,12 +1423,12 @@ def test_extreme_boundary_timestamps_do_not_crash_on_windows(tmp_path, monkeypat
     if posts_yaml.exists():
         posts_yaml.unlink()
 
-    _create_named_v2_project(tmp_path / 'projects', 'max-agent', 'research_in_progress')
-    write_yaml_atomic(tmp_path / 'topics/logs/max-agent/agent-retry.yaml', {
+    p_agent = _create_named_v2_project(tmp_path / 'projects', 'max-agent', 'research_in_progress')
+    write_hold_yaml(tmp_path / 'topics/logs/max-agent/agent-retry.yaml', {
         'version': 1,
         'steps': {
             'research': {
-                'fingerprint': 'fp-max',
+                'fingerprint': production_retry.agent_fingerprint(tmp_path, p_agent, 'research', ''),
                 'kind': 'transient',
                 'attempts': 1,
                 'reason': 'Max deadline',
@@ -1436,7 +1441,7 @@ def test_extreme_boundary_timestamps_do_not_crash_on_windows(tmp_path, monkeypat
     (p_prod / 'revisions/001/posts').mkdir(parents=True, exist_ok=True)
     write_yaml_atomic(p_prod / 'revisions/001/posts/posts.yaml', {'title': 'ok'})
     prod_fp = production_retry.production_fingerprint(tmp_path, p_prod, WorkflowState.MEDICALLY_APPROVED)
-    write_yaml_atomic(tmp_path / 'topics/logs/max-prod/production-retry.yaml', {
+    write_hold_yaml(tmp_path / 'topics/logs/max-prod/production-retry.yaml', {
         'fingerprint': prod_fp,
         'kind': 'transient',
         'attempts': 1,
@@ -1787,9 +1792,9 @@ def _handler_of(tmp_path, monkeypatch, state, *, jobs=(), repair=None, blocked=N
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True, exist_ok=True)
     if repair is not None:
-        write_yaml_atomic(logs / 'leader-repair.yaml', repair)
+        write_hold_yaml(logs / 'leader-repair.yaml', repair)
     if blocked is not None:
-        (logs / 'blocked.txt').write_text(blocked, encoding='utf-8')
+        write_block_fixture(logs / 'blocked.txt', blocked, encoding='utf-8')
     if paused:
         write_yaml_atomic(logs / 'paused.yaml', {'reason': 'Bác sĩ muốn xem lại'})
     live = [dict(job, slug=project.name) for job in jobs]
@@ -2510,7 +2515,6 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
 
     from healthvideo.domain.gate_review import GateKind
     from healthvideo.domain.project_v2 import WorkflowState
-    from healthvideo.storage.files import write_yaml_atomic
     from healthvideo.workflows import (
         chat,
         dashboard_operations,
@@ -2525,7 +2529,7 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True, exist_ok=True)
     future_iso = (datetime.now(UTC) + timedelta(minutes=15)).isoformat()
-    write_yaml_atomic(logs / 'leader-repair.yaml', {
+    write_hold_yaml(logs / 'leader-repair.yaml', {
         'revision': '001',
         'phase': 'needs_attention',
         'attempts': 2,
@@ -2540,9 +2544,9 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
         RuntimeError('temporary provider timeout'),
     )
     prod_retry_file = logs / 'production-retry.yaml'
-    prod_rec = read_yaml(prod_retry_file)
+    prod_rec = read_hold_yaml(prod_retry_file)
     assert prod_rec['retry_after'] != future_iso
-    (logs / 'blocked.txt').write_text('bước produce lỗi: timeout', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'bước produce lỗi: timeout', encoding='utf-8')
     q = doctor_questions.ask(
         tmp_path,
         project.name,
@@ -2576,7 +2580,7 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
     assert res['answered']['status'] == 'answered'
     assert not (logs / 'blocked.txt').exists()
     assert (tmp_path / 'cache/xuong-wakeup.stamp').is_file()
-    updated_rep = read_yaml(logs / 'leader-repair.yaml')
+    updated_rep = read_hold_yaml(logs / 'leader-repair.yaml')
     assert updated_rep['attempts_before_incident'] == 2
     assert 'phase' not in updated_rep
 
@@ -2623,7 +2627,7 @@ def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monke
     rev = project / 'revisions/001'
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    (logs / 'blocked.txt').write_text('Review budget exhausted: product; 3/3', encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', 'Review budget exhausted: product; 3/3', encoding='utf-8')
     write_yaml_atomic(rev / product_review.LOG, {'rounds': [{
         'round': 3, 'passed': False, 'issues': [
             {'issue_id': f'PR1-{i:02d}', 'criterion': 'hinh_ro', 'at': 'S05@00:48',
@@ -2724,7 +2728,7 @@ def test_worker_station12_escalation_applies_the_selected_route(tmp_path, monkey
     logs = tmp_path / 'topics/logs' / slug
     logs.mkdir(parents=True)
     detail = 'duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng.'
-    (logs / 'blocked.txt').write_text(detail, encoding='utf-8')
+    write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     write_yaml_atomic(rev / product_review.RENDER_MANIFEST, {'input_hash': 'render-5'})
     budget_path = rev / review_budget.LEDGER
     write_yaml_atomic(budget_path, {'version': 1, 'stages': {'product': [
@@ -2815,12 +2819,11 @@ def test_worker_station12_escalation_applies_the_selected_route(tmp_path, monkey
 
 
 def test_repair_summary_hides_stale_interrupted_when_project_not_blocked(tmp_path):
-    from healthvideo.storage.files import write_yaml_atomic
 
     roles = dashboard._role_names()
     logs = tmp_path / 'topics/logs/topic-a'
     logs.mkdir(parents=True)
-    write_yaml_atomic(logs / 'leader-repair.yaml', {
+    write_hold_yaml(logs / 'leader-repair.yaml', {
         'revision': '001',
         'phase': 'interrupted',
         'attempts': 0,
@@ -2828,7 +2831,7 @@ def test_repair_summary_hides_stale_interrupted_when_project_not_blocked(tmp_pat
     })
     assert dashboard._project_repair_summary(tmp_path, 'topic-a', roles) is None
 
-    write_yaml_atomic(logs / 'leader-repair.yaml', {
+    write_hold_yaml(logs / 'leader-repair.yaml', {
         'revision': '001',
         'phase': 'diagnosing',
         'attempts': 1,

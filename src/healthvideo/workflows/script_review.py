@@ -398,10 +398,21 @@ def next_script_action(
     return 'draft'
 
 
-def require_passed_review(project: Path) -> None:
+def external_review_needed(project: Path) -> bool:
+    artifact_root = _root(project)
+    rounds = _rounds(artifact_root)
+    rounds = [*rounds, *review_budget.unprojected_results(artifact_root, "script", rounds)]
+    return not rounds or rounds[-1].get("script_sha256") != script_hash(project)
+
+
+def require_passed_review(project: Path, *, recover: bool = True) -> None:
     """Require a current pass, or a valid non-safety advisory round for external cuts."""
-    review_budget.recover_results(_root(project))
-    rounds = _rounds(_root(project))
+    artifact_root = _root(project)
+    if recover:
+        review_budget.recover_results(artifact_root)
+    rounds = _rounds(artifact_root)
+    if not recover:
+        rounds = [*rounds, *review_budget.unprojected_results(artifact_root, "script", rounds)]
     if not rounds:
         raise ValueError('Trạm 07 chưa có kết quả kiểm duyệt kịch bản.')
     latest = rounds[-1]

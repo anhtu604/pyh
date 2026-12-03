@@ -8,6 +8,7 @@ import pytest
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.telemetry import ACTIVITY_FILE
 from healthvideo.workflows import incidents
+from tests.helpers import read_hold_yaml, write_hold_yaml
 
 
 def sample(**changes):
@@ -219,8 +220,8 @@ def test_legacy_records_load(tmp_path):
     assert incidents.open_ticket(tmp_path, "topic", equivalent, cause="same fault") == path
     for counts in (2, {"presentation": {"by_fault": {"old fault": 2}}}, {"old fault": 2}, "2"):
         leader = tmp_path / "topics/logs/topic/leader-repair.yaml"
-        write_yaml_atomic(leader, {"playbook_auto_counts": counts})
-        assert normalize_auto_counts(read_yaml(leader)["playbook_auto_counts"])
+        write_hold_yaml(leader, {"playbook_auto_counts": counts})
+        assert normalize_auto_counts(read_hold_yaml(leader)["playbook_auto_counts"])
 
 
 def test_incident_claim_is_exclusive(tmp_path):

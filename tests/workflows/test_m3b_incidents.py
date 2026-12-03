@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -26,7 +25,13 @@ from healthvideo.workflows import (
 from healthvideo.workflows.production_retry import clear_agent_retry
 from healthvideo.workflows.runner import RunDeps, run_queue
 from healthvideo.workflows.step_preflight import preflight
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import (
+    clear_block_fixture,
+    create_v2_project_fixture,
+    hold_fixture_exists,
+    read_hold_yaml,
+    write_block_fixture,
+)
 
 
 def _record_passing_script_review(project: Path) -> None:
@@ -128,8 +133,8 @@ def test_edit_script_without_line_ids_unchanged_script_marks_applied_and_advance
     assert "rewrite_pending_hash" not in log_data
 
     retry_file = tmp_path / "topics/logs" / project.name / "agent-retry.yaml"
-    if retry_file.is_file():
-        assert "draft" not in (read_yaml(retry_file).get("steps") or {})
+    if hold_fixture_exists(retry_file):
+        assert "draft" not in (read_hold_yaml(retry_file).get("steps") or {})
 
     # Next step: the fixture's passed review still matches the unchanged script, so no
     # critic round is spent; the python submit_medical step runs instead.
@@ -218,7 +223,7 @@ def test_edit_script_abandoned_after_two_attempts_without_third_agent_call(tmp_p
 
     # Clear retry hold and try Attempt 2 -> blocked, attempts == 2.
     clear_agent_retry(tmp_path, project.name, "draft")
-    (tmp_path / "topics/logs" / project.name / "blocked.txt").unlink(missing_ok=True)
+    clear_block_fixture(tmp_path / "topics/logs" / project.name / "blocked.txt", missing_ok=True)
     report2 = run_queue(tmp_path, _deps(fake_invoke), once=True)
     assert project.name in report2.blocked
     assert calls == ["draft", "draft"]
@@ -227,7 +232,7 @@ def test_edit_script_abandoned_after_two_attempts_without_third_agent_call(tmp_p
 
     # Attempt 3: exceeds MAX_EDIT_SCRIPT_ATTEMPTS (2) -> abandoned, chat notice logged, NO 3rd draft call.
     clear_agent_retry(tmp_path, project.name, "draft")
-    (tmp_path / "topics/logs" / project.name / "blocked.txt").unlink(missing_ok=True)
+    clear_block_fixture(tmp_path / "topics/logs" / project.name / "blocked.txt", missing_ok=True)
     run_queue(tmp_path, _deps(fake_invoke), once=True)
 
     req_data = read_yaml(req_file)
@@ -245,7 +250,7 @@ def test_repair_action_opens_dev_ticket_without_invoking_repair_engineer(tmp_pat
     project = create_v2_project_fixture(tmp_path / "projects", state=WorkflowState.DRAFT_READY)
     logs = tmp_path / "topics/logs" / project.name
     logs.mkdir(parents=True)
-    (logs / "blocked.txt").write_text("RuntimeError: parser crash on scene S02\n", encoding="utf-8")
+    write_block_fixture(logs / "blocked.txt", "RuntimeError: parser crash on scene S02\n", encoding="utf-8")
 
     monkeypatch.setattr(repair, "_active", lambda *args: False)
     monkeypatch.setattr(playbook, "DEFAULT_AUTO_RETRIES", 0)
@@ -288,7 +293,7 @@ def test_repair_action_opens_dev_ticket_without_invoking_repair_engineer(tmp_pat
     assert ticket["status"] == "open"
     assert datetime.fromisoformat(ticket["opened_at"]).tzinfo is not None
 
-    report = read_yaml(logs / repair.REPORT)
+    report = read_hold_yaml(logs / repair.REPORT)
     assert report["phase"] == "awaiting_dev"
     assert report["attempts"] == 0
 
@@ -349,8 +354,8 @@ def test_block_left_over_from_before_the_gate_is_cleared_not_escalated(tmp_path:
     project = _setup_queue_project(tmp_path, state=WorkflowState.AWAITING_MEDICAL_REVIEW)
     logs = tmp_path / "topics/logs" / project.name
     logs.mkdir(parents=True, exist_ok=True)
-    (logs / "blocked.txt").write_text("lỗi xử lý chủ đề: ValueError: Góp ý y khoa chưa có vị trí\n", encoding="utf-8")
-    submitted = (project / "project.yaml").stat().st_mtime
-    os.utime(logs / "blocked.txt", (submitted - 60, submitted - 60))  # written before the resubmission
+    submitted = (project / "project.yaml").stat().st_mtime_ns
+    write_block_fixture(logs / "blocked.txt", "lỗi xử lý chủ đề: ValueError: Góp ý y khoa chưa có vị trí\n",
+                        mtime_ns=submitted - 60_000_000_000)
     assert repair.repair_once(tmp_path, project.name) == "idle"
     assert not (logs / "blocked.txt").exists()

@@ -27,7 +27,7 @@ from healthvideo.env import (
 from healthvideo.storage.files import read_yaml, write_text_atomic, write_yaml_atomic
 from healthvideo.storage.queue import load_queue
 from healthvideo.storage.revisions import create_revision
-from healthvideo.workflows import app_update, doctor_questions, incidents
+from healthvideo.workflows import app_update, doctor_questions, holds, incidents
 from healthvideo.workflows.gate_review import resume_gate
 from healthvideo.workflows.package import package_project
 from healthvideo.workflows.production_retry import clear_retry, retry_deadlines
@@ -69,7 +69,7 @@ def _sleep_until_wakeup(root: Path, delay: float, *, sleep: Callable = time.slee
             break
 
 
-def gate_for_project(path: Path, project: ProjectManifestV2) -> str | None:
+def gate_for_project(path: Path, project: ProjectManifestV2, *, recover: bool = True) -> str | None:
     """Expose a doctor gate only after a passing critic review of current artifacts."""
     gate = GATES.get(project.state)
     if gate is None:
@@ -77,9 +77,9 @@ def gate_for_project(path: Path, project: ProjectManifestV2) -> str | None:
     from healthvideo.workflows import product_review, script_review
 
     try:
-        script_review.require_passed_review(path)
+        script_review.require_passed_review(path, recover=recover)
         if gate == 'video':
-            product_review.require_passed_review(path)
+            product_review.require_passed_review(path, recover=recover)
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return gate
@@ -432,7 +432,8 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
                              if (back := waiting_until(root, slug)) is not None]
                     backs.extend(back for entry in load_queue(root)
                                  if doctor_questions.open_question(root, entry.slug) is None
-                                 for back in retry_deadlines(root, entry.slug))
+                                 for back in retry_deadlines(root, entry.slug,
+                                                             reported_blocked=entry.slug in report.blocked))
                     if backs:  # wake when the first paused topic's model returns
                         wait = (min(backs) - datetime.now(UTC)).total_seconds()
                         delay = min(interval, max(1.0, wait))
@@ -454,7 +455,7 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
                                 except Exception:  # noqa: BLE001 - publication must not fail packaging
                                     logger.warning('Tự động đăng chưa chạy được; kiểm tra tab Kênh.')
                                 clear_retry(root, path.name)
-                                (logs / path.name / 'blocked.txt').unlink(missing_ok=True)
+                                holds.clear_block(root, path.name)
                                 event = 'đã đóng gói'
                             except (OSError, TypeError, ValueError) as error:
                                 event = f'bị chặn đóng gói: {error}'
@@ -466,7 +467,7 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
                             event = 'đã đóng gói'
                         elif project.state == WorkflowState.BLOCKED or path.name in report.blocked:
                             note = logs / path.name / 'blocked.txt'
-                            deadlines = retry_deadlines(root, path.name)
+                            deadlines = retry_deadlines(root, path.name, reported_blocked=path.name in report.blocked)
                             label = (f'đang chờ thử lại lúc {min(deadlines).isoformat()}: '
                                      if deadlines else 'bị chặn: ')
                             event = label + (note.read_text(encoding='utf-8') if note.exists() else project.state.value)

@@ -26,6 +26,7 @@ from healthvideo.workflows import (
     runner,
     telegram_bot,
 )
+from tests.helpers import hold_fixture_exists
 
 
 def _completed(stdout: str = '', returncode: int = 0) -> subprocess.CompletedProcess:
@@ -426,7 +427,7 @@ def test_update_pending_blocks_new_factory_and_repair_without_errors(tmp_path):
     )
     assert status == 'busy'
     assert called == []
-    assert not (tmp_path / 'topics/logs/demo-topic' / repair_service.REPORT).exists()
+    assert not hold_fixture_exists(tmp_path / 'topics/logs/demo-topic' / repair_service.REPORT)
 
     # 3. Chat stays live: a doctor message must never be stranded while waiting; the
     # drain loop simply waits for that short chat to finish.
