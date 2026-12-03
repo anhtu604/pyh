@@ -717,3 +717,8 @@ phases:
     status: done
     owner: codex
     note: 'Merge c64eea4: pytest 3824 đạt, Ruff sạch. Cùng lỗi lặp 3 lượt thì dừng, hỏi bác sĩ hoặc mở phiếu; Hóc, Uống đi tiếp sang dựng; HIV sửa đúng part S49.'
+  - id: FIX.TOKEN1
+    title: 'Thu gọn prompt agent: chỉ đạo hiện hành, bỏ tài liệu không thuộc vai, luật trả lời ngắn'
+    status: doing
+    owner: agy
+    note: 'Đo 2026-12-03: 62 prompt/ngày, trung bình 46 KB, lớn nhất 80 KB; 53 KB là chỉ đạo dồn lại.'
