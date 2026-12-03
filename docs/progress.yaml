@@ -689,9 +689,9 @@ phases:
     note: 'Xong 2155842: một hàm quyết định, một sổ giữ/nhả; chỗ dừng thiếu lối ra tự mở phiếu; commit không liên quan không nhả hold. Replay 14/14 (hai ca kẹt mốc đã đi tiếp). pytest 3766 đạt, vitest 546, tsc, Ruff sạch.'
   - id: ROOT.5
     title: 'Hội chẩn có khuôn: người chấm, vai sửa và điều phối viên chốt một phương án khi lỗi lặp hoặc ngoài quyền'
-    status: doing
+    status: done
     owner: codex
-    note: 'Phần A xong d99de17 (agy): khuôn biên bản, bộ kiểm, prompt ba vai, 165 test đạt; chưa nối vào xưởng. Phần B (codex) nối vào hàm quyết định sau ROOT.2.'
+    note: 'Xong: khuôn d99de17 (agy), nối vào xưởng a2294fe (codex). pytest 3784 đạt, Ruff sạch. Mới kiểm bằng fixture và agent giả lập; xem lần chạy thật đầu tiên sau Cập nhật.'
   - id: FIX.LIVE3
     title: 'Ba phiếu dev đang mở: Hóc xương cá dựng lặp dùng lại bản xem trước; HIV S89 không mở khóa được; Uống 1 viên C còn chỉ dẫn cũ sai'
     status: done
