@@ -19,6 +19,7 @@ from healthvideo.storage.files import (
     AgentEncodingError,
     canonical_json_hash,
     read_yaml,
+    sha256_file,
     write_yaml_atomic,
 )
 from healthvideo.telemetry import ACTIVITY_FILE
@@ -680,6 +681,114 @@ def open_tickets(root: Path) -> list[dict[str, Any]]:
     ]
 
 
+_TICKET_PNG = re.compile(r"(?<![\w./\\-])assets/(?:[\w-]+/)*[\w.-]+\.png(?![\w./\\-])")
+
+
+def ticket_asset_paths(ticket: dict) -> list[str]:
+    if ticket.get("station") != "produce" or ticket.get("code") != "needs_asset.visual_exhausted":
+        return []
+    if "asset_baseline" in ticket:
+        return sorted(ticket["asset_baseline"])
+    paths = _TICKET_PNG.findall(str(ticket.get("cause") or ""))
+    return sorted(set(paths).union(path for path in ticket.get("files", ()) if _TICKET_PNG.fullmatch(path)))
+
+
+def _ticket_asset_root(root: Path, ticket: dict) -> Path:
+    from healthvideo.storage.project_layout import resolve_project_layout
+
+    project = root / "projects" / ticket["slug"]
+    layout = resolve_project_layout(project)
+    expected = project.parent.resolve() / project.name / "revisions" / ticket["revision"]
+    if layout.manifest.active_revision != ticket["revision"] or layout.artifact_root.resolve() != expected:
+        raise ValueError("Phiếu dựng hình cần đúng revision hiện hành của dự án.")
+    return layout.artifact_root
+
+
+def _manifest_recipe(row: dict) -> str | None:
+    if row.get("prompt") is None or row.get("seed") is None:
+        return None
+    return canonical_json_hash([row["prompt"], row["seed"]])
+
+
+def _ticket_asset_evidence(revision: Path, paths: Sequence[str]) -> dict[str, dict]:
+    from healthvideo.workflows.visual_review import _safe_path
+
+    manifest = _safe_path(revision, "assets/asset-manifest.yaml")
+    records = {row["path"]: row for row in read_yaml(manifest).get("assets", ())} if manifest.is_file() else {}
+    result = {}
+    for name in paths:
+        if not _TICKET_PNG.fullmatch(name):
+            raise ValueError("Đường dẫn PNG trên phiếu dựng hình không hợp lệ.")
+        png = _safe_path(revision, name)
+        sidecar = _safe_path(revision, str(Path(name).with_suffix(".flux.json").as_posix()))
+        png_sha = sha256_file(png) if png.is_file() else None
+        recipe_sha = None
+        recipe_mtime = None
+        if sidecar.is_file():
+            try:
+                recipe = json.loads(sidecar.read_text(encoding="utf-8"))
+            except (UnicodeError, json.JSONDecodeError):
+                recipe = None
+            if isinstance(recipe, dict) and png_sha and recipe.get("sha256") == png_sha:
+                digest = recipe.get("recipe_sha256")
+                if isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest):
+                    recipe_sha = digest
+                    recipe_mtime = sidecar.stat().st_mtime
+        result[name] = {
+            "png": png_sha, "sidecar": recipe_sha, "manifest": _manifest_recipe(records.get(name, {})),
+            "png_mtime": png.stat().st_mtime if png_sha else None,
+            "sidecar_mtime": recipe_mtime,
+            "manifest_mtime": manifest.stat().st_mtime if name in records else None,
+        }
+    return result
+
+
+def _asset_ticket_fix(root: Path, ticket: dict, paths: list[str]) -> str:
+    from healthvideo.workflows import visual_review
+
+    revision = _ticket_asset_root(root, ticket)
+    current = _ticket_asset_evidence(revision, paths)
+    baseline = ticket.get("asset_baseline")
+    prior = {}
+    opened = None
+    if baseline is None:
+        if ticket["opened_at"]:
+            opened = datetime.fromisoformat(ticket["opened_at"])
+        if opened is None or opened.utcoffset() is None:
+            raise ValueError("Phiếu dựng hình cũ thiếu thời điểm mở kèm múi giờ.")
+        index = visual_review._safe_path(revision, visual_review.CANDIDATES)
+        if index.is_file():
+            prior = {row["path"]: row for row in read_yaml(index).get("assets", ())}
+    replacements = {}
+    missing = []
+    verified = {}
+    for name, evidence in current.items():
+        if baseline is None:
+            old = prior.get(name, {})
+            old_recipe = _manifest_recipe({**old, "prompt": old.get("recipe_prompt", old.get("prompt"))})
+            changed = {
+                key for key in ("png", "sidecar", "manifest")
+                if evidence[key] and evidence[f"{key}_mtime"] > opened.timestamp()
+            }
+            if evidence["png"] in {candidate.get("sha256") for candidate in old.get("candidates", ())}:
+                changed.discard("png")
+            if old_recipe is None or old_recipe == evidence["manifest"]:
+                changed.discard("manifest")
+        else:
+            changed = {key for key in ("png", "sidecar", "manifest")
+                       if evidence[key] and evidence[key] != baseline[name].get(key)}
+        if not changed or not evidence["png"]:
+            missing.append(name)
+        else:
+            replacements[name] = evidence["png"] if changed & {"png", "sidecar"} else None
+            verified[name] = {key: evidence[key] for key in sorted(changed)}
+    if missing:
+        raise ValueError("Chưa có bằng chứng thay hình sau khi mở phiếu: " + ", ".join(missing))
+    visual_review.queue_ticket_replacements(revision, replacements)
+    ticket["asset_fix_evidence"] = verified
+    return "assets:" + ",".join(current[name]["png"] for name in paths)
+
+
 def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
                 files: Sequence[str] = ()) -> Path:
     from healthvideo.workflows import app_update
@@ -715,6 +824,14 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
                        "previous_fixes": previous_fixes}
         payload["evidence"] = sorted(set((existing or {}).get("evidence", [])).union(incident.evidence))
         payload["files"] = sorted(set((existing or {}).get("files", [])).union(files))
+        if (existing is None or existing["status"] not in {"open", "wontfix"}) and (
+            paths := ticket_asset_paths(payload)
+        ):
+            revision = _ticket_asset_root(root, payload)
+            payload["asset_baseline"] = {
+                name: {key: value for key, value in row.items() if not key.endswith("_mtime")}
+                for name, row in _ticket_asset_evidence(revision, paths).items()
+            }
         write_yaml_atomic(path, payload)
     return path
 
@@ -739,36 +856,60 @@ def mark_ticket_obsolete(root: Path, ticket_id: str, *, reason: str = "") -> dic
 
 def _record_ticket_release(root: Path, ticket: dict[str, Any]) -> None:
     source = f"{ticket['id']}:{ticket['fixed_at']}"
+    key = ticket.get("release_incident_key") or ticket["incident_key"]
     with _journal(root, ticket["slug"]) as entries:
-        entry = entries.setdefault(ticket["incident_key"], {
-            "key": ticket["incident_key"], "incident": None, "attempts": [], "releases": [], "decision": None,
+        entry = entries.setdefault(key, {
+            "key": key, "incident": None, "attempts": [], "releases": [], "decision": None,
         })
         if not any(release.get("source") == source for release in entry["releases"]):
             entry["releases"].append({"at": ticket["fixed_at"], "why": "ticket_fixed", "source": source, "commit": ticket["fixed_by"]})
 
 
-def close_ticket(root: Path, ticket_id: str, *, commit: str) -> None:
-    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", commit):
+def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, assets: bool = False) -> None:
+    if assets and commit is not None:
+        raise ValueError("Chọn một trong hai tùy chọn --assets hoặc --commit.")
+    if not assets and not re.fullmatch(r"[0-9a-fA-F]{7,40}", commit or ""):
         raise ValueError("Cần mã commit Git từ 7 đến 40 ký tự hex.")
-    commit = commit.lower()
+    commit = (commit or "").lower()
     directory = _ticket_directory(root)
     with _lock(directory / ".tickets-lock"):
         ticket = read_ticket(root, ticket_id)
         _logs(root, ticket.get("slug") or "")
         if ticket["status"] == "obsolete":
             raise ValueError("Phiếu kỹ thuật đã lỗi thời (obsolete), không thể đóng bằng commit.")
+        paths = ticket_asset_paths(ticket)
+        if assets and not paths:
+            raise ValueError("Tùy chọn --assets yêu cầu phiếu dựng hình có tên PNG cụ thể.")
+        if paths and not assets:
+            raise ValueError("Dùng --assets để đóng phiếu dựng hình này.")
+        fixed_by = str(ticket.get("fixed_by") or "")
         if ticket["status"] == "open":
             opened_on = str(ticket.get("code_version") or "").lower()
-            if opened_on and (
+            if commit and opened_on and (
                 opened_on.startswith(commit) or commit.startswith(opened_on)
             ):
                 raise ValueError("Cần commit mới để thử lại bước produce.")
             for fix in ticket.get("previous_fixes", ()):
                 previous = str(fix.get("fixed_by") or "").lower()
-                if previous and (previous.startswith(commit) or commit.startswith(previous)):
+                if commit and previous and (previous.startswith(commit) or commit.startswith(previous)):
                     raise ValueError("Commit này đã cấp một lượt thử cho phiếu.")
-            ticket.update(status="fixed", fixed_by=commit, fixed_at=_now().isoformat())
+            if assets:
+                from healthvideo.workflows import repair_service
+                from healthvideo.workflows.production_retry import production_incident
+
+                # Escalations have their own key. Match the stored, un-rebased
+                # production hold by fault before issuing its one retry.
+                held = production_incident(root, ticket["slug"])
+                if held and (held.revision, held.station, held.code, asdict(held.target)) == (
+                    ticket["revision"], ticket["station"], ticket["code"], ticket["target"],
+                ):
+                    ticket["release_incident_key"] = held.key()
+                fixed_by = _asset_ticket_fix(root, ticket, paths)
+                repair_service.retire_existing_asset_guidance(root, ticket)
+            else:
+                fixed_by = commit
+            ticket.update(status="fixed", fixed_by=fixed_by, fixed_at=_now().isoformat())
             write_yaml_atomic(directory / f"{ticket_id}.yaml", {k: v for k, v in ticket.items() if k != "id"})
-        elif ticket["status"] != "fixed" or str(ticket.get("fixed_by") or "").lower() != commit:
+        elif ticket["status"] != "fixed" or not (fixed_by.startswith("assets:") if assets else fixed_by.lower() == commit):
             raise ValueError("Phiếu kỹ thuật đã đóng.")
         _record_ticket_release(root, ticket)

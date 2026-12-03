@@ -748,6 +748,21 @@ def _next_review_count(root: Path, prior: dict) -> int:
     return max(prior_count, highest_archived)
 
 
+def queue_ticket_replacements(root: Path, replacements: dict[str, str | None]) -> None:
+    """Invalidate only the exhausted candidates covered by the fixed ticket."""
+    index = _safe_path(root, CANDIDATES)
+    if not index.is_file():
+        return
+    prior = read_yaml(index)
+    updated = False
+    for asset in prior['assets']:
+        if asset.get('needs_asset') and asset['path'] in replacements:
+            asset['ticket_replacement_sha256'] = replacements[asset['path']]
+            updated = True
+    if updated:
+        write_yaml_atomic(index, prior)
+
+
 def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *, generate) -> dict:
     spec = FORMAT_SPECS[board.format_profile]
     referenced = {PurePosixPath(ref.path).as_posix() for scene in board.scenes for ref in scene.visual_assets}
@@ -766,7 +781,9 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     locked_hashes = {a.sha256 for a in assets if a.sha256 is not None}
     recipes = _illustrated_recipes_hash(board, assets, spec.width, spec.height)
     prior_assets = list(prior.get('assets', [])) if isinstance(prior, dict) else []
-    recipes_changed = prior.get('recipes_sha256') != recipes
+    ticket_replacements = {a['path']: a['ticket_replacement_sha256'] for a in prior_assets
+                           if 'ticket_replacement_sha256' in a}
+    recipes_changed = prior.get('recipes_sha256') != recipes or bool(ticket_replacements)
     if recipes_changed:
         if (root / REPORT).is_file():
             old = root / REPORT
@@ -806,7 +823,7 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
                     'locked': True,
                 })
                 continue
-            reused = _reusable_unlocked_asset(
+            reused = None if a.path in ticket_replacements else _reusable_unlocked_asset(
                 root,
                 record=a,
                 scene_ids=scene_ids,
@@ -861,6 +878,9 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     if exhausted:
         for asset in exhausted:
             asset.setdefault('exhausted_review_count', data['review_count'])
+        for asset in data['assets']:
+            if asset['path'] in ticket_replacements and not asset.get('locked'):
+                asset['ticket_replacement_sha256'] = ticket_replacements[asset['path']]
         if not prior_exists or read_yaml(path) != data:
             write_yaml_atomic(path, data)
         scenes = sorted({scene for asset in exhausted for scene in asset['scenes']})
@@ -882,6 +902,12 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     claimed_paths = {
         c['path'] for item in data['assets'] for c in item.get('candidates', []) if isinstance(c, dict) and 'path' in c
     }
+    if ticket_replacements:
+        # Keep old candidate images available to the archived rejection reports.
+        claimed_paths.update(
+            path.relative_to(root).as_posix()
+            for path in (root / 'reviews/visual').glob('asset-*/round-*/candidate-*.png')
+        )
     for number, asset in enumerate(data['assets']):
         record = by_path[asset['path']]
         if record.sha256 is not None:
@@ -895,14 +921,22 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
                 claimed_paths=claimed_paths,
                 locked_hashes=locked_hashes,
             )
-            paths = generate_candidates(
-                asset['prompt'],
-                out_dir=out_dir,
-                width=spec.width,
-                height=spec.height,
-                seed=(asset['seed'] + asset['round'] * 3) % 2**63,
-                generate=generate,
-            )
+            replacement_sha = ticket_replacements.get(record.path)
+            source = _safe_path(root, record.path)
+            if (replacement_sha and _valid_illustration_png(source, spec.width, spec.height)
+                    and sha256_file(source) == replacement_sha):
+                candidate = out_dir / 'candidate-1.png'
+                _copy_file_atomic(source, candidate)
+                paths = (candidate,)
+            else:
+                paths = generate_candidates(
+                    asset['prompt'],
+                    out_dir=out_dir,
+                    width=spec.width,
+                    height=spec.height,
+                    seed=(asset['seed'] + asset['round'] * 3) % 2**63,
+                    generate=generate,
+                )
             asset['candidates'] = [{
                 'path': p.relative_to(root).as_posix(),
                 'sha256': sha256_file(p),

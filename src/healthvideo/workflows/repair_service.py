@@ -2796,6 +2796,8 @@ def _parse_utc_iso(raw: object) -> datetime | None:
 
 
 def _should_auto_release_ticket(ticket: dict, version: dict[str, str | None]) -> str | None:
+    if incidents.ticket_asset_paths(ticket):
+        return None
     running_hash = str(version.get('hash') or '').strip().lower()
     if not re.fullmatch(r'[0-9a-f]{7,40}', running_hash):
         return None
@@ -3010,6 +3012,10 @@ def _detect_needs_asset(
         target = diagnosis.target or target
     details = failure.details or {}
     scenes = set(details.get('scenes', ()))
+    if code == 'needs_asset.visual_exhausted' and not scenes:
+        reported = re.search(r'needs_asset\.visual_exhausted:\s*((?:S\d+)(?:\s*,\s*S\d+)*)', failure.message)
+        if reported:
+            scenes.update(re.findall(r'S\d+', reported[1]))
     missing = list(details.get('missing', ())) if code.startswith('needs_asset.') else []
     from healthvideo.workflows import storyboard_parts, visual_review
 
@@ -3029,7 +3035,8 @@ def _detect_needs_asset(
                            if code == visual_review.EXHAUSTED_CODE else [])
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
         visual_evidence = []
-    scenes.update(scene for item in visual_evidence for scene in item['scenes'])
+    if not scenes:
+        scenes.update(scene for item in visual_evidence for scene in item['scenes'])
     missing.extend(item['asset'] for item in visual_evidence)
     if target.scene:
         scenes.add(target.scene)
@@ -3137,15 +3144,28 @@ def _asset_handoff_allowed(layout, step: str) -> bool:
 
 def _ask_asset_handoff_failure(
     root: Path, slug: str, failure: incidents.Incident, question_id: str, scenes: list[str], reason: str,
+    *, attempted: bool = False,
 ) -> None:
     location = ', '.join(scenes) or 'chưa xác định được cảnh'
-    followup = replace(failure, input_hash=canonical_json_hash([failure.key(), 'asset-handoff', question_id]))
+    followup = replace(
+        failure, input_hash=canonical_json_hash([failure.key(), 'asset-handoff', question_id, scenes]),
+        klass='doctor_decision', details={**(failure.details or {}), 'scenes': scenes},
+    )
+    summary = 'Còn cảnh cần thay hình' if attempted else 'Chưa giao được lượt thay hình có sẵn'
+    if attempted and scenes:
+        layout = resolve_project_layout(root / 'projects' / slug)
+        asset = _detect_needs_asset(layout, failure)
+        missing = [item['asset'] for item in (asset or {}).get('visual_evidence', [])
+                   if set(scenes).intersection(item['scenes'])]
+    else:
+        missing = []
     doctor_questions.ask(
         root, slug, station=failure.station, kind='escalation',
-        question=f'Chưa giao được lượt thay hình có sẵn ({location}). {reason}',
+        question=f'{summary} ({location}). {reason}',
         options=[
             {'id': 'open_asset_ticket', 'label': 'Mở phiếu dựng hình cho dev lead',
-             'detail': f'Kiểm tra phương án hình cho {location}.'},
+             'detail': f'Kiểm tra phương án hình cho {location}.',
+             **({'direction': ', '.join(missing)} if missing else {})},
             {'id': 'pause_project', 'label': 'Tạm dừng dự án',
              'detail': 'Giữ bản hiện tại để xem lại.'},
         ],
@@ -3153,20 +3173,58 @@ def _ask_asset_handoff_failure(
     )
 
 
-def ask_after_existing_asset_repair(root: Path, slug: str, guide: Mapping | None, reason: str) -> bool:
+def existing_asset_assignment(
+    root: Path, slug: str, guide: Mapping | None,
+) -> tuple[incidents.Incident, list[str]] | None:
     if not guide or guide.get('source') != 'doctor-escalation' or not guide.get('question_id'):
-        return False
+        return None
     question_id = guide['question_id']
     question = _historical_question(root, slug, question_id)
     if (question.get('revision') != guide.get('revision')
             or (question.get('answer') or {}).get('option_id') != 'fixer_replace_existing_asset'
             or not str(question.get('fingerprint', '')).startswith('escalation:needs_asset:')):
-        return False
+        return None
     failure = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
     if failure is None:
+        return None
+    if scenes := guide.get('scenes'):
+        return failure, list(scenes)
+    layout = resolve_project_layout(root / 'projects' / slug)
+    if failure.revision != layout.manifest.active_revision:
+        return None
+    asset = _detect_needs_asset(layout, failure)
+    return failure, asset['scenes'] if asset else []
+
+
+def ask_after_existing_asset_repair(
+    root: Path, slug: str, guide: Mapping | None, reason: str, *, scenes: list[str] | None = None,
+) -> bool:
+    assignment = existing_asset_assignment(root, slug, guide)
+    if assignment is None:
         return False
-    _ask_asset_handoff_failure(root, slug, failure, question_id, guide.get('scenes') or [], reason)
+    failure, assigned = assignment
+    _ask_asset_handoff_failure(
+        root, slug, failure, guide['question_id'], assigned if scenes is None else scenes, reason, attempted=True,
+    )
     return True
+
+
+def retire_existing_asset_guidance(root: Path, ticket: dict) -> None:
+    """A developer replacement supersedes the earlier fixer handoff for this fault."""
+    slug = ticket['slug']
+    path = holds.path_for(root, slug).with_name('leader-guidance.yaml')
+    guide = project_decision.read_or_empty(path)
+    guided_at = _parse_utc_iso(guide.get('at'))
+    opened_at = _parse_utc_iso(ticket.get('opened_at'))
+    if guide.get('revision') != ticket['revision'] or not guided_at or not opened_at or guided_at > opened_at:
+        return
+    assignment = existing_asset_assignment(root, slug, guide)
+    if assignment:
+        failure, _ = assignment
+        if (failure.station, failure.code, asdict(failure.target)) == (
+            ticket['station'], ticket['code'], ticket['target'],
+        ):
+            path.unlink(missing_ok=True)
 
 
 def _needs_asset_escalation(failure: incidents.Incident, key: str, count: int) -> incidents.Incident:
@@ -3956,7 +4014,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             doctor_questions.supersede_kind(root, slug, 'escalation', reason='Đã chuyển sang phiếu kỹ thuật.')
             return 'awaiting_dev'
         incidents._record_ticket_release(root, ticket)
-        ticket_failure = incidents.incident_by_key(root, slug, ticket['incident_key'])
+        ticket_failure = incidents.incident_by_key(
+            root, slug, ticket.get('release_incident_key') or ticket['incident_key'],
+        )
         if ticket_failure is None:
             ticket_failure = incidents.Incident(
                 ticket['revision'], ticket['station'], ticket['code'], incidents.Target(**ticket['target']),

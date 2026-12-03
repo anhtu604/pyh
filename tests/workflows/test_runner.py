@@ -2017,3 +2017,57 @@ def test_style_a_storyboard_director_prompt_lists_chapter_opening_poses(tmp_path
     prompt = runner._build_step_prompt(tmp_path, deps, entry, project, 'revise_product', role=role)
     assert 'cảnh mở chương' in prompt
     assert ', '.join(pose.value for pose in MascotPose) in prompt
+@pytest.mark.parametrize('edit', ['no_edit', 'text_only', 'one_visual', 'both_visuals'])
+def test_existing_asset_repair_asks_only_for_unreplaced_scenes(tmp_path, edit):
+    from healthvideo.agents import AgentResult
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import doctor_questions, runner
+    from tests.workflows.test_repair_service import _answered_existing_asset_repair
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    guide = _answered_existing_asset_repair(tmp_path, project)
+    logs = tmp_path / 'topics/logs' / project.name
+    write_yaml_atomic(logs / 'leader-guidance.yaml', guide)
+    board_path = rev / 'storyboard/storyboard.yaml'
+    before = board_path.read_bytes()
+    calls = []
+
+    def invoke(slots, prompt, *, step, log_dir, **kwargs):
+        calls.append(step)
+        if edit == 'no_edit':
+            return AgentResult(slots[0].cli, True, False, log_dir / 'fix.log')
+        data = read_yaml(board_path)
+        scene = next(row for row in data['scenes'] if row['id'] == 'S02')
+        if edit in {'one_visual', 'both_visuals'}:
+            scene['visual'] = 'anatomy_animation'
+            if edit == 'both_visuals':
+                next(row for row in data['scenes'] if row['id'] == 'S03')['visual'] = 'anatomy_animation'
+        else:
+            scene['on_screen_text'] = 'Chỉnh chữ minh họa.'
+        write_yaml_atomic(board_path, data)
+        return AgentResult(slots[0].cli, True, False, log_dir / 'fix.log')
+
+    def stop_after_produce(_):
+        calls.append('produce')
+        raise RuntimeError('Synthetic stop after dispatch')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        changed_code_paths=lambda _: [],
+        python_steps={'produce': stop_after_produce},
+        invoke=invoke,
+        visual_review_pending=lambda _: False,
+    )
+    runner.run_queue(tmp_path, deps, once=True)
+    followup = doctor_questions.open_question(tmp_path, project.name)
+    if edit == 'both_visuals':
+        assert calls == ['revise_product', 'produce']
+        assert followup is None
+        return
+    assert calls == ['revise_product']
+    assert 'S03' in followup['question']
+    assert ('S02' in followup['question']) == (edit in {'no_edit', 'text_only'})
+    if edit in {'no_edit', 'text_only'}:
+        assert board_path.read_bytes() == before

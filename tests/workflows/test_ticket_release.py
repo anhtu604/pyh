@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from contextlib import nullcontext
 from dataclasses import replace
+from hashlib import sha256
+from os import utime
 from pathlib import Path
 
 import pytest
@@ -37,6 +39,65 @@ from tests.helpers import (
 )
 from tests.workflows.test_repair_service import _make_v2_project_in_state
 from tests.workflows.test_runner import _setup_station12_revise_project
+
+
+@pytest.mark.parametrize('change', ['png', 'sidecar', 'manifest', 'legacy'])
+def test_asset_ticket_requires_changes_to_each_named_png_and_releases_produce(tmp_path, change):
+    from healthvideo.workflows import production_retry
+    from tests.workflows.test_repair_service import _answered_existing_asset_repair
+
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    rev = project / 'revisions/001'
+    first = 'assets/illustrations/first.png'
+    second = 'assets/illustrations/second.png'
+    manifest = rev / 'assets/asset-manifest.yaml'
+    write_yaml_atomic(manifest, {'assets': [
+        {'path': name, 'prompt': 'old', 'seed': 1} for name in (first, second)
+    ]})
+    for name in (first, second):
+        path = rev / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'old image')
+        utime(path, (1, 1))
+    state = WorkflowState.MEDICALLY_APPROVED
+    error = incidents.IncidentError(incidents.Incident(
+        '001', 'produce', 'needs_asset.visual_exhausted',
+        incidents.Target(file='storyboard/storyboard.yaml'), '', 'content_quality',
+    ))
+    production_retry.record_failure(tmp_path, project, state, error)
+    held = production_retry.production_incident(tmp_path, project.name)
+    guidance = tmp_path / 'topics/logs' / project.name / 'leader-guidance.yaml'
+    write_yaml_atomic(guidance, {**_answered_existing_asset_repair(tmp_path, project), 'at': '2026-01-01T00:00:00Z'})
+    escalation = replace(held, input_hash='doctor-escalation-input', klass='code_defect')
+    ticket = incidents.open_ticket(tmp_path, project.name, escalation, cause=f'Thay {first}, {second}')
+    if change == 'legacy':
+        payload = read_yaml(ticket)
+        payload.pop('asset_baseline', None)
+        write_yaml_atomic(ticket, payload)
+
+    cli = CliRunner()
+    args = ['ticket', 'close', ticket.stem, '--root', str(tmp_path), '--assets']
+    (rev / first).write_bytes(b'first replacement')
+    assert cli.invoke(app, args).exit_code == 1
+    assert read_yaml(ticket)['status'] == 'open'
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is False
+    if change == 'manifest':
+        data = read_yaml(manifest)
+        data['assets'][1]['seed'] = 2
+        write_yaml_atomic(manifest, data)
+    elif change == 'sidecar':
+        (rev / second).with_suffix('.flux.json').write_text(json.dumps({
+            'recipe_sha256': 'a' * 64, 'sha256': sha256(b'old image').hexdigest(),
+        }), encoding='utf-8')
+    else:
+        (rev / second).write_bytes(b'second replacement')
+    result = cli.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    fixed = read_yaml(ticket)
+    assert fixed['status'] == 'fixed'
+    assert fixed['fixed_by'].startswith(f"assets:{sha256(b'first replacement').hexdigest()},")
+    assert production_retry.retry_status(tmp_path, project, state)['allowed'] is True
+    assert not guidance.exists()
 
 
 def test_section_e_fixer_runs_all_revise_and_rework_steps_with_owner_scope(tmp_path: Path) -> None:

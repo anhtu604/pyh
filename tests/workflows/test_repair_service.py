@@ -2523,3 +2523,35 @@ def test_fixed_rejected_storyboard_ticket_retries_with_validator_feedback(tmp_pa
     assert runner.run_queue(tmp_path, deps, once=True).blocked == [slug]
     assert calls == ['fixer']
     assert not repair.incidents.open_tickets(tmp_path)
+def _answered_existing_asset_repair(root, project):
+    from healthvideo.workflows import doctor_questions, incidents
+
+    failure = incidents.Incident(
+        '001', 'produce', 'needs_asset.visual_exhausted',
+        incidents.Target(file='storyboard/storyboard.yaml'), 'test-input', 'doctor_decision',
+        message='needs_asset.visual_exhausted: S02, S03',
+    )
+    question = doctor_questions.ask(
+        root, project.name, station='produce', kind='escalation', question='Thay hình?',
+        options=[
+            {'id': 'fixer_replace_existing_asset', 'label': 'Thay hình', 'detail': 'Dùng hình có sẵn.'},
+            {'id': 'pause_project', 'label': 'Tạm dừng', 'detail': 'Dừng dự án.'},
+        ],
+        fingerprint='escalation:needs_asset:fixture', incident=failure,
+    )
+    doctor_questions.answer(root, project.name, question['id'], 'fixer_replace_existing_asset')
+    return {
+        'source': 'doctor-escalation', 'question_id': question['id'], 'revision': '001',
+        'step': 'revise_product', 'role': 'storyboard_director', 'brief': 'Thay hình S02 và S03.',
+    }
+
+
+def test_existing_asset_followup_recovers_scenes_from_incident(tmp_path):
+    from healthvideo.workflows import doctor_questions, repair_service
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    guide = _answered_existing_asset_repair(tmp_path, project)
+    assert repair_service.ask_after_existing_asset_repair(tmp_path, project.name, guide, 'Không có hình.')
+    followup = doctor_questions.open_question(tmp_path, project.name)
+    assert 'S02, S03' in followup['question']

@@ -1382,6 +1382,10 @@ def _allowed_revise_product_scope(root: Path, project_dir: Path) -> tuple[set[st
     """Return (allowed_scenes, allows_whole_storyboard) for active revise_product work."""
     guidance = _active_leader_guidance(root, project_dir)
     if guidance and _storyboard_only_product_guidance(guidance):
+        from healthvideo.workflows.repair_service import existing_asset_assignment
+
+        if assignment := existing_asset_assignment(root, project_dir.name, guidance):
+            return set(assignment[1]), False
         return _guidance_scenes(guidance), False
     allowed_scenes: set[str] = set()
     allows_whole_storyboard = False
@@ -1423,6 +1427,21 @@ def _allowed_revise_product_scope(root: Path, project_dir: Path) -> tuple[set[st
     elif not has_rounds:
         allows_whole_storyboard = True
     return allowed_scenes, allows_whole_storyboard
+
+
+def _scene_visuals(board: bytes) -> dict:
+    return {
+        scene['id']: (
+            scene.get('visual'), scene.get('asset_path'), scene.get('explainer_layer_id'),
+            (scene.get('anatomy') or {}).get('subject'),
+            tuple(ref['path'] for ref in scene.get('visual_assets', ())),
+            tuple(
+                (shot.get('kind'), shot.get('component'), tuple(shot.get('asset_paths', ())))
+                for shot in (scene.get('shots') or scene.get('resolved_shots') or ())
+            ),
+        )
+        for scene in yaml.safe_load(board)['scenes']
+    }
 
 
 def _step_writable_checker(
@@ -1971,6 +1990,7 @@ def _run_agent_invocation(
         missing_review = ""
         invoke_kwargs: dict[str, object] = {}
         checkpoint: dict[Path, bytes] = {}
+        remaining_asset_scenes: list[str] | None = None
         restore_repair: Callable[[], None] | None = None
         parts_root = (resolve_project_layout(project_dir).artifact_root
                       if step == 'storyboard_design' and (project_dir / 'project.yaml').is_file() else None)
@@ -2018,7 +2038,12 @@ def _run_agent_invocation(
             repair_root = (resolve_project_layout(project_dir).artifact_root
                            if scoped_script or scoped_product or scoped_medical or scoped_storyboard else project_dir)
             if scoped_product:
+                from healthvideo.workflows.repair_service import (
+                    existing_asset_assignment,
+                )
+
                 claim_stack.enter_context(product_review.product_state_checkpoint(repair_root))
+                asset_assignment = existing_asset_assignment(root, entry.slug, guidance)
                 product_guidance_brief = str(guidance.get('brief') or '') if (
                     guidance and guidance.get('step') == 'revise_product'
                 ) else ''
@@ -2246,12 +2271,26 @@ def _run_agent_invocation(
                                     assigned_product_scenes, 'scenes',
                                 )
                         product_review.check_repair(project_dir, product_before, guidance_brief=product_guidance_brief)
-                        product_review.finalize_product_repair(
-                            project_dir, product_before, guidance_brief=product_guidance_brief,
-                        )
                         board = repair_root / 'storyboard/storyboard.yaml'
                         storyboard_changed = board.is_file() and (
                             board.read_bytes() != checkpoint.get(board)
+                        )
+                        if asset_assignment is not None:
+                            assigned = asset_assignment[1]
+                            before_visuals = _scene_visuals(checkpoint[board]) if board in checkpoint else {}
+                            after_visuals = _scene_visuals(board.read_bytes()) if storyboard_changed else before_visuals
+                            remaining = [scene for scene in assigned if (
+                                scene not in before_visuals or scene not in after_visuals
+                                or before_visuals[scene] == after_visuals[scene]
+                            )]
+                            if remaining or not assigned:
+                                remaining_asset_scenes = remaining
+                            if len(remaining) == len(assigned):
+                                restore_repair()
+                                storyboard_changed = False
+                                break
+                        product_review.finalize_product_repair(
+                            project_dir, product_before, guidance_brief=product_guidance_brief,
                         )
                     elif scoped_storyboard:
                         rework.check_storyboard(project_dir,
@@ -2596,6 +2635,7 @@ def _run_agent_invocation(
             "owner_role": owner_role.id,
             **({"review_event_id": budget_event} if budget_event else {}),
             **({"storyboard_changed": True} if storyboard_changed else {}),
+            **({"remaining_asset_scenes": remaining_asset_scenes} if remaining_asset_scenes is not None else {}),
         }
 
 
@@ -3652,6 +3692,23 @@ def _run_topic(
                             )
                             break
                     if step == "revise_product":
+                        remaining_assets = (invoke_meta or {}).get("remaining_asset_scenes")
+                        if remaining_assets is not None:
+                            from healthvideo.workflows.repair_service import (
+                                ask_after_existing_asset_repair,
+                            )
+
+                            reason = (
+                                "Thợ sửa chưa đổi asset hoặc thành phần hình ở các cảnh này."
+                                if remaining_assets else "Không xác định được phạm vi thay hình để kiểm tra kết quả."
+                            )
+                            if ask_after_existing_asset_repair(
+                                root, entry.slug, used_guidance, reason, scenes=remaining_assets,
+                            ):
+                                _record_deferred_fix_outcome(
+                                    root, entry.slug, project_dir, step, invoke_meta, accepted=False, rejection=reason,
+                                )
+                                break
                         if (invoke_meta or {}).get("storyboard_changed"):
                             product_review.reset_cycle_for_rebuild(
                                 project_dir, reason="validated_product_repair", advance_cycle=False,

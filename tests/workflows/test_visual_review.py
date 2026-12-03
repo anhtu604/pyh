@@ -200,6 +200,41 @@ def test_non_gout_exhaustion_preserves_evidence_and_routes_to_fixer(tmp_path, mo
     assert (rev / 'reviews/visual/review-02.yaml').is_file()
 
 
+def test_asset_ticket_png_with_unchanged_recipe_goes_to_visual_review(tmp_path):
+    from healthvideo.workflows import incidents, visual_review
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    rev = project / 'revisions/001'
+    record = illustration_record()
+    name = record['path']
+    write_yaml_atomic(rev / 'assets/asset-manifest.yaml', {'assets': [record]})
+    manifest = AssetManifest.model_validate({'assets': [record]})
+    board = _board()
+    index = visual_review.ensure_candidates(rev, board, manifest, generate=_generate)
+    first_candidate = index['assets'][0]['candidates'][0]
+    index['assets'][0].update(needs_asset=True, exhausted_review_count=3)
+    write_yaml_atomic(rev / visual_review.CANDIDATES, index)
+    held = incidents.Incident(
+        '001', 'produce', visual_review.EXHAUSTED_CODE,
+        incidents.Target(file='storyboard/storyboard.yaml'), 'fixture', 'code_defect',
+    )
+    ticket = incidents.open_ticket(tmp_path, project.name, held, cause=f'Thay {name}')
+    png = rev / name
+    with Image.open(png) as image:
+        size = image.size
+    Image.new('RGB', size, (30, 50, 70)).save(png)
+    incidents.close_ticket(tmp_path, ticket.stem, assets=True)
+
+    reviewed = visual_review.ensure_candidates(
+        rev, board, manifest, generate=lambda *a, **kw: pytest.fail('Use the supplied PNG'),
+    )
+    replacement = reviewed['assets'][0]['candidates'][0]
+    assert replacement['sha256'] == sha256_file(png)
+    assert sha256_file(rev / first_candidate['path']) == first_candidate['sha256']
+    assert not visual_review.review_complete(rev)
+
+
 def test_visual_review_binds_inspected_candidate_bytes_and_selection(tmp_path):
     from healthvideo.workflows.visual_review import ensure_candidates, review_complete
 
