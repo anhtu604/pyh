@@ -719,9 +719,9 @@ phases:
     note: 'Merge c64eea4: pytest 3824 đạt, Ruff sạch. Cùng lỗi lặp 3 lượt thì dừng, hỏi bác sĩ hoặc mở phiếu; Hóc, Uống đi tiếp sang dựng; HIV sửa đúng part S49.'
   - id: FIX.TOKEN1
     title: 'Thu gọn prompt agent: chỉ đạo hiện hành, bỏ tài liệu không thuộc vai, luật trả lời ngắn'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đo 2026-12-03: 62 prompt/ngày, trung bình 46 KB, lớn nhất 80 KB; 53 KB là chỉ đạo dồn lại.'
+    note: 'Merge b893fbb: pytest 3830 đạt. Prompt revise_product 80→8 KB, storyboard 64→14 KB; giữ mọi góp ý bác sĩ thuộc bước.'
   - id: FIX.LIVE8
     title: 'Hình thay thế của phiếu dựng hình bị bỏ qua, Máy dựng vẽ lại FLUX từ đầu'
     status: doing
