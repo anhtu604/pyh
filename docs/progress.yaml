@@ -724,6 +724,6 @@ phases:
     note: 'Merge b893fbb: pytest 3830 đạt. Prompt revise_product 80→8 KB, storyboard 64→14 KB; giữ mọi góp ý bác sĩ thuộc bước.'
   - id: FIX.LIVE8
     title: 'Hình thay thế của phiếu dựng hình bị bỏ qua, Máy dựng vẽ lại FLUX từ đầu'
-    status: doing
-    owner: codex
-    note: 'Phát hiện 2026-12-03 23:00: Uống mất ticket_replacement_sha256 khi candidates.yaml ghi lại lúc 22:05, vẽ lại 10+ hình.'
+    status: done
+    owner: agy
+    note: 'df869b1: giữ dấu hình thay thế tới khi art_director quyết, sao lưu PNG theo SHA, từ chối thì dừng không vẽ lại FLUX; lệnh ticket requeue-assets.'
