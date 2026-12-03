@@ -699,6 +699,6 @@ phases:
     note: 'Xong 30b1954: pytest 3773 đạt, Ruff sạch. Ba ca phát lại thật nay đạt; ba phiếu dev nhả khi bác sĩ bấm Cập nhật.'
   - id: FIX.LIVE4
     title: 'Uống 1 viên C không có lối ra sau khi bác sĩ chọn thay hình có sẵn; hội chẩn không chốt được khi một vai hết giờ'
-    status: doing
+    status: done
     owner: codex
-    note: 'Phát hiện lần chạy thật đầu tiên sau a2294fe (2026-12-03). Codex sửa gốc, kèm ca phát lại từ dữ liệu thật.'
+    note: 'Xong 6c90193: pytest 3789 đạt, Ruff sạch. Uống: câu trả lời thay hình luôn có lối ra (khe giữa lưu trả lời và ghi hướng dẫn). Hội chẩn: vai hết giờ được gọi lại một lần rồi ghi vắng.'
