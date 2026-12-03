@@ -1,0 +1,86 @@
+schema_version: '1.0'
+id: S54
+start_frame: 9291
+duration_frames: 215
+narration: Dữ liệu ở người cũng chưa đủ để nói có một khoảnh khắc đúng vào giờ thứ
+  72 mà sinh học đột ngột đổi khác. Mốc ấy hướng dẫn cách xử trí trong thực hành.
+script_line_id: N54
+claim_id: E08
+chapter_id: CH03
+source_marker: '[2, 12]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Mốc 72 giờ là hướng dẫn xử trí trong thực hành
+visual_assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S54_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N54
+    phrase: khắc đúng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S54_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S54_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N54
+    phrase: đổi khác.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S54_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S54_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S54_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: ded2bb24a6ece1b041d5d3615819e81fc5514f8dc3326372700d6d483b3a39b0
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

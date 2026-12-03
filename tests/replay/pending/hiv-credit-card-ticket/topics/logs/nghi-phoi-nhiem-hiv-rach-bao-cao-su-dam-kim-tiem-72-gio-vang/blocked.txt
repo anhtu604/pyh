@@ -1,0 +1,1 @@
+Chờ dev lead sửa code: Phiếu repair-5ed2ee43023f9e0b, revision 001. Bộ kiểm toàn storyboard từ chối đúng shot CreditCard ở S89/S89_SH01 vì shot không tham chiếu asset và bộ dựng không

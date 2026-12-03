@@ -1,0 +1,157 @@
+schema_version: '1.0'
+claims:
+  - id: C01
+    type: mechanism
+    text_public: Khi nhịn ăn kéo dài làm cạn kho đường dự trữ, cơ thể vẫn tạo đường mới; quá trình này diễn ra chủ yếu ở gan, ít hơn ở vỏ thận, từ những nguyên liệu như lactate, glycerol và một số axit amin.
+    text_technical: Tân tạo đường duy trì glucose máu sau cạn glycogen; cơ chất gồm lactate, glycerol và glucogenic amino acids. Không suy rằng đường máu không bao giờ giảm hoặc mọi khối u dùng cùng nhiên liệu.
+    sources: [RICE_GNG23]
+    certainty: unrated
+    population: Sinh lý người; không phải thử nghiệm điều trị ung thư.
+    applicability: Chỉ Abstract StatPearls đã cache; đủ cho cơ quan và chức năng, không đủ cho chi tiết cấp máu, mô học hay động học ở bệnh nhân cụ thể.
+    support:
+      - source_id: RICE_GNG23
+        locator: Abstract
+        quote: primarily in the liver and, to a lesser extent, the renal cortex
+      - source_id: RICE_GNG23
+        locator: Abstract
+        quote: glucogenic amino acids
+  - id: C02
+    type: mechanism
+    text_public: Cơ vẫn tổng hợp protein và còn đáp ứng với axit amin từ thức ăn ở người mắc ung thư; nhu cầu có thể cao hơn người trẻ khỏe.
+    text_technical: ESPEN mô tả tổng hợp protein cơ còn đáp ứng với nguồn axit amin ăn vào; không đồng nhất đáp ứng tổng hợp protein với tăng khối cơ hoặc kéo dài sống còn.
+    sources: [RICE_ESPEN21]
+    certainty: unrated
+    support:
+      - source_id: RICE_ESPEN21
+        locator: PDF page 3 (journal p.2900), recommendation 4 commentary
+        quote: dietary supply of amino acids
+  - id: C03
+    type: mechanism
+    text_public: Trong suy mòn do ung thư, ăn kém có thể đi cùng viêm toàn thân và chuyển hóa nghiêng về phân giải mô; mất cơ không chỉ là chuyện ăn ít.
+    text_technical: Cachexia khác đói đơn thuần; tương tác vật chủ–khối u, viêm và hoạt hóa dị hóa cùng giảm ăn và giảm hoạt động góp phần mất cơ. Không mô tả khối u trực tiếp hút hoặc ăn cơ.
+    sources: [RICE_ESMO21]
+    certainty: unrated
+    applicability: Fulltext, Definition and impact of cachexia; có liên kết corrigendum 2022 chưa lấy được nội dung, không nhận đã xác minh toàn bộ đính chính.
+    support:
+      - source_id: RICE_ESMO21
+        locator: Definition and impact of cachexia, paragraphs 1–4 and Figure 2 caption
+        quote: activation of catabolism
+  - id: C04
+    type: mechanism
+    text_public: Khối cơ và sức cơ có thể giảm trước khi cân nặng giảm rõ; mất cơ còn có thể đi cùng béo phì.
+    text_technical: Phân biệt cân nặng, BMI với khối cơ và sức cơ; không chẩn đoán suy mòn chỉ bằng nhìn ngoại hình hoặc một lần cân.
+    sources: [RICE_ESMO21]
+    certainty: unrated
+    support:
+      - source_id: RICE_ESMO21
+        locator: Definition and impact of cachexia, paragraph beginning During the last decade
+        quote: before the occurrence
+  - id: C05
+    type: evidence
+    text_public: Không nên áp dụng chế độ hạn chế năng lượng ở người mắc ung thư đang suy dinh dưỡng hoặc có nguy cơ suy dinh dưỡng; các chế độ thiếu căn cứ có thể làm thiếu năng lượng, đạm và vi chất.
+    text_technical: ESPEN B3-2 là khuyến cáo mạnh, mức bằng chứng thấp, đồng thuận mạnh theo chính hướng dẫn; không phải RCT trực tiếp gạo lứt muối mè và không có tỷ lệ tác hại riêng cho món ăn này.
+    sources: [RICE_ESPEN21]
+    certainty: unrated
+    population: Người mắc ung thư suy dinh dưỡng hoặc có nguy cơ.
+    applicability: Fulltext; không suy mọi cách giảm năng lượng ở mọi người thừa cân đều chống chỉ định.
+    support:
+      - source_id: RICE_ESPEN21
+        locator: PDF page 4 (journal p.2901), recommendation 8 (B3-2) and commentary
+        quote: at risk of malnutrition
+  - id: C06
+    type: evidence
+    text_public: Không có chế độ ăn nào được biết là có thể chữa khỏi ung thư một cách tái lập; không có cơ sở dùng lời hứa chữa ung thư để thay điều trị bằng ăn kiêng.
+    text_technical: Phát biểu theo ESPEN B3-2 commentary 2021; đối chiếu cập nhật nhịn ăn 2025 ở C09–C11. Không khẳng định đã có RCT chứng minh riêng gạo lứt muối mè vô hiệu hoặc gây tử vong.
+    sources: [RICE_ESPEN21]
+    certainty: unrated
+    evidence_direction: inconclusive
+    applicability: Fulltext; là giới hạn bằng chứng chữa bệnh, không phủ nhận vai trò hỗ trợ của dinh dưỡng.
+    support:
+      - source_id: RICE_ESPEN21
+        locator: PDF page 4 (journal p.2901), recommendation 8 commentary
+        quote: reproducibly cure
+  - id: C07
+    type: evidence
+    text_public: Người mắc ung thư cần đủ năng lượng và đạm; hướng dẫn ESPEN đề nghị đạm trên 1 g/kg/ngày và nếu có thể tới 1,5 g/kg/ngày, do đội điều trị cá thể hóa.
+    text_technical: 'B2-2: strong recommendation, moderate evidence, strong consensus theo ESPEN. Đây là mục tiêu g protein, không phải g thịt; không phải đơn ăn áp cho mọi người và không phải liều chữa suy mòn.'
+    sources: [RICE_ESPEN21]
+    certainty: unrated
+    applicability: Fulltext PDF pages 2–3; không tự tính khẩu phần khi chưa có cân nặng, chức năng cơ quan, khả năng ăn và mục tiêu điều trị. Không đưa số đạm vào clip nếu không đủ chỗ nêu cá thể hóa.
+    support:
+      - source_id: RICE_ESPEN21
+        locator: PDF page 2 (journal p.2899), recommendation 4 (B2-2); evidence grading continues on PDF page 3
+        quote: above 1 g/kg/day
+  - id: C08
+    type: evidence
+    text_public: Nếu ăn kém hoặc đang sụt cân, hãy báo đội điều trị để đánh giá dinh dưỡng sớm, xử lý triệu chứng cản trở ăn và lập khẩu phần đủ năng lượng, đạm; có thể cần bổ sung dinh dưỡng nếu ăn chưa đủ.
+    text_technical: ESPEN recommendations 1–2 và 7 (B3-1); ưu tiên tư vấn dinh dưỡng và thức ăn giàu năng lượng, đạm dung nạp được, ONS khi khẩu phần tăng cường chưa đạt mục tiêu. Không hứa cải thiện sống còn từ tư vấn hoặc ONS.
+    sources: [RICE_ESPEN21]
+    certainty: unrated
+    applicability: Fulltext PDF pages 2,4; không đồng nhất chăm sóc dinh dưỡng với ép ăn hoặc kê sản phẩm.
+    support:
+      - source_id: RICE_ESPEN21
+        locator: PDF page 4 (journal p.2901), recommendation 7 commentary; screening recommendations 1–2 on page 2
+        quote: nutrition counseling
+  - id: C09
+    type: evidence
+    text_public: Tổng quan năm 2025 về nhịn ăn gián đoạn trong lúc hóa trị hoặc điều trị đích chưa chứng minh cải thiện kết quả điều trị hay độc tính hóa trị; dữ liệu chưa đủ chắc để kết luận hiệu quả bổ trợ.
+    text_technical: SR tìm đến tháng 3-2025, chín nghiên cứu, chủ yếu ung thư vú; chỉ đọc Abstract. Tác giả báo khả thi/an toàn trong mẫu nghiên cứu nhưng không thể khái quát sang người suy mòn hoặc nhịn kéo dài tại nhà.
+    sources: [RICE_SR25B]
+    certainty: unrated
+    evidence_direction: inconclusive
+    applicability: Abstract only; chưa kiểm đủ PICO từng nghiên cứu, tác hại hiếm, tuân thủ, sống còn hoặc đánh giá sai lệch trong toàn văn.
+    support:
+      - source_id: RICE_SR25B
+        locator: Abstract, Results and Conclusion
+        quote: no impact on treatment outcomes
+  - id: C10
+    type: evidence
+    text_public: Một tổng quan khác năm 2025 ở ung thư vú/phụ khoa ghi nhận thay đổi cân nặng và chuyển hóa; phân tích gộp không thấy khác biệt có ý nghĩa về độc tính hóa trị trên độ 2.
+    text_technical: Chín nghiên cứu với 625 người, bảy RCT và hai nghiên cứu không ngẫu nhiên; sáu nghiên cứu vào meta-analysis. RR độc tính trên độ 2 là 1.038, KTC 95% 0.844–1.278; p=0.723. Không chứng minh tương đương/an toàn tuyệt đối và không dùng giảm cân làm đại diện tiêu diệt khối u.
+    sources: [RICE_SR25A]
+    certainty: unrated
+    evidence_direction: inconclusive
+    population: Người lớn ung thư vú/phụ khoa, trong hoặc sau điều trị; chế độ nhịn ăn đa dạng so với ăn thường hoặc hạn chế năng lượng liên tục.
+    applicability: Fulltext phần Results, toxicity và limitations; cỡ mẫu nhỏ, can thiệp/quần thể khác nhau, thiếu làm mù và có nghiên cứu không ngẫu nhiên. Không áp cho suy mòn nói chung.
+    support:
+      - source_id: RICE_SR25A
+        locator: Results, study characteristics
+        quote: 625 participants
+      - source_id: RICE_SR25A
+        locator: The impact of IF on chemotherapy-induced toxicity, Figure 4
+        quote: 'RR: 1.038; 95% CI: 0.844, 1.278'
+  - id: C11
+    type: interpretation
+    text_public: Thử nghiệm nhịn ăn có lựa chọn người tham gia và theo phác đồ nghiên cứu không chứng minh ăn gạo lứt muối mè hà khắc kéo dài có thể bỏ đói chọn lọc khối u hoặc thay điều trị.
+    text_technical: 'Phân biệt can thiệp, quần thể và kết cục: thiếu nghiên cứu trực tiếp về khẩu phần gạo lứt muối mè đơn điệu trong bộ nguồn đã đọc. Không gọi là bằng chứng chứng minh không bao giờ có tác dụng; không suy từ C01 ra kết cục khối u.'
+    sources: [RICE_SR25A, RICE_SR25B, RICE_ESPEN21]
+    certainty: unrated
+    evidence_direction: inconclusive
+    applicability: Diễn giải giới hạn áp dụng của C05–C06 và C09–C10, không phải kết quả thử nghiệm mới; tránh biến khác biệt PICO thành khẳng định nhân quả.
+    support:
+      - source_id: RICE_SR25A
+        locator: Conclusions; Inclusion criteria; Results, fasting modes
+        quote: patients overweight or obese
+      - source_id: RICE_SR25B
+        locator: Abstract, Conclusion
+        quote: adjunctive therapeutic approach
+  - id: C12
+    type: evidence
+    text_public: Ở những tuần cuối đời, mục tiêu dinh dưỡng chuyển theo sự thoải mái và mong muốn của người bệnh; không áp khẩu hiệu ăn đủ bằng mọi giá.
+    text_technical: ESPEN recommendation 43 (C6-3), chăm sóc dựa trên comfort; dinh dưỡng/hydration nhân tạo thường không đem lại lợi ích trong những tuần cuối, phải đánh giá từng người. Không hướng dẫn tự ngừng hỗ trợ dinh dưỡng.
+    sources: [RICE_ESPEN21]
+    certainty: unrated
+    support:
+      - source_id: RICE_ESPEN21
+        locator: PDF page 13 (journal p.2910), recommendation 43 and commentary
+        quote: comfort
+  - id: C13
+    type: mechanism
+    text_public: Khi viêm và rối loạn chuyển hóa còn hoạt động, tăng ăn có thể vẫn chưa chặn được mất cân hoặc tạo lại mô; suy mòn cần được nhìn như vấn đề nhiều mặt.
+    text_technical: Năng lượng và đạm là cần thiết trong chăm sóc dinh dưỡng nhưng không bảo đảm đảo ngược suy mòn; cần đồng thời xem xét chuyển hóa, triệu chứng và hoạt động thể lực phù hợp. Không đổ lỗi người bệnh không cố ăn.
+    sources: [RICE_ESMO21]
+    certainty: unrated
+    support:
+      - source_id: RICE_ESMO21
+        locator: Nutritional requirements, paragraphs 1–2; Choosing anti-cachexia treatment options, paragraphs 1–3
+        quote: may not be able to attenuate weight loss

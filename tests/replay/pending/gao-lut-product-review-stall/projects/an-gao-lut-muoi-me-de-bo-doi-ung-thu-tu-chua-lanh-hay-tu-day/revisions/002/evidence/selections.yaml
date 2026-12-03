@@ -1,0 +1,245 @@
+sources:
+- source_id: europepmc-42196976
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-PMC13667088
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-43030093
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42838749
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-43053241
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42299296
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42947163
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-41272713
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42899395
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-PMC13666933
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42740762
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42519178
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42011381
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-41976282
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-41358945
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42698567
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-40978503
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42073602
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42079413
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42588044
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-36059540
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-32190097
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-34066985
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-32055431
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-PMC6220645
+  decision: excluded
+  reason: Đúng câu hỏi thực dưỡng nhưng Europe PMC không cung cấp abstract, XML trả
+    HTTP 500; chưa đọc được nên không dùng để suy luận hiệu quả hoặc tác hại.
+- source_id: europepmc-22114518
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-PMC5374658
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-30736095
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-21274086
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-40465811
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42730097
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-31424785
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-30521298
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-31082163
+  decision: included
+  reason: 'Chọn theo câu hỏi: StatPearls physiology chapter; Abstract only; định danh
+    đối chiếu Europe PMC core, mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-29262185
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-41027858
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42820009
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-38526419
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-40047227
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-42789187
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-40055608
+  decision: included
+  reason: 'Chọn theo câu hỏi: Systematic review and meta-analysis; định danh đối chiếu
+    Europe PMC core, mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-40970988
+  decision: included
+  reason: 'Chọn theo câu hỏi: Systematic review; định danh đối chiếu Europe PMC core,
+    mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-41836240
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-37375570
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-41339802
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-36771239
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-32432946
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-32946354
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-39021540
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-41060616
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-38730648
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-36662333
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-36218155
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-8664133
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-27664109
+  decision: excluded
+  reason: PMID bác sĩ cung cấp thực tế là A Review of Daclatasvir Drug-Drug Interactions;
+    không phải dinh dưỡng ung thư.
+- source_id: europepmc-34144781
+  decision: included
+  reason: 'Chọn theo câu hỏi: Clinical practice guideline; định danh đối chiếu Europe
+    PMC core, mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-41895152
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-36796121
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-34242915
+  decision: excluded
+  reason: 'Không chọn trong bộ nguồn trọng tâm: khác câu hỏi/quần thể, nguồn trùng
+    hoặc ít trực tiếp hơn; không có nghĩa bài kém chất lượng.'
+- source_id: europepmc-33946039
+  decision: included
+  reason: 'Chọn theo câu hỏi: Practical clinical guideline; định danh đối chiếu Europe
+    PMC core, mức đã đọc sẽ ghi trong brief.'
+- source_id: europepmc-36567081
+  decision: included
+  reason: 'Chọn theo câu hỏi: Linked corrigendum; metadata only, not used for medical
+    claims; định danh đối chiếu Europe PMC core, mức đã đọc sẽ ghi trong brief.'

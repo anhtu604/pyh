@@ -237,3 +237,24 @@ def test_r534_professional_update_is_explicit_exception_to_shared_style_advice(s
     # identify it explicitly; otherwise old advice suppresses source/date in D3.
     assert 'Ngoại lệ R5 cho ai_writing_signs.vi.md' in rendered
     assert 'câu chốt/recap' in rendered
+
+
+def test_product_review_prompt_uses_unverified_instead_of_decisions() -> None:
+    raw = (PROMPTS_DIR / "product_review.md").read_text(encoding="utf-8")
+    assert "kind: unverified" in raw
+    for old_phrase in (
+        "vào `decisions` để bác sĩ nghe",
+        "vào `decisions` cho bác sĩ",
+        "phần chưa nghe vào `checked`",
+        "phần chưa nghe trong `checked`",
+    ):
+        assert old_phrase not in raw
+
+    example = yaml.safe_load(raw.split("```yaml\n", 1)[1].split("```", 1)[0])
+    unverified = [item for item in example["issues"] if item.get("kind") == "unverified"]
+    assert unverified, "product_review.md YAML example should include an unverified issue"
+    assert unverified[0]["criterion"]
+    assert unverified[0]["fixable"] is False
+    assert not unverified[0].get("edits")
+    assert not unverified[0].get("blocking_safety")
+

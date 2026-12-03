@@ -1,0 +1,47 @@
+action: repair
+cause: Checkpoint của revise_product revision 003 dùng chung các tệp trạng thái Trạm
+  12 với luồng điều phối dựng lại. Giữa lượt editor đầu và lượt sửa bù, danh sách
+  YAML đổi từ reviews/product/pending.yaml sang reviews/product/rebuild-requested.yaml.
+  Đây là cặp thao tác của reset_cycle_for_rebuild. Runner vẫn so với tập đường dẫn
+  trước lượt đầu nên báo file creation/deletion và hoàn nguyên trước khi nghiệm thu
+  storyboard. Lỗi xuống dòng của lượt đầu đã qua kiểm tra cấp cảnh ở lượt sau. Mã
+  cho thấy rollback ghi lại cả tệp nguồn không đổi, làm mới mtime mà render_is_stale
+  dùng để xét bản dựng. Log xác nhận cặp tệp thay đổi và nhánh stale_render, nhưng
+  không ghi tiến trình nào đã gọi reset lần đầu giữa hai lượt.
+evidence:
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt
+  và leader-repair.yaml ghi revise_product, revision 003 và lỗi file creation/deletion
+  của phiếu repair-087942fc2f4fb766.
+- topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/ 20261130T024100967644-omniroute.log
+  dòng 1515 liệt kê pending.yaml. Log sửa bù 20261130T030609465989-omniroute.log dòng
+  213 ghi lỗi xuống dòng của lượt đầu, dòng 1468 liệt kê rebuild-requested.yaml thay
+  cho pending.yaml, và dòng 8776–8778 ghi check_nodes đạt rồi lưu storyboard với LF.
+- src/healthvideo/workflows/runner.py dòng 1573–1609 và 1664–1738 dùng checkpoint
+  chung cho hai lượt, so tập YAML trước check_repair, ghi lại cả byte không đổi khi
+  rollback và báo lỗi mà thiếu danh sách đường dẫn thêm/xóa.
+- src/healthvideo/workflows/product_review.py dòng 406–468 và 526–557 cho thấy phép
+  kiểm mtime và thao tác tạo marker, cập nhật sổ vòng chấm, xóa pending. Revision
+  003 hiện có marker với reason stale_render, requested_at 2026-11-30T03:18:44+00:00.
+  Mốc này là lần ghi thấy trên đĩa sau lỗi, trong khi marker đã xuất hiện trong danh
+  sách của lượt sửa bù.
+files:
+- src/healthvideo/workflows/runner.py
+- src/healthvideo/workflows/product_review.py
+tests:
+- tests/workflows/test_product_review.py
+- tests/workflows/test_scoped_review.py
+delegate_role: null
+brief: Giao Kỹ sư sửa lỗi khắc phục xung đột giữa checkpoint revise_product và cập
+  nhật trạng thái dựng lại của Trạm 12. Tái hiện bằng fixture đã duyệt y khoa có pending,
+  lượt đầu bị trả về do đổi kiểu xuống dòng, lượt sửa bù sửa đúng phạm vi và luồng
+  Python muốn thay pending bằng marker dựng lại trong khoảng đó. Đồng bộ các ghi trạng
+  thái hệ thống với ranh giới của lượt sửa, tránh ghi lại dữ liệu checkpoint giống
+  hệt và tránh làm mới mtime nguồn khi chỉ hoàn nguyên về đúng đầu vào cũ. Khi chặn
+  tạo/xóa thật, ghi chênh lệch đường dẫn tương đối trước rollback để truy vết. Xác
+  nhận bản sửa phần trình bày hợp lệ đi qua validator và tới bước dựng lại, yêu cầu
+  dựng lại hợp lệ vẫn được xử lý, còn tạo/xóa trái phép, sửa cảnh ngoài phạm vi và
+  đổi dữ liệu khóa vẫn bị chặn. Giữ nguyên cổng PIN, approval hiện có và kết quả critic.
+  Dùng fixture để kiểm chứng, không sửa claim, bằng chứng, kịch bản hay storyboard
+  của dự án thật và không tự tạo báo cáo critic.
+requires_doctor: null
+doctor_options: []

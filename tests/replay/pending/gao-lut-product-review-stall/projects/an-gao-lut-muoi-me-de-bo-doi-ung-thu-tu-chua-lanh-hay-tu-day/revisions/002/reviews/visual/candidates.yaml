@@ -1,0 +1,135 @@
+recipes_sha256: 9689c12977e10af0f90e6bca951ac7d9d32eaafcaf44b56db1e70ca6b6beb334
+review_count: 0
+assets:
+- path: assets/illustrations/rice-bowl-table.png
+  prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden dining
+    table filling the lower half of the frame: a single plain ceramic bowl of brown
+    rice sits centered beside a small dish of sesame salt and a pair of navy chopsticks
+    resting neatly on a teal coaster, empty space around the bowl, no hands in frame.
+    Flat 2D vector editorial illustration, solid flat color fills, uniform navy #12304A
+    outlines, plain flat #F7F4EC background. Flat even lighting with solid color fills.
+    Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden
+    dining table filling the lower half of the frame: a single plain ceramic bowl
+    of brown rice sits centered beside a small dish of sesame salt and a pair of navy
+    chopsticks resting neatly on a teal coaster, empty space around the bowl, no hands
+    in frame. Flat 2D vector editorial illustration, solid flat color fills, uniform
+    navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting with
+    solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6,
+    and yellow #F4B942.'
+  seed: 42011
+  width: 1920
+  height: 1080
+  round: 0
+  scenes:
+  - S01
+  - S52
+  scene_signature: 983e9ad5f0e594078964aba78daa9b02896970c2e7f314af6d9b2e9ed59c1525
+  candidates:
+  - path: reviews/visual/asset-00/round-0/candidate-1.png
+    sha256: b033fad1422bfe32275cb41f885b3cbfbf2aa38ee8bcf96bb0718b5eb720dce1
+    seed: 42011
+  - path: reviews/visual/asset-00/round-0/candidate-2.png
+    sha256: 4194250581446232f6efdda2e3ba9d846de560cc3e2675ec0cc7c84d58085aff
+    seed: 42012
+  - path: reviews/visual/asset-00/round-0/candidate-3.png
+    sha256: 2a7182e09694221531792a56928dc3916cc93847497fce74c498360666f5ad65
+    seed: 42013
+  selected: null
+  fallback: null
+- path: assets/illustrations/balanced-meal-desk.png
+  prompt: 'Top-down tabletop view of a clean flat desk filling the frame: a plain
+    ceramic plate with simple geometric food portions sits on the left beside a blank
+    unmarked folded notebook and a teal pen on the right, empty blank paper surfaces,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat color fills,
+    uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting
+    with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal
+    #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Top-down tabletop view of a clean flat desk filling the frame: a
+    plain ceramic plate with simple geometric food portions sits on the left beside
+    a blank unmarked folded notebook and a teal pen on the right, empty blank paper
+    surfaces, no hands in frame. Flat 2D vector editorial illustration, solid flat
+    color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+    even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy
+    #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 42021
+  width: 1920
+  height: 1080
+  round: 0
+  scenes:
+  - S34
+  scene_signature: a986b17537f3cb953129302c826cf173bb7660f71dc93892f29a83bfa8d6b4bb
+  candidates:
+  - path: reviews/visual/asset-01/round-0/candidate-1.png
+    sha256: bd4c96c455f113d1046a0ed83275c283495dc0e24c7e0ce56d358bbe25d35378
+    seed: 42021
+  - path: reviews/visual/asset-01/round-0/candidate-2.png
+    sha256: dac263b4095b07e045f293ce2cbe4b8f205a5ef6ccfb9cc8cb1764aad01e8b54
+    seed: 42022
+  - path: reviews/visual/asset-01/round-0/candidate-3.png
+    sha256: 5904ceb9f7c047ddbce21958153a9c020f4a40fb0061e924da2b772394d5b9d8
+    seed: 42023
+  selected: null
+  fallback: null
+contact_sheet: &id001
+  path: reviews/visual/contact-sheet-001.jpg
+  sha256: 7b3ad1ccb7b5fc0a05e471a282e3e5c22190f6827689524403bdb4d2fcd659ef
+contact_sheets:
+- *id001
+- path: reviews/visual/contact-sheet-002.jpg
+  sha256: 85885cc2d088c03514db3b0b8d8547de95e914fffe0b143b29d8f0ffbdde9086
+- path: reviews/visual/contact-sheet-003.jpg
+  sha256: 21e7c80fedeecf010a972e99bf8e75de7dc666d77e2d5512e4dc1d91c4a8aab2
+sample_frames:
+- 0
+- 229
+- 640
+- 1005
+- 1383
+- 1753
+- 2110
+- 2476
+- 2693
+- 2913
+- 3257
+- 3598
+- 3929
+- 4242
+- 4610
+- 4975
+- 5325
+- 5618
+- 5871
+- 6052
+- 6291
+- 6686
+- 7067
+- 7480
+- 7858
+- 8165
+- 8438
+- 8679
+- 8930
+- 9228
+- 9601
+- 9971
+- 10315
+- 10532
+- 10749
+- 11112
+- 11480
+- 11871
+- 12246
+- 12563
+- 12899
+- 13214
+- 13486
+- 13817
+- 14146
+- 14450
+- 14723
+- 14875
+- 15077
+- 15439
+- 15815
+- 16122

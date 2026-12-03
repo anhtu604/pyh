@@ -1,0 +1,72 @@
+schema_version: '1.0'
+script_hash: 571a3b90abb8ce57ff8c7b9dda3728a99fc84a3e3f38d7885713f81c10d90b2a
+pronunciations:
+- written: glycerol
+  spoken: gli-xê-rôn
+  note: Đề xuất phiên âm tiếng Việt cho N04 (chưa có mẫu audio Vibi); cần chuyên gia/bác
+    sĩ xác nhận và nghe kiểm QA.
+  needs_doctor_review: true
+- written: lactate
+  spoken: lác-tát
+  note: Đề xuất phiên âm tiếng Việt cho N04 (chưa có mẫu audio Vibi); cần chuyên gia/bác
+    sĩ xác nhận và nghe kiểm QA.
+  needs_doctor_review: true
+- written: ESPEN
+  spoken: ét-pen
+  note: Đề xuất đọc thành từ cho N34 (phương án khác là đọc từng chữ cái); cần chuyên
+    gia/bác sĩ xác nhận và nghe kiểm QA.
+  needs_doctor_review: true
+- written: protein
+  spoken: prô-tê-in
+  note: Đề xuất phiên âm tiếng Việt cho N35 (chưa có mẫu audio Vibi); cần chuyên gia/bác
+    sĩ xác nhận và nghe kiểm QA.
+  needs_doctor_review: true
+- written: video
+  spoken: vi-đê-ô
+  note: Cách đọc tiếng Việt phổ thông cho N51; cần nghe kiểm nhịp đọc trên Vibi trong
+    QA.
+  needs_doctor_review: false
+- written: like
+  spoken: lai
+  note: Theo đề xuất trong profiles/pronunciation.vi.yaml cho N51, cần bác sĩ xác
+    nhận và nghe kiểm QA.
+  needs_doctor_review: true
+- written: subscribe
+  spoken: xáp-xcrai
+  note: Theo đề xuất trong profiles/pronunciation.vi.yaml cho N51, cần bác sĩ xác
+    nhận và nghe kiểm QA.
+  needs_doctor_review: true
+pacing_notes:
+- line: N04
+  note: Hai thuật ngữ glycerol và lactate đứng sát nhau; giữ nhịp ngắt nhẹ ở dấu phẩy,
+    nghe kiểm phát âm trên giọng Anh Tu (speed 1.18) và đối chiếu chữ hiển thị trên
+    hình.
+- line: N08, N19, N33, N47
+  note: Các câu chốt ngắn một dòng dùng để nhấn ý; giữ khoảng nghỉ đầu và cuối câu
+    rõ ở tốc độ 1.18 để đồng bộ thẻ chữ chuyển cảnh.
+- line: N21, N23
+  note: Chuỗi ngày tháng viết đầy đủ bằng chữ khá dài; cần nghe kiểm QA ở speed 1.18
+    để tránh đọc dính âm hoặc hụt nhịp.
+- line: N27
+  note: Chuỗi số liệu thống kê (1,038; 95%; 0,844 đến 1,278; mức 1) viết bằng chữ
+    dễ bị đọc dồn ở speed 1.18; cần nghe kiểm từng chữ số và đồng bộ chặt với đồ họa
+    khoảng tin cậy.
+- line: N34
+  note: Kiểm tra phát âm viết tắt ESPEN theo lựa chọn bác sĩ (ét-pen hay đọc từng
+    chữ cái) và tách nhịp nhẹ trước năm 2021.
+- line: N35
+  note: Đoạn liều đạm tham khảo (trên 1 đến 1,5 g/kg/ngày) và câu đối chiếu 'gam protein,
+    không phải gam thịt'; cần ngắt nhịp rõ và nghe kiểm QA để tránh nhầm đơn vị.
+- line: N43
+  note: Câu hỏi mẫu dành cho người bệnh hỏi đội điều trị; ngắt nghỉ rõ sau dấu hai
+    chấm và giữ ngữ điệu tự nhiên.
+- line: N51
+  note: Câu kết cố định có số '1' và các từ video, like, subscribe; nghe kiểm Vibi
+    đọc tự nhiên không bị nuốt âm.
+notes: Giữ nguyên giọng đã ghim Anh Tu (vibi_minimax, model speech-2.8-hd, voice_id
+  c081d39a-4922-4c88-9615-78bb240337cd, speed 1.18, mục tiêu ~265 âm tiết/phút) đã
+  kiểm khớp trong profiles/voice.yaml. Chưa có mẫu audio TTS để nghe thử nên toàn
+  bộ cách đọc mới (glycerol, lactate, ESPEN, protein) cùng các mục needs_doctor_review
+  từ từ điển chuẩn (like, subscribe) là phương án đề xuất chờ chuyên gia/bác sĩ xác
+  nhận và nghe kiểm ở bước QA âm thanh. Không chỉnh sửa script/script.yaml hay số
+  liệu/claim.

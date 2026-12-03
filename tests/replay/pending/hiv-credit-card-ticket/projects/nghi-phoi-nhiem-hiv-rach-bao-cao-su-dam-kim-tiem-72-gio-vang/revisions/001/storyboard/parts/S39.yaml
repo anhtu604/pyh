@@ -1,0 +1,50 @@
+schema_version: '1.0'
+id: S39
+start_frame: 6449
+duration_frames: 110
+narration: Có sốt cũng chưa thể kết luận là nhiễm HIV. Vẫn khỏe cũng chưa loại trừ được.
+script_line_id: N39
+claim_id: M05
+chapter_id: CH02
+source_marker: '[10]'
+explainer_layer_id: L4
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Có sốt chưa kết luận, vẫn khỏe chưa loại trừ
+visual_takeaway: Cả hai trạng thái có sốt hay vẫn khỏe đều không đủ để tự kết luận nhiễm hay loại trừ
+  HIV.
+anatomy:
+  subject: immune_cell_alarm
+  state: diseased
+  severity: 0.4
+  motion: Đối chiếu hai nhánh có sốt và vẫn khỏe ngang hàng nhau, không gắn nhãn kết luận cho nhánh nào.
+visual_assets: []
+shots:
+- id: S39_SH01
+  kind: story
+  tier: Có sốt ↔ Vẫn khỏe
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: hai_nhanh_trieu_chung
+    compartment: bang_doi_chieu_trieu_chung
+    change: doi_chieu_sot_va_khoe
+    outcome: khong_dung_trieu_chung_de_ket_luan_hay_loai_tru
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+script_sha256: f6d755995ac7dd02a8b307cfdc9f7f4ae3120acf9ce6bf39f5be554ad93fbe22
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

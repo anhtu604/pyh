@@ -1,0 +1,40 @@
+candidate_index_sha256: "03622d2ebc37c9e9a33eedda3eedd01772396acf7bfd76b677d2ebcac64ae319"
+inspected_images:
+  - reviews/visual/asset-00/round-1/candidate-1.png
+  - reviews/visual/asset-00/round-1/candidate-2.png
+  - reviews/visual/asset-00/round-1/candidate-3.png
+  - reviews/visual/asset-01/round-1/candidate-1.png
+  - reviews/visual/asset-01/round-1/candidate-2.png
+  - reviews/visual/asset-01/round-1/candidate-3.png
+  - reviews/visual/contact-sheet-001.jpg
+  - reviews/visual/contact-sheet-002.jpg
+scenes:
+  - scene: S01
+    decision: reject
+    selected: null
+    reason: &rice_reason "Ba ảnh đều có bát cơm và cá, gợi bữa ăn nhưng không thể hiện được các ý khác nhau về ca bệnh, giới hạn bằng chứng hay dừng ăn khi dùng chung nhiều cảnh. Không thấy tay, chữ hoặc thương hiệu trong các ảnh. Manifest vẫn ghi nguồn FLUX, SHA asset rỗng; prompt yêu cầu non-FLUX không chứng minh được nguồn ứng viên. Lỗi nguồn và lặp hình đã được nêu ở review-01; giữ chưa đạt, dừng sớm và chuyển coordinator."
+    layout_issues: &rice_layout ["Contact sheet 16:9 lặp bát cơm và cá nhiều lần; mascot xuất hiện ngoài câu chốt. Không có contact sheet 9:16 trong index để kiểm phụ đề hoặc vùng an toàn Shorts."]
+    style_issues: &rice_style ["style_medical_art: manifest ghi generated:flux2-klein-4b, chưa có provenance và SHA xác minh cho ứng viên mới theo R5.", "style_palette: các ảnh có mảng tối tạo khối trên bát hoặc cá, lệch yêu cầu phẳng không bóng."]
+    new_prompt: &rice_prompt "Use a verified non-FLUX production method. Create a flat 2D matte close-up of a plain bowl of rice beside a small fish dish on an off-white background, navy outlines with teal and yellow accents, solid fills, no shading, no gradients, no shadows, no hands in frame, no logos, no branding, no text. Assign distinct licensed or vector visuals to other narrative beats rather than repeating this image."
+  - {scene: S02, decision: reject, selected: null, reason: *rice_reason, layout_issues: *rice_layout, style_issues: *rice_style, new_prompt: *rice_prompt}
+  - {scene: S04, decision: reject, selected: null, reason: *rice_reason, layout_issues: *rice_layout, style_issues: *rice_style, new_prompt: *rice_prompt}
+  - {scene: S21, decision: reject, selected: null, reason: *rice_reason, layout_issues: *rice_layout, style_issues: *rice_style, new_prompt: *rice_prompt}
+  - {scene: S22, decision: reject, selected: null, reason: *rice_reason, layout_issues: *rice_layout, style_issues: *rice_style, new_prompt: *rice_prompt}
+  - {scene: S26, decision: reject, selected: null, reason: *rice_reason, layout_issues: *rice_layout, style_issues: *rice_style, new_prompt: *rice_prompt}
+  - {scene: S27, decision: reject, selected: null, reason: *rice_reason, layout_issues: *rice_layout, style_issues: *rice_style, new_prompt: *rice_prompt}
+  - {scene: S35, decision: reject, selected: null, reason: *rice_reason, layout_issues: *rice_layout, style_issues: *rice_style, new_prompt: *rice_prompt}
+  - {scene: S44, decision: reject, selected: null, reason: *rice_reason, layout_issues: *rice_layout, style_issues: *rice_style, new_prompt: *rice_prompt}
+  - scene: S23
+    decision: reject
+    selected: null
+    reason: &desk_reason "Ba ảnh có giấy trắng và bút; ảnh 1 có một vật giống một tròng kính, ảnh 2 có vật tròn bên mép giấy, ảnh 3 không thấy kính rõ. Chúng không thể hiện trực tiếp giới hạn một ca bệnh, khuyến cáo nội soi hay câu hỏi khi đi khám; dùng chung làm lặp hình. Không thấy tay, chữ hay thương hiệu. Manifest vẫn ghi FLUX và SHA asset rỗng; chưa xác minh được provenance ứng viên. Vấn đề nguồn và lặp hình đã nêu ở review-01; giữ chưa đạt, dừng sớm và chuyển coordinator."
+    layout_issues: &desk_layout ["Contact sheet 16:9 lặp giấy trắng và bút ở nhiều đoạn; mascot xuất hiện ngoài câu chốt. Không có contact sheet 9:16 trong index để kiểm phụ đề hoặc vùng an toàn Shorts."]
+    style_issues: &desk_style ["style_medical_art: manifest ghi generated:flux2-klein-4b, chưa có provenance và SHA xác minh cho ứng viên mới theo R5.", "style_palette: ảnh 2 và 3 có bóng lệch dưới giấy hoặc bút; ảnh 1 có mảng nền xanh nhạt ngoài bảng màu."]
+    new_prompt: &desk_prompt "Use a verified non-FLUX production method. Create a flat 2D matte overhead view of a blank unbranded sheet and a pen on an off-white desk, navy outlines with teal and yellow accents, solid fills, no shadows, no gradients, no hands in frame, no logos, no branding, no text. Assign separate licensed source visuals or non-anatomical vectors to the case, evidence limits, and clinical advice beats."
+  - {scene: S24, decision: reject, selected: null, reason: *desk_reason, layout_issues: *desk_layout, style_issues: *desk_style, new_prompt: *desk_prompt}
+  - {scene: S25, decision: reject, selected: null, reason: *desk_reason, layout_issues: *desk_layout, style_issues: *desk_style, new_prompt: *desk_prompt}
+  - {scene: S28, decision: reject, selected: null, reason: *desk_reason, layout_issues: *desk_layout, style_issues: *desk_style, new_prompt: *desk_prompt}
+  - {scene: S29, decision: reject, selected: null, reason: *desk_reason, layout_issues: *desk_layout, style_issues: *desk_style, new_prompt: *desk_prompt}
+  - {scene: S30, decision: reject, selected: null, reason: *desk_reason, layout_issues: *desk_layout, style_issues: *desk_style, new_prompt: *desk_prompt}
+  - {scene: S38, decision: reject, selected: null, reason: *desk_reason, layout_issues: *desk_layout, style_issues: *desk_style, new_prompt: *desk_prompt}
+  - {scene: S45, decision: reject, selected: null, reason: *desk_reason, layout_issues: *desk_layout, style_issues: *desk_style, new_prompt: *desk_prompt}

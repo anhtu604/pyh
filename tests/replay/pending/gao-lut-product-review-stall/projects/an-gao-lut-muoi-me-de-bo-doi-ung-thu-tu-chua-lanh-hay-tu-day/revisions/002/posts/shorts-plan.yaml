@@ -1,0 +1,27 @@
+schema_version: '1.0'
+revision_hash: dcf449b510474c2be29668559d610557bd202e38c1b4d7884961bdc16c025e2f
+clips:
+- id: CL01
+  title: Gạo lứt muối mè có bỏ đói riêng khối u?
+  hook_text: Chỉ ăn gạo lứt muối mè, khối u có ngoan ngoãn ngồi đói một mình không
+    bạn?
+  start_scene_id: S04
+  end_scene_id: S08
+  hook_scene_id: S52
+  outro_scene_id: S53
+  target_seconds: 81
+  loop_bridge: 'Trước khi tự cắt khẩu phần theo lời hứa bỏ đói u, quay lại câu hỏi
+    mở đầu: chỉ ăn gạo lứt muối mè, khối u có ngoan ngoãn ngồi đói một mình không?'
+  caption: Khi nhịn kéo dài và kho đường dự trữ cạn, gan và phần vỏ thận vẫn tạo đường
+    mới từ glycerol, lactate và một số axit amin. Sinh lý tạo đường chưa trả lời kết
+    quả điều trị, và chưa có bằng chứng trực tiếp để dùng gạo lứt muối mè hà khắc
+    chữa ung thư hay thay phác đồ. Nếu đang suy dinh dưỡng, ăn kém hoặc sụt cân, hãy
+    tránh tự hạn chế năng lượng và báo đội điều trị để được đánh giá dinh dưỡng.
+  safety_caveat: Chưa có chế độ ăn nào được biết là chữa khỏi ung thư tái lập; không
+    dùng gạo lứt muối mè hà khắc thay phác đồ điều trị. Người mắc ung thư đang suy
+    dinh dưỡng hoặc có nguy cơ cần tránh chế độ hạn chế năng lượng và được đội điều
+    trị đánh giá dinh dưỡng cá thể hóa.
+  safe_zone_checked: true
+  mascot_max_width_percent: 28.0
+  subtitle_position: bottom_center
+  hook_window_seconds: 2.0

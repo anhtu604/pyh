@@ -1,0 +1,123 @@
+schema_version: '1.0'
+id: S25
+start_frame: 8264
+duration_frames: 322
+narration: Phần nguy cơ xương di chuyển khi cố nuốt thức ăn dùng tổng quan của Li
+  và cộng sự. Bài xuất bản ngày 23 tháng 4 năm 2025; được tìm và đọc lại ngày 25 tháng
+  11 năm 2026. Nội dung chủ yếu dựa trên các ca bệnh và chuỗi ca.
+script_line_id: N25
+claim_id: M04
+chapter_id: CH05
+source_marker: '[1]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/blank_board.png
+  role: mascot
+  pose: blank_board
+script_sha256: 846e45d2597861005057cb59d6fc0370413ff920ce7543a4e5593290ed937b14
+status: ok
+visual: source_card
+source_card:
+  source_id: europepmc-40269939
+  title: 'Fish bone migration: complications, diagnostic challenges, and treatment
+    strategies'
+  journal: World Journal of Emergency Surgery
+  year: 2025
+  pmid: '40269939'
+  doi: 10.1186/s13017-025-00611-9
+  interpretation: Cố nuốt nắm cơm hoặc thức ăn để đẩy xương có thể làm xương cắm sâu
+    hơn và di chuyển vào mô.
+on_screen_text: 'Tổng quan Li & cs (23/04/2025): dựa trên ca và chuỗi ca'
+shots:
+- id: S25_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N25
+    phrase: quan của
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S25_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: source_card
+    text: 'Tổng quan Li & cs (2025): ca và chuỗi ca'
+    start: *id001
+    end: *id002
+    claim_ids:
+    - M04
+    exception_reason: null
+  long_shot_reason: null
+- id: S25_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N25
+    phrase: năm 2025;
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S25_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S25_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: phrase
+    line_id: N25
+    phrase: 2026. Nội
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S25_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S25_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S25_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: blank_board

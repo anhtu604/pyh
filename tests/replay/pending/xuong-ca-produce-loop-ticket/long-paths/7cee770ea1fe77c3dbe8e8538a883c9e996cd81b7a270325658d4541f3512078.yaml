@@ -1,0 +1,30 @@
+scores:
+  giong_nguoi_that: 8
+  nhip_cau: 8
+  khong_lap_y: 8
+  hinh_anh: 8
+  ca_tinh: 8
+  dung_yeu_cau: 8
+summary: Bản sửa giọng trên 7 dòng (N08, N12, N14, N19, N27, N31, N34) đã bổ sung nhịp vui và châm biếm
+  tự nhiên đúng yêu cầu bác sĩ ngày 2026-11-27 mà không làm lệch nghĩa các claim M03, M04, M05, C01 hay
+  phát sinh nguy cơ an toàn y khoa. Toàn bộ 6 chương đều có điểm nhấn dí dỏm nhắm đúng vào mẹo nuốt cơm
+  mù quáng, tâm lý tự thương lượng "phiên bản mini" hoặc số liệu phán bừa trên mạng; tuyệt đối không châm
+  biếm người bệnh hay người nhà, giữ nghiêm mốc nội soi 2–6 giờ và ba bước xử trí an toàn.
+issues: []
+dropped_issues: []
+resolved_issues: []
+checked:
+- 'Đối chiếu 7 dòng sửa trên diff (N08, N12, N14, N19, N27, N31, N34) và phần delivery tương ứng với evidence/ledger.yaml
+  và expert-brief.md: giữ nguyên mức chắc chắn định tính của M03, M04, M05, C01 và giới hạn D3 ngày 25/11/2026;
+  không bịa số liệu lực đẩy hay tỷ lệ biến chứng để gây cười.'
+- 'Kiểm chuẩn giọng vui/châm biếm 2026-11-27 theo từng chương (CH01: N01/N04; CH02: N08; CH03: N12/N14;
+  CH04: N19; CH05: N27; CH06: N31/N34): mỗi chương đều có nhịp dí dỏm đặt sau ý giải phẫu/cơ chế/bằng
+  chứng khô, nhắm vào mẹo vô lý và lời đồn thiếu căn cứ, không đùa cợt người bệnh hay ngay trong câu ngưỡng
+  cấp cứu 2–6 giờ (N30) và ba bước xử trí (P01).'
+- 'Kiểm ngữ cảnh lân cận các dòng sửa, ranh giới clip dọc CL01 (CL01_H -> N01–N08 -> CL01_O), câu kết
+  chuẩn kênh N49 và style-lint.json (0 lỗi): mạch nối tự nhiên, không phát sinh lặp ý hay lỗi an toàn
+  y khoa nghiêm trọng (blocking_safety).'
+decisions: []
+issue_statuses: {}
+overall: 'Đạt sau vòng duyệt từng phần: 7 dòng viết lại tăng rõ nét dí dỏm, châm biếm đúng đối tượng,
+  giữ nguyên kỷ luật bằng chứng và an toàn y khoa, không còn issue mở.'

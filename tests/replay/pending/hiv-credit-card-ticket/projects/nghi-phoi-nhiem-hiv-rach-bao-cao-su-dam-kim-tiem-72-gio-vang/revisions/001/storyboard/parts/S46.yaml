@@ -1,0 +1,68 @@
+schema_version: '1.0'
+id: S46
+start_frame: 7773
+duration_frames: 34
+narration: Đừng chờ sốt rồi mới đi.
+script_line_id: N46
+claim_id: E07
+chapter_id: CH02
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Đừng chờ sốt rồi mới đi.
+visual_assets:
+- path: assets/illustrations/thermometer-tea-table.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+shots:
+- id: S46_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S46_1
+    change: hien_the_chot_ngan
+    outcome: lam_ro_thong_diep_chinh
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: Đừng chờ sốt rồi mới đi.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids:
+    - E07
+    exception_reason: null
+  long_shot_reason: null
+script_sha256: 62f5e4a8eaa1408d7eb95b1f757504b9642f30956f415dfac24dc4200a163885
+status: ok
+mascot_pose: caution
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

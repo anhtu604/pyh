@@ -1,0 +1,143 @@
+schema_version: '1.0'
+id: S05
+start_frame: 1780
+duration_frames: 447
+narration: 'Nhưng đến đây đừng nhảy ngay sang kết luận: vậy là u vẫn lớn, hay u sẽ
+  chết nếu mình ăn ít hơn nữa. Sinh lý tạo đường chưa trả lời được hai chuyện đó.
+  Câu hỏi đang cần trả lời là một cách ăn có giúp điều trị ung thư ở người bệnh hay
+  không.'
+shots:
+- id: S05_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N05
+    phrase: hay u
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S05_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N05
+      phrase: hay u
+  text_windows: []
+  long_shot_reason: null
+- id: S05_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N05
+    phrase: hay u
+  end:
+    kind: phrase
+    line_id: N05
+    phrase: chưa trả
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S05_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N05
+      phrase: hay u
+    end:
+      kind: phrase
+      line_id: N05
+      phrase: chưa trả
+  text_windows: []
+  long_shot_reason: null
+- id: S05_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N05
+    phrase: chưa trả
+  end:
+    kind: phrase
+    line_id: N05
+    phrase: một cách
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S05_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N05
+      phrase: chưa trả
+    end:
+      kind: phrase
+      line_id: N05
+      phrase: một cách
+  text_windows: []
+  long_shot_reason: null
+- id: S05_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N05
+    phrase: một cách
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S05_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N05
+      phrase: một cách
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Sinh lý tạo đường chưa chứng minh chữa ung thư
+script_line_id: N05
+claim_id: C11
+chapter_id: CH01
+source_marker: '[1, 3, 4]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: 3cb9cf73beca5a649b8c2089a47b85842ede4682ba0ae13a940babbb0d0d8a1e
+status: ok
+mascot_pose: thinking

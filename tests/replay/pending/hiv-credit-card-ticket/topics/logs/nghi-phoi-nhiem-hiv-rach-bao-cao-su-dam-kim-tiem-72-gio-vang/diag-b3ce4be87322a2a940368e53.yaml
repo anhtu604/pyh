@@ -1,0 +1,59 @@
+action: repair
+cause: Bước storyboard_design của revision 001 (r5_v1) bị chặn vì thiếu đầu vào hình
+  có phép và hỗ trợ giải phẫu dùng chung cho 19 cảnh, không phải vì crash renderer
+  hay lỗi mạng. Catalog dàn của revision chưa có; catalog dùng chung chưa có hình
+  phù hợp, và hai subject được đề xuất chưa được đăng ký. Các part needs_asset chưa
+  khai shot/asset_paths nên preflight theo asset_paths không phát hiện được khoảng
+  trống này. Khi lượt làm cảnh không tạo thêm part đạt, runner báo submission_rejected
+  từ danh sách assemble trả về; thông báo RuntimeError là hệ quả, không phải nguyên
+  nhân gốc. Không có storyboard hoàn chỉnh hay product review để giao revise_product.
+evidence:
+- 'topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/20261201T150525614313-agy.log:
+  lượt ngày 2026-12-01 báo waiting_dependency / returned_out_of_scope cho 19 cảnh
+  và giữ 72 cảnh đã khóa; các tệp part hiện tại xác nhận đúng số lượng và trạng thái.'
+- project.yaml có state=draft_ready và active_revision=001; revisions/001/storyboard/parts-metadata.yaml
+  ghi quality_profile=r5_v1. Revision không có assets/r5/catalog.yaml, storyboard/storyboard.yaml
+  hoặc reviews/product-review.yaml.
+- Kiểm kê library/medanim cho thấy chỉ kidney-anatomy, liver-anatomy và liver-enzyme-leak
+  có assets.yaml; không có mục phù hợp cho bốn lớp trên. Hai tên skin_barrier_cross_section
+  và helper_t_cell_signaling không xuất hiện trong video/src/anatomy/library.json,
+  video/src/anatomy/registry.ts hoặc video/src/scalezoom/levels.ts.
+- src/healthvideo/workflows/step_preflight.py đọc asset_paths từ shots; src/healthvideo/workflows/storyboard_parts.py:292
+  trả danh sách part khác ok trước khi lắp storyboard; src/healthvideo/workflows/runner.py:2063
+  xử lý lượt trả về thành công nhưng part chưa đủ và không tiến triển như submission_rejected.
+files:
+- src/healthvideo/workflows/step_preflight.py
+- src/healthvideo/workflows/storyboard_parts.py
+- src/healthvideo/workflows/runner.py
+- video/src/anatomy/library.json
+- video/src/anatomy/registry.ts
+- video/src/scalezoom/levels.ts
+tests:
+- tests/workflows/test_step_preflight.py
+- tests/workflows/test_m2_granular.py
+- tests/workflows/test_adopt_r5.py
+- video/src/anatomy/registry.test.ts
+- video/src/scalezoom/ScaleZoom.test.tsx
+- video/src/scenes/R5ShotScene.test.tsx
+delegate_role: null
+brief: 'Phiếu repair-427fff8445f67331 — giao tuyến kỹ thuật Dev Lead/Kỹ sư sửa lỗi.
+  Phạm vi cảnh: L1 S09, S10, S11, S12; L2 S14, S15, S16; L3 S17, S18, S19; L4 S30,
+  S31, S32, S33, S34, S35, S36, S37, S39. Sửa đường xử lý parts R5 để trường hợp needs_asset
+  có phụ thuộc kỹ thuật được xác nhận và không có tiến triển được báo chờ phụ thuộc
+  kèm ID cảnh, không tính là lỗi nộp của người dựng; không chặn lượt đầu hoặc những
+  cảnh còn có thể làm, không tăng retry khi đầu vào vẫn thiếu, và cho chạy tiếp đúng
+  các part chưa đạt khi phụ thuộc đã được xác minh. Giữ nguyên 72 part đã đạt và cơ
+  chế từ chối lắp storyboard chưa đủ. Kiểm tra với shot R5 dùng hình đã dàn và component
+  hiện có trước; chỉ khi scene thực sự cần anatomy subject mới thì đồng bộ library.json,
+  registry.ts và SUBJECT_SCALE_LEVEL trong brief kỹ thuật được cấp quyền. Không đăng
+  ký tên suông hoặc dùng component/hình sai ngữ nghĩa để qua kiểm. Catalog và hình
+  có phép là đầu vào bắt buộc riêng: bàn giao cho chủ sở hữu thư viện để bổ sung có
+  xác minh giấy phép và nguồn gốc; nếu thiếu hình hoặc cần thêm tệp ngoài phạm vi
+  thì báo rõ và giữ chờ, không tự tải/chép hay nới kiểm tra. Chạy các test đã liệt
+  kê phù hợp với phần thay đổi; xác nhận trường hợp thiếu đầu vào, trường hợp đầu
+  vào hợp lệ và tính nhất quán giữa registry, scale và render. Chỉ nghiệm thu phục
+  hồi sau khi catalog hợp lệ được dàn, 19 cảnh hợp lệ và assemble thành công qua validation
+  chuẩn. Không sửa lời đọc, claim, nguồn, kịch bản hay kết quả critic; không tự tạo
+  báo cáo critic, sửa PIN/cổng hoặc đăng nội dung.'
+requires_doctor: null
+doctor_options: []

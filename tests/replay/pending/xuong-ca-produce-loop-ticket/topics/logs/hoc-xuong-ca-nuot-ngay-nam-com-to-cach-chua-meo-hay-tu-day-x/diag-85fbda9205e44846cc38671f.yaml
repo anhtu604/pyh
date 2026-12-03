@@ -1,0 +1,49 @@
+action: delegate
+cause: Hai hình minh họa được gán chung cho 17 cảnh có ý khác nhau. Sau hai lượt tái
+  sinh, critic vẫn từ chối cả hai nhóm vì hình lặp, không khớp từng ý và nguồn ảnh
+  thay thế chưa được xác minh. Khi đọc quyết định reject ở round 2, visual_review
+  gọi _fallback_subject; nhánh này chỉ hỗ trợ gout/gút/urat nên ném ValueError cho
+  chủ đề hóc xương cá. Đây là điểm dừng tất định do phương án hình chưa đạt, không
+  phải lỗi mạng hay bằng chứng cần vá renderer hoặc ép fallback giải phẫu.
+evidence:
+- 'topics/logs/<slug>/production-retry.yaml: revision 002, kind=validation, klass=deterministic_data,
+  fingerprint 85fbda9205e44846cc38671f6c3e59eddaa48f6a609b14c0ebe5e5a12a47fd73; blocked.txt
+  ghi cùng lỗi trong visual_review.'
+- 'revisions/002/reviews/visual/candidates.yaml và reviews/visual-review.yaml: SHA-256
+  của index là 22fee7d275df93de1a4e6a38d0e980852ad0411e1818042edfa4f5497d60cc42, trùng
+  candidate_index_sha256 của báo cáo hiện hành. Cả hai nhóm ở round 2, chưa có selected
+  hoặc fallback; 17 quyết định reject, không có blocking_safety.'
+- 'topics/logs/<slug>/20261202T092021756905-omniroute.log: critic kiểm 6 ảnh và 2
+  contact sheet ngang, từ chối nhóm bát cơm–cá (9 cảnh) và giấy trắng–bút (8 cảnh);
+  chưa có mẫu dọc để xác nhận. Manifest của hai ảnh vẫn ghi generated:flux2-klein-4b
+  và sha256 rỗng; câu yêu cầu non-FLUX trong prompt không xác minh được nguồn ảnh.'
+- 'src/healthvideo/workflows/visual_review.py:33,261,349: MAX_REGENERATIONS=2; sau
+  reject ở mức trần, _consume_report gọi fallback trước khi ghi nhận vòng hiện tại.
+  Lời nhắc cần SVG là thông báo của nhánh fallback chỉ có gout, không xác định cảnh
+  nào bắt buộc dùng hình giải phẫu.'
+- 'revisions/002/reviews/medical-approval.yaml: kiểm bằng verify_approval_hashes cho
+  kết quả valid=True, scheme used_raw_yaml_v1, không có tệp lệch. Log 20261202T084257039271-omniroute.log
+  ghi lần sửa trước đã hoàn nguyên vì validator báo lệch hash và vượt ngân sách chữ
+  D1 (25,2% so với trần 15%).'
+- 'revisions/002/reviews/product-review-log.yaml: at=S01@00:00 xác định vấn đề trình
+  bày hook; vòng 3 đặt at=S05@00:47 và S05@00:48, mô tả thêm khung story S21–S29 ít
+  thay đổi và nhắc motion S44. Phạm vi phiếu này lấy phần hình giao với 17 cảnh bị
+  reject, không mở lại cụm cơ chế hoặc âm thanh.'
+files: []
+tests: []
+delegate_role: storyboard_director
+brief: 'Thực hiện revise_product ở revision 002, chỉ sửa phần trình bày trong storyboard/storyboard.yaml
+  cho các cảnh S01, S02, S04, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30, S35,
+  S38, S44, S45. Làm rõ hình hook ở S01 và tách hai mapping dùng chung theo từng ý:
+  chỉ giữ hình bữa ăn ở cảnh thực sự cần, dùng hình hoặc thẻ nguồn đã có quyền sử
+  dụng và đã xác minh cho đoạn ca bệnh, giới hạn bằng chứng và đoạn đi khám. Dùng
+  tài sản đã đăng ký mà bước này được phép tham chiếu; nếu cần tài sản ngoài phạm
+  vi, trả lại điều phối kèm nhu cầu cụ thể, không tự sửa manifest đã khóa. Giữ nguyên
+  lời đọc, claim, nguồn, trường y khoa và kết quả critic; không sửa cổng hoặc đặt
+  lại ngân sách. Bàn giao bảng cảnh–hình và bản storyboard hợp lệ theo validator revise_product,
+  nằm trong ngân sách D1, qua kiểm tra bảo toàn phần y khoa. Chỉ xác nhận lỗi được
+  gỡ khi xưởng dựng lại, kiểm khung ngang và khung dọc nếu có clip dọc, rồi critic
+  độc lập đánh giá gói mới trong lượt được phép; nếu hết lượt, giữ trạng thái chưa
+  đạt.'
+requires_doctor: null
+doctor_options: []

@@ -1,0 +1,71 @@
+action: hold
+cause: 'Tại thời điểm dừng, revision 001 đã dùng 5/5 lượt visual tại visual_review,
+  mã legacy:reviewbudgetexhausted: review budget exhausted: visual. Đây là chặn ngân
+  sách, không phải kết luận hình không đạt: log không nêu mã lỗi cảnh. Khi đối soát
+  sau đó, sổ đã có thêm một lượt do bác sĩ cấp (5/6), nhưng phiếu dừng vẫn ghi 5/5
+  và chưa có báo cáo visual hiện hành. Chưa xác định vì sao các lựa chọn cũ chưa được
+  áp dụng.'
+evidence:
+- 'Mã visual · rev 001 · visual_review: ngân sách visual đã dùng 5/5 lượt tại thời
+  điểm dừng (reviews/review-budget.yaml).'
+- 'Log blocked.txt và agent-retry.yaml: ReviewBudgetExhausted, 5/5, stop_and_present_to_doctor,
+  issues=[]; attempts: 1 là số lần ghi cho bước lỗi, không phải số lượt visual đã
+  tính.'
+- 'Log 20261202T083721856581-omniroute.log: phiên chấm cuối không mở ảnh ứng viên/contact
+  sheet và không tạo reviews/visual-review.yaml; không có kết luận trực quan mới từ
+  phiên đó.'
+- 'reviews/review-budget.yaml: grant doctor:dq-67022fbc81a6 lúc 15:45:02 ngày 02/12/2026
+  (UTC+7), thêm một lượt tại mốc đã dùng 5; đối soát sau phiếu dừng cho kết quả 5/6.'
+- 'renders/render-manifest.json: SHA-256 cda842e79353502a7d9a28df4292b37b10835b81e12191b8062eb5ae1f30b37c,
+  khớp phiếu.'
+- 'reviews/visual/candidates.yaml: review_count: 5, cả ba nhóm selected/fallback đều
+  null. reviews/visual/review-04.yaml có lựa chọn cho cả ba nhóm nhưng trỏ tới hash
+  index 920f97830c5e3ba62576884a9b0c7056550ce627bd50b31dd59166cbbeaa270c, khác SHA-256
+  tệp index hiện hành 23e4425e668299151572e126544912c2744dc951aebc18079b0b3db39d097f3a;
+  không coi quyết định cũ là đạt cho bản hiện tại.'
+files:
+- reviews/review-budget.yaml
+- reviews/visual/candidates.yaml
+- reviews/visual/review-04.yaml
+- reviews/visual-review.yaml
+- renders/render-manifest.json
+tests:
+- Trước khi chạy, đối chiếu revision, SHA-256 manifest, danh sách và hash ảnh ứng
+  viên, trạng thái grant và việc có phiên visual đang chạy hay không; không chạy trùng
+  hoặc cấp thêm nếu còn lượt đã cấp.
+- Nghiệm thu khi báo cáo visual theo quy trình trỏ đúng index hiện hành, có bằng chứng
+  đã xem ảnh/contact sheet, và mỗi nhóm có quyết định rõ ràng hoặc lỗi cụ thể theo
+  cảnh/shot; không dùng review-04.yaml thay kết quả hiện hành.
+delegate_role: null
+brief: Đối soát rev 001 và lượt visual đã cấp sau mốc 5/5. Rà ba nhóm minh họa còn
+  chưa chốt trong reviews/visual/candidates.yaml, đối chiếu review-04.yaml với ảnh
+  và contact sheet hiện hành. Chỉ xử lý lựa chọn hình trong phạm vi bác sĩ chỉ đạo;
+  nếu chưa đủ bằng chứng, báo đúng cảnh/shot và lý do. Kiểm định lại đúng bản hiện
+  hành theo quy trình; giữ nguyên lời đọc, dữ liệu y khoa, kết quả critic đã lưu và
+  các cổng duyệt.
+requires_doctor: null
+doctor_options:
+- label: Dùng lượt đã cấp để kiểm định ba nhóm hình hiện hành
+  detail: 'Đề xuất. Giữ nguyên ảnh ứng viên và dùng tối đa một lượt visual còn hiệu
+    lực để chốt hoặc nêu lý do chưa chốt cho ba nhóm: ly C sủi, bàn xét nghiệm và
+    bàn rau quả.'
+  action: retry_cycle
+  delegate_role: null
+  direction: Đối soát grant doctor:dq-67022fbc81a6 trước khi chạy; nếu đã có tác vụ
+    sử dụng grant, không khởi chạy trùng. Kiểm ảnh ứng viên và contact sheet cho ba
+    nhóm asset-00, asset-01, asset-02, ưu tiên S01, S09 và S25 rồi rà các cảnh dùng
+    chung. Ghi quyết định theo index hiện hành, không sao chép kết quả cũ. Nếu lượt
+    đã hết hoặc manifest đổi, dừng và báo lại; không cấp thêm, reset ngân sách hay
+    nộp cổng.
+- label: Giao Thợ sửa lựa chọn hình minh họa theo chỉ đạo
+  detail: Khoanh đúng ba nhóm chưa có selected/fallback. Ưu tiên giữ ảnh đã có nếu
+    đối chiếu được ảnh, hash và cảnh hiện hành; không tạo lại cả bộ hình.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Trong rev 001, đối chiếu lựa chọn lịch sử asset-00/candidate-2 ở S01,
+    asset-01/candidate-1 ở S09 và asset-02/candidate-1 ở S25 với index, ảnh và các
+    cảnh dùng cùng asset. Vì hash index không khớp review-04.yaml, xác minh từng ảnh
+    và ghi rõ ảnh nào đề nghị giữ, cảnh/shot nào cần thay và vì sao. Chỉ điều chỉnh
+    lựa chọn thuộc ba nhóm qua luồng hình hiện hành theo chỉ đạo; chuyển kiểm định
+    độc lập trong ngân sách còn hiệu lực. Không sửa lời, dữ liệu y khoa hoặc kết quả
+    critic; không mở hay nộp cổng.

@@ -1,0 +1,158 @@
+schema_version: '1.0'
+id: S02
+start_frame: 434
+duration_frames: 432
+narration: Rồi vì sao người bệnh có thể mất cơ, và ăn thêm có giải quyết hết được
+  không? Ngay bữa tới, bạn nên hỏi gì để biết mình đang ăn đủ? Mình cùng gỡ ba chuyện
+  ấy, từ nơi cơ thể tạo đường đến khối cơ cần giữ, rồi trở lại bữa ăn của bạn.
+shots:
+- id: S02_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q2
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N02
+    phrase: quyết hết
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N02
+      phrase: quyết hết
+  text_windows:
+  - kind: question
+    text: Vì sao mất cơ? Bữa tới hỏi gì?
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N02
+      phrase: quyết hết
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+- id: S02_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  - Q3
+  start:
+    kind: phrase
+    line_id: N02
+    phrase: quyết hết
+  end:
+    kind: phrase
+    line_id: N02
+    phrase: đang ăn
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N02
+      phrase: quyết hết
+    end:
+      kind: phrase
+      line_id: N02
+      phrase: đang ăn
+  text_windows: []
+  long_shot_reason: null
+- id: S02_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  - Q3
+  start:
+    kind: phrase
+    line_id: N02
+    phrase: đang ăn
+  end:
+    kind: phrase
+    line_id: N02
+    phrase: tạo đường
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N02
+      phrase: đang ăn
+    end:
+      kind: phrase
+      line_id: N02
+      phrase: tạo đường
+  text_windows: []
+  long_shot_reason: null
+- id: S02_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  - Q3
+  start:
+    kind: phrase
+    line_id: N02
+    phrase: tạo đường
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N02
+      phrase: tạo đường
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: 'Ba câu hỏi: đường nội sinh, khối cơ, bữa ăn'
+script_line_id: N02
+claim_id: null
+chapter_id: CH01
+source_marker: null
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: e959a5a3eca08cb9917c719109c5896e8b21cfc910383fb2419b03d1e2fe08ff
+status: ok
+mascot_pose: thinking

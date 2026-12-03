@@ -1,0 +1,18 @@
+at: '2026-11-27T16:49:37.406221+00:00'
+by: doctor-chat
+kind: edit_script
+brief: 'Bác sĩ 2026-11-27 (chat): mở lại để sửa storyboard. Giữ nguyên lời đọc, script.yaml,
+  claim. Chỉ sửa các cảnh: S01, S02, S05, S06, S07, S10, S11, S12, S17, S20, S25,
+  S30, S32, S34, S35, S36, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S48,
+  S49, S50. (1) Shot dùng TakeawayCard mà không có text_window takeaway/question:
+  đổi sang StoryShot (asset_paths có giấy phép hợp cảnh, hoặc mascot của cảnh); chỉ
+  giữ TakeawayCard nơi có câu chốt/câu hỏi thật. (2) Nhịp hình: mỗi bước hành động
+  và mỗi khoảng đổi hình 3,3–5,4 giây theo ước lượng để vẫn đạt khi giọng thật nhanh/chậm
+  10%; không đoạn hình nào đứng yên quá 6 giây. Chạy kiểm trước cổng rồi nộp lại cổng
+  y khoa.'
+context:
+  source: doctor-chat
+  revision: '002'
+  question_id: dq-a2f136c024db
+applied: true
+attempts: 1

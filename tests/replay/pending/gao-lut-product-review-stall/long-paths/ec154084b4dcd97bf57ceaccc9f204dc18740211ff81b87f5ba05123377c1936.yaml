@@ -1,0 +1,33 @@
+scores:
+  giong_nguoi_that: 8
+  nhip_cau: 7
+  khong_lap_y: 7
+  hinh_anh: 7
+  ca_tinh: 7
+  dung_yeu_cau: 8
+summary: Vòng duyệt từng phần không còn issue mở tồn đọng; chỗ sửa duy nhất tại N53
+  (clip_outro của CL01) rút gọn câu cảnh báo và lời kêu gọi đánh giá dinh dưỡng sớm
+  cho gọn nhịp Shorts, giữ thái độ nghiêm túc ở câu cảnh báo theo chuẩn bác sĩ 2026-11-27
+  và bám đúng nghĩa C08 [1] (ESPEN 2021). Ngữ cảnh liền kề N51–N53 liền mạch, câu
+  kết chuẩn kênh tại N51 giữ nguyên, không phát sinh nguy cơ an toàn y khoa.
+issues: []
+dropped_issues: []
+resolved_issues: []
+checked:
+- 'Diff N53 (clip_outro CL01): lời đọc rút gọn tự nhiên, khớp từng chữ giữa text và
+  delivery sau thẻ [pause], giữ giọng nghiêm túc ở câu cảnh báo và hướng dẫn hành
+  động.'
+- 'Đối chiếu N53 với C08 và source_marker [1] (RICE_ESPEN21, PDF pp.2,4 — recommendations
+  1–2, 7) cùng expert-brief.md mục Q3: khuyên không tự thử nhịn đói theo lời truyền
+  miệng và báo đội điều trị đánh giá dinh dưỡng sớm khi ăn kém hoặc sụt cân; không
+  hứa chữa ung thư hay đảo ngược suy mòn, không đưa con số đạm thiếu ngữ cảnh cá thể
+  hóa vào clip.'
+- 'Ngữ cảnh N51–N53 và outline.yaml (khung CL01): câu kết chuẩn ở N51 giữ nguyên;
+  N52 (clip_hook) nối hợp lý sang N53 (clip_outro) kèm lời mời xem bản đầy đủ trên
+  kênh.'
+- 'Đối chiếu Open issues ([]), decisions ([]) và reviews/style-lint.json: không có
+  issue mở, không phát sinh lỗi lint hay lỗi an toàn y khoa chặn cổng (blocking_safety).'
+decisions: []
+issue_statuses: {}
+overall: Bản sửa N53 gọn, tự nhiên, khớp C08 [1] và an toàn y khoa; không còn issue
+  mở, giữ nguyên điểm đạt ở cả sáu tiêu chí.

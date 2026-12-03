@@ -1,0 +1,86 @@
+schema_version: '1.0'
+id: S10
+start_frame: 2443
+duration_frames: 217
+narration: 'Nghe bé xíu, đúng không? Nhiều lời quảng cáo vẫn hay trấn an rằng vitamin
+  C tan trong nước nên uống thừa là trôi sạch hết. Tiếc là không trôi sạch boong đâu:
+  mỗi ngày nó vẫn âm thầm góp thêm vài miligam oxalat vào phần sẵn có trong nước tiểu.'
+script_line_id: N10
+claim_id: C06
+chapter_id: CH02
+source_marker: '[3]'
+evidence_highlight: null
+script_sha256: df8a70ff349b74ce3a87b55d1cf6f363c566b5096ccf4b3d08cf60a619c1f1e0
+status: ok
+visual: whiteboard
+on_screen_text: Ít nhưng cộng thêm vào nước tiểu mỗi ngày
+visual_assets:
+- path: assets/illustrations/effervescent-c-glass.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S10_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N10
+    phrase: nên uống
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S10_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S10_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: phrase
+    line_id: N10
+    phrase: âm thầm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S10_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S10_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S10_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

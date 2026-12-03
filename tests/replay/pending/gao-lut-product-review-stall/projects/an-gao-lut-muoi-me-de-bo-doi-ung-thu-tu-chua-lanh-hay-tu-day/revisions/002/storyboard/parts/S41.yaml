@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S41
+start_frame: 18457
+duration_frames: 526
+narration: Nếu đã cố ăn thêm mà vẫn thiếu, hãy báo lại để đội chăm sóc rà soát kế
+  hoạch và những triệu chứng đang cản bạn ăn. Đừng nhận một thực đơn rồi tự xoay xở
+  một mình.
+shots:
+- id: S41_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N41
+    phrase: chăm sóc
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S41_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N41
+      phrase: chăm sóc
+  text_windows: []
+  long_shot_reason: null
+- id: S41_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N41
+    phrase: chăm sóc
+  end:
+    kind: phrase
+    line_id: N41
+    phrase: bạn ăn.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S41_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N41
+      phrase: chăm sóc
+    end:
+      kind: phrase
+      line_id: N41
+      phrase: bạn ăn.
+  text_windows: []
+  long_shot_reason: null
+- id: S41_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N41
+    phrase: bạn ăn.
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S41_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N41
+      phrase: bạn ăn.
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: 'Cố tăng ăn vẫn thiếu: xem lại triệu chứng và hỗ trợ'
+script_line_id: N41
+claim_id: C08
+chapter_id: CH05
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 19d75d2334f005d74590222a131057f93f7237d6bca4ae936316db84e8aa53eb
+status: ok
+mascot_pose: point_up

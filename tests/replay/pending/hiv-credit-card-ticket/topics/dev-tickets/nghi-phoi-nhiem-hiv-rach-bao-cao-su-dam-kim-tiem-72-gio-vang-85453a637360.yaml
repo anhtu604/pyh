@@ -1,0 +1,22 @@
+incident_key: 85453a637360aae3ab41b4efdb4764b8fdcff3b26fb18650e2932661c99c73db
+slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+revision: '001'
+station: storyboard_design
+code: component.CreditCard.missing_assets
+target:
+  file: storyboard/storyboard.yaml
+  scene: S89
+  shot: S89_SH01
+  clip: null
+  field: scenes.88.resolved_shots.0
+input_hash: ''
+klass: deterministic_data
+cause: CreditCard requires used asset metadata
+code_version: f4822f8
+status: fixed
+opened_at: '2026-12-02T08:45:54.360596+00:00'
+fixed_at: '2026-12-02T12:04:58.151276+00:00'
+fixed_by: 7e167b6
+previous_fixes: []
+evidence: []
+files: []

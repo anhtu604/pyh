@@ -1,0 +1,136 @@
+schema_version: '1.0'
+title: 'Hóc xương cá: đẩy xuống có phải là lấy ra?'
+quality_profile: r5_v1
+r5_contract:
+  questions:
+  - id: Q1
+    text: Nhưng nắm cơm ấy sẽ lấy xương ra, hay có thể làm xương cắm sâu hơn?
+    hook_line_id: N02
+    answer_line_ids:
+    - N05
+    - N06
+    - N07
+    - N08
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    - N25
+    - N26
+    - N27
+    - N46
+  - id: Q2
+    text: Xương đang ở đường ăn, vì sao lại có thể đụng đến mạch máu?
+    hook_line_id: N03
+    answer_line_ids:
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N47
+  - id: Q3
+    text: Vậy ngay lúc đang ngồi ở bàn ăn, bạn nên làm gì?
+    hook_line_id: N04
+    answer_line_ids:
+    - N01
+    - N28
+    - N29
+    - N30
+    - N31
+    - N32
+    - N33
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    - N48
+  blocks:
+  - id: B1
+    line_ids:
+    - N01
+    - N02
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    question_ids:
+    - Q1
+    takeaway_line_id: N15
+    professional_update: false
+  - id: B2
+    line_ids:
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    question_ids:
+    - Q2
+    takeaway_line_id: N20
+    professional_update: false
+  - id: B3
+    line_ids:
+    - N21
+    - N22
+    - N23
+    - N24
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    question_ids:
+    - Q1
+    - Q2
+    takeaway_line_id: N29
+    professional_update: true
+  - id: B4
+    line_ids:
+    - N30
+    - N31
+    - N32
+    - N33
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    question_ids:
+    - Q3
+    takeaway_line_id: N39
+    professional_update: false
+  - id: B5
+    line_ids:
+    - N46
+    - N47
+    - N48
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    takeaway_line_id: N48
+    professional_update: false
+visual_style: scale_zoom
+visual_budget_profile: explain_first_v1
+visual_budget_override: null
+format_profile: youtube_long

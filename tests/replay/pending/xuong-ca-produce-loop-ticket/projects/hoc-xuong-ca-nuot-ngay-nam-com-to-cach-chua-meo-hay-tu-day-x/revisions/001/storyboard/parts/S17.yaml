@@ -1,0 +1,84 @@
+schema_version: '1.0'
+id: S17
+start_frame: 5227
+duration_frames: 380
+narration: Đường từ xương mắc đến tổn thương mạch còn phải có bước xuyên thành thực
+  quản ở vị trí phù hợp. Nếu xương nằm sát mạch máu lớn bên cạnh, sự xuyên thành ấy
+  có thể làm tổn thương mạch. Không thể bỏ mất vị trí và bước xuyên thành rồi nối
+  thẳng cơm với thủng mạch.
+script_line_id: N17
+claim_id: M05
+chapter_id: CH04
+source_marker: '[2]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: be7c31ef121e0c9311ab50565cf21847b9d3d3e85e6fc1f406e33b0bf0d78486
+status: ok
+visual: comparison
+explainer_layer_id: L4
+visual_takeaway: Phải có cả vị trí sát mạch và bước xuyên thành thực quản mới dẫn
+  đến tổn thương mạch.
+on_screen_text: Vị trí sát mạch + xuyên thành → nguy cơ tổn thương mạch
+anatomy:
+  subject: esophagus_wall_penetration
+  state: diseased
+  severity: 0.6
+  motion: 'Minh họa chuỗi bước bắt buộc: mắc tại vị trí sát mạch → xuyên thành thực
+    quản → mới có thể chạm và làm tổn thương mạch lớn; không vẽ máu phun.'
+shots:
+- id: S17_SH01
+  kind: mechanism
+  tier: tissue
+  component: ZoomChain
+  asset_paths: []
+  question_ids:
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: xuong_mac_sat_mach
+    compartment: thanh_thuc_quan
+    change: kiem_tra_dieu_kien_vi_tri
+    outcome: xac_dinh_vung_phu_hop
+    start: *id001
+    end: &id002
+      kind: phrase
+      line_id: N17
+      phrase: phù hợp.
+  - actor: dau_xuong_xuyen
+    compartment: lop_co_thuc_quan
+    change: vuot_qua_thanh_thuc_quan
+    outcome: mo_nhanh_ton_thuong_mach
+    start: *id002
+    end: &id003
+      kind: phrase
+      line_id: N17
+      phrase: thương mạch. Không
+  - actor: chuoi_trung_gian
+    compartment: ranh_gioi_thuc_quan_mach
+    change: giu_du_hai_buoc_trung_gian
+    outcome: khong_noi_tat_com_voi_thung_mach
+    start: *id003
+    end: *id004
+  text_windows:
+  - kind: label
+    text: Xuyên thành
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Mạch máu lớn
+    start: *id002
+    end: *id003
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+motion:
+  transition_in: circle-match-iris

@@ -1,0 +1,12 @@
+revision: '001'
+role: storyboard_director
+step: storyboard_design
+brief: Dựng lại đúng các cảnh S89 đang báo needs_asset (metadata ghi công của các
+  asset thực sự được dùng) bằng asset/component đã có trong `library/medanim/` và
+  `video/src/anatomy/library.json`; không đặt subject mới. Nếu bản dựng này không
+  dùng asset cần ghi công, thay shot CreditCard bằng shot phù hợp với nội dung và
+  thời lượng cảnh. Nếu có dùng asset, giữ ghi công và khôi phục đầy đủ metadata, nguồn
+  và giấy phép từ hồ sơ asset.
+source: doctor-escalation
+question_id: dq-817544ed3ad2
+at: '2026-12-02T13:11:12.476050+00:00'

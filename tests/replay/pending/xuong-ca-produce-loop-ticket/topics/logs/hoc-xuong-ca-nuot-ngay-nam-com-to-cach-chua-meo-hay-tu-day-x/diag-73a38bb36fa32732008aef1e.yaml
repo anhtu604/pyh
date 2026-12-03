@@ -1,0 +1,82 @@
+action: repair
+cause: 'Revision 002, phiếu repair-7f9ac697e6cb3445: vòng revise_product không tạo
+  thay đổi, nên Trạm 12 gặp lại đúng bản dựng và gói đã chấm không đạt. Việc dùng
+  lại kết quả cùng hash là cơ chế giữ kết quả, không phải lỗi cần vô hiệu hóa. Nguyên
+  nhân kỹ thuật của điểm chặn chính là tuyến dựng R5: S05–S20 có subject giải phẫu
+  nhưng renderScaleChain không chuyển đầu vào này thành hình; ScaleChain chỉ vẽ thanh
+  tầng. Cùng bản dựng, thẻ mở S01 gần trong suốt ở frame đầu và StoryShot của S43
+  chỉ nhận mascot chứ không nhận asset brand đã khai báo. PR1-04 mới là phần kiểm
+  âm thanh/phụ đề còn thiếu, chưa chứng minh lỗi phát âm hoặc kịch bản.'
+evidence:
+- topics/logs/<slug>/20261129T051338693694-agy.log ghi revise_product không sửa tệp
+  nào; topics/logs/<slug>/leader-repair.yaml xác nhận lần 11, revision 002, đang chẩn
+  đoán lỗi cùng hash.
+- 'revisions/002/reviews/product-review-log.yaml, vòng 1: passed=false, PR1-01 đến
+  PR1-06 vẫn mở, fixable=false và edits rỗng. SHA-256 đo trực tiếp của renders/render-manifest.json
+  là 8bb442fd6ae4d18cd878f4e8293427beefb809ff2cd78a89215714e505e707d2, trùng trường
+  render_sha256 của vòng này.'
+- 'revisions/002/renders/render-input.json: S05–S20 đi qua ScaleChain với bốn subject
+  thực quản; S01 có TakeawayCard và asset whiteboard, S43 có StoryShot và asset brand/mascot.
+  R5ShotScene.tsx:145 không truyền hình giải phẫu; ScaleChain.tsx:164 chỉ dựng thanh
+  tầng. TakeawayCard.tsx:172 và :209 cho opacity 0,01 ở frame đầu; R5ShotScene.tsx:332
+  chỉ lấy mascot từ visual_assets cho StoryShot.'
+- revisions/002/reviews/video-qa.json đo đoạn đứng hình 47,133–245,100 giây, phù hợp
+  với đánh giá khung mẫu gần trống. Product review chưa nghe MP4 hoặc kiểm clip dọc;
+  revisions/002/reviews/medical-approval.yaml có hồ sơ duyệt y khoa.
+- src/healthvideo/workflows/product_review.py:310 chỉ dùng lại kết quả hợp lệ khi
+  hash bản dựng, hash gói và phiên bản rubric khớp; src/healthvideo/workflows/runner.py:2747
+  giữ chặn nếu chưa đạt.
+files:
+- video/src/scenes/R5ShotScene.tsx
+- video/src/components/r5/ScaleChain.tsx
+- video/src/components/r5/TakeawayCard.tsx
+- video/src/components/r5/StoryShot.tsx
+tests:
+- video/src/scenes/R5ShotScene.test.tsx
+- video/src/components/r5/R5Components.test.tsx
+delegate_role: null
+brief: 'Kỹ sư sửa lỗi: sửa đường dựng R5, không sửa cách tái sử dụng kết quả. Với
+  PR1-01/02/03/06
+
+  (at S05@00:48, S06@01:00, S05@00:47, S05@00:48), khôi phục sơ đồ giải phẫu đã đăng
+  ký
+
+  từ subject/cue hiện hành và giữ thanh tầng như lớp chú giải. Kiểm riêng từng cảnh:
+
+  S05, S06, S07, S08, S09, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20.
+
+  Với PR1-05 (at S01@00:00, phần kết S43), giữ hook đọc được ngay từ frame đầu và
+  hiển thị
+
+  nhận diện kênh từ asset brand đã khai báo ở S43; không dùng fallback bỏ qua kiểm
+  tra asset.
+
+  Với PR1-04 (at S28@05:33, N28 và clip CL01), chuyển Trạm 12 kiểm nghe, âm lượng
+  và phụ đề
+
+  trên bản dựng thật; không suy đoán từ ASR hoặc thay cách đọc đã duyệt.
+
+
+  Thêm hồi quy vào hai tệp test đã nêu: sơ đồ xuất hiện và đổi theo cue thay vì chỉ
+  có
+
+  thanh tầng, hook hiển thị từ frame đầu, outro hiện asset brand hợp lệ, và cảnh không
+  có
+
+  asset hợp lệ vẫn giữ hành vi bảo vệ hiện hành. Chạy test liên quan và typecheck.
+  Trong pha
+
+  xác minh của xưởng, dựng mới bằng mã đã sửa (không dùng lại MP4 cũ), đối chiếu manifest/hash
+
+  mới, xem khung 720p và MP4 ở S01, từng cảnh cơ chế và S43, đo lại đoạn đứng hình.
+  Chỉ ghi
+
+  phục hồi khi Trạm 12 độc lập đạt với đúng gói mới và trong budget hiện hành. Không
+  sửa
+
+  storyboard, kịch bản, claim, nguồn, lời đọc, cổng PIN/duyệt hay kết quả critic;
+  không tự
+
+  viết báo cáo critic, đổi hash thủ công hoặc đặt lại budget.'
+requires_doctor: null
+doctor_options: []

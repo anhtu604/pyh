@@ -1,0 +1,108 @@
+schema_version: '1.0'
+id: S31
+start_frame: 13777
+duration_frames: 573
+narration: Hai bài tổng quan có thể dùng chung một số nghiên cứu gốc, nhưng đo hai
+  thứ khác nhau. Một bên là cân nặng và chuyển hóa, bên kia là hiệu quả điều trị khối
+  u. Đặt cạnh nhau vẫn chưa thành bằng chứng chữa ung thư.
+shots:
+- id: S31_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N31
+    phrase: thứ khác
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S31_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N31
+      phrase: thứ khác
+  text_windows: []
+  long_shot_reason: null
+- id: S31_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N31
+    phrase: thứ khác
+  end:
+    kind: phrase
+    line_id: N31
+    phrase: quả điều
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S31_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N31
+      phrase: thứ khác
+    end:
+      kind: phrase
+      line_id: N31
+      phrase: quả điều
+  text_windows: []
+  long_shot_reason: null
+- id: S31_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N31
+    phrase: quả điều
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S31_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N31
+      phrase: quả điều
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Hai tổng quan có thể trùng nghiên cứu, không cộng dồn
+script_line_id: N31
+claim_id: C11
+chapter_id: CH04
+source_marker: '[1, 3, 4]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: 4459c4f748fd9d2fe2df8a93d93c61d44a90a0cca5a5b34a76abd10d23b303c1
+status: ok

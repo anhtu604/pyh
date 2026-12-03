@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S42
+start_frame: 14395
+duration_frames: 342
+narration: 'Câu thứ ba: làm gì ngay bây giờ? Bạn ngừng ăn. Không tự móc họng. Đến
+  cơ sở y tế để được khám, lấy xương khi cần. Nếu muốn lưu điều gì để nhắc người nhà
+  lúc ăn cá, bạn lưu ba bước ấy. Cất nắm cơm đang định dùng để đẩy xương xuống đã.'
+script_line_id: N48
+claim_id: P01
+chapter_id: CH06
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 8f7714fe0afc907afe04dc6f97429be55790e25f5b0722d9f091c0d9df59b9fe
+status: ok
+visual: whiteboard
+on_screen_text: 'Lưu ba bước: dừng ăn, không móc, đi khám'
+shots:
+- id: S42_SH01
+  kind: recap
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N48
+    phrase: họng. Đến
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S42_SH02
+  kind: recap
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N48
+    phrase: muốn lưu
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S42_SH03
+  kind: recap
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: phrase
+    line_id: N48
+    phrase: ba bước
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S42_SH04
+  kind: recap
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S42_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: point_up

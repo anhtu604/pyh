@@ -1,0 +1,30 @@
+revision: '003'
+attempts: 11
+incident:
+  state: production_in_progress
+  reason: agent omniroute thất bại ở bước product_review
+incident_key: 7c522e9b6f9adb95ec7519f695e54cf013e284a09758d024805dd4e26291f044
+attempts_before_incident: 11
+playbook_auto_counts:
+  repair:station12_presentation_budget: 1
+  ? 'repair:incident:review budget exhausted: diagnosis:<id>; <n>; stop_and_present_to_doctor;
+    assigned_role=repair_engineer; evidence=<path>; issues=[]. present'
+  : 1
+  ? 'default:repair:incident:agent không làm đổi trạng thái (revise_production, trạng
+    thái needs_production_revision): agent không thay đổi trạng thái needs_production_r'
+  : 2
+  ? 'default:repair:valueerror:agent không làm đổi trạng thái (revise_production,
+    trạng thái needs_production_revision): agent không thay đổi trạng thái needs_production_r'
+  : 1
+  repair:revise_product:
+    by_fault:
+      legacy: 2
+      c681dbd811c67dbc65ddae3c6e43bbdc66aacbca106963ae79f07721fccd6117: 1
+      ef43d9571e983929a02b4e7db68b46be76978f454917eec03d96c71399d431fe: 1
+      39487b0fcad94c1ca862dfdf152ab9bc451f11c3bd01731fadc5037a825b7032: 1
+      fdc9e92b0f4fa6e3425b24fec56d61613f400419d77e7db75ff80173fca70c63: 1
+    total: 6
+phase: cooldown
+transient_retry_pending: true
+retry_after: '2026-12-02T17:06:47.840135+00:00'
+transient_failures: 2

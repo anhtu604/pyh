@@ -1,0 +1,157 @@
+schema_version: '2.0'
+assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường đồng hồ và lịch bàn nhắc mốc thời gian xử trí sau sự cố; không mang dữ kiện y khoa và không có chữ/số.
+  sha256: null
+  prompt: 'Eye-level tabletop close-up aligned straight with a clean flat nightstand filling the lower third of the frame: a simple round analog clock with a completely blank solid off-white face and navy bezel sits centered beside a plain blank folded desk calendar with a warm yellow top strip and a teal ceramic coaster, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial illustration, solid flat color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 62011
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/illustrations/clinic-intake-desk.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường bàn tiếp nhận phòng khám với phiếu trống và sổ ghi câu hỏi; không mang dữ kiện y khoa và không có chữ/số.
+  sha256: null
+  prompt: 'Top-down close-up of a clean flat clinic desk filling the frame: an empty blank folded intake sheet with simple geometric teal header bars rests flat beside a pair of navy eyeglasses, a plain unmarked notepad, and a warm yellow pen, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial illustration, solid flat color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 62021
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/illustrations/thermometer-tea-table.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường chiếc nhiệt kế màn hình trống đặt cạnh cốc nước trên bàn; không mang dữ kiện y khoa và không có chữ/số.
+  sha256: null
+  prompt: 'Eye-level tabletop close-up aligned straight with a clean flat table edge: a plain digital thermometer with a blank solid teal display screen rests horizontally on a warm yellow tray beside a simple off-white ceramic mug, completely empty space around the objects, no hands in frame. Flat 2D vector editorial illustration, solid flat color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 62031
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/illustrations/medicine-28day-pack.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường hộp thuốc không nhãn và cốc nước sạch trên bàn nhắc tuân thủ đơn bác sĩ; không mang dữ kiện y khoa và không có chữ/số.
+  sha256: null
+  prompt: 'Top-down tabletop view of a clean flat desk filling the frame: a plain unmarked off-white medicine box with a simple teal stripe sits beside an unmarked sealed blister tray, a blank folded checklist card, and a clear glass of water on a warm yellow coaster, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial illustration, solid flat color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 62041
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/illustrations/sink-soap-firstaid.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường bồn rửa tay với vòi nước sạch và bánh xà phòng; không có bàn tay cận cảnh và không có chữ/nhãn.
+  sha256: null
+  prompt: 'Straight-on medium close-up of a minimalist off-white ceramic washbasin on a clean matte counter: a simple navy faucet releases a steady smooth teal stream of clean running water into the basin, with a plain unmarked warm yellow bar of soap resting on a small dish beside the faucet, no hands in frame. Flat 2D vector editorial illustration, solid flat color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 62051
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/illustrations/street-path-caution.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường góc lối đi công cộng ngoài trời; không vẽ kim tiêm cận cảnh, không có người/tay và không có chữ.
+  sha256: null
+  prompt: 'Wide eye-level street-corner editorial scene with a clean paved walkway stretching across the lower third: a simple navy park bench and a teal leafy bush sit along the path beside a small warm yellow safety marker cone on the curb, empty clean sky and pavement, no people and no hands in frame. Flat 2D vector editorial illustration, solid flat color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 62061
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/brand/pyh-logo.svg
+  kind: flourish
+  semantic: false
+  classification_reason: null
+  sha256: 6c1607e2b9e9ac9493df88e05d4f3e31f4f6b30fddb786810bde98c0ace03b42
+  source: built_in:pyh-logo
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: brand
+- path: assets/brand/thinking.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 6bc8948feb018334f7c09e9922ecbc7c03006227990b69fddd9fbc8872279ae1
+  source: repository:assets/brand/mascot/thinking.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/explain.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 156edb47bae626e527597a09b3ab0ee7d26773181a90f24475f0fefca830075a
+  source: repository:assets/brand/mascot/explain.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/caution.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 76e6e2ee49e0c4817dddcaa448dc6248be07eb62b24f562c40f882514ae1173f
+  source: repository:assets/brand/mascot/caution.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/point_up.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 0bf0eed765f5c44140eecd7c1733922a63cad87e98a71a77ae19c04892f3b352
+  source: repository:assets/brand/mascot/point_up.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/myth_bust.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 5b40174a96384f9bdae66360197925974d71a3cd3634785e2aa9c21a6fe11f37
+  source: repository:assets/brand/mascot/myth_bust.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/brand/thumbs_up.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 147f9995f416fe79de394d2b78f75b858ddf63d44323a546e8713397dbf70e14
+  source: repository:assets/brand/mascot/thumbs_up.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot

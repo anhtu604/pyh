@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S33
+start_frame: 5287
+duration_frames: 231
+narration: Bạn có thể nghe gọi hai dạng vật liệu đó là RNA và DNA. Vi rút lấy RNA của nó làm mẫu để tạo
+  DNA, rồi phần DNA đó mới được ghép vào vật liệu di truyền của tế bào.
+script_line_id: N33
+claim_id: M04
+chapter_id: CH02
+source_marker: '[9, 2]'
+explainer_layer_id: L4
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Từ RNA tạo DNA rồi ghép vào DNA tế bào
+visual_takeaway: HIV dùng RNA làm mẫu tạo thành DNA, sau đó phần DNA mới này mới được ghép vào DNA tế
+  bào CD4.
+anatomy:
+  subject: immune_cell_alarm
+  state: diseased
+  severity: 0.5
+  motion: 'Tách hai giai đoạn nối tiếp: chuyển RNA sang DNA rồi đưa đoạn DNA ghép vào nhân tế bào.'
+visual_assets: []
+shots:
+- id: S33_SH01
+  kind: story
+  tier: RNA → DNA → Tích hợp
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N33
+    phrase: tạo DNA, rồi
+  actions:
+  - actor: rna_sang_dna
+    compartment: bao_tuong_cd4
+    change: sao_chep_rna_thanh_dna
+    outcome: phan_biet_buoc_tao_ban_dna
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S33_SH02
+  kind: story
+  tier: RNA → DNA → Tích hợp
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: dna_tich_hop
+    compartment: nhan_te_bao_cd4
+    change: ghep_dna_vao_te_bao
+    outcome: phan_biet_buoc_tich_hop_rieng
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: ae5704a8f25099c5c0af770aeceefdf7af0e7a30f576014bbf3d0f1706163c46
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

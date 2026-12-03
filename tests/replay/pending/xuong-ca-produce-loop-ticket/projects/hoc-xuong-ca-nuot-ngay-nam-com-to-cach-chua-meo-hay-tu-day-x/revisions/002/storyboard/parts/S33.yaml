@@ -1,0 +1,141 @@
+schema_version: '1.0'
+id: S33
+start_frame: 11199
+duration_frames: 357
+narration: Vị trí xương mắc và mức độ tổn thương ở mỗi người mỗi khác. Vì vậy cách
+  lấy xương cũng khác nhau, không có một kiểu gắp chung cho tất cả.
+script_line_id: N33
+claim_id: C01
+chapter_id: CH06
+source_marker: '[6]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: 11e18274d1da403452a5e8eee9abc9877d56f058ea6a76bf6920051059fabd71
+status: ok
+visual: whiteboard
+on_screen_text: Đi viện để khám vị trí và chọn cách lấy xương phù hợp
+shots:
+- id: S33_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N33
+    phrase: ở mỗi người
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: ở mỗi người
+  text_windows: []
+  long_shot_reason: null
+- id: S33_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N33
+    phrase: ở mỗi người
+  end:
+    kind: phrase
+    line_id: N33
+    phrase: cách lấy xương
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: ở mỗi người
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: cách lấy xương
+  text_windows: []
+  long_shot_reason: null
+- id: S33_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N33
+    phrase: cách lấy xương
+  end:
+    kind: phrase
+    line_id: N33
+    phrase: không có một kiểu
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: cách lấy xương
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: không có một kiểu
+  text_windows: []
+  long_shot_reason: null
+- id: S33_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N33
+    phrase: không có một kiểu
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: không có một kiểu
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: thinking

@@ -1,0 +1,71 @@
+schema_version: '1.0'
+id: S14
+start_frame: 1729
+duration_frames: 201
+narration: Rời mặt da một chút, mình nhìn vào đội tế bào miễn dịch. Trong đội có những tế bào chuyên gửi
+  tín hiệu để các tế bào khác phối hợp hoạt động.
+script_line_id: N14
+claim_id: M02
+chapter_id: CH01
+source_marker: '[15]'
+explainer_layer_id: L2
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Đội tế bào miễn dịch gửi tín hiệu phối hợp
+visual_takeaway: Các tế bào miễn dịch truyền tín hiệu cho nhau để phối hợp phản ứng bảo vệ cơ thể.
+anatomy:
+  subject: immune_cell_alarm
+  state: normal
+  severity: 0.0
+  motion: Chuyển sang khung tế bào miễn dịch phát luồng tín hiệu sang các tế bào xung quanh.
+visual_assets: []
+shots:
+- id: S14_SH01
+  kind: story
+  tier: Tế bào miễn dịch
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N14
+    phrase: tế bào chuyên
+  actions:
+  - actor: doi_te_bao_mien_dich
+    compartment: khong_gian_mo
+    change: chuyen_tu_da_sang_te_bao
+    outcome: gioi_thieu_doi_te_bao_mien_dich
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S14_SH02
+  kind: story
+  tier: Tế bào miễn dịch
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: te_bao_phat_tin_hieu
+    compartment: mang_luoi_mien_dich
+    change: phat_tin_hieu_lien_lac
+    outcome: kich_hoat_phoi_hop_cac_te_bao
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 08d06c7ac76999b830d22f6c418e2a759b04da0cd1074fc0fcb5651dee8a3f80
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

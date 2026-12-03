@@ -1,0 +1,37 @@
+schema_version: '1.0'
+slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+title: 'Uống 1 viên C sủi mỗi ngày: Tăng đề kháng hay tự ''nuôi'' sỏi canxi trong
+  thận?'
+question: Vitamin C liều cao 1000mg/ngày chuyển hóa thành oxalat gây sỏi thận như
+  thế nào?
+origin: google_sheet
+source_tab: TRANH_CAI_MXH
+source_row: 5
+recorded_date: '2026-09-29'
+claim_or_headline: Uống 1 viên Vitamin C sủi 1000mg mỗi ngày để tăng đề kháng, trắng
+  da, thừa tự đái ra hết.
+source_signal: Báo Sức khỏe & Đời sống / Medlatec (Rất nhiều bạn trẻ uống C sủi hằng
+  ngày thay nước giải khát
+source_url: https://suckhoedoisong.vn/tu-y-uong-c-sui-qua-nhieu-de-bi-soi-than-169124654.htm
+pmid_doi: 'PMID: 26463139'
+preliminary_verdict: Có khả năng gây hại
+nuance_notes: 'Đúng: Nhu cầu thực tế người lớn chỉ 75-90mg/ngày | Sai/thiếu: C liều
+  cao chuyển thành acid oxalic đào thải qua thận kết tủa sỏi canxi oxalat | Ngoại
+  lệ: Chỉ dùng ngắn ngày khi có chỉ định thiếu hụt vitamin C | Nguy cơ: Sỏi thận canxi
+  oxalat, viêm loét dạ dày, tăng huyết áp do muối natri trong viên sủi'
+doctor_review_points: Ưu tiên vitamin C tự nhiên từ rau quả tươi; không uống kéo dài
+  liều 1000mg
+neutral_hook: 'Uống 1 viên C sủi mỗi ngày: Tăng đề kháng hay tự ''nuôi'' sỏi canxi
+  trong thận?'
+recommended_format: vertical_clip
+target_seconds: 75
+rubric:
+  viral_engagement: 40
+  urgency_prevention: 25
+  evidence_readiness: 20
+  short_feasibility: 15
+rubric_total: 100
+tier: A
+status: selected
+rejection_reason: null
+synced_at: '2026-11-23T08:03:27.856250+07:00'

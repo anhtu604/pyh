@@ -1,0 +1,67 @@
+action: hold
+cause: 'Rev 001 dừng ở visual_review với mã legacy:reviewbudgetexhausted: review budget
+  exhausted: visual. Đã dùng 3/3 lượt. Ba kết quả đã ghi nhận đều đạt trên bộ ứng
+  viên của từng lượt, nhưng chỉ mục hiện tại có SHA-256 khác kết quả gần nhất, cả
+  ba mục đều chưa có ảnh được chọn hoặc ảnh dự phòng, và báo cáo visual hiện hành
+  không có tại đường dẫn trạm đọc. Vì vậy chưa có kết quả chấm khớp đầu vào hiện tại.
+  Phiếu dừng ghi issues=[], nên chưa xác định được lỗi hình cụ thể trên đầu vào mới.'
+evidence:
+- 'topics/logs/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/blocked.txt,
+  dòng 1, và incidents.yaml, dòng 1006–1033 ghi cùng mã dừng legacy:reviewbudgetexhausted:
+  review budget exhausted: visual, vị trí rev 001 · visual_review, 3/3 lượt, issues=[]
+  và vai storyboard_director.'
+- 'rev 001 · reviews/review-budget.yaml, mục stages.visual, lưu ba kết quả passed:
+  true và issues: []. Kết quả gần nhất ở dòng 2816–2823 gắn với chỉ mục SHA-256 a627377ae81ab962d51d96ae51d80e2d740435cc19168fb9a8166d094de40b35.'
+- rev 001 · reviews/visual/candidates.yaml có SHA-256 96356a4032371387a387c89639a8c3f1f1442f17cdd598ad60747b79deb539ac.
+  Các mục asset-00, asset-01, asset-02 đều có selected và fallback bằng null ở dòng
+  44–45, 90–91, 131–132. Không có reviews/visual-review.yaml tại thời điểm kiểm tra.
+- Log 20261130T082734748781-agy.log, dòng 10, ghi nhận ba cảnh recap S31–S33 thiếu
+  cửa sổ chữ hoặc có ảnh mặt cắt thận chèn vào, và thiếu mẫu dọc của S36/S38. Storyboard
+  hiện tại còn text_windows rỗng trong S31–S33. Các ghi nhận từ lượt cũ cần được đối
+  chiếu trên khung mới trước khi dùng để giao sửa.
+- rev 001 · renders/render-manifest.json có SHA-256 a73e7343d159e2d2d2ce0ba808398a4713a9c516a69bbea47dd4a9774ae91f45,
+  khớp bản dựng được nêu trong phiếu dừng.
+files:
+- storyboard/storyboard.yaml
+- assets/asset-manifest.yaml
+- reviews/review-budget.yaml
+- reviews/visual/candidates.yaml
+- reviews/visual/review-02.yaml
+- reviews/visual-review.yaml
+- renders/render-manifest.json
+tests:
+- Đối chiếu ánh xạ asset–cảnh và SHA-256 chỉ mục ứng viên sau khi chuẩn bị ảnh theo
+  storyboard hiện hành.
+- Kiểm khung recap 16:9 ở S31–S33 và khung dọc 9:16 ở S36/S38. Nếu có lượt chấm mới
+  được cấp, kiểm báo cáo độc lập khớp hash chỉ mục, đủ quyết định cho cả ba mục và
+  sổ lượt ghi đúng một lượt bổ sung.
+delegate_role: null
+brief: Đạo diễn phân cảnh đối chiếu ba mục asset-00/01/02 với cảnh thực sự tham chiếu
+  chúng trong storyboard/storyboard.yaml và assets/asset-manifest.yaml. Kiểm S31–S33
+  (dòng 4838–5095) và S36/S38 (dòng 5248–5436) bằng khung mẫu đúng tỷ lệ. Bàn giao
+  bảng asset–cảnh, khung mẫu, hash chỉ mục dùng để chấm và ghi chú phần hình cần sửa
+  còn xác minh được. Giữ nguyên lời đọc, dữ liệu và nguồn y khoa, quyết định critic
+  đã lưu và các cổng duyệt. Đạo diễn hình thực hiện lượt chấm độc lập khi có lượt
+  bổ sung theo chỉ đạo bác sĩ.
+requires_doctor: null
+doctor_options:
+- label: Giao đạo diễn phân cảnh đối soát bộ ảnh
+  detail: Chốt ảnh nào còn phù hợp với storyboard hiện tại và kiểm các cảnh recap,
+    khung dọc trước khi dùng thêm một lượt chấm.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Đối chiếu ảnh nguồn của asset-00/01/02 với storyboard và asset manifest;
+    kiểm khung 16:9 ở S31–S33 và 9:16 ở S36/S38. Bàn giao ánh xạ, khung mẫu và SHA-256
+    của chỉ mục để Đạo diễn hình chấm độc lập. Khoanh đúng shot cần chỉnh nếu lỗi
+    cũ còn xuất hiện. Giữ nguyên lời đọc, claim, nguồn, các kết quả critic và cổng
+    duyệt.
+- label: Cấp đúng một lượt chấm bộ ảnh hiện tại
+  detail: Chọn khi tổ sản xuất đã xác nhận chỉ mục khớp storyboard và khung mẫu hiện
+    hành đã sẵn sàng. Lượt bổ sung phải được ghi vào sổ của rev 001.
+  action: retry_cycle
+  delegate_role: null
+  direction: Chỉ chấm visual_review trên chỉ mục hiện tại sau khi xác nhận ánh xạ
+    asset–cảnh và có khung mẫu 16:9 lẫn 9:16. Yêu cầu Đạo diễn hình ghi báo cáo mới
+    với candidate_index_sha256 khớp tệp thực, đủ quyết định cho asset-00/01/02. Dừng
+    và trình lại nếu chỉ mục đổi, thiếu khung hoặc lượt bổ sung vẫn chưa đạt. Giữ
+    lịch sử 3/3 và các quyết định đã lưu. Không nộp cổng từ lượt chấm này.

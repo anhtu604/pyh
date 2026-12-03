@@ -1,0 +1,71 @@
+schema_version: '1.0'
+id: S09
+start_frame: 917
+duration_frames: 183
+narration: Một giọt máu dính bên ngoài và một đầu kim xuyên vào da là hai hình dung rất khác nhau. Mình
+  nhìn từ mặt ngoài da vào trước nhé.
+script_line_id: N09
+claim_id: M01
+chapter_id: CH01
+source_marker: '[11]'
+explainer_layer_id: L1
+evidence_highlight: null
+visual: anatomy_animation
+on_screen_text: Mặt ngoài da khác đường kim xuyên da
+visual_takeaway: Phân biệt máu nằm trên mặt ngoài hàng rào da với đường xuyên vào lớp mô sâu.
+anatomy:
+  subject: artery_cross_section
+  state: normal
+  severity: 0.0
+  motion: Nhấn ranh giới mặt ngoài và các lớp mô theo chiều từ ngoài vào trong.
+visual_assets: []
+shots:
+- id: S09_SH01
+  kind: story
+  tier: Bề mặt da → Trung bì
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N09
+    phrase: hai hình dung
+  actions:
+  - actor: hang_rao_da
+    compartment: mat_ngoai_da
+    change: tach_tinh_huong_be_mat
+    outcome: phan_biet_dinh_ngoai_va_xuyen_da
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S09_SH02
+  kind: story
+  tier: Bề mặt da → Trung bì
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: mat_cat_mo
+    compartment: lop_ngoai_vao_trong
+    change: chuyen_goc_nhin_sau
+    outcome: mo_lop_cat_hang_rao_da
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 02f20d52b333ec6634f860402b12b1b6a6ea4671f97c3e4a79f910cbe0f72912
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

@@ -1,0 +1,95 @@
+schema_version: '1.0'
+id: S04
+start_frame: 856
+duration_frames: 242
+narration: Phần dọn dẹp chất thải tạo sỏi ấy thuộc về trạm lọc chính là hai quả thận,
+  đầu mối của hệ tiết niệu cùng niệu quản, bàng quang và niệu đạo. Mỗi ngày thận lọc
+  khoảng hai trăm lít dịch từ máu, giữ lại thứ cơ thể cần và đẩy thứ thừa ra nước
+  tiểu.
+script_line_id: N04
+claim_id: C14
+chapter_id: CH01
+source_marker: '[9]'
+evidence_highlight: null
+script_sha256: 7680f6146e7c624c770565012c258932a658441232b1fa358b988c657081a605
+status: ok
+explainer_layer_id: L1
+visual: anatomy_animation
+visual_takeaway: Hệ tiết niệu gồm thận, niệu quản, bàng quang và niệu đạo; thận lọc
+  200 lít dịch mỗi ngày.
+on_screen_text: Thận lọc khoảng 200 lít dịch từ máu mỗi ngày
+anatomy:
+  subject: renal_tubule_oxalate
+  state: normal
+  severity: 0.0
+  motion: Dùng hình giải phẫu thận có phép để định vị hệ tiết niệu và chức năng lọc
+    khoảng 200 lít dịch mỗi ngày từ máu.
+visual_assets: []
+shots:
+- id: S04_SH01
+  kind: mechanism
+  tier: organ
+  component: ScaleChain
+  asset_paths:
+  - assets/r5/servier-kidney-section.png
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: hai_qua_than
+    compartment: he_tiet_nieu
+    change: dinh_vi_tram_loc_chinh
+    outcome: xac_dinh_vai_tro_don_dep
+    start: &id003
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id001
+      kind: phrase
+      line_id: N04
+      phrase: đầu mối
+  - actor: he_tiet_nieu
+    compartment: than_va_duong_nieu
+    change: noi_nieu_quan_bang_quang
+    outcome: hoan_thien_duong_dan_thai
+    start: *id001
+    end: &id002
+      kind: phrase
+      line_id: N04
+      phrase: hai trăm
+  - actor: than
+    compartment: mat_cat_than
+    change: loc_200_lit_dich_moi_ngay
+    outcome: giu_chat_can_thai_chat_thua
+    start: *id002
+    end: &id004
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Hai quả thận
+    start: *id003
+    end: *id001
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Hệ tiết niệu
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Lọc 200 L/ngày
+    start: *id002
+    end: *id004
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

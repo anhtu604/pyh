@@ -1,0 +1,26 @@
+schema_version: '1.0'
+revision_hash: bfda4cca98198a9774a78471f378d9263319d29c2e7c9366c560752f10e12881
+clips:
+- id: CL01
+  title: 'Hóc xương cá: nuốt cơm có làm xương trôi?'
+  hook_text: Hóc xương cá, nuốt nắm cơm to có làm xương trôi không?
+  start_scene_id: S08
+  end_scene_id: S13
+  hook_scene_id: S44
+  outro_scene_id: S45
+  target_seconds: 81
+  loop_bridge: Đặt nắm cơm xuống và đi khám ngay — để biết vì sao cố nuốt thêm cơm
+    không giúp xương trôi mà có thể làm xương cắm sâu hơn.
+  caption: 'Cố nuốt nắm cơm để đẩy xương cá có thể làm xương cắm sâu hơn và di chuyển
+    vào mô [claim:M04]. Lực đẩy dồn vào đầu xương nhọn có diện tích tiếp xúc rất nhỏ
+    sẽ tạo áp lực lớn lên thành thực quản [claim:M03]. Nghi mắc xương cá: dừng ăn,
+    không tự móc họng, đến cơ sở y tế để được khám và lấy xương khi cần [claim:P01].'
+  safety_caveat: Không phải ai cố nuốt cơm cũng bị thủng thực quản và chưa có nghiên
+    cứu đo trực tiếp lực đẩy của nắm cơm, nhưng các ca ghi nhận cho thấy cố nuốt có
+    thể làm xương cắm sâu hơn; thông tin chỉ giải thích cơ chế, không thay thế thăm
+    khám trực tiếp — nghi mắc xương hãy dừng ăn, không tự móc họng và đến cơ sở y
+    tế.
+  safe_zone_checked: true
+  mascot_max_width_percent: 25.0
+  subtitle_position: bottom_center
+  hook_window_seconds: 2.0

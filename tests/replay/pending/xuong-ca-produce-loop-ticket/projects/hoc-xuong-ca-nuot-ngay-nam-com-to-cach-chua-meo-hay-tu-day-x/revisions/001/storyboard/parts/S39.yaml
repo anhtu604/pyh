@@ -1,0 +1,123 @@
+schema_version: '1.0'
+id: S39
+start_frame: 13386
+duration_frames: 316
+narration: Dừng ăn, không móc, đi khám. Nếu cả bàn vẫn đang bàn tán xem nên nuốt thêm
+  món gì cho trôi, bạn cứ bình tĩnh gác đũa lại. Rủ người nhà đứng dậy đi kiểm tra
+  luôn cho yên tâm. Xử trí đúng ngay từ phút đầu luôn nhẹ nhàng hơn rất nhiều.
+script_line_id: N39
+claim_id: P01
+chapter_id: CH06
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/thumbs_up.png
+  role: mascot
+  pose: thumbs_up
+script_sha256: 3ad4814481d371af91ad80ab80e10433e5b1177783e7f7c6edcd998657abbf9a
+status: ok
+mascot_pose: thumbs_up
+visual: whiteboard
+on_screen_text: Dừng ăn, không móc, đi khám.
+shots:
+- id: S39_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id001
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N39
+    phrase: bạn cứ bình tĩnh
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S39_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N39
+      phrase: bạn cứ bình tĩnh
+  text_windows:
+  - kind: takeaway
+    text: Dừng ăn, không móc, đi khám.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N39
+      phrase: bạn cứ bình tĩnh
+    claim_ids:
+    - P01
+    exception_reason: null
+  long_shot_reason: null
+- id: S39_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N39
+    phrase: bạn cứ bình tĩnh
+  end:
+    kind: phrase
+    line_id: N39
+    phrase: Xử trí đúng ngay
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S39_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N39
+      phrase: bạn cứ bình tĩnh
+    end:
+      kind: phrase
+      line_id: N39
+      phrase: Xử trí đúng ngay
+  text_windows: []
+  long_shot_reason: null
+- id: S39_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N39
+    phrase: Xử trí đúng ngay
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S39_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N39
+      phrase: Xử trí đúng ngay
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null

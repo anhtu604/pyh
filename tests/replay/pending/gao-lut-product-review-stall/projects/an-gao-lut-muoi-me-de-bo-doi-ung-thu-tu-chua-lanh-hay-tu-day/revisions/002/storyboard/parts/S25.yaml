@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S25
+start_frame: 10717
+duration_frames: 487
+narration: Cải thiện là cải thiện cái gì? Có thay đổi về cân nặng và chuyển hóa, nhưng
+  cân nặng thay đổi chưa chứng minh khối u đã bị tiêu diệt. Nhất là khi kết luận về
+  quản lý cân nặng hướng tới người thừa cân hoặc béo phì.
+shots:
+- id: S25_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N25
+    phrase: nhưng cân
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S25_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N25
+      phrase: nhưng cân
+  text_windows: []
+  long_shot_reason: null
+- id: S25_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N25
+    phrase: nhưng cân
+  end:
+    kind: phrase
+    line_id: N25
+    phrase: khi kết
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S25_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N25
+      phrase: nhưng cân
+    end:
+      kind: phrase
+      line_id: N25
+      phrase: khi kết
+  text_windows: []
+  long_shot_reason: null
+- id: S25_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N25
+    phrase: khi kết
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S25_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N25
+      phrase: khi kết
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Thay đổi cân nặng chưa chứng minh diệt khối u
+script_line_id: N25
+claim_id: C11
+chapter_id: CH04
+source_marker: '[1, 3, 4]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/myth_bust.png
+  role: mascot
+  pose: myth_bust
+script_sha256: bff8c6c0728c7b877ade8a8c426519d7c2ecbdee9f53f187ca36aa4b3d800219
+status: ok
+mascot_pose: myth_bust

@@ -1,0 +1,50 @@
+schema_version: '1.0'
+script_hash: b3ea57c198dc0b36571ad142a816d8eb16b7b613aee421f2d89ffc9dc587fcfa
+pronunciations:
+- written: video
+  spoken: vi-đê-ô
+  note: Cách đọc tiếng Việt tự nhiên ở câu kết outro (N49); chưa có audio mẫu, nghe
+    kiểm QA khi có audio.
+  needs_doctor_review: false
+- written: mini
+  spoken: mi-ni
+  note: Cách đọc tiếng Việt tự nhiên cho từ mượn phổ thông ở N14 ("phiên bản mini");
+    chưa có audio mẫu, nghe kiểm QA khi có audio.
+  needs_doctor_review: false
+pacing_notes:
+- 'Giọng ghim R5: Anh Tu (voice_id c081d39a-4922-4c88-9615-78bb240337cd, provider
+  vibi_minimax, model speech-2.8-hd), speed 1.18 (~265 âm tiết/phút mục tiêu). Chưa
+  có mẫu audio thực tế; các mốc dưới đây là phương án cần nghe kiểm trong QA âm thanh.'
+- 'N01, N35-N39, N48, CL01_O (3 bước xử trí an toàn): giữ nhịp rõ, ngắt gọn giữa các
+  vế "dừng ăn", "không tự móc họng", "đến cơ sở y tế" để đồng bộ chữ và hình nhấn
+  mạnh.'
+- 'N09-N12 (cơ chế lực đẩy - áp lực - diện tích tiếp xúc, đơn vị milimét): giữ tốc
+  độ 1.18, nghe kiểm độ rõ khi ngắt cụm "mũi xương nhỏ và sắc", "diện tích tiếp xúc"
+  để khớp nhịp đồ họa cơ học.'
+- 'N14 (câu đổi mới có từ "mini"): giữ nhịp tự nhiên, hơi nhấn nhẹ giọng châm biếm
+  ở cụm "thỏa hiệp", "định mức cơm an toàn" và "phiên bản mini" (mi-ni); nghe kiểm
+  QA khi có audio.'
+- 'N16, N18 (ba chỗ hẹp thực quản, phế quản gốc trái, giả phình động mạch chủ, rò
+  giữa mạch này với thực quản): nghe kiểm phát âm rõ cụm giải phẫu và biến chứng,
+  tránh dính âm ở tốc độ 1.18.'
+- 'N24-N25 (mốc ngày 25 tháng 11 năm 2026, ngày 23 tháng 4 năm 2025 và tên tác giả
+  Li): nghe kiểm cách Vibi MiniMax đọc ngày tháng năm và tên riêng "Li" bảo đảm tự
+  nhiên.'
+- 'N28-N29 (ESGE năm 2016): từ "ESGE" đã được bác sĩ chốt trong profiles/pronunciation.vi.yaml
+  (2026-11-27, đọc "esge"); mốc bắt buộc nghe kiểm QA khi có audio để chắc Vibi MiniMax
+  đọc rõ.'
+- 'N30-N31 (mốc hai giờ, sáu giờ): nhấn rõ sự phân biệt giữa mốc tổ chức nội soi cấp
+  cứu tại cơ sở y tế với việc không chờ ở nhà.'
+- 'N32 (chụp cắt lớp vi tính / chụp CT): từ "CT" đã được bác sĩ chốt trong profiles/pronunciation.vi.yaml
+  (2026-11-27, đọc "xi-ti"); nghe kiểm QA khi có audio.'
+- 'N49 (outro cố định): từ "like" (lai) và "subscribe" (xáp-xcrai) đã được bác sĩ
+  chốt trong profiles/pronunciation.vi.yaml (2026-11-26); nghe kiểm độ mượt cùng từ
+  "video" (vi-đê-ô) khi có audio.'
+notes: Đã đối chiếu profiles/voice.yaml (đúng voice_id Anh Tu c081d39a-4922-4c88-9615-78bb240337cd,
+  speed 1.18) và profiles/pronunciation.vi.yaml (sha256 ddde7609703b790acd9149f539e2570ce2458aa7aac6fbfa670169d1193e42d7).
+  Tái dùng mục cache hợp lệ video (vi-đê-ô) và bổ sung từ mới mini (mi-ni) ở dòng
+  N14. Các từ CT (xi-ti), ESGE (esge), like (lai) và subscribe (xáp-xcrai) đã có xác
+  nhận chính thức của bác sĩ trong từ điển chung nên không lặp lại. Không sửa script/script.yaml
+  hay bất kỳ claim/số liệu nào. Chưa có mẫu audio để nghe thử; không đánh dấu đã nghe
+  bất kỳ mục nào. Không còn thuật ngữ y khoa/đơn vị nào chưa rõ cần chuyển bác sĩ
+  xác nhận.

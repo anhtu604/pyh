@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S34
+start_frame: 5518
+duration_frames: 204
+narration: Hình dung cái máy sao chép chỉ tới bước làm ra một bản mới thôi. Việc bản DNA đó được ghép
+  vào vật liệu di truyền của tế bào là một bước riêng.
+script_line_id: N34
+claim_id: M04
+chapter_id: CH02
+source_marker: '[9, 2]'
+explainer_layer_id: L4
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Tạo bản DNA và ghép vào tế bào là hai bước riêng
+visual_takeaway: Ẩn dụ máy sao chép chỉ dừng ở bước tạo bản DNA mới; việc ghép vào vật liệu di truyền
+  tế bào là bước riêng.
+anatomy:
+  subject: immune_cell_alarm
+  state: diseased
+  severity: 0.45
+  motion: 'Giữ cùng nền nội bào để đối chiếu hai vùng tách biệt: nơi tạo bản DNA và nơi tích hợp.'
+visual_assets: []
+shots:
+- id: S34_SH01
+  kind: story
+  tier: Sao chép ≠ Tích hợp
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N34
+    phrase: Việc bản DNA
+  actions:
+  - actor: buoc_tao_ban_dna
+    compartment: vung_sao_chep
+    change: gioi_han_an_du_may_sao_chep
+    outcome: chi_dung_o_buoc_tao_ban_moi
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S34_SH02
+  kind: story
+  tier: Sao chép ≠ Tích hợp
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: buoc_tich_hop
+    compartment: vung_nhan_te_bao
+    change: tach_rieng_buoc_ghep
+    outcome: lam_ro_hai_buoc_co_che_doc_lap
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 34b576abe6255c03123f48602f9daed0c88381c0c763def02f131cc715691d6a
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

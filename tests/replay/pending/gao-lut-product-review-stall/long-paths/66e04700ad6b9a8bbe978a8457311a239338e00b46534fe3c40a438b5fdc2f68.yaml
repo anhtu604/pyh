@@ -1,0 +1,12 @@
+at: '2026-11-28T09:06:59.767692+00:00'
+by: doctor-chat
+kind: edit_production
+brief: 'Làm lại phần hình của rev 003 theo các issue PR3 trong hai vòng product-review:
+  S01 (hook), S03-S19 (cơ chế), S21-S31 (nguồn), S18/S19/S36 (khung trống), mascot
+  dưới 35%, không để mã nội bộ hiện trên màn hình. Chỉ dùng asset đã đăng ký, không
+  bịa số liệu; lời và dữ liệu y khoa giữ nguyên.'
+context:
+  source: doctor-escalation
+  revision: '003'
+  question_id: dq-0e258c11991e
+applied: true

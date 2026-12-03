@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S32
+start_frame: 5072
+duration_frames: 215
+narration: HIV mang theo vật liệu di truyền của nó. Khi ở trong tế bào, vi rút sao chép vật liệu ấy sang
+  dạng mà nó có thể ghép vào vật liệu di truyền của tế bào.
+script_line_id: N32
+claim_id: M04
+chapter_id: CH02
+source_marker: '[9, 2]'
+explainer_layer_id: L4
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Bước sao chép vật liệu di truyền bên trong tế bào
+visual_takeaway: Bên trong tế bào CD4, HIV sao chép vật liệu di truyền sang dạng có thể ghép vào vật liệu
+  của tế bào.
+anatomy:
+  subject: immune_cell_alarm
+  state: diseased
+  severity: 0.45
+  motion: Phóng vào bên trong tế bào đích để nhấn bước sao chép vật liệu di truyền của vi rút.
+visual_assets: []
+shots:
+- id: S32_SH01
+  kind: story
+  tier: Nội bào CD4 → Sao chép
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N32
+    phrase: vi rút sao chép
+  actions:
+  - actor: vat_lieu_di_truyen_hiv
+    compartment: bao_tuong_cd4
+    change: dua_vat_lieu_vao_te_bao
+    outcome: mo_dau_buoc_sao_chep
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S32_SH02
+  kind: story
+  tier: Nội bào CD4 → Sao chép
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: qua_trinh_sao_chep
+    compartment: noi_bao_cd4
+    change: chuyen_dang_vat_lieu
+    outcome: tao_dang_co_the_ghep_vao_te_bao
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: c95c628fa80f31fc84a0bd46f03e99605b82075818e8531c50403930f7fc42ca
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

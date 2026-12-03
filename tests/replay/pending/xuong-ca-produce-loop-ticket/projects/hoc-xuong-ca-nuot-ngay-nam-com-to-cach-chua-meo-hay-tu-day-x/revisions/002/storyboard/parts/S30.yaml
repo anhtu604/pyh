@@ -1,0 +1,147 @@
+schema_version: '1.0'
+id: S30
+start_frame: 10100
+duration_frames: 375
+narration: Giờ tới con số rất dễ bị hiểu ngược. Khi vật sắc nhọn đã nằm trong thực
+  quản, cần nội soi cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6 giờ. Đây là mốc
+  để cơ sở y tế tổ chức điều trị, không phải khoảng thời gian bạn được ngồi chờ ở nhà.
+script_line_id: N30
+claim_id: C01
+chapter_id: CH06
+source_marker: '[6]'
+evidence_highlight: null
+visual_assets:
+- path: assets/illustrations/clinic-visit-desk.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: 0e20fee0bcc95f1ada34c90d39dcacd639823bec3ae5ed90b47654cc0e055154
+status: ok
+mascot_pose: caution
+visual: whiteboard
+on_screen_text: Mốc 2 giờ (tối đa 6 giờ) là mốc nội soi, không phải chờ ở nhà
+shots:
+- id: S30_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N30
+    phrase: thực quản,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: thực quản,
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N30
+    phrase: thực quản,
+  end:
+    kind: phrase
+    line_id: N30
+    phrase: 2 giờ và muộn nhất
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: thực quản,
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: 2 giờ và muộn nhất
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N30
+    phrase: 2 giờ và muộn nhất
+  end:
+    kind: phrase
+    line_id: N30
+    phrase: không phải khoảng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: 2 giờ và muộn nhất
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: không phải khoảng
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N30
+    phrase: không phải khoảng
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: không phải khoảng
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+motion:
+  transition_in: wipe-transitions

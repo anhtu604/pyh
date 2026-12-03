@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S38
+start_frame: 0
+duration_frames: 107
+narration: Từng bị sỏi thận mà vẫn uống C sủi mỗi ngày? Đây là câu bạn nên hỏi bác
+  sĩ.
+script_line_id: CL02-H
+claim_id: null
+chapter_id: null
+source_marker: null
+evidence_highlight: null
+script_sha256: dbae909af9e0faf6c1d9626b700afdd831b553a3bc465a8a9c87388fbf65da72
+status: ok
+clip_only: CL02
+visual: whiteboard
+on_screen_text: 'Từng bị sỏi thận: có nên uống C sủi?'
+mascot_pose: thinking
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: Từng bị sỏi thận
+  transition_in: crash-zoom-punch
+visual_assets:
+- path: assets/illustrations/lab-urine-sample-desk.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+shots:
+- id: S38_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q3
+  - Q4
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: hook_clip_ngan
+    compartment: khung_doc_9_16
+    change: dat_cau_hoi_mo_dau
+    outcome: dan_vao_nguy_co_soi_than
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: question
+    text: Từng bị sỏi có nên uống C sủi?
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

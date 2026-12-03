@@ -1,0 +1,175 @@
+schema_version: '1.0'
+id: S20
+start_frame: 7976
+duration_frames: 529
+narration: 'Đến đây có một câu hỏi đáng hỏi: nhịn ăn vẫn đang được nghiên cứu cùng
+  điều trị ung thư, vậy những nghiên cứu ấy trả lời được gì? Mình tách hai việc: thử
+  một lịch nhịn ăn trong nghiên cứu, và tự kéo dài khẩu phần kiêng hà khắc ở nhà.
+  Chưa thể lấy việc đầu làm bằng chứng cho việc sau.'
+shots:
+- id: S20_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N20
+    phrase: được nghiên
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S20_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N20
+      phrase: được nghiên
+  text_windows: []
+  long_shot_reason: null
+- id: S20_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N20
+    phrase: được nghiên
+  end:
+    kind: phrase
+    line_id: N20
+    phrase: trả lời
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S20_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N20
+      phrase: được nghiên
+    end:
+      kind: phrase
+      line_id: N20
+      phrase: trả lời
+  text_windows: []
+  long_shot_reason: null
+- id: S20_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N20
+    phrase: trả lời
+  end:
+    kind: phrase
+    line_id: N20
+    phrase: trong nghiên
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S20_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N20
+      phrase: trả lời
+    end:
+      kind: phrase
+      line_id: N20
+      phrase: trong nghiên
+  text_windows: []
+  long_shot_reason: null
+- id: S20_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N20
+    phrase: trong nghiên
+  end:
+    kind: phrase
+    line_id: N20
+    phrase: ở nhà.
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S20_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N20
+      phrase: trong nghiên
+    end:
+      kind: phrase
+      line_id: N20
+      phrase: ở nhà.
+  text_windows: []
+  long_shot_reason: null
+- id: S20_SH05
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N20
+    phrase: ở nhà.
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S20_5
+    change: chuyen_nhip_y_5
+    outcome: lam_ro_y_chinh_5
+    start:
+      kind: phrase
+      line_id: N20
+      phrase: ở nhà.
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Tách lịch nhịn ăn nghiên cứu với tự kiêng ở nhà
+script_line_id: N20
+claim_id: C11
+chapter_id: CH04
+source_marker: '[1, 3, 4]'
+visual: whiteboard
+evidence_highlight: null
+motion:
+  transition_in: wipe-transitions
+mascot_pose: thinking
+visual_assets:
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: 697a779160fa4fa243044fd5cc084bbca6f46eeddeb53fc121149e862e939d97
+status: ok

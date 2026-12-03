@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S12
+start_frame: 4734
+duration_frames: 480
+narration: Đây là chỗ lời hứa bỏ đói ung thư dễ làm mình đi lệch. Một khẩu phần kiêng
+  thiếu căn cứ có thể làm hụt năng lượng, đạm và vi chất ngay lúc cơ thể dễ suy dinh
+  dưỡng. Rủi ro nằm ở phần thiếu đó.
+shots:
+- id: S12_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N12
+    phrase: khẩu phần
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S12_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N12
+      phrase: khẩu phần
+  text_windows: []
+  long_shot_reason: null
+- id: S12_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: phrase
+    line_id: N12
+    phrase: khẩu phần
+  end:
+    kind: phrase
+    line_id: N12
+    phrase: ngay lúc
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S12_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N12
+      phrase: khẩu phần
+    end:
+      kind: phrase
+      line_id: N12
+      phrase: ngay lúc
+  text_windows: []
+  long_shot_reason: null
+- id: S12_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: phrase
+    line_id: N12
+    phrase: ngay lúc
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S12_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N12
+      phrase: ngay lúc
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Kiêng thiếu căn cứ dễ thiếu năng lượng, đạm, vi chất
+script_line_id: N12
+claim_id: C05
+chapter_id: CH02
+source_marker: '[1]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: 5414b46b3e0062d6775b22b732383e975614229c022e9e6627f5483ba4d22614
+status: ok
+mascot_pose: caution

@@ -1,0 +1,68 @@
+schema_version: '1.0'
+id: S39
+start_frame: 0
+duration_frames: 155
+narration: Hỏi bác sĩ trước khi uống kéo dài, nhất là khi từng có sỏi hoặc thận yếu.
+  Video đầy đủ có trên kênh của mình.
+script_line_id: CL02-O
+claim_id: C17
+chapter_id: null
+source_marker: '[3, 4]'
+evidence_highlight: null
+script_sha256: 4f8f1458d4f9cba210044e1db80e1e2b3319eb0363e92fffb48d8c99c236ab2b
+status: ok
+clip_only: CL02
+visual: whiteboard
+on_screen_text: Hỏi bác sĩ trước khi uống kéo dài
+mascot_pose: caution
+visual_assets:
+- path: assets/illustrations/fresh-produce-table.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+shots:
+- id: S39_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q4
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: outro_clip_ngan
+    compartment: khung_doc_9_16
+    change: chot_canh_bao_an_toan
+    outcome: goi_y_xem_ban_day_du
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: 'Có sỏi hay thận yếu: hỏi bác sĩ.'
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: CL02-O
+      phrase: đầy đủ
+    claim_ids:
+    - C17
+    exception_reason: null
+  long_shot_reason: null

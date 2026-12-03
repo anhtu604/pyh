@@ -1,0 +1,96 @@
+schema_version: '1.0'
+id: S02
+start_frame: 199
+duration_frames: 263
+narration: Một miếng cơm vừa nuốt xuống thì bạn thấy vướng sau khi ăn cá. Người bên
+  cạnh đưa thêm cơm, bảo nuốt cho trôi. Nhưng nắm cơm ấy sẽ lấy xương ra, hay có thể
+  làm xương cắm sâu hơn?
+script_line_id: N02
+claim_id: M04
+chapter_id: CH01
+source_marker: '[1]'
+evidence_highlight: null
+visual_assets:
+- path: assets/illustrations/dining-table-rice.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: ae8ec6768cd860e3c2d89705f3c1b21ac7ec521043f6fecc9d3bb6440878019e
+status: ok
+visual: whiteboard
+on_screen_text: Nắm cơm lấy xương ra hay làm xương cắm sâu hơn?
+shots:
+- id: S02_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N02
+    phrase: cá. Người
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: question
+    text: Nắm cơm lấy xương hay cắm sâu hơn?
+    start: *id001
+    end: *id002
+    claim_ids:
+    - M04
+    exception_reason: null
+  long_shot_reason: null
+- id: S02_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N02
+    phrase: ấy sẽ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S02_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S02_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: thinking

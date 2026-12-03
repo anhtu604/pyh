@@ -1,0 +1,55 @@
+action: delegate
+cause: Phiếu repair-7136fc6438dc0be3 của revision 002. Lượt kiểm bản dựng vòng 3 để
+  nguyên storyboard và gói sản phẩm. Bác sĩ sau đó chọn dựng lại sau khi chỉnh phần
+  trình bày, nhưng journal chỉ ghi quyền xử lý cho phiếu trước. Trạm 12 gặp lại cùng
+  bản dựng, cùng gói và cùng rubric nên dùng kết quả vòng 3 chưa đạt. Lượt quét tiếp
+  theo gặp lại cùng khóa dispatch đã có kết quả failed và trả skip_no_change. Việc
+  cần xử lý là các nhịp cơ chế lặp hình và các shot dẫn chuyện rơi về hình mascot,
+  khiến đầu vào Trạm 12 chưa thay đổi sau chỉ đạo của bác sĩ.
+evidence:
+- Log dự án blocked.txt và leader-repair.yaml xác nhận lần 13 thuộc revision 002.
+  topics/logs/xuong.log dòng 1493 và 1497 ghi lần lượt kết quả dùng lại cùng hash
+  chưa đạt lúc 21:02:59 và chặn cùng đầu vào lúc 21:05:21 (UTC+7, ngày 30/11).
+- doctor-questions-history.yaml ghi bác sĩ chọn retry_repair_cycle tại dq-03e92487ce01,
+  nội dung là dựng lại sau khi kiểm tra và chỉnh phần trình bày. incidents.yaml ghi
+  lượt doctor_decision được dùng ở khóa 73546d30… thuộc phiếu trước. Khóa dispatch
+  c83dfaea… của Trạm 12 có một failed với input_hash 4042cba1…, không có release,
+  và quyết định skip_no_change. Nhánh này nằm ở incidents.py:312–314 và runner.py:1505–1524.
+- Đối chiếu gói hiện hành với reviews/product-review-log.yaml dòng 9494–9543. Hash
+  manifest c79bb724…, hash gói b0931f9f… và rubric product:f5f042d557ff317b đều khớp
+  vòng 3 với passed=false. Bản dựng đang được nhận diện là hiện hành và không có lý
+  do chấm lại được ghi nhận. Ba issue còn mở có trường at lần lượt là PR1-01 S05@00:48,
+  PR1-03 S05@00:47 và PR1-06 S05@00:48.
+- Lượt kiểm MP4 được ghi trong 20261130T101550505068-agy.log. S05 và đầu S06 gần như
+  cùng hình. Các khung mẫu ở S21–S29 chủ yếu chỉ hiện mascot. storyboard/storyboard.yaml
+  dòng 2309–3547 cho thấy các shot StoryShot có asset_paths rỗng, kể cả ở các cảnh
+  có thẻ nguồn cấp cảnh S21, S25 và S28. reviews/video-qa.json ghi tỷ lệ mascot 72,34%
+  và cảnh báo ngưỡng 35%. Log kiểm xác nhận hook S44 hiển thị trong CL01 và truy lỗi
+  motion S44 tới lần QA bản dài lấy cả cảnh riêng của clip. Mã produce hiện có lọc
+  theo tập cảnh của bản dựng, cần xác nhận lại khi dựng gói mới.
+- Kiểm tra hash qua produce._ensure_v2_medical_approval_current xác nhận duyệt y khoa
+  của revision 002 còn hiệu lực. review_budget_status cho Trạm 12 ghi đã dùng 3 trên
+  6 lượt và exhausted=false.
+files: []
+tests: []
+delegate_role: storyboard_director
+brief: "Thực hiện revise_product cho revision 002. Sửa phần trình bày trong\nstoryboard/storyboard.yaml\
+  \ theo PR1-01, PR1-03 và PR1-06, cả ba đều trỏ đến S05.\n\n- Dòng 642–2308, sửa\
+  \ các cảnh S05, S06, S07, S08, S09, S10, S11, S12,\n  S13, S14, S15, S16, S17, S18,\
+  \ S19, S20. Làm rõ sự chuyển tiếp từ tổng quan\n  sang chi tiết giữa hai cảnh đầu.\
+  \ Chỉnh bố cục, cue và nhịp xuất hiện các lớp\n  hình theo lời bằng các tùy chọn\
+  \ bộ dựng hỗ trợ. Kiểm các bước chuyển động\n  và độ đọc của nhãn ở 720p.\n- Dòng\
+  \ 2309–3547, sửa các cảnh S21, S22, S23, S24, S25, S26, S27, S28, S29.\n  Dùng bố\
+  \ cục hoặc hình minh họa phi ngữ nghĩa đã có quyền sử dụng để shot\n  đổi hình theo\
+  \ từng nhịp. Hiển thị nội dung thẻ nguồn đã khai báo tại S21,\n  S25 và S28 bằng\
+  \ cách trình bày mà bộ dựng hỗ trợ. Đối chiếu tỷ lệ mascot\n  trên bản dựng mới\
+  \ với ngưỡng trong QA.\n\nGiữ nguyên lời đọc, claim, nguồn, nội dung thẻ nguồn,\
+  \ trường y khoa, cấu trúc\nclip, các cảnh ngoài phạm vi và cổng PIN. Nếu vướng giới\
+  \ hạn của component\ndùng chung, báo Điều phối viên tên component, cảnh, mốc video\
+  \ và hiệu ứng\nđã kiểm để lập phiếu kỹ thuật riêng.\n\nBàn giao diff storyboard\
+  \ có thay đổi thực ở các cảnh được giao, cùng mốc\nkiểm trên MP4 sau khi dựng lại\
+  \ qua luồng xưởng. Đối chiếu QA chuyển động\ntheo tập cảnh của từng bản dài và CL01.\
+  \ Chuyển đúng gói mới sang Trạm 12 chấm\nđộc lập trong ngân sách còn hiệu lực và\
+  \ giữ nguyên báo cáo critic đã có."
+requires_doctor: null
+doctor_options: []

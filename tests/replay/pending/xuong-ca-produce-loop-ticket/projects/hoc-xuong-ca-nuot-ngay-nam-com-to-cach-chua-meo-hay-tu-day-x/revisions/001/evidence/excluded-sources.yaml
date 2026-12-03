@@ -1,0 +1,5 @@
+sources:
+- source_id: europepmc-33936794
+  decision: excluded
+  reason: Abstract tổng quan hình ảnh không thêm đáp án cơ chế; lấy toàn văn bị timeout.
+    Không dùng cho claim.

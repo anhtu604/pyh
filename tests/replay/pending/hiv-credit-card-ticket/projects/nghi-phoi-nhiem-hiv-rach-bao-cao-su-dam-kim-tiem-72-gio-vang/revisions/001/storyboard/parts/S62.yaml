@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S62
+start_frame: 10890
+duration_frames: 183
+narration: Bản hướng dẫn thực hành PEP của CDC Mỹ ngày 7 tháng 10 năm 2026 vẫn giữ
+  cách tính giờ đó. Đây là hướng dẫn cho thực hành tại Mỹ.
+script_line_id: N62
+claim_id: E01
+chapter_id: CH03
+source_marker: '[8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'CDC Mỹ 07/10/2026: giữ mốc 24/72 giờ thực hành Mỹ'
+visual_assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S62_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N62
+    phrase: vẫn giữ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S62_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S62_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S62_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: af5c44074910c151b163bf377ac02d12e2fe5a37dad247eb96f01bc5d834ba6e
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

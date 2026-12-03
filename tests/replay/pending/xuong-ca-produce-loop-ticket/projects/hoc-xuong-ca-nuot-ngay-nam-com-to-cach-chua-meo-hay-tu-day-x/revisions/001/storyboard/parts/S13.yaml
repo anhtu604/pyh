@@ -1,0 +1,106 @@
+schema_version: '1.0'
+id: S13
+start_frame: 3854
+duration_frames: 355
+narration: Nói công bằng thì cố nuốt cơm không phải lúc nào cũng chắc chắn làm thủng
+  thực quản ở mọi người. Nhưng nó hoàn toàn có thể đẩy chiếc xương cắm sâu hơn hoặc
+  di chuyển vào trong mô. Với rủi ro như vậy, đánh cược bằng nắm cơm trên bàn ăn rõ
+  ràng không đáng.
+script_line_id: N13
+claim_id: M04
+chapter_id: CH03
+source_marker: '[1]'
+evidence_highlight: null
+visual_assets: []
+script_sha256: 511597f18466f8610bc460d56f85bbb062934cadc04900d46f36037544b271ea
+status: ok
+visual: comparison
+explainer_layer_id: L3
+visual_takeaway: Cố nuốt cơm có thể làm xương cắm sâu hoặc di chuyển vào mô, không
+  phải tất định.
+on_screen_text: Có thể cắm sâu hoặc di chuyển vào mô
+anatomy:
+  subject: esophagus_wall_penetration
+  state: diseased
+  severity: 0.5
+  motion: Biểu diễn nhánh có thể xương cắm sâu hơn hoặc di chuyển vào mô khi cố nuốt
+    cơm, giữ rõ tính chất có thể thay vì chắc chắn.
+shots:
+- id: S13_SH01
+  kind: mechanism
+  tier: tissue
+  component: ZoomChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: thao_tac_nuot_com
+    compartment: long_thuc_quan
+    change: mo_nhanh_cam_sau_vao_mo
+    outcome: minh_hoa_nguy_co_mo_ta
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N13
+      phrase: Nhưng nó hoàn toàn
+  - actor: chu_co_the
+    compartment: nhanh_dien_bien
+    change: giu_ranh_gioi_xac_suat
+    outcome: khong_khang_dinh_chac_chan
+    start:
+      kind: phrase
+      line_id: N13
+      phrase: Nhưng nó hoàn toàn
+    end:
+      kind: phrase
+      line_id: N13
+      phrase: Với rủi ro như vậy,
+  - actor: quyet_dinh_an_toan
+    compartment: diem_mac_xuong
+    change: loai_bo_meo_nuot_com
+    outcome: tranh_tang_nguy_co_khong_can
+    start:
+      kind: phrase
+      line_id: N13
+      phrase: Với rủi ro như vậy,
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Cắm sâu hơn
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N13
+      phrase: Nhưng nó hoàn toàn
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Nhánh có thể
+    start:
+      kind: phrase
+      line_id: N13
+      phrase: Nhưng nó hoàn toàn
+    end:
+      kind: phrase
+      line_id: N13
+      phrase: Với rủi ro như vậy,
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

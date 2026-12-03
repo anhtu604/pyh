@@ -1,0 +1,8 @@
+revision: '001'
+role: editor
+step: revise_product
+brief: Sửa đích storyboard/storyboard.yaml. Dựng lại đúng các cảnh các cảnh needs_asset
+  đang báo needs_asset (production_in_progress, library) bằng asset/component đã có
+  trong `library/medanim/` và `video/src/anatomy/library.json`; không đặt subject
+  mới.
+at: '2026-12-02T16:26:22.300403+00:00'

@@ -1,0 +1,46 @@
+schema_version: '1.0'
+script_hash: 05d21a0da4f6674958c661daced91083d16de78b63301eada7bb3a5a5d0acce0
+pronunciations:
+- written: video
+  spoken: vi-đê-ô
+  note: Tái dùng từ cache hợp lệ cho câu kết outro (N49); chưa có audio mẫu, nghe
+    kiểm QA khi có audio.
+  needs_doctor_review: false
+pacing_notes:
+- 'Giọng ghim R5: Anh Tu (voice_id c081d39a-4922-4c88-9615-78bb240337cd, provider
+  vibi_minimax, model speech-2.8-hd), speed 1.18 (~265 âm tiết/phút mục tiêu). Chưa
+  có mẫu audio thực tế; các mốc dưới đây là phương án cần nghe kiểm trong QA âm thanh.'
+- 'N01, N35-N39, N48, CL01_O (3 bước xử trí an toàn): giữ nhịp rõ, ngắt gọn giữa các
+  vế "dừng ăn", "không tự móc họng", "đến cơ sở y tế" để đồng bộ chữ và hình nhấn
+  mạnh.'
+- 'N09-N12 (cơ chế lực đẩy - áp lực - diện tích tiếp xúc, đơn vị milimét): giữ tốc
+  độ 1.18, nghe kiểm độ rõ khi ngắt cụm "diện tích tiếp xúc", "điểm tỳ bé tí", "mấy
+  milimét" để khớp nhịp đồ họa cơ học.'
+- 'N16, N18 (ba chỗ hẹp thực quản, phế quản gốc trái, giả phình động mạch chủ, đường
+  rò với thực quản): nghe kiểm phát âm rõ cụm giải phẫu và biến chứng, tránh dính
+  âm ở tốc độ 1.18.'
+- 'N19 (cụm "mắt tia X" với tag [sarcastic]): giữ nhịp châm biếm nhẹ, nghe kiểm QA
+  cách Vibi MiniMax đọc "tia X" bảo đảm tự nhiên.'
+- 'N21, N24-N25, N27 (mốc năm 2026, 54 tuổi, ngày 25 tháng 11 năm 2026, ngày 23 tháng
+  4 năm 2025 và tên tác giả Li): nghe kiểm cách Vibi MiniMax đọc số tuổi, ngày tháng
+  năm và tên riêng "Li" bảo đảm rõ ràng.'
+- 'N28-N29 (ESGE năm 2016): từ "ESGE" đã được bác sĩ chốt trong profiles/pronunciation.vi.yaml
+  (2026-11-27, đọc "esge"); mốc bắt buộc nghe kiểm QA khi có audio để chắc Vibi MiniMax
+  đọc rõ.'
+- 'N30-N31 (mốc 2 giờ, 6 giờ và câu châm biếm có từ "voucher"): nhấn rõ sự phân biệt
+  giữa mốc tổ chức nội soi cấp cứu tại cơ sở y tế với việc không chờ ở nhà; từ "voucher"
+  đã được bác sĩ chốt trong profiles/pronunciation.vi.yaml (2026-11-28, đọc "voucher"),
+  nghe kiểm QA độ tự nhiên ở tốc độ 1.18.'
+- 'N32 (chụp cắt lớp vi tính / chụp CT): từ "CT" đã được bác sĩ chốt trong profiles/pronunciation.vi.yaml
+  (2026-11-27, đọc "xi-ti"); nghe kiểm QA khi có audio.'
+- 'N49 (outro cố định): từ "like" (lai) và "subscribe" (xáp-xcrai) đã được bác sĩ
+  chốt trong profiles/pronunciation.vi.yaml (2026-11-26); nghe kiểm độ mượt cùng từ
+  "video" (vi-đê-ô) và "1 lượt" khi có audio.'
+notes: Đã đối chiếu profiles/voice.yaml (đúng voice_id Anh Tu c081d39a-4922-4c88-9615-78bb240337cd,
+  speed 1.18) và profiles/pronunciation.vi.yaml (sha256 ed13d2dbba3e7887df726cea794381d64897485cb0a75cf2480b65b9edc2eb9c).
+  Tái dùng mục cache hợp lệ video (vi-đê-ô) ở N49. Các từ voucher (voucher, bác sĩ
+  chọn 2026-11-28), CT (xi-ti), ESGE (esge), like (lai) và subscribe (xáp-xcrai) đã
+  có xác nhận chính thức của bác sĩ trong từ điển chung nên không lặp lại. Không sửa
+  script/script.yaml hay bất kỳ claim/số liệu nào. Chưa có mẫu audio để nghe thử;
+  không đánh dấu đã nghe bất kỳ mục nào. Không còn thuật ngữ y khoa, tên thuốc hay
+  đơn vị nào chưa rõ cần chuyển bác sĩ xác nhận.

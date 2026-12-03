@@ -1,0 +1,86 @@
+schema_version: '1.0'
+id: S50
+start_frame: 8342
+duration_frames: 211
+narration: Lý tưởng là bắt đầu trong 24 giờ đầu. Còn trong 72 giờ và có khả năng phơi
+  nhiễm thì đi ngay để được đánh giá, kể cả khi bạn đến gần cuối khoảng đó.
+script_line_id: N50
+claim_id: E01
+chapter_id: CH03
+source_marker: '[1, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Lý tưởng 24 giờ; còn trong 72 giờ hãy đi ngay
+visual_assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S50_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N50
+    phrase: giờ và
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S50_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S50_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N50
+    phrase: được đánh
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S50_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S50_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S50_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 0e378c277552f6ee49583ee1e112d463d475496df0a92655f7a66ab31cedb86f
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

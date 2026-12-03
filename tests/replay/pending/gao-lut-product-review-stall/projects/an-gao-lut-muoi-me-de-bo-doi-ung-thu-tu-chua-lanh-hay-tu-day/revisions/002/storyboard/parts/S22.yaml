@@ -1,0 +1,139 @@
+schema_version: '1.0'
+id: S22
+start_frame: 9076
+duration_frames: 504
+narration: Tổng quan tháng chín gồm chín nghiên cứu, phần lớn ở người bệnh ung thư
+  vú. Dữ liệu đọc được hiện chưa chứng minh nhịn ăn cải thiện kết quả điều trị hay
+  giảm độc tính hóa trị. Lợi ích bổ trợ vẫn chưa đủ chắc, và cũng chưa thể khuyên
+  người đang suy mòn tự nhịn ăn kéo dài.
+shots:
+- id: S22_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: vú. Dữ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: vú. Dữ
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: vú. Dữ
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: điều trị
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: vú. Dữ
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: điều trị
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: điều trị
+  end:
+    kind: phrase
+    line_id: N22
+    phrase: chắc, và
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: điều trị
+    end:
+      kind: phrase
+      line_id: N22
+      phrase: chắc, và
+  text_windows: []
+  long_shot_reason: null
+- id: S22_SH04
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N22
+    phrase: chắc, và
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S22_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N22
+      phrase: chắc, và
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: '9 nghiên cứu: chưa chứng minh cải thiện kết quả điều trị'
+script_line_id: N22
+claim_id: C09
+chapter_id: CH04
+source_marker: '[4]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: cfda4f43dd9922f0077bdd26e8527b3a84280a7b2fa8aff20457dfe050af38e5
+status: ok

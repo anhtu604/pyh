@@ -1,0 +1,13 @@
+at: '2026-11-27T07:38:34.630475+00:00'
+by: doctor-chat
+kind: edit_script
+brief: 'Giao storyboard_director làm lại nhịp hình theo thời lượng giọng Vibi thật:
+  gộp các shot ngắn để trung vị nhịp cảnh kể chuyện khoảng 3 giây; sửa bước hành động
+  ở S04, S09, S16, S18 cho đủ 3–6 giây. Không đổi lời đọc, claim, hình đã duyệt hay
+  thứ tự cảnh.'
+context:
+  source: doctor-escalation
+  revision: '002'
+  question_id: dq-7255f1a06f46
+applied: true
+attempts: 1

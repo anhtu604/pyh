@@ -1,0 +1,54 @@
+schema_version: '1.0'
+slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+title: 'Nghi phơi nhiễm HIV (rách bao cao su, dẫm kim tiêm): "72 giờ vàng" uống PEP
+  và sai lầm chờ có triệu chứng mới đi khám'
+question: Sau một sự cố nghi phơi nhiễm HIV như rách bao cao su hoặc dẫm phải kim
+  tiêm lạ, thời gian tối đa để dùng thuốc dự phòng sau phơi nhiễm (PEP) là bao lâu
+  và cần uống trong bao nhiêu ngày?
+origin: researcher_agent
+source_tab: RESEARCHER_AI
+source_row: null
+recorded_date: '2026-12-01'
+claim_or_headline: Nghi phơi nhiễm HIV thì đợi vài tuần xem có sốt hay nổi hạch rồi
+  mới đi xét nghiệm, hoặc tưởng PEP chỉ cần uống một viên duy nhất như thuốc tránh
+  thai khẩn cấp.
+source_signal: Câu hỏi tìm kiếm khẩn cấp phổ biến ở người trưởng thành trẻ và nhân
+  viên y tế tại Việt Nam khi gặp tai nạn kim tiêm hoặc sự cố tình dục; khuyến cáo
+  cập nhật từ WHO Guidelines for HIV Post-Exposure Prophylaxis (2024).
+source_url: https://www.who.int/publications/i/item/9789240095137
+pmid_doi: 'ISBN: 978-92-4-009513-7 (WHO Guidelines for HIV post-exposure prophylaxis,
+  2024)'
+preliminary_verdict: Sai / Nguy cơ cao làm mất cơ hội dự phòng khẩn cấp
+nuance_notes: 'Đúng: PEP là thuốc kháng retrovirus dùng sau phơi nhiễm giúp ngăn HIV
+  thiết lập nhiễm trùng nếu bắt đầu kịp thời | Sai/thiếu: Chờ xuất hiện triệu chứng
+  sẽ bỏ lỡ hoàn toàn cửa sổ 72 giờ vì giai đoạn đầu thường không có triệu chứng hoặc
+  giống cảm cúm; PEP cũng không phải liều duy nhất mà phải uống hằng ngày đủ 28 ngày
+  liên tục theo chỉ định bác sĩ | Ngoại lệ: Cần nhân viên y tế đánh giá nguy cơ thực
+  tế của hành vi phơi nhiễm, làm xét nghiệm HIV nền trước khi kê đơn và cân nhắc chuyển
+  tiếp sang PrEP nếu nguy cơ lặp lại | Nguy cơ: Trì hoãn quá 72 giờ làm mất hiệu quả
+  khuyến cáo của PEP; tự ý bỏ thuốc giữa chừng trước 28 ngày làm giảm khả năng bảo
+  vệ | Khán giả: Người trưởng thành có nguy cơ sự cố phơi nhiễm ngoài nghề nghiệp
+  (rách bao, quan hệ không an toàn) và nhân viên y tế | Tầng chính: BOFU (hành động
+  sức khỏe khẩn cấp có căn cứ, biết xử trí ngay và đến cơ sở y tế đúng thời điểm)
+  | Câu hỏi ứng viên: (1) Uống PEP trong 24 giờ đầu khác gì giờ thứ 70? (2) Xử trí
+  sơ cứu vết thương do kim tiêm đâm thế nào trước khi đến viện? (3) Tự mua thuốc PEP
+  trên mạng không qua bác sĩ có nguy hiểm không?'
+doctor_review_points: Làm rõ quy trình sơ cứu ban đầu tại chỗ (rửa vết thương dưới
+  vòi nước sạch với xà phòng, không nặn bóp mạnh làm tổn thương thêm mô); nhắc tên
+  nhóm cơ sở y tế đủ điều kiện cấp phát PEP tại Việt Nam và nhấn mạnh không tự ý mua
+  thuốc trôi nổi.
+neutral_hook: Nếu lỡ gặp sự cố rách bao cao su hay dẫm phải kim tiêm lạ, bạn chỉ có
+  một cửa sổ thời gian rất ngắn để dự phòng HIV — và chờ có triệu chứng là đã quá
+  muộn.
+recommended_format: vertical_clip
+target_seconds: 80
+rubric:
+  viral_engagement: 34
+  urgency_prevention: 25
+  evidence_readiness: 19
+  short_feasibility: 14
+rubric_total: 92
+tier: A
+status: selected
+rejection_reason: null
+synced_at: '2026-12-01T20:50:43.804957+07:00'

@@ -1,0 +1,11 @@
+schema_version: '1.0'
+clips:
+- id: CL01
+  title: Gạo lứt muối mè có bỏ đói riêng khối u?
+  first_scene_id: S03
+  last_scene_id: S08
+  hook_scene_id: S52
+  outro_scene_id: S53
+  mascot_max_width_percent: 28.0
+  subtitle_position: bottom_center
+  hook_window_seconds: 2.0

@@ -1,0 +1,108 @@
+schema_version: '1.0'
+id: S28
+start_frame: 12195
+duration_frames: 511
+narration: Chỗ dễ đọc nhầm là thấy chưa có khác biệt rồi đổi thành chắc chắn có lợi,
+  hoặc chắc chắn an toàn như nhau. Khoảng ước lượng trải sang cả hai phía mốc một,
+  nên chưa cho lời bảo đảm nào.
+shots:
+- id: S28_SH01
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N28
+    phrase: chắn có
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N28
+      phrase: chắn có
+  text_windows: []
+  long_shot_reason: null
+- id: S28_SH02
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N28
+    phrase: chắn có
+  end:
+    kind: phrase
+    line_id: N28
+    phrase: trải sang
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N28
+      phrase: chắn có
+    end:
+      kind: phrase
+      line_id: N28
+      phrase: trải sang
+  text_windows: []
+  long_shot_reason: null
+- id: S28_SH03
+  kind: story
+  tier: null
+  component: ReferenceDistribution
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N28
+    phrase: trải sang
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N28
+      phrase: trải sang
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Chưa khác biệt không đồng nghĩa chắc chắn an toàn như nhau
+script_line_id: N28
+claim_id: C10
+chapter_id: CH04
+source_marker: '[3]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets: []
+script_sha256: eea5ae2636ee523edeabc37ad78693f747dead538524cf9fbeb6310b900f9ec6
+status: ok

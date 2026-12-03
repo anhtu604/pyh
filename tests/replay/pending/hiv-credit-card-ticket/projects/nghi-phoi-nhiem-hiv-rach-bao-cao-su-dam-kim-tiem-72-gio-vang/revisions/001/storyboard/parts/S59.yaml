@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S59
+start_frame: 10300
+duration_frames: 202
+narration: Có người được cấp đủ thuốc ngay từ buổi đầu. Trong so sánh này, họ có xu
+  hướng hoàn thành liệu trình nhiều hơn nhóm chỉ nhận một gói khởi đầu.
+script_line_id: N59
+claim_id: E09
+chapter_id: CH03
+source_marker: '[1, 14]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Cấp đủ đợt có xu hướng hoàn thành cao hơn
+visual_assets:
+- path: assets/illustrations/medicine-28day-pack.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S59_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N59
+    phrase: xu hướng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S59_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S59_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S59_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 3c9215a6ddb1c0e3bcfc2052096d70f91b4648ebc9a53b76a90c57ba6cd6679c
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

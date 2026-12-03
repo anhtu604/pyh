@@ -1,0 +1,77 @@
+revision: '001'
+attempts: 1
+incident:
+  state: draft_ready
+  reason: 'IncidentError: needs_asset.credit_card S89 / S89_SH01: CreditCard requires
+    used asset metadata'
+incident_key: 604b61dd80c44d243908f0746281ed38f6b01b216e7a3c4ef05b6d6feb03b150
+attempts_before_incident: 1
+phase: awaiting_dev
+started_at: '2026-12-02T16:23:37.295132+00:00'
+state_before: draft_ready
+diagnosis:
+  action: repair
+  cause: Phiếu repair-5ed2ee43023f9e0b, revision 001. Bộ kiểm toàn storyboard từ chối
+    đúng shot CreditCard ở S89/S89_SH01 vì shot không tham chiếu asset và bộ dựng
+    không có metadata R5 của asset thực dùng. Logo và mascot của cảnh kết nằm trong
+    visual_assets. Lỗi kỹ thuật khiến phiếu tái diễn là kết quả kiểm có ID cảnh chưa
+    được áp dụng vào trạng thái part trước khi runner lập lượt sửa. S89 vẫn là ok
+    và được khóa. Prompt đưa pending rỗng, rồi runner khôi phục byte gốc của các part
+    đã khóa và storyboard cuối sau khi agent trả về. Vì vậy lượt sửa hình không có
+    đường lưu hợp lệ cho S89.
+  evidence:
+  - topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/blocked-incident.yaml
+    ghi revision 001, station storyboard_design, code runner.blocked và đích chỉ có
+    tên file. Kiểm tra đọc trực tiếp bằng storyboard_failure trả needs_asset.credit_card
+    với đích S89/S89_SH01, scenes.88.resolved_shots.0.
+  - Revision 001, storyboard/parts/S89.yaml:22 và storyboard/storyboard.yaml:5993
+    đều lưu S89_SH01 dùng CreditCard với asset_paths rỗng. Catalog assets/r5/catalog.yaml
+    vắng mặt. part_status vẫn trả S89 là ok, danh sách pending rỗng, và storyboard/parts-checkpoint.yaml:74
+    vẫn liệt kê S89 trong verified_parts.
+  - Log 20261202T155328405204-agy.log ghi lần kiểm đã qua lỗi CreditCard sau khi đổi
+    cách trình bày S89. Prompt 20261202T161357349274-agy-prompt.md:267–269 vẫn khóa
+    S89 và có pending rỗng. Log 20261202T161357349274-agy.log ghi lỗi CreditCard tái
+    hiện và lượt này dừng trước khi sửa. project.yaml ghi active_revision 001, state
+    draft_ready.
+  - src/healthvideo/workflows/storyboard_parts.py:145–191 kiểm trạng thái, schema
+    cảnh và ràng buộc với dòng kịch bản. prompt_context dùng kết quả này để chia pending
+    và locked. Cơ chế khoanh cảnh lỗi khi ghép ở _assemble không bảo đảm cảnh lỗi
+    từ bản storyboard đã tồn tại được mở trước lượt gọi. runner.py:1960–1985 chụp
+    và khôi phục các part ok cùng bản storyboard cuối.
+  files:
+  - src/healthvideo/workflows/runner.py
+  - src/healthvideo/workflows/storyboard_parts.py
+  tests:
+  - tests/workflows/test_m2_granular.py
+  - tests/workflows/test_runner.py
+  - tests/workflows/test_storyboard_design.py
+  delegate_role: null
+  brief: Giao Kỹ sư sửa lỗi kỹ thuật của luồng storyboard_design theo parts, chỉ trong
+    hai file src được nêu. Xử lý trường hợp revision trước cổng y khoa đã có storyboard
+    cuối bị lỗi có đích cảnh nhưng part tương ứng vẫn là ok. Dùng incident có cấu
+    trúc đã xác minh với đầu vào và revision hiện hành để đưa đúng part S89 vào pending
+    trước khi lập prompt và snapshot khóa. Đồng bộ trạng thái checkpoint theo cơ chế
+    sẵn có. Giữ việc bảo vệ các part còn lại và chỉ promote bản ghép khi bộ kiểm hiện
+    hành đạt. Dữ liệu lỗi hết hiệu lực, khác revision hoặc không định vị được cảnh
+    phải giữ nguyên các khóa. Xác nhận bằng các file test đã liệt kê, gồm ca hồi quy
+    có bản ghép lỗi và checkpoint đang đánh dấu cảnh đích ok. Kiểm rằng bản sửa fixture
+    ở đúng cảnh sống qua lượt gọi và bản ghép được kiểm lại, các part khác giữ nguyên
+    theo byte, và lỗi CreditCard thực sự vẫn bị chặn. Sau khi nghiệm thu kỹ thuật,
+    giao phần trình bày của cảnh S89/S89_SH01 cho storyboard_director qua storyboard_design,
+    tại storyboard/parts/S89.yaml, để chọn component phù hợp với cảnh kết và asset
+    thực dùng. Giữ lời đọc, claim, nguồn, bằng chứng y khoa, kịch bản, các trường
+    y khoa, cổng PIN và kết quả critic. Kỹ sư chỉ dùng fixture cho test, không sửa
+    nội dung revision, không hạ chuẩn CreditCard và không tạo báo cáo critic.
+  requires_doctor: null
+  doctor_options: []
+  klass: code_defect
+  code: storyboard.parts.target_locked
+  target:
+    file: storyboard/parts/S89.yaml
+    scene: S89
+    shot: S89_SH01
+    clip: null
+    field: status
+  scenes:
+  - S89
+dev_ticket: topics/dev-tickets/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-604b61dd80c4.yaml

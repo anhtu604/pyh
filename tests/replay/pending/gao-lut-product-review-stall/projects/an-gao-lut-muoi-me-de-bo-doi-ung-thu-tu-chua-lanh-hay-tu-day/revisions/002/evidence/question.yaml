@@ -1,0 +1,13 @@
+schema_version: '2.0'
+patient_population: Người lớn mắc ung thư và người chăm sóc đang cân nhắc ăn kiêng hà khắc.
+intervention: Ăn kiêng hạn chế năng lượng/đạm hoặc nhịn ăn; phân biệt khẩu phần gạo lứt muối mè hà khắc với phác đồ nhịn ăn có giám sát.
+comparison: Dinh dưỡng đáp ứng nhu cầu theo chăm sóc ung thư; trong thử nghiệm là khẩu phần thường hoặc hạn chế năng lượng liên tục.
+outcome: Kết quả điều trị ung thư, độc tính, tình trạng dinh dưỡng, khối cơ, cân nặng và chất lượng sống; không dùng chỉ dấu chuyển hóa thay cho sống còn.
+search_keywords:
+- cancer nutrition ESPEN practical guideline clinical nutrition 2021
+- cancer cachexia ESMO clinical practice guideline 2021
+- fasting diet cancer systematic review meta analysis randomized 2024 2025
+- macrobiotic diet brown rice cancer malnutrition
+- Physiology Fasting StatPearls
+- '27664109'
+language: vi

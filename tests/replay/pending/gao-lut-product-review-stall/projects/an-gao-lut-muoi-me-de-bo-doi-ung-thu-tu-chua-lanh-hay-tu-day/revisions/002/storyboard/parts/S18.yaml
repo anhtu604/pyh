@@ -1,0 +1,94 @@
+schema_version: '1.0'
+id: S18
+start_frame: 7466
+duration_frames: 449
+narration: Bạn lên cân. Con số chưa đổi nhiều nên bạn nghĩ chắc phần cơ vẫn ổn. Nhưng
+  cân nặng tổng chưa nói riêng được chuyện khối cơ. Nhìn ngoại hình cũng không đủ
+  để tự loại trừ hay tự chẩn đoán suy mòn.
+shots:
+- id: S18_SH01
+  kind: mechanism
+  tier: pathology
+  component: ZoomChain
+  asset_paths:
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: can_nang_tong
+    compartment: bieu_tuong_can
+    change: con_so_it_doi
+    outcome: de_tao_cam_giac_an_toan_gia
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: riêng được
+  - actor: nhin_ngoai_hinh
+    compartment: danh_gia_lam_sang
+    change: chua_du_loai_tru_suy_mon
+    outcome: can_danh_gia_chuyen_mon
+    start:
+      kind: phrase
+      line_id: N18
+      phrase: riêng được
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Cân nặng
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N18
+      phrase: riêng được
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Khối cơ
+    start:
+      kind: phrase
+      line_id: N18
+      phrase: riêng được
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Con số cân nặng ổn định hoặc ngoại hình đầy đặn chưa đủ loại trừ
+  hay chẩn đoán mất cơ.
+on_screen_text: Cân nặng chưa trả lời riêng chuyện khối cơ
+script_line_id: N18
+claim_id: C04
+chapter_id: CH03
+source_marker: '[2]'
+visual: timelapse
+explainer_layer_id: L4
+anatomy:
+  subject: muscle_wasting_section
+  state: diseased
+  severity: 0.55
+  motion: Giữ hình cơ vân với mask hao hụt định tính bên cạnh biểu tượng cân tổng
+    không gắn số; không chẩn đoán suy mòn từ ngoại hình.
+evidence_highlight: null
+visual_assets: []
+script_sha256: 7adc16c684dce6e10329d27d886272e394659d40779210b939832220e47da006
+status: ok

@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S77
+start_frame: 13046
+duration_frames: 164
+narration: Khi gặp bác sĩ, bạn có thể hỏi thẳng mình có cần uống liều đầu ngay không.
+  Rồi hỏi luôn lúc nào cần xét nghiệm lại.
+script_line_id: N77
+claim_id: E07
+chapter_id: CH04
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'Hỏi bác sĩ: có cần liều đầu ngay và hẹn xét nghiệm lại'
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S77_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N77
+    phrase: liều đầu
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S77_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S77_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S77_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 255860e9a9d5b8841e02e736258ef62d79f103ee7f4d49fbe9efece38ce21a71
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

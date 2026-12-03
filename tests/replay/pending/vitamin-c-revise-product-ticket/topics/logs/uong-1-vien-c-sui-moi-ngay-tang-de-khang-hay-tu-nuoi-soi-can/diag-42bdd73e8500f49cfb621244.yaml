@@ -1,0 +1,62 @@
+action: hold
+cause: 'Rev 001 dừng tại visual_review với mã legacy:reviewbudgetexhausted: review
+  budget exhausted: visual. Bằng chứng hiện hành và hàm tính ngân sách đều ghi đã
+  dùng 1/3 lượt, còn hai lượt theo giới hạn hiện hành. Thông báo dừng trong log ghi
+  3/3 theo thời điểm phát sinh. Sổ có bốn sự kiện visual, ba sự kiện có kết quả đạt
+  và được loại khỏi phép đếm hiện hành, một sự kiện chưa có kết quả đạt được tính.
+  Chỉ mục ứng viên hiện tại có SHA-256 khác với cả ba báo cáo chấm đã lưu. Log dừng
+  ghi issues=[], nên chưa có lỗi hình cụ thể được xác nhận trên bộ hiện tại.'
+evidence:
+- Bằng chứng hiện hành ghi code=visual, vị trí rev 001 · visual_review, ngân sách
+  visual đã dùng 1/3 lượt. reviews/review-budget.yaml và hàm review_budget_status
+  xác nhận used=1, limit=3, exhausted=false và chưa có lượt cấp thêm cho visual.
+- blocked.txt dòng 1, agent-retry.yaml mục steps.visual_review và incidents.yaml bản
+  ghi visual_review của rev 001 lưu thông báo ReviewBudgetExhausted tại thời điểm
+  dừng, với 3/3 và issues=[].
+- SHA-256 của reviews/visual/candidates.yaml là 96356a4032371387a387c89639a8c3f1f1442f17cdd598ad60747b79deb539ac.
+  Báo cáo gần nhất reviews/visual/review-02.yaml gắn với a627377ae81ab962d51d96ae51d80e2d740435cc19168fb9a8166d094de40b35.
+  Hai báo cáo review-00.yaml và review-01.yaml cũng gắn với chỉ mục khác.
+- Log 20261130T082734748781-agy.log dòng 10 ghi nhận cảnh recap S31–S33 có vấn đề
+  về cửa sổ chữ hoặc ảnh mặt cắt thận, và thiếu khung mẫu dọc cho S36/S38 ở lượt đó.
+  Cần kiểm các cảnh này trên bộ hiện tại để xác định vấn đề còn tồn tại.
+- SHA-256 của renders/render-manifest.json khớp phiếu dừng, a73e7343d159e2d2d2ce0ba808398a4713a9c516a69bbea47dd4a9774ae91f45.
+files:
+- storyboard/storyboard.yaml
+- assets/asset-manifest.yaml
+- reviews/visual/candidates.yaml
+- reviews/visual/final-contact-sheets.yaml
+- reviews/review-budget.yaml
+tests:
+- Đối chiếu từng nhóm asset-00/01/02 với cảnh và shot trong storyboard và asset manifest.
+- Kiểm khung mẫu 16:9 của S31–S33 và khung 9:16 của S36/S38 trên đầu vào hiện hành.
+- Với phương án chấm, kiểm sổ còn lượt và đối chiếu candidate_index_sha256 trong báo
+  cáo mới với SHA-256 của chỉ mục thực.
+delegate_role: null
+brief: Đối soát ánh xạ asset-00/01/02 trong reviews/visual/candidates.yaml với storyboard/storyboard.yaml
+  và assets/asset-manifest.yaml. Kiểm shot recap S31–S33 và khung 9:16 của S36/S38
+  theo chỉ mục hiện hành. Bàn giao bảng asset–cảnh–shot, SHA-256 chỉ mục và khung
+  mẫu cho Đạo diễn hình. Nếu phát hiện sai lệch, ghi rõ cảnh, shot, trường và điều
+  chỉnh đề xuất để khoanh phạm vi sửa. Giữ nguyên lịch sử ngân sách, kết quả critic,
+  dữ liệu y khoa và các cổng duyệt.
+requires_doctor: null
+doctor_options:
+- label: Giao đạo diễn phân cảnh đối soát bộ ảnh
+  detail: Xác minh bộ ảnh hiện tại và khung ngang, dọc trước khi dùng một trong hai
+    lượt chấm còn lại.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Đối chiếu asset-00/01/02 với storyboard và asset manifest. Kiểm cửa sổ
+    chữ và ảnh mặt cắt thận ở S31–S33 trên khung 16:9, đồng thời kiểm khung 9:16 của
+    S36/S38. Bàn giao ánh xạ tới từng shot, khung mẫu và SHA-256 chỉ mục. Nếu còn
+    lỗi, ghi đúng shot, trường cần sửa và kết quả mong đợi để giao sửa đúng phạm vi
+    trước khi Đạo diễn hình chấm độc lập.
+- label: Dùng một lượt còn lại để chấm bộ ảnh đã đối soát
+  detail: Chọn khi ánh xạ ảnh–shot đã khớp và có đủ khung mẫu ngang, dọc của bản hiện
+    hành.
+  action: retry_cycle
+  delegate_role: null
+  direction: Kiểm lại sổ visual của rev 001 còn lượt và SHA-256 của chỉ mục khớp bộ
+    đã đối soát. Dùng đúng một lượt trong hạn mức hiện hành tại visual_review để Đạo
+    diễn hình chấm độc lập, ghi quyết định cho asset-00/01/02 và đóng dấu candidate_index_sha256
+    của tệp thực. Nếu chỉ mục đổi, thiếu khung mẫu hoặc lượt chấm chưa đạt, dừng và
+    báo đúng hạng mục còn vướng. Giữ lịch sử chấm và trạng thái cổng.

@@ -1,0 +1,11 @@
+schema_version: '1.0'
+clips:
+- id: CL01
+  title: Rách bao hay dẫm kim tiêm, xử trí ngay thế nào?
+  first_scene_id: S78
+  last_scene_id: S87
+  hook_scene_id: S90
+  outro_scene_id: S91
+  mascot_max_width_percent: 28.0
+  subtitle_position: bottom_center
+  hook_window_seconds: 2.0

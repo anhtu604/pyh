@@ -1,0 +1,29 @@
+incident_key: de44109616596380ccc336769554ba465978ebfccbf5c03de738d396089e0da3
+slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+revision: '001'
+station: visual_review
+code: 'legacy:reviewbudgetexhausted: review budget exhausted: visual; <n>/<n>; stop_and_present_to_doctor;
+  assigned_role=storyboard_director; evidence=e:\protect your health\projects\uong-<n>-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\revisions\<n>\reviews\review-budget.yaml;
+  issues=[]. present evidence and open issues to the doctor; await scoped guidance.
+  do not submit a gate or reset this revision budget.'
+target:
+  file: reviews/visual-review.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: ee0d221f27bc203f9a6928d07b7524b0a86bedccd347dc7cc6e5a9323e1c52be
+klass: deterministic_data
+cause: 'ReviewBudgetExhausted: Review budget exhausted: visual; 3/3; stop_and_present_to_doctor;
+  assigned_role=storyboard_director; evidence=E:\Protect Your Health\projects\uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\revisions\001\reviews\review-budget.yaml;
+  issues=[]. Present evidence and open issues to the doctor; await scoped guidance.
+  Do not submit a gate or reset this revision budget.'
+status: obsolete
+opened_at: '2026-11-30T14:02:50.156973+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+evidence: []
+files: []
+obsolete_at: '2026-12-02T03:07:35.106712+00:00'
+obsolete_reason: Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật.

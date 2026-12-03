@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S90
+start_frame: 0
+duration_frames: 67
+narration: Vừa rách bao hay dẫm kim tiêm, bạn làm gì ngay?
+script_line_id: CL01-H
+claim_id: null
+chapter_id: null
+source_marker: null
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'Vừa rách bao hay dẫm kim tiêm: làm gì ngay?'
+visual_assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+shots:
+- id: S90_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q4
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S90_1
+    change: hien_the_chot_ngan
+    outcome: lam_ro_thong_diep_chinh
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: question
+    text: 'Rách bao hay dẫm kim: làm gì ngay?'
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+script_sha256: 4ac249e67c6517710c53254aa132653963c0cf2eb03feff5a94ca0710f4e50c9
+status: ok
+clip_only: CL01
+mascot_pose: thinking
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: rách bao hay dẫm kim tiêm
+  transition_in: crash-zoom-punch
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

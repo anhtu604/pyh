@@ -1,0 +1,100 @@
+schema_version: '1.0'
+id: S01
+start_frame: 0
+duration_frames: 317
+narration: Sáng nào cũng một viên C sủi, tan xèo xèo, nghe như vừa gọi viện binh cho
+  đề kháng. Nhưng vitamin C trong cốc ấy đi đâu sau khi bạn uống? Nó biến thành chất
+  tạo sỏi như thế nào, lượng chuyển ra nhiều hay ít, và con số ấy có chắc không?
+script_line_id: N01
+claim_id: null
+chapter_id: CH01
+source_marker: null
+evidence_highlight: null
+script_sha256: 5d0bd6872a915ac9994569c79fe789129c9f078da6278db193ea1b416c24b0c9
+status: ok
+visual: whiteboard
+on_screen_text: 'Một viên C sủi mỗi ngày: đi đâu sau khi uống?'
+mascot_pose: thinking
+visual_assets:
+- path: assets/illustrations/effervescent-c-glass.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: một viên C sủi
+  transition_in: crash-zoom-punch
+shots:
+- id: S01_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N01
+    phrase: đề kháng.
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S01_1
+    change: hien_the_chot_1
+    outcome: lam_ro_cau_chot_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: question
+    text: C sủi biến thành sỏi thế nào?
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+- id: S01_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id005 []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N01
+    phrase: biến thành
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S01_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S01_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id005
+  question_ids: *id003
+  start: *id004
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S01_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id006
+  text_windows: []
+  long_shot_reason: null

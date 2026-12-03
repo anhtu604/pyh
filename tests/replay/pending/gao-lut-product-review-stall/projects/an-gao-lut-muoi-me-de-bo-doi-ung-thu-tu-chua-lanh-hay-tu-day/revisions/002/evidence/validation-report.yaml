@@ -1,0 +1,40 @@
+checked_on: '2026-11-25'
+source_count: 6
+claims: 13
+supports: 16
+mechanism_layers: 4
+candidate_count: 61
+included: 6
+quote_words_per_source:
+  RICE_GNG23: 15
+  RICE_ESPEN21: 17
+  RICE_ESMO21: 14
+  RICE_SR25B: 8
+  RICE_SR25A: 12
+unicode_and_yaml_checked:
+- candidates.jsonl
+- claims.yaml
+- criteria.yaml
+- excluded-sources.yaml
+- expert-brief.md
+- fulltext-index.yaml
+- included-sources.yaml
+- ledger.yaml
+- prepare-records.py
+- question.yaml
+- read-espen.py
+- records.yaml
+- research-method.md
+- retrieve-core.py
+- retry-oa.py
+- screening-advisory.csv
+- screening-expert.csv
+- search-log.yaml
+- selections.yaml
+- source-verification.yaml
+- validate-research.py
+- validation-report.yaml
+- explainer.yaml
+validators: SourceRecord, EvidenceClaim, validate_support_records, Explainer, validate_claim_refs;
+  every layer references only mechanism claims
+state: evidence_ready

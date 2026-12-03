@@ -1,0 +1,71 @@
+schema_version: '1.0'
+id: S10
+start_frame: 1100
+duration_frames: 155
+narration: Lớp ngoài của da gọi là biểu bì. Nó gồm nhiều lớp tế bào xếp lên nhau và bên trong lớp này
+  không có mạch máu.
+script_line_id: N10
+claim_id: M01
+chapter_id: CH01
+source_marker: '[11]'
+explainer_layer_id: L1
+evidence_highlight: null
+visual: anatomy_animation
+on_screen_text: Biểu bì nhiều lớp, không có mạch máu
+visual_takeaway: Lớp biểu bì ngoài cùng gồm nhiều tầng tế bào xếp chặt và không chứa mạch máu.
+anatomy:
+  subject: artery_cross_section
+  state: normal
+  severity: 0.0
+  motion: Làm nổi lớp ngoài cùng nhiều tầng và tách rõ ranh giới không mạch máu.
+visual_assets: []
+shots:
+- id: S10_SH01
+  kind: story
+  tier: Bề mặt da → Biểu bì
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N10
+    phrase: nhiều lớp tế bào
+  actions:
+  - actor: lop_bieu_bi
+    compartment: tang_ngoai_cung
+    change: lam_noi_ranh_gioi_bieu_bi
+    outcome: nhan_dien_lop_ngoai_cua_da
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S10_SH02
+  kind: story
+  tier: Bề mặt da → Biểu bì
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: lop_bieu_bi
+    compartment: vung_khong_mach
+    change: chi_ro_khong_co_mach_mau
+    outcome: tach_bieu_bi_khoi_mach_mau
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 31be19e02c94a2081c88de06f96ea489edd339a822fe59e27eef6cf0feda21de
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

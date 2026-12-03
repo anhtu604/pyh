@@ -1,0 +1,35 @@
+action: delegate
+cause: 'Phiếu repair-844190768063d0eb của revision 003 phát sinh khi xưởng chạy revise_product
+  với vai editor cho đích storyboard/storyboard.yaml, cảnh S01. Bộ phân quyền trả
+  route_to_owner về storyboard_director trước khi chạy agent. Đích sửa đến từ PR3-01
+  ở S01@00:00: hình bát cơm gần như giữ nguyên trong hook 0–3 giây và các mẫu 4–12
+  giây, nên bản dựng chưa thể hiện rõ các nhịp chuyển ý theo lời đã duyệt. Cổng y
+  khoa revision 003 đã được kiểm tra và hash hiện hành khớp bản duyệt.'
+evidence:
+- blocked.txt dòng 1 và leader-repair.yaml ghi cùng lỗi ngoài quyền của editor tại
+  lượt chẩn đoán 8, revision 003, trạng thái production_in_progress.
+- incidents.yaml dòng 1729–1779 ghi đích revise_product là storyboard/storyboard.yaml,
+  cảnh S01, quyết định route_to_owner với owner_role=storyboard_director; mục kế tiếp
+  ghi lại đúng RuntimeError của phiếu.
+- revisions/003/reviews/product-review-log.yaml dòng 33400–33424, vòng 6, định vị
+  PR3-01 tại S01@00:00 và mô tả đúng lỗi lặp hình trong incident. SHA-256 của renders/render-manifest.json
+  khớp render_sha256 của vòng 6 (aa8037a5a4880da5f24e9c433db9ace3a4163d10703ec5753c6dce66fe3f3877).
+- doctor-questions-history.yaml, phiếu dq-61d7acf99713 của revision 003, ghi bác sĩ
+  đã chọn giao storyboard_director và phạm vi đã chọn có S01. Kiểm tra chỉ đọc _ensure_v2_medical_approval_current
+  xác nhận cổng y khoa revision 003 còn hiệu lực, duyệt lúc 11:07:44 ngày 28/11/2026
+  (UTC+7).
+files: []
+tests: []
+delegate_role: storyboard_director
+brief: Thực hiện revise_product cho PR3-01 trên revision 003. Chỉ chỉnh phần trình
+  bày trong khối S01 của storyboard/storyboard.yaml (dòng 154–353 ở bản hiện tại),
+  đoạn hook 0–12 giây. Phân nhịp hiện các lớp hình hoặc chuyển bố cục theo các mốc
+  lời đọc đã duyệt để nhịp mở 0–3 giây và các nhịp tiếp theo ở 4–12 giây có chuyển
+  biến dễ nhận ra và bám ý. Giữ nguyên lời đọc, claim, số liệu, nguồn, các trường
+  y khoa và phạm vi các cảnh khác. Nộp sửa theo luồng revise_product. Nghiệm thu bằng
+  kiểm phạm vi và precheck storyboard hiện hành, sau đó phát liên tục đoạn 0–12 giây
+  có tiếng trên bản dựng mới, ghi mốc chuyển hình theo lời để người kiểm định sản
+  phẩm đối chiếu PR3-01. Giữ nguyên kết quả critic đã ghi và tuân thủ ngân sách kiểm
+  định, quy trình cổng duyệt hiện hành.
+requires_doctor: null
+doctor_options: []

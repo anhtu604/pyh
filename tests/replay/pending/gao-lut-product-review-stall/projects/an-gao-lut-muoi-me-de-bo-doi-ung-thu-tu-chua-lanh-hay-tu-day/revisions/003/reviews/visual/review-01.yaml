@@ -1,0 +1,49 @@
+candidate_index_sha256: fa1276ddb447ee6441c2fca97270e81d0182c40846ae45e4ec501481617ec8d4
+inspected_images:
+- reviews/visual/asset-00/round-1/candidate-1.png
+- reviews/visual/asset-00/round-1/candidate-2.png
+- reviews/visual/asset-00/round-1/candidate-3.png
+- reviews/visual/contact-sheet-001.jpg
+- reviews/visual/contact-sheet-002.jpg
+- reviews/visual/contact-sheet-003.jpg
+scenes:
+- scene: S01
+  decision: select
+  selected: reviews/visual/asset-00/round-1/candidate-1.png
+  reason: 'Chọn candidate-1: bát cơm gạo lứt và đĩa muối mè đặt trên bàn, không có
+    bàn tay, không logo hay nhãn hiệu. Nền kem phẳng, nét navy đều, chỉ một mảng teal
+    ở đĩa. Hợp với chủ đề ăn gạo lứt muối mè. Phần trống phía trên đủ chỗ cho thẻ
+    chữ. Candidate-2 có quầng xanh nhạt như bóng đổ dưới bát; candidate-3 có nền chuyển
+    sắc xanh lục ở nửa trên, nên không chọn.'
+  layout_issues:
+  - Chủ thể nằm ở nửa dưới, nửa trên trống; cần giữ vùng trống này cho thẻ chữ và
+    phụ đề, không đặt mascot đè lên bát.
+  - Màu nâu của cơm gạo lứt và màu be của mè nằm ngoài bảng màu minh họa. Đây là màu
+    thực phẩm nên chấp nhận.
+  style_issues: []
+  new_prompt: null
+- scene: S52
+  decision: select
+  selected: reviews/visual/asset-00/round-1/candidate-1.png
+  reason: Cảnh dùng chung asset với S01 nên chọn cùng candidate-1 (bát gạo lứt và
+    đĩa muối mè, không tay, không nhãn hiệu, nền phẳng). Phù hợp cảnh chốt về dinh
+    dưỡng đủ đạm chứ không ăn kiêng hà khắc.
+  layout_issues:
+  - Giữ vùng trống phía trên cho thẻ chữ chốt; không để thẻ chữ đè lên bát hoặc đĩa.
+  style_issues: []
+  new_prompt: null
+- scene: S34
+  decision: select
+  selected: reviews/visual/asset-01/round-0/candidate-3.png
+  reason: 'Nhìn từ trên xuống: đĩa tròn có các phần ăn hình khối (vàng, teal) bên
+    trái và sổ tay trắng trống cùng bút teal bên phải, nền off_white phẳng, nét navy
+    đều, không tay, không chữ, không logo. Hợp với ý bữa ăn cân bằng và ghi chép.
+    Ứng viên 1 có thêm màu xanh lá và chuyển sắc trong đĩa, ứng viên 2 có nét vẽ đĩa
+    bị rối và bóng đổ nặng nên không chọn.'
+  layout_issues:
+  - Có hai tờ giấy trắng (một tờ rời, một sổ) thay vì một sổ như prompt; vẫn trống
+    và đọc được là vật dụng ghi chép
+  style_issues:
+  - 'style_stroke: viên cầu teal ở đĩa có điểm sáng nhẹ và vệt đổ bóng mờ dưới đĩa/sổ;
+    lệch nhẹ khỏi phẳng matte, chấp nhận được'
+  new_prompt: null

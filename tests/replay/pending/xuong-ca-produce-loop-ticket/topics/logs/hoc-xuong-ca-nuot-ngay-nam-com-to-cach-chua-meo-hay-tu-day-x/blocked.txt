@@ -1,0 +1,1 @@
+Chờ dev lead sửa code: Revision 002 lặp ở `produce` vì nhánh trả sớm của `_produce_v2_inner` coi bản dựng xem trước có contact sheet và báo cáo hình đã xử lý là có thể tái sử dụng, dù

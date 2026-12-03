@@ -1,0 +1,12 @@
+at: '2026-11-27T09:50:47.941106+00:00'
+by: doctor-chat
+kind: edit_script
+brief: 'Giao storyboard_director rút gọn chữ trên 4 thẻ TakeawayCard cho tối đa 8
+  chữ: S01_SH01 (12 chữ), S35_SH01 (9), S43_SH01 (9), S52_SH01 (10, cảnh clip CL01).
+  Giữ nguyên ý, claim, lời đọc, nhịp và các cảnh khác.'
+context:
+  source: doctor-escalation
+  revision: '002'
+  question_id: dq-0f3c5dc65ed4
+applied: true
+attempts: 1

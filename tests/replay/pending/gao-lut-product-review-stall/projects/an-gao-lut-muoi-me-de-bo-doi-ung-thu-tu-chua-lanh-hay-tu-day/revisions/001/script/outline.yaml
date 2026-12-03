@@ -1,0 +1,96 @@
+schema_version: '1.0'
+format_profile: youtube_long
+title: Gạo lứt muối mè có bỏ đói ung thư? Hiểu chuyển hóa, giữ khối cơ, hỏi đúng về
+  khẩu phần
+mood: Ấm áp, rõ ràng; không đùa về suy kiệt hoặc người bệnh.
+chapters:
+- id: CH01
+  title: Bớt ăn có cắt riêng nhiên liệu của u?
+  goal: 'N01–N08. Người lớn mắc ung thư/người chăm sóc đang cân nhắc kiêng; tầng chính
+    MOFU. Lời hứa: phân biệt sinh lý tạo đường với bằng chứng chữa bệnh. Hook Q1=N01;
+    Q2 và Q3=N02. B1 phục vụ Q1, chốt N08: **Ăn kiêng chưa phải cách chữa ung thư.**
+    C01 locator Abstract chỉ đỡ cơ chất/cơ quan tạo đường; C11 là giới hạn suy diễn,
+    không dùng sinh lý để kết luận u lớn hoặc chết. Bỏ bản đồ cấp máu/vi thể/enzym
+    vì không có claim và không cần cho câu hỏi, theo brief. Không mở rộng thành ung
+    thư chỉ dùng đường.'
+  claim_ids:
+  - C01
+  - C05
+  - C06
+  - C11
+  target_seconds: 95
+  mood: null
+- id: CH02
+  title: Cơ thể còn cần vật liệu để giữ cơ
+  goal: 'N09–N12. Đi từ khối cơ tới chức năng tổng hợp protein ở mức được C02 hỗ trợ
+    (ESPEN p.3, recommendation 4 commentary). Không mô tả cấu trúc sợi cơ/tế bào/receptor
+    vì chưa có nguồn và không cần cho quyết định dinh dưỡng. Nối Q2: đạm vẫn có ý
+    nghĩa, nhưng không hứa tăng cơ/sống còn; khẩu phần phải đủ năng lượng. N12 mở
+    B2 sang cơ chế bệnh, không nói riêng gạo lứt/mè có độc hay không có đạm.'
+  claim_ids:
+  - C02
+  - C05
+  - C07
+  target_seconds: 60
+  mood: null
+- id: CH03
+  title: Vì sao ăn thêm có thể vẫn hao cơ?
+  goal: 'N13–N19. B2 trả Q2 bằng ăn kém, viêm/chuyển hóa và hao mô; rồi hậu quả mất
+    cơ có thể có trước giảm cân rõ. C03–C04: ESMO Definition and impact of cachexia;
+    C13: Nutritional requirements/Choosing anti-cachexia treatment options. Chốt N19:
+    **Giữ cơ cần hơn chỉ nhìn cân.** Không chẩn đoán từ ngoại hình, không coi mọi
+    ung thư đều suy mòn. Chưa đọc corrigendum ESMO 2022, giữ giới hạn brief; không
+    mở rộng claim. Không triển khai xét nghiệm vì không có ca/ngưỡng nguồn, không
+    cần để trả Q1–Q3.'
+  claim_ids:
+  - C03
+  - C04
+  - C13
+  target_seconds: 95
+  mood: null
+- id: CH04
+  title: 'Cập nhật: nhịn ăn được nghiên cứu đến đâu?'
+  goal: 'N20–N33. B4 quay lại Q1. C09: SR25B 19-09-2025, Abstract only; C10: SR25A
+    07-03-2025, Results/toxicity/limitations; C11: giới hạn áp dụng. Ngày tìm 25-11-2026;
+    nguồn lâm sàng phù hợp mới nhất được chọn là SR25B, chưa có cập nhật mới hơn đủ
+    phù hợp trong lượt tìm giới hạn. Không nhận bao quát toàn bộ y văn, không cộng
+    trùng người bệnh. Phân biệt thay đổi cân/chuyển hóa với kết quả điều trị; chưa
+    đủ chắc về lợi ích bổ trợ, không chứng minh an toàn tuyệt đối. Chốt N33: **Giảm
+    cân không chứng minh diệt u.**'
+  claim_ids:
+  - C09
+  - C10
+  - C11
+  target_seconds: 180
+  mood: null
+- id: CH05
+  title: Bữa tới hỏi gì để biết mình ăn đủ?
+  goal: 'N34–N47. B3 phục vụ Q3, chuyển sang hành động có căn cứ, không bán hàng.
+    C07: ESPEN pp.2–3, recommendation 4; nói gam protein và cá thể hóa cùng con số.
+    C05: p.4 B3-2, tránh kiêng năng lượng khi suy dinh dưỡng/nguy cơ. C08: pp.2,4
+    recommendations 1–2,7, mang lượng ăn/cân/triệu chứng, hỏi nhu cầu và đánh giá
+    mất cơ. C12: p.13 recommendation 43, cuối đời ưu tiên thoải mái, không tự ngừng
+    hỗ trợ. Chốt N47: **Hỏi nhu cầu đạm, đừng tự kiêng.** Không hứa ăn đủ đảo ngược
+    suy mòn.'
+  claim_ids:
+  - C05
+  - C07
+  - C08
+  - C12
+  - C13
+  target_seconds: 160
+  mood: null
+- id: CH06
+  title: Ba câu trả lời mang vào cuộc hẹn
+  goal: 'N48–N51. Recap đúng thứ tự Q1→N48 (C11), Q2→N49 (C13), Q3→N50 (C08). Payoff:
+    bỏ ý định tự dùng khẩu phần hà khắc thay điều trị, hiểu mất cơ nhiều yếu tố và
+    biết câu hỏi thực hành. CTA lưu câu hỏi để trao đổi với đội chăm sóc; câu kết
+    N51 giữ nguyên slug chung. Không thêm claim vào recap. Tổng mục tiêu 645 giây,
+    ước lượng theo khoảng 265 âm tiết/phút, chưa có WAV; shorts_producer chọn range
+    sau duyệt, writer không dựng clip 75 giây riêng.'
+  claim_ids:
+  - C08
+  - C11
+  - C13
+  target_seconds: 55
+  mood: null

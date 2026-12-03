@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S71
+start_frame: 12135
+duration_frames: 161
+narration: Nơi bạn có thể đến là bệnh viện chuyên khoa truyền nhiễm có dịch vụ PEP
+  hoặc phòng khám ngoại trú HIV có cấp PEP.
+script_line_id: N71
+claim_id: E06
+chapter_id: CH04
+source_marker: '[5, 6, 7]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Bệnh viện truyền nhiễm hoặc phòng khám ngoại trú HIV
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S71_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N71
+    phrase: có dịch
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S71_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S71_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S71_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: a422b9f936fea2596a61750e52708d4509d3011a5b1bfda14cd68273ce7b56b5
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

@@ -1,0 +1,53 @@
+scores:
+  hinh_khop_loi: 3
+  hinh_ro: 3
+  nhip_dung: 5
+  am_thanh_phu_de: 6
+  mo_ket: 4
+  bai_dang: 8
+  dung_phong_cach_pyh: 3
+summary: "Chưa đạt. Quan sát từ contact sheet (18 sheet định kỳ, 4 sheet mechanism, các sheet hook-transitions 01/02/03/05 đã mở): (1) các cảnh S21–S31 hiển thị mã nội bộ thô 'lam_ro_y_chinh_N' giữa một biểu đồ tam giác chung chung không liên quan số liệu; (2) các cảnh cơ chế S03, S09, S13, S15, S17, S19 và đầu S04/S10/S14/S16/S18 là nền trống chỉ có chip nhỏ, có đoạn kéo dài 8-12s không có hình; (3) hook 0-3s (S01) là nền trống, không thấy thẻ câu hỏi dù storyboard khai báo text_window; (4) mascot chiếm khoảng 61% khung hình (cảnh báo budget 35%) và xuất hiện ở hầu hết cảnh kể chuyện thay vì chỉ ở câu chốt. Dữ liệu QA: video-qa render_complete, drift 0 ms, pronunciation blocking 0, nhưng motion QA báo lỗi 'S52'; quality-report r5_v1 story median 3,07s/P90 3,83s, mechanism median 12,2s, thẻ chữ ~5,6% (đạt D1). Bài đăng (posts.yaml) đúng nội dung, không hứa chữa khỏi, có khung không thay thế tư vấn y khoa. Chưa nghe âm thanh và chưa xem MP4 diễn hành hay clip dọc CL01 thực; các mục này chuyển coordinator/bác sĩ."
+issues:
+  - issue_id: PR-01
+    at: "S21@03:48"
+    criterion: hinh_ro
+    problem: "Mã nội bộ 'lam_ro_y_chinh_1..5' (outcome placeholder trong storyboard) hiển thị ngay giữa biểu đồ ở S21-S31 (03:48-05:56), lẫn với nhãn thật. Ở S21 và S27 nhãn còn đè lên đường biểu đồ. Khán giả thấy chuỗi mã máy."
+    fix: "Storyboard director thay outcome placeholder bằng nhãn tiếng Việt thật hoặc bỏ hiển thị trường outcome; kiểm lại nhãn không đè đường biểu đồ."
+    fixable: false
+  - issue_id: PR-02
+    at: "S21@03:48"
+    criterion: hinh_khop_loi
+    problem: "Các cảnh S21-S31 dùng cùng một biểu đồ tam giác chung chung cho mọi tổng quan/RCT, không thể hiện số liệu thật (RR 1,038; 625 người; 7 RCT...). Hình không giải thích điều lời đang nói."
+    fix: "Dùng source_card/evidence_highlight từ nguồn đã có giấy phép hoặc thẻ chữ ngắn (trong trần D1) thay vì biểu đồ minh họa vô nghĩa."
+    fixable: false
+  - issue_id: PR-03
+    at: "S03@00:28"
+    criterion: hinh_khop_loi
+    problem: "Cảnh cơ chế S03 (00:28-00:39), S09 (01:32-01:43), S13 (02:24-02:35), S15 (02:48-02:59), S17 (03:12), S19 (03:32) hiển thị nền trống chỉ có chip nhỏ góc trái, không có sơ đồ trong 8-12s trong khi lời đang giải thích cơ chế. Sơ đồ chỉ xuất hiện ở S04/S10/S14/S16/S18."
+    fix: "Storyboard director dựng sơ đồ ngay từ đầu mỗi cảnh cơ chế hoặc gộp cảnh trống vào cảnh có sơ đồ; kiểm lại timing xuất hiện của component cơ quan."
+    fixable: false
+  - issue_id: PR-04
+    at: "S01@00:00"
+    criterion: mo_ket
+    problem: "Hook 0-3s là nền be trống; thẻ câu hỏi 'Bớt cơm có bỏ đói riêng khối u?' khai báo trong storyboard nhưng không thấy trên khung 0-3s (và S02@00:16-00:20 cũng trống). Mở đầu không cuốn hút; kết dùng mascot và thẻ credit nhưng chưa thấy nhận diện kênh rõ."
+    fix: "Storyboard director/editor kiểm TakeawayCard S01_SH01 và S02_SH01 có render chữ trong khung đầu; thêm hình hook trong 3s đầu."
+    fixable: false
+  - issue_id: PR-05
+    at: "S05@00:56"
+    criterion: dung_phong_cach_pyh
+    problem: "Mascot chiếm khoảng 61% khung hình toàn video (quality: mascot_basis_points 6082, cảnh báo vượt 35%), xuất hiện cả ở cảnh kể chuyện S05-S07, S11-S12, S30-S50, trái hợp đồng R5 mascot chỉ ở câu chốt. Nhiều đoạn 30-60s chỉ là mascot đứng yên trên nền trống."
+    fix: "Storyboard director giảm mascot, thay bằng hình minh họa/sơ đồ theo lời; chỉ giữ mascot ở câu chốt."
+    fixable: false
+  - issue_id: PR-06
+    at: "S52"
+    criterion: nhip_dung
+    problem: "video-qa.json ghi motion: error 'S52' (phần chuyển động cảnh clip CL01 chưa được kiểm). Cơ chế chỉ có 1 shot 12s mỗi cảnh, nhiều đoạn không thấy bước nhân quả mỗi 3-6s vì hình trống/đứng yên."
+    fix: "Coordinator kiểm lại lỗi motion QA S52 và clip dọc CL01; storyboard director chia bước nhân quả trong các shot cơ chế."
+    fixable: false
+checked:
+  - "Đọc project.yaml (active_revision 003), quality-report.json, video-qa.json, posts.yaml và đoạn storyboard S01."
+  - "Chạy healthvideo step review-frames --every 4 thành công; mở 18 sheet định kỳ, 4 sheet mechanism và hook-transitions sheet 01, 02, 03, 05."
+  - "quality-report: story median 3,07s, P90 3,83s; mechanism median 12,2s; thẻ chữ khoảng 955/16918 khung (khoảng 5,6%, dưới 15%)."
+  - "posts.yaml: bài đăng không hứa chữa khỏi, claim gắn claim_id, có khuyến cáo không thay thế tư vấn y khoa."
+  - "Chưa kiểm: chưa nghe âm thanh/nhạc, chưa xem MP4 diễn hành, chưa mở contact sheet clip dọc CL01, chưa mở hook-transitions sheet 04 và 06-20; không kết luận âm thanh đạt từ ASR."
+decisions: []

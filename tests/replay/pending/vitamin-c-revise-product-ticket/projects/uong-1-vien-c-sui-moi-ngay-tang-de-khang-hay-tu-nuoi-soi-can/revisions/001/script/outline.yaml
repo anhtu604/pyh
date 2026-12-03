@@ -1,0 +1,107 @@
+schema_version: '1.0'
+format_profile: youtube_long
+title: 'Uống 1 viên C sủi mỗi ngày: Tăng đề kháng hay tự ''nuôi'' sỏi canxi trong
+  thận?'
+mood: Tỉnh táo, gần gũi, hơi hóm nhẹ; không hù dọa, không hứa hẹn thần kỳ.
+chapters:
+- id: CH01
+  title: Viên C sủi đi đâu và biến thành chất tạo sỏi thế nào?
+  goal: 'N01–N08. Khán giả: người trưởng thành có thói quen hoặc đang cân nhắc uống
+    1 viên C sủi mỗi ngày để tăng đề kháng; tầng chính MOFU. Lời hứa: giải thích rõ
+    cơ chế vitamin C tự phân hủy không cần enzyme thành oxalat và đường thải qua thận
+    thay vì nói chung chung. Hook đặt 4 câu hỏi (Q1–Q2 ở N01, Q3–Q4 ở N02), mở B1
+    trả Q1: cơ thể vốn tự phân hủy khoảng 60 mg vitamin C mỗi ngày (C02); thận lọc
+    khoảng 200 lít dịch mỗi ngày là trạm lọc chính của hệ tiết niệu (C14); gan tạo
+    phần lớn oxalat nội sinh còn vitamin C đi nhánh không cần enzyme (C03); gần như
+    toàn bộ oxalat theo máu tới thận và dồn vào nước tiểu (C04); axit ascorbic tự
+    tách qua nấc trung gian ra oxalat để dễ bắt cặp với canxi (C01). Chốt N08: vitamin
+    C tự phân hủy ra oxalat là phản ứng hóa học bình thường không cần enzyme.'
+  claim_ids:
+  - C01
+  - C02
+  - C03
+  - C04
+  - C14
+  target_seconds: 165
+  mood: null
+- id: CH02
+  title: Chuyển thành oxalat nhiều hay ít, và con số ấy có chắc không?
+  goal: 'N09–N14. Khán giả: người uống C sủi 1000 mg băn khoăn lời quảng cáo tan trong
+    nước là trôi sạch hay lời dọa chuyển đổi rất cao; tầng chính MOFU. Lời hứa: định
+    lượng đúng tỷ lệ chuyển đổi nhỏ nhưng có thật và chỉ rõ giới hạn độ chắc chắn
+    của dữ liệu cũ. B2 trả Q2: ở liều bổ sung 1–2 g, chỉ khoảng 0,4–1,2% thành oxalat
+    tương đương vài miligam mỗi gam vitamin C (C06); liều rất lớn có giả thuyết thận
+    kịp lọc thải bớt trước khi chuyển nhiều nên không tăng tuyến tính (C08); số đo
+    quá cao ở nghiên cứu cũ phần lớn do mẫu nước tiểu tự biến đổi trong lọ nên hiện
+    phải acid hóa giữ mẫu (C15); độ chắc chắn thấp vì chỉ 3 trong 10 nghiên cứu có
+    nguy cơ sai lệch thấp và đa số là quan sát (C07). Chốt N14: chuyển ít nhưng có
+    chuyển, số liệu gốc còn cũ nên không tin lời hứa chắc tuyệt đối.'
+  claim_ids:
+  - C06
+  - C07
+  - C08
+  - C15
+  target_seconds: 110
+  mood: null
+- id: CH03
+  title: Oxalat tăng có thành sỏi thật? Nhìn vào dữ liệu trên người
+  goal: 'N15–N24. Khán giả: người lo uống C sủi hằng ngày sẽ bị sỏi thận, đặc biệt
+    nam giới, người từng có sỏi hoặc suy giảm chức năng thận; tầng chính MOFU. Lời
+    hứa: tách bạch giữa chỉ số oxalat nước tiểu tăng và nguy cơ hình thành sỏi thật
+    theo từng nhóm đối tượng cùng cập nhật chuyên môn mới nhất. B3 trả Q3: oxalat
+    kết hợp canxi tạo sỏi nên giảm oxalat niệu là trụ cột phòng sỏi (C05); gộp 9 thử
+    nghiệm can thiệp cho thấy vitamin C làm tăng oxalat niệu trong khi canxi và citrat
+    không đổi (C09); thử nghiệm 3 ngày có giữ mẫu EDTA ghi nhận chỉ số dễ kết cặn
+    tăng ở cả người sỏi và người khỏe (C10); theo dõi hơn 11 năm cho thấy nam dùng
+    từ 1000 mg/ngày có nguy cơ sỏi cao hơn, nữ chưa thấy liên quan rõ, nhưng vẫn là
+    dữ liệu quan sát (C11); hướng dẫn thận học Brazil khuyên người đã có sỏi tránh
+    liều cao ở mức khuyến cáo D (C12); người suy giảm chức năng thận cần thận trọng
+    nhất vì có báo cáo ca tổn thương thận do oxalat ở liều lớn (C16); cập nhật chuyên
+    môn đến 27/11/2026 nhấn mạnh chưa có thử nghiệm đo sỏi mới ở người khỏe (C17).
+    Chốt N23: oxalat tăng là chắc, còn sỏi thật là bài toán xác suất.'
+  claim_ids:
+  - C05
+  - C09
+  - C10
+  - C11
+  - C12
+  - C16
+  - C17
+  target_seconds: 190
+  mood: null
+- id: CH04
+  title: Đặt lên bàn cân lợi ích cảm cúm và cách dùng khôn ngoan
+  goal: 'N25–N30. Khán giả: người đang quyết định có nên duy trì uống C sủi dự phòng
+    mỗi ngày hay đổi sang thực phẩm và hỏi bác sĩ; tầng chính BOFU. Lời hứa: so sánh
+    thẳng lợi ích thực tế với rủi ro để đưa ra bước làm ngay an toàn, không bán hàng.
+    B4 trả Q4: với cảm thông thường, uống vitamin C đều đặn không giảm số đợt mắc
+    ở người bình thường mà chỉ rút ngắn nhẹ khoảng 8% ở người lớn, lợi ích rõ hơn
+    chỉ ở nhóm vận động gắng sức ngắn hạn (C13); ưu tiên vitamin C từ rau quả tươi
+    vì trong nghiên cứu theo dõi không thấy liên quan tới sỏi dù ít người ăn tới mức
+    cao (C11); không tự uống kéo dài liều 1000 mg và hỏi bác sĩ trước nếu từng bị
+    sỏi canxi oxalat hoặc chức năng thận đã giảm kèm câu hỏi cụ thể khi đi khám (C17).
+    Chốt N29: đừng tự uống kéo dài 1000 mg, từng có sỏi hoặc thận yếu hãy hỏi bác
+    sĩ trước.'
+  claim_ids:
+  - C11
+  - C13
+  - C17
+  target_seconds: 85
+  mood: null
+- id: CH05
+  title: Tóm lại bốn câu hỏi và nguyên tắc dùng viên C sủi
+  goal: 'N31–N35. Khán giả: người xem cần bản tóm tắt dễ nhớ để mang theo trước khi
+    quyết định uống bổ sung hoặc đi khám; tầng chính BOFU. Lời hứa: khép trọn vẹn
+    cả 4 câu hỏi mở đầu bằng thông điệp cân bằng, không cực đoan và câu kết chuẩn
+    kênh. B5 recap đúng thứ tự: Q1 cơ chế tự phân hủy không cần enzyme (N31, C01),
+    Q2 tỷ lệ chuyển chỉ vài miligam mỗi gam và số liệu gốc còn cũ (N32, C06), Q3 oxalat
+    tăng là chắc còn sỏi thật là bài toán xác suất rõ hơn ở nam và người từng có sỏi
+    (N33, C17), Q4 ưu tiên rau quả tươi và hỏi bác sĩ trước khi dùng liều cao kèm
+    CTA lưu video (N34, C17); kết thúc bằng lời miễn trừ và outro chuẩn (N35). Không
+    gộp các dòng clip riêng CL01/CL02 vào chương video dài.'
+  claim_ids:
+  - C01
+  - C06
+  - C17
+  target_seconds: 70
+  mood: null

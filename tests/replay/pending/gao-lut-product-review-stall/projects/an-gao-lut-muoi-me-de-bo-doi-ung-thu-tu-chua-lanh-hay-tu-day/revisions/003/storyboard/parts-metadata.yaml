@@ -1,0 +1,152 @@
+schema_version: '1.0'
+title: Gạo lứt muối mè có bỏ đói ung thư? Giữ cơ thể trước lời hứa chữa lành
+quality_profile: r5_v1
+r5_contract:
+  questions:
+  - id: Q1
+    text: Bớt một bát cơm, khối u có chịu ngồi đói một mình không?
+    hook_line_id: N01
+    answer_line_ids:
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N30
+    - N31
+    - N32
+    - N33
+    - N48
+  - id: Q2
+    text: Rồi vì sao người bệnh có thể mất cơ, và ăn thêm có giải quyết hết được không?
+    hook_line_id: N02
+    answer_line_ids:
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    - N49
+  - id: Q3
+    text: Ngay bữa tới, bạn nên hỏi gì để biết mình đang ăn đủ?
+    hook_line_id: N02
+    answer_line_ids:
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    - N40
+    - N41
+    - N42
+    - N43
+    - N44
+    - N45
+    - N46
+    - N47
+    - N50
+  blocks:
+  - id: B1
+    line_ids:
+    - N01
+    - N02
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    question_ids:
+    - Q1
+    takeaway_line_id: N08
+    professional_update: false
+  - id: B2
+    line_ids:
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    question_ids:
+    - Q2
+    takeaway_line_id: N19
+    professional_update: false
+  - id: B4
+    line_ids:
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N30
+    - N31
+    - N32
+    - N33
+    question_ids:
+    - Q1
+    takeaway_line_id: N33
+    professional_update: true
+  - id: B3
+    line_ids:
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    - N40
+    - N41
+    - N42
+    - N43
+    - N44
+    - N45
+    - N46
+    - N47
+    question_ids:
+    - Q3
+    takeaway_line_id: N47
+    professional_update: false
+  - id: B5
+    line_ids:
+    - N48
+    - N49
+    - N50
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    takeaway_line_id: N50
+    professional_update: false
+visual_style: scale_zoom
+visual_budget_profile: explain_first_v1
+visual_budget_override: null
+format_profile: youtube_long

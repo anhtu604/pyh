@@ -1,0 +1,110 @@
+candidate_index_sha256: "7340ff955c5d09392a943925e575e854e63e4969bad58c9f4f5bce009595856c"
+inspected_images:
+  - reviews/visual/asset-00/round-1/candidate-1.png
+  - reviews/visual/asset-00/round-1/candidate-2.png
+  - reviews/visual/asset-00/round-1/candidate-3.png
+  - reviews/visual/asset-01/round-0/candidate-1.png
+  - reviews/visual/asset-01/round-0/candidate-2.png
+  - reviews/visual/asset-01/round-0/candidate-3.png
+  - reviews/visual/contact-sheet-001.jpg
+  - reviews/visual/contact-sheet-002.jpg
+  - reviews/visual/contact-sheet-003.jpg
+scenes:
+  - scene: S01
+    decision: select
+    selected: reviews/visual/asset-00/round-1/candidate-1.png
+    mascot_pose: thinking
+    reason: "Chọn candidate-1: góc nhìn ngang tầm mắt thấy bát sứ trắng đầy cơm gạo lứt màu nâu đặt giữa 1/3 dưới khung hình, bên phải là đĩa nhỏ hạt muối mè màu be nằm trong lòng đĩa viền teal #18A6A6, đặt trên mặt bàn phẳng đồng màu nền off-white #F7F4EC phân tách bằng đường kẻ đôi ngang navy #12304A và dải đáy navy #12304A. Không có bàn tay trong khung, bát đĩa hoàn toàn trơn không logo, không nhãn thương hiệu, không chữ hay số AI. Minh họa khớp trực tiếp câu hỏi mở đầu N01 về lời hứa chỉ ăn gạo lứt muối mè để bỏ đói khối u; trên contact-sheet-001 (ô 1–2), mascot thinking đứng góc dưới phải khớp nhịp đặt câu hỏi hook. Loại candidate-2 vì có vệt bóng xanh xám nhạt dưới đáy bát lan sang đế lót teal; loại candidate-3 vì mảng tường phía trên ngả chuyển sắc kem-lục nhạt tách tông với mặt bàn và thiếu đường kẻ ngang navy."
+    layout_issues:
+      - "Bát gạo lứt và đĩa muối mè nằm gọn ở 1/3 dưới khung, chừa khoảng trống off-white rộng ở 2/3 trên; trên contact-sheet-001 (ô 1–2), thanh câu hỏi dưới đáy ('Bớt cơm có bỏ đói riêng khối u?', 'Khối u có bàn ăn riêng?') và mascot thinking ở góc dưới phải tách biệt sạch, không đè lên bát hay đĩa."
+      - "Màu nâu tự nhiên của hạt gạo lứt và màu be nhạt của hạt mè nằm ngoài 3 màu nhấn thương hiệu nhưng cần thiết để nhận diện món ăn đời sống, phẳng matte, không dùng đỏ báo động."
+      - "Ghi nhận ngữ cảnh từ bộ contact-sheet-001..003 hiện hành cho bác sĩ xem (không mở lại cảnh ngoài chỉ mục, không chấm âm thanh qua ảnh): bản 16:9 không có phụ đề cháy cứng đúng chuẩn; ô 4 contact-sheet-001 (S03) hiển thị sơ đồ gan hai thùy màu teal kèm chip 'Vỏ thận' nhưng ở khung trích xuất chưa thấy hình mặt cắt thận đi kèm; ô 24 contact-sheet-001 (S23) và nhiều ô chương 4–5 trên contact-sheet-002 (ô 1–8, 14–16, 19, 21–22) hiển thị mascot cỡ lớn giữa khung trên quầng tròn nhạt kèm chip góc trên trái (video-qa cảnh báo tỷ lệ mascot 54,26% > 35%); ô 25 contact-sheet-001 (S24) dùng bảng VnLabSheet có dòng phụ 'PHIẾU KẾT QUẢ XÉT NGHIỆM' cho bảng tổng hợp thiết kế 9 nghiên cứu; hình thoi cơ vân (reactome-muscle) lặp lại ở nhiều cảnh StoryShot (S07, S11–S12, S35, S49–S50) với hai đầu chéo sát mép khung; ô 2 contact-sheet-003 (S51) hiện mã tên tệp (servier-*, reactome-*) trên thẻ nguồn hình khoa học."
+    style_issues: []
+    new_prompt: null
+  - scene: S20
+    decision: select
+    selected: reviews/visual/asset-00/round-1/candidate-1.png
+    mascot_pose: thinking
+    reason: "Dùng chung asset-00 nên thống nhất chọn candidate-1: bát sứ trắng cơm gạo lứt và đĩa nhỏ muối mè lòng teal trên mặt bàn phẳng off-white kẻ đôi navy, không có bàn tay, không nhãn hiệu hay chữ AI. Liên hệ trực tiếp lời thoại N20 mở đầu khối cập nhật chương 4 đặt câu hỏi tách bạch lịch nhịn ăn có kiểm soát trong nghiên cứu với việc tự kéo dài khẩu phần kiêng hà khắc ở nhà; trên contact-sheet-001 (ô 21), mascot thinking ở góc dưới phải khớp đúng ý nêu câu hỏi."
+    layout_issues:
+      - "Trên contact-sheet-001 (ô 21), chip nhãn 'Khác ở nhà' ở góc trên trái và mascot thinking ở góc dưới phải nằm trọn trên vùng nền trống, không che khuất bát gạo lứt hay đĩa muối mè."
+    style_issues: []
+    new_prompt: null
+  - scene: S48
+    decision: select
+    selected: reviews/visual/asset-00/round-1/candidate-1.png
+    mascot_pose: myth_bust
+    reason: "Dùng chung asset-00 nên thống nhất chọn candidate-1: bát sứ trắng gạo lứt và đĩa muối mè lòng teal phẳng 2D matte, không bàn tay, không logo hay chữ thương hiệu. Liên hệ trực tiếp lời thoại tổng kết câu hỏi đầu ở N48 khẳng định chưa có bằng chứng đủ để dùng gạo lứt muối mè hà khắc bỏ đói riêng khối u hoặc thay phác đồ; trên contact-sheet-002 (ô 24), mascot myth_bust ở góc dưới phải khớp đúng ý bác bỏ hiểu lầm."
+    layout_issues:
+      - "Trên contact-sheet-002 (ô 24), chip 'Không thay thuốc' ở góc trên trái và mascot myth_bust ở góc dưới phải giữ khoảng trống thoáng quanh bát gạo lứt và đĩa muối mè."
+    style_issues: []
+    new_prompt: null
+  - scene: S52
+    decision: select
+    selected: reviews/visual/asset-00/round-1/candidate-1.png
+    mascot_pose: thinking
+    reason: "Dùng chung asset-00 với S01 nên thống nhất chọn candidate-1: bát gạo lứt và đĩa muối mè đặt gọn giữa phần dưới khung trên nền off-white #F7F4EC phẳng rộng ở 2/3 trên, không bàn tay, không logo hay chữ AI. Khớp trực tiếp câu hỏi hook clip dọc 9:16 CL01 ở N52 ('Chỉ ăn gạo lứt muối mè, khối u có ngoan ngoãn ngồi đói một mình không bạn?') cùng tư thế mascot thinking."
+    layout_issues:
+      - "Ba tệp contact-sheet-001..003.jpg trong candidates.yaml chỉ trích xuất 52 khung mẫu bản ngang 16:9 (S01–S51), chưa có contact sheet khung dọc 9:16 của clip CL01 (S52, S53) nên chưa kiểm trực tiếp phụ đề cháy cứng 9:16 và mép cắt dọc trên pixel render; khi dựng 9:16 cần giữ hộp phụ đề giữa-dưới và thẻ câu hỏi không đè lên bát gạo lứt và đĩa muối mè."
+    style_issues: []
+    new_prompt: null
+  - scene: S34
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-3.png
+    mascot_pose: point_up
+    reason: "Chọn candidate-3: góc nhìn từ trên xuống mặt bàn phẳng off-white #F7F4EC gồm đĩa sứ tròn bên trái chia 4 phần ăn hình khối màu vàng #F4B942 và teal #18A6A6 viền navy #12304A, ở giữa là tờ giấy trắng trống viền navy, bên phải là cuốn sổ trắng trống kèm cây bút teal. Không có bàn tay trong khung, đĩa/giấy/sổ/bút hoàn toàn trơn không chữ, không số, không logo hay nhãn hiệu. Khớp lời thoại N34 mở chương 5 trở lại bữa ăn hằng ngày theo hướng dẫn ESPEN 2021 đáp ứng đủ năng lượng, đạm và tính riêng cho từng người; mascot point_up khớp động tác nhấn điểm chính. Loại candidate-1 (đang hiển thị tạm trên contact-sheet-002 ô 10) vì trong lòng đĩa có thêm hai mảng xanh lá cây ngoài bảng màu 3 màu nổi Style A; loại candidate-2 vì vành đĩa nét phác rối, có mảng xám nâu và bóng đổ xám đậm rộng dưới cuốn sổ."
+    layout_issues:
+      - "Ảnh candidate-3 vẽ hai bề mặt giấy trắng trống (tờ rời ở giữa và sổ tay có gáy bên phải) trải ngang khung thay vì một sổ gập đơn; đối chiếu vị trí chip 'Đủ chất đạm' góc trên trái và mascot point_up góc dưới phải trên contact-sheet-002 (ô 10), chip nằm trên khoảng trống trên-trái vành đĩa còn đầu mascot góc dưới phải chỉ chạm nhẹ sát đầu bút/góc dưới phải cuốn sổ, không che đĩa phần ăn hay mặt giấy trống."
+    style_issues:
+      - "style_stroke: khối tròn màu teal trong đĩa có vòng sáng nhạt bên trong và viền ngoài đĩa cùng gáy sổ có vệt bóng xám rất mảnh; tổng thể vẫn giữ mảng màu phẳng sạch"
+    new_prompt: null
+  - scene: S36
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-3.png
+    mascot_pose: thinking
+    reason: "Dùng chung asset-01 với S34 nên thống nhất chọn candidate-3: góc nhìn từ trên xuống đĩa phần ăn màu vàng và teal bên trái, tờ giấy trắng và sổ tay trắng trống kèm bút teal bên phải trên nền off-white phẳng, không có bàn tay, không chữ hay nhãn hiệu. Phù hợp lời thoại N36 giải thích mức đạm cần tùy cân nặng, chức năng cơ quan và sức ăn thực tế (đầy bụng, buồn nôn) để cùng điều chỉnh vừa sức; mascot thinking khớp câu hỏi thực tế 'nuốt sao nổi?'."
+    layout_issues:
+      - "Hai vật giấy trắng trống (tờ rời ở giữa và sổ tay bên phải) dàn ngang khung hình; đối chiếu vị trí trên contact-sheet-002 (ô 12), chip 'Tùy cơ quan' ở góc trên trái tách khỏi vành đĩa còn mascot thinking ở góc dưới phải chạm nhẹ sát mũi bút teal góc dưới sổ mà không che mặt giấy hay đĩa ăn."
+    style_issues:
+      - "style_stroke: khối tròn màu teal trong đĩa có vòng sáng nhạt bên trong và viền ngoài đĩa cùng gáy sổ có vệt bóng xám rất mảnh; tổng thể vẫn giữ mảng màu phẳng sạch"
+    new_prompt: null
+  - scene: S37
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-3.png
+    mascot_pose: point_up
+    reason: "Dùng chung asset-01 nên thống nhất chọn candidate-3: đĩa sứ chia 4 phần ăn màu vàng #F4B942 và teal #18A6A6 bên trái, tờ giấy và sổ tay trắng trống kèm bút teal bên phải trên nền off-white #F7F4EC, không bàn tay, không logo hay chữ AI. Khớp lời thoại N37 nhấn mạnh ăn đủ đạm và năng lượng là nền tảng chăm sóc giữ sức cần làm ngay trong điều trị dù một mình bữa ăn chưa tự bảo đảm hết suy mòn; mascot point_up khớp ý nhấn điểm cốt lõi."
+    layout_issues:
+      - "Trên contact-sheet-002 (ô 13, frame 12513 = khung 187/374 của S37), khung trích xuất rơi đúng nhịp chuyển cảnh/xóa trang nên toàn ô chỉ hiện nền phẳng off-white trống, chưa thấy trực tiếp lớp ảnh nền và chip trên ô mẫu này; ở bố cục chung cùng mẫu StoryShot với S34/S36, hai bề mặt giấy của candidate-3 trải ngang khung và mascot góc dưới phải chạm nhẹ gần đầu bút."
+    style_issues:
+      - "style_stroke: khối tròn màu teal trong đĩa có vòng sáng nhạt bên trong và viền ngoài đĩa cùng gáy sổ có vệt bóng xám rất mảnh; tổng thể vẫn giữ mảng màu phẳng sạch"
+    new_prompt: null
+  - scene: S41
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-3.png
+    mascot_pose: thinking
+    reason: "Dùng chung asset-01 nên thống nhất chọn candidate-3: đĩa phần ăn vàng-teal bên trái cùng tờ giấy và sổ tay trắng trống kèm bút teal bên phải, không có bàn tay, không nhãn hiệu hay chữ giả. Liên hệ trực tiếp lời thoại N41 bàn tình huống đã ráng tăng bữa mà khẩu phần vẫn hụt thì cần rà lại triệu chứng cản ăn và chỉnh lại kế hoạch ăn uống; mascot thinking khớp động tác suy xét tìm nguyên nhân cản ăn."
+    layout_issues:
+      - "Bố cục candidate-3 có cả tờ giấy rời ở giữa và cuốn sổ bên phải; đối chiếu vị trí hiển thị trên contact-sheet-002 (ô 17), chip 'Rà triệu chứng' nằm gọn góc trên trái phía trên đĩa và mascot thinking ở góc dưới phải chạm sát mũi bút teal góc dưới sổ, không che đĩa hay mặt giấy."
+    style_issues:
+      - "style_stroke: khối tròn màu teal trong đĩa có vòng sáng nhạt bên trong và viền ngoài đĩa cùng gáy sổ có vệt bóng xám rất mảnh; tổng thể vẫn giữ mảng màu phẳng sạch"
+    new_prompt: null
+  - scene: S42
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-3.png
+    mascot_pose: thumbs_up
+    reason: "Dùng chung asset-01 nên thống nhất chọn candidate-3: đĩa phần ăn đơn giản màu vàng-teal không nhãn mác cùng giấy và sổ trắng trống, bút teal trên bàn phẳng off-white, không có bàn tay, hoàn toàn không có vỏ hộp hay logo thương hiệu. Khớp trực tiếp lời thoại N42 khuyên bắt đầu từ món giàu năng lượng, giàu đạm êm bụng rồi mới bàn chuyện bổ sung cùng đội chăm sóc thay vì chạy theo vỏ hộp quảng cáo 'đại bổ'; trên contact-sheet-002 (ô 18), mascot thumbs_up khớp đúng ý việc nên làm."
+    layout_issues:
+      - "Hai mặt giấy trống ở giữa và bên phải trải rộng ngang khung; đối chiếu contact-sheet-002 (ô 18), chip 'Giàu đạm' ở góc trên trái và mascot thumbs_up ở góc dưới phải (chạm nhẹ sát đầu bút teal) không che khuất đĩa thức ăn hay trang sổ."
+    style_issues:
+      - "style_stroke: khối tròn màu teal trong đĩa có vòng sáng nhạt bên trong và viền ngoài đĩa cùng gáy sổ có vệt bóng xám rất mảnh; tổng thể vẫn giữ mảng màu phẳng sạch"
+    new_prompt: null
+  - scene: S44
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-3.png
+    mascot_pose: caution
+    reason: "Dùng chung asset-01 nên thống nhất chọn candidate-3: đĩa phần ăn phẳng tối giản bên trái cùng giấy và sổ theo dõi chăm sóc kèm bút teal bên phải trên nền off-white #F7F4EC, không bàn tay, không chữ hay thương hiệu. Phù hợp lời thoại N44 khuyên gia đình gỡ bớt áp lực ép ăn trên mâm cơm khi người bệnh đã suy mòn để phối hợp điều trị nhiều mặt; trên contact-sheet-002 (ô 20), mascot caution khớp ý nhắc nhở không thúc ép người bệnh."
+    layout_issues:
+      - "Bố cục candidate-3 gồm đĩa ăn bên trái, tờ giấy giữa và sổ tay bên phải trải ngang khung; đối chiếu contact-sheet-002 (ô 20), chip 'Phối hợp' nằm thoáng ở góc trên trái còn mascot caution ở góc dưới phải chạm nhẹ sát mũi bút teal mà không đè lên đĩa hay mặt giấy."
+    style_issues:
+      - "style_stroke: khối tròn màu teal trong đĩa có vòng sáng nhạt bên trong và viền ngoài đĩa cùng gáy sổ có vệt bóng xám rất mảnh; tổng thể vẫn giữ mảng màu phẳng sạch"
+    new_prompt: null

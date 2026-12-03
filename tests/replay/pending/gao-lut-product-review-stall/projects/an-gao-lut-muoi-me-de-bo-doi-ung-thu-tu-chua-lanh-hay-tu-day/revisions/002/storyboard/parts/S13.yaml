@@ -1,0 +1,109 @@
+schema_version: '1.0'
+id: S13
+start_frame: 5214
+duration_frames: 436
+narration: Vậy cứ sụt cân là do ăn kiêng à? Cũng không thể quy hết như vậy. Trong
+  suy mòn do ung thư, ăn kém có thể đi cùng viêm và những thay đổi chuyển hóa khiến
+  cơ thể nghiêng về phân giải mô. Không phải mọi người mắc ung thư đều có suy mòn.
+shots:
+- id: S13_SH01
+  kind: mechanism
+  tier: pathophysiology
+  component: ScaleChain
+  asset_paths:
+  - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: sut_can
+    compartment: co_the
+    change: khong_quy_het_cho_an_kieng
+    outcome: mo_goc_nhin_suy_mon
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N13
+      phrase: suy mòn do
+  - actor: an_kem_va_viem
+    compartment: khoi_co_van
+    change: ket_hop_thay_doi_chuyen_hoa
+    outcome: nghieng_ve_phan_giai_mo
+    start:
+      kind: phrase
+      line_id: N13
+      phrase: suy mòn do
+    end:
+      kind: phrase
+      line_id: N13
+      phrase: khiến cơ
+  - actor: nguoi_mac_ung_thu
+    compartment: quan_the_benh
+    change: phan_biet_co_va_khong
+    outcome: khong_phai_ai_cung_suy_mon
+    start:
+      kind: phrase
+      line_id: N13
+      phrase: khiến cơ
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Khối cơ
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N13
+      phrase: suy mòn do
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Phân giải mô
+    start:
+      kind: phrase
+      line_id: N13
+      phrase: suy mòn do
+    end:
+      kind: phrase
+      line_id: N13
+      phrase: khiến cơ
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+visual_takeaway: Suy mòn do ung thư kết hợp ăn kém, viêm và chuyển hóa nghiêng về
+  phân giải mô.
+on_screen_text: 'Suy mòn: ăn kém + viêm + tăng phân giải mô'
+script_line_id: N13
+claim_id: C03
+chapter_id: CH03
+source_marker: '[2]'
+visual: comparison
+explainer_layer_id: L3
+anatomy:
+  subject: muscle_tumor_amino_acid_balance
+  state: diseased
+  severity: 0.45
+  motion: Trên cùng bản đồ cơ vân, so sánh trạng thái ăn kém kết hợp viêm và thay
+    đổi chuyển hóa đẩy cán cân về phân giải mô; không vẽ cytokine hay khối u hút cơ.
+evidence_highlight: null
+motion:
+  transition_in: wipe-transitions
+mascot_pose: explain
+visual_assets: []
+script_sha256: c94a84f20640c793aadb68fd716da91e3a0cc252a2c8b1447ebeb507e232add5
+status: ok

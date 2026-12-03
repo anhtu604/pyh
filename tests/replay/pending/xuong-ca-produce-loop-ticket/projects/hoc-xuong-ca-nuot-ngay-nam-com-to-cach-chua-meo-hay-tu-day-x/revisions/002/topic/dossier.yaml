@@ -1,0 +1,37 @@
+schema_version: '1.0'
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+title: 'Hóc xương cá nuốt ngay nắm cơm to: Cách chữa mẹo hay tự đẩy xương đâm thủng
+  động mạch chủ?'
+question: Lực đẩy cơ học của khối cơm đặc tác động thế nào lên xương cá tại thực quản?
+origin: google_sheet
+source_tab: TRANH_CAI_MXH
+source_row: 3
+recorded_date: '2026-10-01'
+claim_or_headline: Vừa bị hóc xương cá nuốt ngay một nắm cơm to hoặc uống giấm cho
+  xương trôi xuống dạ dày.
+source_signal: Báo Sức khỏe & Đời sống / Báo Lao Động (Hàng trăm ca cấp cứu thủng
+  thực quản mỗi năm
+source_url: https://suckhoedoisong.vn/co-nuot-mieng-com-to-de-chua-hoc-xuong-nguoi-dan-ong-thung-thuc-quan-169260810094846691.htm
+pmid_doi: PMC4977739
+preliminary_verdict: Có khả năng gây hại
+nuance_notes: 'Đúng: Xương mềm nhỏ có thể trôi theo nước bọt, nhưng xương cứng nhọn
+  thì ngược lại | Sai/thiếu: Cơm đặc đẩy xương cắm sâu xuyên thành thực quản vào quai
+  động mạch chủ ngực | Ngoại lệ: Ngừng ăn uống ngay và đến bệnh viện nội soi gắp xương
+  trong 24 giờ | Nguy cơ: Rách động mạch chủ ngực xuất huyết tử vong, áp xe trung
+  thất tử vong trên 40%'
+doctor_review_points: 'Nhấn mạnh 3 bước xử trí đúng: dừng ăn, không móc họng, đi viện
+  gắp xương'
+neutral_hook: 'Hóc xương cá nuốt ngay nắm cơm to: Cách chữa mẹo hay tự đẩy xương đâm
+  thủng động mạch chủ?'
+recommended_format: vertical_clip
+target_seconds: 75
+rubric:
+  viral_engagement: 40
+  urgency_prevention: 25
+  evidence_readiness: 20
+  short_feasibility: 15
+rubric_total: 100
+tier: A
+status: selected
+rejection_reason: null
+synced_at: '2026-11-23T08:03:27.856250+07:00'

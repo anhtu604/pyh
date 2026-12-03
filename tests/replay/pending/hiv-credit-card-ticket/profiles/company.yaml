@@ -1,0 +1,193 @@
+# 2026-11-28 bác sĩ (codex có lại hạn mức): ưu tiên agy; việc khó (biên kịch, chuyên gia y học,
+# điều phối chuyên sâu) dùng codex Sol; Claude chỉ là dự phòng cuối của việc cực khó, chạy qua agy
+# (cấm gọi Claude CLI trực tiếp). Kiểm duyệt chạy agy Carbon medium, khác model người làm (Neon/Sol).
+# 2026-12-02 bác sĩ: bỏ Gemini 3.8 Flash, mọi dự phòng Gemini dùng dòng 4.
+# M2 (2026-11-26): vai làm theo skill dùng Neon. M1 (2026-11-24): kiểm duyệt khác model người làm.
+tiers:
+  hard:
+  - {cli: codex, model: gpt-6.2-sol}
+  - {cli: omniroute, model: codex/gpt-6.2-sol}
+  medium:
+  - {cli: agy, model: gemini-4-neon-medium}
+  - {cli: omniroute, model: agy/gemini-4-hydrogen-medium}
+  - {cli: agy, model: gemini-4-hydrogen-medium}
+  bulk:
+  - {cli: agy, model: gemini-4-neon-medium}
+  - {cli: omniroute, model: agy/gemini-4-hydrogen-medium}
+  - {cli: agy, model: gemini-4-hydrogen-medium}
+roles:
+  coordinator:
+    name: Trưởng nhóm Điều phối
+    skills:
+    - pyh-coordinator
+    steps:
+    - chat
+    tier: medium
+  coordinator_senior:
+    name: Điều phối viên trưởng · Chuyên sâu
+    skills:
+    - pyh-coordinator
+    - pyh-coordinator-senior
+    steps:
+    - chat_deep
+    tier: medium
+    models:
+    - {cli: codex, model: gpt-6.2-sol}
+    - {cli: omniroute, model: codex/gpt-6.2-sol}
+    - {cli: agy, model: claude-sonnet-5-5-medium}
+  researcher:
+    name: Chuyên viên Nghiên cứu & Phân tích Kênh
+    skills:
+    - content-strategy
+    - pyh-researcher
+    steps:
+    - topic_research
+    - channel_analytics
+    tier: medium
+  scout:
+    name: Trinh sát chủ đề
+    skills:
+    - content-strategy
+    - pyh-scout
+    steps:
+    - scout
+    tier: bulk
+  medical_expert:
+    name: Chuyên gia y học
+    skills:
+    - pyh-medical-expert
+    steps:
+    - research
+    tier: medium
+    models:
+    - {cli: codex, model: gpt-6.2-sol}
+    - {cli: omniroute, model: codex/gpt-6.2-sol}
+    - {cli: codex, model: gpt-6.1-terra}
+    - {cli: omniroute, model: codex/gpt-6.1-terra}
+    - {cli: agy, model: claude-sonnet-5-5-medium}
+  writer:
+    name: Biên kịch viral
+    skills:
+    - youtube-scriptwriting
+    - pyh-script-humanizer
+    - pyh-writer
+    steps:
+    - draft
+    tier: hard
+    rework_models:
+    - {cli: agy, model: gemini-4-neon-medium}
+    - {cli: omniroute, model: agy/gemini-4-hydrogen-medium}
+    models:
+    - {cli: codex, model: gpt-6.2-sol}
+    - {cli: omniroute, model: codex/gpt-6.2-sol}
+    - {cli: agy, model: claude-sonnet-5-5-medium}
+  # 2026-11-26: bác sĩ: vai làm theo skill dùng Neon; chất lượng do skill + kiểm duyệt bảo đảm.
+  storyboard_director:
+    name: Đạo diễn Phân cảnh & Đồ họa
+    skills:
+    - scripting-and-storyboarding
+    - visual-style
+    - pyh-storyboard-director
+    steps:
+    - storyboard_design
+    tier: medium
+  voice_director:
+    name: Đạo diễn Giọng đọc & Phiên âm
+    skills:
+    - pyh-voice-director
+    steps:
+    - voice_prep
+    tier: bulk
+  # Terra differs from writer Sol and storyboard Sol, including fallback aliases.
+  script_critic:
+    name: Kiểm duyệt kịch bản
+    skills:
+    - copy-editing
+    - pyh-script-humanizer
+    - pyh-script-critic
+    steps:
+    - script_review
+    tier: hard
+    models:
+    - {cli: agy, model: gemini-4-carbon-medium}
+    - {cli: codex, model: gpt-6.1-terra}
+    - {cli: omniroute, model: codex/gpt-6.1-terra}
+  art_director:
+    name: Đạo diễn hình
+    skills:
+    - pyh-art-director
+    steps:
+    - visual_review
+    tier: medium
+    models:
+    - {cli: agy, model: gemini-4-carbon-medium}
+    - {cli: codex, model: gpt-6.1-terra}
+    - {cli: omniroute, model: codex/gpt-6.1-terra}
+  editor:
+    name: Thợ dựng
+    skills:
+    - remotion-best-practices
+    - motion-design
+    - pyh-editor
+    steps: []
+    tier: medium
+  # 2026-12-01 bác sĩ: việc sửa giao vai khác tác giả, có skill sửa riêng (pyh-fixer).
+  # Phạm vi ghi vẫn theo vai sở hữu file (writer/editor/storyboard_director); chỉ model và skill là của fixer.
+  # 2026-12-02 bác sĩ: Thợ sửa chỉ dùng agy Neon hoặc Sol 6.2; không dùng Sonnet, không dùng Carbon.
+  fixer:
+    name: Thợ sửa có phạm vi
+    skills:
+    - pyh-fixer
+    steps:
+    - revise_medical
+    - revise_production
+    - revise_product
+    tier: medium
+    models:
+    - {cli: agy, model: gemini-4-neon-medium}
+    - {cli: codex, model: gpt-6.2-sol}
+    - {cli: omniroute, model: codex/gpt-6.2-sol}
+  product_critic:
+    name: Kiểm định sản phẩm
+    skills:
+    - character-animation-qa
+    - pyh-product-critic
+    steps:
+    - product_review
+    tier: hard
+    models:
+    - {cli: agy, model: gemini-4-carbon-medium}
+    - {cli: codex, model: gpt-6.1-terra}
+    - {cli: omniroute, model: codex/gpt-6.1-terra}
+  copywriter:
+    name: Chiến lược Đóng gói & Bài đăng
+    skills:
+    - social
+    - copy-editing
+    - pyh-copywriter
+    steps:
+    - posts
+    tier: bulk
+  shorts_producer:
+    name: Nhà sản xuất Shorts & Reels
+    skills:
+    - short-form-video
+    - social
+    - pyh-shorts-producer
+    steps:
+    - shorts_plan
+    tier: medium
+  feedback_analyst:
+    name: Phân tích ý kiến
+    skills:
+    - pyh-feedback-analyst
+    steps:
+    - feedback_inbox
+    tier: bulk
+  repair_engineer:
+    name: Kỹ sư sửa lỗi
+    skills:
+    - pyh-repair-engineer
+    steps:
+    - repair
+    tier: medium

@@ -1,0 +1,49 @@
+incident_key: 604b61dd80c44d243908f0746281ed38f6b01b216e7a3c4ef05b6d6feb03b150
+slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+revision: '001'
+station: storyboard_design
+code: runner.blocked
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: ''
+klass: code_defect
+cause: Phiếu repair-5ed2ee43023f9e0b, revision 001. Bộ kiểm toàn storyboard từ chối
+  đúng shot CreditCard ở S89/S89_SH01 vì shot không tham chiếu asset và bộ dựng không
+  có metadata R5 của asset thực dùng. Logo và mascot của cảnh kết nằm trong visual_assets.
+  Lỗi kỹ thuật khiến phiếu tái diễn là kết quả kiểm có ID cảnh chưa được áp dụng vào
+  trạng thái part trước khi runner lập lượt sửa. S89 vẫn là ok và được khóa. Prompt
+  đưa pending rỗng, rồi runner khôi phục byte gốc của các part đã khóa và storyboard
+  cuối sau khi agent trả về. Vì vậy lượt sửa hình không có đường lưu hợp lệ cho S89.
+code_version: 525da2f
+status: open
+opened_at: '2026-12-02T16:26:04.097051+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+evidence:
+- Log 20261202T155328405204-agy.log ghi lần kiểm đã qua lỗi CreditCard sau khi đổi
+  cách trình bày S89. Prompt 20261202T161357349274-agy-prompt.md:267–269 vẫn khóa
+  S89 và có pending rỗng. Log 20261202T161357349274-agy.log ghi lỗi CreditCard tái
+  hiện và lượt này dừng trước khi sửa. project.yaml ghi active_revision 001, state
+  draft_ready.
+- Revision 001, storyboard/parts/S89.yaml:22 và storyboard/storyboard.yaml:5993 đều
+  lưu S89_SH01 dùng CreditCard với asset_paths rỗng. Catalog assets/r5/catalog.yaml
+  vắng mặt. part_status vẫn trả S89 là ok, danh sách pending rỗng, và storyboard/parts-checkpoint.yaml:74
+  vẫn liệt kê S89 trong verified_parts.
+- src/healthvideo/workflows/storyboard_parts.py:145–191 kiểm trạng thái, schema cảnh
+  và ràng buộc với dòng kịch bản. prompt_context dùng kết quả này để chia pending
+  và locked. Cơ chế khoanh cảnh lỗi khi ghép ở _assemble không bảo đảm cảnh lỗi từ
+  bản storyboard đã tồn tại được mở trước lượt gọi. runner.py:1960–1985 chụp và khôi
+  phục các part ok cùng bản storyboard cuối.
+- topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/blocked-incident.yaml
+  ghi revision 001, station storyboard_design, code runner.blocked và đích chỉ có
+  tên file. Kiểm tra đọc trực tiếp bằng storyboard_failure trả needs_asset.credit_card
+  với đích S89/S89_SH01, scenes.88.resolved_shots.0.
+- topics/logs/nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/diag-604b61dd80c44d243908f074.yaml
+files:
+- src/healthvideo/workflows/runner.py
+- src/healthvideo/workflows/storyboard_parts.py

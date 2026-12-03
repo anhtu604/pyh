@@ -1,0 +1,173 @@
+schema_version: '1.0'
+id: S30
+start_frame: 13237
+duration_frames: 540
+narration: 'Các nghiên cứu ấy được thực hiện ngoài Việt Nam. Kết luận về quản lý cân
+  nặng nhắm tới người thừa cân hoặc béo phì, nên khó áp thẳng cho người đang suy mòn.
+  Khi ai đưa bạn một kết quả nghiên cứu, hãy hỏi: người tham gia giống mình ở đâu,
+  cách ăn có giống không, và họ đo kết quả gì?'
+shots:
+- id: S30_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N30
+    phrase: quản lý
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: quản lý
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N30
+    phrase: quản lý
+  end:
+    kind: phrase
+    line_id: N30
+    phrase: nên khó
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: quản lý
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: nên khó
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N30
+    phrase: nên khó
+  end:
+    kind: phrase
+    line_id: N30
+    phrase: một kết
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: nên khó
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: một kết
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N30
+    phrase: một kết
+  end:
+    kind: phrase
+    line_id: N30
+    phrase: ở đâu,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: một kết
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: ở đâu,
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH05
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N30
+    phrase: ở đâu,
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_5
+    change: chuyen_nhip_y_5
+    outcome: lam_ro_y_chinh_5
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: ở đâu,
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+on_screen_text: Khó áp kết luận quản lý cân nặng sang người suy mòn
+script_line_id: N30
+claim_id: C11
+chapter_id: CH04
+source_marker: '[1, 3, 4]'
+visual: whiteboard
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: 7ddc668c6a5039ca2d0d914d2fdb293d7cb99183b491f13bd5fe60b937394488
+status: ok
+mascot_pose: caution

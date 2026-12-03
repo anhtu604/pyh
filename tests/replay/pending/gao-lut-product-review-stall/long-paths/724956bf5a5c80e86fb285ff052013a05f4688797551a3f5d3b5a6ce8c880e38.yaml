@@ -1,0 +1,47 @@
+schema_version: '2.0'
+kind: medical
+reviewer: Tu
+reviewed_at: '2026-11-27T15:50:05.194940+07:00'
+artifact_hashes:
+  evidence/ledger.yaml: ee3da7b293dcc3489944415ff1bac46a81f44a4c1a05fcd20a0a90d88d3d510a
+  script/script.yaml: 6fc48e86cb18c4a4cecd308e8c3d35d4cfb21fe61b527cb641697e3d613834ba
+  storyboard/storyboard.yaml: 6ce54d2ce89b0c9756bf2af2ed55d88dfdb3d614045d80d3bc24d25523c78364
+  assets/asset-manifest.yaml: 319136fb799ca32a6a507634d78660c5cb0b39031b23787689301a70e78e688f
+  profiles/pronunciation.vi.yaml: f72b86c1a37a5e44a6a9cd3f7d8c65ecba447e1cde5cfc847787d943a0aefd5b
+  workflow/standards.yaml: dedb100b1df12ad15b24c0c5308e8b2cc30f2e67e6f17c4cda5856ddfc67ec15
+  script/outline.yaml: 2add14bdf7c3bf3a46d8095182446c3b779b806c6b4982c97dff0495192eec43
+  script/clip-plan.yaml: e9f2496889c17b30a60f409813a8452d036887ff5aba0cfb09037d9b9882d401
+  asset:assets/r5/servier-liver-gallbladder.png: 4769ba659b015920ac960fe06c41d66ef9751fe97ad757e861928126e932bfcf
+  asset:assets/r5/servier-kidney-section.png: c6be1fdfddb42c279bd71e5b0e3a2e267c3691c58cf9aa716cd9683b33549200
+  asset:assets/r5/assets/reactome-muscle-R-ICO-014108.svg: 89d1fa02ff75f7bd5e314dcb18d2ae9105c4b8e2d77c0a3b063430ab9f2c9cbb
+  asset:assets/brand/pyh-logo.svg: 6c1607e2b9e9ac9493df88e05d4f3e31f4f6b30fddb786810bde98c0ace03b42
+  r5-byte:assets/r5/servier-liver-gallbladder.png: 4769ba659b015920ac960fe06c41d66ef9751fe97ad757e861928126e932bfcf
+  r5-byte:assets/r5/servier-kidney-section.png: c6be1fdfddb42c279bd71e5b0e3a2e267c3691c58cf9aa716cd9683b33549200
+  r5-byte:assets/r5/assets/reactome-muscle-R-ICO-014108.svg: 89d1fa02ff75f7bd5e314dcb18d2ae9105c4b8e2d77c0a3b063430ab9f2c9cbb
+  r5-byte:assets/r5/catalog.yaml: 3cccdad114d279125d5354d43c09f82890f6eb4bda0945fbcc99324ffa11047f
+  r5-byte:assets/r5/used-assets.yaml: fd286028a101ad36a9550ab8342de5f2e025f5e3c3e0d181d627fd00318d32c0
+  r5-byte:assets/r5/license-ledger.yaml: 287797e49396e484aaece905475e8369cf43b5cb30e8f966a057137b480e9868
+  r5-byte:evidence/candidates.jsonl: 99c377b05e86d1a611f74c3fb986eab1c03c967a68e86f8ab42683b13500527c
+  r5-byte:evidence/claims.yaml: 419c8e251307e41e8aad4dcd84740782f4b0be05b95a80bdfcebebd361a97fdb
+  r5-byte:evidence/criteria.yaml: cab860cfb12d5a83461a8c49dd6badb4cf829660b5b96307c25e853924a12c7f
+  r5-byte:evidence/excluded-sources.yaml: f43832a42ecceaa3c7683b86a078de7ed5ac45e65f4f2f362c99a5f4d9174c75
+  r5-byte:evidence/expert-brief.md: 1db0c6c3b82340b0f4ffcd599aef9b9784f2d8e6cc853a7bb7deafda993775a0
+  r5-byte:evidence/fulltext-index.yaml: 4155567ce02eea6a12074f02c5c1ba185f345126098b7bec2c64b4f97434db7a
+  r5-byte:evidence/included-sources.yaml: a3e10287c60c05733058752dd57286d4429fbe6e5bcb498c9700f834c4ce5e46
+  r5-byte:evidence/ledger.yaml: 764f5375dd1398ccc6a5f63e21a650829763ec4af98140a0f19e234ea205b668
+  r5-byte:evidence/prepare-records.py: e66560b5238f3a7a0b39cb085ec5aa5ecc28b0a27efc93696837daaf96a79fb1
+  r5-byte:evidence/question.yaml: f20319384a348ba2ca93df592f1e686e2bcb085fdaffbabc340deae0ee0a7265
+  r5-byte:evidence/read-espen.py: f58c44abf55cfeff9bb557f97d05b29abc93b42a7065bb13365515cea79ecee8
+  r5-byte:evidence/records.yaml: d048a885af4bfe7b454dfa4adc63a510630c3f278e6292af996b0f0d1a2ce051
+  r5-byte:evidence/research-method.md: 98dd4fe31045892c429e308bd86dcd9ffd070ac7e2ac7bdd6f1b6862027799bc
+  r5-byte:evidence/retrieve-core.py: 274d0440ae0095b3cde281c5fdb1532f09782df7bf182dcace30b410b41403d7
+  r5-byte:evidence/retry-oa.py: b70d9038eefa72d3b24f26197627af21d45c1cfefcf8d2dacf14ddc368896940
+  r5-byte:evidence/screening-advisory.csv: 01f6c435c5098201fdd6b36538a08a0e6ba469ae685bb9494625dc7e7e62036e
+  r5-byte:evidence/screening-expert.csv: 2fe14fcc3c6b94385a94fa8271b4433b955dfcb44456ed7bee7bb981e89d5191
+  r5-byte:evidence/search-log.yaml: f6a3fc6a51db19ef860d0ebdb291e0d688516b43de0f12e6eaf0d1baa7e5941f
+  r5-byte:evidence/selections.yaml: a52bb55d05dce339171b4b1b52277eebb7347a21e1611531c430ab505ee77410
+  r5-byte:evidence/source-verification.yaml: bab699811ff5fc44b23ed350683c1be1850d2d0479ff37946691b0371848cf17
+  r5-byte:evidence/validate-research.py: 7f46876f4072710cfcd215844d3a8fabc16974c76667d15377927c580eb47e54
+  r5-byte:evidence/validation-report.yaml: f6ac277a5be366652953da40b9439e36648d8f22fc9d51ef328cef6ac3b99cac
+note: Anh Tu Vuong Dinh
+pronunciation_acceptance: null

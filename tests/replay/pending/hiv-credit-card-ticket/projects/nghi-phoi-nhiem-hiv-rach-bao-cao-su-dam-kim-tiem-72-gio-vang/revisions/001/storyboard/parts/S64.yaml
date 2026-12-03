@@ -1,0 +1,87 @@
+schema_version: '1.0'
+id: S64
+start_frame: 11278
+duration_frames: 237
+narration: Hướng dẫn của Việt Nam và WHO cùng dùng liệu trình 28 ngày. WHO khuyến
+  cáo mạnh việc kê đủ liệu trình, dù bằng chứng cho việc cấp đơn đủ 28 ngày có độ
+  chắc chắn thấp.
+script_line_id: N64
+claim_id: E02
+chapter_id: CH03
+source_marker: '[1, 4]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'VN & WHO: 28 ngày; bằng chứng cấp đủ độ chắc chắn thấp'
+visual_assets:
+- path: assets/illustrations/medicine-28day-pack.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S64_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N64
+    phrase: ngày. WHO
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S64_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S64_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N64
+    phrase: cho việc
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S64_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S64_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S64_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 9f5bed82a79fa8c961af8f1ace7727d86b5c0e16dfb3a6f9b4c73d438b342ede
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1
