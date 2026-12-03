@@ -712,3 +712,8 @@ phases:
     status: done
     owner: codex
     note: 'Merge 91879bb. Hai phiếu dựng hình đã đóng bằng --assets; manifest trả về bản đã duyệt nên chữ ký y khoa còn hiệu lực.'
+  - id: FIX.LIVE7
+    title: 'Chặn quay vòng khi cùng một lỗi lặp lại dưới mã sự cố mới (Hóc, Uống, HIV)'
+    status: doing
+    owner: codex
+    note: 'Phát hiện 2026-12-03 19:40: Hóc 44, Uống 25, HIV 85 lượt agent lặp cùng lỗi từ 17:30.'
