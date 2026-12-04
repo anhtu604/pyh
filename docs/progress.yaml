@@ -808,5 +808,11 @@ phases:
     title: 'Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước'
     status: doing
     owner: claude
-    note: 'PYH-001 đã mở bản 004 (người duyệt Tu), S03, S04, S09 làm lại sang cảnh 3D; xưởng đang chạy tới cổng y khoa. Các dự án khác vẫn tạm dừng.'
+    note: 'PYH-001 bản 004 và PYH-004 đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
+    updated: '2026-12-05'
+  - id: '3D.7'
+    title: 'Thêm thực quản, động mạch chủ ngực vào danh mục 3D cho PYH-002'
+    status: doing
+    owner: agy
+    note: 'agy đang thêm tài sản BodyParts3D có sẵn và dựng bản thử thực quản cạnh cung động mạch chủ để bác sĩ xem trước.'
     updated: '2026-12-05'
