@@ -766,5 +766,5 @@ phases:
     title: 'Hoạt hình 3D nguồn thật + bộ công cụ cache/proto-3d/lib + đoạn thử S09'
     status: doing
     owner: agy
-    note: 'Dev lead nghiệm thu: đạt phần lớn; còn tầng tế bào gan như thẻ có khung, đường nối phân thùy trên gan, hạt nhiễu ở tạng mờ, nhãn S09 chưa thống nhất.'
+    note: 'PROTO3D4 đã sửa 5 điểm: tế bào gan đa giác trong mô, mặt gan liền, hết hạt nhiễu, mặt cắt thận đặc, nhãn S09 thống nhất. Còn nhỏ: dải tế bào chưa tỏa rõ về TM trung tâm, nhãn Nguyên liệu sát mép dưới.'
     updated: '2026-12-04'
