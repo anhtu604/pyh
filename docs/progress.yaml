@@ -784,5 +784,17 @@ phases:
     title: 'Cảnh Anatomy3DScene trong Remotion'
     status: doing
     owner: agy
-    note: 'agy đang làm component phát clip 3D, vẽ thanh zoom và nhãn theo neo chiếu.'
+    note: 'Đã gộp vào master; Vitest đạt. agy đang sửa vòng 1: lỗi tsc ở test và thiếu phụ đề ở clip 9:16.'
+    updated: '2026-12-04'
+  - id: '3D.2'
+    title: 'Schema anatomy_3d, kiểm trước cổng và bước dựng 3D có cache trong produce'
+    status: doing
+    owner: codex
+    note: 'codex đang thêm kiểu cảnh anatomy_3d vào storyboard, kiểm trước cổng y khoa và bước gọi Blender có cache.'
+    updated: '2026-12-04'
+  - id: '3D.4'
+    title: 'Bốn mẫu cảnh 3D chạy từ tham số'
+    status: doing
+    owner: agy
+    note: 'agy đang tách organ_zoom, organ_cutaway, vessel_flow, muscle_zoom thành mẫu nhận tham số.'
     updated: '2026-12-04'
