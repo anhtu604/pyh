@@ -738,3 +738,9 @@ phases:
     owner: agy
     note: 'Xong 5b1ebc4: hình cạn ứng viên được bỏ tham chiếu mà manifest giữ nguyên; lượt không đổi ghi no_change; 3 lượt no_change hoặc báo mở phạm vi thì hỏi bác sĩ. 3860 test đạt.'
     updated: '2026-12-04'
+  - id: FIX.MODEL1
+    title: 'Sol 6.2 chỉ dùng khi cần: thợ sửa và điều phối chuyên sâu ưu tiên agy rồi Terra; agy không bị khoá cả tài khoản vì hết một nhóm hạn mức'
+    status: doing
+    owner: agy
+    note: 'company.yaml: fixer Neon → OmniRoute Neon → Terra → Sol; coordinator_senior Carbon medium → Terra → Sol. Đang sửa QuotaBook khoá theo nhóm model agy (Gemini / Claude-GPT) thay vì toàn bộ.'
+    updated: '2026-12-04'

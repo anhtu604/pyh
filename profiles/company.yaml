@@ -2,6 +2,8 @@
 # điều phối chuyên sâu) dùng codex Sol; Claude chỉ là dự phòng cuối của việc cực khó, chạy qua agy
 # (cấm gọi Claude CLI trực tiếp). Kiểm duyệt chạy agy Carbon medium, khác model người làm (Neon/Sol).
 # 2026-12-02 bác sĩ: bỏ Gemini 3.8 Flash, mọi dự phòng Gemini dùng dòng 4.
+# 2026-12-04 bác sĩ: Sol 6.2 chỉ khi cần (biên kịch, chuyên gia y học, bậc hard khi leo thang);
+# thợ sửa và điều phối chuyên sâu ưu tiên agy, rồi Terra, Sol là dự phòng cuối.
 # M2 (2026-11-26): vai làm theo skill dùng Neon. M1 (2026-11-24): kiểm duyệt khác model người làm.
 tiers:
   hard:
@@ -32,9 +34,11 @@ roles:
     - chat_deep
     tier: medium
     models:
-    - {cli: codex, model: gpt-6.2-sol}
+    - {cli: agy, model: gemini-4-carbon-medium}
+    - {cli: omniroute, model: agy/gemini-4-carbon-medium}
+    - {cli: codex, model: gpt-6.1-terra}
+    - {cli: omniroute, model: codex/gpt-6.1-terra}
     - {cli: omniroute, model: codex/gpt-6.2-sol}
-    - {cli: agy, model: claude-sonnet-5-5-medium}
   researcher:
     name: Chuyên viên Nghiên cứu & Phân tích Kênh
     skills:
@@ -145,7 +149,9 @@ roles:
     tier: medium
     models:
     - {cli: agy, model: gemini-4-neon-medium}
-    - {cli: codex, model: gpt-6.2-sol}
+    - {cli: omniroute, model: agy/gemini-4-neon-medium}
+    - {cli: codex, model: gpt-6.1-terra}
+    - {cli: omniroute, model: codex/gpt-6.1-terra}
     - {cli: omniroute, model: codex/gpt-6.2-sol}
   product_critic:
     name: Kiểm định sản phẩm

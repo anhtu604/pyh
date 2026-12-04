@@ -50,10 +50,12 @@ def test_chain_uses_override_then_tier():
     assert company.chain('script_critic')[0] == ModelSlot(cli='agy', model='gemini-4-carbon-medium')
     assert company.chain('writer')[0] == ModelSlot(cli='codex', model='gpt-6.2-sol')
     assert company.chain('medical_expert')[0] == ModelSlot(cli='codex', model='gpt-6.2-sol')
-    # Fixer uses only agy Neon then Sol 6.2 (no Sonnet, no Carbon); Claude is never first on any role.
+    # 2026-12-04: fixer prefers agy Neon, then Terra; Sol 6.2 is the last fallback only.
     assert company.chain(FIXER_ROLE) == [
         ModelSlot(cli='agy', model='gemini-4-neon-medium'),
-        ModelSlot(cli='codex', model='gpt-6.2-sol'),
+        ModelSlot(cli='omniroute', model='agy/gemini-4-neon-medium'),
+        ModelSlot(cli='codex', model='gpt-6.1-terra'),
+        ModelSlot(cli='omniroute', model='codex/gpt-6.1-terra'),
         ModelSlot(cli='omniroute', model='codex/gpt-6.2-sol'),
     ]
     assert all(company.chain(r)[0].model != 'claude-sonnet-5-5-medium' for r in company.roles)
@@ -78,8 +80,8 @@ def test_every_role_uses_verified_direct_models_and_safe_fallbacks():
 
 def test_r534_primary_assignment_and_critic_independence():
     company = load_company()
-    sol = {'medical_expert', 'writer', 'coordinator_senior'}
-    critics = {'art_director', 'product_critic', 'script_critic'}
+    sol = {'medical_expert', 'writer'}
+    critics = {'art_director', 'product_critic', 'script_critic', 'coordinator_senior'}
     for role in company.roles:
         if role in sol:
             expected = ('codex', 'gpt-6.2-sol')
