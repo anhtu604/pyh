@@ -742,5 +742,5 @@ phases:
     title: 'Sol 6.2 chỉ dùng khi cần: thợ sửa và điều phối chuyên sâu ưu tiên agy rồi Terra; agy không bị khoá cả tài khoản vì hết một nhóm hạn mức'
     status: done
     owner: agy
-    note: 'Xong 343cade + bbcea13: fixer Neon → OmniRoute Neon → Terra → Sol; coordinator_senior Carbon medium → Terra → Sol; agy hết một nhóm hạn mức chỉ khoá nhóm đó. 3862 test đạt.'
+    note: 'Xong 343cade + bbcea13: fixer Neon → OmniRoute Neon → Terra → Sol; coordinator_senior Carbon medium → Terra → Sol; agy hết một nhóm hạn mức chỉ khoá nhóm đó. 3862 test đạt. Dọn worktree lỡ xoá video/node_modules (thiếu zod); đã cài lại offline, đóng phiếu zod của HIV và Uống.'
     updated: '2026-12-04'
