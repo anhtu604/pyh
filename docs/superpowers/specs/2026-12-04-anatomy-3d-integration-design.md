@@ -133,10 +133,12 @@ thay mắt bác sĩ ở cổng video.
 | 3D.3 `Anatomy3DScene` trong Remotion, bỏ vẽ chữ PIL | agy | Vitest, `tsc` sạch; cảnh S03–S04 dựng qua Remotion giống bản thử về nhãn và thanh zoom |
 | 3D.4 Mẫu `organ_zoom`, `organ_cutaway`, `vessel_flow`, `muscle_zoom` dưới dạng tham số | agy (Blender) | Bốn mẫu chạy từ YAML; QA mục 6 đạt |
 | 3D.5 Skill/hợp đồng agent storyboard biết dùng `anatomy_3d` và danh mục | Claude + codex | Agent storyboard viết được khối `anatomy3d` hợp lệ cho PYH-001 S03–S04 và S09 |
-| 3D.6 PYH-001 rev 004 dùng cảnh 3D | xưởng | Tới `awaiting_video_review` không sửa tay; bác sĩ duyệt ở cổng video |
+| 3D.6 Mọi dự án đang dở (PYH-001, 002, 004, 006) làm bản mới theo chuẩn 3D; làm thử trên PYH-001 trước | xưởng | Mỗi dự án tới `awaiting_video_review` không sửa tay; bác sĩ duyệt ở cổng video |
 
-3D.1 và 3D.3 chạy song song được (khác file). 3D.6 cần mở lại cổng y khoa của PYH-001 vì
-storyboard đổi, đúng quy tắc hash.
+3D.1 và 3D.3 chạy song song được (khác file). 3D.6 cần mở lại cổng y khoa của từng dự án vì
+storyboard đổi, đúng quy tắc hash. Bác sĩ 2026-12-04: chuẩn 3D áp dụng cho **toàn bộ dự án**,
+không riêng PYH-001; các dự án đang dở tạm dừng tới khi 3D.1–3D.5 xong. PYH-003 đã đóng gói,
+giữ nguyên trừ khi bác sĩ yêu cầu làm lại.
 
 ## 9. Quyết định của bác sĩ (2026-12-04)
 
