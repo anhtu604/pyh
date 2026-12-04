@@ -752,9 +752,9 @@ phases:
     updated: '2026-12-04'
   - id: FIX.VIS1
     title: 'Video 001 lặp 3 hình cho cả video, hoạt ảnh chạy cue mặc định sai sinh lý'
-    status: doing
+    status: done
     owner: agy
-    note: 'Chặn trước cổng: action ScaleChain phải khớp cue của module, giới hạn lặp một hình, tỷ lệ StoryShot, khung trắng khi chuyển cảnh; bỏ cue dự phòng theo vòng.'
+    note: 'Xong 11f57dc: trước cổng y khoa, storyboard bị trả về nếu hoạt ảnh không khớp cue module, một hình dùng quá 3 cảnh chính hoặc StoryShot quá 50%; mở đúng cảnh cần sửa. Renderer bỏ cue mặc định theo vòng, chuyển shot chồng mờ không chớp trắng. 3879 pytest, Vitest, tsc đạt.'
     updated: '2026-12-04'
   - id: PROTO3D1
     title: 'Bản thử 30 giây hoạt hình 3D giải phẫu (Blender + Z-Anatomy) cho PYH-001 S03–S04'
