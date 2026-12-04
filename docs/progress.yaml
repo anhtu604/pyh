@@ -770,7 +770,7 @@ phases:
     updated: '2026-12-04'
   - id: 3D.SPEC
     title: 'Spec đưa hoạt hình giải phẫu 3D vào xưởng'
-    status: doing
+    status: done
     owner: claude
-    note: 'Spec đã viết (docs/superpowers/specs/2026-12-04-anatomy-3d-integration-design.md); chờ bác sĩ trả lời 3 câu: tỷ lệ 3D, Z-Anatomy CC BY-SA, thời gian dựng.'
+    note: 'Bác sĩ duyệt: 3D tối đa 25–35%, ưu tiên BodyParts3D/HuBMAP, chỉ dựng cảnh 3D thật cần. Tiếp: 3D.1 (codex) và 3D.3 (agy).'
     updated: '2026-12-04'
