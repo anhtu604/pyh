@@ -41,7 +41,7 @@ describe('spoken visual captions', () => {
     source_card: SourceCardScene, anatomy_animation: AnatomyScene,
     process_animation: ProcessScene, comparison: ComparisonScene, timelapse: TimelapseScene,
     stat_gauge: StatGaugeScene, kinetic_term: KineticTermScene,
-  } satisfies Record<Exclude<Scene['visual'], 'brand_outro'>, React.FC<{scene: Scene}>>;
+  } satisfies Record<Exclude<Scene['visual'], 'brand_outro' | 'anatomy_3d'>, React.FC<{scene: Scene}>>;
   for (const [visual, component] of Object.entries(components)) {
     it(`${visual} keeps narration captions in 9:16 and omits them in 16:9`, () => {
       // Render wrappers as well, so the mechanism scenes cannot lose their captions unnoticed.

@@ -71,7 +71,12 @@ export const HealthVideo: React.FC<RenderInput> = (rawInput) => {
             <VisualAsset asset={asset} outro={scene.visual === 'brand_outro'} durationFrames={scene.duration_frames} transition={transition} key={asset.path} />
           ))}
           {scene.visual === 'anatomy_3d' && scene.anatomy3d ? (
-            <Anatomy3DScene {...scene.anatomy3d} durationInFrames={scene.duration_frames} />
+            <Anatomy3DScene
+              {...scene.anatomy3d}
+              narration={scene.narration}
+              words={scene.words}
+              durationInFrames={scene.duration_frames}
+            />
           ) : scene.visual === 'anatomy_animation' ? <MechanismCameraContext.Provider value={cameraFramings[index]}><AnatomyScene scene={scene} visualStyle={visualStyle} transition={transition} forceLightCanvas={forceLightCanvas} /></MechanismCameraContext.Provider>
           : scene.visual === 'process_animation' ? <MechanismCameraContext.Provider value={cameraFramings[index]}><ProcessScene scene={scene} visualStyle={visualStyle} transition={transition} forceLightCanvas={forceLightCanvas} /></MechanismCameraContext.Provider>
           : scene.visual === 'comparison' ? <MechanismCameraContext.Provider value={cameraFramings[index]}><ComparisonScene scene={scene} visualStyle={visualStyle} transition={transition} forceLightCanvas={forceLightCanvas} /></MechanismCameraContext.Provider>

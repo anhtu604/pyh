@@ -4,13 +4,16 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {brand} from '../anatomy/palette';
 import {HealthVideo} from '../HealthVideo';
+import {LAYOUTS, LayoutContext, SAFE_GAP, shortsCaptionSafeBox, type FrameLayout} from '../layout';
 import {parseRenderInput, SceneSchema} from '../types';
 import {
   Anatomy3DScene,
+  captionSafeBottomCanvasY,
   computeSafeLabelBoxes,
   resolveActiveZoomTier,
   selectVisibleLabels,
   type Anatomy3DProps,
+  type Anatomy3DSceneProps,
   type ProjectedAnchors,
 } from './Anatomy3DScene';
 
@@ -96,6 +99,31 @@ const BASE_PROPS: Anatomy3DProps = {
   credit: 'Mô hình 3D: BodyParts3D © DBCLS (CC BY 4.0)',
 };
 
+const BASE_NARRATION = 'Gan bắt đầu huy động nguồn nguyên liệu.';
+const BASE_WORDS = [
+  {text: 'Gan', start_frame: 0, end_frame: 1},
+  {text: 'bắt', start_frame: 1, end_frame: 2},
+  {text: 'đầu', start_frame: 2, end_frame: 3},
+  {text: 'huy', start_frame: 3, end_frame: 4},
+  {text: 'động', start_frame: 4, end_frame: 5},
+];
+
+const renderScene = (
+  props: Partial<Anatomy3DSceneProps> = {},
+  layout: FrameLayout = LAYOUTS.youtube_long,
+) =>
+  renderToStaticMarkup(
+    <LayoutContext.Provider value={layout}>
+      <Anatomy3DScene
+        {...BASE_PROPS}
+        narration={BASE_NARRATION}
+        words={BASE_WORDS}
+        durationInFrames={5}
+        {...props}
+      />
+    </LayoutContext.Provider>,
+  );
+
 const extractLabelBoxesFromHtml = (html: string) => {
   const matches = [
     ...html.matchAll(
@@ -127,19 +155,19 @@ describe('Anatomy3DScene', () => {
     expect(resolveActiveZoomTier(BASE_PROPS.zoomChain, BASE_PROPS.zoomSteps, 4)).toBe('Tế bào gan');
 
     remotionState.frame = 0;
-    const html0 = renderToStaticMarkup(<Anatomy3DScene {...BASE_PROPS} durationInFrames={5} />);
+    const html0 = renderScene();
     expect(html0).toContain('data-active-tier="Cơ thể"');
     expect(html0).toContain('data-zoom-tier="Cơ thể" data-zoom-active="true"');
     expect(html0).toContain('data-zoom-tier="Gan" data-zoom-active="false"');
 
     remotionState.frame = 2;
-    const html2 = renderToStaticMarkup(<Anatomy3DScene {...BASE_PROPS} durationInFrames={5} />);
+    const html2 = renderScene();
     expect(html2).toContain('data-active-tier="Gan"');
     expect(html2).toContain('data-zoom-tier="Gan" data-zoom-active="true"');
     expect(html2).toContain('data-zoom-tier="Cơ thể" data-zoom-active="false"');
 
     remotionState.frame = 4;
-    const html4 = renderToStaticMarkup(<Anatomy3DScene {...BASE_PROPS} durationInFrames={5} />);
+    const html4 = renderScene();
     expect(html4).toContain('data-active-tier="Tế bào gan"');
     expect(html4).toContain('data-zoom-tier="Tế bào gan" data-zoom-active="true"');
   });
@@ -151,7 +179,7 @@ describe('Anatomy3DScene', () => {
     const visible = selectVisibleLabels(BASE_PROPS.labels, FIXTURE_ANCHORS.frames['2'], 1);
     expect(visible.map((v) => v.label.anchor)).toEqual(['kidney_l', 'portal_vein']);
 
-    const html = renderToStaticMarkup(<Anatomy3DScene {...BASE_PROPS} durationInFrames={5} />);
+    const html = renderScene();
     const renderedBoxes = extractLabelBoxesFromHtml(html);
     expect(renderedBoxes).toHaveLength(2);
     expect(renderedBoxes.map((b) => b.anchor)).toEqual(['kidney_l', 'portal_vein']);
@@ -163,7 +191,7 @@ describe('Anatomy3DScene', () => {
   it('hides any label whose anchor is missing on the current frame', () => {
     // On 0-based frame 2 (1-based key "3"), portal_vein is missing from anchors.
     remotionState.frame = 2;
-    const html = renderToStaticMarkup(<Anatomy3DScene {...BASE_PROPS} durationInFrames={5} />);
+    const html = renderScene();
     const renderedBoxes = extractLabelBoxesFromHtml(html);
     expect(renderedBoxes.map((b) => b.anchor)).toEqual(['liver', 'kidney_l']);
     expect(html).not.toContain('data-anatomy3d-label="portal_vein"');
@@ -173,15 +201,12 @@ describe('Anatomy3DScene', () => {
   it('keeps every label pill within the 5% frame safe zone even for extreme edge anchors', () => {
     // On 0-based frame 3 (1-based key "4"), liver is at [20, 15] and kidney_l is at [1905, 1065].
     remotionState.frame = 3;
-    const edgeProps: Anatomy3DProps = {
-      ...BASE_PROPS,
-      labels: [
-        {anchor: 'liver', text: 'Gan cực sát mép trên trái', fromFrame: 0, toFrame: 4},
-        {anchor: 'kidney_l', text: 'Thận cực sát mép dưới phải', fromFrame: 0, toFrame: 4},
-      ],
-    };
+    const edgeLabels = [
+      {anchor: 'liver', text: 'Gan cực sát mép trên trái', fromFrame: 0, toFrame: 4},
+      {anchor: 'kidney_l', text: 'Thận cực sát mép dưới phải', fromFrame: 0, toFrame: 4},
+    ];
 
-    const visible = selectVisibleLabels(edgeProps.labels, FIXTURE_ANCHORS.frames['4'], 3);
+    const visible = selectVisibleLabels(edgeLabels, FIXTURE_ANCHORS.frames['4'], 3);
     const boxes = computeSafeLabelBoxes(visible, 1920, 1080, 3);
     expect(boxes).toHaveLength(2);
 
@@ -197,7 +222,7 @@ describe('Anatomy3DScene', () => {
       expect(box.y0 + box.height).toBeLessThanOrEqual(maxY);
     }
 
-    const html = renderToStaticMarkup(<Anatomy3DScene {...edgeProps} durationInFrames={5} />);
+    const html = renderScene({labels: edgeLabels}, LAYOUTS.youtube_long);
     const renderedBoxes = extractLabelBoxesFromHtml(html);
     expect(renderedBoxes).toHaveLength(2);
     for (const box of renderedBoxes) {
@@ -208,19 +233,48 @@ describe('Anatomy3DScene', () => {
     }
   });
 
-  it('renders OffthreadVideo, optional legend, and closing credit without subtitles', () => {
+  it('renders OffthreadVideo, optional legend, closing credit, and enforces channel caption policy (9:16 on, 16:9 off)', () => {
     remotionState.frame = 0;
-    const htmlStart = renderToStaticMarkup(<Anatomy3DScene {...BASE_PROPS} durationInFrames={5} />);
-    expect(htmlStart).toContain('<video');
-    expect(htmlStart).toContain('anatomy3d/s03-clean.mp4');
-    expect(htmlStart).toContain('data-anatomy3d-legend="true"');
-    expect(htmlStart).toContain('Glycerol');
-    expect(htmlStart).toContain('Glucose mới');
-    expect(htmlStart).not.toContain('data-anatomy3d-credit="true"');
-    expect(htmlStart).not.toContain('aria-label="Phụ đề đang đọc"');
+    const html16x9 = renderScene({}, LAYOUTS.youtube_long);
+    expect(html16x9).toContain('<video');
+    expect(html16x9).toContain('anatomy3d/s03-clean.mp4');
+    expect(html16x9).toContain('data-anatomy3d-legend="true"');
+    expect(html16x9).toContain('Glycerol');
+    expect(html16x9).toContain('Glucose mới');
+    expect(html16x9).not.toContain('data-anatomy3d-credit="true"');
+    expect(html16x9).not.toContain('aria-label="Phụ đề đang đọc"');
+
+    // 9:16 vertical_clip must render narration captions via Captions(variant="shorts").
+    remotionState.width = 1080;
+    remotionState.height = 1920;
+    const html9x16 = renderScene({}, LAYOUTS.vertical_clip);
+    expect(html9x16).toContain('aria-label="Phụ đề đang đọc"');
+    expect(html9x16).toContain('Gan');
+
+    // 9:16 labels must stay strictly above the Shorts caption safe box.
+    const portraitAnchors: ProjectedAnchors = {
+      fps: 30,
+      width: 1080,
+      height: 1920,
+      frames: {'1': {liver: [540, 1850]}},
+    };
+    const captionCeiling = shortsCaptionSafeBox(LAYOUTS.vertical_clip, false).top - SAFE_GAP;
+    expect(captionSafeBottomCanvasY(LAYOUTS.vertical_clip, 1080, 1920)).toBe(captionCeiling);
+    const portraitHtml = renderScene(
+      {
+        anchors: portraitAnchors,
+        labels: [{anchor: 'liver', text: 'Gan vùng đáy', fromFrame: 0, toFrame: 4}],
+      },
+      LAYOUTS.vertical_clip,
+    );
+    const portraitBoxes = extractLabelBoxesFromHtml(portraitHtml);
+    expect(portraitBoxes).toHaveLength(1);
+    expect(portraitBoxes[0].y + portraitBoxes[0].h).toBeLessThanOrEqual(captionCeiling);
 
     remotionState.frame = 4;
-    const htmlEnd = renderToStaticMarkup(<Anatomy3DScene {...BASE_PROPS} durationInFrames={5} />);
+    remotionState.width = 1920;
+    remotionState.height = 1080;
+    const htmlEnd = renderScene({}, LAYOUTS.youtube_long);
     expect(htmlEnd).toContain('data-anatomy3d-credit="true"');
     expect(htmlEnd).toContain('BodyParts3D © DBCLS (CC BY 4.0)');
   });
@@ -240,7 +294,8 @@ describe('Anatomy3DScene', () => {
           id: 'S03',
           start_frame: 0,
           duration_frames: 5,
-          narration: 'Gan bắt đầu huy động nguồn nguyên liệu.',
+          narration: BASE_NARRATION,
+          words: BASE_WORDS,
           visual: 'anatomy_3d',
           anatomy3d: BASE_PROPS,
           visual_assets: [],
@@ -261,6 +316,7 @@ describe('Anatomy3DScene', () => {
     const html = renderToStaticMarkup(<HealthVideo {...parsed} />);
     expect(html).toContain('data-anatomy3d-scene="true"');
     expect(html).toContain('anatomy3d/s03-clean.mp4');
+    expect(html).not.toContain('aria-label="Phụ đề đang đọc"');
 
     // Schema rejects missing anatomy3d payload on anatomy_3d visual, and rejects payload on non-anatomy_3d visual.
     expect(

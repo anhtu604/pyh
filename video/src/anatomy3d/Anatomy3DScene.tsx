@@ -1,7 +1,9 @@
 import React from 'react';
 import {AbsoluteFill, OffthreadVideo, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {brand} from '../anatomy/palette';
+import {Captions, shouldRenderCaptions} from '../components/Captions';
 import {FONT_FAMILY} from '../fonts';
+import {SAFE_GAP, shortsCaptionSafeBox, useLayout, type FrameLayout} from '../layout';
 import {hexToRgba} from '../style/pyhStyle';
 import type {
   Anatomy3DLabel,
@@ -9,6 +11,7 @@ import type {
   Anatomy3DProps,
   Anatomy3DZoomStep,
   ProjectedAnchors,
+  Scene,
 } from '../types';
 
 export type {
@@ -20,6 +23,8 @@ export type {
 };
 
 export type Anatomy3DSceneProps = Anatomy3DProps & {
+  narration: string;
+  words?: Scene['words'];
   durationInFrames?: number;
 };
 
@@ -135,18 +140,38 @@ const boxesOverlap = (
   a.y0 + a.height + gap > b.y0;
 
 /**
- * Computes safe-zone pill placements (>= 5% margin from all edges) and leader-line geometry.
+ * Maps the 9:16 Shorts caption safe ceiling (`shortsCaptionSafeBox.top - SAFE_GAP`)
+ * into the anchor SVG's canvas coordinate space so labels never overlap captions.
+ */
+export const captionSafeBottomCanvasY = (
+  layout: FrameLayout,
+  canvasW: number,
+  canvasH: number,
+): number | undefined => {
+  if (!shouldRenderCaptions(layout)) return undefined;
+  const captionCeiling = shortsCaptionSafeBox(layout, false).top - SAFE_GAP;
+  const scale = Math.min(layout.frame.width / canvasW, layout.frame.height / canvasH);
+  const renderedH = canvasH * scale;
+  const offsetY = (layout.frame.height - renderedH) / 2;
+  return Math.floor((captionCeiling - offsetY) / scale);
+};
+
+/**
+ * Computes safe-zone pill placements (>= 5% margin from all edges, plus above 9:16 captions)
+ * and leader-line geometry.
  */
 export const computeSafeLabelBoxes = (
   items: readonly VisibleLabelItem[],
   width: number,
   height: number,
   frame: number,
+  maxBottomY?: number,
 ): ComputedLabelBox[] => {
   const marginX = Math.ceil(width * SAFE_MARGIN_RATIO);
   const marginY = Math.ceil(height * SAFE_MARGIN_RATIO);
   const minX = marginX;
   const minY = marginY;
+  const safeBottom = maxBottomY !== undefined ? Math.min(height - marginY, maxBottomY) : height - marginY;
 
   const placed: Array<{
     item: VisibleLabelItem;
@@ -162,7 +187,7 @@ export const computeSafeLabelBoxes = (
     const pillW = Math.min(estimatePillWidth(item.label.text), Math.max(PILL_MIN_WIDTH, width - marginX * 2));
     const pillH = PILL_HEIGHT;
     const maxX = Math.max(minX, width - marginX - pillW);
-    const maxY = Math.max(minY, height - marginY - pillH);
+    const maxY = Math.max(minY, safeBottom - pillH);
 
     const anchorX = clamp(item.anchorPoint[0], 0, width);
     const anchorY = clamp(item.anchorPoint[1], 0, height);
@@ -274,10 +299,14 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
   labels,
   legend,
   credit,
+  narration,
+  words,
   durationInFrames,
 }) => {
   const frame = useCurrentFrame();
   const videoConfig = useVideoConfig();
+  const layout = useLayout();
+  const hasCaptions = shouldRenderCaptions(layout);
 
   const canvasW = anchors.width || videoConfig.width || 1920;
   const canvasH = anchors.height || videoConfig.height || 1080;
@@ -286,10 +315,17 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
   const frameAnchors = anchors.frames[String(frame + 1)];
   const activeTier = resolveActiveZoomTier(zoomChain, zoomSteps, frame);
   const visibleLabels = selectVisibleLabels(labels, frameAnchors, frame, MAX_SIMULTANEOUS_LABELS);
-  const labelBoxes = computeSafeLabelBoxes(visibleLabels, canvasW, canvasH, frame);
+  const maxLabelBottomY = captionSafeBottomCanvasY(layout, canvasW, canvasH);
+  const labelBoxes = computeSafeLabelBoxes(visibleLabels, canvasW, canvasH, frame, maxLabelBottomY);
 
   const totalFrames = inferTotalFrames(durationInFrames, anchors, videoConfig.durationInFrames);
   const creditOpacity = credit?.trim() ? resolveCreditOpacity(frame, totalFrames) : 0;
+
+  const captionClearBottom = hasCaptions
+    ? layout.frame.height - (shortsCaptionSafeBox(layout, false).top - SAFE_GAP)
+    : undefined;
+  const legendBottom = captionClearBottom ?? 52;
+  const creditBottom = captionClearBottom ?? 48;
 
   const borderStroke = hexToRgba(brand.navy, 0.18);
   const cardShadow = `0 3px 10px ${hexToRgba(brand.navy, 0.12)}`;
@@ -414,7 +450,9 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
             position: 'absolute',
             top: 34,
             left: 44,
+            maxWidth: layout.frame.width - 88,
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             gap: 8,
             padding: '6px 14px',
@@ -471,7 +509,7 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
           style={{
             position: 'absolute',
             left: 44,
-            bottom: 52,
+            bottom: legendBottom,
             display: 'flex',
             flexDirection: 'column',
             gap: 10,
@@ -526,7 +564,7 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
           style={{
             position: 'absolute',
             left: '50%',
-            bottom: 48,
+            bottom: creditBottom,
             transform: 'translateX(-50%)',
             padding: '10px 24px',
             borderRadius: 999,
@@ -545,6 +583,14 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
           {credit}
         </div>
       ) : null}
+
+      {/* 9:16 Shorts/Reels captions (automatically suppressed in 16:9 via shouldRenderCaptions) */}
+      <Captions
+        variant="shorts"
+        text={narration}
+        durationInFrames={totalFrames}
+        words={words}
+      />
     </AbsoluteFill>
   );
 };
