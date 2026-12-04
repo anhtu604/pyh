@@ -216,6 +216,33 @@ def _quota_lock(path: Path):
                 fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
+def _quota_group(cli: str, model: str) -> str | None:
+    """Return the account-level quota bucket for CLIs with per-family limits."""
+    lower = model.lower()
+    if cli == "agy":
+        if lower.startswith("gemini-"):
+            return "gemini-*"
+        if lower.startswith(("claude-", "gpt-")):
+            return "claude-gpt-*"
+        return None
+    if cli == "omniroute" and lower.startswith("agy/"):
+        sub = lower.removeprefix("agy/")
+        if sub.startswith("gemini-"):
+            return "agy/gemini-*"
+        if sub.startswith(("claude-", "gpt-")):
+            return "agy/claude-gpt-*"
+    return None
+
+
+def _account_rest_slot(slot: ModelSlot) -> ModelSlot:
+    group = _quota_group(slot.cli, slot.model)
+    if group is not None:
+        return ModelSlot(cli=slot.cli, model=group)
+    if slot.cli == "agy":
+        return slot
+    return ModelSlot(cli=slot.cli, model="*")
+
+
 class QuotaBook:
     """Slots resting after a quota hit; ``model: '*'`` rests every model of a CLI."""
 
@@ -228,9 +255,13 @@ class QuotaBook:
         return list(read_yaml(self.path).get("entries") or [])
 
     def _until(self, slot: ModelSlot, now: datetime) -> datetime | None:
+        group = _quota_group(slot.cli, slot.model)
+        matches = {slot.model, "*"}
+        if group is not None:
+            matches.add(group)
         times = [
             _when(entry["resting_until"]) for entry in self._entries()
-            if entry["cli"] == slot.cli and entry["model"] in (slot.model, "*")
+            if entry["cli"] == slot.cli and entry["model"] in matches
         ]
         return max((moment for moment in times if moment > now), default=None)
 
@@ -823,8 +854,8 @@ def invoke_with_failover(
         output = result.log_path.read_text(encoding="utf-8", errors="replace")
         moment = now()
         until = parse_reset(output, moment) or moment + DEFAULT_REST
-        # Quota is per CLI account; only an account-wide message rests every model.
-        rested = ModelSlot(cli=slot.cli, model="*") if _ACCOUNT.search(output) else slot
+        # Quota is per CLI account (or per model-family bucket on agy).
+        rested = _account_rest_slot(slot) if _ACCOUNT.search(output) else slot
         quota.rest(rested, until, _quota_reason(output))
 
     if last_transient is not None:

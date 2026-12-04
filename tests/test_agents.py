@@ -407,8 +407,10 @@ def test_factory_uses_moderate_models_and_critics_away_from_the_author():
     company = default_run_deps(Path('.')).company
     for role in company.roles:
         assert company.chain(role)[0].cli in {'agy', 'codex', 'claude'}, role
-    for step in ('research', 'draft', 'chat_deep'):
+    for step in ('research', 'draft'):
         assert company.chain(company.role_for_step(step).id)[0].model_identity == ('codex', 'gpt-6.2-sol'), step
+    # 2026-12-04: senior coordinator prefers agy Carbon, then Terra; Sol 6.2 is the last fallback.
+    assert company.chain(company.role_for_step('chat_deep').id)[0].model_identity == ('agy', 'gemini-4-carbon-medium')
     for step in ('revise_medical', 'revise_production', 'revise_product'):
         assert company.chain(company.role_for_step(step).id)[0].model_identity == (
             'agy', 'gemini-4-neon-medium'
@@ -539,6 +541,98 @@ def test_account_quota_rests_all_slots_of_cli(tmp_path):
     assert book.resting(other, NOW)
     assert book.resting(ModelSlot(cli='codex', model='gpt-6-luna'), NOW)
     assert not book.resting(AGY_SLOT, NOW)
+    assert [e['model'] for e in book.snapshot(NOW) if e['cli'] == 'codex'] == ['*']
+
+
+def test_agy_claude_subscription_quota_only_rests_claude_gpt_group(tmp_path):
+    sonnet = ModelSlot(cli='agy', model='claude-sonnet-5-5-medium')
+    opus = ModelSlot(cli='agy', model='claude-opus-5-5-high')
+    gpt_agy = ModelSlot(cli='agy', model='gpt-5-codex')
+    gemini = ModelSlot(cli='agy', model='gemini-4-neon-medium')
+    calls = []
+
+    def runner(argv, **kwargs):
+        model = argv[argv.index('--model') + 1]
+        calls.append(model)
+        if model == sonnet.model:
+            return _completed(
+                1,
+                'RESOURCE_EXHAUSTED (code 429): Individual quota reached. '
+                'Please upgrade your subscription. Resets in 121h',
+            )
+        return _completed(0, 'ok')
+
+    result = _failover(tmp_path, [sonnet, opus, gemini], runner)
+    assert result.ok and result.model == gemini.model
+    assert calls == [sonnet.model, gemini.model]
+    book = QuotaBook(tmp_path / 'cache/agent-quota.yaml')
+    assert book.resting(sonnet, NOW)
+    assert book.resting(opus, NOW)
+    assert book.resting(gpt_agy, NOW)
+    assert not book.resting(gemini, NOW)
+    assert [e['model'] for e in book.snapshot(NOW) if e['cli'] == 'agy'] == ['claude-gpt-*']
+
+
+def test_agy_gemini_subscription_quota_does_not_rest_claude_group(tmp_path):
+    gemini_neon = ModelSlot(cli='agy', model='gemini-4-neon-medium')
+    gemini_pro = ModelSlot(cli='agy', model='gemini-4-pro')
+    sonnet = ModelSlot(cli='agy', model='claude-sonnet-5-5-medium')
+    calls = []
+
+    def runner(argv, **kwargs):
+        model = argv[argv.index('--model') + 1]
+        calls.append(model)
+        if model == gemini_neon.model:
+            return _completed(1, 'RESOURCE_EXHAUSTED: Please upgrade your subscription')
+        return _completed(0, 'ok')
+
+    result = _failover(tmp_path, [gemini_neon, gemini_pro, sonnet], runner)
+    assert result.ok and result.model == sonnet.model
+    assert calls == [gemini_neon.model, sonnet.model]
+    book = QuotaBook(tmp_path / 'cache/agent-quota.yaml')
+    assert book.resting(gemini_neon, NOW)
+    assert book.resting(gemini_pro, NOW)
+    assert not book.resting(sonnet, NOW)
+    assert [e['model'] for e in book.snapshot(NOW) if e['cli'] == 'agy'] == ['gemini-*']
+
+
+def test_legacy_wildcard_entry_still_rests_all_agy_models(tmp_path):
+    book = QuotaBook(tmp_path / 'quota.yaml')
+    book.rest(ModelSlot(cli='agy', model='*'), NOW + timedelta(hours=2), 'legacy')
+    assert book.resting(ModelSlot(cli='agy', model='gemini-4-neon-medium'), NOW)
+    assert book.resting(ModelSlot(cli='agy', model='claude-sonnet-5-5-medium'), NOW)
+
+
+def test_omniroute_agy_quota_rests_only_matching_agy_group(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        'healthvideo.omniroute.agent_environment',
+        lambda root: (
+            SimpleNamespace(base_url='http://127.0.0.1:20128/v1'),
+            {'PYH_OMNIROUTE_API_KEY': 'test-key'},
+        ),
+    )
+    agy_claude = ModelSlot(cli='omniroute', model='agy/claude-sonnet-5-5')
+    agy_gemini = ModelSlot(cli='omniroute', model='agy/gemini-4-neon')
+    cx_gpt = ModelSlot(cli='omniroute', model='cx/gpt-5.2-codex')
+    calls = []
+
+    def runner(argv, **kwargs):
+        model = argv[argv.index('-m') + 1]
+        calls.append(model)
+        if model == agy_claude.model:
+            return _completed(1, 'RESOURCE_EXHAUSTED: upgrade your subscription')
+        return _completed(0, 'ok')
+
+    result = _failover(tmp_path, [agy_claude, agy_gemini], runner)
+    assert result.ok and result.model == agy_gemini.model
+    assert calls == [agy_claude.model, agy_gemini.model]
+    book = QuotaBook(tmp_path / 'cache/agent-quota.yaml')
+    assert book.resting(agy_claude, NOW)
+    assert not book.resting(agy_gemini, NOW)
+    assert not book.resting(cx_gpt, NOW)
+    assert [e['model'] for e in book.snapshot(NOW) if e['cli'] == 'omniroute'] == ['agy/claude-gpt-*']
 
 
 def test_activity_lines_written(tmp_path):
