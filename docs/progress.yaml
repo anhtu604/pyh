@@ -764,7 +764,13 @@ phases:
     updated: '2026-12-04'
   - id: PROTO3D3
     title: 'Hoạt hình 3D nguồn thật + bộ công cụ cache/proto-3d/lib + đoạn thử S09'
-    status: doing
+    status: done
     owner: agy
     note: 'PROTO3D4 đã sửa 5 điểm: tế bào gan đa giác trong mô, mặt gan liền, hết hạt nhiễu, mặt cắt thận đặc, nhãn S09 thống nhất. Còn nhỏ: dải tế bào chưa tỏa rõ về TM trung tâm, nhãn Nguyên liệu sát mép dưới.'
+    updated: '2026-12-04'
+  - id: 3D.SPEC
+    title: 'Spec đưa hoạt hình giải phẫu 3D vào xưởng'
+    status: doing
+    owner: claude
+    note: 'Spec đã viết (docs/superpowers/specs/2026-12-04-anatomy-3d-integration-design.md); chờ bác sĩ trả lời 3 câu: tỷ lệ 3D, Z-Anatomy CC BY-SA, thời gian dựng.'
     updated: '2026-12-04'
