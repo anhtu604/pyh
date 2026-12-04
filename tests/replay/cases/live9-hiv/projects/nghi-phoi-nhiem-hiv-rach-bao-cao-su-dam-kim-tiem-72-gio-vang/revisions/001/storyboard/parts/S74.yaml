@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S74
+start_frame: 12632
+duration_frames: 120
+narration: Bạn dùng thuốc theo đơn của bác sĩ đủ điều kiện kê PEP. Tránh tự mua thuốc
+  trôi nổi.
+script_line_id: N74
+claim_id: E06
+chapter_id: CH04
+source_marker: '[5, 6, 7]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Dùng thuốc theo đơn; tránh mua thuốc trôi nổi
+visual_assets:
+- path: assets/illustrations/medicine-28day-pack.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S74_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N74
+    phrase: kiện kê
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S74_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S74_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S74_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 1af5ba3dfdc2fc4fb406c0e7b731af1564f9cc9a05fd3e2259cb8b8a8f775979
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

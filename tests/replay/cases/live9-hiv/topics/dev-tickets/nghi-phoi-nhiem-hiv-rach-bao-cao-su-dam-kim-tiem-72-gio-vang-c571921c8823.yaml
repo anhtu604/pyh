@@ -1,0 +1,31 @@
+incident_key: c571921c88235cef11426250b727db1d1d5d9052bbcc39a6c7503ed4f5d6ba3c
+slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+revision: '001'
+station: storyboard_design
+code: decision.agent_loop
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: 25ea1c3a77e98a0522a60275515c69a027f1c45818ad1e0e37b4741ccda34510
+klass: code_defect
+cause: 'Cùng lỗi sau 3 lượt ở storyboard_design: Storyboard không đạt chuẩn phong
+  cách A — thiếu mascot_pose (9 tư thế hợp lệ: welcome, explain, caution, point_up,
+  thinking, surprised, thumbs_up, blank_board, myth_bust) tại: Scene S30 (đầu chương
+  CH02)'
+code_version: 9a98aab
+status: open
+opened_at: '2026-12-03T16:26:15.545098+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+evidence:
+- 2026-12-03T16:18:03.619516+00:00 | incident c20de956fe046610de1b4f0af1d0dabd681eabca47b93f9d97d6af754da0b7c1
+- 2026-12-03T16:22:00.594192+00:00 | incident eb769490012b2affb4813fdd7e2dd5976aecf1929a0714a4abaaf1d42ffc9b73
+- 2026-12-03T16:26:14.643063+00:00 | incident aa8e20820a2cc44d6a33fd35629cd6fc2377a96bae03b61bb983e13b0ab39650
+- E:\Protect Your Health\topics\logs\nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang\20261203T161712937376-omniroute.log
+- E:\Protect Your Health\topics\logs\nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang\20261203T161827325277-omniroute.log
+- E:\Protect Your Health\topics\logs\nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang\20261203T162420794335-omniroute.log
+files: []

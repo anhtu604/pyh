@@ -1,0 +1,234 @@
+candidate_index_sha256: "a380d188c312ec7c419fff6031157718d418c16684bf8848933c2dd19491a6db"
+inspected_images:
+  - reviews/visual/contact-sheet-001.jpg
+  - reviews/visual/contact-sheet-002.jpg
+  - reviews/visual/asset-00/round-0/candidate-1.png
+  - reviews/visual/asset-00/round-0/candidate-2.png
+  - reviews/visual/asset-00/round-0/candidate-3.png
+  - reviews/visual/asset-01/round-0/candidate-1.png
+  - reviews/visual/asset-01/round-0/candidate-2.png
+  - reviews/visual/asset-01/round-0/candidate-3.png
+  - reviews/visual/asset-02/round-0/candidate-1.png
+  - reviews/visual/asset-02/round-0/candidate-2.png
+  - reviews/visual/asset-02/round-0/candidate-3.png
+scenes:
+  # asset-00: ly nước vàng sủi bọt + ống trụ trắng không nhãn + đế lót teal
+  - scene: S01
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Thấy ly nước vàng có bọt khí, ống trụ trắng trơn không nhãn đặt trên đế teal, không tay, không logo; khớp ý viên C sủi. Ứng viên 1 có bóng đổ xám dưới ly và đế, ứng viên 3 vẽ ống hở đỉnh, nên chọn 2."
+    layout_issues: ["Chủ thể nằm lệch phải-giữa, nửa trái khung trống; ly và ống nhỏ trong khung 16:9", "Contact sheet có nhiều khung đầu gần như trống, chỉ thấy mascot hoặc nền be"]
+    style_issues: ["style_palette: vàng sáng hơn #F4B942, đế teal có mặt trên xanh cyan nhạt", "style_stroke: nét viền dày không đều giữa ly và ống"]
+    new_prompt: null
+  - scene: S02
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Dùng chung asset ly nước sủi, giữ cùng ứng viên 2 như S01."
+    layout_issues: []
+    style_issues: ["style_palette: vàng sáng hơn #F4B942, đế teal có mặt trên xanh cyan nhạt"]
+    new_prompt: null
+  - scene: S08
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Dùng chung asset ly nước sủi, giữ cùng ứng viên 2."
+    layout_issues: []
+    style_issues: ["style_palette: vàng sáng hơn #F4B942"]
+    new_prompt: null
+  - scene: S10
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Dùng chung asset ly nước sủi, giữ cùng ứng viên 2."
+    layout_issues: []
+    style_issues: ["style_palette: vàng sáng hơn #F4B942"]
+    new_prompt: null
+  - scene: S14
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Dùng chung asset ly nước sủi, giữ cùng ứng viên 2."
+    layout_issues: []
+    style_issues: ["style_palette: vàng sáng hơn #F4B942"]
+    new_prompt: null
+  - scene: S27
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Dùng chung asset ly nước sủi, giữ cùng ứng viên 2."
+    layout_issues: []
+    style_issues: ["style_palette: vàng sáng hơn #F4B942"]
+    new_prompt: null
+  - scene: S31
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Dùng chung asset ly nước sủi, giữ cùng ứng viên 2."
+    layout_issues: []
+    style_issues: ["style_palette: vàng sáng hơn #F4B942"]
+    new_prompt: null
+  - scene: S32
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Dùng chung asset ly nước sủi, giữ cùng ứng viên 2."
+    layout_issues: []
+    style_issues: ["style_palette: vàng sáng hơn #F4B942"]
+    new_prompt: null
+  - scene: S36
+    decision: select
+    selected: reviews/visual/asset-00/round-0/candidate-2.png
+    reason: "Dùng chung asset ly nước sủi, giữ cùng ứng viên 2."
+    layout_issues: []
+    style_issues: ["style_palette: vàng sáng hơn #F4B942"]
+    new_prompt: null
+  # asset-01: bàn xét nghiệm, tờ giấy trắng + cốc mẫu + kính, không tay
+  - scene: S09
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Thấy tờ giấy trắng có dải teal, cốc mẫu nhỏ và kính navy, không tay, không chữ, không logo; hợp ý xét nghiệm nước tiểu. Ứng viên 2 có bóng đổ dưới giấy, ứng viên 3 vẽ kính méo thành hai mảnh (một mảnh vàng), nên chọn 1."
+    layout_issues: ["Chủ thể lệch phải khung, tờ giấy chiếm phần lớn bên trái"]
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu", "style_stroke: nét tờ giấy nghiêng nhẹ, độ dày không đều"]
+    new_prompt: null
+  - scene: S12
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S13
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S16
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S17
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S18
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S19
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S20
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S21
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S22
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S23
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S24
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S33
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  - scene: S38
+    decision: select
+    selected: reviews/visual/asset-01/round-0/candidate-1.png
+    reason: "Dùng chung asset bàn xét nghiệm, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_palette: cốc mẫu màu xanh tím nhạt ngoài bảng màu"]
+    new_prompt: null
+  # asset-02: đĩa rau quả + sổ trắng + bút teal, không tay
+  - scene: S25
+    decision: select
+    selected: reviews/visual/asset-02/round-0/candidate-1.png
+    reason: "Thấy đĩa rau lá xanh với lát cam vàng, sổ trắng trống và bút teal, không tay, không nhãn; khớp ý ưu tiên vitamin C từ rau quả tươi. Ứng viên 2 và 3 thêm cà chua đỏ, cà rốt cam, củ tím làm quá ba màu nổi và có màu đỏ, nên chọn 1."
+    layout_issues: ["Đĩa rau và sổ cách xa, giữa khung trống"]
+    style_issues: ["style_palette: lá xanh lục sáng ngoài bảng màu, đĩa xám", "style_stroke: có bóng đổ xám nhẹ dưới đĩa và sổ"]
+    new_prompt: null
+  - scene: S26
+    decision: select
+    selected: reviews/visual/asset-02/round-0/candidate-1.png
+    reason: "Dùng chung asset đĩa rau quả, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_stroke: có bóng đổ xám nhẹ dưới đĩa và sổ"]
+    new_prompt: null
+  - scene: S28
+    decision: select
+    selected: reviews/visual/asset-02/round-0/candidate-1.png
+    reason: "Dùng chung asset đĩa rau quả, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_stroke: có bóng đổ xám nhẹ dưới đĩa và sổ"]
+    new_prompt: null
+  - scene: S29
+    decision: select
+    selected: reviews/visual/asset-02/round-0/candidate-1.png
+    reason: "Dùng chung asset đĩa rau quả, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_stroke: có bóng đổ xám nhẹ dưới đĩa và sổ"]
+    new_prompt: null
+  - scene: S30
+    decision: select
+    selected: reviews/visual/asset-02/round-0/candidate-1.png
+    reason: "Dùng chung asset đĩa rau quả, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_stroke: có bóng đổ xám nhẹ dưới đĩa và sổ"]
+    new_prompt: null
+  - scene: S34
+    decision: select
+    selected: reviews/visual/asset-02/round-0/candidate-1.png
+    reason: "Dùng chung asset đĩa rau quả, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_stroke: có bóng đổ xám nhẹ dưới đĩa và sổ"]
+    new_prompt: null
+  - scene: S37
+    decision: select
+    selected: reviews/visual/asset-02/round-0/candidate-1.png
+    reason: "Dùng chung asset đĩa rau quả, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_stroke: có bóng đổ xám nhẹ dưới đĩa và sổ"]
+    new_prompt: null
+  - scene: S39
+    decision: select
+    selected: reviews/visual/asset-02/round-0/candidate-1.png
+    reason: "Dùng chung asset đĩa rau quả, giữ cùng ứng viên 1."
+    layout_issues: []
+    style_issues: ["style_stroke: có bóng đổ xám nhẹ dưới đĩa và sổ"]
+    new_prompt: null

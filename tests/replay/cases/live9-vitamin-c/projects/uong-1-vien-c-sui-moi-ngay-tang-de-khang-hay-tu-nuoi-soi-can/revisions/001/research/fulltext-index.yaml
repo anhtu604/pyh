@@ -1,0 +1,87 @@
+sources:
+- source_id: VC27002809
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1007/s00240-016-0868-7
+  inbox_filenames:
+  - 27002809.pdf
+  - 10.1007_s00240-016-0868-7.pdf
+- source_id: VC26463139
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1053/j.ajkd.2015.09.005
+  inbox_filenames:
+  - 26463139.pdf
+  - 10.1053_j.ajkd.2015.09.005.pdf
+- source_id: VC12631089
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1046/j.1523-1755.2003.00815.x
+  inbox_filenames:
+  - 12631089.pdf
+  - 10.1046_j.1523-1755.2003.00815.x.pdf
+- source_id: VC42535313
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1177/08927790261471733
+  inbox_filenames:
+  - 42535313.pdf
+  - 10.1177_08927790261471733.pdf
+- source_id: VC42060186
+  origin: open_access
+  license: cc by
+  sha256: 5eb399cfa1b4f24c6047223614ef333e84d1308aa418197b63cf6f15dae3f9eb
+  cache_path: E:\Protect Your Health\cache\fulltext\VC42060186.json
+  sections: 15
+  pages: 0
+- source_id: VC33379176
+  origin: open_access
+  license: cc by
+  sha256: 65002288f0c5d777cbaf25568b896d45e73f61f31d192ca0391c4782bd7e97b4
+  cache_path: E:\Protect Your Health\cache\fulltext\VC33379176.json
+  sections: 24
+  pages: 0
+- source_id: VC40080792
+  origin: open_access
+  license: cc by
+  sha256: 813a61f1358add1d11beed12614169e86876b15dbfd86be6fe16c202d2d9a15f
+  cache_path: E:\Protect Your Health\cache\fulltext\VC40080792.json
+  sections: 46
+  pages: 0
+- source_id: VC23440782
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: https://doi.org/10.1002/14651858.cd000980.pub4
+  inbox_filenames:
+  - 23440782.pdf
+  - 10.1002_14651858.cd000980.pub4.pdf
+- source_id: VC30855923
+  origin: missing
+  license: null
+  sha256: null
+  cache_path: null
+  sections: 0
+  pages: 0
+  doi_url: null
+  inbox_filenames:
+  - 30855923.pdf

@@ -1,0 +1,96 @@
+schema_version: '1.0'
+id: S03
+start_frame: 552
+duration_frames: 304
+narration: 'Mở màn bằng chuyện ít người kể: hôm nào bạn không uống viên C nào, cơ
+  thể vẫn tự phân hủy khoảng sáu mươi miligam vitamin C. Phản ứng này không cần enzyme
+  nào ra tay và tự sinh ra chính chất tạo sỏi đó. Lượng tạo ra chính xác bao nhiêu
+  vốn đã khó xác định.'
+script_line_id: N03
+claim_id: C02
+chapter_id: CH01
+source_marker: '[2]'
+evidence_highlight: null
+script_sha256: 3406bda4df323264a5c74b9d7e81f259db027e49ac436be023dc680f6e86ee60
+status: ok
+visual: process_animation
+visual_takeaway: Ngay khi không uống viên C, cơ thể vẫn tự phân hủy khoảng 60 mg vitamin
+  C mỗi ngày.
+on_screen_text: Cơ thể tự phân hủy khoảng 60 mg vitamin C mỗi ngày
+anatomy:
+  subject: vitamin_c_oxalate_pathway
+  state: normal
+  severity: 0.0
+  motion: Định vị quá trình tự phân hủy khoảng 60 mg vitamin C mỗi ngày không cần
+    enzyme tạo chất thải mà thận cần dọn.
+motion:
+  transition_in: wipe-transitions
+visual_assets: []
+shots:
+- id: S03_SH01
+  kind: mechanism
+  tier: physiology
+  component: ScaleChain
+  asset_paths:
+  - assets/r5/servier-kidney-section.png
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: vitamin_c_noi_sinh
+    compartment: co_the
+    change: ton_tai_san_moi_ngay
+    outcome: co_nguon_phan_huy_tu_nhien
+    start: &id003
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id001
+      kind: phrase
+      line_id: N03
+      phrase: tự phân
+  - actor: phan_ung_khong_enzyme
+    compartment: co_the
+    change: tu_phan_huy_60_mg
+    outcome: khong_can_enzyme_tham_gia
+    start: *id001
+    end: &id002
+      kind: phrase
+      line_id: N03
+      phrase: sinh ra
+  - actor: chat_tao_soi
+    compartment: than
+    change: tao_ra_luong_kho_do
+    outcome: hinh_thanh_oxalat_noi_sinh
+    start: *id002
+    end: &id004
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: 60 mg/ngày
+    start: *id003
+    end: *id001
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Không cần enzyme
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Chất tạo sỏi
+    start: *id002
+    end: *id004
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

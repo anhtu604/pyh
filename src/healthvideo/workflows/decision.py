@@ -85,7 +85,8 @@ def _brief(root: Path, slug: str) -> str:
 
 def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 state: WorkflowState | None = None, brief: str | None = None, model_now: datetime | None = None,
-                invalid_shorts: Callable[[], bool] | None = None) -> Action:
+                invalid_shorts: Callable[[], bool] | None = None,
+                visual_review_pending: Callable[[], bool] | None = None) -> Action:
     """Read a project snapshot without migrating data, consuming releases or invoking agents."""
     from healthvideo.workflows import (
         change_request,
@@ -135,6 +136,14 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             elif injected_state:
                 # A state provider can report a transition before it is projected.
                 gate = factory.GATES[state]
+        from healthvideo.workflows import external_revision, visual_review
+
+        is_external_rev = bool(layout and external_revision.is_external(layout.artifact_root))
+        if visual_review_pending is None:
+            visual_review_pending = lambda: bool(layout and not is_external_rev and runner.review_pending(project))
+        else:
+            raw_visual_pending = visual_review_pending
+            visual_review_pending = lambda: (not is_external_rev and bool(raw_visual_pending()))
         for ticket in incidents.open_tickets(root):
             if ticket.get("slug") != slug or ticket.get("revision") not in {"", None, revision}:
                 continue
@@ -143,6 +152,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 # Older tickets used the conference ID alone and did not require a completed doctor assignment.
                 continue
             if (repair_service._is_review_budget_ticket(ticket)
+                    or repair_service.is_visual_exhausted_no_exit_ticket(ticket)
                     or runner._ticket_released_by_config_change(
                         root, slug, ticket, project_dir=project, brief_context=brief,
                     )):
@@ -159,7 +169,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             if (saved_guide.get("step") == "revise_product"
                     and (question is None or repair_service.asset_handoff_question(saved_guide, question))
                     and repair_service.superseded_asset_guidance(root, slug, saved_guide)):
-                return _run_step(root, "produce", "Phiếu đã cung cấp hình thay thế.",
+                target_step = "visual_review" if visual_review_pending() else "produce"
+                return _run_step(root, target_step, "Phiếu đã cung cấp hình thay thế.",
                                  forced=True, superseded_asset_guidance=True)
 
         if question is not None:
@@ -231,8 +242,17 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 return _run_step(root, "script_review", "Review the imported script.", forced=True)
 
         prod = production_retry.production_incident(root, slug, project_dir=project)
+        if (prod and prod.revision == revision
+                and prod.code in {"needs_asset.visual_exhausted", "needs_new_visual.exhausted"}
+                and layout and (layout.artifact_root / visual_review.CANDIDATES).is_file()
+                and not visual_review.has_exhausted_assets(layout.artifact_root)):
+            prod = None
         if (step == "produce" and prod and prod.revision == revision
                 and incidents.production_ticket_retry_pending(root, slug, prod.key())):
+            if (prod.code in {"needs_asset.visual_exhausted", "needs_new_visual.exhausted"}
+                    and visual_review_pending()):
+                return _run_step(root, "visual_review", "A fixed ticket grants visual review.",
+                                 forced=True, incident=prod)
             return _run_step(root, "produce", "A fixed ticket grants one retry.", retry=True, forced=True, incident=prod)
 
         if layout and state == layout.manifest.state and resume is None:
@@ -305,12 +325,21 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         selected = agent[0] if agent else resume or guided or step
         if block and layout:
             failure = repair_service._blocked_incident(root, slug, layout, block["reason"])
-            if (guided is None and incidents.routing_code(failure).startswith("needs_asset.")
+            stale_visual_exhausted = (
+                incidents.routing_code(failure) in {"needs_asset.visual_exhausted", "needs_new_visual.exhausted"}
+                and (layout.artifact_root / visual_review.CANDIDATES).is_file()
+                and not visual_review.has_exhausted_assets(layout.artifact_root)
+            )
+            if (not stale_visual_exhausted and guided is None
+                    and incidents.routing_code(failure).startswith("needs_asset.")
                     and not production_retry.agent_records(root, slug)):
                 return _repair_action(root, slug, layout, failure, now)
             stage = incidents.review_stage(failure, exhausted=True)
             if stage and review_status(layout.artifact_root, stage)["exhausted"]:
                 return _repair_action(root, slug, layout, failure, now)
+        if (selected == "produce" and not (agent or resume or guided)
+                and visual_review_pending() and not invalid_shorts()):
+            selected = "visual_review"
         if selected == "repair":
             if block and layout:
                 return _repair_action(root, slug, layout, failure, now)
@@ -461,7 +490,9 @@ def _repair_action(root, slug, layout, failure, now) -> Action:
             if deadline and deadline > now:
                 return Action("wait_model", "factory", reason, step=failure.station, until=deadline, retry=True)
         if (record.get("phase") == "awaiting_dev" and not record.get("dev_ticket")
-                or (record.get("phase") == "needs_attention" and not incidents.review_stage(failure))):
+                or (record.get("phase") == "needs_attention"
+                    and not incidents.review_stage(failure)
+                    and not incidents.routing_code(failure).startswith("needs_asset."))):
             fixed = record.get("dev_ticket")
             if not fixed or incidents.read_ticket(root, Path(fixed).stem)["status"] != "fixed":
                 return _no_exit(failure.revision, failure.station, reason, key=failure.key())

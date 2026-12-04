@@ -1,0 +1,45 @@
+schema_version: '2.0'
+entries:
+- path: assets/illustrations/effervescent-c-glass.png
+  source: generated:flux2-klein-4b
+  creator: PYH / FLUX.2 klein 4B
+  license: Apache-2.0
+  rights_basis: Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B
+    weights
+  source_license: null
+  revision: '001'
+  sha256: d3b7c29ad6d07c1549e44735d7e92a8f6f2ef36bf3c4dde9cc8f69f94caebd87
+- path: assets/illustrations/lab-urine-sample-desk.png
+  source: generated:flux2-klein-4b
+  creator: PYH / FLUX.2 klein 4B
+  license: Apache-2.0
+  rights_basis: Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B
+    weights
+  source_license: null
+  revision: '001'
+  sha256: d6d200a35c3f31915eb82e8a92e0e58cf8f6681c2988fe9fa51b376eb29e4167
+- path: assets/illustrations/fresh-produce-table.png
+  source: generated:flux2-klein-4b
+  creator: PYH / FLUX.2 klein 4B
+  license: Apache-2.0
+  rights_basis: Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B
+    weights
+  source_license: null
+  revision: '001'
+  sha256: 77837500833a4d79a9db64b0540ddb8b33efba0de71efc40d4c392d2138bda67
+- path: audio/music.wav
+  source: generated:ace-step-1.5
+  creator: ACE-Step 1.5
+  license: MIT
+  rights_basis: Generated instrumental using MIT-licensed ACE-Step 1.5 weights
+  source_license: null
+  revision: '001'
+  sha256: 0ee2a2b657bb4b6abdf94abe3d4ddcc9af2809d64df42aae8e815d2d64a1557c
+- path: audio/sfx/whoosh-soft.wav
+  source: https://kenney.nl/assets/interface-sounds
+  creator: Kenney
+  license: CC0-1.0
+  rights_basis: Kenney CC0; softened/normalized derivative
+  source_license: null
+  revision: '001'
+  sha256: dc3a57bafc641478a3c625ad2316a1b47d6f3b67dfe9672d7b0535408c477740

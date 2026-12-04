@@ -1,0 +1,13 @@
+at: '2026-11-28T09:35:47.895284+07:00'
+by: doctor-chat
+kind: edit_script
+brief: 'Thiếu script/outline.yaml (youtube_long bắt buộc; dự án tạo trước luật này).
+  Biên kịch CHỈ viết outline: chia chương theo đúng thứ tự dòng hiện có, mỗi chương
+  có id CHxx, title, goal (dải dòng N.., khán giả, tầng, lời hứa), claim_ids có trong
+  ledger, target_seconds; nộp bằng healthvideo step draft-script <project> --script
+  script/script.yaml --outline <file>. GIỮ NGUYÊN script.yaml, không sửa lời.'
+context:
+  source: dev-lead
+  revision: '001'
+applied: true
+outcome: abandoned

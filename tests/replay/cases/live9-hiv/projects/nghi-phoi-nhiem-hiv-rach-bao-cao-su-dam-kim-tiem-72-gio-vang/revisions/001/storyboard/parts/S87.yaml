@@ -1,0 +1,68 @@
+schema_version: '1.0'
+id: S87
+start_frame: 14536
+duration_frames: 68
+narration: Dùng thuốc theo đơn. Đừng tự mua thuốc trôi nổi.
+script_line_id: N87
+claim_id: E06
+chapter_id: CH04
+source_marker: '[5, 6, 7]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Dùng thuốc theo đơn. Đừng tự mua thuốc trôi nổi.
+visual_assets:
+- path: assets/illustrations/medicine-28day-pack.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/myth_bust.png
+  role: mascot
+  pose: myth_bust
+shots:
+- id: S87_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q4
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S87_1
+    change: hien_the_chot_ngan
+    outcome: lam_ro_thong_diep_chinh
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: Dùng thuốc theo đơn, tránh mua trôi nổi.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids:
+    - E06
+    exception_reason: null
+  long_shot_reason: null
+script_sha256: 2278d953a6740c531d875549f8e2dc5113cb2fd3c7ba48e36f6d0ef36b059675
+status: ok
+mascot_pose: myth_bust
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

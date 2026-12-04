@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S27
+start_frame: 6439
+duration_frames: 153
+narration: Đặt hai vế cạnh nhau là thấy kèo không hời chút nào. Uống đều quanh năm
+  để mong tấm khiên thần kỳ, trong khi phần thưởng thực tế lại khá khiêm tốn. Vậy
+  cách dùng khôn ngoan hơn là gì?
+script_line_id: N27
+claim_id: C13
+chapter_id: CH04
+source_marker: '[8]'
+evidence_highlight: null
+script_sha256: 1ad7f068f97f5938be879ca0a43fc036cc28b80fa4f02161de72fa011b3a7cf2
+status: ok
+visual: whiteboard
+on_screen_text: Chưa có bằng chứng cho viên C tạo đề kháng thép
+visual_assets:
+- path: assets/illustrations/effervescent-c-glass.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S27_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N27
+    phrase: thần kỳ,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S27_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null

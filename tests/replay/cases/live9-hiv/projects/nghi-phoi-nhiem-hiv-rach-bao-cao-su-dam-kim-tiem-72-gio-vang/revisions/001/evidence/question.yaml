@@ -1,0 +1,21 @@
+schema_version: '2.0'
+patient_population: general
+intervention: (HIV AND postexposure prophylaxis AND (guideline OR WHO) AND (72 hours
+  OR 28 days)); (HIV AND postexposure prophylaxis AND (macaque OR systematic review
+  OR randomized) AND (timing OR duration OR adherence)); (HIV AND (community discarded
+  needles OR community needlestick OR condom breakage) AND postexposure prophylaxis);
+  (StatPearls AND (Histology Skin OR Physiology T Cell OR HIV and AIDS)); (HIV AND
+  early infection AND (mucosal transmission OR CD4) AND (viral dissemination OR eclipse
+  phase))
+comparison: ''
+outcome: health
+search_keywords:
+- (HIV AND postexposure prophylaxis AND (guideline OR WHO) AND (72 hours OR 28 days))
+- (HIV AND postexposure prophylaxis AND (macaque OR systematic review OR randomized)
+  AND (timing OR duration OR adherence))
+- (HIV AND (community discarded needles OR community needlestick OR condom breakage)
+  AND postexposure prophylaxis)
+- (StatPearls AND (Histology Skin OR Physiology T Cell OR HIV and AIDS))
+- (HIV AND early infection AND (mucosal transmission OR CD4) AND (viral dissemination
+  OR eclipse phase))
+language: vi

@@ -1019,16 +1019,19 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, asset
         elif ticket["status"] != "fixed" or not (fixed_by.startswith("assets:") if assets else fixed_by.lower() == commit):
             raise ValueError("Phiếu kỹ thuật đã đóng.")
         _record_ticket_release(root, ticket)
-        if assets:
-            from healthvideo.workflows import repair_service
+    if assets:
+        from healthvideo.workflows import repair_service
 
-            _ensure_visual_review_turn(
-                _ticket_asset_root(root, ticket),
-                source=f"ticket {ticket_id}",
-                issue_key=ticket["incident_key"],
-                prefix=f"ticket-assets:{ticket_id}:{ticket['fixed_at']}",
-            )
-            repair_service.retire_existing_asset_guidance(root, ticket)
+        revision = _ticket_asset_root(root, ticket)
+        _ensure_visual_review_turn(
+            revision,
+            source=f"ticket {ticket_id}",
+            issue_key=ticket["incident_key"],
+            prefix=f"ticket-assets:{ticket_id}:{ticket['fixed_at']}",
+        )
+        repair_service.clear_visual_exhausted_state(
+            root, str(ticket["slug"]), str(ticket["revision"]), ticket=ticket,
+        )
 
 
 def _ensure_visual_review_turn(revision: Path, *, source: str, issue_key: str, prefix: str) -> None:
@@ -1073,9 +1076,7 @@ def _scan_png_cache_by_sha(cache_dir: Path, wanted: set[str]) -> dict[str, Path]
 def requeue_ticket_assets(root: Path, ticket_id: str) -> list[str]:
     """Requeue replacement PNGs for an already-closed asset ticket using recorded SHA evidence."""
     from healthvideo.workflows import (
-        doctor_questions,
         gate_review,
-        holds,
         production_retry,
         repair_service,
         visual_review,
@@ -1174,21 +1175,8 @@ def requeue_ticket_assets(root: Path, ticket_id: str) -> list[str]:
                     "at": requeue_at, "why": "ticket_fixed", "source": source, "commit": fixed_by,
                 })
 
-        repair_service.retire_existing_asset_guidance(root, ticket)
-        production_retry.clear_agent_retry(root, slug, "visual_review")
-        question = doctor_questions.open_question(root, slug)
-        if (question and str(question.get("revision") or ticket["revision"]) == ticket["revision"]
-                and question.get("station") in {"produce", "visual_review"}):
-            doctor_questions.supersede(
-                root, slug, expected_id=question["id"],
-                reason=f"Đã nạp lại hình thay thế từ phiếu {ticket_id}.",
-            )
-        block = holds.block(root, slug)
-        if block:
-            stored = block.get("incident")
-            if isinstance(stored, dict):
-                failure = incident_from_data(stored)
-                if failure.revision == ticket["revision"] and failure.station in {"produce", "visual_review"}:
-                    holds.clear_block(root, slug)
-                    (_logs(root, slug) / "blocked.txt").unlink(missing_ok=True)
-        return paths
+    repair_service.clear_visual_exhausted_state(
+        root, slug, str(ticket["revision"]), ticket=ticket,
+        supersede_reason=f"Đã nạp lại hình thay thế từ phiếu {ticket_id}.",
+    )
+    return paths

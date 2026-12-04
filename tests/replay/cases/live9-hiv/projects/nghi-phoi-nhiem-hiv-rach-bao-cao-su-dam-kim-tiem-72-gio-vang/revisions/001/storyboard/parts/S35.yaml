@@ -1,0 +1,73 @@
+schema_version: '1.0'
+id: S35
+start_frame: 5722
+duration_frames: 242
+narration: Thuốc kháng vi rút tác động vào các bước trong chu kỳ nhân lên. Biết thuốc tác động ở đâu giúp
+  hiểu mục đích dự phòng, còn mốc dùng thuốc phải dựa vào bằng chứng kết cục.
+script_line_id: N35
+claim_id: M04
+chapter_id: CH02
+source_marker: '[9, 2]'
+explainer_layer_id: L4
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Thuốc ARV tác động vào các bước chu kỳ nhân lên
+visual_takeaway: Thuốc kháng vi rút tác động vào các bước nhân lên của HIV; còn mốc thời gian dùng PEP
+  dựa vào bằng chứng kết cục.
+anatomy:
+  subject: immune_cell_alarm
+  state: normal
+  severity: 0.25
+  motion: Nhấn điểm tác động của thuốc kháng vi rút trên chu kỳ nhân lên, tách riêng mốc thời gian dùng
+    thuốc.
+visual_assets: []
+shots:
+- id: S35_SH01
+  kind: story
+  tier: Chu kỳ HIV → Đích tác động ARV
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N35
+    phrase: Biết thuốc tác động
+  actions:
+  - actor: thuoc_khang_vi_rut
+    compartment: buoc_chu_ky_hiv
+    change: tac_dong_chan_nhan_len
+    outcome: hieu_muc_dich_du_phong_cua_arv
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S35_SH02
+  kind: story
+  tier: Chu kỳ HIV → Đích tác động ARV
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: moc_dung_thuoc
+    compartment: khung_bang_chung
+    change: tach_moc_gio_khoi_chu_ky
+    outcome: dua_moc_thoi_gian_ve_bang_chung_ket_cuc
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: ba7859c3bec0fb8460ec6c1c896f1bc769b02c77ff37c8c9f92062915b7b8ef8
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

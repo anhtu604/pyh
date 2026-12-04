@@ -1,0 +1,58 @@
+action: hold
+cause: 'Mã dừng legacy:reviewbudgetexhausted: review budget exhausted: visual. Trạm
+  rev 001 · visual_review đã dùng hết 3/3 lượt trong ngân sách hiện hành. Log dừng
+  ghi issues=[]: chưa có lỗi theo cảnh được xác nhận cho bản dựng này, nhưng danh
+  sách rỗng không chứng minh đã đạt kiểm hình.'
+evidence:
+- visual | rev 001 · visual_review | Đã dùng 3/3 lượt (reviews/review-budget.yaml).
+- 'blocked.txt và incidents.yaml:1955 trong thư mục log của đề tài: Visual ReviewBudgetExhausted
+  ở revision 001; issues=[].'
+- 'SHA-256 của renders/render-manifest.json ở rev 001: cda842e79353502a7d9a28df4292b37b10835b81e12191b8062eb5ae1f30b37c,
+  khớp phiếu dừng.'
+- reviews/visual/review-04.yaml ghi nhận xét bố cục S01_SH01 và chuyển hình S01_SH02
+  trên contact sheet ứng viên; hash chỉ mục trong phiếu này không khớp SHA-256 của
+  candidates.yaml hiện có, nên chỉ dùng để khoanh vùng đối chiếu, không coi là lỗi
+  hiện hành.
+files:
+- reviews/review-budget.yaml
+- reviews/visual/candidates.yaml
+- reviews/visual/review-04.yaml
+- storyboard/storyboard.yaml
+- renders/render-manifest.json
+- renders/video.mp4
+tests:
+- Đối chiếu SHA-256 của manifest trước lượt kiểm; kết quả visual_review phải gắn với
+  đúng đầu vào được kiểm và ghi rõ cảnh, shot, mốc thời gian nếu chưa đạt.
+- Nếu sửa S01, đối chiếu khung trước/sau tại S01_SH01 và S01_SH02, giữ nguyên lời
+  đọc và nội dung y khoa, rồi kiểm hình độc lập trên bản dựng mới qua quy trình hiện
+  hành.
+delegate_role: null
+brief: Thực hiện phương án bác sĩ chọn cho rev 001 · visual_review. Đối chiếu video
+  và manifest của bản dừng, xác định có lỗi hình cụ thể hay chỉ thiếu kết quả chấm
+  hợp lệ cho đúng bản. Nếu phát hiện lỗi, ghi cảnh, shot, mốc thời gian và tiêu chí
+  nghiệm thu. Giữ nguyên PIN, cổng duyệt, kết quả critic đã lưu và dữ liệu y khoa;
+  không đặt lại ngân sách, không tự nộp cổng hay đăng nội dung.
+requires_doctor: null
+doctor_options:
+- label: Cấp thêm đúng một lượt kiểm hình bản hiện tại
+  detail: 'Đề xuất: log chỉ xác nhận hết 3/3 lượt và không nêu lỗi mở. Thêm một lượt
+    kiểm độc lập để có kết quả cho đúng bản dựng trước khi quyết định sửa cảnh.'
+  action: retry_cycle
+  delegate_role: null
+  direction: Chỉ cấp một lượt bổ sung cho visual_review của rev 001 qua cơ chế hiện
+    hành, không đặt lại 3 lượt đã dùng. Giữ nguyên bản dựng có manifest đã đối chiếu;
+    kiểm video và contact sheet tương ứng, ghi kết quả đạt hoặc chưa đạt cùng mã cảnh,
+    shot và mốc thời gian nếu có lỗi. Nếu vẫn thiếu kết quả hợp lệ hoặc còn lỗi, dừng
+    và trình lại, không nộp cổng.
+- label: Giao Thợ sửa hình mở đầu theo chỉ đạo
+  detail: Khoanh phạm vi ở S01. Phiếu hình cũ nêu bố cục cụm ly và nhịp chuyển sang
+    sơ đồ; chỉ chỉnh nếu đối chiếu bản dừng xác nhận vấn đề.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: 'Giao Thợ sửa hình mở đầu theo chỉ đạo: đối chiếu S01_SH01 và S01_SH02
+    trong video với phiếu review-04. Nếu cụm ly–ống–đế lệch làm khó nhận diện, cân
+    lại bố cục ở S01_SH01; nếu chuyển sang sơ đồ quá sớm, chỉnh thời điểm chuyển hình
+    ở S01_SH02 để khớp lời đang đọc, không đổi lời hoặc nội dung sơ đồ. Chỉ sửa hai
+    shot trong storyboard/storyboard.yaml qua luồng thay đổi hiện hành. Nộp khung
+    trước/sau và mốc thời gian để kiểm độc lập; nếu không xác nhận được lỗi, không
+    sửa. Không chấm lại khi chưa có lượt hợp lệ.'

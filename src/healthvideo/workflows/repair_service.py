@@ -25,7 +25,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from healthvideo.agents import AllAgentsExhausted, invoke_with_failover
 from healthvideo.company import load_company, role_skill_block
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.env import background_popen_kwargs, background_python, child_env
+from healthvideo.env import (
+    background_popen_kwargs,
+    background_python,
+    child_env,
+    hide_child_consoles,
+)
 from healthvideo.process import is_same_process, process_token
 from healthvideo.storage.files import (
     AgentEncodingError,
@@ -2842,6 +2847,7 @@ def _ticket_code_changed(root: Path, ticket: dict, commit: str) -> bool:
         result = subprocess.run(
             ["git", "diff", "--quiet", old, commit, "--", *files],
             cwd=root, capture_output=True, check=False, timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -3313,6 +3319,110 @@ def retire_existing_asset_guidance_for_project(root: Path, slug: str, *, ticket:
                 holds.set_section(ledger, 'block', None)
 
 
+def is_visual_exhausted_no_exit_ticket(ticket: Mapping) -> bool:
+    if ticket.get('code') != 'decision.no_exit':
+        return False
+    cause = str(ticket.get('cause') or '').strip()
+    return cause.startswith(('needs_asset.visual_exhausted', 'needs_new_visual.exhausted'))
+
+
+def _has_closed_asset_ticket_for_missing(
+    root: Path, slug: str, revision: str, missing: list[str] | tuple[str, ...],
+) -> bool:
+    directory = root / 'topics/dev-tickets'
+    if not directory.is_dir():
+        return False
+    missing_set = set(missing)
+    for path in sorted(directory.glob(f'{slug}-*.yaml')):
+        if path.is_symlink():
+            continue
+        ticket = incidents.read_ticket(root, path.stem)
+        if (
+            ticket.get('status') == 'fixed'
+            and str(ticket.get('revision') or '') == revision
+            and str(ticket.get('fixed_by') or '').startswith('assets:')
+            and (not missing_set or missing_set.intersection(incidents.ticket_asset_paths(ticket)))
+        ):
+            return True
+    return False
+
+
+def clear_visual_exhausted_state(
+    root: Path,
+    slug: str,
+    revision: str,
+    *,
+    ticket: dict | None = None,
+    supersede_reason: str = 'Phiếu dựng hình đã cung cấp hình thay thế.',
+) -> None:
+    """Clean stale hold/repair/guidance state when visual replacement images are queued."""
+    from healthvideo.workflows import production_retry
+
+    retire_existing_asset_guidance_for_project(root, slug, ticket=ticket)
+    ledger = holds.path_for(root, slug)
+    logs = ledger.parent
+    guidance_path = ledger.with_name('leader-guidance.yaml')
+    guide = project_decision.read_or_empty(guidance_path)
+    if guide.get('revision') == revision and guide.get('source') == 'repair-needs-asset':
+        guidance_path.unlink(missing_ok=True)
+        step = guide.get('step')
+        if isinstance(step, str) and step:
+            production_retry.clear_agent_retry(root, slug, step)
+            if (holds.read(ledger, 'model_resume') or {}).get('step') == step:
+                production_retry.clear_model_resume(root, slug)
+
+    production_retry.clear_agent_retry(root, slug, 'visual_review')
+
+    question = doctor_questions.open_question(root, slug)
+    if question and str(question.get('revision') or revision) == revision:
+        fp = str(question.get('fingerprint') or '')
+        if (question.get('station') in {'produce', 'visual_review'}
+                or fp.startswith(('escalation:needs_asset:', 'asset-handoff:'))):
+            doctor_questions.supersede(
+                root, slug, expected_id=question['id'], reason=supersede_reason,
+            )
+
+    block = holds.block(root, slug)
+    if block:
+        stored = block.get('incident')
+        if isinstance(stored, dict):
+            failure = incidents.incident_from_data(stored)
+            if failure.revision == revision and (
+                failure.station in {'produce', 'visual_review'}
+                or incidents.routing_code(failure).startswith('needs_asset.')
+                or 'needs_asset' in failure.message
+            ):
+                holds.clear_block(root, slug)
+                (logs / 'blocked.txt').unlink(missing_ok=True)
+
+    record_path = logs / REPORT
+    if ledger.is_file() or record_path.is_file():
+        record = holds.read_repair(record_path)
+        if record.get('revision') == revision and (
+            record.get('phase') in {'needs_attention', 'awaiting_dev', 'retry_requested'}
+            or record.get('needs_asset_scenes')
+            or record.get('needs_asset_missing')
+        ):
+            cleaned: dict[str, object] = {
+                'revision': revision,
+                'attempts': int(record.get('attempts') or 0),
+            }
+            auto_counts = playbook.normalize_auto_counts(record.get('playbook_auto_counts'))
+            if auto_counts:
+                cleaned['playbook_auto_counts'] = auto_counts
+            if record.get('needs_asset_counts'):
+                cleaned['needs_asset_counts'] = dict(record['needs_asset_counts'])
+            holds.write_repair(record_path, cleaned)
+
+    for open_t in list(incidents.open_tickets(root)):
+        if (open_t.get('slug') == slug
+                and open_t.get('revision') in {None, '', revision}
+                and is_visual_exhausted_no_exit_ticket(open_t)):
+            incidents.mark_ticket_obsolete(
+                root, str(open_t['id']), reason=supersede_reason,
+            )
+
+
 def _needs_asset_escalation(failure: incidents.Incident, key: str, count: int) -> incidents.Incident:
     evidence = {'kind': 'needs_asset', 'revision': failure.revision, 'key': key, 'count': count}
     return replace(failure, input_hash=canonical_json_hash(evidence), klass='doctor_decision')
@@ -3380,6 +3490,9 @@ def _handle_needs_asset(
     scenes = detected['scenes']
     missing = detected['missing']
     prior_count = int(counts.get(key) or 0)
+    if (prior_count == 0 and incidents.routing_code(failure) == 'needs_asset.visual_exhausted'
+            and _has_closed_asset_ticket_for_missing(root, slug, revision, missing)):
+        prior_count = 1
     guidance_path = logs / 'leader-guidance.yaml'
     if prior_count == 0 and guidance_path.is_file():
         try:
@@ -3468,15 +3581,32 @@ def _handle_needs_asset(
     if (existing is not None and existing.get('kind') == 'escalation'
             and str(existing.get('fingerprint') or '').startswith(f'escalation:needs_asset:{key}')):
         return 'needs_attention'
-    doctor_failure = _needs_asset_escalation(failure, key, prior_count)
-    decision = incidents.decide(root, slug, doctor_failure)
+    escalation_count = max(1, prior_count)
+    doctor_failure = _needs_asset_escalation(failure, key, escalation_count)
+    history_keys = {
+        str(item.get('incident_key') or '')
+        for item in doctor_questions.history(root, slug)
+        if item.get('status') in {'answered', 'superseded'}
+    }
+    while (
+        doctor_failure.key() in history_keys
+        or incidents.preview_decision(root, slug, doctor_failure).action != 'ask_doctor'
+    ):
+        escalation_count += 1
+        doctor_failure = _needs_asset_escalation(failure, key, escalation_count)
+        if escalation_count - max(1, prior_count) > 32:
+            break
+    if counts.get(key) != escalation_count:
+        counts[key] = escalation_count
+        record['needs_asset_counts'] = counts
+    decision = incidents.preview_decision(root, slug, doctor_failure)
     if decision.action == 'ask_doctor':
         if existing is not None:
             doctor_questions.supersede(root, slug, reason='Cập nhật câu hỏi bác sĩ về thiếu asset/component.')
         options = [
             {
                 'id': 'fixer_replace_existing_asset',
-                'label': 'Thợ sửa thay hình có sẵn theo chỉ đạo của bác sĩ',
+                'label': 'Thợ sửa thay hình có sẵn theo chỉ đạo của bác sĩ (đề xuất)',
                 'detail': (
                     'Giao Thợ sửa (phạm vi storyboard_director) dựng lại các cảnh needs_asset '
                     'bằng asset/component đã có trong library/medanim/ và video/src/anatomy/library.json.'
@@ -3968,6 +4098,8 @@ def repair_once(
         return "idle"
     if respect_cooldown and current.kind == "wait_model":
         return "cooldown"
+    if _active(root, slug):
+        return "busy"
     if current.superseded_asset_guidance:
         project_decision.prepare_exit(root, slug, current)
         return "idle"
@@ -4055,10 +4187,26 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         holds.clear_block(root, slug)
         block = None
     if not block:
+        from healthvideo.workflows import visual_review
+
+        if ((layout.artifact_root / visual_review.CANDIDATES).is_file()
+                and not visual_review.has_exhausted_assets(layout.artifact_root)
+                and visual_review.has_pending_replacements(layout.artifact_root)):
+            clear_visual_exhausted_state(
+                root, slug, layout.manifest.active_revision,
+                supersede_reason='Hình thay thế đang chờ chấm; dọn trạng thái cạn hình cũ.',
+            )
+            record = holds.read_repair(record_path)
         for ticket in incidents.open_tickets(root):
             if (ticket.get('slug') == slug
                     and ticket.get('revision') in {None, '', layout.manifest.active_revision}
                     and not _is_review_budget_ticket(ticket)):
+                if is_visual_exhausted_no_exit_ticket(ticket):
+                    incidents.mark_ticket_obsolete(
+                        root, str(ticket['id']),
+                        reason='Cạn ứng viên hình chuyển sang chấm hình hoặc hỏi bác sĩ; không mở phiếu no_exit.',
+                    )
+                    continue
                 fixed = _auto_release_ticket(root, slug, ticket)
                 if fixed['status'] == 'fixed':
                     incidents._record_ticket_release(root, fixed)
@@ -4657,6 +4805,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
 
 
 def ensure_background(root: Path) -> int:
+    hide_child_consoles()
     service_root = root / 'cache/repair-worker'
     pid = factory.running_pid(service_root)
     if pid:
@@ -4712,6 +4861,7 @@ def _sync_parent(
 
 
 def main() -> None:
+    hide_child_consoles()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--parent-pid', type=int)

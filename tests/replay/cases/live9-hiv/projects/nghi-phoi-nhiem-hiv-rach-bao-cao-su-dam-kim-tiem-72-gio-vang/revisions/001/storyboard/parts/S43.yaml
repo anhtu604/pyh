@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S43
+start_frame: 7178
+duration_frames: 174
+narration: Nếu đã có chỉ định PEP mà kết quả xét nghiệm ở phòng thí nghiệm chưa về,
+  liều đầu không nên bị trì hoãn vì chờ kết quả đó.
+script_line_id: N43
+claim_id: E07
+chapter_id: CH02
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 'Có chỉ định PEP: không trì hoãn liều đầu chờ lab'
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S43_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N43
+    phrase: nghiệm chưa
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S43_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S43_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S43_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 109f351d25f1ede32478a1602106e0917bd61deaed769645496513ed80a43efb
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

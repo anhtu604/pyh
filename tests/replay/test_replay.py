@@ -68,6 +68,9 @@ LIVE4_ASSET_CASE = 'vitamin-c-existing-asset-live4'
 LIVE5_CONFERENCE_CASE = 'gaolut-conference-blank'
 LIVE7_CASES = ('live7-fishbone', 'live7-vitamin-c', 'live7-hiv')
 LIVE8_CASE = 'live8-vitamin-c'
+LIVE9_HIV_CASE = 'live9-hiv'
+LIVE9_VITAMIN_C_CASE = 'live9-vitamin-c'
+LIVE9_CASES = (LIVE9_HIV_CASE, LIVE9_VITAMIN_C_CASE)
 LIVE3_TICKETS = {
     "xuong-ca-produce-loop-ticket": "6f647c6fb6da",
     "hiv-credit-card-ticket": "604b61dd80c4",
@@ -447,7 +450,7 @@ def _exit(root, slug, project, layout, calls, previous, now) -> str | None:
 
 def _params():
     for case in sorted(CASES.iterdir()):
-        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE, *LIVE7_CASES, LIVE8_CASE} or not (case / "replay.json").is_file():
+        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE, *LIVE7_CASES, LIVE8_CASE, *LIVE9_CASES} or not (case / "replay.json").is_file():
             continue
         yield pytest.param(case, id=case.name)
 
@@ -980,6 +983,291 @@ def test_live8_vitamin_c_ticket_replacement_replay(tmp_path, monkeypatch):
 
     action = decision.prepare_action(exec_root, slug, now=captured_at, model_now=captured_at)
     assert (action.kind, action.step) == ('run', 'produce'), action
+    assert not safety_errors, safety_errors
+
+
+def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
+    import importlib
+
+    importlib.import_module('healthvideo.assets')
+    importlib.import_module('healthvideo.domain.asset_manifest')
+    from healthvideo.workflows import draft, storyboard_design, voice_preview
+
+    root = (tmp_path / 'factory').resolve()
+    metadata, stubs = _restore(CASES / LIVE9_HIV_CASE, root)
+    captured_at, version = _capture_context(CASES / LIVE9_HIV_CASE, metadata)
+    _hermetic_environment(monkeypatch, root, metadata)
+    _pin_runtime(monkeypatch, captured_at, version, release=True)
+    safety_errors = _offline(monkeypatch, root, stubs)
+    _relocate_fingerprints(monkeypatch, root, metadata)
+    monkeypatch.setattr(draft, 'validate_render_inputs', lambda *_a, **_kw: [])
+    exec_root = Path('\\\\?\\' + str(root)) if os.name == 'nt' else root
+
+    entry, = load_queue(exec_root)
+    slug = entry.slug
+    project = exec_root / 'projects' / slug
+    rev = runner.resolve_project_layout(project).artifact_root
+    measured_line_ms = {
+        part['script_line_id']: max(1, round((part['duration_frames'] - timing.PAD_FRAMES) * 1000 / 30))
+        for p in sorted((rev / 'storyboard/parts').glob('*.yaml'))
+        if (part := files.read_yaml(p)).get('script_line_id')
+    }
+    monkeypatch.setattr(voice_preview, 'draft_line_ms', lambda _proj, _script: measured_line_ms)
+    ticket_id = f'{slug}-c571921c8823'
+
+    # Pre-fix captured state: open agent_loop ticket, S30 locked in parts ('ok', no mascot_pose),
+    # and parts-validation.yaml carried target.scene=None.
+    captured_ticket = incidents.read_ticket(exec_root, ticket_id)
+    assert captured_ticket['status'] == 'open'
+    assert captured_ticket['code'] == incidents.AGENT_LOOP_CODE
+    assert captured_ticket['target']['scene'] is None
+    assert 'Scene S30 (đầu chương CH02)' in captured_ticket['cause']
+    s30_before = files.read_yaml(rev / 'storyboard/parts/S30.yaml')
+    assert s30_before.get('mascot_pose') is None
+    assert s30_before.get('status') == 'ok'
+    assert 'S30' in files.read_yaml(rev / 'storyboard/parts-checkpoint.yaml')['verified_parts']
+    assert files.read_yaml(rev / 'storyboard/parts-validation.yaml')['incident']['target']['scene'] is None
+    assert 'S30' in storyboard_parts.prompt_context(rev).split('Cảnh đã khoá, không sửa: ')[1].splitlines()[0]
+
+    original_parts = {
+        p.name: p.read_bytes() for p in sorted((rev / 'storyboard/parts').glob('*.yaml'))
+    }
+
+    # Auto-release the agent_loop ticket under new code.
+    repair_service.repair_once(exec_root, slug, invoke=lambda *a, **kw: pytest.fail('no diagnosis invoke'))
+    assert incidents.read_ticket(exec_root, ticket_id)['status'] == 'fixed'
+
+    observed_pending: list[set[str]] = []
+    observed_prompts: list[tuple[str, str]] = []
+
+    def invoke(slots, prompt, *, log_dir, step, role=None, **_kwargs):
+        if step == 'storyboard_design':
+            pending = {
+                sid for sid, st in storyboard_parts.part_status(rev).items() if st != 'ok'
+            }
+            observed_pending.append(pending)
+            observed_prompts.append((role, prompt))
+            assert pending == {'S30'}
+            locked_line = prompt.split('Cảnh đã khoá, không sửa: ')[1].splitlines()[0]
+            assert 'S30' not in locked_line.split(', ')
+            # Agent fixes S30 with mascot_pose: explain and attempts an out-of-scope edit on locked S01.
+            s30_path = rev / 'storyboard/parts/S30.yaml'
+            part = files.read_yaml(s30_path)
+            part.pop('validation_error', None)
+            part['mascot_pose'] = 'explain'
+            part['status'] = 'ok'
+            files.write_yaml_atomic(s30_path, part)
+            s01_path = rev / 'storyboard/parts/S01.yaml'
+            s01_path.write_bytes(original_parts['S01.yaml'] + b'# unauthorized edit\n')
+        return AgentResult(slots[0].cli, True, False, log_dir / f'{step}.log', model=slots[0].model)
+
+    defaults = factory_deps.default_run_deps(exec_root)
+    company_path = exec_root / 'profiles/company.yaml'
+    deps = replace(
+        defaults,
+        company=load_company(company_path) if company_path.is_file() else defaults.company,
+        invoke=invoke,
+        code_snapshot=None,
+        changed_code_paths=lambda _root: [],
+    )
+    runner.run_queue(exec_root, deps, max_steps_per_topic=1)
+
+    assert observed_pending == [{'S30'}]
+    assert observed_prompts and observed_prompts[0][0] == 'fixer'
+    s30_after = files.read_yaml(rev / 'storyboard/parts/S30.yaml')
+    assert s30_after.get('mascot_pose') == 'explain'
+    assert s30_after.get('status') == 'ok'
+    assert 'validation_error' not in s30_after
+    assert all(
+        (rev / 'storyboard/parts' / name).read_bytes() == raw
+        for name, raw in original_parts.items() if name != 'S30.yaml'
+    )
+    board = files.read_yaml(rev / 'storyboard/storyboard.yaml')
+    s30_board = next(scene for scene in board['scenes'] if scene['id'] == 'S30')
+    assert s30_board.get('mascot_pose') == 'explain'
+    assert not (rev / 'storyboard/parts-validation.yaml').exists()
+    assert storyboard_design.storyboard_failure(project) is None
+    assert not safety_errors, safety_errors
+
+
+@pytest.mark.parametrize('art_decision', ['select', 'reject'])
+def test_live9_vitamin_c_replacement_visual_review_and_exhaustion(tmp_path, monkeypatch, art_decision):
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.workflows import gate_review, holds, visual_review
+
+    root = (tmp_path / 'factory').resolve()
+    metadata, stubs = _restore(CASES / LIVE9_VITAMIN_C_CASE, root)
+    captured_at, version = _capture_context(CASES / LIVE9_VITAMIN_C_CASE, metadata)
+    _hermetic_environment(monkeypatch, root, metadata)
+    _pin_runtime(monkeypatch, captured_at, version, release=False)
+    safety_errors = _offline(monkeypatch, root, stubs)
+    _relocate_fingerprints(monkeypatch, root, metadata)
+
+    orig_copy_atomic = visual_review._copy_file_atomic
+    orig_valid_png = visual_review._valid_illustration_png
+
+    def copy_with_stubs(source: Path, destination: Path) -> None:
+        src_win = _windows_path(source)
+        stub = stubs.get(_clean_path(src_win.resolve()))
+        orig_copy_atomic(src_win, _windows_path(destination))
+        dst_win = _windows_path(destination)
+        if stub is not None and src_win.stat().st_size == 0 and src_win.stat().st_mtime_ns == stub[1]:
+            stubs[_clean_path(dst_win.resolve())] = (stub[0], dst_win.stat().st_mtime_ns)
+
+    def valid_with_stubs(path: Path, width: int, height: int) -> bool:
+        win_path = _windows_path(path)
+        if not win_path.is_file():
+            return False
+        stub = stubs.get(_clean_path(win_path.resolve()))
+        if stub is not None and win_path.stat().st_size == 0 and win_path.stat().st_mtime_ns == stub[1]:
+            return True
+        return orig_valid_png(win_path, width, height)
+
+    monkeypatch.setattr(visual_review, '_copy_file_atomic', copy_with_stubs)
+    monkeypatch.setattr(visual_review, '_valid_illustration_png', valid_with_stubs)
+
+    exec_root = Path('\\\\?\\' + str(root)) if os.name == 'nt' else root
+    entry, = load_queue(exec_root)
+    slug = entry.slug
+    project = exec_root / 'projects' / slug
+    rev = runner.resolve_project_layout(project).artifact_root
+    no_exit_ticket_id = f'{slug}-f91d43e4a5ce'
+
+    # Pre-fix captured state: erroneous no_exit ticket + stale repair needs_attention
+    # while replacement candidates + contact sheets are ready for visual_review.
+    captured_ticket = incidents.read_ticket(exec_root, no_exit_ticket_id)
+    assert captured_ticket['status'] == 'open'
+    assert captured_ticket['code'] == 'decision.no_exit'
+    assert captured_ticket['cause'].startswith('needs_asset.visual_exhausted: S01, S02, S08')
+    repair_before = holds.read_repair(holds.path_for(exec_root, slug))
+    assert repair_before.get('phase') == 'needs_attention'
+    assert len(repair_before.get('needs_asset_scenes', ())) == 30
+    assert visual_review.review_pending(project)
+    assert visual_review.has_pending_replacements(rev)
+
+    manifest_path = rev / 'assets/asset-manifest.yaml'
+    manifest_bytes_before = manifest_path.read_bytes()
+    medical_hashes_before = gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    )
+
+    # Also verify that even with a stale needs_asset.visual_exhausted production hold on disk
+    # (the exact 00:38:53Z window), next_action routes to visual_review instead of no_exit.
+    holds_path = holds.path_for(exec_root, slug)
+    stale_inc = incidents.incident_by_key(exec_root, slug, captured_ticket['input_hash'])
+    assert stale_inc is not None and stale_inc.code == 'needs_asset.visual_exhausted'
+    holds.set_section(holds_path, 'production', {
+        'fingerprint': stale_inc.key(),
+        'kind': 'validation',
+        'attempts': 7,
+        'reason': stale_inc.message,
+        'retry_after': None,
+        'incident': {
+            'revision': stale_inc.revision, 'station': stale_inc.station, 'code': stale_inc.code,
+            'target': {'file': stale_inc.target.file, 'scene': None, 'shot': None, 'clip': None, 'field': None},
+            'input_hash': stale_inc.input_hash, 'klass': stale_inc.klass, 'message': stale_inc.message,
+            'evidence': list(stale_inc.evidence), 'details': None,
+        },
+        'observed_hash': stale_inc.input_hash,
+    })
+
+    action = decision.next_action(exec_root, slug, now=captured_at, model_now=captured_at)
+    assert (action.kind, action.step, action.role) == ('run', 'visual_review', 'art_director'), action
+
+    assert repair_service.repair_once(exec_root, slug) == 'idle'
+    assert incidents.read_ticket(exec_root, no_exit_ticket_id)['status'] == 'obsolete'
+    assert 'phase' not in holds.read_repair(holds_path)
+    holds.set_section(holds_path, 'production', None)
+
+    invoked_steps: list[tuple[str, str]] = []
+
+    def invoke(slots, _prompt, *, log_dir, step, role=None, **_kwargs):
+        invoked_steps.append((step, role))
+        if step == 'visual_review':
+            cands = files.read_yaml(rev / visual_review.CANDIDATES)
+            cand_sha = visual_review.sha256_file(rev / visual_review.CANDIDATES)
+            sheets = [s['path'] for s in cands.get('contact_sheets', ())]
+            inspected = sorted({
+                *sheets,
+                *(c['path'] for a in cands['assets'] for c in a['candidates']),
+            })
+            scenes_rows = []
+            for asset in cands['assets']:
+                cand_path = asset['candidates'][0]['path']
+                for sc in asset['scenes']:
+                    if art_decision == 'select':
+                        scenes_rows.append({
+                            'scene': sc,
+                            'decision': 'select',
+                            'selected': cand_path,
+                            'reason': 'Hình thay thế khớp phong cách phẳng PYH.',
+                            'layout_issues': [],
+                        })
+                    else:
+                        scenes_rows.append({
+                            'scene': sc,
+                            'decision': 'reject',
+                            'selected': None,
+                            'reason': 'Ảnh thay thế vẫn lệch bố cục.',
+                            'layout_issues': ['style_palette: nền chưa đúng off-white'],
+                            'new_prompt': 'Flat matte off-white vector composition without gradients or shadows.',
+                        })
+            files.write_yaml_atomic(rev / visual_review.REPORT, {
+                'candidate_index_sha256': cand_sha,
+                'inspected_images': inspected,
+                'passed': art_decision == 'select',
+                'scenes': scenes_rows,
+            })
+        return AgentResult(slots[0].cli, True, False, log_dir / f'{step}.log', model=slots[0].model)
+
+    def produce_stub(path: Path):
+        board = Storyboard.model_validate(
+            files.read_yaml(rev / 'storyboard/storyboard.yaml'),
+            context={'allow_legacy_render_parity': True},
+        )
+        manifest = load_asset_manifest(manifest_path)
+        visual_review.ensure_candidates(
+            rev, board, manifest,
+            generate=lambda *a, **kw: pytest.fail('FLUX must not run during replacement review'),
+        )
+
+    defaults = factory_deps.default_run_deps(exec_root)
+    company_path = exec_root / 'profiles/company.yaml'
+    deps = replace(
+        defaults,
+        company=load_company(company_path) if company_path.is_file() else defaults.company,
+        invoke=invoke,
+        python_steps={**defaults.python_steps, 'produce': produce_stub},
+        code_snapshot=None,
+        changed_code_paths=lambda _root: [],
+    )
+
+    runner.run_queue(exec_root, deps, max_steps_per_topic=1)
+    assert invoked_steps == [('visual_review', 'art_director')]
+
+    if art_decision == 'select':
+        assert visual_review.review_complete(rev)
+        assert not incidents.open_tickets(exec_root)
+        assert doctor_questions.open_question(exec_root, slug) is None
+    else:
+        # Next queue scan routes the true exhaustion directly to a doctor question (no dev ticket!).
+        runner.run_queue(exec_root, deps, max_steps_per_topic=1)
+        assert not incidents.open_tickets(exec_root)
+        after = decision.next_action(exec_root, slug, now=captured_at, model_now=captured_at)
+        question = doctor_questions.open_question(exec_root, slug)
+        assert question is not None
+        assert after.kind == 'ask_doctor' and after.question_id == question['id']
+        assert [opt['id'] for opt in question['options']] == [
+            'fixer_replace_existing_asset', 'open_asset_ticket', 'pause_project',
+        ]
+        assert '(đề xuất)' in question['options'][0]['label']
+
+    assert manifest_path.read_bytes() == manifest_bytes_before
+    assert gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    ) == medical_hashes_before
+    production._ensure_v2_medical_approval_current(rev)
     assert not safety_errors, safety_errors
 
 

@@ -1,0 +1,71 @@
+schema_version: '1.0'
+id: S15
+start_frame: 1930
+duration_frames: 158
+narration: Chúng là tế bào T hỗ trợ. Trên mặt chúng có một dấu nhận diện tên CD4, nên bạn có thể nghe
+  gọi là tế bào T CD4.
+script_line_id: N15
+claim_id: M02
+chapter_id: CH01
+source_marker: '[15]'
+explainer_layer_id: L2
+evidence_highlight: null
+visual: process_animation
+on_screen_text: Tế bào T hỗ trợ mang dấu nhận diện CD4
+visual_takeaway: Tế bào T hỗ trợ có dấu nhận diện CD4 trên bề mặt nên thường được gọi là tế bào T CD4.
+anatomy:
+  subject: immune_cell_alarm
+  state: normal
+  severity: 0.0
+  motion: Giữ tế bào miễn dịch phát tín hiệu và làm nổi dấu nhận diện trên màng tế bào.
+visual_assets: []
+shots:
+- id: S15_SH01
+  kind: story
+  tier: Tế bào miễn dịch → T CD4
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N15
+    phrase: tên CD4,
+  actions:
+  - actor: te_bao_t_ho_tro
+    compartment: mang_te_bao
+    change: dinh_vi_dau_nhan_dien_cd4
+    outcome: nhan_dien_dau_cd4_tren_mang
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S15_SH02
+  kind: story
+  tier: Tế bào miễn dịch → T CD4
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q3
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: te_bao_t_cd4
+    compartment: toan_te_bao
+    change: gan_danh_tinh_t_cd4
+    outcome: thong_nhat_ten_goi_te_bao_t_cd4
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: c300be3ee099ae7660f727967734cf8c4853ad9c6c6bec3c93c3b6ff23262ad0
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

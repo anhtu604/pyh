@@ -574,6 +574,21 @@ class Scene(BaseModel):
         return None
 
 
+class StoryboardSceneError(ValueError):
+    """Validation error localized to one or more storyboard scenes."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        scenes: tuple[str, ...] | list[str],
+        field: str | None = None,
+    ) -> None:
+        self.scenes = tuple(dict.fromkeys(str(scene) for scene in scenes if scene))
+        self.field = field
+        super().__init__(message)
+
+
 class Storyboard(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -594,22 +609,28 @@ class Storyboard(BaseModel):
             return self
         for scene in self.scenes:
             if scene.visual not in STYLE_VISUALS[self.visual_style]:
-                raise ValueError(
-                    f"Cảnh {scene.id}: visual {scene.visual!r} không thuộc style {self.visual_style}"
+                raise StoryboardSceneError(
+                    f"Cảnh {scene.id}: visual {scene.visual!r} không thuộc style {self.visual_style}",
+                    scenes=(scene.id,),
+                    field="visual",
                 )
             if scene.visual in MECHANISM_VISUALS:
                 takeaway = scene.visual_takeaway
                 if takeaway is None or len(takeaway) < 12:
-                    raise ValueError(
-                        f"Cảnh {scene.id}: visual_takeaway phải có ít nhất 12 ký tự"
+                    raise StoryboardSceneError(
+                        f"Cảnh {scene.id}: visual_takeaway phải có ít nhất 12 ký tự",
+                        scenes=(scene.id,),
+                        field="visual_takeaway",
                     )
                 normalized = " ".join(takeaway.lower().split())
                 if normalized in {
                     " ".join(scene.narration.lower().split()),
                     " ".join((scene.on_screen_text or "").lower().split()),
                 }:
-                    raise ValueError(
-                        f"Cảnh {scene.id}: visual_takeaway phải khác narration và on_screen_text"
+                    raise StoryboardSceneError(
+                        f"Cảnh {scene.id}: visual_takeaway phải khác narration và on_screen_text",
+                        scenes=(scene.id,),
+                        field="visual_takeaway",
                     )
         return self
 
@@ -626,8 +647,12 @@ class Storyboard(BaseModel):
             key = (scene.visual, scene.anatomy.subject) if scene.anatomy else None
             run = run + 1 if key is not None and key == previous else 1
             if run > 4:
-                raise ValueError(f"Scene {scene.id}: more than 4 consecutive mechanism scenes "
-                                 "with the same anatomy.subject and visual; vary the view")
+                raise StoryboardSceneError(
+                    f"Scene {scene.id}: more than 4 consecutive mechanism scenes "
+                    "with the same anatomy.subject and visual; vary the view",
+                    scenes=(scene.id,),
+                    field="anatomy",
+                )
             previous = key
         mechanisms = [scene for scene in scenes if scene.anatomy is not None]
         required = 4 if self.format_profile == "youtube_long" else 2
@@ -645,12 +670,18 @@ class Storyboard(BaseModel):
             if scene.clip_only is not None:
                 continue
             if scene.chapter_id is None:
-                raise ValueError(f"Scene {scene.id}: youtube_long scene requires chapter_id")
+                raise StoryboardSceneError(
+                    f"Scene {scene.id}: youtube_long scene requires chapter_id",
+                    scenes=(scene.id,),
+                    field="chapter_id",
+                )
             if seen and seen[-1] == scene.chapter_id:
                 continue
             if scene.chapter_id in seen:
-                raise ValueError(
-                    f"Scene {scene.id}: chapter {scene.chapter_id} must be contiguous"
+                raise StoryboardSceneError(
+                    f"Scene {scene.id}: chapter {scene.chapter_id} must be contiguous",
+                    scenes=(scene.id,),
+                    field="chapter_id",
                 )
             seen.append(scene.chapter_id)
         return self
@@ -689,12 +720,19 @@ SUPPORTED_ANATOMY_SUBJECTS = supported_anatomy_subjects()
 def validate_anatomy_subjects(storyboard: Storyboard) -> None:
     """Require anatomy subjects supported by the renderer."""
     subjects = supported_anatomy_subjects()
-    for scene in storyboard.scenes:
-        if scene.anatomy is not None and scene.anatomy.subject not in subjects:
-            raise ValueError(
-                f"Scene {scene.id}: unsupported anatomy subject {scene.anatomy.subject!r}; "
-                f"supported subjects: {', '.join(subjects)}"
-            )
+    unsupported = [
+        scene for scene in storyboard.scenes
+        if scene.anatomy is not None and scene.anatomy.subject not in subjects
+    ]
+    if unsupported:
+        first = unsupported[0]
+        assert first.anatomy is not None
+        raise StoryboardSceneError(
+            f"Scene {first.id}: unsupported anatomy subject {first.anatomy.subject!r}; "
+            f"supported subjects: {', '.join(subjects)}",
+            scenes=[scene.id for scene in unsupported],
+            field="anatomy",
+        )
 
 
 def validate_style_a_mascot_poses(storyboard: Storyboard) -> None:
@@ -706,6 +744,7 @@ def validate_style_a_mascot_poses(storyboard: Storyboard) -> None:
         return
     valid_poses = ", ".join(pose.value for pose in MascotPose)
     missing: list[str] = []
+    missing_scenes: list[str] = []
     seen_chapter: str | None = None
     last_index = len(scenes) - 1
     for index, scene in enumerate(scenes):
@@ -719,8 +758,11 @@ def validate_style_a_mascot_poses(storyboard: Storyboard) -> None:
             roles.append("outro")
         if roles and scene.resolved_mascot_pose() is None:
             missing.append(f"Scene {scene.id} ({'/'.join(roles)})")
+            missing_scenes.append(scene.id)
     if missing:
-        raise ValueError(
+        raise StoryboardSceneError(
             "Storyboard không đạt chuẩn phong cách A — thiếu mascot_pose "
-            f"(9 tư thế hợp lệ: {valid_poses}) tại: {', '.join(missing)}"
+            f"(9 tư thế hợp lệ: {valid_poses}) tại: {', '.join(missing)}",
+            scenes=missing_scenes,
+            field="mascot_pose",
         )

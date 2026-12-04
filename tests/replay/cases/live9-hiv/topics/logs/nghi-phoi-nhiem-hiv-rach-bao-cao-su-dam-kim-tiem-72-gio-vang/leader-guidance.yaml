@@ -1,0 +1,13 @@
+guidance_version: 1
+origin:
+  incident_key: aa8e20820a2cc44d6a33fd35629cd6fc2377a96bae03b61bb983e13b0ab39650
+  observed_hash: b01bbc693ccb6b550ba359dc8a02635a1b25aceeb56c2b0bce6ebe162f7324ec
+  target:
+    file: storyboard/storyboard.yaml
+revision: '001'
+role: storyboard_director
+step: storyboard_design
+brief: 'Sửa đích storyboard/storyboard.yaml. Storyboard không đạt chuẩn phong cách
+  A — thiếu mascot_pose (9 tư thế hợp lệ: welcome, explain, caution, point_up, thinking,
+  surprised, thumbs_up, blank_board, myth_bust) tại: Scene S30 (đầu chương CH02)'
+at: '2026-12-03T16:26:32.966603+00:00'

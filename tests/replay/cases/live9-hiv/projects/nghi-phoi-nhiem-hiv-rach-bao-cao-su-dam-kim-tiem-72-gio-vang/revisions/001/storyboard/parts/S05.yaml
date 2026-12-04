@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S05
+start_frame: 404
+duration_frames: 161
+narration: Nếu có chỉ định, bắt đầu PEP càng sớm càng tốt. Lý tưởng là trong 24 giờ
+  và muộn nhất 72 giờ từ lúc xảy ra sự cố.
+script_line_id: N05
+claim_id: E01
+chapter_id: CH01
+source_marker: '[1, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Lý tưởng trong 24 giờ, muộn nhất 72 giờ
+visual_assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S05_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N05
+    phrase: trong 24
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S05_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S05_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S05_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 1d66bbfd971041b50ac6d21325813f7b7e070a84b9b5a6508906f38a3e380bc0
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

@@ -1,0 +1,71 @@
+schema_version: '1.0'
+id: S36
+start_frame: 0
+duration_frames: 123
+narration: 'Một viên C sủi mỗi ngày: vitamin C biến thành oxalat thế nào, và thận
+  bạn phải dọn gì?'
+script_line_id: CL01-H
+claim_id: null
+chapter_id: null
+source_marker: null
+evidence_highlight: null
+script_sha256: 311389659c4975a190694a062785d2b2fe18ac9f753bd6771ac6437f18269447
+status: ok
+clip_only: CL01
+visual: whiteboard
+on_screen_text: 'Một viên C sủi mỗi ngày: thận phải dọn gì?'
+mascot_pose: thinking
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: vitamin C biến thành oxalat
+  transition_in: crash-zoom-punch
+visual_assets:
+- path: assets/illustrations/effervescent-c-glass.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+shots:
+- id: S36_SH01
+  kind: story
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: hook_clip_ngan
+    compartment: khung_doc_9_16
+    change: dat_cau_hoi_mo_dau
+    outcome: dan_vao_co_che_oxalat
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: question
+    text: C sủi biến thành oxalat thế nào?
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

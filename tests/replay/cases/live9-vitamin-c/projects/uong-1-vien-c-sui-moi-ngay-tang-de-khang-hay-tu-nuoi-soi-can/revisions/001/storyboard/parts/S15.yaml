@@ -1,0 +1,75 @@
+schema_version: '1.0'
+id: S15
+start_frame: 3623
+duration_frames: 160
+narration: Vậy khi lượng oxalat dồn thêm vào nước tiểu thì chuyện gì xảy ra với thận?
+  Oxalat có thể bắt cặp với canxi ngay trong nước tiểu để tạo sỏi, nên giảm oxalat
+  niệu luôn là trụ cột của phòng sỏi.
+script_line_id: N15
+claim_id: C05
+chapter_id: CH03
+source_marker: '[3]'
+evidence_highlight: null
+script_sha256: 70a522c168875a371f52c11e8b38deb1b1d07bff0a61d8300608114d471cc881
+status: ok
+explainer_layer_id: L3
+visual: process_animation
+visual_takeaway: Oxalat kết hợp canxi tạo sỏi nên giảm oxalat nước tiểu là trụ cột
+  phòng sỏi thận.
+on_screen_text: Giảm oxalat nước tiểu là trụ cột phòng sỏi
+anatomy:
+  subject: calcium_oxalate_crystal
+  state: diseased
+  severity: 0.45
+  motion: Hiển thị oxalat kết hợp canxi tạo sỏi thận, nhấn mạnh giảm oxalat nước tiểu
+    là trụ cột phòng sỏi.
+motion:
+  transition_in: wipe-transitions
+mascot_pose: explain
+visual_assets: []
+shots:
+- id: S15_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: &id003
+  - assets/r5/servier-kidney-section.png
+  question_ids: &id004
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N15
+    phrase: bắt cặp
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S15_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S15_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: *id003
+  question_ids: *id004
+  start: *id002
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S15_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id005
+  text_windows: []
+  long_shot_reason: null

@@ -132,6 +132,36 @@ def has_current_contact_sheet(root: Path, data: dict | None = None) -> bool:
     return True
 
 
+def has_exhausted_assets(root: Path, data: dict | None = None) -> bool:
+    """Return True when candidates.yaml currently marks at least one asset needs_asset."""
+    if data is None:
+        index_path = root / CANDIDATES
+        if not index_path.is_file():
+            return False
+        data = read_yaml(index_path)
+    if not isinstance(data, dict):
+        return False
+    return any(isinstance(asset, dict) and asset.get('needs_asset') for asset in data.get('assets', ()))
+
+
+def has_pending_replacements(root: Path, data: dict | None = None) -> bool:
+    """Return True when ticket replacement images are queued and awaiting visual review."""
+    if data is None:
+        index_path = root / CANDIDATES
+        if not index_path.is_file():
+            return False
+        data = read_yaml(index_path)
+    if not isinstance(data, dict) or has_exhausted_assets(root, data):
+        return False
+    return any(
+        isinstance(asset, dict)
+        and 'ticket_replacement_sha256' in asset
+        and not asset.get('selected')
+        and not asset.get('fallback')
+        for asset in data.get('assets', ())
+    )
+
+
 def review_pending(project: Path) -> bool:
     if not (project / 'project.yaml').is_file():
         return False

@@ -1,0 +1,91 @@
+schema_version: '1.0'
+id: S67
+start_frame: 11600
+duration_frames: 242
+narration: Nếu đầu kim vừa xuyên qua da, việc làm tại chỗ là rửa vết thương ngay dưới
+  vòi nước sạch với xà phòng. Để vết thương chảy tự nhiên trong thời gian ngắn nếu
+  đang chảy máu.
+script_line_id: N67
+claim_id: E03
+chapter_id: CH04
+source_marker: '[4]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Rửa ngay dưới vòi nước sạch với xà phòng
+visual_assets:
+- path: assets/illustrations/sink-soap-firstaid.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/explain.png
+  role: mascot
+  pose: explain
+shots:
+- id: S67_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N67
+    phrase: rửa vết
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S67_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S67_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N67
+    phrase: thương chảy
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S67_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S67_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S67_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+script_sha256: c61753fe3304878ae25608ef5e5bb9678237780dcee5f6c67554877110719883
+status: ok
+mascot_pose: explain
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

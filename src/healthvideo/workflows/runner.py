@@ -1822,15 +1822,19 @@ def _run_agent_invocation(
     if step == "storyboard_design" and (project_dir / "project.yaml").is_file():
         parts_root = resolve_project_layout(project_dir).artifact_root
         medical_locked = (parts_root / MEDICAL_APPROVAL_ARTIFACT).is_file()
-        if ((parts_root / "storyboard/storyboard.yaml").is_file()
-                and (medical_locked or storyboard_parts.enabled(parts_root))):
+        parts_enabled = not medical_locked and storyboard_parts.enabled(parts_root)
+        if parts_enabled:
+            storyboard_parts.apply_rework(parts_root)
+        if (parts_root / "storyboard/storyboard.yaml").is_file() and (medical_locked or parts_enabled):
             failure = storyboard_failure(project_dir)
-            if failure is not None and failure.target.scene:
+            affected_scenes = storyboard_parts.incident_scenes(failure) if failure is not None else []
+            if failure is not None and affected_scenes:
                 if medical_locked:
+                    scene_label = failure.target.scene or ", ".join(affected_scenes)
                     hold = replace(failure, code="storyboard.medical_lock", klass="doctor_decision")
                     doctor_questions.ask(
                         root, entry.slug, station=step, kind="storyboard_medical_lock",
-                        question=f"Cảnh {failure.target.scene} đã duyệt y khoa cần sửa. {failure.message}",
+                        question=f"Cảnh {scene_label} đã duyệt y khoa cần sửa. {failure.message}",
                         options=[
                             {"id": "reopen_medical_manually", "label": "Mở lại cổng y khoa",
                              "detail": "Tạm dừng xưởng cho dự án này. Bác sĩ mở lại cổng y khoa "
@@ -1842,6 +1846,16 @@ def _run_agent_invocation(
                     )
                     return "blocked", None, None, {"incident": failure}
                 localized_storyboard_failure = storyboard_parts.invalidate_scene(parts_root, failure)
+        if parts_enabled:
+            statuses = storyboard_parts.part_status(parts_root)
+            if statuses and all(st == "ok" for st in statuses.values()) and (
+                (parts_root / "storyboard/parts-validation.yaml").is_file()
+                or ((parts_root / "storyboard/storyboard.yaml").is_file()
+                    and storyboard_failure(project_dir) is not None)
+            ):
+                storyboard_parts.assemble(parts_root)
+                if any(st == "invalid" for st in storyboard_parts.part_status(parts_root).values()):
+                    localized_storyboard_failure = True
 
     guidance = _active_leader_guidance(root, project_dir)
     owner_role = deps.company.scope_role_for_step(step)
@@ -3239,7 +3253,8 @@ def _queue_action(
 ) -> decision.Action:
     project = root / "projects" / slug
     context = {"state": state, "brief": brief, "model_now": datetime.now(UTC),
-               "invalid_shorts": lambda: _existing_invalid_shorts_plan(deps, project)}
+               "invalid_shorts": lambda: _existing_invalid_shorts_plan(deps, project),
+               "visual_review_pending": lambda: deps.visual_review_pending(project)}
     action = decision.prepare_action(root, slug, **context)
     if (action.kind == "run" and action.step == "repair" and action.incident is not None
             and incidents.routing_code(action.incident).startswith("needs_asset.")):

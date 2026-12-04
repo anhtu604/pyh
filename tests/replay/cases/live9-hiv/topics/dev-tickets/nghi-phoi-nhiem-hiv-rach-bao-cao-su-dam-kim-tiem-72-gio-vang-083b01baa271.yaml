@@ -1,0 +1,29 @@
+incident_key: 083b01baa27180a4a653267c21cfa482c9708afa69d7113fdd75a13f0ce7110c
+slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+revision: '001'
+station: storyboard_design
+code: decision.agent_loop
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: 581c5feaef852beefded6b91f5032a0d4cc560fb4228e3af1dfb85ba1dc1c68f
+klass: code_defect
+cause: 'Cùng lỗi sau 67 lượt ở storyboard_design: Scene S49: on_screen_text numbers
+  require a ledger claim/source mapping'
+code_version: f8c13e8
+status: fixed
+opened_at: '2026-12-03T13:36:12.008424+00:00'
+fixed_at: '2026-12-03T16:07:17.259467+00:00'
+fixed_by: b893fbb
+previous_fixes: []
+evidence:
+- 2026-12-03T12:35:55.089130+00:00 | incident ee1343297ace96b4443a7282437ed0c7d8ffb75e00c44862d905172ced7bd4d0
+- 2026-12-03T12:39:23.511590+00:00 | incident 1bbd0c6d439191271bca906149c8698ad09b5b84020aa4f1b5b532746b8d85ae
+- 2026-12-03T12:43:07.621424+00:00 | incident ee4b0cfe5a269434c35b6ffa76b22a0630a63e5c556d42fc9cca0045364a0754
+- E:\Protect Your Health\topics\logs\nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang\20261203T123204773122-agy.log
+- E:\Protect Your Health\topics\logs\nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang\20261203T123602311180-agy.log
+- E:\Protect Your Health\topics\logs\nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang\20261203T124057949849-omniroute.log
+files: []

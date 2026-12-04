@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S31
+start_frame: 4901
+duration_frames: 171
+narration: Khi nhiễm HIV được thiết lập, vi rút có thể dùng tế bào đó để tạo thêm vi rút. Có hai bước
+  giúp mình hình dung việc này.
+script_line_id: N31
+claim_id: M04
+chapter_id: CH02
+source_marker: '[9, 2]'
+explainer_layer_id: L4
+evidence_highlight: null
+visual: process_animation
+on_screen_text: 'Khi nhiễm được thiết lập: HIV dùng CD4 tạo thêm vi rút'
+visual_takeaway: Khi nhiễm HIV đã được thiết lập, vi rút có thể dùng tế bào CD4 làm nơi tạo thêm vi rút
+  qua hai bước chính.
+anatomy:
+  subject: immune_cell_alarm
+  state: diseased
+  severity: 0.4
+  motion: Minh họa chu kỳ nhân lên trên tế bào đích khi nhiễm đã thiết lập, chia rõ hai bước.
+visual_assets: []
+shots:
+- id: S31_SH01
+  kind: story
+  tier: Tế bào CD4 → Chu kỳ nhân lên
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N31
+    phrase: Có hai bước
+  actions:
+  - actor: hiv_va_cd4
+    compartment: noi_bao_cd4
+    change: thiet_lap_nhan_len
+    outcome: hinh_dung_tao_them_vi_rut
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S31_SH02
+  kind: story
+  tier: Tế bào CD4 → Chu kỳ nhân lên
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: hai_buoc_chu_ky
+    compartment: khung_chu_ky_hiv
+    change: tach_hai_buoc_chinh
+    outcome: chuan_bi_phan_tach_sao_chep_va_ghep
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: d1446053290dd4f026339700404d00b0db6f8987a8e421ac1cd7f20f89538035
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

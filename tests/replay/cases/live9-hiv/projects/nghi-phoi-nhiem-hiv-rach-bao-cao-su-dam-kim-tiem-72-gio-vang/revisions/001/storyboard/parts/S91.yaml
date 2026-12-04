@@ -1,0 +1,70 @@
+schema_version: '1.0'
+id: S91
+start_frame: 0
+duration_frames: 106
+narration: Đi đánh giá ngay. Xem bản đầy đủ trên kênh để biết nên hỏi gì khi đi khám.
+script_line_id: CL01-O
+claim_id: E07
+chapter_id: null
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Đi đánh giá ngay. Xem bản đầy đủ trên kênh.
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+shots:
+- id: S91_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q1
+  - Q4
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S91_1
+    change: hien_the_chot_ngan
+    outcome: lam_ro_thong_diep_chinh
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: Đi đánh giá ngay, đừng chờ triệu chứng.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: CL01-O
+      phrase: Xem bản
+    claim_ids:
+    - E07
+    exception_reason: null
+  long_shot_reason: null
+script_sha256: 29d8cd96f5d1cd2fd64134ee238aeefe9f7f458d80420568cef4054bb963fd75
+status: ok
+clip_only: CL01
+mascot_pose: point_up
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

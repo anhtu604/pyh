@@ -1,0 +1,72 @@
+schema_version: '1.0'
+id: S37
+start_frame: 6127
+duration_frames: 187
+narration: Nếu có triệu chứng giống cúm, chúng thường xuất hiện khoảng hai đến bốn tuần sau khi nhiễm.
+  Có người không có những triệu chứng ấy.
+script_line_id: N37
+claim_id: M05
+chapter_id: CH02
+source_marker: '[10]'
+explainer_layer_id: L4
+evidence_highlight: null
+visual: process_animation
+on_screen_text: 'Triệu chứng giống cúm nếu có: khoảng 2–4 tuần'
+visual_takeaway: Nếu xuất hiện triệu chứng giống cúm thì thường vào khoảng hai đến bốn tuần, và nhiều
+  người không có triệu chứng.
+anatomy:
+  subject: immune_cell_alarm
+  state: diseased
+  severity: 0.45
+  motion: Đặt trục triệu chứng hai đến bốn tuần tách riêng, không ghép với đồng hồ khởi trị PEP.
+visual_assets: []
+shots:
+- id: S37_SH01
+  kind: story
+  tier: 'Trục triệu chứng: 2–4 tuần'
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N37
+    phrase: hai đến bốn tuần
+  actions:
+  - actor: trieu_chung_giong_cum
+    compartment: truc_trieu_chung
+    change: moc_hai_den_bon_tuan
+    outcome: dat_khoang_thoi_gian_trieu_chung_rieng
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH02
+  kind: story
+  tier: 'Trục triệu chứng: 2–4 tuần'
+  component: ScaleChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start: *id002
+  end: &id003
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: nhom_khong_trieu_chung
+    compartment: truc_trieu_chung
+    change: co_nguoi_khong_co
+    outcome: nhac_khong_phai_ai_cung_co_sot
+    start: *id002
+    end: *id003
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 143be9df71b149a84d23f03d8c343b2889f0cdbf1357424b75e116d38998d206
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

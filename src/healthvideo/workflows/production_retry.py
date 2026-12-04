@@ -428,6 +428,12 @@ def _production_status(root: Path, project_dir: Path, state: WorkflowState, *,
     if "incident" in record:
         incident = incidents.incident_from_data(record["incident"])
         if incident.revision == _revision(project_dir):
+            if incident.code in {"needs_asset.visual_exhausted", "needs_new_visual.exhausted"}:
+                from healthvideo.workflows import visual_review
+
+                rev = project_dir / "revisions" / incident.revision
+                if (rev / visual_review.CANDIDATES).is_file() and not visual_review.has_exhausted_assets(rev):
+                    return {"allowed": True, "kind": None, "attempts": 0, "reason": None, "retry_after": None}
             current_hash = _target_hash(project_dir, incident)
             changed = (incident.klass != "code_defect" and current_hash != record["observed_hash"]
                        and not incidents.production_ticket_retry_pending(root, project_dir.name, incident.key()))

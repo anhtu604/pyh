@@ -1,0 +1,18 @@
+text_hash: fcae67512b987646cb64ac6b80c4c814c4b929d3f119b172a21fd95814b05aef
+incident:
+  revision: '001'
+  station: revise_product
+  code: dispatch
+  target:
+    file: storyboard/storyboard.yaml
+    scene: null
+    shot: null
+    clip: null
+    field: null
+  input_hash: a3436786f259254206f3c160f9d1ae59640fbbc57014796dd7a86b0cc25f8862
+  klass: deterministic_data
+  message: Dựng lại đúng các cảnh các cảnh needs_asset đang báo needs_asset (production_in_progress,
+    library) bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;
+    không đặt subject mới.
+  evidence: []
+  details: null

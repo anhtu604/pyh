@@ -1,0 +1,68 @@
+schema_version: '1.0'
+id: S66
+start_frame: 11559
+duration_frames: 41
+narration: Mốc 72 giờ dành cho liều đầu.
+script_line_id: N66
+claim_id: E01
+chapter_id: CH03
+source_marker: '[1, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Mốc 72 giờ dành cho liều đầu.
+visual_assets:
+- path: assets/illustrations/nightstand-clock-decision.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+shots:
+- id: S66_SH01
+  kind: recap
+  tier: null
+  component: TakeawayCard
+  asset_paths: []
+  question_ids:
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_chot_y
+    compartment: canh_S66_1
+    change: hien_the_chot_ngan
+    outcome: lam_ro_thong_diep_chinh
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: takeaway
+    text: Mốc 72 giờ dành cho liều đầu.
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    claim_ids:
+    - E01
+    exception_reason: null
+  long_shot_reason: null
+script_sha256: 434d3a6cd7235e3881ce834af2539f6864b90016b4dcc12eae496894a0fc5a48
+status: ok
+mascot_pose: caution
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

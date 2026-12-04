@@ -1,0 +1,69 @@
+schema_version: '1.0'
+format_profile: youtube_long
+title: 'Rách bao hoặc dẫm kim tiêm: Đi đâu, khi nào cần PEP và uống bao lâu?'
+mood: null
+chapters:
+- id: CH01
+  title: Hai sự cố, hai đường tiếp xúc
+  goal: Người trưởng thành ở Việt Nam vừa gặp sự cố ngoài nghề nghiệp. Tầng chính
+    BOFU. Hook Q1 (N01) còn khỏe có đợi được không, Q2 (N02) bắt đầu và uống bao lâu,
+    Q3 (N03) bao rách và kim đâm khác nhau thế nào, Q4 (N04) sơ cứu ra sao và đi đâu.
+    Đưa hai mốc PEP ngay đầu. Đi từ hàng rào da, mô và cấp máu đến tế bào miễn dịch
+    rồi phân biệt đường tiếp xúc. Q3 chốt N29 **Hai đường tiếp xúc cần đánh giá riêng.**
+  claim_ids:
+  - E01
+  - E02
+  - E07
+  - M01
+  - M03
+  - M02
+  - E04
+  - E05
+  target_seconds: 194
+  mood: null
+- id: CH02
+  title: Cơ thể chưa báo, vẫn đi đánh giá
+  goal: Q1. Từ tế bào đích và chu kỳ nhân lên đến độ lệch giữa thời điểm tiếp xúc
+    và triệu chứng, rồi giải thích xét nghiệm nền và thời điểm liều đầu. Lược lớp
+    giải phẫu bệnh dài hạn vì tổn thương mô và suy giảm miễn dịch kéo dài không quyết
+    định xử trí giờ đầu. Q1 chốt N46 **Đừng chờ sốt rồi mới đi.**
+  claim_ids:
+  - M04
+  - M05
+  - E07
+  target_seconds: 129
+  mood: null
+- id: CH03
+  title: Mốc bắt đầu và số ngày uống
+  goal: Q2. Phân biệt cửa sổ bắt đầu với liệu trình, xử trí khi đã qua cửa sổ và cách
+    hỏi về việc cấp đủ thuốc. Cập nhật chuyên môn từ CDC HIV Nexus ngày 07/10/2026,
+    tra ngày 01/12/2026, phạm vi hướng dẫn thực hành tại Mỹ. Nêu giới hạn dữ liệu
+    ở người về mốc giờ và độ chắc chắn thấp của bằng chứng cho khuyến cáo WHO cấp
+    đủ 28 ngày, tách khỏi độ chắc chắn rất thấp của kết cục hoàn thành liệu trình.
+    Q2 chốt N65 **Liệu trình đủ 28 ngày liên tục.** và N66 **Mốc 72 giờ dành cho liều
+    đầu.**
+  claim_ids:
+  - E01
+  - E08
+  - E02
+  - E09
+  target_seconds: 155
+  mood: null
+- id: CH04
+  title: Sơ cứu, tìm nơi tiếp nhận và đi khám
+  goal: Q4. Rửa vết thương da, tránh nặn bóp, tìm cơ sở có cấp PEP, hỏi hướng chuyển
+    và dùng thuốc theo đơn. Q4 chốt N70 **Sơ cứu rồi đi khám ngay.** Recap đúng thứ
+    tự Q1 N78, Q2 N79–N81, Q3 N82–N83, Q4 N84–N87. CTA nói rõ giờ và dạng tiếp xúc,
+    hỏi bác sĩ về liều đầu và hẹn xét nghiệm lại, lưu video. Định hướng một Shorts
+    CL01 khoảng 80 giây về xử trí ngay; giữ điều kiện chỉ định và ngoại lệ kim đâm.
+  claim_ids:
+  - E03
+  - E06
+  - M03
+  - E07
+  - E01
+  - E02
+  - E04
+  - E05
+  target_seconds: 141
+  mood: null

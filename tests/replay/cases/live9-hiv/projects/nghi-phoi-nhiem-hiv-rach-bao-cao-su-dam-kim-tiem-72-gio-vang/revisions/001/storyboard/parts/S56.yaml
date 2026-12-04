@@ -1,0 +1,66 @@
+schema_version: '1.0'
+id: S56
+start_frame: 9687
+duration_frames: 210
+narration: Còn 28 ngày là khoảng thời gian uống thuốc, tính theo liệu trình bác sĩ
+  kê. Bạn dùng mỗi ngày cho đủ số ngày liên tục, kể cả khi vẫn cảm thấy khỏe.
+script_line_id: N56
+claim_id: E02
+chapter_id: CH03
+source_marker: '[1, 4]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: 28 ngày liên tục theo đơn, kể cả khi thấy khỏe
+visual_assets:
+- path: assets/illustrations/medicine-28day-pack.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S56_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N56
+    phrase: Bạn dùng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S56_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S56_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S56_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+script_sha256: 9931c07787828d7bb2c4d4bad4659867225cbcf28a9a73f65e47121344784e77
+status: ok
+input_hash: 00709a0d107a24ecf0da6a2013e1b2b90031190a5d3cb32df4808d93a6cc2cea
+contract_version: 1

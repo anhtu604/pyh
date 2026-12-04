@@ -1,0 +1,161 @@
+recipes_sha256: d25b9471dd32812e8d90c234ff56542cada2579a4e4b93004a6c459b04dc3e0f
+review_count: 11
+assets:
+- path: assets/illustrations/effervescent-c-glass.png
+  prompt: 'Eye-level tabletop close-up aligned straight with a clean flat desk filling
+    the lower third of the frame: a tall clear glass of warm yellow fizzy water with
+    tiny rising bubbles sits centered beside a plain unmarked white cylindrical tube
+    and a teal coaster, empty space around the glass, no hands in frame. Flat 2D vector
+    editorial illustration, solid flat color fills, uniform navy #12304A outlines,
+    plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette
+    limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Eye-level tabletop close-up aligned straight with a clean flat desk
+    filling the lower third of the frame: a tall clear glass of warm yellow fizzy
+    water with tiny rising bubbles sits centered beside a plain unmarked white cylindrical
+    tube and a teal coaster, empty space around the glass, no hands in frame. Flat
+    2D vector editorial illustration, solid flat color fills, uniform navy #12304A
+    outlines, plain flat #F7F4EC background. Flat even lighting with solid color fills.
+    Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51011
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S01
+  - S02
+  - S08
+  - S10
+  - S14
+  - S27
+  - S31
+  - S32
+  - S36
+  scene_signature: d4d2babdce955d8f2aa8aabe5f6932c08cfa3592d913a8c1a61670764583f629
+  candidates:
+  - path: reviews/visual/asset-03/round-2/candidate-1.png
+    sha256: d3b7c29ad6d07c1549e44735d7e92a8f6f2ef36bf3c4dde9cc8f69f94caebd87
+    seed: 51017
+  selected: null
+  fallback: null
+  ticket_replacement_sha256: d3b7c29ad6d07c1549e44735d7e92a8f6f2ef36bf3c4dde9cc8f69f94caebd87
+- path: assets/illustrations/lab-urine-sample-desk.png
+  prompt: 'Top-down close-up of a clean flat desk filling the frame: an empty blank
+    folded paper sheet with simple geometric teal header bars rests beside a small
+    plain capped sample cup and a pair of navy eyeglasses, empty blank paper surfaces,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat color fills,
+    uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting
+    with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal
+    #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Top-down close-up of a clean flat desk filling the frame: an empty
+    blank folded paper sheet with simple geometric teal header bars rests beside a
+    small plain capped sample cup and a pair of navy eyeglasses, empty blank paper
+    surfaces, no hands in frame. Flat 2D vector editorial illustration, solid flat
+    color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+    even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy
+    #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51021
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S09
+  - S12
+  - S13
+  - S16
+  - S17
+  - S18
+  - S19
+  - S20
+  - S21
+  - S23
+  - S24
+  - S33
+  - S38
+  scene_signature: 4579c69b5f5fc38008f0adfc26c5134cc6a960852befe2d148522ba69877ffe2
+  candidates:
+  - path: reviews/visual/asset-04/round-2/candidate-1.png
+    sha256: d6d200a35c3f31915eb82e8a92e0e58cf8f6681c2988fe9fa51b376eb29e4167
+    seed: 51027
+  selected: null
+  fallback: null
+  ticket_replacement_sha256: d6d200a35c3f31915eb82e8a92e0e58cf8f6681c2988fe9fa51b376eb29e4167
+- path: assets/illustrations/fresh-produce-table.png
+  prompt: 'Top-down tabletop view of a clean flat table filling the frame: a plain
+    ceramic bowl holding sliced warm yellow citrus, teal leafy greens, and fresh vegetables
+    sits on the left beside a blank unmarked folded notebook and a teal pen on the
+    right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Top-down tabletop view of a clean flat table filling the frame:
+    a plain ceramic bowl holding sliced warm yellow citrus, teal leafy greens, and
+    fresh vegetables sits on the left beside a blank unmarked folded notebook and
+    a teal pen on the right, empty blank paper surfaces, no hands in frame. Flat 2D
+    vector editorial illustration, solid flat color fills, uniform navy #12304A outlines,
+    plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette
+    limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51031
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S25
+  - S26
+  - S28
+  - S29
+  - S30
+  - S34
+  - S37
+  - S39
+  scene_signature: 70000380e5816e13b953ddd265db10f6eb0ffe61a55c7010ec10958f11a46627
+  candidates:
+  - path: reviews/visual/asset-05/round-2/candidate-1.png
+    sha256: 77837500833a4d79a9db64b0540ddb8b33efba0de71efc40d4c392d2138bda67
+    seed: 51037
+  selected: null
+  fallback: null
+  ticket_replacement_sha256: 77837500833a4d79a9db64b0540ddb8b33efba0de71efc40d4c392d2138bda67
+contact_sheet: &id001
+  path: reviews/visual/contact-sheet-001.jpg
+  sha256: 8483b996e94f0b1a018024a8826ae9f34345b5b6ddd98717f6ed9f7e4dc0f161
+contact_sheets:
+- *id001
+- path: reviews/visual/contact-sheet-002.jpg
+  sha256: cba9e9df7b1d21a0b4fc271a2c41041bc8a54323d440964bb41049a3d2c80f1a
+sample_frames:
+- 0
+- 187
+- 555
+- 929
+- 1304
+- 1642
+- 1948
+- 2291
+- 2607
+- 2888
+- 3224
+- 3560
+- 3896
+- 4200
+- 4448
+- 4710
+- 5026
+- 5363
+- 5699
+- 6060
+- 6384
+- 6622
+- 6847
+- 7148
+- 7598
+- 8017
+- 8305
+- 8586
+- 8849
+- 9074
+- 9267
+- 9451
+- 9630
+- 9844
+- 10160
+- 10474

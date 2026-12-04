@@ -310,6 +310,7 @@ def spawn_relaunch_helper(
     popen: Callable[..., Any] = subprocess.Popen,
 ) -> Path:
     """Write the update job metadata (no tokens) and spawn the detached helper process."""
+    hide_child_consoles()
     resolved_root = root.resolve()
     pid = os.getpid() if old_pid is None else old_pid
     ptoken = process_token(pid) if old_process_token is None else old_process_token
@@ -603,6 +604,7 @@ def run_update_job(
 
 
 def main(argv: list[str] | None = None) -> int:
+    hide_child_consoles()
     parser = argparse.ArgumentParser(description='PYH dashboard detached update helper')
     parser.add_argument('--job', required=True, help='Path to app-update-job.json')
     args = parser.parse_args(argv)

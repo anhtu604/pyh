@@ -1,0 +1,25 @@
+incident_key: ce5bf7509b4576a9d99ce17bb8784c4c7b6f61dbfdd79379e3b44d71cb1b75e6
+slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+revision: '001'
+station: revise_product
+code: dispatch
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: 1bd09aaafa69c2ec52a9c2f4ecd1c7fefecef750424196d82f62394b2461bd70
+klass: deterministic_data
+cause: Dựng lại đúng các cảnh các cảnh needs_asset đang báo needs_asset (production_in_progress,
+  library) bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;
+  không đặt subject mới.
+code_version: bfee503
+status: fixed
+opened_at: '2026-12-02T15:17:57.175302+00:00'
+fixed_at: '2026-12-02T15:51:32.557883+00:00'
+fixed_by: b2db558
+previous_fixes: []
+evidence: []
+files:
+- storyboard/storyboard.yaml

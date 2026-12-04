@@ -1,6 +1,6 @@
 """Incremental scene checkpoints, with the unchanged final storyboard contract."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import yaml
@@ -255,30 +255,50 @@ def apply_rework(root: Path) -> None:
             write_yaml_atomic(path, data)
 
 
+def incident_scenes(failure: incidents.Incident, valid: set[str] | dict | None = None) -> list[str]:
+    """Extract all localized scene IDs from an incident's target and findings."""
+    found: list[str] = []
+    if failure.target.scene and (valid is None or failure.target.scene in valid):
+        found.append(failure.target.scene)
+    for finding in (failure.details or {}).get('findings') or ():
+        if isinstance(finding, dict):
+            for scene in finding.get('scenes') or ():
+                if isinstance(scene, str) and (valid is None or scene in valid) and scene not in found:
+                    found.append(scene)
+    return found
+
+
 def invalidate_scene(root: Path, failure: incidents.Incident) -> bool:
-    """Mark a localized whole-board failure before taking the repair snapshot."""
-    scene = failure.target.scene
-    if (root / MEDICAL_APPROVAL_ARTIFACT).is_file() or part_status(root).get(scene) != 'ok':
+    """Mark localized whole-board scene failure(s) before taking the repair snapshot."""
+    if (root / MEDICAL_APPROVAL_ARTIFACT).is_file():
         return False
-    path = root / 'storyboard/parts' / f'{scene}.yaml'
-    part = read_yaml(path)
+    statuses = part_status(root)
+    targets = [scene for scene in incident_scenes(failure, statuses) if statuses.get(scene) == 'ok']
+    if not targets:
+        return False
     board = read_yaml(root / 'storyboard/storyboard.yaml')
-    original = next((item for item in board['scenes'] if item['id'] == scene), None)
-    # A part saved in an earlier turn may already fix the last promoted board.
-    if original is None:
-        return False
-    if failure.target.shot:
-        shot_id = failure.target.shot
-        previous_shot = next((shot for shot in original.get('shots') or () if shot['id'] == shot_id), None)
-        current_shot = next((shot for shot in part.get('shots') or () if shot['id'] == shot_id), None)
-        if previous_shot != current_shot:
-            return False
-    else:
-        if Scene.model_validate(original) != Scene.model_validate(_scene(part)):
-            return False
-    part.update(status='invalid', validation_error=failure.message)
-    write_yaml_atomic(path, part)
-    return True
+    by_id = {item['id']: item for item in board.get('scenes', ()) if isinstance(item, dict) and 'id' in item}
+    invalidated = False
+    for scene in targets:
+        path = root / 'storyboard/parts' / f'{scene}.yaml'
+        part = read_yaml(path)
+        original = by_id.get(scene)
+        # A part saved in an earlier turn may already fix the last promoted board.
+        if original is None:
+            continue
+        if failure.target.shot and failure.target.scene == scene:
+            shot_id = failure.target.shot
+            previous_shot = next((shot for shot in original.get('shots') or () if shot['id'] == shot_id), None)
+            current_shot = next((shot for shot in part.get('shots') or () if shot['id'] == shot_id), None)
+            if previous_shot != current_shot:
+                continue
+        else:
+            if Scene.model_validate(original) != Scene.model_validate(_scene(part)):
+                continue
+        part.update(status='invalid', validation_error=failure.message)
+        write_yaml_atomic(path, part)
+        invalidated = True
+    return invalidated
 
 
 def prompt_context(root: Path) -> str:
@@ -327,6 +347,7 @@ def _assemble(artifact_root: Path) -> list[str]:
     root = artifact_root
     target = root / 'storyboard/storyboard.yaml'
     original = target.read_bytes() if target.is_file() else None
+    data = None
     try:
         metadata_path = root / METADATA
         metadata = (read_yaml(metadata_path) if metadata_path.is_file()
@@ -350,15 +371,19 @@ def _assemble(artifact_root: Path) -> list[str]:
         else:
             target.write_bytes(original)
         error = str(exc)
-        target = incidents.Target(file='storyboard/storyboard.yaml')
         if isinstance(exc, incidents.IncidentError):
             failure = exc.incident
         else:
-            failure = incidents.Incident(root.name, 'storyboard_design', 'agent.validation.storyboard_parts',
-                                         target, '', 'deterministic_data', error)
-        affected = {failure.target.scene} if failure.target.scene in details else set()
-        for finding in (failure.details or {}).get('findings', ()):
-            affected.update(scene for scene in finding['scenes'] if scene in details)
+            from healthvideo.workflows.storyboard_design import (
+                _localized_storyboard_failure,
+            )
+
+            localized = _localized_storyboard_failure(
+                root.name, 'storyboard/storyboard.yaml', exc,
+                scene_ids=set(details), raw_scenes=data.get('scenes') if isinstance(data, dict) else None,
+            )
+            failure = replace(localized, code='agent.validation.storyboard_parts')
+        affected = set(incident_scenes(failure, details))
         if isinstance(exc, ValidationError):
             for issue in exc.errors():
                 loc = issue['loc']

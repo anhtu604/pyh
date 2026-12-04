@@ -1,0 +1,130 @@
+records:
+  - id: HIVPEP-WHO2024
+    title: Guidelines for HIV post-exposure prophylaxis
+    authors: [World Health Organization]
+    year: 2024
+    study_design: Hướng dẫn quốc tế có đánh giá độ chắc chắn bằng chứng
+    url: https://www.who.int/publications/i/item/9789240095137
+    retraction_status: clean
+    key_findings: ISBN 978-92-4-009513-7. Đối chiếu trang WHO và phần tóm tắt điều hành, phạm vi thời điểm và liệu trình PEP.
+  - id: HIVPEP-CDC2025
+    title: Antiretroviral Postexposure Prophylaxis After Sexual, Injection Drug Use, or Other Nonoccupational Exposure to HIV — CDC Recommendations, United States, 2025
+    authors: [Tanner MR, "O'Shea JG", Byrd KM, et al.]
+    year: 2025
+    study_design: Hướng dẫn lâm sàng ngoài nghề nghiệp
+    doi: 10.15585/mmwr.rr7401a1
+    url: https://www.cdc.gov/mmwr/volumes/74/rr/rr7401a1.htm
+    journal: MMWR Recommendations and Reports
+    retraction_status: clean
+    key_findings: Bản HTML chính thức có thông báo đính chính. Đối chiếu phần khuyến cáo về chỉ định, khởi trị và xét nghiệm ngày 2026-12-01.
+  - id: HIVPEP-APP2025
+    title: "Appendix A: Known or Possible HIV Exposure Scenarios and Associated Nonoccupational Postexposure Prophylaxis Considerations"
+    authors: [Centers for Disease Control and Prevention]
+    year: 2025
+    study_design: Phụ lục phân tầng tình huống của hướng dẫn CDC
+    url: https://www.cdc.gov/mmwr/volumes/74/rr/rr7401a1_appendixa.htm
+    retraction_status: clean
+    key_findings: Toàn văn bảng tình huống. Phân biệt phơi nhiễm tình dục với tai nạn kim bị bỏ ngoài cộng đồng.
+  - id: HIVPEP-VN5968
+    title: Hướng dẫn điều trị và chăm sóc HIV/AIDS ban hành kèm Quyết định 5968/QĐ-BYT
+    authors: [Bộ Y tế Việt Nam]
+    year: 2021
+    study_design: Hướng dẫn quốc gia
+    url: https://thuvienphapluat.vn/van-ban/The-thao-Y-te/Quyet-dinh-5968-QD-BYT-2021-huong-dan-Dieu-tri-HIV-AIDS-499380.aspx
+    retraction_status: clean
+    key_findings: Đối chiếu toàn văn Chương 2, mục II trên bản đăng lại. Quy trình sơ cứu, đánh giá và theo dõi sau phơi nhiễm.
+  - id: HIVPEP-VN141
+    title: Nghị định 141/2024/NĐ-CP quy định chi tiết một số điều của Luật Phòng, chống HIV/AIDS
+    authors: [Chính phủ Việt Nam]
+    year: 2024
+    study_design: Quy định điều kiện kê đơn ARV tại Việt Nam
+    url: https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/10/141nd.signed.pdf
+    retraction_status: clean
+    key_findings: Áp dụng cho điều kiện người kê đơn PEP tại Việt Nam. Không dùng quy định của Hoa Kỳ để suy ra thẩm quyền trong nước.
+  - id: HIVPEP-VNBNDTW
+    title: Hướng dẫn điều trị dự phòng nhiễm HIV (PrEP & PEP)
+    authors: [Bệnh viện Bệnh Nhiệt đới Trung ương]
+    year: 2026
+    study_design: Hướng dẫn thực hành của cơ sở chuyên khoa Việt Nam
+    url: https://www.benhnhietdoi.vn/loai-benh/huong-dan-dieu-tri-du-phong-nhiem-hiv-prep-pep/
+    retraction_status: clean
+    key_findings: Mục PEP, thông tin dịch vụ trong nước. Không xác minh tồn kho tại từng điểm cấp phát.
+  - id: HIVPEP-VNSONLA
+    title: Tập huấn cập nhật hướng dẫn chăm sóc và điều trị HIV/AIDS cho cán bộ tham gia công tác điều trị ARV
+    authors: [Trung tâm Kiểm soát bệnh tật tỉnh Sơn La]
+    year: 2026
+    study_design: Thông tin triển khai dịch vụ tại địa phương
+    url: https://cdcsonla.gov.vn/Phong-chong-HIV-AIDS/tap-huan-cap-nhat-huong-dan-cham-soc-va-dieu-tri-hiv-aids-cho-can-bo-tham-gia-cong-tac-dieu-tri-arv-447481
+    retraction_status: clean
+    key_findings: Phòng khám ngoại trú HIV/AIDS và các đơn vị tham gia cung cấp hoặc phối hợp dịch vụ tại địa phương.
+  - id: HIVPEP-NEXUS2026
+    title: Clinical Guidance for PEP
+    authors: [Centers for Disease Control and Prevention]
+    year: 2026
+    study_design: Cập nhật trang hướng dẫn thực hành lâm sàng
+    url: https://www.cdc.gov/hivnexus/hcp/pep/
+    retraction_status: clean
+    key_findings: Trang cập nhật 2026-10-07, giữ mốc 24/72 giờ và 28 ngày, dẫn lại hướng dẫn nPEP 2025.
+  - id: HIVPEP-NIHLIFE
+    title: The HIV Life Cycle
+    authors: [NIH HIVinfo]
+    year: 2025
+    study_design: Tài liệu cơ chế của NIH
+    url: https://hivinfo.nih.gov/understanding-hiv/fact-sheets/hiv-life-cycle
+    retraction_status: clean
+    key_findings: Đối chiếu vai trò tế bào CD4 và các bước chung của chu kỳ HIV.
+  - id: HIVPEP-HIVGOV
+    title: Acute and Chronic HIV and AIDS
+    authors: [HIV.gov]
+    year: 2026
+    study_design: Tài liệu về diễn tiến lâm sàng và cơ chế của NIH
+    url: https://www.hiv.gov/hiv-basics/overview/about-hiv-and-aids/acute-and-chronic-hiv
+    retraction_status: clean
+    key_findings: Cập nhật 2026-08-28. Đối chiếu nhiễm HIV cấp, triệu chứng và thời gian.
+  - id: HIVPEP-SKIN
+    title: Layers of the Skin
+    authors: [OpenStax]
+    year: 2022
+    study_design: Sách giáo khoa giải phẫu và sinh lý người
+    url: https://openstax.org/books/anatomy-and-physiology-2e/pages/5-1-layers-of-the-skin
+    retraction_status: clean
+    key_findings: Đọc mục Epidermis và Dermis để kiểm tra mô và cấp máu dưới bề mặt da.
+  - id: HIVPEP-CMAJ2025
+    title: "Canadian guideline on HIV pre- and postexposure prophylaxis: 2025 update"
+    authors: [Tan DHS, Hull MW, Onyegbule SO, et al.]
+    year: 2025
+    study_design: Hướng dẫn lâm sàng dựa trên tổng hợp bằng chứng
+    pmid: '41326046'
+    pmcid: PMC12680393
+    doi: 10.1503/cmaj.250511
+    url: https://www.cmaj.ca/content/197/41/E1374
+    journal: CMAJ
+    retraction_status: clean
+    key_findings: Đọc mục thời điểm và thời lượng PEP, phân biệt mô hình động vật với bằng chứng trực tiếp ở người.
+  - id: HIVPEP-STATSKIN
+    title: "Histology, Skin"
+    authors: [Agarwal S, Krishnamurthy K]
+    year: 2023
+    study_design: Chương nền StatPearls, cập nhật 2023-05-01
+    pmid: '30726010'
+    url: https://europepmc.org/article/NBK/NBK537325
+    retraction_status: clean
+    key_findings: Định danh khớp ứng viên Europe PMC. Mục mô và cấp máu có nguồn giáo khoa OpenStax kiểm được độc lập.
+  - id: HIVPEP-FORD2015
+    title: "Starter packs versus full prescription of antiretroviral drugs for postexposure prophylaxis: a systematic review"
+    authors: [Ford N, Venter F, Irvine C, Beanland RL, Shubber Z]
+    year: 2015
+    study_design: Tổng quan hệ thống về cách cấp thuốc và hoàn thành liệu trình
+    pmid: '25972501'
+    doi: 10.1093/cid/civ093
+    url: https://europepmc.org/article/MED/25972501
+    retraction_status: clean
+    key_findings: Khác biệt về kết cục hoàn thành liệu trình. Không chứng minh thời lượng tối thiểu có hiệu quả dự phòng.
+  - id: HIVPEP-TCELL
+    title: "The Adaptive Immune Response: T lymphocytes and Their Functional Types"
+    authors: [OpenStax]
+    year: 2022
+    study_design: Sách giáo khoa sinh lý miễn dịch
+    url: https://openstax.org/books/anatomy-and-physiology-2e/pages/21-3-the-adaptive-immune-response-t-lymphocytes-and-their-functional-types
+    retraction_status: clean
+    key_findings: Mục Helper T Cells. Giải thích chức năng điều phối của tế bào T hỗ trợ.

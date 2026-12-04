@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 import yaml
+from pydantic import ValidationError
 
 from healthvideo.domain.asset_manifest import AssetManifest
 from healthvideo.domain.clip_plan import ClipPlan
@@ -16,7 +17,11 @@ from healthvideo.domain.outline import Outline, validate_outline
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
-from healthvideo.domain.storyboard import Storyboard, validate_style_a_mascot_poses
+from healthvideo.domain.storyboard import (
+    Storyboard,
+    StoryboardSceneError,
+    validate_style_a_mascot_poses,
+)
 from healthvideo.storage.files import (
     canonical_json_hash,
     read_agent_yaml,
@@ -95,6 +100,75 @@ def normalize_outro(data: dict, script) -> dict:
     return {**data, "scenes": updated_scenes}
 
 
+def _localized_storyboard_failure(
+    revision_id: str,
+    path: str,
+    exc: BaseException,
+    *,
+    scene_ids: set[str] | None = None,
+    raw_scenes: list | None = None,
+    prefix: str = "",
+) -> incidents.Incident:
+    valid_ids = set(scene_ids or ())
+    if not valid_ids and isinstance(raw_scenes, list):
+        valid_ids = {
+            str(item["id"])
+            for item in raw_scenes
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"]
+        }
+    scenes: list[str] = []
+    field: str | None = None
+
+    def add_scene(scene_id: str) -> None:
+        if scene_id and (not valid_ids or scene_id in valid_ids) and scene_id not in scenes:
+            scenes.append(scene_id)
+
+    if isinstance(exc, StoryboardSceneError):
+        for sid in exc.scenes:
+            add_scene(sid)
+        field = exc.field
+    elif isinstance(exc, ValidationError):
+        for issue in exc.errors():
+            inner = (issue.get("ctx") or {}).get("error")
+            if isinstance(inner, StoryboardSceneError):
+                for sid in inner.scenes:
+                    add_scene(sid)
+                if field is None and inner.field:
+                    field = inner.field
+            loc = issue.get("loc") or ()
+            if (
+                len(loc) > 1
+                and loc[0] == "scenes"
+                and isinstance(loc[1], int)
+                and isinstance(raw_scenes, list)
+                and 0 <= loc[1] < len(raw_scenes)
+                and isinstance(raw_scenes[loc[1]], dict)
+                and isinstance(raw_scenes[loc[1]].get("id"), str)
+            ):
+                add_scene(raw_scenes[loc[1]]["id"])
+                if field is None and len(loc) > 2:
+                    field = str(loc[2])
+
+    raw_message = str(exc) or type(exc).__name__
+    message = f"{prefix}{raw_message}" if prefix else raw_message
+    target = incidents.Target(
+        file=path,
+        scene=scenes[0] if len(scenes) == 1 else None,
+        field=field if len(scenes) == 1 else None,
+    )
+    details = {"findings": [{"scenes": list(scenes), "message": message}]} if scenes else None
+    return incidents.Incident(
+        revision_id,
+        "storyboard_design",
+        "agent.validation.storyboard",
+        target,
+        "",
+        "deterministic_data",
+        message,
+        details=details,
+    )
+
+
 def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
     """Return the first failed storyboard check with its artifact target."""
     revision_id = ""
@@ -128,10 +202,15 @@ def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
         script = Script.model_validate(read_yaml(revision / required[0]))
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
         return failure(required[0], f"script/script.yaml lỗi: {exc}")
+    raw_storyboard = None
     try:
-        storyboard = Storyboard.model_validate(read_yaml(revision / required[1]))
+        raw_storyboard = read_yaml(revision / required[1])
+        storyboard = Storyboard.model_validate(raw_storyboard)
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-        return failure(required[1], f"storyboard/storyboard.yaml lỗi: {exc}")
+        raw_scenes = raw_storyboard.get("scenes") if isinstance(raw_storyboard, dict) else None
+        return _localized_storyboard_failure(
+            revision_id, required[1], exc, raw_scenes=raw_scenes, prefix="storyboard/storyboard.yaml lỗi: "
+        )
     try:
         assets = AssetManifest.model_validate(read_yaml(revision / required[2]))
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
@@ -160,7 +239,12 @@ def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
             "", "deterministic_data", str(exc),
         )
     except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-        return failure(required[1], str(exc) or type(exc).__name__)
+        return _localized_storyboard_failure(
+            revision_id,
+            required[1],
+            exc,
+            scene_ids={scene.id for scene in storyboard.scenes},
+        )
     clip_path = revision / "script/clip-plan.yaml"
     if storyboard.format_profile == "youtube_long" and clip_path.is_file():
         try:
