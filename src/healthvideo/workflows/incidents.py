@@ -1069,7 +1069,7 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
 
 
 def mark_ticket_obsolete(root: Path, ticket_id: str, *, reason: str = "") -> dict[str, Any]:
-    """Mark an open ticket obsolete so it cannot block the project or accept commit closes."""
+    """Mark an open ticket obsolete so it cannot block the project or grant a retry."""
     directory = _ticket_directory(root)
     with _lock(directory / ".tickets-lock"):
         ticket = read_ticket(root, ticket_id)
@@ -1097,10 +1097,12 @@ def _record_ticket_release(root: Path, ticket: dict[str, Any]) -> None:
             entry["releases"].append({"at": ticket["fixed_at"], "why": "ticket_fixed", "source": source, "commit": ticket["fixed_by"]})
 
 
-def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, assets: bool = False) -> None:
-    if assets and commit is not None:
-        raise ValueError("Chọn một trong hai tùy chọn --assets hoặc --commit.")
-    if not assets and not re.fullmatch(r"[0-9a-fA-F]{7,40}", commit or ""):
+def close_ticket(
+    root: Path, ticket_id: str, *, commit: str | None = None, assets: bool = False, env: bool = False,
+) -> None:
+    if sum((commit is not None, assets, env)) != 1:
+        raise ValueError("Chọn đúng một tùy chọn trong --commit, --assets và --env.")
+    if commit is not None and not re.fullmatch(r"[0-9a-fA-F]{7,40}", commit):
         raise ValueError("Cần mã commit Git từ 7 đến 40 ký tự hex.")
     commit = (commit or "").lower()
     directory = _ticket_directory(root)
@@ -1108,7 +1110,7 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, asset
         ticket = read_ticket(root, ticket_id)
         _logs(root, ticket.get("slug") or "")
         if ticket["status"] == "obsolete":
-            raise ValueError("Phiếu kỹ thuật đã lỗi thời (obsolete), không thể đóng bằng commit.")
+            raise ValueError("Phiếu kỹ thuật đã lỗi thời (obsolete), không thể đóng.")
         paths = ticket_asset_paths(ticket)
         if assets and not paths:
             raise ValueError("Tùy chọn --assets yêu cầu phiếu dựng hình có tên PNG cụ thể.")
@@ -1116,15 +1118,14 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, asset
             raise ValueError("Dùng --assets để đóng phiếu dựng hình này.")
         fixed_by = str(ticket.get("fixed_by") or "")
         if ticket["status"] == "open":
-            opened_on = str(ticket.get("code_version") or "").lower()
-            if commit and opened_on and (
-                opened_on.startswith(commit) or commit.startswith(opened_on)
-            ):
-                raise ValueError("Cần commit mới để thử lại bước produce.")
-            for fix in ticket.get("previous_fixes", ()):
-                previous = str(fix.get("fixed_by") or "").lower()
-                if commit and previous and (previous.startswith(commit) or commit.startswith(previous)):
-                    raise ValueError("Commit này đã cấp một lượt thử cho phiếu.")
+            if commit:
+                opened_on = str(ticket.get("code_version") or "").lower()
+                if opened_on and (opened_on.startswith(commit) or commit.startswith(opened_on)):
+                    raise ValueError("Cần commit mới để thử lại bước produce.")
+                for fix in ticket.get("previous_fixes", ()):
+                    previous = str(fix.get("fixed_by") or "").lower()
+                    if previous and (previous.startswith(commit) or commit.startswith(previous)):
+                        raise ValueError("Commit này đã cấp một lượt thử cho phiếu.")
             if assets:
                 from healthvideo.workflows.production_retry import production_incident
 
@@ -1138,9 +1139,14 @@ def close_ticket(root: Path, ticket_id: str, *, commit: str | None = None, asset
                 fixed_by = _asset_ticket_fix(root, ticket, paths)
             else:
                 fixed_by = commit
-            ticket.update(status="fixed", fixed_by=fixed_by, fixed_at=_now().isoformat())
+            fixed_at = _now().isoformat()
+            ticket.update(status="fixed", fixed_by=f"env:{fixed_at}" if env else fixed_by, fixed_at=fixed_at)
             write_yaml_atomic(directory / f"{ticket_id}.yaml", {k: v for k, v in ticket.items() if k != "id"})
-        elif ticket["status"] != "fixed" or not (fixed_by.startswith("assets:") if assets else fixed_by.lower() == commit):
+        elif ticket["status"] != "fixed" or not (
+            (assets and fixed_by.startswith("assets:"))
+            or (env and fixed_by.startswith("env:"))
+            or (commit and fixed_by.lower() == commit)
+        ):
             raise ValueError("Phiếu kỹ thuật đã đóng.")
         _record_ticket_release(root, ticket)
     if assets:

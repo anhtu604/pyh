@@ -616,15 +616,18 @@ def ticket_list(root: Root = Path(".")) -> None:
 @ticket_app.command("close")
 def ticket_close(ticket_id: str, *, commit: Annotated[str | None, typer.Option("--commit")] = None,
                  assets: Annotated[bool, typer.Option("--assets", help="Dùng hình mới để đóng phiếu dựng hình")] = False,
+                 env: Annotated[bool, typer.Option(
+                     "--env", help="Môi trường đã sửa (cài lại thư viện...), thử lại không cần commit mới",
+                 )] = False,
                  root: Root = Path(".")) -> None:
     from healthvideo.workflows.incidents import close_ticket
 
     try:
-        close_ticket(root, ticket_id, commit=commit, assets=assets)
+        close_ticket(root, ticket_id, commit=commit, assets=assets, env=env)
     except (OSError, ValueError) as error:
         _echo_error(error)
         raise typer.Exit(1) from error
-    typer.echo(f"Đã đóng phiếu {ticket_id} ({'assets' if assets else commit}).")
+    typer.echo(f"Đã đóng phiếu {ticket_id} ({'env' if env else 'assets' if assets else commit}).")
 
 
 @ticket_app.command("requeue-assets")

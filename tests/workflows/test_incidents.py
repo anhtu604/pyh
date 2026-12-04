@@ -208,6 +208,56 @@ def test_close_ticket_releases_once(tmp_path):
         incidents.close_ticket(tmp_path, path.stem, commit="abc1234")
 
 
+def test_close_ticket_with_env_releases_produce_once(tmp_path, monkeypatch):
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.workflows import app_update, decision, production_retry
+    from tests.helpers import create_v2_project_fixture
+
+    monkeypatch.setattr(app_update, "startup_version", lambda: {"hash": "abc1234"})
+    project = create_v2_project_fixture(tmp_path / "projects")
+    state = WorkflowState.PRODUCTION_IN_PROGRESS
+    manifest = project / "project.yaml"
+    write_yaml_atomic(manifest, {**read_yaml(manifest), "state": state.value})
+    incident = sample(revision="001", klass="code_defect")
+    production_retry.record_failure(tmp_path, project, state, incidents.IncidentError(incident))
+    ticket, = incidents.open_tickets(tmp_path)
+    assert ticket["status"] == "open"
+    assert decision.next_action(tmp_path, project.name).kind == "await_dev"
+    with pytest.raises(ValueError, match="Cần commit mới"):
+        incidents.close_ticket(tmp_path, ticket["id"], commit=ticket["code_version"])
+
+    incidents.close_ticket(tmp_path, ticket["id"], env=True)
+    fixed = incidents.read_ticket(tmp_path, ticket["id"])
+    assert fixed["status"] == "fixed"
+    assert fixed["fixed_by"] == f"env:{fixed['fixed_at']}"
+    incidents.close_ticket(tmp_path, ticket["id"], env=True)
+    assert incidents.read_ticket(tmp_path, ticket["id"]) == fixed
+
+    path = tmp_path / "topics" / "logs" / project.name / "holds.yaml"
+    assert path.is_file()
+    journal = read_hold_yaml(path.with_name("incidents.yaml"))
+    release, = [item for row in journal["incidents"] for item in row["releases"]]
+    assert release["why"] == "ticket_fixed" and release["commit"] == fixed["fixed_by"]
+    action = decision.next_action(tmp_path, project.name)
+    assert action.kind == "run" and action.step == "produce" and action.retry
+
+
+@pytest.mark.parametrize("options", [{}, {"env": True, "commit": "abc1234"}, {"env": True, "assets": True}])
+def test_close_ticket_requires_one_option(tmp_path, options):
+    path = incidents.open_ticket(tmp_path, "topic", sample(), cause="cause")
+    with pytest.raises(ValueError, match="Chọn đúng một"):
+        incidents.close_ticket(tmp_path, path.stem, **options)
+    assert read_yaml(path)["status"] == "open"
+
+
+def test_close_asset_ticket_rejects_env(tmp_path):
+    incident = sample(code="needs_asset.visual_exhausted")
+    path = incidents.open_ticket(tmp_path, "topic", incident, cause="cause")
+    write_yaml_atomic(path, {**read_yaml(path), "files": ["assets/scene.png"]})
+    with pytest.raises(ValueError, match="Dùng --assets"):
+        incidents.close_ticket(tmp_path, path.stem, env=True)
+
+
 def test_legacy_records_load(tmp_path):
     from healthvideo.workflows.playbook import normalize_auto_counts
 
@@ -321,7 +371,8 @@ def test_open_ticket_handles_missing_startup_hash(tmp_path, monkeypatch):
     assert read_yaml(path)["code_version"] is None
 
 
-def test_mark_ticket_obsolete_and_reject_close_ticket(tmp_path):
+@pytest.mark.parametrize("options", [{"commit": "abc1234"}, {"env": True}])
+def test_mark_ticket_obsolete_and_reject_close_ticket(tmp_path, options):
     incident = sample(klass="code_defect", target=incidents.Target(file="src/file.py"))
     path = incidents.open_ticket(tmp_path, "topic", incident, cause="stale")
     updated = incidents.mark_ticket_obsolete(tmp_path, path.stem, reason="obsolete budget")
@@ -329,7 +380,7 @@ def test_mark_ticket_obsolete_and_reject_close_ticket(tmp_path):
     assert updated.get("obsolete_at")
     assert not incidents.open_tickets(tmp_path)
     with pytest.raises(ValueError, match="obsolete"):
-        incidents.close_ticket(tmp_path, path.stem, commit="abc1234")
+        incidents.close_ticket(tmp_path, path.stem, **options)
 
 
 def test_classify_exception_review_budget_is_doctor_decision(tmp_path):
