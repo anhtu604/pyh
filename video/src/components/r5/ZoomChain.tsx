@@ -229,7 +229,7 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
   });
 
   const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
-  const enterOpacity = r5EaseOut(localFrame / 16);
+  const enterOpacity = Number((0.92 + 0.08 * r5EaseOut(localFrame / 10)).toFixed(3));
   const reticleRadius = toAnchor.radius ?? 48;
 
   const localFromX = geom.fromPoint.x - geom.stageBox.left;
@@ -258,7 +258,7 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
         style={{
           position: 'absolute',
           inset: 0,
-          opacity: Math.max(0.01, enterOpacity),
+          opacity: enterOpacity,
           transform: `translate(${geom.camera.tx.toFixed(1)}px, ${geom.camera.ty.toFixed(1)}px) scale(${geom.camera.scale.toFixed(4)})`,
           transformOrigin: `${geom.camera.originX.toFixed(1)}px ${geom.camera.originY.toFixed(1)}px`,
         }}

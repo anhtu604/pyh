@@ -159,7 +159,7 @@ export const ReferenceDistribution: React.FC<ReferenceDistributionProps> = ({
 
   const geom = computeDistributionGeometry(layout, Boolean(cohort && cohort.total > 0));
   const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
-  const enterOpacity = r5EaseOut(localFrame / 14);
+  const enterOpacity = Number((0.92 + 0.08 * r5EaseOut(localFrame / 10)).toFixed(3));
   const drawProgress = r5EaseInOut(localFrame / 28);
 
   const sorted = [...points]
@@ -206,7 +206,7 @@ export const ReferenceDistribution: React.FC<ReferenceDistributionProps> = ({
         backgroundColor: R5_PALETTE.bg,
         fontFamily: FONT_FAMILY,
         overflow: 'hidden',
-        opacity: Math.max(0.01, enterOpacity),
+        opacity: enterOpacity,
       }}
     >
       {/* Header + mandatory illustrative badge */}

@@ -106,7 +106,7 @@ export const VnLabSheet: React.FC<VnLabSheetProps> = ({
   const {sheetBox} = computeVnLabSheetGeometry(layout);
 
   const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
-  const opacity = r5EaseOut(localFrame / 14);
+  const opacity = Number((0.92 + 0.08 * r5EaseOut(localFrame / 10)).toFixed(3));
   const clampedRename = r5Clamp01(renameProgress);
 
   const displayRows: readonly VnLabRow[] =
@@ -139,7 +139,7 @@ export const VnLabSheet: React.FC<VnLabSheetProps> = ({
           boxShadow: '0 18px 40px rgba(18, 48, 74, 0.16)',
           overflow: 'hidden',
           color: R5_PALETTE.navy,
-          opacity: Math.max(0.01, opacity),
+          opacity,
           boxSizing: 'border-box',
         }}
       >

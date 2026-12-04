@@ -497,6 +497,8 @@ export const resolveActiveR5Shot = (
   return {shots, activeShot, activeIndex, previousShot, nextShot, anchorTransition};
 };
 
+export const R5_SHOT_CROSSFADE_FRAMES = 6;
+
 export type R5ShotSceneProps = {
   scene: Scene;
   r5Contract?: R5Contract | null;
@@ -509,7 +511,7 @@ export type R5ShotSceneProps = {
 /**
  * R5 production scene renderer.
  * - Routes strictly through R5_COMPONENT_REGISTRY (fail closed on unknown component or missing data).
- * - Renders a single primary viewpoint per shot with anchor-based shot transitions.
+ * - Renders a single primary viewpoint per shot with overlapping cross-fade at shot boundaries.
  * - Never renders burned-in captions or narration bands in 16:9; renders 9:16 captions while preserving word timings.
  */
 export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
@@ -524,7 +526,7 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
   const layout = useLayout();
   const portrait = isPortraitLayout(layout);
 
-  const {shots, activeShot, previousShot, nextShot, anchorTransition} = resolveActiveR5Shot(
+  const {shots, activeShot, activeIndex, previousShot, nextShot, anchorTransition} = resolveActiveR5Shot(
     scene,
     effectiveFrame,
   );
@@ -532,7 +534,13 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
   const renderer = R5_COMPONENT_REGISTRY[activeShot.component];
   const shotAssets = resolveShotAssets(scene.id, activeShot, providedAssets);
   const localShotFrame = Math.max(0, effectiveFrame - activeShot.start_frame);
-  const transitionOpacity = previousShot ? r5EaseOut(localShotFrame / 8) : 1;
+  const inCrossfade = Boolean(previousShot && localShotFrame < R5_SHOT_CROSSFADE_FRAMES);
+  const incomingOpacity = inCrossfade
+    ? Number(r5EaseOut(localShotFrame / R5_SHOT_CROSSFADE_FRAMES).toFixed(4))
+    : 1;
+  const outgoingOpacity = inCrossfade
+    ? Number((1 - incomingOpacity).toFixed(4))
+    : 0;
   const hasMascot = Boolean(scene.visual_assets?.some((a) => a.role === 'mascot'));
 
   const element = renderer({
@@ -548,6 +556,22 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
     stageActions,
   });
 
+  const outgoingElement =
+    inCrossfade && previousShot
+      ? R5_COMPONENT_REGISTRY[previousShot.component]({
+          scene,
+          shot: previousShot,
+          previousShot: activeIndex > 1 ? shots[activeIndex - 2] : null,
+          nextShot: activeShot,
+          allShots: shots,
+          layout,
+          frame: Math.max(previousShot.start_frame, previousShot.end_frame - 1),
+          assets: resolveShotAssets(scene.id, previousShot, providedAssets),
+          r5Contract,
+          stageActions,
+        })
+      : null;
+
   return (
     <AbsoluteFill
       data-r5-scene={scene.id}
@@ -559,10 +583,27 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
       style={{
         backgroundColor: R5_PALETTE.bg,
         overflow: 'hidden',
-        opacity: Math.max(0.01, transitionOpacity),
+        opacity: 1,
       }}
     >
-      {element}
+      {inCrossfade && outgoingElement ? (
+        <>
+          <AbsoluteFill
+            data-r5-transition-layer="outgoing"
+            style={{opacity: outgoingOpacity}}
+          >
+            {outgoingElement}
+          </AbsoluteFill>
+          <AbsoluteFill
+            data-r5-transition-layer="incoming"
+            style={{opacity: incomingOpacity}}
+          >
+            {element}
+          </AbsoluteFill>
+        </>
+      ) : (
+        element
+      )}
       {shouldRenderCaptions(layout) ? (
         <Captions
           variant={scene.words?.length ? 'shorts' : undefined}

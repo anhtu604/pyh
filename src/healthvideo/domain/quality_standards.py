@@ -6,7 +6,7 @@ report source intervals are composition-relative. No clinical values live here.
 from __future__ import annotations
 
 import re
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import (
@@ -41,6 +41,8 @@ D4_EXHAUSTED_POLICY = "stop_and_present_to_doctor"
 R5_MAX_SIMULTANEOUS_LABELS = 2
 R5_MAX_LABEL_WORDS = 3
 R5_MAX_TAKEAWAY_WORDS = 8
+R5_MAX_ASSET_SCENES = 3
+R5_MAX_STORYSHOT_SHARE = 0.5
 
 
 def r5_standard_snapshot() -> dict[str, object]:
@@ -294,7 +296,12 @@ class QualityReport(R5Model):
         return self
 
 
-def validate_r5_contract(board: Storyboard, script: Script) -> None:
+def validate_r5_contract(
+    board: Storyboard,
+    script: Script,
+    *,
+    check_visual_variety: bool = False,
+) -> None:
     """Validate ID/phrase mapping, never judge medical meaning or mutate the script.
 
     Manifest membership and aligned anchor resolution belong to later integration.
@@ -307,7 +314,21 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
         too_long = []
         component_issues = []
         component_findings = []
-        for scene in board.scenes:
+        repo = Path(__file__).resolve().parents[3]
+        long_form_ids = {
+            s.id
+            for s in long_form_storyboard(board).scenes
+            if s.clip_only is None and s.visual != "brand_outro"
+        }
+        subject_cues: dict[str, tuple[str, ...]] = {}
+        # Map asset_path -> [(scene_id, first_shot_id, scene_start, scene_end)] in scene order.
+        asset_scenes: dict[str, list[tuple[str, str, int, int]]] = {}
+        storyshot_count = 0
+        non_card_shot_count = 0
+        # Map scene_id -> (storyshot_count, first_storyshot_id, scene_start, scene_end, order_idx).
+        storyshot_by_scene: dict[str, tuple[int, str, int, int, int]] = {}
+        for scene_idx, scene in enumerate(board.scenes):
+            is_main_content_scene = scene.id in long_form_ids
             has_mascot = any(asset.role == "mascot" for asset in scene.visual_assets)
             # VisualAssetRef enforces relative POSIX paths. Remotion also rejects
             # colons anywhere and whitespace in older scene asset references.
@@ -319,6 +340,24 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
             has_tier = any(shot.tier for shot in scene.shots)
             scene_end = scene.start_frame + scene.duration_frames
             for shot in scene.shots:
+                if is_main_content_scene:
+                    for asset_path in shot.asset_paths:
+                        entries = asset_scenes.setdefault(asset_path, [])
+                        if not any(entry[0] == scene.id for entry in entries):
+                            entries.append((scene.id, shot.id, scene.start_frame, scene_end))
+                    if shot.component not in {"TakeawayCard", "CreditCard"}:
+                        non_card_shot_count += 1
+                        if shot.component == "StoryShot":
+                            storyshot_count += 1
+                            prev = storyshot_by_scene.get(scene.id)
+                            if prev is None:
+                                storyshot_by_scene[scene.id] = (
+                                    1, shot.id, scene.start_frame, scene_end, scene_idx,
+                                )
+                            else:
+                                storyshot_by_scene[scene.id] = (
+                                    prev[0] + 1, prev[1], prev[2], prev[3], prev[4],
+                                )
                 # Mirror R5ShotScene.tsx preconditions so the storyboard fails here, not in Remotion.
                 kinds = {w.kind for w in shot.text_windows}
                 where = f"Scene {scene.id} shot {shot.id}: {shot.component}"
@@ -343,12 +382,35 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
                         requirements.append(("asset_path", "at least one licensed asset_path"))
                     if "label" not in kinds and not shot.actions:
                         requirements.append(("landmark", "at least one label text_window or action positioning landmark"))
-                if shot.component == "ScaleChain" and not has_tier and not any(
-                    part.strip()
-                    for window in shot.text_windows if window.kind == "scale_bar"
-                    for part in re.split(r"→|->", window.text)
-                ):
-                    requirements.append(("tier_or_scale_bar", "a non-null tier or scale_bar text_window"))
+                if shot.component == "ScaleChain":
+                    if not has_tier and not any(
+                        part.strip()
+                        for window in shot.text_windows if window.kind == "scale_bar"
+                        for part in re.split(r"→|->", window.text)
+                    ):
+                        requirements.append(("tier_or_scale_bar", "a non-null tier or scale_bar text_window"))
+                    if check_visual_variety and scene.anatomy is not None:
+                        subject = scene.anatomy.subject
+                        if subject not in subject_cues:
+                            from healthvideo.visuals.anatomy_library import cue_actions
+
+                            subject_cues[subject] = cue_actions(repo, subject)
+                        valid_cues = subject_cues[subject]
+                        invalid_actions = [
+                            f"{action.change}/{action.outcome}"
+                            for action in shot.actions
+                            if action.change not in valid_cues and action.outcome not in valid_cues
+                        ]
+                        if invalid_actions:
+                            valid_list = ", ".join(valid_cues)
+                            bad_list = ", ".join(invalid_actions)
+                            requirements.append((
+                                "action_cue",
+                                (
+                                    f"action change or outcome in valid cues [{valid_list}] for {subject} "
+                                    f"(invalid: {bad_list})"
+                                ),
+                            ))
                 if shot.component == "TakeawayCard" and not kinds & {"takeaway", "question"}:
                     requirements.append(("takeaway_window", "a takeaway or question text_window"))
                 for rule, requirement in requirements:
@@ -369,13 +431,65 @@ def validate_r5_contract(board: Storyboard, script: Script) -> None:
                     if window.kind in {"takeaway", "question"} and not 1 <= words <= R5_MAX_TAKEAWAY_WORDS:
                         too_long.append(f"Scene {scene.id} shot {shot.id}: TakeawayCard {window.kind} needs "
                                         f"1..{R5_MAX_TAKEAWAY_WORDS} words, got {words}")
+        if check_visual_variety:
+            for asset_path, entries in asset_scenes.items():
+                if len(entries) > R5_MAX_ASSET_SCENES:
+                    kept = ",".join(sid for sid, _, _, _ in entries[:R5_MAX_ASSET_SCENES])
+                    for scene_id, shot_id, s_start, s_end in entries[R5_MAX_ASSET_SCENES:]:
+                        message = (
+                            f"dùng hình khác, hình '{asset_path}' đã dùng ở {kept} "
+                            f"(tối đa {R5_MAX_ASSET_SCENES} cảnh)"
+                        )
+                        component_findings.append({
+                            "scenes": [scene_id],
+                            "shot": shot_id,
+                            "rule": "visual.asset_reuse",
+                            "message": message,
+                        })
+                        component_issues.append(
+                            f"Scene {scene_id} shot {shot_id} frame [{s_start},{s_end}): "
+                            f"{message}; owner=storyboard_director"
+                        )
+            if non_card_shot_count > 0:
+                storyshot_share = storyshot_count / non_card_shot_count
+                if storyshot_share > R5_MAX_STORYSHOT_SHARE:
+                    max_allowed = int(non_card_shot_count * R5_MAX_STORYSHOT_SHARE)
+                    needed = storyshot_count - max_allowed
+                    ranked = sorted(
+                        storyshot_by_scene.items(),
+                        key=lambda item: (-item[1][0], item[1][4]),
+                    )
+                    covered = 0
+                    for scene_id, (count, shot_id, s_start, s_end, _idx) in ranked:
+                        message = (
+                            f"đổi bớt StoryShot ({count} shot) sang component minh hoạ/cơ chế khác; "
+                            f"tỷ lệ StoryShot {storyshot_count}/{non_card_shot_count} "
+                            f"({storyshot_share:.1%}) vượt ngưỡng {R5_MAX_STORYSHOT_SHARE:.0%}"
+                        )
+                        component_findings.append({
+                            "scenes": [scene_id],
+                            "shot": shot_id,
+                            "rule": "visual.storyshot_share",
+                            "message": message,
+                        })
+                        component_issues.append(
+                            f"Scene {scene_id} shot {shot_id} frame [{s_start},{s_end}): "
+                            f"{message}; owner=storyboard_director"
+                        )
+                        covered += count
+                        if covered >= needed:
+                            break
         if component_issues:
             from healthvideo.workflows import incidents
 
             first = component_findings[0]
             raise incidents.validation_error(
                 'storyboard_design', 'r5.presentation',
-                incidents.Target(file='storyboard/storyboard.yaml', scene=first['scenes'][0], shot=first['shot']),
+                incidents.Target(
+                    file='storyboard/storyboard.yaml',
+                    scene=first['scenes'][0] if first['scenes'] else None,
+                    shot=first['shot'],
+                ),
                 "R5 storyboard contract failed:\n" + "\n".join(component_issues),
                 details={'findings': component_findings},
             )

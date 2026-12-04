@@ -238,6 +238,55 @@ describe('ScaleChain', () => {
       }
     },
   );
+
+  it('does not trigger fallback cue animations when action change/outcome do not match CUE_ACTIONS', () => {
+    const shot = makeShot({
+      id: 'SH-UNMATCHED-CUE',
+      component: 'ScaleChain',
+      tier: 'organ',
+      start_frame: 0,
+      end_frame: 120,
+      actions: [
+        {
+          actor: 'muscle',
+          compartment: 'fiber',
+          change: 'dinh_vi_mo_co',
+          outcome: 'hien_hoat_dong_tao_protein',
+          start_frame: 0,
+          end_frame: 60,
+        },
+        {
+          actor: 'muscle',
+          compartment: 'fiber',
+          change: 'cap_nguyen_lieu_cho_co',
+          outcome: 'duy_tri_tong_hop_protein',
+          start_frame: 60,
+          end_frame: 120,
+        },
+      ],
+    });
+    const anatomy = {
+      subject: 'muscle_protein_turnover' as const,
+      state: 'normal' as const,
+      severity: 0.0,
+      motion: 'progressive',
+    };
+    const early = computeScaleChainAnatomyState(shot, LAYOUTS.youtube_long, anatomy, 30);
+    const late = computeScaleChainAnatomyState(shot, LAYOUTS.youtube_long, anatomy, 90);
+
+    expect(early.activeActionIndex).toBe(0);
+    expect(late.activeActionIndex).toBe(1);
+    expect(late.visibleLabels.length).toBeGreaterThanOrEqual(early.visibleLabels.length);
+    expect(early.cueProgress).toBeDefined();
+    expect(late.cueProgress).toBeDefined();
+    expect(Object.keys(early.cueProgress ?? {}).length).toBeGreaterThan(0);
+    for (const val of Object.values(early.cueProgress ?? {})) {
+      expect(val).toBe(0);
+    }
+    for (const val of Object.values(late.cueProgress ?? {})) {
+      expect(val).toBe(0);
+    }
+  });
 });
 
 describe('ZoomChain', () => {

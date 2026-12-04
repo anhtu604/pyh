@@ -11,6 +11,7 @@ import {
 } from '../types';
 import {
   R5_COMPONENT_REGISTRY,
+  R5_SHOT_CROSSFADE_FRAMES,
   R5ShotScene,
   resolveActiveR5Shot,
   type R5ComponentId,
@@ -577,4 +578,64 @@ describe('R5ShotScene registry routing and caption policy', () => {
       /S04-EMPTY\/SH-S02-STORY.*StoryShot requires/i,
     );
   });
+
+  it('cross-fades overlapping outgoing and incoming shots at shot boundaries without blank white frames', () => {
+    const shot1 = makeShotForComponent('TakeawayCard', {
+      id: 'S01_SH01',
+      start_frame: 0,
+      end_frame: 83,
+      actions: [],
+      text_windows: [
+        {
+          kind: 'takeaway',
+          text: 'Điểm chốt mở đầu',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 83,
+        },
+      ],
+    });
+    const shot2 = makeShotForComponent('StoryShot', {
+      id: 'S01_SH02',
+      start_frame: 83,
+      end_frame: 160,
+      actions: [],
+      asset_paths: ['assets/medanim/sample-organ.svg'],
+    });
+    const scene = makeScene([shot1, shot2], {id: 'S01', duration_frames: 160});
+
+    for (let f = 83; f < 83 + R5_SHOT_CROSSFADE_FRAMES; f++) {
+      const html = renderScene(scene, LAYOUTS.youtube_long, f);
+      expect(html).not.toContain('opacity:0.01');
+      const outgoingMatch = html.match(/data-r5-transition-layer="outgoing"[^>]*style="[^"]*opacity:([0-9.]+)/);
+      const incomingMatch = html.match(/data-r5-transition-layer="incoming"[^>]*style="[^"]*opacity:([0-9.]+)/);
+      expect(outgoingMatch).not.toBeNull();
+      expect(incomingMatch).not.toBeNull();
+      const outgoingOp = Number(outgoingMatch![1]);
+      const incomingOp = Number(incomingMatch![1]);
+      // Combined overlapping opacity stays at 1.0 and primary visible layer is always >= 0.5 (>= 30%).
+      expect(outgoingOp + incomingOp).toBeCloseTo(1, 3);
+      expect(Math.max(outgoingOp, incomingOp)).toBeGreaterThanOrEqual(0.5);
+    }
+
+    // After crossfade completes, only the incoming shot is rendered.
+    const settledHtml = renderScene(scene, LAYOUTS.youtube_long, 83 + R5_SHOT_CROSSFADE_FRAMES);
+    expect(settledHtml).not.toContain('data-r5-transition-layer="outgoing"');
+    expect(settledHtml).toContain('data-r5-component="StoryShot"');
+    expect(settledHtml).not.toContain('opacity:0.01');
+  });
+
+  it.each(['ZoomChain', 'ReferenceDistribution', 'VnLabSheet', 'CreditCard'] as const)(
+    'keeps %s readable at shot start frame 0 (no 0.01 white-frame dip at scene boundary)',
+    (component) => {
+      const scene = makeScene([makeShotForComponent(component, {start_frame: 0, end_frame: 180})], {id: 'S02'});
+      const html = renderScene(scene, LAYOUTS.youtube_long, 0);
+      expect(html).not.toContain('opacity:0.01');
+      const opacities = [...html.matchAll(/opacity:([0-9.]+)/g)].map((m) => Number(m[1]));
+      expect(opacities.length).toBeGreaterThanOrEqual(1);
+      // At least one primary content layer is >= 0.9 immediately at frame 0.
+      expect(Math.max(...opacities)).toBeGreaterThanOrEqual(0.9);
+    },
+  );
 });

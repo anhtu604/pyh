@@ -145,7 +145,7 @@ export const CreditCard: React.FC<CreditCardProps> = ({
 
   const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
   const pageLocalFrame = localFrame % pagination.pageDurationFrames;
-  const opacity = r5EaseOut(pageLocalFrame / 10);
+  const opacity = Number((0.92 + 0.08 * r5EaseOut(pageLocalFrame / 10)).toFixed(3));
 
   return (
     <AbsoluteFill
@@ -173,7 +173,7 @@ export const CreditCard: React.FC<CreditCardProps> = ({
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          opacity: Math.max(0.01, opacity),
+          opacity,
           boxSizing: 'border-box',
         }}
       >

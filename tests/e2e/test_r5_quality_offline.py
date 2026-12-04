@@ -161,9 +161,13 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
     (revision / "assets" / "r5").mkdir(parents=True, exist_ok=True)
     organ_svg = revision / "assets" / "r5" / "organ-zoom.svg"
     cell_svg = revision / "assets" / "r5" / "cell-leak.svg"
+    curve_svg = revision / "assets" / "r5" / "reference-curve.svg"
+    sinusoid_svg = revision / "assets" / "r5" / "sinusoid-flow.svg"
     logo_svg = revision / "assets" / "test-logo.svg"
     organ_svg.write_text("<svg xmlns='http://www.w3.org/2000/svg'><g id='organ'/></svg>", encoding="utf-8")
     cell_svg.write_text("<svg xmlns='http://www.w3.org/2000/svg'><g id='cell'/></svg>", encoding="utf-8")
+    curve_svg.write_text("<svg xmlns='http://www.w3.org/2000/svg'><g id='curve'/></svg>", encoding="utf-8")
+    sinusoid_svg.write_text("<svg xmlns='http://www.w3.org/2000/svg'><g id='sinusoid'/></svg>", encoding="utf-8")
     logo_svg.write_text("<svg xmlns='http://www.w3.org/2000/svg'><g id='brand'/></svg>", encoding="utf-8")
 
     catalog_records = [
@@ -188,6 +192,28 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
             "license_url": "https://creativecommons.org/licenses/by/4.0/",
             "license_evidence": "Synthetic CC BY 4.0 fixture record.",
             "sha256": sha256_file(cell_svg),
+        },
+        {
+            "id": "fixture-reference-curve",
+            "file": "assets/r5/reference-curve.svg",
+            "source_page": "https://smart.servier.com/smart_image/fixture-curve/",
+            "original_url": "https://smart.servier.com/fixture-curve.svg",
+            "author": "Servier Fixture",
+            "license": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "license_evidence": "Synthetic CC BY 4.0 fixture record.",
+            "sha256": sha256_file(curve_svg),
+        },
+        {
+            "id": "fixture-sinusoid-flow",
+            "file": "assets/r5/sinusoid-flow.svg",
+            "source_page": "https://smart.servier.com/smart_image/fixture-sinusoid/",
+            "original_url": "https://smart.servier.com/fixture-sinusoid.svg",
+            "author": "Servier Fixture",
+            "license": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "license_evidence": "Synthetic CC BY 4.0 fixture record.",
+            "sha256": sha256_file(sinusoid_svg),
         },
     ]
     write_yaml_atomic(revision / R5_CATALOG, {"assets": catalog_records})
@@ -608,7 +634,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                     "kind": "mechanism",
                     "tier": "clinical",
                     "component": "ReferenceDistribution",
-                    "asset_paths": ["assets/r5/organ-zoom.svg"],
+                    "asset_paths": ["assets/r5/reference-curve.svg"],
                     "question_ids": ["Q2"],
                     "start": start_anc,
                     "end": end_anc,
@@ -672,7 +698,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                     "kind": "mechanism",
                     "tier": "update",
                     "component": "ZoomChain",
-                    "asset_paths": ["assets/r5/cell-leak.svg"],
+                    "asset_paths": ["assets/r5/sinusoid-flow.svg"],
                     "question_ids": ["Q3"],
                     "start": start_anc,
                     "end": end_anc,
@@ -728,7 +754,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                     "kind": "mechanism",
                     "tier": "tissue",
                     "component": "ZoomChain",
-                    "asset_paths": ["assets/r5/organ-zoom.svg"],
+                    "asset_paths": ["assets/r5/sinusoid-flow.svg"],
                     "question_ids": ["Q1"],
                     "start": start_anc,
                     "end": _p("L06", "Khi áp lực"),

@@ -55,6 +55,7 @@ def validate_estimated_layout(
     project_dir: Path, script: Script, storyboard: Storyboard,
     assets: AssetManifest | None = None, *, clip_plan: ClipPlan | None = None,
     claims: dict[str, EvidenceClaim] | None = None,
+    check_visual_variety: bool = False,
 ) -> Storyboard:
     """Pre-gate timing check; source artifacts stay immutable, draft audio may be cached."""
     from healthvideo.render.beats import resolve_scene_beats, visual_rhythm_qa
@@ -74,6 +75,7 @@ def validate_estimated_layout(
     line_ms = measured if measured is not None else estimate_line_ms(script, project_dir)
     timed, _ = retime_storyboard(storyboard, line_ms)
     errors: list[str] = []
+    r5_findings: list[dict] = []
     if storyboard.quality_profile == 'r5_v1':
         from healthvideo.domain.quality_standards import validate_r5_contract
         from healthvideo.render.quality import (
@@ -85,7 +87,12 @@ def validate_estimated_layout(
 
         timed = R5RuntimeStoryboard.model_validate({**timed.model_dump(), 'estimated': True})
         try:
-            validate_r5_contract(timed, script)
+            validate_r5_contract(timed, script, check_visual_variety=check_visual_variety)
+        except IncidentError as error:
+            r5_findings.extend(
+                f for f in (error.incident.details or {}).get('findings') or () if isinstance(f, dict)
+            )
+            errors.append(str(error))
         except ValueError as error:
             errors.append(f'{error}; owner=storyboard_director')
         report = measure_r5_quality(timed)
@@ -192,7 +199,26 @@ def validate_estimated_layout(
             except ValueError as error:
                 errors.append(str(error))
     if errors:
-        raise ValueError('Estimated layout precheck failed:\n' + '\n'.join(errors))
+        message = 'Estimated layout precheck failed:\n' + '\n'.join(errors)
+        if r5_findings:
+            from healthvideo.workflows import incidents
+
+            unique_scenes = list(dict.fromkeys(
+                s for f in r5_findings for s in (f.get('scenes') or ()) if isinstance(s, str)
+            ))
+            single_shot = r5_findings[0].get('shot') if len(r5_findings) == 1 else None
+            raise incidents.validation_error(
+                'storyboard_design',
+                'r5.presentation',
+                incidents.Target(
+                    file='storyboard/storyboard.yaml',
+                    scene=unique_scenes[0] if len(unique_scenes) == 1 else None,
+                    shot=single_shot,
+                ),
+                message,
+                details={'findings': r5_findings},
+            )
+        raise ValueError(message)
 
     r5_assets: tuple[R5RevisionAsset, ...] = ()
     if timed.quality_profile == 'r5_v1' and used_assets:
@@ -294,6 +320,7 @@ def _validate(
     assets: AssetManifest,
     *,
     project: ProjectManifestV2,
+    check_visual_variety: bool = True,
 ) -> list[StyleIssue]:
     _ = project
     ledger = read_yaml(revision / "evidence/ledger.yaml")
@@ -342,7 +369,10 @@ def _validate(
     from healthvideo.render.beats import draft_visual_rhythm_qa
 
     if storyboard.quality_profile == 'r5_v1':
-        validate_estimated_layout(revision.parents[1], script, storyboard, assets)
+        validate_estimated_layout(
+            revision.parents[1], script, storyboard, assets,
+            check_visual_variety=check_visual_variety,
+        )
     else:
         draft_visual_rhythm_qa(long_form_scenes(storyboard))
     validate_hook_outro(script, storyboard, require_brand=True, allow_line_references=True)
@@ -525,7 +555,7 @@ def submit_medical_review(project_dir: Path) -> ProjectManifestV2:
         context={"allow_legacy_render_parity": True},
     )
     assets = AssetManifest.model_validate(read_yaml(revision / "assets/asset-manifest.yaml"))
-    validate_estimated_layout(project_dir, script, storyboard, assets)
+    validate_estimated_layout(project_dir, script, storyboard, assets, check_visual_variety=True)
     _validate(revision, script, storyboard, assets, project=project)
     if storyboard.quality_profile == "r5_v1":
         # Every submit path (CLI or factory) pins the R5 used-asset snapshot the gate reviews.

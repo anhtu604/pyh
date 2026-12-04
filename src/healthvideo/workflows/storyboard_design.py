@@ -169,6 +169,68 @@ def _localized_storyboard_failure(
     )
 
 
+def _validate_with_style_and_layout(
+    revision: Path,
+    project_dir: Path,
+    script: Script,
+    storyboard: Storyboard,
+    assets: AssetManifest,
+    *,
+    project: ProjectManifestV2,
+    clip_plan: ClipPlan | None = None,
+) -> list:
+    """Run structural, Style A mascot pose, and variety/layout checks without masking one with another."""
+    style_issues = _validate(
+        revision, script, storyboard, assets, project=project, check_visual_variety=False,
+    )
+    style_exc: StoryboardSceneError | None = None
+    if style_a_active(revision):
+        try:
+            validate_style_a_mascot_poses(storyboard)
+        except StoryboardSceneError as exc:
+            style_exc = exc
+    layout_exc: BaseException | None = None
+    try:
+        validate_estimated_layout(
+            project_dir, script, storyboard, assets, clip_plan=clip_plan, check_visual_variety=True,
+        )
+    except (incidents.IncidentError, ValueError) as exc:
+        layout_exc = exc
+
+    if style_exc is not None and layout_exc is not None:
+        combined_findings: list[dict] = [
+            {
+                "scenes": list(style_exc.scenes),
+                "field": style_exc.field,
+                "rule": "style_a.mascot_pose",
+                "message": str(style_exc),
+            }
+        ]
+        if isinstance(layout_exc, incidents.IncidentError):
+            combined_findings.extend(
+                f for f in (layout_exc.incident.details or {}).get("findings") or ()
+                if isinstance(f, dict)
+            )
+        all_scenes = list(dict.fromkeys(
+            s for f in combined_findings for s in (f.get("scenes") or ()) if isinstance(s, str)
+        ))
+        raise incidents.validation_error(
+            "storyboard_design",
+            "agent.validation.storyboard",
+            incidents.Target(
+                file="storyboard/storyboard.yaml",
+                scene=all_scenes[0] if len(all_scenes) == 1 else None,
+            ),
+            f"{style_exc}\n{layout_exc}",
+            details={"findings": combined_findings},
+        )
+    if style_exc is not None:
+        raise style_exc
+    if layout_exc is not None:
+        raise layout_exc
+    return style_issues
+
+
 def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
     """Return the first failed storyboard check with its artifact target."""
     revision_id = ""
@@ -226,10 +288,9 @@ def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
                         "content_quality", "CreditCard requires used asset metadata",
                     )
     try:
-        _validate(revision, script, storyboard, assets, project=project)
-        if style_a_active(revision):
-            validate_style_a_mascot_poses(storyboard)
-        validate_estimated_layout(project_dir, script, storyboard, assets)
+        _validate_with_style_and_layout(
+            revision, project_dir, script, storyboard, assets, project=project,
+        )
     except incidents.IncidentError as exc:
         return incidents.exception_incident(exc, revision=revision_id, station="storyboard_design")
     except SceneCitationError as exc:
@@ -360,10 +421,9 @@ def _submit_storyboard_design(
             write_yaml_atomic(
                 staging / "script/outline.yaml", outline.model_dump(mode="json")
             )
-        style_issues = _validate(staging, script, storyboard, assets, project=project)
-        if style_a_active(staging):
-            validate_style_a_mascot_poses(storyboard)
-        validate_estimated_layout(project_dir, script, storyboard, assets, clip_plan=clip_plan)
+        style_issues = _validate_with_style_and_layout(
+            staging, project_dir, script, storyboard, assets, project=project, clip_plan=clip_plan,
+        )
         if (staging / "script/outline.yaml").is_file():
             ledger = read_yaml(staging / "evidence/ledger.yaml")
             claim_ids = [

@@ -284,7 +284,7 @@ def test_citation_failure_unlocks_only_its_part(storyboard_job, monkeypatch):
     write_yaml_atomic(root / 'assets/asset-manifest.yaml', {'assets': []})
     monkeypatch.setattr(design, '_validate', lambda _root, script, board, *_args, **_kwargs:
                         resolve_citations(script, {}, board.scenes, strict_line_ids=True))
-    monkeypatch.setattr(design, 'validate_estimated_layout', lambda *_args: None)
+    monkeypatch.setattr(design, 'validate_estimated_layout', lambda *_args, **_kwargs: None)
     failure = design.storyboard_failure(project)
     assert failure.target.scene == 'S02'
     assert failure.target.field == 'on_screen_text'

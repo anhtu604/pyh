@@ -336,3 +336,384 @@ def test_story_shot_without_text_passes_with_asset_or_mascot_and_rejects_empty()
     })
     with pytest.raises(ValueError, match="StoryShot requires asset_paths"):
         validate_r5_contract(board_with_invalid_visual, script)
+
+
+def _synthetic_script() -> Script:
+    return Script(title="Synthetic", lines=[
+        {"id": "L1", "text": "First? Second?"},
+        {"id": "L2", "text": "Body."},
+        {"id": "L3", "text": "Answer."},
+    ])
+
+
+def test_scale_chain_action_cue_rejects_invalid_and_lists_valid_cues():
+    shot = {
+        **shot_payload(),
+        "id": "SH1",
+        "tier": "organ",
+        "component": "ScaleChain",
+        "asset_paths": [],
+        "actions": [{
+            "actor": "muscle",
+            "compartment": "fiber",
+            "change": "dinh_vi_mo_co",
+            "outcome": "hien_hoat_dong_tao_protein",
+            "start": {"kind": "scene_start"},
+            "end": {"kind": "scene_end"},
+        }],
+    }
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[{
+            "id": "S09", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "anatomy_animation",
+            "anatomy": {
+                "subject": "muscle_protein_turnover",
+                "state": "normal",
+                "severity": 0.0,
+                "motion": "progressive",
+            },
+            "shots": [shot],
+        }],
+    )
+    with pytest.raises(ValueError) as exc_info:
+        validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+    message = str(exc_info.value)
+    assert "dinh_vi_mo_co/hien_hoat_dong_tao_protein" in message
+    assert "recycle" in message
+    assert "owner=storyboard_director" in message
+    findings = exc_info.value.incident.details["findings"]
+    assert any(f["rule"] == "component.ScaleChain.action_cue" and f["shot"] == "SH1" for f in findings)
+
+
+def test_scale_chain_action_cue_accepts_valid_change_or_outcome():
+    from healthvideo.visuals.anatomy_library import cue_actions
+
+    valid_cues = cue_actions(Path(__file__).resolve().parents[2], "muscle_protein_turnover")
+    assert len(valid_cues) >= 1
+    cue = valid_cues[0]
+    shot = {
+        **shot_payload(),
+        "id": "SH1",
+        "tier": "organ",
+        "component": "ScaleChain",
+        "asset_paths": [],
+        "actions": [
+            {
+                "actor": "muscle", "compartment": "fiber",
+                "change": cue, "outcome": "other_outcome",
+                "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
+            },
+            {
+                "actor": "muscle", "compartment": "fiber",
+                "change": "other_change", "outcome": cue,
+                "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
+            },
+        ],
+    }
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[{
+            "id": "S09", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "anatomy_animation",
+            "anatomy": {
+                "subject": "muscle_protein_turnover",
+                "state": "normal",
+                "severity": 0.0,
+                "motion": "progressive",
+            },
+            "shots": [shot],
+        }],
+    )
+    validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+
+
+def test_asset_reuse_rejects_more_than_max_scenes():
+    from healthvideo.workflows.storyboard_parts import incident_scenes
+
+    scenes = [
+        {
+            "id": f"S0{i}", "start_frame": (i - 1) * 120, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [{
+                **shot_payload(), "id": f"SH{i}", "tier": "organ", "component": "ScaleChain",
+                "asset_paths": ["assets/r5/reused.svg"],
+            }],
+        }
+        for i in range(1, 6)
+    ]
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=scenes,
+    )
+    with pytest.raises(ValueError) as exc_info:
+        validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+    message = str(exc_info.value)
+    assert "dùng hình khác, hình 'assets/r5/reused.svg' đã dùng ở S01,S02,S03" in message
+    assert "owner=storyboard_director" in message
+    # Keeps first 3 scenes locked; unlocks only 4th+ scenes (S04, S05).
+    assert incident_scenes(exc_info.value.incident) == ["S04", "S05"]
+    findings = exc_info.value.incident.details["findings"]
+    assert [(f["rule"], f["scenes"], f["shot"]) for f in findings] == [
+        ("visual.asset_reuse", ["S04"], "SH4"),
+        ("visual.asset_reuse", ["S05"], "SH5"),
+    ]
+    # Also parses cleanly through incidents.legacy_incident without dropping findings.
+    from healthvideo.workflows.incidents import legacy_incident
+
+    legacy = legacy_incident(message)
+    assert [f["scenes"] for f in legacy.findings] == [["S04"], ["S05"]]
+
+
+def test_asset_reuse_allows_up_to_max_scenes_even_with_multiple_shots_per_scene():
+    scenes = [
+        {
+            "id": f"S0{i}", "start_frame": (i - 1) * 120, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [
+                {**shot_payload(), "id": f"SH{i}A", "tier": "organ", "component": "ScaleChain",
+                 "asset_paths": ["assets/r5/reused.svg"]},
+                {**shot_payload(), "id": f"SH{i}B", "tier": "organ", "component": "ScaleChain",
+                 "asset_paths": ["assets/r5/reused.svg"]},
+            ],
+        }
+        for i in range(1, 4)
+    ]
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=scenes,
+    )
+    validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+
+
+def test_storyshot_share_rejects_above_half_excluding_cards():
+    takeaway = {
+        **shot_payload(), "id": "SH_TC", "kind": "recap", "tier": None, "component": "TakeawayCard",
+        "asset_paths": [],
+        "text_windows": [{"kind": "takeaway", "text": "Chốt ngắn gọn",
+                          "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}],
+    }
+    credit = {
+        **shot_payload(), "id": "SH_CC", "kind": "credit", "tier": None, "component": "CreditCard",
+        "asset_paths": [],
+    }
+    shots = [
+        {**shot_payload(), "id": "SH1", "kind": "story", "tier": None, "component": "StoryShot",
+         "asset_paths": ["assets/r5/a.svg"]},
+        {**shot_payload(), "id": "SH2", "kind": "story", "tier": None, "component": "StoryShot",
+         "asset_paths": ["assets/r5/b.svg"]},
+        {**shot_payload(), "id": "SH3", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+        takeaway,
+        credit,
+    ]
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[{"id": "S01", "start_frame": 0, "duration_frames": 180, "narration": "Synthetic.",
+                 "visual": "whiteboard", "on_screen_text": "Synthetic", "shots": shots}],
+    )
+    with pytest.raises(ValueError) as exc_info:
+        validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+    message = str(exc_info.value)
+    assert "2/3" in message
+    assert "owner=storyboard_director" in message
+    findings = exc_info.value.incident.details["findings"]
+    assert any(f["rule"] == "visual.storyshot_share" for f in findings)
+
+
+def test_storyshot_share_allows_half_and_ignores_takeaway_and_credit_cards():
+    takeaway = {
+        **shot_payload(), "id": "SH_TC", "kind": "recap", "tier": None, "component": "TakeawayCard",
+        "asset_paths": [],
+        "text_windows": [{"kind": "takeaway", "text": "Chốt ngắn gọn",
+                          "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}],
+    }
+    credit = {
+        **shot_payload(), "id": "SH_CC", "kind": "credit", "tier": None, "component": "CreditCard",
+        "asset_paths": [],
+    }
+    shots = [
+        {**shot_payload(), "id": "SH1", "kind": "story", "tier": None, "component": "StoryShot",
+         "asset_paths": ["assets/r5/a.svg"]},
+        {**shot_payload(), "id": "SH2", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+        takeaway,
+        credit,
+    ]
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[{"id": "S01", "start_frame": 0, "duration_frames": 180, "narration": "Synthetic.",
+                 "visual": "whiteboard", "on_screen_text": "Synthetic", "shots": shots}],
+    )
+    validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+
+
+def test_visual_variety_checks_opt_in_default_allows_locked_storyboards(tmp_path):
+    from healthvideo.workflows.draft import validate_estimated_layout
+
+    script = Script(title="Synthetic", lines=[
+        {"id": "L1", "text": "First? Second?"},
+        {"id": "L2", "text": "Body."},
+        {"id": "L3", "text": "Answer."},
+        {"id": "L4", "text": "Closing."},
+    ])
+    scenes = [
+        {
+            "id": "S01", "script_line_id": "L1", "start_frame": 0, "duration_frames": 120,
+            "narration": "First? Second?", "visual": "anatomy_animation",
+            "anatomy": {
+                "subject": "muscle_protein_turnover",
+                "state": "normal",
+                "severity": 0.0,
+                "motion": "progressive",
+            },
+            "shots": [{
+                **shot_payload(), "id": "SH1", "tier": "organ", "component": "ScaleChain",
+                "asset_paths": ["assets/r5/reused.svg"],
+                "actions": [{
+                    "actor": "muscle", "compartment": "fiber",
+                    "change": "dinh_vi_mo_co", "outcome": "hien_hoat_dong_tao_protein",
+                    "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
+                }],
+            }],
+        },
+        *[
+            {
+                "id": f"S0{i}", "script_line_id": f"L{i}", "start_frame": (i - 1) * 120,
+                "duration_frames": 120, "narration": f"Line {i}.", "visual": "whiteboard",
+                "on_screen_text": "Synthetic",
+                "shots": [{
+                    **shot_payload(), "id": f"SH{i}", "kind": "story", "tier": None,
+                    "component": "StoryShot", "asset_paths": ["assets/r5/reused.svg"],
+                }],
+            }
+            for i in range(2, 5)
+        ],
+    ]
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=scenes,
+    )
+    # Default call (used by gate_review and produce on medical-locked storyboards) must not raise.
+    validate_r5_contract(board, script)
+    # Opt-in call (used by draft) must catch all three rules.
+    with pytest.raises(ValueError) as exc_info:
+        validate_r5_contract(board, script, check_visual_variety=True)
+    rules = {f["rule"] for f in exc_info.value.incident.details["findings"]}
+    assert rules == {
+        "component.ScaleChain.action_cue",
+        "visual.asset_reuse",
+        "visual.storyshot_share",
+    }
+
+    # validate_estimated_layout defaults to check_visual_variety=False (post-gate callers).
+    default_msg = ""
+    try:
+        validate_estimated_layout(tmp_path, script, board)
+    except ValueError as err:
+        default_msg = str(err)
+    for marker in ("valid cues", "dùng hình khác", "đổi bớt StoryShot"):
+        assert marker not in default_msg
+
+    # Opt-in check_visual_variety=True (pre-gate callers) surfaces all three variety errors.
+    with pytest.raises(ValueError) as strict_exc:
+        validate_estimated_layout(tmp_path, script, board, check_visual_variety=True)
+    strict_msg = str(strict_exc.value)
+    for marker in ("valid cues", "dùng hình khác", "đổi bớt StoryShot"):
+        assert marker in strict_msg
+
+
+def test_storyshot_share_unlocks_minimal_greedy_scenes():
+    from healthvideo.workflows.storyboard_parts import incident_scenes
+
+    # 4 scenes with StoryShot counts [1, 3, 1, 2] + 3 ScaleChain shots = 7/10 StoryShot (need to drop 2).
+    # Greedy selection unlocks only S02 (3 StoryShots >= 2) instead of all 4 scenes.
+    scenes = [
+        {
+            "id": "S01", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [
+                {**shot_payload(), "id": "SH1A", "kind": "story", "tier": None,
+                 "component": "StoryShot", "asset_paths": ["assets/r5/s1.svg"]},
+                {**shot_payload(), "id": "SH1B", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+            ],
+        },
+        {
+            "id": "S02", "start_frame": 120, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [
+                {**shot_payload(), "id": f"SH2{c}", "kind": "story", "tier": None,
+                 "component": "StoryShot", "asset_paths": ["assets/r5/s2.svg"]}
+                for c in ("A", "B", "C")
+            ],
+        },
+        {
+            "id": "S03", "start_frame": 240, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [
+                {**shot_payload(), "id": "SH3A", "kind": "story", "tier": None,
+                 "component": "StoryShot", "asset_paths": ["assets/r5/s3.svg"]},
+                {**shot_payload(), "id": "SH3B", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+            ],
+        },
+        {
+            "id": "S04", "start_frame": 360, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [
+                {**shot_payload(), "id": "SH4A", "kind": "story", "tier": None,
+                 "component": "StoryShot", "asset_paths": ["assets/r5/s4.svg"]},
+                {**shot_payload(), "id": "SH4B", "kind": "story", "tier": None,
+                 "component": "StoryShot", "asset_paths": ["assets/r5/s4.svg"]},
+                {**shot_payload(), "id": "SH4C", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+            ],
+        },
+    ]
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=scenes,
+    )
+    with pytest.raises(ValueError) as exc_info:
+        validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+    assert incident_scenes(exc_info.value.incident) == ["S02"]
+    assert exc_info.value.incident.details["findings"][0]["rule"] == "visual.storyshot_share"
+
+
+def test_clip_only_and_brand_outro_scenes_are_excluded_from_variety_counts():
+    # 3 main scenes reuse the same asset (at the max limit) with 1 StoryShot + 2 ScaleChain (33% <= 50%).
+    # Additional clip_only and brand_outro scenes reusing the same asset as StoryShot must not trigger findings.
+    scenes = [
+        {
+            "id": "S01", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [{**shot_payload(), "id": "SH1", "tier": "organ", "component": "ScaleChain",
+                       "asset_paths": ["assets/r5/reused.svg"]}],
+        },
+        {
+            "id": "S02", "start_frame": 120, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [{**shot_payload(), "id": "SH2", "tier": "organ", "component": "ScaleChain",
+                       "asset_paths": ["assets/r5/reused.svg"]}],
+        },
+        {
+            "id": "S03", "start_frame": 240, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "shots": [{**shot_payload(), "id": "SH3", "kind": "story", "tier": None,
+                       "component": "StoryShot", "asset_paths": ["assets/r5/reused.svg"]}],
+        },
+        {
+            "id": "OUTRO", "start_frame": 360, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "brand_outro",
+            "shots": [{**shot_payload(), "id": "SH_OUTRO", "kind": "recap", "tier": None,
+                       "component": "StoryShot", "asset_paths": ["assets/r5/reused.svg"]}],
+        },
+        {
+            "id": "CL01_H", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "whiteboard", "on_screen_text": "Hook", "clip_only": "CL01",
+            "shots": [{**shot_payload(), "id": "SH_CL1", "kind": "story", "tier": None,
+                       "component": "StoryShot", "asset_paths": ["assets/r5/reused.svg"]}],
+        },
+        {
+            "id": "CL01_O", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+            "visual": "brand_outro", "clip_only": "CL01",
+            "shots": [{**shot_payload(), "id": "SH_CL2", "kind": "story", "tier": None,
+                       "component": "StoryShot", "asset_paths": ["assets/r5/reused.svg"]}],
+        },
+    ]
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=scenes,
+    )
+    validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)

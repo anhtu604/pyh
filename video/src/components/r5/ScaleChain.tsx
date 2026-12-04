@@ -243,15 +243,17 @@ export const computeScaleChainAnatomyState = (
     }
 
     if (actions.length > 0) {
-      actions.forEach((action, idx) => {
+      actions.forEach((action) => {
         const actionDur = Math.max(1, action.end_frame - action.start_frame);
         const progress = r5Clamp01((frame - action.start_frame) / actionDur);
         const target = cueActions.includes(action.change)
           ? action.change
           : cueActions.includes(action.outcome)
             ? action.outcome
-            : cueActions[idx % cueActions.length];
-        result[target] = Math.max(result[target] ?? 0, progress);
+            : null;
+        if (target !== null) {
+          result[target] = Math.max(result[target] ?? 0, progress);
+        }
       });
     } else if (resolvedAnatomyCues.length === 0) {
       const seg = 1 / cueActions.length;

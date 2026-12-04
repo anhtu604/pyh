@@ -1038,6 +1038,19 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     repair_service.repair_once(exec_root, slug, invoke=lambda *a, **kw: pytest.fail('no diagnosis invoke'))
     assert incidents.read_ticket(exec_root, ticket_id)['status'] == 'fixed'
 
+    # Historical HIV snapshot also triggers VIS1 variety checks alongside S30's missing mascot_pose:
+    # - action_cue (ScaleChain actions not in anatomy CUE_ACTIONS):
+    expected_action_cue = {
+        'S09', 'S10', 'S11', 'S12', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19',
+        'S30', 'S31', 'S32', 'S33', 'S34', 'S35', 'S36', 'S37', 'S39',
+    }
+    # - storyshot_share (greedy 17 scenes with 3 StoryShots each to bring 133/169 down to <= 50%):
+    expected_storyshot_share = {
+        'S02', 'S05', 'S21', 'S22', 'S27', 'S28', 'S40', 'S45', 'S48',
+        'S50', 'S52', 'S53', 'S54', 'S57', 'S60', 'S64', 'S67',
+    }
+    expected_pending = {'S30'} | expected_action_cue | expected_storyshot_share
+
     observed_pending: list[set[str]] = []
     observed_prompts: list[tuple[str, str]] = []
 
@@ -1048,16 +1061,30 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
             }
             observed_pending.append(pending)
             observed_prompts.append((role, prompt))
-            assert pending == {'S30'}
+            assert pending == expected_pending
+            assert 'S30' in pending and 'S01' not in pending
             locked_line = prompt.split('Cảnh đã khoá, không sửa: ')[1].splitlines()[0]
             assert 'S30' not in locked_line.split(', ')
-            # Agent fixes S30 with mascot_pose: explain and attempts an out-of-scope edit on locked S01.
-            s30_path = rev / 'storyboard/parts/S30.yaml'
-            part = files.read_yaml(s30_path)
-            part.pop('validation_error', None)
-            part['mascot_pose'] = 'explain'
-            part['status'] = 'ok'
-            files.write_yaml_atomic(s30_path, part)
+            assert 'S01' in locked_line.split(', ')
+            # Agent fixes S30 (mascot_pose + ScaleChain cue), resolves unlocked variety scenes,
+            # and attempts an out-of-scope edit on locked S01.
+            for sid in sorted(expected_pending):
+                part_path = rev / f'storyboard/parts/{sid}.yaml'
+                part = files.read_yaml(part_path)
+                part.pop('validation_error', None)
+                if sid == 'S30':
+                    part['mascot_pose'] = 'explain'
+                if sid in expected_action_cue:
+                    for shot in part.get('shots') or ():
+                        if shot.get('component') == 'ScaleChain':
+                            shot['actions'] = []
+                if sid in expected_storyshot_share:
+                    for shot in part.get('shots') or ():
+                        if shot.get('component') == 'StoryShot':
+                            shot['component'] = 'ScaleChain'
+                            shot['tier'] = shot.get('tier') or 'organ'
+                part['status'] = 'ok'
+                files.write_yaml_atomic(part_path, part)
             s01_path = rev / 'storyboard/parts/S01.yaml'
             s01_path.write_bytes(original_parts['S01.yaml'] + b'# unauthorized edit\n')
         return AgentResult(slots[0].cli, True, False, log_dir / f'{step}.log', model=slots[0].model)
@@ -1073,15 +1100,17 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     )
     runner.run_queue(exec_root, deps, max_steps_per_topic=1)
 
-    assert observed_pending == [{'S30'}]
+    assert observed_pending == [expected_pending]
     assert observed_prompts and observed_prompts[0][0] == 'fixer'
     s30_after = files.read_yaml(rev / 'storyboard/parts/S30.yaml')
     assert s30_after.get('mascot_pose') == 'explain'
     assert s30_after.get('status') == 'ok'
     assert 'validation_error' not in s30_after
+    # Every locked part (including S01 where an unauthorized edit was attempted) stays untouched.
     assert all(
         (rev / 'storyboard/parts' / name).read_bytes() == raw
-        for name, raw in original_parts.items() if name != 'S30.yaml'
+        for name, raw in original_parts.items()
+        if name.removesuffix('.yaml') not in expected_pending
     )
     board = files.read_yaml(rev / 'storyboard/storyboard.yaml')
     s30_board = next(scene for scene in board['scenes'] if scene['id'] == 'S30')
