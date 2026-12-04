@@ -808,5 +808,5 @@ phases:
     title: 'Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước'
     status: doing
     owner: claude
-    note: 'Chờ bác sĩ xác nhận tên người duyệt để mở lại cổng y khoa PYH-001 (bản 004).'
+    note: 'PYH-001 đã mở bản 004 (người duyệt Tu), S03, S04, S09 làm lại sang cảnh 3D; xưởng đang chạy tới cổng y khoa. Các dự án khác vẫn tạm dừng.'
     updated: '2026-12-05'
