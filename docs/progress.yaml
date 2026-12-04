@@ -746,7 +746,7 @@ phases:
     updated: '2026-12-04'
   - id: FIX.ENV1
     title: 'Đóng phiếu lỗi môi trường (thiếu thư viện, mất node_modules) không cần commit giả'
-    status: doing
+    status: done
     owner: codex
-    note: 'Thêm ticket close --env: cấp một lượt thử lại sau khi sửa môi trường, không đòi commit mới.'
+    note: 'Xong 967d144: healthvideo ticket close <id> --env cấp một lượt thử lại sau khi sửa môi trường, không cần commit giả. 199 test liên quan đạt, Ruff sạch.'
     updated: '2026-12-04'
