@@ -30,6 +30,13 @@ Khi nhận lại lỗi validator, chỉ sửa vị trí/cảnh và trường đ�
 11. 16:9 không phụ đề cháy chữ (giữ caption rời/word timing); 9:16 giữ phụ đề/highlight đúng timing và safe area, nhãn/đường đi còn trong khung, không crop mù ngang.
 12. Kiểm bằng healthvideo step storyboard trong budget giao; lỗi ngoài quyền/lặp trả coordinator với scene/path/bằng chứng, không sửa script/approval để qua kiểm.
 
+## Cảnh giải phẫu 3D
+
+- Chỉ chọn `visual: anatomy_3d` khi lời đọc mô tả vị trí, cấu trúc hay đường đi thật của cơ quan, mô, mạch hoặc cơ. Dùng 2D cho số liệu, lời khuyên, so sánh và kể chuyện. Tổng thời lượng cả cảnh 3D tối đa 35% video chính. Đây là mức trần. Chọn 0% nếu không có đoạn cần 3D.
+- Chọn một mẫu cho mỗi cảnh. `organ_zoom` đi từ toàn thân tới cơ quan rồi mô học. `organ_cutaway` hiện mặt cắt cơ quan đặc. `vessel_flow` hiện hạt trong lòng mạch. `muscle_zoom` đi từ cơ tới bó sợi và hạt axit amin.
+- Khai `anatomy3d` theo `Anatomy3DSpec`. `line` trong `beats`, `flows`, `labels` đếm từ 1 trên các dòng `narration` không trống của cảnh. Dùng `|-` để giữ nhiều mốc dòng, giữ nguyên từng từ và dấu câu. Mỗi bậc zoom cần ít nhất 2 giây lời đọc. Mỗi cảnh tối đa 2 nhãn, giữ tới hết cảnh. Dùng tiếng Việt ngắn và cùng một cách viết cho cùng một `anchor` suốt video.
+- Chỉ dùng khóa trong mục “Khóa giải phẫu 3D hợp lệ” của prompt. Ưu tiên tài sản BodyParts3D/HuBMAP, dùng Z-Anatomy khi chưa có thay thế. Đọc `.agents/skills/pyh-storyboard-director/references/anatomy3d.md` để xem ví dụ PYH-001 và cách đặt mốc.
+
 ## Lệnh được dùng
 - `healthvideo step storyboard {project} --storyboard <path> --assets <path>`
 - `healthvideo status {project}`

@@ -4,8 +4,9 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 import yaml
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
+from healthvideo.domain.hook_outro import narration_matches_script
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Scene, Storyboard
@@ -95,7 +96,7 @@ def migrate(root: Path) -> None:
             mismatches = []
             if part.get('script_line_id') != line.id:
                 mismatches.append('script_line_id')
-            if part.get('narration') != line.text:
+            if not narration_matches_script(part.get('narration'), line.text):
                 mismatches.append('narration')
             if part.get('claim_id') != line.claim_id:
                 mismatches.append('claim_id')
@@ -106,7 +107,7 @@ def migrate(root: Path) -> None:
                 part['validation_error'] = 'không khớp dòng kịch bản: ' + ', '.join(mismatches)
             else:
                 try:
-                    Scene.model_validate(_scene(part))
+                    _validate_part_scene(part, root, scene_id)
                 except (ValueError, TypeError) as exc:
                     part['status'] = 'invalid'
                     part['validation_error'] = str(exc)
@@ -141,6 +142,27 @@ def script_hashes(artifact_root: Path) -> dict[str, str]:
 
 def _scene(data: dict) -> dict:
     return {key: value for key, value in data.items() if key not in PART_FIELDS}
+
+
+class _PartScenes(BaseModel):
+    # Match the full storyboard's error locations without applying whole-board rules.
+    scenes: tuple[Scene]
+
+
+def _validate_part_scene(data: dict, root: Path, scene_id: str) -> Scene:
+    raw_scenes = [_scene(data)]
+    try:
+        return _PartScenes.model_validate({'scenes': raw_scenes}).scenes[0]
+    except ValidationError as exc:
+        from healthvideo.workflows.storyboard_design import (
+            _localized_storyboard_failure,
+        )
+
+        failure = _localized_storyboard_failure(
+            root.name, f'storyboard/parts/{scene_id}.yaml', exc,
+            scene_ids={scene_id}, raw_scenes=raw_scenes,
+        )
+        raise ValueError(failure.message) from exc
 
 
 def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:
@@ -180,8 +202,11 @@ def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:
                 continue
             if data.get('status', 'ok') != 'ok' or data.get('validation_error'):
                 raise ValueError(data.get('validation_error') or 'cảnh cần sửa')
-            scene = Scene.model_validate(_scene(data))
-            if scene.id != scene_id or scene.script_line_id != line.id or scene.narration != line.text:
+            scene = _validate_part_scene(data, artifact_root, scene_id)
+            if (
+                scene.id != scene_id or scene.script_line_id != line.id
+                or not narration_matches_script(scene.narration, line.text)
+            ):
                 raise ValueError('id/script_line_id/narration không khớp dòng kịch bản')
             if scene.claim_id != line.claim_id or scene.clip_only != line.clip_id:
                 raise ValueError('claim_id/clip_only không khớp dòng kịch bản')

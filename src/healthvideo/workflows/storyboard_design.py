@@ -3,13 +3,23 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
+from dataclasses import replace
+from difflib import get_close_matches
 from pathlib import Path
 from tempfile import mkdtemp
+from typing import get_args
 
 import yaml
 from pydantic import ValidationError
 
+from healthvideo.anatomy3d.catalog import (
+    KNOWN_HISTOLOGY,
+    KNOWN_PARTICLES,
+    KNOWN_SUB_ANCHORS,
+    load_catalog,
+)
 from healthvideo.domain.asset_manifest import AssetManifest
 from healthvideo.domain.clip_plan import ClipPlan
 from healthvideo.domain.hook_outro import CHANNEL_OUTRO_TEXT, OUTRO_TEXT
@@ -18,6 +28,8 @@ from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import (
+    ANATOMY3D_CATALOG_PATH,
+    Anatomy3DSpec,
     Storyboard,
     StoryboardSceneError,
     validate_style_a_mascot_poses,
@@ -49,6 +61,24 @@ _STORYBOARD_INPUT_FILES = (
 )
 
 
+def _anatomy3d_keys() -> dict[str, tuple[str, ...]]:
+    assets = load_catalog(ANATOMY3D_CATALOG_PATH).assets
+    return {
+        "template": tuple(get_args(Anatomy3DSpec.model_fields["template"].annotation)),
+        "organs / flows.vessel": tuple(sorted(assets)),
+        "labels.anchor": tuple(sorted(assets.keys() | KNOWN_SUB_ANCHORS)),
+        "beats.histology": tuple(sorted(KNOWN_HISTOLOGY)),
+        "flows.particles": tuple(sorted(KNOWN_PARTICLES)),
+    }
+
+
+def anatomy3d_prompt_context() -> str:
+    """List the keys accepted by authored anatomy3d specs."""
+    keys = _anatomy3d_keys()
+    rows = [f"- `{field}` — {', '.join(values)}" for field, values in keys.items()]
+    return "\n".join(["## Khóa giải phẫu 3D hợp lệ", *rows])
+
+
 def storyboard_input_hash(revision: Path) -> str:
     """Hash direct revision inputs and contract version for storyboard checkpoints."""
     files = {
@@ -56,6 +86,7 @@ def storyboard_input_hash(revision: Path) -> str:
         for rel in _STORYBOARD_INPUT_FILES
         if (revision / rel).is_file()
     }
+    files["profiles/anatomy3d.yaml"] = sha256_file(ANATOMY3D_CATALOG_PATH)
     return canonical_json_hash({"contract_version": STORYBOARD_CONTRACT_VERSION, "files": files})
 
 
@@ -98,6 +129,87 @@ def normalize_outro(data: dict, script) -> dict:
     final_scene["source_marker"] = None
     updated_scenes[last_idx] = final_scene
     return {**data, "scenes": updated_scenes}
+
+
+def _anatomy3d_schema_feedback(error: ValidationError, raw_scenes: list) -> list[dict]:
+    """Localize authored 3D errors and suggest catalog keys for spelling errors."""
+    findings = []
+    keys = None
+    for issue in error.errors():
+        loc = issue["loc"]
+        if len(loc) < 2 or loc[0] != "scenes" or not isinstance(loc[1], int):
+            continue
+        scene = raw_scenes[loc[1]]
+        if not isinstance(scene, dict) or not isinstance(scene.get("id"), str):
+            continue
+        scene_id = scene["id"]
+        loc = loc[2:]
+        message = issue["msg"]
+        if not loc:
+            findings.extend(_anatomy3d_precheck_feedback(message.removeprefix("Value error, "), {scene_id}))
+            continue
+        if loc[0] != "anatomy3d" or "Anatomy3DRenderProps" in loc:
+            continue
+        field = ".".join(str(part) for part in loc if not str(part).startswith("function-after["))
+        value = issue["input"]
+        match = re.search(r"Unknown anatomy3d (asset|anchor|histology|particle) key: '([^']+)'", message)
+        category = None
+        if match and isinstance(value, dict):
+            kind, value = match.groups()
+            category = {
+                "asset": "organs / flows.vessel", "anchor": "labels.anchor",
+                "histology": "beats.histology", "particle": "flows.particles",
+            }[kind]
+            spec = issue["input"]
+            if kind == "asset":
+                if value in spec.get("organs", ()):
+                    field = f"anatomy3d.organs.{spec['organs'].index(value)}"
+                else:
+                    field = "anatomy3d.flows.vessel"
+            else:
+                field = f"anatomy3d.{category}"
+        elif field == "anatomy3d.template":
+            category = "template"
+        elif field == "anatomy3d":
+            match = re.search(r"\banatomy3d\.([\w.]+)", message)
+            if match:
+                field = match[0]
+        if category and isinstance(value, str):
+            if keys is None:
+                keys = _anatomy3d_keys()
+            matches = get_close_matches(value, keys[category], n=1, cutoff=0.5)
+            if matches:
+                message += f". Khóa hợp lệ gần nhất: {matches[0]}"
+        findings.append({"scenes": [scene_id], "field": field, "message": message})
+    return findings
+
+
+def _anatomy3d_precheck_feedback(message: str, scene_ids: set[str]) -> list[dict]:
+    findings = []
+    for line in message.splitlines():
+        match = re.match(r"Scene (\S+): (.*)", line)
+        if line.startswith("anatomy_3d chiếm "):
+            scenes = [scene for scene in line.partition(": ")[2].split(", ") if scene in scene_ids]
+            field = "visual"
+        elif match and match[1] in scene_ids:
+            scenes = [match[1]]
+            reason = match[2]
+            if reason.startswith("anatomy3d."):
+                field = reason.split()[0]
+            elif reason.startswith("anatomy3d "):
+                field = "anatomy3d"
+            elif reason.startswith("bậc zoom "):
+                field = "anatomy3d.beats"
+            elif reason.startswith("neo "):
+                field = "anatomy3d.labels.text"
+            elif reason.startswith("narration nhiều dòng "):
+                field = "narration"
+            else:
+                continue
+        else:
+            continue
+        findings.append({"scenes": scenes, "field": field, "message": line})
+    return findings
 
 
 def _localized_storyboard_failure(
@@ -150,13 +262,26 @@ def _localized_storyboard_failure(
                     field = str(loc[2])
 
     raw_message = str(exc) or type(exc).__name__
+    if isinstance(exc, ValidationError) and isinstance(raw_scenes, list):
+        findings = _anatomy3d_schema_feedback(exc, raw_scenes)
+    else:
+        findings = _anatomy3d_precheck_feedback(raw_message, valid_ids)
+    for finding in findings:
+        for scene_id in finding["scenes"]:
+            add_scene(scene_id)
+    if findings:
+        if len({finding["field"] for finding in findings}) == 1:
+            field = findings[0]["field"]
+        if isinstance(exc, ValidationError):
+            notes = [f"Scene {', '.join(f['scenes'])}: {f['field']}: {f['message']}" for f in findings]
+            raw_message = "\n".join([*notes, raw_message])
     message = f"{prefix}{raw_message}" if prefix else raw_message
     target = incidents.Target(
         file=path,
         scene=scenes[0] if len(scenes) == 1 else None,
         field=field if len(scenes) == 1 else None,
     )
-    details = {"findings": [{"scenes": list(scenes), "message": message}]} if scenes else None
+    details = {"findings": [*findings, {"scenes": list(scenes), "message": message}]} if scenes else None
     return incidents.Incident(
         revision_id,
         "storyboard_design",
@@ -292,7 +417,13 @@ def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
             revision, project_dir, script, storyboard, assets, project=project,
         )
     except incidents.IncidentError as exc:
-        return incidents.exception_incident(exc, revision=revision_id, station="storyboard_design")
+        failure = incidents.exception_incident(exc, revision=revision_id, station="storyboard_design")
+        anatomy_findings = _anatomy3d_precheck_feedback(failure.message, {s.id for s in storyboard.scenes})
+        if anatomy_findings:
+            details = dict(failure.details or {})
+            details["findings"] = [*(details.get("findings") or ()), *anatomy_findings]
+            failure = replace(failure, details=details)
+        return failure
     except SceneCitationError as exc:
         return incidents.Incident(
             revision_id, "storyboard_design", "agent.validation.storyboard",
@@ -398,7 +529,16 @@ def _submit_storyboard_design(
     raw_storyboard = read_agent_yaml(storyboard_file)
     normalized_storyboard = normalize_outro(raw_storyboard, script)
     outro_normalized = normalized_storyboard != raw_storyboard
-    storyboard = Storyboard.model_validate(normalized_storyboard)
+    try:
+        storyboard = Storyboard.model_validate(normalized_storyboard)
+    except ValidationError as exc:
+        raw_scenes = normalized_storyboard.get("scenes") if isinstance(normalized_storyboard, dict) else None
+        if isinstance(raw_scenes, list) and _anatomy3d_schema_feedback(exc, raw_scenes):
+            failure = _localized_storyboard_failure(
+                revision.name, "storyboard/storyboard.yaml", exc, raw_scenes=raw_scenes,
+            )
+            raise ValueError(failure.message) from exc
+        raise
     assets = AssetManifest.model_validate(read_agent_yaml(assets_file))
     clip_plan = ClipPlan.model_validate(read_agent_yaml(clip_plan_file)) if clip_plan_file else None
     outline = Outline.model_validate(read_agent_yaml(outline_file)) if outline_file else None

@@ -13,6 +13,11 @@ CHANNEL_OUTRO_TEXT = (
 )
 
 
+def narration_matches_script(narration: object, script_text: str) -> bool:
+    """Compare narration with the script, ignoring whitespace only."""
+    return isinstance(narration, str) and narration.split() == script_text.split()
+
+
 def validate_hook_outro(
     script: Script, storyboard: Storyboard, *, require_brand: bool = False,
     allow_line_references: bool = False,
@@ -34,7 +39,7 @@ def validate_hook_outro(
     if len({line.id for line in script.lines}) != len(script.lines):
         raise ValueError("M6.4 script line IDs must be unique")
     for line, scene in zip(script.lines, storyboard.scenes, strict=True):
-        if scene.script_line_id != line.id or scene.narration != line.text:
+        if scene.script_line_id != line.id or not narration_matches_script(scene.narration, line.text):
             # Name the scene so storyboard rework can scope the fix to it.
             raise ValueError(f"M6.4 line and scene mismatch: {scene.id} ({line.id})")
     final = storyboard.scenes[-1]

@@ -116,6 +116,7 @@ from healthvideo.workflows.script_review import (
 from healthvideo.workflows.shorts_plan import SHORTS_PLAN_ARTIFACT, ShortsPlan
 from healthvideo.workflows.standards import prompt_block
 from healthvideo.workflows.storyboard_design import (
+    anatomy3d_prompt_context,
     storyboard_failure,
     storyboard_validation_error,
 )
@@ -416,6 +417,8 @@ def render_prompt(
         value = fields.get(name)
         replacement = value if value is not None else "(không có)"
         text = text.replace(f"{{{name}}}", replacement)
+    if step == "storyboard_design":
+        text = f"{text.rstrip()}\n\n{anatomy3d_prompt_context()}\n"
     if step in {"draft", "script_review", "revise_medical"}:
         for name in ("style_examples.vi.md", "ai_writing_signs.vi.md"):
             examples_path = PROMPTS_DIR / name

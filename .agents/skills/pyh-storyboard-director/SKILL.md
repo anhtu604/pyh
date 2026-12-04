@@ -47,6 +47,12 @@ missing_data_to: medical_expert xác minh cấu trúc; shorts_producer chốt ra
 - shorts_producer sở hữu cut range/hook/payoff/caveat trước khóa; chỉ hiện thực range đó vào clip-plan và layout 9:16. Thiếu range trả shorts_producer; sau khóa muốn đổi đi luồng mở lại, không tự sửa.
 - Không giải được không gian sau một lượt thì gửi một brief hữu hạn cho coordinator; tuyến tăng cường orchestrator-neon chưa có ID xác thực nên không tự gọi/cấu hình hay lặp suy luận vô hạn.
 
+## Giải phẫu 3D
+- Chọn `visual: anatomy_3d` khi lời đọc mô tả vị trí, cấu trúc hoặc đường đi thật của cơ quan, mô, mạch hay cơ. Dùng cảnh 2D cho số liệu, lời khuyên, so sánh và kể chuyện. Ước lượng tổng thời lượng **cả cảnh** 3D trong video chính, tối đa 35%. Đây là mức trần. Video có thể dùng 0% 3D.
+- Chọn `organ_zoom` cho toàn thân → cơ quan → mô học, `organ_cutaway` cho mặt cắt cơ quan đặc, `vessel_flow` cho hạt trong lòng mạch, `muscle_zoom` cho cơ → bó sợi → hạt axit amin. Mỗi cảnh có một `template`.
+- Đọc [hợp đồng và ví dụ PYH-001](references/anatomy3d.md). Dùng danh sách khóa hợp lệ trong prompt hoặc đối chiếu `profiles/anatomy3d.yaml` và `src/healthvideo/anatomy3d/catalog.py`. Ưu tiên BodyParts3D/HuBMAP, dùng Z-Anatomy khi chưa có tài sản thay thế.
+- Đếm `line` của `beats`, `flows`, `labels` từ 1 theo các dòng `narration` không trống của chính cảnh. Dùng `|-` khi lời đọc có các mốc dòng, giữ nguyên từng từ và dấu câu của script. Canh mỗi bậc zoom có ít nhất 2 giây lời đọc. Mỗi cảnh tối đa 2 nhãn vì mỗi nhãn giữ tới hết cảnh. Dùng nhãn tiếng Việt ngắn và giữ đúng một cách viết cho cùng một `anchor` trong cả video.
+
 ## Mascot ở câu chốt
 - Chỉ dùng mascot có sẵn ở câu chốt, vắng trong giải phẫu cận; không ép vào hook/đầu chương hoặc thu nhỏ rồi chen vào khung cận. Chọn mascot_pose trong 9 pose của brand, không che hình/nhãn. Không để chuẩn cũ ép mascot ngược hợp đồng R5; validator xung đột thì báo coordinator, không lách.
 - Đọc `profiles/brand.vi.yaml`: chọn `mascot.artwork[pose].path`, kiểm SHA-256 khớp `mascot.artwork[pose].sha256`, chép nguyên PNG vào revision, ví dụ `assets/brand/welcome.png`. Không sửa brand/ảnh hay tự sinh lại mascot. Chỉ khai báo tham chiếu không tự chép ảnh hoặc tạo manifest.
