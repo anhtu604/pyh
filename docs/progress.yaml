@@ -740,7 +740,7 @@ phases:
     updated: '2026-12-04'
   - id: FIX.MODEL1
     title: 'Sol 6.2 chỉ dùng khi cần: thợ sửa và điều phối chuyên sâu ưu tiên agy rồi Terra; agy không bị khoá cả tài khoản vì hết một nhóm hạn mức'
-    status: doing
+    status: done
     owner: agy
-    note: 'company.yaml: fixer Neon → OmniRoute Neon → Terra → Sol; coordinator_senior Carbon medium → Terra → Sol. Đang sửa QuotaBook khoá theo nhóm model agy (Gemini / Claude-GPT) thay vì toàn bộ.'
+    note: 'Xong 343cade + bbcea13: fixer Neon → OmniRoute Neon → Terra → Sol; coordinator_senior Carbon medium → Terra → Sol; agy hết một nhóm hạn mức chỉ khoá nhóm đó. 3862 test đạt.'
     updated: '2026-12-04'
