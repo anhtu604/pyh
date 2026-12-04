@@ -109,6 +109,7 @@ _VISUAL_CATEGORIES: dict[str, VisualCategory] = {
     "evidence_highlight": VisualCategory.CHART_CROP,
     "source_card": VisualCategory.CHART_CROP,
     "anatomy_animation": VisualCategory.MECHANISM,
+    "anatomy_3d": VisualCategory.MECHANISM,
     "process_animation": VisualCategory.MECHANISM,
     "comparison": VisualCategory.MECHANISM,
     "timelapse": VisualCategory.MECHANISM,

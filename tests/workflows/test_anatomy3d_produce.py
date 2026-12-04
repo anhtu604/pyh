@@ -1,0 +1,288 @@
+import json
+from pathlib import Path
+from subprocess import CompletedProcess
+
+import pytest
+
+from healthvideo.domain import storyboard
+from healthvideo.domain.gate_review import GateKind
+from healthvideo.domain.project_v2 import WorkflowState
+from healthvideo.domain.script import Script
+from healthvideo.domain.storyboard import Scene, Storyboard
+from healthvideo.render import timing
+from healthvideo.render.input import RenderInput, build_render_input
+from healthvideo.render.remotion import sync_bundle_public
+from healthvideo.render.timing import retime_storyboard
+from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.tts.silent import WORDS_PER_SECOND, SilentTTS
+from healthvideo.workflows import produce
+from healthvideo.workflows.draft import submit_medical_review
+from healthvideo.workflows.gate_review import approve_gate
+from tests.helpers import (
+    align_fixture_script,
+    create_v2_project_fixture,
+    reviewed_r5_lexicon_fixture,
+    submit_medical_review_fixture,
+)
+from tests.workflows.test_produce import (
+    V2_REVIEWED_AT,
+    _r5_alignment,
+    _r5_project,
+    _write_synthetic_output,
+)
+
+
+@pytest.fixture(autouse=True)
+def storyboard_catalog(monkeypatch):
+    """Use the 3D.4 catalog interface while testing on the 3D.2 base."""
+    catalog = storyboard.load_catalog(storyboard.ANATOMY3D_CATALOG_PATH)
+
+    class Catalog:
+        require = catalog.require
+
+        def require_anchor(self, key):
+            if key != "kidney_cortex_l":
+                catalog.require(key)
+
+        def require_histology(self, key):
+            if key != "hepatic_lobule":
+                raise ValueError(f"Unknown histology: {key}")
+
+        def require_particle(self, key):
+            if key != "lactate":
+                raise ValueError(f"Unknown particle: {key}")
+
+    monkeypatch.setattr(storyboard, "load_catalog", lambda _: Catalog())
+
+
+def scene_data():
+    return {
+        "id": "S03", "start_frame": 120, "duration_frames": 150,
+        "narration": "Đây là lá gan.\nNhìn vào mạch máu.",
+        "script_line_id": "L03", "visual": "anatomy_3d",
+        "anatomy3d": {
+            "template": "organ_zoom", "organs": ["liver"],
+            "zoom_chain": ["Cơ thể", "Gan"],
+            "beats": [{"line": 2, "tier": "Gan"}],
+            "labels": [{"line": 2, "text": "Gan", "anchor": "liver"}],
+        },
+    }
+
+
+@pytest.mark.parametrize(("field", "index", "key", "bad", "message"), [
+    ("template", None, None, "zoom_everything", "template"),
+    ("organs", None, None, ["no_such_organ"], "no_such_organ"),
+    ("beats", 0, "line", 3, r"beats.*line"),
+    ("beats", 0, "tier", "Thận", "zoom_chain"),
+    ("beats", 0, "histology", "no_such_tissue", "no_such_tissue"),
+    ("labels", 0, "line", 3, r"labels.*line"),
+    ("labels", 0, "anchor", "no_such_anchor", "no_such_anchor"),
+    ("flows", None, None, [{"vessel": "portal_vein", "particles": ["lactate"], "line": 3}], r"flows.*line"),
+    ("flows", None, None, [{"vessel": "no_such_vessel", "particles": ["lactate"], "line": 2}], "no_such_vessel"),
+    ("flows", None, None, [{"vessel": "portal_vein", "particles": ["no_such_particle"], "line": 2}], "no_such_particle"),
+])
+def test_anatomy_spec_rejects_invalid_fields(field, index, key, bad, message):
+    data = scene_data()
+    if index is None:
+        data["anatomy3d"][field] = bad
+    else:
+        data["anatomy3d"][field][index][key] = bad
+    with pytest.raises(ValueError, match=message):
+        Scene.model_validate(data)
+
+
+@pytest.mark.parametrize(("failure", "message"), [
+    ("share", "vượt 35%"),
+    ("terminology", "dùng cùng một thuật ngữ"),
+    ("short_zoom", "ít nhất 2 s"),
+    ("labels", "tối đa 2 nhãn"),
+])
+def test_estimated_layout_blocks_anatomy_before_medical_gate(tmp_path, monkeypatch, failure, message):
+    first = scene_data()
+    first["start_frame"] = 0
+    scenes = [first]
+    if failure == "terminology":
+        second = scene_data()
+        second.update(id="S04", script_line_id="L04", start_frame=150)
+        second["anatomy3d"]["labels"][0]["text"] = "Lá gan"
+        scenes.append(second)
+    if failure == "labels":
+        first["anatomy3d"]["labels"] *= 3
+    durations = {scene["script_line_id"]: 5000 for scene in scenes}
+    if failure == "short_zoom":
+        durations["L03"] = 3000
+    if failure != "share":
+        scenes.append({
+            "id": "S99", "script_line_id": "L99", "start_frame": len(scenes) * 150,
+            "duration_frames": 900, "narration": "Lời đọc của cảnh kế bên.",
+            "visual": "whiteboard", "on_screen_text": "Cảnh tiếp theo",
+        })
+        durations["L99"] = 30000
+    board = Storyboard.model_validate({"title": "Demo", "scenes": scenes})
+    script = Script(title="Demo", lines=[
+        {"id": scene["script_line_id"], "text": scene["narration"]} for scene in scenes
+    ])
+    project = create_v2_project_fixture(tmp_path)
+    revision = project / "revisions/001"
+    write_yaml_atomic(revision / "script/script.yaml", script.model_dump(mode="json"))
+    write_yaml_atomic(revision / "storyboard/storyboard.yaml", board.model_dump(mode="json"))
+    monkeypatch.setattr(timing, "estimate_line_ms", lambda *_: durations)
+    with pytest.raises(ValueError, match=message):
+        submit_medical_review_fixture(project)
+    assert read_yaml(project / "project.yaml")["state"] == WorkflowState.DRAFT_READY
+
+
+@pytest.fixture
+def anatomy_jobs(monkeypatch):
+    jobs = []
+    options = {"qa_passed": True, "drop_png": False}
+    original_run = produce.subprocess.run
+    original_which = produce.shutil.which
+
+    def run(argv, *args, **kwargs):
+        if argv[0] not in {"blender", "ffmpeg"}:
+            return original_run(argv, *args, **kwargs)
+        assert kwargs["stderr"] == produce.subprocess.STDOUT
+        assert kwargs["stdout"].name.endswith(".log")
+        if argv[0] == "blender":
+            request = json.loads(Path(argv[-1]).read_text(encoding="utf-8"))
+            jobs.append(request)
+            out = Path(request["out_dir"])
+            out.mkdir(exist_ok=True)
+            frames = range(1, request["frames"] + 1)
+            for frame in frames:
+                if not (options["drop_png"] and frame == request["frames"]):
+                    (out / f"{frame:04d}.png").write_bytes(b"png")
+            (out / "qa.json").write_text(json.dumps({
+                "passed": options["qa_passed"], "rendered_frames": list(frames),
+                "sources_used": ["hubmap"],
+            }))
+            (out / "projected_anchors.json").write_text(json.dumps({
+                "fps": 30, "width": 1920, "height": 1080,
+                "frames": {str(f): {a: [960, 540] for a in request["params"]["anchors"]} for f in frames},
+            }))
+        else:
+            assert argv[0] == "ffmpeg"
+            Path(argv[-1]).write_bytes(b"mp4")
+        return CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(produce.subprocess, "run", run)
+    monkeypatch.setattr(produce.shutil, "which", lambda name: name if name in {"blender", "ffmpeg"} else original_which(name))
+    return jobs, options
+
+
+def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
+    revision = tmp_path / "project/revisions/001"
+    public = tmp_path / "public"
+    identity = {"code": "code", "catalog": "catalog", "blender": "version"}
+    jobs, _ = anatomy_jobs
+
+    def render(data, line_frame):
+        board = Storyboard.model_validate({"title": "Demo", "scenes": [data]})
+        script = Script(title="Demo", lines=[{"id": "L03", "text": data["narration"]}])
+        timed, record = retime_storyboard(board, {"L03": 4700})
+        first, second = data["narration"].splitlines()
+        alignment = {"L03": [
+            *({"word": word, "start": 0} for word in first.split()),
+            *({"word": word, "start": line_frame / 30} for word in second.split()),
+        ]}
+        rendered = produce._prepare_anatomy3d(
+            timed, script, record, alignment,
+            revision=revision, public_dir=public, cache_dir=tmp_path / "shared",
+            blender=Path("blender"), identity=identity,
+        )
+        payload = build_render_input(rendered, "audio/narration.wav").model_dump(mode="json")
+        RenderInput.model_validate(payload)
+        return payload["scenes"][0]["anatomy3d"]
+
+    data = scene_data()
+    first = render(data, 75)
+    assert (public / first["clipSrc"]).read_bytes() == b"mp4"
+    (public / "video.mp4").write_bytes(b"final output")
+    bundle = tmp_path / "bundle"
+    sync_bundle_public(public, bundle)
+    assert (bundle / "public" / first["clipSrc"]).read_bytes() == b"mp4"
+    assert not (bundle / "public/video.mp4").exists()
+    assert (revision / "render/anatomy3d/S03.mp4").read_bytes() == b"mp4"
+    assert jobs[0]["params"]["beats"] == [{"frame": 1, "tier": "Cơ thể"}, {"frame": 76, "tier": "Gan"}]
+    assert first["zoomSteps"] == [{"fromFrame": 0, "tier": "Cơ thể"}, {"fromFrame": 75, "tier": "Gan"}]
+    assert first["labels"] == [{"anchor": "liver", "text": "Gan", "fromFrame": 75, "toFrame": 149}]
+    assert first["anchors"]["frames"]["150"] == {"liver": [960, 540]}
+    assert "BodyParts3D © DBCLS (CC BY 4.0)" in first["credit"]
+    assert "HuBMAP HRA (CC BY 4.0)" in first["credit"]
+    data["anatomy3d"]["labels"][0]["text"] = "Lá gan"
+    revision = tmp_path / "another-project/revisions/002"
+    second = render(data, 75)
+    assert len(jobs) == 1
+    assert second["labels"][0]["text"] == "Lá gan"
+    assert second["clipSrc"] == first["clipSrc"]
+    data["narration"] = "Đây là lá gan.\nHãy nhìn vào mạch máu."
+    render(data, 75)
+    assert len(jobs) == 2
+    data["anatomy3d"]["labels"][0]["anchor"] = "portal_vein"
+    render(data, 75)
+    assert len(jobs) == 3
+    render(data, 92)
+    assert len(jobs) == 4
+
+
+def test_r5_anatomy_passes_medical_precheck_and_produces_without_shots(tmp_path, monkeypatch, anatomy_jobs):
+    project = _r5_project(tmp_path, state=WorkflowState.DRAFT_READY)
+    revision = project / "revisions/001"
+    board_path = revision / "storyboard/storyboard.yaml"
+    board = read_yaml(board_path)
+    anatomy = scene_data()
+    anatomy.update(id="S3D", script_line_id="L3D", narration="Đây là hình minh họa lá gan.")
+    anatomy["anatomy3d"].update(zoom_chain=["Gan"], beats=[{"line": 1, "tier": "Gan"}])
+    anatomy["anatomy3d"]["labels"][0]["line"] = 1
+    board["scenes"].insert(-1, anatomy)
+    align_fixture_script(revision, board)
+    board["r5_contract"]["blocks"][0]["line_ids"].insert(-1, anatomy["script_line_id"])
+    write_yaml_atomic(board_path, board)
+    reviewed_r5_lexicon_fixture(project, monkeypatch)
+    monkeypatch.setattr(timing, "estimate_line_ms", lambda script, _: {
+        line.id: max(1000, round(len(line.text.split()) / WORDS_PER_SECOND * 1000))
+        for line in script.lines
+    })
+    monkeypatch.setattr(produce.anatomy3d_run, "find_blender", lambda: Path("blender"))
+    monkeypatch.setattr(produce.anatomy3d_run, "blender_version", lambda _: "Blender fixture")
+    _r5_alignment(monkeypatch)
+
+    assert submit_medical_review(project).state == WorkflowState.AWAITING_MEDICAL_REVIEW
+    approve_gate(project, GateKind.MEDICAL, reviewer="doctor", now=V2_REVIEWED_AT)
+    calls = []
+
+    def render(argv):
+        calls.append(argv)
+        _write_synthetic_output(argv)
+        return 0
+
+    output = produce.produce_project(project, SilentTTS(), render, music=False)
+    assert output.is_file()
+    assert len(anatomy_jobs[0]) == 1
+    assert calls
+    render_input = json.loads((revision / "renders/render-input.json").read_text(encoding="utf-8"))
+    assert render_input["quality_profile"] == "r5_v1"
+    scene = next(scene for scene in render_input["scenes"] if scene["id"] == "S3D")
+    assert not scene.get("resolved_shots")
+    assert scene["words"]
+    assert (revision / "renders" / scene["anatomy3d"]["clipSrc"]).is_file()
+
+
+@pytest.mark.parametrize(("failure", "message"), [
+    ("qa", "QA failed"),
+    ("png", "150 consecutive PNG frames"),
+])
+def test_anatomy_failure_does_not_publish_a_clip(tmp_path, anatomy_jobs, failure, message):
+    jobs, options = anatomy_jobs
+    options.update(qa_passed=failure != "qa", drop_png=failure == "png")
+    scene = Scene.model_validate(scene_data())
+    with pytest.raises(ValueError, match=message):
+        produce._render_anatomy_scene(
+            scene, (0, 75), spoken_text=scene.narration, audio_ms=4700,
+            revision=tmp_path / "revision", public_dir=tmp_path / "public",
+            cache_dir=tmp_path / "cache", blender=Path("blender"), identity={},
+        )
+    assert len(jobs) == 1
+    assert not list(tmp_path.rglob("*.mp4"))
+    assert (tmp_path / "revision/render/anatomy3d/S03.log").exists()

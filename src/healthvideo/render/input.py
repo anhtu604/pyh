@@ -12,7 +12,12 @@ from healthvideo.domain.clip_plan import CTA_FRAMES, MAX_CLIP_FRAMES
 from healthvideo.domain.format_profile import FORMAT_SPECS, FormatProfile
 from healthvideo.domain.long_form import long_form_storyboard
 from healthvideo.domain.quality_standards import QualityProfile, R5Contract
-from healthvideo.domain.storyboard import Scene, Storyboard, VisualStyle
+from healthvideo.domain.storyboard import (
+    Anatomy3DRenderProps,
+    Scene,
+    Storyboard,
+    VisualStyle,
+)
 from healthvideo.domain.visual_budget import VisualBudgetProfile
 from healthvideo.process import prepare_subprocess_argv, run_bounded
 from healthvideo.workflows.incidents import Incident, Klass, Target
@@ -104,6 +109,8 @@ class RenderInput(BaseModel):
             if len(by_path) != len(self.r5_assets) or len({a.id for a in self.r5_assets}) != len(self.r5_assets):
                 raise ValueError("R5 asset metadata requires unique id/path")
             for scene in self.scenes:
+                if scene.visual == "anatomy_3d":
+                    continue
                 if not scene.resolved_shots:
                     raise ValueError(f"Scene {scene.id}: R5 requires resolved shots")
                 for shot in scene.resolved_shots:
@@ -118,6 +125,11 @@ class RenderInput(BaseModel):
         from healthvideo.render.word_timing import entrance_timing_qa
 
         for scene in self.scenes:
+            if scene.visual == "anatomy_3d":
+                if not isinstance(scene.anatomy3d, Anatomy3DRenderProps):
+                    raise ValueError(f"Scene {scene.id}: render input requires anatomy3d clip metadata")
+                _validate_relative_posix_path(scene.anatomy3d.clipSrc, scene.id)
+                continue
             entrance_timing_qa(scene)
             if self.quality_profile is None:
                 visual_rhythm_qa(scene)

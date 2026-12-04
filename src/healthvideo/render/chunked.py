@@ -60,7 +60,7 @@ def _paths(value: Any, public_dir: Path) -> set[str]:
     found: set[str] = set()
     if isinstance(value, dict):
         for name, item in value.items():
-            if name in {"path", "image", "mascot_path", "logo_path"} and isinstance(item, str):
+            if name in {"path", "image", "mascot_path", "logo_path", "clipSrc"} and isinstance(item, str):
                 found.add(item)
             elif name == "asset_paths":
                 found.update(item)

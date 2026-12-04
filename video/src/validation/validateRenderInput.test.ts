@@ -269,4 +269,62 @@ describe('validateRenderInput', () => {
     expect(emptyContent.ok).toBe(false);
     expect(emptyContent.issues[0]?.message).toContain('CTA clip duration must be at most 180 s with non-empty content');
   });
+
+  it('accepts r5_v1 anatomy_3d scene without resolved_shots while keeping Zod anatomy3d validation', () => {
+    const base = makeValidR5Payload();
+    const anatomyScene = {
+      id: 'S3D',
+      start_frame: 180,
+      duration_frames: 150,
+      narration: 'Đây là hình minh họa lá gan.',
+      visual: 'anatomy_3d' as const,
+      visual_assets: [],
+      anatomy3d: {
+        clipSrc: 'anatomy3d/S3D.mp4',
+        anchors: {
+          fps: 30,
+          width: 1920,
+          height: 1080,
+          frames: {'1': {liver: [960, 540]}},
+        },
+        zoomChain: ['Gan'],
+        zoomSteps: [{fromFrame: 0, tier: 'Gan'}],
+        labels: [{anchor: 'liver', text: 'Gan', fromFrame: 0, toFrame: 149}],
+      },
+    };
+
+    const validResult = validateRenderInput(
+      {...base, scenes: [...base.scenes, anatomyScene]},
+      'r5-anatomy3d.json',
+    );
+    expect(validResult).toEqual({ok: true, issues: []});
+
+    const missingMetadata = validateRenderInput(
+      {
+        ...base,
+        scenes: [
+          ...base.scenes,
+          {
+            id: 'S3D',
+            start_frame: 180,
+            duration_frames: 150,
+            narration: 'Đây là hình minh họa lá gan.',
+            visual: 'anatomy_3d',
+            visual_assets: [],
+          },
+        ],
+      },
+      'r5-anatomy3d-missing.json',
+    );
+    expect(missingMetadata.ok).toBe(false);
+    expect(missingMetadata.issues).toContainEqual(
+      expect.objectContaining({
+        file: 'r5-anatomy3d-missing.json',
+        path: 'scenes.1.anatomy3d',
+        scene_id: 'S3D',
+        shot_id: null,
+        code: 'zod.custom',
+      }),
+    );
+  });
 });

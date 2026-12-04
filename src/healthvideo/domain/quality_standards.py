@@ -329,6 +329,10 @@ def validate_r5_contract(
         storyshot_by_scene: dict[str, tuple[int, str, int, int, int]] = {}
         for scene_idx, scene in enumerate(board.scenes):
             is_main_content_scene = scene.id in long_form_ids
+            if scene.visual == "anatomy_3d":
+                # The rendered clip contributes one non-card visual to the variety check.
+                non_card_shot_count += int(is_main_content_scene)
+                continue
             has_mascot = any(asset.role == "mascot" for asset in scene.visual_assets)
             # VisualAssetRef enforces relative POSIX paths. Remotion also rejects
             # colons anywhere and whitespace in older scene asset references.
@@ -522,6 +526,8 @@ def validate_r5_contract(
             raise ValueError(f"Scene {scene.id}: R5 forbids tab layout")
         if scene.script_line_id is not None and scene.script_line_id not in lines:
             raise ValueError(f"Scene {scene.id}: missing script line {scene.script_line_id}")
+        if scene.visual == "anatomy_3d":
+            continue
         for shot in scene.shots:
             if shot.id in shot_ids:
                 raise ValueError(f"duplicate shot ID {shot.id}")

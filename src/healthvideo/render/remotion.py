@@ -258,7 +258,9 @@ def sync_bundle_public(public_dir: Path, bundle_dir: Path, *, verify_bytes: bool
         rel = item.relative_to(src_root)
         if not rel.parts or rel.parts[0] in _SKIP_PUBLIC_ROOTS or rel.parts[0].startswith("."):
             continue
-        if item.suffix.lower() in {".mp4", ".tmp"}:
+        if item.suffix.lower() == ".tmp":
+            continue
+        if item.suffix.lower() == ".mp4" and rel.parts[0] != "anatomy3d":
             continue
         target = dst_root / rel
         # Bundles sit under long project slugs: every touch of target must be MAX_PATH-safe.

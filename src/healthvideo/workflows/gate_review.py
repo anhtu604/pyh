@@ -47,7 +47,7 @@ from healthvideo.domain.state_graph import (
 )
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.domain.visual_budget import validate_visual_budget
-from healthvideo.render.input import R5RevisionAsset
+from healthvideo.render.input import R5RevisionAsset, RenderInput
 from healthvideo.render.quality import (
     measure_r5_quality,
     resolve_r5_shots,
@@ -212,18 +212,18 @@ def validate_r5_render_report(revision_root: Path, run_dir: Path | None = None) 
     manifest = json.loads((run_dir / "render-manifest.json").read_text(encoding="utf-8"))
     report_path = run_dir / "quality-report.json"
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    board = Storyboard.model_validate(data)
-    resolved = resolve_r5_shots(board)
+    render_input = RenderInput.model_validate(data)
+    resolved = resolve_r5_shots(render_input)
     measured = measure_r5_quality(resolved)
     validate_r5_quality(measured, estimated=False)
-    if (board.quality_profile != "r5_v1" or board.r5_contract != approved.r5_contract
+    if (render_input.quality_profile != "r5_v1" or render_input.r5_contract != approved.r5_contract
             or canonical_json_hash(report.get("quality")) != canonical_json_hash(measured.model_dump(mode="json"))
             or report.get("input_hash") != manifest.get("input_hash")
             or report.get("renderer_identity") != manifest.get("renderer_identity")
             or report.get("render_input_sha256") != canonical_json_hash(data)
             or manifest.get("render_input_sha256") != canonical_json_hash(data)
             or manifest.get("quality_report_sha256") != sha256_file(report_path)
-            or any(a.resolved_shots != b.resolved_shots for a, b in zip(board.scenes, resolved.scenes, strict=True))):
+            or any(a.resolved_shots != b.resolved_shots for a, b in zip(render_input.scenes, resolved.scenes, strict=True))):
         raise ValueError("R5 quality report differs from current render input/renderer")
     QualityReport.model_validate(report["quality"])
     if data.get("r5_assets", []) != [a.model_dump(mode="json") for a in load_r5_revision_assets(revision_root, approved)]:

@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from itertools import accumulate, pairwise
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
@@ -6,11 +7,13 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    FiniteFloat,
     ValidationInfo,
     field_validator,
     model_validator,
 )
 
+from healthvideo.anatomy3d.catalog import AssetKey, load_catalog
 from healthvideo.domain.brand import MascotPose
 from healthvideo.domain.explainer import Nonblank
 from healthvideo.domain.format_profile import FormatProfile
@@ -23,7 +26,9 @@ from healthvideo.domain.quality_standards import (
 from healthvideo.domain.visual_budget import VisualBudgetOverride, VisualBudgetProfile
 from healthvideo.visuals.anatomy_library import load_library
 
-MECHANISM_VISUALS = ("anatomy_animation", "process_animation", "comparison", "timelapse")
+MECHANISM_2D_VISUALS = ("anatomy_animation", "process_animation", "comparison", "timelapse")
+MECHANISM_VISUALS = (*MECHANISM_2D_VISUALS, "anatomy_3d")
+ANATOMY3D_CATALOG_PATH = Path(__file__).resolve().parents[3] / "profiles/anatomy3d.yaml"
 VisualStyle = Literal["scale_zoom", "iso_infographic", "whiteboard"]
 _SHARED_STYLE_VISUALS = frozenset({
     "chart", "source_card", "evidence_highlight", "brand_outro", "stat_gauge", "kinetic_term",
@@ -380,6 +385,153 @@ class SceneSFX(BaseModel):
         return value
 
 
+class Anatomy3DBeat(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
+
+    line: int = Field(ge=1, strict=True)
+    tier: Nonblank
+    histology: AssetKey | None = None
+    glycogen: Literal["deplete", "steady", "replete"] | None = None
+
+
+class Anatomy3DFlow(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    line: int = Field(ge=1, strict=True)
+    vessel: AssetKey
+    particles: tuple[AssetKey, ...] = Field(min_length=1)
+
+
+class Anatomy3DLabel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
+
+    line: int = Field(ge=1, strict=True)
+    anchor: AssetKey
+    text: Nonblank
+
+
+class Anatomy3DSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
+
+    template: Literal["organ_zoom", "organ_cutaway", "vessel_flow", "muscle_zoom"]
+    organs: tuple[AssetKey, ...]
+    zoom_chain: tuple[Nonblank, ...] = Field(min_length=1)
+    beats: tuple[Anatomy3DBeat, ...] = ()
+    flows: tuple[Anatomy3DFlow, ...] = ()
+    labels: tuple[Anatomy3DLabel, ...] = ()
+
+    def asset_keys(self) -> tuple[str, ...]:
+        return (
+            *self.organs, *(b.histology for b in self.beats if b.histology is not None),
+            *(f.vessel for f in self.flows), *(label.anchor for label in self.labels),
+        )
+
+    @model_validator(mode="after")
+    def validate_catalog_and_zoom(self) -> "Anatomy3DSpec":
+        if not self.organs and not self.flows:
+            raise ValueError("anatomy3d requires at least one organ or flow")
+        catalog = load_catalog(ANATOMY3D_CATALOG_PATH)
+        for key in (*self.organs, *(flow.vessel for flow in self.flows)):
+            catalog.require(key)
+        for beat in self.beats:
+            if beat.histology is not None:
+                catalog.require_histology(beat.histology)
+        for label in self.labels:
+            catalog.require_anchor(label.anchor)
+        for flow in self.flows:
+            for particle in flow.particles:
+                catalog.require_particle(particle)
+        if len(set(self.zoom_chain)) != len(self.zoom_chain):
+            raise ValueError("anatomy3d.zoom_chain tiers must be unique")
+        for beat in self.beats:
+            if beat.tier not in self.zoom_chain:
+                raise ValueError(f"anatomy3d.beats line {beat.line}: tier {beat.tier!r} is outside zoom_chain")
+        if any(a.line >= b.line for a, b in pairwise(self.beats)):
+            raise ValueError("anatomy3d.beats.line must be strictly increasing")
+        return self
+
+    def zoom_beats(self) -> tuple[Anatomy3DBeat, ...]:
+        if self.beats and self.beats[0].line == 1:
+            return self.beats
+        return (Anatomy3DBeat(line=1, tier=self.zoom_chain[0]), *self.beats)
+
+
+class Anatomy3DProjectedAnchors(BaseModel):
+    model_config = ConfigDict(extra="allow", frozen=True)
+
+    fps: Literal[30] = 30
+    width: Literal[1920] = 1920
+    height: Literal[1080] = 1080
+    frames: dict[str, dict[str, tuple[FiniteFloat, FiniteFloat]]] = Field(default_factory=dict)
+
+
+class Anatomy3DZoomStep(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    fromFrame: int = Field(ge=0)
+    tier: Nonblank
+
+
+class Anatomy3DRenderLabel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    anchor: AssetKey
+    text: Nonblank
+    fromFrame: int = Field(ge=0)
+    toFrame: int = Field(ge=0)
+
+
+class Anatomy3DLegendItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    color: Nonblank
+    text: Nonblank
+
+
+class Anatomy3DRenderProps(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    clipSrc: Nonblank
+    anchors: Anatomy3DProjectedAnchors
+    zoomChain: tuple[Nonblank, ...]
+    zoomSteps: tuple[Anatomy3DZoomStep, ...]
+    labels: tuple[Anatomy3DRenderLabel, ...]
+    legend: tuple[Anatomy3DLegendItem, ...] | None = Field(default=None, exclude_if=lambda v: v is None)
+    credit: Nonblank | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+def anatomy3d_narration_lines(narration: str) -> tuple[str, ...]:
+    """Line numbers count nonblank lines within the scene's narration."""
+    return tuple(line.strip() for line in narration.splitlines() if line.strip())
+
+
+def estimated_anatomy3d_line_frames(scene: "Scene", audio_ms: int, *, fps: int = 30) -> tuple[int, ...]:
+    """Partition the existing P1 estimate by narration length."""
+    lengths = tuple(map(len, anatomy3d_narration_lines(scene.narration)))
+    frames = min(scene.duration_frames, (audio_ms * fps + 999) // 1000)
+    return (0, *(n * frames // sum(lengths) for n in accumulate(lengths[:-1])))
+
+
+def anatomy3d_render_props(
+    scene: "Scene", starts: tuple[int, ...], clip_src: str, anchors: Anatomy3DProjectedAnchors,
+    *, credit: str | None = None,
+) -> Anatomy3DRenderProps:
+    spec = scene.anatomy3d
+    assert isinstance(spec, Anatomy3DSpec)
+    return Anatomy3DRenderProps(
+        clipSrc=clip_src, anchors=anchors, zoomChain=spec.zoom_chain, credit=credit,
+        zoomSteps=tuple(
+            Anatomy3DZoomStep(fromFrame=starts[beat.line - 1], tier=beat.tier)
+            for beat in spec.zoom_beats()
+        ),
+        labels=tuple(
+            Anatomy3DRenderLabel(anchor=label.anchor, text=label.text,
+                                 fromFrame=starts[label.line - 1], toFrame=scene.duration_frames - 1)
+            for label in spec.labels
+        ),
+    )
+
+
 class Scene(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -408,10 +560,11 @@ class Scene(BaseModel):
     visual: Literal[
         "whiteboard", "chart", "evidence_highlight", "source_card", "brand_outro",
         "anatomy_animation", "process_animation", "comparison", "timelapse",
-        "stat_gauge", "kinetic_term",
+        "stat_gauge", "kinetic_term", "anatomy_3d",
     ]
     explainer_layer_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
     anatomy: SceneAnatomy | None = Field(default=None, exclude_if=lambda v: v is None)
+    anatomy3d: Anatomy3DSpec | Anatomy3DRenderProps | None = Field(default=None, exclude_if=lambda v: v is None)
     evidence_highlight: EvidenceHighlight | None = None
     source_card: SourceCard | None = Field(default=None, exclude_if=lambda v: v is None)
     stat_gauge: StatGauge | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -488,10 +641,23 @@ class Scene(BaseModel):
                 )
         if self.visual != "evidence_highlight" and self.evidence_highlight is not None:
             raise ValueError(f"Scene {self.id}: highlight metadata requires evidence_highlight visual")
-        if self.visual in MECHANISM_VISUALS and self.anatomy is None:
+        if self.visual in MECHANISM_2D_VISUALS and self.anatomy is None:
             raise ValueError(f"Scene {self.id}: {self.visual} requires anatomy")
-        if self.visual not in MECHANISM_VISUALS and self.anatomy is not None:
+        if self.visual not in MECHANISM_2D_VISUALS and self.anatomy is not None:
             raise ValueError(f"Scene {self.id}: {self.visual} forbids anatomy")
+        if (self.visual == "anatomy_3d") != (self.anatomy3d is not None):
+            raise ValueError(f"Scene {self.id}: anatomy3d is required exactly when visual is anatomy_3d")
+        if isinstance(self.anatomy3d, Anatomy3DSpec):
+            line_count = len(anatomy3d_narration_lines(self.narration))
+            if not line_count or not self.script_line_id:
+                raise ValueError(f"Scene {self.id}: anatomy3d requires narration and script_line_id")
+            for field in ("beats", "flows", "labels"):
+                for index, entry in enumerate(getattr(self.anatomy3d, field)):
+                    if entry.line > line_count:
+                        raise ValueError(
+                            f"Scene {self.id}: anatomy3d.{field}[{index}].line {entry.line} "
+                            f"must reference a narration line in this scene (1..{line_count})"
+                        )
         if self.start_frame < 0:
             raise ValueError(f"Scene {self.id}: start_frame must be at least 0")
         if self.duration_frames <= 0:
@@ -602,6 +768,18 @@ class Storyboard(BaseModel):
     visual_budget_profile: VisualBudgetProfile = "explain_first_v1"
     visual_budget_override: VisualBudgetOverride | None = None
     format_profile: FormatProfile = "vertical_clip"
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_authored_anatomy3d(cls, data: Any) -> Any:
+        if isinstance(data, Mapping):
+            scenes = data.get("scenes")
+            if isinstance(scenes, (list, tuple)):
+                for scene in scenes:
+                    props = scene.get("anatomy3d") if isinstance(scene, Mapping) else None
+                    if isinstance(props, Mapping) and "clipSrc" in props:
+                        raise ValueError(f"Scene {scene.get('id')}: storyboard requires an authored anatomy3d spec")
+        return data
 
     @model_validator(mode="after")
     def validate_visual_style(self) -> "Storyboard":

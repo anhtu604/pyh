@@ -29,7 +29,15 @@ from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import StyleIssue, lint_script_style
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
-from healthvideo.domain.storyboard import Storyboard, validate_anatomy_subjects
+from healthvideo.domain.storyboard import (
+    Anatomy3DProjectedAnchors,
+    Anatomy3DRenderProps,
+    Anatomy3DSpec,
+    Storyboard,
+    anatomy3d_render_props,
+    estimated_anatomy3d_line_frames,
+    validate_anatomy_subjects,
+)
 from healthvideo.domain.visual_budget import validate_visual_budget
 from healthvideo.qa.script import review_script
 from healthvideo.render.input import (
@@ -49,6 +57,58 @@ from healthvideo.storage.files import (
 from healthvideo.workflows.citations import resolve_citations
 from healthvideo.workflows.incidents import IncidentError
 from healthvideo.workflows.visual_review import manifest_for_storyboard
+
+
+def _anatomy3d_estimated_layout(
+    timed: Storyboard, script: Script, line_ms: dict[str, int], errors: list[str],
+) -> dict[str, Anatomy3DRenderProps]:
+    """Check anatomy timing and prepare the shape expected by the TS precheck."""
+    from itertools import groupby, pairwise
+
+    long_scenes = long_form_scenes(timed)
+    total = sum(scene.duration_frames for scene in long_scenes)
+    anatomy = [scene for scene in long_scenes if scene.visual == "anatomy_3d"]
+    anatomy_frames = sum(scene.duration_frames for scene in anatomy)
+    if anatomy_frames * 100 > total * 35:
+        errors.append(f"anatomy_3d chiếm {anatomy_frames / total:.1%}, vượt 35%: "
+                      + ", ".join(scene.id for scene in anatomy))
+    terms: dict[str, tuple[str, str]] = {}
+    script_lines = {line.id: line.text.split() for line in script.lines}
+    previews = {}
+    for scene in timed.scenes:
+        spec = scene.anatomy3d
+        if not isinstance(spec, Anatomy3DSpec):
+            continue
+        starts = estimated_anatomy3d_line_frames(scene, line_ms[scene.script_line_id])
+        if len(starts) > 1 and (
+            scene.narration.split() != script_lines[scene.script_line_id]
+            or sum(other.script_line_id == scene.script_line_id for other in timed.scenes) != 1
+        ):
+            errors.append(f"Scene {scene.id}: narration nhiều dòng phải khớp toàn bộ lời đọc "
+                          f"{scene.script_line_id} dành riêng cho cảnh này")
+        zooms = [
+            (starts[next(group).line - 1], tier)
+            for tier, group in groupby(spec.zoom_beats(), key=lambda beat: beat.tier)
+        ]
+        unused = [tier for tier in spec.zoom_chain if all(t != tier for _, t in zooms)]
+        if unused:
+            errors.append(f"Scene {scene.id}: anatomy3d.zoom_chain thiếu mốc cho {', '.join(unused)}")
+        for (start, tier), (end, _) in pairwise([*zooms, (scene.duration_frames, "")]):
+            if end - start < 60:
+                errors.append(f"Scene {scene.id}: bậc zoom {tier!r} chỉ có {(end - start) / 30:.2f} s "
+                              "ước lượng, cần ít nhất 2 s")
+        if len(spec.labels) > 2:
+            errors.append(f"Scene {scene.id}: anatomy3d.labels tối đa 2 nhãn cùng lúc "
+                          "vì mỗi nhãn hiển thị tới hết cảnh")
+        for label in spec.labels:
+            text, origin = terms.setdefault(label.anchor, (label.text, scene.id))
+            if text != label.text:
+                errors.append(f"Scene {scene.id}: neo {label.anchor!r} dùng {label.text!r}, "
+                              f"khác {text!r} ở Scene {origin}; dùng cùng một thuật ngữ")
+        previews[scene.id] = anatomy3d_render_props(
+            scene, starts, "anatomy3d/precheck.mp4", Anatomy3DProjectedAnchors(),
+        )
+    return previews
 
 
 def validate_estimated_layout(
@@ -75,6 +135,7 @@ def validate_estimated_layout(
     line_ms = measured if measured is not None else estimate_line_ms(script, project_dir)
     timed, _ = retime_storyboard(storyboard, line_ms)
     errors: list[str] = []
+    anatomy_previews = _anatomy3d_estimated_layout(timed, script, line_ms, errors)
     r5_findings: list[dict] = []
     if storyboard.quality_profile == 'r5_v1':
         from healthvideo.domain.quality_standards import validate_r5_contract
@@ -257,7 +318,17 @@ def validate_estimated_layout(
     with TemporaryDirectory(prefix='pyh-precheck-') as tmp_dir:
         tmp = Path(tmp_dir)
         paths_to_validate: list[Path] = []
-        long_input = build_render_input(timed, 'audio/placeholder.wav', r5_assets=r5_assets)
+        def with_anatomy_previews(board: Storyboard) -> Storyboard:
+            if not anatomy_previews:
+                return board
+            return board.model_copy(update={"scenes": tuple(
+                scene.model_copy(update={"anatomy3d": anatomy_previews[scene.id]})
+                if scene.id in anatomy_previews else scene for scene in board.scenes
+            )})
+
+        long_input = build_render_input(
+            with_anatomy_previews(timed), 'audio/placeholder.wav', r5_assets=r5_assets,
+        )
         long_path = tmp / 'long-form.render-input.json'
         long_path.write_text(
             json.dumps(long_input.model_dump(mode='json'), ensure_ascii=False),
@@ -276,7 +347,7 @@ def validate_estimated_layout(
                     by_path[path] for path in sorted(selected_paths) if path in by_path
                 )
                 clip_input = build_render_input(
-                    clip_board, f'audio/clips/{clip.id}.wav', r5_assets=clip_r5_assets
+                    with_anatomy_previews(clip_board), f'audio/clips/{clip.id}.wav', r5_assets=clip_r5_assets
                 )
                 clip_payload = {**clip_input.model_dump(mode='json'), 'clip_id': clip.id}
                 clip_path = tmp / f'{clip.id}.render-input.json'

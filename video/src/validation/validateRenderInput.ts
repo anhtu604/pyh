@@ -82,6 +82,9 @@ export const validateRenderInput = (json: unknown, file: string): ValidationResu
 
   if (data.quality_profile === 'r5_v1') {
     data.scenes.forEach((scene, sceneIdx) => {
+      if (scene.visual === 'anatomy_3d') {
+        return;
+      }
       const shotIndexById = new Map<string, number>();
       (scene.resolved_shots ?? []).forEach((shot, shotIdx) => {
         if (!shotIndexById.has(shot.id)) {

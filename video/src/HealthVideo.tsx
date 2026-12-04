@@ -55,6 +55,19 @@ export const HealthVideo: React.FC<RenderInput> = (rawInput) => {
       {scenes.map((scene, index) => {
         const transition = sceneTransitionPlan(scenes, index);
         if (isR5) {
+          if (scene.visual === 'anatomy_3d' && scene.anatomy3d) {
+            const anatomyProps = {
+              ...scene.anatomy3d,
+              narration: scene.narration,
+              words: scene.words,
+              durationInFrames: scene.duration_frames,
+            };
+            return (
+              <Sequence key={scene.id} from={scene.start_frame} durationInFrames={scene.duration_frames}>
+                <Anatomy3DScene {...anatomyProps} />
+              </Sequence>
+            );
+          }
           if (!scene.resolved_shots?.length) {
             throw new Error(`R5 scene ${scene.id} requires resolved_shots; legacy fallback is forbidden`);
           }

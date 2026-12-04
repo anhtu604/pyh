@@ -1,5 +1,379 @@
 {
   "$defs": {
+    "Anatomy3DBeat": {
+      "additionalProperties": false,
+      "properties": {
+        "glycogen": {
+          "anyOf": [
+            {
+              "enum": [
+                "deplete",
+                "steady",
+                "replete"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Glycogen"
+        },
+        "histology": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Histology"
+        },
+        "line": {
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "tier": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "tier"
+      ],
+      "title": "Anatomy3DBeat",
+      "type": "object"
+    },
+    "Anatomy3DFlow": {
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "particles": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Particles",
+          "type": "array"
+        },
+        "vessel": {
+          "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+          "title": "Vessel",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "vessel",
+        "particles"
+      ],
+      "title": "Anatomy3DFlow",
+      "type": "object"
+    },
+    "Anatomy3DLabel": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+          "title": "Anchor",
+          "type": "string"
+        },
+        "line": {
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "anchor",
+        "text"
+      ],
+      "title": "Anatomy3DLabel",
+      "type": "object"
+    },
+    "Anatomy3DLegendItem": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Color",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "color",
+        "text"
+      ],
+      "title": "Anatomy3DLegendItem",
+      "type": "object"
+    },
+    "Anatomy3DProjectedAnchors": {
+      "additionalProperties": true,
+      "properties": {
+        "fps": {
+          "const": 30,
+          "default": 30,
+          "title": "Fps",
+          "type": "integer"
+        },
+        "frames": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "title": "Frames",
+          "type": "object"
+        },
+        "height": {
+          "const": 1080,
+          "default": 1080,
+          "title": "Height",
+          "type": "integer"
+        },
+        "width": {
+          "const": 1920,
+          "default": 1920,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "title": "Anatomy3DProjectedAnchors",
+      "type": "object"
+    },
+    "Anatomy3DRenderLabel": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+          "title": "Anchor",
+          "type": "string"
+        },
+        "fromFrame": {
+          "minimum": 0,
+          "title": "Fromframe",
+          "type": "integer"
+        },
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        },
+        "toFrame": {
+          "minimum": 0,
+          "title": "Toframe",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "anchor",
+        "text",
+        "fromFrame",
+        "toFrame"
+      ],
+      "title": "Anatomy3DRenderLabel",
+      "type": "object"
+    },
+    "Anatomy3DRenderProps": {
+      "additionalProperties": false,
+      "properties": {
+        "anchors": {
+          "$ref": "#/$defs/Anatomy3DProjectedAnchors"
+        },
+        "clipSrc": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Clipsrc",
+          "type": "string"
+        },
+        "credit": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Credit"
+        },
+        "labels": {
+          "items": {
+            "$ref": "#/$defs/Anatomy3DRenderLabel"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "legend": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Anatomy3DLegendItem"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Legend"
+        },
+        "zoomChain": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Zoomchain",
+          "type": "array"
+        },
+        "zoomSteps": {
+          "items": {
+            "$ref": "#/$defs/Anatomy3DZoomStep"
+          },
+          "title": "Zoomsteps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "clipSrc",
+        "anchors",
+        "zoomChain",
+        "zoomSteps",
+        "labels"
+      ],
+      "title": "Anatomy3DRenderProps",
+      "type": "object"
+    },
+    "Anatomy3DSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "beats": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Anatomy3DBeat"
+          },
+          "title": "Beats",
+          "type": "array"
+        },
+        "flows": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Anatomy3DFlow"
+          },
+          "title": "Flows",
+          "type": "array"
+        },
+        "labels": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Anatomy3DLabel"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "organs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Organs",
+          "type": "array"
+        },
+        "template": {
+          "enum": [
+            "organ_zoom",
+            "organ_cutaway",
+            "vessel_flow",
+            "muscle_zoom"
+          ],
+          "title": "Template",
+          "type": "string"
+        },
+        "zoom_chain": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Zoom Chain",
+          "type": "array"
+        }
+      },
+      "required": [
+        "template",
+        "organs",
+        "zoom_chain"
+      ],
+      "title": "Anatomy3DSpec",
+      "type": "object"
+    },
+    "Anatomy3DZoomStep": {
+      "additionalProperties": false,
+      "properties": {
+        "fromFrame": {
+          "minimum": 0,
+          "title": "Fromframe",
+          "type": "integer"
+        },
+        "tier": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fromFrame",
+        "tier"
+      ],
+      "title": "Anatomy3DZoomStep",
+      "type": "object"
+    },
     "AnatomyCue": {
       "additionalProperties": false,
       "properties": {
@@ -1023,6 +1397,35 @@
         {
           "else": {
             "properties": {
+              "anatomy3d": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "visual": {
+                "const": "anatomy_3d"
+              }
+            },
+            "required": [
+              "visual"
+            ]
+          },
+          "then": {
+            "properties": {
+              "anatomy3d": {
+                "$ref": "#/$defs/Anatomy3DSpec"
+              }
+            },
+            "required": [
+              "anatomy3d"
+            ]
+          }
+        },
+        {
+          "else": {
+            "properties": {
               "stat_gauge": {
                 "type": "null"
               }
@@ -1095,6 +1498,21 @@
             }
           ],
           "default": null
+        },
+        "anatomy3d": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Anatomy3DSpec"
+            },
+            {
+              "$ref": "#/$defs/Anatomy3DRenderProps"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anatomy3D"
         },
         "annotations": {
           "default": [],
@@ -1342,7 +1760,8 @@
             "comparison",
             "timelapse",
             "stat_gauge",
-            "kinetic_term"
+            "kinetic_term",
+            "anatomy_3d"
           ],
           "title": "Visual",
           "type": "string"

@@ -127,6 +127,9 @@ def _resolve(board: Storyboard) -> tuple[Storyboard, list[_Issue]]:
             issues.append(_issue(scene, "*", scene.start_frame, cursor, "scene gap/overlap or invalid duration"))
         if not clip_only:
             cursor = scene.start_frame+scene.duration_frames
+        if scene.visual == "anatomy_3d":
+            scenes.append(scene.model_copy(update={"resolved_shots": ()}))
+            continue
         words = estimates.get(scene.id, scene.words)
         if not estimated and scene.script_line_id is not None and not words:
             issues.append(_issue(scene, "*", 0, scene.duration_frames, "missing word alignment; estimate must be explicit"))

@@ -3,6 +3,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
 import {HealthVideo} from './HealthVideo';
+import {Anatomy3DScene} from './anatomy3d/Anatomy3DScene';
 import {VisualAsset} from './components/VisualAsset';
 import {SceneMotionOverlay} from './motion/SceneMotionOverlay';
 import {ChartScene} from './scenes/ChartScene';
@@ -359,6 +360,37 @@ describe('HealthVideo visual asset layer', () => {
     expect(html).toContain('data-scientific-stage="comparison"');
     expect(html).toContain('data-scientific-artwork="hepatocyte_sinusoid_unit"');
     expect(html).not.toContain('data-motion="marker-underline-title"');
+  });
+
+  it('renders an R5 anatomy clip in its own sequence with narration and aligned words', () => {
+    const words = [{text: 'Gan', start_frame: 0, end_frame: 15}];
+    const props = parseRenderInput({
+      ...input('whiteboard'),
+      quality_profile: 'r5_v1',
+      r5_contract: {
+        questions: [
+          {id: 'Q1', text: 'Gan là gì?', hook_line_id: 'L01', answer_line_ids: ['L02']},
+          {id: 'Q2', text: 'Gan ở đâu?', hook_line_id: 'L01', answer_line_ids: ['L02']},
+        ],
+        blocks: [{id: 'B1', line_ids: ['L01', 'L02'], question_ids: ['Q1', 'Q2'],
+          takeaway_line_id: 'L02', professional_update: true}],
+      },
+      scenes: [{
+        id: 'S3D', start_frame: 30, duration_frames: 90, narration: 'Gan', words,
+        visual: 'anatomy_3d',
+        anatomy3d: {
+          clipSrc: 'anatomy3d/gan.mp4', anchors: {fps: 30, width: 1920, height: 1080, frames: {}},
+          zoomChain: ['Gan'], zoomSteps: [{fromFrame: 0, tier: 'Gan'}], labels: [],
+        },
+      }],
+    });
+    const sequence = React.Children.toArray(renderVideo(props).props.children)[1] as
+      React.ReactElement<{from: number; durationInFrames: number; children: React.ReactElement}>;
+    expect(sequence.props).toMatchObject({from: 30, durationInFrames: 90});
+    expect(sequence.props.children.type).toBe(Anatomy3DScene);
+    expect(sequence.props.children.props).toMatchObject({
+      clipSrc: 'anatomy3d/gan.mp4', narration: 'Gan', words, durationInFrames: 90,
+    });
   });
 
   it('routes quality_profile=r5_v1 through R5ShotScene without legacy FLUX/caption leakage, and fails closed when missing resolved_shots', () => {

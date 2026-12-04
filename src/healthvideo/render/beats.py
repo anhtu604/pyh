@@ -9,9 +9,8 @@ from healthvideo.workflows import incidents
 
 def resolve_scene_beats(scene: Scene, *, fps: int = 30, clamp_outside: bool = False) -> Scene:
     """Use existing Whisper word anchors; proportional tokens only for draft/offline fallback."""
-    if scene.shots:
-        # R5 timing belongs to explicit shot/action anchors. Do not synthesize
-        # caption or text entrances through the legacy percentage fallback.
+    if scene.shots or scene.visual == "anatomy_3d":
+        # R5 shots and 3D clips have their own timing.
         return scene
     words = scene.words
     if not words:
@@ -53,6 +52,8 @@ def resolve_scene_beats(scene: Scene, *, fps: int = 30, clamp_outside: bool = Fa
 
 def visual_rhythm_qa(scene: Scene, *, fps: int = 30) -> None:
     """Cuts, changed focus/labels/actions and newly visible text reset the six-second clock."""
+    if scene.visual == "anatomy_3d":
+        return
     if scene.shots:
         from healthvideo.domain.quality_standards import D2_ACTION_STEP_SECONDS
         from healthvideo.render.quality import causal_actions

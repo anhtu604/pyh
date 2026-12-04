@@ -7,14 +7,18 @@ import re
 import shutil
 import subprocess
 import sys
+from base64 import urlsafe_b64encode
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from functools import partial
+from itertools import accumulate, pairwise
 from pathlib import Path, PurePosixPath
-from tempfile import mkdtemp
+from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any
 
+from healthvideo.anatomy3d import run as anatomy3d_run
+from healthvideo.anatomy3d.catalog import load_catalog, source_credit_line
 from healthvideo.assets import (
     evidence_asset_hashes,
     referenced_evidence_assets,
@@ -31,6 +35,7 @@ from healthvideo.audio.music import (
     MUSIC_SECONDS,
     MUSIC_SEED,
     mix_with_ducking,
+    shared_repo_root,
 )
 from healthvideo.audio.music import (
     generate_music as _generate_music,
@@ -63,13 +68,25 @@ from healthvideo.domain.quality_standards import validate_r5_contract
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import (
+    ANATOMY3D_CATALOG_PATH,
     SUPPORTED_ANATOMY_SUBJECTS,  # noqa: F401 - compatibility export
+    Anatomy3DProjectedAnchors,
+    Anatomy3DRenderProps,
+    Anatomy3DSpec,
+    Scene,
     Storyboard,
+    anatomy3d_narration_lines,
+    anatomy3d_render_props,
     validate_anatomy_subjects,
     validate_style_a_mascot_poses,
 )
 from healthvideo.domain.visual_budget import validate_visual_budget
-from healthvideo.process import run_with_deadline, timeout_diagnostic
+from healthvideo.env import child_env
+from healthvideo.process import (
+    prepare_subprocess_argv,
+    run_with_deadline,
+    timeout_diagnostic,
+)
 from healthvideo.render import remotion as remotion_module
 from healthvideo.render.beats import resolve_scene_beats
 from healthvideo.render.chapters import render_long_form
@@ -498,6 +515,239 @@ def _prepare_illustrations(
     return rights
 
 
+def _anatomy3d_identity(blender: Path) -> dict[str, str]:
+    package = anatomy3d_run.PACKAGE_DIR
+    return {
+        "code": canonical_json_hash({
+            path.relative_to(package).as_posix(): sha256_file(path)
+            for path in sorted(package.rglob("*.py"))
+        }),
+        "catalog": sha256_file(ANATOMY3D_CATALOG_PATH),
+        "blender": anatomy3d_run.blender_version(blender),
+    }
+
+
+def _anatomy3d_key(
+    scene: Scene, starts: tuple[int, ...], *, spoken_text: str, audio_ms: int,
+    identity: Mapping[str, str],
+) -> str:
+    spec = scene.anatomy3d
+    assert isinstance(spec, Anatomy3DSpec)
+    return canonical_json_hash({
+        "contract": 1, "fps": 30,
+        "anatomy3d": spec.model_dump(mode="json", exclude={"labels": {"__all__": {"text"}}}),
+        "timing": {"duration_frames": scene.duration_frames, "starts": starts, "audio_ms": audio_ms},
+        "spoken_text": spoken_text,
+        "identity": dict(identity),
+    })
+
+
+def _anatomy3d_artifacts(
+    path: Path, scene: Scene, starts: tuple[int, ...],
+) -> tuple[Anatomy3DProjectedAnchors, tuple[str, ...]]:
+    spec = scene.anatomy3d
+    assert isinstance(spec, Anatomy3DSpec)
+    qa = json.loads((path / "qa.json").read_text(encoding="utf-8"))
+    if not isinstance(qa, dict) or qa.get("passed") is not True:
+        issues = (qa.get("failures") or qa.get("issues")) if isinstance(qa, dict) else None
+        raise ValueError(f"QA failed: {issues or 'qa.json must report passed=true'}")
+    frames = range(1, scene.duration_frames + 1)
+    recorded = qa.get("rendered_frames")
+    if recorded != list(frames) or any(type(frame) is not int for frame in recorded):
+        raise ValueError(f"QA must report exactly {scene.duration_frames} frames numbered from 1")
+    anchors_path = path / "projected_anchors.json"
+    data = json.loads(anchors_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not {"fps", "width", "height", "frames"} <= data.keys():
+        raise ValueError("projected_anchors.json must contain fps, width, height and frames")
+    anchors = Anatomy3DProjectedAnchors.model_validate(data)
+    if set(anchors.frames) != {str(frame) for frame in frames}:
+        raise ValueError("projected_anchors.json frame keys do not match the scene")
+    for label in spec.labels:
+        for frame in frames:
+            point = anchors.frames[str(frame)].get(label.anchor)
+            if point is None:
+                raise ValueError(f"projected_anchors.json is missing {label.anchor!r} at frame {frame}")
+            x, y = point
+            if frame > starts[label.line - 1] and not (
+                .05 * anchors.width <= x <= .95 * anchors.width
+                and .05 * anchors.height <= y <= .95 * anchors.height
+            ):
+                raise ValueError(f"anchor {label.anchor!r} is within 5% of the image edge or outside at frame {frame}")
+    sources = qa.get("sources_used", [])
+    if not isinstance(sources, list) or any(source not in ("bodyparts3d", "hubmap", "z-anatomy") for source in sources):
+        raise ValueError("qa.json sources_used must be a list of catalog source identifiers")
+    return anchors, tuple(sources)
+
+
+def _run_anatomy3d_command(argv: list[str], log_path: Path, *, timeout: int) -> None:
+    with log_path.open("ab") as log:
+        try:
+            result = subprocess.run(
+                prepare_subprocess_argv(argv), env=child_env(),
+                stdout=log, stderr=subprocess.STDOUT, check=False, timeout=timeout,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ValueError(f"{Path(argv[0]).name} failed: {error}; log: {log_path}") from error
+    if result.returncode:
+        raise ValueError(f"{Path(argv[0]).name} exited {result.returncode}; log: {log_path}")
+
+
+def _build_anatomy3d_clip(
+    scene: Scene, starts: tuple[int, ...], *, blender: Path, temp: Path, log: Path,
+) -> None:
+    spec = scene.anatomy3d
+    assert isinstance(spec, Anatomy3DSpec)
+    repo = ANATOMY3D_CATALOG_PATH.parents[1]
+    output = temp / "png"
+    output.mkdir()
+    request = temp / "input.json"
+    _write_json_atomic(request, {
+        "scene": spec.template, "out_dir": str(output.resolve()),
+        "frames": scene.duration_frames, "fps": 30, "repo_root": str(repo),
+        "asset_root": str(shared_repo_root(repo) / "cache/anatomy3d"),
+        "params": {
+            "organs": spec.organs, "zoom_chain": spec.zoom_chain,
+            "beats": [
+                {**beat.model_dump(exclude={"line"}, exclude_none=True), "frame": starts[beat.line - 1] + 1}
+                for beat in spec.zoom_beats()
+            ],
+            "flows": [
+                {**flow.model_dump(exclude={"line"}), "frame": starts[flow.line - 1] + 1}
+                for flow in spec.flows
+            ],
+            "anchors": list(dict.fromkeys(label.anchor for label in spec.labels)),
+        },
+    })
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        raise ValueError("ffmpeg is required to encode anatomy_3d")
+    log.write_bytes(b"")
+    _run_anatomy3d_command(
+        [str(blender), "-b", "--factory-startup", "-P", str(Path(anatomy3d_run.__file__).resolve()),
+         "--", str(request.resolve())],
+        log, timeout=max(600, scene.duration_frames * 20),
+    )
+    _anatomy3d_artifacts(output, scene, starts)
+    png_files = list(output.glob("*.png"))
+    png_names = {path.name for path in png_files}
+    pattern = next((
+        f"{prefix}%04d.png" for prefix in ("", "frame_")
+        if png_names == {f"{prefix}{i:04d}.png" for i in range(1, scene.duration_frames + 1)}
+    ), None)
+    if pattern is None or any(not path.is_file() or not path.stat().st_size for path in png_files):
+        raise ValueError(f"expected {scene.duration_frames} consecutive PNG frames beginning at 1")
+    bundle = temp / "bundle"
+    bundle.mkdir()
+    _run_anatomy3d_command(
+        [ffmpeg, "-y", "-v", "error", "-xerror", "-framerate", "30", "-start_number", "1",
+         "-i", str(output / pattern), "-frames:v", str(scene.duration_frames), "-an",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(bundle / "clip.mp4")],
+        log, timeout=max(120, scene.duration_frames * 2),
+    )
+    if not (bundle / "clip.mp4").stat().st_size:
+        raise ValueError("ffmpeg created an empty anatomy3d clip")
+    for name in ("projected_anchors.json", "qa.json"):
+        shutil.copyfile(output / name, bundle / name)
+    _write_json_atomic(bundle / "hashes.json", {
+        name: sha256_file(bundle / name) for name in ("clip.mp4", "projected_anchors.json", "qa.json")
+    })
+
+
+def _render_anatomy_scene(
+    scene: Scene, starts: tuple[int, ...], *, spoken_text: str, audio_ms: int,
+    revision: Path, public_dir: Path, cache_dir: Path, blender: Path,
+    identity: Mapping[str, str], reuse_public: bool = False,
+) -> Anatomy3DRenderProps:
+    spec = scene.anatomy3d
+    assert isinstance(spec, Anatomy3DSpec)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", scene.id):
+        raise ValueError(f"Unsafe anatomy_3d scene ID: {scene.id!r}")
+    key = _anatomy3d_key(scene, starts, spoken_text=spoken_text, audio_ms=audio_ms, identity=identity)
+    # Keep all digest bits while shortening paths inside Windows render staging.
+    public_key = urlsafe_b64encode(bytes.fromhex(key)).decode("ascii").rstrip("=")
+    relative = Path("anatomy3d") / public_key
+    public_bundle = public_dir / relative
+    revision_out = revision / "render/anatomy3d"
+    log = revision_out / f"{scene.id}.log"
+    names = ("clip.mp4", "projected_anchors.json", "qa.json")
+    if reuse_public:
+        if not (public_bundle / "clip.mp4").stat().st_size:
+            raise ValueError(f"Scene {scene.id}: cached public anatomy_3d clip is empty")
+        anchors, sources_used = _anatomy3d_artifacts(public_bundle, scene, starts)
+    else:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        revision_out.mkdir(parents=True, exist_ok=True)
+        cached = cache_dir / key
+        try:
+            hashes = json.loads((cached / "hashes.json").read_text(encoding="utf-8"))
+            if hashes != {name: sha256_file(cached / name) for name in names}:
+                raise ValueError("Anatomy3d cache checksum mismatch")
+            anchors, sources_used = _anatomy3d_artifacts(cached, scene, starts)
+        except (OSError, ValueError):
+            try:
+                with TemporaryDirectory(prefix=f".{scene.id}-", dir=cache_dir) as tmp:
+                    temp = Path(tmp)
+                    _build_anatomy3d_clip(scene, starts, blender=blender, temp=temp, log=log)
+                    anchors, sources_used = _anatomy3d_artifacts(temp / "bundle", scene, starts)
+                    replace_directory_atomic(temp / "bundle", cached)
+            except (OSError, ValueError) as error:
+                raise ValueError(f"Scene {scene.id} anatomy_3d: {error}; log: {log}") from error
+        public_bundle.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            shutil.copyfile(cached / name, public_bundle / name)
+        with TemporaryDirectory(prefix=f".{scene.id}-", dir=revision_out) as tmp:
+            temporary_clip = Path(tmp) / "clip.mp4"
+            shutil.copyfile(public_bundle / "clip.mp4", temporary_clip)
+            temporary_clip.replace(revision_out / f"{scene.id}.mp4")
+    catalog = load_catalog(ANATOMY3D_CATALOG_PATH)
+    sources = (*sources_used, *(catalog.assets[key].source for key in spec.asset_keys() if key in catalog.assets))
+    return anatomy3d_render_props(
+        scene, starts, (relative / "clip.mp4").as_posix(), anchors,
+        credit=source_credit_line(sources) or None,
+    )
+
+
+def _prepare_anatomy3d(
+    board: Storyboard, script: Script, timing: dict, alignment: dict[str, list[dict]],
+    *, revision: Path, public_dir: Path, cache_dir: Path, blender: Path,
+    identity: Mapping[str, str], reuse_public: bool = False,
+) -> Storyboard:
+    rows = {row["scene_id"]: row for row in timing["scenes"]}
+    spoken = {line.id: line.text for line in script.lines}
+    scenes = []
+    for scene in board.scenes:
+        spec = scene.anatomy3d
+        if isinstance(spec, Anatomy3DSpec):
+            line_id = scene.script_line_id
+            lines = anatomy3d_narration_lines(scene.narration)
+            starts = (0,)
+            if len(lines) > 1:
+                words = alignment.get(line_id, [])
+                if (
+                    [word["word"] for word in words] != scene.narration.split()
+                    or not any(word.get("matched", True) for word in words)
+                ):
+                    raise ValueError(f"Scene {scene.id}: anatomy3d cannot align narration to {line_id}")
+                starts += tuple(
+                    round(words[index]["start"] * 30)
+                    for index in accumulate(len(line.split()) for line in lines[:-1])
+                )
+            beat_frames = [starts[beat.line - 1] for beat in spec.zoom_beats()]
+            if (
+                any(frame < 0 or frame >= scene.duration_frames for frame in starts)
+                or any(a >= b for a, b in pairwise(beat_frames))
+            ):
+                raise ValueError(f"Scene {scene.id}: anatomy3d line timing is outside scene or overlaps a zoom beat")
+            props = _render_anatomy_scene(
+                scene, starts, spoken_text=spoken[line_id], audio_ms=rows[scene.id]["audio_ms"],
+                revision=revision, public_dir=public_dir, cache_dir=cache_dir, blender=blender,
+                identity=identity, reuse_public=reuse_public,
+            )
+            scene = scene.model_copy(update={"anatomy3d": props})
+        scenes.append(scene)
+    return board.model_copy(update={"scenes": tuple(scenes)})
+
+
 def produce_project(
     project_dir: Path,
     tts: TTSProvider,
@@ -641,6 +891,24 @@ def _produce_v2_inner(
         renderer.renderer_identity() if renderer.__name__.endswith('.openmontage')
         else renderer_identity()
     )
+    anatomy_options = None
+    if not dry_run and any(scene.visual == "anatomy_3d" for scene in storyboard.scenes):
+        if renderer.__name__.endswith(".openmontage"):
+            raise ValueError("anatomy_3d requires the Remotion renderer")
+        blender = anatomy3d_run.find_blender()
+        if blender is None:
+            raise ValueError("Blender executable not found for anatomy_3d")
+        try:
+            anatomy_identity = _anatomy3d_identity(blender)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ValueError(f"Cannot identify Blender for anatomy_3d: {error}") from error
+        renderer_identity_data = {**renderer_identity_data, "anatomy3d": canonical_json_hash(anatomy_identity)}
+        anatomy_options = {
+            "revision": layout.artifact_root,
+            "cache_dir": telemetry_root / "cache/anatomy3d/rendered",
+            "blender": blender,
+            "identity": anatomy_identity,
+        }
     # Restore/verify locked illustrations before referenced_storyboard_assets so a stale working copy
     # never triggers an unrecoverable hash error or wastes FLUX GPU time.
     should_generate_flux = not dry_run and project.state is not WorkflowState.AWAITING_VIDEO_REVIEW
@@ -745,7 +1013,8 @@ def _produce_v2_inner(
             visual_budget_qa = visual_budget_report.model_dump(mode="json")
             final_scene = long_form_scenes(storyboard)[-1]
             final_frame = final_scene.start_frame + final_scene.duration_frames
-            storyboard = apply_alignment(storyboard, _read_alignment(renders_dir, script))
+            cached_alignment = _read_alignment(renders_dir, script)
+            storyboard = apply_alignment(storyboard, cached_alignment)
             storyboard = storyboard.model_copy(update={"scenes": tuple(
                 resolve_scene_beats(scene, clamp_outside=True) for scene in storyboard.scenes
             )})
@@ -753,6 +1022,11 @@ def _produce_v2_inner(
                 storyboard = resolve_r5_shots(storyboard)
                 validate_r5_quality(measure_r5_quality(storyboard), estimated=False)
             storyboard = apply_visual_fallbacks(layout.artifact_root, storyboard)
+            if anatomy_options is not None:
+                storyboard = _prepare_anatomy3d(
+                    storyboard, script, timing_record, cached_alignment,
+                    public_dir=renders_dir, reuse_public=True, **anatomy_options,
+                )
             expected_input = build_render_input(
                 storyboard, audio_file="audio/narration.wav", r5_assets=r5_assets,
             ).model_dump(mode="json")
@@ -1095,6 +1369,20 @@ def _produce_v2_inner(
         visual_budget_report = validate_visual_budget(storyboard, asset_manifest, station="produce")
         visual_budget_qa = visual_budget_report.model_dump(mode="json")
         storyboard = apply_visual_fallbacks(layout.artifact_root, storyboard)
+        if anatomy_options is not None:
+            with (
+                _gpu_mutex(telemetry_root),
+                station_span(telemetry_root, project.slug, "anatomy3d",
+                             revision=project.active_revision, gpu=True),
+            ):
+                storyboard = _prepare_anatomy3d(
+                    storyboard, script, timing_record, alignment,
+                    public_dir=staging_dir, **anatomy_options,
+                )
+            generated_visual_hashes.update({
+                path.relative_to(staging_dir).as_posix(): sha256_file(path)
+                for path in sorted((staging_dir / "anatomy3d").glob("*/*")) if path.is_file()
+            })
         render_input = build_render_input(
             storyboard, audio_file="audio/narration.wav", r5_assets=r5_assets,
         )
@@ -1490,7 +1778,8 @@ def _v2_run_is_valid(
         relative for relative in asset_hashes if relative.startswith("assets/illustrations/")
     }
     if illustration_paths and (
-        set(generated_visual_hashes) != illustration_paths | {"license-ledger.yaml"}
+        {path for path in generated_visual_hashes if not path.startswith("anatomy3d/")}
+        != illustration_paths | {"license-ledger.yaml"}
         or any(generated_visual_hashes[path] != asset_hashes[path] for path in illustration_paths)
     ):
         return False

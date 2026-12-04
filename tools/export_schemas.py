@@ -17,7 +17,7 @@ from healthvideo.domain.project_v2 import ProjectManifestV2
 from healthvideo.domain.pronunciation import PronunciationLexicon
 from healthvideo.domain.script import Script
 from healthvideo.domain.stage import StageManifest
-from healthvideo.domain.storyboard import MECHANISM_VISUALS, Storyboard
+from healthvideo.domain.storyboard import MECHANISM_2D_VISUALS, Storyboard
 from healthvideo.domain.topic import TopicCard
 from healthvideo.evidence.screening import ScreeningCriteria, ScreeningDecision
 from healthvideo.render.input import RenderInput
@@ -45,7 +45,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
 }
 
 
-def _annotate_storyboard_contract(schema: dict[str, object]) -> None:
+def _annotate_storyboard_contract(schema: dict[str, object], *, anatomy3d_definition: str) -> None:
     definitions = schema.get("$defs")
     if not isinstance(definitions, dict):
         return
@@ -81,7 +81,7 @@ def _annotate_storyboard_contract(schema: dict[str, object]) -> None:
         },
         {
             "if": {
-                "properties": {"visual": {"enum": list(MECHANISM_VISUALS)}},
+                "properties": {"visual": {"enum": list(MECHANISM_2D_VISUALS)}},
                 "required": ["visual"],
             },
             "then": {
@@ -89,6 +89,14 @@ def _annotate_storyboard_contract(schema: dict[str, object]) -> None:
                 "properties": {"anatomy": {"$ref": "#/$defs/SceneAnatomy"}},
             },
             "else": {"properties": {"anatomy": {"type": "null"}}},
+        },
+        {
+            "if": {"properties": {"visual": {"const": "anatomy_3d"}}, "required": ["visual"]},
+            "then": {
+                "required": ["anatomy3d"],
+                "properties": {"anatomy3d": {"$ref": f"#/$defs/{anatomy3d_definition}"}},
+            },
+            "else": {"properties": {"anatomy3d": {"type": "null"}}},
         },
         {
             "if": {"properties": {"visual": {"const": "stat_gauge"}}, "required": ["visual"]},
@@ -119,7 +127,10 @@ def export_schemas(output_dir: Path) -> None:
     for filename, model in SCHEMAS.items():
         schema = model.model_json_schema()
         if model in (Storyboard, RenderInput):
-            _annotate_storyboard_contract(schema)
+            _annotate_storyboard_contract(
+                schema,
+                anatomy3d_definition="Anatomy3DSpec" if model is Storyboard else "Anatomy3DRenderProps",
+            )
         schema["$schema"] = JSON_SCHEMA_DIALECT
         serialized = json.dumps(schema, ensure_ascii=False, indent=2, sort_keys=True)
         (output_dir / filename).write_text(f"{serialized}\n", encoding="utf-8")
