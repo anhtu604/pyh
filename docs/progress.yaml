@@ -790,11 +790,11 @@ phases:
     title: 'Schema anatomy_3d, kiểm trước cổng và bước dựng 3D có cache trong produce'
     status: doing
     owner: codex
-    note: 'codex đang thêm kiểu cảnh anatomy_3d vào storyboard, kiểm trước cổng y khoa và bước gọi Blender có cache.'
+    note: 'Codex hết token khi gần xong (pytest 3884 đạt, còn 1 test); agy đang làm nốt hai chỗ còn lại.'
     updated: '2026-12-04'
   - id: '3D.4'
     title: 'Bốn mẫu cảnh 3D chạy từ tham số'
-    status: doing
+    status: done
     owner: agy
-    note: 'agy đang tách organ_zoom, organ_cutaway, vessel_flow, muscle_zoom thành mẫu nhận tham số.'
+    note: 'Đã vào master: bốn mẫu organ_zoom, organ_cutaway, vessel_flow (cây tĩnh mạch cửa), muscle_zoom chạy từ tham số; 66 test 3D đạt.'
     updated: '2026-12-04'
