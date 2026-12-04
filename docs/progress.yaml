@@ -774,3 +774,15 @@ phases:
     owner: claude
     note: 'Bác sĩ duyệt: 3D tối đa 25–35%, ưu tiên BodyParts3D/HuBMAP, chỉ dựng cảnh 3D thật cần. Tiếp: 3D.1 (codex) và 3D.3 (agy).'
     updated: '2026-12-04'
+  - id: '3D.1'
+    title: 'Chuyển bộ công cụ 3D vào src/healthvideo/anatomy3d + danh mục tài sản'
+    status: doing
+    owner: codex
+    note: 'codex đang chuyển cache/proto-3d/lib vào src, thêm profiles/anatomy3d.yaml, mục doctor, kiểm dựng lại khớp PROTO3D4.'
+    updated: '2026-12-04'
+  - id: '3D.3'
+    title: 'Cảnh Anatomy3DScene trong Remotion'
+    status: doing
+    owner: agy
+    note: 'agy đang làm component phát clip 3D, vẽ thanh zoom và nhãn theo neo chiếu.'
+    updated: '2026-12-04'
