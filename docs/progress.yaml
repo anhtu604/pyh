@@ -760,5 +760,5 @@ phases:
     title: 'Bản thử 30 giây hoạt hình 3D giải phẫu (Blender + Z-Anatomy) cho PYH-001 S03–S04'
     status: doing
     owner: agy
-    note: 'Cơ thể → gan, vỏ thận → glycerol, lactate, axit amin thành đường mới; dựng ở cache/proto-3d, chưa đụng xưởng.'
+    note: 'Bản thử 26 giây đã xong (cache/proto-3d/pyh001-s03s04), chờ bác sĩ xem; dev lead thấy tủy thận vẽ khối vuông, gan màu hồng, mặt cắt gan khó đọc.'
     updated: '2026-12-04'
