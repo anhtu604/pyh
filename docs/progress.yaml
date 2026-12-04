@@ -732,3 +732,9 @@ phases:
     status: done
     owner: agy
     note: 'Xong ddc710c: repair_service ẩn cửa sổ git; validator phong cách gắn cảnh lỗi để mở khoá; dọn trạng thái cạn hình cũ, hình thay thế đi thẳng sang chấm hình. 3842 test đạt.'
+  - id: FIX.LIVE10
+    title: 'Hóc và Uống quay vòng thợ sửa: thay hình có sẵn không làm được vì manifest khoá y khoa'
+    status: doing
+    owner: agy
+    note: 'Thợ sửa báo 0 thay đổi 16 lượt liền nhưng sổ ghi accepted, guard quay vòng không bắt; bỏ tham chiếu hình cạn bị chặn vì manifest còn mục mồ côi.'
+    updated: '2026-12-04'
