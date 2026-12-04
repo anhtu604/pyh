@@ -262,7 +262,32 @@ def notify_setup() -> None:
 def doctor() -> None:
     """Kiểm tra dependency của toolchain local."""
     results = check_environment(run_command)
+    from healthvideo.anatomy3d.catalog import load_catalog, missing_asset_files
+    from healthvideo.anatomy3d.run import blender_version, find_blender
     from healthvideo.render.openmontage import renderer_identity as openmontage_identity
+
+    try:
+        blender = find_blender()
+        version = blender_version(blender) if blender else ""
+        if version.split()[:2] == ["Blender", "5.3"] or version.startswith("Blender 5.3."):
+            typer.echo(f"OK Blender 5.3 (optional): {version}")
+        else:
+            typer.echo(f"WARN Blender 5.3 (optional): {version or 'not found'}")
+    except (OSError, subprocess.SubprocessError) as error:
+        typer.echo(f"WARN Blender 5.3 (optional): {error}")
+
+    try:
+        catalog = load_catalog(REPO_ROOT / "profiles" / "anatomy3d.yaml")
+        missing = missing_asset_files(REPO_ROOT / "cache" / "anatomy3d", catalog)
+        if missing:
+            typer.echo(
+                f"WARN cache/anatomy3d (optional): {len(missing)} missing, including {missing[0]}. "
+                "Run install/install.ps1."
+            )
+        else:
+            typer.echo("OK cache/anatomy3d (optional): catalog assets present")
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        typer.echo(f"WARN cache/anatomy3d (optional): {error}")
 
     try:
         identity = openmontage_identity()

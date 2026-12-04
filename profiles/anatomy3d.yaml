@@ -1,0 +1,446 @@
+# Transforms register imported coordinates into Z-Anatomy world meters.
+# preferred marks BodyParts3D and HuBMAP. Z-Anatomy entries support the v4 prototype.
+assets:
+  liver:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2816.obj", "id": "FMA13365", "name": "caudate lobe of liver"}
+      - {"file": "FJ2818.obj", "id": "FMA15739", "name": "hepatovenous segment ii"}
+      - {"file": "FJ2819.obj", "id": "FMA15741", "name": "hepatovenous segment iii"}
+      - {"file": "FJ2820.obj", "id": "FMA15742", "name": "hepatovenous segment iv"}
+      - {"file": "FJ2821.obj", "id": "FMA15743", "name": "hepatovenous segment v"}
+      - {"file": "FJ2822.obj", "id": "FMA15744", "name": "hepatovenous segment vi"}
+      - {"file": "FJ2409.obj", "id": "FMA15745", "name": "hepatovenous segment vii"}
+      - {"file": "FJ2823.obj", "id": "FMA15746", "name": "hepatovenous segment viii"}
+      - {"file": "FJ2824.obj", "id": "FMA15746", "name": "hepatovenous segment viii"}
+      - {"file": "FJ1858.obj", "id": "FMA15747", "name": "hepatovenous segment ix"}
+    registration: &liver_registration
+      - [0.001, 0.0, 0.0, 0.0]
+      - [0.0, 0.001, 0.0, 0.0982]
+      - [0.0, 0.0, 0.001, 0.07475]
+      - [0.0, 0.0, 0.0, 1.0]
+    material: liver
+    license: CC BY 4.0
+    preferred: true
+
+  gallbladder:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2817.obj", "id": "FMA7202", "name": "gallbladder"}
+    registration: *liver_registration
+    material: gallbladder
+    license: CC BY 4.0
+    preferred: true
+
+  portal_vein_tree:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ3082.obj", "id": "FMA71904", "name": "pre-hepatic portal vein"}
+      - {"file": "FJ1853.obj", "id": "FMA50735", "name": "hepatic portal vein"}
+      - {"file": "FJ3102.obj", "id": "FMA14329", "name": "trunk of portal vein"}
+      - {"file": "FJ3122.obj", "id": "FMA14329", "name": "trunk of portal vein"}
+      - {"file": "FJ1913.obj", "id": "FMA15414", "name": "right portal vein"}
+      - {"file": "FJ2405.obj", "id": "FMA15414", "name": "right portal vein"}
+      - {"file": "FJ1893.obj", "id": "FMA15415", "name": "left portal vein"}
+      - {"file": "FJ2404.obj", "id": "FMA15415", "name": "left portal vein"}
+      - {"file": "FJ1914.obj", "id": "FMA82706", "name": "caudate lobe branch of right portal vein"}
+      - {"file": "FJ3073.obj", "id": "FMA15420", "name": "anterior superior segmental branch of right portal vein"}
+      - {"file": "FJ3074.obj", "id": "FMA15421", "name": "anterior inferior segmental branch of right portal vein"}
+      - {"file": "FJ3112.obj", "id": "FMA15423", "name": "posterior superior segmental branch of right portal vein"}
+      - {"file": "FJ3113.obj", "id": "FMA15423", "name": "posterior superior segmental branch of right portal vein"}
+      - {"file": "FJ3111.obj", "id": "FMA15424", "name": "posterior inferior segmental branch of right portal vein"}
+      - {"file": "FJ3124.obj", "id": "FMA15425", "name": "caudate lobe branch of left portal vein"}
+      - {"file": "FJ3127.obj", "id": "FMA15428", "name": "medial superior segmental branch of left portal vein"}
+      - {"file": "FJ3128.obj", "id": "FMA15429", "name": "medial inferior segmental branch of left portal vein"}
+      - {"file": "FJ3126.obj", "id": "FMA15431", "name": "lateral superior segmental branch of left portal vein"}
+      - {"file": "FJ3125.obj", "id": "FMA15432", "name": "lateral inferior segmental branch of left portal vein"}
+    registration: *liver_registration
+    material: portal_vein
+    license: CC BY 4.0
+    preferred: true
+
+  portal_vein:
+    source: bodyparts3d
+    file: "FJ3082.obj"
+    id: "FMA71904"
+    registration: *liver_registration
+    material: portal_vein
+    license: CC BY 4.0
+    preferred: true
+
+  hepatic_veins:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2416.obj", "id": "FMA14338", "name": "right hepatic vein"}
+      - {"file": "FJ2414.obj", "id": "FMA14340", "name": "middle hepatic vein"}
+      - {"file": "FJ2415.obj", "id": "FMA14339", "name": "left hepatic vein"}
+      - {"file": "FJ3118.obj", "id": "FMA15791", "name": "tributary of right hepatic vein"}
+      - {"file": "FJ3119.obj", "id": "FMA15791", "name": "tributary of right hepatic vein"}
+      - {"file": "FJ3120.obj", "id": "FMA15791", "name": "tributary of right hepatic vein"}
+      - {"file": "FJ3121.obj", "id": "FMA15791", "name": "tributary of right hepatic vein"}
+      - {"file": "FJ1867.obj", "id": "FMA15793", "name": "tributary of middle hepatic vein"}
+      - {"file": "FJ3083.obj", "id": "FMA15793", "name": "tributary of middle hepatic vein"}
+      - {"file": "FJ3084.obj", "id": "FMA15793", "name": "tributary of middle hepatic vein"}
+      - {"file": "FJ3085.obj", "id": "FMA15793", "name": "tributary of middle hepatic vein"}
+      - {"file": "FJ3086.obj", "id": "FMA15793", "name": "tributary of middle hepatic vein"}
+      - {"file": "FJ3097.obj", "id": "FMA15794", "name": "tributary of left hepatic vein"}
+      - {"file": "FJ3098.obj", "id": "FMA15794", "name": "tributary of left hepatic vein"}
+      - {"file": "FJ3099.obj", "id": "FMA15794", "name": "tributary of left hepatic vein"}
+      - {"file": "FJ3100.obj", "id": "FMA15794", "name": "tributary of left hepatic vein"}
+      - {"file": "FJ3101.obj", "id": "FMA15794", "name": "tributary of left hepatic vein"}
+    registration: *liver_registration
+    material: vein
+    license: CC BY 4.0
+    preferred: true
+
+  hepatic_artery:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ3421.obj", "id": "FMA14812", "name": "celiac trunk"}
+      - {"file": "FJ3078.obj", "id": "FMA14771", "name": "common hepatic artery"}
+      - {"file": "FJ3081.obj", "id": "FMA14772", "name": "hepatic artery proper"}
+      - {"file": "FJ1874.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ1916.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ1924.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ2386.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ2394.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3075.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3076.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3077.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3091.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3092.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3093.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3106.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3107.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3114.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3115.obj", "id": "FMA14769", "name": "hepatic artery"}
+      - {"file": "FJ3116.obj", "id": "FMA14769", "name": "hepatic artery"}
+    registration: *liver_registration
+    material: artery
+    license: CC BY 4.0
+    preferred: true
+
+  abdominal_aorta:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1932.obj", "id": "FMA3789", "name": "abdominal aorta"}
+    registration: *liver_registration
+    material: artery
+    license: CC BY 4.0
+    preferred: true
+
+  diaphragm:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ3131.obj", "id": "FMA13295", "name": "diaphragm"}
+    registration: *liver_registration
+    material: diaphragm
+    license: CC BY 4.0
+    preferred: true
+
+  inferior_vena_cava:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ3441.obj", "id": "FMA10951", "name": "inferior vena cava"}
+      - {"file": "FJ3659.obj", "id": "FMA10951", "name": "inferior vena cava"}
+    registration: *liver_registration
+    material: vein
+    license: CC BY 4.0
+    preferred: true
+
+  renal_artery_right:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2038.obj", "id": "FMA14752", "name": "right renal artery"}
+      - {"file": "FJ3576.obj", "id": "FMA66363", "name": "trunk of right renal artery"}
+      - {"file": "FJ3558.obj", "id": "FMA70486", "name": "anterior division of right renal artery"}
+      - {"file": "FJ3559.obj", "id": "FMA70486", "name": "anterior division of right renal artery"}
+      - {"file": "FJ3560.obj", "id": "FMA70486", "name": "anterior division of right renal artery"}
+      - {"file": "FJ3561.obj", "id": "FMA70486", "name": "anterior division of right renal artery"}
+      - {"file": "FJ3562.obj", "id": "FMA70486", "name": "anterior division of right renal artery"}
+      - {"file": "FJ3563.obj", "id": "FMA70486", "name": "anterior division of right renal artery"}
+      - {"file": "FJ3573.obj", "id": "FMA70489", "name": "posterior division of right renal artery"}
+      - {"file": "FJ3574.obj", "id": "FMA70489", "name": "posterior division of right renal artery"}
+      - {"file": "FJ3575.obj", "id": "FMA70489", "name": "posterior division of right renal artery"}
+    registration: *liver_registration
+    material: artery
+    license: CC BY 4.0
+    preferred: true
+
+  renal_artery_left:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2046.obj", "id": "FMA14753", "name": "left renal artery"}
+      - {"file": "FJ3476.obj", "id": "FMA66364", "name": "trunk of left renal artery"}
+      - {"file": "FJ3458.obj", "id": "FMA70487", "name": "anterior division of left renal artery"}
+      - {"file": "FJ3459.obj", "id": "FMA70487", "name": "anterior division of left renal artery"}
+      - {"file": "FJ3460.obj", "id": "FMA70487", "name": "anterior division of left renal artery"}
+      - {"file": "FJ3461.obj", "id": "FMA70487", "name": "anterior division of left renal artery"}
+      - {"file": "FJ3462.obj", "id": "FMA70487", "name": "anterior division of left renal artery"}
+      - {"file": "FJ3463.obj", "id": "FMA70487", "name": "anterior division of left renal artery"}
+      - {"file": "FJ3473.obj", "id": "FMA70490", "name": "posterior division of left renal artery"}
+      - {"file": "FJ3474.obj", "id": "FMA70490", "name": "posterior division of left renal artery"}
+      - {"file": "FJ3475.obj", "id": "FMA70490", "name": "posterior division of left renal artery"}
+    registration: *liver_registration
+    material: artery
+    license: CC BY 4.0
+    preferred: true
+
+  renal_vein_right:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ3577.obj", "id": "FMA14335", "name": "right renal vein"}
+      - {"file": "FJ3578.obj", "id": "FMA14335", "name": "right renal vein"}
+    registration: *liver_registration
+    material: vein
+    license: CC BY 4.0
+    preferred: true
+
+  renal_vein_left:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ3477.obj", "id": "FMA14336", "name": "left renal vein"}
+      - {"file": "FJ3478.obj", "id": "FMA14336", "name": "left renal vein"}
+    registration: *liver_registration
+    material: vein
+    license: CC BY 4.0
+    preferred: true
+
+  biceps_brachii:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1512.obj", "id": "FMA37684", "name": "short head of right biceps brachii"}
+      - {"file": "FJ1512M.obj", "id": "FMA37685", "name": "short head of left biceps brachii"}
+      - {"file": "FJ1478.obj", "id": "FMA37686", "name": "long head of right biceps brachii"}
+      - {"file": "FJ1478M.obj", "id": "FMA37687", "name": "long head of left biceps brachii"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  brachialis:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1486.obj", "id": "FMA37668", "name": "right brachialis"}
+      - {"file": "FJ1486M.obj", "id": "FMA37669", "name": "left brachialis"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  triceps_brachii:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1480.obj", "id": "FMA37695", "name": "medial head of right triceps brachii"}
+      - {"file": "FJ1480M.obj", "id": "FMA37696", "name": "medial head of left triceps brachii"}
+      - {"file": "FJ1477.obj", "id": "FMA37697", "name": "lateral head of right triceps brachii"}
+      - {"file": "FJ1477M.obj", "id": "FMA37698", "name": "lateral head of left triceps brachii"}
+      - {"file": "FJ1479.obj", "id": "FMA37699", "name": "long head of right triceps brachii"}
+      - {"file": "FJ1479M.obj", "id": "FMA37700", "name": "long head of left triceps brachii"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  deltoid:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1468.obj", "id": "FMA34680", "name": "clavicular part of right deltoid"}
+      - {"file": "FJ1468M.obj", "id": "FMA34681", "name": "clavicular part of left deltoid"}
+      - {"file": "FJ1467.obj", "id": "FMA34682", "name": "acromial part of right deltoid"}
+      - {"file": "FJ1467M.obj", "id": "FMA34683", "name": "acromial part of left deltoid"}
+      - {"file": "FJ1513.obj", "id": "FMA34684", "name": "spinal part of right deltoid"}
+      - {"file": "FJ1513M.obj", "id": "FMA34685", "name": "spinal part of left deltoid"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  brachial_artery:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2271.obj", "id": "FMA22691", "name": "right brachial artery"}
+      - {"file": "FJ2219.obj", "id": "FMA22692", "name": "left brachial artery"}
+      - {"file": "FJ2277.obj", "id": "FMA22696", "name": "right deep brachial artery"}
+      - {"file": "FJ2225.obj", "id": "FMA22697", "name": "left deep brachial artery"}
+    registration: *liver_registration
+    material: artery
+    license: CC BY 4.0
+    preferred: true
+
+  brachial_vein:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2341.obj", "id": "FMA22935", "name": "right medial brachial vein"}
+      - {"file": "FJ2313.obj", "id": "FMA22936", "name": "left medial brachial vein"}
+    registration: *liver_registration
+    material: vein
+    license: CC BY 4.0
+    preferred: true
+
+  rectus_femoris:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1433.obj", "id": "FMA38928", "name": "right rectus femoris"}
+      - {"file": "FJ1433M.obj", "id": "FMA38929", "name": "left rectus femoris"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  vastus_lateralis:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1442.obj", "id": "FMA38930", "name": "right vastus lateralis"}
+      - {"file": "FJ1442M.obj", "id": "FMA38931", "name": "left vastus lateralis"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  vastus_medialis:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1443.obj", "id": "FMA38932", "name": "right vastus medialis"}
+      - {"file": "FJ1443M.obj", "id": "FMA38933", "name": "left vastus medialis"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  gastrocnemius:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1397.obj", "id": "FMA45957", "name": "medial head of right gastrocnemius"}
+      - {"file": "FJ1397M.obj", "id": "FMA45958", "name": "medial head of left gastrocnemius"}
+      - {"file": "FJ1394.obj", "id": "FMA45960", "name": "lateral head of right gastrocnemius"}
+      - {"file": "FJ1394M.obj", "id": "FMA45961", "name": "lateral head of left gastrocnemius"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  soleus:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1437.obj", "id": "FMA22558", "name": "right soleus"}
+      - {"file": "FJ1437M.obj", "id": "FMA22559", "name": "left soleus"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  tibialis_anterior:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ1439.obj", "id": "FMA22544", "name": "right tibialis anterior"}
+      - {"file": "FJ1439M.obj", "id": "FMA22545", "name": "left tibialis anterior"}
+    registration: *liver_registration
+    material: skeletal_muscle
+    license: CC BY 4.0
+    preferred: true
+
+  femoral_artery:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2143.obj", "id": "FMA70249", "name": "right femoral artery"}
+      - {"file": "FJ2074.obj", "id": "FMA70250", "name": "left femoral artery"}
+      - {"file": "FJ2158.obj", "id": "FMA20801", "name": "right lateral circumflex femoral artery"}
+      - {"file": "FJ2078.obj", "id": "FMA20802", "name": "left lateral circumflex femoral artery"}
+    registration: *liver_registration
+    material: artery
+    license: CC BY 4.0
+    preferred: true
+
+  femoral_vein:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2144.obj", "id": "FMA21188", "name": "right femoral vein"}
+      - {"file": "FJ2102.obj", "id": "FMA21189", "name": "left femoral vein"}
+      - {"file": "FJ2135.obj", "id": "FMA51042", "name": "right deep femoral vein"}
+      - {"file": "FJ2099.obj", "id": "FMA51043", "name": "left deep femoral vein"}
+    registration: *liver_registration
+    material: vein
+    license: CC BY 4.0
+    preferred: true
+
+  kidney_left:
+    source: hubmap
+    file: "kidney-male-left-v1.3/3d-vh-m-kidney-l.glb"
+    id: "HBM759.JKKF.434"
+    registration: &kidney_left_registration
+      - [1.0, 0.0, 0.0, -0.00998]
+      - [0.0, 1.0, 0.0, -0.00914]
+      - [0.0, 0.0, 1.0, 0.8091]
+      - [0.0, 0.0, 0.0, 1.0]
+    material: kidney_outer
+    license: CC BY 4.0
+    preferred: true
+
+  kidney_right:
+    source: hubmap
+    file: "kidney-male-right-v1.3/3d-vh-m-kidney-r.glb"
+    id: "HBM364.QTSC.334"
+    registration: &kidney_right_registration
+      - [1.0, 0.0, 0.0, 0.00518]
+      - [0.0, 1.0, 0.0, -0.0033]
+      - [0.0, 0.0, 1.0, 0.80852]
+      - [0.0, 0.0, 0.0, 1.0]
+    material: kidney_outer
+    license: CC BY 4.0
+    preferred: true
+
+  skin:
+    source: z-anatomy
+    file: "Regions of human body100.fbx"
+    registration: &skin_registration
+      - [1, 0, 0, 0]
+      - [0, 1, 0, 0]
+      - [0, 0, 1, 0]
+      - [0, 0, 0, 1]
+    material: skin_glass
+    license: CC BY-SA 4.0
+    preferred: false
+
+  skeleton:
+    source: z-anatomy
+    file: "SkeletalSystem100.fbx"
+    registration: *skin_registration
+    material: bone
+    license: CC BY-SA 4.0
+    preferred: false
+
+  renal_pelvis:
+    source: z-anatomy
+    file: "VisceralSystem100.fbx"
+    id: "Renal pelvis.l / Renal pelvis.r"
+    registration: *skin_registration
+    material: renal_pelvis
+    license: CC BY-SA 4.0
+    preferred: false
+
+  ureter:
+    source: z-anatomy
+    file: "VisceralSystem100.fbx"
+    id: "Ureter.l / Ureter.r"
+    registration: *skin_registration
+    material: renal_pelvis
+    license: CC BY-SA 4.0
+    preferred: false
+
+  systemic_vessels:
+    source: z-anatomy
+    file: "CardioVascular41.fbx"
+    registration: *skin_registration
+    material: vein
+    license: CC BY-SA 4.0
+    preferred: false
+
+  heart:
+    source: z-anatomy
+    file: "CardioVascular41.fbx"
+    id: "Right atrium / Right ventricle / Left atrium / Left ventricle"
+    registration: *skin_registration
+    material: heart
+    license: CC BY-SA 4.0
+    preferred: false
