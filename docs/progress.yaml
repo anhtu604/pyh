@@ -800,7 +800,13 @@ phases:
     updated: '2026-12-04'
   - id: '3D.5'
     title: 'Agent đạo diễn phân cảnh biết dùng cảnh 3D'
-    status: doing
+    status: done
     owner: codex
-    note: 'codex đang dạy agent phân cảnh dùng anatomy_3d đúng chỗ và đúng danh mục, ví dụ PYH-001 S03–S04, S09.'
+    note: 'Đã vào master: agent phân cảnh có danh mục khóa 3D trong prompt, ví dụ PYH-001 S03–S04, S09; lời đọc ngắt dòng để đặt mốc vẫn khớp kịch bản.'
+    updated: '2026-12-05'
+  - id: '3D.6'
+    title: 'Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước'
+    status: doing
+    owner: claude
+    note: 'Chờ bác sĩ xác nhận tên người duyệt để mở lại cổng y khoa PYH-001 (bản 004).'
     updated: '2026-12-05'
