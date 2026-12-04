@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -3164,7 +3164,7 @@ def _asset_handoff_allowed(layout, step: str) -> bool:
 
 def _ask_asset_handoff_failure(
     root: Path, slug: str, failure: incidents.Incident, question_id: str, scenes: list[str], reason: str,
-    *, attempted: bool = False,
+    *, attempted: bool = False, missing_assets: Sequence[str] = (),
 ) -> bool:
     location = ', '.join(scenes) or 'chưa xác định được cảnh'
     followup = replace(
@@ -3179,11 +3179,13 @@ def _ask_asset_handoff_failure(
                    if set(scenes).intersection(item['scenes'])]
     else:
         missing = []
+    if not missing and missing_assets:
+        missing = list(dict.fromkeys(str(m).strip() for m in missing_assets if str(m).strip()))
     question = doctor_questions.ask(
         root, slug, station=failure.station, kind='escalation',
         question=f'{summary} ({location}). {reason}',
         options=[
-            {'id': 'open_asset_ticket', 'label': 'Mở phiếu dựng hình cho dev lead',
+            {'id': 'open_asset_ticket', 'label': 'Mở phiếu dựng hình cho dev lead (đề xuất)',
              'detail': f'Kiểm tra phương án hình cho {location}.',
              **({'direction': ', '.join(missing)} if missing else {})},
             {'id': 'pause_project', 'label': 'Tạm dừng dự án',
@@ -3197,15 +3199,40 @@ def _ask_asset_handoff_failure(
 def existing_asset_assignment(
     root: Path, slug: str, guide: Mapping | None,
 ) -> tuple[incidents.Incident, list[str]] | None:
-    if not guide or guide.get('source') != 'doctor-escalation' or not guide.get('question_id'):
+    if not guide:
         return None
-    question_id = guide['question_id']
-    question = _historical_question(root, slug, question_id)
-    if (question.get('revision') != guide.get('revision')
-            or (question.get('answer') or {}).get('option_id') != 'fixer_replace_existing_asset'
-            or not str(question.get('fingerprint', '')).startswith('escalation:needs_asset:')):
+    source = guide.get('source')
+    revision = str(guide.get('revision') or '').strip()
+    failure: incidents.Incident | None = None
+    if source == 'doctor-escalation':
+        if not guide.get('question_id'):
+            return None
+        question = _historical_question(root, slug, guide['question_id'])
+        if (question.get('revision') != guide.get('revision')
+                or (question.get('answer') or {}).get('option_id') != 'fixer_replace_existing_asset'
+                or not str(question.get('fingerprint', '')).startswith('escalation:needs_asset:')):
+            return None
+        failure = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
+    elif source == 'repair-needs-asset':
+        origin = guide.get('origin') if isinstance(guide.get('origin'), Mapping) else {}
+        inc_key = str(origin.get('incident_key') or '').strip()
+        if inc_key:
+            candidate = incidents.incident_by_key(root, slug, inc_key)
+            if candidate is not None and (not revision or candidate.revision == revision):
+                failure = candidate
+        if failure is None:
+            prod = production_incident(root, slug)
+            if prod is not None and prod.revision == revision and incidents.routing_code(prod).startswith('needs_asset.'):
+                failure = prod
+        if failure is None and revision and (guide.get('scenes') or guide.get('missing_assets')):
+            failure = incidents.Incident(
+                revision, 'produce', 'needs_asset.visual_exhausted',
+                incidents.Target(file='storyboard/storyboard.yaml'),
+                str(guide.get('needs_asset_key') or ''),
+                'content_quality', str(guide.get('brief') or '')[:200],
+            )
+    else:
         return None
-    failure = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
     if failure is None:
         return None
     if scenes := guide.get('scenes'):
@@ -3224,8 +3251,16 @@ def ask_after_existing_asset_repair(
     if assignment is None:
         return False
     failure, assigned = assignment
+    guide_map = guide or {}
+    handoff_id = str(
+        guide_map.get('question_id')
+        or f"repair-needs-asset:{guide_map.get('needs_asset_key') or failure.key()[:12]}"
+    )
+    raw_missing = guide_map.get('missing_assets') or ()
+    missing_assets = tuple(str(m).strip() for m in raw_missing if str(m).strip()) if isinstance(raw_missing, Sequence) else ()
     return _ask_asset_handoff_failure(
-        root, slug, failure, guide['question_id'], assigned if scenes is None else scenes, reason, attempted=True,
+        root, slug, failure, handoff_id, assigned if scenes is None else scenes, reason,
+        attempted=True, missing_assets=missing_assets,
     )
 
 
@@ -3423,6 +3458,150 @@ def clear_visual_exhausted_state(
             )
 
 
+_ASSET_REJECTION_MARKERS = (
+    'asset',
+    'manifest',
+    'thành phần hình',
+    'chưa đổi asset',
+    'chưa thay được hình',
+    'visual-unchanged',
+    'visual_unchanged',
+    'visual unchanged',
+    'cần mở phạm vi',
+)
+
+
+def _latest_closed_asset_ticket_at(
+    root: Path, slug: str, revision: str, missing: Sequence[str],
+) -> datetime | None:
+    directory = root / 'topics/dev-tickets'
+    if not directory.is_dir():
+        return None
+    missing_set = set(missing)
+    latest: datetime | None = None
+    for path in sorted(directory.glob(f'{slug}-*.yaml')):
+        if path.is_symlink():
+            continue
+        ticket = incidents.read_ticket(root, path.stem)
+        if (
+            ticket.get('status') == 'fixed'
+            and str(ticket.get('revision') or '') == revision
+            and str(ticket.get('fixed_by') or '').startswith('assets:')
+            and (not missing_set or missing_set.intersection(incidents.ticket_asset_paths(ticket)))
+        ):
+            fixed_at = _parse_utc_iso(ticket.get('fixed_at'))
+            if fixed_at is not None and (latest is None or fixed_at > latest):
+                latest = fixed_at
+    return latest
+
+
+def _question_shares_asset_scope(
+    root: Path, slug: str, question: Mapping, scene_set: set[str], missing_set: set[str],
+) -> bool:
+    chunks: list[str] = [str(question.get('question') or '')]
+    for ctx in question.get('context') or ():
+        if isinstance(ctx, Mapping):
+            chunks.append(str(ctx.get('location') or ''))
+            chunks.append(str(ctx.get('summary') or ''))
+    for opt in question.get('options') or ():
+        if isinstance(opt, Mapping):
+            chunks.append(str(opt.get('direction') or ''))
+    inc_key = str(question.get('incident_key') or '').strip()
+    q_scenes: set[str] = set()
+    q_missing: set[str] = set()
+    if inc_key:
+        inc = incidents.incident_by_key(root, slug, inc_key)
+        if inc is not None:
+            chunks.append(inc.message or '')
+            details = inc.details or {}
+            q_scenes.update(str(s).strip() for s in (details.get('scenes') or ()) if str(s).strip())
+            q_missing.update(str(m).strip() for m in (details.get('missing') or ()) if str(m).strip())
+    blob = '\n'.join(chunks)
+    q_scenes.update(re.findall(r'\bS\d+\b', blob))
+    if scene_set and q_scenes.intersection(scene_set):
+        return True
+    if missing_set:
+        q_missing.update(incidents.replacement_asset_paths(blob))
+        if q_missing.intersection(missing_set) or any(m in blob for m in missing_set):
+            return True
+    return False
+
+
+def _existing_asset_repair_failed(
+    root: Path,
+    slug: str,
+    revision: str,
+    key: str,
+    scenes: Sequence[str],
+    missing: Sequence[str],
+) -> bool:
+    since = _latest_closed_asset_ticket_at(root, slug, revision, missing)
+    scene_set = {str(s).strip() for s in scenes if str(s).strip()}
+    missing_set = {str(m).strip() for m in missing if str(m).strip()}
+    for q in doctor_questions.history(root, slug):
+        if str(q.get('revision') or '') != revision:
+            continue
+        if (q.get('answer') or {}).get('option_id') != 'fixer_replace_existing_asset':
+            continue
+        ans_at = _prior_answer_time(q)
+        if since is not None and (ans_at is None or ans_at <= since):
+            continue
+        fp = str(q.get('fingerprint') or '')
+        if fp.startswith(f'escalation:needs_asset:{key}:') or _question_shares_asset_scope(
+            root, slug, q, scene_set, missing_set,
+        ):
+            return True
+
+    from healthvideo.workflows import runner
+
+    matched: list[tuple[int, datetime | None, set[str], str, str]] = []
+    for idx, row in enumerate(runner.read_fix_ledger(root, slug)):
+        if (
+            not isinstance(row, Mapping)
+            or str(row.get('revision') or '') != revision
+            or row.get('owner_role') != 'storyboard_director'
+            or row.get('step') not in {'revise_product', 'storyboard_design'}
+        ):
+            continue
+        row_at = _parse_utc_iso(row.get('at'))
+        if since is not None and (row_at is None or row_at <= since):
+            continue
+        row_scenes = {str(s).strip() for s in (row.get('scenes') or ()) if str(s).strip()}
+        if scene_set:
+            if not row_scenes.intersection(scene_set):
+                continue
+        elif row_scenes:
+            continue
+        outcome = str(row.get('outcome') or '')
+        rejection = str(row.get('rejection') or '')
+        matched.append((idx, row_at, row_scenes, outcome, rejection))
+
+    if not matched:
+        return False
+    accepted_entries = [entry for entry in matched if entry[3] == 'accepted']
+    for idx, row_at, row_scenes, outcome, rejection in matched:
+        if outcome == 'no_change':
+            is_asset_failure = True
+        elif outcome == 'rejected':
+            rej_lower = rejection.lower()
+            is_asset_failure = (
+                any(marker in rej_lower for marker in _ASSET_REJECTION_MARKERS)
+                or incidents.reports_scope_expansion(rejection)
+            )
+        else:
+            is_asset_failure = False
+        if not is_asset_failure:
+            continue
+        superseded = any(
+            ((acc_at > row_at) if (acc_at is not None and row_at is not None) else (acc_idx > idx))
+            and (bool(row_scenes.intersection(acc_scenes)) or (not row_scenes and not acc_scenes))
+            for acc_idx, acc_at, acc_scenes, _, _ in accepted_entries
+        )
+        if not superseded:
+            return True
+    return False
+
+
 def _needs_asset_escalation(failure: incidents.Incident, key: str, count: int) -> incidents.Incident:
     evidence = {'kind': 'needs_asset', 'revision': failure.revision, 'key': key, 'count': count}
     return replace(failure, input_hash=canonical_json_hash(evidence), klass='doctor_decision')
@@ -3599,34 +3778,46 @@ def _handle_needs_asset(
     if counts.get(key) != escalation_count:
         counts[key] = escalation_count
         record['needs_asset_counts'] = counts
+    existing_failed = _existing_asset_repair_failed(root, slug, revision, key, scenes, missing)
     decision = incidents.preview_decision(root, slug, doctor_failure)
     if decision.action == 'ask_doctor':
         if existing is not None:
             doctor_questions.supersede(root, slug, reason='Cập nhật câu hỏi bác sĩ về thiếu asset/component.')
-        options = [
-            {
-                'id': 'fixer_replace_existing_asset',
-                'label': 'Thợ sửa thay hình có sẵn theo chỉ đạo của bác sĩ (đề xuất)',
-                'detail': (
-                    'Giao Thợ sửa (phạm vi storyboard_director) dựng lại các cảnh needs_asset '
-                    'bằng asset/component đã có trong library/medanim/ và video/src/anatomy/library.json.'
-                ),
-                'action': 'delegate',
-                'delegate_role': 'storyboard_director',
-                'direction': direction,
-            },
-            {
-                'id': 'open_asset_ticket',
-                'label': 'Mở phiếu dựng hình mới cho dev lead',
-                'detail': f'Mở phiếu kỹ thuật dựng asset/component mới: {missing_str}.',
-                'direction': missing_str,
-            },
-            {
-                'id': 'pause_project',
-                'label': 'Tạm dừng dự án này',
-                'detail': 'Tạm dừng tự động hóa cho dự án này để xem sau.',
-            },
-        ]
+        fixer_option = {
+            'id': 'fixer_replace_existing_asset',
+            'label': (
+                'Thử lại: Thợ sửa thay hình có sẵn theo chỉ đạo của bác sĩ'
+                if existing_failed
+                else 'Thợ sửa thay hình có sẵn theo chỉ đạo của bác sĩ (đề xuất)'
+            ),
+            'detail': (
+                'Giao Thợ sửa (phạm vi storyboard_director) dựng lại các cảnh needs_asset '
+                'bằng asset/component đã có trong library/medanim/ và video/src/anatomy/library.json.'
+            ),
+            'action': 'delegate',
+            'delegate_role': 'storyboard_director',
+            'direction': direction,
+        }
+        ticket_option = {
+            'id': 'open_asset_ticket',
+            'label': (
+                'Mở phiếu dựng hình mới cho dev lead (đề xuất)'
+                if existing_failed
+                else 'Mở phiếu dựng hình mới cho dev lead'
+            ),
+            'detail': f'Mở phiếu kỹ thuật dựng asset/component mới: {missing_str}.',
+            'direction': missing_str,
+        }
+        pause_option = {
+            'id': 'pause_project',
+            'label': 'Tạm dừng dự án này',
+            'detail': 'Tạm dừng tự động hóa cho dự án này để xem sau.',
+        }
+        options = (
+            [ticket_option, pause_option, fixer_option]
+            if existing_failed
+            else [fixer_option, ticket_option, pause_option]
+        )
         doctor_questions.ask(
             root,
             slug,

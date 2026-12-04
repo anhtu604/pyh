@@ -1,0 +1,35 @@
+scores:
+  giong_nguoi_that: 8
+  nhip_cau: 8
+  khong_lap_y: 8
+  hinh_anh: 8
+  ca_tinh: 8
+  dung_yeu_cau: 8
+summary: Vòng duyệt từng phần trên 7 dòng chỉnh giọng hài/châm biếm (N08, N12, N14, N19, N27, N31, N34)
+  đạt trọn 6/6 tiêu chí (8/10). Các nhịp dí dỏm và châm biếm được đặt đúng sau các ý giải phẫu, cơ học
+  và giới hạn phương pháp khô nhất từ CH02 đến CH06 (kèm CH01 đã có sẵn ở N01, N04), nhắm thẳng vào sự
+  vô lý của mẹo nuốt cơm, tâm lý tự thỏa hiệp 'viên cơm mini', lời phán số liệu vô căn cứ và kiểu trì
+  hoãn đi viện, tuyệt đối không châm biếm người bệnh hay người nhà. Toàn bộ ranh giới bằng chứng trong
+  ledger (M03, M04, M05, C01), các câu chốt hợp đồng R5 (N15, N20, N39), mốc nội soi cấp cứu 2–6 giờ ở
+  N30 và ba bước xử trí an toàn đều được giữ nguyên nghĩa, không phát sinh lỗi an toàn y khoa.
+issues: []
+dropped_issues: []
+resolved_issues: []
+checked:
+- 'Kiểm chi tiết diff 7 dòng sửa (N08, N12, N14, N19, N27, N31, N34) và mạch nối với các dòng kề (N07–N15,
+  N18–N20, N26–N35): lời đọc tự nhiên, khớp cột text và delivery, giữ liền mạch với các câu chốt hợp đồng
+  R5 ở N15, N20 và N39.'
+- 'Đối chiếu nghĩa y khoa của 7 dòng sửa với ledger.yaml và expert-brief.md: giữ nguyên sắc thái định
+  tính ''có thể'' của M04 (N08, N14, N27), giới hạn không có phép đo lực/độ sâu của M03–M04 (N12, N27),
+  điều kiện vị trí và xuyên thành của M05 (N19), phạm vi nội soi cấp cứu cho vật sắc thực quản theo Abstract
+  C01 (N31, N34), không bịa số liệu hay nghiên cứu.'
+- 'Kiểm tiêu chí ca_tinh theo chuẩn bác sĩ 2026-11-27 trên toàn kịch bản (CH01–CH06) và quyết định Trạm
+  09 (''mini'', ''CT'', ''ESGE''): mỗi chương đều có ít nhất một nhịp vui/châm biếm thật sau ý khô nhất,
+  châm biếm đúng mẹo sai và suy diễn vô căn cứ, giữ nghiêm các câu cảnh báo và mốc 2–6 giờ (N30), không
+  đùa cợt người bệnh hay người nhà (N37 giữ giọng ấm áp).'
+- 'Kiểm style-lint.json (0 lỗi) và rà nhanh tổng thể kịch bản: không có nguy cơ an toàn y khoa nghiêm
+  trọng (blocking_safety), không còn issue mở từ baseline.'
+decisions: []
+issue_statuses: {}
+overall: 'Đạt 6/6 tiêu chí (8/10): 7 dòng nâng cấp giọng hài và châm biếm hoạt động hiệu quả sau các đoạn
+  khô, đúng đối tượng, giữ chặt nghĩa claim, mốc cấp cứu và cảnh báo an toàn.'

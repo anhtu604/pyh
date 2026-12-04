@@ -1,0 +1,66 @@
+guidance_version: 1
+origin:
+  incident_key: ddff2bb23f36ce73c175b8c9179a709424d134ca73105700872ca47d0bce4309
+  observed_hash: 767da3a951004472a6107230e9077506c1f6e27efe9b58b61922d467d321026f
+  visual_candidates: true
+  target:
+    file: storyboard/storyboard.yaml
+revision: '002'
+role: storyboard_director
+step: revise_product
+brief: "Dựng lại cảnh S01, S02, S04, S21, S22, S23, S24, S25, S26, S27, S28, S29,\
+  \ S30, S35, S38, S44, S45 đang báo needs_asset (assets/illustrations/dining-table-rice.png,\
+  \ assets/illustrations/clinic-visit-desk.png) bằng asset/component đã có trong `library/medanim/`\
+  \ và `video/src/anatomy/library.json`; không đặt subject mới.\nBằng chứng các lượt\
+  \ duyệt hình:\n- assets/illustrations/dining-table-rice.png (S01, S02, S04, S21,\
+  \ S22, S26, S27, S35, S44)\n  last_prompt: Eye-level tabletop close-up aligned straight\
+  \ with a clean wooden dining table filling the lower half of the frame: a plain\
+  \ ceramic bowl of steamed white rice sits centered beside a small dish with a cooked\
+  \ fish silhou...\n  - reviews/visual/review-03.yaml [S01]: Cả ba ảnh đều thấy bát\
+  \ cơm cạnh đĩa cá; không thấy bàn tay, logo, chữ thương hiệu hay nhân vật có thể\
+  \ nhận diện. Lời yêu cầu đặt cơm xuống và ba bước xử trí; bát cơm với cá gợi bữa\
+  \ ăn nhưng không thể hiện ba bước.\n  - reviews/visual/review-03.yaml [S02]: Cả\
+  \ ba ảnh đều thấy bát cơm cạnh đĩa cá; không thấy bàn tay, logo, chữ thương hiệu\
+  \ hay nhân vật có thể nhận diện. Lời đặt câu hỏi cơm có làm xương cắm sâu; ảnh chỉ\
+  \ có bát cơm và cá, không thể hiện xương mắc hay câu hỏi.\n  - reviews/visual/review-03.yaml\
+  \ [S04]: Cả ba ảnh đều thấy bát cơm cạnh đĩa cá; không thấy bàn tay, logo, chữ thương\
+  \ hiệu hay nhân vật có thể nhận diện. Lời hỏi xử trí tại bàn và dẫn vào cơ chế;\
+  \ ảnh bát cơm và cá chỉ cho bối cảnh bàn ăn.\n  - reviews/visual/review-03.yaml\
+  \ [S21]: Cả ba ảnh đều thấy bát cơm cạnh đĩa cá; không thấy bàn tay, logo, chữ thương\
+  \ hiệu hay nhân vật có thể nhận diện. Lời kể ca bệnh và biến chứng; bát cơm và cá\
+  \ không thể hiện diễn biến ca bệnh.\n- assets/illustrations/clinic-visit-desk.png\
+  \ (S23, S24, S25, S28, S29, S30, S38, S45)\n  last_prompt: Top-down tabletop close-up\
+  \ of a clean clinic reception desk filling the frame: an empty blank folded intake\
+  \ paper sheet rests flat on the left beside a pair of navy eyeglasses, a teal pen,\
+  \ and a small warm yellow stic...\n  - reviews/visual/review-03.yaml [S23]: Cả ba\
+  \ ảnh đều thấy tờ giấy trắng cạnh bút; không thấy bàn tay, logo, chữ thương hiệu\
+  \ hay nhân vật có thể nhận diện. Lời giải thích một ca không cho biết tần suất biến\
+  \ chứng; tờ giấy trắng và bút không thể hiện giới hạ...\n  - reviews/visual/review-03.yaml\
+  \ [S24]: Cả ba ảnh đều thấy tờ giấy trắng cạnh bút; không thấy bàn tay, logo, chữ\
+  \ thương hiệu hay nhân vật có thể nhận diện. Lời nói về ca bệnh và giới hạn chứng\
+  \ minh; tờ giấy trắng và bút không thể hiện bằng chứng.\n… (đã rút gọn; đọc bản\
+  \ đầy đủ tại `reviews/visual/`)"
+source: repair-needs-asset
+needs_asset_key: 8650025d158341dd
+scenes:
+- S01
+- S02
+- S04
+- S21
+- S22
+- S23
+- S24
+- S25
+- S26
+- S27
+- S28
+- S29
+- S30
+- S35
+- S38
+- S44
+- S45
+missing_assets:
+- assets/illustrations/dining-table-rice.png
+- assets/illustrations/clinic-visit-desk.png
+at: '2026-12-04T00:47:27.660214+00:00'

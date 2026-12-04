@@ -1,0 +1,143 @@
+schema_version: '1.0'
+id: S37
+start_frame: 12662
+duration_frames: 330
+narration: Bước ba, đến cơ sở y tế để được khám và lấy xương khi cần. Còn nếu bạn
+  là người nhà đang cầm sẵn bát cơm, mình hiểu thấy người thân khó chịu ai cũng muốn
+  làm gì đó ngay. Việc tốt nhất lúc này là đặt bát xuống, trấn an người ấy rồi đưa
+  đi khám. Bát cơm đợi được.
+script_line_id: N37
+claim_id: P01
+chapter_id: CH06
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: 4c211c6ba01e25de3c6e3d997588046de143f107239a09805763b62239eb3c6e
+status: ok
+visual: whiteboard
+on_screen_text: 'Bước ba: đến cơ sở y tế — đặt bát cơm xuống, đưa đi khám'
+shots:
+- id: S37_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: người nhà đang cầm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: người nhà đang cầm
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: người nhà đang cầm
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: ai cũng muốn làm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: người nhà đang cầm
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: ai cũng muốn làm
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: ai cũng muốn làm
+  end:
+    kind: phrase
+    line_id: N37
+    phrase: đặt bát xuống,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: ai cũng muốn làm
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: đặt bát xuống,
+  text_windows: []
+  long_shot_reason: null
+- id: S37_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N37
+    phrase: đặt bát xuống,
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S37_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: đặt bát xuống,
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: thinking

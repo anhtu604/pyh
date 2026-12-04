@@ -71,6 +71,7 @@ LIVE8_CASE = 'live8-vitamin-c'
 LIVE9_HIV_CASE = 'live9-hiv'
 LIVE9_VITAMIN_C_CASE = 'live9-vitamin-c'
 LIVE9_CASES = (LIVE9_HIV_CASE, LIVE9_VITAMIN_C_CASE)
+LIVE10_FISHBONE_CASE = 'live10-fishbone'
 LIVE3_TICKETS = {
     "xuong-ca-produce-loop-ticket": "6f647c6fb6da",
     "hiv-credit-card-ticket": "604b61dd80c4",
@@ -450,7 +451,7 @@ def _exit(root, slug, project, layout, calls, previous, now) -> str | None:
 
 def _params():
     for case in sorted(CASES.iterdir()):
-        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE, *LIVE7_CASES, LIVE8_CASE, *LIVE9_CASES} or not (case / "replay.json").is_file():
+        if case.name in {LIVE4_ASSET_CASE, LIVE5_CONFERENCE_CASE, *LIVE7_CASES, LIVE8_CASE, *LIVE9_CASES, LIVE10_FISHBONE_CASE} or not (case / "replay.json").is_file():
             continue
         yield pytest.param(case, id=case.name)
 
@@ -1269,6 +1270,285 @@ def test_live9_vitamin_c_replacement_visual_review_and_exhaustion(tmp_path, monk
     ) == medical_hashes_before
     production._ensure_v2_medical_approval_current(rev)
     assert not safety_errors, safety_errors
+
+
+def _restore_live10_fishbone_revise_product(tmp_path: Path, monkeypatch):
+    from healthvideo.workflows import holds
+
+    root = (tmp_path / 'factory').resolve()
+    metadata, stubs = _restore(CASES / LIVE10_FISHBONE_CASE, root)
+    captured_at, version = _capture_context(CASES / LIVE10_FISHBONE_CASE, metadata)
+    _hermetic_environment(monkeypatch, root, metadata)
+    _pin_runtime(monkeypatch, captured_at, version, release=False)
+    safety_errors = _offline(monkeypatch, root, stubs)
+    _relocate_fingerprints(monkeypatch, root, metadata)
+    exec_root = Path('\\\\?\\' + str(root)) if os.name == 'nt' else root
+
+    entry, = load_queue(exec_root)
+    slug = entry.slug
+    project = exec_root / 'projects' / slug
+    rev = runner.resolve_project_layout(project).artifact_root
+    logs = exec_root / 'topics/logs' / slug
+
+    # Remove the later-opened ticket (02:56Z) and clear ticket/block holds so the workspace
+    # replays the 01:18Z-02:55Z revise_product state with active repair-needs-asset guidance.
+    (exec_root / 'topics/dev-tickets' / f'{slug}-075104f7c4fa.yaml').unlink()
+    holds_path = holds.path_for(exec_root, slug)
+    holds.set_section(holds_path, 'dispatch', None)
+    holds.set_section(holds_path, 'block', None)
+    holds.set_section(holds_path, 'production', None)
+    repair_rec = holds.read_repair(holds_path)
+    repair_rec.pop('dev_ticket', None)
+    repair_rec.pop('attention_reason', None)
+    repair_rec['phase'] = 'retry_requested'
+    holds.write_repair(holds_path, repair_rec)
+    (logs / 'blocked.txt').unlink(missing_ok=True)
+    return exec_root, slug, project, rev, logs, captured_at, safety_errors
+
+
+def test_live10_fishbone_replacement_succeeds_and_produce_advances(tmp_path, monkeypatch):
+    from healthvideo.assets import referenced_storyboard_assets
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.workflows import gate_review, visual_review
+
+    exec_root, _slug, project, rev, logs, _captured_at, safety_errors = _restore_live10_fishbone_revise_product(
+        tmp_path, monkeypatch,
+    )
+    guide = files.read_yaml(logs / 'leader-guidance.yaml')
+    assert guide['source'] == 'repair-needs-asset'
+    assert guide['step'] == 'revise_product'
+    candidates_before = files.read_yaml(rev / visual_review.CANDIDATES)
+    assert all(asset.get('needs_asset') for asset in candidates_before['assets'])
+
+    manifest_path = rev / 'assets/asset-manifest.yaml'
+    manifest_bytes_before = manifest_path.read_bytes()
+    medical_hashes_before = gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    )
+
+    assigned_scenes = list(guide['scenes'])
+    assert len(assigned_scenes) == 17
+    invoked_steps: list[tuple[str, str | None]] = []
+    checked_repair_calls: list[bool] = []
+    produce_calls: list[Path] = []
+
+    orig_check_repair = product_review.check_repair
+
+    def spy_check_repair(proj: Path, before: dict[str, bytes], *, guidance_brief: str | None = None) -> None:
+        orig_check_repair(proj, before, guidance_brief=guidance_brief)
+        checked_repair_calls.append(True)
+
+    monkeypatch.setattr(product_review, 'check_repair', spy_check_repair)
+
+    def invoke(slots, _prompt, *, log_dir, step, role=None, **_kwargs):
+        invoked_steps.append((step, role))
+        sb_path = rev / 'storyboard/storyboard.yaml'
+        before_bytes = sb_path.read_bytes()
+        replaced_bytes, count = re.subn(
+            rb'  - path: assets/illustrations/(?:dining-table-rice|clinic-visit-desk)\.png\r?\n'
+            rb'    role: whiteboard\r?\n(?:    pose: null\r?\n)?',
+            b'',
+            before_bytes,
+        )
+        assert count == len(assigned_scenes)
+        sb_path.write_bytes(replaced_bytes)
+        return AgentResult(slots[0].cli, True, False, log_dir / f'{step}.log', model=slots[0].model)
+
+    def produce_stub(path: Path) -> None:
+        produce_calls.append(path)
+        board = Storyboard.model_validate(
+            files.read_yaml(rev / 'storyboard/storyboard.yaml'),
+            context={'allow_legacy_render_parity': True},
+        )
+        manifest = load_asset_manifest(manifest_path)
+        referenced_storyboard_assets(
+            rev, board, visual_review.manifest_for_storyboard(rev, board, manifest),
+        )
+        visual_review.ensure_candidates(
+            rev, board, manifest,
+            generate=lambda *a, **kw: pytest.fail('FLUX must not run after replacing exhausted illustrations'),
+        )
+
+    defaults = factory_deps.default_run_deps(exec_root)
+    company_path = exec_root / 'profiles/company.yaml'
+    deps = replace(
+        defaults,
+        company=load_company(company_path) if company_path.is_file() else defaults.company,
+        invoke=invoke,
+        python_steps={**defaults.python_steps, 'produce': produce_stub},
+        code_snapshot=None,
+        changed_code_paths=lambda _root: [],
+    )
+
+    runner.run_queue(exec_root, deps, max_steps_per_topic=1)
+
+    assert invoked_steps == [('revise_product', 'fixer')]
+    assert checked_repair_calls == [True]
+    assert produce_calls == [project]
+    assert (rev / visual_review.RETIRED_NEEDS_ASSETS).is_file()
+    assert not (rev / visual_review.CANDIDATES).exists()
+    assert not incidents.open_tickets(exec_root)
+    assert manifest_path.read_bytes() == manifest_bytes_before
+    medical_hashes_after = gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    )
+    assert {k: v for k, v in medical_hashes_after.items() if k != 'storyboard/storyboard.yaml'} == {
+        k: v for k, v in medical_hashes_before.items() if k != 'storyboard/storyboard.yaml'
+    }
+    production._ensure_v2_medical_approval_current(rev)
+    assert not safety_errors, safety_errors
+
+
+def test_live10_fishbone_no_change_and_scope_expansion_stops_with_doctor_question(tmp_path, monkeypatch):
+    from healthvideo.workflows import gate_review, holds
+
+    # Sub-scenario A: scope-expansion no_change on active repair-needs-asset guidance
+    exec_root, slug, _project, rev, _logs, captured_at, safety_errors = _restore_live10_fishbone_revise_product(
+        tmp_path / 'scope', monkeypatch,
+    )
+    manifest_path = rev / 'assets/asset-manifest.yaml'
+    manifest_bytes_before = manifest_path.read_bytes()
+    medical_hashes_before = gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    )
+
+    invoke_calls: list[str] = []
+    produce_calls: list[Path] = []
+
+    def invoke_scope_expansion(slots, _prompt, *, log_dir, step, **_kwargs):
+        invoke_calls.append(step)
+        log_path = log_dir / f'{step}.log'
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(
+            'tokens used\n'
+            '40,087\n'
+            'Tệp đã sửa: Không có. Trả điều phối viên: thay hai ảnh ở đủ 17 cảnh sẽ khiến '
+            'hai mục trong assets/asset-manifest.yaml:3 mất tham chiếu. '
+            'Cần mở phạm vi sửa đồng thời storyboard và manifest.\n',
+            encoding='utf-8',
+        )
+        return AgentResult(slots[0].cli, True, False, log_path, model=slots[0].model)
+
+    defaults = factory_deps.default_run_deps(exec_root)
+    company_path = exec_root / 'profiles/company.yaml'
+    deps = replace(
+        defaults,
+        company=load_company(company_path) if company_path.is_file() else defaults.company,
+        invoke=invoke_scope_expansion,
+        python_steps={**defaults.python_steps, 'produce': lambda p: produce_calls.append(p)},
+        code_snapshot=None,
+        changed_code_paths=lambda _root: [],
+    )
+
+    runner.run_queue(exec_root, deps, max_steps_per_topic=1)
+
+    assert invoke_calls == ['revise_product']
+    assert produce_calls == []
+    ledger = runner.read_fix_ledger(exec_root, slug)
+    assert ledger[-1]['outcome'] == 'no_change'
+    assert not incidents.open_tickets(exec_root)
+
+    question = doctor_questions.open_question(exec_root, slug)
+    assert question is not None
+    assert question['options'][0]['id'] == 'open_asset_ticket'
+    assert '(đề xuất)' in question['options'][0]['label']
+    assert question['options'][0]['id'] != 'fixer_replace_existing_asset'
+    action = decision.next_action(exec_root, slug, now=captured_at, model_now=captured_at)
+    assert (action.kind, action.question_id) == ('ask_doctor', question['id'])
+    assert manifest_path.read_bytes() == manifest_bytes_before
+    medical_hashes_after = gate_review.hash_reviewed_artifacts(
+        gate_review.medical_reviewed_paths(rev), revision_root=rev,
+    )
+    assert {k: v for k, v in medical_hashes_after.items() if k != 'storyboard/storyboard.yaml'} == {
+        k: v for k, v in medical_hashes_before.items() if k != 'storyboard/storyboard.yaml'
+    }
+    production._ensure_v2_medical_approval_current(rev)
+    assert not safety_errors, safety_errors
+
+    # Sub-scenario B: silent no_change (without scope-expansion wording, non-asset guidance)
+    # records no_change (never accepted) and stops with ask_doctor at N=3.
+    exec_root_b, slug_b, _project_b, rev_b, logs_b, captured_b, safety_b = _restore_live10_fishbone_revise_product(
+        tmp_path / 'silent', monkeypatch,
+    )
+    (logs_b / 'leader-guidance.yaml').unlink(missing_ok=True)
+    files.write_yaml_atomic(
+        logs_b / 'leader-guidance.yaml',
+        {
+            'guidance_version': 1,
+            'revision': '002',
+            'role': 'editor',
+            'step': 'revise_product',
+            'source': 'repair',
+            'scenes': ['S01'],
+            'brief': 'Chỉnh lại nhịp trình bày cảnh S01.',
+            'at': captured_b.isoformat(),
+        },
+    )
+    files.write_yaml_atomic(runner.fix_ledger_path(exec_root_b, slug_b), {'version': 1, 'entries': []})
+
+    silent_calls: list[str] = []
+    silent_produce: list[Path] = []
+
+    def invoke_silent_no_change(slots, _prompt, *, log_dir, step, **_kwargs):
+        silent_calls.append(step)
+        log_path = log_dir / f'{step}-{len(silent_calls)}.log'
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(
+            'tokens used\n512\nTệp đã sửa: Không có. Vẫn chưa đổi được nhịp cảnh S01.\n',
+            encoding='utf-8',
+        )
+        return AgentResult(slots[0].cli, True, False, log_path, model=slots[0].model)
+
+    defaults_b = factory_deps.default_run_deps(exec_root_b)
+    company_b = exec_root_b / 'profiles/company.yaml'
+    deps_b = replace(
+        defaults_b,
+        company=load_company(company_b) if company_b.is_file() else defaults_b.company,
+        invoke=invoke_silent_no_change,
+        python_steps={**defaults_b.python_steps, 'produce': lambda p: silent_produce.append(p)},
+        code_snapshot=None,
+        changed_code_paths=lambda _root: [],
+    )
+
+    for turn in range(1, 4):
+        if turn > 1:
+            holds.set_section(holds.path_for(exec_root_b, slug_b), 'production', None)
+            files.write_yaml_atomic(
+                logs_b / 'leader-guidance.yaml',
+                {
+                    'guidance_version': 1,
+                    'revision': '002',
+                    'role': 'editor',
+                    'step': 'revise_product',
+                    'source': 'repair',
+                    'scenes': ['S01'],
+                    'brief': f'Chỉnh lại nhịp trình bày cảnh S01 (vòng {turn}).',
+                    'at': (captured_b + timedelta(seconds=turn)).isoformat(),
+                },
+            )
+            pr_log_path = rev_b / product_review.LOG
+            pr_log = files.read_yaml(pr_log_path)
+            if pr_log.get('rounds'):
+                pr_log['rounds'][-1].pop('fix_attempted', None)
+                pr_log['rounds'][-1].pop('fix_attempts', None)
+                files.write_yaml_atomic(pr_log_path, pr_log)
+        runner.run_queue(exec_root_b, deps_b, max_steps_per_topic=1)
+        ledger_b = runner.read_fix_ledger(exec_root_b, slug_b)
+        assert len(ledger_b) == turn
+        assert all(row['outcome'] == 'no_change' for row in ledger_b)
+        assert all(row['outcome'] != 'accepted' for row in ledger_b)
+        if turn < 3:
+            assert doctor_questions.open_question(exec_root_b, slug_b) is None
+
+    assert len(silent_calls) == 3
+    assert len(silent_produce) == 2
+    q_b = doctor_questions.open_question(exec_root_b, slug_b)
+    assert q_b is not None
+    action_b = decision.next_action(exec_root_b, slug_b, now=captured_b, model_now=captured_b)
+    assert (action_b.kind, action_b.question_id) == ('ask_doctor', q_b['id'])
+    assert not incidents.open_tickets(exec_root_b)
+    assert not safety_b, safety_b
 
 
 def test_legacy_capture_context(tmp_path):

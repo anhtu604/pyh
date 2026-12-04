@@ -1,0 +1,140 @@
+schema_version: '1.0'
+id: S24
+start_frame: 7897
+duration_frames: 367
+narration: Về cập nhật chuyên môn tính đến ngày 25 tháng 11 năm 2026, có một điểm
+  mình muốn nói thật rõ. Ca bệnh năm 2026 vừa kể là báo cáo lâm sàng mới nhất trong
+  các tài liệu mình đối chiếu đến lúc tìm kiếm. Tuy nhiên, một ca lẻ chưa tạo ra khuyến
+  cáo mới, cũng chưa chứng minh riêng cơm gây tổn thương động mạch chủ.
+script_line_id: N24
+claim_id: C02
+chapter_id: CH05
+source_marker: '[5]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 1a7d266f15829063c75069e4f25515a0a0584c4fc260e54e50b146885873570b
+status: ok
+visual: whiteboard
+on_screen_text: 'Cập nhật 25/11/2026: ca 2026 chưa tạo khuyến cáo mới'
+shots:
+- id: S24_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id001
+  - Q2
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N24
+    phrase: một điểm mình muốn
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N24
+      phrase: một điểm mình muốn
+  text_windows: []
+  long_shot_reason: null
+- id: S24_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N24
+    phrase: một điểm mình muốn
+  end:
+    kind: phrase
+    line_id: N24
+    phrase: báo cáo lâm sàng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N24
+      phrase: một điểm mình muốn
+    end:
+      kind: phrase
+      line_id: N24
+      phrase: báo cáo lâm sàng
+  text_windows: []
+  long_shot_reason: null
+- id: S24_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N24
+    phrase: báo cáo lâm sàng
+  end:
+    kind: phrase
+    line_id: N24
+    phrase: Tuy nhiên, một ca lẻ
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N24
+      phrase: báo cáo lâm sàng
+    end:
+      kind: phrase
+      line_id: N24
+      phrase: Tuy nhiên, một ca lẻ
+  text_windows: []
+  long_shot_reason: null
+- id: S24_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N24
+    phrase: Tuy nhiên, một ca lẻ
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S24_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N24
+      phrase: Tuy nhiên, một ca lẻ
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: point_up

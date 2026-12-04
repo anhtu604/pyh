@@ -1,0 +1,142 @@
+schema_version: '1.0'
+id: S27
+start_frame: 8989
+duration_frames: 330
+narration: Tính tới ngày 25 tháng 11 năm 2026, vẫn chưa có thử nghiệm lâm sàng hay
+  tổng quan hệ thống mới nào đo lực đẩy của nắm cơm. Chuyện đo trực tiếp ở người đang
+  hóc xương gần như bất khả thi vì lý do thực tế và an toàn nghiên cứu.
+script_line_id: N27
+claim_id: M04
+chapter_id: CH05
+source_marker: '[1]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/myth_bust.png
+  role: mascot
+  pose: myth_bust
+script_sha256: 6a2b537d863b7eda04c59e779ef9592a544f4a65a0725dcce3ffc5f570d1fdc1
+status: ok
+visual: whiteboard
+on_screen_text: Chưa có phép đo lực nắm cơm và lượng cơm an toàn
+shots:
+- id: S27_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N27
+    phrase: lâm sàng hay
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N27
+      phrase: lâm sàng hay
+  text_windows: []
+  long_shot_reason: null
+- id: S27_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N27
+    phrase: lâm sàng hay
+  end:
+    kind: phrase
+    line_id: N27
+    phrase: Chuyện đo trực tiếp
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N27
+      phrase: lâm sàng hay
+    end:
+      kind: phrase
+      line_id: N27
+      phrase: Chuyện đo trực tiếp
+  text_windows: []
+  long_shot_reason: null
+- id: S27_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N27
+    phrase: Chuyện đo trực tiếp
+  end:
+    kind: phrase
+    line_id: N27
+    phrase: bất khả thi
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N27
+      phrase: Chuyện đo trực tiếp
+    end:
+      kind: phrase
+      line_id: N27
+      phrase: bất khả thi
+  text_windows: []
+  long_shot_reason: null
+- id: S27_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: phrase
+    line_id: N27
+    phrase: bất khả thi
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S27_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N27
+      phrase: bất khả thi
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: myth_bust

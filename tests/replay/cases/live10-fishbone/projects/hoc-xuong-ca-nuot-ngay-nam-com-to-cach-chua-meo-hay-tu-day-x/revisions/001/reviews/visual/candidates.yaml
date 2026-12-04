@@ -1,0 +1,79 @@
+recipes_sha256: ac674a3c95de3975ab4e7d2c54cb9b61d651b8c07233ec6dc372b1a34ef4a002
+review_count: 0
+assets:
+- path: assets/illustrations/dining-table-rice.png
+  prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden dining
+    table filling the lower half of the frame: a plain ceramic bowl of steamed white
+    rice sits centered beside a small dish with a cooked fish silhouette and a pair
+    of navy chopsticks resting neatly on a teal coaster, empty space around the dishes,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat color fills,
+    uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting
+    with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal
+    #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden
+    dining table filling the lower half of the frame: a plain ceramic bowl of steamed
+    white rice sits centered beside a small dish with a cooked fish silhouette and
+    a pair of navy chopsticks resting neatly on a teal coaster, empty space around
+    the dishes, no hands in frame. Flat 2D vector editorial illustration, solid flat
+    color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+    even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy
+    #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51011
+  width: 1920
+  height: 1080
+  round: 0
+  scenes:
+  - S01
+  - S02
+  - S04
+  - S35
+  - S44
+  scene_signature: 361fb3948383aeee8ad1feb8bf1434357a27647c79c1295efb4e54d4bc319c69
+  candidates:
+  - path: reviews/visual/asset-00/round-0/candidate-1.png
+    sha256: 73487c487aaca528e2a1990d22e8917248c70865e60df800cba14b85082fc490
+    seed: 51011
+  - path: reviews/visual/asset-00/round-0/candidate-2.png
+    sha256: dbcacb11d81f3bd4cbec54ddb04fa604cb905afa70c57f513a8f71dcc5228b98
+    seed: 51012
+  - path: reviews/visual/asset-00/round-0/candidate-3.png
+    sha256: 7698cbd03a3fd61377f64c95fef497f959302769fbb33718222f089901bde165
+    seed: 51013
+  selected: null
+  fallback: null
+- path: assets/illustrations/clinic-visit-desk.png
+  prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling the
+    frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling
+    the frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51021
+  width: 1920
+  height: 1080
+  round: 0
+  scenes:
+  - S30
+  - S38
+  - S45
+  scene_signature: 9b2a7245c0ad62c98abd8975fe4d53f93b05c70a0dca66258c2f9f32d1493066
+  candidates:
+  - path: reviews/visual/asset-01/round-0/candidate-1.png
+    sha256: 64bc1443a39f55f658f3e20a2fc6abaf317ddbc2a3a87daba26b3ba241f50ab1
+    seed: 51021
+  - path: reviews/visual/asset-01/round-0/candidate-2.png
+    sha256: 29fb7c0768c9ed2967b7c7ee04c87db5da08835278d8944e9e6e8368719b707d
+    seed: 51022
+  - path: reviews/visual/asset-01/round-0/candidate-3.png
+    sha256: f9edd02b318a5012ff741352e7088f029faaa18a59dee291ed94b523c278dafc
+    seed: 51023
+  selected: null
+  fallback: null

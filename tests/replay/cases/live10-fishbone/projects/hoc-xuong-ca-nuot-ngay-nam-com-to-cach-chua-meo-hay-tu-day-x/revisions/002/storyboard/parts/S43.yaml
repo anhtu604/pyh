@@ -1,0 +1,56 @@
+schema_version: '1.0'
+id: S43
+start_frame: 14737
+duration_frames: 262
+narration: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu
+  thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình.
+  Cảm ơn bạn đã xem video!
+script_line_id: N49
+claim_id: null
+chapter_id: CH06
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/pyh-logo.svg
+  role: brand
+  pose: null
+- path: assets/brand/thumbs_up.png
+  role: mascot
+  pose: thumbs_up
+script_sha256: 0f872034993feebf4d05b6b9349e41c7628ca14fd0d57a460d5315b20df94a35
+status: ok
+mascot_pose: thumbs_up
+visual: brand_outro
+shots:
+- id: S43_SH01
+  kind: credit
+  tier: null
+  component: CreditCard
+  asset_paths: []
+  question_ids:
+  - Q1
+  - Q2
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions: []
+  text_windows:
+  - kind: credit
+    text: Đồ họa giải phẫu PYH · Không thay thế khám y khoa
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N49
+      phrase: và thích
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

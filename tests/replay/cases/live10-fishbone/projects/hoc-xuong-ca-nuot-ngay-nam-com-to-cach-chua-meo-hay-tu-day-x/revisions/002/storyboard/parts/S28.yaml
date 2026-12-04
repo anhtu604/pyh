@@ -1,0 +1,165 @@
+schema_version: '1.0'
+id: S28
+start_frame: 9319
+duration_frames: 406
+narration: Với vật sắc trong thực quản ở người trưởng thành, mốc hiện dùng là hướng
+  dẫn năm 2016 của ESGE, hội nội soi tiêu hóa châu Âu. Tài liệu này khuyến cáo nội
+  soi điều trị cấp cứu ở mức mạnh. Chất lượng bằng chứng đi kèm được xếp ở mức thấp.
+script_line_id: N28
+claim_id: C01
+chapter_id: CH05
+source_marker: '[6]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/blank_board.png
+  role: mascot
+  pose: blank_board
+script_sha256: ac36b112f0b9f2c8f9ae2d72130ce108f0dd97ad040196ff18d8a8836ca0fb6d
+status: ok
+visual: source_card
+source_card:
+  source_id: europepmc-26862844
+  title: 'Removal of foreign bodies in the upper gastrointestinal tract in adults:
+    European Society of Gastrointestinal Endoscopy (ESGE) Clinical Guideline.'
+  journal: ''
+  year: 2016
+  pmid: '26862844'
+  doi: 10.1055/s-0042-100456
+  interpretation: Dị vật sắc nhọn nằm trong thực quản cần được xử trí nội soi cấp
+    cứu tại cơ sở y tế.
+on_screen_text: 'Hướng dẫn ESGE 2016: khuyến cáo mạnh, bằng chứng thấp'
+shots:
+- id: S28_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N28
+    phrase: hướng dẫn năm 2016
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N28
+      phrase: hướng dẫn năm 2016
+  text_windows:
+  - kind: source_card
+    text: 'ESGE 2016: khuyến cáo mạnh, bằng chứng thấp'
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N28
+      phrase: hướng dẫn năm 2016
+    claim_ids:
+    - C01
+    exception_reason: null
+  long_shot_reason: null
+- id: S28_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N28
+    phrase: hướng dẫn năm 2016
+  end:
+    kind: phrase
+    line_id: N28
+    phrase: Tài liệu này
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N28
+      phrase: hướng dẫn năm 2016
+    end:
+      kind: phrase
+      line_id: N28
+      phrase: Tài liệu này
+  text_windows: []
+  long_shot_reason: null
+- id: S28_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N28
+    phrase: Tài liệu này
+  end:
+    kind: phrase
+    line_id: N28
+    phrase: Chất lượng bằng chứng
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N28
+      phrase: Tài liệu này
+    end:
+      kind: phrase
+      line_id: N28
+      phrase: Chất lượng bằng chứng
+  text_windows: []
+  long_shot_reason: null
+- id: S28_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q3
+  start:
+    kind: phrase
+    line_id: N28
+    phrase: Chất lượng bằng chứng
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S28_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N28
+      phrase: Chất lượng bằng chứng
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: blank_board

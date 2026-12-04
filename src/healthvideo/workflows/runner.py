@@ -54,6 +54,7 @@ from healthvideo.storage.files import (
     read_agent_text,
     read_agent_yaml,
     read_yaml,
+    sha256_file,
     write_text_atomic,
     write_yaml_atomic,
 )
@@ -831,7 +832,7 @@ def record_fix_attempt(
     owner_role: str,
     scenes: Sequence[str] = (),
     issues: Sequence[str] = (),
-    outcome: Literal["accepted", "rejected"],
+    outcome: Literal["accepted", "rejected", "no_change"],
     rejection: str = "",
 ) -> dict[str, Any]:
     """Append one fixer attempt outcome to ``topics/logs/<slug>/fix-ledger.yaml``."""
@@ -874,7 +875,12 @@ _FIX_LEDGER_REASON_CHARS = 180
 
 
 def _fix_ledger_prompt_block(root: Path, slug: str, *, revision: str, step: str) -> str:
-    rejected = rejected_fix_entries(root, slug, revision=revision, step=step)
+    rejected = [
+        row for row in read_fix_ledger(root, slug)
+        if row.get("revision") == revision
+        and row.get("step") == step
+        and row.get("outcome") in {"rejected", "no_change"}
+    ]
     if not rejected:
         return ""
     ledger_pointer = f"topics/logs/{slug}/fix-ledger.yaml"
@@ -895,9 +901,10 @@ def _fix_ledger_prompt_block(root: Path, slug: str, *, revision: str, step: str)
         if dedup_key in seen_keys:
             continue
         seen_keys.add(dedup_key)
+        status_label = "không đổi tệp vì:" if row.get("outcome") == "no_change" else "bị trả về vì:"
         lines.append(
             f"- [{row.get('at', '')}] vai={row.get('owner_role', '')} | cảnh={scenes} "
-            f"| mục={issues} | bị trả về vì: {reason}"
+            f"| mục={issues} | {status_label} {reason}"
         )
     omitted = len(rejected) - len(recent)
     if omitted > 0:
@@ -1029,6 +1036,121 @@ def _is_fixer_turn(
     return False
 
 
+_PREFERRED_SUMMARY_RE = re.compile(
+    r"Tệp đã sửa|Trả điều phối viên|Cần mở phạm vi", re.IGNORECASE,
+)
+
+
+def _snapshot_fix_targets(
+    project_dir: Path,
+    step: str,
+    *,
+    product_before: Mapping[str, bytes] | None = None,
+) -> dict[str, str]:
+    rev = project_dir
+    if (project_dir / "project.yaml").is_file():
+        try:
+            rev = resolve_project_layout(project_dir).artifact_root
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            rev = project_dir
+    candidates: set[Path] = {rev / "storyboard/storyboard.yaml"}
+    parts_dir = rev / "storyboard/parts"
+    if parts_dir.is_dir():
+        candidates.update(parts_dir.glob("*.yaml"))
+    if step == "revise_product":
+        repo = project_dir.parent.parent
+        try:
+            current_repair = product_review.repair_files(project_dir, include_guidance=False)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            current_repair = {}
+        for rel in current_repair:
+            candidates.add(repo / rel)
+        if product_before:
+            for rel in product_before:
+                if rel != "leader-guidance.yaml" and not rel.endswith("/leader-guidance.yaml"):
+                    candidates.add(repo / rel)
+    elif step == "revise_production":
+        for folder in ("assets", "posts"):
+            target_dir = rev / folder
+            if target_dir.is_dir():
+                candidates.update(target_dir.glob("*.yaml"))
+    elif step in {"revise_medical", "draft"}:
+        candidates.update({rev / "script/script.yaml", rev / "script/questions.yaml"})
+    elif step == "storyboard_design":
+        candidates.add(rev / "assets/asset-manifest.yaml")
+    elif step == "posts":
+        candidates.add(rev / "posts/posts.yaml")
+    elif step == "voice_prep":
+        candidates.add(rev / "script/voice-prep.yaml")
+    elif step == "shorts_plan":
+        candidates.add(rev / "posts/shorts-plan.yaml")
+
+    snapshots: dict[str, str] = {}
+    for path in sorted(candidates):
+        if not path.is_file():
+            continue
+        key = path.relative_to(rev).as_posix() if path.is_relative_to(rev) else path.as_posix()
+        snapshots[key] = sha256_file(path)
+    return snapshots
+
+
+def _extract_agent_reason(log_path: Path | None) -> str:
+    fallback = "Agent không thay đổi tệp đích nào."
+    if log_path is None or not log_path.is_file():
+        return fallback
+    try:
+        with log_path.open("rb") as stream:
+            end = stream.seek(0, os.SEEK_END)
+            stream.seek(max(0, end - 16_384))
+            raw_text = stream.read(16_384).decode("utf-8", errors="replace")
+    except OSError:
+        return fallback
+    lines = raw_text.splitlines()
+    marker_idx: int | None = None
+    for idx, line in enumerate(lines):
+        if line.strip().casefold().startswith("tokens used"):
+            marker_idx = idx
+    if marker_idx is None:
+        for idx, line in enumerate(lines):
+            if line.strip().casefold() in {"codex", "codex:", "assistant", "assistant:", "[assistant]"}:
+                marker_idx = idx
+    tail = lines[marker_idx + 1:] if marker_idx is not None else lines
+
+    def _keep_lines(chunk: list[str]) -> list[str]:
+        kept: list[str] = []
+        for raw_line in chunk:
+            stripped = raw_line.strip()
+            if not stripped:
+                continue
+            if stripped.casefold().startswith("tokens used"):
+                continue
+            if re.fullmatch(r"[\d,\s]+", stripped):
+                continue
+            if stripped.startswith(("diff --git ", "index ", "--- ", "+++ ", "@@ ")):
+                continue
+            if stripped in {"```", "---", "==="}:
+                continue
+            kept.append(stripped)
+        return kept
+
+    filtered = _keep_lines(tail)
+    if not filtered:
+        filtered = _keep_lines(lines)
+    if not filtered:
+        return fallback
+    preferred_idx = next(
+        (idx for idx, line in enumerate(filtered) if _PREFERRED_SUMMARY_RE.search(line)),
+        None,
+    )
+    selected = filtered[preferred_idx:] if preferred_idx is not None else filtered[-6:]
+    summary = " ".join(" ".join(selected).split())
+    if not summary:
+        return fallback
+    if len(summary) > 300:
+        return summary[:297].rstrip() + "..."
+    return summary
+
+
 def _record_deferred_fix_outcome(
     root: Path,
     slug: str,
@@ -1037,13 +1159,27 @@ def _record_deferred_fix_outcome(
     invoke_meta: Mapping[str, Any] | None,
     *,
     accepted: bool,
+    outcome: Literal["accepted", "rejected", "no_change"] | None = None,
     rejection: str = "",
 ) -> None:
-    if not invoke_meta or not invoke_meta.get("is_fixer"):
+    if not invoke_meta or not (invoke_meta.get("is_fixer") or step == "revise_product"):
         return
     owner_role = str(invoke_meta.get("owner_role") or "")
     if not owner_role:
-        return
+        try:
+            owner_role = load_company().scope_role_for_step(step).id
+        except (KeyError, ValueError):
+            return
+    resolved_outcome: Literal["accepted", "rejected", "no_change"]
+    if outcome is not None:
+        resolved_outcome = outcome
+    elif not accepted:
+        resolved_outcome = "rejected"
+    elif invoke_meta.get("target_changed") is False:
+        resolved_outcome = "no_change"
+        rejection = rejection or str(invoke_meta.get("agent_reason") or "Agent không thay đổi tệp đích nào.")
+    else:
+        resolved_outcome = "accepted"
     scenes, issues = _extract_fix_context(root, project_dir, step, extra_text=rejection)
     record_fix_attempt(
         root,
@@ -1053,7 +1189,7 @@ def _record_deferred_fix_outcome(
         owner_role=owner_role,
         scenes=scenes,
         issues=issues,
-        outcome="accepted" if accepted else "rejected",
+        outcome=resolved_outcome,
         rejection=rejection,
     )
 
@@ -2095,6 +2231,8 @@ def _run_agent_invocation(
                                                   parts_root / 'storyboard/parts-validation.yaml'}))
 
         scope_rejected = False
+        fix_targets_before: dict[str, str] | None = None
+        fix_targets_after: dict[str, str] | None = None
         try:
             scoped_storyboard = (step == 'storyboard_design' and (project_dir / 'project.yaml').is_file()
                                  and (resolve_project_layout(project_dir).artifact_root
@@ -2156,6 +2294,11 @@ def _run_agent_invocation(
             for sibling in sibling_files:
                 checkpoint.pop(sibling, None)
                 checkpoint_times.pop(sibling, None)
+            if (is_fixer or step == "revise_product" or scoped_script
+                    or scoped_product or scoped_medical or scoped_storyboard):
+                fix_targets_before = _snapshot_fix_targets(
+                    project_dir, step, product_before=product_before,
+                )
 
             changes_dir = repair_root / 'reviews/changes'
 
@@ -2423,6 +2566,10 @@ def _run_agent_invocation(
                         parts_errors = storyboard_parts.assemble(parts_root)
             if granular and scoped_storyboard and result.ok and not parts_errors:
                 (parts_root / 'reviews/storyboard-rework.yaml').unlink(missing_ok=True)
+            if fix_targets_before is not None:
+                fix_targets_after = _snapshot_fix_targets(
+                    project_dir, step, product_before=product_before,
+                )
         except AllAgentsExhausted as exc:
             if checkpoint and restore_repair is not None:
                 restore_repair()
@@ -2672,6 +2819,12 @@ def _run_agent_invocation(
         if granular and result.ok and not parts_errors:
             (parts_root / storyboard_parts.CHECKPOINT_FILE).unlink(missing_ok=True)
 
+        target_changed = (
+            fix_targets_after != fix_targets_before
+            if (fix_targets_before is not None and fix_targets_after is not None)
+            else True
+        )
+        agent_reason = "" if target_changed else _extract_agent_reason(result.log_path)
         if not defer_validation_record:
             observed_fp = agent_fingerprint(root, project_dir, step, brief_context)
             with _topic_lock(entry.slug):
@@ -2685,8 +2838,8 @@ def _run_agent_invocation(
                                                f"bước {step}: đầu ra hoặc trạng thái chưa hợp lệ"),
                     observed_fingerprint=observed_fp,
                 )
-            if is_fixer:
-                fx_scenes, fx_issues = _extract_fix_context(root, project_dir, step)
+            if is_fixer or step == "revise_product":
+                fx_scenes, fx_issues = _extract_fix_context(root, project_dir, step, extra_text=agent_reason)
                 record_fix_attempt(
                     root,
                     entry.slug,
@@ -2695,7 +2848,8 @@ def _run_agent_invocation(
                     owner_role=owner_role.id,
                     scenes=fx_scenes,
                     issues=fx_issues,
-                    outcome="accepted",
+                    outcome="accepted" if target_changed else "no_change",
+                    rejection="" if target_changed else agent_reason,
                 )
         _record_code_changes(root, entry.slug, deps, report, before)
         return "ok", result.log_path, reviewed_hash, {
@@ -2703,6 +2857,8 @@ def _run_agent_invocation(
             "pre_incident": pre_incident,
             "is_fixer": is_fixer,
             "owner_role": owner_role.id,
+            "target_changed": target_changed,
+            "agent_reason": agent_reason,
             **({"review_event_id": budget_event} if budget_event else {}),
             **({"storyboard_changed": True} if storyboard_changed else {}),
             **({"remaining_asset_scenes": remaining_asset_scenes} if remaining_asset_scenes is not None else {}),
@@ -3247,6 +3403,53 @@ def _waiting_for_repair_idle(root: Path, slug: str, state: WorkflowState) -> boo
     return waiting_idle_for_topic(root, slug, state)
 
 
+def _escalate_no_change_to_doctor(
+    root: Path,
+    entry: QueueEntry,
+    project_dir: Path,
+    step: str,
+    report: RunReport,
+    *,
+    reason: str,
+    log_path: Path | None,
+    failure: incidents.Incident | None = None,
+    needs_scope_expansion: bool = False,
+    needs_asset: bool = False,
+) -> None:
+    if failure is None:
+        revision_id = _active_revision_id(project_dir)
+        failure = incidents.Incident(
+            revision_id,
+            step,
+            incidents.AGENT_LOOP_CODE,
+            _step_default_target(step),
+            canonical_json_hash(["scope_expansion", revision_id, step, reason]),
+            "doctor_decision",
+            reason,
+            evidence=(str(log_path),) if log_path else (),
+            details={
+                "loop_kind": "no_change",
+                "needs_scope_expansion": needs_scope_expansion,
+                "agent_reason": reason,
+                **({"needs_asset": True} if needs_asset else {}),
+            },
+        )
+    exit_action = decision.prepare_exit(
+        root,
+        entry.slug,
+        decision.Action(
+            "run", "factory", failure.message or reason, "ask_about_agent_loop", "factory",
+            incident=failure,
+        ),
+    )
+    if exit_action.kind == "ask_doctor":
+        with _REPORT_LOCK:
+            if entry.slug not in report.waiting_doctor:
+                report.waiting_doctor.append(entry.slug)
+    else:
+        _mark_blocked(root, entry.slug, exit_action.reason, report, log_path=log_path, failure=exit_action.incident)
+
+
 def _queue_action(
     root: Path, slug: str, report: RunReport, deps: RunDeps, brief: str,
     state: WorkflowState | None,
@@ -3661,6 +3864,21 @@ def _run_topic(
                         break
                     if is_project_paused(root, entry.slug):
                         break
+                    if (step in {"revise_production", "revise_medical", "storyboard_design"}
+                            and (invoke_meta or {}).get("is_fixer")
+                            and (invoke_meta or {}).get("target_changed") is False):
+                        fixer_reason = str((invoke_meta or {}).get("agent_reason") or "").strip()
+                        if incidents.reports_scope_expansion(fixer_reason):
+                            _record_deferred_fix_outcome(
+                                root, entry.slug, project_dir, step, invoke_meta,
+                                accepted=False, outcome="no_change", rejection=fixer_reason,
+                            )
+                            _escalate_no_change_to_doctor(
+                                root, entry, project_dir, step, report,
+                                reason=fixer_reason, log_path=result_log_path,
+                                needs_scope_expansion=True,
+                            )
+                            break
                     pre_fingerprint = (invoke_meta or {}).get("fingerprint")
                     pre_incident = (invoke_meta or {}).get("pre_incident")
                     reused_review = (invoke_meta or {}).get("reused_review")
@@ -3771,6 +3989,8 @@ def _run_topic(
                             break
                     if step == "revise_product":
                         remaining_assets = (invoke_meta or {}).get("remaining_asset_scenes")
+                        target_changed = (invoke_meta or {}).get("target_changed", True)
+                        agent_reason = str((invoke_meta or {}).get("agent_reason") or "").strip()
                         if remaining_assets is not None:
                             from healthvideo.workflows.repair_service import (
                                 ask_after_existing_asset_repair,
@@ -3780,20 +4000,41 @@ def _run_topic(
                                 "Thợ sửa chưa đổi asset hoặc thành phần hình ở các cảnh này."
                                 if remaining_assets else "Không xác định được phạm vi thay hình để kiểm tra kết quả."
                             )
-                            if ask_after_existing_asset_repair(
-                                root, entry.slug, used_guidance, reason, scenes=remaining_assets,
-                            ):
-                                _record_deferred_fix_outcome(
-                                    root, entry.slug, project_dir, step, invoke_meta, accepted=False, rejection=reason,
-                                )
-                                break
-                            failure = incidents.Incident(
-                                _active_revision_id(project_dir), step, "agent.no_visual_change",
-                                _step_default_target(step), pre_fingerprint or "", "code_defect", reason,
-                                evidence=(str(result_log_path),) if result_log_path else (),
+                            fix_outcome: Literal["no_change", "rejected"] = (
+                                "no_change" if not target_changed else "rejected"
                             )
-                            incidents.open_ticket(root, entry.slug, failure, cause=reason)
-                            _mark_blocked(root, entry.slug, reason, report, failure=failure)
+                            fix_reason = (agent_reason or reason) if not target_changed else reason
+                            _record_deferred_fix_outcome(
+                                root, entry.slug, project_dir, step, invoke_meta,
+                                accepted=False, outcome=fix_outcome, rejection=fix_reason,
+                            )
+                            if ask_after_existing_asset_repair(
+                                root, entry.slug, used_guidance, fix_reason, scenes=remaining_assets,
+                            ):
+                                break
+                            if doctor_questions.open_question(root, entry.slug):
+                                break
+                            revision_id = _active_revision_id(project_dir)
+                            failure = incidents.Incident(
+                                revision_id,
+                                step,
+                                incidents.AGENT_LOOP_CODE,
+                                _step_default_target(step),
+                                canonical_json_hash(["no_visual_change", revision_id, step, fix_reason]),
+                                "doctor_decision",
+                                fix_reason,
+                                evidence=(str(result_log_path),) if result_log_path else (),
+                                details={
+                                    "loop_kind": "no_change",
+                                    "needs_scope_expansion": incidents.reports_scope_expansion(fix_reason),
+                                    "agent_reason": fix_reason,
+                                    "needs_asset": True,
+                                },
+                            )
+                            _escalate_no_change_to_doctor(
+                                root, entry, project_dir, step, report,
+                                reason=fix_reason, log_path=result_log_path, failure=failure,
+                            )
                             break
                         if (invoke_meta or {}).get("storyboard_changed"):
                             product_review.reset_cycle_for_rebuild(
@@ -3814,7 +4055,42 @@ def _run_topic(
                                 ask_after_existing_asset_repair,
                             )
 
-                            if ask_after_existing_asset_repair(
+                            if not target_changed:
+                                no_change_reason = agent_reason or "Thợ sửa không thay đổi tệp đích nào."
+                                _record_deferred_fix_outcome(
+                                    root, entry.slug, project_dir, step, invoke_meta,
+                                    accepted=False, outcome="no_change", rejection=no_change_reason,
+                                )
+                                if ask_after_existing_asset_repair(
+                                    root, entry.slug, used_guidance,
+                                    agent_reason or "Thợ sửa chưa thay được hình ở các cảnh được giao.",
+                                ):
+                                    break
+                                if incidents.reports_scope_expansion(agent_reason):
+                                    _escalate_no_change_to_doctor(
+                                        root, entry, project_dir, step, report,
+                                        reason=agent_reason, log_path=result_log_path,
+                                        needs_scope_expansion=True,
+                                    )
+                                    break
+                                loop = decision.agent_loop_action(
+                                    root, entry.slug, _active_revision_id(project_dir), step,
+                                )
+                                if loop is not None:
+                                    if loop.step == "ask_about_agent_loop":
+                                        _escalate_no_change_to_doctor(
+                                            root, entry, project_dir, step, report,
+                                            reason=loop.reason, log_path=result_log_path,
+                                            failure=loop.incident,
+                                        )
+                                    else:
+                                        exit_action = decision.prepare_exit(root, entry.slug, loop)
+                                        _mark_blocked(
+                                            root, entry.slug, exit_action.reason, report,
+                                            log_path=result_log_path, failure=exit_action.incident,
+                                        )
+                                    break
+                            elif ask_after_existing_asset_repair(
                                 root, entry.slug, used_guidance, "Thợ sửa chưa thay được hình ở các cảnh được giao.",
                             ):
                                 break
@@ -3822,9 +4098,10 @@ def _run_topic(
                         with _topic_lock(entry.slug):
                             clear_agent_retry(root, entry.slug, step)
                             clear_model_resume(root, entry.slug)
-                        _record_deferred_fix_outcome(
-                            root, entry.slug, project_dir, step, invoke_meta, accepted=True,
-                        )
+                        if target_changed:
+                            _record_deferred_fix_outcome(
+                                root, entry.slug, project_dir, step, invoke_meta, accepted=True,
+                            )
                         ok, err, prod_exc = _execute_produce(root, deps, entry, project_dir, report)
                         if not ok:
                             detail = str(prod_exc) if prod_exc is not None else err

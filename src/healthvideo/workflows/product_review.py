@@ -19,6 +19,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from healthvideo.domain.asset_manifest import (
+    AssetKind,
     AssetManifest,
     load_asset_manifest,
     validate_asset_manifest,
@@ -66,6 +67,7 @@ from healthvideo.workflows.decision_card import (
 from healthvideo.workflows.draft import validate_estimated_layout
 from healthvideo.workflows.factory_standards import style_a_active
 from healthvideo.workflows.shorts_plan import ShortsPlan
+from healthvideo.workflows.visual_review import allowed_unreferenced_assets
 from healthvideo.workflows.voice_prep import VoicePrepSheet, load_voice_prep_lexicon
 
 PENDING = 'reviews/product/pending.yaml'
@@ -1525,7 +1527,16 @@ def _check_storyboard_repair(
             for s in storyboard.scenes
             for ref in s.visual_assets
         }
-        orphaned = sorted((before_refs & manifest_paths) - after_refs)
+        retired_allowed = allowed_unreferenced_assets(root)
+        allowed_orphans = {
+            PurePosixPath(a.path).as_posix()
+            for a in manifest.assets
+            if not a.semantic
+            and a.storyboard_role != 'brand'
+            and a.kind is AssetKind.ILLUSTRATION
+            and PurePosixPath(a.path).as_posix() in retired_allowed
+        }
+        orphaned = sorted((before_refs & manifest_paths) - after_refs - allowed_orphans)
         if orphaned:
             raise ValueError(f'visual asset is not referenced by storyboard: {orphaned[0]}')
     if (root / 'explainer/explainer.yaml').is_file():

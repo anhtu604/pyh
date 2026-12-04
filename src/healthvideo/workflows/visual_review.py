@@ -7,8 +7,11 @@ import re
 import shutil
 import subprocess
 import time
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
+
+import yaml
 
 from healthvideo.domain.asset_manifest import AssetKind, AssetManifest, AssetRecord
 from healthvideo.domain.format_profile import FORMAT_SPECS
@@ -31,6 +34,7 @@ from healthvideo.workflows import incidents, review_budget
 
 CANDIDATES = 'reviews/visual/candidates.yaml'
 REPORT = 'reviews/visual-review.yaml'
+RETIRED_NEEDS_ASSETS = 'reviews/visual/retired-needs-assets.yaml'
 TICKET_REPLACEMENTS_DIR = 'reviews/visual/ticket-replacements'
 MAX_REGENERATIONS = 2
 EXHAUSTED_CODE = 'needs_asset.visual_exhausted'
@@ -169,6 +173,8 @@ def review_pending(project: Path) -> bool:
     if not (root / CANDIDATES).is_file():
         return False
     data = read_yaml(root / CANDIDATES)
+    if not (data.get('assets') or []):
+        return False
     if not has_current_contact_sheet(root, data):
         return False
     if any(asset.get('needs_asset') for asset in data.get('assets', [])):
@@ -318,7 +324,9 @@ def review_complete(root: Path) -> bool:
     data = read_yaml(root / CANDIDATES)
     _check_candidates(root, data)
     assets = data.get('assets') or []
-    all_locked = bool(assets) and all(asset.get('locked') for asset in assets)
+    if not assets:
+        return True
+    all_locked = all(asset.get('locked') for asset in assets)
     if all_locked:
         for asset in assets:
             if not asset.get('selected') or asset['selected'] not in {
@@ -968,6 +976,94 @@ def queue_ticket_replacements(
         write_yaml_atomic(index, prior)
 
 
+def allowed_unreferenced_assets(root: Path) -> set[str]:
+    """Return normalized POSIX paths for retired/exhausted illustrations allowed to be unreferenced."""
+    allowed: set[str] = set()
+    candidates_path = root / CANDIDATES
+    if candidates_path.is_file():
+        try:
+            data = read_yaml(candidates_path)
+            if isinstance(data, dict):
+                for asset in data.get('assets') or ():
+                    if (
+                        isinstance(asset, dict)
+                        and asset.get('needs_asset') is True
+                        and isinstance(asset.get('path'), str)
+                        and asset['path'].strip()
+                    ):
+                        allowed.add(PurePosixPath(asset['path']).as_posix())
+                for rel in data.get('retired_needs_assets') or ():
+                    if isinstance(rel, str) and rel.strip():
+                        allowed.add(PurePosixPath(rel).as_posix())
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            pass
+    retired_path = root / RETIRED_NEEDS_ASSETS
+    if retired_path.is_file():
+        try:
+            retired_data = read_yaml(retired_path)
+            if isinstance(retired_data, dict):
+                for rel in retired_data.get('assets') or ():
+                    if isinstance(rel, str) and rel.strip():
+                        allowed.add(PurePosixPath(rel).as_posix())
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            pass
+    return allowed
+
+
+def _sync_retired_needs_assets(
+    root: Path,
+    *,
+    retired: Iterable[str],
+    referenced: set[str],
+) -> None:
+    """Persist retired needs_asset paths and drop any that were re-referenced."""
+    retired_path = root / RETIRED_NEEDS_ASSETS
+    existing: set[str] = set()
+    if retired_path.is_file():
+        try:
+            data = read_yaml(retired_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            data = {}
+        if isinstance(data, dict):
+            existing = {
+                PurePosixPath(rel).as_posix()
+                for rel in (data.get('assets') or ())
+                if isinstance(rel, str) and rel.strip()
+            }
+    normalized_retired = {
+        PurePosixPath(rel).as_posix()
+        for rel in retired
+        if isinstance(rel, str) and rel.strip()
+    }
+    updated = (existing | normalized_retired) - referenced
+    if updated:
+        write_yaml_atomic(retired_path, {'assets': sorted(updated)})
+    else:
+        retired_path.unlink(missing_ok=True)
+
+
+def manifest_for_storyboard(root: Path, board: Storyboard, manifest: AssetManifest) -> AssetManifest:
+    """Return an in-memory manifest excluding unreferenced retired/needs_asset decorative illustrations."""
+    referenced = {PurePosixPath(ref.path).as_posix() for scene in board.scenes for ref in scene.visual_assets}
+    allowed = allowed_unreferenced_assets(root)
+    if not allowed:
+        return manifest
+    filtered = tuple(
+        a
+        for a in manifest.assets
+        if not (
+            PurePosixPath(a.path).as_posix() not in referenced
+            and PurePosixPath(a.path).as_posix() in allowed
+            and not a.semantic
+            and a.storyboard_role != 'brand'
+            and a.kind is AssetKind.ILLUSTRATION
+        )
+    )
+    if len(filtered) == len(manifest.assets):
+        return manifest
+    return manifest.model_copy(update={'assets': filtered})
+
+
 def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *, generate) -> dict:
     spec = FORMAT_SPECS[board.format_profile]
     referenced = {PurePosixPath(ref.path).as_posix() for scene in board.scenes for ref in scene.visual_assets}
@@ -975,8 +1071,18 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     path = root / CANDIDATES
     prior_exists = path.is_file()
     prior = read_yaml(path) if prior_exists else {}
+    newly_retired = [
+        PurePosixPath(asset['path']).as_posix()
+        for asset in (prior.get('assets') or ())
+        if isinstance(asset, dict)
+        and asset.get('needs_asset')
+        and isinstance(asset.get('path'), str)
+        and PurePosixPath(asset['path']).as_posix() not in referenced
+    ]
+    if newly_retired or (root / RETIRED_NEEDS_ASSETS).is_file():
+        _sync_retired_needs_assets(root, retired=newly_retired, referenced=referenced)
     if not assets:
-        if any(asset.get('needs_asset') for asset in prior.get('assets', [])):
+        if any(isinstance(asset, dict) and asset.get('needs_asset') for asset in (prior.get('assets') or ())):
             # The last exhausted recipe was replaced. Keep the archived review rounds.
             (root / REPORT).unlink(missing_ok=True)
             path.unlink(missing_ok=True)

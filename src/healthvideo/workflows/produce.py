@@ -171,6 +171,7 @@ from healthvideo.workflows.visual_review import (
     ensure_candidates,
     has_current_contact_sheet,
     has_unmaterialized_ticket_replacement,
+    manifest_for_storyboard,
     prepare_contact_sheet,
     restore_locked_illustrations,
     restore_ticket_replacements,
@@ -646,7 +647,11 @@ def _produce_v2_inner(
     if should_generate_flux:
         restore_locked_illustrations(layout.artifact_root, storyboard, asset_manifest)
         restore_ticket_replacements(layout.artifact_root, storyboard, asset_manifest)
-    referenced_storyboard_assets(layout.artifact_root, storyboard, asset_manifest)
+    referenced_storyboard_assets(
+        layout.artifact_root,
+        storyboard,
+        manifest_for_storyboard(layout.artifact_root, storyboard, asset_manifest),
+    )
     flux_references = {
         PurePosixPath(ref.path).as_posix()
         for scene in storyboard.scenes
@@ -678,7 +683,7 @@ def _produce_v2_inner(
     visual_paths = referenced_storyboard_assets(
         layout.artifact_root,
         storyboard,
-        asset_manifest,
+        manifest_for_storyboard(layout.artifact_root, storyboard, asset_manifest),
     )
     asset_hashes.update(
         {relative: sha256_file(path) for relative, path in visual_paths.items()}
@@ -1176,7 +1181,9 @@ def _produce_v2_inner(
                     runner=runner,
                     assets=[{**asset.model_dump(mode='json'),
                              'sha256': asset_hashes.get(asset.path, asset.sha256)}
-                            for asset in asset_manifest.assets],
+                            for asset in manifest_for_storyboard(
+                                layout.artifact_root, storyboard, asset_manifest,
+                            ).assets],
                 )
             else:
                 use_real_remotion = _is_real_render_runner(runner)
@@ -1929,7 +1936,11 @@ def _copy_v2_assets(
         referenced_storyboard_assets(
             revision_root,
             storyboard,
-            load_asset_manifest(revision_root / "assets/asset-manifest.yaml"),
+            manifest_for_storyboard(
+                revision_root,
+                storyboard,
+                load_asset_manifest(revision_root / "assets/asset-manifest.yaml"),
+            ),
         )
     )
     for asset in r5_assets:

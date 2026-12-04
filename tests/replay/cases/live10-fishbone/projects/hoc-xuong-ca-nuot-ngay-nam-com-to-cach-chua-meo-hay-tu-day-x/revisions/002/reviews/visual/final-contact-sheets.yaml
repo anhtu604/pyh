@@ -1,0 +1,52 @@
+render_sha256: 62c9ee0b830d03d48998804820ebe5017025c351dce01b54e8ab6aac5095520b
+render_manifest_sha256: c79bb72406e39b0934ea1c5df9e9633ebdc71d2f3ce8225d0a2b8b366e09bfc3
+sheets:
+- path: reviews/visual/final-contact-sheet-001.jpg
+  sha256: 4b6a73740aeeab89f9090c50f0fbad87eb57f326d98ef3467cf73cdb2d871c7d
+- path: reviews/visual/final-contact-sheet-002.jpg
+  sha256: 400aa3bade1acae8b41f9f3d9ca2afc7268f21876174c04e850904e9e4065ec7
+sample_frames:
+- 0
+- 199
+- 584
+- 886
+- 1208
+- 1583
+- 1964
+- 2374
+- 2749
+- 3090
+- 3414
+- 3756
+- 4139
+- 4559
+- 4980
+- 5328
+- 5720
+- 6158
+- 6499
+- 6850
+- 7201
+- 7544
+- 7931
+- 8294
+- 8669
+- 9065
+- 9448
+- 9824
+- 10184
+- 10529
+- 10866
+- 11242
+- 11608
+- 11868
+- 12128
+- 12432
+- 12688
+- 13002
+- 13393
+- 13741
+- 14053
+- 14391
+- 14736
+- 15019

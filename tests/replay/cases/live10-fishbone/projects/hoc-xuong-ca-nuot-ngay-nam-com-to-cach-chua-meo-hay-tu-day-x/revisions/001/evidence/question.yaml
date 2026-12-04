@@ -1,0 +1,15 @@
+schema_version: '2.0'
+patient_population: general
+intervention: fish bone esophagus rice bolus swallowing penetration perforation; fish
+  bone foreign body esophagus guideline sharp pointed objects; fish bone aortoesophageal
+  fistula rice swallowing; esophagus anatomy physiology StatPearls; fish bone ingestion
+  systematic review management 2020 2026
+comparison: ''
+outcome: health
+search_keywords:
+- fish bone esophagus rice bolus swallowing penetration perforation
+- fish bone foreign body esophagus guideline sharp pointed objects
+- fish bone aortoesophageal fistula rice swallowing
+- esophagus anatomy physiology StatPearls
+- fish bone ingestion systematic review management 2020 2026
+language: vi

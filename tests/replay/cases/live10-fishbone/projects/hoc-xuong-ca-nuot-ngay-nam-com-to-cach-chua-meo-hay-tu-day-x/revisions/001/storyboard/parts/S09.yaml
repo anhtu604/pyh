@@ -1,0 +1,110 @@
+schema_version: '1.0'
+id: S09
+start_frame: 2498
+duration_frames: 330
+narration: Lý do nằm ngay ở đầu nhọn của chiếc xương cá đang tỳ vào thành thực quản.
+  Bạn cứ thử hình dung chuyện rất quen ngoài đời. Lấy cả lòng bàn tay ấn nhẹ lên da
+  thì chẳng hề hấn gì. Nhưng dồn đúng lực đó vào một mũi tăm nhọn, cảm giác khác hẳn
+  ngay.
+script_line_id: N09
+claim_id: M03
+chapter_id: CH03
+source_marker: '[4]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/point_up.png
+  role: mascot
+  pose: point_up
+script_sha256: 0b4f12f953bda511366e7dc79a1f63840ba6cce9b800123e8890bd08cdf16d1d
+status: ok
+mascot_pose: point_up
+visual: comparison
+explainer_layer_id: L3
+visual_takeaway: Đầu xương nhọn có diện tích tiếp xúc rất nhỏ khi tỳ lên thành thực
+  quản.
+on_screen_text: Đầu nhọn tiếp xúc nhỏ → áp lực dồn tại chỗ
+anatomy:
+  subject: esophagus_wall_penetration
+  state: diseased
+  severity: 0.45
+  motion: Phóng cận vùng đầu nhọn xương cá tỳ lên niêm mạc thực quản; nhấn mạnh diện
+    tích tiếp xúc nhỏ nhận lực tác động.
+shots:
+- id: S09_SH01
+  kind: mechanism
+  tier: tissue
+  component: ZoomChain
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: dau_nhon_xuong
+    compartment: niem_mac_thuc_quan
+    change: ty_len_be_mat_thanh
+    outcome: xac_dinh_diem_tiep_xuc
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N09
+      phrase: Bạn cứ thử hình dung
+  - actor: vung_tiep_xuc
+    compartment: diem_ty_dau_nhon
+    change: thu_hep_dien_tich_nhan_luc
+    outcome: tap_trung_luc_tai_cho
+    start:
+      kind: phrase
+      line_id: N09
+      phrase: Bạn cứ thử hình dung
+    end:
+      kind: phrase
+      line_id: N09
+      phrase: thì chẳng hề hấn gì.
+  - actor: ap_luc_tai_cho
+    compartment: thanh_thuc_quan
+    change: tang_ap_luc_dinh_tinh
+    outcome: can_xet_ca_luc_va_diem_ty
+    start:
+      kind: phrase
+      line_id: N09
+      phrase: thì chẳng hề hấn gì.
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows:
+  - kind: label
+    text: Mũi xương
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N09
+      phrase: Bạn cứ thử hình dung
+    claim_ids: []
+    exception_reason: null
+  - kind: label
+    text: Niêm mạc
+    start:
+      kind: phrase
+      line_id: N09
+      phrase: Bạn cứ thử hình dung
+    end:
+      kind: phrase
+      line_id: N09
+      phrase: thì chẳng hề hấn gì.
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null

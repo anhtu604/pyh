@@ -1,0 +1,28 @@
+schema_version: '2.0'
+kind: medical
+reviewer: Tu
+reviewed_at: '2026-11-28T08:11:40.019572+07:00'
+artifact_hashes:
+  evidence/ledger.yaml: 89a100492f662172799199415aed0e1ab31e4d802eab4497597ea04371891d02
+  script/script.yaml: b3ea57c198dc0b36571ad142a816d8eb16b7b613aee421f2d89ffc9dc587fcfa
+  storyboard/storyboard.yaml: 8b1ff79b38a215adcae0bc5e20d4e10e445d43fcc000accccf3600f6de9700c8
+  assets/asset-manifest.yaml: cde702c9ecdbf4fda2535fde1d975bbeeba8fb83d1388d526f7706fafe2f029c
+  profiles/pronunciation.vi.yaml: 20105f3a4a491cc96eaee165f6aa73f0153cdc52639811b36b954c5efb97212e
+  workflow/standards.yaml: fc7e7074955756eca7497c38a1bc4893fd891ece1a5eed3f6c0746f0a34488d3
+  script/outline.yaml: 217a8719ff4ed21ff9035bf74e78bceb495568a5e37592fba010dfbb8c6aedd1
+  script/clip-plan.yaml: 99a3685bdc43b4bce120fb6eeaf5b134f75048304a52d8ce66dbb12613b3a979
+  asset:assets/brand/pyh-logo.svg: 6c1607e2b9e9ac9493df88e05d4f3e31f4f6b30fddb786810bde98c0ace03b42
+  r5-byte:evidence/candidates.jsonl: 2117c0c5365bc6d6a996f6956abc59dac2d9995a4b34eb5aa9b2213c1efb48fe
+  r5-byte:evidence/claims.yaml: 0423552b344ddcd01e7670e61cdf2450c15c56ad2a02cbc93563d29ad04c15da
+  r5-byte:evidence/criteria.yaml: b3a1649b3eb9384dda58805bff6a0ebf7864196cd3f8f9a102b3a138f5ac3971
+  r5-byte:evidence/excluded-sources.yaml: 408f1f9baa9eacd9e9eca37a42106046ff45c21d018b3d7497962a535c6c391b
+  r5-byte:evidence/expert-brief.md: a525feced96f843c6b8aead3cfb53b32ac4812ad072eb383eb2cdde8344c14f3
+  r5-byte:evidence/included-sources.yaml: d9ae045e5a2ecf2e85fec3e82f246608758610eb96788a3a8db860030e5a5ec2
+  r5-byte:evidence/ledger.yaml: 18844684a55134f93bdf0372526536c00c1fc31ab478fbb40c8a0c31d232bc09
+  r5-byte:evidence/question.yaml: e5ef496e939f26f24e8a7efb0cacd1a48eabf68209e34fd59892098206a70020
+  r5-byte:evidence/records.yaml: 40068d323185bb31bb06fd7b65497ea8cd628d6a9aafadce0ba215671ce69067
+  r5-byte:evidence/screening-advisory.csv: 2a783d6089522c38fff81fd64e9edda87e804b691b637ef7664dd9a750ce1af5
+  r5-byte:evidence/search-log.yaml: a3482fb82988f4821dd2df3ffcb36450bb796fe6149316e1bd0dbabe9f1be1bb
+  r5-byte:evidence/selections.yaml: c28fdb28473e9800b989a3b576c31878f18ae790cd3d72b273781be473e51106
+note: Anh Tu Vuong Dinh
+pronunciation_acceptance: null

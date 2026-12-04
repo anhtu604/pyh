@@ -1,0 +1,86 @@
+schema_version: '1.0'
+id: S40
+start_frame: 13702
+duration_frames: 316
+narration: 'Câu đầu: nuốt cơm có lấy xương ra không? Không thể bảo đảm điều đó; cố
+  nuốt có thể làm xương xuyên sâu và di chuyển vào mô. Bạn cần phân biệt chiếc xương
+  đã được lấy ra với mong muốn đẩy nó đi bằng một miếng ăn nữa.'
+script_line_id: N46
+claim_id: M04
+chapter_id: CH06
+source_marker: '[1]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/myth_bust.png
+  role: mascot
+  pose: myth_bust
+script_sha256: a58d64d66d17fa73d1c199ea8bfbc03288e9cf23b9e6e90b0b9cad2a7fef09d2
+status: ok
+visual: whiteboard
+on_screen_text: 'Tóm tắt: cố nuốt cơm có thể làm xương xuyên sâu hơn'
+shots:
+- id: S40_SH01
+  kind: recap
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N46
+    phrase: nuốt có
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S40_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S40_SH02
+  kind: recap
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N46
+    phrase: xương đã
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S40_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S40_SH03
+  kind: recap
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S40_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: myth_bust

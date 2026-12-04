@@ -1,0 +1,112 @@
+schema_version: '1.0'
+id: S30
+start_frame: 10100
+duration_frames: 375
+narration: Đến việc đi khám, có một con số rất dễ bị hiểu ngược. Vật sắc nhọn nằm
+  trong thực quản cần nội soi cấp cứu. Mốc lý tưởng là trong hai giờ, chậm nhất là
+  sáu giờ. Đó là mốc tổ chức điều trị tại cơ sở y tế, không phải khoảng thời gian
+  bạn được ngồi chờ ở nhà.
+script_line_id: N30
+claim_id: C01
+chapter_id: CH06
+source_marker: '[6]'
+evidence_highlight: null
+visual_assets:
+- path: assets/illustrations/clinic-visit-desk.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/caution.png
+  role: mascot
+  pose: caution
+script_sha256: 044ecb723f2d78f913728e3a6f9e3220d0c759a3a699d4368ba10dabff9bbef6
+status: ok
+mascot_pose: caution
+visual: whiteboard
+on_screen_text: Mốc 2 giờ (tối đa 6 giờ) là mốc nội soi, không phải chờ ở nhà
+shots:
+- id: S30_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q3
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N30
+    phrase: nhọn nằm
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N30
+    phrase: hai giờ,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: phrase
+    line_id: N30
+    phrase: cơ sở
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S30_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S30_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null
+motion:
+  transition_in: wipe-transitions

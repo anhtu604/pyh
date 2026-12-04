@@ -1,0 +1,246 @@
+schema_version: '1.0'
+language: vi
+version: '3'
+entries:
+  - written: gout
+    spoken: gút
+    note: Cách đọc đã được bác sĩ chỉ định.
+  - written: urat
+    spoken: u-rát
+    note: Cách đọc đã được bác sĩ chỉ định.
+  - written: acid uric
+    spoken: a-xít u-ríc
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: axit uric
+    spoken: a-xít u-ríc
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: monosodium urat
+    spoken: mô-nô-sô-đi-um u-rát
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: NLRP3
+    spoken: en-en-rờ-pê ba
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: IL-1β
+    spoken: in-tơ-lơ-kin một bê-ta
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: MSU
+    spoken: em-ét-xi-u
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: colchicine
+    spoken: côn-xi-xin
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: allopurinol
+    spoken: a-lô-pu-ri-nôn
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: NSAID
+    spoken: en-xết
+    needs_doctor_review: false
+    note: Bác sĩ đã duyệt 2026-11-15.
+  - written: ALT
+    spoken: ây-eo-ti
+    needs_doctor_review: false
+    note: Bác sĩ chọn đọc chữ cái tiếng Anh 2026-11-20.
+  - written: AST
+    spoken: ây-ét-ti
+    needs_doctor_review: false
+    note: Bác sĩ chọn đọc chữ cái tiếng Anh 2026-11-20.
+  - written: INR
+    spoken: ai-en-a
+    needs_doctor_review: false
+    note: Chữ cái tiếng Anh theo lựa chọn của bác sĩ 2026-11-20.
+  - written: enzyme
+    spoken: en-zim
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: albumin
+    spoken: an-bu-min
+    needs_doctor_review: true
+    note: Đề xuất, cần bác sĩ xác nhận.
+  - written: silymarin
+    spoken: xi-li-ma-rin
+    needs_doctor_review: true
+    note: Đề xuất, cần bác sĩ xác nhận.
+  - written: statin
+    spoken: xta-tin
+    needs_doctor_review: true
+    note: Đề xuất, cần bác sĩ xác nhận.
+  - written: like
+    spoken: lai
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: subscribe
+    spoken: xáp-xcrai
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: HBsAg
+    spoken: hát bê ét a dê
+    needs_doctor_review: false
+    note: Bác sĩ sửa 2026-11-25 (trước là a gê).
+  - written: MASLD
+    spoken: em a ét eo đê
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-25.
+  - written: anti-HCV
+    spoken: an-ti hát xê vê
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-25.
+  - written: HCV RNA
+    spoken: hát xê vê a-rê-en-ây
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-25.
+  - written: HCV
+    spoken: hát xê vê
+    needs_doctor_review: false
+    note: Theo cách đọc anti-HCV bác sĩ chọn 2026-11-25.
+  - written: DILIN
+    spoken: đi-lin
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-25.
+  - written: viêm gan B hoặc C
+    spoken: viêm gan bê hoặc xê
+    needs_doctor_review: false
+    note: Bác sĩ 2026-11-25 - chữ B đọc bê (Vibi đọc thành bơ); C đọc xê theo HCV bác sĩ chọn.
+  - written: viêm gan B
+    spoken: viêm gan bê
+    needs_doctor_review: false
+    note: Bác sĩ 2026-11-25 - Vibi đọc thành bơ.
+  - written: viêm gan C
+    spoken: viêm gan xê
+    needs_doctor_review: false
+    note: Theo cách đọc HCV bác sĩ chọn 2026-11-25.
+  - written: amin
+    spoken: a-min
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: axit
+    spoken: a-xít
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: ESPEN
+    spoken: ét-pen
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: glycerol
+    spoken: gli-xê-rôn
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: kia
+    spoken: kia
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: lactate
+    spoken: lác-tát
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: protein
+    spoken: prô-tê-in
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-26
+  - written: CT
+    spoken: xi-ti
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: ESGE
+    spoken: esge
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: mini
+    spoken: mini
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: acid
+    spoken: acid
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: ascorbic
+    spoken: ascorbic
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: Brazil
+    spoken: brazil
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: C
+    spoken: xê
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: canxi
+    spoken: canxi
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: citrat
+    spoken: citrat
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: miligam
+    spoken: miligam
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: oxalat
+    spoken: oxalat
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: Q1
+    spoken: quy một
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: Q2
+    spoken: quy hai
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: Q3
+    spoken: quy ba
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: Q4
+    spoken: quy bốn
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: vitamin
+    spoken: vitamin
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-27
+  - written: EDTA
+    spoken: e đê tê a
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-28
+  - written: voucher
+    spoken: voucher
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-11-28
+  - written: CD4
+    spoken: xê đê bốn
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-12-03
+  - written: CDC
+    spoken: xi đi xi
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-12-03
+  - written: DNA
+    spoken: dna
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-12-03
+  - written: HIV
+    spoken: hát i vê
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-12-03
+  - written: PEP
+    spoken: pep
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-12-03
+  - written: RNA
+    spoken: rna
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-12-03
+  - written: WHO
+    spoken: vê kép hát o
+    needs_doctor_review: false
+    note: Bác sĩ chọn 2026-12-03

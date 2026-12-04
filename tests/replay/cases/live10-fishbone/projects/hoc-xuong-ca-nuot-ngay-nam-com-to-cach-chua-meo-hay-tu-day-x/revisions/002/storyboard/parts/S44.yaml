@@ -1,0 +1,58 @@
+schema_version: '1.0'
+id: S44
+start_frame: 0
+duration_frames: 96
+narration: Hóc xương cá, nuốt nắm cơm to có làm xương trôi không?
+script_line_id: CL01_H
+claim_id: null
+chapter_id: null
+clip_only: CL01
+source_marker: null
+evidence_highlight: null
+visual_assets:
+- path: assets/illustrations/dining-table-rice.png
+  role: whiteboard
+  pose: null
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: 154c217e4fc96bc26b58d89fad26fef2fa053acced47064db87686a7d621f2c8
+status: ok
+mascot_pose: thinking
+visual: whiteboard
+on_screen_text: 'Hóc xương cá: nuốt cơm có trôi không?'
+shots:
+- id: S44_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids:
+  - Q1
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S44_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+motion:
+  emphasis: marker-underline-title
+  emphasis_text: nuốt nắm cơm to
+  transition_in: crash-zoom-punch

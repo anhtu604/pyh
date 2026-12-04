@@ -1,0 +1,139 @@
+schema_version: '1.0'
+id: S33
+start_frame: 11199
+duration_frames: 357
+narration: Đi khám sớm giúp bác sĩ kiểm tra xem xương đang nằm ở đâu và tình trạng
+  tổn thương ra sao. Tùy vị trí cụ thể, bác sĩ sẽ chọn cách lấy xương phù hợp nhất
+  cho bạn. Không phải ca nào cũng xử trí bằng một kiểu giống hệt nhau.
+script_line_id: N33
+claim_id: C01
+chapter_id: CH06
+source_marker: '[6]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/thinking.png
+  role: mascot
+  pose: thinking
+script_sha256: 3739d9cf5557559e896c0769e199c3a5722ad3eae5f30999a12805aa3dcd212e
+status: ok
+visual: whiteboard
+on_screen_text: Đi viện để khám vị trí và chọn cách lấy xương phù hợp
+shots:
+- id: S33_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id001
+  - Q3
+  start:
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end:
+    kind: phrase
+    line_id: N33
+    phrase: nằm ở đâu
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: nằm ở đâu
+  text_windows: []
+  long_shot_reason: null
+- id: S33_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N33
+    phrase: nằm ở đâu
+  end:
+    kind: phrase
+    line_id: N33
+    phrase: Tùy vị trí cụ thể,
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: nằm ở đâu
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: Tùy vị trí cụ thể,
+  text_windows: []
+  long_shot_reason: null
+- id: S33_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N33
+    phrase: Tùy vị trí cụ thể,
+  end:
+    kind: phrase
+    line_id: N33
+    phrase: Không phải ca nào
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: Tùy vị trí cụ thể,
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: Không phải ca nào
+  text_windows: []
+  long_shot_reason: null
+- id: S33_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id001
+  start:
+    kind: phrase
+    line_id: N33
+    phrase: Không phải ca nào
+  end:
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S33_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: Không phải ca nào
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+  text_windows: []
+  long_shot_reason: null
+mascot_pose: thinking

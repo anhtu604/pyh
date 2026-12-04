@@ -1,0 +1,97 @@
+action: hold
+cause: 'Revision 002 dừng ở visual_review vì đã dùng 3/3 lượt visual và không có lượt
+  cấp thêm. Kết quả critic gần nhất chưa đạt: hai nhóm ảnh bị bác vì nguồn FLUX không
+  phù hợp chuẩn R5 và cảnh lặp hoặc không minh họa đúng lời đọc; mascot xuất hiện
+  ngoài câu chốt. Đổi bộ ảnh ứng viên sau lượt chấm chưa tạo ra kết quả visual đạt
+  trên đầu vào mới.'
+evidence:
+- 'Rev 002 · visual_review · visual · legacy:reviewbudgetexhausted: review budget
+  exhausted: visual; 3/3. Xác nhận bằng blocked.txt, incidents.yaml:2115 và reviews/review-budget.yaml:1466;
+  lượt báo cáo ngày 29/11/2026 không được bộ đếm hiện hành tính.'
+- 'Ngày 02/12/2026 (giờ Việt Nam): lượt 10:32 (20261202T033204191916-omniroute.log)
+  và lượt 11:05 (20261202T040535488588-omniroute.log) được tính nhưng không có kết
+  quả chấm ghi sổ. Lượt 10:33 (20261202T033333859808-omniroute.log) có kết quả không
+  đạt, 17 vấn đề mở. Không coi bốn bản ghi thô là bốn lượt tính ngân sách.'
+- 'Manifest bản dựng hiện hành: renders/render-manifest.json, SHA-256 05fb32791ea8999fb0ae30515c0f03f78f4e90fc913586d230ce64dcbd2e8048
+  (đã đối chiếu tệp); không phải hash đầu vào visual của lượt chấm không đạt.'
+- S01 · 3467f797f825a2d41cafbef9cc60c639add116cede5886e39466dfbbb4e7c843 · Nhóm bàn
+  ăn/mascot.
+- S02 · e54f0cff8b9e1962fef9a8ed589352568b08b5cb3c7bb856d50e0a48eb4cafd0 · Nhóm bàn
+  ăn/mascot.
+- S04 · e3945c449daa667a301620775c5d03fad9b4baf6740247492fe5ae627c774c51 · Nhóm bàn
+  ăn/mascot.
+- S21 · ced8825e5e7c76da7b5b0808959625aeef502a87fbadd40d08c6f6f537bf32b7 · Nhóm bàn
+  ăn/mascot.
+- S22 · a9b2d858817877ea13e1255cb878306237a63e0202504fc3694b0deb40f3f745 · Nhóm bàn
+  ăn/mascot.
+- S23 · d67faa75f3d8fe79c835e008834d64a4a6930d779ed17b3438e8fd0012267df6 · Nhóm bàn
+  giấy trống/mascot.
+- S24 · 27282545c0f880aaf8076b4af015e9c26b9d131f5fcefb20629d76afaef5a5a0 · Nhóm bàn
+  giấy trống/mascot.
+- S25 · 03924de353ffdcfaba50f0bd0994a856077f70bad6487b19e2e154d589a6e7b1 · Nhóm bàn
+  giấy trống/mascot.
+- S26 · 03d60dc61cdbe04a28a66c6c0ac5abf718ae0a4dbd21b69b427e7c7457145e67 · Nhóm bàn
+  ăn/mascot.
+- S27 · 9e28019e672db4a003dabe8058f316f3d97e6a0d254c6b02dd3884704194ef2f · Nhóm bàn
+  ăn/mascot.
+- S28 · 7437b1bcea107fea6354b64ca27d363eca224587d48fa6468c087d2112d4f1b7 · Nhóm bàn
+  giấy trống/mascot.
+- S29 · 6f8927c520d3321b1997b11ed428ec971787a0e41957d0025b5ae3546ea0053f · Nhóm bàn
+  giấy trống/mascot.
+- S30 · 1ba35279cf4202705a6be994f81767c60ec9d6184dd8e50b97d842e6ff1d526e · Nhóm bàn
+  giấy trống/mascot.
+- S35 · ac5eaae1f48c4529dc7a9714b6b7b5dd227b139377d7efe6a85b925b8d520518 · Nhóm bàn
+  ăn/mascot.
+- S38 · 6ea37d3f501017f2e273ef1e6e5295b1e5e414c6966619e4cce2b997d53d3cf7 · Nhóm bàn
+  giấy trống/mascot.
+- S44 · 405d5a48b1f54256b1548fd7de3ad4b78f7bc6aaaa41a5c7fd1e88a673575b5c · Nhóm bàn
+  ăn/mascot, mở clip CL01.
+- S45 · b9991b2a3070d914f6e7b5713384ec2f3a7eb30af0305931a52b719632e27e5a · Nhóm bàn
+  giấy trống/mascot, chốt clip CL01.
+files:
+- storyboard/storyboard.yaml
+- storyboard/parts/
+- assets/illustrations/dining-table-rice.png
+- assets/illustrations/clinic-visit-desk.png
+- reviews/visual/candidates.yaml
+tests:
+- Đối chiếu đủ 17 cảnh với lời đọc hiện hành; kiểm provenance và SHA-256 của tài sản
+  thực dùng. Không dùng FLUX, không lặp bàn ăn hoặc bàn giấy trống thay cho ý khác,
+  không có mascot ngoài câu chốt.
+- Kiểm contact sheet 16:9 và 9:16 của đúng gói đề xuất; ở S44–S45 kiểm phụ đề/điểm
+  nhấn trong vùng an toàn, và xem đoạn động nếu có chuyển tầng hoặc zoom. Không coi
+  kiểm nội bộ là lượt critic.
+- Kiểm lời đọc, claim và dữ liệu y khoa không đổi; không ghi đè phán quyết critic,
+  không đặt lại budget, không nộp cổng. Bàn giao checklist từng cảnh và hash mới để
+  coordinator đối chiếu.
+delegate_role: null
+brief: Theo phương án bác sĩ chọn, xử lý đúng 17 cảnh ở storyboard/storyboard.yaml
+  và các phần tương ứng trong storyboard/parts/; xử lý hai nhóm tài sản dining-table-rice.png
+  và clinic-visit-desk.png. Bàn giao bản hình theo từng ý thoại, nguồn và hash tài
+  sản, contact sheet ngang/dọc và bảng đối chiếu mã lỗi theo cảnh. Giữ nguyên lời
+  đọc, claim, dữ liệu y khoa, kết quả critic và cổng PIN. Giữ visual ở trạng thái
+  chưa đạt; không tự khởi chạy lượt chấm mới hoặc nộp cổng.
+requires_doctor: null
+doctor_options:
+- label: 'Giao Thợ sửa hình theo chỉ đạo: thay ảnh lặp bằng đồ họa bám lời'
+  detail: Đề xuất. Giữ bối cảnh bữa ăn ở cảnh mở cần nó; thay ảnh lặp ở các đoạn nói
+    về ca bệnh, bằng chứng và đi khám bằng đồ họa riêng cho từng ý. Không dùng FLUX.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Thay hai nhóm ảnh bị bác bằng đồ họa vector 2D phẳng, nguồn kiểm được;
+    chỉ dùng cảnh bàn ăn khi lời đọc thực sự ở bàn ăn (S01/S02/S04, S35 hoặc S44),
+    đổi bố cục theo từng nhịp. Với S21–S30, tách hình minh họa ca báo cáo, giới hạn
+    suy luận và mốc xử trí tại viện theo đúng câu đang đọc; không dùng hình như bằng
+    chứng nhân quả. S38 dùng thẻ câu hỏi khi đi khám; S45 dùng thẻ chốt theo lời có
+    sẵn. Bỏ mascot ngoài câu chốt, kiểm riêng khung dọc S44–S45 và bàn giao theo brief.
+- label: 'Giao Thợ sửa storyboard theo chỉ đạo: bỏ hai nhóm ảnh bị bác'
+  detail: Không tạo ảnh thay thế. Dùng sơ đồ đã có và thẻ chữ dựng tay để bỏ phụ thuộc
+    vào ảnh bàn ăn/bàn giấy; đổi lại đoạn giữa ít hình minh họa hơn.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Gỡ ánh xạ hai ảnh bị bác khỏi 17 cảnh, không xóa hồ sơ ứng viên hay critic.
+    Dùng thẻ hook/nhịp hành động cho S01/S02/S04/S35/S44; dùng sơ đồ hiện có có nguồn
+    phù hợp ở đoạn cơ chế, tách thẻ ca báo cáo, giới hạn bằng chứng và mốc tại viện
+    cho S21–S30; dùng thẻ đi khám và thẻ chốt cho S38/S45. Chỉ rút chữ từ lời đã khóa,
+    không thêm số liệu hay kết luận; chỉ giữ mascot ở câu chốt. Kiểm không còn tham
+    chiếu hai ảnh bị bác ở 17 cảnh và bàn giao theo brief.

@@ -1,0 +1,82 @@
+action: hold
+cause: 'Rev 002 dừng ở visual_review với mã legacy:reviewbudgetexhausted: review budget
+  exhausted: visual. Đã dùng 4/4 lượt, kể cả lượt bổ sung đã được cấp. Kết quả visual
+  hiện hành từ chối 17 cảnh: hai ảnh cơm/cá và giấy/bút bị dùng lặp ở các đoạn có
+  mục đích khác nhau; manifest vẫn ghi FLUX và SHA-256 rỗng, nên không xác minh được
+  nguồn ứng viên thay thế chỉ từ prompt non-FLUX. Critic còn ghi nhận bóng/màu lệch
+  chuẩn, mascot xuất hiện ngoài câu chốt và thiếu contact sheet 9:16 trong index để
+  kiểm phụ đề và vùng an toàn Shorts.'
+evidence:
+- topics/logs/<slug>/blocked.txt — rev 002 · visual_review · 4/4 · stop_and_present_to_doctor;
+  incidents.yaml ghi skip_no_change với cùng đầu vào ở bước produce.
+- reviews/review-budget.yaml — đã có một lượt bổ sung khi dùng 3 lượt; danh sách lỗi
+  theo cảnh bên dưới lấy từ bằng chứng hiện hành, không suy ra từ issues=[] trong
+  blocked.txt.
+- reviews/visual-review.yaml và reviews/visual/review-01.yaml — lỗi nguồn và lặp hình
+  đã được ghi nhận trước đó; báo cáo hiện hành giữ reject, không chọn ứng viên cho
+  17 cảnh.
+- 'assets/asset-manifest.yaml — dining-table-rice.png và clinic-visit-desk.png cùng
+  ghi generated:flux2-klein-4b, sha256: null.'
+- 'renders/render-manifest.json — đã đối chiếu SHA-256: 05fb32791ea8999fb0ae30515c0f03f78f4e90fc913586d230ce64dcbd2e8048.'
+- reviews/medical-approval.yaml có bản ghi duyệt; hash storyboard/storyboard.yaml
+  và assets/asset-manifest.yaml hiện tại không khớp bản ghi đó. Không dùng bản ghi
+  cũ làm căn cứ qua cổng cho bản sửa.
+- S01 — 1b16f79a23724f00a677d862b56c99f74f4103087bfc1c0e1b0e19eeef8743be
+- S02 — 5f4fd431f1e8c6237d129995b1da87d105606e9fdbe6490d44d83d070bfcd087
+- S04 — f7f6622b0f228332b724e6d29275f6a341d8cb904c05568c6112e861c8769ab7
+- S21 — cab75615be3338d4b138cb2e93f354714416638f6ce1dd62ae589707bd236a85
+- S22 — 1c4b942540f665382e935088bf6c925db01e25228eb251a852e23160253de5bf
+- S23 — 1de2abd7e90478def13fc4cfb8b0c00c8f449e0300fe45c496654dd6b0c912eb
+- S24 — e375501d8cf5ad410244771eb4e1e5042293ff4d85021f948a7bddf654840157
+- S25 — c0fd2a8e0170ba89519fecf768e2a6ada68bed522786ac4cd00a263f3116fd89
+- S26 — d3321acc1a53b0f990366636b5ef605eec6b1ba3a4062a25e196008345fc0060
+- S27 — 2c9040cd4632899fd8fa11aba819d2d4b4e15746b12ab9ab38f954a40a6f9476
+- S28 — f50d026611e683f2b1b5b69257ea7667dccf10449f984274bbfc81942b84b7e2
+- S29 — b37440e9e50d1ef78fed80c77caea158f4912ef788835c0ed877fea43f47986e
+- S30 — eae924f7dc027604e9f2d3c78baab1ce25bb15ece9def01acf50f3565edd152d
+- S35 — a12f04698c970aaa8a3b26ebaaed0738bc492550a780195abb7cd33cfd6aec19
+- S38 — 0a826f51a8a6dcfe8ca0a0ded1d482c689e92deb5d93cb4d02377f176b7c5fbb
+- S44 — ec3862eba67dd1c7c01e82915e7b90b367201eebb7e94e0036987cc08eb424d2
+- S45 — c3bf2dba79d641eb021aafcc808f0af66a9f937227afb497558a66b168e6024c
+files:
+- storyboard/storyboard.yaml
+- assets/asset-manifest.yaml
+- assets/illustrations/
+tests:
+- Đối chiếu đủ 17 cảnh với bảng cảnh–asset, nguồn/quyền sử dụng và SHA-256 tính từ
+  chính tệp sẽ dựng; không còn dùng hai ảnh FLUX bị bác.
+- Soát contact sheet 16:9 và 9:16 theo cảnh; xác nhận hình phẳng đúng bảng màu, không
+  lặp hình giữa các ý khác nhau, mascot chỉ ở câu chốt, phụ đề Shorts nằm trong vùng
+  an toàn.
+- Đối chiếu lời đọc, claim và dữ liệu y khoa với bản gốc; chỉ xác nhận đạt khi critic
+  visual độc lập đánh giá đúng bản sửa trong lượt được cấp hợp lệ.
+delegate_role: null
+brief: Sửa phần hình ở 17 cảnh nêu trong evidence theo phương án bác sĩ chọn. Bàn
+  giao bảng cảnh–asset, tệp nguồn, quyền sử dụng, SHA-256 và contact sheet 16:9 cùng
+  9:16. Giữ nguyên lời đọc, claim, dữ liệu y khoa và kết quả critic đã lưu. Nếu cần
+  sửa tệp thuộc gói đã khóa, đi qua quy trình mở lại và duyệt lại; không tự đặt lại
+  ngân sách hoặc gửi cổng. Tách việc bàn giao bản sửa khỏi việc xác nhận visual đạt.
+requires_doctor: null
+doctor_options:
+- label: Giao Thợ sửa storyboard và thay hai ảnh lặp theo chỉ đạo
+  detail: 'Đề xuất: dùng hình 2D phẳng có nguồn xác minh, phân biệt đoạn bữa ăn, ca
+    bệnh, giới hạn bằng chứng và đi khám. Giữ nguyên lời đọc và claim.'
+  action: delegate
+  delegate_role: storyboard_director
+  direction: Lập lại bảng hình theo 17 mã cảnh trong evidence. Chỉ dùng hình bát cơm/cá
+    có nguồn non-FLUX xác minh ở đoạn giới thiệu bối cảnh bữa ăn; thay hình giấy/bút
+    lặp bằng các minh họa 2D riêng theo từng ý, không vẽ thêm giải phẫu hoặc minh
+    họa thao tác như hướng dẫn tự chữa. Cập nhật storyboard và manifest qua quy trình
+    hiện hành, ghi nguồn/quyền sử dụng và SHA-256 từng tệp mới, đưa mascot về câu
+    chốt, bàn giao hai contact sheet để kiểm hình và vùng an toàn phụ đề.
+- label: Giao Thợ sửa phần dựng bằng thẻ đồ họa theo chỉ đạo
+  detail: Bỏ cả hai ảnh bị bác; dùng thẻ chữ và hình học phẳng cho những cảnh không
+    có minh họa xác minh được. Ít hình minh họa hơn, không cần tạo thêm ảnh ngoài.
+  action: delegate
+  delegate_role: editor
+  direction: Ở 17 cảnh trong evidence, bỏ tham chiếu hai ảnh FLUX khỏi phần dựng;
+    dùng thẻ 2D khác bố cục theo từng ý, lấy chữ từ lời đã có, không thêm khuyến cáo
+    hay số liệu. Giữ nhịp lời đọc, chuyển mascot về câu chốt, ghi nguồn và SHA-256
+    cho asset dùng trong bản sửa, và xuất contact sheet 16:9/9:16 để kiểm độ tương
+    phản, phụ đề và vùng an toàn. Nếu việc bỏ tham chiếu cần sửa storyboard khóa,
+    chuyển phần đó qua đúng quy trình mở lại trước khi dựng.

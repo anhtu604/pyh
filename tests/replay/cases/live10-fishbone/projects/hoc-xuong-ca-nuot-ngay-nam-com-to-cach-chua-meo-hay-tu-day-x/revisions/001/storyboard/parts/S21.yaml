@@ -1,0 +1,126 @@
+schema_version: '1.0'
+id: S21
+start_frame: 6693
+duration_frames: 375
+narration: Có một trường hợp giúp thấy vì sao cần giữ ranh giới ấy. Một báo cáo ca
+  năm 2026 kể về người bệnh đã thử nuốt cơm để gỡ xương nhưng không thành công. Người
+  bệnh có thủng thực quản, rồi sau đó xuất hiện giả phình động mạch chủ. Đây là diễn
+  biến ở một người.
+script_line_id: N21
+claim_id: C02
+chapter_id: CH05
+source_marker: '[5]'
+evidence_highlight: null
+visual_assets:
+- path: assets/brand/blank_board.png
+  role: mascot
+  pose: blank_board
+script_sha256: bbc87e3aa606d4d24aae585cb3c43e73f39e0d0c8de506fcb3cafc71ed026d48
+status: ok
+mascot_pose: blank_board
+visual: source_card
+source_card:
+  source_id: europepmc-41809319
+  title: 'Esophageal Perforation Caused by an Ingested Fish Bone Leading to Aortic
+    Pseudoaneurysm: A Rare Vascular Complication in a 54-Year-Old Patient.'
+  journal: ''
+  year: 2026
+  pmid: '41809319'
+  doi: 10.7759/cureus.103083
+  interpretation: Một báo cáo ca năm 2026 ghi nhận nuốt cơm không gỡ được xương; người
+    bệnh có thủng thực quản và sau đó xuất hiện giả phình động mạch chủ.
+on_screen_text: 'Ca bệnh 2026: nuốt cơm không gỡ được, thủng thực quản'
+shots:
+- id: S21_SH01
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: &id003
+  - Q2
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N21
+    phrase: báo cáo
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S21_1
+    change: chuyen_nhip_y_1
+    outcome: lam_ro_y_chinh_1
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: source_card
+    text: 'Báo cáo ca 2026: thủng thực quản, giả phình'
+    start: *id001
+    end: *id002
+    claim_ids:
+    - C02
+    exception_reason: null
+  long_shot_reason: null
+- id: S21_SH02
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: phrase
+    line_id: N21
+    phrase: gỡ xương
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S21_2
+    change: chuyen_nhip_y_2
+    outcome: lam_ro_y_chinh_2
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+- id: S21_SH03
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id004
+  end: &id005
+    kind: phrase
+    line_id: N21
+    phrase: xuất hiện
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S21_3
+    change: chuyen_nhip_y_3
+    outcome: lam_ro_y_chinh_3
+    start: *id004
+    end: *id005
+  text_windows: []
+  long_shot_reason: null
+- id: S21_SH04
+  kind: story
+  tier: null
+  component: StoryShot
+  asset_paths: []
+  question_ids: *id003
+  start: *id005
+  end: &id006
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: khung_hinh_dan_chuyen
+    compartment: canh_S21_4
+    change: chuyen_nhip_y_4
+    outcome: lam_ro_y_chinh_4
+    start: *id005
+    end: *id006
+  text_windows: []
+  long_shot_reason: null
+motion:
+  transition_in: wipe-transitions

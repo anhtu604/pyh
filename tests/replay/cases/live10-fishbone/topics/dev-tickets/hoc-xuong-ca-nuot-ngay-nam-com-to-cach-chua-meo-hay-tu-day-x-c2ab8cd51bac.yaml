@@ -1,0 +1,48 @@
+incident_key: c2ab8cd51bacd5894249f871fdcc7a0ea02cdccf66be433d031acaace44934f1
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: revise_product
+code: legacy:bước revise_product ngoài quyền sửa (editor); chuyển sự cố đến vai có
+  quyền sửa đích. -> storyboard_director
+target:
+  file: null
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: ''
+klass: code_defect
+cause: Phiếu repair-844190768063d0eb của revision 002 phát sinh tại bước phân việc.
+  Phương án bác sĩ đã chọn có brief sửa storyboard, nhưng được tạo với ID retry_repair_cycle.
+  Dashboard xử lý phương án này bằng đường thử lại chung, chỉ gỡ chặn và đánh thức
+  xưởng mà không chuyển brief cùng phạm vi cảnh vào revise_product. Runner lấy S05
+  từ kết quả Trạm 12 và giao bước cho editor theo cấu hình. Cả ba nhận xét còn mở
+  đều ở ngoài phạm vi sửa trực tiếp của critic (fixable=false), nên khi thiếu brief
+  đang hiệu lực, S05 không thuộc tập cảnh được phép sửa. Kiểm tra quyền dừng trước
+  khi gọi agent và trả đích storyboard về storyboard_director.
+status: fixed
+opened_at: '2026-12-01T03:22:03.055289+00:00'
+fixed_at: '2026-12-01T10:38:19.882128+00:00'
+fixed_by: db7bbc9
+previous_fixes: []
+evidence:
+- doctor-questions-history.yaml của dự án, mục dq-a1dd956586bf, ghi phương án retry_repair_cycle
+  có direction nêu rõ file và cảnh, được bác sĩ chọn lúc 03:19:16 UTC ngày 01/12/2026.
+  incidents.yaml:1246–1275 ghi lượt giải phóng do bác sĩ cho phiếu product_review.
+  repair_service.py:1947–1953 tạo phương án có direction, dashboard.py:3778–3789 gọi
+  đường retry chung và repair_service.py:1273–1317 không ghi leader-guidance.yaml
+  cho brief đó.
+- reviews/product-review-log.yaml của revision 002, dòng 9494–9543 và 9588–9591, ghi
+  vòng 3 chưa đạt. PR1-01 ở S05@00:48, PR1-03 ở S05@00:47 và PR1-06 ở S05@00:48 đều
+  còn mở, fixable=false và không có edits. Kiểm tra trực tiếp bằng runner._allowed_revise_product_scope
+  và runner._step_writable_checker cho kết quả tập cảnh rỗng và S05 bị từ chối. Hàm
+  produce._ensure_v2_medical_approval_current xác nhận duyệt y khoa revision 002 còn
+  khớp hồ sơ hiện hành.
+- topics/logs/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/diag-c2ab8cd51bacd5894249f871.yaml
+- topics/logs/xuong.log:1507 và blocked.txt của dự án ghi lỗi lúc 10:19:23 ngày 01/12/2026
+  (UTC+7). Journal incidents.yaml của dự án, dòng 1330–1354, ghi revision 002, đích
+  storyboard/storyboard.yaml tại S05, route_to_owner là storyboard_director và không
+  có lượt agent thực thi.
+files:
+- src/healthvideo/workflows/dashboard.py
+- src/healthvideo/workflows/repair_service.py

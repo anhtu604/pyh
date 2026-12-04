@@ -1,0 +1,29 @@
+scores:
+  giong_nguoi_that: 8
+  nhip_cau: 8
+  khong_lap_y: 8
+  hinh_anh: 8
+  ca_tinh: 8
+  dung_yeu_cau: 8
+overall: 7 dòng viết lại (N08, N12, N14, N19, N27, N31, N34) đã thêm nhịp hài và châm biếm đúng sau các
+  ý khô nhất, nhắm vào mẹo đẩy cơm và suy diễn sai, giữ nghiêm cảnh báo an toàn, mốc 2–6 giờ và đúng nghĩa
+  claim.
+summary: 'Duyệt vòng sửa theo diff sau góp ý tăng chất hài/châm biếm: N08, N12, N14, N19, N27, N31 và
+  N34 chuyển giọng tự nhiên, hóm hỉnh và châm biếm đúng đối tượng (mẹo nuốt cơm, ý định vo viên cơm mini,
+  tâm lý đoán mò hoặc trì hoãn đi khám), không châm biếm người bệnh hay người nhà. Đối chiếu với ledger.yaml
+  và expert-brief.md cho thấy các dòng sửa giữ đúng phạm vi M03, M04, M05, C01, không bịa lực đẩy hay
+  tỷ lệ biến chứng, giữ nghiêm mốc nội soi cấp cứu 2–6 giờ ở N30–N31, ba bước xử trí P01 và câu kết chuẩn
+  ở N49. Không có lỗi mở từ vòng trước và không phát sinh lỗi an toàn y khoa.'
+issues: []
+dropped_issues: []
+resolved_issues: []
+checked:
+- Đối chiếu diff và ngữ cảnh quanh N08, N12, N14, N19, N27, N31, N34 (cả text và delivery) trong revisions/001/script/script.yaml.
+- Kiểm nghĩa mệnh đề và giới hạn suy luận của các dòng sửa với claims M03, M04, M05, C01, P01 trong revisions/001/evidence/ledger.yaml
+  và expert-brief.md.
+- 'Rà tổng thể CH01–CH06 theo outline.yaml và chuẩn bác sĩ 2026-11-27: mỗi chương có nhịp vui/châm biếm
+  nhắm vào mẹo sai, không đùa trên người bệnh hay trong câu cảnh báo/ngưỡng.'
+- 'Kiểm an toàn y khoa toàn bài: mốc nội soi cấp cứu 2–6 giờ (N30–N31), ba bước dừng ăn – không tự móc
+  họng – đi khám (N01, N35–N39, N48), khối cập nhật D3 (N24–N29), câu kết kênh (N49) và style-lint.json.'
+decisions: []
+issue_statuses: {}

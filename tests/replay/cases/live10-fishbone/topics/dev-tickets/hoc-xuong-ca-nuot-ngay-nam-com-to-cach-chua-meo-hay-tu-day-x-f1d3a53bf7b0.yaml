@@ -1,0 +1,32 @@
+incident_key: f1d3a53bf7b0a74c57ea2869ac15e58b6f0ec0680552ae3443a06915a6500dcb
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: produce
+code: needs_asset.visual_exhausted
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: b4976deebc738efd5f1bf6a24ae53bd4b335762c9f0397d08f01dcf4ecc73d5b
+klass: code_defect
+cause: 'Bác sĩ yêu cầu dựng asset/component mới: assets/illustrations/dining-table-rice.png,
+  assets/illustrations/clinic-visit-desk.png'
+code_version: 527c5ce
+status: fixed
+opened_at: '2026-12-03T09:02:18.838139+00:00'
+fixed_at: '2026-12-03T10:55:31.289284+00:00'
+fixed_by: assets:222ed9f4aa8bf0516b7e75ea8bd60ac38bf8295abd2832136bb4e565000b0caf,b9cd2601476c8581a03e8a66ddfa0b004622d8e2da8357186c4e2983b1427a02
+previous_fixes: []
+evidence:
+- reviews/visual/candidates.yaml
+files: []
+release_incident_key: ddff2bb23f36ce73c175b8c9179a709424d134ca73105700872ca47d0bce4309
+asset_fix_evidence:
+  assets/illustrations/clinic-visit-desk.png:
+    png: 222ed9f4aa8bf0516b7e75ea8bd60ac38bf8295abd2832136bb4e565000b0caf
+    sidecar: 9a51276fbb6d7930ade2fd3b748a3333e961ba183bc1bdaef97594d287b0e802
+  assets/illustrations/dining-table-rice.png:
+    png: b9cd2601476c8581a03e8a66ddfa0b004622d8e2da8357186c4e2983b1427a02
+    sidecar: d777401181d123efab481274dc8b8ab52aebdb7fccb1824f467393c9ae28a8e6

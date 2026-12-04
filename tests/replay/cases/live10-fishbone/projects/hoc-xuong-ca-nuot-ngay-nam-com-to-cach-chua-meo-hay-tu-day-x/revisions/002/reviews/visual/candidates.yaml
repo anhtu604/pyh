@@ -1,0 +1,133 @@
+recipes_sha256: 0fe5a49694adf28be011c7a592d6495777a1601eef89e03af108f93984c64bc1
+review_count: 6
+assets:
+- path: assets/illustrations/dining-table-rice.png
+  prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden dining
+    table filling the lower half of the frame: a plain ceramic bowl of steamed white
+    rice sits centered beside a small dish with a cooked fish silhouette and a pair
+    of navy chopsticks resting neatly on a teal coaster, empty space around the dishes,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat color fills,
+    uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting
+    with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal
+    #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden
+    dining table filling the lower half of the frame: a plain ceramic bowl of steamed
+    white rice sits centered beside a small dish with a cooked fish silhouette and
+    a pair of navy chopsticks resting neatly on a teal coaster, empty space around
+    the dishes, no hands in frame. Flat 2D vector editorial illustration, solid flat
+    color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+    even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy
+    #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51011
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S01
+  - S02
+  - S04
+  - S21
+  - S22
+  - S26
+  - S27
+  - S35
+  - S44
+  scene_signature: 6adba99219c8cbb8935ae73216c3cd55d3bd0022030c787b994e194b14babc09
+  candidates:
+  - path: reviews/visual/asset-02/round-2/candidate-1.png
+    sha256: b9cd2601476c8581a03e8a66ddfa0b004622d8e2da8357186c4e2983b1427a02
+    seed: 51017
+  selected: null
+  fallback: null
+  needs_asset: true
+  exhausted_review_count: 6
+- path: assets/illustrations/clinic-visit-desk.png
+  prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling the
+    frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling
+    the frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51021
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S23
+  - S24
+  - S25
+  - S28
+  - S29
+  - S30
+  - S38
+  - S45
+  scene_signature: 86f508a70a6bfd09ec2f884b846affb8eee48524144a0ea43655b8b441b028f9
+  candidates:
+  - path: reviews/visual/asset-03/round-2/candidate-1.png
+    sha256: 222ed9f4aa8bf0516b7e75ea8bd60ac38bf8295abd2832136bb4e565000b0caf
+    seed: 51027
+  selected: null
+  fallback: null
+  needs_asset: true
+  exhausted_review_count: 6
+contact_sheet: &id001
+  path: reviews/visual/contact-sheet-001.jpg
+  sha256: 1d3c9c42a149f4dc520712bfeea54558eb78196f2d62178ed05edc8241e7bdf4
+contact_sheets:
+- *id001
+- path: reviews/visual/contact-sheet-002.jpg
+  sha256: 0671b715c26ad6290889199b8c9b00c090b0796024a14e718b49b811d63c1f8f
+sample_frames:
+- 0
+- 199
+- 584
+- 886
+- 1208
+- 1583
+- 1964
+- 2374
+- 2749
+- 3090
+- 3414
+- 3756
+- 4139
+- 4559
+- 4980
+- 5328
+- 5720
+- 6158
+- 6499
+- 6850
+- 7201
+- 7544
+- 7931
+- 8294
+- 8669
+- 9065
+- 9448
+- 9824
+- 10184
+- 10529
+- 10866
+- 11242
+- 11608
+- 11868
+- 12128
+- 12432
+- 12688
+- 13002
+- 13393
+- 13741
+- 14053
+- 14391
+- 14736
+- 15019
+review_sha256: 53efeae8b1358cc4ad662952cca3b384719e54aab1e6b39252e91f3f0a9ebf3a

@@ -6,7 +6,7 @@ import json
 import os
 import re
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -36,6 +36,11 @@ AGENT_LOOP_CODE = "decision.agent_loop"
 _IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
 _AGENT_FAILURE_OUTCOMES = frozenset({"validation_rejected", "locked_output_discarded", "failed"})
 _AGENT_COMPLETION_OUTCOMES = frozenset({"submitted", "agent_progress"})
+_SCOPE_EXPANSION_RE = re.compile(
+    r"mở phạm vi|ngoài phạm vi|đồng thời storyboard và manifest|asset-manifest\.yaml|mất tham chiếu|"
+    r"trả điều phối viên|không được phép sửa|scope violation|expand scope",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -481,6 +486,125 @@ def _agent_reported_validation(logs: Path, failure: Incident) -> bool:
     return False
 
 
+def reports_scope_expansion(reason: str) -> bool:
+    """Return True when an agent message reports a scope or cross-file constraint."""
+    return bool(_SCOPE_EXPANSION_RE.search(reason or ""))
+
+
+def _parse_iso_utc(raw: object) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.strip())
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+
+
+def repeated_no_change_fix(
+    root: Path, slug: str, revision: str, station: str, *, limit: int = AGENT_LOOP_LIMIT,
+) -> Incident | None:
+    """Detect consecutive fixer/revise turns that changed no target files."""
+    logs = _logs(root, slug)
+    ledger_path = logs / "fix-ledger.yaml"
+    if not ledger_path.is_file():
+        return None
+    try:
+        raw = read_yaml(ledger_path)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return None
+    if not isinstance(raw, Mapping):
+        return None
+    entries = raw.get("entries")
+    if not isinstance(entries, list) or not entries:
+        return None
+
+    released_at: datetime | None = None
+    try:
+        journal = _read_journal(logs / "incidents.yaml")
+    except (OSError, ValueError, yaml.YAMLError):
+        journal = {"incidents": []}
+    for row in journal.get("incidents", ()):
+        data = row.get("incident") or {}
+        if (data.get("code") == AGENT_LOOP_CODE
+                and data.get("revision") == revision
+                and data.get("station") == station):
+            for item in row.get("releases") or ():
+                if isinstance(item, Mapping) and item.get("why") in {"ticket_fixed", "doctor_decision"}:
+                    ts = _parse_iso_utc(item.get("at"))
+                    if ts is not None and (released_at is None or ts > released_at):
+                        released_at = ts
+
+    filtered: list[tuple[datetime, dict[str, Any]]] = []
+    for row in entries:
+        if not isinstance(row, Mapping):
+            continue
+        if row.get("revision") != revision or row.get("step") != station:
+            continue
+        ts = _parse_iso_utc(row.get("at"))
+        if ts is None:
+            continue
+        if released_at is not None and ts <= released_at:
+            continue
+        filtered.append((ts, dict(row)))
+
+    if not filtered:
+        return None
+
+    ordered = [row for _, row in sorted(filtered, key=lambda item: item[0], reverse=True)]
+    streak: list[dict[str, Any]] = []
+    identity: tuple[str, str, tuple[str, ...], tuple[str, ...]] | None = None
+    for row in ordered:
+        if row.get("outcome") != "no_change":
+            break
+        signature = (
+            str(row.get("step") or ""),
+            str(row.get("owner_role") or ""),
+            tuple(sorted(str(s) for s in (row.get("scenes") or ()))),
+            tuple(sorted(str(i) for i in (row.get("issues") or ()))),
+        )
+        if identity is not None and signature != identity:
+            break
+        identity = signature
+        streak.append(row)
+
+    if len(streak) < limit or identity is None:
+        return None
+
+    latest = streak[0]
+    latest_reason = str(latest.get("rejection") or "").strip()
+    needs_scope_expansion = any(
+        reports_scope_expansion(str(row.get("rejection") or "")) for row in streak[:limit]
+    )
+    target = (
+        Target(file="storyboard/storyboard.yaml")
+        if station in {"revise_product", "storyboard_design", "revise_production"}
+        else Target()
+    )
+    message = f"Đã {len(streak)} lượt liên tiếp ở {station} ({identity[1]}) không đổi tệp đích"
+    if latest_reason:
+        message += f": {latest_reason}"
+    return Incident(
+        revision=revision,
+        station=station,
+        code=AGENT_LOOP_CODE,
+        target=target,
+        input_hash=canonical_json_hash(["no_change", identity, str(streak[-1].get("at") or "")]),
+        klass="doctor_decision",
+        message=message,
+        evidence=(f"topics/logs/{slug}/fix-ledger.yaml",),
+        details={
+            "loop_kind": "no_change",
+            "owner_role": identity[1],
+            "scenes": list(identity[2]),
+            "issues": list(identity[3]),
+            "streak": len(streak),
+            "needs_scope_expansion": needs_scope_expansion,
+            "agent_reason": latest_reason,
+        },
+    )
+
+
 def repeated_agent_fault(root: Path, slug: str, revision: str, station: str) -> Incident | None:
     """Find the current streak of agent outcomes, independent of the input hash."""
     events = []
@@ -528,7 +652,7 @@ def repeated_agent_fault(root: Path, slug: str, revision: str, station: str) -> 
         identity = signature
         streak.append((at, failure, technical))
     if len(streak) < AGENT_LOOP_LIMIT:
-        return None
+        return repeated_no_change_fix(root, slug, revision, station)
     latest = streak[0][1]
     evidence = {
         item

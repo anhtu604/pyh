@@ -1,0 +1,133 @@
+candidate_index_sha256: "2c237602ef69947541e1a36d1bc3160b74a8f33aec61413c19967c89beaea2ab"
+inspected_images:
+  - reviews/visual/asset-00/round-1/candidate-1.png
+  - reviews/visual/asset-00/round-1/candidate-2.png
+  - reviews/visual/asset-00/round-1/candidate-3.png
+  - reviews/visual/asset-01/round-1/candidate-1.png
+  - reviews/visual/asset-01/round-1/candidate-2.png
+  - reviews/visual/asset-01/round-1/candidate-3.png
+  - reviews/visual/contact-sheet-001.jpg
+  - reviews/visual/contact-sheet-002.jpg
+scenes:
+  - scene: S01
+    decision: reject
+    selected: null
+    mascot_pose: caution
+    reason: "Ba ảnh chỉ có các khối hoặc hộp; không thấy cơm, cá hay bàn ăn để minh họa lời nhắc đặt cơm xuống và dừng ăn."
+    layout_issues: ["Bốn cụm vật rời rạc thay cho một cảnh bàn ăn; contact sheet cho thấy ảnh sai này chiếm phần lớn khung."]
+    style_issues: ["style_palette: có xanh lá sáng và nhiều sắc màu ngoài bảng; ảnh thứ ba có cam.", "style_stroke: nét một số vật bị hở và hình dạng thiếu nhất quán."]
+    new_prompt: &rice "Single coherent eye-level tabletop scene, one plain ceramic bowl visibly filled with white rice beside a small plate with a simple cooked fish and chopsticks resting on the table. No hands in frame. Flat matte 2D vector, off-white background, navy outlines, teal and yellow accents, no gradients, no shadows, blank unbranded objects, no logo, no text. Use an approved non-FLUX vector source."
+  - scene: S02
+    decision: reject
+    selected: null
+    mascot_pose: thinking
+    reason: "Các khối và hộp không cho thấy bữa cơm cá hoặc nắm cơm được nhắc trong câu hỏi."
+    layout_issues: ["Bốn cụm vật rời rạc, không hình thành bối cảnh bữa ăn."]
+    style_issues: ["style_palette: xanh lá sáng và cam ngoài bảng màu."]
+    new_prompt: *rice
+  - scene: S04
+    decision: reject
+    selected: null
+    mascot_pose: point_up
+    reason: "Các hộp và hình chữ nhật không thể hiện bàn ăn mà lời đọc đang hỏi cách xử trí."
+    layout_issues: ["Không thấy bát cơm, cá hay đũa."]
+    style_issues: ["style_palette: có xanh lá sáng và cam ngoài bảng màu."]
+    new_prompt: *rice
+  - scene: S21
+    decision: reject
+    selected: null
+    reason: "Các hình hộp và khối màu không nhận ra cơm cá hay nội dung cần giải thích; không thể dùng làm hình bằng chứng."
+    layout_issues: ["Hình phân thành bốn cụm vật rời rạc; cần storyboard director tách mapping theo lời đọc và dùng thẻ nguồn đã đăng ký khi nói về bằng chứng."]
+    style_issues: ["style_palette: xanh lá sáng và cam ngoài bảng màu."]
+    new_prompt: *rice
+  - scene: S22
+    decision: reject
+    selected: null
+    reason: "Ảnh là các khối hoặc hộp, không thấy bàn cơm cá và không minh họa được ý lời đọc."
+    layout_issues: ["Cần storyboard director kiểm mapping riêng cho nhịp lời này."]
+    style_issues: ["style_palette: xanh lá sáng và cam ngoài bảng màu."]
+    new_prompt: *rice
+  - scene: S26
+    decision: reject
+    selected: null
+    reason: "Các khối, hộp không biểu đạt nội dung nghiên cứu hoặc bữa ăn liên quan tới lời đọc."
+    layout_issues: ["Cần tách mapping và dùng thẻ nguồn đã đăng ký nếu lời nói về bằng chứng."]
+    style_issues: ["style_palette: xanh lá sáng và cam ngoài bảng màu."]
+    new_prompt: *rice
+  - scene: S27
+    decision: reject
+    selected: null
+    reason: "Không thấy cơm cá trong ba ảnh, chỉ có các hình khối và vật giống hộp; không minh họa được giới hạn nghiên cứu trong lời đọc."
+    layout_issues: ["Trả storyboard director chọn thẻ nguồn hoặc hình phù hợp cho ý nghiên cứu."]
+    style_issues: ["style_palette: xanh lá sáng và cam ngoài bảng màu."]
+    new_prompt: *rice
+  - scene: S35
+    decision: reject
+    selected: null
+    reason: "Lời đọc nhắc dừng ăn và đặt đũa xuống; cả ba ảnh không thấy đũa hay bữa ăn, chỉ thấy các khối và hộp."
+    layout_issues: ["Không có vật thể trực tiếp thể hiện hành động dừng ăn."]
+    style_issues: ["style_palette: xanh lá sáng và cam ngoài bảng màu."]
+    new_prompt: *rice
+  - scene: S44
+    decision: reject
+    selected: null
+    reason: "Ba ảnh chỉ cho thấy các khối và hộp, không nhận ra bát cơm cá hoặc hình minh họa phù hợp lời đọc."
+    layout_issues: ["Trả storyboard director xác định hình riêng theo lời đọc thay vì dùng chung ảnh sai chủ đề."]
+    style_issues: ["style_palette: xanh lá sáng và cam ngoài bảng màu."]
+    new_prompt: *rice
+  - scene: S23
+    decision: reject
+    selected: null
+    reason: "Ba ảnh là các hộp hoặc vật giống hộp; không thấy bàn tiếp đón, giấy khám hay ngữ cảnh chăm sóc y tế gắn với lời đọc."
+    layout_issues: ["Bốn hình rời rạc, không tạo thành bàn tiếp đón; cần storyboard director kiểm mapping theo nội dung bằng chứng."]
+    style_issues: ["style_palette: nhiều sắc xanh và vàng ngoài bảng; có mảng tô tạo cảm giác bóng."]
+    new_prompt: &clinic "Single coherent top-down clinic reception desk with one blank intake sheet, a plain pen and simple eyeglasses arranged separately. No hands in frame, no people, no labels or logos. Flat matte 2D vector, solid off-white background, navy outlines, teal and yellow accents, no gradients, no shadows, no text. Use an approved non-FLUX vector source."
+  - scene: S24
+    decision: reject
+    selected: null
+    reason: "Không thấy giấy khám hay quầy tiếp đón; ảnh chỉ có bốn đồ vật giống hộp, không biểu đạt ý lời đọc."
+    layout_issues: ["Cần hình hoặc thẻ nguồn phù hợp từng nhịp, không dùng các hộp trang trí."]
+    style_issues: ["style_palette: nhiều sắc xanh và vàng ngoài bảng; có mảng tô như bóng."]
+    new_prompt: *clinic
+  - scene: S25
+    decision: reject
+    selected: null
+    reason: "Bốn vật giống hộp không phải bàn phòng khám và không diễn giải được nội dung bằng chứng đang được nói."
+    layout_issues: ["Cần storyboard director tách mapping và dùng thẻ nguồn đã đăng ký khi thích hợp."]
+    style_issues: ["style_palette: nhiều sắc xanh và vàng ngoài bảng; có mảng tô như bóng."]
+    new_prompt: *clinic
+  - scene: S28
+    decision: reject
+    selected: null
+    reason: "Lời đọc nói khuyến cáo ESGE về vật sắc trong thực quản; ảnh chỉ có hộp, không thấy thẻ nguồn hay thông tin phù hợp."
+    layout_issues: ["Trả storyboard director dùng thẻ nguồn đã đăng ký, không dùng hình hộp để đại diện khuyến cáo."]
+    style_issues: ["style_palette: nhiều sắc xanh và vàng ngoài bảng; có mảng tô như bóng."]
+    new_prompt: *clinic
+  - scene: S29
+    decision: reject
+    selected: null
+    reason: "Ảnh hộp không diễn tả khuyến cáo hay việc đến cơ sở y tế được nhắc trong lời đọc."
+    layout_issues: ["Cần mapping riêng cho lời về hướng dẫn và đi khám."]
+    style_issues: ["style_palette: nhiều sắc xanh và vàng ngoài bảng; có mảng tô như bóng."]
+    new_prompt: *clinic
+  - scene: S30
+    decision: reject
+    selected: null
+    reason: "Lời đọc giải thích mốc tổ chức điều trị; ảnh chỉ có bốn hộp, không thể hiện thông tin đó."
+    layout_issues: ["Cần thẻ nguồn và bố cục thời gian đúng claim, không dùng hình hộp làm bằng chứng."]
+    style_issues: ["style_palette: nhiều sắc xanh và vàng ngoài bảng; có mảng tô như bóng."]
+    new_prompt: *clinic
+  - scene: S38
+    decision: reject
+    selected: null
+    reason: "Lời đọc nói về hỏi bác sĩ khi đi khám; ba ảnh không có bàn tiếp đón hay bối cảnh khám, chỉ thấy các hộp."
+    layout_issues: ["Bốn vật rời rạc không tạo bối cảnh y tế."]
+    style_issues: ["style_palette: nhiều sắc xanh và vàng ngoài bảng; có mảng tô như bóng."]
+    new_prompt: *clinic
+  - scene: S45
+    decision: reject
+    selected: null
+    reason: "Các vật giống hộp không cho thấy bàn tiếp đón hay hình phù hợp lời đọc."
+    layout_issues: ["Cần storyboard director xác định hình riêng theo lời đọc."]
+    style_issues: ["style_palette: nhiều sắc xanh và vàng ngoài bảng; có mảng tô như bóng."]
+    new_prompt: *clinic

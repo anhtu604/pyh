@@ -48,6 +48,7 @@ from healthvideo.storage.files import (
 )
 from healthvideo.workflows.citations import resolve_citations
 from healthvideo.workflows.incidents import IncidentError
+from healthvideo.workflows.visual_review import manifest_for_storyboard
 
 
 def validate_estimated_layout(
@@ -352,7 +353,11 @@ def _validate(
         strict_line_ids=script.format_profile == "hook_outro_v1",
     )
     validate_asset_manifest(revision, assets)
-    referenced_storyboard_assets(revision, storyboard, assets)
+    referenced_storyboard_assets(
+        revision,
+        storyboard,
+        manifest_for_storyboard(revision, storyboard, assets),
+    )
     style_issues.extend(lint_mascot_usage(storyboard))
     return style_issues
 
