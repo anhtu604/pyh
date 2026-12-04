@@ -727,3 +727,8 @@ phases:
     status: done
     owner: agy
     note: 'df869b1: giữ dấu hình thay thế tới khi art_director quyết, sao lưu PNG theo SHA, từ chối thì dừng không vẽ lại FLUX; lệnh ticket requeue-assets.'
+  - id: FIX.LIVE9
+    title: 'Cửa sổ nháy từ dịch vụ sửa lỗi; HIV và Uống treo chờ sửa kỹ thuật sau cập nhật'
+    status: doing
+    owner: agy
+    note: 'repair_service chạy git không ẩn cửa sổ; HIV S30 mascot_pose bị khoá nên bản sửa bị bỏ; Uống produce báo no_exit với danh sách cảnh cũ sau khi nạp lại hình.'
