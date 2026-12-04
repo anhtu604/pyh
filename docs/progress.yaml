@@ -744,3 +744,9 @@ phases:
     owner: agy
     note: 'Xong 343cade + bbcea13: fixer Neon → OmniRoute Neon → Terra → Sol; coordinator_senior Carbon medium → Terra → Sol; agy hết một nhóm hạn mức chỉ khoá nhóm đó. 3862 test đạt. Dọn worktree lỡ xoá video/node_modules (thiếu zod); đã cài lại offline, đóng phiếu zod của HIV và Uống.'
     updated: '2026-12-04'
+  - id: FIX.ENV1
+    title: 'Đóng phiếu lỗi môi trường (thiếu thư viện, mất node_modules) không cần commit giả'
+    status: doing
+    owner: codex
+    note: 'Thêm ticket close --env: cấp một lượt thử lại sau khi sửa môi trường, không đòi commit mới.'
+    updated: '2026-12-04'
