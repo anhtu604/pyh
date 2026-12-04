@@ -756,3 +756,9 @@ phases:
     owner: agy
     note: 'Chặn trước cổng: action ScaleChain phải khớp cue của module, giới hạn lặp một hình, tỷ lệ StoryShot, khung trắng khi chuyển cảnh; bỏ cue dự phòng theo vòng.'
     updated: '2026-12-04'
+  - id: PROTO3D1
+    title: 'Bản thử 30 giây hoạt hình 3D giải phẫu (Blender + Z-Anatomy) cho PYH-001 S03–S04'
+    status: doing
+    owner: agy
+    note: 'Cơ thể → gan, vỏ thận → glycerol, lactate, axit amin thành đường mới; dựng ở cache/proto-3d, chưa đụng xưởng.'
+    updated: '2026-12-04'
