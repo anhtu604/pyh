@@ -776,9 +776,9 @@ phases:
     updated: '2026-12-04'
   - id: '3D.1'
     title: 'Chuyển bộ công cụ 3D vào src/healthvideo/anatomy3d + danh mục tài sản'
-    status: doing
+    status: done
     owner: codex
-    note: 'codex đang chuyển cache/proto-3d/lib vào src, thêm profiles/anatomy3d.yaml, mục doctor, kiểm dựng lại khớp PROTO3D4.'
+    note: 'Đã vào master: src/healthvideo/anatomy3d, danh mục 35 mô hình, bước cài, doctor; dựng lại khớp PROTO3D4 ≤1 LSB.'
     updated: '2026-12-04'
   - id: '3D.3'
     title: 'Cảnh Anatomy3DScene trong Remotion'
