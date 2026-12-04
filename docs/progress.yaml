@@ -782,9 +782,9 @@ phases:
     updated: '2026-12-04'
   - id: '3D.3'
     title: 'Cảnh Anatomy3DScene trong Remotion'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đã gộp vào master; Vitest đạt. agy đang sửa vòng 1: lỗi tsc ở test và thiếu phụ đề ở clip 9:16.'
+    note: 'Đã vào master: cảnh 3D phát clip, thanh zoom, tối đa 2 nhãn, phụ đề chỉ ở 9:16; tsc sạch, Vitest 558 đạt.'
     updated: '2026-12-04'
   - id: '3D.2'
     title: 'Schema anatomy_3d, kiểm trước cổng và bước dựng 3D có cache trong produce'
