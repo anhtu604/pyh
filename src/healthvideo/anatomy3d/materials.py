@@ -921,6 +921,136 @@ def build_standard_palette() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]
     return materials, sockets
 
 
+def make_kidney_papilla_mat(name: str = "MAT-kidney_papilla") -> tuple[Any, dict[str, Any]]:
+    """Create the solid opaque Netter renal papilla material."""
+    return make_netter_organ_mat(
+        name,
+        base_rgb=(0.66, 0.36, 0.28),
+        wash_rgb=(0.50, 0.24, 0.19),
+        roughness=0.50,
+        noise_macro=40.0,
+        noise_micro=110.0,
+        bump_strength=0.05,
+        ao_dist=0.012,
+        ao_fac=0.28,
+        edge_darken=0.80,
+        sss=0.03,
+        coat=0.08,
+        alpha=1.0,
+        render_method="DITHERED",
+        backface_culling=False,
+        transparency_overlap=True,
+    )
+
+
+def make_kidney_cutaway_materials(
+    hilum_center: tuple[float, float, float],
+    side: str,
+) -> dict[str, Any]:
+    """Build all Netter materials and control sockets needed by `build_hubmap_kidney_cutaway`."""
+    cortex_spec = ORGAN_COLOR_SPECS["kidney_cortex"]
+    suffix = side.upper()
+    mat_outer, s_outer = get_material(
+        "kidney_outer",
+        f"MAT-kidney_outer_{suffix}",
+        alpha=1.0,
+        render_method="DITHERED",
+        backface_culling=False,
+        transparency_overlap=True,
+    )
+    mat_cap, s_cap = get_material(
+        "kidney_outer",
+        f"MAT-kidney_cap_{suffix}",
+        alpha=0.98,
+        render_method="BLENDED",
+        backface_culling=False,
+        transparency_overlap=True,
+    )
+    mat_cortex, s_cortex = get_material(
+        "kidney_cortex",
+        f"MAT-kidney_cortex_{suffix}",
+        alpha=1.0,
+        render_method="DITHERED",
+        backface_culling=False,
+        transparency_overlap=True,
+    )
+    mat_column, s_column = get_material(
+        "kidney_cortex",
+        f"MAT-kidney_column_{suffix}",
+        base_rgb=cortex_spec["base_linear"],
+        wash_rgb=cortex_spec["wash_linear"],
+        alpha=1.0,
+        render_method="DITHERED",
+        backface_culling=False,
+        transparency_overlap=True,
+    )
+    mat_pyramid, s_pyramid = get_material(
+        "kidney_medulla_pyramid",
+        f"MAT-kidney_pyramid_{suffix}",
+        hilum_center=hilum_center,
+        striation_freq=48.0,
+        alpha=1.0,
+        render_method="DITHERED",
+    )
+    mat_papilla, s_papilla = make_kidney_papilla_mat(f"MAT-kidney_papilla_{suffix}")
+    mat_hilum, s_hilum = get_material(
+        "fat",
+        f"MAT-kidney_hilum_fat_{suffix}",
+        alpha=1.0,
+        render_method="DITHERED",
+        backface_culling=False,
+        transparency_overlap=True,
+    )
+    mat_rp, s_rp = get_material(
+        "renal_pelvis",
+        f"MAT-renal_pelvis_{suffix}",
+        alpha=1.0,
+        render_method="DITHERED",
+        backface_culling=False,
+        transparency_overlap=True,
+    )
+    return {
+        "outer": mat_outer,
+        "cap": mat_cap,
+        "cortex": mat_cortex,
+        "column": mat_column,
+        "pyramid": mat_pyramid,
+        "papilla": mat_papilla,
+        "hilum": mat_hilum,
+        "renal_pelvis": mat_rp,
+        "sockets": {
+            "outer": s_outer,
+            "cap": s_cap,
+            "cortex": s_cortex,
+            "column": s_column,
+            "pyramid": s_pyramid,
+            "papilla": s_papilla,
+            "hilum": s_hilum,
+            "renal_pelvis": s_rp,
+        },
+    }
+
+
+def make_muscle_cut_face_mat(name: str = "MAT-muscle_cut_face") -> tuple[Any, dict[str, Any]]:
+    """Create the solid opaque Netter skeletal muscle cutaway cross-section material."""
+    return make_netter_organ_mat(
+        name,
+        base_rgb=(0.30, 0.055, 0.048),
+        wash_rgb=(0.18, 0.028, 0.025),
+        roughness=0.58,
+        noise_macro=45.0,
+        noise_micro=140.0,
+        bump_strength=0.10,
+        ao_dist=0.015,
+        ao_fac=0.38,
+        edge_darken=0.78,
+        sss=0.03,
+        coat=0.05,
+        alpha=1.0,
+        render_method="DITHERED",
+    )
+
+
 __all__ = [
     "ORGAN_COLOR_SPECS",
     "PARTICLE_COLOR_SPECS",
@@ -930,7 +1060,10 @@ __all__ = [
     "get_material",
     "make_diaphragm_mat",
     "make_fresnel_vessel_mat",
+    "make_kidney_cutaway_materials",
+    "make_kidney_papilla_mat",
     "make_kidney_pyramid_mat",
+    "make_muscle_cut_face_mat",
     "make_netter_organ_mat",
     "make_particle_mat",
     "make_skeletal_muscle_mat",

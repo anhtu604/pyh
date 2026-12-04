@@ -3,14 +3,11 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import bmesh
 import bpy
-import numpy as np
 from mathutils import Vector
 
 from .. import (
@@ -23,10 +20,18 @@ from .. import (
     keyframe_socket,
 )
 from ..assets import (
+    REGIONS_EXCLUDE_PAT,
+    RIBS_PAT,
+    SPINE_PAT,
+    ZANAT_CARDIO_KEEP,
+    ZANAT_VISCERAL_KEEP,
     AssetRegistry,
     RegistrationTransform,
     fuse_segmented_organ_shell,
+    load_bp3d_group_elements,
+    mesh_centroid,
     recenter_object_origin,
+    world_bbox,
 )
 from ..camera import (
     CameraSegment,
@@ -38,15 +43,16 @@ from ..camera import (
     setup_netter_world,
 )
 from ..catalog import AssetCatalog, load_catalog
-from ..cutaway import planar_cutaway_multipart
+from ..cutaway import build_hubmap_kidney_cutaway
 from ..histology import build_hepatic_lobule_interior
 from ..materials import (
     ORGAN_COLOR_SPECS,
     build_floor_shadow,
     get_material,
-    make_netter_organ_mat,
+    make_kidney_papilla_mat,
 )
 from ..particles import (
+    build_bvh_summary,
     build_curve_from_points,
     create_particle_stream,
     extract_segment_centerline,
@@ -66,254 +72,8 @@ TAA_SAMPLES = 32
 
 
 # ---------------------------------------------------------------------------
-# Z-Anatomy selective filter rules (only non-BP3D/non-HuBMAP structures)
-# ---------------------------------------------------------------------------
-ZANAT_VISCERAL_KEEP = {
-    "Renal pelvis.l",
-    "Renal pelvis.r",
-    "Ureter.l",
-    "Ureter.r",
-}
-
-ZANAT_CARDIO_KEEP = {
-    # Pre-portal visceral tributaries feeding BP3D portal vein trunk
-    "Superior mesenteric vein",
-    "Inferior mesenteric vein",
-    "Splenic vein",
-    # Heart + thoracic/systemic distribution vessels
-    "Superior vena cava",
-    "Right atrium",
-    "Right ventricle",
-    "Left atrium",
-    "Left ventricle",
-    "Thoracic aorta",
-    "Aortic arch",
-    "Ascending aorta",
-    "Common iliac artery.l",
-    "Common iliac artery.r",
-    "Common iliac vein.l",
-    "Common iliac vein.r",
-    "External iliac artery.l",
-    "External iliac artery.r",
-    "External iliac vein.l",
-    "External iliac vein.r",
-    "Femoral artery.l",
-    "Femoral artery.r",
-    "Femoral vein.l",
-    "Femoral vein.r",
-    "Left common carotid artery",
-    "Right common carotid artery",
-    "Left subclavian artery",
-    "Right subclavian artery",
-    "Brachiocephalic trunk",
-    "Internal jugular vein.l",
-    "Internal jugular vein.r",
-    "Left subclavian vein",
-    "Right subclavian vein",
-}
-
-RIBS_PAT = re.compile(
-    r"^((Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth) rib\.[lr]|"
-    r"Costal cartilage of (fifth|sixth|seventh|eighth|ninth|tenth) rib\.[lr])$"
-)
-SPINE_PAT = re.compile(
-    r"^(Vertebra (T([89]|1[0-2])|L[1-5])|Body of sternum|Manubrium of sternum|Sacrum)$"
-)
-REGIONS_EXCLUDE_PAT = re.compile(r"(\.(j|i)$|^Cross Section|^Hairs|^Eyebrow|^Eyelash)", re.IGNORECASE)
-
-
-# ---------------------------------------------------------------------------
-# Helper: Load registered BodyParts3D group from registration.json via AssetRegistry
-# ---------------------------------------------------------------------------
-def load_bp3d_group_elements(
-    registry: AssetRegistry,
-    catalog: AssetCatalog,
-    group_name: str,
-    target_col: bpy.types.Collection,
-) -> dict[str, bpy.types.Object]:
-    """Import every verified OBJ element of a BodyParts3D group, returning {element_id: obj}."""
-    asset = catalog.require(group_name)
-    transform = RegistrationTransform(matrix_4x4=asset.registration)
-    entries = asset.elements
-    objs_by_eid: dict[str, bpy.types.Object] = {}
-    for entry in entries:
-        eid = Path(entry.file).stem
-        loaded = registry.load_bodyparts3d(
-            eid,
-            target_col=target_col,
-            name=f"BP3D_{group_name}_{eid}",
-            include_descendants=False,
-            join=False,
-            transform=transform,
-        )
-        if not loaded:
-            raise RuntimeError(f"Failed to load BP3D element {eid} for group {group_name}")
-        obj = loaded[0] if len(loaded) == 1 else join_objects(loaded, f"BP3D_{group_name}_{eid}", target_col)
-        obj.name = f"BP3D_{group_name}_{eid}"
-        obj["bp3d_group"] = group_name
-        obj["element_id"] = eid
-        obj["fma_id"] = entry.id
-        objs_by_eid[eid] = obj
-    enforce_fps(fps=registry.fps)
-    return objs_by_eid
-
-
-def mesh_centroid(obj: bpy.types.Object) -> Vector:
-    verts = obj.data.vertices
-    if not verts:
-        return Vector((0.0, 0.0, 0.0))
-    acc = Vector((0.0, 0.0, 0.0))
-    for v in verts:
-        acc += obj.matrix_world @ v.co
-    return acc / len(verts)
-
-
-# ---------------------------------------------------------------------------
-# HuBMAP Kidney anatomical coronal cutaway (PCA-fitted plane through pyramids)
-# ---------------------------------------------------------------------------
-def fit_coronal_plane_to_pyramids(
-    pyramids: list[bpy.types.Object],
-    fallback_center: Vector,
-) -> tuple[Vector, Vector]:
-    """Fit a coronal plane passing through all renal pyramid centers (normal facing anterior -Y)."""
-    if len(pyramids) < 3:
-        return fallback_center, Vector((0.0, -1.0, 0.0))
-    pts = np.array([[c.x, c.y, c.z] for c in (mesh_centroid(p) for p in pyramids)], dtype=np.float64)
-    mean_pt = pts.mean(axis=0)
-    centered = pts - mean_pt
-    _, _, vh = np.linalg.svd(centered, full_matrices=False)
-    normal = vh[-1]  # smallest variance axis = plane normal
-    # Ensure normal faces anterior (-Y)
-    if normal[1] > 0.0:
-        normal = -normal
-    # Keep cutaway predominantly frontal so camera at -Y looks directly into the cut face
-    # Blend slightly with pure anterior (0, -1, 0) if PCA tilts too steeply
-    blended = 0.72 * normal + 0.28 * np.array([0.0, -1.0, 0.0])
-    blended /= np.linalg.norm(blended)
-    # Place plane right through the anatomical mid-plane of the pyramids so all 9 L / 10 R pyramids are exposed
-    plane_co = Vector(mean_pt.tolist()) - Vector(blended.tolist()) * 0.0010
-    return plane_co, Vector(blended.tolist())
-
-
-def build_hubmap_kidney_cutaway(
-    buckets: dict[str, list[bpy.types.Object]],
-    pelvis_obj: bpy.types.Object,
-    side: str,
-    col_cut: bpy.types.Collection,
-    mat_outer: bpy.types.Material,
-    mat_cap: bpy.types.Material,
-    mat_cortex: bpy.types.Material,
-    mat_column: bpy.types.Material,
-    mat_pyramid: bpy.types.Material,
-    mat_papilla: bpy.types.Material,
-    mat_hilum: bpy.types.Material,
-) -> tuple[list[bpy.types.Object], list[bpy.types.Object], Vector]:
-    """Apply clean anatomical coronal cutaway to a multi-part HuBMAP HRA v1.3 kidney.
-
-    - Enclosing shells (`capsule`, `outer_cortex`, `renal_column`) + `hilum` + `renal_pyramid`
-      are bisected along the kidney's true anatomical mid-coronal plane via `cutaway.py`
-      with deterministic layer depth bias (zero z-fighting, zero stair-step artifacts).
-    - `renal_papilla` meshes are kept intact at pyramid apices pointing into the renal pelvis.
-    - Removable anterior caps fade away on cue F280..F300 to reveal the internal anatomy.
-    """
-    pyramids = buckets.get("renal_pyramid", [])
-    papillae = buckets.get("renal_papilla", [])
-    capsules = buckets.get("capsule", [])
-    cap_center = mesh_centroid(capsules[0]) if capsules else Vector((0.06 if side == "L" else -0.06, 0.015, 1.10))
-
-    plane_co, plane_no = fit_coronal_plane_to_pyramids(pyramids, cap_center)
-
-    # Clone an intact outer capsule shell BEFORE bisecting so F001..F299 shows a 100% sealed intact kidney
-    # that smoothly fades out F280..F300 to reveal the coronal cutaway!
-    keep_caps: list[bpy.types.Object] = []
-    if capsules:
-        src_cap = capsules[0]
-        bm_ic = bmesh.new()
-        bm_ic.from_mesh(src_cap.data)
-        bm_ic.transform(src_cap.matrix_world)
-        for v in bm_ic.verts:
-            v.co = cap_center + (v.co - cap_center) * 1.012
-        bm_ic.normal_update()
-        me_ic = bpy.data.meshes.new(f"GEO-hubmap_intact_cap_{side}")
-        bm_ic.to_mesh(me_ic)
-        bm_ic.free()
-        obj_ic = bpy.data.objects.new(f"GEO-hubmap_intact_cap_{side}", me_ic)
-        col_cut.objects.link(obj_ic)
-        apply_smooth_shading(obj_ic)
-        obj_ic.data.materials.append(mat_cap)
-        keep_caps.append(obj_ic)
-
-    # Ensure every HuBMAP renal pyramid intersects the coronal cut plane cleanly so solid cortex never hides it
-    for pyr in pyramids:
-        ds = [((pyr.matrix_world @ v.co) - plane_co).dot(plane_no) for v in pyr.data.vertices]
-        if ds and max(ds) < 0.0032:
-            cd = (mesh_centroid(pyr) - plane_co).dot(plane_no)
-            delta = min(0.0032 - max(ds), -cd) if cd < 0.0 else (0.0032 - max(ds))
-            shift = plane_no * delta
-            for v in pyr.data.vertices:
-                v.co += shift
-            pyr.data.update()
-
-    # Cut capsule, outer_cortex, renal_column, hilum, and pyramids with layer priority bias
-    parts_to_cut: list[bpy.types.Object] = []
-    for bname in ("capsule", "outer_cortex", "cortex", "renal_column", "hilum", "renal_pyramid"):
-        parts_to_cut.extend(buckets.get(bname, []))
-
-    material_map = {
-        "capsule": (mat_outer, mat_outer),
-        "outer_cortex": (mat_outer, mat_cortex),
-        "cortex": (mat_cortex, mat_cortex),
-        "renal_column": (mat_column, mat_column),
-        "hilum": (mat_hilum, mat_hilum),
-        "renal_pyramid": (mat_pyramid, mat_pyramid),
-    }
-
-    res = planar_cutaway_multipart(
-        parts=parts_to_cut,
-        plane_co=plane_co,
-        plane_no=plane_no,
-        col=col_cut,
-        material_map=material_map,
-        cap_mat=mat_cap,
-        keep_caps=False,
-        z_bias_step=0.00038,
-        remove_sources=True,
-    )
-
-    # Keep renal papillae intact (nudge slightly forward along plane_no so they sit cleanly at pyramid apices)
-    body_objs = list(res.body_objs)
-    for pap in papillae:
-        pap.data.materials.clear()
-        pap.data.materials.append(mat_papilla)
-        for v in pap.data.vertices:
-            v.co += plane_no * 0.0018
-        pap.data.update()
-        body_objs.append(pap)
-
-    # Nudge Z-Anatomy renal pelvis slightly anterior so ivory calyces frame the papillae cleanly
-    pelvis_obj.location.y -= 0.0018
-
-    # Compute a clean outer-cortex anchor point on the lateral convex border at the coronal plane
-    sx = 1.0 if side == "L" else -1.0
-    ctx_pt = Vector((cap_center.x + sx * 0.025, plane_co.y - 0.002, cap_center.z + 0.015))
-    return body_objs, keep_caps, ctx_pt
-
-
-# ---------------------------------------------------------------------------
 # Main Stage P4 (v4) scene build
 # ---------------------------------------------------------------------------
-def _world_bbox(objs: list[bpy.types.Object]) -> tuple[Vector, Vector]:
-    xs, ys, zs = [], [], []
-    for o in objs:
-        mw = o.matrix_world
-        for v in o.data.vertices:
-            w = mw @ v.co
-            xs.append(w.x)
-            ys.append(w.y)
-            zs.append(w.z)
-    return Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
-
-
 def build(
     request: RenderInput,
     work_dir: Path,
@@ -415,7 +175,7 @@ def _build_scene(
 
     # 2. BodyParts3D 4.0 real visceral & vascular meshes (exact registration.json transform)
     bp_liver_parts = load_bp3d_group_elements(registry, catalog, "liver", col_organs)
-    liver_bmin_raw, liver_bmax_raw = _world_bbox(list(bp_liver_parts.values()))
+    liver_bmin_raw, liver_bmax_raw = world_bbox(list(bp_liver_parts.values()))
     bp_liver = fuse_segmented_organ_shell(
         list(bp_liver_parts.values()),
         "GEO-bp3d_liver",
@@ -429,7 +189,7 @@ def _build_scene(
         merge_dist=0.0008,
         remove_sources=True,
     )
-    liver_bmin_fused, liver_bmax_fused = _world_bbox([bp_liver])
+    liver_bmin_fused, liver_bmax_fused = world_bbox([bp_liver])
     bbox_delta_mm = max(
         abs(liver_bmin_fused[i] - liver_bmin_raw[i]) * 1000.0 for i in range(3)
     )
@@ -519,24 +279,7 @@ def _build_scene(
         backface_culling=False,
         transparency_overlap=True,
     )
-    mat_k_papilla, s_k_papilla = make_netter_organ_mat(
-        "MAT-kidney_papilla",
-        base_rgb=(0.66, 0.36, 0.28),
-        wash_rgb=(0.50, 0.24, 0.19),
-        roughness=0.50,
-        noise_macro=40.0,
-        noise_micro=110.0,
-        bump_strength=0.05,
-        ao_dist=0.012,
-        ao_fac=0.28,
-        edge_darken=0.80,
-        sss=0.03,
-        coat=0.08,
-        alpha=1.0,
-        render_method="DITHERED",
-        backface_culling=False,
-        transparency_overlap=True,
-    )
+    mat_k_papilla, s_k_papilla = make_kidney_papilla_mat("MAT-kidney_papilla")
     mat_k_hilum, s_k_hilum = get_material(
         "fat", "MAT-kidney_hilum_fat", alpha=1.0, render_method="DITHERED", backface_culling=False, transparency_overlap=True
     )
@@ -752,9 +495,6 @@ def _build_scene(
 
     curves: dict[str, bpy.types.Object] = {}
     bvh_reports: list[dict[str, Any]] = []
-    total_pts = 0
-    total_outside = 0
-    total_clamped = 0
 
     for cname, cpts in curve_specs:
         rep = validate_and_clamp_lumen(
@@ -770,23 +510,14 @@ def _build_scene(
         clamped_pts = rep["points"]
         curves[cname] = build_curve_from_points(cname, clamped_pts, col_particles)
         bvh_reports.append({k: v for k, v in rep.items() if k != "points"})
-        total_pts += rep["total_points"]
-        total_outside += rep["outside_count"]
-        total_clamped += rep["clamped_count"]
 
-    bvh_summary = {
-        "total_curves": len(bvh_reports),
-        "total_points": total_pts,
-        "total_inside": total_pts - total_outside,
-        "total_outside": total_outside,
-        "total_clamped": total_clamped,
-        "all_zero_outside": total_outside == 0,
-        "curves": bvh_reports,
-    }
+    bvh_summary = build_bvh_summary(bvh_reports)
     bvh_report = out_dir / "bvh_lumen_report.json"
     bvh_report.write_text(json.dumps(bvh_summary, indent=2), encoding="utf-8")
-    if total_outside > 0:
-        raise RuntimeError(f"BVHTree lumen check failed: {total_outside} out-of-lumen points! See {bvh_report}")
+    if not bvh_summary["all_zero_outside"]:
+        raise RuntimeError(
+            f"BVHTree lumen check failed: {bvh_summary['total_outside']} out-of-lumen points! See {bvh_report}"
+        )
 
     # Recenter object origins of BLENDED translucent objects for cleaner EEVEE depth sorting
     for o in [bp_liver_translucent, bp_gb, bp_diaphragm] + k_caps_l + k_caps_r + all_vessels:

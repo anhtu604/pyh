@@ -37,6 +37,32 @@ _SOURCE_CREDITS = {
     "hubmap": ("HuBMAP HRA", "CC BY 4.0"),
 }
 
+KNOWN_HISTOLOGY: frozenset[str] = frozenset({"hepatic_lobule", "muscle_fascicle"})
+KNOWN_SUB_ANCHORS: frozenset[str] = frozenset(
+    {
+        "kidney_cortex_l",
+        "kidney_cortex_r",
+        "kidney_pyramid_l",
+        "kidney_pyramid_r",
+        "kidney_pelvis_l",
+        "kidney_pelvis_r",
+        "micro_hepatocyte",
+        "micro_sinusoid",
+        "micro_central_vein",
+        "micro_substrate",
+        "muscle_cut",
+        "protein_zone",
+        "amino_stream",
+        "biceps_r",
+        "biceps_l",
+        "calf_l",
+        "calf_r",
+    }
+)
+KNOWN_PARTICLES: frozenset[str] = frozenset(
+    {"glucose_new", "glycerol", "lactate", "amino_acid", "protein_chain"}
+)
+
 
 class AssetElement(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -79,6 +105,24 @@ class AssetCatalog(BaseModel):
             return self.assets[key]
         except KeyError:
             raise ValueError(f"Unknown anatomy3d asset key: {key!r}") from None
+
+    def is_valid_anchor(self, key: str) -> bool:
+        return key in self.assets or key in KNOWN_SUB_ANCHORS
+
+    def require_anchor(self, key: str) -> str:
+        if not self.is_valid_anchor(key):
+            raise ValueError(f"Unknown anatomy3d anchor key: {key!r}")
+        return key
+
+    def require_histology(self, key: str) -> str:
+        if key not in KNOWN_HISTOLOGY:
+            raise ValueError(f"Unknown anatomy3d histology key: {key!r}")
+        return key
+
+    def require_particle(self, key: str) -> str:
+        if key not in KNOWN_PARTICLES:
+            raise ValueError(f"Unknown anatomy3d particle key: {key!r}")
+        return key
 
     def credit_line(self, used_keys: Iterable[str]) -> str:
         return source_credit_line(self.require(key).source for key in used_keys)

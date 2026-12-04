@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import set_action_interpolation, set_linear_keyframes
+from . import get_fcurves_compat, set_action_interpolation, set_linear_keyframes
 
 
 @dataclass(frozen=True)
@@ -166,8 +167,9 @@ def setup_log_zoom_camera(
     clip_start: float = 0.005,
     clip_end: float = 50.0,
     name: str = "CAM-main",
+    pitch_keyframes: Sequence[tuple[int, float]] | None = None,
 ) -> Any:
-    """Create a strictly frontal (zero-rotation) camera animated with continuous log-zoom segments."""
+    """Create a frontal camera animated with continuous log-zoom segments and optional pitch keyframes."""
     import bpy
     from mathutils import Vector
 
@@ -190,6 +192,20 @@ def setup_log_zoom_camera(
         cam.keyframe_insert("location", frame=fr)
 
     set_linear_keyframes(cam)
+
+    if pitch_keyframes is not None:
+        for frame, pitch_rad in pitch_keyframes:
+            cam.rotation_euler = (math.pi / 2.0 + float(pitch_rad), 0.0, 0.0)
+            cam.keyframe_insert("rotation_euler", frame=int(frame))
+        ad = getattr(cam, "animation_data", None)
+        if ad and ad.action:
+            for fc in get_fcurves_compat(ad.action):
+                if fc.data_path == "rotation_euler":
+                    for kp in fc.keyframe_points:
+                        kp.interpolation = "BEZIER"
+                        kp.handle_left_type = "AUTO_CLAMPED"
+                        kp.handle_right_type = "AUTO_CLAMPED"
+
     return cam
 
 
@@ -273,12 +289,111 @@ def export_projected_anchors(
     return payload
 
 
+def frame_bbox_camera_pos(
+    bmin: Sequence[float] | Any,
+    bmax: Sequence[float] | Any,
+    *,
+    lens: float = 45.0,
+    sensor_width: float = 36.0,
+    aspect: float = 16.0 / 9.0,
+    fill: float = 0.62,
+    min_dist: float = 0.14,
+) -> tuple[float, float, float]:
+    """Compute a strictly frontal camera position `(cx, min_y - dist, cz)` framing a world bbox."""
+    cx = 0.5 * (float(bmin[0]) + float(bmax[0]))
+    cz = 0.5 * (float(bmin[2]) + float(bmax[2]))
+    span_x = max(1e-4, float(bmax[0]) - float(bmin[0]))
+    span_z = max(1e-4, float(bmax[2]) - float(bmin[2]))
+
+    tan_hx = (sensor_width * 0.5) / max(1e-3, lens)
+    tan_hz = ((sensor_width / max(1e-3, aspect)) * 0.5) / max(1e-3, lens)
+    safe_fill = max(0.05, min(0.98, fill))
+
+    dist_x = (span_x * 0.5) / (safe_fill * tan_hx)
+    dist_z = (span_z * 0.5) / (safe_fill * tan_hz)
+    dist = max(min_dist, dist_x, dist_z)
+    return (cx, float(bmin[1]) - dist, cz)
+
+
+def _unpack_tier_target(
+    entry: Any,
+    default_y_pivot: float,
+) -> tuple[tuple[float, float, float], float, bool]:
+    if (
+        isinstance(entry, (tuple, list))
+        and entry
+        and (isinstance(entry[0], (tuple, list)) or hasattr(entry[0], "x"))
+    ):
+        raw_pos = entry[0]
+        pos = (float(raw_pos[0]), float(raw_pos[1]), float(raw_pos[2]))
+        y_piv = float(entry[1]) if len(entry) >= 2 else default_y_pivot
+        use_log = bool(entry[2]) if len(entry) >= 3 else True
+        return pos, y_piv, use_log
+    pos = (float(entry[0]), float(entry[1]), float(entry[2]))
+    return pos, default_y_pivot, True
+
+
+def build_beat_camera_segments(
+    beats: Sequence[Any],
+    tier_positions: Mapping[str, Any],
+    total_frames: int,
+    *,
+    default_y_pivot: float = 0.0,
+) -> list[CameraSegment]:
+    """Convert beat specs and per-tier camera targets into continuous zero-rotation CameraSegments."""
+    if not beats:
+        raise ValueError("beats must be non-empty")
+
+    segments: list[CameraSegment] = []
+    for i in range(len(beats) - 1):
+        b0, b1 = beats[i], beats[i + 1]
+        pos0, piv0, log0 = _unpack_tier_target(tier_positions[b0.tier], default_y_pivot)
+        pos1, piv1, log1 = _unpack_tier_target(tier_positions[b1.tier], default_y_pivot)
+        f0, f1 = int(b0.frame), int(b1.frame)
+        span = f1 - f0
+        if pos0 == pos1 or span <= 1:
+            segments.append(CameraSegment(f0, f1, pos0, pos1, piv1, False))
+        elif span >= 12:
+            hold_end = f0 + int(span * 0.35)
+            segments.append(CameraSegment(f0, hold_end, pos0, pos0, piv0, False))
+            segments.append(CameraSegment(hold_end, f1, pos0, pos1, piv1, log0 or log1))
+        else:
+            segments.append(CameraSegment(f0, f1, pos0, pos1, piv1, log0 or log1))
+
+    b_last = beats[-1]
+    pos_last, piv_last, _ = _unpack_tier_target(tier_positions[b_last.tier], default_y_pivot)
+    f_last = int(b_last.frame)
+    end_frame = max(f_last, int(total_frames))
+    segments.append(CameraSegment(f_last, end_frame, pos_last, pos_last, piv_last, False))
+    return segments
+
+
+def resolve_scene_anchors(
+    anchor_keys: Sequence[str],
+    *,
+    world_map: Mapping[str, Any],
+    local_anchor_groups: Sequence[tuple[Any, Mapping[str, Any]]] | None = None,
+) -> tuple[dict[str, Any], list[tuple[Any, dict[str, Any]]]]:
+    """Filter world and local anchor maps to only the requested `anchor_keys`."""
+    wanted = set(anchor_keys)
+    filtered_world = {k: v for k, v in world_map.items() if k in wanted}
+    filtered_local: list[tuple[Any, dict[str, Any]]] = []
+    for parent_obj, lmap in local_anchor_groups or ():
+        sub = {k: v for k, v in lmap.items() if k in wanted}
+        if sub:
+            filtered_local.append((parent_obj, sub))
+    return filtered_world, filtered_local
+
+
 __all__ = [
     "CameraSegment",
     "aim_at",
+    "build_beat_camera_segments",
     "configure_camera_dof",
     "evaluate_camera_position",
     "export_projected_anchors",
+    "frame_bbox_camera_pos",
+    "resolve_scene_anchors",
     "setup_log_zoom_camera",
     "setup_netter_lighting",
     "setup_netter_world",

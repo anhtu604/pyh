@@ -8,10 +8,12 @@ Designed to cleanly slice:
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from . import apply_smooth_shading
+from .assets import mesh_centroid
 
 # Layer bias order (higher = nudged slightly more forward toward the camera along plane_no
 # so nested HuBMAP kidney structures never z-fight on the coronal cut plane).
@@ -250,10 +252,174 @@ def planar_cutaway_multipart(
     return out
 
 
+def fit_coronal_plane_to_pyramids(
+    pyramids: Sequence[Any],
+    fallback_center: Any,
+) -> tuple[Any, Any]:
+    """Fit a coronal plane passing through all renal pyramid centers (normal facing anterior -Y)."""
+    import numpy as np
+    from mathutils import Vector
+
+    if len(pyramids) < 3:
+        fb = fallback_center if isinstance(fallback_center, Vector) else Vector(fallback_center)
+        return fb, Vector((0.0, -1.0, 0.0))
+    pts = np.array([[c.x, c.y, c.z] for c in (mesh_centroid(p) for p in pyramids)], dtype=np.float64)
+    mean_pt = pts.mean(axis=0)
+    centered = pts - mean_pt
+    _, _, vh = np.linalg.svd(centered, full_matrices=False)
+    normal = vh[-1]
+    if normal[1] > 0.0:
+        normal = -normal
+    blended = 0.72 * normal + 0.28 * np.array([0.0, -1.0, 0.0])
+    blended /= np.linalg.norm(blended)
+    plane_co = Vector(mean_pt.tolist()) - Vector(blended.tolist()) * 0.0010
+    return plane_co, Vector(blended.tolist())
+
+
+def build_hubmap_kidney_cutaway(
+    buckets: dict[str, list[Any]],
+    pelvis_obj: Any | None,
+    side: str,
+    col_cut: Any,
+    mat_outer: Any,
+    mat_cap: Any,
+    mat_cortex: Any,
+    mat_column: Any,
+    mat_pyramid: Any,
+    mat_papilla: Any,
+    mat_hilum: Any,
+) -> tuple[list[Any], list[Any], Any]:
+    """Apply clean anatomical coronal cutaway to a multi-part HuBMAP HRA v1.3 kidney."""
+    import bmesh
+    import bpy
+    from mathutils import Vector
+
+    pyramids = buckets.get("renal_pyramid", [])
+    papillae = buckets.get("renal_papilla", [])
+    capsules = buckets.get("capsule", [])
+    cap_center = (
+        mesh_centroid(capsules[0])
+        if capsules
+        else Vector((0.06 if side == "L" else -0.06, 0.015, 1.10))
+    )
+
+    plane_co, plane_no = fit_coronal_plane_to_pyramids(pyramids, cap_center)
+
+    keep_caps: list[Any] = []
+    if capsules:
+        src_cap = capsules[0]
+        bm_ic = bmesh.new()
+        bm_ic.from_mesh(src_cap.data)
+        bm_ic.transform(src_cap.matrix_world)
+        for v in bm_ic.verts:
+            v.co = cap_center + (v.co - cap_center) * 1.012
+        bm_ic.normal_update()
+        me_ic = bpy.data.meshes.new(f"GEO-hubmap_intact_cap_{side}")
+        bm_ic.to_mesh(me_ic)
+        bm_ic.free()
+        obj_ic = bpy.data.objects.new(f"GEO-hubmap_intact_cap_{side}", me_ic)
+        col_cut.objects.link(obj_ic)
+        apply_smooth_shading(obj_ic)
+        obj_ic.data.materials.append(mat_cap)
+        keep_caps.append(obj_ic)
+
+    for pyr in pyramids:
+        ds = [((pyr.matrix_world @ v.co) - plane_co).dot(plane_no) for v in pyr.data.vertices]
+        if ds and max(ds) < 0.0032:
+            cd = (mesh_centroid(pyr) - plane_co).dot(plane_no)
+            delta = min(0.0032 - max(ds), -cd) if cd < 0.0 else (0.0032 - max(ds))
+            shift = plane_no * delta
+            for v in pyr.data.vertices:
+                v.co += shift
+            pyr.data.update()
+
+    parts_to_cut: list[Any] = []
+    for bname in ("capsule", "outer_cortex", "cortex", "renal_column", "hilum", "renal_pyramid"):
+        parts_to_cut.extend(buckets.get(bname, []))
+
+    material_map = {
+        "capsule": (mat_outer, mat_outer),
+        "outer_cortex": (mat_outer, mat_cortex),
+        "cortex": (mat_cortex, mat_cortex),
+        "renal_column": (mat_column, mat_column),
+        "hilum": (mat_hilum, mat_hilum),
+        "renal_pyramid": (mat_pyramid, mat_pyramid),
+    }
+
+    res = planar_cutaway_multipart(
+        parts=parts_to_cut,
+        plane_co=plane_co,
+        plane_no=plane_no,
+        col=col_cut,
+        material_map=material_map,
+        cap_mat=mat_cap,
+        keep_caps=False,
+        z_bias_step=0.00038,
+        remove_sources=True,
+    )
+
+    body_objs = list(res.body_objs)
+    for pap in papillae:
+        pap.data.materials.clear()
+        pap.data.materials.append(mat_papilla)
+        for v in pap.data.vertices:
+            v.co += plane_no * 0.0018
+        pap.data.update()
+        body_objs.append(pap)
+
+    if pelvis_obj is not None:
+        pelvis_obj.location.y -= 0.0018
+
+    sx = 1.0 if side == "L" else -1.0
+    ctx_pt = Vector((cap_center.x + sx * 0.025, plane_co.y - 0.002, cap_center.z + 0.015))
+    return body_objs, keep_caps, ctx_pt
+
+
+def build_solid_organ_cutaway(
+    src_obj: Any,
+    col_cut: Any,
+    outer_mat: Any,
+    cut_face_mat: Any,
+    cap_mat: Any,
+    *,
+    plane_co: tuple[float, float, float] | Any | None = None,
+    plane_no: tuple[float, float, float] | Any = (0.0, -1.0, 0.0),
+    keep_cap: bool = True,
+    name_prefix: str | None = None,
+    remove_source: bool = True,
+) -> CutawayResult:
+    """Slice a single solid organ or muscle belly along a coronal plane, optionally removing source."""
+    import bpy
+
+    if plane_co is None:
+        c = mesh_centroid(src_obj)
+        p_co: Any = (c.x, c.y - 0.001, c.z)
+    else:
+        p_co = plane_co
+
+    res = planar_cutaway_object(
+        src_obj=src_obj,
+        plane_co=p_co,
+        plane_no=plane_no,
+        col=col_cut,
+        outer_mat=outer_mat,
+        cut_face_mat=cut_face_mat,
+        cap_mat=cap_mat,
+        keep_cap=keep_cap,
+        name_prefix=name_prefix,
+    )
+    if remove_source and src_obj.name in bpy.data.objects:
+        bpy.data.objects.remove(src_obj, do_unlink=True)
+    return res
+
+
 __all__ = [
     "DEFAULT_LAYER_PRIORITY",
     "CutawayResult",
     "MultiPartCutawayResult",
+    "build_hubmap_kidney_cutaway",
+    "build_solid_organ_cutaway",
+    "fit_coronal_plane_to_pyramids",
     "planar_cutaway_multipart",
     "planar_cutaway_object",
 ]

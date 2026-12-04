@@ -267,6 +267,8 @@ def build_hepatic_lobule_interior(
     p_micro: tuple[float, float, float] | Any = (-0.050, -0.115, 1.185),
     total_frames: int = 780,
     visible_window: tuple[int, int] = (111, 246),
+    glycogen_mode: str = "deplete",
+    scale_to_window: bool = False,
 ) -> tuple[Any, list[Any], dict[str, Any]]:
     """Build a frameless, full-bleed 3D hepatic lobule interior for camera-inside-tissue zoom.
 
@@ -283,6 +285,18 @@ def build_hepatic_lobule_interior(
     import bmesh
     import bpy
     from mathutils import Euler, Vector
+
+    if glycogen_mode not in {"deplete", "steady", "replete"}:
+        raise ValueError(f"Unknown glycogen_mode: {glycogen_mode!r}")
+
+    ws, we = int(visible_window[0]), int(visible_window[1])
+    span = max(2, we - ws)
+
+    def _map_fr(canon_fr: float) -> int:
+        if not scale_to_window:
+            return int(canon_fr)
+        mapped = ws + round(((canon_fr - 111.0) / 135.0) * span)
+        return max(ws, min(we, int(mapped)))
 
     center_w = p_micro if isinstance(p_micro, Vector) else Vector(p_micro)
     stage = bpy.data.objects.new("EMP-micro_stage", None)
@@ -746,22 +760,43 @@ def build_hepatic_lobule_interior(
                 glycogen_objs.append((g_obj, rng.uniform(0.00046, 0.00066)))
                 placed += 1
 
-    # Deplete glycogen F144..F176 ("kho đường dự trữ đã cạn") -> full at F150, nearly empty at F172
+    # Deplete / steady / replete glycogen granules inside visible_window
     n_tot_g = len(glycogen_objs)
     order = list(range(n_tot_g))
     rng.shuffle(order)
+    g_start_fr = ws if scale_to_window else 111
+    dep_start_min = _map_fr(144)
+    dep_start_max = _map_fr(164)
+    dep_cap = max(dep_start_min + 1, _map_fr(174))
+    dep_dur = max(1, round(10.0 * span / 135.0)) if scale_to_window else 10
     for rank, idx in enumerate(order):
         g_obj, base_r = glycogen_objs[idx]
         frac = rank / max(1, n_tot_g - 1)
         is_residual = rank >= int(n_tot_g * 0.93)
-        dep_start = int(144 + frac * 20)
-        dep_end = min(174, dep_start + 10)
-        g_obj.scale = (base_r, base_r, base_r)
-        g_obj.keyframe_insert("scale", frame=111)
-        g_obj.keyframe_insert("scale", frame=dep_start)
-        end_r = base_r * (0.30 if is_residual else 0.0)
-        g_obj.scale = (end_r, end_r, end_r)
-        g_obj.keyframe_insert("scale", frame=dep_end)
+        dep_start = (
+            round(dep_start_min + frac * (dep_start_max - dep_start_min))
+            if scale_to_window
+            else int(144 + frac * 20)
+        )
+        dep_end = min(dep_cap, dep_start + dep_dur) if scale_to_window else min(174, dep_start + 10)
+        if glycogen_mode == "steady":
+            g_obj.scale = (base_r, base_r, base_r)
+            g_obj.keyframe_insert("scale", frame=g_start_fr)
+            g_obj.keyframe_insert("scale", frame=we if scale_to_window else 246)
+        elif glycogen_mode == "replete":
+            start_r = base_r * 0.25
+            g_obj.scale = (start_r, start_r, start_r)
+            g_obj.keyframe_insert("scale", frame=g_start_fr)
+            g_obj.keyframe_insert("scale", frame=dep_start)
+            g_obj.scale = (base_r, base_r, base_r)
+            g_obj.keyframe_insert("scale", frame=dep_end)
+        else:
+            g_obj.scale = (base_r, base_r, base_r)
+            g_obj.keyframe_insert("scale", frame=g_start_fr)
+            g_obj.keyframe_insert("scale", frame=dep_start)
+            end_r = base_r * (0.30 if is_residual else 0.0)
+            g_obj.scale = (end_r, end_r, end_r)
+            g_obj.keyframe_insert("scale", frame=dep_end)
         set_action_interpolation(g_obj, "BEZIER", "AUTO_CLAMPED")
 
     # -----------------------------------------------------------------------
@@ -769,6 +804,10 @@ def build_hepatic_lobule_interior(
     # -----------------------------------------------------------------------
     me_rbc = build_biconcave_rbc_mesh("MESH-micro_rbc", mat_rbc, radius=0.00148)
     sinusoid_curves: list[tuple[Any, list[Vector]]] = []
+    rbc_start_fr = ws if scale_to_window else 111
+    rbc_end_fr = (we + 2) if scale_to_window else 248
+    rbc_step = (1 if span < 45 else 2) if scale_to_window else 2
+    rbc_cycle = max(6.0, 82.0 * span / 135.0) if scale_to_window else 82.0
 
     # Sinusoids sit cleanly halfway between adjacent primary cords (and continue outward between daughter cords)
     for si in range(n_primary):
@@ -795,8 +834,8 @@ def build_hepatic_lobule_interior(
             con.target = crv
             con.use_fixed_location = True
             phase = (bi + 0.37 * si) / n_rbc
-            for fr in range(111, 248, 2):
-                t_c = ((fr - 111) / 82.0 + phase) % 1.0
+            for fr in range(rbc_start_fr, rbc_end_fr, rbc_step):
+                t_c = ((fr - rbc_start_fr) / rbc_cycle + phase) % 1.0
                 con.offset_factor = t_c
                 con.keyframe_insert("offset_factor", frame=fr)
                 edge_s = 1.0 * min(1.0, t_c / 0.08) * min(1.0, (1.0 - t_c) / 0.18)
@@ -827,6 +866,11 @@ def build_hepatic_lobule_interior(
 
     sub_mats = [me_m_gly, me_m_lac, me_m_ami]
     anchor_sub_pt = Vector((-0.014, -0.0012, 0.000))
+    sub_base_fr = _map_fr(190) if scale_to_window else 190
+    sub_loop_start = max(ws, _map_fr(188)) if scale_to_window else 188
+    sub_loop_end = (we + 1) if scale_to_window else 246
+    sub_step = (1 if span < 45 else 2) if scale_to_window else 2
+    sub_dur = max(3.0, 28.0 * span / 135.0) if scale_to_window else 28
 
     for idx_l, (si, pts) in enumerate(left_sinusoids[:4]):
         mid_s = pts[2]
@@ -852,13 +896,16 @@ def build_hepatic_lobule_interior(
             con = s_obj.constraints.new("FOLLOW_PATH")
             con.target = crv_sub
             con.use_fixed_location = True
-            t_start = 190 + k * 6 + (idx_l % 3) * 2
-            t_dur = 28
-            for fr in range(188, 246, 2):
+            t_start = (
+                sub_base_fr + round((k * 6 + (idx_l % 3) * 2) * span / 135.0)
+                if scale_to_window
+                else 190 + k * 6 + (idx_l % 3) * 2
+            )
+            for fr in range(sub_loop_start, sub_loop_end, sub_step):
                 if fr < t_start:
                     off, sc = 0.0, 0.0
                 else:
-                    prog = min(1.0, (fr - t_start) / t_dur)
+                    prog = min(1.0, (fr - t_start) / sub_dur)
                     off = prog
                     sc = 0.00105 * min(1.0, prog / 0.14) * (1.0 - max(0.0, (prog - 0.86) / 0.14))
                 con.offset_factor = off
@@ -869,27 +916,35 @@ def build_hepatic_lobule_interior(
 
     # Nascent new glucose beads budding inside central hepatocytes F210..F236
     central_cells = [c for c in fg_cells if -0.032 < c["cx"] < 0.012 and -0.020 < c["cz"] < 0.020]
+    glu_loc_s = _map_fr(206) if scale_to_window else 206
+    glu_loc_e = max(glu_loc_s + 2, _map_fr(238)) if scale_to_window else 238
+    glu_rise = max(1, round(9.0 * span / 135.0)) if scale_to_window else 9
+    glu_hold = _map_fr(236) if scale_to_window else 236
     for gi in range(min(14, max(1, len(central_cells)))):
         c = central_cells[(gi * 3) % len(central_cells)]
         g_new = reg(bpy.data.objects.new(f"GEO-micro_glucose_new_{gi:02d}", me_m_glu))
-        t_birth = 208 + (gi % 6) * 3
+        t_birth = (
+            min(glu_loc_e - 2, _map_fr(208 + (gi % 6) * 3))
+            if scale_to_window
+            else 208 + (gi % 6) * 3
+        )
+        t_peak = min(glu_loc_e, t_birth + glu_rise) if scale_to_window else t_birth + 9
         p_s = Vector((c["cx"] + 0.0008, -0.0031 + _dome_y(c["cx"], c["cz"]), c["cz"] + 0.0006))
         # Drift slightly toward central vein
         to_cv = Vector((cv_x - c["cx"], 0.0, cv_z - c["cz"])).normalized()
         p_e = p_s + to_cv * 0.0042 + Vector((0.0, 0.0003, 0.0))
         g_new.location = p_s
-        g_new.keyframe_insert("location", frame=206)
+        g_new.keyframe_insert("location", frame=glu_loc_s)
         g_new.location = p_e
-        g_new.keyframe_insert("location", frame=238)
+        g_new.keyframe_insert("location", frame=glu_loc_e)
         g_new.scale = (0.0, 0.0, 0.0)
         g_new.keyframe_insert("scale", frame=t_birth)
         g_new.scale = (0.00095, 0.00095, 0.00095)
-        g_new.keyframe_insert("scale", frame=t_birth + 9)
-        g_new.keyframe_insert("scale", frame=236)
+        g_new.keyframe_insert("scale", frame=t_peak)
+        g_new.keyframe_insert("scale", frame=max(t_peak, glu_hold))
         set_action_interpolation(g_new, "BEZIER", "AUTO_CLAMPED")
 
     # Show micro tissue only within visible_window (inclusive)
-    # Wait: keyframe_hide_window helper expects a list of (start, end) ranges
     from . import keyframe_hide_window
     keyframe_hide_window(micro_objs, [visible_window], total_frames)
 
@@ -910,8 +965,382 @@ def build_hepatic_lobule_interior(
     return stage, micro_objs, local_anchors
 
 
+def _smooth_3pt(arr: list[float]) -> list[float]:
+    n = len(arr)
+    return [
+        (arr[max(0, i - 1)] + arr[i] + arr[min(n - 1, i + 1)]) / 3.0
+        for i in range(n)
+    ]
+
+
+def _build_fascicle_bundle_pair(
+    idx: int,
+    col: Any,
+    ring_specs: list[tuple[float, float, float, float]],
+    perimysium_specs: list[tuple[float, float, float, float]],
+    *,
+    y_aspect: float,
+    n_sides: int,
+    mat_fascicle: Any,
+    mat_perimysium: Any,
+) -> tuple[Any, Any]:
+    """Create one smooth elliptical fascicle bundle mesh and its anterior perimysium strip."""
+    import bmesh
+    import bpy
+
+    bm = bmesh.new()
+    rings = []
+    for cx_ring, cy_ring, vz, r_cur in ring_specs:
+        ring = []
+        for k in range(n_sides):
+            ang = (k / n_sides) * 2.0 * math.pi
+            vx = cx_ring + math.cos(ang) * r_cur
+            vy = cy_ring + math.sin(ang) * r_cur * y_aspect
+            ring.append(bm.verts.new((vx, vy, vz)))
+        rings.append(ring)
+    for iz in range(len(rings) - 1):
+        for k in range(n_sides):
+            kn = (k + 1) % n_sides
+            bm.faces.new((rings[iz][k], rings[iz][kn], rings[iz + 1][kn], rings[iz + 1][k]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(f"GEO-fascicle_{idx:02d}")
+    bm.to_mesh(me)
+    bm.free()
+    f_obj = bpy.data.objects.new(f"GEO-fascicle_{idx:02d}", me)
+    col.objects.link(f_obj)
+    apply_smooth_shading(f_obj)
+    f_obj.data.materials.append(mat_fascicle)
+
+    bm_p = bmesh.new()
+    p_prev = None
+    for px, py, pz, w_half in perimysium_specs:
+        v0 = bm_p.verts.new((px - w_half, py, pz))
+        v1 = bm_p.verts.new((px + w_half, py, pz))
+        if p_prev is not None:
+            bm_p.faces.new((p_prev[0], p_prev[1], v1, v0))
+        p_prev = (v0, v1)
+    bm_p.normal_update()
+    me_p = bpy.data.meshes.new(f"GEO-perimysium_{idx:02d}")
+    bm_p.to_mesh(me_p)
+    bm_p.free()
+    p_obj = bpy.data.objects.new(f"GEO-perimysium_{idx:02d}", me_p)
+    col.objects.link(p_obj)
+    p_obj.data.materials.append(mat_perimysium)
+    return f_obj, p_obj
+
+
+def build_muscle_fascicle_interior(
+    col: Any,
+    biceps_center: Any,
+    cut_y: float,
+    mat_fascicle: Any,
+    mat_perimysium: Any,
+    mat_protein: Any,
+    mat_amino_local: Any,
+    *,
+    total_frames: int = 405,
+    visible_window: tuple[int, int] = (78, 326),
+    protein_window: tuple[int, int] = (112, 306),
+    amino_window: tuple[int, int] = (180, 286),
+    bundle_len: float = 0.215,
+    fascicle_scale: float = 1.0,
+    muscle_mesh_obj: Any | None = None,
+    keep_visible_at_end: bool = False,
+) -> tuple[list[Any], dict[str, Any]]:
+    """Build 9 longitudinal Netter striated fascicle bundles inside a cut muscle belly,
+    plus baseline/enhanced protein synthesis strands and local amino acid uptake beads.
+    """
+    import bpy
+    from mathutils import Vector
+
+    from . import keyframe_hide_window
+
+    bc = biceps_center if isinstance(biceps_center, Vector) else Vector(biceps_center)
+    objs: list[Any] = []
+    cx, _cy, cz = bc.x, bc.y, bc.z
+    rng = random.Random(42)
+    n_sides = 14
+
+    if muscle_mesh_obj is not None:
+        verts = [muscle_mesh_obj.matrix_world @ v.co for v in muscle_mesh_obj.data.vertices]
+        if not verts:
+            raise ValueError("muscle_mesh_obj has no vertices")
+        z_min = min(v.z for v in verts)
+        z_max = max(v.z for v in verts)
+        span_z = max(1e-4, z_max - z_min)
+        z0_belly = z_min + 0.14 * span_z
+        z1_belly = z_max - 0.14 * span_z
+        belly_span = max(1e-4, z1_belly - z0_belly)
+        z_mid_belly = 0.5 * (z0_belly + z1_belly)
+        n_rings = 24
+        dz = max(0.012, span_z / 18.0)
+
+        z_arr: list[float] = []
+        cx_arr: list[float] = []
+        hw_arr: list[float] = []
+        dy_arr: list[float] = []
+        for iz in range(n_rings):
+            u = iz / (n_rings - 1)
+            z_ring = z0_belly + u * (z1_belly - z0_belly)
+            slice_verts = [v for v in verts if abs(v.z - z_ring) <= dz]
+            if len(slice_verts) < 6:
+                slice_verts = sorted(verts, key=lambda v: abs(v.z - z_ring))[:20]
+            x_lo = min(v.x for v in slice_verts)
+            x_hi = max(v.x for v in slice_verts)
+            _y_min = min(v.y for v in slice_verts)
+            y_max = max(v.y for v in slice_verts)
+            cx_raw = 0.5 * (x_lo + x_hi)
+            hw_raw = max(1e-4, 0.5 * (x_hi - x_lo))
+            dy_raw = max(0.004, y_max - cut_y)
+            z_arr.append(z_ring)
+            cx_arr.append(cx_raw)
+            hw_arr.append(hw_raw)
+            dy_arr.append(dy_raw)
+
+        for _ in range(2):
+            cx_arr = _smooth_3pt(cx_arr)
+            hw_arr = _smooth_3pt(hw_arr)
+            dy_arr = _smooth_3pt(dy_arr)
+
+        bundle_specs = [
+            *((ux, 0.24) for ux in (-0.62, -0.37, -0.12, 0.12, 0.37, 0.62)),
+            *((ux, 0.56) for ux in (-0.38, 0.0, 0.38)),
+        ]
+        for idx, (u_x, y_frac) in enumerate(bundle_specs):
+            ring_specs: list[tuple[float, float, float, float]] = []
+            peri_specs: list[tuple[float, float, float, float]] = []
+            for iz in range(n_rings):
+                u = iz / (n_rings - 1)
+                end_pinch = 0.22 + 0.78 * (math.sin(u * math.pi) ** 0.72)
+                cx_ring = cx_arr[iz] + u_x * hw_arr[iz] * 0.74 * end_pinch
+                cy_ring = cut_y + dy_arr[iz] * y_frac
+                r_cur = min(hw_arr[iz] * 0.155, dy_arr[iz] * 0.28) * (
+                    0.14 + 0.86 * (math.sin(u * math.pi) ** 0.75)
+                )
+                ring_specs.append((cx_ring, cy_ring, z_arr[iz], r_cur))
+                peri_specs.append((
+                    cx_ring + r_cur * 0.74,
+                    cy_ring - r_cur * 0.58,
+                    z_arr[iz],
+                    max(0.00012, r_cur * 0.07),
+                ))
+            f_obj, p_obj = _build_fascicle_bundle_pair(
+                idx,
+                col,
+                ring_specs,
+                peri_specs,
+                y_aspect=0.78,
+                n_sides=n_sides,
+                mat_fascicle=mat_fascicle,
+                mat_perimysium=mat_perimysium,
+            )
+            objs.extend((f_obj, p_obj))
+
+        def _eval_profile(z_val: float) -> tuple[float, float]:
+            u_z = max(0.0, min(1.0, (z_val - z0_belly) / belly_span))
+            f_idx = u_z * (n_rings - 1)
+            i0 = min(n_rings - 2, int(f_idx))
+            t = f_idx - i0
+            return (
+                cx_arr[i0] * (1.0 - t) + cx_arr[i0 + 1] * t,
+                hw_arr[i0] * (1.0 - t) + hw_arr[i0 + 1] * t,
+            )
+    else:
+        fascicle_offsets = [
+            (-0.017, 0.0045, 0.0050),
+            (-0.011, 0.0032, 0.0054),
+            (-0.005, 0.0024, 0.0056),
+            (0.001, 0.0022, 0.0058),
+            (0.007, 0.0026, 0.0055),
+            (0.013, 0.0038, 0.0051),
+            (-0.009, 0.0085, 0.0052),
+            (0.000, 0.0082, 0.0054),
+            (0.009, 0.0086, 0.0050),
+        ]
+        n_rings = 18
+        for idx, (ox_raw, oy_raw, rad_raw) in enumerate(fascicle_offsets):
+            ox = ox_raw * fascicle_scale
+            oy = oy_raw * fascicle_scale
+            rad = rad_raw * fascicle_scale
+            ring_specs = []
+            peri_specs = []
+            for iz in range(n_rings):
+                u = iz / (n_rings - 1)
+                z_loc = (u - 0.5) * bundle_len
+                taper = 0.28 + 0.72 * math.sin(u * math.pi)
+                r_cur = rad * taper
+                x_bend = (0.004 * math.sin(u * math.pi) + (u - 0.5) * (-0.018)) * fascicle_scale
+                ring_specs.append((cx + ox + x_bend, cut_y + oy, cz + z_loc, r_cur))
+
+                p_taper = 0.52 + 0.48 * math.sin(u * math.pi)
+                peri_specs.append((
+                    cx + ox + x_bend + rad * p_taper * 0.78,
+                    cut_y + oy - rad * p_taper * 0.45,
+                    cz + (u - 0.5) * bundle_len * 0.92,
+                    0.0005 * fascicle_scale,
+                ))
+            f_obj, p_obj = _build_fascicle_bundle_pair(
+                idx,
+                col,
+                ring_specs,
+                peri_specs,
+                y_aspect=0.72,
+                n_sides=n_sides,
+                mat_fascicle=mat_fascicle,
+                mat_perimysium=mat_perimysium,
+            )
+            objs.extend((f_obj, p_obj))
+
+    me_prot = make_bead_mesh("MESH-protein_bead", mat_protein, subdivisions=2)
+    me_ami_in = make_bead_mesh("MESH-amino_uptake", mat_amino_local, subdivisions=2)
+
+    pw_s, pw_e = int(protein_window[0]), int(protein_window[1])
+    pw_span = max(2, pw_e - pw_s)
+
+    def _map_prot(canon_fr: float) -> int:
+        if (pw_s, pw_e) == (112, 306):
+            return int(canon_fr)
+        return max(pw_s, min(pw_e, int(pw_s + round(((canon_fr - 112.0) / 194.0) * pw_span))))
+
+    strand_specs = [
+        (-0.011, -0.042, 0.036, False, 112),
+        (0.001, -0.048, 0.044, False, 118),
+        (0.011, -0.038, 0.034, False, 124),
+        (-0.016, -0.036, 0.032, True, 196),
+        (-0.005, -0.046, 0.042, True, 202),
+        (0.006, -0.044, 0.040, True, 208),
+        (-0.002, -0.032, 0.030, True, 214),
+    ]
+    n_beads_per_strand = 11
+    z_scale = (belly_span / 0.215) if muscle_mesh_obj is not None else (bundle_len / 0.215)
+    bead_step_fr = max(1, round(3.0 * pw_span / 194.0)) if (pw_s, pw_e) != (112, 306) else 3
+    bead_rise_fr = max(1, round(10.0 * pw_span / 194.0)) if (pw_s, pw_e) != (112, 306) else 10
+    prot_hold_fr = _map_prot(292)
+    prot_end_fr = max(prot_hold_fr + 1, pw_e)
+
+    for si, (ox_r, z0_r, z1_r, is_enh, t_birth_c) in enumerate(strand_specs):
+        ox = ox_r * fascicle_scale
+        z0 = z0_r * z_scale
+        z1 = z1_r * z_scale
+        t_birth = _map_prot(t_birth_c)
+        for bi in range(n_beads_per_strand):
+            u = bi / max(1, n_beads_per_strand - 1)
+            if muscle_mesh_obj is not None:
+                z_b = z_mid_belly + z0 + (z1 - z0) * u
+                cx_z, hw_z = _eval_profile(z_b)
+                u_b = max(0.0, min(1.0, (z_b - z0_belly) / belly_span))
+                end_pinch_b = 0.22 + 0.78 * (math.sin(u_b * math.pi) ** 0.72)
+                ox_frac = ox_r / 0.024
+                x_b = cx_z + (ox_frac * 0.72 * end_pinch_b + 0.065 * math.sin(u * 4.0 * math.pi + si)) * hw_z
+                y_b = cut_y - 0.0010
+            else:
+                z_b = cz + z0 + (z1 - z0) * u
+                x_b = cx + ox + (0.0016 * math.sin(u * 4.0 * math.pi + si) + (u - 0.5) * (-0.012)) * fascicle_scale
+                y_b = cut_y - 0.0012 + 0.0006 * math.cos(u * 3.0 * math.pi + si)
+
+            b = bpy.data.objects.new(f"GEO-prot_strand_{si}_{bi:02d}", me_prot)
+            col.objects.link(b)
+            b.location = (x_b, y_b, z_b)
+            r_target = (0.00145 if is_enh else 0.00125) * fascicle_scale
+            t0 = min(prot_hold_fr - 2, t_birth + bi * bead_step_fr)
+            t1 = min(max(t0 + 1, prot_hold_fr - 1), t0 + bead_rise_fr)
+            b.scale = (0.0, 0.0, 0.0)
+            b.keyframe_insert("scale", frame=1)
+            b.keyframe_insert("scale", frame=max(1, t0))
+            b.scale = (r_target, r_target, r_target)
+            b.keyframe_insert("scale", frame=t1)
+            if keep_visible_at_end:
+                b.keyframe_insert("scale", frame=max(t1, total_frames))
+            else:
+                b.keyframe_insert("scale", frame=prot_hold_fr)
+                b.scale = (0.0, 0.0, 0.0)
+                b.keyframe_insert("scale", frame=prot_end_fr)
+            set_action_interpolation(b, "BEZIER", "AUTO_CLAMPED")
+            objs.append(b)
+
+    aw_s, aw_e = int(amino_window[0]), int(amino_window[1])
+    aw_span = max(2, aw_e - aw_s)
+    amino_dur = max(3, round(28.0 * aw_span / 106.0)) if (aw_s, aw_e) != (180, 286) else 28
+    amino_rise = max(1, round(6.0 * aw_span / 106.0)) if (aw_s, aw_e) != (180, 286) else 6
+    amino_fade = max(1, round(4.0 * aw_span / 106.0)) if (aw_s, aw_e) != (180, 286) else 4
+
+    for ui in range(24):
+        u_obj = bpy.data.objects.new(f"GEO-amino_uptake_{ui:02d}", me_ami_in)
+        col.objects.link(u_obj)
+        if muscle_mesh_obj is not None:
+            z_row = z_mid_belly + (-0.045 + (ui % 6) * 0.020 + rng.uniform(-0.003, 0.003)) * z_scale
+            z_start = max(z0_belly + 0.05 * belly_span, min(z1_belly - 0.05 * belly_span, z_row + 0.015 * z_scale))
+            z_end = max(
+                z0_belly + 0.05 * belly_span,
+                min(z1_belly - 0.05 * belly_span, z_row + rng.uniform(-0.008, 0.008) * z_scale),
+            )
+            cx_s, hw_s = _eval_profile(z_start)
+            cx_e, hw_e = _eval_profile(z_end)
+            p_start = Vector((cx_s + hw_s * 0.85, cut_y - 0.0010, z_start))
+            p_end = Vector((cx_e + rng.uniform(-0.55, 0.50) * hw_e, cut_y - 0.0010, z_end))
+        else:
+            z_row = cz + (-0.045 + (ui % 6) * 0.020 + rng.uniform(-0.003, 0.003)) * z_scale
+            p_start = Vector((cx + 0.026 * fascicle_scale, cut_y - 0.0022, z_row + 0.015 * z_scale))
+            p_end = Vector((
+                cx + rng.uniform(-0.014, 0.012) * fascicle_scale,
+                cut_y - 0.0025,
+                z_row + rng.uniform(-0.008, 0.008) * z_scale,
+            ))
+        if (aw_s, aw_e) == (180, 286):
+            t_s = 180 + (ui // 6) * 20 + (ui % 6) * 3
+        else:
+            t_s = aw_s + round(((ui // 6) * 20 + (ui % 6) * 3) * aw_span / 106.0)
+        t_s = min(aw_e - 2, max(1, t_s))
+        t_e = min(aw_e, t_s + amino_dur)
+
+        u_obj.location = p_start
+        u_obj.keyframe_insert("location", frame=max(1, t_s))
+        u_obj.location = p_end
+        u_obj.keyframe_insert("location", frame=t_e)
+
+        r_a = 0.00205 * fascicle_scale
+        u_obj.scale = (0.0, 0.0, 0.0)
+        u_obj.keyframe_insert("scale", frame=1)
+        u_obj.keyframe_insert("scale", frame=max(1, t_s))
+        u_obj.scale = (r_a, r_a, r_a)
+        u_obj.keyframe_insert("scale", frame=min(t_e - 1, t_s + amino_rise))
+        u_obj.keyframe_insert("scale", frame=max(t_s + 1, t_e - amino_fade))
+        u_obj.scale = (0.0, 0.0, 0.0)
+        u_obj.keyframe_insert("scale", frame=t_e)
+        set_action_interpolation(u_obj, "BEZIER", "AUTO_CLAMPED")
+        objs.append(u_obj)
+
+    keyframe_hide_window(objs, [visible_window], total_frames)
+
+    if muscle_mesh_obj is not None:
+        mid_idx = n_rings // 2
+        cx_mid = cx_arr[mid_idx]
+        z_mid_ring = z_arr[mid_idx]
+        hw_mid = hw_arr[mid_idx]
+        anchors = {
+            "muscle_cut": Vector((cx_mid, cut_y - 0.001, z_mid_ring + 0.015 * z_scale)),
+            "protein_zone": Vector((cx_mid + hw_mid * 0.18, cut_y - 0.0015, z_mid_ring - 0.005 * z_scale)),
+        }
+    else:
+        anchors = {
+            "muscle_cut": Vector((cx, cut_y - 0.001, cz + 0.015 * z_scale)),
+            "protein_zone": Vector((cx + 0.004 * fascicle_scale, cut_y - 0.0015, cz - 0.005 * z_scale)),
+        }
+    return objs, anchors
+
+
+HISTOLOGY_BUILDERS: dict[str, Any] = {
+    "hepatic_lobule": build_hepatic_lobule_interior,
+    "muscle_fascicle": build_muscle_fascicle_interior,
+}
+
+
 __all__ = [
+    "HISTOLOGY_BUILDERS",
     "build_biconcave_rbc_mesh",
     "build_hepatic_lobule_interior",
+    "build_muscle_fascicle_interior",
     "clip_convex_polygon_halfplane",
 ]

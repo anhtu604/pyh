@@ -31,6 +31,65 @@ BP3D_DIR = ANATOMY_ROOT / "bodyparts3d"
 BP3D_OBJ_DIR = BP3D_DIR / "obj" / "isa_BP3D_4.0_obj_99"
 HUBMAP_DIR = ANATOMY_ROOT / "hubmap"
 
+ZANAT_VISCERAL_KEEP: set[str] = {
+    "Renal pelvis.l",
+    "Renal pelvis.r",
+    "Ureter.l",
+    "Ureter.r",
+}
+
+ZANAT_CARDIO_KEEP: set[str] = {
+    # Pre-portal visceral tributaries feeding BP3D portal vein trunk
+    "Superior mesenteric vein",
+    "Inferior mesenteric vein",
+    "Splenic vein",
+    # Heart + thoracic/systemic distribution vessels
+    "Superior vena cava",
+    "Right atrium",
+    "Right ventricle",
+    "Left atrium",
+    "Left ventricle",
+    "Thoracic aorta",
+    "Aortic arch",
+    "Ascending aorta",
+    "Common iliac artery.l",
+    "Common iliac artery.r",
+    "Common iliac vein.l",
+    "Common iliac vein.r",
+    "External iliac artery.l",
+    "External iliac artery.r",
+    "External iliac vein.l",
+    "External iliac vein.r",
+    "Femoral artery.l",
+    "Femoral artery.r",
+    "Femoral vein.l",
+    "Femoral vein.r",
+    "Left common carotid artery",
+    "Right common carotid artery",
+    "Left subclavian artery",
+    "Right subclavian artery",
+    "Brachiocephalic trunk",
+    "Internal jugular vein.l",
+    "Internal jugular vein.r",
+    "Left subclavian vein",
+    "Right subclavian vein",
+}
+
+RIBS_PAT = re.compile(
+    r"^((Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth) rib\.[lr]|"
+    r"Costal cartilage of (fifth|sixth|seventh|eighth|ninth|tenth) rib\.[lr])$"
+)
+SPINE_PAT = re.compile(
+    r"^(Vertebra (T([89]|1[0-2])|L[1-5])|Body of sternum|Manubrium of sternum|Sacrum)$"
+)
+REGIONS_EXCLUDE_PAT = re.compile(
+    r"(\.(j|i)$|^Cross Section|^Hairs|^Eyebrow|^Eyelash)", re.IGNORECASE
+)
+LIMB_SKEL_KEEP_PAT = re.compile(
+    r"^(Humerus|Radius|Ulna|Femur|Tibia|Fibula|Clavicle|Scapula)\.[lr]$|"
+    r"^(Vertebra (C[5-7]|T\d+|L[1-5])|Body of sternum|Manubrium of sternum|Sacrum|Hip bone\.[lr])$"
+)
+
 # ---------------------------------------------------------------------------
 # Registration transform helper
 # ---------------------------------------------------------------------------
@@ -237,8 +296,8 @@ class BodyParts3DIndex:
         q_clean = query.strip()
         q_up = q_clean.upper()
 
-        # Direct FJ/BP filename
-        if re.match(r"^(FJ|BP)\d+(\.obj)?$", q_up):
+        # Direct FJ/BP filename (including mirrored 'M' suffix e.g. FJ1512M)
+        if re.match(r"^(FJ|BP)\d+M?(\.obj)?$", q_up, re.IGNORECASE):
             stem = q_up.removesuffix(".OBJ")
             direct = self.obj_dir / f"{stem}.obj"
             if direct.exists():
@@ -875,18 +934,225 @@ class AssetRegistry:
         p.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def mesh_centroid(obj: Any) -> Any:
+    """Return the world-space vertex centroid of a Blender mesh object."""
+    from mathutils import Vector
+
+    verts = obj.data.vertices
+    if not verts:
+        return Vector((0.0, 0.0, 0.0))
+    acc = Vector((0.0, 0.0, 0.0))
+    mw = obj.matrix_world
+    for v in verts:
+        acc += mw @ v.co
+    return acc / len(verts)
+
+
+def world_bbox(objs: Sequence[Any]) -> tuple[Any, Any]:
+    """Compute world-space axis-aligned bounding box `(bmin, bmax)` across mesh objects."""
+    from mathutils import Vector
+
+    xs: list[float] = []
+    ys: list[float] = []
+    zs: list[float] = []
+    for o in objs:
+        if o.type != "MESH" or o.data is None:
+            continue
+        mw = o.matrix_world
+        for v in o.data.vertices:
+            w = mw @ v.co
+            xs.append(w.x)
+            ys.append(w.y)
+            zs.append(w.z)
+    if not xs:
+        return Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0))
+    return Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
+
+
+def assign_material(obj: Any, mat: Any) -> None:
+    """Replace all material slots on `obj` with a single `mat`."""
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+
+
+def load_bp3d_group_elements(
+    registry: AssetRegistry,
+    catalog: AssetCatalog,
+    group_name: str,
+    target_col: Any,
+    *,
+    side_filter: str | None = None,
+) -> dict[str, Any]:
+    """Import every verified OBJ element of a BodyParts3D catalog asset, returning `{element_id: obj}`."""
+    asset = catalog.require(group_name)
+    if asset.source != "bodyparts3d":
+        raise ValueError(f"{group_name!r} is not a BodyParts3D asset (source={asset.source!r})")
+    transform = RegistrationTransform(matrix_4x4=asset.registration)
+
+    if asset.elements:
+        entries = [(e.file, e.id, e.name) for e in asset.elements]
+    elif asset.file:
+        entries = [(asset.file, asset.id or "", group_name)]
+    else:
+        raise ValueError(f"BodyParts3D catalog asset {group_name!r} has neither elements nor file")
+
+    sf = side_filter.lower() if side_filter else None
+    objs_by_eid: dict[str, Any] = {}
+    for file_rel, fma_id, en_name in entries:
+        en_low = en_name.lower()
+        if sf == "left" and "right" in en_low and "left" not in en_low:
+            continue
+        if sf == "right" and "left" in en_low and "right" not in en_low:
+            continue
+        eid = Path(file_rel).stem
+        loaded = registry.load_bodyparts3d(
+            eid,
+            target_col=target_col,
+            name=f"BP3D_{group_name}_{eid}",
+            include_descendants=False,
+            join=False,
+            transform=transform,
+        )
+        if not loaded:
+            raise RuntimeError(f"Failed to load BP3D element {eid} for group {group_name}")
+        obj = (
+            loaded[0]
+            if len(loaded) == 1
+            else join_objects(loaded, f"BP3D_{group_name}_{eid}", target_col)
+        )
+        obj.name = f"BP3D_{group_name}_{eid}"
+        obj["bp3d_group"] = group_name
+        obj["element_id"] = eid
+        obj["fma_id"] = fma_id
+        objs_by_eid[eid] = obj
+    enforce_fps(fps=registry.fps)
+    return objs_by_eid
+
+
+def load_catalog_asset(
+    registry: AssetRegistry,
+    catalog: AssetCatalog,
+    key: str,
+    target_col: Any,
+    *,
+    fuse_liver: bool = False,
+    side_filter: str | None = None,
+    prefix: str | None = None,
+) -> Any:
+    """Load any catalog asset (`bodyparts3d`, `hubmap`, or `z-anatomy`) into `target_col`."""
+    asset = catalog.require(key)
+    if asset.source == "bodyparts3d":
+        elems = load_bp3d_group_elements(
+            registry, catalog, key, target_col, side_filter=side_filter
+        )
+        if fuse_liver and key == "liver":
+            return fuse_segmented_organ_shell(
+                list(elems.values()),
+                prefix or "GEO-bp3d_liver",
+                target_col,
+                voxel_size=0.0022,
+                pre_inflate=0.0012,
+                post_deflate=0.0008,
+                smooth_iterations=10,
+                smooth_factor=0.5,
+                decimate_target_faces=24000,
+                merge_dist=0.0008,
+                remove_sources=True,
+            )
+        if prefix:
+            for eid, obj in elems.items():
+                obj.name = f"{prefix}_{eid}"
+        return elems
+
+    if asset.source == "hubmap":
+        if not asset.file:
+            raise ValueError(f"HuBMAP catalog asset {key!r} is missing 'file'")
+        return registry.load_hubmap(
+            Path(asset.file).parent.name,
+            target_col,
+            transform=RegistrationTransform(matrix_4x4=asset.registration),
+            prefix=prefix or f"HuBMAP_{key}",
+        )
+
+    if asset.source == "z-anatomy":
+        if not asset.file:
+            raise ValueError(f"Z-Anatomy catalog asset {key!r} is missing 'file'")
+        if key == "skin":
+            return registry.load_zanatomy(
+                asset.file,
+                lambda o: (
+                    o.type == "MESH"
+                    and len(o.data.vertices) > 10
+                    and not REGIONS_EXCLUDE_PAT.search(o.name)
+                ),
+                target_col,
+                join_name=prefix or "GEO-body_glass",
+                merge_dist=0.0025,
+            )
+        if key == "skeleton":
+            return registry.load_zanatomy(
+                asset.file,
+                lambda o: (
+                    o.type == "MESH"
+                    and len(o.data.vertices) > 50
+                    and bool(
+                        RIBS_PAT.match(o.name)
+                        or SPINE_PAT.match(o.name)
+                        or LIMB_SKEL_KEEP_PAT.match(o.name)
+                    )
+                ),
+                target_col,
+            )
+        if key == "renal_pelvis":
+            keep = {"Renal pelvis.l", "Renal pelvis.r"}
+            if side_filter == "left":
+                keep = {"Renal pelvis.l"}
+            elif side_filter == "right":
+                keep = {"Renal pelvis.r"}
+            return registry.load_zanatomy(asset.file, keep, target_col)
+        if key == "ureter":
+            keep = {"Ureter.l", "Ureter.r"}
+            if side_filter == "left":
+                keep = {"Ureter.l"}
+            elif side_filter == "right":
+                keep = {"Ureter.r"}
+            return registry.load_zanatomy(asset.file, keep, target_col)
+        if key == "systemic_vessels":
+            return registry.load_zanatomy(asset.file, ZANAT_CARDIO_KEEP, target_col)
+        if key == "heart":
+            return registry.load_zanatomy(
+                asset.file,
+                {"Right atrium", "Right ventricle", "Left atrium", "Left ventricle"},
+                target_col,
+            )
+        raise ValueError(f"Unsupported z-anatomy catalog key: {key!r}")
+
+    raise ValueError(f"Unsupported asset source {asset.source!r} for {key!r}")
+
+
 __all__ = [
     "ANATOMY_ROOT",
     "BP3D_DIR",
     "BP3D_OBJ_DIR",
     "HUBMAP_DIR",
+    "LIMB_SKEL_KEEP_PAT",
+    "REGIONS_EXCLUDE_PAT",
+    "RIBS_PAT",
+    "SPINE_PAT",
+    "ZANAT_CARDIO_KEEP",
     "ZANAT_DIR",
+    "ZANAT_VISCERAL_KEEP",
     "AssetRegistry",
     "BodyParts3DIndex",
     "HuBMAPIndex",
     "LoadedAssetRecord",
     "RegistrationTransform",
+    "assign_material",
     "fuse_segmented_organ_shell",
+    "load_bp3d_group_elements",
+    "load_catalog_asset",
     "load_registration_config",
+    "mesh_centroid",
     "recenter_object_origin",
+    "world_bbox",
 ]

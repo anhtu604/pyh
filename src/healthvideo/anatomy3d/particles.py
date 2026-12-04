@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import heapq
+from collections import deque
+from collections.abc import Sequence
 from typing import Any
 
 from . import set_linear_keyframes
@@ -228,16 +230,23 @@ def validate_and_clamp_lumen(
                 best_norm = norm
 
         if not is_in and clamp_outside and best_loc is not None and best_norm is not None:
-            # Clamp inward along the opposite of the outward surface normal
-            clamped = best_loc - best_norm.normalized() * inward_margin_m
-            if any(_point_inside_bvh(b, clamped) for b in bvhs):
-                p = clamped
-                is_in = True
-                clamped_count += 1
-                best_dist = min(
-                    (b.find_nearest(p)[3] for b in bvhs if b.find_nearest(p)[3] is not None),
-                    default=best_dist,
-                )
+            # Clamp inward along the opposite of the outward surface normal (with thin-vessel fallbacks)
+            unit_norm = best_norm.normalized()
+            candidates = [
+                best_loc - unit_norm * inward_margin_m,
+                *(best_loc - unit_norm * m for m in (inward_margin_m * 0.5, 0.0003, 0.0001)),
+                best_loc.copy(),
+            ]
+            for clamped in candidates:
+                if any(_point_inside_bvh(b, clamped) for b in bvhs):
+                    p = clamped
+                    is_in = True
+                    clamped_count += 1
+                    best_dist = min(
+                        (b.find_nearest(p)[3] for b in bvhs if b.find_nearest(p)[3] is not None),
+                        default=best_dist,
+                    )
+                    break
 
         if is_in:
             inside_count += 1
@@ -294,6 +303,8 @@ def create_particle_stream(
     active_windows: list[tuple[int, int, float]],
     travel_frames: int = 84,
     hide_windows: list[tuple[int, int]] | None = None,
+    fade_frames: float = 14.0,
+    fade_out_at_end: bool = True,
 ) -> list[Any]:
     """Spawn `n_beads` particles flowing along `curve_obj` with smooth fade-in/out and cycling."""
     import bpy
@@ -325,15 +336,17 @@ def create_particle_stream(
 
         set_linear_keyframes(b)
 
-        for fr in range(1, total_frames + 1, 2):
+        step = 1 if (total_frames <= 90 and not fade_out_at_end) else 2
+        fade_denom = max(1.0, fade_frames)
+        for fr in range(1, total_frames + 1, step):
             if any(hs <= fr <= he for hs, he in h_wins):
                 r = 0.0
             else:
                 win_fac = 0.0
                 for ws, we, mult in active_windows:
                     if ws <= fr <= we:
-                        fade_in = min(1.0, (fr - ws) / 14.0)
-                        fade_out = min(1.0, (we - fr) / 14.0)
+                        fade_in = min(1.0, (fr - ws) / fade_denom)
+                        fade_out = 1.0 if not fade_out_at_end else min(1.0, (we - fr) / fade_denom)
                         win_fac = max(win_fac, mult * min(fade_in, fade_out))
                 t_cyc = ((fr - start_cycle) % travel_frames) / travel_frames
                 edge_fac = min(1.0, t_cyc / 0.12) * min(1.0, (1.0 - t_cyc) / 0.12)
@@ -345,10 +358,129 @@ def create_particle_stream(
     return beads
 
 
+def extract_vessel_centerline_auto(
+    mesh_objs: Sequence[Any],
+    *,
+    n_samples: int = 18,
+    ring_radius: float = 0.010,
+    slice_half_thickness: float = 0.004,
+    flow_direction: str = "auto",
+) -> list[Any]:
+    """Extract an internal centerline across one or more vessel meshes with automatic endpoints."""
+    from mathutils import Vector, kdtree
+
+    all_verts: list[Any] = []
+    all_edges: list[tuple[int, int]] = []
+    for obj in mesh_objs:
+        if obj.type != "MESH" or obj.data is None or not obj.data.vertices:
+            continue
+        offset = len(all_verts)
+        mw = obj.matrix_world
+        all_verts.extend((mw @ v.co) for v in obj.data.vertices)
+        all_edges.extend((offset + e.vertices[0], offset + e.vertices[1]) for e in obj.data.edges)
+
+    n_v = len(all_verts)
+    if n_v < 2:
+        raise ValueError("extract_vessel_centerline_auto requires at least 2 mesh vertices")
+
+    # Bridge disconnected mesh islands so Dijkstra traverses multi-segment vessel trees
+    adj: list[list[int]] = [[] for _ in range(n_v)]
+    for a, b in all_edges:
+        adj[a].append(b)
+        adj[b].append(a)
+    comp_id = [-1] * n_v
+    components: list[list[int]] = []
+    for i in range(n_v):
+        if comp_id[i] != -1:
+            continue
+        cid = len(components)
+        comp: list[int] = []
+        q: deque[int] = deque([i])
+        comp_id[i] = cid
+        while q:
+            u = q.popleft()
+            comp.append(u)
+            for nxt in adj[u]:
+                if comp_id[nxt] == -1:
+                    comp_id[nxt] = cid
+                    q.append(nxt)
+        components.append(comp)
+
+    if len(components) > 1:
+        components.sort(key=len, reverse=True)
+        main_indices = list(components[0])
+        for comp in components[1:]:
+            kd = kdtree.KDTree(len(main_indices))
+            for k_idx, v_idx in enumerate(main_indices):
+                kd.insert(all_verts[v_idx], v_idx)
+            kd.balance()
+            step = max(1, len(comp) // 200)
+            best_pair: tuple[float, int, int] | None = None
+            for u in comp[::step]:
+                _co, v_idx, d = kd.find(all_verts[u])
+                if best_pair is None or d < best_pair[0]:
+                    best_pair = (d, u, v_idx)
+            if best_pair is not None:
+                all_edges.append((best_pair[1], best_pair[2]))
+            main_indices.extend(comp)
+
+    if flow_direction == "up":
+        sh = min(all_verts, key=lambda v: v.z)
+        eh = max(all_verts, key=lambda v: v.z)
+    elif flow_direction == "down":
+        sh = max(all_verts, key=lambda v: v.z)
+        eh = min(all_verts, key=lambda v: v.z)
+    elif flow_direction == "inward":
+        sh = max(all_verts, key=lambda v: abs(v.x))
+        eh = min(all_verts, key=lambda v: abs(v.x))
+    elif flow_direction == "auto":
+        xs = [v.x for v in all_verts]
+        zs = [v.z for v in all_verts]
+        if (max(zs) - min(zs)) >= (max(xs) - min(xs)):
+            sh = min(all_verts, key=lambda v: v.z)
+            eh = max(all_verts, key=lambda v: v.z)
+        else:
+            sh = max(all_verts, key=lambda v: abs(v.x))
+            eh = min(all_verts, key=lambda v: abs(v.x))
+    else:
+        raise ValueError(f"Unknown flow_direction: {flow_direction!r}")
+
+    return centerline_from_vertices(
+        all_verts,
+        all_edges,
+        sh,
+        eh,
+        Vector(),
+        n_samples=n_samples,
+        ring_radius=ring_radius,
+        slice_half_thickness=slice_half_thickness,
+    )
+
+
+def build_bvh_summary(bvh_reports: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate per-curve `validate_and_clamp_lumen` reports into a JSON-serializable summary."""
+    cleaned = [{k: v for k, v in rep.items() if k != "points"} for rep in bvh_reports]
+    total_pts = sum(int(r.get("total_points", 0)) for r in cleaned)
+    total_outside = sum(int(r.get("outside_count", 0)) for r in cleaned)
+    total_clamped = sum(int(r.get("clamped_count", 0)) for r in cleaned)
+    return {
+        "total_curves": len(cleaned),
+        "total_points": total_pts,
+        "total_inside": total_pts - total_outside,
+        "total_outside": total_outside,
+        "total_clamped": total_clamped,
+        "all_zero_outside": total_outside == 0,
+        "curves": cleaned,
+    }
+
+
 __all__ = [
+    "build_bvh_summary",
     "build_curve_from_points",
+    "centerline_from_vertices",
     "create_particle_stream",
     "extract_segment_centerline",
+    "extract_vessel_centerline_auto",
     "make_bead_mesh",
     "validate_and_clamp_lumen",
 ]
