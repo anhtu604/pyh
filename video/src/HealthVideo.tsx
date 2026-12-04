@@ -16,6 +16,7 @@ import {CAPTION_BACKGROUND_COLOR, CAPTION_TEXT_COLOR} from './components/Caption
 import {LAYOUTS, LayoutContext} from './layout';
 import {isMechanismVisual, parseRenderInput} from './types';
 import {AnatomyScene} from './scenes/AnatomyScene';
+import {Anatomy3DScene} from './anatomy3d/Anatomy3DScene';
 import {ProcessScene} from './scenes/ProcessScene';
 import {ComparisonScene} from './scenes/ComparisonScene';
 import {TimelapseScene} from './scenes/TimelapseScene';
@@ -28,7 +29,7 @@ const effectiveSceneMotion = (scene: Scene, visualStyle?: VisualStyle): SceneMot
   if (!scene.motion) return scene.motion;
   const hidesUnderlineTitle =
     visualStyle === 'scale_zoom' &&
-    (isMechanismVisual(scene.visual) || panelRows(scene, 3).length > 0);
+    (isMechanismVisual(scene.visual) || scene.visual === 'anatomy_3d' || panelRows(scene, 3).length > 0);
   if (!hidesUnderlineTitle || scene.motion.emphasis !== 'marker-underline-title') {
     return scene.motion;
   }
@@ -69,7 +70,9 @@ export const HealthVideo: React.FC<RenderInput> = (rawInput) => {
           {scene.visual_assets.filter((asset) => asset.role === 'whiteboard').map((asset) => (
             <VisualAsset asset={asset} outro={scene.visual === 'brand_outro'} durationFrames={scene.duration_frames} transition={transition} key={asset.path} />
           ))}
-          {scene.visual === 'anatomy_animation' ? <MechanismCameraContext.Provider value={cameraFramings[index]}><AnatomyScene scene={scene} visualStyle={visualStyle} transition={transition} forceLightCanvas={forceLightCanvas} /></MechanismCameraContext.Provider>
+          {scene.visual === 'anatomy_3d' && scene.anatomy3d ? (
+            <Anatomy3DScene {...scene.anatomy3d} durationInFrames={scene.duration_frames} />
+          ) : scene.visual === 'anatomy_animation' ? <MechanismCameraContext.Provider value={cameraFramings[index]}><AnatomyScene scene={scene} visualStyle={visualStyle} transition={transition} forceLightCanvas={forceLightCanvas} /></MechanismCameraContext.Provider>
           : scene.visual === 'process_animation' ? <MechanismCameraContext.Provider value={cameraFramings[index]}><ProcessScene scene={scene} visualStyle={visualStyle} transition={transition} forceLightCanvas={forceLightCanvas} /></MechanismCameraContext.Provider>
           : scene.visual === 'comparison' ? <MechanismCameraContext.Provider value={cameraFramings[index]}><ComparisonScene scene={scene} visualStyle={visualStyle} transition={transition} forceLightCanvas={forceLightCanvas} /></MechanismCameraContext.Provider>
           : scene.visual === 'timelapse' ? <MechanismCameraContext.Provider value={cameraFramings[index]}><TimelapseScene scene={scene} visualStyle={visualStyle} transition={transition} forceLightCanvas={forceLightCanvas} /></MechanismCameraContext.Provider>
@@ -89,7 +92,7 @@ export const HealthVideo: React.FC<RenderInput> = (rawInput) => {
             <WhiteboardScene scene={scene} transition={transition} />
           )}
           {scene.visual_assets.filter((asset) => asset.role === 'brand' || asset.role === 'mascot' &&
-            !isMechanismVisual(scene.visual)).map((asset) => (
+            !isMechanismVisual(scene.visual) && scene.visual !== 'anatomy_3d').map((asset) => (
             <VisualAsset
               asset={asset}
               outro={scene.visual === 'brand_outro'}

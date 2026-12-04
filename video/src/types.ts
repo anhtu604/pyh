@@ -291,6 +291,48 @@ export const KineticTermSchema = z.object({
 });
 export type KineticTerm = z.input<typeof KineticTermSchema>;
 
+export const ProjectedAnchorsSchema = z.object({
+  fps: z.number().positive(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  frames: z.record(z.string(), z.record(z.string(), z.tuple([z.number().finite(), z.number().finite()]))),
+});
+export type ProjectedAnchors = z.input<typeof ProjectedAnchorsSchema>;
+
+export const Anatomy3DZoomStepSchema = z.object({
+  fromFrame: z.number().int().nonnegative(),
+  tier: z.string().trim().min(1),
+});
+export type Anatomy3DZoomStep = z.input<typeof Anatomy3DZoomStepSchema>;
+
+export const Anatomy3DLabelSchema = z
+  .object({
+    anchor: z.string().trim().min(1),
+    text: z.string().trim().min(1),
+    fromFrame: z.number().int().nonnegative(),
+    toFrame: z.number().int().nonnegative(),
+    color: z.string().trim().min(1).optional(),
+  })
+  .refine((label) => label.toFrame >= label.fromFrame, 'label toFrame must be >= fromFrame');
+export type Anatomy3DLabel = z.input<typeof Anatomy3DLabelSchema>;
+
+export const Anatomy3DLegendItemSchema = z.object({
+  color: z.string().trim().min(1),
+  text: z.string().trim().min(1),
+});
+export type Anatomy3DLegendItem = z.input<typeof Anatomy3DLegendItemSchema>;
+
+export const Anatomy3DSchema = z.object({
+  clipSrc: z.string().trim().min(1),
+  anchors: ProjectedAnchorsSchema,
+  zoomChain: z.array(z.string().trim().min(1)),
+  zoomSteps: z.array(Anatomy3DZoomStepSchema),
+  labels: z.array(Anatomy3DLabelSchema),
+  legend: z.array(Anatomy3DLegendItemSchema).optional(),
+  credit: z.string().trim().min(1).optional(),
+});
+export type Anatomy3DProps = z.input<typeof Anatomy3DSchema>;
+
 export const VisualStyleSchema = z.enum(['scale_zoom', 'iso_infographic', 'whiteboard']);
 export type VisualStyle = z.infer<typeof VisualStyleSchema>;
 
@@ -315,8 +357,9 @@ const BaseSceneSchema = z
     claim_id: z.string().nullable().optional(),
     chapter_id: z.string().regex(/^CH\d{2}$/).nullable().optional(),
     source_marker: z.string().regex(/\S/).nullable().optional(),
-    visual: z.enum(['whiteboard', 'chart', 'evidence_highlight', 'source_card', 'brand_outro', 'stat_gauge', 'kinetic_term', ...MECHANISM_VISUALS]),
+    visual: z.enum(['whiteboard', 'chart', 'evidence_highlight', 'source_card', 'brand_outro', 'stat_gauge', 'kinetic_term', 'anatomy_3d', ...MECHANISM_VISUALS]),
     anatomy: AnatomySchema.optional(),
+    anatomy3d: Anatomy3DSchema.nullable().optional(),
     explainer_layer_id: z.string().optional(),
     evidence_highlight: EvidenceHighlightSchema.nullable().optional(),
     source_card: SourceCardSchema.nullable().optional(),
@@ -390,6 +433,13 @@ const BaseSceneSchema = z
       }
     } else if (scene.kinetic_term) {
       context.addIssue({code: 'custom', path: ['kinetic_term'], message: 'kinetic_term payload requires kinetic_term visual'});
+    }
+    if (scene.visual === 'anatomy_3d') {
+      if (!scene.anatomy3d) {
+        context.addIssue({code: 'custom', path: ['anatomy3d'], message: 'anatomy_3d requires anatomy3d metadata'});
+      }
+    } else if (scene.anatomy3d) {
+      context.addIssue({code: 'custom', path: ['anatomy3d'], message: 'anatomy3d payload requires anatomy_3d visual'});
     }
     if (scene.motion?.emphasis_text && !phraseInNarration(scene.motion.emphasis_text, scene.narration)) {
       context.addIssue({
