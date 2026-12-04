@@ -750,3 +750,9 @@ phases:
     owner: codex
     note: 'Xong 967d144: healthvideo ticket close <id> --env cấp một lượt thử lại sau khi sửa môi trường, không cần commit giả. 199 test liên quan đạt, Ruff sạch.'
     updated: '2026-12-04'
+  - id: FIX.VIS1
+    title: 'Video 001 lặp 3 hình cho cả video, hoạt ảnh chạy cue mặc định sai sinh lý'
+    status: doing
+    owner: agy
+    note: 'Chặn trước cổng: action ScaleChain phải khớp cue của module, giới hạn lặp một hình, tỷ lệ StoryShot, khung trắng khi chuyển cảnh; bỏ cue dự phòng theo vòng.'
+    updated: '2026-12-04'
