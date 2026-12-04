@@ -138,11 +138,20 @@ thay mắt bác sĩ ở cổng video.
 3D.1 và 3D.3 chạy song song được (khác file). 3D.6 cần mở lại cổng y khoa của PYH-001 vì
 storyboard đổi, đúng quy tắc hash.
 
-## 9. Câu hỏi cho bác sĩ
+## 9. Quyết định của bác sĩ (2026-12-04)
 
-1. **Tỷ lệ 3D trong mỗi video.** Đề xuất: tối đa 25–35% thời lượng, dành cho cảnh cơ chế; phần
-   còn lại giữ các loại cảnh hiện có. (Khác: không giới hạn; hoặc chỉ dùng 3D ở 1–2 cảnh chính.)
-2. **Z-Anatomy (CC BY-SA).** Đề xuất: ưu tiên BodyParts3D/HuBMAP, chỉ dùng Z-Anatomy cho phần
-   chưa có (da, khung xương). (Khác: dùng thoải mái và ghi nguồn đầy đủ.)
-3. **Thời gian dựng vài giờ mỗi video.** Đề xuất: chấp nhận, xưởng chạy nền ban đêm. (Khác: giới
-   hạn 3D để dựng dưới 1 giờ.)
+1. **Tỷ lệ 3D:** tối đa 25–35% thời lượng mỗi video, dành cho cảnh cơ chế; phần còn lại giữ các
+   loại cảnh hiện có. Kiểm trước cổng y khoa: tổng thời lượng cảnh `anatomy_3d` vượt 35% thì
+   storyboard không qua.
+2. **Z-Anatomy (CC BY-SA):** ưu tiên BodyParts3D/HuBMAP; chỉ dùng Z-Anatomy cho phần chưa có thay
+   thế (da, khung xương). Danh mục `profiles/anatomy3d.yaml` ghi nguồn ưu tiên cho từng khóa.
+3. **Chỉ dựng đoạn cần thiết:** không phải video nào cũng cần 3D. Quy tắc:
+   - Agent storyboard chỉ chọn `anatomy_3d` khi lời đọc nói tới vị trí, cấu trúc hay đường đi thật
+     trong cơ thể (cơ quan, mô, mạch, tế bào). Lời khuyên, số liệu, so sánh, quy trình thì dùng
+     cảnh 2D. Không có cảnh nào như vậy thì video không có 3D. Ghi quy tắc này vào skill agent
+     storyboard (việc 3D.5); `visual_review` gắn cờ cảnh 3D chỉ để trang trí.
+   - 25–35% là trần, không phải chỉ tiêu.
+   - Chỉ render khung của cảnh 3D; cảnh không đổi khóa (mục 5) thì dùng lại, kể cả giữa các bản
+     sửa và giữa các video có cùng khối `anatomy3d` và timing.
+   - Mỗi cảnh 3D bám đúng các dòng lời đọc cần hình; đoạn mở hay kết dài không có ý giải phẫu
+     thì cắt sang cảnh 2D.
