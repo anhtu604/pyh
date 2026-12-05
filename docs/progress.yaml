@@ -884,7 +884,7 @@ phases:
     updated: '2026-12-05'
   - id: '3D.19'
     title: 'Sửa shorts_plan: so lời đọc 3D, trần 180 s, giao đúng shorts_producer'
-    status: doing
+    status: done
     owner: codex
-    note: 'PYH-001 kẹt shorts_plan: so chuỗi thô với cảnh 3D, trần 90 s trái quyết định 180 s, lỗi shorts-plan giao nhầm editor.'
+    note: 'Đã gộp 05fe0fd: lời đọc 3D tách dòng được chấp nhận, trần 180 s từ clip_plan, lỗi shorts-plan giao shorts_producer.'
     updated: '2026-12-05'
