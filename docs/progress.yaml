@@ -830,7 +830,7 @@ phases:
     updated: '2026-12-05'
   - id: '3D.10'
     title: 'Rút ngắn đường dẫn bản dựng 3D (Windows giới hạn 260 ký tự)'
-    status: doing
+    status: done
     owner: codex
-    note: 'Lần dựng 3D thật đầu tiên (PYH-004) hỏng vì đường dẫn file tạm dài 262 ký tự; codex đang rút ngắn, không đổi hash cổng.'
+    note: 'Lần dựng 3D thật đầu tiên (PYH-004) hỏng vì đường dẫn file tạm dài 262 ký tự; đã rút ngắn (≤240 ký tự, báo lỗi rõ nếu vượt), không đổi hash cổng. PYH-004 đang dựng lại.'
     updated: '2026-12-05'
