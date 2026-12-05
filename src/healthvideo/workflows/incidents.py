@@ -33,6 +33,7 @@ _TRANSIENT_BACKOFF = (120, 600, 1800)
 _MAX_TECHNICAL_ATTEMPTS = 2
 AGENT_LOOP_LIMIT = 3
 AGENT_LOOP_CODE = "decision.agent_loop"
+ANATOMY3D_LAYOUT_CODE = "anatomy3d.layout"
 _IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
 _AGENT_FAILURE_OUTCOMES = frozenset({"validation_rejected", "locked_output_discarded", "failed"})
 _AGENT_COMPLETION_OUTCOMES = frozenset({"submitted", "agent_progress"})
@@ -331,10 +332,14 @@ def is_local_r5_production(incident: Incident) -> bool:
     findings = details.get("findings")
     return (
         incident.station == "produce"
-        and incident.code == "r5.presentation"
+        and (
+            (incident.code == "r5.presentation"
+             and incident.message.startswith("R5 quality failed (estimated=False):"))
+            or (incident.code == ANATOMY3D_LAYOUT_CODE
+                and incident.target.scene and incident.target.field == "anatomy3d")
+        )
         and incident.klass == "deterministic_data"
         and incident.target.file == "storyboard/storyboard.yaml"
-        and incident.message.startswith("R5 quality failed (estimated=False):")
         and not details.get("global")
         and bool(findings)
         and all(finding.get("scenes") and not finding.get("global") for finding in findings)

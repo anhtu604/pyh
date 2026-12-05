@@ -1,6 +1,7 @@
 """Confirmed doctor chat requests, applied only between factory steps."""
 
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -121,7 +122,7 @@ def mark_applied(project_dir: Path, *, outcome: str | None = None) -> None:
 
 def is_dispatch_placeholder(text: str | None) -> bool:
     cause = (text or '').strip().casefold()
-    return cause == 'dispatch' or cause.startswith('sửa đích')
+    return cause == 'dispatch' or bool(re.fullmatch(r'sửa đích .+\.\s*dispatch', cause))
 
 
 def is_dispatch_request(record: dict) -> bool:

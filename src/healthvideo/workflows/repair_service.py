@@ -912,7 +912,8 @@ def _product_review_presentation_plan(layout, failure: incidents.Incident) -> tu
 
 
 def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosis, str] | None:
-    if (incidents.routing_code(failure) != 'r5.presentation'
+    code = incidents.routing_code(failure)
+    if (code not in {'r5.presentation', incidents.ANATOMY3D_LAYOUT_CODE}
             or not _can_delegate_revise_product(layout, 'storyboard_director')):
         return None
     findings = (failure.details or {}).get('findings', ())
@@ -941,12 +942,20 @@ def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosi
         f'Sửa phần trình bày trong storyboard/storyboard.yaml ở các cảnh {scope}. '
         f'Xử lý lỗi R5 sau: {fault}. Giữ nguyên lời đọc, claim và nguồn đã duyệt.'
     )
+    if code == incidents.ANATOMY3D_LAYOUT_CODE:
+        brief = (
+            f'Chỉ sửa phần trình bày trong anatomy3d (view, zoom hoặc nhãn) của cảnh {scope} '
+            f'trong storyboard/storyboard.yaml. Giữ nguyên lời đọc, claim, nguồn và cấu trúc giải phẫu đã duyệt.\n'
+            f'{fault}'
+        )
     return Diagnosis(
         action='delegate',
         delegate_role='storyboard_director',
         cause='Storyboard không đạt chuẩn trình bày R5.',
         evidence=list(failure.evidence) or ['storyboard/storyboard.yaml'],
-        target=incidents.Target(file='storyboard/storyboard.yaml'),
+        target=failure.target if code == incidents.ANATOMY3D_LAYOUT_CODE else incidents.Target(
+            file='storyboard/storyboard.yaml',
+        ),
         scenes=sorted(scenes),
         brief=brief,
     ), _presentation_signature(faults)
@@ -1189,6 +1198,20 @@ def _delegate_content_fix(
                 resumed_production = True
                 if requests:
                     change_request.mark_applied(project_dir)
+            if (use_revise_product and failure and failure.code == incidents.ANATOMY3D_LAYOUT_CODE
+                    and (scene := failure.target.scene) and re.fullmatch(r'[A-Za-z0-9_-]+', scene)):
+                # Parts are checkpoints. Post-gate repair edits the promoted board through revise_product.
+                from healthvideo.storage.revision_lock import revision_lock
+
+                revision = layout.artifact_root
+                part_path = revision / 'storyboard/parts' / f'{scene}.yaml'
+                with revision_lock(revision):
+                    if part_path.is_file():
+                        part = read_yaml(part_path)
+                        if isinstance(part, dict) and part.get('id') == scene and part.get('anatomy3d'):
+                            write_yaml_atomic(part_path, {
+                                **part, 'status': 'invalid', 'validation_error': failure.message,
+                            })
         if review_grant_stage and question_id:
             _grant_doctor_review_round(layout, review_grant_stage, f'doctor:{question_id}')
         if release_hold:
@@ -4373,55 +4396,66 @@ def _station07_issue_plan(layout, issues: list[dict]) -> Diagnosis:
 
 
 def retire_script_dispatch(root: Path, slug: str) -> bool:
-    """Resolve obsolete writer dispatches at a worker boundary using the current review."""
+    """Retire empty automated dispatches at the worker boundary used by decision.prepare_action."""
+    from healthvideo.workflows import (
+        conference_run,
+        production_retry,
+        storyboard_parts,
+    )
+
     project = root / 'projects' / slug
     try:
         layout = resolve_project_layout(project)
     except (OSError, ValueError, TypeError, yaml.YAMLError):
         return False
-    if (layout.manifest.state != WorkflowState.DRAFT_READY
-            or (layout.artifact_root / MEDICAL_APPROVAL_ARTIFACT).is_file()):
-        return False
-
     path = holds.path_for(root, slug)
     with chat.locked(root):
         if resolve_project_layout(project).manifest != layout.manifest:
             return False
         revision = layout.manifest.active_revision
+        station07 = (layout.manifest.state == WorkflowState.DRAFT_READY
+                     and not (layout.artifact_root / MEDICAL_APPROVAL_ARTIFACT).is_file())
         block = holds.block(root, slug)
         failure = _blocked_incident(root, slug, layout, block['reason']) if block else None
-        dispatch_block = bool(failure and _script_dispatch(failure))
-        requests = [(file, row) for file, row in change_request.pending(project) if row['kind'] == 'edit_script']
+
+        def is_empty_dispatch(incident: incidents.Incident) -> bool:
+            return (incident.revision == revision and incidents.routing_code(incident) == 'dispatch'
+                    and (change_request.is_dispatch_placeholder(incident.message)
+                         or (station07 and _script_dispatch(incident))))
+
+        dispatch_block = bool(failure and is_empty_dispatch(failure))
+        requests = change_request.pending(project)
         placeholders = [(file, row) for file, row in requests if change_request.is_dispatch_request(row)]
         guidance_path = path.with_name('leader-guidance.yaml')
         guide = persisted_guidance.read(guidance_path, project, revision, verify_input=False) or {}
         stale_guide = (
-            guide.get('step') == 'draft' and guide.get('source') in {None, 'leader-repair'}
+            guide.get('source') in {None, 'leader-repair'}
             and not guide.get('question_id') and change_request.is_dispatch_placeholder(guide.get('brief'))
         )
         tickets = [ticket for ticket in incidents.open_tickets(root)
-                   if (ticket.get('slug'), ticket.get('revision'), ticket.get('station'), ticket.get('code'))
-                   == (slug, revision, 'draft', 'dispatch')
-                   and (ticket.get('target') or {}).get('file') == 'script/script.yaml'
+                   if (ticket.get('slug'), ticket.get('revision'), ticket.get('code')) == (slug, revision, 'dispatch')
                    and change_request.is_dispatch_placeholder(ticket.get('cause'))]
         if not (placeholders or stale_guide or tickets or dispatch_block):
             return False
 
-        from healthvideo.workflows import (
-            conference_run,
-            production_retry,
-            storyboard_parts,
-        )
-
-        log = script_review._log(layout.artifact_root)
+        log = script_review._log(layout.artifact_root) if station07 else {}
         rounds = log.get('rounds') or []
         latest = rounds[-1] if rounds and rounds[-1].get('script_sha256') == script_review.script_hash(project) else None
-        if latest is None and not (placeholders or stale_guide or tickets):
-            return False
         issues = conference_run._open_issues(latest, 'line') if latest is not None else []
         substantive_request = len(requests) > len(placeholders)
-        no_open_issue = bool(latest and latest.get('passed') and not issues and not substantive_request)
-        outcome = 'no_open_issue' if no_open_issue else 'superseded_dispatch'
+        if station07:
+            review_pending = not (latest and latest.get('passed') and not issues)
+        else:
+            product_rounds = product_review._log(layout.artifact_root)['rounds']
+            review_pending = bool(product_rounds and not product_rounds[-1].get('passed')
+                                  and conference_run._open_issues(product_rounds[-1], 'at'))
+        has_issue = (
+            substantive_request or (guide and not stale_guide) or (block and not dispatch_block)
+            or review_pending
+        )
+        outcome = 'superseded_dispatch' if has_issue else 'no_open_issue'
+        if not has_issue and placeholders and _is_repair_production_side_state(layout):
+            resume_gate(project, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=datetime.now(UTC))
         if stale_guide:
             guidance_path.unlink(missing_ok=True)
         if (issues and not substantive_request and (not guide or stale_guide)
@@ -4446,16 +4480,17 @@ def retire_script_dispatch(root: Path, slug: str) -> bool:
             _delegate_content_fix(root, slug, layout, plan, 0, failure=handoff,
                                   release_hold=False, owner_targets=files)
 
-        retry = production_retry.agent_records(root, slug).get('draft', {})
-        if retry.get('incident'):
-            prior = incidents.incident_from_data(retry['incident'])
-            if prior.revision == revision and _script_dispatch(prior):
-                production_retry.clear_agent_retry(root, slug, 'draft')
         if dispatch_block:
             holds.clear_block(root, slug)
+            production_failure = production_retry.production_incident(root, slug)
+            if production_failure and is_empty_dispatch(production_failure):
+                production_retry.clear_retry(root, slug)
+        for step, retry in production_retry.agent_records(root, slug).items():
+            if retry.get('incident') and is_empty_dispatch(incidents.incident_from_data(retry['incident'])):
+                production_retry.clear_agent_retry(root, slug, step)
         repair = holds.read_repair(path)
         delegation = repair.get('delegation') or {}
-        if (repair.get('revision') == revision and delegation.get('step') == 'draft'
+        if (repair.get('revision') == revision
                 and change_request.is_dispatch_placeholder(delegation.get('cause'))):
             holds.write_repair(path, {**repair, 'phase': 'dispatch_retired', 'outcome': outcome})
         for ticket in tickets:

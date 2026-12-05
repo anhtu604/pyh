@@ -427,6 +427,50 @@ def test_passed_station07_retires_dispatch_requests_and_ticket(tmp_path, blocked
     assert holds.block(tmp_path, project.name) is None
 
 
+@pytest.mark.parametrize('role,file,has_issue', [
+    ('editor', 'posts/shorts-plan.yaml', False),
+    ('storyboard_director', 'storyboard/storyboard.yaml', False),
+    ('editor', 'posts/shorts-plan.yaml', True),
+])
+def test_retires_empty_production_dispatch_at_worker_boundary(tmp_path, role, file, has_issue):
+    from healthvideo.workflows import change_request, decision, holds, incidents
+
+    project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
+    approval = project / 'revisions/001/reviews/medical-approval.yaml'
+    approved = approval.read_bytes()
+    brief = f'Sửa đích {file}. dispatch'
+    change_request.request_change(
+        project, 'edit_production', brief, {'source': 'leader-repair', 'cause': brief}, now=datetime.now(UTC),
+    )
+    [(request, _)] = change_request.pending(project)
+    if has_issue:
+        substantive = f'Sửa đích {file}. Nhãn clip không khớp lời đọc.'
+        change_request.request_change(
+            project, 'edit_production', substantive,
+            {'source': 'leader-repair', 'cause': substantive}, now=datetime.now(UTC),
+        )
+    hold = holds.path_for(tmp_path, project.name)
+    guide = hold.with_name('leader-guidance.yaml')
+    write_yaml_atomic(guide, {'guidance_version': 1, 'revision': '001', 'step': 'revise_product',
+                             'role': role, 'brief': brief})
+    failure = incidents.Incident('001', 'revise_product', 'dispatch', incidents.Target(file=file),
+                                 'old', 'deterministic_data', brief)
+    incidents.write_blocked(hold, brief, failure)
+    ticket = incidents.open_ticket(tmp_path, project.name, failure, cause=brief)
+
+    action = decision.prepare_action(tmp_path, project.name)
+    if has_issue:
+        assert [row['brief'] for _, row in change_request.pending(project)] == [substantive]
+    else:
+        assert action.step not in {'revise_product', 'revise_production', 'repair'}
+    assert read_yaml(request)['applied'] is True
+    assert read_yaml(request)['outcome'] == ('superseded_dispatch' if has_issue else 'no_open_issue')
+    assert read_yaml(ticket)['status'] == 'obsolete'
+    assert not guide.exists()
+    assert holds.block(tmp_path, project.name) is None
+    assert approval.read_bytes() == approved
+
+
 @pytest.mark.parametrize(('criterion', 'owner', 'step'), [
     ('ca_tinh', 'writer', 'draft'), ('hinh_anh', 'storyboard_director', 'storyboard_design'),
 ])

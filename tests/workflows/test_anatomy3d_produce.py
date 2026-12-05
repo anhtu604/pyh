@@ -6,6 +6,7 @@ from subprocess import CompletedProcess
 
 import pytest
 
+from healthvideo.anatomy3d.qa import AnatomyQAError
 from healthvideo.domain import storyboard
 from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.project_v2 import WorkflowState
@@ -17,7 +18,16 @@ from healthvideo.render.remotion import sync_bundle_public
 from healthvideo.render.timing import retime_storyboard
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.tts.silent import WORDS_PER_SECOND, SilentTTS
-from healthvideo.workflows import produce
+from healthvideo.workflows import (
+    decision,
+    holds,
+    incidents,
+    produce,
+    product_review,
+    production_retry,
+    repair_service,
+    runner,
+)
 from healthvideo.workflows.draft import submit_medical_review
 from healthvideo.workflows.gate_review import approve_gate
 from tests.helpers import (
@@ -32,6 +42,7 @@ from tests.workflows.test_produce import (
     _r5_project,
     _write_synthetic_output,
 )
+from tests.workflows.test_repair_service import _make_v2_project_in_state
 
 
 @pytest.fixture(autouse=True)
@@ -149,6 +160,10 @@ def anatomy_jobs(monkeypatch):
         if argv[0] == "blender":
             request = json.loads(Path(argv[-1]).read_text(encoding="utf-8"))
             jobs.append(request)
+            if options.get("layout_failure"):
+                kwargs["stdout"].write(b"Traceback (most recent call last):\n"
+                                       b"healthvideo.anatomy3d.qa.AnatomyQAError: Anchor safe-margin check failed\n")
+                return CompletedProcess(argv, 0)
             out = Path(request["out_dir"])
             out.mkdir(exist_ok=True)
             frames = range(1, request["frames"] + 1)
@@ -280,13 +295,17 @@ def test_anatomy_public_path_over_budget_fails_before_render(tmp_path, anatomy_j
     assert not anatomy_jobs[0]
 
 
-def test_r5_anatomy_passes_medical_precheck_and_produces_without_shots(tmp_path, monkeypatch, anatomy_jobs):
-    project = _r5_project(tmp_path, state=WorkflowState.DRAFT_READY)
+@pytest.mark.usefixtures("fake_factory_wake")
+@pytest.mark.parametrize("repair_layout", [False, True])
+def test_r5_anatomy_passes_medical_precheck_and_produces_without_shots(
+    tmp_path, monkeypatch, anatomy_jobs, repair_layout,
+):
+    project = _r5_project(tmp_path / "projects", state=WorkflowState.DRAFT_READY)
     revision = project / "revisions/001"
     board_path = revision / "storyboard/storyboard.yaml"
     board = read_yaml(board_path)
     anatomy = scene_data()
-    anatomy.update(id="S3D", script_line_id="L3D", narration="Đây là hình minh họa lá gan.")
+    anatomy.update(id="S99", script_line_id="L3D", narration="Đây là hình minh họa lá gan.")
     anatomy["anatomy3d"].update(zoom_chain=["Gan"], beats=[{"line": 1, "tier": "Gan"}])
     anatomy["anatomy3d"]["labels"][0]["line"] = 1
     board["scenes"].insert(-1, anatomy)
@@ -311,13 +330,33 @@ def test_r5_anatomy_passes_medical_precheck_and_produces_without_shots(tmp_path,
         _write_synthetic_output(argv)
         return 0
 
+    jobs, options = anatomy_jobs
+    if repair_layout:
+        part = revision / "storyboard/parts/S99.yaml"
+        write_yaml_atomic(part, anatomy | {"status": "ok"})
+        options["layout_failure"] = True
+        with pytest.raises(ValueError, match="Scene S99 anatomy_3d:.*safe-margin") as caught:
+            produce.produce_project(project, SilentTTS(), render, music=False)
+        production_retry.record_failure(tmp_path, project, WorkflowState.MEDICALLY_APPROVED, caught.value)
+        assert repair_service.repair_once(tmp_path, project.name) == "retry_requested"
+        assert read_yaml(part)["status"] == "invalid"
+        assert decision.next_action(tmp_path, project.name).step == "revise_product"
+        before = product_review.repair_files(project)
+        guide = holds.path_for(tmp_path, project.name).with_name("leader-guidance.yaml")
+        brief = read_yaml(guide)["brief"]
+        anatomy["anatomy3d"]["view"] = {"azimuth_deg": 15}
+        write_yaml_atomic(board_path, board)
+        product_review.check_repair(project, before, guidance_brief=brief)
+        product_review.finalize_product_repair(project, before, guidance_brief=brief)
+        options["layout_failure"] = False
+
     output = produce.produce_project(project, SilentTTS(), render, music=False)
     assert output.is_file()
-    assert len(anatomy_jobs[0]) == 1
+    assert len(jobs) == (2 if repair_layout else 1)
     assert calls
     render_input = json.loads((revision / "renders/render-input.json").read_text(encoding="utf-8"))
     assert render_input["quality_profile"] == "r5_v1"
-    scene = next(scene for scene in render_input["scenes"] if scene["id"] == "S3D")
+    scene = next(scene for scene in render_input["scenes"] if scene["id"] == "S99")
     assert not scene.get("resolved_shots")
     assert scene["words"]
     assert (revision / "renders" / scene["anatomy3d"]["clipSrc"]).is_file()
@@ -340,3 +379,74 @@ def test_anatomy_failure_does_not_publish_a_clip(tmp_path, anatomy_jobs, failure
     assert len(jobs) == 1
     assert not list(tmp_path.rglob("*.mp4"))
     assert (tmp_path / "revision/render/anatomy3d/S03.log").exists()
+
+
+@pytest.mark.usefixtures("fake_factory_wake")
+@pytest.mark.parametrize("failure", ["raised", "traceback", "asset", "crash"])
+def test_anatomy_cache_miss_reports_scene_failure(tmp_path, monkeypatch, anatomy_jobs, failure):
+    state = WorkflowState.MEDICALLY_APPROVED
+    project = _make_v2_project_in_state(tmp_path / "projects", state)
+    revision = project / "revisions/001"
+    approval = revision / "reviews/medical-approval.yaml"
+    approved = approval.read_bytes()
+    scene = Scene.model_validate(scene_data())
+    part = revision / "storyboard/parts/S03.yaml"
+    neighbor = part.with_name("S02.yaml")
+    write_yaml_atomic(part, scene_data() | {"status": "ok"})
+    write_yaml_atomic(neighbor, {"status": "ok"})
+    log = revision / "render/anatomy3d/S03.log"
+    cache = tmp_path / "cache"
+    orphan = cache / ".S03-interrupted"
+    orphan.mkdir(parents=True)
+    qa_message = "Anchor safe-margin check failed (38 violations)"
+    technical_errors = {"asset": "FileNotFoundError: missing liver.obj", "crash": "Error: EXCEPTION_ACCESS_VIOLATION"}
+
+    if failure == "raised":
+        def fail_build(*args, **kwargs):
+            kwargs["log"].write_text(f"AnatomyQAError: {qa_message}\n", encoding="utf-8")
+            raise AnatomyQAError({}, qa_message)
+
+        monkeypatch.setattr(produce, "_build_anatomy3d_clip", fail_build)
+    else:
+        def fail_blender(argv, *args, **kwargs):
+            assert argv[0] == "blender"
+            line = technical_errors.get(failure, f"healthvideo.anatomy3d.qa.AnatomyQAError: {qa_message}")
+            traceback = "" if failure == "crash" else "Traceback (most recent call last):\n"
+            kwargs["stdout"].write(f"{traceback}{line}\nBlender quit\n".encode())
+            return CompletedProcess(argv, 1)
+
+        monkeypatch.setattr(produce.subprocess, "run", fail_blender)
+
+    with pytest.raises(ValueError, match="Scene S03 anatomy_3d:") as caught:
+        produce._render_anatomy_scene(
+            scene, (0, 75), spoken_text=scene.narration, audio_ms=4700,
+            revision=revision, public_dir=tmp_path / "public",
+            cache_dir=cache, blender=Path("blender"), identity={},
+        )
+    assert list(cache.iterdir()) == [orphan]
+    production_retry.record_failure(tmp_path, project, state, caught.value)
+    incident = production_retry.production_incident(tmp_path, project.name)
+    assert str(log) in incident.message and "hashes.json" not in incident.message
+    if failure in technical_errors:
+        assert technical_errors[failure] in incident.message
+        assert incident.klass == "code_defect"
+        assert incidents.open_tickets(tmp_path)
+        return
+
+    assert qa_message in incident.message and incident.klass == "deterministic_data"
+    assert incident.target.scene == "S03" and incident.target.field == "anatomy3d"
+    hold = holds.path_for(tmp_path, project.name)
+    incidents.write_blocked(hold, incident.message, incident)
+    assert repair_service.repair_once(
+        tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail("Unexpected agent call"),
+    ) == "retry_requested"
+    handoff = read_yaml(hold.with_name("leader-guidance.yaml"))
+    assert (handoff["role"], handoff["scenes"]) == ("storyboard_director", ["S03"])
+    assert "anatomy3d" in handoff["brief"]
+    assert decision.next_action(tmp_path, project.name).step == "revise_product"
+    assert runner._allowed_revise_product_scope(tmp_path, project) == ({"S03"}, False)
+    assert read_yaml(part)["status"] == "invalid"
+    assert qa_message in read_yaml(part)["validation_error"]
+    assert read_yaml(neighbor)["status"] == "ok"
+    assert approval.read_bytes() == approved
+    assert not incidents.open_tickets(tmp_path)

@@ -19,6 +19,7 @@ from typing import Any
 
 from healthvideo.anatomy3d import run as anatomy3d_run
 from healthvideo.anatomy3d.catalog import load_catalog, source_credit_line
+from healthvideo.anatomy3d.qa import AnatomyQAError
 from healthvideo.assets import (
     evidence_asset_hashes,
     referenced_evidence_assets,
@@ -165,6 +166,7 @@ from healthvideo.workflows.gate_review import (
     validate_r5_render_report,
 )
 from healthvideo.workflows.incidents import (
+    ANATOMY3D_LAYOUT_CODE,
     Incident,
     IncidentError,
     RuntimeIncidentError,
@@ -550,7 +552,9 @@ def _anatomy3d_artifacts(
     qa = json.loads((path / "qa.json").read_text(encoding="utf-8"))
     if not isinstance(qa, dict) or qa.get("passed") is not True:
         issues = (qa.get("failures") or qa.get("issues")) if isinstance(qa, dict) else None
-        raise ValueError(f"QA failed: {issues or 'qa.json must report passed=true'}")
+        if issues:
+            raise AnatomyQAError(qa, f"QA failed: {issues}")
+        raise ValueError("QA failed: qa.json must report passed=true")
     frames = range(1, scene.duration_frames + 1)
     recorded = qa.get("rendered_frames")
     if recorded != list(frames) or any(type(frame) is not int for frame in recorded):
@@ -572,24 +576,43 @@ def _anatomy3d_artifacts(
                 .05 * anchors.width <= x <= .95 * anchors.width
                 and .05 * anchors.height <= y <= .95 * anchors.height
             ):
-                raise ValueError(f"anchor {label.anchor!r} is within 5% of the image edge or outside at frame {frame}")
+                raise AnatomyQAError(qa, f"Anchor safe-margin failed for {label.anchor!r} at frame {frame}")
     sources = qa.get("sources_used", [])
     if not isinstance(sources, list) or any(source not in ("bodyparts3d", "hubmap", "z-anatomy") for source in sources):
         raise ValueError("qa.json sources_used must be a list of catalog source identifiers")
     return anchors, tuple(sources)
 
 
-def _run_anatomy3d_command(argv: list[str], log_path: Path, *, timeout: int) -> None:
-    with log_path.open("ab") as log:
+def _run_anatomy3d_command(
+    argv: list[str], log_path: Path, *, timeout: int, blender: bool = False,
+) -> None:
+    with log_path.open("a+b") as log:
+        start = log.tell()
         try:
             result = subprocess.run(
                 prepare_subprocess_argv(argv), env=child_env(),
                 stdout=log, stderr=subprocess.STDOUT, check=False, timeout=timeout,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
-            raise ValueError(f"{Path(argv[0]).name} failed: {error}; log: {log_path}") from error
+            raise ValueError(f"{Path(argv[0]).name} failed: {error}") from error
+        if not blender and not result.returncode:
+            return
+        end = log.seek(0, os.SEEK_END)
+        log.seek(max(start, end - 16_384))
+        tail = log.read(16_384).decode("utf-8", errors="replace").strip()
+    # Blender may exit zero after printing a Python traceback. Its shutdown log can follow it.
+    if blender:
+        matches = re.findall(r"^((?:\w+\.)*(?:\w+Error|\w*Exception):[^\r\n]+)", tail, re.MULTILINE)
+        if matches:
+            line = matches[-1]
+            if line.split(":", 1)[0].rsplit(".", 1)[-1] == "AnatomyQAError":
+                raise AnatomyQAError({}, line)
+            raise ValueError(line)
     if result.returncode:
-        raise ValueError(f"{Path(argv[0]).name} exited {result.returncode}; log: {log_path}")
+        lines = tail.splitlines()
+        diagnostic = next((line for line in reversed(lines) if line.startswith("Error:")), "")
+        detail = f": {diagnostic or lines[-1]}" if lines else ""
+        raise ValueError(f"{Path(argv[0]).name} exited {result.returncode}{detail}")
 
 
 def _check_anatomy3d_paths(*paths: Path) -> None:
@@ -638,7 +661,7 @@ def _build_anatomy3d_clip(
     _run_anatomy3d_command(
         [str(blender), "-b", "--factory-startup", "-P", str(Path(anatomy3d_run.__file__).resolve()),
          "--", str(request.resolve())],
-        log, timeout=max(600, scene.duration_frames * 20),
+        log, timeout=max(600, scene.duration_frames * 20), blender=True,
     )
     _anatomy3d_artifacts(output, scene, starts)
     png_files = list(output.glob("*.png"))
@@ -706,9 +729,14 @@ def _render_anatomy_scene(
             if hashes != {name: sha256_file(cached / name) for name in names}:
                 raise ValueError("Anatomy3d cache checksum mismatch")
             anchors, sources_used = _anatomy3d_artifacts(cached, scene, starts)
-        except (OSError, ValueError):
+        except (OSError, ValueError, AnatomyQAError):
+            # A rejected cache entry is only a miss, regardless of the outcome of the next build.
+            cache_hit = False
+        else:
+            cache_hit = True
+        if not cache_hit:
             try:
-                with TemporaryDirectory(prefix=f".{scene.id}-", dir=cache_dir) as tmp:
+                with TemporaryDirectory(prefix=f".{scene.id}-", dir=cache_dir, ignore_cleanup_errors=True) as tmp:
                     temp = Path(tmp)
                     _check_anatomy3d_paths(
                         temp / "png/anatomy3d-12345678/frame_9999.png",
@@ -718,8 +746,24 @@ def _render_anatomy_scene(
                     _build_anatomy3d_clip(scene, starts, blender=blender, temp=temp, log=log)
                     anchors, sources_used = _anatomy3d_artifacts(temp / "bundle", scene, starts)
                     replace_directory_atomic(temp / "bundle", cached)
-            except (OSError, ValueError) as error:
-                raise ValueError(f"Scene {scene.id} anatomy_3d: {error}; log: {log}") from error
+            except (OSError, RuntimeError, ValueError) as error:
+                message = f"Scene {scene.id} anatomy_3d: {error}; log: {log}"
+                if isinstance(error, AnatomyQAError):
+                    if re.search(r"safe.margin|framing|\blabels?\b", str(error), re.IGNORECASE):
+                        raise validation_error(
+                            "produce", ANATOMY3D_LAYOUT_CODE,
+                            Target(file="storyboard/storyboard.yaml", scene=scene.id, field="anatomy3d"),
+                            message, evidence=(str(log),), details={"findings": [{
+                                "scenes": [scene.id], "rule": ANATOMY3D_LAYOUT_CODE, "message": message,
+                            }]},
+                        ) from error
+                    raise validation_error(
+                        "produce", "anatomy3d.qa", Target(scene=scene.id), message, evidence=(str(log),),
+                    ) from error
+                raise validation_error(
+                    "produce", "anatomy3d.build", Target(scene=scene.id), message,
+                    klass="code_defect", evidence=(str(log),),
+                ) from error
         public_bundle.mkdir(parents=True, exist_ok=True)
         for name in names:
             shutil.copyfile(cached / name, public_bundle / name)
@@ -1063,7 +1107,7 @@ def _produce_v2_inner(
             cache_valid = canonical_json_hash(expected_input) == canonical_json_hash(cached_input)
             if cache_valid and storyboard.quality_profile == "r5_v1":
                 validate_r5_render_report(layout.artifact_root, renders_dir)
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, AnatomyQAError):
             cache_valid = False
     promoted_qa_valid = False
     if cache_valid:
