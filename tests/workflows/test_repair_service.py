@@ -2985,3 +2985,41 @@ def test_existing_asset_followup_recovers_scenes_from_incident(tmp_path):
     assert repair_service.ask_after_existing_asset_repair(tmp_path, project.name, guide, 'Không có hình.')
     followup = doctor_questions.open_question(tmp_path, project.name)
     assert 'S02, S03' in followup['question']
+
+
+def test_repair_once_syncs_open_ticket_opened_by_runner_without_calling_diagnose(tmp_path, monkeypatch):
+    from healthvideo.workflows import app_update, holds, incidents
+
+    project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
+    slug = project.name
+    logs = tmp_path / 'topics/logs' / slug
+    logs.mkdir(parents=True)
+    monkeypatch.setattr(app_update, 'startup_version', lambda: {'hash': 'abc1234', 'date': '2026-12-01T10:00:00+00:00'})
+    monkeypatch.setattr(repair, '_active', lambda *_: False)
+
+    failure = incidents.Incident(
+        '001',
+        'shorts_plan',
+        'shorts_plan.invalid',
+        incidents.Target(file='posts/shorts-plan.yaml'),
+        'fixture-fp',
+        'deterministic_data',
+        'Đã hết ngân sách xử lý kỹ thuật cho đích này.',
+    )
+    ticket_path = incidents.open_ticket(tmp_path, slug, failure, cause=failure.message)
+    incidents.write_blocked(holds.path_for(tmp_path, slug), failure.message, failure)
+
+    # Ensure leader-repair.yaml has neither phase='awaiting_dev' nor dev_ticket set.
+    assert holds.read_repair(logs / repair.REPORT) == {}
+
+    diagnose_calls = []
+    monkeypatch.setattr(repair, '_ask', lambda *a, **kw: diagnose_calls.append((a, kw)))
+
+    assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
+    assert diagnose_calls == []
+
+    updated = holds.read_repair(logs / repair.REPORT)
+    assert updated['phase'] == 'awaiting_dev'
+    assert updated['dev_ticket'] == f'topics/dev-tickets/{ticket_path.stem}.yaml'
+    assert updated['incident_key'] == failure.key()
+

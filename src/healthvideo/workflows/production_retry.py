@@ -667,6 +667,21 @@ def agent_retry_status(root: Path, project_dir: Path, step: str, fingerprint: st
         return {"allowed": True, "kind": None, "attempts": 0, "reason": None, "retry_after": None}
     allowed = (record["kind"] == "transient" and record["attempts"] < MAX_TRANSIENT_ATTEMPTS
                and (now or _now()) >= datetime.fromisoformat(record["retry_after"]))
+    if not allowed:
+        if ("incident" in record
+                and incidents.ticket_retry_pending(
+                    root, project_dir.name, incidents.incident_from_data(record["incident"])
+                )):
+            allowed = True
+        else:
+            rev = record.get("revision") or (record.get("incident") or {}).get("revision")
+            if not rev and (project_dir / "project.yaml").is_file():
+                try:
+                    rev = _revision(project_dir)
+                except ValueError:
+                    rev = None
+            if rev and incidents.station_ticket_retry_pending(root, project_dir.name, str(rev), step):
+                allowed = True
     return {**record, "allowed": allowed}
 
 

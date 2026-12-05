@@ -411,3 +411,53 @@ def test_classify_exception_review_budget_is_doctor_decision(tmp_path):
     )
     inc = incidents.classify_exception(err, revision="001", station="visual_review")
     assert inc.klass == "doctor_decision"
+
+
+def test_old_failed_attempts_before_ticket_release_not_counted_toward_budget(tmp_path, monkeypatch):
+    clock = [datetime(2026, 12, 1, 10, 0, 0, tzinfo=UTC)]
+
+    def tick() -> datetime:
+        clock[0] += timedelta(seconds=1)
+        return clock[0]
+
+    monkeypatch.setattr(incidents, "_now", tick)
+
+    fail(tmp_path, sample(input_hash="H1"))
+    fail(tmp_path, sample(input_hash="H2"))
+    assert incidents.preview_decision(tmp_path, "topic", sample(input_hash="H3"), now=tick()).action == "ticket"
+
+    incidents.record_release(tmp_path, "topic", sample(input_hash="H1").key(), "ticket_fixed")
+    assert incidents.dispatch_decide(tmp_path, "topic", sample(input_hash="H3"), now=tick()).action == "run"
+
+    fail(tmp_path, sample(input_hash="H3"))
+    assert incidents.preview_decision(tmp_path, "topic", sample(input_hash="H4"), now=tick()).action == "run"
+    assert incidents.preview_decision(tmp_path, "topic", sample(input_hash="H3"), now=tick()).action == "skip_no_change"
+
+    fail(tmp_path, sample(input_hash="H4"))
+    assert incidents.preview_decision(tmp_path, "topic", sample(input_hash="H5"), now=tick()).action == "ticket"
+
+
+def test_open_ticket_updates_generic_cause_and_klass_on_existing_open_ticket(tmp_path):
+    generic = "Đã hết ngân sách xử lý kỹ thuật cho đích này."
+    inc_det = sample(klass="deterministic_data", target=incidents.Target(file="posts/shorts-plan.yaml"))
+    path = incidents.open_ticket(tmp_path, "topic", inc_det, cause=generic)
+    initial = read_yaml(path)
+    assert initial["status"] == "open"
+    assert initial["cause"] == generic
+    assert initial["klass"] == "deterministic_data"
+
+    inc_code = replace(inc_det, klass="code_defect")
+    specific = "ValueError: shorts-plan.yaml thiếu safe_zone_checked ở CL01."
+    path2 = incidents.open_ticket(tmp_path, "topic", inc_code, cause=specific)
+    assert path2 == path
+    updated = read_yaml(path)
+    assert updated["status"] == "open"
+    assert updated["cause"] == specific
+    assert updated["klass"] == "code_defect"
+
+    # A subsequent generic or less specific call must not overwrite the specific cause.
+    incidents.open_ticket(tmp_path, "topic", inc_det, cause="Other generic details")
+    kept = read_yaml(path)
+    assert kept["cause"] == specific
+    assert kept["klass"] == "code_defect"
+

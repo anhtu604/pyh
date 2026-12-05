@@ -1453,7 +1453,7 @@ def _doctor_release(
         return False
     missing = _missing_dependencies(layout, failure)
     if missing:
-        incidents.decide(root, slug, failure, missing_inputs=missing)
+        incidents.preview_decision(root, slug, failure, missing_inputs=missing)
         _record_deferred_answer(root, slug, failure, question_id)
         return False
     open_question = doctor_questions.open_question(root, slug)
@@ -1477,7 +1477,7 @@ def _doctor_release(
                 incidents.record_attempt(root, slug, failure, f'doctor:{question_id}')
             return True
         incidents.record_release(root, slug, failure.key(), 'doctor_decision')
-        if incidents.decide(root, slug, failure).action != 'run':
+        if incidents.preview_decision(root, slug, failure, dispatch=True).action != 'run':
             return False
         incidents.record_attempt(root, slug, failure, f'doctor:{question_id}')
     return True
@@ -1867,7 +1867,7 @@ def _try_apply_playbook(
             _, presentation_signature = directed
             if _presentation_limit_reached(_presentation_counts(counts), presentation_signature):
                 return None
-    if incidents.decide(root, slug, failure, role=rule.delegate_role, missing_inputs=missing).action != 'run':
+    if incidents.preview_decision(root, slug, failure, role=rule.delegate_role, missing_inputs=missing).action != 'run':
         return None
 
     new_count = used + 1
@@ -2077,7 +2077,7 @@ def _diagnose_once(root: Path, slug: str, failure: incidents.Incident,
     if cache.is_file():
         return Diagnosis.model_validate(read_yaml(cache))
     diagnostic = _stage_incident(root, slug, failure, 'repair_diagnose')
-    if incidents.decide(root, slug, diagnostic).action != 'run':
+    if incidents.dispatch_decide(root, slug, diagnostic).action != 'run':
         return None
     prompt += (
         '\nIncident có cấu trúc: ' + json.dumps(asdict(failure), ensure_ascii=False)
@@ -2732,7 +2732,7 @@ def _escalate_to_supervisor(
             and _escalation_matches_failure(root, slug, existing, failure, signature)):
         return existing
     missing = _missing_dependencies(layout, failure)
-    decision = incidents.decide(root, slug, failure, missing_inputs=missing)
+    decision = incidents.preview_decision(root, slug, failure, missing_inputs=missing)
     if decision.action == 'ticket':
         return _hold_for_dev(root, slug, failure, rec, cause=cause,
                              files=tuple(diag.get('files') or ()))
@@ -3066,7 +3066,7 @@ def _handle_validation_rejection(
         if existing_key.startswith(f'escalation:validation:{val_key}'):
             return 'needs_attention'
     doctor_failure = _validation_escalation(failure, guidance_step, feedback, val_key, prior_count)
-    decision = incidents.decide(root, slug, doctor_failure)
+    decision = incidents.preview_decision(root, slug, doctor_failure)
     if decision.action == 'ask_doctor':
         if existing is not None:
             doctor_questions.supersede(root, slug, reason='Cập nhật câu hỏi bác sĩ về lỗi bộ kiểm lặp.')
@@ -4674,7 +4674,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         return 'needs_attention'
     missing = _missing_dependencies(layout, failure)
     if missing:
-        incidents.decide(root, slug, failure, missing_inputs=missing)
+        incidents.preview_decision(root, slug, failure, missing_inputs=missing)
         dependency_wait = {'incident_key': failure.key(), 'owner': 'repair_engineer', 'missing': list(missing)}
         if (not waiting_dev and not doctor_questions.open_question(root, slug)
                 and record.get('dependency_wait') != dependency_wait):
@@ -4698,13 +4698,24 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         linked_ticket and (waiting_dev
                            or record.get('incident_key') == failure.key())
     ) else None
-    if ticket is None and waiting_dev:
-        ticket = next(
-            (t for t in incidents.open_tickets(root)
-             if t.get('slug') == slug
-             and t.get('revision') in {None, '', layout.manifest.active_revision}),
-            None,
-        )
+    if ticket is None:
+        if waiting_dev:
+            ticket = next(
+                (t for t in incidents.open_tickets(root)
+                 if t.get('slug') == slug
+                 and t.get('revision') in {None, '', layout.manifest.active_revision}),
+                None,
+            )
+        else:
+            fault = failure._fault()
+            ticket = next(
+                (t for t in incidents.open_tickets(root)
+                 if t.get('slug') == slug
+                 and t.get('revision') in {None, '', layout.manifest.active_revision}
+                 and (t.get('incident_key') == failure.key()
+                      or (t.get('revision'), t.get('station'), t.get('code'), t.get('target')) == fault)),
+                None,
+            )
     # Section D & F: obsolete or still-exhausted review-budget tickets never hold a project in awaiting_dev.
     for open_t in list(incidents.open_tickets(root)):
         if open_t.get('slug') != slug or open_t.get('revision') not in {None, '', layout.manifest.active_revision}:
@@ -4747,11 +4758,29 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             failure = _blocked_incident(root, slug, layout, detail)
         ticket = None
         record.pop('dev_ticket', None)
+    if (ticket is None and incidents.ticket_retry_pending(root, slug, failure)
+            and incidents.preview_decision(root, slug, failure, dispatch=True).action == 'run'):
+        held_production = production_incident(root, slug, project_dir=project)
+        resumes_production = held_production is not None and held_production._fault() == failure._fault()
+        if resumes_production:
+            holds.clear_block(root, slug)
+        else:
+            _release(root, slug)
+        record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
+        record.pop('dev_ticket', None)
+        holds.write_repair(record_path, record)
+        return 'retry_requested'
     if waiting_dev or ticket is not None:
         if ticket is None:
             return 'awaiting_dev'
         ticket = _auto_release_ticket(root, slug, ticket)
         if ticket['status'] != 'fixed':
+            rel_ticket = f"topics/dev-tickets/{ticket['id']}.yaml"
+            if (record.get('phase') != 'awaiting_dev'
+                    or record.get('dev_ticket') != rel_ticket
+                    or record.get('incident_key') != failure.key()):
+                record.update(phase='awaiting_dev', dev_ticket=rel_ticket, incident_key=failure.key())
+                holds.write_repair(record_path, record)
             doctor_questions.supersede_kind(root, slug, 'escalation', reason='Đã chuyển sang phiếu kỹ thuật.')
             return 'awaiting_dev'
         incidents._record_ticket_release(root, ticket)
@@ -4766,7 +4795,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         held_production = production_incident(root, slug, project_dir=project)
         resumes_production = held_production is not None and held_production.key() == ticket_failure.key()
         if incidents.preview_decision(
-            root, slug, ticket_failure, production_dispatch=resumes_production,
+            root, slug, ticket_failure, dispatch=True,
         ).action != 'run':
             return 'awaiting_dev'
         recovered = _recover_doctor_answer(root, slug, layout, logs, detail=detail)
@@ -4788,12 +4817,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 # Keep the fingerprint until the runner reserves the ticket release and runs produce.
                 holds.clear_block(root, slug)
             else:
-                if incidents.decide(root, slug, ticket_failure).action != 'run':
-                    return 'awaiting_dev'
                 _release(root, slug)
         else:
-            if not resumes_production:
-                incidents.decide(root, slug, ticket_failure)
             record = holds.read_repair(record_path) or {
                 'revision': layout.manifest.active_revision, 'attempts': record.get('attempts', 0),
             }
@@ -4954,8 +4979,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     if (not local_r5 and failure.klass in {'code_defect', 'deterministic_data'}
             and production_incident(root, slug) is not None):
         ticket_retry = incidents.production_ticket_retry_pending(root, slug, failure.key())
-        decision = (incidents.preview_decision(root, slug, failure, production_dispatch=True)
-                    if ticket_retry else incidents.decide(root, slug, failure))
+        decision = incidents.preview_decision(root, slug, failure, dispatch=True)
         if decision.action == 'ticket':
             _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
             return 'awaiting_dev'
@@ -5012,7 +5036,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     if failure.klass == 'transient':
         if not record.get('transient_retry_pending') and production_incident(root, slug) is None:
             incidents.record_attempt(root, slug, failure, 'failed')
-        decision = incidents.decide(root, slug, failure)
+        decision = incidents.preview_decision(root, slug, failure, now=now)
         if decision.action == 'retry_after':
             record.update(phase='cooldown', transient_retry_pending=True,
                           retry_after=decision.retry_at.isoformat(),
@@ -5042,7 +5066,11 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             return 'retry_requested'
         return 'awaiting_dev' if (outcome or {}).get('awaiting_dev') else 'exhausted'
     if failure.klass == 'deterministic_data' and failure.target.file and presentation_plan is None:
-        routing = incidents.decide(root, slug, failure, writable=lambda _: False)
+        routing = incidents.preview_decision(root, slug, failure, writable=lambda _: False)
+        if (routing.action == 'route_to_owner'
+                and (incidents.routing_code(failure) == 'dispatch'
+                     or change_request.is_dispatch_placeholder(failure.message))):
+            routing = incidents.preview_decision(root, slug, failure)
         target = failure.target
         if (routing.action == 'route_to_owner' and incidents.routing_code(failure) != 'dispatch'
                 and not change_request.is_dispatch_placeholder(failure.message)):
@@ -5061,7 +5089,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 return 'awaiting_dev'
             return 'needs_attention'
         elif routing.action == 'ticket':
-            _hold_for_dev(root, slug, failure, record, cause=failure.message or reason)
+            _hold_for_dev(root, slug, failure, record, cause=failure.message or routing.reason or reason)
             return 'awaiting_dev'
     for station in ('repair_diagnose', 'repair_accept'):
         previous = _stage_incident(root, slug, failure, station)
@@ -5149,7 +5177,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 incidents.record_release(root, slug, failure.key(), 'new_evidence')
             # The first failed production attempt may be handed to its owner. A repeat
             # with the same input requires new evidence or a change to that input.
-            if dispatched and incidents.decide(root, slug, failure).action != 'run':
+            if dispatched and incidents.preview_decision(root, slug, failure, dispatch=True).action != 'run':
                 guide = persisted_guidance.read(logs / 'leader-guidance.yaml', project, failure.revision)
                 if (guide and (guide.get('origin') or {}).get('incident_key') == failure.key()
                         and guidance_step_allowed(layout.manifest.state, guide.get('step'))):
@@ -5195,12 +5223,12 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             record['attempts'] = max(0, record['attempts'] - 1)
             failure = replace(failure, klass='code_defect',
                               evidence=(*plan.evidence, _diagnosis_cache(logs, failure).relative_to(root).as_posix()))
-            if incidents.decide(root, slug, failure).action == 'ticket':
+            if incidents.preview_decision(root, slug, failure).action == 'ticket':
                 _hold_for_dev(root, slug, failure, record, cause=plan.cause, files=tuple(plan.files))
         else:
             repair_stage = 'repair_accept'
             acceptance = _stage_incident(root, slug, failure, repair_stage)
-            if incidents.decide(root, slug, acceptance).action != 'run':
+            if incidents.dispatch_decide(root, slug, acceptance).action != 'run':
                 _hold_for_dev(root, slug, failure, record, cause=plan.cause)
                 return 'awaiting_dev'
             repair_after = {relative: (root / relative).read_bytes()
@@ -5249,7 +5277,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 or error_incident.klass == 'transient'):
             stage = replace(stage, klass='transient')
             incidents.record_attempt(root, slug, stage, 'failed')
-            decision = incidents.decide(root, slug, stage)
+            decision = incidents.preview_decision(root, slug, stage)
             record['attempts'] = max(0, record['attempts'] - 1)
             record['transient_failures'] = len(incidents.attempts_for(root, slug, stage.key()))
             if decision.action == 'ticket':

@@ -343,18 +343,19 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         selected = agent[0] if agent else resume or guided or step
         if block and layout:
             failure = repair_service._blocked_incident(root, slug, layout, block["reason"])
-            stale_visual_exhausted = (
-                incidents.routing_code(failure) in {"needs_asset.visual_exhausted", "needs_new_visual.exhausted"}
-                and (layout.artifact_root / visual_review.CANDIDATES).is_file()
-                and not visual_review.has_exhausted_assets(layout.artifact_root)
-            )
-            if (not stale_visual_exhausted and guided is None
-                    and incidents.routing_code(failure).startswith("needs_asset.")
-                    and not production_retry.agent_records(root, slug)):
-                return _repair_action(root, slug, layout, failure, now)
-            stage = incidents.review_stage(failure, exhausted=True)
-            if stage and review_status(layout.artifact_root, stage)["exhausted"]:
-                return _repair_action(root, slug, layout, failure, now)
+            if not incidents.ticket_retry_pending(root, slug, failure):
+                stale_visual_exhausted = (
+                    incidents.routing_code(failure) in {"needs_asset.visual_exhausted", "needs_new_visual.exhausted"}
+                    and (layout.artifact_root / visual_review.CANDIDATES).is_file()
+                    and not visual_review.has_exhausted_assets(layout.artifact_root)
+                )
+                if (not stale_visual_exhausted and guided is None
+                        and incidents.routing_code(failure).startswith("needs_asset.")
+                        and not production_retry.agent_records(root, slug)):
+                    return _repair_action(root, slug, layout, failure, now)
+                stage = incidents.review_stage(failure, exhausted=True)
+                if stage and review_status(layout.artifact_root, stage)["exhausted"]:
+                    return _repair_action(root, slug, layout, failure, now)
         if (selected == "produce" and not (agent or resume or guided)
                 and visual_review_pending() and not invalid_shorts()):
             selected = "visual_review"

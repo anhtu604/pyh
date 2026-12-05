@@ -2064,14 +2064,52 @@ def _run_agent_invocation(
             if mark_blocked_on_failure:
                 _mark_blocked(root, entry.slug, reason, report, failure=pre_incident)
             return "blocked", None, None, {"error": reason, "incident": pre_incident}
-        decision = incidents._decide(
+        if is_project_paused(root, entry.slug):
+            return "paused", None, None, None
+        if app_update.update_pending(root):
+            return "blocked", None, None, {"error": f"bước {step} đang chờ xưởng tiếp tục."}
+        now = production_retry._now()
+        with _topic_lock(entry.slug):
+            status = agent_retry_status(root, project_dir, step, fingerprint)
+        if not status["allowed"] or status.get("kind") is not None:
+            preview = incidents.preview_decision(
+                root,
+                entry.slug,
+                pre_incident,
+                role=owner_role.id,
+                writable=writable_fn,
+                missing_inputs=missing_inputs,
+                now=now,
+                dispatch=True,
+            )
+            if preview.action == "run":
+                has_pending_ticket = (
+                    incidents.ticket_retry_pending(root, entry.slug, pre_incident)
+                    or incidents.station_ticket_retry_pending(root, entry.slug, pre_incident.revision, step)
+                )
+                if not status["allowed"] and not has_pending_ticket:
+                    waiting = (
+                        f"đang chờ thử lại lúc {status['retry_after']}"
+                        if status["retry_after"]
+                        else "cần sửa đầu vào hoặc cấu hình"
+                    )
+                    blocked_reason = f"bước {step}: {waiting}; {status['reason']}"
+                    failure = incidents.incident_from_data(status["incident"]) if "incident" in status else pre_incident
+                    if mark_blocked_on_failure:
+                        _mark_blocked(root, entry.slug, blocked_reason, report, failure=failure)
+                    return "blocked", None, None, {"error": blocked_reason, "incident": failure}
+                if has_pending_ticket and status.get("kind") is not None:
+                    with _topic_lock(entry.slug):
+                        clear_agent_retry(root, entry.slug, step)
+        decision = incidents.dispatch_decide(
             root,
             entry.slug,
             pre_incident,
             role=owner_role.id,
             writable=writable_fn,
             missing_inputs=missing_inputs,
-            now=production_retry._now(),
+            now=now,
+            consume_station_tickets=True,
         )
         if decision.action != "run":
             if decision.action == "wait_dependency":
@@ -2158,19 +2196,6 @@ def _run_agent_invocation(
                 _mark_blocked(root, entry.slug, reason, report, failure=pre_incident)
             return "blocked", None, None, {"error": reason, "decision": decision, "incident": pre_incident}
 
-        with _topic_lock(entry.slug):
-            status = agent_retry_status(root, project_dir, step, fingerprint)
-            if not status["allowed"]:
-                waiting = (
-                    f"đang chờ thử lại lúc {status['retry_after']}"
-                    if status["retry_after"]
-                    else "cần sửa đầu vào hoặc cấu hình"
-                )
-                blocked_reason = f"bước {step}: {waiting}; {status['reason']}"
-                failure = incidents.incident_from_data(status["incident"]) if "incident" in status else pre_incident
-                if mark_blocked_on_failure:
-                    _mark_blocked(root, entry.slug, blocked_reason, report, failure=failure)
-                return "blocked", None, None, {"error": blocked_reason, "incident": failure}
         before = deps.code_snapshot(root) if deps.code_snapshot is not None else None
         reviewing = step in {"script_review", "product_review"}
         guidance = _active_leader_guidance(root, project_dir)
@@ -2617,7 +2642,7 @@ def _run_agent_invocation(
                 )
             now = production_retry._now()
             incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
-            fail_decision = incidents._decide(root, entry.slug, fail_inc, now=now)
+            fail_decision = incidents.preview_decision(root, entry.slug, fail_inc, now=now)
             guided_scope_rejection = bool(
                 scope_rejected
                 and guidance is not None
@@ -2698,7 +2723,7 @@ def _run_agent_invocation(
                     )
                     now = production_retry._now()
                     incidents._record_attempt_at(root, entry.slug, stalled_inc, "failed", now)
-                    stalled_decision = incidents._decide(root, entry.slug, stalled_inc, now=now)
+                    stalled_decision = incidents.preview_decision(root, entry.slug, stalled_inc, now=now)
                     if stalled_decision.action == "ticket" and _is_needs_asset_failure(
                         project_dir, stalled_inc,
                     ):
@@ -2751,7 +2776,7 @@ def _run_agent_invocation(
                 )
             now = production_retry._now()
             incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
-            fail_decision = incidents._decide(root, entry.slug, fail_inc, now=now)
+            fail_decision = incidents.preview_decision(root, entry.slug, fail_inc, now=now)
             asked_about_asset = False
             if fail_inc.klass == "deterministic_data" and guidance and guidance.get("step") == step:
                 from healthvideo.workflows.repair_service import (
@@ -3281,7 +3306,7 @@ def _execute_produce(
             if is_project_paused(root, entry.slug) or app_update.update_pending(root):
                 return False, "Lượt dựng đang chờ xưởng tiếp tục.", None
             now = production_retry._now()
-            dispatch = incidents.preview_decision(root, entry.slug, prod_inc, now=now, production_dispatch=True)
+            dispatch = incidents.preview_decision(root, entry.slug, prod_inc, now=now, dispatch=True)
             if dispatch.action == "run":
                 if ticket_incident and not product_review.reset_cycle_for_rebuild(
                     project_dir, reason=ticket_incident.code, advance_cycle=False,
@@ -3289,7 +3314,7 @@ def _execute_produce(
                     return False, None, None  # Wait for the current product state writer.
                 if prod_inc.code != "dispatch":
                     clear_agent_retry(root, entry.slug, "produce")
-            dispatch = incidents._decide(root, entry.slug, prod_inc, now=now, production_dispatch=True)
+            dispatch = incidents.dispatch_decide(root, entry.slug, prod_inc, now=now, consume_station_tickets=True)
             if dispatch.action != "run":
                 if dispatch.action == "ticket":
                     _record_outcome(report, entry.slug, "submission_rejected")
@@ -3317,6 +3342,59 @@ def _execute_produce(
             decision.submission_fingerprint(root, project_dir, deps.read_state(project_dir), "produce", brief),
         )
         _record_outcome(report, entry.slug, "submitted")
+        return True, None, None
+
+
+def _execute_python_step(
+    root: Path,
+    deps: RunDeps,
+    entry: QueueEntry,
+    project_dir: Path,
+    report: RunReport,
+    step: str,
+) -> tuple[bool, str | None, incidents.Incident | None]:
+    """Run a non-produce Python step inside an incident claim/dispatch_decide/record_attempt gate."""
+    from contextlib import ExitStack
+
+    rev_id = _active_revision_id(project_dir)
+    fp = agent_fingerprint(root, project_dir, step, "")
+    prior_failed = _matching_failed_incident(root, entry.slug, rev_id, step, fp)
+    if prior_failed is None:
+        py_inc = incidents.Incident(rev_id, step, "dispatch", _step_default_target(step), fp, "deterministic_data")
+    else:
+        py_inc = prior_failed
+    with ExitStack() as claim_stack:
+        claimed = claim_stack.enter_context(incidents.claim_incident(root, entry.slug, py_inc.key()))
+        if not claimed:
+            return False, f"bước {step} đang được tiến trình khác giữ khóa", py_inc
+        if is_project_paused(root, entry.slug):
+            return False, None, None
+        if app_update.update_pending(root):
+            return False, f"bước {step} đang chờ xưởng tiếp tục.", None
+        dispatch = incidents.dispatch_decide(
+            root, entry.slug, py_inc, now=production_retry._now(), consume_station_tickets=True,
+        )
+        if dispatch.action != "run":
+            if dispatch.action == "ticket":
+                _record_outcome(report, entry.slug, "submission_rejected")
+                cause = py_inc.message or dispatch.reason
+                files = (py_inc.target.file,) if py_inc.target.file else ()
+                incidents.open_ticket(root, entry.slug, py_inc, cause=cause, files=files)
+                return False, f"Chờ dev lead sửa code: {cause}", py_inc
+            return False, f"bước {step}: {dispatch.reason}", py_inc
+        try:
+            deps.python_steps[step](project_dir)
+        except Exception as exc:  # noqa: BLE001 — one failing topic is blocked, the queue keeps going
+            now = production_retry._now()
+            fail_inc = incidents.exception_incident(exc, revision=rev_id, station=step, input_hash=fp)
+            if fail_inc.target == incidents.Target():
+                fail_inc = replace(fail_inc, target=_step_default_target(step))
+            incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
+            fail_decision = incidents.preview_decision(root, entry.slug, fail_inc, now=now)
+            if fail_decision.action == "ticket" and not fail_inc.code.startswith("unclassified."):
+                incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message or _sanitize_reason(exc))
+            return False, f"{type(exc).__name__}: {exc}", fail_inc
+        incidents._record_attempt_at(root, entry.slug, py_inc, "submitted", production_retry._now())
         return True, None, None
 
 
@@ -3555,7 +3633,7 @@ def _prepare_station07_visual(
     if answer.step == 'script_review':
         reset_for_doctor_guidance(project, qid, require_script_rewrite=False)
         if answer.released:
-            incidents.decide(root, project.name, answer.incident)
+            incidents.dispatch_decide(root, project.name, answer.incident)
         return (
             'Chấm lại các issue sau khi đã sửa storyboard. '
             'Đối chiếu từng part và xác nhận trạng thái issue trong báo cáo.\n' + note, {}
@@ -4289,15 +4367,19 @@ def _run_topic(
                                               station=step)
                             break
                     else:
-                        try:
-                            deps.python_steps[step](project_dir)
-                        except Exception as exc:  # noqa: BLE001 — one failing topic is blocked, the queue keeps going
-                            _mark_blocked(
-                                root,
-                                entry.slug,
-                                f"bước {step} lỗi: {type(exc).__name__}: {exc}",
-                                report, error=exc, station=step,
-                            )
+                        ok, err, fail_inc = _execute_python_step(
+                            root, deps, entry, project_dir, report, step,
+                        )
+                        if not ok:
+                            if err and not (is_project_paused(root, entry.slug) or app_update.update_pending(root)):
+                                _mark_blocked(
+                                    root,
+                                    entry.slug,
+                                    f"bước {step} lỗi: {err}",
+                                    report,
+                                    failure=fail_inc,
+                                    station=step,
+                                )
                             break
                 else:
                     _mark_blocked(

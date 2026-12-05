@@ -464,16 +464,27 @@ def _entry(entries: dict[str, dict], incident: Incident) -> dict:
 
 
 def _record_attempt_at(root: Path, slug: str, incident: Incident, outcome: str, at: datetime) -> None:
+    at_utc = at.replace(tzinfo=UTC) if at.tzinfo is None else at.astimezone(UTC)
+    stamp = at.isoformat()
     with _journal(root, slug) as entries:
         entry = _entry(entries, incident)
-        attempt = {"at": at.isoformat(), "outcome": outcome}
+        attempt = {"at": stamp, "outcome": outcome}
         if outcome in _AGENT_FAILURE_OUTCOMES:
             attempt.update(message=incident.message, klass=incident.klass, evidence=list(incident.evidence))
         entry["attempts"].append(attempt)
         if outcome == "failed":
-            for release in entry["releases"]:
-                if datetime.fromisoformat(release["at"]) <= at:
-                    release.setdefault("used_at", at.isoformat())
+            for related in _fault_entries(entries, incident, entry):
+                for release in related["releases"]:
+                    if (_parse_iso_utc(release.get("at")) or at_utc) <= at_utc:
+                        release.setdefault("used_at", stamp)
+                        if release.get("why") == "ticket_fixed":
+                            release.setdefault("dispatched_at", stamp)
+        elif outcome == "dispatched":
+            for related in _fault_entries(entries, incident, entry):
+                for release in related["releases"]:
+                    if (release.get("why") == "new_evidence"
+                            and (_parse_iso_utc(release.get("at")) or at_utc) <= at_utc):
+                        release.setdefault("used_at", stamp)
 
 
 def record_attempt(root: Path, slug: str, incident: Incident, outcome: str) -> None:
@@ -811,6 +822,90 @@ def _scope_decision(root: Path, slug: str, incident: Incident, role: str | None,
     return None
 
 
+def _fault_of_stored(stored: Mapping[str, Any] | None) -> tuple | None:
+    if not isinstance(stored, Mapping):
+        return None
+    target = stored.get("target")
+    if not isinstance(target, Mapping):
+        return None
+    return (stored.get("revision"), stored.get("station"), stored.get("code"), dict(target))
+
+
+def _fault_entries(entries: Mapping[str, dict], incident: Incident, entry: dict) -> list[dict]:
+    fault = incident._fault()
+    entry_key = entry.get("key")
+    related = [row for row in entries.values() if _fault_of_stored(row.get("incident")) == fault]
+    if not any(row is entry or (entry_key is not None and row.get("key") == entry_key) for row in related):
+        related.append(entry)
+    return related
+
+
+def _latest_fault_release_at(related_entries: Sequence[dict]) -> datetime | None:
+    return max(
+        (parsed for row in related_entries for item in row.get("releases", ())
+         if (parsed := _parse_iso_utc(item.get("at"))) is not None),
+        default=None,
+    )
+
+
+def _eligible_release_entries(
+    related_entries: Sequence[dict], entry: dict, incident: Incident, *, why: str | None,
+) -> Sequence[dict]:
+    if why == "ticket_fixed":
+        return related_entries
+    if incident.klass == "doctor_decision":
+        return (entry,)
+    return related_entries
+
+
+def _pending_fault_release(
+    related_entries: Sequence[dict], entry: dict, incident: Incident, *, dispatch: bool,
+) -> dict | None:
+    dispatched_ats = [
+        dt
+        for row in related_entries
+        for attempt in row.get("attempts", ())
+        if attempt.get("outcome") == "dispatched"
+        and (dt := _parse_iso_utc(attempt.get("at"))) is not None
+    ]
+    candidates: list[tuple[datetime, int, dict]] = []
+    idx = 0
+    for row in related_entries:
+        for item in row.get("releases", ()):
+            idx += 1
+            if item.get("used_at"):
+                continue
+            eligible = _eligible_release_entries(related_entries, entry, incident, why=item.get("why"))
+            if not any(row is cand or (row.get("key") is not None and row.get("key") == cand.get("key"))
+                       for cand in eligible):
+                continue
+            at_dt = _parse_iso_utc(item.get("at"))
+            if item.get("why") == "new_evidence" and at_dt is not None and any(d >= at_dt for d in dispatched_ats):
+                continue
+            candidates.append((at_dt or datetime.min.replace(tzinfo=UTC), idx, item))
+    if candidates:
+        return max(candidates, key=lambda cand: (cand[0], cand[1]))[2]
+    if dispatch:
+        ticket_releases: list[tuple[datetime, int, dict]] = []
+        idx = 0
+        for row in related_entries:
+            for item in row.get("releases", ()):
+                idx += 1
+                if item.get("why") == "ticket_fixed" and (at_dt := _parse_iso_utc(item.get("at"))) is not None:
+                    ticket_releases.append((at_dt, idx, item))
+        if ticket_releases:
+            latest = max(ticket_releases, key=lambda cand: (cand[0], cand[1]))[2]
+            if not latest.get("dispatched_at"):
+                used = _parse_iso_utc(latest.get("used_at"))
+                if used is None or all(
+                    (attempt_at := _parse_iso_utc(attempt.get("at"))) is not None and attempt_at < used
+                    for row in related_entries
+                    for attempt in row.get("attempts", ())
+                ):
+                    return latest
+    return None
+
+
 def _production_ticket_release(entry: dict) -> dict | None:
     # Older repair workers could consume the release while waking the queue.
     for item in reversed(entry["releases"]):
@@ -823,26 +918,72 @@ def _production_ticket_release(entry: dict) -> dict | None:
     return None
 
 
+def ticket_retry_pending(root: Path, slug: str, incident: Incident) -> bool:
+    path = _logs(root, slug) / "incidents.yaml"
+    entries = {item["key"]: item for item in _read_journal(path)["incidents"]}
+    entry = _entry(entries, incident)
+    related_entries = _fault_entries(entries, incident, entry)
+    rel = _pending_fault_release(related_entries, entry, incident, dispatch=True)
+    return bool(rel and rel.get("why") == "ticket_fixed")
+
+
+def station_ticket_retry_pending(root: Path, slug: str, revision: str, station: str) -> bool:
+    path = _logs(root, slug) / "incidents.yaml"
+    entries = {item["key"]: item for item in _read_journal(path)["incidents"]}
+    seen_faults: set[str] = set()
+    for row in entries.values():
+        stored = row.get("incident")
+        if not isinstance(stored, Mapping):
+            continue
+        if stored.get("revision") != revision or stored.get("station") != station:
+            continue
+        inc = incident_from_data(dict(stored))
+        fault_key = canonical_json_hash(list(inc._fault()))
+        if fault_key in seen_faults:
+            continue
+        seen_faults.add(fault_key)
+        rel = _pending_fault_release(_fault_entries(entries, inc, row), row, inc, dispatch=True)
+        if rel and rel.get("why") == "ticket_fixed":
+            return True
+    return False
+
+
 def production_ticket_retry_pending(root: Path, slug: str, key: str) -> bool:
     path = _logs(root, slug) / "incidents.yaml"
-    return any(entry["key"] == key and _production_ticket_release(entry)
-               for entry in _read_journal(path)["incidents"])
+    entries = {item["key"]: item for item in _read_journal(path)["incidents"]}
+    entry = entries.get(key)
+    if entry is None:
+        return False
+    if entry.get("incident"):
+        inc = incident_from_data(entry["incident"])
+        rel = _pending_fault_release(_fault_entries(entries, inc, entry), entry, inc, dispatch=True)
+    else:
+        rel = _pending_fault_release(
+            [entry], entry, Incident("", "", "", Target(), "", "code_defect"), dispatch=True,
+        )
+    return bool(rel and rel.get("why") == "ticket_fixed")
 
 
 def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: datetime, *,
+            consume: bool = True, dispatch: bool = False,
             production_dispatch: bool = False) -> Decision:
+    dispatch = dispatch or production_dispatch
     attempts = entry["attempts"]
     failures = [attempt for attempt in attempts if attempt["outcome"] == "failed"]
-    release = next((item for item in reversed(entry["releases"]) if not item.get("used_at")), None)
-    if production_dispatch and release is None:
-        release = _production_ticket_release(entry)
-    if release:
-        release["used_at"] = now.isoformat()
-        # Several approvals or evidence updates before a run coalesce into one entitlement.
-        for item in entry["releases"]:
-            item.setdefault("used_at", release["used_at"])
-            if production_dispatch and item["why"] == "ticket_fixed":
-                item.setdefault("dispatched_at", now.isoformat())
+    related_entries = _fault_entries(entries, incident, entry)
+    release = _pending_fault_release(related_entries, entry, incident, dispatch=dispatch)
+    if release is not None:
+        if consume:
+            stamp = now.isoformat()
+            # Several approvals or evidence updates before a run coalesce into one entitlement.
+            for row in related_entries:
+                for item in row["releases"]:
+                    eligible = _eligible_release_entries(related_entries, entry, incident, why=item.get("why"))
+                    if any(row is cand or (row.get("key") is not None and row.get("key") == cand.get("key"))
+                           for cand in eligible):
+                        item.setdefault("used_at", stamp)
+                        if dispatch and item.get("why") == "ticket_fixed":
+                            item.setdefault("dispatched_at", stamp)
         return Decision("run", "Đã ghi nhận lý do mới cho một lượt xử lý.")
     if incident.klass == "transient" and failures:
         if len(failures) > len(_TRANSIENT_BACKOFF):
@@ -857,14 +998,19 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
         return Decision("ticket", "Sự cố cần dev lead xử lý kỹ thuật.")
     # The storyboard repair worker budgets actual R5 handoffs by fault, across input hashes.
     if incident.klass == "deterministic_data" and not is_local_r5_production(incident):
-        revision, station, code, target = incident._fault()
+        latest_release_at = _latest_fault_release_at(related_entries)
         related_failures = [
-            attempt for related in entries.values()
-            if (stored := related.get("incident"))
-            and (stored["revision"], stored["station"], stored["code"], stored["target"]) ==
-                (revision, station, code, target)
-            and stored["klass"] == "deterministic_data"
-            for attempt in related["attempts"] if attempt["outcome"] == "failed"
+            attempt
+            for related in related_entries
+            if (stored := related.get("incident")) is not None
+            for attempt in related["attempts"]
+            if (attempt.get("klass") or stored.get("klass")) == "deterministic_data"
+            and attempt.get("outcome") == "failed"
+            and (
+                latest_release_at is None
+                or ((attempt_at := _parse_iso_utc(attempt.get("at"))) is not None
+                    and attempt_at > latest_release_at)
+            )
         ]
         if len(related_failures) >= _MAX_TECHNICAL_ATTEMPTS:
             return Decision("ticket", "Đã hết ngân sách xử lý kỹ thuật cho đích này.")
@@ -876,26 +1022,55 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
     return Decision("run", "Đủ điều kiện để xử lý sự cố.")
 
 
-def preview_decision(root: Path, slug: str, incident: Incident, *, now: datetime | None = None,
-                     production_dispatch: bool = False) -> Decision:
+def preview_decision(
+    root: Path, slug: str, incident: Incident, *,
+    role: str | None = None,
+    writable: Callable[[Target], bool] | None = None,
+    missing_inputs: Sequence[str] = (),
+    now: datetime | None = None,
+    dispatch: bool = False,
+    production_dispatch: bool = False,
+) -> Decision:
     """Inspect retry eligibility without spending a release during a dashboard poll."""
+    if missing_inputs:
+        return Decision("wait_dependency", "Còn thiếu đầu vào bắt buộc.", missing=tuple(missing_inputs))
+    if (scoped := _scope_decision(root, slug, incident, role, writable)) is not None:
+        return scoped
     path = _logs(root, slug) / "incidents.yaml"
     entries = {item["key"]: item for item in _read_journal(path)["incidents"]}
-    return _policy(incident, _entry(entries, incident), entries, now or _now(),
-                   production_dispatch=production_dispatch)
+    return _policy(
+        incident, _entry(entries, incident), entries, now or _now(),
+        consume=False, dispatch=dispatch or production_dispatch,
+    )
+
+
+def dispatch_decide(
+    root: Path, slug: str, incident: Incident, *,
+    role: str | None = None,
+    writable: Callable[[Target], bool] | None = None,
+    missing_inputs: Sequence[str] = (),
+    now: datetime | None = None,
+    consume_station_tickets: bool = False,
+) -> Decision:
+    return _decide(
+        root, slug, incident, role=role, writable=writable, missing_inputs=missing_inputs,
+        now=now, dispatch=True, consume_station_tickets=consume_station_tickets,
+    )
 
 
 def decide(root: Path, slug: str, incident: Incident, *, role: str | None = None,
            writable: Callable[[Target], bool] | None = None,
            missing_inputs: Sequence[str] = ()) -> Decision:
-    return _decide(root, slug, incident, role=role, writable=writable, missing_inputs=missing_inputs)
+    return _decide(root, slug, incident, role=role, writable=writable, missing_inputs=missing_inputs, dispatch=False)
 
 
 def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = None,
             writable: Callable[[Target], bool] | None = None,
             missing_inputs: Sequence[str] = (), now: datetime | None = None,
-            production_dispatch: bool = False) -> Decision:
+            dispatch: bool = False, production_dispatch: bool = False,
+            consume_station_tickets: bool = False) -> Decision:
     now = now or _now()
+    dispatch = dispatch or production_dispatch
     with _journal(root, slug) as entries:
         entry = _entry(entries, incident)
         previous = entry.get("decision") if isinstance(entry.get("decision"), dict) else None
@@ -904,13 +1079,32 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
                                 missing=tuple(missing_inputs))
         else:
             decision = _scope_decision(root, slug, incident, role, writable) or _policy(
-                incident, entry, entries, now, production_dispatch=production_dispatch
+                incident, entry, entries, now, consume=True, dispatch=dispatch
             )
+        if dispatch and consume_station_tickets and decision.action == "run":
+            stamp = now.isoformat()
+            for row in entries.values():
+                stored = row.get("incident")
+                if not isinstance(stored, Mapping):
+                    continue
+                if stored.get("revision") != incident.revision or stored.get("station") != incident.station:
+                    continue
+                row_inc = incident_from_data(dict(stored))
+                row_related = _fault_entries(entries, row_inc, row)
+                rel = _pending_fault_release(row_related, row, row_inc, dispatch=True)
+                if rel and rel.get("why") == "ticket_fixed":
+                    for r in row_related:
+                        for item in r["releases"]:
+                            if item.get("why") == "ticket_fixed":
+                                item.setdefault("used_at", stamp)
+                                item.setdefault("dispatched_at", stamp)
         attempts_count = len(entry["attempts"])
         releases_count = len(entry["releases"])
         normal_produce_dispatch = (
-            incident.station == "produce" and incident.code == "dispatch"
+            incident.station in {"produce", "submit_medical", "submit_video"}
+            and incident.code == "dispatch"
             and decision.action == "run"
+            and not entry["releases"]
             and all(attempt.get("outcome") == "submitted" for attempt in entry["attempts"])
         )
         duplicate_idle = (
@@ -1098,6 +1292,14 @@ def _asset_ticket_fix(root: Path, ticket: dict, paths: list[str]) -> str:
     return "assets:" + ",".join(current[name]["png"] for name in paths)
 
 
+_GENERIC_TICKET_CAUSES = frozenset({
+    "",
+    "Đã hết ngân sách xử lý kỹ thuật cho đích này.",
+    "Đã hết lượt thử lại lỗi tạm thời.",
+    "Sự cố cần dev lead xử lý kỹ thuật.",
+})
+
+
 def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
                 files: Sequence[str] = ()) -> Path:
     from healthvideo.workflows import app_update
@@ -1120,6 +1322,20 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
             raise ValueError("Trùng mã phiếu kỹ thuật.")
         if existing and existing["status"] in {"open", "wontfix"}:
             payload = {k: v for k, v in existing.items() if k != "id"}
+            if existing["status"] == "open":
+                existing_cause = str(existing.get("cause") or "").strip()
+                new_cause = str(cause or "").strip()
+                if (
+                    new_cause
+                    and new_cause not in _GENERIC_TICKET_CAUSES
+                    and (
+                        existing_cause in _GENERIC_TICKET_CAUSES
+                        or existing_cause == str(existing.get("code") or "").strip()
+                    )
+                ):
+                    payload["cause"] = cause
+                if incident.klass == "code_defect":
+                    payload["klass"] = "code_defect"
         else:
             previous_fixes = list(existing.get("previous_fixes", [])) if existing else []
             if existing:
@@ -1163,6 +1379,26 @@ def mark_ticket_obsolete(root: Path, ticket_id: str, *, reason: str = "") -> dic
         return ticket
 
 
+def _populate_ticket_incident(entry: dict, ticket: Mapping[str, Any]) -> None:
+    if (
+        entry.get("incident") is None
+        and ticket.get("revision") is not None
+        and ticket.get("station") is not None
+        and ticket.get("code") is not None
+        and isinstance(ticket.get("target"), Mapping)
+    ):
+        entry["incident"] = {
+            "revision": str(ticket["revision"]),
+            "station": str(ticket["station"]),
+            "code": str(ticket["code"]),
+            "target": dict(ticket["target"]),
+            "input_hash": str(ticket.get("input_hash") or ""),
+            "klass": str(ticket.get("klass") or "code_defect"),
+            "message": str(ticket.get("cause") or ""),
+            "evidence": list(ticket.get("evidence") or ()),
+        }
+
+
 def _record_ticket_release(root: Path, ticket: dict[str, Any]) -> None:
     source = f"{ticket['id']}:{ticket['fixed_at']}"
     key = ticket.get("release_incident_key") or ticket["incident_key"]
@@ -1170,6 +1406,7 @@ def _record_ticket_release(root: Path, ticket: dict[str, Any]) -> None:
         entry = entries.setdefault(key, {
             "key": key, "incident": None, "attempts": [], "releases": [], "decision": None,
         })
+        _populate_ticket_incident(entry, ticket)
         if not any(release.get("source") == source for release in entry["releases"]):
             entry["releases"].append({"at": ticket["fixed_at"], "why": "ticket_fixed", "source": source, "commit": ticket["fixed_by"]})
 
@@ -1378,6 +1615,11 @@ def requeue_ticket_assets(root: Path, ticket_id: str) -> list[str]:
                 entry = entries.setdefault(key, {
                     "key": key, "incident": None, "attempts": [], "releases": [], "decision": None,
                 })
+                if held and key == held.key() and key != (ticket.get("release_incident_key") or ticket["incident_key"]):
+                    if entry.get("incident") is None:
+                        entry["incident"] = asdict(held)
+                else:
+                    _populate_ticket_incident(entry, ticket)
                 entry["releases"].append({
                     "at": requeue_at, "why": "ticket_fixed", "source": source, "commit": fixed_by,
                 })
