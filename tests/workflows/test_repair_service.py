@@ -85,6 +85,72 @@ def test_code_defect_opens_ticket_not_question(job):
     assert 'Chờ dev lead sửa code:' in (logs / 'blocked.txt').read_text(encoding='utf-8')
 
 
+def test_repeat_delegation_without_live_handoff_goes_to_dev(job, monkeypatch):
+    from healthvideo.workflows import change_request, decision, incidents
+
+    root, project, logs, _, _, _ = job
+    manifest = read_yaml(project / 'project.yaml')
+    write_yaml_atomic(project / 'project.yaml', {**manifest, 'state': 'draft_ready'})
+    slug = project.name
+    failure = incidents.Incident('001', 'draft', 'fixture.no_progress', incidents.Target(),
+                                 'same-input', 'content_quality', 'Fixture không tiến triển')
+    incidents.write_blocked(logs / 'blocked.txt', failure.message, failure)
+    incidents.record_attempt(root, slug, failure, 'dispatched')
+    monkeypatch.setattr(repair, '_ask', lambda *args: repair.Diagnosis(
+        action='delegate', delegate_role='writer', cause=failure.message,
+        brief='Sửa câu N01.', evidence=['fixture'],
+    ))
+
+    assert repair.repair_once(root, slug) == 'awaiting_dev'
+    assert repair.repair_once(root, slug) == 'awaiting_dev'
+    ticket, = incidents.open_tickets(root)
+    action = decision.next_action(root, slug)
+    assert (action.owner, action.ticket_id) == ('dev', ticket['id'])
+    assert not change_request.pending(project)
+
+
+@pytest.mark.parametrize('role', ['writer', 'medical_expert'])
+def test_repair_diagnosis_cannot_invent_work_from_bare_dispatch(tmp_path, role):
+    from healthvideo.workflows import change_request, incidents
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
+    layout = repair.resolve_project_layout(project)
+    failure = incidents.Incident('001', 'draft', 'dispatch', incidents.Target(), 'same-input', 'deterministic_data')
+    plan = repair.Diagnosis(action='delegate', delegate_role=role, cause='Chạy lại đầu việc.',
+                            brief='Làm lại yêu cầu của bước trước.', evidence=['fixture'])
+
+    phase, delegation = repair._delegate_content_fix(
+        tmp_path, project.name, layout, plan, 1, failure=failure, release_hold=False,
+    )
+    assert (phase, delegation['status']) == ('waiting_input', 'dispatch_without_issue')
+    assert not change_request.pending(project)
+    assert not (layout.artifact_root / 'script/questions.yaml').exists()
+
+
+def test_missing_dependency_persists_owner_and_notifies_once(job):
+    from healthvideo.workflows import chat, incidents
+
+    root, project, logs, _, released, _ = job
+    dependency = 'storyboard/not-yet-provided.yaml'
+    failure = incidents.Incident('001', 'shorts_plan', 'missing_inputs', incidents.Target(),
+                                 'same-input', 'deterministic_data', 'Thiếu đầu vào',
+                                 details={'missing': [dependency]})
+    incidents.write_blocked(logs / 'blocked.txt', failure.message, failure)
+
+    assert repair.repair_once(root, project.name) == 'waiting_dependency'
+    assert repair.repair_once(root, project.name) == 'waiting_dependency'
+    record = repair.holds.read_repair(logs / repair.REPORT)
+    assert record['dependency_wait'] == {
+        'incident_key': failure.key(), 'owner': 'repair_engineer', 'missing': [dependency],
+    }
+    notices = [row for row in chat.load(root, project.name) if dependency in row['text']]
+    assert len(notices) == 1
+    write_yaml_atomic(project / 'revisions/001' / dependency, {'ready': True})
+    assert repair.repair_once(root, project.name) == 'retry_requested'
+    assert released == [(root, project.name)]
+    assert 'dependency_wait' not in repair.holds.read_repair(logs / repair.REPORT)
+
+
 def test_failed_tests_restore_original_code_and_never_release_retry(job, monkeypatch):
     root, project, logs, source, released, stages = job
     before = source.read_bytes()

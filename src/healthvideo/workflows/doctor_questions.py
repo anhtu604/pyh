@@ -108,9 +108,9 @@ def _normalize_context(items: Sequence[Mapping[str, Any]] | None) -> list[dict[s
     return normalized
 
 
-def _normalize_options(options: Sequence[Mapping[str, Any]], *, minimum: int = 2) -> list[dict[str, str]]:
-    if not isinstance(options, Sequence) or isinstance(options, (str, bytes)) or not minimum <= len(options) <= 4:
-        raise ValueError(f'Câu hỏi bác sĩ cần từ {minimum} đến 4 phương án.')
+def _normalize_options(options: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+    if not isinstance(options, Sequence) or isinstance(options, (str, bytes)) or not 2 <= len(options) <= 4:
+        raise ValueError('Câu hỏi bác sĩ cần từ 2 đến 4 phương án.')
     normalized: list[dict[str, str]] = []
     seen_ids: set[str] = set()
     for item in options:
@@ -124,6 +124,8 @@ def _normalize_options(options: Sequence[Mapping[str, Any]], *, minimum: int = 2
         if opt_id in seen_ids:
             raise ValueError(f'Trùng mã phương án: {opt_id}')
         seen_ids.add(opt_id)
+        if opt_id == 'pause_project' and 'Tiếp tục' not in detail:
+            detail = f'{detail} Bấm Tiếp tục trên trang dự án để chạy lại.'.strip()
         entry: dict[str, str] = {'id': opt_id, 'label': label, 'detail': detail}
         for extra_key in ('action', 'delegate_role', 'direction'):
             val = str(item.get(extra_key) or '').strip()
@@ -512,7 +514,7 @@ def ask(
     if not question_clean:
         raise ValueError('Thiếu nội dung câu hỏi bác sĩ.')
 
-    normalized_options = _normalize_options(options, minimum=1 if kind_clean == 'case_conference' else 2)
+    normalized_options = _normalize_options(options)
     normalized_context = _normalize_context(context)
     fp_clean = str(fingerprint or '').strip()
     sig_clean = str(signature or '').strip()

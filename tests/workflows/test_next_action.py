@@ -68,6 +68,21 @@ def test_open_question_and_gate(tmp_path):
     assert (action.kind, action.owner, action.question_id) == ("ask_doctor", "doctor", question["id"])
 
 
+def test_legacy_one_option_without_live_conference_has_one_dev_owner(tmp_path):
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows import doctor_questions
+
+    slug = 'example'
+    write_yaml_atomic(doctor_questions.question_path(tmp_path, slug), {
+        'id': 'dq-legacy', 'kind': 'case_conference', 'status': 'open',
+        'options': [{'id': 'pause', 'label': 'Tạm dừng'}],
+    })
+    action = prepare_action(tmp_path, slug)
+    assert (action.kind, action.owner) == ('await_dev', 'dev')
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    assert next_action(tmp_path, slug).ticket_id == action.ticket_id
+
+
 def test_done(tmp_path):
     from healthvideo.domain.project_v2 import WorkflowState
     from healthvideo.storage.files import read_yaml, write_yaml_atomic

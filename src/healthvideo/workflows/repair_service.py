@@ -1076,6 +1076,12 @@ def _count_presentation_repair(counts: dict, signature: str) -> None:
     counts[_PRESENTATION_RETRY] = usage
 
 
+def _bare_dispatch(failure: incidents.Incident) -> bool:
+    return incidents.routing_code(failure) == 'dispatch' and (
+        not failure.message.strip() or change_request.is_dispatch_placeholder(failure.message)
+    )
+
+
 def _delegate_content_fix(
     root: Path,
     slug: str,
@@ -1094,7 +1100,8 @@ def _delegate_content_fix(
     role = plan.delegate_role
     if role is None:
         raise ValueError('Thiếu delegate_role khi giao lại xử lý nội dung.')
-    if source in {None, 'leader-repair'} and change_request.is_dispatch_placeholder(plan.cause):
+    bare_dispatch = failure is not None and _bare_dispatch(failure)
+    if source in {None, 'leader-repair'} and (bare_dispatch or change_request.is_dispatch_placeholder(plan.cause)):
         return 'waiting_input', {'role': role, 'status': 'dispatch_without_issue'}
     state = layout.manifest.state
     project_dir = layout.project_dir
@@ -1794,7 +1801,7 @@ def _try_apply_playbook(
 ) -> dict | None:
     """Apply an active matching rule only after the shared decision permits it."""
     failure = _blocked_incident(root, slug, layout, detail)
-    if playbook.is_auto_forbidden(
+    if _bare_dispatch(failure) or playbook.is_auto_forbidden(
         kind='escalation', record=record, artifact_root=layout.artifact_root,
         state=layout.manifest.state.value,
     ) or (failure.code.startswith('legacy:') and incidents.legacy_incident(detail).auto_forbidden):
@@ -4668,7 +4675,24 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     missing = _missing_dependencies(layout, failure)
     if missing:
         incidents.decide(root, slug, failure, missing_inputs=missing)
+        dependency_wait = {'incident_key': failure.key(), 'owner': 'repair_engineer', 'missing': list(missing)}
+        if (not waiting_dev and not doctor_questions.open_question(root, slug)
+                and record.get('dependency_wait') != dependency_wait):
+            chat.post_coordinator_notice(
+                root, slug, f'Kỹ sư sửa lỗi theo dõi đầu vào còn thiếu cho bước {failure.station}. '
+                f'Xưởng kiểm lại khi có đủ tệp {", ".join(missing)}.',
+            )
+            holds.write_repair(record_path, {**record, 'dependency_wait': dependency_wait})
         return 'waiting_dependency'
+    dependency_wait = record.pop('dependency_wait', None)
+    if dependency_wait:
+        if (dependency_wait.get('incident_key') == failure.key() and not waiting_dev
+                and not doctor_questions.open_question(root, slug)):
+            _release(root, slug)
+            record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
+            holds.write_repair(record_path, record)
+            return 'retry_requested'
+        holds.write_repair(record_path, record)
     linked_ticket = record.get('dev_ticket')
     ticket = incidents.read_ticket(root, Path(linked_ticket).stem) if (
         linked_ticket and (waiting_dev
@@ -5126,8 +5150,16 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             # The first failed production attempt may be handed to its owner. A repeat
             # with the same input requires new evidence or a change to that input.
             if dispatched and incidents.decide(root, slug, failure).action != 'run':
-                record['phase'] = 'waiting_input'
-                return 'waiting_input'
+                guide = persisted_guidance.read(logs / 'leader-guidance.yaml', project, failure.revision)
+                if (guide and (guide.get('origin') or {}).get('incident_key') == failure.key()
+                        and guidance_step_allowed(layout.manifest.state, guide.get('step'))):
+                    record['phase'] = 'waiting_input'
+                    return 'waiting_input'
+                _hold_for_dev(root, slug, failure, record, cause=(
+                    'Lỗi đã được giao xử lý và vẫn lặp với cùng đầu vào. '
+                    f'Không còn lượt giao việc có thể chạy. {failure.message or reason}'
+                ))
+                return 'awaiting_dev'
             use_revise_product = not plan.requires_doctor and _can_delegate_revise_product(layout, plan.delegate_role)
             if use_revise_product and presentation_signature is None:
                 scene = (plan.target or failure.target).scene
@@ -5144,6 +5176,12 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                     root, slug, layout, plan, record['attempts'], failure=failure,
                 )
                 record['delegation'] = delegation
+                if delegation['status'] == 'dispatch_without_issue':
+                    _hold_for_dev(root, slug, failure, record, cause=(
+                        'Bước báo dừng nhưng chưa ghi issue cụ thể để giao lại. '
+                        'Kiểm tra log của bước và xác định đầu vào hoặc lỗi cần sửa.'
+                    ))
+                    return 'awaiting_dev'
                 if phase == 'retry_requested':
                     incidents.record_attempt(root, slug, replace(
                         failure, evidence=tuple(sorted(set(failure.evidence) | request_evidence)),

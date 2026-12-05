@@ -3245,16 +3245,17 @@ def _execute_produce(
     entry: QueueEntry,
     project_dir: Path,
     report: RunReport,
+    *,
+    ticket_incident: incidents.Incident | None = None,
 ) -> tuple[bool, str | None, Exception | None]:
     """Run ``produce`` inside an incident claim/decide/record_attempt gate."""
     from contextlib import ExitStack
 
-    now = production_retry._now()
     rev_id = _active_revision_id(project_dir)
     state = deps.read_state(project_dir)
     brief = decision._brief(root, entry.slug)
     fp = agent_fingerprint(root, project_dir, "produce", "")
-    prod_inc = production_retry.production_incident(root, entry.slug, project_dir=project_dir)
+    prod_inc = ticket_incident or production_retry.production_incident(root, entry.slug, project_dir=project_dir)
     if prod_inc is not None and prod_inc.revision != rev_id:
         prod_inc = None
     if prod_inc is None:
@@ -3274,31 +3275,41 @@ def _execute_produce(
         claimed = claim_stack.enter_context(incidents.claim_incident(root, entry.slug, prod_inc.key()))
         if not claimed:
             return False, "bước produce đang được tiến trình khác giữ khóa", None
-        dispatch = incidents._decide(root, entry.slug, prod_inc, now=now, production_dispatch=True)
-        if dispatch.action != "run":
-            if dispatch.action == "ticket":
-                _record_outcome(report, entry.slug, "submission_rejected")
-                cause = prod_inc.message or dispatch.reason
-                files = (prod_inc.target.file,) if prod_inc.target.file else ()
-                incidents.open_ticket(root, entry.slug, prod_inc, cause=cause, files=files)
-                return False, f"Chờ dev lead sửa code: {cause}", None
-            if dispatch.retry_at is not None:
-                return False, f"bước produce đang chờ thử lại lúc {dispatch.retry_at.isoformat()}", None
-            return False, f"bước produce: {dispatch.reason}", None
-        if prod_inc.code != "dispatch":
-            clear_agent_retry(root, entry.slug, "produce")
         progress_before = decision.submission_fingerprint(root, project_dir, state, "produce", brief)
-        try:
-            with gpu_mutex(root), _production_running(root, entry.slug):
-                deps.python_steps["produce"](project_dir)
-        except Exception as exc:  # noqa: BLE001
+        produce = deps.python_steps["produce"]
+        with gpu_mutex(root), _production_running(root, entry.slug):
+            if is_project_paused(root, entry.slug) or app_update.update_pending(root):
+                return False, "Lượt dựng đang chờ xưởng tiếp tục.", None
+            now = production_retry._now()
+            dispatch = incidents.preview_decision(root, entry.slug, prod_inc, now=now, production_dispatch=True)
+            if dispatch.action == "run":
+                if ticket_incident and not product_review.reset_cycle_for_rebuild(
+                    project_dir, reason=ticket_incident.code, advance_cycle=False,
+                ):
+                    return False, None, None  # Wait for the current product state writer.
+                if prod_inc.code != "dispatch":
+                    clear_agent_retry(root, entry.slug, "produce")
+            dispatch = incidents._decide(root, entry.slug, prod_inc, now=now, production_dispatch=True)
+            if dispatch.action != "run":
+                if dispatch.action == "ticket":
+                    _record_outcome(report, entry.slug, "submission_rejected")
+                    cause = prod_inc.message or dispatch.reason
+                    files = (prod_inc.target.file,) if prod_inc.target.file else ()
+                    incidents.open_ticket(root, entry.slug, prod_inc, cause=cause, files=files)
+                    return False, f"Chờ dev lead sửa code: {cause}", None
+                if dispatch.retry_at is not None:
+                    return False, f"bước produce đang chờ thử lại lúc {dispatch.retry_at.isoformat()}", None
+                return False, f"bước produce: {dispatch.reason}", None
             try:
-                failed_state = deps.read_state(project_dir)
-            except Exception:  # noqa: BLE001
-                failed_state = WorkflowState.MEDICALLY_APPROVED
-            record_failure(root, project_dir, failed_state, exc)
-            _record_outcome(report, entry.slug, "submission_rejected")
-            return False, _sanitize_reason(exc), exc
+                produce(project_dir)
+            except Exception as exc:  # noqa: BLE001
+                try:
+                    failed_state = deps.read_state(project_dir)
+                except Exception:  # noqa: BLE001
+                    failed_state = WorkflowState.MEDICALLY_APPROVED
+                record_failure(root, project_dir, failed_state, exc)
+                _record_outcome(report, entry.slug, "submission_rejected")
+                return False, _sanitize_reason(exc), exc
         incidents._record_attempt_at(root, entry.slug, prod_inc, "submitted", production_retry._now())
         clear_retry(root, entry.slug)
         decision.record_submission(
@@ -3688,6 +3699,7 @@ def _run_topic(
                                 require_script_rewrite=touches_script,
                             )
                 forced_step = action.step if action.forced else None
+                conference_ticket = action.incident if conference and conference.saved.get("status") == "dev" else None
                 step = action.step
                 if (step == "product_review" and forced_step
                         and (project_dir / "project.yaml").is_file()
@@ -3743,7 +3755,7 @@ def _run_topic(
                     except ValueError as exc:
                         _mark_blocked(root, entry.slug, str(exc), report, error=exc, station="runner")
                         break
-                    if not status["allowed"]:
+                    if not status["allowed"] and not conference_ticket:
                         if (status['kind'] == 'validation' and not forced_step
                                 and _existing_invalid_shorts_plan(deps, project_dir)):
                             # Only the repair station may run, never production. Its existing
@@ -3763,7 +3775,8 @@ def _run_topic(
                             break
                     retrying_production = status["attempts"] > 0
 
-                if step == "produce" and not retrying_production and deps.visual_review_pending(project_dir):
+                if (step == "produce" and not retrying_production and not conference_ticket
+                        and deps.visual_review_pending(project_dir)):
                     step = "visual_review"
                     # An existing invalid plan blocks clip rendering inside visual_review.
                     # Missing plans keep the original visual-first order for new projects.
@@ -3916,6 +3929,15 @@ def _run_topic(
                         decision.prepare_exit(root, entry.slug, stalled)
                         _mark_blocked(root, entry.slug, stalled.reason, report, failure=stalled.incident)
                         break
+                    if conference_ticket and step in {"script_review", "product_review", "visual_review"}:
+                        revision_dir = resolve_project_layout(project_dir).artifact_root
+                        stage = step.removesuffix("_review")
+                        if review_budget.enabled(revision_dir) and decision.review_status(revision_dir, stage)["exhausted"]:
+                            question_id = conference.saved["doctor_assignment"]
+                            review_budget.grant_extra_round(
+                                revision_dir, stage, source="doctor", issue_key=conference.request.issue.issue_id,
+                                grant_id=f"doctor:{question_id}",
+                            )
                     progress_before = decision.submission_fingerprint(root, project_dir, state, step, brief_context)
                     if step in {"draft", "revise_medical"}:
                         try:
@@ -4257,11 +4279,14 @@ def _run_topic(
                             break
                 elif step in deps.python_steps:
                     if step == "produce":
-                        ok, err, _ = _execute_produce(root, deps, entry, project_dir, report)
+                        ok, err, _ = _execute_produce(
+                            root, deps, entry, project_dir, report, ticket_incident=conference_ticket,
+                        )
                         if not ok:
-                            _mark_blocked(root, entry.slug, f"bước {step} lỗi: {err}", report,
-                                          failure=production_retry.production_incident(root, entry.slug),
-                                          station=step)
+                            if err and not (is_project_paused(root, entry.slug) or app_update.update_pending(root)):
+                                _mark_blocked(root, entry.slug, f"bước {step} lỗi: {err}", report,
+                                              failure=production_retry.production_incident(root, entry.slug),
+                                              station=step)
                             break
                     else:
                         try:

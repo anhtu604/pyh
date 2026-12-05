@@ -660,12 +660,12 @@ def reset_cycle_for_rebuild(
     question_id: str | None = None,
     reason: str = '',
     advance_cycle: bool = True,
-) -> None:
+) -> bool:
     """Clear the pending hold and request a rebuild, optionally starting a new cycle."""
     rev = _root(project)
     with _try_product_state_writer(rev) as acquired:
         if not acquired:
-            return
+            return False
         if question_id:
             _mark_answer_applied(rev, question_id)
         manifest_path = rev / RENDER_MANIFEST
@@ -690,6 +690,7 @@ def reset_cycle_for_rebuild(
                 log['submitted'] = len(log['rounds'])
                 write_yaml_atomic(log_path, {'version': 1, **log})
         (rev / PENDING).unlink(missing_ok=True)
+        return True
 
 
 def apply_doctor_answer(project: Path, answered: Mapping[str, Any]) -> str:

@@ -1428,6 +1428,62 @@ def test_closed_ticket_dispatches_same_production_hold_once(tmp_path, legacy_rel
     assert calls == [project]
 
 
+def test_closed_production_ticket_survives_pause_before_gpu_dispatch(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.storage.queue import add_to_queue
+    from healthvideo.workflows import (
+        decision,
+        holds,
+        incidents,
+        production_retry,
+        runner,
+    )
+    from tests.helpers import create_v2_project_fixture
+
+    slug = 'muoi-va-huyet-ap-v2'
+    entry = QueueEntry(slug=slug, title='Fixture', question='Q?', added='2026-12-05')
+    add_to_queue(tmp_path, entry)
+    state = WorkflowState.MEDICALLY_APPROVED
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    manifest = project / 'project.yaml'
+    write_yaml_atomic(manifest, {**read_yaml(manifest), 'state': state.value})
+    failure = incidents.RuntimeIncidentError(incidents.Incident(
+        '001', 'produce', 'remotion.render_failed', incidents.Target(), '', 'code_defect', 'Fixture',
+    ))
+    production_retry.record_failure(tmp_path, project, state, failure)
+    incident = production_retry.production_incident(tmp_path, slug)
+    ticket = incidents.open_ticket(tmp_path, slug, incident, cause=str(failure)).stem
+    incidents.close_ticket(tmp_path, ticket, commit='760d42e')
+
+    pause = holds.path_for(tmp_path, slug).with_name(runner.PAUSED_FILE)
+    calls = []
+    deps = runner.RunDeps(create_project=lambda *_: project, read_state=lambda _: state,
+                          reject_note=lambda _: None, python_steps={'produce': calls.append},
+                          changed_code_paths=lambda _: [])
+    with monkeypatch.context() as waiting:
+        @contextmanager
+        def pause_while_waiting(_):
+            pause.write_text('reason: Fixture\n', encoding='utf-8')
+            yield
+
+        waiting.setattr(runner, 'gpu_mutex', pause_while_waiting)
+        runner.run_queue(tmp_path, deps, once=True)
+
+    assert not calls
+    journal = holds.read(holds.path_for(tmp_path, slug), 'journal')
+    releases = next(row['releases'] for row in journal['incidents'] if row['key'] == incident.key())
+    assert len(releases) == 1 and 'used_at' not in releases[0]
+    assert decision.next_action(tmp_path, slug).owner == 'doctor'
+    pause.unlink()
+    runner.run_queue(tmp_path, deps, once=True)
+    assert calls == [project]
+    assert incidents.read_ticket(tmp_path, ticket)['status'] == 'fixed'
+    assert not incidents.production_ticket_retry_pending(tmp_path, slug, incident.key())
+
+
 def _setup_station12_revise_project(tmp_path: Path):
     """Create a medically approved production project held at Station 12 with a fixable S02 round."""
     import json

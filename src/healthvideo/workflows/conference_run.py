@@ -33,6 +33,12 @@ _PRODUCTION = {WorkflowState.MEDICALLY_APPROVED, WorkflowState.PRODUCTION_IN_PRO
 _DIRECTION = 'Chỉ định hướng xử lý'
 _DROP = 'Bỏ issue này'
 _PAUSE = 'Tạm dừng dự án'
+_PAUSE_DETAIL = 'Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.'
+_DEV = 'Chuyển dev lead xử lý'
+_SHARED_FILE = re.compile(
+    r'(?<![\w./\\-])(?:video[/\\]src|src[/\\]healthvideo)(?:[/\\][\w.-]+)+', re.IGNORECASE,
+)
+DEV_CODE = 'conference.shared_code'
 
 
 @dataclass(frozen=True)
@@ -263,7 +269,27 @@ def pending(
                 step = 'conference_followup'
             elif status == 'question_error':
                 step = 'conference_question_error'
-            elif status in {'paused', 'scope_requested'}:
+            elif status == 'paused':
+                if holds.path_for(root, slug).with_name('paused.yaml').is_file():
+                    continue
+                step = 'conference_followup'
+            elif status == 'dev':
+                ticket = incidents.read_ticket(root, previous['ticket_id'])
+                if ticket['status'] != 'fixed':
+                    continue
+                if role == 'product_critic' and incidents.production_ticket_retry_pending(
+                    root, slug, ticket['incident_key'],
+                ):
+                    step, dispatch_role = 'produce', 'factory'
+                elif latest['round'] <= previous['round'] and (current or role != 'product_critic'):
+                    if role == 'product_critic' and not _product_ready(layout):
+                        continue
+                    step, dispatch_role = stage, role
+                elif latest['round'] > previous['round'] and current:
+                    step = 'conference_unresolved'
+                else:
+                    continue
+            elif status == 'scope_requested':
                 continue
             elif status == 'review':
                 if scoped and has_hold and not current:
@@ -380,8 +406,7 @@ def _fallback(work: Work, reason: str) -> cc.ConferenceRecord:
             options=[
                 cc.DecisionOption(label=_DIRECTION,
                                   effect='Ghi hướng xử lý ở ô ý kiến để kiểm định lại đúng điểm này.'),
-                cc.DecisionOption(label=_PAUSE,
-                                  effect='Giữ bản hiện tại để bác sĩ xem và quyết định bước tiếp theo.'),
+                cc.DecisionOption(label=_PAUSE, effect=_PAUSE_DETAIL),
             ],
         ),
     )
@@ -512,8 +537,12 @@ def _ask(root: Path, work: Work, record: cc.ConferenceRecord) -> None:
     # Preserve the two-step clarification for older Station 07/08 records.
     if work.request.requester_role != 'product_critic' and not blocking:
         blocking = None
-    _open_question(root, work, cc.to_doctor_question(work.request, record, blocking_safety=blocking),
-                   reason=record.decision.reason, verdict=record.decision)
+    payload = cc.to_doctor_question(work.request, record, blocking_safety=blocking)
+    if not payload['options']:
+        payload['options'].append(_pause_option())
+    if len(payload['options']) < 2:
+        payload['options'].insert(0, _dev_option())
+    _open_question(root, work, payload, reason=record.decision.reason, verdict=record.decision)
 
 
 def _apply_question(root: Path, work: Work, payload: dict) -> None:
@@ -551,15 +580,101 @@ def _owner_targets(project: Path, work: Work) -> tuple[str | None, list[str]]:
 
 def _ask_again(root: Path, work: Work, question: dict, *, reason: str, allow_text: bool) -> None:
     signature = f'case_conference:{work.request.conference_id}:followup:{question["id"]}'
-    options = [{'id': 'opt_1', 'label': _PAUSE, 'detail': 'Giữ bản hiện tại và chờ bác sĩ cho chạy lại.'}]
-    if not work.blocking_safety:
-        options.insert(0, {'id': 'drop', 'label': _DROP, 'detail': 'Đóng điểm này và tiếp tục kiểm tra bản hiện tại.'})
+    first = _dev_option() if work.blocking_safety else {
+        'id': 'drop', 'label': _DROP, 'detail': 'Đóng điểm này và tiếp tục kiểm tra bản hiện tại.',
+    }
     payload = {
         'slug': work.request.slug, 'station': question['station'], 'kind': 'case_conference',
-        'question': reason, 'context': question['context'], 'options': options, 'allow_free_text': allow_text,
+        'question': reason, 'context': question['context'], 'options': [first, _pause_option()],
+        'allow_free_text': allow_text,
         'fingerprint': work.request.conference_id, 'signature': signature,
     }
     _open_question(root, work, payload, reason=reason)
+
+
+def _dev_option() -> dict:
+    return {'id': 'dev', 'label': _DEV, 'action': 'open_dev_ticket',
+            'detail': 'Mở phiếu kèm issue cho dev lead. Xưởng kiểm lại sau khi dev lead đóng phiếu.'}
+
+
+def _pause_option() -> dict:
+    return {'id': 'opt_1', 'label': _PAUSE, 'detail': _PAUSE_DETAIL, 'action': 'pause'}
+
+
+def _shared_files(direction: str) -> tuple[str, ...]:
+    paths = (match.replace('\\', '/').rstrip('.') for match in _SHARED_FILE.findall(direction))
+    return tuple(dict.fromkeys(path for path in paths if all(
+        part not in {'.', '..'} for part in path.split('/')
+    )))
+
+
+def _selected_direction(question: dict) -> tuple[str, str, tuple[str, ...]]:
+    answer = question['answer']
+    option = next((row for row in question['options'] if row['id'] == answer.get('option_id')), {})
+    label = option.get('label', '')
+    action = option.get('action') or cc.option_action(label)
+    text = (answer.get('text') or '').strip()
+    direction = '\n'.join(filter(None, (label, option.get('detail'), text)))
+    # Its detail can explicitly list locked files to preserve.
+    files = _shared_files(direction) if action not in {'pause', 'drop_issue', 'request_scope'} else ()
+    return action, direction, files
+
+
+def _handoff_dev(root: Path, work: Work, question: dict, direction: str, files: tuple[str, ...]) -> None:
+    slug = work.request.slug
+    scope = '; '.join(f"{issue['issue_id']} tại {issue.get('at') or issue.get('line')}"
+                      for issue in work.issues)
+    evidence = tuple(f"{issue['issue_id']}: {issue['problem']} | {issue['fix']}" for issue in work.issues)
+    if not files:
+        files = _shared_files('\n'.join(evidence))
+    station = 'produce' if work.request.requester_role == 'product_critic' else _STEPS[work.request.requester_role]
+    cause = f'Issue {scope}. Hướng bác sĩ chọn ({question["id"]})\n{direction}'
+    failure = incidents.Incident(
+        work.request.revision, station, DEV_CODE, incidents.Target(file=files[0] if files else None),
+        f'{work.request.conference_id}:{question["id"]}', 'code_defect', cause, evidence,
+    )
+    incidents.record_evidence(root, slug, failure)
+    ticket_id = f'{slug}-{failure.key()[:12]}'
+    if not (incidents._ticket_directory(root) / f'{ticket_id}.yaml').is_file():
+        ticket_id = incidents.open_ticket(root, slug, failure, cause=cause, files=files).stem
+    _save(root, work, status='dev', ticket_id=ticket_id, doctor_assignment=question['id'],
+          dev_direction=direction, round=work.latest['round'])
+
+
+def recover_dead_end(root: Path, project: Path, company: Company) -> None:
+    """Apply a legacy follow-up's prior shared-code choice at a worker boundary."""
+    slug = project.name
+    question = doctor_questions.open_question(root, slug)
+    if not question or question.get('kind') != 'case_conference' or len(question.get('options', ())) >= 2:
+        return
+    cid = question.get('fingerprint')
+    signature = str(question.get('signature') or '')
+    prefix = f'case_conference:{cid}:followup:'
+    if not cid or not signature.startswith(prefix):
+        return
+    work = pending(root, resolve_project_layout(project), company, conference_id=cid, allow_new=False)
+    if work is None:
+        return
+    prior = next((row for row in reversed(doctor_questions.history(root, slug))
+                  if row['id'] == signature.removeprefix(prefix) and row.get('status') == 'answered'
+                  and row.get('fingerprint') == cid and row.get('revision') == work.request.revision), None)
+    if prior:
+        _, direction, files = _selected_direction(prior)
+        if files:
+            _handoff_dev(root, work, prior, direction, files)
+            doctor_questions.supersede(root, slug, expected_id=question['id'],
+                                       reason='Đã chuyển hướng bác sĩ chọn sang phiếu dev lead.')
+            return
+    doctor_questions.supersede(root, slug, expected_id=question['id'],
+                               reason='Mở lại câu hỏi với lựa chọn chuyển dev lead.')
+    _ask_again(root, work, question, reason=question['question'], allow_text=bool(question.get('allow_free_text')))
+
+
+def dev_incident(root: Path, work: Work) -> incidents.Incident | None:
+    if work.saved.get('status') != 'dev':
+        return None
+    ticket = incidents.read_ticket(root, work.saved['ticket_id'])
+    return incidents.incident_by_key(root, work.request.slug, ticket['incident_key'])
 
 
 def _assignment_needs_doctor(root: Path, project: Path, work: Work, reason: str) -> None:
@@ -587,13 +702,17 @@ def _apply_answer(root: Path, project: Path, work: Work, question: dict) -> None
     action = option.get('action') or cc.option_action(label)
     if action == 'pause':
         write_yaml_atomic(holds.path_for(root, work.request.slug).with_name(PAUSED_FILE),
-                          {'reason': label, 'question_id': question['id']})
-        _save(root, work, status='paused')
+                          {'reason': label, 'question_id': question['id'], 'resume': _PAUSE_DETAIL})
+        _save(root, work, status='paused', doctor_assignment=question['id'])
         return
     if action == 'drop_issue' and not work.blocking_safety:
         verdict = cc.Decision(kind='drop_issue', reason=f'Bác sĩ chọn {label} ({question["id"]}).')
         _save(root, work, status='drop', round=work.latest['round'], decision=verdict.model_dump(mode='json'))
         _drop(root, work, verdict, review_round=work.latest['round'])
+        return
+    _, direction, files = _selected_direction(question)
+    if files or action == 'open_dev_ticket':
+        _handoff_dev(root, work, question, direction, files)
         return
     text = (answer.get('text') or '').strip()
     clarifying = work.saved.get('scope_clarification') and not option and text
@@ -781,6 +900,8 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
         _drop(root, work, cc.Decision.model_validate(work.saved['decision']))
     elif work.saved['status'] == 'question':
         _apply_question(root, work, work.saved['question'])
+    elif work.saved['status'] == 'paused':
+        _assignment_needs_doctor(root, project, work, 'Dự án đã tiếp tục.')
     elif work.saved['status'] == 'interrupted' and _resume_question(root, project, work, company):
         return
     elif work.saved['status'] == 'answered':
@@ -857,6 +978,9 @@ def finish_assignment(root: Path, work: Work) -> None:
 
 def review_note(work: Work) -> str:
     issue_ids = ', '.join(issue['issue_id'] for issue in work.issues)
+    if work.saved.get('status') == 'dev':
+        return (f'Chấm lại issue {issue_ids} theo bản hiện hành sau phiếu {work.saved["ticket_id"]}. '
+                f'Hướng bác sĩ chọn: {work.saved["dev_direction"]}')
     if work.saved.get('status') == 'dropped':
         return (f'Issue {issue_ids} đã đóng qua hội chẩn. Giữ trạng thái resolved '
                 'và chấm lại tiêu chí theo bằng chứng hiện hành. Vẫn báo lỗi an toàn nếu có.')

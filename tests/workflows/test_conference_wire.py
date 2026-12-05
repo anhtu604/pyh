@@ -11,6 +11,7 @@ from healthvideo.workflows import (
     decision,
     doctor_questions,
     gate_review,
+    holds,
     incidents,
     product_review,
     runner,
@@ -251,6 +252,12 @@ def test_blank_direction_asks_once_then_applies_choice(script_case, choice, outc
         assert latest['issue_statuses']['I1'] == 'resolved'
     else:
         assert runner.is_project_paused(root, project.name)
+        pause_path = holds.path_for(root, project.name).with_name(runner.PAUSED_FILE)
+        assert 'Tiếp tục' in read_yaml(pause_path)['resume']
+        pause_path.unlink()
+        apply_conference_answer(root, project)
+        reopened = doctor_questions.open_question(root, project.name)
+        assert reopened['id'] != question['id'] and len(reopened['options']) == 2
 
 
 @pytest.mark.parametrize('unavailable', ['absent', 'locked'])
@@ -279,7 +286,8 @@ def test_doctor_direction_cannot_assign_to_an_absent_or_unauthorized_role(script
     assert not incidents.open_tickets(root)
 
 
-def test_safety_issue_clarification_keeps_a_selectable_exit(script_case):
+@pytest.mark.parametrize('choice', ['direction', 'dev'])
+def test_safety_issue_clarification_keeps_two_selectable_exits(script_case, choice):
     root, project, _ = script_case
     log_path = project / 'revisions/001' / script_review.LOG
     log = read_yaml(log_path)
@@ -290,12 +298,21 @@ def test_safety_issue_clarification_keeps_a_selectable_exit(script_case):
     doctor_questions.answer(root, project.name, first['id'], option_id='opt_1')
     apply_conference_answer(root, project)
     followup = doctor_questions.open_question(root, project.name)
-    assert [option['label'] for option in followup['options']] == ['Tạm dừng dự án']
+    assert [option['label'] for option in followup['options']] == ['Chuyển dev lead xử lý', 'Tạm dừng dự án']
     assert decision.next_action(root, project.name).question_id == followup['id']
-    doctor_questions.answer(root, project.name, followup['id'], text='Đối chiếu đúng nội dung câu đầu.')
+    if choice == 'dev':
+        doctor_questions.answer(root, project.name, followup['id'], option_id='dev')
+    else:
+        doctor_questions.answer(root, project.name, followup['id'], text='Đối chiếu đúng nội dung câu đầu.')
     apply_conference_answer(root, project)
-    assert decision.next_action(root, project.name).role == 'writer'
-    assert not incidents.open_tickets(root)
+    action = decision.next_action(root, project.name)
+    if choice == 'dev':
+        ticket, = incidents.open_tickets(root)
+        assert (action.owner, action.ticket_id) == ('dev', ticket['id'])
+        assert 'I1' in ticket['cause']
+    else:
+        assert action.role == 'writer'
+        assert not incidents.open_tickets(root)
 
 
 def test_interrupted_doctor_assignment_does_not_repeat_the_consumed_answer(script_case):

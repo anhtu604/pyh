@@ -7,6 +7,7 @@ from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
+from healthvideo.storage.queue import queue_path
 from healthvideo.workflows import case_conference as cc
 from healthvideo.workflows import (
     conference_run,
@@ -16,6 +17,7 @@ from healthvideo.workflows import (
     holds,
     incidents,
     product_review,
+    review_budget,
     visual_review,
 )
 from tests.helpers import create_v2_project_fixture
@@ -156,6 +158,113 @@ def test_scope_without_scene_asks_for_clarification(product_case):
     _run_next(root, project)
     assert decision.next_action(root, project.name).role == 'storyboard_director'
     assert read_yaml(log.parents[1] / 'storyboard/parts/S12.yaml')['status'] == 'invalid'
+
+
+@pytest.mark.parametrize('legacy', [False, True])
+def test_pyh_002_shared_caption_code_goes_to_dev_and_rebuilds(product_case, legacy, monkeypatch):
+    from contextlib import nullcontext
+
+    from healthvideo.workflows import runner
+
+    root, project, log, approval = product_case
+    write_yaml_atomic(queue_path(root), {'version': 1, 'entries': [
+        {'slug': project.name, 'title': 'Fixture', 'question': 'Q?', 'added': '2026-12-05'},
+    ]})
+    revision = log.parents[1]
+    data = read_yaml(log)
+    data['rounds'][-1]['issues'] = [{
+        'issue_id': 'PR1-04', 'at': 'S13@01:04', 'criterion': 'am_thanh_phu_de',
+        'problem': 'CL01 hiện riêng vế bị phủ định.', 'fix': 'Sửa bộ chia trang phụ đề 9:16.',
+        'fixable': False, 'blocking_safety': True,
+    }]
+    write_yaml_atomic(log, data)
+    product_rounds = [{'event_id': f'legacy:{index}', 'evidence': {'passed': False, 'issues': data['rounds'][-1]['issues']}}
+                      for index in range(2)]
+    write_yaml_atomic(revision / review_budget.LEDGER, {'version': 1, 'stages': {'product': product_rounds}})
+    assert review_budget.review_budget_status(revision, 'product')['exhausted']
+    work = _run_next(root, project)
+    question = doctor_questions.open_question(root, project.name)
+    files = ['video/src/components/captionPaging.ts', 'video/src/components/StyleCaptions.tsx']
+    label = 'Lập brief kỹ thuật sửa tầng chia trang phụ đề 9:16 ngoài vùng locked'
+    detail = f'Giữ nguyên lời N13. Sửa {files[0]} và {files[1]}, rồi dựng lại CL01 và chấm PR1-04.'
+    question['options'][0] = {'id': 'opt_1', 'label': label, 'detail': detail}
+    if legacy:
+        question['id'] = 'dq-e0a7a9d3c013'
+    write_yaml_atomic(doctor_questions.question_path(root, project.name), question)
+    doctor_questions.answer(root, project.name, question['id'], option_id='opt_1')
+    if legacy:
+        fingerprint = work.request.conference_id
+        dead_end = {
+            **question, 'id': 'dq-17a2d4d2eb09', 'status': 'open', 'answer': None,
+            'signature': f'case_conference:{fingerprint}:followup:{question["id"]}',
+            'options': [{'id': 'opt_1', 'label': 'Tạm dừng dự án', 'detail': ''}],
+        }
+        write_yaml_atomic(doctor_questions.question_path(root, project.name), dead_end)
+        conference_run._save(root, work, status='question', question={'signature': dead_end['signature']})
+        decision.prepare_action(root, project.name)
+    else:
+        _run_next(root, project)
+
+    ticket, = incidents.open_tickets(root)
+    assert ticket['klass'] == 'code_defect' and ticket['slug'] == project.name
+    assert all(value in ticket['cause'] for value in ('PR1-04', label, detail))
+    assert ticket['files'] == sorted(files)
+    assert not doctor_questions.open_question(root, project.name)
+    assert decision.next_action(root, project.name).ticket_id == ticket['id']
+    approval_before = approval.read_bytes()
+    incidents.close_ticket(root, ticket['id'], commit='a145dad')
+    if legacy:
+        # Reproduce a stop between persisting the ticket and superseding the question.
+        write_yaml_atomic(doctor_questions.question_path(root, project.name), dead_end)
+    assert decision.prepare_action(root, project.name).step == 'produce'
+    assert incidents.production_ticket_retry_pending(root, project.name, ticket['incident_key'])
+
+    calls = []
+
+    def produce(path):
+        assert path == project
+        assert product_review.rebuild_requested(revision)
+        assert not (revision / product_review.PENDING).exists()
+        calls.append('CL01')
+        rebuilt = revision / 'renders/clips/CL01.mp4'
+        rebuilt.parent.mkdir(parents=True, exist_ok=True)
+        rebuilt.write_bytes(b'caption pages rebuilt')
+        product_review.hold(revision, 'new-frames')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project, read_state=lambda path: resolve_project_layout(path).manifest.state,
+        reject_note=lambda _: None, python_steps={'produce': produce}, changed_code_paths=lambda _: [],
+        visual_review_pending=lambda _: False,
+    )
+    with monkeypatch.context() as locked:
+        locked.setattr(product_review, '_try_product_state_writer', lambda _: nullcontext(False))
+        assert not runner.run_queue(root, deps, once=True).blocked
+        assert not calls
+        assert incidents.production_ticket_retry_pending(root, project.name, ticket['incident_key'])
+    runner.run_queue(root, deps, once=True)
+    assert calls == ['CL01']
+    action = decision.next_action(root, project.name)
+    assert (action.step, action.role) == ('product_review', 'product_critic')
+    assert 'PR1-04' in conference_run.review_note(
+        conference_run.pending(root, resolve_project_layout(project), decision._company()),
+    )
+
+    def review(*_, step, review_correction, **kwargs):
+        assert step == 'product_review'
+        assert 'PR1-04' in review_correction
+        assert not review_budget.review_budget_status(revision, 'product')['exhausted']
+        calls.append('product_review')
+        return 'blocked', None, None, {}
+
+    monkeypatch.setattr(runner, '_run_agent_invocation', review)
+    runner.run_queue(root, deps, once=True)
+    assert calls == ['CL01', 'product_review']
+    grant, = review_budget.review_budget_status(revision, 'product')['grants']
+    assert grant['grant_id'] == f"doctor:{question['id']}"
+    assert incidents.read_ticket(root, ticket['id'])['status'] == 'fixed'
+    assert not incidents.production_ticket_retry_pending(root, project.name, ticket['incident_key'])
+    assert approval.read_bytes() == approval_before
+    assert not doctor_questions.open_question(root, project.name)
 
 
 def test_scope_dispatches_storyboard_director_and_rebuilds_before_review(tmp_path):

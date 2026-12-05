@@ -182,7 +182,9 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         if question is not None:
             options = question.get("options")
             if (question.get("id") and isinstance(options, list)
-                    and any(isinstance(item, dict) and item.get("id") for item in options)):
+                    and len({item["id"] for item in options if isinstance(item, dict)
+                             and isinstance(item.get("id"), str) and item["id"].strip()
+                             and item.get("label")}) >= 2):
                 fingerprint = str(question.get("fingerprint") or "")
                 owned_exit = (incidents.incident_by_key(root, slug, question.get("incident_key", ""))
                               if (question.get("revision") == revision and fingerprint.startswith(
@@ -193,7 +195,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                               conference_id=(question.get("fingerprint")
                                              if question.get("kind") == "case_conference" else None),
                               incident=owned_exit)
-            return _no_exit(revision, step, "Doctor question has no selectable option.",
+            return _no_exit(revision, step, "Câu hỏi cũ thiếu hai phương án có thể chọn.",
                             key=str(question.get("id") or ""))
 
         guide = (guidance.read(guidance_path, project, revision) or {}) if layout else {}
@@ -284,14 +286,16 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                     return _no_exit(revision, conference.step, "Không mở được câu hỏi hội chẩn.",
                                     key=conference.request.conference_id)
                 if conference.step == "conference_unresolved":
-                    assignment = conference.saved["decision"]
+                    assignment = conference.saved.get("decision") or {}
+                    direction = (conference.saved.get("dev_direction")
+                                 or f"{assignment.get('owner_role')}: {assignment.get('action')}")
                     failure = incidents.Incident(
                         revision, conference.step, "conference.unresolved", incidents.Target(),
                         canonical_json_hash([conference.request.conference_id, conference.saved["doctor_assignment"]]),
                         "deterministic_data",
                         f"Issue {conference.request.issue.issue_id} vẫn mở. "
-                        f"Đã giao {assignment['owner_role']} theo hướng bác sĩ: {assignment['action']} "
-                        f"(đích sửa: {', '.join(assignment['targets'])}).",
+                        f"Đã xử lý theo hướng bác sĩ: {direction} "
+                        f"(đích sửa: {', '.join(assignment.get('targets', ()))})",
                     )
                     ticket_path = incidents._ticket_directory(root) / f"{slug}-{failure.key()[:12]}.yaml"
                     if not ticket_path.is_file():
@@ -300,7 +304,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 else:
                     return Action("run", "factory", "Xử lý issue qua hội chẩn.",
                                   conference.step, conference.role, forced=True,
-                                  conference_id=conference.request.conference_id)
+                                  conference_id=conference.request.conference_id,
+                                  incident=conference_run.dev_incident(root, conference))
 
         if layout and block and repair_service.waiting_idle_for_topic(root, slug, state):
             failure = repair_service._blocked_incident(root, slug, layout, block["reason"])
@@ -522,12 +527,33 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
 
 def prepare_action(root: Path, slug: str, **context) -> Action:
     """Migrate at a worker boundary and materialize an ownerless-stop ticket."""
-    from healthvideo.workflows import repair_service, runner
+    from healthvideo.workflows import (
+        conference_run,
+        doctor_questions,
+        repair_service,
+        runner,
+    )
 
     holds.migrate(root, slug)
     if not runner.is_project_paused(root, slug):
         repair_service.retire_script_dispatch(root, slug)
-    return prepare_exit(root, slug, next_action(root, slug, **context))
+        question = doctor_questions.open_question(root, slug)
+        if question and question.get("kind") == "case_conference":
+            project = root / "projects" / slug
+            if (project / "project.yaml").is_file():
+                try:
+                    conference_run.recover_dead_end(root, project, _company())
+                except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError):
+                    # next_action will give an invalid legacy question a dev exit.
+                    pass
+    action = next_action(root, slug, **context)
+    prepared = prepare_exit(root, slug, action)
+    if action.step == "open_ticket" and action.incident and action.incident.code == "decision.no_exit":
+        invalid = doctor_questions.open_question(root, slug)
+        if invalid and invalid.get("id") == action.incident.input_hash:
+            doctor_questions.supersede(root, slug, expected_id=invalid["id"],
+                                       reason=f"Chuyển câu hỏi cũ sang phiếu {prepared.ticket_id}.")
+    return prepared
 
 
 def _safe_yaml_dict(path: Path) -> dict:
