@@ -18,6 +18,7 @@ from .. import (
 from ..assets import (
     AssetRegistry,
     assign_material,
+    esophagus_narrowing_anchors_from_catalog,
     load_catalog_asset,
     mesh_centroid,
     recenter_object_origin,
@@ -36,7 +37,7 @@ from ..camera import (
 )
 from ..catalog import AssetCatalog, load_catalog
 from ..histology import HISTOLOGY_BUILDERS, build_hepatic_lobule_interior
-from ..materials import build_floor_shadow, get_material
+from ..materials import ORGAN_COLOR_SPECS, build_floor_shadow, get_material
 from ..particles import (
     build_bvh_summary,
     build_curve_from_points,
@@ -106,6 +107,18 @@ def _combined_centroid(objs: Sequence[Any]) -> Any:
         return total_pos / total_verts
     bmin, bmax = world_bbox(objs)
     return (bmin + bmax) * 0.5
+
+
+def _extract_world_verts(objs: Sequence[Any]) -> list[tuple[float, float, float]]:
+    verts: list[tuple[float, float, float]] = []
+    for obj in objs:
+        if obj.type != "MESH" or obj.data is None:
+            continue
+        mw = obj.matrix_world
+        for v in obj.data.vertices:
+            vw = mw @ v.co
+            verts.append((vw.x, vw.y, vw.z))
+    return verts
 
 
 def _register_kidney_sub_anchors(
@@ -243,6 +256,7 @@ def build(
     hero_translucent_objs: list[Any] = []
     hero_trans_socks: list[Any] = []
     non_hero_organ_objs: list[Any] = []
+    focus_vessel_objs: list[Any] = []
     all_organ_objs: list[Any] = []
     world_anchors: dict[str, Any] = {}
 
@@ -325,16 +339,50 @@ def build(
                 if len(raw_list) == 1
                 else join_objects(raw_list, f"GEO-{organ_key}", col_organs, merge_dist=0.0)
             )
-            mat_o, _ = get_material(
-                asset.material,
-                f"MAT-{organ_key}",
-                alpha=1.0,
-                render_method="DITHERED",
-                backface_culling=False,
-                transparency_overlap=True,
-            )
-            assign_material(obj, mat_o)
+            spec = ORGAN_COLOR_SPECS.get(asset.material, {})
+            spec_alpha = float(spec.get("alpha", 1.0))
+            if asset.material in ("artery", "vein", "portal_vein", "heart"):
+                mat_o, _ = get_material(
+                    asset.material,
+                    f"MAT-{organ_key}",
+                    render_method="BLENDED",
+                    backface_culling=False,
+                    transparency_overlap=True,
+                )
+                assign_material(obj, mat_o)
+                recenter_object_origin(obj)
+            elif not is_hero and spec_alpha < 0.999:
+                mat_o, _ = get_material(
+                    asset.material,
+                    f"MAT-{organ_key}",
+                    alpha=spec_alpha,
+                    render_method="BLENDED",
+                    backface_culling=False,
+                    transparency_overlap=True,
+                )
+                assign_material(obj, mat_o)
+                recenter_object_origin(obj)
+            else:
+                mat_o, _ = get_material(
+                    asset.material,
+                    f"MAT-{organ_key}",
+                    alpha=1.0,
+                    render_method="DITHERED",
+                    backface_culling=False,
+                    transparency_overlap=True,
+                )
+                assign_material(obj, mat_o)
             objs_this = [obj]
+
+            if organ_key == "esophagus":
+                esoph_verts = _extract_world_verts(objs_this)
+                narrow_map = esophagus_narrowing_anchors_from_catalog(
+                    request.asset_root,
+                    catalog,
+                    esophagus_verts=esoph_verts,
+                )
+                for n_key, pt in narrow_map.items():
+                    world_anchors[n_key] = Vector(pt)
 
             if is_hero and has_histology:
                 trans_obj = bpy.data.objects.new(f"GEO-{organ_key}_translucent", obj.data.copy())
@@ -359,6 +407,8 @@ def build(
             hero_objs.extend(objs_this)
         else:
             non_hero_organ_objs.extend(objs_this)
+            if asset.material in ("artery", "vein", "portal_vein"):
+                focus_vessel_objs.extend(objs_this)
 
     hero_bmin, hero_bmax = world_bbox(hero_objs)
     hero_center = _combined_centroid(hero_objs)
@@ -488,6 +538,7 @@ def build(
     bvh_summary = build_bvh_summary(bvh_reports) if bvh_reports else None
 
     # 5. Visibility & shader animations across macro <-> histology
+    macro_indices = [i for i, b in enumerate(params.beats) if b.histology is None]
     if hist_window is not None and micro_vis_window is not None:
         hs, he = hist_window
         d_start, m_end = micro_vis_window
@@ -550,34 +601,113 @@ def build(
             keyframe_hide_window(flow_beads, flow_wins, total_frames)
 
     elif has_body_tier and body_objs:
-        # Fade body glass cleanly when zooming into close-up organ
-        organ_beat_fr = int(params.beats[1].frame)
-        fade_s = max(1, organ_beat_fr - 4)
-        for sock, base_a in body_fade_socks:
-            target_a = 0.0 if sock is body_fade_socks[0][0] else base_a * 0.45
-            keyframe_socket(sock, base_a, 1)
-            keyframe_socket(sock, base_a, fade_s)
-            keyframe_socket(sock, target_a, organ_beat_fr)
-            keyframe_socket(sock, target_a, total_frames)
-        # Hide skin glass & floor shadow completely during close-up organ beat
-        keyframe_hide_window(body_objs[:2], [(1, max(1, organ_beat_fr))], total_frames)
+        if len(macro_indices) >= 3:
+            organ_beat_fr = int(params.beats[macro_indices[1]].frame)
+            focus_beat_fr = int(params.beats[macro_indices[-1]].frame)
+            fade_s = max(1, organ_beat_fr - 4)
+            for sock, base_a in body_fade_socks[:2]:
+                keyframe_socket(sock, base_a, 1)
+                keyframe_socket(sock, base_a, fade_s)
+                keyframe_socket(sock, 0.0, organ_beat_fr)
+                keyframe_socket(sock, 0.0, total_frames)
+            keyframe_hide_window(body_objs[:2], [(1, max(1, organ_beat_fr - 1))], total_frames)
 
-    # 6. Camera (zero-rotation continuous log-zoom driven by params.beats)
-    organ_cam_pos = frame_bbox_camera_pos(organ_bmin, organ_bmax, fill=0.60, min_dist=0.22)
+            skel_sock, skel_base = body_fade_socks[2]
+            focus_fade_s = max(organ_beat_fr, focus_beat_fr - 4)
+            keyframe_socket(skel_sock, skel_base, 1)
+            keyframe_socket(skel_sock, skel_base, fade_s)
+            keyframe_socket(skel_sock, 0.08, organ_beat_fr)
+            if focus_fade_s > organ_beat_fr:
+                keyframe_socket(skel_sock, 0.08, focus_fade_s)
+            keyframe_socket(skel_sock, 0.0, focus_beat_fr)
+            keyframe_socket(skel_sock, 0.0, total_frames)
+            keyframe_hide_window([body_objs[2]], [(1, max(1, focus_beat_fr - 1))], total_frames)
+        else:
+            # Fade body glass cleanly when zooming into close-up organ
+            organ_beat_fr = int(params.beats[1].frame)
+            fade_s = max(1, organ_beat_fr - 4)
+            for sock, base_a in body_fade_socks:
+                target_a = 0.0 if sock is body_fade_socks[0][0] else base_a * 0.45
+                keyframe_socket(sock, base_a, 1)
+                keyframe_socket(sock, base_a, fade_s)
+                keyframe_socket(sock, target_a, organ_beat_fr)
+                keyframe_socket(sock, target_a, total_frames)
+            # Hide skin glass & floor shadow completely during close-up organ beat
+            keyframe_hide_window(body_objs[:2], [(1, max(1, organ_beat_fr))], total_frames)
+
+    # 6. Camera (continuous log-zoom driven by params.beats, optional LAO/elevation view)
+    view_az = params.view.azimuth_deg if params.view is not None else 0.0
+    view_el = params.view.elevation_deg if params.view is not None else 0.0
+    is_oblique = view_az != 0.0 or view_el != 0.0
+
     organ_y_pivot = 0.5 * (organ_bmin.y + organ_bmax.y)
+    if has_body_tier and len(macro_indices) >= 3:
+        focus_objs = hero_objs + focus_vessel_objs if focus_vessel_objs else hero_objs
+        focus_bmin, focus_bmax = world_bbox(focus_objs)
+        focus_cam_pos = frame_bbox_camera_pos(
+            focus_bmin,
+            focus_bmax,
+            fill=0.68,
+            min_dist=0.22,
+            azimuth_deg=view_az,
+            elevation_deg=view_el,
+        )
+        focus_y_pivot = 0.5 * (focus_bmin.y + focus_bmax.y)
+        thorax_cam_pos = frame_bbox_camera_pos(
+            organ_bmin,
+            organ_bmax,
+            fill=0.56,
+            min_dist=0.26,
+            azimuth_deg=view_az,
+            elevation_deg=view_el,
+        )
+        organ_cam_pos = thorax_cam_pos
+    else:
+        organ_cam_pos = frame_bbox_camera_pos(
+            organ_bmin,
+            organ_bmax,
+            fill=0.60,
+            min_dist=0.22,
+            azimuth_deg=view_az,
+            elevation_deg=view_el,
+        )
+        focus_cam_pos = organ_cam_pos
+        focus_y_pivot = organ_y_pivot
+        thorax_cam_pos = organ_cam_pos
+
     tier_positions: dict[str, Any] = {}
 
     for idx, beat in enumerate(params.beats):
         if beat.histology is not None and p_micro is not None:
             tier_positions[beat.tier] = ((p_micro.x, p_micro.y - 0.103, p_micro.z), p_micro.y, True)
         elif idx == 0 and has_body_tier:
-            body_cam_pos = frame_bbox_camera_pos(body_bmin, body_bmax, fill=0.72, min_dist=0.50)
-            tier_positions[beat.tier] = (body_cam_pos, 0.0, False)
+            body_cam_pos = frame_bbox_camera_pos(
+                body_bmin,
+                body_bmax,
+                fill=0.72,
+                min_dist=0.50,
+                azimuth_deg=view_az,
+                elevation_deg=view_el,
+            )
+            body_y_pivot = 0.5 * (body_bmin.y + body_bmax.y) if is_oblique else 0.0
+            tier_positions[beat.tier] = (body_cam_pos, body_y_pivot, False)
+        elif has_body_tier and len(macro_indices) >= 3:
+            if idx == macro_indices[-1]:
+                tier_positions[beat.tier] = (focus_cam_pos, focus_y_pivot, True)
+            else:
+                tier_positions[beat.tier] = (thorax_cam_pos, organ_y_pivot, True)
         else:
             tier_positions[beat.tier] = (organ_cam_pos, organ_y_pivot, True)
 
     cam_segments = build_beat_camera_segments(params.beats, tier_positions, total_frames)
-    cam = setup_log_zoom_camera(col_studio, cam_segments, total_frames, lens=45.0)
+    cam = setup_log_zoom_camera(
+        col_studio,
+        cam_segments,
+        total_frames,
+        lens=45.0,
+        azimuth_deg=view_az,
+        elevation_deg=view_el,
+    )
 
     # 7. World, Netter lighting, and histology-window DOF
     setup_netter_world()
@@ -614,10 +744,32 @@ def build(
 
         focus_y = p_micro.y - 0.002
         focus_frames = sorted({1, d_start, hs, min(total_frames, (hs + he) // 2), he, total_frames})
-        focus_kf = [
-            (fr, max(0.02, abs(evaluate_camera_position(fr, cam_segments)[1] - focus_y)))
-            for fr in focus_frames
-        ]
+        if is_oblique:
+            focus_kf = [
+                (
+                    fr,
+                    max(
+                        0.02,
+                        (
+                            Vector(
+                                evaluate_camera_position(
+                                    fr,
+                                    cam_segments,
+                                    azimuth_deg=view_az,
+                                    elevation_deg=view_el,
+                                )
+                            )
+                            - p_micro
+                        ).length,
+                    ),
+                )
+                for fr in focus_frames
+            ]
+        else:
+            focus_kf = [
+                (fr, max(0.02, abs(evaluate_camera_position(fr, cam_segments)[1] - focus_y)))
+                for fr in focus_frames
+            ]
         fstop_kf = [
             (1, 16.0),
             (max(1, d_start), 16.0),

@@ -138,6 +138,44 @@ assets:
     license: CC BY 4.0
     preferred: true
 
+  esophagus:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2563.obj", "id": "FMA7131", "name": "esophagus"}
+    registration: *liver_registration
+    material: esophagus
+    license: CC BY 4.0
+    preferred: true
+
+  thoracic_aorta:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ3413.obj", "id": "FMA3736", "name": "ascending aorta"}
+      - {"file": "FJ3411.obj", "id": "FMA3768", "name": "arch of aorta"}
+      - {"file": "FJ1931.obj", "id": "FMA87217", "name": "descending thoracic aorta"}
+    registration: *liver_registration
+    material: artery
+    license: CC BY 4.0
+    preferred: true
+
+  trachea:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2541.obj", "id": "FMA7394", "name": "trachea"}
+    registration: *liver_registration
+    material: trachea
+    license: CC BY 4.0
+    preferred: true
+
+  left_main_bronchus:
+    source: bodyparts3d
+    elements:
+      - {"file": "FJ2450.obj", "id": "FMA7396", "name": "left main bronchus"}
+    registration: *liver_registration
+    material: trachea
+    license: CC BY 4.0
+    preferred: true
+
   inferior_vena_cava:
     source: bodyparts3d
     elements:

@@ -601,22 +601,25 @@ def _build_anatomy3d_clip(
     output = temp / "png"
     output.mkdir()
     request = temp / "input.json"
+    params_payload: dict[str, Any] = {
+        "organs": spec.organs, "zoom_chain": spec.zoom_chain,
+        "beats": [
+            {**beat.model_dump(exclude={"line"}, exclude_none=True), "frame": starts[beat.line - 1] + 1}
+            for beat in spec.zoom_beats()
+        ],
+        "flows": [
+            {**flow.model_dump(exclude={"line"}), "frame": starts[flow.line - 1] + 1}
+            for flow in spec.flows
+        ],
+        "anchors": list(dict.fromkeys(label.anchor for label in spec.labels)),
+    }
+    if spec.view is not None:
+        params_payload["view"] = spec.view.model_dump(mode="json")
     _write_json_atomic(request, {
         "scene": spec.template, "out_dir": str(output.resolve()),
         "frames": scene.duration_frames, "fps": 30, "repo_root": str(repo),
         "asset_root": str(shared_repo_root(repo) / "cache/anatomy3d"),
-        "params": {
-            "organs": spec.organs, "zoom_chain": spec.zoom_chain,
-            "beats": [
-                {**beat.model_dump(exclude={"line"}, exclude_none=True), "frame": starts[beat.line - 1] + 1}
-                for beat in spec.zoom_beats()
-            ],
-            "flows": [
-                {**flow.model_dump(exclude={"line"}), "frame": starts[flow.line - 1] + 1}
-                for flow in spec.flows
-            ],
-            "anchors": list(dict.fromkeys(label.anchor for label in spec.labels)),
-        },
+        "params": params_payload,
     })
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:

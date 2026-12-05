@@ -410,6 +410,20 @@ class Anatomy3DLabel(BaseModel):
     text: Nonblank
 
 
+class Anatomy3DView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    azimuth_deg: FiniteFloat = Field(default=0.0, ge=-90.0, le=90.0)
+    elevation_deg: FiniteFloat = Field(default=0.0, ge=-30.0, le=30.0)
+
+    @field_validator("azimuth_deg", "elevation_deg", mode="before")
+    @classmethod
+    def reject_bool_angles(cls, value: Any, info: ValidationInfo) -> Any:
+        if isinstance(value, bool):
+            raise TypeError(f"anatomy3d.view.{info.field_name} cannot be boolean")
+        return value
+
+
 class Anatomy3DSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
@@ -419,6 +433,7 @@ class Anatomy3DSpec(BaseModel):
     beats: tuple[Anatomy3DBeat, ...] = ()
     flows: tuple[Anatomy3DFlow, ...] = ()
     labels: tuple[Anatomy3DLabel, ...] = ()
+    view: Anatomy3DView | None = Field(default=None, exclude_if=lambda v: v is None)
 
     def asset_keys(self) -> tuple[str, ...]:
         return (

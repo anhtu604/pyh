@@ -57,6 +57,9 @@ KNOWN_SUB_ANCHORS: frozenset[str] = frozenset(
         "biceps_l",
         "calf_l",
         "calf_r",
+        "esophagus_narrow_upper",
+        "esophagus_narrow_aortic",
+        "esophagus_narrow_lower",
     }
 )
 KNOWN_PARTICLES: frozenset[str] = frozenset(

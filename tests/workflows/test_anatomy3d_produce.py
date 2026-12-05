@@ -204,6 +204,7 @@ def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
     assert (bundle / "public" / first["clipSrc"]).read_bytes() == b"mp4"
     assert not (bundle / "public/video.mp4").exists()
     assert (revision / "render/anatomy3d/S03.mp4").read_bytes() == b"mp4"
+    assert "view" not in jobs[0]["params"]
     assert jobs[0]["params"]["beats"] == [{"frame": 1, "tier": "Cơ thể"}, {"frame": 76, "tier": "Gan"}]
     assert first["zoomSteps"] == [{"fromFrame": 0, "tier": "Cơ thể"}, {"fromFrame": 75, "tier": "Gan"}]
     assert first["labels"] == [{"anchor": "liver", "text": "Gan", "fromFrame": 75, "toFrame": 149}]
@@ -224,6 +225,20 @@ def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
     assert len(jobs) == 3
     render(data, 92)
     assert len(jobs) == 4
+    data["anatomy3d"]["view"] = {"azimuth_deg": 30, "elevation_deg": 0}
+    lao30 = render(data, 92)
+    assert len(jobs) == 5
+    assert jobs[-1]["params"]["view"] == {"azimuth_deg": 30.0, "elevation_deg": 0.0}
+    assert lao30["clipSrc"] != first["clipSrc"]
+    # Same view hits cache; changing elevation invalidates cache
+    lao30_cached = render(data, 92)
+    assert len(jobs) == 5
+    assert lao30_cached["clipSrc"] == lao30["clipSrc"]
+    data["anatomy3d"]["view"] = {"azimuth_deg": 30, "elevation_deg": 10}
+    lao30_el10 = render(data, 92)
+    assert len(jobs) == 6
+    assert jobs[-1]["params"]["view"] == {"azimuth_deg": 30.0, "elevation_deg": 10.0}
+    assert lao30_el10["clipSrc"] != lao30["clipSrc"]
 
 
 def test_r5_anatomy_passes_medical_precheck_and_produces_without_shots(tmp_path, monkeypatch, anatomy_jobs):

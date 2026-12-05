@@ -291,3 +291,45 @@ def test_style_a_mascot_pose_validation_and_backcompat() -> None:
         ),
     )
     validate_style_a_mascot_poses(valid_board)
+
+
+def test_anatomy3d_view_validation_and_serialization() -> None:
+    from healthvideo.domain.storyboard import Anatomy3DSpec
+
+    base = {
+        "template": "organ_zoom",
+        "organs": ["liver"],
+        "zoom_chain": ["Cơ thể", "Gan"],
+        "beats": [{"line": 1, "tier": "Cơ thể"}, {"line": 2, "tier": "Gan"}],
+        "labels": [{"line": 2, "anchor": "liver", "text": "Gan"}],
+    }
+    default_spec = Anatomy3DSpec.model_validate(base)
+    assert default_spec.view is None
+    assert "view" not in default_spec.model_dump(mode="json")
+
+    for view_in, expected in [
+        ({}, (0.0, 0.0)),
+        ({"azimuth_deg": 30}, (30.0, 0.0)),
+        ({"azimuth_deg": -90, "elevation_deg": -30}, (-90.0, -30.0)),
+        ({"azimuth_deg": 90, "elevation_deg": 30}, (90.0, 30.0)),
+    ]:
+        spec = Anatomy3DSpec.model_validate({**base, "view": view_in})
+        assert spec.view is not None
+        assert (spec.view.azimuth_deg, spec.view.elevation_deg) == expected
+        assert spec.model_dump(mode="json")["view"] == {
+            "azimuth_deg": expected[0],
+            "elevation_deg": expected[1],
+        }
+
+    for bad_view in [
+        {"azimuth_deg": 91},
+        {"azimuth_deg": -91},
+        {"elevation_deg": 31},
+        {"elevation_deg": -31},
+        {"azimuth_deg": float("nan")},
+        {"azimuth_deg": True},
+        {"elevation_deg": False},
+        {"azimuth_deg": 30, "roll_deg": 10},
+    ]:
+        with pytest.raises((ValidationError, TypeError)):
+            Anatomy3DSpec.model_validate({**base, "view": bad_view})

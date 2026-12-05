@@ -276,3 +276,155 @@ def test_organ_cutaway_renders_30_frames(tmp_path: Path) -> None:
             x, y = fr_map[key]
             assert 96.0 <= x <= 1824.0, f"anchor {key} frame {fr_str} x={x} out of margin"
             assert 54.0 <= y <= 1026.0, f"anchor {key} frame {fr_str} y={y} out of margin"
+
+
+@pytest.mark.slow
+def test_organ_zoom_esophagus_thoracic_aorta_30_frames(tmp_path: Path) -> None:
+    blender, asset_root = _require_blender_and_assets()
+    out_dir = tmp_path / "frames"
+    input_path = tmp_path / "input.json"
+    required_anchors = (
+        "esophagus",
+        "thoracic_aorta",
+        "esophagus_narrow_upper",
+        "esophagus_narrow_aortic",
+        "esophagus_narrow_lower",
+    )
+    input_path.write_text(
+        json.dumps(
+            {
+                "scene": "organ_zoom",
+                "out_dir": str(out_dir),
+                "frames": 30,
+                "fps": 30,
+                "repo_root": str(ROOT),
+                "asset_root": str(asset_root),
+                "resolution_percentage": 10,
+                "params": {
+                    "organs": [
+                        "esophagus",
+                        "thoracic_aorta",
+                        "trachea",
+                        "left_main_bronchus",
+                        "diaphragm",
+                    ],
+                    "zoom_chain": ["Cơ thể", "Lồng ngực", "Thực quản"],
+                    "beats": [
+                        {"frame": 1, "tier": "Cơ thể"},
+                        {"frame": 10, "tier": "Lồng ngực"},
+                        {"frame": 20, "tier": "Thực quản"},
+                    ],
+                    "anchors": list(required_anchors),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    _run_blender_scene(blender, input_path)
+
+    frames = sorted(out_dir.glob("frame_*.png"))
+    assert [f.stem for f in frames] == [f"frame_{n:04d}" for n in range(1, 31)]
+    for frame in frames:
+        with Image.open(frame) as img:
+            assert img.size == (192, 108)
+            assert img.mode == "RGB"
+
+    qa = json.loads((out_dir / "qa.json").read_text(encoding="utf-8"))
+    assert qa["passed"] is True
+    assert qa["luma"]["off_white_failed_frames"] == []
+    assert qa["luma"]["black_frames"] == []
+    assert qa["luma"]["white_flash_frames"] == []
+    assert qa["luma"]["flicker_frames"] == []
+
+    anchors = json.loads((out_dir / "projected_anchors.json").read_text(encoding="utf-8"))
+    assert anchors["width"] == 1920
+    assert anchors["height"] == 1080
+    for fr_str in [str(n) for n in range(1, 31)]:
+        fr_map = anchors["frames"][fr_str]
+        for key in required_anchors:
+            x, y = fr_map[key]
+            assert 96.0 <= x <= 1824.0, f"anchor {key} frame {fr_str} x={x} out of margin"
+            assert 54.0 <= y <= 1026.0, f"anchor {key} frame {fr_str} y={y} out of margin"
+        y_upper = fr_map["esophagus_narrow_upper"][1]
+        y_aortic = fr_map["esophagus_narrow_aortic"][1]
+        y_lower = fr_map["esophagus_narrow_lower"][1]
+        assert y_upper < y_aortic < y_lower, (
+            f"frame {fr_str}: expected y_upper < y_aortic < y_lower, "
+            f"got {y_upper}, {y_aortic}, {y_lower}"
+        )
+
+
+@pytest.mark.slow
+def test_organ_zoom_esophagus_thoracic_aorta_lao30_30_frames(tmp_path: Path) -> None:
+    blender, asset_root = _require_blender_and_assets()
+    out_dir = tmp_path / "frames"
+    input_path = tmp_path / "input.json"
+    required_anchors = (
+        "esophagus",
+        "thoracic_aorta",
+        "esophagus_narrow_upper",
+        "esophagus_narrow_aortic",
+        "esophagus_narrow_lower",
+    )
+    input_path.write_text(
+        json.dumps(
+            {
+                "scene": "organ_zoom",
+                "out_dir": str(out_dir),
+                "frames": 30,
+                "fps": 30,
+                "repo_root": str(ROOT),
+                "asset_root": str(asset_root),
+                "resolution_percentage": 10,
+                "params": {
+                    "organs": [
+                        "esophagus",
+                        "thoracic_aorta",
+                        "trachea",
+                        "left_main_bronchus",
+                        "diaphragm",
+                    ],
+                    "zoom_chain": ["Cơ thể", "Lồng ngực", "Thực quản"],
+                    "beats": [
+                        {"frame": 1, "tier": "Cơ thể"},
+                        {"frame": 10, "tier": "Lồng ngực"},
+                        {"frame": 20, "tier": "Thực quản"},
+                    ],
+                    "anchors": list(required_anchors),
+                    "view": {"azimuth_deg": 30, "elevation_deg": 0},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    _run_blender_scene(blender, input_path)
+
+    frames = sorted(out_dir.glob("frame_*.png"))
+    assert [f.stem for f in frames] == [f"frame_{n:04d}" for n in range(1, 31)]
+    for frame in frames:
+        with Image.open(frame) as img:
+            assert img.size == (192, 108)
+            assert img.mode == "RGB"
+
+    qa = json.loads((out_dir / "qa.json").read_text(encoding="utf-8"))
+    assert qa["passed"] is True
+    assert qa["luma"]["off_white_failed_frames"] == []
+    assert qa["luma"]["black_frames"] == []
+    assert qa["luma"]["white_flash_frames"] == []
+    assert qa["luma"]["flicker_frames"] == []
+
+    anchors = json.loads((out_dir / "projected_anchors.json").read_text(encoding="utf-8"))
+    for fr_str in [str(n) for n in range(1, 31)]:
+        fr_map = anchors["frames"][fr_str]
+        for key in required_anchors:
+            x, y = fr_map[key]
+            assert 96.0 <= x <= 1824.0, f"anchor {key} frame {fr_str} x={x} out of margin"
+            assert 54.0 <= y <= 1026.0, f"anchor {key} frame {fr_str} y={y} out of margin"
+        y_upper = fr_map["esophagus_narrow_upper"][1]
+        y_aortic = fr_map["esophagus_narrow_aortic"][1]
+        y_lower = fr_map["esophagus_narrow_lower"][1]
+        assert y_upper < y_aortic < y_lower
+        if int(fr_str) >= 20:
+            assert fr_map["thoracic_aorta"][0] > fr_map["esophagus"][0]

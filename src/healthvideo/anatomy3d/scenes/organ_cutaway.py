@@ -16,6 +16,7 @@ from .. import (
 from ..assets import (
     AssetRegistry,
     assign_material,
+    esophagus_narrowing_anchors_from_catalog,
     load_catalog_asset,
     mesh_centroid,
     recenter_object_origin,
@@ -109,6 +110,35 @@ def _combined_centroid(objs: Sequence[Any]) -> Any:
         return total_pos / total_verts
     bmin, bmax = world_bbox(objs)
     return (bmin + bmax) * 0.5
+
+
+def _extract_world_verts(objs: Sequence[Any]) -> list[tuple[float, float, float]]:
+    verts: list[tuple[float, float, float]] = []
+    for obj in objs:
+        if obj.type != "MESH" or obj.data is None:
+            continue
+        mw = obj.matrix_world
+        for v in obj.data.vertices:
+            vw = mw @ v.co
+            verts.append((vw.x, vw.y, vw.z))
+    return verts
+
+
+def _register_esophagus_narrowing_anchors(
+    world_anchors: dict[str, Any],
+    objs: Sequence[Any],
+    asset_root: Path,
+    catalog: AssetCatalog,
+) -> None:
+    from mathutils import Vector
+
+    narrow_map = esophagus_narrowing_anchors_from_catalog(
+        asset_root,
+        catalog,
+        esophagus_verts=_extract_world_verts(objs),
+    )
+    for n_key, pt in narrow_map.items():
+        world_anchors[n_key] = Vector(pt)
 
 
 def _register_kidney_sub_anchors(
@@ -334,6 +364,9 @@ def build(
                 else join_objects(raw_list, f"GEO-{hero_key}_src", col_organs, merge_dist=0.0)
             )
 
+        if hero_key == "esophagus":
+            _register_esophagus_narrowing_anchors(world_anchors, [src_obj], request.asset_root, catalog)
+
         outer_mat, s_outer = get_material(
             hero_asset.material,
             f"MAT-{hero_key}_outer",
@@ -439,6 +472,9 @@ def build(
             assign_material(so, mat_sur)
             recenter_object_origin(so)
 
+        if sur_key == "esophagus":
+            _register_esophagus_narrowing_anchors(world_anchors, sur_list, request.asset_root, catalog)
+
         sur_centroid = _combined_centroid(sur_list)
         world_anchors.setdefault(sur_key, sur_centroid)
         sur_bmin, sur_bmax = world_bbox(sur_list)
@@ -536,20 +572,46 @@ def build(
 
     bvh_summary = build_bvh_summary(bvh_reports) if bvh_reports else None
 
-    # 5. Camera (zero-rotation continuous log-zoom framing cutaway hero)
-    hero_cam_pos = frame_bbox_camera_pos(hero_bmin, hero_bmax, fill=0.62, min_dist=0.24)
+    # 5. Camera (continuous log-zoom framing cutaway hero, optional LAO/elevation view)
+    view_az = params.view.azimuth_deg if params.view is not None else 0.0
+    view_el = params.view.elevation_deg if params.view is not None else 0.0
+    is_oblique = view_az != 0.0 or view_el != 0.0
+
+    hero_cam_pos = frame_bbox_camera_pos(
+        hero_bmin,
+        hero_bmax,
+        fill=0.62,
+        min_dist=0.24,
+        azimuth_deg=view_az,
+        elevation_deg=view_el,
+    )
     hero_y_pivot = 0.5 * (hero_bmin.y + hero_bmax.y)
     tier_positions: dict[str, Any] = {}
 
     for idx, beat in enumerate(params.beats):
         if idx == 0 and has_body_tier:
-            body_cam_pos = frame_bbox_camera_pos(body_bmin, body_bmax, fill=0.72, min_dist=0.50)
-            tier_positions[beat.tier] = (body_cam_pos, 0.0, False)
+            body_cam_pos = frame_bbox_camera_pos(
+                body_bmin,
+                body_bmax,
+                fill=0.72,
+                min_dist=0.50,
+                azimuth_deg=view_az,
+                elevation_deg=view_el,
+            )
+            body_y_pivot = 0.5 * (body_bmin.y + body_bmax.y) if is_oblique else 0.0
+            tier_positions[beat.tier] = (body_cam_pos, body_y_pivot, False)
         else:
             tier_positions[beat.tier] = (hero_cam_pos, hero_y_pivot, True)
 
     cam_segments = build_beat_camera_segments(params.beats, tier_positions, total_frames)
-    cam = setup_log_zoom_camera(col_studio, cam_segments, total_frames, lens=45.0)
+    cam = setup_log_zoom_camera(
+        col_studio,
+        cam_segments,
+        total_frames,
+        lens=45.0,
+        azimuth_deg=view_az,
+        elevation_deg=view_el,
+    )
 
     # 6. Lighting & scene config
     setup_netter_world()

@@ -14,6 +14,7 @@ import csv
 import json
 import math
 import re
+from bisect import bisect_left
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -975,6 +976,247 @@ def assign_material(obj: Any, mat: Any) -> None:
     obj.data.materials.append(mat)
 
 
+def read_bp3d_obj_world_vertices(
+    obj_path: Path,
+    registration: Sequence[Sequence[float]],
+) -> list[tuple[float, float, float]]:
+    """Parse `v x y z` lines from a BodyParts3D OBJ and apply a 4x4 affine registration matrix."""
+    if len(registration) != 4 or any(len(row) != 4 for row in registration):
+        raise ValueError("registration must be a 4x4 matrix")
+    r0, r1, r2, _ = registration
+    vertices: list[tuple[float, float, float]] = []
+    with Path(obj_path).open("r", encoding="utf-8", errors="replace") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line.startswith(("v ", "v\t")):
+                continue
+            parts = line.split()
+            if len(parts) < 4 or parts[0] != "v":
+                continue
+            x, y, z = float(parts[1]), float(parts[2]), float(parts[3])
+            vertices.append(
+                (
+                    r0[0] * x + r0[1] * y + r0[2] * z + r0[3],
+                    r1[0] * x + r1[1] * y + r1[2] * z + r1[3],
+                    r2[0] * x + r2[1] * y + r2[2] * z + r2[3],
+                )
+            )
+    return vertices
+
+
+def _prepare_z_index(
+    pts: Sequence[tuple[float, float, float]],
+) -> tuple[list[tuple[float, float, float]], list[float]]:
+    ordered = sorted(pts, key=lambda p: p[2])
+    return ordered, [p[2] for p in ordered]
+
+
+def _min_dist_indexed(
+    point: tuple[float, float, float],
+    ordered: Sequence[tuple[float, float, float]],
+    zs: Sequence[float],
+) -> float:
+    vx, vy, vz = point
+    n = len(ordered)
+    idx = bisect_left(zs, vz)
+    lo = idx - 1
+    hi = idx
+    best_sq = math.inf
+    while lo >= 0 or hi < n:
+        if hi < n and (lo < 0 or (zs[hi] - vz) <= (vz - zs[lo])):
+            dz = zs[hi] - vz
+            if dz * dz >= best_sq:
+                hi = n
+            else:
+                px, py, _ = ordered[hi]
+                d2 = (vx - px) ** 2 + (vy - py) ** 2 + dz * dz
+                best_sq = min(best_sq, d2)
+                hi += 1
+        elif lo >= 0:
+            dz = vz - zs[lo]
+            if dz * dz >= best_sq:
+                lo = -1
+            else:
+                px, py, _ = ordered[lo]
+                d2 = (vx - px) ** 2 + (vy - py) ** 2 + dz * dz
+                best_sq = min(best_sq, d2)
+                lo -= 1
+    return math.sqrt(best_sq)
+
+
+def _esophagus_cross_section_center(
+    verts: Sequence[tuple[float, float, float]],
+    z_target: float,
+    half_band: float = 0.008,
+) -> tuple[float, float, float]:
+    """Compute `(mean_x, mean_y, mean_z)` of vertices in `[z_target - band, z_target + band]`."""
+    if not verts:
+        raise ValueError("esophagus_verts must not be empty")
+    band = half_band if half_band > 0.0 else 0.008
+    min_needed = min(3, len(verts))
+    z_span = max(v[2] for v in verts) - min(v[2] for v in verts)
+    max_band = max(band, z_span + 1.0)
+    selected = [v for v in verts if z_target - band <= v[2] <= z_target + band]
+    while len(selected) < min_needed and band < max_band:
+        band *= 2.0
+        selected = [v for v in verts if z_target - band <= v[2] <= z_target + band]
+    if len(selected) < min_needed:
+        selected = sorted(verts, key=lambda v: abs(v[2] - z_target))[:min_needed]
+    n = float(len(selected))
+    return (
+        sum(v[0] for v in selected) / n,
+        sum(v[1] for v in selected) / n,
+        sum(v[2] for v in selected) / n,
+    )
+
+
+def compute_esophagus_narrowing_anchors(
+    esophagus_verts: Sequence[tuple[float, float, float]],
+    *,
+    aortic_arch_verts: Sequence[tuple[float, float, float]] | None = None,
+    left_main_bronchus_verts: Sequence[tuple[float, float, float]] | None = None,
+    diaphragm_verts: Sequence[tuple[float, float, float]] | None = None,
+    trachea_verts: Sequence[tuple[float, float, float]] | None = None,
+) -> dict[str, tuple[float, float, float]]:
+    """Compute upper, aortic/bronchial, and lower esophageal narrowing centerline anchors."""
+    if not esophagus_verts:
+        raise ValueError("esophagus_verts must not be empty")
+
+    min_z = min(v[2] for v in esophagus_verts)
+    max_z = max(v[2] for v in esophagus_verts)
+
+    if trachea_verts:
+        max_z_trachea = max(p[2] for p in trachea_verts)
+        trachea_top = [p for p in trachea_verts if p[2] >= max_z_trachea - 0.015]
+        trach_ord, trach_zs = _prepare_z_index(trachea_top)
+        v_upper = min(esophagus_verts, key=lambda v: _min_dist_indexed(v, trach_ord, trach_zs))
+        z_upper = v_upper[2]
+    else:
+        z_upper = max_z
+
+    if aortic_arch_verts or left_main_bronchus_verts:
+        arch_idx = _prepare_z_index(aortic_arch_verts) if aortic_arch_verts else None
+        lmb_idx = _prepare_z_index(left_main_bronchus_verts) if left_main_bronchus_verts else None
+
+        def _aortic_score(v: tuple[float, float, float]) -> float:
+            total = 0.0
+            if arch_idx is not None:
+                total += _min_dist_indexed(v, *arch_idx)
+            if lmb_idx is not None:
+                total += _min_dist_indexed(v, *lmb_idx)
+            return total
+
+        v_aortic = min(esophagus_verts, key=_aortic_score)
+        z_aortic = v_aortic[2]
+    else:
+        z_aortic = min_z + 0.65 * (max_z - min_z)
+
+    if diaphragm_verts:
+        pad = 0.05
+        ex0 = min(v[0] for v in esophagus_verts) - pad
+        ex1 = max(v[0] for v in esophagus_verts) + pad
+        ey0 = min(v[1] for v in esophagus_verts) - pad
+        ey1 = max(v[1] for v in esophagus_verts) + pad
+        diaph_near = [
+            p for p in diaphragm_verts if ex0 <= p[0] <= ex1 and ey0 <= p[1] <= ey1
+        ]
+        if diaph_near:
+            diaph_ord, diaph_zs = _prepare_z_index(diaph_near)
+            dists = [_min_dist_indexed(v, diaph_ord, diaph_zs) for v in esophagus_verts]
+            min_overall = min(dists)
+            band_verts = [
+                v for v, dist in zip(esophagus_verts, dists) if dist <= min_overall + 0.003
+            ]
+            z_hiatus = sum(v[2] for v in band_verts) / float(len(band_verts))
+        else:
+            z_hiatus = min_z
+    else:
+        z_hiatus = min_z
+
+    return {
+        "esophagus_narrow_upper": _esophagus_cross_section_center(esophagus_verts, z_upper),
+        "esophagus_narrow_aortic": _esophagus_cross_section_center(esophagus_verts, z_aortic),
+        "esophagus_narrow_lower": _esophagus_cross_section_center(esophagus_verts, z_hiatus),
+    }
+
+
+def _load_catalog_asset_world_vertices(
+    obj_dir: Path,
+    asset: Any,
+    *,
+    fma_id_filter: str | None = None,
+) -> list[tuple[float, float, float]]:
+    if asset.source != "bodyparts3d":
+        raise ValueError(f"Expected bodyparts3d asset, got {asset.source!r}")
+    if asset.elements:
+        elements = [
+            e for e in asset.elements if fma_id_filter is None or e.id == fma_id_filter
+        ]
+    elif asset.file and (fma_id_filter is None or asset.id == fma_id_filter):
+        elements = [asset]
+    else:
+        elements = []
+    if not elements:
+        raise ValueError(
+            f"No matching BodyParts3D elements found (fma_id_filter={fma_id_filter!r})"
+        )
+    verts: list[tuple[float, float, float]] = []
+    for elem in elements:
+        obj_path = obj_dir / elem.file
+        if not obj_path.is_file():
+            raise FileNotFoundError(f"BodyParts3D OBJ not found: {obj_path}")
+        verts.extend(read_bp3d_obj_world_vertices(obj_path, asset.registration))
+    return verts
+
+
+def esophagus_narrowing_anchors_from_catalog(
+    asset_root: Path,
+    catalog: AssetCatalog,
+    *,
+    esophagus_verts: Sequence[tuple[float, float, float]] | None = None,
+    aortic_arch_verts: Sequence[tuple[float, float, float]] | None = None,
+    left_main_bronchus_verts: Sequence[tuple[float, float, float]] | None = None,
+    diaphragm_verts: Sequence[tuple[float, float, float]] | None = None,
+    trachea_verts: Sequence[tuple[float, float, float]] | None = None,
+) -> dict[str, tuple[float, float, float]]:
+    """Resolve BP3D reference meshes from `catalog` and compute the 3 esophageal narrowing anchors."""
+    obj_dir = Path(asset_root) / "bodyparts3d" / "obj" / "isa_BP3D_4.0_obj_99"
+    esoph = (
+        esophagus_verts
+        if esophagus_verts is not None
+        else _load_catalog_asset_world_vertices(obj_dir, catalog.require("esophagus"))
+    )
+    arch = (
+        aortic_arch_verts
+        if aortic_arch_verts is not None
+        else _load_catalog_asset_world_vertices(
+            obj_dir, catalog.require("thoracic_aorta"), fma_id_filter="FMA3768"
+        )
+    )
+    lmb = (
+        left_main_bronchus_verts
+        if left_main_bronchus_verts is not None
+        else _load_catalog_asset_world_vertices(obj_dir, catalog.require("left_main_bronchus"))
+    )
+    diaph = (
+        diaphragm_verts
+        if diaphragm_verts is not None
+        else _load_catalog_asset_world_vertices(obj_dir, catalog.require("diaphragm"))
+    )
+    trach = (
+        trachea_verts
+        if trachea_verts is not None
+        else _load_catalog_asset_world_vertices(obj_dir, catalog.require("trachea"))
+    )
+    return compute_esophagus_narrowing_anchors(
+        esoph,
+        aortic_arch_verts=arch,
+        left_main_bronchus_verts=lmb,
+        diaphragm_verts=diaph,
+        trachea_verts=trach,
+    )
+
+
 def load_bp3d_group_elements(
     registry: AssetRegistry,
     catalog: AssetCatalog,
@@ -1148,11 +1390,14 @@ __all__ = [
     "LoadedAssetRecord",
     "RegistrationTransform",
     "assign_material",
+    "compute_esophagus_narrowing_anchors",
+    "esophagus_narrowing_anchors_from_catalog",
     "fuse_segmented_organ_shell",
     "load_bp3d_group_elements",
     "load_catalog_asset",
     "load_registration_config",
     "mesh_centroid",
+    "read_bp3d_obj_world_vertices",
     "recenter_object_origin",
     "world_bbox",
 ]

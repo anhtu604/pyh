@@ -26,6 +26,21 @@ class CameraSegment:
     pos1: tuple[float, float, float]
     y_pivot: float = 0.0
     use_log_depth: bool = False
+    y_pivot0: float | None = None
+
+
+def _view_basis(
+    azimuth_deg: float, elevation_deg: float
+) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
+    """Return camera (right, up, back_offset) unit vectors for LAO azimuth & elevation."""
+    az = math.radians(azimuth_deg)
+    el = math.radians(elevation_deg)
+    sin_az, cos_az = math.sin(az), math.cos(az)
+    sin_el, cos_el = math.sin(el), math.cos(el)
+    right = (cos_az, sin_az, 0.0)
+    up = (-sin_az * sin_el, cos_az * sin_el, cos_el)
+    back = (sin_az * cos_el, -cos_az * cos_el, sin_el)
+    return right, up, back
 
 
 def smoothstep01(t: float) -> float:
@@ -33,25 +48,65 @@ def smoothstep01(t: float) -> float:
     return t * t * (3.0 - 2.0 * t)
 
 
-def evaluate_camera_position(frame: int, segments: list[CameraSegment]) -> tuple[float, float, float]:
+def evaluate_camera_position(
+    frame: int,
+    segments: list[CameraSegment],
+    *,
+    azimuth_deg: float = 0.0,
+    elevation_deg: float = 0.0,
+) -> tuple[float, float, float]:
     """Evaluate camera XYZ at a given 1-based frame across a list of `CameraSegment`s."""
+    if azimuth_deg == 0.0 and elevation_deg == 0.0:
+        if not segments:
+            return (0.0, -4.5, 0.9)
+        for seg in segments:
+            if seg.f0 <= frame <= seg.f1:
+                u = (frame - seg.f0) / max(1, seg.f1 - seg.f0)
+                s = smoothstep01(u)
+                x = seg.pos0[0] + (seg.pos1[0] - seg.pos0[0]) * s
+                z = seg.pos0[2] + (seg.pos1[2] - seg.pos0[2]) * s
+                if seg.use_log_depth:
+                    d0 = max(0.02, seg.y_pivot - seg.pos0[1])
+                    d1 = max(0.02, seg.y_pivot - seg.pos1[1])
+                    d = math.exp(math.log(d0) + (math.log(d1) - math.log(d0)) * s)
+                    y = seg.y_pivot - d
+                else:
+                    y = seg.pos0[1] + (seg.pos1[1] - seg.pos0[1]) * s
+                return (x, y, z)
+        return segments[-1].pos1 if frame > segments[-1].f1 else segments[0].pos0
+
+    _, _, (vx, vy, vz) = _view_basis(azimuth_deg, elevation_deg)
     if not segments:
-        return (0.0, -4.5, 0.9)
-    for seg in segments:
-        if seg.f0 <= frame <= seg.f1:
-            u = (frame - seg.f0) / max(1, seg.f1 - seg.f0)
-            s = smoothstep01(u)
-            x = seg.pos0[0] + (seg.pos1[0] - seg.pos0[0]) * s
-            z = seg.pos0[2] + (seg.pos1[2] - seg.pos0[2]) * s
-            if seg.use_log_depth:
-                d0 = max(0.02, seg.y_pivot - seg.pos0[1])
-                d1 = max(0.02, seg.y_pivot - seg.pos1[1])
-                d = math.exp(math.log(d0) + (math.log(d1) - math.log(d0)) * s)
-                y = seg.y_pivot - d
-            else:
-                y = seg.pos0[1] + (seg.pos1[1] - seg.pos0[1]) * s
-            return (x, y, z)
-    return segments[-1].pos1 if frame > segments[-1].f1 else segments[0].pos0
+        target = (0.0, 0.0, 0.9)
+        dist = 4.5
+        return (target[0] + dist * vx, target[1] + dist * vy, target[2] + dist * vz)
+
+    if frame < segments[0].f0:
+        seg, s = segments[0], 0.0
+    elif frame > segments[-1].f1:
+        seg, s = segments[-1], 1.0
+    else:
+        seg = segments[-1]
+        s = 1.0
+        for cand in segments:
+            if cand.f0 <= frame <= cand.f1:
+                seg = cand
+                u = (frame - cand.f0) / max(1, cand.f1 - cand.f0)
+                s = smoothstep01(u)
+                break
+
+    x = seg.pos0[0] + (seg.pos1[0] - seg.pos0[0]) * s
+    z = seg.pos0[2] + (seg.pos1[2] - seg.pos0[2]) * s
+    p0 = seg.y_pivot if seg.y_pivot0 is None else seg.y_pivot0
+    p1 = seg.y_pivot
+    py = p0 + (p1 - p0) * s
+    d0 = max(0.02, p0 - seg.pos0[1])
+    d1 = max(0.02, p1 - seg.pos1[1])
+    if seg.use_log_depth:
+        d = math.exp(math.log(d0) + (math.log(d1) - math.log(d0)) * s)
+    else:
+        d = d0 + (d1 - d0) * s
+    return (x + d * vx, py + d * vy, z + d * vz)
 
 
 def setup_netter_world(
@@ -168,8 +223,10 @@ def setup_log_zoom_camera(
     clip_end: float = 50.0,
     name: str = "CAM-main",
     pitch_keyframes: Sequence[tuple[int, float]] | None = None,
+    azimuth_deg: float = 0.0,
+    elevation_deg: float = 0.0,
 ) -> Any:
-    """Create a frontal camera animated with continuous log-zoom segments and optional pitch keyframes."""
+    """Create a camera animated with continuous log-zoom segments and optional oblique view."""
     import bpy
     from mathutils import Vector
 
@@ -184,18 +241,27 @@ def setup_log_zoom_camera(
     col.objects.link(cam)
     bpy.context.scene.camera = cam
 
-    # Zero camera rotation: strictly frontal looking along +Y
-    cam.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+    az_rad = math.radians(azimuth_deg)
+    el_rad = math.radians(elevation_deg)
+    base_rx = math.pi / 2.0 - el_rad
+    cam.rotation_euler = (base_rx, 0.0, az_rad)
 
     for fr in range(1, total_frames + 1):
-        cam.location = Vector(evaluate_camera_position(fr, segments))
+        cam.location = Vector(
+            evaluate_camera_position(
+                fr,
+                segments,
+                azimuth_deg=azimuth_deg,
+                elevation_deg=elevation_deg,
+            )
+        )
         cam.keyframe_insert("location", frame=fr)
 
     set_linear_keyframes(cam)
 
     if pitch_keyframes is not None:
         for frame, pitch_rad in pitch_keyframes:
-            cam.rotation_euler = (math.pi / 2.0 + float(pitch_rad), 0.0, 0.0)
+            cam.rotation_euler = (base_rx + float(pitch_rad), 0.0, az_rad)
             cam.keyframe_insert("rotation_euler", frame=int(frame))
         ad = getattr(cam, "animation_data", None)
         if ad and ad.action:
@@ -298,8 +364,10 @@ def frame_bbox_camera_pos(
     aspect: float = 16.0 / 9.0,
     fill: float = 0.62,
     min_dist: float = 0.14,
+    azimuth_deg: float = 0.0,
+    elevation_deg: float = 0.0,
 ) -> tuple[float, float, float]:
-    """Compute a strictly frontal camera position `(cx, min_y - dist, cz)` framing a world bbox."""
+    """Compute canonical `(cx, cy - dist, cz)` framing a world bbox from the given view."""
     cx = 0.5 * (float(bmin[0]) + float(bmax[0]))
     cz = 0.5 * (float(bmin[2]) + float(bmax[2]))
     span_x = max(1e-4, float(bmax[0]) - float(bmin[0]))
@@ -309,10 +377,23 @@ def frame_bbox_camera_pos(
     tan_hz = ((sensor_width / max(1e-3, aspect)) * 0.5) / max(1e-3, lens)
     safe_fill = max(0.05, min(0.98, fill))
 
-    dist_x = (span_x * 0.5) / (safe_fill * tan_hx)
-    dist_z = (span_z * 0.5) / (safe_fill * tan_hz)
-    dist = max(min_dist, dist_x, dist_z)
-    return (cx, float(bmin[1]) - dist, cz)
+    if azimuth_deg == 0.0 and elevation_deg == 0.0:
+        dist_x = (span_x * 0.5) / (safe_fill * tan_hx)
+        dist_z = (span_z * 0.5) / (safe_fill * tan_hz)
+        dist = max(min_dist, dist_x, dist_z)
+        return (cx, float(bmin[1]) - dist, cz)
+
+    cy = 0.5 * (float(bmin[1]) + float(bmax[1]))
+    span_y = max(1e-4, float(bmax[1]) - float(bmin[1]))
+    hx, hy, hz = span_x * 0.5, span_y * 0.5, span_z * 0.5
+    right, up, back = _view_basis(azimuth_deg, elevation_deg)
+    half_r = abs(right[0]) * hx + abs(right[1]) * hy + abs(right[2]) * hz
+    half_u = abs(up[0]) * hx + abs(up[1]) * hy + abs(up[2]) * hz
+    half_v = abs(back[0]) * hx + abs(back[1]) * hy + abs(back[2]) * hz
+    dist_r = half_r / (safe_fill * tan_hx)
+    dist_u = half_u / (safe_fill * tan_hz)
+    dist = half_v + max(min_dist, dist_r, dist_u)
+    return (cx, cy - dist, cz)
 
 
 def _unpack_tier_target(
@@ -352,19 +433,19 @@ def build_beat_camera_segments(
         f0, f1 = int(b0.frame), int(b1.frame)
         span = f1 - f0
         if pos0 == pos1 or span <= 1:
-            segments.append(CameraSegment(f0, f1, pos0, pos1, piv1, False))
+            segments.append(CameraSegment(f0, f1, pos0, pos1, piv1, False, piv0))
         elif span >= 12:
             hold_end = f0 + int(span * 0.35)
-            segments.append(CameraSegment(f0, hold_end, pos0, pos0, piv0, False))
-            segments.append(CameraSegment(hold_end, f1, pos0, pos1, piv1, log0 or log1))
+            segments.append(CameraSegment(f0, hold_end, pos0, pos0, piv0, False, piv0))
+            segments.append(CameraSegment(hold_end, f1, pos0, pos1, piv1, log0 or log1, piv0))
         else:
-            segments.append(CameraSegment(f0, f1, pos0, pos1, piv1, log0 or log1))
+            segments.append(CameraSegment(f0, f1, pos0, pos1, piv1, log0 or log1, piv0))
 
     b_last = beats[-1]
     pos_last, piv_last, _ = _unpack_tier_target(tier_positions[b_last.tier], default_y_pivot)
     f_last = int(b_last.frame)
     end_frame = max(f_last, int(total_frames))
-    segments.append(CameraSegment(f_last, end_frame, pos_last, pos_last, piv_last, False))
+    segments.append(CameraSegment(f_last, end_frame, pos_last, pos_last, piv_last, False, piv_last))
     return segments
 
 

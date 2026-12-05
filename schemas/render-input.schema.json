@@ -333,6 +333,17 @@
           "title": "Template",
           "type": "string"
         },
+        "view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Anatomy3DView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "zoom_chain": {
           "items": {
             "minLength": 1,
@@ -350,6 +361,27 @@
         "zoom_chain"
       ],
       "title": "Anatomy3DSpec",
+      "type": "object"
+    },
+    "Anatomy3DView": {
+      "additionalProperties": false,
+      "properties": {
+        "azimuth_deg": {
+          "default": 0.0,
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "title": "Azimuth Deg",
+          "type": "number"
+        },
+        "elevation_deg": {
+          "default": 0.0,
+          "maximum": 30.0,
+          "minimum": -30.0,
+          "title": "Elevation Deg",
+          "type": "number"
+        }
+      },
+      "title": "Anatomy3DView",
       "type": "object"
     },
     "Anatomy3DZoomStep": {

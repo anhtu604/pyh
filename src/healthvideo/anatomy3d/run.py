@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import site
@@ -65,12 +66,19 @@ class FlowSpec:
 
 
 @dataclass(frozen=True)
+class ViewSpec:
+    azimuth_deg: float = 0.0
+    elevation_deg: float = 0.0
+
+
+@dataclass(frozen=True)
 class SceneParams:
     organs: tuple[str, ...]
     zoom_chain: tuple[str, ...]
     beats: tuple[BeatSpec, ...]
     flows: tuple[FlowSpec, ...] = ()
     anchors: tuple[str, ...] = ()
+    view: ViewSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -113,7 +121,7 @@ def _validate_scene_params(
     if not isinstance(raw_params, dict):
         raise TypeError("params must be a JSON object")
     req = {"organs", "zoom_chain", "beats"}
-    opt = {"flows", "anchors"}
+    opt = {"flows", "anchors", "view"}
     if missing := req - raw_params.keys():
         raise ValueError(f"Missing params fields: {sorted(missing)}")
     if unknown := raw_params.keys() - req - opt:
@@ -222,12 +230,35 @@ def _validate_scene_params(
     for anchor in raw_anchors:
         catalog.require_anchor(anchor)
 
+    view: ViewSpec | None = None
+    raw_view = raw_params.get("view")
+    if raw_view is not None:
+        if not isinstance(raw_view, dict):
+            raise TypeError("params.view must be a JSON object")
+        if unknown_view := raw_view.keys() - {"azimuth_deg", "elevation_deg"}:
+            raise ValueError(f"Unknown params.view fields: {sorted(unknown_view)}")
+
+        def _read_angle(name: str, low: float, high: float) -> float:
+            val = raw_view.get(name, 0.0)
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                raise TypeError(f"params.view.{name} must be a number in {low}..{high}")
+            fval = float(val)
+            if not math.isfinite(fval) or not (low <= fval <= high):
+                raise ValueError(f"params.view.{name} must be in {low}..{high}")
+            return fval
+
+        view = ViewSpec(
+            azimuth_deg=_read_angle("azimuth_deg", -90.0, 90.0),
+            elevation_deg=_read_angle("elevation_deg", -30.0, 30.0),
+        )
+
     return SceneParams(
         organs=organs,
         zoom_chain=zoom_chain,
         beats=tuple(beats),
         flows=tuple(flows),
         anchors=tuple(raw_anchors),
+        view=view,
     )
 
 

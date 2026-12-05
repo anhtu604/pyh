@@ -10,6 +10,7 @@ import pytest
 from PIL import Image
 
 from healthvideo.anatomy3d.camera import (
+    CameraSegment,
     build_beat_camera_segments,
     evaluate_camera_position,
     frame_bbox_camera_pos,
@@ -36,6 +37,7 @@ from healthvideo.anatomy3d.run import (
     BeatSpec,
     FlowSpec,
     SceneParams,
+    ViewSpec,
     main,
     validate_input,
 )
@@ -79,6 +81,16 @@ def test_catalog_anchor_histology_particle_helpers() -> None:
     assert catalog.is_valid_anchor("kidney_cortex_l")
     assert not catalog.is_valid_anchor("nonexistent_anchor")
     assert catalog.require_anchor("micro_hepatocyte") == "micro_hepatocyte"
+    for key in (
+        "esophagus",
+        "thoracic_aorta",
+        "trachea",
+        "left_main_bronchus",
+        "esophagus_narrow_upper",
+        "esophagus_narrow_aortic",
+        "esophagus_narrow_lower",
+    ):
+        assert catalog.require_anchor(key) == key
     for h in KNOWN_HISTOLOGY:
         assert catalog.require_histology(h) == h
     for p in KNOWN_PARTICLES:
@@ -111,6 +123,27 @@ def test_catalog_anchor_histology_particle_helpers() -> None:
                 ],
                 "flows": [{"vessel": "portal_vein", "particles": ["glycerol", "lactate"], "frame": 90}],
                 "anchors": ["liver", "kidney_cortex_l", "micro_hepatocyte"],
+            },
+        ),
+        (
+            "organ_zoom",
+            {
+                "organs": ["esophagus", "thoracic_aorta", "trachea", "left_main_bronchus"],
+                "zoom_chain": ["Cơ thể", "Thực quản", "Điểm hẹp"],
+                "beats": [
+                    {"frame": 1, "tier": "Cơ thể"},
+                    {"frame": 40, "tier": "Thực quản"},
+                    {"frame": 80, "tier": "Điểm hẹp"},
+                ],
+                "anchors": [
+                    "esophagus",
+                    "thoracic_aorta",
+                    "trachea",
+                    "left_main_bronchus",
+                    "esophagus_narrow_upper",
+                    "esophagus_narrow_aortic",
+                    "esophagus_narrow_lower",
+                ],
             },
         ),
         (
@@ -193,6 +226,14 @@ def test_template_scene_requires_params(tmp_path: Path) -> None:
         lambda p: p["beats"][1].__setitem__("tier", "UnknownTier"),
         lambda p: p["beats"][1].__setitem__("glycogen", "burn"),
         lambda p: (p.__setitem__("organs", []), p.__setitem__("flows", [])),
+        lambda p: p.__setitem__("view", "lao30"),
+        lambda p: p.__setitem__("view", {"azimuth_deg": 91}),
+        lambda p: p.__setitem__("view", {"azimuth_deg": -91}),
+        lambda p: p.__setitem__("view", {"elevation_deg": 31}),
+        lambda p: p.__setitem__("view", {"elevation_deg": -31}),
+        lambda p: p.__setitem__("view", {"azimuth_deg": True}),
+        lambda p: p.__setitem__("view", {"azimuth_deg": float("nan")}),
+        lambda p: p.__setitem__("view", {"azimuth_deg": 30, "roll_deg": 5}),
     ],
 )
 def test_validate_input_rejects_invalid_params(tmp_path: Path, mutator) -> None:
@@ -207,14 +248,14 @@ def test_validate_input_rejects_invalid_params(tmp_path: Path, mutator) -> None:
         "anchors": ["liver"],
     }
     mutator(params)
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, TypeError)):
         validate_input(_base_request(scene="organ_zoom", frames=120) | {"params": params}, tmp_path)
 
 
 # ---------------------------------------------------------------------------
 # Pure Python camera & particle helpers
 # ---------------------------------------------------------------------------
-def test_camera_framing_segments_and_anchor_filtering() -> None:
+def test_camera_framing_segments_and_anchor_filtering(tmp_path: Path) -> None:
     pos = frame_bbox_camera_pos((-0.1, -0.05, 1.0), (0.1, 0.05, 1.2))
     assert pos[0] == pytest.approx(0.0)
     assert pos[2] == pytest.approx(1.1)
@@ -241,6 +282,46 @@ def test_camera_framing_segments_and_anchor_filtering() -> None:
     assert list(w_map) == ["liver"]
     assert len(l_groups) == 1
     assert list(l_groups[0][1]) == ["micro_hepatocyte"]
+
+    req_view = validate_input(
+        _base_request(scene="organ_zoom", frames=120)
+        | {
+            "params": {
+                "organs": ["esophagus", "thoracic_aorta"],
+                "zoom_chain": ["Cơ thể", "Thực quản"],
+                "beats": [{"frame": 1, "tier": "Cơ thể"}, {"frame": 45, "tier": "Thực quản"}],
+                "view": {"azimuth_deg": 30},
+            }
+        },
+        tmp_path,
+    )
+    assert req_view.params is not None
+    assert req_view.params.view == ViewSpec(azimuth_deg=30.0, elevation_deg=0.0)
+
+    # Frontal (0, 0) parity vs LAO 30 orbit around zoom-chain target and C0 continuity
+    frontal_pos = frame_bbox_camera_pos((-0.1, -0.05, 1.0), (0.1, 0.05, 1.2))
+    oblique_pos = frame_bbox_camera_pos(
+        (-0.1, -0.05, 1.0), (0.1, 0.05, 1.2), azimuth_deg=30.0, elevation_deg=0.0
+    )
+    assert frontal_pos[0] == pytest.approx(0.0)
+    assert oblique_pos[0] == pytest.approx(0.0)
+    assert oblique_pos[2] == pytest.approx(1.1)
+
+    piv_segs = build_beat_camera_segments(
+        (BeatSpec(1, "Cơ thể"), BeatSpec(15, "Thực quản")),
+        {"Cơ thể": ((0.0, -4.0, 0.85), 0.0, False), "Thực quản": ((0.01, -0.5, 1.35), 0.02, True)},
+        total_frames=30,
+    )
+    assert evaluate_camera_position(1, piv_segs, azimuth_deg=0.0, elevation_deg=0.0) == pytest.approx((0.0, -4.0, 0.85))
+    cam_1_lao = evaluate_camera_position(1, piv_segs, azimuth_deg=30.0, elevation_deg=0.0)
+    assert cam_1_lao == pytest.approx((2.0, -4.0 * 0.8660254037844386, 0.85))
+    # Continuity across hold_end -> transition boundary
+    trans_seg = next(s for s in piv_segs if isinstance(s, CameraSegment) and s.f0 < s.f1 and s.pos0 != s.pos1)
+    assert evaluate_camera_position(
+        trans_seg.f0, piv_segs, azimuth_deg=30.0, elevation_deg=0.0
+    ) == pytest.approx(evaluate_camera_position(1, piv_segs, azimuth_deg=30.0, elevation_deg=0.0))
+    cam_end_lao = evaluate_camera_position(30, piv_segs, azimuth_deg=30.0, elevation_deg=0.0)
+    assert cam_end_lao == pytest.approx((0.01 + 0.52 * 0.5, 0.02 - 0.52 * 0.8660254037844386, 1.35))
 
     summary = build_bvh_summary(
         [{"curve_name": "c1", "total_points": 5, "outside_count": 0, "clamped_count": 1, "points": ["x"]}]
