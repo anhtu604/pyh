@@ -1,8 +1,10 @@
 from datetime import UTC, datetime
 
+import pytest
+
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.domain.queue import QueueEntry
-from healthvideo.storage.files import write_yaml_atomic
+from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.storage.queue import add_to_queue
 from healthvideo.workflows import (
     decision,
@@ -60,7 +62,8 @@ def test_automated_guidance_expires_when_its_target_changes(tmp_path):
     assert runner._active_leader_guidance(tmp_path, project) is None
 
 
-def test_targeted_storyboard_failure_on_approved_revision_asks_doctor(tmp_path, monkeypatch):
+@pytest.mark.parametrize('requires_change', [False, True])
+def test_targeted_storyboard_failure_respects_medical_lock(tmp_path, monkeypatch, requires_change):
     project = create_v2_project_fixture(tmp_path / "projects", state=WorkflowState.AWAITING_MEDICAL_REVIEW)
     approve_gate(project, GateKind.MEDICAL, reviewer="Fixture", now=datetime.now(UTC))
     topic = QueueEntry(slug=project.name, title="Test locked storyboard", question="Test?", added="2026-12-03")
@@ -70,6 +73,12 @@ def test_targeted_storyboard_failure_on_approved_revision_asks_doctor(tmp_path, 
     failure = incidents.Incident("001", "storyboard_design", "needs_asset.credit_card",
                                  incidents.Target(file="storyboard/storyboard.yaml", scene="S01"),
                                  "", "content_quality", "CreditCard requires used asset metadata")
+    if requires_change:
+        failure = incidents.Incident(
+            "001", "storyboard_design", "agent.validation.storyboard",
+            incidents.Target(file="script/script.yaml", scene="S01"), "", "deterministic_data",
+            "Cần sửa lời đọc đã duyệt.",
+        )
     monkeypatch.setattr(runner, "storyboard_failure", lambda _: failure)
     monkeypatch.setattr(storyboard_parts, "enabled", lambda _: True)
     calls = []
@@ -85,5 +94,13 @@ def test_targeted_storyboard_failure_on_approved_revision_asks_doctor(tmp_path, 
     question = doctor_questions.open_question(tmp_path, project.name)
     assert outcome == "blocked" and not calls
     assert board.read_bytes() == before
-    assert decision.next_action(tmp_path, project.name).question_id == question["id"]
-    assert {option["id"] for option in question["options"]} == {"pause_project", "reopen_medical_manually"}
+    action = decision.next_action(tmp_path, project.name)
+    if requires_change:
+        assert question['kind'] == 'medical_content'
+        assert action.question_id == question['id']
+        assert {option['action'] for option in question['options']} == {'revise_script', 'reassess_evidence'}
+    else:
+        assert question is None
+        assert action.step == 'revise_product'
+        guidance_row = read_yaml(runner._leader_guidance_path(tmp_path, project.name))
+        assert guidance_row['role'] == 'storyboard_director'

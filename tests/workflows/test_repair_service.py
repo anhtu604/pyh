@@ -21,6 +21,7 @@ from tests.helpers import (
     create_v2_project_fixture,
     hold_fixture_bytes,
     hold_fixture_exists,
+    legacy_doctor_question,
     read_hold_yaml,
     write_block_fixture,
     write_hold_yaml,
@@ -218,7 +219,7 @@ def test_busy_project_gets_no_repair_job(job, monkeypatch):
     assert not stages and not released
 
 
-def test_script_cycle_limit_is_left_for_doctor_without_spending_repairs(job):
+def test_script_cycle_limit_opens_dev_ticket_without_spending_repairs(job):
     from healthvideo.workflows.script_review import CYCLE_LIMIT_REASON
 
     root, project, logs, _, released, _stages = job
@@ -228,10 +229,13 @@ def test_script_cycle_limit_is_left_for_doctor_without_spending_repairs(job):
     detail = f'chấm kịch bản lỗi: {CYCLE_LIMIT_REASON} (6 vòng); Bác sĩ gửi hướng dẫn qua chat.'
     write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     for _ in range(2):
-        assert repair.repair_once(root, project.name) == 'needs_attention'
+        assert repair.repair_once(root, project.name) == 'awaiting_dev'
     assert read_hold_yaml(path)['attempts'] == original['attempts']
     assert (logs / 'blocked.txt').read_text(encoding='utf-8') == detail
+    assert len(repair.incidents.open_tickets(root)) == 1
+    assert repair.doctor_questions.open_question(root, project.name) is None
     assert not released
+
 
 
 @pytest.mark.parametrize('path', ['../outside.py', 'projects/topic/script.yaml', 'profiles/company.yaml'])
@@ -624,7 +628,7 @@ def test_leader_delegates_content_issues_to_writer_expert_editor_respecting_gate
     logs_c = root_c / 'topics/logs' / proj_c.name
     logs_c.mkdir(parents=True)
     write_block_fixture(logs_c / 'blocked.txt', 'Medical claim question', encoding='utf-8')
-    assert repair.repair_once(root_c, proj_c.name) == 'needs_attention'
+    assert repair.repair_once(root_c, proj_c.name) == 'awaiting_dev'
     rep_c = read_hold_yaml(logs_c / repair.REPORT)
     assert rep_c['delegation']['requires_doctor_reopen'] is True
 
@@ -647,6 +651,7 @@ def test_leader_delegates_content_issues_to_writer_expert_editor_respecting_gate
     assert repair.repair_once(root_d, proj_d.name) == 'retry_requested'
     assert read_yaml(proj_d / 'project.yaml')['state'] == WorkflowState.PRODUCTION_IN_PROGRESS.value
     assert read_yaml(logs_d / 'leader-guidance.yaml')['step'] == 'revise_product'
+
 
 
 def test_quota_and_timeout_enter_cooldown_without_burning_attempts(job, monkeypatch):
@@ -1332,7 +1337,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
                 requires_doctor='gate' if _role == 'storyboard_director' else None,
             ),
         )
-        assert repair.repair_once(root_g, proj_g.name) == 'needs_attention'
+        assert repair.repair_once(root_g, proj_g.name) == 'awaiting_dev'
         delegation = read_hold_yaml(logs_g / repair.REPORT)['delegation']
         assert delegation['requires_doctor_reopen'] is True
         assert delegation['status'] == 'awaiting_doctor_reopen'
@@ -1354,6 +1359,7 @@ def test_delegate_content_fix_routes_new_roles_writes_leader_guidance_and_respec
     )
     assert repair.repair_once(root_r, proj_r.name) == 'repair_failed'
     assert not (logs_r / 'leader-guidance.yaml').exists()
+
 
 
 @pytest.mark.usefixtures("fake_factory_wake")
@@ -1420,7 +1426,7 @@ def test_station12_stop_video_qa_error_yaml_resilience_and_fingerprints(tmp_path
     called = []
     monkeypatch.setattr(repair, '_ask', lambda *args: called.append(args))
     write_block_fixture(logs / 'blocked.txt', 'Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét.', encoding='utf-8')
-    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
+    assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
     assert len(called) <= 1
 
     # 2. _verify_retry_validated rejects video-qa.json with status == 'error'
@@ -1483,6 +1489,7 @@ def test_station12_stop_video_qa_error_yaml_resilience_and_fingerprints(tmp_path
     )
     assert ensured == [tmp_path, tmp_path]
     assert '4242' in sent[-1]
+
 
 
 def test_factory_package_writes_and_clears_blocked_and_resists_yaml_errors(tmp_path, monkeypatch):
@@ -1722,7 +1729,7 @@ def test_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch, role):
         prior = replace(raw, input_hash=repair.canonical_json_hash(evidence), klass='doctor_decision')
         option.update(id='opt-1', action='delegate', delegate_role=role)
     repair.incidents.record_evidence(tmp_path, slug, prior)
-    question = repair.doctor_questions.ask(
+    question = legacy_doctor_question(
         tmp_path, slug, station='repair', kind='escalation', question='Chọn cách sửa trình bày',
         options=[option, {'id': 'pause_project', 'label': 'Tạm dừng'}],
         incident=prior,
@@ -1737,7 +1744,7 @@ def test_recovers_consumed_doctor_direction_once(tmp_path, monkeypatch, role):
         ticket = repair._hold_for_dev(tmp_path, slug, route_error, {'revision': '001'}, cause='Sai vai')
         repair.incidents.close_ticket(tmp_path, ticket['ticket_id'], commit='abc1234')
     else:
-        repair.doctor_questions.ask(
+        legacy_doctor_question(
             tmp_path, slug, station='repair', kind='escalation', question='Hỏi lại cùng bước.',
             options=[option, {'id': 'pause_project', 'label': 'Tạm dừng'}],
             fingerprint='duplicate-escalation',
@@ -1800,7 +1807,7 @@ def test_visual_budget_stop_rechecks_current_usage(tmp_path, monkeypatch, used):
     outcome = repair.repair_once(tmp_path, slug)
     assert budget.read_bytes() == before
     if used == 3:
-        assert outcome == 'needs_attention'
+        assert outcome == 'awaiting_dev'
         assert blocked.is_file()
         return
     assert outcome == 'retry_requested'
@@ -1819,6 +1826,7 @@ def test_visual_budget_stop_rechecks_current_usage(tmp_path, monkeypatch, used):
     entry = QueueEntry(slug=slug, title='Visual review', question='Fixture?', added='2026-12-01')
     runner._run_topic(tmp_path, deps, entry, runner.RunReport())
     assert steps == ['visual_review']
+
 
 
 def test_delegate_post_product_review_routes_to_revise_product_and_escapes_needs_production_revision(
@@ -2073,8 +2081,9 @@ def test_r5_storyboard_repair_routing(tmp_path, monkeypatch, mode):
         assert incidents.open_tickets(tmp_path)
         return
     if mode == 'loop':
-        assert outcome == 'waiting_doctor'
-        assert repair.doctor_questions.open_question(tmp_path, project.name)
+        assert outcome == 'awaiting_dev'
+        assert repair.doctor_questions.open_question(tmp_path, project.name) is None
+        assert len(incidents.open_tickets(tmp_path)) == 1
         return
     assert outcome == 'retry_requested'
     assert not incidents.open_tickets(tmp_path)
@@ -2093,6 +2102,7 @@ def test_r5_storyboard_repair_routing(tmp_path, monkeypatch, mode):
         assert other.read_bytes() == other_bytes
     if mode == 'multi':
         assert read_yaml(neighbor)['validation_error'] == neighbor_message
+
 
 
 @pytest.mark.usefixtures('fake_factory_wake')
@@ -2254,9 +2264,16 @@ def test_delegate_answer_reapplies_without_creating_new_question(tmp_path, monke
         ),
     )
 
-    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
-    q1 = doctor_questions.open_question(tmp_path, project.name)
-    assert q1 is not None
+    layout = repair.resolve_project_layout(project)
+    detail = (logs / 'blocked.txt').read_text(encoding='utf-8')
+    issue = replace(repair._blocked_incident(tmp_path, project.name, layout, detail), klass='doctor_decision')
+    q1 = legacy_doctor_question(
+        tmp_path, project.name, station='repair', kind='escalation', question='Câu hỏi lịch sử',
+        options=[{'id': 'opt-1', 'label': 'Sửa lại brand_outro', 'action': 'delegate',
+                  'delegate_role': 'editor', 'direction': 'Khôi phục brand_outro.'},
+                 {'id': 'pause_project', 'label': 'Tạm dừng'}],
+        incident=issue, signature=repair._incident_signature(issue, detail),
+    )
 
     doctor_questions.answer(tmp_path, project.name, q1['id'], option_id='opt-1')
     clear_hold_fixture(logs / repair.REPORT, missing_ok=True)
@@ -2264,8 +2281,9 @@ def test_delegate_answer_reapplies_without_creating_new_question(tmp_path, monke
     assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
     guidance = read_yaml(logs / 'leader-guidance.yaml')
     assert guidance['question_id'] == q1['id']
-    assert guidance['step'] == 'revise_product'
+    assert guidance['step'] == 'revise_production'
     assert doctor_questions.open_question(tmp_path, project.name) is None
+
 
 
 def test_diagnosis_reused_same_key(job, monkeypatch):
@@ -2333,8 +2351,7 @@ def test_doctor_retry_button_records_release(tmp_path, monkeypatch):
                        {'source': 'doctor', 'issue_key': 'doctor:product', 'grant_id': 'doctor:dq-1'})]
 
 
-def test_repair_poll_with_open_question_does_not_spam_activity_log(tmp_path, monkeypatch):
-    from healthvideo.telemetry import ACTIVITY_FILE
+def test_repair_poll_with_open_ticket_does_not_spam_activity_log(tmp_path, monkeypatch):
     from healthvideo.workflows import doctor_questions
 
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
@@ -2371,39 +2388,15 @@ def test_repair_poll_with_open_question_does_not_spam_activity_log(tmp_path, mon
         ),
     )
 
-    decide_calls = []
-    real_decide = repair.incidents.decide
-
-    def spy_decide(*args, **kwargs):
-        decision = real_decide(*args, **kwargs)
-        decide_calls.append(decision.action)
-        return decision
-
-    monkeypatch.setattr(repair.incidents, 'decide', spy_decide)
-
-    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
-    open_q = doctor_questions.open_question(tmp_path, project.name)
-    assert open_q is not None and open_q['kind'] == 'escalation'
-    calls_after_first_tick = len(decide_calls)
-
-    for _ in range(5):
-        assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
-
-    assert len(decide_calls) == calls_after_first_tick
-    activity_path = tmp_path / ACTIVITY_FILE
-    events = [
-        json.loads(line)
-        for line in activity_path.read_text(encoding='utf-8').splitlines()
-        if line.strip()
-    ]
-    ask_doctor_events = [
-        e for e in events
-        if e.get('event') == 'incident_decision' and e.get('action') == 'ask_doctor'
-    ]
-    assert len(ask_doctor_events) == 1
+    for _ in range(6):
+        assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    assert len(repair.incidents.open_tickets(tmp_path)) == 1
+    assert sum('Đã mở phiếu dev' in message['text'] for message in repair.chat.load(tmp_path, project.name)) == 1
 
 
-def test_legacy_answered_escalation_reopens_when_newer_review_evidence_exists(tmp_path, monkeypatch):
+
+def test_legacy_answered_escalation_routes_to_dev_when_newer_review_evidence_exists(tmp_path, monkeypatch):
     import os
     from datetime import UTC, datetime
 
@@ -2469,11 +2462,10 @@ def test_legacy_answered_escalation_reopens_when_newer_review_evidence_exists(tm
         ),
     )
 
-    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
-    open_q = doctor_questions.open_question(tmp_path, project.name)
-    assert open_q is not None
-    assert open_q['kind'] == 'escalation'
-    assert open_q['id'] != 'dq-legacy-old'
+    assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    assert doctor_questions.history(tmp_path, project.name)[0]['id'] == 'dq-legacy-old'
+    assert len(repair.incidents.open_tickets(tmp_path)) == 1
 
 
 def test_legacy_answered_escalation_still_suppressed_without_newer_evidence(tmp_path, monkeypatch):
@@ -2570,17 +2562,14 @@ def test_budget_escalation_deduplicates_old_path_keys(tmp_path, monkeypatch, cha
     if changed_render:
         write_yaml_atomic(render, {'render': 'second'})
 
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
+    assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
     history = questions.history(tmp_path, slug)
     if answered:
         assert history[0]['status'] == 'answered'
     assert history[-1]['id'] == 'dq-open' and history[-1]['status'] == 'superseded'
-    opened = questions.open_question(tmp_path, slug)
-    if changed_render or not answered:
-        assert opened is not None and opened['incident_key'] != current.key()
-    else:
-        assert 'dq-prior' in history[-1]['superseded_reason']
-        assert opened is None
+    assert questions.open_question(tmp_path, slug) is None
+    assert len(repair.incidents.open_tickets(tmp_path)) == 1
+
 
 
 def _editorial_stop_fixture(root, monkeypatch):
@@ -2595,7 +2584,7 @@ def _editorial_stop_fixture(root, monkeypatch):
 
 @pytest.mark.parametrize('option_count', [0, 2])
 @pytest.mark.usefixtures("fake_factory_wake")
-def test_hold_diagnosis_routes_to_doctor_or_dev(tmp_path, monkeypatch, option_count):
+def test_hold_diagnosis_routes_to_dev(tmp_path, monkeypatch, option_count):
     slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
     write_block_fixture(blocked, 'RuntimeError: presentation needs a decision', encoding='utf-8')
     failure = repair._blocked_incident(tmp_path, slug, layout, blocked.read_text(encoding='utf-8'))
@@ -2608,34 +2597,22 @@ def test_hold_diagnosis_routes_to_doctor_or_dev(tmp_path, monkeypatch, option_co
         'action': 'hold', 'cause': 'Cần chọn cách trình bày.', 'evidence': ['fixture'],
         'brief': 'Chỉnh hình.', 'requires_doctor': None, 'doctor_options': options,
     })
-    questions = repair.doctor_questions
-    if not options:
-        assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
-        assert questions.open_question(tmp_path, slug) is None
-        ticket, = repair.incidents.open_tickets(tmp_path)
-        assert 'Cần chọn cách trình bày.' in ticket['cause']
-        return
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
-    q = questions.open_question(tmp_path, slug)
-    assert q and [item['direction'] for item in q['options'][:-1]] == ['Chỉnh S01.', 'Chỉnh S02.']
-    assert not repair.incidents.open_tickets(tmp_path)
+    assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
+    assert repair.doctor_questions.open_question(tmp_path, slug) is None
+    ticket, = repair.incidents.open_tickets(tmp_path)
+    assert 'Cần chọn cách trình bày.' in ticket['cause']
     assert not (blocked.parent / 'leader-guidance.yaml').exists()
-    questions.answer(tmp_path, slug, q['id'], 'opt-1')
-    assert repair.repair_once(tmp_path, slug) == 'retry_requested'
-    assert read_yaml(blocked.parent / 'leader-guidance.yaml')['question_id'] == q['id']
-    assert questions.open_question(tmp_path, slug) is None
-    assert not repair.incidents.open_tickets(tmp_path)
 
 
 @pytest.mark.usefixtures("fake_factory_wake")
-def test_product_hold_reopens_after_legacy_budget_evidence_changes(tmp_path, monkeypatch):
+def test_product_hold_routes_to_dev_after_legacy_budget_evidence_changes(tmp_path, monkeypatch):
     slug, layout, blocked = _editorial_stop_fixture(tmp_path, monkeypatch)
     rev = layout.artifact_root
     write_yaml_atomic(rev / 'renders/render-manifest.json', {'render_input_sha256': 'same-render'})
     first_detail = 'duyệt sản phẩm lỗi: Review budget exhausted: product; 5/5'
     old = replace(repair._blocked_incident(tmp_path, slug, layout, first_detail), klass='doctor_decision')
     questions = repair.doctor_questions
-    first = questions.ask(
+    first = legacy_doctor_question(
         tmp_path, slug, station='repair', kind='escalation', question='Hết lượt duyệt sản phẩm',
         options=repair._build_doctor_options({}), incident=old,
         context=[{'code': 'escalation', 'summary': first_detail}],
@@ -2652,14 +2629,11 @@ def test_product_hold_reopens_after_legacy_budget_evidence_changes(tmp_path, mon
             delegate_role='storyboard_director', direction=f'Chỉnh S0{i}.',
         ) for i in (1, 2)],
     ))
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
-    new = questions.open_question(tmp_path, slug)
-    assert new and new['id'] != first['id']
-    assert [item['direction'] for item in new['options'][:-1]] == ['Chỉnh S01.', 'Chỉnh S02.']
-    questions.answer(tmp_path, slug, new['id'], 'opt-1')
-    assert repair.repair_once(tmp_path, slug) == 'retry_requested'
-    assert read_yaml(blocked.parent / 'leader-guidance.yaml')['question_id'] == new['id']
+    assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
     assert questions.open_question(tmp_path, slug) is None
+    assert questions.history(tmp_path, slug)[0]['id'] == first['id']
+    assert len(repair.incidents.open_tickets(tmp_path)) == 1
+
 
 
 @pytest.mark.parametrize('change', ['both', 'render', 'budget', 'issues', 'none'])
@@ -2686,62 +2660,22 @@ def test_editorial_diagnosis_tracks_current_visual_evidence(tmp_path, monkeypatc
         })
 
     write_budget(2, 'VIS-OLD', True)
-    prompts = []
-
-    def diagnose(root, slug, role, step, prompt, *args):
-        assert step == 'repair_diagnose'
-        prompts.append(prompt)
-        label = 'Hướng xử lý cũ' if len(prompts) == 1 else 'Hướng xử lý hiện hành'
-        return repair.Diagnosis(
-            action='hold', cause=label, evidence=['visual-review.yaml'], brief=label,
-            doctor_options=[
-                repair.DoctorOption(label=f'{label} {i}', action='retry_cycle',
-                                    detail=label, direction=label) for i in range(3)
-            ],
-        )
-
-    monkeypatch.setattr(repair, '_ask', diagnose)
-    questions = repair.doctor_questions
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
-    first = questions.open_question(tmp_path, slug)
-    assert first is not None
-    questions.answer(tmp_path, slug, first['id'], 'opt-1')
-    assert len(read_hold_yaml(blocked.parent / repair.REPORT)['diagnosis']['doctor_options']) == 3
-
+    old_fault = repair._blocked_incident(tmp_path, slug, layout, old_detail)
+    before = repair._editorial_evidence(layout, old_fault, old_detail)
     if change in {'both', 'render'}:
         write_yaml_atomic(render, {'render_input_sha256': 'new-render'})
-    if change == 'both':
-        # Simulate the legacy leader record carried forward from an older decision.
-        report_path = blocked.parent / repair.REPORT
-        report = read_hold_yaml(report_path)
-        report['editorial_diagnosed_incident'] = {
-            'state': layout.manifest.state.value, 'reason': old_detail,
-        }
-        write_hold_yaml(report_path, report)
-        write_budget(3, 'VIS-NEW', False)
-    elif change == 'budget':
-        write_budget(3, 'VIS-OLD', False)
-    elif change == 'issues':
+    if change in {'both', 'budget'}:
+        write_budget(3, 'VIS-NEW' if change == 'both' else 'VIS-OLD', False)
+    if change == 'issues':
         write_budget(2, 'VIS-NEW', True)
 
-    # Keep the old blocked.txt to verify that context comes from current artifacts.
-    assert repair.repair_once(tmp_path, slug) == ('retry_requested' if change == 'none' else 'needs_attention')
-    current = questions.open_question(tmp_path, slug)
-    if change == 'none':
-        assert len(prompts) == 1
-        assert current is None
-        guidance = read_yaml(blocked.parent / 'leader-guidance.yaml')
-        assert (guidance['question_id'], guidance['step']) == (first['id'], 'visual_review')
-    else:
-        assert len(prompts) == 2
-        assert current is not None and current['id'] != first['id']
-        assert current['question'] != first['question']
-        assert current['options'] != first['options']
-        if change == 'both':
-            assert '3/3' in prompts[-1]
-            assert '3/3' in str(current['context'])
-            assert 'VIS-NEW' in str(current['context']) and 'S07' in str(current['context'])
-            assert '2/4' not in str(current['context'])
+    current = repair._editorial_evidence(layout, old_fault, old_detail)
+    assert (current == before) is (change == 'none')
+    if change in {'both', 'issues'}:
+        assert 'VIS-NEW' in current['open_issues']
+    if change in {'both', 'budget'}:
+        assert current['budget']['used'] == 3
+
 
 
 @pytest.mark.parametrize(('first_stage', 'second_stage'), [('visual', 'product'), ('product', 'visual')])
@@ -2752,9 +2686,13 @@ def test_doctor_retry_grant_cannot_cross_review_stages(tmp_path, monkeypatch, fi
     write_block_fixture(blocked, first_detail, encoding='utf-8')
     monkeypatch.setattr(repair, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
     monkeypatch.setattr(repair, '_is_repair_production_side_state', lambda layout: False)
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
     questions = repair.doctor_questions
-    first = questions.open_question(tmp_path, slug)
+    fault = replace(repair._blocked_incident(tmp_path, slug, layout, first_detail), klass='doctor_decision')
+    first = legacy_doctor_question(
+        tmp_path, slug, station='repair', kind='escalation', question='Câu hỏi lịch sử',
+        options=repair._build_doctor_options({}), incident=fault,
+        signature=repair._incident_signature(fault, first_detail),
+    )
     questions.answer(tmp_path, slug, first['id'], first['options'][0]['id'])
     if legacy:
         write_yaml_atomic(questions.history_path(tmp_path, slug), {'entries': [{
@@ -2770,14 +2708,12 @@ def test_doctor_retry_grant_cannot_cross_review_stages(tmp_path, monkeypatch, fi
     write_block_fixture(blocked, f'Review budget exhausted: {second_stage}; 3/3', encoding='utf-8')
     repair.apply_retry_repair_cycle(tmp_path, slug, layout, wake=False, grant_id=f'doctor:{first["id"]}')
     assert repair.review_budget.review_budget_status(layout.artifact_root, second_stage)['grants'] == []
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
-    assert repair.review_budget.review_budget_status(layout.artifact_root, second_stage)['grants'] == []
-    second = questions.open_question(tmp_path, slug)
-    assert second is not None and second['id'] != first['id']
+    assert questions.open_question(tmp_path, slug) is None
 
     write_block_fixture(blocked, first_detail, encoding='utf-8')
     repair.apply_retry_repair_cycle(tmp_path, slug, layout, wake=False, grant_id=f'doctor:{first["id"]}')
     assert len(repair.review_budget.review_budget_status(layout.artifact_root, first_stage)['grants']) == 1
+
 
 
 @pytest.mark.parametrize('change', ['none', 'render', 'target', 'decision'])
@@ -2796,15 +2732,23 @@ def test_product_stop_reuses_answer_after_consumed_release(tmp_path, monkeypatch
                 'legacy:duyệt sản phẩm lỗi: review budget exhausted: product; <n>/<n>'
             ),
         )
-        first = questions.ask(
+        first = legacy_doctor_question(
             tmp_path, slug, station='repair', kind='escalation', question='Hết lượt duyệt sản phẩm',
             options=repair._build_doctor_options({}), incident=old_failure,
             signature='repair:station12_presentation_budget',
         )
     else:
         write_block_fixture(blocked, first_detail, encoding='utf-8')
-        assert repair.repair_once(tmp_path, slug) == 'needs_attention'
-        first = questions.open_question(tmp_path, slug)
+        fault = replace(repair._blocked_incident(tmp_path, slug, layout, first_detail), klass='doctor_decision')
+        evidence = repair._editorial_evidence(layout, fault, first_detail)
+        bound = replace(fault, input_hash=repair.canonical_json_hash(evidence))
+        first = legacy_doctor_question(
+            tmp_path, slug, station='repair', kind='escalation', question='Hết lượt duyệt sản phẩm',
+            options=repair._build_doctor_options({}), incident=bound,
+            context=repair._editorial_context(evidence, first_detail),
+            fingerprint='escalation:' + repair._product_stop_key(bound),
+            signature=repair._incident_signature(bound, first_detail),
+        )
     questions.answer(tmp_path, slug, first['id'], first['options'][0]['id'])
     assert repair._doctor_release(tmp_path, slug, layout, first['id'], first_detail)
     attempts = repair.incidents.attempts_for(tmp_path, slug, first['incident_key'])
@@ -2823,12 +2767,15 @@ def test_product_stop_reuses_answer_after_consumed_release(tmp_path, monkeypatch
     elif change == 'decision':
         detail = 'Trạm 12 chưa đạt sau các vòng sửa; cần xử lý nhận xét trước khi nộp bác sĩ.'
     write_block_fixture(blocked, detail, encoding='utf-8')
-    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
-    current = questions.open_question(tmp_path, slug)
-    if change == 'none':
-        assert current is None
+    outcome = repair.repair_once(tmp_path, slug)
+    assert questions.open_question(tmp_path, slug) is None
+    if change == 'none' and legacy:
+        assert outcome == 'needs_attention'
+        assert not repair.incidents.open_tickets(tmp_path)
     else:
-        assert current is not None and current['id'] != first['id']
+        assert outcome == 'awaiting_dev'
+        assert len(repair.incidents.open_tickets(tmp_path)) == 1
+
 
 @pytest.mark.parametrize('answered', [True, False])
 def test_completed_product_direction_releases_only_stale_duplicate(tmp_path, monkeypatch, answered):
@@ -2961,7 +2908,7 @@ def _answered_existing_asset_repair(root, project):
         incidents.Target(file='storyboard/storyboard.yaml'), 'test-input', 'doctor_decision',
         message='needs_asset.visual_exhausted: S02, S03',
     )
-    question = doctor_questions.ask(
+    question = legacy_doctor_question(
         root, project.name, station='produce', kind='escalation', question='Thay hình?',
         options=[
             {'id': 'fixer_replace_existing_asset', 'label': 'Thay hình', 'detail': 'Dùng hình có sẵn.'},
@@ -2983,8 +2930,9 @@ def test_existing_asset_followup_recovers_scenes_from_incident(tmp_path):
     project = create_v2_project_fixture(tmp_path / 'projects')
     guide = _answered_existing_asset_repair(tmp_path, project)
     assert repair_service.ask_after_existing_asset_repair(tmp_path, project.name, guide, 'Không có hình.')
-    followup = doctor_questions.open_question(tmp_path, project.name)
-    assert 'S02, S03' in followup['question']
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    ticket, = repair_service.incidents.open_tickets(tmp_path)
+    assert 'S02, S03' in ticket['cause']
 
 
 def test_repair_once_syncs_open_ticket_opened_by_runner_without_calling_diagnose(tmp_path, monkeypatch):

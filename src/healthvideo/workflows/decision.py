@@ -1,7 +1,7 @@
 """Project dispatch policy. Observers read decisions, workers prepare and execute them."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -291,7 +291,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                                  or f"{assignment.get('owner_role')}: {assignment.get('action')}")
                     failure = incidents.Incident(
                         revision, conference.step, "conference.unresolved", incidents.Target(),
-                        canonical_json_hash([conference.request.conference_id, conference.saved["doctor_assignment"]]),
+                        canonical_json_hash([conference.request.conference_id, conference.saved.get("doctor_assignment") or conference.saved["ticket_id"]]),
                         "deterministic_data",
                         f"Issue {conference.request.issue.issue_id} vẫn mở. "
                         f"Đã xử lý theo hướng bác sĩ: {direction} "
@@ -536,121 +536,29 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
     )
 
     holds.migrate(root, slug)
+    from healthvideo.workflows import auto_resolution
+
+    question = doctor_questions.open_question(root, slug)
+    if question and question.get("kind") not in doctor_questions.ALLOWED_KINDS:
+        project = root / "projects" / slug
+        migrated = False
+        if question.get("kind") == "case_conference" and (project / "project.yaml").is_file():
+            try:
+                migrated = conference_run.recover_dead_end(root, project, _company())
+            except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError):
+                pass  # Malformed saved conference data goes through the ordinary legacy exit.
+        if not migrated:
+            auto_resolution.migrate_question(root, slug, question)
     if not runner.is_project_paused(root, slug):
         repair_service.retire_script_dispatch(root, slug)
-        question = doctor_questions.open_question(root, slug)
-        if question and question.get("kind") == "case_conference":
-            project = root / "projects" / slug
-            if (project / "project.yaml").is_file():
-                try:
-                    conference_run.recover_dead_end(root, project, _company())
-                except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError):
-                    # next_action will give an invalid legacy question a dev exit.
-                    pass
     action = next_action(root, slug, **context)
     prepared = prepare_exit(root, slug, action)
     if action.step == "open_ticket" and action.incident and action.incident.code == "decision.no_exit":
         invalid = doctor_questions.open_question(root, slug)
         if invalid and invalid.get("id") == action.incident.input_hash:
             doctor_questions.supersede(root, slug, expected_id=invalid["id"],
-                                       reason=f"Chuyển câu hỏi cũ sang phiếu {prepared.ticket_id}.")
+                                       reason=f"Chuyển câu hỏi lỗi sang phiếu {prepared.ticket_id}.")
     return prepared
-
-
-def _safe_yaml_dict(path: Path) -> dict:
-    if not path.is_file():
-        return {}
-    try:
-        data = read_or_empty(path)
-    except (OSError, TypeError, ValueError, yaml.YAMLError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _agent_loop_question_spec(
-    root: Path, slug: str, failure: incidents.Incident,
-) -> tuple[str, list[dict[str, str]]]:
-    details = failure.details or {}
-    loop_kind = details.get("loop_kind")
-    needs_scope_expansion = bool(details.get("needs_scope_expansion"))
-    default_options = [
-        {
-            "id": "retry_repair_cycle",
-            "label": "Thử lại sau khi sửa đầu vào (đề xuất)",
-            "detail": "Sửa đầu vào liên quan trước khi chọn để cấp một chu kỳ xử lý mới.",
-        },
-        {"id": "pause_project", "label": "Tạm dừng dự án", "detail": "Giữ nguyên bản hiện tại."},
-    ]
-    if loop_kind != "no_change" and not needs_scope_expansion:
-        return f"{failure.message}. Bác sĩ muốn xử lý đầu vào thế nào?", default_options
-
-    guidance_data = _safe_yaml_dict(holds.path_for(root, slug).with_name("leader-guidance.yaml"))
-    guidance_missing = [
-        str(item).strip()
-        for item in (guidance_data.get("missing_assets") or ())
-        if isinstance(item, str) and item.strip()
-    ]
-    guidance_asset_source = guidance_data.get("source") in {"repair-needs-asset", "doctor-escalation"}
-
-    project = root / "projects" / slug
-    active_rev = failure.revision
-    if not active_rev:
-        manifest_data = _safe_yaml_dict(project / "project.yaml")
-        raw_rev = manifest_data.get("active_revision")
-        active_rev = str(raw_rev).strip() if raw_rev else ""
-    cand_missing: list[str] = []
-    if active_rev:
-        cand_data = _safe_yaml_dict(project / "revisions" / active_rev / "reviews/visual/candidates.yaml")
-        cand_missing = [
-            str(asset.get("path")).strip()
-            for asset in (cand_data.get("assets") or ())
-            if isinstance(asset, dict)
-            and asset.get("needs_asset")
-            and isinstance(asset.get("path"), str)
-            and asset.get("path").strip()
-        ]
-
-    missing = list(dict.fromkeys([*guidance_missing, *cand_missing]))
-    msg_lower = (failure.message or "").casefold()
-    is_needs_asset = bool(
-        details.get("needs_asset")
-        or guidance_missing
-        or guidance_asset_source
-        or cand_missing
-        or any(token in msg_lower for token in ("asset-manifest", "needs_asset", "mất tham chiếu"))
-    )
-    if is_needs_asset:
-        detail = (
-            f"Mở phiếu kỹ thuật dựng asset/component mới: {', '.join(missing)}."
-            if missing
-            else "Mở phiếu kỹ thuật dựng asset/component mới."
-        )
-        options = [
-            {
-                "id": "open_asset_ticket",
-                "label": "Mở phiếu dựng hình mới cho dev lead (đề xuất)",
-                "detail": detail,
-                **({"direction": ", ".join(missing)} if missing else {}),
-            },
-            {"id": "pause_project", "label": "Tạm dừng dự án", "detail": "Giữ nguyên bản hiện tại."},
-            {
-                "id": "retry_repair_cycle",
-                "label": "Thử lại sau khi điều chỉnh đầu vào hoặc chỉ đạo",
-                "detail": "Cấp chu kỳ xử lý mới sau khi sửa đầu vào.",
-            },
-        ]
-        return f"{failure.message}. Bác sĩ muốn xử lý thế nào?", options
-    if needs_scope_expansion:
-        options = [
-            {
-                "id": "retry_repair_cycle",
-                "label": "Điều chỉnh phạm vi/đầu vào rồi thử lại (đề xuất)",
-                "detail": "Sửa đầu vào hoặc chỉ đạo rồi chọn để cấp chu kỳ xử lý mới.",
-            },
-            {"id": "pause_project", "label": "Tạm dừng dự án", "detail": "Giữ nguyên bản hiện tại."},
-        ]
-        return f"{failure.message}. Bác sĩ muốn xử lý thế nào?", options
-    return f"{failure.message}. Bác sĩ muốn xử lý đầu vào thế nào?", default_options
 
 
 def prepare_exit(root: Path, slug: str, action: Action) -> Action:
@@ -659,53 +567,19 @@ def prepare_exit(root: Path, slug: str, action: Action) -> Action:
 
         repair_service.retire_existing_asset_guidance_for_project(root, slug)
     if action.step == "ask_about_agent_loop":
-        from healthvideo.workflows import doctor_questions
+        from healthvideo.workflows import auto_resolution
 
         failure = action.incident
         assert failure is not None
-        details = failure.details or {}
-        question_text, options = _agent_loop_question_spec(root, slug, failure)
-        fp = f"{incidents.AGENT_LOOP_CODE}:{failure.key()}"
-        existing = doctor_questions.open_question(root, slug)
-        if existing is not None and (
-            existing.get("fingerprint") != fp
-            or existing.get("incident_key") != failure.key()
-            or existing.get("kind") != "escalation"
-            or existing.get("station") != failure.station
-        ):
-            doctor_questions.supersede(
-                root,
-                slug,
-                reason="Cập nhật câu hỏi bác sĩ về vòng lặp xử lý.",
-                expected_id=str(existing.get("id") or ""),
-            )
-        question = doctor_questions.ask(
-            root, slug, station=failure.station, kind="escalation", incident=failure,
-            fingerprint=fp,
-            question=question_text,
-            options=options,
-            allow_free_text=False,
-        )
-        if question.get("status") != "open" and (
-            details.get("loop_kind") == "no_change" or details.get("needs_scope_expansion")
-        ):
-            failure = replace(
-                failure,
-                input_hash=canonical_json_hash([failure.input_hash, len(doctor_questions.history(root, slug))]),
-            )
-            fp = f"{incidents.AGENT_LOOP_CODE}:{failure.key()}"
-            question = doctor_questions.ask(
-                root, slug, station=failure.station, kind="escalation", incident=failure,
-                fingerprint=fp,
-                question=question_text,
-                options=options,
-                allow_free_text=False,
-            )
-        if question.get("status") == "open" and question.get("id"):
+        result = auto_resolution.auto_resolve(root, slug, failure)
+        if result.ticket_id:
+            action = Action("await_dev", "dev", action.reason, step=failure.station,
+                            ticket_id=result.ticket_id, incident=failure)
+        elif result.question_id:
             action = Action("ask_doctor", "doctor", action.reason, step=failure.station,
-                            question_id=question["id"], incident=failure)
+                            question_id=result.question_id, incident=failure)
         else:
-            action = _no_exit(failure.revision, failure.station, action.reason, key=failure.key())
+            action = next_action(root, slug)
     if action.kind == "run" and action.step == "open_ticket":
         failure = action.incident
         assert failure is not None

@@ -11,7 +11,7 @@ from healthvideo.domain.queue import QueueEntry
 from healthvideo.storage.files import write_yaml_atomic
 from healthvideo.storage.queue import add_to_queue
 from healthvideo.workflows import decision, doctor_questions, incidents, runner
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import create_v2_project_fixture, legacy_doctor_question
 from tests.workflows.test_runner import _setup_station12_revise_project
 
 
@@ -61,7 +61,7 @@ def test_revise_product_no_target_change_records_no_change_with_agent_reason(tmp
     assert "không đổi tệp vì:" in prompt_block
 
 
-def test_three_consecutive_no_change_turns_trigger_doctor_loop_across_dispatch_hashes(
+def test_three_consecutive_no_change_turns_open_dev_ticket_across_dispatch_hashes(
     tmp_path: Path,
 ) -> None:
     project, _, _ = _setup_station12_revise_project(tmp_path)
@@ -104,7 +104,7 @@ def test_three_consecutive_no_change_turns_trigger_doctor_loop_across_dispatch_h
     assert action.step == "ask_about_agent_loop"
 
     # Seed a stale open escalation question with a different fingerprint to verify supersession.
-    stale = doctor_questions.ask(
+    stale = legacy_doctor_question(
         tmp_path,
         slug,
         station="revise_product",
@@ -119,18 +119,13 @@ def test_three_consecutive_no_change_turns_trigger_doctor_loop_across_dispatch_h
     assert stale["status"] == "open"
 
     stop = decision.prepare_exit(tmp_path, slug, action)
-    assert stop.kind == "ask_doctor"
-    assert stop.question_id
-    assert not incidents.open_tickets(tmp_path)
-
-    open_q = doctor_questions.open_question(tmp_path, slug)
-    assert open_q is not None
-    assert open_q["id"] == stop.question_id
-    assert open_q["id"] != stale["id"]
-    assert "(đề xuất)" in open_q["options"][0]["label"]
-
-    incidents.record_release(tmp_path, slug, stop.incident.key(), "doctor_decision")
-    assert decision.agent_loop_action(tmp_path, slug, "001", "revise_product") is None
+    assert stop.kind == 'await_dev'
+    assert stop.ticket_id
+    ticket = incidents.read_ticket(tmp_path, stop.ticket_id)
+    assert ticket['station'] == 'revise_product'
+    assert doctor_questions.open_question(tmp_path, slug)['id'] == stale['id']
+    decision.prepare_action(tmp_path, slug)
+    assert doctor_questions.open_question(tmp_path, slug) is None
 
 
 def test_accepted_or_changed_scene_resets_no_change_streak(tmp_path: Path) -> None:
@@ -171,7 +166,7 @@ def test_accepted_or_changed_scene_resets_no_change_streak(tmp_path: Path) -> No
     assert incidents.repeated_no_change_fix(tmp_path, slug, "001", "revise_product") is None
 
 
-def test_scope_expansion_no_change_stops_immediately_and_asks_doctor_with_asset_ticket_first(
+def test_scope_expansion_no_change_opens_dev_ticket_immediately(
     tmp_path: Path,
 ) -> None:
     project, rev, _ = _setup_station12_revise_project(tmp_path)
@@ -213,25 +208,11 @@ def test_scope_expansion_no_change_stops_immediately_and_asks_doctor_with_asset_
     )
     report = runner.run_queue(tmp_path, deps, once=True)
     assert invoke_calls == 1
-    assert slug in report.waiting_doctor
-    assert not report.blocked
-    assert not incidents.open_tickets(tmp_path)
-
-    ledger = runner.read_fix_ledger(tmp_path, slug)
-    assert len(ledger) == 1
-    assert ledger[0]["outcome"] == "no_change"
-    assert "Cần mở phạm vi" in ledger[0]["rejection"]
-
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert question["options"][0]["id"] == "open_asset_ticket"
-    assert "(đề xuất)" in question["options"][0]["label"]
-    assert "assets/illustrations/s03-diagram.png" in question["options"][0].get("direction", "")
-
-    # Subsequent queue scan remains waiting on the doctor question and does not loop.
-    second = runner.run_queue(tmp_path, deps, once=True)
-    assert invoke_calls == 1
-    assert slug in second.waiting_doctor
+    assert not report.waiting_doctor
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    ticket, = incidents.open_tickets(tmp_path)
+    assert ticket['klass'] == 'code_defect'
+    assert runner.read_fix_ledger(tmp_path, slug)[-1]['outcome'] == 'no_change'
 
 
 def test_non_revise_product_fixer_scope_expansion_stops_cleanly(tmp_path: Path) -> None:
@@ -264,14 +245,11 @@ def test_non_revise_product_fixer_scope_expansion_stops_cleanly(tmp_path: Path) 
     )
     report = runner.run_queue(tmp_path, deps, once=True)
     assert invoke_calls == 1
-    assert slug in report.waiting_doctor
-    assert not incidents.open_tickets(tmp_path)
-    ledger = runner.read_fix_ledger(tmp_path, slug)
-    assert [row["outcome"] for row in ledger] == ["no_change"]
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert question["options"][0]["id"] == "retry_repair_cycle"
-    assert "(đề xuất)" in question["options"][0]["label"]
+    assert not report.waiting_doctor
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    ticket, = incidents.open_tickets(tmp_path)
+    assert ticket['klass'] == 'code_defect'
+    assert runner.read_fix_ledger(tmp_path, slug)[-1]['outcome'] == 'no_change'
 
 
 def test_revise_product_third_silent_no_change_stops_before_produce(tmp_path: Path) -> None:
@@ -318,15 +296,14 @@ def test_revise_product_third_silent_no_change_stops_before_produce(tmp_path: Pa
     )
     report = runner.run_queue(tmp_path, deps, once=True)
     assert produce_calls == 0
-    assert slug in report.waiting_doctor
-    assert not incidents.open_tickets(tmp_path)
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert question["options"][0]["id"] == "retry_repair_cycle"
-    assert "(đề xuất)" in question["options"][0]["label"]
+    assert not report.waiting_doctor
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    ticket, = incidents.open_tickets(tmp_path)
+    assert ticket['klass'] == 'code_defect'
+    assert runner.read_fix_ledger(tmp_path, slug)[-1]['outcome'] == 'no_change'
 
 
-def test_revise_product_remaining_assets_escalates_to_doctor_without_dev_ticket(
+def test_revise_product_remaining_assets_open_dev_ticket(
     tmp_path: Path, monkeypatch,
 ) -> None:
     from healthvideo.workflows import repair_service
@@ -369,11 +346,8 @@ def test_revise_product_remaining_assets_escalates_to_doctor_without_dev_ticket(
         visual_review_pending=lambda _: False,
     )
     report = runner.run_queue(tmp_path, deps, once=True)
-    assert slug in report.waiting_doctor
-    assert not incidents.open_tickets(tmp_path)
-    ledger = runner.read_fix_ledger(tmp_path, slug)
-    assert ledger[-1]["outcome"] == "no_change"
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert question["options"][0]["id"] == "open_asset_ticket"
-    assert "assets/illustrations/s02-missing.png" in question["options"][0].get("direction", "")
+    assert not report.waiting_doctor
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    ticket, = incidents.open_tickets(tmp_path)
+    assert ticket['klass'] == 'code_defect'
+    assert runner.read_fix_ledger(tmp_path, slug)[-1]['outcome'] == 'no_change'

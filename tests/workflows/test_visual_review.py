@@ -177,7 +177,7 @@ def test_non_gout_exhaustion_preserves_evidence_and_routes_to_fixer(tmp_path, mo
     logs = tmp_path / 'topics/logs' / project.name
     monkeypatch.setattr(repair_service, '_active', lambda *_: False)
     monkeypatch.setattr(factory, 'wake_background', lambda *_: None)
-    for expected in ('retry_requested', 'needs_attention'):
+    for expected in ('retry_requested', 'awaiting_dev'):
         write_block_fixture(logs / 'blocked.txt', str(caught.value))
         assert repair_service.repair_once(
             tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail('must not call diagnose'),
@@ -185,11 +185,9 @@ def test_non_gout_exhaustion_preserves_evidence_and_routes_to_fixer(tmp_path, mo
     guidance = read_yaml(logs / 'leader-guidance.yaml')
     assert guidance['scenes'] == ['S01']
     assert guidance['step'] == 'revise_product'
-    question = repair_service.doctor_questions.open_question(tmp_path, project.name)
-    assert [option['id'] for option in question['options']] == [
-        'fixer_replace_existing_asset', 'open_asset_ticket', 'pause_project',
-    ]
-    for output in (guidance['brief'], str(question['context'])):
+    assert repair_service.doctor_questions.open_question(tmp_path, project.name) is None
+    ticket, = incidents.open_tickets(tmp_path)
+    for output in (guidance['brief'], ticket['cause']):
         assert 'Revised prompt 1' in output
         assert all(f'Rejection round {i}' in output for i in range(3))
     replacement = board.model_copy(update={'scenes': (

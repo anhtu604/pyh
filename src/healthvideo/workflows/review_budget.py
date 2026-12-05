@@ -20,6 +20,8 @@ LEDGER = 'reviews/review-budget.yaml'
 LIMITS = {'script': D4_SCRIPT_REVIEW_ROUNDS, 'visual': D4_VISUAL_REVIEW_ROUNDS,
           'product': D4_PRODUCT_REVIEW_ROUNDS}
 ROLES = {'script': 'writer', 'visual': 'storyboard_director', 'product': 'editor'}
+MAX_AUTO_ROUNDS_PER_ISSUE = 2
+MAX_AUTO_ROUNDS_PER_REVISION = 6
 
 
 def enabled(revision: Path) -> bool:
@@ -98,7 +100,13 @@ def review_budget_status(revision: Path, stage: str) -> dict:
         events = _historical_events(revision, stage)
     counted = [event for event in events if _counts_as_round(stage, event)]
     grants = list((data.get('grants') or {}).get(stage) or [])
-    limit = base_limit + sum(int(g.get('extra_rounds', 0)) for g in grants)
+    limit = base_limit
+    for grant in grants:
+        if grant['source'] == 'auto' and isinstance(grant.get('at_used'), int):
+            # A legacy review log can already contain more results than the base limit.
+            # A grant buys one future result, while all those historical results stay counted.
+            limit = max(limit, grant['at_used'])
+        limit += grant['extra_rounds']
     issue_sets = [{i.get('issue_id') for i in e.get('evidence', {}).get('issues', [])
                    if i.get('issue_id') and i.get('kind') != 'unverified'} for e in counted]
     repeated = sorted(issue_sets[-1] & issue_sets[-2]) if len(issue_sets) >= 2 else []
@@ -148,7 +156,9 @@ def grant_extra_round(
     source: str,
     issue_key: str,
     grant_id: str,
-) -> dict:
+    expected_used: int | None = None,
+    issue_keys: tuple[str, ...] = (),
+) -> dict | None:
     """Grant exactly 1 extra review round for a matched issue with durable audit evidence."""
     _limit(stage)
     source_clean = str(source or '').strip()
@@ -164,13 +174,22 @@ def grant_extra_round(
         for existing in stage_grants:
             if existing['grant_id'] == gid_clean:
                 return dict(existing)
+        used = sum(_counts_as_round(stage, event) for event in events)
+        if source_clean == 'auto':
+            auto = [row for grants in grants_map.values() for row in grants if row['source'] == 'auto']
+            issue_keys = issue_keys or (issue_clean,)
+            if (used != expected_used or len(auto) >= MAX_AUTO_ROUNDS_PER_REVISION
+                    or any(sum(key in row.get('issue_keys', [row.get('issue_key')]) for row in auto)
+                           >= MAX_AUTO_ROUNDS_PER_ISSUE for key in issue_keys)):
+                return None
         entry = {
             'grant_id': gid_clean,
             'extra_rounds': 1,
             'source': source_clean,
             'issue_key': issue_clean,
-            'at_used': sum(_counts_as_round(stage, event) for event in events),
+            'at_used': used,
             'granted_at': datetime.now(UTC).isoformat(),
+            **({'issue_keys': list(issue_keys)} if issue_keys else {}),
         }
         stage_grants.append(entry)
         write_yaml_atomic(revision / LEDGER, data)
@@ -240,8 +259,7 @@ class ReviewBudgetExhausted(incidents.ValidationIncidentError):
                         'cause': e.get('evidence', {}).get('cause', ''),
                         'incident': e.get('evidence', {}).get('incident', {})}
                        for e in status['events']],
-            'request': 'Present evidence and open issues to the doctor; await scoped guidance. '
-                       'Do not submit a gate or reset this revision budget.',
+            'request': 'Route the open issues to a permitted owner, then use bounded review credit or a dev ticket.',
         }
         message = (f'Review budget exhausted: {status["stage"]}; '
                          f'{status["used"]}/{status["limit"]}; {D4_EXHAUSTED_POLICY}; '

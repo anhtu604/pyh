@@ -1,6 +1,7 @@
 """Locate doctor's requested repairs without granting agents a whole-document rewrite."""
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -358,6 +359,8 @@ def request_legacy_location_clarification(project: Path, note: str) -> dict[str,
     layout = resolve_project_layout(project)
     request_hash = canonical_json_hash({'note': note})
     incident = _legacy_location_incident(project, note, request_hash)
+    incident = incidents.Incident(incident.revision, incident.station, 'feedback_clarification',
+                                  incident.target, incident.input_hash, incident.klass, incident.message)
     locs = revision_locations(layout.artifact_root)
     available = [item['id'] for item in locs['line_ids'][:8]] + [item['id'] for item in locs['scene_ids'][:6]]
     hint = ', '.join(available) if available else 'chưa có ID'
@@ -365,7 +368,7 @@ def request_legacy_location_clarification(project: Path, note: str) -> dict[str,
         root,
         slug,
         station='revise_medical',
-        kind='medical_feedback_location',
+        kind='feedback_clarification',
         question=(
             'Góp ý y khoa trước đây chưa nêu rõ ID dòng hoặc cảnh cần sửa nên xưởng chưa thể định phạm vi. '
             f'Vui lòng nhập ID cần sửa (ví dụ: {hint}).'
@@ -381,9 +384,9 @@ def request_legacy_location_clarification(project: Path, note: str) -> dict[str,
                 'detail': 'Nhập ID dòng (Lxx) hoặc cảnh (Sxx) vào ô trả lời bên dưới.',
             },
             {
-                'id': 'keep_approved',
-                'label': 'Không cần sửa thêm',
-                'detail': 'Ghi nhận góp ý cũ đã được giải đáp nếu không cần sửa nội dung.',
+                'id': 'quote_feedback_target',
+                'label': 'Trích đoạn cần sửa',
+                'detail': 'Dán nguyên lời đọc hoặc dòng chữ trên màn hình cần sửa.',
             },
         ],
         allow_free_text=True,
@@ -406,6 +409,53 @@ def _scan_scope(root: Path, effective_note: str) -> tuple[dict[str, list[str]], 
     return scope, snapshot
 
 
+def _infer_feedback_scope(note: str, snapshot: dict[str, str]) -> list[str]:
+    def words(text: str) -> list[str]:
+        return re.findall(r'[^\W_]+', unicodedata.normalize('NFC', text).casefold())
+
+    def phrase(text: str) -> str:
+        return ' '.join(words(text))
+
+    lines = yaml.safe_load(snapshot.get('script/script.yaml', '{}')).get('lines', [])
+    scenes = yaml.safe_load(snapshot.get('storyboard/storyboard.yaml', '{}')).get('scenes', [])
+    mentioned = set(words(note))
+    locations = [item['id'] for item in [*lines, *scenes] if item['id'].casefold() in mentioned]
+    if locations:
+        return locations
+    claim_targets = {line['id'] for line in lines if mentioned.intersection(
+        str(claim).casefold() for claim in [line.get('claim_id'), *(line.get('claim_ids') or [])] if claim
+    )}
+    if claim_targets:
+        return [line['id'] for line in lines if line['id'] in claim_targets]
+
+    # Match complete excerpts or a unique phrase of at least five consecutive words.
+    # Lines and their scenes share an identity for this comparison.
+    candidates = [(line['id'], phrase(line.get('text') or '')) for line in lines]
+    candidates.extend((scene.get('script_line_id') or scene['id'], phrase(str(scene.get('narration') or '')))
+                      for scene in scenes)
+    candidates.extend((scene['id'], phrase(str(scene.get(key) or '')))
+                      for scene in scenes for key in ('on_screen_text', 'title'))
+    quotes = [phrase(quote) for quote in re.findall(r'["“«]([^"”»]+)["”»]', note)]
+    if quotes:
+        matches = {ident for ident, text in candidates for quote in quotes
+                   if len(quote.split()) >= 2 and f' {quote} ' in f' {text} '}
+        if len(matches) == 1:
+            return sorted(matches)
+    note_words = words(note)
+    tokens = set(words(note))
+    note_text = f' {phrase(note)} '
+    matches = {ident for ident, excerpt in candidates
+               if excerpt and len(excerpt.split()) >= 3 and f' {excerpt} ' in note_text}
+    if len(matches) == 1:
+        return sorted(matches)
+    if matches or len(tokens) < 5:
+        return []
+    for start in range(len(note_words) - 4):
+        excerpt = ' '.join(note_words[start:start + 5])
+        matches.update(ident for ident, text in candidates if f' {excerpt} ' in f' {text} ')
+    return sorted(matches) if len(matches) == 1 else []
+
+
 def prepare(project: Path, note: str) -> dict:
     layout = resolve_project_layout(project)
     root = layout.artifact_root
@@ -414,11 +464,15 @@ def prepare(project: Path, note: str) -> dict:
     ws_root, slug = _workspace_root_and_slug(project)
     incident = _legacy_location_incident(project, note, request)
     clarified_text, clarified_qid = _clarified_note_from_history(ws_root, slug, incident.key())
+    if not clarified_qid:
+        new_incident = incidents.Incident(incident.revision, incident.station, 'feedback_clarification',
+                                          incident.target, incident.input_hash, incident.klass)
+        clarified_text, clarified_qid = _clarified_note_from_history(ws_root, slug, new_incident.key())
 
     if path.is_file():
         existing = read_yaml(path)
         if existing.get('request') == request and (
-            any((existing.get('scope') or {}).values()) or clarified_qid is None
+            any((existing.get('scope') or {}).values())
         ):
             if 'target_ids' not in existing:
                 scope_map = existing.get('scope') or {}
@@ -434,9 +488,15 @@ def prepare(project: Path, note: str) -> dict:
     scope, snapshot = _scan_scope(root, note)
     effective_note = note
     used_clarification = None
+    if not any(scope.values()) and (inferred := _infer_feedback_scope(note, snapshot)):
+        effective_note = attach_locations_to_reason(note, inferred)
+        scope, snapshot = _scan_scope(root, effective_note)
     if not any(scope.values()) and clarified_text:
         effective_note = f'{note}\n[Bác sĩ bổ sung vị trí ({clarified_qid})]: {clarified_text}'
         scope, snapshot = _scan_scope(root, effective_note)
+        if not any(scope.values()) and (inferred := _infer_feedback_scope(clarified_text, snapshot)):
+            effective_note = attach_locations_to_reason(effective_note, inferred)
+            scope, snapshot = _scan_scope(root, effective_note)
         if any(scope.values()):
             used_clarification = clarified_qid
 

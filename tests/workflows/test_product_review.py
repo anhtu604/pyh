@@ -26,6 +26,7 @@ from healthvideo.workflows.produce import submit_video
 from healthvideo.workflows.runner import RunDeps, run_queue
 from tests.helpers import (
     create_v2_project_fixture,
+    legacy_doctor_question,
     read_hold_yaml,
     write_hold_yaml,
 )
@@ -336,8 +337,8 @@ def test_rounds_are_bounded_and_reset_after_submission(tmp_path):
     for version in range(pr.MAX_REVIEWS):
         _render(project, version + 10)
         _review(project, 5)
-    assert pr.next_product_action(project, root=tmp_path) == 'wait_doctor'
-    assert doctor_questions.open_question(tmp_path, project.name)['station'] == '12'
+    assert pr.next_product_action(project, root=tmp_path) == 'retry_auto'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
     pr.mark_submitted(project / REV)
     assert not pr.pending(project)
     _render(project, 99)
@@ -1234,7 +1235,7 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
             'incident': {'state': WorkflowState.MEDICALLY_APPROVED.value, 'reason': reason},
             'delegation': {'role': 'storyboard_director', 'status': 'awaiting_doctor_reopen'},
         })
-        doctor_questions.ask(
+        legacy_doctor_question(
             tmp_path, project.name, station='repair', kind='escalation',
             question='Fixture escalation about a previously blocked R5 repair.',
             options=[{'id': 'retry_repair_cycle', 'label': 'Retry'},
@@ -1454,7 +1455,7 @@ def test_product_state_checkpoint_defers_cooperating_writers_and_preserves_budge
         if p.is_file():
             os.utime(p, ns=(t_old, t_old))
 
-    q = doctor_questions.ask(
+    q = legacy_doctor_question(
         tmp_path,
         project.name,
         station='12',

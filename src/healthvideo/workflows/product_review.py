@@ -54,6 +54,7 @@ from healthvideo.tts import pronunciation as pronunciation_module
 from healthvideo.tts.pronunciation import load_pronunciation_lexicon, pronunciation_hash
 from healthvideo.visuals.anatomy_library import LIBRARY_PATH, load_library
 from healthvideo.workflows import (
+    auto_resolution,
     doctor_questions,
     incidents,
     review_budget,
@@ -95,7 +96,7 @@ CRITERIA: dict[str, str] = {
     **LEGACY_CRITERIA,
     STYLE_CRITERION: 'Đúng phong cách PYH (màu, chữ, mascot đúng nghĩa, sơ đồ dựng dần, phụ đề)',
 }
-ProductAction = Literal['product_review', 'revise_product', 'submit_video', 'wait_doctor', 'produce']
+ProductAction = Literal['product_review', 'revise_product', 'submit_video', 'wait_doctor', 'produce', 'retry_auto']
 
 _REBUILD_TEXT_RE = re.compile(
     r'dựng\s+lại|dung\s+lai|chấm\s+lại|cham\s+lai|từ\s+đầu|tu\s+dau'
@@ -173,6 +174,7 @@ class ProductIssue(BaseModel):
     fixable: bool  # the production agent may fix it without reopening the medical gate
     issue_id: str = ''
     blocking_safety: bool = False
+    requires_medical_change: bool = Field(default=False, exclude_if=lambda value: not value)
     edits: list[scoped_review.EditScope] = Field(default_factory=list)
 
     @model_validator(mode='after')
@@ -882,43 +884,35 @@ def next_product_action(
 
         reopen_product_visuals(project, latest, new_visuals, write=create_question)
         return 'produce'
-    if scoped_review.stuck(rounds) and not rounds[-1]['passed']:
-        latest_round = rounds[-1]
-        context, options = _stuck_context_and_options(latest_round)
-        fingerprint = _stuck_fingerprint(latest_round, context)
-        factory_root = root if root is not None else project.resolve().parents[1]
-        probe = {'station': '12', 'kind': 'stuck_issue', 'context': context, 'fingerprint': fingerprint}
+    status = review_budget.review_budget_status(rev, 'product')
+    pending_grant = any(grant['source'] == 'auto' and grant.get('at_used') == status['used']
+                        for grant in status['grants'])
+    if scoped_review.stuck(rounds) and not latest['passed'] and not pending_grant:
+        if not create_question:
+            return 'retry_auto'
+        factory_root = root or project.resolve().parents[1]
+        context, _ = _stuck_context_and_options(latest)
         answered = doctor_questions.has_matching_answered_history(
-            factory_root,
-            project.name,
-            probe,
+            factory_root, project.name,
+            {'station': '12', 'kind': 'stuck_issue', 'context': context,
+             'fingerprint': _stuck_fingerprint(latest, context)},
             min_answered_at=_render_mtime_utc(rev),
         )
         if answered is not None:
-            decision = classify_doctor_answer(answered)
-            if decision == 'rebuild':
-                if create_question:
-                    apply_doctor_answer(project, answered)
+            choice = classify_doctor_answer(answered)
+            if choice == 'rebuild':
+                apply_doctor_answer(project, answered)
                 return 'produce'
-            if decision == 'accept':
-                if create_question:
-                    apply_doctor_answer(project, answered)
+            if choice == 'accept':
+                apply_doctor_answer(project, answered)
                 require_passed_review(project, root=factory_root)
                 return 'submit_video'
-            return 'wait_doctor'
-        if create_question:
-            doctor_questions.ask(
-                factory_root,
-                project.name,
-                station='12',
-                kind='stuck_issue',
-                question='Trạm 12 kẹt cùng issue qua 2 vòng duyệt sản phẩm; bác sĩ chọn hướng xử lý tiếp theo.',
-                context=context,
-                options=options,
-                allow_free_text=True,
-                fingerprint=fingerprint,
-            )
-        return 'wait_doctor'
+        issues = auto_resolution.review_issues(rev, 'product')
+        failure = auto_resolution.review_failure(project, 'product', issues)
+        result = auto_resolution.auto_resolve(factory_root, project.name, failure, stage='product', issues=issues)
+        return 'wait_doctor' if result.question_id else 'retry_auto'
+    if pending_grant and not latest['passed']:
+        return 'revise_product'
     if latest['passed']:
         require_passed_review(project)
         return 'submit_video'

@@ -63,6 +63,7 @@ from healthvideo.storage.queue import load_queue
 from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows import (
     app_update,
+    auto_resolution,
     change_request,
     chat,
     decision,
@@ -1971,20 +1972,7 @@ def _run_agent_invocation(
             affected_scenes = storyboard_parts.incident_scenes(failure) if failure is not None else []
             if failure is not None and affected_scenes:
                 if medical_locked:
-                    scene_label = failure.target.scene or ", ".join(affected_scenes)
-                    hold = replace(failure, code="storyboard.medical_lock", klass="doctor_decision")
-                    doctor_questions.ask(
-                        root, entry.slug, station=step, kind="storyboard_medical_lock",
-                        question=f"Cảnh {scene_label} đã duyệt y khoa cần sửa. {failure.message}",
-                        options=[
-                            {"id": "reopen_medical_manually", "label": "Mở lại cổng y khoa",
-                             "detail": "Tạm dừng xưởng cho dự án này. Bác sĩ mở lại cổng y khoa "
-                                       "trong hồ sơ dự án, sau đó cho xưởng tiếp tục."},
-                            {"id": "pause_project", "label": "Tạm dừng dự án", "detail": "Giữ bản đã duyệt."},
-                        ],
-                        allow_free_text=False,
-                        incident=hold,
-                    )
+                    auto_resolution.auto_resolve(root, entry.slug, failure)
                     return "blocked", None, None, {"incident": failure}
                 localized_storyboard_failure = storyboard_parts.invalidate_scene(parts_root, failure)
         if parts_enabled:
@@ -3674,6 +3662,9 @@ def _run_topic(
         if app_update.update_pending(root):
             return False
         if is_project_paused(root, entry.slug):
+            question = doctor_questions.open_question(root, entry.slug)
+            if question and question.get('kind') not in doctor_questions.ALLOWED_KINDS:
+                decision.prepare_action(root, entry.slug)
             continue
         # Dynamic rejection/answer instructions are already tracked as consumed
         # artifacts. Keep the queue brief stable when a failed agent mutates state.
@@ -3902,6 +3893,8 @@ def _run_topic(
                         except (OSError, ValueError) as exc:
                             _mark_blocked(root, entry.slug, f"duyệt sản phẩm lỗi: {exc}", report, error=exc, station="product_review")
                             break
+                        if step == "retry_auto":
+                            break
                         if step == "wait_doctor":
                             with _REPORT_LOCK:
                                 if entry.slug not in report.waiting_doctor:
@@ -3935,6 +3928,8 @@ def _run_topic(
                             step = next_script_action(project_dir)
                     except (OSError, ValueError) as exc:
                         _mark_blocked(root, entry.slug, f"chấm kịch bản lỗi: {exc}", report, error=exc, station="script_review")
+                        break
+                    if step == "retry_auto":
                         break
                     if step == "wait_doctor":
                         with _REPORT_LOCK:
@@ -4011,10 +4006,12 @@ def _run_topic(
                         revision_dir = resolve_project_layout(project_dir).artifact_root
                         stage = step.removesuffix("_review")
                         if review_budget.enabled(revision_dir) and decision.review_status(revision_dir, stage)["exhausted"]:
-                            question_id = conference.saved["doctor_assignment"]
+                            question_id = conference.saved.get("doctor_assignment")
+                            source = "doctor" if question_id else "dev"
+                            grant_id = question_id or conference.saved["ticket_id"]
                             review_budget.grant_extra_round(
-                                revision_dir, stage, source="doctor", issue_key=conference.request.issue.issue_id,
-                                grant_id=f"doctor:{question_id}",
+                                revision_dir, stage, source=source, issue_key=conference.request.issue.issue_id,
+                                grant_id=f"{source}:{grant_id}",
                             )
                     progress_before = decision.submission_fingerprint(root, project_dir, state, step, brief_context)
                     if step in {"draft", "revise_medical"}:
@@ -4469,7 +4466,7 @@ def _run_topic(
                             )
                         _mark_blocked(root, entry.slug, reason, report, log_path=result_log_path, failure=failure)
                         break
-                    if rewrite_action == "wait_doctor":
+                    if rewrite_action in {"wait_doctor", "retry_auto"}:
                         if pre_incident is not None:
                             incidents._record_attempt_at(
                                 root, entry.slug, pre_incident, "submitted", production_retry._now()
@@ -4478,9 +4475,10 @@ def _run_topic(
                             root, entry.slug, project_dir, step, invoke_meta, accepted=True,
                         )
                         _record_outcome(report, entry.slug, "submitted")
-                        with _REPORT_LOCK:
-                            if entry.slug not in report.waiting_doctor:
-                                report.waiting_doctor.append(entry.slug)
+                        if rewrite_action == "wait_doctor":
+                            with _REPORT_LOCK:
+                                if entry.slug not in report.waiting_doctor:
+                                    report.waiting_doctor.append(entry.slug)
                         break
                     if rewrite_action == "draft":
                         unchanged_script = (

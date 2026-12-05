@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import yaml
 
 from healthvideo.domain.hook_outro import CHANNEL_OUTRO_TEXT
@@ -10,7 +11,6 @@ from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows import (
     chat,
     dashboard,
-    doctor_questions,
     factory,
     playbook,
     repair_service,
@@ -22,7 +22,7 @@ from healthvideo.workflows.storyboard_design import (
     storyboard_validation_error,
     submit_storyboard_design,
 )
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import create_v2_project_fixture, legacy_doctor_question
 
 
 def test_pre_gate_legacy_storyboard_auto_migrates_and_isolates_drifted_scene(tmp_path):
@@ -149,7 +149,7 @@ def test_dashboard_does_not_learn_from_inferred_role_and_slug_scopes_match_rule(
     monkeypatch.setattr(chat, 'start', lambda *args, **kwargs: None)
 
     # 1. Doctor answers reopen_or_delegate with text -> role is inferred -> MUST NOT learn rule.
-    q1 = doctor_questions.ask(
+    q1 = legacy_doctor_question(
         tmp_path,
         project.name,
         station='repair',
@@ -161,58 +161,20 @@ def test_dashboard_does_not_learn_from_inferred_role_and_slug_scopes_match_rule(
         ],
         signature=sig,
     )
-    dashboard.answer_doctor_question(
-        tmp_path,
-        project.name,
-        {
-            'question_id': q1['id'],
-            'option_id': 'reopen_or_delegate',
-            'text': 'Sửa lại đúng cảnh S25.',
-            'expected_revision': '001',
-        },
-    )
-    assert playbook.match_rule(tmp_path, station='repair', signature=sig) is None
+    with pytest.raises(ValueError, match='luồng tự xử lý'):
+        dashboard.answer_doctor_question(tmp_path, project.name, {
+            'question_id': q1['id'], 'option_id': 'reopen_or_delegate',
+            'text': 'Sửa lại đúng cảnh S25.', 'expected_revision': '001',
+        })
     assert playbook.load_playbook(tmp_path).rules == []
 
-    # 2. Distinct incident with explicit delegate_role option -> learns rule scoped to project.name.
-    sig2 = 'repair:valueerror:explicit_delegate_rule_guard_test'
-    q2 = doctor_questions.ask(
-        tmp_path,
-        project.name,
-        station='repair',
-        kind='escalation',
-        question='Storyboard lệch lời cảnh S25 (giao đạo diễn)',
-        options=[
-            {
-                'id': 'opt-sb',
-                'label': 'Giao đạo diễn hình ảnh sửa S25',
-                'detail': 'Chỉ sửa S25',
-                'action': 'delegate',
-                'delegate_role': 'storyboard_director',
-                'direction': 'Chỉ sửa cảnh S25 cho khớp lời.',
-            },
-            {'id': 'pause_project', 'label': 'Tạm dừng', 'detail': 'Để xem sau'},
-        ],
-        fingerprint=sig2,
-        signature=sig2,
+    playbook.append_rule(
+        tmp_path, source='doctor', station='repair', signature=sig, action='delegate',
+        direction='Chỉ sửa cảnh S25.', delegate_role='storyboard_director',
+        question_id='dq-saved', slug=project.name,
     )
-    dashboard.answer_doctor_question(
-        tmp_path,
-        project.name,
-        {
-            'question_id': q2['id'],
-            'option_id': 'opt-sb',
-            'text': '',
-            'expected_revision': '001',
-        },
-    )
-    matched_a = playbook.match_rule(tmp_path, station='repair', signature=sig2, slug=project.name)
-    assert matched_a is not None
-    assert matched_a.slug == project.name
-    assert matched_a.delegate_role == 'storyboard_director'
-
-    # Rule with slug A must NOT match project B.
-    assert playbook.match_rule(tmp_path, station='repair', signature=sig2, slug='other-project-b') is None
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig, slug=project.name)
+    assert playbook.match_rule(tmp_path, station='repair', signature=sig, slug='other-project-b') is None
 
     # General rule (slug=None) still matches any project.
     general_sig = 'repair:valueerror:general_seed_rule'

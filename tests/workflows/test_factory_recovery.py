@@ -24,7 +24,6 @@ from healthvideo.tts.base import TTSRequest, TTSResult
 from healthvideo.tts.pronunciation import apply_pronunciation, pronunciation_hash
 from healthvideo.workflows import (
     chat,
-    dashboard,
     dashboard_operations,
     doctor_questions,
     factory,
@@ -35,6 +34,7 @@ from healthvideo.workflows.gate_review import approve_gate
 from healthvideo.workflows.runner import RunDeps, run_queue
 from tests.helpers import (
     create_v2_project_fixture,
+    legacy_doctor_question,
     write_block_fixture,
     write_critic_review_fixture,
     write_hold_yaml,
@@ -106,7 +106,7 @@ def test_pyh003_double_lock_recovery_supersedes_duplicate_question_and_rebuilds(
         {'id': 'fix_visuals', 'label': 'Sửa hình', 'detail': '...'},
         {'id': 'split_long_scenes', 'label': 'Tách cảnh', 'detail': '...'},
     ]
-    q1 = doctor_questions.ask(
+    q1 = legacy_doctor_question(
         tmp_path, SLUG, station='12', kind='stuck_issue',
         question='Trạm 12 kẹt', context=ctx, options=opts,
         now=datetime(2026, 11, 21, 16, 41, 23, tzinfo=UTC),
@@ -188,7 +188,16 @@ def test_pyh003_double_lock_recovery_supersedes_duplicate_question_and_rebuilds(
 
 
 @pytest.mark.usefixtures("fake_factory_wake")
-def test_doctor_answer_endpoint_marks_rebuild_and_avoids_duplicate_question(tmp_path: Path, monkeypatch) -> None:
+def _historical_product_question(root: Path, project: Path) -> dict:
+    latest = pr._log(project / REV)['rounds'][-1]
+    context, options = pr._stuck_context_and_options(latest)
+    return legacy_doctor_question(
+        root, project.name, station='12', kind='stuck_issue', question='Trạm 12 kẹt',
+        context=context, options=options, fingerprint=pr._stuck_fingerprint(latest, context),
+    )
+
+
+def test_historical_product_answers_rebuild_and_keep_safety_gate(tmp_path: Path) -> None:
     project = create_v2_project_fixture(tmp_path / 'projects')
     rev = project / REV
     (rev / 'renders').mkdir(parents=True, exist_ok=True)
@@ -205,18 +214,9 @@ def test_doctor_answer_endpoint_marks_rebuild_and_avoids_duplicate_question(tmp_
         write_yaml_atomic(rev / pr.REPORT, {'scores': scores, 'summary': 'Cũ.', 'issues': [issue]})
         pr.record_review(project, pr.render_hash(project))
 
-    assert pr.next_product_action(project, root=tmp_path) == 'wait_doctor'
-    q = doctor_questions.open_question(tmp_path, SLUG)
-    assert q is not None and q.get('fingerprint')
-
-    monkeypatch.setattr(chat, 'start', lambda root, msg_id: None)
-    resp = dashboard.answer_doctor_question(tmp_path, SLUG, {
-        'question_id': q['id'],
-        'option_id': None,
-        'text': 'Dựng lại rồi chấm từ đầu',
-        'expected_revision': '001',
-    })
-    assert resp['answered']['status'] == 'answered'
+    q = _historical_product_question(tmp_path, project)
+    answer = doctor_questions.answer(tmp_path, project.name, q['id'], text='Dựng lại rồi chấm từ đầu')
+    pr.apply_doctor_answer(project, answer)
     assert pr.rebuild_requested(rev) is True
     assert not (rev / pr.PENDING).exists()
     assert pr.next_product_action(project, root=tmp_path) == 'produce'
@@ -232,14 +232,9 @@ def test_doctor_answer_endpoint_marks_rebuild_and_avoids_duplicate_question(tmp_
         pr.hold(rev2, f'{v:064}')
         write_yaml_atomic(rev2 / pr.REPORT, {'scores': scores, 'summary': 'Cũ.', 'issues': [issue]})
         pr.record_review(proj2, pr.render_hash(proj2))
-    assert pr.next_product_action(proj2, root=root2) == 'wait_doctor'
-    q2 = doctor_questions.open_question(root2, proj2.name)
-    dashboard.answer_doctor_question(root2, proj2.name, {
-        'question_id': q2['id'],
-        'option_id': 'accept_for_video_gate',
-        'text': '',
-        'expected_revision': '001',
-    })
+    q2 = _historical_product_question(root2, proj2)
+    answer = doctor_questions.answer(root2, proj2.name, q2['id'], option_id='accept_for_video_gate')
+    pr.apply_doctor_answer(proj2, answer)
     assert pr.next_product_action(proj2, root=root2) == 'submit_video'
     assert doctor_questions.open_question(root2, proj2.name) is None
     pr.require_passed_review(proj2, root=root2)
@@ -285,18 +280,9 @@ def test_accept_for_video_gate_submits_project_and_exposes_video_gate(tmp_path: 
         write_yaml_atomic(rev / pr.REPORT, {'scores': scores, 'summary': 'Chưa đạt.', 'issues': [issue]})
         pr.record_review(proj, pr.render_hash(proj))
 
-    assert pr.next_product_action(proj, root=tmp_path) == 'wait_doctor'
-    q = doctor_questions.open_question(tmp_path, proj.name)
-    assert q is not None
-
-    monkeypatch.setattr(chat, 'start', lambda root, msg_id: None)
-    dashboard.answer_doctor_question(tmp_path, proj.name, {
-        'question_id': q['id'],
-        'option_id': 'accept_for_video_gate',
-        'text': '',
-        'expected_revision': '001',
-    })
-    assert (tmp_path / 'cache/xuong-wakeup.stamp').is_file()
+    q = _historical_product_question(tmp_path, proj)
+    answer = doctor_questions.answer(tmp_path, proj.name, q['id'], option_id='accept_for_video_gate')
+    pr.apply_doctor_answer(proj, answer)
     assert pr.next_product_action(proj, root=tmp_path) == 'submit_video'
 
     produce.submit_video(proj)
@@ -387,7 +373,7 @@ def test_cli_status_company_summary_and_coordinator_reply_topic(tmp_path: Path) 
     write_yaml_atomic(p2_target / 'project.yaml', p2_manifest)
 
     write_yaml_atomic(tmp_path / 'topics/logs' / slug1 / 'paused.yaml', {'reason': 'Tạm dừng'})
-    doctor_questions.ask(
+    legacy_doctor_question(
         tmp_path, slug2, station='12', kind='stuck_issue', question='Chọn hướng xử lý?',
         options=[
             {'id': 'fix_visuals', 'label': 'Sửa hình', 'detail': 'A'},

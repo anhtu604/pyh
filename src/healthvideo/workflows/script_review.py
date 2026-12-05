@@ -15,7 +15,7 @@ from healthvideo.storage.files import (
 )
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import (
-    doctor_questions,
+    auto_resolution,
     incidents,
     review_budget,
     scoped_review,
@@ -42,7 +42,7 @@ CRITERIA: dict[str, str] = {
     'ca_tinh': 'Vui, hài, châm biếm đúng đối tượng, không như nghe giảng',
     'dung_yeu_cau': 'Bám câu hỏi, ghi chú bác sĩ và đúng nghĩa claim',
 }
-ScriptAction = Literal['script_review', 'draft', 'submit_medical', 'wait_doctor']
+ScriptAction = Literal['script_review', 'draft', 'submit_medical', 'wait_doctor', 'retry_auto']
 class ScriptIssue(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -52,6 +52,7 @@ class ScriptIssue(BaseModel):
     fix: str = Field(min_length=1)
     issue_id: str = ''
     blocking_safety: bool = False
+    requires_medical_change: bool = Field(default=False, exclude_if=lambda value: not value)
     related_lines: list[str] = Field(default_factory=list)
 
 
@@ -313,50 +314,20 @@ def next_script_action(
     active = _rounds(artifact_root)[max(int(log.get('submitted', 0)),
                                         int(log.get('guidance_start', 0))):]
     stuck = scoped_review.stuck(active)
-    if stuck and not active[-1]['passed']:
-        if create_question:
-            stuck_issues = [
-                item for item in active[-1].get('issues', [])
-                if item.get('issue_id') in stuck
-            ] or list(active[-1].get('issues', []))
-            context = [
-                {
-                    'code': str(item.get('issue_id') or ''),
-                    'location': str(item.get('line') or ''),
-                    'summary': (
-                        f"{CRITERIA.get(item.get('criterion', ''), item.get('criterion', ''))}: "
-                        f"{item.get('problem', '')}"
-                    ).strip()[:200],
-                }
-                for item in stuck_issues
-            ]
-            options = [
-                {
-                    'id': 'rewrite_stuck_lines',
-                    'label': 'Viết lại các dòng bị nêu',
-                    'detail': 'Giao Biên kịch sửa trực tiếp các dòng kẹt theo góp ý của bác sĩ.',
-                },
-                {
-                    'id': 'keep_style_and_recheck',
-                    'label': 'Giữ cách diễn đạt hiện tại, chỉnh nhẹ mạch nối',
-                    'detail': 'Giữ ý chính của các dòng bị nêu, chỉ chỉnh nhẹ ngữ điệu và câu chuyển.',
-                },
-            ]
-            factory_root = root if root is not None else project.resolve().parents[1]
-            doctor_questions.ask(
-                factory_root,
-                project.name,
-                station='07',
-                kind='stuck_issue',
-                question=(
-                    f'Trạm 07 kẹt cùng issue qua 2 vòng chấm kịch bản ({len(active)} vòng); '
-                    'bác sĩ chọn hướng xử lý cho Biên kịch.'
-                ),
-                context=context,
-                options=options,
-                allow_free_text=True,
-            )
-        return 'wait_doctor'
+    latest = active[-1] if active else {}
+    status = review_budget.review_budget_status(artifact_root, 'script')
+    pending_grant = any(grant['source'] == 'auto' and grant.get('at_used') == status['used']
+                        for grant in status['grants'])
+    if stuck and not pending_grant and not latest['passed']:
+        if not create_question:
+            return 'retry_auto'
+        issues = auto_resolution.review_issues(artifact_root, 'script')
+        failure = auto_resolution.review_failure(project, 'script', issues)
+        result = auto_resolution.auto_resolve(root or project.resolve().parents[1], project.name,
+                                              failure, stage='script', issues=issues)
+        return 'wait_doctor' if result.question_id else 'retry_auto'
+    if pending_grant and latest and latest.get('script_sha256') != current:
+        return 'script_review'
     if log.get('rewrite_pending_hash') == current:
         return 'draft'
     rounds = _cycle(artifact_root)
@@ -382,7 +353,7 @@ def next_script_action(
         raise incidents.validation_error("script_review", "script_review.editorial_stop",
                     incidents.Target(file=LOG),
                     f'{CYCLE_LIMIT_REASON} ({total} vòng); tiêu chí kẹt: {stuck}. '
-                         'Bác sĩ gửi hướng dẫn cho Biên kịch qua chat để mở chu kỳ mới.', klass='doctor_decision')
+                         'Xưởng chuyển các issue còn mở sang luồng tự xử lý.', klass='doctor_decision')
     if not rounds:
         # Resubmitting a byte-identical script (e.g. after a storyboard-only reopen) keeps its
         # passed review; a new critic round would only burn the revision budget. A pending

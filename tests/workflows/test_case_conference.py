@@ -549,13 +549,9 @@ def test_to_doctor_question_matches_doctor_questions_ask_contract(tmp_path: Path
     assert payload["options"][0]["detail"].startswith("Giữ đủ nhãn")
     assert len(payload["context"][0]["summary"]) <= doctor_questions.MAX_SUMMARY_CHARS
 
-    # Verify compatibility by invoking doctor_questions.ask with unpacked payload
-    created = doctor_questions.ask(tmp_path, **payload)
-    assert created["status"] == "open"
-    assert created["question"] == record.decision.question
-    assert [opt["label"] for opt in created["options"]] == [
-        opt.label for opt in record.decision.options
-    ]
+    # Historical payloads remain readable, but the current question API rejects them.
+    with pytest.raises(ValueError, match='case_conference'):
+        doctor_questions.ask(tmp_path, **payload)
 
     # Non-ask_doctor record must raise ValueError
     assign_record = cc.ConferenceRecord(

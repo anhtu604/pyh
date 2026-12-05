@@ -22,7 +22,7 @@ from healthvideo.workflows.dashboard import PinLimiter
 from healthvideo.workflows.dashboard_operations import post_route
 from healthvideo.workflows.factory_standards import pin_standards
 from healthvideo.workflows.runner import RunDeps, _build_step_prompt, next_step
-from tests.helpers import read_hold_yaml
+from tests.helpers import legacy_doctor_question, read_hold_yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LIVER_CATALOG = REPO_ROOT / "library" / "medanim" / "liver-anatomy" / "assets.yaml"
@@ -438,7 +438,7 @@ def test_adopt_r5_releases_old_revision_repair_holds(tmp_path: Path) -> None:
     for name in ("blocked.txt", "agent-retry.yaml", "production-retry.yaml", "leader-guidance.yaml"):
         (logs / name).write_text("revision: '001'\n", encoding="utf-8")
     (logs / "leader-repair.yaml").write_text("revision: '001'\nphase: needs_attention\n", encoding="utf-8")
-    doctor_questions.ask(tmp_path, "men-gan-tang", station="repair", kind="escalation",
+    legacy_doctor_question(tmp_path, "men-gan-tang", station="repair", kind="escalation",
                          question="Kẹt storyboard", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}])
 
     adopt_r5_project(tmp_path, "men-gan-tang", reason="R5", pin="654321", pin_file=pin_file)

@@ -54,7 +54,6 @@ from healthvideo.workflows import (
     holds,
     incidents,
     medanim_library,
-    playbook,
     product_review,
     project_progress,
     repair_service,
@@ -68,7 +67,6 @@ from healthvideo.workflows.script_review import (
     CRITERIA,
     CYCLE_LIMIT_REASON,
     PASS_SCORE,
-    require_passed_review,
     review_view,
 )
 
@@ -767,7 +765,7 @@ def _project_pending_step(root: Path, path: Path, project: ProjectManifestV2, bl
         if (rev / 'renders/video.mp4').is_file() and product_review.pending(path):
             try:
                 action = product_review.next_product_action(path, root=root, create_question=False)
-                return None if action == 'wait_doctor' else action
+                return 'product_review' if action == 'retry_auto' else None if action == 'wait_doctor' else action
             except (OSError, ValueError):
                 return 'product_review'
         return 'produce'
@@ -3518,6 +3516,10 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
         expected_revision = body.get('expected_revision')
         if expected_revision != layout.manifest.active_revision:
             raise ValueError('Revision đã thay đổi; tải lại trước khi trả lời.')
+        open_question = doctor_questions.open_question(root, slug)
+        if open_question and open_question.get('kind') not in doctor_questions.ALLOWED_KINDS:
+            factory.wake_background(root)
+            raise ValueError('Câu hỏi cũ đang được chuyển sang luồng tự xử lý. Tải lại hồ sơ.')
         answered = doctor_questions.answer(
             root,
             slug,
@@ -3530,159 +3532,10 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
         station = str(answered.get('station') or '').strip()
         label = str(ans.get('option_label') or '').strip()
         extra_text = str(ans.get('text') or '').strip()
-        escalation_note = ''
-        if str(answered.get('kind') or '') == 'escalation':
-            opt_id = str(ans.get('option_id') or '').strip()
-            sig = str(answered.get('signature') or '').strip()
-            repair_path = root / 'topics' / 'logs' / slug / repair_service.REPORT
-            rep = _safe_yaml(repair_path) if repair_path.is_file() else {}
-            if not isinstance(rep, dict):
-                rep = {}
-            valid_roles = {
-                'writer',
-                'medical_expert',
-                'editor',
-                'storyboard_director',
-                'shorts_producer',
-                'voice_director',
-            }
-            diag_role = (rep.get('diagnosis') or {}).get('delegate_role') if isinstance(rep.get('diagnosis'), dict) else None
-            inferred_role = diag_role if diag_role in valid_roles else None
-            if inferred_role is None:
-                if layout.manifest.state in {
-                    WorkflowState.TOPIC_SELECTED,
-                    WorkflowState.RESEARCH_IN_PROGRESS,
-                    WorkflowState.EVIDENCE_READY,
-                }:
-                    inferred_role = 'medical_expert'
-                elif layout.manifest.state == WorkflowState.DRAFT_READY:
-                    # Script already passed review: the next owner is the storyboard, not the writer.
-                    try:
-                        require_passed_review(layout.project_dir)
-                        inferred_role = 'storyboard_director'
-                    except (OSError, ValueError):
-                        inferred_role = 'writer'
-                elif layout.manifest.state == WorkflowState.NEEDS_MEDICAL_REVISION:
-                    inferred_role = 'writer'
-                elif layout.manifest.state in {
-                    WorkflowState.MEDICALLY_APPROVED,
-                    WorkflowState.PRODUCTION_IN_PROGRESS,
-                    WorkflowState.NEEDS_PRODUCTION_REVISION,
-                }:
-                    inferred_role = 'editor'
-            can_learn = bool(sig) and not playbook.is_auto_forbidden(
-                kind='escalation',
-                detail=str(answered.get('question') or ''),
-                reason=extra_text,
-                record=rep,
-                artifact_root=layout.artifact_root,
-                state=layout.manifest.state.value,
-            )
-            selected_opt = next(
-                (o for o in (answered.get('options') or []) if isinstance(o, dict) and o.get('id') == opt_id),
-                None,
-            )
-            opt_action = str(selected_opt.get('action') or '').strip() if isinstance(selected_opt, dict) else ''
-            direction = str((selected_opt or {}).get('direction') or '').strip()
-            if direction and (opt_id == 'retry_repair_cycle' or opt_action == 'retry_cycle'):
-                blocked = root / 'topics/logs' / slug / 'blocked.txt'
-                detail = blocked.read_text(encoding='utf-8') if blocked.is_file() else ''
-                stage = playbook.review_budget_stage_from_detail(detail)
-                if repair_service._can_delegate_revise_product(layout, 'storyboard_director') and (
-                    stage == 'product' or (stage is None and (
-                        opt_id == 'retry_repair_cycle' or 'storyboard/storyboard.yaml' in direction.replace('\\', '/')
-                    ))
-                ):
-                    opt_action = 'delegate'
-                    selected_opt = {**selected_opt, 'delegate_role': 'storyboard_director'}
-            if (opt_action == 'delegate'
-                    and repair_service._can_delegate_revise_product(layout, (selected_opt or {}).get('delegate_role'))):
-                # A scoped presentation assignment is permission for this decision only.
-                can_learn = False
-            if opt_id == 'pause_project':
-                dashboard_operations.pause_project(
-                    root,
-                    slug,
-                    reason=extra_text or 'Bác sĩ chọn tạm dừng từ thẻ trình cấp trên.',
-                )
-            elif opt_action in {'retry_cycle', 'delegate'}:
-                raw_opt_role = str(selected_opt.get('delegate_role') or '').strip() if isinstance(selected_opt, dict) else ''
-                explicit_opt_role = raw_opt_role if raw_opt_role in valid_roles else None
-                opt_role = explicit_opt_role or inferred_role
-                base_dir = str(selected_opt.get('direction') or '').strip() if isinstance(selected_opt, dict) else ''
-                full_direction = (
-                    f'{base_dir}. {extra_text}'.strip()
-                    if (base_dir and extra_text)
-                    else (base_dir or extra_text or label)
-                )
-                if opt_action == 'retry_cycle':
-                    repair_service.apply_retry_repair_cycle(
-                        root, slug, layout, grant_id=f"doctor:{answered.get('id')}", defer_review=True,
-                        direction=full_direction,
-                    )
-                    if can_learn:
-                        playbook.append_rule(
-                            root,
-                            source='doctor',
-                            station=station or 'repair',
-                            signature=sig,
-                            action='retry_cycle',
-                            direction=full_direction,
-                            question_id=str(answered.get('id') or ''),
-                            slug=slug,
-                        )
-                else:
-                    escalation_note = repair_service.apply_reopen_or_delegate(
-                        root,
-                        slug,
-                        layout,
-                        direction=full_direction,
-                        source='doctor-escalation',
-                        question_id=str(answered.get('id') or ''),
-                        delegate_role=opt_role,
-                        wake=True,
-                    )
-                    if can_learn and explicit_opt_role:
-                        playbook.append_rule(
-                            root,
-                            source='doctor',
-                            station=station or 'repair',
-                            signature=sig,
-                            action='delegate',
-                            delegate_role=explicit_opt_role,
-                            direction=full_direction,
-                            question_id=str(answered.get('id') or ''),
-                            slug=slug,
-                        )
-            elif opt_id == 'retry_repair_cycle':
-                repair_service.apply_retry_repair_cycle(
-                    root, slug, layout, grant_id=f"doctor:{answered.get('id')}", defer_review=True,
-                    direction=extra_text,
-                )
-                if can_learn:
-                    playbook.append_rule(
-                        root,
-                        source='doctor',
-                        station=station or 'repair',
-                        signature=sig,
-                        action='retry_cycle',
-                        direction=extra_text or label or 'Cấp lại 1 chu kỳ tự sửa.',
-                        question_id=str(answered.get('id') or ''),
-                        slug=slug,
-                    )
-            else:
-                escalation_note = repair_service.apply_reopen_or_delegate(
-                    root,
-                    slug,
-                    layout,
-                    direction=extra_text,
-                    source='doctor-escalation',
-                    question_id=str(answered.get('id') or ''),
-                    delegate_role=inferred_role,
-                    wake=True,
-                )
-        if answered.get('kind') == 'storyboard_medical_lock':
-            dashboard_operations.pause_project(root, slug, reason=label)
+        medical_note = ''
+        if answered['kind'] == 'medical_content':
+            option = next(item for item in answered['options'] if item['id'] == ans['option_id'])
+            medical_note = f' {option["detail"]}'
         decision_text = '. '.join(part for part in (label, extra_text) if part)
         chat_text = (
             f'Quyết định Trạm {station}: {decision_text}'
@@ -3694,6 +3547,7 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
             slug,
             chat_text[:4000],
             {'slug': slug, 'revision': layout.manifest.active_revision, 'view': 'overview'},
+            start_worker=answered['kind'] != 'medical_content',
         )
         standards.record(
             root,
@@ -3708,7 +3562,7 @@ def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:
         return {
             'answered': answered,
             'chat_message_id': chat_msg['id'],
-            'summary': f'Đã ghi nhận: {chat_text}{escalation_note}',
+            'summary': f'Đã ghi nhận: {chat_text}{medical_note}',
         }
 
 

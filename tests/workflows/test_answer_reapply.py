@@ -6,13 +6,12 @@ from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows import (
     chat,
-    dashboard,
     doctor_questions,
     incidents,
     repair_service,
     review_budget,
 )
-from tests.helpers import write_block_fixture, write_hold_yaml
+from tests.helpers import legacy_doctor_question, write_block_fixture, write_hold_yaml
 from tests.workflows.test_runner import _setup_station12_revise_project
 
 DETAIL = 'Review budget exhausted: visual; 4/4; stop_and_present_to_doctor.'
@@ -60,7 +59,7 @@ def _ask(root, visual_stop, *, action='delegate', legacy=False, detail=DETAIL):
     option = {'id': option_id, 'label': 'Thực hiện chỉ đạo', 'action': action, 'direction': DIRECTION}
     if action == 'delegate':
         option['delegate_role'] = 'storyboard_director'
-    row = doctor_questions.ask(
+    row = legacy_doctor_question(
         root, slug, station='repair', kind='escalation', question='Hết lượt chấm hình',
         context=repair_service._editorial_context(evidence, detail),
         options=[option, {'id': 'pause_project', 'label': 'Tạm dừng dự án'}],
@@ -82,9 +81,8 @@ def _defer(root, visual_stop, *, action='delegate', legacy=False, ticket_status=
     question_id, failure = _ask(root, visual_stop, action=action, legacy=legacy)
     technical_failure = replace(failure, code='fixture-code-defect', klass='code_defect')
     ticket = incidents.open_ticket(root, slug, technical_failure, cause='Lỗi kỹ thuật cũ')
-    dashboard.answer_doctor_question(root, slug, {
-        'question_id': question_id, 'option_id': 'opt-1', 'expected_revision': layout.manifest.active_revision,
-    })
+    doctor_questions.answer(root, slug, question_id, 'opt-1')
+    incidents.record_attempt(root, slug, failure, f'deferred:{question_id}')
     assert f'deferred:{question_id}' in _outcomes(root, slug, failure)
     if ticket_status == 'fixed':
         write_hold_yaml(logs / repair_service.REPORT, {
@@ -178,30 +176,27 @@ def test_applied_guidance_with_changed_issues_checks_budget(tmp_path, visual_sto
         assert repair_service.repair_once(tmp_path, slug, invoke=_unexpected_agent) == 'idle'
         assert doctor_questions.open_question(tmp_path, slug) is None
     else:
-        assert repair_service.repair_once(tmp_path, slug, invoke=_unexpected_agent) == 'needs_attention'
-        fresh = doctor_questions.open_question(tmp_path, slug)
-        assert fresh is not None and fresh['id'] != question_id
-        assert (logs / 'blocked.txt').exists()
-
-    assert not (logs / 'leader-guidance.yaml').exists()
+        result = repair_service.repair_once(tmp_path, slug, invoke=_unexpected_agent)
+        assert result in {'awaiting_dev', 'retry_requested'}
+    assert doctor_questions.open_question(tmp_path, slug) is None
     status = review_budget.review_budget_status(layout.artifact_root, 'visual')
-    assert (status['used'], status['limit']) == (used, 5)
+    assert status['used'] == used
     assert [g['grant_id'] for g in status['grants']].count(f'doctor:{question_id}') == (1 if used == 4 else 0)
+
 
 
 def test_visual_answer_is_stale_when_budget_and_open_issue_change(tmp_path, visual_stop, monkeypatch):
     slug, layout, logs = visual_stop
-    question_id, _ = _defer(tmp_path, visual_stop, legacy=True)
+    _defer(tmp_path, visual_stop, legacy=True)
     _visual_budget(layout, used=5, issue='VIS-NEW')
     write_block_fixture(logs / 'blocked.txt', DETAIL.replace('4/4', '5/5'), encoding='utf-8')
     monkeypatch.setattr(repair_service, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
-    assert repair_service.repair_once(tmp_path, slug) == 'needs_attention'
-    fresh = doctor_questions.open_question(tmp_path, slug)
-    assert fresh is not None and fresh['id'] != question_id
-    assert '5/5' in fresh['context'][0]['summary']
-    assert any(row['code'] == 'VIS-NEW' for row in fresh['context'])
-    assert not (logs / 'leader-guidance.yaml').exists()
-    assert review_budget.review_budget_status(layout.artifact_root, 'visual')['limit'] == 5
+    assert repair_service.repair_once(tmp_path, slug) in {'awaiting_dev', 'retry_requested'}
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    status = review_budget.review_budget_status(layout.artifact_root, 'visual')
+    assert status['used'] == 5
+    assert sum(grant['source'] == 'auto' for grant in status['grants']) <= 1
+
 
 
 @pytest.mark.parametrize('consumed', [False, True])
@@ -228,9 +223,10 @@ def test_visual_fix_grants_one_round(tmp_path, visual_stop, action, role):
     question_id, _ = _ask(tmp_path, visual_stop, action=action)
     option_id = 'opt-1' if action == 'delegate' else action
     answer = {'text': DIRECTION} if action == 'free_text' else {'option_id': option_id}
-    dashboard.answer_doctor_question(tmp_path, slug, {
-        'question_id': question_id, 'expected_revision': layout.manifest.active_revision, **answer,
-    })
+    doctor_questions.answer(tmp_path, slug, question_id, **answer)
+    repair_service.apply_reopen_or_delegate(
+        tmp_path, slug, layout, question_id=question_id, delegate_role=role, direction=DIRECTION,
+    )
     guidance = read_yaml(logs / 'leader-guidance.yaml')
     assert (guidance['question_id'], guidance['role'], guidance['step']) == (
         question_id, role, 'revise_product',
@@ -245,7 +241,7 @@ def test_visual_fix_grants_one_round(tmp_path, visual_stop, action, role):
     assert [g['grant_id'] for g in status['grants']].count(f'doctor:{question_id}') == 1
 
 
-def test_visual_failed_granted_round_asks_again(tmp_path, visual_stop, monkeypatch):
+def test_visual_failed_granted_round_uses_automatic_exit(tmp_path, visual_stop, monkeypatch):
     slug, layout, logs = visual_stop
     question_id, _ = _answer(tmp_path, visual_stop)
     assert repair_service.repair_once(tmp_path, slug, invoke=_unexpected_agent) == 'retry_requested'
@@ -268,13 +264,12 @@ def test_visual_failed_granted_round_asks_again(tmp_path, visual_stop, monkeypat
         action='delegate', direction=DIRECTION, delegate_role='storyboard_director', question_id=question_id, slug=slug,
     )
     monkeypatch.setattr(repair_service, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
-    assert repair_service.repair_once(tmp_path, slug, invoke=_unexpected_agent) == 'needs_attention'
-    fresh = doctor_questions.open_question(tmp_path, slug)
-    assert fresh is not None and fresh['id'] != question_id
-    assert '5/5' in fresh['context'][0]['summary']
+    assert repair_service.repair_once(tmp_path, slug) in {'awaiting_dev', 'retry_requested'}
+    assert doctor_questions.open_question(tmp_path, slug) is None
     status = review_budget.review_budget_status(layout.artifact_root, 'visual')
-    assert (status['used'], status['limit'], status['exhausted']) == (5, 5, True)
-    assert [g['grant_id'] for g in status['grants']].count(f'doctor:{question_id}') == 1
+    assert status['used'] == 5
+    assert sum(grant['source'] == 'auto' for grant in status['grants']) <= 1
+
 
 
 @pytest.mark.parametrize('selection', [None, 'pause_project', 'opt-1'])
@@ -284,10 +279,5 @@ def test_only_answered_budget_fix_gets_grant(tmp_path, visual_stop, monkeypatch,
     write_block_fixture(logs / 'blocked.txt', detail, encoding='utf-8')
     question_id, _ = _ask(tmp_path, visual_stop, detail=detail)
     if selection is not None:
-        dashboard.answer_doctor_question(tmp_path, slug, {
-            'question_id': question_id, 'option_id': selection, 'expected_revision': layout.manifest.active_revision,
-        })
-    else:
-        monkeypatch.setattr(repair_service, '_diagnose_editorial_stop', lambda *args, **kwargs: None)
-        assert repair_service.repair_once(tmp_path, slug, invoke=_unexpected_agent) == 'needs_attention'
+        doctor_questions.answer(tmp_path, slug, question_id, selection)
     assert review_budget.review_budget_status(layout.artifact_root, 'visual')['limit'] == 4

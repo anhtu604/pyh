@@ -17,7 +17,11 @@ from healthvideo.workflows import (
     repair_service,
     runner,
 )
-from tests.helpers import create_v2_project_fixture, write_critic_review_fixture
+from tests.helpers import (
+    create_v2_project_fixture,
+    legacy_doctor_question,
+    write_critic_review_fixture,
+)
 
 
 def _setup_needs_asset_project(
@@ -80,7 +84,7 @@ def test_existing_asset_assignment_supports_repair_needs_asset_and_doctor_escala
         'doctor_decision',
         message='needs_asset.visual_exhausted: S02',
     )
-    q = doctor_questions.ask(
+    q = legacy_doctor_question(
         tmp_path,
         slug,
         station='repair',
@@ -142,7 +146,7 @@ def test_existing_asset_assignment_supports_repair_needs_asset_and_doctor_escala
     assert min_assigned[1] == ['S03']
 
 
-def test_ask_asset_handoff_failure_puts_open_asset_ticket_recommended_first(
+def test_asset_handoff_failure_opens_ticket_with_evidence(
     tmp_path: Path,
 ) -> None:
     _, slug, _, _, _, _, _, _ = _setup_needs_asset_project(tmp_path)
@@ -162,16 +166,13 @@ def test_ask_asset_handoff_failure_puts_open_asset_ticket_recommended_first(
         guide,
         'Cần mở phạm vi sửa đồng thời storyboard và manifest.',
     )
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert question['fingerprint'] == 'asset-handoff:repair-needs-asset:abcd1234abcd1234'
-    assert [opt['id'] for opt in question['options']] == ['open_asset_ticket', 'pause_project']
-    assert question['options'][0]['label'] == 'Mở phiếu dựng hình cho dev lead (đề xuất)'
-    assert '(đề xuất)' in question['options'][0]['label']
-    assert 'assets/illustrations/missing-scene.png' in question['options'][0].get('direction', '')
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    ticket, = repair_service.incidents.open_tickets(tmp_path)
+    assert 'S02' in ticket['cause']
+    assert 'assets/illustrations/missing-scene.png' in ticket['evidence']
 
 
-def test_handle_needs_asset_orders_fixer_first_on_fresh_exhaustion_and_ignores_pre_ticket_failures(
+def test_handle_needs_asset_escalates_repeated_missing_asset_to_dev(
     tmp_path: Path,
 ) -> None:
     _, slug, layout, logs, failure, detected, record, record_path = _setup_needs_asset_project(tmp_path)
@@ -237,17 +238,13 @@ def test_handle_needs_asset_orders_fixer_first_on_fresh_exhaustion_and_ignores_p
 
     assert repair_service._handle_needs_asset(
         tmp_path, slug, layout, logs, failure, failure.message, record, record_path, detected,
-    ) == 'needs_attention'
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert [opt['id'] for opt in question['options']] == [
-        'fixer_replace_existing_asset', 'open_asset_ticket', 'pause_project',
-    ]
-    assert '(đề xuất)' in question['options'][0]['label']
-    assert '(đề xuất)' not in question['options'][1]['label']
+    ) == 'awaiting_dev'
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    ticket, = repair_service.incidents.open_tickets(tmp_path)
+    assert 'S02' in ticket['cause']
 
 
-def test_handle_needs_asset_puts_open_asset_ticket_first_after_no_change_or_prior_fixer_answer(
+def test_handle_needs_asset_uses_automatic_exit_after_no_change_or_historical_answer(
     tmp_path: Path,
 ) -> None:
     # Case A: fix-ledger has un-superseded no_change for storyboard_director on overlapping scene
@@ -275,15 +272,8 @@ def test_handle_needs_asset_puts_open_asset_ticket_first_after_no_change_or_prio
     )
     assert repair_service._handle_needs_asset(
         root_a, slug_a, layout_a, logs_a, failure_a, failure_a.message, record_a, record_path_a, detected_a,
-    ) == 'needs_attention'
-    q_a = doctor_questions.open_question(root_a, slug_a)
-    assert q_a is not None
-    assert [opt['id'] for opt in q_a['options']] == [
-        'open_asset_ticket', 'pause_project', 'fixer_replace_existing_asset',
-    ]
-    assert q_a['options'][0]['label'] == 'Mở phiếu dựng hình mới cho dev lead (đề xuất)'
-    assert '(đề xuất)' in q_a['options'][0]['label']
-    assert '(đề xuất)' not in q_a['options'][2]['label']
+    ) in {'retry_requested', 'awaiting_dev'}
+    assert doctor_questions.open_question(root_a, slug_a) is None
 
     # Case B: doctor_questions.history already has an answered fixer_replace_existing_asset
     root_b = tmp_path / 'prior_fixer_answer'
@@ -291,7 +281,7 @@ def test_handle_needs_asset_puts_open_asset_ticket_first_after_no_change_or_prio
         root_b,
     )
     prev_failure_b = repair_service._needs_asset_escalation(failure_b, detected_b['key'], 1)
-    prev_q = doctor_questions.ask(
+    prev_q = legacy_doctor_question(
         root_b,
         slug_b,
         station='repair',
@@ -307,11 +297,5 @@ def test_handle_needs_asset_puts_open_asset_ticket_first_after_no_change_or_prio
     doctor_questions.answer(root_b, slug_b, prev_q['id'], 'fixer_replace_existing_asset')
     assert repair_service._handle_needs_asset(
         root_b, slug_b, layout_b, logs_b, failure_b, failure_b.message, record_b, record_path_b, detected_b,
-    ) == 'needs_attention'
-    q_b = doctor_questions.open_question(root_b, slug_b)
-    assert q_b is not None
-    assert [opt['id'] for opt in q_b['options']] == [
-        'open_asset_ticket', 'pause_project', 'fixer_replace_existing_asset',
-    ]
-    assert '(đề xuất)' in q_b['options'][0]['label']
-    assert '(đề xuất)' not in q_b['options'][2]['label']
+    ) in {'retry_requested', 'awaiting_dev'}
+    assert doctor_questions.open_question(root_b, slug_b) is None

@@ -11,14 +11,13 @@ from healthvideo.workflows import (
     decision,
     doctor_questions,
     gate_review,
-    holds,
     incidents,
     product_review,
     runner,
     script_review,
     visual_review,
 )
-from tests.helpers import create_v2_project_fixture
+from tests.helpers import create_v2_project_fixture, legacy_doctor_question
 
 
 @pytest.fixture
@@ -106,7 +105,7 @@ def test_conference_retries_missing_owner(script_case, timeouts, assign):
         assert calls.count('coordinator_senior') == 2
         with pytest.raises(incidents.IncidentError, match='vai vắng mặt'):
             case_conference.load_record(folder / 'record.yaml', work.request)
-        assert action.kind == 'ask_doctor'
+        assert (action.step, action.role) == ('draft', 'writer')
     else:
         assert calls.count('coordinator_senior') == 1
         record = case_conference.load_record(folder / 'record.yaml', work.request)
@@ -114,7 +113,7 @@ def test_conference_retries_missing_owner(script_case, timeouts, assign):
         if assign:
             assert (action.step, action.role) == ('draft', 'writer')
         else:
-            assert action.kind == 'ask_doctor'
+            assert (action.step, action.role) == ('draft', 'writer')
 
 
 @pytest.mark.parametrize('verdict, chair_calls', [
@@ -125,13 +124,12 @@ def test_conference_retries_missing_owner(script_case, timeouts, assign):
     ({'kind': 'assign', 'owner_role': 'writer', 'action': 'Sửa nguồn',
       'targets': ['evidence/ledger.yaml'], 'close_criteria': ['Nguồn đúng']}, 2),
 ])
-def test_asks_doctor_with_concrete_exit(script_case, verdict, chair_calls):
+def test_conference_fallback_routes_writer(script_case, verdict, chair_calls):
     root, project, _ = script_case
     assert run_conference(root, project, verdict).count('coordinator_senior') == chair_calls
     action = decision.next_action(root, project.name)
-    question = doctor_questions.open_question(root, project.name)
-    assert action.kind == 'ask_doctor' and action.question_id == question['id']
-    assert len(question['options']) >= 2 and question['options'][0]['id'] == 'opt_1'
+    assert (action.step, action.role) == ('draft', 'writer')
+    assert doctor_questions.open_question(root, project.name) is None
 
 
 def test_assign_then_escalate_if_issue_persists(script_case):
@@ -155,20 +153,27 @@ def test_assign_then_escalate_if_issue_persists(script_case):
     log = read_yaml(path)
     log['rounds'].append({**log['rounds'][-1], 'round': 3})
     write_yaml_atomic(path, log)
+    budget = layout.artifact_root / 'reviews/review-budget.yaml'
+    ledger = read_yaml(budget)
+    ledger['stages']['script'].append({'event_id': 'review-after-fix', 'recorded_result': log['rounds'][-1]})
+    write_yaml_atomic(budget, ledger)
     assert decision.next_action(root, project.name).step == 'conference_followup'
     conference_run.run(root, project, conference_run.pending(root, layout, decision._company()),
                        decision._company(), lambda *args, **kwargs: pytest.fail('second meeting'))
-    assert decision.next_action(root, project.name).kind == 'ask_doctor'
+    assert doctor_questions.open_question(root, project.name) is None
+    assert decision.next_action(root, project.name).role == 'writer'
+    grants = read_yaml(layout.artifact_root / 'reviews/review-budget.yaml')['grants']['script']
+    assert grants[-1]['source'] == 'auto'
 
 
-def test_drop_closes_issue_and_requests_review(script_case):
+def test_drop_recommendation_keeps_issue_open_for_critic(script_case):
     root, project, _ = script_case
+    path = project / 'revisions/001' / script_review.LOG
+    before = path.read_bytes()
     run_conference(root, project, {'kind': 'drop_issue', 'reason': 'Thiếu bằng chứng'})
-    latest = read_yaml(project / 'revisions/001' / script_review.LOG)['rounds'][-1]
-    assert latest['issue_statuses']['I1'] == 'resolved'
-    assert latest['issues'] == []
-    assert latest['conference_dropped'][0]['reason'] == 'Thiếu bằng chứng'
-    assert decision.next_action(root, project.name).step == 'script_review'
+    assert path.read_bytes() == before
+    assert decision.next_action(root, project.name).role == 'writer'
+    assert doctor_questions.open_question(root, project.name) is None
 
 
 def test_assignment_cannot_edit_medically_locked_file(script_case):
@@ -182,7 +187,8 @@ def test_assignment_cannot_edit_medically_locked_file(script_case):
         'targets': [f'script/script.yaml:lines.{line}'], 'close_criteria': ['Câu đầu dễ hiểu'],
     })
     assert calls.count('coordinator_senior') == 2
-    assert decision.next_action(root, project.name).kind == 'ask_doctor'
+    assert decision.next_action(root, project.name).kind == 'await_dev'
+    assert doctor_questions.open_question(root, project.name) is None
     assert ((revision / 'script/script.yaml').read_bytes(), approval.read_bytes()) == before
 
 
@@ -190,12 +196,19 @@ def test_doctor_direction_assigns_then_opens_ticket_if_issue_persists(script_cas
     from healthvideo.workflows import conference_run
 
     root, project, _ = script_case
-    run_conference(root, project, {
-        'kind': 'ask_doctor', 'question': 'Bác sĩ chọn hướng nào?',
-        'options': [{'label': 'Kiểm tra mở bài', 'effect': 'Chấm lại câu đầu'},
-                    {'label': 'Tạm dừng dự án', 'effect': 'Chờ bác sĩ xem lại'}],
-    })
-    question = doctor_questions.open_question(root, project.name)
+    company = decision._company()
+    work = conference_run.pending(root, runner.resolve_project_layout(project), company)
+    folder = work.output_dir(project)
+    for role in work.request.roles:
+        write_yaml_atomic(folder / f'position-{role}.yaml', {'role': role, 'proposal': 'Chỉnh câu đầu.'})
+    question = legacy_doctor_question(
+        root, project.name, station='07', kind='case_conference', question='Chỉ đạo cũ',
+        options=[{'id': 'opt_1', 'label': 'Kiểm tra câu đầu'}, {'id': 'pause', 'label': 'Tạm dừng'}],
+        fingerprint=work.request.conference_id,
+    )
+    conference_run._save(
+        root, work, status='answered', round=work.latest['round'], trigger=work.request.trigger,
+    )
     doctor_questions.answer(root, project.name, question['id'], option_id='opt_1',
                             text='Đối chiếu ý của câu đầu.')
     layout = runner.resolve_project_layout(project)
@@ -229,107 +242,46 @@ def apply_conference_answer(root, project):
     conference_run.run(root, project, work, company, lambda *a, **kw: pytest.fail('second meeting'))
 
 
-@pytest.mark.parametrize('choice, outcome', [('drop', 'script_review'), ('opt_1', 'paused')])
-def test_blank_direction_asks_once_then_applies_choice(script_case, choice, outcome):
-    root, project, _ = script_case
-    run_conference(root, project, {'kind': 'invalid'})
-    first = doctor_questions.open_question(root, project.name)
-    doctor_questions.answer(root, project.name, first['id'], option_id='opt_1', text='   ')
-    apply_conference_answer(root, project)
-    question = doctor_questions.open_question(root, project.name)
-    assert question['id'] != first['id'] and question['fingerprint'] == first['fingerprint']
-    assert question['question'] == 'Bác sĩ muốn xử lý điểm này cụ thể thế nào?'
-    assert [row['label'] for row in question['options']] == ['Bỏ issue này', 'Tạm dừng dự án']
-    assert decision.next_action(root, project.name).question_id == question['id']
-    assert not incidents.open_tickets(root)
-    doctor_questions.answer(root, project.name, question['id'], option_id=choice)
-    apply_conference_answer(root, project)
-    action = decision.next_action(root, project.name)
-    assert outcome in {action.kind, action.step}
-    assert not doctor_questions.open_question(root, project.name)
-    if choice == 'drop':
-        latest = read_yaml(project / 'revisions/001' / script_review.LOG)['rounds'][-1]
-        assert latest['issue_statuses']['I1'] == 'resolved'
-    else:
-        assert runner.is_project_paused(root, project.name)
-        pause_path = holds.path_for(root, project.name).with_name(runner.PAUSED_FILE)
-        assert 'Tiếp tục' in read_yaml(pause_path)['resume']
-        pause_path.unlink()
-        apply_conference_answer(root, project)
-        reopened = doctor_questions.open_question(root, project.name)
-        assert reopened['id'] != question['id'] and len(reopened['options']) == 2
-
-
-@pytest.mark.parametrize('unavailable', ['absent', 'locked'])
-def test_doctor_direction_cannot_assign_to_an_absent_or_unauthorized_role(script_case, unavailable):
-    from healthvideo.workflows import case_conference
-
-    root, project, _ = script_case
-    run_conference(root, project, {'kind': 'invalid'}, owner_timeouts=2)
-    question = doctor_questions.open_question(root, project.name)
-    folder = project / 'revisions/001/reviews/conferences' / question['fingerprint']
-    if unavailable == 'absent':
-        # All maker roles with the same editing capability are unavailable.
-        for path in folder.glob('position-*.yaml'):
-            write_yaml_atomic(path, case_conference.Position(
-                role=path.stem.removeprefix('position-'), proposal='Vắng.',
-                absent=True, absence_reason='Agent hết giờ.',
-            ).model_dump(mode='json'))
-    else:
-        write_yaml_atomic(project / 'revisions/001' / gate_review.MEDICAL_APPROVAL_ARTIFACT,
-                          {'artifact_hashes': {'script/script.yaml': 'locked'}})
-    doctor_questions.answer(root, project.name, question['id'], option_id='opt_1', text='Viết rõ câu đầu.')
-    apply_conference_answer(root, project)
-    followup = doctor_questions.open_question(root, project.name)
-    assert not followup['allow_free_text']
-    assert decision.next_action(root, project.name).question_id == followup['id']
-    assert not incidents.open_tickets(root)
-
-
-@pytest.mark.parametrize('choice', ['direction', 'dev'])
-def test_safety_issue_clarification_keeps_two_selectable_exits(script_case, choice):
-    root, project, _ = script_case
-    log_path = project / 'revisions/001' / script_review.LOG
-    log = read_yaml(log_path)
-    log['rounds'][-1]['issues'][0]['blocking_safety'] = True
-    write_yaml_atomic(log_path, log)
-    run_conference(root, project, {'kind': 'invalid'})
-    first = doctor_questions.open_question(root, project.name)
-    doctor_questions.answer(root, project.name, first['id'], option_id='opt_1')
-    apply_conference_answer(root, project)
-    followup = doctor_questions.open_question(root, project.name)
-    assert [option['label'] for option in followup['options']] == ['Chuyển dev lead xử lý', 'Tạm dừng dự án']
-    assert decision.next_action(root, project.name).question_id == followup['id']
-    if choice == 'dev':
-        doctor_questions.answer(root, project.name, followup['id'], option_id='dev')
-    else:
-        doctor_questions.answer(root, project.name, followup['id'], text='Đối chiếu đúng nội dung câu đầu.')
-    apply_conference_answer(root, project)
-    action = decision.next_action(root, project.name)
-    if choice == 'dev':
-        ticket, = incidents.open_tickets(root)
-        assert (action.owner, action.ticket_id) == ('dev', ticket['id'])
-        assert 'I1' in ticket['cause']
-    else:
-        assert action.role == 'writer'
-        assert not incidents.open_tickets(root)
-
-
-def test_interrupted_doctor_assignment_does_not_repeat_the_consumed_answer(script_case):
+@pytest.mark.parametrize('choice', ['drop', 'pause'])
+def test_legacy_conference_card_is_superseded_without_applying_its_options(script_case, choice):
     from healthvideo.workflows import conference_run
 
     root, project, _ = script_case
+    layout = runner.resolve_project_layout(project)
+    work = conference_run.pending(root, layout, decision._company())
+    row = legacy_doctor_question(
+        root, project.name, station='07', kind='case_conference', question='Câu hỏi cũ',
+        options=[{'id': choice, 'label': 'Bỏ hoặc tạm dừng'}, {'id': 'opt_1', 'label': 'Xem lại'}],
+        fingerprint=work.request.conference_id,
+    )
+    before = (layout.artifact_root / script_review.LOG).read_bytes()
+    decision.prepare_action(root, project.name)
+    assert doctor_questions.open_question(root, project.name) is None
+    assert doctor_questions.history(root, project.name)[-1]['id'] == row['id']
+    assert doctor_questions.history(root, project.name)[-1]['status'] == 'superseded'
+    assert (layout.artifact_root / script_review.LOG).read_bytes() == before
+    assert not runner.is_project_paused(root, project.name)
+
+
+@pytest.mark.parametrize('locked', [False, True])
+def test_safety_issue_stays_open_after_conference_fallback(script_case, locked):
+    root, project, _ = script_case
+    rev = project / 'revisions/001'
+    path = rev / script_review.LOG
+    log = read_yaml(path)
+    log['rounds'][-1]['issues'][0]['blocking_safety'] = True
+    write_yaml_atomic(path, log)
+    if locked:
+        write_yaml_atomic(rev / gate_review.MEDICAL_APPROVAL_ARTIFACT,
+                          {'artifact_hashes': {'script/script.yaml': 'locked'}})
     run_conference(root, project, {'kind': 'invalid'})
-    first = doctor_questions.open_question(root, project.name)
-    doctor_questions.answer(root, project.name, first['id'], option_id='opt_1', text='Viết rõ câu đầu.')
-    apply_conference_answer(root, project)
-    work = conference_run.pending(root, runner.resolve_project_layout(project), decision._company())
-    conference_run.begin_assignment(root, project, work)
-    apply_conference_answer(root, project)
-    question = doctor_questions.open_question(root, project.name)
-    assert question['id'] != first['id']
-    assert decision.next_action(root, project.name).question_id == question['id']
-    assert not incidents.open_tickets(root)
+    assert doctor_questions.open_question(root, project.name) is None
+    assert read_yaml(path) == log
+    action = decision.next_action(root, project.name)
+    if locked:
+        assert action.kind == 'await_dev'
+    else:
+        assert (action.step, action.role) == ('draft', 'writer')
 
 
 def test_rice_bowl_editor_cannot_generate(tmp_path, monkeypatch):
@@ -355,7 +307,9 @@ def test_rice_bowl_editor_cannot_generate(tmp_path, monkeypatch):
         'close_criteria': ['Hình riêng cho S01'],
     })
     assert calls.count('coordinator_senior') == 2
-    assert decision.next_action(tmp_path, project.name).kind == 'ask_doctor'
+    action = decision.next_action(tmp_path, project.name)
+    assert action.role != 'editor'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
 
 
 def test_art_director_rejects_same_visual_twice(tmp_path, monkeypatch):
@@ -373,7 +327,9 @@ def test_art_director_rejects_same_visual_twice(tmp_path, monkeypatch):
         assert (decision.next_action(tmp_path, project.name).step == 'case_conference') == (round_no == 1)
     calls = run_conference(tmp_path, project, {'kind': 'drop_issue', 'reason': 'Nhận xét chưa kiểm chứng'})
     assert calls[0] == 'art_director'
-    assert decision.next_action(tmp_path, project.name).step == 'produce'
+    action = decision.next_action(tmp_path, project.name)
+    assert action.kind == 'await_dev' or action.role == 'storyboard_director'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
 
 
 def test_product_assignment_keeps_other_lines_and_files_locked():

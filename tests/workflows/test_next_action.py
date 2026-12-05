@@ -4,6 +4,7 @@ import pytest
 
 from healthvideo.workflows import holds, incidents
 from healthvideo.workflows.decision import next_action, prepare_action
+from tests.helpers import legacy_doctor_question
 
 
 def test_create_and_pause(tmp_path):
@@ -53,14 +54,13 @@ def test_wait_requires_exit(kind):
 
 
 def test_open_question_and_gate(tmp_path):
-    from healthvideo.workflows import doctor_questions
     from tests.helpers import create_v2_project_fixture, submit_medical_review_fixture
 
     project = create_v2_project_fixture(tmp_path / "projects")
     submit_medical_review_fixture(project)
     gate = next_action(tmp_path, project.name)
     assert (gate.kind, gate.owner, gate.gate) == ("await_gate", "doctor", "medical")
-    question = doctor_questions.ask(
+    question = legacy_doctor_question(
         tmp_path, project.name, station="07", kind="escalation", question="Choose wording",
         options=[{"id": "keep", "label": "Keep"}, {"id": "revise", "label": "Revise"}],
     )

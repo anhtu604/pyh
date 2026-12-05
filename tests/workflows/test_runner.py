@@ -11,6 +11,7 @@ from healthvideo.workflows.runner import AGENT_STEPS, StepKind, next_step
 from tests.helpers import (
     hold_fixture_bytes,
     hold_fixture_exists,
+    legacy_doctor_question,
     read_hold_yaml,
     write_block_fixture,
     write_hold_yaml,
@@ -1666,7 +1667,7 @@ def test_revise_product_checkpoint_defers_cooperating_writers_across_invoke_and_
 
     from healthvideo.agents import AgentResult
     from healthvideo.storage.files import read_yaml, write_yaml_atomic
-    from healthvideo.workflows import chat, dashboard, doctor_questions, runner
+    from healthvideo.workflows import chat, doctor_questions, runner
     from healthvideo.workflows import product_review as pr
 
     project, rev, _ = _setup_station12_revise_project(tmp_path)
@@ -1675,7 +1676,7 @@ def test_revise_product_checkpoint_defers_cooperating_writers_across_invoke_and_
     rebuild_path = rev / pr.REBUILD_MARKER
 
     # Seed an open Station 12 stuck_issue question before revise_product runs.
-    q = doctor_questions.ask(
+    q = legacy_doctor_question(
         tmp_path,
         project.name,
         station='12',
@@ -1711,16 +1712,9 @@ def test_revise_product_checkpoint_defers_cooperating_writers_across_invoke_and_
             # First invoke: overlapping dashboard answer (from another thread) + reconcile.
             def run_dashboard_answer() -> None:
                 try:
-                    dashboard_response['res'] = dashboard.answer_doctor_question(
-                        tmp_path,
-                        project.name,
-                        {
-                            'question_id': q['id'],
-                            'option_id': 'fix_visuals',
-                            'text': '',
-                            'expected_revision': '001',
-                        },
-                    )
+                    answer = doctor_questions.answer(tmp_path, project.name, q['id'], 'fix_visuals')
+                    pr.apply_doctor_answer(project, answer)
+                    dashboard_response['res'] = {'answered': answer}
                 except BaseException as exc:  # noqa: BLE001
                     thread_errors.append(exc)
 
@@ -1924,8 +1918,6 @@ def test_doctor_review_retry_waits_for_provider_without_consuming_decision(
     from healthvideo.agents import AgentResult, AllAgentsExhausted
     from healthvideo.storage.files import write_text_atomic
     from healthvideo.workflows import (
-        dashboard,
-        doctor_questions,
         factory,
         incidents,
         repair_service,
@@ -1939,17 +1931,17 @@ def test_doctor_review_retry_waits_for_provider_without_consuming_decision(
     write_text_atomic(logs / 'blocked.txt', detail)
     layout = repair_service.resolve_project_layout(project)
     failure = replace(repair_service._blocked_incident(root, slug, layout, detail), klass='doctor_decision')
-    question = doctor_questions.ask(
+    question = legacy_doctor_question(
         root, slug, station='repair', kind='escalation', question='Chấm lại bộ ảnh?',
         options=[{'id': 'retry', 'label': 'Chấm lại', 'action': 'retry_cycle', 'direction': 'Chấm bộ ảnh.'},
                  {'id': 'pause_project', 'label': 'Tạm dừng'}],
         incident=failure,
     )
     monkeypatch.setattr(factory, 'wake_background', lambda *_: None)
-    dashboard.answer_doctor_question(root, slug, {
-        'question_id': question['id'], 'option_id': 'retry', 'expected_revision': '001',
-    })
-    assert len(fake_coordinator) == 1
+    from healthvideo.workflows import doctor_questions
+
+    doctor_questions.answer(root, slug, question['id'], 'retry')
+    repair_service._recover_doctor_answer(root, slug, layout, logs, detail=detail, failure=failure)
     deadline = datetime.now(UTC) + timedelta(hours=1)
 
     def invoke(slots, prompt, **kwargs):
@@ -2074,7 +2066,7 @@ def test_style_a_storyboard_director_prompt_lists_chapter_opening_poses(tmp_path
     assert 'cảnh mở chương' in prompt
     assert ', '.join(pose.value for pose in MascotPose) in prompt
 @pytest.mark.parametrize('edit', ['no_edit', 'text_only', 'one_visual', 'both_visuals'])
-def test_existing_asset_repair_asks_only_for_unreplaced_scenes(tmp_path, edit):
+def test_existing_asset_repair_opens_ticket_only_for_unreplaced_scenes(tmp_path, edit):
     from healthvideo.agents import AgentResult
     from healthvideo.storage.files import read_yaml, write_yaml_atomic
     from healthvideo.workflows import doctor_questions, repair_service, runner
@@ -2117,16 +2109,15 @@ def test_existing_asset_repair_asks_only_for_unreplaced_scenes(tmp_path, edit):
         visual_review_pending=lambda _: False,
     )
     runner.run_queue(tmp_path, deps, once=True)
-    followup = doctor_questions.open_question(tmp_path, project.name)
+    assert doctor_questions.open_question(tmp_path, project.name) is None
     if edit == 'both_visuals':
         assert calls == ['revise_product', 'produce']
-        assert followup is None
         return
     assert calls == ['revise_product']
-    assert 'S03' in followup['question']
-    assert ('S02' in followup['question']) == (edit in {'no_edit', 'text_only'})
-    assert repair_service.repair_once(tmp_path, project.name, invoke=invoke) == 'waiting_doctor'
-    assert doctor_questions.open_question(tmp_path, project.name)['id'] == followup['id']
+    ticket, = repair_service.incidents.open_tickets(tmp_path)
+    assert 'S03' in ticket['cause']
+    assert ('S02' in ticket['cause']) == (edit in {'no_edit', 'text_only'})
+    assert repair_service.repair_once(tmp_path, project.name, invoke=invoke) == 'awaiting_dev'
     assert calls == ['revise_product']
     if edit in {'no_edit', 'text_only'}:
         assert board_path.read_bytes() == before

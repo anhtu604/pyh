@@ -609,7 +609,7 @@ def to_doctor_question(
     *,
     blocking_safety: bool | None = None,
 ) -> dict[str, Any]:
-    """Build keyword arguments matching ``doctor_questions.ask(root, **payload)``."""
+    """Build the payload used by stored legacy conference records."""
     if record.decision.kind != "ask_doctor":
         raise ValueError("Chỉ dựng câu hỏi bác sĩ khi decision.kind == 'ask_doctor'.")
     errors = validate_record(request, record)

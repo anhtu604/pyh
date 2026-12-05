@@ -72,7 +72,7 @@ def test_legacy_rejection_asks_once(tmp_path: Path) -> None:
         rework.context(project, legacy_note)
     q1 = doctor_questions.open_question(root, project.name)
     assert q1 is not None
-    assert q1["kind"] == "medical_feedback_location"
+    assert q1["kind"] == "feedback_clarification"
     assert q1["station"] == "revise_medical"
 
     # Repeated calls while open must NOT open a second question.

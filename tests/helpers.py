@@ -714,3 +714,13 @@ def clear_block_fixture(path, *, missing_ok=True):
     from healthvideo.workflows import holds
 
     holds.write_block(path.with_name(holds.FILE), None)
+
+
+def legacy_doctor_question(root, *args, **kwargs):
+    """Write a historical question fixture with the original incident binding."""
+    from unittest.mock import patch
+
+    from healthvideo.workflows import doctor_questions
+
+    with patch.object(doctor_questions, 'ALLOWED_KINDS', doctor_questions.ALLOWED_KINDS | {kwargs['kind']}):
+        return doctor_questions.ask(root, *args, **kwargs)

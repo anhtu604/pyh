@@ -14,8 +14,15 @@ from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_agent_yaml, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import ProjectLayout, resolve_project_layout
 from healthvideo.storage.revision_lock import revision_lock
+from healthvideo.workflows import (
+    auto_resolution,
+    doctor_questions,
+    holds,
+    incidents,
+    review_budget,
+    scoped_review,
+)
 from healthvideo.workflows import case_conference as cc
-from healthvideo.workflows import doctor_questions, holds, incidents, scoped_review
 
 _SCRIPT = 'script/script.yaml'
 _BOARD = 'storyboard/storyboard.yaml'
@@ -35,11 +42,6 @@ _PRODUCT_RECOVERY_STATES = _PRODUCTION | {
     WorkflowState.NEEDS_PRODUCTION_REVISION,
     WorkflowState.BLOCKED,
 }
-_MISSING_FLUX_FOLLOWUP = re.compile(
-    r'thiếu một recipe FLUX|không có recipe FLUX|recipe FLUX trang trí có thể mở lại'
-    r'|asset .* bị khóa, dùng chung giữa các cảnh hoặc hết lượt tạo',
-    re.IGNORECASE,
-)
 _DIRECTION = 'Chỉ định hướng xử lý'
 _DROP = 'Bỏ issue này'
 _PAUSE = 'Tạm dừng dự án'
@@ -377,7 +379,7 @@ def pending(
                     step = 'conference_unresolved'
                 else:
                     continue
-            elif status == 'scope_requested':
+            elif status in {'scope_requested', 'auto'}:
                 continue
             elif status == 'review':
                 if scoped and has_hold and not current:
@@ -614,46 +616,71 @@ def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.Confe
     return _fallback(work, correction.strip())
 
 
-def _open_question(
-    root: Path, work: Work, payload: dict, *, reason: str | None = None, verdict: cc.Decision | None = None,
-    company: Company | None = None,
+def _resolve_work(
+    root: Path, work: Work, reason: str, *, company: Company | None = None,
+    verdict: cc.Decision | None = None, legacy: dict | None = None,
 ) -> None:
-    _save(root, work, status='question', question=payload, escalation_reason=reason,
-          **({'decision': verdict.model_dump(mode='json')} if verdict else {}))
-    _apply_question(root, work, payload, company=company)
+    from healthvideo.workflows import product_review
 
+    project = root / 'projects' / work.request.slug
+    stage = {'script_critic': 'script', 'product_critic': 'product', 'art_director': 'visual'}[
+        work.request.requester_role
+    ]
+    fixes = '\n'.join(str(issue.get('fix') or '') for issue in work.issues)
+    files = _shared_files(fixes)
+    failure = incidents.Incident(
+        work.request.revision, 'produce' if stage == 'product' else _STEPS[work.request.requester_role],
+        'conference.unresolved',
+        incidents.Target(), f"{work.request.conference_id}:{work.latest['round']}",
+        'content_quality', reason, tuple(path for path in (str(work.log) if work.log else '',) if path),
+    )
+    route = None
+    if verdict and verdict.kind == 'assign':
+        def route():
+            _save(root, work, status='ready', decision=verdict.model_dump(mode='json'))
+            return verdict.owner_role
+    elif stage == 'product' and all(issue['criterion'] in product_review._VIDEO_VISUAL_CRITERIA
+                                    for issue in work.issues) and not files:
+        layout = resolve_project_layout(project)
+        if ((legacy or layout.manifest.state in {WorkflowState.MEDICALLY_APPROVED,
+                                                 WorkflowState.PRODUCTION_IN_PROGRESS,
+                                                 WorkflowState.NEEDS_PRODUCTION_REVISION})
+                and _resolve_visual_scenes(layout, work) is not None
+                and work.saved.get('status') not in {'review', 'attempted'}):
+            def route():
+                try:
+                    routed, assignment = _route_product_visual(
+                        root, project, work, _resolve_company(company),
+                        try_flux=legacy is None and _scope_needs_visual(work, fixes),
+                        allow_stale_render=legacy is not None, write_record=True,
+                    )
+                except (ValueError, incidents.IncidentError):
+                    return None
+                return assignment.owner_role if routed and assignment else None
 
-def _ask(root: Path, work: Work, record: cc.ConferenceRecord, *, company: Company | None = None) -> None:
-    blocking = work.blocking_safety
-    # Preserve the two-step clarification for older Station 07/08 records.
-    if work.request.requester_role != 'product_critic' and not blocking:
-        blocking = None
-    payload = cc.to_doctor_question(work.request, record, blocking_safety=blocking)
-    if not payload['options']:
-        payload['options'].append(_pause_option())
-    if len(payload['options']) < 2 or all(opt.get('action') == 'pause' for opt in payload['options']):
-        payload['options'].insert(0, _dev_option())
-    _open_question(root, work, payload, reason=record.decision.reason, verdict=record.decision, company=company)
-
-
-def _apply_question(root: Path, work: Work, payload: dict, *, company: Company | None = None) -> None:
+    owner_available = _can_act(work.request)
+    result = auto_resolution.auto_resolve(
+        root, work.request.slug, failure, stage=stage, issues=work.issues, route=route,
+        infer_owner=owner_available, files=files,
+    )
+    if result.ticket_id:
+        _save(root, work, status='dev', ticket_id=result.ticket_id,
+              dev_direction=reason, round=work.latest['round'])
+    elif result.role and route is None:
+        _save(root, work, status='auto', round=work.latest['round'])
     from healthvideo.workflows.runner import _leader_guidance_path
 
     path = _leader_guidance_path(root, work.request.slug)
     if path.is_file() and read_yaml(path).get('conference_id') == work.request.conference_id:
         path.unlink(missing_ok=True)
-    project = root / 'projects' / work.request.slug
-    signature = payload.get('signature', '')
-    incident = None
-    if ':followup:' in signature:
-        incident = incidents.Incident(work.request.revision, payload['station'], payload['kind'],
-                                      incidents.Target(), signature, 'doctor_decision')
-    question = doctor_questions.ask(root, **payload, incident=incident)
-    if question.get('status') == 'answered':
-        if question.get('fingerprint') == work.request.conference_id:
-            _apply_answer(root, project, work, question, company=company)
-    elif question.get('status') != 'open':
-        _save(root, work, status='question_error')
+
+
+def _ask(root: Path, work: Work, record: cc.ConferenceRecord, *, company: Company | None = None) -> None:
+    _resolve_work(root, work, record.decision.reason or 'Hội chẩn cần xử lý issue còn mở.', company=company)
+
+
+def _apply_question(root: Path, work: Work, payload: dict, *, company: Company | None = None) -> None:
+    _resolve_work(root, work, payload['question'], company=company)
 
 
 def _owner_targets(project: Path, work: Work) -> tuple[str | None, list[str]]:
@@ -672,26 +699,7 @@ def _owner_targets(project: Path, work: Work) -> tuple[str | None, list[str]]:
 def _ask_again(
     root: Path, work: Work, question: dict, *, reason: str, allow_text: bool, company: Company | None = None,
 ) -> None:
-    signature = f'case_conference:{work.request.conference_id}:followup:{question["id"]}'
-    first = _dev_option() if work.blocking_safety else {
-        'id': 'drop', 'label': _DROP, 'detail': 'Đóng điểm này và tiếp tục kiểm tra bản hiện tại.',
-    }
-    payload = {
-        'slug': work.request.slug, 'station': question['station'], 'kind': 'case_conference',
-        'question': reason, 'context': question['context'], 'options': [first, _pause_option()],
-        'allow_free_text': allow_text,
-        'fingerprint': work.request.conference_id, 'signature': signature,
-    }
-    _open_question(root, work, payload, reason=reason, company=company)
-
-
-def _dev_option() -> dict:
-    return {'id': 'dev', 'label': _DEV, 'action': 'open_dev_ticket',
-            'detail': 'Mở phiếu kèm issue cho dev lead. Xưởng kiểm lại sau khi dev lead đóng phiếu.'}
-
-
-def _pause_option() -> dict:
-    return {'id': 'opt_1', 'label': _PAUSE, 'detail': _PAUSE_DETAIL, 'action': 'pause'}
+    _resolve_work(root, work, reason, company=company, legacy=question)
 
 
 def _shared_files(direction: str) -> tuple[str, ...]:
@@ -734,74 +742,30 @@ def _handoff_dev(root: Path, work: Work, question: dict, direction: str, files: 
           dev_direction=direction, round=work.latest['round'])
 
 
-def _is_missing_flux_followup(question: dict, saved: dict) -> bool:
-    candidates = [
-        question.get('question'),
-        saved.get('escalation_reason'),
-        (saved.get('decision') or {}).get('reason') if isinstance(saved.get('decision'), dict) else None,
-        (saved.get('question') or {}).get('question') if isinstance(saved.get('question'), dict) else None,
-    ]
-    return any(isinstance(text, str) and bool(_MISSING_FLUX_FOLLOWUP.search(text)) for text in candidates)
-
-
-def recover_dead_end(root: Path, project: Path, company: Company) -> None:
-    """Apply a legacy or missing-FLUX follow-up choice at a worker boundary."""
+def recover_dead_end(root: Path, project: Path, company: Company) -> bool:
+    """Migrate both first questions and follow-ups, independently of manifest state."""
     slug = project.name
     question = doctor_questions.open_question(root, slug)
     if not question or question.get('kind') != 'case_conference':
-        return
+        return False
     cid = question.get('fingerprint')
-    signature = str(question.get('signature') or '')
-    prefix = f'case_conference:{cid}:followup:'
-    if not cid or not signature.startswith(prefix):
-        return
+    layout = resolve_project_layout(project)
+    if not cid or question.get('revision') != layout.manifest.active_revision:
+        return False
     saved = _saved(root, slug).get(cid, {})
-    missing_flux = _is_missing_flux_followup(question, saved)
-    legacy_single = len(question.get('options', ())) < 2
-    if not (missing_flux or legacy_single):
-        return
-    work = pending(
-        root, resolve_project_layout(project), company,
-        conference_id=cid, allow_new=False, ignore_state=True,
-    )
-    if work is None:
-        return
-    prior = next(
-        (row for row in reversed(doctor_questions.history(root, slug))
-         if row['id'] == signature.removeprefix(prefix) and row.get('status') == 'answered'
-         and row.get('fingerprint') == cid and row.get('revision') == work.request.revision),
-        None,
-    )
-    if missing_flux:
-        prior_text = str(((prior or {}).get('answer') or {}).get('text') or '').strip()
-        try:
-            routed, verdict = _route_product_visual(
-                root, project, work, company,
-                text=prior_text, question_id=(prior or question)['id'],
-                try_flux=False, allow_stale_render=True,
-            )
-        except (OSError, ValueError, incidents.IncidentError, yaml.YAMLError):
-            routed, verdict = False, None
-        if routed and verdict is not None:
-            doctor_questions.supersede(
-                root, slug, expected_id=question['id'],
-                reason='Chuyển sang storyboard_director sửa trực tiếp các cảnh (không cần recipe FLUX riêng).',
-            )
-            _activity(root, work, f'Khôi phục câu hỏi hội chẩn {question["id"]}: giao {verdict.owner_role} sửa các cảnh.')
-            return
-        if not legacy_single:
-            return
-    if prior:
-        _, direction, files = _selected_direction(prior)
-        if files:
-            _handoff_dev(root, work, prior, direction, files)
+    if saved.get('status') == 'dev' and saved.get('ticket_id'):
+        ticket = incidents.read_ticket(root, saved['ticket_id'])
+        if ticket:
             doctor_questions.supersede(root, slug, expected_id=question['id'],
-                                       reason='Đã chuyển hướng bác sĩ chọn sang phiếu dev lead.')
-            return
+                                       reason=f'Đã chuyển câu hỏi hội chẩn cũ sang phiếu {ticket["id"]}.')
+            return True
+    work = pending(root, layout, company, conference_id=cid, allow_new=True, ignore_state=True)
+    if work is None:
+        return False
+    _resolve_work(root, work, question['question'], company=company, legacy=question)
     doctor_questions.supersede(root, slug, expected_id=question['id'],
-                               reason='Mở lại câu hỏi với lựa chọn chuyển dev lead.')
-    _ask_again(root, work, question, reason=question['question'],
-               allow_text=bool(question.get('allow_free_text')), company=company)
+                               reason='Chuyển câu hỏi hội chẩn cũ sang luồng tự xử lý.')
+    return True
 
 
 def dev_incident(root: Path, work: Work) -> incidents.Incident | None:
@@ -1248,20 +1212,22 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
             record = _collect(root, project, work, company, invoke)
         verdict = record.decision
         if verdict.kind == 'assign':
-            _save(root, work, status='ready', decision=verdict.model_dump(mode='json'))
-        elif verdict.kind == 'drop_issue':
-            _save(root, work, status='drop', decision=verdict.model_dump(mode='json'))
-            _drop(root, work, verdict)
+            stage = {'script_critic': 'script', 'product_critic': 'product', 'art_director': 'visual'}[
+                work.request.requester_role
+            ]
+            if review_budget.review_budget_status(resolve_project_layout(project).artifact_root, stage)['exhausted']:
+                _resolve_work(root, work, verdict.reason or 'Cần lượt chấm sau khi sửa.',
+                              company=company, verdict=verdict)
+            else:
+                _save(root, work, status='ready', decision=verdict.model_dump(mode='json'))
+                _activity(root, work, f'Hội chẩn giao {verdict.owner_role} sửa issue {work.request.issue.issue_id}.')
         else:
             _ask(root, work, record, company=company)
-        label = {'assign': f'giao {verdict.owner_role} sửa', 'ask_doctor': 'hỏi bác sĩ',
-                 'drop_issue': 'đóng issue'}[verdict.kind]
-        _activity(root, work, f'Hội chẩn quyết định {label} cho issue {work.request.issue.issue_id}.')
     elif (work.saved['status'] == 'ready' and work.request.trigger == 'needs_new_visual'
           and work.role == company.scope_role_for_step('visual_review').id):
         _generate(root, project, work, cc.Decision.model_validate(work.saved['decision']), company=company)
     elif work.saved['status'] == 'drop':
-        _drop(root, work, cc.Decision.model_validate(work.saved['decision']))
+        _resolve_work(root, work, 'Cần chấm lại issue còn mở.', company=company)
     elif work.saved['status'] == 'question':
         _apply_question(root, work, work.saved['question'], company=company)
     elif work.saved['status'] == 'paused':
@@ -1277,7 +1243,7 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
     else:
         reason = ('Issue vẫn mở sau khi giao sửa.' if work.saved['status'] != 'interrupted'
                   else 'Hội chẩn bị gián đoạn trước khi có quyết định.')
-        _activity(root, work, f'Hội chẩn chuyển issue {work.request.issue.issue_id} cho bác sĩ. {reason}')
+        _activity(root, work, f'Hội chẩn chuyển issue {work.request.issue.issue_id} sang luồng tự xử lý. {reason}')
         _assignment_needs_doctor(root, project, work, reason, company=company)
 
 
@@ -1344,7 +1310,7 @@ def review_note(work: Work) -> str:
     issue_ids = ', '.join(issue['issue_id'] for issue in work.issues)
     if work.saved.get('status') == 'dev':
         return (f'Chấm lại issue {issue_ids} theo bản hiện hành sau phiếu {work.saved["ticket_id"]}. '
-                f'Hướng bác sĩ chọn: {work.saved["dev_direction"]}')
+                f'Phạm vi phiếu: {work.saved["dev_direction"]}')
     if work.saved.get('status') == 'dropped':
         return (f'Issue {issue_ids} đã đóng qua hội chẩn. Giữ trạng thái resolved '
                 'và chấm lại tiêu chí theo bằng chứng hiện hành. Vẫn báo lỗi an toàn nếu có.')

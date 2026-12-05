@@ -39,7 +39,11 @@ from healthvideo.workflows import (
     visual_review,
 )
 from healthvideo.workflows.produce import _ensure_v2_medical_approval_current
-from tests.helpers import align_fixture_script, create_v2_project_fixture
+from tests.helpers import (
+    align_fixture_script,
+    create_v2_project_fixture,
+    legacy_doctor_question,
+)
 from tests.test_flux import illustration_record
 
 BOARD = "storyboard/storyboard.yaml"
@@ -847,7 +851,7 @@ def test_v2_legacy_missing_flux_followup_recovers_across_states(
 
     slug = project.name
     cid = cc.conference_id_for(slug, "001", "PR1-01")
-    prior = doctor_questions.ask(
+    prior = legacy_doctor_question(
         tmp_path,
         slug=slug,
         station="12",
@@ -868,7 +872,7 @@ def test_v2_legacy_missing_flux_followup_recovers_across_states(
         "cảnh S09 thiếu một recipe FLUX trang trí có thể mở lại."
     )
     followup_sig = f"case_conference:{cid}:followup:{prior['id']}"
-    followup = doctor_questions.ask(
+    followup = legacy_doctor_question(
         tmp_path,
         slug=slug,
         station="12",
@@ -1056,7 +1060,7 @@ _GUARD_CASES = [
     ("trigger", "blocking_safety", "requester_role", "builder"),
     _GUARD_CASES,
 )
-def test_guard_every_conference_question_has_executable_non_pause_exit(
+def test_guard_conference_routes_without_creating_a_doctor_question(
     tmp_path: Path,
     trigger: str,
     blocking_safety: bool,
@@ -1145,10 +1149,17 @@ def test_guard_every_conference_question_has_executable_non_pause_exit(
             company=company,
         )
 
-    opened = doctor_questions.open_question(tmp_path, slug)
-    assert opened is not None
-    assert len(opened["options"]) >= 2
-    assert any(opt.get("action") != "pause" for opt in opened["options"])
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    tickets = incidents.open_tickets(tmp_path)
+    decision_row = holds.read(holds.path_for(tmp_path, slug), 'conferences')[request.conference_id]
+    if tickets:
+        ticket, = tickets
+        assert issue['issue_id'] in ticket['cause']
+        assert decision_row['status'] == 'dev'
+    else:
+        assert decision_row['status'] == 'ready'
+        assert decision_row['decision']['owner_role'] == 'storyboard_director'
+
 
 
 def test_guard_validate_record_rejects_pause_only_ask_doctor() -> None:

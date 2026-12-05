@@ -27,7 +27,11 @@ from healthvideo.workflows import (
 from healthvideo.workflows import product_review as pr
 from healthvideo.workflows import script_review as sr
 from healthvideo.workflows.runner import RunDeps, run_queue
-from tests.helpers import create_v2_project_fixture, hold_fixture_exists
+from tests.helpers import (
+    create_v2_project_fixture,
+    hold_fixture_exists,
+    legacy_doctor_question,
+)
 
 SLUG = 'muoi-va-huyet-ap-v2'
 REV = Path('revisions/001')
@@ -50,10 +54,10 @@ def test_station12_same_review_input_keeps_one_question(tmp_path):
         'context': [{'code': 'issue-one', 'location': 'S03', 'summary': 'Nội dung còn kẹt.'}],
         'options': _sample_options(),
     }
-    first = doctor_questions.ask(tmp_path, project.name, fingerprint='round-two', **question)
+    first = legacy_doctor_question(tmp_path, project.name, fingerprint='round-two', **question)
     doctor_questions.answer(tmp_path, project.name, first['id'], 'opt_a')
     write_yaml_atomic(report, {'rounds': [row, {**row, 'round': 3}]})
-    again = doctor_questions.ask(tmp_path, project.name, fingerprint='round-three', **question)
+    again = legacy_doctor_question(tmp_path, project.name, fingerprint='round-three', **question)
     assert again['id'] == first['id']
     assert doctor_questions.open_question(tmp_path, project.name) is None
 
@@ -63,7 +67,7 @@ def test_legacy_answered_question_is_read_without_an_incident_key(tmp_path):
            'fingerprint': 'old-fingerprint', 'answer': {'option_id': 'opt_a'}}
     history = doctor_questions.history_path(tmp_path, SLUG)
     write_yaml_atomic(history, {'version': 1, 'entries': [old]})
-    result = doctor_questions.ask(tmp_path, SLUG, station='12', kind='stuck_issue',
+    result = legacy_doctor_question(tmp_path, SLUG, station='12', kind='stuck_issue',
                                   question='Xin quyết định.', options=_sample_options(),
                                   fingerprint='old-fingerprint')
     assert result == old
@@ -77,7 +81,7 @@ def test_ask_creates_atomically_truncates_context_and_deduplicates(tmp_path: Pat
         tmp_path,
         SLUG,
         station='12',
-        kind='stuck_issue',
+        kind='feedback_clarification',
         question='Cần chọn hướng xử lý cảnh S04.',
         context=[{'code': 'PR-01', 'location': 'S04@01:12', 'summary': long_desc}],
         options=_sample_options(),
@@ -86,7 +90,7 @@ def test_ask_creates_atomically_truncates_context_and_deduplicates(tmp_path: Pat
     assert q1['status'] == 'open'
     assert q1['answer'] is None
     assert q1['station'] == '12'
-    assert q1['kind'] == 'stuck_issue'
+    assert q1['kind'] == 'feedback_clarification'
     assert len(q1['context']) == 1
     assert len(q1['context'][0]['summary']) <= doctor_questions.MAX_SUMMARY_CHARS
     assert doctor_questions.open_question(tmp_path, SLUG) == q1
@@ -96,7 +100,7 @@ def test_ask_creates_atomically_truncates_context_and_deduplicates(tmp_path: Pat
         tmp_path,
         SLUG,
         station='12',
-        kind='stuck_issue',
+        kind='feedback_clarification',
         question='Câu hỏi mới không được ghi đè.',
         context=[],
         options=_sample_options(),
@@ -110,11 +114,11 @@ def test_ask_creates_atomically_truncates_context_and_deduplicates(tmp_path: Pat
 def test_ask_rejects_invalid_slug_and_options(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match='Slug'):
         doctor_questions.ask(
-            tmp_path, '../escape', station='12', kind='free', question='Test?', options=_sample_options()
+            tmp_path, '../escape', station='12', kind='feedback_clarification', question='Test?', options=_sample_options()
         )
     with pytest.raises(ValueError, match='2 đến 4'):
         doctor_questions.ask(
-            tmp_path, SLUG, station='12', kind='free', question='Test?',
+            tmp_path, SLUG, station='12', kind='feedback_clarification', question='Test?',
             options=[{'id': 'only_one', 'label': 'Một lựa chọn', 'detail': ''}],
         )
 
@@ -124,7 +128,7 @@ def test_answer_valid_wrong_id_and_duplicate(tmp_path: Path) -> None:
         tmp_path,
         SLUG,
         station='12',
-        kind='stuck_issue',
+        kind='feedback_clarification',
         question='Chọn hướng sửa hình?',
         context=[{'code': 'PR-01', 'location': 'S02', 'summary': 'Nhãn nhỏ'}],
         options=_sample_options(),
@@ -157,55 +161,25 @@ def test_answer_valid_wrong_id_and_duplicate(tmp_path: Path) -> None:
     assert len(doctor_questions.history(tmp_path, SLUG)) == 1
 
 
-def test_product_review_stuck_creates_question_and_respects_blocking_safety(tmp_path: Path) -> None:
+def test_product_review_stuck_routes_automatically_and_keeps_safety_issue(tmp_path: Path) -> None:
     from tests.workflows.test_product_review import _project, _render, _report
 
-    # Case 1: all open issues have blocking_safety=False -> includes 3rd accept option.
-    root_safe = tmp_path / 'safe'
-    project = _project(root_safe)
-    issue = {
-        'issue_id': 'PR-01',
-        'at': 'S02',
-        'criterion': 'hinh_ro',
-        'problem': 'Nhãn hơi nhỏ.',
-        'fix': 'Tăng cỡ chữ.',
-        'fixable': True,
-        'blocking_safety': False,
-    }
+    issue = {'issue_id': 'PR-01', 'at': 'S02', 'criterion': 'hinh_ro',
+             'problem': 'Nhãn hơi nhỏ.', 'fix': 'Tăng cỡ chữ.', 'fixable': True}
     scores = dict.fromkeys(pr.CRITERIA, 8) | {'hinh_ro': 6}
-    for version in (1, 2):
-        _render(project, version)
-        _report(project, scores=scores, issues=[issue])
-        pr.record_review(project, pr.render_hash(project))
+    for safety in (False, True):
+        root = tmp_path / str(safety)
+        project = _project(root)
+        current_issue = {**issue, 'blocking_safety': safety}
+        for version in (1, 2):
+            _render(project, version)
+            _report(project, scores=scores, issues=[current_issue])
+            pr.record_review(project, pr.render_hash(project))
 
-    assert pr.next_product_action(project, root=root_safe) == 'wait_doctor'
-    q = doctor_questions.open_question(root_safe, project.name)
-    assert q is not None
-    assert q['station'] == '12'
-    assert q['kind'] == 'stuck_issue'
-    labels = [opt['label'] for opt in q['options']]
-    assert labels == [
-        'Sửa hình các cảnh bị nêu',
-        'Tách cảnh dài',
-        'Chấp nhận như hiện tại và nộp bác sĩ duyệt video',
-    ]
-
-    # Case 2: an open issue has blocking_safety=True -> omits the 3rd accept option.
-    root_unsafe = tmp_path / 'unsafe'
-    project2 = _project(root_unsafe)
-    unsafe_issue = {**issue, 'issue_id': 'PR-99', 'blocking_safety': True}
-    for version in (1, 2):
-        _render(project2, version)
-        _report(project2, scores=scores, issues=[unsafe_issue])
-        pr.record_review(project2, pr.render_hash(project2))
-
-    assert pr.next_product_action(project2, root=root_unsafe) == 'wait_doctor'
-    q2 = doctor_questions.open_question(root_unsafe, project2.name)
-    assert q2 is not None
-    assert [opt['label'] for opt in q2['options']] == [
-        'Sửa hình các cảnh bị nêu',
-        'Tách cảnh dài',
-    ]
+        assert pr.next_product_action(project, root=root) == 'retry_auto'
+        assert doctor_questions.open_question(root, project.name) is None
+        assert pr._log(project / REV)['rounds'][-1]['issues'][0]['blocking_safety'] is safety
+        assert not pr._log(project / REV)['rounds'][-1]['passed']
 
     # Real errors (non-fixable issue on first round) still raise ValueError.
     root_err = tmp_path / 'err'
@@ -237,6 +211,8 @@ def test_runner_and_factory_skip_open_question_without_blocked_txt(tmp_path: Pat
         _report(project, scores=scores, issues=[issue])
         pr.record_review(project, pr.render_hash(project))
 
+    doctor_questions.ask(tmp_path, project.name, station='09', kind='tts_qa',
+                         question='Chọn bản nghe thử.', options=_sample_options())
     invoked = []
     deps = RunDeps(
         create_project=lambda root, entry: project,
@@ -288,7 +264,7 @@ def test_dashboard_answer_question_endpoint(tmp_path: Path, monkeypatch) -> None
         tmp_path,
         project.name,
         station='12',
-        kind='stuck_issue',
+        kind='feedback_clarification',
         question='Trạm 12 kẹt 2 vòng ở S04.',
         context=[{'code': 'PR-01', 'location': 'S04', 'summary': 'Chữ hơi nhỏ'}],
         options=_sample_options(),
@@ -375,7 +351,7 @@ def test_dashboard_answer_question_endpoint(tmp_path: Path, monkeypatch) -> None
         server.server_close()
 
 
-def test_script_review_stuck_creates_question_while_cycle_limit_still_raises(tmp_path: Path) -> None:
+def test_script_review_stuck_routes_writer_while_cycle_limit_still_raises(tmp_path: Path) -> None:
     from tests.workflows.test_script_review import _project, _report
 
     project = _project(tmp_path)
@@ -386,11 +362,9 @@ def test_script_review_stuck_creates_question_while_cycle_limit_still_raises(tmp
     _report(project, scores=scores, issues=[issue])
     sr.record_review(project, sr.script_hash(project))
 
-    assert sr.next_script_action(project, root=tmp_path) == 'wait_doctor'
-    q = doctor_questions.open_question(tmp_path, project.name)
-    assert q is not None
-    assert q['station'] == '07'
-    assert q['kind'] == 'stuck_issue'
+    assert sr.next_script_action(project, root=tmp_path) == 'retry_auto'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    assert read_yaml(tmp_path / 'topics/logs' / project.name / 'leader-guidance.yaml')['role'] == 'writer'
 
     # Non-stuck cycle limit still raises ValueError.
     root2 = tmp_path / 'cycle'
@@ -429,8 +403,10 @@ def test_station07_answer_releases_the_stuck_issue_to_the_writer(tmp_path, optio
         _report(project, scores=scores, issues=[issue])
         sr.record_review(project, sr.script_hash(project))
 
-    assert sr.next_script_action(project, root=tmp_path) == 'wait_doctor'
-    question = doctor_questions.open_question(tmp_path, project.name)
+    question = legacy_doctor_question(
+        tmp_path, project.name, station='07', kind='stuck_issue', question='Góp ý cũ',
+        context=[{'code': 'S1', 'location': 'N01', 'summary': issue['problem']}], options=_sample_options(),
+    )
     option = question['options'][option_index]
     doctor_questions.answer(tmp_path, project.name, question['id'], option['id'], 'Giữ các ý đã đối chiếu.')
     path = holds.path_for(tmp_path, project.name)
@@ -498,8 +474,11 @@ def test_station07_visual_answer_repairs_s37_then_rechecks(tmp_path, monkeypatch
     for _ in range(2):
         _report(project, scores=dict.fromkeys(sr.CRITERIA, 8) | {criterion: 6}, issues=[issue])
         sr.record_review(project, sr.script_hash(project))
-    assert sr.next_script_action(project) == 'wait_doctor'
-    q = doctor_questions.open_question(tmp_path, project.name)
+    q = legacy_doctor_question(
+        tmp_path, project.name, station='07', kind='stuck_issue', question='Góp ý cũ',
+        context=[{'code': 'PR1-07', 'location': 'N37', 'summary': problem}],
+        options=[{'id': 'rewrite_stuck_lines', 'label': 'Viết lại'}, _sample_options()[1]],
+    )
     doctor_questions.answer(tmp_path, project.name, q['id'], 'rewrite_stuck_lines', 'Chỉ sửa hình S37.')
 
     ticket = None
@@ -584,7 +563,7 @@ def test_station07_explicit_owner_beats_visual_criterion():
 def test_fingerprint_dedup_and_supersede(tmp_path: Path) -> None:
     from datetime import UTC, datetime
 
-    q1 = doctor_questions.ask(
+    q1 = legacy_doctor_question(
         tmp_path,
         SLUG,
         station='12',
@@ -601,7 +580,7 @@ def test_fingerprint_dedup_and_supersede(tmp_path: Path) -> None:
     assert doctor_questions.answered_for_fingerprint(tmp_path, SLUG, 'fp-round-2')['id'] == q1['id']
 
     # Re-asking with the same fingerprint does not reopen doctor-question.yaml.
-    reasked = doctor_questions.ask(
+    reasked = legacy_doctor_question(
         tmp_path,
         SLUG,
         station='12',
@@ -615,7 +594,7 @@ def test_fingerprint_dedup_and_supersede(tmp_path: Path) -> None:
     assert doctor_questions.open_question(tmp_path, SLUG) is None
 
     # Legacy history matching by station+kind+context respects min_answered_at.
-    dup = doctor_questions.ask(
+    dup = legacy_doctor_question(
         tmp_path,
         SLUG,
         station='12',
@@ -638,7 +617,7 @@ def test_fingerprint_dedup_and_supersede(tmp_path: Path) -> None:
 
 
 def test_supersede_kind_only_clears_matching_kind(tmp_path: Path) -> None:
-    q_stuck = doctor_questions.ask(
+    q_stuck = legacy_doctor_question(
         tmp_path, SLUG, station='12', kind='stuck_issue',
         question='Trạm 12 kẹt.', options=_sample_options(),
     )
@@ -646,7 +625,7 @@ def test_supersede_kind_only_clears_matching_kind(tmp_path: Path) -> None:
     assert doctor_questions.open_question(tmp_path, SLUG)['id'] == q_stuck['id']
     doctor_questions.supersede(tmp_path, SLUG, reason='clear')
 
-    q_esc = doctor_questions.ask(
+    q_esc = legacy_doctor_question(
         tmp_path, SLUG, station='repair', kind='escalation',
         question='Cần chỉ đạo sửa lỗi.', options=_sample_options(), fingerprint='esc-1',
     )

@@ -29,16 +29,12 @@ def test_agent_loop_uses_consecutive_errors_across_input_hashes(tmp_path, change
     assert action is not None
     stop = decision.prepare_exit(tmp_path, "demo", action)
     assert {f"agent-{turn}.log" for turn in range(3)}.issubset(stop.incident.evidence)
-    if technical:
-        ticket = incidents.read_ticket(tmp_path, stop.ticket_id)
-        assert ticket["status"] == "open"
-        assert set(stop.incident.evidence) == set(ticket["evidence"])
-        incidents.close_ticket(tmp_path, stop.ticket_id, commit="fff0000")
-    else:
-        question = doctor_questions.open_question(tmp_path, "demo")
-        assert question["id"] == stop.question_id
-        assert question["options"][0]["id"] == "retry_repair_cycle"
-        incidents.record_release(tmp_path, "demo", action.incident.key(), "doctor_decision")
+    assert stop.kind == "await_dev"
+    ticket = incidents.read_ticket(tmp_path, stop.ticket_id)
+    assert ticket["status"] == "open"
+    assert set(stop.incident.evidence) == set(ticket["evidence"])
+    assert doctor_questions.open_question(tmp_path, "demo") is None
+    incidents.close_ticket(tmp_path, stop.ticket_id, commit="fff0000")
     assert decision.agent_loop_action(tmp_path, "demo", failure.revision, failure.station) is None
 
 
@@ -86,9 +82,8 @@ def test_closed_loop_ticket_restarts_storyboard_and_requires_three_new_faults(tm
     action = decision.agent_loop_action(tmp_path, slug, "001", station)
     stop = decision.prepare_exit(tmp_path, slug, action)
     if legacy_no_exit:
-        doctor_questions.answer(tmp_path, slug, stop.question_id, "retry_repair_cycle")
-        stop = decision.prepare_exit(tmp_path, slug, action)
-        assert incidents.read_ticket(tmp_path, stop.ticket_id)["code"] == "decision.no_exit"
+        assert doctor_questions.open_question(tmp_path, slug) is None
+        assert incidents.read_ticket(tmp_path, stop.ticket_id)["code"] == incidents.AGENT_LOOP_CODE
     assert stop.kind == "await_dev"
     incidents.close_ticket(tmp_path, stop.ticket_id, commit="da5b9bf")
     assert decision.agent_loop_action(tmp_path, slug, "001", station) is None

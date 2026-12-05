@@ -221,7 +221,7 @@ def test_reviews_are_bounded_and_failed_script_stays_before_doctor_gate(tmp_path
             assert log['submitted'] == 0
             # A restart before Writer completes must still request a rewrite.
             assert next_script_action(project) == 'draft'
-    with pytest.raises(ValueError, match=r'3 chu kỳ \(6 vòng\).*Giọng người thật.*6.*Bác sĩ.*chat'):
+    with pytest.raises(ValueError, match=r'3 chu kỳ \(6 vòng\).*Giọng người thật.*6.*tự xử lý'):
         next_script_action(project)
     root = project / 'revisions/001'
     assert review_view(root)['round'] == MAX_REVIEWS * MAX_CYCLES
@@ -620,7 +620,7 @@ def test_station_07_cycle_cap_formats_score_and_missing_report_names_file(tmp_pa
         if cycle < MAX_CYCLES - 1:
             assert next_script_action(project) == 'draft'
 
-    with pytest.raises(ValueError, match=r'3 chu kỳ \(6 vòng\).*đúng nghĩa claim \(6/10\).*Bác sĩ.*chat') as exc_info:
+    with pytest.raises(ValueError, match=r'3 chu kỳ \(6 vòng\).*đúng nghĩa claim \(6/10\).*tự xử lý') as exc_info:
         next_script_action(project)
     assert 'claim 6.' not in str(exc_info.value)
 

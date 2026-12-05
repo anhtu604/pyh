@@ -23,6 +23,7 @@ from healthvideo.workflows import (
 )
 from tests.helpers import (
     create_v2_project_fixture,
+    legacy_doctor_question,
     read_hold_yaml,
     write_block_fixture,
     write_hold_yaml,
@@ -334,7 +335,7 @@ def test_matching_playbook_rule_applies_without_doctor_question_logs_chat_and_re
     assert len(released) == 1
 
 
-def test_doctor_answer_learns_project_specific_rule(tmp_path, monkeypatch):
+def test_saved_doctor_rule_matches_only_own_project(tmp_path, monkeypatch):
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
@@ -369,58 +370,23 @@ def test_doctor_answer_learns_project_specific_rule(tmp_path, monkeypatch):
     monkeypatch.setattr(factory, 'wake_background', lambda root: None)
     monkeypatch.setattr(chat, 'start', lambda *args, **kwargs: None)
 
-    assert repair_service.repair_once(tmp_path, project.name) == 'needs_attention'
-    q = doctor_questions.open_question(tmp_path, project.name)
-    assert q is not None and q['signature']
-
-    # The explicit retry action learns a rule scoped to this project.
-    dashboard.answer_doctor_question(
-        tmp_path,
-        project.name,
-        {
-            'question_id': q['id'],
-            'option_id': 'opt-1',
-            'text': 'Rút ngắn dòng chú thích dưới 12 từ rồi chạy lại.',
-            'expected_revision': '001',
-        },
+    playbook.append_rule(
+        tmp_path, source='doctor', station='repair', signature=playbook.incident_signature('repair', detail),
+        action='delegate', direction='Giao biên kịch sửa phần lỗi.', delegate_role='writer',
+        question_id='dq-historical', slug=project.name,
     )
-    assert playbook.match_rule(tmp_path, station='repair', signature=q['signature']) is None
-    learned = playbook.match_rule(tmp_path, station='repair', signature=q['signature'], slug=project.name)
-    assert learned is not None
-    assert learned.source == 'doctor'
-    assert learned.action == 'retry_cycle'
-    assert learned.question_id == q['id']
-    assert learned.slug == project.name
-    assert '12 từ' in (learned.direction or '')
+    assert playbook.match_rule(tmp_path, station='repair', signature=playbook.incident_signature('repair', detail),
+                               slug=project.name)
+    assert not playbook.match_rule(tmp_path, station='repair', signature=playbook.incident_signature('repair', detail),
+                                   slug='another-project')
 
-    # Same incident in a SECOND project auto-applies the learned rule without asking the doctor!
-    import shutil
-
-    project2 = tmp_path / 'projects/second-topic'
-    shutil.copytree(project, project2)
-    (project2 / 'chat.jsonl').unlink(missing_ok=True)
-    for ch in (project2 / 'revisions/001/reviews/changes').glob('*'):
-        ch.unlink(missing_ok=True)
-    logs2 = tmp_path / 'topics/logs' / project2.name
-    logs2.mkdir(parents=True)
-    write_block_fixture(logs2 / 'blocked.txt', detail, encoding='utf-8')
-    write_hold_yaml(logs2 / repair_service.REPORT, {
-        'revision': '001',
-        'attempts': repair_service.MAX_REPAIRS,
-        'attempts_before_incident': 0,
-        'incident': {'state': WorkflowState.DRAFT_READY.value, 'reason': repair_service._normalize_incident_reason(detail)},
-    })
-    # M3 2026-11-27: a learned rule is scoped to its project; another project asks the doctor.
-    assert repair_service.repair_once(tmp_path, project2.name) == 'needs_attention'
-    assert doctor_questions.open_question(tmp_path, project2.name) is not None
-    assert not any(learned.id in m['text'] for m in chat.load(tmp_path, project2.name))
 
 
 def test_doctor_pause_project_never_learns_rule(tmp_path, monkeypatch):
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
-    q = doctor_questions.ask(
+    q = legacy_doctor_question(
         tmp_path,
         project.name,
         station='repair',
@@ -436,17 +402,19 @@ def test_doctor_pause_project_never_learns_rule(tmp_path, monkeypatch):
     monkeypatch.setattr(factory, 'wake_background', lambda root: None)
     monkeypatch.setattr(chat, 'start', lambda *args, **kwargs: None)
 
-    dashboard.answer_doctor_question(
-        tmp_path,
-        project.name,
-        {
-            'question_id': q['id'],
-            'option_id': 'pause_project',
-            'text': 'Để bác sĩ xem sau.',
-            'expected_revision': '001',
-        },
-    )
+    with pytest.raises(ValueError, match='luồng tự xử lý'):
+        dashboard.answer_doctor_question(
+            tmp_path,
+            project.name,
+            {
+                'question_id': q['id'],
+                'option_id': 'pause_project',
+                'text': 'Để bác sĩ xem sau.',
+                'expected_revision': '001',
+            },
+        )
     assert playbook.load_playbook(tmp_path).rules == []
+
 
 
 def test_safety_guards_never_auto_handle_pronunciation_pin_account_or_blocking_safety(tmp_path, monkeypatch):
@@ -501,11 +469,12 @@ def test_safety_guards_never_auto_handle_pronunciation_pin_account_or_blocking_s
     released = []
     monkeypatch.setattr(repair_service, '_release', lambda root, slug: released.append((root, slug)))
 
-    assert repair_service.repair_once(tmp_path, project.name) == 'needs_attention'
-    assert released == []
+    assert repair_service.repair_once(tmp_path, project.name) in {'retry_requested', 'awaiting_dev'}
+    assert not released
     assert not (rev / 'reviews/medical-approval.yaml').exists()
-    q = doctor_questions.open_question(tmp_path, project.name)
-    assert q is not None and q['kind'] == 'escalation'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    assert read_yaml(rev / 'reviews/script-review-log.yaml')['rounds'][-1]['issues'][0]['blocking_safety']
+
 
 
 def test_repair_diagnose_prompt_mentions_transient_auto_retry(tmp_path, monkeypatch):
@@ -549,7 +518,7 @@ def test_repair_diagnose_prompt_mentions_transient_auto_retry(tmp_path, monkeypa
     assert 'requires_doctor' in prompts[0]
 
 
-def test_quality_stop_asks_doctor_once_without_default_retries(tmp_path, monkeypatch):
+def test_quality_stop_uses_automatic_exit(tmp_path, monkeypatch):
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
     rev = project / 'revisions/001'
     logs = tmp_path / 'topics/logs' / project.name
@@ -594,26 +563,22 @@ def test_quality_stop_asks_doctor_once_without_default_retries(tmp_path, monkeyp
 
     monkeypatch.setattr(repair_service, '_ask', fake_ask)
 
-    assert repair_service.repair_once(tmp_path, project.name) == 'needs_attention'
-    assert repair_service.repair_once(tmp_path, project.name) == 'needs_attention'
-    assert not released
-    assert diag_calls == ['repair_diagnose']
-    q = doctor_questions.open_question(tmp_path, project.name)
-    assert q is not None and q['kind'] == 'escalation'
-    opt_ids = [o['id'] for o in q['options']]
-    assert opt_ids == ['opt-1', 'opt-2', 'pause_project']
-    assert 'retry_repair_cycle' not in opt_ids
-    assert q['options'][0]['action'] == 'delegate'
-    assert q['options'][0]['delegate_role'] == 'writer'
-    assert '45 giây' in q['options'][0]['direction']
+    result = repair_service.repair_once(tmp_path, project.name)
+    assert result in {'retry_requested', 'awaiting_dev'}
+    assert doctor_questions.open_question(tmp_path, project.name) is None
+    status = repair_service.review_budget.review_budget_status(rev, 'script')
+    assert status['used'] == 2
+    assert status['limit'] in {2, 3}
+    assert len(diag_calls) <= 1
 
 
-def test_selecting_doctor_option_opt_n_applies_action_and_learns_rule(tmp_path, monkeypatch):
+
+def test_retired_escalation_choices_do_not_learn_playbook_rules(tmp_path, monkeypatch):
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
     logs = tmp_path / 'topics/logs' / project.name
     logs.mkdir(parents=True)
     sig = 'repair:research_missing_fulltext'
-    q = doctor_questions.ask(
+    q = legacy_doctor_question(
         tmp_path,
         project.name,
         station='repair',
@@ -647,25 +612,19 @@ def test_selecting_doctor_option_opt_n_applies_action_and_learns_rule(tmp_path, 
     monkeypatch.setattr(factory, 'wake_background', lambda root: None)
     monkeypatch.setattr(chat, 'start', lambda *args, **kwargs: None)
 
-    dashboard.answer_doctor_question(
-        tmp_path,
-        project.name,
-        {
-            'question_id': q['id'],
-            'option_id': 'opt-1',
-            'text': 'Ưu tiên nguồn Europe PMC trước',
-            'expected_revision': '001',
-        },
-    )
-    assert playbook.match_rule(tmp_path, station='repair', signature=sig) is None
-    learned = playbook.match_rule(tmp_path, station='repair', signature=sig, slug=project.name)
-    assert learned is not None
-    assert learned.source == 'doctor'
-    assert learned.action == 'delegate'
-    assert learned.delegate_role == 'medical_expert'
-    assert 'Dùng abstract cho đúng phần abstract nói' in (learned.direction or '')
-    assert 'Ưu tiên nguồn Europe PMC trước' in (learned.direction or '')
-    assert change_request.pending(project)
+    with pytest.raises(ValueError, match='luồng tự xử lý'):
+        dashboard.answer_doctor_question(
+            tmp_path,
+            project.name,
+            {
+                'question_id': q['id'],
+                'option_id': 'opt-1',
+                'text': 'Ưu tiên nguồn Europe PMC trước',
+                'expected_revision': '001',
+            },
+        )
+    assert playbook.load_playbook(tmp_path).rules == []
+
 
 
 

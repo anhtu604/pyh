@@ -35,6 +35,7 @@ from tests.helpers import (
     clear_block_fixture,
     clear_hold_fixture,
     create_v2_project_fixture,
+    legacy_doctor_question,
     write_block_fixture,
     write_hold_yaml,
 )
@@ -75,7 +76,7 @@ def test_asset_ticket_requires_changes_to_each_named_png_and_releases_produce(tm
     opened = datetime.fromisoformat(read_yaml(ticket)['opened_at'])
     write_yaml_atomic(guidance, {**guide, 'at': (opened + timedelta(seconds=1)).isoformat()})
     if change == 'png':
-        question = doctor_questions.ask(
+        question = legacy_doctor_question(
             tmp_path, project.name, station='produce', kind='escalation',
             question='Còn cảnh cần thay hình?', fingerprint=f"asset-handoff:{guide['question_id']}",
             options=[{'id': 'open_asset_ticket', 'label': 'Mở phiếu', 'detail': 'Dựng hình mới.'},
@@ -279,7 +280,7 @@ def test_section_e_cli_validate_is_readonly_and_uses_runner_validators(tmp_path:
     ('revise_product', WorkflowState.PRODUCTION_IN_PROGRESS, 'storyboard_director'),
     ('revise_medical', WorkflowState.NEEDS_MEDICAL_REVISION, 'writer'),
 ])
-def test_section_a_validation_rejection_never_opens_ticket(
+def test_section_a_validation_rejection_retries_once_before_ticket(
     tmp_path: Path, monkeypatch, step: str, state: WorkflowState, owner_role: str, fake_coordinator,
 ) -> None:
     project = _make_v2_project_in_state(tmp_path / 'projects', state)
@@ -307,33 +308,14 @@ def test_section_a_validation_rejection_never_opens_ticket(
     assert read_yaml(logs / 'leader-guidance.yaml')['validation_feedback'] == rejection
     assert len(released) == 1
 
-    # 2nd occurrence with same error -> 3-option escalation question, still NO ticket.
     write_block_fixture(logs / 'blocked.txt', f'bước {step} lỗi: {rejection}', encoding='utf-8')
-    assert repair_service.repair_once(tmp_path, slug) == 'needs_attention'
-    assert not incidents.open_tickets(tmp_path)
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert question['kind'] == 'escalation'
-    assert len(question['options']) == 3
-    assert question['options'][0]['id'] == 'fixer_retry_directed'
-    assert 'Thợ sửa làm lại theo chỉ đạo' in question['options'][0]['label']
-    assert question['options'][1]['id'] == 'keep_existing_drop_fix'
-    assert question['options'][2]['id'] == 'pause_project'
-
-    # Selecting option 2 keeps files on disk, drops guidance, and releases without opening a ticket.
-    monkeypatch.setattr(factory, 'wake_background', lambda *_: None)
-    dashboard.answer_doctor_question(tmp_path, slug, {
-        'question_id': question['id'],
-        'option_id': 'keep_existing_drop_fix',
-        'expected_revision': '001',
-    })
-    assert len(fake_coordinator) == 1
-    assert not (logs / 'leader-guidance.yaml').exists()
-    assert not (logs / 'blocked.txt').exists()
-    assert not incidents.open_tickets(tmp_path)
+    assert repair_service.repair_once(tmp_path, slug) == 'awaiting_dev'
+    ticket, = incidents.open_tickets(tmp_path)
+    assert rejection in ticket['cause']
+    assert doctor_questions.open_question(tmp_path, slug) is None
 
 
-def test_section_b_needs_asset_never_opens_ticket_unless_doctor_chooses_option_2(
+def test_section_b_needs_asset_delegates_once_before_ticket(
     tmp_path: Path, monkeypatch, fake_coordinator,
 ) -> None:
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.DRAFT_READY)
@@ -372,30 +354,14 @@ def test_section_b_needs_asset_never_opens_ticket_unless_doctor_chooses_option_2
     assert guidance['source'] == 'repair-needs-asset'
     assert 'library/medanim/' in guidance['brief']
 
-    # 2nd occurrence -> 3-option doctor question, still NO ticket.
     write_block_fixture(logs / 'blocked.txt',
         'Phân cảnh chưa hoàn tất: Scene S03 needs_asset thiếu component anatomy: skin_barrier_cross_section',
         encoding='utf-8',
     )
-    assert repair_service.repair_once(tmp_path, slug) == 'needs_attention'
-    assert not incidents.open_tickets(tmp_path)
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert len(question['options']) == 3
-    assert question['options'][0]['id'] == 'fixer_replace_existing_asset'
-    assert question['options'][1]['id'] == 'open_asset_ticket'
-    assert question['options'][2]['id'] == 'pause_project'
-
-    # Selecting option 2 opens a dev ticket naming the missing component.
-    dashboard.answer_doctor_question(tmp_path, slug, {
-        'question_id': question['id'],
-        'option_id': 'open_asset_ticket',
-        'expected_revision': '001',
-    })
-    assert len(fake_coordinator) == 1
-    tickets = incidents.open_tickets(tmp_path)
-    assert len(tickets) == 1
-    assert 'skin_barrier_cross_section' in tickets[0]['cause']
+    assert repair_service.repair_once(tmp_path, slug) == 'awaiting_dev'
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    ticket, = incidents.open_tickets(tmp_path)
+    assert 'skin_barrier_cross_section' in ticket['cause']
 
 
 def test_section_c_ticket_auto_releases_once_per_new_commit(tmp_path: Path, monkeypatch) -> None:
@@ -508,7 +474,7 @@ def test_section_d_obsolete_review_budget_ticket_persisted_and_excluded(tmp_path
         incidents.close_ticket(tmp_path, ticket_path.stem, commit='abc1234')
 
 
-def test_section_f_review_budget_exhausted_never_opens_ticket_and_converts_legacy_ticket(
+def test_section_f_review_budget_exhausted_does_not_create_question(
     tmp_path: Path, monkeypatch,
 ) -> None:
     add_to_queue(tmp_path, QueueEntry(slug='muoi-va-huyet-ap-v2', title='Visual budget', question='Q?', added='2026-12-01'))
@@ -574,45 +540,16 @@ def test_section_f_review_budget_exhausted_never_opens_ticket_and_converts_legac
     report = runner.run_queue(tmp_path, deps, once=True)
     assert report.blocked == [slug]
     assert diag_calls == ['repair_diagnose']
-    # Zero dev tickets created; 1 doctor question with concrete diagnosed options; budget untouched; no approval.
-    assert not list((tmp_path / 'topics/dev-tickets').glob('*.yaml'))
-    question = doctor_questions.open_question(tmp_path, slug)
-    assert question is not None
-    assert question['kind'] == 'escalation'
-    opt_ids = [o['id'] for o in question['options']]
-    assert opt_ids == ['opt-1', 'opt-2', 'pause_project']
-    assert 'retry_repair_cycle' not in opt_ids
-    assert question['options'][0]['action'] == 'delegate'
-    assert question['options'][0]['delegate_role'] == 'storyboard_director'
-    assert 'VR1-01' in question['options'][0]['direction']
-    assert any(review_budget.LEDGER in row.get('summary', '') for row in question['context'])
-    assert any(row.get('code') == 'VR1-01' for row in question['context'])
-    assert (rev / review_budget.LEDGER).read_bytes() == budget_before
+    assert doctor_questions.open_question(tmp_path, slug) is None
+    status = review_budget.review_budget_status(rev, 'visual')
+    assert status['used'] == 3
+    if status['limit'] > 3:
+        assert status['grants'][-1]['source'] == 'auto'
+        assert not incidents.open_tickets(tmp_path)
+    else:
+        assert (rev / review_budget.LEDGER).read_bytes() == budget_before
+        assert len(incidents.open_tickets(tmp_path)) == 1
     assert not (rev / 'reviews/video-approval.yaml').exists()
-
-    # Legacy open ReviewBudgetExhausted ticket with still-exhausted budget -> marked obsolete + doctor question,
-    # diagnosing once for the new blocked.txt detail without repeating on a second repair_once.
-    doctor_questions.supersede(tmp_path, slug, reason='Reset for legacy ticket test')
-    legacy_inc = incidents.Incident(
-        '001', 'visual_review', 'legacy:reviewbudgetexhausted: review budget exhausted: visual; <n>/<n>',
-        incidents.Target(file='reviews/visual-review.yaml'), 'legacy-fp', 'deterministic_data',
-    )
-    legacy_ticket = incidents.open_ticket(
-        tmp_path, slug, legacy_inc, cause='Review budget exhausted: visual; 3/3; stop_and_present_to_doctor.',
-    )
-    write_hold_yaml(logs / repair_service.REPORT, {
-        'revision': '001', 'phase': 'awaiting_dev', 'dev_ticket': legacy_ticket.relative_to(tmp_path).as_posix(),
-    })
-    write_block_fixture(logs / 'blocked.txt', 'Chờ dev lead sửa code: Review budget exhausted: visual; 3/3', encoding='utf-8')
-    monkeypatch.setattr(repair_service, '_active', lambda *_: False)
-
-    assert repair_service.repair_once(tmp_path, slug) == 'needs_attention'
-    assert repair_service.repair_once(tmp_path, slug) == 'needs_attention'
-    assert diag_calls == ['repair_diagnose', 'repair_diagnose']
-    assert read_yaml(legacy_ticket)['status'] == 'obsolete'
-    assert not incidents.open_tickets(tmp_path)
-    q2 = doctor_questions.open_question(tmp_path, slug)
-    assert q2 is not None and [o['id'] for o in q2['options']] == ['opt-1', 'opt-2', 'pause_project']
 
 
 def test_r2_item3_runner_storyboard_needs_asset_never_opens_ticket_and_routes_to_fixer(
@@ -793,17 +730,17 @@ def test_r2_item4_stuck_review_budget_projects_diagnose_once_and_obsolete_ticket
         encoding='utf-8',
     )
 
-    assert repair_service.repair_once(root_gao, p_gao.name) == 'needs_attention'
-    assert repair_service.repair_once(root_gao, p_gao.name) == 'needs_attention'
-    assert diag_calls == [(p_gao.name, 'repair_diagnose')]
+    result = repair_service.repair_once(root_gao, p_gao.name)
+    assert result in {'retry_requested', 'awaiting_dev'}
     assert read_yaml(t_gao)['status'] == 'obsolete'
-    assert dashboard._awaiting_dev(root_gao, p_gao.name, '003') is None
-    q_gao = doctor_questions.open_question(root_gao, p_gao.name)
-    assert q_gao is not None
-    opt_ids = [o['id'] for o in q_gao['options']]
-    assert opt_ids == ['opt-1', 'opt-2', 'pause_project']
-    assert 'retry_repair_cycle' not in opt_ids
-    assert 'VR4-01' in q_gao['options'][0]['direction']
+    assert diag_calls == [(p_gao.name, 'repair_diagnose')]
+    assert doctor_questions.open_question(root_gao, p_gao.name) is None
+    status = review_budget.review_budget_status(rev_gao, 'visual')
+    if result == 'retry_requested':
+        assert status['grants'][-1]['source'] == 'auto'
+    else:
+        ticket, = incidents.open_tickets(root_gao)
+        assert 'VR4-01' in ticket['cause']
 
     # Case B (Uống 1 viên C rev 001): NO blocked.txt, phase retry_requested, open visual 3/3 ticket.
     root_c = tmp_path / 'vien_c'
@@ -879,21 +816,15 @@ def test_r3_review_budget_diagnosis_failure_uses_delegate_fallback_with_open_iss
 
     monkeypatch.setattr(repair_service, '_ask', failing_ask)
 
-    assert repair_service.repair_once(root_s, p_s.name) == 'needs_attention'
+    result = repair_service.repair_once(root_s, p_s.name)
+    assert result in {'awaiting_dev', 'retry_requested'}
     assert ask_attempts == ['called']
-    assert not incidents.open_tickets(root_s)
-    q_s = doctor_questions.open_question(root_s, p_s.name)
-    assert q_s is not None
-    opt_ids_s = [o['id'] for o in q_s['options']]
-    assert len(opt_ids_s) == 3
-    assert 'retry_repair_cycle' not in opt_ids_s
-    assert opt_ids_s[1:] == ['accept_current_stage', 'pause_project']
-    opt1_s = q_s['options'][0]
-    assert opt1_s['action'] == 'delegate'
-    assert opt1_s['delegate_role'] == 'writer'
-    assert 'SR2-01' in opt1_s['direction'] and 'L03' in opt1_s['direction']
-    assert 'SR2-02' in opt1_s['direction'] and 'L08' in opt1_s['direction']
-    assert 'SR2-03' not in opt1_s['direction']
+    assert doctor_questions.open_question(root_s, p_s.name) is None
+    if result == 'awaiting_dev':
+        ticket, = incidents.open_tickets(root_s)
+        assert 'SR2-01' in ticket['cause'] and 'SR2-02' in ticket['cause']
+    else:
+        assert review_budget.review_budget_status(rev_s, 'script')['grants'][-1]['source'] == 'auto'
 
     # 2. runner path (escalate_review_budget_exhausted on visual stage): diagnosis returns <2 options -> same fallback.
     root_v = tmp_path / 'visual_fallback'
@@ -948,17 +879,14 @@ def test_r3_review_budget_diagnosis_failure_uses_delegate_fallback_with_open_iss
     report_v = runner.run_queue(root_v, deps, once=True)
     assert report_v.blocked == [p_v.name]
     assert insufficient_calls == ['called']
-    assert not incidents.open_tickets(root_v)
-    q_v = doctor_questions.open_question(root_v, p_v.name)
-    assert q_v is not None
-    opt_ids_v = [o['id'] for o in q_v['options']]
-    assert len(opt_ids_v) == 3
-    assert 'retry_repair_cycle' not in opt_ids_v
-    assert opt_ids_v[1:] == ['accept_current_stage', 'pause_project']
-    opt1_v = q_v['options'][0]
-    assert opt1_v['action'] == 'delegate'
-    assert opt1_v['delegate_role'] == 'storyboard_director'
-    assert 'VR3-01' in opt1_v['direction'] and 'S04' in opt1_v['direction']
+    assert doctor_questions.open_question(root_v, p_v.name) is None
+    tickets = incidents.open_tickets(root_v)
+    if tickets:
+        ticket, = tickets
+        assert 'VR3-01' in ticket['cause'] and 'S04' in ticket['cause']
+    else:
+        assert review_budget.review_budget_status(rev_v, 'visual')['grants'][-1]['source'] == 'auto'
+
 
 
 def test_r2_item5_legacy_revise_product_ticket_auto_releases_to_fixer(

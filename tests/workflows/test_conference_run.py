@@ -68,96 +68,43 @@ def _run_next(root: Path, project: Path, invoke=None, **kwargs):
     return work
 
 
-@pytest.mark.parametrize('choice', ['drop_issue', 'request_scope'])
-def test_locked_product_conference_groups_confirmed_root_cause(product_case, choice):
+@pytest.mark.parametrize('safety', [False, True])
+def test_locked_product_conference_routes_related_scenes_without_closing_issues(product_case, safety):
     root, project, log, approval = product_case
-    protected = [approval, log.parents[1] / BOARD]
+    latest = read_yaml(log)['rounds'][-1]
+    latest['issues'][0]['blocking_safety'] = safety
+    write_yaml_atomic(log, {'rounds': [latest]})
+    protected = [approval, log, log.parents[1] / BOARD]
     before = [path.read_bytes() for path in protected]
     work = _run_next(root, project)
-    record = cc.load_record(work.output_dir(project) / 'record.yaml', work.request)
-    assert all(position.absent for position in record.positions)
-    question = doctor_questions.open_question(root, project.name)
-    assert question['allow_free_text']
-    assert [option['action'] for option in question['options']] == ['request_scope', 'drop_issue', 'pause']
-    assert [(item['code'], item['location']) for item in question['context']] == [
-        ('PR1-02', 'S12–S13'), ('PR1-03', 'S16–S22'), ('PR1-04', 'S24–S28'),
-    ]
-    detail = question['options'][0]['detail']
-    assert all(value in detail for value in (BOARD, 'storyboard_director', 'S16, S17, S18'))
-    selected = next(option for option in question['options'] if option['action'] == choice)
-    doctor_questions.answer(root, project.name, question['id'], option_id=selected['id'],
-                            text='Giữ lời đọc và dùng hình phù hợp, không sinh hình mới.')
-    _run_next(root, project)
+    assert [row['issue_id'] for row in work.issues] == ['PR1-02', 'PR1-03', 'PR1-04']
     assert [path.read_bytes() for path in protected] == before
     assert not doctor_questions.open_question(root, project.name)
+    assert not incidents.open_tickets(root)
 
-    latest = read_yaml(log)['rounds'][-1]
-    if choice == 'drop_issue':
-        assert latest['issue_statuses'] == dict.fromkeys(['PR1-02', 'PR1-03', 'PR1-04'], 'resolved')
-        assert [item['issue']['issue_id'] for item in latest['conference_dropped']] == [
-            'PR1-02', 'PR1-03', 'PR1-04',
-        ]
-        remaining = _run_next(root, project, has_hold=True)
-        assert remaining.issue['issue_id'] == 'PR1-05'
-        assert [item['code'] for item in doctor_questions.open_question(root, project.name)['context']] == ['PR1-05']
-    else:
-        assert not incidents.open_tickets(root)
-        assert len(latest['issues']) == 4
-        action = decision.next_action(root, project.name)
-        assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'storyboard_director')
-        accepted = conference_run.pending(root, resolve_project_layout(project), decision._company())
-        guide = conference_run.begin_assignment(root, project, accepted)
-        expected = {**dict.fromkeys([12, 13], 'PR1-02'), **dict.fromkeys(range(16, 23), 'PR1-03'),
-                    **dict.fromkeys(range(24, 29), 'PR1-04')}
-        assert set(guide['scenes']) == {f'S{index:02}' for index in expected}
-        assert guide['edits'] == {}
-        for index in range(12, 29):
-            part = read_yaml(log.parents[1] / f'storyboard/parts/S{index:02}.yaml')
-            if index in expected:
-                assert part['status'] == 'invalid'
-                assert expected[index] in part['validation_error']
-                assert 'Đổi shot trong storyboard' in part['validation_error']
-                assert 'Giữ lời đọc và dùng hình phù hợp, không sinh hình mới.' in part['validation_error']
-            else:
-                assert part['status'] == 'ok'
-        conference_run.finish_assignment(root, accepted)
-        assert decision.next_action(root, project.name).step == 'product_review'
-
-        # Only a related issue recurs in the new round.
-        write_yaml_atomic(log, {'rounds': [latest, {**latest, 'round': 6, 'issues': [latest['issues'][1]]}]})
-        assert decision.next_action(root, project.name).step == 'conference_followup'
-        _run_next(root, project)
-        followup = doctor_questions.open_question(root, project.name)
-        assert followup['fingerprint'] == question['fingerprint']
-        assert [item['code'] for item in followup['context']] == ['PR1-03']
-        assert not incidents.open_tickets(root)
-        doctor_questions.answer(root, project.name, followup['id'], option_id='drop')
-        _run_next(root, project)
-        reviewed = read_yaml(log)['rounds'][-1]
-        assert reviewed['issue_statuses'] == {'PR1-03': 'resolved'}
-        assert not reviewed['issues']
-        assert decision.next_action(root, project.name).step == 'product_review'
+    action = decision.next_action(root, project.name)
+    assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'storyboard_director')
+    assignment = conference_run.pending(root, resolve_project_layout(project), decision._company())
+    guide = conference_run.begin_assignment(root, project, assignment)
+    expected = {12, 13, *range(16, 23), *range(24, 29)}
+    assert set(guide['scenes']) == {f'S{index:02}' for index in expected}
+    for index in range(12, 29):
+        part = read_yaml(log.parents[1] / f'storyboard/parts/S{index:02}.yaml')
+        assert part['status'] == ('invalid' if index in expected else 'ok')
+    conference_run.finish_assignment(root, assignment)
+    assert decision.next_action(root, project.name).step == 'product_review'
 
 
-def test_scope_without_scene_asks_for_clarification(product_case):
+def test_conference_without_scene_evidence_opens_dev_ticket(product_case):
     root, project, log, _ = product_case
     data = read_yaml(log)
     data['rounds'][-1]['issues'] = [{**data['rounds'][-1]['issues'][0], 'at': '04:18'}]
     write_yaml_atomic(log, data)
     _run_next(root, project)
-    question = doctor_questions.open_question(root, project.name)
-    doctor_questions.answer(root, project.name, question['id'], option_id=question['options'][0]['id'])
-    _run_next(root, project)
-    clarification = doctor_questions.open_question(root, project.name)
-    assert clarification['id'] != question['id']
-    assert clarification['fingerprint'] == question['fingerprint']
-    assert clarification['allow_free_text']
-    assert not incidents.open_tickets(root)
-    assert read_yaml(log.parents[1] / 'storyboard/parts/S12.yaml')['status'] == 'ok'
-    doctor_questions.answer(root, project.name, clarification['id'], text='S12. Đổi bố cục shot.')
-    _run_next(root, project)
-    assert decision.next_action(root, project.name).role == 'storyboard_director'
-    assert read_yaml(log.parents[1] / 'storyboard/parts/S12.yaml')['status'] == 'invalid'
+    assert doctor_questions.open_question(root, project.name) is None
+    ticket, = incidents.open_tickets(root)
+    assert '04:18' in ticket['cause']
+    assert read_yaml(log) == data
 
 
 @pytest.mark.parametrize('legacy', [False, True])
@@ -182,40 +129,29 @@ def test_pyh_002_shared_caption_code_goes_to_dev_and_rebuilds(product_case, lega
                       for index in range(2)]
     write_yaml_atomic(revision / review_budget.LEDGER, {'version': 1, 'stages': {'product': product_rounds}})
     assert review_budget.review_budget_status(revision, 'product')['exhausted']
-    work = _run_next(root, project)
-    question = doctor_questions.open_question(root, project.name)
     files = ['video/src/components/captionPaging.ts', 'video/src/components/StyleCaptions.tsx']
-    label = 'Lập brief kỹ thuật sửa tầng chia trang phụ đề 9:16 ngoài vùng locked'
     detail = f'Giữ nguyên lời N13. Sửa {files[0]} và {files[1]}, rồi dựng lại CL01 và chấm PR1-04.'
-    question['options'][0] = {'id': 'opt_1', 'label': label, 'detail': detail}
+    data['rounds'][-1]['issues'][0]['fix'] = detail
+    write_yaml_atomic(log, data)
     if legacy:
-        question['id'] = 'dq-e0a7a9d3c013'
-    write_yaml_atomic(doctor_questions.question_path(root, project.name), question)
-    doctor_questions.answer(root, project.name, question['id'], option_id='opt_1')
-    if legacy:
-        fingerprint = work.request.conference_id
-        dead_end = {
-            **question, 'id': 'dq-17a2d4d2eb09', 'status': 'open', 'answer': None,
-            'signature': f'case_conference:{fingerprint}:followup:{question["id"]}',
-            'options': [{'id': 'opt_1', 'label': 'Tạm dừng dự án', 'detail': ''}],
-        }
-        write_yaml_atomic(doctor_questions.question_path(root, project.name), dead_end)
-        conference_run._save(root, work, status='question', question={'signature': dead_end['signature']})
+        work = conference_run.pending(root, resolve_project_layout(project), decision._company())
+        write_yaml_atomic(doctor_questions.question_path(root, project.name), {
+            'id': 'dq-caption', 'revision': '001', 'status': 'open', 'station': '12',
+            'kind': 'case_conference', 'fingerprint': work.request.conference_id,
+            'question': 'Cần sửa phụ đề.', 'options': [{'id': 'pause', 'label': 'Tạm dừng'}],
+        })
         decision.prepare_action(root, project.name)
     else:
         _run_next(root, project)
 
     ticket, = incidents.open_tickets(root)
     assert ticket['klass'] == 'code_defect' and ticket['slug'] == project.name
-    assert all(value in ticket['cause'] for value in ('PR1-04', label, detail))
+    assert all(value in ticket['cause'] for value in ('PR1-04', detail))
     assert ticket['files'] == sorted(files)
     assert not doctor_questions.open_question(root, project.name)
     assert decision.next_action(root, project.name).ticket_id == ticket['id']
     approval_before = approval.read_bytes()
     incidents.close_ticket(root, ticket['id'], commit='a145dad')
-    if legacy:
-        # Reproduce a stop between persisting the ticket and superseding the question.
-        write_yaml_atomic(doctor_questions.question_path(root, project.name), dead_end)
     assert decision.prepare_action(root, project.name).step == 'produce'
     assert incidents.production_ticket_retry_pending(root, project.name, ticket['incident_key'])
 
@@ -260,7 +196,7 @@ def test_pyh_002_shared_caption_code_goes_to_dev_and_rebuilds(product_case, lega
     runner.run_queue(root, deps, once=True)
     assert calls == ['CL01', 'product_review']
     grant, = review_budget.review_budget_status(revision, 'product')['grants']
-    assert grant['grant_id'] == f"doctor:{question['id']}"
+    assert grant['grant_id'] == f"dev:{ticket['id']}"
     assert incidents.read_ticket(root, ticket['id'])['status'] == 'fixed'
     assert not incidents.production_ticket_retry_pending(root, project.name, ticket['incident_key'])
     assert approval.read_bytes() == approval_before
@@ -283,10 +219,6 @@ def test_scope_dispatches_storyboard_director_and_rebuilds_before_review(tmp_pat
     board_path = revision / BOARD
     board_before = read_yaml(board_path)
     approval = _ensure_v2_medical_approval_current(revision)
-    _run_next(tmp_path, project)
-    question = doctor_questions.open_question(tmp_path, project.name)
-    option = next(opt for opt in question['options'] if opt['action'] == 'request_scope')
-    doctor_questions.answer(tmp_path, project.name, question['id'], option_id=option['id'])
     _run_next(tmp_path, project)
 
     calls = []
@@ -387,10 +319,6 @@ def test_scope_reopens_only_the_assigned_visual(tmp_path, monkeypatch, kind):
 
         monkeypatch.setattr(conference_run, '_collect', collect)
     work = _run_next(tmp_path, project)
-    question = doctor_questions.open_question(tmp_path, project.name)
-    opt = next(opt for opt in question['options'] if opt['action'] == 'request_scope')
-    doctor_questions.answer(tmp_path, project.name, question['id'], option_id=opt['id'], text='Giữ chủ đề hình cũ.')
-    _run_next(tmp_path, project)
     assert not incidents.open_tickets(tmp_path)
     assert not doctor_questions.open_question(tmp_path, project.name)
     after = read_yaml(revision / visual_review.CANDIDATES)
@@ -399,7 +327,6 @@ def test_scope_reopens_only_the_assigned_visual(tmp_path, monkeypatch, kind):
     assert new['S01']['round'] == old['S01']['round'] + 1
     assert not new['S01']['candidates']
     assert fix in new['S01']['prompt']
-    assert 'Giữ chủ đề hình cũ.' in new['S01']['prompt']
     assert (revision / product_review.REBUILD_MARKER).is_file()
     saved = holds.read(holds.path_for(tmp_path, project.name), 'conferences')
     assert saved[work.request.conference_id]['status'] == 'review'
@@ -411,12 +338,13 @@ def test_group_with_safety_issue_does_not_offer_drop(product_case):
     data['rounds'][-1]['issues'][1]['blocking_safety'] = True
     write_yaml_atomic(log, data)
     _run_next(root, project)
-    question = doctor_questions.open_question(root, project.name)
-    assert len(question['context']) == 3
-    assert [option['action'] for option in question['options']] == ['request_scope', 'pause']
+    assert doctor_questions.open_question(root, project.name) is None
+    assert read_yaml(log) == data
+    assert decision.next_action(root, project.name).role == 'storyboard_director'
 
 
-def test_capable_product_roles_convene_and_resume_concrete_question(product_case, monkeypatch):
+
+def test_capable_product_roles_convene_and_resume_automatic_routing(product_case, monkeypatch):
     root, project, _, approval = product_case
     approval.unlink()
     company = decision._company()
@@ -449,15 +377,12 @@ def test_capable_product_roles_convene_and_resume_concrete_question(product_case
         raise OSError('Dừng trước khi ghi câu hỏi.')
 
     with monkeypatch.context() as patch:
-        patch.setattr(conference_run, '_open_question', interrupted)
+        patch.setattr(conference_run, '_resolve_work', interrupted)
         with pytest.raises(OSError, match='Dừng trước'):
             _run_next(root, project, invoke)
     assert roles_called == [*work.request.roles, 'coordinator_senior']
     saved = holds.read(holds.path_for(root, project.name), 'conferences')
     assert saved[work.request.conference_id]['status'] == 'interrupted'
     _run_next(root, project)
-    question = doctor_questions.open_question(root, project.name)
-    assert question['allow_free_text']
-    assert [option['detail'] for option in question['options']] == [opt['effect'] for opt in opts]
-    assert len(question['options'][0]['label']) <= 72
-    assert question['options'][0]['action'] == 'request_scope'
+    assert doctor_questions.open_question(root, project.name) is None
+    assert decision.next_action(root, project.name).role == 'storyboard_director'

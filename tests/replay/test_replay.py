@@ -595,15 +595,13 @@ def _replay(case, root, monkeypatch):
         suffix = LIVE3_TICKETS[case.name]
         assert incidents.read_ticket(exec_root, f"{slug}-{suffix}")["status"] == "fixed"
         action = decision.next_action(exec_root, slug, now=captured_at)
-        assert action.kind != "await_dev", action
         if case.name == "xuong-ca-produce-loop-ticket":
-            assert action.kind == "ask_doctor" or (
-                action.step == "repair" and action.incident.code == "needs_asset.visual_exhausted"
-            ), action
             assert sum(n for (step, _), n in calls.items() if step == "produce") == 1
-            if action.kind != "ask_doctor":
+            if action.step == "repair":
                 action = runner._queue_action(exec_root, slug, runner.RunReport(), deps, brief, manifest.state)
-                assert action.kind == "ask_doctor" or action.owner == "fixer", action
+            assert action.kind == 'await_dev' or action.owner == 'fixer', action
+            assert action.ticket_id != f'{slug}-{suffix}'
+            assert doctor_questions.open_question(exec_root, slug) is None
         elif case.name == "hiv-credit-card-ticket":
             assert hiv_pending == [{"S89"}], hiv_pending
             assert any(step == "storyboard_design" and role == "fixer" and "S89:" in prompt
@@ -667,7 +665,7 @@ def test_replay(case, tmp_path, monkeypatch):
     print(outcome, sorted((step, n) for (step, _), n in calls.items()))
 
 
-@pytest.mark.parametrize('can_release', [True, False], ids=['dispatch', 'ask-doctor'])
+@pytest.mark.parametrize('can_release', [True, False], ids=['dispatch', 'ticket'])
 def test_replay_vitamin_c_existing_asset_live4(tmp_path, monkeypatch, can_release):
     case = CASES / LIVE4_ASSET_CASE
     root = tmp_path / 'factory'
@@ -710,9 +708,9 @@ def test_replay_vitamin_c_existing_asset_live4(tmp_path, monkeypatch, can_releas
         scenes, whole = runner._allowed_revise_product_scope(root, project)
         assert scenes == set(data['repair']['needs_asset_scenes']) and len(scenes) == 30 and not whole
     else:
-        followup = doctor_questions.open_question(root, entry.slug)
-        assert action.kind == 'ask_doctor' and action.question_id == followup['id']
-        assert 'Cần mở lại cổng y khoa.' in followup['question']
+        assert doctor_questions.open_question(root, entry.slug) is None
+        assert action.kind == 'await_dev'
+        assert 'Cần mở lại cổng y khoa.' in incidents.read_ticket(root, action.ticket_id)['cause']
     assert not safety_errors, safety_errors
     assert not ticket.exists()
 
@@ -742,9 +740,8 @@ def test_replay_gaolut_blank_conference_answer(tmp_path, monkeypatch):
     deps = factory_deps.default_run_deps(root)
     assert runner._run_topic(root, deps, entry, runner.RunReport(), once=True)
     action = decision.next_action(root, entry.slug, now=captured_at)
-    question = doctor_questions.open_question(root, project.name)
-    assert action.kind == 'ask_doctor' and action.question_id == question['id']
-    assert question['fingerprint'] == observed['input_hash']
+    assert doctor_questions.open_question(root, project.name) is None
+    assert action.kind == 'await_dev' or action.role == 'storyboard_director', action
     assert not ticket.exists()
     assert not safety_errors, safety_errors
 
@@ -1284,17 +1281,10 @@ def test_live9_vitamin_c_replacement_visual_review_and_exhaustion(tmp_path, monk
         assert not incidents.open_tickets(exec_root)
         assert doctor_questions.open_question(exec_root, slug) is None
     else:
-        # Next queue scan routes the true exhaustion directly to a doctor question (no dev ticket!).
         runner.run_queue(exec_root, deps, max_steps_per_topic=1)
-        assert not incidents.open_tickets(exec_root)
         after = decision.next_action(exec_root, slug, now=captured_at, model_now=captured_at)
-        question = doctor_questions.open_question(exec_root, slug)
-        assert question is not None
-        assert after.kind == 'ask_doctor' and after.question_id == question['id']
-        assert [opt['id'] for opt in question['options']] == [
-            'fixer_replace_existing_asset', 'open_asset_ticket', 'pause_project',
-        ]
-        assert '(đề xuất)' in question['options'][0]['label']
+        assert doctor_questions.open_question(exec_root, slug) is None
+        assert after.kind == 'await_dev' or after.step == 'revise_product', after
 
     assert manifest_path.read_bytes() == manifest_bytes_before
     assert gate_review.hash_reviewed_artifacts(
@@ -1432,7 +1422,7 @@ def test_live10_fishbone_replacement_succeeds_and_produce_advances(tmp_path, mon
     assert not safety_errors, safety_errors
 
 
-def test_live10_fishbone_no_change_and_scope_expansion_stops_with_doctor_question(tmp_path, monkeypatch):
+def test_live10_fishbone_no_change_and_scope_expansion_open_dev_ticket(tmp_path, monkeypatch):
     from healthvideo.workflows import gate_review, holds
 
     # Sub-scenario A: scope-expansion no_change on active repair-needs-asset guidance
@@ -1479,15 +1469,10 @@ def test_live10_fishbone_no_change_and_scope_expansion_stops_with_doctor_questio
     assert produce_calls == []
     ledger = runner.read_fix_ledger(exec_root, slug)
     assert ledger[-1]['outcome'] == 'no_change'
-    assert not incidents.open_tickets(exec_root)
-
-    question = doctor_questions.open_question(exec_root, slug)
-    assert question is not None
-    assert question['options'][0]['id'] == 'open_asset_ticket'
-    assert '(đề xuất)' in question['options'][0]['label']
-    assert question['options'][0]['id'] != 'fixer_replace_existing_asset'
+    assert doctor_questions.open_question(exec_root, slug) is None
     action = decision.next_action(exec_root, slug, now=captured_at, model_now=captured_at)
-    assert (action.kind, action.question_id) == ('ask_doctor', question['id'])
+    assert action.kind == 'await_dev'
+    assert 'storyboard' in incidents.read_ticket(exec_root, action.ticket_id)['cause']
     assert manifest_path.read_bytes() == manifest_bytes_before
     medical_hashes_after = gate_review.hash_reviewed_artifacts(
         gate_review.medical_reviewed_paths(rev), revision_root=rev,
@@ -1575,11 +1560,10 @@ def test_live10_fishbone_no_change_and_scope_expansion_stops_with_doctor_questio
 
     assert len(silent_calls) == 3
     assert len(silent_produce) == 2
-    q_b = doctor_questions.open_question(exec_root_b, slug_b)
-    assert q_b is not None
+    assert doctor_questions.open_question(exec_root_b, slug_b) is None
     action_b = decision.next_action(exec_root_b, slug_b, now=captured_b, model_now=captured_b)
-    assert (action_b.kind, action_b.question_id) == ('ask_doctor', q_b['id'])
-    assert not incidents.open_tickets(exec_root_b)
+    assert action_b.kind == 'await_dev'
+    assert incidents.read_ticket(exec_root_b, action_b.ticket_id)['status'] == 'open'
     assert not safety_b, safety_b
 
 

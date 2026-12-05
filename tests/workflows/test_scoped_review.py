@@ -200,9 +200,8 @@ def test_script_round_two_packet_and_score_freezing_and_doctor_card(tmp_path):
     assert second['scores']['hinh_anh'] == first['scores']['hinh_anh'] == 8
     from healthvideo.workflows import doctor_questions
 
-    assert sr.next_script_action(project, root=tmp_path) == 'wait_doctor'
-    question = doctor_questions.open_question(tmp_path, project.name)
-    assert question is not None and question['station'] == '07' and question['kind'] == 'stuck_issue'
+    assert sr.next_script_action(project, root=tmp_path) == 'retry_auto'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
     assert read_yaml(project / 'revisions/001' / sr.LOG)['rounds'][-1]['passed'] is False
 
 
@@ -287,9 +286,8 @@ def test_product_round_two_packet_boundaries_and_stuck(tmp_path):
     pr.record_review(project, pr.render_hash(project))
     from healthvideo.workflows import doctor_questions
 
-    assert pr.next_product_action(project, root=tmp_path) == 'wait_doctor'
-    question = doctor_questions.open_question(tmp_path, project.name)
-    assert question is not None and question['station'] == '12' and question['kind'] == 'stuck_issue'
+    assert pr.next_product_action(project, root=tmp_path) == 'retry_auto'
+    assert doctor_questions.open_question(tmp_path, project.name) is None
 
 
 def test_medical_rework_only_authorizes_explicit_ids(tmp_path):

@@ -45,6 +45,7 @@ from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.telemetry import ACTIVITY_FILE
 from healthvideo.workflows import (
     app_update,
+    auto_resolution,
     change_request,
     chat,
     doctor_questions,
@@ -1131,7 +1132,7 @@ def _delegate_content_fix(
 
     if use_revise_product:
         local_r5 = failure is not None and incidents.is_local_r5_production(failure)
-        effective_role = role if source == 'doctor-escalation' or local_r5 else 'editor'
+        effective_role = role if source in {'doctor-escalation', 'auto-resolution'} or local_r5 else 'editor'
         target_step = 'revise_product'
     else:
         effective_role = role
@@ -1147,7 +1148,8 @@ def _delegate_content_fix(
             }
 
         context = {'source': 'leader-repair', 'cause': plan.cause, 'revision': layout.manifest.active_revision}
-        if role == 'writer' and state == WorkflowState.DRAFT_READY:
+        if (role == 'writer' and state == WorkflowState.DRAFT_READY
+                and not (source == 'auto-resolution' and owner_targets)):
             change_request.request_change(project_dir, 'edit_script', plan.brief, context, now=now)
         elif role == 'editor' and state == WorkflowState.PRODUCTION_IN_PROGRESS:
             change_request.request_change(project_dir, 'edit_production', plan.brief, context, now=now)
@@ -2092,6 +2094,51 @@ def _diagnose_once(root: Path, slug: str, failure: incidents.Incident,
     return plan
 
 
+def prepare_auto_ticket_diagnosis(
+    root: Path, slug: str, failure: incidents.Incident, *, files: Sequence[str] = (), invoke=None,
+) -> None:
+    """Supply 3D.20 with validated code scope, using its incident-keyed diagnosis format."""
+    logs = root / 'topics/logs' / slug
+    cache = _diagnosis_cache(logs, failure)
+    if cache.is_file():
+        return
+    if files:
+        plan = Diagnosis(
+            action='repair', klass='code_defect', cause=failure.message or failure.code,
+            evidence=list(failure.evidence) or [holds.FILE], files=list(files),
+            brief=f'Xác định và sửa nguyên nhân kỹ thuật của phiếu. {failure.message}',
+        )
+    elif invoke is not None:
+        diagnostic = replace(failure, code=f'{failure.code}.dev_scope')
+        prompt = (
+            f'Khoanh phạm vi kỹ thuật cho phiếu thuộc dự án {slug}, revision {failure.revision}.\n'
+            f'{failure.message}\nBằng chứng: {list(failure.evidence)}\n'
+            'Đọc hồ sơ trước khi kết luận. Chỉ chọn action=repair nếu xác định được lỗi mã nguồn '
+            'và các file hiện có cần sửa. Ghi brief, files và test liên quan. '
+            'Nếu cần đổi nội dung y khoa hoặc chưa xác định được file, chọn action=hold. '
+            'Giữ nguyên cổng duyệt, PIN, approval, dữ liệu dự án và cấu hình tài khoản.'
+        )
+        try:
+            plan = _diagnose_once(
+                root, slug, diagnostic, prompt,
+                logs / f'dev-scope-{failure.key()[:24]}.yaml', invoke,
+            )
+        except (AllAgentsExhausted, OSError, RuntimeError, TypeError, ValueError, yaml.YAMLError):
+            return
+        if plan is None:
+            return
+    else:
+        return
+    if plan.action != 'repair' or not plan.files or plan.requires_doctor:
+        return
+    try:
+        _paths(root, plan.files)
+        _paths(root, plan.tests, tests=True)
+    except (OSError, ValueError):
+        return
+    write_yaml_atomic(cache, plan.model_dump(mode='json'))
+
+
 def _editorial_evidence(layout, failure: incidents.Incident, detail: str) -> dict:
     rev = layout.artifact_root
     stage = incidents.review_stage(failure)
@@ -2534,7 +2581,7 @@ def escalate_review_budget_exhausted(
     detail: str,
     invoke=invoke_with_failover,
 ) -> dict | None:
-    """Diagnose an exhausted review-budget stop once per evidence and escalate to the doctor."""
+    """Resolve budget stops through the bounded ladder and replay saved decisions."""
     clean_detail = str(detail or '').strip()
     layout = resolve_project_layout(project_dir)
     logs = root / 'topics/logs' / slug
@@ -2554,8 +2601,6 @@ def escalate_review_budget_exhausted(
     editorial_failure = replace(failure, input_hash=canonical_json_hash(evidence))
     product_stop_key = _product_stop_key(failure)
     reason = _normalize_incident_reason(clean_detail)
-    signature = _incident_signature(failure, clean_detail)
-
     recovered = _recover_doctor_answer(
         root, slug, layout, logs, detail=clean_detail, failure=editorial_failure,
         editorial_evidence=evidence, product_stop_key=product_stop_key,
@@ -2567,64 +2612,19 @@ def escalate_review_budget_exhausted(
     if recovered is not None:
         return None
 
-    existing_question = doctor_questions.open_question(root, slug)
-    if existing_question is not None:
-        if existing_question.get('kind') != 'escalation':
-            return None
-        if _escalation_matches_failure(
-            root, slug, existing_question, editorial_failure, signature, product_stop_key=product_stop_key,
-        ):
-            if product_stop_key or incidents.review_stage(failure, exhausted=True):
-                prior = _answered_escalation(
-                    root, slug, layout, editorial_failure, signature,
-                    product_stop_key=product_stop_key, editorial_evidence=evidence,
-                )
-                if prior is not None:
-                    _supersede_answered_duplicate(root, slug, existing_question, prior)
-                    return None
-            if not product_stop_key or existing_question.get('incident_key') == editorial_failure.key():
-                return existing_question
-    if product_stop_key:
-        prior = _answered_escalation(
-            root, slug, layout, editorial_failure, signature,
-            product_stop_key=product_stop_key, editorial_evidence=evidence,
-        )
-        if prior and any(
-            row.get('outcome') == f'doctor:{prior["id"]}'
-            for row in incidents.attempts_for(root, slug, prior.get('incident_key', ''))
-        ):
-            if existing_question is not None and existing_question.get('fingerprint') == f'escalation:{product_stop_key}':
-                _supersede_answered_duplicate(root, slug, existing_question, prior)
-            return None
-
-    if record.get('editorial_diagnosed_incident') != evidence and (
-        'editorial_diagnosed_incident' in record or 'diagnosis' in record
-    ):
-        record.pop('editorial_diagnosed_incident', None)
+    stage = incidents.review_stage(failure, exhausted=True)
+    if stage and not review_budget.review_budget_status(layout.artifact_root, stage)['exhausted']:
+        return None
+    if record.get('editorial_diagnosed_incident') != evidence:
         record.pop('diagnosis', None)
-        holds.write_repair(record_path, record)
-
-    _diagnose_editorial_stop(
-        root, slug, layout, logs=logs, detail=clean_detail, failure=editorial_failure, evidence=evidence,
-        record=record, record_path=record_path, invoke=invoke,
+        _diagnose_editorial_stop(
+            root, slug, layout, logs=logs, detail=clean_detail, failure=editorial_failure,
+            evidence=evidence, record=record, record_path=record_path, invoke=invoke,
+        )
+    return _escalate_to_supervisor(
+        root, slug, layout, reason=reason, detail=clean_detail, record=record, skip_playbook=True,
+        editorial_failure=editorial_failure, editorial_evidence=evidence, product_stop_key=product_stop_key,
     )
-    outcome = _escalate_to_supervisor(
-        root,
-        slug,
-        layout,
-        reason=reason,
-        detail=clean_detail,
-        record=record,
-        skip_playbook=True,
-        editorial_failure=editorial_failure,
-        editorial_evidence=evidence,
-        product_stop_key=product_stop_key,
-    )
-    if not (outcome or {}).get('awaiting_dev') and not (outcome or {}).get('recovered'):
-        record.update(phase='needs_attention', attention_reason=reason)
-        record.pop('dev_ticket', None)
-        holds.write_repair(record_path, record)
-    return outcome
 
 
 def _escalate_to_supervisor(
@@ -2653,7 +2653,6 @@ def _escalate_to_supervisor(
             return applied
 
     existing = doctor_questions.open_question(root, slug)
-    phase = str(rec.get('phase') or '')
     cause = str(diag.get('cause') or rec.get('attention_reason') or reason or detail).strip()
     failure = editorial_failure or _blocked_incident(root, slug, layout, detail)
     signature = _incident_signature(failure, detail)
@@ -2672,23 +2671,6 @@ def _escalate_to_supervisor(
             )
             return {'routed': asset_outcome}
     budget_stage = incidents.review_stage(failure)
-    diagnosed_options = _diagnosed_doctor_options(diag)
-    if diagnosed_options is not None:
-        options = diagnosed_options
-    elif budget_stage:
-        open_issues = (
-            editorial_evidence.get('open_issues')
-            if isinstance(editorial_evidence, dict)
-            else None
-        )
-        options = _review_budget_doctor_options(
-            budget_stage,
-            open_issues=open_issues,
-            issue_codes=tuple((failure.details or {}).get('issues', ())),
-            artifact_root=getattr(layout, 'artifact_root', None),
-        )
-    else:
-        options = _build_doctor_options(diag)
     if ((presentation_limit and failure.klass != 'deterministic_data')
             or hold
             or diag.get('requires_doctor') in {'pin', 'gate', 'account', 'safety'}
@@ -2698,7 +2680,7 @@ def _escalate_to_supervisor(
         failure = replace(failure, klass='doctor_decision')
     else:
         failure = replace(failure, klass='code_defect')
-    if existing is not None and existing.get('kind') != 'escalation':
+    if existing and existing.get('kind') in doctor_questions.ALLOWED_KINDS:
         return None
     if failure.klass == 'doctor_decision':
         prior = _answered_escalation(root, slug, layout, failure, signature,
@@ -2720,70 +2702,23 @@ def _escalate_to_supervisor(
                 return {'recovered': True, 'question_id': prior.get('id')}
             if recovered == 'awaiting_dev':
                 return {'awaiting_dev': True, 'question_id': prior.get('id')}
-            incidents.record_evidence(root, slug, failure)
-            return prior
-    if hold and not budget_stage and not any(option.get('action') for option in options):
-        return _hold_for_dev(
-            root, slug, replace(failure, klass='code_defect'), rec,
-            cause=f'Chẩn đoán yêu cầu dừng nhưng thiếu phương án cụ thể cho bác sĩ. {cause}',
-            files=tuple(diag.get('files') or ()),
-        )
-    if (existing is not None and (not product_stop_key or existing.get('incident_key') == failure.key())
-            and _escalation_matches_failure(root, slug, existing, failure, signature)):
-        return existing
-    missing = _missing_dependencies(layout, failure)
-    decision = incidents.preview_decision(root, slug, failure, missing_inputs=missing)
-    if decision.action == 'ticket':
-        return _hold_for_dev(root, slug, failure, rec, cause=cause,
-                             files=tuple(diag.get('files') or ()))
-    if decision.action != 'ask_doctor':
-        return None
-    fp = 'escalation:' + (product_stop_key or failure.key())
-    if existing is not None:
-        doctor_questions.supersede(root, slug, reason='Cập nhật chẩn đoán mới cho sự cố.')
-
-    summary = ' '.join(cause.split())[:220] or 'Sự cố cần quyết định của bác sĩ.'
-    question = f'Sự cố cần chỉ đạo của bác sĩ: {summary}'
-    context = [
-        {
-            'code': phase or 'escalation',
-            'location': f'rev {layout.manifest.active_revision} ({layout.manifest.state.value})',
-            'summary': ' '.join(str(reason or detail).split())[:200],
-        },
-    ]
-    if editorial_evidence is not None:
-        context = _editorial_context(editorial_evidence, reason or detail)
-        if editorial_evidence['budget']:
-            current = context[0]['summary']
-            question = f'Sự cố cần chỉ đạo của bác sĩ: {current}' + (f' {summary}' if diag else '')
-    if diag:
-        context.append({
-            'code': str(diag.get('action') or 'diagnosis'),
-            'location': str(diag.get('delegate_role') or 'leader'),
-            'summary': ' '.join(str(diag.get('cause') or diag.get('brief') or '').split())[:200],
-        })
-    if presentation_limit and not hold and diag.get('brief'):
-        options[0] = {
-            'id': 'retry_repair_cycle',
-            'label': 'Thợ sửa kiểm tra và chỉnh lại phần trình bày rồi dựng lại',
-            'detail': str(diag['brief']),
-            'action': 'delegate',
-            'delegate_role': 'storyboard_director',
-            'direction': str(diag['brief']),
-        }
-    return doctor_questions.ask(
-        root,
-        slug,
-        station='repair',
-        kind='escalation',
-        question=question,
-        context=context,
-        options=options,
-        allow_free_text=True,
-        fingerprint=fp,
-        signature=signature,
-        incident=failure,
+            if existing is None or existing.get('kind') != 'escalation':
+                incidents.record_evidence(root, slug, failure)
+                return prior
+    result = auto_resolution.auto_resolve(
+        root, slug, replace(failure, message=cause or failure.message), files=tuple(diag.get('files') or ()),
+        infer_owner=not presentation_limit,
     )
+    if existing is not None and existing.get('kind') == 'escalation':
+        doctor_questions.supersede(root, slug, expected_id=existing['id'],
+                                   reason='Chuyển câu hỏi lỗi quy trình sang luồng tự xử lý.')
+    if result.ticket_id:
+        rec.update(phase='awaiting_dev', dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml')
+        holds.write_repair(logs / REPORT, rec)
+        return {'awaiting_dev': True, 'ticket_id': result.ticket_id}
+    if result.role:
+        return {'recovered': True}
+    return None
 
 
 def _ticket_code(ticket: dict) -> str:
@@ -3057,69 +2992,12 @@ def _handle_validation_rejection(
         holds.write_repair(record_path, record)
         return 'retry_requested'
 
-    owner_role = str(
-        guidance.get('role') or load_company().scope_role_for_step(guidance_step).id
-    )
-    existing = doctor_questions.open_question(root, slug)
-    if existing is not None and existing.get('kind') == 'escalation':
-        existing_key = existing.get('fingerprint') or ''
-        if existing_key.startswith(f'escalation:validation:{val_key}'):
-            return 'needs_attention'
-    doctor_failure = _validation_escalation(failure, guidance_step, feedback, val_key, prior_count)
-    decision = incidents.preview_decision(root, slug, doctor_failure)
-    if decision.action == 'ask_doctor':
-        if existing is not None:
-            doctor_questions.supersede(root, slug, reason='Cập nhật câu hỏi bác sĩ về lỗi bộ kiểm lặp.')
-        direction_base = re.sub(
-            r'\n*Lỗi bộ kiểm cần tránh:.*$', '', str(guidance.get('brief') or '').strip(), flags=re.DOTALL,
-        ).strip()
-        short_feedback = persisted_guidance.truncate_utf8(feedback, 1500)
-        direction = (
-            f'{direction_base}\nLỗi bộ kiểm cần tránh: {short_feedback}'.strip()
-            if direction_base
-            else f'Sửa lại đúng phạm vi bước {guidance_step}; tránh lỗi: {short_feedback}'
-        )
-        options = [
-            {
-                'id': 'fixer_retry_directed',
-                'label': 'Thợ sửa làm lại theo chỉ đạo của bác sĩ',
-                'detail': 'Giao Thợ sửa xử lý lại đúng phạm vi bước theo chỉ đạo của bác sĩ.',
-                'action': 'delegate',
-                'delegate_role': owner_role,
-                'direction': direction,
-            },
-            {
-                'id': 'keep_existing_drop_fix',
-                'label': 'Giữ bản hiện có trên đĩa, bỏ yêu cầu sửa này',
-                'detail': 'Bỏ yêu cầu sửa đang bị bộ kiểm trả lại và giữ nguyên tệp hiện có trên đĩa.',
-            },
-            {
-                'id': 'pause_project',
-                'label': 'Tạm dừng dự án này',
-                'detail': 'Tạm dừng tự động hóa cho dự án này để xem sau.',
-            },
-        ]
-        summary = ' '.join(feedback.split())[:200]
-        doctor_questions.ask(
-            root,
-            slug,
-            station='repair',
-            kind='escalation',
-            question=f'Lỗi bộ kiểm lặp lại ở bước {guidance_step}: {summary}',
-            context=[{
-                'code': guidance_step,
-                'location': f'rev {revision} · {guidance_step}',
-                'summary': summary,
-            }],
-            options=options,
-            allow_free_text=True,
-            fingerprint=f'escalation:validation:{val_key}:{doctor_failure.key()[:12]}',
-            signature=_incident_signature(failure, detail),
-            incident=doctor_failure,
-        )
-    record.update(phase='needs_attention', attention_reason=feedback)
+    fault = _validation_escalation(failure, guidance_step, feedback, val_key, prior_count)
+    result = auto_resolution.auto_resolve(root, slug, fault, infer_owner=False)
+    record.update(phase='awaiting_dev', attention_reason=feedback,
+                  dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml' if result.ticket_id else None)
     holds.write_repair(record_path, record)
-    return 'needs_attention'
+    return 'awaiting_dev'
 
 
 def _detect_needs_asset(
@@ -3271,34 +3149,13 @@ def _ask_asset_handoff_failure(
     root: Path, slug: str, failure: incidents.Incident, question_id: str, scenes: list[str], reason: str,
     *, attempted: bool = False, missing_assets: Sequence[str] = (),
 ) -> bool:
-    location = ', '.join(scenes) or 'chưa xác định được cảnh'
     followup = replace(
         failure, input_hash=canonical_json_hash([failure.key(), 'asset-handoff', question_id, scenes]),
-        klass='doctor_decision', details={**(failure.details or {}), 'scenes': scenes},
+        message=f'{", ".join(scenes)}. {reason}',
+        details={**(failure.details or {}), 'scenes': scenes, 'missing_assets': list(missing_assets)},
+        evidence=(*failure.evidence, *missing_assets),
     )
-    summary = 'Còn cảnh cần thay hình' if attempted else 'Chưa giao được lượt thay hình có sẵn'
-    if attempted and scenes:
-        layout = resolve_project_layout(root / 'projects' / slug)
-        asset = _detect_needs_asset(layout, failure)
-        missing = [item['asset'] for item in (asset or {}).get('visual_evidence', [])
-                   if set(scenes).intersection(item['scenes'])]
-    else:
-        missing = []
-    if not missing and missing_assets:
-        missing = list(dict.fromkeys(str(m).strip() for m in missing_assets if str(m).strip()))
-    question = doctor_questions.ask(
-        root, slug, station=failure.station, kind='escalation',
-        question=f'{summary} ({location}). {reason}',
-        options=[
-            {'id': 'open_asset_ticket', 'label': 'Mở phiếu dựng hình cho dev lead (đề xuất)',
-             'detail': f'Kiểm tra phương án hình cho {location}.',
-             **({'direction': ', '.join(missing)} if missing else {})},
-            {'id': 'pause_project', 'label': 'Tạm dừng dự án',
-             'detail': 'Giữ bản hiện tại để xem lại.'},
-        ],
-        fingerprint=f'asset-handoff:{question_id}', incident=followup,
-    )
-    return question.get('status') == 'open'
+    return bool(auto_resolution.auto_resolve(root, slug, followup, infer_owner=False).ticket_id)
 
 
 def existing_asset_assignment(
@@ -3859,108 +3716,20 @@ def _handle_needs_asset(
             needs_asset_files=list(diag_files),
         )
         holds.write_repair(record_path, record)
+        chat.post_coordinator_notice(root, slug, f'Đã giao storyboard_director thay hình ở {scenes_str}.')
         return 'retry_requested'
 
-    existing = doctor_questions.open_question(root, slug)
-    if (existing is not None and existing.get('kind') == 'escalation'
-            and str(existing.get('fingerprint') or '').startswith(f'escalation:needs_asset:{key}')):
-        return 'needs_attention'
-    escalation_count = max(1, prior_count)
-    doctor_failure = _needs_asset_escalation(failure, key, escalation_count)
-    history_keys = {
-        str(item.get('incident_key') or '')
-        for item in doctor_questions.history(root, slug)
-        if item.get('status') in {'answered', 'superseded'}
-    }
-    while (
-        doctor_failure.key() in history_keys
-        or incidents.preview_decision(root, slug, doctor_failure).action != 'ask_doctor'
-    ):
-        escalation_count += 1
-        doctor_failure = _needs_asset_escalation(failure, key, escalation_count)
-        if escalation_count - max(1, prior_count) > 32:
-            break
-    if counts.get(key) != escalation_count:
-        counts[key] = escalation_count
-        record['needs_asset_counts'] = counts
-    existing_failed = _existing_asset_repair_failed(root, slug, revision, key, scenes, missing)
-    decision = incidents.preview_decision(root, slug, doctor_failure)
-    if decision.action == 'ask_doctor':
-        if existing is not None:
-            doctor_questions.supersede(root, slug, reason='Cập nhật câu hỏi bác sĩ về thiếu asset/component.')
-        fixer_option = {
-            'id': 'fixer_replace_existing_asset',
-            'label': (
-                'Thử lại: Thợ sửa thay hình có sẵn theo chỉ đạo của bác sĩ'
-                if existing_failed
-                else 'Thợ sửa thay hình có sẵn theo chỉ đạo của bác sĩ (đề xuất)'
-            ),
-            'detail': (
-                'Giao Thợ sửa (phạm vi storyboard_director) dựng lại các cảnh needs_asset '
-                'bằng asset/component đã có trong library/medanim/ và video/src/anatomy/library.json.'
-            ),
-            'action': 'delegate',
-            'delegate_role': 'storyboard_director',
-            'direction': direction,
-        }
-        ticket_option = {
-            'id': 'open_asset_ticket',
-            'label': (
-                'Mở phiếu dựng hình mới cho dev lead (đề xuất)'
-                if existing_failed
-                else 'Mở phiếu dựng hình mới cho dev lead'
-            ),
-            'detail': f'Mở phiếu kỹ thuật dựng asset/component mới: {missing_str}.',
-            'direction': missing_str,
-        }
-        pause_option = {
-            'id': 'pause_project',
-            'label': 'Tạm dừng dự án này',
-            'detail': 'Tạm dừng tự động hóa cho dự án này để xem sau.',
-        }
-        options = (
-            [ticket_option, pause_option, fixer_option]
-            if existing_failed
-            else [fixer_option, ticket_option, pause_option]
-        )
-        doctor_questions.ask(
-            root,
-            slug,
-            station='repair',
-            kind='escalation',
-            question=f'Thiếu asset/component y khoa ở {scenes_str}: {missing_str}',
-            context=[{
-                'code': 'needs_asset',
-                'location': f'rev {revision} · {scenes_str}',
-                'summary': f'Thiếu: {missing_str}',
-            }, *[
-                {
-                    'code': 'visual_last_prompt',
-                    'location': ', '.join(item['scenes']),
-                    'summary': item['last_prompt'],
-                } for item in visual_evidence
-            ], *[
-                {
-                    'code': 'visual_rejection',
-                    'location': f"{row['scene']} · {row['report']}",
-                    'summary': row['reason'],
-                } for item in visual_evidence for row in item['rejections']
-            ]],
-            options=options,
-            allow_free_text=True,
-            fingerprint=f'escalation:needs_asset:{key}:{doctor_failure.key()[:12]}',
-            signature=_incident_signature(failure, detail),
-            incident=doctor_failure,
-        )
-    record.update(
-        phase='needs_attention',
-        attention_reason=f'Thiếu asset/component y khoa: {missing_str}',
-        needs_asset_missing=missing,
-        needs_asset_scenes=scenes,
-        needs_asset_files=list(diag_files),
+    remaining = replace(
+        failure, message=f'Thiếu asset/component ở {scenes_str}: {missing_str}\n{direction}',
+        details={**(failure.details or {}), 'scenes': scenes, 'missing_assets': missing},
+        evidence=(*failure.evidence, *missing),
     )
+    result = auto_resolution.auto_resolve(root, slug, remaining, infer_owner=False, files=diag_files)
+    record.update(phase='awaiting_dev', attention_reason=remaining.message,
+                  dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml' if result.ticket_id else None,
+                  needs_asset_missing=missing, needs_asset_scenes=scenes, needs_asset_files=list(diag_files))
     holds.write_repair(record_path, record)
-    return 'needs_attention'
+    return 'awaiting_dev'
 
 
 @dataclass(frozen=True)
@@ -4398,7 +4167,8 @@ def _station07_issue_plan(layout, issues: list[dict]) -> Diagnosis:
     return Diagnosis(
         action='delegate', delegate_role='storyboard_director' if scenes else 'writer',
         cause=f'Trạm 07: {issue_id}', evidence=[script_review.LOG], target=target,
-        scenes=scenes or None, brief=f"{issue_id} ({scope}): {issue['problem']}\nYêu cầu sửa: {issue['fix']}",
+        scenes=scenes or None, brief=f"{issue_id} ({scope}): {issue.get('problem') or 'Issue còn mở.'}\n"
+        f"Yêu cầu sửa: {issue.get('fix') or 'Đối chiếu nhận xét của critic tại vị trí này.'}",
     )
 
 
@@ -4518,6 +4288,14 @@ def repair_once(
     run=subprocess.run,
     respect_cooldown: bool = False,
 ) -> str:
+    question = doctor_questions.open_question(root, slug)
+    if (question and question.get('kind') not in doctor_questions.ALLOWED_KINDS
+            and (question.get('kind') != 'escalation' or not holds.block(root, slug))):
+        if _active(root, slug):
+            return 'busy'
+        migrated = project_decision.prepare_action(root, slug)
+        if migrated.kind == 'await_dev':
+            return 'awaiting_dev'
     current = project_decision.next_action(root, slug)
     if current.kind == "paused":
         return "paused"
@@ -4531,6 +4309,12 @@ def repair_once(
         return "cooldown"
     if _active(root, slug):
         return "busy"
+    if respect_cooldown and current.ticket_id:
+        ticket = incidents.read_ticket(root, current.ticket_id)
+        if ticket['code'].startswith('auto_resolution.') and (
+            fault := incidents.incident_by_key(root, slug, ticket['incident_key'])
+        ):
+            prepare_auto_ticket_diagnosis(root, slug, fault, files=ticket.get('files', ()), invoke=invoke)
     if retire_script_dispatch(root, slug):
         return 'retry_requested'
     if current.superseded_asset_guidance:
@@ -4570,7 +4354,12 @@ def repair_once(
                 return _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
             finally:
                 _repair_claim.reset(token)
-    return _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
+    outcome = _repair_once(root, slug, invoke=invoke, respect_cooldown=respect_cooldown)
+    if outcome == 'idle' and current.ticket_id:
+        ticket = incidents.read_ticket(root, current.ticket_id)
+        if ticket['status'] == 'open' and ticket['code'].startswith('auto_resolution.'):
+            return 'awaiting_dev'
+    return outcome
 
 
 def _auto_release_ticket(root: Path, slug: str, ticket: dict) -> dict:
@@ -4728,7 +4517,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             incidents.mark_ticket_obsolete(
                 root,
                 str(open_t['id']),
-                reason='Hết lượt chấm là quyết định của bác sĩ; chuyển sang câu hỏi bác sĩ.',
+                reason='Chuyển phiếu hết lượt cũ sang luồng tự xử lý.',
             )
             if waiting_dev and open_t.get('cause'):
                 detail = str(open_t['cause'])
@@ -4751,7 +4540,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             incidents.mark_ticket_obsolete(
                 root,
                 str(ticket['id']),
-                reason='Hết lượt chấm là quyết định của bác sĩ; chuyển sang câu hỏi bác sĩ.',
+                reason='Chuyển phiếu hết lượt cũ sang luồng tự xử lý.',
             )
         if waiting_dev and ticket.get('cause'):
             detail = str(ticket['cause'])
@@ -4882,22 +4671,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     editorial_failure = replace(failure, input_hash=canonical_json_hash(evidence)) if evidence else failure
     product_stop_key = _product_stop_key(failure) if editorial_stop else ''
     existing_question = doctor_questions.open_question(root, slug)
-    if existing_question is not None:
-        if existing_question.get('kind') != 'escalation':
-            return 'needs_attention'
-        if _escalation_matches_failure(
-            root, slug, existing_question, editorial_failure, signature, product_stop_key=product_stop_key,
-        ):
-            if product_stop_key or incidents.review_stage(failure, exhausted=True):
-                prior = _answered_escalation(root, slug, layout, editorial_failure, signature,
-                                             product_stop_key=product_stop_key, editorial_evidence=evidence)
-                if prior is not None:
-                    _supersede_answered_duplicate(root, slug, existing_question, prior)
-                    return 'needs_attention'
-            # A legacy product key can identify the family of stops but cannot
-            # prove that the open question describes the current review evidence.
-            if not product_stop_key or existing_question.get('incident_key') == editorial_failure.key():
-                return 'needs_attention'
+    if existing_question is not None and existing_question.get('kind') != 'escalation':
+        return 'needs_attention'
     if evidence is not None:
         # This is an editorial stop awaiting doctor guidance, not a repair incident.
         if product_stop_key:

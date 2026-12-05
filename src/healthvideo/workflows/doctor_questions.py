@@ -22,6 +22,7 @@ QUESTION_FILE = 'doctor-question.yaml'
 HISTORY_FILE = 'doctor-questions-history.yaml'
 MAX_SUMMARY_CHARS = 200
 MAX_FREE_TEXT_CHARS = 4000
+ALLOWED_KINDS = frozenset({'pronunciation', 'tts_qa', 'medical_content', 'feedback_clarification'})
 _SLUG_RE = re.compile(r'^[a-z0-9-]+$')
 
 
@@ -509,12 +510,17 @@ def ask(
     question_clean = str(question or '').strip()
     if not station_clean:
         raise ValueError('Thiếu mã trạm cho câu hỏi bác sĩ.')
-    if not kind_clean:
-        raise ValueError('Thiếu loại câu hỏi bác sĩ.')
+    if kind_clean not in ALLOWED_KINDS:
+        raise ValueError(f'Loại câu hỏi bác sĩ không hợp lệ: {kind_clean!r}')
     if not question_clean:
         raise ValueError('Thiếu nội dung câu hỏi bác sĩ.')
 
     normalized_options = _normalize_options(options)
+    if kind_clean == 'medical_content' and (
+        sum(opt.get('action') in {'revise_script', 'reassess_evidence'} for opt in normalized_options) < 2
+        or any(opt['id'] in {'pause_project', 'drop', 'drop_issue'} for opt in normalized_options)
+    ):
+        raise ValueError('Câu hỏi y khoa cần ít nhất hai hướng sửa có thể thực hiện.')
     normalized_context = _normalize_context(context)
     fp_clean = str(fingerprint or '').strip()
     sig_clean = str(signature or '').strip()
@@ -639,6 +645,9 @@ def answer(
             raise ValueError('Chọn một phương án hoặc nhập ý kiến trả lời.')
     elif clean_text and not data.get('allow_free_text'):
         raise ValueError('Câu hỏi này không cho phép nhập chữ tự do.')
+    if (data.get('kind') == 'feedback_clarification' and not clean_text
+            and opt_id in {'specify_lines', 'quote_feedback_target'}):
+        raise ValueError('Nhập ID dòng, cảnh hoặc trích đoạn cần sửa.')
 
     answered_at = (now or datetime.now(UTC)).isoformat(timespec='seconds')
     if data.get('kind') == 'tts_qa':

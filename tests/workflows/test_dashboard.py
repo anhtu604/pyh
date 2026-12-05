@@ -10,6 +10,7 @@ from healthvideo.storage.files import read_yaml
 from healthvideo.workflows import dashboard, factory
 from tests.helpers import (
     create_v2_project_fixture,
+    legacy_doctor_question,
     read_hold_yaml,
     write_block_fixture,
     write_hold_yaml,
@@ -2520,7 +2521,6 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
     from healthvideo.workflows import (
         chat,
         dashboard_operations,
-        doctor_questions,
         production_retry,
     )
     from healthvideo.workflows.gate_review import approve_gate
@@ -2549,7 +2549,7 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
     prod_rec = read_hold_yaml(prod_retry_file)
     assert prod_rec['retry_after'] != future_iso
     write_block_fixture(logs / 'blocked.txt', 'bước produce lỗi: timeout', encoding='utf-8')
-    q = doctor_questions.ask(
+    q = legacy_doctor_question(
         tmp_path,
         project.name,
         station='repair',
@@ -2573,54 +2573,25 @@ def test_overview_includes_repair_retry_after_and_escalation_actions(tmp_path, m
     assert card['retry_after'] == prod_rec['retry_after']
 
     monkeypatch.setattr(dashboard_operations, '_retry_api', lambda: production_retry)
-    res = dashboard.answer_doctor_question(tmp_path, project.name, {
-        'question_id': q['id'],
-        'option_id': 'retry_repair_cycle',
-        'text': '',
-        'expected_revision': '001',
-    })
-    assert res['answered']['status'] == 'answered'
-    assert not (logs / 'blocked.txt').exists()
-    assert (tmp_path / 'cache/xuong-wakeup.stamp').is_file()
-    updated_rep = read_hold_yaml(logs / 'leader-repair.yaml')
-    assert updated_rep['attempts_before_incident'] == 2
-    assert 'phase' not in updated_rep
-
-    q2 = doctor_questions.ask(
-        tmp_path,
-        project.name,
-        station='repair',
-        kind='escalation',
-        question='Lần 2.',
-        options=[
-            {'id': 'retry_repair_cycle', 'label': 'Thử lại', 'detail': ''},
-            {'id': 'pause_project', 'label': 'Tạm dừng', 'detail': ''},
-        ],
-        fingerprint='esc-ov-2',
-    )
-    dashboard.answer_doctor_question(tmp_path, project.name, {
-        'question_id': q2['id'],
-        'option_id': 'pause_project',
-        'text': 'Để sau',
-        'expected_revision': '001',
-    })
-    assert (logs / 'paused.yaml').is_file()
+    with pytest.raises(ValueError, match='luồng tự xử lý'):
+        dashboard.answer_doctor_question(tmp_path, project.name, {
+            'question_id': q['id'],
+            'option_id': 'retry_repair_cycle',
+            'text': '',
+            'expected_revision': '001',
+        })
+    assert not (project / 'chat.jsonl').exists()
 
 
 @pytest.mark.parametrize('explicit_delegate', [False, True])
 @pytest.mark.usefixtures("fake_factory_wake")
-def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monkeypatch, explicit_delegate):
+def test_dashboard_rejects_legacy_storyboard_escalation_choices(tmp_path, monkeypatch, explicit_delegate):
     from datetime import UTC, datetime
 
     from healthvideo.storage.files import write_yaml_atomic
     from healthvideo.workflows import (
         chat,
-        doctor_questions,
-        incidents,
         product_review,
-        repair_service,
-        review_budget,
-        runner,
     )
     from healthvideo.workflows.gate_review import GateKind, approve_gate
     from tests.helpers import create_long_form_project_fixture
@@ -2642,13 +2613,10 @@ def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monke
     option = {'id': 'retry_repair_cycle', 'label': 'Chỉnh phần trình bày', 'direction': direction}
     if explicit_delegate:
         option.update(id='opt-1', action='delegate', delegate_role='storyboard_director')
-    q = doctor_questions.ask(
+    q = legacy_doctor_question(
         tmp_path, project.name, station='repair', kind='escalation', question='Chọn cách sửa.',
         options=[option, {'id': 'pause_project', 'label': 'Tạm dừng'}],
     )
-    budget_before = review_budget.review_budget_status(rev, 'product')
-    approval = rev / 'reviews/medical-approval.yaml'
-    approval_before = approval.read_bytes()
     guidance_path = logs / 'leader-guidance.yaml'
     seen = []
     original_wake = factory.wake_background
@@ -2660,59 +2628,21 @@ def test_station12_doctor_decision_routes_scoped_storyboard_work(tmp_path, monke
 
     monkeypatch.setattr(factory, 'wake_background', wake)
     payload = {'question_id': q['id'], 'option_id': option['id'], 'expected_revision': '001'}
-    dashboard.answer_doctor_question(tmp_path, project.name, payload)
-    guidance = read_yaml(guidance_path) if guidance_path.is_file() else {}
-    assert guidance.get('revision') == '001'
-    assert guidance['step'] == 'revise_product'
-    assert guidance['role'] == 'storyboard_director'
-    assert direction in guidance['brief']
-    assert all(seen) and seen
-    assert runner._allowed_revise_product_scope(tmp_path, project) == ({'S05'}, False)
-    writable = runner._step_writable_checker(tmp_path, project, 'revise_product', guidance['role'])
-    assert writable(incidents.Target(file='storyboard/storyboard.yaml', scene='S05'))
-    assert not writable(incidents.Target(file='storyboard/storyboard.yaml', scene='S06'))
-    assert not incidents.open_tickets(tmp_path)
-    assert not (logs / 'blocked.txt').exists()
-    assert approval.read_bytes() == approval_before
-    budget_after = review_budget.review_budget_status(rev, 'product')
-    assert budget_after['used'] == budget_before['used']
-    assert budget_after['events'] == budget_before['events']
-    assert budget_after['limit'] == budget_before['limit'] + 1
-    assert [grant['grant_id'] for grant in budget_after['grants']] == [f"doctor:{q['id']}"]
-    snapshot = guidance_path.read_bytes()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='luồng tự xử lý'):
         dashboard.answer_doctor_question(tmp_path, project.name, payload)
-    assert repair_service.apply_reopen_or_delegate(
-        tmp_path, project.name, repair_service.resolve_project_layout(project),
-        direction='Sửa cả S06.', delegate_role='storyboard_director', question_id=q['id'],
-    )
-    assert guidance_path.read_bytes() == snapshot
-    assert review_budget.review_budget_status(rev, 'product') == budget_after
-
-    board_path = rev / 'storyboard/storyboard.yaml'
-    before = product_review.repair_files(project)
-    for scene, field in [('S06', 'visual'), ('S05', 'narration'), ('S05', 'claim_id'), ('S05', 'source_marker')]:
-        board = read_yaml(board_path)
-        next(item for item in board['scenes'] if item['id'] == scene)[field] = 'Thay đổi ngoài phạm vi'
-        write_yaml_atomic(board_path, board)
-        with pytest.raises(ValueError, match='[Ss]cope|S06'):
-            product_review.check_repair(project, before)
-        board_path.write_bytes(before[board_path.relative_to(tmp_path).as_posix()])
+    assert not (project / 'chat.jsonl').exists()
 
 
 @pytest.mark.parametrize(('selected_role', 'busy_boundary'), [
     ('storyboard_director', False), ('editor', False), ('pause_project', False), ('storyboard_director', True),
 ])
-def test_worker_station12_escalation_applies_the_selected_route(tmp_path, monkeypatch, selected_role, busy_boundary):
+def test_dashboard_rejects_legacy_escalation_even_during_an_active_step(tmp_path, monkeypatch, selected_role, busy_boundary):
     from dataclasses import replace
-    from datetime import UTC, datetime, timedelta
+    from datetime import UTC, datetime
 
-    from healthvideo.agents import AllAgentsExhausted
-    from healthvideo.domain.queue import QueueEntry
     from healthvideo.storage.files import canonical_json_hash, write_yaml_atomic
     from healthvideo.workflows import (
         chat,
-        doctor_questions,
         incidents,
         product_review,
         review_budget,
@@ -2739,7 +2669,6 @@ def test_worker_station12_escalation_applies_the_selected_route(tmp_path, monkey
     ]}})
     for i in range(3):
         review_budget.grant_extra_round(rev, 'product', source='doctor', issue_key='PR3-01', grant_id=f'g{i}')
-    budget_before = budget_path.read_bytes()
     status = review_budget.review_budget_status(rev, 'product')
     assert (status['used'], status['limit']) == (5, 6)
     write_yaml_atomic(rev / product_review.LOG, {'rounds': [{
@@ -2748,8 +2677,6 @@ def test_worker_station12_escalation_applies_the_selected_route(tmp_path, monkey
              'problem': 'Bảng khó đọc.', 'fix': 'Chỉnh bố cục.', 'fixable': False, 'edits': []},
         ],
     }]})
-    approval = rev / 'reviews/medical-approval.yaml'
-    approval_before = approval.read_bytes()
     raw = repair._blocked_incident(tmp_path, slug, layout, detail)
     evidence = repair._editorial_evidence(layout, raw, detail)
     failure = replace(raw, input_hash=canonical_json_hash(evidence), klass='doctor_decision')
@@ -2759,7 +2686,7 @@ def test_worker_station12_escalation_applies_the_selected_route(tmp_path, monkey
         {'label': role, 'action': 'delegate', 'delegate_role': role, 'direction': direction}
         for role in ('storyboard_director', 'editor')
     ]})
-    question = doctor_questions.ask(
+    question = legacy_doctor_question(
         tmp_path, slug, station='repair', kind='escalation', question='Chọn cách sửa trình bày.',
         signature='repair:station12_presentation_budget', options=options, incident=failure,
         context=repair._editorial_context(evidence, detail),
@@ -2781,44 +2708,11 @@ def test_worker_station12_escalation_applies_the_selected_route(tmp_path, monkey
         return delegate(*args, **kwargs)
 
     monkeypatch.setattr(repair, '_delegate_content_fix', observe_delegate)
-    dashboard.answer_doctor_question(tmp_path, slug, {
-        'question_id': question['id'], 'option_id': option_id, 'expected_revision': '001',
-    })
-    assert budget_path.read_bytes() == budget_before
-    assert approval.read_bytes() == approval_before
-    guidance_path = logs / 'leader-guidance.yaml'
-    if selected_role == 'pause_project':
-        assert (logs / 'paused.yaml').is_file()
-        assert not guidance_path.exists()
-        return
-
-    if busy_boundary:
-        assert not guidance_path.exists()
-        assert (logs / 'blocked.txt').is_file()
-        assert repair.repair_once(tmp_path, slug) == 'retry_requested'
-    assert before_guidance == [(True, 'ask_doctor')] * (2 if busy_boundary else 1)
-    guidance = read_yaml(guidance_path)
-    assert (guidance['revision'], guidance['role'], guidance['step']) == ('001', selected_role, 'revise_product')
-    assert direction in guidance['brief']
-    assert guidance['question_id'] == question['id']
-    assert runner._allowed_revise_product_scope(tmp_path, project) == ({'S05', 'S06'}, False)
-    assert not (logs / 'blocked.txt').exists()
-
-    dispatched = []
-
-    def invoke(*args, step, **kwargs):
-        dispatched.append(step)
-        raise AllAgentsExhausted(datetime.now(UTC) + timedelta(hours=1))
-
-    deps = runner.RunDeps(
-        create_project=lambda *a: project, read_state=lambda _: layout.manifest.state, reject_note=lambda _: None,
-        python_steps={}, invoke=invoke, changed_code_paths=lambda _: [], visual_review_pending=lambda _: False,
-        product_review_pending=lambda _: True, posts_ready=lambda _: True, shorts_plan_ready=lambda _: True,
-    )
-    entry = QueueEntry(slug=slug, title='Presentation', question='Fixture?', added='2026-12-01')
-    runner._run_topic(tmp_path, deps, entry, runner.RunReport(), once=True)
-    assert dispatched == ['revise_product']
-    assert budget_path.read_bytes() == budget_before
+    with pytest.raises(ValueError, match='luồng tự xử lý'):
+        dashboard.answer_doctor_question(tmp_path, slug, {
+            'question_id': question['id'], 'option_id': option_id, 'expected_revision': '001',
+        })
+    assert not (project / 'chat.jsonl').exists()
 
 
 def test_repair_summary_hides_stale_interrupted_when_project_not_blocked(tmp_path):
