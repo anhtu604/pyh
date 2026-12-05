@@ -908,7 +908,7 @@ phases:
     updated: '2026-12-05'
   - id: '3D.23'
     title: 'Chỉ hỏi bác sĩ về y khoa; mọi lỗi quy trình tự sửa'
-    status: doing
+    status: done
     owner: codex
-    note: 'Bác sĩ 2026-12-05: lỗi quy trình phải tự sửa. Danh sách trắng câu hỏi (cách đọc, nghe thử, đổi nội dung y khoa); còn lại giao vai, cấp lượt, phiếu dev.'
+    note: 'Đã gộp: câu hỏi bác sĩ chỉ còn cách đọc, nghe thử, đổi nội dung y khoa, làm rõ góp ý; lỗi quy trình tự giao vai, cấp lượt, rồi phiếu dev.'
     updated: '2026-12-05'
