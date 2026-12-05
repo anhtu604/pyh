@@ -8,6 +8,7 @@ version: 0.1.0
 
 ## Ràng buộc PYH (bắt buộc)
 - Chỉ áp dụng cho thiết kế kế hoạch/cắt clip 9:16 từ các cảnh đã duyệt y khoa (`shorts-plan.yaml` / `clip-plan.yaml`).
+- Chọn thời lượng theo nội dung trong trần 180 giây của YouTube Shorts. Giữ đúng dải cảnh, hook và outro đã khóa ở cổng y khoa.
 - **Không** trì hoãn hoặc cắt bỏ điều kiện áp dụng / cảnh báo an toàn (`safety_caveat`) để câu view; **không** tự tạo composition Remotion mới hay chạy `npx remotion still/render` (Python điều phối render và QA).
 
 ## Story Structure & Retention Arc
@@ -21,7 +22,7 @@ version: 0.1.0
 Pick one honest hook shape matching the approved script:
 - **Open loop**: Pose the exact question or paradox answered by the clip's payoff.
 - **Misconception check**: Highlight a common mistake and immediately show the real mechanism.
-- **Direct practical promise**: State the concrete thing the viewer will understand in 60–90 seconds.
+- **Direct practical promise**: State what the viewer will understand by the end of the clip.
 
 ## Loops & Re-watch
 

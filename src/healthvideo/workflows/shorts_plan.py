@@ -6,14 +6,15 @@ import re
 import threading
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from healthvideo.domain.clip_plan import (
-    CLIP_MIN_FRAMES,
     FPS,
+    MAX_CLIP_FRAMES,
     ClipPlan,
     ClipSpec,
     resolve_clip_scenes,
@@ -21,6 +22,7 @@ from healthvideo.domain.clip_plan import (
 )
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import Nonblank
+from healthvideo.domain.hook_outro import narration_matches_script
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.storage.files import (
@@ -31,13 +33,13 @@ from healthvideo.storage.files import (
 )
 from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows.draft import _project
+from healthvideo.workflows.incidents import IncidentError, ValidationIncidentError
 
 SHORTS_PLAN_ARTIFACT = "posts/shorts-plan.yaml"
 _CLAIM_REF_RE = re.compile(r"\[claim:([^\]]+)\]")
 STYLE_A_MASCOT_MAX_WIDTH_PERCENT = 28.0
 STYLE_A_SUBTITLE_POSITION = "bottom_center"
 STYLE_A_HOOK_MAX_SECONDS = 2.0
-SHORTS_CLIP_MAX_FRAMES = 90 * FPS
 
 _REVISION_LOCK_STATE = threading.local()
 _REVISION_THREAD_GUARDS_LOCK = threading.Lock()
@@ -85,7 +87,7 @@ class ShortClipSpec(BaseModel):
     end_scene_id: Nonblank
     hook_scene_id: Nonblank | None = None
     outro_scene_id: Nonblank | None = None
-    target_seconds: int = Field(ge=45, le=90)
+    target_seconds: int = Field(gt=0, le=MAX_CLIP_FRAMES // FPS)
     loop_bridge: str = ""
     caption: Nonblank
     safety_caveat: Nonblank
@@ -182,6 +184,21 @@ def _load_ledger_claims(revision: Path) -> dict[str, EvidenceClaim]:
     }
 
 
+def _validate_locked_clip_ranges(revision: Path, plan: ClipPlan) -> None:
+    from healthvideo.workflows.gate_review import MEDICAL_APPROVAL_ARTIFACT
+    from healthvideo.workflows.long_form import CLIP_PLAN_ARTIFACT
+
+    if not (revision / MEDICAL_APPROVAL_ARTIFACT).is_file():
+        return
+    _verify_medical_gate(revision, require_medical_approval=True)
+    approved = ClipPlan.model_validate(read_yaml(revision / CLIP_PLAN_ARTIFACT))
+    fields = {"first_scene_id", "last_scene_id", "hook_scene_id", "outro_scene_id"}
+    approved_ranges = {clip.id: clip.model_dump(include=fields) for clip in approved.clips}
+    for clip in plan.clips:
+        if approved_ranges.get(clip.id) != clip.model_dump(include=fields):
+            raise ValueError(f"{clip.id}: scene range, hook and outro must match the locked clip-plan")
+
+
 def _validate_and_map_shorts_plan(
     plan: ShortsPlan,
     script: Script,
@@ -237,7 +254,7 @@ def _validate_and_map_shorts_plan(
         for scene in resolve_clip_scenes(mapped, storyboard):
             if scene.script_line_id is not None:
                 line = line_by_id.get(scene.script_line_id)
-                if line is None or scene.narration != line.text:
+                if line is None or not narration_matches_script(scene.narration, line.text):
                     raise ValueError(
                         f"{clip.id}: scene {scene.id} narration diverges from approved script"
                     )
@@ -246,15 +263,16 @@ def _validate_and_map_shorts_plan(
 
     clip_plan = ClipPlan(clips=tuple(mapped_clips))
     if require_long_form_bounds:
-        validate_clip_plan(
-            clip_plan,
-            storyboard,
-            claims,
-            script=script,
-            min_frames=CLIP_MIN_FRAMES,
-            max_frames=SHORTS_CLIP_MAX_FRAMES,
-            require_style_a=True,
-        )
+        try:
+            validate_clip_plan(clip_plan, storyboard, claims, script=script, require_style_a=True)
+        except IncidentError as error:
+            incident = error.incident
+            raise ValidationIncidentError(
+                replace(
+                    incident, station="shorts_plan",
+                    target=replace(incident.target, file=SHORTS_PLAN_ARTIFACT),
+                )
+            ) from error
     return clip_plan
 
 
@@ -292,6 +310,7 @@ def sync_shorts_plan_to_clip_plan(
                 "posts/shorts-plan.yaml revision_hash does not match approved script/storyboard"
             )
 
+        # Existing outputs may use cuts saved before the locked-range rule.
         return _validate_and_map_shorts_plan(
             plan, script, storyboard, claims, require_long_form_bounds=True
         )
@@ -309,7 +328,7 @@ def load_effective_clip_specs(
 
 
 def save_shorts_plan(project_dir: Path, file_path: Path) -> Path:
-    """Validate ``ShortsPlan`` against storyboard, ledger & 60–90s bounds, then save atomically."""
+    """Validate a shorts plan against storyboard, ledger and clip-plan rules, then save atomically."""
     project = _project(project_dir)
     revision = project_dir / "revisions" / project.active_revision
     with revision_tx_lock(revision):
@@ -318,18 +337,15 @@ def save_shorts_plan(project_dir: Path, file_path: Path) -> Path:
         storyboard = Storyboard.model_validate(read_yaml(revision / "storyboard/storyboard.yaml"))
         claims = _load_ledger_claims(revision)
         plan = ShortsPlan.model_validate(read_agent_yaml(file_path))
-        for clip in plan.clips:
-            if not 60 <= clip.target_seconds <= 90:
-                raise ValueError(
-                    f"{clip.id}: target_seconds {clip.target_seconds}s must be between 60 and 90"
-                )
-        _validate_and_map_shorts_plan(
+        mapped = _validate_and_map_shorts_plan(
             plan,
             script,
             storyboard,
             claims,
             require_long_form_bounds=(storyboard.format_profile == "youtube_long"),
         )
+        if storyboard.format_profile == "youtube_long":
+            _validate_locked_clip_ranges(revision, mapped)
         stamped = plan.model_copy(update={"revision_hash": rev_hash})
         target = revision / SHORTS_PLAN_ARTIFACT
         target.parent.mkdir(parents=True, exist_ok=True)

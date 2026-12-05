@@ -170,6 +170,25 @@ def test_missing_inputs_wait(tmp_path):
     assert decide(tmp_path).action == "run"
 
 
+@pytest.mark.parametrize(("station", "exists", "owner"), [
+    ("shorts_plan", False, "shorts_producer"),
+    ("shorts_plan", True, "shorts_producer"),
+    ("product_review", False, "shorts_producer"),
+    ("product_review", True, "editor"),
+    ("revise_product", True, "editor"),
+    ("produce", True, "shorts_producer"),
+])
+def test_shorts_plan_incident_routes_to_owner(tmp_path, station, exists, owner):
+    target = "posts/shorts-plan.yaml"
+    if exists:
+        path = tmp_path / "projects/topic/revisions/002" / target
+        path.parent.mkdir(parents=True)
+        path.touch()
+    failure = sample(station=station, target=incidents.Target(file=target))
+    result = decide(tmp_path, failure, writable=lambda _: False)
+    assert (result.action, result.owner_role) == ("route_to_owner", owner)
+
+
 def test_technical_budget_two_then_ticket(tmp_path):
     fail(tmp_path, sample(input_hash="one"))
     fail(tmp_path, sample(input_hash="two"))

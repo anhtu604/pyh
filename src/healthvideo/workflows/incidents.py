@@ -798,7 +798,12 @@ def _scope_decision(root: Path, slug: str, incident: Incident, role: str | None,
     elif path.startswith("script/"):
         owner = "writer"
     elif path == "posts/shorts-plan.yaml":
-        owner = "editor"
+        target = root / "projects" / slug / "revisions" / incident.revision / path
+        owner = (
+            "editor"
+            if incident.station in {"product_review", "revise_product"} and target.is_file()
+            else "shorts_producer"
+        )
     if denied or (writable is None and role is not None and owner and role != owner):
         if owner and role != owner:
             return Decision("route_to_owner", "Chuyển sự cố đến vai có quyền sửa đích.", owner)

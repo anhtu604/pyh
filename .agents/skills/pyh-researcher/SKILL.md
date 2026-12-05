@@ -24,10 +24,10 @@ missing_data_to: coordinator khi thiếu dữ liệu kênh; medical_expert xác 
   1. **`viral_engagement` (`0..40`)**: Mức độ thu hút và chia sẻ tự nhiên (hook rõ ràng `/10`, tính tranh cãi tự nhiên `/10`, nỗi đau/bối rối phổ biến ở Việt Nam `/10`, giá trị chia sẻ/lưu lại `/10`).
   2. **`urgency_prevention` (`0..25`)**: Mức độ khẩn cấp và lợi ích dự phòng (nguy hại nếu hiểu lầm `/15`, lợi ích dự phòng cho người trưởng thành Việt Nam `/10`).
   3. **`evidence_readiness` (`0..20`)**: Mức sẵn sàng bằng chứng y khoa (có Europe PMC/WHO/Bộ Y tế `/10`, có thể phân định rõ ràng `/10`).
-  4. **`short_feasibility` (`0..15`)**: Khả thi dựng video ngắn 45–90s (dễ minh họa cơ chế/so sánh `/10`, gọn gàng chi phí thấp `/5`).
+  4. **`short_feasibility` (`0..15`)**: Khả thi dựng clip dọc có thời lượng phù hợp nội dung, tối đa 180 giây (dễ minh họa cơ chế/so sánh `/10`, gọn gàng chi phí thấp `/5`).
 - Phân hạng: **A (`80–100`)**, **B (`65–79`)**, **C (`< 65`)**.
 - Chỉ đề xuất chủ đề có căn cứ y khoa xác minh được (Europe PMC/DOI/tổ chức uy tín) hoặc tín hiệu tranh luận công khai thật; **tuyệt đối không bịa nguồn, PMID/DOI hay số liệu tương tác**.
-- Đề xuất định dạng phù hợp (`vertical_clip` 45–90s, `youtube_long`, hoặc `both`) kèm `doctor_review_points` nêu rõ điểm bác sĩ cần lưu ý trước khi duyệt.
+- Đề xuất định dạng phù hợp (`vertical_clip`, `youtube_long`, hoặc `both`) kèm `doctor_review_points` nêu rõ điểm bác sĩ cần lưu ý trước khi duyệt.
 
 ## 2. Phân tích hiệu quả kênh (`channel_analytics`)
 - Chỉ sử dụng quan sát thật từ `topics/channel-metrics.yaml`: API tài khoản được cấp quyền,

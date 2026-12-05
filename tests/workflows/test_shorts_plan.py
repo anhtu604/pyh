@@ -58,6 +58,94 @@ def _approved_long_form(tmp_path: Path, *, claim_on_s03: bool = False) -> Path:
     return project
 
 
+def _short_clip(**updates) -> dict:
+    return {
+        "id": "CL01", "title": "Clip thử nghiệm", "hook_text": "Hook",
+        "start_scene_id": "S01", "end_scene_id": "S02", "target_seconds": 70,
+        "caption": "Caption", "safety_caveat": "Giữ cảnh báo", "safe_zone_checked": True,
+        **updates,
+    }
+
+
+@pytest.mark.parametrize("change_word", [False, True])
+def test_save_shorts_plan_checks_anatomy_3d_narration(tmp_path: Path, change_word: bool) -> None:
+    project = create_long_form_project_fixture(tmp_path)
+    board_path = project / "revisions/001/storyboard/storyboard.yaml"
+    board = read_yaml(board_path)
+    scene = board["scenes"][1]
+    first, rest = scene["narration"].split(" ", 1)
+    scene.update(
+        visual="anatomy_3d", anatomy=None, beats=[],
+        narration=f"{'Khác' if change_word else first}\n{rest}",
+        anatomy3d={
+            "template": "organ_zoom", "organs": ["liver"], "zoom_chain": ["Gan"],
+            "beats": [{"line": 1, "tier": "Gan"}, {"line": 2, "tier": "Gan"}],
+        },
+    )
+    write_yaml_atomic(board_path, board)
+    if change_word:
+        with pytest.raises(ValueError, match="S02 narration diverges from approved script"):
+            _write_shorts(project, tmp_path, [_short_clip()])
+    else:
+        approve_gate(project, GateKind.MEDICAL, reviewer=REVIEWER, now=NOW)
+        _write_shorts(project, tmp_path, [_short_clip()])
+        assert shorts_plan_ready(project)
+
+
+def test_save_shorts_plan_accepts_locked_94_point_8_second_clip(tmp_path: Path) -> None:
+    project = create_long_form_project_fixture(tmp_path)
+    revision = project / "revisions/001"
+    board_path = revision / "storyboard/storyboard.yaml"
+    board = read_yaml(board_path)
+    board["scenes"][0]["duration_frames"] += 427
+    board["scenes"][1]["start_frame"] += 427
+    board["scenes"][1]["duration_frames"] += 427  # 1990 + 854 = 2844 frames including CTA.
+    for scene in board["scenes"][2:]:
+        scene["start_frame"] += 854
+    write_yaml_atomic(board_path, board)
+    approve_gate(project, GateKind.MEDICAL, reviewer=REVIEWER, now=NOW)
+    clip_path = revision / "script/clip-plan.yaml"
+    approval_path = revision / "reviews/medical-approval.yaml"
+    locked_artifacts = clip_path.read_bytes(), approval_path.read_bytes()
+
+    saved = _write_shorts(project, tmp_path, [_short_clip(target_seconds=95)])
+
+    assert read_yaml(saved)["clips"][0]["target_seconds"] == 95
+    mapped, = sync_shorts_plan_to_clip_plan(revision).clips
+    assert (mapped.id, mapped.first_scene_id, mapped.last_scene_id) == ("CL01", "S01", "S02")
+    assert (clip_path.read_bytes(), approval_path.read_bytes()) == locked_artifacts
+
+
+def test_shorts_plan_rejects_range_outside_medically_locked_clip(tmp_path: Path) -> None:
+    project = _approved_long_form(tmp_path)
+    revision = project / "revisions/001"
+    saved = _write_shorts(project, tmp_path, [_short_clip()])
+    different_cut = _short_clip(end_scene_id="S03")
+    with pytest.raises(ValueError, match="CL01: .*locked clip-plan"):
+        _write_shorts(project, tmp_path, [different_cut])
+    assert read_yaml(saved)["clips"][0]["end_scene_id"] == "S02"
+
+    clip_path = revision / "script/clip-plan.yaml"
+    changed_plan = read_yaml(clip_path)
+    changed_plan["clips"][0]["last_scene_id"] = "S03"
+    write_yaml_atomic(clip_path, changed_plan)
+    with pytest.raises(ValueError, match="current medical approval"):
+        _write_shorts(project, tmp_path, [different_cut])
+    assert read_yaml(saved)["clips"][0]["end_scene_id"] == "S02"
+
+
+def test_sync_shorts_plan_preserves_existing_cuts_created_before_lock_validation(tmp_path: Path) -> None:
+    project = _approved_long_form(tmp_path)
+    revision = project / "revisions/001"
+    saved = _write_shorts(project, tmp_path, [_short_clip()])
+    payload = read_yaml(saved)
+    payload["clips"] = [_short_clip(end_scene_id="S03")]
+    write_yaml_atomic(saved, payload)
+
+    mapped, = sync_shorts_plan_to_clip_plan(revision).clips
+    assert (mapped.first_scene_id, mapped.last_scene_id) == ("S01", "S03")
+
+
 def test_sync_shorts_plan_to_clip_plan_maps_style_a_and_preserves_caveats(tmp_path: Path) -> None:
     project = _approved_long_form(tmp_path)
     revision = project / "revisions/001"
@@ -81,7 +169,7 @@ def test_sync_shorts_plan_to_clip_plan_maps_style_a_and_preserves_caveats(tmp_pa
                 "hook_window_seconds": 1.5,
             },
             {
-                "id": "CL02",
+                "id": "CL03",
                 "title": "Nêm nhạt dần",
                 "hook_text": "Tập nêm nhạt không khó như bạn nghĩ.",
                 "start_scene_id": "S05",
@@ -96,7 +184,7 @@ def test_sync_shorts_plan_to_clip_plan_maps_style_a_and_preserves_caveats(tmp_pa
     assert shorts_plan_ready(project) is True
 
     mapped = sync_shorts_plan_to_clip_plan(revision)
-    assert [clip.id for clip in mapped.clips] == ["CL01", "CL02"]
+    assert [clip.id for clip in mapped.clips] == ["CL01", "CL03"]
     assert mapped.clips[0].first_scene_id == "S01"
     assert mapped.clips[0].last_scene_id == "S02"
     assert mapped.clips[0].mascot_max_width_percent == 25.0
@@ -190,14 +278,14 @@ def test_stale_shorts_plan_does_not_block_medical_gate_or_packet(tmp_path: Path)
         sync_shorts_plan_to_clip_plan(revision)
 
 
-def test_sync_shorts_plan_blocks_missing_caveat_and_bad_duration(tmp_path: Path) -> None:
+def test_sync_shorts_plan_blocks_missing_caveat(tmp_path: Path) -> None:
     project = _approved_long_form(tmp_path, claim_on_s03=True)
     revision = project / "revisions/001"
     rev_hash = _revision_hash(revision)
     shorts_path = revision / SHORTS_PLAN_ARTIFACT
     shorts_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # S03..S04 lasts 1890 frames (valid 60-90s duration), contains C01, but misses caveat C02 (S02).
+    # S03..S04 contains C01, but misses caveat C02 (S02).
     missing_caveat_clip = {
         "id": "CL01",
         "title": "Thiếu caveat",
@@ -218,90 +306,42 @@ def test_sync_shorts_plan_blocks_missing_caveat_and_bad_duration(tmp_path: Path)
     with pytest.raises(ValueError, match="CL01: claim C01 requires caveat C02"):
         sync_shorts_plan_to_clip_plan(revision)
 
-    # Duration exceeds 90s Shorts upper bound (2700 frames).
-    too_long_clip = {
-        "id": "CL01",
-        "title": "Quá 90 giây",
-        "hook_text": "Hook",
-        "start_scene_id": "S01",
-        "end_scene_id": "S04",
-        "target_seconds": 90,
-        "caption": "Giảm muối [claim:C01].",
-        "safety_caveat": "Mức giảm khác nhau [claim:C02].",
-        "safe_zone_checked": True,
-    }
-    with pytest.raises(ValueError, match="CL01: duration 3790 frames must be between 1800 and 2700"):
-        _write_shorts(project, tmp_path, [too_long_clip])
-    write_yaml_atomic(
-        shorts_path,
-        {"schema_version": "1.0", "revision_hash": rev_hash, "clips": [too_long_clip]},
-    )
-    with pytest.raises(ValueError, match="CL01: duration 3790 frames must be between 1800 and 2700"):
-        sync_shorts_plan_to_clip_plan(revision)
 
-    # Duration under 60s RenderInput lower bound (1800 frames): S05 alone is 1500 + 90 = 1590 frames (53s).
-    short_target_clip = {
-        "id": "CL01",
-        "title": "Dưới 60 giây",
-        "hook_text": "Hook",
-        "start_scene_id": "S05",
-        "end_scene_id": "S05",
-        "target_seconds": 53,
-        "caption": "Tóm tắt.",
-        "safety_caveat": "Hỏi bác sĩ.",
-        "safe_zone_checked": True,
-    }
-    with pytest.raises(ValueError, match="CL01: target_seconds 53s must be between 60 and 90"):
-        _write_shorts(project, tmp_path, [short_target_clip])
-    write_yaml_atomic(
-        shorts_path,
-        {"schema_version": "1.0", "revision_hash": rev_hash, "clips": [short_target_clip]},
-    )
-    with pytest.raises(ValueError, match="CL01: duration 1590 frames must be between 1800 and 2700"):
-        sync_shorts_plan_to_clip_plan(revision)
-
-
-def test_save_shorts_plan_blocks_under_60s_and_short_scene_totals_upfront(tmp_path: Path) -> None:
+def test_save_and_sync_shorts_plan_reject_duration_over_180_seconds(tmp_path: Path) -> None:
     project = _approved_long_form(tmp_path)
-    # Reject 45s target_seconds before saving posts/shorts-plan.yaml.
-    with pytest.raises(ValueError, match="CL01: target_seconds 45s must be between 60 and 90"):
-        _write_shorts(
-            project,
-            tmp_path,
-            [
-                {
-                    "id": "CL01",
-                    "title": "Quá ngắn",
-                    "hook_text": "Hook",
-                    "start_scene_id": "S01",
-                    "end_scene_id": "S02",
-                    "target_seconds": 45,
-                    "caption": "Giảm muối [claim:C01].",
-                    "safety_caveat": "Caveat [claim:C02].",
-                    "safe_zone_checked": True,
-                }
-            ],
-        )
-    # Even if target_seconds says 60, scenes S05..S05 (1590 frames incl CTA) are blocked at save time.
-    with pytest.raises(ValueError, match="CL01: duration 1590 frames must be between 1800 and 2700"):
-        _write_shorts(
-            project,
-            tmp_path,
-            [
-                {
-                    "id": "CL01",
-                    "title": "Cảnh dưới 1800f",
-                    "hook_text": "Hook",
-                    "start_scene_id": "S05",
-                    "end_scene_id": "S05",
-                    "target_seconds": 60,
-                    "caption": "Tóm tắt.",
-                    "safety_caveat": "Hỏi bác sĩ.",
-                    "safe_zone_checked": True,
-                }
-            ],
-        )
-    assert not (project / "revisions/001" / SHORTS_PLAN_ARTIFACT).exists()
+    revision = project / "revisions/001"
+    shorts_path = revision / SHORTS_PLAN_ARTIFACT
+    too_long_clip = _short_clip(end_scene_id="S06", target_seconds=180)
+    error = "CL01: duration 5590 frames exceeds maximum 5400 frames"
+    with pytest.raises(ValueError, match=error):
+        _write_shorts(project, tmp_path, [too_long_clip])
+    assert not shorts_path.exists()
+    shorts_path.parent.mkdir(parents=True, exist_ok=True)
+    write_yaml_atomic(
+        shorts_path,
+        {"revision_hash": _revision_hash(revision), "clips": [too_long_clip]},
+    )
+    with pytest.raises(ValueError, match=error):
+        sync_shorts_plan_to_clip_plan(revision)
+    assert not shorts_plan_ready(project)
+    with pytest.raises(ValidationError, match="target_seconds"):
+        _write_shorts(project, tmp_path, [_short_clip(target_seconds=181)])
+
+
+def test_save_shorts_plan_accepts_locked_clip_under_45_seconds(tmp_path: Path) -> None:
+    project = create_long_form_project_fixture(tmp_path)
+    revision = project / "revisions/001"
+    clip_path = revision / "script/clip-plan.yaml"
+    clip_plan = read_yaml(clip_path)
+    clip_plan["clips"][2]["first_scene_id"] = "S06"  # 300 frames + 90 CTA frames.
+    write_yaml_atomic(clip_path, clip_plan)
+    approve_gate(project, GateKind.MEDICAL, reviewer=REVIEWER, now=NOW)
+
+    _write_shorts(project, tmp_path, [
+        _short_clip(id="CL03", start_scene_id="S06", end_scene_id="S06", target_seconds=13),
+    ])
+    mapped, = sync_shorts_plan_to_clip_plan(revision).clips
+    assert (mapped.first_scene_id, mapped.last_scene_id) == ("S06", "S06")
 
 
 def test_sync_shorts_plan_blocks_narration_drift_and_tampered_style_a(tmp_path: Path) -> None:

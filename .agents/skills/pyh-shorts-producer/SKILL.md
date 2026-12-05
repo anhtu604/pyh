@@ -1,6 +1,6 @@
 ---
 name: pyh-shorts-producer
-description: Use when PYH shorts_plan designs standalone or extracted 9:16 vertical Shorts/Reels/TikTok plans (45-90s hooks, loop bridges, safe zones) in posts/shorts-plan.yaml.
+description: Use when PYH shorts_plan designs standalone or extracted 9:16 vertical Shorts/Reels/TikTok plans with hooks, loop bridges, and safe zones in posts/shorts-plan.yaml.
 ---
 
 ## Hợp đồng R5.3.4
@@ -23,7 +23,7 @@ missing_data_to: writer/medical_expert nếu cần lời mới qua cổng y khoa
 
 ## Phán đoán công việc
 - Khi có nhiều đoạn ứng viên, dùng tiêu chí từ [OpenMontage Clip Factory](https://github.com/OpenMontageInc/OpenMontage/blob/main/pipeline_defs/clip-factory.yaml). Đọc mỗi đoạn như một video độc lập. Loại đoạn bắt đầu hoặc kết thúc giữa câu, cần cảnh trước mới hiểu, hoặc thiếu điều kiện áp dụng và cảnh báo y khoa. Trong số đoạn còn lại, ưu tiên đoạn vào ý sớm và trả lời trọn câu mở đầu.
-- Thiết kế từ 1–4 kịch bản clip dọc 9:16 (`target_seconds` **45–90 giây**, khuyến nghị **60–90 giây** khi ánh xạ sang `clip-plan.yaml`) theo **Chuẩn phong cách PYH — Hướng A (9:16)**, có thể đứng độc lập hoàn chỉnh cho YouTube Shorts, TikTok và Facebook Reels:
+- Thiết kế từ 1–4 clip dọc 9:16 đứng độc lập theo **Chuẩn phong cách PYH — Hướng A (9:16)**. Chọn thời lượng theo nội dung trong trần 180 giây của YouTube Shorts, tính cả hook, outro và CTA. Với clip đã khóa trong `clip-plan.yaml`, giữ đúng ID, dải cảnh, hook và outro đã duyệt.
   - **Hook 0–2 giây đầu (`hook_text`, `hook_window_seconds <= 2.0`)**: nêu ngay câu hỏi gắt hoặc hiểu lầm đời thường có trong nội dung đã duyệt y khoa trong 2 giây đầu; KHÔNG giật tít hứa chữa khỏi, KHÔNG phóng đại.
   - **Mascot 9:16 (`mascot_max_width_percent <= 28`)**: mascot có sẵn chỉ ở câu chốt, vắng giải phẫu cận; khi có, chiếm tối đa **28% chiều rộng** khung hình 9:16, không che sơ đồ cơ chế hay phụ đề.
   - **Phụ đề giữa dưới & An toàn hiển thị 9:16 (`subtitle_position: bottom_center`, `safe_zone_checked: true`)**: phụ đề đặt ở **giữa dưới** (1–2 dòng, `<= 24` ký tự/dòng, highlight theo từ/cụm nếu có timing Whisper); phụ đề và nhãn chính tránh 15% đỉnh, 22% đáy (mô tả/caption) và cột nút phải (`~100–120px` trên khung 1080×1920).

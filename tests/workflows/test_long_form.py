@@ -54,7 +54,7 @@ def test_long_form_produce_uses_posts_shorts_plan_when_present(tmp_path: Path) -
 
     approve_gate(project, GateKind.MEDICAL, reviewer=REVIEWER, now=NOW)
 
-    # Shorts plan selects 2 clips (dropping CL03) with Style A 9:16 constraints.
+    # Shorts plan selects two approved clips with Style A 9:16 constraints.
     sp_file = tmp_path / "shorts-plan.yaml"
     write_yaml_atomic(
         sp_file,
@@ -77,7 +77,7 @@ def test_long_form_produce_uses_posts_shorts_plan_when_present(tmp_path: Path) -
                     "hook_window_seconds": 1.8,
                 },
                 {
-                    "id": "CL02",
+                    "id": "CL03",
                     "title": "Thói quen nêm nhạt",
                     "hook_text": "Nêm nhạt dần để bảo vệ mạch máu.",
                     "start_scene_id": "S05",
@@ -96,7 +96,7 @@ def test_long_form_produce_uses_posts_shorts_plan_when_present(tmp_path: Path) -
     save_shorts_plan(project, sp_file)
 
     effective = load_effective_clip_specs(revision)
-    assert [clip.id for clip in effective.clips] == ["CL01", "CL02"]
+    assert [clip.id for clip in effective.clips] == ["CL01", "CL03"]
     assert effective.clips[1].first_scene_id == "S05"
     assert effective.clips[1].last_scene_id == "S06"
     assert effective.clips[0].mascot_max_width_percent == 26.0
@@ -113,14 +113,14 @@ def test_long_form_produce_uses_posts_shorts_plan_when_present(tmp_path: Path) -
     manifest = json.loads((renders / "render-manifest.json").read_text(encoding="utf-8"))
     assert manifest["clips"] == {
         "CL01": "clips/CL01.mp4",
-        "CL02": "clips/CL02.mp4",
+        "CL03": "clips/CL03.mp4",
     }
     assert (renders / "clips/CL01.mp4").is_file()
-    assert (renders / "clips/CL02.mp4").is_file()
-    assert not (renders / "clips/CL03.mp4").exists()
+    assert (renders / "clips/CL03.mp4").is_file()
+    assert not (renders / "clips/CL02.mp4").exists()
 
-    cl02_input = json.loads((renders / "clips/CL02.render-input.json").read_text(encoding="utf-8"))
-    assert [scene["id"] for scene in cl02_input["scenes"]] == ["S05", "S06"]
+    cl03_input = json.loads((renders / "clips/CL03.render-input.json").read_text(encoding="utf-8"))
+    assert [scene["id"] for scene in cl03_input["scenes"]] == ["S05", "S06"]
 
 
 def test_load_effective_clip_specs_rejects_broken_shorts_plan_after_medical_gate(

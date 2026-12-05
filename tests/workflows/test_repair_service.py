@@ -1577,6 +1577,63 @@ def test_repair_reuses_diagnosis_until_dev_closes_ticket(tmp_path, monkeypatch):
 
 
 
+@pytest.mark.usefixtures("fake_factory_wake")
+def test_fixed_shorts_plan_ticket_resumes_producer(tmp_path):
+    from healthvideo.agents import AgentResult
+    from healthvideo.workflows import decision, gate_review, runner, shorts_plan
+    from tests.helpers import create_long_form_project_fixture
+
+    project = create_long_form_project_fixture(tmp_path / 'projects')
+    slug = project.name
+    revision = project / 'revisions/001'
+    gate_review.approve_gate(project, gate_review.GateKind.MEDICAL, reviewer='Fixture',
+                             now=datetime(2026, 12, 5, tzinfo=UTC))
+    manifest_path = project / 'project.yaml'
+    manifest = read_yaml(manifest_path)
+    write_yaml_atomic(manifest_path, {**manifest, 'state': WorkflowState.PRODUCTION_IN_PROGRESS.value})
+    approval_path = revision / 'reviews/medical-approval.yaml'
+    approval = approval_path.read_bytes()
+    write_yaml_atomic(tmp_path / 'topics/queue.yaml', {'version': 1, 'entries': [
+        {'slug': slug, 'title': 'Fixture', 'question': 'Test?', 'added': '2026-12-05'},
+    ]})
+    incident = repair.incidents.Incident(
+        '001', 'shorts_plan', 'dispatch', repair.incidents.Target(file=shorts_plan.SHORTS_PLAN_ARTIFACT),
+        'shorts-fixture', 'deterministic_data',
+    )
+    handoff = repair._hold_for_dev(tmp_path, slug, incident, {'revision': '001'},
+                                   cause='Fixture: đã hết ngân sách kỹ thuật.')
+    action = decision.next_action(tmp_path, slug)
+    assert (action.kind, action.step) == ('await_dev', 'shorts_plan')
+
+    repair.incidents.close_ticket(tmp_path, handoff['ticket_id'], commit='abc1234')
+    assert repair.repair_once(tmp_path, slug) == 'retry_requested'
+    assert not repair.holds.block(tmp_path, slug)
+
+    calls = []
+
+    def invoke(agents, prompt, *, log_dir, role, **_):
+        calls.append(role)
+        proposal = tmp_path / 'shorts-input.yaml'
+        write_yaml_atomic(proposal, {'clips': [{
+            'id': 'CL01', 'title': 'Fixture', 'hook_text': 'Hook',
+            'start_scene_id': 'S01', 'end_scene_id': 'S02', 'target_seconds': 66,
+            'caption': 'Caption', 'safety_caveat': 'Giữ cảnh báo', 'safe_zone_checked': True,
+        }]})
+        shorts_plan.save_shorts_plan(project, proposal)
+        return AgentResult(agents[0].cli, True, False, log_dir / 'shorts.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project, read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None, python_steps={}, invoke=invoke,
+        changed_code_paths=lambda _: [], posts_ready=lambda _: True,
+        shorts_plan_ready=shorts_plan.shorts_plan_ready, visual_review_pending=lambda _: False,
+    )
+    assert not runner.run_queue(tmp_path, deps, once=True).blocked
+    assert calls == ['shorts_producer']
+    assert shorts_plan.shorts_plan_ready(project)
+    assert approval_path.read_bytes() == approval
+
+
 def test_production_ticket_can_be_closed_before_repair_worker_sees_it(tmp_path, monkeypatch):
     from healthvideo.workflows import production_retry
 
