@@ -592,6 +592,16 @@ def _run_anatomy3d_command(argv: list[str], log_path: Path, *, timeout: int) -> 
         raise ValueError(f"{Path(argv[0]).name} exited {result.returncode}; log: {log_path}")
 
 
+def _check_anatomy3d_paths(*paths: Path) -> None:
+    if os.name != "nt":
+        return
+    for path in paths:
+        absolute = path.absolute()
+        length = len(str(absolute).encode("utf-16-le")) // 2
+        if length > 240:
+            raise ValueError(f"Anatomy 3D path too long ({length} characters, limit 240): {absolute}")
+
+
 def _build_anatomy3d_clip(
     scene: Scene, starts: tuple[int, ...], *, blender: Path, temp: Path, log: Path,
 ) -> None:
@@ -666,21 +676,31 @@ def _render_anatomy_scene(
     if not re.fullmatch(r"[A-Za-z0-9_-]+", scene.id):
         raise ValueError(f"Unsafe anatomy_3d scene ID: {scene.id!r}")
     key = _anatomy3d_key(scene, starts, spoken_text=spoken_text, audio_ms=audio_ms, identity=identity)
-    # Keep all digest bits while shortening paths inside Windows render staging.
     public_key = urlsafe_b64encode(bytes.fromhex(key)).decode("ascii").rstrip("=")
-    relative = Path("anatomy3d") / public_key
+    # Remotion's public sync expects anatomy3d/. The full key still addresses the cache.
+    relative = Path("anatomy3d") / public_key[:13]
     public_bundle = public_dir / relative
     revision_out = revision / "render/anatomy3d"
     log = revision_out / f"{scene.id}.log"
     names = ("clip.mp4", "projected_anchors.json", "qa.json")
     if reuse_public:
+        if not public_bundle.is_dir():
+            relative = relative.with_name(public_key)
+            public_bundle = public_dir / relative
         if not (public_bundle / "clip.mp4").stat().st_size:
             raise ValueError(f"Scene {scene.id}: cached public anatomy_3d clip is empty")
         anchors, sources_used = _anatomy3d_artifacts(public_bundle, scene, starts)
     else:
+        cached = cache_dir / key
+        revision_clip = revision_out / f"{scene.id}.mp4"
+        _check_anatomy3d_paths(
+            public_bundle / "projected_anchors.json",
+            cached / "projected_anchors.json",
+            log,
+            revision_clip,
+        )
         cache_dir.mkdir(parents=True, exist_ok=True)
         revision_out.mkdir(parents=True, exist_ok=True)
-        cached = cache_dir / key
         try:
             hashes = json.loads((cached / "hashes.json").read_text(encoding="utf-8"))
             if hashes != {name: sha256_file(cached / name) for name in names}:
@@ -690,6 +710,11 @@ def _render_anatomy_scene(
             try:
                 with TemporaryDirectory(prefix=f".{scene.id}-", dir=cache_dir) as tmp:
                     temp = Path(tmp)
+                    _check_anatomy3d_paths(
+                        temp / "png/anatomy3d-12345678/frame_9999.png",
+                        temp / "bundle/projected_anchors.json",
+                        temp / "bundle/hashes.json.tmp",
+                    )
                     _build_anatomy3d_clip(scene, starts, blender=blender, temp=temp, log=log)
                     anchors, sources_used = _anatomy3d_artifacts(temp / "bundle", scene, starts)
                     replace_directory_atomic(temp / "bundle", cached)
@@ -700,8 +725,9 @@ def _render_anatomy_scene(
             shutil.copyfile(cached / name, public_bundle / name)
         with TemporaryDirectory(prefix=f".{scene.id}-", dir=revision_out) as tmp:
             temporary_clip = Path(tmp) / "clip.mp4"
+            _check_anatomy3d_paths(temporary_clip)
             shutil.copyfile(public_bundle / "clip.mp4", temporary_clip)
-            temporary_clip.replace(revision_out / f"{scene.id}.mp4")
+            temporary_clip.replace(revision_clip)
     catalog = load_catalog(ANATOMY3D_CATALOG_PATH)
     sources = (*sources_used, *(catalog.assets[key].source for key in spec.asset_keys() if key in catalog.assets))
     return anatomy3d_render_props(
@@ -1479,12 +1505,17 @@ def _produce_v2_inner(
             else:
                 use_real_remotion = _is_real_render_runner(runner)
                 bundle_dir: Path | None = None
-                staged_bundle_dir = staging_dir.parent / f"{staging_dir.name}.remotion-bundle"
+                staging_token = staging_dir.name.rsplit(".produce-", 1)[1]
+                staged_bundle_dir = staging_dir.with_name(f".bundle-{staging_token}")
                 gl, hwaccel = default_windows_gl_options()
                 use_gpu_flags = use_real_remotion or bool(os.environ.get("PYH_REMOTION_GL"))
                 render_runner = _gpu_fallback_runner(runner)
                 try:
                     if use_real_remotion:
+                        _check_anatomy3d_paths(*(
+                            staged_bundle_dir / "public" / path for path in generated_visual_hashes
+                            if path.startswith("anatomy3d/")
+                        ))
                         bundle_dir = remotion_module.create_bundle(
                             staging_dir, staged_bundle_dir,
                         )

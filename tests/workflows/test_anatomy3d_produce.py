@@ -1,5 +1,7 @@
 import json
-from pathlib import Path
+import os
+from base64 import urlsafe_b64encode
+from pathlib import Path, PureWindowsPath
 from subprocess import CompletedProcess
 
 import pytest
@@ -177,7 +179,7 @@ def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
     identity = {"code": "code", "catalog": "catalog", "blender": "version"}
     jobs, _ = anatomy_jobs
 
-    def render(data, line_frame):
+    def render(data, line_frame, *, reuse_public=False):
         board = Storyboard.model_validate({"title": "Demo", "scenes": [data]})
         script = Script(title="Demo", lines=[{"id": "L03", "text": data["narration"]}])
         timed, record = retime_storyboard(board, {"L03": 4700})
@@ -189,7 +191,7 @@ def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
         rendered = produce._prepare_anatomy3d(
             timed, script, record, alignment,
             revision=revision, public_dir=public, cache_dir=tmp_path / "shared",
-            blender=Path("blender"), identity=identity,
+            blender=Path("blender"), identity=identity, reuse_public=reuse_public,
         )
         payload = build_render_input(rendered, "audio/narration.wav").model_dump(mode="json")
         RenderInput.model_validate(payload)
@@ -198,6 +200,27 @@ def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
     data = scene_data()
     first = render(data, 75)
     assert (public / first["clipSrc"]).read_bytes() == b"mp4"
+    slug = "s" * 64
+    revision_path = PureWindowsPath("E:/Protect Your Health/projects") / slug / "revisions/001"
+    staging = revision_path / f".{slug}.produce-12345678"
+    clip_path = PureWindowsPath(first["clipSrc"])
+    assert max(
+        len(str(staging / clip_path.with_name(path.name)))
+        for path in (public / clip_path.parent.as_posix()).iterdir()
+    ) <= 240
+
+    first_cache_bundle, = (tmp_path / "shared").iterdir()
+    assert len(first_cache_bundle.name) == 64
+    assert render(data, 75, reuse_public=True) == first
+    assert len(jobs) == 1
+    legacy_key = urlsafe_b64encode(bytes.fromhex(first_cache_bundle.name)).decode("ascii").rstrip("=")
+    short_bundle = public / clip_path.parent.as_posix()
+    legacy_bundle = short_bundle.with_name(legacy_key)
+    short_bundle.rename(legacy_bundle)
+    assert render(data, 75, reuse_public=True) == {
+        **first, "clipSrc": f"anatomy3d/{legacy_key}/clip.mp4",
+    }
+    legacy_bundle.rename(short_bundle)
     (public / "video.mp4").write_bytes(b"final output")
     bundle = tmp_path / "bundle"
     sync_bundle_public(public, bundle)
@@ -213,6 +236,7 @@ def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
     assert "HuBMAP HRA (CC BY 4.0)" in first["credit"]
     data["anatomy3d"]["labels"][0]["text"] = "Lá gan"
     revision = tmp_path / "another-project/revisions/002"
+    public = tmp_path / "another-public"
     second = render(data, 75)
     assert len(jobs) == 1
     assert second["labels"][0]["text"] == "Lá gan"
@@ -239,6 +263,21 @@ def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
     assert len(jobs) == 6
     assert jobs[-1]["params"]["view"] == {"azimuth_deg": 30.0, "elevation_deg": 10.0}
     assert lao30_el10["clipSrc"] != lao30["clipSrc"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows path limit")
+def test_anatomy_public_path_over_budget_fails_before_render(tmp_path, anatomy_jobs):
+    scene = Scene.model_validate(scene_data())
+    public = tmp_path / ("p" * 160)
+    with pytest.raises(ValueError, match=r"path too long \(\d+ characters, limit 240\)") as error:
+        produce._render_anatomy_scene(
+            scene, (0, 75), spoken_text=scene.narration, audio_ms=4700,
+            revision=tmp_path / "revision", public_dir=public,
+            cache_dir=tmp_path / "cache", blender=Path("blender"), identity={},
+        )
+    assert str(public) in str(error.value)
+    assert str(error.value).endswith("projected_anchors.json")
+    assert not anatomy_jobs[0]
 
 
 def test_r5_anatomy_passes_medical_precheck_and_produces_without_shots(tmp_path, monkeypatch, anatomy_jobs):
