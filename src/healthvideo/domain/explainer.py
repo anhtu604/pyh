@@ -8,6 +8,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 Layer = Literal["anatomy", "physiology", "pathophysiology", "pathology"]
 Nonblank = Annotated[str, Field(min_length=1, pattern=r"\S")]
 _LAYER_ORDER = ("anatomy", "physiology", "pathophysiology", "pathology")
+_ANATOMY_3D_LAYER_KINDS = frozenset({"anatomy_animation", "process_animation"})
+
+
+def scene_visual_matches_layer(scene_visual: str, layer_kind: str) -> bool:
+    """Return whether a scene visual kind may realize an explainer layer kind."""
+    return scene_visual == layer_kind or (
+        scene_visual == "anatomy_3d" and layer_kind in _ANATOMY_3D_LAYER_KINDS
+    )
 
 
 class Analogy(BaseModel):

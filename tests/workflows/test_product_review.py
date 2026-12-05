@@ -1538,3 +1538,81 @@ def test_product_state_checkpoint_defers_cooperating_writers_and_preserves_budge
     assert applied_path.is_file()
     assert q['id'] in read_yaml(applied_path)['question_ids']
     assert pr.rebuild_requested(rev) is True
+
+
+@pytest.mark.parametrize("layer_id", ["L1", "L2"])
+def test_product_review_explainer_binding_allows_anatomy_3d_on_mechanism_layers(
+    tmp_path: Path, layer_id: str,
+) -> None:
+    from healthvideo.domain.storyboard import Storyboard
+    from tests.helpers import write_explainer_fixture
+
+    rev = tmp_path / "revisions/001"
+    rev.mkdir(parents=True)
+    write_explainer_fixture(rev, "C01")
+    storyboard = Storyboard.model_validate({
+        "title": "Test",
+        "scenes": [
+            {
+                "id": "S03",
+                "start_frame": 0,
+                "duration_frames": 90,
+                "narration": "Test narration",
+                "script_line_id": "L03",
+                "visual": "anatomy_3d",
+                "explainer_layer_id": layer_id,
+                "anatomy3d": {
+                    "template": "organ_zoom",
+                    "organs": ["liver"],
+                    "zoom_chain": ["Gan"],
+                },
+            }
+        ],
+    })
+    pr._validate_storyboard_explainer_bindings(rev, storyboard)
+
+
+@pytest.mark.parametrize(
+    ("visual", "layer_id", "expected_kind"),
+    [
+        ("anatomy_3d", "L3", "comparison"),
+        ("anatomy_3d", "L4", "timelapse"),
+        ("comparison", "L1", "anatomy_animation"),
+    ],
+)
+def test_product_review_explainer_binding_rejects_mismatched_visual(
+    tmp_path: Path, visual: str, layer_id: str, expected_kind: str,
+) -> None:
+    from healthvideo.domain.storyboard import Storyboard
+    from tests.helpers import write_explainer_fixture
+
+    rev = tmp_path / "revisions/001"
+    rev.mkdir(parents=True)
+    write_explainer_fixture(rev, "C01")
+    scene: dict = {
+        "id": "S03",
+        "start_frame": 0,
+        "duration_frames": 90,
+        "narration": "Test narration",
+        "script_line_id": "L03",
+        "visual": visual,
+        "explainer_layer_id": layer_id,
+    }
+    if visual == "anatomy_3d":
+        scene["anatomy3d"] = {
+            "template": "organ_zoom",
+            "organs": ["liver"],
+            "zoom_chain": ["Gan"],
+        }
+    elif visual == "comparison":
+        scene["anatomy"] = {
+            "subject": "heart",
+            "state": "normal",
+            "motion": "Illustrative test motion",
+        }
+    storyboard = Storyboard.model_validate({"title": "Test", "scenes": [scene]})
+    with pytest.raises(
+        ValueError,
+        match=rf"Scene S03: visual must match explainer layer {layer_id}: {expected_kind}",
+    ):
+        pr._validate_storyboard_explainer_bindings(rev, storyboard)

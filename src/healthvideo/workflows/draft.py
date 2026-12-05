@@ -21,6 +21,7 @@ from healthvideo.domain.clip_plan import (
     vertical_clip_storyboard,
 )
 from healthvideo.domain.evidence import EvidenceClaim
+from healthvideo.domain.explainer import scene_visual_matches_layer
 from healthvideo.domain.hook_outro import validate_hook_outro
 from healthvideo.domain.long_form import long_form_scenes
 from healthvideo.domain.mascot_usage import lint_mascot_usage
@@ -415,7 +416,7 @@ def _validate(
             raise ValueError(
                 f"Scene {scene.id}: unknown explainer layer {scene.explainer_layer_id}"
             )
-        if scene.visual != layer.visual.kind:
+        if not scene_visual_matches_layer(scene.visual, layer.visual.kind):
             raise ValueError(
                 f"Scene {scene.id}: visual must match explainer layer "
                 f"{layer.id}: {layer.visual.kind}"

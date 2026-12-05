@@ -30,6 +30,7 @@ from healthvideo.domain.clip_plan import (
     validate_clip_plan,
 )
 from healthvideo.domain.evidence import EvidenceClaim
+from healthvideo.domain.explainer import scene_visual_matches_layer
 from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
 from healthvideo.domain.hook_outro import validate_hook_outro
 from healthvideo.domain.script import Script
@@ -1401,7 +1402,7 @@ def _validate_storyboard_explainer_bindings(root: Path, storyboard: Storyboard) 
         layer = layers.get(scene.explainer_layer_id)
         if layer is None:
             raise ValueError(f'Scene {scene.id}: unknown explainer layer {scene.explainer_layer_id}')
-        if scene.visual != layer.visual.kind:
+        if not scene_visual_matches_layer(scene.visual, layer.visual.kind):
             raise ValueError(
                 f'Scene {scene.id}: visual must match explainer layer '
                 f'{layer.id}: {layer.visual.kind}'

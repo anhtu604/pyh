@@ -477,3 +477,72 @@ def test_estimated_r5_precheck_uses_margin(tmp_path: Path, monkeypatch) -> None:
             }),)
         })
         validate_r5_quality(measure_r5_quality(real_timed), estimated=False)
+
+
+@pytest.mark.parametrize("layer_id", ["L1", "L2"])
+def test_draft_allows_anatomy_3d_on_mechanism_explainer_layers(
+    tmp_path: Path, layer_id: str,
+) -> None:
+    from healthvideo.workflows.draft import submit_draft
+
+    project = _evidence_ready(tmp_path)
+    board = read_yaml(SOURCE / "storyboard/storyboard.yaml")
+    scene = board["scenes"][1]
+    scene.pop("anatomy", None)
+    scene.pop("beats", None)
+    scene.update(
+        visual="anatomy_3d",
+        explainer_layer_id=layer_id,
+        anatomy3d={"template": "organ_zoom", "organs": ["liver"], "zoom_chain": ["Gan"]},
+    )
+    board_file = tmp_path / f"board-{layer_id}.yaml"
+    write_yaml_atomic(board_file, board)
+
+    submit_draft(
+        project,
+        SOURCE / "script/script.yaml",
+        board_file,
+        SOURCE / "assets/asset-manifest.yaml",
+    )
+    assert _state(project) is WorkflowState.DRAFT_READY
+
+
+@pytest.mark.parametrize(
+    ("visual", "layer_id", "expected_kind"),
+    [
+        ("anatomy_3d", "L3", "comparison"),
+        ("anatomy_3d", "L4", "timelapse"),
+        ("comparison", "L1", "anatomy_animation"),
+    ],
+)
+def test_draft_rejects_mismatched_explainer_layer_visual(
+    tmp_path: Path, visual: str, layer_id: str, expected_kind: str,
+) -> None:
+    from healthvideo.workflows.draft import submit_draft
+
+    project = _evidence_ready(tmp_path)
+    board = read_yaml(SOURCE / "storyboard/storyboard.yaml")
+    scene = board["scenes"][1]
+    scene["explainer_layer_id"] = layer_id
+    if visual == "anatomy_3d":
+        scene.pop("anatomy", None)
+        scene.pop("beats", None)
+        scene.update(
+            visual="anatomy_3d",
+            anatomy3d={"template": "organ_zoom", "organs": ["liver"], "zoom_chain": ["Gan"]},
+        )
+    else:
+        scene["visual"] = visual
+    board_file = tmp_path / f"bad-{visual}-{layer_id}.yaml"
+    write_yaml_atomic(board_file, board)
+
+    with pytest.raises(
+        ValueError,
+        match=rf"Scene {scene['id']}: visual must match explainer layer {layer_id}: {expected_kind}",
+    ):
+        submit_draft(
+            project,
+            SOURCE / "script/script.yaml",
+            board_file,
+            SOURCE / "assets/asset-manifest.yaml",
+        )

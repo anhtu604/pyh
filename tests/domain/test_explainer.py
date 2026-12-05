@@ -3,7 +3,12 @@ from copy import deepcopy
 import pytest
 from pydantic import ValidationError
 
-from healthvideo.domain.explainer import Explainer, SkippedLayer, validate_claim_refs
+from healthvideo.domain.explainer import (
+    Explainer,
+    SkippedLayer,
+    scene_visual_matches_layer,
+    validate_claim_refs,
+)
 
 
 def explainer_data() -> dict:
@@ -175,3 +180,23 @@ def test_models_are_frozen_and_forbid_extra_fields() -> None:
             type(model).model_validate({**model.model_dump(), "unexpected": True})
     with pytest.raises(ValidationError):
         Explainer.model_validate({**data, "schema_version": "2.0"})
+
+
+@pytest.mark.parametrize(
+    ("scene_visual", "layer_kind", "expected"),
+    [
+        ("anatomy_animation", "anatomy_animation", True),
+        ("process_animation", "process_animation", True),
+        ("comparison", "comparison", True),
+        ("timelapse", "timelapse", True),
+        ("anatomy_3d", "anatomy_animation", True),
+        ("anatomy_3d", "process_animation", True),
+        ("anatomy_3d", "comparison", False),
+        ("anatomy_3d", "timelapse", False),
+        ("comparison", "anatomy_animation", False),
+        ("process_animation", "anatomy_animation", False),
+        ("anatomy_animation", "anatomy_3d", False),
+    ],
+)
+def test_scene_visual_matches_layer(scene_visual: str, layer_kind: str, expected: bool) -> None:
+    assert scene_visual_matches_layer(scene_visual, layer_kind) is expected
