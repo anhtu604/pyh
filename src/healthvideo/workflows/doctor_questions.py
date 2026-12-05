@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
@@ -96,6 +97,9 @@ def _normalize_context(items: Sequence[Mapping[str, Any]] | None) -> list[dict[s
         if len(summary) > MAX_SUMMARY_CHARS:
             summary = summary[: MAX_SUMMARY_CHARS - 1].rstrip() + '…'
         entry = {'code': code, 'location': location, 'summary': summary}
+        for field in ('owner_role', 'owner', 'criterion', 'file', 'scene'):
+            if isinstance(item.get(field), str) and item[field].strip():
+                entry[field] = item[field].strip()
         if item.get('kind') == 'open_review_issue':
             entry['kind'] = 'open_review_issue'
         if type(item.get('used')) is int and type(item.get('limit')) is int:
@@ -150,58 +154,225 @@ def _stuck_inputs(reviewed_hash: str, context: Sequence[Mapping[str, Any]]) -> t
     return reviewed_hash, _context_signature(context)
 
 
-def pending_script_answer(root: Path, project: Path, revision: str) -> tuple[incidents.Incident, dict] | None:
-    """Find an unapplied Station 07 decision for the current script and revision."""
-    from healthvideo.workflows.script_review import script_hash
+@dataclass(frozen=True)
+class ScriptAnswer:
+    incident: incidents.Incident
+    row: dict
+    writer: list[dict]
+    visual: dict[str, set[str]]
+    pending_scenes: dict[str, set[str]]
+    released: bool
+    wrong_owner_at: datetime | None
 
-    current_hash = None
-    for row in reversed(history(root, project.name)):
-        if (row.get('status'), row.get('station'), row.get('kind'), row.get('revision')) != (
-            'answered', '07', 'stuck_issue', revision,
+    @property
+    def step(self) -> str:
+        if self.pending_scenes:
+            return 'storyboard_design'
+        return 'draft' if self.writer else 'script_review'
+
+    def obsolete_ticket(self, ticket: dict) -> bool:
+        opened = _parse_iso_datetime(ticket.get('opened_at'))
+        return bool(
+            not self.writer and self.wrong_owner_at and opened and opened >= self.wrong_owner_at
+            and (ticket.get('revision'), ticket.get('station'), ticket.get('code'))
+            == (self.incident.revision, 'draft', 'dispatch')
+            and (ticket.get('target') or {}).get('file') == 'script/script.yaml'
+        )
+
+
+_PART_PATH = re.compile(r'\bstoryboard[\\/]parts[\\/](S\d+)\.yaml\b', re.IGNORECASE)
+_SCENE_ID = re.compile(r'\bS\d+\b', re.IGNORECASE)
+
+
+def _visual_issue(item: dict, issue: dict, scene_for_line: dict[str, str]) -> list[str]:
+    owner = issue.get('owner_role') or issue.get('owner') or item.get('owner_role') or item.get('owner')
+    file = str(issue.get('file') or item.get('file') or '').replace('\\', '/')
+    criterion = issue.get('criterion') or item.get('criterion')
+    text = ' '.join(str(value or '') for value in (
+        file, issue.get('problem'), issue.get('fix'), item.get('summary'), item.get('location'),
+    ))
+    if owner:
+        visual = owner == 'storyboard_director'
+    elif file:
+        visual = file.startswith('storyboard/')
+    elif criterion:
+        visual = criterion == 'hinh_anh'
+    else:
+        visual = bool(re.search(r'\bstoryboard\b|\bvisual_takeaway\b', text, re.IGNORECASE)
+                      or _SCENE_ID.search(text)
+                      or text.lstrip().startswith('Hình ảnh'))
+    if not visual:
+        return []
+    scene = issue.get('scene') or item.get('scene')
+    targets = [scene] if scene else _PART_PATH.findall(text) or _SCENE_ID.findall(text)
+    known = set(scene_for_line.values())
+    targets = list(dict.fromkeys(scene.upper() for scene in targets if scene.upper() in known))
+    if not targets and (scene := scene_for_line.get(issue.get('line') or item['location'])):
+        return [scene]
+    return targets
+
+
+def script_scope_return(root: Path, project: Path, question_id: str, reason: str) -> tuple[list[str], list[str]]:
+    """Identify a writer's explicit return of a visual task with a concrete part target."""
+    from healthvideo.workflows import script_review
+
+    if not incidents.reports_scope_expansion(reason):
+        return [], []
+    scenes = list(dict.fromkeys(scene.upper() for scene in
+                               (_PART_PATH.findall(reason) or _SCENE_ID.findall(reason))))
+    if not scenes or not re.search(r'\bstoryboard\b|\bvisual_takeaway\b', reason, re.IGNORECASE):
+        return [], []
+    row = next((row for row in reversed(history(root, project.name)) if row.get('id') == question_id), {})
+    context = row.get('context') or []
+    count = len(read_yaml(script_review.script_path(project)).get('lines', []))
+    scenes = [scene for scene in scenes if scene in {f'S{index:02}' for index in range(1, count + 1)}]
+    log = script_review._log(script_review._root(project))
+    rounds = log.get('rounds') or []
+    current = rounds[-1].get('issues', []) if rounds else []
+    issues = []
+    for item in context:
+        code = item['code']
+        issue = next((issue for issue in current if issue.get('issue_id') == code
+                      and issue.get('line') == item['location']), {})
+        if (len(context) == 1 or (code and re.search(rf'\b{re.escape(code)}\b', reason))) and not any(
+            source.get(field) for source in (issue, item) for field in ('owner_role', 'owner', 'file')
         ):
-            continue
-        if not row.get('id') or not isinstance(row.get('answer'), dict):
-            continue
-        if current_hash is None:
-            current_hash = script_hash(project)
+            issues.append(code)
+    if not scenes or not issues:
+        return [], []
+    return scenes, issues
+
+
+def pending_script_answer(root: Path, project: Path, revision: str) -> ScriptAnswer | None:
+    """Route the current Station 07 decision, including legacy releases spent on the wrong role."""
+    from healthvideo.workflows import change_request, runner, script_review
+
+    candidates = [
+        row for row in reversed(history(root, project.name))
+        if (row.get('status'), row.get('station'), row.get('kind'), row.get('revision'))
+        == ('answered', '07', 'stuck_issue', revision)
+        and row.get('id') and isinstance(row.get('answer'), dict)
+    ]
+    if not candidates:
+        return None
+    log = script_review._log(script_review._root(project))
+    rounds = log.get('rounds') or []
+    if not rounds or rounds[-1].get('passed'):
+        return None
+    current_hash = script_review.script_hash(project)
+    for row in candidates:
+        context = row.get('context') or []
         failure = incidents.Incident(
             revision, '07', 'stuck_issue', incidents.Target(),
-            canonical_json_hash(_stuck_inputs(current_hash, row.get('context') or [])),
+            canonical_json_hash(_stuck_inputs(current_hash, context)),
             'doctor_decision',
         )
-        if failure.key() == row.get('incident_key'):
-            if incidents.preview_decision(root, project.name, failure).action == 'run':
-                return failure, row
+        if failure.key() != row.get('incident_key'):
+            continue
+        if log.get('doctor_guidance_id') == row['id'] and len(rounds) > int(log.get('guidance_start', 0)):
+            return None
+        released = incidents.preview_decision(root, project.name, failure).action == 'run'
+        answered_at = _parse_iso_datetime(row['answer'].get('at'))
+        if answered_at is None:
+            return None
+        # Older answers round to seconds. Their journal release records the exact time.
+        journal = holds.read(holds.path_for(root, project.name), 'journal') or {}
+        for entry in journal.get('incidents', []):
+            if entry['key'] != failure.key():
+                continue
+            release_at = next((_parse_iso_datetime(release.get('at')) for release in entry['releases']
+                               if release.get('source') == row['id']), None)
+            if release_at and release_at.replace(microsecond=0) == answered_at:
+                answered_at = release_at
             break
+        if rounds[-1].get('script_sha256') != current_hash:
+            return None
+        scene_for_line = {
+            line['id']: f'S{index:02}' for index, line in enumerate(
+                read_yaml(script_review.script_path(project)).get('lines', []), 1,
+            )
+        }
+        issues = {(item.get('issue_id'), item.get('line')): item for item in rounds[-1].get('issues', [])}
+        ledger = [
+            (item, at) for item in runner.read_fix_ledger(root, project.name)
+            if item.get('revision') == revision and (at := _parse_iso_datetime(item.get('at')))
+            and at > answered_at
+        ]
+        writer, visual = [], {}
+        for item in context:
+            code = item['code']
+            issue = issues.get((code, item['location']), {})
+            scenes = _visual_issue(item, issue, scene_for_line)
+            if not scenes and not any(
+                source.get(field) for source in (issue, item) for field in ('owner_role', 'owner', 'file')
+            ):
+                scenes = [
+                    scene for fix, _ in ledger if fix.get('owner_role') == 'writer'
+                    and fix.get('outcome') == 'no_change' and code in (fix.get('issues') or [])
+                    and incidents.reports_scope_expansion(fix.get('rejection', ''))
+                    for scene in fix.get('scenes') or [] if scene in scene_for_line.values()
+                ]
+            if not scenes:
+                writer.append(item)
+            for scene in scenes:
+                visual.setdefault(scene, set()).add(code)
+        if not visual and not released:
+            return None
+        pending = {
+            scene: codes for scene, codes in visual.items()
+            if not all(any(
+                fix.get('owner_role') == 'storyboard_director' and fix.get('outcome') == 'accepted'
+                and (scene in (fix.get('scenes') or []) or
+                     (not fix.get('scenes') and code in (fix.get('issues') or [])))
+                and (not fix.get('issues') or code in fix['issues'])
+                for fix, _ in ledger
+            ) for code in codes)
+        }
+        # A mixed answer finishes its visual work before queuing the original writer release.
+        if writer and not pending and not released and not any(
+            record['context'].get('station07_question') == row['id']
+            for _, record in change_request.pending(project)
+        ):
+            return None
+        visual_codes = set().union(*visual.values())
+        wrong_owner_at = max((
+            at for fix, at in ledger if fix.get('step') == 'draft' and fix.get('owner_role') == 'writer'
+            and fix.get('outcome') == 'rejected'
+            and set(fix.get('issues') or []).intersection(visual_codes)
+        ), default=None)
+        return ScriptAnswer(failure, row, writer, visual, pending, released, wrong_owner_at)
     return None
 
 
-def apply_script_answer(root: Path, project: Path, revision: str) -> bool:
+def apply_script_answer(root: Path, project: Path, pending: ScriptAnswer) -> bool:
     """Persist a scoped writer request before spending the Station 07 release."""
     from healthvideo.workflows import change_request
 
-    pending = pending_script_answer(root, project, revision)
-    if pending is None:
-        return False
-    failure, row = pending
+    failure, row = pending.incident, pending.row
     slug, qid = project.name, row['id']
     with incidents.claim_incident(root, slug, failure.key()) as claimed:
-        if not claimed or incidents.preview_decision(root, slug, failure).action != 'run':
+        if not claimed:
             return False
-        if not any(record['context'].get('station07_question') == qid
-                   for _, record in change_request.pending(project)):
-            answer = row['answer']
-            option = next((item for item in row['options'] if item['id'] == answer['option_id']), {})
-            directions = [option.get('label'), option.get('detail'), answer.get('text')]
-            lines = [f"- {item['location']} ({item['code']}): {item['summary']}" for item in row['context']]
-            brief = '\n'.join(['Bác sĩ giao Biên kịch xử lý các dòng kẹt ở Trạm 07.',
-                               *(part for part in directions if part), *lines])
+        existing = next(((path, record) for path, record in reversed(change_request.pending(project))
+                         if record['context'].get('station07_question') == qid), None)
+        released = incidents.preview_decision(root, slug, failure).action == 'run'
+        if not released and existing is None:
+            return False
+        answer = row['answer']
+        option = next((item for item in row['options'] if item['id'] == answer['option_id']), {})
+        directions = [option.get('label'), option.get('detail'), answer.get('text')]
+        lines = [f"- {item['location']} ({item['code']}): {item['summary']}" for item in pending.writer]
+        brief = '\n'.join(['Bác sĩ giao Biên kịch xử lý các dòng kẹt ở Trạm 07.',
+                           *(part for part in directions if part), *lines])
+        if existing is None:
             change_request.request_change(
                 project, 'edit_script', brief,
-                {'revision': revision, 'view': 'script', 'station07_question': qid},
+                {'revision': failure.revision, 'view': 'script', 'station07_question': qid},
                 now=datetime.now(UTC),
             )
-        return incidents.decide(root, slug, failure).action == 'run'
+        elif pending.visual and existing[1]['brief'] != brief:
+            write_yaml_atomic(existing[0], {**existing[1], 'brief': brief})
+        return not released or incidents.decide(root, slug, failure).action == 'run'
 
 
 def answered_for_fingerprint(root: Path, slug: str, fingerprint: str) -> dict[str, Any] | None:

@@ -144,8 +144,14 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         else:
             raw_visual_pending = visual_review_pending
             visual_review_pending = lambda: (not is_external_rev and bool(raw_visual_pending()))
+        answer = None
+        if (layout and state == layout.manifest.state == WorkflowState.DRAFT_READY and not is_external_rev
+                and not (layout.artifact_root / "reviews/medical-approval.yaml").is_file()):
+            answer = doctor_questions.pending_script_answer(root, project, revision)
         for ticket in incidents.open_tickets(root):
             if ticket.get("slug") != slug or ticket.get("revision") not in {"", None, revision}:
+                continue
+            if answer and answer.obsolete_ticket(ticket):
                 continue
             if (ticket["code"] == "conference.unresolved"
                     and ticket.get("input_hash") in (holds.read(path, "conferences") or {})):
@@ -211,6 +217,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             if not isinstance(guided_station, str) or not runner.guidance_step_allowed(state, guided_station):
                 guided_station = None
             for station in dict.fromkeys((resume, guided_station, delegated, blocked_station, step)):
+                if answer and answer.visual and answer.step != "draft" and station == "draft":
+                    continue
                 if station in runner.AGENT_STEPS:
                     loop = agent_loop_action(root, slug, revision, station)
                     if loop:
@@ -225,11 +233,10 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         if raw_until is not None and until is None:
             return _no_exit(revision, resume or step, "Model hold has no deadline.")
 
-        if (layout and state == layout.manifest.state == WorkflowState.DRAFT_READY and not is_external_rev
-                and not (layout.artifact_root / "reviews/medical-approval.yaml").is_file()
-                and (answer := doctor_questions.pending_script_answer(root, project, revision)) is not None):
-            return _run_step(root, "draft", "Bác sĩ đã chọn hướng sửa các dòng kẹt ở Trạm 07.",
-                             forced=True, incident=answer[0])
+        if answer:
+            reason = ("Chấm lại Trạm 07 sau khi Đạo diễn phân cảnh đã sửa."
+                      if answer.step == "script_review" else "Xử lý issue theo câu trả lời của bác sĩ ở Trạm 07.")
+            return _run_step(root, answer.step, reason, forced=True, incident=answer.incident)
 
         if state is None:
             if block and block.get("incident"):

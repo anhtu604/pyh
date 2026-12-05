@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
-from datetime import date
+from datetime import UTC, date, datetime
 from http.client import HTTPConnection
 from pathlib import Path
 
@@ -13,7 +13,7 @@ import pytest
 from healthvideo.agents import AgentResult
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.domain.queue import QueueEntry
-from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.storage.queue import add_to_queue
 from healthvideo.workflows import (
     chat,
@@ -21,6 +21,7 @@ from healthvideo.workflows import (
     dashboard_operations,
     doctor_questions,
     factory,
+    incidents,
     standards,
 )
 from healthvideo.workflows import product_review as pr
@@ -463,6 +464,121 @@ def test_station07_answer_releases_the_stuck_issue_to_the_writer(tmp_path, optio
     assert not change_request.pending(project)
     assert not (project / REV / 'reviews/medical-approval.yaml').exists()
     assert sr.next_script_action(project) == 'script_review'
+
+
+@pytest.mark.parametrize('scenario', ['visual', 'already_fixed', 'wrong_owner', 'unrelated_fix'])
+def test_station07_visual_answer_repairs_s37_then_rechecks(tmp_path, monkeypatch, scenario):
+    from healthvideo.workflows import change_request, decision, factory_deps, runner
+    from healthvideo.workflows import storyboard_parts as parts
+    from tests.workflows.test_script_review import _queue, _report
+
+    project = _queue(tmp_path)
+    rev = project / REV
+    script = read_yaml(rev / 'script/script.yaml')
+    script['lines'] = [{'id': f'N{i:02}', 'text': f'Lời cảnh {i}.'} for i in range(1, 38)]
+    write_yaml_atomic(rev / 'script/script.yaml', script)
+    before = (rev / 'script/script.yaml').read_bytes()
+    hashes = parts.script_hashes(rev)
+    for i, line in enumerate(script['lines'], 1):
+        scene = f'S{i:02}'
+        write_yaml_atomic(rev / 'storyboard/parts' / f'{scene}.yaml', {
+            'id': scene, 'script_line_id': line['id'], 'narration': line['text'],
+            'start_frame': (i - 1) * 100, 'duration_frames': 100,
+            'visual': 'whiteboard', 'on_screen_text': f'Nhãn {i}',
+            'script_sha256': hashes[scene],
+        })
+    monkeypatch.setattr(parts, '_validation_error', lambda _: None)
+    monkeypatch.setattr(runner, '_validate_nonstate_agent_step', lambda *_: None)
+    assert parts.assemble(rev) == []
+    criterion = 'dung_yeu_cau' if scenario == 'wrong_owner' else 'hinh_anh'
+    problem = ('Chỗ diễn giải còn rộng.' if scenario == 'wrong_owner'
+               else 'Sửa visual_takeaway trong storyboard/parts/S37.yaml.')
+    issue = {'issue_id': 'PR1-07', 'line': 'N37', 'criterion': criterion,
+             'problem': problem, 'fix': 'Thu hẹp ý.'}
+    for _ in range(2):
+        _report(project, scores=dict.fromkeys(sr.CRITERIA, 8) | {criterion: 6}, issues=[issue])
+        sr.record_review(project, sr.script_hash(project))
+    assert sr.next_script_action(project) == 'wait_doctor'
+    q = doctor_questions.open_question(tmp_path, project.name)
+    doctor_questions.answer(tmp_path, project.name, q['id'], 'rewrite_stuck_lines', 'Chỉ sửa hình S37.')
+
+    ticket = None
+    if scenario == 'unrelated_fix':
+        runner.record_fix_attempt(tmp_path, project.name, revision='001', step='storyboard_design',
+                                  owner_role='storyboard_director', scenes=['S37'], issues=['PR1-08'],
+                                  outcome='accepted')
+    if scenario == 'already_fixed':
+        inc = incidents.Incident('001', '07', 'stuck_issue', incidents.Target(),
+                                 canonical_json_hash((sr.script_hash(project), [('PR1-07', 'N37')])),
+                                 'doctor_decision')
+        assert incidents.decide(tmp_path, project.name, inc).action == 'run'
+        change_request.request_change(
+            project, 'edit_script', 'Sửa N37',
+            {'revision': '001', 'station07_question': q['id']}, now=datetime.now(UTC),
+        )
+        runner.record_fix_attempt(tmp_path, project.name, revision='001', step='storyboard_design',
+                                  owner_role='storyboard_director', scenes=['S37'], outcome='accepted')
+        runner.record_fix_attempt(tmp_path, project.name, revision='001', step='draft', owner_role='writer',
+                                  issues=['PR1-07'], outcome='rejected', rejection='script/script.yaml chưa thay đổi')
+        failure = incidents.Incident('001', 'draft', 'dispatch', incidents.Target(file='script/script.yaml'),
+                                     'old-dispatch', 'deterministic_data')
+        ticket = incidents.open_ticket(tmp_path, project.name, failure, cause='Đã hết ngân sách kỹ thuật.')
+
+    expected = {
+        'visual': ('storyboard_design', 'storyboard_director'),
+        'unrelated_fix': ('storyboard_design', 'storyboard_director'),
+        'already_fixed': ('script_review', 'script_critic'),
+        'wrong_owner': ('draft', 'writer'),
+    }[scenario]
+    action = decision.next_action(tmp_path, project.name)
+    assert (action.step, action.role) == expected
+    calls = []
+
+    def invoke(slots, prompt, *, log_dir, step, role, **kwargs):
+        calls.append((step, role))
+        if step == 'draft':
+            log = log_dir / 'agent.log'
+            log.write_text('PR1-07 nằm ngoài phạm vi. Cần sửa storyboard/parts/S37.yaml.', encoding='utf-8')
+            return AgentResult(slots[0].cli, True, False, log)
+        if step == 'storyboard_design':
+            assert parts.part_status(rev)['S37'] == 'invalid'
+            assert parts.part_status(rev)['S36'] == 'ok'
+            assert 'Chỉ sửa hình S37.' in prompt
+            part = rev / 'storyboard/parts/S37.yaml'
+            data = read_yaml(part)
+            data.pop('validation_error')
+            data.update(status='ok', visual_takeaway='Hình đã sửa.')
+            write_yaml_atomic(part, data)
+        else:
+            assert step == 'script_review'
+            _report(project, resolved_issues=[{'line': 'N37', 'criterion': criterion}])
+        return AgentResult(slots[0].cli, True, False, log_dir / 'agent.log')
+
+    deps = RunDeps(create_project=lambda *_: project, read_state=factory_deps.read_state,
+                   reject_note=factory_deps.reject_note, python_steps={},
+                   changed_code_paths=lambda _: [], invoke=invoke)
+    run_queue(tmp_path, deps, once=True)
+    assert calls == [expected]
+    if scenario == 'wrong_owner':
+        assert not runner.production_retry.agent_records(tmp_path, project.name)
+        assert not incidents.open_tickets(tmp_path)
+        assert decision.next_action(tmp_path, project.name).step == 'storyboard_design'
+        run_queue(tmp_path, deps, once=True)
+        assert calls[-1] == ('storyboard_design', 'storyboard_director')
+    if scenario != 'already_fixed':
+        assert decision.next_action(tmp_path, project.name).step == 'script_review'
+        run_queue(tmp_path, deps, once=True)
+        assert calls[-1] == ('script_review', 'script_critic')
+    else:
+        assert read_yaml(ticket)['status'] == 'obsolete'
+    assert (rev / 'script/script.yaml').read_bytes() == before
+    assert sr.next_script_action(project) == 'submit_medical'
+    assert not change_request.pending(project)
+
+
+def test_station07_explicit_owner_beats_visual_criterion():
+    issue = {'owner_role': 'writer', 'criterion': 'hinh_anh', 'problem': 'So sánh lời đọc với cảnh S37.'}
+    assert doctor_questions._visual_issue({'location': 'N37'}, issue, {'N37': 'S37'}) == []
 
 
 def test_fingerprint_dedup_and_supersede(tmp_path: Path) -> None:

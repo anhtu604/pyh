@@ -1941,7 +1941,8 @@ def _run_agent_invocation(
     log_dir: Path,
     rewriting: bool = False,
     answering: bool = False,
-    station07_edit: bool = False,
+    station07_edit: str | None = None,
+    station07_storyboard: bool = False,
     defer_validation_record: bool = False,
     mark_blocked_on_failure: bool = True,
     allow_missing_storyboard: bool = False,
@@ -2008,10 +2009,11 @@ def _run_agent_invocation(
     is_fixer = localized_storyboard_failure or _is_fixer_turn(
         root, project_dir, step, rewriting=rewriting, answering=answering, guidance=guidance,
     )
-    if step == "draft" and station07_edit:
+    if (step == "draft" and station07_edit) or station07_storyboard:
         is_fixer = False
     conference_guide = guidance if (
-        guidance and guidance.get('source') == 'case_conference' and guidance.get('step') == step
+        not station07_storyboard
+        and guidance and guidance.get('source') == 'case_conference' and guidance.get('step') == step
     ) else None
     if conference_guide:
         owner_role = deps.company.roles[conference_guide['role']]
@@ -2026,7 +2028,11 @@ def _run_agent_invocation(
         rewriting=rewriting, answering=answering, role=owner_role, use_fixer=is_fixer,
     )
     if review_correction:
-        prompt += '\n\n' + review_correction
+        body, heading, rules = prompt.rpartition("## Quy tắc cứng")
+        prompt = (
+            f"{body.rstrip()}\n\n{review_correction}\n\n{heading}{rules}"
+            if heading else f"{prompt.rstrip()}\n\n{review_correction}"
+        )
         # The correction is an instruction, not a change to the reviewed inputs.
         brief_context = brief_context.removesuffix('\n\n' + review_correction)
     from healthvideo.workflows.external_revision import is_external
@@ -2246,8 +2252,8 @@ def _run_agent_invocation(
             scoped_script = step == 'draft' and rewriting and not answering
             scoped_product = step == 'revise_product' and (project_dir / 'project.yaml').is_file()
             scoped_medical = step == 'revise_medical' and (project_dir / 'project.yaml').is_file()
-            repair_root = (resolve_project_layout(project_dir).artifact_root
-                           if scoped_script or scoped_product or scoped_medical or scoped_storyboard else project_dir)
+            scoped = scoped_script or scoped_product or scoped_medical or scoped_storyboard or station07_storyboard
+            repair_root = resolve_project_layout(project_dir).artifact_root if scoped else project_dir
             if scoped_product:
                 from healthvideo.workflows.repair_service import (
                     existing_asset_assignment,
@@ -2263,7 +2269,7 @@ def _run_agent_invocation(
             # Keep a full textual checkpoint so an invalid agent save/state transition is reversible.
             checkpoint = {}
             checkpoint_times: dict[Path, tuple[int, int]] = {}
-            if scoped_script or scoped_product or scoped_medical or scoped_storyboard:
+            if scoped:
                 checkpoint_paths = [
                     p for p in repair_root.rglob('*.yaml')
                     if p.is_file() and not part_artifact(p)
@@ -2291,7 +2297,7 @@ def _run_agent_invocation(
                     if st is not None:
                         product_before_times[relative] = st
             protected_dirs = (('script', 'storyboard', 'assets', 'evidence', 'explainer', 'posts', 'reviews')
-                              if scoped_script or scoped_product or scoped_medical or scoped_storyboard else ())
+                              if scoped else ())
             protected_before = {p for name in protected_dirs for p in (repair_root / name).rglob('*.yaml')}
             protected_before = {p for p in protected_before if not part_artifact(p)}
             # Voice preparation owns this sibling artifact and may save it concurrently.
@@ -2417,7 +2423,7 @@ def _run_agent_invocation(
                 parts_errors = storyboard_parts.assemble(parts_root)
 
             for correction in range(2):
-                if not (scoped_script or scoped_product or scoped_medical or scoped_storyboard):
+                if not scoped:
                     if result.ok:
                         _validate_agent_step_files(project_dir, step)
                     break
@@ -2438,7 +2444,12 @@ def _run_agent_invocation(
                         if (original.is_relative_to(repair_root / 'reviews') and original not in extra_allowed
                                 and original.read_bytes() != raw):
                             raise incidents.validation_error(step, 'scope.locked', _step_default_target(step), f'Repair scope violation: review record is read-only: {original}')
-                    if scoped_script:
+                    if station07_storyboard:
+                        for original, raw in checkpoint.items():
+                            if (original != repair_root / 'storyboard/storyboard.yaml'
+                                    and original.read_bytes() != raw):
+                                raise ValueError(f'Repair scope violation: {original}')
+                    elif scoped_script:
                         path = script_review.script_path(project_dir)
                         script_review.check_rewrite(project_dir, checkpoint[path], path.read_bytes())
                         if conference_guide:
@@ -2545,7 +2556,7 @@ def _run_agent_invocation(
                             outcome="rejected",
                             rejection=str(scope_error),
                         )
-                    if (correction or not result.ok
+                    if (correction or not result.ok or station07_storyboard
                             or (guidance and guidance.get("step") == step
                                 and guidance.get("validation_feedback"))):
                         raise
@@ -2645,6 +2656,21 @@ def _run_agent_invocation(
                     )
             return "blocked", None, None, {"error": blocked_reason, "agent_outcome": agent_outcome,
                                            "incident": fail_inc}
+
+        if step == "draft" and station07_edit and scoped_script:
+            script = script_review.script_path(project_dir)
+            if script.read_bytes() == checkpoint[script]:
+                reason = _extract_agent_reason(result.log_path)
+                scenes, issues = doctor_questions.script_scope_return(root, project_dir, station07_edit, reason)
+                if scenes:
+                    record_fix_attempt(
+                        root, entry.slug, revision=_active_revision_id(project_dir), step=step,
+                        owner_role=owner_role.id, scenes=scenes, issues=issues, outcome="no_change",
+                        rejection=reason,
+                    )
+                    _record_outcome(report, entry.slug, "returned_out_of_scope")
+                    _record_code_changes(root, entry.slug, deps, report, before)
+                    return "rerouted", result.log_path, None, None
 
         if not result.ok:
             if is_project_paused(root, entry.slug):
@@ -3491,6 +3517,55 @@ def _queue_action(
     return action
 
 
+def _prepare_station07_visual(
+    root: Path, project: Path, answer: doctor_questions.ScriptAnswer,
+) -> tuple[str, dict[Path, dict | None]]:
+    from healthvideo.workflows import storyboard_parts
+
+    qid = answer.row['id']
+    for ticket in incidents.open_tickets(root):
+        if ticket['slug'] == project.name and answer.obsolete_ticket(ticket):
+            change_request.supersede_station07_writer(project, qid, obsolete_ticket_at=ticket['opened_at'])
+            incidents.mark_ticket_obsolete(root, ticket['id'], reason=f"Trạm 07: {qid}")
+    if not answer.writer:
+        change_request.supersede_station07_writer(project, qid, obsolete_ticket_at=None)
+    doctor_text = answer.row['answer'].get('text') or ''
+    context = {item['code']: item['summary'] for item in answer.row['context']}
+    scopes = answer.pending_scenes or answer.visual
+    notes = {
+        scene: '\n'.join([
+            f'{scene} — Trạm 07 ({qid}).',
+            *(f'{code}: {context[code]}' for code in sorted(codes)),
+            doctor_text,
+        ]).strip()
+        for scene, codes in scopes.items()
+    }
+    note = '\n'.join(notes.values())
+    if answer.step == 'script_review':
+        reset_for_doctor_guidance(project, qid, require_script_rewrite=False)
+        if answer.released:
+            incidents.decide(root, project.name, answer.incident)
+        return (
+            'Chấm lại các issue sau khi đã sửa storyboard. '
+            'Đối chiếu từng part và xác nhận trạng thái issue trong báo cáo.\n' + note, {}
+        )
+
+    revision = resolve_project_layout(project).artifact_root
+    storyboard_parts.enabled(revision)  # Migrate eligible pre-gate boards.
+    storyboard_parts.invalidate_scene(revision, answer.incident, scene_errors=notes)
+    parts = [revision / 'storyboard/parts' / f'{scene}.yaml' for scene in scopes]
+    return (
+        'Sửa các part storyboard được giao theo hướng bác sĩ. Giữ nguyên lời đọc.\n' + note,
+        {path: _station07_part(path) for path in parts},
+    )
+
+
+def _station07_part(path: Path) -> dict | None:
+    from healthvideo.workflows.storyboard_parts import _scene
+
+    return _scene(read_yaml(path)) if path.is_file() else None
+
+
 def _run_topic(
     root: Path,
     deps: RunDeps,
@@ -3541,9 +3616,19 @@ def _run_topic(
                 action = _queue_action(root, entry.slug, report, deps, brief_context, state)
                 if action.kind != "run" or action.step == "repair":
                     break
-                if (action.incident and action.incident.station == "07" and action.incident.code == "stuck_issue"
-                        and not doctor_questions.apply_script_answer(root, project_dir, action.incident.revision)):
-                    break
+                station07 = None
+                station07_note = ""
+                station07_parts = {}
+                if action.incident and (action.incident.station, action.incident.code) == ("07", "stuck_issue"):
+                    revision = action.incident.revision
+                    station07 = doctor_questions.pending_script_answer(root, project_dir, revision)
+                    if station07 is None or station07.step != action.step:
+                        break
+                    if station07.step == "draft":
+                        if not doctor_questions.apply_script_answer(root, project_dir, station07):
+                            break
+                    else:
+                        station07_note, station07_parts = _prepare_station07_visual(root, project_dir, station07)
                 conference = None
                 if action.conference_id:
                     conference = conference_run.pending(
@@ -3566,7 +3651,7 @@ def _run_topic(
                 pending_change = change_request.pending_note(project_dir)
                 pending_edit_script: tuple[Path, dict[str, Any]] | None = None
                 touches_script: bool | None = None
-                if pending_change and state in {
+                if pending_change and (station07 is None or station07.step == "draft") and state in {
                     WorkflowState.DRAFT_READY, WorkflowState.NEEDS_MEDICAL_REVISION,
                 }:
                     requests = change_request.pending(project_dir)
@@ -3733,7 +3818,7 @@ def _run_topic(
                             break
 
                 answering = False
-                if step == "script_review" and not external:
+                if step == "script_review" and not external and not station07_note:
                     # Spec 5.8: open writer questions go to the medical expert; answered ones go
                     # back to the writer before the critic reads the script.
                     try:
@@ -3744,7 +3829,7 @@ def _run_topic(
                     except (OSError, TypeError, ValueError) as exc:
                         _mark_blocked(root, entry.slug, f"câu hỏi của biên kịch lỗi: {exc}", report, error=exc, station="research")
                         break
-                if step == "script_review" and not external:
+                if step == "script_review" and not external and not station07_note:
                     try:
                         if pending_change:
                             if touches_script is None:
@@ -3861,16 +3946,23 @@ def _run_topic(
                         project_dir,
                         report,
                         step=step,
-                        review_correction=(conference_run.review_note(conference)
-                                           if conference and not assigned_conference else ''),
+                        review_correction=(station07_note or (conference_run.review_note(conference)
+                                           if conference and not assigned_conference else '')),
                         brief_context=brief_context,
                         log_dir=log_dir,
                         rewriting=rewriting,
                         answering=answering,
-                        station07_edit=bool(pending_edit_script
-                                            and pending_edit_script[1]['context'].get('station07_question')),
+                        station07_edit=(pending_edit_script[1]['context'].get('station07_question')
+                                        if pending_edit_script else None),
+                        station07_storyboard=bool(station07_parts),
                         defer_validation_record=True,
                     )
+                    if outcome == "rerouted":
+                        change_request.undo_attempt(pending_edit_script[0])
+                        steps_taken += 1
+                        if once:
+                            return True
+                        continue
                     if outcome != "ok":
                         break
                     if is_project_paused(root, entry.slug):
@@ -4366,6 +4458,18 @@ def _run_topic(
                         _mark_advanced(root, entry.slug, report)
                 elif step in {"posts", "storyboard_design", "voice_prep", "shorts_plan"}:
                     nonstate_failure = _validate_nonstate_agent_step(deps, project_dir, step)
+                    if not nonstate_failure and station07_parts:
+                        still_open = [
+                            path.stem for path, before in station07_parts.items()
+                            if (after := _station07_part(path)) is None or after == before
+                        ]
+                        if still_open:
+                            nonstate_failure = incidents.Incident(
+                                station07.incident.revision, step, "agent.validation.storyboard_parts",
+                                incidents.Target(file="storyboard/parts", scene=still_open[0]),
+                                pre_fingerprint or "", "deterministic_data",
+                                f"Trạm 07: part chưa sửa: {', '.join(still_open)}",
+                            )
                     if nonstate_failure is not None:
                         nonstate_problem = nonstate_failure.message
                         failure = _record_agent_validation_failure(
@@ -4404,6 +4508,14 @@ def _run_topic(
                     _record_deferred_fix_outcome(
                         root, entry.slug, project_dir, step, invoke_meta, accepted=True,
                     )
+                    if station07_parts:
+                        # The accepted scene/issue pairs are also the resume checkpoint.
+                        for scene, codes in station07.pending_scenes.items():
+                            record_fix_attempt(
+                                root, entry.slug, revision=station07.incident.revision,
+                                step=step, owner_role="storyboard_director",
+                                scenes=[scene], issues=sorted(codes), outcome="accepted",
+                            )
                     _record_outcome(report, entry.slug, "submitted")
                     _mark_advanced(root, entry.slug, report)
                 elif step == "research" and (
@@ -4501,6 +4613,7 @@ def _run_topic(
 
                 if (
                     pending_change
+                    and (station07 is None or station07.step == "draft")
                     and step in {'draft', 'storyboard_design', 'revise_medical', 'revise_production'}
                     and new_state != WorkflowState.RESEARCH_IN_PROGRESS
                     and (new_state != state or rewriting or step == 'storyboard_design')
