@@ -61,7 +61,11 @@ from healthvideo.workflows import (
     decision as project_decision,
 )
 from healthvideo.workflows import guidance as persisted_guidance
-from healthvideo.workflows.gate_review import GateKind, resume_gate
+from healthvideo.workflows.gate_review import (
+    MEDICAL_APPROVAL_ARTIFACT,
+    GateKind,
+    resume_gate,
+)
 from healthvideo.workflows.production_retry import (
     _sanitize_reason,
     production_incident,
@@ -946,6 +950,69 @@ def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosi
         scenes=sorted(scenes),
         brief=brief,
     ), _presentation_signature(faults)
+
+
+def _repair_pregate_r5(root: Path, slug: str, layout, failure: incidents.Incident, block: dict) -> str | None:
+    from healthvideo.workflows import storyboard_parts
+
+    revision = layout.artifact_root
+    if (incidents.routing_code(failure) != 'r5.presentation'
+            or layout.manifest.state not in _PRE_MEDICAL_GATE_STATES
+            or not _asset_handoff_allowed(layout, 'storyboard_design')
+            or (revision / MEDICAL_APPROVAL_ARTIFACT).is_file()):
+        return None
+    details = failure.details or {}
+    findings = [row for row in details.get('findings') or () if isinstance(row, dict)]
+    if details.get('global') or any(row.get('global') for row in findings):
+        return None
+    scenes = sorted(scene for scene in storyboard_parts.incident_scenes(failure)
+                    if re.fullmatch(_R5_SCENE_ID, scene))
+    if not scenes:
+        return None
+
+    # Track the rejected precheck independently of intervening agent submissions.
+    precheck = replace(failure, station='submit_medical')
+    rejected_at = datetime.fromtimestamp(block['mtime_ns'] / 1_000_000_000, UTC)
+    if not any(row['at'] == rejected_at.isoformat() and row['outcome'] == 'validation_rejected'
+               for row in incidents.attempts_for(root, slug, precheck.key())):
+        incidents._record_attempt_at(root, slug, precheck, 'validation_rejected', rejected_at)
+    loop = project_decision.agent_loop_action(root, slug, failure.revision, precheck.station)
+    if loop is not None:
+        stopped = project_decision.prepare_exit(root, slug, loop)
+        return 'awaiting_dev' if stopped.kind == 'await_dev' else 'waiting_doctor'
+
+    errors = {}
+    for scene in scenes:
+        messages = [row['message'] for row in findings
+                    if row.get('message') and scene in (row.get('scenes') or ())]
+        errors[scene] = '\n'.join(dict.fromkeys(messages)) or failure.message or failure.code
+    if (revision / 'storyboard/parts').is_dir():
+        from healthvideo.storage.revision_lock import revision_lock
+
+        with revision_lock(revision):
+            if (revision / MEDICAL_APPROVAL_ARTIFACT).is_file():
+                return None
+            storyboard_parts.invalidate_scene(revision, failure, scene_errors=errors)
+    target = replace(failure.target, file='storyboard/storyboard.yaml')
+    plan = Diagnosis(
+        action='delegate', delegate_role='storyboard_director', target=target, scenes=scenes,
+        cause='Storyboard không đạt chuẩn trình bày R5.',
+        evidence=list(failure.evidence) or [target.file],
+        brief='Sửa lỗi trình bày R5 ở các cảnh sau. Giữ nguyên lời đọc, claim và nguồn.\n'
+        + '\n'.join(f'- {scene}: {message}' for scene, message in errors.items()),
+    )
+    phase, delegation = _delegate_content_fix(
+        root, slug, layout, plan, 0, source='leader-repair', failure=replace(failure, target=target),
+    )
+    record_path = holds.path_for(root, slug)
+    holds.write_repair(record_path, {
+        **holds.read_repair(record_path),
+        'revision': failure.revision, 'phase': phase,
+        'state_before': layout.manifest.state.value,
+        'incident_key': failure.key(), 'diagnosis': plan.model_dump(mode='json'),
+        'delegation': delegation, 'retry_requested_at': datetime.now(UTC).isoformat(),
+    })
+    return phase
 
 
 def _directed_presentation_plan(
@@ -4547,6 +4614,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     recovered = _recover_doctor_answer(root, slug, layout, logs, detail=detail)
     if recovered is not None:
         return recovered
+    if pregate_r5 := _repair_pregate_r5(root, slug, layout, failure, block):
+        return pregate_r5
     stage = incidents.review_stage(failure, exhausted=True)
     from healthvideo.workflows.runner import guidance_step_allowed
 

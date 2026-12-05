@@ -293,34 +293,45 @@ def incident_scenes(failure: incidents.Incident, valid: set[str] | dict | None =
     return found
 
 
-def invalidate_scene(root: Path, failure: incidents.Incident) -> bool:
-    """Mark localized whole-board scene failure(s) before taking the repair snapshot."""
+def invalidate_scene(
+    root: Path, failure: incidents.Incident, *, scene_errors: dict[str, str] | None = None,
+) -> bool:
+    """Mark failed scenes, using explicit feedback when routing a blocked revision."""
     if (root / MEDICAL_APPROVAL_ARTIFACT).is_file():
         return False
-    statuses = part_status(root)
-    targets = [scene for scene in incident_scenes(failure, statuses) if statuses.get(scene) == 'ok']
+    by_id = None
+    if scene_errors is None:
+        statuses = part_status(root)
+        targets = [scene for scene in incident_scenes(failure, statuses) if statuses.get(scene) == 'ok']
+        if targets:
+            board = read_yaml(root / 'storyboard/storyboard.yaml')
+            by_id = {item['id']: item for item in board.get('scenes', ()) if isinstance(item, dict) and 'id' in item}
+        scene_errors = dict.fromkeys(targets, failure.message)
+    else:
+        known = _lines(root)
+        targets = [scene for scene in scene_errors if scene in known]
     if not targets:
         return False
-    board = read_yaml(root / 'storyboard/storyboard.yaml')
-    by_id = {item['id']: item for item in board.get('scenes', ()) if isinstance(item, dict) and 'id' in item}
     invalidated = False
     for scene in targets:
         path = root / 'storyboard/parts' / f'{scene}.yaml'
-        part = read_yaml(path)
-        original = by_id.get(scene)
-        # A part saved in an earlier turn may already fix the last promoted board.
-        if original is None:
+        if not path.is_file():
             continue
-        if failure.target.shot and failure.target.scene == scene:
-            shot_id = failure.target.shot
-            previous_shot = next((shot for shot in original.get('shots') or () if shot['id'] == shot_id), None)
-            current_shot = next((shot for shot in part.get('shots') or () if shot['id'] == shot_id), None)
-            if previous_shot != current_shot:
+        part = read_yaml(path)
+        if by_id is not None:
+            original = by_id.get(scene)
+            # A part saved in an earlier turn may already fix the last promoted board.
+            if original is None:
                 continue
-        else:
-            if Scene.model_validate(original) != Scene.model_validate(_scene(part)):
+            if failure.target.shot and failure.target.scene == scene:
+                shot_id = failure.target.shot
+                previous_shot = next((shot for shot in original.get('shots') or () if shot['id'] == shot_id), None)
+                current_shot = next((shot for shot in part.get('shots') or () if shot['id'] == shot_id), None)
+                if previous_shot != current_shot:
+                    continue
+            elif Scene.model_validate(original) != Scene.model_validate(_scene(part)):
                 continue
-        part.update(status='invalid', validation_error=failure.message)
+        part.update(status='invalid', validation_error=scene_errors[scene])
         write_yaml_atomic(path, part)
         invalidated = True
     return invalidated

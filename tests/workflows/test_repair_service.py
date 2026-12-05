@@ -1749,6 +1749,95 @@ def test_directed_presentation_repair_resumes_video_and_carries_scope(tmp_path, 
     assert sum(counts['by_fault'].values()) == 6
 
 
+@pytest.mark.usefixtures('fake_factory_wake')
+@pytest.mark.parametrize('mode', ['findings', 'target', 'multi', 'legacy_board', 'global', 'loop', 'post_gate'])
+def test_r5_storyboard_repair_routing(tmp_path, monkeypatch, mode):
+    from healthvideo.workflows import (
+        decision,
+        holds,
+        incidents,
+        production_retry,
+        storyboard_parts,
+    )
+
+    state = WorkflowState.PRODUCTION_IN_PROGRESS if mode == 'post_gate' else WorkflowState.DRAFT_READY
+    project = _make_v2_project_in_state(tmp_path / 'projects', state)
+    rev = project / 'revisions/001'
+    script_path = rev / 'script/script.yaml'
+    script = read_yaml(script_path)
+    script['lines'].extend(
+        script['lines'][0] | {'id': f'LX{i}'} for i in range(len(script['lines']), 19)
+    )
+    if mode != 'post_gate':
+        write_yaml_atomic(script_path, script)
+    board_path = rev / 'storyboard/storyboard.yaml'
+    original_board = board_path.read_bytes()
+    part = rev / 'storyboard/parts/S19.yaml'
+    other = part.with_name('S01.yaml')
+    neighbor = part.with_name('S18.yaml')
+    scene = {'id': 'S19', 'status': 'ok'}
+    if mode != 'legacy_board':
+        if mode != 'post_gate':
+            scene['script_sha256'] = storyboard_parts.script_hashes(rev)['S19']
+        write_yaml_atomic(part, scene)
+        write_yaml_atomic(other, {'id': 'S01', 'status': 'ok'})
+        write_yaml_atomic(neighbor, {'id': 'S18', 'status': 'invalid', 'validation_error': 'Previous error'})
+        other_bytes = other.read_bytes()
+
+    message = 'Scene S19 shot S19_SH01: visual gap exceeds 6s'
+    findings = [{'scenes': ['S19'], 'rule': 'r5.visual_gap', 'message': message}]
+    neighbor_message = 'Scene S18: text exceeds the limit'
+    if mode == 'multi':
+        findings.append({'scenes': ['S18'], 'rule': 'r5.text_density', 'message': neighbor_message})
+    if mode == 'global':
+        findings[0].update({'global': True, 'scenes': []})
+    failure = incidents.Incident(
+        '001', 'produce', 'r5.presentation',
+        incidents.Target(file='storyboard/storyboard.yaml',
+                         scene='S19' if mode == 'target' else None),
+        'input', 'deterministic_data', message,
+        details=None if mode == 'target' else {'findings': findings},
+    )
+    logs = tmp_path / 'topics/logs' / project.name
+    monkeypatch.setattr(repair, '_active', lambda *args: False)
+    if mode in {'findings', 'global'}:
+        production_retry.record_failure(tmp_path, project, state, incidents.IncidentError(failure))
+        incidents.record_attempt(tmp_path, project.name, replace(failure, input_hash='previous'), 'failed')
+    if mode == 'loop':
+        for i in range(incidents.AGENT_LOOP_LIMIT - 1):
+            incidents.write_blocked(logs / 'blocked.txt', message, replace(failure, input_hash=str(i)))
+            assert repair.repair_once(tmp_path, project.name) == 'retry_requested'
+    incidents.write_blocked(logs / 'blocked.txt', message, failure)
+    outcome = repair.repair_once(tmp_path, project.name)
+
+    if mode == 'global':
+        assert outcome == 'awaiting_dev'
+        assert read_yaml(part)['status'] == 'ok'
+        assert incidents.open_tickets(tmp_path)
+        return
+    if mode == 'loop':
+        assert outcome == 'waiting_doctor'
+        assert repair.doctor_questions.open_question(tmp_path, project.name)
+        return
+    assert outcome == 'retry_requested'
+    assert not incidents.open_tickets(tmp_path)
+    assert (holds.read(holds.path_for(tmp_path, project.name), 'dispatch') or {}).get('kind') != 'await_dev'
+    assert not holds.block(tmp_path, project.name)
+    guide = read_yaml(logs / 'leader-guidance.yaml')
+    assert guide['scenes'] == (['S18', 'S19'] if mode == 'multi' else ['S19'])
+    assert guide['step'] == ('revise_product' if mode == 'post_gate' else 'storyboard_design')
+    assert board_path.read_bytes() == original_board
+    if mode != 'post_gate':
+        assert guide['role'] == 'storyboard_director'
+        assert decision.next_action(tmp_path, project.name).step == 'storyboard_design'
+    if mode in {'findings', 'target', 'multi'}:
+        assert read_yaml(part) == scene | {'status': 'invalid', 'validation_error': message}
+        assert storyboard_parts.part_details(rev)['S19'] == ('invalid', message)
+        assert other.read_bytes() == other_bytes
+    if mode == 'multi':
+        assert read_yaml(neighbor)['validation_error'] == neighbor_message
+
+
 @pytest.mark.parametrize('legacy_count', [0, 2])
 def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_path, monkeypatch, legacy_count):
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)
