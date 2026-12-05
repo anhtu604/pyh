@@ -3,7 +3,7 @@ import {useCurrentFrame} from 'remotion';
 import {brand} from '../anatomy/palette';
 import {shortsCaptionSafeBox, useLayout} from '../layout';
 import {hexToRgba, formatOf, pyhCaptions, pyhColors, pyhStroke, pyhType} from '../style/pyhStyle';
-import {evenWordTiming, firstUseTermWords, paginateCaptions, pageAtFrame, type TimedWord} from './captionPaging';
+import {evenWordTiming, firstUseTermWords, paginateCaptions, paginateShortsCaptions, pageAtFrame, type TimedWord} from './captionPaging';
 
 export type StyleCaptionsProps = {
   text: string;
@@ -28,22 +28,7 @@ export const activeTimedWordIndex = (words: readonly TimedWord[], frame: number)
   return -1;
 };
 
-const paginateShortsPages = (words: readonly string[], maxCharsPerLine: number, maxLines: number) => {
-  try {
-    return paginateCaptions(words, maxCharsPerLine, maxLines);
-  } catch {
-    if (!words.length) return [];
-    const pages = [];
-    const perPage = 6;
-    for (let i = 0; i < words.length; i += perPage) {
-      const chunk = words.slice(i, i + perPage).map((text, off) => ({index: i + off, text}));
-      const split = Math.ceil(chunk.length / 2);
-      const lines = [chunk.slice(0, split), chunk.slice(split)].filter((l) => l.length > 0);
-      pages.push({startIndex: i, lines});
-    }
-    return pages;
-  }
-};
+const paginateShortsPages = paginateShortsCaptions;
 
 export const StyleCaptions: React.FC<StyleCaptionsProps> = ({
   text,
