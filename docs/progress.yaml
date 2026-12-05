@@ -840,3 +840,9 @@ phases:
     owner: codex
     note: 'Đã gộp 2b9163f; xưởng khởi động lại, PYH-001/002/006 chạy tiếp.'
     updated: '2026-12-05'
+  - id: '3D.12'
+    title: 'Câu trả lời Trạm 07 giao đúng người phụ trách (lời đọc → Biên kịch, hình → Đạo diễn phân cảnh)'
+    status: done
+    owner: codex
+    note: 'Đã gộp ed67ed3; PYH-006 chạy lại khi xưởng khởi động lại lúc rảnh.'
+    updated: '2026-12-05'
