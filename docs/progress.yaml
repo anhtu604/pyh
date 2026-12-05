@@ -872,9 +872,9 @@ phases:
     updated: '2026-12-05'
   - id: '3D.17'
     title: 'Phụ đề 9:16 không ngắt trang tách cụm phủ định (PYH-002 CL01)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Theo lựa chọn bác sĩ: sửa captionPaging để không phải luôn đi cùng mệnh đề.'
+    note: 'Đã gộp c9273e2; PYH-002 CL01 dựng lại sau khi 3D.18 gỡ câu hỏi ngõ cụt.'
     updated: '2026-12-05'
   - id: '3D.18'
     title: 'Rà soát mọi lối ra của xưởng: không lối nào treo'
