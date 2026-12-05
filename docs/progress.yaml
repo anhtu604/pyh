@@ -890,19 +890,19 @@ phases:
     updated: '2026-12-05'
   - id: '3D.20'
     title: 'Vòng dev lead tự động: phiếu sửa mã tự giao codex, kiểm, gộp, chạy lại'
-    status: doing
+    status: done
     owner: codex
-    note: 'Bác sĩ 2026-12-05 đồng ý dựng vòng tự động mỗi giờ; dừng chờ người khi test hỏng hoặc đụng cổng/hash/PIN/đăng/storage; push vẫn chờ bác sĩ.'
+    note: 'Đã gộp 2f0667c: healthvideo dev-loop tự giao codex phiếu sửa mã, kiểm toàn bộ test, gộp, chạy lại xưởng; chặn vùng cấm, xóa test, gộp dở. Chưa cài lịch.'
     updated: '2026-12-05'
   - id: '3D.21'
     title: 'Đóng phiếu luôn cho bước chạy lại đúng một lần, mọi trạm'
-    status: doing
+    status: done
     owner: agy
-    note: 'PYH-001 tái kẹt shorts_plan: repair_service tiêu lượt ticket_fixed của bước agent; ngân sách lỗi không reset sau bản sửa. Sửa gốc + test bất biến cho mọi trạm.'
+    note: 'Đã gộp c0c3a04: chỉ 6 nơi gọi bước được tiêu lượt chạy lại; release theo fault qua input_hash; ngân sách chỉ đếm lỗi sau bản sửa; test 15 trạm.'
     updated: '2026-12-05'
   - id: '3D.22'
     title: 'Hội chẩn cần hình mới: luôn có vai thực thi, không hỏi bác sĩ'
-    status: doing
+    status: done
     owner: agy
-    note: 'PYH-002/006 hỏi bác sĩ vì cảnh không có recipe FLUX; giao storyboard_director dựng lại cảnh, chuyển câu hỏi đang mở, kiểm nhãn 3D đúng chủ đề.'
+    note: 'Đã gộp 77b305a: cảnh không có FLUX giao storyboard_director dựng lại; khôi phục câu hỏi treo ở mọi state; kiểm nhãn 3D theo lời đọc.'
     updated: '2026-12-05'
