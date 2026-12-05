@@ -1026,9 +1026,11 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     s30_before = files.read_yaml(rev / 'storyboard/parts/S30.yaml')
     assert s30_before.get('mascot_pose') is None
     assert s30_before.get('status') == 'ok'
-    assert 'S30' in files.read_yaml(rev / 'storyboard/parts-checkpoint.yaml')['verified_parts']
+    verified_parts = files.read_yaml(rev / 'storyboard/parts-checkpoint.yaml')['verified_parts']
+    assert 'S30' in verified_parts
     assert files.read_yaml(rev / 'storyboard/parts-validation.yaml')['incident']['target']['scene'] is None
-    assert 'S30' in storyboard_parts.prompt_context(rev).split('Cảnh đã khoá, không sửa: ')[1].splitlines()[0]
+    locked_line = storyboard_parts.prompt_context(rev).split('Cảnh đã khoá, không sửa: ')[1].splitlines()[0]
+    assert locked_line.split(', ') == verified_parts
 
     original_parts = {
         p.name: p.read_bytes() for p in sorted((rev / 'storyboard/parts').glob('*.yaml'))
@@ -1066,6 +1068,7 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
             locked_line = prompt.split('Cảnh đã khoá, không sửa: ')[1].splitlines()[0]
             assert 'S30' not in locked_line.split(', ')
             assert 'S01' in locked_line.split(', ')
+            assert set(locked_line.split(', ')) == set(verified_parts) - expected_pending
             # Agent fixes S30 (mascot_pose + ScaleChain cue), resolves unlocked variety scenes,
             # and attempts an out-of-scope edit on locked S01.
             for sid in sorted(expected_pending):

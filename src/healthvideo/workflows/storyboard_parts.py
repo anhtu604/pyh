@@ -10,7 +10,12 @@ from healthvideo.domain.hook_outro import narration_matches_script
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Scene, Storyboard
-from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
+from healthvideo.storage.files import (
+    canonical_json_hash,
+    read_yaml,
+    sha256_file,
+    write_yaml_atomic,
+)
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows import incidents
@@ -28,6 +33,7 @@ PART_FIELDS = {
 METADATA = 'storyboard/parts-metadata.yaml'
 CHECKPOINT_FILE = 'storyboard/parts-checkpoint.yaml'
 CONTRACT_VERSION = 1
+_PRE_ANATOMY3D_CONTRACT_VERSION = 1
 _PRE_GATE_STATES = frozenset({WorkflowState.DRAFT_READY, WorkflowState.NEEDS_MEDICAL_REVISION})
 
 
@@ -36,6 +42,18 @@ def checkpoint_input_hash(artifact_root: Path) -> str:
     from healthvideo.workflows.storyboard_design import storyboard_input_hash
 
     return storyboard_input_hash(artifact_root)
+
+
+def _legacy_checkpoint_input_hash(artifact_root: Path) -> str:
+    """Recompute the checkpoint hash used before the 3D catalog was added."""
+    from healthvideo.workflows.storyboard_design import _STORYBOARD_INPUT_FILES
+
+    files = {
+        rel: sha256_file(artifact_root / rel)
+        for rel in _STORYBOARD_INPUT_FILES
+        if (artifact_root / rel).is_file()
+    }
+    return canonical_json_hash({'contract_version': _PRE_ANATOMY3D_CONTRACT_VERSION, 'files': files})
 
 
 def load_checkpoint(artifact_root: Path) -> dict:
@@ -169,13 +187,14 @@ def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:
     result = {}
     hashes = script_hashes(artifact_root)
     current_input_hash = checkpoint_input_hash(artifact_root)
+    legacy_input_hash = (
+        _legacy_checkpoint_input_hash(artifact_root)
+        if CONTRACT_VERSION == _PRE_ANATOMY3D_CONTRACT_VERSION else None
+    )
     checkpoint = load_checkpoint(artifact_root)
-    checkpoint_stale = bool(
-        checkpoint
-        and (
-            checkpoint.get('contract_version') not in {None, CONTRACT_VERSION}
-            or checkpoint.get('input_hash') not in {None, current_input_hash}
-        )
+    checkpoint_stale = (
+        checkpoint.get('contract_version') not in (None, CONTRACT_VERSION)
+        or checkpoint.get('input_hash') not in (None, current_input_hash, legacy_input_hash)
     )
     for scene_id, line in _lines(artifact_root).items():
         path = artifact_root / f'storyboard/parts/{scene_id}.yaml'
@@ -184,14 +203,18 @@ def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:
             continue
         try:
             data = read_yaml(path)
-            if data.get('contract_version') is not None and data.get('contract_version') != CONTRACT_VERSION:
+            part_version = data.get('contract_version')
+            part_hash = data.get('input_hash')
+            # A pre-3D part hash binds the revision inputs but does not bind the 3D catalog.
+            hash_matches = part_hash == current_input_hash or (
+                part_hash is not None and part_hash == legacy_input_hash
+                and data.get('visual') != 'anatomy_3d' and data.get('anatomy3d') is None
+            )
+            if part_version not in (None, CONTRACT_VERSION):
                 raise ValueError('contract_version không khớp')
-            if data.get('input_hash') is not None and data.get('input_hash') != current_input_hash:
+            if part_hash is not None and not hash_matches:
                 raise ValueError('input_hash không khớp')
-            if (
-                checkpoint_stale
-                and (data.get('input_hash') != current_input_hash or data.get('contract_version') != CONTRACT_VERSION)
-            ):
+            if checkpoint_stale and (not hash_matches or part_version != CONTRACT_VERSION):
                 raise ValueError('checkpoint input_hash hoặc contract_version đã thay đổi')
             if data.get('script_sha256') != hashes[scene_id]:
                 raise ValueError('script_sha256 thiếu hoặc dòng kịch bản đã đổi')
