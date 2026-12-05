@@ -846,3 +846,9 @@ phases:
     owner: codex
     note: 'Đã gộp ed67ed3; PYH-006 chạy lại khi xưởng khởi động lại lúc rảnh.'
     updated: '2026-12-05'
+  - id: '3D.13'
+    title: 'Chặn vòng tự sửa sinh yêu cầu rỗng cho Biên kịch (PYH-006)'
+    status: doing
+    owner: codex
+    note: 'Lỗi dispatch không đổi được giao lại chính chủ thành yêu cầu lồng nhau; sửa để chấm đạt thì đi tiếp cổng y khoa.'
+    updated: '2026-12-05'
