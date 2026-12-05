@@ -878,7 +878,7 @@ phases:
     updated: '2026-12-05'
   - id: '3D.18'
     title: 'Rà soát mọi lối ra của xưởng: không lối nào treo'
-    status: doing
+    status: done
     owner: codex
-    note: 'Lập bảng lối ra, bảo đảm mỗi câu trả lời bác sĩ dẫn tới bước chạy được; sửa code chung thành phiếu dev.'
+    note: 'Đã gộp 3522708: mọi câu hỏi có ít nhất 2 phương án; chọn sửa code chung thành phiếu dev rồi dựng lại; lượt produce chỉ tính ngay trước khi dựng.'
     updated: '2026-12-05'
