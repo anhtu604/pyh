@@ -866,7 +866,7 @@ phases:
     updated: '2026-12-05'
   - id: '3D.16'
     title: 'Sửa hai test replay HIV hỏng trên master'
-    status: doing
+    status: done
     owner: codex
-    note: 'Tìm commit gây hồi quy (cả loạt cảnh bị đánh chưa đạt, thiếu cảnh khóa S30) và sửa.'
+    note: 'Đã gộp 34e84b8; hồi quy từ 3D.5 (hash thêm catalog 3D làm mất checkpoint cảnh 2D).'
     updated: '2026-12-05'
