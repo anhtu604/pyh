@@ -912,3 +912,9 @@ phases:
     owner: codex
     note: 'Đã gộp: câu hỏi bác sĩ chỉ còn cách đọc, nghe thử, đổi nội dung y khoa, làm rõ góp ý; lỗi quy trình tự giao vai, cấp lượt, rồi phiếu dev.'
     updated: '2026-12-05'
+  - id: '3D.24'
+    title: 'Phòng lỗi: kiểm bất biến trên dữ liệu thật, chạy khô trước khi gộp, theo dõi lỗi lặp'
+    status: doing
+    owner: codex
+    note: 'Bác sĩ 2026-12-05: mỗi bản vá phải kèm cách ngăn tái diễn. healthvideo audit, chạy khô trên bản sao dự án thật, đếm lỗi lặp, bật kiểm nhãn 2D.'
+    updated: '2026-12-06'
