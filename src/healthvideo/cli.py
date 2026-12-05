@@ -799,6 +799,70 @@ def xuong(
         raise typer.Exit(code=1) from error
 
 
+@app.command("dev-loop")
+def dev_loop_cmd(
+    root: Root = Path("."),
+    once: Annotated[bool, typer.Option("--once", help="Chạy một lượt vòng dev lead tự động")] = False,
+    status: Annotated[bool, typer.Option("--status", help="In sổ và trạng thái dev-loop")] = False,
+    install_schedule: Annotated[
+        bool,
+        typer.Option("--install-schedule", help="Cài lịch Windows Task Scheduler chạy mỗi 60 phút"),
+    ] = False,
+    uninstall_schedule: Annotated[
+        bool,
+        typer.Option("--uninstall-schedule", help="Gỡ lịch Windows Task Scheduler"),
+    ] = False,
+) -> None:
+    """Điều khiển vòng dev lead tự động xử lý phiếu code_defect."""
+    if sum([once, status, install_schedule, uninstall_schedule]) != 1:
+        raise typer.BadParameter(
+            "Chỉ chọn đúng một trong --once, --status, --install-schedule, --uninstall-schedule."
+        )
+    from healthvideo.workflows import dev_loop
+
+    try:
+        if once:
+            outcome = dev_loop.run_once(root)
+            summary = f"{outcome.action}: {outcome.ticket_id or ''} {outcome.commit or ''} {outcome.reason}".strip()
+            typer.echo(summary)
+            if outcome.action in {"error", "restart_failed"}:
+                raise typer.Exit(code=1)
+        elif status:
+            typer.echo(dev_loop.format_status(root))
+        elif install_schedule:
+            res = dev_loop.install_schedule(root)
+            msg = (res.get("stdout") or res.get("stderr") or "").strip()
+            typer.echo(
+                msg
+                or (
+                    f"Đã cài lịch {res['task_name']}."
+                    if res["ok"]
+                    else f"Cài lịch thất bại (mã {res.get('returncode')})."
+                )
+            )
+            if not res["ok"]:
+                raise typer.Exit(code=1)
+        else:
+            res = dev_loop.uninstall_schedule()
+            msg = (res.get("stdout") or res.get("stderr") or "").strip()
+            typer.echo(
+                msg
+                or (
+                    f"Đã gỡ lịch {res['task_name']}."
+                    if res["ok"]
+                    else f"Gỡ lịch thất bại (mã {res.get('returncode')})."
+                )
+            )
+            if not res["ok"]:
+                raise typer.Exit(code=1)
+    except dev_loop.DevLoopAlreadyRunning as error:
+        typer.echo(str(error))
+        raise typer.Exit(code=1) from error
+    except (OSError, ValueError, RuntimeError) as error:
+        _echo_error(error)
+        raise typer.Exit(code=1) from error
+
+
 @telegram_app.command('status')
 def telegram_status(root: Root = Path('.')) -> None:
     """Xem trạng thái bot Telegram kết nối Trưởng nhóm Điều phối."""

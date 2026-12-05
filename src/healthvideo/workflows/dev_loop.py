@@ -1,0 +1,2420 @@
+"""Automated dev-lead loop: pick eligible code-defect tickets, fix in a worktree, verify, merge, and restart."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import inspect
+import io
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Self
+
+import yaml
+
+from healthvideo import agents
+from healthvideo.env import background_python, child_env
+from healthvideo.process import is_same_process, process_token, resolve_pnpm_argv
+from healthvideo.storage.files import (
+    AGENT_UTF8_RULE,
+    read_yaml,
+    write_yaml_atomic,
+)
+from healthvideo.workflows import app_update, chat, factory, incidents, repair_service
+
+DEV_LOOP_DIR = Path("topics/logs/dev-loop")
+LOCK_FILE_NAME = ".dev-loop.lock"
+PAUSED_FILE_NAME = "paused.yaml"
+LEDGER_FILE_NAME = "ledger.yaml"
+REPORT_AUTO_NAME = "report-auto.md"
+PROGRESS_FILE = Path("docs/progress.yaml")
+AUTO_WORKTREE_DIR = Path(".worktrees")
+DEFAULT_CODEX_ARGV: tuple[str, ...] = (
+    "codex",
+    "exec",
+    "-m",
+    "gpt-6.2-sol",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-",
+)
+CODEX_CMD_ENV = "HEALTHVIDEO_DEV_LOOP_CODEX_CMD"
+CODEX_MODEL_ENV = "HEALTHVIDEO_DEV_LOOP_CODEX_MODEL"
+DEFAULT_CODEX_TIMEOUT_S = 3600
+DEFAULT_QUOTA_REST = timedelta(hours=5)
+MAX_AUTO_FAILURES = 2
+QUOTA_PATTERNS: tuple[str, ...] = (
+    "usage limit",
+    "hit your usage limit",
+    "rate limit",
+    "quota",
+    "resource_exhausted",
+    "limit reached",
+    "hit your limit",
+    "hit your weekly limit",
+    "weekly limit",
+    "daily limit",
+    "429",
+)
+TRACKED_CODE_PREFIXES: tuple[str, ...] = ("src/", "tests/", "video/src/")
+PYTEST_HELPER_NAME = "pyh-3d2-pytest.py"
+DEFAULT_TASK_NAME = "ProtectYourHealth-DevLoop"
+DEFAULT_SCHEDULE_MINUTES = 60
+
+FORBIDDEN_EXACT_PATHS: frozenset[str] = frozenset({
+    "src/healthvideo/workflows/gate_review.py",
+    "src/healthvideo/domain/gate_review.py",
+    "src/healthvideo/approver_pin.py",
+    "src/healthvideo/workflows/review.py",
+    "src/healthvideo/workflows/package.py",
+    "src/healthvideo/workflows/dev_loop.py",
+    "src/healthvideo/workflows/auto_publish.py",
+    "src/healthvideo/domain/invalidation.py",
+    "src/healthvideo/domain/project_v2.py",
+    "src/healthvideo/domain/revision.py",
+    "src/healthvideo/domain/state_graph.py",
+    "src/healthvideo/domain/stage.py",
+    "src/healthvideo/domain/storyboard.py",
+    "src/healthvideo/domain/medanim_library.py",
+    "src/healthvideo/domain/asset_manifest.py",
+    "src/healthvideo/domain/license_ledger.py",
+    "profiles/doctor-feedback.yaml",
+    "profiles/factory-standards.yaml",
+    "profiles/factory-playbook.yaml",
+    "profiles/review-pin.yaml",
+})
+FORBIDDEN_PREFIXES: tuple[str, ...] = (
+    "src/healthvideo/storage/",
+    "storage/",
+    "tests/storage/",
+    "install/",
+)
+FORBIDDEN_BASENAME_EXACT: frozenset[str] = frozenset({
+    "gate_review.py",
+    "approver_pin.py",
+    "dev_loop.py",
+    "medical-approval.yaml",
+    "video-approval.yaml",
+})
+FORBIDDEN_FILENAME_REGEXES: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?:^|[._-])pin(?:[._-]|$)", re.IGNORECASE),
+    re.compile(r"(?:^|[._-])approvals?(?:[._-]|$)", re.IGNORECASE),
+    re.compile(r"(?:^|[._-])(?:publish|channel|youtube|tiktok)", re.IGNORECASE),
+    re.compile(r"^\.env(?:\..+)?$", re.IGNORECASE),
+)
+FORBIDDEN_TEST_STEMS: frozenset[str] = frozenset(
+    {Path(p).stem.lower() for p in FORBIDDEN_EXACT_PATHS}
+    | {Path(p).stem.lower().replace("-", "_") for p in FORBIDDEN_EXACT_PATHS}
+)
+_FORBIDDEN_TEST_STEM_REGEXES: tuple[re.Pattern[str], ...] = tuple(
+    re.compile(rf"(?:^|[._-]){re.escape(stem)}", re.IGNORECASE)
+    for stem in sorted(FORBIDDEN_TEST_STEMS)
+)
+
+_ENV_SEGMENT_RE = re.compile(r"^\.env(?:\..+)?$", re.IGNORECASE)
+_VIDEO_TEST_RE = re.compile(r"^video/src/.*\.test\.tsx?$")
+_BUSY_PROCESS_TOKENS: tuple[str, ...] = ("ffmpeg", "blender", "remotion", "ace-step", "flux")
+_TERMINAL_LEDGER_STATUSES: frozenset[str] = frozenset({
+    "needs_lead",
+    "done",
+    "merged_pending_restart",
+})
+
+
+def _no_window_flags() -> int:
+    return subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+
+
+def _ensure_aware(moment: datetime) -> datetime:
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def _parse_dt(value: object) -> datetime | None:
+    if isinstance(value, datetime):
+        return _ensure_aware(value)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return _ensure_aware(datetime.fromisoformat(value.strip()))
+    except ValueError:
+        return None
+
+
+def _valid_pid(pid: object) -> bool:
+    return isinstance(pid, int) and not isinstance(pid, bool) and pid > 0
+
+
+def _run_subprocess(
+    runner: Callable[..., Any],
+    argv: Sequence[str],
+    *,
+    cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    timeout: float | None = None,
+    stdin_input: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    kwargs: dict[str, Any] = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "check": False,
+        "shell": False,
+        "creationflags": _no_window_flags(),
+    }
+    if cwd is not None:
+        kwargs["cwd"] = cwd
+    if env is not None:
+        kwargs["env"] = dict(env)
+    if timeout is not None:
+        kwargs["timeout"] = timeout
+    if stdin_input is not None:
+        kwargs["input"] = stdin_input
+    return runner(list(argv), **kwargs)
+
+
+def normalize_rel_path(path: str | Path) -> str:
+    """Normalize a path string to POSIX relative form without leading ``./``."""
+    raw = str(path).replace("\\", "/").strip()
+    raw = re.sub(r"/+", "/", raw)
+    while raw.startswith("./"):
+        raw = raw[2:]
+    return raw
+
+
+def is_forbidden_path(path: str | Path) -> bool:
+    """Return True when ``path`` hits any gate, PIN, approval, publishing, storage, or secret zone."""
+    raw_str = str(path).strip()
+    if not raw_str or raw_str.startswith(("/", "\\")):
+        return True
+    norm = normalize_rel_path(raw_str)
+    if not norm or norm == "." or norm.startswith("/") or ":" in norm:
+        return True
+    parts = [part for part in norm.split("/") if part]
+    if not parts or ".." in parts:
+        return True
+
+    lower = norm.lower()
+    if lower in FORBIDDEN_EXACT_PATHS:
+        return True
+    if any(lower.startswith(prefix) for prefix in FORBIDDEN_PREFIXES):
+        return True
+
+    basename = parts[-1].lower()
+    if basename in FORBIDDEN_BASENAME_EXACT:
+        return True
+    if any(rx.search(basename) for rx in FORBIDDEN_FILENAME_REGEXES):
+        return True
+    if any(_ENV_SEGMENT_RE.match(segment) for segment in parts):
+        return True
+
+    is_test_file = (
+        lower.startswith("tests/")
+        or bool(_VIDEO_TEST_RE.fullmatch(lower))
+        or basename.startswith("test_")
+        or ".test." in basename
+    )
+    if is_test_file:
+        stem = Path(basename).stem.lower()
+        if any(rx.search(stem) for rx in _FORBIDDEN_TEST_STEM_REGEXES):
+            return True
+    return False
+
+
+def find_forbidden_paths(paths: Sequence[str | Path]) -> list[str]:
+    """Return sorted unique normalized paths that violate the forbidden zone."""
+    return sorted({normalize_rel_path(p) for p in paths if is_forbidden_path(p)})
+
+
+class DevLoopAlreadyRunning(RuntimeError):
+    """Raised when another dev-loop instance already holds the OS lock."""
+
+
+class MergeRollbackError(RuntimeError):
+    """Raised when squash-merge failed on main checkout and ``git reset --merge`` ran."""
+
+
+@dataclass(frozen=True)
+class CommandResult:
+    argv: list[str]
+    returncode: int
+    stdout: str
+    stderr: str
+
+
+@dataclass(frozen=True)
+class DevLoopOutcome:
+    action: str
+    ticket_id: str | None = None
+    slug: str | None = None
+    commit: str | None = None
+    reason: str = ""
+    log_path: Path | None = None
+
+
+def dev_loop_dir(root: Path) -> Path:
+    return root / DEV_LOOP_DIR
+
+
+def lock_path(root: Path) -> Path:
+    return dev_loop_dir(root) / LOCK_FILE_NAME
+
+
+def paused_path(root: Path) -> Path:
+    return dev_loop_dir(root) / PAUSED_FILE_NAME
+
+
+def ledger_path(root: Path) -> Path:
+    return dev_loop_dir(root) / LEDGER_FILE_NAME
+
+
+def is_paused(root: Path) -> bool:
+    return paused_path(root).is_file()
+
+
+class DevLoopLock:
+    """OS kernel file lock for dev_loop; automatically released by OS on crash."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.stream: Any = None
+
+    def __enter__(self) -> Self:
+        path = lock_path(self.root)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.stream = path.open("a+b")
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                self.stream.seek(65536)
+                msvcrt.locking(self.stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(self.stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            self.stream.close()
+            self.stream = None
+            raise DevLoopAlreadyRunning(
+                "Vòng dev-loop đang chạy ở tiến trình khác."
+            ) from error
+        self.stream.seek(0)
+        self.stream.truncate()
+        self.stream.write(
+            json.dumps(
+                {
+                    "pid": os.getpid(),
+                    "started_at": datetime.now(UTC).isoformat(),
+                    "process_token": process_token(os.getpid()),
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+        )
+        self.stream.flush()
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        if self.stream is None:
+            return
+        try:
+            self.stream.seek(0)
+            self.stream.truncate()
+            self.stream.flush()
+            if sys.platform == "win32":
+                import msvcrt
+
+                self.stream.seek(65536)
+                msvcrt.locking(self.stream.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(self.stream.fileno(), fcntl.LOCK_UN)
+        finally:
+            self.stream.close()
+            self.stream = None
+
+
+def _default_ledger() -> dict[str, Any]:
+    return {
+        "version": 1,
+        "updated_at": None,
+        "pending_restart": None,
+        "tickets": {},
+    }
+
+
+def load_ledger(root: Path) -> dict[str, Any]:
+    path = ledger_path(root)
+    if not path.is_file():
+        return _default_ledger()
+    try:
+        data = read_yaml(path)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return _default_ledger()
+    tickets = data.get("tickets")
+    return {
+        "version": int(data.get("version") or 1),
+        "updated_at": data.get("updated_at"),
+        "pending_restart": data.get("pending_restart"),
+        "tickets": dict(tickets) if isinstance(tickets, Mapping) else {},
+    }
+
+
+def save_ledger(
+    root: Path,
+    ledger: dict[str, Any],
+    *,
+    now: datetime | None = None,
+) -> Path:
+    path = ledger_path(root)
+    moment = now or datetime.now(UTC)
+    payload = {
+        "version": int(ledger.get("version") or 1),
+        "updated_at": moment.isoformat(timespec="seconds"),
+        "pending_restart": ledger.get("pending_restart"),
+        "tickets": dict(ledger.get("tickets") or {}),
+    }
+    write_yaml_atomic(path, payload)
+    return path
+
+
+def diag_path_for_ticket(root: Path, ticket: Mapping[str, Any]) -> Path:
+    """Resolve the diag-*.yaml path for a dev ticket, staying safely within ``root``."""
+    slug = str(ticket.get("slug") or "")
+    incident_key = str(ticket.get("incident_key") or "")
+    primary = root / "topics/logs" / slug / f"diag-{incident_key[:24]}.yaml"
+    if primary.is_file() and not primary.is_symlink():
+        return primary
+
+    root_resolved = root.resolve()
+    prefix = f"topics/logs/{slug}/diag-"
+    evidence = ticket.get("evidence") or ()
+    if isinstance(evidence, Sequence) and not isinstance(evidence, (str, bytes)):
+        for raw_item in evidence:
+            if not isinstance(raw_item, str):
+                continue
+            norm = normalize_rel_path(raw_item)
+            if not norm.startswith(prefix) or not norm.endswith(".yaml"):
+                continue
+            rel_path = Path(norm)
+            if rel_path.is_absolute() or ".." in rel_path.parts or ":" in norm:
+                continue
+            candidate = root / rel_path
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            try:
+                if candidate.resolve().is_relative_to(root_resolved):
+                    return candidate
+            except OSError:
+                continue
+    return primary
+
+
+def is_revision_current(root: Path, slug: str, revision: str) -> bool:
+    """Return True when ``slug``'s project.yaml active_revision matches ``revision``."""
+    if not slug or not revision or "/" in slug or "\\" in slug or ".." in slug:
+        return False
+    project_yaml = root / "projects" / slug / "project.yaml"
+    if not project_yaml.is_file() or project_yaml.is_symlink():
+        return False
+    try:
+        data = read_yaml(project_yaml)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return False
+    return bool(data.get("active_revision") == revision)
+
+
+def _ticket_sort_key(ticket: Mapping[str, Any]) -> tuple[int, datetime, str]:
+    opened = _parse_dt(ticket.get("opened_at"))
+    ticket_id = str(ticket.get("id") or "")
+    if opened is None:
+        return (1, datetime.max.replace(tzinfo=UTC), ticket_id)
+    return (0, opened.astimezone(UTC), ticket_id)
+
+
+def select_next_ticket(
+    root: Path,
+    ledger: Mapping[str, Any],
+    *,
+    now: datetime | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """Return the oldest eligible open ticket and its diag dict, or None.
+
+    Tickets whose ``diag['files']`` hit the forbidden zone are intentionally returned
+    so ``run_once`` can mark them ``needs_lead``, record them, and notify chat.
+    """
+    current_now = _ensure_aware(now or datetime.now(UTC))
+    tickets_ledger = ledger.get("tickets")
+    ledger_map = tickets_ledger if isinstance(tickets_ledger, Mapping) else {}
+
+    open_list = sorted(incidents.open_tickets(root), key=_ticket_sort_key)
+    for ticket in open_list:
+        if ticket.get("status") != "open":
+            continue
+        ticket_id = str(ticket.get("id") or "")
+        entry = ledger_map.get(ticket_id)
+        if isinstance(entry, Mapping):
+            if entry.get("status") in _TERMINAL_LEDGER_STATUSES:
+                continue
+            if int(entry.get("failures") or 0) >= MAX_AUTO_FAILURES:
+                continue
+            retry_after = _parse_dt(entry.get("retry_after"))
+            if retry_after is not None and retry_after > current_now:
+                continue
+
+        slug = str(ticket.get("slug") or "")
+        revision = str(ticket.get("revision") or "")
+        if not is_revision_current(root, slug, revision):
+            continue
+
+        dpath = diag_path_for_ticket(root, ticket)
+        if not dpath.is_file() or dpath.is_symlink():
+            continue
+        try:
+            diag = read_yaml(dpath)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            continue
+        if not isinstance(diag, dict):
+            continue
+
+        effective_klass = diag.get("klass") or ticket.get("klass")
+        if effective_klass != "code_defect":
+            continue
+        if diag.get("action") != "repair":
+            continue
+        brief = diag.get("brief")
+        if not isinstance(brief, str) or not brief.strip():
+            continue
+        if diag.get("requires_doctor"):
+            continue
+        files = diag.get("files")
+        if (
+            not isinstance(files, Sequence)
+            or isinstance(files, (str, bytes))
+            or not [str(f).strip() for f in files if str(f).strip()]
+        ):
+            continue
+        return dict(ticket), dict(diag)
+    return None
+
+
+def check_diff_scope(
+    changed_files: Sequence[str],
+    diag_files: Sequence[str],
+) -> tuple[list[str], list[str]]:
+    """Classify changed files into ``(forbidden, out_of_scope)``, ignoring ``report-auto.md``."""
+    filtered: list[str] = []
+    for raw in changed_files:
+        norm = normalize_rel_path(raw)
+        if not norm or norm == REPORT_AUTO_NAME:
+            continue
+        filtered.append(norm)
+
+    forbidden = find_forbidden_paths(filtered)
+    forbidden_set = set(forbidden)
+    allowed_diag = {
+        norm for raw in diag_files if (norm := normalize_rel_path(raw))
+    }
+    allow_video_tests = any(path.startswith("video/") for path in allowed_diag)
+
+    out_of_scope: set[str] = set()
+    for path in filtered:
+        if path in forbidden_set:
+            continue
+        if path in allowed_diag:
+            continue
+        if path.startswith("tests/"):
+            continue
+        if allow_video_tests and _VIDEO_TEST_RE.fullmatch(path):
+            continue
+        out_of_scope.add(path)
+
+    return forbidden, sorted(out_of_scope)
+
+
+def resolve_codex_argv(env: Mapping[str, str] | None = None) -> list[str]:
+    """Resolve Codex CLI argv from env overrides or ``DEFAULT_CODEX_ARGV``."""
+    effective = os.environ if env is None else env
+    raw_cmd = (effective.get(CODEX_CMD_ENV) or "").strip()
+    if raw_cmd:
+        if raw_cmd.startswith("["):
+            parsed = json.loads(raw_cmd)
+            if not isinstance(parsed, list) or not parsed or not all(
+                isinstance(item, str) for item in parsed
+            ):
+                raise ValueError(f"{CODEX_CMD_ENV} JSON phải là danh sách chuỗi khác rỗng.")
+            return list(parsed)
+        tokens = shlex.split(raw_cmd, posix=False)
+        cleaned: list[str] = []
+        for token in tokens:
+            if len(token) >= 2 and token[0] == token[-1] and token[0] in {'"', "'"}:
+                token = token[1:-1]
+            cleaned.append(token)
+        if not cleaned:
+            raise ValueError(f"{CODEX_CMD_ENV} không được rỗng.")
+        return cleaned
+
+    argv = list(DEFAULT_CODEX_ARGV)
+    model = (effective.get(CODEX_MODEL_ENV) or "").strip()
+    if model and "-m" in argv:
+        idx = argv.index("-m")
+        if idx + 1 < len(argv):
+            argv[idx + 1] = model
+    return argv
+
+
+def detect_quota_exhausted(output: str, now: datetime) -> datetime | None:
+    """Return the reset timestamp when Codex output indicates quota/rate exhaustion."""
+    text = output or ""
+    lower = text.lower()
+    if not any(pattern in lower for pattern in QUOTA_PATTERNS):
+        return None
+    reset_at = agents.parse_reset(text, now)
+    if reset_at is None or reset_at <= now:
+        return now + DEFAULT_QUOTA_REST
+    return reset_at
+
+
+def build_codex_brief(
+    ticket: Mapping[str, Any],
+    diag: Mapping[str, Any],
+    *,
+    retry_error: str | None = None,
+) -> str:
+    """Construct a self-contained UTF-8 prompt brief for Codex in an isolated worktree."""
+    ticket_id = str(ticket.get("id") or "")
+    slug = str(ticket.get("slug") or "")
+    revision = str(ticket.get("revision") or "")
+    station = str(ticket.get("station") or "")
+    code = str(ticket.get("code") or "")
+    cause = str(diag.get("cause") or ticket.get("cause") or "")
+    brief = str(diag.get("brief") or "")
+    diag_files = [normalize_rel_path(f) for f in (diag.get("files") or ()) if str(f).strip()]
+    diag_tests = [normalize_rel_path(t) for t in (diag.get("tests") or ()) if str(t).strip()]
+    evidence = [str(e) for e in (diag.get("evidence") or ticket.get("evidence") or ()) if str(e).strip()]
+
+    lines = [
+        f"# Nhiệm vụ tự sửa phiếu kỹ thuật `{ticket_id}`",
+        "",
+        f"- Project: `{slug}` (revision `{revision}`)",
+        f"- Station: `{station}` | Code: `{code}`",
+        f"- Nguyên nhân: {cause}",
+        "",
+        "## Yêu cầu sửa",
+        brief,
+        "",
+        "## Phạm vi file được phép sửa",
+        *[f"- `{path}`" for path in diag_files],
+        "- Có thể thêm/sửa test dưới `tests/`"
+        + (" hoặc `video/src/*.test.ts(x)`" if any(p.startswith("video/") for p in diag_files) else "")
+        + ".",
+    ]
+    if diag_tests:
+        lines.extend(["", "## Test liên quan gợi ý", *[f"- `{t}`" for t in diag_tests]])
+    if evidence:
+        lines.extend(["", "## Bằng chứng", *[f"- `{e}`" for e in evidence]])
+    if retry_error:
+        lines.extend([
+            "",
+            "## Lỗi từ lần chạy trước (BẮT BUỘC khắc phục dứt điểm)",
+            retry_error,
+        ])
+    lines.extend([
+        "",
+        "## Quy tắc cứng",
+        "- KHÔNG sửa file ngoài phạm vi trên; tuyệt đối KHÔNG chạm cổng duyệt, PIN, approval, publishing/channel/youtube/tiktok, `storage/`, `install/`, `.env*`, `dev_loop.py`, hoặc `profiles/doctor-feedback.yaml` / `factory-standards.yaml` / `factory-playbook.yaml`.",
+        "- KHÔNG chạy `git commit` hoặc `git push`.",
+        f"- Có thể ghi tóm tắt ngắn kết quả vào `{REPORT_AUTO_NAME}` ở gốc worktree (không ảnh hưởng merge).",
+        f"- {AGENT_UTF8_RULE}",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def _decode_stream(value: object) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return str(value)
+
+
+def _write_codex_log(
+    log_path: Path,
+    *,
+    argv: Sequence[str],
+    cwd: Path,
+    returncode: int,
+    stdout: str,
+    stderr: str,
+) -> None:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).isoformat(timespec="seconds")
+    content = (
+        f"timestamp: {stamp}\n"
+        f"cwd: {cwd}\n"
+        f"argv: {json.dumps(list(argv), ensure_ascii=False)}\n"
+        f"returncode: {returncode}\n"
+        "--- STDOUT ---\n"
+        f"{stdout}\n"
+        "--- STDERR ---\n"
+        f"{stderr}\n"
+    )
+    log_path.write_text(content, encoding="utf-8")
+
+
+def run_codex(
+    worktree: Path,
+    brief: str,
+    *,
+    log_path: Path,
+    timeout_s: int = DEFAULT_CODEX_TIMEOUT_S,
+    env: Mapping[str, str] | None = None,
+    runner: Callable[..., Any] = subprocess.run,
+) -> CommandResult:
+    """Invoke Codex CLI in ``worktree`` with ``brief`` on stdin and write a full UTF-8 log."""
+    argv = resolve_codex_argv(env)
+    effective_env = dict(env) if env is not None else child_env()
+    try:
+        completed = _run_subprocess(
+            runner,
+            argv,
+            cwd=worktree,
+            env=effective_env,
+            timeout=timeout_s,
+            stdin_input=brief,
+        )
+        stdout = _decode_stream(getattr(completed, "stdout", ""))
+        stderr = _decode_stream(getattr(completed, "stderr", ""))
+        returncode = int(getattr(completed, "returncode", 1))
+    except subprocess.TimeoutExpired as exc:
+        stdout = _decode_stream(getattr(exc, "stdout", None) or getattr(exc, "output", None))
+        partial_err = _decode_stream(getattr(exc, "stderr", None))
+        timeout_msg = f"Codex timed out after {timeout_s}s"
+        stderr = f"{timeout_msg}\n{partial_err}".strip() if partial_err else timeout_msg
+        returncode = 124
+
+    _write_codex_log(
+        log_path,
+        argv=argv,
+        cwd=worktree,
+        returncode=returncode,
+        stdout=stdout,
+        stderr=stderr,
+    )
+    return CommandResult(argv=argv, returncode=returncode, stdout=stdout, stderr=stderr)
+
+
+def main_python(root: Path) -> Path:
+    """Return the main repo venv python executable if present, else ``sys.executable``."""
+    candidate = (
+        root / ".venv/Scripts/python.exe"
+        if sys.platform == "win32"
+        else root / ".venv/bin/python"
+    )
+    return candidate if candidate.is_file() else Path(sys.executable)
+
+
+@contextmanager
+def temporary_video_node_modules_junction(
+    root: Path,
+    worktree: Path,
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+) -> Iterator[Path | None]:
+    """Temporarily expose ``root/video/node_modules`` inside ``worktree/video/node_modules``."""
+    target = root / "video/node_modules"
+    link = worktree / "video/node_modules"
+    created = False
+    if target.exists() and not link.exists() and not link.is_symlink():
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "win32":
+            res = _run_subprocess(
+                runner,
+                ["cmd", "/c", "mklink", "/J", str(link), str(target)],
+            )
+            if res.returncode != 0:
+                raise RuntimeError(
+                    f"Không tạo được junction node_modules: {res.stderr or res.stdout}"
+                )
+        else:
+            os.symlink(target, link, target_is_directory=True)
+        created = True
+    try:
+        yield link if (created or link.exists()) else None
+    finally:
+        if created:
+            if sys.platform == "win32":
+                _run_subprocess(runner, ["cmd", "/c", "rmdir", str(link)])
+            else:
+                link.unlink(missing_ok=True)
+
+
+def _node_options_with_preload(package_json: Path, existing: str = "") -> str:
+    pkg_uri = package_json.resolve().as_uri()
+    hook = (
+        "import{registerHooks}from'node:module';"
+        "((u)=>registerHooks({resolve(s,c,n){try{return(n(s,c))}catch(e){"
+        "if(!s.startsWith('.')&&!s.startsWith('/')&&!s.startsWith('node:')&&!s.startsWith('file:'))"
+        "return(n(s,{...c,parentURL:u}));throw(e)}}}))"
+        "(import.meta.url.slice(import.meta.url.lastIndexOf('?')+1));"
+        f"//?{pkg_uri}"
+    )
+    flag = f"--import=data:text/javascript,{hook}"
+    cleaned_existing = existing.strip()
+    return f"{cleaned_existing} {flag}".strip() if cleaned_existing else flag
+
+
+def _pytest_env(root: Path) -> dict[str, str]:
+    env = child_env()
+    env["PYTHONPATH"] = "src"
+    pkg_json = root / "video/package.json"
+    if pkg_json.is_file():
+        env["NODE_OPTIONS"] = _node_options_with_preload(
+            pkg_json,
+            env.get("NODE_OPTIONS", ""),
+        )
+    return env
+
+
+def build_pytest_argv(
+    root: Path,
+    pytest_args: Sequence[str],
+    *,
+    temp_dir: Path | None = None,
+) -> list[str]:
+    """Build pytest argv using ``$TEMP/pyh-3d2-pytest.py`` when present, else ``-m pytest``."""
+    py = str(main_python(root))
+    base_tmp = (
+        temp_dir
+        if temp_dir is not None
+        else Path(os.environ.get("TEMP") or os.environ.get("TMP") or tempfile.gettempdir())
+    )
+    helper = base_tmp / PYTEST_HELPER_NAME
+    if helper.is_file():
+        return [py, str(helper), *pytest_args]
+    return [py, "-m", "pytest", *pytest_args]
+
+
+_FAILED_NODEID_RE = re.compile(r"^(?:FAILED|ERROR)\s+(\S+::\S+)", re.MULTILINE)
+_COLLECTED_COUNT_RE = re.compile(r"(\d+)\s+tests?\s+collected\b", re.IGNORECASE)
+
+
+def parse_failed_pytest_nodeids(output: str) -> list[str]:
+    """Extract unique failed/errored pytest nodeids in output order."""
+    seen: list[str] = []
+    for match in _FAILED_NODEID_RE.finditer(output or ""):
+        nodeid = match.group(1).strip()
+        if nodeid and nodeid not in seen:
+            seen.append(nodeid)
+    return seen
+
+
+def parse_collected_test_count(output: str) -> int | None:
+    """Parse collected test count from ``pytest --collect-only -q`` output."""
+    matches = _COLLECTED_COUNT_RE.findall(output or "")
+    if matches:
+        return int(matches[-1])
+    node_lines = [
+        line.strip()
+        for line in (output or "").splitlines()
+        if line.strip()
+        and "::" in line
+        and not line.strip().startswith(("=", "-", "FAILED", "ERROR"))
+    ]
+    return len(node_lines) if node_lines else None
+
+
+def collect_test_count(
+    root: Path,
+    cwd: Path,
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+    temp_dir: Path | None = None,
+) -> int:
+    """Run ``pytest --collect-only -q`` in ``cwd`` and return collected test count."""
+    argv = build_pytest_argv(root, ["--collect-only", "-q"], temp_dir=temp_dir)
+    res = _run_subprocess(runner, argv, cwd=cwd, env=_pytest_env(root))
+    stdout = _decode_stream(getattr(res, "stdout", ""))
+    stderr = _decode_stream(getattr(res, "stderr", ""))
+    rc = int(getattr(res, "returncode", 1))
+    if rc != 0:
+        raise RuntimeError(
+            f"pytest --collect-only thất bại tại {cwd} (rc={rc}): {(stderr or stdout).strip()[:400]}"
+        )
+    count = parse_collected_test_count(f"{stdout}\n{stderr}")
+    if count is None:
+        raise RuntimeError(f"Không đọc được số lượng test thu thập tại {cwd}.")
+    return count
+
+
+def check_test_count_not_decreased(
+    root: Path,
+    worktree: Path,
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+    temp_dir: Path | None = None,
+) -> tuple[bool, str]:
+    """Ensure collected pytest count in ``worktree`` is >= ``root`` (master)."""
+    try:
+        master_count = collect_test_count(root, root, runner=runner, temp_dir=temp_dir)
+        wt_count = collect_test_count(root, worktree, runner=runner, temp_dir=temp_dir)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return False, str(exc)
+    if wt_count < master_count:
+        return (
+            False,
+            f"Số test thu thập giảm so với master ({wt_count} < {master_count}).",
+        )
+    return True, ""
+
+
+def find_deleted_or_renamed_tests(
+    worktree: Path,
+    *,
+    base_ref: str = "master",
+    runner: Callable[..., Any] = subprocess.run,
+) -> list[str]:
+    """Return tracked test paths deleted or renamed relative to ``base_ref``."""
+    res = _run_subprocess(
+        runner,
+        [
+            "git",
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "--diff-filter=DR",
+            "--name-only",
+            base_ref,
+            "--",
+            "tests",
+            "video/src",
+        ],
+        cwd=worktree,
+    )
+    if int(getattr(res, "returncode", 1)) != 0:
+        err = _decode_stream(getattr(res, "stderr", "")).strip()
+        raise RuntimeError(f"git diff kiểm tra file test bị xóa/đổi tên thất bại: {err}")
+    found: set[str] = set()
+    for raw_line in _decode_stream(getattr(res, "stdout", "")).splitlines():
+        item = raw_line.strip()
+        if len(item) >= 2 and item[0] == item[-1] == '"':
+            item = item[1:-1]
+        norm = normalize_rel_path(item)
+        if not norm:
+            continue
+        if norm.startswith("tests/") or _VIDEO_TEST_RE.fullmatch(norm):
+            found.add(norm)
+    return sorted(found)
+
+
+def find_conflicting_manual_worktrees(
+    root: Path,
+    changed_files: Sequence[str],
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, list[str]]:
+    """Return ``{worktree_name: overlapping_files}`` for dirty manual worktrees under ``.worktrees/``."""
+    wt_root = root / AUTO_WORKTREE_DIR
+    if not wt_root.is_dir():
+        return {}
+    target_set = {
+        norm
+        for raw in changed_files
+        if (norm := normalize_rel_path(raw)) and norm != REPORT_AUTO_NAME
+    }
+    if not target_set:
+        return {}
+
+    conflicts: dict[str, list[str]] = {}
+    for child in sorted(wt_root.iterdir()):
+        if child.is_symlink() or not child.is_dir():
+            continue
+        if child.name.startswith("auto-"):
+            continue
+        if not (child / ".git").exists():
+            continue
+        wt_changed = {
+            normalize_rel_path(p)
+            for p in _collect_worktree_changed_files(child, runner=runner)
+        }
+        overlap = sorted(wt_changed & target_set)
+        if overlap:
+            conflicts[child.name] = overlap
+    return conflicts
+
+
+def verify_worktree(
+    root: Path,
+    worktree: Path,
+    changed_files: Sequence[str],
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+    flaky_out: list[str] | None = None,
+    temp_dir: Path | None = None,
+) -> tuple[bool, str]:
+    """Run pytest (with 1 flaky rerun), ruff, and (when ``video/`` changed) pnpm test + typecheck."""
+    env = _pytest_env(root)
+    py = str(main_python(root))
+    logs: list[str] = []
+
+    def exec_step(argv: list[str]) -> tuple[int, str, str]:
+        try:
+            res = _run_subprocess(runner, argv, cwd=worktree, env=env)
+        except (OSError, subprocess.SubprocessError) as exc:
+            err_line = f"[error] {type(exc).__name__}: {exc}"
+            logs.append(f"$ {' '.join(argv)}\n{err_line}")
+            return 1, "", err_line
+        stdout = _decode_stream(getattr(res, "stdout", ""))
+        stderr = _decode_stream(getattr(res, "stderr", ""))
+        rc = int(getattr(res, "returncode", 1))
+        logs.append(f"$ {' '.join(argv)} (rc={rc})\n{stdout}\n{stderr}".strip())
+        return rc, stdout, stderr
+
+    def record_flaky(names: Sequence[str]) -> None:
+        if flaky_out is None:
+            return
+        for name in names:
+            if name not in flaky_out:
+                flaky_out.append(name)
+
+    pytest_argv = build_pytest_argv(root, ["-q"], temp_dir=temp_dir)
+    rc, stdout, stderr = exec_step(pytest_argv)
+    if rc != 0:
+        failed_ids = parse_failed_pytest_nodeids(f"{stdout}\n{stderr}")
+        rerun_args = [*failed_ids, "-q"] if failed_ids else ["--lf", "-q"]
+        rerun_argv = build_pytest_argv(root, rerun_args, temp_dir=temp_dir)
+        rerun_rc, rerun_out, rerun_err = exec_step(rerun_argv)
+        if rerun_rc == 0:
+            flaky_names = failed_ids or ["<last-failed>"]
+            record_flaky(flaky_names)
+            logs.append(f"[flaky tests passed on rerun]: {', '.join(flaky_names)}")
+        else:
+            still_failed = set(parse_failed_pytest_nodeids(f"{rerun_out}\n{rerun_err}"))
+            passed_on_rerun = [n for n in failed_ids if n not in still_failed]
+            if passed_on_rerun:
+                record_flaky(passed_on_rerun)
+                logs.append(f"[flaky tests passed on rerun]: {', '.join(passed_on_rerun)}")
+            header = (
+                f"[persistent pytest failures (rc={rerun_rc})]: {', '.join(still_failed)}"
+                if still_failed
+                else f"$ {' '.join(rerun_argv)} (rc={rerun_rc})"
+            )
+            rerun_log = f"{header}\n{rerun_out}\n{rerun_err}".strip()
+            return False, rerun_log
+
+    ruff_rc, _, _ = exec_step([py, "-m", "ruff", "check", "src", "tests", "tools"])
+    if ruff_rc != 0:
+        return False, "\n\n".join(logs)
+
+    has_video_changes = any(
+        normalize_rel_path(path).startswith("video/") for path in changed_files
+    )
+    if has_video_changes:
+        try:
+            with temporary_video_node_modules_junction(root, worktree, runner=runner):
+                test_argv = resolve_pnpm_argv(["--dir", str(worktree / "video"), "test"])
+                if exec_step(test_argv)[0] != 0:
+                    return False, "\n\n".join(logs)
+                tc_argv = resolve_pnpm_argv(["--dir", str(worktree / "video"), "typecheck"])
+                if exec_step(tc_argv)[0] != 0:
+                    return False, "\n\n".join(logs)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            logs.append(f"[video verify error] {type(exc).__name__}: {exc}")
+            return False, "\n\n".join(logs)
+
+    return True, "\n\n".join(logs)
+
+
+def check_main_checkout_clean(
+    root: Path,
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+) -> tuple[bool, str]:
+    """Return ``(True, '')`` iff ``root`` is on ``master`` with clean tracked code paths."""
+    branch_res = _run_subprocess(
+        runner,
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=root,
+    )
+    branch_out = _decode_stream(getattr(branch_res, "stdout", "")).strip()
+    branch_err = _decode_stream(getattr(branch_res, "stderr", "")).strip()
+    if int(getattr(branch_res, "returncode", 1)) != 0:
+        return False, branch_err or branch_out or "git rev-parse thất bại"
+    if branch_out != "master":
+        return False, f"Checkout chính đang ở nhánh {branch_out!r}, không phải 'master'."
+
+    tracked_paths = [prefix.rstrip("/") for prefix in TRACKED_CODE_PREFIXES]
+    res = _run_subprocess(
+        runner,
+        ["git", "status", "--porcelain", "--", *tracked_paths],
+        cwd=root,
+    )
+    stdout = _decode_stream(getattr(res, "stdout", "")).strip()
+    stderr = _decode_stream(getattr(res, "stderr", "")).strip()
+    if int(getattr(res, "returncode", 1)) != 0:
+        return False, stderr or stdout or "git status thất bại"
+    if stdout:
+        return False, stdout
+    return True, ""
+
+
+def upsert_auto_progress(
+    root: Path,
+    *,
+    key12: str,
+    ticket_id: str,
+    slug: str,
+    code: str,
+    cause: str,
+    commit_sha: str,
+    now: datetime,
+) -> Path:
+    """Insert or update an auto-repaired ticket entry in ``docs/progress.yaml``."""
+    path = root / PROGRESS_FILE
+    if path.is_file():
+        data = read_yaml(path)
+    else:
+        data = {"version": 1, "updated": now.strftime("%Y-%m-%d"), "phases": []}
+
+    phases = list(data.get("phases") or [])
+    task_id = f"AUTO-{key12}"
+    summary_cause = " ".join(cause.split())[:120]
+    task_entry = {
+        "id": task_id,
+        "title": f"[{slug}] {code}: {summary_cause}".strip(),
+        "status": "done",
+        "owner": "codex (auto)",
+        "note": f"Tự sửa phiếu {ticket_id} tại commit {commit_sha}.",
+        "updated": now.strftime("%Y-%m-%d"),
+    }
+
+    updated_existing = False
+    for phase in phases:
+        if not isinstance(phase, dict):
+            continue
+        tasks = phase.get("tasks")
+        if not isinstance(tasks, list):
+            continue
+        for idx, existing in enumerate(tasks):
+            if isinstance(existing, dict) and str(existing.get("id") or "") == task_id:
+                tasks[idx] = task_entry
+                updated_existing = True
+                break
+        if updated_existing:
+            break
+
+    if not updated_existing:
+        auto_phase = next(
+            (p for p in phases if isinstance(p, dict) and p.get("id") == "AUTO"),
+            None,
+        )
+        if auto_phase is None:
+            auto_phase = {
+                "id": "AUTO",
+                "title": "Tự động sửa phiếu kỹ thuật (Dev Loop)",
+                "tasks": [],
+            }
+            phases.append(auto_phase)
+        tasks_list = auto_phase.setdefault("tasks", [])
+        if isinstance(tasks_list, list):
+            tasks_list.append(task_entry)
+
+    data["version"] = int(data.get("version") or 1)
+    data["updated"] = now.strftime("%Y-%m-%d")
+    data["phases"] = phases
+    write_yaml_atomic(path, data)
+    return path
+
+
+def _must_git(
+    runner: Callable[..., Any],
+    cwd: Path,
+    argv: list[str],
+) -> subprocess.CompletedProcess[str]:
+    res = _run_subprocess(runner, argv, cwd=cwd)
+    if int(getattr(res, "returncode", 1)) != 0:
+        err = _decode_stream(getattr(res, "stderr", "")).strip()
+        out = _decode_stream(getattr(res, "stdout", "")).strip()
+        raise RuntimeError(f"{' '.join(argv)} thất bại: {err or out}")
+    return res
+
+
+def master_has_advanced(
+    root: Path,
+    worktree: Path,
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+) -> bool:
+    """Return True when ``master`` has commits that are not ancestors of ``worktree`` HEAD."""
+    del root
+    res = _run_subprocess(
+        runner,
+        ["git", "merge-base", "--is-ancestor", "master", "HEAD"],
+        cwd=worktree,
+    )
+    rc = int(getattr(res, "returncode", 1))
+    if rc == 0:
+        return False
+    if rc == 1:
+        return True
+    err = _decode_stream(getattr(res, "stderr", "")).strip()
+    out = _decode_stream(getattr(res, "stdout", "")).strip()
+    raise RuntimeError(f"git merge-base --is-ancestor thất bại (rc={rc}): {err or out}")
+
+
+def rebase_worktree_onto_master(
+    worktree: Path,
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+) -> tuple[bool, str]:
+    """Rebase ``worktree`` onto ``master``; abort cleanly on conflict."""
+    res = _run_subprocess(runner, ["git", "rebase", "master"], cwd=worktree)
+    if int(getattr(res, "returncode", 1)) == 0:
+        return True, ""
+    err = _decode_stream(getattr(res, "stderr", "")).strip()
+    out = _decode_stream(getattr(res, "stdout", "")).strip()
+    _run_subprocess(runner, ["git", "rebase", "--abort"], cwd=worktree)
+    return False, err or out or "git rebase master xung đột"
+
+
+def squash_merge_to_master(
+    root: Path,
+    worktree: Path,
+    branch: str,
+    changed_files: Sequence[str],
+    *,
+    ticket: Mapping[str, Any],
+    diag: Mapping[str, Any],
+    now: datetime,
+    already_committed: bool = False,
+    runner: Callable[..., Any] = subprocess.run,
+) -> str:
+    """Stage explicit files in ``worktree``, squash-merge to ``root``, update progress, and return commit SHA.
+
+    Rolls back ``root`` via ``git reset --merge`` if any step fails after ``git merge --squash`` starts.
+    """
+    files_to_stage = [
+        norm
+        for raw in changed_files
+        if (norm := normalize_rel_path(raw)) and norm != REPORT_AUTO_NAME
+    ]
+    if not files_to_stage:
+        raise ValueError("Không có file hợp lệ để commit và merge.")
+
+    ticket_id = str(ticket.get("id") or "")
+    slug = str(ticket.get("slug") or "")
+    code = str(ticket.get("code") or "fix")
+    cause = str(diag.get("cause") or ticket.get("cause") or "")
+    subject = f"fix(auto): {code} ({ticket_id})"
+    body = f"Ticket: {ticket_id}\nSlug: {slug}\nCause: {' '.join(cause.split())}"
+
+    if not already_committed:
+        _must_git(runner, worktree, ["git", "add", "--", *files_to_stage])
+        _must_git(runner, worktree, ["git", "commit", "-m", subject, "-m", body])
+
+    merge_started = False
+    try:
+        merge_started = True
+        _must_git(runner, root, ["git", "merge", "--squash", branch])
+        _must_git(runner, root, ["git", "commit", "-m", subject, "-m", body])
+        rev_res = _must_git(runner, root, ["git", "rev-parse", "--short", "HEAD"])
+        commit_sha = _decode_stream(getattr(rev_res, "stdout", "")).strip()
+
+        incident_key = str(ticket.get("incident_key") or "")
+        key12 = incident_key[:12] if incident_key else ticket_id[-12:]
+        upsert_auto_progress(
+            root,
+            key12=key12,
+            ticket_id=ticket_id,
+            slug=slug,
+            code=code,
+            cause=cause,
+            commit_sha=commit_sha,
+            now=now,
+        )
+        _must_git(runner, root, ["git", "add", "--", PROGRESS_FILE.as_posix()])
+        _must_git(runner, root, ["git", "commit", "-m", "chore: progress"])
+        return commit_sha
+    except Exception as exc:
+        if merge_started:
+            _run_subprocess(runner, ["git", "reset", "--merge"], cwd=root)
+        raise MergeRollbackError(
+            f"Gộp squash thất bại (đã git reset --merge): {exc}"
+        ) from exc
+
+
+def cleanup_worktree(
+    root: Path,
+    worktree: Path,
+    branch: str,
+    *,
+    runner: Callable[..., Any] = subprocess.run,
+) -> None:
+    """Safely remove any temporary node_modules junction before deleting worktree and branch."""
+    nm = worktree / "video/node_modules"
+    if nm.exists() or nm.is_symlink():
+        if sys.platform == "win32":
+            _run_subprocess(runner, ["cmd", "/c", "rmdir", str(nm)])
+        else:
+            nm.unlink(missing_ok=True)
+    if worktree.exists():
+        _run_subprocess(
+            runner,
+            ["git", "worktree", "remove", "--force", str(worktree)],
+            cwd=root,
+        )
+    if branch:
+        _run_subprocess(runner, ["git", "branch", "-D", branch], cwd=root)
+
+
+def _marker_live(root: Path, marker: Path) -> bool:
+    name = marker.name
+    try:
+        if name == ".agent-running":
+            lines = marker.read_text(encoding="utf-8", errors="replace").splitlines()
+            if len(lines) < 3 or not lines[2].strip():
+                return False
+            meta = json.loads(lines[2])
+            if not isinstance(meta, dict):
+                return False
+            pid, token = meta.get("pid"), meta.get("process_token")
+            job_id = meta.get("job_id")
+            if isinstance(job_id, str) and len(job_id) == 32 and all(
+                ch in "0123456789abcdef" for ch in job_id
+            ):
+                job = marker.with_name(f".job-{job_id}.json")
+                try:
+                    payload = json.loads(job.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    payload = None
+                if isinstance(payload, dict) and all(
+                    payload.get(k) == meta.get(k)
+                    for k in ("job_id", "pid", "process_token", "started_at")
+                ):
+                    child, child_token = payload.get("child_pid"), payload.get("child_process_token")
+                    if _valid_pid(child) and isinstance(child_token, str):
+                        return is_same_process(child, child_token)
+            return _valid_pid(pid) and isinstance(token, str) and is_same_process(pid, token)
+        if name == ".production-running":
+            meta = json.loads(marker.read_text(encoding="utf-8"))
+            if not isinstance(meta, dict):
+                return False
+            pid, token = meta.get("pid"), meta.get("process_token")
+            return _valid_pid(pid) and isinstance(token, str) and is_same_process(pid, token)
+        if name == ".chat-step-running":
+            raw = marker.read_text(encoding="utf-8", errors="replace").strip()
+            if raw:
+                meta = json.loads(raw)
+                if isinstance(meta, dict) and "pid" in meta:
+                    pid, token = meta.get("pid"), meta.get("process_token")
+                    return _valid_pid(pid) and isinstance(token, str) and is_same_process(pid, token)
+            return factory.running_pid(root) is not None
+        if name.startswith(".job-") and name.endswith(".json"):
+            meta = json.loads(marker.read_text(encoding="utf-8"))
+            if not isinstance(meta, dict):
+                return False
+            pid, token = meta.get("child_pid"), meta.get("child_process_token")
+            return _valid_pid(pid) and isinstance(token, str) and is_same_process(pid, token)
+    except (OSError, ValueError, TypeError):
+        return False
+    return False
+
+
+def _default_process_lister() -> list[str]:
+    try:
+        if sys.platform == "win32":
+            res = subprocess.run(
+                ["tasklist", "/FO", "CSV", "/NH"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=5,
+                check=False,
+                shell=False,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            if res.returncode != 0:
+                return []
+            names: list[str] = []
+            for row in csv.reader(io.StringIO(res.stdout or "")):
+                if row and row[0].strip():
+                    names.append(row[0].strip())
+            return names
+        res = subprocess.run(
+            ["ps", "-eo", "comm="],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+            shell=False,
+        )
+        if res.returncode != 0:
+            return []
+        return [line.strip() for line in (res.stdout or "").splitlines() if line.strip()]
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+
+def is_factory_idle(
+    root: Path,
+    *,
+    process_lister: Callable[[], Iterable[str]] | None = None,
+) -> tuple[bool, str | None]:
+    """Return ``(True, None)`` iff no live factory/agent/production/render work is active."""
+    from healthvideo.workflows import dashboard
+
+    if app_update.update_pending(root):
+        return False, "Đang có bản cập nhật ứng dụng chờ xử lý."
+    if repair_service._maintenance_or_restarting(root):
+        return False, "Dịch vụ sửa lỗi đang bảo trì hoặc khởi động lại."
+    if repair_service._active(root):
+        return False, "Xưởng đang có tác vụ agent hoặc dựng video chạy dở."
+    blocker = dashboard._active_work_blocker(root)
+    if blocker:
+        return False, blocker
+
+    projects_dir = root / "projects"
+    if projects_dir.is_dir():
+        for marker in projects_dir.rglob(".agent-running"):
+            if _marker_live(root, marker):
+                return False, f"Agent đang chạy tại {marker.parent.name}"
+
+    logs = root / "topics/logs"
+    if logs.is_dir():
+        for folder in sorted(logs.iterdir()):
+            if not folder.is_dir() or folder.name in {"repair", "dev-loop"}:
+                continue
+            for pattern in (
+                ".production-running",
+                ".agent-running",
+                ".chat-step-running",
+                ".job-*.json",
+            ):
+                for marker in folder.rglob(pattern):
+                    if _marker_live(root, marker):
+                        return False, f"Tác vụ đang chạy tại {folder.name} ({marker.name})"
+
+    lister = process_lister or _default_process_lister
+    for proc in lister():
+        proc_str = str(proc).strip()
+        if not proc_str:
+            continue
+        lower = proc_str.lower()
+        if any(token in lower for token in _BUSY_PROCESS_TOKENS):
+            return False, f"Tiến trình xử lý đang chạy ({proc_str})"
+
+    return True, None
+
+
+def restart_factory(
+    root: Path,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    fetch: Callable[..., Any] | None = None,
+) -> tuple[bool, str]:
+    """Restart the factory using existing ``repair_service``, ``factory``, and ``app_update`` hooks."""
+    from healthvideo.workflows import dashboard
+
+    was_running = factory.running_pid(root) is not None
+    repair_service._mark_factory_restarting(root)
+    if was_running:
+        factory.stop_background(root)
+        repair_service.stop_background(root)
+        for _ in range(150):
+            if factory.running_pid(root) is None:
+                break
+            sleep(0.1)
+        else:
+            return False, "Không dừng được tiến trình xưởng hiện tại."
+
+    server_state = dashboard.read_server_state(root)
+    if server_state is not None and (root / app_update.TOKEN_FILE).is_file():
+        pid = server_state.get("pid")
+        ptoken = server_state.get("process_token")
+        server_live = (
+            is_same_process(pid, ptoken)
+            if _valid_pid(pid) and isinstance(ptoken, str) and ptoken.strip()
+            else True
+        )
+        if server_live:
+            port = int(server_state["port"])
+            ok_http, detail = (
+                app_update._restart_factory_via_http(root, port, fetch=fetch)
+                if fetch is not None
+                else app_update._restart_factory_via_http(root, port)
+            )
+            if ok_http:
+                repair_service.ensure_background(root)
+                if factory.running_pid(root) is not None:
+                    repair_service._clear_factory_restarting(root)
+                return True, f"app_update HTTP restart: {detail}"
+
+    if was_running:
+        new_pid = factory.start_background(root)
+        repair_service.ensure_background(root)
+        if factory.running_pid(root) is not None:
+            repair_service._clear_factory_restarting(root)
+        return True, f"Đã khởi động lại xưởng (PID {new_pid})."
+
+    repair_service._clear_factory_restarting(root)
+    return True, "Xưởng đang dừng; đã sẵn sàng nạp mã mới ở lần chạy kế tiếp."
+
+
+def _post_notice_once(
+    root: Path,
+    ledger_entry: dict[str, Any],
+    *,
+    slug: str | None,
+    status: str,
+    text: str,
+    context: dict[str, Any],
+) -> None:
+    """Post a coordinator notice at most once per ``status`` for ``ledger_entry``."""
+    notified = ledger_entry.get("notified_statuses")
+    if not isinstance(notified, list):
+        notified = []
+        ledger_entry["notified_statuses"] = notified
+    if status in notified:
+        return
+    try:
+        chat.post_coordinator_notice(root, slug, text, context)
+    except LookupError:
+        if slug is None:
+            raise
+        chat.post_coordinator_notice(root, None, text, context)
+    notified.append(status)
+
+
+def _call_idle_fn(
+    idle_fn: Callable[..., tuple[bool, str | None]] | None,
+    root: Path,
+    process_lister: Callable[[], Iterable[str]] | None,
+) -> tuple[bool, str | None]:
+    if idle_fn is None:
+        return is_factory_idle(root, process_lister=process_lister)
+    params = inspect.signature(idle_fn).parameters
+    if "process_lister" in params:
+        return idle_fn(root, process_lister=process_lister)
+    return idle_fn(root)
+
+
+def _collect_worktree_changed_files(
+    worktree: Path,
+    *,
+    runner: Callable[..., Any],
+) -> list[str]:
+    res = _run_subprocess(
+        runner,
+        ["git", "-c", "core.quotePath=false", "status", "--porcelain"],
+        cwd=worktree,
+    )
+    if int(getattr(res, "returncode", 1)) != 0:
+        err = _decode_stream(getattr(res, "stderr", "")).strip()
+        raise RuntimeError(f"git status trong worktree thất bại: {err}")
+    changed: list[str] = []
+    for raw_line in _decode_stream(getattr(res, "stdout", "")).splitlines():
+        if len(raw_line) < 4:
+            continue
+        path_part = raw_line[3:].strip()
+        if " -> " in path_part:
+            path_part = path_part.split(" -> ", 1)[1].strip()
+        if len(path_part) >= 2 and path_part[0] == path_part[-1] == '"':
+            path_part = path_part[1:-1]
+        norm = normalize_rel_path(path_part)
+        if norm and norm not in changed:
+            changed.append(norm)
+    return changed
+
+
+def _record_failure(
+    root: Path,
+    ledger: dict[str, Any],
+    entry: dict[str, Any],
+    *,
+    ticket_id: str,
+    slug: str,
+    revision: str,
+    reason: str,
+    now: datetime,
+    force_needs_lead: bool = False,
+) -> str:
+    failures = int(entry.get("failures") or 0) + (0 if force_needs_lead else 1)
+    entry["failures"] = failures
+    entry["last_error"] = reason[:4000]
+    entry["updated_at"] = now.isoformat(timespec="seconds")
+    if force_needs_lead or failures >= MAX_AUTO_FAILURES:
+        entry["status"] = "needs_lead"
+        _post_notice_once(
+            root,
+            entry,
+            slug=slug or None,
+            status="needs_lead",
+            text=f"Phiếu kỹ thuật {ticket_id} cần dev lead xem xét: {reason}",
+            context={"slug": slug, "revision": revision},
+        )
+    else:
+        entry["status"] = "failed"
+        _post_notice_once(
+            root,
+            entry,
+            slug=slug or None,
+            status="failed",
+            text=f"Tự sửa phiếu {ticket_id} thất bại (lượt {failures}/{MAX_AUTO_FAILURES}): {reason[:300]}",
+            context={"slug": slug, "revision": revision},
+        )
+    save_ledger(root, ledger, now=now)
+    return str(entry["status"])
+
+
+def _mark_needs_lead(
+    root: Path,
+    ledger: dict[str, Any],
+    entry: dict[str, Any],
+    *,
+    ticket_id: str,
+    slug: str,
+    revision: str,
+    reason: str,
+    now: datetime,
+    log_path: Path | None = None,
+) -> DevLoopOutcome:
+    entry["status"] = "needs_lead"
+    entry["last_error"] = reason[:4000]
+    entry["updated_at"] = now.isoformat(timespec="seconds")
+    _post_notice_once(
+        root,
+        entry,
+        slug=slug or None,
+        status="needs_lead",
+        text=f"Phiếu kỹ thuật {ticket_id} cần dev lead xem xét: {reason}",
+        context={"slug": slug, "revision": revision},
+    )
+    save_ledger(root, ledger, now=now)
+    return DevLoopOutcome(
+        action="needs_lead",
+        ticket_id=ticket_id,
+        slug=slug,
+        reason=reason,
+        log_path=log_path,
+    )
+
+
+def _record_flaky_tests(
+    entry: dict[str, Any],
+    flaky_tests: Sequence[str],
+    log_path: Path | None,
+) -> None:
+    if not flaky_tests:
+        return
+    existing = entry.get("flaky_tests")
+    recorded = list(existing) if isinstance(existing, list) else []
+    new_items: list[str] = []
+    for name in flaky_tests:
+        if name not in recorded:
+            recorded.append(name)
+        if name not in new_items:
+            new_items.append(name)
+    entry["flaky_tests"] = recorded
+    if log_path is not None and new_items:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        line = f"[flaky] passed on rerun: {', '.join(new_items)}\n"
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write(line)
+
+
+def _run_verify_step(
+    root: Path,
+    worktree: Path,
+    files_to_merge: Sequence[str],
+    *,
+    verify_fn: Callable[..., tuple[bool, str]] | None,
+    runner: Callable[..., Any],
+    flaky_tests: list[str],
+) -> tuple[bool, str]:
+    if verify_fn is not None:
+        params = inspect.signature(verify_fn).parameters
+        if "flaky_out" in params:
+            return verify_fn(root, worktree, files_to_merge, flaky_out=flaky_tests)
+        return verify_fn(root, worktree, files_to_merge)
+    return verify_worktree(
+        root,
+        worktree,
+        files_to_merge,
+        runner=runner,
+        flaky_out=flaky_tests,
+    )
+
+
+def _check_test_integrity_gates(
+    root: Path,
+    worktree: Path,
+    *,
+    runner: Callable[..., Any],
+) -> str | None:
+    try:
+        deleted_renamed = find_deleted_or_renamed_tests(worktree, base_ref="master", runner=runner)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return f"Không kiểm tra được file test bị xóa/đổi tên: {exc}"
+    if deleted_renamed:
+        return f"Không được xóa hoặc đổi tên tệp test đã theo dõi: {', '.join(deleted_renamed)}"
+
+    ok_count, count_reason = check_test_count_not_decreased(root, worktree, runner=runner)
+    if not ok_count:
+        return count_reason
+    return None
+
+
+def run_once(
+    root: Path,
+    *,
+    now: Callable[[], datetime] | None = None,
+    runner: Callable[..., Any] = subprocess.run,
+    codex_runner: Callable[..., Any] | None = None,
+    verify_fn: Callable[..., tuple[bool, str]] | None = None,
+    idle_fn: Callable[..., tuple[bool, str | None]] | None = None,
+    restart_fn: Callable[..., tuple[bool, str]] | None = None,
+    process_lister: Callable[[], Iterable[str]] | None = None,
+    codex_timeout_s: int = DEFAULT_CODEX_TIMEOUT_S,
+) -> DevLoopOutcome:
+    """Execute one non-overlapping dev-loop cycle under ``DevLoopLock``."""
+    resolved_root = root.resolve()
+    now_fn = now or (lambda: datetime.now(UTC))
+    current_now = _ensure_aware(now_fn())
+    effective_codex_runner = codex_runner or runner
+    restarter = restart_fn or restart_factory
+
+    with DevLoopLock(resolved_root):
+        if is_paused(resolved_root):
+            return DevLoopOutcome(
+                action="paused",
+                reason="Đang tạm dừng (paused.yaml).",
+            )
+
+        ledger = load_ledger(resolved_root)
+        pending = ledger.get("pending_restart")
+        if isinstance(pending, Mapping) and pending:
+            p_ticket_id = str(pending.get("ticket_id") or "")
+            p_slug = str(pending.get("slug") or "")
+            p_commit = str(pending.get("commit") or "")
+            idle, busy_reason = _call_idle_fn(idle_fn, resolved_root, process_lister)
+            if not idle:
+                return DevLoopOutcome(
+                    action="waiting_idle",
+                    ticket_id=p_ticket_id or None,
+                    slug=p_slug or None,
+                    commit=p_commit or None,
+                    reason=busy_reason or "Xưởng đang bận; hoãn khởi động lại.",
+                )
+            ok_restart, restart_detail = restarter(resolved_root)
+            if not ok_restart:
+                return DevLoopOutcome(
+                    action="restart_failed",
+                    ticket_id=p_ticket_id or None,
+                    slug=p_slug or None,
+                    commit=p_commit or None,
+                    reason=restart_detail,
+                )
+
+            closed_targets: list[tuple[str, str]] = []
+            if p_ticket_id and p_commit:
+                closed_targets.append((p_ticket_id, p_commit))
+            for entry in ledger.get("tickets", {}).values():
+                if isinstance(entry, dict) and entry.get("status") == "merged_pending_restart":
+                    t_id = str(entry.get("ticket_id") or "")
+                    t_sha = str(entry.get("commit") or "")
+                    if t_id and t_sha and (t_id, t_sha) not in closed_targets:
+                        closed_targets.append((t_id, t_sha))
+            for t_id, t_sha in closed_targets:
+                incidents.close_ticket(resolved_root, t_id, commit=t_sha)
+
+            ledger["pending_restart"] = None
+            for entry in ledger.get("tickets", {}).values():
+                if isinstance(entry, dict) and entry.get("status") == "merged_pending_restart":
+                    entry["status"] = "done"
+                    entry["restarted_at"] = current_now.isoformat(timespec="seconds")
+                    t_slug = entry.get("slug")
+                    t_rev = entry.get("revision")
+                    t_id = entry.get("ticket_id") or ""
+                    t_sha = entry.get("commit") or ""
+                    _post_notice_once(
+                        resolved_root,
+                        entry,
+                        slug=str(t_slug) if t_slug else None,
+                        status="done",
+                        text=f"Đã khởi động lại xưởng và đóng phiếu {t_id} ({t_sha}).",
+                        context={"slug": t_slug, "revision": t_rev},
+                    )
+            save_ledger(resolved_root, ledger, now=current_now)
+            return DevLoopOutcome(
+                action="restarted_and_closed",
+                ticket_id=p_ticket_id or None,
+                slug=p_slug or None,
+                commit=p_commit or None,
+                reason=restart_detail,
+            )
+
+        picked = select_next_ticket(resolved_root, ledger, now=current_now)
+        if picked is None:
+            return DevLoopOutcome(
+                action="idle",
+                reason="Không có phiếu kỹ thuật phù hợp.",
+            )
+
+        ticket, diag = picked
+        ticket_id = str(ticket["id"])
+        slug = str(ticket.get("slug") or "")
+        revision = str(ticket.get("revision") or "")
+        incident_key = str(ticket.get("incident_key") or "")
+        tickets_map = ledger.setdefault("tickets", {})
+        entry = tickets_map.setdefault(
+            ticket_id,
+            {
+                "ticket_id": ticket_id,
+                "slug": slug,
+                "revision": revision,
+                "failures": 0,
+                "notified_statuses": [],
+            },
+        )
+        entry.setdefault("slug", slug)
+        entry.setdefault("revision", revision)
+        entry.setdefault("notified_statuses", [])
+
+        diag_files = [
+            str(f) for f in (diag.get("files") or ()) if str(f).strip()
+        ]
+        forbidden_diag = find_forbidden_paths(diag_files)
+        if forbidden_diag:
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=f"Phiếu {ticket_id} đụng vùng cấm: {', '.join(forbidden_diag)}",
+                now=current_now,
+            )
+
+        clean, dirty_detail = check_main_checkout_clean(resolved_root, runner=runner)
+        if not clean:
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=f"Checkout chính chưa sạch hoặc không ở nhánh master: {dirty_detail}",
+                now=current_now,
+            )
+
+        key12 = incident_key[:12] if incident_key else ticket_id[:12]
+        worktree = resolved_root / AUTO_WORKTREE_DIR / f"auto-{key12}"
+        branch = f"auto/{key12}"
+        cleanup_worktree(resolved_root, worktree, branch, runner=runner)
+        worktree.parent.mkdir(parents=True, exist_ok=True)
+        add_res = _run_subprocess(
+            runner,
+            ["git", "worktree", "add", "-b", branch, str(worktree), "master"],
+            cwd=resolved_root,
+        )
+        if int(getattr(add_res, "returncode", 1)) != 0:
+            err = _decode_stream(getattr(add_res, "stderr", "")).strip()
+            return DevLoopOutcome(
+                action="error",
+                ticket_id=ticket_id,
+                slug=slug,
+                reason=f"Không tạo được worktree: {err}",
+            )
+
+        stamp = current_now.strftime("%Y%m%dT%H%M%S")
+        retry_error: str | None = None
+        last_log_file: Path | None = None
+        files_to_merge: list[str] = []
+
+        for round_idx in range(2):
+            suffix = "" if round_idx == 0 else f"-r{round_idx + 1}"
+            log_file = dev_loop_dir(resolved_root) / f"{ticket_id}-{stamp}{suffix}.log"
+            last_log_file = log_file
+            brief = build_codex_brief(ticket, diag, retry_error=retry_error)
+            cmd_res = run_codex(
+                worktree,
+                brief,
+                log_path=log_file,
+                timeout_s=codex_timeout_s,
+                runner=effective_codex_runner,
+            )
+            combined_output = f"{cmd_res.stdout}\n{cmd_res.stderr}"
+            reset_at = detect_quota_exhausted(combined_output, current_now)
+            if reset_at is not None:
+                entry["status"] = "retry_after"
+                entry["retry_after"] = reset_at.isoformat(timespec="seconds")
+                entry["updated_at"] = current_now.isoformat(timespec="seconds")
+                save_ledger(resolved_root, ledger, now=current_now)
+                cleanup_worktree(resolved_root, worktree, branch, runner=runner)
+                return DevLoopOutcome(
+                    action="retry_after",
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    reason=f"Hết hạn mức Codex; thử lại sau {entry['retry_after']}.",
+                    log_path=log_file,
+                )
+
+            changed_files = _collect_worktree_changed_files(worktree, runner=runner)
+            forbidden_diff, out_of_scope = check_diff_scope(changed_files, diag_files)
+            if forbidden_diff:
+                return _mark_needs_lead(
+                    resolved_root,
+                    ledger,
+                    entry,
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    revision=revision,
+                    reason=f"Diff chạm vùng cấm: {', '.join(forbidden_diff)}",
+                    now=current_now,
+                    log_path=log_file,
+                )
+            if out_of_scope:
+                return _mark_needs_lead(
+                    resolved_root,
+                    ledger,
+                    entry,
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    revision=revision,
+                    reason=f"Diff sửa file ngoài phạm vi: {', '.join(out_of_scope)}",
+                    now=current_now,
+                    log_path=log_file,
+                )
+
+            files_to_merge = [f for f in changed_files if f != REPORT_AUTO_NAME]
+            round_error: str | None = None
+            if cmd_res.returncode != 0:
+                round_error = (
+                    f"Codex thoát mã {cmd_res.returncode}:\n"
+                    f"{(cmd_res.stderr or cmd_res.stdout).strip()}"
+                )
+            elif not files_to_merge:
+                round_error = "Codex không tạo thay đổi mã nguồn nào."
+            else:
+                round_flaky: list[str] = []
+                ok_verify, verify_log = _run_verify_step(
+                    resolved_root,
+                    worktree,
+                    files_to_merge,
+                    verify_fn=verify_fn,
+                    runner=runner,
+                    flaky_tests=round_flaky,
+                )
+                _record_flaky_tests(entry, round_flaky, log_file)
+                if ok_verify:
+                    break
+                round_error = verify_log
+
+            if round_idx == 0:
+                retry_error = round_error
+                continue
+
+            status = _record_failure(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=round_error,
+                now=current_now,
+            )
+            return DevLoopOutcome(
+                action="needs_lead" if status == "needs_lead" else "failed",
+                ticket_id=ticket_id,
+                slug=slug,
+                reason=round_error,
+                log_path=log_file,
+            )
+
+        integrity_err = _check_test_integrity_gates(
+            resolved_root,
+            worktree,
+            runner=runner,
+        )
+        if integrity_err:
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=integrity_err,
+                now=current_now,
+                log_path=last_log_file,
+            )
+
+        manual_conflicts = find_conflicting_manual_worktrees(
+            resolved_root,
+            files_to_merge,
+            runner=runner,
+        )
+        if manual_conflicts:
+            details = "; ".join(
+                f"{wt}: {', '.join(paths)}"
+                for wt, paths in sorted(manual_conflicts.items())
+            )
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=f"Có worktree dev lead đang sửa cùng tệp ({details}).",
+                now=current_now,
+                log_path=last_log_file,
+            )
+
+        clean_before_merge, dirty_now = check_main_checkout_clean(
+            resolved_root,
+            runner=runner,
+        )
+        if not clean_before_merge:
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=f"Checkout chính thay đổi trước khi merge: {dirty_now}",
+                now=current_now,
+                log_path=last_log_file,
+            )
+
+        already_committed = False
+        try:
+            advanced = master_has_advanced(resolved_root, worktree, runner=runner)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=f"Không kiểm tra được lịch sử master trước khi gộp: {exc}",
+                now=current_now,
+                log_path=last_log_file,
+            )
+
+        if advanced:
+            code = str(ticket.get("code") or "fix")
+            cause = str(diag.get("cause") or ticket.get("cause") or "")
+            subject = f"fix(auto): {code} ({ticket_id})"
+            body = f"Ticket: {ticket_id}\nSlug: {slug}\nCause: {' '.join(cause.split())}"
+            try:
+                _must_git(runner, worktree, ["git", "add", "--", *files_to_merge])
+                _must_git(runner, worktree, ["git", "commit", "-m", subject, "-m", body])
+            except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                return _mark_needs_lead(
+                    resolved_root,
+                    ledger,
+                    entry,
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    revision=revision,
+                    reason=f"Không commit được nhánh auto trước khi rebase: {exc}",
+                    now=current_now,
+                    log_path=last_log_file,
+                )
+            already_committed = True
+            ok_rebase, rebase_err = rebase_worktree_onto_master(worktree, runner=runner)
+            if not ok_rebase:
+                return _mark_needs_lead(
+                    resolved_root,
+                    ledger,
+                    entry,
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    revision=revision,
+                    reason=f"Rebase theo master xung đột (đã abort): {rebase_err}",
+                    now=current_now,
+                    log_path=last_log_file,
+                )
+            rebase_flaky: list[str] = []
+            ok_reverify, reverify_log = _run_verify_step(
+                resolved_root,
+                worktree,
+                files_to_merge,
+                verify_fn=verify_fn,
+                runner=runner,
+                flaky_tests=rebase_flaky,
+            )
+            _record_flaky_tests(entry, rebase_flaky, last_log_file)
+            if not ok_reverify:
+                return _mark_needs_lead(
+                    resolved_root,
+                    ledger,
+                    entry,
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    revision=revision,
+                    reason=f"Kiểm tra sau khi rebase master thất bại:\n{reverify_log[-1500:]}",
+                    now=current_now,
+                    log_path=last_log_file,
+                )
+            post_rebase_integrity = _check_test_integrity_gates(
+                resolved_root,
+                worktree,
+                runner=runner,
+            )
+            if post_rebase_integrity:
+                return _mark_needs_lead(
+                    resolved_root,
+                    ledger,
+                    entry,
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    revision=revision,
+                    reason=post_rebase_integrity,
+                    now=current_now,
+                    log_path=last_log_file,
+                )
+
+        try:
+            commit_sha = squash_merge_to_master(
+                resolved_root,
+                worktree,
+                branch,
+                files_to_merge,
+                ticket=ticket,
+                diag=diag,
+                now=current_now,
+                already_committed=already_committed,
+                runner=runner,
+            )
+        except (MergeRollbackError, RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=str(exc),
+                now=current_now,
+                log_path=last_log_file,
+            )
+        cleanup_worktree(resolved_root, worktree, branch, runner=runner)
+
+        entry["commit"] = commit_sha
+        entry["merged_at"] = current_now.isoformat(timespec="seconds")
+        entry["updated_at"] = current_now.isoformat(timespec="seconds")
+        entry.pop("retry_after", None)
+        ledger["pending_restart"] = {
+            "ticket_id": ticket_id,
+            "slug": slug,
+            "revision": revision,
+            "commit": commit_sha,
+            "at": current_now.isoformat(timespec="seconds"),
+        }
+        entry["status"] = "merged_pending_restart"
+        save_ledger(resolved_root, ledger, now=current_now)
+
+        idle, busy_reason = _call_idle_fn(idle_fn, resolved_root, process_lister)
+        if idle:
+            ok_restart, restart_detail = restarter(resolved_root)
+            if ok_restart:
+                incidents.close_ticket(resolved_root, ticket_id, commit=commit_sha)
+                ledger["pending_restart"] = None
+                entry["status"] = "done"
+                entry["fixed_at"] = current_now.isoformat(timespec="seconds")
+                _post_notice_once(
+                    resolved_root,
+                    entry,
+                    slug=slug or None,
+                    status="done",
+                    text=f"Đã tự sửa phiếu {ticket_id} ({commit_sha}), khởi động lại xưởng và đóng phiếu.",
+                    context={"slug": slug, "revision": revision},
+                )
+                save_ledger(resolved_root, ledger, now=current_now)
+                return DevLoopOutcome(
+                    action="merged_and_closed",
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    commit=commit_sha,
+                    reason=restart_detail,
+                    log_path=last_log_file,
+                )
+            busy_reason = restart_detail
+
+        if ledger["pending_restart"] is not None:
+            ledger["pending_restart"]["reason"] = busy_reason or ""
+        save_ledger(resolved_root, ledger, now=current_now)
+        return DevLoopOutcome(
+            action="merged_pending_restart",
+            ticket_id=ticket_id,
+            slug=slug,
+            commit=commit_sha,
+            reason=busy_reason or "Xưởng đang bận; chờ lượt sau khởi động lại và đóng phiếu.",
+            log_path=last_log_file,
+        )
+
+
+def _is_lock_live(root: Path) -> bool:
+    path = lock_path(root)
+    if not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    pid = data.get("pid")
+    token = data.get("process_token")
+    return _valid_pid(pid) and isinstance(token, str) and is_same_process(pid, token)
+
+
+def get_status(root: Path) -> dict[str, Any]:
+    """Return a structured status snapshot of the automated dev loop."""
+    resolved = root.resolve()
+    ledger = load_ledger(resolved)
+    tickets = ledger.get("tickets") or {}
+    open_list = incidents.open_tickets(resolved)
+    picked = select_next_ticket(resolved, ledger)
+    counts = {
+        "done": 0,
+        "needs_lead": 0,
+        "merged_pending_restart": 0,
+        "other": 0,
+    }
+    for entry in tickets.values():
+        if not isinstance(entry, Mapping):
+            continue
+        status = str(entry.get("status") or "")
+        if status in counts:
+            counts[status] += 1
+        else:
+            counts["other"] += 1
+    return {
+        "paused": is_paused(resolved),
+        "running": _is_lock_live(resolved),
+        "paused_path": str(paused_path(resolved)),
+        "ledger_path": str(ledger_path(resolved)),
+        "lock_path": str(lock_path(resolved)),
+        "updated_at": ledger.get("updated_at"),
+        "pending_restart": ledger.get("pending_restart"),
+        "open_tickets": [str(t.get("id") or "") for t in open_list],
+        "next_ticket": str(picked[0]["id"]) if picked is not None else None,
+        "counts": counts,
+        "tickets": dict(tickets),
+    }
+
+
+def format_status(root: Path) -> str:
+    """Format a concise human-readable status summary for ``dev_loop``."""
+    info = get_status(root)
+    state = "tạm dừng" if info["paused"] else ("đang chạy" if info["running"] else "sẵn sàng")
+    counts = info["counts"]
+    lines = [
+        f"Dev-loop: {state}",
+        f"Phiếu đang mở: {len(info['open_tickets'])} | Phiếu kế tiếp: {info['next_ticket'] or 'không có'}",
+        (
+            f"Sổ tay: done={counts['done']}, needs_lead={counts['needs_lead']}, "
+            f"pending_restart={counts['merged_pending_restart']}, other={counts['other']}"
+        ),
+    ]
+    if info["pending_restart"]:
+        lines.append(f"Chờ khởi động lại: {info['pending_restart']}")
+    for tid, entry in sorted(info["tickets"].items()):
+        if isinstance(entry, Mapping) and entry.get("status") in {"needs_lead", "merged_pending_restart"}:
+            lines.append(f"- {tid}: {entry.get('status')} ({entry.get('last_error') or entry.get('commit') or ''})")
+    return "\n".join(lines)
+
+
+def build_schedule_task_command(root: Path, *, python_exe: Path | None = None) -> str:
+    """Build the command string registered with Windows Task Scheduler (windowless pythonw)."""
+    if python_exe is not None:
+        py = python_exe
+    else:
+        venv_py = main_python(root)
+        if sys.platform == "win32":
+            pythonw = venv_py.with_name("pythonw.exe")
+            py = pythonw if pythonw.is_file() else Path(background_python())
+        else:
+            py = venv_py
+    parts = [
+        str(py),
+        "-m",
+        "healthvideo.workflows.dev_loop",
+        "--once",
+        "--root",
+        str(root.resolve()),
+    ]
+    if sys.platform == "win32":
+        return subprocess.list2cmdline(parts)
+    return shlex.join(parts)
+
+
+def build_install_schedule_argv(
+    root: Path,
+    *,
+    task_name: str = DEFAULT_TASK_NAME,
+    interval_minutes: int = DEFAULT_SCHEDULE_MINUTES,
+    python_exe: Path | None = None,
+) -> list[str]:
+    """Build ``schtasks /Create`` argv for periodic dev-loop execution."""
+    if not task_name or not task_name.strip():
+        raise ValueError("task_name không được rỗng.")
+    if int(interval_minutes) < 1:
+        raise ValueError("interval_minutes phải >= 1.")
+    task_cmd = build_schedule_task_command(root, python_exe=python_exe)
+    return [
+        "schtasks",
+        "/Create",
+        "/TN",
+        task_name.strip(),
+        "/TR",
+        task_cmd,
+        "/SC",
+        "MINUTE",
+        "/MO",
+        str(int(interval_minutes)),
+        "/F",
+    ]
+
+
+def build_uninstall_schedule_argv(*, task_name: str = DEFAULT_TASK_NAME) -> list[str]:
+    """Build ``schtasks /Delete`` argv to remove the dev-loop scheduled task."""
+    if not task_name or not task_name.strip():
+        raise ValueError("task_name không được rỗng.")
+    return ["schtasks", "/Delete", "/TN", task_name.strip(), "/F"]
+
+
+def install_schedule(
+    root: Path,
+    *,
+    task_name: str = DEFAULT_TASK_NAME,
+    interval_minutes: int = DEFAULT_SCHEDULE_MINUTES,
+    python_exe: Path | None = None,
+    runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, Any]:
+    """Register the Windows Task Scheduler job for dev-loop."""
+    argv = build_install_schedule_argv(
+        root,
+        task_name=task_name,
+        interval_minutes=interval_minutes,
+        python_exe=python_exe,
+    )
+    res = _run_subprocess(runner, argv)
+    rc = int(getattr(res, "returncode", 1))
+    return {
+        "ok": rc == 0,
+        "task_name": task_name,
+        "interval_minutes": int(interval_minutes),
+        "argv": argv,
+        "returncode": rc,
+        "stdout": _decode_stream(getattr(res, "stdout", "")),
+        "stderr": _decode_stream(getattr(res, "stderr", "")),
+    }
+
+
+def uninstall_schedule(
+    *,
+    task_name: str = DEFAULT_TASK_NAME,
+    runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, Any]:
+    """Remove the Windows Task Scheduler job for dev-loop."""
+    argv = build_uninstall_schedule_argv(task_name=task_name)
+    res = _run_subprocess(runner, argv)
+    rc = int(getattr(res, "returncode", 1))
+    return {
+        "ok": rc == 0,
+        "task_name": task_name,
+        "argv": argv,
+        "returncode": rc,
+        "stdout": _decode_stream(getattr(res, "stdout", "")),
+        "stderr": _decode_stream(getattr(res, "stderr", "")),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Automated PYH dev-lead loop")
+    parser.add_argument("--root", type=Path, default=Path("."))
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--once", action="store_true", help="Run one dev-loop iteration")
+    group.add_argument("--status", action="store_true", help="Show dev-loop status")
+    group.add_argument("--pause", action="store_true", help="Pause dev-loop via paused.yaml")
+    group.add_argument("--resume", action="store_true", help="Remove paused.yaml")
+    group.add_argument("--install-schedule", action="store_true", help="Install scheduled task")
+    group.add_argument("--uninstall-schedule", action="store_true", help="Remove scheduled task")
+    parser.add_argument("--task-name", default=DEFAULT_TASK_NAME)
+    parser.add_argument("--interval-minutes", type=int, default=DEFAULT_SCHEDULE_MINUTES)
+    parser.add_argument("--json", action="store_true", dest="as_json")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+
+    if args.pause:
+        write_yaml_atomic(paused_path(root), {"paused_at": datetime.now(UTC).isoformat(timespec="seconds")})
+        print("Đã tạm dừng dev-loop.")
+        return 0
+    if args.resume:
+        paused_path(root).unlink(missing_ok=True)
+        print("Đã bỏ tạm dừng dev-loop.")
+        return 0
+    if args.install_schedule:
+        res = install_schedule(
+            root,
+            task_name=args.task_name,
+            interval_minutes=args.interval_minutes,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2) if args.as_json else (res["stdout"] or res["stderr"] or str(res["ok"])))
+        return 0 if res["ok"] else 1
+    if args.uninstall_schedule:
+        res = uninstall_schedule(task_name=args.task_name)
+        print(json.dumps(res, ensure_ascii=False, indent=2) if args.as_json else (res["stdout"] or res["stderr"] or str(res["ok"])))
+        return 0 if res["ok"] else 1
+    if args.once:
+        try:
+            outcome = run_once(root)
+        except DevLoopAlreadyRunning as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        if args.as_json:
+            payload = {
+                "action": outcome.action,
+                "ticket_id": outcome.ticket_id,
+                "slug": outcome.slug,
+                "commit": outcome.commit,
+                "reason": outcome.reason,
+                "log_path": str(outcome.log_path) if outcome.log_path else None,
+            }
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print(f"{outcome.action}: {outcome.ticket_id or ''} {outcome.commit or ''} {outcome.reason}".strip())
+        return 1 if outcome.action in {"error", "restart_failed"} else 0
+
+    if args.as_json:
+        print(json.dumps(get_status(root), ensure_ascii=False, indent=2, default=str))
+    else:
+        print(format_status(root))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

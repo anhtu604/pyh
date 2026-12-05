@@ -50,11 +50,19 @@ Trong suốt quá trình chạy, **Trưởng nhóm Điều phối** (`coordinato
 
 Dùng `healthvideo status` để xem tiến độ từng chủ đề (`PYH-xxx`), trạng thái tạm dừng/chờ bác sĩ; `healthvideo xuong --stop` để dừng xưởng nền (chu kỳ mặc định 120s, log xoay vòng tại `topics/logs/xuong.log`).
 
+### Vòng dev lead tự động (`dev-loop`)
+
+- Cài/gỡ lịch chạy mỗi 60 phút (không cửa sổ, dưới user hiện tại): `healthvideo dev-loop --install-schedule` / `--uninstall-schedule`.
+- Xem sổ và trạng thái hiện tại: `healthvideo dev-loop --status`.
+- Tạm dừng khẩn cấp: tạo file `topics/logs/dev-loop/paused.yaml` (xóa file để chạy lại).
+- Không tự `git push`; tự dừng ở `needs_lead` nếu chạm vùng cấm (cổng duyệt, PIN, hash, đăng kênh, `storage/`, `install/`, `.env*`) hoặc vượt phạm vi/checkout chính bẩn.
+
 ## Lệnh chính
 
 - `healthvideo app [--port 8765] [--no-browser] [--install-shortcut]` — mở bảng điều khiển local (tự né cổng `8765–8775` nếu bận).
 - `healthvideo topic discover|add|list|sync-sheet|discover-ai` — tìm tín hiệu, đồng bộ Google Sheet và thêm chủ đề vào `topics/queue.yaml`.
 - `healthvideo xuong [--background|--once|--stop] [--interval 120]` — chạy xưởng tự hành liên tục và tự đóng gói gói đã duyệt.
+- `healthvideo dev-loop [--once|--status|--install-schedule|--uninstall-schedule]` — chạy vòng dev lead tự động sửa phiếu `code_defect`, xem sổ trạng thái hoặc bật/tắt lịch chạy mỗi giờ.
 - `healthvideo duyet` / `healthvideo status [project_dir]` — duyệt lần lượt các gói chờ PIN hoặc xem bảng trạng thái hàng đợi.
 - `healthvideo review open|approve|reject|reopen|set-pin` — thao tác đọc gói duyệt, duyệt/từ chối/mở lại cổng bằng PIN TTY và đặt PIN.
 - `healthvideo preview|produce|package <project_dir>` — xem trước Remotion Studio, chạy dựng giọng/nhạc/video thủ công và đóng gói `publish/`.
