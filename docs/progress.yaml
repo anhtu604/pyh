@@ -894,3 +894,15 @@ phases:
     owner: codex
     note: 'Bác sĩ 2026-12-05 đồng ý dựng vòng tự động mỗi giờ; dừng chờ người khi test hỏng hoặc đụng cổng/hash/PIN/đăng/storage; push vẫn chờ bác sĩ.'
     updated: '2026-12-05'
+  - id: '3D.21'
+    title: 'Đóng phiếu luôn cho bước chạy lại đúng một lần, mọi trạm'
+    status: doing
+    owner: agy
+    note: 'PYH-001 tái kẹt shorts_plan: repair_service tiêu lượt ticket_fixed của bước agent; ngân sách lỗi không reset sau bản sửa. Sửa gốc + test bất biến cho mọi trạm.'
+    updated: '2026-12-05'
+  - id: '3D.22'
+    title: 'Hội chẩn cần hình mới: luôn có vai thực thi, không hỏi bác sĩ'
+    status: doing
+    owner: agy
+    note: 'PYH-002/006 hỏi bác sĩ vì cảnh không có recipe FLUX; giao storyboard_director dựng lại cảnh, chuyển câu hỏi đang mở, kiểm nhãn 3D đúng chủ đề.'
+    updated: '2026-12-05'
