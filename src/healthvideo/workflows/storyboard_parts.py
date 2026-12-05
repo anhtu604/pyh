@@ -295,9 +295,11 @@ def incident_scenes(failure: incidents.Incident, valid: set[str] | dict | None =
 
 def invalidate_scene(
     root: Path, failure: incidents.Incident, *, scene_errors: dict[str, str] | None = None,
+    post_gate: bool = False,
 ) -> bool:
     """Mark failed scenes, using explicit feedback when routing a blocked revision."""
-    if (root / MEDICAL_APPROVAL_ARTIFACT).is_file():
+    approved = (root / MEDICAL_APPROVAL_ARTIFACT).is_file()
+    if approved and not (post_gate and scene_errors):
         return False
     by_id = None
     if scene_errors is None:
@@ -307,6 +309,11 @@ def invalidate_scene(
             board = read_yaml(root / 'storyboard/storyboard.yaml')
             by_id = {item['id']: item for item in board.get('scenes', ()) if isinstance(item, dict) and 'id' in item}
         scene_errors = dict.fromkeys(targets, failure.message)
+    elif approved:
+        # Post-gate repairs edit the promoted board through revise_product.
+        # Only mark checkpoints for scenes in that board, leaving their content intact.
+        board = read_yaml(root / 'storyboard/storyboard.yaml')
+        targets = [item['id'] for item in board['scenes'] if item['id'] in scene_errors]
     else:
         known = _lines(root)
         targets = [scene for scene in scene_errors if scene in known]

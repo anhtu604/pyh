@@ -13,6 +13,7 @@ from healthvideo.company import FIXER_ROLE, Company
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_agent_yaml, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import ProjectLayout, resolve_project_layout
+from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows import case_conference as cc
 from healthvideo.workflows import doctor_questions, holds, incidents, scoped_review
 
@@ -20,6 +21,13 @@ _SCRIPT = 'script/script.yaml'
 _BOARD = 'storyboard/storyboard.yaml'
 _LINE = re.compile(r'script/script\.yaml:lines\.([A-Za-z0-9_-]+)')
 _SCENE = re.compile(r'storyboard/storyboard\.yaml:scenes\.([A-Za-z0-9_-]+)')
+_SCENE_SPAN = re.compile(r'\bS(\d{1,3})\b(?:\s*[-–—]\s*S(\d{1,3})\b)?', re.IGNORECASE)
+_NAMED_SCENE = re.compile(r'\b(?:HOOK|OUTRO)\b')
+_NEW_VISUAL = re.compile(
+    r'(?<!không )\b(?:(?:sinh|tạo) (?:thêm )?(?:minh h(?:ọa|oạ)|(?:hình|ảnh) mới)'
+    r'|sinh (?:hình|ảnh)'
+    r'|(?:re)?generate (?:a |new )*(?:image|visual|illustration))\b', re.IGNORECASE,
+)
 _STEPS = {'script_critic': 'script_review', 'product_critic': 'product_review', 'art_director': 'visual_review'}
 _PRODUCTION = {WorkflowState.MEDICALLY_APPROVED, WorkflowState.PRODUCTION_IN_PROGRESS}
 _DIRECTION = 'Chỉ định hướng xử lý'
@@ -36,6 +44,17 @@ class Work:
     saved: dict
     step: str
     role: str
+    related: tuple[dict, ...] = ()
+
+    @property
+    def issues(self) -> tuple[dict, ...]:
+        return (self.issue, *self.related)
+
+    @property
+    def blocking_safety(self) -> bool:
+        ids = {issue['issue_id'] for issue in self.issues}
+        return any(issue.get('blocking_safety') and issue.get('issue_id') in ids
+                   for issue in (*self.issues, *self.latest.get('issues', ())))
 
     def output_dir(self, project: Path) -> Path:
         return project / 'revisions' / self.request.revision / 'reviews/conferences' / self.request.conference_id
@@ -129,7 +148,7 @@ def _capabilities(
             assets = read_yaml(index).get('assets', []) if index.is_file() else []
             paths = [asset['path'] for asset in assets
                      if len(asset.get('scenes', [])) == 1 and asset['scenes'][0] in scenes
-                     and not asset.get('locked')]
+                     and not asset.get('locked') and not cc._target_is_locked(asset['path'], locked)]
             if issue.get('kind') == 'needs_new_visual':
                 roles[generator] = cc.RoleCapability(can_edit=paths, can_generate=bool(paths))
             else:
@@ -146,6 +165,47 @@ def _open_issues(row: dict, location: str) -> list[dict]:
             and statuses.get(item['issue_id'], 'still_open') == 'still_open']
 
 
+def _scenes(location: str) -> list[str]:
+    return list(dict.fromkeys(f'S{number:02d}' for start, end in _SCENE_SPAN.findall(location)
+                              for number in range(int(start), int(end or start) + 1)))
+
+
+def _issue_locations(work: Work) -> str:
+    return ', '.join(f"{issue['issue_id']} ({', '.join(_scenes(issue['at'])) or issue['at']})"
+                     for issue in work.issues)
+
+
+def _root_cause(issue: dict, blank_scale_scenes: set[str]) -> tuple[str, str]:
+    problem = ' '.join(issue['problem'].casefold().split())
+    scenes = _scenes(issue['at'])
+    # The symptom alone is insufficient. Confirm the component and its missing input in every scene.
+    if (scenes and set(scenes) <= blank_scale_scenes
+            and any(symptom in problem for symptom in ('trống trắng', 'trắng trơn'))):
+        return 'component', 'ScaleChain:whiteboard:no_anatomy'
+    return 'problem', problem
+
+
+def _related_issues(layout: ProjectLayout, lead: dict, issues: list[dict], saved: dict) -> tuple[dict, ...]:
+    candidates = [issue for issue in issues if issue['criterion'] == lead['criterion']
+                  and issue['issue_id'] != lead['issue_id'] and cc.conference_id_for(
+                      layout.project_dir.name, layout.manifest.active_revision, issue['issue_id']) not in saved]
+    if not candidates:
+        return ()
+    path = layout.artifact_root / _BOARD
+    scenes = read_yaml(path).get('scenes', []) if path.is_file() else []
+    blank_scale_scenes = {scene['id'] for scene in scenes
+                          if scene.get('visual') == 'whiteboard' and not scene.get('anatomy')
+                          and scene.get('shots')
+                          and all(shot.get('component') == 'ScaleChain' for shot in scene['shots'])}
+    cause = _root_cause(lead, blank_scale_scenes)
+    return tuple(issue for issue in candidates if _root_cause(issue, blank_scale_scenes) == cause)
+
+
+def _request_issue(issue: dict, location: str) -> cc.ConferenceIssue:
+    return cc.ConferenceIssue(issue_id=issue['issue_id'], at=issue[location], criterion=issue['criterion'],
+                              problem=issue['problem'], requested_fix=issue['fix'])
+
+
 def pending(
     root: Path, layout: ProjectLayout, company: Company, *, has_hold: bool = False, allow_new: bool = True,
     conference_id: str | None = None,
@@ -155,12 +215,29 @@ def pending(
     for role, log, rounds, location, current in _review_sources(layout):
         latest = rounds[-1]
         issues = _open_issues(latest, location)
+        open_ids = {issue['issue_id'] for issue in issues}
+        grouped = set()
+        for row in saved.values():
+            if (row['revision'], row['requester']) != (revision, role):
+                continue
+            members = {item['issue_id'] for item in row.get('related', [])}
+            scoped = row.get('scoped_issue')
+            if scoped and members & open_ids and row['issue_id'] not in open_ids:
+                # The lead can close while another member reopens. Keep the group's conference ID.
+                issues.insert(0, scoped)
+            if (row['round'] == latest['round'] or (scoped and members & open_ids)
+                    or (row['issue_id'] in open_ids and row['status'] in {'ready', 'review', 'attempted'})):
+                grouped.update(members)
+        open_issues = [issue for issue in issues if issue['issue_id'] not in grouped]
         for item in latest.get('conference_dropped', []):
-            issue = item['issue']
-            if saved.get(item['conference_id'], {}).get('round') == latest['round']:
+            row = saved.get(item['conference_id'], {})
+            issue = row.get('scoped_issue') or item['issue']
+            if row.get('round') == latest['round'] and issue not in issues:
                 issues.append(issue)
         for issue in issues:
             iid = issue['issue_id']
+            if iid in grouped:
+                continue
             cid = cc.conference_id_for(slug, revision, iid)
             if conference_id and cid != conference_id:
                 continue
@@ -170,29 +247,34 @@ def pending(
             status = previous.get('status')
             stage = _STEPS[role]
             step, dispatch_role = cc.STATION, 'coordinator_senior'
+            scoped = bool(previous.get('scoped_issue'))
             if status == 'ready':
                 dispatch_role = previous['decision']['owner_role']
                 step = 'draft' if role == 'script_critic' else 'revise_product'
-                if previous['trigger'] == 'needs_new_visual':
+                if previous['trigger'] == 'needs_new_visual' and not scoped:
                     step = 'conference_followup'
                 if latest['round'] > previous['round'] and current:
                     step, dispatch_role = 'conference_followup', 'coordinator_senior'
                 elif not current:
                     continue
             elif status in {'interrupted', 'attempted', 'question', 'answered'}:
+                if scoped and status == 'attempted' and not current:
+                    continue  # Let a started rebuild finish before asking about the result.
                 step = 'conference_followup'
             elif status == 'question_error':
                 step = 'conference_question_error'
-            elif status == 'paused':
+            elif status in {'paused', 'scope_requested'}:
                 continue
             elif status == 'review':
+                if scoped and has_hold and not current:
+                    continue  # Leave a failed rebuild to production's normal retry rules.
                 if latest['round'] <= previous['round'] and not has_hold:
                     if role == 'product_critic' and not _product_ready(layout):
                         continue  # normal render/visual pipeline, then the next product round
                     step, dispatch_role = stage, role
                 elif latest['round'] > previous['round'] and not current:
                     continue
-                elif previous.get('doctor_assignment') and latest['round'] > previous['round']:
+                elif previous.get('doctor_assignment') and latest['round'] > previous['round'] and not scoped:
                     step = 'conference_unresolved'
                 else:
                     step = 'conference_followup'
@@ -206,16 +288,6 @@ def pending(
             elif not current or (latest.get('passed') and not issue.get('blocking_safety')):
                 continue
             roles, locked = _capabilities(company, layout, role, issue, location)
-            if status == 'ready':
-                assignment = cc.Decision.model_validate(previous['decision'])
-                capability = roles.get(assignment.owner_role, cc.RoleCapability())
-                cannot_generate = previous['trigger'] == 'needs_new_visual' and not capability.can_generate
-                invalid_target = any(
-                    cc._target_is_locked(target, locked) or not cc._target_matches_can_edit(target, capability.can_edit)
-                    for target in assignment.targets
-                )
-                if cannot_generate or invalid_target:
-                    step, dispatch_role = 'conference_followup', 'coordinator_senior'
             new_visual = issue.get('kind') == 'needs_new_visual'
             outside = issue.get('fixable') is False or (
                 role == 'product_critic' and _outside_product_scope(layout, issue)
@@ -233,13 +305,34 @@ def pending(
                 out_of_scope=outside or new_visual, already_held=set(saved),
             ):
                 continue
+            related = tuple(previous.get('related', ())) if previous else ()
+            if not previous and role == 'product_critic':
+                related = _related_issues(layout, issue, open_issues, saved)
+            for member in related:
+                member_roles, _ = _capabilities(company, layout, role, member, location)
+                for owner, capability in member_roles.items():
+                    base = roles.get(owner, cc.RoleCapability())
+                    roles[owner] = cc.RoleCapability(
+                        can_edit=list(dict.fromkeys([*base.can_edit, *capability.can_edit])),
+                        can_generate=base.can_generate or capability.can_generate,
+                    )
+            if status == 'ready' and not scoped:
+                assignment = cc.Decision.model_validate(previous['decision'])
+                capability = roles.get(assignment.owner_role, cc.RoleCapability())
+                cannot_generate = trigger == 'needs_new_visual' and not capability.can_generate
+                invalid_target = any(
+                    cc._target_is_locked(target, locked) or not cc._target_matches_can_edit(target, capability.can_edit)
+                    for target in assignment.targets
+                )
+                if cannot_generate or invalid_target:
+                    step, dispatch_role = 'conference_followup', 'coordinator_senior'
             request = cc.ConferenceRequest(
                 slug=slug, revision=revision, requester_role=role, trigger=trigger, roles=roles, locked=locked,
-                issue=cc.ConferenceIssue(issue_id=iid, at=issue[location], criterion=issue['criterion'],
-                                         problem=issue['problem'], requested_fix=issue['fix']),
+                issue=_request_issue(issue, location),
+                related_issues=[_request_issue(member, location) for member in related],
                 history=history,
             )
-            return Work(request, issue, latest, log, previous, step, dispatch_role)
+            return Work(request, issue, latest, log, previous, step, dispatch_role, related)
     return None
 
 
@@ -292,6 +385,55 @@ def _fallback(work: Work, reason: str) -> cc.ConferenceRecord:
             ],
         ),
     )
+
+
+def _can_act(request: cc.ConferenceRequest) -> bool:
+    return any(capability.can_generate or any(not cc._target_is_locked(target, request.locked)
+                                               for target in capability.can_edit)
+               for role, capability in request.roles.items() if role != request.requester_role)
+
+
+def _scope_description(project: Path, work: Work, company: Company) -> str:
+    layout = resolve_project_layout(project)
+    prefix = _revision_prefix(layout) + '/'
+    targets = {path.removeprefix(prefix) for issue in work.issues
+               for path in (_product_edits(layout, issue) or [_BOARD])}
+    fixes = '\n'.join(f"{issue['issue_id']}: {issue['fix']}" for issue in work.issues)
+    if _scope_needs_visual(work, fixes):
+        return (f'Mở lại quy trình sinh minh họa riêng cho {_issue_locations(work)} '
+                f'nếu có recipe trang trí đủ điều kiện.\n{fixes}')
+    if targets != {_BOARD}:
+        return f'Xác nhận cảnh và đích sửa cho {_issue_locations(work)}.\n{fixes}'
+    owner = company.scope_role_for_step('storyboard_design').id
+    return (f'Giao {owner} sửa phần hình tại {_BOARD} '
+            f'cho {_issue_locations(work)}. '
+            f'Giữ khóa y khoa và chấm lại sau khi dựng.\n{fixes}')
+
+
+def _scope_needs_visual(work: Work, direction: str) -> bool:
+    return any(issue.get('kind') == 'needs_new_visual' for issue in work.issues) or bool(
+        _NEW_VISUAL.search(direction),
+    )
+
+
+def _scope_record(project: Path, work: Work, company: Company) -> cc.ConferenceRecord:
+    reason = 'Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue.'
+    record = _fallback(work, reason)
+    record.positions = [
+        cc.Position(role=role, absent=True, absence_reason=reason, proposal='Bỏ qua lượt gọi.')
+        for role in work.request.roles
+    ]
+    suggestion = cc.DecisionOption(label='Mở phạm vi có kiểm soát', effect=_scope_description(project, work, company))
+    record.decision.options[0] = suggestion
+    record.decision.recommended = suggestion
+    if not work.blocking_safety:
+        record.decision.options.insert(1, cc.DecisionOption(
+            label=_DROP, effect='Đóng các điểm trong câu hỏi và tiếp tục kiểm tra bản hiện tại.',
+        ))
+    locations = ', '.join(issue['at'] for issue in work.issues)
+    record.decision.question = f'{reason} Bác sĩ muốn xử lý các điểm tại {locations} thế nào?'
+    write_yaml_atomic(work.output_dir(project) / 'record.yaml', record.model_dump(mode='json', exclude_none=True))
+    return record
 
 
 def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.ConferenceRecord:
@@ -347,7 +489,7 @@ def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.Confe
                 record = cc.load_record(path, request)
                 if record.positions != positions:
                     raise ValueError('Biên bản phải giữ nguyên các ý kiến đã thu thập theo đúng thứ tự.')
-                if record.decision.kind == 'drop_issue' and work.issue.get('blocking_safety'):
+                if record.decision.kind == 'drop_issue' and work.blocking_safety:
                     raise ValueError('Issue an toàn cần được giữ mở để bác sĩ xử lý.')
                 return record
             except (ValueError, incidents.IncidentError) as exc:
@@ -357,21 +499,29 @@ def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.Confe
     return _fallback(work, correction.strip())
 
 
-def _open_question(root: Path, work: Work, payload: dict, *, reason: str | None = None) -> None:
+def _open_question(
+    root: Path, work: Work, payload: dict, *, reason: str | None = None, verdict: cc.Decision | None = None,
+) -> None:
+    _save(root, work, status='question', question=payload, escalation_reason=reason,
+          **({'decision': verdict.model_dump(mode='json')} if verdict else {}))
+    _apply_question(root, work, payload)
+
+
+def _ask(root: Path, work: Work, record: cc.ConferenceRecord) -> None:
+    blocking = work.blocking_safety
+    # Preserve the two-step clarification for older Station 07/08 records.
+    if work.request.requester_role != 'product_critic' and not blocking:
+        blocking = None
+    _open_question(root, work, cc.to_doctor_question(work.request, record, blocking_safety=blocking),
+                   reason=record.decision.reason, verdict=record.decision)
+
+
+def _apply_question(root: Path, work: Work, payload: dict) -> None:
     from healthvideo.workflows.runner import _leader_guidance_path
 
     path = _leader_guidance_path(root, work.request.slug)
     if path.is_file() and read_yaml(path).get('conference_id') == work.request.conference_id:
         path.unlink(missing_ok=True)
-    _save(root, work, status='question', question=payload, escalation_reason=reason)
-    _apply_question(root, work, payload)
-
-
-def _ask(root: Path, work: Work, record: cc.ConferenceRecord) -> None:
-    _open_question(root, work, cc.to_doctor_question(work.request, record), reason=record.decision.reason)
-
-
-def _apply_question(root: Path, work: Work, payload: dict) -> None:
     project = root / 'projects' / work.request.slug
     signature = payload.get('signature', '')
     incident = None
@@ -380,7 +530,8 @@ def _apply_question(root: Path, work: Work, payload: dict) -> None:
                                       incidents.Target(), signature, 'doctor_decision')
     question = doctor_questions.ask(root, **payload, incident=incident)
     if question.get('status') == 'answered':
-        _apply_answer(root, project, work, question)
+        if question.get('fingerprint') == work.request.conference_id:
+            _apply_answer(root, project, work, question)
     elif question.get('status') != 'open':
         _save(root, work, status='question_error')
 
@@ -401,7 +552,7 @@ def _owner_targets(project: Path, work: Work) -> tuple[str | None, list[str]]:
 def _ask_again(root: Path, work: Work, question: dict, *, reason: str, allow_text: bool) -> None:
     signature = f'case_conference:{work.request.conference_id}:followup:{question["id"]}'
     options = [{'id': 'opt_1', 'label': _PAUSE, 'detail': 'Giữ bản hiện tại và chờ bác sĩ cho chạy lại.'}]
-    if not work.issue.get('blocking_safety'):
+    if not work.blocking_safety:
         options.insert(0, {'id': 'drop', 'label': _DROP, 'detail': 'Đóng điểm này và tiếp tục kiểm tra bản hiện tại.'})
     payload = {
         'slug': work.request.slug, 'station': question['station'], 'kind': 'case_conference',
@@ -416,8 +567,13 @@ def _assignment_needs_doctor(root: Path, project: Path, work: Work, reason: str)
     prior = next((row for row in reversed(doctor_questions.history(root, project.name))
                   if row['id'] == question_id), None) if question_id else None
     if prior:
-        _ask_again(root, work, prior, reason='Lượt sửa chưa được kiểm tra xong. Bác sĩ muốn xử lý thế nào?',
-                   allow_text=bool(_owner_targets(project, work)[0]))
+        reappeared = work.saved.get('scoped_issue') and work.latest['round'] > work.saved['round']
+        if reappeared:
+            open_ids = {issue['issue_id'] for issue in _open_issues(work.latest, 'at')}
+            prior = {**prior, 'context': [item for item in prior['context'] if item['code'] in open_ids]}
+        reason = ('Trạm 12 vẫn thấy lỗi sau khi dựng lại. Bác sĩ muốn xử lý thế nào?' if reappeared
+                  else 'Lượt sửa chưa được kiểm tra xong. Bác sĩ muốn xử lý thế nào?')
+        _ask_again(root, work, prior, reason=reason, allow_text=bool(_owner_targets(project, work)[0]))
     else:
         _ask(root, work, _fallback(work, reason))
 
@@ -428,19 +584,27 @@ def _apply_answer(root: Path, project: Path, work: Work, question: dict) -> None
     answer = question['answer']
     option = next((row for row in question['options'] if row['id'] == answer.get('option_id')), {})
     label = option.get('label', '')
-    if label in {_PAUSE, 'Tạm dừng'}:
+    action = option.get('action') or cc.option_action(label)
+    if action == 'pause':
         write_yaml_atomic(holds.path_for(root, work.request.slug).with_name(PAUSED_FILE),
                           {'reason': label, 'question_id': question['id']})
         _save(root, work, status='paused')
         return
-    if label in {_DROP, 'Đóng issue', 'Bỏ issue'} and not work.issue.get('blocking_safety'):
+    if action == 'drop_issue' and not work.blocking_safety:
         verdict = cc.Decision(kind='drop_issue', reason=f'Bác sĩ chọn {label} ({question["id"]}).')
         _save(root, work, status='drop', round=work.latest['round'], decision=verdict.model_dump(mode='json'))
-        _drop(root, work, verdict)
+        _drop(root, work, verdict, review_round=work.latest['round'])
+        return
+    text = (answer.get('text') or '').strip()
+    clarifying = work.saved.get('scope_clarification') and not option and text
+    if work.request.requester_role == 'product_critic' and (action == 'request_scope' or clarifying):
+        direction = text if clarifying else f"{label}\n{option.get('detail', '')}"
+        visual = (bool(clarifying and work.saved.get('scope_visual'))
+                  or _scope_needs_visual(work, direction))
+        _apply_request_scope(root, project, work, question, text, visual=visual)
         return
     owner, targets = _owner_targets(project, work)
-    text = (answer.get('text') or '').strip()
-    if not text and label not in {_DIRECTION, _DROP, 'Đóng issue', 'Bỏ issue'}:
+    if not text and label != _DIRECTION and action != 'drop_issue':
         text = option.get('detail', '')
     if not text:
         _ask_again(root, work, question, reason='Bác sĩ muốn xử lý điểm này cụ thể thế nào?', allow_text=True)
@@ -454,18 +618,115 @@ def _apply_answer(root: Path, project: Path, work: Work, question: dict) -> None
               doctor_assignment=question['id'])
 
 
-def _drop(root: Path, work: Work, verdict: cc.Decision) -> None:
+def _apply_request_scope(
+    root: Path, project: Path, work: Work, question: dict, text: str, *, visual: bool,
+) -> None:
+    from healthvideo.workflows import product_review, storyboard_parts, visual_review
+    from healthvideo.workflows.produce import _ensure_v2_medical_approval_current
+
+    layout = resolve_project_layout(project)
+    revision = layout.artifact_root
+    board = revision / _BOARD
+    if (layout.manifest.state not in _PRODUCTION
+            or work.latest['round'] != work.saved.get('round', work.latest['round'])):
+        _ask_again(root, work, question,
+                   reason='Cần xác nhận cảnh và đích sửa trên bản dựng hiện hành.', allow_text=False)
+        return
+
+    known = {scene['id'] for scene in read_yaml(board)['scenes']} if board.is_file() else set()
+    by_scene: dict[str, list[str]] = {}
+    close_criteria = []
+    visual_issues = []
+    prefix = _revision_prefix(layout) + '/'
+    locations = []
+    for issue in work.issues:
+        scenes = [*_scenes(issue['at']), *_NAMED_SCENE.findall(issue['at'])]
+        if not scenes and issue.get('edits'):
+            scenes = sorted(product_review._allowed_scene_ids([{**issue, 'at': '', 'fixable': True}]))
+        locations.append(scenes if set(scenes) <= known else [])
+    clarification = [*_scenes(text), *_NAMED_SCENE.findall(text)] if locations.count([]) == 1 else []
+    for issue, scenes in zip(work.issues, locations, strict=True):
+        scenes = scenes or clarification
+        storyboard_issue = issue['criterion'] in product_review._VIDEO_VISUAL_CRITERIA and (
+            not issue.get('edits') or _product_edits(layout, issue).keys() == {prefix + _BOARD}
+        )
+        if not scenes or not set(scenes) <= known or not (visual or storyboard_issue):
+            _save(root, work, scope_clarification=True, scope_visual=visual)
+            _ask_again(root, work, question,
+                       reason='Bác sĩ vui lòng chỉ rõ ID cảnh và đích cần sửa trong storyboard hoặc hình cần sinh.',
+                       allow_text=True)
+            return
+        fix = f"{issue['issue_id']}: {issue['fix']}"
+        close_criteria.append(f"{fix} ({', '.join(scenes)})")
+        note = f'{fix}\nÝ kiến bác sĩ: {text}' if text else fix
+        for scene in scenes:
+            by_scene.setdefault(scene, []).append(note)
+            if visual:
+                visual_issues.append({**issue, 'at': scene, 'fix': note})
+
+    action = 'Chỉ sửa phần trình bày và shot ở các cảnh được giao. Giữ nguyên lời đọc, claim và các khóa y khoa.'
+    if visual:
+        action = 'Kiểm tra hình mới cho đúng cảnh và giữ nguyên ý nghĩa y khoa.'
+    if text:
+        action += f'\nÝ kiến bác sĩ: {text}'
+    verdict = cc.Decision(
+        kind='assign', owner_role='art_director' if visual else 'storyboard_director', action=action,
+        targets=[f'{_BOARD}:scenes.{scene}' for scene in by_scene], close_criteria=close_criteria,
+    )
+    try:
+        if (product_review.render_hash(project) != work.latest['render_sha256']
+                or (not visual and product_review.render_is_stale(project))):
+            raise ValueError('Bản dựng đã thay đổi kể từ vòng chấm này.')
+        if visual:
+            with product_review._try_product_state_writer(revision) as acquired:
+                if not acquired:
+                    return  # The saved question can apply the same answer when the writer is idle.
+                visual_review.reopen_product_visuals(project, work.latest, visual_issues, write=True)
+                product_review.reset_cycle_for_rebuild(project, reason=cc.STATION, advance_cycle=False)
+        else:
+            failure = incidents.Incident(
+                work.request.revision, question['station'], 'r5.presentation', incidents.Target(file=_BOARD),
+                question['id'], 'content_quality',
+            )
+            with revision_lock(revision):
+                _ensure_v2_medical_approval_current(revision)
+                storyboard_parts.invalidate_scene(
+                    revision, failure, scene_errors={scene: '\n'.join(notes) for scene, notes in by_scene.items()},
+                    post_gate=True,
+                )
+    except (OSError, ValueError, incidents.IncidentError, yaml.YAMLError) as exc:
+        _save(root, work, scope_clarification=True, scope_visual=visual)
+        _ask_again(root, work, question, reason=f'Chưa mở được phạm vi sửa. {exc}', allow_text=True)
+        return
+    _save(root, work, status='review' if visual else 'ready', scoped_issue=work.issue,
+          scope_clarification=False, doctor_assignment=question['id'], round=work.latest['round'],
+          decision=verdict.model_dump(mode='json'))
+
+
+def _drop(root: Path, work: Work, verdict: cc.Decision, *, review_round: int | None = None) -> None:
     if work.log:
         log = read_yaml(work.log)
         latest = log['rounds'][-1]
-        iid, cid = work.request.issue.issue_id, work.request.conference_id
-        latest['issues'] = [item for item in latest['issues'] if scoped_review.identify(
-            item, 'line' if work.request.requester_role == 'script_critic' else 'at')['issue_id'] != iid]
-        latest.setdefault('issue_statuses', {})[iid] = 'resolved'
-        dropped = latest.setdefault('conference_dropped', [])
-        if not any(item['conference_id'] == cid for item in dropped):
-            dropped.append({'conference_id': cid, 'issue': work.issue, 'reason': verdict.reason})
-        write_yaml_atomic(work.log, log)
+        if review_round is None:
+            review_round = work.saved.get('round', work.latest['round'])
+        if latest['round'] == review_round:
+            ids = {issue['issue_id'] for issue in work.issues}
+            location = 'line' if work.request.requester_role == 'script_critic' else 'at'
+            current = [(scoped_review.identify(item, location)['issue_id'], item) for item in latest['issues']]
+            if work.saved.get('scoped_issue'):
+                ids &= {iid for iid, _ in current}
+            ids -= {iid for iid, item in current if item.get('blocking_safety')}
+            latest['issues'] = [item for iid, item in current if iid not in ids]
+            dropped = latest.setdefault('conference_dropped', [])
+            already_dropped = {item['issue']['issue_id'] for item in dropped}
+            for issue in work.issues:
+                iid = issue['issue_id']
+                if iid in ids:
+                    latest.setdefault('issue_statuses', {})[iid] = 'resolved'
+                    if iid not in already_dropped:
+                        dropped.append({'conference_id': work.request.conference_id,
+                                        'issue': issue, 'reason': verdict.reason})
+            write_yaml_atomic(work.log, log)
     _save(root, work, status='dropped', location=work.request.issue.at, criterion=work.request.issue.criterion)
 
 
@@ -475,7 +736,7 @@ def _generate(root: Path, project: Path, work: Work, verdict: cc.Decision) -> No
     _save(root, work, status='attempted')
     try:
         visual_review.reopen_product_visuals(
-            project, work.latest, [{**work.issue, 'fix': _assignment_brief(verdict)}],
+            project, work.latest, [{**issue, 'fix': _assignment_brief(verdict)} for issue in work.issues],
             write=True, targets=set(verdict.targets),
         )
         product_review.reset_cycle_for_rebuild(project, reason=cc.STATION, advance_cycle=False)
@@ -494,22 +755,25 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
             rows[work.request.conference_id] = {
                 'status': 'interrupted', 'round': work.latest['round'], 'trigger': work.request.trigger,
                 'revision': work.request.revision, 'requester': work.request.requester_role,
-                'issue_id': work.request.issue.issue_id,
+                'issue_id': work.request.issue.issue_id, 'related': list(work.related),
             }
-        _activity(root, work, f'Họp hội chẩn issue {work.request.issue.issue_id} tại {work.request.issue.at}.')
-        record = _collect(root, project, work, company, invoke)
+        if work.request.requester_role == 'product_critic' and not _can_act(work.request):
+            record = _scope_record(project, work, company)
+            _activity(root, work, 'Bỏ qua lượt gọi hội chẩn vì các vai chưa có quyền xử lý issue.')
+        else:
+            _activity(root, work, f'Họp hội chẩn issue {work.request.issue.issue_id} tại {work.request.issue.at}.')
+            record = _collect(root, project, work, company, invoke)
         verdict = record.decision
-        _save(root, work, decision=verdict.model_dump(mode='json'))
-        label = {'assign': f'giao {verdict.owner_role} sửa', 'ask_doctor': 'hỏi bác sĩ',
-                 'drop_issue': 'đóng issue'}[verdict.kind]
-        _activity(root, work, f'Hội chẩn quyết định {label} cho issue {work.request.issue.issue_id}.')
         if verdict.kind == 'assign':
-            _save(root, work, status='ready')
+            _save(root, work, status='ready', decision=verdict.model_dump(mode='json'))
         elif verdict.kind == 'drop_issue':
-            _save(root, work, status='drop')
+            _save(root, work, status='drop', decision=verdict.model_dump(mode='json'))
             _drop(root, work, verdict)
         else:
             _ask(root, work, record)
+        label = {'assign': f'giao {verdict.owner_role} sửa', 'ask_doctor': 'hỏi bác sĩ',
+                 'drop_issue': 'đóng issue'}[verdict.kind]
+        _activity(root, work, f'Hội chẩn quyết định {label} cho issue {work.request.issue.issue_id}.')
     elif (work.saved['status'] == 'ready' and work.request.trigger == 'needs_new_visual'
           and work.role != 'coordinator_senior'):
         _generate(root, project, work, cc.Decision.model_validate(work.saved['decision']))
@@ -517,6 +781,8 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
         _drop(root, work, cc.Decision.model_validate(work.saved['decision']))
     elif work.saved['status'] == 'question':
         _apply_question(root, work, work.saved['question'])
+    elif work.saved['status'] == 'interrupted' and _resume_question(root, project, work, company):
+        return
     elif work.saved['status'] == 'answered':
         answer = doctor_questions.answered_for_fingerprint(root, project.name, work.request.conference_id)
         if answer:
@@ -528,6 +794,24 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
                   else 'Hội chẩn bị gián đoạn trước khi có quyết định.')
         _activity(root, work, f'Hội chẩn chuyển issue {work.request.issue.issue_id} cho bác sĩ. {reason}')
         _assignment_needs_doctor(root, project, work, reason)
+
+
+def _resume_question(root: Path, project: Path, work: Work, company: Company) -> bool:
+    saved = work.saved.get('decision') or {}
+    try:
+        record = cc.load_record(work.output_dir(project) / 'record.yaml', work.request)
+    except incidents.IncidentError:
+        if saved.get('kind') == 'ask_doctor':
+            record = _fallback(work, saved.get('reason') or '')
+            record.decision = cc.Decision.model_validate(saved)
+        elif work.request.requester_role == 'product_critic' and not _can_act(work.request):
+            record = _scope_record(project, work, company)
+        else:
+            return False
+    if record.decision.kind != 'ask_doctor':
+        return False
+    _ask(root, work, record)
+    return True
 
 
 def _assignment_brief(verdict: cc.Decision) -> str:
@@ -551,13 +835,17 @@ def begin_assignment(root: Path, project: Path, work: Work) -> dict:
         'scenes': [match[1] for target in verdict.targets if (match := _SCENE.fullmatch(_locator(target)))],
     }
     if work.step == 'revise_product':
+        guide['edits'] = {}
+    if work.step == 'revise_product' and not work.saved.get('scoped_issue'):
         layout = resolve_project_layout(project)
         prefix = _revision_prefix(layout)
         selected = {_locator(target) for target in verdict.targets}
-        guide['edits'] = {
-            path: scopes for path, scopes in _product_edits(layout, work.issue).items()
-            if path.removeprefix(prefix + '/') in selected
-        }
+        edits: dict[str, list[dict]] = {}
+        for issue in work.issues:
+            for path, scopes in _product_edits(layout, issue).items():
+                if path.removeprefix(prefix + '/') in selected:
+                    edits.setdefault(path, []).extend(scope for scope in scopes if scope not in edits[path])
+        guide['edits'] = edits
     _save(root, work, status='attempted')
     write_yaml_atomic(_leader_guidance_path(root, project.name), guide)
     return guide
@@ -568,11 +856,12 @@ def finish_assignment(root: Path, work: Work) -> None:
 
 
 def review_note(work: Work) -> str:
+    issue_ids = ', '.join(issue['issue_id'] for issue in work.issues)
     if work.saved.get('status') == 'dropped':
-        return (f'Issue {work.request.issue.issue_id} đã đóng qua hội chẩn. Giữ trạng thái resolved '
+        return (f'Issue {issue_ids} đã đóng qua hội chẩn. Giữ trạng thái resolved '
                 'và chấm lại tiêu chí theo bằng chứng hiện hành. Vẫn báo lỗi an toàn nếu có.')
     verdict = cc.Decision.model_validate(work.saved['decision'])
-    return f'Kiểm tra lại issue {work.request.issue.issue_id}. {_assignment_brief(verdict)}'
+    return f'Kiểm tra lại issue {issue_ids}. {_assignment_brief(verdict)}'
 
 
 def visual_closure_notes(root: Path, project: Path, revision: str) -> str:

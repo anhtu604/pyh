@@ -96,6 +96,7 @@ class ConferenceRequest(BaseModel):
     conference_id: str = ""
     trigger: TriggerKind
     issue: ConferenceIssue
+    related_issues: list[ConferenceIssue] = Field(default_factory=list)
     requester_role: str = Field(min_length=1)
     roles: dict[str, RoleCapability]
     locked: list[str] = Field(default_factory=list)
@@ -589,9 +590,22 @@ def load_record(path: Path | str, request: ConferenceRequest) -> ConferenceRecor
     return record
 
 
+def option_action(label: str) -> str:
+    label = " ".join(label.casefold().split())
+    if label in {"bỏ issue", "bỏ issue này", "đóng issue"}:
+        return "drop_issue"
+    if label in {"tạm dừng", "tạm dừng dự án"}:
+        return "pause"
+    if label.startswith(("mở phạm vi ", "mở lại trình bày ")):
+        return "request_scope"
+    return ""
+
+
 def to_doctor_question(
     request: ConferenceRequest,
     record: ConferenceRecord,
+    *,
+    blocking_safety: bool | None = None,
 ) -> dict[str, Any]:
     """Build keyword arguments matching ``doctor_questions.ask(root, **payload)``."""
     if record.decision.kind != "ask_doctor":
@@ -601,27 +615,30 @@ def to_doctor_question(
         raise ValueError("; ".join(errors))
 
     station = _STATION_BY_REQUESTER.get(request.requester_role, STATION)
-    summary_raw = " ".join(
-        f"[{request.issue.criterion}] {request.issue.problem}".split()
-    ).strip()
-    if len(summary_raw) > doctor_questions.MAX_SUMMARY_CHARS:
-        summary_raw = summary_raw[: doctor_questions.MAX_SUMMARY_CHARS - 1].rstrip() + "…"
-
     context = [
         {
-            "code": request.issue.issue_id.strip()[:40],
-            "location": request.issue.at.strip()[:80],
-            "summary": summary_raw,
+            "code": issue.issue_id.strip()[:40],
+            "location": issue.at.strip()[:80],
+            "summary": " ".join(f"[{issue.criterion}] {issue.problem}".split()),
         }
+        for issue in (request.issue, *request.related_issues)
     ]
-    options = [
-        {
-            "id": f"opt_{idx}",
-            "label": opt.label.strip(),
-            "detail": opt.effect.strip(),
-        }
-        for idx, opt in enumerate(record.decision.options, start=1)
-    ]
+    for item in context:
+        if len(item["summary"]) > doctor_questions.MAX_SUMMARY_CHARS:
+            item["summary"] = item["summary"][: doctor_questions.MAX_SUMMARY_CHARS - 1].rstrip() + "…"
+    options = []
+    for idx, opt in enumerate(record.decision.options, start=1):
+        label = " ".join(opt.label.split())
+        action = option_action(label)
+        if action == "drop_issue" and blocking_safety:
+            continue
+        if len(label) > 72:
+            label = label[:71].rsplit(" ", 1)[0] + "…"
+        options.append({"id": f"opt_{idx}", "label": label, "detail": opt.effect.strip(),
+                        **({"action": action} if action else {})})
+    if blocking_safety is False and all(opt.get("action") != "drop_issue" for opt in options):
+        options.append({"id": "drop", "label": "Bỏ issue này", "action": "drop_issue",
+                        "detail": "Đóng các điểm trong câu hỏi và tiếp tục kiểm tra bản hiện tại."})
 
     return {
         "slug": request.slug,
