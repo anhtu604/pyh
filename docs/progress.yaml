@@ -834,3 +834,9 @@ phases:
     owner: codex
     note: 'Lần dựng 3D thật đầu tiên (PYH-004) hỏng vì đường dẫn file tạm dài 262 ký tự; đã rút ngắn (≤240 ký tự, báo lỗi rõ nếu vượt), không đổi hash cổng. PYH-004 đang dựng lại.'
     updated: '2026-12-05'
+  - id: '3D.11'
+    title: 'Gỡ ba chỗ xưởng treo: lỗi R5 sau cổng, câu trả lời Trạm 07 bị bỏ quên, phiếu dev mở lại sau khi sửa'
+    status: done
+    owner: codex
+    note: 'Đã gộp 2b9163f; xưởng khởi động lại, PYH-001/002/006 chạy tiếp.'
+    updated: '2026-12-05'
