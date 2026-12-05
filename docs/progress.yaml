@@ -822,3 +822,9 @@ phases:
     owner: agy
     note: 'PYH-001/004 kẹt ở phân cảnh vì bộ kiểm đòi đúng anatomy_animation; đã sửa: anatomy_3d được thay cho anatomy_animation/process_animation, 2D và 3D phối hợp trong cùng video; không đổi hash cổng. Xưởng chạy lại.'
     updated: '2026-12-05'
+  - id: '3D.9'
+    title: 'Lỗi trình bày R5 ở bước nháp tự giao agent phân cảnh sửa, không treo chờ dev lead'
+    status: doing
+    owner: codex
+    note: 'PYH-002 bị treo vì bộ sửa chỉ giao agent khi đã qua cổng y khoa; codex đang sửa luồng cho bước nháp.'
+    updated: '2026-12-05'
