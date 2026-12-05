@@ -848,7 +848,7 @@ phases:
     updated: '2026-12-05'
   - id: '3D.13'
     title: 'Chặn vòng tự sửa sinh yêu cầu rỗng cho Biên kịch (PYH-006)'
-    status: doing
+    status: done
     owner: codex
-    note: 'Lỗi dispatch không đổi được giao lại chính chủ thành yêu cầu lồng nhau; sửa để chấm đạt thì đi tiếp cổng y khoa.'
+    note: 'Đã gộp 87e7893; PYH-006 đi tiếp sau khi xưởng khởi động lại.'
     updated: '2026-12-05'
