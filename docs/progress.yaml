@@ -870,3 +870,9 @@ phases:
     owner: codex
     note: 'Đã gộp 34e84b8; hồi quy từ 3D.5 (hash thêm catalog 3D làm mất checkpoint cảnh 2D).'
     updated: '2026-12-05'
+  - id: '3D.17'
+    title: 'Phụ đề 9:16 không ngắt trang tách cụm phủ định (PYH-002 CL01)'
+    status: doing
+    owner: agy
+    note: 'Theo lựa chọn bác sĩ: sửa captionPaging để không phải luôn đi cùng mệnh đề.'
+    updated: '2026-12-05'
