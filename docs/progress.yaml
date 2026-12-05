@@ -858,3 +858,9 @@ phases:
     owner: codex
     note: 'Đã gộp 0045680; PYH-001 chạy lại sau khi xưởng khởi động lại.'
     updated: '2026-12-05'
+  - id: '3D.15'
+    title: 'Hội chẩn bớt lượt thừa, câu hỏi bác sĩ đủ phương án, gộp issue cùng gốc'
+    status: doing
+    owner: codex
+    note: 'Bỏ hội chẩn khi không vai nào có quyền, giữ đủ phương án khi hỏi bác sĩ, gộp PR1-02..04 kiểu PYH-004 thành một câu.'
+    updated: '2026-12-05'
