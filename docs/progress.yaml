@@ -876,3 +876,9 @@ phases:
     owner: agy
     note: 'Theo lựa chọn bác sĩ: sửa captionPaging để không phải luôn đi cùng mệnh đề.'
     updated: '2026-12-05'
+  - id: '3D.18'
+    title: 'Rà soát mọi lối ra của xưởng: không lối nào treo'
+    status: doing
+    owner: codex
+    note: 'Lập bảng lối ra, bảo đảm mỗi câu trả lời bác sĩ dẫn tới bước chạy được; sửa code chung thành phiếu dev.'
+    updated: '2026-12-05'
