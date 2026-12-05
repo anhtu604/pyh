@@ -882,3 +882,9 @@ phases:
     owner: codex
     note: 'Đã gộp 3522708: mọi câu hỏi có ít nhất 2 phương án; chọn sửa code chung thành phiếu dev rồi dựng lại; lượt produce chỉ tính ngay trước khi dựng.'
     updated: '2026-12-05'
+  - id: '3D.19'
+    title: 'Sửa shorts_plan: so lời đọc 3D, trần 180 s, giao đúng shorts_producer'
+    status: doing
+    owner: codex
+    note: 'PYH-001 kẹt shorts_plan: so chuỗi thô với cảnh 3D, trần 90 s trái quyết định 180 s, lỗi shorts-plan giao nhầm editor.'
+    updated: '2026-12-05'
