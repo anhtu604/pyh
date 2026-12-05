@@ -854,7 +854,7 @@ phases:
     updated: '2026-12-05'
   - id: '3D.14'
     title: 'Lỗi dựng 3D về đúng Đạo diễn phân cảnh, không thành phiếu FileNotFoundError (PYH-001)'
-    status: doing
+    status: done
     owner: codex
-    note: 'Cảnh 3D S03 hỏng kiểm lề an toàn nhãn nhưng bị ghi nhầm lỗi cache; sửa phân loại và đường giao.'
+    note: 'Đã gộp 0045680; PYH-001 chạy lại sau khi xưởng khởi động lại.'
     updated: '2026-12-05'
