@@ -864,3 +864,9 @@ phases:
     owner: codex
     note: 'Đã gộp 9965921; mở phạm vi giao thẳng storyboard_director, không phiếu dev.'
     updated: '2026-12-05'
+  - id: '3D.16'
+    title: 'Sửa hai test replay HIV hỏng trên master'
+    status: doing
+    owner: codex
+    note: 'Tìm commit gây hồi quy (cả loạt cảnh bị đánh chưa đạt, thiếu cảnh khóa S30) và sửa.'
+    updated: '2026-12-05'
