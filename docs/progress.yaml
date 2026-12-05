@@ -812,7 +812,13 @@ phases:
     updated: '2026-12-05'
   - id: '3D.7'
     title: 'Thêm thực quản, động mạch chủ ngực vào danh mục 3D cho PYH-002'
+    status: done
+    owner: agy
+    note: 'Đã gộp: thực quản, động mạch chủ ngực, khí quản, phế quản gốc trái, ba neo hẹp, góc nhìn nghiêng (view). Bác sĩ duyệt bản thử LAO 30°. PYH-002 đã mở lại cổng y khoa, S05/S06/S16 làm lại bằng 3D.'
+    updated: '2026-12-05'
+  - id: '3D.8'
+    title: 'Cho phép cảnh anatomy_3d thay hình 2D đã khai báo ở tầng giải thích'
     status: doing
     owner: agy
-    note: 'agy đang thêm tài sản BodyParts3D có sẵn và dựng bản thử thực quản cạnh cung động mạch chủ để bác sĩ xem trước.'
+    note: 'PYH-001/004 kẹt ở phân cảnh vì bộ kiểm đòi đúng anatomy_animation; agy đang sửa bộ kiểm, không đổi hash cổng.'
     updated: '2026-12-05'
