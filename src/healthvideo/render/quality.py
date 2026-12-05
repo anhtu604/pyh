@@ -32,6 +32,7 @@ from healthvideo.domain.quality_standards import (
     ResolvedR5Shot,
     ResolvedR5TextWindow,
     ShotStatistics,
+    scene_anatomy_topic_findings,
 )
 from healthvideo.domain.storyboard import CaptionWord, Scene, Storyboard
 from healthvideo.workflows import incidents
@@ -225,6 +226,17 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
     sources, shots, groups = [], [], {"story": [], "mechanism": []}
     appearances: dict[tuple[str, str], list[tuple[int, int, Scene, str]]] = {}
     for scene in resolved.scenes:
+        for finding in scene_anatomy_topic_findings(scene):
+            issues.append(
+                _Issue(
+                    f"Scene {scene.id} shot * frame [0,{scene.duration_frames}): "
+                    f"{finding['message']}; owner=storyboard_director",
+                    (scene.id,),
+                    finding["message"],
+                    None,
+                    rule=finding["rule"],
+                )
+            )
         if scene.shots and scene.resolved_shots:
             try:
                 visual_rhythm_qa(scene)

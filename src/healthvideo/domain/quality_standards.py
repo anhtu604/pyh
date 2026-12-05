@@ -6,8 +6,9 @@ report source intervals are composition-relative. No clinical values live here.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -20,7 +21,7 @@ from pydantic import (
 
 if TYPE_CHECKING:
     from healthvideo.domain.script import Script
-    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.domain.storyboard import Scene, Storyboard
 
 QualityProfile = Literal["r5_v1"]
 R5_STANDARD_NAME = "pyh_r5_quality_v1"
@@ -43,6 +44,398 @@ R5_MAX_LABEL_WORDS = 3
 R5_MAX_TAKEAWAY_WORDS = 8
 R5_MAX_ASSET_SCENES = 3
 R5_MAX_STORYSHOT_SHARE = 0.5
+
+_TOKEN_RE = re.compile(r"[0-9a-zA-ZÀ-ỹβ]+")
+
+_GENERIC_ANATOMY_LABELS = frozenset({
+    "máu", "mạch máu", "dòng máu", "xương", "lớp cơ", "tế bào", "niêm mạc",
+})
+
+_ANATOMY_DOMAINS: dict[str, dict[str, Any]] = {
+    "esophagus": {
+        "keys_3d": frozenset({
+            "esophagus",
+            "esophagus_narrow_upper",
+            "esophagus_narrow_aortic",
+            "esophagus_narrow_lower",
+            "trachea",
+            "left_main_bronchus",
+        }),
+        "subjects_2d": frozenset({
+            "esophagus_aortic_arch_impaction",
+            "esophagus_food_bolus",
+            "esophagus_wall_penetration",
+            "esophagus_transverse_impaction",
+        }),
+        "keywords": (
+            "thực quản", "họng", "nuốt", "xương cá", "hóc xương", "mũi xương",
+            "đường ăn", "khí quản", "phế quản", "chỗ hẹp", "động mạch chủ",
+            "lồng ngực", "nắm cơm", "miếng cơm", "thức ăn", "cắm sâu", "thủng",
+        ),
+    },
+    "gout_urate": {
+        "keys_3d": frozenset(),
+        "subjects_2d": frozenset({
+            "joint_fluid_urate_to_inflammation",
+            "gout_foot_overview",
+            "urate_crystal_close_up",
+            "urate_deposition",
+        }),
+        "keywords": (
+            "gout", "gút", "urat", "axit uric", "acid uric", "tinh thể",
+            "khớp", "sụn", "hoạt dịch", "bàn chân", "ngón chân",
+        ),
+    },
+    "inflammasome_gout": {
+        "keys_3d": frozenset(),
+        "subjects_2d": frozenset({"immune_cell_alarm"}),
+        "keywords": (
+            "đại thực bào", "nlrp3", "il 1", "il1", "trung tính", "viêm khớp",
+            "tinh thể", "gout", "gút", "urat", "báo động miễn dịch", "phản ứng viêm",
+        ),
+    },
+    "liver": {
+        "keys_3d": frozenset({
+            "liver", "gallbladder", "portal_vein", "portal_vein_tree",
+            "hepatic_veins", "hepatic_artery", "hepatic_lobule",
+            "micro_hepatocyte", "micro_sinusoid", "micro_central_vein",
+        }),
+        "subjects_2d": frozenset({
+            "hepatocyte_sinusoid_unit",
+            "hepatic_synthesis_and_bile",
+            "hepatic_toxic_injury",
+            "hepatic_fibrosis_section",
+            "alt_ast_tissue_distribution",
+        }),
+        "keywords": (
+            "gan", "mật", "men gan", "alt", "ast", "tĩnh mạch cửa",
+            "tiểu thùy", "nhu mô", "xơ gan", "mỡ gan", "tế bào gan",
+            "đường mật", "ty thể",
+        ),
+    },
+    "kidney_oxalate": {
+        "keys_3d": frozenset({
+            "kidney_left", "kidney_right", "renal_pelvis", "ureter",
+            "renal_artery_left", "renal_artery_right", "renal_vein_left",
+            "renal_vein_right", "kidney_cortex_l", "kidney_cortex_r",
+            "kidney_pyramid_l", "kidney_pyramid_r", "kidney_pelvis_l",
+            "kidney_pelvis_r",
+        }),
+        "subjects_2d": frozenset({
+            "renal_tubule_oxalate",
+            "vitamin_c_transport",
+            "vitamin_c_oxalate_pathway",
+            "calcium_oxalate_crystal",
+        }),
+        "keywords": (
+            "thận", "niệu quản", "bể thận", "ống thận", "nước tiểu", "sỏi",
+            "oxalat", "vitamin c", "svct1", "lọc máu", "dịch lọc", "canxi",
+        ),
+    },
+    "intestine": {
+        "keys_3d": frozenset(),
+        "subjects_2d": frozenset({"intestinal_vitamin_c_absorption"}),
+        "keywords": ("ruột", "hấp thu", "tiêu hóa", "vitamin c", "lòng ruột"),
+    },
+    "muscle_tumor": {
+        "keys_3d": frozenset({
+            "biceps_brachii", "brachialis", "triceps_brachii", "deltoid",
+            "rectus_femoris", "vastus_lateralis", "vastus_medialis",
+            "gastrocnemius", "soleus", "tibialis_anterior", "muscle_fascicle",
+            "muscle_cut", "biceps_r", "biceps_l", "calf_l", "calf_r",
+        }),
+        "subjects_2d": frozenset({
+            "muscle_tumor_amino_acid_balance",
+            "muscle_protein_turnover",
+            "tumor_protein_uptake",
+            "muscle_wasting_section",
+        }),
+        "keywords": (
+            "cơ", "bắp", "sợi cơ", "khối u", "ung thư", "axit amin",
+            "đạm", "protein", "glycogen", "vận động", "tập", "suy mòn",
+        ),
+    },
+    "heart": {
+        "keys_3d": frozenset({"heart"}),
+        "subjects_2d": frozenset(),
+        "keywords": (
+            "tim", "tâm nhĩ", "tâm thất", "mạch vành", "nhịp tim",
+            "bơm máu", "huyết áp", "tuần hoàn",
+        ),
+    },
+    "skin": {
+        "keys_3d": frozenset(),
+        "subjects_2d": frozenset(),
+        "keywords": (
+            "da lành", "xuyên da", "xuyên qua da", "hàng rào da", "mặt da",
+            "lớp ngoài của da", "biểu bì", "trung bì", "hạ bì", "kim tiêm",
+            "đầu kim", "vết kim", "vết đâm", "bao rách", "rách bao",
+        ),
+    },
+    "cd4_hiv": {
+        "keys_3d": frozenset(),
+        "subjects_2d": frozenset(),
+        "keywords": (
+            "t cd4", "tế bào cd4", "tế bào t", "hiv", "pep", "arv",
+            "tích hợp dna", "sao chép ngược", "vi rút",
+        ),
+    },
+}
+
+_SUBJECT_TO_DOMAIN: dict[str, str] = {
+    subject: domain
+    for domain, cfg in _ANATOMY_DOMAINS.items()
+    for subject in cfg["subjects_2d"]
+}
+
+_KEY_3D_TO_DOMAIN: dict[str, str] = {
+    key: domain
+    for domain, cfg in _ANATOMY_DOMAINS.items()
+    for key in cfg["keys_3d"]
+}
+
+
+def _norm_text(s: str | None) -> str:
+    return " ".join(_TOKEN_RE.findall((s or "").casefold()))
+
+
+def _has_kw(norm_text: str, kw: str) -> bool:
+    return bool(norm_text and kw) and f" {kw} " in f" {norm_text} "
+
+
+def _narration_domains(norm_text: str) -> set[str]:
+    if not norm_text:
+        return set()
+    padded = f" {norm_text} "
+    return {
+        domain
+        for domain, cfg in _ANATOMY_DOMAINS.items()
+        if any(f" {kw} " in padded for kw in cfg["keywords"])
+    }
+
+
+@lru_cache(maxsize=8)
+def _cached_library_labels(
+    resolved_repo: Path,
+    mtime_ns: int,
+) -> tuple[tuple[str, str, frozenset[str], frozenset[str]], ...]:
+    """Return (subject, domain, all_labels, distinctive_labels) for registered presets."""
+    from healthvideo.visuals.anatomy_library import load_library
+
+    lib = load_library(resolved_repo)
+    entries: list[tuple[str, str, frozenset[str], frozenset[str]]] = []
+    for subj, info in lib.items():
+        dom = _SUBJECT_TO_DOMAIN.get(subj)
+        if dom is None:
+            continue
+        labels = {
+            norm
+            for entry in info.get("labels", {}).values()
+            if isinstance(entry, dict) and (norm := _norm_text(entry.get("text")))
+        }
+        all_labels = frozenset(labels)
+        distinctive = frozenset(labels - _GENERIC_ANATOMY_LABELS)
+        entries.append((subj, dom, all_labels, distinctive))
+    return tuple(entries)
+
+
+def _library_label_entries(
+    repo: Path | None,
+) -> tuple[tuple[str, str, frozenset[str], frozenset[str]], ...]:
+    from healthvideo.visuals.anatomy_library import LIBRARY_PATH
+
+    target_repo = (Path(__file__).resolve().parents[3] if repo is None else repo).resolve()
+    try:
+        mtime_ns = (target_repo / LIBRARY_PATH).stat().st_mtime_ns
+    except OSError:
+        mtime_ns = 0
+    return _cached_library_labels(target_repo, mtime_ns)
+
+
+def _anatomy3d_topic_findings(
+    scene: Scene,
+    narration_norm: str,
+    narration_domains: set[str],
+    preset_entries: tuple[tuple[str, str, frozenset[str], frozenset[str]], ...],
+) -> list[dict[str, Any]]:
+    from healthvideo.domain.storyboard import Anatomy3DSpec
+
+    spec = scene.anatomy3d
+    if not isinstance(spec, Anatomy3DSpec):
+        return []
+
+    findings: list[dict[str, Any]] = []
+    spec_label_pairs = [(lb.text, _norm_text(lb.text)) for lb in spec.labels]
+    spec_label_norms = {norm for _, norm in spec_label_pairs if norm}
+
+    if spec_label_norms:
+        distinctive_owners: dict[str, list[tuple[str, str]]] = {}
+        for subj, dom, _all_labels, distinctive in preset_entries:
+            for lbl in distinctive:
+                distinctive_owners.setdefault(lbl, []).append((subj, dom))
+
+        label_mismatches_by_dom: dict[str, tuple[list[str], set[str]]] = {}
+        for raw_text, lb_norm in spec_label_pairs:
+            if not lb_norm or lb_norm in _GENERIC_ANATOMY_LABELS:
+                continue
+            owners = distinctive_owners.get(lb_norm, [])
+            if (
+                owners
+                and not _has_kw(narration_norm, lb_norm)
+                and all(dom not in narration_domains for _, dom in owners)
+            ):
+                for subj, dom in owners:
+                    bad_texts, bad_subjs = label_mismatches_by_dom.setdefault(dom, ([], set()))
+                    if raw_text not in bad_texts:
+                        bad_texts.append(raw_text)
+                    bad_subjs.add(subj)
+
+        for subj, dom, all_labels, distinctive in preset_entries:
+            if dom in narration_domains:
+                continue
+            common = spec_label_norms & all_labels
+            if len(common) >= 2 and not any(_has_kw(narration_norm, dl) for dl in distinctive):
+                bad_texts, bad_subjs = label_mismatches_by_dom.setdefault(dom, ([], set()))
+                for raw_text, lb_norm in spec_label_pairs:
+                    if lb_norm in common and raw_text not in bad_texts:
+                        bad_texts.append(raw_text)
+                bad_subjs.add(subj)
+
+        for dom, (bad_texts, bad_subjs) in label_mismatches_by_dom.items():
+            subjs_text = ", ".join(sorted(bad_subjs))
+            labels_text = ", ".join(bad_texts)
+            findings.append({
+                "scenes": [scene.id],
+                "shot": None,
+                "rule": "anatomy3d.topic_mismatch",
+                "message": (
+                    f"nhãn anatomy3d [{labels_text}] thuộc preset [{subjs_text}] "
+                    f"(nhóm '{dom}') nhưng không khớp chủ đề lời đọc cảnh {scene.id}"
+                ),
+            })
+
+    referenced_keys = dict.fromkeys([
+        *spec.organs,
+        *(flow.vessel for flow in spec.flows),
+        *(beat.histology for beat in spec.beats if beat.histology is not None),
+        *(label.anchor for label in spec.labels),
+    ])
+    domain_keys: dict[str, list[str]] = {}
+    for key in referenced_keys:
+        dom = _KEY_3D_TO_DOMAIN.get(key)
+        if dom is not None:
+            domain_keys.setdefault(dom, []).append(key)
+
+    any_spec_label_spoken = any(
+        _has_kw(narration_norm, norm) for _, norm in spec_label_pairs if norm
+    )
+    for dom, keys in domain_keys.items():
+        if dom in narration_domains:
+            continue
+        other_domains = narration_domains - {dom}
+        if other_domains or (spec.labels and not any_spec_label_spoken):
+            keys_text = ", ".join(keys)
+            findings.append({
+                "scenes": [scene.id],
+                "shot": None,
+                "rule": "anatomy3d.topic_mismatch",
+                "message": (
+                    f"cảnh {scene.id} dùng khóa anatomy3d [{keys_text}] "
+                    f"(nhóm '{dom}') không khớp chủ đề lời đọc"
+                ),
+            })
+
+    return findings
+
+
+def _anatomy2d_topic_findings(
+    scene: Scene,
+    narration_norm: str,
+    narration_domains: set[str],
+    preset_entries: tuple[tuple[str, str, frozenset[str], frozenset[str]], ...],
+) -> list[dict[str, Any]]:
+    if scene.anatomy is None:
+        return []
+    subj = scene.anatomy.subject
+    dom = _SUBJECT_TO_DOMAIN.get(subj)
+    if dom is None or dom in narration_domains:
+        return []
+    distinctive = next(
+        (d for entry_subj, _entry_dom, _all, d in preset_entries if entry_subj == subj),
+        frozenset(),
+    )
+    if not distinctive:
+        return []
+    if any(_has_kw(narration_norm, dl) for dl in distinctive):
+        return []
+    if not (narration_domains - {dom}):
+        return []
+    return [{
+        "scenes": [scene.id],
+        "shot": None,
+        "rule": "anatomy.topic_mismatch",
+        "message": (
+            f"cảnh {scene.id} dùng chủ thể giải phẫu '{subj}' "
+            f"(nhóm '{dom}') không khớp chủ đề lời đọc"
+        ),
+    }]
+
+
+def scene_anatomy_topic_findings(
+    scene: Scene,
+    *,
+    repo: Path | None = None,
+    include_2d: bool = False,
+) -> list[dict[str, Any]]:
+    """Return topic-coherence findings when scene anatomy presets or labels contradict narration."""
+    if not (scene.narration or "").strip():
+        return []
+    from healthvideo.domain.storyboard import Anatomy3DSpec
+
+    is_3d = scene.visual == "anatomy_3d" and isinstance(scene.anatomy3d, Anatomy3DSpec)
+    is_2d = include_2d and scene.anatomy is not None
+    if not is_3d and not is_2d:
+        return []
+    narration_norm = _norm_text(scene.narration)
+    if not narration_norm:
+        return []
+    narration_domains = _narration_domains(narration_norm)
+    preset_entries = _library_label_entries(repo)
+    findings: list[dict[str, Any]] = []
+    if is_3d:
+        findings.extend(
+            _anatomy3d_topic_findings(scene, narration_norm, narration_domains, preset_entries)
+        )
+    if is_2d:
+        findings.extend(
+            _anatomy2d_topic_findings(scene, narration_norm, narration_domains, preset_entries)
+        )
+    return findings
+
+
+def validate_scene_anatomy_topic(
+    scene: Scene,
+    *,
+    repo: Path | None = None,
+    include_2d: bool = False,
+) -> None:
+    """Raise ValueError when a scene's anatomy preset or labels contradict its narration."""
+    findings = scene_anatomy_topic_findings(scene, repo=repo, include_2d=include_2d)
+    if findings:
+        raise ValueError("\n".join(f"Scene {scene.id}: {f['message']}" for f in findings))
+
+
+def anatomy_topic_mismatch_findings(
+    board: Storyboard,
+    *,
+    repo: Path | None = None,
+    include_2d: bool = False,
+) -> list[dict[str, Any]]:
+    """Collect anatomy topic-coherence findings across all scenes in a storyboard."""
+    findings: list[dict[str, Any]] = []
+    for scene in board.scenes:
+        findings.extend(scene_anatomy_topic_findings(scene, repo=repo, include_2d=include_2d))
+    return findings
 
 
 def r5_standard_snapshot() -> dict[str, object]:
@@ -329,6 +722,12 @@ def validate_r5_contract(
         storyshot_by_scene: dict[str, tuple[int, str, int, int, int]] = {}
         for scene_idx, scene in enumerate(board.scenes):
             is_main_content_scene = scene.id in long_form_ids
+            for finding in scene_anatomy_topic_findings(scene, repo=repo):
+                component_findings.append(finding)
+                component_issues.append(
+                    f"Scene {scene.id} shot * frame [{scene.start_frame},{scene.start_frame + scene.duration_frames}): "
+                    f"{finding['message']}; owner=storyboard_director"
+                )
             if scene.visual == "anatomy_3d":
                 # The rendered clip contributes one non-card visual to the variety check.
                 non_card_shot_count += int(is_main_content_scene)

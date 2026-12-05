@@ -502,6 +502,8 @@ def validate_record(request: ConferenceRequest, record: ConferenceRecord) -> lis
                 errors.append("Mỗi phương án ask_doctor phải có label và effect không rỗng.")
             if len(set(labels)) != len(labels):
                 errors.append("Các phương án ask_doctor không được trùng label.")
+            if all(option_action(opt.label) == "pause" for opt in decision.options):
+                errors.append("ask_doctor không được chỉ có phương án Tạm dừng.")
             first = decision.options[0]
             rec = decision.recommended
             rec_matches = (

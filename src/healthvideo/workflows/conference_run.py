@@ -30,6 +30,16 @@ _NEW_VISUAL = re.compile(
 )
 _STEPS = {'script_critic': 'script_review', 'product_critic': 'product_review', 'art_director': 'visual_review'}
 _PRODUCTION = {WorkflowState.MEDICALLY_APPROVED, WorkflowState.PRODUCTION_IN_PROGRESS}
+_PRODUCT_RECOVERY_STATES = _PRODUCTION | {
+    WorkflowState.AWAITING_VIDEO_REVIEW,
+    WorkflowState.NEEDS_PRODUCTION_REVISION,
+    WorkflowState.BLOCKED,
+}
+_MISSING_FLUX_FOLLOWUP = re.compile(
+    r'thiếu một recipe FLUX|không có recipe FLUX|recipe FLUX trang trí có thể mở lại'
+    r'|asset .* bị khóa, dùng chung giữa các cảnh hoặc hết lượt tạo',
+    re.IGNORECASE,
+)
 _DIRECTION = 'Chỉ định hướng xử lý'
 _DROP = 'Bỏ issue này'
 _PAUSE = 'Tạm dừng dự án'
@@ -77,26 +87,71 @@ def _save(root: Path, work: Work, **changes) -> None:
                       issue_id=work.request.issue.issue_id, **changes)
 
 
-def _review_sources(layout: ProjectLayout) -> Iterator[tuple[str, Path | None, list[dict], str, bool]]:
+def _safe_render_hash(project: Path) -> str | None:
+    from healthvideo.workflows import product_review
+
+    try:
+        return product_review.render_hash(project)
+    except (OSError, ValueError):
+        return None
+
+
+def _resolve_company(company: Company | None) -> Company:
+    if company is not None:
+        return company
+    from healthvideo.workflows.decision import _company
+
+    return _company()
+
+
+def _review_sources(
+    layout: ProjectLayout, *, saved: dict | None = None, ignore_state: bool = False,
+) -> Iterator[tuple[str, Path | None, list[dict], str, bool]]:
     from healthvideo.workflows import product_review, script_review, visual_review
     from healthvideo.workflows.external_revision import is_external
 
     project, rev = layout.project_dir, layout.artifact_root
     if is_external(rev):
         return
-    if layout.manifest.state == WorkflowState.DRAFT_READY:
+    if ignore_state or layout.manifest.state == WorkflowState.DRAFT_READY:
         log = script_review._log(rev)
         start = max(int(log.get('submitted', 0)), int(log.get('guidance_start', 0)))
         rounds = log.get('rounds', [])[start:]
         if rounds and (rev / _SCRIPT).is_file():
+            try:
+                script_sha = script_review.script_hash(project)
+            except (OSError, ValueError):
+                if not ignore_state:
+                    raise
+                script_sha = None
             yield ('script_critic', rev / script_review.LOG, rounds, 'line',
-                   rounds[-1].get('script_sha256') == script_review.script_hash(project))
-    if layout.manifest.state in _PRODUCTION:
+                   script_sha is not None and rounds[-1].get('script_sha256') == script_sha)
+    has_saved_product = bool(
+        saved and any(
+            row.get('revision') == layout.manifest.active_revision
+            and row.get('requester') == 'product_critic'
+            and row.get('status') not in {'dropped', 'scope_requested'}
+            for row in saved.values()
+        )
+    )
+    if (
+        ignore_state
+        or layout.manifest.state in _PRODUCTION
+        or (has_saved_product and layout.manifest.state in _PRODUCT_RECOVERY_STATES)
+    ):
         rounds = product_review._cycle(rev)
+        if not rounds and (ignore_state or has_saved_product):
+            rounds = product_review._log(rev)['rounds']
         if rounds:
-            current = (rev / product_review.PENDING).is_file() and not product_review.render_is_stale(project)
-            yield ('product_critic', rev / product_review.LOG, rounds, 'at',
-                   current and rounds[-1].get('render_sha256') == product_review.render_hash(project))
+            render_sha = _safe_render_hash(project)
+            current = (
+                (rev / product_review.PENDING).is_file()
+                and not product_review.render_is_stale(project)
+                and render_sha is not None
+                and render_sha == rounds[-1].get('render_sha256')
+            )
+            yield ('product_critic', rev / product_review.LOG, rounds, 'at', current)
+    if ignore_state or layout.manifest.state in _PRODUCTION:
         visual_index = rev / visual_review.CANDIDATES
         if visual_index.is_file() and not visual_review.review_complete(rev):
             open_scenes = {scene for asset in read_yaml(visual_index).get('assets', [])
@@ -114,6 +169,23 @@ def _review_sources(layout: ProjectLayout) -> Iterator[tuple[str, Path | None, l
                                'issues': [item for item in issues if item['at'] in open_scenes]})
             if rounds:
                 yield 'art_director', None, rounds, 'at', True
+
+
+def _scoped_ready_can_dispatch(layout: ProjectLayout, role: str, latest: dict, previous: dict) -> bool:
+    from healthvideo.workflows import product_review
+
+    if (
+        role != 'product_critic'
+        or not previous.get('scoped_issue')
+        or latest.get('round') != previous.get('round')
+        or product_review.rebuild_requested(layout.artifact_root)
+    ):
+        return False
+    manifest_path = layout.artifact_root / product_review.RENDER_MANIFEST
+    if not manifest_path.is_file():
+        return True
+    render_sha = _safe_render_hash(layout.project_dir)
+    return render_sha is not None and render_sha == latest.get('render_sha256')
 
 
 def _capabilities(
@@ -152,11 +224,21 @@ def _capabilities(
             generator = company.scope_role_for_step('visual_review').id
             index = layout.artifact_root / visual_review.CANDIDATES
             assets = read_yaml(index).get('assets', []) if index.is_file() else []
-            paths = [asset['path'] for asset in assets
-                     if len(asset.get('scenes', [])) == 1 and asset['scenes'][0] in scenes
-                     and not asset.get('locked') and not cc._target_is_locked(asset['path'], locked)]
+            single_scene_assets = [
+                asset for asset in assets
+                if len(asset.get('scenes', [])) == 1 and asset['scenes'][0] in scenes
+                and not asset.get('locked') and not cc._target_is_locked(asset['path'], locked)
+            ]
+            single_scene_paths = [asset['path'] for asset in single_scene_assets]
+            covered_scenes = {asset['scenes'][0] for asset in single_scene_assets}
+            all_scenes_have_flux = bool(scenes) and set(scenes) <= covered_scenes
             if issue.get('kind') == 'needs_new_visual':
-                roles[generator] = cc.RoleCapability(can_edit=paths, can_generate=bool(paths))
+                roles[generator] = cc.RoleCapability(
+                    can_edit=single_scene_paths if all_scenes_have_flux else [],
+                    can_generate=all_scenes_have_flux,
+                )
+                if not all_scenes_have_flux:
+                    roles[director] = cc.RoleCapability(can_edit=targets, can_generate=bool(targets))
             else:
                 roles[director] = cc.RoleCapability(can_edit=targets)
     if FIXER_ROLE in company.roles:
@@ -214,11 +296,13 @@ def _request_issue(issue: dict, location: str) -> cc.ConferenceIssue:
 
 def pending(
     root: Path, layout: ProjectLayout, company: Company, *, has_hold: bool = False, allow_new: bool = True,
-    conference_id: str | None = None,
+    conference_id: str | None = None, ignore_state: bool = False,
 ) -> Work | None:
     slug, revision = layout.project_dir.name, layout.manifest.active_revision
     saved = _saved(root, slug)
-    for role, log, rounds, location, current in _review_sources(layout):
+    for role, log, rounds, location, current in _review_sources(
+        layout, saved=saved, ignore_state=ignore_state,
+    ):
         latest = rounds[-1]
         issues = _open_issues(latest, location)
         open_ids = {issue['issue_id'] for issue in issues}
@@ -257,11 +341,15 @@ def pending(
             if status == 'ready':
                 dispatch_role = previous['decision']['owner_role']
                 step = 'draft' if role == 'script_critic' else 'revise_product'
-                if previous['trigger'] == 'needs_new_visual' and not scoped:
+                if (
+                    previous['trigger'] == 'needs_new_visual'
+                    and not scoped
+                    and dispatch_role == company.scope_role_for_step('visual_review').id
+                ):
                     step = 'conference_followup'
                 if latest['round'] > previous['round'] and current:
                     step, dispatch_role = 'conference_followup', 'coordinator_senior'
-                elif not current:
+                elif not current and not _scoped_ready_can_dispatch(layout, role, latest, previous):
                     continue
             elif status in {'interrupted', 'attempted', 'question', 'answered'}:
                 if scoped and status == 'attempted' and not current:
@@ -425,8 +513,10 @@ def _scope_description(project: Path, work: Work, company: Company) -> str:
                for path in (_product_edits(layout, issue) or [_BOARD])}
     fixes = '\n'.join(f"{issue['issue_id']}: {issue['fix']}" for issue in work.issues)
     if _scope_needs_visual(work, fixes):
+        owner = company.scope_role_for_step('storyboard_design').id
         return (f'Mở lại quy trình sinh minh họa riêng cho {_issue_locations(work)} '
-                f'nếu có recipe trang trí đủ điều kiện.\n{fixes}')
+                f'nếu có recipe trang trí đủ điều kiện; nếu không có recipe FLUX riêng, '
+                f'chuyển {owner} sửa trực tiếp các cảnh tại {_BOARD}.\n{fixes}')
     if targets != {_BOARD}:
         return f'Xác nhận cảnh và đích sửa cho {_issue_locations(work)}.\n{fixes}'
     owner = company.scope_role_for_step('storyboard_design').id
@@ -526,13 +616,14 @@ def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.Confe
 
 def _open_question(
     root: Path, work: Work, payload: dict, *, reason: str | None = None, verdict: cc.Decision | None = None,
+    company: Company | None = None,
 ) -> None:
     _save(root, work, status='question', question=payload, escalation_reason=reason,
           **({'decision': verdict.model_dump(mode='json')} if verdict else {}))
-    _apply_question(root, work, payload)
+    _apply_question(root, work, payload, company=company)
 
 
-def _ask(root: Path, work: Work, record: cc.ConferenceRecord) -> None:
+def _ask(root: Path, work: Work, record: cc.ConferenceRecord, *, company: Company | None = None) -> None:
     blocking = work.blocking_safety
     # Preserve the two-step clarification for older Station 07/08 records.
     if work.request.requester_role != 'product_critic' and not blocking:
@@ -540,12 +631,12 @@ def _ask(root: Path, work: Work, record: cc.ConferenceRecord) -> None:
     payload = cc.to_doctor_question(work.request, record, blocking_safety=blocking)
     if not payload['options']:
         payload['options'].append(_pause_option())
-    if len(payload['options']) < 2:
+    if len(payload['options']) < 2 or all(opt.get('action') == 'pause' for opt in payload['options']):
         payload['options'].insert(0, _dev_option())
-    _open_question(root, work, payload, reason=record.decision.reason, verdict=record.decision)
+    _open_question(root, work, payload, reason=record.decision.reason, verdict=record.decision, company=company)
 
 
-def _apply_question(root: Path, work: Work, payload: dict) -> None:
+def _apply_question(root: Path, work: Work, payload: dict, *, company: Company | None = None) -> None:
     from healthvideo.workflows.runner import _leader_guidance_path
 
     path = _leader_guidance_path(root, work.request.slug)
@@ -560,7 +651,7 @@ def _apply_question(root: Path, work: Work, payload: dict) -> None:
     question = doctor_questions.ask(root, **payload, incident=incident)
     if question.get('status') == 'answered':
         if question.get('fingerprint') == work.request.conference_id:
-            _apply_answer(root, project, work, question)
+            _apply_answer(root, project, work, question, company=company)
     elif question.get('status') != 'open':
         _save(root, work, status='question_error')
 
@@ -578,7 +669,9 @@ def _owner_targets(project: Path, work: Work) -> tuple[str | None, list[str]]:
     return None, []
 
 
-def _ask_again(root: Path, work: Work, question: dict, *, reason: str, allow_text: bool) -> None:
+def _ask_again(
+    root: Path, work: Work, question: dict, *, reason: str, allow_text: bool, company: Company | None = None,
+) -> None:
     signature = f'case_conference:{work.request.conference_id}:followup:{question["id"]}'
     first = _dev_option() if work.blocking_safety else {
         'id': 'drop', 'label': _DROP, 'detail': 'Đóng điểm này và tiếp tục kiểm tra bản hiện tại.',
@@ -589,7 +682,7 @@ def _ask_again(root: Path, work: Work, question: dict, *, reason: str, allow_tex
         'allow_free_text': allow_text,
         'fingerprint': work.request.conference_id, 'signature': signature,
     }
-    _open_question(root, work, payload, reason=reason)
+    _open_question(root, work, payload, reason=reason, company=company)
 
 
 def _dev_option() -> dict:
@@ -641,23 +734,63 @@ def _handoff_dev(root: Path, work: Work, question: dict, direction: str, files: 
           dev_direction=direction, round=work.latest['round'])
 
 
+def _is_missing_flux_followup(question: dict, saved: dict) -> bool:
+    candidates = [
+        question.get('question'),
+        saved.get('escalation_reason'),
+        (saved.get('decision') or {}).get('reason') if isinstance(saved.get('decision'), dict) else None,
+        (saved.get('question') or {}).get('question') if isinstance(saved.get('question'), dict) else None,
+    ]
+    return any(isinstance(text, str) and bool(_MISSING_FLUX_FOLLOWUP.search(text)) for text in candidates)
+
+
 def recover_dead_end(root: Path, project: Path, company: Company) -> None:
-    """Apply a legacy follow-up's prior shared-code choice at a worker boundary."""
+    """Apply a legacy or missing-FLUX follow-up choice at a worker boundary."""
     slug = project.name
     question = doctor_questions.open_question(root, slug)
-    if not question or question.get('kind') != 'case_conference' or len(question.get('options', ())) >= 2:
+    if not question or question.get('kind') != 'case_conference':
         return
     cid = question.get('fingerprint')
     signature = str(question.get('signature') or '')
     prefix = f'case_conference:{cid}:followup:'
     if not cid or not signature.startswith(prefix):
         return
-    work = pending(root, resolve_project_layout(project), company, conference_id=cid, allow_new=False)
+    saved = _saved(root, slug).get(cid, {})
+    missing_flux = _is_missing_flux_followup(question, saved)
+    legacy_single = len(question.get('options', ())) < 2
+    if not (missing_flux or legacy_single):
+        return
+    work = pending(
+        root, resolve_project_layout(project), company,
+        conference_id=cid, allow_new=False, ignore_state=True,
+    )
     if work is None:
         return
-    prior = next((row for row in reversed(doctor_questions.history(root, slug))
-                  if row['id'] == signature.removeprefix(prefix) and row.get('status') == 'answered'
-                  and row.get('fingerprint') == cid and row.get('revision') == work.request.revision), None)
+    prior = next(
+        (row for row in reversed(doctor_questions.history(root, slug))
+         if row['id'] == signature.removeprefix(prefix) and row.get('status') == 'answered'
+         and row.get('fingerprint') == cid and row.get('revision') == work.request.revision),
+        None,
+    )
+    if missing_flux:
+        prior_text = str(((prior or {}).get('answer') or {}).get('text') or '').strip()
+        try:
+            routed, verdict = _route_product_visual(
+                root, project, work, company,
+                text=prior_text, question_id=(prior or question)['id'],
+                try_flux=False, allow_stale_render=True,
+            )
+        except (OSError, ValueError, incidents.IncidentError, yaml.YAMLError):
+            routed, verdict = False, None
+        if routed and verdict is not None:
+            doctor_questions.supersede(
+                root, slug, expected_id=question['id'],
+                reason='Chuyển sang storyboard_director sửa trực tiếp các cảnh (không cần recipe FLUX riêng).',
+            )
+            _activity(root, work, f'Khôi phục câu hỏi hội chẩn {question["id"]}: giao {verdict.owner_role} sửa các cảnh.')
+            return
+        if not legacy_single:
+            return
     if prior:
         _, direction, files = _selected_direction(prior)
         if files:
@@ -667,7 +800,8 @@ def recover_dead_end(root: Path, project: Path, company: Company) -> None:
             return
     doctor_questions.supersede(root, slug, expected_id=question['id'],
                                reason='Mở lại câu hỏi với lựa chọn chuyển dev lead.')
-    _ask_again(root, work, question, reason=question['question'], allow_text=bool(question.get('allow_free_text')))
+    _ask_again(root, work, question, reason=question['question'],
+               allow_text=bool(question.get('allow_free_text')), company=company)
 
 
 def dev_incident(root: Path, work: Work) -> incidents.Incident | None:
@@ -677,7 +811,9 @@ def dev_incident(root: Path, work: Work) -> incidents.Incident | None:
     return incidents.incident_by_key(root, work.request.slug, ticket['incident_key'])
 
 
-def _assignment_needs_doctor(root: Path, project: Path, work: Work, reason: str) -> None:
+def _assignment_needs_doctor(
+    root: Path, project: Path, work: Work, reason: str, *, company: Company | None = None,
+) -> None:
     question_id = work.saved.get('doctor_assignment')
     prior = next((row for row in reversed(doctor_questions.history(root, project.name))
                   if row['id'] == question_id), None) if question_id else None
@@ -688,12 +824,212 @@ def _assignment_needs_doctor(root: Path, project: Path, work: Work, reason: str)
             prior = {**prior, 'context': [item for item in prior['context'] if item['code'] in open_ids]}
         reason = ('Trạm 12 vẫn thấy lỗi sau khi dựng lại. Bác sĩ muốn xử lý thế nào?' if reappeared
                   else 'Lượt sửa chưa được kiểm tra xong. Bác sĩ muốn xử lý thế nào?')
-        _ask_again(root, work, prior, reason=reason, allow_text=bool(_owner_targets(project, work)[0]))
+        _ask_again(root, work, prior, reason=reason,
+                   allow_text=bool(_owner_targets(project, work)[0]), company=company)
     else:
-        _ask(root, work, _fallback(work, reason))
+        _ask(root, work, _fallback(work, reason), company=company)
 
 
-def _apply_answer(root: Path, project: Path, work: Work, question: dict) -> None:
+def _resolve_visual_scenes(
+    layout: ProjectLayout, work: Work, text: str = '',
+) -> tuple[dict[str, list[str]], list[str], list[dict], dict[str, dict]] | None:
+    from healthvideo.workflows import product_review
+
+    board_path = layout.artifact_root / _BOARD
+    if not board_path.is_file():
+        return None
+    try:
+        board = read_yaml(board_path)
+    except (OSError, ValueError, yaml.YAMLError):
+        return None
+    if not isinstance(board, dict) or not isinstance(board.get('scenes'), list):
+        return None
+    scenes_by_id = {
+        scene['id']: scene for scene in board.get('scenes', [])
+        if isinstance(scene, dict) and 'id' in scene
+    }
+    locations = []
+    for issue in work.issues:
+        scenes = list(dict.fromkeys([*_scenes(issue['at']), *_NAMED_SCENE.findall(issue['at'])]))
+        if not scenes and issue.get('edits'):
+            scenes = sorted(product_review._allowed_scene_ids([{**issue, 'at': '', 'fixable': True}]))
+        locations.append(scenes if scenes and set(scenes) <= scenes_by_id.keys() else [])
+    clarification = (
+        list(dict.fromkeys([*_scenes(text), *_NAMED_SCENE.findall(text)]))
+        if locations.count([]) == 1
+        else []
+    )
+    by_scene: dict[str, list[str]] = {}
+    close_criteria: list[str] = []
+    visual_issues: list[dict] = []
+    for issue, scenes in zip(work.issues, locations, strict=True):
+        scenes = scenes or clarification
+        if not scenes or not set(scenes) <= scenes_by_id.keys():
+            return None
+        fix = f"{issue['issue_id']}: {issue['fix']}"
+        detail = f"{issue['issue_id']} [{issue['criterion']}]: {issue['problem']}\nHướng sửa: {issue['fix']}"
+        note = f'{detail}\nÝ kiến bác sĩ: {text}' if text else detail
+        note += '\nGiữ nguyên lời đọc, claim và các khóa y khoa.'
+        visual_fix = f'{fix}\nÝ kiến bác sĩ: {text}' if text else fix
+        for scene in scenes:
+            by_scene.setdefault(scene, []).append(note)
+            visual_issues.append({**issue, 'at': scene, 'fix': visual_fix})
+        close_criteria.append(f"{fix} ({', '.join(scenes)})")
+    return by_scene, close_criteria, visual_issues, {s: scenes_by_id[s] for s in by_scene}
+
+
+def _assign_storyboard_visual(
+    root: Path,
+    project: Path,
+    work: Work,
+    company: Company,
+    by_scene: dict[str, list[str]],
+    close_criteria: list[str],
+    target_scenes: dict[str, dict],
+    *,
+    text: str = '',
+    question_id: str | None = None,
+    allow_stale_render: bool = False,
+    write_record: bool = False,
+) -> cc.Decision:
+    from healthvideo.workflows import gate_review, product_review, storyboard_parts
+    from healthvideo.workflows.produce import _ensure_v2_medical_approval_current
+
+    layout = resolve_project_layout(project)
+    revision = layout.artifact_root
+    if (revision / product_review.RENDER_MANIFEST).is_file():
+        if product_review.rebuild_requested(revision):
+            raise ValueError('Bản dựng đang chờ dựng lại.')
+        if not allow_stale_render and product_review.render_hash(project) != work.latest['render_sha256']:
+            raise ValueError('Bản dựng đã thay đổi kể từ vòng chấm này.')
+    has_3d = any(
+        sc.get('visual') == 'anatomy_3d' or sc.get('anatomy3d') is not None
+        for sc in target_scenes.values()
+    )
+    has_2d_anatomy = any(
+        sc.get('anatomy') is not None or sc.get('visual') in {'anatomy_animation', 'process_animation'}
+        for sc in target_scenes.values()
+    )
+    action = 'Chỉ sửa phần trình bày, hình và shot ở các cảnh được giao. Giữ nguyên lời đọc, claim và các khóa y khoa.'
+    if has_3d:
+        action += ' Với cảnh anatomy_3d, storyboard_director được chọn/sửa preset và nhãn 3D khớp đúng cấu trúc lời đọc nêu.'
+    elif has_2d_anatomy:
+        action += ' Với cảnh giải phẫu, storyboard_director được chọn/sửa preset và nhãn khớp đúng cấu trúc lời đọc nêu.'
+    if text:
+        action += f'\nÝ kiến bác sĩ: {text}'
+    with revision_lock(revision):
+        if (revision / gate_review.MEDICAL_APPROVAL_ARTIFACT).is_file():
+            _ensure_v2_medical_approval_current(revision)
+        failure = incidents.Incident(
+            work.request.revision,
+            _STEPS[work.request.requester_role] if work.request.requester_role != 'product_critic' else '12',
+            'r5.presentation',
+            incidents.Target(file=_BOARD),
+            question_id or work.request.conference_id,
+            'content_quality',
+        )
+        storyboard_parts.invalidate_scene(
+            revision,
+            failure,
+            scene_errors={scene: '\n'.join(notes) for scene, notes in by_scene.items()},
+            post_gate=True,
+        )
+    verdict = cc.Decision(
+        kind='assign',
+        owner_role=company.scope_role_for_step('storyboard_design').id,
+        action=action,
+        targets=[f'{_BOARD}:scenes.{scene}' for scene in by_scene],
+        close_criteria=close_criteria,
+    )
+    if write_record:
+        positions = [
+            cc.Position(
+                role=r,
+                absent=True,
+                absence_reason='Tự động định tuyến về storyboard_director vì không có recipe FLUX riêng.',
+                proposal='Chuyển storyboard_director sửa trực tiếp các cảnh được chỉ định.',
+            )
+            for r in work.request.roles
+        ]
+        write_yaml_atomic(
+            work.output_dir(project) / 'record.yaml',
+            {
+                'conference_id': work.request.conference_id,
+                'positions': [pos.model_dump(mode='json', exclude_none=True) for pos in positions],
+                'decision': verdict.model_dump(mode='json', exclude_none=True),
+            },
+        )
+    _save(
+        root, work, status='ready', scoped_issue=work.issue, scope_clarification=False,
+        round=work.latest['round'], decision=verdict.model_dump(mode='json'),
+        **({'doctor_assignment': question_id} if question_id else {}),
+    )
+    return verdict
+
+
+def _route_product_visual(
+    root: Path,
+    project: Path,
+    work: Work,
+    company: Company,
+    *,
+    text: str = '',
+    question_id: str | None = None,
+    try_flux: bool = True,
+    allow_stale_render: bool = False,
+    write_record: bool = False,
+) -> tuple[bool, cc.Decision | None]:
+    from healthvideo.workflows import product_review, visual_review
+
+    layout = resolve_project_layout(project)
+    revision = layout.artifact_root
+    resolved = _resolve_visual_scenes(layout, work, text)
+    if resolved is None:
+        return False, None
+    by_scene, close_criteria, visual_issues, target_scenes = resolved
+    if try_flux:
+        with product_review._try_product_state_writer(revision) as acquired:
+            if not acquired:
+                return True, None
+            try:
+                if (
+                    (revision / product_review.RENDER_MANIFEST).is_file()
+                    and not allow_stale_render
+                    and product_review.render_hash(project) != work.latest['render_sha256']
+                ):
+                    raise ValueError('Bản dựng đã thay đổi kể từ vòng chấm này.')
+                visual_review.reopen_product_visuals(project, work.latest, visual_issues, write=True)
+                product_review.reset_cycle_for_rebuild(project, reason=cc.STATION, advance_cycle=False)
+            except incidents.IncidentError as exc:
+                if exc.incident.code != 'needs_new_visual.unavailable':
+                    raise
+            else:
+                action = 'Kiểm tra hình mới cho đúng cảnh và giữ nguyên ý nghĩa y khoa.'
+                if text:
+                    action += f'\nÝ kiến bác sĩ: {text}'
+                verdict = cc.Decision(
+                    kind='assign',
+                    owner_role=company.scope_role_for_step('visual_review').id,
+                    action=action,
+                    targets=[f'{_BOARD}:scenes.{scene}' for scene in by_scene],
+                    close_criteria=close_criteria,
+                )
+                _save(
+                    root, work, status='review', scoped_issue=work.issue, scope_clarification=False,
+                    round=work.latest['round'], decision=verdict.model_dump(mode='json'),
+                    **({'doctor_assignment': question_id} if question_id else {}),
+                )
+                return True, verdict
+    verdict = _assign_storyboard_visual(
+        root, project, work, company, by_scene, close_criteria, target_scenes,
+        text=text, question_id=question_id, allow_stale_render=allow_stale_render, write_record=write_record,
+    )
+    return True, verdict
+
+
+def _apply_answer(
+    root: Path, project: Path, work: Work, question: dict, *, company: Company | None = None,
+) -> None:
     from healthvideo.workflows.runner import PAUSED_FILE
 
     answer = question['answer']
@@ -720,17 +1056,34 @@ def _apply_answer(root: Path, project: Path, work: Work, question: dict) -> None
         direction = text if clarifying else f"{label}\n{option.get('detail', '')}"
         visual = (bool(clarifying and work.saved.get('scope_visual'))
                   or _scope_needs_visual(work, direction))
-        _apply_request_scope(root, project, work, question, text, visual=visual)
+        _apply_request_scope(root, project, work, question, text, visual=visual, company=company)
         return
     owner, targets = _owner_targets(project, work)
     if not text and label != _DIRECTION and action != 'drop_issue':
         text = option.get('detail', '')
     if not text:
-        _ask_again(root, work, question, reason='Bác sĩ muốn xử lý điểm này cụ thể thế nào?', allow_text=True)
+        _ask_again(root, work, question, reason='Bác sĩ muốn xử lý điểm này cụ thể thế nào?',
+                   allow_text=True, company=company)
     elif not owner:
+        from healthvideo.workflows import product_review
+
+        if work.request.requester_role == 'product_critic' and (
+            work.request.trigger == 'needs_new_visual'
+            or _scope_needs_visual(work, text)
+            or all(issue.get('criterion') in product_review._VIDEO_VISUAL_CRITERIA for issue in work.issues)
+        ):
+            try:
+                routed, _ = _route_product_visual(
+                    root, project, work, _resolve_company(company),
+                    text=text, question_id=question['id'], try_flux=_scope_needs_visual(work, text),
+                )
+            except (OSError, ValueError, incidents.IncidentError, yaml.YAMLError):
+                routed = False
+            if routed:
+                return
         _ask_again(root, work, question,
                    reason='Chưa có vai phù hợp để thực hiện hướng này. Bác sĩ chọn phương án nào?',
-                   allow_text=False)
+                   allow_text=False, company=company)
     else:
         verdict = cc.Decision(kind='assign', owner_role=owner, action=text, targets=targets, close_criteria=[text])
         _save(root, work, status='ready', round=work.latest['round'], decision=verdict.model_dump(mode='json'),
@@ -739,87 +1092,70 @@ def _apply_answer(root: Path, project: Path, work: Work, question: dict) -> None
 
 def _apply_request_scope(
     root: Path, project: Path, work: Work, question: dict, text: str, *, visual: bool,
+    company: Company | None = None,
 ) -> None:
-    from healthvideo.workflows import product_review, storyboard_parts, visual_review
-    from healthvideo.workflows.produce import _ensure_v2_medical_approval_current
+    from healthvideo.workflows import product_review
 
     layout = resolve_project_layout(project)
-    revision = layout.artifact_root
-    board = revision / _BOARD
     if (layout.manifest.state not in _PRODUCTION
             or work.latest['round'] != work.saved.get('round', work.latest['round'])):
         _ask_again(root, work, question,
-                   reason='Cần xác nhận cảnh và đích sửa trên bản dựng hiện hành.', allow_text=False)
+                   reason='Cần xác nhận cảnh và đích sửa trên bản dựng hiện hành.',
+                   allow_text=False, company=company)
         return
 
-    known = {scene['id'] for scene in read_yaml(board)['scenes']} if board.is_file() else set()
-    by_scene: dict[str, list[str]] = {}
-    close_criteria = []
-    visual_issues = []
-    prefix = _revision_prefix(layout) + '/'
-    locations = []
-    for issue in work.issues:
-        scenes = [*_scenes(issue['at']), *_NAMED_SCENE.findall(issue['at'])]
-        if not scenes and issue.get('edits'):
-            scenes = sorted(product_review._allowed_scene_ids([{**issue, 'at': '', 'fixable': True}]))
-        locations.append(scenes if set(scenes) <= known else [])
-    clarification = [*_scenes(text), *_NAMED_SCENE.findall(text)] if locations.count([]) == 1 else []
-    for issue, scenes in zip(work.issues, locations, strict=True):
-        scenes = scenes or clarification
-        storyboard_issue = issue['criterion'] in product_review._VIDEO_VISUAL_CRITERIA and (
-            not issue.get('edits') or _product_edits(layout, issue).keys() == {prefix + _BOARD}
-        )
-        if not scenes or not set(scenes) <= known or not (visual or storyboard_issue):
-            _save(root, work, scope_clarification=True, scope_visual=visual)
-            _ask_again(root, work, question,
-                       reason='Bác sĩ vui lòng chỉ rõ ID cảnh và đích cần sửa trong storyboard hoặc hình cần sinh.',
-                       allow_text=True)
-            return
-        fix = f"{issue['issue_id']}: {issue['fix']}"
-        close_criteria.append(f"{fix} ({', '.join(scenes)})")
-        note = f'{fix}\nÝ kiến bác sĩ: {text}' if text else fix
-        for scene in scenes:
-            by_scene.setdefault(scene, []).append(note)
-            if visual:
-                visual_issues.append({**issue, 'at': scene, 'fix': note})
-
-    action = 'Chỉ sửa phần trình bày và shot ở các cảnh được giao. Giữ nguyên lời đọc, claim và các khóa y khoa.'
+    resolved_company = _resolve_company(company)
     if visual:
-        action = 'Kiểm tra hình mới cho đúng cảnh và giữ nguyên ý nghĩa y khoa.'
-    if text:
-        action += f'\nÝ kiến bác sĩ: {text}'
-    verdict = cc.Decision(
-        kind='assign', owner_role='art_director' if visual else 'storyboard_director', action=action,
-        targets=[f'{_BOARD}:scenes.{scene}' for scene in by_scene], close_criteria=close_criteria,
-    )
-    try:
-        if (product_review.render_hash(project) != work.latest['render_sha256']
-                or (not visual and product_review.render_is_stale(project))):
-            raise ValueError('Bản dựng đã thay đổi kể từ vòng chấm này.')
-        if visual:
-            with product_review._try_product_state_writer(revision) as acquired:
-                if not acquired:
-                    return  # The saved question can apply the same answer when the writer is idle.
-                visual_review.reopen_product_visuals(project, work.latest, visual_issues, write=True)
-                product_review.reset_cycle_for_rebuild(project, reason=cc.STATION, advance_cycle=False)
-        else:
-            failure = incidents.Incident(
-                work.request.revision, question['station'], 'r5.presentation', incidents.Target(file=_BOARD),
-                question['id'], 'content_quality',
+        try:
+            routed, _ = _route_product_visual(
+                root, project, work, resolved_company,
+                text=text, question_id=question['id'], try_flux=True,
             )
-            with revision_lock(revision):
-                _ensure_v2_medical_approval_current(revision)
-                storyboard_parts.invalidate_scene(
-                    revision, failure, scene_errors={scene: '\n'.join(notes) for scene, notes in by_scene.items()},
-                    post_gate=True,
-                )
+        except (OSError, ValueError, incidents.IncidentError, yaml.YAMLError) as exc:
+            _save(root, work, scope_clarification=True, scope_visual=visual)
+            _ask_again(root, work, question, reason=f'Chưa mở được phạm vi sửa. {exc}',
+                       allow_text=True, company=company)
+            return
+        if not routed:
+            _save(root, work, scope_clarification=True, scope_visual=visual)
+            _ask_again(
+                root, work, question,
+                reason='Bác sĩ vui lòng chỉ rõ ID cảnh và đích cần sửa trong storyboard hoặc hình cần sinh.',
+                allow_text=True, company=company,
+            )
+        return
+
+    resolved = _resolve_visual_scenes(layout, work, text)
+    prefix = _revision_prefix(layout) + '/'
+    non_storyboard = any(
+        issue['criterion'] not in product_review._VIDEO_VISUAL_CRITERIA
+        or (issue.get('edits') and _product_edits(layout, issue).keys() != {prefix + _BOARD})
+        for issue in work.issues
+    )
+    if resolved is None or non_storyboard:
+        _save(root, work, scope_clarification=True, scope_visual=visual)
+        _ask_again(
+            root, work, question,
+            reason='Bác sĩ vui lòng chỉ rõ ID cảnh và đích cần sửa trong storyboard hoặc hình cần sinh.',
+            allow_text=True, company=company,
+        )
+        return
+    by_scene, close_criteria, _, target_scenes = resolved
+    try:
+        if (
+            product_review.render_hash(project) != work.latest['render_sha256']
+            or product_review.render_is_stale(project)
+        ):
+            raise ValueError('Bản dựng đã thay đổi kể từ vòng chấm này.')
+        _assign_storyboard_visual(
+            root, project, work, resolved_company,
+            by_scene, close_criteria, target_scenes,
+            text=text, question_id=question['id'], allow_stale_render=False,
+        )
     except (OSError, ValueError, incidents.IncidentError, yaml.YAMLError) as exc:
         _save(root, work, scope_clarification=True, scope_visual=visual)
-        _ask_again(root, work, question, reason=f'Chưa mở được phạm vi sửa. {exc}', allow_text=True)
-        return
-    _save(root, work, status='review' if visual else 'ready', scoped_issue=work.issue,
-          scope_clarification=False, doctor_assignment=question['id'], round=work.latest['round'],
-          decision=verdict.model_dump(mode='json'))
+        _ask_again(root, work, question, reason=f'Chưa mở được phạm vi sửa. {exc}',
+                   allow_text=True, company=company)
 
 
 def _drop(root: Path, work: Work, verdict: cc.Decision, *, review_round: int | None = None) -> None:
@@ -849,7 +1185,9 @@ def _drop(root: Path, work: Work, verdict: cc.Decision, *, review_round: int | N
     _save(root, work, status='dropped', location=work.request.issue.at, criterion=work.request.issue.criterion)
 
 
-def _generate(root: Path, project: Path, work: Work, verdict: cc.Decision) -> None:
+def _generate(
+    root: Path, project: Path, work: Work, verdict: cc.Decision, company: Company | None = None,
+) -> None:
     from healthvideo.workflows import product_review, visual_review
 
     _save(root, work, status='attempted')
@@ -859,8 +1197,20 @@ def _generate(root: Path, project: Path, work: Work, verdict: cc.Decision) -> No
             write=True, targets=set(verdict.targets),
         )
         product_review.reset_cycle_for_rebuild(project, reason=cc.STATION, advance_cycle=False)
-    except (OSError, ValueError, incidents.IncidentError) as exc:
-        _assignment_needs_doctor(root, project, work, str(exc))
+    except incidents.IncidentError as exc:
+        if exc.incident.code == 'needs_new_visual.unavailable':
+            try:
+                routed, routed_verdict = _route_product_visual(
+                    root, project, work, _resolve_company(company),
+                    try_flux=False, question_id=work.saved.get('doctor_assignment'),
+                )
+            except (OSError, ValueError, incidents.IncidentError, yaml.YAMLError):
+                routed, routed_verdict = False, None
+            if routed and routed_verdict is not None:
+                return
+        _assignment_needs_doctor(root, project, work, str(exc), company=company)
+    except (OSError, ValueError) as exc:
+        _assignment_needs_doctor(root, project, work, str(exc), company=company)
     else:
         finish_assignment(root, work)
 
@@ -877,6 +1227,20 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
                 'issue_id': work.request.issue.issue_id, 'related': list(work.related),
             }
         if work.request.requester_role == 'product_critic' and not _can_act(work.request):
+            if work.request.trigger == 'needs_new_visual' or _scope_needs_visual(work, ''):
+                try:
+                    routed, verdict = _route_product_visual(
+                        root, project, work, company, try_flux=True, write_record=True,
+                    )
+                except (OSError, ValueError, incidents.IncidentError, yaml.YAMLError):
+                    routed, verdict = False, None
+                if routed:
+                    if verdict is not None:
+                        _activity(
+                            root, work,
+                            f'Hội chẩn quyết định giao {verdict.owner_role} sửa cho issue {work.request.issue.issue_id}.',
+                        )
+                    return
             record = _scope_record(project, work, company)
             _activity(root, work, 'Bỏ qua lượt gọi hội chẩn vì các vai chưa có quyền xử lý issue.')
         else:
@@ -889,32 +1253,32 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
             _save(root, work, status='drop', decision=verdict.model_dump(mode='json'))
             _drop(root, work, verdict)
         else:
-            _ask(root, work, record)
+            _ask(root, work, record, company=company)
         label = {'assign': f'giao {verdict.owner_role} sửa', 'ask_doctor': 'hỏi bác sĩ',
                  'drop_issue': 'đóng issue'}[verdict.kind]
         _activity(root, work, f'Hội chẩn quyết định {label} cho issue {work.request.issue.issue_id}.')
     elif (work.saved['status'] == 'ready' and work.request.trigger == 'needs_new_visual'
-          and work.role != 'coordinator_senior'):
-        _generate(root, project, work, cc.Decision.model_validate(work.saved['decision']))
+          and work.role == company.scope_role_for_step('visual_review').id):
+        _generate(root, project, work, cc.Decision.model_validate(work.saved['decision']), company=company)
     elif work.saved['status'] == 'drop':
         _drop(root, work, cc.Decision.model_validate(work.saved['decision']))
     elif work.saved['status'] == 'question':
-        _apply_question(root, work, work.saved['question'])
+        _apply_question(root, work, work.saved['question'], company=company)
     elif work.saved['status'] == 'paused':
-        _assignment_needs_doctor(root, project, work, 'Dự án đã tiếp tục.')
+        _assignment_needs_doctor(root, project, work, 'Dự án đã tiếp tục.', company=company)
     elif work.saved['status'] == 'interrupted' and _resume_question(root, project, work, company):
         return
     elif work.saved['status'] == 'answered':
         answer = doctor_questions.answered_for_fingerprint(root, project.name, work.request.conference_id)
         if answer:
-            _apply_answer(root, project, work, answer)
+            _apply_answer(root, project, work, answer, company=company)
         else:
-            _ask(root, work, _fallback(work, 'Cần xác nhận lại hướng xử lý của bác sĩ.'))
+            _ask(root, work, _fallback(work, 'Cần xác nhận lại hướng xử lý của bác sĩ.'), company=company)
     else:
         reason = ('Issue vẫn mở sau khi giao sửa.' if work.saved['status'] != 'interrupted'
                   else 'Hội chẩn bị gián đoạn trước khi có quyết định.')
         _activity(root, work, f'Hội chẩn chuyển issue {work.request.issue.issue_id} cho bác sĩ. {reason}')
-        _assignment_needs_doctor(root, project, work, reason)
+        _assignment_needs_doctor(root, project, work, reason, company=company)
 
 
 def _resume_question(root: Path, project: Path, work: Work, company: Company) -> bool:
@@ -931,7 +1295,7 @@ def _resume_question(root: Path, project: Path, work: Work, company: Company) ->
             return False
     if record.decision.kind != 'ask_doctor':
         return False
-    _ask(root, work, record)
+    _ask(root, work, record, company=company)
     return True
 
 
