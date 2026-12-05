@@ -1838,6 +1838,90 @@ def test_r5_storyboard_repair_routing(tmp_path, monkeypatch, mode):
         assert read_yaml(neighbor)['validation_error'] == neighbor_message
 
 
+@pytest.mark.usefixtures('fake_factory_wake')
+@pytest.mark.parametrize('state', [WorkflowState.MEDICALLY_APPROVED, WorkflowState.PRODUCTION_IN_PROGRESS])
+@pytest.mark.parametrize('global_fault', [False, True])
+def test_runtime_r5_uses_storyboard_budget_for_local_faults(tmp_path, monkeypatch, state, global_fault):
+    from healthvideo.workflows import (
+        decision,
+        holds,
+        incidents,
+        production_retry,
+        runner,
+    )
+
+    project = _make_v2_project_in_state(tmp_path / 'projects', state)
+    slug = project.name
+    log = holds.path_for(tmp_path, slug)
+    rev = project / 'revisions/001'
+    approval = rev / 'reviews/medical-approval.yaml'
+    approved = approval.read_bytes()
+    guide = log.with_name('leader-guidance.yaml')
+    monkeypatch.setattr(repair, '_active', lambda *args: False)
+    holds.write_repair(log, {
+        'revision': '001', 'attempts': 15, 'incident_key': 'old-asset-incident',
+        'phase': 'awaiting_dev',
+        'playbook_auto_counts': {repair._PRESENTATION_RETRY: {
+            'total': 6, 'by_fault': {'legacy': 2, 'other-fault': 4},
+        }},
+    })
+    faults = [
+        ('211,399', 'visual gap exceeds 6s', 'r5.visual_gap'),
+        ('0,85', 'D2 action step must last (3, 6) seconds', 'r5.d2.step_duration'),
+        ('211,399', 'D2 action step must last (3, 6) seconds', 'r5.d2.step_duration'),
+        ('0,85', 'D2 step onsets must be (3, 6) seconds apart', 'r5.d2.step_onsets'),
+        ('211,399', 'D2 causal action gap exceeds 6s', 'r5.d2.causal_gap'),
+    ]
+    target = incidents.Target(file='storyboard/storyboard.yaml', scene='S19', shot='S19_SH01')
+    findings = [
+        {'scenes': ['S19'], 'shot': 'S19_SH01', 'global': False, 'rule': rule,
+         'message': f'Scene S19 shot S19_SH01 frame [{frames}): {message}; owner=storyboard_director'}
+        for frames, message, rule in faults
+    ]
+    if global_fault:
+        target = incidents.Target(file=target.file)
+        findings = [{
+            'scenes': [], 'shot': None, 'global': True, 'rule': 'r5.d2.story.median',
+            'message': 'Scene/shot S19/S19_SH01 frame [0,399): '
+                       'D2 story median 7s outside (3, 6); owner=storyboard_director',
+        }]
+    message = 'R5 quality failed (estimated=False):\n' + '\n'.join(row['message'] for row in findings)
+    failure = incidents.Incident('001', 'produce', 'r5.presentation', target, 'old-input',
+                                 'deterministic_data', message, details={'findings': findings})
+    incidents.record_attempt(tmp_path, slug, replace(failure, revision='002'), 'dispatched')
+    if not global_fault:
+        other_target = replace(target, shot='S19_SH02')
+        other_findings = [dict(row, shot='S19_SH02') for row in findings]
+        incidents.record_attempt(tmp_path, slug, replace(
+            failure, target=other_target, details={'findings': other_findings},
+        ), 'dispatched')
+    incidents.record_attempt(tmp_path, slug, failure, 'failed')
+
+    for index in range(repair.MAX_REPAIRS + 1):
+        current = replace(failure, input_hash=f'input-{index}')
+        production_retry.record_failure(tmp_path, project, state, incidents.IncidentError(current))
+        incidents.write_blocked(log.with_name('blocked.txt'), message, current)
+        if global_fault or index == repair.MAX_REPAIRS:
+            assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
+            assert {ticket['incident_key'] for ticket in incidents.open_tickets(tmp_path)} == {current.key()}
+            if global_fault:
+                assert not guide.exists()
+            break
+
+        assert not incidents.open_tickets(tmp_path)
+        assert repair.repair_once(tmp_path, slug) == 'retry_requested'
+        assert not incidents.open_tickets(tmp_path)
+        assert (holds.read(log, 'dispatch') or {}).get('kind') != 'await_dev'
+        assert not holds.block(tmp_path, slug)
+        handoff = read_yaml(guide)
+        assert (handoff['step'], handoff['role'], handoff['scenes']) == (
+            'revise_product', 'storyboard_director', ['S19'],
+        )
+        assert decision.next_action(tmp_path, slug).step == 'revise_product'
+        assert runner._allowed_revise_product_scope(tmp_path, project) == ({'S19'}, False)
+        assert approval.read_bytes() == approved
+
+
 @pytest.mark.parametrize('legacy_count', [0, 2])
 def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_path, monkeypatch, legacy_count):
     project = _make_v2_project_in_state(tmp_path / 'projects', WorkflowState.PRODUCTION_IN_PROGRESS)

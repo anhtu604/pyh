@@ -146,6 +146,64 @@ def _context_signature(items: Sequence[Mapping[str, Any]] | None) -> list[tuple[
     return sorted((item['code'], item['location']) for item in normalized)
 
 
+def _stuck_inputs(reviewed_hash: str, context: Sequence[Mapping[str, Any]]) -> tuple[str, list[tuple[str, str]]]:
+    return reviewed_hash, _context_signature(context)
+
+
+def pending_script_answer(root: Path, project: Path, revision: str) -> tuple[incidents.Incident, dict] | None:
+    """Find an unapplied Station 07 decision for the current script and revision."""
+    from healthvideo.workflows.script_review import script_hash
+
+    current_hash = None
+    for row in reversed(history(root, project.name)):
+        if (row.get('status'), row.get('station'), row.get('kind'), row.get('revision')) != (
+            'answered', '07', 'stuck_issue', revision,
+        ):
+            continue
+        if not row.get('id') or not isinstance(row.get('answer'), dict):
+            continue
+        if current_hash is None:
+            current_hash = script_hash(project)
+        failure = incidents.Incident(
+            revision, '07', 'stuck_issue', incidents.Target(),
+            canonical_json_hash(_stuck_inputs(current_hash, row.get('context') or [])),
+            'doctor_decision',
+        )
+        if failure.key() == row.get('incident_key'):
+            if incidents.preview_decision(root, project.name, failure).action == 'run':
+                return failure, row
+            break
+    return None
+
+
+def apply_script_answer(root: Path, project: Path, revision: str) -> bool:
+    """Persist a scoped writer request before spending the Station 07 release."""
+    from healthvideo.workflows import change_request
+
+    pending = pending_script_answer(root, project, revision)
+    if pending is None:
+        return False
+    failure, row = pending
+    slug, qid = project.name, row['id']
+    with incidents.claim_incident(root, slug, failure.key()) as claimed:
+        if not claimed or incidents.preview_decision(root, slug, failure).action != 'run':
+            return False
+        if not any(record['context'].get('station07_question') == qid
+                   for _, record in change_request.pending(project)):
+            answer = row['answer']
+            option = next((item for item in row['options'] if item['id'] == answer['option_id']), {})
+            directions = [option.get('label'), option.get('detail'), answer.get('text')]
+            lines = [f"- {item['location']} ({item['code']}): {item['summary']}" for item in row['context']]
+            brief = '\n'.join(['Bác sĩ giao Biên kịch xử lý các dòng kẹt ở Trạm 07.',
+                               *(part for part in directions if part), *lines])
+            change_request.request_change(
+                project, 'edit_script', brief,
+                {'revision': revision, 'view': 'script', 'station07_question': qid},
+                now=datetime.now(UTC),
+            )
+        return incidents.decide(root, slug, failure).action == 'run'
+
+
 def answered_for_fingerprint(root: Path, slug: str, fingerprint: str) -> dict[str, Any] | None:
     """Return the latest answered history entry matching ``fingerprint``, if any."""
     fp = str(fingerprint or '').strip()
@@ -310,7 +368,7 @@ def ask(
             if rounds and isinstance(rounds[-1], dict):
                 bound_hash = rounds[-1].get('script_sha256' if critic == 'script' else 'render_sha256')
                 if bound_hash:
-                    direct_inputs = [bound_hash, sorted(_context_signature(normalized_context))]
+                    direct_inputs = _stuck_inputs(bound_hash, normalized_context)
         incident = incidents.Incident(active_revision, station_clean, kind_clean, incidents.Target(),
                                       canonical_json_hash(direct_inputs), 'doctor_decision')
     key = incident.key()

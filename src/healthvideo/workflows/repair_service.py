@@ -1110,7 +1110,8 @@ def _delegate_content_fix(
         }
 
     if use_revise_product:
-        effective_role = role if source == 'doctor-escalation' else 'editor'
+        local_r5 = failure is not None and incidents.is_local_r5_production(failure)
+        effective_role = role if source == 'doctor-escalation' or local_r5 else 'editor'
         target_step = 'revise_product'
     else:
         effective_role = role
@@ -4757,7 +4758,10 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 resumed_plan = Diagnosis.model_validate(raw_diag)
             except (TypeError, ValueError):
                 resumed_plan = None
-    if failure.klass in {'code_defect', 'deterministic_data'} and production_incident(root, slug) is not None:
+    r5_plan = _r5_presentation_plan(layout, failure)
+    local_r5 = r5_plan is not None and incidents.is_local_r5_production(failure)
+    if (not local_r5 and failure.klass in {'code_defect', 'deterministic_data'}
+            and production_incident(root, slug) is not None):
         ticket_retry = incidents.production_ticket_retry_pending(root, slug, failure.key())
         decision = (incidents.preview_decision(root, slug, failure, production_dispatch=True)
                     if ticket_retry else incidents.decide(root, slug, failure))
@@ -4775,10 +4779,13 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     if failure.code.startswith('unclassified.'):
         _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
         return 'awaiting_dev'
-    r5_plan = _r5_presentation_plan(layout, failure)
     presentation = r5_plan or product_plan
     presentation_plan, presentation_signature = presentation if presentation else (None, None)
-    if presentation_signature and _presentation_limit_reached(
+    if local_r5:
+        if incidents.local_r5_dispatch_count(root, slug, failure) >= MAX_REPAIRS:
+            _hold_for_dev(root, slug, failure, record, cause=f'Đã hết {MAX_REPAIRS} lượt sửa storyboard cho lỗi R5 này.')
+            return 'awaiting_dev'
+    elif presentation_signature and _presentation_limit_reached(
         _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
     ):
         already_escalated = record.get('phase') == 'needs_attention'
@@ -4960,7 +4967,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 presentation_signature = _presentation_signature(
                     {(scene, plan.code or incidents.routing_code(failure)) for scene in scenes or {''}},
                 )
-            if use_revise_product and _presentation_limit_reached(
+            if use_revise_product and not local_r5 and _presentation_limit_reached(
                 _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
             ):
                 record.update(phase='needs_attention', attention_reason=_PRESENTATION_LIMIT_REASON)

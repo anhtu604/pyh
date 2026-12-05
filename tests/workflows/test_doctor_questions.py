@@ -416,6 +416,55 @@ def test_script_review_stuck_creates_question_while_cycle_limit_still_raises(tmp
         sr.next_script_action(project2, root=root2)
 
 
+@pytest.mark.parametrize('option_index', [0, 1])
+def test_station07_answer_releases_the_stuck_issue_to_the_writer(tmp_path, option_index):
+    from healthvideo.workflows import change_request, decision, factory_deps, holds
+    from tests.workflows.test_script_review import _queue, _report, _script
+
+    project = _queue(tmp_path)
+    issue = {'issue_id': 'S1', 'line': 'N01', 'criterion': 'ca_tinh', 'problem': 'Cứng.', 'fix': 'Mềm hơn.'}
+    scores = dict.fromkeys(sr.CRITERIA, 8) | {'ca_tinh': 6}
+    for _ in range(2):
+        _report(project, scores=scores, issues=[issue])
+        sr.record_review(project, sr.script_hash(project))
+
+    assert sr.next_script_action(project, root=tmp_path) == 'wait_doctor'
+    question = doctor_questions.open_question(tmp_path, project.name)
+    option = question['options'][option_index]
+    doctor_questions.answer(tmp_path, project.name, question['id'], option['id'], 'Giữ các ý đã đối chiếu.')
+    path = holds.path_for(tmp_path, project.name)
+    before = path.read_bytes()
+    action = decision.next_action(tmp_path, project.name)
+    assert (action.kind, action.step, action.role) == ('run', 'draft', 'writer')
+    assert path.read_bytes() == before
+
+    calls = []
+
+    def invoke(slots, prompt, *, log_dir, **kwargs):
+        calls.append((kwargs['step'], kwargs['role'], prompt))
+        _script(project, 'Tài liệu đã kiểm tra chưa cho thấy điều đó.')
+        log = log_dir / 'writer.log'
+        log.write_text('writer completed', encoding='utf-8')
+        return AgentResult(agent=slots[0].cli, ok=True, quota_exhausted=False, log_path=log)
+
+    deps = RunDeps(
+        create_project=lambda *_: project, read_state=factory_deps.read_state, reject_note=factory_deps.reject_note,
+        python_steps={}, changed_code_paths=lambda _: [], invoke=invoke,
+    )
+    run_queue(tmp_path, deps, once=True)
+    (step, role, prompt), = calls
+    assert (step, role) == ('draft', 'writer')
+    assert all(part in prompt for part in (option['label'], option['detail'], 'N01', 'Giữ các ý đã đối chiếu.'))
+    journal = holds.read(path, 'journal')
+    row = next(item for item in journal['incidents'] if item['key'] == question['incident_key'])
+    release, = row['releases']
+    assert release['source'] == question['id'] and release['used_at']
+    assert row['decision']['action'] == 'run'
+    assert not change_request.pending(project)
+    assert not (project / REV / 'reviews/medical-approval.yaml').exists()
+    assert sr.next_script_action(project) == 'script_review'
+
+
 def test_fingerprint_dedup_and_supersede(tmp_path: Path) -> None:
     from datetime import UTC, datetime
 

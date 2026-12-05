@@ -225,6 +225,12 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         if raw_until is not None and until is None:
             return _no_exit(revision, resume or step, "Model hold has no deadline.")
 
+        if (layout and state == layout.manifest.state == WorkflowState.DRAFT_READY and not is_external_rev
+                and not (layout.artifact_root / "reviews/medical-approval.yaml").is_file()
+                and (answer := doctor_questions.pending_script_answer(root, project, revision)) is not None):
+            return _run_step(root, "draft", "Bác sĩ đã chọn hướng sửa các dòng kẹt ở Trạm 07.",
+                             forced=True, incident=answer[0])
+
         if state is None:
             if block and block.get("incident"):
                 return _no_exit(revision, step, block["reason"])

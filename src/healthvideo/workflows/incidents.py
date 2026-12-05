@@ -325,6 +325,22 @@ def routing_code(incident: Incident) -> str:
     return incident.code
 
 
+def is_local_r5_production(incident: Incident) -> bool:
+    """Identify a structured R5 failure that can be assigned to storyboard production repair."""
+    details = incident.details or {}
+    findings = details.get("findings")
+    return (
+        incident.station == "produce"
+        and incident.code == "r5.presentation"
+        and incident.klass == "deterministic_data"
+        and incident.target.file == "storyboard/storyboard.yaml"
+        and incident.message.startswith("R5 quality failed (estimated=False):")
+        and not details.get("global")
+        and bool(findings)
+        and all(finding.get("scenes") and not finding.get("global") for finding in findings)
+    )
+
+
 def review_stage(incident: Incident, *, exhausted: bool = False) -> str | None:
     code = routing_code(incident)
     for stage in ("script", "visual", "product"):
@@ -501,6 +517,28 @@ def _parse_iso_utc(raw: object) -> datetime | None:
     return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
 
 
+def _agent_loop_releases(
+    entries: Sequence[dict], revision: str, station: str,
+) -> Iterator[tuple[datetime, dict, bool]]:
+    by_key = {row["key"]: row for row in entries}
+    for row in entries:
+        data = row.get("incident") or {}
+        if (data.get("code"), data.get("revision"), data.get("station")) != (AGENT_LOOP_CODE, revision, station):
+            continue
+        for release in row["releases"]:
+            if (release.get("why") in {"ticket_fixed", "doctor_decision"}
+                    and (at := _parse_iso_utc(release.get("at"))) is not None):
+                yield at, data, False
+        # An answered loop can fall back to decision.no_exit. Its input hash is
+        # the loop key, and older tickets journaled releases without incident data.
+        fallback = Incident(revision, station, "decision.no_exit", Target(), row["key"], "code_defect")
+        for release in by_key.get(fallback.key(), {}).get("releases", ()):
+            if (release.get("why") == "ticket_fixed"
+                    and re.fullmatch(r"[0-9a-fA-F]{7,40}", str(release.get("commit") or ""))
+                    and (at := _parse_iso_utc(release.get("at"))) is not None):
+                yield at, data, True
+
+
 def repeated_no_change_fix(
     root: Path, slug: str, revision: str, station: str, *, limit: int = AGENT_LOOP_LIMIT,
 ) -> Incident | None:
@@ -519,21 +557,11 @@ def repeated_no_change_fix(
     if not isinstance(entries, list) or not entries:
         return None
 
-    released_at: datetime | None = None
     try:
         journal = _read_journal(logs / "incidents.yaml")
     except (OSError, ValueError, yaml.YAMLError):
         journal = {"incidents": []}
-    for row in journal.get("incidents", ()):
-        data = row.get("incident") or {}
-        if (data.get("code") == AGENT_LOOP_CODE
-                and data.get("revision") == revision
-                and data.get("station") == station):
-            for item in row.get("releases") or ():
-                if isinstance(item, Mapping) and item.get("why") in {"ticket_fixed", "doctor_decision"}:
-                    ts = _parse_iso_utc(item.get("at"))
-                    if ts is not None and (released_at is None or ts > released_at):
-                        released_at = ts
+    released_at = max((at for at, _, _ in _agent_loop_releases(journal["incidents"], revision, station)), default=None)
 
     filtered: list[tuple[datetime, dict[str, Any]]] = []
     for row in entries:
@@ -605,26 +633,32 @@ def repeated_no_change_fix(
     )
 
 
+def _agent_fault_message(message: str) -> str:
+    return " ".join(re.sub(r"\b[0-9a-f]{32,64}\b", "<hash>", message.casefold()).split())
+
+
 def repeated_agent_fault(root: Path, slug: str, revision: str, station: str) -> Incident | None:
     """Find the current streak of agent outcomes, independent of the input hash."""
     events = []
     logs = _logs(root, slug)
     journal = _read_journal(logs / "incidents.yaml")
+    releases = list(_agent_loop_releases(journal["incidents"], revision, station))
+    released_at = max((at for at, _, _ in releases), default=None)
     for row in journal["incidents"]:
         data = row.get("incident") or {}
-        if data.get("revision") != revision or data.get("station") != station:
+        if (data.get("revision") != revision or data.get("station") != station
+                or data.get("code") == AGENT_LOOP_CODE):
             continue
         failure = incident_from_data(data)
-        if failure.code == AGENT_LOOP_CODE:
-            events.extend((datetime.fromisoformat(item["at"]), None, False)
-                          for item in row["releases"] if item["why"] in {"ticket_fixed", "doctor_decision"})
-            continue
         outcomes = _AGENT_FAILURE_OUTCOMES | _AGENT_COMPLETION_OUTCOMES
         attempts = [item for item in row["attempts"] if item["outcome"] in outcomes]
         if not attempts and failure.code.startswith("agent.validation.") and failure.evidence:
             # Historical validation failures were journaled only when routed back to their owner.
             attempts = [item for item in row["attempts"] if item["outcome"] == "dispatched"][:1]
         for attempt in attempts:
+            at = datetime.fromisoformat(attempt["at"])
+            if released_at is not None and at <= released_at:
+                continue
             outcome = attempt["outcome"]
             if outcome == "failed" and (
                 failure.code == "dispatch"
@@ -639,13 +673,13 @@ def repeated_agent_fault(root: Path, slug: str, revision: str, station: str) -> 
             resolved = outcome in _AGENT_COMPLETION_OUTCOMES or observed.klass == "transient"
             technical = (outcome == "locked_output_discarded" or observed.klass == "code_defect"
                          or observed.code.startswith("agent.no_"))
-            events.append((datetime.fromisoformat(attempt["at"]), None if resolved else observed, technical))
+            events.append((at, None if resolved else observed, technical))
     streak = []
     identity = None
     for at, failure, technical in sorted(events, key=lambda event: event[0], reverse=True):
         if failure is None:
             break
-        message = " ".join(re.sub(r"\b[0-9a-f]{32,64}\b", "<hash>", failure.message.casefold()).split())
+        message = _agent_fault_message(failure.message)
         signature = (*failure._fault(), message)
         if identity is not None and signature != identity:
             break
@@ -660,11 +694,20 @@ def repeated_agent_fault(root: Path, slug: str, revision: str, station: str) -> 
         for item in (*failure.evidence, f"{at.isoformat()} | incident {failure.key()}")
     }
     start = streak[-1][0].isoformat()
+    # If the same fault returns after a developer fix, the new streak belongs
+    # to dev even when the original loop reached dev through the fallback.
+    prior_dev_fix = any(
+        fallback_fixed and data["target"] == asdict(latest.target)
+        and _agent_fault_message(data["message"].partition(f" lượt ở {station}: ")[2])
+            == _agent_fault_message(latest.message or latest.code)
+        for _, data, fallback_fixed in releases
+    )
     return Incident(
         revision, station, AGENT_LOOP_CODE, latest.target,
         canonical_json_hash([identity, start]),
-        "code_defect" if any(technical or _agent_reported_validation(logs, failure)
-                             for _, failure, technical in streak[:AGENT_LOOP_LIMIT]) else "doctor_decision",
+        "code_defect" if prior_dev_fix or any(technical or _agent_reported_validation(logs, failure)
+                                             for _, failure, technical in streak[:AGENT_LOOP_LIMIT])
+        else "doctor_decision",
         f"Cùng lỗi sau {len(streak)} lượt ở {station}: {latest.message or latest.code}",
         tuple(sorted(evidence)),
     )
@@ -691,6 +734,29 @@ def incident_by_key(root: Path, slug: str, key: str) -> Incident | None:
 def attempts_for(root: Path, slug: str, key: str) -> list[dict]:
     path = _logs(root, slug) / "incidents.yaml"
     return next((row["attempts"] for row in _read_journal(path)["incidents"] if row["key"] == key), [])
+
+
+def local_r5_dispatch_count(root: Path, slug: str, incident: Incident) -> int:
+    """Count actual handoffs for the same R5 rules and locations in this revision."""
+    def fault(item: Incident) -> set[tuple[str, str, str]]:
+        return {
+            (scene, finding.get("shot") or item.target.shot or "", finding["rule"])
+            for finding in item.details["findings"] for scene in finding["scenes"]
+        }
+
+    path = _logs(root, slug) / "incidents.yaml"
+    current_fault = fault(incident)
+    count = 0
+    for entry in _read_journal(path)["incidents"]:
+        stored = entry.get("incident") or {}
+        if stored.get("revision") != incident.revision or stored.get("code") != incident.code:
+            continue
+        dispatched = sum(row["outcome"] == "dispatched" for row in entry["attempts"])
+        if dispatched:
+            previous = incident_from_data(stored)
+            if is_local_r5_production(previous) and fault(previous) == current_fault:
+                count += dispatched
+    return count
 
 
 def record_release(root: Path, slug: str, incident_key: str, why: ReleaseReason, *,
@@ -779,7 +845,8 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
         return Decision("run", "Đã đến hạn thử lại lỗi tạm thời.")
     if incident.klass not in {"deterministic_data", "transient", "content_quality", "doctor_decision"}:
         return Decision("ticket", "Sự cố cần dev lead xử lý kỹ thuật.")
-    if incident.klass == "deterministic_data":
+    # The storyboard repair worker budgets actual R5 handoffs by fault, across input hashes.
+    if incident.klass == "deterministic_data" and not is_local_r5_production(incident):
         revision, station, code, target = incident._fault()
         related_failures = [
             attempt for related in entries.values()

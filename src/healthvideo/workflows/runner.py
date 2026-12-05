@@ -1941,6 +1941,7 @@ def _run_agent_invocation(
     log_dir: Path,
     rewriting: bool = False,
     answering: bool = False,
+    station07_edit: bool = False,
     defer_validation_record: bool = False,
     mark_blocked_on_failure: bool = True,
     allow_missing_storyboard: bool = False,
@@ -2007,6 +2008,8 @@ def _run_agent_invocation(
     is_fixer = localized_storyboard_failure or _is_fixer_turn(
         root, project_dir, step, rewriting=rewriting, answering=answering, guidance=guidance,
     )
+    if step == "draft" and station07_edit:
+        is_fixer = False
     conference_guide = guidance if (
         guidance and guidance.get('source') == 'case_conference' and guidance.get('step') == step
     ) else None
@@ -3538,6 +3541,9 @@ def _run_topic(
                 action = _queue_action(root, entry.slug, report, deps, brief_context, state)
                 if action.kind != "run" or action.step == "repair":
                     break
+                if (action.incident and action.incident.station == "07" and action.incident.code == "stuck_issue"
+                        and not doctor_questions.apply_script_answer(root, project_dir, action.incident.revision)):
+                    break
                 conference = None
                 if action.conference_id:
                     conference = conference_run.pending(
@@ -3861,6 +3867,8 @@ def _run_topic(
                         log_dir=log_dir,
                         rewriting=rewriting,
                         answering=answering,
+                        station07_edit=bool(pending_edit_script
+                                            and pending_edit_script[1]['context'].get('station07_question')),
                         defer_validation_record=True,
                     )
                     if outcome != "ok":
