@@ -1078,11 +1078,15 @@ def _delegate_content_fix(
     question_id: str | None = None,
     review_grant_stage: str | None = None,
     failure: incidents.Incident | None = None,
+    release_hold: bool = True,
+    owner_targets: list[str] | None = None,
 ) -> tuple[str, dict]:
     """Route content/evidence/production-visual issues to the right role while respecting gates."""
     role = plan.delegate_role
     if role is None:
         raise ValueError('Thiếu delegate_role khi giao lại xử lý nội dung.')
+    if source in {None, 'leader-repair'} and change_request.is_dispatch_placeholder(plan.cause):
+        return 'waiting_input', {'role': role, 'status': 'dispatch_without_issue'}
     state = layout.manifest.state
     project_dir = layout.project_dir
     now = datetime.now(UTC)
@@ -1175,7 +1179,9 @@ def _delegate_content_fix(
                 'at': now.isoformat(),
                 **({'target': asdict(plan.target)} if plan.target is not None else {}),
                 **({'scenes': plan.scenes} if plan.scenes is not None else {}),
-                **({'source': source} if source is not None else {}),
+                # The runner uses the scoped assignment format to dispatch to the owner.
+                **({'source': 'case_conference', 'targets': owner_targets} if owner_targets else
+                   {'source': source} if source is not None else {}),
                 **({'question_id': question_id} if question_id else {}),
             })
             if resume_production:
@@ -1185,7 +1191,8 @@ def _delegate_content_fix(
                     change_request.mark_applied(project_dir)
         if review_grant_stage and question_id:
             _grant_doctor_review_round(layout, review_grant_stage, f'doctor:{question_id}')
-        _release(root, slug)
+        if release_hold:
+            _release(root, slug)
     except Exception:
         # After resuming, this brief carries the requests even if hold release fails.
         if not resumed_production:
@@ -4338,6 +4345,129 @@ def repair_asset_hold(root: Path, slug: str, failure: incidents.Incident) -> boo
         return True
 
 
+def _script_dispatch(failure: incidents.Incident) -> bool:
+    return (
+        (failure.station, incidents.routing_code(failure), failure.target.file)
+        == ('draft', 'dispatch', 'script/script.yaml')
+        and (not failure.message or change_request.is_dispatch_placeholder(failure.message))
+    )
+
+
+def _station07_issue_plan(layout, issues: list[dict]) -> Diagnosis:
+    issue = issues[0]
+    issue_id, line = issue['issue_id'], issue['line']
+    scene_for_line = {
+        item['id']: f'S{index:02}' for index, item in enumerate(
+            read_yaml(layout.artifact_root / 'script/script.yaml')['lines'], 1,
+        )
+    }
+    scenes = doctor_questions._visual_issue({'location': line}, issue, scene_for_line)
+    target = (incidents.Target(file=f'storyboard/parts/{scenes[0]}.yaml', scene=scenes[0]) if scenes
+              else incidents.Target(file='script/script.yaml', field=f'lines.{line}'))
+    scope = f"{' / '.join(scenes)} ({line})" if scenes else line
+    return Diagnosis(
+        action='delegate', delegate_role='storyboard_director' if scenes else 'writer',
+        cause=f'Trạm 07: {issue_id}', evidence=[script_review.LOG], target=target,
+        scenes=scenes or None, brief=f"{issue_id} ({scope}): {issue['problem']}\nYêu cầu sửa: {issue['fix']}",
+    )
+
+
+def retire_script_dispatch(root: Path, slug: str) -> bool:
+    """Resolve obsolete writer dispatches at a worker boundary using the current review."""
+    project = root / 'projects' / slug
+    try:
+        layout = resolve_project_layout(project)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return False
+    if (layout.manifest.state != WorkflowState.DRAFT_READY
+            or (layout.artifact_root / MEDICAL_APPROVAL_ARTIFACT).is_file()):
+        return False
+
+    path = holds.path_for(root, slug)
+    with chat.locked(root):
+        if resolve_project_layout(project).manifest != layout.manifest:
+            return False
+        revision = layout.manifest.active_revision
+        block = holds.block(root, slug)
+        failure = _blocked_incident(root, slug, layout, block['reason']) if block else None
+        dispatch_block = bool(failure and _script_dispatch(failure))
+        requests = [(file, row) for file, row in change_request.pending(project) if row['kind'] == 'edit_script']
+        placeholders = [(file, row) for file, row in requests if change_request.is_dispatch_request(row)]
+        guidance_path = path.with_name('leader-guidance.yaml')
+        guide = persisted_guidance.read(guidance_path, project, revision, verify_input=False) or {}
+        stale_guide = (
+            guide.get('step') == 'draft' and guide.get('source') in {None, 'leader-repair'}
+            and not guide.get('question_id') and change_request.is_dispatch_placeholder(guide.get('brief'))
+        )
+        tickets = [ticket for ticket in incidents.open_tickets(root)
+                   if (ticket.get('slug'), ticket.get('revision'), ticket.get('station'), ticket.get('code'))
+                   == (slug, revision, 'draft', 'dispatch')
+                   and (ticket.get('target') or {}).get('file') == 'script/script.yaml'
+                   and change_request.is_dispatch_placeholder(ticket.get('cause'))]
+        if not (placeholders or stale_guide or tickets or dispatch_block):
+            return False
+
+        from healthvideo.workflows import (
+            conference_run,
+            production_retry,
+            storyboard_parts,
+        )
+
+        log = script_review._log(layout.artifact_root)
+        rounds = log.get('rounds') or []
+        latest = rounds[-1] if rounds and rounds[-1].get('script_sha256') == script_review.script_hash(project) else None
+        if latest is None and not (placeholders or stale_guide or tickets):
+            return False
+        issues = conference_run._open_issues(latest, 'line') if latest is not None else []
+        substantive_request = len(requests) > len(placeholders)
+        no_open_issue = bool(latest and latest.get('passed') and not issues and not substantive_request)
+        outcome = 'no_open_issue' if no_open_issue else 'superseded_dispatch'
+        if stale_guide:
+            guidance_path.unlink(missing_ok=True)
+        if (issues and not substantive_request and (not guide or stale_guide)
+                and (not block or dispatch_block) and not doctor_questions.open_question(root, slug)
+                and not doctor_questions.pending_script_answer(root, project, revision)):
+            plan = _station07_issue_plan(layout, issues)
+            handoff = incidents.Incident(
+                revision, _DELEGATION_STEPS[plan.delegate_role, layout.manifest.state],
+                'script_review.open_issue', plan.target, latest['script_sha256'], 'content_quality',
+            )
+            if plan.scenes:
+                files = [f'storyboard/parts/{scene}.yaml' for scene in plan.scenes]
+                storyboard_parts.enabled(layout.artifact_root)
+                storyboard_parts.invalidate_scene(
+                    layout.artifact_root, handoff, scene_errors=dict.fromkeys(plan.scenes, plan.brief),
+                )
+                script_review.reset_for_doctor_guidance(
+                    project, handoff.key(), require_script_rewrite=False,
+                )
+            else:
+                files = [f'{plan.target.file}:{plan.target.field}']
+            _delegate_content_fix(root, slug, layout, plan, 0, failure=handoff,
+                                  release_hold=False, owner_targets=files)
+
+        retry = production_retry.agent_records(root, slug).get('draft', {})
+        if retry.get('incident'):
+            prior = incidents.incident_from_data(retry['incident'])
+            if prior.revision == revision and _script_dispatch(prior):
+                production_retry.clear_agent_retry(root, slug, 'draft')
+        if dispatch_block:
+            holds.clear_block(root, slug)
+        repair = holds.read_repair(path)
+        delegation = repair.get('delegation') or {}
+        if (repair.get('revision') == revision and delegation.get('step') == 'draft'
+                and change_request.is_dispatch_placeholder(delegation.get('cause'))):
+            holds.write_repair(path, {**repair, 'phase': 'dispatch_retired', 'outcome': outcome})
+        for ticket in tickets:
+            incidents.mark_ticket_obsolete(root, ticket['id'], reason=outcome)
+        guidance_id = log.get('doctor_guidance_id')
+        for file, row in placeholders:
+            if str(file) == guidance_id and log.get('rewrite_pending_hash'):
+                script_review.reset_for_doctor_guidance(project, guidance_id, require_script_rewrite=False)
+            write_yaml_atomic(file, {**row, 'applied': True, 'outcome': outcome})
+        return True
+
+
 def repair_once(
     root: Path,
     slug: str,
@@ -4359,6 +4489,8 @@ def repair_once(
         return "cooldown"
     if _active(root, slug):
         return "busy"
+    if retire_script_dispatch(root, slug):
+        return 'retry_requested'
     if current.superseded_asset_guidance:
         project_decision.prepare_exit(root, slug, current)
         return "idle"
@@ -4853,7 +4985,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     if failure.klass == 'deterministic_data' and failure.target.file and presentation_plan is None:
         routing = incidents.decide(root, slug, failure, writable=lambda _: False)
         target = failure.target
-        if routing.action == 'route_to_owner':
+        if (routing.action == 'route_to_owner' and incidents.routing_code(failure) != 'dispatch'
+                and not change_request.is_dispatch_placeholder(failure.message)):
             position = ' / '.join(filter(None, (target.file, target.scene, target.shot, target.clip, target.field)))
             presentation_plan = Diagnosis(
                 action='delegate', delegate_role=routing.owner_role, cause=failure.message or failure.code,

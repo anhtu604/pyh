@@ -77,6 +77,27 @@ def test_script_change_at_draft_ready_restarts_review(tmp_path):
     mark_submitted(rev)
 
 
+def test_dispatch_cleanup_preserves_confirmed_doctor_request(tmp_path):
+    from healthvideo.workflows import decision
+
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    request_change(project, 'edit_script', 'Giải thích rõ câu N01.', {'cause': 'dispatch'}, now=NOW)
+    request_change(
+        project, 'edit_script', 'Sửa đích script/script.yaml. dispatch',
+        {'source': 'leader-repair', 'cause': 'Sửa đích script/script.yaml. dispatch'},
+        now=NOW + timedelta(seconds=1),
+    )
+    directory = resolve_project_layout(project).artifact_root / 'reviews/changes'
+    doctor, placeholder = sorted(directory.glob('*-requested.yaml'))
+    before = doctor.read_bytes()
+
+    decision.prepare_action(tmp_path, project.name)
+
+    assert doctor.read_bytes() == before
+    assert pending_note(project) == 'Giải thích rõ câu N01.'
+    assert read_yaml(placeholder)['outcome'] == 'superseded_dispatch'
+
+
 def test_invalid_state_raises(tmp_path):
     project = create_v2_project_fixture(tmp_path, state=WorkflowState.IDEA)
     before = (project / 'project.yaml').read_bytes()

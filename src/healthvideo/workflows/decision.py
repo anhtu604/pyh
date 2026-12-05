@@ -522,7 +522,11 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
 
 def prepare_action(root: Path, slug: str, **context) -> Action:
     """Migrate at a worker boundary and materialize an ownerless-stop ticket."""
+    from healthvideo.workflows import repair_service, runner
+
     holds.migrate(root, slug)
+    if not runner.is_project_paused(root, slug):
+        repair_service.retire_script_dispatch(root, slug)
     return prepare_exit(root, slug, next_action(root, slug, **context))
 
 

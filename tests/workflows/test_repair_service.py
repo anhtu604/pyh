@@ -379,6 +379,96 @@ def test_writer_handoff_cannot_validate_before_script_critic_passes(tmp_path, mo
     assert 'Trạm 07 chưa đạt' in error
 
 
+@pytest.mark.parametrize('blocked', [False, True])
+def test_passed_station07_retires_dispatch_requests_and_ticket(tmp_path, blocked):
+    from healthvideo.workflows import (
+        change_request,
+        decision,
+        holds,
+        incidents,
+        operator,
+        runner,
+    )
+    from tests.workflows.test_script_review import _deps, _queue, _report
+
+    project = _queue(tmp_path)
+    revision = repair.resolve_project_layout(project).artifact_root
+    for cause in ('dispatch', 'Sửa đích script/script.yaml. dispatch'):
+        change_request.request_change(
+            project, 'edit_script', f'Sửa đích script/script.yaml. {cause}',
+            {'source': 'leader-repair', 'cause': cause}, now=datetime.now(UTC),
+        )
+    requests = change_request.pending(project)
+    _report(project, issue_statuses={'PR1-07': 'resolved'})
+    repair.script_review.record_review(project, repair.script_review.script_hash(project))
+    hold = holds.path_for(tmp_path, project.name)
+    failure = incidents.Incident('001', 'draft', 'dispatch', incidents.Target(file='script/script.yaml'),
+                                 'old', 'deterministic_data', requests[-1][1]['context']['cause'])
+    ticket = incidents.open_ticket(tmp_path, project.name, failure, cause=failure.message)
+    write_yaml_atomic(hold.with_name('leader-guidance.yaml'), {
+        'guidance_version': 1, 'revision': '001', 'step': 'draft', 'role': 'writer',
+        'brief': requests[-1][1]['brief'],
+    })
+    if blocked:
+        incidents.write_blocked(hold, failure.message, failure)
+        repair.repair_once(tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail('Unexpected agent call'))
+    assert operator.get_next_action(project).kind == 'prepare_medical_review'
+    state = {'value': WorkflowState.DRAFT_READY}
+    report = runner.run_queue(tmp_path, _deps(state, lambda *a, **kw: pytest.fail('Unexpected agent call')), once=True)
+    assert state['submitted'] and not report.blocked
+    assert not change_request.pending(project)
+    assert all(read_yaml(path)['outcome'] == 'no_open_issue' for path, _ in requests)
+    assert decision.next_action(tmp_path, project.name).step == 'script_review'
+    assert repair.script_review.next_script_action(project) == 'submit_medical'
+    assert not (revision / 'reviews/medical-approval.yaml').exists()
+    assert not incidents.open_tickets(tmp_path)
+    assert read_yaml(ticket)['status'] == 'obsolete'
+    assert len(list(ticket.parent.glob('*.yaml'))) == 1
+    assert holds.block(tmp_path, project.name) is None
+
+
+@pytest.mark.parametrize(('criterion', 'owner', 'step'), [
+    ('ca_tinh', 'writer', 'draft'), ('hinh_anh', 'storyboard_director', 'storyboard_design'),
+])
+def test_dispatch_repair_uses_the_current_station07_issue(tmp_path, criterion, owner, step):
+    from healthvideo.agents import AgentResult
+    from healthvideo.workflows import change_request, decision, holds, incidents, runner
+    from tests.workflows.test_script_review import _deps, _queue, _report, _script
+
+    project = _queue(tmp_path)
+    issue = {'issue_id': 'PR1-07', 'line': 'N01', 'criterion': criterion,
+             'problem': 'Ví dụ khó hiểu.', 'fix': 'Dùng ví dụ gần gũi.'}
+    _report(project, scores=dict.fromkeys(repair.script_review.CRITERIA, 8) | {criterion: 6}, issues=[issue])
+    repair.script_review.record_review(project, repair.script_review.script_hash(project))
+    hold = holds.path_for(tmp_path, project.name)
+    old_brief = 'Sửa đích script/script.yaml. dispatch'
+    failure = incidents.Incident('001', 'draft', 'dispatch', incidents.Target(file='script/script.yaml'),
+                                 'old', 'deterministic_data', old_brief)
+    incidents.write_blocked(hold, old_brief, failure)
+
+    assert repair.repair_once(tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail('Unexpected agent call')) == 'retry_requested'
+    brief = read_yaml(hold.with_name('leader-guidance.yaml'))['brief']
+    assert 'PR1-07' in brief and issue['fix'] in brief and 'Sửa đích' not in brief
+    action = decision.next_action(tmp_path, project.name)
+    assert (action.role, action.step) == (owner, step)
+    assert all('Sửa đích' not in record['brief'] for _, record in change_request.pending(project))
+    assert not incidents.open_tickets(tmp_path)
+    if step == 'storyboard_design':
+        assert repair.script_review.next_script_action(project) == 'script_review'
+        return
+
+    calls = []
+
+    def invoke(slots, prompt, *, role, step, log_dir, **kwargs):
+        calls.append((step, role))
+        assert issue['fix'] in prompt
+        _script(project, 'Ví dụ gần gũi hơn.')
+        return AgentResult(slots[0].cli, True, False, log_dir / 'writer.log')
+
+    runner.run_queue(tmp_path, _deps({'value': WorkflowState.DRAFT_READY}, invoke), once=True)
+    assert calls == [('draft', 'writer')]
+
+
 def test_leader_delegates_content_issues_to_writer_expert_editor_respecting_gates(tmp_path, monkeypatch):
     monkeypatch.setattr(repair, '_active', lambda *args: False)
     released = []
