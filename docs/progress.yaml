@@ -824,7 +824,13 @@ phases:
     updated: '2026-12-05'
   - id: '3D.9'
     title: 'Lỗi trình bày R5 ở bước nháp tự giao agent phân cảnh sửa, không treo chờ dev lead'
+    status: done
+    owner: codex
+    note: 'PYH-002 bị treo vì bộ sửa chỉ giao agent khi đã qua cổng y khoa; đã sửa: ở bước nháp lỗi R5 có cảnh cụ thể đánh dấu part để agent phân cảnh tự sửa; lặp quá giới hạn vẫn báo lên.'
+    updated: '2026-12-05'
+  - id: '3D.10'
+    title: 'Rút ngắn đường dẫn bản dựng 3D (Windows giới hạn 260 ký tự)'
     status: doing
     owner: codex
-    note: 'PYH-002 bị treo vì bộ sửa chỉ giao agent khi đã qua cổng y khoa; codex đang sửa luồng cho bước nháp.'
+    note: 'Lần dựng 3D thật đầu tiên (PYH-004) hỏng vì đường dẫn file tạm dài 262 ký tự; codex đang rút ngắn, không đổi hash cổng.'
     updated: '2026-12-05'
