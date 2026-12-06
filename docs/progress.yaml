@@ -974,9 +974,9 @@ phases:
     updated: '2026-12-06'
   - id: '3D.34'
     title: 'Logo kênh ở cảnh kết R5 và vùng an toàn phụ đề 9:16'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đang làm: cảnh brand_outro đi đường R5 chỉ hiện bảng credit, thiếu logo kênh; phụ đề 9:16 lấn vùng 22% dưới (lần chấm cuối PYH-001).'
+    note: 'Xong: cảnh kết R5 hiện credit rồi thẻ logo + tên kênh ≥2 giây cuối; phụ đề 9:16 neo trên vạch 78% theo tỉ lệ khung.'
     updated: '2026-12-06'
   - id: '3D.35'
     title: 'Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard'
