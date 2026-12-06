@@ -98,6 +98,7 @@ from healthvideo.render.input import (
     audio_timing_qa,
     build_render_input,
     validate_render_inputs,
+    with_shot_illustrations,
 )
 from healthvideo.render.openmontage import require_preview_renderer, selected_renderer
 from healthvideo.render.quality import (
@@ -932,6 +933,7 @@ def _produce_v2_inner(
     if style_a_active(layout.artifact_root):
         validate_style_a_mascot_poses(storyboard)
     asset_manifest = load_asset_manifest(layout.artifact_root / "assets/asset-manifest.yaml")
+    storyboard = with_shot_illustrations(storyboard, asset_manifest)
     visual_budget_report = validate_visual_budget(storyboard, asset_manifest, station="produce")
     visual_budget_qa = visual_budget_report.model_dump(mode="json")
     r5_assets: tuple[R5RevisionAsset, ...] = ()

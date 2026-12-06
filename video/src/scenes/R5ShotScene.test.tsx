@@ -5,6 +5,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {LAYOUTS, LayoutContext, type FrameLayout} from '../layout';
 import {
   R5_COMPONENT_IDS,
+  RenderInputSchema,
   ResolvedR5ShotSchema,
   type ResolvedR5Shot,
   type Scene,
@@ -610,6 +611,36 @@ describe('R5ShotScene registry routing and caption policy', () => {
     const fromMetadata = renderScene(metadataScene, LAYOUTS.youtube_long, last.start_frame + 30);
     expect(fromMetadata).toContain(`static://${clinic}`);
     expect(fromMetadata).not.toContain(`static://${rice}`);
+
+  });
+
+  it('renders the manifest illustration selected by the Python input for S01_SH04', async () => {
+    const {execFileSync} = await vi.importActual<{execFileSync: (file: string, args: string[],
+      options: {cwd: string; env: Record<string, string | undefined>; encoding: 'utf8'}) => string}>('node:child_process');
+    const {fileURLToPath} = await vi.importActual<{fileURLToPath: (url: URL) => string}>('node:url');
+    const process = await vi.importActual<{env: Record<string, string | undefined>; platform: string}>('node:process');
+    const python = process.env.PYH_TEST_PYTHON ?? (process.platform === 'win32'
+      ? 'E:/Protect Your Health/.venv/Scripts/python.exe' : 'python3');
+    const cwd = fileURLToPath(new URL('../../../', import.meta.url));
+    const env = {...process.env, PYTHONPATH: fileURLToPath(new URL('../../../src', import.meta.url))};
+    const build = `
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from tests.render.test_input import _clinic_render_input
+with TemporaryDirectory() as tmp:
+    print(_clinic_render_input(Path(tmp)).model_dump_json())
+`;
+    const output = execFileSync(python, ['-c', build], {cwd, env, encoding: 'utf8'});
+    const payload = RenderInputSchema.parse(JSON.parse(output));
+    const [scene] = payload.scenes;
+    const clinic = 'assets/illustrations/clinic-visit-desk.png';
+    const rice = 'assets/illustrations/dining-table-rice.png';
+    const clinicShot = scene.resolved_shots?.find(({id}) => id === 'S01_SH04');
+    expect(clinicShot?.asset_paths).toEqual([clinic]);
+    expect(payload.r5_assets).toBeUndefined();
+    const rendered = renderScene(scene, LAYOUTS.youtube_long, clinicShot!.start_frame + 30);
+    expect(rendered).toContain(`static://${clinic}`);
+    expect(rendered).not.toContain(`static://${rice}`);
   });
 
   it('cross-fades overlapping outgoing and incoming shots at shot boundaries without blank white frames', () => {

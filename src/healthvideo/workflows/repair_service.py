@@ -1100,6 +1100,7 @@ def _delegate_content_fix(
     failure: incidents.Incident | None = None,
     release_hold: bool = True,
     owner_targets: list[str] | None = None,
+    illustration_scenes: tuple[str, ...] = (),
 ) -> tuple[str, dict]:
     """Route content/evidence/production-visual issues to the right role while respecting gates."""
     role = plan.delegate_role
@@ -1205,7 +1206,10 @@ def _delegate_content_fix(
                 **({'target': asdict(plan.target)} if plan.target is not None else {}),
                 **({'scenes': plan.scenes} if plan.scenes is not None else {}),
                 # The runner uses the scoped assignment format to dispatch to the owner.
-                **({'source': 'case_conference', 'targets': owner_targets} if owner_targets else
+                **({'source': 'case_conference', 'edits': {},
+                    'targets': [f'storyboard/storyboard.yaml:scenes.{scene}' for scene in illustration_scenes],
+                    'illustration_scenes': list(illustration_scenes), 'auto_resolution': True} if illustration_scenes else
+                   {'source': 'case_conference', 'targets': owner_targets} if owner_targets else
                    {'source': source} if source is not None else {}),
                 **({'question_id': question_id} if question_id else {}),
             })

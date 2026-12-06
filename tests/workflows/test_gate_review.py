@@ -140,6 +140,19 @@ def _override(
     }
 
 
+def test_existing_golden_revision_gate_hashes_are_unchanged():
+    from healthvideo.storage.files import canonical_json_hash
+    from healthvideo.workflows.gate_review import video_reviewed_paths
+
+    revision = Path(__file__).parents[1] / 'fixtures/golden-project-v2/revisions/001'
+    assert canonical_json_hash(hash_reviewed_artifacts(medical_reviewed_paths(revision))) == (
+        '786d6ea959709f9769977b5e18954473ae314a9e1f5051e7c9a599d2c5a83a60'
+    )
+    assert canonical_json_hash(hash_reviewed_artifacts(video_reviewed_paths(revision))) == (
+        '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'
+    )
+
+
 def test_medical_reviewed_paths_includes_ledger_script_storyboard_manifest_and_semantic_assets(
     tmp_path: Path,
 ) -> None:

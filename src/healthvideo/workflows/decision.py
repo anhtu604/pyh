@@ -271,7 +271,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                                  forced=True, incident=prod)
             return _run_step(root, "produce", "A fixed ticket grants one retry.", retry=True, forced=True, incident=prod)
 
-        auto_guide = (not gate and guide.get("source") == "auto-resolution"
+        auto_guide = (not gate and (guide.get("source") == "auto-resolution" or guide.get("auto_resolution") is True)
                       and runner.guidance_step_allowed(state, guide.get("step")))
         if layout and state == layout.manifest.state and resume is None and not auto_guide:
             failure = (repair_service._blocked_incident(root, slug, layout, block["reason"])
@@ -534,9 +534,13 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
     if step == "open_ticket" and (project / "project.yaml").is_file():
         from healthvideo.workflows import auto_resolution
 
-        layout = resolve_project_layout(project)
-        if auto_resolution.component_need(layout, failure):
-            step = "ask_about_agent_loop"
+        try:
+            layout = resolve_project_layout(project)
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            pass
+        else:
+            if auto_resolution.component_need(layout, failure) or auto_resolution.illustration_need(layout, failure):
+                step = "ask_about_agent_loop"
     return Action("run", "factory", failure.message, step, "factory", incident=failure)
 
 

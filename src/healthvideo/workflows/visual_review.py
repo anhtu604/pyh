@@ -17,6 +17,7 @@ from healthvideo.domain.asset_manifest import AssetKind, AssetManifest, AssetRec
 from healthvideo.domain.format_profile import FORMAT_SPECS
 from healthvideo.domain.storyboard import SceneAnatomy, SceneBeat, Storyboard
 from healthvideo.process import run_with_deadline, timeout_diagnostic
+from healthvideo.render.input import with_shot_illustrations
 from healthvideo.storage.files import (
     canonical_json_hash,
     read_agent_yaml,
@@ -214,12 +215,13 @@ def reopen_product_visuals(
         raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: lượt duyệt hình hiện hành chưa hoàn tất.',
                                              klass='doctor_decision', details=details)
-    records = load_asset_manifest(root / 'assets/asset-manifest.yaml').assets
+    manifest = load_asset_manifest(root / 'assets/asset-manifest.yaml')
     board = Storyboard.model_validate(read_yaml(root / 'storyboard/storyboard.yaml'),
                                      context={'allow_legacy_render_parity': True})
+    board = with_shot_illustrations(board, manifest)
     spec = FORMAT_SPECS[board.format_profile]
     references = {ref.path for scene in board.scenes for ref in scene.visual_assets}
-    illustrations = [a for a in records if a.kind is AssetKind.ILLUSTRATION and a.path in references]
+    illustrations = [a for a in manifest.assets if a.kind is AssetKind.ILLUSTRATION and a.path in references]
     if data.get('recipes_sha256') != _illustrated_recipes_hash(board, illustrations, spec.width, spec.height):
         raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: chỉ mục hình lệch recipe đã duyệt.',
@@ -278,9 +280,27 @@ def reopen_product_visuals(
         write_yaml_atomic(index_path, data)
 
 
+def _scene_illustrations(data: dict) -> dict[str, set[str]]:
+    paths: dict[str, set[str]] = {}
+    for asset in data['assets']:
+        for scene in asset['scenes']:
+            paths.setdefault(scene, set()).add(asset['path'])
+    return paths
+
+
+def _decision_key(row: dict, paths: dict[str, set[str]]) -> tuple[str, str] | None:
+    scene = row.get('scene')
+    choices = paths.get(scene, set())
+    path = row.get('asset_path')
+    if path is None and len(choices) == 1:
+        path = next(iter(choices))
+    return (scene, path) if isinstance(path, str) and path in choices else None
+
+
 def _report_selection_mismatches(data: dict, report: dict) -> list[str]:
     """Check real validation errors before classifying report/index drift as stale."""
-    rows = {row['scene']: row for row in report.get('scenes', [])}
+    paths = _scene_illustrations(data)
+    rows = {_decision_key(row, paths): row for row in report.get('scenes', [])}
     mismatches = []
     for asset in data.get('assets', []):
         selected = asset.get('selected')
@@ -291,7 +311,7 @@ def _report_selection_mismatches(data: dict, report: dict) -> list[str]:
         if asset.get('fallback') and asset['round'] != MAX_REGENERATIONS:
             raise ValueError('Visual fallback requires exhausted reviewed candidates')
         for scene in asset['scenes']:
-            row = rows.get(scene, {})
+            row = rows.get((scene, asset['path']), {})
             validate_style_issues(row)
             if row.get('blocking_safety'):
                 raise ValueError(f'blocking_safety: {scene}; cần bác sĩ kiểm tra hình đã chọn')
@@ -345,25 +365,32 @@ def review_complete(root: Path) -> bool:
 
 
 def prepare_stale_review(root: Path) -> str:
-    """Retire a consumed stale report before the runner asks the agent to review again."""
+    """Prepare the candidate review and retire any consumed stale report."""
     if not (root / CANDIDATES).is_file():
         return ''
     data = read_yaml(root / CANDIDATES)
     _check_candidates(root, data)
+    multi_image_note = ''
+    if any(len(paths) > 1 for paths in _scene_illustrations(data).values()):
+        multi_image_note = (
+            'Cảnh có nhiều ảnh cần một dòng cho mỗi cặp scene và asset_path còn chờ. '
+            'Lấy asset_path từ assets[].path trong chỉ mục và đối chiếu ảnh với shot tương ứng.\n'
+        )
     if (root / REPORT).is_file() and data.get('review_sha256') == sha256_file(root / REPORT):
         mismatches = _report_selection_mismatches(data, read_yaml(root / REPORT))
         if mismatches:
             _archive_stale_selection(root, data, mismatches)
             write_yaml_atomic(root / CANDIDATES, data)
     if not data.get('stale_review_count'):
-        return ''
+        return multi_image_note
     selections = [
         {'scenes': asset['scenes'], 'decision': 'select' if asset.get('selected') else 'reject',
-         'selected': asset.get('selected'), 'locked': bool(asset.get('locked'))}
+         'asset_path': asset['path'], 'selected': asset.get('selected'), 'locked': bool(asset.get('locked'))}
         for asset in data['assets']
     ]
     return (
-        'Báo cáo cũ lệch chỉ mục: đây là ngoại lệ cho quy tắc bỏ qua cảnh đã chọn. '
+        multi_image_note
+        + 'Báo cáo cũ lệch chỉ mục: đây là ngoại lệ cho quy tắc bỏ qua cảnh đã chọn. '
         'Phải mở lại mọi candidate và contact sheet hiện tại; báo cáo đủ mọi cảnh, '
         'kể cả cảnh đã có selected/fallback. Đối chiếu đường dẫn trong chỉ mục hiện tại, '
         'không sao chép báo cáo cũ. Giữ nguyên ảnh đã chọn, đặc biệt ảnh locked; '
@@ -431,10 +458,10 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
     if not required.issubset(set(report.get('inspected_images', []))):
         raise ValueError('Agent must inspect all candidates and the rendered contact sheet')
     decisions = list(report.get('scenes', []))
-    scene_ids = [scene for asset in data['assets'] for scene in asset['scenes']]
-    reported_ids = [row.get('scene', '') for row in decisions]
-    if len(reported_ids) != len(set(reported_ids)) or not set(reported_ids).issubset(scene_ids):
-        raise ValueError('Visual review has duplicate or nonexistent scene')
+    paths = _scene_illustrations(data)
+    keys = [_decision_key(row, paths) for row in decisions]
+    if None in keys or len(keys) != len(set(keys)):
+        raise ValueError('Visual review has duplicate or nonexistent scene/asset; use asset_path for multi-image scenes')
     if data.get('stale_review_count'):
         mismatches = _report_selection_mismatches(data, report)
         if mismatches:
@@ -443,21 +470,24 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
         for row in decisions:
             if not str(row.get('reason', '')).strip() or not isinstance(row.get('layout_issues'), list):
                 raise ValueError('Visual review requires a reason and layout_issues list')
-    by_scene = {row['scene']: row for row in decisions}
+    by_key = dict(zip(keys, decisions, strict=True))
     previous_path = root / 'reviews/visual' / f"review-{data.get('review_count', 0) - 1:02d}.yaml"
-    previous_rows = ({row['scene']: row for row in read_yaml(previous_path).get('scenes', [])}
+    previous_rows = ({_decision_key(row, paths): row for row in read_yaml(previous_path).get('scenes', [])}
                      if previous_path.is_file() else {})
     for asset in data['assets']:
         if not asset.get('selected') and not asset.get('fallback'):
             continue
         for scene in asset['scenes']:
-            row = by_scene.get(scene)
+            key = scene, asset['path']
+            row = by_key.get(key)
             if row and row.get('blocking_safety'):
                 raise ValueError(f'blocking_safety: {scene}; cần bác sĩ kiểm tra hình đã chọn')
             expected = 'select' if asset.get('selected') else 'reject'
-            accepted = (row if data.get('stale_review_count') else previous_rows.get(scene)) or {
+            accepted = (row if data.get('stale_review_count') else previous_rows.get(key)) or {
                 'scene': scene, 'decision': expected, 'selected': asset.get('selected'),
                 'reason': 'Giữ nguyên quyết định đã duyệt.', 'layout_issues': []}
+            if len(paths[scene]) > 1:
+                accepted = {**accepted, 'asset_path': asset['path']}
             if row and row != accepted:
                 report.setdefault('dropped_issues', []).append({
                     'issue': row, 'reason': 'Cannot reopen an accepted scene; kept previous selection'})
@@ -465,13 +495,14 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
                 row = None
             if not row:
                 decisions.append(accepted)
-    if sorted(row.get('scene', '') for row in decisions) != sorted(scene_ids):
-        raise ValueError('Visual review needs exactly one decision for each illustrated scene')
-    by_scene = {row['scene']: row for row in decisions}
+    by_key = {_decision_key(row, paths): row for row in decisions}
+    if by_key.keys() != {(scene, path) for scene, assets in paths.items() for path in assets}:
+        raise ValueError('Visual review needs exactly one decision for each illustration in a scene')
+    shot_paths = {path for scene in board.scenes for shot in scene.shots for path in shot.asset_paths}
     for asset in data['assets']:
         if asset.get('selected') or asset.get('fallback'):
             continue
-        rows = [by_scene[scene] for scene in asset['scenes']]
+        rows = [by_key[scene, asset['path']] for scene in asset['scenes']]
         if any(not str(row.get('reason', '')).strip() or
                not isinstance(row.get('layout_issues'), list) for row in rows):
             raise ValueError('Visual review requires a reason and layout_issues list')
@@ -495,7 +526,8 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
             if not had_ticket_replacement and asset['round'] < MAX_REGENERATIONS:
                 asset.update(round=asset['round'] + 1, prompt=prompts.pop(), candidates=[], selected=None)
             else:
-                subject = None if asset.get('product_visual_request') else _fallback_subject(board, asset['scenes'])
+                subject = (None if asset.get('product_visual_request') or asset['path'] in shot_paths
+                           else _fallback_subject(board, asset['scenes']))
                 if subject is None:
                     asset['needs_asset'] = True
                 else:
@@ -507,7 +539,10 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
     if decisions != report.get('scenes', []) or report.get('dropped_issues'):
         write_yaml_atomic(report_path, {**report, 'scenes': decisions})
     if budget_event:
-        issues = [{'issue_id': canonical_json_hash({'scene': row['scene'], 'cause': cause}),
+        issues = [{'issue_id': canonical_json_hash({
+                       'scene': row['scene'], 'cause': cause,
+                       **({'asset_path': row['asset_path']} if len(paths[row['scene']]) > 1 else {}),
+                   }),
                    'scene': row['scene'], 'criterion': cause,
                    'blocking_safety': bool(row.get('blocking_safety'))}
                   for row in decisions if row.get('decision') == 'reject' or row.get('blocking_safety')
@@ -818,6 +853,7 @@ def _reusable_unlocked_asset(
     width: int,
     height: int,
     prior_assets: list[dict],
+    keep_selection: bool = False,
 ) -> dict | None:
     for prev in prior_assets:
         if prev.get('path') != record.path:
@@ -861,7 +897,7 @@ def _reusable_unlocked_asset(
         if not valid:
             continue
         same_scenes = prev.get('scene_signature') == scene_sig
-        selected = prev.get('selected') if same_scenes else None
+        selected = prev.get('selected') if same_scenes or keep_selection else None
         fallback = prev.get('fallback') if same_scenes else None
         if selected is not None and selected not in {c['path'] for c in prev_candidates}:
             selected = None
@@ -1100,6 +1136,10 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     )
     recipes_changed = prior.get('recipes_sha256') != recipes or unmaterialized_replacements
     if recipes_changed:
+        new_shot_paths = {
+            rel for scene in board.scenes for shot in scene.shots for rel in shot.asset_paths
+        } & (by_path.keys() - prior_by_path.keys())
+        keep_selection = bool(new_shot_paths and prior.get('review_sha256') and review_complete(root))
         if (root / REPORT).is_file():
             old = root / REPORT
             (root / 'reviews/visual').mkdir(parents=True, exist_ok=True)
@@ -1146,6 +1186,7 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
                 width=spec.width,
                 height=spec.height,
                 prior_assets=prior_assets,
+                keep_selection=keep_selection,
             )
             if reused is not None:
                 new_assets.append(reused)

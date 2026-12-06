@@ -78,6 +78,62 @@ def submit(root, *, reject=False):
                                      report=root / REPORT)
 
 
+def test_new_shot_illustration_is_generated_and_reviewed_without_replacing_old_png(tmp_path):
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.workflows import visual_review
+    from tests.render.test_input import _clinic_render_input
+
+    payload = _clinic_render_input(tmp_path)
+    manifest = load_asset_manifest(tmp_path / 'assets/asset-manifest.yaml')
+    rice, clinic = manifest.assets
+    scene, = payload.scenes
+    before = _board().model_copy(update={'scenes': (scene.model_copy(update={
+        'visual_assets': scene.visual_assets[:1], 'shots': (), 'resolved_shots': (),
+    }),)})
+    visual_review.ensure_candidates(tmp_path, before, manifest, generate=_generate)
+    submit(tmp_path)
+    original = visual_review.ensure_candidates(tmp_path, before, manifest, generate=_generate)
+    assert visual_review.review_complete(tmp_path)
+    old_sha = sha256_file(tmp_path / rice.path)
+    render_board = Storyboard(title=payload.title, quality_profile=payload.quality_profile,
+                              r5_contract=payload.r5_contract, scenes=payload.scenes)
+    calls = []
+
+    def generate(prompt, *, out, width, height, seed):
+        calls.append(out)
+        return _generate(prompt, out=out, width=width, height=height, seed=seed)
+
+    # Both images appear in S01. The existing selection remains in place when
+    # a fresh recipe is attached to S01_SH04.
+    candidates = visual_review.ensure_candidates(tmp_path, render_board, manifest, generate=generate)
+    assert len(calls) == 3
+    existing, added = candidates['assets']
+    assert existing['selected'] == original['assets'][0]['selected']
+    assert existing['scenes'] == added['scenes'] == ['S01']
+    assert sha256_file(tmp_path / rice.path) == old_sha
+    assert 'asset_path' in visual_review.prepare_stale_review(tmp_path)
+    contact = tmp_path / 'reviews/visual/contact-sheet.jpg'
+    candidates['contact_sheet'] = {'path': contact.relative_to(tmp_path).as_posix(), 'sha256': sha256_file(contact)}
+    write_yaml_atomic(tmp_path / visual_review.CANDIDATES, candidates)
+    row = {'scene': 'S01', 'decision': 'select', 'selected': added['candidates'][1]['path'],
+           'reason': 'Synthetic candidate for the clinic shot', 'layout_issues': []}
+    report = {
+        'candidate_index_sha256': sha256_file(tmp_path / visual_review.CANDIDATES),
+        'inspected_images': [c['path'] for c in added['candidates']] + [candidates['contact_sheet']['path']],
+        'scenes': [row],
+    }
+    write_yaml_atomic(tmp_path / visual_review.REPORT, report)
+    with pytest.raises(ValueError, match='use asset_path'):
+        visual_review.ensure_candidates(tmp_path, render_board, manifest, generate=generate)
+    row['asset_path'] = clinic.path
+    write_yaml_atomic(tmp_path / visual_review.REPORT, report)
+    visual_review.ensure_candidates(tmp_path, render_board, manifest, generate=generate)
+    assert visual_review.review_complete(tmp_path)
+    assert len(calls) == 3
+    assert sha256_file(tmp_path / rice.path) == old_sha
+    assert sha256_file(tmp_path / clinic.path) == added['candidates'][1]['sha256']
+
+
 @pytest.mark.parametrize('field', ['reason', 'layout_issues', 'style_issues', 'summary', 'overall', 'checked'])
 def test_corrupt_visual_review_is_not_consumed(tmp_path, field):
     from healthvideo.workflows.visual_review import (

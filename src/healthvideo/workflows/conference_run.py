@@ -10,6 +10,7 @@ from subprocess import TimeoutExpired
 import yaml
 
 from healthvideo.company import FIXER_ROLE, Company
+from healthvideo.domain.asset_manifest import AssetKind, AssetManifest
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_agent_yaml, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import ProjectLayout, resolve_project_layout
@@ -26,6 +27,18 @@ from healthvideo.workflows import case_conference as cc
 
 _SCRIPT = 'script/script.yaml'
 _BOARD = 'storyboard/storyboard.yaml'
+_ASSET_MANIFEST = 'assets/asset-manifest.yaml'
+ILLUSTRATION_BRIEF = (
+    'Tạo yêu cầu sinh ảnh FLUX đời thường riêng cho từng cảnh được giao. '
+    'Chỉ thêm mục mới vào assets/asset-manifest.yaml: kind=illustration, semantic=false, '
+    'rights_required=false, source=generated:flux2-klein-4b, license=Apache-2.0, '
+    'storyboard_role=whiteboard, đường dẫn PNG mới trong assets/illustrations/, '
+    'prompt, seed, creator và revision hiện hành. Để trống sha256 cho Python sinh và duyệt hình. '
+    'Gắn mỗi ảnh mới vào visual_assets (role=whiteboard) và asset_paths của shot StoryShot hoặc '
+    'TakeawayCard đời thường tương ứng. Giữ các mục cũ và dùng asset_paths để chọn ảnh theo shot. '
+    'Giữ nguyên lời đọc, trường y khoa, mã dùng chung và mọi cảnh ngoài phạm vi. '
+    'FLUX chỉ dùng cho bối cảnh đời thường. Hệ thống sinh PNG qua luồng dựng và duyệt hình.'
+)
 _LINE = re.compile(r'script/script\.yaml:lines\.([A-Za-z0-9_-]+)')
 _SCENE = re.compile(r'storyboard/storyboard\.yaml:scenes\.([A-Za-z0-9_-]+)')
 _SCENE_SPAN = re.compile(r'\bS(\d{1,3})\b(?:\s*[-–—]\s*S(\d{1,3})\b)?', re.IGNORECASE)
@@ -933,6 +946,16 @@ def _assign_storyboard_visual(
         action += ' Với cảnh giải phẫu, storyboard_director được chọn/sửa preset và nhãn khớp đúng cấu trúc lời đọc nêu.'
     if text:
         action += f'\nÝ kiến bác sĩ: {text}'
+    illustration_scenes = []
+    if _scope_needs_visual(work, text):
+        illustration_scenes = [
+            sid for sid, scene in target_scenes.items()
+            if scene.get('visual') != 'anatomy_3d'
+            and any(shot.get('kind') != 'mechanism' and shot.get('component') in {'StoryShot', 'TakeawayCard'}
+                   for shot in scene.get('shots') or ())
+        ]
+        if illustration_scenes:
+            action += f'\nCảnh được giao sinh ảnh: {", ".join(illustration_scenes)}. {ILLUSTRATION_BRIEF}'
     with revision_lock(revision):
         if (revision / gate_review.MEDICAL_APPROVAL_ARTIFACT).is_file():
             _ensure_v2_medical_approval_current(revision)
@@ -978,6 +1001,7 @@ def _assign_storyboard_visual(
     _save(
         root, work, status='ready', scoped_issue=work.issue, scope_clarification=False,
         round=work.latest['round'], decision=verdict.model_dump(mode='json'),
+        illustration_scenes=illustration_scenes,
         **({'doctor_assignment': question_id} if question_id else {}),
     )
     return verdict
@@ -1339,6 +1363,8 @@ def begin_assignment(root: Path, project: Path, work: Work) -> dict:
     }
     if work.step == 'revise_product':
         guide['edits'] = {}
+        if work.saved.get('illustration_scenes'):
+            guide['illustration_scenes'] = work.saved['illustration_scenes']
     if work.step == 'revise_product' and not work.saved.get('scoped_issue'):
         layout = resolve_project_layout(project)
         prefix = _revision_prefix(layout)
@@ -1391,6 +1417,10 @@ def check_product_assignment(guide: dict, board: str, before: dict[str, bytes], 
     allowed = set(edits)
     if guide['scenes']:
         allowed.add(board)
+    illustrations = set(guide.get('illustration_scenes') or ())
+    manifest = board.removesuffix(_BOARD) + _ASSET_MANIFEST
+    if illustrations:
+        allowed.add(manifest)
     changed = {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
     target = incidents.Target(**guide.get('target', {}))
     if not changed:
@@ -1402,6 +1432,8 @@ def check_product_assignment(guide: dict, board: str, before: dict[str, bytes], 
         if outside:
             raise ValueError('Việc giao qua hội chẩn cần sửa đúng đích đã ghi trong biên bản. '
                              f'Tệp ngoài đích: {", ".join(outside)}.')
+        if illustrations:
+            _check_new_scene_illustrations(guide, illustrations, board, manifest, before, after)
         for path in sorted(changed):
             if path not in before or path not in after:
                 raise ValueError(f'Không được thêm hoặc xóa đích đã giao {path}.')
@@ -1409,8 +1441,52 @@ def check_product_assignment(guide: dict, board: str, before: dict[str, bytes], 
                 scoped_review.check_nodes(before[path], after[path], set(guide['scenes']), 'scenes')
             if path in edits:
                 scoped_review.check_edits({path: before[path]}, {path: after[path]}, edits[path])
-    except ValueError as exc:
+    except (ValueError, TypeError, KeyError, AttributeError, yaml.YAMLError) as exc:
         raise incidents.validation_error('revise_product', 'scope.locked', target, str(exc)) from exc
+
+
+def _check_new_scene_illustrations(
+    guide: dict, assigned: set[str], board: str, manifest: str,
+    before: dict[str, bytes], after: dict[str, bytes],
+) -> None:
+    if not assigned <= set(guide['scenes']) or not all(path in before and path in after for path in (board, manifest)):
+        raise ValueError('Cần storyboard và manifest hiện hành trong phạm vi giao sinh ảnh.')
+    try:
+        old = yaml.safe_load(before[manifest])
+        new = yaml.safe_load(after[manifest])
+        old_manifest = AssetManifest.model_validate(old)
+        new_manifest = AssetManifest.model_validate(new)
+        count = len(old_manifest.assets)
+        if old.get('assets', []) != new.get('assets', [])[:count]:
+            raise ValueError('Chỉ được thêm recipe mới, giữ nguyên các mục manifest hiện hành.')
+        scenes = yaml.safe_load(after[board])['scenes']
+    except (TypeError, KeyError, yaml.YAMLError) as exc:
+        raise ValueError('Storyboard hoặc manifest của lượt sinh ảnh không hợp lệ.') from exc
+    new_assets = new_manifest.assets[count:]
+    locations = set()
+    for asset in new_assets:
+        if (asset.kind is not AssetKind.ILLUSTRATION or asset.sha256 is not None
+                or asset.revision != guide['revision'] or asset.storyboard_role != 'whiteboard'):
+            raise ValueError(f'Chỉ được thêm recipe FLUX đời thường của revision hiện hành: {asset.path}')
+        referenced = set()
+        for scene in scenes:
+            refs = [ref for ref in scene.get('visual_assets') or () if ref['path'] == asset.path]
+            shots = [shot for shot in scene.get('shots') or () if asset.path in shot.get('asset_paths', ())]
+            if not (refs or shots):
+                continue
+            if (scene['id'] not in assigned or not refs or not shots
+                    or any(ref['role'] != 'whiteboard' for ref in refs)
+                    or any(shot['kind'] == 'mechanism' or shot['component'] not in {'StoryShot', 'TakeawayCard'}
+                           for shot in shots)
+                    or any(row.get('asset_path') == asset.path for field in ('labels', 'annotations')
+                           for row in scene.get(field) or ())):
+                raise ValueError(f'Recipe FLUX phải gắn với shot đời thường trong cảnh được giao: {asset.path}')
+            referenced.add(scene['id'])
+        if len(referenced) != 1:
+            raise ValueError(f'Mỗi recipe FLUX mới phải thuộc đúng một cảnh được giao: {asset.path}')
+        locations.update(referenced)
+    if locations != assigned:
+        raise ValueError(f'Thiếu recipe FLUX mới cho cảnh {", ".join(sorted(assigned - locations))}.')
 
 
 def _locator(target: str) -> str:

@@ -107,6 +107,47 @@ def test_conference_without_scene_evidence_opens_dev_ticket(product_case):
     assert read_yaml(log) == data
 
 
+@pytest.mark.parametrize('violation', [None, 'old recipe', 'other scene', 'mechanism', 'missing recipe', 'medical file'])
+def test_conference_validates_new_flux_recipes_by_scene(violation):
+    import yaml
+
+    from tests.test_flux import illustration_record
+
+    manifest = 'assets/asset-manifest.yaml'
+    old = {**illustration_record(), 'path': 'assets/illustrations/old.png'}
+    new = {**illustration_record(), 'path': 'assets/illustrations/new.png'}
+    protected = {'id': 'S03', 'narration': 'Locked narration'}
+    scene = {'id': 'S01', 'narration': 'Locked narration', 'visual_assets': [],
+             'shots': [{'id': 'S01_SH01', 'kind': 'story', 'component': 'StoryShot', 'asset_paths': []}]}
+    updated = {**scene, 'visual_assets': [{'path': new['path'], 'role': 'whiteboard'}],
+               'shots': [{**scene['shots'][0], 'asset_paths': [new['path']]}]}
+    guide = {'edits': {}, 'scenes': ['S01'], 'illustration_scenes': ['S01'], 'revision': '001'}
+
+    def yaml_bytes(data):
+        return yaml.safe_dump(data).encode('utf-8')
+
+    before = {BOARD: yaml_bytes({'scenes': [scene, protected]}),
+              manifest: yaml_bytes({'assets': [old]})}
+    if violation == 'mechanism':
+        updated['shots'][0]['kind'] = 'mechanism'
+    after = {
+        BOARD: yaml_bytes({'scenes': [updated, {**updated, 'id': 'S03'}
+                                     if violation == 'other scene' else protected]}),
+        manifest: yaml_bytes({'assets': (
+            [{**old, 'seed': old['seed'] + 1}, new] if violation == 'old recipe' else
+            [old] if violation == 'missing recipe' else [old, new]
+        )}),
+    }
+    if violation == 'medical file':
+        after['script/script.yaml'] = b'changed'
+    if violation is None:
+        conference_run.check_product_assignment(guide, BOARD, before, after)
+    else:
+        with pytest.raises(incidents.IncidentError) as exc:
+            conference_run.check_product_assignment(guide, BOARD, before, after)
+        assert exc.value.incident.code == 'scope.locked'
+
+
 @pytest.mark.parametrize('legacy', [False, True])
 def test_pyh_002_shared_caption_code_goes_to_dev_and_rebuilds(product_case, legacy, monkeypatch):
     from contextlib import nullcontext

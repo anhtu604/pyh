@@ -412,6 +412,51 @@ def test_legacy_render_omits_r5_assets():
     assert "r5_assets" not in result.model_dump(mode="json")
 
 
+def _clinic_render_input(tmp_path: Path):
+    from healthvideo.domain.asset_manifest import AssetManifest
+    from healthvideo.render.quality import resolve_r5_shots
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows.gate_review import (
+        load_r5_revision_assets,
+        snapshot_r5_assets,
+    )
+    from tests.render.test_quality import board, shot
+    from tests.test_flux import illustration_record
+
+    rice = 'assets/illustrations/dining-table-rice.png'
+    clinic = 'assets/illustrations/clinic-visit-desk.png'
+    original = board([
+        {**shot(0, 90, id='S01_SH01', kind='story'), 'component': 'StoryShot', 'tier': None},
+        {**shot(90, 180, id='S01_SH04', kind='story'), 'component': 'StoryShot', 'tier': None,
+         'asset_paths': [clinic]},
+    ], frames=180)
+    scene = original.scenes[0].model_copy(update={
+        'id': 'S01', 'visual_assets': (VisualAssetRef(path=rice, role='whiteboard'),),
+    })
+    original = original.model_copy(update={'scenes': (scene,)})
+    manifest = AssetManifest(assets=[{**illustration_record(), 'path': path} for path in (rice, clinic)])
+    write_yaml_atomic(tmp_path / 'assets/asset-manifest.yaml', manifest.model_dump(mode='json'))
+    snapshot_r5_assets(tmp_path, original)
+    assert not (tmp_path / 'assets/r5').exists()
+    assert load_r5_revision_assets(tmp_path, original) == ()
+    resolved = resolve_r5_shots(original)
+    with pytest.raises(ValueError, match='S01_SH04.*missing metadata'):
+        build_render_input(resolved, 'audio/narration.wav')
+    return build_render_input(resolved, 'audio/narration.wav', asset_manifest=manifest)
+
+
+def test_render_input_attaches_only_the_manifest_illustration_used_in_s01_sh04(tmp_path):
+    data = _clinic_render_input(tmp_path).model_dump(mode='json')
+    assert 'r5_assets' not in data
+    scene, = data['scenes']
+    assert [ref['path'] for ref in scene['visual_assets']] == [
+        'assets/illustrations/dining-table-rice.png', 'assets/illustrations/clinic-visit-desk.png',
+    ]
+    assert scene['resolved_shots'][0]['asset_paths'] == []
+    assert scene['resolved_shots'][1]['id'] == 'S01_SH04'
+    assert scene['resolved_shots'][1]['asset_paths'] == [scene['visual_assets'][1]['path']]
+
+
 def test_validate_render_inputs_cli_and_io_error(tmp_path: Path) -> None:
     from healthvideo.render.input import validate_render_inputs
 

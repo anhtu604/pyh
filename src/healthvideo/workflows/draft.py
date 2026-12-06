@@ -11,7 +11,9 @@ from urllib.parse import urlsplit
 
 from healthvideo.assets import referenced_storyboard_assets
 from healthvideo.domain.asset_manifest import (
+    AssetKind,
     AssetManifest,
+    load_asset_manifest,
     validate_asset_manifest,
 )
 from healthvideo.domain.clip_plan import (
@@ -45,6 +47,7 @@ from healthvideo.render.input import (
     R5RevisionAsset,
     build_render_input,
     validate_render_inputs,
+    with_shot_illustrations,
 )
 from healthvideo.storage.explainer import read_explainer
 from healthvideo.storage.files import (
@@ -127,6 +130,15 @@ def validate_estimated_layout(
     )
     from healthvideo.render.word_timing import entrance_timing_qa
 
+    revision = project_dir / 'revisions' / _project(project_dir).active_revision if (
+        project_dir / 'project.yaml').is_file() else None
+    shot_paths = {path for scene in storyboard.scenes for shot in scene.shots for path in shot.asset_paths}
+    if storyboard.quality_profile == 'r5_v1' and shot_paths:
+        if assets is None and revision is not None and (revision / 'assets/asset-manifest.yaml').is_file():
+            assets = load_asset_manifest(revision / 'assets/asset-manifest.yaml')
+        storyboard = with_shot_illustrations(storyboard, assets)
+    illustration_paths = {asset.path for asset in assets.assets if asset.kind is AssetKind.ILLUSTRATION} if assets else set()
+
     measured = None
     # The draft voice is another speaker; once the published voice has receipts its rate wins.
     if storyboard.quality_profile == 'r5_v1' and calibrated_rate(project_dir, script.language) is None:
@@ -207,9 +219,7 @@ def validate_estimated_layout(
         except ValueError as error:
             errors.append(f'{error}; scene duration={scene.duration_frames} frames; '
                           f'entrances={[e.start_frame for e in scene.entrances]}')
-    revision = project_dir / 'revisions' / _project(project_dir).active_revision if (
-        project_dir / 'project.yaml').is_file() else None
-    used_assets = {path for scene in timed.scenes for shot in scene.shots for path in shot.asset_paths}
+    used_assets = shot_paths - illustration_paths
     catalog_records = ()
     if storyboard.quality_profile == 'r5_v1' and used_assets and revision is not None:
         # submit_medical snapshots only catalogued assets; fail here with a fix the agent can apply.
@@ -222,7 +232,7 @@ def validate_estimated_layout(
         for scene in timed.scenes:
             for shot in scene.shots:
                 for path in shot.asset_paths:
-                    if path not in known:
+                    if path not in known and path not in illustration_paths:
                         errors.append(f'Scene {scene.id} shot {shot.id}: R5 asset_path {path} is not registered '
                                       'in assets/r5/catalog.yaml (stage licensed assets with `healthvideo step '
                                       'stage-r5-assets`, or drop asset_paths and use the scene mascot for '
@@ -348,7 +358,8 @@ def validate_estimated_layout(
                     by_path[path] for path in sorted(selected_paths) if path in by_path
                 )
                 clip_input = build_render_input(
-                    with_anatomy_previews(clip_board), f'audio/clips/{clip.id}.wav', r5_assets=clip_r5_assets
+                    with_anatomy_previews(clip_board), f'audio/clips/{clip.id}.wav',
+                    r5_assets=clip_r5_assets, asset_manifest=assets,
                 )
                 clip_payload = {**clip_input.model_dump(mode='json'), 'clip_id': clip.id}
                 clip_path = tmp / f'{clip.id}.render-input.json'
@@ -455,6 +466,7 @@ def _validate(
         strict_line_ids=script.format_profile == "hook_outro_v1",
     )
     validate_asset_manifest(revision, assets)
+    storyboard = with_shot_illustrations(storyboard, assets)
     referenced_storyboard_assets(
         revision,
         storyboard,

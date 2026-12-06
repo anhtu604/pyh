@@ -35,6 +35,7 @@ from healthvideo.domain.license_ledger import (
     LicenseLedger,
     validate_license_ledger,
 )
+from healthvideo.domain.long_form import long_form_scenes
 from healthvideo.domain.outline import Outline
 from healthvideo.domain.posts import PostSet, validate_posts
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
@@ -47,7 +48,12 @@ from healthvideo.domain.state_graph import (
 )
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.domain.visual_budget import validate_visual_budget
-from healthvideo.render.input import R5RevisionAsset, RenderInput
+from healthvideo.render.input import (
+    ILLUSTRATION_DIR,
+    R5RevisionAsset,
+    RenderInput,
+    with_shot_illustrations,
+)
 from healthvideo.render.quality import (
     measure_r5_quality,
     resolve_r5_shots,
@@ -91,6 +97,16 @@ def _r5_asset_paths(board: Storyboard) -> set[str]:
     return {path for scene in board.scenes for shot in scene.shots for path in shot.asset_paths}
 
 
+def _r5_catalog_paths(revision_root: Path, board: Storyboard) -> set[str]:
+    paths = _r5_asset_paths(board)
+    manifest_path = revision_root / "assets/asset-manifest.yaml"
+    if not any(path.startswith(ILLUSTRATION_DIR) for path in paths) or not manifest_path.is_file():
+        return paths
+    manifest = load_asset_manifest(manifest_path)
+    with_shot_illustrations(board, manifest)  # Refuse a FLUX path used as a mechanism asset.
+    return paths - {asset.path for asset in manifest.assets if asset.kind is AssetKind.ILLUSTRATION}
+
+
 def snapshot_r5_assets(
     revision_root: Path,
     board: Storyboard,
@@ -106,7 +122,7 @@ def snapshot_r5_assets(
     same directory), files are verified in place without self-overwriting.
     Refuses to overwrite once medical approval exists.
     """
-    used_paths = _r5_asset_paths(board)
+    used_paths = _r5_catalog_paths(revision_root, board)
     if board.quality_profile != "r5_v1" or not used_paths:
         return
     if (revision_root / MEDICAL_APPROVAL_ARTIFACT).exists():
@@ -142,7 +158,7 @@ def snapshot_r5_assets(
 
 def load_r5_revision_assets(revision_root: Path, board: Storyboard) -> tuple[R5RevisionAsset, ...]:
     """Read and verify the pinned snapshot only; refuse missing provenance/rights."""
-    paths = _r5_asset_paths(board)
+    paths = _r5_catalog_paths(revision_root, board)
     if board.quality_profile != "r5_v1" or not paths:
         return ()
     records = load_asset_catalog(revision_root / R5_USED_ASSETS)
@@ -177,7 +193,7 @@ def load_r5_revision_assets(revision_root: Path, board: Storyboard) -> tuple[R5R
     return tuple(result)
 
 
-def r5_reviewed_paths(revision_root: Path) -> dict[str, Path]:
+def r5_reviewed_paths(revision_root: Path, *, include_illustrations: bool = False) -> dict[str, Path]:
     """Byte-bind R5 source/provenance files and every shot asset, including missing ones."""
     board_path = revision_root / "storyboard/storyboard.yaml"
     if not board_path.is_file():
@@ -185,15 +201,19 @@ def r5_reviewed_paths(revision_root: Path) -> dict[str, Path]:
     raw = read_yaml(board_path)
     if raw.get("quality_profile") != "r5_v1":
         return {}
+    shot_paths = {relative for scene in raw.get("scenes", []) for shot in scene.get("shots", [])
+                  for relative in shot.get("asset_paths", [])}
+    catalog_paths = shot_paths
+    if any(path.startswith(ILLUSTRATION_DIR) for path in shot_paths):
+        board = Storyboard.model_validate(raw, context={"allow_legacy_render_parity": True})
+        catalog_paths = _r5_catalog_paths(revision_root, board)
     paths = {}
-    for scene in raw.get("scenes", []):
-        for shot in scene.get("shots", []):
-            for relative in shot.get("asset_paths", []):
-                target = assert_safe_path(revision_root / relative)
-                if not target.resolve().is_relative_to(revision_root.resolve()):
-                    raise ValueError("R5 asset escapes revision")
-                paths[f"r5-byte:{relative}"] = target
-    if paths:
+    for relative in sorted(shot_paths if include_illustrations else catalog_paths):
+        target = assert_safe_path(revision_root / relative)
+        if not target.resolve().is_relative_to(revision_root.resolve()):
+            raise ValueError("R5 asset escapes revision")
+        paths[f"r5-byte:{relative}"] = target
+    if catalog_paths:
         for relative in (R5_CATALOG, R5_USED_ASSETS, R5_LICENSE_LEDGER):
             paths[f"r5-byte:{relative}"] = assert_safe_path(revision_root / relative)
     for source in sorted((revision_root / "evidence").rglob("*")):
@@ -228,6 +248,23 @@ def validate_r5_render_report(revision_root: Path, run_dir: Path | None = None) 
     QualityReport.model_validate(report["quality"])
     if data.get("r5_assets", []) != [a.model_dump(mode="json") for a in load_r5_revision_assets(revision_root, approved)]:
         raise ValueError("R5 rendered asset metadata differs from revision snapshot")
+    illustration_paths = _r5_asset_paths(approved) - _r5_catalog_paths(revision_root, approved)
+    if illustration_paths:
+        expected = {(scene.id, shot.id): tuple(p for p in shot.asset_paths if p in illustration_paths)
+                    for scene in long_form_scenes(approved) for shot in scene.shots
+                    if illustration_paths.intersection(shot.asset_paths)}
+        actual = {(scene.id, shot.id): tuple(p for p in shot.asset_paths if p in illustration_paths)
+                  for scene in render_input.scenes for shot in scene.resolved_shots
+                  if illustration_paths.intersection(shot.asset_paths)}
+        if expected != actual:
+            raise ValueError("R5 rendered shot illustrations differ from the storyboard")
+    for relative in illustration_paths:
+        source = assert_safe_path(revision_root / relative)
+        rendered = assert_safe_path(run_dir / relative)
+        expected_sha = manifest.get("asset_sha256", {}).get(relative)
+        if (not source.is_file() or not rendered.is_file() or sha256_file(source) != expected_sha
+                or sha256_file(rendered) != expected_sha):
+            raise ValueError(f"R5 rendered illustration differs from revision: {relative}")
 
 
 class _MissingPostsError(FileNotFoundError, ValueError):
@@ -388,7 +425,7 @@ def video_reviewed_paths(revision_root: Path) -> dict[str, Path]:
             paths['posts/thumbnail.png'] = thumb
     board_path = revision_root / "storyboard/storyboard.yaml"
     if board_path.is_file() and read_yaml(board_path).get("quality_profile") == "r5_v1":
-        paths.update(r5_reviewed_paths(revision_root))
+        paths.update(r5_reviewed_paths(revision_root, include_illustrations=True))
         for relative in ("renders/render-input.json", "renders/quality-report.json", R5_QUALITY_REPORT):
             paths[relative] = revision_root / relative
     if (revision_root / 'workflow/standards.yaml').is_file():
@@ -711,7 +748,7 @@ def approve_gate(
         if storyboard.format_profile == "youtube_long":
             # The medical approval record does not exist yet while this gate is being approved.
             load_clip_scenes(revision_root, storyboard, require_medical_approval=False)
-        referenced_storyboard_assets(revision_root, storyboard, manifest)
+        referenced_storyboard_assets(revision_root, with_shot_illustrations(storyboard, manifest), manifest)
         if script.format_profile == "hook_outro_v1" or any(
             scene.source_card is not None or scene.on_screen_text is not None
             for scene in storyboard.scenes

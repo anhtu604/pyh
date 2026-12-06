@@ -146,6 +146,40 @@ def component_need(layout, failure: incidents.Incident, issues: Sequence[dict] =
     return None
 
 
+def illustration_need(layout, failure: incidents.Incident, issues: Sequence[dict] = ()) -> tuple[str, ...]:
+    """Identify a stopped request for new everyday stage visuals in specific scenes."""
+    from healthvideo.workflows import conference_run
+
+    if failure.station != 'revise_product':
+        return ()
+    details = failure.details or {}
+    scenes = details.get('illustration_scenes')
+    if scenes is None and failure.code == incidents.AGENT_LOOP_CODE:
+        match = re.search(
+            r'thiếu\s+minh h(?:ọa|oạ) đời thường mới cho\s+'
+            r'(`?S\d+`?(?:\s*,\s*`?S\d+`?)*)[^\n]*asset-manifest\.yaml',
+            _agent_logs(layout, failure), re.IGNORECASE,
+        )
+        scenes = re.findall(r'S\d+', match[1]) if match else ()
+    if not isinstance(scenes, (list, tuple)) or not scenes or not all(isinstance(s, str) for s in scenes):
+        return ()
+    try:
+        board = read_yaml(layout.artifact_root / BOARD)
+        known = {
+            row['id'] for row in board['scenes']
+            if row.get('visual') != 'anatomy_3d'
+            and any(shot.get('kind') != 'mechanism' and shot.get('component') in {'StoryShot', 'TakeawayCard'}
+                   for shot in row.get('shots') or ())
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError):
+        return ()
+    requested = {s for issue in issues if issue.get('kind') == 'needs_new_visual'
+                 for s in conference_run._scenes(str(issue.get('at') or issue.get('scene') or ''))}
+    if set(scenes) <= known and (not requested or set(scenes) <= requested):
+        return tuple(dict.fromkeys(scenes))
+    return ()
+
+
 def _notice(root: Path, slug: str, revision: str, text: str) -> None:
     project = root / 'projects' / slug
     context = {'slug': slug, 'revision': revision}
@@ -249,6 +283,7 @@ def _post_target(location: str) -> str | None:
 def _owner_plan(
     layout, failure: incidents.Incident, stage: str | None, issues: Sequence[dict],
     *, component: ComponentNeed | None = None,
+    illustrations: tuple[str, ...] = (),
 ) -> Diagnosis | str:
     from healthvideo.workflows import (
         conference_run,
@@ -260,7 +295,7 @@ def _owner_plan(
     state = layout.manifest.state
     if external_revision.is_external(layout.artifact_root):
         return 'owner.external_revision'
-    if failure.klass == 'code_defect' and not component:
+    if failure.klass == 'code_defect' and not (component or illustrations):
         return 'owner.code_defect'
     if state in {
         WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW,
@@ -287,9 +322,12 @@ def _owner_plan(
             locator = f'{target.file}:{target.field}' if target.field else target.file
             brief += f'\nĐích sửa: {locator}.'
         if scenes:
-            brief += ('\nCảnh được giao: ' + ', '.join(scenes)
-                      + '. Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn.'
-                      ' Giữ nguyên lời đọc, trường y khoa và mã dùng chung.')
+            scope = 'Cảnh được giao: ' + ', '.join(scenes) + '.'
+            if illustrations:
+                brief = f'{scope}\n{conference_run.ILLUSTRATION_BRIEF}\n{brief}'
+            else:
+                brief += (f'\n{scope} Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn.'
+                          ' Giữ nguyên lời đọc, trường y khoa và mã dùng chung.')
         return repair_service.Diagnosis(
             action='delegate', delegate_role=role, cause=failure.message or failure.code,
             brief=brief, evidence=evidence, target=target, scenes=scenes,
@@ -305,6 +343,10 @@ def _owner_plan(
 
     if component and component.subject:
         return scene_plan(component.scenes, ())
+    if illustrations:
+        if not repair_service._can_delegate_revise_product(layout, 'storyboard_director'):
+            return 'owner.stage_not_writable'
+        return scene_plan(list(illustrations), issues)
 
     if (scenes := storyboard_parts.incident_scenes(failure)) and (
         stage or failure.station == 'storyboard_design' or failure.target.file in {None, BOARD}
@@ -359,7 +401,8 @@ def _brief(failure: incidents.Incident, issues: Sequence[dict]) -> str:
     )])
 
 
-def _delegate(root: Path, slug: str, layout, plan, failure: incidents.Incident) -> str | None:
+def _delegate(root: Path, slug: str, layout, plan, failure: incidents.Incident, *,
+              illustrations: tuple[str, ...] = ()) -> str | None:
     from healthvideo.workflows import repair_service, script_review, storyboard_parts
 
     if (plan.scenes and plan.target and plan.target.file.startswith('storyboard/parts/')
@@ -373,6 +416,7 @@ def _delegate(root: Path, slug: str, layout, plan, failure: incidents.Incident) 
         root, slug, layout, plan, 0, source='auto-resolution', failure=failure, release_hold=False,
         owner_targets=[f'{plan.target.file}:{plan.target.field}'] if plan.delegate_role == 'writer'
         and plan.target and plan.target.field else None,
+        illustration_scenes=illustrations,
     )
     if outcome == 'retry_requested':
         if plan.scenes and plan.delegate_role == 'storyboard_director' and plan.target and plan.target.file == BOARD:
@@ -409,7 +453,14 @@ def auto_resolve(
         layout, route = None, None
 
     component = component_need(layout, failure, issues) if layout and infer_owner else None
-    if component_only and not component:
+    illustrations = illustration_need(layout, failure, issues) if layout and infer_owner and not component else ()
+    if illustrations and not issues:
+        issues = tuple(row for row in review_issues(layout.artifact_root, 'product')
+                       if row.get('kind') == 'needs_new_visual')
+        illustrations = illustration_need(layout, failure, issues)
+        if _locked_content((layout.artifact_root / MEDICAL_APPROVAL).is_file(), failure, issues):
+            return Resolution() if retry_existing else _ask_medical(root, slug, failure, issues)
+    if component_only and not (component or illustrations):
         return Resolution()
     if component:
         asset = component.subject or 'thành phần giải phẫu phù hợp'
@@ -421,8 +472,8 @@ def auto_resolve(
     with incidents.claim_incident(root, slug, key) as claimed:
         if not claimed:
             return Resolution()
-        owner = _owner_plan(layout, failure, stage, issues,
-                            component=component) if layout and infer_owner else 'owner.not_attempted'
+        owner = _owner_plan(layout, failure, stage, issues, component=component,
+                            illustrations=illustrations) if layout and infer_owner else 'owner.not_attempted'
         plan = None if isinstance(owner, str) else owner
         if retry_existing and not plan:
             return Resolution()
@@ -432,8 +483,9 @@ def auto_resolve(
         issue_key = canonical_json_hash(issue_keys) if issue_keys else f'{stage}:{failure.code}'
         gid = f'auto:{stage}:{issue_key}:{status["used"]}' if status else None
         state = holds.path_for(root, slug)
-        route_key = (canonical_json_hash(['component', failure.key(), component.subject])
-                     if component else gid or failure.key())
+        route_key = (canonical_json_hash(['component', failure.key(), component.subject]) if component else
+                     canonical_json_hash(['illustrations', failure.key(), illustrations]) if illustrations else
+                     gid or failure.key())
         prior = (holds.read(state, 'auto_resolutions') or {}).get(route_key)
         if prior and prior.get('revision') == failure.revision:
             return Resolution(role=prior['role'])
@@ -445,13 +497,14 @@ def auto_resolve(
                     expected_used=status['used'], issue_keys=issue_keys,
                 )
             if not status or not status['exhausted'] or grant:
-                role = (route() if route else None) or (_delegate(root, slug, layout, plan, failure) if plan else None)
+                role = (route() if route and not illustrations else None) or (
+                    _delegate(root, slug, layout, plan, failure, illustrations=illustrations) if plan else None)
                 if role:
                     from healthvideo.workflows import production_retry
 
                     production_retry.clear_retry(root, slug)
                     holds.clear_retry_holds(root, slug, keep_model=True)
-                    if component and failure.code == incidents.AGENT_LOOP_CODE:
+                    if (component or illustrations) and failure.code == incidents.AGENT_LOOP_CODE:
                         incidents.record_evidence(root, slug, failure)
                         incidents.record_release(root, slug, failure.key(), 'ticket_fixed', source=route_key)
                     repair = holds.read_repair(state)

@@ -8,14 +8,21 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from healthvideo.domain.asset_manifest import AssetKind, AssetManifest
 from healthvideo.domain.clip_plan import CTA_FRAMES, MAX_CLIP_FRAMES
 from healthvideo.domain.format_profile import FORMAT_SPECS, FormatProfile
 from healthvideo.domain.long_form import long_form_storyboard
-from healthvideo.domain.quality_standards import QualityProfile, R5Contract
+from healthvideo.domain.quality_standards import (
+    QualityProfile,
+    R5Contract,
+    R5Shot,
+    ResolvedR5Shot,
+)
 from healthvideo.domain.storyboard import (
     Anatomy3DRenderProps,
     Scene,
     Storyboard,
+    VisualAssetRef,
     VisualStyle,
 )
 from healthvideo.domain.visual_budget import VisualBudgetProfile
@@ -28,6 +35,33 @@ MAX_DURATION_FRAMES = 180 * FRAMES_PER_SECOND
 MAX_TRAILING_VISUAL_MS = 1500
 MAX_SCENE_DRIFT_MS = 120
 CREDIT_CARD_MISSING_ASSETS = "component.CreditCard.missing_assets"
+ILLUSTRATION_DIR = "assets/illustrations/"
+
+
+def is_illustration_shot(shot: R5Shot | ResolvedR5Shot) -> bool:
+    return shot.kind != "mechanism" and shot.component in {"StoryShot", "TakeawayCard"}
+
+
+def with_shot_illustrations(board: Storyboard, manifest: AssetManifest | None) -> Storyboard:
+    """Project used FLUX records into the scene asset metadata consumed by Remotion."""
+    if board.quality_profile != "r5_v1" or manifest is None:
+        return board
+    paths = {a.path for a in manifest.assets if a.kind is AssetKind.ILLUSTRATION}
+    scenes = []
+    for scene in board.scenes:
+        refs = {ref.path: ref.role for ref in scene.visual_assets}
+        additions = {}
+        for shot in scene.shots or scene.resolved_shots:
+            for path in shot.asset_paths:
+                if path not in paths:
+                    continue
+                if not is_illustration_shot(shot) or refs.get(path, "whiteboard") != "whiteboard":
+                    raise ValueError(f"Scene {scene.id} shot {shot.id}: FLUX illustration is only for a stage visual: {path}")
+                if path not in refs:
+                    additions[path] = VisualAssetRef(path=path, role="whiteboard")
+        scenes.append(scene.model_copy(update={"visual_assets": (*scene.visual_assets, *additions.values())})
+                      if additions else scene)
+    return board.model_copy(update={"scenes": tuple(scenes)})
 
 
 class R5RevisionAsset(BaseModel):
@@ -113,9 +147,11 @@ class RenderInput(BaseModel):
                     continue
                 if not scene.resolved_shots:
                     raise ValueError(f"Scene {scene.id}: R5 requires resolved shots")
+                stage_paths = {ref.path for ref in scene.visual_assets if ref.role == "whiteboard"
+                               and ref.path.startswith(ILLUSTRATION_DIR) and ref.path.endswith(".png")}
                 for shot in scene.resolved_shots:
                     for path in shot.asset_paths:
-                        if path not in by_path:
+                        if path not in by_path and not (is_illustration_shot(shot) and path in stage_paths):
                             raise ValueError(f"Scene {scene.id} shot {shot.id} asset {path}: missing metadata")
         return self
 
@@ -168,9 +204,10 @@ def build_render_input(
     audio_file: str,
     *,
     r5_assets: tuple[R5RevisionAsset, ...] | list[dict[str, Any]] = (),
+    asset_manifest: AssetManifest | None = None,
 ) -> RenderInput:
     _validate_relative_posix_path(audio_file, "audio")
-    storyboard = long_form_storyboard(storyboard)
+    storyboard = with_shot_illustrations(long_form_storyboard(storyboard), asset_manifest)
 
     expected_start = 0
     for scene in storyboard.scenes:

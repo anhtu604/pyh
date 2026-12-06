@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
@@ -267,6 +268,40 @@ def test_dining_and_clinic_illustrations_are_not_missing_anatomy_components(tmp_
                                incidents.Target(**ticket['target']), ticket['input_hash'],
                                'code_defect', ticket['cause'], tuple(ticket['evidence']))
     assert auto_resolution.component_need(layout, fault, case['product_round']['issues']) is None
+
+
+def test_worker_reassigns_real_fishbone_ticket_with_flux_scope(tmp_path, visual_stops):
+    case = visual_stops['PYH-002']
+    layout = _visual_stop_project(tmp_path, case)
+    ticket = case['ticket']
+    slug = ticket['slug']
+    ticket_id = f"{slug}-{ticket['incident_key'][:12]}"
+    write_yaml_atomic(tmp_path / 'topics/dev-tickets' / f'{ticket_id}.yaml', ticket)
+    board = layout.artifact_root / auto_resolution.BOARD
+    unchanged = board.read_bytes()
+    action = decision.prepare_action(tmp_path, slug)
+    assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'storyboard_director')
+    assert incidents.read_ticket(tmp_path, ticket_id)['status'] == 'obsolete'
+    guide = read_yaml(holds.path_for(tmp_path, slug).with_name('leader-guidance.yaml'))
+    assert guide['illustration_scenes'] == guide['scenes'] == ['S01', 'S02', 'S04']
+    assert guide['source'] == 'case_conference'
+    assert 'giữ nguyên S03' in guide['brief']
+    assert board.read_bytes() == unchanged
+    assert decision.prepare_action(tmp_path, slug) == action
+
+
+@pytest.mark.parametrize('error_type', [OSError, ValueError, TypeError, yaml.YAMLError])
+def test_agent_loop_keeps_ticket_exit_if_layout_is_incomplete(tmp_path, monkeypatch, error_type):
+    project = _project(tmp_path, WorkflowState.PRODUCTION_IN_PROGRESS)
+    fault = incidents.Incident('001', 'revise_product', incidents.AGENT_LOOP_CODE,
+                               incidents.Target(file=auto_resolution.BOARD), 'input', 'code_defect')
+    monkeypatch.setattr(incidents, 'repeated_agent_fault', lambda *_: fault)
+
+    def malformed(_):
+        raise error_type('incomplete layout')
+
+    monkeypatch.setattr(decision, 'resolve_project_layout', malformed)
+    assert decision.agent_loop_action(tmp_path, project.name, '001', 'revise_product').step == 'open_ticket'
 
 
 def _live_project(root, case, scenes, *, open_ticket=False):
