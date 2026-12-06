@@ -950,9 +950,9 @@ phases:
     updated: '2026-12-06'
   - id: '3D.30'
     title: 'Phiếu kỹ thuật không ai nhặt; lỗi nội dung bị đẩy thành phiếu dev (PYH-004, PYH-006)'
-    status: doing
+    status: blocked
     owner: codex
-    note: 'Đang làm: ba phiếu mở thiếu tệp chẩn đoán nên dev-loop bỏ qua; giao lỗi hình giải phẫu cho storyboard_director, tách lỗi hết lượt chấm theo vai.'
+    note: 'Dừng, không gộp: bản sửa thêm 715 dòng cơ chế phiếu/lượt chấm cho xưởng và còn 152 test lỗi. Bác sĩ đã tạm dừng xưởng (coi như chưa có xưởng); giữ nhánh fix/3d30-dead-tickets để tham khảo, PYH-004/006 làm tay.'
     updated: '2026-12-06'
   - id: '3D.31'
     title: 'Lượt sửa trình bày bị chính bộ kiểm trong lượt chặn (PYH-002)'
