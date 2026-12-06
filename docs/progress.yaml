@@ -920,7 +920,7 @@ phases:
     updated: '2026-12-06'
   - id: '3D.25'
     title: 'Thang tự xử lý không tìm ra vai → phiếu dev chặn cả 4 dự án'
-    status: doing
+    status: done
     owner: codex
-    note: 'Câu hỏi cũ chuyển thành phiếu dev thay vì giao vai (posts, dải cảnh, S40@03:20); sửa luật giao vai, tự đóng phiếu, test theo dữ liệu thật.'
+    note: 'Đã gộp: giao vai cho mọi dạng đích (bài đăng, dải cảnh, cảnh@thời điểm, clip); 5 phiếu kẹt tự giao lại vai và đóng; test dựng từ đúng 5 phiếu thật.'
     updated: '2026-12-06'
