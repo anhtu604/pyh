@@ -968,7 +968,7 @@ phases:
     updated: '2026-12-06'
   - id: '3D.33'
     title: 'Sửa thành phần dùng chung theo lần chấm PYH-004 (ZoomChain, nhãn tầng, phụ đề 9:16, màu oxalat, ảnh bìa)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đang làm: sáu lỗi trình bày dùng chung từ lần chấm 10 của PYH-004; codex song song sửa storyboard PYH-004 trong revision.'
+    note: 'Xong 12bb464: nhãn ZoomChain trong vùng an toàn và hiện tuần tự, nhãn tầng tiếng Việt, phụ đề 9:16 off_white/navy, màu oxalat theo bảng chuẩn, ảnh bìa có mascot nền phẳng.'
     updated: '2026-12-06'
