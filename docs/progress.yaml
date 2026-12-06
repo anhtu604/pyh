@@ -984,15 +984,21 @@ phases:
     owner: agy
     note: 'Xong: ZoomChain dọc gọn trong hộp, nhãn hướng tách thanh tầng; cảnh 3D thanh tầng và nhãn cỡ R5, ghi công xuống dòng; TakeawayCard dọc canh giữa.'
     updated: '2026-12-06'
+  - id: '3D.38'
+    title: 'Xưởng ra sản phẩm ngang điều phối trực tiếp'
+    status: doing
+    owner: agy
+    note: 'Đang làm: chặn shot giữ chỗ/mã nội bộ, ReferenceDistribution không dữ liệu, đồng bộ hash lần hai, produce CLI đồng bộ hash, produce trả video cũ, ghi chú lỗi cũ — trước khi PYH-004 chạy trên xưởng.'
+    updated: '2026-12-06'
   - id: '3D.37'
     title: 'Đồng bộ hash trình bày lần hai không tìm được bản gốc'
-    status: todo
-    owner: codex
-    note: 'recover_presentation_approval_drift ghi hash mới nhưng không lưu bản trình bày tương ứng; lần sửa sau trả needs_revise_product vì không có snapshot khớp hash (PYH-001 18:5x, gỡ tay bằng repair-checkpoint từ bản sao lưu). Lưu snapshot mỗi lần đồng bộ.'
+    status: doing
+    owner: agy
+    note: 'Gộp vào 3D.38. recover_presentation_approval_drift ghi hash mới nhưng không lưu bản trình bày tương ứng; lần sửa sau trả needs_revise_product vì không có snapshot khớp hash (PYH-001 18:5x, gỡ tay bằng repair-checkpoint từ bản sao lưu). Lưu snapshot mỗi lần đồng bộ.'
     updated: '2026-12-06'
   - id: '3D.35'
     title: 'Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard'
-    status: todo
-    owner: codex
-    note: 'Cả 5 dự án có action máy sinh (khung_hinh_dan_chuyen/chuyen_nhip_y_N) và hàng loạt ReferenceDistribution không số liệu; registry thiếu component cho nhịp có nhãn ngoài cơ chế. Cần bộ kiểm chặn và lựa chọn component đúng.'
+    status: doing
+    owner: agy
+    note: 'Gộp vào 3D.38. Cả 5 dự án có action máy sinh (khung_hinh_dan_chuyen/chuyen_nhip_y_N) và hàng loạt ReferenceDistribution không số liệu; registry thiếu component cho nhịp có nhãn ngoài cơ chế. Cần bộ kiểm chặn và lựa chọn component đúng.'
     updated: '2026-12-06'
