@@ -978,6 +978,12 @@ phases:
     owner: agy
     note: 'Xong: cảnh kết R5 hiện credit rồi thẻ logo + tên kênh ≥2 giây cuối; phụ đề 9:16 neo trên vạch 78% theo tỉ lệ khung.'
     updated: '2026-12-06'
+  - id: '3D.36'
+    title: 'Bố cục dọc 9:16 và nhãn cảnh giải phẫu 3D'
+    status: doing
+    owner: agy
+    note: 'Đang làm: ZoomChain dọc tràn khung, nhãn/thanh tầng cảnh 3D quá nhỏ, ghi công 3D bị cắt, TakeawayCard dọc lơ lửng (bản dựng PYH-001 18:48).'
+    updated: '2026-12-06'
   - id: '3D.35'
     title: 'Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard'
     status: todo
