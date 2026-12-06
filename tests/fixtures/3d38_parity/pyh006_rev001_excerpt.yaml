@@ -1,0 +1,1431 @@
+source: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang/revisions/001
+r5_contract:
+  questions:
+  - id: Q1
+    text: Bạn vẫn thấy khỏe, mình đợi xem có sốt được không?
+    hook_line_id: N01
+    answer_line_ids:
+    - N07
+    - N36
+    - N37
+    - N39
+    - N40
+    - N41
+    - N42
+    - N43
+    - N44
+    - N45
+    - N46
+    - N78
+  - id: Q2
+    text: Nếu bác sĩ kê thuốc dự phòng, mình còn bao lâu để bắt đầu và phải uống mấy
+      ngày?
+    hook_line_id: N02
+    answer_line_ids:
+    - N05
+    - N06
+    - N47
+    - N48
+    - N50
+    - N51
+    - N52
+    - N53
+    - N54
+    - N55
+    - N56
+    - N57
+    - N58
+    - N59
+    - N60
+    - N61
+    - N62
+    - N63
+    - N64
+    - N65
+    - N66
+    - N79
+    - N80
+    - N81
+  - id: Q3
+    text: Còn dẫm phải kim tiêm ngoài đường thì nguy cơ có giống lúc bao rách không?
+    hook_line_id: N03
+    answer_line_ids:
+    - N17
+    - N18
+    - N19
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N82
+    - N83
+  - id: Q4
+    text: Nếu kim vừa đâm xuyên da, bạn xử lý vết thương ra sao rồi đi đâu?
+    hook_line_id: N04
+    answer_line_ids:
+    - N67
+    - N68
+    - N69
+    - N70
+    - N71
+    - N72
+    - N73
+    - N74
+    - N76
+    - N77
+    - N84
+    - N85
+    - N86
+    - N87
+  blocks:
+  - id: B1
+    line_ids:
+    - N01
+    - N02
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    - Q4
+    takeaway_line_id: N29
+    professional_update: false
+  - id: B2
+    line_ids:
+    - N30
+    - N31
+    - N32
+    - N33
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    - N40
+    - N41
+    - N42
+    - N43
+    - N44
+    - N45
+    - N46
+    question_ids:
+    - Q1
+    takeaway_line_id: N46
+    professional_update: false
+  - id: B3
+    line_ids:
+    - N47
+    - N48
+    - N49
+    - N50
+    - N51
+    - N52
+    - N53
+    - N54
+    - N55
+    - N56
+    - N57
+    - N58
+    - N59
+    - N60
+    - N61
+    - N62
+    - N63
+    - N64
+    - N65
+    - N66
+    question_ids:
+    - Q2
+    takeaway_line_id: N66
+    professional_update: true
+  - id: B4
+    line_ids:
+    - N67
+    - N68
+    - N69
+    - N70
+    - N71
+    - N72
+    - N73
+    - N74
+    - N75
+    - N76
+    - N77
+    question_ids:
+    - Q4
+    takeaway_line_id: N70
+    professional_update: false
+  - id: B5
+    line_ids:
+    - N78
+    - N79
+    - N80
+    - N81
+    - N82
+    - N83
+    - N84
+    - N85
+    - N86
+    - N87
+    - N88
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    - Q4
+    takeaway_line_id: N87
+    professional_update: false
+scenes:
+- schema_version: '1.0'
+  id: S01
+  start_frame: 0
+  duration_frames: 91
+  narration: Rách bao rồi. Bạn vẫn thấy khỏe, mình đợi xem có sốt được không?
+  script_line_id: N01
+  claim_id: null
+  chapter_id: CH01
+  source_marker: null
+  evidence_highlight: null
+  visual: whiteboard
+  on_screen_text: 'Rách bao rồi: vẫn khỏe có đợi sốt được không?'
+  visual_assets:
+  - path: assets/illustrations/nightstand-clock-decision.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/thinking.png
+    role: mascot
+    pose: thinking
+  shots:
+  - id: S01_SH01
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_chot_y
+      compartment: canh_S01_1
+      change: hien_the_chot_ngan
+      outcome: lam_ro_thong_diep_chinh
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: question
+      text: Còn khỏe, có đợi sốt được không?
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  mascot_pose: thinking
+  motion:
+    emphasis: marker-underline-title
+    emphasis_text: Rách bao rồi
+    transition_in: crash-zoom-punch
+  clip_only: null
+- schema_version: '1.0'
+  id: S02
+  start_frame: 91
+  duration_frames: 114
+  narration: Nếu bác sĩ kê thuốc dự phòng, mình còn bao lâu để bắt đầu và phải uống
+    mấy ngày?
+  script_line_id: N02
+  claim_id: null
+  chapter_id: CH01
+  source_marker: null
+  evidence_highlight: null
+  visual: whiteboard
+  on_screen_text: 'PEP: bắt đầu trong bao lâu và uống mấy ngày?'
+  visual_assets:
+  - path: assets/illustrations/nightstand-clock-decision.png
+    role: whiteboard
+    pose: null
+  shots:
+  - id: S02_SH01
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids: &id003
+    - Q2
+    start: &id001
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id002
+      kind: phrase
+      line_id: N02
+      phrase: lâu để
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S02_1
+      change: chuyen_nhip_y_1
+      outcome: lam_ro_y_chinh_1
+      start: *id001
+      end: *id002
+    text_windows:
+    - kind: label
+      text: Còn bao lâu
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: lâu để
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S02_SH02
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids: *id003
+    start: *id002
+    end: &id004
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S02_2
+      change: chuyen_nhip_y_2
+      outcome: lam_ro_y_chinh_2
+      start: *id002
+      end: *id004
+    text_windows:
+    - kind: label
+      text: Uống mấy ngày
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: lâu để
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  clip_only: null
+- schema_version: '1.0'
+  id: S05
+  start_frame: 404
+  duration_frames: 161
+  narration: Nếu có chỉ định, bắt đầu PEP càng sớm càng tốt. Lý tưởng là trong 24
+    giờ và muộn nhất 72 giờ từ lúc xảy ra sự cố.
+  script_line_id: N05
+  claim_id: E01
+  chapter_id: CH01
+  source_marker: '[1, 8]'
+  evidence_highlight: null
+  visual: whiteboard
+  on_screen_text: Lý tưởng trong 24 giờ, muộn nhất 72 giờ
+  visual_assets:
+  - path: assets/illustrations/nightstand-clock-decision.png
+    role: whiteboard
+    pose: null
+  shots:
+  - id: S05_SH01
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids: &id007
+    - Q2
+    start: &id005
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id006
+      kind: phrase
+      line_id: N05
+      phrase: trong 24
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S05_1
+      change: chuyen_nhip_y_1
+      outcome: lam_ro_y_chinh_1
+      start: *id005
+      end: *id006
+    text_windows:
+    - kind: label
+      text: Lý tưởng 24h
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N05
+        phrase: trong 24
+      claim_ids:
+      - E01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S05_SH02
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids: *id007
+    start: *id006
+    end: &id008
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S05_2
+      change: chuyen_nhip_y_2
+      outcome: lam_ro_y_chinh_2
+      start: *id006
+      end: *id008
+    text_windows:
+    - kind: label
+      text: Muộn nhất 72h
+      start:
+        kind: phrase
+        line_id: N05
+        phrase: trong 24
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - E01
+      exception_reason: null
+    long_shot_reason: null
+  clip_only: null
+script_lines:
+- schema_version: '1.0'
+  id: N01
+  text: Rách bao rồi. Bạn vẫn thấy khỏe, mình đợi xem có sốt được không?
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[curious] Rách bao rồi. Bạn vẫn thấy khỏe, mình đợi xem có sốt được không?'
+- schema_version: '1.0'
+  id: N02
+  text: Nếu bác sĩ kê thuốc dự phòng, mình còn bao lâu để bắt đầu và phải uống mấy
+    ngày?
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[curious] Nếu bác sĩ kê thuốc dự phòng, mình còn bao lâu để bắt đầu và
+    phải uống mấy ngày?'
+- schema_version: '1.0'
+  id: N03
+  text: Còn dẫm phải kim tiêm ngoài đường thì nguy cơ có giống lúc bao rách không?
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[curious] Còn dẫm phải kim tiêm ngoài đường thì nguy cơ có giống lúc
+    bao rách không?'
+- schema_version: '1.0'
+  id: N04
+  text: Nếu kim vừa đâm xuyên da, bạn xử lý vết thương ra sao rồi đi đâu?
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[curious] Nếu kim vừa đâm xuyên da, bạn xử lý vết thương ra sao rồi đi
+    đâu?'
+- schema_version: '1.0'
+  id: N05
+  text: Nếu có chỉ định, bắt đầu PEP càng sớm càng tốt. Lý tưởng là trong 24 giờ và
+    muộn nhất 72 giờ từ lúc xảy ra sự cố.
+  purpose: content
+  claim_id: E01
+  source_marker: '[1, 8]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: Nếu có chỉ định, bắt đầu PEP càng sớm càng tốt. Lý tưởng là trong 24 giờ
+    và muộn nhất 72 giờ từ lúc xảy ra sự cố. [pause]
+- schema_version: '1.0'
+  id: N06
+  text: Liều đầu mới là bắt đầu. Nếu được kê, bạn uống mỗi ngày theo đơn, đủ 28 ngày
+    liên tục.
+  purpose: content
+  claim_id: E02
+  source_marker: '[1, 4]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: Liều đầu mới là bắt đầu. Nếu được kê, bạn uống mỗi ngày theo đơn, đủ 28
+    ngày liên tục. [pause]
+- schema_version: '1.0'
+  id: N07
+  text: Bạn có thể đi đánh giá ngay cả khi chưa thấy gì khác thường.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: Bạn có thể đi đánh giá ngay cả khi chưa thấy gì khác thường. [pause]
+- schema_version: '1.0'
+  id: N08
+  text: Bác sĩ hỏi kỹ vì hai sự cố không giống nhau.
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 2
+  explainer_layer_id: null
+  delivery: '[pause] Bác sĩ hỏi kỹ vì hai sự cố không giống nhau.'
+- schema_version: '1.0'
+  id: N09
+  text: Máu chỉ dính trên da lành; còn đầu kim có thể xuyên qua lớp ngoài của da.
+  purpose: content
+  claim_id: M01
+  source_marker: '[11]'
+  arc_beat: 2
+  explainer_layer_id: L1
+  delivery: Máu chỉ dính trên da lành; còn đầu kim có thể xuyên qua lớp ngoài của
+    da. [pause]
+- schema_version: '1.0'
+  id: N10
+  text: Lớp ngoài của da gọi là biểu bì. Nó gồm nhiều lớp tế bào xếp lên nhau và bên
+    trong lớp này không có mạch máu.
+  purpose: content
+  claim_id: M01
+  source_marker: '[11]'
+  arc_beat: 2
+  explainer_layer_id: L1
+  delivery: Lớp ngoài của da gọi là biểu bì. Nó gồm nhiều lớp tế bào xếp lên nhau
+    và bên trong lớp này không có mạch máu. [pause]
+- schema_version: '1.0'
+  id: N11
+  text: Sâu xuống một lớp là trung bì. Ở đây có mô liên kết và có mạch máu.
+  purpose: content
+  claim_id: M01
+  source_marker: '[11]'
+  arc_beat: 2
+  explainer_layer_id: L1
+  delivery: Sâu xuống một lớp là trung bì. Ở đây có mô liên kết và có mạch máu. [pause]
+- schema_version: '1.0'
+  id: N12
+  text: Bạn có thể hình dung mặt da như một tấm phủ nhiều lớp, bên dưới mới có những
+    đường mạch nhỏ. Da là mô sống, khác một tấm phủ ở chỗ đó.
+  purpose: content
+  claim_id: M01
+  source_marker: '[11]'
+  arc_beat: 2
+  explainer_layer_id: L1
+  delivery: Bạn có thể hình dung mặt da như một tấm phủ nhiều lớp, bên dưới mới có
+    những đường mạch nhỏ. Da là mô sống, khác một tấm phủ ở chỗ đó. [pause]
+- schema_version: '1.0'
+  id: N13
+  text: Da có mạch ở lớp sâu hơn, nhưng đừng nhìn vết kim để đo độ sâu hay đoán nó
+    đã chạm mạch.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4, 8]'
+  arc_beat: 2
+  explainer_layer_id: null
+  delivery: Da có mạch ở lớp sâu hơn, nhưng đừng nhìn vết kim để đo độ sâu hay đoán
+    nó đã chạm mạch. [pause]
+- schema_version: '1.0'
+  id: N14
+  text: Trong hệ miễn dịch, có những tế bào chuyên gửi tín hiệu cho các tế bào khác.
+  purpose: content
+  claim_id: M02
+  source_marker: '[15]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: Trong hệ miễn dịch, có những tế bào chuyên gửi tín hiệu cho các tế bào
+    khác. [pause]
+- schema_version: '1.0'
+  id: N15
+  text: Chúng là tế bào T hỗ trợ. Trên mặt chúng có một dấu nhận diện tên CD4, nên
+    bạn có thể nghe gọi là tế bào T CD4.
+  purpose: content
+  claim_id: M02
+  source_marker: '[15]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: Chúng là tế bào T hỗ trợ. Trên mặt chúng có một dấu nhận diện tên CD4,
+    nên bạn có thể nghe gọi là tế bào T CD4. [pause]
+- schema_version: '1.0'
+  id: N16
+  text: Nhờ tín hiệu từ những tế bào này, các nhóm miễn dịch khác phối hợp với nhau.
+  purpose: content
+  claim_id: M02
+  source_marker: '[15]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: Nhờ tín hiệu từ những tế bào này, các nhóm miễn dịch khác phối hợp với
+    nhau. [pause]
+- schema_version: '1.0'
+  id: N17
+  text: Với vết kim ở chân, điều bác sĩ cần biết là kim chỉ chạm hay đã xuyên qua
+    da.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4, 8]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: Với vết kim ở chân, điều bác sĩ cần biết là kim chỉ chạm hay đã xuyên
+    qua da. [pause]
+- schema_version: '1.0'
+  id: N18
+  text: Bạn không cần nhìn thấy máu chảy từ chân mình thì sự cố mới đáng được đánh
+    giá. Cũng đừng lấy chuyện kim có chạm mạch hay không để tự quyết định.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4, 8]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: Bạn không cần nhìn thấy máu chảy từ chân mình thì sự cố mới đáng được
+    đánh giá. Cũng đừng lấy chuyện kim có chạm mạch hay không để tự quyết định. [pause]
+- schema_version: '1.0'
+  id: N19
+  text: Với bao rách, chỗ cần nghĩ tới lại là niêm mạc. Dịch có thể tiếp xúc trực
+    tiếp ở đó, kể cả khi bạn chẳng nhìn thấy chỗ nào trầy xước.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4, 8]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: Với bao rách, chỗ cần nghĩ tới lại là niêm mạc. Dịch có thể tiếp xúc trực
+    tiếp ở đó, kể cả khi bạn chẳng nhìn thấy chỗ nào trầy xước. [pause]
+- schema_version: '1.0'
+  id: N20
+  text: Nếu bao rách lúc quan hệ qua đường hậu môn hoặc âm đạo và có khả năng tiếp
+    xúc dịch mang vi rút, bạn nên đi đánh giá sớm.
+  purpose: content
+  claim_id: E04
+  source_marker: '[3]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Nếu bao rách lúc quan hệ qua đường hậu môn hoặc âm đạo và có khả năng
+    tiếp xúc dịch mang vi rút, bạn nên đi đánh giá sớm. [pause]
+- schema_version: '1.0'
+  id: N21
+  text: Bác sĩ sẽ hỏi về kiểu quan hệ và dịch có thể đã tiếp xúc. Nếu biết tình trạng
+    của người kia, họ có đang điều trị hay đã duy trì tải lượng vi rút dưới ngưỡng
+    phát hiện không, bạn cứ kể phần mình biết.
+  purpose: content
+  claim_id: E04
+  source_marker: '[3]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Bác sĩ sẽ hỏi về kiểu quan hệ và dịch có thể đã tiếp xúc. Nếu biết tình
+    trạng của người kia, họ có đang điều trị hay đã duy trì tải lượng vi rút dưới
+    ngưỡng phát hiện không, bạn cứ kể phần mình biết. [pause]
+- schema_version: '1.0'
+  id: N22
+  text: Bác sĩ cân nhắc nguy cơ của chính lần tiếp xúc đó.
+  purpose: content
+  claim_id: E04
+  source_marker: '[3]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Bác sĩ cân nhắc nguy cơ của chính lần tiếp xúc đó. [pause]
+- schema_version: '1.0'
+  id: N23
+  text: Nếu bạn chưa biết tình trạng của người kia, cứ nói phần đó còn thiếu. Chỉ
+    định dự phòng lúc đó sẽ được cân nhắc theo nguy cơ của từng sự cố.
+  purpose: content
+  claim_id: E04
+  source_marker: '[3]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Nếu bạn chưa biết tình trạng của người kia, cứ nói phần đó còn thiếu.
+    Chỉ định dự phòng lúc đó sẽ được cân nhắc theo nguy cơ của từng sự cố. [pause]
+- schema_version: '1.0'
+  id: N24
+  text: Với kim bỏ ngoài cộng đồng, dữ liệu dùng trong hướng dẫn chưa ghi nhận ca
+    lây nào được xác nhận qua đường này.
+  purpose: content
+  claim_id: E05
+  source_marker: '[3, 4]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Với kim bỏ ngoài cộng đồng, dữ liệu dùng trong hướng dẫn chưa ghi nhận
+    ca lây nào được xác nhận qua đường này. [pause]
+- schema_version: '1.0'
+  id: N25
+  text: Nghe chưa ghi nhận, mình dễ nghĩ là nguy cơ bằng không. Dữ liệu đó chưa đủ
+    để kết luận như vậy.
+  purpose: content
+  claim_id: E05
+  source_marker: '[3, 4]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Nghe chưa ghi nhận, mình dễ nghĩ là nguy cơ bằng không. Dữ liệu đó chưa
+    đủ để kết luận như vậy. [pause]
+- schema_version: '1.0'
+  id: N26
+  text: Vết kim đâm trong bệnh viện có bối cảnh riêng. Lấy con số ở đó gắn vào chiếc
+    kim nhặt được ngoài đường sẽ cho bạn một ước tính sai chỗ.
+  purpose: content
+  claim_id: E05
+  source_marker: '[3, 4]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Vết kim đâm trong bệnh viện có bối cảnh riêng. Lấy con số ở đó gắn vào
+    chiếc kim nhặt được ngoài đường sẽ cho bạn một ước tính sai chỗ. [pause]
+- schema_version: '1.0'
+  id: N27
+  text: Kim bỏ ngoài cộng đồng đâm qua da vẫn cần khám. Bác sĩ thường không chỉ định
+    thuốc dự phòng trong tình huống này, nhưng có thể cân nhắc ngoại lệ nếu kim còn
+    máu mới đâm xuyên da.
+  purpose: content
+  claim_id: E05
+  source_marker: '[3, 4]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Kim bỏ ngoài cộng đồng đâm qua da vẫn cần khám. Bác sĩ thường không chỉ
+    định thuốc dự phòng trong tình huống này, nhưng có thể cân nhắc ngoại lệ nếu kim
+    còn máu mới đâm xuyên da. [pause]
+- schema_version: '1.0'
+  id: N28
+  text: Bác sĩ còn có thể đánh giá vết thương và nguy cơ viêm gan B, C tùy trường
+    hợp. Vì thế việc đi khám vẫn có ích ngay cả khi bạn không được kê thuốc dự phòng.
+  purpose: content
+  claim_id: E05
+  source_marker: '[3, 4]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Bác sĩ còn có thể đánh giá vết thương và nguy cơ viêm gan B, C tùy trường
+    hợp. Vì thế việc đi khám vẫn có ích ngay cả khi bạn không được kê thuốc dự phòng.
+    [pause]
+- schema_version: '1.0'
+  id: N29
+  text: Hai đường tiếp xúc cần đánh giá riêng.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4, 8]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: Hai đường tiếp xúc cần đánh giá riêng. [pause]
+- schema_version: '1.0'
+  id: N30
+  text: Tế bào mang dấu CD4 cũng là một đích mà vi rút có thể tìm đến.
+  purpose: content
+  claim_id: M04
+  source_marker: '[9, 2]'
+  arc_beat: 4
+  explainer_layer_id: L4
+  delivery: Tế bào mang dấu CD4 cũng là một đích mà vi rút có thể tìm đến. [pause]
+- schema_version: '1.0'
+  id: N31
+  text: Khi nhiễm HIV được thiết lập, vi rút có thể dùng tế bào đó để tạo thêm vi
+    rút. Có hai bước giúp mình hình dung việc này.
+  purpose: content
+  claim_id: M04
+  source_marker: '[9, 2]'
+  arc_beat: 4
+  explainer_layer_id: L4
+  delivery: Khi nhiễm HIV được thiết lập, vi rút có thể dùng tế bào đó để tạo thêm
+    vi rút. Có hai bước giúp mình hình dung việc này. [pause]
+- schema_version: '1.0'
+  id: N32
+  text: HIV mang theo vật liệu di truyền của nó vào tế bào.
+  purpose: content
+  claim_id: M04
+  source_marker: '[9, 2]'
+  arc_beat: 4
+  explainer_layer_id: L4
+  delivery: HIV mang theo vật liệu di truyền của nó vào tế bào. [pause]
+- schema_version: '1.0'
+  id: N33
+  text: HIV dùng RNA làm mẫu để tạo DNA, rồi tích hợp DNA đó vào DNA của tế bào.
+  purpose: content
+  claim_id: M04
+  source_marker: '[9, 2]'
+  arc_beat: 4
+  explainer_layer_id: L4
+  delivery: HIV dùng RNA làm mẫu để tạo DNA, rồi tích hợp DNA đó vào DNA của tế bào.
+    [pause]
+- schema_version: '1.0'
+  id: N34
+  text: Chiếc máy trên hình chỉ minh họa khâu sao chép.
+  purpose: content
+  claim_id: M04
+  source_marker: '[9, 2]'
+  arc_beat: 4
+  explainer_layer_id: L4
+  delivery: Chiếc máy trên hình chỉ minh họa khâu sao chép. [pause]
+- schema_version: '1.0'
+  id: N35
+  text: Thuốc PEP can thiệp vào các bước HIV dùng để nhân lên. Biết thuốc chặn ở đâu
+    không cho biết còn bao lâu để bắt đầu.
+  purpose: content
+  claim_id: M04
+  source_marker: '[9, 2]'
+  arc_beat: 4
+  explainer_layer_id: L4
+  delivery: Thuốc PEP can thiệp vào các bước HIV dùng để nhân lên. Biết thuốc chặn
+    ở đâu không cho biết còn bao lâu để bắt đầu. [pause]
+- schema_version: '1.0'
+  id: N36
+  text: Khi mới nhiễm, vi rút có thể đã nhân lên dù bạn chưa thấy mình ốm. Hai chuyện
+    ấy không nhất thiết xảy ra cùng lúc.
+  purpose: content
+  claim_id: M05
+  source_marker: '[10]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: Khi mới nhiễm, vi rút có thể đã nhân lên dù bạn chưa thấy mình ốm. Hai
+    chuyện ấy không nhất thiết xảy ra cùng lúc. [pause]
+- schema_version: '1.0'
+  id: N37
+  text: Nếu có triệu chứng giống cúm, chúng thường xuất hiện khoảng hai đến bốn tuần
+    sau khi nhiễm. Có người không có những triệu chứng ấy.
+  purpose: content
+  claim_id: M05
+  source_marker: '[10]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: Nếu có triệu chứng giống cúm, chúng thường xuất hiện khoảng hai đến bốn
+    tuần sau khi nhiễm. Có người không có những triệu chứng ấy. [pause]
+- schema_version: '1.0'
+  id: N38
+  text: Giao cho cái nhiệt kế quyền quyết định có đi khám hay không thì nó được thăng
+    chức hơi quá tay.
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: '[sarcastic] Giao cho cái nhiệt kế quyền quyết định có đi khám hay không
+    thì nó được thăng chức hơi quá tay.'
+- schema_version: '1.0'
+  id: N39
+  text: Có sốt cũng chưa thể kết luận là nhiễm HIV. Vẫn khỏe cũng chưa loại trừ được.
+  purpose: content
+  claim_id: M05
+  source_marker: '[10]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: Có sốt cũng chưa thể kết luận là nhiễm HIV. Vẫn khỏe cũng chưa loại trừ
+    được. [pause]
+- schema_version: '1.0'
+  id: N40
+  text: Xét nghiệm HIV lúc mới đến khám giúp bác sĩ đánh giá tình trạng trước sự cố.
+    Kết quả âm tính lúc đó chưa loại trừ nhiễm HIV từ lần vừa xảy ra.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: Xét nghiệm HIV lúc mới đến khám giúp bác sĩ đánh giá tình trạng trước
+    sự cố. Kết quả âm tính lúc đó chưa loại trừ nhiễm HIV từ lần vừa xảy ra. [pause]
+- schema_version: '1.0'
+  id: N41
+  text: Đó là xét nghiệm nền.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: Đó là xét nghiệm nền. [pause]
+- schema_version: '1.0'
+  id: N42
+  text: Có hai việc diễn ra song song ở buổi khám. Bác sĩ đánh giá xem có cần dự phòng
+    ngay và sắp xếp xét nghiệm phù hợp với thời điểm bạn đến.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: Có hai việc diễn ra song song ở buổi khám. Bác sĩ đánh giá xem có cần
+    dự phòng ngay và sắp xếp xét nghiệm phù hợp với thời điểm bạn đến. [pause]
+- schema_version: '1.0'
+  id: N43
+  text: Nếu đã có chỉ định PEP mà kết quả xét nghiệm ở phòng thí nghiệm chưa về, liều
+    đầu không nên bị trì hoãn vì chờ kết quả đó.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: Nếu đã có chỉ định PEP mà kết quả xét nghiệm ở phòng thí nghiệm chưa về,
+    liều đầu không nên bị trì hoãn vì chờ kết quả đó. [pause]
+- schema_version: '1.0'
+  id: N44
+  text: Nếu đã có kết quả xét nghiệm, bạn cứ mang theo. Nhớ xét nghiệm lại theo lịch
+    nơi khám hẹn.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: Nếu đã có kết quả xét nghiệm, bạn cứ mang theo. Nhớ xét nghiệm lại theo
+    lịch nơi khám hẹn. [pause]
+- schema_version: '1.0'
+  id: N45
+  text: Lịch xét nghiệm lại do nơi khám hướng dẫn. Bạn có thể hỏi ngay buổi đầu xem
+    lúc nào cần quay lại, để khỏi tự chọn một ngày rồi đoán liệu đã đủ lâu chưa.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: Lịch xét nghiệm lại do nơi khám hướng dẫn. Bạn có thể hỏi ngay buổi đầu
+    xem lúc nào cần quay lại, để khỏi tự chọn một ngày rồi đoán liệu đã đủ lâu chưa.
+    [pause]
+- schema_version: '1.0'
+  id: N46
+  text: Đừng chờ sốt rồi mới đi.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: Đừng chờ sốt rồi mới đi. [pause]
+- schema_version: '1.0'
+  id: N47
+  text: Nhắc đến 72 giờ, bạn hãy đặt đồng hồ về lúc xảy ra sự cố. Khoảng thời gian
+    ấy được tính tới lúc bắt đầu dùng thuốc nếu bác sĩ chỉ định.
+  purpose: content
+  claim_id: E01
+  source_marker: '[1, 8]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Nhắc đến 72 giờ, bạn hãy đặt đồng hồ về lúc xảy ra sự cố. Khoảng thời
+    gian ấy được tính tới lúc bắt đầu dùng thuốc nếu bác sĩ chỉ định. [pause]
+- schema_version: '1.0'
+  id: N48
+  text: Nếu sự cố xảy ra tối qua mà sáng nay bạn mới đi được, hãy kể giờ tối qua cho
+    bác sĩ. Cái mốc cần nhớ nằm ở lúc tiếp xúc, không phải giờ bạn bước vào phòng
+    khám.
+  purpose: content
+  claim_id: E01
+  source_marker: '[1, 8]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Nếu sự cố xảy ra tối qua mà sáng nay bạn mới đi được, hãy kể giờ tối qua
+    cho bác sĩ. Cái mốc cần nhớ nằm ở lúc tiếp xúc, không phải giờ bạn bước vào phòng
+    khám. [pause]
+- schema_version: '1.0'
+  id: N49
+  text: Hai chữ giờ vàng nghe sang thật. Nghe như có hẹn, trong khi mình có thể đi
+    ngay.
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[chuckles] Hai chữ giờ vàng nghe sang thật. Nghe như có hẹn, trong khi
+    mình có thể đi ngay.'
+- schema_version: '1.0'
+  id: N50
+  text: Lý tưởng là bắt đầu trong 24 giờ đầu. Còn trong 72 giờ và có khả năng phơi
+    nhiễm thì đi ngay để được đánh giá, kể cả khi bạn đến gần cuối khoảng đó.
+  purpose: content
+  claim_id: E01
+  source_marker: '[1, 8]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Lý tưởng là bắt đầu trong 24 giờ đầu. Còn trong 72 giờ và có khả năng
+    phơi nhiễm thì đi ngay để được đánh giá, kể cả khi bạn đến gần cuối khoảng đó.
+    [pause]
+- schema_version: '1.0'
+  id: N51
+  text: Một phần lý do khuyên đi sớm đến từ các nghiên cứu trên linh trưởng. Trong
+    các mô hình được xem xét, bắt đầu trễ hơn đi cùng mức bảo vệ kém hơn.
+  purpose: content
+  claim_id: E08
+  source_marker: '[2, 12]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Một phần lý do khuyên đi sớm đến từ các nghiên cứu trên linh trưởng. Trong
+    các mô hình được xem xét, bắt đầu trễ hơn đi cùng mức bảo vệ kém hơn. [pause]
+- schema_version: '1.0'
+  id: N52
+  text: Loài, cách phơi nhiễm và thuốc trong mô hình có thể khác tình huống của bạn.
+    Mình không thể lấy kết quả đó để tính cho bạn uống ở giờ thứ 24 sẽ có lợi hơn
+    bao nhiêu so với giờ thứ 70.
+  purpose: content
+  claim_id: E08
+  source_marker: '[2, 12]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Loài, cách phơi nhiễm và thuốc trong mô hình có thể khác tình huống của
+    bạn. Mình không thể lấy kết quả đó để tính cho bạn uống ở giờ thứ 24 sẽ có lợi
+    hơn bao nhiêu so với giờ thứ 70. [pause]
+- schema_version: '1.0'
+  id: N53
+  text: Các nghiên cứu động vật cũng xem chuyện rút ngắn đợt thuốc. Trong những mô
+    hình được tổng hợp, đợt ngắn hơn đi cùng mức bảo vệ kém hơn, nhưng không thể đổi
+    kết quả ấy thành phần trăm ở người.
+  purpose: content
+  claim_id: E08
+  source_marker: '[2, 12]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Các nghiên cứu động vật cũng xem chuyện rút ngắn đợt thuốc. Trong những
+    mô hình được tổng hợp, đợt ngắn hơn đi cùng mức bảo vệ kém hơn, nhưng không thể
+    đổi kết quả ấy thành phần trăm ở người. [pause]
+- schema_version: '1.0'
+  id: N54
+  text: Dữ liệu ở người cũng chưa đủ để nói có một khoảnh khắc đúng vào giờ thứ 72
+    mà sinh học đột ngột đổi khác. Mốc ấy hướng dẫn cách xử trí trong thực hành.
+  purpose: content
+  claim_id: E08
+  source_marker: '[2, 12]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Dữ liệu ở người cũng chưa đủ để nói có một khoảnh khắc đúng vào giờ thứ
+    72 mà sinh học đột ngột đổi khác. Mốc ấy hướng dẫn cách xử trí trong thực hành.
+    [pause]
+- schema_version: '1.0'
+  id: N55
+  text: Đã qua 72 giờ, hướng dẫn không khuyên bắt đầu PEP thường quy. Bạn vẫn nên
+    đi khám để được đánh giá, xét nghiệm và hẹn theo dõi.
+  purpose: content
+  claim_id: E01
+  source_marker: '[1, 8]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Đã qua 72 giờ, hướng dẫn không khuyên bắt đầu PEP thường quy. Bạn vẫn
+    nên đi khám để được đánh giá, xét nghiệm và hẹn theo dõi. [pause]
+- schema_version: '1.0'
+  id: N56
+  text: Còn 28 ngày là khoảng thời gian uống thuốc, tính theo liệu trình bác sĩ kê.
+    Bạn dùng mỗi ngày cho đủ số ngày liên tục, kể cả khi vẫn cảm thấy khỏe.
+  purpose: content
+  claim_id: E02
+  source_marker: '[1, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Còn 28 ngày là khoảng thời gian uống thuốc, tính theo liệu trình bác sĩ
+    kê. Bạn dùng mỗi ngày cho đủ số ngày liên tục, kể cả khi vẫn cảm thấy khỏe. [pause]
+- schema_version: '1.0'
+  id: N57
+  text: Liều đầu giải quyết việc bắt đầu đúng lúc. Nếu trong quá trình uống bạn gặp
+    tác dụng phụ hoặc thấy mình cần điều chỉnh thuốc, hãy liên hệ nơi kê đơn.
+  purpose: content
+  claim_id: E02
+  source_marker: '[1, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Liều đầu giải quyết việc bắt đầu đúng lúc. Nếu trong quá trình uống bạn
+    gặp tác dụng phụ hoặc thấy mình cần điều chỉnh thuốc, hãy liên hệ nơi kê đơn.
+    [pause]
+- schema_version: '1.0'
+  id: N58
+  text: 'Lúc nhận thuốc, hỏi ngay: mình đã có đủ thuốc cho cả đợt chưa?'
+  purpose: content
+  claim_id: E09
+  source_marker: '[1, 14]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: 'Lúc nhận thuốc, hỏi ngay: mình đã có đủ thuốc cho cả đợt chưa? [pause]'
+- schema_version: '1.0'
+  id: N59
+  text: Người được cấp đủ ngay có xu hướng uống hết đợt hơn người chỉ nhận gói khởi
+    đầu.
+  purpose: content
+  claim_id: E09
+  source_marker: '[1, 14]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Người được cấp đủ ngay có xu hướng uống hết đợt hơn người chỉ nhận gói
+    khởi đầu. [pause]
+- schema_version: '1.0'
+  id: N60
+  text: So sánh này rất thiếu chắc chắn.
+  purpose: content
+  claim_id: E09
+  source_marker: '[1, 14]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: So sánh này rất thiếu chắc chắn. [pause]
+- schema_version: '1.0'
+  id: N61
+  text: Nghiên cứu đo ai uống hết đợt, không cho biết uống ngắn hơn có phòng được
+    HIV hay không.
+  purpose: content
+  claim_id: E09
+  source_marker: '[1, 14]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Nghiên cứu đo ai uống hết đợt, không cho biết uống ngắn hơn có phòng được
+    HIV hay không. [pause]
+- schema_version: '1.0'
+  id: N62
+  text: Bản hướng dẫn thực hành PEP của CDC Mỹ ngày 7 tháng 10 năm 2026 vẫn giữ cách
+    tính giờ đó. Đây là hướng dẫn cho thực hành tại Mỹ.
+  purpose: content
+  claim_id: E01
+  source_marker: '[8]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Bản hướng dẫn thực hành PEP của CDC Mỹ ngày 7 tháng 10 năm 2026 vẫn giữ
+    cách tính giờ đó. Đây là hướng dẫn cho thực hành tại Mỹ. [pause]
+- schema_version: '1.0'
+  id: N63
+  text: Khi đối chiếu ngày 1 tháng 12 năm 2026, đây là nguồn thực hành mới nhất tìm
+    được về lúc bắt đầu. Chưa thấy cập nhật đủ chắc để đổi mốc khởi trị.
+  purpose: content
+  claim_id: E01
+  source_marker: '[8]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Khi đối chiếu ngày 1 tháng 12 năm 2026, đây là nguồn thực hành mới nhất
+    tìm được về lúc bắt đầu. Chưa thấy cập nhật đủ chắc để đổi mốc khởi trị. [pause]
+- schema_version: '1.0'
+  id: N64
+  text: Hướng dẫn của Việt Nam và WHO cùng dùng liệu trình 28 ngày. WHO khuyến cáo
+    mạnh việc kê đủ liệu trình, dù bằng chứng cho việc cấp đơn đủ 28 ngày có độ chắc
+    chắn thấp.
+  purpose: content
+  claim_id: E02
+  source_marker: '[1, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Hướng dẫn của Việt Nam và WHO cùng dùng liệu trình 28 ngày. WHO khuyến
+    cáo mạnh việc kê đủ liệu trình, dù bằng chứng cho việc cấp đơn đủ 28 ngày có độ
+    chắc chắn thấp. [pause]
+- schema_version: '1.0'
+  id: N65
+  text: Liệu trình đủ 28 ngày liên tục.
+  purpose: content
+  claim_id: E02
+  source_marker: '[1, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Liệu trình đủ 28 ngày liên tục. [pause]
+- schema_version: '1.0'
+  id: N66
+  text: Mốc 72 giờ dành cho liều đầu.
+  purpose: content
+  claim_id: E01
+  source_marker: '[1, 8]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: Mốc 72 giờ dành cho liều đầu. [pause]
+- schema_version: '1.0'
+  id: N67
+  text: Nếu đầu kim vừa xuyên qua da, việc làm tại chỗ là rửa vết thương ngay dưới
+    vòi nước sạch với xà phòng. Để vết thương chảy tự nhiên trong thời gian ngắn nếu
+    đang chảy máu.
+  purpose: content
+  claim_id: E03
+  source_marker: '[4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Nếu đầu kim vừa xuyên qua da, việc làm tại chỗ là rửa vết thương ngay
+    dưới vòi nước sạch với xà phòng. Để vết thương chảy tự nhiên trong thời gian ngắn
+    nếu đang chảy máu. [pause]
+- schema_version: '1.0'
+  id: N68
+  text: Tránh nặn bóp vết thương. Hướng dẫn rửa bằng xà phòng ở đây dành cho vết thương
+    trên da.
+  purpose: content
+  claim_id: E03
+  source_marker: '[4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Tránh nặn bóp vết thương. Hướng dẫn rửa bằng xà phòng ở đây dành cho vết
+    thương trên da. [pause]
+- schema_version: '1.0'
+  id: N69
+  text: Việc rửa là sơ cứu tại chỗ. Chuyện có cần dùng thuốc dự phòng hay không vẫn
+    cần được đánh giá.
+  purpose: content
+  claim_id: E03
+  source_marker: '[4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Việc rửa là sơ cứu tại chỗ. Chuyện có cần dùng thuốc dự phòng hay không
+    vẫn cần được đánh giá. [pause]
+- schema_version: '1.0'
+  id: N70
+  text: Sơ cứu rồi đi khám ngay.
+  purpose: content
+  claim_id: E03
+  source_marker: '[4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Sơ cứu rồi đi khám ngay. [pause]
+- schema_version: '1.0'
+  id: N71
+  text: Nơi bạn có thể đến là bệnh viện chuyên khoa truyền nhiễm có dịch vụ PEP hoặc
+    phòng khám ngoại trú HIV có cấp PEP.
+  purpose: content
+  claim_id: E06
+  source_marker: '[5, 6, 7]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Nơi bạn có thể đến là bệnh viện chuyên khoa truyền nhiễm có dịch vụ PEP
+    hoặc phòng khám ngoại trú HIV có cấp PEP. [pause]
+- schema_version: '1.0'
+  id: N72
+  text: Bạn cũng có thể hỏi khoa truyền nhiễm của bệnh viện hoặc trung tâm kiểm soát
+    bệnh tật địa phương xem điểm nào đang tiếp nhận.
+  purpose: content
+  claim_id: E06
+  source_marker: '[5, 6, 7]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Bạn cũng có thể hỏi khoa truyền nhiễm của bệnh viện hoặc trung tâm kiểm
+    soát bệnh tật địa phương xem điểm nào đang tiếp nhận. [pause]
+- schema_version: '1.0'
+  id: N73
+  text: Giờ tiếp nhận và thuốc sẵn có tùy nơi. Nếu cơ sở đầu tiên chưa cấp được, hỏi
+    luôn họ có thể chuyển bạn đến đâu.
+  purpose: content
+  claim_id: E06
+  source_marker: '[5, 6, 7]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Giờ tiếp nhận và thuốc sẵn có tùy nơi. Nếu cơ sở đầu tiên chưa cấp được,
+    hỏi luôn họ có thể chuyển bạn đến đâu. [pause]
+- schema_version: '1.0'
+  id: N74
+  text: Bạn dùng thuốc theo đơn của bác sĩ đủ điều kiện kê PEP. Tránh tự mua thuốc
+    trôi nổi.
+  purpose: content
+  claim_id: E06
+  source_marker: '[5, 6, 7]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Bạn dùng thuốc theo đơn của bác sĩ đủ điều kiện kê PEP. Tránh tự mua thuốc
+    trôi nổi. [pause]
+- schema_version: '1.0'
+  id: N75
+  text: Nút chốt đơn có thể rất nhanh. Đánh giá được cái kim đã đâm vào đâu thì nó
+    chịu.
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[sarcastic] Nút chốt đơn có thể rất nhanh. Đánh giá được cái kim đã đâm
+    vào đâu thì nó chịu.'
+- schema_version: '1.0'
+  id: N76
+  text: Bạn ghi lại giờ xảy ra và kể rõ đã tiếp xúc thế nào. Nếu biết gì về nguồn,
+    hãy nói với bác sĩ. Chỗ nào chưa rõ thì cứ nói vậy.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4, 8]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Bạn ghi lại giờ xảy ra và kể rõ đã tiếp xúc thế nào. Nếu biết gì về nguồn,
+    hãy nói với bác sĩ. Chỗ nào chưa rõ thì cứ nói vậy. [pause]
+- schema_version: '1.0'
+  id: N77
+  text: Khi gặp bác sĩ, bạn có thể hỏi thẳng mình có cần uống liều đầu ngay không.
+    Rồi hỏi luôn lúc nào cần xét nghiệm lại.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Khi gặp bác sĩ, bạn có thể hỏi thẳng mình có cần uống liều đầu ngay không.
+    Rồi hỏi luôn lúc nào cần xét nghiệm lại. [pause]
+- schema_version: '1.0'
+  id: N78
+  text: Quay lại lúc bạn còn phân vân vì thấy mình vẫn khỏe. Sau sự cố nghi phơi nhiễm
+    HIV, bạn đi đánh giá ngay, đừng đợi triệu chứng.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Quay lại lúc bạn còn phân vân vì thấy mình vẫn khỏe. Sau sự cố nghi phơi
+    nhiễm HIV, bạn đi đánh giá ngay, đừng đợi triệu chứng. [pause]
+- schema_version: '1.0'
+  id: N79
+  text: Nếu bác sĩ chỉ định thuốc dự phòng HIV, tức PEP, hãy bắt đầu càng sớm càng
+    tốt. Lý tưởng trong 24 giờ, muộn nhất 72 giờ từ lúc phơi nhiễm.
+  purpose: content
+  claim_id: E01
+  source_marker: '[1, 8]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Nếu bác sĩ chỉ định thuốc dự phòng HIV, tức PEP, hãy bắt đầu càng sớm
+    càng tốt. Lý tưởng trong 24 giờ, muộn nhất 72 giờ từ lúc phơi nhiễm. [pause]
+- schema_version: '1.0'
+  id: N80
+  text: Uống theo đơn mỗi ngày, đủ 28 ngày liên tục.
+  purpose: content
+  claim_id: E02
+  source_marker: '[1, 4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Uống theo đơn mỗi ngày, đủ 28 ngày liên tục. [pause]
+- schema_version: '1.0'
+  id: N81
+  text: Qua 72 giờ vẫn đi khám để được đánh giá và hẹn xét nghiệm.
+  purpose: content
+  claim_id: E01
+  source_marker: '[1, 8]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Qua 72 giờ vẫn đi khám để được đánh giá và hẹn xét nghiệm. [pause]
+- schema_version: '1.0'
+  id: N82
+  text: Nếu bao rách khi quan hệ qua đường âm đạo hoặc hậu môn và có thể tiếp xúc
+    dịch mang HIV, hãy đi đánh giá sớm.
+  purpose: content
+  claim_id: E04
+  source_marker: '[3]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Nếu bao rách khi quan hệ qua đường âm đạo hoặc hậu môn và có thể tiếp
+    xúc dịch mang HIV, hãy đi đánh giá sớm. [pause]
+- schema_version: '1.0'
+  id: N83
+  text: Kim bỏ ngoài cộng đồng đâm xuyên da cũng cần khám. Thường không chỉ định PEP,
+    trừ khi có tình huống ngoại lệ như kim còn máu mới đâm xuyên da.
+  purpose: content
+  claim_id: E05
+  source_marker: '[3, 4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Kim bỏ ngoài cộng đồng đâm xuyên da cũng cần khám. Thường không chỉ định
+    PEP, trừ khi có tình huống ngoại lệ như kim còn máu mới đâm xuyên da. [pause]
+- schema_version: '1.0'
+  id: N84
+  text: Với vết kim đâm, rửa ngay dưới vòi nước sạch bằng xà phòng, tránh nặn bóp
+    rồi đi khám.
+  purpose: content
+  claim_id: E03
+  source_marker: '[4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Với vết kim đâm, rửa ngay dưới vòi nước sạch bằng xà phòng, tránh nặn
+    bóp rồi đi khám. [pause]
+- schema_version: '1.0'
+  id: N85
+  text: Đến bệnh viện chuyên khoa truyền nhiễm hoặc phòng khám ngoại trú HIV có PEP.
+    Hỏi hướng chuyển ngay nếu nơi đó chưa cấp được.
+  purpose: content
+  claim_id: E06
+  source_marker: '[5, 6, 7]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Đến bệnh viện chuyên khoa truyền nhiễm hoặc phòng khám ngoại trú HIV có
+    PEP. Hỏi hướng chuyển ngay nếu nơi đó chưa cấp được. [pause]
+- schema_version: '1.0'
+  id: N86
+  text: Bạn có thể nói với nơi tiếp nhận là mình vừa gặp sự cố và cần được đánh giá
+    xem có chỉ định PEP không.
+  purpose: content
+  claim_id: E06
+  source_marker: '[5, 6, 7]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Bạn có thể nói với nơi tiếp nhận là mình vừa gặp sự cố và cần được đánh
+    giá xem có chỉ định PEP không. [pause]
+- schema_version: '1.0'
+  id: N87
+  text: Dùng thuốc theo đơn. Đừng tự mua thuốc trôi nổi.
+  purpose: content
+  claim_id: E06
+  source_marker: '[5, 6, 7]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: Dùng thuốc theo đơn. Đừng tự mua thuốc trôi nổi. [pause]
+- schema_version: '1.0'
+  id: N88
+  text: Bạn có thể lưu lại để lúc cần nhớ mình phải kể gì khi đi khám.
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Bạn có thể lưu lại để lúc cần nhớ mình phải kể gì khi đi khám.'
+- schema_version: '1.0'
+  id: N89
+  text: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu thấy
+    hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình. Cảm
+    ơn bạn đã xem video!
+  purpose: outro
+  claim_id: null
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên
+    y khoa. Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho
+    chúng mình. Cảm ơn bạn đã xem video!'
+- schema_version: '1.0'
+  id: CL01-H
+  text: 'Rách bao hay dẫm kim tiêm: nghi phơi nhiễm HIV, bạn cần làm gì ngay lúc này?'
+  purpose: clip_hook
+  clip_id: CL01
+  claim_id: null
+  source_marker: null
+  arc_beat: null
+  explainer_layer_id: null
+  delivery: '[curious] Rách bao hay dẫm kim tiêm: nghi phơi nhiễm HIV, bạn cần làm
+    gì ngay lúc này?'
+- schema_version: '1.0'
+  id: CL01-O
+  text: Đi đánh giá ngay. Xem bản đầy đủ trên kênh để biết nên hỏi gì khi đi khám.
+  purpose: clip_outro
+  clip_id: CL01
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: null
+  explainer_layer_id: null
+  delivery: '[pause] Đi đánh giá ngay. Xem bản đầy đủ trên kênh để biết nên hỏi gì
+    khi đi khám.'

@@ -45,6 +45,21 @@ R5_MAX_TAKEAWAY_WORDS = 8
 R5_MAX_ASSET_SCENES = 3
 R5_MAX_STORYSHOT_SHARE = 0.5
 
+_PLACEHOLDER_ACTOR_RE = re.compile(r"^khung_hinh_[a-z0-9_]+$", re.IGNORECASE)
+_PLACEHOLDER_COMPARTMENT_RE = re.compile(r"^canh_s\d+(?:_\d+)*$", re.IGNORECASE)
+_PLACEHOLDER_CHANGE_RE = re.compile(r"^(?:chuyen_nhip(?:_y)?_\d+|hien_the_chot_(?:\d+|ngan))$", re.IGNORECASE)
+_PLACEHOLDER_OUTCOME_RE = re.compile(r"^lam_ro_(?:y_chinh|cau_chot|thong_diep_chinh|noi_dung)(?:_\d+)?$", re.IGNORECASE)
+_INTERNAL_CODE_RE = re.compile(r"(?<![A-Za-zÀ-ỹ0-9])(?:SH|Q|C|S|N)\d+(?![A-Za-zÀ-ỹ0-9])")
+_ARABIC_NUM_RE = re.compile(r"(?<![0-9])\d+(?:[.,]\d+)?(?![0-9])")
+_VI_WORD_RUN_RE = re.compile(r"[a-zA-ZÀ-ỹ]+(?:\s+[a-zA-ZÀ-ỹ]+)*")
+_VI_YEAR_CONTEXT_RE = re.compile(r"\bnăm\s+(?:\d{4}|nay|ngoái|trước|sau|tới|đó|ấy|nào)\b", re.IGNORECASE)
+_VI_UNITS: dict[str, int] = {
+    "không": 0, "một": 1, "mốt": 1, "hai": 2, "ba": 3,
+    "bốn": 4, "tư": 4, "năm": 5, "lăm": 5, "nhăm": 5,
+    "sáu": 6, "bảy": 7, "bẩy": 7, "tám": 8, "chín": 9,
+}
+_VI_NUM_TOKENS = frozenset(_VI_UNITS) | {"mười", "mươi", "chục", "trăm", "nghìn", "ngàn", "linh", "lẻ"}
+
 _TOKEN_RE = re.compile(r"[0-9a-zA-ZÀ-ỹβ]+")
 
 _GENERIC_ANATOMY_LABELS = frozenset({
@@ -198,6 +213,149 @@ _KEY_3D_TO_DOMAIN: dict[str, str] = {
 
 def _norm_text(s: str | None) -> str:
     return " ".join(_TOKEN_RE.findall((s or "").casefold()))
+
+
+def _normalize_number_token(raw: str) -> str:
+    normalized = raw.replace(",", ".")
+    if "." in normalized:
+        normalized = normalized.rstrip("0").rstrip(".")
+    if normalized.isdigit():
+        return str(int(normalized))
+    return normalized
+
+
+def _parse_vi_number_phrase(tokens: list[str]) -> int | None:
+    total = 0
+    current = 0
+    saw_value = False
+    for tok in tokens:
+        if tok in {"linh", "lẻ"}:
+            continue
+        if tok in _VI_UNITS:
+            val = _VI_UNITS[tok]
+            if val < 10 and (
+                (current and current < 100 and current % 10 == 0)
+                or (current and current % 100 == 0)
+                or (current >= 1000 and current % 1000 == 0)
+            ):
+                current += val
+            else:
+                current = current * 10 + val if (saw_value and current < 10) else current + val
+            saw_value = True
+        elif tok == "mười":
+            current = current + 10 if current else 10
+            saw_value = True
+        elif tok in {"mươi", "chục"}:
+            current = (current * 10) if current else 10
+            saw_value = True
+        elif tok == "trăm":
+            current = (current * 100) if current else 100
+            saw_value = True
+        elif tok in {"nghìn", "ngàn"}:
+            total += (current or 1) * 1000
+            current = 0
+            saw_value = True
+        else:
+            return None
+    return total + current if saw_value else None
+
+
+def _extract_numeric_tokens(text: str | None) -> set[str]:
+    """Extract normalized Arabic digits and Vietnamese spoken numbers from text."""
+    raw = text or ""
+    if not raw.strip():
+        return set()
+    numbers = {_normalize_number_token(m.group(0)) for m in _ARABIC_NUM_RE.finditer(raw)}
+    cleaned = _VI_YEAR_CONTEXT_RE.sub(" ", raw)
+    for run in _VI_WORD_RUN_RE.finditer(cleaned):
+        words = run.group(0).casefold().split()
+        idx = 0
+        while idx < len(words):
+            if words[idx] not in _VI_NUM_TOKENS or words[idx] in {"linh", "lẻ"}:
+                idx += 1
+                continue
+            end = idx + 1
+            while end < len(words) and words[end] in _VI_NUM_TOKENS:
+                end += 1
+            phrase = words[idx:end]
+            # Standalone connector tokens without a preceding unit/scale are ignored.
+            val = _parse_vi_number_phrase(phrase)
+            if val is not None:
+                numbers.add(str(val))
+            idx = end
+    return numbers
+
+
+def _placeholder_action_fields(action: R5Action) -> list[str]:
+    bad: list[str] = []
+    if _PLACEHOLDER_ACTOR_RE.match(action.actor.strip()):
+        bad.append(f"actor={action.actor!r}")
+    if _PLACEHOLDER_COMPARTMENT_RE.match(action.compartment.strip()):
+        bad.append(f"compartment={action.compartment!r}")
+    if _PLACEHOLDER_CHANGE_RE.match(action.change.strip()):
+        bad.append(f"change={action.change!r}")
+    if _PLACEHOLDER_OUTCOME_RE.match(action.outcome.strip()):
+        bad.append(f"outcome={action.outcome!r}")
+    return bad
+
+
+def scene_r5_shot_findings(scene: Scene) -> list[dict[str, Any]]:
+    """Return R5 shot-level findings for placeholder actions, internal codes, and data-less ReferenceDistribution.
+
+    ReferenceDistribution criterion: valid only when ``scene.narration`` contains at least one
+    numeric datum/threshold (Arabic digit or Vietnamese spoken number) AND at least one
+    ``text_window`` of that shot contains a matching normalized numeric token.
+    """
+    if scene.visual == "anatomy_3d" or not scene.shots:
+        return []
+    findings: list[dict[str, Any]] = []
+    narration_nums = _extract_numeric_tokens(scene.narration)
+    for shot in scene.shots:
+        placeholder_hits: list[str] = []
+        for action in shot.actions:
+            placeholder_hits.extend(_placeholder_action_fields(action))
+        if placeholder_hits:
+            bad = ", ".join(dict.fromkeys(placeholder_hits))
+            findings.append({
+                "scenes": [scene.id],
+                "shot": shot.id,
+                "rule": "r5.placeholder_action",
+                "message": (
+                    f"action giữ chỗ máy sinh ({bad}); thay bằng chủ thể, vùng/bộ phận, "
+                    f"biến đổi và kết quả hình ảnh cụ thể bám sát lời đọc cảnh {scene.id}"
+                ),
+            })
+        for window in shot.text_windows:
+            codes = list(dict.fromkeys(_INTERNAL_CODE_RE.findall(window.text)))
+            if codes:
+                code_str = ", ".join(codes)
+                findings.append({
+                    "scenes": [scene.id],
+                    "shot": shot.id,
+                    "rule": "r5.internal_code_text",
+                    "message": (
+                        f"text_window '{window.text}' lộ mã nội bộ ({code_str}); "
+                        "bỏ mã nội bộ khỏi chữ trên màn hình và viết nhãn tiếng Việt tự nhiên "
+                        "cho người xem (không ghi Q/C/S/N/SH)"
+                    ),
+                })
+        if shot.component == "ReferenceDistribution":
+            window_nums: set[str] = set()
+            for window in shot.text_windows:
+                window_nums.update(_extract_numeric_tokens(window.text))
+            if not (narration_nums & window_nums):
+                findings.append({
+                    "scenes": [scene.id],
+                    "shot": shot.id,
+                    "rule": "component.ReferenceDistribution.reference_data",
+                    "message": (
+                        "ReferenceDistribution requires số liệu phân bố/ngưỡng tham chiếu trong "
+                        "lời đọc cảnh khớp với nhãn số trong text_windows (chữ số hoặc số đọc thành chữ); "
+                        "nếu cảnh chỉ đổi chữ/kể chuyện, đổi sang TakeawayCard (câu chốt/câu hỏi), "
+                        "StoryShot (kể chuyện có hình minh họa) hoặc ScaleChain (chuỗi cơ chế)"
+                    ),
+                })
+    return findings
 
 
 def _has_kw(norm_text: str, kw: str) -> bool:
@@ -751,6 +909,12 @@ def validate_r5_contract(
             # ScaleChain falls back to tiers from all resolved shots in this scene.
             has_tier = any(shot.tier for shot in scene.shots)
             scene_end = scene.start_frame + scene.duration_frames
+            for finding in scene_r5_shot_findings(scene):
+                component_findings.append(finding)
+                component_issues.append(
+                    f"Scene {scene.id} shot {finding['shot']} frame [{scene.start_frame},{scene_end}): "
+                    f"{finding['message']}; owner=storyboard_director"
+                )
             for shot in scene.shots:
                 if is_main_content_scene:
                     for asset_path in shot.asset_paths:
@@ -785,8 +949,6 @@ def validate_r5_contract(
                         requirements.append(("analyte_label", "a non-empty analyte label before '|'"))
                 if shot.component == "R5LiverLeakSignature" and len(shot.actions) < 3:
                     requirements.append(("action_count", "at least 3 actions"))
-                if shot.component == "ReferenceDistribution" and not shot.text_windows:
-                    requirements.append(("label_window", "a text_window for its visible label"))
                 if shot.component == "ZoomChain":
                     if not shot.tier:
                         requirements.append(("tier", "shot.tier"))

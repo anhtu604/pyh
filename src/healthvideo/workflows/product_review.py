@@ -82,6 +82,8 @@ REPORT = 'reviews/product-review.yaml'
 LOG = 'reviews/product-review-log.yaml'
 MEDICAL_HASH_SYNC_LOG = 'reviews/product/medical-hash-sync-log.yaml'
 REPAIR_CHECKPOINT = 'reviews/product/repair-checkpoint.yaml'
+PRESENTATION_BASELINES = 'reviews/product/presentation-baselines.yaml'
+_PRESENTATION_BASELINES_MAX_PER_FILE = 5
 RENDER_MANIFEST = 'renders/render-manifest.json'
 PASS_SCORE = 7
 MAX_REVIEWS = 4  # one first look plus three surgical fixes, then the doctor sees the score
@@ -1927,6 +1929,70 @@ def finalize_product_repair(project: Path, before: dict[str, bytes], *, guidance
         },
     })
     write_yaml_atomic(sync_log_path, {'version': 1, 'entries': entries})
+    _record_presentation_baselines(root, changed_presentation, new_hashes)
+
+
+def _record_presentation_baselines(
+    root: Path,
+    rels: Iterable[str],
+    expected_hashes: Mapping[str, str] | None = None,
+    *,
+    max_per_file: int = _PRESENTATION_BASELINES_MAX_PER_FILE,
+) -> Path | None:
+    """Persist synced presentation YAML contents keyed by hash so subsequent drift syncs find their baseline."""
+    targets = [rel for rel in sorted(set(rels)) if rel in _PRESENTATION_APPROVAL_KEYS]
+    if not targets:
+        return None
+    path = root / PRESENTATION_BASELINES
+    snapshots: dict[str, list[dict[str, str]]] = {}
+    if path.is_file():
+        try:
+            raw = read_yaml(path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            raw = None
+        if isinstance(raw, Mapping) and isinstance(raw.get('snapshots'), Mapping):
+            for k, rows in raw['snapshots'].items():
+                if isinstance(k, str) and isinstance(rows, list):
+                    snapshots[k] = [
+                        dict(row) for row in rows
+                        if isinstance(row, Mapping)
+                        and isinstance(row.get('hash'), str)
+                        and isinstance(row.get('content'), str)
+                    ]
+    now_iso = datetime.now(UTC).isoformat()
+    changed = False
+    for rel in targets:
+        file_path = root / rel
+        if not file_path.is_file():
+            continue
+        raw_text = file_path.read_text(encoding='utf-8')
+        try:
+            parsed = yaml.safe_load(raw_text)
+        except yaml.YAMLError:
+            continue
+        if not isinstance(parsed, Mapping):
+            continue
+        digest = canonical_json_hash(parsed)
+        expected = expected_hashes.get(rel) if expected_hashes else None
+        if expected and digest != expected:
+            digest = expected
+        rows = [row for row in snapshots.get(rel, []) if row.get('hash') != digest]
+        rows.append({'hash': digest, 'content': raw_text, 'at': now_iso})
+        if max_per_file > 0:
+            rows = rows[-max_per_file:]
+        snapshots[rel] = rows
+        changed = True
+    if not changed:
+        return None
+    write_yaml_atomic(
+        path,
+        {
+            'version': 1,
+            'updated_at': now_iso,
+            'snapshots': snapshots,
+        },
+    )
+    return path
 
 
 def save_repair_checkpoint(project: Path, before: Mapping[str, bytes]) -> Path | None:
@@ -1985,11 +2051,39 @@ def _load_approved_presentation_baselines(
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             rounds = []
 
+    saved_snapshots: Mapping[str, Any] = {}
+    baselines_path = root / PRESENTATION_BASELINES
+    if baselines_path.is_file():
+        try:
+            raw_baselines = read_yaml(baselines_path)
+            if isinstance(raw_baselines, Mapping) and isinstance(raw_baselines.get('snapshots'), Mapping):
+                saved_snapshots = raw_baselines['snapshots']
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            saved_snapshots = {}
+
     for rel in sorted(keys):
         expected_hash = approval.artifact_hashes.get(rel)
         if not expected_hash:
             continue
         candidates: list[str] = []
+        raw_saved = saved_snapshots.get(rel)
+        if isinstance(raw_saved, list):
+            matching = [
+                row['content']
+                for row in reversed(raw_saved)
+                if isinstance(row, Mapping)
+                and row.get('hash') == expected_hash
+                and isinstance(row.get('content'), str)
+            ]
+            fallback = [
+                row['content']
+                for row in reversed(raw_saved)
+                if isinstance(row, Mapping)
+                and row.get('hash') != expected_hash
+                and isinstance(row.get('content'), str)
+            ]
+            candidates.extend(matching)
+            candidates.extend(fallback)
         if isinstance(cp_files.get(rel), str):
             candidates.append(cp_files[rel])
         for round_entry in reversed(rounds):
@@ -2211,6 +2305,7 @@ def recover_presentation_approval_drift(project: Path) -> dict[str, Any]:
         'updated_hashes': updated_hashes,
     })
     write_yaml_atomic(sync_log_path, {'version': 1, 'entries': entries})
+    _record_presentation_baselines(root, mismatched, new_hashes)
     clear_repair_checkpoint(project)
     return {
         'status': 'synced',

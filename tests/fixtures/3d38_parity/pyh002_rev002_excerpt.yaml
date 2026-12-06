@@ -1,0 +1,1547 @@
+source: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002
+r5_contract:
+  questions:
+  - id: Q1
+    text: nắm cơm ấy lấy xương ra, hay có thể làm xương cắm sâu hơn?
+    hook_line_id: N02
+    answer_line_ids:
+    - N05
+    - N06
+    - N07
+    - N08
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    - N25
+    - N26
+    - N27
+    - N46
+  - id: Q2
+    text: Xương nằm ở đường ăn, vậy sao lại dính tới mạch máu lớn trong lồng ngực?
+    hook_line_id: N03
+    answer_line_ids:
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N47
+  - id: Q3
+    text: ngay lúc này, đang ngồi ở bàn ăn, bạn làm gì?
+    hook_line_id: N04
+    answer_line_ids:
+    - N01
+    - N28
+    - N29
+    - N30
+    - N31
+    - N32
+    - N33
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    - N48
+  blocks:
+  - id: B1
+    line_ids:
+    - N01
+    - N02
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    question_ids:
+    - Q1
+    takeaway_line_id: N15
+    professional_update: false
+  - id: B2
+    line_ids:
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    question_ids:
+    - Q2
+    takeaway_line_id: N20
+    professional_update: false
+  - id: B3
+    line_ids:
+    - N21
+    - N22
+    - N23
+    - N24
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    question_ids:
+    - Q1
+    - Q2
+    takeaway_line_id: N29
+    professional_update: true
+  - id: B4
+    line_ids:
+    - N30
+    - N31
+    - N32
+    - N33
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    question_ids:
+    - Q3
+    takeaway_line_id: N39
+    professional_update: false
+  - id: B5
+    line_ids:
+    - N46
+    - N47
+    - N48
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    takeaway_line_id: N48
+    professional_update: false
+scenes:
+- schema_version: '1.0'
+  id: S01
+  start_frame: 0
+  duration_frames: 199
+  narration: Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra để no
+    bụng, chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang mắc
+    xương, cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để được
+    khám và lấy xương khi cần.
+  script_line_id: N01
+  claim_id: P01
+  chapter_id: CH01
+  source_marker: null
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/illustrations/s01-rice-ball-set-down.png
+    role: whiteboard
+    pose: null
+  - path: assets/illustrations/s01-stop-eating-pause.png
+    role: whiteboard
+    pose: null
+  - path: assets/illustrations/s01-clinic-walk-in.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/caution.png
+    role: mascot
+    pose: caution
+  mascot_pose: caution
+  visual: whiteboard
+  on_screen_text: Khoan nuốt cơm! Dừng ăn · Không móc họng · Đi khám
+  shots:
+  - id: S01_SH01
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths:
+    - assets/illustrations/s01-rice-ball-set-down.png
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: đó xuống!
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S01_1
+      change: chuyen_nhip_y_1
+      outcome: lam_ro_y_chinh_1
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+    text_windows:
+    - kind: question
+      text: 'Khoan nuốt cơm: đặt xuống ngay!'
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+      claim_ids:
+      - P01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/s01-stop-eating-pause.png
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: đó xuống!
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: xương cá đâu.
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S01_2
+      change: chuyen_nhip_y_2
+      outcome: lam_ro_y_chinh_2
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+    text_windows:
+    - kind: label
+      text: Đặt cơm xuống
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+      claim_ids:
+      - P01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH03
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths:
+    - assets/illustrations/s01-rice-ball-set-down.png
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: xương cá đâu.
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: đến cơ sở y tế
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S01_3
+      change: chuyen_nhip_y_3
+      outcome: lam_ro_y_chinh_3
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+    text_windows:
+    - kind: takeaway
+      text: Dừng ăn · Không tự móc họng
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+      claim_ids:
+      - P01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/s01-clinic-walk-in.png
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: đến cơ sở y tế
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S01_4
+      change: chuyen_nhip_y_4
+      outcome: lam_ro_y_chinh_4
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: label
+      text: Đi khám ngay
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - P01
+      exception_reason: null
+    long_shot_reason: null
+  motion:
+    emphasis: marker-underline-title
+    emphasis_text: Khoan đã bạn ơi
+    transition_in: crash-zoom-punch
+- schema_version: '1.0'
+  id: S30
+  start_frame: 10100
+  duration_frames: 375
+  narration: Giờ tới con số rất dễ bị hiểu ngược. Khi vật sắc nhọn đã nằm trong thực
+    quản, cần nội soi cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6 giờ. Đây là
+    mốc để cơ sở y tế tổ chức điều trị, không phải khoảng thời gian bạn được ngồi
+    chờ ở nhà.
+  script_line_id: N30
+  claim_id: C01
+  chapter_id: CH06
+  source_marker: '[6]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/illustrations/clinic-visit-desk.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/caution.png
+    role: mascot
+    pose: caution
+  mascot_pose: caution
+  visual: whiteboard
+  on_screen_text: Mốc 2 giờ (tối đa 6 giờ) là mốc nội soi, không phải chờ ở nhà
+  shots:
+  - id: S30_SH01
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: thực quản,
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S30_1
+      change: chuyen_nhip_y_1
+      outcome: lam_ro_y_chinh_1
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: thực quản,
+    text_windows:
+    - kind: label
+      text: Vật sắc nhọn
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: thực quản,
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S30_SH02
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: thực quản,
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: 2 giờ và muộn nhất
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S30_2
+      change: chuyen_nhip_y_2
+      outcome: lam_ro_y_chinh_2
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: thực quản,
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: 2 giờ và muộn nhất
+    text_windows:
+    - kind: label
+      text: Trong 2 giờ
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: thực quản,
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: 2 giờ và muộn nhất
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S30_SH03
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: 2 giờ và muộn nhất
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: không phải khoảng
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S30_3
+      change: chuyen_nhip_y_3
+      outcome: lam_ro_y_chinh_3
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: 2 giờ và muộn nhất
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: không phải khoảng
+    text_windows:
+    - kind: label
+      text: Mốc 6 giờ
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: 2 giờ và muộn nhất
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: không phải khoảng
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S30_SH04
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: không phải khoảng
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S30_4
+      change: chuyen_nhip_y_4
+      outcome: lam_ro_y_chinh_4
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: không phải khoảng
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: label
+      text: Mốc điều trị
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: không phải khoảng
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  motion:
+    transition_in: wipe-transitions
+- schema_version: '1.0'
+  id: S31
+  start_frame: 10475
+  duration_frames: 330
+  narration: 'Nghe tới sáu giờ, đừng mừng thầm kiểu: còn tận nửa buổi, đủ thử hết
+    mẹo dân gian rồi đi viện sau. Mốc ấy không phải voucher giảm giá cho sự chần chừ.
+    Nghi mắc xương thì đến cơ sở y tế để được khám ngay. Bác sĩ khám mới biết ca của
+    bạn có thuộc nhóm cần nội soi cấp cứu hay không.'
+  script_line_id: N31
+  claim_id: C01
+  chapter_id: CH06
+  source_marker: '[6]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/brand/explain.png
+    role: mascot
+    pose: explain
+  mascot_pose: explain
+  visual: whiteboard
+  on_screen_text: Đừng chờ 6 giờ để thử thêm mẹo — đi khám sớm
+  shots:
+  - id: S31_SH01
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N31
+      phrase: đủ thử hết
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S31_1
+      change: chuyen_nhip_y_1
+      outcome: lam_ro_y_chinh_1
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: đủ thử hết
+    text_windows:
+    - kind: label
+      text: Mốc 6 giờ
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: đủ thử hết
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S31_SH02
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N31
+      phrase: đủ thử hết
+    end:
+      kind: phrase
+      line_id: N31
+      phrase: sự chần chừ.
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S31_2
+      change: chuyen_nhip_y_2
+      outcome: lam_ro_y_chinh_2
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: đủ thử hết
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: sự chần chừ.
+    text_windows:
+    - kind: label
+      text: Đừng chần chừ
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: đủ thử hết
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: sự chần chừ.
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S31_SH03
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N31
+      phrase: sự chần chừ.
+    end:
+      kind: phrase
+      line_id: N31
+      phrase: Bác sĩ khám mới biết
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S31_3
+      change: chuyen_nhip_y_3
+      outcome: lam_ro_y_chinh_3
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: sự chần chừ.
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: Bác sĩ khám mới biết
+    text_windows:
+    - kind: takeaway
+      text: Nghi mắc xương hãy đi khám sớm
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: sự chần chừ.
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: Bác sĩ khám mới biết
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S31_SH04
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N31
+      phrase: Bác sĩ khám mới biết
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S31_4
+      change: chuyen_nhip_y_4
+      outcome: lam_ro_y_chinh_4
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: Bác sĩ khám mới biết
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: label
+      text: Khám phân loại
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: Bác sĩ khám mới biết
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+- schema_version: '1.0'
+  id: S32
+  start_frame: 10805
+  duration_frames: 394
+  narration: Chụp cắt lớp vi tính, gọi ngắn là chụp CT, được đặt ra khi bác sĩ nghi
+    có thủng thực quản hoặc biến chứng cần phẫu thuật. Không phải ai vừa thấy vướng
+    sau bữa cá cũng phải chụp; chỉ định này tùy vào thăm khám trực tiếp.
+  script_line_id: N32
+  claim_id: C01
+  chapter_id: CH06
+  source_marker: '[6]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/brand/point_up.png
+    role: mascot
+    pose: point_up
+  mascot_pose: point_up
+  visual: whiteboard
+  on_screen_text: Chụp CT khi bác sĩ nghi thủng hoặc cần đánh giá biến chứng
+  shots:
+  - id: S32_SH01
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N32
+      phrase: khi bác sĩ nghi
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S32_1
+      change: chuyen_nhip_y_1
+      outcome: lam_ro_y_chinh_1
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: khi bác sĩ nghi
+    text_windows:
+    - kind: label
+      text: Thăm khám
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: khi bác sĩ nghi
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S32_SH02
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N32
+      phrase: khi bác sĩ nghi
+    end:
+      kind: phrase
+      line_id: N32
+      phrase: cần phẫu thuật.
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S32_2
+      change: chuyen_nhip_y_2
+      outcome: lam_ro_y_chinh_2
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: khi bác sĩ nghi
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: cần phẫu thuật.
+    text_windows:
+    - kind: label
+      text: Nghi thủng
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: khi bác sĩ nghi
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: cần phẫu thuật.
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S32_SH03
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N32
+      phrase: cần phẫu thuật.
+    end:
+      kind: phrase
+      line_id: N32
+      phrase: cũng phải chụp;
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S32_3
+      change: chuyen_nhip_y_3
+      outcome: lam_ro_y_chinh_3
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: cần phẫu thuật.
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: cũng phải chụp;
+    text_windows:
+    - kind: label
+      text: Chỉ định CT
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: cần phẫu thuật.
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: cũng phải chụp;
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S32_SH04
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N32
+      phrase: cũng phải chụp;
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S32_4
+      change: chuyen_nhip_y_4
+      outcome: lam_ro_y_chinh_4
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: cũng phải chụp;
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: label
+      text: Khám trực tiếp
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: cũng phải chụp;
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+script_lines:
+- schema_version: '1.0'
+  id: N01
+  text: Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra để no bụng,
+    chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang mắc xương,
+    cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để được khám và
+    lấy xương khi cần.
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[pause] Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra
+    để no bụng, chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang
+    mắc xương, cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để
+    được khám và lấy xương khi cần.'
+- schema_version: '1.0'
+  id: N02
+  text: 'Cảnh quen thuộc nhé. Bạn ăn cá, nuốt miếng cơm thì thấy vướng. Cả bàn xúm
+    lại, người bảo nuốt cục cơm cho trôi, người bảo nuốt thêm một miếng nữa. Câu hỏi
+    thứ nhất: nắm cơm ấy lấy xương ra, hay có thể làm xương cắm sâu hơn?'
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[curious] Cảnh quen thuộc nhé. Bạn ăn cá, nuốt miếng cơm thì thấy vướng.
+    Cả bàn xúm lại, người bảo nuốt cục cơm cho trôi, người bảo nuốt thêm một miếng
+    nữa. Câu hỏi thứ nhất: nắm cơm ấy lấy xương ra, hay có thể làm xương cắm sâu hơn?'
+- schema_version: '1.0'
+  id: N03
+  text: Câu hỏi thứ hai nghe giật mình hơn. Xương nằm ở đường ăn, vậy sao lại dính
+    tới mạch máu lớn trong lồng ngực? Và có phải hóc xương là kiểu gì cũng gặp chuyện
+    đó không?
+  purpose: content
+  claim_id: M05
+  source_marker: '[2]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[curious] Câu hỏi thứ hai nghe giật mình hơn. Xương nằm ở đường ăn, vậy
+    sao lại dính tới mạch máu lớn trong lồng ngực? Và có phải hóc xương là kiểu gì
+    cũng gặp chuyện đó không?'
+- schema_version: '1.0'
+  id: N04
+  text: 'Câu hỏi thứ ba là câu gấp nhất: ngay lúc này, đang ngồi ở bàn ăn, bạn làm
+    gì? Câu trả lời có đúng ba bước, tí nữa mình nói đủ. Còn bây giờ, mình đi theo
+    miếng cơm xuống họng, xem nó gặp chiếc xương ở chỗ nào. Xong rồi bạn tự quyết
+    định có nên tin cái mẹo này không.'
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[pause] Câu hỏi thứ ba là câu gấp nhất: ngay lúc này, đang ngồi ở bàn
+    ăn, bạn làm gì? Câu trả lời có đúng ba bước, tí nữa mình nói đủ. Còn bây giờ,
+    mình đi theo miếng cơm xuống họng, xem nó gặp chiếc xương ở chỗ nào. Xong rồi
+    bạn tự quyết định có nên tin cái mẹo này không.'
+- schema_version: '1.0'
+  id: N05
+  text: 'Mỗi lần bạn nuốt, miếng ăn đi một tuyến khá cố định: từ miệng, qua hầu, trượt
+    xuống một ống dẫn rồi tới dạ dày. Nghe êm như đường một chiều không có đèn đỏ.
+    Vậy chuyện dính tới mạch máu lớn nằm ở đâu trên tuyến đường này?'
+  purpose: content
+  claim_id: M02
+  source_marker: '[3]'
+  arc_beat: 2
+  explainer_layer_id: L1
+  delivery: '[pause] Mỗi lần bạn nuốt, miếng ăn đi một tuyến khá cố định: từ miệng,
+    qua hầu, trượt xuống một ống dẫn rồi tới dạ dày. Nghe êm như đường một chiều không
+    có đèn đỏ. Vậy chuyện dính tới mạch máu lớn nằm ở đâu trên tuyến đường này?'
+- schema_version: '1.0'
+  id: N06
+  text: Ống dẫn ấy là thực quản. Nó có mấy chỗ thắt hẹp tự nhiên dễ làm dị vật mắc
+    lại. Nhưng chỉ một đoạn hẹp nằm sát mạch máu rất lớn trong lồng ngực. Hai ống
+    là hai lòng riêng, không thông nhau, chỉ là hàng xóm vách sát vách. Nên không
+    phải ca mắc xương nào cũng nằm ngay sát mạch máu lớn.
+  purpose: content
+  claim_id: M01
+  source_marker: '[2]'
+  arc_beat: 2
+  explainer_layer_id: L1
+  delivery: '[pause] Ống dẫn ấy là thực quản. Nó có mấy chỗ thắt hẹp tự nhiên dễ làm
+    dị vật mắc lại. Nhưng chỉ một đoạn hẹp nằm sát mạch máu rất lớn trong lồng ngực.
+    Hai ống là hai lòng riêng, không thông nhau, chỉ là hàng xóm vách sát vách. Nên
+    không phải ca mắc xương nào cũng nằm ngay sát mạch máu lớn.'
+- schema_version: '1.0'
+  id: N07
+  text: Bình thường với cơm, rau, canh thì tuyến vận chuyển này trôi êm ru, chẳng
+    ai phải bận tâm. Thức ăn mềm đi qua rất gọn. Nhưng nếu trên đường đi lại có một
+    vật cứng và sắc đang vướng sẵn, liệu nhét thêm đồ ăn vào có kéo nó trôi theo dễ
+    như vậy không?
+  purpose: content
+  claim_id: M02
+  source_marker: '[3]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: '[pause] Bình thường với cơm, rau, canh thì tuyến vận chuyển này trôi
+    êm ru, chẳng ai phải bận tâm. Thức ăn mềm đi qua rất gọn. Nhưng nếu trên đường
+    đi lại có một vật cứng và sắc đang vướng sẵn, liệu nhét thêm đồ ăn vào có kéo
+    nó trôi theo dễ như vậy không?'
+- schema_version: '1.0'
+  id: N08
+  text: Cái mẹo nuốt cơm nghe hợp lý lắm. Cơm trôi xuống thì xương cá cũng ngoan ngoãn
+    khoác tay đi theo, như hai người bạn cùng đi xe buýt. Tiếc là xương cá không mua
+    vé. Cố nuốt nắm cơm để đẩy xương có thể làm xương cắm sâu hơn và di chuyển vào
+    mô.
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Cái mẹo nuốt cơm nghe hợp lý lắm. Cơm trôi xuống thì xương cá
+    cũng ngoan ngoãn khoác tay đi theo, như hai người bạn cùng đi xe buýt. Tiếc là
+    xương cá không mua vé. Cố nuốt nắm cơm để đẩy xương có thể làm xương cắm sâu hơn
+    và di chuyển vào mô.'
+- schema_version: '1.0'
+  id: N09
+  text: Vì sao lại thế? Nghĩ tới chuyện quen thuộc thôi. Bạn ấn cả lòng bàn tay lên
+    da thì chẳng sao. Dồn đúng lực ấy vào đầu một chiếc tăm nhọn thì bạn rụt tay lại
+    ngay. Lực vẫn thế, cái khác đi là diện tích chạm vào da.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Vì sao lại thế? Nghĩ tới chuyện quen thuộc thôi. Bạn ấn cả lòng
+    bàn tay lên da thì chẳng sao. Dồn đúng lực ấy vào đầu một chiếc tăm nhọn thì bạn
+    rụt tay lại ngay. Lực vẫn thế, cái khác đi là diện tích chạm vào da.'
+- schema_version: '1.0'
+  id: N10
+  text: Xương cá cũng vậy. Mũi xương rất bé, nên lực nào đẩy vào cũng dồn lên chỗ
+    chạm bé tí đó. Miếng cơm phía sau thì mềm thật. Nhưng thành thực quản đâu biết
+    cơm mềm, nó chỉ cảm thấy một điểm bị tì rất mạnh.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[curious] Xương cá cũng vậy. Mũi xương rất bé, nên lực nào đẩy vào cũng
+    dồn lên chỗ chạm bé tí đó. Miếng cơm phía sau thì mềm thật. Nhưng thành thực quản
+    đâu biết cơm mềm, nó chỉ cảm thấy một điểm bị tì rất mạnh.'
+- schema_version: '1.0'
+  id: N11
+  text: Vật lý gọi đó là áp lực, bằng lực chia cho diện tích tiếp xúc. Không chỉ có
+    lực từ miếng ăn đẩy xuống, bản thân thành thực quản cũng ép lên dị vật đang mắc.
+    Dồn vào điểm tỳ bé tí ở đầu nhọn, áp lực tăng vọt nên thành ống rất dễ bị tổn
+    thương.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Vật lý gọi đó là áp lực, bằng lực chia cho diện tích tiếp xúc.
+    Không chỉ có lực từ miếng ăn đẩy xuống, bản thân thành thực quản cũng ép lên dị
+    vật đang mắc. Dồn vào điểm tỳ bé tí ở đầu nhọn, áp lực tăng vọt nên thành ống
+    rất dễ bị tổn thương.'
+- schema_version: '1.0'
+  id: N12
+  text: 'Nói vậy chứ chưa ai đo được nắm cơm đẩy mạnh cỡ nào, hay ép xương sâu thêm
+    mấy milimét. Mô hình điểm tì chỉ giải thích cơ chế, không cho ra con số. Nên gặp
+    chuyên gia mạng nào phán số chắc nịch như đã gắn cảm biến trong họng bạn, cứ hỏi
+    lại: số này đo ở đâu?'
+  purpose: content
+  claim_id: M03
+  source_marker: '[4]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[sarcastic] Nói vậy chứ chưa ai đo được nắm cơm đẩy mạnh cỡ nào, hay
+    ép xương sâu thêm mấy milimét. Mô hình điểm tì chỉ giải thích cơ chế, không cho
+    ra con số. Nên gặp chuyên gia mạng nào phán số chắc nịch như đã gắn cảm biến trong
+    họng bạn, cứ hỏi lại: số này đo ở đâu?'
+- schema_version: '1.0'
+  id: N13
+  text: 'Công bằng mà nói, không phải ai cố nuốt cơm cũng bị thủng thực quản. Nhưng
+    những ca được ghi lại mô tả đúng kịch bản này: cố nuốt nắm cơm hay thức ăn khô,
+    xương cắm sâu hơn và di chuyển vào mô. Cược một nắm cơm vào chuyện đó thì lời
+    chẳng thấy đâu, rủi ro thì thấy rõ.'
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Công bằng mà nói, không phải ai cố nuốt cơm cũng bị thủng thực
+    quản. Nhưng những ca được ghi lại mô tả đúng kịch bản này: cố nuốt nắm cơm hay
+    thức ăn khô, xương cắm sâu hơn và di chuyển vào mô. Cược một nắm cơm vào chuyện
+    đó thì lời chẳng thấy đâu, rủi ro thì thấy rõ.'
+- schema_version: '1.0'
+  id: N14
+  text: 'Có người còn thỏa hiệp: nắm to quá thì vo viên nhỏ thôi, như đàm phán với
+    cái xương. Nghe khôn đấy. Nhưng chưa nghiên cứu nào so nắm nhỏ với nắm to, và
+    cũng chẳng có cái gọi là định mức cơm an toàn. Cổ họng bạn không phải phòng thử
+    nghiệm cơm cỡ nhỏ.'
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[sarcastic] Có người còn thỏa hiệp: nắm to quá thì vo viên nhỏ thôi,
+    như đàm phán với cái xương. Nghe khôn đấy. Nhưng chưa nghiên cứu nào so nắm nhỏ
+    với nắm to, và cũng chẳng có cái gọi là định mức cơm an toàn. Cổ họng bạn không
+    phải phòng thử nghiệm cơm cỡ nhỏ.'
+- schema_version: '1.0'
+  id: N15
+  text: Cố đẩy có thể làm xương cắm sâu. Miếng cơm mềm thật, nhưng thứ tì vào thành
+    thực quản của bạn là đầu xương cứng và nhọn. Cảm giác dễ nuốt chỉ nói về cơm,
+    nó chẳng nói gì về chiếc xương.
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Cố đẩy có thể làm xương cắm sâu. Miếng cơm mềm thật, nhưng thứ
+    tì vào thành thực quản của bạn là đầu xương cứng và nhọn. Cảm giác dễ nuốt chỉ
+    nói về cơm, nó chẳng nói gì về chiếc xương.'
+- schema_version: '1.0'
+  id: N16
+  text: 'Sang câu hỏi gây hồi hộp nhất: mạch máu lớn. Thực quản có ba chỗ hẹp tự nhiên:
+    cơ thắt trên, đoạn giữa ngang mạch máu lớn và phế quản gốc trái, và cơ thắt dưới.
+    Dị vật có thể mắc ở bất kỳ chỗ nào trong ba đoạn ấy. Chỉ riêng đoạn giữa nằm sát
+    mạch lớn, nên không phải ca mắc xương nào cũng ở ngay cạnh mạch máu lớn.'
+  purpose: content
+  claim_id: M01
+  source_marker: '[2]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: '[pause] Sang câu hỏi gây hồi hộp nhất: mạch máu lớn. Thực quản có ba
+    chỗ hẹp tự nhiên: cơ thắt trên, đoạn giữa ngang mạch máu lớn và phế quản gốc trái,
+    và cơ thắt dưới. Dị vật có thể mắc ở bất kỳ chỗ nào trong ba đoạn ấy. Chỉ riêng
+    đoạn giữa nằm sát mạch lớn, nên không phải ca mắc xương nào cũng ở ngay cạnh mạch
+    máu lớn.'
+- schema_version: '1.0'
+  id: N17
+  text: 'Từ chiếc xương tới mạch máu còn thiếu một bước: xương phải xuyên qua thành
+    thực quản ở chỗ nằm sát mạch. Có đủ cả vị trí lẫn bước xuyên thành thì mạch mới
+    bị tổn thương. Bỏ hai điều kiện ấy đi rồi nối thẳng nắm cơm với thủng động mạch
+    thì chỉ là ghép chuyện cho kịch tính.'
+  purpose: content
+  claim_id: M05
+  source_marker: '[2]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: '[pause] Từ chiếc xương tới mạch máu còn thiếu một bước: xương phải xuyên
+    qua thành thực quản ở chỗ nằm sát mạch. Có đủ cả vị trí lẫn bước xuyên thành thì
+    mạch mới bị tổn thương. Bỏ hai điều kiện ấy đi rồi nối thẳng nắm cơm với thủng
+    động mạch thì chỉ là ghép chuyện cho kịch tính.'
+- schema_version: '1.0'
+  id: N18
+  text: Mạch lớn ấy là động mạch chủ. Khi bị tổn thương, nó có thể thành giả phình
+    hoặc có đường rò với thực quản. Nghe tên đã thấy ghê, nhưng đó là biến chứng có
+    thể xảy ra, không phải bản án cho mọi người hóc xương.
+  purpose: content
+  claim_id: M05
+  source_marker: '[2]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: '[pause] Mạch lớn ấy là động mạch chủ. Khi bị tổn thương, nó có thể thành
+    giả phình hoặc có đường rò với thực quản. Nghe tên đã thấy ghê, nhưng đó là biến
+    chứng có thể xảy ra, không phải bản án cho mọi người hóc xương.'
+- schema_version: '1.0'
+  id: N19
+  text: Ngồi ở bàn ăn, chẳng ai có mắt tia X để biết xương mình nằm nông hay sát động
+    mạch chủ. Biết rằng không phải ai nuốt cơm cũng thủng mạch, bạn cũng đừng nhẹ
+    dạ nghĩ thôi chắc mình hên rồi xúc thêm một thìa. Hên xui để dành cho xổ số, xương
+    cá thì nên để bác sĩ xem.
+  purpose: content
+  claim_id: M05
+  source_marker: '[2]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: '[sarcastic] Ngồi ở bàn ăn, chẳng ai có mắt tia X để biết xương mình nằm
+    nông hay sát động mạch chủ. Biết rằng không phải ai nuốt cơm cũng thủng mạch,
+    bạn cũng đừng nhẹ dạ nghĩ thôi chắc mình hên rồi xúc thêm một thìa. Hên xui để
+    dành cho xổ số, xương cá thì nên để bác sĩ xem.'
+- schema_version: '1.0'
+  id: N20
+  text: Nguy hiểm phụ thuộc vị trí xuyên thành. Muốn nói tới động mạch chủ thì phải
+    hỏi chiếc xương nằm ở đâu và có xuyên thành hay chưa. Đừng xem nhẹ vật sắc mắc
+    lại, nhưng cũng đừng coi tổn thương mạch là chuyện chắc chắn.
+  purpose: content
+  claim_id: M05
+  source_marker: '[2]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: '[pause] Nguy hiểm phụ thuộc vị trí xuyên thành. Muốn nói tới động mạch
+    chủ thì phải hỏi chiếc xương nằm ở đâu và có xuyên thành hay chưa. Đừng xem nhẹ
+    vật sắc mắc lại, nhưng cũng đừng coi tổn thương mạch là chuyện chắc chắn.'
+- schema_version: '1.0'
+  id: N21
+  text: 'Giờ tới một chuyện có thật: báo cáo ca năm 2026. Người bệnh là một phụ nữ
+    54 tuổi, đã thử nuốt cơm để gỡ xương nhưng không thành công. Sau đó chị bị thủng
+    thực quản, rồi xuất hiện giả phình động mạch chủ. Đó là diễn biến ở một người.'
+  purpose: content
+  claim_id: C02
+  source_marker: '[5]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Giờ tới một chuyện có thật: báo cáo ca năm 2026. Người bệnh là
+    một phụ nữ 54 tuổi, đã thử nuốt cơm để gỡ xương nhưng không thành công. Sau đó
+    chị bị thủng thực quản, rồi xuất hiện giả phình động mạch chủ. Đó là diễn biến
+    ở một người.'
+- schema_version: '1.0'
+  id: N22
+  text: 'Nghe xong rất dễ phán ngay: tại nắm cơm! Khoan đã. Xương hình dạng ra sao,
+    cắm ở đâu, tổn thương diễn tiến thế nào, một ca không tách riêng được vai trò
+    của nắm cơm khỏi mấy thứ đó. Ca bệnh kể một chuyện đã xảy ra, nó không chỉ tay
+    vào thủ phạm.'
+  purpose: content
+  claim_id: C02
+  source_marker: '[5]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[curious] Nghe xong rất dễ phán ngay: tại nắm cơm! Khoan đã. Xương hình
+    dạng ra sao, cắm ở đâu, tổn thương diễn tiến thế nào, một ca không tách riêng
+    được vai trò của nắm cơm khỏi mấy thứ đó. Ca bệnh kể một chuyện đã xảy ra, nó
+    không chỉ tay vào thủ phạm.'
+- schema_version: '1.0'
+  id: N23
+  text: Một ca cũng không cho biết cứ bao nhiêu người hóc xương thì có một người gặp
+    biến chứng mạch. Muốn có con số đó phải theo dõi cả một nhóm người đủ lớn. Ca
+    này chỉ cho bạn biết biến chứng nặng là có thật, chưa cho bạn con số để tính vận
+    may của mình.
+  purpose: content
+  claim_id: C02
+  source_marker: '[5]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Một ca cũng không cho biết cứ bao nhiêu người hóc xương thì có
+    một người gặp biến chứng mạch. Muốn có con số đó phải theo dõi cả một nhóm người
+    đủ lớn. Ca này chỉ cho bạn biết biến chứng nặng là có thật, chưa cho bạn con số
+    để tính vận may của mình.'
+- schema_version: '1.0'
+  id: N24
+  text: Mình tra lại y văn tới ngày 25 tháng 11 năm 2026. Ca bệnh năm 2026 vừa kể
+    là báo cáo lâm sàng mới nhất tìm được về tình huống này. Dù vậy, một ca lẻ chưa
+    đủ để đổi khuyến cáo, và cũng chưa chứng minh riêng nắm cơm gây tổn thương động
+    mạch chủ.
+  purpose: content
+  claim_id: C02
+  source_marker: '[5]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Mình tra lại y văn tới ngày 25 tháng 11 năm 2026. Ca bệnh năm
+    2026 vừa kể là báo cáo lâm sàng mới nhất tìm được về tình huống này. Dù vậy, một
+    ca lẻ chưa đủ để đổi khuyến cáo, và cũng chưa chứng minh riêng nắm cơm gây tổn
+    thương động mạch chủ.'
+- schema_version: '1.0'
+  id: N25
+  text: Phần nguy cơ xương di chuyển khi cố nuốt lấy từ bài tổng quan của Li và cộng
+    sự. Bài xuất bản ngày 23 tháng 4 năm 2025, mình đọc lại ngày 25 tháng 11 năm 2026.
+    Bài này chủ yếu gom từ các ca bệnh và chuỗi ca.
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Phần nguy cơ xương di chuyển khi cố nuốt lấy từ bài tổng quan
+    của Li và cộng sự. Bài xuất bản ngày 23 tháng 4 năm 2025, mình đọc lại ngày 25
+    tháng 11 năm 2026. Bài này chủ yếu gom từ các ca bệnh và chuỗi ca.'
+- schema_version: '1.0'
+  id: N26
+  text: Ca có biến chứng thì dễ được viết thành báo cáo hơn, nên câu chuyện trong
+    bài nghiêng về phía chuyện xấu. Bài giúp nhận ra điều gì có thể xảy ra, nhưng
+    chưa có nhóm nuốt cơm đem so với nhóm không nuốt. Vì vậy chưa ai tính được nắm
+    cơm làm nguy cơ tăng thêm bao nhiêu.
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Ca có biến chứng thì dễ được viết thành báo cáo hơn, nên câu
+    chuyện trong bài nghiêng về phía chuyện xấu. Bài giúp nhận ra điều gì có thể xảy
+    ra, nhưng chưa có nhóm nuốt cơm đem so với nhóm không nuốt. Vì vậy chưa ai tính
+    được nắm cơm làm nguy cơ tăng thêm bao nhiêu.'
+- schema_version: '1.0'
+  id: N27
+  text: Tính tới ngày 25 tháng 11 năm 2026, vẫn chưa có thử nghiệm lâm sàng hay tổng
+    quan hệ thống mới nào đo lực đẩy của nắm cơm. Chuyện đo trực tiếp ở người đang
+    hóc xương gần như bất khả thi vì lý do thực tế và an toàn nghiên cứu.
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Tính tới ngày 25 tháng 11 năm 2026, vẫn chưa có thử nghiệm lâm
+    sàng hay tổng quan hệ thống mới nào đo lực đẩy của nắm cơm. Chuyện đo trực tiếp
+    ở người đang hóc xương gần như bất khả thi vì lý do thực tế và an toàn nghiên
+    cứu.'
+- schema_version: '1.0'
+  id: N28
+  text: Với vật sắc trong thực quản ở người trưởng thành, mốc hiện dùng là hướng dẫn
+    năm 2016 của ESGE, hội nội soi tiêu hóa châu Âu. Tài liệu này khuyến cáo nội soi
+    điều trị cấp cứu ở mức mạnh. Chất lượng bằng chứng đi kèm được xếp ở mức thấp.
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Với vật sắc trong thực quản ở người trưởng thành, mốc hiện dùng
+    là hướng dẫn năm 2016 của ESGE, hội nội soi tiêu hóa châu Âu. Tài liệu này khuyến
+    cáo nội soi điều trị cấp cứu ở mức mạnh. Chất lượng bằng chứng đi kèm được xếp
+    ở mức thấp.'
+- schema_version: '1.0'
+  id: N29
+  text: 'Tính tới lần tra cứu này, chưa có cập nhật mới nào đủ chắc để thay hướng
+    dẫn năm 2016 ấy. Và dù còn thiếu con số riêng về nắm cơm, việc người nghi mắc
+    xương cần làm vẫn rất rõ ràng: đến cơ sở y tế.'
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Tính tới lần tra cứu này, chưa có cập nhật mới nào đủ chắc để
+    thay hướng dẫn năm 2016 ấy. Và dù còn thiếu con số riêng về nắm cơm, việc người
+    nghi mắc xương cần làm vẫn rất rõ ràng: đến cơ sở y tế.'
+- schema_version: '1.0'
+  id: N30
+  text: Giờ tới con số rất dễ bị hiểu ngược. Khi vật sắc nhọn đã nằm trong thực quản,
+    cần nội soi cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6 giờ. Đây là mốc để
+    cơ sở y tế tổ chức điều trị, không phải khoảng thời gian bạn được ngồi chờ ở nhà.
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Giờ tới con số rất dễ bị hiểu ngược. Khi vật sắc nhọn đã nằm
+    trong thực quản, cần nội soi cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6
+    giờ. Đây là mốc để cơ sở y tế tổ chức điều trị, không phải khoảng thời gian bạn
+    được ngồi chờ ở nhà.'
+- schema_version: '1.0'
+  id: N31
+  text: 'Nghe tới sáu giờ, đừng mừng thầm kiểu: còn tận nửa buổi, đủ thử hết mẹo dân
+    gian rồi đi viện sau. Mốc ấy không phải voucher giảm giá cho sự chần chừ. Nghi
+    mắc xương thì đến cơ sở y tế để được khám ngay. Bác sĩ khám mới biết ca của bạn
+    có thuộc nhóm cần nội soi cấp cứu hay không.'
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[sarcastic] Nghe tới sáu giờ, đừng mừng thầm kiểu: còn tận nửa buổi,
+    đủ thử hết mẹo dân gian rồi đi viện sau. Mốc ấy không phải voucher giảm giá cho
+    sự chần chừ. Nghi mắc xương thì đến cơ sở y tế để được khám ngay. Bác sĩ khám
+    mới biết ca của bạn có thuộc nhóm cần nội soi cấp cứu hay không.'
+- schema_version: '1.0'
+  id: N32
+  text: Chụp cắt lớp vi tính, gọi ngắn là chụp CT, được đặt ra khi bác sĩ nghi có
+    thủng thực quản hoặc biến chứng cần phẫu thuật. Không phải ai vừa thấy vướng sau
+    bữa cá cũng phải chụp; chỉ định này tùy vào thăm khám trực tiếp.
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Chụp cắt lớp vi tính, gọi ngắn là chụp CT, được đặt ra khi bác
+    sĩ nghi có thủng thực quản hoặc biến chứng cần phẫu thuật. Không phải ai vừa thấy
+    vướng sau bữa cá cũng phải chụp; chỉ định này tùy vào thăm khám trực tiếp.'
+- schema_version: '1.0'
+  id: N33
+  text: Vị trí xương mắc và mức độ tổn thương ở mỗi người mỗi khác. Vì vậy cách lấy
+    xương cũng khác nhau, không có một kiểu gắp chung cho tất cả.
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Vị trí xương mắc và mức độ tổn thương ở mỗi người mỗi khác. Vì
+    vậy cách lấy xương cũng khác nhau, không có một kiểu gắp chung cho tất cả.'
+- schema_version: '1.0'
+  id: N34
+  text: 'Mẹo ở nhà là tự đẩy mù trong bóng tối, chẳng biết mũi xương đang quay chiều
+    nào. Còn tại cơ sở y tế, bác sĩ lấy dị vật dưới quan sát trực tiếp. Khác biệt
+    nằm ở đúng một chỗ: có nhìn thấy chiếc xương hay không.'
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[sarcastic] Mẹo ở nhà là tự đẩy mù trong bóng tối, chẳng biết mũi xương
+    đang quay chiều nào. Còn tại cơ sở y tế, bác sĩ lấy dị vật dưới quan sát trực
+    tiếp. Khác biệt nằm ở đúng một chỗ: có nhìn thấy chiếc xương hay không.'
+- schema_version: '1.0'
+  id: N35
+  text: Bước một, dừng ăn. Đặt đũa xuống ngay. Đừng cố nuốt nốt nắm cơm người bên
+    cạnh vừa đưa, cũng đừng thử thêm món khác xem xương có chịu trôi không. Xương
+    cá đâu phải khách đi chọn món.
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Bước một, dừng ăn. Đặt đũa xuống ngay. Đừng cố nuốt nốt nắm cơm
+    người bên cạnh vừa đưa, cũng đừng thử thêm món khác xem xương có chịu trôi không.
+    Xương cá đâu phải khách đi chọn món.'
+- schema_version: '1.0'
+  id: N36
+  text: Bước hai, không tự móc họng. Đừng đưa ngón tay hay bất cứ dụng cụ nào vào
+    cổ họng để tự mò xương. Việc kiểm tra và lấy xương hãy để bác sĩ làm.
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Bước hai, không tự móc họng. Đừng đưa ngón tay hay bất cứ dụng
+    cụ nào vào cổ họng để tự mò xương. Việc kiểm tra và lấy xương hãy để bác sĩ làm.'
+- schema_version: '1.0'
+  id: N37
+  text: Bước ba, đến cơ sở y tế để được khám và lấy xương khi cần. Còn nếu bạn là
+    người nhà đang cầm sẵn bát cơm, mình hiểu thấy người thân khó chịu ai cũng muốn
+    làm gì đó ngay. Việc tốt nhất lúc này là đặt bát xuống, trấn an người ấy rồi đưa
+    đi khám. Bát cơm đợi được.
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Bước ba, đến cơ sở y tế để được khám và lấy xương khi cần. Còn
+    nếu bạn là người nhà đang cầm sẵn bát cơm, mình hiểu thấy người thân khó chịu
+    ai cũng muốn làm gì đó ngay. Việc tốt nhất lúc này là đặt bát xuống, trấn an người
+    ấy rồi đưa đi khám. Bát cơm đợi được.'
+- schema_version: '1.0'
+  id: N38
+  text: 'Khi đi khám, bạn có thể hỏi bác sĩ một câu: xương của em đang nằm ở vị trí
+    nào? Có phải trong thực quản không, và có cần nội soi cấp cứu không? Câu hỏi ấy
+    đi thẳng vào vị trí xương và hướng xử trí. Đừng đợi có biến chứng rồi mới tới
+    viện.'
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[curious] Khi đi khám, bạn có thể hỏi bác sĩ một câu: xương của em đang
+    nằm ở vị trí nào? Có phải trong thực quản không, và có cần nội soi cấp cứu không?
+    Câu hỏi ấy đi thẳng vào vị trí xương và hướng xử trí. Đừng đợi có biến chứng rồi
+    mới tới viện.'
+- schema_version: '1.0'
+  id: N39
+  text: Dừng ăn, không móc, đi khám. Nếu cả bàn vẫn đang cãi nhau xem nên nuốt thêm
+    món gì cho trôi, bạn cứ lặng lẽ gác đũa rồi đứng dậy. Thắng một cuộc tranh luận
+    ở bàn ăn chẳng đáng bằng việc xương được xử trí đúng.
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Dừng ăn, không móc, đi khám. Nếu cả bàn vẫn đang cãi nhau xem
+    nên nuốt thêm món gì cho trôi, bạn cứ lặng lẽ gác đũa rồi đứng dậy. Thắng một
+    cuộc tranh luận ở bàn ăn chẳng đáng bằng việc xương được xử trí đúng.'
+- schema_version: '1.0'
+  id: N46
+  text: 'Quay lại câu một: nuốt cơm có lấy xương ra không? Không có gì bảo đảm điều
+    đó. Cố nuốt có thể làm xương cắm sâu và di chuyển vào mô. Đẩy xương đi bằng thêm
+    một miếng cơm khác hẳn chuyện xương được lấy ra.'
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Quay lại câu một: nuốt cơm có lấy xương ra không? Không có gì
+    bảo đảm điều đó. Cố nuốt có thể làm xương cắm sâu và di chuyển vào mô. Đẩy xương
+    đi bằng thêm một miếng cơm khác hẳn chuyện xương được lấy ra.'
+- schema_version: '1.0'
+  id: N47
+  text: 'Câu hai: vì sao chuyện này dính tới động mạch chủ? Vì xương ở chỗ sát mạch
+    có thể xuyên thành thực quản rồi làm tổn thương mạch. Đó là biến chứng phụ thuộc
+    vị trí, không phải lời tiên đoán rằng cứ hóc xương hay vừa nuốt cơm là thủng động
+    mạch chủ.'
+  purpose: content
+  claim_id: M05
+  source_marker: '[2]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Câu hai: vì sao chuyện này dính tới động mạch chủ? Vì xương ở
+    chỗ sát mạch có thể xuyên thành thực quản rồi làm tổn thương mạch. Đó là biến
+    chứng phụ thuộc vị trí, không phải lời tiên đoán rằng cứ hóc xương hay vừa nuốt
+    cơm là thủng động mạch chủ.'
+- schema_version: '1.0'
+  id: N48
+  text: 'Câu ba: làm gì ngay bây giờ? Dừng ăn. Không tự móc họng. Đến cơ sở y tế để
+    được khám và lấy xương khi cần. Bạn lưu ba bước này để nhắc người nhà ở bữa cá
+    tới, và nhớ đặt nắm cơm xuống trước đã.'
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Câu ba: làm gì ngay bây giờ? Dừng ăn. Không tự móc họng. Đến
+    cơ sở y tế để được khám và lấy xương khi cần. Bạn lưu ba bước này để nhắc người
+    nhà ở bữa cá tới, và nhớ đặt nắm cơm xuống trước đã.'
+- schema_version: '1.0'
+  id: N49
+  text: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu thấy
+    hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình. Cảm
+    ơn bạn đã xem video!
+  purpose: outro
+  claim_id: null
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên
+    y khoa. Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho
+    chúng mình. Cảm ơn bạn đã xem video!'
+- schema_version: '1.0'
+  id: CL01_H
+  text: Hóc xương cá, nuốt nắm cơm to có làm xương trôi không?
+  purpose: clip_hook
+  clip_id: CL01
+  claim_id: null
+  source_marker: null
+  arc_beat: null
+  explainer_layer_id: null
+  delivery: '[curious] Hóc xương cá, nuốt nắm cơm to có làm xương trôi không?'
+- schema_version: '1.0'
+  id: CL01_O
+  text: Dừng ăn, không móc họng, đến cơ sở y tế khám, lấy xương khi cần. Xem đầy đủ
+    trên kênh!
+  purpose: clip_outro
+  clip_id: CL01
+  claim_id: P01
+  source_marker: null
+  arc_beat: null
+  explainer_layer_id: null
+  delivery: '[pause] Dừng ăn, không móc họng, đến cơ sở y tế khám, lấy xương khi cần.
+    Xem đầy đủ trên kênh!'

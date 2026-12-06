@@ -807,7 +807,10 @@ def _r5_prompt_block(step: str, slug: str) -> str:
             "## Revision này dùng chuẩn R5 (quality_profile: r5_v1)\n"
             "- Revision này đã ghim chuẩn chất lượng R5 (`workflow/standards.yaml` -> `quality_standard.profile: r5_v1`).\n"
             "- `storyboard/storyboard.yaml` BẮT BUỘC khai `quality_profile: r5_v1` và `r5_contract` (`questions` 2–4 câu khớp `hook_line_id`/`answer_line_ids` trong `script/script.yaml`; `blocks` có `line_ids`, `question_ids`, `takeaway_line_id`, ít nhất 1 khối `professional_update: true`).\n"
-            "- Mỗi scene BẮT BUỘC có `shots` dùng component trong registry cố định (`ScaleChain`, `ZoomChain`, `TakeawayCard`, `VnLabSheet`, `ReferenceDistribution`, `CreditCard`, `R5LiverLeakSignature`, `StoryShot`), anchor cụm thật thuộc lời đọc, `actions` và `text_windows` đạt D1/D2 (cấm tab layout). Shot kể chuyện không chữ, không dữ liệu dùng `StoryShot`; `TakeawayCard` chỉ khi có takeaway/question.\n"
+            "- Mỗi scene BẮT BUỘC có `shots` dùng component trong registry (`ScaleChain`, `ZoomChain`, `TakeawayCard`, `VnLabSheet`, `ReferenceDistribution`, `CreditCard`, `R5LiverLeakSignature`, `StoryShot`), anchor cụm thật, `actions`/`text_windows` đạt D1/D2 (cấm tab layout):\n"
+            "  - `StoryShot`: bối cảnh đời thường, **có hình minh họa nội dung** (`asset_paths` hoặc `illustration`/`whiteboard`), **không chỉ gắn mỗi mascot**. `TakeawayCard`: câu hỏi/chốt ≤8 từ. `ScaleChain`/`ZoomChain`: cơ chế nhiều tầng. `VnLabSheet`: bảng xét nghiệm. `R5LiverLeakSignature`: rò rỉ men gan (≥3 actions). `CreditCard`: ghi công cuối.\n"
+            "  - `ReferenceDistribution`: chỉ dùng khi lời đọc có số liệu phân bố/ngưỡng khớp nhãn số trong `text_windows`; không dùng để đổi chữ (thay bằng `TakeawayCard`/`StoryShot`/`ScaleChain`).\n"
+            "  - Cấm action giữ chỗ (`khung_hinh_dan_chuyen`, `chuyen_nhip_y_N`, `lam_ro_y_chinh_N`, `canh_SXX_N`), cấm mã nội bộ (`Q1`/`C01`/`S01`/`N01`/`SH01`) trong `text_windows`. Cấm đặt thông tin nghiên cứu (năm, cỡ mẫu, tên hướng dẫn) lên sơ đồ cơ chế giải phẫu.\n"
             f"- Asset y khoa/giải phẫu phải lấy từ `assets/r5/catalog.yaml` (dàn từ thư viện repo bằng `healthvideo step stage-r5-assets {slug} --catalog library/medanim/<chủ đề>/assets.yaml --ids <id,...>`, không chép hash tay, không tải mạng) và khai báo đầy đủ trong `assets/asset-manifest.yaml`."
         )
     if step == "shorts_plan":
@@ -2390,6 +2393,7 @@ def _run_agent_invocation(
                 sibling_files.add(repair_root / 'script/voice-prep.yaml')
             if scoped_product:
                 sibling_files.add(repair_root / product_review.REPAIR_CHECKPOINT)
+                sibling_files.add(repair_root / product_review.PRESENTATION_BASELINES)
             protected_before -= sibling_files
             for sibling in sibling_files:
                 checkpoint.pop(sibling, None)
@@ -3409,8 +3413,9 @@ def _execute_produce(
                 if dispatch.retry_at is not None:
                     return False, f"bước produce đang chờ thử lại lúc {dispatch.retry_at.isoformat()}", None
                 return False, f"bước produce: {dispatch.reason}", None
-            if (project_dir / "project.yaml").is_file():
-                product_review.recover_presentation_approval_drift(project_dir)
+            from healthvideo.workflows.produce import sync_presentation_before_produce
+
+            sync_presentation_before_produce(project_dir)
             try:
                 produce(project_dir)
             except Exception as exc:  # noqa: BLE001
@@ -3428,6 +3433,9 @@ def _execute_produce(
                 return False, _sanitize_reason(exc), exc
         incidents._record_attempt_at(root, entry.slug, prod_inc, "submitted", production_retry._now())
         clear_retry(root, entry.slug)
+        from healthvideo.workflows import repair_service
+
+        repair_service.reconcile_stale_repair_incident(root, entry.slug)
         decision.record_submission(
             root, project_dir, "produce", progress_before,
             decision.submission_fingerprint(root, project_dir, deps.read_state(project_dir), "produce", brief),
@@ -3756,7 +3764,7 @@ def _run_topic(
     max_steps_per_topic: int = 20,
 ) -> bool:
     """Advance queued topics automatically until a review gate or blocker."""
-    from healthvideo.workflows import conference_run
+    from healthvideo.workflows import conference_run, repair_service
     from healthvideo.workflows.external_revision import clear_obsolete_holds
 
     entries = [topic]
@@ -3777,6 +3785,7 @@ def _run_topic(
         if (candidate_dir / "project.yaml").is_file():
             clear_obsolete_holds(root, candidate_dir)
             product_review.reconcile_doctor_question(root, candidate_dir)
+            repair_service.reconcile_stale_repair_incident(root, entry.slug)
         candidate_state = deps.read_state(candidate_dir) if candidate_dir.exists() else None
         action = _queue_action(root, entry.slug, report, deps, brief_context, candidate_state)
         if action.kind != "run" or action.step == "repair":
@@ -3795,6 +3804,7 @@ def _run_topic(
                 if (project_dir / "project.yaml").is_file():
                     clear_obsolete_holds(root, project_dir)
                     product_review.reconcile_doctor_question(root, project_dir)
+                    repair_service.reconcile_stale_repair_incident(root, entry.slug)
                 state = deps.read_state(project_dir)
                 action = _queue_action(root, entry.slug, report, deps, brief_context, state)
                 if action.kind != "run" or action.step == "repair":

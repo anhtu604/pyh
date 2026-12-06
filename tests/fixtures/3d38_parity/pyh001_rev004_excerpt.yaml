@@ -1,0 +1,2044 @@
+source: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions/004
+r5_contract:
+  questions:
+  - id: Q1
+    text: Bớt một bát cơm, khối u có chịu ngồi đói một mình không?
+    hook_line_id: N01
+    answer_line_ids:
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N30
+    - N31
+    - N32
+    - N33
+    - N48
+  - id: Q2
+    text: Rồi vì sao người bệnh có thể mất cơ, và ăn thêm có giải quyết hết được không?
+    hook_line_id: N02
+    answer_line_ids:
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    - N49
+  - id: Q3
+    text: Ngay bữa tới, bạn nên hỏi gì để biết mình đang ăn đủ?
+    hook_line_id: N02
+    answer_line_ids:
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    - N40
+    - N41
+    - N42
+    - N43
+    - N44
+    - N45
+    - N46
+    - N47
+    - N50
+  blocks:
+  - id: B1
+    line_ids:
+    - N01
+    - N02
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    question_ids:
+    - Q1
+    takeaway_line_id: N08
+    professional_update: false
+  - id: B2
+    line_ids:
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    question_ids:
+    - Q2
+    takeaway_line_id: N19
+    professional_update: false
+  - id: B4
+    line_ids:
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N30
+    - N31
+    - N32
+    - N33
+    question_ids:
+    - Q1
+    takeaway_line_id: N33
+    professional_update: true
+  - id: B3
+    line_ids:
+    - N34
+    - N35
+    - N36
+    - N37
+    - N38
+    - N39
+    - N40
+    - N41
+    - N42
+    - N43
+    - N44
+    - N45
+    - N46
+    - N47
+    question_ids:
+    - Q3
+    takeaway_line_id: N47
+    professional_update: false
+  - id: B5
+    line_ids:
+    - N48
+    - N49
+    - N50
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    takeaway_line_id: N50
+    professional_update: false
+scenes:
+- schema_version: '1.0'
+  id: S01
+  start_frame: 0
+  duration_frames: 434
+  narration: Bớt một bát cơm, khối u có chịu ngồi đói một mình không? Nghe lời hứa
+    chỉ ăn gạo lứt muối mè để bỏ đói ung thư, cứ như khối u có bàn ăn riêng, cắt cơm
+    là mỗi nó chịu trận vậy. Khoan tự cắt khẩu phần nhé bạn. Chưa có cơ sở dùng cách
+    ăn này thay điều trị. Mình xem lời hứa nghe quá dễ đó dựa vào đâu đã.
+  shots:
+  - id: S01_SH01
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids: &id003
+    - Q1
+    start: &id001
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id002
+      kind: phrase
+      line_id: N01
+      phrase: lời hứa chỉ
+    actions:
+    - actor: cau_hoi_mo_dau
+      compartment: the_cau_hoi_chinh
+      change: dat_cau_hoi_bo_doi_u
+      outcome: mo_chu_de_gao_lut_muoi_me
+      start: *id001
+      end: *id002
+    text_windows:
+    - kind: question
+      text: Bớt cơm có bỏ đói riêng khối u?
+      start: *id001
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: ngồi đói
+      claim_ids:
+      - C11
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids: *id003
+    start: *id002
+    end: &id004
+      kind: phrase
+      line_id: N01
+      phrase: khối u có bàn
+    actions:
+    - actor: bat_com_gao_lut
+      compartment: minh_hoa_bat_com
+      change: hien_boi_canh_loi_hua_kieng_khem
+      outcome: dat_lai_hinh_anh_ban_an_rieng
+      start: *id002
+      end: *id004
+    text_windows:
+    - kind: label
+      text: Gạo lứt muối mè
+      start: *id002
+      end: *id004
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH03
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids: *id003
+    start: *id004
+    end: &id005
+      kind: phrase
+      line_id: N01
+      phrase: tự cắt
+    actions:
+    - actor: khuyen_cao_an_toan
+      compartment: the_chot_an_toan
+      change: nhac_khong_tu_cat_khau_phan
+      outcome: khoan_tu_cat_khau_phan
+      start: *id004
+      end: *id005
+    text_windows:
+    - kind: takeaway
+      text: Khoan tự cắt khẩu phần
+      start: *id004
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: mỗi nó
+      claim_ids:
+      - C11
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids: *id003
+    start: *id005
+    end: &id006
+      kind: phrase
+      line_id: N01
+      phrase: thay điều
+    actions:
+    - actor: canh_bao_dieu_tri
+      compartment: minh_hoa_bat_com
+      change: neu_chua_co_co_so_thay_dieu_tri
+      outcome: giu_phac_do_dieu_tri
+      start: *id005
+      end: *id006
+    text_windows:
+    - kind: label
+      text: Chưa thay thuốc
+      start: *id005
+      end: *id006
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH05
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids: *id003
+    start: *id006
+    end: &id007
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: ket_luan_mo_dau
+      compartment: the_chot_mo_dau
+      change: dat_nen_tang_kiem_chung_loi_hua
+      outcome: xem_loi_hua_dua_vao_dau
+      start: *id006
+      end: *id007
+    text_windows:
+    - kind: takeaway
+      text: Chưa có cơ sở thay điều trị
+      start: *id006
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: quá dễ
+      claim_ids:
+      - C11
+      exception_reason: null
+    long_shot_reason: null
+  on_screen_text: Bớt cơm có bỏ đói riêng khối u?
+  script_line_id: N01
+  claim_id: C11
+  chapter_id: CH01
+  source_marker: '[1, 3, 4]'
+  visual: whiteboard
+  evidence_highlight: null
+  motion:
+    emphasis: marker-underline-title
+    emphasis_text: ngồi đói một mình
+    transition_in: crash-zoom-punch
+  mascot_pose: thinking
+  visual_assets:
+  - path: assets/illustrations/rice-bowl-table.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/thinking.png
+    role: mascot
+    pose: thinking
+- schema_version: '1.0'
+  id: S02
+  start_frame: 434
+  duration_frames: 432
+  narration: Rồi vì sao người bệnh có thể mất cơ, và ăn thêm có giải quyết hết được
+    không? Ngay bữa tới, bạn nên hỏi gì để biết mình đang ăn đủ? Mình cùng gỡ ba chuyện
+    ấy, từ nơi cơ thể tạo đường đến khối cơ cần giữ, rồi trở lại bữa ăn của bạn.
+  shots:
+  - id: S02_SH01
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids: &id010
+    - Q1
+    - Q2
+    - Q3
+    start: &id008
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id009
+      kind: phrase
+      line_id: N02
+      phrase: quyết hết
+    actions:
+    - actor: cau_hoi_mat_co
+      compartment: the_cau_hoi_thu_hai
+      change: dat_cau_hoi_mat_co_va_an_them
+      outcome: mo_mach_giai_thich_suy_mon
+      start: *id008
+      end: *id009
+    text_windows:
+    - kind: question
+      text: Vì sao người bệnh có thể mất cơ?
+      start: *id008
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: cơ, và
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S02_SH02
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids: *id010
+    start: *id009
+    end: &id011
+      kind: phrase
+      line_id: N02
+      phrase: mình đang
+    actions:
+    - actor: cau_hoi_bua_an
+      compartment: the_cau_hoi_thu_ba
+      change: dat_cau_hoi_an_du_ngay_bua_toi
+      outcome: chuan_bi_cau_hoi_di_kham
+      start: *id009
+      end: *id011
+    text_windows:
+    - kind: question
+      text: Bữa tới nên hỏi gì để ăn đủ?
+      start: *id009
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: bạn nên
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S02_SH03
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids: *id010
+    start: *id011
+    end: &id012
+      kind: phrase
+      line_id: N02
+      phrase: tạo đường
+    actions:
+    - actor: lo_trinh_ba_phan
+      compartment: minh_hoa_so_ghi_chep
+      change: dan_tu_tao_duong_den_giu_co
+      outcome: mo_lo_trinh_toan_video
+      start: *id011
+      end: *id012
+    text_windows:
+    - kind: label
+      text: Tạo đường, giữ cơ
+      start: *id011
+      end: *id012
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S02_SH04
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids: *id010
+    start: *id012
+    end: &id013
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: chot_lo_trinh
+      compartment: the_lo_trinh
+      change: quay_lai_bua_an_hang_ngay
+      outcome: noi_ba_cau_hoi_ve_bua_an
+      start: *id012
+      end: *id013
+    text_windows:
+    - kind: takeaway
+      text: Từ chuyển hóa trở lại bữa ăn
+      start: *id012
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: rồi trở
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  on_screen_text: 'Ba câu hỏi: đường nội sinh, khối cơ, bữa ăn'
+  script_line_id: N02
+  claim_id: null
+  chapter_id: CH01
+  source_marker: null
+  visual: whiteboard
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/illustrations/balanced-meal-desk.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/thinking.png
+    role: mascot
+    pose: thinking
+  mascot_pose: thinking
+- schema_version: '1.0'
+  id: S08
+  start_frame: 3227
+  duration_frames: 77
+  narration: Ăn kiêng chưa phải cách chữa ung thư.
+  shots:
+  - id: S08_SH01
+    kind: recap
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: cau_chot_khoi
+      compartment: khoi_S08
+      change: hien_cau_chot_ngan
+      outcome: dong_dinh_thong_diep
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: takeaway
+      text: Ăn kiêng chưa phải cách chữa ung thư.
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - C06
+      exception_reason: null
+    long_shot_reason: null
+  on_screen_text: Ăn kiêng chưa phải cách chữa ung thư.
+  script_line_id: N08
+  claim_id: C06
+  chapter_id: CH01
+  source_marker: '[1]'
+  visual: whiteboard
+  evidence_highlight: null
+  mascot_pose: myth_bust
+  visual_assets:
+  - path: assets/brand/myth_bust.png
+    role: mascot
+    pose: myth_bust
+- schema_version: '1.0'
+  id: S19
+  start_frame: 7915
+  duration_frames: 61
+  narration: Giữ cơ cần hơn chỉ nhìn cân.
+  shots:
+  - id: S19_SH01
+    kind: recap
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q2
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: cau_chot_khoi
+      compartment: khoi_S19
+      change: hien_cau_chot_ngan
+      outcome: dong_dinh_thong_diep
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: takeaway
+      text: Giữ cơ cần hơn chỉ nhìn cân.
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - C04
+      exception_reason: null
+    long_shot_reason: null
+  on_screen_text: Giữ cơ cần hơn chỉ nhìn cân.
+  script_line_id: N19
+  claim_id: C04
+  chapter_id: CH03
+  source_marker: '[2]'
+  visual: whiteboard
+  evidence_highlight: null
+  mascot_pose: caution
+  visual_assets:
+  - path: assets/brand/caution.png
+    role: mascot
+    pose: caution
+- schema_version: '1.0'
+  id: S33
+  start_frame: 14857
+  duration_frames: 70
+  narration: Giảm cân không chứng minh diệt u.
+  shots:
+  - id: S33_SH01
+    kind: recap
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: cau_chot_khoi
+      compartment: khoi_S33
+      change: hien_cau_chot_ngan
+      outcome: dong_dinh_thong_diep
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: takeaway
+      text: Giảm cân không chứng minh diệt u.
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - C11
+      exception_reason: null
+    long_shot_reason: null
+  on_screen_text: Giảm cân không chứng minh diệt u.
+  script_line_id: N33
+  claim_id: C11
+  chapter_id: CH04
+  source_marker: '[1, 3, 4]'
+  visual: whiteboard
+  evidence_highlight: null
+  mascot_pose: myth_bust
+  visual_assets:
+  - path: assets/brand/myth_bust.png
+    role: mascot
+    pose: myth_bust
+- schema_version: '1.0'
+  id: S51
+  start_frame: 22974
+  duration_frames: 333
+  narration: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa.
+    Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng
+    mình. Cảm ơn bạn đã xem video!
+  shots:
+  - id: S51_SH01
+    kind: credit
+    tier: null
+    component: CreditCard
+    asset_paths:
+    - assets/r5/servier-liver-gallbladder.png
+    - assets/r5/servier-kidney-section.png
+    - assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions: []
+    text_windows:
+    - kind: credit
+      text: 'Hình giải phẫu: Servier Medical Art (CC BY 4.0) · Reactome Icon Library
+        (CC BY 4.0)'
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N51
+        phrase: hay và
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  script_line_id: N51
+  claim_id: null
+  chapter_id: CH06
+  source_marker: null
+  visual: brand_outro
+  evidence_highlight: null
+  mascot_pose: thumbs_up
+  visual_assets:
+  - path: assets/brand/pyh-logo.svg
+    role: brand
+    pose: null
+  - path: assets/brand/thumbs_up.png
+    role: mascot
+    pose: thumbs_up
+script_lines:
+- schema_version: '1.0'
+  id: N01
+  text: Bớt một bát cơm, khối u có chịu ngồi đói một mình không? Nghe lời hứa chỉ
+    ăn gạo lứt muối mè để bỏ đói ung thư, cứ như khối u có bàn ăn riêng, cắt cơm là
+    mỗi nó chịu trận vậy. Khoan tự cắt khẩu phần nhé bạn. Chưa có cơ sở dùng cách
+    ăn này thay điều trị. Mình xem lời hứa nghe quá dễ đó dựa vào đâu đã.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[pause] Bớt một bát cơm, khối u có chịu ngồi đói một mình không? Nghe
+    lời hứa chỉ ăn gạo lứt muối mè để bỏ đói ung thư, cứ như khối u có bàn ăn riêng,
+    cắt cơm là mỗi nó chịu trận vậy. Khoan tự cắt khẩu phần nhé bạn. Chưa có cơ sở
+    dùng cách ăn này thay điều trị. Mình xem lời hứa nghe quá dễ đó dựa vào đâu đã.'
+- schema_version: '1.0'
+  id: N02
+  text: Rồi vì sao người bệnh có thể mất cơ, và ăn thêm có giải quyết hết được không?
+    Ngay bữa tới, bạn nên hỏi gì để biết mình đang ăn đủ? Mình cùng gỡ ba chuyện ấy,
+    từ nơi cơ thể tạo đường đến khối cơ cần giữ, rồi trở lại bữa ăn của bạn.
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[pause] Rồi vì sao người bệnh có thể mất cơ, và ăn thêm có giải quyết
+    hết được không? Ngay bữa tới, bạn nên hỏi gì để biết mình đang ăn đủ? Mình cùng
+    gỡ ba chuyện ấy, từ nơi cơ thể tạo đường đến khối cơ cần giữ, rồi trở lại bữa
+    ăn của bạn.'
+- schema_version: '1.0'
+  id: N03
+  text: 'Có một chỗ dễ nghĩ nhầm: đường trong cơ thể không chỉ đến từ bữa ăn. Khi
+    nhịn kéo dài và kho đường dự trữ đã cạn, cơ thể vẫn có thể tạo đường từ nguyên
+    liệu khác. Gan là nơi chính làm việc này; phần vỏ thận cũng góp một phần nhỏ hơn.'
+  purpose: content
+  claim_id: C01
+  source_marker: '[5]'
+  arc_beat: 2
+  explainer_layer_id: L1
+  delivery: '[pause] Có một chỗ dễ nghĩ nhầm: đường trong cơ thể không chỉ đến từ
+    bữa ăn. Khi nhịn kéo dài và kho đường dự trữ đã cạn, cơ thể vẫn có thể tạo đường
+    từ nguyên liệu khác. Gan là nơi chính làm việc này; phần vỏ thận cũng góp một
+    phần nhỏ hơn.'
+- schema_version: '1.0'
+  id: N04
+  text: Gan và phần vỏ thận lấy glycerol, lactate và một số axit amin để tạo ra đường
+    mới. Kho đường dự trữ cạn vẫn chưa hết đường. Chỉ nhìn lượng cơm vừa bớt trong
+    bát, bạn chưa thấy hết nguồn đường bên trong cơ thể.
+  purpose: content
+  claim_id: C01
+  source_marker: '[5]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: '[pause] Gan và phần vỏ thận lấy glycerol, lactate và một số axit amin
+    để tạo ra đường mới. Kho đường dự trữ cạn vẫn chưa hết đường. Chỉ nhìn lượng cơm
+    vừa bớt trong bát, bạn chưa thấy hết nguồn đường bên trong cơ thể.'
+- schema_version: '1.0'
+  id: N05
+  text: Nhưng khoan vội kết luận. Sinh lý tạo đường chưa nói được u sẽ lớn lên hay
+    chết đi, mà điều cần xem là bằng chứng điều trị trên người bệnh.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: '[pause] Nhưng khoan vội kết luận. Sinh lý tạo đường chưa nói được u sẽ
+    lớn lên hay chết đi, mà điều cần xem là bằng chứng điều trị trên người bệnh.'
+- schema_version: '1.0'
+  id: N06
+  text: Suy luận cắt đường bỏ đói u dễ lọt tai. Nhưng chưa có nghiên cứu trực tiếp
+    nào chứng minh gạo lứt muối mè hà khắc kéo dài chữa khỏi ung thư hay bỏ đói riêng
+    khối u.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 3
+  explainer_layer_id: null
+  delivery: '[pause] Suy luận cắt đường bỏ đói u dễ lọt tai. Nhưng chưa có nghiên
+    cứu trực tiếp nào chứng minh gạo lứt muối mè hà khắc kéo dài chữa khỏi ung thư
+    hay bỏ đói riêng khối u.'
+- schema_version: '1.0'
+  id: N07
+  text: Đang suy dinh dưỡng hoặc có nguy cơ suy dinh dưỡng, bạn cần tránh ngay các
+    chế độ hạn chế năng lượng. Khoan vội bớt khẩu phần. Cần đánh giá dinh dưỡng trước
+    đã. Không thể bê một công thức giảm cân áp chung cho mọi người bệnh.
+  purpose: content
+  claim_id: C05
+  source_marker: '[1]'
+  arc_beat: 3
+  explainer_layer_id: null
+  delivery: '[pause] Đang suy dinh dưỡng hoặc có nguy cơ suy dinh dưỡng, bạn cần tránh
+    ngay các chế độ hạn chế năng lượng. Khoan vội bớt khẩu phần. Cần đánh giá dinh
+    dưỡng trước đã. Không thể bê một công thức giảm cân áp chung cho mọi người bệnh.'
+- schema_version: '1.0'
+  id: N08
+  text: Ăn kiêng chưa phải cách chữa ung thư.
+  purpose: content
+  claim_id: C06
+  source_marker: '[1]'
+  arc_beat: 3
+  explainer_layer_id: null
+  delivery: '[pause] Ăn kiêng chưa phải cách chữa ung thư.'
+- schema_version: '1.0'
+  id: N09
+  text: Bạn nghĩ đến cơ là nghĩ đến bắp tay, bắp chân. Bên trong khối cơ ấy, quá trình
+    làm ra protein vẫn diễn ra. Ở người mắc ung thư, quá trình này còn đáp ứng với
+    axit amin từ thức ăn. Đó là lý do mình vẫn phải bàn đến nguồn đạm trong bữa ăn.
+  purpose: content
+  claim_id: C02
+  source_marker: '[1]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: '[pause] Bạn nghĩ đến cơ là nghĩ đến bắp tay, bắp chân. Bên trong khối
+    cơ ấy, quá trình làm ra protein vẫn diễn ra. Ở người mắc ung thư, quá trình này
+    còn đáp ứng với axit amin từ thức ăn. Đó là lý do mình vẫn phải bàn đến nguồn
+    đạm trong bữa ăn.'
+- schema_version: '1.0'
+  id: N10
+  text: Hình dung đạm là vật liệu sửa chữa của cơ. Cơ ở người bệnh vẫn còn nhận vật
+    liệu ấy để tổng hợp protein. Nhưng nhận được vật liệu chưa bảo đảm tự động tăng
+    khối cơ, hay sống lâu hơn chỉ nhờ ăn thêm đạm.
+  purpose: content
+  claim_id: C02
+  source_marker: '[1]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: '[pause] Hình dung đạm là vật liệu sửa chữa của cơ. Cơ ở người bệnh vẫn
+    còn nhận vật liệu ấy để tổng hợp protein. Nhưng nhận được vật liệu chưa bảo đảm
+    tự động tăng khối cơ, hay sống lâu hơn chỉ nhờ ăn thêm đạm.'
+- schema_version: '1.0'
+  id: N11
+  text: Bữa ăn cần đủ cả năng lượng lẫn đạm. Cắt sạch cơm cháo cả ngày rồi chỉ nhón
+    thêm miếng đạm lẻ loi thì rất khó giữ cơ. Có vật liệu nhưng thiếu năng lượng vận
+    hành, cơ thể vẫn hụt như thường. Vì vậy phải tính tổng khẩu phần cả ngày, đừng
+    chỉ nhìn một món nhiều đạm.
+  purpose: content
+  claim_id: C07
+  source_marker: '[1]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: '[pause] Bữa ăn cần đủ cả năng lượng lẫn đạm. Cắt sạch cơm cháo cả ngày
+    rồi chỉ nhón thêm miếng đạm lẻ loi thì rất khó giữ cơ. Có vật liệu nhưng thiếu
+    năng lượng vận hành, cơ thể vẫn hụt như thường. Vì vậy phải tính tổng khẩu phần
+    cả ngày, đừng chỉ nhìn một món nhiều đạm.'
+- schema_version: '1.0'
+  id: N12
+  text: Đây là chỗ lời hứa bỏ đói ung thư dễ làm mình đi lệch. Một khẩu phần kiêng
+    thiếu căn cứ có thể làm hụt năng lượng, đạm và vi chất ngay lúc cơ thể dễ suy
+    dinh dưỡng. Rủi ro nằm ở phần thiếu đó.
+  purpose: content
+  claim_id: C05
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Đây là chỗ lời hứa bỏ đói ung thư dễ làm mình đi lệch. Một khẩu
+    phần kiêng thiếu căn cứ có thể làm hụt năng lượng, đạm và vi chất ngay lúc cơ
+    thể dễ suy dinh dưỡng. Rủi ro nằm ở phần thiếu đó.'
+- schema_version: '1.0'
+  id: N13
+  text: Nhưng không phải ca sụt cân nào cũng do tự ăn kiêng. Trong suy mòn do ung
+    thư, chuyện ăn kém còn đi cùng viêm và những thay đổi chuyển hóa khiến cơ thể
+    nghiêng về phân giải mô. Tất nhiên, không phải ai mắc ung thư cũng bị suy mòn.
+  purpose: content
+  claim_id: C03
+  source_marker: '[2]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Nhưng không phải ca sụt cân nào cũng do tự ăn kiêng. Trong suy
+    mòn do ung thư, chuyện ăn kém còn đi cùng viêm và những thay đổi chuyển hóa khiến
+    cơ thể nghiêng về phân giải mô. Tất nhiên, không phải ai mắc ung thư cũng bị suy
+    mòn.'
+- schema_version: '1.0'
+  id: N14
+  text: Nếu ví cơ thể như xưởng sửa chữa, chuyện này giống vừa ít vật liệu đưa vào,
+    vừa tăng tháo dỡ bên trong. Ăn kém và tăng phân giải có thể cùng xảy ra. Cái tên
+    suy mòn dùng cho một vấn đề như thế; đừng hiểu thành khối u đang ngoạm cơ hay
+    hút riêng từng miếng thức ăn.
+  purpose: content
+  claim_id: C03
+  source_marker: '[2]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Nếu ví cơ thể như xưởng sửa chữa, chuyện này giống vừa ít vật
+    liệu đưa vào, vừa tăng tháo dỡ bên trong. Ăn kém và tăng phân giải có thể cùng
+    xảy ra. Cái tên suy mòn dùng cho một vấn đề như thế; đừng hiểu thành khối u đang
+    ngoạm cơ hay hút riêng từng miếng thức ăn.'
+- schema_version: '1.0'
+  id: N15
+  text: Khi viêm và rối loạn chuyển hóa còn hoạt động, tăng ăn có thể vẫn chưa chặn
+    được mất cân hoặc tạo lại mô. Một người đã cố ăn mà vẫn hao đi cần được đánh giá
+    thêm. Đừng vội trách họ chưa cố gắng đủ.
+  purpose: content
+  claim_id: C13
+  source_marker: '[2]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Khi viêm và rối loạn chuyển hóa còn hoạt động, tăng ăn có thể
+    vẫn chưa chặn được mất cân hoặc tạo lại mô. Một người đã cố ăn mà vẫn hao đi cần
+    được đánh giá thêm. Đừng vội trách họ chưa cố gắng đủ.'
+- schema_version: '1.0'
+  id: N16
+  text: Thấy người thân cố ăn mà cân vẫn tụt, gia đình sốt ruột lắm. Nhưng chỉ bày
+    thêm thức ăn là chưa đủ. Chăm sóc suy mòn còn phải xem chuyển hóa và gỡ các triệu
+    chứng cản ăn. Mức hoạt động cũng cần được tính lại cho phù hợp.
+  purpose: content
+  claim_id: C13
+  source_marker: '[2]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Thấy người thân cố ăn mà cân vẫn tụt, gia đình sốt ruột lắm.
+    Nhưng chỉ bày thêm thức ăn là chưa đủ. Chăm sóc suy mòn còn phải xem chuyển hóa
+    và gỡ các triệu chứng cản ăn. Mức hoạt động cũng cần được tính lại cho phù hợp.'
+- schema_version: '1.0'
+  id: N17
+  text: 'Có một điều còn dễ bị bỏ qua hơn: khối cơ và sức cơ có thể giảm trước khi
+    cân nặng tụt rõ. Người béo phì vẫn có thể mất cơ.'
+  purpose: content
+  claim_id: C04
+  source_marker: '[2]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: '[pause] Có một điều còn dễ bị bỏ qua hơn: khối cơ và sức cơ có thể giảm
+    trước khi cân nặng tụt rõ. Người béo phì vẫn có thể mất cơ.'
+- schema_version: '1.0'
+  id: N18
+  text: Cái cân ở nhà thật thà lắm, có bao nhiêu ký là nó cộng gộp hết vào một cục.
+    Nó đâu có mắt thần soi riêng xem cơ đang rút đi hay mỡ đang che hộ. Thấy kim cân
+    đứng yên mà vội mừng cơ bắp vẫn nguyên vẹn là dễ bị nó đánh lừa đấy. Nhìn ngoại
+    hình hay đứng lên cân một lần cũng không đủ để tự loại trừ hay tự chẩn đoán suy
+    mòn.
+  purpose: content
+  claim_id: C04
+  source_marker: '[2]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: '[pause] Cái cân ở nhà thật thà lắm, có bao nhiêu ký là nó cộng gộp hết
+    vào một cục. Nó đâu có mắt thần soi riêng xem cơ đang rút đi hay mỡ đang che hộ.
+    Thấy kim cân đứng yên mà vội mừng cơ bắp vẫn nguyên vẹn là dễ bị nó đánh lừa đấy.
+    Nhìn ngoại hình hay đứng lên cân một lần cũng không đủ để tự loại trừ hay tự chẩn
+    đoán suy mòn.'
+- schema_version: '1.0'
+  id: N19
+  text: Giữ cơ cần hơn chỉ nhìn cân.
+  purpose: content
+  claim_id: C04
+  source_marker: '[2]'
+  arc_beat: 5
+  explainer_layer_id: L4
+  delivery: '[pause] Giữ cơ cần hơn chỉ nhìn cân.'
+- schema_version: '1.0'
+  id: N20
+  text: Nhịn ăn đúng là đang được nghiên cứu cùng điều trị ung thư. Nhưng một lịch
+    nhịn ăn ngắn hạn trong nghiên cứu chưa thể làm căn cứ cho chuyện tự kiêng hà khắc
+    kéo dài ở nhà.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Nhịn ăn đúng là đang được nghiên cứu cùng điều trị ung thư. Nhưng
+    một lịch nhịn ăn ngắn hạn trong nghiên cứu chưa thể làm căn cứ cho chuyện tự kiêng
+    hà khắc kéo dài ở nhà.'
+- schema_version: '1.0'
+  id: N21
+  text: Phần cập nhật này chốt ở ngày tìm hai mươi lăm tháng mười một năm hai nghìn
+    không trăm hai mươi sáu. Tổng quan phù hợp mới nhất tìm được về nhịn ăn khi hóa
+    trị hoặc điều trị đích công bố tháng chín năm hai nghìn không trăm hai mươi lăm.
+    Trong lượt tìm ấy chưa có cập nhật mới hơn đủ phù hợp để đổi kết luận.
+  purpose: content
+  claim_id: C09
+  source_marker: '[4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Phần cập nhật này chốt ở ngày tìm hai mươi lăm tháng mười một
+    năm hai nghìn không trăm hai mươi sáu. Tổng quan phù hợp mới nhất tìm được về
+    nhịn ăn khi hóa trị hoặc điều trị đích công bố tháng chín năm hai nghìn không
+    trăm hai mươi lăm. Trong lượt tìm ấy chưa có cập nhật mới hơn đủ phù hợp để đổi
+    kết luận.'
+- schema_version: '1.0'
+  id: N22
+  text: Từ phần tóm tắt đã đọc, tổng quan này gom chín nghiên cứu, chủ yếu ở người
+    bệnh ung thư vú. Kết quả chưa chứng minh nhịn ăn cải thiện điều trị hay giảm độc
+    tính hóa trị. Lợi ích bổ trợ còn chưa chắc chắn. Càng không thể lấy đó làm lý
+    do tự nhịn ăn kéo dài khi đang suy mòn.
+  purpose: content
+  claim_id: C09
+  source_marker: '[4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Từ phần tóm tắt đã đọc, tổng quan này gom chín nghiên cứu, chủ
+    yếu ở người bệnh ung thư vú. Kết quả chưa chứng minh nhịn ăn cải thiện điều trị
+    hay giảm độc tính hóa trị. Lợi ích bổ trợ còn chưa chắc chắn. Càng không thể lấy
+    đó làm lý do tự nhịn ăn kéo dài khi đang suy mòn.'
+- schema_version: '1.0'
+  id: N23
+  text: Một tổng quan khác công bố tháng ba năm hai nghìn không trăm hai mươi lăm.
+    Tổng quan xem xét ung thư vú và phụ khoa. Tổng cộng có sáu trăm hai mươi lăm người
+    trong chín nghiên cứu. Có nhóm so với ăn thường, có nhóm so với hạn chế năng lượng
+    liên tục. Ngay cái tên nhịn ăn đã bao gồm nhiều cách khác nhau.
+  purpose: content
+  claim_id: C10
+  source_marker: '[3]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Một tổng quan khác công bố tháng ba năm hai nghìn không trăm
+    hai mươi lăm. Tổng quan xem xét ung thư vú và phụ khoa. Tổng cộng có sáu trăm
+    hai mươi lăm người trong chín nghiên cứu. Có nhóm so với ăn thường, có nhóm so
+    với hạn chế năng lượng liên tục. Ngay cái tên nhịn ăn đã bao gồm nhiều cách khác
+    nhau.'
+- schema_version: '1.0'
+  id: N24
+  text: Bảy nghiên cứu chia nhóm ngẫu nhiên, hai nghiên cứu không ngẫu nhiên. Chỉ
+    sáu nghiên cứu được gộp phân tích. Thời gian theo dõi ngắn, từ hai tuần đến sáu
+    chu kỳ hóa trị. Khoan áp sang chuyện kiêng kéo dài.
+  purpose: content
+  claim_id: C10
+  source_marker: '[3]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Bảy nghiên cứu chia nhóm ngẫu nhiên, hai nghiên cứu không ngẫu
+    nhiên. Chỉ sáu nghiên cứu được gộp phân tích. Thời gian theo dõi ngắn, từ hai
+    tuần đến sáu chu kỳ hóa trị. Khoan áp sang chuyện kiêng kéo dài.'
+- schema_version: '1.0'
+  id: N25
+  text: Đúng là có thay đổi về cân nặng và chuyển hóa. Nhưng điều đó chưa chứng minh
+    khối u bị tiêu diệt, nhất là khi kết luận quản lý cân nặng chỉ hướng tới người
+    thừa cân hoặc béo phì.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Đúng là có thay đổi về cân nặng và chuyển hóa. Nhưng điều đó
+    chưa chứng minh khối u bị tiêu diệt, nhất là khi kết luận quản lý cân nặng chỉ
+    hướng tới người thừa cân hoặc béo phì.'
+- schema_version: '1.0'
+  id: N26
+  text: Gộp sáu nghiên cứu lại, người ta vẫn chưa thấy nhịn ăn làm giảm độc tính hóa
+    trị trên độ hai. Cỡ mẫu còn nhỏ, người tham gia mỗi nhóm một khác, kiểu nhịn ăn
+    cũng chẳng giống nhau.
+  purpose: content
+  claim_id: C10
+  source_marker: '[3]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Gộp sáu nghiên cứu lại, người ta vẫn chưa thấy nhịn ăn làm giảm
+    độc tính hóa trị trên độ hai. Cỡ mẫu còn nhỏ, người tham gia mỗi nhóm một khác,
+    kiểu nhịn ăn cũng chẳng giống nhau.'
+- schema_version: '1.0'
+  id: N27
+  text: Nói dễ hiểu thì dải sai số thống kê còn nghiêng sang cả hai phía quanh vạch
+    cân bằng. Tức là nhìn vào kết quả ấy, vẫn chưa phân định được nhóm nhịn ăn gặp
+    ít độc tính nặng hơn hay nhiều hơn nhóm ăn thường.
+  purpose: content
+  claim_id: C10
+  source_marker: '[3]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Nói dễ hiểu thì dải sai số thống kê còn nghiêng sang cả hai phía
+    quanh vạch cân bằng. Tức là nhìn vào kết quả ấy, vẫn chưa phân định được nhóm
+    nhịn ăn gặp ít độc tính nặng hơn hay nhiều hơn nhóm ăn thường.'
+- schema_version: '1.0'
+  id: N28
+  text: Trên mạng rất hay đọc nhầm chỗ này. Thấy bài tóm tắt ghi hai nhóm chưa khác
+    biệt về độc tính, nhiều người dịch vội thành nhịn ăn khi hóa trị an toàn tuyệt
+    đối như ăn đủ. Đâu có đơn giản vậy. Chưa thấy khác biệt không phải giấy bảo đảm
+    an toàn.
+  purpose: content
+  claim_id: C10
+  source_marker: '[3]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Trên mạng rất hay đọc nhầm chỗ này. Thấy bài tóm tắt ghi hai
+    nhóm chưa khác biệt về độc tính, nhiều người dịch vội thành nhịn ăn khi hóa trị
+    an toàn tuyệt đối như ăn đủ. Đâu có đơn giản vậy. Chưa thấy khác biệt không phải
+    giấy bảo đảm an toàn.'
+- schema_version: '1.0'
+  id: N29
+  text: 'Nghiên cứu ăn uống còn vướng một chuyện rất đời thường: người nhịn ăn tất
+    nhiên biết bụng mình đang đói, đâu thể giấu như uống viên thuốc giống hệt nhau.
+    Lại thêm vài nghiên cứu không chia nhóm ngẫu nhiên, nên kết quả rất dễ bị nhiễu.'
+  purpose: content
+  claim_id: C10
+  source_marker: '[3]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Nghiên cứu ăn uống còn vướng một chuyện rất đời thường: người
+    nhịn ăn tất nhiên biết bụng mình đang đói, đâu thể giấu như uống viên thuốc giống
+    hệt nhau. Lại thêm vài nghiên cứu không chia nhóm ngẫu nhiên, nên kết quả rất
+    dễ bị nhiễu.'
+- schema_version: '1.0'
+  id: N30
+  text: 'Các nghiên cứu ấy được thực hiện ngoài Việt Nam. Kết luận về quản lý cân
+    nặng nhắm tới người thừa cân hoặc béo phì, nên khó áp thẳng cho người đang suy
+    mòn. Khi ai đưa bạn một kết quả nghiên cứu, hãy hỏi: người tham gia giống mình
+    ở đâu, cách ăn có giống không, và họ đo kết quả gì?'
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Các nghiên cứu ấy được thực hiện ngoài Việt Nam. Kết luận về
+    quản lý cân nặng nhắm tới người thừa cân hoặc béo phì, nên khó áp thẳng cho người
+    đang suy mòn. Khi ai đưa bạn một kết quả nghiên cứu, hãy hỏi: người tham gia giống
+    mình ở đâu, cách ăn có giống không, và họ đo kết quả gì?'
+- schema_version: '1.0'
+  id: N31
+  text: Hai bài tổng quan có thể dùng chung một số nghiên cứu gốc, nhưng đo hai thứ
+    khác nhau. Một bên là cân nặng và chuyển hóa, bên kia là hiệu quả điều trị khối
+    u. Đặt cạnh nhau vẫn chưa thành bằng chứng chữa ung thư.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Hai bài tổng quan có thể dùng chung một số nghiên cứu gốc, nhưng
+    đo hai thứ khác nhau. Một bên là cân nặng và chuyển hóa, bên kia là hiệu quả điều
+    trị khối u. Đặt cạnh nhau vẫn chưa thành bằng chứng chữa ung thư.'
+- schema_version: '1.0'
+  id: N32
+  text: Người ta đang nghiên cứu lịch nhịn ăn ngắn hạn theo phác đồ trong từng chu
+    kỳ hóa trị. Lấy đó làm giấy bảo hành cho chuyện ở nhà trường kỳ ăn mỗi gạo lứt
+    muối mè bỏ đói u, thì đúng là mượn đầu heo nấu cháo. Khác người tham gia, khác
+    cách ăn, lại đòi chung kết quả chữa khỏi bệnh. Những nghiên cứu ấy không chứng
+    minh khẩu phần hà khắc đó thay được điều trị.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Người ta đang nghiên cứu lịch nhịn ăn ngắn hạn theo phác đồ trong
+    từng chu kỳ hóa trị. Lấy đó làm giấy bảo hành cho chuyện ở nhà trường kỳ ăn mỗi
+    gạo lứt muối mè bỏ đói u, thì đúng là mượn đầu heo nấu cháo. Khác người tham gia,
+    khác cách ăn, lại đòi chung kết quả chữa khỏi bệnh. Những nghiên cứu ấy không
+    chứng minh khẩu phần hà khắc đó thay được điều trị.'
+- schema_version: '1.0'
+  id: N33
+  text: Giảm cân không chứng minh diệt u.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Giảm cân không chứng minh diệt u.'
+- schema_version: '1.0'
+  id: N34
+  text: Trở lại bữa ăn của bạn. Hướng dẫn dinh dưỡng ung thư ESPEN năm hai nghìn không
+    trăm hai mươi mốt đề nghị đáp ứng đủ năng lượng và đạm. Đây là hướng dẫn chăm
+    sóc dinh dưỡng, không phải phát hiện mới về một cách chữa ung thư. Lượng ăn cụ
+    thể cần được đội điều trị tính cho từng người.
+  purpose: content
+  claim_id: C07
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Trở lại bữa ăn của bạn. Hướng dẫn dinh dưỡng ung thư ESPEN năm
+    hai nghìn không trăm hai mươi mốt đề nghị đáp ứng đủ năng lượng và đạm. Đây là
+    hướng dẫn chăm sóc dinh dưỡng, không phải phát hiện mới về một cách chữa ung thư.
+    Lượng ăn cụ thể cần được đội điều trị tính cho từng người.'
+- schema_version: '1.0'
+  id: N35
+  text: Về đạm, hướng dẫn đề nghị trên một gam cho mỗi ki lô gam cân nặng mỗi ngày,
+    và nếu có thể tới một phẩy năm gam. Đây là gam protein, không phải gam thịt. Bạn
+    đừng lấy con số này rồi tự biến thành một thực đơn áp cho mình hoặc cho người
+    nhà.
+  purpose: content
+  claim_id: C07
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Về đạm, hướng dẫn đề nghị trên một gam cho mỗi ki lô gam cân
+    nặng mỗi ngày, và nếu có thể tới một phẩy năm gam. Đây là gam protein, không phải
+    gam thịt. Bạn đừng lấy con số này rồi tự biến thành một thực đơn áp cho mình hoặc
+    cho người nhà.'
+- schema_version: '1.0'
+  id: N36
+  text: Mức đạm phù hợp phải tính theo cân nặng và sức làm việc của gan thận ở từng
+    người. Còn phải nhìn vào sức ăn thực tế nữa. Bác sĩ tính ra chừng ấy đạm, nhưng
+    bụng đang đầy hay buồn nôn thì khó mà nuốt nổi. Con số này chỉ là điểm khởi đầu
+    để hai bên cùng chỉnh cho vừa sức và đúng mục tiêu chăm sóc.
+  purpose: content
+  claim_id: C07
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Mức đạm phù hợp phải tính theo cân nặng và sức làm việc của gan
+    thận ở từng người. Còn phải nhìn vào sức ăn thực tế nữa. Bác sĩ tính ra chừng
+    ấy đạm, nhưng bụng đang đầy hay buồn nôn thì khó mà nuốt nổi. Con số này chỉ là
+    điểm khởi đầu để hai bên cùng chỉnh cho vừa sức và đúng mục tiêu chăm sóc.'
+- schema_version: '1.0'
+  id: N37
+  text: 'Ăn đủ đạm và đủ năng lượng là bước giữ sức cần làm ngay trong lúc điều trị.
+    Thử nghiệm trực tiếp về chuyện này đúng là chưa nhiều. Nhưng đây vẫn là nền tảng
+    thiết yếu. Chỉ cần nhớ một điều: một mình bữa ăn chưa tự xóa hết được suy mòn.'
+  purpose: content
+  claim_id: C07
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Ăn đủ đạm và đủ năng lượng là bước giữ sức cần làm ngay trong
+    lúc điều trị. Thử nghiệm trực tiếp về chuyện này đúng là chưa nhiều. Nhưng đây
+    vẫn là nền tảng thiết yếu. Chỉ cần nhớ một điều: một mình bữa ăn chưa tự xóa hết
+    được suy mòn.'
+- schema_version: '1.0'
+  id: N38
+  text: Chuyện hạn chế năng lượng cũng ít thử nghiệm trực tiếp, nhưng đồng thuận chuyên
+    môn rất cao. Sức ăn vừa chớm giảm là cần giữ đà ngay để tránh hụt năng lượng và
+    đạm.
+  purpose: content
+  claim_id: C05
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Chuyện hạn chế năng lượng cũng ít thử nghiệm trực tiếp, nhưng
+    đồng thuận chuyên môn rất cao. Sức ăn vừa chớm giảm là cần giữ đà ngay để tránh
+    hụt năng lượng và đạm.'
+- schema_version: '1.0'
+  id: N39
+  text: Nếu đang ăn kém hoặc sụt cân, hãy báo đội chăm sóc sớm. Đừng đợi ngoại hình
+    đổi khác nhiều mới kể. Họ sẽ xem lại khẩu phần lẫn diễn biến cân nặng. Đồng thời
+    tìm xem triệu chứng nào đang cản bạn ăn.
+  purpose: content
+  claim_id: C08
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Nếu đang ăn kém hoặc sụt cân, hãy báo đội chăm sóc sớm. Đừng
+    đợi ngoại hình đổi khác nhiều mới kể. Họ sẽ xem lại khẩu phần lẫn diễn biến cân
+    nặng. Đồng thời tìm xem triệu chứng nào đang cản bạn ăn.'
+- schema_version: '1.0'
+  id: N40
+  text: Khi liên hệ đội chăm sóc, bạn có thể kể bữa nào ăn được, bữa nào bỏ dở. Cân
+    nặng đã thay đổi ra sao? Điều gì khiến mình khó ăn? Có thông tin cụ thể ấy, cuộc
+    tư vấn bắt đầu từ khẩu phần đang có. Rồi cùng tìm cách đáp ứng nhu cầu năng lượng
+    lẫn đạm.
+  purpose: content
+  claim_id: C08
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Khi liên hệ đội chăm sóc, bạn có thể kể bữa nào ăn được, bữa
+    nào bỏ dở. Cân nặng đã thay đổi ra sao? Điều gì khiến mình khó ăn? Có thông tin
+    cụ thể ấy, cuộc tư vấn bắt đầu từ khẩu phần đang có. Rồi cùng tìm cách đáp ứng
+    nhu cầu năng lượng lẫn đạm.'
+- schema_version: '1.0'
+  id: N41
+  text: Có người đã ráng ăn thêm bữa, tăng món mà khẩu phần vẫn hụt. Lúc đó cần quay
+    lại rà kỹ xem triệu chứng nào đang cản trở chuyện ăn uống để xử lý tận gốc và
+    chỉnh lại kế hoạch cho khớp.
+  purpose: content
+  claim_id: C08
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Có người đã ráng ăn thêm bữa, tăng món mà khẩu phần vẫn hụt.
+    Lúc đó cần quay lại rà kỹ xem triệu chứng nào đang cản trở chuyện ăn uống để xử
+    lý tận gốc và chỉnh lại kế hoạch cho khớp.'
+- schema_version: '1.0'
+  id: N42
+  text: Cứ bắt đầu từ những món giàu năng lượng, giàu đạm mà bụng mình êm cái đã,
+    rồi thiếu đâu mới bàn chuyện bổ sung dinh dưỡng cùng đội chăm sóc. Đừng để mấy
+    vỏ hộp in chữ đại bổ lấp lánh ngoài kia giành quyền kê thực đơn của bác sĩ.
+  purpose: content
+  claim_id: C08
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Cứ bắt đầu từ những món giàu năng lượng, giàu đạm mà bụng mình
+    êm cái đã, rồi thiếu đâu mới bàn chuyện bổ sung dinh dưỡng cùng đội chăm sóc.
+    Đừng để mấy vỏ hộp in chữ đại bổ lấp lánh ngoài kia giành quyền kê thực đơn của
+    bác sĩ.'
+- schema_version: '1.0'
+  id: N43
+  text: Lần tái khám tới, bạn cứ hỏi thẳng bác sĩ. Tôi đang ăn như vậy có đủ năng
+    lượng và đạm không, có cần đánh giá suy dinh dưỡng hoặc mất cơ không? Câu hỏi
+    đó kéo cuộc trao đổi về đúng nhu cầu của riêng bạn.
+  purpose: content
+  claim_id: C08
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Lần tái khám tới, bạn cứ hỏi thẳng bác sĩ. Tôi đang ăn như vậy
+    có đủ năng lượng và đạm không, có cần đánh giá suy dinh dưỡng hoặc mất cơ không?
+    Câu hỏi đó kéo cuộc trao đổi về đúng nhu cầu của riêng bạn.'
+- schema_version: '1.0'
+  id: N44
+  text: Với người bệnh đã có suy mòn, mâm cơm gia đình nên bớt áp lực ép ăn. Đừng
+    để chuyện ăn uống thành gánh nặng mỗi ngày.
+  purpose: content
+  claim_id: C13
+  source_marker: '[2]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Với người bệnh đã có suy mòn, mâm cơm gia đình nên bớt áp lực
+    ép ăn. Đừng để chuyện ăn uống thành gánh nặng mỗi ngày.'
+- schema_version: '1.0'
+  id: N45
+  text: Ở những tuần cuối đời, mục tiêu chuyển sang giữ sự dễ chịu và tôn trọng mong
+    muốn của người bệnh, thay vì ép ăn bằng mọi giá. Nhưng việc điều chỉnh hay ngừng
+    hỗ trợ dinh dưỡng vẫn phải bàn trực tiếp với đội chăm sóc.
+  purpose: content
+  claim_id: C12
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Ở những tuần cuối đời, mục tiêu chuyển sang giữ sự dễ chịu và
+    tôn trọng mong muốn của người bệnh, thay vì ép ăn bằng mọi giá. Nhưng việc điều
+    chỉnh hay ngừng hỗ trợ dinh dưỡng vẫn phải bàn trực tiếp với đội chăm sóc.'
+- schema_version: '1.0'
+  id: N46
+  text: 'Với người ở những tuần cuối đời, bạn có thể mở lời với đội chăm sóc. Ví dụ:
+    người nhà tôi muốn ăn thế nào, và hỗ trợ ra sao để họ thoải mái hơn?'
+  purpose: content
+  claim_id: C12
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Với người ở những tuần cuối đời, bạn có thể mở lời với đội chăm
+    sóc. Ví dụ: người nhà tôi muốn ăn thế nào, và hỗ trợ ra sao để họ thoải mái hơn?'
+- schema_version: '1.0'
+  id: N47
+  text: Hỏi nhu cầu đạm, đừng tự kiêng.
+  purpose: content
+  claim_id: C07
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Hỏi nhu cầu đạm, đừng tự kiêng.'
+- schema_version: '1.0'
+  id: N48
+  text: Quay lại lời hứa bớt ăn để bỏ đói riêng khối u. Chưa có bằng chứng nào cho
+    thấy gạo lứt muối mè hà khắc chữa được ung thư hay thay được phác đồ. Chuyện nhịn
+    ăn trong nghiên cứu cũng chưa phải lời khuyên tự áp dụng tại nhà.
+  purpose: content
+  claim_id: C11
+  source_marker: '[1, 3, 4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Quay lại lời hứa bớt ăn để bỏ đói riêng khối u. Chưa có bằng
+    chứng nào cho thấy gạo lứt muối mè hà khắc chữa được ung thư hay thay được phác
+    đồ. Chuyện nhịn ăn trong nghiên cứu cũng chưa phải lời khuyên tự áp dụng tại nhà.'
+- schema_version: '1.0'
+  id: N49
+  text: Còn với chuyện mất cơ, suy mòn không chỉ do ăn ít mà còn đi cùng viêm và thay
+    đổi chuyển hóa. Tăng ăn đơn thuần có thể chưa đủ chặn hao hụt. Người bệnh cần
+    được chăm sóc cả những yếu tố đó, thay vì chỉ bị giục cố ăn.
+  purpose: content
+  claim_id: C13
+  source_marker: '[2]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Còn với chuyện mất cơ, suy mòn không chỉ do ăn ít mà còn đi cùng
+    viêm và thay đổi chuyển hóa. Tăng ăn đơn thuần có thể chưa đủ chặn hao hụt. Người
+    bệnh cần được chăm sóc cả những yếu tố đó, thay vì chỉ bị giục cố ăn.'
+- schema_version: '1.0'
+  id: N50
+  text: Ngay từ bữa tới, hãy mang chuyện ăn uống thực tế của mình ra trao đổi cùng
+    đội điều trị. Hỏi xem khẩu phần có đủ năng lượng và đạm không. Hỏi luôn xem có
+    cần đánh giá dinh dưỡng hay mất cơ không. Bạn có thể lưu lại câu hỏi ấy để dùng
+    khi đi khám.
+  purpose: content
+  claim_id: C08
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Ngay từ bữa tới, hãy mang chuyện ăn uống thực tế của mình ra
+    trao đổi cùng đội điều trị. Hỏi xem khẩu phần có đủ năng lượng và đạm không. Hỏi
+    luôn xem có cần đánh giá dinh dưỡng hay mất cơ không. Bạn có thể lưu lại câu hỏi
+    ấy để dùng khi đi khám.'
+- schema_version: '1.0'
+  id: N51
+  text: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu thấy
+    hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình. Cảm
+    ơn bạn đã xem video!
+  purpose: outro
+  claim_id: null
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên
+    y khoa. Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho
+    chúng mình. Cảm ơn bạn đã xem video!'
+asset_manifest:
+  schema_version: '2.0'
+  assets:
+  - path: assets/r5/servier-liver-gallbladder.png
+    kind: medical_diagram
+    semantic: true
+    classification_reason: Hình giải phẫu gan có phép (Servier Medical Art, CC BY
+      4.0) dùng cho cảnh tân tạo đường N03–N04.
+    sha256: 4769ba659b015920ac960fe06c41d66ef9751fe97ad757e861928126e932bfcf
+    source: https://smart.servier.com/smart_image/liver-and-gallbladder/
+    license: CC BY 4.0
+    creator: Servier Medical Art (Laboratoires Servier)
+    revision: '002'
+    rights_required: false
+    storyboard_role: null
+  - path: assets/r5/servier-kidney-section.png
+    kind: medical_diagram
+    semantic: true
+    classification_reason: Hình mặt cắt dọc thận có phép (Servier Medical Art, CC
+      BY 4.0) phân biệt vỏ thận cho cảnh N03–N04.
+    sha256: c6be1fdfddb42c279bd71e5b0e3a2e267c3691c58cf9aa716cd9683b33549200
+    source: https://smart.servier.com/smart_image/kidney/
+    license: CC BY 4.0
+    creator: Servier Medical Art (Laboratoires Servier)
+    revision: '002'
+    rights_required: false
+    storyboard_role: null
+  - path: assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+    kind: medical_diagram
+    semantic: true
+    classification_reason: Hình cơ vân có phép (Reactome Icon Library, CC BY 4.0)
+      dùng cho cảnh tổng hợp đạm và suy mòn cơ N09–N10, N13–N18.
+    sha256: 89d1fa02ff75f7bd5e314dcb18d2ae9105c4b8e2d77c0a3b063430ab9f2c9cbb
+    source: https://reactome.org/icon-lib/R-ICO-014108
+    license: CC BY 4.0
+    creator: Cristoffer Sevilla (Designer), Marija Orlic-Milacic (Curator) — Reactome
+      Icon Library
+    revision: '002'
+    rights_required: false
+    storyboard_role: null
+  - path: assets/illustrations/rice-bowl-table.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường bữa ăn; không mang dữ kiện
+      y khoa và không có chữ/nhãn trong ảnh.
+    sha256: null
+    prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden dining
+      table filling the lower half of the frame: a single plain ceramic bowl of brown
+      rice sits centered beside a small dish of sesame salt and a pair of navy chopsticks
+      resting neatly on a teal coaster, empty space around the bowl, no hands in frame.
+      Flat 2D vector editorial illustration, solid flat color fills, uniform navy
+      #12304A outlines, plain flat #F7F4EC background. Flat even lighting with solid
+      color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6,
+      and yellow #F4B942.'
+    seed: 42011
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '002'
+    rights_required: false
+    storyboard_role: whiteboard
+  - path: assets/illustrations/balanced-meal-desk.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường chuẩn bị bữa ăn và ghi chép
+      đi khám; không mang dữ kiện y khoa.
+    sha256: null
+    prompt: 'Top-down tabletop view of a clean flat desk filling the frame: a plain
+      ceramic plate with simple geometric food portions sits on the left beside a
+      blank unmarked folded notebook and a teal pen on the right, empty blank paper
+      surfaces, no hands in frame. Flat 2D vector editorial illustration, solid flat
+      color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+      even lighting with solid color fills. Palette limited to off-white #F7F4EC,
+      navy #12304A, teal #18A6A6, and yellow #F4B942.'
+    seed: 42021
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '002'
+    rights_required: false
+    storyboard_role: whiteboard
+  - path: assets/brand/pyh-logo.svg
+    kind: flourish
+    semantic: false
+    classification_reason: null
+    sha256: 6c1607e2b9e9ac9493df88e05d4f3e31f4f6b30fddb786810bde98c0ace03b42
+    source: built_in:pyh-logo
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '002'
+    rights_required: false
+    storyboard_role: brand
+  - path: assets/brand/thinking.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 6bc8948feb018334f7c09e9922ecbc7c03006227990b69fddd9fbc8872279ae1
+    source: repository:assets/brand/mascot/thinking.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '002'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/myth_bust.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 5b40174a96384f9bdae66360197925974d71a3cd3634785e2aa9c21a6fe11f37
+    source: repository:assets/brand/mascot/myth_bust.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '002'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/caution.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 76e6e2ee49e0c4817dddcaa448dc6248be07eb62b24f562c40f882514ae1173f
+    source: repository:assets/brand/mascot/caution.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '002'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/point_up.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 0bf0eed765f5c44140eecd7c1733922a63cad87e98a71a77ae19c04892f3b352
+    source: repository:assets/brand/mascot/point_up.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '002'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/thumbs_up.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 147f9995f416fe79de394d2b78f75b858ddf63d44323a546e8713397dbf70e14
+    source: repository:assets/brand/mascot/thumbs_up.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '002'
+    rights_required: false
+    storyboard_role: mascot
+candidates:
+  recipes_sha256: 88cad88036dffb1adbb2b50338d9bb2393a65aff665aad79509f6c7fa7aef423
+  review_count: 3
+  assets:
+  - path: assets/illustrations/rice-bowl-table.png
+    prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden dining
+      table filling the lower half of the frame: a single plain ceramic bowl of brown
+      rice sits centered beside a small dish of sesame salt and a pair of navy chopsticks
+      resting neatly on a teal coaster, empty space around the bowl, no hands in frame.
+      Flat 2D vector editorial illustration, solid flat color fills, uniform navy
+      #12304A outlines, plain flat #F7F4EC background. Flat even lighting with solid
+      color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal #18A6A6,
+      and yellow #F4B942.'
+    recipe_prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden
+      dining table filling the lower half of the frame: a single plain ceramic bowl
+      of brown rice sits centered beside a small dish of sesame salt and a pair of
+      navy chopsticks resting neatly on a teal coaster, empty space around the bowl,
+      no hands in frame. Flat 2D vector editorial illustration, solid flat color fills,
+      uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting
+      with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A,
+      teal #18A6A6, and yellow #F4B942.'
+    seed: 42011
+    width: 1920
+    height: 1080
+    round: 0
+    scenes:
+    - S01
+    - S05
+    - S06
+    - S07
+    - S11
+    - S12
+    - S20
+    - S28
+    - S29
+    - S32
+    - S42
+    - S44
+    - S48
+    - S52
+    scene_signature: 4ea4cb12b05be498f89501679d30a65a180e39e474b46cefae42b9339f1800b4
+    candidates:
+    - path: reviews/visual/asset-00/round-0/candidate-1.png
+      sha256: b033fad1422bfe32275cb41f885b3cbfbf2aa38ee8bcf96bb0718b5eb720dce1
+      seed: 42011
+    - path: reviews/visual/asset-00/round-0/candidate-2.png
+      sha256: 4194250581446232f6efdda2e3ba9d846de560cc3e2675ec0cc7c84d58085aff
+      seed: 42012
+    - path: reviews/visual/asset-00/round-0/candidate-3.png
+      sha256: 2a7182e09694221531792a56928dc3916cc93847497fce74c498360666f5ad65
+      seed: 42013
+    selected: reviews/visual/asset-00/round-0/candidate-3.png
+    fallback: null
+  - path: assets/illustrations/balanced-meal-desk.png
+    prompt: 'Top-down flat-lay tabletop view aligned straight above a clean desk filling
+      the frame with generous open margin inside all four borders: on the left sits
+      a round plain white ceramic dinner plate resting on a flat teal #18A6A6 placemat
+      with three distinct recognizable everyday meal portions of fluffy steamed white
+      rice, folded golden yellow #F4B942 egg omelet slices, and neat white steamed
+      tofu cubes, with a pair of solid navy #12304A chopsticks resting neatly beside
+      the plate; on the right sits a single closed flat unmarked notebook with empty
+      blank #F7F4EC paper surfaces and a solid teal #18A6A6 pen resting parallel beside
+      its right edge, plain unbranded tableware, no extra floating boxes, no hands
+      in frame, no logos, no labels, no text. Flat 2D vector editorial illustration,
+      matte solid color fills, crisp uniform navy #12304A outlines, plain flat #F7F4EC
+      background. Flat even lighting with solid matte color fills and zero cast shadows
+      or gradients. Palette strictly limited to off-white #F7F4EC, navy #12304A, teal
+      #18A6A6, and yellow #F4B942.'
+    recipe_prompt: 'Top-down tabletop view of a clean flat desk filling the frame:
+      a plain ceramic plate with simple geometric food portions sits on the left beside
+      a blank unmarked folded notebook and a teal pen on the right, empty blank paper
+      surfaces, no hands in frame. Flat 2D vector editorial illustration, solid flat
+      color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+      even lighting with solid color fills. Palette limited to off-white #F7F4EC,
+      navy #12304A, teal #18A6A6, and yellow #F4B942.'
+    seed: 42021
+    width: 1920
+    height: 1080
+    round: 1
+    scenes:
+    - S02
+    - S21
+    - S22
+    - S23
+    - S24
+    - S25
+    - S26
+    - S27
+    - S30
+    - S31
+    - S34
+    - S35
+    - S36
+    - S37
+    - S38
+    - S39
+    - S40
+    - S41
+    - S43
+    - S45
+    - S46
+    - S49
+    - S50
+    scene_signature: fcce5f2b478e15aa5d9dd9b2332a12f6b65262ee94a7471f87f423cd07a16c80
+    candidates:
+    - path: reviews/visual/asset-01/round-1/candidate-1.png
+      sha256: 35e69d1050e1c7db373b675f06de1fda26fd6a9023f53b1489e44246d1cd857e
+      seed: 42024
+    - path: reviews/visual/asset-01/round-1/candidate-2.png
+      sha256: 0c937a47ab7e50d347ee196d4c28ccb66938fa6cb89565dc3137ca9bd764eceb
+      seed: 42025
+    - path: reviews/visual/asset-01/round-1/candidate-3.png
+      sha256: c890361dd22ac8a45fb023c756586e6574b3e818ba127902692fbd383eb8c79d
+      seed: 42026
+    selected: null
+    fallback: null
+  contact_sheet: &id014
+    path: reviews/visual/contact-sheet-001.jpg
+    sha256: acb59fff8fb6c4215ea105b125547b1fc49585b678f0bf3631695ab15888e49f
+  contact_sheets:
+  - *id014
+  - path: reviews/visual/contact-sheet-002.jpg
+    sha256: cc8ff0c07b843b622a22f297ccb816cc4008c824cd3d26dc841759c05b3c9672
+  - path: reviews/visual/contact-sheet-003.jpg
+    sha256: a03f0f846d9d4e1349e3a5079e0cf1bc5a49e09c731e642995b2c0089a4ee08b
+  sample_frames:
+  - 0
+  - 229
+  - 640
+  - 1005
+  - 1347
+  - 1608
+  - 1839
+  - 2127
+  - 2320
+  - 2540
+  - 2884
+  - 3238
+  - 3583
+  - 3900
+  - 4273
+  - 4625
+  - 4936
+  - 5201
+  - 5542
+  - 5810
+  - 5955
+  - 6256
+  - 6644
+  - 7064
+  - 7433
+  - 7710
+  - 7966
+  - 8240
+  - 8555
+  - 8877
+  - 9240
+  - 9610
+  - 10016
+  - 10295
+  - 10512
+  - 10875
+  - 11270
+  - 11662
+  - 11950
+  - 12208
+  - 12545
+  - 12873
+  - 13167
+  - 13475
+  - 13713
+  - 13956
+  - 14229
+  - 14381
+  - 14568
+  - 14890
+  - 15233
+  - 15532
+  review_sha256: 7978bd6600ea5e405c7330d6cf91858ea89edcfeae87aaabfda3bba5d92fa26a
+holds_repair:
+  revision: '004'
+  attempts: 7
+  incident:
+    state: production_in_progress
+    reason: Lượt dựng đang chờ xưởng tiếp tục.
+  incident_key: 7fd41615f8629b79ef8c43eaa68963ac6b7043c6563a5a604cee40220987a82c
+  attempts_before_incident: 6
+  playbook_auto_counts:
+    repair:revise_product:
+      by_fault:
+        fc601b84e1e5c262f3373e00285d9f8593f649300ff89007f80400e4ec5878f9: 1
+        6b5adfa6f6c63ad19d9b8db8bb387ea0b8993db65cfb7357738d397121ce35f2: 1
+        a0bf5d9b91de03d101a273c3be9b573e709aec701327082aaf327734319bf4e2: 1
+      total: 3
+    repair:station12_presentation_budget:6f82bac036acb4e90127db6bcafd1530b3514f01f4414cd1e95f6de80f19bd89: 1
+    repair:station12_presentation_budget:93186cc2f3a5af39ac0cd91551c4332fdeef3d046fb80bd8e71945521cd185fd: 1
+  phase: diagnosing
+  started_at: '2026-12-06T12:54:38.522851+00:00'
+  state_before: production_in_progress
+holds_block:
+  reason: 'visual_review lỗi: Lượt dựng đang chờ xưởng tiếp tục.
+
+    '
+  mtime_ns: 1796561665914343200
+  incident:
+    revision: '004'
+    station: visual_review
+    code: runner.blocked
+    target:
+      file: reviews/visual-review.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: ''
+    klass: content_quality
+    message: 'visual_review lỗi: Lượt dựng đang chờ xưởng tiếp tục.'
+    evidence: []
+    details: null
+journal_medical_approval_incident:
+  key: c1d55d4667bfa4836128cd8470f35940439ca04fdf840b10ec05a044458cb89f
+  attempts:
+  - at: '2026-12-06T04:59:58.994023+00:00'
+    outcome: failed
+    message: 'ValueError: Production requires a current medical approval'
+    klass: code_defect
+    evidence: []
+  - at: '2026-12-06T10:52:09.194949+00:00'
+    outcome: submitted
+  releases:
+  - at: '2026-12-06T10:34:23.617877+00:00'
+    why: ticket_fixed
+    source: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-c1d55d4667bf:2026-12-06T10:34:23.617877+00:00
+    commit: 0f957b3
+    used_at: '2026-12-06T10:36:18.253051+00:00'
+    dispatched_at: '2026-12-06T10:36:18.253051+00:00'
+  decision:
+    action: run
+    reason: Đã ghi nhận lý do mới cho một lượt xử lý.
+    owner_role: null
+    retry_at: null
+    missing: []
+    attempts_count: 1
+    releases_count: 1
+  incident:
+    revision: '004'
+    station: produce
+    code: unclassified.ValueError
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: healthvideo.workflows.produce:_ensure_v2_medical_approval_current
+    input_hash: 68956a1b1af614e57fd76dcb765eae46c89292643ada50f5381220723a89fbe6
+    klass: code_defect
+    message: 'ValueError: Production requires a current medical approval'
+    evidence: []
+    details: null
+r5_catalog:
+  assets:
+  - file: assets/r5/servier-liver-gallbladder.png
+    source_page: https://smart.servier.com/smart_image/liver-and-gallbladder/
+    original_url: https://smart.servier.com/wp-content/uploads/2016/10/foie_vesicule.png
+    author: Servier Medical Art (Laboratoires Servier)
+    license: CC BY 4.0
+    sha256: 4769ba659b015920ac960fe06c41d66ef9751fe97ad757e861928126e932bfcf
+    role: Gan cận cảnh có túi mật mặt dưới, nhánh tĩnh mạch cửa (xanh dương) và động
+      mạch gan (đỏ) (Cảnh R02/R03)
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: null
+    id: servier-liver-gallbladder
+    retrieved_at: '2026-11-26'
+    transformations: null
+    license_evidence: null
+  - file: assets/r5/servier-kidney-section.png
+    source_page: https://smart.servier.com/smart_image/kidney/
+    original_url: https://smart.servier.com/wp-content/uploads/2016/10/rein_01.png
+    author: Servier Medical Art (Laboratoires Servier)
+    license: CC BY 4.0
+    sha256: c6be1fdfddb42c279bd71e5b0e3a2e267c3691c58cf9aa716cd9683b33549200
+    role: Mặt cắt dọc thận phân biệt vỏ thận (hồng), tháp tủy (trắng) và bể thận/niệu
+      quản (vàng); dùng cho cảnh vỏ thận
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    attribution: null
+    id: servier-kidney-section
+    retrieved_at: '2026-11-26'
+    transformations: null
+    license_evidence: null
+  - file: assets/r5/assets/reactome-muscle-R-ICO-014108.svg
+    source_page: https://reactome.org/icon-lib/R-ICO-014108
+    original_url: https://reactome.org/icon/R-ICO-014108.svg
+    author: Cristoffer Sevilla (Designer), Marija Orlic-Milacic (Curator) — Reactome
+      Icon Library
+    license: CC BY 4.0
+    sha256: 89d1fa02ff75f7bd5e314dcb18d2ae9105c4b8e2d77c0a3b063430ab9f2c9cbb
+    role: Cơ vân (bụng cơ có gân hai đầu) — nguồn AST ngoài gan (B6)
+    license_url: https://reactome.org/license
+    attribution: null
+    id: reactome-muscle-r-ico-014108
+    retrieved_at: '2026-11-27'
+    transformations: null
+    license_evidence: null
+evidence_ledger:
+  schema_version: '1.0'
+  claims:
+  - schema_version: '1.0'
+    id: C04
+    text_public: Khối cơ và sức cơ có thể giảm trước khi cân nặng giảm rõ; mất cơ
+      còn có thể đi cùng béo phì.
+    text_technical: Phân biệt cân nặng, BMI với khối cơ và sức cơ; không chẩn đoán
+      suy mòn chỉ bằng nhìn ngoại hình hoặc một lần cân.
+    type: mechanism
+    sources:
+    - RICE_ESMO21
+    certainty: unrated
+    population: ''
+    applicability: ''
+    evidence_direction: supporting
+    doctor_notes: ''
+    synthetic_test_record: false
+    chart_data: []
+    support:
+    - source_id: RICE_ESMO21
+      locator: Definition and impact of cachexia, paragraph beginning During the last
+        decade
+      quote: before the occurrence
+    caveat_claim_ids: []
+  - schema_version: '1.0'
+    id: C06
+    text_public: Không có chế độ ăn nào được biết là có thể chữa khỏi ung thư một
+      cách tái lập; không có cơ sở dùng lời hứa chữa ung thư để thay điều trị bằng
+      ăn kiêng.
+    text_technical: Phát biểu theo ESPEN B3-2 commentary 2021; đối chiếu cập nhật
+      nhịn ăn 2025 ở C09–C11. Không khẳng định đã có RCT chứng minh riêng gạo lứt
+      muối mè vô hiệu hoặc gây tử vong.
+    type: evidence
+    sources:
+    - RICE_ESPEN21
+    certainty: unrated
+    population: ''
+    applicability: Fulltext; là giới hạn bằng chứng chữa bệnh, không phủ nhận vai
+      trò hỗ trợ của dinh dưỡng.
+    evidence_direction: inconclusive
+    doctor_notes: ''
+    synthetic_test_record: false
+    chart_data: []
+    support:
+    - source_id: RICE_ESPEN21
+      locator: PDF page 4 (journal p.2901), recommendation 8 commentary
+      quote: reproducibly cure
+    caveat_claim_ids: []
+  - schema_version: '1.0'
+    id: C11
+    text_public: Thử nghiệm nhịn ăn có lựa chọn người tham gia và theo phác đồ nghiên
+      cứu không chứng minh ăn gạo lứt muối mè hà khắc kéo dài có thể bỏ đói chọn lọc
+      khối u hoặc thay điều trị.
+    text_technical: 'Phân biệt can thiệp, quần thể và kết cục: thiếu nghiên cứu trực
+      tiếp về khẩu phần gạo lứt muối mè đơn điệu trong bộ nguồn đã đọc. Không gọi
+      là bằng chứng chứng minh không bao giờ có tác dụng; không suy từ C01 ra kết
+      cục khối u.'
+    type: interpretation
+    sources:
+    - RICE_SR25A
+    - RICE_SR25B
+    - RICE_ESPEN21
+    certainty: unrated
+    population: ''
+    applicability: Diễn giải giới hạn áp dụng của C05–C06 và C09–C10, không phải kết
+      quả thử nghiệm mới; tránh biến khác biệt PICO thành khẳng định nhân quả.
+    evidence_direction: inconclusive
+    doctor_notes: ''
+    synthetic_test_record: false
+    chart_data: []
+    support:
+    - source_id: RICE_SR25A
+      locator: Conclusions; Inclusion criteria; Results, fasting modes
+      quote: patients overweight or obese
+    - source_id: RICE_SR25B
+      locator: Abstract, Conclusion
+      quote: adjunctive therapeutic approach
+    caveat_claim_ids: []
+  records:
+  - schema_version: '1.0'
+    id: RICE_ESMO21
+    title: 'Cancer cachexia in adult patients: ESMO Clinical Practice Guidelines ☆
+      .'
+    authors:
+    - Arends J
+    - Strasser F
+    - Gonella S
+    - Solheim TS
+    - Madeddu C
+    - Ravasco P
+    - Buonaccorso L
+    - de van der Schueren MAE
+    - Baldwin C
+    - Chasen M
+    - Ripamonti CI
+    - 'ESMO Guidelines Committee. Electronic address: clinicalguidelines@esmo.org.'
+    year: 2021
+    study_design: Clinical practice guideline
+    sample_size: null
+    doi: 10.1016/j.esmoop.2021.100092
+    pmid: '34144781'
+    pmcid: PMC8233663
+    url: https://europepmc.org/article/MED/34144781
+    journal: ESMO open
+    retraction_status: clean
+    conflict_of_interest: 'Đã đọc Funding/Disclosure: kinh phí trung tâm ESMO, nhiều
+      tác giả khai quan hệ ngành dinh dưỡng/dược; không suy rằng quan hệ này tự làm
+      mất giá trị khuyến cáo.'
+    key_findings: Suy mòn là tương tác đa yếu tố, gồm giảm ăn, viêm và dị hóa; mất
+      cơ có thể sớm trước giảm cân rõ. Tăng ăn có thể chưa chặn được mất cân. Đã đọc
+      các phần liên quan, chưa đọc được corrigendum 2022.
+    synthetic_test_record: false
+  - schema_version: '1.0'
+    id: RICE_ESPEN21
+    title: 'ESPEN practical guideline: Clinical Nutrition in cancer.'
+    authors:
+    - Muscaritoli M
+    - Arends J
+    - Bachmann P
+    - Baracos V
+    - Barthelemy N
+    - Bertz H
+    - Bozzetti F
+    - Hütterer E
+    - Isenring E
+    - Kaasa S
+    - Krznaric Z
+    - Laird B
+    - Larsson M
+    - Laviano A
+    - Mühlebach S
+    - Oldervoll L
+    - Ravasco P
+    - Solheim TS
+    - Strasser F
+    - de van der Schueren M
+    - Preiser JC
+    - Bischoff SC.
+    year: 2021
+    study_design: Practical clinical guideline
+    sample_size: null
+    doi: 10.1016/j.clnu.2021.02.005
+    pmid: '33946039'
+    pmcid: null
+    url: https://europepmc.org/article/MED/33946039
+    journal: Clinical nutrition (Edinburgh, Scotland)
+    retraction_status: clean
+    conflict_of_interest: 'PDF p.13: không xung đột lợi ích được khai; hỗ trợ ESPEN,
+      EPAAC và UEG.'
+    key_findings: B3-2 tránh hạn chế năng lượng khi suy dinh dưỡng/có nguy cơ; B2-2
+      đạm trên 1 và nếu có thể tới 1,5 g/kg/ngày; B3-1 tư vấn và xử lý cản trở ăn;
+      C6-3 ưu tiên thoải mái cuối đời. Đọc PDF hội chuyên ngành, không phải Abstract
+      để rút khuyến cáo.
+    synthetic_test_record: false
+  - schema_version: '1.0'
+    id: RICE_SR25A
+    title: 'The effects of intermittent fasting on anthropometric indices, glycemic
+      profile, chemotherapy-related toxicity, and subjective perception in gynecological
+      and breast cancer patients: a systematic review and meta-analysis.'
+    authors:
+    - Liu X
+    - Meng Q
+    - Fan W
+    - Ning L
+    - Ge L.
+    year: 2025
+    study_design: Systematic review and meta-analysis
+    sample_size: 625
+    doi: 10.1186/s12885-025-13806-9
+    pmid: '40055608'
+    pmcid: PMC11887389
+    url: https://europepmc.org/article/MED/40055608
+    journal: BMC cancer
+    retraction_status: clean
+    conflict_of_interest: 'Funding/Competing interests: nguồn tài trợ công Trung Quốc;
+      tác giả khai không có xung đột lợi ích.'
+    key_findings: 'Chín nghiên cứu/625 người, sáu nghiên cứu vào phân tích gộp. Độc
+      tính hóa trị trên độ 2: RR 1.038, KTC 95% 0.844–1.278; chưa thấy khác biệt có
+      ý nghĩa. Kết quả cân nặng/chuyển hóa không chứng minh chữa ung thư. Đã đọc các
+      phần liên quan; chưa kiểm mọi phụ lục/nghiên cứu gốc.'
+    synthetic_test_record: false
+  - schema_version: '1.0'
+    id: RICE_SR25B
+    title: Impact of intermittent fasting on patients with cancer undergoing chemotherapy
+      and/or targeted therapies: a systematic review of the literature.
+    authors:
+    - Maes J
+    - Durieux V
+    - Liebmann M
+    - Salmon M
+    - Preiser JC.
+    year: 2025
+    study_design: Systematic review
+    sample_size: null
+    doi: 10.1007/s00520-025-09907-7
+    pmid: '40970988'
+    pmcid: null
+    url: https://europepmc.org/article/MED/40970988
+    journal: 'Supportive care in cancer : official journal of the Multinational Association
+      of Supportive Care in Cancer'
+    retraction_status: clean
+    conflict_of_interest: Chưa đọc được COI toàn văn.
+    key_findings: 'Chỉ Abstract: chín nghiên cứu, chủ yếu ung thư vú; chưa chứng minh
+      tác động lên kết quả điều trị/độc tính. Không khái quát tính khả thi/an toàn
+      sang suy mòn hoặc nhịn kéo dài.'
+    synthetic_test_record: false

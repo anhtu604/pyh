@@ -170,7 +170,7 @@ class _PartScenes(BaseModel):
 def _validate_part_scene(data: dict, root: Path, scene_id: str) -> Scene:
     raw_scenes = [_scene(data)]
     try:
-        return _PartScenes.model_validate({'scenes': raw_scenes}).scenes[0]
+        scene = _PartScenes.model_validate({'scenes': raw_scenes}).scenes[0]
     except ValidationError as exc:
         from healthvideo.workflows.storyboard_design import (
             _localized_storyboard_failure,
@@ -181,6 +181,15 @@ def _validate_part_scene(data: dict, root: Path, scene_id: str) -> Scene:
             scene_ids={scene_id}, raw_scenes=raw_scenes,
         )
         raise ValueError(failure.message) from exc
+    if scene.shots:
+        from healthvideo.domain.quality_standards import scene_r5_shot_findings
+
+        findings = scene_r5_shot_findings(scene)
+        if findings:
+            raise ValueError(
+                '\n'.join(f"Scene {scene.id} shot {f['shot']}: {f['message']}" for f in findings)
+            )
+    return scene
 
 
 def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:

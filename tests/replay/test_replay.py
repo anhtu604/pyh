@@ -515,8 +515,9 @@ def _replay(case, root, monkeypatch):
     hiv_original = {}
     if case.name == "hiv-credit-card-ticket":
         hiv_original = {p.name: p.read_bytes() for p in (revision / "storyboard/parts").glob("*.yaml")}
-        # Captured pre-3D.24 HIV snapshot predates the 2D anatomy topic check.
+        # Captured pre-3D.24 HIV snapshot predates the 2D anatomy topic check and pre-3D.35 shot rules.
         _pin_pre_3d24_2d_anatomy(monkeypatch)
+        _pin_pre_3d35_r5_shot_checks(monkeypatch)
 
     def invoke(slots, _prompt, *, log_dir, step, **_kwargs):
         invoked.append((step, _kwargs.get("role"), _prompt))
@@ -999,6 +1000,12 @@ def _pin_pre_3d24_2d_anatomy(monkeypatch) -> None:
     monkeypatch.setattr(render_quality, "scene_anatomy_topic_findings", _legacy_3d_only)
 
 
+def _pin_pre_3d35_r5_shot_checks(monkeypatch) -> None:
+    from healthvideo.domain import quality_standards
+
+    monkeypatch.setattr(quality_standards, "scene_r5_shot_findings", lambda *_a, **_kw: [])
+
+
 def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     import importlib
 
@@ -1011,8 +1018,9 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     captured_at, version = _capture_context(CASES / LIVE9_HIV_CASE, metadata)
     _hermetic_environment(monkeypatch, root, metadata)
     _pin_runtime(monkeypatch, captured_at, version, release=True)
-    # Captured pre-3D.24 HIV snapshot predates the 2D anatomy topic check.
+    # Captured pre-3D.24 HIV snapshot predates the 2D anatomy topic check and pre-3D.35 shot rules.
     _pin_pre_3d24_2d_anatomy(monkeypatch)
+    _pin_pre_3d35_r5_shot_checks(monkeypatch)
     safety_errors = _offline(monkeypatch, root, stubs)
     _relocate_fingerprints(monkeypatch, root, metadata)
     monkeypatch.setattr(draft, 'validate_render_inputs', lambda *_a, **_kw: [])

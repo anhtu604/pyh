@@ -7,9 +7,10 @@ import re
 import shutil
 import subprocess
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
+from typing import Any
 
 import yaml
 
@@ -1100,13 +1101,20 @@ def manifest_for_storyboard(root: Path, board: Storyboard, manifest: AssetManife
     return manifest.model_copy(update={'assets': filtered})
 
 
-def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *, generate) -> dict:
+def ensure_candidates(
+    root: Path,
+    board: Storyboard,
+    manifest: AssetManifest,
+    *,
+    generate,
+    archived_prior: Mapping[str, Any] | None = None,
+) -> dict:
     spec = FORMAT_SPECS[board.format_profile]
     referenced = {PurePosixPath(ref.path).as_posix() for scene in board.scenes for ref in scene.visual_assets}
     assets = [a for a in manifest.assets if a.kind is AssetKind.ILLUSTRATION and a.path in referenced]
     path = root / CANDIDATES
     prior_exists = path.is_file()
-    prior = read_yaml(path) if prior_exists else {}
+    prior = read_yaml(path) if prior_exists else (dict(archived_prior) if isinstance(archived_prior, Mapping) else {})
     newly_retired = [
         PurePosixPath(asset['path']).as_posix()
         for asset in (prior.get('assets') or ())
@@ -1134,7 +1142,7 @@ def ensure_candidates(root: Path, board: Storyboard, manifest: AssetManifest, *,
     unmaterialized_replacements = (
         has_unmaterialized_ticket_replacement(root, prior) if ticket_replacements else False
     )
-    recipes_changed = prior.get('recipes_sha256') != recipes or unmaterialized_replacements
+    recipes_changed = (not prior_exists) or prior.get('recipes_sha256') != recipes or unmaterialized_replacements
     if recipes_changed:
         new_shot_paths = {
             rel for scene in board.scenes for shot in scene.shots for rel in shot.asset_paths

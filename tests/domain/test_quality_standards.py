@@ -276,7 +276,7 @@ def test_reference_distribution_without_text_is_rejected(has_actions):
             "asset_paths": [], "text_windows": []}
     if has_actions:
         shot["actions"] = [{
-            "actor": "A", "compartment": "C", "change": "shows", "outcome": "lam_ro_y_chinh_1",
+            "actor": "A", "compartment": "C", "change": "shows", "outcome": "range_shown",
             "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
         }]
     board = Storyboard(title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),

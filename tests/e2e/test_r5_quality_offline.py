@@ -304,7 +304,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
         {
             "id": "L04",
             "text": (
-                "Đường cong minh họa giúp bạn thấy khoảng tham chiếu phổ biến. "
+                "Đường cong minh họa giúp bạn thấy khoảng tham chiếu chín lăm. "
                 "Một mức cao nhẹ không tự nói lên toàn bộ nguyên nhân. "
                 "Bác sĩ luôn đặt con số vào bối cảnh triệu chứng riêng."
             ),
@@ -667,7 +667,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                     "text_windows": [
                         {
                             "kind": "label",
-                            "text": "Minh họa",
+                            "text": "Khoảng 95%",
                             "claim_ids": ["C02"],
                             "start": start_anc,
                             "end": _p("L04", "Một mức"),

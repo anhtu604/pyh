@@ -10,7 +10,7 @@ import sys
 from base64 import urlsafe_b64encode
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack, contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from itertools import accumulate, pairwise
 from pathlib import Path, PurePosixPath
@@ -186,6 +186,7 @@ from healthvideo.workflows.visual_assets import (
 )
 from healthvideo.workflows.visual_review import (
     CANDIDATES,
+    _illustrated_recipes_hash,
     apply_visual_fallbacks,
     ensure_candidates,
     has_current_contact_sheet,
@@ -451,7 +452,12 @@ def _music_mood(root: Path) -> str:
 
 
 def _prepare_illustrations(
-    root: Path, storyboard: Storyboard, manifest: AssetManifest, *, generate: bool,
+    root: Path,
+    storyboard: Storyboard,
+    manifest: AssetManifest,
+    *,
+    generate: bool,
+    archived_prior: Mapping[str, Any] | None = None,
 ) -> list[LicenseEntry]:
     """Materialize reviewed decorative recipes without changing any medical artifact."""
     spec = FORMAT_SPECS[storyboard.format_profile]
@@ -460,7 +466,12 @@ def _prepare_illustrations(
     if generate:
         restore_locked_illustrations(root, storyboard, manifest)
         restore_ticket_replacements(root, storyboard, manifest)
-    candidates = ensure_candidates(root, storyboard, manifest, generate=generate_illustration) if generate else {}
+    candidates = (
+        ensure_candidates(
+            root, storyboard, manifest, generate=generate_illustration, archived_prior=archived_prior,
+        )
+        if generate else {}
+    )
     candidate_governed: set[str] = set()
     if not generate and (root / CANDIDATES).is_file():
         existing_index = read_yaml(root / CANDIDATES)
@@ -941,6 +952,142 @@ def _prepare_anatomy3d(
     return board.model_copy(update={"scenes": tuple(scenes)})
 
 
+@dataclass(frozen=True)
+class ProduceResult:
+    """Outcome of a produce invocation, distinguishing fresh renders from skipped/cached outputs."""
+
+    output: Path
+    rendered: bool
+    reason: str
+    archived_candidates: Path | None = None
+
+
+def sync_presentation_before_produce(project_dir: Path) -> dict[str, Any]:
+    """Sync presentation-only approval hash drift before production when a v2 project exists."""
+    if not (project_dir / "project.yaml").is_file():
+        return {"status": "not_applicable"}
+    from healthvideo.workflows import product_review
+
+    return product_review.recover_presentation_approval_drift(project_dir)
+
+
+def _archive_stale_candidates(artifact_root: Path) -> Path:
+    """Move stale pending candidates.yaml into reviews/visual/archive/ without deleting it."""
+    source = artifact_root / CANDIDATES
+    digest = sha256_file(source)[:12]
+    archive_dir = artifact_root / "reviews/visual/archive"
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    target = archive_dir / f"candidates-{digest}.yaml"
+    suffix = 1
+    while target.exists():
+        target = archive_dir / f"candidates-{digest}-{suffix}.yaml"
+        suffix += 1
+    os.replace(source, target)
+    return target
+
+
+def _pending_candidates_match_current_inputs(
+    artifact_root: Path,
+    pending: Mapping[str, Any],
+    *,
+    script: Script,
+    storyboard: Storyboard,
+    asset_manifest: AssetManifest,
+    author_profile: dict[str, Any],
+    provider_name: str,
+    pronunciation_sha256: str,
+    provider_identity_data: dict[str, Any],
+    renderer_identity_data: dict[str, Any],
+    music_settings: dict[str, Any] | None,
+    sfx_identity_data: Any,
+    style_spec: dict[str, Any] | None,
+    clip_payload: dict[str, Any] | None,
+    clip_brand: Any,
+    r5_assets: tuple[R5RevisionAsset, ...],
+) -> bool:
+    """Return True only when pending candidates.yaml and renders/video.mp4 match current inputs and code."""
+    from healthvideo.workflows.product_review import rebuild_requested
+
+    if rebuild_requested(artifact_root):
+        return False
+    manifest_path = artifact_root / "renders" / V2_RENDER_MANIFEST_NAME
+    if not manifest_path.is_file():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(manifest, dict):
+        return False
+    if manifest.get("renderer_identity") != renderer_identity_data:
+        return False
+    spec = FORMAT_SPECS[storyboard.format_profile]
+    referenced = {PurePosixPath(ref.path).as_posix() for scene in storyboard.scenes for ref in scene.visual_assets}
+    ill_assets = [
+        a for a in asset_manifest.assets
+        if a.kind is AssetKind.ILLUSTRATION and a.path in referenced
+    ]
+    if (
+        ill_assets
+        and pending.get("recipes_sha256") != _illustrated_recipes_hash(storyboard, ill_assets, spec.width, spec.height)
+    ):
+        return False
+    try:
+        asset_hashes = evidence_asset_hashes(artifact_root, storyboard)
+        visual_paths = referenced_storyboard_assets(
+            artifact_root,
+            storyboard,
+            manifest_for_storyboard(artifact_root, storyboard, asset_manifest),
+        )
+    except (OSError, ValueError):
+        return False
+    asset_hashes.update({relative: sha256_file(path) for relative, path in visual_paths.items()})
+    if r5_assets:
+        asset_hashes.update({asset.path: asset.sha256 for asset in r5_assets})
+    manifest_visual = manifest.get("visual_review")
+    visual_identity_data = dict(manifest_visual) if isinstance(manifest_visual, dict) else {}
+    expected_input_hash = _build_v2_input_hash(
+        script=script,
+        approved_storyboard=storyboard,
+        author_profile=author_profile,
+        provider_name=provider_name,
+        asset_hashes=asset_hashes,
+        renderer_identity_data=renderer_identity_data,
+        pronunciation_sha256=pronunciation_sha256,
+        provider_identity_data=provider_identity_data,
+        music_settings=music_settings,
+        sfx_identity_data=sfx_identity_data,
+        visual_identity_data=visual_identity_data,
+        style_spec=style_spec,
+        clip_payload=clip_payload,
+        clip_brand=clip_brand,
+        r5_assets=r5_assets,
+    )
+    return manifest.get("input_hash") == expected_input_hash
+
+
+def produce_project_with_status(
+    project_dir: Path,
+    tts: TTSProvider,
+    runner: Runner,
+    *,
+    dry_run: bool = False,
+    music: bool = True,
+    hold_for_product_review: bool = False,
+) -> ProduceResult:
+    """Render an approved project and return whether a fresh render ran or an existing output was reused."""
+    from healthvideo.workflows.external_revision import is_external, produce_external
+
+    layout = resolve_project_layout(project_dir)
+    if is_external(layout.artifact_root):
+        out = produce_external(project_dir, hold=hold_for_product_review, dry_run=dry_run)
+        return ProduceResult(output=out, rendered=not dry_run, reason="dry_run" if dry_run else "rendered")
+    if provider_identity(tts)['provider'] == 'voicestudio':
+        raise ValueError('Bản đăng cần giọng Vibi; Voice Studio chỉ dùng nghe thử bản nháp.')
+    return _produce_v2(layout, tts, runner, dry_run=dry_run, music=music,
+                       hold=hold_for_product_review)
+
+
 def produce_project(
     project_dir: Path,
     tts: TTSProvider,
@@ -955,15 +1102,14 @@ def produce_project(
     With ``hold_for_product_review`` the final render waits for the product critic
     instead of entering the doctor's video gate; ``submit_video`` submits it later.
     """
-    from healthvideo.workflows.external_revision import is_external, produce_external
-
-    layout = resolve_project_layout(project_dir)
-    if is_external(layout.artifact_root):
-        return produce_external(project_dir, hold=hold_for_product_review, dry_run=dry_run)
-    if provider_identity(tts)['provider'] == 'voicestudio':
-        raise ValueError('Bản đăng cần giọng Vibi; Voice Studio chỉ dùng nghe thử bản nháp.')
-    return _produce_v2(layout, tts, runner, dry_run=dry_run, music=music,
-                       hold=hold_for_product_review)
+    return produce_project_with_status(
+        project_dir,
+        tts,
+        runner,
+        dry_run=dry_run,
+        music=music,
+        hold_for_product_review=hold_for_product_review,
+    ).output
 
 
 def _produce_v2(
@@ -974,7 +1120,7 @@ def _produce_v2(
     dry_run: bool,
     music: bool,
     hold: bool = False,
-) -> Path:
+) -> ProduceResult:
     renderer = selected_renderer()
     project = layout.manifest
     assert isinstance(project, ProjectManifestV2)
@@ -1023,23 +1169,9 @@ def _produce_v2_inner(
     dry_run: bool,
     music: bool,
     hold: bool = False,
-) -> Path:
+) -> ProduceResult:
     recover_chart_asset_binding(layout.project_dir)
     _ensure_v2_medical_approval_current(layout.artifact_root)
-    # Repeated direct `produce` calls cannot skip or implicitly accept visual review.
-    visual_index = layout.artifact_root / CANDIDATES
-    visual_report = layout.artifact_root / VISUAL_REVIEW_REPORT
-    if visual_index.is_file() and not review_complete(layout.artifact_root):
-        pending = read_yaml(visual_index)
-        unprocessed = visual_report.is_file() and pending.get('review_sha256') != sha256_file(visual_report)
-        if (pending.get('contact_sheet') and not unprocessed
-                and not any(asset.get('needs_asset') for asset in pending.get('assets', ()))
-                and not has_unmaterialized_ticket_replacement(layout.artifact_root, pending)
-                and (layout.artifact_root / 'renders' / OUTPUT_NAME).is_file()):
-            require_preview_renderer(layout.artifact_root / 'renders' / V2_RENDER_MANIFEST_NAME,
-                                     renderer.__name__.rsplit('.', 1)[-1])
-            visual_identity(layout.artifact_root)
-            return layout.artifact_root / 'renders' / OUTPUT_NAME
     script = Script.model_validate(
         read_yaml(layout.artifact_root / "script" / "script.yaml")
     )
@@ -1103,6 +1235,68 @@ def _produce_v2_inner(
             "blender": blender,
             "identity": anatomy_identity,
         }
+    clip_brand = (
+        load_brand_profile(BRAND_PROFILE_PATH)
+        if storyboard.format_profile == "youtube_long" else None
+    )
+    effective_clip_payload: dict[str, Any] | None = None
+    if storyboard.format_profile == "youtube_long":
+        effective_clip_payload, _ = _effective_clip_plan_payload(layout.artifact_root)
+    music_settings = {
+        "model_id": MODEL_ID, "mood": _music_mood(layout.artifact_root),
+        "seconds": MUSIC_SECONDS, "seed": MUSIC_SEED,
+        "music_db": MUSIC_DB, "duck_db": DUCK_DB, "mix_version": MIX_VERSION,
+    } if music else None
+    sfx_identity_data = sfx_identity(storyboard, layout.artifact_root)
+
+    # Repeated direct `produce` calls cannot skip or implicitly accept visual review,
+    # yet stale pending candidates from earlier inputs or render code must not block a rebuild.
+    archived_prior: dict[str, Any] | None = None
+    archived_candidates: Path | None = None
+    visual_index = layout.artifact_root / CANDIDATES
+    visual_report = layout.artifact_root / VISUAL_REVIEW_REPORT
+    if visual_index.is_file() and not review_complete(layout.artifact_root):
+        pending = read_yaml(visual_index)
+        unprocessed = visual_report.is_file() and pending.get('review_sha256') != sha256_file(visual_report)
+        if (pending.get('contact_sheet') and not unprocessed
+                and not any(asset.get('needs_asset') for asset in pending.get('assets', ()))
+                and not has_unmaterialized_ticket_replacement(layout.artifact_root, pending)
+                and (layout.artifact_root / 'renders' / OUTPUT_NAME).is_file()):
+            require_preview_renderer(layout.artifact_root / 'renders' / V2_RENDER_MANIFEST_NAME,
+                                     renderer.__name__.rsplit('.', 1)[-1])
+            if _pending_candidates_match_current_inputs(
+                layout.artifact_root,
+                pending,
+                script=script,
+                storyboard=storyboard,
+                asset_manifest=asset_manifest,
+                author_profile=author_profile,
+                provider_name=provider_name,
+                pronunciation_sha256=pronunciation_sha256,
+                provider_identity_data=provider_identity_data,
+                renderer_identity_data=renderer_identity_data,
+                music_settings=music_settings,
+                sfx_identity_data=sfx_identity_data,
+                style_spec=style_spec,
+                clip_payload=effective_clip_payload,
+                clip_brand=clip_brand,
+                r5_assets=r5_assets,
+            ):
+                visual_identity(layout.artifact_root)
+                return ProduceResult(
+                    output=layout.artifact_root / 'renders' / OUTPUT_NAME,
+                    rendered=False,
+                    reason="pending_visual_review",
+                )
+            if dry_run:
+                return ProduceResult(
+                    output=layout.artifact_root / 'renders' / OUTPUT_NAME,
+                    rendered=False,
+                    reason="dry_run",
+                )
+            archived_prior = dict(pending) if isinstance(pending, Mapping) else None
+            archived_candidates = _archive_stale_candidates(layout.artifact_root)
+
     # Restore/verify locked illustrations before referenced_storyboard_assets so a stale working copy
     # never triggers an unrecoverable hash error or wastes FLUX GPU time.
     should_generate_flux = not dry_run and project.state is not WorkflowState.AWAITING_VIDEO_REVIEW
@@ -1137,7 +1331,7 @@ def _produce_v2_inner(
             )
         illustration_rights = _prepare_illustrations(
             layout.artifact_root, storyboard, asset_manifest,
-            generate=should_generate_flux,
+            generate=should_generate_flux, archived_prior=archived_prior,
         )
     if has_illustrations and should_generate_flux:
         gc.collect()
@@ -1152,19 +1346,6 @@ def _produce_v2_inner(
     )
     if r5_assets:
         asset_hashes.update({asset.path: asset.sha256 for asset in r5_assets})
-    clip_brand = (
-        load_brand_profile(BRAND_PROFILE_PATH)
-        if storyboard.format_profile == "youtube_long" else None
-    )
-    effective_clip_payload: dict[str, Any] | None = None
-    if storyboard.format_profile == "youtube_long":
-        effective_clip_payload, _ = _effective_clip_plan_payload(layout.artifact_root)
-    music_settings = {
-        "model_id": MODEL_ID, "mood": _music_mood(layout.artifact_root),
-        "seconds": MUSIC_SECONDS, "seed": MUSIC_SEED,
-        "music_db": MUSIC_DB, "duck_db": DUCK_DB, "mix_version": MIX_VERSION,
-    } if music else None
-    sfx_identity_data = sfx_identity(storyboard, layout.artifact_root)
     visual_identity_data = visual_identity(layout.artifact_root)
     input_hash = _build_v2_input_hash(
         script=script,
@@ -1263,9 +1444,9 @@ def _produce_v2_inner(
             _promote_pronunciation_qa(layout.artifact_root, input_hash)
             _promote_r5_quality_report(layout.artifact_root)
             render_optional_thumbnail(layout.artifact_root, runner=runner)
-        return output
+        return ProduceResult(output=output, rendered=False, reason="awaiting_video_review")
     if dry_run:
-        return output
+        return ProduceResult(output=output, rendered=False, reason="dry_run")
     from healthvideo.workflows.product_review import rebuild_requested
 
     if cache_valid and rebuild_requested(layout.artifact_root):
@@ -1289,7 +1470,7 @@ def _produce_v2_inner(
             layout.project_dir / "project.yaml",
             _production_project(layout, project, input_hash, hold=hold).model_dump(mode="json"),
         )
-        return output
+        return ProduceResult(output=output, rendered=False, reason="cache_hit")
 
     staging_dir = Path(
         mkdtemp(
@@ -1878,7 +2059,12 @@ def _produce_v2_inner(
         raise
     else:
         rmtree_long_path(staging_dir)
-    return output
+    return ProduceResult(
+        output=output,
+        rendered=True,
+        reason="rendered",
+        archived_candidates=archived_candidates,
+    )
 
 
 def _ensure_v2_medical_approval_current(revision_root: Path) -> GateApprovalRecord:

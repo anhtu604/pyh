@@ -1,0 +1,1058 @@
+source: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/revisions/001
+r5_contract:
+  questions:
+  - id: Q1
+    text: Nó biến thành chất tạo sỏi như thế nào
+    hook_line_id: N01
+    answer_line_ids:
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    - N31
+  - id: Q2
+    text: lượng chuyển ra nhiều hay ít, và con số ấy có chắc không?
+    hook_line_id: N01
+    answer_line_ids:
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    - N32
+  - id: Q3
+    text: Khi chất tạo sỏi ấy tăng lên thì chuyện gì xảy ra với nguy cơ sỏi thận,
+      và dữ liệu theo dõi trên người cho thấy gì?
+    hook_line_id: N02
+    answer_line_ids:
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    - N33
+  - id: Q4
+    text: bạn nên làm gì khi đặt lên bàn cân với lợi ích thật của viên C?
+    hook_line_id: N02
+    answer_line_ids:
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N30
+    - N34
+  blocks:
+  - id: B1
+    line_ids:
+    - N01
+    - N02
+    - N03
+    - N04
+    - N05
+    - N06
+    - N07
+    - N08
+    question_ids:
+    - Q1
+    takeaway_line_id: N08
+    professional_update: false
+  - id: B2
+    line_ids:
+    - N09
+    - N10
+    - N11
+    - N12
+    - N13
+    - N14
+    question_ids:
+    - Q2
+    takeaway_line_id: N14
+    professional_update: false
+  - id: B3
+    line_ids:
+    - N15
+    - N16
+    - N17
+    - N18
+    - N19
+    - N20
+    - N21
+    - N22
+    - N23
+    - N24
+    question_ids:
+    - Q3
+    takeaway_line_id: N23
+    professional_update: true
+  - id: B4
+    line_ids:
+    - N25
+    - N26
+    - N27
+    - N28
+    - N29
+    - N30
+    question_ids:
+    - Q4
+    takeaway_line_id: N29
+    professional_update: false
+  - id: B5
+    line_ids:
+    - N31
+    - N32
+    - N33
+    - N34
+    question_ids:
+    - Q1
+    - Q2
+    - Q3
+    - Q4
+    takeaway_line_id: N34
+    professional_update: false
+scenes:
+- schema_version: '1.0'
+  id: S01
+  start_frame: 0
+  duration_frames: 317
+  narration: Sáng nào cũng một viên C sủi, tan xèo xèo, nghe như vừa gọi viện binh
+    cho đề kháng. Nhưng vitamin C trong cốc ấy đi đâu sau khi bạn uống? Nó biến thành
+    chất tạo sỏi như thế nào, lượng chuyển ra nhiều hay ít, và con số ấy có chắc không?
+  script_line_id: N01
+  claim_id: null
+  chapter_id: CH01
+  source_marker: null
+  evidence_highlight: null
+  visual: whiteboard
+  on_screen_text: 'Một viên C sủi mỗi ngày: đi đâu sau khi uống?'
+  mascot_pose: thinking
+  visual_assets:
+  - path: assets/illustrations/effervescent-c-glass.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/thinking.png
+    role: mascot
+    pose: thinking
+  motion:
+    emphasis: marker-underline-title
+    emphasis_text: một viên C sủi
+    transition_in: crash-zoom-punch
+  shots:
+  - id: S01_SH01
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q1
+    - Q2
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: đề kháng.
+    actions:
+    - actor: khung_hinh_chot_y
+      compartment: canh_S01_1
+      change: hien_the_chot_1
+      outcome: lam_ro_cau_chot_1
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đề kháng.
+    text_windows:
+    - kind: question
+      text: 'Q1: C sủi biến thành sỏi thế nào?'
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đề kháng.
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q1
+    - Q2
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: đề kháng.
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: biến thành
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S01_2
+      change: chuyen_nhip_y_2
+      outcome: lam_ro_y_chinh_2
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đề kháng.
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: biến thành
+    text_windows: []
+    long_shot_reason: null
+  - id: S01_SH03
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q1
+    - Q2
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: biến thành
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: nhiều hay ít,
+    actions:
+    - actor: khung_hinh_chot_y
+      compartment: canh_S01_3
+      change: hien_the_chot_1
+      outcome: lam_ro_cau_chot_1
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: biến thành
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: nhiều hay ít,
+    text_windows:
+    - kind: question
+      text: 'Q2: Lượng chuyển nhiều hay ít?'
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: biến thành
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: nhiều hay ít,
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q1
+    - Q2
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: nhiều hay ít,
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S01_4
+      change: chuyen_nhip_y_4
+      outcome: lam_ro_y_chinh_4
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: nhiều hay ít,
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null
+- schema_version: '1.0'
+  id: S02
+  start_frame: 317
+  duration_frames: 235
+  narration: Khi chất tạo sỏi ấy tăng lên thì chuyện gì xảy ra với nguy cơ sỏi thận,
+    và dữ liệu theo dõi trên người cho thấy gì? Cuối cùng, bạn nên làm gì khi đặt
+    lên bàn cân với lợi ích thật của viên C? Để trả lời, mình bắt đầu từ ngay trong
+    cơ thể bạn.
+  script_line_id: N02
+  claim_id: null
+  chapter_id: CH01
+  source_marker: null
+  evidence_highlight: null
+  visual: whiteboard
+  on_screen_text: 'Bốn câu hỏi: cơ chế, tỷ lệ, sỏi thật và hành động'
+  mascot_pose: point_up
+  visual_assets:
+  - path: assets/illustrations/fresh-produce-table.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/point_up.png
+    role: mascot
+    pose: point_up
+  shots:
+  - id: S02_SH01
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q3
+    - Q4
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N02
+      phrase: cho thấy
+    actions:
+    - actor: khung_hinh_chot_y
+      compartment: canh_S02_1
+      change: hien_the_chot_1
+      outcome: lam_ro_cau_chot_1
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: cho thấy
+    text_windows:
+    - kind: question
+      text: 'Q3–Q4: Nguy cơ sỏi & nên làm gì?'
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: cho thấy
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  - id: S02_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    - Q4
+    start:
+      kind: phrase
+      line_id: N02
+      phrase: cho thấy
+    end:
+      kind: phrase
+      line_id: N02
+      phrase: lợi ích
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S02_2
+      change: chuyen_nhip_y_2
+      outcome: lam_ro_y_chinh_2
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: cho thấy
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: lợi ích
+    text_windows: []
+    long_shot_reason: null
+  - id: S02_SH03
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    - Q4
+    start:
+      kind: phrase
+      line_id: N02
+      phrase: lợi ích
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S02_3
+      change: chuyen_nhip_y_3
+      outcome: lam_ro_y_chinh_3
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: lợi ích
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null
+- schema_version: '1.0'
+  id: S33
+  start_frame: 7324
+  duration_frames: 118
+  narration: Thứ ba, về nguy cơ sỏi thận, oxalat tăng là điều chắc chắn, còn sỏi thật
+    là bài toán xác suất. Nguy cơ này rõ nhất ở nam giới và ở người đã từng có sỏi.
+  script_line_id: N33
+  claim_id: C17
+  chapter_id: CH05
+  source_marker: '[3, 4]'
+  evidence_highlight: null
+  visual: whiteboard
+  on_screen_text: 'Q3: Oxalat tăng là chắc, sỏi là xác suất ở nam và người có sỏi'
+  visual_assets:
+  - path: assets/illustrations/lab-urine-sample-desk.png
+    role: whiteboard
+    pose: null
+  shots:
+  - id: S33_SH01
+    kind: recap
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: chắc chắn,
+    actions:
+    - actor: khung_hinh_chot_y
+      compartment: canh_S33_1
+      change: hien_the_chot_1
+      outcome: lam_ro_cau_chot_1
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N33
+        phrase: chắc chắn,
+    text_windows:
+    - kind: takeaway
+      text: 'Q3: Oxalat tăng, sỏi theo xác suất.'
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N33
+        phrase: chắc chắn,
+      claim_ids:
+      - C17
+      exception_reason: null
+    long_shot_reason: null
+  - id: S33_SH02
+    kind: story
+    tier: null
+    component: ScaleChain
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: chắc chắn,
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: xác suất.
+    actions: []
+    text_windows:
+    - kind: scale_bar
+      text: Sỏi thật → Bài toán xác suất
+      start:
+        kind: phrase
+        line_id: N33
+        phrase: chắc chắn,
+      end:
+        kind: phrase
+        line_id: N33
+        phrase: xác suất.
+      claim_ids: []
+  - id: S33_SH03
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: xác suất.
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khung_hinh_dan_chuyen
+      compartment: canh_S33_3
+      change: chuyen_nhip_y_3
+      outcome: lam_ro_y_chinh_3
+      start:
+        kind: phrase
+        line_id: N33
+        phrase: xác suất.
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null
+script_lines:
+- schema_version: '1.0'
+  id: N01
+  text: Sáng nào cũng một viên C sủi, tan xèo xèo, nghe như vừa gọi viện binh cho
+    đề kháng. Nhưng vitamin C trong cốc ấy đi đâu sau khi bạn uống? Nó biến thành
+    chất tạo sỏi như thế nào, lượng chuyển ra nhiều hay ít, và con số ấy có chắc không?
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[curious] Sáng nào cũng một viên C sủi, tan xèo xèo, nghe như vừa gọi
+    viện binh cho đề kháng. Nhưng vitamin C trong cốc ấy đi đâu sau khi bạn uống?
+    Nó biến thành chất tạo sỏi như thế nào, lượng chuyển ra nhiều hay ít, và con số
+    ấy có chắc không?'
+- schema_version: '1.0'
+  id: N02
+  text: Khi chất tạo sỏi ấy tăng lên thì chuyện gì xảy ra với nguy cơ sỏi thận, và
+    dữ liệu theo dõi trên người cho thấy gì? Cuối cùng, bạn nên làm gì khi đặt lên
+    bàn cân với lợi ích thật của viên C? Để trả lời, mình bắt đầu từ ngay trong cơ
+    thể bạn.
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[pause] Khi chất tạo sỏi ấy tăng lên thì chuyện gì xảy ra với nguy cơ
+    sỏi thận, và dữ liệu theo dõi trên người cho thấy gì? Cuối cùng, bạn nên làm gì
+    khi đặt lên bàn cân với lợi ích thật của viên C? Để trả lời, mình bắt đầu từ ngay
+    trong cơ thể bạn.'
+- schema_version: '1.0'
+  id: N03
+  text: 'Mở màn bằng chuyện ít người kể: hôm nào bạn không uống viên C nào, cơ thể
+    vẫn tự phân hủy khoảng sáu mươi miligam vitamin C. Phản ứng này không cần enzyme
+    nào ra tay và tự sinh ra chính chất tạo sỏi đó. Lượng tạo ra chính xác bao nhiêu
+    vốn đã khó xác định.'
+  purpose: content
+  claim_id: C02
+  source_marker: '[2]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[excited] Mở màn bằng chuyện ít người kể: hôm nào bạn không uống viên
+    C nào, cơ thể vẫn tự phân hủy khoảng sáu mươi miligam vitamin C. Phản ứng này
+    không cần enzyme nào ra tay và tự sinh ra chính chất tạo sỏi đó. Lượng tạo ra
+    chính xác bao nhiêu vốn đã khó xác định.'
+- schema_version: '1.0'
+  id: N04
+  text: Phần dọn dẹp chất thải tạo sỏi ấy thuộc về trạm lọc chính là hai quả thận,
+    đầu mối của hệ tiết niệu cùng niệu quản, bàng quang và niệu đạo. Mỗi ngày thận
+    lọc khoảng hai trăm lít dịch từ máu, giữ lại thứ cơ thể cần và đẩy thứ thừa ra
+    nước tiểu.
+  purpose: content
+  claim_id: C14
+  source_marker: '[9]'
+  arc_beat: 2
+  explainer_layer_id: L1
+  delivery: '[pause] Phần dọn dẹp chất thải tạo sỏi ấy thuộc về trạm lọc chính là
+    hai quả thận, đầu mối của hệ tiết niệu cùng niệu quản, bàng quang và niệu đạo.
+    Mỗi ngày thận lọc khoảng hai trăm lít dịch từ máu, giữ lại thứ cơ thể cần và đẩy
+    thứ thừa ra nước tiểu.'
+- schema_version: '1.0'
+  id: N05
+  text: Phần lớn chất thải tạo sỏi tự sinh trong cơ thể vốn do gan làm ra từ các nguyên
+    liệu chuyển hóa ăn vào. Vitamin C cũng là một nguồn góp chính, nhưng đi hẳn một
+    nhánh riêng chứ không chạy qua dây chuyền enzyme của gan.
+  purpose: content
+  claim_id: C03
+  source_marker: '[1]'
+  arc_beat: 3
+  explainer_layer_id: L2
+  delivery: '[pause] Phần lớn chất thải tạo sỏi tự sinh trong cơ thể vốn do gan làm
+    ra từ các nguyên liệu chuyển hóa ăn vào. Vitamin C cũng là một nguồn góp chính,
+    nhưng đi hẳn một nhánh riêng chứ không chạy qua dây chuyền enzyme của gan.'
+- schema_version: '1.0'
+  id: N06
+  text: Chất thải ấy chính là oxalat. Vì cơ thể không dùng tiếp được, gần như toàn
+    bộ oxalat tạo ra đều theo máu tới thận, được lọc và bài tiết vào ống thận. Nên
+    nước tiểu là nơi oxalat dồn lại.
+  purpose: content
+  claim_id: C04
+  source_marker: '[1]'
+  arc_beat: 3
+  explainer_layer_id: null
+  delivery: '[pause] Chất thải ấy chính là oxalat. Vì cơ thể không dùng tiếp được,
+    gần như toàn bộ oxalat tạo ra đều theo máu tới thận, được lọc và bài tiết vào
+    ống thận. Nên nước tiểu là nơi oxalat dồn lại.'
+- schema_version: '1.0'
+  id: N07
+  text: Giờ nhìn thẳng vào viên C. Khi vào cơ thể, phân tử vitamin C, tên khoa học
+    là axit ascorbic, có thể tự bẻ gãy qua một nấc trung gian rồi tách ra mảnh oxalat.
+    Mảnh này mà gặp canxi trong nước tiểu thì rất dễ bắt cặp thành nguyên liệu của
+    sỏi.
+  purpose: content
+  claim_id: C01
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Giờ nhìn thẳng vào viên C. Khi vào cơ thể, phân tử vitamin C,
+    tên khoa học là axit ascorbic, có thể tự bẻ gãy qua một nấc trung gian rồi tách
+    ra mảnh oxalat. Mảnh này mà gặp canxi trong nước tiểu thì rất dễ bắt cặp thành
+    nguyên liệu của sỏi.'
+- schema_version: '1.0'
+  id: N08
+  text: Vitamin C tự phân hủy ra oxalat mà chẳng cần enzyme nào ra tay. Nghe cứ như
+    viên C lén mở xưởng riêng sau lưng bạn, nhưng thực ra đây chỉ là phản ứng hóa
+    học bình thường.
+  purpose: content
+  claim_id: C01
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: null
+  delivery: '[sarcastic] Vitamin C tự phân hủy ra oxalat mà chẳng cần enzyme nào ra
+    tay. Nghe cứ như viên C lén mở xưởng riêng sau lưng bạn, nhưng thực ra đây chỉ
+    là phản ứng hóa học bình thường.'
+- schema_version: '1.0'
+  id: N09
+  text: Nhưng viên C chuyển thành oxalat nhiều hay ít? Khi người khỏe mạnh uống bổ
+    sung một đến hai gam, chỉ khoảng không phẩy bốn đến một phẩy hai phần trăm biến
+    thành oxalat. Tính ra chỉ vài miligam cho mỗi gam vitamin C.
+  purpose: content
+  claim_id: C06
+  source_marker: '[3]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: '[pause] Nhưng viên C chuyển thành oxalat nhiều hay ít? Khi người khỏe
+    mạnh uống bổ sung một đến hai gam, chỉ khoảng không phẩy bốn đến một phẩy hai
+    phần trăm biến thành oxalat. Tính ra chỉ vài miligam cho mỗi gam vitamin C.'
+- schema_version: '1.0'
+  id: N10
+  text: 'Nghe bé xíu, đúng không? Nhiều lời quảng cáo vẫn hay trấn an rằng vitamin
+    C tan trong nước nên uống thừa là trôi sạch hết. Tiếc là không trôi sạch boong
+    đâu: mỗi ngày nó vẫn âm thầm góp thêm vài miligam oxalat vào phần sẵn có trong
+    nước tiểu.'
+  purpose: content
+  claim_id: C06
+  source_marker: '[3]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: '[sarcastic] Nghe bé xíu, đúng không? Nhiều lời quảng cáo vẫn hay trấn
+    an rằng vitamin C tan trong nước nên uống thừa là trôi sạch hết. Tiếc là không
+    trôi sạch boong đâu: mỗi ngày nó vẫn âm thầm góp thêm vài miligam oxalat vào phần
+    sẵn có trong nước tiểu.'
+- schema_version: '1.0'
+  id: N11
+  text: Nghe vậy dễ đoán uống càng nhiều C thì oxalat càng tăng theo tỷ lệ. Thực tế
+    không đơn giản thế. Có giả thuyết cho rằng ở liều rất lớn, thận đã kịp lọc thải
+    bớt vitamin C trước khi kịp chuyển nhiều thành oxalat.
+  purpose: content
+  claim_id: C08
+  source_marker: '[3, 1]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: '[curious] Nghe vậy dễ đoán uống càng nhiều C thì oxalat càng tăng theo
+    tỷ lệ. Thực tế không đơn giản thế. Có giả thuyết cho rằng ở liều rất lớn, thận
+    đã kịp lọc thải bớt vitamin C trước khi kịp chuyển nhiều thành oxalat.'
+- schema_version: '1.0'
+  id: N12
+  text: Còn những con số cao ngất từng gặp ở các đo đạc cũ thì sao? Phần lớn bị cho
+    là do nước tiểu để trong lọ cũng tự biến vitamin C thành oxalat trong lúc chờ
+    đo. Vì thế ngày nay phòng xét nghiệm phải nhỏ chất giữ mẫu bằng axit để chặn phản
+    ứng ấy lại.
+  purpose: content
+  claim_id: C15
+  source_marker: '[3, 1]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: '[pause] Còn những con số cao ngất từng gặp ở các đo đạc cũ thì sao? Phần
+    lớn bị cho là do nước tiểu để trong lọ cũng tự biến vitamin C thành oxalat trong
+    lúc chờ đo. Vì thế ngày nay phòng xét nghiệm phải nhỏ chất giữ mẫu bằng axit để
+    chặn phản ứng ấy lại.'
+- schema_version: '1.0'
+  id: N13
+  text: Bởi vậy con số chuyển đổi này vẫn chưa thật chắc tay. Trong mười nghiên cứu
+    nhìn vào chuyện này, chỉ có ba cái làm đủ chặt để ít sai lệch, còn phần lớn mới
+    dừng ở mức quan sát.
+  purpose: content
+  claim_id: C07
+  source_marker: '[3]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: '[pause] Bởi vậy con số chuyển đổi này vẫn chưa thật chắc tay. Trong mười
+    nghiên cứu nhìn vào chuyện này, chỉ có ba cái làm đủ chặt để ít sai lệch, còn
+    phần lớn mới dừng ở mức quan sát.'
+- schema_version: '1.0'
+  id: N14
+  text: Chuyển ít, nhưng có chuyển, và số liệu gốc còn cũ. Nên đừng tin ai hứa chắc
+    một con số cho viên 1000 miligam, dù hứa an toàn hay hứa nguy hiểm.
+  purpose: content
+  claim_id: C06
+  source_marker: '[3]'
+  arc_beat: 5
+  explainer_layer_id: null
+  delivery: '[sarcastic] Chuyển ít, nhưng có chuyển, và số liệu gốc còn cũ. Nên đừng
+    tin ai hứa chắc một con số cho viên 1000 miligam, dù hứa an toàn hay hứa nguy
+    hiểm.'
+- schema_version: '1.0'
+  id: N15
+  text: Vậy khi lượng oxalat dồn thêm vào nước tiểu thì chuyện gì xảy ra với thận?
+    Oxalat có thể bắt cặp với canxi ngay trong nước tiểu để tạo sỏi, nên giảm oxalat
+    niệu luôn là trụ cột của phòng sỏi.
+  purpose: content
+  claim_id: C05
+  source_marker: '[3]'
+  arc_beat: 6
+  explainer_layer_id: L3
+  delivery: '[pause] Vậy khi lượng oxalat dồn thêm vào nước tiểu thì chuyện gì xảy
+    ra với thận? Oxalat có thể bắt cặp với canxi ngay trong nước tiểu để tạo sỏi,
+    nên giảm oxalat niệu luôn là trụ cột của phòng sỏi.'
+- schema_version: '1.0'
+  id: N16
+  text: Khi gộp chín thử nghiệm can thiệp, vitamin C bổ sung đều làm tăng oxalat nước
+    tiểu ở cả người từng bị sỏi lẫn người chưa từng bị. Trong khi đó, canxi và citrat,
+    thứ vốn giúp cản đóng cặn trong nước tiểu, hầu như không đổi.
+  purpose: content
+  claim_id: C09
+  source_marker: '[4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Khi gộp chín thử nghiệm can thiệp, vitamin C bổ sung đều làm
+    tăng oxalat nước tiểu ở cả người từng bị sỏi lẫn người chưa từng bị. Trong khi
+    đó, canxi và citrat, thứ vốn giúp cản đóng cặn trong nước tiểu, hầu như không
+    đổi.'
+- schema_version: '1.0'
+  id: N17
+  text: Một thử nghiệm ngắn ba ngày cho uống một hoặc hai gam, có giữ mẫu bằng EDTA
+    để loại nhiễu trong lọ. Ngay cả khi đó, chỉ số đo độ dễ kết cặn canxi oxalat vẫn
+    nhích lên ở cả người có sỏi lẫn người khỏe.
+  purpose: content
+  claim_id: C10
+  source_marker: '[5]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Một thử nghiệm ngắn ba ngày cho uống một hoặc hai gam, có giữ
+    mẫu bằng EDTA để loại nhiễu trong lọ. Ngay cả khi đó, chỉ số đo độ dễ kết cặn
+    canxi oxalat vẫn nhích lên ở cả người có sỏi lẫn người khỏe.'
+- schema_version: '1.0'
+  id: N18
+  text: Khoan đã, nhiều lời hù dọa mới thấy oxalat nhích lên trên phiếu xét nghiệm
+    đã kể như thận vừa đúc xong viên sỏi tới nơi. Thực ra đó mới là chỉ số trong nước
+    tiểu, chứ chưa có thử nghiệm nào ở người khỏe đo xem sỏi mới có thực sự xuất hiện
+    hay không.
+  purpose: content
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[sarcastic] Khoan đã, nhiều lời hù dọa mới thấy oxalat nhích lên trên
+    phiếu xét nghiệm đã kể như thận vừa đúc xong viên sỏi tới nơi. Thực ra đó mới
+    là chỉ số trong nước tiểu, chứ chưa có thử nghiệm nào ở người khỏe đo xem sỏi
+    mới có thực sự xuất hiện hay không.'
+- schema_version: '1.0'
+  id: N19
+  text: Còn với sỏi thật, một nghiên cứu theo dõi hàng chục nghìn người suốt hơn mười
+    một năm. Kết quả cho thấy nam giới dùng vitamin C từ 1000 miligam mỗi ngày trở
+    lên có nguy cơ mắc sỏi cao hơn. Còn ở nữ giới, dữ liệu chưa thấy mối liên quan
+    rõ rệt.
+  purpose: content
+  claim_id: C11
+  source_marker: '[6]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[curious] Còn với sỏi thật, một nghiên cứu theo dõi hàng chục nghìn người
+    suốt hơn mười một năm. Kết quả cho thấy nam giới dùng vitamin C từ 1000 miligam
+    mỗi ngày trở lên có nguy cơ mắc sỏi cao hơn. Còn ở nữ giới, dữ liệu chưa thấy
+    mối liên quan rõ rệt.'
+- schema_version: '1.0'
+  id: N20
+  text: Dù theo dõi rất dài, đây vẫn là dữ liệu quan sát theo thói quen ăn uống. Vì
+    vậy nó mới cho thấy hai chuyện hay đi cùng nhau, chứ chưa đủ để chốt một mình
+    viên C là thủ phạm gây sỏi.
+  purpose: content
+  claim_id: C11
+  source_marker: '[6]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Dù theo dõi rất dài, đây vẫn là dữ liệu quan sát theo thói quen
+    ăn uống. Vì vậy nó mới cho thấy hai chuyện hay đi cùng nhau, chứ chưa đủ để chốt
+    một mình viên C là thủ phạm gây sỏi.'
+- schema_version: '1.0'
+  id: N21
+  text: Hướng dẫn thận học Brazil khuyên người đã có sỏi tránh bổ sung vitamin C liều
+    cao. Nhưng đó chỉ là mức khuyến cáo yếu nhất, mức D.
+  purpose: content
+  claim_id: C12
+  source_marker: '[7]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Hướng dẫn thận học Brazil khuyên người đã có sỏi tránh bổ sung
+    vitamin C liều cao. Nhưng đó chỉ là mức khuyến cáo yếu nhất, mức D.'
+- schema_version: '1.0'
+  id: N22
+  text: Người suy giảm chức năng thận cần thận trọng nhất. Đã có báo cáo ca tổn thương
+    thận do oxalat sau khi dùng vitamin C liều lớn, uống hoặc truyền tĩnh mạch.
+  purpose: content
+  claim_id: C16
+  source_marker: '[1]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[whispers] Người suy giảm chức năng thận cần thận trọng nhất. Đã có báo
+    cáo ca tổn thương thận do oxalat sau khi dùng vitamin C liều lớn, uống hoặc truyền
+    tĩnh mạch.'
+- schema_version: '1.0'
+  id: N23
+  text: Chốt lại, oxalat tăng là chuyện chắc, còn sỏi thật là bài toán xác suất, rõ
+    nhất ở nam và ở người từng có sỏi. Riêng mấy dòng giật tít kiểu uống một viên
+    C là tự tay nuôi sỏi thì nói cho vui miệng vậy thôi, bằng chứng chưa tới mức đó.
+  purpose: content
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[sarcastic] Chốt lại, oxalat tăng là chuyện chắc, còn sỏi thật là bài
+    toán xác suất, rõ nhất ở nam và ở người từng có sỏi. Riêng mấy dòng giật tít kiểu
+    uống một viên C là tự tay nuôi sỏi thì nói cho vui miệng vậy thôi, bằng chứng
+    chưa tới mức đó.'
+- schema_version: '1.0'
+  id: N24
+  text: Cập nhật chuyên môn tính đến ngày 27 tháng 11 năm 2026. Hai bài tổng hợp mới
+    nhất tìm được đều ra mắt năm 2026. Tổng quan về nguồn oxalat nội sinh xếp bằng
+    chứng tỷ lệ chuyển đổi ở mức thấp. Còn bài gộp về chỉ số nước tiểu mới đọc tóm
+    tắt nên chưa thẩm định hết nguy cơ sai lệch. Đến nay vẫn chưa có cập nhật đủ chắc
+    từ thử nghiệm đo sỏi mới xuất hiện.
+  purpose: content
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: 6
+  explainer_layer_id: null
+  delivery: '[pause] Cập nhật chuyên môn tính đến ngày 27 tháng 11 năm 2026. Hai bài
+    tổng hợp mới nhất tìm được đều ra mắt năm 2026. Tổng quan về nguồn oxalat nội
+    sinh xếp bằng chứng tỷ lệ chuyển đổi ở mức thấp. Còn bài gộp về chỉ số nước tiểu
+    mới đọc tóm tắt nên chưa thẩm định hết nguy cơ sai lệch. Đến nay vẫn chưa có cập
+    nhật đủ chắc từ thử nghiệm đo sỏi mới xuất hiện.'
+- schema_version: '1.0'
+  id: N25
+  text: Vậy đặt lên bàn cân với lợi ích thì sao? Với cảm thông thường, uống vitamin
+    C đều đặn không giúp người bình thường giảm số đợt mắc. Nó chỉ rút ngắn nhẹ thời
+    gian bị cảm, khoảng tám phần trăm ở người lớn.
+  purpose: content
+  claim_id: C13
+  source_marker: '[8]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[curious] Vậy đặt lên bàn cân với lợi ích thì sao? Với cảm thông thường,
+    uống vitamin C đều đặn không giúp người bình thường giảm số đợt mắc. Nó chỉ rút
+    ngắn nhẹ thời gian bị cảm, khoảng tám phần trăm ở người lớn.'
+- schema_version: '1.0'
+  id: N26
+  text: Vì vậy chưa có cơ sở để ai cũng uống dự phòng hằng ngày. Lợi ích rõ hơn chỉ
+    thấy ở nhóm vận động gắng sức ngắn hạn. Dữ liệu này cũng chỉ xét riêng cảm thông
+    thường, chứ không phải sức đề kháng nói chung.
+  purpose: content
+  claim_id: C13
+  source_marker: '[8]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Vì vậy chưa có cơ sở để ai cũng uống dự phòng hằng ngày. Lợi
+    ích rõ hơn chỉ thấy ở nhóm vận động gắng sức ngắn hạn. Dữ liệu này cũng chỉ xét
+    riêng cảm thông thường, chứ không phải sức đề kháng nói chung.'
+- schema_version: '1.0'
+  id: N27
+  text: Đặt hai vế cạnh nhau là thấy kèo không hời chút nào. Uống đều quanh năm để
+    mong tấm khiên thần kỳ, trong khi phần thưởng thực tế lại khá khiêm tốn. Vậy cách
+    dùng khôn ngoan hơn là gì?
+  purpose: content
+  claim_id: C13
+  source_marker: '[8]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[sarcastic][chuckles] Đặt hai vế cạnh nhau là thấy kèo không hời chút
+    nào. Uống đều quanh năm để mong tấm khiên thần kỳ, trong khi phần thưởng thực
+    tế lại khá khiêm tốn. Vậy cách dùng khôn ngoan hơn là gì?'
+- schema_version: '1.0'
+  id: N28
+  text: 'Việc làm được ngay: ưu tiên vitamin C từ rau quả tươi. Trong nghiên cứu theo
+    dõi, vitamin C từ thức ăn không liên quan tới sỏi, dù ít người ăn tới mức cao.'
+  purpose: content
+  claim_id: C11
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Việc làm được ngay: ưu tiên vitamin C từ rau quả tươi. Trong
+    nghiên cứu theo dõi, vitamin C từ thức ăn không liên quan tới sỏi, dù ít người
+    ăn tới mức cao.'
+- schema_version: '1.0'
+  id: N29
+  text: Đừng tự uống kéo dài liều 1000 miligam. Nếu từng bị sỏi canxi oxalat, hoặc
+    chức năng thận đã giảm, hãy hỏi bác sĩ trước.
+  purpose: content
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Đừng tự uống kéo dài liều 1000 miligam. Nếu từng bị sỏi canxi
+    oxalat, hoặc chức năng thận đã giảm, hãy hỏi bác sĩ trước.'
+- schema_version: '1.0'
+  id: N30
+  text: 'Câu nên hỏi khi đi khám: tôi đã từng bị sỏi, hoặc chưa, uống vitamin C bổ
+    sung có hợp với tôi không?'
+  purpose: content
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[curious] Câu nên hỏi khi đi khám: tôi đã từng bị sỏi, hoặc chưa, uống
+    vitamin C bổ sung có hợp với tôi không?'
+- schema_version: '1.0'
+  id: N31
+  text: 'Nhìn lại cả bốn câu hỏi đầu video: trước hết, vitamin C tự phân hủy thành
+    oxalat mà không cần enzyme nào ra tay.'
+  purpose: content
+  claim_id: C01
+  source_marker: '[1]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Nhìn lại cả bốn câu hỏi đầu video: trước hết, vitamin C tự phân
+    hủy thành oxalat mà không cần enzyme nào ra tay.'
+- schema_version: '1.0'
+  id: N32
+  text: Thứ hai, lượng chuyển đổi chỉ khoảng vài miligam cho mỗi gam vitamin C, và
+    số liệu gốc vẫn còn cũ.
+  purpose: content
+  claim_id: C06
+  source_marker: '[3]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Thứ hai, lượng chuyển đổi chỉ khoảng vài miligam cho mỗi gam
+    vitamin C, và số liệu gốc vẫn còn cũ.'
+- schema_version: '1.0'
+  id: N33
+  text: Thứ ba, về nguy cơ sỏi thận, oxalat tăng là điều chắc chắn, còn sỏi thật là
+    bài toán xác suất. Nguy cơ này rõ nhất ở nam giới và ở người đã từng có sỏi.
+  purpose: content
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Thứ ba, về nguy cơ sỏi thận, oxalat tăng là điều chắc chắn, còn
+    sỏi thật là bài toán xác suất. Nguy cơ này rõ nhất ở nam giới và ở người đã từng
+    có sỏi.'
+- schema_version: '1.0'
+  id: N34
+  text: Và cuối cùng, hãy ưu tiên vitamin C từ rau quả tươi trước, còn viên liều cao
+    thì hỏi bác sĩ sau. Viên C sủi sáng nay không phải kẻ thù, nhưng chưa đủ tư cách
+    làm bạn đồng hành mỗi ngày. Bạn uống viên C bao lâu rồi? Lưu video này để hỏi
+    bác sĩ nhé.
+  purpose: content
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[chuckles] Và cuối cùng, hãy ưu tiên vitamin C từ rau quả tươi trước,
+    còn viên liều cao thì hỏi bác sĩ sau. Viên C sủi sáng nay không phải kẻ thù, nhưng
+    chưa đủ tư cách làm bạn đồng hành mỗi ngày. Bạn uống viên C bao lâu rồi? Lưu video
+    này để hỏi bác sĩ nhé.'
+- schema_version: '1.0'
+  id: N35
+  text: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu thấy
+    hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình. Cảm
+    ơn bạn đã xem video!
+  purpose: outro
+  claim_id: null
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên
+    y khoa. Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho
+    chúng mình. Cảm ơn bạn đã xem video!'
+- schema_version: '1.0'
+  id: CL01-H
+  text: 'Một viên C sủi mỗi ngày: vitamin C biến thành oxalat thế nào, và thận bạn
+    phải dọn gì?'
+  purpose: clip_hook
+  clip_id: CL01
+  claim_id: null
+  source_marker: null
+  arc_beat: null
+  explainer_layer_id: null
+  delivery: '[curious] Một viên C sủi mỗi ngày: vitamin C biến thành oxalat thế nào,
+    và thận bạn phải dọn gì?'
+- schema_version: '1.0'
+  id: CL01-O
+  text: Rau quả tươi trước. Đừng tự uống kéo dài liều 1000 miligam, từng bị sỏi thì
+    hỏi bác sĩ. Video đầy đủ có trên kênh của mình.
+  purpose: clip_outro
+  clip_id: CL01
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: null
+  explainer_layer_id: null
+  delivery: '[pause] Rau quả tươi trước. Đừng tự uống kéo dài liều 1000 miligam, từng
+    bị sỏi thì hỏi bác sĩ. Video đầy đủ có trên kênh của mình.'
+- schema_version: '1.0'
+  id: CL02-H
+  text: Từng bị sỏi thận mà vẫn uống C sủi mỗi ngày? Đây là câu bạn nên hỏi bác sĩ.
+  purpose: clip_hook
+  clip_id: CL02
+  claim_id: null
+  source_marker: null
+  arc_beat: null
+  explainer_layer_id: null
+  delivery: '[curious] Từng bị sỏi thận mà vẫn uống C sủi mỗi ngày? Đây là câu bạn
+    nên hỏi bác sĩ.'
+- schema_version: '1.0'
+  id: CL02-O
+  text: Hỏi bác sĩ trước khi uống kéo dài, nhất là khi từng có sỏi hoặc thận yếu.
+    Video đầy đủ có trên kênh của mình.
+  purpose: clip_outro
+  clip_id: CL02
+  claim_id: C17
+  source_marker: '[3, 4]'
+  arc_beat: null
+  explainer_layer_id: null
+  delivery: '[pause] Hỏi bác sĩ trước khi uống kéo dài, nhất là khi từng có sỏi hoặc
+    thận yếu. Video đầy đủ có trên kênh của mình.'

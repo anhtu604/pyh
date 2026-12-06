@@ -53,10 +53,13 @@ from healthvideo.workflows import (
     holds,
     incidents,
     playbook,
+    produce,
     product_review,
     review_budget,
     scoped_review,
     script_review,
+    storyboard_design,
+    visual_review,
 )
 from healthvideo.workflows import (
     decision as project_decision,
@@ -4608,6 +4611,184 @@ def _auto_release_ticket(root: Path, slug: str, ticket: dict) -> dict:
     return incidents.read_ticket(root, ticket['id'])
 
 
+def _incident_condition_resolved(
+    layout,
+    reason: str,
+    *,
+    code: str = '',
+    revision: str | None = None,
+) -> tuple[bool, str]:
+    """Re-evaluate an incident's generating condition using its original validator."""
+    if revision and revision != layout.manifest.active_revision:
+        return True, 'revision_advanced'
+    lower = (reason or '').casefold()
+    if (
+        'current medical approval' in lower
+        or 'medical approval record' in lower
+        or code == 'presentation.approval_drift'
+    ):
+        try:
+            produce._ensure_v2_medical_approval_current(layout.artifact_root)
+        except (FileNotFoundError, OSError, TypeError, ValueError, yaml.YAMLError):
+            return False, ''
+        return True, 'medical_approval_current'
+    if 'lượt dựng đang chờ xưởng tiếp tục' in lower:
+        if (
+            layout.manifest.state is WorkflowState.AWAITING_VIDEO_REVIEW
+            or visual_review.review_complete(layout.artifact_root)
+        ):
+            return True, 'visual_review_complete'
+        return False, ''
+    if (
+        ('r5 storyboard contract failed' in lower or code == 'r5.presentation')
+        and 'estimated=false' not in lower
+    ):
+        sb_path = layout.artifact_root / 'storyboard/storyboard.yaml'
+        if sb_path.is_file():
+            try:
+                raw_sb = read_yaml(sb_path)
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                return False, ''
+            if (
+                isinstance(raw_sb, Mapping)
+                and raw_sb.get('quality_profile') == 'r5_v1'
+                and storyboard_design.storyboard_failure(layout.project_dir) is None
+            ):
+                return True, 'storyboard_valid'
+        return False, ''
+    return False, ''
+
+
+def reconcile_stale_repair_incident(
+    root: Path,
+    slug: str,
+    *,
+    layout=None,
+) -> dict[str, object] | None:
+    """Close stale repair/block/production incidents once their generating condition no longer holds."""
+    project = root / 'projects' / slug
+    if layout is None:
+        if not (project / 'project.yaml').is_file():
+            return None
+        try:
+            layout = resolve_project_layout(project)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return None
+    record_path = holds.path_for(root, slug)
+    try:
+        record = holds.read_repair(record_path)
+        block = holds.block(root, slug)
+        prod = holds.read(record_path, 'production')
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return None
+
+    try:
+        attempts = int(record.get('attempts') or 0)
+    except (TypeError, ValueError):
+        attempts = 0
+    if record.get('phase') == 'diagnosing' and _repair_attempt_live(root, slug, attempts):
+        return None
+
+    checks: list[str] = []
+    repair_resolved = False
+    old_incident = record.get('incident') if isinstance(record.get('incident'), Mapping) else None
+    old_key = str(record.get('incident_key') or '')
+    record_reason = ''
+    if record and record.get('phase') not in {'resolved', 'validated'}:
+        record_reason = str(
+            (old_incident or {}).get('reason')
+            or record.get('attention_reason')
+            or record.get('error')
+            or ''
+        )
+        record_code = ''
+        if old_key:
+            stored = incidents.incident_by_key(root, slug, old_key)
+            if stored is not None:
+                record_code = stored.code
+                if not record_reason:
+                    record_reason = stored.message
+        if record_reason or record_code:
+            ok, why = _incident_condition_resolved(
+                layout,
+                record_reason,
+                code=record_code,
+                revision=record.get('revision') if isinstance(record.get('revision'), str) else None,
+            )
+            if ok:
+                repair_resolved = True
+                checks.append(why)
+
+    block_resolved = False
+    block_reason = ''
+    if isinstance(block, Mapping):
+        block_reason = str(block.get('reason') or '')
+        block_inc = block.get('incident') if isinstance(block.get('incident'), Mapping) else {}
+        block_code = str(block_inc.get('code') or '')
+        block_rev = block_inc.get('revision') if isinstance(block_inc.get('revision'), str) else None
+        ok, why = _incident_condition_resolved(layout, block_reason, code=block_code, revision=block_rev)
+        if ok:
+            block_resolved = True
+            checks.append(why)
+
+    prod_resolved = False
+    prod_reason = ''
+    if isinstance(prod, Mapping):
+        prod_reason = str(prod.get('reason') or '')
+        prod_inc = prod.get('incident') if isinstance(prod.get('incident'), Mapping) else {}
+        prod_code = str(prod_inc.get('code') or '')
+        prod_rev = prod_inc.get('revision') if isinstance(prod_inc.get('revision'), str) else None
+        ok, why = _incident_condition_resolved(layout, prod_reason, code=prod_code, revision=prod_rev)
+        if ok:
+            prod_resolved = True
+            checks.append(why)
+
+    if not (repair_resolved or block_resolved or prod_resolved):
+        return None
+
+    now_iso = datetime.now(UTC).isoformat()
+    if repair_resolved:
+        updated: dict[str, object] = {
+            'revision': layout.manifest.active_revision,
+            'attempts': attempts,
+            'phase': 'resolved',
+            'resolved_at': now_iso,
+            'resolved_reason': checks[0],
+        }
+        if 'attempts_before_incident' in record:
+            updated['attempts_before_incident'] = record['attempts_before_incident']
+        if 'playbook_auto_counts' in record:
+            updated['playbook_auto_counts'] = record['playbook_auto_counts']
+        if old_incident is not None:
+            updated['resolved_incident'] = dict(old_incident)
+        if old_key:
+            updated['resolved_incident_key'] = old_key
+        holds.write_repair(record_path, updated)
+    if block_resolved:
+        holds.clear_block(root, slug)
+    if prod_resolved:
+        holds.set_section(record_path, 'production', None)
+
+    unique_checks = list(dict.fromkeys(checks))
+    summary: dict[str, object] = {
+        'slug': slug,
+        'revision': layout.manifest.active_revision,
+        'checks': unique_checks,
+        'cleared_repair': repair_resolved,
+        'cleared_block': block_resolved,
+        'cleared_production': prod_resolved,
+        'incident_key': old_key or None,
+        'previous_reason': record_reason or block_reason or prod_reason,
+    }
+    _record_activity_event(root, {
+        'at': now_iso,
+        'step': 'repair',
+        'event': 'stale_incident_resolved',
+        **summary,
+    })
+    return summary
+
+
 def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> str:
     if app_update.update_pending(root):
         return 'busy'
@@ -4628,6 +4809,15 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         return 'busy'
     if _active(root, slug):
         return 'busy'
+    if reconcile_stale_repair_incident(root, slug, layout=layout) is not None:
+        try:
+            record = holds.read_repair(record_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return 'repair_failed'
+        if record.get('revision') != layout.manifest.active_revision:
+            record = {'revision': layout.manifest.active_revision, 'attempts': 0}
+        if 'playbook_auto_counts' in record:
+            record['playbook_auto_counts'] = playbook.normalize_auto_counts(record['playbook_auto_counts'])
     if recover_auto_resolution_tickets(root, slug, layout):
         return 'retry_requested'
     sweep_review_budget_tickets(root, slug=slug, escalate=False)

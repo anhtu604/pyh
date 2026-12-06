@@ -69,7 +69,14 @@ from healthvideo.workflows.gate_review import (
 )
 from healthvideo.workflows.hook_outro import author_hook_outro
 from healthvideo.workflows.package import package_project
-from healthvideo.workflows.produce import produce_project
+from healthvideo.workflows.produce import (
+    ProduceResult,
+    produce_project,
+    produce_project_with_status,
+    sync_presentation_before_produce,
+)
+
+_DEFAULT_PRODUCE_PROJECT = produce_project
 from healthvideo.workflows.review_frames import review_frames as create_review_frames
 from healthvideo.workflows.review_html import render_medical_packet, render_video_packet
 from healthvideo.workflows.runner import next_step, run_queue
@@ -426,10 +433,24 @@ def produce(
         raise typer.Exit(code=1)
 
     try:
-        output = produce_project(project_dir, provider, run_render_argv, dry_run=dry_run, music=not no_music)
+        if not dry_run:
+            sync_outcome = sync_presentation_before_produce(project_dir)
+            if sync_outcome.get("status") == "synced":
+                changed = ", ".join(sync_outcome.get("changed_artifacts") or ())
+                typer.echo(f"Synced presentation approval hashes: {changed}")
+        if produce_project is not _DEFAULT_PRODUCE_PROJECT:
+            out = produce_project(
+                project_dir, provider, run_render_argv, dry_run=dry_run, music=not no_music,
+            )
+            result = ProduceResult(output=out, rendered=not dry_run, reason="dry_run" if dry_run else "rendered")
+        else:
+            result = produce_project_with_status(
+                project_dir, provider, run_render_argv, dry_run=dry_run, music=not no_music,
+            )
     except (FileNotFoundError, RuntimeError, ValueError) as error:
         typer.echo(str(error))
         raise typer.Exit(code=1) from error
+    output = result.output
     if dry_run:
         from healthvideo.render.openmontage import selected_renderer
 
@@ -444,7 +465,22 @@ def produce(
         )
         typer.echo(subprocess.list2cmdline(resolve_pnpm_argv(logical[1:])))
         return
-    typer.echo(f"Rendered video: {output}")
+    if result.archived_candidates is not None:
+        typer.echo(f"Archived stale visual candidates: {result.archived_candidates}")
+    if result.rendered:
+        typer.echo(f"Rendered video: {output}")
+    elif result.reason == "pending_visual_review":
+        typer.echo(
+            f"Skipped render (pending visual review): {output} — "
+            "reviews/visual/candidates.yaml đang chờ duyệt hình cho đúng đầu vào hiện tại."
+        )
+    elif result.reason in {"cache_hit", "awaiting_video_review"}:
+        typer.echo(
+            f"Skipped render ({result.reason}): {output} — "
+            "bản dựng hiện tại đã khớp đầu vào."
+        )
+    else:
+        typer.echo(f"Skipped render ({result.reason}): {output}")
 
 
 @app.command()
