@@ -948,3 +948,9 @@ phases:
     owner: codex
     note: 'Đã gộp fc88df1: dev-loop tự chuyển sang agy khi codex hết hạn mức; lỗi quy trình trong repair_service không còn chờ bác sĩ; đã phân lại 52 sự cố nhãn sai trên dữ liệu thật.'
     updated: '2026-12-06'
+  - id: '3D.30'
+    title: 'Phiếu kỹ thuật không ai nhặt; lỗi nội dung bị đẩy thành phiếu dev (PYH-004, PYH-006)'
+    status: doing
+    owner: codex
+    note: 'Đang làm: ba phiếu mở thiếu tệp chẩn đoán nên dev-loop bỏ qua; giao lỗi hình giải phẫu cho storyboard_director, tách lỗi hết lượt chấm theo vai.'
+    updated: '2026-12-06'
