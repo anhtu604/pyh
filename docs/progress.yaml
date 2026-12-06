@@ -932,7 +932,7 @@ phases:
     updated: '2026-12-06'
   - id: '3D.27'
     title: 'Gỡ các điểm dừng còn lại: lỗi quy trình gắn nhầm chờ bác sĩ, cache 3D thiếu, lượt chạy lại bị tiêu sớm, dev-loop chưa lịch'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đang làm (orchestrator + swarm, song song 3D.26, khác file): 6 điểm dừng từ lần rà sau 3D.25.'
+    note: 'Đã gộp 0440021: lỗi quy trình không còn gắn chờ bác sĩ (kèm kiểm bất biến), cache 3D thiếu tự dựng lại, lượt chạy lại chỉ tiêu khi dispatch, không đóng phiếu bằng commit không sửa mã, dev-loop tự chạy theo lịch, chặn agent nội dung ghi mã dùng chung.'
     updated: '2026-12-06'
