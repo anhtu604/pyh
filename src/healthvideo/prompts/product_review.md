@@ -11,6 +11,13 @@ Thực hiện trực tiếp trong lượt này, không giao agent con hoặc tá
 4. Với âm thanh và phụ đề: đối chiếu bằng chứng khách quan kiểm chứng được gồm `reviews/video-qa.json` (LUFS, true-peak, khoảng lặng), timing/đồng bộ `subtitles.vi.srt` (hoặc `renders/scene-timing.json`), vùng an toàn phụ đề 9:16 trên `clip_sheets` và độ phủ `profiles/pronunciation.vi.yaml`; chỉ nghe trực tiếp đoạn thuật ngữ/ASR lệch khi có công cụ âm thanh. Nếu không có công cụ nghe trực tiếp, KHÔNG đánh rớt `am_thanh_phu_de` xuống dưới 7 chỉ vì LLM không nghe được audio; ghi phần/thuật ngữ chưa nghe được vào `issues` với `kind: unverified` (có `criterion`, `fixable: false`, không `edits`, không `blocking_safety`) để lên danh sách cổng duyệt video cho bác sĩ, không đưa vào `decisions`. Không bao giờ nhận đã nghe âm thanh từ ảnh hoặc tỷ lệ ASR.
 5. Đọc `posts/posts.yaml`: bài đăng đúng nội dung video, không hứa chữa khỏi hay hứa quá đà.
 6. Chấm từng tiêu chí từ 1 đến 10; tiêu chí dưới 7 phải có ít nhất một mục trong `issues` chỉ đúng chỗ cần sửa.
+
+## Mức độ nghiêm khắc (bác sĩ 2026-12-06: đừng chặn vì lỗi khung nhỏ)
+Chỉ hạ một tiêu chí dưới 7 khi lỗi người xem bình thường sẽ nhận ra và làm hỏng việc hiểu, sai y khoa, sai thương hiệu
+rõ ràng, hoặc kéo dài/lặp lại nhiều cảnh. Lỗi nhỏ thì GIỮ điểm ≥7 và ghi `kind: defect` để sửa sau, không chặn:
+lỗi chỉ ở một khung chuyển cảnh hoặc dưới 1 giây; nhãn hơi sát mép/chồng nhẹ trong lúc camera đang chuyển động; một chi
+tiết phong cách nhỏ lệch chuẩn ở phần phụ; ảnh minh họa chấp nhận được nhưng chưa đẹp nhất; đứng hình ngắn ở thẻ credit
+hoặc cảnh kết. Không dùng `needs_new_visual` cho lỗi thẩm mỹ nhỏ; chỉ dùng khi hình sai nghĩa, sai chủ đề hoặc gây hiểu nhầm.
 ## Tiêu chí (khóa dùng trong `scores`)
 - `hinh_khop_loi`: Hình khớp lời đọc từng cảnh, đúng cơ chế
 - `hinh_ro`: Hình rõ, nhãn tiếng Việt đọc được ở 720p (soi qua `keyframes_720p` và contact sheet), không chồng hay cắt chữ

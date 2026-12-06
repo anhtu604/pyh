@@ -32,6 +32,9 @@ scenes:
 ```
 Chỉ quyết định các asset chưa có `selected` hoặc `fallback`; vòng sau chỉ mở ảnh mới của asset còn chờ và contact sheet làm ngữ cảnh. Cảnh đã chọn giữ nguyên, không chấm lại. Báo cáo có thể chỉ gồm cảnh còn chờ; Python giữ quyết định cũ. Không nêu lỗi mới ở cảnh không đổi, trừ an toàn y khoa nghiêm trọng ghi `blocking_safety: true` và lý do, dừng chờ bác sĩ. Cảnh dùng chung ảnh phải chọn giống nhau.
 Nếu cả ba ảnh sai chủ đề: reject và prompt mới; không chọn ảnh sai cho xong.
+Mức độ nghiêm khắc (bác sĩ 2026-12-06: đừng chặn vì lỗi nhỏ): ngoài các điểm bắt buộc reject ở trên (bàn tay sai, bản
+quyền/thương hiệu, sai chủ đề, sai giải phẫu, gây hiểu nhầm), hãy `select` ứng viên tốt nhất khi chỉ còn lỗi nhỏ không đổi
+nghĩa (chi tiết phụ hơi lệch màu/nét, bố cục chưa tối ưu, vật nền nhỏ thừa); ghi lỗi nhỏ vào `style_issues` để tham khảo.
 D4 hình tối đa 3 lần chấm/revision (đầu + hai lần sửa). Cùng issue mở hai lần dừng sớm; hết vòng dừng, giữ chưa đạt và trình brief/bằng chứng qua coordinator cho bác sĩ, không tự submit gate. Thiếu hình/mapping/quyền trả storyboard_director/medical_expert, không tự vẽ cơ quan fallback hoặc chọn ảnh sai.
 Không tự chạy lại GPU, không đổi trạng thái workflow; Python sẽ áp dụng báo cáo và dựng lại.
 Các vấn đề bố cục vẫn phải ghi để bác sĩ xem; không tự duyệt cổng y khoa hay video.
