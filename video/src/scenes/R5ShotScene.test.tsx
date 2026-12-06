@@ -12,6 +12,9 @@ import {
   type Scene,
 } from '../types';
 import {
+  computeR5BrandOutroWindow,
+  R5_BRAND_OUTRO_CHANNEL_NAME,
+  R5_BRAND_OUTRO_MIN_HOLD_FRAMES,
   R5_COMPONENT_REGISTRY,
   R5_SHOT_CROSSFADE_FRAMES,
   R5ShotScene,
@@ -920,4 +923,56 @@ with TemporaryDirectory() as tmp:
     expect(cueState0.cueProgress?.crystallize).toBe(0);
     expect(cueState2.cueProgress?.crystallize).toBeGreaterThan(0);
   });
+
+  it.each([
+    ['youtube_long', LAYOUTS.youtube_long],
+    ['vertical_clip', LAYOUTS.vertical_clip],
+  ] as const)(
+    'brand_outro with CreditCard shot shows credit first and PYH logo + channel name for final >= 2s in %s',
+    (format, layout) => {
+      const duration = 246;
+      const creditShot = makeShotForComponent('CreditCard', {
+        id: 'S51_SH01',
+        start_frame: 0,
+        end_frame: duration,
+      });
+      const outroScene = makeScene([creditShot], {
+        id: 'S51',
+        duration_frames: duration,
+        visual: 'brand_outro',
+        visual_assets: [
+          {path: 'assets/brand/pyh-logo.svg', role: 'brand'},
+          {path: 'assets/brand/thumbs_up.png', role: 'mascot', pose: 'thumbs_up'},
+        ],
+      });
+
+      const window = computeR5BrandOutroWindow(duration);
+      expect(window.holdFrames).toBeGreaterThanOrEqual(R5_BRAND_OUTRO_MIN_HOLD_FRAMES);
+      expect(window.brandStartFrame).toBeGreaterThan(0);
+
+      // Early in the scene, CC BY credits are shown before the brand outro card takes over.
+      const creditHtml = renderScene(outroScene, layout, 30);
+      expect(creditHtml).toContain('data-r5-component="CreditCard"');
+      expect(creditHtml).toContain('Nguồn hình ảnh khoa học');
+      expect(creditHtml).not.toContain('data-r5-brand-outro="true"');
+
+      // In the final >= 2 seconds and at the very last frame, logo + channel name are visible.
+      for (const frame of [duration - R5_BRAND_OUTRO_MIN_HOLD_FRAMES, duration - 1]) {
+        const tailHtml = renderScene(outroScene, layout, frame);
+        expect(tailHtml).toContain('data-r5-brand-outro="true"');
+        expect(tailHtml).toContain('data-r5-outro-logo="true"');
+        expect(tailHtml).toContain('static://assets/brand/pyh-logo.svg');
+        expect(tailHtml).toContain('data-r5-outro-channel-name="true"');
+        expect(tailHtml).toContain(R5_BRAND_OUTRO_CHANNEL_NAME);
+      }
+
+      const finalHtml = renderScene(outroScene, layout, duration - 1);
+      expect(finalHtml).toContain('opacity:1');
+      if (format === 'youtube_long') {
+        expect(finalHtml).not.toContain('aria-label="Phụ đề đang đọc"');
+      } else {
+        expect(finalHtml).toContain('data-shorts-captions="true"');
+      }
+    },
+  );
 });

@@ -2,9 +2,18 @@ import React from 'react';
 // @ts-expect-error @types/react-dom is not installed
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
-import {LAYOUTS, LayoutContext, shortsCaptionSafeBox, SHORTS_BOTTOM_SAFE_MARGIN, SHORTS_RIGHT_SAFE_MARGIN} from '../layout';
+import {
+  boxesIntersect,
+  LAYOUTS,
+  LayoutContext,
+  shortsBottomSafeMargin,
+  shortsCaptionSafeBox,
+  SHORTS_BOTTOM_SAFE_MARGIN,
+  SHORTS_BOTTOM_SAFE_RATIO,
+  SHORTS_RIGHT_SAFE_MARGIN,
+} from '../layout';
 import {Captions} from './Captions';
-import {evenWordTiming, firstUseTermWords, paginateCaptions} from './captionPaging';
+import {evenWordTiming, firstUseTermWords, paginateCaptions, paginateShortsCaptions} from './captionPaging';
 import {StyleCaptions} from './StyleCaptions';
 
 const clock = vi.hoisted(() => ({frame: 0}));
@@ -226,5 +235,59 @@ describe('Shorts 9:16 Style A static captions and safe zone', () => {
       </LayoutContext.Provider>,
     );
     expect(landscapeHtml).toBe('');
+  });
+
+  it('keeps bottom edge <= 78% of frame height across every caption page (with and without mascot) and clears mechanism.subject', () => {
+    const layout = LAYOUTS.vertical_clip;
+    expect(SHORTS_BOTTOM_SAFE_RATIO).toBeGreaterThanOrEqual(0.22);
+    expect(shortsBottomSafeMargin(1920)).toBeGreaterThanOrEqual(1920 * 0.22);
+    expect(shortsBottomSafeMargin(1280)).toBeGreaterThanOrEqual(1280 * 0.22);
+
+    const sampleClipNarration =
+      'Ăn gạo lứt muối mè kéo dài không thể bỏ đói tế bào ung thư mà làm cơ thể mất khối cơ và suy kiệt nhanh chóng hơn nhiều người nghĩ.';
+    const timedWords = evenWordTiming(sampleClipNarration, 0, 8, 0).map((w, i, all) => ({
+      ...w,
+      end_frame: i + 1 < all.length ? all[i + 1].start_frame : all.length * 8,
+    }));
+    const totalFrames = timedWords.at(-1)!.end_frame;
+
+    for (const hasMascot of [false, true]) {
+      const safeBox = shortsCaptionSafeBox(layout, hasMascot);
+      const maxBottomY = layout.frame.height * 0.78;
+      expect(safeBox.top + safeBox.height).toBeLessThanOrEqual(maxBottomY);
+      expect(boxesIntersect(safeBox, layout.mechanism.subject)).toBe(false);
+
+      const maxChars = hasMascot ? 18 : 22;
+      const pages = paginateShortsCaptions(timedWords.map((w) => w.text), maxChars, 2);
+      expect(pages.length).toBeGreaterThan(2);
+      expect(pages.some((p) => p.lines.length === 2)).toBe(true);
+
+      for (const page of pages) {
+        const firstWordIdx = page.lines[0][0].index;
+        clock.frame = timedWords[firstWordIdx].start_frame;
+        const html = renderToStaticMarkup(
+          <LayoutContext.Provider value={layout}>
+            <Captions
+              variant="shorts"
+              hasMascot={hasMascot}
+              text={sampleClipNarration}
+              durationInFrames={totalFrames}
+              words={timedWords}
+            />
+          </LayoutContext.Provider>,
+        );
+        const bottomMatch = html.match(/bottom:(\d+(?:\.\d+)?)px/);
+        const heightMatch = html.match(/height:(\d+(?:\.\d+)?)px/);
+        expect(bottomMatch).not.toBeNull();
+        expect(heightMatch).not.toBeNull();
+        const bottomPx = Number(bottomMatch![1]);
+        const heightPx = Number(heightMatch![1]);
+        const boxBottomY = layout.frame.height - bottomPx;
+        expect(bottomPx).toBeGreaterThanOrEqual(layout.frame.height * 0.22);
+        expect(boxBottomY).toBeLessThanOrEqual(maxBottomY);
+        expect(heightPx).toBe(safeBox.height);
+        expect(html).toContain('overflow:hidden');
+      }
+    }
   });
 });

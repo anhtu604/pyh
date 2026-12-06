@@ -76,6 +76,7 @@ export const StyleCaptions: React.FC<StyleCaptionsProps> = ({
         gap: 4,
         border: band ? `2px solid ${hexToRgba(pyhColors.ink, 0.16)}` : undefined,
         lineHeight: 1.32,
+        overflow: 'hidden',
         zIndex: 8,
       }
     : {

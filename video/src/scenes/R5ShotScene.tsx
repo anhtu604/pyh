@@ -1,5 +1,6 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
+import {FONT_FAMILY} from '../fonts';
 import {assertNoR5TabLayout} from '../components/AuthoredPanels';
 import {Captions, shouldRenderCaptions} from '../components/Captions';
 import {CreditCard} from '../components/r5/CreditCard';
@@ -13,6 +14,7 @@ import {
   isPortraitLayout,
   R5_PALETTE,
   r5EaseOut,
+  r5PortraitContentBottom,
   ScaleChain,
   type R5RevisionAsset,
   type ScaleTier,
@@ -368,10 +370,17 @@ const renderReferenceDistribution: R5ShotRenderer = ({scene, shot, allShots, lay
 const renderCreditCard: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
   assertShotValid(scene, shot, allShots, assets);
   const creditAssets = [...assets];
+  let effectiveShot = shot;
+  if (scene.visual === 'brand_outro') {
+    const {brandStartFrame} = computeR5BrandOutroWindow(scene.duration_frames);
+    if (brandStartFrame > shot.start_frame && shot.end_frame > brandStartFrame) {
+      effectiveShot = {...shot, end_frame: brandStartFrame};
+    }
+  }
 
   return (
     <CreditCard
-      shot={shot}
+      shot={effectiveShot}
       layout={layout}
       assets={creditAssets}
       frame={frame}
@@ -527,6 +536,183 @@ export const resolveActiveR5Shot = (
 };
 
 export const R5_SHOT_CROSSFADE_FRAMES = 6;
+export const R5_BRAND_OUTRO_CHANNEL_NAME = 'Protect Your Health';
+export const R5_BRAND_OUTRO_DISCLAIMER =
+  'Nội dung mang tính giáo dục sức khỏe · Không thay thế tư vấn khám bệnh trực tiếp';
+export const R5_BRAND_OUTRO_MIN_HOLD_FRAMES = 60; // 2.0s at 30fps
+export const R5_BRAND_OUTRO_PREFERRED_HOLD_FRAMES = 90; // 3.0s at 30fps
+export const R5_BRAND_OUTRO_FADE_FRAMES = 10;
+
+export type R5BrandOutroWindow = {
+  brandStartFrame: number;
+  holdFrames: number;
+  fadeFrames: number;
+};
+
+/**
+ * Reserves the tail of every R5 `brand_outro` scene (at least 2 seconds and the final frame)
+ * for the flat brand card showing the PYH logo and channel name after credits finish.
+ */
+export const computeR5BrandOutroWindow = (durationFrames: number): R5BrandOutroWindow => {
+  const safeDuration = Math.max(1, Math.floor(durationFrames));
+  const holdFrames =
+    safeDuration >= 150
+      ? R5_BRAND_OUTRO_PREFERRED_HOLD_FRAMES
+      : safeDuration >= 100
+        ? R5_BRAND_OUTRO_MIN_HOLD_FRAMES + R5_BRAND_OUTRO_FADE_FRAMES
+        : Math.min(safeDuration, R5_BRAND_OUTRO_MIN_HOLD_FRAMES);
+  const brandStartFrame = Math.max(0, safeDuration - holdFrames);
+  const fadeFrames = brandStartFrame === 0 ? 0 : Math.min(R5_BRAND_OUTRO_FADE_FRAMES, holdFrames);
+  return {brandStartFrame, holdFrames, fadeFrames};
+};
+
+const R5BrandOutroCard: React.FC<{
+  layout: FrameLayout;
+  brandAssetPath: string | null;
+  mascotAssetPath: string | null;
+  mascotPose?: string | null;
+  opacity: number;
+}> = ({layout, brandAssetPath, mascotAssetPath, mascotPose, opacity}) => {
+  const portrait = isPortraitLayout(layout);
+  const contentBottom = portrait ? r5PortraitContentBottom(layout) : layout.frame.height - 60;
+  const centerTop = portrait ? 120 : 60;
+  const centerHeight = portrait
+    ? Math.max(420, contentBottom - centerTop - 72)
+    : layout.frame.height - 160;
+
+  return (
+    <AbsoluteFill
+      data-r5-brand-outro="true"
+      data-layout={portrait ? '9:16' : '16:9'}
+      style={{
+        backgroundColor: R5_PALETTE.bg,
+        color: R5_PALETTE.navy,
+        fontFamily: FONT_FAMILY,
+        opacity,
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          left: 60,
+          right: 60,
+          top: centerTop,
+          height: centerHeight,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {brandAssetPath ? (
+          <div
+            data-r5-outro-logo="true"
+            data-brand-asset-path={brandAssetPath}
+            style={{
+              width: portrait ? 480 : 540,
+              height: portrait ? 190 : 214,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Img
+              aria-label="Protect Your Health logo"
+              src={staticFile(brandAssetPath)}
+              style={{width: '100%', height: '100%', objectFit: 'contain'}}
+            />
+          </div>
+        ) : null}
+        <div
+          data-r5-outro-accent="true"
+          style={{
+            width: portrait ? 150 : 180,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: R5_PALETTE.teal,
+            marginTop: brandAssetPath ? (portrait ? 24 : 28) : 0,
+            marginBottom: portrait ? 20 : 24,
+          }}
+        />
+        <div
+          data-r5-outro-channel-name="true"
+          style={{
+            fontSize: portrait ? 46 : 56,
+            fontWeight: 800,
+            color: R5_PALETTE.navy,
+            letterSpacing: '-0.01em',
+            lineHeight: 1.2,
+            textAlign: 'center',
+          }}
+        >
+          {R5_BRAND_OUTRO_CHANNEL_NAME}
+        </div>
+        {portrait && mascotAssetPath ? (
+          <div
+            data-r5-outro-mascot="true"
+            data-mascot-pose={mascotPose ?? ''}
+            style={{
+              marginTop: 28,
+              width: 240,
+              height: 290,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Img
+              aria-label="PYH mascot"
+              src={staticFile(mascotAssetPath)}
+              style={{width: '100%', height: '100%', objectFit: 'contain'}}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {!portrait && mascotAssetPath ? (
+        <div
+          data-r5-outro-mascot="true"
+          data-mascot-pose={mascotPose ?? ''}
+          style={{
+            position: 'absolute',
+            left: 96,
+            bottom: 96,
+            width: 260,
+            height: 320,
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+          }}
+        >
+          <Img
+            aria-label="PYH mascot"
+            src={staticFile(mascotAssetPath)}
+            style={{width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'bottom center'}}
+          />
+        </div>
+      ) : null}
+
+      <div
+        data-r5-outro-disclaimer="true"
+        style={{
+          position: 'absolute',
+          left: 64,
+          right: 64,
+          top: portrait ? contentBottom - 56 : undefined,
+          bottom: portrait ? undefined : 48,
+          textAlign: 'center',
+          fontSize: portrait ? 18 : 20,
+          fontWeight: 600,
+          color: R5_PALETTE.muted,
+          lineHeight: 1.35,
+        }}
+      >
+        {R5_BRAND_OUTRO_DISCLAIMER}
+      </div>
+    </AbsoluteFill>
+  );
+};
 
 export type R5ShotSceneProps = {
   scene: Scene;
@@ -571,6 +757,30 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
     ? Number((1 - incomingOpacity).toFixed(4))
     : 0;
   const hasMascot = Boolean(scene.visual_assets?.some((a) => a.role === 'mascot'));
+  const isBrandOutro = scene.visual === 'brand_outro';
+  const brandOutroWindow = isBrandOutro ? computeR5BrandOutroWindow(scene.duration_frames) : null;
+  const showBrandOutro = Boolean(brandOutroWindow && effectiveFrame >= brandOutroWindow.brandStartFrame);
+  const brandOutroOpacity =
+    showBrandOutro && brandOutroWindow
+      ? brandOutroWindow.fadeFrames > 0
+        ? Number(
+            r5EaseOut(
+              Math.max(0, effectiveFrame - brandOutroWindow.brandStartFrame) /
+                brandOutroWindow.fadeFrames,
+            ).toFixed(4),
+          )
+        : 1
+      : 0;
+  const brandOutroAsset = isBrandOutro
+    ? (scene.visual_assets ?? []).find(
+        (a) => a.role === 'brand' && isValidRelativeAssetPath(a.path),
+      ) ?? null
+    : null;
+  const brandOutroMascot = isBrandOutro
+    ? (scene.visual_assets ?? []).find(
+        (a) => a.role === 'mascot' && isValidRelativeAssetPath(a.path),
+      ) ?? null
+    : null;
 
   const element = renderer({
     scene,
@@ -633,9 +843,18 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
       ) : (
         element
       )}
+      {showBrandOutro ? (
+        <R5BrandOutroCard
+          layout={layout}
+          brandAssetPath={brandOutroAsset?.path ?? null}
+          mascotAssetPath={brandOutroMascot?.path ?? null}
+          mascotPose={brandOutroMascot?.pose ?? null}
+          opacity={brandOutroOpacity}
+        />
+      ) : null}
       {shouldRenderCaptions(layout) ? (
         <Captions
-          variant={scene.words?.length ? 'shorts' : undefined}
+          variant="shorts"
           hasMascot={hasMascot}
           text={scene.narration}
           words={scene.words}

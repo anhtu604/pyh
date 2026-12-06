@@ -30,15 +30,19 @@ export const captionBox = (layout: FrameLayout): Box => ({
   height: layout.captions.height,
 });
 
-/** Safe region for 9:16 TikTok/Shorts/Reels captions: clears the right action-button rail (>=148 px) and bottom UI (>=368 px). */
+/** Safe region for 9:16 TikTok/Shorts/Reels captions: clears the right action-button rail (>=148 px) and bottom UI (>=22% of frame height). */
 export const SHORTS_RIGHT_SAFE_MARGIN = 148;
-export const SHORTS_BOTTOM_SAFE_MARGIN = 368;
+export const SHORTS_BOTTOM_SAFE_RATIO = 0.22;
+export const shortsBottomSafeMargin = (frameHeight: number): number =>
+  Math.ceil(frameHeight * SHORTS_BOTTOM_SAFE_RATIO);
+export const SHORTS_BOTTOM_SAFE_MARGIN = shortsBottomSafeMargin(1920);
 
 export const shortsCaptionSafeBox = (layout: FrameLayout, hasMascot = false): Box => {
   const left = hasMascot ? 272 : 56;
   const width = Math.min(layout.captions.width, layout.frame.width - left - SHORTS_RIGHT_SAFE_MARGIN);
   const height = 140;
-  const top = layout.frame.height - SHORTS_BOTTOM_SAFE_MARGIN - height;
+  const bottomMargin = shortsBottomSafeMargin(layout.frame.height);
+  const top = layout.frame.height - bottomMargin - height;
   return {left, top, width, height};
 };
 
