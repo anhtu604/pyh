@@ -960,3 +960,9 @@ phases:
     owner: agy
     note: 'Đang làm: bộ kiểm trong lượt revise_product cho qua khi chỉ phần trình bày đổi và trường y khoa khóa giữ nguyên; cho phép sửa mục ảnh minh họa trong asset-manifest của cảnh được giao.'
     updated: '2026-12-06'
+  - id: '3D.32'
+    title: 'Bộ hình giải phẫu HIV/CD4 và niêm mạc (gỡ PYH-006)'
+    status: doing
+    owner: agy
+    note: 'Đang làm: nhóm cd4_hiv chưa có thành phần nào nên PYH-006 phải mượn hình gout; dựng tế bào T CD4, chu trình nhân lên HIV, điểm chặn PEP, niêm mạc. Xưởng tạm dừng 2026-12-06, dev lead điều phối trực tiếp.'
+    updated: '2026-12-06'
