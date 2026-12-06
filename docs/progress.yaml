@@ -936,3 +936,9 @@ phases:
     owner: agy
     note: 'Đã gộp 0440021: lỗi quy trình không còn gắn chờ bác sĩ (kèm kiểm bất biến), cache 3D thiếu tự dựng lại, lượt chạy lại chỉ tiêu khi dispatch, không đóng phiếu bằng commit không sửa mã, dev-loop tự chạy theo lịch, chặn agent nội dung ghi mã dùng chung.'
     updated: '2026-12-06'
+  - id: '3D.28'
+    title: 'Checkpoint revise_product không được đè mã dùng chung; shorts_plan kiểm duyệt y khoa theo phần trình bày'
+    status: doing
+    owner: codex
+    note: 'Đang làm: checkpoint của PYH-001 đã khôi phục đè 3D.26 (mất SkinBarrierCrossSection, R5ShotScene cũ) làm PYH-002/006 kẹt; shorts_plan so hash storyboard toàn phần nên PYH-001 chờ duyệt y khoa giả.'
+    updated: '2026-12-06'
