@@ -986,25 +986,25 @@ phases:
     updated: '2026-12-06'
   - id: '3D.39'
     title: 'Chạy từng lượt: chờ không phải lỗi, cập nhật app không tự bật xưởng, không mất kết quả duyệt'
-    status: todo
+    status: doing
     owner: codex
-    note: 'Gặp 19:54 ở PYH-001: chờ cập nhật app bị ghi thành lỗi và mở chẩn đoán; app cập nhật tự bật xưởng liên tục; lượt duyệt hình chạy lại xóa kết quả vừa có. Làm sau 3D.38.'
+    note: 'Đang làm: chờ không thành lỗi, cập nhật app không tự bật xưởng liên tục, không mất kết quả duyệt, giữ kiểu xuống dòng khi agent sửa (PYH-001 21:21 hỏng revise_product vì CRLF→LF).'
     updated: '2026-12-06'
   - id: '3D.38'
     title: 'Xưởng ra sản phẩm ngang điều phối trực tiếp'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đang làm: chặn shot giữ chỗ/mã nội bộ, ReferenceDistribution không dữ liệu, đồng bộ hash lần hai, produce CLI đồng bộ hash, produce trả video cũ, ghi chú lỗi cũ — trước khi PYH-004 chạy trên xưởng.'
+    note: 'Xong (c4af081): chặn action giữ chỗ và mã nội bộ trên màn hình, ReferenceDistribution chỉ khi có số liệu khớp; lưu baseline trình bày mỗi lần đồng bộ hash; produce CLI dùng chung bước đồng bộ; candidates cũ được lưu trữ và dựng lại; tự đóng incident cũ khi điều kiện hết.'
     updated: '2026-12-06'
   - id: '3D.37'
     title: 'Đồng bộ hash trình bày lần hai không tìm được bản gốc'
-    status: doing
+    status: done
     owner: agy
-    note: 'Gộp vào 3D.38. recover_presentation_approval_drift ghi hash mới nhưng không lưu bản trình bày tương ứng; lần sửa sau trả needs_revise_product vì không có snapshot khớp hash (PYH-001 18:5x, gỡ tay bằng repair-checkpoint từ bản sao lưu). Lưu snapshot mỗi lần đồng bộ.'
+    note: 'Xong trong 3D.38 (c4af081): mỗi lần đồng bộ hash trình bày lưu snapshot vào reviews/product/presentation-baselines.yaml.'
     updated: '2026-12-06'
   - id: '3D.35'
     title: 'Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard'
-    status: doing
+    status: done
     owner: agy
-    note: 'Gộp vào 3D.38. Cả 5 dự án có action máy sinh (khung_hinh_dan_chuyen/chuyen_nhip_y_N) và hàng loạt ReferenceDistribution không số liệu; registry thiếu component cho nhịp có nhãn ngoài cơ chế. Cần bộ kiểm chặn và lựa chọn component đúng.'
+    note: 'Xong trong 3D.38 (c4af081): bộ kiểm storyboard chặn action giữ chỗ, mã nội bộ và ReferenceDistribution không số liệu; PYH-002/004/006 sẽ bị bắt khi chạy lại.'
     updated: '2026-12-06'
