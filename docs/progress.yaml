@@ -986,9 +986,9 @@ phases:
     updated: '2026-12-06'
   - id: '3D.39'
     title: 'Chạy từng lượt: chờ không phải lỗi, cập nhật app không tự bật xưởng, không mất kết quả duyệt'
-    status: doing
+    status: done
     owner: agy
-    note: 'Codex hết hạn mức tới 10/12 giữa chừng, agy làm tiếp. Đang làm: chờ không thành lỗi, cập nhật app không tự bật xưởng liên tục, không mất kết quả duyệt, giữ kiểu xuống dòng khi agent sửa (PYH-001 21:21 hỏng revise_product vì CRLF→LF).'
+    note: 'Xong: chờ không thành lỗi, cập nhật app chỉ bật lại xưởng liên tục, giữ báo cáo duyệt cũ tới khi có bản mới, trả kiểu xuống dòng gốc trước kiểm phạm vi.'
     updated: '2026-12-06'
   - id: '3D.38'
     title: 'Xưởng ra sản phẩm ngang điều phối trực tiếp'
