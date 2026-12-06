@@ -65,7 +65,13 @@ Ghi từ các lần kẹt 2026-12-06:
 - Chờ: sửa ảnh minh họa S01_SH04 (bị chặn bởi bộ kiểm trong lượt, đang sửa ở 3D.31).
 
 ### PYH-004 — C sủi
-- Chờ: tách 10 lỗi chấm sản phẩm theo người sửa.
+- 2026-12-06 ~18:00: đọc vòng chấm 10 (`reviews/product-review-log.yaml`), tách 10 lỗi theo người sửa trong 5 phút:
+  storyboard (S19–S21, S04, S03/S11/S15, S16–S18/S24, S15 mascot) → codex sửa thẳng trong revision; mã dùng chung
+  (ZoomChain, nhãn tầng, nhãn tuần tự, phụ đề 9:16, màu oxalat, ảnh bìa) → agy nhánh 3D.33; mốc chương bài đăng → sau
+  lần dựng cuối. Sao lưu storyboard ở `cache/backup-pyh004-*` trước khi sửa.
+- Bài học: tệp nhật ký chấm 4,3 MB và sổ ngân sách 5,2 MB cho một video; prompt sửa của xưởng cấm gần như mọi thứ nên
+  agent chỉ còn "trả điều phối viên". Quy trình gọn: một brief ngắn nêu đúng tệp được sửa và bất biến y khoa phải giữ,
+  agent tự kiểm bằng hàm bất biến trước khi xong.
 
 ### PYH-006 — HIV/PEP
 - 2026-12-06 17:50: thiếu hình giải phẫu chủ đề; agy dựng bộ thành phần CD4/HIV/PEP/niêm mạc (3D.32).
