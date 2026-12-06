@@ -966,3 +966,9 @@ phases:
     owner: agy
     note: 'Đang làm: nhóm cd4_hiv chưa có thành phần nào nên PYH-006 phải mượn hình gout; dựng tế bào T CD4, chu trình nhân lên HIV, điểm chặn PEP, niêm mạc. Xưởng tạm dừng 2026-12-06, dev lead điều phối trực tiếp.'
     updated: '2026-12-06'
+  - id: '3D.33'
+    title: 'Sửa thành phần dùng chung theo lần chấm PYH-004 (ZoomChain, nhãn tầng, phụ đề 9:16, màu oxalat, ảnh bìa)'
+    status: doing
+    owner: agy
+    note: 'Đang làm: sáu lỗi trình bày dùng chung từ lần chấm 10 của PYH-004; codex song song sửa storyboard PYH-004 trong revision.'
+    updated: '2026-12-06'
