@@ -942,3 +942,9 @@ phases:
     owner: agy (codex hết hạn mức tới 10/12)
     note: 'Đang làm: checkpoint của PYH-001 đã khôi phục đè 3D.26 (mất SkinBarrierCrossSection, R5ShotScene cũ) làm PYH-002/006 kẹt; shorts_plan so hash storyboard toàn phần nên PYH-001 chờ duyệt y khoa giả.'
     updated: '2026-12-06'
+  - id: '3D.29'
+    title: 'Dev-loop chuyển sang agy khi codex hết hạn mức; gỡ nốt nhãn chờ bác sĩ cho lỗi quy trình'
+    status: doing
+    owner: codex
+    note: 'Đang làm: dev-loop dự phòng bằng agy, phân lại các chỗ doctor_decision còn sót trong repair_service.py, lệnh di trú cho 52 sự cố nhãn sai.'
+    updated: '2026-12-06'
