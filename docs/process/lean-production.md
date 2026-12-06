@@ -83,6 +83,9 @@ Ghi từ các lần kẹt 2026-12-06:
 - Đồng bộ hash lần hai hỏng vì không có bản gốc khớp hash (3D.37): gỡ bằng `save_repair_checkpoint` với bản sao lưu
   trước vòng 2. Bài học: sao lưu storyboard trước MỖI vòng sửa, không chỉ vòng đầu.
 - Tự sửa nhãn "Tóm tắt Q1/Q2/Q3" (mã câu hỏi nội bộ lọt ra màn hình) — thêm vào 3D.35 để bộ kiểm chặn mã nội bộ.
+- Bẫy: `produce` lần hai in "Rendered video" nhưng không dựng lại, vì `reviews/visual/candidates.yaml` của bản dựng
+  trước còn chờ duyệt hình nội bộ → trả video cũ. Luôn so giờ sửa của `renders/video.mp4` sau khi dựng. Gỡ: chuyển
+  `candidates.yaml` cũ sang sao lưu rồi dựng lại (cổng bác sĩ không liên quan).
 - Cách tìm gốc nhanh: rút khung bằng `ffmpeg -ss <giây>` theo `renders/scene-timing.json`, đếm component theo cảnh
   bằng một đoạn Python đọc `storyboard.yaml`.
 
