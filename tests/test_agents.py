@@ -409,8 +409,9 @@ def test_factory_uses_moderate_models_and_critics_away_from_the_author():
         assert company.chain(role)[0].cli in {'agy', 'codex', 'claude'}, role
     for step in ('research', 'draft'):
         assert company.chain(company.role_for_step(step).id)[0].model_identity == ('codex', 'gpt-6.2-sol'), step
-    # 2026-12-04: senior coordinator prefers agy Carbon, then Terra; Sol 6.2 is the last fallback.
-    assert company.chain(company.role_for_step('chat_deep').id)[0].model_identity == ('agy', 'gemini-4-carbon-medium')
+    # 2026-12-06 bác sĩ: senior coordinator (repair diagnosis) prefers codex Terra, then agy Carbon;
+    # Sol 6.2 is the last fallback.
+    assert company.chain(company.role_for_step('chat_deep').id)[0].model_identity == ('codex', 'gpt-6.1-terra')
     for step in ('revise_medical', 'revise_production', 'revise_product'):
         assert company.chain(company.role_for_step(step).id)[0].model_identity == (
             'agy', 'gemini-4-neon-medium'

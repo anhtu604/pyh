@@ -81,10 +81,13 @@ def test_every_role_uses_verified_direct_models_and_safe_fallbacks():
 def test_r534_primary_assignment_and_critic_independence():
     company = load_company()
     sol = {'medical_expert', 'writer'}
-    critics = {'art_director', 'product_critic', 'script_critic', 'coordinator_senior'}
+    critics = {'art_director', 'product_critic', 'script_critic'}
     for role in company.roles:
         if role in sol:
             expected = ('codex', 'gpt-6.2-sol')
+        elif role == 'coordinator_senior':
+            # 2026-12-06 bác sĩ: chẩn đoán dùng codex trước.
+            expected = ('codex', 'gpt-6.1-terra')
         elif role in critics:
             expected = ('agy', 'gemini-4-carbon-medium')
         else:

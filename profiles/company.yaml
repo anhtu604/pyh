@@ -33,11 +33,12 @@ roles:
     steps:
     - chat_deep
     tier: medium
+    # 2026-12-06 bác sĩ: chẩn đoán dùng codex trước (agy Carbon hết giờ 2×10 phút ở PYH-002).
     models:
-    - {cli: agy, model: gemini-4-carbon-medium}
-    - {cli: omniroute, model: agy/gemini-4-carbon-medium}
     - {cli: codex, model: gpt-6.1-terra}
     - {cli: omniroute, model: codex/gpt-6.1-terra}
+    - {cli: agy, model: gemini-4-carbon-medium}
+    - {cli: omniroute, model: agy/gemini-4-carbon-medium}
     - {cli: omniroute, model: codex/gpt-6.2-sol}
   researcher:
     name: Chuyên viên Nghiên cứu & Phân tích Kênh
