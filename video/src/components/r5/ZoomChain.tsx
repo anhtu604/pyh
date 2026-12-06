@@ -64,6 +64,7 @@ export type ZoomChainProps = {
 export type ZoomChainGeometry = {
   stageBox: Box;
   anatomyCloseUpBox: Box;
+  orientationBadgeBoxes: Box[];
   fromPoint: {x: number; y: number; tierId: string};
   toPoint: {x: number; y: number; tierId: string};
   camera: {
@@ -156,6 +157,7 @@ export const computeZoomChainGeometry = (
     | 'fromAnchor'
     | 'toAnchor'
     | 'landmarks'
+    | 'bodyOrientation'
     | 'transitionFrames'
     | 'maxZoomScale'
     | 'frame'
@@ -163,11 +165,13 @@ export const computeZoomChainGeometry = (
 ): ZoomChainGeometry => {
   const layout = resolveR5Layout(props.layout);
   const portrait = isPortraitLayout(layout);
+  const bodyOrientation = props.bodyOrientation ?? 'patient_right_on_screen_left';
   const duration = Math.max(1, props.shot.end_frame - props.shot.start_frame);
   const rawFrame = props.frame ?? props.shot.start_frame;
   const localFrame = Math.max(0, Math.min(duration, rawFrame - props.shot.start_frame));
   const transitionFrames = Math.max(1, props.transitionFrames ?? DEFAULT_ZOOM_FRAMES);
-  const maxScale = Math.max(1, props.maxZoomScale ?? DEFAULT_MAX_ZOOM_SCALE);
+  const rawMaxScale = Math.max(1, props.maxZoomScale ?? DEFAULT_MAX_ZOOM_SCALE);
+  const maxScale = portrait ? Math.min(rawMaxScale, 1.55) : rawMaxScale;
 
   const portraitBottom = r5PortraitContentBottom(layout);
   const stageBox: Box = portrait
@@ -246,12 +250,39 @@ export const computeZoomChainGeometry = (
     }
   }
 
+  const badgeInsetX = portrait ? 20 : 28;
+  const badgeInsetY = portrait ? 18 : 20;
+  const badgeWidth = portrait ? 236 : 272;
+  const badgeHeight = portrait ? 48 : 54;
+  const orientationBadgeBoxes: Box[] =
+    bodyOrientation === 'patient_right_on_screen_left'
+      ? [
+          {
+            left: stageBox.left + badgeInsetX,
+            top: stageBox.top + badgeInsetY,
+            width: badgeWidth,
+            height: badgeHeight,
+          },
+          {
+            left: stageBox.left + stageBox.width - badgeInsetX - badgeWidth,
+            top: stageBox.top + badgeInsetY,
+            width: badgeWidth,
+            height: badgeHeight,
+          },
+        ]
+      : [];
+
   const charW = portrait ? 15.5 : 16.5;
   const safeLeft = portrait ? 48 : 60;
   const safeRight = layout.frame.width - safeLeft;
   const maxPillWidth = safeRight - safeLeft;
-  const safeTop = stageBox.top + 16;
-  const safeBottom = portrait ? portraitBottom - 12 : layout.frame.height - 60;
+  const safeTop =
+    orientationBadgeBoxes.length > 0
+      ? stageBox.top + badgeInsetY + badgeHeight + 14
+      : stageBox.top + 16;
+  const safeBottom = portrait
+    ? Math.min(stageBox.top + stageBox.height - 12, portraitBottom - 12)
+    : layout.frame.height - 60;
   const maxTop = Math.max(safeTop, safeBottom - LABEL_PILL_HEIGHT);
 
   const landmarkBoxes = props.landmarks.map((landmark, idx) => {
@@ -303,6 +334,7 @@ export const computeZoomChainGeometry = (
   return {
     stageBox,
     anatomyCloseUpBox: stageBox,
+    orientationBadgeBoxes,
     fromPoint: {x: fromX, y: fromY, tierId: props.fromAnchor.tierId},
     toPoint: {x: toX, y: toY, tierId: props.toAnchor.tierId},
     camera: {
@@ -352,6 +384,7 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
     fromAnchor,
     toAnchor,
     landmarks,
+    bodyOrientation,
     transitionFrames,
     maxZoomScale,
     frame: effectiveFrame,
@@ -380,14 +413,15 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
 
   const orientationBadgeStyle: React.CSSProperties = {
     position: 'absolute',
-    top: 20,
-    padding: '6px 16px',
+    top: portrait ? 18 : 20,
+    padding: portrait ? '6px 14px' : '6px 16px',
     borderRadius: 999,
     backgroundColor: 'rgba(247, 244, 236, 0.94)',
     border: `2px solid ${R5_PALETTE.navy}`,
-    fontSize: portrait ? 28 : 30,
+    fontSize: portrait ? 26 : 30,
     fontWeight: 800,
     color: R5_PALETTE.navy,
+    whiteSpace: 'nowrap',
     zIndex: 5,
   };
 
@@ -407,48 +441,31 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
       }}
     >
       <div
-        data-zoom-camera="true"
-        data-camera-scale={geom.camera.scale.toFixed(4)}
+        data-zoom-stage="true"
         style={{
           position: 'absolute',
-          inset: 0,
-          opacity: enterOpacity,
-          transform: `translate(${geom.camera.tx.toFixed(1)}px, ${geom.camera.ty.toFixed(1)}px) scale(${geom.camera.scale.toFixed(4)})`,
-          transformOrigin: `${geom.camera.originX.toFixed(1)}px ${geom.camera.originY.toFixed(1)}px`,
+          left: geom.stageBox.left,
+          top: geom.stageBox.top,
+          width: geom.stageBox.width,
+          height: geom.stageBox.height,
+          borderRadius: 28,
+          backgroundColor: R5_PALETTE.surface,
+          border: `3.5px solid ${R5_PALETTE.border}`,
+          overflow: 'hidden',
+          boxShadow: '0 12px 28px rgba(18, 48, 74, 0.08)',
         }}
       >
         <div
-          data-zoom-stage="true"
+          data-zoom-camera="true"
+          data-camera-scale={geom.camera.scale.toFixed(4)}
           style={{
             position: 'absolute',
-            left: geom.stageBox.left,
-            top: geom.stageBox.top,
-            width: geom.stageBox.width,
-            height: geom.stageBox.height,
-            borderRadius: 28,
-            backgroundColor: R5_PALETTE.surface,
-            border: `3.5px solid ${R5_PALETTE.border}`,
-            overflow: 'hidden',
-            boxShadow: '0 12px 28px rgba(18, 48, 74, 0.08)',
+            inset: 0,
+            opacity: enterOpacity,
+            transform: `translate(${geom.camera.tx.toFixed(1)}px, ${geom.camera.ty.toFixed(1)}px) scale(${geom.camera.scale.toFixed(4)})`,
+            transformOrigin: `${localToX.toFixed(1)}px ${localToY.toFixed(1)}px`,
           }}
         >
-          {bodyOrientation === 'patient_right_on_screen_left' ? (
-            <>
-              <div
-                data-orientation-side="right"
-                style={{...orientationBadgeStyle, left: 28}}
-              >
-                PHẢI (cơ thể)
-              </div>
-              <div
-                data-orientation-side="left"
-                style={{...orientationBadgeStyle, right: 28}}
-              >
-                TRÁI (cơ thể)
-              </div>
-            </>
-          ) : null}
-
           {geom.resolvedAssetPath ? (
             <Img
               src={staticFile(geom.resolvedAssetPath)}
@@ -505,6 +522,23 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
 
           {children}
         </div>
+
+        {bodyOrientation === 'patient_right_on_screen_left' ? (
+          <>
+            <div
+              data-orientation-side="right"
+              style={{...orientationBadgeStyle, left: portrait ? 20 : 28}}
+            >
+              PHẢI (cơ thể)
+            </div>
+            <div
+              data-orientation-side="left"
+              style={{...orientationBadgeStyle, right: portrait ? 20 : 28}}
+            >
+              TRÁI (cơ thể)
+            </div>
+          </>
+        ) : null}
       </div>
 
       {/* Screen-space overlay for claim-backed anatomical positioning landmarks */}

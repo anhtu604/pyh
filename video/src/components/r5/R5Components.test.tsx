@@ -549,6 +549,72 @@ describe('ZoomChain', () => {
     expect(zoomHtml).not.toContain('data-landmark-id="lm-1"');
     expect(zoomHtml).not.toContain('data-landmark-id="lm-2"');
   });
+
+  it('keeps portrait zoom clipped inside stageBox and orientation badges clear of ScaleChain and frame edges', () => {
+    const layout = LAYOUTS.vertical_clip;
+    const shot = makeShot({
+      id: 'SH-S05-PORTRAIT',
+      component: 'ZoomChain',
+      tier: 'physiology',
+      start_frame: 0,
+      end_frame: 120,
+    });
+    const portraitTiers: ScaleTier[] = [
+      {id: 'physiology', label: 'Sinh lý'},
+      {id: 'evidence', label: 'Bằng chứng'},
+    ];
+    const geom = computeZoomChainGeometry({
+      shot,
+      layout,
+      assets: revisionAssets,
+      fromAnchor: {tierId: 'physiology', x: 0.38, y: 0.46},
+      toAnchor: {tierId: 'evidence', x: 0.62, y: 0.54, radius: 48},
+      landmarks: [{id: 'lm-1', label: 'Sinh lý đường', x: 0.28, y: 0.34, claimIds: ['C01']}],
+      frame: 120,
+    });
+    const scaleGeom = computeScaleChainGeometry(layout, portraitTiers, 'physiology');
+    const html = renderWithLayout(
+      <ZoomChain
+        shot={shot}
+        layout={layout}
+        assets={revisionAssets}
+        fromAnchor={{tierId: 'physiology', x: 0.38, y: 0.46}}
+        toAnchor={{tierId: 'evidence', x: 0.62, y: 0.54, radius: 48}}
+        landmarks={[{id: 'lm-1', label: 'Sinh lý đường', x: 0.28, y: 0.34, claimIds: ['C01']}]}
+        tiers={portraitTiers}
+        frame={120}
+      />,
+      layout,
+    );
+
+    // Stage viewport must wrap the camera (overflow:hidden clips zoomed organ inside stageBox).
+    const stageIdx = html.indexOf('data-zoom-stage="true"');
+    const cameraIdx = html.indexOf('data-zoom-camera="true"');
+    const orientIdx = html.indexOf('data-orientation-side="right"');
+    expect(stageIdx).toBeGreaterThan(-1);
+    expect(cameraIdx).toBeGreaterThan(stageIdx);
+    expect(orientIdx).toBeGreaterThan(cameraIdx);
+
+    // Stage box stays within frame and clears portrait captions (3D.33).
+    expect(geom.stageBox.left).toBeGreaterThanOrEqual(0);
+    expect(geom.stageBox.top).toBeGreaterThanOrEqual(scaleGeom.box.top + scaleGeom.box.height);
+    expect(geom.stageBox.left + geom.stageBox.width).toBeLessThanOrEqual(layout.frame.width);
+    assertClearsPortraitCaptions(geom.stageBox, layout);
+
+    // Both orientation badges stay inside stageBox, clear ScaleChain, and do not overlap each other or landmarks.
+    expect(geom.orientationBadgeBoxes).toHaveLength(2);
+    expect(boxesIntersect(geom.orientationBadgeBoxes[0], geom.orientationBadgeBoxes[1])).toBe(false);
+    for (const badge of geom.orientationBadgeBoxes) {
+      expect(badge.left).toBeGreaterThanOrEqual(geom.stageBox.left);
+      expect(badge.left + badge.width).toBeLessThanOrEqual(geom.stageBox.left + geom.stageBox.width);
+      expect(badge.top).toBeGreaterThanOrEqual(geom.stageBox.top);
+      expect(badge.top + badge.height).toBeLessThanOrEqual(geom.stageBox.top + geom.stageBox.height);
+      expect(boxesIntersect(badge, scaleGeom.box)).toBe(false);
+      for (const lm of geom.landmarkBoxes.filter((item) => item.visible)) {
+        expect(boxesIntersect(badge, lm.box)).toBe(false);
+      }
+    }
+  });
 });
 
 describe('TakeawayCard', () => {
@@ -764,6 +830,68 @@ describe('TakeawayCard', () => {
     if (portraitGeom.mascotBox) {
       assertClearsPortraitCaptions(portraitGeom.mascotBox, LAYOUTS.vertical_clip);
     }
+  });
+
+  it('centers standalone 9:16 TakeawayCard and mascot symmetrically within the portrait content box', () => {
+    const layout = LAYOUTS.vertical_clip;
+    const contentTop = 168;
+    const contentBottom = shortsCaptionSafeBox(layout, false).top - 24;
+
+    const withMascot = computeTakeawayGeometry(
+      layout,
+      'Ăn kiêng chưa phải cách chữa ung thư.',
+      true,
+      null,
+      'right',
+      false,
+    );
+    expect(withMascot.cardBox.height).toBeGreaterThanOrEqual(280);
+    expect(withMascot.mascotBox).not.toBeNull();
+    expect(boxesIntersect(withMascot.cardBox, withMascot.mascotBox!)).toBe(false);
+    expect(withMascot.mascotAreaRatio).toBeLessThanOrEqual(R5_MAX_MASCOT_AREA_RATIO);
+    expect(withMascot.mascotBox!.width / layout.frame.width).toBeLessThanOrEqual(0.28);
+    assertClearsPortraitCaptions(withMascot.cardBox, layout);
+    assertClearsPortraitCaptions(withMascot.mascotBox!, layout);
+
+    const groupTop = withMascot.cardBox.top;
+    const groupBottom = withMascot.mascotBox!.top + withMascot.mascotBox!.height;
+    const topSpace = groupTop - contentTop;
+    const bottomSpace = contentBottom - groupBottom;
+    expect(topSpace).toBeGreaterThanOrEqual(0);
+    expect(bottomSpace).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(topSpace - bottomSpace)).toBeLessThanOrEqual(4);
+
+    // Mascot horizontally centered in standalone 9:16.
+    const mascotCenter = withMascot.mascotBox!.left + withMascot.mascotBox!.width / 2;
+    expect(Math.abs(mascotCenter - layout.frame.width / 2)).toBeLessThanOrEqual(2);
+
+    // Without mascot, card itself is vertically centered.
+    const cardOnly = computeTakeawayGeometry(
+      layout,
+      'Ăn kiêng chưa phải cách chữa ung thư.',
+      false,
+      null,
+      'right',
+      false,
+    );
+    const cardTopSpace = cardOnly.cardBox.top - contentTop;
+    const cardBottomSpace = contentBottom - (cardOnly.cardBox.top + cardOnly.cardBox.height);
+    expect(Math.abs(cardTopSpace - cardBottomSpace)).toBeLessThanOrEqual(4);
+
+    const html = renderWithLayout(
+      <TakeawayCard
+        shot={shot}
+        layout={layout}
+        assets={revisionAssets}
+        text="Ăn kiêng chưa phải cách chữa ung thư."
+        claimIds={['C01']}
+        tag="Chốt"
+        mascot={mascot}
+        frame={15}
+      />,
+      layout,
+    );
+    expect(html).toContain('font-size:52px');
   });
 });
 

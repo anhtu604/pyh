@@ -2,8 +2,10 @@ import React from 'react';
 import {AbsoluteFill, OffthreadVideo, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {brand} from '../anatomy/palette';
 import {Captions, shouldRenderCaptions} from '../components/Captions';
+import {R5_PALETTE} from '../components/r5/ScaleChain';
+import {localizeTierLabel} from '../components/r5/tierLabels';
 import {FONT_FAMILY} from '../fonts';
-import {SAFE_GAP, shortsCaptionSafeBox, useLayout, type FrameLayout} from '../layout';
+import {SAFE_GAP, shortsCaptionSafeBox, useLayout, type Box, type FrameLayout} from '../layout';
 import {hexToRgba} from '../style/pyhStyle';
 import type {
   Anatomy3DLabel,
@@ -48,16 +50,143 @@ export type ComputedLabelBox = {
   readonly opacity: number;
 };
 
+export type Anatomy3DViewport = {
+  readonly contentBox: Box;
+  readonly videoBox: Box;
+  readonly scale: number;
+};
+
+export type Anatomy3DCreditGeometry = Box & {
+  readonly fontSize: number;
+  readonly lines: number;
+  readonly maxWidth: number;
+};
+
+export const ANATOMY3D_ZOOM_BAR_FONT_SIZE = {landscape: 30, portrait: 28} as const;
+export const ANATOMY3D_LABEL_FONT_SIZE = {landscape: 30, portrait: 28} as const;
+export const ANATOMY3D_CREDIT_FONT_SIZE = {landscape: 22, portrait: 20} as const;
+
 const MAX_SIMULTANEOUS_LABELS = 2;
 const SAFE_MARGIN_RATIO = 0.05;
-const PILL_HEIGHT = 50;
-const PILL_MIN_WIDTH = 148;
-const PILL_MAX_WIDTH = 460;
-const LABEL_OFFSET_X = 160;
+const PILL_HEIGHT_LANDSCAPE = 62;
+const PILL_HEIGHT_PORTRAIT = 58;
+const PILL_MIN_WIDTH = 160;
+const PILL_MAX_WIDTH = 540;
+const LABEL_OFFSET_X = 140;
 const LABEL_OFFSET_Y = 48;
 const LABEL_FADE_FRAMES = 6;
-const ZOOM_BAR_GUARD_RIGHT = 460;
-const ZOOM_BAR_GUARD_BOTTOM = 104;
+const ZOOM_BAR_GUARD_RIGHT_LANDSCAPE = 760;
+const ZOOM_BAR_GUARD_BOTTOM_LANDSCAPE = 112;
+const ZOOM_BAR_GUARD_BOTTOM_PORTRAIT = 176;
+
+export const computeAnatomy3DZoomBarBox = (layout: FrameLayout): Box => {
+  const portrait = layout.frame.width < layout.frame.height;
+  return portrait
+    ? {left: 48, top: 82, width: layout.frame.width - 96, height: 74}
+    : {left: 48, top: 24, width: layout.frame.width - 96, height: 68};
+};
+
+/**
+ * Computes the clipped content box and 3D video placement for both 16:9 and 9:16.
+ * In 9:16 with a 16:9 3D source clip, enlarges the video to fill the portrait content box
+ * so the 3D subject is prominent instead of letterboxed small inside empty space.
+ */
+export const computeAnatomy3DViewport = (
+  layout: FrameLayout,
+  canvasW: number,
+  canvasH: number,
+): Anatomy3DViewport => {
+  const frameW = layout.frame.width;
+  const frameH = layout.frame.height;
+  const portrait = frameW < frameH;
+
+  if (portrait) {
+    const zoomBar = computeAnatomy3DZoomBarBox(layout);
+    const contentTop = zoomBar.top + zoomBar.height + 20;
+    const captionCeiling = shouldRenderCaptions(layout)
+      ? shortsCaptionSafeBox(layout, false).top - SAFE_GAP
+      : frameH - SAFE_GAP;
+    const contentHeight = Math.max(400, captionCeiling - contentTop);
+    const contentBox: Box = {
+      left: 0,
+      top: contentTop,
+      width: frameW,
+      height: contentHeight,
+    };
+
+    if (canvasW > canvasH) {
+      const creditReserve = 80;
+      const availableH = Math.max(320, contentHeight - creditReserve);
+      const scale = Math.min(availableH / canvasH, (frameW * 1.55) / canvasW);
+      const videoW = canvasW * scale;
+      const videoH = canvasH * scale;
+      return {
+        contentBox,
+        videoBox: {
+          left: (frameW - videoW) / 2,
+          top: contentTop + (availableH - videoH) / 2,
+          width: videoW,
+          height: videoH,
+        },
+        scale,
+      };
+    }
+
+    const scale = Math.min(frameW / canvasW, frameH / canvasH);
+    const videoW = canvasW * scale;
+    const videoH = canvasH * scale;
+    return {
+      contentBox,
+      videoBox: {
+        left: (frameW - videoW) / 2,
+        top: (frameH - videoH) / 2,
+        width: videoW,
+        height: videoH,
+      },
+      scale,
+    };
+  }
+
+  const contentBox: Box = {left: 0, top: 0, width: frameW, height: frameH};
+  const baseScale = Math.min(frameW / canvasW, frameH / canvasH);
+  const scale = baseScale * 1.08;
+  const videoW = canvasW * scale;
+  const videoH = canvasH * scale;
+  return {
+    contentBox,
+    videoBox: {
+      left: (frameW - videoW) / 2,
+      top: (frameH - videoH) / 2,
+      width: videoW,
+      height: videoH,
+    },
+    scale,
+  };
+};
+
+export const computeAnatomy3DCreditBox = (
+  layout: FrameLayout,
+  credit: string,
+): Anatomy3DCreditGeometry => {
+  const portrait = layout.frame.width < layout.frame.height;
+  const marginX = 48;
+  const maxWidth = layout.frame.width - marginX * 2;
+  const fontSize = portrait ? ANATOMY3D_CREDIT_FONT_SIZE.portrait : ANATOMY3D_CREDIT_FONT_SIZE.landscape;
+  const padX = portrait ? 20 : 24;
+  const padY = 10;
+  const innerMaxW = Math.max(120, maxWidth - padX * 2);
+  const charW = fontSize * 0.56;
+  const textWidth = Array.from(credit.trim()).length * charW;
+  const lines = Math.max(1, Math.ceil(textWidth / innerMaxW));
+  const width = lines > 1 ? maxWidth : Math.min(maxWidth, Math.ceil(textWidth + padX * 2 + 8));
+  const height = Math.round(lines * fontSize * 1.35 + padY * 2);
+  const bottomEdge = shouldRenderCaptions(layout)
+    ? shortsCaptionSafeBox(layout, false).top - SAFE_GAP
+    : layout.frame.height - 48;
+  const left = Math.round((layout.frame.width - width) / 2);
+  const top = bottomEdge - height;
+  return {left, top, width, height, fontSize, lines, maxWidth};
+};
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(max, value));
@@ -126,8 +255,10 @@ const labelFadeOpacity = (frame: number, fromFrame: number, toFrame: number): nu
   return Math.min(fadeIn, fadeOut);
 };
 
-const estimatePillWidth = (text: string): number =>
-  clamp(Math.round(Array.from(text).length * 14.5 + 72), PILL_MIN_WIDTH, PILL_MAX_WIDTH);
+const estimatePillWidth = (text: string, portrait: boolean): number => {
+  const charW = portrait ? 16.5 : 17.8;
+  return clamp(Math.round(Array.from(text).length * charW + 76), PILL_MIN_WIDTH, PILL_MAX_WIDTH);
+};
 
 const boxesOverlap = (
   a: {x0: number; y0: number; width: number; height: number},
@@ -167,11 +298,16 @@ export const computeSafeLabelBoxes = (
   frame: number,
   maxBottomY?: number,
 ): ComputedLabelBox[] => {
+  const portrait = width < height;
   const marginX = Math.ceil(width * SAFE_MARGIN_RATIO);
   const marginY = Math.ceil(height * SAFE_MARGIN_RATIO);
   const minX = marginX;
   const minY = marginY;
   const safeBottom = maxBottomY !== undefined ? Math.min(height - marginY, maxBottomY) : height - marginY;
+  const pillH = portrait ? PILL_HEIGHT_PORTRAIT : PILL_HEIGHT_LANDSCAPE;
+  const zoomGuardRight = portrait ? width - marginX : ZOOM_BAR_GUARD_RIGHT_LANDSCAPE;
+  const zoomGuardBottom = portrait ? ZOOM_BAR_GUARD_BOTTOM_PORTRAIT : ZOOM_BAR_GUARD_BOTTOM_LANDSCAPE;
+  const labelOffsetX = portrait ? 88 : LABEL_OFFSET_X;
 
   const placed: Array<{
     item: VisibleLabelItem;
@@ -184,23 +320,37 @@ export const computeSafeLabelBoxes = (
   }> = [];
 
   for (const item of items) {
-    const pillW = Math.min(estimatePillWidth(item.label.text), Math.max(PILL_MIN_WIDTH, width - marginX * 2));
-    const pillH = PILL_HEIGHT;
+    const pillW = Math.min(
+      estimatePillWidth(item.label.text, portrait),
+      Math.max(PILL_MIN_WIDTH, width - marginX * 2),
+    );
     const maxX = Math.max(minX, width - marginX - pillW);
     const maxY = Math.max(minY, safeBottom - pillH);
 
     const anchorX = clamp(item.anchorPoint[0], 0, width);
     const anchorY = clamp(item.anchorPoint[1], 0, height);
 
-    // Offset away from the anchor into the cleaner horizontal side, flipping if near edge.
+    // Offset away from the anchor into the cleaner horizontal side.
+    // Prefer clamping on the chosen side if at least 24px of leader clearance remains
+    // before flipping across the subject.
     const preferLeft = anchorX <= width * 0.5;
-    const candLeft = anchorX - LABEL_OFFSET_X - pillW;
-    const candRight = anchorX + LABEL_OFFSET_X;
+    const candLeft = anchorX - labelOffsetX - pillW;
+    const candRight = anchorX + labelOffsetX;
     let x0: number;
     if (preferLeft) {
-      x0 = candLeft >= minX ? candLeft : candRight;
+      if (candLeft >= minX) {
+        x0 = candLeft;
+      } else if (minX + pillW + 24 <= anchorX) {
+        x0 = minX;
+      } else {
+        x0 = candRight;
+      }
+    } else if (candRight <= maxX) {
+      x0 = candRight;
+    } else if (anchorX + 24 <= maxX) {
+      x0 = maxX;
     } else {
-      x0 = candRight <= maxX ? candRight : candLeft;
+      x0 = candLeft;
     }
     x0 = clamp(x0, minX, maxX);
 
@@ -210,8 +360,8 @@ export const computeSafeLabelBoxes = (
     y0 = clamp(y0, minY, maxY);
 
     // Avoid top-left zoom bar area when space allows.
-    if (x0 < ZOOM_BAR_GUARD_RIGHT && y0 < ZOOM_BAR_GUARD_BOTTOM && ZOOM_BAR_GUARD_BOTTOM <= maxY) {
-      y0 = ZOOM_BAR_GUARD_BOTTOM;
+    if (x0 < zoomGuardRight && y0 < zoomGuardBottom && zoomGuardBottom <= maxY) {
+      y0 = zoomGuardBottom;
     }
 
     // Separate vertically if overlapping an earlier pill (max 2 labels).
@@ -306,50 +456,103 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
   const frame = useCurrentFrame();
   const videoConfig = useVideoConfig();
   const layout = useLayout();
+  const portrait = layout.frame.width < layout.frame.height;
   const hasCaptions = shouldRenderCaptions(layout);
 
   const canvasW = anchors.width || videoConfig.width || 1920;
   const canvasH = anchors.height || videoConfig.height || 1080;
+  const frameW = layout.frame.width;
+  const frameH = layout.frame.height;
+
+  const viewport = computeAnatomy3DViewport(layout, canvasW, canvasH);
+  const zoomBarBox = computeAnatomy3DZoomBarBox(layout);
 
   // projected_anchors.json uses 1-based string frame keys ("1", "2", ...).
   const frameAnchors = anchors.frames[String(frame + 1)];
   const activeTier = resolveActiveZoomTier(zoomChain, zoomSteps, frame);
   const visibleLabels = selectVisibleLabels(labels, frameAnchors, frame, MAX_SIMULTANEOUS_LABELS);
-  const maxLabelBottomY = captionSafeBottomCanvasY(layout, canvasW, canvasH);
-  const labelBoxes = computeSafeLabelBoxes(visibleLabels, canvasW, canvasH, frame, maxLabelBottomY);
+  const frameVisibleLabels: VisibleLabelItem[] = visibleLabels.map((item) => ({
+    ...item,
+    anchorPoint: [
+      viewport.videoBox.left + item.anchorPoint[0] * viewport.scale,
+      viewport.videoBox.top + item.anchorPoint[1] * viewport.scale,
+    ] as const,
+  }));
 
   const totalFrames = inferTotalFrames(durationInFrames, anchors, videoConfig.durationInFrames);
-  const creditOpacity = credit?.trim() ? resolveCreditOpacity(frame, totalFrames) : 0;
+  const trimmedCredit = credit?.trim() ?? '';
+  const creditOpacity = trimmedCredit ? resolveCreditOpacity(frame, totalFrames) : 0;
+  const creditGeom = trimmedCredit ? computeAnatomy3DCreditBox(layout, trimmedCredit) : null;
+
+  const captionCeiling = hasCaptions
+    ? shortsCaptionSafeBox(layout, false).top - SAFE_GAP
+    : undefined;
+  const maxLabelBottomY =
+    creditOpacity > 0 && creditGeom
+      ? captionCeiling !== undefined
+        ? Math.min(captionCeiling, creditGeom.top - 16)
+        : creditGeom.top - 16
+      : captionCeiling;
+
+  const labelBoxes = computeSafeLabelBoxes(frameVisibleLabels, frameW, frameH, frame, maxLabelBottomY);
 
   const captionClearBottom = hasCaptions
-    ? layout.frame.height - (shortsCaptionSafeBox(layout, false).top - SAFE_GAP)
+    ? frameH - (shortsCaptionSafeBox(layout, false).top - SAFE_GAP)
     : undefined;
   const legendBottom = captionClearBottom ?? 52;
   const creditBottom = captionClearBottom ?? 48;
 
+  const labelFontSize = portrait ? ANATOMY3D_LABEL_FONT_SIZE.portrait : ANATOMY3D_LABEL_FONT_SIZE.landscape;
+  const zoomBarFontSize = portrait
+    ? ANATOMY3D_ZOOM_BAR_FONT_SIZE.portrait
+    : ANATOMY3D_ZOOM_BAR_FONT_SIZE.landscape;
+
   const borderStroke = hexToRgba(brand.navy, 0.18);
-  const cardShadow = `0 3px 10px ${hexToRgba(brand.navy, 0.12)}`;
+  const cardShadow = `0 6px 16px ${hexToRgba(brand.navy, 0.12)}`;
 
   return (
     <AbsoluteFill
       data-anatomy3d-scene="true"
       data-anatomy3d-frame={frame}
+      data-layout={portrait ? '9:16' : '16:9'}
       style={{
         backgroundColor: brand.off_white,
         fontFamily: FONT_FAMILY,
         overflow: 'hidden',
       }}
     >
-      <OffthreadVideo
-        src={resolveClipSrc(clipSrc)}
-        style={{width: '100%', height: '100%', objectFit: 'contain'}}
-      />
+      <div
+        data-anatomy3d-viewport="true"
+        style={{
+          position: 'absolute',
+          left: viewport.contentBox.left,
+          top: viewport.contentBox.top,
+          width: viewport.contentBox.width,
+          height: viewport.contentBox.height,
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: viewport.videoBox.left - viewport.contentBox.left,
+            top: viewport.videoBox.top - viewport.contentBox.top,
+            width: viewport.videoBox.width,
+            height: viewport.videoBox.height,
+          }}
+        >
+          <OffthreadVideo
+            src={resolveClipSrc(clipSrc)}
+            style={{width: '100%', height: '100%', objectFit: 'contain'}}
+          />
+        </div>
+      </div>
 
-      {/* Leader lines and pill labels in the anchor coordinate space */}
+      {/* Leader lines and pill labels in true screen pixel coordinates */}
       {labelBoxes.length > 0 ? (
         <svg
           data-anatomy3d-labels-layer="true"
-          viewBox={`0 0 ${canvasW} ${canvasH}`}
+          viewBox={`0 0 ${frameW} ${frameH}`}
           preserveAspectRatio="xMidYMid meet"
           style={{
             position: 'absolute',
@@ -363,7 +566,7 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
             const dotColor = box.label.color ?? brand.teal;
             const points = `${box.connX},${box.connY} ${box.midX},${box.connY} ${box.anchorX},${box.anchorY}`;
             const radius = box.height / 2;
-            const dotX = box.x0 + 22;
+            const dotX = box.x0 + 26;
             const centerY = box.y0 + box.height / 2;
             return (
               <g
@@ -379,8 +582,8 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
                 <polyline
                   points={points}
                   fill="none"
-                  stroke={hexToRgba(brand.off_white, 0.88)}
-                  strokeWidth={5}
+                  stroke={hexToRgba(brand.off_white, 0.9)}
+                  strokeWidth={6}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -388,21 +591,21 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
                   data-anatomy3d-leader={box.label.anchor}
                   points={points}
                   fill="none"
-                  stroke={hexToRgba(brand.navy, 0.82)}
-                  strokeWidth={2}
+                  stroke={hexToRgba(brand.navy, 0.85)}
+                  strokeWidth={2.5}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <circle
                   cx={box.anchorX}
                   cy={box.anchorY}
-                  r={5.5}
+                  r={6.5}
                   fill={dotColor}
                   stroke={brand.navy}
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                 />
 
-                {/* White pill with thin border, left color dot, navy Be Vietnam Pro text */}
+                {/* White pill matching R5 legibility: navy border, left color dot, bold Be Vietnam Pro */}
                 <rect
                   x={box.x0 + 2}
                   y={box.y0 + 3}
@@ -410,7 +613,7 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
                   height={box.height}
                   rx={radius}
                   ry={radius}
-                  fill={hexToRgba(brand.navy, 0.11)}
+                  fill={hexToRgba(brand.navy, 0.12)}
                 />
                 <rect
                   x={box.x0}
@@ -419,19 +622,19 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
                   height={box.height}
                   rx={radius}
                   ry={radius}
-                  fill="white"
-                  stroke={borderStroke}
-                  strokeWidth={2}
+                  fill="rgba(255, 255, 255, 0.96)"
+                  stroke={R5_PALETTE.navy}
+                  strokeWidth={2.5}
                 />
-                <circle cx={dotX} cy={centerY} r={7} fill={dotColor} />
+                <circle cx={dotX} cy={centerY} r={8} fill={dotColor} />
                 <text
-                  x={box.x0 + 38}
+                  x={box.x0 + 44}
                   y={centerY}
                   dominantBaseline="central"
                   fill={brand.navy}
                   fontFamily={FONT_FAMILY}
-                  fontSize={26}
-                  fontWeight={600}
+                  fontSize={labelFontSize}
+                  fontWeight={700}
                 >
                   {box.label.text}
                 </text>
@@ -441,60 +644,66 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
         </svg>
       ) : null}
 
-      {/* Top-left PYH-003 style zoom bar */}
+      {/* Top-left R5-consistent scale tier bar */}
       {zoomChain.length > 0 ? (
         <div
           data-anatomy3d-zoom-bar="true"
           data-active-tier={activeTier}
           style={{
             position: 'absolute',
-            top: 34,
-            left: 44,
-            maxWidth: layout.frame.width - 88,
-            display: 'flex',
+            top: zoomBarBox.top,
+            left: zoomBarBox.left,
+            maxWidth: zoomBarBox.width,
+            minHeight: zoomBarBox.height,
+            display: 'inline-flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 8,
-            padding: '6px 14px',
+            gap: portrait ? 6 : 8,
+            padding: portrait ? '8px 18px' : '8px 22px',
             borderRadius: 999,
-            backgroundColor: 'white',
-            border: `2px solid ${borderStroke}`,
+            backgroundColor: 'rgba(255, 255, 255, 0.94)',
+            border: `2.5px solid ${R5_PALETTE.navy}`,
             boxShadow: cardShadow,
+            fontFamily: FONT_FAMILY,
+            fontSize: zoomBarFontSize,
+            fontWeight: 800,
+            boxSizing: 'border-box',
             pointerEvents: 'none',
           }}
         >
           {zoomChain.map((tier, idx) => {
             const isActive = tier === activeTier;
+            const displayLabel = localizeTierLabel(tier);
             return (
               <React.Fragment key={tier}>
                 {idx > 0 ? (
                   <span
                     aria-hidden="true"
                     style={{
-                      color: hexToRgba(brand.charcoal, 0.38),
-                      fontSize: 20,
+                      color: R5_PALETTE.border,
+                      fontSize: zoomBarFontSize,
                       fontWeight: 800,
                       lineHeight: 1,
                     }}
                   >
-                    ·
+                    →
                   </span>
                 ) : null}
                 <span
                   data-zoom-tier={tier}
                   data-zoom-active={isActive ? 'true' : 'false'}
                   style={{
-                    padding: isActive ? '5px 14px' : '5px 10px',
+                    padding: portrait ? '5px 14px' : '5px 16px',
                     borderRadius: 999,
-                    backgroundColor: isActive ? brand.teal : 'transparent',
-                    color: isActive ? 'white' : hexToRgba(brand.charcoal, 0.58),
-                    fontSize: 20,
-                    fontWeight: isActive ? 800 : 600,
+                    backgroundColor: isActive ? R5_PALETTE.teal : 'transparent',
+                    color: isActive ? '#FFFFFF' : R5_PALETTE.muted,
+                    fontSize: zoomBarFontSize,
+                    fontWeight: 800,
                     lineHeight: 1.2,
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {tier}
+                  {displayLabel}
                 </span>
               </React.Fragment>
             );
@@ -508,8 +717,9 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
           data-anatomy3d-legend="true"
           style={{
             position: 'absolute',
-            left: 44,
+            left: 48,
             bottom: legendBottom,
+            maxWidth: frameW - 96,
             display: 'flex',
             flexDirection: 'column',
             gap: 10,
@@ -544,7 +754,7 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
               <span
                 style={{
                   color: brand.navy,
-                  fontSize: 22,
+                  fontSize: portrait ? 24 : 26,
                   fontWeight: 600,
                   lineHeight: 1.25,
                   whiteSpace: 'nowrap',
@@ -557,30 +767,41 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
         </div>
       ) : null}
 
-      {/* End-of-scene attribution credit pill */}
-      {credit?.trim() && creditOpacity > 0 ? (
+      {/* End-of-scene attribution credit pill (wraps cleanly inside horizontal safe margins, clears 9:16 captions) */}
+      {trimmedCredit && creditOpacity > 0 && creditGeom ? (
         <div
           data-anatomy3d-credit="true"
           style={{
             position: 'absolute',
-            left: '50%',
+            left: 48,
+            right: 48,
             bottom: creditBottom,
-            transform: 'translateX(-50%)',
-            padding: '10px 24px',
-            borderRadius: 999,
-            backgroundColor: 'white',
-            border: `2px solid ${borderStroke}`,
-            boxShadow: cardShadow,
-            color: brand.navy,
-            fontSize: 22,
-            fontWeight: 600,
-            lineHeight: 1.25,
-            whiteSpace: 'nowrap',
-            opacity: creditOpacity,
+            display: 'flex',
+            justifyContent: 'center',
             pointerEvents: 'none',
           }}
         >
-          {credit}
+          <div
+            style={{
+              maxWidth: creditGeom.maxWidth,
+              padding: portrait ? '10px 20px' : '10px 24px',
+              borderRadius: creditGeom.lines > 1 ? 20 : 999,
+              backgroundColor: 'rgba(255, 255, 255, 0.96)',
+              border: `2px solid ${borderStroke}`,
+              boxShadow: cardShadow,
+              color: brand.navy,
+              fontSize: creditGeom.fontSize,
+              fontWeight: 600,
+              lineHeight: 1.35,
+              textAlign: 'center',
+              whiteSpace: 'normal',
+              overflowWrap: 'break-word',
+              boxSizing: 'border-box',
+              opacity: creditOpacity,
+            }}
+          >
+            {trimmedCredit}
+          </div>
         </div>
       ) : null}
 

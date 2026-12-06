@@ -7,8 +7,14 @@ import {HealthVideo} from '../HealthVideo';
 import {LAYOUTS, LayoutContext, SAFE_GAP, shortsCaptionSafeBox, type FrameLayout} from '../layout';
 import {parseRenderInput, SceneSchema} from '../types';
 import {
+  ANATOMY3D_CREDIT_FONT_SIZE,
+  ANATOMY3D_LABEL_FONT_SIZE,
+  ANATOMY3D_ZOOM_BAR_FONT_SIZE,
   Anatomy3DScene,
   captionSafeBottomCanvasY,
+  computeAnatomy3DCreditBox,
+  computeAnatomy3DViewport,
+  computeAnatomy3DZoomBarBox,
   computeSafeLabelBoxes,
   resolveActiveZoomTier,
   selectVisibleLabels,
@@ -338,5 +344,77 @@ describe('Anatomy3DScene', () => {
         anatomy3d: BASE_PROPS,
       }).success,
     ).toBe(false);
+  });
+
+  it('uses R5-sized zoom bar and screen-space labels, enlarges 16:9 3D clips in 9:16, and wraps long attribution credit cleanly', () => {
+    const longCredit =
+      'Mô hình 3D: Z-Anatomy (CC BY-SA 4.0) · BodyParts3D © DBCLS (CC BY 4.0) · HuBMAP HRA (CC BY 4.0)';
+
+    // Font size thresholds matching R5 standard.
+    expect(ANATOMY3D_ZOOM_BAR_FONT_SIZE.landscape).toBeGreaterThanOrEqual(30);
+    expect(ANATOMY3D_ZOOM_BAR_FONT_SIZE.portrait).toBeGreaterThanOrEqual(28);
+    expect(ANATOMY3D_LABEL_FONT_SIZE.landscape).toBeGreaterThanOrEqual(30);
+    expect(ANATOMY3D_LABEL_FONT_SIZE.portrait).toBeGreaterThanOrEqual(28);
+    expect(ANATOMY3D_CREDIT_FONT_SIZE.portrait).toBeGreaterThanOrEqual(20);
+
+    // 9:16 portrait with 16:9 (1920x1080) 3D clip enlarges subject well beyond naive 607.5px letterbox.
+    const vpPortrait = computeAnatomy3DViewport(LAYOUTS.vertical_clip, 1920, 1080);
+    const zoomBarPortrait = computeAnatomy3DZoomBarBox(LAYOUTS.vertical_clip);
+    const captionCeiling = shortsCaptionSafeBox(LAYOUTS.vertical_clip, false).top - SAFE_GAP;
+    expect(vpPortrait.contentBox.top).toBeGreaterThanOrEqual(zoomBarPortrait.top + zoomBarPortrait.height);
+    expect(vpPortrait.contentBox.top + vpPortrait.contentBox.height).toBeLessThanOrEqual(captionCeiling);
+    expect(vpPortrait.videoBox.height).toBeGreaterThan(800);
+
+    // Long credit wraps within horizontal margins and stays strictly above 9:16 captions.
+    const creditBoxPortrait = computeAnatomy3DCreditBox(LAYOUTS.vertical_clip, longCredit);
+    expect(creditBoxPortrait.left).toBeGreaterThanOrEqual(48);
+    expect(creditBoxPortrait.left + creditBoxPortrait.width).toBeLessThanOrEqual(
+      LAYOUTS.vertical_clip.frame.width - 48,
+    );
+    expect(creditBoxPortrait.lines).toBeGreaterThanOrEqual(2);
+    expect(creditBoxPortrait.top + creditBoxPortrait.height).toBeLessThanOrEqual(captionCeiling);
+
+    // Render closing frame in 9:16 with 1920x1080 anchors: labels render in true 1080x1920 screen SVG space,
+    // stay inside frame margins, clear zoom bar and credit, and credit allows wrapping.
+    remotionState.frame = 4;
+    remotionState.width = 1080;
+    remotionState.height = 1920;
+    const htmlPortrait = renderScene(
+      {
+        credit: longCredit,
+        zoomChain: ['body', 'Vỏ thận'],
+        zoomSteps: [{fromFrame: 0, tier: 'Vỏ thận'}],
+      },
+      LAYOUTS.vertical_clip,
+    );
+    expect(htmlPortrait).toContain('viewBox="0 0 1080 1920"');
+    expect(htmlPortrait).toContain('font-size="28"');
+    expect(htmlPortrait).toContain('Toàn thân');
+    expect(htmlPortrait).toContain('→');
+    expect(htmlPortrait).toContain('white-space:normal');
+    expect(htmlPortrait).toContain('data-anatomy3d-credit="true"');
+
+    const portraitBoxes = extractLabelBoxesFromHtml(htmlPortrait);
+    expect(portraitBoxes.length).toBeGreaterThanOrEqual(1);
+    for (const box of portraitBoxes) {
+      expect(box.x).toBeGreaterThanOrEqual(Math.ceil(1080 * 0.05));
+      expect(box.x + box.w).toBeLessThanOrEqual(1080 - Math.ceil(1080 * 0.05));
+      expect(box.y).toBeGreaterThanOrEqual(zoomBarPortrait.top + zoomBarPortrait.height);
+      expect(box.y + box.h).toBeLessThanOrEqual(creditBoxPortrait.top);
+    }
+    if (portraitBoxes.length === 2) {
+      const [a, b] = portraitBoxes;
+      const overlap =
+        a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      expect(overlap).toBe(false);
+    }
+
+    // 16:9 landscape labels render at 30px and zoom bar at 30px.
+    remotionState.width = 1920;
+    remotionState.height = 1080;
+    const htmlLandscape = renderScene({credit: longCredit}, LAYOUTS.youtube_long);
+    expect(htmlLandscape).toContain('viewBox="0 0 1920 1080"');
+    expect(htmlLandscape).toContain('font-size="30"');
+    expect(htmlLandscape).toContain('font-size:30px');
   });
 });

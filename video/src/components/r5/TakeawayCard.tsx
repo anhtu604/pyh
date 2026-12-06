@@ -89,12 +89,19 @@ export const computeTakeawayGeometry = (
   let cardBox: Box;
   let placement: 'bottom' | 'top';
 
+  const portraitStandaloneGap = 36;
+  const portraitStandaloneMascotHeight = 360;
+
   if (isStandalone) {
     const cardWidth = portrait ? layout.frame.width - 96 : 1200;
-    const cardHeight = portrait ? 148 : 160;
+    const cardHeight = portrait ? (hasMascot ? 300 : 340) : 160;
     const cardLeft = Math.round((layout.frame.width - cardWidth) / 2);
+    const contentSpan = Math.max(0, portraitBottom - topTop);
+    const portraitGroupHeight = hasMascot
+      ? cardHeight + portraitStandaloneGap + portraitStandaloneMascotHeight
+      : cardHeight;
     const cardTop = portrait
-      ? Math.round(topTop + Math.max(0, portraitBottom - topTop - cardHeight) * 0.34)
+      ? Math.max(topTop, Math.round(topTop + Math.max(0, contentSpan - portraitGroupHeight) / 2))
       : Math.round(layout.frame.height * 0.36);
     cardBox = {left: cardLeft, top: cardTop, width: cardWidth, height: cardHeight};
     placement = 'top';
@@ -120,11 +127,17 @@ export const computeTakeawayGeometry = (
 
   let mascotBox: Box | null = null;
   if (hasMascot) {
-    const mascotHeight = portrait ? 220 : isStandalone ? 320 : 280;
+    const mascotHeight = portrait
+      ? isStandalone
+        ? portraitStandaloneMascotHeight
+        : 220
+      : isStandalone
+        ? 320
+        : 280;
     const mascotWidth = Math.round(mascotHeight * 0.72);
     const mascotTop = portrait
-      ? isStandalone && cardBox.top + cardBox.height + SAFE_GAP + mascotHeight <= portraitBottom
-        ? cardBox.top + cardBox.height + SAFE_GAP
+      ? isStandalone && cardBox.top + cardBox.height + portraitStandaloneGap + mascotHeight <= portraitBottom
+        ? cardBox.top + cardBox.height + portraitStandaloneGap
         : Math.max(topTop, cardBox.top - mascotHeight - SAFE_GAP)
       : isStandalone
         ? Math.round(cardBox.top + (cardBox.height - mascotHeight) / 2)
@@ -132,7 +145,12 @@ export const computeTakeawayGeometry = (
 
     const sideMargin = !portrait && isStandalone ? 48 : 36;
     const makeSideBox = (side: 'left' | 'right'): Box => ({
-      left: side === 'right' ? layout.frame.width - mascotWidth - sideMargin : sideMargin,
+      left:
+        portrait && isStandalone
+          ? Math.round((layout.frame.width - mascotWidth) / 2)
+          : side === 'right'
+            ? layout.frame.width - mascotWidth - sideMargin
+            : sideMargin,
       top: mascotTop,
       width: mascotWidth,
       height: mascotHeight,
@@ -320,25 +338,27 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
           width: geom.cardBox.width,
           minHeight: geom.cardBox.height,
           display: 'flex',
+          flexDirection: isStandalone && portrait ? 'column' : 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 16,
+          gap: isStandalone && portrait ? 24 : 16,
           backgroundColor: R5_PALETTE.navy,
           color: R5_PALETTE.bg,
           border: `4px solid ${accent}`,
-          borderRadius: 20,
+          borderRadius: isStandalone && portrait ? 28 : 20,
           padding: isStandalone
             ? portrait
-              ? '22px 28px'
+              ? '40px 44px'
               : '26px 42px'
             : portrait
               ? '14px 24px'
               : '16px 34px',
           boxShadow: '0 10px 26px rgba(18, 48, 74, 0.22)',
           fontFamily: FONT_FAMILY,
-          fontSize: isStandalone ? (portrait ? 38 : 44) : portrait ? 34 : 38,
+          fontSize: isStandalone ? (portrait ? 52 : 44) : portrait ? 34 : 38,
           fontWeight: 800,
-          lineHeight: 1.2,
+          lineHeight: isStandalone && portrait ? 1.28 : 1.2,
+          textAlign: isStandalone && portrait ? 'center' : 'left',
           opacity,
           transform: `translateY(${shiftY.toFixed(1)}px) scale(${scale.toFixed(3)})`,
           boxSizing: 'border-box',
@@ -349,9 +369,9 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
             style={{
               backgroundColor: accent,
               color: R5_PALETTE.navy,
-              borderRadius: 10,
-              padding: '4px 14px',
-              fontSize: portrait ? 24 : 26,
+              borderRadius: isStandalone && portrait ? 999 : 10,
+              padding: isStandalone && portrait ? '8px 22px' : '4px 14px',
+              fontSize: isStandalone && portrait ? 28 : portrait ? 24 : 26,
               fontWeight: 800,
               flexShrink: 0,
             }}
