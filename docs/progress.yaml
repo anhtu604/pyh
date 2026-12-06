@@ -984,6 +984,12 @@ phases:
     owner: agy
     note: 'Xong: ZoomChain dọc gọn trong hộp, nhãn hướng tách thanh tầng; cảnh 3D thanh tầng và nhãn cỡ R5, ghi công xuống dòng; TakeawayCard dọc canh giữa.'
     updated: '2026-12-06'
+  - id: '3D.40'
+    title: 'Không đốt lượt chấm vào bản dựng chưa đổi; hội chẩn biết lượt sửa đã hỏng'
+    status: todo
+    owner: codex
+    note: 'PYH-001 23:14: đóng phiếu dev sau lượt sửa hỏng (lỗi xuống dòng) làm xưởng dựng lại và chấm lại bản dựng không đổi, tốn lượt chấm 5/6; hội chẩn ghi "issue vẫn mở sau khi giao sửa" dù bản sửa chưa từng được áp. Phụ đề 9:16 còn tách "nghiên | cứu" sang hai trang.'
+    updated: '2026-12-06'
   - id: '3D.39'
     title: 'Chạy từng lượt: chờ không phải lỗi, cập nhật app không tự bật xưởng, không mất kết quả duyệt'
     status: done
