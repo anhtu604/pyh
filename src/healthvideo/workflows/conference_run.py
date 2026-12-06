@@ -256,8 +256,9 @@ def _open_issues(row: dict, location: str) -> list[dict]:
 
 
 def _scenes(location: str) -> list[str]:
-    return list(dict.fromkeys(f'S{number:02d}' for start, end in _SCENE_SPAN.findall(location)
-                              for number in range(int(start), int(end or start) + 1)))
+    ids = (f'S{number:02d}' for start, end in _SCENE_SPAN.findall(location)
+           for number in range(int(start), int(end or start) + 1))
+    return list(dict.fromkeys([*ids, *_NAMED_SCENE.findall(location)]))
 
 
 def _issue_locations(work: Work) -> str:
@@ -618,14 +619,21 @@ def _collect(root: Path, project: Path, work: Work, company, invoke) -> cc.Confe
 
 def _resolve_work(
     root: Path, work: Work, reason: str, *, company: Company | None = None,
-    verdict: cc.Decision | None = None, legacy: dict | None = None,
-) -> None:
+    verdict: cc.Decision | None = None, legacy: dict | None = None, retry_existing: bool = False,
+) -> auto_resolution.Resolution:
     from healthvideo.workflows import product_review
 
     project = root / 'projects' / work.request.slug
     stage = {'script_critic': 'script', 'product_critic': 'product', 'art_director': 'visual'}[
         work.request.requester_role
     ]
+    layout = resolve_project_layout(project) if (project / 'project.yaml').is_file() else None
+    production_state = layout is not None and layout.manifest.state in _PRODUCTION | {
+        WorkflowState.NEEDS_PRODUCTION_REVISION,
+    }
+    # Script edits still require a writable line in the conference contract. Product and
+    # visual issues can use scoped production owners when the old capabilities were empty.
+    owner_allowed = _can_act(work.request) or (stage != 'script' and production_state)
     fixes = '\n'.join(str(issue.get('fix') or '') for issue in work.issues)
     files = _shared_files(fixes)
     failure = incidents.Incident(
@@ -639,40 +647,88 @@ def _resolve_work(
         def route():
             _save(root, work, status='ready', decision=verdict.model_dump(mode='json'))
             return verdict.owner_role
-    elif stage == 'product' and all(issue['criterion'] in product_review._VIDEO_VISUAL_CRITERIA
-                                    for issue in work.issues) and not files:
-        layout = resolve_project_layout(project)
-        if ((legacy or layout.manifest.state in {WorkflowState.MEDICALLY_APPROVED,
-                                                 WorkflowState.PRODUCTION_IN_PROGRESS,
-                                                 WorkflowState.NEEDS_PRODUCTION_REVISION})
-                and _resolve_visual_scenes(layout, work) is not None
-                and work.saved.get('status') not in {'review', 'attempted'}):
-            def route():
-                try:
-                    routed, assignment = _route_product_visual(
-                        root, project, work, _resolve_company(company),
-                        try_flux=legacy is None and _scope_needs_visual(work, fixes),
-                        allow_stale_render=legacy is not None, write_record=True,
-                    )
-                except (ValueError, incidents.IncidentError):
-                    return None
-                return assignment.owner_role if routed and assignment else None
+    elif (
+        layout and not retry_existing and stage == 'product' and not files and (legacy or production_state)
+        and work.saved.get('status') not in {'review', 'attempted', 'question_error', 'dev'}
+        and all(issue['criterion'] in product_review._VIDEO_VISUAL_CRITERIA for issue in work.issues)
+        and _resolve_visual_scenes(layout, work) is not None
+    ):
+        def route():
+            try:
+                routed, assignment = _route_product_visual(
+                    root, project, work, _resolve_company(company),
+                    try_flux=legacy is None and _scope_needs_visual(work, fixes),
+                    allow_stale_render=legacy is not None, write_record=True,
+                )
+            except (ValueError, incidents.IncidentError):
+                return None
+            return assignment.owner_role if routed and assignment else None
 
-    owner_available = _can_act(work.request)
+    routed_by_conference = False
+
+    def try_conference_route():
+        nonlocal routed_by_conference
+        role = route()
+        routed_by_conference = bool(role)
+        return role
+
     result = auto_resolution.auto_resolve(
-        root, work.request.slug, failure, stage=stage, issues=work.issues, route=route,
-        infer_owner=owner_available, files=files,
+        root, work.request.slug, failure, stage=stage, issues=work.issues,
+        route=try_conference_route if route else None, infer_owner=owner_allowed and not files,
+        files=files, retry_existing=retry_existing,
     )
     if result.ticket_id:
         _save(root, work, status='dev', ticket_id=result.ticket_id,
               dev_direction=reason, round=work.latest['round'])
-    elif result.role and route is None:
+    elif result.role and not routed_by_conference:
         _save(root, work, status='auto', round=work.latest['round'])
     from healthvideo.workflows.runner import _leader_guidance_path
 
     path = _leader_guidance_path(root, work.request.slug)
-    if path.is_file() and read_yaml(path).get('conference_id') == work.request.conference_id:
+    if (result.role or result.ticket_id or result.question_id) and (
+        path.is_file() and read_yaml(path).get('conference_id') == work.request.conference_id
+    ):
         path.unlink(missing_ok=True)
+    return result
+
+
+def retry_process_stop(
+    root: Path, layout: ProjectLayout, cid: str, *, retry_existing: bool = False,
+) -> auto_resolution.Resolution:
+    """Re-run the exact conference issue from the current critic report."""
+    slug = layout.project_dir.name
+    saved = _saved(root, slug).get(cid, {})
+    role = saved.get('requester')
+    if saved.get('revision') != layout.manifest.active_revision or role not in _STEPS:
+        return auto_resolution.Resolution()
+    for requester, log, rounds, location, _ in _review_sources(
+        layout, saved={cid: saved}, ignore_state=True,
+    ):
+        if requester != role:
+            continue
+        latest = rounds[-1]
+        if latest['round'] < saved.get('round', 0):
+            break
+        issues = {issue['issue_id']: issue for issue in _open_issues(latest, location)
+                  if not latest.get('passed') or issue.get('blocking_safety')}
+        issue = issues.get(saved.get('issue_id'))
+        if issue is None:
+            issue = next((issues[row['issue_id']] for row in saved.get('related', [])
+                          if row['issue_id'] in issues), None)
+        if issue is None:
+            break
+        roles, locked = _capabilities(_resolve_company(None), layout, role, issue, location)
+        request = cc.ConferenceRequest(
+            slug=slug, revision=layout.manifest.active_revision, requester_role=role,
+            trigger=saved.get('trigger', 'out_of_scope'), issue=_request_issue(issue, location),
+            roles=roles, locked=locked,
+        )
+        related = tuple(issues[row['issue_id']] for row in saved.get('related', [])
+                        if row['issue_id'] in issues and row['issue_id'] != issue['issue_id'])
+        work = Work(request, issue, latest, log, saved, cc.STATION, 'coordinator_senior', related)
+        return _resolve_work(root, work, 'Hội chẩn chuyển issue còn mở sang luồng tự xử lý.',
+                             retry_existing=retry_existing)
+    return auto_resolution.Resolution()
 
 
 def _ask(root: Path, work: Work, record: cc.ConferenceRecord, *, company: Company | None = None) -> None:
@@ -814,15 +870,11 @@ def _resolve_visual_scenes(
     }
     locations = []
     for issue in work.issues:
-        scenes = list(dict.fromkeys([*_scenes(issue['at']), *_NAMED_SCENE.findall(issue['at'])]))
+        scenes = _scenes(issue['at'])
         if not scenes and issue.get('edits'):
             scenes = sorted(product_review._allowed_scene_ids([{**issue, 'at': '', 'fixable': True}]))
         locations.append(scenes if scenes and set(scenes) <= scenes_by_id.keys() else [])
-    clarification = (
-        list(dict.fromkeys([*_scenes(text), *_NAMED_SCENE.findall(text)]))
-        if locations.count([]) == 1
-        else []
-    )
+    clarification = _scenes(text) if locations.count([]) == 1 else []
     by_scene: dict[str, list[str]] = {}
     close_criteria: list[str] = []
     visual_issues: list[dict] = []
@@ -1340,14 +1392,25 @@ def check_product_assignment(guide: dict, board: str, before: dict[str, bytes], 
     if guide['scenes']:
         allowed.add(board)
     changed = {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
-    if not changed or not changed <= allowed:
-        raise ValueError('Việc giao qua hội chẩn cần sửa đúng đích đã ghi trong biên bản.')
-    if board in changed:
-        scoped_review.check_nodes(before[board], after[board], set(guide['scenes']), 'scenes')
-    for path in changed - {board}:
-        if path not in before or path not in after:
-            raise ValueError(f'Không được thêm hoặc xóa đích đã giao {path}.')
-        scoped_review.check_edits({path: before[path]}, {path: after[path]}, edits[path])
+    target = incidents.Target(**guide.get('target', {}))
+    if not changed:
+        raise incidents.validation_error(
+            'revise_product', 'scope.no_change', target, 'Lượt sửa chưa thay đổi đích ghi trong biên bản.',
+        )
+    try:
+        outside = sorted(changed - allowed)
+        if outside:
+            raise ValueError('Việc giao qua hội chẩn cần sửa đúng đích đã ghi trong biên bản. '
+                             f'Tệp ngoài đích: {", ".join(outside)}.')
+        for path in sorted(changed):
+            if path not in before or path not in after:
+                raise ValueError(f'Không được thêm hoặc xóa đích đã giao {path}.')
+            if path == board and guide['scenes']:
+                scoped_review.check_nodes(before[path], after[path], set(guide['scenes']), 'scenes')
+            if path in edits:
+                scoped_review.check_edits({path: before[path]}, {path: after[path]}, edits[path])
+    except ValueError as exc:
+        raise incidents.validation_error('revise_product', 'scope.locked', target, str(exc)) from exc
 
 
 def _locator(target: str) -> str:

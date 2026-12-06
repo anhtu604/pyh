@@ -6,11 +6,13 @@ import pytest
 
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import (
     auto_resolution,
     conference_run,
     decision,
     doctor_questions,
+    holds,
     incidents,
     product_review,
     review_budget,
@@ -168,3 +170,176 @@ def test_conference_without_a_permitted_owner_opens_dev_ticket(tmp_path):
     assert len(incidents.open_tickets(tmp_path)) == 1
     assert doctor_questions.open_question(tmp_path, project.name) is None
     assert read_yaml(file)['rounds'][-1]['issues'] == [issue]
+
+
+@pytest.fixture
+def live_cases():
+    return read_yaml(Path(__file__).parents[1] / 'fixtures/auto-resolution-3d25.yaml')
+
+
+def _live_project(root, case, scenes, *, open_ticket=False):
+    ticket = case['ticket']
+    initial = _project(root, WorkflowState.PRODUCTION_IN_PROGRESS)
+    project = initial.with_name(ticket['slug'])
+    initial.rename(project)
+    rev = ticket['revision']
+    if rev != '001':
+        (project / 'revisions/001').rename(project / 'revisions' / rev)
+    manifest = project / 'project.yaml'
+    write_yaml_atomic(manifest, {**read_yaml(manifest), 'slug': project.name, 'active_revision': rev})
+    revision = project / 'revisions' / rev
+    write_yaml_atomic(revision / auto_resolution.BOARD, {'scenes': [{'id': scene} for scene in scenes]})
+    write_yaml_atomic(revision / 'posts/posts.yaml', {})
+    source = case['issues_by_round']
+    rounds = [{'round': n, 'passed': False, 'issues': [source[n]] if n in source else []}
+              for n in range(1, max(source) + 1)]
+    write_yaml_atomic(revision / product_review.LOG, {'rounds': rounds})
+    for index in range(max(0, len(rounds) - 3)):
+        review_budget.grant_extra_round(revision, 'product', source='fixture',
+                                       issue_key='old', grant_id=f'legacy-{index}')
+    with holds.edit(holds.path_for(root, project.name)) as ledger:
+        ledger['conferences'] = {case['conference_id']: case['conference']}
+    if open_ticket:
+        write_yaml_atomic(root / 'topics/dev-tickets' / f"{case['ticket_id']}.yaml", ticket)
+    return project, revision
+
+
+@pytest.mark.parametrize('key,scenes,step,role', [
+    ('PYH-001', [], 'posts', 'copywriter'),
+    ('PYH-004', ['S04', 'S05'], 'revise_product', 'storyboard_director'),
+    ('PYH-006', ['S40'], 'revise_product', 'storyboard_director'),
+])
+@pytest.mark.parametrize('legacy_ticket', [False, True])
+def test_live_conference_handoff(tmp_path, live_cases, key, scenes, step, role, legacy_ticket):
+    case = live_cases[key]
+    project, revision = _live_project(tmp_path, case, scenes, open_ticket=legacy_ticket)
+    for scene in scenes:
+        write_yaml_atomic(revision / f'storyboard/parts/{scene}.yaml', {'id': scene, 'status': 'ok'})
+    approval = revision / auto_resolution.MEDICAL_APPROVAL
+    write_yaml_atomic(approval, {'fixture': True})
+    approval_before = approval.read_bytes()
+    if not legacy_ticket:
+        record = {**case['conference'], 'status': 'question'}
+        with holds.edit(holds.path_for(tmp_path, project.name)) as ledger:
+            ledger['conferences'][case['conference_id']] = record
+        question = {**case['legacy_question'], 'status': 'open'}
+        write_yaml_atomic(doctor_questions.question_path(tmp_path, project.name), question)
+    before = review_budget.review_budget_status(revision, 'product')
+    action = decision.prepare_action(tmp_path, project.name)
+    assert (action.kind, action.step, action.role) == ('run', step, role)
+    assert not incidents.open_tickets(tmp_path)
+    assert not doctor_questions.open_question(tmp_path, project.name)
+    assert len(list((tmp_path / 'topics/dev-tickets').glob('*.yaml'))) == int(legacy_ticket)
+    if legacy_ticket:
+        assert incidents.read_ticket(tmp_path, case['ticket_id'])['status'] == 'obsolete'
+    guide = read_yaml(holds.path_for(tmp_path, project.name).with_name('leader-guidance.yaml'))
+    assert (guide.get('scenes') or []) == scenes
+    assert all(read_yaml(revision / f'storyboard/parts/{scene}.yaml')['status'] == 'invalid' for scene in scenes)
+    after = review_budget.review_budget_status(revision, 'product')
+    assert after['used'] == before['used']
+    assert after['limit'] == before['limit'] + (key == 'PYH-004')
+    assert approval.read_bytes() == approval_before
+    assert decision.prepare_action(tmp_path, project.name) == action
+
+
+@pytest.mark.parametrize('legacy_ticket', [False, True])
+def test_live_question_error_routes_to_owner(tmp_path, live_cases, legacy_ticket):
+    case = live_cases['PYH-002']
+    project, revision = _live_project(tmp_path, case, ['S01', 'S02', 'S03', 'S04'], open_ticket=legacy_ticket)
+    action = decision.prepare_action(tmp_path, project.name)
+    assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'storyboard_director')
+    assert not incidents.open_tickets(tmp_path)
+    assert not doctor_questions.open_question(tmp_path, project.name)
+    if legacy_ticket:
+        assert incidents.read_ticket(tmp_path, case['ticket_id'])['status'] == 'obsolete'
+    guide = read_yaml(holds.path_for(tmp_path, project.name).with_name('leader-guidance.yaml'))
+    assert guide['scenes'] == ['S01', 'S02', 'S03', 'S04']
+    assert case['issues_by_round'][7]['problem'] in guide['brief']
+    assert review_budget.review_budget_status(revision, 'product')['limit'] == 8
+
+
+def test_live_conference_scope_violation_is_a_scoped_incident(tmp_path, live_cases):
+    case = live_cases['PYH-006-scope']
+    guide = case['guidance']
+    _, revision = _live_project(tmp_path, case, guide['scenes'])
+    board = (revision / auto_resolution.BOARD).relative_to(tmp_path).as_posix()
+    before = {board: (revision / auto_resolution.BOARD).read_bytes()}
+    updated = before[board].replace(b'id: S09', b'id: S09\n  visual: anatomy_animation')
+    conference_run.check_product_assignment(guide, board, before, {board: updated})
+    source = 'video/src/anatomy/SkinBarrierCrossSection.tsx'
+    with pytest.raises(incidents.ValidationIncidentError) as error:
+        conference_run.check_product_assignment(guide, board, before, {board: updated, source: b'new component'})
+    assert error.value.incident.code == 'scope.locked'
+    assert source in str(error.value)
+
+
+@pytest.mark.parametrize('interrupted', [False, True])
+def test_live_conference_scope_ticket_does_not_mask_routable_issue(tmp_path, live_cases, monkeypatch, interrupted):
+    primary, scope = live_cases['PYH-006'], live_cases['PYH-006-scope']
+    guide = scope['guidance']
+    project, revision = _live_project(tmp_path, primary, ['S40', *guide['scenes']], open_ticket=True)
+    write_yaml_atomic(tmp_path / 'topics/dev-tickets' / f"{scope['ticket_id']}.yaml", scope['ticket'])
+    path = holds.path_for(tmp_path, project.name)
+    write_yaml_atomic(path.with_name('leader-guidance.yaml'), guide)
+    with holds.edit(path) as ledger:
+        ledger['conferences'][scope['conference_id']] = scope['conference']
+    data = read_yaml(revision / product_review.LOG)
+    data['rounds'][0]['issues'].insert(0, scope['issues_by_round'][1])
+    write_yaml_atomic(revision / product_review.LOG, data)
+    if interrupted:
+        with monkeypatch.context() as patch:
+            def interrupt_before_closing(*args, **kwargs):
+                raise OSError('worker interrupted before obsolete status')
+
+            patch.setattr(incidents, 'mark_ticket_obsolete', interrupt_before_closing)
+            with pytest.raises(OSError, match='worker interrupted'):
+                decision.prepare_action(tmp_path, project.name)
+        assert read_yaml(path.with_name('leader-guidance.yaml'))['scenes'] == ['S40']
+        assert len(incidents.open_tickets(tmp_path)) == 2
+    action = decision.prepare_action(tmp_path, project.name)
+    assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'storyboard_director')
+    assert not incidents.open_tickets(tmp_path)
+    assert incidents.read_ticket(tmp_path, scope['ticket_id'])['status'] == 'obsolete'
+
+
+def test_live_ticket_stays_open_when_auto_rounds_are_exhausted(tmp_path, live_cases):
+    case = live_cases['PYH-004']
+    project, revision = _live_project(tmp_path, case, ['S04', 'S05'], open_ticket=True)
+    for index in range(review_budget.MAX_AUTO_ROUNDS_PER_ISSUE):
+        review_budget.grant_extra_round(
+            revision, 'product', source='auto', issue_key='product:PR1-06',
+            grant_id=f'old-auto-{index}', expected_used=7 + index,
+        )
+        event = f'failed-retry-{index}'
+        review_budget.consume_review_budget(revision, 'product', event)
+        review_budget.finish_attempt(revision, 'product', event, outcome='reported',
+                                     detail='fixture', report=revision / product_review.LOG)
+        review_budget.record_evidence(revision, 'product', event, {
+            'passed': False, 'render_sha256': 'a' * 64, 'issues': [case['issues_by_round'][7]],
+        }, result=True)
+    action = decision.prepare_action(tmp_path, project.name)
+    assert (action.kind, action.ticket_id) == ('await_dev', case['ticket_id'])
+    assert [ticket['id'] for ticket in incidents.open_tickets(tmp_path)] == [case['ticket_id']]
+    assert not holds.path_for(tmp_path, project.name).with_name('leader-guidance.yaml').exists()
+
+
+@pytest.mark.parametrize('at', ['posts', 'S04', 'S04–S05', 'S40@03:20', 'thumbnail', 'description', 'CL01'])
+@pytest.mark.parametrize('stage', ['script', 'visual', 'product'])
+def test_owner_plan_has_a_role_or_explicit_reason(tmp_path, stage, at):
+    project = _project(tmp_path, WorkflowState.DRAFT_READY if stage == 'script'
+                       else WorkflowState.PRODUCTION_IN_PROGRESS)
+    layout = resolve_project_layout(project)
+    write_yaml_atomic(layout.artifact_root / auto_resolution.BOARD,
+                      {'scenes': [{'id': scene} for scene in ('S04', 'S05', 'S40')]})
+    issue = {'at': at, 'criterion': 'hinh_ro', 'kind': 'defect', 'issue_id': 'PR1-01',
+             'problem': 'Cần chỉnh trong phạm vi giao.', 'fix': 'Xem lại đích.', 'fixable': False,
+             'blocking_safety': False, 'edits': []}
+    failure = auto_resolution.review_failure(project, stage, [issue])
+    plan = auto_resolution._owner_plan(layout, failure, stage, [issue])
+    if at.startswith('S'):
+        assert plan.delegate_role == 'storyboard_director'
+        assert plan.scenes == {'S04': ['S04'], 'S04–S05': ['S04', 'S05'], 'S40@03:20': ['S40']}[at]
+    elif stage == 'script':
+        assert plan == 'owner.stage_not_writable'
+    else:
+        assert plan.delegate_role == ('shorts_producer' if at == 'CL01' else 'copywriter')

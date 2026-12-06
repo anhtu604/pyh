@@ -1,9 +1,12 @@
 """Route workflow stops to a permitted owner, bounded critic credit, or dev."""
 
+from __future__ import annotations
+
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import canonical_json_hash, read_yaml
@@ -18,6 +21,8 @@ from healthvideo.workflows import (
 
 BOARD = 'storyboard/storyboard.yaml'
 MEDICAL_APPROVAL = 'reviews/medical-approval.yaml'
+if TYPE_CHECKING:
+    from healthvideo.workflows.repair_service import Diagnosis
 
 
 @dataclass(frozen=True)
@@ -112,7 +117,24 @@ def _ask_medical(root: Path, slug: str, failure: incidents.Incident, issues: Seq
     return Resolution(question_id=question.get('id') if question.get('status') == 'open' else None)
 
 
-def _owner_plan(layout, failure: incidents.Incident, stage: str | None, issues: Sequence[dict]):
+def _post_target(location: str) -> str | None:
+    at = location.strip().casefold().replace('\\', '/')
+    if at in {'shorts-plan', 'shorts-plan.yaml'} or re.fullmatch(r'cl\d+(?:@\S+)?', at):
+        return 'posts/shorts-plan.yaml'
+    if at in {'posts', 'description', 'mô tả'}:
+        return 'posts/posts.yaml'
+    if at == 'thumbnail':
+        return 'posts/thumbnail.png'
+    path = PurePosixPath(at)
+    if (len(path.parts) >= 2 and path.parts[0] == 'posts' and '..' not in path.parts and ':' not in at
+            and path.as_posix() != 'posts/license-ledger.yaml'):
+        return path.as_posix()
+    return None
+
+
+def _owner_plan(
+    layout, failure: incidents.Incident, stage: str | None, issues: Sequence[dict],
+) -> Diagnosis | str:
     from healthvideo.workflows import (
         conference_run,
         external_revision,
@@ -120,54 +142,85 @@ def _owner_plan(layout, failure: incidents.Incident, stage: str | None, issues: 
         storyboard_parts,
     )
 
-    if external_revision.is_external(layout.artifact_root) or layout.manifest.state in {
+    state = layout.manifest.state
+    if external_revision.is_external(layout.artifact_root):
+        return 'owner.external_revision'
+    if failure.klass == 'code_defect':
+        return 'owner.code_defect'
+    if state in {
         WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW,
         WorkflowState.VIDEO_APPROVED, WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL,
     }:
-        return None
+        return 'owner.gate_locked'
     evidence = list(failure.evidence) or [review_budget.LEDGER if stage else holds.FILE]
     approval = (layout.artifact_root / MEDICAL_APPROVAL).is_file()
     if stage == 'script' and not approval and issues and all(item.get('line') for item in issues):
         # Route one issue at a time so a visual issue cannot expand a writer's edit scope.
         script = layout.artifact_root / 'script/script.yaml'
         known = {row['id'] for row in read_yaml(script).get('lines', [])} if script.is_file() else set()
-        if issues[0]['line'] in known:
-            return repair_service._station07_issue_plan(layout, [issues[0]])
+        if issues[0]['line'] in known and (plan := repair_service._station07_issue_plan(layout, [issues[0]])):
+            return plan
 
-    scenes = list(storyboard_parts.incident_scenes(failure))
-    if not scenes and stage == 'visual':
-        scenes = sorted({scene for row in issues
-                         for scene in ([row['scene']] if row.get('scene') else conference_run._scenes(row.get('at', '')))})
-    if stage == 'product' and issues and all(conference_run._scenes(row.get('at', '')) for row in issues):
-        from healthvideo.workflows import product_review
-
-        if all(row.get('criterion') in product_review._VIDEO_VISUAL_CRITERIA
-               and (not row.get('edits') or conference_run._product_edits(layout, row).keys()
-                    == {conference_run._revision_prefix(layout) + '/' + BOARD}) for row in issues):
-            scenes = sorted({scene for row in issues for scene in conference_run._scenes(row['at'])})
-        elif all(row.get('fixable') and (not row.get('edits') or conference_run._product_edits(layout, row))
-                 for row in issues):
-            return repair_service.Diagnosis(
-                action='delegate', delegate_role='editor', cause=failure.message,
-                brief=_brief(failure, issues), evidence=evidence,
-            )
-    if stage == 'product' and not scenes and issues and all(
-        row.get('fixable') and (not row.get('edits') or conference_run._product_edits(layout, row))
-        for row in issues
-    ):
+    def plan(role: str, target: incidents.Target | None = None, *, rows=issues, scenes=None):
+        if (not repair_service._can_delegate_revise_product(layout, role)
+                and (role, state) not in repair_service._DELEGATION_STEPS):
+            return 'owner.stage_not_writable'
+        brief = _brief(failure, rows)
+        if target and target.file:
+            locator = f'{target.file}:{target.field}' if target.field else target.file
+            brief += f'\nĐích sửa: {locator}.'
+        if scenes:
+            brief += ('\nCảnh được giao: ' + ', '.join(scenes)
+                      + '. Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn.'
+                      ' Giữ nguyên lời đọc, trường y khoa và mã dùng chung.')
         return repair_service.Diagnosis(
-            action='delegate', delegate_role='editor', cause=failure.message,
-            brief=_brief(failure, issues), evidence=evidence,
+            action='delegate', delegate_role=role, cause=failure.message or failure.code,
+            brief=brief, evidence=evidence, target=target, scenes=scenes,
         )
-    if scenes and (stage in {'product', 'visual'} or failure.station == 'storyboard_design'):
+
+    def scene_plan(scenes, rows):
         board = layout.artifact_root / BOARD
         known = {row['id'] for row in read_yaml(board).get('scenes', [])} if board.is_file() else set()
-        if set(scenes) <= known:
-            return repair_service.Diagnosis(
-                action='delegate', delegate_role='storyboard_director', cause=failure.message,
-                brief=_brief(failure, issues), evidence=evidence,
-                target=incidents.Target(file=BOARD, scene=scenes[0]), scenes=scenes,
-            )
+        if not set(scenes) <= known:
+            return 'owner.unknown_scene'
+        return plan('storyboard_director', incidents.Target(file=BOARD, scene=scenes[0]),
+                    rows=rows, scenes=scenes)
+
+    if (scenes := storyboard_parts.incident_scenes(failure)) and (
+        stage or failure.station == 'storyboard_design' or failure.target.file in {None, BOARD}
+    ):
+        return scene_plan(scenes, issues)
+
+    reason = 'owner.unlocated_target'
+    if stage or _post_target(failure.target.file or ''):
+        for row in issues or ({'at': failure.target.file or ''},):
+            at = str(row.get('at') or row.get('scene') or row.get('line') or row.get('file') or '')
+            editable = conference_run._product_edits(layout, row) if row.get('edits') else {}
+            scoped_paths = {path.removeprefix(conference_run._revision_prefix(layout) + '/')
+                            for path in editable}
+            if row.get('edits') and not editable:
+                reason = 'owner.target_out_of_scope'
+                continue
+            scenes = conference_run._scenes(at)
+            post = _post_target(at)
+            if not post and len(scoped_paths) == 1:
+                post = _post_target(next(iter(scoped_paths)))
+            if post and (not scoped_paths or scoped_paths == {post}):
+                role = 'shorts_producer' if post == 'posts/shorts-plan.yaml' else 'copywriter'
+                target = (incidents.Target(file='posts/posts.yaml', field='thumbnail')
+                          if post in {'posts/thumbnail.png', 'posts/thumbnail-background.png',
+                                      'posts/thumbnail.json'} else incidents.Target(file=post))
+                candidate = plan(role, target, rows=[row])
+            elif scenes and (not scoped_paths or scoped_paths == {BOARD}):
+                candidate = scene_plan(scenes, [row])
+            elif stage == 'product' and row.get('fixable'):
+                candidate = plan('editor', rows=[row])
+            else:
+                continue
+            if not isinstance(candidate, str):
+                return candidate
+            reason = candidate
+
     if failure.klass in {'deterministic_data', 'content_quality'} and failure.target.file:
         dispatch = incidents.preview_decision(
             layout.project_dir.parent.parent, layout.project_dir.name, failure, writable=lambda _: False,
@@ -175,16 +228,13 @@ def _owner_plan(layout, failure: incidents.Incident, stage: str | None, issues: 
         if dispatch.action == 'route_to_owner' and not (
             approval and dispatch.owner_role == 'writer'
         ) and layout.manifest.state != WorkflowState.AWAITING_MEDICAL_REVIEW:
-            return repair_service.Diagnosis(
-                action='delegate', delegate_role=dispatch.owner_role, cause=failure.message or failure.code,
-                brief=_brief(failure, issues), evidence=evidence, target=failure.target,
-            )
-    return None
+            return plan(dispatch.owner_role, failure.target)
+    return reason
 
 
 def _brief(failure: incidents.Incident, issues: Sequence[dict]) -> str:
     return '\n'.join([failure.message or failure.code, *(
-        f"{row.get('issue_id', '')} ({row.get('line') or row.get('at') or ''}): "
+        f"{row.get('issue_id', '')} ({row.get('line') or row.get('at') or row.get('scene') or ''}): "
         f"{row.get('problem', '')}\nYêu cầu sửa: {row.get('fix', '')}" for row in issues
     )])
 
@@ -205,6 +255,14 @@ def _delegate(root: Path, slug: str, layout, plan, failure: incidents.Incident) 
         and plan.target and plan.target.field else None,
     )
     if outcome == 'retry_requested':
+        if plan.scenes and plan.delegate_role == 'storyboard_director' and plan.target and plan.target.file == BOARD:
+            from healthvideo.storage.revision_lock import revision_lock
+
+            with revision_lock(layout.artifact_root):
+                storyboard_parts.invalidate_scene(
+                    layout.artifact_root, failure, scene_errors=dict.fromkeys(plan.scenes, plan.brief),
+                    post_gate=True,
+                )
         return handoff['role']
     return None
 
@@ -213,7 +271,7 @@ def auto_resolve(
     root: Path, slug: str, failure: incidents.Incident, *,
     stage: str | None = None, issues: Sequence[dict] = (),
     route: Callable[[], str | None] | None = None, infer_owner: bool = True,
-    files: tuple[str, ...] = (),
+    files: tuple[str, ...] = (), retry_existing: bool = False,
 ) -> Resolution:
     """Apply one transition at a worker boundary. Issue records stay with the critic."""
 
@@ -223,6 +281,8 @@ def auto_resolve(
         stage = stage or incidents.review_stage(failure)
         issues = issues or (review_issues(layout.artifact_root, stage) if stage else ())
         if _locked_content((layout.artifact_root / MEDICAL_APPROVAL).is_file(), failure, issues):
+            if retry_existing:
+                return Resolution()
             return _ask_medical(root, slug, failure, issues)
     else:
         layout, route = None, None
@@ -231,7 +291,10 @@ def auto_resolve(
     with incidents.claim_incident(root, slug, key) as claimed:
         if not claimed:
             return Resolution()
-        plan = _owner_plan(layout, failure, stage, issues) if layout and infer_owner else None
+        owner = _owner_plan(layout, failure, stage, issues) if layout and infer_owner else 'owner.not_attempted'
+        plan = None if isinstance(owner, str) else owner
+        if retry_existing and not plan:
+            return Resolution()
         status = review_budget.review_budget_status(layout.artifact_root, stage) if layout and stage else None
         issue_keys = tuple(sorted({f'{stage}:{row.get("issue_id") or row.get("code")}' for row in issues
                                    if row.get('issue_id') or row.get('code')}))
@@ -252,10 +315,6 @@ def auto_resolve(
             if not status or not status['exhausted'] or grant:
                 role = (route() if route else None) or (_delegate(root, slug, layout, plan, failure) if plan else None)
                 if role:
-                    with holds.edit(state) as ledger:
-                        ledger.setdefault('auto_resolutions', {})[route_key] = {
-                            'revision': failure.revision, 'role': role,
-                        }
                     from healthvideo.workflows import production_retry
 
                     production_retry.clear_retry(root, slug)
@@ -263,6 +322,10 @@ def auto_resolve(
                     repair = holds.read_repair(state)
                     if repair:
                         holds.write_repair(state, {**repair, 'phase': 'retry_requested'})
+                    with holds.edit(state) as ledger:
+                        ledger.setdefault('auto_resolutions', {})[route_key] = {
+                            'revision': failure.revision, 'role': role,
+                        }
                     _notice(root, slug, failure.revision, f'Đã giao {role} xử lý {failure.station}.')
                     if grant:
                         _notice(root, slug, failure.revision, f'Đã cấp thêm một lượt chấm {stage}.')
@@ -275,7 +338,11 @@ def auto_resolve(
             if missing:
                 failure = replace(failure, message=f'{failure.message}\nThiếu: {", ".join(missing)}',
                                   evidence=(*failure.evidence, *missing))
+        if retry_existing:
+            return Resolution()
         cause = _brief(failure, issues)
+        if isinstance(owner, str):
+            cause += f'\nĐịnh tuyến: {owner}.'
         if status:
             cause += f'\nLượt chấm {stage}: {status["used"]}/{status["limit"]}.'
         ticket_code = (failure.code if failure.code == incidents.AGENT_LOOP_CODE
@@ -338,8 +405,20 @@ def migrate_question(root: Path, slug: str, question: dict) -> None:
 
             failure = storyboard_failure(project) or failure
         issues = review_issues(layout.artifact_root, stage) if layout and stage else []
+        context = question.get('context', [])
+        if kind == 'case_conference':
+            issue_ids = {row.get('code') for row in context if row.get('location')}
+            if issue_ids:
+                issues = [issue for issue in issues if issue.get('issue_id') in issue_ids]
         if not issues:
-            issues = [row for row in question.get('context', []) if row.get('kind') == 'open_review_issue']
+            location = {'script': 'line', 'visual': 'scene'}.get(stage, 'at')
+            issues = [
+                {**row, 'issue_id': row.get('issue_id') or row.get('code'),
+                 location: row.get(location) or row.get('location'),
+                 'problem': row.get('problem') or row.get('summary')}
+                for row in context
+                if row.get('kind') == 'open_review_issue' or kind == 'case_conference' and row.get('location')
+            ]
         result = auto_resolve(root, slug, failure, stage=stage, issues=issues)
         reason = (f'Chuyển câu hỏi quy trình cũ sang phiếu {result.ticket_id}.' if result.ticket_id
                   else 'Chuyển câu hỏi cũ sang luồng tự xử lý.')

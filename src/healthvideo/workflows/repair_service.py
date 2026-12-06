@@ -175,6 +175,7 @@ class Diagnosis(BaseModel):
         'storyboard_director',
         'shorts_producer',
         'voice_director',
+        'copywriter',
     ] | None = None
     brief: str = Field(min_length=1)
     requires_doctor: Literal['pin', 'gate', 'account', 'safety'] | None = None
@@ -821,6 +822,9 @@ _DELEGATION_STEPS: dict[tuple[str, WorkflowState], str] = {
     ('voice_director', WorkflowState.DRAFT_READY): 'voice_prep',
     **{('medical_expert', state): 'research' for state in _PRE_MEDICAL_GATE_STATES},
     **{('shorts_producer', state): 'shorts_plan' for state in _PRODUCTION_STATES},
+    **{('copywriter', state): 'posts' for state in {
+        WorkflowState.MEDICALLY_APPROVED, WorkflowState.PRODUCTION_IN_PROGRESS,
+    }},
     ('editor', WorkflowState.PRODUCTION_IN_PROGRESS): 'revise_production',
     ('editor', WorkflowState.NEEDS_PRODUCTION_REVISION): 'revise_production',
 }
@@ -1187,9 +1191,12 @@ def _delegate_content_fix(
                 if notes:
                     notes.reverse()
                     brief += '\n\nYêu cầu sửa đang mở (giữ các khóa y khoa của bước này)\n' + '\n\n'.join(notes)
+            binding = replace(failure, target=plan.target) if (
+                failure and source == 'auto-resolution' and plan.target
+            ) else failure
             write_yaml_atomic(guidance_path, {
                 'guidance_version': persisted_guidance.VERSION,
-                **({'origin': persisted_guidance.binding(project_dir, failure)} if failure else {}),
+                **({'origin': persisted_guidance.binding(project_dir, binding)} if binding else {}),
                 'revision': layout.manifest.active_revision,
                 'role': effective_role,
                 'step': target_step,
@@ -2819,6 +2826,85 @@ def sweep_review_budget_tickets(
     return obsoleted
 
 
+def recover_auto_resolution_tickets(root: Path, slug: str, layout) -> bool:
+    """Recheck obsolete routes before an old ticket can hide its current issue."""
+    from healthvideo.workflows import conference_run, external_revision
+
+    revision = layout.manifest.active_revision
+    if (layout.manifest.state in _POST_VIDEO_GATE_STATES | {WorkflowState.AWAITING_MEDICAL_REVIEW}
+            or external_revision.is_external(layout.artifact_root)):
+        return False
+    tickets = [ticket for ticket in incidents.open_tickets(root)
+               if ticket['slug'] == slug and ticket['revision'] == revision and not ticket.get('files')]
+    if not tickets:
+        return False
+    path = holds.path_for(root, slug)
+    if path.with_name('paused.yaml').is_file():
+        return False
+    saved = holds.read(path, 'conferences') or {}
+    guide = persisted_guidance.read(path.with_name('leader-guidance.yaml'), layout.project_dir, revision) or {}
+    scope_ticket = next((ticket for ticket in tickets
+                         if ticket['code'] == 'unclassified.ValueError'
+                         and ticket['station'] == 'revise_product'
+                         and ticket['target'].get('field')
+                         == 'healthvideo.workflows.conference_run:check_product_assignment'
+                         and ticket.get('cause') ==
+                         'ValueError: Việc giao qua hội chẩn cần sửa đúng đích đã ghi trong biên bản.'), None)
+    scope_cid = None
+    if scope_ticket:
+        scope_id = scope_ticket['id']
+        scope_cid = next((cid for cid, row in saved.items()
+                          if row.get('revision') == revision and row.get('scope_retry_ticket') == scope_id), None)
+        if scope_cid is None and guide.get('source') == 'case_conference':
+            cid = guide.get('conference_id')
+            row = saved.get(cid, {})
+            if (row.get('status') == 'attempted' and row.get('revision') == revision and guide.get('scenes')
+                    and guide.get('targets') == (row.get('decision') or {}).get('targets')):
+                # Keep the link if another issue's handoff replaces this guide before ticket closure.
+                with holds.edit(path) as ledger:
+                    ledger['conferences'][cid]['scope_retry_ticket'] = scope_id
+                scope_cid = cid
+    for ticket in tickets:
+        code, ticket_id = ticket['code'], ticket['id']
+        result = None
+        if code == 'auto_resolution.conference.unresolved':
+            cid = next((cid for cid, row in saved.items() if row.get('ticket_id') == ticket_id), None)
+            if cid:
+                result = conference_run.retry_process_stop(root, layout, cid, retry_existing=True)
+        elif code == 'decision.no_exit' and ticket['station'] == 'conference_question_error':
+            cid = ticket['input_hash']
+            if saved.get(cid, {}).get('status') in {'question_error', 'auto'}:
+                result = conference_run.retry_process_stop(root, layout, cid, retry_existing=True)
+        elif code.startswith('auto_resolution.'):
+            original = incidents.incident_by_key(root, slug, ticket['incident_key'])
+            if original:
+                failure = replace(original, code=code.removeprefix('auto_resolution.'), klass='content_quality')
+                stage = incidents.review_stage(failure)
+                if stage is None and failure.code == f'{failure.station}.stuck_issue':
+                    stage = next((stage for stage, station in _REVIEW_STATIONS.items()
+                                  if station == failure.station), None)
+                if stage and (issues := auto_resolution.review_issues(layout.artifact_root, stage)):
+                    result = auto_resolution.auto_resolve(
+                        root, slug, failure, stage=stage, issues=issues, retry_existing=True,
+                    )
+        if result and result.role:
+            if scope_cid:
+                with holds.edit(path) as ledger:
+                    ledger['conferences'][scope_cid]['status'] = 'interrupted'
+                incidents.mark_ticket_obsolete(
+                    root, scope_ticket['id'], reason='Trả lượt sửa ngoài phạm vi về hội chẩn để giao lại.',
+                )
+            incidents.mark_ticket_obsolete(root, ticket_id, reason=f'Đã giao lại issue cho {result.role}.')
+            # A project has one writable handoff slot. Do not overwrite it in the same sweep.
+            return True
+    if scope_cid:
+        result = conference_run.retry_process_stop(root, layout, scope_cid, retry_existing=True)
+        if result.role:
+            incidents.mark_ticket_obsolete(root, scope_ticket['id'], reason=f'Đã giao lại cảnh cho {result.role}.')
+            return True
+    return False
+
+
 def _is_obsolete_review_budget_ticket(root: Path, ticket: dict, project: Path) -> bool:
     if not obsolete_review_budget_ticket(ticket, project):
         return False
@@ -4400,6 +4486,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         return 'busy'
     if _active(root, slug):
         return 'busy'
+    if recover_auto_resolution_tickets(root, slug, layout):
+        return 'retry_requested'
     sweep_review_budget_tickets(root, slug=slug, escalate=False)
     block = holds.block(root, slug)
     if (layout.manifest.state in {WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW}

@@ -1,0 +1,711 @@
+PYH-001:
+  ticket_id: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-a2cf6cbe517f
+  ticket:
+    incident_key: a2cf6cbe517f2edbb2688e018a7143a3913f524441d263d71474bc32054ccb9e
+    slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+    revision: '004'
+    station: produce
+    code: auto_resolution.conference.unresolved
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: f668036cd1dbd7c9:1
+    klass: code_defect
+    cause: 'Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue. Bác sĩ muốn xử lý các
+      điểm tại posts thế nào?
+
+      PR4-01 (posts): Mốc 12:00 trong mô tả YouTube vượt thời lượng video thực 08:41,833; các mốc khác
+      cần đối chiếu lại timing hiện hành.
+
+      Yêu cầu sửa: Điều phối viên giao cập nhật các mốc theo scene-timing và MP4 hiện hành.
+
+      Lượt chấm product: 1/4.'
+    code_version: 0a3b9d7
+    status: open
+    opened_at: '2026-12-05T17:48:46.845479+00:00'
+    fixed_at: null
+    fixed_by: null
+    previous_fixes: []
+    evidence:
+    - E:\Protect Your Health\projects\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day\revisions\004\reviews\product-review-log.yaml
+    - 'PR4-01: Mốc 12:00 trong mô tả YouTube vượt thời lượng video thực 08:41,833; các mốc khác cần đối
+      chiếu lại timing hiện hành.'
+    - reviews/review-budget.yaml
+    files: []
+  conference_id: f668036cd1dbd7c9
+  conference:
+    status: dev
+    round: 1
+    trigger: out_of_scope
+    revision: '004'
+    requester: product_critic
+    issue_id: PR4-01
+    related: []
+    question:
+      slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+      station: '12'
+      kind: case_conference
+      question: Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue. Bác sĩ muốn xử lý
+        các điểm tại posts thế nào?
+      context:
+      - code: PR4-01
+        location: posts
+        summary: '[bai_dang] Mốc 12:00 trong mô tả YouTube vượt thời lượng video thực 08:41,833; các mốc
+          khác cần đối chiếu lại timing hiện hành.'
+      options:
+      - id: opt_1
+        label: Mở phạm vi có kiểm soát
+        detail: 'Giao storyboard_director sửa phần hình tại storyboard/storyboard.yaml cho PR4-01 (posts).
+          Giữ khóa y khoa và chấm lại sau khi dựng.
+
+          PR4-01: Điều phối viên giao cập nhật các mốc theo scene-timing và MP4 hiện hành.'
+        action: request_scope
+      - id: opt_2
+        label: Bỏ issue này
+        detail: Đóng các điểm trong câu hỏi và tiếp tục kiểm tra bản hiện tại.
+        action: drop_issue
+      - id: opt_3
+        label: Tạm dừng dự án
+        detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+        action: pause
+      allow_free_text: true
+      fingerprint: f668036cd1dbd7c9
+      signature: case_conference:f668036cd1dbd7c9
+    escalation_reason: Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue.
+    decision:
+      kind: ask_doctor
+      owner_role: null
+      action: null
+      targets: []
+      close_criteria: []
+      question: Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue. Bác sĩ muốn xử lý
+        các điểm tại posts thế nào?
+      options:
+      - label: Mở phạm vi có kiểm soát
+        effect: 'Giao storyboard_director sửa phần hình tại storyboard/storyboard.yaml cho PR4-01 (posts).
+          Giữ khóa y khoa và chấm lại sau khi dựng.
+
+          PR4-01: Điều phối viên giao cập nhật các mốc theo scene-timing và MP4 hiện hành.'
+      - label: Bỏ issue này
+        effect: Đóng các điểm trong câu hỏi và tiếp tục kiểm tra bản hiện tại.
+      - label: Tạm dừng dự án
+        effect: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+      recommended:
+        label: Mở phạm vi có kiểm soát
+        effect: 'Giao storyboard_director sửa phần hình tại storyboard/storyboard.yaml cho PR4-01 (posts).
+          Giữ khóa y khoa và chấm lại sau khi dựng.
+
+          PR4-01: Điều phối viên giao cập nhật các mốc theo scene-timing và MP4 hiện hành.'
+      reason: Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue.
+    ticket_id: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-a2cf6cbe517f
+    dev_direction: Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue. Bác sĩ muốn xử
+      lý các điểm tại posts thế nào?
+  issues_by_round:
+    1:
+      at: posts
+      criterion: bai_dang
+      kind: defect
+      problem: Mốc 12:00 trong mô tả YouTube vượt thời lượng video thực 08:41,833; các mốc khác cần đối
+        chiếu lại timing hiện hành.
+      fix: Điều phối viên giao cập nhật các mốc theo scene-timing và MP4 hiện hành.
+      fixable: false
+      issue_id: PR4-01
+      blocking_safety: false
+      edits: []
+  legacy_question:
+    id: dq-4217b2f9ee3b
+    station: '12'
+    kind: case_conference
+    question: Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue. Bác sĩ muốn xử lý các
+      điểm tại posts thế nào?
+    context:
+    - code: PR4-01
+      location: posts
+      summary: '[bai_dang] Mốc 12:00 trong mô tả YouTube vượt thời lượng video thực 08:41,833; các mốc
+        khác cần đối chiếu lại timing hiện hành.'
+    options:
+    - id: opt_1
+      label: Mở phạm vi có kiểm soát
+      detail: 'Giao storyboard_director sửa phần hình tại storyboard/storyboard.yaml cho PR4-01 (posts).
+        Giữ khóa y khoa và chấm lại sau khi dựng.
+
+        PR4-01: Điều phối viên giao cập nhật các mốc theo scene-timing và MP4 hiện hành.'
+      action: request_scope
+    - id: opt_2
+      label: Bỏ issue này
+      detail: Đóng các điểm trong câu hỏi và tiếp tục kiểm tra bản hiện tại.
+      action: drop_issue
+    - id: opt_3
+      label: Tạm dừng dự án
+      detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+      action: pause
+    allow_free_text: true
+    fingerprint: f668036cd1dbd7c9
+    signature: case_conference:f668036cd1dbd7c9
+    incident_key: f75d82657f75916f30344e3f529ec22e9c32a373723a59b13167a9e07f3b5b03
+    created_at: '2026-12-05T17:07:10+00:00'
+    status: superseded
+    answer: null
+    revision: '004'
+    superseded_reason: Chuyển câu hỏi hội chẩn cũ sang luồng tự xử lý.
+    superseded_at: '2026-12-05T17:48:47+00:00'
+PYH-002:
+  ticket_id: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-c3173b0a3c28
+  ticket:
+    incident_key: c3173b0a3c28c39ff4a49e23f0e60e488cc0fb2a0bebcfe889906ad6b0c07067
+    slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+    revision: '002'
+    station: conference_question_error
+    code: decision.no_exit
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: a5292d42f8f54a9d
+    klass: code_defect
+    cause: Không mở được câu hỏi hội chẩn.
+    code_version: 0a3b9d7
+    status: open
+    opened_at: '2026-12-05T17:48:52.850096+00:00'
+    fixed_at: null
+    fixed_by: null
+    previous_fixes:
+    - status: fixed
+      opened_at: '2026-12-05T17:10:42.407701+00:00'
+      fixed_at: '2026-12-05T17:48:48.115326+00:00'
+      fixed_by: 0a3b9d7
+      cause: Không mở được câu hỏi hội chẩn.
+    evidence: []
+    files: []
+  conference_id: a5292d42f8f54a9d
+  conference:
+    status: question_error
+    round: 6
+    trigger: needs_new_visual
+    revision: '002'
+    requester: product_critic
+    issue_id: PR-01
+    related: []
+    question:
+      slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+      station: '12'
+      kind: case_conference
+      question: Trạm 12 vẫn thấy lỗi sau khi dựng lại. Bác sĩ muốn xử lý thế nào?
+      context:
+      - code: PR-01
+        location: S01–S04
+        summary: '[hinh_khop_loi] S01, S02 và S04 lặp cùng người ngồi trước bát cơm và đĩa cá; không thể
+          hiện đặt cơm xuống hay người xung quanh khuyên như lời kể.'
+      options:
+      - id: drop
+        label: Bỏ issue này
+        detail: Đóng điểm này và tiếp tục kiểm tra bản hiện tại.
+      - id: opt_1
+        label: Tạm dừng dự án
+        detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+        action: pause
+      allow_free_text: false
+      fingerprint: a5292d42f8f54a9d
+      signature: case_conference:a5292d42f8f54a9d:followup:dq-aaa78ac57da6
+    escalation_reason: Trạm 12 vẫn thấy lỗi sau khi dựng lại. Bác sĩ muốn xử lý thế nào?
+    decision:
+      kind: assign
+      owner_role: storyboard_director
+      action: Chỉ sửa phần trình bày, hình và shot ở các cảnh được giao. Giữ nguyên lời đọc, claim và
+        các khóa y khoa.
+      targets:
+      - storyboard/storyboard.yaml:scenes.S01
+      - storyboard/storyboard.yaml:scenes.S02
+      - storyboard/storyboard.yaml:scenes.S03
+      - storyboard/storyboard.yaml:scenes.S04
+      close_criteria:
+      - 'PR-01: Chuyển coordinator tổ chức hình và shot đời thường cho từng hành động trong phạm vi bác
+        sĩ đã mở. (S01, S02, S03, S04)'
+      question: null
+      options: []
+      recommended: null
+      reason: null
+    scope_clarification: false
+    scope_visual: true
+    scoped_issue:
+      at: S01–S04
+      criterion: hinh_khop_loi
+      kind: needs_new_visual
+      problem: S01, S02 và S04 lặp cùng người ngồi trước bát cơm và đĩa cá; không thể hiện đặt cơm xuống
+        hay người xung quanh khuyên như lời kể.
+      fix: Chuyển coordinator tổ chức hình và shot đời thường cho từng hành động trong phạm vi bác sĩ
+        đã mở.
+      fixable: false
+      issue_id: PR-01
+      blocking_safety: false
+      edits: []
+    doctor_assignment: dq-aaa78ac57da6
+  issues_by_round:
+    6:
+      at: S01–S04
+      criterion: hinh_khop_loi
+      kind: needs_new_visual
+      problem: S01, S02 và S04 lặp cùng người ngồi trước bát cơm và đĩa cá; không thể hiện đặt cơm xuống
+        hay người xung quanh khuyên như lời kể.
+      fix: Chuyển coordinator tổ chức hình và shot đời thường cho từng hành động trong phạm vi bác sĩ
+        đã mở.
+      fixable: false
+      issue_id: PR-01
+      blocking_safety: false
+      edits: []
+    7:
+      at: S01–S04
+      criterion: hinh_khop_loi
+      kind: needs_new_visual
+      problem: S01 (00:00–00:13,1) hiển thị xuyên suốt cảnh bàn khám bác sĩ (clinic-visit-desk.png), lệch
+        bối cảnh lời mở đầu kêu gọi đặt nắm cơm to xuống và dừng ăn tại bàn ăn; S02 (00:13,3–00:20,0)
+        vẫn giữ cảnh một người ngồi đơn độc trước bát cơm và đĩa cá (dining-table-rice.png), chưa thể
+        hiện cả bàn xúm lại khuyên nuốt thêm cơm như lời kể (chỉ cuối S02, S03 và cuối S04 chuyển sang
+        sơ đồ thực quản/khối thức ăn).
+      fix: 'Chuyển coordinator tổ chức hình và shot đời thường mới trong phạm vi bác sĩ đã mở cho S01,
+        S02, S04 (giữ nguyên S03, lời đọc và các khóa y khoa): S01 mở bằng bố cục tại bàn ăn thể hiện
+        động tác đặt bát/nắm cơm xuống, gác đũa và không tự móc họng rồi mới chuyển sang cảnh đi khám
+        ở câu cuối; S02 dùng bố cục bàn ăn có người xung quanh khuyên nuốt cục cơm khi nhân vật thấy vướng
+        cổ; S04 mở bằng bố cục xử trí tại bàn ăn trước khi dẫn theo miếng cơm xuống họng.'
+      fixable: false
+      issue_id: PR-01
+      blocking_safety: false
+      edits: []
+  legacy_question:
+    id: dq-fa5240ffe4f0
+    station: '12'
+    kind: case_conference
+    question: 'Chưa mở được phạm vi sửa. needs_new_visual (S01, S02, S03, S04): cảnh S03 thiếu một recipe
+      FLUX trang trí có thể mở lại.'
+    context:
+    - code: PR-01
+      location: S01–S04
+      summary: '[hinh_khop_loi] S01, S02 và S04 lặp cùng người ngồi trước bát cơm và đĩa cá; không thể
+        hiện đặt cơm xuống hay người xung quanh khuyên như lời kể.'
+    options:
+    - id: drop
+      label: Bỏ issue này
+      detail: Đóng điểm này và tiếp tục kiểm tra bản hiện tại.
+    - id: opt_1
+      label: Tạm dừng dự án
+      detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+      action: pause
+    allow_free_text: true
+    fingerprint: a5292d42f8f54a9d
+    signature: case_conference:a5292d42f8f54a9d:followup:dq-aaa78ac57da6
+    incident_key: fb02d4cb06ebc96bff021e244ec6f54b3e7e7b373feb839606b2f8eb48c94bab
+    created_at: '2026-12-05T14:10:06+00:00'
+    status: superseded
+    answer: null
+    revision: '002'
+    superseded_reason: Chuyển sang storyboard_director sửa trực tiếp các cảnh (không cần recipe FLUX riêng).
+    superseded_at: '2026-12-05T16:17:07+00:00'
+PYH-004:
+  ticket_id: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-e160c674834b
+  ticket:
+    incident_key: e160c674834bdf2e3db7beaa9edd26986a11c597cc7536184f724298b5852360
+    slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+    revision: '001'
+    station: produce
+    code: auto_resolution.conference.unresolved
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: 64a74af2dcc56e4f:7
+    klass: code_defect
+    cause: 'Cần xác nhận cảnh và đích sửa trên bản dựng hiện hành.
+
+      PR1-06 (S04–S05): S04 hiển thị ống thận trong khi lời giới thiệu hai thận và đường tiết niệu; S05
+      nhãn vitamin C đặt ở cuống gan, không thể hiện rõ phản ứng không cần enzyme.
+
+      Yêu cầu sửa: Trả điều phối viên mở lại thiết kế hình và nhãn theo lời và nguồn.
+
+      Lượt chấm product: 7/7.'
+    code_version: 0a3b9d7
+    status: open
+    opened_at: '2026-12-05T17:48:50.514066+00:00'
+    fixed_at: null
+    fixed_by: null
+    previous_fixes: []
+    evidence:
+    - E:\Protect Your Health\projects\uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\revisions\001\reviews\product-review-log.yaml
+    - 'PR1-06: S04 hiển thị ống thận trong khi lời giới thiệu hai thận và đường tiết niệu; S05 nhãn vitamin
+      C đặt ở cuống gan, không thể hiện rõ phản ứng không cần enzyme.'
+    - reviews/review-budget.yaml
+    files: []
+  conference_id: 64a74af2dcc56e4f
+  conference:
+    status: dev
+    round: 7
+    trigger: out_of_scope
+    revision: '001'
+    requester: product_critic
+    issue_id: PR1-06
+    related: []
+    question:
+      slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+      station: '12'
+      kind: case_conference
+      question: Cần xác nhận cảnh và đích sửa trên bản dựng hiện hành.
+      context:
+      - code: PR1-06
+        location: S04–S05
+        summary: '[hinh_khop_loi] Trên ZoomChain của S04 (00:37.5–00:49.5), lời đọc giới thiệu hai quả
+          thận cùng niệu quản, bàng quang, niệu đạo nhưng hình chỉ có một mặt cắt thận đơn lẻ kèm chữ
+          ''PHẢI (cơ thể)'' / ''TRÁ…'
+      options:
+      - id: drop
+        label: Bỏ issue này
+        detail: Đóng điểm này và tiếp tục kiểm tra bản hiện tại.
+      - id: opt_1
+        label: Tạm dừng dự án
+        detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+        action: pause
+      allow_free_text: false
+      fingerprint: 64a74af2dcc56e4f
+      signature: case_conference:64a74af2dcc56e4f:followup:dq-ff3f6d554bc2
+    escalation_reason: Cần xác nhận cảnh và đích sửa trên bản dựng hiện hành.
+    decision:
+      kind: ask_doctor
+      owner_role: null
+      action: null
+      targets: []
+      close_criteria: []
+      question: Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue. Bác sĩ muốn xử lý
+        các điểm tại S04–S05 thế nào?
+      options:
+      - label: Mở phạm vi có kiểm soát
+        effect: 'Giao storyboard_director sửa phần hình tại storyboard/storyboard.yaml cho PR1-06 (S04,
+          S05). Giữ khóa y khoa và chấm lại sau khi dựng.
+
+          PR1-06: Trả điều phối viên/dev lead chỉnh lại cấu hình shot S04–S05 và cơ chế đặt tọa độ landmark
+          trong R5ShotScene/ZoomChain để nhãn và vòng ngắm bám đúng vị trí giải phẫu tương ứng lời đọc.'
+      - label: Bỏ issue này
+        effect: Đóng các điểm trong câu hỏi và tiếp tục kiểm tra bản hiện tại.
+      - label: Tạm dừng dự án
+        effect: Giữ bản hiện tại để bác sĩ xem và quyết định bước tiếp theo.
+      recommended:
+        label: Mở phạm vi có kiểm soát
+        effect: 'Giao storyboard_director sửa phần hình tại storyboard/storyboard.yaml cho PR1-06 (S04,
+          S05). Giữ khóa y khoa và chấm lại sau khi dựng.
+
+          PR1-06: Trả điều phối viên/dev lead chỉnh lại cấu hình shot S04–S05 và cơ chế đặt tọa độ landmark
+          trong R5ShotScene/ZoomChain để nhãn và vòng ngắm bám đúng vị trí giải phẫu tương ứng lời đọc.'
+      reason: Hiện chưa có vai nào được phép sửa đích này hay sinh hình cho issue.
+    ticket_id: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-e160c674834b
+    dev_direction: Cần xác nhận cảnh và đích sửa trên bản dựng hiện hành.
+  issues_by_round:
+    7:
+      at: S04–S05
+      criterion: hinh_khop_loi
+      kind: defect
+      problem: S04 hiển thị ống thận trong khi lời giới thiệu hai thận và đường tiết niệu; S05 nhãn vitamin
+        C đặt ở cuống gan, không thể hiện rõ phản ứng không cần enzyme.
+      fix: Trả điều phối viên mở lại thiết kế hình và nhãn theo lời và nguồn.
+      fixable: false
+      issue_id: PR1-06
+      blocking_safety: false
+      edits: []
+  legacy_question:
+    id: dq-f4886921633e
+    station: '12'
+    kind: case_conference
+    question: Cần xác nhận cảnh và đích sửa trên bản dựng hiện hành.
+    context:
+    - code: PR1-06
+      location: S04–S05
+      summary: '[hinh_khop_loi] Trên ZoomChain của S04 (00:37.5–00:49.5), lời đọc giới thiệu hai quả thận
+        cùng niệu quản, bàng quang, niệu đạo nhưng hình chỉ có một mặt cắt thận đơn lẻ kèm chữ ''PHẢI
+        (cơ thể)'' / ''TRÁ…'
+    options:
+    - id: drop
+      label: Bỏ issue này
+      detail: Đóng điểm này và tiếp tục kiểm tra bản hiện tại.
+    - id: opt_1
+      label: Tạm dừng dự án
+      detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+      action: pause
+    allow_free_text: false
+    fingerprint: 64a74af2dcc56e4f
+    signature: case_conference:64a74af2dcc56e4f:followup:dq-ff3f6d554bc2
+    incident_key: f18bb870c2d25b1567ccbd813e8d6378498e15942fa069c97080034e5f22565f
+    created_at: '2026-12-05T15:15:36+00:00'
+    status: superseded
+    answer: null
+    revision: '001'
+    superseded_reason: Chuyển câu hỏi hội chẩn cũ sang luồng tự xử lý.
+    superseded_at: '2026-12-05T17:48:48+00:00'
+PYH-006:
+  ticket_id: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-6128017dba82
+  ticket:
+    incident_key: 6128017dba82a961ab7929a98f17fe8b3a2c5c704f06ff2658e16a079499c3d1
+    slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+    revision: '001'
+    station: produce
+    code: auto_resolution.conference.unresolved
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: fa8bad4a7c6f0d97:1
+    klass: code_defect
+    cause: 'Issue PR1-07 tại S40@03:20 cần xử lý thế nào?
+
+      PR1-07 (S40@03:20): Bảng xét nghiệm nhỏ giữa khung, chữ hàng và cột khó đọc khi thu xuống 720p.
+
+      Yêu cầu sửa: Chuyển coordinator xử lý bố cục bảng và kiểm lại 720p.
+
+      Lượt chấm product: 1/3.'
+    code_version: 0a3b9d7
+    status: open
+    opened_at: '2026-12-05T17:48:50.079782+00:00'
+    fixed_at: null
+    fixed_by: null
+    previous_fixes: []
+    evidence:
+    - E:\Protect Your Health\projects\nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang\revisions\001\reviews\product-review-log.yaml
+    - 'PR1-07: Bảng xét nghiệm nhỏ giữa khung, chữ hàng và cột khó đọc khi thu xuống 720p.'
+    - reviews/review-budget.yaml
+    files: []
+  conference_id: fa8bad4a7c6f0d97
+  conference:
+    status: dev
+    round: 1
+    trigger: repeat_issue
+    revision: '001'
+    requester: product_critic
+    issue_id: PR1-07
+    decision:
+      kind: ask_doctor
+      owner_role: null
+      action: null
+      targets: []
+      close_criteria: []
+      question: Issue PR1-07 tại S40@03:20 cần xử lý thế nào?
+      options:
+      - label: Chỉ định hướng xử lý
+        effect: Ghi hướng xử lý ở ô ý kiến để kiểm định lại đúng điểm này.
+      - label: Tạm dừng dự án
+        effect: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+      recommended:
+        label: Chỉ định hướng xử lý
+        effect: Ghi hướng xử lý ở ô ý kiến để kiểm định lại đúng điểm này.
+      reason: Dự án đã tiếp tục.
+    question:
+      slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+      station: '12'
+      kind: case_conference
+      question: Issue PR1-07 tại S40@03:20 cần xử lý thế nào?
+      context:
+      - code: PR1-07
+        location: S40@03:20
+        summary: '[hinh_ro] Bảng xét nghiệm nhỏ giữa khung, chữ hàng và cột khó đọc khi thu xuống 720p.'
+      options:
+      - id: opt_1
+        label: Chỉ định hướng xử lý
+        detail: Ghi hướng xử lý ở ô ý kiến để kiểm định lại đúng điểm này.
+      - id: opt_2
+        label: Tạm dừng dự án
+        detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+        action: pause
+      - id: drop
+        label: Bỏ issue này
+        action: drop_issue
+        detail: Đóng các điểm trong câu hỏi và tiếp tục kiểm tra bản hiện tại.
+      allow_free_text: true
+      fingerprint: fa8bad4a7c6f0d97
+      signature: case_conference:fa8bad4a7c6f0d97
+    escalation_reason: Dự án đã tiếp tục.
+    ticket_id: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-6128017dba82
+    dev_direction: Issue PR1-07 tại S40@03:20 cần xử lý thế nào?
+  issues_by_round:
+    1:
+      at: S40@03:20
+      criterion: hinh_ro
+      kind: defect
+      problem: Bảng xét nghiệm nhỏ giữa khung, chữ hàng và cột khó đọc khi thu xuống 720p.
+      fix: Chuyển coordinator xử lý bố cục bảng và kiểm lại 720p.
+      fixable: false
+      issue_id: PR1-07
+      blocking_safety: false
+      edits: []
+  legacy_question:
+    id: dq-b4e0c2214518
+    station: '12'
+    kind: case_conference
+    question: Issue PR1-07 tại S40@03:20 cần xử lý thế nào?
+    context:
+    - code: PR1-07
+      location: S40@03:20
+      summary: '[hinh_ro] Bảng xét nghiệm nhỏ giữa khung, chữ hàng và cột khó đọc khi thu xuống 720p.'
+    options:
+    - id: opt_1
+      label: Chỉ định hướng xử lý
+      detail: Ghi hướng xử lý ở ô ý kiến để kiểm định lại đúng điểm này.
+    - id: opt_2
+      label: Tạm dừng dự án
+      detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+      action: pause
+    - id: drop
+      label: Bỏ issue này
+      detail: Đóng các điểm trong câu hỏi và tiếp tục kiểm tra bản hiện tại.
+      action: drop_issue
+    allow_free_text: true
+    fingerprint: fa8bad4a7c6f0d97
+    signature: case_conference:fa8bad4a7c6f0d97
+    incident_key: acbc38a771077bc3cb35e58b34e3979e9bcf99867eebd81f679aec4a4971356b
+    created_at: '2026-12-05T16:37:52+00:00'
+    status: superseded
+    answer: null
+    revision: '001'
+    superseded_reason: Chuyển câu hỏi hội chẩn cũ sang luồng tự xử lý.
+    superseded_at: '2026-12-05T17:48:50+00:00'
+PYH-006-scope:
+  ticket_id: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-464f04a69bc2
+  ticket:
+    incident_key: 464f04a69bc2c603b6298b30dc75fee9efe2ec1adb752124df7b3e7dfb328d4c
+    slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+    revision: '001'
+    station: revise_product
+    code: unclassified.ValueError
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: healthvideo.workflows.conference_run:check_product_assignment
+    input_hash: 0136361f82748dccfda1c0b2b65f0a71fe525b110ea1723eff5f71bed05c18c1
+    klass: code_defect
+    cause: 'ValueError: Việc giao qua hội chẩn cần sửa đúng đích đã ghi trong biên bản.'
+    code_version: 0a3b9d7
+    status: open
+    opened_at: '2026-12-05T18:32:03.839345+00:00'
+    fixed_at: null
+    fixed_by: null
+    previous_fixes: []
+    evidence: []
+    files: []
+  conference_id: b838ec704b6526a3
+  conference:
+    status: attempted
+    round: 1
+    trigger: needs_new_visual
+    revision: '001'
+    requester: product_critic
+    issue_id: PR1-01
+    related: []
+    question:
+      slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+      station: '12'
+      kind: case_conference
+      question: 'Chưa mở được phạm vi sửa. needs_new_visual (S09, S10, S11, S12): cảnh S09 thiếu một recipe
+        FLUX trang trí có thể mở lại.'
+      context:
+      - code: PR1-01
+        location: S09–S12
+        summary: '[hinh_khop_loi] Lời giải thích biểu bì, trung bì và kim xuyên da nhưng hình ghi «Mũi
+          xương», «Niêm mạc», không minh họa đúng cấu trúc da và kim.'
+      options:
+      - id: dev
+        label: Chuyển dev lead xử lý
+        action: open_dev_ticket
+        detail: Mở phiếu kèm issue cho dev lead. Xưởng kiểm lại sau khi dev lead đóng phiếu.
+      - id: opt_1
+        label: Tạm dừng dự án
+        detail: Giữ bản hiện tại. Bấm Tiếp tục trên trang dự án để mở lại hướng xử lý.
+        action: pause
+      allow_free_text: true
+      fingerprint: b838ec704b6526a3
+      signature: case_conference:b838ec704b6526a3:followup:dq-bfbb7a195a8e
+    escalation_reason: 'Chưa mở được phạm vi sửa. needs_new_visual (S09, S10, S11, S12): cảnh S09 thiếu
+      một recipe FLUX trang trí có thể mở lại.'
+    decision:
+      kind: assign
+      owner_role: storyboard_director
+      action: Chỉ sửa phần trình bày, hình và shot ở các cảnh được giao. Giữ nguyên lời đọc, claim và
+        các khóa y khoa. Với cảnh giải phẫu, storyboard_director được chọn/sửa preset và nhãn khớp đúng
+        cấu trúc lời đọc nêu.
+      targets:
+      - storyboard/storyboard.yaml:scenes.S09
+      - storyboard/storyboard.yaml:scenes.S10
+      - storyboard/storyboard.yaml:scenes.S11
+      - storyboard/storyboard.yaml:scenes.S12
+      close_criteria:
+      - 'PR1-01: Mở lại storyboard và thiết kế hình da, kim, các lớp và mạch máu theo nguồn được duyệt.
+        (S09, S10, S11, S12)'
+      question: null
+      options: []
+      recommended: null
+      reason: null
+    scope_clarification: false
+    scope_visual: true
+    scoped_issue:
+      at: S09–S12
+      criterion: hinh_khop_loi
+      kind: needs_new_visual
+      problem: Lời giải thích biểu bì, trung bì và kim xuyên da nhưng hình ghi «Mũi xương», «Niêm mạc»,
+        không minh họa đúng cấu trúc da và kim.
+      fix: Mở lại storyboard và thiết kế hình da, kim, các lớp và mạch máu theo nguồn được duyệt.
+      fixable: false
+      issue_id: PR1-01
+      blocking_safety: true
+      edits: []
+    doctor_assignment: dq-bfbb7a195a8e
+  issues_by_round:
+    1:
+      at: S09–S12
+      criterion: hinh_khop_loi
+      kind: needs_new_visual
+      problem: Lời giải thích biểu bì, trung bì và kim xuyên da nhưng hình ghi «Mũi xương», «Niêm mạc»,
+        không minh họa đúng cấu trúc da và kim.
+      fix: Mở lại storyboard và thiết kế hình da, kim, các lớp và mạch máu theo nguồn được duyệt.
+      fixable: false
+      issue_id: PR1-01
+      blocking_safety: true
+      edits: []
+  guidance:
+    guidance_version: 1
+    revision: '001'
+    step: revise_product
+    role: storyboard_director
+    source: case_conference
+    conference_id: b838ec704b6526a3
+    brief: 'Chỉ sửa phần trình bày, hình và shot ở các cảnh được giao. Giữ nguyên lời đọc, claim và các
+      khóa y khoa. Với cảnh giải phẫu, storyboard_director được chọn/sửa preset và nhãn khớp đúng cấu
+      trúc lời đọc nêu.
+
+      Đích sửa: storyboard/storyboard.yaml:scenes.S09, storyboard/storyboard.yaml:scenes.S10, storyboard/storyboard.yaml:scenes.S11,
+      storyboard/storyboard.yaml:scenes.S12
+
+      Tiêu chí đóng:
+
+      - PR1-01: Mở lại storyboard và thiết kế hình da, kim, các lớp và mạch máu theo nguồn được duyệt.
+      (S09, S10, S11, S12)'
+    targets:
+    - storyboard/storyboard.yaml:scenes.S09
+    - storyboard/storyboard.yaml:scenes.S10
+    - storyboard/storyboard.yaml:scenes.S11
+    - storyboard/storyboard.yaml:scenes.S12
+    close_criteria:
+    - 'PR1-01: Mở lại storyboard và thiết kế hình da, kim, các lớp và mạch máu theo nguồn được duyệt.
+      (S09, S10, S11, S12)'
+    target:
+      file: storyboard/storyboard.yaml
+      field: scenes.S09
+      scene: S09
+    scenes:
+    - S09
+    - S10
+    - S11
+    - S12
+    edits: {}

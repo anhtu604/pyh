@@ -11,6 +11,7 @@ import yaml
 
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.storage.files import canonical_json_hash
+from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import holds, incidents, production_retry
 
 Kind = Literal["run", "wait_model", "ask_doctor", "await_dev", "await_gate", "done", "paused"]
@@ -270,7 +271,9 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                                  forced=True, incident=prod)
             return _run_step(root, "produce", "A fixed ticket grants one retry.", retry=True, forced=True, incident=prod)
 
-        if layout and state == layout.manifest.state and resume is None:
+        auto_guide = (not gate and guide.get("source") == "auto-resolution"
+                      and runner.guidance_step_allowed(state, guide.get("step")))
+        if layout and state == layout.manifest.state and resume is None and not auto_guide:
             failure = (repair_service._blocked_incident(root, slug, layout, block["reason"])
                        if block else prod)
             allow_new = not (repair.get("revision") == revision and repair.get("phase") == "retry_requested")
@@ -283,8 +286,9 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             )
             if conference:
                 if conference.step == "conference_question_error":
-                    return _no_exit(revision, conference.step, "Không mở được câu hỏi hội chẩn.",
-                                    key=conference.request.conference_id)
+                    return Action("run", "factory", "Chuyển hội chẩn cũ sang luồng tự xử lý.",
+                                  "resolve_conference", "factory",
+                                  conference_id=conference.request.conference_id)
                 if conference.step == "conference_unresolved":
                     assignment = conference.saved.get("decision") or {}
                     direction = (conference.saved.get("dev_direction")
@@ -371,6 +375,9 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         if stalled and not (selected == "produce" and not (agent or resume or guided)
                             and (runner.review_pending(project) or runner.product_review.pending(project))):
             return stalled
+        if auto_guide and selected == guided and not (agent or resume):
+            return Action("run", "factory", "Xử lý issue theo phân công tự động.",
+                          guided, guide["role"], forced=True)
         return _run_step(root, selected, "Step eligible for dispatch.",
                          fixer=runner._is_fixer_turn(root, project, selected, guidance=guide if guided else None),
                          forced=bool(agent or resume or guided))
@@ -551,6 +558,14 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
             auto_resolution.migrate_question(root, slug, question)
     if not runner.is_project_paused(root, slug):
         repair_service.retire_script_dispatch(root, slug)
+        project = root / "projects" / slug
+        if (project / "project.yaml").is_file() and not repair_service._active(root, slug):
+            try:
+                layout = resolve_project_layout(project)
+            except (OSError, ValueError, TypeError, yaml.YAMLError):
+                pass  # The ordinary decision handles incomplete project layouts.
+            else:
+                repair_service.recover_auto_resolution_tickets(root, slug, layout)
     action = next_action(root, slug, **context)
     prepared = prepare_exit(root, slug, action)
     if action.step == "open_ticket" and action.incident and action.incident.code == "decision.no_exit":
@@ -562,6 +577,12 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
 
 
 def prepare_exit(root: Path, slug: str, action: Action) -> Action:
+    if action.step == "resolve_conference":
+        from healthvideo.workflows import conference_run
+
+        layout = resolve_project_layout(root / "projects" / slug)
+        conference_run.retry_process_stop(root, layout, action.conference_id)
+        action = next_action(root, slug)
     if action.superseded_asset_guidance:
         from healthvideo.workflows import repair_service
 
