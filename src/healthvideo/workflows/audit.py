@@ -18,10 +18,18 @@ from typing import Any
 
 import yaml
 
+from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.env import child_env
 from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
-from healthvideo.workflows import chat, decision, doctor_questions, holds, incidents
+from healthvideo.workflows import (
+    chat,
+    decision,
+    doctor_questions,
+    gate_review,
+    holds,
+    incidents,
+)
 
 INVARIANTS_STORE_FILE = Path("topics/logs/audit/invariants.yaml")
 AUDIT_SNAPSHOT_FILE = INVARIANTS_STORE_FILE
@@ -38,7 +46,13 @@ CODE_TICKET_REOPENED = "audit.ticket_reopened_after_fix"
 CODE_REPEATED_ERROR_24H = "audit.step_repeated_error_24h"
 CODE_HOLD_WITHOUT_EXIT = "audit.hold_without_exit"
 CODE_INVALID_DOCTOR_DECISION = "audit.invalid_doctor_decision_incident"
+CODE_WAIT_DEPENDENCY_SATISFIED = "audit.wait_dependency_satisfied"
 CODE_SHADOW_RUNTIME_ERROR = "audit.shadow_runtime_error"
+
+_GATE_ARTIFACTS: dict[str, GateKind] = {
+    gate_review.MEDICAL_APPROVAL_ARTIFACT: GateKind.MEDICAL,
+    gate_review.VIDEO_APPROVAL_ARTIFACT: GateKind.VIDEO,
+}
 
 _NON_ACTIONABLE_OPTION_IDS = frozenset({"pause_project", "drop", "drop_issue"})
 _TERMINAL_STATES = frozenset({
@@ -986,6 +1000,119 @@ def _check_doctor_decision_incidents(
     return violations
 
 
+def _extract_missing_items(raw_missing: object, fallback_msg: object = None) -> list[str]:
+    if isinstance(raw_missing, Sequence) and not isinstance(raw_missing, (str, bytes)):
+        items = [str(item).replace("\\", "/").strip() for item in raw_missing if str(item).strip()]
+        if items:
+            return items
+    if isinstance(fallback_msg, str) and fallback_msg.strip():
+        return [fallback_msg.strip().replace("\\", "/")]
+    return []
+
+
+def _check_wait_dependency_satisfied(
+    root: Path,
+    projects: Mapping[str, _ProjectMeta],
+) -> list[Violation]:
+    """Flag projects stuck in wait_dependency for an existing, gate-valid artifact."""
+    violations: list[Violation] = []
+    for slug, meta in sorted(projects.items()):
+        if meta.terminal or not meta.revision:
+            continue
+        revision_root = root / "projects" / slug / "revisions" / meta.revision
+        if not revision_root.is_dir():
+            continue
+        candidates: list[tuple[str, str]] = []
+        block = _hold_section_read_only(root, slug, "block")
+        if isinstance(block, Mapping):
+            inc = block.get("incident")
+            if isinstance(inc, Mapping) and inc.get("code") == "missing_inputs":
+                matches, _ = _revision_matches(inc.get("revision"), "", meta.revision)
+                if matches:
+                    station = str(inc.get("station") or "dispatch").strip() or "dispatch"
+                    details = inc.get("details")
+                    raw_missing = details.get("missing") if isinstance(details, Mapping) else None
+                    for rel in _extract_missing_items(raw_missing, inc.get("message")):
+                        candidates.append((station, rel))
+
+        journal = _read_journal_read_only(root, slug)
+        for row in journal.get("incidents", ()):
+            if not isinstance(row, Mapping):
+                continue
+            dec = row.get("decision")
+            if not isinstance(dec, Mapping) or dec.get("action") != "wait_dependency":
+                continue
+            releases = row.get("releases")
+            rel_len = len(releases) if isinstance(releases, Sequence) and not isinstance(releases, (str, bytes)) else 0
+            rel_count = dec.get("releases_count")
+            if rel_len > (rel_count if isinstance(rel_count, int) else 0):
+                continue
+            attempts = row.get("attempts")
+            att_len = len(attempts) if isinstance(attempts, Sequence) and not isinstance(attempts, (str, bytes)) else 0
+            att_count = dec.get("attempts_count")
+            if isinstance(att_count, int) and att_len > att_count:
+                continue
+            inc = row.get("incident")
+            if not isinstance(inc, Mapping):
+                continue
+            matches, _ = _revision_matches(inc.get("revision"), "", meta.revision)
+            if not matches:
+                continue
+            station = str(inc.get("station") or "dispatch").strip() or "dispatch"
+            details = inc.get("details")
+            raw_missing = dec.get("missing") or (details.get("missing") if isinstance(details, Mapping) else None)
+            for rel in _extract_missing_items(raw_missing, inc.get("message")):
+                candidates.append((station, rel))
+
+        seen_pairs: set[tuple[str, str]] = set()
+        for station, rel in candidates:
+            if rel not in _GATE_ARTIFACTS or (station, rel) in seen_pairs:
+                continue
+            seen_pairs.add((station, rel))
+            target = revision_root / rel
+            if not target.is_file() or target.is_symlink():
+                continue
+            raw_record = _safe_read_yaml(target)
+            if not isinstance(raw_record, Mapping):
+                continue
+            try:
+                record = GateApprovalRecord.model_validate(raw_record)
+            except (TypeError, ValueError):
+                continue
+            gate_kind = _GATE_ARTIFACTS[rel]
+            if record.kind is not gate_kind:
+                continue
+            try:
+                check = gate_review.verify_approval_hashes(revision_root, record)
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                continue
+            if not check.get("valid"):
+                continue
+            violations.append(
+                Violation(
+                    code=CODE_WAIT_DEPENDENCY_SATISFIED,
+                    slug=slug,
+                    revision=meta.revision,
+                    station=station,
+                    summary=(
+                        f"Dự án {slug} đang ở wait_dependency cho {rel} "
+                        "nhưng tệp đã tồn tại và hợp lệ theo cổng."
+                    ),
+                    fingerprint=f"wait_dep_valid:{slug}:{meta.revision}:{station}:{rel}",
+                    evidence=(
+                        f"topics/logs/{slug}/holds.yaml",
+                        f"projects/{slug}/revisions/{meta.revision}/{rel}",
+                    ),
+                    details={
+                        "missing_file": rel,
+                        "gate": gate_kind.value,
+                        "hash_scheme": check.get("hash_scheme"),
+                    },
+                )
+            )
+    return violations
+
+
 def audit_root(
     root: Path,
     *,
@@ -1019,6 +1146,7 @@ def audit_root(
     )
     violations.extend(_check_holds_without_exit(resolved, projects, tickets, actions))
     violations.extend(_check_doctor_decision_incidents(resolved, projects))
+    violations.extend(_check_wait_dependency_satisfied(resolved, projects))
 
     dedup: dict[str, Violation] = {}
     for item in violations:

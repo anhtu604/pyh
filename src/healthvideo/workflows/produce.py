@@ -161,9 +161,8 @@ from healthvideo.workflows.factory_standards import pinned_style_spec, style_a_a
 from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
     R5_QUALITY_REPORT,
-    hash_reviewed_artifacts,
     load_r5_revision_assets,
-    medical_reviewed_paths,
+    require_current_approval,
     validate_r5_render_report,
 )
 from healthvideo.workflows.incidents import (
@@ -1883,20 +1882,14 @@ def _produce_v2_inner(
 
 
 def _ensure_v2_medical_approval_current(revision_root: Path) -> GateApprovalRecord:
-    approval_path = revision_root / MEDICAL_APPROVAL_ARTIFACT
-    if not approval_path.is_file():
-        raise FileNotFoundError(
-            "Production requires a medical approval record for the active revision"
-        )
-    approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
-    if approval.kind is not GateKind.MEDICAL:
-        raise ValueError("Production requires a medical approval record")
-    current_hashes = hash_reviewed_artifacts(
-        medical_reviewed_paths(revision_root)
+    return require_current_approval(
+        revision_root,
+        GateKind.MEDICAL,
+        missing_error="Production requires a medical approval record for the active revision",
+        kind_error="Production requires a medical approval record",
+        stale_error="Production requires a current medical approval",
+        missing_exc=FileNotFoundError,
     )
-    if current_hashes != approval.artifact_hashes:
-        raise ValueError("Production requires a current medical approval")
-    return approval
 
 
 def _v2_run_is_valid(

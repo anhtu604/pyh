@@ -1,0 +1,46 @@
+schema_version: '1.0'
+id: S04
+start_frame: 1302
+duration_frames: 478
+narration: |-
+  Gan và phần vỏ thận lấy
+  glycerol, lactate và một số axit amin để tạo ra đường mới.
+  Kho đường dự trữ cạn vẫn chưa hết đường.
+  Chỉ nhìn lượng cơm vừa bớt trong bát, bạn chưa thấy hết nguồn đường bên trong cơ thể.
+visual_takeaway: Gan và vỏ thận dùng glycerol, lactate và một số axit amin để tạo đường mới.
+on_screen_text: Tân tạo đường từ glycerol, lactate, axit amin
+script_line_id: N04
+claim_id: C01
+chapter_id: CH01
+source_marker: '[5]'
+visual: anatomy_3d
+explainer_layer_id: L2
+anatomy3d:
+  template: organ_cutaway
+  organs:
+  - kidney_left
+  - liver
+  zoom_chain:
+  - Cơ thể
+  - Vỏ thận
+  beats:
+  - line: 1
+    tier: Cơ thể
+  - line: 3
+    tier: Vỏ thận
+  flows:
+  - line: 2
+    vessel: portal_vein
+    particles:
+    - glycerol
+    - lactate
+    - amino_acid
+  labels:
+  - line: 2
+    anchor: portal_vein
+    text: Tĩnh mạch cửa
+  - line: 3
+    anchor: kidney_cortex_l
+    text: Vỏ thận
+evidence_highlight: null
+visual_assets: []

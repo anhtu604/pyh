@@ -969,6 +969,42 @@ def _overlapping_code_writer(
     return writers
 
 
+def _git_head_commit(
+    root: Path,
+    *,
+    git_runner: Callable[..., Any] = subprocess.run,
+) -> str | None:
+    if not (root / ".git").exists():
+        return None
+    proc = _run_git(git_runner, root, ["git", "rev-parse", "--verify", "HEAD"])
+    if getattr(proc, "returncode", 1) != 0:
+        return None
+    return _decode_git_stdout(getattr(proc, "stdout", "")).strip() or None
+
+
+def _git_head_changed_paths(
+    root: Path,
+    head_before: str,
+    head_after: str,
+    *,
+    git_runner: Callable[..., Any] = subprocess.run,
+) -> set[str]:
+    proc = _run_git(
+        git_runner,
+        root,
+        ["git", "diff", "--name-only", "-z", head_before, head_after, "--", "src", "video/src", "tests"],
+        text=False,
+    )
+    if getattr(proc, "returncode", 1) != 0:
+        return set()
+    raw_stdout = _decode_git_stdout(getattr(proc, "stdout", b""))
+    return {
+        norm
+        for item in raw_stdout.split("\x00")
+        if (norm := _normalize_shared_path(item)) and norm.startswith(SHARED_CODE_PREFIXES)
+    }
+
+
 def snapshot_shared_code(
     root: Path,
     *,
@@ -1049,6 +1085,7 @@ def enforce_shared_code_guard(
     turn_id: str | None = None,
     turn_started_at: str | None = None,
     concurrent_before: Sequence[dict[str, Any]] = (),
+    head_before: str | None = None,
 ) -> dict[str, Any] | None:
     """Detect, patch-log, safely revert when isolated, and ticket shared-code writes."""
     if before is None:
@@ -1063,6 +1100,20 @@ def enforce_shared_code_guard(
     )
     if not changed:
         return None
+
+    head_after = _git_head_commit(root, git_runner=git_runner) if head_before else None
+    head_moved = bool(head_before and head_after and head_before != head_after)
+    head_diff_paths = (
+        _git_head_changed_paths(root, head_before, head_after, git_runner=git_runner)
+        if head_moved and head_before and head_after
+        else set()
+    )
+    if head_moved:
+        # Files that left the dirty snapshot cleanly because a new commit landed on HEAD
+        # were committed by git/dev-lead, not modified by this content agent.
+        changed = [p for p in changed if not (p in head_diff_paths and p not in after)]
+        if not changed:
+            return None
 
     concurrent_turns: list[dict[str, Any]] = []
     seen_turns: set[tuple[str, str, str, str]] = set()
@@ -1158,6 +1209,11 @@ def enforce_shared_code_guard(
         stop_dirs = {(root / prefix.rstrip("/")).resolve() for prefix in SHARED_CODE_PREFIXES} | {root_resolved}
         for rel in changed:
             target = root / rel
+            if head_moved and rel in head_diff_paths and rel in before:
+                preserved_paths.append(rel)
+                if "head_changed" not in skip_reasons:
+                    skip_reasons.append("head_changed")
+                continue
             after_status = str((after.get(rel) or {}).get("status") or "")
             before_status = str((before.get(rel) or {}).get("status") or "")
             if _is_staged_status(after_status) or _is_staged_status(before_status):
@@ -1251,6 +1307,7 @@ def enforce_shared_code_guard(
         "concurrent_roles": concurrent_roles,
         "code_writer_overlap": bool(code_writers),
         "git_op_in_progress": bool(git_ops),
+        "head_changed": bool(head_moved and not reverted_paths and "head_changed" in skip_reasons),
     }
 
 
@@ -1369,6 +1426,7 @@ def invoke_with_failover(
         violation: dict[str, Any] | None = None
         with track_agent_turn(cwd, role=role, slug=slug, step=step, turn_id=job_id) as turn_rec:
             shared_before = snapshot_shared_code(cwd) if enforce_guard else None
+            shared_head_before = _git_head_commit(cwd) if enforce_guard else None
             concurrent_before = active_agent_turns(cwd, exclude_turn_id=job_id) if enforce_guard else []
             try:
                 result = invoke(
@@ -1403,6 +1461,7 @@ def invoke_with_failover(
                             turn_id=job_id,
                             turn_started_at=turn_rec["started_at"],
                             concurrent_before=concurrent_before,
+                            head_before=shared_head_before,
                         )
                     except Exception as guard_exc:  # noqa: BLE001 - guard failure must not mask cleanup
                         _LOG.warning("Shared-code guard failed for %s/%s: %s", slug, step, guard_exc)
@@ -1410,6 +1469,7 @@ def invoke_with_failover(
                     violation is not None
                     and not violation.get("code_writer_overlap")
                     and not violation.get("git_op_in_progress")
+                    and not violation.get("head_changed")
                 )
                 if fail_on_violation and result is not None:
                     result = replace(result, ok=False, failure_kind="shared_code_violation")

@@ -971,20 +971,19 @@ def test_surgical_repair_blocks_medical_fields_unflagged_scenes_and_locked_files
             pr.check_repair(project, before)
         sb_path.write_bytes(orig_sb)
 
-    # 4. Touching unrelated scene component SourceCardScene.tsx or Heart.tsx (used by S03) -> blocked.
-    for locked_ts in ('video/src/scenes/SourceCardScene.tsx', 'video/src/anatomy/Heart.tsx'):
-        target = tmp_path / locked_ts
+    # 4. Shared code under video/src/ is excluded from revision checkpoint capture/check_repair
+    # (content-agent writes to shared code are policed by agents.enforce_shared_code_guard).
+    assert not any(key.startswith('video/src/') for key in before)
+    for shared_ts in ('video/src/scenes/SourceCardScene.tsx', 'video/src/anatomy/Heart.tsx'):
+        target = tmp_path / shared_ts
         orig_ts = target.read_bytes()
-        target.write_text('export const Tampered = 1;\n', encoding='utf-8')
-        with pytest.raises(ValueError, match='Repair scope violation: product target is locked'):
-            pr.check_repair(project, before)
+        target.write_text('export const ConcurrentCommit = 1;\n', encoding='utf-8')
+        pr.check_repair(project, before)
         target.write_bytes(orig_ts)
 
-    # 5. Creating a new TSX file -> blocked.
     new_file = tmp_path / 'video/src/scenes/ExtraScene.tsx'
     new_file.write_text('export const Extra = 1;\n', encoding='utf-8')
-    with pytest.raises(ValueError, match='Repair scope violation: product target is locked'):
-        pr.check_repair(project, before)
+    pr.check_repair(project, before)
     new_file.unlink()
 
 

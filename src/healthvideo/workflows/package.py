@@ -42,12 +42,8 @@ from healthvideo.storage.project_layout import ProjectLayout, resolve_project_la
 from healthvideo.workflows.citations import resolve_citations
 from healthvideo.workflows.factory_standards import style_a_active
 from healthvideo.workflows.gate_review import (
-    MEDICAL_APPROVAL_ARTIFACT,
     POSTS_ARTIFACT,
-    VIDEO_APPROVAL_ARTIFACT,
-    hash_reviewed_artifacts,
-    medical_reviewed_paths,
-    video_reviewed_paths,
+    require_current_approval,
 )
 from healthvideo.workflows.subtitles import SUBTITLES_NAME, render_subtitles
 
@@ -296,28 +292,14 @@ def _package_external(layout: ProjectLayout) -> Path:
 def _ensure_v2_gate_approval(
     revision_root: Path, kind: GateKind
 ) -> GateApprovalRecord:
-    approval_name = {
-        GateKind.MEDICAL: MEDICAL_APPROVAL_ARTIFACT,
-        GateKind.VIDEO: VIDEO_APPROVAL_ARTIFACT,
-    }[kind]
-    approval_path = revision_root / approval_name
-    if not approval_path.is_file():
-        raise FileNotFoundError(
-            f"Packaging requires a {kind.value} approval record for the active revision"
-        )
-    approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
-    if approval.kind is not kind:
-        raise ValueError(f"Packaging requires a {kind.value} approval record")
-    reviewed_paths = {
-        GateKind.MEDICAL: medical_reviewed_paths,
-        GateKind.VIDEO: video_reviewed_paths,
-    }[kind](revision_root)
-    current_hashes = hash_reviewed_artifacts(reviewed_paths)
-    if current_hashes != approval.artifact_hashes:
-        raise ValueError(
-            f"Packaging requires a current {kind.value} approval"
-        )
-    return approval
+    return require_current_approval(
+        revision_root,
+        kind,
+        missing_error=f"Packaging requires a {kind.value} approval record for the active revision",
+        kind_error=f"Packaging requires a {kind.value} approval record",
+        stale_error=f"Packaging requires a current {kind.value} approval",
+        missing_exc=FileNotFoundError,
+    )
 
 
 def _approved_v2_medical_snapshots(

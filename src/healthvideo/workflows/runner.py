@@ -86,8 +86,7 @@ from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
     POSTS_ARTIFACT,
     check_revision_posts,
-    hash_reviewed_artifacts,
-    medical_reviewed_paths,
+    verify_approval_hashes,
 )
 from healthvideo.workflows.guidance import (
     BRIEF_MAX_BYTES,
@@ -200,6 +199,17 @@ _GUIDANCE_STEPS_BY_STATE: dict[WorkflowState, frozenset[str]] = {
     }),
     WorkflowState.NEEDS_PRODUCTION_REVISION: frozenset({"revise_production", "shorts_plan"}),
 }
+
+
+_SHARED_CODE_PREFIXES = ("src/", "video/src/", "tests/", "tools/", "profiles/")
+
+
+def _is_shared_code_path(path: Path, repo: Path) -> bool:
+    try:
+        rel = path.resolve().relative_to(repo.resolve()).as_posix()
+    except ValueError:
+        return False
+    return rel.startswith(_SHARED_CODE_PREFIXES)
 
 
 def guidance_step_allowed(state: WorkflowState, step: str) -> bool:
@@ -1737,6 +1747,48 @@ def _missing_shorts_handoff(
     return any(_SHORTS_HANDOFF_RE.search(item) for item in texts if item)
 
 
+def _recover_presentation_drift_for_runner(
+    root: Path, project_dir: Path, slug: str,
+) -> dict[str, Any]:
+    from healthvideo.workflows import guidance
+
+    outcome = product_review.recover_presentation_approval_drift(project_dir)
+    if outcome.get("status") != "needs_revise_product":
+        return outcome
+    rev_id = _active_revision_id(project_dir)
+    mismatched = list(outcome.get("mismatched_files") or ())
+    target_file = mismatched[0] if mismatched else "storyboard/storyboard.yaml"
+    reason = str(outcome.get("reason") or "Tệp trình bày lệch hash so với bản duyệt y khoa.")
+    failure = incidents.Incident(
+        rev_id,
+        "revise_product",
+        "presentation.approval_drift",
+        incidents.Target(file=target_file),
+        canonical_json_hash([rev_id, mismatched, reason]),
+        "content_quality",
+        message=reason,
+        evidence=tuple(mismatched),
+    )
+    write_yaml_atomic(
+        _leader_guidance_path(root, slug),
+        {
+            "guidance_version": guidance.VERSION,
+            "origin": guidance.binding(project_dir, failure),
+            "revision": rev_id,
+            "role": "storyboard_director",
+            "step": "revise_product",
+            "brief": (
+                f"Phục hồi tệp trình bày bị lệch sau lượt sửa trước ({', '.join(mismatched)}): "
+                f"{reason}. Sửa lại đúng phạm vi trình bày và giữ nguyên trường y khoa khóa."
+            ),
+            "source": "auto-resolution",
+            "target": {"file": target_file},
+            "at": datetime.now(UTC).isoformat(),
+        },
+    )
+    return {**outcome, "incident": failure}
+
+
 def _pre_dispatch_incident(
     root: Path,
     deps: RunDeps,
@@ -1757,7 +1809,13 @@ def _pre_dispatch_incident(
     missing: list[str] = list(errors)
     missing_paths = list(validation.missing_paths)
     if step == "shorts_plan" and (project_dir / "project.yaml").is_file():
-        for dep in shorts_plan.missing_dependencies(project_dir):
+        deps_missing = shorts_plan.missing_dependencies(project_dir)
+        if MEDICAL_APPROVAL_ARTIFACT in deps_missing:
+            outcome = _recover_presentation_drift_for_runner(root, project_dir, entry.slug)
+            if outcome.get("status") == "needs_revise_product":
+                return outcome["incident"], (), [str(outcome.get("reason") or "")]
+            deps_missing = shorts_plan.missing_dependencies(project_dir)
+        for dep in deps_missing:
             if dep not in missing:
                 missing.append(dep)
                 missing_paths.append(dep)
@@ -2266,6 +2324,8 @@ def _run_agent_invocation(
                                                   parts_root / 'storyboard/parts-validation.yaml'}))
 
         scope_rejected = False
+        scoped_product = False
+        product_finalized = False
         fix_targets_before: dict[str, str] | None = None
         fix_targets_after: dict[str, str] | None = None
         try:
@@ -2311,6 +2371,7 @@ def _run_agent_invocation(
             storyboard_changed = False
             product_before_times: dict[str, tuple[int, int]] = {}
             if scoped_product:
+                product_review.save_repair_checkpoint(project_dir, product_before)
                 repo = project_dir.parent.parent
                 for relative in product_before:
                     target = repo / relative
@@ -2324,7 +2385,11 @@ def _run_agent_invocation(
             protected_before = {p for name in protected_dirs for p in (repair_root / name).rglob('*.yaml')}
             protected_before = {p for p in protected_before if not part_artifact(p)}
             # Voice preparation owns this sibling artifact and may save it concurrently.
-            sibling_files = {repair_root / 'script/voice-prep.yaml'} if scoped_storyboard else set()
+            sibling_files: set[Path] = set()
+            if scoped_storyboard:
+                sibling_files.add(repair_root / 'script/voice-prep.yaml')
+            if scoped_product:
+                sibling_files.add(repair_root / product_review.REPAIR_CHECKPOINT)
             protected_before -= sibling_files
             for sibling in sibling_files:
                 checkpoint.pop(sibling, None)
@@ -2338,22 +2403,29 @@ def _run_agent_invocation(
             changes_dir = repair_root / 'reviews/changes'
 
             def restore_repair() -> None:
+                repo = project_dir.parent.parent
+                rev_resolved = repair_root.resolve()
                 current_paths = {p for name in protected_dirs for p in (repair_root / name).rglob('*.yaml')
                                  if not part_artifact(p) and not p.is_relative_to(changes_dir)}
                 for path in current_paths - protected_before - sibling_files:
+                    if _is_shared_code_path(path, repo):
+                        continue
                     path.unlink(missing_ok=True)
                 for path, raw in checkpoint.items():
-                    if path.is_relative_to(changes_dir):
+                    if path.is_relative_to(changes_dir) or _is_shared_code_path(path, repo):
                         continue
                     _restore_file_if_changed(path, raw, checkpoint_times.get(path))
                 if scoped_product:
-                    repo = project_dir.parent.parent
                     for relative in product_review.repair_files(project_dir).keys() - product_before.keys():
-                        (repo / relative).unlink(missing_ok=True)
+                        target = (repo / relative).resolve()
+                        if target.is_relative_to(rev_resolved) and not _is_shared_code_path(target, repo):
+                            target.unlink(missing_ok=True)
                     for relative, raw in product_before.items():
-                        _restore_file_if_changed(
-                            repo / relative, raw, product_before_times.get(relative)
-                        )
+                        target = (repo / relative).resolve()
+                        if target.is_relative_to(rev_resolved) and not _is_shared_code_path(target, repo):
+                            _restore_file_if_changed(
+                                target, raw, product_before_times.get(relative)
+                            )
             slots = deps.company.chain(
                 exec_role.id,
                 rework=False if exec_role.id == FIXER_ROLE else (
@@ -2493,6 +2565,10 @@ def _run_agent_invocation(
                             ) and original.read_bytes() != raw:
                                 raise incidents.validation_error(step, 'scope.locked', _step_default_target(step), f'Repair scope violation: {original}')
                     elif scoped_product:
+                        if not result.ok:
+                            restore_repair()
+                            product_finalized = True
+                            break
                         manifest_path = project_dir / 'project.yaml'
                         if manifest_path.read_bytes() != checkpoint[manifest_path]:
                             raise incidents.validation_error(step, 'scope.locked', _step_default_target(step), 'Repair scope violation: project manifest is read-only')
@@ -2538,10 +2614,12 @@ def _run_agent_invocation(
                             if len(remaining) == len(assigned):
                                 restore_repair()
                                 storyboard_changed = False
+                                product_finalized = True
                                 break
                         product_review.finalize_product_repair(
                             project_dir, product_before, guidance_brief=product_guidance_brief,
                         )
+                        product_finalized = True
                     elif scoped_storyboard:
                         rework.check_storyboard(project_dir,
                                                {name: repair_root / name for name in storyboard_before['snapshot']},
@@ -2679,6 +2757,11 @@ def _run_agent_invocation(
                     )
             return "blocked", None, None, {"error": blocked_reason, "agent_outcome": agent_outcome,
                                            "incident": fail_inc}
+        finally:
+            if scoped_product:
+                if not product_finalized and restore_repair is not None:
+                    restore_repair()
+                product_review.clear_repair_checkpoint(project_dir)
 
         if step == "draft" and station07_edit and scoped_script:
             script = script_review.script_path(project_dir)
@@ -3185,13 +3268,8 @@ def _diagnose_unchanged_state(
         if approval_path.is_file():
             try:
                 record = GateApprovalRecord.model_validate(read_yaml(approval_path))
-                reviewed_paths = medical_reviewed_paths(revision_root)
-                current_hashes = hash_reviewed_artifacts(reviewed_paths)
-                drifted = [
-                    rel
-                    for rel in reviewed_paths
-                    if record.artifact_hashes.get(rel) != current_hashes.get(rel)
-                ]
+                check = verify_approval_hashes(revision_root, record)
+                drifted = list(check["mismatched_files"])
                 if drifted:
                     return (
                         f"{prefix}: tệp khóa cổng y khoa đã lệch hash so với {MEDICAL_APPROVAL_ARTIFACT}: "
@@ -3331,9 +3409,16 @@ def _execute_produce(
                 if dispatch.retry_at is not None:
                     return False, f"bước produce đang chờ thử lại lúc {dispatch.retry_at.isoformat()}", None
                 return False, f"bước produce: {dispatch.reason}", None
+            if (project_dir / "project.yaml").is_file():
+                product_review.recover_presentation_approval_drift(project_dir)
             try:
                 produce(project_dir)
             except Exception as exc:  # noqa: BLE001
+                if (project_dir / "project.yaml").is_file() and "current medical approval" in str(exc):
+                    outcome = _recover_presentation_drift_for_runner(root, project_dir, entry.slug)
+                    if outcome.get("status") == "needs_revise_product":
+                        _record_outcome(report, entry.slug, "submission_rejected")
+                        return False, str(outcome.get("reason") or exc), None
                 try:
                     failed_state = deps.read_state(project_dir)
                 except Exception:  # noqa: BLE001
@@ -4933,12 +5018,8 @@ def validate_step_outputs(root: Path, slug: str, step: str) -> list[str]:
         if approval_path.is_file():
             try:
                 record = GateApprovalRecord.model_validate(read_yaml(approval_path))
-                reviewed_paths = medical_reviewed_paths(revision_root)
-                current_hashes = hash_reviewed_artifacts(reviewed_paths)
-                drifted = [
-                    rel for rel in reviewed_paths
-                    if record.artifact_hashes.get(rel) != current_hashes.get(rel)
-                ]
+                check = verify_approval_hashes(revision_root, record)
+                drifted = list(check["mismatched_files"])
                 if drifted:
                     errors.append(
                         f"tệp khóa cổng y khoa đã lệch hash so với {MEDICAL_APPROVAL_ARTIFACT}: "

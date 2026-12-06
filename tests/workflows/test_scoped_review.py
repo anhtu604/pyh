@@ -480,10 +480,8 @@ def test_repair_files_and_snapshot_filtering(tmp_path):
     )
     entry = pr.record_review(project, pr.render_hash(project))
     captured = pr.repair_files(project)
-    assert 'video/src/anatomy/ArterySection.tsx' in captured
-    assert 'video/src/components/VisualAsset.tsx' in captured
-    assert 'video/src/scenes/OutroScene.test.tsx' in captured
-    assert 'video/src/anatomy/Heart.test.tsx' not in captured
+    assert not any(path.startswith('video/src/') for path in captured)
+    assert f'projects/{project.name}/{REV.as_posix()}/storyboard/storyboard.yaml' in captured
 
     snap = entry['snapshot']
     assert 'video/src/anatomy/ArterySection.tsx' in snap

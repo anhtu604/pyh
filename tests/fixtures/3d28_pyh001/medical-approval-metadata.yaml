@@ -1,0 +1,7 @@
+schema_version: '2.0'
+kind: medical
+reviewer: Tu
+reviewed_at: '2026-12-05T12:20:18.935813+07:00'
+hash_scheme: used_spoken_v2
+storyboard_hash_before: 5191ae3e8465e89df23ab33cd473dcc37dec0aef70cd380aec3a28b709fe2020
+storyboard_hash_after: b5dbfe1a94e6b1df339f64b6c5acdb2595983744a09957a82a028337187d230f

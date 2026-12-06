@@ -659,6 +659,28 @@ def verify_approval_hashes(
     }
 
 
+def require_current_approval(
+    revision_root: Path,
+    kind: GateKind,
+    *,
+    missing_error: str,
+    kind_error: str,
+    stale_error: str,
+    missing_exc: type[Exception] = FileNotFoundError,
+) -> GateApprovalRecord:
+    """Load and verify a gate approval record using ``verify_approval_hashes``."""
+    approval_path = revision_root / _GATE_APPROVAL_ARTIFACT[kind]
+    if not approval_path.is_file():
+        raise missing_exc(missing_error)
+    approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
+    if approval.kind is not kind:
+        raise ValueError(kind_error)
+    check = verify_approval_hashes(revision_root, approval)
+    if not check["valid"]:
+        raise ValueError(stale_error)
+    return approval
+
+
 def _hash_artifact(path: Path) -> str:
     if path.suffix == ".yaml":
         return canonical_json_hash(read_yaml(path))

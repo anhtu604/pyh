@@ -153,22 +153,17 @@ def _revision_hash(revision: Path) -> str:
 def _verify_medical_gate(revision: Path, *, require_medical_approval: bool) -> None:
     if not require_medical_approval:
         return
-    from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
-    from healthvideo.workflows.gate_review import (
-        MEDICAL_APPROVAL_ARTIFACT,
-        hash_reviewed_artifacts,
-        medical_reviewed_paths,
-    )
+    from healthvideo.domain.gate_review import GateKind
+    from healthvideo.workflows.gate_review import require_current_approval
 
-    approval_path = revision / MEDICAL_APPROVAL_ARTIFACT
-    if not approval_path.is_file():
-        raise ValueError("Mapping shorts_plan requires a current medical approval")
-    approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
-    if approval.kind is not GateKind.MEDICAL:
-        raise ValueError("Mapping shorts_plan requires a medical approval record")
-    current_hashes = hash_reviewed_artifacts(medical_reviewed_paths(revision))
-    if current_hashes != approval.artifact_hashes:
-        raise ValueError("Mapping shorts_plan requires a current medical approval")
+    require_current_approval(
+        revision,
+        GateKind.MEDICAL,
+        missing_error="Mapping shorts_plan requires a current medical approval",
+        kind_error="Mapping shorts_plan requires a medical approval record",
+        stale_error="Mapping shorts_plan requires a current medical approval",
+        missing_exc=ValueError,
+    )
 
 
 def _load_ledger_claims(revision: Path) -> dict[str, EvidenceClaim]:

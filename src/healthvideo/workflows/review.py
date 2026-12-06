@@ -7,9 +7,7 @@ from healthvideo.storage.files import read_yaml
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows.gate_review import (
     approve_gate,
-    hash_reviewed_artifacts,
-    medical_reviewed_paths,
-    video_reviewed_paths,
+    verify_approval_hashes,
 )
 
 
@@ -44,5 +42,4 @@ def approval_is_stale(
     if record is None:
         return False
     revision = project_dir / "revisions" / project.active_revision
-    paths = medical_reviewed_paths(revision) if kind is GateKind.MEDICAL else video_reviewed_paths(revision)
-    return hash_reviewed_artifacts(paths) != record.artifact_hashes
+    return not bool(verify_approval_hashes(revision, record)["valid"])

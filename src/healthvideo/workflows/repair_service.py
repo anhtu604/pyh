@@ -429,6 +429,90 @@ def _workspace_paths(root: Path) -> set[str]:
     return found
 
 
+def _git_head_commit(root: Path) -> str | None:
+    if not (root / '.git').exists():
+        return None
+    proc = subprocess.run(
+        ['git', 'rev-parse', '--verify', 'HEAD'],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding='utf-8',
+        errors='replace',
+        check=False,
+        shell=False,
+        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0,
+    )
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip() or None
+
+
+def _git_head_changed_paths(root: Path, head_before: str | None) -> set[str]:
+    if not head_before or not (root / '.git').exists():
+        return set()
+    head_after = _git_head_commit(root)
+    if not head_after or head_after == head_before:
+        return set()
+    proc = subprocess.run(
+        ['git', 'diff', '--name-only', '-z', head_before, head_after],
+        cwd=root,
+        capture_output=True,
+        check=False,
+        shell=False,
+        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0,
+    )
+    if proc.returncode != 0:
+        return set()
+    raw_out = proc.stdout.decode('utf-8', errors='replace') if isinstance(proc.stdout, bytes) else str(proc.stdout or '')
+    paths: set[str] = set()
+    for item in raw_out.split('\x00'):
+        norm = item.replace('\\', '/').strip()
+        while norm.startswith('./'):
+            norm = norm[2:]
+        if norm:
+            paths.add(norm)
+    return paths
+
+
+def _git_dirty_paths(root: Path) -> set[str] | None:
+    if not (root / '.git').exists():
+        return None
+    proc = subprocess.run(
+        ['git', 'status', '--porcelain', '-z', '--untracked-files=all'],
+        cwd=root,
+        capture_output=True,
+        check=False,
+        shell=False,
+        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0,
+    )
+    if proc.returncode != 0:
+        return None
+    raw_out = proc.stdout.decode('utf-8', errors='replace') if isinstance(proc.stdout, bytes) else str(proc.stdout or '')
+    records = raw_out.split('\x00')
+    dirty: set[str] = set()
+    idx = 0
+    while idx < len(records):
+        rec = records[idx]
+        idx += 1
+        if len(rec) < 4:
+            continue
+        status = rec[:2]
+        norm = rec[3:].replace('\\', '/').strip()
+        while norm.startswith('./'):
+            norm = norm[2:]
+        if norm:
+            dirty.add(norm)
+        if ('R' in status or 'C' in status) and idx < len(records):
+            orig = records[idx].replace('\\', '/').strip()
+            idx += 1
+            while orig.startswith('./'):
+                orig = orig[2:]
+            if orig:
+                dirty.add(orig)
+    return dirty
+
+
 def _capture_backups(root: Path, assigned_files: list[Path], backup_dir: Path) -> tuple[dict[str, bytes], set[str], list[dict]]:
     root_resolved = root.resolve()
     backup_dir.mkdir(parents=True, exist_ok=True)
@@ -455,12 +539,15 @@ def _restore_workspace(
     root: Path,
     before_bytes: dict[str, bytes],
     before_paths: set[str],
+    *,
+    head_before: str | None = None,
 ) -> None:
     root_resolved = root.resolve()
+    head_changed = _git_head_changed_paths(root_resolved, head_before)
     if before_paths:
         current_paths = _workspace_paths(root_resolved)
         for rel in sorted(current_paths - before_paths, reverse=True):
-            if not _is_cleanable_code_rel(rel):
+            if rel in head_changed or not _is_cleanable_code_rel(rel):
                 continue
             target = (root_resolved / rel).resolve()
             if target.is_relative_to(root_resolved):
@@ -473,7 +560,7 @@ def _restore_workspace(
                         break
                     parent = parent.parent
     for rel, content in before_bytes.items():
-        if _is_ignored_rel(Path(rel)):
+        if rel in head_changed or _is_ignored_rel(Path(rel)):
             continue
         target = (root_resolved / rel).resolve()
         if target.is_relative_to(root_resolved):
@@ -486,14 +573,24 @@ def _check_scope(
     allowed_files: list[Path],
     before_bytes: dict[str, bytes],
     before_paths: set[str],
+    *,
+    head_before: str | None = None,
 ) -> list[str]:
     root_resolved = root.resolve()
     allowed_rels = {p.resolve().relative_to(root_resolved).as_posix() for p in allowed_files}
+    head_changed = _git_head_changed_paths(root_resolved, head_before)
+    dirty_now = _git_dirty_paths(root_resolved) if head_changed else None
+
+    def is_clean_head_change(rel: str) -> bool:
+        return rel in head_changed and (dirty_now is None or rel not in dirty_now)
+
     current_paths = _workspace_paths(root_resolved)
-    created = sorted(current_paths - before_paths)
+    created = sorted(
+        rel for rel in (current_paths - before_paths) if not is_clean_head_change(rel)
+    )
     modified_outside = []
     for rel, original in before_bytes.items():
-        if rel in allowed_rels:
+        if rel in allowed_rels or is_clean_head_change(rel):
             continue
         target = root_resolved / rel
         if not target.is_file() or target.read_bytes() != original:
@@ -623,7 +720,9 @@ def recover_interrupted_repairs(root: Path) -> bool:
                 before_bytes[rel] = bak.read_bytes()
         raw_before_paths = state.get('before_paths')
         before_paths = set(raw_before_paths) if isinstance(raw_before_paths, list) and raw_before_paths else set()
-        _restore_workspace(root_resolved, before_bytes, before_paths)
+        raw_head_before = state.get('head_before')
+        head_before = raw_head_before if isinstance(raw_head_before, str) and raw_head_before else None
+        _restore_workspace(root_resolved, before_bytes, before_paths, head_before=head_before)
         slug = state.get('slug')
         if isinstance(slug, str) and slug:
             record_path = root / 'topics/logs' / slug / REPORT
@@ -683,6 +782,7 @@ def _maintenance(
             else:
                 raise RuntimeError('Xưởng chưa dừng để sửa code.')
         lock_stream = _lock_factory_for_maintenance(root)
+        head_before = _git_head_commit(root.resolve())
         before_bytes: dict[str, bytes] = {}
         before_paths: set[str] = set()
         if assigned_files is not None:
@@ -700,6 +800,7 @@ def _maintenance(
             'pid': os.getpid(),
             'process_token': process_token(os.getpid()),
             'started_at': datetime.now(UTC).isoformat(),
+            'head_before': head_before,
             'backup_dir': str(backup_dir),
             'backups': manifest,
             'before_paths': sorted(before_paths),
@@ -5049,6 +5150,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     maintenance = contextlib.ExitStack()
     before_bytes: dict[str, bytes] = {}
     before_paths: set[str] = set()
+    head_before = _git_head_commit(root)
     repair_stage = 'repair_diagnose'
     try:
         plan = presentation_plan or resumed_plan
@@ -5173,7 +5275,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         AllAgentsExhausted,
     ) as error:
         if before_bytes or before_paths:
-            _restore_workspace(root, before_bytes, before_paths)
+            _restore_workspace(root, before_bytes, before_paths, head_before=head_before)
         stage = _stage_incident(root, slug, failure, repair_stage)
         error_incident = incidents.classify_exception(error, revision=failure.revision, station=repair_stage)
         if (isinstance(error, (AllAgentsExhausted, ConnectionError, TimeoutError, subprocess.TimeoutExpired))

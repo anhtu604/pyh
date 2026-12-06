@@ -46,6 +46,7 @@ from healthvideo.storage.files import (
     read_yaml,
     sha256_file,
     validate_agent_text,
+    write_text_atomic,
     write_yaml_atomic,
 )
 from healthvideo.storage.project_layout import resolve_project_layout
@@ -80,6 +81,7 @@ APPLIED_ANSWERS_FILE = 'reviews/product/applied-doctor-answers.yaml'
 REPORT = 'reviews/product-review.yaml'
 LOG = 'reviews/product-review-log.yaml'
 MEDICAL_HASH_SYNC_LOG = 'reviews/product/medical-hash-sync-log.yaml'
+REPAIR_CHECKPOINT = 'reviews/product/repair-checkpoint.yaml'
 RENDER_MANIFEST = 'renders/render-manifest.json'
 PASS_SCORE = 7
 MAX_REVIEWS = 4  # one first look plus three surgical fixes, then the doctor sees the score
@@ -144,12 +146,6 @@ _VIDEO_VISUAL_CRITERIA = frozenset({
     'nhip_dung',
     'mo_ket',
     STYLE_CRITERION,
-})
-_DISPLAY_OUTRO_FILES = frozenset({
-    'video/src/scenes/OutroScene.tsx',
-    'video/src/scenes/YouTubeEndCard.tsx',
-    'video/src/components/VisualAsset.tsx',
-    'video/src/components/logoContrast.ts',
 })
 _SHARED_ANATOMY_INFRA = frozenset({'annotations.tsx', 'palette.ts', 'shade.ts', 'registry.ts'})
 _POSTSET_KEYS = frozenset({
@@ -1256,11 +1252,7 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
     return entry
 
 
-def repair_files(project: Path, *, include_guidance: bool = True) -> dict[str, bytes]:
-    """Capture permitted product sources, plus locked YAML to detect collateral edits."""
-    root = _root(project)
-    repo = project.parent.parent
-    edit_paths = _open_edit_paths(root)
+def _video_src_files(repo: Path, edit_paths: set[str]) -> dict[str, bytes]:
     files: dict[str, bytes] = {}
     for subdir in _VIDEO_SRC_DIRS:
         base = repo / subdir
@@ -1273,6 +1265,14 @@ def repair_files(project: Path, *, include_guidance: bool = True) -> dict[str, b
             if _is_test_source(p) and rel not in edit_paths:
                 continue
             files[rel] = p.read_bytes()
+    return files
+
+
+def repair_files(project: Path, *, include_guidance: bool = True) -> dict[str, bytes]:
+    """Capture revision YAML files (plus optional read-only guidance), never shared repository code."""
+    root = _root(project)
+    repo = project.parent.parent
+    files: dict[str, bytes] = {}
     for directory in _REVISION_YAML_DIRS:
         dir_path = root / directory
         if not dir_path.is_dir():
@@ -1292,6 +1292,7 @@ def snapshot(project: Path, *, extra_paths: Iterable[str] | None = None) -> dict
     repo = project.parent.parent
     files = repair_files(project, include_guidance=False)
     edit_paths = _open_edit_paths(root) | set(extra_paths or ())
+    files.update(_video_src_files(repo, edit_paths))
     for rel in edit_paths:
         if rel not in files and rel.startswith('video/src/') and (repo / rel).is_file():
             files[rel] = (repo / rel).read_bytes()
@@ -1459,32 +1460,11 @@ def _check_edit_targets(
     return by_path
 
 
-def _check_storyboard_repair(
-    project: Path,
+def _validate_storyboard_domain_and_refs(
     root: Path,
-    before_raw: bytes | None,
-    after_raw: bytes | None,
-    allowed_scenes: set[str],
-) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
-    before_data = yaml.safe_load(before_raw) if before_raw is not None else {}
-    after_data = yaml.safe_load(after_raw) if after_raw is not None else {}
-    if before_raw == after_raw:
-        return before_data, after_data
-    if before_raw is None or after_raw is None or not allowed_scenes:
-        raise ValueError('Repair scope violation: product target is locked')
-    scoped_review.check_nodes(before_raw, after_raw, allowed_scenes, 'scenes')
-    before_scenes = {
-        s['id']: s for s in before_data.get('scenes', []) if isinstance(s, Mapping) and 'id' in s
-    }
-    after_scenes = {
-        s['id']: s for s in after_data.get('scenes', []) if isinstance(s, Mapping) and 'id' in s
-    }
-    for sid in allowed_scenes:
-        if sid not in before_scenes or sid not in after_scenes:
-            continue
-        for field in _LOCKED_SCENE_FIELDS:
-            if before_scenes[sid].get(field) != after_scenes[sid].get(field):
-                raise ValueError(f'Repair scope violation: medical field {field} in scene {sid} is locked')
+    before_data: Mapping[str, Any],
+    after_data: Mapping[str, Any],
+) -> Storyboard:
     storyboard = Storyboard.model_validate(after_data)
     validate_anatomy_subjects(storyboard)
     if style_a_active(root):
@@ -1537,6 +1517,40 @@ def _check_storyboard_repair(
             raise ValueError(f'visual asset is not referenced by storyboard: {orphaned[0]}')
     if (root / 'explainer/explainer.yaml').is_file():
         _validate_storyboard_explainer_bindings(root, storyboard)
+    return storyboard
+
+
+def _check_storyboard_repair(
+    project: Path,
+    root: Path,
+    before_raw: bytes | None,
+    after_raw: bytes | None,
+    allowed_scenes: set[str],
+) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+    before_data = yaml.safe_load(before_raw) if before_raw is not None else {}
+    after_data = yaml.safe_load(after_raw) if after_raw is not None else {}
+    if before_raw == after_raw:
+        return before_data, after_data
+    if before_raw is None or after_raw is None or not allowed_scenes:
+        raise ValueError('Repair scope violation: product target is locked')
+    scoped_review.check_nodes(before_raw, after_raw, allowed_scenes, 'scenes')
+    before_scenes = {
+        s['id']: s for s in before_data.get('scenes', []) if isinstance(s, Mapping) and 'id' in s
+    }
+    after_scenes = {
+        s['id']: s for s in after_data.get('scenes', []) if isinstance(s, Mapping) and 'id' in s
+    }
+    for sid in allowed_scenes:
+        if sid not in before_scenes or sid not in after_scenes:
+            continue
+        for field in _LOCKED_SCENE_FIELDS:
+            if before_scenes[sid].get(field) != after_scenes[sid].get(field):
+                raise ValueError(f'Repair scope violation: medical field {field} in scene {sid} is locked')
+    storyboard = _validate_storyboard_domain_and_refs(root, before_data, after_data)
+    script_path = root / 'script/script.yaml'
+    script = Script.model_validate(read_yaml(script_path)) if script_path.is_file() else None
+    assets_path = root / 'assets/asset-manifest.yaml'
+    manifest = load_asset_manifest(assets_path) if assets_path.is_file() else None
     if script is not None:
         _check_no_new_layout_errors(project, script, before_data, storyboard, manifest)
     return before_data, after_data
@@ -1742,45 +1756,6 @@ def _check_posts_repairs(
                 raise ValueError('Repair scope violation: product target is locked')
 
 
-def _check_video_src_repairs(
-    repo: Path,
-    before: Mapping[str, bytes],
-    after: Mapping[str, bytes],
-    before_sb: Mapping[str, Any],
-    after_sb: Mapping[str, Any],
-    fixable_issues: Sequence[Mapping[str, Any]],
-    edits_by_path: Mapping[str, list[dict]],
-) -> None:
-    video_keys = {k for k in (before.keys() | after.keys()) if k.startswith('video/src/')}
-    for key in video_keys:
-        if (key in before) != (key in after):
-            raise ValueError('Repair scope violation: product target is locked')
-    subjects_by_scene: dict[str, str] = {}
-    for sb_data in (before_sb, after_sb):
-        if not isinstance(sb_data, Mapping):
-            continue
-        for scene in sb_data.get('scenes', []):
-            if (isinstance(scene, Mapping) and scene.get('id')
-                    and isinstance(scene.get('anatomy'), Mapping)
-                    and scene['anatomy'].get('subject')):
-                subjects_by_scene[str(scene['id'])] = str(scene['anatomy']['subject'])
-    allowed_empty_edit_files: set[str] = set()
-    for item in fixable_issues:
-        if item.get('edits') or item.get('criterion') not in _VIDEO_VISUAL_CRITERIA:
-            continue
-        allowed_empty_edit_files.update(_DISPLAY_OUTRO_FILES)
-        scene_ids = _allowed_scene_ids([item])
-        subjects = {subjects_by_scene[sid] for sid in scene_ids if sid in subjects_by_scene}
-        allowed_empty_edit_files.update(_anatomy_component_paths(repo, subjects))
-    for key in video_keys:
-        if before[key] == after[key]:
-            continue
-        if key in edits_by_path:
-            scoped_review.check_edits({key: before[key]}, {key: after[key]}, edits_by_path[key])
-        elif key not in allowed_empty_edit_files:
-            raise ValueError('Repair scope violation: product target is locked')
-
-
 def _revise_product_guidance_path(project: Path) -> Path:
     return project.parent.parent / 'topics/logs' / project.name / 'leader-guidance.yaml'
 
@@ -1866,7 +1841,6 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
         root, vp_key, before.get(vp_key), after.get(vp_key), fixable_issues, edits_by_path
     )
     _check_posts_repairs(root, rev_prefix, before, after, fixable_issues, edits_by_path)
-    _check_video_src_repairs(repo, before, after, before_sb, after_sb, fixable_issues, edits_by_path)
 
 
 def finalize_product_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str | None = None) -> None:
@@ -1875,6 +1849,7 @@ def finalize_product_repair(project: Path, before: dict[str, bytes], *, guidance
         MEDICAL_APPROVAL_ARTIFACT,
         hash_reviewed_artifacts,
         medical_reviewed_paths,
+        verify_approval_hashes,
     )
 
     layout = resolve_project_layout(project)
@@ -1907,12 +1882,19 @@ def finalize_product_repair(project: Path, before: dict[str, bytes], *, guidance
     approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
     if approval.kind is not GateKind.MEDICAL:
         raise ValueError('reviews/medical-approval.yaml phải là bản duyệt y khoa')
-    current_hashes = hash_reviewed_artifacts(medical_reviewed_paths(root))
-    for key in approval.artifact_hashes.keys() | current_hashes.keys():
-        if key in _PRESENTATION_APPROVAL_KEYS:
-            continue
-        if approval.artifact_hashes.get(key) != current_hashes.get(key):
+    check = verify_approval_hashes(root, approval)
+    for key in check['mismatched_files']:
+        if key not in _PRESENTATION_APPROVAL_KEYS:
             raise ValueError(f'Khóa y khoa lõi không khớp bản duyệt gốc: {key}')
+    reviewed_paths = medical_reviewed_paths(root)
+    presentation_paths = {
+        rel: reviewed_paths[rel]
+        for rel in _PRESENTATION_APPROVAL_KEYS
+        if rel in reviewed_paths
+    }
+    current_hashes = hash_reviewed_artifacts(
+        presentation_paths, hash_scheme=approval.hash_scheme, revision_root=root,
+    )
     old_hashes = dict(approval.artifact_hashes)
     new_hashes = dict(approval.artifact_hashes)
     for rel in _PRESENTATION_APPROVAL_KEYS:
@@ -1945,6 +1927,297 @@ def finalize_product_repair(project: Path, before: dict[str, bytes], *, guidance
         },
     })
     write_yaml_atomic(sync_log_path, {'version': 1, 'entries': entries})
+
+
+def save_repair_checkpoint(project: Path, before: Mapping[str, bytes]) -> Path | None:
+    """Persist pre-turn presentation YAMLs so interrupted repairs can roll back or recover."""
+    root = _root(project)
+    repo = project.parent.parent
+    rev_prefix = root.relative_to(repo).as_posix()
+    files: dict[str, str] = {}
+    for rel in sorted(_PRESENTATION_APPROVAL_KEYS):
+        raw = before.get(f'{rev_prefix}/{rel}')
+        if raw is None:
+            continue
+        files[rel] = raw.decode('utf-8')
+    if not files:
+        return None
+    target = root / REPAIR_CHECKPOINT
+    write_yaml_atomic(
+        target,
+        {
+            'version': 1,
+            'at': datetime.now(UTC).isoformat(),
+            'files': files,
+        },
+    )
+    return target
+
+
+def clear_repair_checkpoint(project: Path) -> None:
+    """Remove any temporary Station 12 repair checkpoint for the active revision."""
+    (_root(project) / REPAIR_CHECKPOINT).unlink(missing_ok=True)
+
+
+def _load_approved_presentation_baselines(
+    root: Path,
+    approval: GateApprovalRecord,
+    keys: set[str],
+) -> dict[str, Mapping[str, Any]]:
+    baselines: dict[str, Mapping[str, Any]] = {}
+    cp_path = root / REPAIR_CHECKPOINT
+    cp_files: Mapping[str, Any] = {}
+    if cp_path.is_file():
+        try:
+            cp_raw = read_yaml(cp_path)
+            if isinstance(cp_raw, Mapping) and isinstance(cp_raw.get('files'), Mapping):
+                cp_files = cp_raw['files']
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            cp_files = {}
+
+    rounds: list[Mapping[str, Any]] = []
+    log_path = root / LOG
+    if log_path.is_file():
+        try:
+            log_data = read_yaml(log_path)
+            if isinstance(log_data, Mapping) and isinstance(log_data.get('rounds'), list):
+                rounds = [r for r in log_data['rounds'] if isinstance(r, Mapping)]
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            rounds = []
+
+    for rel in sorted(keys):
+        expected_hash = approval.artifact_hashes.get(rel)
+        if not expected_hash:
+            continue
+        candidates: list[str] = []
+        if isinstance(cp_files.get(rel), str):
+            candidates.append(cp_files[rel])
+        for round_entry in reversed(rounds):
+            snap = round_entry.get('snapshot')
+            if not isinstance(snap, Mapping):
+                continue
+            for snap_key, snap_val in snap.items():
+                if isinstance(snap_val, str) and (snap_key == rel or snap_key.endswith('/' + rel)):
+                    candidates.append(snap_val)
+        for text in candidates:
+            try:
+                parsed = yaml.safe_load(text)
+            except yaml.YAMLError:
+                continue
+            if isinstance(parsed, Mapping) and canonical_json_hash(parsed) == expected_hash:
+                baselines[rel] = parsed
+                break
+    return baselines
+
+
+def _verify_presentation_recovery_invariants(
+    root: Path,
+    mismatched: set[str],
+    baselines: Mapping[str, Mapping[str, Any]],
+) -> list[str]:
+    checked_fields: list[str] = []
+    for rel in sorted(mismatched):
+        if rel not in baselines:
+            raise ValueError(f'Không tìm thấy bản snapshot đã duyệt khớp hash cho {rel}')
+        path = root / rel
+        if not path.is_file():
+            raise ValueError(f'Thiếu tệp trình bày {rel}')
+        after_data = read_yaml(path)
+        if not isinstance(after_data, Mapping):
+            raise TypeError(f'Tệp trình bày {rel} không hợp lệ')
+        validate_agent_text(after_data, rel)
+
+    if 'storyboard/storyboard.yaml' in mismatched:
+        before_sb = baselines['storyboard/storyboard.yaml']
+        after_sb = read_yaml(root / 'storyboard/storyboard.yaml')
+        for key in (before_sb.keys() | after_sb.keys()) - {'scenes'}:
+            if before_sb.get(key) != after_sb.get(key):
+                raise ValueError(f'Trường metadata {key} của storyboard/storyboard.yaml bị khóa đã thay đổi')
+        checked_fields.append('storyboard.metadata')
+
+        before_scenes = before_sb.get('scenes', [])
+        after_scenes = after_sb.get('scenes', [])
+        if [s.get('id') for s in before_scenes] != [s.get('id') for s in after_scenes]:
+            raise ValueError('Danh sách hoặc thứ tự cảnh của storyboard/storyboard.yaml đã thay đổi')
+        checked_fields.append('storyboard.scene_order')
+
+        for bs, as_ in zip(before_scenes, after_scenes, strict=True):
+            sid = bs.get('id')
+            for field in _LOCKED_SCENE_FIELDS:
+                if bs.get(field) != as_.get(field):
+                    raise ValueError(f'Trường y khoa bị khóa {field} ở cảnh {sid} đã thay đổi')
+        checked_fields.extend(f'storyboard.scenes[].{f}' for f in _LOCKED_SCENE_FIELDS)
+
+        storyboard = _validate_storyboard_domain_and_refs(root, before_sb, after_sb)
+        checked_fields.extend(['storyboard.schema_and_subjects', 'storyboard.citations_and_assets'])
+        clip_path = root / 'script/clip-plan.yaml'
+        if clip_path.is_file() and storyboard.format_profile == 'youtube_long':
+            clip_plan = ClipPlan.model_validate(read_yaml(clip_path))
+            sb_before_model = Storyboard.model_validate(before_sb)
+            for clip in clip_plan.clips:
+                before_ids = [s.id for s in resolve_clip_scenes(clip, sb_before_model)]
+                after_ids = [s.id for s in resolve_clip_scenes(clip, storyboard)]
+                if before_ids != after_ids:
+                    raise ValueError(f'Danh sách cảnh thuộc clip {clip.id} đã thay đổi')
+            checked_fields.append('storyboard.clip_scenes')
+
+    if 'assets/asset-manifest.yaml' in mismatched:
+        before_manifest = AssetManifest.model_validate(baselines['assets/asset-manifest.yaml'])
+        after_manifest = AssetManifest.model_validate(read_yaml(root / 'assets/asset-manifest.yaml'))
+        validate_asset_manifest(root, after_manifest)
+        before_by_path = {asset.path: asset for asset in before_manifest.assets}
+        after_by_path = {asset.path: asset for asset in after_manifest.assets}
+        for path, asset in before_by_path.items():
+            if asset.semantic or asset.storyboard_role == 'brand':
+                updated = after_by_path.get(path)
+                if (updated is None
+                        or updated.sha256 != asset.sha256
+                        or updated.semantic != asset.semantic
+                        or updated.storyboard_role != asset.storyboard_role):
+                    raise ValueError(f'Tài sản khóa {path} trong assets/asset-manifest.yaml đã thay đổi')
+        for path, asset in after_by_path.items():
+            if before_by_path.get(path) != asset and (asset.semantic or asset.storyboard_role == 'brand'):
+                raise ValueError(f'Không được thay đổi tài sản semantic/brand {path}')
+        checked_fields.append('asset_manifest.semantic_and_brand_locks')
+
+    if 'script/clip-plan.yaml' in mismatched:
+        before_cp = ClipPlan.model_validate(baselines['script/clip-plan.yaml'])
+        after_cp = ClipPlan.model_validate(read_yaml(root / 'script/clip-plan.yaml'))
+        fields = {'first_scene_id', 'last_scene_id', 'hook_scene_id', 'outro_scene_id'}
+        if [c.id for c in before_cp.clips] != [c.id for c in after_cp.clips]:
+            raise ValueError('Danh sách clip trong script/clip-plan.yaml đã thay đổi')
+        for bc, ac in zip(before_cp.clips, after_cp.clips, strict=True):
+            if bc.model_dump(include=fields) != ac.model_dump(include=fields):
+                raise ValueError(f'Phạm vi cảnh khóa của clip {bc.id} đã thay đổi')
+        sb_path = root / 'storyboard/storyboard.yaml'
+        if sb_path.is_file():
+            sb_model = Storyboard.model_validate(read_yaml(sb_path))
+            if sb_model.format_profile == 'youtube_long' and (root / 'evidence/ledger.yaml').is_file():
+                ledger = read_yaml(root / 'evidence/ledger.yaml')
+                claims = {
+                    c.id: c
+                    for c in (EvidenceClaim.model_validate(item) for item in ledger.get('claims', []))
+                }
+                validate_clip_plan(after_cp, sb_model, claims)
+        checked_fields.append('clip_plan.locked_ranges')
+
+    return checked_fields
+
+
+def recover_presentation_approval_drift(project: Path) -> dict[str, Any]:
+    """Recover from interrupted presentation repairs when all locked medical fields match approval."""
+    from healthvideo.workflows.gate_review import (
+        MEDICAL_APPROVAL_ARTIFACT,
+        hash_reviewed_artifacts,
+        medical_reviewed_paths,
+        verify_approval_hashes,
+    )
+
+    try:
+        layout = resolve_project_layout(project)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return {'status': 'not_applicable'}
+    root = layout.artifact_root
+    approval_path = root / MEDICAL_APPROVAL_ARTIFACT
+    if not approval_path.is_file():
+        return {'status': 'not_applicable'}
+    approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
+    if approval.kind is not GateKind.MEDICAL:
+        return {'status': 'not_applicable'}
+    check = verify_approval_hashes(root, approval)
+    if check['valid']:
+        return {'status': 'already_valid'}
+    mismatched = set(check['mismatched_files'])
+    if not mismatched or not mismatched.issubset(_PRESENTATION_APPROVAL_KEYS):
+        return {'status': 'core_mismatch', 'mismatched_files': sorted(mismatched)}
+
+    baselines = _load_approved_presentation_baselines(root, approval, mismatched)
+    try:
+        checked_fields = _verify_presentation_recovery_invariants(root, mismatched, baselines)
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+        cp_path = root / REPAIR_CHECKPOINT
+        if cp_path.is_file():
+            try:
+                cp_raw = read_yaml(cp_path)
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                cp_raw = None
+            cp_files = cp_raw.get('files') if isinstance(cp_raw, Mapping) else None
+            if isinstance(cp_files, Mapping) and all(
+                isinstance(cp_files.get(rel), str) for rel in mismatched
+            ):
+                root_resolved = root.resolve()
+                for rel in sorted(mismatched):
+                    target = (root / rel).resolve()
+                    if target.is_relative_to(root_resolved):
+                        write_text_atomic(target, cp_files[rel])
+                cp_path.unlink(missing_ok=True)
+                return {
+                    'status': 'restored',
+                    'reason': str(exc),
+                    'restored_artifacts': sorted(mismatched),
+                }
+        return {
+            'status': 'needs_revise_product',
+            'reason': str(exc),
+            'mismatched_files': sorted(mismatched),
+        }
+
+    if 'storyboard/storyboard.yaml' in mismatched:
+        shorts_path = root / 'posts/shorts-plan.yaml'
+        if shorts_path.is_file():
+            plan = ShortsPlan.model_validate(read_yaml(shorts_path))
+            new_rev_hash = _shorts_revision_hash(root)
+            if plan.revision_hash != new_rev_hash:
+                write_yaml_atomic(
+                    shorts_path,
+                    plan.model_copy(update={'revision_hash': new_rev_hash}).model_dump(mode='json'),
+                )
+
+    reviewed_paths = medical_reviewed_paths(root)
+    presentation_paths = {
+        rel: reviewed_paths[rel]
+        for rel in mismatched
+        if rel in reviewed_paths
+    }
+    current_hashes = hash_reviewed_artifacts(
+        presentation_paths, hash_scheme=approval.hash_scheme, revision_root=root,
+    )
+    old_hashes = dict(approval.artifact_hashes)
+    new_hashes = dict(approval.artifact_hashes)
+    for rel in sorted(mismatched):
+        if rel in current_hashes:
+            new_hashes[rel] = current_hashes[rel]
+        elif not (root / rel).is_file():
+            new_hashes.pop(rel, None)
+
+    write_yaml_atomic(
+        approval_path,
+        approval.model_copy(update={'artifact_hashes': new_hashes}).model_dump(mode='json'),
+    )
+    sync_log_path = root / MEDICAL_HASH_SYNC_LOG
+    existing = read_yaml(sync_log_path) if sync_log_path.is_file() else {}
+    entries = list(existing.get('entries', []))
+    rounds = _cycle(root)
+    updated_hashes = {
+        rel: {'before': old_hashes.get(rel), 'after': new_hashes.get(rel)}
+        for rel in sorted(mismatched)
+    }
+    entries.append({
+        'at': datetime.now(UTC).isoformat(),
+        'round': rounds[-1]['round'] if rounds else None,
+        'reason': 'interrupted_presentation_repair_recovery',
+        'checked_fields': checked_fields,
+        'changed_artifacts': sorted(mismatched),
+        'updated_hashes': updated_hashes,
+    })
+    write_yaml_atomic(sync_log_path, {'version': 1, 'entries': entries})
+    clear_repair_checkpoint(project)
+    return {
+        'status': 'synced',
+        'changed_artifacts': sorted(mismatched),
+        'checked_fields': checked_fields,
+        'updated_hashes': updated_hashes,
+    }
 
 
 def _fix_attempt_count(round_: Mapping[str, Any]) -> int:
