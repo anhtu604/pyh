@@ -984,6 +984,12 @@ phases:
     owner: agy
     note: 'Xong: ZoomChain dọc gọn trong hộp, nhãn hướng tách thanh tầng; cảnh 3D thanh tầng và nhãn cỡ R5, ghi công xuống dòng; TakeawayCard dọc canh giữa.'
     updated: '2026-12-06'
+  - id: '3D.37'
+    title: 'Đồng bộ hash trình bày lần hai không tìm được bản gốc'
+    status: todo
+    owner: codex
+    note: 'recover_presentation_approval_drift ghi hash mới nhưng không lưu bản trình bày tương ứng; lần sửa sau trả needs_revise_product vì không có snapshot khớp hash (PYH-001 18:5x, gỡ tay bằng repair-checkpoint từ bản sao lưu). Lưu snapshot mỗi lần đồng bộ.'
+    updated: '2026-12-06'
   - id: '3D.35'
     title: 'Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard'
     status: todo

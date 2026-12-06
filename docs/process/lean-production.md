@@ -77,6 +77,12 @@ Ghi từ các lần kẹt 2026-12-06:
   ghi) → `validate --step storyboard_design` đạt. Lệnh `produce` qua CLI không tự đồng bộ, phải gọi trước.
 - Trước khi dựng: `produce --tts` mặc định `silent`, phải ghi `--tts vibi`. `produce` đọc từ điển phát âm đang dùng,
   không đọc snapshot của revision: đối chiếu mục từ điển đổi với lời đọc để chắc chắn dùng lại cache, không tốn credit.
+- 18:48 dựng lại xong; hết đứng hình S10/S14, cảnh kết có logo. Dev lead tự soi khung (không có lệnh chấm sản phẩm
+  ngoài xưởng): còn lỗi bố cục 9:16 (ZoomChain tràn, nhãn 3D nhỏ, ghi công cắt, thẻ lơ lửng) → agy 3D.36, và 5 cảnh
+  đặt thông tin nghiên cứu lên sơ đồ cơ chế → agy sửa storyboard vòng 2. Cả hai xong ~20 phút, chạy song song khác tệp.
+- Đồng bộ hash lần hai hỏng vì không có bản gốc khớp hash (3D.37): gỡ bằng `save_repair_checkpoint` với bản sao lưu
+  trước vòng 2. Bài học: sao lưu storyboard trước MỖI vòng sửa, không chỉ vòng đầu.
+- Tự sửa nhãn "Tóm tắt Q1/Q2/Q3" (mã câu hỏi nội bộ lọt ra màn hình) — thêm vào 3D.35 để bộ kiểm chặn mã nội bộ.
 - Cách tìm gốc nhanh: rút khung bằng `ffmpeg -ss <giây>` theo `renders/scene-timing.json`, đếm component theo cảnh
   bằng một đoạn Python đọc `storyboard.yaml`.
 
