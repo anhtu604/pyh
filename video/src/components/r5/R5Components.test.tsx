@@ -348,6 +348,207 @@ describe('ZoomChain', () => {
       ),
     ).toThrow(/landmark/i);
   });
+
+  it.each([
+    ['16:9', LAYOUTS.youtube_long],
+    ['9:16', LAYOUTS.vertical_clip],
+  ] as const)(
+    'clamps every visible landmark box inside safe frame across all zoom frames in %s',
+    (label, layout) => {
+      const shot = makeShot({
+        id: 'SH-ZOOM-SWEEP',
+        component: 'ZoomChain',
+        tier: 'body',
+        start_frame: 0,
+        end_frame: 361,
+      });
+      const edgeLandmarks = [
+        {id: 'lm-tl', label: 'Góc trên trái thận', x: 0.02, y: 0.02, claimIds: ['C01']},
+        {id: 'lm-s04-1', label: 'Hai quả thận', x: 0.28, y: 0.34, claimIds: ['C01']},
+        {id: 'lm-s04-2', label: 'Hệ tiết niệu', x: 0.52, y: 0.56, claimIds: ['C02']},
+        {id: 'lm-s04-3', label: 'Lọc 200 L/ngày', x: 0.76, y: 0.78, claimIds: ['C03']},
+        {id: 'lm-br', label: 'Đáy khung hình cực sát mép', x: 0.98, y: 0.98, claimIds: ['C04']},
+      ];
+      const transitionFrames = 20;
+      const zoomStart = shot.end_frame - transitionFrames;
+
+      for (let f = zoomStart; f <= shot.end_frame; f += 1) {
+        const geom = computeZoomChainGeometry({
+          shot,
+          layout,
+          assets: revisionAssets,
+          fromAnchor: {tierId: 'body', x: 0.38, y: 0.46},
+          toAnchor: {tierId: 'organ', x: 0.62, y: 0.54, radius: 48},
+          landmarks: edgeLandmarks,
+          transitionFrames,
+          frame: f,
+        });
+        const visible = geom.landmarkBoxes.filter((item) => item.visible);
+        expect(visible.length).toBeGreaterThanOrEqual(1);
+        for (const item of visible) {
+          expect(item.box.left).toBeGreaterThanOrEqual(0);
+          expect(item.box.top).toBeGreaterThanOrEqual(0);
+          expect(item.box.left + item.box.width).toBeLessThanOrEqual(layout.frame.width);
+          expect(item.box.top + item.box.height).toBeLessThanOrEqual(layout.frame.height);
+          if (label === '9:16') {
+            assertClearsPortraitCaptions(item.box, layout);
+          }
+        }
+        for (let i = 0; i < visible.length; i += 1) {
+          for (let j = i + 1; j < visible.length; j += 1) {
+            expect(boxesIntersect(visible[i].box, visible[j].box)).toBe(false);
+          }
+        }
+      }
+    },
+  );
+
+  it('renders landmarks in screen-space data-zoom-landmarks outside data-zoom-camera and upgrades orientation badges', () => {
+    const html = renderWithLayout(<ZoomChain {...baseProps} layout={LAYOUTS.youtube_long} />, LAYOUTS.youtube_long);
+    const cameraIdx = html.indexOf('data-zoom-camera="true"');
+    const landmarksIdx = html.indexOf('data-zoom-landmarks="true"');
+    const firstPillIdx = html.indexOf('data-landmark-id=');
+
+    expect(cameraIdx).toBeGreaterThan(-1);
+    expect(landmarksIdx).toBeGreaterThan(cameraIdx);
+    expect(firstPillIdx).toBeGreaterThan(landmarksIdx);
+    expect(html).toContain('data-landmark-leader=');
+    expect(html).toContain('font-size:30px');
+    expect(html).toContain(`color:${R5_PALETTE.navy}`);
+  });
+
+  it('reveals uncued landmarks sequentially starting from only the first landmark at frame 0', () => {
+    const shot = makeShot({
+      id: 'SH-SEQ-UNCUED',
+      component: 'ZoomChain',
+      tier: 'body',
+      start_frame: 0,
+      end_frame: 300,
+    });
+    const landmarks = [
+      {id: 'lm-1', label: 'Mốc thứ nhất', x: 0.28, y: 0.34, claimIds: ['C01']},
+      {id: 'lm-2', label: 'Mốc thứ hai', x: 0.52, y: 0.56, claimIds: ['C02']},
+      {id: 'lm-3', label: 'Mốc thứ ba', x: 0.76, y: 0.78, claimIds: ['C03']},
+    ];
+
+    const f0Geom = computeZoomChainGeometry({
+      shot,
+      layout: LAYOUTS.youtube_long,
+      assets: revisionAssets,
+      fromAnchor: {tierId: 'body', x: 0.38, y: 0.46},
+      toAnchor: {tierId: 'organ', x: 0.62, y: 0.54},
+      landmarks,
+      frame: 0,
+    });
+    const f0Html = renderWithLayout(
+      <ZoomChain
+        shot={shot}
+        layout={LAYOUTS.youtube_long}
+        assets={revisionAssets}
+        fromAnchor={{tierId: 'body', x: 0.38, y: 0.46}}
+        toAnchor={{tierId: 'organ', x: 0.62, y: 0.54}}
+        landmarks={landmarks}
+        tiers={tiers}
+        frame={0}
+      />,
+      LAYOUTS.youtube_long,
+    );
+
+    expect(f0Geom.landmarkBoxes[0].visible).toBe(true);
+    expect(f0Geom.landmarkBoxes[0].active).toBe(true);
+    expect(f0Geom.landmarkBoxes[0].opacity).toBeGreaterThanOrEqual(0.94);
+    expect(f0Geom.landmarkBoxes[1].visible).toBe(false);
+    expect(f0Geom.landmarkBoxes[2].visible).toBe(false);
+    expect(f0Html).toContain('Mốc thứ nhất');
+    expect(f0Html).not.toContain('Mốc thứ hai');
+    expect(f0Html).not.toContain('Mốc thứ ba');
+
+    // stepFrames = floor(280 / 3) = 93 -> landmark 2 reveals at 93, landmark 3 at 186
+    const f120Geom = computeZoomChainGeometry({
+      shot,
+      layout: LAYOUTS.youtube_long,
+      assets: revisionAssets,
+      fromAnchor: {tierId: 'body', x: 0.38, y: 0.46},
+      toAnchor: {tierId: 'organ', x: 0.62, y: 0.54},
+      landmarks,
+      frame: 120,
+    });
+    expect(f120Geom.landmarkBoxes[0].visible).toBe(true);
+    expect(f120Geom.landmarkBoxes[0].active).toBe(false);
+    expect(f120Geom.landmarkBoxes[0].opacity).toBe(0.58);
+    expect(f120Geom.landmarkBoxes[1].visible).toBe(true);
+    expect(f120Geom.landmarkBoxes[1].active).toBe(true);
+    expect(f120Geom.landmarkBoxes[2].visible).toBe(false);
+
+    const f220Geom = computeZoomChainGeometry({
+      shot,
+      layout: LAYOUTS.youtube_long,
+      assets: revisionAssets,
+      fromAnchor: {tierId: 'body', x: 0.38, y: 0.46},
+      toAnchor: {tierId: 'organ', x: 0.62, y: 0.54},
+      landmarks,
+      frame: 220,
+    });
+    expect(f220Geom.landmarkBoxes[2].visible).toBe(true);
+    expect(f220Geom.landmarkBoxes[2].active).toBe(true);
+    expect(f220Geom.camera.scale).toBeGreaterThan(1);
+  });
+
+  it('hides timed overview landmarks during zoom phase and maps storyboard scale_bar tiers by active landmark', () => {
+    const shot = makeShot({
+      id: 'SH-S04-TIMED',
+      component: 'ZoomChain',
+      tier: 'organ',
+      start_frame: 0,
+      end_frame: 361,
+    });
+    const timedLandmarks = [
+      {id: 'lm-1', label: 'Hai quả thận', x: 0.28, y: 0.34, claimIds: ['C01'], startFrame: 0, endFrame: 100},
+      {id: 'lm-2', label: 'Hệ tiết niệu', x: 0.52, y: 0.56, claimIds: ['C02'], startFrame: 100, endFrame: 234},
+      {id: 'lm-3', label: 'Lọc 200 L/ngày', x: 0.76, y: 0.78, claimIds: ['C03'], startFrame: 234, endFrame: 361},
+    ];
+    const storyboardScaleTiers: ScaleTier[] = [
+      {id: 'tier-0', label: 'Hai quả thận'},
+      {id: 'tier-1', label: 'Hệ tiết niệu'},
+      {id: 'tier-2', label: 'Nephron'},
+    ];
+
+    const midHtml = renderWithLayout(
+      <ZoomChain
+        shot={shot}
+        layout={LAYOUTS.youtube_long}
+        assets={revisionAssets}
+        fromAnchor={{tierId: 'organ', x: 0.38, y: 0.46}}
+        toAnchor={{tierId: 'cellular', x: 0.62, y: 0.54}}
+        landmarks={timedLandmarks}
+        tiers={storyboardScaleTiers}
+        frame={150}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(midHtml).toContain('data-active-tier="tier-1"');
+    expect(midHtml).toContain('Hai quả thận');
+    expect(midHtml).toContain('Hệ tiết niệu');
+    expect(midHtml).not.toContain('Lọc 200 L/ngày');
+
+    const zoomHtml = renderWithLayout(
+      <ZoomChain
+        shot={shot}
+        layout={LAYOUTS.vertical_clip}
+        assets={revisionAssets}
+        fromAnchor={{tierId: 'organ', x: 0.38, y: 0.46}}
+        toAnchor={{tierId: 'cellular', x: 0.62, y: 0.54}}
+        landmarks={timedLandmarks}
+        tiers={storyboardScaleTiers}
+        frame={350}
+      />,
+      LAYOUTS.vertical_clip,
+    );
+    expect(zoomHtml).toContain('data-active-tier="tier-2"');
+    expect(zoomHtml).toContain('Lọc 200 L/ngày');
+    expect(zoomHtml).not.toContain('data-landmark-id="lm-1"');
+    expect(zoomHtml).not.toContain('data-landmark-id="lm-2"');
+  });
 });
 
 describe('TakeawayCard', () => {

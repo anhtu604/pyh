@@ -1,5 +1,6 @@
 """FLUX background and branded Remotion still, cached by recipe and verified bytes."""
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -23,6 +24,7 @@ from healthvideo.visuals.flux import (
     generate_illustration,
     validate_illustration_png,
 )
+from healthvideo.visuals.mascot import mascot_asset
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BRAND_PROFILE_PATH = REPO_ROOT / "profiles/brand.vi.yaml"
@@ -45,12 +47,28 @@ def render_thumbnail(revision_root: Path, *, runner: RemotionRunner = _run) -> P
         raise ValueError("posts.yaml has no thumbnail recipe")
     spec = posts.thumbnail
     brand = load_brand_profile(BRAND_PROFILE_PATH)
-    logo = render_pyh_logo(brand, LogoVariant.REVERSE)
+    theme = spec.background_theme or "off_white"
+    logo_variant = LogoVariant.REVERSE if theme == "night" else LogoVariant.HORIZONTAL
+    logo = render_pyh_logo(brand, logo_variant)
+    mascot_bytes: bytes | None = None
+    mascot_filename: str | None = None
+    mascot_sha256: str | None = None
+    if spec.mascot_pose is not None:
+        mascot_bytes, mascot_ext = mascot_asset(brand, spec.mascot_pose)
+        mascot_filename = f"mascot-{spec.mascot_pose.value}{mascot_ext}"
+        mascot_sha256 = hashlib.sha256(mascot_bytes).hexdigest()
     prompt = spec.background_prompt + BACKGROUND_PROMPT_SUFFIX
     key = canonical_json_hash({
-        "thumbnail": spec.model_dump(), "brand": brand.model_dump(mode="json"),
-        "renderer": renderer_identity(), "logo": logo.decode(), "model": MODEL_ID,
-        "prompt": prompt, "size": [1280, 720], "recipe_version": 1,
+        "thumbnail": spec.model_dump(),
+        "brand": brand.model_dump(mode="json"),
+        "renderer": renderer_identity(),
+        "logo": logo.decode(),
+        "model": MODEL_ID,
+        "prompt": prompt,
+        "size": [1280, 720],
+        "background_theme": theme,
+        "mascot_sha256": mascot_sha256,
+        "recipe_version": 2,
     })
     directory = revision_root / "posts"
     output = directory / "thumbnail.png"
@@ -77,12 +95,18 @@ def render_thumbnail(revision_root: Path, *, runner: RemotionRunner = _run) -> P
         with Image.open(generated) as image:
             ImageOps.fit(image.convert("RGB"), (1280, 720)).save(staging / background.name)
         (staging / "logo.svg").write_bytes(logo)
+        if mascot_filename is not None and mascot_bytes is not None:
+            (staging / mascot_filename).write_bytes(mascot_bytes)
         shutil.copytree(REPO_ROOT / "video/public/fonts", staging / "fonts")
         props = {
             "headline": CLAIM_REF.sub("", spec.headline).strip(),
-            "background": background.name, "logo": "logo.svg",
+            "background": background.name,
+            "logo": "logo.svg",
+            "backgroundTheme": theme,
             "colors": brand.colors.model_dump(),
         }
+        if mascot_filename is not None:
+            props["mascot"] = mascot_filename
         props_path = staging / "props.json"
         props_path.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
         staged_output = staging / output.name

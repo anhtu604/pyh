@@ -142,6 +142,7 @@ describe('IsoInfographicStage (S6)', () => {
     const videoHtml = renderToStaticMarkup(<HealthVideo {...parsed} />);
     expect(videoHtml).toContain('data-isoinfo-stage="true"');
     expect(videoHtml).toContain('data-shorts-captions="true"');
-    expect(videoHtml).toContain('data-active="true"');
+    expect(videoHtml).not.toContain('data-active="true"');
+    expect(videoHtml).toContain('rgba(247, 244, 236, 0.9)');
   });
 });

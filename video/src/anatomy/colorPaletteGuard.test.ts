@@ -13,30 +13,25 @@ const SRC_ROOT = path.resolve(HERE, '..');
 const ALLOWED_BRAND_HEX = new Set(Object.values(brand).map((hex) => hex.toUpperCase()));
 
 /**
- * Legacy non-hepatic anatomy files from earlier topics (gout, vitamin C/oxalate,
+ * Legacy non-hepatic anatomy files from earlier topics (gout,
  * esophagus, cancer/muscle, cardiovascular) that still reference `anatomyColors`
  * or pre-standardization hexes pending topic-by-topic migration.
- * ZERO hepatic / PYH-003 components and ZERO files under `video/src/scalezoom/**`
- * are permitted here.
+ * ZERO hepatic / PYH-003 components, ZERO vitamin-C/oxalate diagrams, and
+ * ZERO files under `video/src/scalezoom/**` are permitted here.
  */
 const LEGACY_ANATOMY_ALLOWLIST: Readonly<Record<string, string>> = {
   'anatomy/ArterySection.tsx': 'Legacy cardiovascular topic (pre-S5); uses anatomyColors',
-  'anatomy/CalciumOxalateCrystal.tsx': 'Legacy vitamin-C/oxalate topic (pre-S5); uses local crystal hexes',
   'anatomy/EsophagusDiagram.tsx': 'Legacy esophagus topic (pre-S5); uses anatomyColors',
   'anatomy/GoutFootOverview.tsx': 'Legacy gout topic (pre-S5); uses anatomyColors + local skin hexes',
   'anatomy/Heart.tsx': 'Legacy cardiovascular topic (pre-S5); uses anatomyColors',
   'anatomy/InflammationSignal.tsx': 'Legacy gout topic (pre-S5); uses anatomyColors',
-  'anatomy/IntestinalVitaminCAbsorption.tsx': 'Legacy vitamin-C topic (pre-S5); uses local tissue hexes',
   'anatomy/MuscleProteinTurnover.tsx': 'Legacy cancer/muscle topic (pre-S5); uses anatomyColors',
   'anatomy/MuscleTumorAminoAcidBalance.tsx': 'Legacy cancer/muscle topic (pre-S5); uses anatomyColors',
   'anatomy/MuscleWastingSection.tsx': 'Legacy cancer/muscle topic (pre-S5); uses anatomyColors',
-  'anatomy/RenalTubuleOxalate.tsx': 'Legacy vitamin-C/oxalate topic (pre-S5); uses local renal hexes',
   'anatomy/TumorProteinUptake.tsx': 'Legacy cancer/muscle topic (pre-S5); uses anatomyColors',
   'anatomy/UrateCrystalCloseUp.tsx': 'Legacy gout topic (pre-S5); uses anatomyColors',
   'anatomy/UrateDeposition.tsx': 'Legacy gout topic (pre-S5); uses anatomyColors',
   'anatomy/UrateFluid.tsx': 'Legacy gout topic (pre-S5); uses anatomyColors',
-  'anatomy/VitaminCOxalatePathway.tsx': 'Legacy vitamin-C/oxalate topic (pre-S5); uses local hexes',
-  'anatomy/VitaminCTransport.tsx': 'Legacy vitamin-C topic (pre-S5); uses local hexes',
 };
 
 const HEX_PATTERN = /#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g;
@@ -109,6 +104,9 @@ describe('anatomy and scalezoom entity-color guard', () => {
     expect(findForbiddenColorLiterals('import {anatomyColors as c} from "./palette";')).toEqual([
       {kind: 'legacy_palette', token: 'anatomyColors'},
     ]);
+    expect(findForbiddenColorLiterals('stroke="#D8574B"')).toEqual([
+      {kind: 'hex', token: '#D8574B'},
+    ]);
     // Brand hexes and ENTITY_COLORS / hexToRgba helpers pass cleanly.
     expect(
       findForbiddenColorLiterals(
@@ -142,5 +140,18 @@ describe('anatomy and scalezoom entity-color guard', () => {
     }
 
     expect(failures).toEqual([]);
+  });
+
+  it('does not allowlist any of the 5 vitamin-C/oxalate conceptual diagrams', () => {
+    const vitaminCOxalateFiles = [
+      'anatomy/CalciumOxalateCrystal.tsx',
+      'anatomy/IntestinalVitaminCAbsorption.tsx',
+      'anatomy/RenalTubuleOxalate.tsx',
+      'anatomy/VitaminCOxalatePathway.tsx',
+      'anatomy/VitaminCTransport.tsx',
+    ];
+    for (const file of vitaminCOxalateFiles) {
+      expect(file in LEGACY_ANATOMY_ALLOWLIST).toBe(false);
+    }
   });
 });

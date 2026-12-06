@@ -12,7 +12,7 @@ type CaptionsProps = {
   text: string;
   durationInFrames: number;
   words?: Scene['words'];
-  /** 'styleA' uses static paged captions; 'shorts' uses 9:16 active-word highlight in Shorts/TikTok safe zone. */
+  /** 'styleA' uses static paged captions; 'shorts' uses static paged off_white 90% / navy captions in Shorts/TikTok safe zone. */
   variant?: 'styleA' | 'shorts';
   glossary?: readonly string[];
   hasMascot?: boolean;

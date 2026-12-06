@@ -3,6 +3,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
 import {LAYOUTS, LayoutContext, type FrameLayout} from '../layout';
+import {computeScaleChainAnatomyState} from '../components/r5/ScaleChain';
 import {
   R5_COMPONENT_IDS,
   RenderInputSchema,
@@ -702,4 +703,221 @@ with TemporaryDirectory() as tmp:
       expect(Math.max(...opacities)).toBeGreaterThanOrEqual(0.9);
     },
   );
+
+  it('S04-like ZoomChain with scale_bar omits raw tier="organ", reveals landmarks sequentially, and never clips at frame 355', () => {
+    const shot = makeShotForComponent('ZoomChain', {
+      id: 'SH-S04',
+      tier: 'organ',
+      start_frame: 0,
+      end_frame: 360,
+      actions: [
+        {
+          actor: 'filtrate',
+          compartment: 'kidney',
+          change: 'filter',
+          outcome: 'urine_formed',
+          start_frame: 0,
+          end_frame: 360,
+        },
+      ],
+      text_windows: [
+        {
+          kind: 'scale_bar',
+          text: 'Hai quả thận → Hệ tiết niệu → Lọc 200 L/ngày',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 360,
+        },
+        {
+          kind: 'label',
+          text: 'Hai quả thận',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 120,
+        },
+        {
+          kind: 'label',
+          text: 'Hệ tiết niệu',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 120,
+          end_frame: 260,
+        },
+        {
+          kind: 'label',
+          text: 'Lọc 200 L/ngày',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 260,
+          end_frame: 360,
+        },
+      ],
+    });
+    const scene = makeScene([shot], {id: 'S04', duration_frames: 360});
+    const extractLandmarksSection = (html: string): string => {
+      const start = html.indexOf('data-zoom-landmarks="true"');
+      const end = html.indexOf('data-r5-component="ScaleChain"');
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      return html.slice(start, end);
+    };
+
+    const html10 = renderScene(scene, LAYOUTS.youtube_long, 10);
+    expect(html10).not.toContain('data-tier-id="organ"');
+    expect(html10).not.toContain('>organ<');
+    const lm10 = extractLandmarksSection(html10);
+    expect(lm10).toContain('Hai quả thận');
+    expect(lm10).not.toContain('Hệ tiết niệu');
+    expect(lm10).not.toContain('Lọc 200 L/ngày');
+
+    const html120 = renderScene(scene, LAYOUTS.youtube_long, 120);
+    expect(html120).not.toContain('>organ<');
+    expect(extractLandmarksSection(html120)).toContain('Hệ tiết niệu');
+
+    const html260 = renderScene(scene, LAYOUTS.youtube_long, 260);
+    expect(html260).not.toContain('>organ<');
+    expect(extractLandmarksSection(html260)).toContain('Lọc 200 L/ngày');
+
+    for (const layout of [LAYOUTS.youtube_long, LAYOUTS.vertical_clip]) {
+      const html355 = renderScene(scene, layout, 355);
+      const lm355 = extractLandmarksSection(html355);
+      expect(lm355).toContain('Lọc 200 L/ngày');
+      const boxMatches = [
+        ...lm355.matchAll(
+          /data-landmark-id="[^"]+"[^>]*style="[^"]*left:([0-9.-]+)px;top:([0-9.-]+)px;width:([0-9.-]+)px;height:([0-9.-]+)px/g,
+        ),
+      ];
+      expect(boxMatches.length).toBeGreaterThanOrEqual(1);
+      for (const m of boxMatches) {
+        const left = Number(m[1]);
+        const top = Number(m[2]);
+        const width = Number(m[3]);
+        const height = Number(m[4]);
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(top).toBeGreaterThanOrEqual(0);
+        expect(left + width).toBeLessThanOrEqual(layout.frame.width);
+        expect(top + height).toBeLessThanOrEqual(layout.frame.height);
+      }
+    }
+  });
+
+  it('localizes ScaleChain tier="physiology" and tier="cellular" when no scale_bar is provided', () => {
+    const physiologyShot = makeShotForComponent('ScaleChain', {
+      id: 'SH-PHYS',
+      tier: 'physiology',
+      asset_paths: [],
+      text_windows: [],
+    });
+    const physiologyHtml = renderScene(makeScene([physiologyShot], {id: 'S10'}), LAYOUTS.youtube_long, 20);
+    expect(physiologyHtml).toContain('>Sinh lý<');
+    expect(physiologyHtml).not.toContain('>physiology<');
+
+    const cellularShot = makeShotForComponent('ScaleChain', {
+      id: 'SH-CELL',
+      tier: 'cellular',
+      asset_paths: [],
+      text_windows: [],
+    });
+    const cellularHtml = renderScene(makeScene([cellularShot], {id: 'S11'}), LAYOUTS.youtube_long, 20);
+    expect(cellularHtml).toContain('>Tế bào<');
+    expect(cellularHtml).not.toContain('>cellular<');
+  });
+
+  it('reveals labels progressively on single-action ScaleChain without anatomy.cues and preserves anatomy.cues progression', () => {
+    const shot = makeShotForComponent('ScaleChain', {
+      id: 'SH-S15',
+      tier: 'organ',
+      asset_paths: [],
+      start_frame: 0,
+      end_frame: 300,
+      actions: [
+        {
+          actor: 'oxalate',
+          compartment: 'tubule',
+          change: 'flow',
+          outcome: 'filtered',
+          start_frame: 0,
+          end_frame: 300,
+        },
+      ],
+      text_windows: [
+        {
+          kind: 'scale_bar',
+          text: 'Thận → Ống thận → Tinh thể',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 300,
+        },
+        {
+          kind: 'label',
+          text: 'Lòng ống thận',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 300,
+        },
+        {
+          kind: 'label',
+          text: 'Tế bào ống thận',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 300,
+        },
+        {
+          kind: 'label',
+          text: 'Oxalat hòa tan',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 300,
+        },
+      ],
+    });
+
+    const anatomyNoCues = {
+      subject: 'renal_tubule_oxalate' as const,
+      state: 'diseased' as const,
+      severity: 0.7,
+      motion: 'progressive',
+    };
+    const noCueEarly = computeScaleChainAnatomyState(shot, LAYOUTS.youtube_long, anatomyNoCues, 0);
+    const noCueLate = computeScaleChainAnatomyState(shot, LAYOUTS.youtube_long, anatomyNoCues, 290);
+    expect(noCueEarly.visibleLabels.length).toBeLessThan(3);
+    expect(noCueLate.visibleLabels.length).toBe(3);
+    expect(noCueEarly.activeLabelWindows.map((w) => w.text)).toEqual(['Lòng ống thận']);
+    expect(noCueLate.activeLabelWindows.map((w) => w.text)).toContain('Oxalat hòa tan');
+
+    const noCueScene = makeScene([shot], {
+      id: 'S15',
+      duration_frames: 300,
+      visual: 'anatomy_animation',
+      anatomy: anatomyNoCues,
+    });
+    const noCueHtml0 = renderScene(noCueScene, LAYOUTS.youtube_long, 0);
+    const noCueHtml290 = renderScene(noCueScene, LAYOUTS.youtube_long, 290);
+    expect(noCueHtml0).toContain('Lòng ống thận');
+    expect(noCueHtml0).not.toContain('Oxalat hòa tan');
+    expect(noCueHtml290).toContain('Oxalat hòa tan');
+
+    const anatomyWithCues = {
+      ...anatomyNoCues,
+      cues: [
+        {word: 'Lòng', action: 'flow', start_frame: 0},
+        {word: 'Tế', action: 'reclaim', start_frame: 100},
+        {word: 'Oxalat', action: 'crystallize', start_frame: 200},
+      ],
+    };
+    const cueState0 = computeScaleChainAnatomyState(shot, LAYOUTS.youtube_long, anatomyWithCues, 10);
+    const cueState1 = computeScaleChainAnatomyState(shot, LAYOUTS.youtube_long, anatomyWithCues, 110);
+    const cueState2 = computeScaleChainAnatomyState(shot, LAYOUTS.youtube_long, anatomyWithCues, 220);
+    expect(cueState0.visibleLabels.length).toBe(1);
+    expect(cueState1.visibleLabels.length).toBe(2);
+    expect(cueState2.visibleLabels.length).toBe(3);
+    expect(cueState0.cueProgress?.crystallize).toBe(0);
+    expect(cueState2.cueProgress?.crystallize).toBeGreaterThan(0);
+  });
 });

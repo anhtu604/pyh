@@ -139,8 +139,8 @@ it('rejects impossible fragments instead of rendering one-word pages', () => {
   expect(() => paginateCaptions(['a'.repeat(42), 'b'.repeat(42), 'c'.repeat(42), 'd'.repeat(42)], 42)).toThrow(/line budget/);
 });
 
-describe('Shorts 9:16 active-word highlight and safe zone', () => {
-  it('highlights the active Whisper-timed word on a high-contrast dark band inside TikTok/Shorts/Reels safe zones, and suppresses 16:9', () => {
+describe('Shorts 9:16 Style A static captions and safe zone', () => {
+  it('uses Style A off_white 90% / navy static captions inside TikTok/Shorts/Reels safe zones, and suppresses 16:9', () => {
     const safeNoMascot = shortsCaptionSafeBox(LAYOUTS.vertical_clip, false);
     const safeWithMascot = shortsCaptionSafeBox(LAYOUTS.vertical_clip, true);
     for (const box of [safeNoMascot, safeWithMascot]) {
@@ -154,16 +154,60 @@ describe('Shorts 9:16 active-word highlight and safe zone', () => {
       {text: 'mua', start_frame: 24, end_frame: 40},
       {text: 'thuốc', start_frame: 40, end_frame: 60},
     ];
-    clock.frame = 28;
-    const portraitHtml = renderToStaticMarkup(
+    const renderShorts = (frame: number) => {
+      clock.frame = frame;
+      return renderToStaticMarkup(
+        <LayoutContext.Provider value={LAYOUTS.vertical_clip}>
+          <Captions variant="shorts" text="Đừng tự mua thuốc" durationInFrames={90} words={words} />
+        </LayoutContext.Provider>,
+      );
+    };
+
+    const frameA = renderShorts(15);
+    const frameB = renderShorts(28);
+    expect(frameA).toContain('data-style-captions="true"');
+    expect(frameA).toContain('data-shorts-captions="true"');
+    expect(frameA).toContain('rgba(247, 244, 236, 0.9)');
+    expect(frameA).toContain('#12304A');
+    expect(frameA).not.toContain('rgba(18, 48, 74, 0.92)');
+    expect(frameA).not.toContain('data-active');
+    expect(frameA).not.toContain('#F4B942');
+    expect(frameA).toEqual(frameB);
+
+    // Optional first-use glossary term highlights once with #F4B942 + navy ink
+    clock.frame = 10;
+    const glossaryHtml = renderToStaticMarkup(
       <LayoutContext.Provider value={LAYOUTS.vertical_clip}>
-        <Captions variant="shorts" text="Đừng tự mua thuốc" durationInFrames={90} words={words} />
+        <Captions
+          variant="shorts"
+          text="Tế bào gan khỏe rồi tế bào gan hỏng."
+          durationInFrames={90}
+          glossary={['tế bào gan']}
+        />
       </LayoutContext.Provider>,
     );
-    expect(portraitHtml).toContain('data-shorts-captions="true"');
-    expect(portraitHtml).toContain('data-active="true"');
-    expect(portraitHtml).toContain('mua');
-    expect(portraitHtml).toContain('#F4B942');
+    expect(glossaryHtml.match(/data-term-group="true"/g)).toHaveLength(1);
+    expect(glossaryHtml).toContain('#F4B942');
+    expect(glossaryHtml).toContain('#12304A');
+
+    // 3D.17 negation-safe paging keeps "không phải" together with "ai" on its page
+    const textContent = (html: string) => html.replace(/<[^>]+>/g, '');
+    const negationText = 'Công bằng mà nói, không phải ai cố nuốt cơm cũng bị thủng.';
+    clock.frame = 0;
+    const negPage0 = textContent(renderToStaticMarkup(
+      <LayoutContext.Provider value={LAYOUTS.vertical_clip}>
+        <Captions variant="shorts" text={negationText} durationInFrames={180} />
+      </LayoutContext.Provider>,
+    ));
+    expect(negPage0).toBe('Công bằng mà nói,');
+
+    clock.frame = 60;
+    const negPage1 = textContent(renderToStaticMarkup(
+      <LayoutContext.Provider value={LAYOUTS.vertical_clip}>
+        <Captions variant="shorts" text={negationText} durationInFrames={180} />
+      </LayoutContext.Provider>,
+    ));
+    expect(negPage1).toContain('không phải ai');
 
     // Smooth fallback when timed words are absent (even with < 4 words)
     clock.frame = 10;

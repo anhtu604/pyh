@@ -8,6 +8,7 @@ import {
   checkLiverLeakClock,
   checkR5Scene,
   checkShot,
+  extractShotTiers,
   resolveAndCheckShotAssets,
   type AssetLike,
 } from './componentRules';
@@ -398,5 +399,53 @@ describe('componentRules.checkShot', () => {
     expect(checkR5Scene(scene, []).map((i) => i.code)).toContain(
       'component.R5ShotScene.missing_resolved_shots',
     );
+  });
+});
+
+describe('extractShotTiers', () => {
+  it('localizes English tier codes to Vietnamese while preserving stable ids', () => {
+    const physiologyShot = makeShot('ScaleChain', {id: 'SH01', tier: 'physiology', text_windows: []});
+    const organShot = makeShot('ScaleChain', {id: 'SH02', tier: 'organ', text_windows: []});
+    const pathwayShot = makeShot('ScaleChain', {id: 'SH03', tier: 'pathway', text_windows: []});
+    const cellularShot = makeShot('ScaleChain', {id: 'SH04', tier: 'cellular', text_windows: []});
+
+    const tiers = extractShotTiers(physiologyShot, [
+      physiologyShot,
+      organShot,
+      pathwayShot,
+      cellularShot,
+    ]);
+
+    expect(tiers).toEqual([
+      {id: 'physiology', label: 'Sinh lý'},
+      {id: 'organ', label: 'Cơ quan'},
+      {id: 'pathway', label: 'Con đường chuyển hóa'},
+      {id: 'cellular', label: 'Tế bào'},
+    ]);
+  });
+
+  it('prioritizes storyboard Vietnamese scale_bar text_windows over fallback shot tiers', () => {
+    const shot = makeShot('ScaleChain', {
+      tier: 'organ',
+      text_windows: [
+        {
+          kind: 'scale_bar',
+          text: 'Cơ thể → Thực quản → Thành thực quản',
+          claim_ids: ['C01'],
+          exception_reason: null,
+          start_frame: 0,
+          end_frame: 180,
+        },
+      ],
+    });
+    const otherShot = makeShot('ZoomChain', {id: 'SH02', tier: 'cellular', text_windows: []});
+
+    const tiers = extractShotTiers(shot, [shot, otherShot]);
+
+    expect(tiers).toEqual([
+      {id: 'Cơ thể', label: 'Cơ thể'},
+      {id: 'Thực quản', label: 'Thực quản'},
+      {id: 'Thành thực quản', label: 'Thành thực quản'},
+    ]);
   });
 });

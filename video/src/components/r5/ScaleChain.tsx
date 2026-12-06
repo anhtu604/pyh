@@ -16,6 +16,7 @@ import {
   type FrameLayout,
 } from '../../layout';
 import type {Anatomy, ResolvedR5Shot} from '../../types';
+import {localizeTierLabel} from './tierLabels';
 
 /** Brand palette tokens required by R5 (navy, teal, yellow, warm off-white). */
 export const R5_PALETTE = {
@@ -77,6 +78,7 @@ export type ScaleChainAnatomyState = {
     id: string;
     text: string;
     claimIds: readonly string[];
+    startFrame?: number;
   }>;
   camera: {
     scale: number;
@@ -147,12 +149,16 @@ export const computeScaleChainGeometry = (
   const activeIndex = activeTierId ? tiers.findIndex((t) => t.id === activeTierId) : -1;
 
   const box: Box = portrait
-    ? {left: 48, top: 88, width: layout.frame.width - 96, height: 64}
-    : {left: 48, top: 32, width: Math.min(layout.frame.width - 96, 1200), height: 58};
+    ? {left: 48, top: 82, width: layout.frame.width - 96, height: 74}
+    : {left: 48, top: 24, width: layout.frame.width - 96, height: 68};
 
-  // In 9:16 portrait mode, compact long chains (> 4 tiers) around the active tier
-  // so viewers always see where they are without overflowing the 1080px width.
-  const compacted = portrait && tiers.length > 4;
+  // In 9:16 portrait mode, compact long chains (> 4 tiers) or long Vietnamese label chains
+  // around the active tier so viewers always see where they are without overflowing 984px width.
+  const totalLabelChars = tiers.reduce(
+    (sum, t) => sum + Array.from(localizeTierLabel(t.label)).length,
+    0,
+  );
+  const compacted = portrait && (tiers.length > 4 || (tiers.length > 2 && totalLabelChars > 34));
   let indices: number[];
   if (!compacted) {
     indices = tiers.map((_, i) => i);
@@ -166,7 +172,7 @@ export const computeScaleChainGeometry = (
     const tier = tiers[index];
     return {
       id: tier.id,
-      label: tier.label,
+      label: localizeTierLabel(tier.label),
       index,
       active: index === activeIndex,
       visited: activeIndex >= 0 && index < activeIndex,
@@ -229,10 +235,10 @@ export const computeScaleChainAnatomyState = (
   }
 
   const cueActions = ANATOMY_CUE_ACTIONS[anatomy.subject] ?? [];
+  const resolvedAnatomyCues = (anatomy.cues ?? []).filter((c) => c.start_frame !== undefined);
   let cueProgress: Record<string, number> | undefined;
   if (cueActions.length > 0) {
     const result: Record<string, number> = Object.fromEntries(cueActions.map((a) => [a, 0]));
-    const resolvedAnatomyCues = (anatomy.cues ?? []).filter((c) => c.start_frame !== undefined);
     for (const cue of resolvedAnatomyCues) {
       const start = cue.start_frame!;
       const next = resolvedAnatomyCues
@@ -267,26 +273,62 @@ export const computeScaleChainAnatomyState = (
   const allLabelIds = Object.keys(ANATOMY_LABELS[anatomy.subject] ?? {});
   let visibleLabels: string[] = [];
   if (allLabelIds.length > 0) {
-    if (actions.length > 0) {
+    if (resolvedAnatomyCues.length > 0) {
+      const startedCues = resolvedAnatomyCues.filter((c) => frame >= c.start_frame!).length;
+      const count = Math.max(
+        1,
+        Math.min(
+          allLabelIds.length,
+          Math.ceil((Math.max(1, startedCues) / resolvedAnatomyCues.length) * allLabelIds.length),
+        ),
+      );
+      visibleLabels = allLabelIds.slice(0, count);
+    } else if (actions.length > 1) {
       const ratio = (activeActionIndex + 1) / actions.length;
       const count = Math.max(1, Math.min(allLabelIds.length, Math.ceil(ratio * allLabelIds.length)));
       visibleLabels = allLabelIds.slice(0, count);
     } else {
-      const count = Math.max(
-        1,
-        Math.min(allLabelIds.length, Math.ceil((0.25 + 0.75 * shotProgress) * allLabelIds.length)),
-      );
+      const stepFrames = Math.min(105, Math.max(1, Math.floor(duration / allLabelIds.length)));
+      const count = Math.min(allLabelIds.length, 1 + Math.floor(localFrame / stepFrames));
       visibleLabels = allLabelIds.slice(0, count);
     }
   }
 
-  const activeLabelWindows = shot.text_windows
-    .filter((w) => w.kind === 'label' && frame >= w.start_frame && frame < w.end_frame)
-    .slice(0, R5_MAX_SIMULTANEOUS_LABELS)
-    .map((w, idx) => ({
-      id: `${shot.id}-label-${idx}`,
-      text: w.text,
-      claimIds: w.claim_ids,
+  const labelWindows = shot.text_windows.filter((w) => w.kind === 'label');
+  const sameWindowGroups = new Map<string, number[]>();
+  labelWindows.forEach((w, idx) => {
+    const key = `${w.start_frame}:${w.end_frame}`;
+    const group = sameWindowGroups.get(key) ?? [];
+    group.push(idx);
+    sameWindowGroups.set(key, group);
+  });
+
+  const activeLabelWindows = labelWindows
+    .map((w, idx) => {
+      const key = `${w.start_frame}:${w.end_frame}`;
+      const sameWindowGroup = sameWindowGroups.get(key)!;
+      let revealStart = w.start_frame;
+      if (sameWindowGroup.length >= 2) {
+        const posInGroup = sameWindowGroup.indexOf(idx);
+        const groupDur = Math.max(1, w.end_frame - w.start_frame);
+        const stepFrames = Math.min(105, Math.max(1, Math.floor(groupDur / sameWindowGroup.length)));
+        revealStart = w.start_frame + posInGroup * stepFrames;
+      }
+      return {
+        id: `${shot.id}-label-${idx}`,
+        text: w.text,
+        claimIds: w.claim_ids,
+        startFrame: revealStart,
+        endFrame: w.end_frame,
+      };
+    })
+    .filter((w) => frame >= w.startFrame && frame < w.endFrame)
+    .slice(-R5_MAX_SIMULTANEOUS_LABELS)
+    .map(({id, text, claimIds, startFrame}) => ({
+      id,
+      text,
+      claimIds,
+      startFrame,
     }));
 
   const severity = anatomy.state === 'normal' ? 0 : anatomy.severity;
@@ -360,13 +402,13 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
         display: 'inline-flex',
         alignItems: 'center',
         gap: portrait ? 6 : 8,
-        padding: portrait ? '8px 14px' : '8px 18px',
+        padding: portrait ? '8px 18px' : '8px 22px',
         borderRadius: 999,
         backgroundColor: 'rgba(255, 255, 255, 0.94)',
         border: `2.5px solid ${R5_PALETTE.navy}`,
         boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
         fontFamily: FONT_FAMILY,
-        fontSize: portrait ? 22 : 20,
+        fontSize: portrait ? 28 : 30,
         fontWeight: 800,
         opacity: Number(enterOpacity.toFixed(3)),
         boxSizing: 'border-box',
@@ -385,7 +427,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
             data-tier-id={tier.id}
             data-tier-active={String(tier.active)}
             style={{
-              padding: portrait ? '4px 12px' : '3px 12px',
+              padding: portrait ? '5px 14px' : '5px 16px',
               borderRadius: 999,
               backgroundColor: tier.active ? R5_PALETTE.teal : 'transparent',
               color: tier.active
@@ -479,38 +521,59 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
               maxWidth: Math.min(420, anatomyState.stageBox.width - 48),
             }}
           >
-            {anatomyState.activeLabelWindows.map((win) => (
-              <div
-                key={win.id}
-                data-scalechain-label={win.id}
-                data-claim-ids={win.claimIds.join(',')}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '8px 18px',
-                  borderRadius: 999,
-                  backgroundColor: 'rgba(247, 244, 236, 0.96)',
-                  border: `2.5px solid ${R5_PALETTE.navy}`,
-                  boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
-                  fontFamily: FONT_FAMILY,
-                  fontSize: portrait ? 24 : 24,
-                  fontWeight: 800,
-                  color: R5_PALETTE.navy,
-                }}
-              >
-                <span
+            {anatomyState.activeLabelWindows.map((win, idx) => {
+              const labelStart = win.startFrame ?? shot.start_frame;
+              const labelAge = Math.max(0, effectiveFrame - labelStart);
+              const fadeProgress = r5EaseOut(labelAge / 12);
+              const pillOpacity = Number(
+                (labelStart <= shot.start_frame
+                  ? 0.9 + 0.1 * fadeProgress
+                  : 0.2 + 0.8 * fadeProgress
+                ).toFixed(3),
+              );
+              const isNewest = idx === anatomyState.activeLabelWindows.length - 1;
+              const pulseProgress =
+                isNewest && labelAge < 24 ? Math.sin((labelAge / 12) * Math.PI) : 0;
+              const pillScale = Number((1 + 0.02 * Math.max(0, pulseProgress)).toFixed(4));
+              return (
+                <div
+                  key={win.id}
+                  data-scalechain-label={win.id}
+                  data-claim-ids={win.claimIds.join(',')}
+                  data-label-newest={String(isNewest)}
                   style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 5,
-                    backgroundColor: R5_PALETTE.teal,
-                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '8px 18px',
+                    borderRadius: 999,
+                    backgroundColor: 'rgba(247, 244, 236, 0.96)',
+                    border: `2.5px solid ${isNewest ? R5_PALETTE.teal : R5_PALETTE.navy}`,
+                    boxShadow: isNewest
+                      ? '0 8px 20px rgba(24, 166, 166, 0.24)'
+                      : '0 6px 16px rgba(18, 48, 74, 0.12)',
+                    fontFamily: FONT_FAMILY,
+                    fontSize: portrait ? 24 : 24,
+                    fontWeight: 800,
+                    color: R5_PALETTE.navy,
+                    opacity: pillOpacity,
+                    transform: `scale(${pillScale})`,
+                    transformOrigin: 'left center',
                   }}
-                />
-                <span>{win.text}</span>
-              </div>
-            ))}
+                >
+                  <span
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 5,
+                      backgroundColor: isNewest ? R5_PALETTE.yellow : R5_PALETTE.teal,
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span>{win.text}</span>
+                </div>
+              );
+            })}
           </div>
         ) : null}
 

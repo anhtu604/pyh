@@ -5,11 +5,13 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from healthvideo.domain.brand import MascotPose, load_brand_profile
 from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.render import thumbnail
 from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
 from healthvideo.tts.silent import SilentTTS
+from healthvideo.visuals.mascot import mascot_asset
 from healthvideo.workflows.gate_review import approve_gate
 from healthvideo.workflows.package import package_project
 from healthvideo.workflows.produce import produce_project
@@ -19,10 +21,15 @@ from tests.helpers import advance_v2_project_to_video_review, create_v2_project_
 NOW = datetime(2026, 10, 23, tzinfo=UTC)
 
 
-def add_thumbnail(root, headline="5 điều cần biết [claim:C01]"):
+def add_thumbnail(root, headline="5 điều cần biết [claim:C01]", **extra):
     path = root / "posts/posts.yaml"
     data = read_yaml(path)
-    data["thumbnail"] = {"headline": headline, "background_prompt": "A quiet heart illustration", "seed": 7}
+    data["thumbnail"] = {
+        "headline": headline,
+        "background_prompt": "A quiet heart illustration",
+        "seed": 7,
+        **extra,
+    }
     write_yaml_atomic(path, data)
 
 
@@ -150,3 +157,90 @@ def test_package_copies_approved_thumbnail(tmp_path):
     assert (publish / "thumbnail.png").read_bytes() == (root / "posts/thumbnail.png").read_bytes()
     manifest = json.loads((publish / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["payload_sha256"]["thumbnail.png"] == sha256_file(publish / "thumbnail.png")
+
+
+def test_thumbnail_stages_mascot_and_off_white_theme(tmp_path):
+    project = create_v2_project_fixture(tmp_path)
+    root = project / "revisions/001"
+    add_thumbnail(
+        root,
+        headline="Vì sao tăng huyết áp?",
+        mascot_pose="thinking",
+        background_theme="off_white",
+    )
+    brand = load_brand_profile(thumbnail.BRAND_PROFILE_PATH)
+    expected_mascot_bytes, expected_ext = mascot_asset(brand, MascotPose.THINKING)
+    assert expected_ext == ".png"
+    calls = []
+
+    def inspect(argv):
+        calls.append(argv)
+        public_dir = Path(argv[argv.index("--public-dir") + 1])
+        props = json.loads(Path(argv[argv.index("--props") + 1]).read_text(encoding="utf-8"))
+        assert props["mascot"] == "mascot-thinking.png"
+        assert props["backgroundTheme"] == "off_white"
+        assert (public_dir / "mascot-thinking.png").read_bytes() == expected_mascot_bytes
+        logo_svg = (public_dir / "logo.svg").read_text(encoding="utf-8")
+        assert '<path id="pyh-wordmark" fill="#12304A"' in logo_svg
+        return runner(argv)
+
+    thumbnail.render_thumbnail(root, runner=inspect)
+    assert len(calls) == 1
+
+    # Cache hit with unchanged mascot_pose and background_theme
+    thumbnail.render_thumbnail(root, runner=inspect)
+    assert len(calls) == 1
+
+    # Invalidates cache when mascot_pose changes
+    add_thumbnail(
+        root,
+        headline="Vì sao tăng huyết áp?",
+        mascot_pose="caution",
+        background_theme="off_white",
+    )
+
+    def inspect_caution(argv):
+        calls.append(argv)
+        props = json.loads(Path(argv[argv.index("--props") + 1]).read_text(encoding="utf-8"))
+        assert props["mascot"] == "mascot-caution.png"
+        return runner(argv)
+
+    thumbnail.render_thumbnail(root, runner=inspect_caution)
+    assert len(calls) == 2
+
+    # Invalidates cache when background_theme changes
+    add_thumbnail(
+        root,
+        headline="Vì sao tăng huyết áp?",
+        mascot_pose="caution",
+        background_theme="night",
+    )
+
+    def inspect_night(argv):
+        calls.append(argv)
+        public_dir = Path(argv[argv.index("--public-dir") + 1])
+        props = json.loads(Path(argv[argv.index("--props") + 1]).read_text(encoding="utf-8"))
+        assert props["backgroundTheme"] == "night"
+        logo_svg = (public_dir / "logo.svg").read_text(encoding="utf-8")
+        assert '<path id="pyh-wordmark" fill="#F7F4EC"' in logo_svg
+        return runner(argv)
+
+    thumbnail.render_thumbnail(root, runner=inspect_night)
+    assert len(calls) == 3
+
+
+def test_thumbnail_night_theme_uses_reverse_logo(tmp_path):
+    project = create_v2_project_fixture(tmp_path)
+    root = project / "revisions/001"
+    add_thumbnail(root, background_theme="night")
+
+    def inspect(argv):
+        public_dir = Path(argv[argv.index("--public-dir") + 1])
+        props = json.loads(Path(argv[argv.index("--props") + 1]).read_text(encoding="utf-8"))
+        assert props["backgroundTheme"] == "night"
+        assert "mascot" not in props
+        logo_svg = (public_dir / "logo.svg").read_text(encoding="utf-8")
+        assert '<path id="pyh-wordmark" fill="#F7F4EC"' in logo_svg
+        return runner(argv)
+
+    thumbnail.render_thumbnail(root, runner=inspect)

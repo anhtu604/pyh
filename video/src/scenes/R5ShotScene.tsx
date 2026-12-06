@@ -30,6 +30,7 @@ import {
   type TakeawayStageVisual,
 } from '../components/r5/TakeawayCard';
 import {VnLabSheet, type VnLabRow} from '../components/r5/VnLabSheet';
+import {localizeTierLabel} from '../components/r5/tierLabels';
 import {ZoomChain, type ZoomAnchor, type ZoomLandmark} from '../components/r5/ZoomChain';
 import {useLayout, type FrameLayout} from '../layout';
 import {
@@ -161,6 +162,45 @@ const DEFAULT_ILLUSTRATIVE_CURVE: readonly DistributionPoint[] = [
   {x: 1.0, y: 0.04},
 ];
 
+const resolveScaleChainActiveTierId = (
+  shot: ResolvedR5Shot,
+  tiers: readonly ScaleTier[],
+  frame: number,
+): string => {
+  const hasExplicitScaleBar = shot.text_windows.some((w) => w.kind === 'scale_bar');
+  const tierInList = Boolean(shot.tier && tiers.some((t) => t.id === shot.tier));
+  if (hasExplicitScaleBar && !tierInList) {
+    if (shot.actions.length > 1) {
+      let activeActionIdx = shot.actions.findIndex(
+        (a) => frame >= a.start_frame && frame < a.end_frame,
+      );
+      if (activeActionIdx < 0) {
+        if (frame < shot.actions[0].start_frame) {
+          activeActionIdx = 0;
+        } else {
+          let lastStarted = 0;
+          for (let i = 0; i < shot.actions.length; i++) {
+            if (frame >= shot.actions[i].start_frame) {
+              lastStarted = i;
+            }
+          }
+          activeActionIdx = lastStarted;
+        }
+      }
+      const clampedIdx = Math.max(0, Math.min(tiers.length - 1, activeActionIdx));
+      return tiers[clampedIdx].id;
+    }
+    const duration = Math.max(1, shot.end_frame - shot.start_frame);
+    const localFrame = Math.max(0, frame - shot.start_frame);
+    const idx = Math.max(
+      0,
+      Math.min(tiers.length - 1, Math.floor((localFrame / duration) * tiers.length)),
+    );
+    return tiers[idx].id;
+  }
+  return shot.tier ?? tiers[0].id;
+};
+
 const renderScaleChain: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
   assertShotValid(scene, shot, allShots, assets);
   const tiers = extractTiers(shot, allShots);
@@ -170,7 +210,7 @@ const renderScaleChain: R5ShotRenderer = ({scene, shot, allShots, layout, assets
       layout={layout}
       assets={assets}
       tiers={tiers}
-      activeTierId={shot.tier ?? tiers[0].id}
+      activeTierId={resolveScaleChainActiveTierId(shot, tiers, frame)}
       anatomy={scene.anatomy ?? null}
       frame={frame}
     />
@@ -198,6 +238,8 @@ const renderZoomChain: R5ShotRenderer = ({
           x: Math.min(0.78, 0.28 + idx * 0.24),
           y: Math.min(0.78, 0.34 + idx * 0.22),
           claimIds: w.claim_ids,
+          startFrame: w.start_frame,
+          endFrame: w.end_frame,
         }))
       : shot.actions.map((action, idx) => ({
           id: `${shot.id}-action-lm-${idx}`,
@@ -205,6 +247,8 @@ const renderZoomChain: R5ShotRenderer = ({
           x: Math.min(0.78, 0.3 + idx * 0.22),
           y: Math.min(0.78, 0.36 + idx * 0.2),
           claimIds: [],
+          startFrame: action.start_frame,
+          endFrame: action.end_frame,
         }));
 
   const fromTierId = previousShot?.tier ?? tier;
@@ -213,12 +257,15 @@ const renderZoomChain: R5ShotRenderer = ({
   const toAnchor: ZoomAnchor = {tierId: toTierId, x: 0.62, y: 0.54, radius: 48};
 
   const baseTiers = extractTiers(shot, allShots);
-  const tierIds = new Set(baseTiers.map((t) => t.id));
+  const hasExplicitScaleBar = shot.text_windows.some((w) => w.kind === 'scale_bar');
   const tiers: ScaleTier[] = [...baseTiers];
-  for (const required of [fromTierId, toTierId]) {
-    if (!tierIds.has(required)) {
-      tierIds.add(required);
-      tiers.push({id: required, label: required});
+  if (!hasExplicitScaleBar) {
+    const tierIds = new Set(baseTiers.map((t) => t.id));
+    for (const required of [fromTierId, toTierId]) {
+      if (!tierIds.has(required)) {
+        tierIds.add(required);
+        tiers.push({id: required, label: localizeTierLabel(required)});
+      }
     }
   }
 

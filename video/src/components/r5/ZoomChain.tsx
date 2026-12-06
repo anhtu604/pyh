@@ -39,6 +39,8 @@ export type ZoomLandmark = {
   y: number;
   claimIds: readonly string[];
   dotColor?: string;
+  startFrame?: number;
+  endFrame?: number;
 };
 
 export type ZoomBodyOrientation = 'patient_right_on_screen_left' | 'none';
@@ -78,6 +80,10 @@ export type ZoomChainGeometry = {
     claimIds: readonly string[];
     dotColor: string;
     box: Box;
+    anchorScreen: {x: number; y: number};
+    visible: boolean;
+    active: boolean;
+    opacity: number;
   }>;
   resolvedAssetPath: string | null;
 };
@@ -86,6 +92,47 @@ const DEFAULT_ZOOM_FRAMES = 20;
 const DEFAULT_MAX_ZOOM_SCALE = 2.2;
 const LABEL_PILL_HEIGHT = 48;
 const LABEL_PILL_WIDTH = 240;
+
+const deOverlapVisibleLandmarks = (
+  boxes: ZoomChainGeometry['landmarkBoxes'],
+  safeTop: number,
+  safeBottom: number,
+): void => {
+  const visibleIndices = boxes
+    .map((item, idx) => ({item, idx}))
+    .filter(({item}) => item.visible)
+    .sort((a, b) => a.item.box.top - b.item.box.top || a.idx - b.idx)
+    .map(({idx}) => idx);
+
+  if (visibleIndices.length <= 1) {
+    return;
+  }
+
+  const minGap = 12;
+  const maxTop = Math.max(safeTop, safeBottom - LABEL_PILL_HEIGHT);
+  const overlapsHorizontally = (a: Box, b: Box): boolean =>
+    a.left < b.left + b.width + minGap && b.left < a.left + a.width + minGap;
+
+  for (let i = 1; i < visibleIndices.length; i += 1) {
+    const cur = boxes[visibleIndices[i]].box;
+    for (let j = 0; j < i; j += 1) {
+      const prev = boxes[visibleIndices[j]].box;
+      if (overlapsHorizontally(prev, cur) && cur.top < prev.top + prev.height + minGap) {
+        cur.top = Math.min(maxTop, prev.top + prev.height + minGap);
+      }
+    }
+  }
+
+  for (let i = visibleIndices.length - 2; i >= 0; i -= 1) {
+    const cur = boxes[visibleIndices[i]].box;
+    for (let j = i + 1; j < visibleIndices.length; j += 1) {
+      const next = boxes[visibleIndices[j]].box;
+      if (overlapsHorizontally(cur, next) && cur.top + cur.height + minGap > next.top) {
+        cur.top = Math.max(safeTop, next.top - cur.height - minGap);
+      }
+    }
+  }
+};
 
 const matchRevisionAssetPath = (
   shot: ResolvedR5Shot,
@@ -144,32 +191,114 @@ export const computeZoomChainGeometry = (
 
   const zoomStart = Math.max(0, duration - transitionFrames);
   const progress = r5EaseInOut((localFrame - zoomStart) / transitionFrames);
-  const scale = r5Lerp(1, maxScale, progress);
+  const holdScale = 1 + 0.04 * r5Clamp01(localFrame / Math.max(1, zoomStart));
+  const scale = r5Lerp(holdScale, maxScale, progress);
   const stageCenterX = stageBox.left + stageBox.width / 2;
   const stageCenterY = stageBox.top + stageBox.height / 2;
   const tx = r5Lerp(0, (stageCenterX - toX) * 0.45, progress);
   const ty = r5Lerp(0, (stageCenterY - toY) * 0.45, progress);
+  const originX = toX;
+  const originY = toY;
 
-  const maxLabelBottom = portrait ? portraitBottom - 12 : layout.frame.height - 24;
-  const landmarkBoxes = props.landmarks.map((landmark) => {
-    const rawLeft = stageBox.left + r5Clamp01(landmark.x) * stageBox.width - LABEL_PILL_WIDTH / 2;
-    const rawTop = stageBox.top + r5Clamp01(landmark.y) * stageBox.height - LABEL_PILL_HEIGHT / 2;
-    const left = Math.max(
-      stageBox.left + 16,
-      Math.min(rawLeft, stageBox.left + stageBox.width - LABEL_PILL_WIDTH - 16),
+  const explicitStartFrames = props.landmarks
+    .map((lm) => lm.startFrame)
+    .filter((v): v is number => v !== undefined);
+  const hasCueTiming =
+    new Set(explicitStartFrames).size > 1 ||
+    explicitStartFrames.some((sf) => sf > props.shot.start_frame);
+
+  const preZoomFrames = Math.max(1, zoomStart > 0 ? zoomStart : duration);
+  const stepFrames =
+    props.landmarks.length > 1
+      ? Math.min(105, Math.max(1, Math.floor(preZoomFrames / props.landmarks.length)))
+      : preZoomFrames;
+
+  const timings = props.landmarks.map((lm, idx) => {
+    const revealFrame = hasCueTiming
+      ? (lm.startFrame ?? props.shot.start_frame)
+      : props.shot.start_frame + idx * stepFrames;
+    const hideFrame = hasCueTiming
+      ? (lm.endFrame ?? props.shot.end_frame)
+      : idx + 1 < props.landmarks.length
+        ? props.shot.start_frame + (idx + 1) * stepFrames
+        : props.shot.end_frame;
+    return {
+      revealFrame,
+      hideFrame,
+      revealed: rawFrame >= revealFrame,
+    };
+  });
+
+  let activeIndex = -1;
+  for (let i = timings.length - 1; i >= 0; i -= 1) {
+    const t = timings[i];
+    if (t.revealed && rawFrame >= t.revealFrame && rawFrame < t.hideFrame) {
+      activeIndex = i;
+      break;
+    }
+  }
+  if (activeIndex < 0) {
+    for (let i = timings.length - 1; i >= 0; i -= 1) {
+      if (timings[i].revealed) {
+        activeIndex = i;
+        break;
+      }
+    }
+  }
+
+  const charW = portrait ? 15.5 : 16.5;
+  const safeLeft = portrait ? 48 : 60;
+  const safeRight = layout.frame.width - safeLeft;
+  const maxPillWidth = safeRight - safeLeft;
+  const safeTop = stageBox.top + 16;
+  const safeBottom = portrait ? portraitBottom - 12 : layout.frame.height - 60;
+  const maxTop = Math.max(safeTop, safeBottom - LABEL_PILL_HEIGHT);
+
+  const landmarkBoxes = props.landmarks.map((landmark, idx) => {
+    const {revealFrame, revealed} = timings[idx];
+    const active = idx === activeIndex;
+    const visible = revealed && !(progress > 0 && hasCueTiming && !active);
+
+    const revealLocal = Math.max(0, rawFrame - revealFrame);
+    const activeOpacity =
+      idx === 0 && revealFrame === props.shot.start_frame
+        ? Number((0.94 + 0.06 * r5EaseOut(revealLocal / 10)).toFixed(3))
+        : Number(Math.min(1, 0.25 + 0.75 * r5EaseOut(revealLocal / 10)).toFixed(3));
+    const opacity = !visible ? 0 : active ? activeOpacity : 0.58;
+
+    const px = stageBox.left + r5Clamp01(landmark.x) * stageBox.width;
+    const py = stageBox.top + r5Clamp01(landmark.y) * stageBox.height;
+    const screenX = originX + (px - originX) * scale + tx;
+    const screenY = originY + (py - originY) * scale + ty;
+
+    const pillWidth = Math.min(
+      maxPillWidth,
+      Math.max(LABEL_PILL_WIDTH, Math.ceil(Array.from(landmark.label).length * charW + 76)),
     );
-    const top = Math.max(
-      stageBox.top + 16,
-      Math.min(rawTop, Math.min(stageBox.top + stageBox.height, maxLabelBottom) - LABEL_PILL_HEIGHT - 16),
-    );
+    const rawLeft = screenX - pillWidth / 2;
+    const rawTop = screenY - LABEL_PILL_HEIGHT / 2;
+    const left = Math.max(safeLeft, Math.min(rawLeft, safeRight - pillWidth));
+    const top = Math.max(safeTop, Math.min(rawTop, maxTop));
+
+    const anchorScreen = {
+      x: Math.max(safeLeft, Math.min(screenX, safeRight)),
+      y: Math.max(safeTop, Math.min(screenY, safeBottom)),
+    };
+
     return {
       id: landmark.id,
       label: landmark.label,
       claimIds: landmark.claimIds,
       dotColor: landmark.dotColor ?? R5_PALETTE.teal,
-      box: {left, top, width: LABEL_PILL_WIDTH, height: LABEL_PILL_HEIGHT},
+      box: {left, top, width: pillWidth, height: LABEL_PILL_HEIGHT},
+      anchorScreen,
+      visible,
+      active,
+      opacity,
     };
   });
+
+  deOverlapVisibleLandmarks(landmarkBoxes, safeTop, safeBottom);
 
   return {
     stageBox,
@@ -180,8 +309,8 @@ export const computeZoomChainGeometry = (
       scale,
       tx,
       ty,
-      originX: toX,
-      originY: toY,
+      originX,
+      originY,
       progress,
     },
     landmarkBoxes,
@@ -237,6 +366,31 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
   const localToX = geom.toPoint.x - geom.stageBox.left;
   const localToY = geom.toPoint.y - geom.stageBox.top;
 
+  const visibleLandmarks = geom.landmarkBoxes.filter((item) => item.visible);
+  const activeLandmarkIdx = Math.max(
+    0,
+    geom.landmarkBoxes.findIndex((item) => item.active),
+  );
+  const resolvedScaleActiveTierId =
+    tiers && tiers.length > 0
+      ? tiers.some((t) => t.id === fromAnchor.tierId)
+        ? fromAnchor.tierId
+        : tiers[Math.min(tiers.length - 1, activeLandmarkIdx)].id
+      : fromAnchor.tierId;
+
+  const orientationBadgeStyle: React.CSSProperties = {
+    position: 'absolute',
+    top: 20,
+    padding: '6px 16px',
+    borderRadius: 999,
+    backgroundColor: 'rgba(247, 244, 236, 0.94)',
+    border: `2px solid ${R5_PALETTE.navy}`,
+    fontSize: portrait ? 28 : 30,
+    fontWeight: 800,
+    color: R5_PALETTE.navy,
+    zIndex: 5,
+  };
+
   return (
     <AbsoluteFill
       data-r5-component="ZoomChain"
@@ -282,29 +436,13 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
             <>
               <div
                 data-orientation-side="right"
-                style={{
-                  position: 'absolute',
-                  left: 28,
-                  top: 20,
-                  fontSize: portrait ? 20 : 22,
-                  fontWeight: 800,
-                  color: R5_PALETTE.muted,
-                  zIndex: 5,
-                }}
+                style={{...orientationBadgeStyle, left: 28}}
               >
                 PHẢI (cơ thể)
               </div>
               <div
                 data-orientation-side="left"
-                style={{
-                  position: 'absolute',
-                  right: 28,
-                  top: 20,
-                  fontSize: portrait ? 20 : 22,
-                  fontWeight: 800,
-                  color: R5_PALETTE.muted,
-                  zIndex: 5,
-                }}
+                style={{...orientationBadgeStyle, right: 28}}
               >
                 TRÁI (cơ thể)
               </div>
@@ -367,12 +505,53 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
 
           {children}
         </div>
+      </div>
 
-        {/* Claim-backed anatomical positioning landmarks */}
-        {geom.landmarkBoxes.map((item) => (
+      {/* Screen-space overlay for claim-backed anatomical positioning landmarks */}
+      <div
+        data-zoom-landmarks="true"
+        style={{position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 4}}
+      >
+        <svg
+          viewBox={`0 0 ${layout.frame.width} ${layout.frame.height}`}
+          width={layout.frame.width}
+          height={layout.frame.height}
+          style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}
+        >
+          {visibleLandmarks
+            .filter((item) => item.active)
+            .map((item) => (
+              <React.Fragment key={`${item.id}-leader`}>
+                <line
+                  data-landmark-leader={item.id}
+                  x1={item.box.left + item.box.width / 2}
+                  y1={item.box.top + item.box.height / 2}
+                  x2={item.anchorScreen.x}
+                  y2={item.anchorScreen.y}
+                  stroke={R5_PALETTE.teal}
+                  strokeWidth={2.5}
+                  strokeDasharray="6 5"
+                  opacity={Number((item.opacity * 0.85).toFixed(3))}
+                />
+                <circle
+                  data-landmark-anchor={item.id}
+                  cx={item.anchorScreen.x}
+                  cy={item.anchorScreen.y}
+                  r={6}
+                  fill={item.dotColor}
+                  stroke={R5_PALETTE.bg}
+                  strokeWidth={2.5}
+                  opacity={item.opacity}
+                />
+              </React.Fragment>
+            ))}
+        </svg>
+
+        {visibleLandmarks.map((item) => (
           <div
             key={item.id}
             data-landmark-id={item.id}
+            data-landmark-active={String(item.active)}
             data-claim-ids={item.claimIds.join(',')}
             style={{
               position: 'absolute',
@@ -387,11 +566,12 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
               padding: '6px 16px',
               borderRadius: 999,
               backgroundColor: 'rgba(247, 244, 236, 0.96)',
-              border: `3px solid ${R5_PALETTE.navy}`,
+              border: `3px solid ${item.active ? R5_PALETTE.teal : R5_PALETTE.navy}`,
               boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
               fontSize: portrait ? 24 : 26,
               fontWeight: 800,
               color: R5_PALETTE.navy,
+              opacity: item.opacity,
               boxSizing: 'border-box',
               whiteSpace: 'nowrap',
             }}
@@ -417,7 +597,7 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
           layout={layout}
           assets={assets}
           tiers={tiers}
-          activeTierId={fromAnchor.tierId}
+          activeTierId={resolvedScaleActiveTierId}
           frame={effectiveFrame}
         />
       ) : null}

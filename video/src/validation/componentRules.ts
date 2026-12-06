@@ -1,4 +1,5 @@
 import type {z} from 'zod';
+import {localizeTierLabel} from '../components/r5/tierLabels';
 import {
   R5_COMPONENT_IDS,
   R5RevisionAssetSchema,
@@ -83,7 +84,7 @@ export const extractShotTiers = (
       for (const part of parts) {
         if (!seen.has(part)) {
           seen.add(part);
-          parsed.push({id: part, label: part});
+          parsed.push({id: part, label: localizeTierLabel(part)});
         }
       }
     }
@@ -95,7 +96,7 @@ export const extractShotTiers = (
   for (const s of allShots) {
     if (s.tier && !seen.has(s.tier)) {
       seen.add(s.tier);
-      tiers.push({id: s.tier, label: s.tier});
+      tiers.push({id: s.tier, label: localizeTierLabel(s.tier)});
     }
   }
   return tiers;
