@@ -47,6 +47,7 @@ import {
   checkShot,
   extractShotTiers,
   resolveAndCheckShotAssets,
+  resolveStageVisualPath,
 } from '../validation/componentRules';
 
 export type R5ComponentId = (typeof R5_COMPONENT_IDS)[number];
@@ -95,13 +96,13 @@ const assertShotValid = (
 };
 
 const resolveShotAssets = (
-  sceneId: string,
+  scene: Scene,
   shot: ResolvedR5Shot,
   provided?: readonly R5RevisionAsset[],
 ): R5RevisionAsset[] => {
-  const {assets, issues} = resolveAndCheckShotAssets(sceneId, shot, provided);
+  const {assets, issues} = resolveAndCheckShotAssets(scene.id, shot, provided, scene.visual_assets);
   if (issues.length > 0) {
-    return failShot(sceneId, shot.id, issues[0].message, issues[0].code);
+    return failShot(scene.id, shot.id, issues[0].message, issues[0].code);
   }
   return assets;
 };
@@ -111,16 +112,12 @@ const extractTiers = (
   allShots: readonly ResolvedR5Shot[],
 ): ScaleTier[] => extractShotTiers(shot, allShots);
 
-const isStageVisualRole = (role: string): boolean =>
-  role === 'whiteboard' || role === 'illustration';
-
 const resolveSceneStageVisual = (
   scene: Scene,
+  shot: ResolvedR5Shot,
 ): (TakeawayStageVisual & StoryShotSceneVisual) | null => {
-  const visualAsset = (scene.visual_assets ?? []).find(
-    (a) => isStageVisualRole(a.role) && isValidRelativeAssetPath(a.path),
-  );
-  return visualAsset ? {assetPath: visualAsset.path} : null;
+  const path = resolveStageVisualPath(shot, scene.visual_assets);
+  return path ? {assetPath: path} : null;
 };
 
 const resolveMascotForShot = (scene: Scene): TakeawayMascotConfig | null => {
@@ -247,12 +244,9 @@ const renderTakeawayCard: R5ShotRenderer = ({scene, shot, allShots, layout, asse
   const active =
     candidates.find((w) => frame >= w.start_frame && frame < w.end_frame) ?? candidates[0];
   const mascot = resolveMascotForShot(scene);
-  const candidateStageVisual = resolveSceneStageVisual(scene);
-  const stageVisual =
-    candidateStageVisual &&
-    (shot.asset_paths.length === 0 || shot.asset_paths.includes(candidateStageVisual.assetPath))
-      ? candidateStageVisual
-      : null;
+  const illustration = assets.find((asset) => asset.path.startsWith('assets/illustrations/'));
+  const stageVisual = resolveSceneStageVisual(scene, shot)
+    ?? (illustration ? {assetPath: illustration.path} : null);
 
   return (
     <TakeawayCard
@@ -360,20 +354,8 @@ const renderLiverLeakSignature: R5ShotRenderer = ({
 };
 
 const renderStoryShot: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
-  const sceneVisual = shot.asset_paths.length === 0 ? resolveSceneStageVisual(scene) : null;
-  const issues = checkShot(shot, {
-    sceneId: scene.id,
-    allShots,
-    r5Assets: assets,
-    sceneVisualAssets: scene.visual_assets,
-    textWindows: shot.text_windows,
-  }).filter(
-    (issue) =>
-      !(issue.code === 'component.StoryShot.missing_asset_or_mascot' && sceneVisual !== null),
-  );
-  if (issues.length > 0) {
-    failShot(scene.id, shot.id, issues[0].message, issues[0].code);
-  }
+  const sceneVisual = resolveSceneStageVisual(scene, shot);
+  assertShotValid(scene, shot, allShots, assets);
   const mascotAsset = (scene.visual_assets ?? []).find(
     (a) => a.role === 'mascot' && isValidRelativeAssetPath(a.path),
   );
@@ -532,7 +514,7 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
   );
 
   const renderer = R5_COMPONENT_REGISTRY[activeShot.component];
-  const shotAssets = resolveShotAssets(scene.id, activeShot, providedAssets);
+  const shotAssets = resolveShotAssets(scene, activeShot, providedAssets);
   const localShotFrame = Math.max(0, effectiveFrame - activeShot.start_frame);
   const inCrossfade = Boolean(previousShot && localShotFrame < R5_SHOT_CROSSFADE_FRAMES);
   const incomingOpacity = inCrossfade
@@ -566,7 +548,7 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
           allShots: shots,
           layout,
           frame: Math.max(previousShot.start_frame, previousShot.end_frame - 1),
-          assets: resolveShotAssets(scene.id, previousShot, providedAssets),
+          assets: resolveShotAssets(scene, previousShot, providedAssets),
           r5Contract,
           stageActions,
         })

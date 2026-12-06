@@ -166,7 +166,7 @@ _ANATOMY_DOMAINS: dict[str, dict[str, Any]] = {
     },
     "skin": {
         "keys_3d": frozenset(),
-        "subjects_2d": frozenset(),
+        "subjects_2d": frozenset({"skin_barrier_cross_section"}),
         "keywords": (
             "da lành", "xuyên da", "xuyên qua da", "hàng rào da", "mặt da",
             "lớp ngoài của da", "biểu bì", "trung bì", "hạ bì", "kim tiêm",
@@ -212,6 +212,14 @@ def _narration_domains(norm_text: str) -> set[str]:
         domain
         for domain, cfg in _ANATOMY_DOMAINS.items()
         if any(f" {kw} " in padded for kw in cfg["keywords"])
+    }
+
+
+def anatomy_subject_candidates(narration: str) -> set[str]:
+    """Return subjects in the anatomy domains named by the narration."""
+    return {
+        subject for domain in _narration_domains(_norm_text(narration))
+        for subject in _ANATOMY_DOMAINS[domain]["subjects_2d"]
     }
 
 

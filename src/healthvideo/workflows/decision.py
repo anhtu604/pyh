@@ -530,6 +530,13 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
     if failure is None:
         return None
     step = "open_ticket" if failure.klass == "code_defect" else "ask_about_agent_loop"
+    project = root / "projects" / slug
+    if step == "open_ticket" and (project / "project.yaml").is_file():
+        from healthvideo.workflows import auto_resolution
+
+        layout = resolve_project_layout(project)
+        if auto_resolution.component_need(layout, failure):
+            step = "ask_about_agent_loop"
     return Action("run", "factory", failure.message, step, "factory", incident=failure)
 
 

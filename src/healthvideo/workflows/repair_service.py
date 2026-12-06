@@ -2875,6 +2875,22 @@ def recover_auto_resolution_tickets(root: Path, slug: str, layout) -> bool:
             cid = ticket['input_hash']
             if saved.get(cid, {}).get('status') in {'question_error', 'auto'}:
                 result = conference_run.retry_process_stop(root, layout, cid, retry_existing=True)
+        elif code == auto_resolution.MISSING_COMPONENT or (
+            code == incidents.AGENT_LOOP_CODE and 'owner.unlocated_target' in (ticket.get('cause') or '')
+        ):
+            original = incidents.incident_by_key(root, slug, ticket['incident_key'])
+            if original is None:
+                original = incidents.Incident(
+                    revision, ticket['station'], code, incidents.Target(**ticket['target']),
+                    ticket['input_hash'], 'code_defect', (ticket.get('cause') or '').split('\nĐịnh tuyến:')[0].strip(),
+                    tuple(ticket.get('evidence') or ()),
+                )
+            details = original.details or {}
+            if code == auto_resolution.MISSING_COMPONENT and details.get('previous_code'):
+                original = replace(original, code=details['previous_code'])
+            result = auto_resolution.auto_resolve(
+                root, slug, original, retry_existing=True, component_only=True,
+            )
         elif code.startswith('auto_resolution.'):
             original = incidents.incident_by_key(root, slug, ticket['incident_key'])
             if original:

@@ -1814,6 +1814,122 @@
           ]
         }
       }
+    },
+    "skin_barrier_cross_section": {
+      "file": "SkinBarrierCrossSection.tsx",
+      "layers": [
+        "epidermis",
+        "dermis",
+        "blood-vessels",
+        "surface-drop",
+        "needle-path"
+      ],
+      "focus_regions": {
+        "overview": {
+          "left": 0,
+          "top": 0,
+          "width": 560,
+          "height": 560
+        },
+        "surface": {
+          "left": 28,
+          "top": 44,
+          "width": 504,
+          "height": 220
+        },
+        "epidermis": {
+          "left": 28,
+          "top": 132,
+          "width": 504,
+          "height": 155
+        },
+        "dermis": {
+          "left": 28,
+          "top": 256,
+          "width": 504,
+          "height": 248
+        },
+        "vessels": {
+          "left": 44,
+          "top": 344,
+          "width": 472,
+          "height": 150
+        }
+      },
+      "labels": {
+        "epidermis": {
+          "text": "Biểu bì",
+          "region": "epidermis",
+          "x": 28,
+          "y": 12,
+          "width": 150,
+          "height": 34,
+          "anchor": [
+            118,
+            206
+          ]
+        },
+        "needle": {
+          "text": "Đầu kim",
+          "region": "surface",
+          "x": 205,
+          "y": 12,
+          "width": 150,
+          "height": 34,
+          "anchor": [
+            360,
+            128
+          ]
+        },
+        "surface": {
+          "text": "Bề mặt da",
+          "region": "surface",
+          "x": 382,
+          "y": 12,
+          "width": 150,
+          "height": 34,
+          "anchor": [
+            210,
+            180
+          ]
+        },
+        "dermis": {
+          "text": "Trung bì",
+          "region": "dermis",
+          "x": 28,
+          "y": 514,
+          "width": 156,
+          "height": 34,
+          "anchor": [
+            110,
+            342
+          ]
+        },
+        "connective": {
+          "text": "Mô liên kết",
+          "region": "dermis",
+          "x": 202,
+          "y": 514,
+          "width": 156,
+          "height": 34,
+          "anchor": [
+            272,
+            356
+          ]
+        },
+        "vessels": {
+          "text": "Mạch máu",
+          "region": "vessels",
+          "x": 376,
+          "y": 514,
+          "width": 156,
+          "height": 34,
+          "anchor": [
+            426,
+            422
+          ]
+        }
+      }
     }
   }
 }

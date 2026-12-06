@@ -368,6 +368,14 @@ describe('componentRules.checkShot', () => {
     expect(issues.map(issue => issue.code)).toEqual(valid ? [] : ['component.StoryShot.missing_asset_or_mascot']);
   });
 
+  it('resolves a scene illustration for a StoryShot without catalog metadata', () => {
+    const path = 'assets/illustrations/clinic-visit-desk.png';
+    const shot = {...makeShot('StoryShot'), asset_paths: [path]};
+    expect(resolveAndCheckShotAssets('S01', shot, [], [{path, role: 'whiteboard'}]).issues).toEqual([]);
+    expect(resolveAndCheckShotAssets('S01', shot, [], [{path, role: 'chart'}]).issues[0].code)
+      .toBe('component.StoryShot.missing_asset_metadata');
+  });
+
   it('checks shot asset metadata provenance and scene-level R5 rules', () => {
     const shot = makeShot('ZoomChain');
     const missingMeta = resolveAndCheckShotAssets('S20', shot, []);

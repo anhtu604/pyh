@@ -1,0 +1,1193 @@
+PYH-006:
+  ticket:
+    incident_key: f1d7d9c8c56540dd9d165222e1064627a749877e2cf03041c3d5e0d2471e8399
+    slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+    revision: '001'
+    station: revise_product
+    code: decision.agent_loop
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: 03fa0800ac9fee8e3ba57dc44101be314f9a95524d9169ef0191511b635e1c58
+    klass: code_defect
+    cause: 'Không thể hoàn tất `PR1-01` trong phạm vi chỉ sửa `storyboard/storyboard.yaml`
+      (cảnh `S09`–`S12`) bằng thành phần có sẵn; trả Điều phối viên trưởng để hoàn
+      thiện mã dùng chung ngoài phạm vi trước khi cập nhật storyboard. ### Các tệp
+      đã sửa - Không sửa tệp nào (giữ nguyên toàn bộ `storyboard/story...
+
+      Định tuyến: owner.unlocated_target.'
+    code_version: 14073ac
+    status: open
+    opened_at: '2026-12-06T01:38:54.180304+00:00'
+    fixed_at: null
+    fixed_by: null
+    previous_fixes: []
+    evidence:
+    - E:\Protect Your Health\topics\logs\nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang\20261206T013559926055-agy.log
+    files: []
+  guide:
+    revision: '001'
+    role: storyboard_director
+    step: revise_product
+    scenes:
+    - S09
+    - S10
+    - S11
+    - S12
+    source: auto-resolution
+    target:
+      file: storyboard/storyboard.yaml
+      scene: S09
+      shot: null
+      clip: null
+      field: null
+  log_file: 20261206T013559926055-agy.log
+  log_excerpt: "1. **Thành phần giải phẫu da `skin_barrier_cross_section` chưa hoàn\
+    \ chỉnh trong mã dùng chung:**\n   - [library.json](file:///E:/Protect%20Your%20Health/video/src/anatomy/library.json#L1818-L1933)\
+    \ và [levels.ts](file:///E:/Protect%20Your%20Health/video/src/scalezoom/levels.ts#L51)\
+    \ đã khai báo `skin_barrier_cross_section` (nhãn `Biểu bì`, `Đầu kim`, `Da lành`,\
+    \ `Trung bì`, `Mô liên kết`, `Mạch máu`), và có sẵn tệp test [SkinBarrierCrossSection.test.tsx](file:///E:/Protect%20Your%20Health/video/src/anatomy/SkinBarrierCrossSection.test.tsx).\n\
+    \   - Tuy nhiên, tệp component `video/src/anatomy/SkinBarrierCrossSection.tsx`\
+    \ **không tồn tại**, và [registry.ts](file:///E:/Protect%20Your%20Health/video/src/anatomy/registry.ts#L37-L274)\
+    \ **chưa đăng ký** `skin_barrier_cross_section` vào `ANATOMY_COMPONENTS`, `ANATOMY_CUE_ACTIONS`,\
+    \ `ANATOMY_CONTENT_BOXES`, `ANATOMY_FOCUS_REGIONS`, `ANATOMY_LABELS`, `ANATOMY_VIEW_BOXES`\
+    \ và `ANATOMY_REGISTRY`.\n   - Nếu đổi `anatomy.subject` của `S09`–`S12` sang\
+    \ `skin_barrier_cross_section` khi chưa có `SkinBarrierCrossSection.tsx` và chưa\
+    \ đăng ký trong `registry.ts`, quá trình dựng Remotion sẽ tra cứu ra `undefined`.\n\
+    \  - Trong phạm vi `S09`–`S12`: báo `anatomy.topic_mismatch` do đang dùng `esophagus_wall_penetration`.\n\
+    - Lập brief kỹ thuật để bổ sung `video/src/anatomy/SkinBarrierCrossSection.tsx`\
+    \ (khớp [SkinBarrierCrossSection.test.tsx](file:///E:/Protect%20Your%20Health/video/src/anatomy/SkinBarrierCrossSection.test.tsx)\
+    \ và [library.json](file:///E:/Protect%20Your%20Health/video/src/anatomy/library.json#L1818-L1933))\
+    \ và đăng ký `skin_barrier_cross_section` vào [registry.ts](file:///E:/Protect%20Your%20Health/video/src/anatomy/registry.ts),\
+    \ sau đó mới chuyển lại `revise_product` để gán `skin_barrier_cross_section` cho\
+    \ `S09`–`S12`."
+  scenes:
+  - schema_version: '1.0'
+    id: S09
+    start_frame: 917
+    duration_frames: 183
+    narration: Máu chỉ dính trên da lành; còn đầu kim có thể xuyên qua lớp ngoài của
+      da.
+    script_line_id: N09
+    claim_id: M01
+    chapter_id: CH01
+    source_marker: '[11]'
+    explainer_layer_id: L1
+    evidence_highlight: null
+    visual: anatomy_animation
+    on_screen_text: Mặt ngoài da khác đường kim xuyên da
+    visual_takeaway: Phân biệt máu nằm trên mặt ngoài hàng rào da với đường xuyên
+      vào lớp mô sâu.
+    anatomy:
+      subject: esophagus_wall_penetration
+      state: normal
+      severity: 0.0
+      motion: Nhấn ranh giới mặt ngoài và các lớp mô theo chiều từ ngoài vào trong.
+    visual_assets: []
+    shots:
+    - id: S09_SH01
+      kind: story
+      tier: Bề mặt da → Trung bì
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N09
+        phrase: còn đầu kim
+      actions:
+      - actor: hang_rao_da
+        compartment: mat_ngoai_da
+        change: press
+        outcome: phan_biet_dinh_ngoai_va_xuyen_da
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N09
+          phrase: còn đầu kim
+      text_windows: []
+      long_shot_reason: null
+    - id: S09_SH02
+      kind: story
+      tier: Bề mặt da → Trung bì
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: phrase
+        line_id: N09
+        phrase: còn đầu kim
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      actions:
+      - actor: mat_cat_mo
+        compartment: lop_ngoai_vao_trong
+        change: penetrate
+        outcome: mo_lop_cat_hang_rao_da
+        start:
+          kind: phrase
+          line_id: N09
+          phrase: còn đầu kim
+        end:
+          kind: scene_end
+          line_id: null
+          phrase: null
+      text_windows: []
+      long_shot_reason: null
+    clip_only: null
+  - schema_version: '1.0'
+    id: S10
+    start_frame: 1100
+    duration_frames: 155
+    narration: Lớp ngoài của da gọi là biểu bì. Nó gồm nhiều lớp tế bào xếp lên nhau
+      và bên trong lớp này không có mạch máu.
+    script_line_id: N10
+    claim_id: M01
+    chapter_id: CH01
+    source_marker: '[11]'
+    explainer_layer_id: L1
+    evidence_highlight: null
+    visual: anatomy_animation
+    on_screen_text: Biểu bì nhiều lớp, không có mạch máu
+    visual_takeaway: Lớp biểu bì ngoài cùng gồm nhiều tầng tế bào xếp chặt và không
+      chứa mạch máu.
+    anatomy:
+      subject: esophagus_wall_penetration
+      state: normal
+      severity: 0.0
+      motion: Làm nổi lớp ngoài cùng nhiều tầng và tách rõ ranh giới không mạch máu.
+    visual_assets: []
+    shots:
+    - id: S10_SH01
+      kind: story
+      tier: Bề mặt da → Biểu bì
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start: &id001
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end: &id002
+        kind: phrase
+        line_id: N10
+        phrase: nhiều lớp tế bào
+      actions:
+      - actor: lop_bieu_bi
+        compartment: tang_ngoai_cung
+        change: press
+        outcome: nhan_dien_lop_ngoai_cua_da
+        start: *id001
+        end: *id002
+      text_windows: []
+      long_shot_reason: null
+    - id: S10_SH02
+      kind: story
+      tier: Bề mặt da → Biểu bì
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start: *id002
+      end: &id003
+        kind: scene_end
+        line_id: null
+        phrase: null
+      actions:
+      - actor: lop_bieu_bi
+        compartment: vung_khong_mach
+        change: swell
+        outcome: tach_bieu_bi_khoi_mach_mau
+        start: *id002
+        end: *id003
+      text_windows: []
+      long_shot_reason: null
+    clip_only: null
+  - schema_version: '1.0'
+    id: S11
+    start_frame: 1255
+    duration_frames: 96
+    narration: Sâu xuống một lớp là trung bì. Ở đây có mô liên kết và có mạch máu.
+    script_line_id: N11
+    claim_id: M01
+    chapter_id: CH01
+    source_marker: '[11]'
+    explainer_layer_id: L1
+    evidence_highlight: null
+    visual: anatomy_animation
+    on_screen_text: Trung bì bên dưới có mô liên kết và mạch máu
+    visual_takeaway: Bên dưới lớp biểu bì là trung bì chứa mô liên kết và hệ mạch
+      máu nhỏ.
+    anatomy:
+      subject: esophagus_wall_penetration
+      state: normal
+      severity: 0.0
+      motion: Đưa tiêu điểm xuống lớp sâu hơn để thấy mô liên kết và lòng mạch máu.
+    visual_assets: []
+    shots:
+    - id: S11_SH01
+      kind: story
+      tier: Biểu bì → Trung bì có mạch
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start: &id004
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end: &id005
+        kind: scene_end
+        line_id: null
+        phrase: null
+      actions:
+      - actor: lop_trung_bi
+        compartment: tang_duoi_bieu_bi
+        change: penetrate
+        outcome: hien_vi_tri_mach_mau_o_trung_bi
+        start: *id004
+        end: *id005
+      text_windows: []
+      long_shot_reason: null
+    clip_only: null
+  - schema_version: '1.0'
+    id: S12
+    start_frame: 1351
+    duration_frames: 191
+    narration: Bạn có thể hình dung mặt da như một tấm phủ nhiều lớp, bên dưới mới
+      có những đường mạch nhỏ. Da là mô sống, khác một tấm phủ ở chỗ đó.
+    script_line_id: N12
+    claim_id: M01
+    chapter_id: CH01
+    source_marker: '[11]'
+    explainer_layer_id: L1
+    evidence_highlight: null
+    visual: anatomy_animation
+    on_screen_text: Da là mô sống nhiều lớp, không phải tấm phủ trơ
+    visual_takeaway: Đối chiếu lớp phủ ngoài với cấu trúc mô sống có mạch máu nằm
+      ở tầng bên dưới.
+    anatomy:
+      subject: esophagus_wall_penetration
+      state: normal
+      severity: 0.0
+      motion: Giữ cùng mặt cắt nhiều lớp, đối chiếu lớp phủ ngoài với lớp mô sống
+        có mạch phía dưới.
+    visual_assets: []
+    shots:
+    - id: S12_SH01
+      kind: story
+      tier: Mặt cắt da → Mô sống có mạch
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start: &id006
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end: &id007
+        kind: phrase
+        line_id: N12
+        phrase: đường mạch nhỏ.
+      actions:
+      - actor: mat_da_nhieu_lop
+        compartment: tang_phu_va_mach
+        change: press
+        outcome: hinh_dung_cau_truc_nhieu_tang
+        start: *id006
+        end: *id007
+      text_windows: []
+      long_shot_reason: null
+    - id: S12_SH02
+      kind: story
+      tier: Mặt cắt da → Mô sống có mạch
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start: *id007
+      end: &id008
+        kind: scene_end
+        line_id: null
+        phrase: null
+      actions:
+      - actor: mo_song_da
+        compartment: toan_mat_cat_da
+        change: swell
+        outcome: tach_biet_da_song_voi_tam_phu
+        start: *id007
+        end: *id008
+      text_windows: []
+      long_shot_reason: null
+    clip_only: null
+  product_round:
+    round: 1
+    passed: false
+    issues:
+    - at: S09–S12
+      criterion: hinh_khop_loi
+      kind: needs_new_visual
+      problem: Lời giải thích biểu bì, trung bì và kim xuyên da nhưng hình ghi «Mũi
+        xương», «Niêm mạc», không minh họa đúng cấu trúc da và kim.
+      fix: Mở lại storyboard và thiết kế hình da, kim, các lớp và mạch máu theo nguồn
+        được duyệt.
+      fixable: false
+      issue_id: PR1-01
+      blocking_safety: true
+      edits: []
+PYH-002:
+  ticket:
+    incident_key: 9d29b5df342c090cb3fa26a64ef01741a5b1154cd7e1a22ab9898d2b995837a0
+    slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+    revision: '002'
+    station: revise_product
+    code: decision.agent_loop
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: 19d50c51f68731f21207896b0cbde93ecdd63a4ac6417b94274330053dedc312
+    klass: code_defect
+    cause: '### Tệp đã sửa - Không sửa tệp nào (dừng theo kỷ luật `pyh-fixer` vì các
+      mục PR-01/PR-04 ở `S01`, `S02`, `S04` cần tài sản mới và chỉnh sửa ngoài phạm
+      vi ghi hiện tại; giữ nguyên byte-identical [storyboard.yaml](file:///E:/Protect%20Your%20Health/projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-ch...
+
+      Định tuyến: owner.unlocated_target.'
+    code_version: 14073ac
+    status: open
+    opened_at: '2026-12-06T02:45:30.770306+00:00'
+    fixed_at: null
+    fixed_by: null
+    previous_fixes: []
+    evidence:
+    - E:\Protect Your Health\topics\logs\hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x\20261206T024209850058-agy.log
+    files: []
+  guide:
+    revision: '002'
+    role: storyboard_director
+    step: revise_product
+    scenes:
+    - S01
+    - S02
+    - S03
+    - S04
+    source: auto-resolution
+    target:
+      file: storyboard/storyboard.yaml
+      scene: S01
+      shot: null
+      clip: null
+      field: null
+  log_file: 20261206T024209850058-agy.log
+  log_excerpt: "- Không sửa tệp nào (dừng theo kỷ luật `pyh-fixer` vì các mục PR-01/PR-04\
+    \ ở `S01`, `S02`, `S04` cần tài sản mới và chỉnh sửa ngoài phạm vi ghi hiện tại;\
+    \ giữ nguyên byte-identical [storyboard.yaml](file:///E:/Protect%20Your%20Health/projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/storyboard.yaml)).\n\
+    1. **Thiếu minh họa đời thường mới cho `S01`, `S02`, `S04` và khóa ghi `asset-manifest.yaml`**:\n\
+    \   - Đưa `assets/illustrations/clinic-visit-desk.png` vào `S01_SH04.asset_paths`\
+    \ sẽ bị [componentRules.ts](file:///E:/Protect%20Your%20Health/video/src/validation/componentRules.ts#L91-L139)\
+    \ (`resolveAndCheckShotAssets`) từ chối vì `r5_assets` trong `revisions/002/renders/render-input.json`\
+    \ đang là `None` (ảnh FLUX nằm ở `asset-manifest.yaml`, không phải `r5_assets`).\n\
+    - Mở lượt có quyền ghi [asset-manifest.yaml](file:///E:/Protect%20Your%20Health/projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/assets/asset-manifest.yaml)\
+    \ và sinh 3 minh họa đời thường mới cho `S01`, `S02`, `S04` đúng quyết định Trạm\
+    \ 12 của bác sĩ (giữ nguyên `S03`)."
+  scenes:
+  - schema_version: '1.0'
+    id: S01
+    start_frame: 0
+    duration_frames: 199
+    narration: Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra để no
+      bụng, chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang mắc
+      xương, cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để được
+      khám và lấy xương khi cần.
+    script_line_id: N01
+    claim_id: P01
+    chapter_id: CH01
+    source_marker: null
+    evidence_highlight: null
+    visual_assets:
+    - path: assets/illustrations/dining-table-rice.png
+      role: whiteboard
+      pose: null
+    - path: assets/brand/caution.png
+      role: mascot
+      pose: caution
+    mascot_pose: caution
+    visual: whiteboard
+    on_screen_text: Khoan nuốt cơm! Dừng ăn · Không móc họng · Đi khám
+    shots:
+    - id: S01_SH01
+      kind: story
+      tier: null
+      component: TakeawayCard
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+      actions:
+      - actor: khung_hinh_dan_chuyen
+        compartment: canh_S01_1
+        change: chuyen_nhip_y_1
+        outcome: lam_ro_y_chinh_1
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N01
+          phrase: đó xuống!
+      text_windows:
+      - kind: question
+        text: 'Khoan nuốt cơm: đặt xuống ngay!'
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N01
+          phrase: đó xuống!
+        claim_ids:
+        - P01
+        exception_reason: null
+      long_shot_reason: null
+    - id: S01_SH02
+      kind: story
+      tier: null
+      component: StoryShot
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+      actions:
+      - actor: khung_hinh_dan_chuyen
+        compartment: canh_S01_2
+        change: chuyen_nhip_y_2
+        outcome: lam_ro_y_chinh_2
+        start:
+          kind: phrase
+          line_id: N01
+          phrase: đó xuống!
+        end:
+          kind: phrase
+          line_id: N01
+          phrase: xương cá đâu.
+      text_windows:
+      - kind: label
+        text: Đặt cơm xuống
+        start:
+          kind: phrase
+          line_id: N01
+          phrase: đó xuống!
+        end:
+          kind: phrase
+          line_id: N01
+          phrase: xương cá đâu.
+        claim_ids:
+        - P01
+        exception_reason: null
+      long_shot_reason: null
+    - id: S01_SH03
+      kind: story
+      tier: null
+      component: TakeawayCard
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+      actions:
+      - actor: khung_hinh_dan_chuyen
+        compartment: canh_S01_3
+        change: chuyen_nhip_y_3
+        outcome: lam_ro_y_chinh_3
+        start:
+          kind: phrase
+          line_id: N01
+          phrase: xương cá đâu.
+        end:
+          kind: phrase
+          line_id: N01
+          phrase: đến cơ sở y tế
+      text_windows:
+      - kind: takeaway
+        text: Dừng ăn · Không tự móc họng
+        start:
+          kind: phrase
+          line_id: N01
+          phrase: xương cá đâu.
+        end:
+          kind: phrase
+          line_id: N01
+          phrase: đến cơ sở y tế
+        claim_ids:
+        - P01
+        exception_reason: null
+      long_shot_reason: null
+    - id: S01_SH04
+      kind: story
+      tier: null
+      component: StoryShot
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      actions:
+      - actor: khung_hinh_dan_chuyen
+        compartment: canh_S01_4
+        change: chuyen_nhip_y_4
+        outcome: lam_ro_y_chinh_4
+        start:
+          kind: phrase
+          line_id: N01
+          phrase: đến cơ sở y tế
+        end:
+          kind: scene_end
+          line_id: null
+          phrase: null
+      text_windows:
+      - kind: label
+        text: Đi khám ngay
+        start:
+          kind: phrase
+          line_id: N01
+          phrase: đến cơ sở y tế
+        end:
+          kind: scene_end
+          line_id: null
+          phrase: null
+        claim_ids:
+        - P01
+        exception_reason: null
+      long_shot_reason: null
+    motion:
+      emphasis: marker-underline-title
+      emphasis_text: Khoan đã bạn ơi
+      transition_in: crash-zoom-punch
+  - schema_version: '1.0'
+    id: S02
+    start_frame: 199
+    duration_frames: 263
+    narration: 'Cảnh quen thuộc nhé. Bạn ăn cá, nuốt miếng cơm thì thấy vướng. Cả
+      bàn xúm lại, người bảo nuốt cục cơm cho trôi, người bảo nuốt thêm một miếng
+      nữa. Câu hỏi thứ nhất: nắm cơm ấy lấy xương ra, hay có thể làm xương cắm sâu
+      hơn?'
+    script_line_id: N02
+    claim_id: M04
+    chapter_id: CH01
+    source_marker: '[1]'
+    evidence_highlight: null
+    visual_assets:
+    - path: assets/illustrations/dining-table-rice.png
+      role: whiteboard
+      pose: null
+    - path: assets/brand/thinking.png
+      role: mascot
+      pose: thinking
+    visual: comparison
+    visual_takeaway: Đặt câu hỏi đầu tiên liệu nắm cơm có lấy xương ra hay làm xương
+      cắm sâu hơn.
+    on_screen_text: Nắm cơm lấy xương ra hay làm xương cắm sâu hơn?
+    anatomy:
+      subject: esophagus_food_bolus
+      state: diseased
+      severity: 0.35
+      motion: Minh họa nhanh câu hỏi nắm cơm gặp chiếc xương cá trong đường ăn; chỉ
+        gợi mở cơ chế sẽ phân tích tiếp.
+      cues:
+      - word: thấy vướng.
+        action: swallow
+      - word: 'Câu hỏi thứ nhất:'
+        action: press
+    shots:
+    - id: S02_SH01
+      kind: story
+      tier: null
+      component: StoryShot
+      asset_paths: []
+      question_ids:
+      - Q1
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: thấy vướng.
+      actions:
+      - actor: khung_hinh_dan_chuyen
+        compartment: canh_S02_1
+        change: chuyen_nhip_y_1
+        outcome: lam_ro_y_chinh_1
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N02
+          phrase: thấy vướng.
+      text_windows:
+      - kind: label
+        text: Thấy vướng cổ
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N02
+          phrase: thấy vướng.
+        claim_ids:
+        - M04
+        exception_reason: null
+      long_shot_reason: null
+    - id: S02_SH02
+      kind: story
+      tier: organ
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q1
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: thấy vướng.
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: 'Câu hỏi thứ nhất:'
+      actions:
+      - actor: khoi_thuc_an
+        compartment: long_thuc_quan
+        change: swallow
+        outcome: swallow
+        start:
+          kind: phrase
+          line_id: N02
+          phrase: thấy vướng.
+        end:
+          kind: phrase
+          line_id: N02
+          phrase: 'Câu hỏi thứ nhất:'
+      text_windows:
+      - kind: label
+        text: Mẹo nuốt cơm
+        start:
+          kind: phrase
+          line_id: N02
+          phrase: thấy vướng.
+        end:
+          kind: phrase
+          line_id: N02
+          phrase: 'Câu hỏi thứ nhất:'
+        claim_ids:
+        - M04
+        exception_reason: null
+      long_shot_reason: null
+    - id: S02_SH03
+      kind: story
+      tier: null
+      component: TakeawayCard
+      asset_paths: []
+      question_ids:
+      - Q1
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: 'Câu hỏi thứ nhất:'
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      actions:
+      - actor: khung_hinh_dan_chuyen
+        compartment: canh_S02_3
+        change: chuyen_nhip_y_3
+        outcome: lam_ro_y_chinh_3
+        start:
+          kind: phrase
+          line_id: N02
+          phrase: 'Câu hỏi thứ nhất:'
+        end:
+          kind: scene_end
+          line_id: null
+          phrase: null
+      text_windows:
+      - kind: question
+        text: Nắm cơm lấy xương hay cắm sâu hơn?
+        start:
+          kind: phrase
+          line_id: N02
+          phrase: 'Câu hỏi thứ nhất:'
+        end:
+          kind: scene_end
+          line_id: null
+          phrase: null
+        claim_ids:
+        - M04
+        exception_reason: null
+      long_shot_reason: null
+    mascot_pose: thinking
+  - schema_version: '1.0'
+    id: S03
+    start_frame: 462
+    duration_frames: 276
+    narration: Câu hỏi thứ hai nghe giật mình hơn. Xương nằm ở đường ăn, vậy sao lại
+      dính tới mạch máu lớn trong lồng ngực? Và có phải hóc xương là kiểu gì cũng
+      gặp chuyện đó không?
+    script_line_id: N03
+    claim_id: M05
+    chapter_id: CH01
+    source_marker: '[2]'
+    evidence_highlight: null
+    visual_assets:
+    - path: assets/brand/surprised.png
+      role: mascot
+      pose: surprised
+    visual: anatomy_animation
+    visual_takeaway: Đặt câu hỏi vì sao xương ở đường ăn lại liên quan tới mạch máu
+      lớn trong lồng ngực.
+    on_screen_text: Xương ở đường ăn vì sao có thể đụng đến mạch máu?
+    anatomy:
+      subject: esophagus_aortic_arch_impaction
+      state: diseased
+      severity: 0.4
+      motion: Định vị nhanh thực quản nằm sát mạch máu lớn trong lồng ngực để minh
+        họa câu hỏi thứ hai.
+      cues:
+      - word: giật mình hơn.
+        action: swallow
+      - word: trong lồng ngực?
+        action: press
+    shots:
+    - id: S03_SH01
+      kind: story
+      tier: null
+      component: TakeawayCard
+      asset_paths: []
+      question_ids:
+      - Q2
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N03
+        phrase: giật mình hơn.
+      actions:
+      - actor: khung_hinh_dan_chuyen
+        compartment: canh_S03_1
+        change: chuyen_nhip_y_1
+        outcome: lam_ro_y_chinh_1
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N03
+          phrase: giật mình hơn.
+      text_windows:
+      - kind: question
+        text: Vì sao xương cá đụng đến mạch máu?
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N03
+          phrase: giật mình hơn.
+        claim_ids:
+        - M05
+        exception_reason: null
+      long_shot_reason: null
+    - id: S03_SH02
+      kind: story
+      tier: organ
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q2
+      start:
+        kind: phrase
+        line_id: N03
+        phrase: giật mình hơn.
+      end:
+        kind: phrase
+        line_id: N03
+        phrase: trong lồng ngực?
+      actions:
+      - actor: thuc_quan_va_mach_lon
+        compartment: long_nguc
+        change: swallow
+        outcome: swallow
+        start:
+          kind: phrase
+          line_id: N03
+          phrase: giật mình hơn.
+        end:
+          kind: phrase
+          line_id: N03
+          phrase: trong lồng ngực?
+      text_windows:
+      - kind: label
+        text: Đường ăn sát mạch lớn
+        start:
+          kind: phrase
+          line_id: N03
+          phrase: giật mình hơn.
+        end:
+          kind: phrase
+          line_id: N03
+          phrase: trong lồng ngực?
+        claim_ids:
+        - M05
+        exception_reason: null
+      long_shot_reason: null
+    - id: S03_SH03
+      kind: story
+      tier: organ
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q2
+      start:
+        kind: phrase
+        line_id: N03
+        phrase: trong lồng ngực?
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      actions:
+      - actor: thuc_quan_va_mach_lon
+        compartment: doan_hep_thuc_quan
+        change: press
+        outcome: press
+        start:
+          kind: phrase
+          line_id: N03
+          phrase: trong lồng ngực?
+        end:
+          kind: scene_end
+          line_id: null
+          phrase: null
+      text_windows: []
+      long_shot_reason: null
+    mascot_pose: surprised
+  - schema_version: '1.0'
+    id: S04
+    start_frame: 738
+    duration_frames: 339
+    narration: 'Câu hỏi thứ ba là câu gấp nhất: ngay lúc này, đang ngồi ở bàn ăn,
+      bạn làm gì? Câu trả lời có đúng ba bước, tí nữa mình nói đủ. Còn bây giờ, mình
+      đi theo miếng cơm xuống họng, xem nó gặp chiếc xương ở chỗ nào. Xong rồi bạn
+      tự quyết định có nên tin cái mẹo này không.'
+    script_line_id: N04
+    claim_id: P01
+    chapter_id: CH01
+    source_marker: null
+    evidence_highlight: null
+    visual_assets:
+    - path: assets/illustrations/dining-table-rice.png
+      role: whiteboard
+      pose: null
+    - path: assets/brand/point_up.png
+      role: mascot
+      pose: point_up
+    visual: process_animation
+    visual_takeaway: Dẫn từ câu hỏi xử trí tại bàn ăn sang theo dõi miếng cơm đi xuống
+      họng.
+    on_screen_text: Ngừng tự xoay xở mẹo truyền miệng — để bác sĩ đánh giá
+    anatomy:
+      subject: esophagus_food_bolus
+      state: normal
+      severity: 0.25
+      motion: Mở đường chuyển tiếp theo miếng cơm xuống họng trước khi bước vào phần
+        giải phẫu chi tiết.
+      cues:
+      - word: mình nói đủ.
+        action: swallow
+      - word: ở chỗ nào.
+        action: press
+    shots:
+    - id: S04_SH01
+      kind: story
+      tier: null
+      component: TakeawayCard
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N04
+        phrase: bạn làm gì?
+      actions:
+      - actor: khung_hinh_dan_chuyen
+        compartment: canh_S04_1
+        change: chuyen_nhip_y_1
+        outcome: lam_ro_y_chinh_1
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N04
+          phrase: bạn làm gì?
+      text_windows:
+      - kind: question
+        text: Ngay tại bàn ăn, bạn nên làm gì?
+        start:
+          kind: scene_start
+          line_id: null
+          phrase: null
+        end:
+          kind: phrase
+          line_id: N04
+          phrase: bạn làm gì?
+        claim_ids:
+        - P01
+        exception_reason: null
+      long_shot_reason: null
+    - id: S04_SH02
+      kind: story
+      tier: physiology
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: phrase
+        line_id: N04
+        phrase: bạn làm gì?
+      end:
+        kind: phrase
+        line_id: N04
+        phrase: mình nói đủ.
+      actions:
+      - actor: khoi_thuc_an
+        compartment: vung_mieng_hau
+        change: swallow
+        outcome: swallow
+        start:
+          kind: phrase
+          line_id: N04
+          phrase: bạn làm gì?
+        end:
+          kind: phrase
+          line_id: N04
+          phrase: mình nói đủ.
+      text_windows: []
+      long_shot_reason: null
+    - id: S04_SH03
+      kind: story
+      tier: physiology
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: phrase
+        line_id: N04
+        phrase: mình nói đủ.
+      end:
+        kind: phrase
+        line_id: N04
+        phrase: ở chỗ nào.
+      actions:
+      - actor: khoi_thuc_an
+        compartment: vung_mieng_hau
+        change: swallow
+        outcome: swallow
+        start:
+          kind: phrase
+          line_id: N04
+          phrase: mình nói đủ.
+        end:
+          kind: phrase
+          line_id: N04
+          phrase: ở chỗ nào.
+      text_windows:
+      - kind: label
+        text: Theo miếng cơm xuống họng
+        start:
+          kind: phrase
+          line_id: N04
+          phrase: mình nói đủ.
+        end:
+          kind: phrase
+          line_id: N04
+          phrase: ở chỗ nào.
+        claim_ids:
+        - P01
+        exception_reason: null
+      long_shot_reason: null
+    - id: S04_SH04
+      kind: story
+      tier: physiology
+      component: ScaleChain
+      asset_paths: []
+      question_ids:
+      - Q3
+      start:
+        kind: phrase
+        line_id: N04
+        phrase: ở chỗ nào.
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      actions:
+      - actor: khoi_thuc_an
+        compartment: long_thuc_quan
+        change: press
+        outcome: press
+        start:
+          kind: phrase
+          line_id: N04
+          phrase: ở chỗ nào.
+        end:
+          kind: scene_end
+          line_id: null
+          phrase: null
+      text_windows: []
+      long_shot_reason: null
+    mascot_pose: point_up
+  product_round:
+    round: 8
+    passed: false
+    issues:
+    - at: S01–S04
+      criterion: hinh_khop_loi
+      kind: needs_new_visual
+      problem: 'Bản dựng mới đã đổi S01 từ clinic-visit-desk.png sang dining-table-rice.png,
+        đảo ScaleChain lên S02_SH02 và thêm dining-table-rice.png vào đầu S04, nhưng
+        cả S01 (00:00–00:13,1), S02 (00:13,3–00:15 và 00:24–00:25,4) lẫn đầu S04 (00:33,4–00:36)
+        vẫn lặp lại cùng một ảnh tĩnh một người ngồi đơn độc trước bát cơm và đĩa
+        cá: S01 chưa có động tác đặt nắm cơm xuống, gác đũa, không tự móc họng hay
+        chuyển sang cảnh đi khám ở câu cuối (00:12–00:13,1 chỉ đổi nhãn góc ''Đi khám
+        ngay'' trên cảnh bàn ăn cũ); S02 chưa có người xung quanh xúm lại khuyên nuốt
+        thêm cơm như lời kể.'
+      fix: 'Chuyển coordinator tổ chức hình và shot đời thường mới trong phạm vi bác
+        sĩ đã mở cho S01, S02, S04 (giữ nguyên S03, lời đọc N01–N04 và các khóa y
+        khoa): S01 mở bằng bố cục tại bàn ăn thể hiện động tác đặt bát/nắm cơm xuống,
+        gác đũa và không tự móc họng rồi chuyển sang cảnh đến cơ sở y tế khám ở câu
+        cuối; S02 dùng bố cục bàn ăn có người xung quanh khuyên nuốt cục cơm khi nhân
+        vật thấy vướng cổ trước khi vào sơ đồ thực quản; S04 mở bằng bố cục xử trí
+        tại bàn ăn (khác khung lặp của S01–S02) trước khi dẫn theo miếng cơm xuống
+        họng.'
+      fixable: false
+      issue_id: PR-01
+      blocking_safety: false
+      edits: []
+    - at: S01–S04
+      criterion: mo_ket
+      kind: defect
+      problem: Hook S01 (00:00–00:13,1) đã bỏ ảnh bàn khám sang ảnh bàn ăn nhưng vẫn
+        giữ tĩnh một nhân vật ngồi đơn độc trước bát cơm và đĩa cá (dining-table-rice.png,
+        chỉ kèm thanh câu hỏi dưới khung ở đầu cảnh và đổi nhãn góc), chưa thể hiện
+        hành động khẩn cấp đặt nắm cơm xuống trong 3 giây đầu (00:00–00:03); sang
+        S02 và đầu S04 tiếp tục lặp lại chính khung ảnh tĩnh này nên nhịp mở đầu chưa
+        bám sát tình huống thực tế.
+      fix: Chuyển coordinator thiết kế hình theo từng nhịp mở đầu đã được bác sĩ cho
+        phép ở S01, S02, S04 để 3 giây đầu thể hiện ngay hành động đặt nắm cơm xuống
+        tại bàn ăn và tách biệt rõ bối cảnh qua các cảnh mở đầu.
+      fixable: false
+      issue_id: PR-04
+      blocking_safety: false
+      edits: []
+  illustrations:
+  - path: assets/illustrations/dining-table-rice.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường bàn ăn cơm cá; không mang
+      dữ kiện y khoa và không có chữ, số hay nhãn trong ảnh.
+    sha256: null
+    prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden dining
+      table filling the lower half of the frame: a plain ceramic bowl of steamed white
+      rice sits centered beside a small dish with a cooked fish silhouette and a pair
+      of navy chopsticks resting neatly on a teal coaster, empty space around the
+      dishes, no hands in frame. Flat 2D vector editorial illustration, solid flat
+      color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+      even lighting with solid color fills. Palette limited to off-white #F7F4EC,
+      navy #12304A, teal #18A6A6, and yellow #F4B942.'
+    seed: 51011
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '001'
+    rights_required: false
+    storyboard_role: whiteboard
+  - path: assets/illustrations/clinic-visit-desk.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường bàn tiếp đón phòng khám; không
+      mang dữ kiện y khoa và không có chữ, số hay nhãn trong ảnh.
+    sha256: null
+    prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling the
+      frame: an empty blank folded intake paper sheet rests flat on the left beside
+      a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+      the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+      illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+      #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+      to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+    seed: 51021
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '001'
+    rights_required: false
+    storyboard_role: whiteboard

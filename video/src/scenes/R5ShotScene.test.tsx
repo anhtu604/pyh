@@ -579,6 +579,39 @@ describe('R5ShotScene registry routing and caption policy', () => {
     );
   });
 
+  it.each(['StoryShot', 'TakeawayCard'] as const)('selects the clinic for S01_SH04 in %s', (component) => {
+    const rice = 'assets/illustrations/dining-table-rice.png';
+    const clinic = 'assets/illustrations/clinic-visit-desk.png';
+    const first = makeShotForComponent(component, {id: 'S01_SH01', asset_paths: []});
+    const last = makeShotForComponent(component, {
+      id: 'S01_SH04', start_frame: first.end_frame, end_frame: first.end_frame + 90,
+      asset_paths: [clinic],
+      actions: [],
+      text_windows: first.text_windows.map((win) => ({
+        ...win, start_frame: first.end_frame, end_frame: first.end_frame + 90,
+      })),
+    });
+    const visual_assets = [{path: rice, role: 'whiteboard'}, {path: clinic, role: 'whiteboard'}] as const;
+    const scene = makeScene([first, last], {
+      id: 'S01', visual_assets: [...visual_assets], duration_frames: last.end_frame,
+    });
+    const renderAt = (frame: number) => renderToStaticMarkup(
+      <LayoutContext.Provider value={LAYOUTS.youtube_long}>
+        <R5ShotScene scene={scene} frame={frame} />
+      </LayoutContext.Provider>,
+    );
+    const early = renderAt(30);
+    const late = renderAt(last.start_frame + 30);
+    expect(early).toContain(`static://${rice}`);
+    expect(early).not.toContain(`static://${clinic}`);
+    expect(late).toContain(`static://${clinic}`);
+    expect(late).not.toContain(`static://${rice}`);
+    const metadataScene = {...scene, visual_assets: [visual_assets[0]]};
+    const fromMetadata = renderScene(metadataScene, LAYOUTS.youtube_long, last.start_frame + 30);
+    expect(fromMetadata).toContain(`static://${clinic}`);
+    expect(fromMetadata).not.toContain(`static://${rice}`);
+  });
+
   it('cross-fades overlapping outgoing and incoming shots at shot boundaries without blank white frames', () => {
     const shot1 = makeShotForComponent('TakeawayCard', {
       id: 'S01_SH01',

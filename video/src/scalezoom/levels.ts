@@ -48,6 +48,7 @@ export const SUBJECT_SCALE_LEVEL: Readonly<Record<AnatomySubject, ScaleLevel>> =
   hepatic_fibrosis_section: 'tissue',
   muscle_wasting_section: 'tissue',
   esophagus_wall_penetration: 'tissue',
+  skin_barrier_cross_section: 'tissue',
   intestinal_vitamin_c_absorption: 'tissue',
   renal_tubule_oxalate: 'tissue',
 

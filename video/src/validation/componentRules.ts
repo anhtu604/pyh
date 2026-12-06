@@ -51,6 +51,22 @@ export type CheckShotContext = {
 
 const R5_COMPONENT_ID_SET: ReadonlySet<string> = new Set(R5_COMPONENT_IDS);
 
+const isStageVisual = ({role, path}: {role: string; path: string}): boolean =>
+  (role === 'whiteboard' || role === 'illustration') && SAFE_RELATIVE_ASSET_PATH.test(path);
+
+export const resolveStageVisualPath = (
+  shot: ResolvedR5Shot,
+  sceneAssets: CheckShotContext['sceneVisualAssets'] = [],
+): string | undefined => {
+  const eligible = sceneAssets.filter(isStageVisual);
+  return shot.asset_paths.length
+    ? shot.asset_paths.find((path) => eligible.some((asset) => asset.path === path))
+    : eligible[0]?.path;
+};
+
+const usesStageVisual = (shot: ResolvedR5Shot): boolean =>
+  shot.kind !== 'mechanism' && (shot.component === 'StoryShot' || shot.component === 'TakeawayCard');
+
 export const extractShotTiers = (
   shot: ResolvedR5Shot,
   allShots: readonly ResolvedR5Shot[],
@@ -92,6 +108,7 @@ export const resolveAndCheckShotAssets = (
   sceneId: string,
   shot: ResolvedR5Shot,
   provided?: readonly AssetLike[],
+  sceneAssets?: CheckShotContext['sceneVisualAssets'],
 ): {assets: ResolvedRevisionAsset[]; issues: RuleIssue[]} => {
   const byPath = new Map((provided ?? []).map((a) => [a.path, a]));
   const paths = shot.asset_paths.length
@@ -102,9 +119,13 @@ export const resolveAndCheckShotAssets = (
   const assets: ResolvedRevisionAsset[] = [];
   const issues: RuleIssue[] = [];
 
+  const scenePaths = usesStageVisual(shot)
+    ? (sceneAssets ?? []).filter(isStageVisual).map((asset) => asset.path)
+    : [];
   for (const path of paths) {
     const asset = byPath.get(path);
     if (!asset) {
+      if (scenePaths.includes(path)) continue;
       issues.push({
         code: `component.${shot.component}.missing_asset_metadata`,
         message: `asset ${path}: missing metadata`,
@@ -349,10 +370,7 @@ export const checkShot = (
     case 'StoryShot': {
       const sceneAssets = ctx.sceneVisualAssets ?? [];
       const hasMascot = sceneAssets.some((asset) => asset.role === 'mascot');
-      const hasSceneIllustration = shot.asset_paths.length === 0 && sceneAssets.some(
-        ({role, path}) => (role === 'whiteboard' || role === 'illustration')
-          && path === path.trim() && SAFE_RELATIVE_ASSET_PATH.test(path),
-      );
+      const hasSceneIllustration = Boolean(resolveStageVisualPath(shot, sceneAssets));
       if (ctx.r5Assets.length === 0 && !hasMascot && !hasSceneIllustration) {
         push(
           'component.StoryShot.missing_asset_or_mascot',
@@ -449,7 +467,7 @@ export const checkR5Scene = (
       }
     }
 
-    const assetCheck = resolveAndCheckShotAssets(scene.id, shot, r5Assets);
+    const assetCheck = resolveAndCheckShotAssets(scene.id, shot, r5Assets, scene.visual_assets);
     issues.push(...assetCheck.issues);
     issues.push(
       ...checkShot(shot, {

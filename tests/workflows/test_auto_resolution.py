@@ -177,6 +177,98 @@ def live_cases():
     return read_yaml(Path(__file__).parents[1] / 'fixtures/auto-resolution-3d25.yaml')
 
 
+@pytest.fixture
+def visual_stops():
+    return read_yaml(Path(__file__).parents[1] / 'fixtures/auto-resolution-3d26.yaml')
+
+
+def _visual_stop_project(root, case):
+    ticket = case['ticket']
+    project = _project(root, WorkflowState.PRODUCTION_IN_PROGRESS)
+    renamed = project.with_name(ticket['slug'])
+    project.rename(renamed)
+    project = renamed
+    active = ticket['revision']
+    rev = project / 'revisions' / active
+    if active != '001':
+        (project / 'revisions/001').rename(rev)
+    manifest = project / 'project.yaml'
+    write_yaml_atomic(manifest, {**read_yaml(manifest), 'slug': project.name, 'active_revision': active})
+    write_yaml_atomic(rev / auto_resolution.BOARD, {'scenes': case['scenes']})
+    write_yaml_atomic(rev / 'posts/posts.yaml', {})
+    write_yaml_atomic(rev / product_review.LOG, {'rounds': [case['product_round']]})
+    logs = root / 'topics/logs' / project.name
+    write_yaml_atomic(logs / 'leader-guidance.yaml', case['guide'])
+    (logs / case['log_file']).write_text(case['log_excerpt'], encoding='utf-8')
+    return resolve_project_layout(project)
+
+
+def test_visual_stop_uses_missing_component_ticket_until_skin_view_exists(tmp_path, visual_stops, monkeypatch):
+    from healthvideo.visuals import anatomy_library
+
+    case = visual_stops['PYH-006']
+    _visual_stop_project(tmp_path, case)
+    ticket = case['ticket']
+    slug = ticket['slug']
+    fault = incidents.Incident('001', 'revise_product', incidents.AGENT_LOOP_CODE,
+                               incidents.Target(**ticket['target']), ticket['input_hash'],
+                               'code_defect', ticket['cause'].split('\nĐịnh tuyến:')[0], tuple(ticket['evidence']))
+    load_library = anatomy_library.load_library
+    with monkeypatch.context() as patch:
+        patch.setattr(anatomy_library, 'load_library', lambda repo: {
+            key: value for key, value in load_library(repo).items() if key != 'skin_barrier_cross_section'
+        })
+        result = auto_resolution.auto_resolve(tmp_path, slug, fault)
+        opened = incidents.read_ticket(tmp_path, result.ticket_id)
+        assert opened['code'] == auto_resolution.MISSING_COMPONENT
+        assert 'skin_barrier_cross_section' in opened['cause']
+        assert 'owner.unlocated_target' not in opened['cause']
+        assert decision.prepare_action(tmp_path, slug).kind == 'await_dev'
+
+    action = decision.prepare_action(tmp_path, slug)
+    assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'storyboard_director')
+    assert incidents.read_ticket(tmp_path, opened['id'])['status'] == 'obsolete'
+    guide = read_yaml(holds.path_for(tmp_path, slug).with_name('leader-guidance.yaml'))
+    assert guide['scenes'] == ['S09', 'S10', 'S11', 'S12']
+
+
+def test_worker_reassigns_real_skin_ticket_without_log_access(tmp_path, visual_stops):
+    case = visual_stops['PYH-006']
+    _visual_stop_project(tmp_path, case)
+    ticket = case['ticket']
+    slug = ticket['slug']
+    (tmp_path / 'topics/logs' / slug / case['log_file']).unlink()
+    ticket_id = f"{slug}-{ticket['incident_key'][:12]}"
+    write_yaml_atomic(tmp_path / 'topics/dev-tickets' / f'{ticket_id}.yaml', ticket)
+    action = decision.prepare_action(tmp_path, slug)
+    assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'storyboard_director')
+    assert incidents.read_ticket(tmp_path, ticket_id)['status'] == 'obsolete'
+    assert decision.prepare_action(tmp_path, slug) == action
+
+
+def test_skin_subject_can_be_read_from_the_original_repair_log(tmp_path, visual_stops):
+    case = visual_stops['PYH-006']
+    layout = _visual_stop_project(tmp_path, case)
+    ticket = case['ticket']
+    slug = ticket['slug']
+    holds.path_for(tmp_path, slug).with_name('leader-guidance.yaml').unlink()
+    fault = incidents.Incident('001', 'revise_product', incidents.AGENT_LOOP_CODE,
+                               incidents.Target(**ticket['target']), ticket['input_hash'],
+                               'code_defect', ticket['cause'], tuple(ticket['evidence']))
+    need = auto_resolution.component_need(layout, fault)
+    assert need == auto_resolution.ComponentNeed(('S09', 'S10', 'S11', 'S12'), 'skin_barrier_cross_section', True)
+
+
+def test_dining_and_clinic_illustrations_are_not_missing_anatomy_components(tmp_path, visual_stops):
+    case = visual_stops['PYH-002']
+    layout = _visual_stop_project(tmp_path, case)
+    ticket = case['ticket']
+    fault = incidents.Incident('002', 'revise_product', incidents.AGENT_LOOP_CODE,
+                               incidents.Target(**ticket['target']), ticket['input_hash'],
+                               'code_defect', ticket['cause'], tuple(ticket['evidence']))
+    assert auto_resolution.component_need(layout, fault, case['product_round']['issues']) is None
+
+
 def _live_project(root, case, scenes, *, open_ticket=False):
     ticket = case['ticket']
     initial = _project(root, WorkflowState.PRODUCTION_IN_PROGRESS)

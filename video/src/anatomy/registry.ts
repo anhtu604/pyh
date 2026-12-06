@@ -14,6 +14,7 @@ import * as MuscleProteinTurnoverModule from './MuscleProteinTurnover';
 import * as MuscleTumorAminoAcidBalanceModule from './MuscleTumorAminoAcidBalance';
 import * as EsophagusTransverseImpactionModule from './EsophagusTransverseImpaction';
 import * as EsophagusWallPenetrationModule from './EsophagusWallPenetration';
+import * as SkinBarrierCrossSectionModule from './SkinBarrierCrossSection';
 import * as EsophagusFoodBolusModule from './EsophagusFoodBolus';
 import * as EsophagusAorticArchModule from './EsophagusAorticArch';
 import type React from 'react';
@@ -45,6 +46,7 @@ export const ANATOMY_CUE_ACTIONS: Record<AnatomySubject, readonly string[]> = {
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.CUE_ACTIONS,
   vitamin_c_transport: VitaminCTransportModule.CUE_ACTIONS,
   renal_tubule_oxalate: RenalTubuleOxalateModule.CUE_ACTIONS,
+  skin_barrier_cross_section: SkinBarrierCrossSectionModule.CUE_ACTIONS,
   muscle_wasting_section: MuscleWastingSectionModule.CUE_ACTIONS,
   tumor_protein_uptake: TumorProteinUptakeModule.CUE_ACTIONS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.CUE_ACTIONS,
@@ -75,6 +77,7 @@ export const ANATOMY_CONTENT_BOXES: Record<AnatomySubject, FocusRegion> = {
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.CONTENT_BOX,
   vitamin_c_transport: VitaminCTransportModule.CONTENT_BOX,
   renal_tubule_oxalate: RenalTubuleOxalateModule.CONTENT_BOX,
+  skin_barrier_cross_section: SkinBarrierCrossSectionModule.CONTENT_BOX,
   muscle_wasting_section: MuscleWastingSectionModule.CONTENT_BOX,
   tumor_protein_uptake: TumorProteinUptakeModule.CONTENT_BOX,
   muscle_protein_turnover: MuscleProteinTurnoverModule.CONTENT_BOX,
@@ -105,6 +108,7 @@ export const ANATOMY_FOCUS_REGIONS: Record<AnatomySubject, Record<string, FocusR
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.FOCUS_REGIONS,
   vitamin_c_transport: VitaminCTransportModule.FOCUS_REGIONS,
   renal_tubule_oxalate: RenalTubuleOxalateModule.FOCUS_REGIONS,
+  skin_barrier_cross_section: SkinBarrierCrossSectionModule.FOCUS_REGIONS,
   muscle_wasting_section: MuscleWastingSectionModule.FOCUS_REGIONS,
   tumor_protein_uptake: TumorProteinUptakeModule.FOCUS_REGIONS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.FOCUS_REGIONS,
@@ -135,6 +139,7 @@ export const ANATOMY_LABELS: Record<AnatomySubject, DiagramLabels> = {
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.LABELS,
   vitamin_c_transport: VitaminCTransportModule.LABELS,
   renal_tubule_oxalate: RenalTubuleOxalateModule.LABELS,
+  skin_barrier_cross_section: SkinBarrierCrossSectionModule.LABELS,
   muscle_wasting_section: MuscleWastingSectionModule.LABELS,
   tumor_protein_uptake: TumorProteinUptakeModule.LABELS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.LABELS,
@@ -165,6 +170,7 @@ export const ANATOMY_COMPONENTS: Record<AnatomySubject, React.FC<OrganProps>> = 
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.VitaminCOxalatePathway,
   vitamin_c_transport: VitaminCTransportModule.VitaminCTransport,
   renal_tubule_oxalate: RenalTubuleOxalateModule.RenalTubuleOxalate,
+  skin_barrier_cross_section: SkinBarrierCrossSectionModule.SkinBarrierCrossSection,
   muscle_wasting_section: MuscleWastingSectionModule.MuscleWastingSection,
   tumor_protein_uptake: TumorProteinUptakeModule.TumorProteinUptake,
   muscle_protein_turnover: MuscleProteinTurnoverModule.MuscleProteinTurnover,
@@ -195,6 +201,7 @@ export const ANATOMY_VIEW_BOXES: Record<AnatomySubject, FocusRegion> = {
   vitamin_c_oxalate_pathway: {left:0,top:0,width:560,height:560},
   vitamin_c_transport: {left:0,top:0,width:560,height:560},
   renal_tubule_oxalate: {left:0,top:0,width:560,height:560},
+  skin_barrier_cross_section: SkinBarrierCrossSectionModule.FOCUS_REGIONS.overview,
   muscle_wasting_section: {left:0,top:0,width:560,height:560},
   tumor_protein_uptake: {left:0,top:0,width:560,height:560},
   muscle_protein_turnover: {left:0,top:0,width:560,height:560},
@@ -255,6 +262,7 @@ export const ANATOMY_REGISTRY: Readonly<Record<AnatomySubject, AnatomyRegistryEn
   esophagus_wall_penetration: entry('esophagus_wall_penetration', 'tissue'),
   intestinal_vitamin_c_absorption: entry('intestinal_vitamin_c_absorption', 'tissue'),
   renal_tubule_oxalate: entry('renal_tubule_oxalate', 'tissue'),
+  skin_barrier_cross_section: entry('skin_barrier_cross_section', 'tissue'),
 
   hepatocyte_sinusoid_unit: entry('hepatocyte_sinusoid_unit', 'cell'),
   hepatic_toxic_injury: entry('hepatic_toxic_injury', 'cell'),

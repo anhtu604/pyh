@@ -5,8 +5,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING
+
+import yaml
 
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import canonical_json_hash, read_yaml
@@ -21,6 +23,7 @@ from healthvideo.workflows import (
 
 BOARD = 'storyboard/storyboard.yaml'
 MEDICAL_APPROVAL = 'reviews/medical-approval.yaml'
+MISSING_COMPONENT = 'owner.missing_component'
 if TYPE_CHECKING:
     from healthvideo.workflows.repair_service import Diagnosis
 
@@ -30,6 +33,117 @@ class Resolution:
     role: str | None = None
     ticket_id: str | None = None
     question_id: str | None = None
+
+
+@dataclass(frozen=True)
+class ComponentNeed:
+    scenes: tuple[str, ...]
+    subject: str | None
+    available: bool
+
+
+def _agent_logs(layout, failure: incidents.Incident) -> str:
+    """Read only the repair logs named by the incident, inside this factory's snapshot."""
+    logs = layout.project_dir.parent.parent / 'topics/logs' / layout.project_dir.name
+    excerpts = [failure.message]
+    for entry in reversed(failure.evidence):
+        name = PureWindowsPath(entry).name
+        if not re.fullmatch(r'\d{8}T\d{12}-[\w-]+\.log', name):
+            continue
+        path = logs / name
+        if path.is_file() and not path.is_symlink():
+            try:
+                with path.open(encoding='utf-8', errors='replace') as stream:
+                    excerpts.append(stream.read(24_000))
+            except OSError:
+                continue
+    return '\n'.join(excerpts)
+
+
+def component_need(layout, failure: incidents.Incident, issues: Sequence[dict] = ()) -> ComponentNeed | None:
+    """Use the assigned scenes and current validator before consulting a repair log."""
+    from healthvideo.domain.quality_standards import (
+        R5_COMPONENT_IDS,
+        anatomy_subject_candidates,
+        scene_anatomy_topic_findings,
+    )
+    from healthvideo.domain.storyboard import Scene
+    from healthvideo.visuals.anatomy_library import LIBRARY_PATH, load_library
+    from healthvideo.workflows import conference_run, guidance, storyboard_parts
+
+    if failure.station not in {'produce', 'revise_product', 'storyboard_design'}:
+        return None
+    board_path = layout.artifact_root / BOARD
+    if not board_path.is_file():
+        return None
+    root = layout.project_dir.parent.parent
+    guide = guidance.read(holds.path_for(root, layout.project_dir.name).with_name('leader-guidance.yaml'),
+                          layout.project_dir, failure.revision) or {}
+    details = failure.details or {}
+    located = storyboard_parts.incident_scenes(failure)
+    assigned = set(details.get('scenes') or located or guide.get('scenes') or ())
+    if issues:
+        requested = {scene for issue in issues if issue.get('kind') == 'needs_new_visual'
+                     for scene in conference_run._scenes(str(issue.get('at') or issue.get('scene') or ''))}
+        if requested:
+            assigned = (assigned & requested) if assigned else requested
+    repo = Path(__file__).resolve().parents[3]
+    try:
+        board = read_yaml(board_path)
+        library = load_library(repo)
+        registry = (repo / LIBRARY_PATH.parent / 'registry.ts').read_text(encoding='utf-8')
+        scenes = {row['id']: row for row in board['scenes']}
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, yaml.YAMLError):
+        return None
+
+    def available(subject: str | None) -> bool:
+        return subject in R5_COMPONENT_IDS or bool(
+            subject and subject in library
+            and re.search(rf"(?m)^\s*{re.escape(subject)}: entry\(", registry)
+            and (repo / LIBRARY_PATH.parent / library[subject]['file']).is_file()
+        )
+
+    desired = details.get('missing_subject')
+    if isinstance(desired, str) and assigned and assigned <= scenes.keys():
+        return ComponentNeed(tuple(s for s in scenes if s in assigned), desired, available(desired))
+    mismatched = {}
+    for scene_id, raw in scenes.items():
+        if scene_id not in assigned:
+            continue
+        for shot in raw.get('shots') or ():
+            name = shot.get('component') if isinstance(shot, dict) else None
+            if isinstance(name, str) and not available(name):
+                return ComponentNeed((scene_id,), name, False)
+        if not (raw.get('anatomy') or raw.get('anatomy3d')):
+            continue
+        try:
+            scene = Scene.model_validate(raw, context={'allow_legacy_render_parity': True})
+        except ValueError:
+            continue
+        if scene.anatomy and not available(scene.anatomy.subject):
+            return ComponentNeed((scene_id,), scene.anatomy.subject, False)
+        if scene.anatomy and any(row['rule'] == 'anatomy.topic_mismatch'
+                                 for row in scene_anatomy_topic_findings(scene)):
+            candidates = anatomy_subject_candidates(scene.narration)
+            candidates.discard(scene.anatomy.subject)
+            mismatched[scene_id] = candidates
+    if mismatched:
+        common = set.intersection(*mismatched.values())
+        subject = next(iter(common)) if len(common) == 1 else None
+        if subject or not failure.evidence:
+            return ComponentNeed(tuple(s for s in scenes if s in mismatched), subject, available(subject))
+
+    log = _agent_logs(layout, failure)
+    match = re.search(r'thành phần giải phẫu[^\n]{0,100}`([a-z][a-z0-9_]+)`[^\n]{0,80}'
+                      r'(?:chưa|không)', log, re.IGNORECASE)
+    if match:
+        subject = match[1]
+        located = assigned or set(conference_run._scenes(log.split('###', 1)[0].replace('`', '')))
+        if located and located <= scenes.keys():
+            return ComponentNeed(tuple(s for s in scenes if s in located), subject, available(subject))
+    if mismatched:
+        return ComponentNeed(tuple(s for s in scenes if s in mismatched), None, False)
+    return None
 
 
 def _notice(root: Path, slug: str, revision: str, text: str) -> None:
@@ -134,6 +248,7 @@ def _post_target(location: str) -> str | None:
 
 def _owner_plan(
     layout, failure: incidents.Incident, stage: str | None, issues: Sequence[dict],
+    *, component: ComponentNeed | None = None,
 ) -> Diagnosis | str:
     from healthvideo.workflows import (
         conference_run,
@@ -145,13 +260,15 @@ def _owner_plan(
     state = layout.manifest.state
     if external_revision.is_external(layout.artifact_root):
         return 'owner.external_revision'
-    if failure.klass == 'code_defect':
+    if failure.klass == 'code_defect' and not component:
         return 'owner.code_defect'
     if state in {
         WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW,
         WorkflowState.VIDEO_APPROVED, WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL,
     }:
         return 'owner.gate_locked'
+    if component and not component.available:
+        return MISSING_COMPONENT
     evidence = list(failure.evidence) or [review_budget.LEDGER if stage else holds.FILE]
     approval = (layout.artifact_root / MEDICAL_APPROVAL).is_file()
     if stage == 'script' and not approval and issues and all(item.get('line') for item in issues):
@@ -185,6 +302,9 @@ def _owner_plan(
             return 'owner.unknown_scene'
         return plan('storyboard_director', incidents.Target(file=BOARD, scene=scenes[0]),
                     rows=rows, scenes=scenes)
+
+    if component and component.subject:
+        return scene_plan(component.scenes, ())
 
     if (scenes := storyboard_parts.incident_scenes(failure)) and (
         stage or failure.station == 'storyboard_design' or failure.target.file in {None, BOARD}
@@ -272,6 +392,7 @@ def auto_resolve(
     stage: str | None = None, issues: Sequence[dict] = (),
     route: Callable[[], str | None] | None = None, infer_owner: bool = True,
     files: tuple[str, ...] = (), retry_existing: bool = False,
+    component_only: bool = False,
 ) -> Resolution:
     """Apply one transition at a worker boundary. Issue records stay with the critic."""
 
@@ -287,11 +408,21 @@ def auto_resolve(
     else:
         layout, route = None, None
 
+    component = component_need(layout, failure, issues) if layout and infer_owner else None
+    if component_only and not component:
+        return Resolution()
+    if component:
+        asset = component.subject or 'thành phần giải phẫu phù hợp'
+        failure = replace(failure, message=f'{failure.message}\nThành phần: {asset}.'
+                          f' Cảnh: {", ".join(component.scenes)}.')
+        if not component.available:
+            route = None
     key = canonical_json_hash(['auto-resolution', failure.revision, stage or failure.key()])
     with incidents.claim_incident(root, slug, key) as claimed:
         if not claimed:
             return Resolution()
-        owner = _owner_plan(layout, failure, stage, issues) if layout and infer_owner else 'owner.not_attempted'
+        owner = _owner_plan(layout, failure, stage, issues,
+                            component=component) if layout and infer_owner else 'owner.not_attempted'
         plan = None if isinstance(owner, str) else owner
         if retry_existing and not plan:
             return Resolution()
@@ -301,7 +432,8 @@ def auto_resolve(
         issue_key = canonical_json_hash(issue_keys) if issue_keys else f'{stage}:{failure.code}'
         gid = f'auto:{stage}:{issue_key}:{status["used"]}' if status else None
         state = holds.path_for(root, slug)
-        route_key = gid or failure.key()
+        route_key = (canonical_json_hash(['component', failure.key(), component.subject])
+                     if component else gid or failure.key())
         prior = (holds.read(state, 'auto_resolutions') or {}).get(route_key)
         if prior and prior.get('revision') == failure.revision:
             return Resolution(role=prior['role'])
@@ -319,6 +451,9 @@ def auto_resolve(
 
                     production_retry.clear_retry(root, slug)
                     holds.clear_retry_holds(root, slug, keep_model=True)
+                    if component and failure.code == incidents.AGENT_LOOP_CODE:
+                        incidents.record_evidence(root, slug, failure)
+                        incidents.record_release(root, slug, failure.key(), 'ticket_fixed', source=route_key)
                     repair = holds.read_repair(state)
                     if repair:
                         holds.write_repair(state, {**repair, 'phase': 'retry_requested'})
@@ -345,8 +480,15 @@ def auto_resolve(
             cause += f'\nĐịnh tuyến: {owner}.'
         if status:
             cause += f'\nLượt chấm {stage}: {status["used"]}/{status["limit"]}.'
-        ticket_code = (failure.code if failure.code == incidents.AGENT_LOOP_CODE
-                       else f'auto_resolution.{failure.code}')
+        if owner == MISSING_COMPONENT:
+            ticket_code = MISSING_COMPONENT
+            failure = replace(failure, details={**(failure.details or {}),
+                                               'missing_subject': component.subject,
+                                               'scenes': list(component.scenes),
+                                               'previous_code': failure.code})
+        else:
+            ticket_code = (failure.code if failure.code == incidents.AGENT_LOOP_CODE
+                           else f'auto_resolution.{failure.code}')
         ticket = replace(failure, code=ticket_code, klass='code_defect',
                          evidence=tuple(dict.fromkeys((*failure.evidence, *(
                              f"{row.get('issue_id')}: {row.get('problem')}" for row in issues
