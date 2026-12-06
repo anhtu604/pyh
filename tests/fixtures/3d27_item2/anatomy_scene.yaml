@@ -1,0 +1,35 @@
+scene:
+  id: S03
+  start_frame: 120
+  duration_frames: 150
+  narration: |-
+    Đây là lá gan.
+    Nhìn vào mạch máu.
+  script_line_id: L03
+  visual: anatomy_3d
+  anatomy3d:
+    template: organ_zoom
+    organs:
+      - liver
+    zoom_chain:
+      - Cơ thể
+      - Gan
+    beats:
+      - line: 2
+        tier: Gan
+    labels:
+      - line: 2
+        text: Gan
+        anchor: liver
+script_line:
+  id: L03
+  text: |-
+    Đây là lá gan.
+    Nhìn vào mạch máu.
+timing:
+  audio_ms: 4700
+  second_line_frame: 75
+identity:
+  code: fixture-code
+  catalog: fixture-catalog
+  blender: fixture-blender

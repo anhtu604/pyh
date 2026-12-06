@@ -110,8 +110,13 @@ def test_same_key_after_failure_skips(tmp_path):
 def test_release_reasons_grant_one_run(tmp_path, why):
     fail(tmp_path)
     incidents.record_release(tmp_path, "topic", sample().key(), why)
-    assert decide(tmp_path).action == "run"
-    assert decide(tmp_path).action == "skip_no_change"
+    if why == "ticket_fixed":
+        assert decide(tmp_path).action == "run"
+        assert incidents.dispatch_decide(tmp_path, "topic", sample()).action == "run"
+        assert incidents.dispatch_decide(tmp_path, "topic", sample()).action == "skip_no_change"
+    else:
+        assert decide(tmp_path).action == "run"
+        assert decide(tmp_path).action == "skip_no_change"
 
 
 def test_answer_grants_exactly_one_run(tmp_path):
@@ -410,7 +415,7 @@ def test_classify_exception_review_budget_is_doctor_decision(tmp_path):
         {"stage": "visual", "used": 3, "limit": 3, "repeated_issues": [], "events": []},
     )
     inc = incidents.classify_exception(err, revision="001", station="visual_review")
-    assert inc.klass == "doctor_decision"
+    assert inc.klass == "content_quality"
 
 
 def test_old_failed_attempts_before_ticket_release_not_counted_toward_budget(tmp_path, monkeypatch):

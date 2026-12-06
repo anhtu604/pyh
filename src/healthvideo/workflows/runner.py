@@ -20,8 +20,10 @@ import yaml
 from healthvideo.agents import (
     ACTIVITY_FILE,
     BUSY_REST,
+    CODE_WRITER_ROLES,
     DEFAULT_REST,
     QUOTA_FILE,
+    SHARED_CODE_PREFIXES,
     AgentResult,
     AllAgentsExhausted,
     QuotaBook,
@@ -716,6 +718,8 @@ def _record_code_changes(
     deps: RunDeps,
     report: RunReport,
     before: dict[str, str] | None = None,
+    *,
+    role: str | None = None,
 ) -> None:
     if before is not None and deps.code_snapshot is not None:
         after = deps.code_snapshot(root)
@@ -738,22 +742,25 @@ def _record_code_changes(
             return
 
         review_file = root / "topics" / "code-review.yaml"
-        existing_entries: list[dict[str, str]] = []
+        existing_entries: list[dict[str, Any]] = []
         if review_file.exists():
             data = read_yaml(review_file)
             raw_entries = data.get("entries", [])
             if isinstance(raw_entries, list):
                 existing_entries = list(raw_entries)
 
+        guard_shared = (root / ".git").exists() and (role is None or role not in CODE_WRITER_ROLES)
         timestamp = datetime.now(UTC).isoformat()
         for path in new_paths:
-            existing_entries.append(
-                {
-                    "path": path.as_posix(),
-                    "slug": slug,
-                    "at": timestamp,
-                }
-            )
+            norm = path.as_posix()
+            row: dict[str, Any] = {
+                "path": norm,
+                "slug": slug,
+                "at": timestamp,
+            }
+            if guard_shared and norm.startswith(SHARED_CODE_PREFIXES):
+                row["shared_code_violation"] = True
+            existing_entries.append(row)
         write_yaml_atomic(
             review_file,
             {
@@ -1880,6 +1887,9 @@ def _failure_incident_from_result(
     elif kind == "configuration":
         klass = "code_defect"
         code = "agent.configuration"
+    elif kind == "shared_code_violation":
+        klass = "code_defect"
+        code = "agent.shared_code_write"
     else:
         klass = "deterministic_data"
         code = "agent.submission_failed"
@@ -2606,7 +2616,7 @@ def _run_agent_invocation(
             back = exc.earliest_return or (datetime.now(UTC) + DEFAULT_REST)
             with _topic_lock(entry.slug):
                 record_model_resume(root, project_dir, step, brief_context, until=back)
-            _record_code_changes(root, entry.slug, deps, report, before)
+            _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
             with _REPORT_LOCK:
                 if entry.slug not in report.waiting_model:
                     report.waiting_model.append(entry.slug)
@@ -2652,7 +2662,7 @@ def _run_agent_invocation(
             if (fail_decision.action == "ticket" and not guided_scope_rejection
                     and not needs_asset_failure and not asked_about_asset):
                 incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message or _sanitize_reason(exc))
-            _record_code_changes(root, entry.slug, deps, report, before)
+            _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
             agent_outcome = ("returned_out_of_scope" if scope_rejected or fail_inc.code.startswith("scope.")
                              else "submission_rejected")
             _record_outcome(report, entry.slug, agent_outcome)
@@ -2682,7 +2692,7 @@ def _run_agent_invocation(
                         rejection=reason,
                     )
                     _record_outcome(report, entry.slug, "returned_out_of_scope")
-                    _record_code_changes(root, entry.slug, deps, report, before)
+                    _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
                     return "rerouted", result.log_path, None, None
 
         if not result.ok:
@@ -2693,7 +2703,7 @@ def _run_agent_invocation(
                     parts_root, timed_out=True, previous_ok=before_ok_parts,
                 )
                 if cp["added_parts"]:
-                    _record_code_changes(root, entry.slug, deps, report, before)
+                    _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
                     return "partial", result.log_path, None, {
                         "error": "Phân cảnh hết giờ nhưng đã lưu checkpoint từng phần.",
                         "checkpoint": cp,
@@ -2727,7 +2737,7 @@ def _run_agent_invocation(
                         reason = f"Chờ dev lead sửa code: {stalled_inc.message}"
                     else:
                         reason = f"Chờ dev lead sửa code: {stalled_inc.message}"
-                    _record_code_changes(root, entry.slug, deps, report, before)
+                    _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
                     if mark_blocked_on_failure:
                         _mark_blocked(root, entry.slug, reason, report, log_path=result.log_path, failure=stalled_inc)
                     return "blocked", result.log_path, None, {
@@ -2777,8 +2787,16 @@ def _run_agent_invocation(
             if fail_decision.action == "ticket" and not asked_about_asset and not _is_needs_asset_failure(
                 project_dir, fail_inc,
             ):
-                incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message)
-            _record_code_changes(root, entry.slug, deps, report, before)
+                already_opened = (
+                    fail_inc.code == "agent.shared_code_write"
+                    and any(
+                        t.get("slug") == entry.slug and t.get("code") == "agent.shared_code_write"
+                        for t in incidents.open_tickets(root)
+                    )
+                )
+                if not already_opened:
+                    incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message)
+            _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
             blocked_reason = f"agent {result.agent} thất bại ở bước {step}"
             if missing_review:
                 blocked_reason = f"{blocked_reason}. {missing_review}"
@@ -2812,7 +2830,7 @@ def _run_agent_invocation(
             cp = storyboard_parts.record_checkpoint(
                 parts_root, timed_out=False, previous_ok=before_ok_parts,
             )
-            _record_code_changes(root, entry.slug, deps, report, before)
+            _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
             after_parts = storyboard_parts.part_status(parts_root)
             progress = bool(cp["added_parts"]) or any(
                 st == 'ok' and parts_before.get(scene_id) != 'ok'
@@ -2896,7 +2914,7 @@ def _run_agent_invocation(
                     outcome="accepted" if target_changed else "no_change",
                     rejection="" if target_changed else agent_reason,
                 )
-        _record_code_changes(root, entry.slug, deps, report, before)
+        _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
         return "ok", result.log_path, reviewed_hash, {
             "fingerprint": fingerprint,
             "pre_incident": pre_incident,
@@ -4408,7 +4426,7 @@ def _run_topic(
                         code="agent.blocked_with_reason",
                         target=_step_default_target(step),
                         input_hash=pre_fingerprint or agent_fingerprint(root, project_dir, step, brief_context),
-                        klass="doctor_decision",
+                        klass="content_quality",
                         message=blocked_note,
                         evidence=(expert.BLOCKED_REASON,),
                     )

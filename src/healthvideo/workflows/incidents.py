@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
+import sys
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
@@ -205,16 +207,16 @@ def legacy_incident(text: str, *, feedback: str = '') -> LegacyIncident:
     findings: list[dict] = []
     if budget:
         kind = f"review_budget.exhausted.{stage}"
-        klass = "doctor_decision"
+        klass = "content_quality"
     elif stage:
         kind = f"{stage}_review.editorial_stop"
         if stage == "product" and "lỗi vượt phạm vi thợ dựng" in lower:
             kind = "product_review.outside_scope"
-        klass = "doctor_decision"
+        klass = "content_quality"
     elif lower.startswith("góp ý y khoa chưa có vị trí:"):
         kind, klass = "medical_revision.missing_location", "doctor_decision"
     elif lower.startswith(("needs_new_visual (", "needs_new_visual.exhausted:")):
-        kind, klass = "needs_new_visual.exhausted", "doctor_decision"
+        kind, klass = "needs_new_visual.exhausted", "content_quality"
     elif lower.startswith(("whisper tts qa blocked before render", "valueerror: whisper tts qa blocked before render")):
         kind, klass = "tts_qa", "doctor_decision"
     elif station == "revise_production" and text.casefold().startswith("agent không làm đổi trạng thái"):
@@ -981,6 +983,8 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
                     eligible = _eligible_release_entries(related_entries, entry, incident, why=item.get("why"))
                     if any(row is cand or (row.get("key") is not None and row.get("key") == cand.get("key"))
                            for cand in eligible):
+                        if item.get("why") == "ticket_fixed" and not dispatch:
+                            continue
                         item.setdefault("used_at", stamp)
                         if dispatch and item.get("why") == "ticket_fixed":
                             item.setdefault("dispatched_at", stamp)
@@ -1411,6 +1415,34 @@ def _record_ticket_release(root: Path, ticket: dict[str, Any]) -> None:
             entry["releases"].append({"at": ticket["fixed_at"], "why": "ticket_fixed", "source": source, "commit": ticket["fixed_by"]})
 
 
+_RUNTIME_CODE_PREFIXES = ("src/", "video/src/", "tools/", "profiles/", ".agents/")
+
+
+def _commit_changed_files(root: Path, commit: str) -> list[str] | None:
+    """Return POSIX relative paths changed in ``commit``, or ``None`` if git metadata is unavailable."""
+    if not (root / ".git").exists():
+        return None
+    try:
+        result = subprocess.run(
+            [
+                "git", "-c", "core.quotepath=false",
+                "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "-m", "--first-parent", commit,
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=10,
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    return [line.strip().replace("\\", "/") for line in result.stdout.splitlines() if line.strip()]
+
+
 def close_ticket(
     root: Path, ticket_id: str, *, commit: str | None = None, assets: bool = False, env: bool = False,
 ) -> None:
@@ -1440,6 +1472,11 @@ def close_ticket(
                     previous = str(fix.get("fixed_by") or "").lower()
                     if previous and (previous.startswith(commit) or commit.startswith(previous)):
                         raise ValueError("Commit này đã cấp một lượt thử cho phiếu.")
+                changed_files = _commit_changed_files(root, commit)
+                if changed_files is not None and not any(
+                    path.startswith(_RUNTIME_CODE_PREFIXES) for path in changed_files
+                ):
+                    raise ValueError("Commit chỉ sửa tài liệu hoặc test, không sửa mã chạy của xưởng.")
             if assets:
                 from healthvideo.workflows.production_retry import production_incident
 

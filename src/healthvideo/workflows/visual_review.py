@@ -201,12 +201,12 @@ def reopen_product_visuals(
     except (OSError, ValueError) as exc:
         raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: cần duyệt y khoa còn hiệu lực.',
-                                             klass='doctor_decision', details=details) from exc
+                                             klass='content_quality', details=details) from exc
     index_path = root / CANDIDATES
     if not index_path.is_file():
         raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: không có recipe FLUX đã duyệt cho cảnh cần hình mới.',
-                                             klass='doctor_decision', details=details)
+                                             klass='content_quality', details=details)
     data = read_yaml(index_path)
     request = canonical_json_hash([product_round['round'], product_round['render_sha256'], issues])
     if data.get('product_visual_request') == request:
@@ -214,7 +214,7 @@ def reopen_product_visuals(
     if not review_complete(root):
         raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: lượt duyệt hình hiện hành chưa hoàn tất.',
-                                             klass='doctor_decision', details=details)
+                                             klass='content_quality', details=details)
     manifest = load_asset_manifest(root / 'assets/asset-manifest.yaml')
     board = Storyboard.model_validate(read_yaml(root / 'storyboard/storyboard.yaml'),
                                      context={'allow_legacy_render_parity': True})
@@ -225,7 +225,7 @@ def reopen_product_visuals(
     if data.get('recipes_sha256') != _illustrated_recipes_hash(board, illustrations, spec.width, spec.height):
         raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: chỉ mục hình lệch recipe đã duyệt.',
-                                             klass='doctor_decision', details=details)
+                                             klass='content_quality', details=details)
     unlocked = {a.path: a for a in illustrations if a.sha256 is None and a.storyboard_role != 'brand'}
     scene_ids = [scene.id for scene in board.scenes]
     requested: dict[str, list[str]] = {}
@@ -235,26 +235,26 @@ def reopen_product_visuals(
         if match is None or any(s not in scene_ids for s in match.groups() if s):
             raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: cần ID cảnh cụ thể trong storyboard.',
-                                             klass='doctor_decision', details=details)
+                                             klass='content_quality', details=details)
         start, end = match.groups()
         scenes = scene_ids[scene_ids.index(start):scene_ids.index(end or start) + 1]
         if not scenes:
             raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: dải cảnh bị đảo ngược.',
-                                             klass='doctor_decision', details=details)
+                                             klass='content_quality', details=details)
         for scene in scenes:
             choices = [a for a in data['assets'] if scene in a['scenes'] and a['path'] in unlocked]
             if len(choices) != 1:
                 raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f'{stop}: cảnh {scene} thiếu một recipe FLUX trang trí có thể mở lại.',
-                                             klass='doctor_decision', details=details)
+                                             klass='content_quality', details=details)
             directions = requested.setdefault(choices[0]['path'], [])
             if issue['fix'] not in directions:
                 directions.append(issue['fix'])
     if targets is not None and requested.keys() != targets:
         raise incidents.validation_error(
             'visual_review', 'needs_new_visual.unavailable', target,
-            f'{stop}: đích giao qua hội chẩn không khớp recipe của cảnh.', klass='doctor_decision', details=details,
+            f'{stop}: đích giao qua hội chẩn không khớp recipe của cảnh.', klass='content_quality', details=details,
         )
     for asset in data['assets']:
         if asset['path'] not in requested:
@@ -263,7 +263,7 @@ def reopen_product_visuals(
                 or asset['round'] >= MAX_REGENERATIONS or len(asset['scenes']) != 1):
             raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
                                              target, f"{stop}: asset {asset['path']} bị khóa, dùng chung giữa các cảnh hoặc hết lượt tạo.",
-                                             klass='doctor_decision', details=details)
+                                             klass='content_quality', details=details)
         prompt = (
             f"{unlocked[asset['path']].prompt}\n"
             'Replacement composition for the same decorative subject. No anatomy, labels, or new medical meaning.\n'

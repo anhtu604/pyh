@@ -127,7 +127,7 @@ def check_storyboard(project: Path, files: dict[str, Path], *, plan: dict | None
     if plan['still_open_rounds'] >= 2:
         raise incidents.validation_error("storyboard_design", "visual_review.editorial_stop",
                     incidents.Target(file=PLAN),
-                    'Storyboard cần hướng dẫn: cùng issue kẹt hai vòng; chờ bác sĩ hướng dẫn.', klass='doctor_decision')
+                    'Storyboard cần hướng dẫn: cùng issue kẹt hai vòng; chờ bác sĩ hướng dẫn.', klass='content_quality')
     for relative, before in plan['snapshot'].items():
         file = files.get(relative)
         if file is None:

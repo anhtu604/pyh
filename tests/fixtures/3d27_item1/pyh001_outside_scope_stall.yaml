@@ -1,0 +1,106 @@
+project:
+  schema_version: '2.0'
+  slug: pyh001-sanitized
+  language: vi
+  content_profile: explain_first_v1
+  state: production_in_progress
+  active_revision: '004'
+product_review_round:
+  round: 1
+  render_sha256: '078a851070753d5c3566812af59dd3e415a4e2fef0109b22c0a011a70c64d264'
+  bundle_sha256: '525eb0395133af38cf81054d97596244c4b319958cf4825c7d038f2483b65111'
+  rubric_version: 'product:7094b7513c797544'
+  passed: false
+  scores:
+    hinh_khop_loi: 7
+    hinh_ro: 7
+    nhip_dung: 7
+    am_thanh_phu_de: 7
+    mo_ket: 7
+    bai_dang: 6
+    dung_phong_cach_pyh: 7
+  summary: Bài đăng có mốc vượt thời lượng MP4; trả điều phối viên xử lý.
+  issues:
+    - at: posts
+      criterion: bai_dang
+      kind: defect
+      problem: Mốc 12:00 trong mô tả YouTube vượt thời lượng video thực.
+      fix: Điều phối viên giao cập nhật các mốc theo scene-timing.
+      fixable: false
+      issue_id: PR4-01
+      blocking_safety: false
+      edits: []
+  decisions: []
+holds_legacy_stall:
+  version: 1
+  block:
+    reason: 'duyệt sản phẩm lỗi: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng, cần xử lý trước khi nộp bác sĩ.'
+    mtime_ns: 1796529818263277800
+    incident:
+      revision: '004'
+      station: product_review
+      code: product_review.outside_scope
+      target:
+        file: reviews/product-review-log.yaml
+        scene: null
+        shot: null
+        clip: null
+        field: null
+      input_hash: ''
+      klass: doctor_decision
+      message: Trạm 12 chưa đạt; lỗi vượt phạm vi thợ dựng, cần xử lý trước khi nộp bác sĩ.
+      evidence: []
+      details: null
+  journal:
+    version: 1
+    incidents:
+      - key: '1111111111111111111111111111111111111111111111111111111111111111'
+        attempts: []
+        releases: []
+        decision:
+          action: ask_doctor
+          reason: Sự cố cần quyết định chuyên môn của bác sĩ.
+          owner_role: null
+          retry_at: null
+          missing: []
+          attempts_count: 0
+          releases_count: 0
+        incident:
+          revision: '003'
+          station: product_review
+          code: review_budget.exhausted.product
+          target:
+            file: reviews/review-budget.yaml
+            scene: null
+            shot: null
+            clip: null
+            field: product
+          input_hash: h-old-003
+          klass: doctor_decision
+          message: Old revision stall should be ignored by active revision audit.
+          evidence: []
+      - key: '2222222222222222222222222222222222222222222222222222222222222222'
+        attempts: []
+        releases: []
+        decision:
+          action: ask_doctor
+          reason: Sự cố cần quyết định chuyên môn của bác sĩ.
+          owner_role: null
+          retry_at: null
+          missing: []
+          attempts_count: 0
+          releases_count: 0
+        incident:
+          revision: '004'
+          station: storyboard_design
+          code: decision.agent_loop
+          target:
+            file: storyboard/storyboard.yaml
+            scene: S01
+            shot: null
+            clip: null
+            field: null
+          input_hash: h-loop-004
+          klass: doctor_decision
+          message: Cùng lỗi sau 3 lượt ở storyboard_design.
+          evidence: []

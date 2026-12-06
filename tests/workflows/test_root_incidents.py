@@ -142,7 +142,8 @@ def test_review_budget_raises_doctor_decision_by_stage(tmp_path, stage):
     failure = incidents.classify_exception(raised.value, revision="001", station="runner")
     assert incidents.review_stage(failure, exhausted=True) == stage
     assert failure.target.field == stage
-    assert incidents.decide(tmp_path, "topic", failure).action == "ask_doctor"
+    assert failure.klass == "content_quality"
+    assert incidents.decide(tmp_path, "topic", failure).action == "run"
 
 
 @pytest.mark.parametrize(("code", "klass", "action"), [

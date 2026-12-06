@@ -1,0 +1,169 @@
+project:
+  schema_version: '2.0'
+  slug: pyh004-sanitized
+  language: vi
+  content_profile: explain_first_v1
+  state: production_in_progress
+  active_revision: '001'
+review_budget:
+  version: 1
+  stages:
+    product:
+      - event_id: evt-1
+        consumed_at: '2026-12-01T00:00:00+00:00'
+        input_sha256: '1111111111111111111111111111111111111111111111111111111111111111'
+        report_sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+        evidence:
+          outcome: reported
+          detail: fixture-1
+        recorded_result:
+          passed: false
+          issues:
+            - issue_id: PR1-01
+              criterion: hinh_khop_loi
+      - event_id: evt-2
+        consumed_at: '2026-12-01T01:00:00+00:00'
+        input_sha256: '2222222222222222222222222222222222222222222222222222222222222222'
+        report_sha256: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+        evidence:
+          outcome: reported
+          detail: fixture-2
+        recorded_result:
+          passed: false
+          issues:
+            - issue_id: PR1-01
+              criterion: hinh_khop_loi
+      - event_id: evt-3
+        consumed_at: '2026-12-01T02:00:00+00:00'
+        input_sha256: '3333333333333333333333333333333333333333333333333333333333333333'
+        report_sha256: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
+        evidence:
+          outcome: reported
+          detail: fixture-3
+        recorded_result:
+          passed: false
+          issues:
+            - issue_id: PR1-01
+              criterion: hinh_khop_loi
+holds_legacy_stall:
+  version: 1
+  repair:
+    revision: '001'
+    phase: needs_attention
+    incident:
+      reason: 'dựng lại sau sửa lỗi: thiếu anchor'
+      state: medically_approved
+    diagnosis:
+      action: hold
+      code: review_budget.exhausted.product
+      klass: doctor_decision
+      cause: Revision 001 dừng ở Trạm 12 do hết ngân sách product.
+      target:
+        file: reviews/review-budget.yaml
+        scene: null
+        shot: null
+        clip: null
+        field: product
+  journal:
+    version: 1
+    incidents:
+      - key: a0dbe1a0ac141fab78b749b2c9fefc548c253efd3b07d5b65036ac997acab722
+        attempts: []
+        releases: []
+        decision: null
+        incident:
+          revision: '001'
+          station: product_review
+          code: 'legacy:duyệt sản phẩm lỗi: review budget exhausted: product; <n>/<n>; stop_and_present_to_doctor'
+          target:
+            file: null
+            scene: null
+            shot: null
+            clip: null
+            field: null
+          input_hash: ih-unreleased
+          klass: doctor_decision
+          message: 'RuntimeError: duyệt sản phẩm lỗi: Review budget exhausted: product; 3/3'
+          evidence: []
+      - key: 9602f05bed000000000000000000000000000000000000000000000000000000
+        attempts: []
+        releases: []
+        decision:
+          action: ask_doctor
+          reason: Sự cố cần quyết định chuyên môn của bác sĩ.
+          owner_role: null
+          retry_at: null
+          missing: []
+          attempts_count: 0
+          releases_count: 0
+        incident:
+          revision: '001'
+          station: product_review
+          code: review_budget.exhausted.product
+          target:
+            file: reviews/review-budget.yaml
+            scene: null
+            shot: null
+            clip: null
+            field: product
+          input_hash: ih-ask
+          klass: doctor_decision
+          message: 'Review budget exhausted: product; 3/3'
+          evidence: []
+      - key: 6bd7b39059a07b32639cc255ee82a23d426dcb71fddc2ff4f68f186a686e4a13
+        attempts:
+          - at: '2026-11-29T13:00:48.896544+00:00'
+            outcome: doctor:dq-64d6db903e16
+        releases:
+          - at: '2026-11-29T13:00:48.800825+00:00'
+            why: doctor_decision
+            used_at: '2026-11-29T13:00:48.829392+00:00'
+        decision:
+          action: run
+          reason: Đã ghi nhận lý do mới cho một lượt xử lý.
+          owner_role: null
+          retry_at: null
+          missing: []
+          attempts_count: 0
+          releases_count: 1
+        incident:
+          revision: '001'
+          station: product_review
+          code: 'legacy:duyệt sản phẩm lỗi: review budget exhausted: product; <n>/<n>'
+          target:
+            file: null
+            scene: null
+            shot: null
+            clip: null
+            field: null
+          input_hash: ih-released
+          klass: doctor_decision
+          message: Released row should not be flagged.
+          evidence: []
+      - key: acbba1642c000000000000000000000000000000000000000000000000000000
+        attempts:
+          - at: '2026-11-30T01:00:00+00:00'
+            outcome: failed
+        releases: []
+        decision:
+          action: skip_no_change
+          reason: Sự cố đã được xử lý với cùng đầu vào.
+          owner_role: null
+          retry_at: null
+          missing: []
+          attempts_count: 1
+          releases_count: 0
+        incident:
+          revision: '001'
+          station: visual_review
+          code: review_budget.exhausted.visual
+          target:
+            file: reviews/review-budget.yaml
+            scene: null
+            shot: null
+            clip: null
+            field: visual
+          input_hash: ih-skipped
+          klass: doctor_decision
+          message: Skipped row should not be flagged.
+          evidence: []

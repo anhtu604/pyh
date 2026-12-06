@@ -37,6 +37,7 @@ CODE_L1_RELEASE_CONSUMED = "audit.ticket_release_consumed_before_run"
 CODE_TICKET_REOPENED = "audit.ticket_reopened_after_fix"
 CODE_REPEATED_ERROR_24H = "audit.step_repeated_error_24h"
 CODE_HOLD_WITHOUT_EXIT = "audit.hold_without_exit"
+CODE_INVALID_DOCTOR_DECISION = "audit.invalid_doctor_decision_incident"
 CODE_SHADOW_RUNTIME_ERROR = "audit.shadow_runtime_error"
 
 _NON_ACTIONABLE_OPTION_IDS = frozenset({"pause_project", "drop", "drop_issue"})
@@ -872,6 +873,119 @@ def _check_holds_without_exit(
     return violations
 
 
+def _revision_matches(inc_rev: object, outer_rev: str, project_rev: str) -> tuple[bool, str]:
+    rev = str(inc_rev or outer_rev or "").strip()
+    if rev and project_rev and rev != project_rev:
+        return False, rev
+    return True, rev or project_rev
+
+
+def _journal_doctor_decision_active(row: Mapping[str, Any]) -> bool:
+    dec = row.get("decision")
+    dec_action = str(dec.get("action") or "").strip() if isinstance(dec, Mapping) else ""
+    releases = row.get("releases")
+    has_releases = (
+        isinstance(releases, Sequence)
+        and not isinstance(releases, (str, bytes))
+        and len(releases) > 0
+    )
+    if dec_action == "ask_doctor":
+        releases_count = dec.get("releases_count") if isinstance(dec, Mapping) else None
+        if isinstance(releases_count, int) and has_releases:
+            return len(releases) <= releases_count
+        return not has_releases
+    return not dec_action and not has_releases
+
+
+def _check_doctor_decision_incidents(
+    root: Path,
+    projects: Mapping[str, _ProjectMeta],
+) -> list[Violation]:
+    """Flag active-revision incidents with klass='doctor_decision' that cannot map to a valid question."""
+    violations: list[Violation] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def record(
+        slug: str,
+        meta: _ProjectMeta,
+        source: str,
+        inc: Any,
+        *,
+        outer_rev: str = "",
+        row_key: str = "",
+    ) -> None:
+        if not isinstance(inc, Mapping) or inc.get("klass") != "doctor_decision":
+            return
+        matches, rev = _revision_matches(inc.get("revision"), outer_rev, meta.revision)
+        if not matches or doctor_questions.can_create_valid_question(inc):
+            return
+        code = str(inc.get("code") or "")
+        ident = row_key or code
+        dedup_key = (slug, source, ident)
+        if dedup_key in seen:
+            return
+        seen.add(dedup_key)
+        station = str(inc.get("station") or source).strip() or source
+        details: dict[str, Any] = {
+            "source": source,
+            "incident_code": code,
+            "klass": "doctor_decision",
+        }
+        if row_key:
+            details["incident_key"] = row_key
+        violations.append(
+            Violation(
+                code=CODE_INVALID_DOCTOR_DECISION,
+                slug=slug,
+                revision=rev,
+                station=station,
+                summary=(
+                    f"Sự cố {code or 'unknown'} ({source}) của {slug} gắn klass='doctor_decision' "
+                    "nhưng không ánh xạ được sang câu hỏi bác sĩ hợp lệ."
+                ),
+                fingerprint=f"invalid_doctor_decision:{source}:{ident}",
+                evidence=(f"topics/logs/{slug}/holds.yaml",),
+                details=details,
+            )
+        )
+
+    for slug, meta in sorted(projects.items()):
+        if meta.terminal:
+            continue
+        block = _hold_section_read_only(root, slug, "block")
+        if isinstance(block, Mapping):
+            record(slug, meta, "block", block.get("incident"))
+
+        prod = _hold_section_read_only(root, slug, "production")
+        if isinstance(prod, Mapping):
+            record(slug, meta, "production", prod.get("incident"))
+
+        repair = _hold_section_read_only(root, slug, "repair")
+        if isinstance(repair, Mapping):
+            repair_rev = str(repair.get("revision") or "").strip()
+            if not (repair_rev and meta.revision and repair_rev != meta.revision):
+                repair_inc = repair.get("incident")
+                if isinstance(repair_inc, Mapping) and "klass" in repair_inc:
+                    record(slug, meta, "repair.incident", repair_inc, outer_rev=repair_rev)
+                diagnosis = repair.get("diagnosis")
+                if isinstance(diagnosis, Mapping) and "klass" in diagnosis and diagnosis.get("code"):
+                    record(slug, meta, "repair.diagnosis", diagnosis, outer_rev=repair_rev)
+
+        journal = _read_journal_read_only(root, slug)
+        for row in journal.get("incidents", ()):
+            if not isinstance(row, Mapping) or not _journal_doctor_decision_active(row):
+                continue
+            record(
+                slug,
+                meta,
+                "journal",
+                row.get("incident"),
+                row_key=str(row.get("key") or ""),
+            )
+
+    return violations
+
+
 def audit_root(
     root: Path,
     *,
@@ -904,6 +1018,7 @@ def audit_root(
         )
     )
     violations.extend(_check_holds_without_exit(resolved, projects, tickets, actions))
+    violations.extend(_check_doctor_decision_incidents(resolved, projects))
 
     dedup: dict[str, Violation] = {}
     for item in violations:

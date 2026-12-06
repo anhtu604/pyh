@@ -269,7 +269,7 @@ class ReviewBudgetExhausted(incidents.ValidationIncidentError):
         super().__init__(incidents.Incident(
             revision.name if revision.name.isdecimal() else '', f'{stage}_review',
             f'review_budget.exhausted.{stage}', incidents.Target(file=LEDGER, field=stage),
-            '', 'doctor_decision', message, (LEDGER,),
+            '', 'content_quality', message, (LEDGER,),
             {'usage': [status['used'], status['limit']], 'issues': status['repeated_issues']},
         ))
 

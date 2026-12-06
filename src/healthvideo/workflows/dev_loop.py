@@ -24,7 +24,7 @@ from typing import Any, Self
 import yaml
 
 from healthvideo import agents
-from healthvideo.env import background_python, child_env
+from healthvideo.env import background_popen_kwargs, background_python, child_env
 from healthvideo.process import is_same_process, process_token, resolve_pnpm_argv
 from healthvideo.storage.files import (
     AGENT_UTF8_RULE,
@@ -77,6 +77,11 @@ TRACKED_CODE_PREFIXES: tuple[str, ...] = ("src/", "tests/", "video/src/")
 PYTEST_HELPER_NAME = "pyh-3d2-pytest.py"
 DEFAULT_TASK_NAME = "ProtectYourHealth-DevLoop"
 DEFAULT_SCHEDULE_MINUTES = 60
+CONFIG_FILE_NAME = "config.yaml"
+SCHEDULE_STATE_FILE_NAME = "schedule.yaml"
+DEV_LOOP_ENABLED_ENV = "HEALTHVIDEO_DEV_LOOP_ENABLED"
+DEV_LOOP_INTERVAL_ENV = "HEALTHVIDEO_DEV_LOOP_INTERVAL_MINUTES"
+DEFAULT_MAX_RUNS_PER_DAY = 6
 
 FORBIDDEN_EXACT_PATHS: frozenset[str] = frozenset({
     "src/healthvideo/workflows/gate_review.py",
@@ -285,8 +290,107 @@ def ledger_path(root: Path) -> Path:
     return dev_loop_dir(root) / LEDGER_FILE_NAME
 
 
+def config_path(root: Path) -> Path:
+    return dev_loop_dir(root) / CONFIG_FILE_NAME
+
+
+def schedule_state_path(root: Path) -> Path:
+    return dev_loop_dir(root) / SCHEDULE_STATE_FILE_NAME
+
+
 def is_paused(root: Path) -> bool:
     return paused_path(root).is_file()
+
+
+def _parse_bool_flag(value: object) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return bool(value)
+    if isinstance(value, str):
+        norm = value.strip().lower()
+        if norm in {"0", "false", "no", "off"}:
+            return False
+        if norm in {"1", "true", "yes", "on"}:
+            return True
+    return None
+
+
+def _parse_positive_int(value: object, *, minimum: int = 1) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        parsed = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed >= minimum else None
+
+
+def load_schedule_config(
+    root: Path,
+    *,
+    env: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Load dev-loop periodic schedule config with optional YAML and env overrides."""
+    enabled = True
+    interval_minutes = DEFAULT_SCHEDULE_MINUTES
+    max_runs_per_day = DEFAULT_MAX_RUNS_PER_DAY
+
+    cfg_file = config_path(root)
+    if cfg_file.is_file() and not cfg_file.is_symlink():
+        try:
+            data = read_yaml(cfg_file)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            data = None
+        if isinstance(data, dict):
+            parsed_enabled = _parse_bool_flag(data.get("enabled"))
+            if parsed_enabled is not None:
+                enabled = parsed_enabled
+            parsed_interval = _parse_positive_int(data.get("interval_minutes"), minimum=1)
+            if parsed_interval is not None:
+                interval_minutes = parsed_interval
+            parsed_max_runs = _parse_positive_int(data.get("max_runs_per_day"), minimum=0)
+            if parsed_max_runs is not None:
+                max_runs_per_day = parsed_max_runs
+
+    effective_env = os.environ if env is None else env
+    raw_enabled = effective_env.get(DEV_LOOP_ENABLED_ENV)
+    if raw_enabled is not None and str(raw_enabled).strip():
+        parsed_env_enabled = _parse_bool_flag(raw_enabled)
+        if parsed_env_enabled is not None:
+            enabled = parsed_env_enabled
+    raw_interval = effective_env.get(DEV_LOOP_INTERVAL_ENV)
+    if raw_interval is not None and str(raw_interval).strip():
+        parsed_env_interval = _parse_positive_int(str(raw_interval).strip(), minimum=1)
+        if parsed_env_interval is not None:
+            interval_minutes = parsed_env_interval
+
+    return {
+        "enabled": enabled,
+        "interval_minutes": interval_minutes,
+        "max_runs_per_day": max_runs_per_day,
+    }
+
+
+def is_schedule_enabled(
+    root: Path,
+    *,
+    env: Mapping[str, str] | None = None,
+) -> bool:
+    """Return True when scheduled dev-loop execution is enabled and not paused."""
+    cfg = load_schedule_config(root, env=env)
+    return bool(cfg["enabled"]) and not is_paused(root)
+
+
+def _load_schedule_state(root: Path) -> dict[str, Any]:
+    path = schedule_state_path(root)
+    if not path.is_file() or path.is_symlink():
+        return {}
+    try:
+        data = read_yaml(path)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return {}
+    return dict(data) if isinstance(data, Mapping) else {}
 
 
 class DevLoopLock:
@@ -1487,6 +1591,37 @@ def restart_factory(
     return True, "Xưởng đang dừng; đã sẵn sàng nạp mã mới ở lần chạy kế tiếp."
 
 
+def _try_close_ticket(
+    root: Path,
+    ticket_id: str,
+    commit_sha: str,
+    *,
+    slug: str,
+    now: datetime,
+) -> tuple[bool, str | None]:
+    """Attempt ``incidents.close_ticket`` and log rejections to ``activity.jsonl`` without raising."""
+    try:
+        incidents.close_ticket(root, ticket_id, commit=commit_sha)
+    except ValueError as exc:
+        reason = str(exc)
+        activity_path = root / agents.ACTIVITY_FILE
+        activity_path.parent.mkdir(parents=True, exist_ok=True)
+        row = {
+            "at": now.isoformat(timespec="seconds"),
+            "slug": slug or "system",
+            "step": "dev_loop",
+            "event": "dev_loop_close_rejected",
+            "ok": False,
+            "ticket_id": ticket_id,
+            "commit": commit_sha,
+            "reason": reason,
+        }
+        with activity_path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return False, reason
+    return True, None
+
+
 def _post_notice_once(
     root: Path,
     ledger_entry: dict[str, Any],
@@ -1783,36 +1918,73 @@ def run_once(
                     reason=restart_detail,
                 )
 
-            closed_targets: list[tuple[str, str]] = []
+            closed_targets: list[tuple[str, str, str]] = []
+            tickets_map = ledger.setdefault("tickets", {})
             if p_ticket_id and p_commit:
-                closed_targets.append((p_ticket_id, p_commit))
-            for entry in ledger.get("tickets", {}).values():
+                closed_targets.append((p_ticket_id, p_commit, p_slug))
+            for entry in tickets_map.values():
                 if isinstance(entry, dict) and entry.get("status") == "merged_pending_restart":
                     t_id = str(entry.get("ticket_id") or "")
                     t_sha = str(entry.get("commit") or "")
-                    if t_id and t_sha and (t_id, t_sha) not in closed_targets:
-                        closed_targets.append((t_id, t_sha))
-            for t_id, t_sha in closed_targets:
-                incidents.close_ticket(resolved_root, t_id, commit=t_sha)
+                    t_slug = str(entry.get("slug") or p_slug)
+                    if t_id and t_sha and all(existing[0] != t_id for existing in closed_targets):
+                        closed_targets.append((t_id, t_sha, t_slug))
+
+            rejected: dict[str, str] = {}
+            for t_id, t_sha, t_slug in closed_targets:
+                ok_close, close_err = _try_close_ticket(
+                    resolved_root,
+                    t_id,
+                    t_sha,
+                    slug=t_slug,
+                    now=current_now,
+                )
+                if not ok_close and close_err is not None:
+                    rejected[t_id] = close_err
 
             ledger["pending_restart"] = None
-            for entry in ledger.get("tickets", {}).values():
+            for entry in tickets_map.values():
                 if isinstance(entry, dict) and entry.get("status") == "merged_pending_restart":
-                    entry["status"] = "done"
-                    entry["restarted_at"] = current_now.isoformat(timespec="seconds")
                     t_slug = entry.get("slug")
                     t_rev = entry.get("revision")
-                    t_id = entry.get("ticket_id") or ""
-                    t_sha = entry.get("commit") or ""
-                    _post_notice_once(
-                        resolved_root,
-                        entry,
-                        slug=str(t_slug) if t_slug else None,
-                        status="done",
-                        text=f"Đã khởi động lại xưởng và đóng phiếu {t_id} ({t_sha}).",
-                        context={"slug": t_slug, "revision": t_rev},
-                    )
+                    t_id = str(entry.get("ticket_id") or "")
+                    t_sha = str(entry.get("commit") or "")
+                    if t_id in rejected:
+                        entry["status"] = "needs_lead"
+                        entry["last_error"] = rejected[t_id]
+                        entry["close_rejected_at"] = current_now.isoformat(timespec="seconds")
+                        entry["updated_at"] = current_now.isoformat(timespec="seconds")
+                        _post_notice_once(
+                            resolved_root,
+                            entry,
+                            slug=str(t_slug) if t_slug else None,
+                            status="needs_lead",
+                            text=(
+                                f"Đã khởi động lại xưởng nhưng không thể đóng phiếu {t_id} ({t_sha}): "
+                                f"{rejected[t_id]}. Giữ phiếu mở để dev lead xử lý."
+                            ),
+                            context={"slug": t_slug, "revision": t_rev},
+                        )
+                    else:
+                        entry["status"] = "done"
+                        entry["restarted_at"] = current_now.isoformat(timespec="seconds")
+                        _post_notice_once(
+                            resolved_root,
+                            entry,
+                            slug=str(t_slug) if t_slug else None,
+                            status="done",
+                            text=f"Đã khởi động lại xưởng và đóng phiếu {t_id} ({t_sha}).",
+                            context={"slug": t_slug, "revision": t_rev},
+                        )
             save_ledger(resolved_root, ledger, now=current_now)
+            if rejected and (not closed_targets or len(rejected) == len(closed_targets) or p_ticket_id in rejected):
+                return DevLoopOutcome(
+                    action="needs_lead",
+                    ticket_id=p_ticket_id or None,
+                    slug=p_slug or None,
+                    commit=p_commit or None,
+                    reason="; ".join(f"{k}: {v}" for k, v in sorted(rejected.items())),
+                )
             return DevLoopOutcome(
                 action="restarted_and_closed",
                 ticket_id=p_ticket_id or None,
@@ -2213,8 +2385,40 @@ def run_once(
         if idle:
             ok_restart, restart_detail = restarter(resolved_root)
             if ok_restart:
-                incidents.close_ticket(resolved_root, ticket_id, commit=commit_sha)
+                ok_close, close_err = _try_close_ticket(
+                    resolved_root,
+                    ticket_id,
+                    commit_sha,
+                    slug=slug,
+                    now=current_now,
+                )
                 ledger["pending_restart"] = None
+                if not ok_close:
+                    err_text = close_err or "Không thể đóng phiếu kỹ thuật."
+                    entry["status"] = "needs_lead"
+                    entry["last_error"] = err_text
+                    entry["close_rejected_at"] = current_now.isoformat(timespec="seconds")
+                    entry["updated_at"] = current_now.isoformat(timespec="seconds")
+                    _post_notice_once(
+                        resolved_root,
+                        entry,
+                        slug=slug or None,
+                        status="needs_lead",
+                        text=(
+                            f"Đã khởi động lại xưởng nhưng không thể đóng phiếu {ticket_id} ({commit_sha}): "
+                            f"{err_text}. Giữ phiếu mở để dev lead xử lý."
+                        ),
+                        context={"slug": slug, "revision": revision},
+                    )
+                    save_ledger(resolved_root, ledger, now=current_now)
+                    return DevLoopOutcome(
+                        action="needs_lead",
+                        ticket_id=ticket_id,
+                        slug=slug,
+                        commit=commit_sha,
+                        reason=err_text,
+                        log_path=last_log_file,
+                    )
                 entry["status"] = "done"
                 entry["fixed_at"] = current_now.isoformat(timespec="seconds")
                 _post_notice_once(
@@ -2264,6 +2468,102 @@ def _is_lock_live(root: Path) -> bool:
     return _valid_pid(pid) and isinstance(token, str) and is_same_process(pid, token)
 
 
+def maybe_start_scheduled(
+    root: Path,
+    *,
+    now: datetime | None = None,
+    env: Mapping[str, str] | None = None,
+    spawner: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Spawn a detached ``dev_loop --once`` worker when scheduled guards and work permit."""
+    resolved_root = root.resolve()
+    current_now = _ensure_aware(now or datetime.now(UTC))
+    cfg = load_schedule_config(resolved_root, env=env)
+    if not (bool(cfg["enabled"]) and not is_paused(resolved_root)):
+        return {"started": False, "reason": "disabled_or_paused"}
+    if app_update.update_pending(resolved_root):
+        return {"started": False, "reason": "update_pending"}
+    if _is_lock_live(resolved_root):
+        return {"started": False, "reason": "already_running"}
+
+    state = _load_schedule_state(resolved_root)
+    today_str = current_now.date().isoformat()
+    runs_date = str(state.get("runs_date") or "")
+    try:
+        runs_today = int(state.get("runs_today") or 0) if runs_date == today_str else 0
+    except (TypeError, ValueError):
+        runs_today = 0
+    max_runs_per_day = int(cfg["max_runs_per_day"])
+    if runs_today >= max_runs_per_day:
+        return {"started": False, "reason": "daily_limit"}
+
+    interval_minutes = int(cfg["interval_minutes"])
+    last_triggered_at = _parse_dt(state.get("last_triggered_at"))
+    if (
+        last_triggered_at is not None
+        and (current_now - last_triggered_at) < timedelta(minutes=interval_minutes)
+    ):
+        return {"started": False, "reason": "cooldown"}
+
+    ledger = load_ledger(resolved_root)
+    has_pending_restart = any(
+        isinstance(entry, Mapping) and entry.get("status") == "merged_pending_restart"
+        for entry in (ledger.get("tickets") or {}).values()
+    )
+    if select_next_ticket(resolved_root, ledger, now=current_now) is None and not has_pending_restart:
+        return {"started": False, "reason": "no_eligible_ticket"}
+
+    cmd = [
+        background_python(),
+        "-m",
+        "healthvideo.workflows.dev_loop",
+        "--once",
+        "--root",
+        str(resolved_root),
+    ]
+    spawn_env = child_env()
+    import_paths = [str(Path(__file__).resolve().parents[2])]
+    import_paths.extend(
+        str(Path(p).resolve())
+        for p in spawn_env.get("PYTHONPATH", "").split(os.pathsep)
+        if p
+    )
+    spawn_env["PYTHONPATH"] = os.pathsep.join(dict.fromkeys(import_paths))
+
+    if spawner is not None:
+        proc = spawner(cmd, resolved_root, spawn_env)
+    else:
+        proc = subprocess.Popen(
+            cmd,
+            cwd=resolved_root,
+            env=spawn_env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            shell=False,
+            **background_popen_kwargs(),
+        )
+
+    pid = getattr(proc, "pid", None)
+    new_runs_today = runs_today + 1
+    write_yaml_atomic(
+        schedule_state_path(resolved_root),
+        {
+            "version": 1,
+            "last_triggered_at": current_now.isoformat(timespec="seconds"),
+            "runs_date": today_str,
+            "runs_today": new_runs_today,
+            "last_pid": pid,
+        },
+    )
+    return {
+        "started": True,
+        "reason": "spawned",
+        "pid": pid,
+        "runs_today": new_runs_today,
+    }
+
+
 def get_status(root: Path) -> dict[str, Any]:
     """Return a structured status snapshot of the automated dev loop."""
     resolved = root.resolve()
@@ -2286,6 +2586,13 @@ def get_status(root: Path) -> dict[str, Any]:
         else:
             counts["other"] += 1
     audit_snap = audit.load_latest_snapshot(resolved)
+    cfg = load_schedule_config(resolved)
+    sched = _load_schedule_state(resolved)
+    today_str = datetime.now(UTC).date().isoformat()
+    try:
+        runs_today = int(sched.get("runs_today") or 0) if str(sched.get("runs_date") or "") == today_str else 0
+    except (TypeError, ValueError):
+        runs_today = 0
     return {
         "paused": is_paused(resolved),
         "running": _is_lock_live(resolved),
@@ -2298,6 +2605,11 @@ def get_status(root: Path) -> dict[str, Any]:
         "next_ticket": str(picked[0]["id"]) if picked is not None else None,
         "counts": counts,
         "tickets": dict(tickets),
+        "schedule_enabled": bool(cfg["enabled"]) and not is_paused(resolved),
+        "interval_minutes": int(cfg["interval_minutes"]),
+        "runs_today": runs_today,
+        "max_runs_per_day": int(cfg["max_runs_per_day"]),
+        "last_triggered_at": sched.get("last_triggered_at"),
         "audit_invariants": {
             "available": bool(audit_snap.get("available")),
             "open": int(audit_snap.get("violation_count") or 0),
@@ -2313,8 +2625,15 @@ def format_status(root: Path) -> str:
     info = get_status(root)
     state = "tạm dừng" if info["paused"] else ("đang chạy" if info["running"] else "sẵn sàng")
     counts = info["counts"]
+    sched_state = "bật" if info["schedule_enabled"] else "tắt"
     lines = [
         f"Dev-loop: {state}",
+        (
+            f"Lịch tự động: {sched_state} ({info['interval_minutes']} phút/lần, "
+            f"hôm nay {info['runs_today']}/{info['max_runs_per_day']}"
+            + (f", lần cuối {info['last_triggered_at']}" if info.get("last_triggered_at") else "")
+            + ")"
+        ),
         f"Phiếu đang mở: {len(info['open_tickets'])} | Phiếu kế tiếp: {info['next_ticket'] or 'không có'}",
         (
             f"Sổ tay: done={counts['done']}, needs_lead={counts['needs_lead']}, "

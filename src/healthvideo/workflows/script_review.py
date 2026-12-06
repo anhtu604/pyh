@@ -353,7 +353,7 @@ def next_script_action(
         raise incidents.validation_error("script_review", "script_review.editorial_stop",
                     incidents.Target(file=LOG),
                     f'{CYCLE_LIMIT_REASON} ({total} vòng); tiêu chí kẹt: {stuck}. '
-                         'Xưởng chuyển các issue còn mở sang luồng tự xử lý.', klass='doctor_decision')
+                         'Xưởng chuyển các issue còn mở sang luồng tự xử lý.', klass='content_quality')
     if not rounds:
         # Resubmitting a byte-identical script (e.g. after a storyboard-only reopen) keeps its
         # passed review; a new critic round would only burn the revision budget. A pending

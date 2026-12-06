@@ -1,15 +1,18 @@
 """Invoke coding agents with quota-exhaustion failover."""
 
+import difflib
+import hashlib
 import json
 import logging
 import math
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -31,6 +34,7 @@ from healthvideo.process import (
 )
 from healthvideo.storage.files import (
     AGENT_UTF8_RULE,
+    canonical_json_hash,
     read_yaml,
     write_text_atomic,
     write_yaml_atomic,
@@ -148,6 +152,25 @@ MODEL_UNAVAILABLE = re.compile(
     r'model[^\n]{0,180}?(?:not available|not found|not supported|does not exist)',
     re.IGNORECASE,
 )
+
+SHARED_CODE_PREFIXES: tuple[str, ...] = ("src/", "video/src/", "tests/")
+CODE_WRITER_ROLES: frozenset[str] = frozenset({"repair_engineer"})
+AGENT_TURNS_DIR = Path("cache/agent-turns")
+LAST_CODE_WRITER_FILE = "last-code-writer.json"
+_GIT_OPERATION_MARKERS: tuple[str, ...] = (
+    "index.lock",
+    "MERGE_HEAD",
+    "CHERRY_PICK_HEAD",
+    "REBASE_HEAD",
+    "rebase-merge",
+    "rebase-apply",
+)
+CONTENT_SCOPE_RULE = (
+    "QUY TẮC PHẠM VI BẮT BUỘC: Vai nội dung/sản xuất CHỈ được đọc/sửa tệp trong thư mục revision "
+    "hiện hành của dự án (`projects/<slug>/revisions/<rev>/`). "
+    "TUYỆT ĐỐI KHÔNG tạo, sửa hoặc xóa tệp trong `src/`, `video/src/` hoặc `tests/`."
+)
+_MAX_SNAPSHOT_BYTES = 2_000_000
 
 
 @dataclass(frozen=True)
@@ -672,6 +695,565 @@ def invoke(
     )
 
 
+def _no_window_flags() -> int:
+    return subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+
+
+def _normalize_shared_path(raw: str) -> str:
+    norm = raw.replace("\\", "/").strip()
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
+def _run_git(
+    git_runner: Callable[..., Any],
+    root: Path,
+    argv: Sequence[str],
+    *,
+    text: bool = True,
+) -> Any:
+    kwargs: dict[str, Any] = {
+        "cwd": root,
+        "capture_output": True,
+        "check": False,
+        "shell": False,
+        "creationflags": _no_window_flags(),
+    }
+    if text:
+        kwargs["text"] = True
+        kwargs["encoding"] = "utf-8"
+        kwargs["errors"] = "replace"
+    return git_runner(list(argv), **kwargs)
+
+
+def _capture_shared_file(root: Path, rel: str, status: str) -> dict[str, Any]:
+    target = root / rel
+    if target.is_file() and not target.is_symlink():
+        try:
+            with target.open("rb") as fh:
+                sha1 = hashlib.file_digest(fh, "sha1").hexdigest()
+        except OSError:
+            return {"status": status, "sha1": "missing", "content": None}
+        try:
+            content = target.read_bytes() if target.stat().st_size <= _MAX_SNAPSHOT_BYTES else None
+        except OSError:
+            content = None
+        return {"status": status, "sha1": sha1, "content": content}
+    return {"status": status, "sha1": "missing", "content": None}
+
+
+def _prune_empty_dirs(start: Path, stop_dirs: set[Path], root_resolved: Path) -> None:
+    parent = start
+    while True:
+        try:
+            resolved = parent.resolve()
+        except OSError:
+            break
+        if resolved in stop_dirs or not resolved.is_relative_to(root_resolved):
+            break
+        try:
+            parent.rmdir()
+        except OSError:
+            break
+        parent = parent.parent
+
+
+def _decode_git_stdout(stdout: object, *, encoding: str = "utf-8") -> str:
+    if stdout is None:
+        return ""
+    if isinstance(stdout, bytes):
+        return stdout.decode(encoding, errors="replace")
+    return str(stdout)
+
+
+def _parse_iso_utc(raw: object) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.strip())
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+
+
+def _resolve_git_dir(root: Path) -> Path | None:
+    dot_git = root / ".git"
+    if dot_git.is_dir():
+        return dot_git.resolve()
+    if dot_git.is_file():
+        try:
+            text = dot_git.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        for line in text.splitlines():
+            if line.lower().startswith("gitdir:"):
+                raw_dir = line.split(":", 1)[1].strip()
+                if raw_dir:
+                    candidate = Path(raw_dir)
+                    if not candidate.is_absolute():
+                        candidate = root / candidate
+                    if candidate.is_dir():
+                        return candidate.resolve()
+    return None
+
+
+def _git_operations_in_progress(root: Path) -> list[str]:
+    git_dir = _resolve_git_dir(root)
+    if git_dir is None:
+        return []
+    return [name for name in _GIT_OPERATION_MARKERS if (git_dir / name).exists()]
+
+
+def _is_staged_status(status: str) -> bool:
+    return bool(status) and status[:1] not in {" ", "?"}
+
+
+def active_agent_turns(
+    root: Path,
+    *,
+    exclude_turn_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return live registered agent turns under ``cache/agent-turns``, pruning dead markers."""
+    turns_dir = root / AGENT_TURNS_DIR
+    if not turns_dir.is_dir():
+        return []
+    active: list[dict[str, Any]] = []
+    for marker in sorted(turns_dir.glob("turn-*.json")):
+        if marker.is_symlink():
+            continue
+        try:
+            data = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _remove_job_marker(marker)
+            continue
+        if not isinstance(data, dict):
+            _remove_job_marker(marker)
+            continue
+        pid = data.get("pid")
+        token = data.get("process_token")
+        if not isinstance(pid, int) or pid <= 0 or not isinstance(token, str) or not is_same_process(pid, token):
+            _remove_job_marker(marker)
+            continue
+        if exclude_turn_id and data.get("turn_id") == exclude_turn_id:
+            continue
+        active.append(data)
+    return active
+
+
+def _live_job_turns(root: Path, *, exclude_turn_id: str | None = None) -> list[dict[str, Any]]:
+    logs_root = root / "topics/logs"
+    if not logs_root.is_dir():
+        return []
+    found: list[dict[str, Any]] = []
+    for job_file in sorted(logs_root.rglob(".job-*.json")):
+        if job_file.is_symlink():
+            continue
+        try:
+            data = json.loads(job_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if exclude_turn_id and data.get("job_id") == exclude_turn_id:
+            continue
+        child_pid = data.get("child_pid")
+        child_token = data.get("child_process_token")
+        parent_pid = data.get("pid")
+        parent_token = data.get("process_token")
+        child_alive = (
+            isinstance(child_pid, int)
+            and child_pid > 0
+            and isinstance(child_token, str)
+            and is_same_process(child_pid, child_token)
+        )
+        parent_alive = (
+            isinstance(parent_pid, int)
+            and parent_pid > 0
+            and isinstance(parent_token, str)
+            and is_same_process(parent_pid, parent_token)
+        )
+        if not (child_alive or parent_alive):
+            continue
+        role = str(data.get("role") or "").strip()
+        if not role:
+            continue
+        found.append({
+            "turn_id": str(data.get("job_id") or ""),
+            "role": role,
+            "slug": str(data.get("slug") or ""),
+            "step": str(data.get("step") or ""),
+            "is_code_writer": role in CODE_WRITER_ROLES,
+            "started_at": data.get("started_at"),
+        })
+    return found
+
+
+@contextmanager
+def track_agent_turn(
+    root: Path,
+    *,
+    role: str,
+    slug: str,
+    step: str,
+    turn_id: str | None = None,
+) -> Iterator[dict[str, Any]]:
+    """Register an active agent turn by PID + process_token for parallel guard coordination."""
+    tid = turn_id or uuid.uuid4().hex
+    started_at = datetime.now(UTC).isoformat()
+    pid = os.getpid()
+    token = process_token(pid)
+    is_code_writer = role in CODE_WRITER_ROLES
+    record: dict[str, Any] = {
+        "turn_id": tid,
+        "pid": pid,
+        "process_token": token,
+        "role": role,
+        "slug": slug,
+        "step": step,
+        "is_code_writer": is_code_writer,
+        "started_at": started_at,
+    }
+    turns_dir = root / AGENT_TURNS_DIR
+    turns_dir.mkdir(parents=True, exist_ok=True)
+    marker = turns_dir / f"turn-{tid}.json"
+    last_cw_path = turns_dir / LAST_CODE_WRITER_FILE
+    write_text_atomic(marker, json.dumps(record, ensure_ascii=False))
+    if is_code_writer:
+        write_text_atomic(last_cw_path, json.dumps({**record, "ended_at": None}, ensure_ascii=False))
+    try:
+        yield record
+    finally:
+        _remove_job_marker(marker)
+        if is_code_writer:
+            ended_at = datetime.now(UTC).isoformat()
+            write_text_atomic(
+                last_cw_path,
+                json.dumps({**record, "ended_at": ended_at}, ensure_ascii=False),
+            )
+
+
+def _overlapping_code_writer(
+    root: Path,
+    *,
+    started_at: str | None,
+    concurrent_turns: Sequence[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    writers: list[dict[str, Any]] = [
+        dict(item)
+        for item in concurrent_turns
+        if item.get("is_code_writer") or str(item.get("role") or "") in CODE_WRITER_ROLES
+    ]
+    last_cw_path = root / AGENT_TURNS_DIR / LAST_CODE_WRITER_FILE
+    start_dt = _parse_iso_utc(started_at)
+    if start_dt is not None and last_cw_path.is_file() and not last_cw_path.is_symlink():
+        try:
+            last_cw = json.loads(last_cw_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            last_cw = None
+        if isinstance(last_cw, dict):
+            ended_dt = _parse_iso_utc(last_cw.get("ended_at"))
+            cw_pid = last_cw.get("pid")
+            cw_token = last_cw.get("process_token")
+            cw_alive = (
+                ended_dt is None
+                and isinstance(cw_pid, int)
+                and cw_pid > 0
+                and isinstance(cw_token, str)
+                and is_same_process(cw_pid, cw_token)
+            )
+            if (ended_dt is not None and ended_dt >= start_dt) or cw_alive:
+                cw_tid = last_cw.get("turn_id")
+                if not any(w.get("turn_id") == cw_tid and cw_tid for w in writers):
+                    writers.append(last_cw)
+    return writers
+
+
+def snapshot_shared_code(
+    root: Path,
+    *,
+    git_runner: Callable[..., Any] = subprocess.run,
+) -> dict[str, dict[str, Any]] | None:
+    """Capture SHA-1 and raw bytes of dirty/untracked shared-code files before an agent turn."""
+    if not (root / ".git").exists():
+        return None
+    proc = _run_git(
+        git_runner,
+        root,
+        ["git", "status", "--porcelain", "-z", "--untracked-files=all", "--", "src", "video/src", "tests"],
+        text=False,
+    )
+    if getattr(proc, "returncode", 1) != 0:
+        return None
+    raw_stdout = _decode_git_stdout(getattr(proc, "stdout", b""))
+    records = raw_stdout.split("\x00")
+    entries: dict[str, dict[str, Any]] = {}
+    i = 0
+    while i < len(records):
+        rec = records[i]
+        i += 1
+        if len(rec) < 4:
+            continue
+        status = rec[:2]
+        rel = _normalize_shared_path(rec[3:])
+        candidates = [(status, rel)]
+        if ("R" in status or "C" in status) and i < len(records):
+            orig = _normalize_shared_path(records[i])
+            i += 1
+            if orig:
+                candidates.append((status, orig))
+        for item_status, item_path in candidates:
+            if item_path.startswith(SHARED_CODE_PREFIXES):
+                entries[item_path] = _capture_shared_file(root, item_path, item_status)
+    return entries
+
+
+def _format_untracked_diff(rel: str, raw: bytes | None, previous_raw: bytes | None = None) -> str:
+    if raw is None:
+        return f"--- /dev/null\n+++ b/{rel}\n(file missing)\n"
+    if b"\x00" in raw or (previous_raw is not None and b"\x00" in previous_raw):
+        return f"--- /dev/null\n+++ b/{rel}\nBinary file ({len(raw)} bytes)\n"
+    try:
+        new_text = raw.decode("utf-8")
+        old_lines = (
+            previous_raw.decode("utf-8").splitlines(keepends=True)
+            if previous_raw is not None
+            else []
+        )
+    except UnicodeDecodeError:
+        return f"--- /dev/null\n+++ b/{rel}\nBinary file ({len(raw)} bytes)\n"
+    fromfile = f"a/{rel}" if previous_raw is not None else "/dev/null"
+    diff_text = "".join(
+        difflib.unified_diff(
+            old_lines,
+            new_text.splitlines(keepends=True),
+            fromfile=fromfile,
+            tofile=f"b/{rel}",
+        )
+    )
+    if diff_text and not diff_text.endswith("\n"):
+        diff_text += "\n"
+    return diff_text
+
+
+def enforce_shared_code_guard(
+    root: Path,
+    before: dict[str, dict[str, Any]] | None,
+    *,
+    log_dir: Path,
+    slug: str,
+    role: str,
+    step: str,
+    revision: str = "",
+    git_runner: Callable[..., Any] = subprocess.run,
+    turn_id: str | None = None,
+    turn_started_at: str | None = None,
+    concurrent_before: Sequence[dict[str, Any]] = (),
+) -> dict[str, Any] | None:
+    """Detect, patch-log, safely revert when isolated, and ticket shared-code writes."""
+    if before is None:
+        return None
+    after = snapshot_shared_code(root, git_runner=git_runner)
+    if after is None:
+        return None
+    changed = sorted(
+        p
+        for p in set(before) | set(after)
+        if (before.get(p) or {}).get("sha1") != (after.get(p) or {}).get("sha1")
+    )
+    if not changed:
+        return None
+
+    concurrent_turns: list[dict[str, Any]] = []
+    seen_turns: set[tuple[str, str, str, str]] = set()
+    for item in (
+        *concurrent_before,
+        *active_agent_turns(root, exclude_turn_id=turn_id),
+        *_live_job_turns(root, exclude_turn_id=turn_id),
+    ):
+        if not isinstance(item, dict):
+            continue
+        t_role = str(item.get("role") or "").strip()
+        if not t_role:
+            continue
+        sig = (
+            str(item.get("turn_id") or ""),
+            t_role,
+            str(item.get("slug") or ""),
+            str(item.get("step") or ""),
+        )
+        if sig in seen_turns:
+            continue
+        seen_turns.add(sig)
+        concurrent_turns.append(item)
+
+    code_writers = _overlapping_code_writer(
+        root,
+        started_at=turn_started_at,
+        concurrent_turns=concurrent_turns,
+    )
+    git_ops = _git_operations_in_progress(root)
+    concurrent_roles = sorted({
+        str(item.get("role") or "").strip()
+        for item in (*concurrent_turns, *code_writers)
+        if str(item.get("role") or "").strip()
+    })
+
+    patch_chunks: list[str] = []
+    tracked_changed: list[str] = []
+    staged_tracked: list[str] = []
+    untracked_changed: list[str] = []
+    for rel in changed:
+        after_status = str((after.get(rel) or {}).get("status") or "")
+        before_status = str((before.get(rel) or {}).get("status") or "")
+        status = after_status or before_status
+        if status.strip() == "??":
+            untracked_changed.append(rel)
+        else:
+            tracked_changed.append(rel)
+            if _is_staged_status(after_status) or _is_staged_status(before_status):
+                staged_tracked.append(rel)
+
+    if tracked_changed:
+        diff_res = _run_git(git_runner, root, ["git", "diff", "--", *tracked_changed])
+        diff_out = _decode_git_stdout(getattr(diff_res, "stdout", ""))
+        if diff_out.strip():
+            patch_chunks.append(diff_out if diff_out.endswith("\n") else diff_out + "\n")
+    if staged_tracked:
+        cached_res = _run_git(git_runner, root, ["git", "diff", "--cached", "--", *staged_tracked])
+        cached_out = _decode_git_stdout(getattr(cached_res, "stdout", ""))
+        if cached_out.strip():
+            patch_chunks.append(cached_out if cached_out.endswith("\n") else cached_out + "\n")
+    for rel in untracked_changed:
+        target = root / rel
+        raw = target.read_bytes() if target.is_file() else None
+        prev_raw = (before.get(rel) or {}).get("content")
+        chunk = _format_untracked_diff(rel, raw, prev_raw)
+        if chunk:
+            patch_chunks.append(chunk)
+
+    patch_text = "\n".join(chunk.rstrip("\n") for chunk in patch_chunks if chunk).strip()
+    if patch_text:
+        patch_text += "\n"
+    else:
+        patch_text = f"# Shared code violation by {role} at {step}: {', '.join(changed)}\n"
+
+    log_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+    patch_path = log_dir / f"{timestamp}-shared-code-violation.patch"
+    write_text_atomic(patch_path, patch_text)
+
+    skip_reasons: list[str] = []
+    if code_writers:
+        skip_reasons.append("code_writer_active")
+    if git_ops:
+        skip_reasons.append(f"git_operation_in_progress:{','.join(git_ops)}")
+
+    reverted_paths: list[str] = []
+    preserved_paths: list[str] = []
+    if skip_reasons:
+        preserved_paths = list(changed)
+    else:
+        root_resolved = root.resolve()
+        stop_dirs = {(root / prefix.rstrip("/")).resolve() for prefix in SHARED_CODE_PREFIXES} | {root_resolved}
+        for rel in changed:
+            target = root / rel
+            after_status = str((after.get(rel) or {}).get("status") or "")
+            before_status = str((before.get(rel) or {}).get("status") or "")
+            if _is_staged_status(after_status) or _is_staged_status(before_status):
+                preserved_paths.append(rel)
+                if "staged_in_index" not in skip_reasons:
+                    skip_reasons.append("staged_in_index")
+                continue
+            if rel in before:
+                prev = before[rel]
+                if prev.get("sha1") == "missing":
+                    target.unlink(missing_ok=True)
+                elif prev.get("content") is not None:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(prev["content"])
+            else:
+                if after_status.strip() == "??":
+                    target.unlink(missing_ok=True)
+                    _prune_empty_dirs(target.parent, stop_dirs, root_resolved)
+                else:
+                    _run_git(git_runner, root, ["git", "checkout", "--", rel])
+            reverted_paths.append(rel)
+
+    from healthvideo.workflows import incidents
+
+    resolved_rev = revision
+    if not resolved_rev and slug:
+        project_yaml = root / "projects" / slug / "project.yaml"
+        if project_yaml.is_file():
+            try:
+                resolved_rev = str(read_yaml(project_yaml).get("active_revision") or "")
+            except Exception:  # noqa: BLE001
+                resolved_rev = ""
+    if not resolved_rev:
+        resolved_rev = "unknown"
+
+    try:
+        patch_evidence = patch_path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        patch_evidence = str(patch_path)
+
+    all_running_roles = sorted({role, *concurrent_roles})
+    parallel_note = ""
+    if concurrent_roles:
+        parallel_note = (
+            f" Lưu ý: có thể do lượt song song (các vai đang chạy: {', '.join(all_running_roles)})."
+        )
+    if preserved_paths and reverted_paths:
+        revert_note = (
+            f"Đã hoàn tác ({', '.join(reverted_paths)}); giữ nguyên ({', '.join(preserved_paths)}) "
+            f"vì {', '.join(skip_reasons)}; đã lưu patch tại {patch_evidence}."
+        )
+    elif preserved_paths:
+        revert_note = (
+            f"Không hoàn tác ({', '.join(skip_reasons)}); chỉ lưu patch tại {patch_evidence}."
+        )
+    else:
+        revert_note = f"Đã hoàn tác và lưu patch tại {patch_evidence}."
+
+    inc = incidents.Incident(
+        revision=resolved_rev,
+        station=step,
+        code="agent.shared_code_write",
+        target=incidents.Target(file=changed[0]),
+        input_hash=canonical_json_hash([role, step, resolved_rev, changed, concurrent_roles, skip_reasons]),
+        klass="code_defect",
+        message=(
+            f"Vai {role} ở bước {step} ghi nhận thay đổi mã dùng chung ngoài phạm vi: "
+            f"{', '.join(changed)}.{parallel_note}"
+        ),
+        evidence=(patch_evidence, *changed),
+    )
+    ticket_path = incidents.open_ticket(
+        root,
+        slug,
+        inc,
+        cause=(
+            f"Vai nội dung {role} ở bước {step} ghi nhận thay đổi mã dùng chung ({', '.join(changed)}). "
+            f"{revert_note}{parallel_note}"
+        ),
+        files=changed,
+    )
+    return {
+        "paths": changed,
+        "patch_path": patch_path,
+        "ticket_path": ticket_path,
+        "ticket_id": ticket_path.stem,
+        "reverted": bool(reverted_paths) and not preserved_paths,
+        "reverted_paths": reverted_paths,
+        "preserved_paths": preserved_paths,
+        "skip_reasons": skip_reasons,
+        "concurrent_roles": concurrent_roles,
+        "code_writer_overlap": bool(code_writers),
+        "git_op_in_progress": bool(git_ops),
+    }
+
+
 def invoke_with_failover(
     slots: Sequence[ModelSlot],
     prompt: str,
@@ -691,12 +1273,17 @@ def invoke_with_failover(
     local_task: str | None = None,
     local_schema: Any = None,
     local_config: Any = None,
+    guard_shared_code: bool | None = None,
 ) -> AgentResult:
     """Try each non-resting slot once on quota, overload or transient tool failures.
 
     ``quota`` and ``activity`` default to ``cache/`` and ``topics/logs/`` under ``cwd``.
     """
     from healthvideo.telemetry import extract_cli_usage_from_log
+
+    enforce_guard = (role not in CODE_WRITER_ROLES) if guard_shared_code is None else bool(guard_shared_code)
+    if enforce_guard and CONTENT_SCOPE_RULE not in prompt:
+        prompt = f"{prompt}\n\n{CONTENT_SCOPE_RULE}\n"
 
     quota = quota or QuotaBook(cwd / QUOTA_FILE)
     activity = activity or cwd / ACTIVITY_FILE
@@ -779,51 +1366,98 @@ def invoke_with_failover(
         started_mono = time.monotonic()
         result = None
         exc_failure_kind: str | None = None
-        try:
-            result = invoke(
-                replace(cli, argv=tuple(argv)),
-                prompt,
-                cwd=cwd,
-                log_dir=log_dir,
-                runner=runner,
-                timeout=deadline,
-                idle_timeout=idle_timeout,
-                job_id=job_id,
-                meta={"role": role, "slug": slug, "step": step},
-            )
-            result = replace(result, model=slot.model)
-        except KeyboardInterrupt:
-            exc_failure_kind = "interrupted"
-            raise
-        except BaseException:
-            exc_failure_kind = "agent_error"
-            raise
-        finally:
-            duration_s = round(max(0.0, time.monotonic() - started_mono), 3)
-            if result is not None:
-                usage = extract_cli_usage_from_log(result.log_path)
-                end_extra: dict[str, Any] = {
-                    "duration_s": duration_s,
-                    "usage_available": usage.usage_available,
-                    "cli_total_tokens": usage.cli_total_tokens,
-                    "failure_kind": result.failure_kind,
-                }
-                for key_name, val in (
-                    ("input_tokens", usage.input_tokens),
-                    ("output_tokens", usage.output_tokens),
-                    ("cached_tokens", usage.cached_tokens),
-                    ("reasoning_tokens", usage.reasoning_tokens),
-                ):
-                    if val is not None:
-                        end_extra[key_name] = val
-            else:
-                end_extra = {
-                    "duration_s": duration_s,
-                    "usage_available": False,
-                    "cli_total_tokens": None,
-                    "failure_kind": exc_failure_kind or "agent_error",
-                }
-            log(slot.cli, slot.model, "end", result.ok if result is not None else False, **end_extra)
+        violation: dict[str, Any] | None = None
+        with track_agent_turn(cwd, role=role, slug=slug, step=step, turn_id=job_id) as turn_rec:
+            shared_before = snapshot_shared_code(cwd) if enforce_guard else None
+            concurrent_before = active_agent_turns(cwd, exclude_turn_id=job_id) if enforce_guard else []
+            try:
+                result = invoke(
+                    replace(cli, argv=tuple(argv)),
+                    prompt,
+                    cwd=cwd,
+                    log_dir=log_dir,
+                    runner=runner,
+                    timeout=deadline,
+                    idle_timeout=idle_timeout,
+                    job_id=job_id,
+                    meta={"role": role, "slug": slug, "step": step},
+                )
+                result = replace(result, model=slot.model)
+            except KeyboardInterrupt:
+                exc_failure_kind = "interrupted"
+                raise
+            except BaseException:
+                exc_failure_kind = "agent_error"
+                raise
+            finally:
+                duration_s = round(max(0.0, time.monotonic() - started_mono), 3)
+                if enforce_guard and shared_before is not None:
+                    try:
+                        violation = enforce_shared_code_guard(
+                            cwd,
+                            shared_before,
+                            log_dir=log_dir,
+                            slug=slug,
+                            role=role,
+                            step=step,
+                            turn_id=job_id,
+                            turn_started_at=turn_rec["started_at"],
+                            concurrent_before=concurrent_before,
+                        )
+                    except Exception as guard_exc:  # noqa: BLE001 - guard failure must not mask cleanup
+                        _LOG.warning("Shared-code guard failed for %s/%s: %s", slug, step, guard_exc)
+                fail_on_violation = bool(
+                    violation is not None
+                    and not violation.get("code_writer_overlap")
+                    and not violation.get("git_op_in_progress")
+                )
+                if fail_on_violation and result is not None:
+                    result = replace(result, ok=False, failure_kind="shared_code_violation")
+                if result is not None:
+                    usage = extract_cli_usage_from_log(result.log_path)
+                    end_extra: dict[str, Any] = {
+                        "duration_s": duration_s,
+                        "usage_available": usage.usage_available,
+                        "cli_total_tokens": usage.cli_total_tokens,
+                        "failure_kind": result.failure_kind,
+                    }
+                    for key_name, val in (
+                        ("input_tokens", usage.input_tokens),
+                        ("output_tokens", usage.output_tokens),
+                        ("cached_tokens", usage.cached_tokens),
+                        ("reasoning_tokens", usage.reasoning_tokens),
+                    ):
+                        if val is not None:
+                            end_extra[key_name] = val
+                else:
+                    end_extra = {
+                        "duration_s": duration_s,
+                        "usage_available": False,
+                        "cli_total_tokens": None,
+                        "failure_kind": exc_failure_kind or "agent_error",
+                    }
+                log(slot.cli, slot.model, "end", result.ok if result is not None else False, **end_extra)
+                if violation is not None:
+                    log(
+                        slot.cli,
+                        slot.model,
+                        "shared_code_violation",
+                        False,
+                        paths=violation["paths"],
+                        patch_path=str(violation["patch_path"]),
+                        ticket_id=violation["ticket_id"],
+                        reverted=violation["reverted"],
+                        preserved_paths=violation["preserved_paths"],
+                        concurrent_roles=violation["concurrent_roles"],
+                        skip_reasons=violation["skip_reasons"],
+                    )
+        if (
+            violation is not None
+            and not violation.get("code_writer_overlap")
+            and not violation.get("git_op_in_progress")
+            and result is not None
+        ):
+            return result
         if result.failure_kind == 'cancelled':
             return result
         if not result.ok:

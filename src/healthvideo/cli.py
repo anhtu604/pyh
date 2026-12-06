@@ -651,7 +651,7 @@ def ticket_close(ticket_id: str, *, commit: Annotated[str | None, typer.Option("
         close_ticket(root, ticket_id, commit=commit, assets=assets, env=env)
     except (OSError, ValueError) as error:
         _echo_error(error)
-        raise typer.Exit(1) from error
+        raise typer.Exit(1) from None
     typer.echo(f"Đã đóng phiếu {ticket_id} ({'env' if env else 'assets' if assets else commit}).")
 
 

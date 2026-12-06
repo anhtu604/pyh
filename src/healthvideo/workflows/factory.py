@@ -13,6 +13,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -382,10 +383,12 @@ def prepare_semantic_revisions(root: Path) -> None:
 
 def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool = False,
                 sleep: Callable = time.sleep, notify: Callable | None = None,
-                echo: Callable = print) -> None:
+                echo: Callable = print, enable_dev_loop: bool | None = None,
+                dev_loop_trigger: Callable[[Path], Any] | None = None) -> None:
     """Advance, package approved work, and announce changes until interrupted."""
     hide_child_consoles()
     notify = notify or globals()['notify']
+    should_run_dev_loop = (not once) if enable_dev_loop is None else bool(enable_dev_loop)
     with FactoryLock(root):
         logs = root / 'topics/logs'
         logs.mkdir(parents=True, exist_ok=True)
@@ -481,6 +484,23 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
                     announce('__factory__', 'Xưởng', f'bị chặn: {error}', str(error), current)
                     previous = current
                     logger.exception('Vòng xưởng thất bại; sẽ thử lại')
+                if should_run_dev_loop:
+                    try:
+                        if dev_loop_trigger is None:
+                            from healthvideo.workflows import dev_loop
+
+                            trigger = dev_loop.maybe_start_scheduled
+                        else:
+                            trigger = dev_loop_trigger
+                        res = trigger(root)
+                        if isinstance(res, dict) and res.get('started'):
+                            logger.info(
+                                'Đã kích hoạt dev-loop nền (PID %s, lượt %s).',
+                                res.get('pid'),
+                                res.get('runs_today'),
+                            )
+                    except Exception as error:  # noqa: BLE001 - dev-loop trigger must not break factory loop
+                        logger.warning('Không kích hoạt được dev-loop nền: %s', error)
                 if once:
                     break
                 _sleep_until_wakeup(root, delay, sleep=sleep)

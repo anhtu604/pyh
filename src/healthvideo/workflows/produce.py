@@ -15,7 +15,7 @@ from functools import partial
 from itertools import accumulate, pairwise
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory, mkdtemp
-from typing import Any
+from typing import Any, NoReturn
 
 from healthvideo.anatomy3d import run as anatomy3d_run
 from healthvideo.anatomy3d.catalog import load_catalog, source_credit_line
@@ -690,6 +690,102 @@ def _build_anatomy3d_clip(
     })
 
 
+def _validate_anatomy3d_cache(
+    cached: Path,
+    scene: Scene,
+    starts: tuple[int, ...],
+    names: tuple[str, ...],
+) -> tuple[Anatomy3DProjectedAnchors, tuple[str, ...]] | None:
+    """Validate a cached anatomy_3d bundle and return its parsed artifacts or None."""
+    try:
+        if cached.is_symlink() or not cached.is_dir():
+            return None
+        hashes_path = cached / "hashes.json"
+        if hashes_path.is_symlink() or not hashes_path.is_file() or hashes_path.stat().st_size <= 0:
+            return None
+        for name in names:
+            entry = cached / name
+            if entry.is_symlink() or not entry.is_file() or entry.stat().st_size <= 0:
+                return None
+        hashes = json.loads(hashes_path.read_text(encoding="utf-8"))
+        if not isinstance(hashes, dict):
+            return None
+        if hashes != {name: sha256_file(cached / name) for name in names}:
+            return None
+        return _anatomy3d_artifacts(cached, scene, starts)
+    except (OSError, ValueError, TypeError, AnatomyQAError):
+        return None
+
+
+def _rebuild_anatomy3d_cache(
+    scene: Scene,
+    starts: tuple[int, ...],
+    *,
+    cached: Path,
+    cache_dir: Path,
+    blender: Path,
+    log: Path,
+) -> tuple[Anatomy3DProjectedAnchors, tuple[str, ...]]:
+    """Build a fresh anatomy_3d cache bundle in staging and promote it atomically."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=f".{scene.id}-", dir=cache_dir, ignore_cleanup_errors=True) as tmp:
+        temp = Path(tmp)
+        _check_anatomy3d_paths(
+            temp / "png/anatomy3d-12345678/frame_9999.png",
+            temp / "bundle/projected_anchors.json",
+            temp / "bundle/hashes.json.tmp",
+        )
+        _build_anatomy3d_clip(scene, starts, blender=blender, temp=temp, log=log)
+        anchors, sources_used = _anatomy3d_artifacts(temp / "bundle", scene, starts)
+        for stale in cache_dir.glob(f".{cached.name}.superseded-*"):
+            if stale.is_dir() and not stale.is_symlink():
+                rmtree_long_path(stale)
+            else:
+                stale.unlink(missing_ok=True)
+        if cached.is_symlink() or cached.is_file():
+            cached.unlink(missing_ok=True)
+        replace_directory_atomic(temp / "bundle", cached)
+    return anchors, sources_used
+
+
+def _copy_anatomy3d_bundle(
+    cached: Path,
+    public_bundle: Path,
+    names: tuple[str, ...],
+) -> None:
+    """Copy verified anatomy_3d bundle files from cache to the public render directory."""
+    public_bundle.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        source = cached / name
+        if source.is_symlink() or not source.is_file() or source.stat().st_size <= 0:
+            raise FileNotFoundError(source)
+        shutil.copyfile(source, public_bundle / name)
+
+
+def _raise_anatomy3d_error(scene: Scene, log: Path, error: Exception) -> NoReturn:
+    """Translate an anatomy_3d failure into a structured IncidentError."""
+    if isinstance(error, IncidentError):
+        raise error
+    message = f"Scene {scene.id} anatomy_3d: {error}; log: {log}"
+    if isinstance(error, AnatomyQAError):
+        if re.search(r"safe.margin|framing|\blabels?\b", str(error), re.IGNORECASE):
+            raise validation_error(
+                "produce", ANATOMY3D_LAYOUT_CODE,
+                Target(file="storyboard/storyboard.yaml", scene=scene.id, field="anatomy3d"),
+                message, evidence=(str(log),), details={"findings": [{
+                    "scenes": [scene.id], "rule": ANATOMY3D_LAYOUT_CODE, "message": message,
+                }]},
+            ) from error
+        raise validation_error(
+            "produce", "anatomy3d.qa", Target(scene=scene.id), message, evidence=(str(log),),
+        ) from error
+    raise validation_error(
+        "produce", "anatomy3d.build", Target(scene=scene.id), message,
+        klass="code_defect", evidence=(str(log),),
+    ) from error
+
+
 def _render_anatomy_scene(
     scene: Scene, starts: tuple[int, ...], *, spoken_text: str, audio_ms: int,
     revision: Path, public_dir: Path, cache_dir: Path, blender: Path,
@@ -698,7 +794,10 @@ def _render_anatomy_scene(
     spec = scene.anatomy3d
     assert isinstance(spec, Anatomy3DSpec)
     if not re.fullmatch(r"[A-Za-z0-9_-]+", scene.id):
-        raise ValueError(f"Unsafe anatomy_3d scene ID: {scene.id!r}")
+        raise validation_error(
+            "produce", "anatomy3d.build", Target(scene=scene.id),
+            f"Unsafe anatomy_3d scene ID: {scene.id!r}", klass="deterministic_data",
+        )
     key = _anatomy3d_key(scene, starts, spoken_text=spoken_text, audio_ms=audio_ms, identity=identity)
     public_key = urlsafe_b64encode(bytes.fromhex(key)).decode("ascii").rstrip("=")
     # Remotion's public sync expects anatomy3d/. The full key still addresses the cache.
@@ -711,70 +810,72 @@ def _render_anatomy_scene(
         if not public_bundle.is_dir():
             relative = relative.with_name(public_key)
             public_bundle = public_dir / relative
-        if not (public_bundle / "clip.mp4").stat().st_size:
-            raise ValueError(f"Scene {scene.id}: cached public anatomy_3d clip is empty")
-        anchors, sources_used = _anatomy3d_artifacts(public_bundle, scene, starts)
+        try:
+            if not public_bundle.is_dir():
+                raise FileNotFoundError(public_bundle)
+            for name in names:
+                entry = public_bundle / name
+                if entry.is_symlink() or not entry.is_file() or entry.stat().st_size <= 0:
+                    raise FileNotFoundError(entry)
+            anchors, sources_used = _anatomy3d_artifacts(public_bundle, scene, starts)
+        except (OSError, ValueError, AnatomyQAError) as error:
+            raise validation_error(
+                "produce",
+                "anatomy3d.cache_missing",
+                Target(scene=scene.id),
+                f"Scene {scene.id}: public anatomy_3d cache missing or incomplete",
+                klass="deterministic_data",
+            ) from error
     else:
         cached = cache_dir / key
         revision_clip = revision_out / f"{scene.id}.mp4"
-        _check_anatomy3d_paths(
-            public_bundle / "projected_anchors.json",
-            cached / "projected_anchors.json",
-            log,
-            revision_clip,
-        )
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        revision_out.mkdir(parents=True, exist_ok=True)
         try:
-            hashes = json.loads((cached / "hashes.json").read_text(encoding="utf-8"))
-            if hashes != {name: sha256_file(cached / name) for name in names}:
-                raise ValueError("Anatomy3d cache checksum mismatch")
-            anchors, sources_used = _anatomy3d_artifacts(cached, scene, starts)
-        except (OSError, ValueError, AnatomyQAError):
-            # A rejected cache entry is only a miss, regardless of the outcome of the next build.
-            cache_hit = False
-        else:
-            cache_hit = True
-        if not cache_hit:
+            _check_anatomy3d_paths(
+                public_bundle / "projected_anchors.json",
+                cached / "projected_anchors.json",
+                log,
+                revision_clip,
+            )
+        except ValueError as error:
+            raise validation_error(
+                "produce", "anatomy3d.build", Target(scene=scene.id), str(error),
+                klass="code_defect", evidence=(str(log),),
+            ) from error
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            revision_out.mkdir(parents=True, exist_ok=True)
+            validated = _validate_anatomy3d_cache(cached, scene, starts, names)
+            rebuilt = False
+            if validated is None:
+                anchors, sources_used = _rebuild_anatomy3d_cache(
+                    scene, starts, cached=cached, cache_dir=cache_dir, blender=blender, log=log,
+                )
+                rebuilt = True
+            else:
+                anchors, sources_used = validated
             try:
-                with TemporaryDirectory(prefix=f".{scene.id}-", dir=cache_dir, ignore_cleanup_errors=True) as tmp:
-                    temp = Path(tmp)
-                    _check_anatomy3d_paths(
-                        temp / "png/anatomy3d-12345678/frame_9999.png",
-                        temp / "bundle/projected_anchors.json",
-                        temp / "bundle/hashes.json.tmp",
-                    )
-                    _build_anatomy3d_clip(scene, starts, blender=blender, temp=temp, log=log)
-                    anchors, sources_used = _anatomy3d_artifacts(temp / "bundle", scene, starts)
-                    replace_directory_atomic(temp / "bundle", cached)
-            except (OSError, RuntimeError, ValueError) as error:
-                message = f"Scene {scene.id} anatomy_3d: {error}; log: {log}"
-                if isinstance(error, AnatomyQAError):
-                    if re.search(r"safe.margin|framing|\blabels?\b", str(error), re.IGNORECASE):
-                        raise validation_error(
-                            "produce", ANATOMY3D_LAYOUT_CODE,
-                            Target(file="storyboard/storyboard.yaml", scene=scene.id, field="anatomy3d"),
-                            message, evidence=(str(log),), details={"findings": [{
-                                "scenes": [scene.id], "rule": ANATOMY3D_LAYOUT_CODE, "message": message,
-                            }]},
-                        ) from error
-                    raise validation_error(
-                        "produce", "anatomy3d.qa", Target(scene=scene.id), message, evidence=(str(log),),
-                    ) from error
-                raise validation_error(
-                    "produce", "anatomy3d.build", Target(scene=scene.id), message,
-                    klass="code_defect", evidence=(str(log),),
-                ) from error
-        public_bundle.mkdir(parents=True, exist_ok=True)
-        for name in names:
-            shutil.copyfile(cached / name, public_bundle / name)
-        with TemporaryDirectory(prefix=f".{scene.id}-", dir=revision_out) as tmp:
-            temporary_clip = Path(tmp) / "clip.mp4"
-            _check_anatomy3d_paths(temporary_clip)
-            shutil.copyfile(public_bundle / "clip.mp4", temporary_clip)
-            temporary_clip.replace(revision_clip)
-    catalog = load_catalog(ANATOMY3D_CATALOG_PATH)
-    sources = (*sources_used, *(catalog.assets[key].source for key in spec.asset_keys() if key in catalog.assets))
+                _copy_anatomy3d_bundle(cached, public_bundle, names)
+            except OSError:
+                if rebuilt:
+                    raise
+                anchors, sources_used = _rebuild_anatomy3d_cache(
+                    scene, starts, cached=cached, cache_dir=cache_dir, blender=blender, log=log,
+                )
+                _copy_anatomy3d_bundle(cached, public_bundle, names)
+            with TemporaryDirectory(
+                prefix=f".{scene.id}-", dir=revision_out, ignore_cleanup_errors=True,
+            ) as tmp:
+                temporary_clip = Path(tmp) / "clip.mp4"
+                _check_anatomy3d_paths(temporary_clip)
+                shutil.copyfile(public_bundle / "clip.mp4", temporary_clip)
+                temporary_clip.replace(revision_clip)
+        except (OSError, RuntimeError, ValueError, AnatomyQAError) as error:
+            _raise_anatomy3d_error(scene, log, error)
+    try:
+        catalog = load_catalog(ANATOMY3D_CATALOG_PATH)
+        sources = (*sources_used, *(catalog.assets[key].source for key in spec.asset_keys() if key in catalog.assets))
+    except (OSError, ValueError) as error:
+        _raise_anatomy3d_error(scene, log, error)
     return anatomy3d_render_props(
         scene, starts, (relative / "clip.mp4").as_posix(), anchors,
         credit=source_credit_line(sources) or None,
@@ -786,38 +887,57 @@ def _prepare_anatomy3d(
     *, revision: Path, public_dir: Path, cache_dir: Path, blender: Path,
     identity: Mapping[str, str], reuse_public: bool = False,
 ) -> Storyboard:
-    rows = {row["scene_id"]: row for row in timing["scenes"]}
+    if not any(isinstance(scene.anatomy3d, Anatomy3DSpec) for scene in board.scenes):
+        return board
+    try:
+        rows = {row["scene_id"]: row for row in timing["scenes"]}
+    except (KeyError, TypeError) as error:
+        raise validation_error(
+            "produce", "anatomy3d.build", Target(),
+            f"Invalid anatomy_3d timing data: {error}", klass="deterministic_data",
+        ) from error
     spoken = {line.id: line.text for line in script.lines}
     scenes = []
     for scene in board.scenes:
         spec = scene.anatomy3d
         if isinstance(spec, Anatomy3DSpec):
-            line_id = scene.script_line_id
-            lines = anatomy3d_narration_lines(scene.narration)
-            starts = (0,)
-            if len(lines) > 1:
-                words = alignment.get(line_id, [])
+            try:
+                line_id = scene.script_line_id
+                lines = anatomy3d_narration_lines(scene.narration)
+                starts = (0,)
+                if len(lines) > 1:
+                    words = alignment.get(line_id, [])
+                    if (
+                        [word["word"] for word in words] != scene.narration.split()
+                        or not any(word.get("matched", True) for word in words)
+                    ):
+                        raise ValueError(f"Scene {scene.id}: anatomy3d cannot align narration to {line_id}")
+                    starts += tuple(
+                        round(words[index]["start"] * 30)
+                        for index in accumulate(len(line.split()) for line in lines[:-1])
+                    )
+                beat_frames = [starts[beat.line - 1] for beat in spec.zoom_beats()]
                 if (
-                    [word["word"] for word in words] != scene.narration.split()
-                    or not any(word.get("matched", True) for word in words)
+                    any(frame < 0 or frame >= scene.duration_frames for frame in starts)
+                    or any(a >= b for a, b in pairwise(beat_frames))
                 ):
-                    raise ValueError(f"Scene {scene.id}: anatomy3d cannot align narration to {line_id}")
-                starts += tuple(
-                    round(words[index]["start"] * 30)
-                    for index in accumulate(len(line.split()) for line in lines[:-1])
+                    raise ValueError(
+                        f"Scene {scene.id}: anatomy3d line timing is outside scene or overlaps a zoom beat"
+                    )
+                props = _render_anatomy_scene(
+                    scene, starts, spoken_text=spoken[line_id], audio_ms=rows[scene.id]["audio_ms"],
+                    revision=revision, public_dir=public_dir, cache_dir=cache_dir, blender=blender,
+                    identity=identity, reuse_public=reuse_public,
                 )
-            beat_frames = [starts[beat.line - 1] for beat in spec.zoom_beats()]
-            if (
-                any(frame < 0 or frame >= scene.duration_frames for frame in starts)
-                or any(a >= b for a, b in pairwise(beat_frames))
-            ):
-                raise ValueError(f"Scene {scene.id}: anatomy3d line timing is outside scene or overlaps a zoom beat")
-            props = _render_anatomy_scene(
-                scene, starts, spoken_text=spoken[line_id], audio_ms=rows[scene.id]["audio_ms"],
-                revision=revision, public_dir=public_dir, cache_dir=cache_dir, blender=blender,
-                identity=identity, reuse_public=reuse_public,
-            )
-            scene = scene.model_copy(update={"anatomy3d": props})
+                scene = scene.model_copy(update={"anatomy3d": props})
+            except IncidentError:
+                raise
+            except (OSError, KeyError, IndexError, TypeError, ValueError) as error:
+                klass = "code_defect" if isinstance(error, OSError) else "deterministic_data"
+                raise validation_error(
+                    "produce", "anatomy3d.build", Target(scene=scene.id),
+                    f"Scene {scene.id} anatomy_3d: {error}", klass=klass,
+                ) from error
         scenes.append(scene)
     return board.model_copy(update={"scenes": tuple(scenes)})
 

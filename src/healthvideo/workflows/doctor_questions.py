@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 from uuid import uuid4
 
@@ -23,7 +24,38 @@ HISTORY_FILE = 'doctor-questions-history.yaml'
 MAX_SUMMARY_CHARS = 200
 MAX_FREE_TEXT_CHARS = 4000
 ALLOWED_KINDS = frozenset({'pronunciation', 'tts_qa', 'medical_content', 'feedback_clarification'})
+DOCTOR_DECISION_CODE_TO_KIND: Mapping[str, str] = MappingProxyType({
+    'pronunciation': 'pronunciation',
+    'tts_qa': 'tts_qa',
+    'medical_content': 'medical_content',
+    'feedback_clarification': 'feedback_clarification',
+    'medical_revision.missing_location': 'feedback_clarification',
+    'medical_feedback.missing_location': 'feedback_clarification',
+})
 _SLUG_RE = re.compile(r'^[a-z0-9-]+$')
+
+
+def doctor_question_kind_for_incident(incident: incidents.Incident | Mapping[str, Any]) -> str | None:
+    """Resolve an incident (or serialized incident dict) to an allowed doctor question kind."""
+    if isinstance(incident, incidents.Incident):
+        resolved_code = incidents.routing_code(incident)
+    elif isinstance(incident, Mapping):
+        code = str(incident.get('code') or '')
+        if code.startswith('legacy:'):
+            details = incident.get('details')
+            legacy_code = details.get('legacy_code') if isinstance(details, Mapping) else None
+            resolved_code = str(legacy_code or incidents.legacy_incident(code).code)
+        else:
+            resolved_code = code
+    else:
+        return None
+    kind = DOCTOR_DECISION_CODE_TO_KIND.get(resolved_code)
+    return kind if kind in ALLOWED_KINDS else None
+
+
+def can_create_valid_question(incident: incidents.Incident | Mapping[str, Any]) -> bool:
+    """Return True iff the incident maps to an allowed doctor question kind."""
+    return doctor_question_kind_for_incident(incident) is not None
 
 
 def inside(base: Path, path: Path) -> Path:

@@ -1,0 +1,162 @@
+# Sanitized snapshots of the 3 live reopened ticket groups (audit.ticket_reopened_after_fix).
+groups:
+  - name: shorts_plan_chore_progress
+    slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+    revision: "004"
+    station: shorts_plan
+    code: dispatch
+    target:
+      file: posts/shorts-plan.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    commits:
+      - sha: 1d8a5e9
+        message: "chore: progress"
+        changed_files:
+          - docs/progress.yaml
+      - sha: 75a50d3
+        message: "chore: progress"
+        changed_files:
+          - docs/progress.yaml
+      - sha: 9a5eb71
+        message: "chore: progress"
+        changed_files:
+          - docs/progress.yaml
+    tickets:
+      - id: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-2b0af8d786ee
+        input_hash: 35595eec809abd11fe79abee1a7ee2f1743affa96ae6f3825b6e20ba7f85b391
+        klass: deterministic_data
+        cause: "Đã hết ngân sách xử lý kỹ thuật cho đích này."
+        code_version: 1d8a5e9
+        fixed_by: 75a50d3
+        previous_fixes:
+          - status: fixed
+            opened_at: "2026-12-05T11:38:36.886168+00:00"
+            fixed_at: "2026-12-05T12:16:04.818528+00:00"
+            fixed_by: 1d8a5e9
+            cause: "Đã hết ngân sách xử lý kỹ thuật cho đích này."
+        files:
+          - posts/shorts-plan.yaml
+          - src/healthvideo/workflows/incidents.py
+          - src/healthvideo/workflows/repair_service.py
+          - src/healthvideo/workflows/shorts_plan.py
+      - id: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-9c0af534f6c2
+        input_hash: 580c87e5a2a47aedbe23087db35386e76bf0a1c69a3cfc472cf6546f9024d36b
+        klass: deterministic_data
+        cause: "Đã hết ngân sách xử lý kỹ thuật cho đích này."
+        code_version: 75a50d3
+        fixed_by: 9a5eb71
+        previous_fixes: []
+        files:
+          - posts/shorts-plan.yaml
+          - src/healthvideo/workflows/incidents.py
+          - src/healthvideo/workflows/repair_service.py
+
+  - name: storyboard_design_unrelated_produce_commit
+    slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+    revision: "004"
+    station: storyboard_design
+    code: decision.no_exit
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    commits:
+      - sha: fd877d8
+        message: "fix(produce): keep anatomy_3d render paths under the Windows path limit (3D.10)"
+        changed_files:
+          - src/healthvideo/workflows/produce.py
+          - tests/workflows/test_anatomy3d_produce.py
+      - sha: da5b9bf
+        message: "fix(storyboard): allow anatomy_3d to realize 2D anatomy/process explainer layers (3D.8)"
+        changed_files:
+          - src/healthvideo/domain/explainer.py
+      - sha: 2b9163f
+        message: "fix(repair): unblock post-gate R5 repairs, answered station-07 decisions and fixed agent-loop tickets (3D.11)"
+        changed_files:
+          - src/healthvideo/workflows/incidents.py
+    tickets:
+      - id: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-dd7a94bdf38a
+        input_hash: fbcee0997c3f21284ab5c22ff601f2b4bf20e57738b726c87dcbf27b2e64d8ad
+        klass: code_defect
+        cause: "Cùng lỗi sau 3 lượt ở storyboard_design: Scene S03: visual must match explainer layer L1: anatomy_animation"
+        code_version: 67f24da
+        fixed_by: 2b9163f
+        previous_fixes:
+          - status: fixed
+            opened_at: "2026-12-05T01:53:02.045891+00:00"
+            fixed_at: "2026-12-05T02:23:02.581956+00:00"
+            fixed_by: fd877d8
+            cause: "Cùng lỗi sau 3 lượt ở storyboard_design: Scene S03: visual must match explainer layer L1: anatomy_animation"
+          - status: fixed
+            opened_at: "2026-12-05T02:23:04.063721+00:00"
+            fixed_at: "2026-12-05T02:54:31.423985+00:00"
+            fixed_by: da5b9bf
+            cause: "Cùng lỗi sau 3 lượt ở storyboard_design: Scene S03: visual must match explainer layer L1: anatomy_animation"
+        files: []
+
+  - name: revise_product_progress_and_test_only_commits
+    slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+    revision: "001"
+    station: revise_product
+    code: dispatch
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    commits:
+      - sha: bfee503
+        message: "fix(profiles): quote entity-colors note; test all profiles parse"
+        changed_files:
+          - profiles/medical-entity-colors.vi.yaml
+      - sha: b2db558
+        message: "test(replay): restore snapshot bytes exactly so replay is hermetic"
+        changed_files:
+          - tests/replay/test_replay.py
+      - sha: 525da2f
+        message: "chore: progress"
+        changed_files:
+          - docs/progress.yaml
+      - sha: cd2f5ca
+        message: "chore: progress"
+        changed_files:
+          - docs/progress.yaml
+    tickets:
+      - id: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-1711bc192af0
+        input_hash: decf88a254ab24df9e5def303d0a8c857e86b03d5bf201980f5d50147afc3b51
+        klass: deterministic_data
+        cause: "Dựng lại đúng các cảnh needs_asset bằng asset/component đã có."
+        code_version: 20d033f
+        fixed_by: bfee503
+        files:
+          - storyboard/storyboard.yaml
+      - id: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-ce5bf7509b45
+        input_hash: 1bd09aaafa69c2ec52a9c2f4ecd1c7fefecef750424196d82f62394b2461bd70
+        klass: deterministic_data
+        cause: "Dựng lại đúng các cảnh needs_asset bằng asset/component đã có."
+        code_version: bfee503
+        fixed_by: b2db558
+        files:
+          - storyboard/storyboard.yaml
+      - id: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-c23cd46aba0d
+        input_hash: 7ead005ff127c943d31a330f2a4cd323a6e16420e58eaf53e69304764932c84e
+        klass: deterministic_data
+        cause: "Dựng lại đúng các cảnh needs_asset bằng asset/component đã có."
+        code_version: b2db558
+        fixed_by: 525da2f
+        files:
+          - storyboard/storyboard.yaml
+      - id: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-560108d2c7bc
+        input_hash: a3436786f259254206f3c160f9d1ae59640fbbc57014796dd7a86b0cc25f8862
+        klass: deterministic_data
+        cause: "Dựng lại đúng các cảnh needs_asset bằng asset/component đã có."
+        code_version: 525da2f
+        fixed_by: cd2f5ca
+        files:
+          - storyboard/storyboard.yaml

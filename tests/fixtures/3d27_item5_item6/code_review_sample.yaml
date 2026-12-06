@@ -1,0 +1,11 @@
+version: 1
+entries:
+- path: video/src/anatomy/library.json
+  slug: fixture-topic-a
+  at: '2026-12-05T16:27:29+00:00'
+- path: video/src/scalezoom/levels.ts
+  slug: fixture-topic-a
+  at: '2026-12-05T16:27:29+00:00'
+- path: video/src/anatomy/SkinBarrierCrossSection.test.tsx
+  slug: fixture-topic-a
+  at: '2026-12-05T16:27:29+00:00'

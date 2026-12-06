@@ -1,0 +1,135 @@
+# Sanitized snapshots of the 5 live L1 tickets (audit.ticket_release_consumed_before_run).
+tickets:
+  - id: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-6f647c6fb6da
+    incident_key: 6f647c6fb6da040880a8f0e43810f34fbd9a94603496b15182023ecdf5604131
+    slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+    revision: "002"
+    station: repair
+    code: "legacy:vượt số bước"
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: ""
+    klass: code_defect
+    cause: "Revision 002 lặp ở produce vì nhánh trả sớm tái sử dụng bản xem trước khi needs_asset: true."
+    code_version: 525da2f
+    fixed_by: cd2f5ca
+    files:
+      - src/healthvideo/workflows/produce.py
+    live_release:
+      at: "2026-12-03T05:58:04.401901+00:00"
+      why: ticket_fixed
+      commit: cd2f5ca
+      used_at: "2026-12-03T05:58:05.257970+00:00"
+    live_attempts: []
+
+  - id: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-b3ce4be87322
+    incident_key: b3ce4be87322a2a940368e53400a3b7c7c8bc8fd697f2d0e6cb9a759dea36dbb
+    slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+    revision: "001"
+    station: repair
+    code: "legacy:phân cảnh chưa hoàn tất: <id>: needs_asset: thiếu asset y khoa có phép"
+    target:
+      file: null
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: ""
+    klass: code_defect
+    cause: "Bước storyboard_design của revision 001 bị chặn vì thiếu đầu vào hình có phép."
+    code_version: null
+    fixed_by: d5753e8
+    files:
+      - src/healthvideo/workflows/runner.py
+      - src/healthvideo/workflows/step_preflight.py
+      - src/healthvideo/workflows/storyboard_parts.py
+    live_release:
+      at: "2026-12-02T03:07:38.976100+00:00"
+      why: ticket_fixed
+      used_at: "2026-12-02T03:07:39.147287+00:00"
+    live_attempts: []
+
+  - id: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-604b61dd80c4
+    incident_key: 604b61dd80c44d243908f0746281ed38f6b01b216e7a3c4ef05b6d6feb03b150
+    slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+    revision: "001"
+    station: storyboard_design
+    code: runner.blocked
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: ""
+    klass: code_defect
+    cause: "Bộ kiểm toàn storyboard từ chối shot CreditCard ở S89/S89_SH01 vì thiếu asset_paths."
+    code_version: 525da2f
+    fixed_by: cd2f5ca
+    files:
+      - src/healthvideo/workflows/runner.py
+      - src/healthvideo/workflows/storyboard_parts.py
+    live_release:
+      at: "2026-12-03T05:58:08.580339+00:00"
+      why: ticket_fixed
+      commit: cd2f5ca
+      used_at: "2026-12-03T05:58:09.155977+00:00"
+    live_attempts: []
+
+  - id: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang-d25741cf135b
+    incident_key: d25741cf135bc77d02aad9f0b10bb9ab717516756147ff28f509826687b4e553
+    slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+    revision: "001"
+    station: storyboard_design
+    code: io.validator_error
+    target:
+      file: video/scripts/validate-render-input.ts
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: e6e72de8353eaeaf091435240ac9bf1c21ad3eaacedcc41544ea2348f096937a
+    klass: code_defect
+    cause: "TS validator returned invalid protocol payload (exit code 1): ERR_MODULE_NOT_FOUND zod from video/src/types.ts"
+    code_version: c94806e
+    fixed_by: ef91b14
+    files: []
+    live_release:
+      at: "2026-12-04T06:52:20.614734+00:00"
+      why: ticket_fixed
+      commit: ef91b14
+      used_at: "2026-12-04T06:52:43.727715+00:00"
+    live_attempts:
+      - at: "2026-12-04T06:45:06.000000+00:00"
+        outcome: failed
+
+  - id: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-9de9cf768c9e
+    incident_key: 9de9cf768c9e6766595da39be8fb84f45299bb10e6682d82def2e5d269a048a7
+    slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+    revision: "001"
+    station: storyboard_design
+    code: io.validator_error
+    target:
+      file: video/scripts/validate-render-input.ts
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: 252644488689017ef49b3adf3fbdaa28f40d00de84dcca0cb9d4e1fa96220995
+    klass: code_defect
+    cause: "TS validator returned invalid protocol payload (exit code 1): ERR_MODULE_NOT_FOUND zod from video/src/types.ts"
+    code_version: c94806e
+    fixed_by: ef91b14
+    files: []
+    live_release:
+      at: "2026-12-04T06:52:18.859073+00:00"
+      why: ticket_fixed
+      commit: ef91b14
+      used_at: "2026-12-04T06:52:35.704092+00:00"
+    live_attempts:
+      - at: "2026-12-04T06:45:02.000000+00:00"
+        outcome: failed
