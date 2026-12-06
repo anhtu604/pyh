@@ -914,9 +914,9 @@ phases:
     updated: '2026-12-05'
   - id: '3D.24'
     title: 'Phòng lỗi: kiểm bất biến trên dữ liệu thật, chạy khô trước khi gộp, theo dõi lỗi lặp'
-    status: doing
+    status: done
     owner: codex
-    note: 'Bác sĩ 2026-12-05: mỗi bản vá phải kèm cách ngăn tái diễn. healthvideo audit, chạy khô trên bản sao dự án thật, đếm lỗi lặp, bật kiểm nhãn 2D.'
+    note: 'Đã gộp: healthvideo audit kiểm bất biến trên dữ liệu thật (không chặn dự án), chạy khô trước khi dev-loop gộp, đếm lớp lỗi lặp, bật kiểm nhãn 2D.'
     updated: '2026-12-06'
   - id: '3D.25'
     title: 'Thang tự xử lý không tìm ra vai → phiếu dev chặn cả 4 dự án'
