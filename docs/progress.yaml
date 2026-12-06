@@ -930,3 +930,9 @@ phases:
     owner: codex
     note: 'Đang làm: SkinBarrierCrossSection cho PYH-006, R5ShotScene chọn ảnh theo shot và quyền sinh hình mới cho PYH-002, nhãn lỗi missing_component thay unlocated_target.'
     updated: '2026-12-06'
+  - id: '3D.27'
+    title: 'Gỡ các điểm dừng còn lại: lỗi quy trình gắn nhầm chờ bác sĩ, cache 3D thiếu, lượt chạy lại bị tiêu sớm, dev-loop chưa lịch'
+    status: doing
+    owner: agy
+    note: 'Đang làm (orchestrator + swarm, song song 3D.26, khác file): 6 điểm dừng từ lần rà sau 3D.25.'
+    updated: '2026-12-06'
