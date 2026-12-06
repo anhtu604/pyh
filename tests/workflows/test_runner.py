@@ -503,15 +503,16 @@ def critic_job(tmp_path, monkeypatch):
 
 
 def test_r5_cooldown_probe_does_not_consume_budget(critic_job, monkeypatch):
-    from healthvideo.workflows import runner
+    from healthvideo.workflows import holds, runner
     from healthvideo.workflows.review_budget import review_budget_status
 
-    _, revision, _, _, calls, run = critic_job
+    project, revision, _, _, calls, run = critic_job
     monkeypatch.setattr(runner, 'agent_retry_status', lambda *a:
                         {'allowed': False, 'retry_after': 'later', 'reason': 'cooldown'})
     for _ in range(24):
-        assert run()[0] == 'blocked'
+        assert run()[0] == 'waiting'
     assert calls == []
+    assert holds.block(project.parents[1], project.name) is None
     assert review_budget_status(revision, 'script')['used'] == 0
 
 
@@ -589,14 +590,20 @@ def test_r5_successful_exit_without_fresh_report_is_retryable(critic_job, stage)
     step = f'{stage}_review'
     review = revision / 'reviews' / f'{stage}-review.yaml'
     write_yaml_atomic(review, {'summary': 'Previous invocation'})
+    previous = review.read_bytes()
 
     def invoke(*args, log_dir, **kwargs):
-        assert not review.exists()
+        if stage == 'script':
+            assert not review.exists()
+        else:
+            assert review.read_bytes() == previous
         log = log_dir / 'agent.log'
         log.write_text('Agent finished without writing a review.', encoding='utf-8')
         return AgentResult('fixture', True, False, log)
 
     assert run(step, invoke=invoke)[0] == 'blocked'
+    if stage != 'script':
+        assert review.read_bytes() == previous
     retry = read_hold_yaml(project.parents[1] / 'topics/logs' / project.name / 'agent-retry.yaml')['steps'][step]
     assert retry['kind'] == 'transient'
     assert f'{stage}-review.yaml' in retry['reason']
@@ -1466,9 +1473,10 @@ def test_closed_production_ticket_survives_pause_before_gpu_dispatch(tmp_path, m
                           changed_code_paths=lambda _: [])
     with monkeypatch.context() as waiting:
         @contextmanager
-        def pause_while_waiting(_):
+        def pause_while_waiting(_, *, wait):
+            assert not wait
             pause.write_text('reason: Fixture\n', encoding='utf-8')
-            yield
+            yield True
 
         waiting.setattr(runner, 'gpu_mutex', pause_while_waiting)
         runner.run_queue(tmp_path, deps, once=True)
@@ -1842,6 +1850,53 @@ def test_revise_product_preserves_detection_when_agent_mutates_protected_files(t
     assert pr.render_is_stale(project) is False
 
 
+@pytest.mark.parametrize('outside_scope', [False, True])
+def test_revise_product_restores_crlf_before_checking_scope(tmp_path, outside_scope):
+    from healthvideo.agents import AgentResult
+    from healthvideo.workflows import runner
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    board = rev / 'storyboard/storyboard.yaml'
+    original = board.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+    source_stat = board.stat()
+    board.write_bytes(original)
+    os.utime(board, ns=(source_stat.st_atime_ns, source_stat.st_mtime_ns))
+    allowed = original.replace(b'\r\n', b'\n')
+    start = allowed.index(b'id: S02')
+    offset = allowed.index(b'motion:', start)
+    end = allowed.index(b'\n', offset)
+    allowed = allowed[:offset] + b'motion: Updated S02 motion' + allowed[end:]
+    produced = []
+
+    def invoke(slots, prompt, *, log_dir, step, **_):
+        assert step == 'revise_product'
+        edited = allowed
+        if outside_scope:
+            edited = edited.replace(b'id: S01', b'id: S99', 1)
+        board.write_bytes(edited)
+        return AgentResult(slots[0].cli, True, False, log_dir / 'agent.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={'produce': produced.append},
+        changed_code_paths=lambda _: [],
+        invoke=invoke,
+    )
+    report = runner.run_queue(tmp_path, deps, once=True)
+    if outside_scope:
+        assert report.blocked == [project.name]
+        assert produced == []
+        assert board.read_bytes() == original
+        rejection = tmp_path / 'topics/logs' / project.name / 'repair-scope-rejection.txt'
+        assert 'out-of-scope node S01 removed' in rejection.read_text(encoding='utf-8')
+    else:
+        assert report.blocked == []
+        assert produced == [project]
+        assert board.read_bytes() == allowed.replace(b'\n', b'\r\n')
+
+
 def test_revise_product_valid_correction_succeeds_under_overlapping_reconcile(tmp_path: Path) -> None:
     """Overlapping reconcile_doctor_question during rejected first invoke + valid correction cannot break check_repair."""
     import json
@@ -2121,3 +2176,96 @@ def test_existing_asset_repair_opens_ticket_only_for_unreplaced_scenes(tmp_path,
     assert calls == ['revise_product']
     if edit in {'no_edit', 'text_only'}:
         assert board_path.read_bytes() == before
+
+
+@pytest.mark.parametrize('failure_mode', ['invalid', 'paused'])
+def test_product_review_preserves_prior_report_until_valid_replacement(tmp_path, monkeypatch, failure_mode):
+    from healthvideo.agents import AgentResult
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from healthvideo.workflows import product_review, runner
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects')
+    revision = project / 'revisions/001'
+    (revision / product_review.LOG).unlink(missing_ok=True)
+    (revision / 'renders').mkdir(exist_ok=True)
+    (revision / 'renders/render-manifest.json').write_text('{}', encoding='utf-8')
+    report_path = revision / product_review.REPORT
+    write_yaml_atomic(report_path, {
+        'scores': dict.fromkeys(product_review.CRITERIA, 8),
+        'summary': 'Prior valid product review.',
+        'issues': [],
+    })
+    prior_bytes = report_path.read_bytes()
+    monkeypatch.setattr(runner, 'next_step', lambda _: 'product_review')
+    pause_file = tmp_path / 'topics/logs' / project.name / runner.PAUSED_FILE
+    attempts = []
+
+    def invoke(slots, prompt, *, log_dir, step, **_):
+        attempts.append(step)
+        if failure_mode == 'paused':
+            write_yaml_atomic(report_path, {'summary': 'Interrupted partial report'})
+            write_yaml_atomic(pause_file, {'reason': 'Doctor paused'})
+        else:
+            write_yaml_atomic(report_path, {
+                'scores': {**dict.fromkeys(product_review.CRITERIA, 8), 'nhip_dung': 6},
+                'summary': 'Missing issue details.',
+                'issues': [],
+            })
+        return AgentResult(slots[0].cli, True, False, log_dir / 'agent.log')
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={},
+        invoke=invoke,
+        changed_code_paths=lambda _: [],
+        storyboard_ready=lambda _: True,
+        voice_prep_ready=lambda _: True,
+        posts_ready=lambda _: True,
+        shorts_plan_ready=lambda _: True,
+        product_review_pending=lambda _: True,
+    )
+    entry = QueueEntry(slug=project.name, title='Fixture', question='Q?', added='2026-12-06')
+    first = runner.RunReport()
+    runner._run_topic(tmp_path, deps, entry, first, once=True)
+
+    assert report_path.read_bytes() == prior_bytes
+    assert not (revision / product_review.LOG).exists()
+    if failure_mode == 'paused':
+        assert first.blocked == []
+        pause_file.unlink(missing_ok=True)
+    else:
+        assert first.blocked == [project.name]
+        # Valid replacement succeeds on a new render and consumes the canonical report.
+        (revision / 'renders/render-manifest.json').write_text('{"render": 2}', encoding='utf-8')
+        from healthvideo.workflows import holds
+
+        holds.clear_block(tmp_path, project.name)
+        valid_deps = runner.RunDeps(
+            create_project=deps.create_project,
+            read_state=deps.read_state,
+            reject_note=deps.reject_note,
+            python_steps={},
+            invoke=lambda slots, prompt, *, log_dir, step, **_: (
+                write_yaml_atomic(report_path, {
+                    'scores': dict.fromkeys(product_review.CRITERIA, 8),
+                    'summary': 'Replacement valid review.',
+                    'issues': [],
+                }),
+                AgentResult(slots[0].cli, True, False, log_dir / 'agent.log'),
+            )[1],
+            changed_code_paths=lambda _: [],
+            storyboard_ready=lambda _: True,
+            voice_prep_ready=lambda _: True,
+            posts_ready=lambda _: True,
+            shorts_plan_ready=lambda _: True,
+            product_review_pending=lambda _: True,
+        )
+        second = runner.RunReport()
+        runner._run_topic(tmp_path, valid_deps, entry, second, once=True)
+        assert second.blocked == []
+        assert not report_path.exists()
+        assert read_yaml(revision / product_review.LOG)['rounds'][-1]['summary'] == 'Replacement valid review.'

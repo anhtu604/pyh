@@ -161,7 +161,7 @@ def test_trigger_app_update_queues_when_job_running(tmp_path):
         root=tmp_path,
         port=8793,
         check_active_jobs=lambda: 'Không thể cập nhật: đang có agent chạy dở (Biên kịch).',
-        is_factory_running=lambda: True,
+        is_continuous_factory_running=lambda: True,
         stop_factory=lambda: events.append('stop_factory'),
         stop_telegram=lambda: events.append('stop_telegram'),
         quit_app=lambda: events.append('quit_app'),
@@ -189,7 +189,7 @@ def test_trigger_app_update_order_when_idle(tmp_path, factory_on):
         root=tmp_path,
         port=8793,
         check_active_jobs=lambda: None,
-        is_factory_running=lambda: factory_on,
+        is_continuous_factory_running=lambda: factory_on,
         stop_factory=lambda: events.append(('stop_factory',)),
         stop_telegram=lambda: events.append(('stop_telegram',)),
         quit_app=lambda: events.append(('quit_app',)),
@@ -292,7 +292,7 @@ def test_run_update_job_restarts_factory_and_never_logs_token(tmp_path):
 
 def test_http_version_and_update_endpoints(tmp_path, monkeypatch):
     app_update.clear_latest_cache()
-    monkeypatch.setattr(factory, 'running_pid', lambda _: None)
+    monkeypatch.setattr(factory, 'running_pid', lambda _, **kw: None)
     monkeypatch.setattr(
         app_update,
         'read_running_version',
@@ -436,7 +436,7 @@ def test_update_pending_blocks_new_factory_and_repair_without_errors(tmp_path):
 
 def test_drain_daemon_triggers_once_when_idle_and_preserves_file_on_spawn_error(tmp_path, monkeypatch):
     app_update.clear_latest_cache()
-    monkeypatch.setattr(factory, 'running_pid', lambda _: 42424)
+    monkeypatch.setattr(factory, 'running_pid', lambda _, **kw: 42424)
     monkeypatch.setattr(factory, 'stop_background', lambda _: 42424)
     monkeypatch.setattr(telegram_bot, 'stop_background', lambda _: None)
 
@@ -479,6 +479,56 @@ def test_drain_daemon_triggers_once_when_idle_and_preserves_file_on_spawn_error(
         assert spawn_calls[0] == ('spawn', True, srv.server_address[1])
         assert ('shutdown',) in events
     finally:
+        srv.server_close()
+
+
+@pytest.mark.parametrize('mode', ['once', 'continuous', 'stopped'])
+def test_app_update_resumes_only_continuous_factory(tmp_path, monkeypatch, mode):
+    busy = True
+    restarted = []
+    stopped = []
+
+    def blocker(_):
+        return 'Agent đang chạy.' if busy else None
+
+    monkeypatch.setattr(dashboard, '_active_work_blocker', blocker)
+    monkeypatch.setattr(factory, 'stop_background', lambda _: stopped.append(True))
+    monkeypatch.setattr(telegram_bot, 'stop_background', lambda _: None)
+    monkeypatch.setattr(app_update, 'spawn_relaunch_helper',
+                        lambda **kwargs: restarted.append(kwargs['restart_factory']))
+    srv = dashboard.DashboardServer(tmp_path, 0, token='tok-update', repo_dir=tmp_path)
+    monkeypatch.setattr(srv, 'shutdown', lambda: None)
+    headers = {'X-Dashboard-Token': 'tok-update'}
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        queued = []
+
+        def request_update(*_args, **_kwargs):
+            status, body = _request(srv, 'POST', '/api/app/update', headers=headers)
+            assert status == 200
+            queued.append(json.loads(body)['restart_factory'])
+            return runner.RunReport()
+
+        def finish_loop(_):
+            raise KeyboardInterrupt
+
+        if mode == 'stopped':
+            request_update()
+        else:
+            monkeypatch.setattr(factory, 'run_queue', request_update)
+            factory.run_factory(tmp_path, None, once=mode == 'once', enable_dev_loop=False,
+                                sleep=finish_loop, echo=lambda _: None)
+        assert queued == [mode == 'continuous']
+        assert app_update.read_pending_update(tmp_path)['restart_factory'] is (mode == 'continuous')
+        busy = False
+        assert srv._check_pending_update()['updating']
+        assert restarted == [mode == 'continuous']
+        assert stopped == []
+    finally:
+        # The HTTP serve loop must be stopped before closing its socket.
+        type(srv).shutdown(srv)
+        thread.join(timeout=2)
         srv.server_close()
 
 

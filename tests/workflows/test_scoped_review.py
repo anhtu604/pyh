@@ -592,3 +592,17 @@ def test_scope_diff_by_span_reports_first_node():
     # Byte-integrity check for CRLF line endings remains enforced.
     with pytest.raises(ValueError, match='line endings must remain exact'):
         check_script(before.replace(b'\n', b'\r\n'), before, {'N02'})
+
+
+def test_restore_line_endings_preserves_convention_and_mixed_files():
+    crlf_before = b'title: Script\r\nlines:\r\n- id: N01\r\n  text: old\r\n'
+    lf_edited = b'title: Script\nlines:\n- id: N01\n  text: new\n'
+    assert scoped.restore_line_endings(crlf_before, lf_edited) == lf_edited.replace(b'\n', b'\r\n')
+
+    lf_before = b'title: Script\nlines:\n- id: N01\n  text: old\n'
+    crlf_edited = lf_edited.replace(b'\n', b'\r\n')
+    assert scoped.restore_line_endings(lf_before, crlf_edited) == lf_edited
+
+    mixed_before = b'title: Script\r\nlines:\n- id: N01\n  text: old\n'
+    assert scoped.restore_line_endings(mixed_before, lf_edited) == lf_edited
+    assert scoped.restore_line_endings(crlf_before, crlf_before) == crlf_before

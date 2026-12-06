@@ -1,5 +1,6 @@
 """Shared incremental-review protocol; no gate, score threshold or timing changes."""
 
+import re
 from copy import deepcopy
 from difflib import SequenceMatcher, unified_diff
 from hashlib import sha256
@@ -8,6 +9,19 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from healthvideo.storage.files import validate_agent_text
+
+_LINE_ENDING = re.compile(rb'\r\n|\r|\n')
+
+
+def restore_line_endings(before: bytes, edited: bytes) -> bytes:
+    """Restore a uniform original newline convention without changing line contents."""
+    if before == edited:
+        return edited
+    endings = set(_LINE_ENDING.findall(before))
+    if len(endings) != 1:
+        return edited
+    ending = endings.pop()
+    return _LINE_ENDING.sub(lambda _: ending, edited)
 
 
 def normalize_issue_statuses(value: object) -> object:

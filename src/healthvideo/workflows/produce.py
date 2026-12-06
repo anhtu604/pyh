@@ -196,10 +196,8 @@ from healthvideo.workflows.visual_review import (
     restore_locked_illustrations,
     restore_ticket_replacements,
     review_complete,
+    unprocessed_report,
     visual_identity,
-)
-from healthvideo.workflows.visual_review import (
-    REPORT as VISUAL_REVIEW_REPORT,
 )
 
 Runner = Callable[[list[str]], int]
@@ -1254,10 +1252,9 @@ def _produce_v2_inner(
     archived_prior: dict[str, Any] | None = None
     archived_candidates: Path | None = None
     visual_index = layout.artifact_root / CANDIDATES
-    visual_report = layout.artifact_root / VISUAL_REVIEW_REPORT
     if visual_index.is_file() and not review_complete(layout.artifact_root):
         pending = read_yaml(visual_index)
-        unprocessed = visual_report.is_file() and pending.get('review_sha256') != sha256_file(visual_report)
+        unprocessed = unprocessed_report(layout.artifact_root, pending)
         if (pending.get('contact_sheet') and not unprocessed
                 and not any(asset.get('needs_asset') for asset in pending.get('assets', ()))
                 and not has_unmaterialized_ticket_replacement(layout.artifact_root, pending)

@@ -181,7 +181,24 @@ def review_pending(project: Path) -> bool:
         return False
     if any(asset.get('needs_asset') for asset in data.get('assets', [])):
         return False
-    return not review_complete(root)
+    if review_complete(root):
+        return False
+    report_path = unprocessed_report(root, data)
+    if report_path is not None:
+        try:
+            report = read_agent_yaml(report_path)
+            if report.get('candidate_index_sha256') == sha256_file(root / CANDIDATES):
+                return False  # Produce validates the submitted decisions before using them.
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            pass
+    return True
+
+
+def unprocessed_report(root: Path, data: dict) -> Path | None:
+    report = root / REPORT
+    if report.is_file() and data.get('review_sha256') != sha256_file(report):
+        return report
+    return None
 
 
 def reopen_product_visuals(
@@ -327,16 +344,21 @@ def _report_selection_mismatches(data: dict, report: dict) -> list[str]:
     return mismatches
 
 
-def _archive_stale_selection(root: Path, data: dict, mismatches: list[str]) -> None:
+def _archive_stale_selection(root: Path, data: dict, mismatches: list[str], *,
+                             report: Path | None = None, preserve: bool = False) -> None:
     """Spend a retry only when retiring a report, never during read-only polling."""
     count = data.get('stale_review_count', 0)
     if count >= 2:
         raise ValueError('Visual review selection changed after 2 re-reviews: ' + '; '.join(mismatches))
-    report = root / REPORT
+    report = report if report is not None else root / REPORT
     archive = root / 'reviews/visual' / f'stale-visual-review-{count + 1}-{sha256_file(report)}.yaml'
-    _replace_atomic_with_retry(report, archive)
+    if preserve:
+        _copy_file_atomic(report, archive)
+    else:
+        _replace_atomic_with_retry(report, archive)
+        if report == root / REPORT:
+            data.pop('review_sha256', None)
     data['stale_review_count'] = count + 1
-    data.pop('review_sha256', None)
 
 
 def review_complete(root: Path) -> bool:
@@ -377,10 +399,11 @@ def prepare_stale_review(root: Path) -> str:
             'Cảnh có nhiều ảnh cần một dòng cho mỗi cặp scene và asset_path còn chờ. '
             'Lấy asset_path từ assets[].path trong chỉ mục và đối chiếu ảnh với shot tương ứng.\n'
         )
-    if (root / REPORT).is_file() and data.get('review_sha256') == sha256_file(root / REPORT):
+    if (not data.get('stale_review_count') and (root / REPORT).is_file()
+            and data.get('review_sha256') == sha256_file(root / REPORT)):
         mismatches = _report_selection_mismatches(data, read_yaml(root / REPORT))
         if mismatches:
-            _archive_stale_selection(root, data, mismatches)
+            _archive_stale_selection(root, data, mismatches, preserve=True)
             write_yaml_atomic(root / CANDIDATES, data)
     if not data.get('stale_review_count'):
         return multi_image_note
@@ -437,8 +460,8 @@ def _fallback_subject(board: Storyboard, scenes: list[str]) -> str | None:
 
 @review_budget.serialized_record
 def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
-    report_path = root / REPORT
-    if not report_path.is_file() or data.get('review_sha256') == sha256_file(report_path):
+    report_path = unprocessed_report(root, data)
+    if report_path is None:
         return
     budget_event = None
     if review_budget.enabled(root):
@@ -466,7 +489,7 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
     if data.get('stale_review_count'):
         mismatches = _report_selection_mismatches(data, report)
         if mismatches:
-            _archive_stale_selection(root, data, mismatches)
+            _archive_stale_selection(root, data, mismatches, report=report_path)
             return
         for row in decisions:
             if not str(row.get('reason', '')).strip() or not isinstance(row.get('layout_issues'), list):
@@ -1239,17 +1262,18 @@ def ensure_candidates(
         _check_candidates(root, data)
     if not recipes_changed and not any(asset.get('needs_asset') for asset in data['assets']):
         report_file = root / REPORT
+        submitted = unprocessed_report(root, data)
         if (
-            report_file.is_file()
-            and data.get('review_sha256') != sha256_file(report_file)
+            submitted is not None
             and not has_current_contact_sheet(root, data)
         ):
             (root / 'reviews/visual').mkdir(parents=True, exist_ok=True)
             _replace_atomic_with_retry(
-                report_file,
-                root / 'reviews/visual' / f'premature-review-{sha256_file(report_file)}.yaml',
+                submitted,
+                root / 'reviews/visual' / f'premature-review-{sha256_file(submitted)}.yaml',
             )
-        if report_file.is_file() and data.get('review_sha256') == sha256_file(report_file):
+        if (not data.get('stale_review_count') and report_file.is_file()
+                and data.get('review_sha256') == sha256_file(report_file)):
             mismatches = _report_selection_mismatches(data, read_yaml(report_file))
             if mismatches:
                 _archive_stale_selection(root, data, mismatches)

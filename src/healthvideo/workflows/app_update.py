@@ -374,7 +374,7 @@ def trigger_app_update(
     root: Path,
     port: int,
     check_active_jobs: Callable[[], str | None],
-    is_factory_running: Callable[[], bool],
+    is_continuous_factory_running: Callable[[], bool],
     stop_factory: Callable[[], object],
     stop_telegram: Callable[[], object],
     quit_app: Callable[[], object],
@@ -383,7 +383,7 @@ def trigger_app_update(
 ) -> dict[str, Any]:
     """Queue drain when busy, or stop factory, spawn detached relauncher, and quit cleanly."""
     existing = read_pending_update(root)
-    was_factory_running = bool(is_factory_running())
+    was_factory_running = bool(is_continuous_factory_running())
     effective_restart = (
         bool(restart_factory)
         if restart_factory is not None
@@ -436,7 +436,7 @@ def process_pending_update(
     root: Path,
     port: int,
     check_active_jobs: Callable[[], str | None],
-    is_factory_running: Callable[[], bool],
+    is_continuous_factory_running: Callable[[], bool],
     stop_factory: Callable[[], object],
     stop_telegram: Callable[[], object],
     quit_app: Callable[[], object],
@@ -453,7 +453,7 @@ def process_pending_update(
             root=root,
             port=port,
             check_active_jobs=check_active_jobs,
-            is_factory_running=is_factory_running,
+            is_continuous_factory_running=is_continuous_factory_running,
             stop_factory=stop_factory,
             stop_telegram=stop_telegram,
             quit_app=quit_app,

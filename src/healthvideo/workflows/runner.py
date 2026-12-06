@@ -79,6 +79,7 @@ from healthvideo.workflows import (
     rework,
     scoped_review,
     script_review,
+    visual_review,
 )
 from healthvideo.workflows.adopt_r5 import r5_active
 from healthvideo.workflows.factory_standards import style_a_active
@@ -490,7 +491,7 @@ def _topic_lock(slug: str) -> threading.RLock:
 
 
 @contextmanager
-def gpu_mutex(root: Path) -> Iterator[None]:
+def gpu_mutex(root: Path, *, wait: bool = True) -> Iterator[bool]:
     """Serialize heavy RTX 3060 GPU/TTS/Remotion production across threads and processes."""
     lock_file = (root / "cache" / "gpu-mutex.lock").resolve()
     depths: dict[str, int] | None = getattr(_GPU_LOCK_STATE, "depths", None)
@@ -502,42 +503,52 @@ def gpu_mutex(root: Path) -> Iterator[None]:
     if depth > 0:
         depths[lock_key] = depth + 1
         try:
-            yield
+            yield True
         finally:
             depths[lock_key] = depth
         return
     lock_file.parent.mkdir(parents=True, exist_ok=True)
-    with _GPU_THREAD_LOCK, lock_file.open("a+b") as stream:
-        if stream.tell() == 0:
-            stream.write(b"\0")
-            stream.flush()
-        if os.name == "nt":
-            import msvcrt
+    if not _GPU_THREAD_LOCK.acquire(blocking=wait):
+        yield False
+        return
+    try:
+        with lock_file.open("a+b") as stream:
+            if stream.tell() == 0:
+                stream.write(b"\0")
+                stream.flush()
+            if os.name == "nt":
+                import msvcrt
 
-            while True:
-                stream.seek(0)
+                while True:
+                    stream.seek(0)
+                    try:
+                        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        if not wait:
+                            yield False
+                            return
+                        time.sleep(0.1)
+            else:
+                import fcntl
+
                 try:
-                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    time.sleep(0.1)
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+                except BlockingIOError:
+                    yield False
+                    return
             depths[lock_key] = 1
             try:
-                yield
+                yield True
             finally:
                 depths.pop(lock_key, None)
-                stream.seek(0)
-                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
-            depths[lock_key] = 1
-            try:
-                yield
-            finally:
-                depths.pop(lock_key, None)
-                fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+                if os.name == "nt":
+                    stream.seek(0)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+    finally:
+        _GPU_THREAD_LOCK.release()
 
 
 def _maker_slots_for_critic(
@@ -792,6 +803,40 @@ def _quarantine_review(project_dir: Path, step: str, log_dir: Path) -> None:
         archive = log_dir / "review-artifacts" / f"{step}-{uuid4().hex}.yaml"
         archive.parent.mkdir(parents=True, exist_ok=True)
         report.rename(archive)
+
+
+def _snapshot_review_file(
+    revision: Path, step: str, log_dir: Path,
+) -> tuple[Path, bytes | None, tuple[int, int, int] | None, tuple[int, int] | None]:
+    """Copy an existing review report to diagnostics while keeping the canonical file on disk."""
+    report = revision / f"reviews/{step.replace('_', '-')}.yaml"
+    if not report.is_file():
+        return report, None, None, None
+    raw = report.read_bytes()
+    st = report.stat()
+    archive = log_dir / "review-artifacts" / f"{step}-{uuid4().hex}.yaml"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    archive.write_bytes(raw)
+    return report, raw, (st.st_mtime_ns, st.st_ino, st.st_size), (st.st_atime_ns, st.st_mtime_ns)
+
+
+def _review_file_untouched(
+    path: Path, prior_bytes: bytes | None, prior_sig: tuple[int, int, int] | None,
+) -> bool:
+    if not path.is_file():
+        return True
+    if prior_bytes is None or prior_sig is None:
+        return False
+    st = path.stat()
+    return (st.st_mtime_ns, st.st_ino, st.st_size) == prior_sig and path.read_bytes() == prior_bytes
+
+
+def _restore_prior_review(
+    prior: tuple[Path, bytes, tuple[int, int] | None] | None,
+) -> None:
+    if prior is not None:
+        path, raw, times = prior
+        _restore_file_if_changed(path, raw, times)
 
 
 def _r5_prompt_block(step: str, slug: str) -> str:
@@ -2120,13 +2165,11 @@ def _run_agent_invocation(
         )
         if not claimed:
             reason = f"bước {step} đang được tiến trình khác giữ khóa"
-            if mark_blocked_on_failure:
-                _mark_blocked(root, entry.slug, reason, report, failure=pre_incident)
-            return "blocked", None, None, {"error": reason, "incident": pre_incident}
+            return "waiting", None, None, {"reason": reason}
         if is_project_paused(root, entry.slug):
             return "paused", None, None, None
         if app_update.update_pending(root):
-            return "blocked", None, None, {"error": f"bước {step} đang chờ xưởng tiếp tục."}
+            return "waiting", None, None, {"reason": f"bước {step} đang chờ cập nhật app."}
         now = production_retry._now()
         with _topic_lock(entry.slug):
             status = agent_retry_status(root, project_dir, step, fingerprint)
@@ -2147,12 +2190,9 @@ def _run_agent_invocation(
                     or incidents.station_ticket_retry_pending(root, entry.slug, pre_incident.revision, step)
                 )
                 if not status["allowed"] and not has_pending_ticket:
-                    waiting = (
-                        f"đang chờ thử lại lúc {status['retry_after']}"
-                        if status["retry_after"]
-                        else "cần sửa đầu vào hoặc cấu hình"
-                    )
-                    blocked_reason = f"bước {step}: {waiting}; {status['reason']}"
+                    if status["retry_after"]:
+                        return "waiting", None, None, {"reason": status["reason"]}
+                    blocked_reason = f"bước {step}: cần sửa đầu vào hoặc cấu hình; {status['reason']}"
                     failure = incidents.incident_from_data(status["incident"]) if "incident" in status else pre_incident
                     if mark_blocked_on_failure:
                         _mark_blocked(root, entry.slug, blocked_reason, report, failure=failure)
@@ -2249,6 +2289,7 @@ def _run_agent_invocation(
                 )
             elif decision.retry_at is not None:
                 reason = f"bước {step}: đang chờ thử lại lúc {decision.retry_at.isoformat()}"
+                return "waiting", None, None, {"reason": reason}
             else:
                 reason = f"bước {step}: {decision.reason}"
             if mark_blocked_on_failure:
@@ -2285,6 +2326,12 @@ def _run_agent_invocation(
         budget_event: str | None = None
         budget_stage = step.removesuffix('_review')
         missing_review = ""
+        report_path: Path | None = None
+        preserve_review = False
+        untouched_prior_review = False
+        prior_review_bytes: bytes | None = None
+        prior_review_sig: tuple[int, int, int] | None = None
+        prior_review_times: tuple[int, int] | None = None
         invoke_kwargs: dict[str, object] = {}
         checkpoint: dict[Path, bytes] = {}
         remaining_asset_scenes: list[str] | None = None
@@ -2398,6 +2445,40 @@ def _run_agent_invocation(
             for sibling in sibling_files:
                 checkpoint.pop(sibling, None)
                 checkpoint_times.pop(sibling, None)
+            newline_targets: set[Path] = set()
+            board_path = repair_root / 'storyboard/storyboard.yaml'
+            if station07_storyboard:
+                newline_targets.add(board_path)
+            elif scoped_script:
+                newline_targets.add(script_review.script_path(project_dir))
+            elif scoped_product:
+                if conference_guide:
+                    repo = project_dir.parent.parent
+                    newline_targets.update(repo / path for path in conference_guide['edits'])
+                    if conference_guide['scenes']:
+                        newline_targets.add(board_path)
+                    if conference_guide.get('illustration_scenes'):
+                        newline_targets.add(repair_root / 'assets/asset-manifest.yaml')
+                elif owner_role.id == 'storyboard_director' or storyboard_only_product:
+                    newline_targets.add(board_path)
+                else:
+                    newline_targets.update(repair_root / rel for rel in product_review._EDITABLE_REV_YAMLS)
+            elif scoped_storyboard or scoped_medical:
+                scope_plan = storyboard_before
+                if scoped_medical:
+                    plan_bytes = checkpoint.get(repair_root / rework.PLAN)
+                    scope_plan = yaml.safe_load(plan_bytes) if plan_bytes else None
+                if scope_plan:
+                    newline_targets.update(repair_root / rel for rel, ids in scope_plan['scope'].items() if ids)
+            newline_originals: dict[Path, tuple[bytes, tuple[int, int] | None]] = {}
+            product_repo = project_dir.parent.parent
+            for target in newline_targets:
+                if target in checkpoint:
+                    newline_originals[target] = (checkpoint[target], checkpoint_times.get(target))
+                elif scoped_product and target.is_relative_to(product_repo):
+                    rel = target.relative_to(product_repo).as_posix()
+                    if rel in product_before:
+                        newline_originals[target] = (product_before[rel], product_before_times.get(rel))
             if (is_fixer or step == "revise_product" or scoped_script
                     or scoped_product or scoped_medical or scoped_storyboard):
                 fix_targets_before = _snapshot_fix_targets(
@@ -2453,8 +2534,14 @@ def _run_agent_invocation(
                     if (project_dir / "project.yaml").is_file()
                     else project_dir
                 )
-                if reviewing or review_budget.enabled(revision):
+                report_path = revision / f'reviews/{step.replace("_", "-")}.yaml'
+                if step == 'script_review':
                     _quarantine_review(project_dir, step, log_dir)
+                else:
+                    preserve_review = True
+                    report_path, prior_review_bytes, prior_review_sig, prior_review_times = _snapshot_review_file(
+                        revision, step, log_dir,
+                    )
                 if review_budget.enabled(revision):
                     quota = QuotaBook(root / QUOTA_FILE)
                     now = datetime.now().astimezone()
@@ -2495,20 +2582,36 @@ def _run_agent_invocation(
                         write_yaml_atomic(budget_root / review_budget.LEDGER, ledger)
                 raise
             except BaseException as exc:
+                if preserve_review and prior_review_bytes is not None and report_path is not None:
+                    _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
                 if budget_root is not None and budget_event is not None:
                     review_budget.finish_attempt(budget_root, budget_stage, budget_event,
                                                  outcome='failed', detail=_sanitize_reason(exc))
                 raise
+            if preserve_review:
+                if not result.ok or is_project_paused(root, entry.slug):
+                    if prior_review_bytes is not None and report_path is not None:
+                        _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
+                elif report_path is not None and _review_file_untouched(
+                    report_path, prior_review_bytes, prior_review_sig,
+                ):
+                    if prior_review_bytes is not None and not report_path.is_file():
+                        _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
+                    if budget_event is not None or (step == 'visual_review' and prior_review_bytes is not None):
+                        missing_review = f"Agent không ghi báo cáo mới tại reviews/{step.replace('_', '-')}.yaml"
+                        result = replace(result, ok=False, failure_kind='transient')
+                    elif step == 'product_review':
+                        untouched_prior_review = True
+            elif (budget_root is not None and budget_event is not None
+                  and result.ok and report_path is not None and not report_path.is_file()):
+                missing_review = f"Agent không ghi báo cáo mới tại reviews/{step.replace('_', '-')}.yaml"
+                result = replace(result, ok=False, failure_kind='transient')
             if budget_root is not None and budget_event is not None:
-                review_path = budget_root / f'reviews/{step.replace("_", "-")}.yaml'
-                if result.ok and not review_path.is_file():
-                    missing_review = f"Agent không ghi báo cáo mới tại reviews/{review_path.name}"
-                    result = replace(result, ok=False, failure_kind='transient')
                 review_budget.finish_attempt(
                     budget_root, budget_stage, budget_event,
                     outcome='reported' if result.ok else 'failed',
                     detail=f'{missing_review}; {result.log_path}' if missing_review else str(result.log_path),
-                    report=review_path if result.ok else None)
+                    report=report_path if result.ok else None)
             if pending_review and not missing_review:
                 from healthvideo.workflows.repair_service import _doctor_release
 
@@ -2528,6 +2631,13 @@ def _run_agent_invocation(
                     break
                 try:
                     if result.ok:
+                        for path, (original, orig_times) in newline_originals.items():
+                            if path.is_file():
+                                raw = path.read_bytes()
+                                normalized = scoped_review.restore_line_endings(original, raw)
+                                if normalized != raw:
+                                    timestamps = orig_times if normalized == original else None
+                                    _restore_file_if_changed(path, normalized, timestamps)
                         _validate_agent_step_files(project_dir, step)
                     protected_after = {p for name in protected_dirs
                                        for p in (repair_root / name).rglob('*.yaml')
@@ -2695,6 +2805,8 @@ def _run_agent_invocation(
         except AllAgentsExhausted as exc:
             if checkpoint and restore_repair is not None:
                 restore_repair()
+            if preserve_review and prior_review_bytes is not None and report_path is not None:
+                _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
             back = exc.earliest_return or (datetime.now(UTC) + DEFAULT_REST)
             with _topic_lock(entry.slug):
                 record_model_resume(root, project_dir, step, brief_context, until=back)
@@ -2706,6 +2818,8 @@ def _run_agent_invocation(
         except Exception as exc:  # noqa: BLE001 — a failed tool holds only this topic
             if checkpoint and restore_repair is not None:
                 restore_repair()
+            if preserve_review and prior_review_bytes is not None and report_path is not None:
+                _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
             if is_project_paused(root, entry.slug):
                 return "paused", None, None, None
             fail_inc = incidents.exception_incident(
@@ -3010,6 +3124,12 @@ def _run_agent_invocation(
             "target_changed": target_changed,
             "agent_reason": agent_reason,
             **({"review_event_id": budget_event} if budget_event else {}),
+            **({"untouched_prior_review": True} if untouched_prior_review else {}),
+            **(
+                {"prior_review": (report_path, prior_review_bytes, prior_review_times)}
+                if preserve_review and prior_review_bytes is not None and report_path is not None
+                else {}
+            ),
             **({"storyboard_changed": True} if storyboard_changed else {}),
             **({"remaining_asset_scenes": remaining_asset_scenes} if remaining_asset_scenes is not None else {}),
         }
@@ -3360,10 +3480,12 @@ def _execute_produce(
     report: RunReport,
     *,
     ticket_incident: incidents.Incident | None = None,
-) -> tuple[bool, str | None, Exception | None]:
-    """Run ``produce`` inside an incident claim/decide/record_attempt gate."""
+) -> tuple[bool | None, str | None, Exception | None]:
+    """Return True on completion, False on failure, and None when dispatch must wait."""
     from contextlib import ExitStack
 
+    if is_project_paused(root, entry.slug) or app_update.update_pending(root):
+        return None, "Lượt dựng đang chờ xưởng tiếp tục.", None
     rev_id = _active_revision_id(project_dir)
     state = deps.read_state(project_dir)
     brief = decision._brief(root, entry.slug)
@@ -3387,19 +3509,22 @@ def _execute_produce(
     with ExitStack() as claim_stack:
         claimed = claim_stack.enter_context(incidents.claim_incident(root, entry.slug, prod_inc.key()))
         if not claimed:
-            return False, "bước produce đang được tiến trình khác giữ khóa", None
+            return None, "bước produce đang được tiến trình khác giữ khóa", None
         progress_before = decision.submission_fingerprint(root, project_dir, state, "produce", brief)
         produce = deps.python_steps["produce"]
-        with gpu_mutex(root), _production_running(root, entry.slug):
+        with gpu_mutex(root, wait=False) as acquired:
+            if not acquired:
+                return None, "Lượt dựng đang chờ GPU.", None
+            claim_stack.enter_context(_production_running(root, entry.slug))
             if is_project_paused(root, entry.slug) or app_update.update_pending(root):
-                return False, "Lượt dựng đang chờ xưởng tiếp tục.", None
+                return None, "Lượt dựng đang chờ xưởng tiếp tục.", None
             now = production_retry._now()
             dispatch = incidents.preview_decision(root, entry.slug, prod_inc, now=now, dispatch=True)
             if dispatch.action == "run":
                 if ticket_incident and not product_review.reset_cycle_for_rebuild(
                     project_dir, reason=ticket_incident.code, advance_cycle=False,
                 ):
-                    return False, None, None  # Wait for the current product state writer.
+                    return None, "Lượt dựng đang chờ cập nhật trạng thái sản phẩm.", None
                 if prod_inc.code != "dispatch":
                     clear_agent_retry(root, entry.slug, "produce")
             dispatch = incidents.dispatch_decide(root, entry.slug, prod_inc, now=now, consume_station_tickets=True)
@@ -3411,7 +3536,7 @@ def _execute_produce(
                     incidents.open_ticket(root, entry.slug, prod_inc, cause=cause, files=files)
                     return False, f"Chờ dev lead sửa code: {cause}", None
                 if dispatch.retry_at is not None:
-                    return False, f"bước produce đang chờ thử lại lúc {dispatch.retry_at.isoformat()}", None
+                    return None, f"bước produce đang chờ thử lại lúc {dispatch.retry_at.isoformat()}", None
                 return False, f"bước produce: {dispatch.reason}", None
             from healthvideo.workflows.produce import sync_presentation_before_produce
 
@@ -3451,7 +3576,7 @@ def _execute_python_step(
     project_dir: Path,
     report: RunReport,
     step: str,
-) -> tuple[bool, str | None, incidents.Incident | None]:
+) -> tuple[bool | None, str | None, incidents.Incident | None]:
     """Run a non-produce Python step inside an incident claim/dispatch_decide/record_attempt gate."""
     from contextlib import ExitStack
 
@@ -3465,11 +3590,11 @@ def _execute_python_step(
     with ExitStack() as claim_stack:
         claimed = claim_stack.enter_context(incidents.claim_incident(root, entry.slug, py_inc.key()))
         if not claimed:
-            return False, f"bước {step} đang được tiến trình khác giữ khóa", py_inc
+            return None, f"bước {step} đang được tiến trình khác giữ khóa", None
         if is_project_paused(root, entry.slug):
-            return False, None, None
+            return None, None, None
         if app_update.update_pending(root):
-            return False, f"bước {step} đang chờ xưởng tiếp tục.", None
+            return None, f"bước {step} đang chờ cập nhật app.", None
         dispatch = incidents.dispatch_decide(
             root, entry.slug, py_inc, now=production_retry._now(), consume_station_tickets=True,
         )
@@ -3480,6 +3605,8 @@ def _execute_python_step(
                 files = (py_inc.target.file,) if py_inc.target.file else ()
                 incidents.open_ticket(root, entry.slug, py_inc, cause=cause, files=files)
                 return False, f"Chờ dev lead sửa code: {cause}", py_inc
+            if dispatch.retry_at is not None:
+                return None, f"bước {step}: {dispatch.reason}", None
             return False, f"bước {step}: {dispatch.reason}", py_inc
         try:
             deps.python_steps[step](project_dir)
@@ -3515,6 +3642,8 @@ def _run_parallel_branches(
             ok, err, _ = _execute_produce(root, deps, entry, project_dir, report)
             if ok:
                 return "ok", None, None, None
+            if ok is None:
+                return "waiting", None, None, None
             return ("blocked", None, f"bước produce lỗi: {err}",
                     production_retry.production_incident(root, entry.slug))
         b_log_dir = root / "topics" / "logs" / entry.slug / f"parallel-{b_step}"
@@ -3609,6 +3738,8 @@ def _run_parallel_branches(
         return "blocked", len(branches)
     if any(outcomes[b_step][0] == "waiting_model" for b_step in branches):
         return "waiting_model", len(branches)
+    if any(outcomes[b_step][0] == "waiting" for b_step in branches):
+        return "waiting", len(branches)
     if any(outcomes[b_step][0] == "partial" for b_step in branches):
         return "partial", len(branches)
     with _topic_lock(entry.slug):
@@ -3938,6 +4069,8 @@ def _run_topic(
                         _mark_blocked(root, entry.slug, str(exc), report, error=exc, station="runner")
                         break
                     if not status["allowed"] and not conference_ticket:
+                        if status.get("retry_after"):
+                            break
                         if (status['kind'] == 'validation' and not forced_step
                                 and _existing_invalid_shorts_plan(deps, project_dir)):
                             # Only the repair station may run, never production. Its existing
@@ -4175,7 +4308,9 @@ def _run_topic(
                         continue
                     if outcome != "ok":
                         break
+                    prior_review = (invoke_meta or {}).get("prior_review")
                     if is_project_paused(root, entry.slug):
+                        _restore_prior_review(prior_review)
                         break
                     if (step in {"revise_production", "revise_medical", "storyboard_design"}
                             and (invoke_meta or {}).get("is_fixer")
@@ -4244,6 +4379,10 @@ def _run_topic(
                         try:
                             event_id = (invoke_meta or {}).get('review_event_id')
                             try:
+                                if (invoke_meta or {}).get('untouched_prior_review'):
+                                    raise ValueError(
+                                        f'Agent chưa ghi báo cáo mới tại reviews/{step.replace("_", "-")}.yaml.'
+                                    )
                                 record(project_dir, reviewed_hash,
                                        **({'event_id': event_id} if event_id else {}))
                             except ValueError as exc:
@@ -4260,12 +4399,17 @@ def _run_topic(
                                     defer_validation_record=True, mark_blocked_on_failure=False,
                                     review_correction=correction,
                                 )
-                                if is_project_paused(root, entry.slug):
-                                    break
                                 pre_fingerprint = (invoke_meta or {}).get('fingerprint', pre_fingerprint)
                                 pre_incident = (invoke_meta or {}).get('pre_incident', pre_incident)
+                                if outcome in {"paused", "waiting", "waiting_model"} or is_project_paused(root, entry.slug):
+                                    _restore_prior_review(prior_review)
+                                    break
                                 if outcome != 'ok':
                                     raise ValueError((invoke_meta or {}).get('error') or outcome) from exc
+                                if (invoke_meta or {}).get('untouched_prior_review'):
+                                    raise ValueError(
+                                        f'Agent chưa ghi báo cáo mới tại reviews/{step.replace("_", "-")}.yaml.'
+                                    ) from exc
                                 event_id = (invoke_meta or {}).get('review_event_id')
                                 record(project_dir, reviewed_hash,
                                        **({'event_id': event_id} if event_id else {}))
@@ -4275,6 +4419,7 @@ def _run_topic(
                                 else:
                                     product_review.require_passed_review(project_dir)
                         except (OSError, ValueError) as exc:
+                            _restore_prior_review(prior_review)
                             reason = (
                                 f"{'chấm kịch bản' if step == 'script_review' else 'duyệt sản phẩm'} lỗi: {exc}"
                             )
@@ -4416,6 +4561,14 @@ def _run_topic(
                                 root, entry.slug, project_dir, step, invoke_meta, accepted=True,
                             )
                         ok, err, prod_exc = _execute_produce(root, deps, entry, project_dir, report)
+                        if ok is None:
+                            if pre_incident is not None:
+                                incidents._record_attempt_at(
+                                    root, entry.slug, pre_incident, "submitted", production_retry._now()
+                                )
+                            if assigned_conference:
+                                conference_run.finish_assignment(root, conference)
+                            break
                         if not ok:
                             detail = str(prod_exc) if prod_exc is not None else err
                             _mark_blocked(root, entry.slug, f"dựng lại sau sửa lỗi: {detail}", report,
@@ -4433,6 +4586,15 @@ def _run_topic(
                             _mark_blocked(root, entry.slug, str(exc), report, error=exc, station="runner")
                             break
                         if not status["allowed"]:
+                            if status["retry_after"]:
+                                if pre_incident is not None:
+                                    incidents._record_attempt_at(
+                                        root, entry.slug, pre_incident, "submitted", production_retry._now()
+                                    )
+                                with _topic_lock(entry.slug):
+                                    clear_agent_retry(root, entry.slug, step)
+                                    clear_model_resume(root, entry.slug)
+                                break
                             _mark_blocked(
                                 root,
                                 entry.slug,
@@ -4443,7 +4605,24 @@ def _run_topic(
                             )
                             break
                         ok, err, prod_exc = _execute_produce(root, deps, entry, project_dir, report)
+                        if ok is None:
+                            if pre_incident is not None:
+                                incidents._record_attempt_at(
+                                    root, entry.slug, pre_incident, "submitted", production_retry._now()
+                                )
+                            with _topic_lock(entry.slug):
+                                clear_agent_retry(root, entry.slug, step)
+                                clear_model_resume(root, entry.slug)
+                            break
                         if not ok:
+                            if prior_review is not None:
+                                rev_root = resolve_project_layout(project_dir).artifact_root
+                                candidates_path = rev_root / visual_review.CANDIDATES
+                                if (not candidates_path.is_file()
+                                        or visual_review.unprocessed_report(
+                                            rev_root, read_yaml(candidates_path),
+                                        ) is not None):
+                                    _restore_prior_review(prior_review)
                             reason = f"visual_review lỗi: {err}"
                             production_failure = production_retry.production_incident(root, entry.slug)
                             if production_failure is not None and production_failure.klass == "deterministic_data":
@@ -4471,7 +4650,7 @@ def _run_topic(
                             root, deps, entry, project_dir, report, ticket_incident=conference_ticket,
                         )
                         if not ok:
-                            if err and not (is_project_paused(root, entry.slug) or app_update.update_pending(root)):
+                            if ok is False and err:
                                 _mark_blocked(root, entry.slug, f"bước {step} lỗi: {err}", report,
                                               failure=production_retry.production_incident(root, entry.slug),
                                               station=step)
@@ -4481,7 +4660,7 @@ def _run_topic(
                             root, deps, entry, project_dir, report, step,
                         )
                         if not ok:
-                            if err and not (is_project_paused(root, entry.slug) or app_update.update_pending(root)):
+                            if ok is False and err:
                                 _mark_blocked(
                                     root,
                                     entry.slug,

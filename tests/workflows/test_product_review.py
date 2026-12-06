@@ -237,7 +237,7 @@ def test_new_visual_regenerates_the_approved_decorative_recipe(tmp_path):
     assert {c['path'] for c in first['candidates']}.isdisjoint(c['path'] for c in next_asset['candidates'])
     assert not visual_review.review_complete(rev)
     submit(rev)
-    assert visual_review.review_pending(project)
+    assert not visual_review.review_pending(project)
     visual_review.ensure_candidates(rev, board, asset_manifest, generate=_generate)
     assert visual_review.review_complete(rev)
     assert _ensure_v2_medical_approval_current(rev) == approvals

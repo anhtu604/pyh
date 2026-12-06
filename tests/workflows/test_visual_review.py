@@ -78,6 +78,158 @@ def submit(root, *, reject=False):
                                      report=root / REPORT)
 
 
+@pytest.mark.parametrize('wait', ['update', 'pause', 'incident', 'gpu'])
+def test_visual_review_resumes_at_produce_after_wait(tmp_path, monkeypatch, wait):
+    from contextlib import ExitStack
+    from datetime import UTC, datetime
+
+    from healthvideo.agents import AgentResult
+    from healthvideo.domain.gate_review import GateKind
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.workflows import (
+        app_update,
+        decision,
+        holds,
+        incidents,
+        repair_service,
+        runner,
+        visual_review,
+    )
+    from healthvideo.workflows.gate_review import approve_gate
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    revision = project / 'revisions/001'
+    manifest = AssetManifest.model_validate({'assets': [illustration_record()]})
+    visual_review.ensure_candidates(revision, _board(), manifest, generate=_generate)
+    submit(revision)
+    finished_report = (revision / visual_review.REPORT).read_bytes()
+    (revision / visual_review.REPORT).unlink()
+    entry = QueueEntry(slug=project.name, title='Fixture', question='Q?', added='2026-12-06')
+    state = WorkflowState.MEDICALLY_APPROVED
+    calls = []
+    diagnoses = []
+    monkeypatch.setattr(repair_service, 'repair_once', lambda *args, **kwargs: diagnoses.append(args))
+    pause_file = holds.path_for(tmp_path, project.name).with_name(runner.PAUSED_FILE)
+
+    def produce(_):
+        nonlocal state
+        calls.append('produce')
+        state = WorkflowState.AWAITING_VIDEO_REVIEW
+
+    def invoke(slots, prompt, *, log_dir, step, **_):
+        calls.append(step)
+        (revision / visual_review.REPORT).write_bytes(finished_report)
+        if wait == 'update':
+            app_update.write_pending_update(tmp_path, restart_factory=False)
+        elif wait == 'pause':
+            write_yaml_atomic(pause_file, {'reason': 'Fixture'})
+        elif wait == 'incident':
+            fingerprint = runner.agent_fingerprint(tmp_path, project, 'produce', '')
+            incident = incidents.Incident('001', 'produce', 'dispatch',
+                                          incidents.Target(file='storyboard/storyboard.yaml'),
+                                          fingerprint, 'transient')
+            assert waiting.enter_context(incidents.claim_incident(tmp_path, project.name, incident.key()))
+        return AgentResult(slots[0].cli, True, False, log_dir / 'agent.log')
+
+    deps = runner.RunDeps(create_project=lambda *_: project, read_state=lambda _: state,
+                         reject_note=lambda _: None, invoke=invoke, python_steps={'produce': produce},
+                         changed_code_paths=lambda _: [], shorts_plan_ready=lambda _: True,
+                         posts_ready=lambda _: True)
+    with ExitStack() as waiting:
+        if wait == 'gpu':
+            assert runner._GPU_THREAD_LOCK.acquire(blocking=False)
+            waiting.callback(runner._GPU_THREAD_LOCK.release)
+        if wait == 'update':
+            from healthvideo.workflows.production_retry import record_agent_failure
+
+            prior_fp = runner.agent_fingerprint(tmp_path, project, 'visual_review', '')
+            record_agent_failure(
+                tmp_path, project, 'visual_review', prior_fp, 'transient', RuntimeError('prior blip'),
+            )
+        first = runner.RunReport()
+        runner._run_topic(tmp_path, deps, entry, first, once=True)
+
+    assert calls == ['visual_review']
+    assert first.blocked == []
+    assert holds.block(tmp_path, project.name) is None
+    assert not holds.read(holds.path_for(tmp_path, project.name), 'repair')
+    assert 'visual_review' not in (holds.read(holds.path_for(tmp_path, project.name), 'steps') or {})
+    assert diagnoses == []
+    assert (revision / visual_review.REPORT).read_bytes() == finished_report
+    app_update.clear_pending_update(tmp_path)
+    pause_file.unlink(missing_ok=True)
+    assert decision.next_action(tmp_path, project.name).step == 'produce'
+    second = runner.RunReport()
+    runner._run_topic(tmp_path, deps, entry, second, once=True)
+    assert calls == ['visual_review', 'produce']
+    assert second.blocked == []
+    assert diagnoses == []
+
+
+@pytest.mark.parametrize('failure_mode', ['invalid_report', 'paused'])
+def test_matching_visual_report_skips_re_review_and_preserves_prior_on_failure(tmp_path, failure_mode):
+    from datetime import UTC, datetime
+
+    from healthvideo.agents import AgentResult
+    from healthvideo.domain.gate_review import GateKind
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.workflows import decision, holds, runner, visual_review
+    from healthvideo.workflows.gate_review import approve_gate
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.AWAITING_MEDICAL_REVIEW)
+    approve_gate(project, GateKind.MEDICAL, reviewer='Fixture', now=datetime.now(UTC))
+    revision = project / 'revisions/001'
+    manifest = AssetManifest.model_validate({'assets': [illustration_record()]})
+    visual_review.ensure_candidates(revision, _board(), manifest, generate=_generate)
+    submit(revision)
+    prior_bytes = (revision / visual_review.REPORT).read_bytes()
+
+    # An unprocessed report matching candidate_index_sha256 already routes to produce, not visual_review.
+    assert visual_review.review_pending(project) is False
+    assert decision.next_action(tmp_path, project.name).step == 'produce'
+
+    # If a re-review still runs (e.g. forced) and fails validation or pauses, prior report stays intact.
+    entry = QueueEntry(slug=project.name, title='Fixture', question='Q?', added='2026-12-06')
+    pause_file = holds.path_for(tmp_path, project.name).with_name(runner.PAUSED_FILE)
+
+    def invoke(slots, prompt, *, log_dir, step, **_):
+        assert step == 'visual_review'
+        if failure_mode == 'paused':
+            write_yaml_atomic(revision / visual_review.REPORT, {'summary': 'Interrupted'})
+            write_yaml_atomic(pause_file, {'reason': 'Doctor paused'})
+        else:
+            write_yaml_atomic(revision / visual_review.REPORT, {
+                'candidate_index_sha256': '0' * 64,
+                'inspected_images': [],
+                'scenes': [],
+            })
+        return AgentResult(slots[0].cli, True, False, log_dir / 'agent.log')
+
+    def fail_consume(_):
+        visual_review.ensure_candidates(revision, _board(), manifest, generate=_generate)
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.MEDICALLY_APPROVED,
+        reject_note=lambda _: None,
+        invoke=invoke,
+        python_steps={'produce': fail_consume},
+        changed_code_paths=lambda _: [],
+        shorts_plan_ready=lambda _: True,
+        posts_ready=lambda _: True,
+        visual_review_pending=lambda _: True,
+    )
+    report = runner.RunReport()
+    runner._run_topic(tmp_path, deps, entry, report, once=True)
+    assert (revision / visual_review.REPORT).read_bytes() == prior_bytes
+    assert (report.blocked == []) if failure_mode == 'paused' else (report.blocked == [project.name])
+
+
 def test_new_shot_illustration_is_generated_and_reviewed_without_replacing_old_png(tmp_path):
     from healthvideo.domain.asset_manifest import load_asset_manifest
     from healthvideo.workflows import visual_review
@@ -1199,7 +1351,8 @@ def test_runner_prepares_stale_report_before_agent_prompt(tmp_path, monkeypatch)
     )
     assert 'Báo cáo cũ lệch chỉ mục' in prompt
     assert selected in prompt
-    assert not (tmp_path / REPORT).exists()
+    assert (tmp_path / REPORT).exists()
+    assert list((tmp_path / 'reviews/visual').glob('stale-visual-review-1-*.yaml'))
     assert read_yaml(tmp_path / CANDIDATES)['stale_review_count'] == 1
     assert 'KEEP GATES' in prompt
 

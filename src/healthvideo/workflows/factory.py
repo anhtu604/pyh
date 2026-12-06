@@ -237,9 +237,11 @@ def lock_path(root: Path) -> Path:
     return root / 'topics' / '.xuong.lock'
 
 
-def running_pid(root: Path) -> int | None:
+def running_pid(root: Path, *, continuous_only: bool = False) -> int | None:
     try:
         data = json.loads(lock_path(root).read_text(encoding='utf-8'))
+        if continuous_only and data.get('mode') != 'continuous':
+            return None
         pid = int(data['pid'])
         token = _process_token(pid)
         return pid if token and token == data.get('process_token') else None
@@ -254,8 +256,9 @@ class FactoryAlreadyRunning(RuntimeError):
 class FactoryLock:
     """Kernel lock is released on crashes; stale metadata is replaced under it."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, once: bool = False):
         self.root = root
+        self.once = once
         self.stream = None
 
     def __enter__(self):
@@ -278,6 +281,7 @@ class FactoryLock:
         self.stream.write(json.dumps({
             'pid': os.getpid(), 'started_at': datetime.now(UTC).isoformat(),
             'process_token': _process_token(os.getpid()),
+            'mode': 'once' if self.once else 'continuous',
         }).encode('utf-8'))
         self.stream.flush()
         return self
@@ -389,7 +393,7 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
     hide_child_consoles()
     notify = notify or globals()['notify']
     should_run_dev_loop = (not once) if enable_dev_loop is None else bool(enable_dev_loop)
-    with FactoryLock(root):
+    with FactoryLock(root, once=once):
         logs = root / 'topics/logs'
         logs.mkdir(parents=True, exist_ok=True)
         handler = RotatingFileHandler(logs / 'xuong.log', maxBytes=1_000_000,
