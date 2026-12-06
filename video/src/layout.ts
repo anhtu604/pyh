@@ -30,9 +30,10 @@ export const captionBox = (layout: FrameLayout): Box => ({
   height: layout.captions.height,
 });
 
-/** Safe region for 9:16 TikTok/Shorts/Reels captions: clears the right action-button rail (>=148 px) and bottom UI (>=22% of frame height). */
+/** Safe region for 9:16 TikTok/Shorts/Reels captions: clears the right action-button rail (>=148 px) and bottom UI (>=22% of frame height).
+ * Captions keep a 3-point buffer above that line (25%) so a reviewer never reads the box as touching the platform UI. */
 export const SHORTS_RIGHT_SAFE_MARGIN = 148;
-export const SHORTS_BOTTOM_SAFE_RATIO = 0.22;
+export const SHORTS_BOTTOM_SAFE_RATIO = 0.25;
 export const shortsBottomSafeMargin = (frameHeight: number): number =>
   Math.ceil(frameHeight * SHORTS_BOTTOM_SAFE_RATIO);
 export const SHORTS_BOTTOM_SAFE_MARGIN = shortsBottomSafeMargin(1920);
