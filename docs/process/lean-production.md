@@ -86,6 +86,11 @@ Ghi từ các lần kẹt 2026-12-06:
 - Bẫy: `produce` lần hai in "Rendered video" nhưng không dựng lại, vì `reviews/visual/candidates.yaml` của bản dựng
   trước còn chờ duyệt hình nội bộ → trả video cũ. Luôn so giờ sửa của `renders/video.mp4` sau khi dựng. Gỡ: chuyển
   `candidates.yaml` cũ sang sao lưu rồi dựng lại (cổng bác sĩ không liên quan).
+- 19:40 lượt xưởng 1 (bác sĩ cho chạy từng lượt): đạo diễn hình giữ ảnh bát cơm, loại ảnh bàn ăn (khối trừu tượng),
+  cấp prompt mới. Ngay sau đó ba lỗi điều phối (3D.39): chờ cập nhật app bị ghi thành lỗi → mở chẩn đoán; app tự cập
+  nhật và tự bật xưởng liên tục; xưởng chạy lại duyệt hình và xóa kết quả vừa có. Gỡ: `xuong --stop`, dừng các tiến
+  trình mồ côi (art_director, repair_service), khôi phục `visual-review.yaml` từ `topics/logs/<slug>/review-artifacts/`,
+  rồi `produce` tay. Bài học: sau mỗi lượt kiểm `healthvideo status` (PID xưởng nền) và `.agent-running`.
 - Cách tìm gốc nhanh: rút khung bằng `ffmpeg -ss <giây>` theo `renders/scene-timing.json`, đếm component theo cảnh
   bằng một đoạn Python đọc `storyboard.yaml`.
 
