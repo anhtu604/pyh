@@ -972,3 +972,9 @@ phases:
     owner: agy
     note: 'Xong 12bb464: nhãn ZoomChain trong vùng an toàn và hiện tuần tự, nhãn tầng tiếng Việt, phụ đề 9:16 off_white/navy, màu oxalat theo bảng chuẩn, ảnh bìa có mascot nền phẳng.'
     updated: '2026-12-06'
+  - id: '3D.34'
+    title: 'Logo kênh ở cảnh kết R5 và vùng an toàn phụ đề 9:16'
+    status: doing
+    owner: agy
+    note: 'Đang làm: cảnh brand_outro đi đường R5 chỉ hiện bảng credit, thiếu logo kênh; phụ đề 9:16 lấn vùng 22% dưới (lần chấm cuối PYH-001).'
+    updated: '2026-12-06'
