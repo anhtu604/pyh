@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -292,7 +293,7 @@ def test_handle_needs_asset_uses_automatic_exit_after_no_change_or_historical_an
             {'id': 'open_asset_ticket', 'label': 'Mở phiếu', 'detail': 'Mở.'},
         ],
         fingerprint=f"escalation:needs_asset:{detected_b['key']}:{prev_failure_b.key()[:12]}",
-        incident=prev_failure_b,
+        incident=replace(prev_failure_b, klass='doctor_decision'),
     )
     doctor_questions.answer(root_b, slug_b, prev_q['id'], 'fixer_replace_existing_asset')
     assert repair_service._handle_needs_asset(

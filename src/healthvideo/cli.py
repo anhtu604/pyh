@@ -112,6 +112,7 @@ telegram_app = typer.Typer(no_args_is_help=True, help="Bot Telegram điều khi�
 step_app = typer.Typer(no_args_is_help=True)
 evidence_app = typer.Typer(no_args_is_help=True, help="Tra cứu Elsevier qua API chính thức.")
 ticket_app = typer.Typer(no_args_is_help=True, help="Quản lý phiếu kỹ thuật của xưởng.")
+incidents_app = typer.Typer(no_args_is_help=True, help="Quản lý sự cố đã ghi nhận trong xưởng.")
 app.add_typer(review_app, name="review")
 app.add_typer(topic_app, name="topic")
 app.add_typer(project_app, name="project")
@@ -120,6 +121,7 @@ app.add_typer(telegram_app, name="telegram")
 app.add_typer(step_app, name="step", hidden=True)
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(ticket_app, name="ticket")
+app.add_typer(incidents_app, name="incidents")
 step_app.command("new")(operator.new)
 step_app.command("select")(operator.select)
 step_app.command("draft")(operator.draft)
@@ -628,6 +630,27 @@ def review_resume(
 
 
 Root = Annotated[Path, typer.Option("--root", help="Thư mục gốc xưởng")]
+
+
+@incidents_app.command("reclassify")
+def incidents_reclassify(
+    root: Root = Path("."),
+    dry_run: Annotated[bool, typer.Option("--dry-run/--apply", help="Xem trước hoặc ghi thay đổi.")] = True,
+) -> None:
+    """Phân lại các sự cố quy trình từng bị gắn nhãn chờ bác sĩ."""
+    from collections import Counter
+
+    from healthvideo.workflows.incidents import reclassify_doctor_incidents
+
+    try:
+        changes = reclassify_doctor_incidents(root, dry_run=dry_run)
+    except (OSError, ValueError, RuntimeError) as error:
+        _echo_error(error)
+        raise typer.Exit(1) from error
+    summary = "Sẽ phân lại" if dry_run else "Đã phân lại"
+    typer.echo(f"{summary} {len(changes)} sự cố.")
+    for (code, klass), count in sorted(Counter((row["code"], row["new_klass"]) for row in changes).items()):
+        typer.echo(f"  {count:3}  {code} → {klass}")
 
 
 @ticket_app.command("list")

@@ -745,7 +745,8 @@ def test_public_command_surface():
     root = get_command(app)
     expected = {
         (): {"topic", "project", "channel", "telegram", "run", "status", "review", "preview", "produce", "package", "doctor",
-             "duyet", "xuong", "dev-loop", "audit", "notify-test", "notify-setup", "app", "evidence", "import-revision", "ticket"},
+             "duyet", "xuong", "dev-loop", "audit", "notify-test", "notify-setup", "app", "evidence",
+             "import-revision", "ticket", "incidents"},
         ("topic",): {"discover", "add", "list", "sync-sheet", "discover-ai"},
         ("project",): {"adopt-r5"},
         ("channel",): {"sync-sheet", "import-csv", "analyze", "create-sheet"},
@@ -753,6 +754,7 @@ def test_public_command_surface():
         ("review",): {"open", "approve", "reject", "reopen", "set-pin"},
         ("evidence",): {"elsevier-search", "elsevier-abstract"},
         ("ticket",): {"list", "close", "requeue-assets"},
+        ("incidents",): {"reclassify"},
     }
     for path, names in expected.items():
         command = root

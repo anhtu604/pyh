@@ -652,6 +652,68 @@ def test_run_once_codex_quota_sets_retry_after_without_incrementing_failures(
 # 6. Dirty main checkout
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("scenario", ["fallback", "both_quota", "resting", "timeout", "no_change"])
+def test_run_once_agy_quota_fallback(tmp_path: Path, scenario: str) -> None:
+    source = "src/healthvideo/workflows/shorts_plan.py"
+    _seed_ticket(tmp_path, files=[source])
+    ticket_id = "men-gan-aabbccddeeff"
+    retry_at = (NOW + dev_loop.DEFAULT_QUOTA_REST).isoformat(timespec="seconds")
+    if scenario == "resting":
+        dev_loop.save_ledger(tmp_path, {"tickets": {ticket_id: {
+            "status": "retry_after", "retry_after": retry_at,
+        }}})
+    git = FakeGitRecorder()
+    calls = []
+    received = {}
+
+    def codex(argv, **kwargs):
+        calls.append("codex")
+        received.update(kwargs)
+        assert scenario != "resting"
+        return subprocess.CompletedProcess(argv, 1, "", "You've hit your usage limit")
+
+    def agy(argv, **kwargs):
+        calls.append("agy")
+        worktree = tmp_path / ".worktrees/auto-aaaaaaaaaaaa"
+        assert kwargs["cwd"] == worktree
+        assert kwargs["timeout"] == 42
+        assert kwargs["creationflags"] == dev_loop._no_window_flags()
+        assert argv[argv.index("--model") + 1] == "gemini-pro-orchestrator"
+        brief = argv[argv.index("-p") + 1]
+        assert brief == received.get("input", brief)
+        assert ticket_id in brief
+        waiting = dev_loop.load_ledger(tmp_path)["tickets"][ticket_id]
+        assert waiting["status"] == "retry_after"
+        assert waiting["retry_after"] == retry_at
+        if scenario == "both_quota":
+            return subprocess.CompletedProcess(argv, 1, "", "RESOURCE_EXHAUSTED")
+        if scenario == "timeout":
+            raise subprocess.TimeoutExpired(argv, 42)
+        if scenario == "no_change":
+            git.worktree_changed = []
+        else:
+            # An edit outside the brief must reach the same diff scope check.
+            git.worktree_changed = ["src/healthvideo/workflows/unrelated.py"]
+        return subprocess.CompletedProcess(argv, 0, "agy output", "")
+
+    result = dev_loop.run_once(tmp_path, now=lambda: NOW, runner=git, codex_runner=codex,
+                               agy_runner=agy, codex_timeout_s=42)
+    assert calls == (["agy"] if scenario == "resting" else ["codex", "agy"])
+    entry = dev_loop.load_ledger(tmp_path)["tickets"][ticket_id]
+    assert entry["executor"] == "agy"
+    log = result.log_path.read_text(encoding="utf-8")
+    assert "executor: agy" in log
+    if scenario != "resting":
+        assert "You've hit your usage limit" in log
+    if scenario in {"fallback", "resting"}:
+        assert result.action == "needs_lead"
+        assert "unrelated.py" in result.reason
+    else:
+        assert result.action == entry["status"] == "retry_after"
+        assert entry["retry_after"] == retry_at
+        assert entry["failures"] == 0
+        assert dev_loop.select_next_ticket(tmp_path, dev_loop.load_ledger(tmp_path), now=NOW) is None
+
 
 @pytest.mark.parametrize(
     ("branch", "dirty_status"),

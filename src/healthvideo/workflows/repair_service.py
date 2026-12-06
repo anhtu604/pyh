@@ -1456,10 +1456,19 @@ def _doctor_release(
     current = _blocked_incident(root, slug, layout, detail)
     stage = incidents.review_stage(current)
     if failure is None:
+        if question and (question.get('status') != 'answered'
+                         or question.get('revision') not in {None, '', current.revision}):
+            return False
         asked_station = _question_review_station(question)
         if stage and asked_station and asked_station != _REVIEW_STATIONS[stage]:
             return False
-        failure = replace(_blocked_incident(root, slug, layout, detail), klass='doctor_decision')
+        if question:
+            failure = replace(current, klass='doctor_decision')
+        elif current.klass == 'doctor_decision':
+            failure = replace(current, klass='content_quality')
+        else:
+            # The manual retry button issues a release without an associated question.
+            failure = current
     if failure.revision != str(layout.manifest.active_revision):
         return False
     if stage and failure.station in _REVIEW_STATIONS.values() and failure.station != _REVIEW_STATIONS[stage]:
@@ -2607,7 +2616,7 @@ def escalate_review_budget_exhausted(
         if isinstance(loaded, dict) and loaded.get('revision') == layout.manifest.active_revision
         else {'revision': layout.manifest.active_revision, 'attempts': 0}
     )
-    failure = replace(_blocked_incident(root, slug, layout, clean_detail), klass='doctor_decision')
+    failure = _classify_escalation(_blocked_incident(root, slug, layout, clean_detail), 'content_quality')
     evidence = _editorial_evidence(layout, failure, clean_detail)
     editorial_failure = replace(failure, input_hash=canonical_json_hash(evidence))
     product_stop_key = _product_stop_key(failure)
@@ -2636,6 +2645,17 @@ def escalate_review_budget_exhausted(
         root, slug, layout, reason=reason, detail=clean_detail, record=record, skip_playbook=True,
         editorial_failure=editorial_failure, editorial_evidence=evidence, product_stop_key=product_stop_key,
     )
+
+
+def _classify_escalation(
+    failure: incidents.Incident,
+    fallback: incidents.Klass,
+    *,
+    requires_doctor: str | None = None,
+) -> incidents.Incident:
+    doctor = (requires_doctor in incidents.DOCTOR_ACTION_REQUIREMENTS
+              or doctor_questions.can_create_valid_question(failure))
+    return replace(failure, klass='doctor_decision' if doctor else fallback)
 
 
 def _escalate_to_supervisor(
@@ -2681,19 +2701,19 @@ def _escalate_to_supervisor(
                 diag_files=tuple(diag.get('files') or ()),
             )
             return {'routed': asset_outcome}
-    budget_stage = incidents.review_stage(failure)
-    if ((presentation_limit and failure.klass != 'deterministic_data')
-            or hold
-            or diag.get('requires_doctor') in {'pin', 'gate', 'account', 'safety'}
-            or budget_stage
-            or incidents.routing_code(failure) in {'script_review.editorial_stop', 'medical_revision.missing_location'}
-            or (rec.get('delegation') or {}).get('requires_doctor_reopen')):
-        failure = replace(failure, klass='doctor_decision')
-    else:
-        failure = replace(failure, klass='code_defect')
+    content_stop = (editorial_failure is not None
+                    or (presentation_limit and failure.klass != 'deterministic_data')
+                    or hold
+                    or incidents.review_stage(failure)
+                    or (rec.get('delegation') or {}).get('requires_doctor_reopen'))
+    failure = _classify_escalation(
+        failure, 'content_quality' if content_stop else 'code_defect',
+        requires_doctor=diag.get('requires_doctor'),
+    )
     if existing and existing.get('kind') in doctor_questions.ALLOWED_KINDS:
         return None
-    if failure.klass == 'doctor_decision':
+    # A saved answer can still release an older stop after its class changes.
+    if content_stop or failure.klass == 'doctor_decision':
         prior = _answered_escalation(root, slug, layout, failure, signature,
                                      product_stop_key=product_stop_key, editorial_evidence=editorial_evidence)
         if prior is not None:
@@ -3046,8 +3066,8 @@ def _validation_escalation(
 ) -> incidents.Incident:
     evidence = {'kind': 'validation_rejection', 'revision': failure.revision,
                 'step': step, 'val_key': key, 'count': max(count, 1)}
-    return replace(failure, station=step, input_hash=canonical_json_hash(evidence),
-                   klass='doctor_decision', message=feedback)
+    candidate = replace(failure, station=step, input_hash=canonical_json_hash(evidence), message=feedback)
+    return _classify_escalation(candidate, 'code_defect')
 
 
 def _handle_validation_rejection(
@@ -3672,7 +3692,7 @@ def _existing_asset_repair_failed(
 
 def _needs_asset_escalation(failure: incidents.Incident, key: str, count: int) -> incidents.Incident:
     evidence = {'kind': 'needs_asset', 'revision': failure.revision, 'key': key, 'count': count}
-    return replace(failure, input_hash=canonical_json_hash(evidence), klass='doctor_decision')
+    return _classify_escalation(replace(failure, input_hash=canonical_json_hash(evidence)), 'content_quality')
 
 
 def _summarize_visual_evidence(visual_evidence: list[dict], *, max_bytes: int = 2800) -> str:
@@ -3826,7 +3846,8 @@ def _handle_needs_asset(
         return 'retry_requested'
 
     remaining = replace(
-        failure, message=f'Thiếu asset/component ở {scenes_str}: {missing_str}\n{direction}',
+        _classify_escalation(failure, 'content_quality'),
+        message=f'Thiếu asset/component ở {scenes_str}: {missing_str}\n{direction}',
         details={**(failure.details or {}), 'scenes': scenes, 'missing_assets': missing},
         evidence=(*failure.evidence, *missing),
     )

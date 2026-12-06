@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -25,10 +25,16 @@ import yaml
 
 from healthvideo import agents
 from healthvideo.env import background_popen_kwargs, background_python, child_env
-from healthvideo.process import is_same_process, process_token, resolve_pnpm_argv
+from healthvideo.process import (
+    is_same_process,
+    prepare_subprocess_argv,
+    process_token,
+    resolve_pnpm_argv,
+)
 from healthvideo.storage.files import (
     AGENT_UTF8_RULE,
     read_yaml,
+    sha256_file,
     write_yaml_atomic,
 )
 from healthvideo.workflows import (
@@ -57,6 +63,12 @@ DEFAULT_CODEX_ARGV: tuple[str, ...] = (
 )
 CODEX_CMD_ENV = "HEALTHVIDEO_DEV_LOOP_CODEX_CMD"
 CODEX_MODEL_ENV = "HEALTHVIDEO_DEV_LOOP_CODEX_MODEL"
+DEFAULT_AGY_ARGV = (
+    "agy", "-p", "{prompt}", "--model", "gemini-pro-orchestrator",
+    "--mode", "accept-edits", "--print-timeout", "0s",
+)
+AGY_CMD_ENV = "HEALTHVIDEO_DEV_LOOP_AGY_CMD"
+AGY_MODEL_ENV = "HEALTHVIDEO_DEV_LOOP_AGY_MODEL"
 DEFAULT_CODEX_TIMEOUT_S = 3600
 DEFAULT_QUOTA_REST = timedelta(hours=5)
 MAX_AUTO_FAILURES = 2
@@ -461,6 +473,7 @@ def _default_ledger() -> dict[str, Any]:
         "version": 1,
         "updated_at": None,
         "pending_restart": None,
+        "codex_retry_after": None,
         "tickets": {},
     }
 
@@ -478,6 +491,7 @@ def load_ledger(root: Path) -> dict[str, Any]:
         "version": int(data.get("version") or 1),
         "updated_at": data.get("updated_at"),
         "pending_restart": data.get("pending_restart"),
+        "codex_retry_after": data.get("codex_retry_after"),
         "tickets": dict(tickets) if isinstance(tickets, Mapping) else {},
     }
 
@@ -494,6 +508,7 @@ def save_ledger(
         "version": int(ledger.get("version") or 1),
         "updated_at": moment.isoformat(timespec="seconds"),
         "pending_restart": ledger.get("pending_restart"),
+        "codex_retry_after": ledger.get("codex_retry_after"),
         "tickets": dict(ledger.get("tickets") or {}),
     }
     write_yaml_atomic(path, payload)
@@ -568,6 +583,10 @@ def select_next_ticket(
     current_now = _ensure_aware(now or datetime.now(UTC))
     tickets_ledger = ledger.get("tickets")
     ledger_map = tickets_ledger if isinstance(tickets_ledger, Mapping) else {}
+    agy_enabled = _agy_enabled(os.environ)
+    codex_retry_after = _parse_dt(ledger.get("codex_retry_after"))
+    if not agy_enabled and codex_retry_after is not None and codex_retry_after > current_now:
+        return None
 
     open_list = sorted(incidents.open_tickets(root), key=_ticket_sort_key)
     for ticket in open_list:
@@ -581,7 +600,9 @@ def select_next_ticket(
             if int(entry.get("failures") or 0) >= MAX_AUTO_FAILURES:
                 continue
             retry_after = _parse_dt(entry.get("retry_after"))
-            if retry_after is not None and retry_after > current_now:
+            if (retry_after is not None and retry_after > current_now
+                    and (entry.get("status") != "retry_after" or entry.get("executor") == "agy"
+                         or not agy_enabled)):
                 continue
 
         slug = str(ticket.get("slug") or "")
@@ -657,14 +678,35 @@ def check_diff_scope(
 def resolve_codex_argv(env: Mapping[str, str] | None = None) -> list[str]:
     """Resolve Codex CLI argv from env overrides or ``DEFAULT_CODEX_ARGV``."""
     effective = os.environ if env is None else env
-    raw_cmd = (effective.get(CODEX_CMD_ENV) or "").strip()
+    return _resolve_executor_argv(effective, CODEX_CMD_ENV, CODEX_MODEL_ENV, DEFAULT_CODEX_ARGV, "-m")
+
+
+def _agy_enabled(env: Mapping[str, str]) -> bool:
+    return env.get(AGY_CMD_ENV, "").strip().casefold() != "off"
+
+
+def resolve_agy_argv(env: Mapping[str, str] | None = None) -> list[str]:
+    """Resolve the agy command, with `off` disabling the fallback."""
+    effective = os.environ if env is None else env
+    if not _agy_enabled(effective):
+        return []
+    argv = _resolve_executor_argv(effective, AGY_CMD_ENV, AGY_MODEL_ENV, DEFAULT_AGY_ARGV, "--model")
+    if "{prompt}" not in argv:
+        argv.extend(("-p", "{prompt}"))
+    return argv
+
+
+def _resolve_executor_argv(
+    env: Mapping[str, str], command_key: str, model_key: str, default: Sequence[str], model_flag: str,
+) -> list[str]:
+    raw_cmd = env.get(command_key, "").strip()
     if raw_cmd:
         if raw_cmd.startswith("["):
             parsed = json.loads(raw_cmd)
             if not isinstance(parsed, list) or not parsed or not all(
                 isinstance(item, str) for item in parsed
             ):
-                raise ValueError(f"{CODEX_CMD_ENV} JSON phải là danh sách chuỗi khác rỗng.")
+                raise ValueError(f"{command_key} JSON phải là danh sách chuỗi khác rỗng.")
             return list(parsed)
         tokens = shlex.split(raw_cmd, posix=False)
         cleaned: list[str] = []
@@ -673,20 +715,20 @@ def resolve_codex_argv(env: Mapping[str, str] | None = None) -> list[str]:
                 token = token[1:-1]
             cleaned.append(token)
         if not cleaned:
-            raise ValueError(f"{CODEX_CMD_ENV} không được rỗng.")
+            raise ValueError(f"{command_key} không được rỗng.")
         return cleaned
 
-    argv = list(DEFAULT_CODEX_ARGV)
-    model = (effective.get(CODEX_MODEL_ENV) or "").strip()
-    if model and "-m" in argv:
-        idx = argv.index("-m")
+    argv = list(default)
+    model = env.get(model_key, "").strip()
+    if model and model_flag in argv:
+        idx = argv.index(model_flag)
         if idx + 1 < len(argv):
             argv[idx + 1] = model
     return argv
 
 
 def detect_quota_exhausted(output: str, now: datetime) -> datetime | None:
-    """Return the reset timestamp when Codex output indicates quota/rate exhaustion."""
+    """Return the reset timestamp when executor output indicates quota/rate exhaustion."""
     text = output or ""
     lower = text.lower()
     if not any(pattern in lower for pattern in QUOTA_PATTERNS):
@@ -766,7 +808,7 @@ def _decode_stream(value: object) -> str:
     return str(value)
 
 
-def _write_codex_log(
+def _write_executor_log(
     log_path: Path,
     *,
     argv: Sequence[str],
@@ -774,11 +816,14 @@ def _write_codex_log(
     returncode: int,
     stdout: str,
     stderr: str,
+    executor: str,
+    append: bool,
 ) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).isoformat(timespec="seconds")
     content = (
         f"timestamp: {stamp}\n"
+        f"executor: {executor}\n"
         f"cwd: {cwd}\n"
         f"argv: {json.dumps(list(argv), ensure_ascii=False)}\n"
         f"returncode: {returncode}\n"
@@ -787,7 +832,8 @@ def _write_codex_log(
         "--- STDERR ---\n"
         f"{stderr}\n"
     )
-    log_path.write_text(content, encoding="utf-8")
+    with log_path.open("a" if append else "w", encoding="utf-8") as stream:
+        stream.write(content)
 
 
 def run_codex(
@@ -800,34 +846,61 @@ def run_codex(
     runner: Callable[..., Any] = subprocess.run,
 ) -> CommandResult:
     """Invoke Codex CLI in ``worktree`` with ``brief`` on stdin and write a full UTF-8 log."""
-    argv = resolve_codex_argv(env)
-    effective_env = dict(env) if env is not None else child_env()
+    return _run_executor("codex", resolve_codex_argv(env), worktree, brief, log_path=log_path,
+                         timeout_s=timeout_s, env=env, runner=runner)
+
+
+def _run_executor(
+    executor: str,
+    argv: list[str],
+    worktree: Path,
+    brief: str,
+    *,
+    log_path: Path,
+    timeout_s: int,
+    runner: Callable[..., Any],
+    env: Mapping[str, str] | None = None,
+    append: bool = False,
+) -> CommandResult:
     try:
-        completed = _run_subprocess(
-            runner,
-            argv,
-            cwd=worktree,
-            env=effective_env,
-            timeout=timeout_s,
-            stdin_input=brief,
-        )
+        with ExitStack() as stack:
+            launch_argv = argv
+            if executor == "agy":
+                prompt = brief
+                if len(prompt) > agents.MAX_ARGV_PROMPT:
+                    prompt_dir = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="pyh-dev-loop-")))
+                    prompt_path = prompt_dir / "brief.md"
+                    prompt_path.write_text(brief, encoding="utf-8")
+                    prompt = f"Đọc và làm đúng theo toàn bộ nội dung file {prompt_path}"
+                launch_argv = prepare_subprocess_argv([prompt if item == "{prompt}" else item for item in argv])
+            completed = _run_subprocess(
+                runner, launch_argv, cwd=worktree,
+                env=dict(env) if env is not None else child_env(), timeout=timeout_s,
+                stdin_input=brief if executor == "codex" else None,
+            )
         stdout = _decode_stream(getattr(completed, "stdout", ""))
         stderr = _decode_stream(getattr(completed, "stderr", ""))
         returncode = int(getattr(completed, "returncode", 1))
     except subprocess.TimeoutExpired as exc:
         stdout = _decode_stream(getattr(exc, "stdout", None) or getattr(exc, "output", None))
         partial_err = _decode_stream(getattr(exc, "stderr", None))
-        timeout_msg = f"Codex timed out after {timeout_s}s"
+        timeout_msg = f"{executor} timed out after {timeout_s}s"
         stderr = f"{timeout_msg}\n{partial_err}".strip() if partial_err else timeout_msg
         returncode = 124
+    except (OSError, RuntimeError) as exc:
+        if executor != "agy":
+            raise
+        returncode, stdout, stderr = 1, "", str(exc)
 
-    _write_codex_log(
+    _write_executor_log(
         log_path,
         argv=argv,
         cwd=worktree,
         returncode=returncode,
         stdout=stdout,
         stderr=stderr,
+        executor=executor,
+        append=append,
     )
     return CommandResult(argv=argv, returncode=returncode, stdout=stdout, stderr=stderr)
 
@@ -1667,7 +1740,7 @@ def _collect_worktree_changed_files(
 ) -> list[str]:
     res = _run_subprocess(
         runner,
-        ["git", "-c", "core.quotePath=false", "status", "--porcelain"],
+        ["git", "-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all"],
         cwd=worktree,
     )
     if int(getattr(res, "returncode", 1)) != 0:
@@ -1686,6 +1759,20 @@ def _collect_worktree_changed_files(
         if norm and norm not in changed:
             changed.append(norm)
     return changed
+
+
+def _worktree_contents(worktree: Path, files: Sequence[str]) -> dict[str, str | None]:
+    """Detect when agy leaves a partial diff from a previous executor untouched."""
+    contents: dict[str, str | None] = {}
+    for name in files:
+        path = worktree / name
+        if path.is_symlink():
+            contents[name] = str(path.readlink())
+        elif path.is_file() and path.resolve().is_relative_to(worktree):
+            contents[name] = sha256_file(path)
+        else:
+            contents[name] = None
+    return contents
 
 
 def _record_failure(
@@ -1869,6 +1956,7 @@ def run_once(
     now: Callable[[], datetime] | None = None,
     runner: Callable[..., Any] = subprocess.run,
     codex_runner: Callable[..., Any] | None = None,
+    agy_runner: Callable[..., Any] | None = None,
     verify_fn: Callable[..., tuple[bool, str]] | None = None,
     idle_fn: Callable[..., tuple[bool, str | None]] | None = None,
     restart_fn: Callable[..., tuple[bool, str]] | None = None,
@@ -1882,6 +1970,7 @@ def run_once(
     now_fn = now or (lambda: datetime.now(UTC))
     current_now = _ensure_aware(now_fn())
     effective_codex_runner = codex_runner or runner
+    effective_agy_runner = agy_runner or effective_codex_runner
     restarter = restart_fn or restart_factory
 
     with DevLoopLock(resolved_root):
@@ -2072,63 +2161,85 @@ def run_once(
         retry_error: str | None = None
         last_log_file: Path | None = None
         files_to_merge: list[str] = []
+        codex_reset = max(
+            (reset for raw in (ledger.get("codex_retry_after"), entry.get("retry_after"))
+             if (reset := _parse_dt(raw)) is not None and reset > current_now),
+            default=None,
+        )
 
         for round_idx in range(2):
             suffix = "" if round_idx == 0 else f"-r{round_idx + 1}"
             log_file = dev_loop_dir(resolved_root) / f"{ticket_id}-{stamp}{suffix}.log"
             last_log_file = log_file
             brief = build_codex_brief(ticket, diag, retry_error=retry_error)
-            cmd_res = run_codex(
-                worktree,
-                brief,
-                log_path=log_file,
-                timeout_s=codex_timeout_s,
-                runner=effective_codex_runner,
-            )
-            combined_output = f"{cmd_res.stdout}\n{cmd_res.stderr}"
-            reset_at = detect_quota_exhausted(combined_output, current_now)
-            if reset_at is not None:
-                entry["status"] = "retry_after"
-                entry["retry_after"] = reset_at.isoformat(timespec="seconds")
-                entry["updated_at"] = current_now.isoformat(timespec="seconds")
+            executors = ("agy",) if codex_reset else ("codex", "agy")
+            baseline: dict[str, str | None] = {}
+            wait_reason = "Hết hạn mức Codex." if codex_reset else ""
+            for executor in executors:
+                if executor == "codex":
+                    cmd_res = run_codex(worktree, brief, log_path=log_file, timeout_s=codex_timeout_s,
+                                        runner=effective_codex_runner)
+                else:
+                    if not _agy_enabled(os.environ):
+                        break
+                    entry["executor"] = executor
+                    if round_idx and not baseline:
+                        baseline = _worktree_contents(worktree, files_to_merge)
+                    try:
+                        agy_argv = resolve_agy_argv()
+                    except ValueError as exc:
+                        wait_reason = f"Cấu hình agy không hợp lệ: {exc}"
+                        _write_executor_log(log_file, argv=[], cwd=worktree, returncode=1, stdout="",
+                                            stderr=wait_reason, executor=executor, append=log_file.exists())
+                        break
+                    cmd_res = _run_executor(executor, agy_argv, worktree, brief, log_path=log_file,
+                                            timeout_s=codex_timeout_s, runner=effective_agy_runner,
+                                            append=log_file.exists())
+                entry["executor"] = executor
+                reset = detect_quota_exhausted(f"{cmd_res.stdout}\n{cmd_res.stderr}", current_now)
+                if executor == "codex" and reset is not None:
+                    codex_reset = reset
+                    ledger["codex_retry_after"] = reset.isoformat(timespec="seconds")
+                    entry.update(status="retry_after", retry_after=ledger["codex_retry_after"],
+                                 updated_at=current_now.isoformat(timespec="seconds"))
+                    save_ledger(resolved_root, ledger, now=current_now)
+                    wait_reason = "Hết hạn mức Codex."
+
+                changed_files = _collect_worktree_changed_files(worktree, runner=runner)
+                forbidden_diff, out_of_scope = check_diff_scope(changed_files, diag_files)
+                if forbidden_diff or out_of_scope:
+                    problem = (f"Diff chạm vùng cấm: {', '.join(forbidden_diff)}" if forbidden_diff
+                               else f"Diff sửa file ngoài phạm vi: {', '.join(out_of_scope)}")
+                    return _mark_needs_lead(
+                        resolved_root, ledger, entry, ticket_id=ticket_id, slug=slug, revision=revision,
+                        reason=problem, now=current_now, log_path=log_file,
+                    )
+                files_to_merge = [f for f in changed_files if f != REPORT_AUTO_NAME]
+                if executor == "codex" and reset is not None:
+                    baseline = _worktree_contents(worktree, files_to_merge)
+                    continue
+                if executor == "agy":
+                    if reset is not None:
+                        wait_reason = "Hết hạn mức Codex và agy."
+                    elif cmd_res.returncode != 0:
+                        wait_reason = f"agy thoát mã {cmd_res.returncode}."
+                    elif not files_to_merge or _worktree_contents(worktree, files_to_merge) == baseline:
+                        wait_reason = "agy không tạo thay đổi mã nguồn nào."
+                    else:
+                        wait_reason = ""
+                break
+
+            if wait_reason and codex_reset is not None:
+                entry.update(status="retry_after", retry_after=codex_reset.isoformat(timespec="seconds"),
+                             updated_at=current_now.isoformat(timespec="seconds"), last_error=wait_reason)
                 save_ledger(resolved_root, ledger, now=current_now)
                 cleanup_worktree(resolved_root, worktree, branch, runner=runner)
                 return DevLoopOutcome(
-                    action="retry_after",
-                    ticket_id=ticket_id,
-                    slug=slug,
-                    reason=f"Hết hạn mức Codex; thử lại sau {entry['retry_after']}.",
-                    log_path=log_file,
+                    action="retry_after", ticket_id=ticket_id, slug=slug,
+                    reason=f"{wait_reason} Thử lại sau {entry['retry_after']}.", log_path=log_file,
                 )
 
-            changed_files = _collect_worktree_changed_files(worktree, runner=runner)
-            forbidden_diff, out_of_scope = check_diff_scope(changed_files, diag_files)
-            if forbidden_diff:
-                return _mark_needs_lead(
-                    resolved_root,
-                    ledger,
-                    entry,
-                    ticket_id=ticket_id,
-                    slug=slug,
-                    revision=revision,
-                    reason=f"Diff chạm vùng cấm: {', '.join(forbidden_diff)}",
-                    now=current_now,
-                    log_path=log_file,
-                )
-            if out_of_scope:
-                return _mark_needs_lead(
-                    resolved_root,
-                    ledger,
-                    entry,
-                    ticket_id=ticket_id,
-                    slug=slug,
-                    revision=revision,
-                    reason=f"Diff sửa file ngoài phạm vi: {', '.join(out_of_scope)}",
-                    now=current_now,
-                    log_path=log_file,
-                )
-
-            files_to_merge = [f for f in changed_files if f != REPORT_AUTO_NAME]
+            entry.pop("retry_after", None)
             round_error: str | None = None
             if cmd_res.returncode != 0:
                 round_error = (

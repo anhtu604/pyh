@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PureWindowsPath
@@ -36,6 +36,7 @@ _MAX_TECHNICAL_ATTEMPTS = 2
 AGENT_LOOP_LIMIT = 3
 AGENT_LOOP_CODE = "decision.agent_loop"
 ANATOMY3D_LAYOUT_CODE = "anatomy3d.layout"
+DOCTOR_ACTION_REQUIREMENTS = frozenset({"pin", "gate", "account", "safety"})
 _IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
 _AGENT_FAILURE_OUTCOMES = frozenset({"validation_rejected", "locked_output_discarded", "failed"})
 _AGENT_COMPLETION_OUTCOMES = frozenset({"submitted", "agent_progress"})
@@ -734,6 +735,80 @@ def repeated_agent_fault(root: Path, slug: str, revision: str, station: str) -> 
 def incident_from_data(data: dict) -> Incident:
     return Incident(**{**data, "target": Target(**data["target"]),
                        "evidence": tuple(data.get("evidence", ()))})
+
+
+def reclassify_doctor_incidents(
+    root: Path, *, dry_run: bool = True, now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Migrate the active invalid incidents reported by audit, in place by incident key."""
+    from healthvideo.workflows import audit, doctor_questions, holds
+
+    root = root.resolve()
+    projects = audit._discover_projects(root)
+    candidates: dict[str, list[audit.Violation]] = {}
+    for violation in audit._check_doctor_decision_incidents(root, projects):
+        candidates.setdefault(violation.slug, []).append(violation)
+
+    changes: list[dict[str, Any]] = []
+    stamp = (now or _now()).isoformat()
+    for slug, violations in candidates.items():
+        path = holds.path_for(root, slug)
+        sections = {item.details["source"].partition(".")[0] for item in violations}
+        ledger = (nullcontext({section: holds.read(path, section) for section in sections})
+                  if dry_run else holds.edit(path))
+        with ledger as data:
+            manifest = read_yaml(root / "projects" / slug / "project.yaml")
+            if (str(manifest.get("active_revision") or "") != projects[slug].revision
+                    or manifest.get("state") in audit._TERMINAL_STATES):
+                continue
+            journal = (data.get("journal") or {}).get("incidents", ())
+            rows = {row["key"]: row for row in journal if isinstance(row, dict) and "key" in row}
+            for item in violations:
+                source = item.details["source"]
+                section, _, field = source.partition(".")
+                key = item.details.get("incident_key")
+                row = rows.get(key) if section == "journal" else data.get(section)
+                if not isinstance(row, dict):
+                    continue
+                if section == "journal" and not audit._journal_doctor_decision_active(row):
+                    continue
+                payload = row.get(field or "incident")
+                if (not isinstance(payload, dict)
+                        or payload.get("klass") != "doctor_decision"
+                        or payload.get("code") != item.details["incident_code"]
+                        or payload.get("requires_doctor") in DOCTOR_ACTION_REQUIREMENTS
+                        or doctor_questions.can_create_valid_question(payload)):
+                    continue
+                outer_revision = str(row.get("revision") or "") if section == "repair" else ""
+                if not audit._revision_matches(payload.get("revision"), outer_revision, item.revision)[0]:
+                    continue
+
+                code = str(payload.get("code") or "")
+                if code.startswith("legacy:"):
+                    code = (payload.get("details") or {}).get("legacy_code") or legacy_incident(code).code
+                klass = ("content_quality" if code == "case_conference" or code.startswith((
+                    "review_budget.", "script_review.editorial_stop", "product_review.editorial_stop",
+                    "visual_review.editorial_stop", "needs_asset.", "needs_new_visual.",
+                )) else "code_defect")
+                trace: dict[str, Any] = {
+                    "at": stamp, "old_klass": "doctor_decision", "new_klass": klass,
+                    "reason": "Mã sự cố không ánh xạ sang câu hỏi bác sĩ hợp lệ.",
+                }
+                changes.append({"slug": slug, "revision": item.revision, "source": source,
+                                "incident_key": key, "code": code or "unknown", **trace})
+                if dry_run:
+                    continue
+                payload["klass"] = klass
+                if section == "journal":
+                    decision = row.get("decision")
+                    if isinstance(decision, dict) and decision.get("action") == "ask_doctor":
+                        trace["previous_decision"] = decision
+                        row["decision"] = None
+                    row.setdefault("reclassifications", []).append(trace)
+                else:
+                    # A repair or block section can disappear when the project resumes.
+                    data.setdefault("incident_reclassifications", []).append(changes[-1])
+    return changes
 
 
 def record_evidence(root: Path, slug: str, incident: Incident) -> None:
