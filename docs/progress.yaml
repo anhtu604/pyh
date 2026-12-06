@@ -1,5 +1,5 @@
 version: 1
-updated: '2026-12-03'
+updated: '2026-12-06'
 phases:
 - id: R1
   title: Hoàn thiện xưởng trước khi làm video mới
@@ -923,4 +923,10 @@ phases:
     status: done
     owner: codex
     note: 'Đã gộp: giao vai cho mọi dạng đích (bài đăng, dải cảnh, cảnh@thời điểm, clip); 5 phiếu kẹt tự giao lại vai và đóng; test dựng từ đúng 5 phiếu thật.'
+    updated: '2026-12-06'
+  - id: '3D.26'
+    title: 'Việc cần hình hoặc thành phần mới: có đường xử lý riêng, gỡ PYH-002 và PYH-006'
+    status: doing
+    owner: codex
+    note: 'Đang làm: SkinBarrierCrossSection cho PYH-006, R5ShotScene chọn ảnh theo shot và quyền sinh hình mới cho PYH-002, nhãn lỗi missing_component thay unlocated_target.'
     updated: '2026-12-06'
