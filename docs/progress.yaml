@@ -978,3 +978,9 @@ phases:
     owner: agy
     note: 'Đang làm: cảnh brand_outro đi đường R5 chỉ hiện bảng credit, thiếu logo kênh; phụ đề 9:16 lấn vùng 22% dưới (lần chấm cuối PYH-001).'
     updated: '2026-12-06'
+  - id: '3D.35'
+    title: 'Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard'
+    status: todo
+    owner: codex
+    note: 'Cả 5 dự án có action máy sinh (khung_hinh_dan_chuyen/chuyen_nhip_y_N) và hàng loạt ReferenceDistribution không số liệu; registry thiếu component cho nhịp có nhãn ngoài cơ chế. Cần bộ kiểm chặn và lựa chọn component đúng.'
+    updated: '2026-12-06'

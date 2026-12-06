@@ -54,12 +54,24 @@ Ghi từ các lần kẹt 2026-12-06:
 - **Tiến trình cũ ghi lỗi sau khi mã đã sửa:** xưởng chạy mã cũ mở phiếu "bản duyệt không hiện hành" ngay trước khi khởi
   động lại; mã mới kiểm thì đạt (PYH-001). Quy trình gọn: không có tiến trình nền giữ mã cũ.
 
+- **Shot giữ chỗ máy sinh lọt qua bộ kiểm:** storyboard của cả 5 dự án có action `khung_hinh_dan_chuyen` /
+  `chuyen_nhip_y_N` và 16 cảnh PYH-001 chỉ dùng `ReferenceDistribution` không dữ liệu; bộ kiểm còn đòi RD có chữ nên
+  khuyến khích dùng sai. Quy trình gọn: dev lead soi danh sách component theo cảnh trước khi dựng (một lệnh đếm), và
+  bộ kiểm chặn chuỗi giữ chỗ (3D.35).
+
 ## Nhật ký làm thật
 
 (Mỗi dự án một mục: bước, lệnh, thời gian, vướng, cách gỡ.)
 
 ### PYH-001 — gạo lứt muối mè
 - 2026-12-06 17:36: lần dựng cuối do xưởng khởi chạy trước khi tạm dừng; chờ kết quả.
+- 18:10: video revision 004 dựng xong (8:42). Chấm sản phẩm vòng 3 chưa đạt: 8 lỗi, tách theo người sửa ngay —
+  mã dùng chung (phụ đề 9:16 lấn 22% dưới, cảnh kết R5 mất logo) → agy 3D.34; trình bày storyboard (16 cảnh
+  ReferenceDistribution, đứng hình S10/S14, mascot chiếm khung, nhãn S10) → codex sửa trong thư mục revision.
+- 18:14: duyệt và gộp 3D.33 (nhãn ZoomChain, nhãn tầng tiếng Việt, phụ đề, màu oxalat, ảnh bìa): tự chạy vitest 587,
+  tsc, pytest 384, ruff, soi ảnh tĩnh trước khi gộp. Mất ~10 phút.
+- Cách tìm gốc nhanh: rút khung bằng `ffmpeg -ss <giây>` theo `renders/scene-timing.json`, đếm component theo cảnh
+  bằng một đoạn Python đọc `storyboard.yaml`.
 
 ### PYH-002 — hóc xương cá
 - Chờ: sửa ảnh minh họa S01_SH04 (bị chặn bởi bộ kiểm trong lượt, đang sửa ở 3D.31).
