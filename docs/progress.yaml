@@ -944,7 +944,7 @@ phases:
     updated: '2026-12-06'
   - id: '3D.29'
     title: 'Dev-loop chuyển sang agy khi codex hết hạn mức; gỡ nốt nhãn chờ bác sĩ cho lỗi quy trình'
-    status: doing
+    status: done
     owner: codex
-    note: 'Đang làm: dev-loop dự phòng bằng agy, phân lại các chỗ doctor_decision còn sót trong repair_service.py, lệnh di trú cho 52 sự cố nhãn sai.'
+    note: 'Đã gộp fc88df1: dev-loop tự chuyển sang agy khi codex hết hạn mức; lỗi quy trình trong repair_service không còn chờ bác sĩ; đã phân lại 52 sự cố nhãn sai trên dữ liệu thật.'
     updated: '2026-12-06'
