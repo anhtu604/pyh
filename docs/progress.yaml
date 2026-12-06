@@ -926,9 +926,9 @@ phases:
     updated: '2026-12-06'
   - id: '3D.26'
     title: 'Việc cần hình hoặc thành phần mới: có đường xử lý riêng, gỡ PYH-002 và PYH-006'
-    status: doing
+    status: done
     owner: codex
-    note: 'Đã gộp a3515ce: thành phần mặt cắt da (PYH-006), R5ShotScene chọn ảnh theo shot, nhãn owner.missing_component. Vòng 2 đang làm: đưa ảnh manifest tới render-input và quyền sinh hình theo cảnh cho PYH-002.'
+    note: 'Đã gộp a3515ce và 738b2a6: thành phần mặt cắt da (PYH-006), ảnh manifest tới render-input và sinh FLUX theo cảnh khi sửa (PYH-002), nhãn owner.missing_component; phiếu kẹt tự giao lại. Chờ khởi động lại xưởng.'
     updated: '2026-12-06'
   - id: '3D.27'
     title: 'Gỡ các điểm dừng còn lại: lỗi quy trình gắn nhầm chờ bác sĩ, cache 3D thiếu, lượt chạy lại bị tiêu sớm, dev-loop chưa lịch'
