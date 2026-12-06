@@ -918,3 +918,9 @@ phases:
     owner: codex
     note: 'Bác sĩ 2026-12-05: mỗi bản vá phải kèm cách ngăn tái diễn. healthvideo audit, chạy khô trên bản sao dự án thật, đếm lỗi lặp, bật kiểm nhãn 2D.'
     updated: '2026-12-06'
+  - id: '3D.25'
+    title: 'Thang tự xử lý không tìm ra vai → phiếu dev chặn cả 4 dự án'
+    status: doing
+    owner: codex
+    note: 'Câu hỏi cũ chuyển thành phiếu dev thay vì giao vai (posts, dải cảnh, S40@03:20); sửa luật giao vai, tự đóng phiếu, test theo dữ liệu thật.'
+    updated: '2026-12-06'
