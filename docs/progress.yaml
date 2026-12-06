@@ -954,3 +954,9 @@ phases:
     owner: codex
     note: 'Đang làm: ba phiếu mở thiếu tệp chẩn đoán nên dev-loop bỏ qua; giao lỗi hình giải phẫu cho storyboard_director, tách lỗi hết lượt chấm theo vai.'
     updated: '2026-12-06'
+  - id: '3D.31'
+    title: 'Lượt sửa trình bày bị chính bộ kiểm trong lượt chặn (PYH-002)'
+    status: doing
+    owner: agy
+    note: 'Đang làm: bộ kiểm trong lượt revise_product cho qua khi chỉ phần trình bày đổi và trường y khoa khóa giữ nguyên; cho phép sửa mục ảnh minh họa trong asset-manifest của cảnh được giao.'
+    updated: '2026-12-06'
