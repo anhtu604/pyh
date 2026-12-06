@@ -70,6 +70,13 @@ Ghi từ các lần kẹt 2026-12-06:
   ReferenceDistribution, đứng hình S10/S14, mascot chiếm khung, nhãn S10) → codex sửa trong thư mục revision.
 - 18:14: duyệt và gộp 3D.33 (nhãn ZoomChain, nhãn tầng tiếng Việt, phụ đề, màu oxalat, ảnh bìa): tự chạy vitest 587,
   tsc, pytest 384, ruff, soi ảnh tĩnh trước khi gộp. Mất ~10 phút.
+- 18:2x: codex hết hạn mức sau 2 phút (chưa sửa gì, so với bản sao lưu) → giao agy Neon cùng brief. agy xong ~25 phút:
+  0 ReferenceDistribution, 0 action giữ chỗ, StoryShot 49%, bất biến y khoa đạt. Dev lead tự kiểm thêm: mọi số trên
+  màn hình có trong lời đọc (đọc thành chữ), trường khóa giống bản sao lưu từng byte, clip giữ nguyên.
+- Đồng bộ hash trình bày: `product_review.recover_presentation_approval_drift(<project>)` (tự kiểm trường khóa rồi mới
+  ghi) → `validate --step storyboard_design` đạt. Lệnh `produce` qua CLI không tự đồng bộ, phải gọi trước.
+- Trước khi dựng: `produce --tts` mặc định `silent`, phải ghi `--tts vibi`. `produce` đọc từ điển phát âm đang dùng,
+  không đọc snapshot của revision: đối chiếu mục từ điển đổi với lời đọc để chắc chắn dùng lại cache, không tốn credit.
 - Cách tìm gốc nhanh: rút khung bằng `ffmpeg -ss <giây>` theo `renders/scene-timing.json`, đếm component theo cảnh
   bằng một đoạn Python đọc `storyboard.yaml`.
 
