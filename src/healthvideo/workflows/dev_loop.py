@@ -31,7 +31,14 @@ from healthvideo.storage.files import (
     read_yaml,
     write_yaml_atomic,
 )
-from healthvideo.workflows import app_update, chat, factory, incidents, repair_service
+from healthvideo.workflows import (
+    app_update,
+    audit,
+    chat,
+    factory,
+    incidents,
+    repair_service,
+)
 
 DEV_LOOP_DIR = Path("topics/logs/dev-loop")
 LOCK_FILE_NAME = ".dev-loop.lock"
@@ -631,6 +638,12 @@ def build_codex_brief(
             retry_error,
         ])
     lines.extend([
+        "",
+        "## Yêu cầu bắt buộc trước khi nộp",
+        "- Xác định nguyên nhân gốc theo lớp lỗi (không chỉ mô tả triệu chứng ở một ca lẻ).",
+        "- Viết test tái hiện đúng hình dạng dữ liệu thật (không dùng fixture giản lược bỏ qua trường hợp thật).",
+        "- Giải thích \"vì sao không bắt được sớm hơn\" và bổ sung kiểm tra sớm hơn nếu được.",
+        "- Sửa bằng luật chung có test canh gác thay cho vá một trạm.",
         "",
         "## Quy tắc cứng",
         "- KHÔNG sửa file ngoài phạm vi trên; tuyệt đối KHÔNG chạm cổng duyệt, PIN, approval, publishing/channel/youtube/tiktok, `storage/`, `install/`, `.env*`, `dev_loop.py`, hoặc `profiles/doctor-feedback.yaml` / `factory-standards.yaml` / `factory-playbook.yaml`.",
@@ -1678,6 +1691,43 @@ def _check_test_integrity_gates(
     return None
 
 
+def _run_dev_loop_audit_step(
+    root: Path,
+    now: datetime,
+    audit_fn: Callable[[Path, datetime], tuple[Any, Any]] | None,
+) -> tuple[Any, Any]:
+    if audit_fn is not None:
+        return audit_fn(root, now)
+    return audit.run_dev_loop_audit(root, now=now)
+
+
+def _run_shadow_gate(
+    root: Path,
+    worktree: Path,
+    *,
+    now: datetime,
+    runner: Callable[..., Any],
+    shadow_fn: Callable[[Path, Path], Any] | None,
+) -> str | None:
+    if shadow_fn is not None:
+        result = shadow_fn(root, worktree)
+    elif (root / "src/healthvideo").is_dir() and (worktree / "src/healthvideo").is_dir():
+        result = audit.run_shadow_audit(root, worktree, now=now, runner=runner)
+    else:
+        return None
+    if getattr(result, "ok", True):
+        return None
+    new_violations = getattr(result, "new_violations", ()) or ()
+    preview = "; ".join(
+        f"[{getattr(v, 'code', 'audit')}] {getattr(v, 'slug', '')}: {getattr(v, 'summary', '')}"
+        for v in list(new_violations)[:5]
+    )
+    return (
+        f"Chạy khô trên bản sao dữ liệu thật phát hiện {len(new_violations)} vi phạm mới so với master"
+        + (f": {preview}" if preview else ".")
+    )
+
+
 def run_once(
     root: Path,
     *,
@@ -1689,6 +1739,8 @@ def run_once(
     restart_fn: Callable[..., tuple[bool, str]] | None = None,
     process_lister: Callable[[], Iterable[str]] | None = None,
     codex_timeout_s: int = DEFAULT_CODEX_TIMEOUT_S,
+    audit_fn: Callable[[Path, datetime], tuple[Any, Any]] | None = None,
+    shadow_fn: Callable[[Path, Path], Any] | None = None,
 ) -> DevLoopOutcome:
     """Execute one non-overlapping dev-loop cycle under ``DevLoopLock``."""
     resolved_root = root.resolve()
@@ -1703,6 +1755,8 @@ def run_once(
                 action="paused",
                 reason="Đang tạm dừng (paused.yaml).",
             )
+
+        _run_dev_loop_audit_step(resolved_root, current_now, audit_fn)
 
         ledger = load_ledger(resolved_root)
         pending = ledger.get("pending_restart")
@@ -2095,6 +2149,26 @@ def run_once(
                     log_path=last_log_file,
                 )
 
+        shadow_err = _run_shadow_gate(
+            resolved_root,
+            worktree,
+            now=current_now,
+            runner=runner,
+            shadow_fn=shadow_fn,
+        )
+        if shadow_err:
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=shadow_err,
+                now=current_now,
+                log_path=last_log_file,
+            )
+
         try:
             commit_sha = squash_merge_to_master(
                 resolved_root,
@@ -2211,6 +2285,7 @@ def get_status(root: Path) -> dict[str, Any]:
             counts[status] += 1
         else:
             counts["other"] += 1
+    audit_snap = audit.load_latest_snapshot(resolved)
     return {
         "paused": is_paused(resolved),
         "running": _is_lock_live(resolved),
@@ -2223,6 +2298,13 @@ def get_status(root: Path) -> dict[str, Any]:
         "next_ticket": str(picked[0]["id"]) if picked is not None else None,
         "counts": counts,
         "tickets": dict(tickets),
+        "audit_invariants": {
+            "available": bool(audit_snap.get("available")),
+            "open": int(audit_snap.get("violation_count") or 0),
+            "needs_lead": int(audit_snap.get("needs_lead_count") or 0),
+            "resolved": int(audit_snap.get("resolved_count") or 0),
+            "checked_at": audit_snap.get("checked_at"),
+        },
     }
 
 
@@ -2239,6 +2321,11 @@ def format_status(root: Path) -> str:
             f"pending_restart={counts['merged_pending_restart']}, other={counts['other']}"
         ),
     ]
+    inv = info.get("audit_invariants") or {}
+    if inv.get("available") and int(inv.get("open") or 0) > 0:
+        lines.append(
+            f"Bất biến đang mở: {inv['open']} (cần dev lead: {inv.get('needs_lead', 0)}, đã giải quyết: {inv.get('resolved', 0)})"
+        )
     if info["pending_restart"]:
         lines.append(f"Chờ khởi động lại: {info['pending_restart']}")
     for tid, entry in sorted(info["tickets"].items()):

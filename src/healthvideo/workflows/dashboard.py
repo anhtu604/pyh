@@ -43,6 +43,7 @@ from healthvideo.storage.queue import load_queue
 from healthvideo.workflows import (
     app_update,
     asset_library,
+    audit,
     channel_analytics,
     chat,
     dashboard_operations,
@@ -2850,6 +2851,8 @@ class _Handler(BaseHTTPRequestHandler):
                 tickets = _dev_tickets(self.server.root)
                 self._json({'open': [{k: row[k] for k in ('id', 'slug', 'code', 'summary', 'opened_at')}
                                      for row in tickets], 'count': len(tickets)})
+            elif path == '/api/audit':
+                self._json(audit.load_latest_snapshot(self.server.root))
             elif path == '/api/poll':
                 self._json({
                     'status': self.server.cached_state(),

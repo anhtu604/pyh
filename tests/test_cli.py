@@ -745,7 +745,7 @@ def test_public_command_surface():
     root = get_command(app)
     expected = {
         (): {"topic", "project", "channel", "telegram", "run", "status", "review", "preview", "produce", "package", "doctor",
-             "duyet", "xuong", "dev-loop", "notify-test", "notify-setup", "app", "evidence", "import-revision", "ticket"},
+             "duyet", "xuong", "dev-loop", "audit", "notify-test", "notify-setup", "app", "evidence", "import-revision", "ticket"},
         ("topic",): {"discover", "add", "list", "sync-sheet", "discover-ai"},
         ("project",): {"adopt-r5"},
         ("channel",): {"sync-sheet", "import-csv", "analyze", "create-sheet"},

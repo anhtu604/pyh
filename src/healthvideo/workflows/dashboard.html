@@ -158,6 +158,19 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .dev-tickets-line[hidden]{display:none}
 .dev-tickets-line i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--st-paused);flex-shrink:0}
 .dev-tickets-line b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.audit-card{display:grid;gap:6px;padding:10px 14px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--line);font-size:var(--fs-sm)}
+.audit-card.is-clean{border-color:color-mix(in srgb,var(--teal) 42%,transparent);background:color-mix(in srgb,var(--teal) 5%,var(--panel))}
+.audit-card.is-warn{border-color:color-mix(in srgb,var(--st-error) 46%,transparent);background:color-mix(in srgb,var(--st-error) 7%,var(--panel))}
+.audit-head{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+.audit-title{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--text)}
+.audit-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.audit-card.is-clean .audit-dot{background:var(--teal)}
+.audit-card.is-warn .audit-dot{background:var(--st-error)}
+.audit-meta{font-size:var(--fs-xs);color:var(--muted)}
+.audit-list{list-style:none;display:grid;gap:4px;margin:0;padding:0;border-top:1px solid var(--line);padding-top:6px}
+.audit-row{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:var(--fs-xs);line-height:1.45;color:var(--muted)}
+.audit-code{font-weight:700;color:var(--st-error)}
+.audit-slug{font-weight:700;color:var(--text)}
 .stall-strip{display:grid;gap:8px;padding:12px 16px;border-radius:var(--r-md);
   background:color-mix(in srgb,var(--st-error) 8%,var(--panel));
   border:1px solid color-mix(in srgb,var(--st-error) 44%,transparent)}
@@ -1165,6 +1178,12 @@ body.has-alert-bar .view{top:48px}
     <h2 class="home-title">Tổng quan xưởng</h2>
     <p class="home-summary" id="tiles" role="status" aria-label="Tóm tắt xưởng"></p>
     <p class="dev-tickets-line" id="dev-tickets-line" role="status" hidden></p>
+    <section class="audit-card" id="audit-card" role="status" aria-label="Kiểm bất biến">
+      <div class="audit-head">
+        <span class="audit-title"><i class="audit-dot" aria-hidden="true"></i><span>Kiểm bất biến</span></span>
+        <span class="audit-meta">Đang đọc kết quả gần nhất…</span>
+      </div>
+    </section>
     <section class="stall-strip" id="stall-strip" role="alert" aria-live="polite" hidden></section>
   </div>
 
@@ -1946,6 +1965,7 @@ function isXuongRunning(){
   return Boolean(state?.xuong?.running || state?.factory?.running);
 }
 let devTicketsData = null;
+let auditData = null;
 function getAwaitingDev(p, ovp = {}){
   const raw = (p && p.awaiting_dev && typeof p.awaiting_dev === 'object')
     ? p.awaiting_dev
@@ -2049,6 +2069,71 @@ async function loadDevTickets(){
     devTicketsData = null;
   }
   renderDevTicketsSummary();
+}
+function renderAuditCard(){
+  const el = $('audit-card');
+  if(!el) return;
+  const d = auditData;
+  el.classList.remove('is-clean', 'is-warn');
+  if(!d || !d.available){
+    el.innerHTML = `<div class="audit-head">`
+      + `<span class="audit-title"><i class="audit-dot" aria-hidden="true"></i><span>Kiểm bất biến</span></span>`
+      + `<span class="audit-meta">Chưa có kết quả kiểm tra gần nhất.</span>`
+      + `</div>`;
+    return;
+  }
+  const count = Number(d.violation_count || 0);
+  const resolvedCount = Number(d.resolved_count || 0);
+  const needsLeadCount = Number(d.needs_lead_count || 0);
+  const checkedProjects = Number(d.projects_checked || 0);
+  const when = d.checked_at ? formatStallSince(d.checked_at) : '';
+  const metaParts = [`${checkedProjects} dự án`];
+  if(resolvedCount > 0) metaParts.push(`đã hết ${resolvedCount}`);
+  if(when) metaParts.push(when);
+  const metaText = metaParts.join(' · ');
+  if(count <= 0){
+    el.classList.add('is-clean');
+    el.innerHTML = `<div class="audit-head">`
+      + `<span class="audit-title"><i class="audit-dot" aria-hidden="true"></i><span>Kiểm bất biến: Đạt (0 vi phạm)</span></span>`
+      + `<span class="audit-meta">${esc(metaText)}</span>`
+      + `</div>`;
+    return;
+  }
+  el.classList.add('is-warn');
+  const list = Array.isArray(d.violations) ? d.violations : [];
+  const rows = list.slice(0, 5).map(item => {
+    const code = String(item && item.code || '');
+    const slug = String(item && item.slug || '');
+    const summary = String(item && item.summary || '');
+    const seenCount = Number(item && item.count || 1);
+    const repeatBadge = seenCount > 1 ? ` · lặp ${seenCount}×` : '';
+    return `<li class="audit-row">`
+      + `<span class="audit-code">${esc(code)}</span>`
+      + (slug ? `<span class="audit-slug">${esc(slug + repeatBadge)}</span>` : '')
+      + `<span>${esc(summary)}</span>`
+      + `</li>`;
+  }).join('');
+  const leadNote = needsLeadCount > 0 ? ` (${needsLeadCount} cần dev lead, không chặn dự án)` : '';
+  el.innerHTML = `<div class="audit-head">`
+    + `<span class="audit-title"><i class="audit-dot" aria-hidden="true"></i><span>Kiểm bất biến: ${count} vi phạm${esc(leadNote)}</span></span>`
+    + `<span class="audit-meta">${esc(metaText)}</span>`
+    + `</div>`
+    + (rows ? `<ul class="audit-list">${rows}</ul>` : '');
+}
+async function loadAudit(){
+  try{
+    const r = await fetch('/api/audit', {cache:'no-store'});
+    if(!r.ok){
+      auditData = null;
+      renderAuditCard();
+      return;
+    }
+    const parsed = await r.json().catch(()=>null);
+    auditData = (parsed && typeof parsed === 'object') ? parsed : null;
+  }catch(e){
+    auditData = null;
+  }
+  renderAuditCard();
 }
 function activeProcessingInfo(p, ovp = {}){
   const isPaused = Boolean(ovp.paused ?? p.paused);
@@ -3386,6 +3471,7 @@ async function refresh(opts = {}){
       }else{
         loadDevTickets().catch(()=>{});
       }
+      loadAudit().catch(()=>{});
       if(ov) renderOverview(ov);
       if(actData) renderActivityFeed(actData);
       render(d);

@@ -515,6 +515,8 @@ def _replay(case, root, monkeypatch):
     hiv_original = {}
     if case.name == "hiv-credit-card-ticket":
         hiv_original = {p.name: p.read_bytes() for p in (revision / "storyboard/parts").glob("*.yaml")}
+        # Captured pre-3D.24 HIV snapshot predates the 2D anatomy topic check.
+        _pin_pre_3d24_2d_anatomy(monkeypatch)
 
     def invoke(slots, _prompt, *, log_dir, step, **_kwargs):
         invoked.append((step, _kwargs.get("role"), _prompt))
@@ -984,6 +986,19 @@ def test_live8_vitamin_c_ticket_replacement_replay(tmp_path, monkeypatch):
     assert not safety_errors, safety_errors
 
 
+def _pin_pre_3d24_2d_anatomy(monkeypatch) -> None:
+    from healthvideo.domain import quality_standards
+    from healthvideo.render import quality as render_quality
+
+    orig = quality_standards.scene_anatomy_topic_findings
+
+    def _legacy_3d_only(scene, *, repo=None, include_2d=False):
+        return orig(scene, repo=repo, include_2d=False)
+
+    monkeypatch.setattr(quality_standards, "scene_anatomy_topic_findings", _legacy_3d_only)
+    monkeypatch.setattr(render_quality, "scene_anatomy_topic_findings", _legacy_3d_only)
+
+
 def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     import importlib
 
@@ -996,6 +1011,8 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     captured_at, version = _capture_context(CASES / LIVE9_HIV_CASE, metadata)
     _hermetic_environment(monkeypatch, root, metadata)
     _pin_runtime(monkeypatch, captured_at, version, release=True)
+    # Captured pre-3D.24 HIV snapshot predates the 2D anatomy topic check.
+    _pin_pre_3d24_2d_anatomy(monkeypatch)
     safety_errors = _offline(monkeypatch, root, stubs)
     _relocate_fingerprints(monkeypatch, root, metadata)
     monkeypatch.setattr(draft, 'validate_render_inputs', lambda *_a, **_kw: [])

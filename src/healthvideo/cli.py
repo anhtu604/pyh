@@ -863,6 +863,72 @@ def dev_loop_cmd(
         raise typer.Exit(code=1) from error
 
 
+@app.command("audit")
+def audit_cmd(
+    root: Root = Path("."),
+    shadow: Annotated[
+        Path | None,
+        typer.Option("--shadow", help="Chạy khô mã worktree trên bản sao dữ liệu thật và so với master"),
+    ] = None,
+    recurrence: Annotated[
+        bool,
+        typer.Option("--recurrence", help="Gom lỗi lặp 7 ngày theo lớp và mở phiếu hệ thống"),
+    ] = False,
+    days: Annotated[
+        int,
+        typer.Option("--days", min=1, help="Số ngày gom lỗi lặp cho --recurrence"),
+    ] = 7,
+    min_count: Annotated[
+        int,
+        typer.Option("--min-count", min=2, help="Ngưỡng số lần gặp để mở phiếu hệ thống"),
+    ] = 2,
+    repeat_threshold: Annotated[
+        int,
+        typer.Option("--repeat-threshold", min=2, help="Ngưỡng lặp cùng lỗi trong 24 giờ"),
+    ] = 3,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Chỉ đọc (với --recurrence: không mở phiếu hệ thống)"),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Xuất JSON")] = False,
+) -> None:
+    """Kiểm bất biến trên trạng thái sống, chạy khô worktree hoặc gom lỗi lặp theo lớp."""
+    if shadow is not None and recurrence:
+        raise typer.BadParameter("Không kết hợp --shadow với --recurrence.")
+    from dataclasses import replace
+
+    from healthvideo.workflows import audit
+
+    try:
+        if shadow is not None:
+            result = audit.run_shadow_audit(root, shadow)
+            if as_json:
+                typer.echo(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+            else:
+                typer.echo(audit.format_shadow_result(result))
+            if not result.ok:
+                raise typer.Exit(code=1)
+        elif recurrence:
+            rec_report = audit.collect_recurrence(root, days=days, min_count=min_count)
+            opened = () if dry_run else tuple(p.stem for p in audit.open_systemic_tickets(root, rec_report))
+            rec_report = replace(rec_report, opened_tickets=opened)
+            if as_json:
+                typer.echo(json.dumps(rec_report.to_dict(), ensure_ascii=False, indent=2))
+            else:
+                typer.echo(audit.format_recurrence_report(rec_report))
+        else:
+            report = audit.audit_root(root, repeat_threshold=repeat_threshold)
+            if as_json:
+                typer.echo(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+            else:
+                typer.echo(audit.format_audit_report(report))
+            if not report.ok:
+                raise typer.Exit(code=1)
+    except (OSError, ValueError, RuntimeError) as error:
+        _echo_error(error)
+        raise typer.Exit(code=1) from error
+
+
 @telegram_app.command('status')
 def telegram_status(root: Root = Path('.')) -> None:
     """Xem trạng thái bot Telegram kết nối Trưởng nhóm Điều phối."""

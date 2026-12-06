@@ -70,7 +70,7 @@ _ANATOMY_DOMAINS: dict[str, dict[str, Any]] = {
         "keywords": (
             "thực quản", "họng", "nuốt", "xương cá", "hóc xương", "mũi xương",
             "đường ăn", "khí quản", "phế quản", "chỗ hẹp", "động mạch chủ",
-            "lồng ngực", "nắm cơm", "miếng cơm", "thức ăn", "cắm sâu", "thủng",
+            "lồng ngực", "nắm cơm", "miếng cơm", "cắm sâu", "thủng",
         ),
     },
     "gout_urate": {
@@ -151,8 +151,9 @@ _ANATOMY_DOMAINS: dict[str, dict[str, Any]] = {
             "muscle_wasting_section",
         }),
         "keywords": (
-            "cơ", "bắp", "sợi cơ", "khối u", "ung thư", "axit amin",
-            "đạm", "protein", "glycogen", "vận động", "tập", "suy mòn",
+            "khối cơ", "sức cơ", "mất cơ", "teo cơ", "mô cơ", "cơ bắp", "bắp cơ",
+            "bắp tay", "bắp chân", "cơ xương", "sợi cơ", "bắp", "khối u", "ung thư",
+            "axit amin", "đạm", "protein", "glycogen", "suy mòn",
         ),
     },
     "heart": {
@@ -385,7 +386,7 @@ def scene_anatomy_topic_findings(
     scene: Scene,
     *,
     repo: Path | None = None,
-    include_2d: bool = False,
+    include_2d: bool = True,
 ) -> list[dict[str, Any]]:
     """Return topic-coherence findings when scene anatomy presets or labels contradict narration."""
     if not (scene.narration or "").strip():
@@ -417,7 +418,7 @@ def validate_scene_anatomy_topic(
     scene: Scene,
     *,
     repo: Path | None = None,
-    include_2d: bool = False,
+    include_2d: bool = True,
 ) -> None:
     """Raise ValueError when a scene's anatomy preset or labels contradict its narration."""
     findings = scene_anatomy_topic_findings(scene, repo=repo, include_2d=include_2d)
@@ -429,7 +430,7 @@ def anatomy_topic_mismatch_findings(
     board: Storyboard,
     *,
     repo: Path | None = None,
-    include_2d: bool = False,
+    include_2d: bool = True,
 ) -> list[dict[str, Any]]:
     """Collect anatomy topic-coherence findings across all scenes in a storyboard."""
     findings: list[dict[str, Any]] = []
