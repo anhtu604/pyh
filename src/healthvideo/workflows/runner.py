@@ -2321,6 +2321,14 @@ def _run_agent_invocation(
                     "reused_review": reused,
                     "agent_outcome": "submitted",
                 }
+        if step == "product_review" and (project_dir / "project.yaml").is_file():
+            blocked = product_review.dispatch_review_block_reason(
+                project_dir, allow_rereview=bool(review_correction or pending_review),
+            )
+            if blocked:
+                if mark_blocked_on_failure:
+                    _mark_blocked(root, entry.slug, blocked, report)
+                return "blocked", None, None, {"error": blocked}
         critic_step = step in _CRITIC_STEPS
         budget_root: Path | None = None
         budget_event: str | None = None

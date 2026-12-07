@@ -489,6 +489,32 @@ def test_run_queue_does_not_consume_product_budget_after_unchanged_fixes(tmp_pat
     assert doctor_questions.open_question(tmp_path, project.name) is None
 
 
+def test_archived_unchanged_render_is_blocked_before_scoring(tmp_path, monkeypatch):
+    from healthvideo.workflows import review_budget
+
+    project = _queue(tmp_path)
+    revision = project / REV
+    write_yaml_atomic(revision / 'workflow/standards.yaml',
+                      {'quality_standard': {'profile': 'r5_v1'}})
+    _review(project, 5)
+    ledger_before = review_budget.review_budget_status(revision, 'product')['used']
+    log_path = revision / pr.LOG
+    log = read_yaml(log_path)
+    log['submitted'] = len(log['rounds'])
+    write_yaml_atomic(log_path, log)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail('An archived unchanged render must not reach a critic or reserve a round')
+
+    monkeypatch.setattr(review_budget, 'consume_review_budget', unexpected)
+    state = {'value': WorkflowState.PRODUCTION_IN_PROGRESS}
+    report = run_queue(tmp_path, _deps(project, state, unexpected), once=True)
+
+    assert report.blocked == [project.name]
+    assert review_budget.review_budget_status(revision, 'product')['used'] == ledger_before
+    assert len(read_yaml(log_path)['rounds']) == 1
+
+
 def test_run_blocks_when_critic_writes_no_report(tmp_path):
     project = _queue(tmp_path)
     state = {'value': WorkflowState.PRODUCTION_IN_PROGRESS, 'renders': 1}

@@ -365,6 +365,23 @@ def reusable_review(project: Path, *, rereview_reason: str | None = None) -> dic
     return dict(latest)
 
 
+def dispatch_review_block_reason(project: Path, *, allow_rereview: bool = False) -> str | None:
+    """Fail closed before reserving a product-review attempt for a stale or unchanged cut."""
+    if render_is_stale(project):
+        return 'Bản dựng chưa khớp đầu vào hiện tại; cần dựng lại trước khi chấm.'
+    if allow_rereview or explicit_rereview_reason(project):
+        return None
+    rev = _root(project)
+    history = _log(rev)['rounds']
+    if not history:
+        return None
+    current = render_hash(project)
+    # A rebuild may archive the prior cycle without replacing the rendered cut.
+    if any(not row.get('passed') and row.get('render_sha256') == current for row in history):
+        return 'Bản dựng chưa đổi từ lượt chấm không đạt; cần dựng bản mới trước khi chấm.'
+    return None
+
+
 def _parse_utc_dt(value: object) -> datetime | None:
     if isinstance(value, datetime):
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
