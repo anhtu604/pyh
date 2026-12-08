@@ -1030,5 +1030,5 @@ phases:
     title: 'Trình bày theo trang làm mẫu dùng chung: không bôi nổi dòng đang đọc, không quét màu, trang đứng đủ lâu'
     status: doing
     owner: agy
-    note: '2026-12-08: quy tắc bác sĩ ghi ở profiles/doctor-feedback.yaml (slug chung, 12:30). Mẫu PresentationPage của pyh001-rework còn tô đậm dòng đang nói và vạch màu chạy dưới thẻ; sửa trên nhánh feat/3d43-presentation-rule (từ pyh001-rework 3d523be), chỉ test và ảnh tĩnh, không dựng lại 001, không merge.'
+    note: '2026-12-08: quy tắc bác sĩ ghi ở profiles/doctor-feedback.yaml (slug chung, 12:30). Mẫu PresentationPage của pyh001-rework còn tô đậm dòng đang nói và vạch màu chạy dưới thẻ; sửa trên nhánh feat/3d43-presentation-rule (từ pyh001-rework 3d523be), chỉ test và ảnh tĩnh, không dựng lại 001, không merge. Đã xong trên nhánh (0c7371a): Vitest 620/620, tsc sạch, ảnh tĩnh 844/390 px không còn dòng bị tô nổi hay vạch chạy; chờ bác sĩ duyệt merge (sau pyh001-rework, trước 3D.42).'
     updated: '2026-12-08'
