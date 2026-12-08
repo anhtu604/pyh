@@ -100,13 +100,33 @@ def test_item2_pyh001_r004_blocks_internal_tiers_slug_credits_and_in_scene_credi
     findings = render_input_presentation_findings(vis["render_input"])
     counts = Counter(f["rule"] for f in findings)
 
-    assert counts["r5.internal_tier_label"] >= 10
-    assert counts["r5.credit_slug_title"] >= 1
+    # 3D.44: Current renderer (8de1966 tierLabels.ts + CreditCard.tsx) localizes organ/tissue/physiology
+    # to Vietnamese, suppresses internal keys (pathology/pathophysiology/energy_protein/deficit_risk),
+    # and maps the 3 known PYH-001 r5_assets slugs via KNOWN_ASSET_DISPLAY_NAMES_VI.
+    assert counts["r5.internal_tier_label"] == 0
+    assert counts["r5.credit_slug_title"] == 0
     assert counts["r5.in_scene_credit"] >= 1
     assert counts["r5.internal_label_text"] == 0
 
-    # Actual internal tokens/slugs/filenames must still fail r5.internal_label_text,
-    # while valid Vietnamese medical labels ("Tổng hợp protein", "Test nhanh HIV") pass.
+    # Unknown slug title not in KNOWN_ASSET_DISPLAY_NAMES_VI must still fail r5.credit_slug_title.
+    unknown_slug = render_input_presentation_findings({
+        "scenes": [],
+        "r5_assets": [{
+            "id": "servier-heart-valve",
+            "path": "assets/r5/servier-heart-valve.png",
+            "title": "servier-heart-valve",
+            "author": "Servier",
+            "repository": "smart.servier.com",
+            "license": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "source_page": "https://smart.servier.com/smart_image/heart/",
+        }],
+    })
+    assert any(f["rule"] == "r5.credit_slug_title" for f in unknown_slug)
+
+    # Actual internal tokens/slugs/filenames that render raw on screen must still fail
+    # r5.internal_tier_label / r5.internal_label_text, while valid Vietnamese labels pass.
+    # Note: "Test" (capitalized) is not caught by isInternalTierKeyOrSlug, so localizeTierLabel renders it raw.
     bad_labels = scene_r5_shot_findings({
         "id": "S99",
         "visual": "whiteboard",
@@ -114,7 +134,7 @@ def test_item2_pyh001_r004_blocks_internal_tiers_slug_credits_and_in_scene_credi
         "shots": [{
             "id": "SH1",
             "kind": "mechanism",
-            "tier": "test",
+            "tier": "Test",
             "component": "ScaleChain",
             "actions": [],
             "text_windows": [
@@ -219,19 +239,39 @@ def test_item3_reference_distribution_blocks_non_dist_and_allows_real_distributi
     vis = _load_fixture("pyh001_rev004_visuals_excerpt.yaml")
     findings = render_input_presentation_findings(vis["render_input"])
     non_dist = [f for f in findings if f["rule"] == "component.ReferenceDistribution.non_distribution_data"]
-    assert len(non_dist) == 27
+    # 3D.44: Current renderer (8de1966 ReferenceDistribution.tsx selectReferenceDistributionMode)
+    # renders PYH-001 r004 S21-S24/S26/S28/S35 as key_point_card (paged text list), S27 as forest_plot,
+    # and S31 as venn_overlap — never as a bell curve — so 0 non_distribution_data findings are raised.
+    assert len(non_dist) == 0
 
-    joined = "\n".join(f["message"] for f in non_dist)
-    for sample in ("25/11/2026", "9 nghiên cứu", "625 người", "1,5 gam"):
-        assert sample in joined
-    assert "TakeawayCard" in joined
-
-    # RR/KTC and overlapping-study counts receive targeted replacement hints.
-    rr_findings = scene_r5_shot_findings({
+    # True positives: when selectReferenceDistributionMode stays in 'distribution' mode (bell curve),
+    # non-distribution data (dates, counts, single doses, incomplete RR/KTC, overlap comparisons) is blocked.
+    dist_non_dist = scene_r5_shot_findings({
         "id": "S24",
         "visual": "whiteboard",
-        "narration": "RR 0,85 KTC 95% trên 2 tổng quan trùng nghiên cứu.",
+        "narration": "Cập nhật tháng 9 năm 2025 trên 120 bệnh nhân, liều 500 mg, RR 0,85 KTC 95%, tổng quan số 2.",
         "shots": [
+            {
+                "id": "SH_DATE",
+                "kind": "story",
+                "component": "ReferenceDistribution",
+                "actions": [],
+                "text_windows": [{"kind": "table", "text": "Tháng 9 năm 2025"}],
+            },
+            {
+                "id": "SH_CNT",
+                "kind": "story",
+                "component": "ReferenceDistribution",
+                "actions": [],
+                "text_windows": [{"kind": "table", "text": "120 bệnh nhân"}],
+            },
+            {
+                "id": "SH_DOSE",
+                "kind": "story",
+                "component": "ReferenceDistribution",
+                "actions": [],
+                "text_windows": [{"kind": "table", "text": "500 mg"}],
+            },
             {
                 "id": "SH_RR",
                 "kind": "story",
@@ -244,12 +284,17 @@ def test_item3_reference_distribution_blocks_non_dist_and_allows_real_distributi
                 "kind": "story",
                 "component": "ReferenceDistribution",
                 "actions": [],
-                "text_windows": [{"kind": "table", "text": "2 tổng quan trùng nghiên cứu"}],
+                "text_windows": [{"kind": "table", "text": "Tổng quan số 2"}],
             },
         ],
     })
-    assert any("forest plot" in f["message"] for f in rr_findings)
-    assert any("hai vòng tròn giao nhau" in f["message"] for f in rr_findings)
+    joined = "\n".join(f["message"] for f in dist_non_dist)
+    assert len(dist_non_dist) == 5
+    for sample in ("Tháng 9 năm 2025", "120 bệnh nhân", "500 mg"):
+        assert sample in joined
+    assert "TakeawayCard" in joined
+    assert any("forest plot" in f["message"] for f in dist_non_dist)
+    assert any("hai vòng tròn giao nhau" in f["message"] for f in dist_non_dist)
 
     # Genuine biological distribution / reference band passes cleanly.
     ok_findings = scene_r5_shot_findings({
@@ -752,5 +797,6 @@ def test_validate_r5_contract_blocks_pyh001_illustrations_and_presentation() -> 
     rules = {f["rule"] for f in exc_info.value.incident.details["findings"]}
     assert "visual.illustration_reuse" in rules
     assert "visual.duplicate_bytes" in rules
-    assert "component.ReferenceDistribution.non_distribution_data" in rules
-    assert "r5.internal_tier_label" in rules
+    # 3D.44: Current renderer handles PYH-001 r004's ReferenceDistribution modes and tier labels cleanly.
+    assert "component.ReferenceDistribution.non_distribution_data" not in rules
+    assert "r5.internal_tier_label" not in rules

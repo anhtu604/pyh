@@ -7,6 +7,7 @@ serialized back into the approved storyboard. Semantic/pixel review stays pendin
 from __future__ import annotations
 
 import itertools
+import re
 from dataclasses import dataclass
 from math import ceil
 
@@ -28,11 +29,13 @@ from healthvideo.domain.quality_standards import (
     QualityShotInterval,
     QualitySourceInterval,
     R5Anchor,
+    R5Contract,
     ResolvedR5Action,
     ResolvedR5Shot,
     ResolvedR5TextWindow,
     ShotStatistics,
     scene_anatomy_topic_findings,
+    select_reference_distribution_mode,
 )
 from healthvideo.domain.storyboard import CaptionWord, Scene, Storyboard
 from healthvideo.workflows import incidents
@@ -212,8 +215,481 @@ def causal_actions(shot: ResolvedR5Shot) -> tuple[ResolvedR5Action, ...]:
     return tuple(result)
 
 
+_NON_ANATOMY_ILLUSTRATION_PREFIX = "assets/illustrations/"
+_FALLBACK_KEYPOINT_ILLUSTRATION_PATHS = frozenset({
+    "assets/illustrations/medical-literature-stack.png",
+})
+_SAFE_RELATIVE_ASSET_PATH_RE = re.compile(
+    r"^(?!\.?/?$)(?![A-Za-z]:)(?!/)(?!.*\\)(?!.*(?:^|/)\.\.(?:/|$))[^\s:]+$"
+)
+_SCALE_CHAIN_KEYPOINT_RE = re.compile(
+    r"(chưa chặn được mất cân|đánh giá thêm|chăm sóc suy mòn.*chuyển hóa.*triệu chứng|triệu chứng cản ăn)",
+    re.IGNORECASE,
+)
+_MIN_PRESENTATION_PAGE_FRAMES = 240
+_MAX_PRESENTATION_PAGE_FRAMES = 780
+_MAX_SPLIT_PAGE_FRAMES = 740
+_MAX_LINES_LIST_16X9 = 5
+_MAX_LINES_SPLIT_16X9 = 4
+_MAX_LINES_LIST_9X16 = 4
+_MAX_LINES_SPLIT_9X16 = 3
+
+
+@dataclass(frozen=True)
+class ScreenTextSegment:
+    """A text-only screen segment counted toward render-aware D1."""
+
+    kind: str
+    scenes: tuple[str, ...]
+    start_frame: int
+    end_frame: int
+
+    @property
+    def duration_frames(self) -> int:
+        return self.end_frame - self.start_frame
+
+
+@dataclass(frozen=True)
+class _PageableChunk:
+    scene: Scene
+    shots: tuple[ResolvedR5Shot, ...]
+    start_frame: int
+    end_frame: int
+    duration_frames: int
+    block_id: str | None
+    is_block_takeaway: bool
+    fresh_illustration_path: str | None
+
+
+def _compute_repeated_illustration_map(scenes: tuple[Scene, ...]) -> dict[str, set[str]]:
+    """Mirror video/src/scenes/R5ShotScene.tsx:computeRepeatedIllustrationMap."""
+    seen: set[str] = set()
+    suppressed: dict[str, set[str]] = {}
+    for scene in scenes:
+        scene_illus: list[str] = []
+        for shot in scene.resolved_shots:
+            for path in shot.asset_paths:
+                if path.startswith(_NON_ANATOMY_ILLUSTRATION_PREFIX) and path not in scene_illus:
+                    scene_illus.append(path)
+        for asset in scene.visual_assets:
+            if asset.path.startswith(_NON_ANATOMY_ILLUSTRATION_PREFIX) and asset.path not in scene_illus:
+                scene_illus.append(asset.path)
+        repeats = {path for path in scene_illus if path in seen}
+        if repeats:
+            suppressed[scene.id] = repeats
+        seen.update(scene_illus)
+    return suppressed
+
+
+def _is_scale_chain_keypoint(scene: Scene, shot: ResolvedR5Shot) -> bool:
+    """Mirror video/src/scenes/R5ShotScene.tsx:selectScaleChainPresentation key_point_card branch."""
+    subject = scene.anatomy.subject if scene.anatomy is not None else None
+    has_scale_bar = any(w.kind == "scale_bar" for w in shot.text_windows)
+    combined = " ".join(f"{scene.on_screen_text or ''} {scene.narration}".split())
+    return (
+        not has_scale_bar
+        and subject in {"muscle_tumor_amino_acid_balance", "muscle_protein_turnover"}
+        and bool(_SCALE_CHAIN_KEYPOINT_RE.search(combined))
+    )
+
+
+def _is_pageable_r5_shot(scene: Scene, shot: ResolvedR5Shot) -> bool:
+    """Mirror video/src/components/r5/presentationPages.ts:isPageableR5Shot."""
+    if scene.visual in {"anatomy_3d", "brand_outro"}:
+        return False
+    if shot.component in {"ZoomChain", "VnLabSheet", "CreditCard", "R5LiverLeakSignature"}:
+        return False
+    if shot.component == "ScaleChain":
+        return _is_scale_chain_keypoint(scene, shot)
+    if shot.component == "ReferenceDistribution":
+        mode = select_reference_distribution_mode(
+            scene.on_screen_text,
+            (w.text for w in shot.text_windows),
+            scene.narration,
+        )
+        return mode == "key_point_card"
+    return shot.component in {"StoryShot", "TakeawayCard"}
+
+
+def _get_shot_illustration_path(
+    scene: Scene,
+    shot: ResolvedR5Shot,
+    *,
+    allow_illustration_role: bool = False,
+) -> str | None:
+    for path in shot.asset_paths:
+        if path.startswith(_NON_ANATOMY_ILLUSTRATION_PREFIX):
+            return path
+    roles = {"whiteboard", "illustration"} if allow_illustration_role else {"whiteboard"}
+    for asset in scene.visual_assets:
+        if asset.role in roles and asset.path.startswith(_NON_ANATOMY_ILLUSTRATION_PREFIX):
+            return asset.path
+    return None
+
+
+def _is_fresh_illustration(
+    path: str | None,
+    suppressed_for_scene: set[str],
+) -> bool:
+    return bool(
+        path
+        and path == path.strip()
+        and _SAFE_RELATIVE_ASSET_PATH_RE.match(path)
+        and path not in _FALLBACK_KEYPOINT_ILLUSTRATION_PATHS
+        and path not in suppressed_for_scene
+    )
+
+
+def _pick_chunk_fresh_illustration(
+    scene: Scene,
+    shots: tuple[ResolvedR5Shot, ...],
+    suppressed_by_scene: dict[str, set[str]],
+) -> str | None:
+    sup = suppressed_by_scene.get(scene.id, set())
+    for shot in shots:
+        path = _get_shot_illustration_path(scene, shot)
+        if _is_fresh_illustration(path, sup):
+            return path
+    return None
+
+
+def _resolve_scene_block(
+    scene: Scene,
+    shots: tuple[ResolvedR5Shot, ...],
+    contract: R5Contract | None,
+) -> tuple[str | None, bool]:
+    if contract is None or not contract.blocks:
+        return None, False
+    block = (
+        next((b for b in contract.blocks if scene.script_line_id and scene.script_line_id in b.line_ids), None)
+        if scene.script_line_id
+        else None
+    )
+    if block is None:
+        qids = {qid for shot in shots for qid in shot.question_ids}
+        block = next((b for b in contract.blocks if any(q in qids for q in b.question_ids)), None)
+    if block is None:
+        return None, False
+    return block.id, bool(scene.script_line_id and block.takeaway_line_id == scene.script_line_id)
+
+
+def _estimate_chunk_line_cost(chunk: _PageableChunk) -> int:
+    has_on_screen = bool((chunk.scene.on_screen_text or "").strip())
+    tw_count = sum(
+        1
+        for shot in chunk.shots
+        for w in shot.text_windows
+        if w.kind in {"question", "takeaway"}
+    )
+    return max(1, min(2, (1 if has_on_screen else 0) + (1 if tw_count > 0 else 0)))
+
+
+def _choose_page_illustration(chunks: list[_PageableChunk]) -> str | None:
+    best: _PageableChunk | None = None
+    for chunk in chunks:
+        if not chunk.fresh_illustration_path:
+            continue
+        if best is None or chunk.duration_frames > best.duration_frames:
+            best = chunk
+    return best.fresh_illustration_path if best is not None else None
+
+
+def _screen_text_only_segments_from_resolved(
+    resolved: Storyboard,
+    denominator: int,
+) -> list[ScreenTextSegment]:
+    """Mirror presentationPages.ts + R5ShotScene.tsx to collect text-only screen segments.
+
+    Screen-based D1 definition:
+    - Counted as text-only: full-frame list PresentationPages (no illustration),
+      standalone/suppressed TakeawayCard and StoryShot KeyPointCard fallbacks,
+      ReferenceDistribution shots rendered as key_point_card, ScaleChain shots
+      falling back to key_point_card, CreditCard shots, VnLabSheet large-text
+      windows, and large-text windows on ScaleChain shots without an anatomy
+      diagram.
+    - Not counted as text-only: split PresentationPages with a fresh illustration
+      (~45% width), ReferenceDistribution forest_plot / venn_overlap / distribution
+      charts, ScaleChain with an anatomy diagram, ZoomChain, R5LiverLeakSignature,
+      StoryShot/TakeawayCard displaying a fresh stage illustration, and anatomy_3d.
+    """
+    suppressed_by_scene = _compute_repeated_illustration_map(resolved.scenes)
+    portrait = resolved.format_profile == "vertical_clip"
+    max_lines_split = _MAX_LINES_SPLIT_9X16 if portrait else _MAX_LINES_SPLIT_16X9
+    max_lines_list = _MAX_LINES_LIST_9X16 if portrait else _MAX_LINES_LIST_16X9
+
+    # Step 1: Decompose scenes into anatomy3d, scene_slice, and pageable_chunk segments.
+    raw_segments: list[tuple[str, object]] = []
+    for scene in resolved.scenes:
+        if scene.visual == "anatomy_3d" and scene.anatomy3d is not None:
+            raw_segments.append(("anatomy3d", scene))
+            continue
+        shots = scene.resolved_shots
+        if not shots:
+            continue
+        has_dedicated = scene.visual == "brand_outro" or any(
+            sh.component == "ReferenceDistribution"
+            and select_reference_distribution_mode(
+                scene.on_screen_text,
+                (w.text for w in sh.text_windows),
+                scene.narration,
+            )
+            != "key_point_card"
+            for sh in shots
+        )
+        if has_dedicated:
+            raw_segments.append(("scene_slice", (scene, shots)))
+            continue
+
+        cursor = 0
+        while cursor < len(shots):
+            pageable = _is_pageable_r5_shot(scene, shots[cursor])
+            end = cursor + 1
+            while end < len(shots) and _is_pageable_r5_shot(scene, shots[end]) == pageable:
+                end += 1
+            run_shots = shots[cursor:end]
+            whole = cursor == 0 and end == len(shots)
+            sf = scene.start_frame if whole else scene.start_frame + run_shots[0].start_frame
+            ef = (
+                scene.start_frame + scene.duration_frames
+                if whole
+                else scene.start_frame + run_shots[-1].end_frame
+            )
+            if not pageable:
+                raw_segments.append(("scene_slice", (scene, run_shots)))
+            else:
+                block_id, is_takeaway = _resolve_scene_block(scene, run_shots, resolved.r5_contract)
+                raw_segments.append((
+                    "pageable_chunk",
+                    _PageableChunk(
+                        scene=scene,
+                        shots=run_shots,
+                        start_frame=sf,
+                        end_frame=ef,
+                        duration_frames=ef - sf,
+                        block_id=block_id,
+                        is_block_takeaway=is_takeaway,
+                        fresh_illustration_path=_pick_chunk_fresh_illustration(
+                            scene, run_shots, suppressed_by_scene,
+                        ),
+                    ),
+                ))
+            cursor = end
+
+    # Step 2: Partition contiguous pageable chunks into PresentationPages (split vs list)
+    # and collect text-only screen segments.
+    text_segments: list[ScreenTextSegment] = []
+
+    def _emit_slice_shots(scene: Scene, slice_shots: tuple[ResolvedR5Shot, ...]) -> None:
+        sup = suppressed_by_scene.get(scene.id, set())
+        for sh in slice_shots:
+            sf = scene.start_frame + sh.start_frame
+            ef = scene.start_frame + sh.end_frame
+            if not 0 <= sf < ef <= denominator:
+                continue
+            comp = sh.component
+            if comp in {"ZoomChain", "R5LiverLeakSignature"}:
+                continue
+            if comp == "CreditCard":
+                text_segments.append(ScreenTextSegment("slice:CreditCard", (scene.id,), sf, ef))
+                continue
+            if comp == "ReferenceDistribution":
+                mode = select_reference_distribution_mode(
+                    scene.on_screen_text,
+                    (w.text for w in sh.text_windows),
+                    scene.narration,
+                )
+                if mode == "key_point_card":
+                    text_segments.append(
+                        ScreenTextSegment("slice:ReferenceDistribution(key_point_card)", (scene.id,), sf, ef)
+                    )
+                continue
+            if comp == "ScaleChain":
+                if _is_scale_chain_keypoint(scene, sh):
+                    text_segments.append(
+                        ScreenTextSegment("slice:ScaleChain(key_point_card)", (scene.id,), sf, ef)
+                    )
+                elif scene.anatomy is None:
+                    # Tier-bar-only ScaleChain without an anatomy diagram still counts large-text windows.
+                    for w in sh.text_windows:
+                        if w.kind not in {"label", "scale_bar"}:
+                            ws = scene.start_frame + w.start_frame
+                            we = scene.start_frame + w.end_frame
+                            if 0 <= ws < we <= denominator:
+                                text_segments.append(ScreenTextSegment(f"window:{w.kind}", (scene.id,), ws, we))
+                continue
+            if comp == "VnLabSheet":
+                for w in sh.text_windows:
+                    if w.kind not in {"label", "scale_bar"}:
+                        ws = scene.start_frame + w.start_frame
+                        we = scene.start_frame + w.end_frame
+                        if 0 <= ws < we <= denominator:
+                            text_segments.append(ScreenTextSegment(f"window:{w.kind}", (scene.id,), ws, we))
+                continue
+            if comp in {"TakeawayCard", "StoryShot"}:
+                illus_path = _get_shot_illustration_path(scene, sh, allow_illustration_role=True)
+                has_fresh_illus = _is_fresh_illustration(illus_path, sup)
+                has_non_illus_asset = any(
+                    not ap.startswith(_NON_ANATOMY_ILLUSTRATION_PREFIX) for ap in sh.asset_paths
+                ) or any(
+                    a.role in {"whiteboard", "illustration"}
+                    and not a.path.startswith(_NON_ANATOMY_ILLUSTRATION_PREFIX)
+                    and _SAFE_RELATIVE_ASSET_PATH_RE.match(a.path)
+                    for a in scene.visual_assets
+                )
+                if comp == "TakeawayCard":
+                    if not (has_fresh_illus or has_non_illus_asset):
+                        text_segments.append(ScreenTextSegment("slice:TakeawayCard", (scene.id,), sf, ef))
+                elif not (has_fresh_illus or has_non_illus_asset):
+                    text_segments.append(ScreenTextSegment("slice:StoryShot(suppressed)", (scene.id,), sf, ef))
+
+    idx = 0
+    while idx < len(raw_segments):
+        kind, payload = raw_segments[idx]
+        if kind == "anatomy3d":
+            idx += 1
+            continue
+        if kind == "scene_slice":
+            scene, slice_shots = payload  # type: ignore[misc]
+            _emit_slice_shots(scene, slice_shots)
+            idx += 1
+            continue
+
+        run: list[_PageableChunk] = [payload]  # type: ignore[list-item]
+        nxt_idx = idx + 1
+        while nxt_idx < len(raw_segments):
+            nxt_kind, nxt_payload = raw_segments[nxt_idx]
+            if nxt_kind != "pageable_chunk":
+                break
+            nxt_chunk: _PageableChunk = nxt_payload  # type: ignore[assignment]
+            if nxt_chunk.block_id != run[0].block_id:
+                break
+            run.append(nxt_chunk)
+            nxt_idx += 1
+
+        if len(run) == 1 and len(run[0].shots) == 1:
+            _emit_slice_shots(run[0].scene, run[0].shots)
+            idx = nxt_idx
+            continue
+
+        group_start = 0
+        while group_start < len(run):
+            group = [run[group_start]]
+            group_frames = run[group_start].duration_frames
+            group_line_est = _estimate_chunk_line_cost(run[group_start])
+            active_fresh = run[group_start].fresh_illustration_path
+            group_end = group_start + 1
+
+            while group_end < len(run):
+                next_chunk = run[group_end]
+                next_cost = _estimate_chunk_line_cost(next_chunk)
+                current_split = bool(active_fresh or next_chunk.fresh_illustration_path)
+                cap_lines = max_lines_split if current_split else max_lines_list
+                cap_frames = _MAX_SPLIT_PAGE_FRAMES if current_split else _MAX_PRESENTATION_PAGE_FRAMES
+
+                if group[-1].is_block_takeaway:
+                    break
+
+                is_next_trailing_short = (
+                    next_chunk.duration_frames < _MIN_PRESENTATION_PAGE_FRAMES
+                    and (next_chunk.is_block_takeaway or group_end == len(run) - 1)
+                )
+
+                if group_frames < _MIN_PRESENTATION_PAGE_FRAMES:
+                    if group_line_est + next_cost > max(cap_lines, 4) and group_line_est >= 2:
+                        break
+                    group.append(next_chunk)
+                    group_frames += next_chunk.duration_frames
+                    group_line_est += next_cost
+                    active_fresh = _choose_page_illustration(group)
+                    group_end += 1
+                    continue
+
+                if (
+                    is_next_trailing_short
+                    and (not next_chunk.fresh_illustration_path or next_chunk.duration_frames < _MIN_PRESENTATION_PAGE_FRAMES)
+                    and group_line_est <= cap_lines
+                ):
+                    group.append(next_chunk)
+                    group_frames += next_chunk.duration_frames
+                    if not next_chunk.is_block_takeaway:
+                        group_line_est += next_cost
+                    active_fresh = _choose_page_illustration(group)
+                    group_end += 1
+                    continue
+
+                if next_chunk.fresh_illustration_path and next_chunk.fresh_illustration_path != active_fresh:
+                    break
+
+                chunk_after_next = run[group_end + 1] if group_end + 1 < len(run) else None
+                if (
+                    not active_fresh
+                    and chunk_after_next is not None
+                    and chunk_after_next.duration_frames < _MIN_PRESENTATION_PAGE_FRAMES
+                    and not chunk_after_next.fresh_illustration_path
+                    and not chunk_after_next.is_block_takeaway
+                    and (group_end + 2 >= len(run) or bool(run[group_end + 2].fresh_illustration_path))
+                    and next_chunk.duration_frames + chunk_after_next.duration_frames <= _MAX_PRESENTATION_PAGE_FRAMES
+                ):
+                    break
+
+                if group_frames + next_chunk.duration_frames <= cap_frames and group_line_est + next_cost <= cap_lines:
+                    group.append(next_chunk)
+                    group_frames += next_chunk.duration_frames
+                    group_line_est += next_cost
+                    active_fresh = _choose_page_illustration(group)
+                    group_end += 1
+                    continue
+
+                break
+
+            page_illus = _choose_page_illustration(group)
+            if page_illus is None:
+                p_start = max(0, group[0].start_frame)
+                p_end = min(denominator, group[-1].end_frame)
+                if p_start < p_end:
+                    text_segments.append(
+                        ScreenTextSegment(
+                            "page:list",
+                            tuple(dict.fromkeys(c.scene.id for c in group)),
+                            p_start,
+                            p_end,
+                        )
+                    )
+            group_start = group_end
+
+        idx = nxt_idx
+
+    return text_segments
+
+
+def screen_text_only_segments(board: Storyboard) -> tuple[ScreenTextSegment, ...]:
+    """Return text-only screen segments counted by render-aware D1 for ``board``."""
+    long_board = long_form_storyboard(board)
+    resolved, _issues = _resolve(long_board)
+    denominator = sum(s.duration_frames for s in long_board.scenes)
+    if denominator <= 0:
+        return ()
+    return tuple(_screen_text_only_segments_from_resolved(resolved, denominator))
+
+
 def measure_r5_quality(board: Storyboard) -> QualityReport:
-    """Measure the same frame contract before the gate and after measured speech."""
+    """Measure the same frame contract before the gate and after measured speech.
+
+    Screen-based D1 definition (15% cap unchanged):
+    - Text-only frames counted in ``numerator_frames`` / ``text_union_intervals``:
+      full-frame text-only PresentationPages (``list`` layout with no illustration),
+      standalone/suppressed ``TakeawayCard`` and ``StoryShot`` (``KeyPointCard``
+      fallback), ``ReferenceDistribution`` in ``key_point_card`` mode when not
+      absorbed into a split page, ``ScaleChain`` falling back to ``key_point_card``,
+      ``CreditCard``, ``VnLabSheet`` large-text windows, and large-text windows on
+      ``ScaleChain`` shots lacking an anatomy diagram.
+    - Visual-dominant frames NOT counted as text-only:
+      ``PresentationPage`` in ``split`` layout (~45% width fresh illustration),
+      ``ReferenceDistribution`` in ``forest_plot`` / ``venn_overlap`` /
+      ``distribution`` mode, ``ScaleChain`` with an anatomy diagram, ``ZoomChain``,
+      ``R5LiverLeakSignature``, ``StoryShot`` / ``TakeawayCard`` with a fresh
+      stage illustration, and ``anatomy_3d`` scenes.
+    """
     board = long_form_storyboard(board)
     if board.quality_profile != "r5_v1":
         raise ValueError("R5 measurement requires quality_profile=r5_v1")
@@ -224,13 +700,8 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
     from healthvideo.render.beats import visual_rhythm_qa
 
     sources, shots, groups = [], [], {"story": [], "mechanism": []}
-    card_intervals: list[FrameInterval] = []
-    seen_illustrations: set[str] = set()
     appearances: dict[tuple[str, str], list[tuple[int, int, Scene, str]]] = {}
     for scene in resolved.scenes:
-        scene_illustrations: set[str] = {
-            ref.path for ref in scene.visual_assets if ref.path.startswith("assets/illustrations/")
-        }
         for finding in scene_anatomy_topic_findings(scene):
             issues.append(
                 _Issue(
@@ -258,12 +729,6 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                                              start_frame=start, end_frame=end))
             if shot.kind in groups:
                 groups[shot.kind].append(end-start)
-            shot_illustrations = {p for p in shot.asset_paths if p.startswith("assets/illustrations/")}
-            scene_illustrations.update(shot_illustrations)
-            if shot.component in {"TakeawayCard", "CreditCard"} or (
-                shot.component == "StoryShot" and any(p in seen_illustrations for p in shot_illustrations)
-            ):
-                card_intervals.append(FrameInterval(start_frame=start, end_frame=end))
             for window in shot.text_windows:
                 sources.append(QualitySourceInterval(scene_id=scene.id, shot_id=shot.id, kind=window.kind,
                     start_frame=scene.start_frame+window.start_frame, end_frame=scene.start_frame+window.end_frame))
@@ -297,8 +762,6 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                     if last-first > D2_ACTION_STEP_SECONDS[1]*30:
                         issues.append(_issue(scene, shot.id, first, last, "D2 causal action gap exceeds 6s",
                                              rule="r5.d2.causal_gap"))
-        if scene.clip_only is None:
-            seen_illustrations.update(scene_illustrations)
     # A continuously visible card cannot reset its clock by splitting its data
     # into several overlapping/touching windows or adjacent shots/scenes.
     for intervals in appearances.values():
@@ -314,9 +777,8 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                                      rule="r5.d1.continuous_text"))
     union: list[FrameInterval] = []
     text_intervals = [
-        *(FrameInterval(start_frame=s.start_frame, end_frame=s.end_frame)
-          for s in sources if s.kind not in {"label", "scale_bar"}),
-        *card_intervals,
+        FrameInterval(start_frame=seg.start_frame, end_frame=seg.end_frame)
+        for seg in _screen_text_only_segments_from_resolved(resolved, denominator)
     ]
     for interval in sorted(text_intervals, key=lambda s: (s.start_frame, s.end_frame)):
         if union and interval.start_frame <= union[-1].end_frame:

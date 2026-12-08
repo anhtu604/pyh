@@ -1008,6 +1008,27 @@ def _pin_pre_3d35_r5_shot_checks(monkeypatch) -> None:
     monkeypatch.setattr(quality_standards, "render_input_presentation_findings", lambda *_a, **_kw: [])
 
 
+def _pin_pre_3d44_render_aware_d1(monkeypatch) -> None:
+    """Pin pre-3D.44 D1 text counting for historical snapshots captured before PresentationPage."""
+    from healthvideo.render import quality as render_quality
+
+    def _legacy_d1_segments(resolved, denominator):
+        segments = []
+        for scene in resolved.scenes:
+            for shot in scene.resolved_shots:
+                for window in shot.text_windows:
+                    if window.kind not in {"label", "scale_bar"}:
+                        ws = scene.start_frame + window.start_frame
+                        we = scene.start_frame + window.end_frame
+                        if 0 <= ws < we <= denominator:
+                            segments.append(
+                                render_quality.ScreenTextSegment(f"window:{window.kind}", (scene.id,), ws, we)
+                            )
+        return segments
+
+    monkeypatch.setattr(render_quality, "_screen_text_only_segments_from_resolved", _legacy_d1_segments)
+
+
 def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     import importlib
 
@@ -1020,9 +1041,10 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     captured_at, version = _capture_context(CASES / LIVE9_HIV_CASE, metadata)
     _hermetic_environment(monkeypatch, root, metadata)
     _pin_runtime(monkeypatch, captured_at, version, release=True)
-    # Captured pre-3D.24 HIV snapshot predates the 2D anatomy topic check and pre-3D.35 shot rules.
+    # Captured pre-3D.24 HIV snapshot predates 2D anatomy, 3D.35 shot rules, and 3D.44 PresentationPage D1.
     _pin_pre_3d24_2d_anatomy(monkeypatch)
     _pin_pre_3d35_r5_shot_checks(monkeypatch)
+    _pin_pre_3d44_render_aware_d1(monkeypatch)
     safety_errors = _offline(monkeypatch, root, stubs)
     _relocate_fingerprints(monkeypatch, root, metadata)
     monkeypatch.setattr(draft, 'validate_render_inputs', lambda *_a, **_kw: [])
@@ -1329,6 +1351,8 @@ def _restore_live10_fishbone_revise_product(tmp_path: Path, monkeypatch):
     captured_at, version = _capture_context(CASES / LIVE10_FISHBONE_CASE, metadata)
     _hermetic_environment(monkeypatch, root, metadata)
     _pin_runtime(monkeypatch, captured_at, version, release=False)
+    # Captured pre-3D.44 fishbone snapshot predates PresentationPage screen-based D1 (mascot-only StoryShots).
+    _pin_pre_3d44_render_aware_d1(monkeypatch)
     safety_errors = _offline(monkeypatch, root, stubs)
     _relocate_fingerprints(monkeypatch, root, metadata)
     exec_root = Path('\\\\?\\' + str(root)) if os.name == 'nt' else root

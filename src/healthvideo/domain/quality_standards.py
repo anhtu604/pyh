@@ -9,6 +9,7 @@ import re
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import (
@@ -111,6 +112,96 @@ _SINGLE_DOSE_RE = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:g/kg|mg/kg|gam|mg|mcg|viên|kcal|calo)\b",
     re.IGNORECASE,
 )
+
+# Mirrors video/src/components/r5/ReferenceDistribution.tsx (selectReferenceDistributionMode).
+ReferenceDistributionMode = Literal["forest_plot", "venn_overlap", "key_point_card", "distribution"]
+_RD_FOREST_RR_RE = re.compile(r"\bRR\s*\d+(?:[,.]\d+)?", re.IGNORECASE)
+_RD_FOREST_CI_RE = re.compile(
+    r"(?:KTC|CI)\s*95%[^0-9]*\d+(?:[,.]\d+)?\s*[–-]\s*\d+(?:[,.]\d+)?",
+    re.IGNORECASE,
+)
+_RD_VENN_OVERLAP_RE = re.compile(
+    r"trùng\s+nghiên\s+cứu|không\s+cộng\s+dồn|dùng\s+chung.*nghiên\s+cứu",
+    re.IGNORECASE,
+)
+_RD_EXPLICIT_DIST_RE = re.compile(
+    r"(khoảng\s+tham\s+chiếu|phân\s+bố\s+quần\s+thể|phân\s+bố\s+mẫu)",
+    re.IGNORECASE,
+)
+_RD_EXPLICIT_DIST_EXCLUDE_RE = re.compile(
+    r"\d{1,2}/\d{4}|\b\d+\s*(?:nghiên\s*cứu|người|RCT|tuần|chu\s*kỳ)\b",
+    re.IGNORECASE,
+)
+_RD_KEY_POINT_DATE_RE = re.compile(r"\d{1,2}/\d{4}|\bngày\s+\d", re.IGNORECASE)
+_RD_KEY_POINT_COUNT_RE = re.compile(
+    r"\b\d+(?:[,.]\d+)?\s*(?:nghiên\s*cứu|người|nhóm|tổng\s*quan|bên|thứ|phía|RCT|tuần|chu\s*kỳ|gam|g\b|kg)\b",
+    re.IGNORECASE,
+)
+_RD_KEY_POINT_GRADE_RE = re.compile(r"\bđộ\s*\d", re.IGNORECASE)
+
+REFERENCE_DISTRIBUTION_SELECTOR_PATTERNS: Mapping[str, tuple[str, bool]] = MappingProxyType({
+    "forest_rr": (_RD_FOREST_RR_RE.pattern, bool(_RD_FOREST_RR_RE.flags & re.IGNORECASE)),
+    "forest_ci": (_RD_FOREST_CI_RE.pattern, bool(_RD_FOREST_CI_RE.flags & re.IGNORECASE)),
+    "venn_overlap": (_RD_VENN_OVERLAP_RE.pattern, bool(_RD_VENN_OVERLAP_RE.flags & re.IGNORECASE)),
+    "explicit_dist": (_RD_EXPLICIT_DIST_RE.pattern, bool(_RD_EXPLICIT_DIST_RE.flags & re.IGNORECASE)),
+    "explicit_dist_exclude": (
+        _RD_EXPLICIT_DIST_EXCLUDE_RE.pattern,
+        bool(_RD_EXPLICIT_DIST_EXCLUDE_RE.flags & re.IGNORECASE),
+    ),
+    "key_point_date": (_RD_KEY_POINT_DATE_RE.pattern, bool(_RD_KEY_POINT_DATE_RE.flags & re.IGNORECASE)),
+    "key_point_count": (_RD_KEY_POINT_COUNT_RE.pattern, bool(_RD_KEY_POINT_COUNT_RE.flags & re.IGNORECASE)),
+    "key_point_grade": (_RD_KEY_POINT_GRADE_RE.pattern, bool(_RD_KEY_POINT_GRADE_RE.flags & re.IGNORECASE)),
+})
+
+# Mirrors video/src/components/r5/tierLabels.ts (R5_TIER_LABELS_VI and helpers).
+R5_TIER_LABELS_VI: Mapping[str, str] = MappingProxyType({
+    "body": "Toàn thân",
+    "system": "Hệ cơ quan",
+    "organ": "Cơ quan",
+    "anatomy": "Giải phẫu",
+    "physiology": "Sinh lý",
+    "tissue": "Mô",
+    "lobule": "Tiểu thùy",
+    "tubule": "Ống thận",
+    "vessel": "Mạch máu",
+    "wall": "Thành mạch",
+    "endothelium": "Nội mô",
+    "cell": "Tế bào",
+    "cellular": "Tế bào",
+    "subcellular": "Dưới tế bào",
+    "pathway": "Con đường chuyển hóa",
+    "mechanism": "Cơ chế",
+    "molecule": "Phân tử",
+    "molecular": "Phân tử",
+    "crystal": "Tinh thể",
+    "clinical": "Lâm sàng",
+    "evidence": "Bằng chứng",
+    "population": "Quần thể",
+})
+_TIER_NON_ASCII_RE = re.compile(r"[^\x00-\x7F]")
+_TIER_ASSET_EXT_RE = re.compile(r"\.(png|jpe?g|svg|webp|mp4|json|ya?ml)$", re.IGNORECASE)
+_TIER_SLUG_RE = re.compile(r"^[a-z0-9]+([_-][a-z0-9]+)+$", re.IGNORECASE)
+_TIER_LOWER_KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_TIER_NORMALIZE_RE = re.compile(r"[\s-]+")
+
+TIER_LABEL_PATTERNS: Mapping[str, tuple[str, bool]] = MappingProxyType({
+    "non_ascii": (_TIER_NON_ASCII_RE.pattern, bool(_TIER_NON_ASCII_RE.flags & re.IGNORECASE)),
+    "asset_ext": (_TIER_ASSET_EXT_RE.pattern, bool(_TIER_ASSET_EXT_RE.flags & re.IGNORECASE)),
+    "slug": (_TIER_SLUG_RE.pattern, bool(_TIER_SLUG_RE.flags & re.IGNORECASE)),
+    "lower_key": (_TIER_LOWER_KEY_RE.pattern, bool(_TIER_LOWER_KEY_RE.flags & re.IGNORECASE)),
+    "normalize": (_TIER_NORMALIZE_RE.pattern, bool(_TIER_NORMALIZE_RE.flags & re.IGNORECASE)),
+})
+
+# Mirrors video/src/components/r5/CreditCard.tsx (KNOWN_ASSET_DISPLAY_NAMES_VI & formatCreditAssetName).
+KNOWN_ASSET_DISPLAY_NAMES_VI: Mapping[str, str] = MappingProxyType({
+    "servier-liver-gallbladder": "Hình giải phẫu gan và túi mật — Servier Medical Art",
+    "servier-kidney-section": "Hình mặt cắt dọc thận — Servier Medical Art",
+    "reactome-muscle-r-ico-014108": "Hình sợi cơ vân — Reactome Icon Library",
+})
+_CREDIT_ASSET_EXT_RE = re.compile(r"\.(png|svg|jpg|jpeg|webp)$", re.IGNORECASE)
+CREDIT_DISPLAY_NAME_PATTERNS: Mapping[str, tuple[str, bool]] = MappingProxyType({
+    "asset_ext": (_CREDIT_ASSET_EXT_RE.pattern, bool(_CREDIT_ASSET_EXT_RE.flags & re.IGNORECASE)),
+})
 
 _ILLUSTRATION_CONCEPT_DOMAINS: dict[str, dict[str, tuple[str, ...]]] = {
     "meal_food": {
@@ -421,6 +512,91 @@ def _placeholder_action_fields(action: R5Action) -> list[str]:
     return bad
 
 
+def _normalize_space(text: str | None) -> str:
+    return " ".join((text or "").split())
+
+
+def is_internal_tier_key_or_slug(value: str) -> bool:
+    """Mirror video/src/components/r5/tierLabels.ts:isInternalTierKeyOrSlug."""
+    trimmed = value.strip()
+    if not trimmed:
+        return True
+    if _TIER_NON_ASCII_RE.search(trimmed):
+        return False
+    if _TIER_ASSET_EXT_RE.search(trimmed):
+        return True
+    if _TIER_SLUG_RE.search(trimmed):
+        return True
+    return bool(_TIER_LOWER_KEY_RE.search(trimmed))
+
+
+def resolve_approved_tier_label(value: str) -> str | None:
+    """Mirror video/src/components/r5/tierLabels.ts:resolveApprovedTierLabel."""
+    trimmed = value.strip()
+    if not trimmed:
+        return None
+    normalized = _TIER_NORMALIZE_RE.sub("_", trimmed.lower())
+    if normalized in R5_TIER_LABELS_VI:
+        return R5_TIER_LABELS_VI[normalized]
+    if is_internal_tier_key_or_slug(trimmed):
+        return None
+    return trimmed
+
+
+def localize_tier_label(value: str) -> str:
+    """Mirror video/src/components/r5/tierLabels.ts:localizeTierLabel."""
+    return resolve_approved_tier_label(value) or ""
+
+
+def format_credit_asset_name(title: str, asset_id: str, asset_path: str) -> str:
+    """Mirror video/src/components/r5/CreditCard.tsx:formatCreditAssetName."""
+    raw_name = (title or "").strip()
+    source = (asset_id or "").strip() or raw_name or (asset_path or "").strip()
+    slug_key = _CREDIT_ASSET_EXT_RE.sub("", source.rsplit("/", 1)[-1]).lower() if source else ""
+    if (
+        slug_key
+        and slug_key in KNOWN_ASSET_DISPLAY_NAMES_VI
+        and (not raw_name or raw_name.lower() == slug_key)
+    ):
+        return KNOWN_ASSET_DISPLAY_NAMES_VI[slug_key]
+    return raw_name or (asset_id or "") or (asset_path or "")
+
+
+def select_reference_distribution_mode(
+    on_screen_text: str | None,
+    window_texts: Iterable[str],
+    narration: str | None = None,
+) -> ReferenceDistributionMode:
+    """Mirror video/src/components/r5/ReferenceDistribution.tsx:selectReferenceDistributionMode."""
+    on_screen = _normalize_space(on_screen_text)
+    window_text = " ".join(_normalize_space(w) for w in window_texts)
+    combined = f"{on_screen} {window_text}".strip()
+    full_text = f"{combined} {_normalize_space(narration)}".strip()
+
+    # 1. Forest plot when approved text reports Relative Risk + 95% CI.
+    if _RD_FOREST_RR_RE.search(combined) and _RD_FOREST_CI_RE.search(combined):
+        return "forest_plot"
+
+    # 2. Venn overlap when approved text explains overlapping primary studies across reviews.
+    if _RD_VENN_OVERLAP_RE.search(full_text):
+        return "venn_overlap"
+
+    # 3. Explicit continuous reference-range / distribution labels stay on distribution curve.
+    if _RD_EXPLICIT_DIST_RE.search(combined) and not _RD_EXPLICIT_DIST_EXCLUDE_RE.search(combined):
+        return "distribution"
+
+    # 4. Dates, counts, study arms, grades, protein thresholds, or qualitative points -> KeyPointCard.
+    if (
+        _RD_KEY_POINT_DATE_RE.search(combined)
+        or _RD_KEY_POINT_COUNT_RE.search(combined)
+        or _RD_KEY_POINT_GRADE_RE.search(combined)
+        or len(on_screen) > 0
+    ):
+        return "key_point_card"
+
+    return "distribution"
+
+
 def _internal_label_issues(text: str, *, is_tier: bool = False, check_tier_tokens: bool = False) -> list[str]:
     """Detect internal snake_case identifiers, slugs/filenames, or internal English/tier tokens."""
     cleaned = (text or "").strip()
@@ -511,7 +687,20 @@ def _anatomy_credit_findings(scene_id: str, anatomy3d: Any) -> list[dict[str, An
             ),
         })
     for tier in zoom_chain:
-        bad = _internal_label_issues(str(tier), is_tier=True)
+        tier_str = str(tier)
+        resolved_tier = resolve_approved_tier_label(tier_str)
+        if resolved_tier is None:
+            findings.append({
+                "scenes": [scene_id],
+                "shot": None,
+                "rule": "r5.internal_tier_label",
+                "message": (
+                    f"breadcrumb anatomy3d.zoom_chain chứa tên tầng nội bộ chưa có nhãn tiếng Việt ({tier_str}); "
+                    "đổi sang nhãn tiếng Việt tự nhiên cho người xem"
+                ),
+            })
+            continue
+        bad = _internal_label_issues(resolved_tier, is_tier=True)
         if bad:
             findings.append({
                 "scenes": [scene_id],
@@ -614,17 +803,19 @@ def scene_r5_shot_findings(scene: Scene | Mapping[str, Any]) -> list[dict[str, A
                 ),
             })
         if isinstance(tier, str) and tier.strip():
-            bad_tier = _internal_label_issues(tier, is_tier=True)
-            if bad_tier:
-                findings.append({
-                    "scenes": [scene_id],
-                    "shot": shot_id,
-                    "rule": "r5.internal_tier_label",
-                    "message": (
-                        f"shot.tier '{tier}' lộ tên tầng nội bộ/tiếng Anh ({', '.join(bad_tier)}); "
-                        "đổi sang tên tầng tiếng Việt dễ hiểu (ví dụ 'Cơ thể', 'Gan', 'Vỏ thận')"
-                    ),
-                })
+            rendered_tier = resolve_approved_tier_label(tier)
+            if rendered_tier:
+                bad_tier = _internal_label_issues(rendered_tier, is_tier=True)
+                if bad_tier:
+                    findings.append({
+                        "scenes": [scene_id],
+                        "shot": shot_id,
+                        "rule": "r5.internal_tier_label",
+                        "message": (
+                            f"shot.tier '{tier}' sẽ hiện nguyên tên tầng nội bộ/tiếng Anh '{rendered_tier}' ({', '.join(bad_tier)}); "
+                            "đổi sang tên tầng tiếng Việt dễ hiểu (ví dụ 'Cơ thể', 'Gan', 'Vỏ thận')"
+                        ),
+                    })
 
         window_texts: list[str] = []
         for window in text_windows:
@@ -689,14 +880,20 @@ def scene_r5_shot_findings(scene: Scene | Mapping[str, Any]) -> list[dict[str, A
                     ),
                 })
             else:
-                non_dist_msg = _reference_distribution_non_dist_message(window_texts, narration)
-                if non_dist_msg:
-                    findings.append({
-                        "scenes": [scene_id],
-                        "shot": shot_id,
-                        "rule": "component.ReferenceDistribution.non_distribution_data",
-                        "message": non_dist_msg,
-                    })
+                rd_mode = select_reference_distribution_mode(
+                    on_screen_text if isinstance(on_screen_text, str) else None,
+                    window_texts,
+                    narration,
+                )
+                if rd_mode == "distribution":
+                    non_dist_msg = _reference_distribution_non_dist_message(window_texts, narration)
+                    if non_dist_msg:
+                        findings.append({
+                            "scenes": [scene_id],
+                            "shot": shot_id,
+                            "rule": "component.ReferenceDistribution.non_distribution_data",
+                            "message": non_dist_msg,
+                        })
     return findings
 
 
@@ -807,24 +1004,47 @@ def illustration_integrity_findings(
                 if rel not in paths_for_digest:
                     paths_for_digest.append(rel)
 
-    dup_reported: set[str] = set()
-    for paths in (*by_sha.values(), *by_prompt.values()):
+    dup_bytes_reported: set[str] = set()
+    for paths in by_sha.values():
         unique_paths = list(dict.fromkeys(paths))
         if len(unique_paths) <= 1:
             continue
         origin = unique_paths[0]
         for dup_path in unique_paths[1:]:
-            if dup_path in dup_reported:
+            if dup_path in dup_bytes_reported:
                 continue
-            dup_reported.add(dup_path)
+            dup_bytes_reported.add(dup_path)
             refs = all_asset_scenes.get(dup_path) or ["*"]
             findings.append({
                 "scenes": refs,
                 "shot": None,
                 "rule": "visual.duplicate_bytes",
+                "severity": "error",
                 "message": (
                     f"ảnh '{dup_path}' trùng nội dung/byte với '{origin}'; "
                     "tạo ảnh mới với prompt khác biệt rõ cho cảnh này hoặc dùng thẻ chữ TakeawayCard"
+                ),
+            })
+
+    shared_prompt_reported: set[str] = set()
+    for paths in by_prompt.values():
+        unique_paths = list(dict.fromkeys(paths))
+        if len(unique_paths) <= 1:
+            continue
+        origin = unique_paths[0]
+        for dup_path in unique_paths[1:]:
+            if dup_path in dup_bytes_reported or dup_path in shared_prompt_reported:
+                continue
+            shared_prompt_reported.add(dup_path)
+            refs = all_asset_scenes.get(dup_path) or ["*"]
+            findings.append({
+                "scenes": refs,
+                "shot": None,
+                "rule": "visual.shared_prompt",
+                "severity": "warning",
+                "message": (
+                    f"hai ảnh dùng chung prompt trong asset-manifest.yaml: '{dup_path}' và '{origin}' "
+                    "(ảnh trên đĩa khác byte nên không chặn dựng; nên ghi lại prompt phân biệt cho rõ nguồn gốc)"
                 ),
             })
 
@@ -934,13 +1154,14 @@ def render_input_presentation_findings(render_input: RenderInput | Mapping[str, 
                     f"r5_assets '{aid or path}' thiếu nguồn/giấy phép/link HTTPS đầy đủ cho thẻ credit cuối video"
                 ),
             })
-        if _is_slug_like_title(title, aid, path):
+        displayed_title = format_credit_asset_name(title, aid, path)
+        if _is_slug_like_title(displayed_title, aid, path):
             findings.append({
                 "scenes": ["OUTRO"],
                 "shot": None,
                 "rule": "r5.credit_slug_title",
                 "message": (
-                    f"r5_assets '{aid or path}' hiển thị slug/tên file '{title}' trên credit cuối video; "
+                    f"r5_assets '{aid or path}' hiển thị slug/tên file '{displayed_title}' trên credit cuối video; "
                     "bổ sung attribution tên tiếng Việt/tên dễ đọc thay cho slug"
                 ),
             })
@@ -1606,6 +1827,8 @@ def validate_r5_contract(
             for finding in illustration_integrity_findings(
                 board, asset_manifest, revision_root=revision_root,
             ):
+                if finding.get("severity") == "warning":
+                    continue
                 component_findings.append(finding)
                 sid = finding["scenes"][0] if finding["scenes"] else "*"
                 shot_ref = finding["shot"] or "*"
