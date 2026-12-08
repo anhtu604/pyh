@@ -26,6 +26,14 @@ export const MAX_LINES_SPLIT_9X16 = 3;
 
 export type PresentationPageLineKind = 'point' | 'question' | 'takeaway';
 
+export type PresentationPageLineIconKind =
+  | 'question'
+  | 'takeaway'
+  | 'calendar'
+  | 'metric'
+  | 'checklist'
+  | 'point';
+
 export type PresentationPageLine = {
   readonly id: string;
   readonly text: string;
@@ -33,6 +41,10 @@ export type PresentationPageLine = {
   readonly endFrame: number; // global frame
   readonly kind: PresentationPageLineKind;
   readonly sceneId: string;
+  /** Neutral structural icon category derived from line kind/display tokens (never adds new claims). */
+  readonly iconKind?: PresentationPageLineIconKind;
+  /** Optional concise keyword badge sourced strictly from doctor-approved shot label text_windows. */
+  readonly keyword?: string | null;
 };
 
 export type PresentationPageFooter = {
@@ -283,6 +295,53 @@ const alignSentenceRevealFrames = (
     results.push(Math.min(chunkEndGlobal - 12, monotonicReveal));
   }
   return results;
+};
+
+const inferLineIconKind = (
+  text: string,
+  kind: PresentationPageLineKind,
+): PresentationPageLineIconKind => {
+  if (kind === 'question' || text.endsWith('?')) return 'question';
+  if (kind === 'takeaway') return 'takeaway';
+  if (/\b\d{1,2}\/\d{2,4}\b|\btháng\s+\d{1,2}\/\d{4}\b|\bnăm\s+\d{4}\b|\btuần\b|\bchu\s+kỳ\b/i.test(text)) {
+    return 'calendar';
+  }
+  if (/\b\d+(?:[,.]\d+)?\s*(?:%|g\b|kg\b|mg\b|người|nghiên\s+cứu|RCT|tổng\s+quan|nhóm|độ\s+\d)/i.test(text)) {
+    return 'metric';
+  }
+  if (/ghi\s+lại|báo\s+đội|đánh\s+giá|theo\s+dõi|hỏi\s+bác\s+sĩ|tránh\s+/i.test(text)) {
+    return 'checklist';
+  }
+  return 'point';
+};
+
+const pickApprovedKeywordForLine = (
+  chunks: readonly PageableChunk[],
+  sceneId: string,
+  revealFrame: number,
+  seenKeywords: string[],
+): string | null => {
+  const candidates: Array<{text: string; dist: number}> = [];
+  for (const chunk of chunks) {
+    if (chunk.scene.id !== sceneId) continue;
+    for (const sh of chunk.shots) {
+      for (const tw of sh.text_windows) {
+        if (tw.kind !== 'label') continue;
+        const formatted = formatDisplayText(tw.text);
+        if (!formatted || hasSpokenFormText(formatted)) continue;
+        const wordCount = formatted.split(/\s+/).filter(Boolean).length;
+        if (wordCount === 0 || wordCount > 3 || Array.from(formatted).length > 22) continue;
+        if (isDuplicateOrNearDuplicateLine(formatted, seenKeywords)) continue;
+        const globalStart = chunk.scene.start_frame + tw.start_frame;
+        candidates.push({text: formatted, dist: Math.abs(globalStart - revealFrame)});
+      }
+    }
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => a.dist - b.dist);
+  const chosen = candidates[0].text;
+  seenKeywords.push(chosen);
+  return chosen;
 };
 
 const choosePageIllustration = (chunks: readonly PageableChunk[]): string | null => {
@@ -536,6 +595,7 @@ const buildPageFromChunks = (
   const cappedLines = candidateLines.slice(0, maxLines);
 
   const lines: PresentationPageLine[] = [];
+  const seenKeywords: string[] = [];
   for (let i = 0; i < cappedLines.length; i += 1) {
     const c = cappedLines[i];
     const minReveal = i === 0 ? startFrame : lines[i - 1].revealFrame + 24;
@@ -543,13 +603,17 @@ const buildPageFromChunks = (
       endFrame - Math.max(15, (cappedLines.length - i) * 12),
       Math.max(startFrame, Math.max(c.revealFrame, minReveal)),
     );
+    const effectiveReveal = i === 0 ? startFrame : clampedReveal;
+    const keyword = pickApprovedKeywordForLine(chunks, c.sceneId, effectiveReveal, seenKeywords);
     lines.push({
       id: `page-${pageIndex}-L${i + 1}`,
       text: c.text,
-      revealFrame: i === 0 ? startFrame : clampedReveal,
+      revealFrame: effectiveReveal,
       endFrame,
       kind: c.kind,
       sceneId: c.sceneId,
+      iconKind: inferLineIconKind(c.text, c.kind),
+      keyword,
     });
   }
 

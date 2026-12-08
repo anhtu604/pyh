@@ -491,9 +491,10 @@ describe('ZoomChain', () => {
     });
     expect(f120Geom.landmarkBoxes[0].visible).toBe(true);
     expect(f120Geom.landmarkBoxes[0].active).toBe(false);
-    expect(f120Geom.landmarkBoxes[0].opacity).toBe(0.68);
+    expect(f120Geom.landmarkBoxes[0].opacity).toBe(1);
     expect(f120Geom.landmarkBoxes[1].visible).toBe(true);
     expect(f120Geom.landmarkBoxes[1].active).toBe(true);
+    expect(f120Geom.landmarkBoxes[1].opacity).toBe(1);
     expect(f120Geom.landmarkBoxes[2].visible).toBe(false);
 
     const f220Geom = computeZoomChainGeometry({
@@ -1593,7 +1594,7 @@ describe('KeyPointCard & mobile readability', () => {
         }
       }
 
-      // Non-overlapping cards inside frame bounds with continuous motion.
+      // Non-overlapping cards inside frame bounds, steady (zero text drift), vertically centered.
       for (let i = 0; i < geom0.itemBoxes.length; i += 1) {
         const b = geom0.itemBoxes[i];
         expect(b.left).toBeGreaterThanOrEqual(0);
@@ -1604,7 +1605,8 @@ describe('KeyPointCard & mobile readability', () => {
           expect(boxesIntersect(b, geom0.itemBoxes[j])).toBe(false);
         }
       }
-      expect(Math.hypot(geom30.motion.tx - geom0.motion.tx, geom30.motion.ty - geom0.motion.ty)).toBeGreaterThan(1);
+      expect(geom0.motion).toEqual({tx: 0, ty: 0, scale: 1});
+      expect(geom30.motion).toEqual({tx: 0, ty: 0, scale: 1});
 
       const html = renderWithLayout(
         <KeyPointCard
@@ -1904,7 +1906,7 @@ describe('KeyPointCard & mobile readability', () => {
     expect(model.items.every((item) => item.text.endsWith('?'))).toBe(true);
     expect(model.items.some((item) => item.text.includes('Khó áp kết luận'))).toBe(false);
 
-    // ScaleChain reserves bottom padding when cue dots are shown.
+    // ScaleChain omits narration-synced progress dots bar and pulsing label emphasis.
     const multiActionShot = makeShot({
       id: 'S10_SH01',
       component: 'ScaleChain',
@@ -1926,8 +1928,8 @@ describe('KeyPointCard & mobile readability', () => {
       />,
       LAYOUTS.youtube_long,
     );
-    expect(scaleHtml).toContain('padding-bottom:52px');
-    expect(scaleHtml).toContain('data-scalechain-cue-steps="true"');
+    expect(scaleHtml).not.toContain('data-scalechain-cue-steps="true"');
+    expect(scaleHtml).not.toContain('data-label-newest=');
 
     // CreditCard maps raw slugs to Vietnamese titles and renders license_url >= 34px.
     const slugAsset: R5RevisionAsset = {

@@ -559,11 +559,11 @@ export const computeZoomChainGeometry = (
     const visible = revealed && !(progress > 0 && hasCueTiming && !active);
 
     const revealLocal = Math.max(0, rawFrame - revealFrame);
-    const activeOpacity =
+    const revealedOpacity =
       idx === 0 && revealFrame === props.shot.start_frame
-        ? Number((0.94 + 0.06 * r5EaseOut(revealLocal / 10)).toFixed(3))
-        : Number(Math.min(1, 0.25 + 0.75 * r5EaseOut(revealLocal / 10)).toFixed(3));
-    const opacity = !visible ? 0 : active ? activeOpacity : 0.68;
+        ? Number((0.94 + 0.06 * r5EaseOut(revealLocal / 9)).toFixed(3))
+        : Number(r5EaseOut(revealLocal / 9).toFixed(3));
+    const opacity = !visible ? 0 : revealedOpacity;
 
     const px = mediaBox.left + r5Clamp01(landmark.x) * mediaBox.width;
     const py = mediaBox.top + r5Clamp01(landmark.y) * mediaBox.height;
@@ -978,40 +978,37 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
           height={layout.frame.height}
           style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}
         >
-          {visibleLandmarks
-            .filter((item) => item.active)
-            .map((item) => (
-              <React.Fragment key={`${item.id}-leader`}>
-                <line
-                  data-landmark-leader={item.id}
-                  x1={item.leaderStart.x}
-                  y1={item.leaderStart.y}
-                  x2={item.anchorScreen.x}
-                  y2={item.anchorScreen.y}
-                  stroke={R5_PALETTE.teal}
-                  strokeWidth={2.5}
-                  strokeDasharray="6 5"
-                  opacity={Number((item.opacity * 0.85).toFixed(3))}
-                />
-                <circle
-                  data-landmark-anchor={item.id}
-                  cx={item.anchorScreen.x}
-                  cy={item.anchorScreen.y}
-                  r={6}
-                  fill={item.dotColor}
-                  stroke={R5_PALETTE.bg}
-                  strokeWidth={2.5}
-                  opacity={item.opacity}
-                />
-              </React.Fragment>
-            ))}
+          {visibleLandmarks.map((item) => (
+            <React.Fragment key={`${item.id}-leader`}>
+              <line
+                data-landmark-leader={item.id}
+                x1={item.leaderStart.x}
+                y1={item.leaderStart.y}
+                x2={item.anchorScreen.x}
+                y2={item.anchorScreen.y}
+                stroke={R5_PALETTE.teal}
+                strokeWidth={2.5}
+                strokeDasharray="6 5"
+                opacity={Number((item.opacity * 0.85).toFixed(3))}
+              />
+              <circle
+                data-landmark-anchor={item.id}
+                cx={item.anchorScreen.x}
+                cy={item.anchorScreen.y}
+                r={6}
+                fill={item.dotColor}
+                stroke={R5_PALETTE.bg}
+                strokeWidth={2.5}
+                opacity={item.opacity}
+              />
+            </React.Fragment>
+          ))}
         </svg>
 
         {visibleLandmarks.map((item) => (
           <div
             key={item.id}
             data-landmark-id={item.id}
-            data-landmark-active={String(item.active)}
             data-claim-ids={item.claimIds.join(',')}
             style={{
               position: 'absolute',
@@ -1026,7 +1023,7 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
               padding: portrait ? '6px 16px' : '8px 22px',
               borderRadius: 999,
               backgroundColor: 'rgba(255, 255, 255, 0.97)',
-              border: `3.5px solid ${item.active ? R5_PALETTE.tealDark : R5_PALETTE.navy}`,
+              border: `3.5px solid ${R5_PALETTE.navy}`,
               boxShadow: '0 8px 20px rgba(18, 48, 74, 0.14)',
               fontSize: portrait ? 30 : 36,
               fontWeight: 800,

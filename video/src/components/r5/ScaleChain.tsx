@@ -486,11 +486,9 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
   }
 
   const anatomyState = computeScaleChainAnatomyState(shot, layout, anatomy, effectiveFrame, diagramId);
-  const hasCueDots = shot.actions.length > 1;
-  const bottomCueClearance = hasCueDots ? (portrait ? 48 : 52) : 0;
   const diagramSize = Math.min(
     anatomyState.stageBox.width - 48,
-    anatomyState.stageBox.height - (hasCueDots ? 104 : 56),
+    anatomyState.stageBox.height - 56,
   );
 
   return (
@@ -519,7 +517,6 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          paddingBottom: bottomCueClearance,
           boxSizing: 'border-box',
           zIndex: 1,
         }}
@@ -555,26 +552,21 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
               maxWidth: Math.min(560, anatomyState.stageBox.width - 48),
             }}
           >
-            {anatomyState.activeLabelWindows.map((win, idx) => {
+            {anatomyState.activeLabelWindows.map((win) => {
               const labelStart = win.startFrame ?? shot.start_frame;
               const labelAge = Math.max(0, effectiveFrame - labelStart);
-              const fadeProgress = r5EaseOut(labelAge / 12);
+              const fadeProgress = r5EaseOut(labelAge / 9); // 0.30s <= 0.4s
               const pillOpacity = Number(
                 (labelStart <= shot.start_frame
                   ? 0.9 + 0.1 * fadeProgress
-                  : 0.2 + 0.8 * fadeProgress
+                  : fadeProgress
                 ).toFixed(3),
               );
-              const isNewest = idx === anatomyState.activeLabelWindows.length - 1;
-              const pulseProgress =
-                isNewest && labelAge < 24 ? Math.sin((labelAge / 12) * Math.PI) : 0;
-              const pillScale = Number((1 + 0.02 * Math.max(0, pulseProgress)).toFixed(4));
               return (
                 <div
                   key={win.id}
                   data-scalechain-label={win.id}
                   data-claim-ids={win.claimIds.join(',')}
-                  data-label-newest={String(isNewest)}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -582,17 +574,13 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
                     padding: '10px 22px',
                     borderRadius: 999,
                     backgroundColor: 'rgba(247, 244, 236, 0.96)',
-                    border: `3px solid ${isNewest ? R5_PALETTE.tealDark : R5_PALETTE.navy}`,
-                    boxShadow: isNewest
-                      ? '0 8px 20px rgba(14, 110, 110, 0.24)'
-                      : '0 6px 16px rgba(18, 48, 74, 0.12)',
+                    border: `3px solid ${R5_PALETTE.navy}`,
+                    boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
                     fontFamily: FONT_FAMILY,
                     fontSize: portrait ? 32 : 36,
                     fontWeight: 800,
                     color: R5_PALETTE.navy,
                     opacity: pillOpacity,
-                    transform: `scale(${pillScale})`,
-                    transformOrigin: 'left center',
                   }}
                 >
                   <span
@@ -600,54 +588,12 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
                       width: 10,
                       height: 10,
                       borderRadius: 5,
-                      backgroundColor: isNewest ? R5_PALETTE.yellow : R5_PALETTE.teal,
+                      backgroundColor: R5_PALETTE.teal,
                       flexShrink: 0,
                     }}
                   />
                   <span>{win.text}</span>
                 </div>
-              );
-            })}
-          </div>
-        ) : null}
-
-        {shot.actions.length > 1 ? (
-          <div
-            data-scalechain-cue-steps="true"
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              bottom: 18,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '6px 14px',
-              borderRadius: 999,
-              backgroundColor: 'rgba(247, 244, 236, 0.92)',
-              border: `1.5px solid ${R5_PALETTE.border}`,
-            }}
-          >
-            {shot.actions.map((_, idx) => {
-              const active = idx === anatomyState.activeActionIndex;
-              const visited = idx < anatomyState.activeActionIndex;
-              return (
-                <span
-                  key={idx}
-                  data-scalechain-cue-step={String(idx)}
-                  data-cue-active={String(active)}
-                  style={{
-                    width: active ? 24 : 10,
-                    height: 10,
-                    borderRadius: 999,
-                    backgroundColor: active
-                      ? R5_PALETTE.teal
-                      : visited
-                        ? R5_PALETTE.navy
-                        : R5_PALETTE.border,
-                  }}
-                />
               );
             })}
           </div>

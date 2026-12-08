@@ -135,7 +135,7 @@ const LegacyCaptions: React.FC<Omit<CaptionsProps, 'variant' | 'glossary'>> = ({
             y={c.rowY[rowIndex === 0 ? 0 : 1]}
           >
             {row.map((word, index) => (
-              <tspan fill={word.index === activeWord ? CAPTION_ACTIVE_COLOR : undefined} key={word.index}>
+              <tspan key={word.index}>
                 {word.text}{index < row.length - 1 ? ' ' : null}
               </tspan>
             ))}

@@ -7,9 +7,7 @@ import type {R5Contract, ResolvedR5Shot, Scene} from '../../types';
 import {formatDisplayText} from './displayText';
 import {
   isPortraitLayout,
-  R5_FPS,
   R5_PALETTE,
-  r5Clamp01,
   r5EaseOut,
   r5PortraitContentBottom,
   resolveR5Layout,
@@ -358,18 +356,11 @@ export const computeKeyPointCardGeometry = (
   const count = Math.max(1, Math.min(MAX_KEY_POINT_ITEMS, props.items.length));
   const maxChars = Math.max(1, ...props.items.map((item) => Array.from(item.text).length));
 
-  const duration = Math.max(1, props.shot.end_frame - props.shot.start_frame);
-  const rawFrame = props.frame ?? props.shot.start_frame;
-  const localFrame = Math.max(0, Math.min(duration, rawFrame - props.shot.start_frame));
-  const progress = r5Clamp01(localFrame / duration);
-  const timeSec = localFrame / R5_FPS;
-
-  // Subtle continuous motion keeps long card shots alive (zero static runs > 6s) without jitter.
-  const panAmpX = count === 1 ? (portrait ? 14 : 24) : portrait ? 10 : 18;
+  // Steady text-only cards: never drift, slide, or zoom text during narration.
   const motion = {
-    tx: Number((Math.sin(2 * Math.PI * 0.12 * timeSec) * panAmpX).toFixed(2)),
-    ty: Number((Math.cos(2 * Math.PI * 0.12 * timeSec) * (portrait ? 6 : 8)).toFixed(2)),
-    scale: Number((1 + 0.028 * progress).toFixed(4)),
+    tx: 0,
+    ty: 0,
+    scale: 1,
   };
 
   if (portrait) {
@@ -391,7 +382,9 @@ export const computeKeyPointCardGeometry = (
       Math.floor((maxStackH - gap * (count - 1)) / count),
     );
     const stackHeight = itemHeight * count + gap * (count - 1);
-    const groupTop = 180;
+    const totalGroupHeight = kickerH + kickerGap + stackHeight;
+    const availableSpan = Math.max(0, availableBottom - availableTop);
+    const groupTop = availableTop + Math.max(0, Math.round((availableSpan - totalGroupHeight) / 2));
 
     const kickerBox: Box = {
       left: marginX,
@@ -455,7 +448,10 @@ export const computeKeyPointCardGeometry = (
   const gap = 28;
   const itemHeight = count === 1 ? (maxChars > 96 ? 328 : 268) : count === 2 ? 196 : 168;
   const stackHeight = itemHeight * count + gap * (count - 1);
-  const groupTop = 210;
+  const totalGroupHeight = kickerH + kickerGap + stackHeight;
+  const safeTop = 72;
+  const safeBottom = layout.frame.height - 72;
+  const groupTop = safeTop + Math.max(0, Math.round((safeBottom - safeTop - totalGroupHeight) / 2));
 
   const kickerBox: Box = {
     left: marginLeft,
@@ -525,28 +521,8 @@ export const KeyPointCard: React.FC<KeyPointCardProps> = ({
     frame: effectiveFrame,
   });
 
-  const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
-  const shotDuration = Math.max(1, shot.end_frame - shot.start_frame);
-  const progress = r5Clamp01(localFrame / shotDuration);
-  const bob = Math.sin(localFrame * 0.1) * 4;
-
-  // Highlight the latest timed cue item that has arrived; when all items share shot start, keep card 01 primary.
-  let activeIdx =
-    activeIndexOverride !== null && activeIndexOverride >= 0 && activeIndexOverride < items.length
-      ? activeIndexOverride
-      : 0;
-  if (activeIndexOverride === null) {
-    for (let i = items.length - 1; i >= 1; i -= 1) {
-      if (
-        items[i].startFrame > shot.start_frame &&
-        effectiveFrame >= items[i].startFrame &&
-        effectiveFrame < items[i].endFrame
-      ) {
-        activeIdx = i;
-        break;
-      }
-    }
-  }
+  // Unused override kept in prop signature for API compatibility; never highlights an active row.
+  void activeIndexOverride;
 
   return (
     <AbsoluteFill
@@ -565,11 +541,10 @@ export const KeyPointCard: React.FC<KeyPointCardProps> = ({
     >
       <div
         data-keypoint-stage="true"
+        data-vertical-align="center"
         style={{
           position: 'absolute',
           inset: 0,
-          transform: `translate(${geom.motion.tx}px, ${geom.motion.ty}px) scale(${geom.motion.scale})`,
-          transformOrigin: '50% 50%',
         }}
       >
         <div
@@ -596,20 +571,19 @@ export const KeyPointCard: React.FC<KeyPointCardProps> = ({
         {items.slice(0, geom.itemBoxes.length).map((item, idx) => {
           const box = geom.itemBoxes[idx];
           const revealStart = idx === 0 ? shot.start_frame : Math.min(item.startFrame, shot.start_frame + idx * 10);
+          const isRevealed = effectiveFrame >= revealStart;
           const revealLocal = Math.max(0, effectiveFrame - revealStart);
-          const enter = r5EaseOut(revealLocal / 10);
+          const enter = isRevealed ? r5EaseOut(revealLocal / 9) : 0; // 0.30s <= 0.4s
           const opacity =
             idx === 0
               ? Number((0.94 + 0.06 * enter).toFixed(3))
-              : Number((0.15 + 0.85 * enter).toFixed(3));
-          const slideX = idx === 0 ? 0 : (1 - enter) * 24;
-          const isActive = idx === activeIdx;
+              : Number(enter.toFixed(3));
 
           return (
             <div
               key={item.id}
               data-keypoint-item={item.id}
-              data-keypoint-active={String(isActive)}
+              data-keypoint-state={isRevealed ? 'revealed' : 'hidden'}
               data-claim-ids={item.claimIds.join(',')}
               style={{
                 position: 'absolute',
@@ -623,14 +597,11 @@ export const KeyPointCard: React.FC<KeyPointCardProps> = ({
                 padding: portrait ? '20px 28px 20px 36px' : '24px 40px 24px 46px',
                 borderRadius: 24,
                 backgroundColor: R5_PALETTE.surface,
-                border: `${isActive ? 4 : 3}px solid ${R5_PALETTE.navy}`,
-                boxShadow: isActive
-                  ? '0 14px 32px rgba(18, 48, 74, 0.14)'
-                  : '0 8px 20px rgba(18, 48, 74, 0.08)',
+                border: `3px solid ${R5_PALETTE.navy}`,
+                boxShadow: '0 8px 20px rgba(18, 48, 74, 0.08)',
                 overflow: 'hidden',
                 boxSizing: 'border-box',
                 opacity,
-                transform: `translateX(${slideX.toFixed(1)}px)`,
               }}
             >
               {/* Left colored accent stripe matching PYH-003 */}
@@ -645,21 +616,6 @@ export const KeyPointCard: React.FC<KeyPointCardProps> = ({
                   backgroundColor: item.accentColor,
                 }}
               />
-              {/* Subtle continuous reading-progress bar along bottom edge of active card */}
-              {isActive ? (
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: 18,
-                    bottom: 0,
-                    height: 6,
-                    width: `${Math.max(8, Math.round(progress * 100))}%`,
-                    backgroundColor: item.accentColor,
-                    opacity: 0.72,
-                  }}
-                />
-              ) : null}
 
               {items.length > 1 ? (
                 <span
@@ -702,7 +658,6 @@ export const KeyPointCard: React.FC<KeyPointCardProps> = ({
             top: geom.mascotBox.top,
             width: geom.mascotBox.width,
             height: geom.mascotBox.height,
-            transform: `translateY(${bob.toFixed(1)}px)`,
             filter: 'drop-shadow(0 8px 18px rgba(18, 48, 74, 0.18))',
           }}
         >

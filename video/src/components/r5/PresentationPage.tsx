@@ -5,12 +5,14 @@ import {FONT_FAMILY} from '../../fonts';
 import {useLayout, type Box} from '../../layout';
 import type {Scene} from '../../types';
 import {isDuplicateOrNearDuplicateLine} from './displayText';
-import type {PresentationPageFooter, PresentationPageModel} from './presentationPages';
+import type {
+  PresentationPageFooter,
+  PresentationPageLineIconKind,
+  PresentationPageModel,
+} from './presentationPages';
 import {
   isPortraitLayout,
-  R5_FPS,
   R5_PALETTE,
-  r5Clamp01,
   r5EaseOut,
   r5PortraitContentBottom,
   resolveR5Layout,
@@ -23,6 +25,7 @@ export const PRESENTATION_MIN_BODY_FONT_16X9 = 48;
 export const PRESENTATION_MIN_SECONDARY_FONT_16X9 = 34;
 export const PRESENTATION_MIN_BODY_FONT_9X16 = 52;
 export const PRESENTATION_SPLIT_IMAGE_WIDTH_RATIO_16X9 = 0.45;
+export const PRESENTATION_LINE_REVEAL_FRAMES = 9; // 0.30s at 30fps (<= 0.4s)
 
 export type PresentationPageGeometry = {
   readonly portrait: boolean;
@@ -87,9 +90,9 @@ export const computePresentationPageGeometry = (
     const footerTop = contentBottom - footerHeight;
     const bodyBottom = hasFooter ? footerTop - footerGap : contentBottom - 8;
 
-    const kickerBox: Box = {left: paddingX, top: 76, width, height: 42};
+    const kickerBox: Box = {left: paddingX, top: 72, width, height: 46};
     const titleBox: Box = {left: paddingX, top: 124, width, height: 136};
-    const dividerBox: Box = {left: paddingX, top: 268, width, height: 6};
+    const dividerBox: Box = {left: paddingX, top: 268, width, height: 4};
     const bodyTop = 286;
     const availableBodyH = Math.max(420, bodyBottom - bodyTop);
 
@@ -146,9 +149,9 @@ export const computePresentationPageGeometry = (
   // 16:9 (1920x1080): bold high-fill layout (~85-90% of safe frame height) with zero Y-jump.
   const marginX = 64;
   const fullWidth = layout.frame.width - marginX * 2; // 1792px
-  const kickerBox: Box = {left: marginX, top: 52, width: fullWidth, height: 46};
+  const kickerBox: Box = {left: marginX, top: 46, width: fullWidth, height: 52};
   const titleBox: Box = {left: marginX, top: 104, width: fullWidth, height: 142};
-  const dividerBox: Box = {left: marginX, top: 256, width: fullWidth, height: 6};
+  const dividerBox: Box = {left: marginX, top: 256, width: fullWidth, height: 4};
 
   const footerHeight = 104;
   const footerBox: Box | null = hasFooter
@@ -258,8 +261,77 @@ export type PresentationPageProps = {
   readonly frame?: number; // optional global frame override for deterministic tests/stills
 };
 
-const PAGE_ENTER_FRAMES = 8;
-const LINE_REVEAL_FRAMES = 9;
+const PAGE_ENTER_FRAMES = 8; // 0.27s at 30fps (<= 0.4s)
+
+const NeutralLineIcon: React.FC<{kind: PresentationPageLineIconKind; size: number}> = ({
+  kind,
+  size,
+}) => {
+  const stroke = R5_PALETTE.tealDark;
+  switch (kind) {
+    case 'question':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M9.5 9.2a2.7 2.7 0 0 1 5.2.9c0 1.8-2.7 2.3-2.7 4"
+            stroke={stroke}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="17.6" r="1.35" fill={stroke} />
+        </svg>
+      );
+    case 'takeaway':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M6.5 12.5 10.2 16.2 17.8 8.4"
+            stroke={stroke}
+            strokeWidth={2.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'calendar':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="4" y="6" width="16" height="14" rx="2.5" stroke={stroke} strokeWidth={2.2} />
+          <path d="M8 4v4M16 4v4M4 10.5h16" stroke={stroke} strokeWidth={2.2} strokeLinecap="round" />
+        </svg>
+      );
+    case 'metric':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M6 18v-5M12 18V7M18 18v-8"
+            stroke={stroke}
+            strokeWidth={2.6}
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case 'checklist':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M5.5 8.5 7.5 10.5 11 6.5M14 8.5h5M5.5 15.5 7.5 17.5 11 13.5M14 15.5h5"
+            stroke={stroke}
+            strokeWidth={2.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    default:
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" fill={stroke} />
+        </svg>
+      );
+  }
+};
 
 export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: frameOverride}) => {
   const layout = useLayout();
@@ -270,33 +342,16 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
       ? Math.max(0, Math.min(pageDuration, frameOverride - page.startFrame))
       : Math.max(0, Math.min(pageDuration, currentLocalFrame));
   const globalFrame = page.startFrame + localFrame;
-  const pageProgress = r5Clamp01(localFrame / pageDuration);
   const enterT = r5EaseOut(localFrame / PAGE_ENTER_FRAMES);
 
   const exitFrames = 6;
   const framesToEnd = Math.max(0, pageDuration - 1 - localFrame);
   const exitT = framesToEnd < exitFrames ? r5EaseOut((framesToEnd + 1) / exitFrames) : 1;
   const pageOpacity = Number(Math.min(enterT, exitT).toFixed(4));
-  const pageTranslateX = Number(((1 - enterT) * 14).toFixed(2));
 
   const geom = computePresentationPageGeometry(layout, page);
   const effectiveFooter = resolveEffectivePresentationFooter(page, geom.portrait);
 
-  // Continuous calm visual motion across 10–25s pages without moving any text coordinates.
-  const timeSec = localFrame / R5_FPS;
-  const imgScale = Number(((geom.portrait ? 1.05 : 1.09) + 0.045 * pageProgress).toFixed(4));
-  const imgTx = Number((Math.sin(2 * Math.PI * 0.14 * timeSec) * 14).toFixed(2));
-  const imgTy = Number((Math.cos(2 * Math.PI * 0.11 * timeSec) * 8).toFixed(2));
-
-  const tealX = (50 + 34 * Math.sin(2 * Math.PI * 0.22 * timeSec)).toFixed(2);
-  const tealY = (48 + 24 * Math.cos(2 * Math.PI * 0.16 * timeSec)).toFixed(2);
-  const amberX = (50 - 32 * Math.cos(2 * Math.PI * 0.19 * timeSec)).toFixed(2);
-  const amberY = (54 + 22 * Math.sin(2 * Math.PI * 0.21 * timeSec)).toFixed(2);
-
-  const activeLineIndex = page.lines.reduce((acc, line, idx) => {
-    if (globalFrame >= line.revealFrame) return idx;
-    return acc;
-  }, 0);
   const revealedCount = page.lines.filter((line) => globalFrame >= line.revealFrame).length;
 
   const activeSlice =
@@ -310,8 +365,13 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
   );
   const footerEnter =
     showFooter && effectiveFooter
-      ? r5EaseOut((globalFrame - effectiveFooter.revealFrame) / LINE_REVEAL_FRAMES)
+      ? r5EaseOut((globalFrame - effectiveFooter.revealFrame) / PRESENTATION_LINE_REVEAL_FRAMES)
       : 0;
+
+  const maxKeywords = geom.portrait ? 1 : 3;
+  const keywordEntries = page.lines
+    .filter((line): line is typeof line & {keyword: string} => Boolean(line.keyword))
+    .slice(0, maxKeywords);
 
   const lineCount = page.lines.length;
   const isSplit = page.layoutKind === 'split';
@@ -357,30 +417,15 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
       data-r5-scene={activeSlice?.scene.id ?? ''}
       data-layout={geom.portrait ? '9:16' : '16:9'}
       data-revealed-count={revealedCount}
-      data-active-line-index={activeLineIndex}
       data-has-footer={showFooter ? 'true' : 'false'}
       style={{
         backgroundColor: R5_PALETTE.bg,
         fontFamily: FONT_FAMILY,
         overflow: 'hidden',
         opacity: pageOpacity,
-        transform: `translate3d(${pageTranslateX}px, 0, 0)`,
       }}
     >
-      {/* Subtle drifting ambient light washes keep editorial canvas alive while text stays rock-steady */}
-      <div
-        data-page-ambient="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          pointerEvents: 'none',
-          backgroundImage: [
-            `radial-gradient(circle at ${tealX}% ${tealY}%, rgba(24, 166, 166, 0.14) 0%, rgba(24, 166, 166, 0) 58%)`,
-            `radial-gradient(circle at ${amberX}% ${amberY}%, rgba(244, 185, 66, 0.12) 0%, rgba(244, 185, 66, 0) 55%)`,
-          ].join(', '),
-        }}
-      />
-      {/* Fixed kicker badge */}
+      {/* Fixed kicker badge + optional approved keyword badges that appear quietly with new ideas */}
       <div
         data-page-kicker="true"
         data-kicker-font-size={geom.kickerFontSize}
@@ -392,29 +437,77 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
           height: geom.kickerBox.height,
           display: 'flex',
           alignItems: 'center',
-          gap: 12,
+          justifyContent: geom.portrait ? 'space-between' : 'flex-start',
+          gap: geom.portrait ? 12 : 24,
         }}
       >
-        <div
-          style={{
-            width: 10,
-            height: 30,
-            borderRadius: 5,
-            backgroundColor: R5_PALETTE.tealDark,
-          }}
-        />
-        <span
-          style={{
-            fontSize: geom.kickerFontSize,
-            fontWeight: 800,
-            letterSpacing: 1.5,
-            color: R5_PALETTE.tealDark,
-            textTransform: 'uppercase',
-            lineHeight: 1.12,
-          }}
-        >
-          {page.kicker}
-        </span>
+        <div style={{display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flexShrink: 0}}>
+          <div
+            style={{
+              width: 10,
+              height: 30,
+              borderRadius: 5,
+              backgroundColor: R5_PALETTE.tealDark,
+              flexShrink: 0,
+            }}
+          />
+          <span
+            style={{
+              fontSize: geom.kickerFontSize,
+              fontWeight: 800,
+              letterSpacing: 1.5,
+              color: R5_PALETTE.tealDark,
+              textTransform: 'uppercase',
+              lineHeight: 1.12,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {page.kicker}
+          </span>
+        </div>
+        {keywordEntries.length > 0 ? (
+          <div
+            data-page-keywords="true"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: geom.portrait ? 'flex-end' : 'flex-start',
+              gap: 10,
+              overflow: 'hidden',
+              flexShrink: 1,
+            }}
+          >
+            {keywordEntries.map((entry) => {
+              const isShown = globalFrame >= entry.revealFrame;
+              const kwOpacity = isShown
+                ? Number(
+                    r5EaseOut((globalFrame - entry.revealFrame) / PRESENTATION_LINE_REVEAL_FRAMES).toFixed(4),
+                  )
+                : 0;
+              return (
+                <span
+                  key={`${entry.id}-kw`}
+                  data-page-keyword={entry.keyword}
+                  data-keyword-state={isShown ? 'revealed' : 'hidden'}
+                  style={{
+                    padding: geom.portrait ? '4px 14px' : '4px 18px',
+                    borderRadius: 999,
+                    backgroundColor: R5_PALETTE.surface,
+                    border: `2px solid ${R5_PALETTE.border}`,
+                    color: R5_PALETTE.navy,
+                    fontSize: geom.portrait ? 26 : PRESENTATION_MIN_SECONDARY_FONT_16X9,
+                    fontWeight: 700,
+                    lineHeight: 1.12,
+                    whiteSpace: 'nowrap',
+                    opacity: kwOpacity,
+                  }}
+                >
+                  {entry.keyword}
+                </span>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
       {/* Fixed bold Title header */}
@@ -428,7 +521,7 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
           width: geom.titleBox.width,
           height: geom.titleBox.height,
           display: 'flex',
-          alignItems: 'flex-start',
+          alignItems: 'center',
           overflow: 'hidden',
         }}
       >
@@ -448,7 +541,7 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
         </div>
       </div>
 
-      {/* Continuous reading-progress bar */}
+      {/* Static editorial divider (never a reading-progress bar) */}
       <div
         data-page-divider="true"
         style={{
@@ -459,19 +552,10 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
           height: geom.dividerBox.height,
           borderRadius: 999,
           backgroundColor: '#D9E1E5',
-          overflow: 'hidden',
         }}
-      >
-        <div
-          style={{
-            width: `${(pageProgress * 100).toFixed(2)}%`,
-            height: '100%',
-            backgroundColor: R5_PALETTE.tealDark,
-          }}
-        />
-      </div>
+      />
 
-      {/* Large steady illustration panel on Split Pages (~45% width, full body height, warm seamless cream backdrop) */}
+      {/* Steady illustration panel on Split Pages (~45% frame width, warm seamless cream backdrop) */}
       {geom.splitImageBox && page.illustrationPath && isValidRelativeAssetPath(page.illustrationPath) ? (
         <div
           data-page-illustration="true"
@@ -483,7 +567,7 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
             width: geom.splitImageBox.width,
             height: geom.splitImageBox.height,
             borderRadius: 26,
-            backgroundColor: '#FAF5E4',
+            backgroundColor: '#FDF7E5',
             border: '2px solid #E3DBC6',
             boxShadow: '0 12px 30px rgba(18, 48, 74, 0.08)',
             overflow: 'hidden',
@@ -500,17 +584,15 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
               width: '100%',
               height: '100%',
               objectFit: 'contain',
-              mixBlendMode: 'multiply',
-              transform: `translate3d(${imgTx}px, ${imgTy}px, 0) scale(${imgScale})`,
-              transformOrigin: 'center center',
             }}
           />
         </div>
       ) : null}
 
-      {/* Vertically balanced fixed list container (all lines laid out upfront so progressive reveal causes zero Y-shift) */}
+      {/* Vertically centered fixed list container (all lines laid out upfront so progressive reveal causes zero Y-shift) */}
       <div
         data-page-list="true"
+        data-vertical-align="center"
         style={{
           position: 'absolute',
           left: geom.listBox.left,
@@ -526,27 +608,19 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
       >
         {page.lines.map((line, idx) => {
           const isRevealed = globalFrame >= line.revealFrame;
-          const isActive = isRevealed && idx === activeLineIndex;
           const revealT = isRevealed
-            ? r5EaseOut((globalFrame - line.revealFrame) / LINE_REVEAL_FRAMES)
+            ? r5EaseOut((globalFrame - line.revealFrame) / PRESENTATION_LINE_REVEAL_FRAMES)
             : 0;
-          const lineDuration = Math.max(1, line.endFrame - line.revealFrame);
-          const lineProgress = isActive
-            ? r5Clamp01((globalFrame - line.revealFrame) / lineDuration)
-            : isRevealed
-              ? 1
-              : 0;
-
-          const rowOpacity = isRevealed
-            ? Number(((isActive ? 1 : 0.88) * revealT).toFixed(4))
-            : 0;
-          const rowTranslateY = isRevealed ? Number(((1 - revealT) * 10).toFixed(2)) : 10;
+          const rowOpacity = isRevealed ? Number(revealT.toFixed(4)) : 0;
+          const iconKind: PresentationPageLineIconKind =
+            line.iconKind ?? (line.kind === 'question' ? 'question' : line.kind === 'takeaway' ? 'takeaway' : 'point');
 
           return (
             <div
               key={line.id}
               data-page-line-index={idx}
-              data-line-state={isActive ? 'active' : isRevealed ? 'revealed' : 'hidden'}
+              data-line-state={isRevealed ? 'revealed' : 'hidden'}
+              data-line-icon={iconKind}
               data-line-font-size={geom.bodyFontSize}
               style={{
                 position: 'relative',
@@ -556,56 +630,47 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
                 padding: `${padY}px ${padX}px`,
                 minHeight: minCardHeight || undefined,
                 borderRadius: 20,
-                backgroundColor: isActive ? '#EAF7F6' : R5_PALETTE.surface,
-                backgroundImage: isActive
-                  ? `linear-gradient(90deg, #D5F1EE 0%, #D5F1EE ${(lineProgress * 100).toFixed(2)}%, #F2FAFA ${(lineProgress * 100).toFixed(2)}%, #F2FAFA 100%)`
-                  : undefined,
-                border: isActive
-                  ? `2.5px solid ${R5_PALETTE.tealDark}`
-                  : `2px solid ${R5_PALETTE.border}`,
-                boxShadow: isActive ? '0 8px 22px rgba(14, 110, 110, 0.12)' : '0 3px 10px rgba(18, 48, 74, 0.05)',
+                backgroundColor: R5_PALETTE.surface,
+                border: `2px solid ${R5_PALETTE.border}`,
+                boxShadow: '0 3px 10px rgba(18, 48, 74, 0.05)',
                 opacity: rowOpacity,
-                transform: `translate3d(0, ${rowTranslateY}px, 0)`,
                 overflow: 'hidden',
                 flexShrink: 0,
                 boxSizing: 'border-box',
               }}
             >
-              {/* Left accent indicator on active line */}
+              {/* Uniform left editorial accent stripe (identical on every line) */}
               <div
                 style={{
                   position: 'absolute',
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width: 9,
-                  backgroundColor: isActive ? R5_PALETTE.tealDark : R5_PALETTE.teal,
-                  opacity: isActive ? 1 : 0.35,
+                  width: 8,
+                  backgroundColor: R5_PALETTE.tealDark,
                 }}
               />
-              {/* Bullet marker / index */}
+              {/* Uniform neutral SVG cue icon badge */}
               <div
                 style={{
                   marginLeft: 6,
-                  width: geom.portrait ? 40 : 42,
-                  height: geom.portrait ? 40 : 42,
+                  width: geom.portrait ? 40 : 44,
+                  height: geom.portrait ? 40 : 44,
                   borderRadius: 999,
-                  backgroundColor: isActive ? R5_PALETTE.tealDark : R5_PALETTE.surfaceSoft,
-                  color: isActive ? '#FFFFFF' : R5_PALETTE.navy,
-                  fontSize: geom.portrait ? 24 : 26,
-                  fontWeight: 800,
+                  backgroundColor: R5_PALETTE.surfaceSoft,
+                  color: R5_PALETTE.tealDark,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
                 }}
               >
-                {line.kind === 'question' ? '?' : idx + 1}
+                <NeutralLineIcon kind={iconKind} size={geom.portrait ? 22 : 24} />
               </div>
               <div
                 style={{
                   fontSize: geom.bodyFontSize,
-                  fontWeight: isActive ? 800 : 600,
+                  fontWeight: 700,
                   lineHeight: 1.18,
                   color: R5_PALETTE.navy,
                   flex: 1,
@@ -613,27 +678,6 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
               >
                 {line.text}
               </div>
-              {/* Continuous reading progress line along bottom edge of active bullet */}
-              {isActive ? (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: 9,
-                    right: 0,
-                    bottom: 0,
-                    height: 5,
-                    backgroundColor: 'rgba(14, 110, 110, 0.15)',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${(lineProgress * 100).toFixed(2)}%`,
-                      height: '100%',
-                      backgroundColor: R5_PALETTE.tealDark,
-                    }}
-                  />
-                </div>
-              ) : null}
             </div>
           );
         })}
@@ -652,14 +696,13 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
             borderRadius: 20,
             backgroundColor: '#FFFFFF',
             border: `2.5px solid ${R5_PALETTE.tealDark}`,
-            boxShadow: '0 8px 22px rgba(14, 110, 110, 0.14)',
+            boxShadow: '0 6px 18px rgba(14, 110, 110, 0.1)',
             padding: geom.portrait ? '0 18px' : '0 28px',
             boxSizing: 'border-box',
             display: 'flex',
             alignItems: 'center',
             gap: geom.portrait ? 14 : 22,
             opacity: Number(footerEnter.toFixed(4)),
-            transform: `translate3d(0, ${Number(((1 - footerEnter) * 10).toFixed(2))}px, 0)`,
           }}
         >
           <div

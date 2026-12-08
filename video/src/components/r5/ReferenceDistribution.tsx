@@ -444,7 +444,7 @@ export const ReferenceDistribution: React.FC<ReferenceDistributionProps> = ({
                   style={{
                     padding: '8px 20px',
                     borderRadius: 999,
-                    backgroundColor: idx === shotLabels.length - 1 ? R5_PALETTE.tealDark : R5_PALETTE.navy,
+                    backgroundColor: R5_PALETTE.navy,
                     color: '#FFFFFF',
                     fontSize: portrait ? 30 : 36,
                     fontWeight: 800,

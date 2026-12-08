@@ -12,13 +12,19 @@ import {
 } from './displayText';
 import {
   computePresentationPageGeometry,
+  PRESENTATION_LINE_REVEAL_FRAMES,
   PRESENTATION_MIN_BODY_FONT_16X9,
   PRESENTATION_MIN_BODY_FONT_9X16,
   PRESENTATION_MIN_SECONDARY_FONT_16X9,
   PRESENTATION_MIN_TITLE_FONT_16X9,
+  PRESENTATION_SPLIT_IMAGE_WIDTH_RATIO_16X9,
   PresentationPage,
   resolveEffectivePresentationFooter,
 } from './PresentationPage';
+import {KeyPointCard, computeKeyPointCardGeometry} from './KeyPointCard';
+import {ScaleChain} from './ScaleChain';
+import {ZoomChain} from './ZoomChain';
+import {TakeawayCard} from './TakeawayCard';
 import {
   countLegacyShotTransitionsPerMinute,
   countPageTransitionsPerMinute,
@@ -367,8 +373,332 @@ describe('planPresentationTimeline & PresentationPage', () => {
       );
       expect(pEndHtml).toContain('data-layout="9:16"');
       expect(pEndHtml).toContain('data-has-footer="false"');
-      expect(pEndHtml).toContain('aria-label="Phụ đề đang đọc"');
+    expect(pEndHtml).toContain('aria-label="Phụ đề đang đọc"');
       expect(pEndHtml).not.toContain('data-page-footer="true"');
     }
+  });
+
+  it('3D.43: forbids active-line highlight, karaoke sweep, and narration-progress bars; revealed lines share identical static style after <=0.4s fade-in', () => {
+    expect(PRESENTATION_LINE_REVEAL_FRAMES / 30).toBeLessThanOrEqual(0.4);
+    expect(PRESENTATION_SPLIT_IMAGE_WIDTH_RATIO_16X9).toBeCloseTo(0.45, 2);
+
+    const scenes: Scene[] = [
+      makeScene({
+        id: 'S20',
+        script_line_id: 'N20',
+        start_frame: 0,
+        duration_frames: 240,
+        on_screen_text: 'Tách lịch nhịn ăn nghiên cứu với tự kiêng ở nhà',
+        narration: 'Nhịn ăn đang được nghiên cứu ngắn hạn cùng điều trị.',
+        resolved_shots: [
+          {
+            id: 'S20_SH01',
+            kind: 'story',
+            tier: null,
+            component: 'StoryShot',
+            asset_paths: ['assets/illustrations/medical-literature-stack.png'],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 0,
+            end_frame: 140,
+            actions: [],
+            text_windows: [
+              {kind: 'label', text: 'Nghiên cứu', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 140},
+            ],
+          },
+          {
+            id: 'S20_SH02',
+            kind: 'recap',
+            tier: null,
+            component: 'TakeawayCard',
+            asset_paths: ['assets/illustrations/medical-literature-stack.png'],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 140,
+            end_frame: 240,
+            actions: [],
+            text_windows: [
+              {kind: 'takeaway', text: 'Chưa thể làm căn cứ tự kiêng', claim_ids: ['C01'], exception_reason: null, start_frame: 140, end_frame: 240},
+            ],
+          },
+        ],
+      }),
+      makeScene({
+        id: 'S21',
+        script_line_id: 'N21',
+        start_frame: 240,
+        duration_frames: 360,
+        on_screen_text: 'Cập nhật 25/11/2026: tổng quan mới nhất tháng 09/2025',
+        narration: 'Phần cập nhật chốt ở ngày 25/11/2026. Tổng quan mới nhất công bố tháng 09/2025.',
+        resolved_shots: [
+          {
+            id: 'S21_SH01',
+            kind: 'mechanism',
+            tier: null,
+            component: 'ReferenceDistribution',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 0,
+            end_frame: 180,
+            actions: [],
+            text_windows: [
+              {kind: 'label', text: '25/11/2026', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 180},
+            ],
+          },
+          {
+            id: 'S21_SH02',
+            kind: 'story',
+            tier: null,
+            component: 'StoryShot',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 180,
+            end_frame: 360,
+            actions: [],
+            text_windows: [
+              {kind: 'label', text: 'Tháng 09/2025', claim_ids: [], exception_reason: null, start_frame: 180, end_frame: 360},
+            ],
+          },
+        ],
+      }),
+    ];
+
+    const timeline = planPresentationTimeline(scenes, SAMPLE_CONTRACT, null, 'youtube_long');
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0].kind).toBe('page');
+    if (timeline[0].kind !== 'page') return;
+    const page = timeline[0].page;
+
+    expect(page.layoutKind).toBe('list');
+    expect(page.endFrame - page.startFrame).toBeGreaterThanOrEqual(MIN_PRESENTATION_PAGE_FRAMES);
+    expect(page.lines.length).toBeGreaterThanOrEqual(2);
+
+    // After all lines finish fading in (<=0.4s), frames across steady narration must be byte-for-byte identical:
+    // proves zero color change, zero width/progress bar growth, and zero drifting gradient/text.
+    const lastReveal = page.lines[page.lines.length - 1].revealFrame;
+    const steadyFrameA = lastReveal + PRESENTATION_LINE_REVEAL_FRAMES + 2;
+    const steadyFrameB = Math.min(page.endFrame - 10, steadyFrameA + 45);
+    expect(steadyFrameB).toBeGreaterThan(steadyFrameA);
+
+    const htmlA = renderWithLayout(<PresentationPage page={page} frame={steadyFrameA} />, LAYOUTS.youtube_long);
+    const htmlB = renderWithLayout(<PresentationPage page={page} frame={steadyFrameB} />, LAYOUTS.youtube_long);
+
+    expect(htmlA).toBe(htmlB);
+    expect(htmlA).not.toContain('data-active-line-index');
+    expect(htmlA).not.toContain('data-line-state="active"');
+    expect(htmlA).not.toContain('linear-gradient');
+    expect(htmlA).not.toContain('#EAF7F6');
+    expect(htmlA).not.toContain('data-page-ambient');
+    expect(htmlA).toContain('data-vertical-align="center"');
+    expect(htmlA).toContain('justify-content:center');
+
+    // Static divider has NO inner width-growing progress child.
+    expect(htmlA).toMatch(/data-page-divider="true"[^>]*><\/div>/);
+
+    // Every revealed line card has IDENTICAL inline style (same background, border, shadow, opacity:1, no transform).
+    const lineStyleMatches = [
+      ...htmlA.matchAll(/data-page-line-index="\d+"[^>]*style="([^"]+)"/g),
+    ].map((m) => m[1]);
+    expect(lineStyleMatches.length).toBe(page.lines.length);
+    for (const styleAttr of lineStyleMatches) {
+      expect(styleAttr).toBe(lineStyleMatches[0]);
+      expect(styleAttr).toContain('opacity:1');
+      expect(styleAttr).not.toContain('transform');
+    }
+
+    // Neutral SVG icons and concise doctor-approved keywords appear quietly with lines.
+    expect(htmlA).toContain('data-line-icon="');
+    expect(htmlA).toContain('<svg ');
+    expect(htmlA).toContain('data-page-keywords="true"');
+    expect(htmlA).toContain('data-page-keyword="25/11/2026"');
+  });
+
+  it('3D.43: transitions page only on idea-block change while holding each page >= ~8s', () => {
+    const scenes: Scene[] = [
+      makeScene({
+        id: 'S07',
+        script_line_id: 'N07',
+        start_frame: 0,
+        duration_frames: 260,
+        on_screen_text: 'Tránh hạn chế năng lượng khi suy dinh dưỡng',
+        narration: 'Đang suy dinh dưỡng, cần tránh chế độ hạn chế năng lượng.',
+        resolved_shots: [
+          {
+            id: 'S07_SH01',
+            kind: 'story',
+            tier: null,
+            component: 'StoryShot',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 0,
+            end_frame: 130,
+            actions: [],
+            text_windows: [{kind: 'label', text: 'Suy dinh dưỡng', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 130}],
+          },
+          {
+            id: 'S07_SH02',
+            kind: 'recap',
+            tier: null,
+            component: 'TakeawayCard',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 130,
+            end_frame: 260,
+            actions: [],
+            text_windows: [{kind: 'takeaway', text: 'Tránh chế độ hạn chế năng lượng', claim_ids: ['C01'], exception_reason: null, start_frame: 130, end_frame: 260}],
+          },
+        ],
+      }),
+      makeScene({
+        id: 'S08',
+        script_line_id: 'N08',
+        start_frame: 260,
+        duration_frames: 70,
+        on_screen_text: 'Ăn kiêng chưa phải cách chữa ung thư.',
+        narration: 'Ăn kiêng chưa phải cách chữa ung thư.',
+        resolved_shots: [
+          {
+            id: 'S08_SH01',
+            kind: 'recap',
+            tier: null,
+            component: 'TakeawayCard',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 0,
+            end_frame: 70,
+            actions: [],
+            text_windows: [{kind: 'takeaway', text: 'Ăn kiêng chưa phải cách chữa ung thư.', claim_ids: ['C01'], exception_reason: null, start_frame: 0, end_frame: 70}],
+          },
+        ],
+      }),
+      // Block changes from B1 -> B4 (new major idea) -> must start a new Page!
+      makeScene({
+        id: 'S20',
+        script_line_id: 'N20',
+        start_frame: 330,
+        duration_frames: 260,
+        on_screen_text: 'Tách lịch nhịn ăn nghiên cứu với tự kiêng ở nhà',
+        narration: 'Nhịn ăn đang được nghiên cứu cùng điều trị nhưng chưa thể tự kiêng ở nhà.',
+        resolved_shots: [
+          {
+            id: 'S20_SH01',
+            kind: 'story',
+            tier: null,
+            component: 'StoryShot',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 0,
+            end_frame: 130,
+            actions: [],
+            text_windows: [{kind: 'label', text: 'Nghiên cứu', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 130}],
+          },
+          {
+            id: 'S20_SH02',
+            kind: 'recap',
+            tier: null,
+            component: 'TakeawayCard',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 130,
+            end_frame: 260,
+            actions: [],
+            text_windows: [{kind: 'takeaway', text: 'Chưa thể làm căn cứ tự kiêng', claim_ids: ['C01'], exception_reason: null, start_frame: 130, end_frame: 260}],
+          },
+        ],
+      }),
+    ];
+
+    const timeline = planPresentationTimeline(scenes, SAMPLE_CONTRACT, null, 'youtube_long');
+    expect(timeline).toHaveLength(2);
+    expect(timeline[0].kind).toBe('page');
+    expect(timeline[1].kind).toBe('page');
+    if (timeline[0].kind !== 'page' || timeline[1].kind !== 'page') return;
+
+    expect(timeline[0].page.blockId).toBe('B1');
+    expect(timeline[0].page.endFrame - timeline[0].page.startFrame).toBeGreaterThanOrEqual(MIN_PRESENTATION_PAGE_FRAMES);
+    expect(timeline[1].page.blockId).toBe('B4');
+    expect(timeline[1].page.endFrame - timeline[1].page.startFrame).toBeGreaterThanOrEqual(MIN_PRESENTATION_PAGE_FRAMES);
+    expect(timeline[1].page.startFrame).toBe(timeline[0].page.endFrame);
+  });
+
+  it('3D.43: removes progress bars, active-line highlights, and pulsing labels across KeyPointCard, TakeawayCard, ScaleChain, and ZoomChain', () => {
+    const shot = {
+      id: 'SH_AUDIT',
+      kind: 'recap' as const,
+      tier: 'organ',
+      component: 'TakeawayCard' as const,
+      asset_paths: ['assets/medanim/sample-organ.svg'],
+      question_ids: ['Q1'],
+      long_shot_reason: null,
+      start_frame: 0,
+      end_frame: 240,
+      actions: [
+        {actor: 'a', compartment: 'b', change: 'c1', outcome: 'o1', start_frame: 0, end_frame: 120},
+        {actor: 'a', compartment: 'b', change: 'c2', outcome: 'o2', start_frame: 120, end_frame: 240},
+      ],
+      text_windows: [
+        {kind: 'label' as const, text: 'Nhãn một', claim_ids: ['C01'], exception_reason: null, start_frame: 0, end_frame: 240},
+        {kind: 'label' as const, text: 'Nhãn hai', claim_ids: ['C02'], exception_reason: null, start_frame: 60, end_frame: 240},
+      ],
+    };
+
+    const kpItems = [
+      {id: 'kp-1', indexLabel: '01', text: 'Dòng thông tin thứ nhất rõ ràng', accentColor: '#18A6A6', startFrame: 0, endFrame: 120, claimIds: ['C01']},
+      {id: 'kp-2', indexLabel: '02', text: 'Dòng thông tin thứ hai rõ ràng', accentColor: '#F4B942', startFrame: 60, endFrame: 240, claimIds: ['C02']},
+    ];
+    const kpGeom = computeKeyPointCardGeometry({shot, layout: LAYOUTS.youtube_long, items: kpItems, frame: 100});
+    expect(kpGeom.motion).toEqual({tx: 0, ty: 0, scale: 1});
+    // Vertically centered in 16:9 frame
+    const kpTop = kpGeom.kickerBox.top;
+    const kpBottom = kpGeom.stackBox.top + kpGeom.stackBox.height;
+    expect(Math.abs(kpTop - (1080 - kpBottom))).toBeLessThanOrEqual(4);
+
+    const kpHtmlA = renderWithLayout(<KeyPointCard shot={shot} layout={LAYOUTS.youtube_long} kicker="ĐIỂM CHÍNH" items={kpItems} frame={100} />, LAYOUTS.youtube_long);
+    const kpHtmlB = renderWithLayout(<KeyPointCard shot={shot} layout={LAYOUTS.youtube_long} kicker="ĐIỂM CHÍNH" items={kpItems} frame={180} />, LAYOUTS.youtube_long);
+    expect(kpHtmlA).toBe(kpHtmlB);
+    expect(kpHtmlA).not.toContain('data-keypoint-active=');
+    expect(kpHtmlA).not.toContain('bottom:0;height:6px');
+
+    const tcHtmlA = renderWithLayout(<TakeawayCard shot={shot} layout={LAYOUTS.youtube_long} assets={[]} text="Chốt ngắn gọn dễ hiểu" claimIds={['C01']} frame={30} />, LAYOUTS.youtube_long);
+    const tcHtmlB = renderWithLayout(<TakeawayCard shot={shot} layout={LAYOUTS.youtube_long} assets={[]} text="Chốt ngắn gọn dễ hiểu" claimIds={['C01']} frame={180} />, LAYOUTS.youtube_long);
+    expect(tcHtmlA).toBe(tcHtmlB);
+
+    const scHtml = renderWithLayout(
+      <ScaleChain
+        shot={{...shot, component: 'ScaleChain'}}
+        layout={LAYOUTS.youtube_long}
+        tiers={[{id: 'organ', label: 'Gan'}]}
+        anatomy={{subject: 'muscle_protein_turnover', state: 'normal', severity: 0, motion: 'x'}}
+        frame={150}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(scHtml).not.toContain('data-scalechain-cue-steps');
+    expect(scHtml).not.toContain('data-label-newest');
+
+    const zcHtml = renderWithLayout(
+      <ZoomChain
+        shot={{...shot, component: 'ZoomChain'}}
+        layout={LAYOUTS.youtube_long}
+        assets={[{path: 'assets/medanim/sample-organ.svg', author: 'A', license: 'CC0'}]}
+        fromAnchor={{tierId: 'organ', x: 0.35, y: 0.45}}
+        toAnchor={{tierId: 'organ', x: 0.6, y: 0.55}}
+        landmarks={[
+          {id: 'l1', label: 'Mốc một', x: 0.3, y: 0.4, claimIds: ['C01']},
+          {id: 'l2', label: 'Mốc hai', x: 0.6, y: 0.5, claimIds: ['C02']},
+        ]}
+        frame={150}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(zcHtml).not.toContain('data-landmark-active=');
+    expect(zcHtml).not.toContain('opacity:0.68');
   });
 });
