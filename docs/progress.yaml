@@ -986,10 +986,10 @@ phases:
     updated: '2026-12-06'
   - id: '3D.40'
     title: 'Không đốt lượt chấm vào bản dựng chưa đổi; hội chẩn biết lượt sửa đã hỏng'
-    status: doing
+    status: done
     owner: agy (trong 3D.42)
-    note: '[2026-12-08: 3a85970 đã chặn chấm bản dựng cũ/không đổi; phần còn lại gộp vào 3D.42, agy kiểm lại bằng replay] PYH-001 23:14: đóng phiếu dev sau lượt sửa hỏng (lỗi xuống dòng) làm xưởng dựng lại và chấm lại bản dựng không đổi, tốn lượt chấm 5/6; hội chẩn ghi "issue vẫn mở sau khi giao sửa" dù bản sửa chưa từng được áp. Phụ đề 9:16 còn tách "nghiên | cứu" sang hai trang. Bộ kiểm storyboard chưa đo tỉ lệ thời lượng thẻ chữ (D1 ≤15%): bản vòng 3 PYH-001 có 73% thẻ vẫn qua validate.'
-    updated: '2026-12-06'
+    note: '[2026-12-08: xong trong 3D.42, đã merge c96643f] [2026-12-08: 3a85970 đã chặn chấm bản dựng cũ/không đổi; phần còn lại gộp vào 3D.42, agy kiểm lại bằng replay] PYH-001 23:14: đóng phiếu dev sau lượt sửa hỏng (lỗi xuống dòng) làm xưởng dựng lại và chấm lại bản dựng không đổi, tốn lượt chấm 5/6; hội chẩn ghi "issue vẫn mở sau khi giao sửa" dù bản sửa chưa từng được áp. Phụ đề 9:16 còn tách "nghiên | cứu" sang hai trang. Bộ kiểm storyboard chưa đo tỉ lệ thời lượng thẻ chữ (D1 ≤15%): bản vòng 3 PYH-001 có 73% thẻ vẫn qua validate.'
+    updated: '2026-12-08'
   - id: '3D.39'
     title: 'Chạy từng lượt: chờ không phải lỗi, cập nhật app không tự bật xưởng, không mất kết quả duyệt'
     status: done
@@ -1022,13 +1022,13 @@ phases:
     updated: '2026-12-07'
   - id: '3D.42'
     title: 'Kiểm trước cổng rút từ lần rà PYH-001 (hình lặp/lệch lời, credit và nhãn nội bộ, biểu đồ sai cách, mạch TOFU/MOFU/BOFU, không tốn lượt chấm cho bản không đổi)'
-    status: doing
+    status: done
     owner: agy
-    note: '[2026-12-08 11:5x: commit 1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001 r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework] 2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
+    note: '[2026-12-08: đã merge master c96643f (squash); pytest 4503 đạt, 4 bỏ qua; ruff sạch. Việc sau: cắt gọn dữ liệu test 830 KB] [2026-12-08 11:5x: commit 1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001 r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework] 2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
     updated: '2026-12-08'
   - id: '3D.43'
     title: 'Trình bày theo trang làm mẫu dùng chung: không bôi nổi dòng đang đọc, không quét màu, trang đứng đủ lâu'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-08: quy tắc bác sĩ ghi ở profiles/doctor-feedback.yaml (slug chung, 12:30). Mẫu PresentationPage của pyh001-rework còn tô đậm dòng đang nói và vạch màu chạy dưới thẻ; sửa trên nhánh feat/3d43-presentation-rule (từ pyh001-rework 3d523be), chỉ test và ảnh tĩnh, không dựng lại 001, không merge. Đã xong trên nhánh (0c7371a): Vitest 620/620, tsc sạch, ảnh tĩnh 844/390 px không còn dòng bị tô nổi hay vạch chạy; chờ bác sĩ duyệt merge (sau pyh001-rework, trước 3D.42).'
+    note: '[2026-12-08: đã merge master d443c13; Vitest 620/620, tsc sạch] 2026-12-08: quy tắc bác sĩ ghi ở profiles/doctor-feedback.yaml (slug chung, 12:30). Mẫu PresentationPage của pyh001-rework còn tô đậm dòng đang nói và vạch màu chạy dưới thẻ; sửa trên nhánh feat/3d43-presentation-rule (từ pyh001-rework 3d523be), chỉ test và ảnh tĩnh, không dựng lại 001, không merge. Đã xong trên nhánh (0c7371a): Vitest 620/620, tsc sạch, ảnh tĩnh 844/390 px không còn dòng bị tô nổi hay vạch chạy; chờ bác sĩ duyệt merge (sau pyh001-rework, trước 3D.42).'
     updated: '2026-12-08'
