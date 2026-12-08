@@ -808,7 +808,7 @@ phases:
     title: 'Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước'
     status: doing
     owner: claude
-    note: 'PYH-001 bản 004 và PYH-004 đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
+    note: '[2026-12-08 12:30: anh Tú tạm duyệt bản xem trước PYH-001 r004 lúc 12:02 (scratch v\p, nhánh pyh001-rework 3d523be) để khép vòng sửa hình; không phải lệnh đăng, không phải duyệt thay đổi y khoa] PYH-001 bản 004 và PYH-004 đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
     updated: '2026-12-05'
   - id: '3D.7'
     title: 'Thêm thực quản, động mạch chủ ngực vào danh mục 3D cho PYH-002'
@@ -1025,4 +1025,10 @@ phases:
     status: doing
     owner: agy
     note: '[2026-12-08 11:5x: commit 1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001 r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework] 2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
+    updated: '2026-12-08'
+  - id: '3D.43'
+    title: 'Trình bày theo trang làm mẫu dùng chung: không bôi nổi dòng đang đọc, không quét màu, trang đứng đủ lâu'
+    status: doing
+    owner: agy
+    note: '2026-12-08: quy tắc bác sĩ ghi ở profiles/doctor-feedback.yaml (slug chung, 12:30). Mẫu PresentationPage của pyh001-rework còn tô đậm dòng đang nói và vạch màu chạy dưới thẻ; sửa trên nhánh feat/3d43-presentation-rule (từ pyh001-rework 3d523be), chỉ test và ảnh tĩnh, không dựng lại 001, không merge.'
     updated: '2026-12-08'
