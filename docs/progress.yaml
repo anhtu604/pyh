@@ -986,9 +986,9 @@ phases:
     updated: '2026-12-06'
   - id: '3D.40'
     title: 'Không đốt lượt chấm vào bản dựng chưa đổi; hội chẩn biết lượt sửa đã hỏng'
-    status: todo
-    owner: codex
-    note: 'PYH-001 23:14: đóng phiếu dev sau lượt sửa hỏng (lỗi xuống dòng) làm xưởng dựng lại và chấm lại bản dựng không đổi, tốn lượt chấm 5/6; hội chẩn ghi "issue vẫn mở sau khi giao sửa" dù bản sửa chưa từng được áp. Phụ đề 9:16 còn tách "nghiên | cứu" sang hai trang. Bộ kiểm storyboard chưa đo tỉ lệ thời lượng thẻ chữ (D1 ≤15%): bản vòng 3 PYH-001 có 73% thẻ vẫn qua validate.'
+    status: doing
+    owner: agy (trong 3D.42)
+    note: '[2026-12-08: 3a85970 đã chặn chấm bản dựng cũ/không đổi; phần còn lại gộp vào 3D.42, agy kiểm lại bằng replay] PYH-001 23:14: đóng phiếu dev sau lượt sửa hỏng (lỗi xuống dòng) làm xưởng dựng lại và chấm lại bản dựng không đổi, tốn lượt chấm 5/6; hội chẩn ghi "issue vẫn mở sau khi giao sửa" dù bản sửa chưa từng được áp. Phụ đề 9:16 còn tách "nghiên | cứu" sang hai trang. Bộ kiểm storyboard chưa đo tỉ lệ thời lượng thẻ chữ (D1 ≤15%): bản vòng 3 PYH-001 có 73% thẻ vẫn qua validate.'
     updated: '2026-12-06'
   - id: '3D.39'
     title: 'Chạy từng lượt: chờ không phải lỗi, cập nhật app không tự bật xưởng, không mất kết quả duyệt'
@@ -1014,3 +1014,15 @@ phases:
     owner: agy
     note: 'Xong trong 3D.38 (c4af081): bộ kiểm storyboard chặn action giữ chỗ, mã nội bộ và ReferenceDistribution không số liệu; PYH-002/004/006 sẽ bị bắt khi chạy lại.'
     updated: '2026-12-06'
+  - id: '3D.41'
+    title: 'PYH-002: rà và chuẩn bị bản sửa ba cảnh 3D S05/S06/S16 (chỉ phần trình bày)'
+    status: doing
+    owner: claude
+    note: 'Agy đã xong bản đề xuất (ngoài thư mục dự án): S16 trở lại 3D khung cổ–ngực, S06 nhãn chỗ hẹp và động mạch chủ tách rõ; trường y khoa khóa giữ nguyên hash. Chờ anh Tú quyết áp vào dự án; nên áp sau khi bản sửa chuyển động 3D (6edff97, nhánh PYH-001) vào master.'
+    updated: '2026-12-07'
+  - id: '3D.42'
+    title: 'Kiểm trước cổng rút từ lần rà PYH-001 (hình lặp/lệch lời, credit và nhãn nội bộ, biểu đồ sai cách, mạch TOFU/MOFU/BOFU, không tốn lượt chấm cho bản không đổi)'
+    status: doing
+    owner: agy
+    note: '2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
+    updated: '2026-12-08'
