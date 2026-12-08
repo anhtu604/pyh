@@ -17,10 +17,15 @@ import {
   CREDIT_MAX_PAGE_FRAMES,
   CREDIT_MAX_PAGE_SECONDS,
   CreditCard,
+  formatCreditAssetName,
+  formatCreditLicenseUrl,
 } from './CreditCard';
 import {
   computeDistributionGeometry,
+  parseForestPlotSpec,
+  parseVennOverlapSpec,
   ReferenceDistribution,
+  selectReferenceDistributionMode,
 } from './ReferenceDistribution';
 import {
   computeScaleChainAnatomyState,
@@ -44,6 +49,17 @@ import {
   VnLabSheet,
 } from './VnLabSheet';
 import {computeZoomChainGeometry, ZoomChain} from './ZoomChain';
+import {
+  KEY_POINT_CARD_MIN_CONTENT_FONT_16X9,
+  KEY_POINT_CARD_MIN_SECONDARY_FONT_16X9,
+  KEY_POINT_MIN_WORDS,
+  KeyPointCard,
+  buildKeyPointCardModel,
+  computeKeyPointCardGeometry,
+  countKeyPointWords,
+  isCompleteKeyPoint,
+} from './KeyPointCard';
+import {captionContrastRatio} from '../Captions';
 
 vi.mock('remotion', () => ({
   AbsoluteFill: 'div',
@@ -133,7 +149,7 @@ describe('ScaleChain', () => {
     // Must not hardcode liver-specific tiers.
     expect(html).not.toContain('Tiểu thùy');
     expect(html).not.toContain('Xoang mạch');
-    expect(html).toContain(R5_PALETTE.teal);
+    expect(html).toContain(R5_PALETTE.tealDark);
 
     if (label === '9:16') {
       expect(geom.compacted).toBe(true);
@@ -413,7 +429,7 @@ describe('ZoomChain', () => {
     expect(landmarksIdx).toBeGreaterThan(cameraIdx);
     expect(firstPillIdx).toBeGreaterThan(landmarksIdx);
     expect(html).toContain('data-landmark-leader=');
-    expect(html).toContain('font-size:30px');
+    expect(html).toContain('font-size:34px');
     expect(html).toContain(`color:${R5_PALETTE.navy}`);
   });
 
@@ -475,7 +491,7 @@ describe('ZoomChain', () => {
     });
     expect(f120Geom.landmarkBoxes[0].visible).toBe(true);
     expect(f120Geom.landmarkBoxes[0].active).toBe(false);
-    expect(f120Geom.landmarkBoxes[0].opacity).toBe(0.58);
+    expect(f120Geom.landmarkBoxes[0].opacity).toBe(0.68);
     expect(f120Geom.landmarkBoxes[1].visible).toBe(true);
     expect(f120Geom.landmarkBoxes[1].active).toBe(true);
     expect(f120Geom.landmarkBoxes[2].visible).toBe(false);
@@ -615,6 +631,115 @@ describe('ZoomChain', () => {
       }
     }
   });
+
+  it.each([
+    ['16:9', LAYOUTS.youtube_long],
+    ['9:16', LAYOUTS.vertical_clip],
+  ] as const)(
+    'keeps entire organ uncropped inside stageSafeBox and keeps all landmark labels clear of organ/stage across every frame in %s',
+    (label, layout) => {
+      const shot = makeShot({
+        id: 'S05_SH01',
+        component: 'ZoomChain',
+        tier: 'physiology',
+        start_frame: 0,
+        end_frame: 114,
+        asset_paths: ['assets/r5/servier-liver-gallbladder.png'],
+        actions: [
+          {
+            actor: 'gan_tao_duong',
+            compartment: 'so_do_gan_sinh_ly',
+            change: 'tach_sinh_ly_khoi_ket_cuc_u',
+            outcome: 'chua_noi_u_lon_hay_chet',
+            start_frame: 0,
+            end_frame: 114,
+          },
+        ],
+      });
+      const assets: R5RevisionAsset[] = [
+        {
+          id: 'liver',
+          path: 'assets/r5/servier-liver-gallbladder.png',
+          author: 'Servier Medical Art',
+          license: 'CC-BY-4.0',
+        },
+      ];
+      const landmarks = [
+        {id: 'S05_SH01-lm-0', label: 'Tạo đường', x: 0.28, y: 0.34, claimIds: [], startFrame: 0, endFrame: 70},
+        {id: 'S05_SH01-lm-1', label: 'Chưa nói được', x: 0.52, y: 0.56, claimIds: [], startFrame: 70, endFrame: 114},
+      ];
+      const scaleTiers: ScaleTier[] = [
+        {id: 'tier-0', label: 'Sinh lý'},
+        {id: 'tier-1', label: 'Bằng chứng'},
+      ];
+      const scaleGeom = computeScaleChainGeometry(layout, scaleTiers, 'tier-1');
+
+      // Sweep every frame (including peak zoom and an aggressive maxZoomScale=2.2 caller override).
+      for (const maxZoomScale of [undefined, 2.2]) {
+        for (let f = 0; f <= 114; f += 6) {
+          const geom = computeZoomChainGeometry({
+            shot,
+            layout,
+            assets,
+            fromAnchor: {tierId: 'physiology', x: 0.38, y: 0.46},
+            toAnchor: {tierId: 'physiology', x: 0.62, y: 0.54, radius: 48},
+            landmarks,
+            maxZoomScale,
+            frame: f,
+          });
+
+          // 1. Organ bounding box must remain 100% inside stageSafeBox, stageBox, and frame safe bounds.
+          expect(geom.organScreenBox.left).toBeGreaterThanOrEqual(geom.stageSafeBox.left - 0.5);
+          expect(geom.organScreenBox.top).toBeGreaterThanOrEqual(geom.stageSafeBox.top - 0.5);
+          expect(geom.organScreenBox.left + geom.organScreenBox.width).toBeLessThanOrEqual(
+            geom.stageSafeBox.left + geom.stageSafeBox.width + 0.5,
+          );
+          expect(geom.organScreenBox.top + geom.organScreenBox.height).toBeLessThanOrEqual(
+            geom.stageSafeBox.top + geom.stageSafeBox.height + 0.5,
+          );
+          expect(geom.organScreenBox.left).toBeGreaterThanOrEqual(geom.stageBox.left);
+          expect(geom.organScreenBox.top).toBeGreaterThanOrEqual(geom.stageBox.top);
+          expect(geom.organScreenBox.left + geom.organScreenBox.width).toBeLessThanOrEqual(
+            geom.stageBox.left + geom.stageBox.width,
+          );
+          expect(geom.organScreenBox.top + geom.organScreenBox.height).toBeLessThanOrEqual(
+            geom.stageBox.top + geom.stageBox.height,
+          );
+
+          // Organ must never sit behind orientation badges or ScaleChain.
+          expect(boxesIntersect(geom.organScreenBox, scaleGeom.box)).toBe(false);
+          for (const badge of geom.orientationBadgeBoxes) {
+            expect(boxesIntersect(geom.organScreenBox, badge)).toBe(false);
+          }
+
+          // 2. Every visible landmark pill must stay outside organScreenBox and stageBox,
+          // inside the safe frame, clear of badges/ScaleChain, and non-overlapping with other pills.
+          const visible = geom.landmarkBoxes.filter((item) => item.visible);
+          expect(visible.length).toBeGreaterThanOrEqual(1);
+          for (const item of visible) {
+            expect(boxesIntersect(item.box, geom.organScreenBox)).toBe(false);
+            expect(boxesIntersect(item.box, geom.stageBox)).toBe(false);
+            expect(boxesIntersect(item.box, scaleGeom.box)).toBe(false);
+            for (const badge of geom.orientationBadgeBoxes) {
+              expect(boxesIntersect(item.box, badge)).toBe(false);
+            }
+            expect(item.box.left).toBeGreaterThanOrEqual(0);
+            expect(item.box.top).toBeGreaterThanOrEqual(0);
+            expect(item.box.left + item.box.width).toBeLessThanOrEqual(layout.frame.width);
+            expect(item.box.top + item.box.height).toBeLessThanOrEqual(layout.frame.height);
+            if (label === '9:16') {
+              assertClearsPortraitCaptions(item.box, layout);
+            }
+          }
+          for (let i = 0; i < visible.length; i += 1) {
+            for (let j = i + 1; j < visible.length; j += 1) {
+              expect(boxesIntersect(visible[i].box, visible[j].box)).toBe(false);
+            }
+          }
+        }
+      }
+    },
+  );
 });
 
 describe('TakeawayCard', () => {
@@ -1300,17 +1425,15 @@ describe('StoryShot', () => {
 
       expect(geom.brandBox).not.toBeNull();
       expect(geom.mascotBox).not.toBeNull();
-      expect(geom.creditBox).not.toBeNull();
+      expect(geom.creditBox).toBeNull();
       expect(html).toContain('data-story-brand-logo="true"');
       expect(html).toContain('static://assets/brand/pyh-logo.svg');
       expect(html).toContain('data-story-mascot="true"');
-      expect(html).toContain('data-story-credit="true"');
-      expect(html).toContain('Protect Your Health · Y học dự phòng');
+      expect(html).not.toContain('data-story-credit="true"');
 
       if (label === '9:16') {
         assertClearsPortraitCaptions(geom.brandBox!, layout);
         assertClearsPortraitCaptions(geom.mascotBox!, layout);
-        assertClearsPortraitCaptions(geom.creditBox!.box, layout);
       }
     },
   );
@@ -1393,4 +1516,533 @@ describe('StoryShot', () => {
       ).toThrow(/SH-STORY-VISUAL.*licensed asset or a scene mascot/i);
     },
   );
+});
+
+describe('KeyPointCard & mobile readability', () => {
+  it.each([
+    ['16:9', LAYOUTS.youtube_long],
+    ['9:16', LAYOUTS.vertical_clip],
+  ] as const)(
+    'renders PYH-003-style complete-thought cards from approved text with >= 44px body / >= 34px kicker in 16:9 and safe layout in %s',
+    (label, layout) => {
+      const shot = makeShot({
+        id: 'S49_SH03',
+        component: 'TakeawayCard',
+        kind: 'recap',
+        tier: null,
+        start_frame: 0,
+        end_frame: 180,
+        asset_paths: ['assets/illustrations/underfed-patient-table.png'],
+        actions: [
+          {
+            actor: 'nguoi_xem',
+            compartment: 'khung',
+            change: 'doc',
+            outcome: 'ro',
+            start_frame: 0,
+            end_frame: 180,
+          },
+        ],
+        text_windows: [
+          {kind: 'takeaway', text: 'Tăng ăn chưa đủ chặn hao hụt', claim_ids: ['C12'], exception_reason: null, start_frame: 0, end_frame: 180},
+        ],
+      });
+      const fakeScene = {
+        id: 'S49',
+        start_frame: 0,
+        duration_frames: 180,
+        narration: 'Suy mòn không chỉ do ăn ít mà còn đi cùng viêm và thay đổi chuyển hóa.',
+        on_screen_text: 'Suy mòn gồm ăn kém, viêm và chuyển hóa — cần chăm sóc đa mặt',
+        visual: 'whiteboard' as const,
+        visual_assets: [],
+        script_line_id: 'N49',
+      };
+      const model = buildKeyPointCardModel(fakeScene, shot, null);
+      expect(model.kicker).toBe('ĐIỀU CẦN NHỚ');
+      expect(model.items.map((i) => i.indexLabel)).toEqual(['01', '02', '03']);
+      expect(model.items[0].text).toBe('Tăng ăn chưa đủ chặn hao hụt');
+      expect(model.items[1].text).toBe('Suy mòn gồm ăn kém, viêm và chuyển hóa');
+      expect(model.items[2].text).toBe('Cần chăm sóc đa mặt');
+      for (const item of model.items) {
+        expect(countKeyPointWords(item.text)).toBeGreaterThanOrEqual(KEY_POINT_MIN_WORDS);
+      }
+
+      const geom0 = computeKeyPointCardGeometry({
+        shot,
+        layout,
+        items: model.items,
+        mascot: {assetPath: 'assets/brand/thinking.png', pose: 'thinking'},
+        frame: 0,
+      });
+      const geom30 = computeKeyPointCardGeometry({
+        shot,
+        layout,
+        items: model.items,
+        mascot: {assetPath: 'assets/brand/thinking.png', pose: 'thinking'},
+        frame: 30,
+      });
+
+      if (label === '16:9') {
+        expect(geom0.textFontSize).toBeGreaterThanOrEqual(KEY_POINT_CARD_MIN_CONTENT_FONT_16X9);
+        expect(geom0.kickerFontSize).toBeGreaterThanOrEqual(KEY_POINT_CARD_MIN_SECONDARY_FONT_16X9);
+        expect(geom0.indexFontSize).toBeGreaterThanOrEqual(KEY_POINT_CARD_MIN_CONTENT_FONT_16X9);
+      } else {
+        assertClearsPortraitCaptions(geom0.stackBox, layout);
+        for (const box of geom0.itemBoxes) {
+          assertClearsPortraitCaptions(box, layout);
+        }
+      }
+
+      // Non-overlapping cards inside frame bounds with continuous motion.
+      for (let i = 0; i < geom0.itemBoxes.length; i += 1) {
+        const b = geom0.itemBoxes[i];
+        expect(b.left).toBeGreaterThanOrEqual(0);
+        expect(b.left + b.width).toBeLessThanOrEqual(layout.frame.width);
+        expect(b.top).toBeGreaterThanOrEqual(0);
+        expect(b.top + b.height).toBeLessThanOrEqual(layout.frame.height);
+        for (let j = i + 1; j < geom0.itemBoxes.length; j += 1) {
+          expect(boxesIntersect(b, geom0.itemBoxes[j])).toBe(false);
+        }
+      }
+      expect(Math.hypot(geom30.motion.tx - geom0.motion.tx, geom30.motion.ty - geom0.motion.ty)).toBeGreaterThan(1);
+
+      const html = renderWithLayout(
+        <KeyPointCard
+          shot={shot}
+          layout={layout}
+          kicker={model.kicker}
+          items={model.items}
+          suppressedAssetPath="assets/illustrations/underfed-patient-table.png"
+          frame={15}
+        />,
+        layout,
+      );
+      expect(html).toContain('data-r5-component="KeyPointCard"');
+      expect(html).toContain('01');
+      expect(html).toContain('02');
+      expect(html).toContain('03');
+      expect(html).not.toContain('underfed-patient-table.png" style=');
+    },
+  );
+
+  it('rejects < 4-word fragments (S37 regression: drops "Nền tảng" and "Chưa tự xóa" and never pads to 3 rows)', () => {
+    // Word-count rule: strictly >= 4 words.
+    expect(isCompleteKeyPoint('Nền tảng')).toBe(false);
+    expect(isCompleteKeyPoint('Chưa tự xóa')).toBe(false);
+    expect(isCompleteKeyPoint('Tổng quan')).toBe(false);
+    expect(isCompleteKeyPoint('Kiêng kéo dài')).toBe(false);
+    expect(isCompleteKeyPoint('Cần chăm sóc đa mặt')).toBe(true);
+    expect(isCompleteKeyPoint('Ăn đủ đạm mỗi ngày')).toBe(true);
+
+    // Exact S37_SH02 reproduction.
+    const s37Shot = makeShot({
+      id: 'S37_SH02',
+      component: 'StoryShot',
+      kind: 'story',
+      tier: null,
+      start_frame: 179,
+      end_frame: 350,
+      asset_paths: ['assets/illustrations/protein-rich-meal-tray.png'],
+      actions: [
+        {
+          actor: 'nguoi_benh',
+          compartment: 'bua_an',
+          change: 'giu_suc',
+          outcome: 'khong_tu_xoa_suy_mon',
+          start_frame: 179,
+          end_frame: 350,
+        },
+      ],
+      text_windows: [
+        {kind: 'label', text: 'Nền tảng', claim_ids: [], exception_reason: null, start_frame: 179, end_frame: 260},
+        {kind: 'label', text: 'Chưa tự xóa', claim_ids: [], exception_reason: null, start_frame: 260, end_frame: 350},
+      ],
+    });
+    const s37Scene = {
+      id: 'S37',
+      start_frame: 0,
+      duration_frames: 350,
+      narration:
+        'Ăn đủ đạm và đủ năng lượng là bước giữ sức cần làm ngay trong lúc điều trị. Thử nghiệm trực tiếp về chuyện này đúng là chưa nhiều. Nhưng đây vẫn là nền tảng thiết yếu. Chỉ cần nhớ một điều: một mình bữa ăn chưa tự xóa hết được suy mòn.',
+      on_screen_text: 'Khuyến cáo mạnh về đạm nhưng chưa hứa hết suy mòn',
+      visual: 'whiteboard' as const,
+      visual_assets: [{path: 'assets/illustrations/protein-rich-meal-tray.png', role: 'whiteboard' as const}],
+      script_line_id: 'N37',
+    };
+
+    const model = buildKeyPointCardModel(s37Scene, s37Shot, null);
+    expect(model.items).toHaveLength(1);
+    expect(model.items[0].text).toBe('Khuyến cáo mạnh về đạm nhưng chưa hứa hết suy mòn');
+    expect(model.items.some((i) => i.text.includes('Nền tảng'))).toBe(false);
+    expect(model.items.some((i) => i.text.includes('Chưa tự xóa'))).toBe(false);
+    for (const item of model.items) {
+      expect(countKeyPointWords(item.text)).toBeGreaterThanOrEqual(KEY_POINT_MIN_WORDS);
+    }
+
+    const html = renderWithLayout(
+      <KeyPointCard
+        shot={s37Shot}
+        layout={LAYOUTS.youtube_long}
+        kicker={model.kicker}
+        items={model.items}
+        suppressedAssetPath="assets/illustrations/protein-rich-meal-tray.png"
+        frame={220}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(html).toContain('Khuyến cáo mạnh về đạm nhưng chưa hứa hết suy mòn');
+    expect(html).not.toContain('Nền tảng');
+    expect(html).not.toContain('Chưa tự xóa');
+    // Single-row card should not show a lonely "01" index badge.
+    expect(html).not.toContain('data-keypoint-index="01"');
+  });
+
+  it('enforces >= 4.5:1 WCAG contrast and >= 34px secondary / >= 44px content font sizes in 16:9 across R5 components', () => {
+    const contrastPairs: Array<[string, string]> = [
+      [R5_PALETTE.navy, R5_PALETTE.surface],
+      [R5_PALETTE.navy, R5_PALETTE.bg],
+      [R5_PALETTE.bg, R5_PALETTE.navy],
+      [R5_PALETTE.yellow, R5_PALETTE.navy],
+      [R5_PALETTE.navy, R5_PALETTE.yellow],
+      ['#FFFFFF', R5_PALETTE.tealDark],
+      [R5_PALETTE.tealDark, R5_PALETTE.bg],
+      [R5_PALETTE.muted, R5_PALETTE.surface],
+      [R5_PALETTE.muted, R5_PALETTE.bg],
+      ['#6EE7E7', R5_PALETTE.navy],
+      ['#D9E2EC', R5_PALETTE.navy],
+    ];
+    for (const [fg, bg] of contrastPairs) {
+      expect(captionContrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+
+    const extractMinFontPx = (html: string): number => {
+      const cssSizes = [...html.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
+      const svgSizes = [...html.matchAll(/font-size="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
+      const all = [...cssSizes, ...svgSizes];
+      expect(all.length).toBeGreaterThan(0);
+      return Math.min(...all);
+    };
+
+    const shot16 = makeShot({id: 'SH-READ-16', component: 'TakeawayCard', kind: 'story'});
+    const takeawayHtml = renderWithLayout(
+      <TakeawayCard
+        shot={shot16}
+        layout={LAYOUTS.youtube_long}
+        assets={revisionAssets}
+        text="Cần bằng chứng trên người bệnh"
+        claimIds={['C11']}
+        tag="Chốt"
+        stageVisual={{assetPath: 'assets/illustrations/calendar-study-timeline.png'}}
+        frame={15}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(extractMinFontPx(takeawayHtml)).toBeGreaterThanOrEqual(34);
+    expect(takeawayHtml).toContain('font-size:44px');
+
+    const storyShot = makeShot({
+      id: 'SH-STORY-READ',
+      component: 'StoryShot',
+      kind: 'story',
+      tier: null,
+      text_windows: [
+        {kind: 'label', text: 'Suy dinh dưỡng', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 90},
+      ],
+    });
+    const storyHtml = renderWithLayout(
+      <StoryShot
+        shot={storyShot}
+        layout={LAYOUTS.youtube_long}
+        assets={revisionAssets}
+        sceneVisual={{assetPath: 'assets/illustrations/pr4-02-s07-meal-assessment-desk.png'}}
+        frame={15}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(extractMinFontPx(storyHtml)).toBeGreaterThanOrEqual(34);
+
+    const creditHtml = renderWithLayout(
+      <CreditCard shot={makeShot({component: 'CreditCard', kind: 'credit'})} layout={LAYOUTS.youtube_long} assets={revisionAssets} frame={15} />,
+      LAYOUTS.youtube_long,
+    );
+    expect(extractMinFontPx(creditHtml)).toBeGreaterThanOrEqual(34);
+    expect(creditHtml).toContain('font-size:44px');
+  });
+
+  it('classifies ReferenceDistribution modes and renders Forest Plot + Venn Overlap without bell curve', () => {
+    const forestShot = makeShot({
+      id: 'S27_SH01',
+      component: 'ReferenceDistribution',
+      kind: 'story',
+      tier: null,
+      text_windows: [
+        {kind: 'label', text: 'Dải sai số', claim_ids: ['C10'], exception_reason: null, start_frame: 0, end_frame: 69},
+        {kind: 'label', text: '2 phía', claim_ids: ['C10'], exception_reason: null, start_frame: 0, end_frame: 69},
+      ],
+    });
+    const forestScene = {
+      id: 'S27',
+      start_frame: 0,
+      duration_frames: 200,
+      narration: 'Nói dễ hiểu thì dải sai số thống kê còn nghiêng sang cả hai phía quanh vạch cân bằng.',
+      on_screen_text: 'RR 1,038 (KTC 95%: 0,844–1,278) chứa mức 1',
+      visual: 'whiteboard' as const,
+      visual_assets: [],
+    };
+    expect(selectReferenceDistributionMode(forestScene, forestShot)).toBe('forest_plot');
+    const forestSpec = parseForestPlotSpec(forestScene, forestShot)!;
+    expect(forestSpec.pointValue).toBeCloseTo(1.038, 3);
+    expect(forestSpec.lowValue).toBeCloseTo(0.844, 3);
+    expect(forestSpec.highValue).toBeCloseTo(1.278, 3);
+
+    const forestHtml = renderWithLayout(
+      <ReferenceDistribution
+        shot={forestShot}
+        layout={LAYOUTS.youtube_long}
+        title={forestScene.on_screen_text}
+        points={[]}
+        bands={[]}
+        mode="forest_plot"
+        forestSpec={forestSpec}
+        shotLabels={['Dải sai số', '2 phía']}
+        shotNote={forestScene.narration}
+        frame={30}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(forestHtml).toContain('data-distribution-mode="forest_plot"');
+    expect(forestHtml).toContain('data-forest-plot="true"');
+    expect(forestHtml).toContain('Vạch cân bằng (1,0)');
+    expect(forestHtml).toContain('RR 1,038');
+    expect(forestHtml).toContain('0,844');
+    expect(forestHtml).toContain('1,278');
+    expect(forestHtml).not.toContain('data-distribution-curve="true"');
+    expect(forestHtml).not.toContain('phân phối chuẩn');
+
+    const vennShot = makeShot({
+      id: 'S31_SH01',
+      component: 'ReferenceDistribution',
+      kind: 'story',
+      tier: null,
+      text_windows: [
+        {kind: 'label', text: '2 tổng quan', claim_ids: ['C11'], exception_reason: null, start_frame: 0, end_frame: 67},
+      ],
+    });
+    const vennScene = {
+      id: 'S31',
+      start_frame: 0,
+      duration_frames: 200,
+      narration: 'Hai bài tổng quan có thể dùng chung một số nghiên cứu gốc, nhưng đo hai thứ khác nhau. Một bên là cân nặng và chuyển hóa, bên kia là hiệu quả điều trị khối u.',
+      on_screen_text: 'Hai tổng quan có thể trùng nghiên cứu, không cộng dồn',
+      visual: 'whiteboard' as const,
+      visual_assets: [],
+    };
+    expect(selectReferenceDistributionMode(vennScene, vennShot)).toBe('venn_overlap');
+    const vennSpec = parseVennOverlapSpec(vennScene, vennShot);
+    const vennHtml = renderWithLayout(
+      <ReferenceDistribution
+        shot={vennShot}
+        layout={LAYOUTS.youtube_long}
+        title={vennScene.on_screen_text}
+        points={[]}
+        bands={[]}
+        mode="venn_overlap"
+        vennSpec={vennSpec}
+        shotLabels={['2 tổng quan']}
+        shotNote={vennScene.narration}
+        frame={20}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(vennHtml).toContain('data-distribution-mode="venn_overlap"');
+    expect(vennHtml).toContain('data-venn-circle="left"');
+    expect(vennHtml).toContain('data-venn-circle="right"');
+    expect(vennHtml).toContain('Cân nặng và');
+    expect(vennHtml).toContain('Hiệu quả điều');
+    expect(vennHtml).not.toContain('data-distribution-curve="true"');
+
+    // Dates / study counts / protein g/kg classify as key_point_card.
+    const dateShot = makeShot({
+      id: 'S21_SH01',
+      component: 'ReferenceDistribution',
+      kind: 'story',
+      tier: null,
+      text_windows: [{kind: 'label', text: 'Ngày 25/11/2026', claim_ids: ['C09'], exception_reason: null, start_frame: 0, end_frame: 53}],
+    });
+    expect(
+      selectReferenceDistributionMode(
+        {...vennScene, id: 'S21', on_screen_text: 'Cập nhật 25/11/2026: tổng quan mới nhất tháng 09/2025', narration: 'Phần cập nhật.'},
+        dateShot,
+      ),
+    ).toBe('key_point_card');
+  });
+
+  it('prevents non-question assertions under CÂU HỎI CẦN HỎI (S30_SH03 regression) and supports ScaleChain bottom clearance + paired ZoomChain', () => {
+    const s30Shot = makeShot({
+      id: 'S30_SH03',
+      component: 'TakeawayCard',
+      kind: 'story',
+      tier: null,
+      start_frame: 336,
+      end_frame: 422,
+      actions: [],
+      text_windows: [
+        {kind: 'question', text: 'Cách ăn có giống, đo kết quả gì?', claim_ids: ['C11'], exception_reason: null, start_frame: 336, end_frame: 422},
+      ],
+    });
+    const s30Scene = {
+      id: 'S30',
+      start_frame: 0,
+      duration_frames: 422,
+      narration: 'Các nghiên cứu ấy được thực hiện ngoài Việt Nam. Kết luận về quản lý cân nặng nhắm tới người thừa cân hoặc béo phì, nên khó áp thẳng cho người đang suy mòn. Khi ai đưa bạn một kết quả nghiên cứu, hãy hỏi: người tham gia giống mình ở đâu, cách ăn có giống không, và họ đo kết quả gì?',
+      on_screen_text: 'Khó áp kết luận quản lý cân nặng sang người suy mòn',
+      visual: 'whiteboard' as const,
+      visual_assets: [],
+    };
+    const model = buildKeyPointCardModel(s30Scene, s30Shot, null);
+    expect(model.kicker).toBe('CÂU HỎI CẦN HỎI');
+    expect(model.items.every((item) => item.text.endsWith('?'))).toBe(true);
+    expect(model.items.some((item) => item.text.includes('Khó áp kết luận'))).toBe(false);
+
+    // ScaleChain reserves bottom padding when cue dots are shown.
+    const multiActionShot = makeShot({
+      id: 'S10_SH01',
+      component: 'ScaleChain',
+      tier: 'physiology',
+      start_frame: 0,
+      end_frame: 314,
+      actions: [
+        {actor: 'a', compartment: 'b', change: 'recycle', outcome: 'o1', start_frame: 0, end_frame: 148},
+        {actor: 'a', compartment: 'b', change: 'withdraw', outcome: 'o2', start_frame: 148, end_frame: 314},
+      ],
+    });
+    const scaleHtml = renderWithLayout(
+      <ScaleChain
+        shot={multiActionShot}
+        layout={LAYOUTS.youtube_long}
+        tiers={[{id: 'physiology', label: 'Sinh lý'}]}
+        anatomy={{subject: 'muscle_protein_turnover', state: 'normal', severity: 0, motion: 'x'}}
+        frame={50}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(scaleHtml).toContain('padding-bottom:52px');
+    expect(scaleHtml).toContain('data-scalechain-cue-steps="true"');
+
+    // CreditCard maps raw slugs to Vietnamese titles and renders license_url >= 34px.
+    const slugAsset: R5RevisionAsset = {
+      id: 'servier-liver-gallbladder',
+      path: 'assets/r5/servier-liver-gallbladder.png',
+      name: 'servier-liver-gallbladder',
+      author: 'Servier Medical Art (Laboratoires Servier)',
+      repository: 'smart.servier.com',
+      license: 'CC BY 4.0',
+      license_url: 'https://creativecommons.org/licenses/by/4.0/',
+    };
+    expect(formatCreditAssetName(slugAsset)).toContain('Hình giải phẫu gan và túi mật');
+    expect(formatCreditLicenseUrl('CC BY-SA 4.0')).toBe('creativecommons.org/licenses/by-sa/4.0/');
+    const slugCreditHtml = renderWithLayout(
+      <CreditCard
+        shot={makeShot({component: 'CreditCard', kind: 'credit'})}
+        layout={LAYOUTS.youtube_long}
+        assets={[slugAsset]}
+        frame={15}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(slugCreditHtml).toContain('Hình giải phẫu gan và túi mật');
+    expect(slugCreditHtml).not.toContain('>servier-liver-gallbladder<');
+    expect(slugCreditHtml).toContain('creativecommons.org/licenses/by/4.0/');
+    const cssSizes = [...slugCreditHtml.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
+    expect(Math.min(...cssSizes)).toBeGreaterThanOrEqual(34);
+
+    // Fix #1: Internal ASCII keys/slugs (pathology, organ, filenames) must never leak as visible breadcrumb text.
+    const internalOnlyTiers: ScaleTier[] = [
+      {id: 'pathology', label: 'pathology'},
+      {id: 'energy_protein', label: 'energy_protein'},
+    ];
+    const hiddenBreadcrumbHtml = renderWithLayout(
+      <ScaleChain
+        shot={makeShot({id: 'S18_SH01', component: 'ScaleChain', tier: 'pathology'})}
+        layout={LAYOUTS.youtube_long}
+        tiers={internalOnlyTiers}
+        anatomy={{subject: 'muscle_wasting_section', state: 'diseased', severity: 0.7, motion: 'y'}}
+        diagramId="scale_vs_muscle_composition"
+        frame={20}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    expect(hiddenBreadcrumbHtml).not.toContain('data-r5-component="ScaleChain"');
+    expect(hiddenBreadcrumbHtml).not.toContain('>pathology<');
+    expect(hiddenBreadcrumbHtml).not.toContain('energy_protein');
+    expect(hiddenBreadcrumbHtml).toContain('data-view="scale_composition"');
+
+    // Fix #3: ReferenceDistribution ForestPlot (S27) and VennOverlap (S31) all labels >= 34px on 16:9.
+    const s27Scene = {
+      id: 'S27',
+      start_frame: 0,
+      duration_frames: 200,
+      narration: 'Dải sai số thống kê còn nghiêng sang cả hai phía quanh vạch cân bằng.',
+      on_screen_text: 'RR 1,038 (KTC 95%: 0,844–1,278) chứa mức 1',
+      visual: 'whiteboard' as const,
+      visual_assets: [],
+    };
+    const s27Shot = makeShot({
+      id: 'S27_SH01',
+      component: 'ReferenceDistribution',
+      tier: 'evidence',
+      text_windows: [{kind: 'label', text: 'Dải sai số', claim_ids: ['C10'], exception_reason: null, start_frame: 0, end_frame: 90}],
+    });
+    const fpMode = selectReferenceDistributionMode(s27Scene, s27Shot);
+    expect(fpMode).toBe('forest_plot');
+    const fpHtml = renderWithLayout(
+      <ReferenceDistribution
+        shot={s27Shot}
+        layout={LAYOUTS.youtube_long}
+        assets={[]}
+        title={s27Scene.on_screen_text}
+        points={[]}
+        bands={[]}
+        markers={[]}
+        mode="forest_plot"
+        forestSpec={parseForestPlotSpec(s27Scene, s27Shot)!}
+        shotLabels={['Dải sai số']}
+        frame={30}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    const fpCssSizes = [...fpHtml.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
+    const fpSvgSizes = [...fpHtml.matchAll(/font-size="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
+    expect(Math.min(...fpCssSizes, ...fpSvgSizes)).toBeGreaterThanOrEqual(34);
+
+    const s31Scene = {
+      id: 'S31',
+      start_frame: 0,
+      duration_frames: 200,
+      narration: 'Hai bài tổng quan có thể dùng chung một số nghiên cứu gốc, nhưng đo hai thứ khác nhau.',
+      on_screen_text: 'Hai tổng quan có thể trùng nghiên cứu, không cộng dồn',
+      visual: 'whiteboard' as const,
+      visual_assets: [],
+    };
+    const s31Shot = makeShot({id: 'S31_SH01', component: 'ReferenceDistribution', tier: 'evidence'});
+    const vennHtml = renderWithLayout(
+      <ReferenceDistribution
+        shot={s31Shot}
+        layout={LAYOUTS.youtube_long}
+        assets={[]}
+        title={s31Scene.on_screen_text}
+        points={[]}
+        bands={[]}
+        markers={[]}
+        mode="venn_overlap"
+        vennSpec={parseVennOverlapSpec(s31Scene, s31Shot)!}
+        shotLabels={['2 tổng quan']}
+        frame={30}
+      />,
+      LAYOUTS.youtube_long,
+    );
+    const vennCssSizes = [...vennHtml.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
+    const vennSvgSizes = [...vennHtml.matchAll(/font-size="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
+    expect(Math.min(...vennCssSizes, ...vennSvgSizes)).toBeGreaterThanOrEqual(34);
+  });
 });

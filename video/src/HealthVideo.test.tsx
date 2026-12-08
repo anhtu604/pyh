@@ -2,7 +2,7 @@ import React from 'react';
 // @ts-expect-error @types/react-dom is not installed
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
-import {HealthVideo} from './HealthVideo';
+import {collectVideoCreditAssets, HealthVideo} from './HealthVideo';
 import {Anatomy3DScene} from './anatomy3d/Anatomy3DScene';
 import {VisualAsset} from './components/VisualAsset';
 import {SceneMotionOverlay} from './motion/SceneMotionOverlay';
@@ -513,5 +513,123 @@ describe('HealthVideo visual asset layer', () => {
     expect(() => renderToStaticMarkup(<HealthVideo {...missingResolved} />)).toThrow(
       /S01.*resolved_shots/i,
     );
+  });
+
+  it('collects r5_assets, anatomy_3d credits (Z-Anatomy, BodyParts3D, HuBMAP), illustrations, and music into S51 CreditCard', () => {
+    const r5Contract = {
+      questions: [
+        {id: 'Q1', text: 'Hỏi 1?', hook_line_id: 'L01', answer_line_ids: ['L02']},
+        {id: 'Q2', text: 'Hỏi 2?', hook_line_id: 'L01', answer_line_ids: ['L03']},
+      ],
+      blocks: [
+        {id: 'B1', line_ids: ['L01', 'L02', 'L03'], question_ids: ['Q1', 'Q2'], takeaway_line_id: 'L02', professional_update: true},
+      ],
+    };
+    const liverAsset = {
+      id: 'servier-liver-gallbladder',
+      path: 'assets/r5/servier-liver-gallbladder.png',
+      title: 'servier-liver-gallbladder',
+      author: 'Servier Medical Art (Laboratoires Servier)',
+      repository: 'smart.servier.com',
+      license: 'CC BY 4.0' as const,
+      license_url: 'https://creativecommons.org/licenses/by/4.0/',
+      source_page: 'https://smart.servier.com/smart_image/liver-and-gallbladder/',
+      sha256: 'b'.repeat(64),
+    };
+    const props = parseRenderInput({
+      title: 'Credit collection test',
+      audio_file: 'audio/narration.wav',
+      quality_profile: 'r5_v1',
+      r5_contract: r5Contract,
+      r5_assets: [liverAsset],
+      format_profile: 'youtube_long',
+      width: 1920,
+      height: 1080,
+      scenes: [
+        {
+          schema_version: '1.0',
+          id: 'S01',
+          start_frame: 0,
+          duration_frames: 90,
+          narration: 'Minh họa.',
+          visual: 'whiteboard',
+          visual_assets: [{path: 'assets/illustrations/rice-bowl-table.png', role: 'whiteboard'}],
+          resolved_shots: [
+            {
+              id: 'S01_SH01',
+              kind: 'story',
+              tier: null,
+              component: 'StoryShot',
+              asset_paths: ['assets/illustrations/rice-bowl-table.png'],
+              question_ids: ['Q1'],
+              long_shot_reason: null,
+              start_frame: 0,
+              end_frame: 90,
+              actions: [],
+              text_windows: [],
+            },
+          ],
+        },
+        {
+          schema_version: '1.0',
+          id: 'S03',
+          start_frame: 90,
+          duration_frames: 90,
+          narration: 'Gan.',
+          visual: 'anatomy_3d',
+          anatomy3d: {
+            clipSrc: 'anatomy3d/gan.mp4',
+            anchors: {fps: 30, width: 1920, height: 1080, frames: {}},
+            zoomChain: ['Gan'],
+            zoomSteps: [{fromFrame: 0, tier: 'Gan'}],
+            labels: [],
+            credit: 'Mô hình 3D: Z-Anatomy (CC BY-SA 4.0) · BodyParts3D © DBCLS (CC BY 4.0) · HuBMAP HRA (CC BY 4.0)',
+          },
+        },
+        {
+          schema_version: '1.0',
+          id: 'S51',
+          start_frame: 180,
+          duration_frames: 246,
+          narration: 'Cảm ơn.',
+          visual: 'brand_outro',
+          visual_assets: [
+            {path: 'assets/brand/pyh-logo.svg', role: 'brand'},
+            {path: 'assets/brand/thumbs_up.png', role: 'mascot', pose: 'thumbs_up'},
+          ],
+          resolved_shots: [
+            {
+              id: 'S51_SH01',
+              kind: 'credit',
+              tier: null,
+              component: 'CreditCard',
+              asset_paths: ['assets/r5/servier-liver-gallbladder.png'],
+              question_ids: ['Q1'],
+              long_shot_reason: null,
+              start_frame: 0,
+              end_frame: 246,
+              actions: [],
+              text_windows: [{kind: 'credit', text: 'Credit', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 90}],
+            },
+          ],
+        },
+      ],
+    });
+
+    const collected = collectVideoCreditAssets({
+      r5_assets: props.r5_assets,
+      scenes: props.scenes,
+      audio_file: props.audio_file,
+    });
+    expect(collected.some((a) => a.author.includes('Z-Anatomy') && a.license === 'CC BY-SA 4.0')).toBe(true);
+    expect(collected.some((a) => a.author.includes('BodyParts3D'))).toBe(true);
+    expect(collected.some((a) => a.name?.includes('HuBMAP HRA'))).toBe(true);
+    expect(collected.some((a) => a.license === 'Apache-2.0')).toBe(true);
+    expect(collected.some((a) => a.license === 'MIT')).toBe(true);
+
+    const html = renderToStaticMarkup(<HealthVideo {...props} />);
+    expect(html).toContain('Hình giải phẫu gan và túi mật');
+    expect(html).toContain('Z-Anatomy');
+    expect(html).toContain('creativecommons.org/licenses/by-sa/4.0/');
   });
 });

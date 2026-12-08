@@ -450,3 +450,33 @@ def test_anatomy_cache_miss_reports_scene_failure(tmp_path, monkeypatch, anatomy
     assert read_yaml(neighbor)["status"] == "ok"
     assert approval.read_bytes() == approved
     assert not incidents.open_tickets(tmp_path)
+
+
+def test_anatomy3d_render_props_syncs_organ_zoom_dissolve_and_return() -> None:
+    scene = Scene(
+        id="S03",
+        start_frame=822,
+        duration_frames=366,
+        narration="Đoạn một.\nĐoạn hai.\nĐoạn ba.",
+        script_line_id="N03",
+        visual="anatomy_3d",
+        anatomy3d=storyboard.Anatomy3DSpec(
+            template="organ_zoom",
+            organs=("liver", "kidney_left", "kidney_right"),
+            zoom_chain=("Cơ thể", "Gan", "Tiểu thùy gan"),
+            beats=(
+                storyboard.Anatomy3DBeat(line=1, tier="Cơ thể"),
+                storyboard.Anatomy3DBeat(line=2, tier="Gan"),
+                storyboard.Anatomy3DBeat(line=3, tier="Tiểu thùy gan", histology="hepatic_lobule", glycogen="deplete"),
+            ),
+            labels=(storyboard.Anatomy3DLabel(line=2, anchor="liver", text="Gan"),),
+        ),
+    )
+    anchors = storyboard.Anatomy3DProjectedAnchors(fps=30, width=1920, height=1080, frames={"1": {"liver": [960.0, 540.0]}})
+    props = storyboard.anatomy3d_render_props(scene, (0, 110, 250), "anatomy3d/test/clip.mp4", anchors)
+    assert [(s.fromFrame, s.tier) for s in props.zoomSteps] == [
+        (0, "Cơ thể"),
+        (110, "Gan"),
+        (149, "Tiểu thùy gan"),
+        (298, "Gan"),
+    ]

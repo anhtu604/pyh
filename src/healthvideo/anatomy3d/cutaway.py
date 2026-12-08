@@ -26,7 +26,7 @@ DEFAULT_LAYER_PRIORITY: dict[str, int] = {
     "renal_pyramid": 5,
     "renal_papilla": 6,
     "renal_pelvis": 7,
-    "hilum": 7,
+    "hilum": 4,
     "muscle_fascicle": 3,
     "muscle_belly": 1,
     "other": 2,
@@ -60,6 +60,78 @@ def _compute_plane_basis(plane_no: Any) -> tuple[Any, Any]:
     return u, v
 
 
+def _close_small_boundary_holes(bm: Any, max_loop_edges: int = 64) -> None:
+    """Seal small open boundary loops (e.g. HuBMAP papilla openings) before bisecting."""
+    import bmesh
+
+    boundary = [e for e in bm.edges if e.is_boundary]
+    if not boundary:
+        return
+    vert_to_edges: dict[int, list[Any]] = {}
+    for e in boundary:
+        vert_to_edges.setdefault(e.verts[0].index, []).append(e)
+        vert_to_edges.setdefault(e.verts[1].index, []).append(e)
+    seen_edges: set[int] = set()
+    fill_edges: list[Any] = []
+    for e in boundary:
+        if e.index in seen_edges:
+            continue
+        comp: list[Any] = []
+        stack = [e]
+        seen_edges.add(e.index)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for v in cur.verts:
+                for ne in vert_to_edges.get(v.index, ()):
+                    if ne.index not in seen_edges:
+                        seen_edges.add(ne.index)
+                        stack.append(ne)
+        if 3 <= len(comp) <= max_loop_edges:
+            fill_edges.extend(comp)
+    if fill_edges:
+        bmesh.ops.holes_fill(bm, edges=fill_edges, sides=0)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+
+def _prune_tiny_face_islands(
+    bm: Any,
+    min_island_faces: int = 12,
+    min_main_faces: int = 24,
+) -> None:
+    """Remove tiny disconnected debris face islands produced by grazing plane cuts."""
+    import bmesh
+
+    faces = list(bm.faces)
+    if len(faces) < min_main_faces:
+        return
+    seen: set[int] = set()
+    islands: list[list[Any]] = []
+    for f in faces:
+        if f.index in seen:
+            continue
+        comp: list[Any] = []
+        stack = [f]
+        seen.add(f.index)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for edge in cur.edges:
+                for nf in edge.link_faces:
+                    if nf.index not in seen:
+                        seen.add(nf.index)
+                        stack.append(nf)
+        islands.append(comp)
+    if len(islands) <= 1 or max(len(c) for c in islands) < min_main_faces:
+        return
+    to_del = [f for comp in islands if len(comp) < min_island_faces for f in comp]
+    if to_del:
+        bmesh.ops.delete(bm, geom=to_del, context="FACES")
+        loose_verts = [v for v in bm.verts if not v.link_faces]
+        if loose_verts:
+            bmesh.ops.delete(bm, geom=loose_verts, context="VERTS")
+
+
 def planar_cutaway_object(
     src_obj: Any,
     plane_co: tuple[float, float, float] | Any,
@@ -72,11 +144,15 @@ def planar_cutaway_object(
     name_prefix: str | None = None,
     uv_project: bool = True,
     normal_offset: float = 0.0,
+    z_range: tuple[float, float] | None = None,
+    fill_source_holes: bool = False,
 ) -> CutawayResult:
     """Slice a single mesh with a plane (`plane_co`, `plane_no`).
 
     The side in the direction of `plane_no` (e.g. anterior `-Y`) is removed from `body_obj`
     and optionally preserved in `cap_obj` so it can fade away during animation.
+    When `z_range=(z_lo, z_hi)` is provided, only the mid-belly band `[z_lo, z_hi]` is sliced
+    while the distal (`z <= z_lo`) and proximal (`z >= z_hi`) tendon ends stay completely intact.
     """
     import bmesh
     import bpy
@@ -91,54 +167,166 @@ def planar_cutaway_object(
     bm = bmesh.new()
     bm.from_mesh(src_obj.data)
     bm.transform(src_obj.matrix_world)
-    res = bmesh.ops.bisect_plane(
-        bm,
-        geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
-        plane_co=shifted_co,
-        plane_no=p_no,
-        clear_outer=True,
-        clear_inner=False,
-    )
-    cut_edges = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
-    cut_verts = [g.co.copy() for g in res["geom_cut"] if isinstance(g, bmesh.types.BMVert)]
+    if fill_source_holes:
+        _close_small_boundary_holes(bm, max_loop_edges=64)
 
     cap_faces: set[Any] = set()
-    if cut_edges:
-        cap = bmesh.ops.triangle_fill(bm, edges=cut_edges, use_beauty=True)
-        cap_faces = {g for g in cap["geom"] if isinstance(g, bmesh.types.BMFace)}
+    cut_verts: list[Any] = []
+    if z_range is not None:
+        z_lo, z_hi = float(z_range[0]), float(z_range[1])
+        if z_hi <= z_lo:
+            raise ValueError(f"z_range must satisfy z_hi > z_lo, got {z_range!r}")
 
-    bm.normal_update()
-    for f in cap_faces:
-        if f.normal.dot(p_no) < 0.0:
-            f.normal_flip()
+        bm_distal = bm.copy()
+        bmesh.ops.bisect_plane(
+            bm_distal,
+            geom=bm_distal.verts[:] + bm_distal.edges[:] + bm_distal.faces[:],
+            plane_co=Vector((0.0, 0.0, z_lo)),
+            plane_no=Vector((0.0, 0.0, 1.0)),
+            clear_outer=True,
+            clear_inner=False,
+        )
+        for f in bm_distal.faces:
+            f.material_index = 0
+            f.smooth = True
 
-    if uv_project and cap_faces:
-        u_axis, v_axis = _compute_plane_basis(p_no)
-        us = [(v - shifted_co).dot(u_axis) for v in cut_verts] if cut_verts else [0.0, 1.0]
-        vs = [(v - shifted_co).dot(v_axis) for v in cut_verts] if cut_verts else [0.0, 1.0]
-        u_min, u_max = min(us), max(us)
-        v_min, v_max = min(vs), max(vs)
-        u_span = max(u_max - u_min, 1e-5)
-        v_span = max(v_max - v_min, 1e-5)
-        uv_layer = bm.loops.layers.uv.verify()
-        for f in bm.faces:
-            if f in cap_faces:
-                f.material_index = 1 if cut_face_mat is not None else 0
-                f.smooth = False
-                for lp in f.loops:
-                    rel = lp.vert.co - shifted_co
-                    lp[uv_layer].uv = ((rel.dot(u_axis) - u_min) / u_span, (rel.dot(v_axis) - v_min) / v_span)
-            else:
-                f.material_index = 0
-                f.smooth = True
+        bm_proximal = bm.copy()
+        bmesh.ops.bisect_plane(
+            bm_proximal,
+            geom=bm_proximal.verts[:] + bm_proximal.edges[:] + bm_proximal.faces[:],
+            plane_co=Vector((0.0, 0.0, z_hi)),
+            plane_no=Vector((0.0, 0.0, -1.0)),
+            clear_outer=True,
+            clear_inner=False,
+        )
+        for f in bm_proximal.faces:
+            f.material_index = 0
+            f.smooth = True
+
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+            plane_co=Vector((0.0, 0.0, z_lo)),
+            plane_no=Vector((0.0, 0.0, -1.0)),
+            clear_outer=True,
+            clear_inner=False,
+        )
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+            plane_co=Vector((0.0, 0.0, z_hi)),
+            plane_no=Vector((0.0, 0.0, 1.0)),
+            clear_outer=True,
+            clear_inner=False,
+        )
+        res = bmesh.ops.bisect_plane(
+            bm,
+            geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+            plane_co=shifted_co,
+            plane_no=p_no,
+            clear_outer=True,
+            clear_inner=False,
+        )
+        cut_edges = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+        cut_verts = [g.co.copy() for g in res["geom_cut"] if isinstance(g, bmesh.types.BMVert)]
+        if cut_edges:
+            cap = bmesh.ops.triangle_fill(bm, edges=cut_edges, use_beauty=True)
+            cap_faces = {g for g in cap["geom"] if isinstance(g, bmesh.types.BMFace)}
+
+        bm.normal_update()
+        for f in cap_faces:
+            if f.normal.dot(p_no) < 0.0:
+                f.normal_flip()
+
+        if uv_project and cap_faces:
+            u_axis, v_axis = _compute_plane_basis(p_no)
+            us = [(v - shifted_co).dot(u_axis) for v in cut_verts] if cut_verts else [0.0, 1.0]
+            vs = [(v - shifted_co).dot(v_axis) for v in cut_verts] if cut_verts else [0.0, 1.0]
+            u_min, u_max = min(us), max(us)
+            v_min, v_max = min(vs), max(vs)
+            u_span = max(u_max - u_min, 1e-5)
+            v_span = max(v_max - v_min, 1e-5)
+            uv_layer = bm.loops.layers.uv.verify()
+            for f in bm.faces:
+                if f in cap_faces:
+                    f.material_index = 1 if cut_face_mat is not None else 0
+                    f.smooth = False
+                    for lp in f.loops:
+                        rel = lp.vert.co - shifted_co
+                        lp[uv_layer].uv = ((rel.dot(u_axis) - u_min) / u_span, (rel.dot(v_axis) - v_min) / v_span)
+                else:
+                    f.material_index = 0
+                    f.smooth = True
+        else:
+            for f in bm.faces:
+                if f in cap_faces:
+                    f.material_index = 1 if cut_face_mat is not None else 0
+                    f.smooth = False
+                else:
+                    f.material_index = 0
+                    f.smooth = True
+
+        for end_bm in (bm_distal, bm_proximal):
+            if len(end_bm.faces) > 0:
+                me_end = bpy.data.meshes.new("_tmp_cut_end")
+                end_bm.to_mesh(me_end)
+                bm.from_mesh(me_end)
+                bpy.data.meshes.remove(me_end)
+            end_bm.free()
+        if len(bm.verts) > 0:
+            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+        bm.normal_update()
     else:
-        for f in bm.faces:
-            if f in cap_faces:
-                f.material_index = 1 if cut_face_mat is not None else 0
-                f.smooth = False
-            else:
-                f.material_index = 0
-                f.smooth = True
+        res = bmesh.ops.bisect_plane(
+            bm,
+            geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+            plane_co=shifted_co,
+            plane_no=p_no,
+            clear_outer=True,
+            clear_inner=False,
+        )
+        cut_edges = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+        cut_verts = [g.co.copy() for g in res["geom_cut"] if isinstance(g, bmesh.types.BMVert)]
+
+        if cut_edges:
+            cap = bmesh.ops.triangle_fill(bm, edges=cut_edges, use_beauty=True)
+            cap_faces = {g for g in cap["geom"] if isinstance(g, bmesh.types.BMFace)}
+
+        _prune_tiny_face_islands(bm)
+        cap_faces = {f for f in cap_faces if f.is_valid}
+
+        bm.normal_update()
+        for f in cap_faces:
+            if f.normal.dot(p_no) < 0.0:
+                f.normal_flip()
+
+        if uv_project and cap_faces:
+            u_axis, v_axis = _compute_plane_basis(p_no)
+            us = [(v - shifted_co).dot(u_axis) for v in cut_verts] if cut_verts else [0.0, 1.0]
+            vs = [(v - shifted_co).dot(v_axis) for v in cut_verts] if cut_verts else [0.0, 1.0]
+            u_min, u_max = min(us), max(us)
+            v_min, v_max = min(vs), max(vs)
+            u_span = max(u_max - u_min, 1e-5)
+            v_span = max(v_max - v_min, 1e-5)
+            uv_layer = bm.loops.layers.uv.verify()
+            for f in bm.faces:
+                if f in cap_faces:
+                    f.material_index = 1 if cut_face_mat is not None else 0
+                    f.smooth = False
+                    for lp in f.loops:
+                        rel = lp.vert.co - shifted_co
+                        lp[uv_layer].uv = ((rel.dot(u_axis) - u_min) / u_span, (rel.dot(v_axis) - v_min) / v_span)
+                else:
+                    f.material_index = 0
+                    f.smooth = True
+        else:
+            for f in bm.faces:
+                if f in cap_faces:
+                    f.material_index = 1 if cut_face_mat is not None else 0
+                    f.smooth = False
+                else:
+                    f.material_index = 0
+                    f.smooth = True
 
     bm.normal_update()
     me_body = bpy.data.meshes.new(f"{prefix}_cut")
@@ -160,6 +348,24 @@ def planar_cutaway_object(
         bm_c = bmesh.new()
         bm_c.from_mesh(src_obj.data)
         bm_c.transform(src_obj.matrix_world)
+        if z_range is not None:
+            z_lo, z_hi = float(z_range[0]), float(z_range[1])
+            bmesh.ops.bisect_plane(
+                bm_c,
+                geom=bm_c.verts[:] + bm_c.edges[:] + bm_c.faces[:],
+                plane_co=Vector((0.0, 0.0, z_lo)),
+                plane_no=Vector((0.0, 0.0, -1.0)),
+                clear_outer=True,
+                clear_inner=False,
+            )
+            bmesh.ops.bisect_plane(
+                bm_c,
+                geom=bm_c.verts[:] + bm_c.edges[:] + bm_c.faces[:],
+                plane_co=Vector((0.0, 0.0, z_hi)),
+                plane_no=Vector((0.0, 0.0, 1.0)),
+                clear_outer=True,
+                clear_inner=False,
+            )
         res_c = bmesh.ops.bisect_plane(
             bm_c,
             geom=bm_c.verts[:] + bm_c.edges[:] + bm_c.faces[:],
@@ -203,6 +409,7 @@ def planar_cutaway_multipart(
     layer_priority: dict[str, int] | None = None,
     z_bias_step: float = 0.00018,
     remove_sources: bool = True,
+    fill_buckets: set[str] | None = None,
 ) -> MultiPartCutawayResult:
     """Slice a multi-part anatomical assembly (e.g. HuBMAP kidney or muscle group) without z-fighting.
 
@@ -240,6 +447,7 @@ def planar_cutaway_multipart(
             name_prefix=obj.name,
             uv_project=True,
             normal_offset=offset,
+            fill_source_holes=bool(fill_buckets and bucket in fill_buckets),
         )
         out.body_objs.append(res.body_obj)
         out.by_bucket.setdefault(bucket, []).append(res.body_obj)
@@ -323,11 +531,23 @@ def build_hubmap_kidney_cutaway(
         obj_ic.data.materials.append(mat_cap)
         keep_caps.append(obj_ic)
 
+    z_bias_step = 0.00038
+    pyr_offset = DEFAULT_LAYER_PRIORITY.get("renal_pyramid", 5) * z_bias_step
     for pyr in pyramids:
         ds = [((pyr.matrix_world @ v.co) - plane_co).dot(plane_no) for v in pyr.data.vertices]
-        if ds and max(ds) < 0.0032:
+        if not ds:
+            continue
+        delta = 0.0
+        if max(ds) < pyr_offset + 0.0022:
             cd = (mesh_centroid(pyr) - plane_co).dot(plane_no)
-            delta = min(0.0032 - max(ds), -cd) if cd < 0.0 else (0.0032 - max(ds))
+            req = (pyr_offset + 0.0022) - max(ds)
+            delta = min(req, -cd) if cd < 0.0 else req
+        elif min(ds) > pyr_offset - 0.0028:
+            # Pyramid lies too far anterior; nudge posteriorly so bisect leaves a clean cross-section.
+            req_back = (pyr_offset - 0.0032) - min(ds)
+            max_back = (pyr_offset + 0.0020) - max(ds)
+            delta = max(req_back, min(0.0, max_back))
+        if abs(delta) > 1e-6:
             shift = plane_no * delta
             for v in pyr.data.vertices:
                 v.co += shift
@@ -354,8 +574,9 @@ def build_hubmap_kidney_cutaway(
         material_map=material_map,
         cap_mat=mat_cap,
         keep_caps=False,
-        z_bias_step=0.00038,
+        z_bias_step=z_bias_step,
         remove_sources=True,
+        fill_buckets={"renal_pyramid"},
     )
 
     body_objs = list(res.body_objs)
@@ -387,6 +608,7 @@ def build_solid_organ_cutaway(
     keep_cap: bool = True,
     name_prefix: str | None = None,
     remove_source: bool = True,
+    z_range: tuple[float, float] | None = None,
 ) -> CutawayResult:
     """Slice a single solid organ or muscle belly along a coronal plane, optionally removing source."""
     import bpy
@@ -407,6 +629,7 @@ def build_solid_organ_cutaway(
         cap_mat=cap_mat,
         keep_cap=keep_cap,
         name_prefix=name_prefix,
+        z_range=z_range,
     )
     if remove_source and src_obj.name in bpy.data.objects:
         bpy.data.objects.remove(src_obj, do_unlink=True)

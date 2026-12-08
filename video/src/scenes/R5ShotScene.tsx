@@ -5,7 +5,21 @@ import {assertNoR5TabLayout} from '../components/AuthoredPanels';
 import {Captions, shouldRenderCaptions} from '../components/Captions';
 import {CreditCard} from '../components/r5/CreditCard';
 import {
+  resolveScaleChainDiagram,
+  type R5MechanismDiagramId,
+} from '../anatomy/registry';
+import {
+  buildKeyPointCardModel,
+  isCompleteKeyPoint,
+  KeyPointCard,
+  type KeyPointItem,
+} from '../components/r5/KeyPointCard';
+import {
+  extractShotAlignedSentence,
+  parseForestPlotSpec,
+  parseVennOverlapSpec,
   ReferenceDistribution,
+  selectReferenceDistributionMode,
   type DistributionBand,
   type DistributionMarker,
   type DistributionPoint,
@@ -32,8 +46,14 @@ import {
   type TakeawayStageVisual,
 } from '../components/r5/TakeawayCard';
 import {VnLabSheet, type VnLabRow} from '../components/r5/VnLabSheet';
-import {localizeTierLabel} from '../components/r5/tierLabels';
-import {ZoomChain, type ZoomAnchor, type ZoomLandmark} from '../components/r5/ZoomChain';
+import {localizeTierLabel, resolveApprovedTierLabel} from '../components/r5/tierLabels';
+import {
+  ZoomChain,
+  type ZoomAnchor,
+  type ZoomBodyOrientation,
+  type ZoomLandmark,
+  type ZoomPairedPanel,
+} from '../components/r5/ZoomChain';
 import {useLayout, type FrameLayout} from '../layout';
 import {
   R5LiverLeakSignature,
@@ -64,8 +84,298 @@ export type R5ShotRenderContext = {
   layout: FrameLayout;
   frame: number;
   assets: readonly R5RevisionAsset[];
+  providedAssets?: readonly R5RevisionAsset[];
+  creditAssets?: readonly R5RevisionAsset[];
   r5Contract?: R5Contract | null;
   stageActions?: R5LeakStageActions;
+  suppressedIllustrationPaths?: ReadonlySet<string>;
+  intraSceneSuppressedByShot?: ReadonlyMap<string, string>;
+};
+
+const NON_ANATOMY_ILLUSTRATION_PREFIX = 'assets/illustrations/';
+
+/**
+ * Weak FLUX illustrations that remain blocked after 2 candidate rounds fall back cleanly
+ * to PYH-003 KeyPointCards with approved text instead of rendering subpar imagery.
+ */
+export const FALLBACK_KEYPOINT_ILLUSTRATION_PATHS: ReadonlySet<string> = new Set([
+  'assets/illustrations/medical-literature-stack.png',
+]);
+
+const normalizeSceneText = (value: string | null | undefined): string =>
+  (value ?? '').replace(/\s+/g, ' ').trim();
+
+const shotPrimaryIllusPath = (scene: Scene, shot: ResolvedR5Shot): string | null => {
+  const fromShot = shot.asset_paths.find((p) => p.startsWith(NON_ANATOMY_ILLUSTRATION_PREFIX));
+  if (fromShot) return fromShot;
+  const fromScene = resolveStageVisualPath(shot, scene.visual_assets);
+  return fromScene && fromScene.startsWith(NON_ANATOMY_ILLUSTRATION_PREFIX) ? fromScene : null;
+};
+
+/**
+ * Computes per-shot illustration suppression within a single scene so repeated or
+ * question-misaligned PNG appearances become PYH-003 KeyPointCards while letting a
+ * clean first-appearance StoryShot (e.g., S02_SH04 meal visual) stay intact.
+ */
+export const computeIntraSceneSuppressedMap = (
+  scene: Scene,
+  shots: readonly ResolvedR5Shot[],
+  crossSceneSuppressed?: ReadonlySet<string>,
+): Map<string, string> => {
+  const suppressed = new Map<string, string>();
+  const committedNonQuestionPaths = new Set<string>();
+  const questionHookCountByPath = new Map<string, number>();
+
+  for (const s of shots) {
+    if (s.component === 'TakeawayCard' && s.text_windows.some((w) => w.kind === 'question')) {
+      const p = shotPrimaryIllusPath(scene, s);
+      if (p) {
+        questionHookCountByPath.set(p, (questionHookCountByPath.get(p) ?? 0) + 1);
+      }
+    }
+  }
+
+  for (let i = 0; i < shots.length; i += 1) {
+    const s = shots[i];
+    if (s.component !== 'StoryShot' && s.component !== 'TakeawayCard') continue;
+    const illusPath = shotPrimaryIllusPath(scene, s);
+    if (!illusPath) continue;
+
+    if (
+      crossSceneSuppressed?.has(illusPath) ||
+      FALLBACK_KEYPOINT_ILLUSTRATION_PATHS.has(illusPath)
+    ) {
+      suppressed.set(s.id, illusPath);
+      continue;
+    }
+
+    const isQuestionTakeaway =
+      s.component === 'TakeawayCard' && s.text_windows.some((w) => w.kind === 'question');
+    const laterStoryIdx = shots.findIndex(
+      (later, j) =>
+        j > i &&
+        later.component === 'StoryShot' &&
+        shotPrimaryIllusPath(scene, later) === illusPath,
+    );
+    const hasInterveningNonIllus =
+      laterStoryIdx > i + 1 &&
+      shots
+        .slice(i + 1, laterStoryIdx)
+        .some((mid) => mid.component !== 'StoryShot' && mid.component !== 'TakeawayCard');
+    const deferQuestionHookToStory =
+      isQuestionTakeaway &&
+      laterStoryIdx > i &&
+      ((questionHookCountByPath.get(illusPath) ?? 0) >= 2 || hasInterveningNonIllus);
+
+    if (deferQuestionHookToStory) {
+      suppressed.set(s.id, illusPath);
+      continue;
+    }
+
+    if (committedNonQuestionPaths.has(illusPath)) {
+      suppressed.set(s.id, illusPath);
+      continue;
+    }
+
+    if (!isQuestionTakeaway) {
+      committedNonQuestionPaths.add(illusPath);
+    }
+  }
+
+  return suppressed;
+};
+
+export type ScaleChainPresentation =
+  | {readonly mode: 'key_point_card'}
+  | {readonly mode: 'anatomy'; readonly diagramId: R5MechanismDiagramId | null};
+
+/**
+ * Selects the mechanism SVG (or KeyPointCard when repeating an unsuitable diagram without scale_bar)
+ * strictly from doctor-approved scene/shot metadata.
+ */
+export const selectScaleChainPresentation = (
+  scene: Scene,
+  shot: {readonly tier: string | null; readonly text_windows: ReadonlyArray<{readonly kind: string}>},
+): ScaleChainPresentation => {
+  const subject = scene.anatomy?.subject;
+  const hasScaleBar = shot.text_windows.some((w) => w.kind === 'scale_bar');
+  const combinedText = normalizeSceneText(`${scene.on_screen_text ?? ''} ${scene.narration}`);
+
+  if (
+    !hasScaleBar &&
+    (subject === 'muscle_tumor_amino_acid_balance' || subject === 'muscle_protein_turnover') &&
+    /(chưa chặn được mất cân|đánh giá thêm|chăm sóc suy mòn.*chuyển hóa.*triệu chứng|triệu chứng cản ăn)/i.test(
+      combinedText,
+    )
+  ) {
+    return {mode: 'key_point_card'};
+  }
+
+  if (
+    shot.tier === 'energy_protein' ||
+    /cả năng lượng lẫn đạm|thiếu năng lượng vận hành|tổng khẩu phần cả ngày/i.test(combinedText)
+  ) {
+    return {mode: 'anatomy', diagramId: 'energy_protein_meal_balance'};
+  }
+
+  if (
+    shot.tier === 'deficit_risk' ||
+    /khẩu phần kiêng.*(năng lượng|đạm|vi chất)/i.test(combinedText)
+  ) {
+    return {mode: 'anatomy', diagramId: 'restrictive_diet_gap'};
+  }
+
+  if (/xưởng sửa chữa|tháo dỡ bên trong|đừng hiểu thành khối u/i.test(combinedText)) {
+    return {mode: 'anatomy', diagramId: 'cachexia_workshop_balance'};
+  }
+
+  if (
+    subject === 'muscle_wasting_section' &&
+    (shot.tier === 'pathology' || /cái cân|cân nặng.*khối cơ|mỡ đang che/i.test(combinedText))
+  ) {
+    return {mode: 'anatomy', diagramId: 'scale_vs_muscle_composition'};
+  }
+
+  return {mode: 'anatomy', diagramId: null};
+};
+
+const isShotRenderedAsKeyPointCard = (
+  scene: Scene,
+  shot: ResolvedR5Shot,
+  intraSuppressed: ReadonlyMap<string, string>,
+  crossSceneSuppressed?: ReadonlySet<string>,
+): boolean => {
+  if (shot.component === 'ReferenceDistribution') {
+    return selectReferenceDistributionMode(scene, shot) === 'key_point_card';
+  }
+  if (shot.component === 'ScaleChain') {
+    return selectScaleChainPresentation(scene, shot).mode === 'key_point_card';
+  }
+  if (shot.component === 'StoryShot' || shot.component === 'TakeawayCard') {
+    if (intraSuppressed.has(shot.id)) return true;
+    const illus = shotPrimaryIllusPath(scene, shot);
+    return Boolean(
+      illus &&
+        (crossSceneSuppressed?.has(illus) || FALLBACK_KEYPOINT_ILLUSTRATION_PATHS.has(illus)),
+    );
+  }
+  return false;
+};
+
+const buildProgressiveKeyPointForShot = (
+  scene: Scene,
+  shot: ResolvedR5Shot,
+  allShots: readonly ResolvedR5Shot[],
+  r5Contract: R5Contract | null | undefined,
+  intraSuppressed: ReadonlyMap<string, string>,
+  crossSceneSuppressed?: ReadonlySet<string>,
+): {kicker: string; items: KeyPointItem[]; activeIndexOverride: number | null} => {
+  const previousTexts: string[] = [];
+  let keyPointSequenceIndex = 0;
+
+  const hasLaterNonDistKeyPoint = allShots.some(
+    (s) =>
+      s.component !== 'ReferenceDistribution' &&
+      isShotRenderedAsKeyPointCard(scene, s, intraSuppressed, crossSceneSuppressed),
+  );
+  const shouldPreferTimed = (candidate: ResolvedR5Shot, seqIdx: number): boolean =>
+    candidate.component === 'ReferenceDistribution' && (seqIdx > 0 || hasLaterNonDistKeyPoint);
+
+  for (const candidate of allShots) {
+    if (candidate.id === shot.id) break;
+    if (!isShotRenderedAsKeyPointCard(scene, candidate, intraSuppressed, crossSceneSuppressed)) {
+      continue;
+    }
+    const prevModel = buildKeyPointCardModel(scene, candidate, r5Contract, {
+      shotSequenceIndex: keyPointSequenceIndex,
+      previousShotTexts: previousTexts,
+      preferTimedNarration: shouldPreferTimed(candidate, keyPointSequenceIndex),
+    });
+    for (const item of prevModel.items) {
+      previousTexts.push(item.text);
+    }
+    keyPointSequenceIndex += 1;
+  }
+
+  const model = buildKeyPointCardModel(scene, shot, r5Contract, {
+    shotSequenceIndex: keyPointSequenceIndex,
+    previousShotTexts: previousTexts,
+    preferTimedNarration: shouldPreferTimed(shot, keyPointSequenceIndex),
+  });
+
+  // If consecutive KeyPointCard shots still landed on identical text (e.g. short shot overlapping same sentence),
+  // split approved clauses or shift active row highlight so no two adjacent shots display an identical frozen card.
+  if (keyPointSequenceIndex > 0 && model.items.length === 1 && previousTexts.includes(model.items[0].text)) {
+    const clauses = normalizeSceneText(scene.narration)
+      .split(/(?<=[.!?])\s+|\s*;\s*/)
+      .map((s) => s.trim())
+      .filter((s) => isCompleteKeyPoint(s) && !previousTexts.includes(s));
+    if (clauses.length > 0) {
+      const nextText = clauses[0];
+      return {
+        kicker: model.kicker,
+        items: [
+          {
+            ...model.items[0],
+            id: `${shot.id}-kp-0`,
+            text: nextText,
+          },
+        ],
+        activeIndexOverride: 0,
+      };
+    }
+  }
+
+  return {
+    kicker: model.kicker,
+    items: model.items,
+    activeIndexOverride: null,
+  };
+};
+
+/**
+ * Scans scenes in chronological order and records every non-anatomy illustration path
+ * (`assets/illustrations/*`) that has already appeared in an earlier scene.
+ * First appearances stay intact; 2nd+ scene appearances render a PYH-003-style KeyPointCard instead.
+ * Never suppresses anatomical assets (`assets/r5/*`) or brand/mascot assets (`assets/brand/*`).
+ */
+export const computeRepeatedIllustrationMap = (
+  scenes: readonly Scene[],
+): Map<string, Set<string>> => {
+  const seen = new Set<string>();
+  const suppressedByScene = new Map<string, Set<string>>();
+
+  for (const scene of scenes) {
+    const sceneIllus: string[] = [];
+    for (const shot of scene.resolved_shots ?? []) {
+      for (const path of shot.asset_paths ?? []) {
+        if (path.startsWith(NON_ANATOMY_ILLUSTRATION_PREFIX) && !sceneIllus.includes(path)) {
+          sceneIllus.push(path);
+        }
+      }
+    }
+    for (const asset of scene.visual_assets ?? []) {
+      const path = asset.path;
+      if (path.startsWith(NON_ANATOMY_ILLUSTRATION_PREFIX) && !sceneIllus.includes(path)) {
+        sceneIllus.push(path);
+      }
+    }
+
+    const repeats = new Set<string>();
+    for (const path of sceneIllus) {
+      if (seen.has(path)) {
+        repeats.add(path);
+      }
+    }
+    if (repeats.size > 0) {
+      suppressedByScene.set(scene.id, repeats);
+    }
+    for (const path of sceneIllus) {
+      seen.add(path);
+    }
+  }
+
+  return suppressedByScene;
 };
 
 export type R5ShotRenderer = (ctx: R5ShotRenderContext) => React.ReactElement;
@@ -200,11 +510,47 @@ const resolveScaleChainActiveTierId = (
     );
     return tiers[idx].id;
   }
-  return shot.tier ?? tiers[0].id;
+  return shot.tier ?? tiers[0]?.id ?? '';
 };
 
-const renderScaleChain: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+const renderScaleChain: R5ShotRenderer = ({
+  scene,
+  shot,
+  allShots,
+  layout,
+  assets,
+  r5Contract,
+  frame,
+  suppressedIllustrationPaths,
+  intraSceneSuppressedByShot,
+}) => {
   assertShotValid(scene, shot, allShots, assets);
+  const presentation = selectScaleChainPresentation(scene, shot);
+  if (presentation.mode === 'key_point_card') {
+    const intraMap =
+      intraSceneSuppressedByShot ??
+      computeIntraSceneSuppressedMap(scene, allShots, suppressedIllustrationPaths);
+    const model = buildProgressiveKeyPointForShot(
+      scene,
+      shot,
+      allShots,
+      r5Contract,
+      intraMap,
+      suppressedIllustrationPaths,
+    );
+    const mascot = resolveMascotForShot(scene);
+    return (
+      <KeyPointCard
+        shot={shot}
+        layout={layout}
+        kicker={model.kicker}
+        items={model.items}
+        mascot={mascot ? {assetPath: mascot.assetPath, pose: mascot.pose} : null}
+        activeIndexOverride={model.activeIndexOverride}
+        frame={frame}
+      />
+    );
+  }
   const tiers = extractTiers(shot, allShots);
   return (
     <ScaleChain
@@ -214,10 +560,53 @@ const renderScaleChain: R5ShotRenderer = ({scene, shot, allShots, layout, assets
       tiers={tiers}
       activeTierId={resolveScaleChainActiveTierId(shot, tiers, frame)}
       anatomy={scene.anatomy ?? null}
+      diagramId={presentation.diagramId}
       frame={frame}
     />
   );
 };
+
+const ASSET_ANCHOR_PROFILES: ReadonlyArray<{
+  match: RegExp;
+  bodyOrientation: ZoomBodyOrientation;
+  fromAnchor: {x: number; y: number};
+  toAnchor: {x: number; y: number; radius: number};
+  landmarkPoints: ReadonlyArray<{x: number; y: number}>;
+}> = [
+  {
+    match: /reactome-muscle/i,
+    bodyOrientation: 'none',
+    fromAnchor: {x: 0.40, y: 0.58},
+    toAnchor: {x: 0.54, y: 0.46, radius: 52},
+    landmarkPoints: [
+      {x: 0.54, y: 0.46},
+      {x: 0.54, y: 0.46},
+      {x: 0.64, y: 0.38},
+    ],
+  },
+  {
+    match: /servier-liver-gallbladder/i,
+    bodyOrientation: 'patient_right_on_screen_left',
+    fromAnchor: {x: 0.34, y: 0.36},
+    toAnchor: {x: 0.38, y: 0.40, radius: 52},
+    landmarkPoints: [
+      {x: 0.38, y: 0.40},
+      {x: 0.52, y: 0.36},
+      {x: 0.44, y: 0.44},
+    ],
+  },
+  {
+    match: /servier-kidney-section/i,
+    bodyOrientation: 'none',
+    fromAnchor: {x: 0.46, y: 0.44},
+    toAnchor: {x: 0.43, y: 0.48, radius: 48},
+    landmarkPoints: [
+      {x: 0.43, y: 0.48},
+      {x: 0.47, y: 0.52},
+      {x: 0.45, y: 0.62},
+    ],
+  },
+];
 
 const renderZoomChain: R5ShotRenderer = ({
   scene,
@@ -227,36 +616,113 @@ const renderZoomChain: R5ShotRenderer = ({
   allShots,
   layout,
   assets,
+  providedAssets,
   frame,
 }) => {
   assertShotValid(scene, shot, allShots, assets);
   const tier = shot.tier!;
+  const primaryAssetPath = shot.asset_paths[0] ?? '';
+  const profile = ASSET_ANCHOR_PROFILES.find((p) => p.match.test(primaryAssetPath)) ?? null;
+
+  // Detect paired Liver + Kidney scenes (e.g. S36 comparing Gan and Thận) so neither organ is mislabeled.
+  const liverShot = allShots.find(
+    (s) => s.component === 'ZoomChain' && s.asset_paths.some((p) => /servier-liver-gallbladder/i.test(p)),
+  );
+  const kidneyShot = allShots.find(
+    (s) => s.component === 'ZoomChain' && s.asset_paths.some((p) => /servier-kidney-section/i.test(p)),
+  );
+  const combinedPool = [...assets, ...(providedAssets ?? [])];
+  const liverAsset = liverShot
+    ? combinedPool.find((a) => a.path === liverShot.asset_paths[0])
+    : null;
+  const kidneyAsset = kidneyShot
+    ? combinedPool.find((a) => a.path === kidneyShot.asset_paths[0])
+    : null;
+  const isPairedLiverKidney = Boolean(
+    liverAsset &&
+      kidneyAsset &&
+      (/gan\s+thận|cân\s+nặng.*chức\s+năng\s+cơ\s+quan/i.test(
+        `${scene.on_screen_text ?? ''} ${scene.narration}`,
+      ) ||
+        shot.text_windows.some((w) => w.text === 'Cân nặng' || w.text === 'Gan thận')),
+  );
+
+  const pairedPanels: ZoomPairedPanel[] | null =
+    isPairedLiverKidney && liverAsset && kidneyAsset
+      ? [
+          {
+            id: 'liver',
+            label: 'Gan',
+            assetPath: liverAsset.path,
+            active: /servier-liver-gallbladder/i.test(primaryAssetPath),
+          },
+          {
+            id: 'kidney',
+            label: 'Thận',
+            assetPath: kidneyAsset.path,
+            active: /servier-kidney-section/i.test(primaryAssetPath),
+          },
+        ]
+      : null;
+
+  const sanitizeOrganLabel = (raw: string): string => {
+    if (/servier-liver-gallbladder/i.test(primaryAssetPath) && raw === 'Cân nặng') {
+      return 'Gan';
+    }
+    if (/servier-kidney-section/i.test(primaryAssetPath) && raw === 'Gan thận') {
+      return 'Thận';
+    }
+    return raw;
+  };
+
   const labelWindows = shot.text_windows.filter((w) => w.kind === 'label');
+  const singleLandmarkCentered = labelWindows.length === 1 && Boolean(profile);
   const landmarks: ZoomLandmark[] =
     labelWindows.length > 0
-      ? labelWindows.map((w, idx) => ({
-          id: `${shot.id}-lm-${idx}`,
-          label: w.text,
-          x: Math.min(0.78, 0.28 + idx * 0.24),
-          y: Math.min(0.78, 0.34 + idx * 0.22),
-          claimIds: w.claim_ids,
-          startFrame: w.start_frame,
-          endFrame: w.end_frame,
-        }))
-      : shot.actions.map((action, idx) => ({
-          id: `${shot.id}-action-lm-${idx}`,
-          label: action.compartment,
-          x: Math.min(0.78, 0.3 + idx * 0.22),
-          y: Math.min(0.78, 0.36 + idx * 0.2),
-          claimIds: [],
-          startFrame: action.start_frame,
-          endFrame: action.end_frame,
-        }));
+      ? labelWindows.map((w, idx) => {
+          const pt = singleLandmarkCentered && profile
+            ? {x: profile.toAnchor.x, y: profile.toAnchor.y}
+            : profile
+              ? profile.landmarkPoints[idx % profile.landmarkPoints.length]
+              : {x: Math.min(0.78, 0.28 + idx * 0.24), y: Math.min(0.78, 0.34 + idx * 0.22)};
+          return {
+            id: `${shot.id}-lm-${idx}`,
+            label: sanitizeOrganLabel(w.text),
+            x: pt.x,
+            y: pt.y,
+            claimIds: w.claim_ids,
+            startFrame: w.start_frame,
+            endFrame: w.end_frame,
+          };
+        })
+      : shot.actions.map((action, idx) => {
+          const pt = profile
+            ? profile.landmarkPoints[idx % profile.landmarkPoints.length]
+            : {x: Math.min(0.78, 0.3 + idx * 0.22), y: Math.min(0.78, 0.36 + idx * 0.2)};
+          return {
+            id: `${shot.id}-action-lm-${idx}`,
+            label: sanitizeOrganLabel(action.compartment),
+            x: pt.x,
+            y: pt.y,
+            claimIds: [],
+            startFrame: action.start_frame,
+            endFrame: action.end_frame,
+          };
+        });
 
   const fromTierId = previousShot?.tier ?? tier;
   const toTierId = nextShot?.tier ?? tier;
-  const fromAnchor: ZoomAnchor = {tierId: fromTierId, x: 0.38, y: 0.46};
-  const toAnchor: ZoomAnchor = {tierId: toTierId, x: 0.62, y: 0.54, radius: 48};
+  const fromAnchor: ZoomAnchor = {
+    tierId: fromTierId,
+    x: profile ? profile.fromAnchor.x : 0.38,
+    y: profile ? profile.fromAnchor.y : 0.46,
+  };
+  const toAnchor: ZoomAnchor = {
+    tierId: toTierId,
+    x: profile ? profile.toAnchor.x : 0.62,
+    y: profile ? profile.toAnchor.y : 0.54,
+    radius: profile ? profile.toAnchor.radius : 48,
+  };
 
   const baseTiers = extractTiers(shot, allShots);
   const hasExplicitScaleBar = shot.text_windows.some((w) => w.kind === 'scale_bar');
@@ -264,28 +730,45 @@ const renderZoomChain: R5ShotRenderer = ({
   if (!hasExplicitScaleBar) {
     const tierIds = new Set(baseTiers.map((t) => t.id));
     for (const required of [fromTierId, toTierId]) {
-      if (!tierIds.has(required)) {
+      const approvedLabel = resolveApprovedTierLabel(required);
+      if (approvedLabel && !tierIds.has(required)) {
         tierIds.add(required);
-        tiers.push({id: required, label: localizeTierLabel(required)});
+        tiers.push({id: required, label: approvedLabel});
       }
     }
   }
+
+  const effectiveAssets =
+    pairedPanels && providedAssets?.length ? [...assets, ...providedAssets.filter((pa) => !assets.some((a) => a.path === pa.path))] : assets;
 
   return (
     <ZoomChain
       shot={shot}
       layout={layout}
-      assets={assets}
+      assets={effectiveAssets}
       fromAnchor={fromAnchor}
       toAnchor={toAnchor}
       landmarks={landmarks}
       tiers={tiers}
+      bodyOrientation={pairedPanels ? 'none' : (profile?.bodyOrientation ?? 'patient_right_on_screen_left')}
+      pairedPanels={pairedPanels}
+      pairedCaption={pairedPanels ? (scene.on_screen_text ?? null) : null}
       frame={frame}
     />
   );
 };
 
-const renderTakeawayCard: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+const renderTakeawayCard: R5ShotRenderer = ({
+  scene,
+  shot,
+  allShots,
+  layout,
+  assets,
+  r5Contract,
+  frame,
+  suppressedIllustrationPaths,
+  intraSceneSuppressedByShot,
+}) => {
   assertShotValid(scene, shot, allShots, assets);
   const candidates = shot.text_windows.filter(
     (w) => w.kind === 'takeaway' || w.kind === 'question',
@@ -293,9 +776,38 @@ const renderTakeawayCard: R5ShotRenderer = ({scene, shot, allShots, layout, asse
   const active =
     candidates.find((w) => frame >= w.start_frame && frame < w.end_frame) ?? candidates[0];
   const mascot = resolveMascotForShot(scene);
-  const illustration = assets.find((asset) => asset.path.startsWith('assets/illustrations/'));
+  const illustration = assets.find((asset) => asset.path.startsWith(NON_ANATOMY_ILLUSTRATION_PREFIX));
   const stageVisual = resolveSceneStageVisual(scene, shot)
     ?? (illustration ? {assetPath: illustration.path} : null);
+  const intraMap =
+    intraSceneSuppressedByShot ??
+    computeIntraSceneSuppressedMap(scene, allShots, suppressedIllustrationPaths);
+  const suppressedPath =
+    intraMap.get(shot.id) ??
+    (stageVisual && suppressedIllustrationPaths?.has(stageVisual.assetPath) ? stageVisual.assetPath : null);
+
+  if (suppressedPath) {
+    const model = buildProgressiveKeyPointForShot(
+      scene,
+      shot,
+      allShots,
+      r5Contract,
+      intraMap,
+      suppressedIllustrationPaths,
+    );
+    return (
+      <KeyPointCard
+        shot={shot}
+        layout={layout}
+        kicker={model.kicker}
+        items={model.items}
+        mascot={mascot ? {assetPath: mascot.assetPath, pose: mascot.pose} : null}
+        suppressedAssetPath={suppressedPath}
+        activeIndexOverride={model.activeIndexOverride}
+        frame={frame}
+      />
+    );
+  }
 
   return (
     <TakeawayCard
@@ -327,9 +839,55 @@ const renderVnLabSheet: R5ShotRenderer = ({scene, shot, allShots, layout, assets
   );
 };
 
-const renderReferenceDistribution: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+const renderReferenceDistribution: R5ShotRenderer = ({
+  scene,
+  shot,
+  allShots,
+  layout,
+  assets,
+  r5Contract,
+  frame,
+  suppressedIllustrationPaths,
+  intraSceneSuppressedByShot,
+}) => {
   // action.outcome is a machine id (lam_ro_y_chinh_1); never put it on screen.
   assertShotValid(scene, shot, allShots, assets);
+  const mode = selectReferenceDistributionMode(scene, shot);
+
+  if (mode === 'key_point_card') {
+    const intraMap =
+      intraSceneSuppressedByShot ??
+      computeIntraSceneSuppressedMap(scene, allShots, suppressedIllustrationPaths);
+    const model = buildProgressiveKeyPointForShot(
+      scene,
+      shot,
+      allShots,
+      r5Contract,
+      intraMap,
+      suppressedIllustrationPaths,
+    );
+    const mascot = resolveMascotForShot(scene);
+    return (
+      <KeyPointCard
+        shot={shot}
+        layout={layout}
+        kicker={model.kicker}
+        items={model.items}
+        mascot={mascot ? {assetPath: mascot.assetPath, pose: mascot.pose} : null}
+        activeIndexOverride={model.activeIndexOverride}
+        frame={frame}
+      />
+    );
+  }
+
+  const forestSpec = mode === 'forest_plot' ? parseForestPlotSpec(scene, shot) : null;
+  const vennSpec = mode === 'venn_overlap' ? parseVennOverlapSpec(scene, shot) : null;
+  const shotLabels = shot.text_windows.map((w) => w.text);
+  const shotNote =
+    mode === 'forest_plot' || mode === 'venn_overlap'
+      ? extractShotAlignedSentence(scene, shot)
+      : null;
+
   const bandSources = shot.text_windows.map((w) => ({label: w.text, claimIds: w.claim_ids}));
 
   const tones: readonly DistributionBand['tone'][] = ['teal', 'yellow', 'navy'];
@@ -362,14 +920,34 @@ const renderReferenceDistribution: R5ShotRenderer = ({scene, shot, allShots, lay
       points={DEFAULT_ILLUSTRATIVE_CURVE}
       bands={bands}
       markers={markers}
+      mode={forestSpec ? 'forest_plot' : vennSpec ? 'venn_overlap' : 'distribution'}
+      forestSpec={forestSpec}
+      vennSpec={vennSpec}
+      shotLabels={shotLabels}
+      shotNote={shotNote}
       frame={frame}
     />
   );
 };
 
-const renderCreditCard: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+const renderCreditCard: R5ShotRenderer = ({
+  scene,
+  shot,
+  allShots,
+  layout,
+  assets,
+  creditAssets: providedCreditAssets,
+  frame,
+}) => {
   assertShotValid(scene, shot, allShots, assets);
-  const creditAssets = [...assets];
+  const mergedCredits: R5RevisionAsset[] = [];
+  const seen = new Set<string>();
+  for (const asset of [...assets, ...(providedCreditAssets ?? [])]) {
+    if (!seen.has(asset.path)) {
+      seen.add(asset.path);
+      mergedCredits.push(asset);
+    }
+  }
   let effectiveShot = shot;
   if (scene.visual === 'brand_outro') {
     const {brandStartFrame} = computeR5BrandOutroWindow(scene.duration_frames);
@@ -382,7 +960,7 @@ const renderCreditCard: R5ShotRenderer = ({scene, shot, allShots, layout, assets
     <CreditCard
       shot={effectiveShot}
       layout={layout}
-      assets={creditAssets}
+      assets={mergedCredits}
       frame={frame}
     />
   );
@@ -409,7 +987,17 @@ const renderLiverLeakSignature: R5ShotRenderer = ({
   );
 };
 
-const renderStoryShot: R5ShotRenderer = ({scene, shot, allShots, layout, assets, frame}) => {
+const renderStoryShot: R5ShotRenderer = ({
+  scene,
+  shot,
+  allShots,
+  layout,
+  assets,
+  r5Contract,
+  frame,
+  suppressedIllustrationPaths,
+  intraSceneSuppressedByShot,
+}) => {
   const sceneVisual = resolveSceneStageVisual(scene, shot);
   assertShotValid(scene, shot, allShots, assets);
   const mascotAsset = (scene.visual_assets ?? []).find(
@@ -418,6 +1006,40 @@ const renderStoryShot: R5ShotRenderer = ({scene, shot, allShots, layout, assets,
   const mascot: StoryShotMascot | null = mascotAsset
     ? {assetPath: mascotAsset.path, pose: mascotAsset.pose ?? 'explain'}
     : null;
+  const intraMap =
+    intraSceneSuppressedByShot ??
+    computeIntraSceneSuppressedMap(scene, allShots, suppressedIllustrationPaths);
+  const suppressedPath =
+    intraMap.get(shot.id) ??
+    (sceneVisual && suppressedIllustrationPaths?.has(sceneVisual.assetPath)
+      ? sceneVisual.assetPath
+      : null) ??
+    shot.asset_paths.find((p) => suppressedIllustrationPaths?.has(p)) ??
+    null;
+
+  if (suppressedPath) {
+    const model = buildProgressiveKeyPointForShot(
+      scene,
+      shot,
+      allShots,
+      r5Contract,
+      intraMap,
+      suppressedIllustrationPaths,
+    );
+    return (
+      <KeyPointCard
+        shot={shot}
+        layout={layout}
+        kicker={model.kicker}
+        items={model.items}
+        mascot={mascot}
+        suppressedAssetPath={suppressedPath}
+        activeIndexOverride={model.activeIndexOverride}
+        frame={frame}
+      />
+    );
+  }
+
   const brandVisual = (scene.visual_assets ?? []).find(
     (a) => a.role === 'brand' && isValidRelativeAssetPath(a.path),
   );
@@ -575,18 +1197,18 @@ const R5BrandOutroCard: React.FC<{
 }> = ({layout, brandAssetPath, mascotAssetPath, mascotPose, opacity}) => {
   const portrait = isPortraitLayout(layout);
   const contentBottom = portrait ? r5PortraitContentBottom(layout) : layout.frame.height - 60;
-  const centerTop = portrait ? 120 : 60;
+  const centerTop = portrait ? 110 : 72;
   const centerHeight = portrait
-    ? Math.max(420, contentBottom - centerTop - 72)
-    : layout.frame.height - 160;
+    ? Math.max(460, contentBottom - centerTop - 32)
+    : layout.frame.height - 144;
 
   return (
     <AbsoluteFill
       data-r5-brand-outro="true"
       data-layout={portrait ? '9:16' : '16:9'}
       style={{
-        backgroundColor: R5_PALETTE.bg,
-        color: R5_PALETTE.navy,
+        backgroundColor: R5_PALETTE.navy,
+        color: R5_PALETTE.bg,
         fontFamily: FONT_FAMILY,
         opacity,
         overflow: 'hidden',
@@ -595,14 +1217,15 @@ const R5BrandOutroCard: React.FC<{
       <div
         style={{
           position: 'absolute',
-          left: 60,
-          right: 60,
+          left: portrait ? 56 : 112,
+          right: portrait ? 56 : mascotAssetPath ? 420 : 112,
           top: centerTop,
           height: centerHeight,
           display: 'flex',
           flexDirection: 'column',
-          alignItems: 'center',
+          alignItems: portrait ? 'center' : 'flex-start',
           justifyContent: 'center',
+          gap: portrait ? 24 : 28,
         }}
       >
         {brandAssetPath ? (
@@ -610,11 +1233,17 @@ const R5BrandOutroCard: React.FC<{
             data-r5-outro-logo="true"
             data-brand-asset-path={brandAssetPath}
             style={{
-              width: portrait ? 480 : 540,
-              height: portrait ? 190 : 214,
+              width: portrait ? 380 : 420,
+              height: portrait ? 140 : 156,
+              padding: '14px 28px',
+              borderRadius: 24,
+              backgroundColor: R5_PALETTE.surface,
+              border: `3px solid ${R5_PALETTE.teal}`,
+              boxShadow: '0 12px 28px rgba(0, 0, 0, 0.22)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              boxSizing: 'border-box',
             }}
           >
             <Img
@@ -624,38 +1253,85 @@ const R5BrandOutroCard: React.FC<{
             />
           </div>
         ) : null}
-        <div
-          data-r5-outro-accent="true"
-          style={{
-            width: portrait ? 150 : 180,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: R5_PALETTE.teal,
-            marginTop: brandAssetPath ? (portrait ? 24 : 28) : 0,
-            marginBottom: portrait ? 20 : 24,
-          }}
-        />
+
         <div
           data-r5-outro-channel-name="true"
           style={{
-            fontSize: portrait ? 46 : 56,
+            fontSize: portrait ? 48 : 64,
             fontWeight: 800,
-            color: R5_PALETTE.navy,
+            color: R5_PALETTE.yellow,
             letterSpacing: '-0.01em',
-            lineHeight: 1.2,
-            textAlign: 'center',
+            lineHeight: 1.15,
+            textAlign: portrait ? 'center' : 'left',
           }}
         >
           {R5_BRAND_OUTRO_CHANNEL_NAME}
         </div>
+
+        <div
+          data-r5-outro-disclaimer="true"
+          style={{
+            fontSize: portrait ? 30 : 42,
+            fontWeight: 700,
+            color: R5_PALETTE.bg,
+            lineHeight: 1.32,
+            textAlign: portrait ? 'center' : 'left',
+            maxWidth: portrait ? 920 : 1120,
+          }}
+        >
+          {R5_BRAND_OUTRO_DISCLAIMER}
+        </div>
+
+        <div
+          data-r5-outro-cta-row="true"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: portrait ? 'center' : 'flex-start',
+            gap: portrait ? 16 : 24,
+            marginTop: 4,
+          }}
+        >
+          <div
+            data-r5-outro-cta="subscribe"
+            style={{
+              padding: portrait ? '14px 32px' : '18px 40px',
+              borderRadius: 999,
+              backgroundColor: R5_PALETTE.tealDark,
+              border: '2.5px solid #6EE7E7',
+              color: '#FFFFFF',
+              fontSize: portrait ? 32 : 38,
+              fontWeight: 800,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Like &amp; Subscribe
+          </div>
+          <div
+            data-r5-outro-cta="thanks"
+            style={{
+              padding: portrait ? '14px 32px' : '18px 40px',
+              borderRadius: 999,
+              backgroundColor: 'rgba(255, 255, 255, 0.14)',
+              border: `2.5px solid ${R5_PALETTE.bg}`,
+              color: R5_PALETTE.bg,
+              fontSize: portrait ? 32 : 38,
+              fontWeight: 800,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Cảm ơn bạn đã xem video!
+          </div>
+        </div>
+
         {portrait && mascotAssetPath ? (
           <div
             data-r5-outro-mascot="true"
             data-mascot-pose={mascotPose ?? ''}
             style={{
-              marginTop: 28,
-              width: 240,
-              height: 290,
+              marginTop: 8,
+              width: 220,
+              height: 260,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -676,10 +1352,10 @@ const R5BrandOutroCard: React.FC<{
           data-mascot-pose={mascotPose ?? ''}
           style={{
             position: 'absolute',
-            left: 96,
-            bottom: 96,
-            width: 260,
-            height: 320,
+            right: 96,
+            bottom: 64,
+            width: 300,
+            height: 380,
             display: 'flex',
             alignItems: 'flex-end',
             justifyContent: 'center',
@@ -692,24 +1368,6 @@ const R5BrandOutroCard: React.FC<{
           />
         </div>
       ) : null}
-
-      <div
-        data-r5-outro-disclaimer="true"
-        style={{
-          position: 'absolute',
-          left: 64,
-          right: 64,
-          top: portrait ? contentBottom - 56 : undefined,
-          bottom: portrait ? undefined : 48,
-          textAlign: 'center',
-          fontSize: portrait ? 18 : 20,
-          fontWeight: 600,
-          color: R5_PALETTE.muted,
-          lineHeight: 1.35,
-        }}
-      >
-        {R5_BRAND_OUTRO_DISCLAIMER}
-      </div>
     </AbsoluteFill>
   );
 };
@@ -718,9 +1376,12 @@ export type R5ShotSceneProps = {
   scene: Scene;
   r5Contract?: R5Contract | null;
   assets?: readonly R5RevisionAsset[];
+  creditAssets?: readonly R5RevisionAsset[];
   stageActions?: R5LeakStageActions;
   transition?: SceneTransitionProps;
   frame?: number;
+  frameOffset?: number;
+  suppressedIllustrationPaths?: ReadonlySet<string>;
 };
 
 /**
@@ -733,17 +1394,26 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
   scene,
   r5Contract = null,
   assets: providedAssets,
+  creditAssets,
   stageActions,
   frame: frameOverride,
+  frameOffset = 0,
+  suppressedIllustrationPaths,
 }) => {
   const currentFrame = useCurrentFrame();
-  const effectiveFrame = frameOverride ?? currentFrame;
+  const effectiveFrame = frameOverride ?? currentFrame + frameOffset;
   const layout = useLayout();
   const portrait = isPortraitLayout(layout);
 
   const {shots, activeShot, activeIndex, previousShot, nextShot, anchorTransition} = resolveActiveR5Shot(
     scene,
     effectiveFrame,
+  );
+
+  const intraSceneSuppressedByShot = computeIntraSceneSuppressedMap(
+    scene,
+    shots,
+    suppressedIllustrationPaths,
   );
 
   const renderer = R5_COMPONENT_REGISTRY[activeShot.component];
@@ -791,8 +1461,12 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
     layout,
     frame: effectiveFrame,
     assets: shotAssets,
+    providedAssets,
+    creditAssets,
     r5Contract,
     stageActions,
+    suppressedIllustrationPaths,
+    intraSceneSuppressedByShot,
   });
 
   const outgoingElement =
@@ -806,8 +1480,12 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
           layout,
           frame: Math.max(previousShot.start_frame, previousShot.end_frame - 1),
           assets: resolveShotAssets(scene, previousShot, providedAssets),
+          providedAssets,
+          creditAssets,
           r5Contract,
           stageActions,
+          suppressedIllustrationPaths,
+          intraSceneSuppressedByShot,
         })
       : null;
 
@@ -857,8 +1535,18 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
           variant="shorts"
           hasMascot={hasMascot}
           text={scene.narration}
-          words={scene.words}
-          durationInFrames={scene.duration_frames}
+          words={
+            frameOffset > 0 && scene.words
+              ? scene.words
+                  .filter((w) => w.end_frame > frameOffset)
+                  .map((w) => ({
+                    ...w,
+                    start_frame: Math.max(0, w.start_frame - frameOffset),
+                    end_frame: Math.max(1, w.end_frame - frameOffset),
+                  }))
+              : scene.words
+          }
+          durationInFrames={Math.max(1, scene.duration_frames - frameOffset)}
         />
       ) : null}
     </AbsoluteFill>

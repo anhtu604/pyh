@@ -12,6 +12,10 @@ import * as MuscleWastingSectionModule from './MuscleWastingSection';
 import * as TumorProteinUptakeModule from './TumorProteinUptake';
 import * as MuscleProteinTurnoverModule from './MuscleProteinTurnover';
 import * as MuscleTumorAminoAcidBalanceModule from './MuscleTumorAminoAcidBalance';
+import * as EnergyProteinMealBalanceModule from './EnergyProteinMealBalance';
+import * as RestrictiveDietGapModule from './RestrictiveDietGap';
+import * as CachexiaWorkshopBalanceModule from './CachexiaWorkshopBalance';
+import * as ScaleVsMuscleCompositionModule from './ScaleVsMuscleComposition';
 import * as EsophagusTransverseImpactionModule from './EsophagusTransverseImpaction';
 import * as EsophagusWallPenetrationModule from './EsophagusWallPenetration';
 import * as SkinBarrierCrossSectionModule from './SkinBarrierCrossSection';
@@ -279,4 +283,70 @@ export const ANATOMY_REGISTRY: Readonly<Record<AnatomySubject, AnatomyRegistryEn
   vitamin_c_oxalate_pathway: entry('vitamin_c_oxalate_pathway', 'molecule'),
   urate_crystal_close_up: entry('urate_crystal_close_up', 'molecule'),
   urate_deposition: entry('urate_deposition', 'molecule'),
+};
+
+export type R5MechanismDiagramId =
+  | 'energy_protein_meal_balance'
+  | 'restrictive_diet_gap'
+  | 'cachexia_workshop_balance'
+  | 'scale_vs_muscle_composition';
+
+export const R5_MECHANISM_COMPONENTS: Readonly<Record<R5MechanismDiagramId, React.FC<OrganProps>>> = {
+  energy_protein_meal_balance: EnergyProteinMealBalanceModule.EnergyProteinMealBalance,
+  restrictive_diet_gap: RestrictiveDietGapModule.RestrictiveDietGap,
+  cachexia_workshop_balance: CachexiaWorkshopBalanceModule.CachexiaWorkshopBalance,
+  scale_vs_muscle_composition: ScaleVsMuscleCompositionModule.ScaleVsMuscleComposition,
+};
+
+export const R5_MECHANISM_CUE_ACTIONS: Readonly<Record<R5MechanismDiagramId, readonly string[]>> = {
+  energy_protein_meal_balance: EnergyProteinMealBalanceModule.CUE_ACTIONS,
+  restrictive_diet_gap: RestrictiveDietGapModule.CUE_ACTIONS,
+  cachexia_workshop_balance: CachexiaWorkshopBalanceModule.CUE_ACTIONS,
+  scale_vs_muscle_composition: ScaleVsMuscleCompositionModule.CUE_ACTIONS,
+};
+
+export const R5_MECHANISM_LABELS: Readonly<Record<R5MechanismDiagramId, DiagramLabels>> = {
+  energy_protein_meal_balance: EnergyProteinMealBalanceModule.LABELS,
+  restrictive_diet_gap: RestrictiveDietGapModule.LABELS,
+  cachexia_workshop_balance: CachexiaWorkshopBalanceModule.LABELS,
+  scale_vs_muscle_composition: ScaleVsMuscleCompositionModule.LABELS,
+};
+
+export const R5_MECHANISM_CONTENT_BOXES: Readonly<Record<R5MechanismDiagramId, FocusRegion>> = {
+  energy_protein_meal_balance: EnergyProteinMealBalanceModule.CONTENT_BOX,
+  restrictive_diet_gap: RestrictiveDietGapModule.CONTENT_BOX,
+  cachexia_workshop_balance: CachexiaWorkshopBalanceModule.CONTENT_BOX,
+  scale_vs_muscle_composition: ScaleVsMuscleCompositionModule.CONTENT_BOX,
+};
+
+export const R5_MECHANISM_FOCUS_REGIONS: Readonly<Record<R5MechanismDiagramId, Record<string, FocusRegion>>> = {
+  energy_protein_meal_balance: EnergyProteinMealBalanceModule.FOCUS_REGIONS,
+  restrictive_diet_gap: RestrictiveDietGapModule.FOCUS_REGIONS,
+  cachexia_workshop_balance: CachexiaWorkshopBalanceModule.FOCUS_REGIONS,
+  scale_vs_muscle_composition: ScaleVsMuscleCompositionModule.FOCUS_REGIONS,
+};
+
+export const resolveScaleChainDiagram = (
+  subject: AnatomySubject,
+  diagramId?: R5MechanismDiagramId | null,
+): {
+  id: string;
+  Component: React.FC<OrganProps>;
+  cueActions: readonly string[];
+  labels: DiagramLabels;
+} => {
+  if (diagramId && Object.prototype.hasOwnProperty.call(R5_MECHANISM_COMPONENTS, diagramId)) {
+    return {
+      id: diagramId,
+      Component: R5_MECHANISM_COMPONENTS[diagramId],
+      cueActions: R5_MECHANISM_CUE_ACTIONS[diagramId],
+      labels: R5_MECHANISM_LABELS[diagramId],
+    };
+  }
+  return {
+    id: subject,
+    Component: ANATOMY_COMPONENTS[subject],
+    cueActions: ANATOMY_CUE_ACTIONS[subject] ?? [],
+    labels: ANATOMY_LABELS[subject] ?? {},
+  };
 };

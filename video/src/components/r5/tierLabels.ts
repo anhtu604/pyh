@@ -23,13 +23,37 @@ export const R5_TIER_LABELS_VI: Readonly<Record<string, string>> = {
   population: 'Quần thể',
 };
 
-export const localizeTierLabel = (value: string): string => {
+export const isInternalTierKeyOrSlug = (value: string): boolean => {
   const trimmed = value.trim();
   if (!trimmed) {
-    return '';
+    return true;
+  }
+  if (/[^\x00-\x7F]/.test(trimmed)) {
+    return false;
+  }
+  if (/\.(png|jpe?g|svg|webp|mp4|json|ya?ml)$/i.test(trimmed)) {
+    return true;
+  }
+  if (/^[a-z0-9]+([_-][a-z0-9]+)+$/i.test(trimmed)) {
+    return true;
+  }
+  return /^[a-z][a-z0-9_]*$/.test(trimmed);
+};
+
+export const resolveApprovedTierLabel = (value: string): string | null => {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
   }
   const normalized = trimmed.toLowerCase().replace(/[\s-]+/g, '_');
-  return Object.prototype.hasOwnProperty.call(R5_TIER_LABELS_VI, normalized)
-    ? R5_TIER_LABELS_VI[normalized]
-    : trimmed;
+  if (Object.prototype.hasOwnProperty.call(R5_TIER_LABELS_VI, normalized)) {
+    return R5_TIER_LABELS_VI[normalized];
+  }
+  if (isInternalTierKeyOrSlug(trimmed)) {
+    return null;
+  }
+  return trimmed;
 };
+
+export const localizeTierLabel = (value: string): string =>
+  resolveApprovedTierLabel(value) ?? '';

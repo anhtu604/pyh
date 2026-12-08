@@ -1217,6 +1217,37 @@ def esophagus_narrowing_anchors_from_catalog(
     )
 
 
+def trim_mesh_below_z(obj: Any, z_min: float) -> Any:
+    """Slice away geometry below `z_min` and cap the cut ring (e.g. proximal ureter)."""
+    import bmesh
+    from mathutils import Vector
+
+    if obj.type != "MESH" or obj.data is None or len(obj.data.vertices) == 0:
+        return obj
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.transform(obj.matrix_world)
+    res = bmesh.ops.bisect_plane(
+        bm,
+        geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+        plane_co=Vector((0.0, 0.0, float(z_min))),
+        plane_no=Vector((0.0, 0.0, -1.0)),
+        clear_outer=True,
+        clear_inner=False,
+    )
+    cut_edges = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+    if cut_edges:
+        bmesh.ops.triangle_fill(bm, edges=cut_edges, use_beauty=True)
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    bm.free()
+    from mathutils import Matrix
+
+    obj.matrix_world = Matrix.Identity(4)
+    apply_smooth_shading(obj)
+    return obj
+
+
 def load_bp3d_group_elements(
     registry: AssetRegistry,
     catalog: AssetCatalog,
@@ -1224,6 +1255,7 @@ def load_bp3d_group_elements(
     target_col: Any,
     *,
     side_filter: str | None = None,
+    exclude_files: set[str] | frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Import every verified OBJ element of a BodyParts3D catalog asset, returning `{element_id: obj}`."""
     asset = catalog.require(group_name)
@@ -1239,8 +1271,11 @@ def load_bp3d_group_elements(
         raise ValueError(f"BodyParts3D catalog asset {group_name!r} has neither elements nor file")
 
     sf = side_filter.lower() if side_filter else None
+    excluded = {Path(f).name for f in exclude_files} if exclude_files else set()
     objs_by_eid: dict[str, Any] = {}
     for file_rel, fma_id, en_name in entries:
+        if Path(file_rel).name in excluded:
+            continue
         en_low = en_name.lower()
         if sf == "left" and "right" in en_low and "left" not in en_low:
             continue
@@ -1280,12 +1315,13 @@ def load_catalog_asset(
     fuse_liver: bool = False,
     side_filter: str | None = None,
     prefix: str | None = None,
+    exclude_files: set[str] | frozenset[str] | None = None,
 ) -> Any:
     """Load any catalog asset (`bodyparts3d`, `hubmap`, or `z-anatomy`) into `target_col`."""
     asset = catalog.require(key)
     if asset.source == "bodyparts3d":
         elems = load_bp3d_group_elements(
-            registry, catalog, key, target_col, side_filter=side_filter
+            registry, catalog, key, target_col, side_filter=side_filter, exclude_files=exclude_files
         )
         if fuse_liver and key == "liver":
             return fuse_segmented_organ_shell(
@@ -1399,5 +1435,6 @@ __all__ = [
     "mesh_centroid",
     "read_bp3d_obj_world_vertices",
     "recenter_object_origin",
+    "trim_mesh_below_z",
     "world_bbox",
 ]

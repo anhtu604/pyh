@@ -6,6 +6,15 @@ import * as Axis from './MuscleTumorAminoAcidBalance';
 import * as Turnover from './MuscleProteinTurnover';
 import * as Uptake from './TumorProteinUptake';
 import * as Section from './MuscleWastingSection';
+import * as EnergyProtein from './EnergyProteinMealBalance';
+import * as DietGap from './RestrictiveDietGap';
+import * as Workshop from './CachexiaWorkshopBalance';
+import * as ScaleComp from './ScaleVsMuscleComposition';
+import {
+  R5_MECHANISM_COMPONENTS,
+  R5_MECHANISM_CONTENT_BOXES,
+  resolveScaleChainDiagram,
+} from './registry';
 let frame=0;
 vi.mock('remotion',()=>({useCurrentFrame:()=>frame,useVideoConfig:()=>({fps:30})}));
 describe('protein metabolism diagrams',()=>{
@@ -36,5 +45,58 @@ describe('protein metabolism diagrams',()=>{
   const a=renderToStaticMarkup(<Section.MuscleWastingSection state="normal" severity={1}/>);
   const b=renderToStaticMarkup(<Section.MuscleWastingSection state="diseased" severity={1} cueProgress={{waste:1}}/>);
   expect(a).toContain('r="21"');expect(b).not.toContain('r="21"');
+ });
+ it('renders all 4 new R5 mechanism SVGs with >=75% viewBox coverage, cue motion, and no tumor-arrow on S14 workshop',()=>{
+  for(const [id,Component] of Object.entries(R5_MECHANISM_COMPONENTS)){
+   frame=0;const normal=renderToStaticMarkup(<Component state="normal" severity={0}/>);
+   frame=45;const diseased=renderToStaticMarkup(<Component state="diseased" severity={0.7}/>);
+   const [, w, h]=diseased.match(/viewBox="0 0 (\d+) (\d+)"/)!.map(Number);
+   const box=R5_MECHANISM_CONTENT_BOXES[id as keyof typeof R5_MECHANISM_CONTENT_BOXES];
+   expect(w).toBe(h);
+   expect(box.width/w).toBeGreaterThanOrEqual(0.75);
+   expect(box.height/h).toBeGreaterThanOrEqual(0.75);
+   expect(diseased).not.toMatch(/<linearGradient|<radialGradient|<filter/);
+   expect(diseased).not.toBe(normal);
+  }
+  const workshopHtml=renderToStaticMarkup(
+   <Workshop.CachexiaWorkshopBalance
+    state="diseased"
+    severity={0.55}
+    visibleLabels={['supply','workshop','teardown']}
+   />
+  );
+  expect(workshopHtml).toContain('Ít vật liệu vào');
+  expect(workshopHtml).toContain('Tăng tháo dỡ');
+  expect(workshopHtml).not.toContain('Khối u');
+  expect(workshopHtml).not.toContain('Máu');
+  expect(workshopHtml).not.toContain('data-layer="tumor-uptake"');
+  expect(resolveScaleChainDiagram('muscle_tumor_amino_acid_balance','cachexia_workshop_balance').Component)
+   .toBe(Workshop.CachexiaWorkshopBalance);
+  expect(resolveScaleChainDiagram('muscle_protein_turnover','energy_protein_meal_balance').Component)
+   .toBe(EnergyProtein.EnergyProteinMealBalance);
+  expect(resolveScaleChainDiagram('muscle_wasting_section','restrictive_diet_gap').Component)
+   .toBe(DietGap.RestrictiveDietGap);
+  expect(resolveScaleChainDiagram('muscle_wasting_section','scale_vs_muscle_composition').Component)
+   .toBe(ScaleComp.ScaleVsMuscleComposition);
+
+  // Screen-pixel font size check at 1920x1080 (ScaleChain stage diagramSize >= 824px -> >= 34px screen).
+  const DIAGRAM_SIZE_16X9 = 824;
+  for (const [Comp, labelIds] of [
+   [EnergyProtein.EnergyProteinMealBalance, Object.keys(EnergyProtein.LABELS)],
+   [DietGap.RestrictiveDietGap, Object.keys(DietGap.LABELS)],
+   [Workshop.CachexiaWorkshopBalance, Object.keys(Workshop.LABELS)],
+   [ScaleComp.ScaleVsMuscleComposition, Object.keys(ScaleComp.LABELS)],
+  ] as const) {
+   const markup = renderToStaticMarkup(
+    <Comp state="diseased" severity={0.6} visibleLabels={labelIds} />
+   );
+   const [, , vbH] = markup.match(/viewBox="0 0 (\d+) (\d+)"/)!.map(Number);
+   const fontSizes = [...markup.matchAll(/font-size="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
+   expect(fontSizes.length).toBeGreaterThanOrEqual(labelIds.length);
+   for (const svgFs of fontSizes) {
+    const renderedPx = (svgFs * DIAGRAM_SIZE_16X9) / vbH;
+    expect(renderedPx).toBeGreaterThanOrEqual(34);
+   }
+  }
  });
 });

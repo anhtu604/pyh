@@ -533,12 +533,38 @@ def anatomy3d_render_props(
 ) -> Anatomy3DRenderProps:
     spec = scene.anatomy3d
     assert isinstance(spec, Anatomy3DSpec)
+    zoom_beats = spec.zoom_beats()
+    zoom_steps: list[Anatomy3DZoomStep] = [
+        Anatomy3DZoomStep(fromFrame=starts[beat.line - 1], tier=beat.tier)
+        for beat in zoom_beats
+    ]
+    # Sync organ_zoom highlight transitions with organ_zoom.py's early histology dissolve
+    # and closing return-to-macro camera pull-back (e.g. S03 lobule -> liver/kidney return).
+    if spec.template == "organ_zoom":
+        hist_hits = [(idx, b) for idx, b in enumerate(zoom_beats) if b.histology is not None]
+        if hist_hits:
+            hist_idx, hist_beat = hist_hits[0]
+            hs = starts[hist_beat.line - 1]
+            has_post_macro = hist_idx + 1 < len(zoom_beats)
+            if hist_idx > 0 and scene.duration_frames >= 120:
+                prev_beat = zoom_beats[hist_idx - 1]
+                prev_frame = starts[prev_beat.line - 1]
+                span_prev = hs - prev_frame
+                if span_prev >= 60:
+                    dissolve_start = max(prev_frame + 4, prev_frame + round(span_prev * 0.10))
+                    dissolve_end = max(dissolve_start + 8, prev_frame + round(span_prev * 0.28))
+                    zoom_steps[hist_idx] = Anatomy3DZoomStep(fromFrame=dissolve_end, tier=hist_beat.tier)
+                if (
+                    not has_post_macro
+                    and len(spec.organs) >= 2
+                    and (scene.duration_frames - hs) >= 75
+                    and len(zoom_beats) >= 2
+                ):
+                    ret_start = max(hs + 36, scene.duration_frames - 76)
+                    zoom_steps.append(Anatomy3DZoomStep(fromFrame=ret_start + 8, tier=prev_beat.tier))
     return Anatomy3DRenderProps(
         clipSrc=clip_src, anchors=anchors, zoomChain=spec.zoom_chain, credit=credit,
-        zoomSteps=tuple(
-            Anatomy3DZoomStep(fromFrame=starts[beat.line - 1], tier=beat.tier)
-            for beat in spec.zoom_beats()
-        ),
+        zoomSteps=tuple(zoom_steps),
         labels=tuple(
             Anatomy3DRenderLabel(anchor=label.anchor, text=label.text,
                                  fromFrame=starts[label.line - 1], toFrame=scene.duration_frames - 1)

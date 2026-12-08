@@ -1,6 +1,7 @@
 """Parametric organ cutaway scene template (solid/HuBMAP organ coronal cutaway + translucent context)."""
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -20,9 +21,11 @@ from ..assets import (
     load_catalog_asset,
     mesh_centroid,
     recenter_object_origin,
+    trim_mesh_below_z,
     world_bbox,
 )
 from ..camera import (
+    aim_at,
     build_beat_camera_segments,
     export_projected_anchors,
     frame_bbox_camera_pos,
@@ -30,6 +33,7 @@ from ..camera import (
     setup_log_zoom_camera,
     setup_netter_lighting,
     setup_netter_world,
+    smoothstep01,
 )
 from ..catalog import AssetCatalog, load_catalog
 from ..cutaway import build_hubmap_kidney_cutaway, build_solid_organ_cutaway
@@ -47,6 +51,7 @@ from ..particles import (
     create_particle_stream,
     extract_vessel_centerline_auto,
     make_bead_mesh,
+    offset_centerline_points,
     validate_and_clamp_lumen,
 )
 from ..qa import assert_scene_qa_passed, composite_frames_off_white, evaluate_scene_qa
@@ -334,6 +339,18 @@ def build(
         for cap_obj in keep_caps:
             recenter_object_origin(cap_obj)
 
+        hero_bmin, hero_bmax = world_bbox(hero_objs)
+
+        if "ureter" in catalog.assets:
+            ur_loaded = load_catalog_asset(
+                registry, catalog, "ureter", col_organs, side_filter=side_filter
+            )
+            for ur_obj in _as_mesh_list(ur_loaded):
+                assign_material(ur_obj, kmats["renal_pelvis"])
+                trim_mesh_below_z(ur_obj, float(hero_bmin.z) - 0.036)
+                ur_obj.location.y -= 0.0018
+                hero_objs.append(ur_obj)
+
         cap_alpha_socks.append(kmats["sockets"]["cap"]["alpha"])
         for part_sock_key in ("cortex", "column"):
             if "rim_mul" in kmats["sockets"][part_sock_key]:
@@ -404,8 +421,7 @@ def build(
 
         hero_center = _combined_centroid(hero_objs)
         world_anchors[hero_key] = hero_center
-
-    hero_bmin, hero_bmax = world_bbox(hero_objs)
+        hero_bmin, hero_bmax = world_bbox(hero_objs)
 
     # Animate cutaway cap fade (0.98 -> 0.0) & cortical rim highlight
     if keep_caps:
@@ -460,16 +476,7 @@ def build(
             )
             sur_list = [sur_obj]
 
-        mat_sur, s_sur = get_material(
-            sur_asset.material,
-            f"MAT-sur_{sur_key}",
-            alpha=0.88,
-            render_method="BLENDED",
-            backface_culling=False,
-            transparency_overlap=True,
-        )
         for so in sur_list:
-            assign_material(so, mat_sur)
             recenter_object_origin(so)
 
         if sur_key == "esophagus":
@@ -481,11 +488,23 @@ def build(
         occludes = _occludes_hero(sur_bmin, sur_bmax, hero_bmin, hero_bmax)
         all_organ_objs.extend(sur_list)
 
+        sur_alpha = 0.64 if occludes else 0.88
+        mat_sur, s_sur = get_material(
+            sur_asset.material,
+            f"MAT-sur_{sur_key}",
+            alpha=sur_alpha,
+            render_method="BLENDED",
+            backface_culling=False,
+            transparency_overlap=True,
+        )
+        for so in sur_list:
+            assign_material(so, mat_sur)
+
         if occludes:
             if cut_frame > 1:
                 sur_fade_s = max(1, cut_frame - 4)
-                keyframe_socket(s_sur["alpha"], 0.88, 1)
-                keyframe_socket(s_sur["alpha"], 0.88, sur_fade_s)
+                keyframe_socket(s_sur["alpha"], sur_alpha, 1)
+                keyframe_socket(s_sur["alpha"], sur_alpha, sur_fade_s)
                 keyframe_socket(s_sur["alpha"], 0.0, max(1, cut_frame - 1))
                 keyframe_socket(s_sur["alpha"], 0.0, total_frames)
                 keyframe_hide_window(sur_list, [(1, max(1, cut_frame - 1))], total_frames)
@@ -497,8 +516,8 @@ def build(
         else:
             if cut_frame > 1:
                 sur_fade_s = max(1, cut_frame - 4)
-                keyframe_socket(s_sur["alpha"], 0.88, 1)
-                keyframe_socket(s_sur["alpha"], 0.88, sur_fade_s)
+                keyframe_socket(s_sur["alpha"], sur_alpha, 1)
+                keyframe_socket(s_sur["alpha"], sur_alpha, sur_fade_s)
                 keyframe_socket(s_sur["alpha"], 0.28, cut_frame)
                 keyframe_socket(s_sur["alpha"], 0.28, total_frames)
             else:
@@ -522,7 +541,10 @@ def build(
     bvh_reports: list[dict[str, Any]] = []
     for f_idx, flow in enumerate(params.flows):
         v_asset = catalog.require(flow.vessel)
-        loaded_v = load_catalog_asset(registry, catalog, flow.vessel, col_vessels)
+        exclude_files = {"FJ3459.obj", "FJ3474.obj"} if flow.vessel == "renal_artery_left" else None
+        loaded_v = load_catalog_asset(
+            registry, catalog, flow.vessel, col_vessels, exclude_files=exclude_files
+        )
         v_list = _as_mesh_list(loaded_v)
         mat_v, _ = get_material(
             v_asset.material,
@@ -535,7 +557,14 @@ def build(
             assign_material(vo, mat_v)
             recenter_object_origin(vo)
 
-        raw_pts = extract_vessel_centerline_auto(v_list)
+        is_renal_art = flow.vessel.startswith("renal_artery_")
+        if is_renal_art:
+            trunk_objs = [
+                vo for vo in v_list if vo.get("element_id") in {"FJ2046", "FJ3458", "FJ3461", "FJ2038"}
+            ] or v_list
+            raw_pts = extract_vessel_centerline_auto(trunk_objs, flow_direction="outward")
+        else:
+            raw_pts = extract_vessel_centerline_auto(v_list)
         rep = validate_and_clamp_lumen(
             curve_name=f"CRV-{flow.vessel}_{f_idx}",
             pts=raw_pts,
@@ -548,14 +577,43 @@ def build(
         )
         clamped_pts = rep["points"]
         bvh_reports.append(rep)
-        crv_obj = build_curve_from_points(f"CRV-{flow.vessel}_{f_idx}", clamped_pts, col_particles)
 
-        mid_pt = clamped_pts[len(clamped_pts) // 2]
-        world_anchors.setdefault(flow.vessel, mid_pt)
+        if is_renal_art and len(clamped_pts) >= 6:
+            # Place anchor on the outer arterial trunk outside the renal hilum so the pill clears the vessel.
+            anchor_pt = min(clamped_pts[: max(4, len(clamped_pts) // 2)], key=lambda p: abs(abs(p.x) - 0.018))
+            world_anchors.setdefault(flow.vessel, Vector((anchor_pt.x, anchor_pt.y, anchor_pt.z + 0.003)))
+        else:
+            mid_pt = clamped_pts[len(clamped_pts) // 2]
+            world_anchors.setdefault(flow.vessel, mid_pt)
         if "amino_acid" in flow.particles:
-            world_anchors.setdefault("amino_stream", mid_pt)
+            world_anchors.setdefault("amino_stream", world_anchors[flow.vessel])
 
-        for p_key in flow.particles:
+        n_species = len(flow.particles)
+        n_beads = 8 if n_species > 1 else 10
+        bead_radius = 0.0019 if n_species > 1 else 0.0024
+        travel_frames = max(24, min(84, total_frames))
+
+        for p_idx, p_key in enumerate(flow.particles):
+            if n_species > 1:
+                ang = (2.0 * math.pi * p_idx) / n_species
+                lane_raw = offset_centerline_points(clamped_pts, 0.0008, angle_rad=ang)
+                lane_rep = validate_and_clamp_lumen(
+                    curve_name=f"CRV-{flow.vessel}_{f_idx}_{p_key}",
+                    pts=lane_raw,
+                    vessel_objs=v_list,
+                    organ_objs=all_organ_objs,
+                    max_dist_m=0.020,
+                    clamp_outside=True,
+                    inward_margin_m=0.0008,
+                    raise_on_exceed=True,
+                )
+                bvh_reports.append(lane_rep)
+                crv_obj = build_curve_from_points(
+                    f"CRV-{flow.vessel}_{f_idx}_{p_key}", lane_rep["points"], col_particles
+                )
+            else:
+                crv_obj = build_curve_from_points(f"CRV-{flow.vessel}_{f_idx}", clamped_pts, col_particles)
+
             mat_p, _ = get_material(p_key, f"MAT-ptl_{f_idx}_{p_key}")
             me_p = make_bead_mesh(f"MESH-ptl_{f_idx}_{p_key}", mat_p, subdivisions=2)
             create_particle_stream(
@@ -564,9 +622,58 @@ def build(
                 me_p,
                 col_particles,
                 total_frames,
-                n_beads=10,
-                bead_radius=0.0024,
+                n_beads=n_beads,
+                bead_radius=bead_radius,
                 active_windows=[(int(flow.frame), total_frames, 1.0)],
+                travel_frames=travel_frames,
+                phase_offset=(p_idx / (n_beads * n_species)) if n_species > 1 else 0.0,
+            )
+
+    # Companion renal vein outflow carrying newly synthesized glucose_new out of the kidney
+    if hero_key in ("kidney_left", "kidney_right"):
+        art_flow = next((f for f in params.flows if f.vessel.startswith("renal_artery_")), None)
+        vein_key = "renal_vein_left" if hero_key == "kidney_left" else "renal_vein_right"
+        if art_flow is not None and vein_key in catalog.assets and not any(f.vessel == vein_key for f in params.flows):
+            v_out_asset = catalog.require(vein_key)
+            loaded_vo = load_catalog_asset(registry, catalog, vein_key, col_vessels)
+            vo_list = _as_mesh_list(loaded_vo)
+            mat_vo, _ = get_material(
+                v_out_asset.material,
+                f"MAT-outflow_{vein_key}",
+                center_alpha=0.16,
+                edge_alpha=0.70,
+                render_method="BLENDED",
+                backface_culling=False,
+                transparency_overlap=True,
+            )
+            for vo in vo_list:
+                assign_material(vo, mat_vo)
+                recenter_object_origin(vo)
+            out_pts = extract_vessel_centerline_auto(vo_list, flow_direction="inward")
+            out_rep = validate_and_clamp_lumen(
+                curve_name=f"CRV-{vein_key}_outflow",
+                pts=out_pts,
+                vessel_objs=vo_list,
+                organ_objs=all_organ_objs,
+                max_dist_m=0.020,
+                clamp_outside=True,
+                inward_margin_m=0.0010,
+                raise_on_exceed=True,
+            )
+            bvh_reports.append(out_rep)
+            crv_out = build_curve_from_points(f"CRV-{vein_key}_outflow", out_rep["points"], col_particles)
+            mat_glu, _ = get_material("glucose_new", "MAT-ptl_glucose_new_outflow")
+            me_glu = make_bead_mesh("MESH-ptl_glucose_new_outflow", mat_glu, subdivisions=2)
+            glu_start = min(total_frames - 24, max(int(art_flow.frame) + 45, cut_frame - 35))
+            create_particle_stream(
+                f"{vein_key}_outflow_glucose_new",
+                crv_out,
+                me_glu,
+                col_particles,
+                total_frames,
+                n_beads=10,
+                bead_radius=0.0022,
+                active_windows=[(max(1, glu_start), total_frames, 1.0)],
                 travel_frames=max(24, min(84, total_frames)),
             )
 
@@ -612,6 +719,36 @@ def build(
         azimuth_deg=view_az,
         elevation_deg=view_el,
     )
+
+    # Gentle purposeful pull-back + subtle orbit during long closing cutaway tail (e.g. S04 last ~5.5s)
+    if len(params.beats) >= 2 and (total_frames - cut_frame) >= 60:
+        settle_fr = min(total_frames - 24, cut_frame + 20)
+        base_pos = Vector(hero_cam_pos)
+        base_target = Vector((float(base_pos.x), float(hero_y_pivot), float(base_pos.z)))
+        base_dist = (base_pos - base_target).length
+        pull_dist = base_dist * 1.20
+        az_start = math.radians(view_az)
+        az_delta = math.radians(6.5 if hero_key == "kidney_left" else -6.5)
+        el_rad = math.radians(view_el)
+        base_rot = (math.pi / 2.0 - el_rad, 0.0, az_start)
+        cam.rotation_euler = base_rot
+        cam.keyframe_insert("rotation_euler", frame=1)
+        for fr in range(settle_fr, total_frames + 1):
+            u = smoothstep01((fr - settle_fr) / max(1, total_frames - settle_fr))
+            cur_dist = base_dist + (pull_dist - base_dist) * u
+            cur_az = az_start + az_delta * u
+            cur_target = base_target + Vector((-0.010 * u, 0.0, 0.0))
+            sin_az, cos_az = math.sin(cur_az), math.cos(cur_az)
+            sin_el, cos_el = math.sin(el_rad), math.cos(el_rad)
+            back = Vector((sin_az * cos_el, -cos_az * cos_el, sin_el))
+            if u == 0.0:
+                cam.location = base_pos
+                cam.rotation_euler = base_rot
+            else:
+                cam.location = cur_target + back * cur_dist
+                aim_at(cam, cur_target)
+            cam.keyframe_insert("location", frame=fr)
+            cam.keyframe_insert("rotation_euler", frame=fr)
 
     # 6. Lighting & scene config
     setup_netter_world()

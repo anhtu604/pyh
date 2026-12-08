@@ -9,14 +9,18 @@ import {parseRenderInput, SceneSchema} from '../types';
 import {
   ANATOMY3D_CREDIT_FONT_SIZE,
   ANATOMY3D_LABEL_FONT_SIZE,
+  ANATOMY3D_LEGEND_FONT_SIZE,
   ANATOMY3D_ZOOM_BAR_FONT_SIZE,
   Anatomy3DScene,
+  applyAnatomy3DCameraMotion,
   captionSafeBottomCanvasY,
+  computeAnatomy3DCameraMotion,
   computeAnatomy3DCreditBox,
   computeAnatomy3DViewport,
   computeAnatomy3DZoomBarBox,
   computeSafeLabelBoxes,
   resolveActiveZoomTier,
+  resolveAnatomy3DLegend,
   selectVisibleLabels,
   type Anatomy3DProps,
   type Anatomy3DSceneProps,
@@ -239,7 +243,7 @@ describe('Anatomy3DScene', () => {
     }
   });
 
-  it('renders OffthreadVideo, optional legend, closing credit, and enforces channel caption policy (9:16 on, 16:9 off)', () => {
+  it('renders OffthreadVideo, optional legend, omits bottom credit pill, and enforces channel caption policy (9:16 on, 16:9 off)', () => {
     remotionState.frame = 0;
     const html16x9 = renderScene({}, LAYOUTS.youtube_long);
     expect(html16x9).toContain('<video');
@@ -281,8 +285,8 @@ describe('Anatomy3DScene', () => {
     remotionState.width = 1920;
     remotionState.height = 1080;
     const htmlEnd = renderScene({}, LAYOUTS.youtube_long);
-    expect(htmlEnd).toContain('data-anatomy3d-credit="true"');
-    expect(htmlEnd).toContain('BodyParts3D © DBCLS (CC BY 4.0)');
+    expect(htmlEnd).not.toContain('data-anatomy3d-credit="true"');
+    expect(htmlEnd).not.toContain('BodyParts3D © DBCLS (CC BY 4.0)');
   });
 
   it('dispatches visual="anatomy_3d" to Anatomy3DScene inside HealthVideo and validates schema', () => {
@@ -346,7 +350,7 @@ describe('Anatomy3DScene', () => {
     ).toBe(false);
   });
 
-  it('uses R5-sized zoom bar and screen-space labels, enlarges 16:9 3D clips in 9:16, and wraps long attribution credit cleanly', () => {
+  it('uses R5-sized zoom bar and screen-space labels, enlarges 16:9 3D clips in 9:16, and omits credit overlay', () => {
     const longCredit =
       'Mô hình 3D: Z-Anatomy (CC BY-SA 4.0) · BodyParts3D © DBCLS (CC BY 4.0) · HuBMAP HRA (CC BY 4.0)';
 
@@ -355,6 +359,8 @@ describe('Anatomy3DScene', () => {
     expect(ANATOMY3D_ZOOM_BAR_FONT_SIZE.portrait).toBeGreaterThanOrEqual(28);
     expect(ANATOMY3D_LABEL_FONT_SIZE.landscape).toBeGreaterThanOrEqual(30);
     expect(ANATOMY3D_LABEL_FONT_SIZE.portrait).toBeGreaterThanOrEqual(28);
+    expect(ANATOMY3D_LEGEND_FONT_SIZE.landscape).toBeGreaterThanOrEqual(34);
+    expect(ANATOMY3D_LEGEND_FONT_SIZE.portrait).toBeGreaterThanOrEqual(34);
     expect(ANATOMY3D_CREDIT_FONT_SIZE.portrait).toBeGreaterThanOrEqual(20);
 
     // 9:16 portrait with 16:9 (1920x1080) 3D clip enlarges subject well beyond naive 607.5px letterbox.
@@ -365,17 +371,12 @@ describe('Anatomy3DScene', () => {
     expect(vpPortrait.contentBox.top + vpPortrait.contentBox.height).toBeLessThanOrEqual(captionCeiling);
     expect(vpPortrait.videoBox.height).toBeGreaterThan(800);
 
-    // Long credit wraps within horizontal margins and stays strictly above 9:16 captions.
+    // ComputeAnatomy3DCreditBox helper remains valid for geometry callers.
     const creditBoxPortrait = computeAnatomy3DCreditBox(LAYOUTS.vertical_clip, longCredit);
-    expect(creditBoxPortrait.left).toBeGreaterThanOrEqual(48);
-    expect(creditBoxPortrait.left + creditBoxPortrait.width).toBeLessThanOrEqual(
-      LAYOUTS.vertical_clip.frame.width - 48,
-    );
     expect(creditBoxPortrait.lines).toBeGreaterThanOrEqual(2);
-    expect(creditBoxPortrait.top + creditBoxPortrait.height).toBeLessThanOrEqual(captionCeiling);
 
     // Render closing frame in 9:16 with 1920x1080 anchors: labels render in true 1080x1920 screen SVG space,
-    // stay inside frame margins, clear zoom bar and credit, and credit allows wrapping.
+    // stay inside frame margins, clear zoom bar and 9:16 captions, and do not render bottom credit pill.
     remotionState.frame = 4;
     remotionState.width = 1080;
     remotionState.height = 1920;
@@ -388,11 +389,10 @@ describe('Anatomy3DScene', () => {
       LAYOUTS.vertical_clip,
     );
     expect(htmlPortrait).toContain('viewBox="0 0 1080 1920"');
-    expect(htmlPortrait).toContain('font-size="28"');
+    expect(htmlPortrait).toContain('font-size="32"');
     expect(htmlPortrait).toContain('Toàn thân');
     expect(htmlPortrait).toContain('→');
-    expect(htmlPortrait).toContain('white-space:normal');
-    expect(htmlPortrait).toContain('data-anatomy3d-credit="true"');
+    expect(htmlPortrait).not.toContain('data-anatomy3d-credit="true"');
 
     const portraitBoxes = extractLabelBoxesFromHtml(htmlPortrait);
     expect(portraitBoxes.length).toBeGreaterThanOrEqual(1);
@@ -400,7 +400,7 @@ describe('Anatomy3DScene', () => {
       expect(box.x).toBeGreaterThanOrEqual(Math.ceil(1080 * 0.05));
       expect(box.x + box.w).toBeLessThanOrEqual(1080 - Math.ceil(1080 * 0.05));
       expect(box.y).toBeGreaterThanOrEqual(zoomBarPortrait.top + zoomBarPortrait.height);
-      expect(box.y + box.h).toBeLessThanOrEqual(creditBoxPortrait.top);
+      expect(box.y + box.h).toBeLessThanOrEqual(captionCeiling);
     }
     if (portraitBoxes.length === 2) {
       const [a, b] = portraitBoxes;
@@ -414,7 +414,184 @@ describe('Anatomy3DScene', () => {
     remotionState.height = 1080;
     const htmlLandscape = renderScene({credit: longCredit}, LAYOUTS.youtube_long);
     expect(htmlLandscape).toContain('viewBox="0 0 1920 1080"');
-    expect(htmlLandscape).toContain('font-size="30"');
-    expect(htmlLandscape).toContain('font-size:30px');
+    expect(htmlLandscape).toContain('font-size="36"');
+    expect(htmlLandscape).toContain('font-size:34px');
+  });
+
+  it.each([
+    ['16:9', LAYOUTS.youtube_long],
+    ['9:16', LAYOUTS.vertical_clip],
+  ] as const)(
+    'applies continuous bounded camera motion across every 0.5s sample without exposing edges or flipping near-center labels in %s',
+    (label, layout) => {
+      const totalFrames = 373;
+      const fps = 30;
+      const baseVp = computeAnatomy3DViewport(layout, 1920, 1080);
+
+      let prevVp = applyAnatomy3DCameraMotion(
+        baseVp,
+        computeAnatomy3DCameraMotion(0, totalFrames, fps, layout, baseVp, 1920, 1080),
+      );
+
+      for (let f = 15; f < totalFrames; f += 15) {
+        const motion = computeAnatomy3DCameraMotion(f, totalFrames, fps, layout, baseVp, 1920, 1080);
+        const vp = applyAnatomy3DCameraMotion(baseVp, motion);
+
+        // Motion must never stall across any 0.5s interval.
+        const displacement =
+          Math.hypot(vp.videoBox.left - prevVp.videoBox.left, vp.videoBox.top - prevVp.videoBox.top) +
+          Math.abs(vp.videoBox.width - prevVp.videoBox.width);
+        expect(displacement).toBeGreaterThan(2);
+
+        // Video layer must stay seamlessly covering the horizontal viewport with no exposed edge seams.
+        expect(vp.videoBox.left).toBeLessThanOrEqual(0.01);
+        expect(vp.videoBox.left + vp.videoBox.width).toBeGreaterThanOrEqual(layout.frame.width - 0.01);
+        if (label === '16:9') {
+          expect(vp.scale).toBeLessThanOrEqual(baseVp.scale + 1e-6);
+          expect(vp.videoBox.top).toBeLessThanOrEqual(0.01);
+          expect(vp.videoBox.top + vp.videoBox.height).toBeGreaterThanOrEqual(layout.frame.height - 0.01);
+        } else {
+          const captionCeiling = shortsCaptionSafeBox(layout, false).top - SAFE_GAP;
+          expect(vp.contentBox.top + vp.contentBox.height).toBeLessThanOrEqual(captionCeiling);
+        }
+        prevVp = vp;
+      }
+
+      // Near-center opposite-side anchors (modeled on S09 muscle_cut + amino_stream) must never flip sides or overlap.
+      const s09Frames: Record<string, Record<string, [number, number]>> = {};
+      for (let f = 1; f <= totalFrames; f += 1) {
+        s09Frames[String(f)] = {
+          muscle_cut: [933.6, 477.6],
+          amino_stream: [969.7, 525.8],
+        };
+      }
+      const s09Anchors: ProjectedAnchors = {fps, width: 1920, height: 1080, frames: s09Frames};
+      const s09Labels = [
+        {anchor: 'muscle_cut', text: 'Bó sợi cơ', fromFrame: 68, toFrame: 372},
+        {anchor: 'amino_stream', text: 'Axit amin', fromFrame: 178, toFrame: 372},
+      ];
+
+      remotionState.width = layout.frame.width;
+      remotionState.height = layout.frame.height;
+      remotionState.durationInFrames = totalFrames;
+
+      for (const sampleFrame of [180, 225, 270, 315, 360]) {
+        remotionState.frame = sampleFrame;
+        const html = renderScene(
+          {
+            anchors: s09Anchors,
+            labels: s09Labels,
+            zoomChain: ['Khối cơ', 'Bó sợi cơ'],
+            zoomSteps: [
+              {fromFrame: 0, tier: 'Khối cơ'},
+              {fromFrame: 68, tier: 'Bó sợi cơ'},
+            ],
+            durationInFrames: totalFrames,
+          },
+          layout,
+        );
+        expect(html).toContain('data-anatomy3d-motion-layer="true"');
+        const boxes = extractLabelBoxesFromHtml(html);
+        expect(boxes).toHaveLength(2);
+        const leftLabel = boxes.find((b) => b.anchor === 'muscle_cut')!;
+        const rightLabel = boxes.find((b) => b.anchor === 'amino_stream')!;
+        expect(leftLabel.x + leftLabel.w).toBeLessThan(rightLabel.x);
+        for (const box of boxes) {
+          expect(box.x).toBeGreaterThanOrEqual(Math.ceil(layout.frame.width * 0.05));
+          expect(box.x + box.w).toBeLessThanOrEqual(layout.frame.width - Math.ceil(layout.frame.width * 0.05));
+        }
+      }
+    },
+  );
+
+  it('auto-derives readable (>=34px, >=5% safe-zone) flow color legends for S04 and S09 without modifying storyboard', () => {
+    // 1. S04 inferred from runtime props (without explicit legend/flows/template)
+    const s04Anchors: ProjectedAnchors = {
+      fps: 30,
+      width: 1920,
+      height: 1080,
+      frames: {'1': {renal_artery_left: [760, 520], kidney_cortex_l: [1100, 450]}},
+    };
+    const s04Html = renderScene(
+      {
+        legend: undefined,
+        anchors: s04Anchors,
+        zoomChain: ['Cơ thể', 'Vỏ thận'],
+        zoomSteps: [{fromFrame: 0, tier: 'Cơ thể'}, {fromFrame: 2, tier: 'Vỏ thận'}],
+        labels: [
+          {anchor: 'renal_artery_left', text: 'Động mạch thận', fromFrame: 0, toFrame: 4},
+          {anchor: 'kidney_cortex_l', text: 'Vỏ thận', fromFrame: 2, toFrame: 4},
+        ],
+        narration: 'Gan và phần vỏ thận lấy glycerol, lactate và một số axit amin để tạo ra đường mới.',
+      },
+      LAYOUTS.youtube_long,
+    );
+    expect(s04Html).toContain('data-anatomy3d-legend="true"');
+    expect(s04Html).toContain('data-legend-left="96"');
+    expect(s04Html).toContain('data-legend-bottom="54"');
+    expect(s04Html).toContain('data-legend-font-size="34"');
+    expect(s04Html).toContain('data-anatomy3d-legend-item="Glycerol"');
+    expect(s04Html).toContain('data-anatomy3d-legend-item="Lactate"');
+    expect(s04Html).toContain('data-anatomy3d-legend-item="Axit amin"');
+    expect(s04Html).toContain('data-anatomy3d-legend-item="Đường mới"');
+    expect(s04Html).not.toContain('data-anatomy3d-credit="true"');
+
+    // 2. S04 inferred directly from flows + template props
+    expect(
+      resolveAnatomy3DLegend({
+        template: 'organ_cutaway',
+        flows: [{vessel: 'renal_artery_left', particles: ['glycerol', 'lactate', 'amino_acid']}],
+      }).map((i) => i.text),
+    ).toEqual(['Glycerol', 'Lactate', 'Axit amin', 'Đường mới']);
+
+    // 3. S09 inferred from runtime props (without explicit legend/flows/template)
+    const s09Html = renderScene(
+      {
+        legend: undefined,
+        anchors: {
+          fps: 30,
+          width: 1920,
+          height: 1080,
+          frames: {'1': {muscle_cut: [930, 480], amino_stream: [1060, 420]}},
+        },
+        zoomChain: ['Khối cơ', 'Bó sợi cơ'],
+        zoomSteps: [{fromFrame: 0, tier: 'Khối cơ'}, {fromFrame: 2, tier: 'Bó sợi cơ'}],
+        labels: [
+          {anchor: 'muscle_cut', text: 'Bó sợi cơ', fromFrame: 0, toFrame: 4},
+          {anchor: 'amino_stream', text: 'Axit amin', fromFrame: 1, toFrame: 4},
+        ],
+        narration: 'Bên trong khối cơ ấy, quá trình làm ra protein đáp ứng với axit amin.',
+      },
+      LAYOUTS.youtube_long,
+    );
+    expect(s09Html).toContain('data-anatomy3d-legend="true"');
+    expect(s09Html).toContain('data-legend-font-size="34"');
+    expect(s09Html).toContain('data-anatomy3d-legend-item="Axit amin"');
+    expect(s09Html).toContain('data-anatomy3d-legend-item="Protein cơ"');
+
+    // 4. S03 (organ_zoom with liver only, no flows) omits legend cleanly
+    const s03Html = renderScene(
+      {
+        legend: undefined,
+        zoomChain: ['Cơ thể', 'Gan', 'Tiểu thùy gan'],
+        zoomSteps: [{fromFrame: 0, tier: 'Cơ thể'}],
+        labels: [{anchor: 'liver', text: 'Gan', fromFrame: 0, toFrame: 4}],
+        narration: 'Gan là nơi chính làm việc này; phần vỏ thận cũng góp một phần nhỏ hơn.',
+      },
+      LAYOUTS.youtube_long,
+    );
+    expect(s03Html).not.toContain('data-anatomy3d-legend="true"');
+
+    // Synced S03 zoomSteps across early dissolve (fr 149) and closing return to liver+kidneys (fr 298).
+    const s03SyncedSteps = [
+      {fromFrame: 0, tier: 'Cơ thể'},
+      {fromFrame: 110, tier: 'Gan'},
+      {fromFrame: 149, tier: 'Tiểu thùy gan'},
+      {fromFrame: 298, tier: 'Gan'},
+    ];
+    expect(resolveActiveZoomTier(['Cơ thể', 'Gan', 'Tiểu thùy gan'], s03SyncedSteps, 50)).toBe('Cơ thể');
+    expect(resolveActiveZoomTier(['Cơ thể', 'Gan', 'Tiểu thùy gan'], s03SyncedSteps, 120)).toBe('Gan');
+    expect(resolveActiveZoomTier(['Cơ thể', 'Gan', 'Tiểu thùy gan'], s03SyncedSteps, 225)).toBe('Tiểu thùy gan');
+    expect(resolveActiveZoomTier(['Cơ thể', 'Gan', 'Tiểu thùy gan'], s03SyncedSteps, 318)).toBe('Gan');
   });
 });

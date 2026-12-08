@@ -21,10 +21,21 @@ PROFILE = ROOT / "profiles" / "anatomy3d.yaml"
 # Fast pure-Python unit tests (no Blender required)
 # ---------------------------------------------------------------------------
 def test_scene_modules_import_without_bpy_or_numpy() -> None:
+    import inspect
+
     organ_zoom = importlib.import_module("healthvideo.anatomy3d.scenes.organ_zoom")
     organ_cutaway = importlib.import_module("healthvideo.anatomy3d.scenes.organ_cutaway")
+    cutaway = importlib.import_module("healthvideo.anatomy3d.cutaway")
+    histology = importlib.import_module("healthvideo.anatomy3d.histology")
+    assets = importlib.import_module("healthvideo.anatomy3d.assets")
     assert callable(organ_zoom.build)
     assert callable(organ_cutaway.build)
+    assert cutaway.DEFAULT_LAYER_PRIORITY["hilum"] < cutaway.DEFAULT_LAYER_PRIORITY["renal_pyramid"]
+    assert "z_range" in inspect.signature(cutaway.planar_cutaway_object).parameters
+    assert "fill_source_holes" in inspect.signature(cutaway.planar_cutaway_object).parameters
+    assert "glycogen_window" in inspect.signature(histology.build_hepatic_lobule_interior).parameters
+    assert "exclude_files" in inspect.signature(assets.load_catalog_asset).parameters
+    assert callable(assets.trim_mesh_below_z)
 
 
 def test_validate_input_accepts_organ_zoom_and_organ_cutaway(tmp_path: Path) -> None:

@@ -93,8 +93,8 @@ export const computeTakeawayGeometry = (
   const portraitStandaloneMascotHeight = 360;
 
   if (isStandalone) {
-    const cardWidth = portrait ? layout.frame.width - 96 : 1200;
-    const cardHeight = portrait ? (hasMascot ? 300 : 340) : 160;
+    const cardWidth = portrait ? layout.frame.width - 96 : 1360;
+    const cardHeight = portrait ? (hasMascot ? 300 : 340) : 188;
     const cardLeft = Math.round((layout.frame.width - cardWidth) / 2);
     const contentSpan = Math.max(0, portraitBottom - topTop);
     const portraitGroupHeight = hasMascot
@@ -106,12 +106,12 @@ export const computeTakeawayGeometry = (
     cardBox = {left: cardLeft, top: cardTop, width: cardWidth, height: cardHeight};
     placement = 'top';
   } else {
-    const cardWidth = portrait ? layout.frame.width - 96 : 1120;
-    const cardHeight = portrait ? 104 : 96;
+    const cardWidth = portrait ? layout.frame.width - 96 : 1360;
+    const cardHeight = portrait ? 116 : 112;
     const cardLeft = Math.round((layout.frame.width - cardWidth) / 2);
     const bottomTop = portrait
       ? portraitBottom - cardHeight - 16
-      : layout.frame.height - cardHeight - 44;
+      : layout.frame.height - cardHeight - 38;
 
     cardBox = {left: cardLeft, top: bottomTop, width: cardWidth, height: cardHeight};
     placement = 'bottom';
@@ -355,7 +355,7 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
               : '16px 34px',
           boxShadow: '0 10px 26px rgba(18, 48, 74, 0.22)',
           fontFamily: FONT_FAMILY,
-          fontSize: isStandalone ? (portrait ? 52 : 44) : portrait ? 34 : 38,
+          fontSize: isStandalone ? (portrait ? 52 : 50) : portrait ? 38 : 44,
           fontWeight: 800,
           lineHeight: isStandalone && portrait ? 1.28 : 1.2,
           textAlign: isStandalone && portrait ? 'center' : 'left',
@@ -369,9 +369,9 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
             style={{
               backgroundColor: accent,
               color: R5_PALETTE.navy,
-              borderRadius: isStandalone && portrait ? 999 : 10,
-              padding: isStandalone && portrait ? '8px 22px' : '4px 14px',
-              fontSize: isStandalone && portrait ? 28 : portrait ? 24 : 26,
+              borderRadius: isStandalone && portrait ? 999 : 12,
+              padding: isStandalone && portrait ? '8px 24px' : '6px 18px',
+              fontSize: isStandalone && portrait ? 32 : portrait ? 30 : 34,
               fontWeight: 800,
               flexShrink: 0,
             }}

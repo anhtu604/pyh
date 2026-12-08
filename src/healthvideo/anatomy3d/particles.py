@@ -199,13 +199,23 @@ def validate_and_clamp_lumen(
     Checks every point against vessel & organ BVHTrees, optionally nudges outside
     points inward along the nearest vessel normal, and returns exact inside/outside counts.
     """
+    import bmesh
     import bpy
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
 
     deps = bpy.context.evaluated_depsgraph_get()
     all_objs = list(vessel_objs) + list(organ_objs or [])
-    bvhs = [BVHTree.FromObject(o, deps) for o in all_objs]
+    bvhs = []
+    for o in all_objs:
+        if getattr(o, "type", None) != "MESH" or o.data is None or not o.data.polygons:
+            continue
+        bm = bmesh.new()
+        bm.from_object(o, deps)
+        bm.transform(o.matrix_world)
+        bm.normal_update()
+        bvhs.append(BVHTree.FromBMesh(bm))
+        bm.free()
     if not bvhs:
         raise ValueError(f"No vessel or organ meshes provided for lumen validation of {curve_name!r}")
 
@@ -292,6 +302,58 @@ def make_bead_mesh(name: str, mat: Any, subdivisions: int = 2) -> Any:
     return me
 
 
+def offset_centerline_points(
+    pts: Sequence[Any],
+    offset_radius_m: float,
+    angle_rad: float = 0.0,
+) -> list[Any]:
+    """Offset 3D centerline points laterally perpendicular to local curve tangent.
+
+    Works on Blender `Vector` objects as well as plain 3-tuples/lists.
+    """
+    import math
+
+    if not pts or abs(offset_radius_m) < 1e-9:
+        return [p.copy() if hasattr(p, "copy") else tuple(p) for p in pts]
+
+    is_vec = hasattr(pts[0], "x")
+    raw = [(float(p.x), float(p.y), float(p.z)) if is_vec else (float(p[0]), float(p[1]), float(p[2])) for p in pts]
+    n = len(raw)
+    ca, sa = math.cos(angle_rad), math.sin(angle_rad)
+    shifted: list[tuple[float, float, float]] = []
+
+    for i in range(n):
+        p_prev = raw[max(0, i - 1)]
+        p_next = raw[min(n - 1, i + 1)]
+        tx, ty, tz = p_next[0] - p_prev[0], p_next[1] - p_prev[1], p_next[2] - p_prev[2]
+        tlen = math.sqrt(tx * tx + ty * ty + tz * tz)
+        if tlen < 1e-8:
+            shifted.append(raw[i])
+            continue
+        tx, ty, tz = tx / tlen, ty / tlen, tz / tlen
+        rx, ry, rz = (1.0, 0.0, 0.0) if abs(tz) > 0.9 else (0.0, 0.0, 1.0)
+        ux = ry * tz - rz * ty
+        uy = rz * tx - rx * tz
+        uz = rx * ty - ry * tx
+        ulen = math.sqrt(ux * ux + uy * uy + uz * uz)
+        if ulen < 1e-8:
+            shifted.append(raw[i])
+            continue
+        ux, uy, uz = ux / ulen, uy / ulen, uz / ulen
+        vx = ty * uz - tz * uy
+        vy = tz * ux - tx * uz
+        vz = tx * uy - ty * ux
+        ox = offset_radius_m * (ca * ux + sa * vx)
+        oy = offset_radius_m * (ca * uy + sa * vy)
+        oz = offset_radius_m * (ca * uz + sa * vz)
+        shifted.append((raw[i][0] + ox, raw[i][1] + oy, raw[i][2] + oz))
+
+    if is_vec:
+        vec_cls = type(pts[0])
+        return [vec_cls(p) for p in shifted]
+    return shifted
+
+
 def create_particle_stream(
     stream_name: str,
     curve_obj: Any,
@@ -305,6 +367,7 @@ def create_particle_stream(
     hide_windows: list[tuple[int, int]] | None = None,
     fade_frames: float = 14.0,
     fade_out_at_end: bool = True,
+    phase_offset: float = 0.0,
 ) -> list[Any]:
     """Spawn `n_beads` particles flowing along `curve_obj` with smooth fade-in/out and cycling."""
     import bpy
@@ -318,7 +381,7 @@ def create_particle_stream(
         con.target = curve_obj
         con.use_fixed_location = True
 
-        phase = i / max(1, n_beads)
+        phase = (i / max(1, n_beads) + phase_offset) % 1.0
         start_cycle = -int(phase * travel_frames)
         f = start_cycle
         while f <= total_frames + travel_frames:
@@ -433,6 +496,9 @@ def extract_vessel_centerline_auto(
     elif flow_direction == "inward":
         sh = max(all_verts, key=lambda v: abs(v.x))
         eh = min(all_verts, key=lambda v: abs(v.x))
+    elif flow_direction == "outward":
+        sh = min(all_verts, key=lambda v: abs(v.x))
+        eh = max(all_verts, key=lambda v: abs(v.x))
     elif flow_direction == "auto":
         xs = [v.x for v in all_verts]
         zs = [v.z for v in all_verts]
@@ -482,5 +548,6 @@ __all__ = [
     "extract_segment_centerline",
     "extract_vessel_centerline_auto",
     "make_bead_mesh",
+    "offset_centerline_points",
     "validate_and_clamp_lumen",
 ]

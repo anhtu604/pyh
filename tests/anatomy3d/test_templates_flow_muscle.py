@@ -10,8 +10,10 @@ import pytest
 from PIL import Image
 
 from healthvideo.anatomy3d.catalog import load_catalog, missing_asset_files
+from healthvideo.anatomy3d.particles import offset_centerline_points
 from healthvideo.anatomy3d.qa import check_anchors_safe_margin
 from healthvideo.anatomy3d.run import (
+    BeatSpec,
     SceneParams,
     blender_version,
     find_blender,
@@ -170,6 +172,25 @@ def test_template_build_rejects_missing_required_params(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="organs"):
         muscle_zoom.build(mz_no_organs, tmp_path, lambda _frames: None)
+
+
+def test_muscle_zoom_opening_body_tier_and_lane_offsets() -> None:
+    # S09-style 2-beat muscle_zoom with gastrocnemius treats 'Khối cơ' as full-body tier
+    s09_beats = (BeatSpec(1, "Khối cơ"), BeatSpec(69, "Bó sợi cơ", histology="muscle_fascicle"))
+    assert muscle_zoom._is_opening_body_tier(s09_beats, ("biceps_brachii", "gastrocnemius")) is True
+    assert muscle_zoom._is_opening_body_tier(s09_beats, ("biceps_brachii",)) is False
+    assert muscle_zoom._is_histology_tier("Bó sợi cơ") is True
+
+    # Multi-species centerline radial separation stays distinct across 3 lanes
+    pts = [(0.01 * i, 0.0, 1.1) for i in range(5)]
+    lane0 = offset_centerline_points(pts, 0.0008, angle_rad=0.0)
+    lane1 = offset_centerline_points(pts, 0.0008, angle_rad=2.0944)
+    lane2 = offset_centerline_points(pts, 0.0008, angle_rad=4.1888)
+    assert len(lane0) == len(lane1) == len(lane2) == 5
+    d01 = ((lane0[2][0] - lane1[2][0]) ** 2 + (lane0[2][1] - lane1[2][1]) ** 2 + (lane0[2][2] - lane1[2][2]) ** 2) ** 0.5
+    d12 = ((lane1[2][0] - lane2[2][0]) ** 2 + (lane1[2][1] - lane2[2][1]) ** 2 + (lane1[2][2] - lane2[2][2]) ** 2) ** 0.5
+    assert d01 == pytest.approx(0.0008 * (3.0 ** 0.5), abs=1e-4)
+    assert d12 == pytest.approx(0.0008 * (3.0 ** 0.5), abs=1e-4)
 
 
 # ---------------------------------------------------------------------------

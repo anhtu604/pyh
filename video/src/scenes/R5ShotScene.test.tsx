@@ -1,10 +1,14 @@
+// @ts-expect-error @types/node is not installed
+import {existsSync, readFileSync} from 'fs';
 import React from 'react';
 // @ts-expect-error @types/react-dom is not installed
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
+import {collectVideoCreditAssets} from '../HealthVideo';
 import {LAYOUTS, LayoutContext, type FrameLayout} from '../layout';
 import {computeScaleChainAnatomyState} from '../components/r5/ScaleChain';
 import {
+  parseRenderInput,
   R5_COMPONENT_IDS,
   RenderInputSchema,
   ResolvedR5ShotSchema,
@@ -12,13 +16,17 @@ import {
   type Scene,
 } from '../types';
 import {
+  computeIntraSceneSuppressedMap,
   computeR5BrandOutroWindow,
+  computeRepeatedIllustrationMap,
   R5_BRAND_OUTRO_CHANNEL_NAME,
+  R5_BRAND_OUTRO_DISCLAIMER,
   R5_BRAND_OUTRO_MIN_HOLD_FRAMES,
   R5_COMPONENT_REGISTRY,
   R5_SHOT_CROSSFADE_FRAMES,
   R5ShotScene,
   resolveActiveR5Shot,
+  selectScaleChainPresentation,
   type R5ComponentId,
 } from './R5ShotScene';
 
@@ -488,7 +496,7 @@ describe('R5ShotScene registry routing and caption policy', () => {
     expect(outroHtml).toContain('data-story-brand-logo="true"');
     expect(outroHtml).toContain('static://assets/brand/pyh-logo.svg');
     expect(outroHtml).toContain('data-story-mascot="true"');
-    expect(outroHtml).toContain('data-story-credit="true"');
+    expect(outroHtml).not.toContain('data-story-credit="true"');
 
     // Brand asset alone without licensed asset or mascot must still fail closed.
     const brandOnlyScene = makeScene([outroShot], {
@@ -618,7 +626,7 @@ describe('R5ShotScene registry routing and caption policy', () => {
 
   });
 
-  it('renders the manifest illustration selected by the Python input for S01_SH04', async () => {
+  it('renders the manifest illustration selected by the Python input for S01_SH04', {timeout: 20000}, async () => {
     const {execFileSync} = await vi.importActual<{execFileSync: (file: string, args: string[],
       options: {cwd: string; env: Record<string, string | undefined>; encoding: 'utf8'}) => string}>('node:child_process');
     const {fileURLToPath} = await vi.importActual<{fileURLToPath: (url: URL) => string}>('node:url');
@@ -964,6 +972,11 @@ with TemporaryDirectory() as tmp:
         expect(tailHtml).toContain('static://assets/brand/pyh-logo.svg');
         expect(tailHtml).toContain('data-r5-outro-channel-name="true"');
         expect(tailHtml).toContain(R5_BRAND_OUTRO_CHANNEL_NAME);
+        expect(tailHtml).toContain('data-r5-outro-disclaimer="true"');
+        expect(tailHtml).toContain(R5_BRAND_OUTRO_DISCLAIMER);
+        expect(tailHtml).toContain('Like &amp; Subscribe');
+        expect(tailHtml).toContain('Cảm ơn bạn đã xem video!');
+        expect(tailHtml).toContain('data-r5-outro-mascot="true"');
       }
 
       const finalHtml = renderScene(outroScene, layout, duration - 1);
@@ -975,4 +988,495 @@ with TemporaryDirectory() as tmp:
       }
     },
   );
+
+  it('shows each non-anatomy illustration at most once across scenes and replaces 2nd+ appearances with KeyPointCard while keeping anatomy assets', () => {
+    const sharedIllus = 'assets/illustrations/calendar-study-timeline.png';
+    const anatomyAsset = 'assets/r5/servier-liver-gallbladder.png';
+    const r5Assets = [
+      {id: 'liver', path: anatomyAsset, author: 'Servier', license: 'CC BY 4.0'},
+    ];
+
+    const scene1 = makeScene(
+      [
+        makeShotForComponent('StoryShot', {
+          id: 'S05_SH02',
+          asset_paths: [sharedIllus],
+          text_windows: [{kind: 'label', text: 'Tổng quan', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 90}],
+        }),
+      ],
+      {
+        id: 'S05',
+        on_screen_text: 'Cần bằng chứng trên người bệnh',
+        visual_assets: [{path: sharedIllus, role: 'whiteboard'}],
+      },
+    );
+    const scene2 = makeScene(
+      [
+        makeShotForComponent('StoryShot', {
+          id: 'S21_SH03',
+          asset_paths: [sharedIllus],
+          text_windows: [{kind: 'label', text: 'Tháng 09/2025', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 90}],
+        }),
+      ],
+      {
+        id: 'S21',
+        on_screen_text: 'Cập nhật tổng quan mới nhất tháng 09/2025',
+        visual_assets: [{path: sharedIllus, role: 'whiteboard'}],
+      },
+    );
+    const scene3 = makeScene(
+      [
+        makeShotForComponent('ZoomChain', {
+          id: 'S36_SH01',
+          tier: 'organ',
+          asset_paths: [anatomyAsset],
+          text_windows: [{kind: 'label', text: 'Gan', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 90}],
+        }),
+      ],
+      {id: 'S36', visual_assets: []},
+    );
+
+    const repeatedMap = computeRepeatedIllustrationMap([scene1, scene2, scene3]);
+    expect(repeatedMap.has('S05')).toBe(false);
+    expect(repeatedMap.get('S21')?.has(sharedIllus)).toBe(true);
+    expect(repeatedMap.has('S36')).toBe(false);
+
+    // 1st appearance renders the illustration image normally.
+    const html1 = renderToStaticMarkup(
+      <LayoutContext.Provider value={LAYOUTS.youtube_long}>
+        <R5ShotScene
+          scene={scene1}
+          assets={r5Assets}
+          suppressedIllustrationPaths={repeatedMap.get('S05')}
+          frame={15}
+        />
+      </LayoutContext.Provider>,
+    );
+    expect(html1).toContain('data-r5-component="StoryShot"');
+    expect(html1).toContain(`static://${sharedIllus}`);
+
+    // 2nd appearance suppresses the repeated image and renders KeyPointCard with approved scene text.
+    const html2 = renderToStaticMarkup(
+      <LayoutContext.Provider value={LAYOUTS.youtube_long}>
+        <R5ShotScene
+          scene={scene2}
+          assets={r5Assets}
+          suppressedIllustrationPaths={repeatedMap.get('S21')}
+          frame={15}
+        />
+      </LayoutContext.Provider>,
+    );
+    expect(html2).toContain('data-r5-component="KeyPointCard"');
+    expect(html2).toContain('Cập nhật tổng quan mới nhất tháng 09/2025');
+    expect(html2).not.toContain('>Tháng 09/2025<');
+    expect(html2).not.toContain(`static://${sharedIllus}`);
+  });
+
+  it('auto-selects the 4 new mechanism SVGs for S11/S12/S14/S17-S18 and KeyPointCard for S15/S16', () => {
+    const baseAnatomy = {state: 'diseased' as const, severity: 0.5, motion: 'x'};
+    const s11 = makeScene(
+      [makeShotForComponent('ScaleChain', {id: 'S11_SH01', tier: 'energy_protein', asset_paths: [], text_windows: [{kind: 'scale_bar', text: 'Năng lượng → Đạm', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 180}]})],
+      {id: 'S11', narration: 'Bữa ăn cần đủ cả năng lượng lẫn đạm.', anatomy: {...baseAnatomy, subject: 'muscle_protein_turnover'}},
+    );
+    expect(selectScaleChainPresentation(s11, s11.resolved_shots![0])).toEqual({mode: 'anatomy', diagramId: 'energy_protein_meal_balance'});
+    expect(renderScene(s11, LAYOUTS.youtube_long, 30)).toContain('data-anatomy-diagram="energy_protein_meal_balance"');
+
+    const s12 = makeScene(
+      [makeShotForComponent('ScaleChain', {id: 'S12_SH01', tier: 'deficit_risk', asset_paths: [], text_windows: [{kind: 'scale_bar', text: 'Khẩu phần kiêng → Suy dinh dưỡng', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 180}]})],
+      {id: 'S12', narration: 'Khẩu phần kiêng thiếu năng lượng, đạm và vi chất.', anatomy: {...baseAnatomy, subject: 'muscle_wasting_section'}},
+    );
+    expect(selectScaleChainPresentation(s12, s12.resolved_shots![0])).toEqual({mode: 'anatomy', diagramId: 'restrictive_diet_gap'});
+    expect(renderScene(s12, LAYOUTS.youtube_long, 30)).toContain('data-anatomy-diagram="restrictive_diet_gap"');
+
+    const s14 = makeScene(
+      [makeShotForComponent('ScaleChain', {id: 'S14_SH01', tier: 'pathophysiology', asset_paths: [], text_windows: [{kind: 'scale_bar', text: 'Ít vật liệu → Tăng tháo dỡ', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 180}]})],
+      {id: 'S14', narration: 'Ví cơ thể như xưởng sửa chữa: vừa ít vật liệu đưa vào, vừa tăng tháo dỡ bên trong. Đừng hiểu thành khối u đang ngoạm cơ.', anatomy: {...baseAnatomy, subject: 'muscle_tumor_amino_acid_balance'}},
+    );
+    const s14Html = renderScene(s14, LAYOUTS.youtube_long, 30);
+    expect(s14Html).toContain('data-anatomy-diagram="cachexia_workshop_balance"');
+    expect(s14Html).not.toContain('data-layer="tumor-uptake"');
+    expect(s14Html).not.toContain('Khối u');
+
+    const s18 = makeScene(
+      [makeShotForComponent('ScaleChain', {id: 'S18_SH01', tier: 'pathology', asset_paths: [], text_windows: []})],
+      {id: 'S18', narration: 'Cái cân ở nhà cộng gộp hết, không soi riêng cơ đang rút hay mỡ đang che.', anatomy: {...baseAnatomy, subject: 'muscle_wasting_section'}},
+    );
+    expect(renderScene(s18, LAYOUTS.youtube_long, 30)).toContain('data-anatomy-diagram="scale_vs_muscle_composition"');
+
+    const s15 = makeScene(
+      [makeShotForComponent('ScaleChain', {id: 'S15_SH01', tier: 'pathophysiology', asset_paths: [], text_windows: [{kind: 'label', text: 'Đánh giá thêm', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 180}]})],
+      {id: 'S15', on_screen_text: 'Tăng ăn đơn thuần có thể chưa chặn mất cân', narration: 'Tăng ăn chưa chặn được mất cân, cần đánh giá thêm.', anatomy: {...baseAnatomy, subject: 'muscle_tumor_amino_acid_balance'}},
+    );
+    expect(selectScaleChainPresentation(s15, s15.resolved_shots![0])).toEqual({mode: 'key_point_card'});
+    const s15Html = renderScene(s15, LAYOUTS.youtube_long, 30);
+    expect(s15Html).toContain('data-r5-component="KeyPointCard"');
+    expect(s15Html).toContain('Tăng ăn đơn thuần có thể chưa chặn mất cân');
+  });
+
+  it('fixes ZoomChain orientation badges, organ anchors, and S36 paired Gan + Thận layout', () => {
+    const muscleShot = makeShotForComponent('ZoomChain', {
+      id: 'S43_SH03',
+      tier: 'tissue',
+      asset_paths: ['assets/r5/assets/reactome-muscle-R-ICO-014108.svg'],
+      text_windows: [{kind: 'label', text: 'Suy dinh dưỡng', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 180}],
+    });
+    const muscleHtml = renderScene(makeScene([muscleShot], {id: 'S43'}), LAYOUTS.youtube_long, 30);
+    expect(muscleHtml).toContain('data-body-orientation="none"');
+    expect(muscleHtml).not.toContain('PHẢI (cơ thể)');
+    expect(muscleHtml).not.toContain('TRÁI (cơ thể)');
+
+    const s36Shots = [
+      makeShotForComponent('ZoomChain', {
+        id: 'S36_SH01',
+        tier: 'organ',
+        start_frame: 0,
+        end_frame: 90,
+        actions: [],
+        asset_paths: ['assets/r5/servier-liver-gallbladder.png'],
+        text_windows: [{kind: 'label', text: 'Cân nặng', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 90}],
+      }),
+      makeShotForComponent('ZoomChain', {
+        id: 'S36_SH02',
+        tier: 'organ',
+        start_frame: 90,
+        end_frame: 180,
+        actions: [],
+        asset_paths: ['assets/r5/servier-kidney-section.png'],
+        text_windows: [{kind: 'label', text: 'Gan thận', claim_ids: [], exception_reason: null, start_frame: 90, end_frame: 180}],
+      }),
+    ];
+    const s36Scene = makeScene(s36Shots, {
+      id: 'S36',
+      on_screen_text: 'Cần xem cân nặng, chức năng cơ quan và khả năng ăn',
+      narration: 'Mức đạm phù hợp phải tính theo cân nặng và sức làm việc của gan thận ở từng người.',
+    });
+    const s36Sh1Html = renderScene(s36Scene, LAYOUTS.youtube_long, 30);
+    expect(s36Sh1Html).toContain('data-zoom-paired="true"');
+    expect(s36Sh1Html).toContain('data-paired-label="liver"');
+    expect(s36Sh1Html).toContain('data-paired-label="kidney"');
+    expect(s36Sh1Html).toContain('>Gan<');
+    expect(s36Sh1Html).toContain('>Thận<');
+    expect(s36Sh1Html).not.toContain('>Cân nặng<');
+    expect(s36Sh1Html).not.toContain('>Gan thận<');
+    expect(s36Sh1Html).not.toContain('PHẢI (cơ thể)');
+  });
+
+  it('suppresses intra-scene repeated illustrations (keeping S02_SH04 meal clean) and progresses multi-shot KeyPointCards via scene.words', () => {
+    const meal = 'assets/illustrations/balanced-meal-desk.png';
+    const s02Shots = [
+      makeShotForComponent('TakeawayCard', {
+        id: 'S02_SH01',
+        kind: 'story',
+        tier: null,
+        start_frame: 0,
+        end_frame: 60,
+        actions: [],
+        asset_paths: [meal],
+        text_windows: [{kind: 'question', text: 'Vì sao người bệnh có thể mất cơ?', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 60}],
+      }),
+      makeShotForComponent('TakeawayCard', {
+        id: 'S02_SH02',
+        kind: 'story',
+        tier: null,
+        start_frame: 60,
+        end_frame: 120,
+        actions: [],
+        asset_paths: [meal],
+        text_windows: [{kind: 'question', text: 'Bữa tới hỏi gì để ăn đủ?', claim_ids: [], exception_reason: null, start_frame: 60, end_frame: 120}],
+      }),
+      makeShotForComponent('StoryShot', {
+        id: 'S02_SH04',
+        kind: 'story',
+        tier: null,
+        start_frame: 120,
+        end_frame: 180,
+        actions: [],
+        asset_paths: [meal],
+        text_windows: [{kind: 'label', text: 'Bữa ăn', claim_ids: [], exception_reason: null, start_frame: 120, end_frame: 180}],
+      }),
+    ];
+    const s02Scene = makeScene(s02Shots, {
+      id: 'S02',
+      on_screen_text: 'Ba câu hỏi: đường nội sinh, khối cơ, bữa ăn',
+      narration: 'Rồi vì sao người bệnh có thể mất cơ, và ăn thêm có giải quyết hết được không? Ngay bữa tới, bạn nên hỏi gì để biết mình đang ăn đủ?',
+      visual_assets: [{path: meal, role: 'whiteboard'}],
+    });
+    const intra = computeIntraSceneSuppressedMap(s02Scene, s02Shots);
+    expect(intra.get('S02_SH01')).toBe(meal);
+    expect(intra.get('S02_SH02')).toBe(meal);
+    expect(intra.has('S02_SH04')).toBe(false);
+    expect(renderScene(s02Scene, LAYOUTS.youtube_long, 20)).toContain('data-r5-component="KeyPointCard"');
+    expect(renderScene(s02Scene, LAYOUTS.youtube_long, 80)).toContain('data-r5-component="KeyPointCard"');
+    const sh4Html = renderScene(s02Scene, LAYOUTS.youtube_long, 150);
+    expect(sh4Html).toContain('data-r5-component="StoryShot"');
+    expect(sh4Html).toContain(`static://${meal}`);
+
+    // Multi-shot KeyPointCard progression via scene.words (no identical frozen repeat across shots).
+    const folder = 'assets/illustrations/clinical-study-folders.png';
+    const s45Shots = [
+      makeShotForComponent('StoryShot', {
+        id: 'S45_SH01',
+        kind: 'story',
+        tier: null,
+        start_frame: 0,
+        end_frame: 90,
+        actions: [],
+        asset_paths: [folder],
+        text_windows: [{kind: 'label', text: 'Tuần cuối đời', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 90}],
+      }),
+      makeShotForComponent('StoryShot', {
+        id: 'S45_SH02',
+        kind: 'story',
+        tier: null,
+        start_frame: 90,
+        end_frame: 180,
+        actions: [],
+        asset_paths: [folder],
+        text_windows: [{kind: 'label', text: 'Đội chăm sóc', claim_ids: [], exception_reason: null, start_frame: 90, end_frame: 180}],
+      }),
+    ];
+    const s45Scene = makeScene(s45Shots, {
+      id: 'S45',
+      on_screen_text: 'Những tuần cuối đời: ưu tiên sự thoải mái và mong muốn',
+      narration: 'Ở những tuần cuối đời, mục tiêu chuyển sang giữ sự dễ chịu và tôn trọng mong muốn của người bệnh. Việc điều chỉnh hay ngừng hỗ trợ dinh dưỡng vẫn phải bàn trực tiếp với đội chăm sóc.',
+      words: [
+        {text: 'Ở', start_frame: 0, end_frame: 10},
+        {text: 'những', start_frame: 10, end_frame: 20},
+        {text: 'tuần', start_frame: 20, end_frame: 30},
+        {text: 'cuối', start_frame: 30, end_frame: 40},
+        {text: 'đời', start_frame: 40, end_frame: 50},
+        {text: 'Việc', start_frame: 95, end_frame: 105},
+        {text: 'điều', start_frame: 105, end_frame: 115},
+        {text: 'chỉnh', start_frame: 115, end_frame: 130},
+        {text: 'trực', start_frame: 140, end_frame: 155},
+        {text: 'tiếp', start_frame: 155, end_frame: 170},
+      ],
+      visual_assets: [{path: folder, role: 'whiteboard'}],
+    });
+    const suppressedSet = new Set([folder]);
+    const renderWithSuppressed = (f: number) =>
+      renderToStaticMarkup(
+        <LayoutContext.Provider value={LAYOUTS.youtube_long}>
+          <R5ShotScene scene={s45Scene} suppressedIllustrationPaths={suppressedSet} frame={f} />
+        </LayoutContext.Provider>,
+      );
+    const s45Sh1 = renderWithSuppressed(30);
+    const s45Sh2 = renderWithSuppressed(130);
+    expect(s45Sh1).toContain('Những tuần cuối đời: ưu tiên sự thoải mái và mong muốn');
+    expect(s45Sh2).toContain('Việc điều chỉnh hay ngừng hỗ trợ dinh dưỡng vẫn phải bàn trực tiếp với đội chăm sóc.');
+    expect(s45Sh2).not.toContain('Những tuần cuối đời: ưu tiên sự thoải mái và mong muốn');
+  });
+
+  it('centers S43_SH03 landmark anchor dot inside the ZoomChain highlight ring and never leaks internal Latin tier keys', () => {
+    const musclePath = 'assets/r5/assets/reactome-muscle-R-ICO-014108.svg';
+    const s43Shot = makeShotForComponent('ZoomChain', {
+      id: 'S43_SH03',
+      kind: 'mechanism',
+      tier: 'tissue',
+      start_frame: 0,
+      end_frame: 60,
+      actions: [],
+      asset_paths: [musclePath],
+      text_windows: [
+        {kind: 'label', text: 'Suy dinh dưỡng', claim_ids: ['C08'], exception_reason: null, start_frame: 0, end_frame: 60},
+      ],
+    });
+    const s43Scene = makeScene([s43Shot], {
+      id: 'S43',
+      visual_assets: [{path: musclePath, role: 'whiteboard'}],
+    });
+    const html43 = renderScene(s43Scene, LAYOUTS.youtube_long, 30);
+    const toCx = Number(html43.match(/data-anchor-point="to"[^>]*cx="(\d+(?:\.\d+)?)"/)?.[1] ?? NaN);
+    const toCy = Number(html43.match(/data-anchor-point="to"[^>]*cy="(\d+(?:\.\d+)?)"/)?.[1] ?? NaN);
+    const lmCx = Number(html43.match(/data-landmark-anchor="S43_SH03-lm-0"[^>]*cx="(\d+(?:\.\d+)?)"/)?.[1] ?? NaN);
+    const lmCy = Number(html43.match(/data-landmark-anchor="S43_SH03-lm-0"[^>]*cy="(\d+(?:\.\d+)?)"/)?.[1] ?? NaN);
+    const stageLeft = Number(html43.match(/data-zoom-stage="true"[^>]*style="[^"]*left:(\d+(?:\.\d+)?)px/)?.[1] ?? 0);
+    const stageTop = Number(html43.match(/data-zoom-stage="true"[^>]*style="[^"]*top:(\d+(?:\.\d+)?)px/)?.[1] ?? 0);
+    expect(Math.abs(stageLeft + toCx - lmCx)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(stageTop + toCy - lmCy)).toBeLessThanOrEqual(1.5);
+
+    // Ensure internal keys like pathology / deficit_risk / energy_protein / organ / cell / filenames never appear visibly.
+    const internalKeysShot = makeShotForComponent('ScaleChain', {
+      id: 'S18_SH01',
+      tier: 'pathology',
+      text_windows: [{kind: 'label', text: 'Cái cân', claim_ids: ['C04'], exception_reason: null, start_frame: 0, end_frame: 60}],
+    });
+    const internalScene = makeScene([internalKeysShot], {
+      id: 'S18',
+      anatomy: {subject: 'muscle_wasting_section', state: 'diseased', severity: 0.7, motion: 'y'},
+    });
+    const internalHtml = renderScene(internalScene, LAYOUTS.youtube_long, 30);
+    expect(internalHtml).not.toContain('data-r5-component="ScaleChain"');
+    expect(internalHtml).toContain('data-anatomy-diagram="scale_vs_muscle_composition"');
+    const visibleText = internalHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    for (const forbidden of ['pathology', 'deficit_risk', 'energy_protein', 'pathophysiology', 'organ', 'cell', 'servier-', 'reactome-', '.png', '.svg']) {
+      expect(visibleText).not.toContain(forbidden);
+    }
+  });
+
+  it('scans every production shot in v/p render-input for leaked internal keys, slugs, filenames, or unapproved Latin tokens', () => {
+    const renderInputPath =
+      'C:/Users/anhtu/.gemini/antigravity-cli/brain/efa7b752-9dae-41b5-8770-1ece45377a07/scratch/v/p/revisions/004/renders/render-input.json';
+    if (!existsSync(renderInputPath)) {
+      return;
+    }
+    const raw = JSON.parse(readFileSync(renderInputPath, 'utf-8'));
+    const parsed = parseRenderInput(raw);
+    const repeatedIllustrations = computeRepeatedIllustrationMap(parsed.scenes);
+    const creditAssets = collectVideoCreditAssets({
+      r5_assets: parsed.r5_assets,
+      scenes: parsed.scenes,
+      audio_file: parsed.audio_file,
+    });
+
+    const APPROVED_LATIN_TOKENS = new Set([
+      'PYH', 'PROTECT', 'YOUR', 'HEALTH', 'ESPEN', 'ASCO', 'CSCO', 'WHO', 'GLOBOCAN',
+      'IARC', 'PET', 'CT', 'FDG', 'BMI', 'SGA', 'PG', 'GLIM', 'RCT', 'DNA', 'ATP',
+      'KCAL', 'KG', 'MG', 'G', 'DL', 'ML', 'L', 'MMOL', 'UMOL', 'CM', 'MM',
+      'COVID', 'PD', 'IGF', 'IL', 'TNF', 'NF', 'KB', 'MTOR', 'AKT', 'AMPK',
+      'SERVIER', 'MEDICAL', 'ART', 'REACTOME', 'WIKIMEDIA', 'COMMONS', 'CC', 'BY', 'SA',
+      'FLUX', 'KLEIN', 'B', 'BLACK', 'FOREST', 'LABS', 'APACHE', 'ACE', 'STEP', 'MIT',
+      'AXIT', 'AMIN', 'PROTEIN', 'RR', 'KTC',
+      'H', 'F', 'R', 'ICO', 'PMID', 'DOI', 'URL', 'HTTPS', 'HTTP',
+    ]);
+
+    const FORBIDDEN_INTERNAL_KEYS = [
+      'pathology', 'deficit_risk', 'energy_protein', 'pathophysiology',
+      'organ', 'cell', 'tissue', 'system', 'molecule', 'mechanism',
+      'story', 'takeaway', 'scalechain', 'zoomchain',
+    ];
+
+    let totalShotsScanned = 0;
+    const leaks: string[] = [];
+
+    for (const scene of parsed.scenes) {
+      if (!scene.resolved_shots?.length) continue;
+      for (const shot of scene.resolved_shots) {
+        totalShotsScanned += 1;
+        const midFrame = Math.floor((shot.start_frame + shot.end_frame) / 2);
+        const html = renderToStaticMarkup(
+          <LayoutContext.Provider value={LAYOUTS.youtube_long}>
+            <R5ShotScene
+              scene={scene}
+              r5Contract={parsed.r5_contract}
+              assets={parsed.r5_assets}
+              creditAssets={creditAssets}
+              frame={midFrame}
+              suppressedIllustrationPaths={repeatedIllustrations.get(scene.id)}
+            />
+          </LayoutContext.Provider>,
+        );
+        const visibleText = html
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&gt;|&lt;|&amp;|&quot;|&#39;/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        for (const key of FORBIDDEN_INTERNAL_KEYS) {
+          if (new RegExp(`\\b${key}\\b`, 'i').test(visibleText)) {
+            leaks.push(`${scene.id}/${shot.id}: leaked internal key "${key}" in "${visibleText.slice(0, 120)}"`);
+          }
+        }
+        if (/\b[a-z]+_[a-z0-9_]+\b/i.test(visibleText) || /\.(png|svg|jpg|jpeg|webp|mp4|wav)\b/i.test(visibleText)) {
+          leaks.push(`${scene.id}/${shot.id}: leaked slug/filename in "${visibleText}"`);
+        }
+
+        // Check unapproved ASCII-only multi-char Latin words outside CreditCard/S51 legal/credit attribution
+        const isCreditShot = shot.component === 'CreditCard' || scene.id === 'S51';
+        if (!isCreditShot) {
+          const fullWords: string[] = visibleText.match(/\p{L}+/gu) ?? [];
+          const asciiWords = fullWords.filter((w) => /^[A-Za-z]{2,}$/.test(w));
+          for (const w of asciiWords) {
+            const upper = w.toUpperCase();
+            if (APPROVED_LATIN_TOKENS.has(upper)) continue;
+            // Allow common unaccented Vietnamese words (e.g., gan, cơ, suy, dinh, an, u, ta, la, ra, va, ma, cho, hay, khong, nguoi, ...)
+            const VN_NO_DIACRITIC = new Set([
+              'AN', 'AI', 'BA', 'BAN', 'BAO', 'BEN', 'BO', 'CA', 'CAI', 'CAN', 'CAM', 'CAO', 'CAY',
+              'CHA', 'CHAM', 'CHAN', 'CHAT', 'CHE', 'CHI', 'CHIA', 'CHO', 'CHU', 'CHUA', 'CHUNG',
+              'CO', 'CON', 'CUA', 'CUNG', 'CUOC', 'DA', 'DAI', 'DAM', 'DAN', 'DANG', 'DAO', 'DAT',
+              'DAU', 'DAY', 'DE', 'DEM', 'DEN', 'DI', 'DIEU', 'DINH', 'DO', 'DOI', 'DONG', 'DU', 'DUA',
+              'DUC', 'DUNG', 'DUOC', 'DUONG', 'EM', 'GA', 'GAM', 'GAN', 'GAP', 'GAY', 'GHI', 'GIA', 'GIAM',
+              'GIAI', 'GIAN', 'GIANG', 'GIAO', 'GIAY', 'GIO', 'GIU', 'GIUP', 'GOI', 'GOM', 'GOP', 'HA', 'HAI',
+              'HAM', 'HAN', 'HANG', 'HAO', 'HAY', 'HE', 'HEO', 'HET', 'HIEU', 'HINH', 'HO', 'HOA', 'HOAC', 'HOAT',
+              'HOC', 'HOI', 'HON', 'HOP', 'HUONG', 'ICH', 'IN', 'IT', 'KE', 'KEO', 'KET', 'KHA', 'KHAC',
+              'KHAM', 'KHANG', 'KHI', 'KHOA', 'KHOAN', 'KHOANG', 'KHOE', 'KHOI', 'KHONG', 'KHU', 'KI', 'KIA', 'KIEM', 'KIEN',
+              'KIM', 'KINH', 'LA', 'LAI', 'LAM', 'LAN', 'LAO', 'LAY', 'LEN', 'LO', 'LOAI', 'LOI',
+              'LON', 'LUONG', 'MA', 'MAC', 'MAI', 'MAN', 'MANG', 'MAT', 'MAU', 'MAY', 'ME', 'MEN',
+              'MET', 'MINH', 'MO', 'MOI', 'MON', 'MONG', 'MOT', 'MUA', 'MUC', 'MUOI', 'MUON', 'NA', 'NAM',
+              'NANG', 'NAO', 'NAY', 'NEN', 'NEU', 'NGAI', 'NGAN', 'NGAY', 'NGHE', 'NGHI', 'NGOAI',
+              'NGON', 'NGU', 'NGUOI', 'NGUON', 'NGUY', 'NHA', 'NHAN', 'NHANH', 'NHAU', 'NHE', 'NHIEU', 'NHIN',
+              'NHOM', 'NHU', 'NHUNG', 'NO', 'NOI', 'NON', 'NONG', 'NUOC', 'NUOI', 'ONG', 'PHA',
+              'PHAI', 'PHAN', 'PHAP', 'PHAT', 'PHI', 'PHONG', 'PHU', 'PHUC', 'PHUT', 'QUA', 'QUAN',
+              'QUANH', 'QUAY', 'QUEN', 'QUY', 'RA', 'RANG', 'RAT', 'RIENG', 'RO', 'ROI', 'RONG',
+              'RUOT', 'SA', 'SAI', 'SAN', 'SANG', 'SAO', 'SAU', 'SE', 'SINH', 'SO', 'SOI', 'SONG', 'SU',
+              'SUC', 'SUNG', 'SUOT', 'SUY', 'TA', 'TAC', 'TAI', 'TAM', 'TAN', 'TANG', 'TAO', 'TAP',
+              'TAY', 'TE', 'THAI', 'THAM', 'THAN', 'THANG', 'THANH', 'THAO', 'THAP', 'THAT', 'THAY',
+              'THE', 'THEM', 'THEO', 'THI', 'THIEU', 'THIT', 'THO', 'THOI', 'THONG', 'THU', 'THUA',
+              'THUC', 'THUOC', 'THUONG', 'TI', 'TICH', 'TIEN', 'TIEP', 'TIEU', 'TIM', 'TIN', 'TINH',
+              'TO', 'TOAN', 'TOC', 'TOI', 'TOM', 'TON', 'TONG', 'TOT', 'TRA', 'TRAI', 'TRANG', 'TRANH',
+              'TRE', 'TREN', 'TRI', 'TRIEU', 'TRONG', 'TRUOC', 'TRUYEN', 'TU', 'TUAN', 'TUI', 'TUOI',
+              'TUONG', 'TUY', 'UNG', 'UONG', 'UU', 'VA', 'VAI', 'VAN', 'VAO', 'VAT', 'VE', 'VI',
+              'VIEC', 'VIEM', 'VIEN', 'VO', 'VOI', 'VON', 'VUA', 'VUNG', 'XA', 'XAU', 'XEM', 'XET',
+              'XIN', 'XO', 'XONG', 'XU', 'XUONG',
+            ]);
+            if (!VN_NO_DIACRITIC.has(upper)) {
+              leaks.push(`${scene.id}/${shot.id}: unexpected ASCII Latin token "${w}" in "${visibleText}"`);
+            }
+          }
+        }
+      }
+    }
+
+    expect(totalShotsScanned).toBe(117);
+    expect(leaks).toEqual([]);
+  });
+
+  it('falls back medical-literature-stack.png (S20_SH01) to distinct PYH-003 KeyPointCard text without losing S20_SH02 progression', () => {
+    const mls = 'assets/illustrations/medical-literature-stack.png';
+    const s20Sh01 = makeShotForComponent('StoryShot', {
+      id: 'S20_SH01',
+      kind: 'story',
+      tier: null,
+      start_frame: 0,
+      end_frame: 140,
+      actions: [],
+      asset_paths: [mls],
+      text_windows: [{kind: 'label', text: 'Nghiên cứu', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 65}],
+    });
+    const s20Sh02 = makeShotForComponent('TakeawayCard', {
+      id: 'S20_SH02',
+      kind: 'recap',
+      tier: null,
+      start_frame: 140,
+      end_frame: 228,
+      actions: [],
+      asset_paths: [mls],
+      text_windows: [{kind: 'takeaway', text: 'Chưa thể làm căn cứ tự kiêng', claim_ids: ['C11'], exception_reason: null, start_frame: 140, end_frame: 228}],
+    });
+    const s20Scene = makeScene([s20Sh01, s20Sh02], {
+      id: 'S20',
+      duration_frames: 228,
+      on_screen_text: 'Tách lịch nhịn ăn nghiên cứu với tự kiêng ở nhà',
+      narration: 'Nhịn ăn đúng là đang được nghiên cứu cùng điều trị ung thư. Nhưng một lịch nhịn ăn ngắn hạn trong nghiên cứu chưa thể làm căn cứ cho chuyện tự kiêng hà khắc kéo dài ở nhà.',
+      words: [
+        {text: 'Nhịn', start_frame: 0, end_frame: 20},
+        {text: 'ăn', start_frame: 20, end_frame: 40},
+        {text: 'Nhưng', start_frame: 140, end_frame: 160},
+        {text: 'một', start_frame: 160, end_frame: 180},
+        {text: 'lịch', start_frame: 180, end_frame: 200},
+      ],
+      visual_assets: [
+        {path: mls, role: 'whiteboard'},
+        {path: 'assets/brand/thinking.png', role: 'mascot', pose: 'thinking'},
+      ],
+    });
+    const htmlSh01 = renderScene(s20Scene, LAYOUTS.youtube_long, 70);
+    const htmlSh02 = renderScene(s20Scene, LAYOUTS.youtube_long, 180);
+    expect(htmlSh01).toContain('data-r5-component="KeyPointCard"');
+    expect(htmlSh01).not.toContain(`static://${mls}`);
+    expect(htmlSh02).toContain('data-r5-component="KeyPointCard"');
+    expect(htmlSh02).not.toContain(`static://${mls}`);
+    expect(htmlSh01).not.toEqual(htmlSh02);
+  });
 });

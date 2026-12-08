@@ -25,6 +25,7 @@ from ..assets import (
     world_bbox,
 )
 from ..camera import (
+    CameraSegment,
     build_beat_camera_segments,
     configure_camera_dof,
     evaluate_camera_position,
@@ -255,6 +256,8 @@ def build(
     hero_objs: list[Any] = []
     hero_translucent_objs: list[Any] = []
     hero_trans_socks: list[Any] = []
+    hero_rim_socks: list[Any] = []
+    kidney_rim_socks: list[Any] = []
     non_hero_organ_objs: list[Any] = []
     focus_vessel_objs: list[Any] = []
     all_organ_objs: list[Any] = []
@@ -268,7 +271,7 @@ def build(
             obj = load_catalog_asset(
                 registry, catalog, "liver", col_organs, fuse_liver=True, prefix="GEO-bp3d_liver"
             )
-            mat_liv, _ = get_material(
+            mat_liv, s_liv = get_material(
                 "liver",
                 "MAT-bp3d_liver",
                 alpha=1.0,
@@ -278,6 +281,8 @@ def build(
             )
             assign_material(obj, mat_liv)
             objs_this = [obj]
+            if is_hero and "rim_mul" in s_liv:
+                hero_rim_socks.append(s_liv["rim_mul"])
 
             if is_hero and has_histology:
                 trans_obj = bpy.data.objects.new("GEO-bp3d_liver_translucent", obj.data.copy())
@@ -295,24 +300,100 @@ def build(
                 recenter_object_origin(trans_obj)
                 hero_translucent_objs.append(trans_obj)
                 hero_trans_socks.append(s_trans["alpha"])
+                if "rim_mul" in s_trans:
+                    hero_rim_socks.append(s_trans["rim_mul"])
+
+            if "gallbladder" not in params.organs and "gallbladder" in catalog.assets:
+                gb_loaded = load_catalog_asset(registry, catalog, "gallbladder", col_organs)
+                gb_raw = _as_mesh_list(gb_loaded)
+                if gb_raw:
+                    gb_obj = (
+                        gb_raw[0]
+                        if len(gb_raw) == 1
+                        else join_objects(gb_raw, "GEO-gallbladder", col_organs, merge_dist=0.0)
+                    )
+                    mat_gb, _ = get_material(
+                        "gallbladder",
+                        "MAT-bp3d_gallbladder",
+                        alpha=0.96,
+                        render_method="BLENDED",
+                        backface_culling=False,
+                        transparency_overlap=True,
+                    )
+                    assign_material(gb_obj, mat_gb)
+                    recenter_object_origin(gb_obj)
+                    non_hero_organ_objs.append(gb_obj)
+                    all_organ_objs.append(gb_obj)
+
+            if has_body_tier and "diaphragm" not in params.organs and "diaphragm" in catalog.assets:
+                di_loaded = load_catalog_asset(registry, catalog, "diaphragm", col_organs)
+                di_raw = _as_mesh_list(di_loaded)
+                if di_raw:
+                    di_obj = (
+                        di_raw[0]
+                        if len(di_raw) == 1
+                        else join_objects(di_raw, "GEO-diaphragm", col_organs, merge_dist=0.0)
+                    )
+                    mat_di, s_di = get_material(
+                        "diaphragm",
+                        "MAT-bp3d_diaphragm",
+                        alpha=0.12,
+                        render_method="BLENDED",
+                        backface_culling=False,
+                        transparency_overlap=True,
+                    )
+                    assign_material(di_obj, mat_di)
+                    recenter_object_origin(di_obj)
+                    body_objs.append(di_obj)
+                    body_fade_socks.append((s_di["alpha"], 0.12))
 
         elif organ_key in ("kidney_left", "kidney_right") or asset.source == "hubmap":
             buckets = load_catalog_asset(
                 registry, catalog, organ_key, col_organs, prefix=f"HuBMAP_{organ_key}"
             )
             objs_this = list(buckets["all"])
-            mat_k, _ = get_material(
+            mat_k, s_k = get_material(
                 asset.material,
                 f"MAT-{organ_key}_outer",
                 alpha=1.0,
                 render_method="DITHERED",
                 backface_culling=False,
                 transparency_overlap=True,
+                rim_rgb=ORGAN_COLOR_SPECS["kidney_cortex"]["rim_rgb"],
             )
+            mat_hilum, _ = get_material(
+                "fat",
+                f"MAT-{organ_key}_hilum",
+                alpha=1.0,
+                render_method="DITHERED",
+                backface_culling=False,
+                transparency_overlap=True,
+            )
+            hilum_set = set(buckets.get("hilum", []))
             for ko in objs_this:
-                assign_material(ko, mat_k)
+                assign_material(ko, mat_hilum if ko in hilum_set else mat_k)
+            if "rim_mul" in s_k:
+                kidney_rim_socks.append(s_k["rim_mul"])
             if organ_key in ("kidney_left", "kidney_right"):
                 _register_kidney_sub_anchors(world_anchors, buckets, organ_key)
+                if "renal_pelvis" in catalog.assets:
+                    side_filter = "left" if organ_key == "kidney_left" else "right"
+                    rp_loaded = load_catalog_asset(
+                        registry, catalog, "renal_pelvis", col_organs, side_filter=side_filter
+                    )
+                    rp_list = _as_mesh_list(rp_loaded)
+                    if rp_list:
+                        mat_rp, _ = get_material(
+                            "renal_pelvis",
+                            f"MAT-{organ_key}_pelvis",
+                            alpha=1.0,
+                            render_method="DITHERED",
+                            backface_culling=False,
+                            transparency_overlap=True,
+                        )
+                        for rpo in rp_list:
+                            assign_material(rpo, mat_rp)
+                        objs_this.extend(rp_list)
             if is_hero and has_histology:
                 mat_kt, s_kt = get_material(
                     asset.material,
@@ -421,18 +502,53 @@ def build(
     micro_stage: Any | None = None
     micro_local_anchors: dict[str, Any] = {}
     has_post_macro = False
+    has_closing_macro = False
+    early_micro_entry = False
+    dissolve_end = 1
+    micro_arrive = 1
+    ret_start = total_frames
+    ret_re_end = total_frames
 
     if hist_hits:
         hist_idx, hist_beat = hist_hits[0]
         hs = int(hist_beat.frame)
         he = int(params.beats[hist_idx + 1].frame) - 1 if hist_idx + 1 < len(params.beats) else total_frames
         has_post_macro = hist_idx + 1 < len(params.beats)
-        hist_window = (hs, he)
-
         prev_frame = int(params.beats[hist_idx - 1].frame) if hist_idx > 0 else 1
-        fade_lead = min(2, max(1, (hs - prev_frame) // 3)) if hs > 1 else 0
-        dissolve_start = max(1, hs - fade_lead)
-        micro_vis_end = min(total_frames, he + 2) if has_post_macro else he
+        span_prev = hs - prev_frame
+        early_micro_entry = (hist_idx > 0) and (total_frames >= 120) and (span_prev >= 60)
+        has_closing_macro = (
+            (not has_post_macro)
+            and len(params.organs) >= 2
+            and (total_frames - hs) >= 75
+            and len(params.beats) >= 2
+        )
+
+        glycogen_win: tuple[int, int] | None = None
+        entry_scale_win: tuple[int, int] | None = None
+
+        if early_micro_entry:
+            dissolve_start = max(prev_frame + 4, prev_frame + round(span_prev * 0.10))
+            dissolve_end = max(dissolve_start + 8, prev_frame + round(span_prev * 0.28))
+            micro_arrive = max(dissolve_end + 1, prev_frame + round(span_prev * 0.30))
+            g_s = max(dissolve_start + 6, prev_frame + round(span_prev * 0.24))
+            g_e = max(g_s + 12, prev_frame + round(span_prev * 0.52))
+            glycogen_win = (g_s, g_e)
+            entry_scale_win = (dissolve_start, micro_arrive)
+        else:
+            fade_lead = min(2, max(1, span_prev // 3)) if hs > 1 else 0
+            dissolve_start = max(1, hs - fade_lead)
+            dissolve_end = min(he, hs + 1) if (he - hs) >= 2 else hs
+            micro_arrive = dissolve_end
+
+        if has_closing_macro:
+            ret_start = max(hs + 36, total_frames - 76)
+            ret_re_end = min(total_frames, ret_start + 16)
+            hist_window = (dissolve_start, ret_start)
+            micro_vis_end = max(dissolve_end, ret_re_end - 1)
+        else:
+            hist_window = (hs, he)
+            micro_vis_end = min(total_frames, he + 2) if has_post_macro else he
         micro_vis_window = (dissolve_start, micro_vis_end)
 
         p_micro = Vector(
@@ -452,6 +568,8 @@ def build(
                 visible_window=micro_vis_window,
                 glycogen_mode=hist_beat.glycogen or "deplete",
                 scale_to_window=True,
+                glycogen_window=glycogen_win,
+                entry_scale_window=entry_scale_win,
             )
         elif hist_key in HISTOLOGY_BUILDERS:
             mat_fas, _ = get_material("skeletal_muscle", "MAT-micro_fascicle", alpha=1.0, render_method="DITHERED")
@@ -539,14 +657,15 @@ def build(
 
     # 5. Visibility & shader animations across macro <-> histology
     macro_indices = [i for i, b in enumerate(params.beats) if b.histology is None]
+    return_macro = has_post_macro or has_closing_macro
     if hist_window is not None and micro_vis_window is not None:
         hs, he = hist_window
         d_start, m_end = micro_vis_window
-        d_end = min(he, hs + 1) if (he - hs) >= 2 else hs
+        d_end = dissolve_end if early_micro_entry else (min(he, hs + 1) if (he - hs) >= 2 else hs)
         macro_ctx_windows: list[tuple[int, int]] = []
         if d_start > 1:
             macro_ctx_windows.append((1, d_start - 1))
-        if has_post_macro and m_end < total_frames:
+        if return_macro and m_end < total_frames:
             macro_ctx_windows.append((m_end + 1, total_frames))
 
         if macro_ctx_windows:
@@ -555,21 +674,46 @@ def build(
         else:
             keyframe_hide_window(hero_objs + non_hero_organ_objs + vessel_objs, [], total_frames)
 
-        # Dissolve shell visible during entry (and exit if post-macro beat exists)
+        # Dissolve shell visible during entry (and exit if post-macro / closing macro beat exists)
+        re_exit_end = m_end if has_closing_macro else min(total_frames, he + 2)
+        re_exit_start = ret_start if has_closing_macro else max(d_end + 1, he - 2)
         trans_windows: list[tuple[int, int]] = [(d_start, d_end)]
-        if has_post_macro and he < total_frames:
-            trans_windows.append((max(d_end + 1, he - 2), min(total_frames, he + 2)))
+        if return_macro and re_exit_start <= total_frames:
+            trans_windows.append((max(d_end + 1, re_exit_start), min(total_frames, re_exit_end)))
         keyframe_hide_window(hero_translucent_objs, trans_windows, total_frames)
 
         for sock in hero_trans_socks:
-            _animate_dissolve_alpha(
-                sock,
-                d_start,
-                d_end,
-                he,
-                total_frames,
-                has_post_macro=has_post_macro,
-            )
+            if has_closing_macro:
+                span = max(1, d_end - d_start)
+                keyframe_socket(sock, 1.0, 1)
+                keyframe_socket(sock, 1.0, d_start)
+                for step in range(1, span):
+                    keyframe_socket(sock, max(0.0, 1.0 - step / span), d_start + step)
+                keyframe_socket(sock, 0.0, d_end)
+                keyframe_socket(sock, 0.0, re_exit_start)
+                keyframe_socket(sock, 1.0, re_exit_end)
+                keyframe_socket(sock, 1.0, total_frames)
+            else:
+                _animate_dissolve_alpha(
+                    sock,
+                    d_start,
+                    d_end,
+                    he,
+                    total_frames,
+                    has_post_macro=has_post_macro,
+                )
+
+        if has_closing_macro:
+            for rs in hero_rim_socks:
+                keyframe_socket(rs, 0.0, 1)
+                keyframe_socket(rs, 0.0, max(1, re_exit_start - 4))
+                keyframe_socket(rs, 0.42, min(total_frames, re_exit_end))
+                keyframe_socket(rs, 0.42, total_frames)
+            for ks in kidney_rim_socks:
+                keyframe_socket(ks, 0.0, 1)
+                keyframe_socket(ks, 0.0, re_exit_start)
+                keyframe_socket(ks, 0.28, min(total_frames, re_exit_end + 4))
+                keyframe_socket(ks, 0.28, total_frames)
 
         # Fade body shell + skeleton before close-up organ / histology
         if body_objs:
@@ -596,7 +740,7 @@ def build(
             flow_wins: list[tuple[int, int]] = []
             if d_start > 1:
                 flow_wins.append((1, d_start - 1))
-            if has_post_macro and m_end < total_frames:
+            if return_macro and m_end < total_frames:
                 flow_wins.append((m_end + 1, total_frames))
             keyframe_hide_window(flow_beads, flow_wins, total_frames)
 
@@ -699,7 +843,46 @@ def build(
         else:
             tier_positions[beat.tier] = (organ_cam_pos, organ_y_pivot, True)
 
-    cam_segments = build_beat_camera_segments(params.beats, tier_positions, total_frames)
+    if early_micro_entry and p_micro is not None:
+        b0_fr = int(params.beats[0].frame)
+        b1_fr = int(params.beats[1].frame)
+        hold0 = b0_fr + int((b1_fr - b0_fr) * 0.35)
+        body_pos, body_piv, _ = tier_positions[params.beats[0].tier]
+        hero_only_pos = frame_bbox_camera_pos(
+            hero_bmin,
+            hero_bmax,
+            fill=0.62,
+            min_dist=0.22,
+            azimuth_deg=view_az,
+            elevation_deg=view_el,
+        )
+        hero_y_piv = 0.5 * (hero_bmin.y + hero_bmax.y)
+        micro_pos = (p_micro.x, p_micro.y - 0.103, p_micro.z)
+        micro_drift_pos = (p_micro.x, p_micro.y - 0.095, p_micro.z)
+        cam_segments = [
+            CameraSegment(b0_fr, hold0, body_pos, body_pos, body_piv, False, body_piv),
+            CameraSegment(hold0, b1_fr, body_pos, hero_only_pos, hero_y_piv, True, body_piv),
+            CameraSegment(b1_fr, dissolve_start, hero_only_pos, hero_only_pos, hero_y_piv, False, hero_y_piv),
+            CameraSegment(dissolve_start, micro_arrive, hero_only_pos, micro_pos, p_micro.y, True, hero_y_piv),
+        ]
+        if has_closing_macro:
+            pull_out_end = min(total_frames, ret_start + 36)
+            organ_pull_pos = (
+                organ_cam_pos[0],
+                organ_cam_pos[1] - 0.06,
+                organ_cam_pos[2],
+            )
+            cam_segments.extend([
+                CameraSegment(micro_arrive, ret_start, micro_pos, micro_drift_pos, p_micro.y, False, p_micro.y),
+                CameraSegment(ret_start, pull_out_end, micro_drift_pos, organ_cam_pos, organ_y_pivot, True, p_micro.y),
+                CameraSegment(pull_out_end, total_frames, organ_cam_pos, organ_pull_pos, organ_y_pivot, False, organ_y_pivot),
+            ])
+        else:
+            cam_segments.append(
+                CameraSegment(micro_arrive, total_frames, micro_pos, micro_drift_pos, p_micro.y, False, p_micro.y)
+            )
+    else:
+        cam_segments = build_beat_camera_segments(params.beats, tier_positions, total_frames)
     cam = setup_log_zoom_camera(
         col_studio,
         cam_segments,
@@ -723,27 +906,32 @@ def build(
         mk = lights["micro_key"].data
         if hasattr(mk, "spread"):
             mk.spread = math.radians(62.0)
-        if not has_post_macro:
+        if not return_macro:
             mk.energy = 1.8
             mk.keyframe_insert("energy", frame=total_frames)
 
     if hist_window is not None and p_micro is not None:
         hs, he = hist_window
         d_start = micro_vis_window[0] if micro_vis_window is not None else hs
+        dim_peak = dissolve_end if early_micro_entry else min(total_frames, hs + 1)
+        restore_end = ret_re_end if has_closing_macro else total_frames
         for lkey, base_en in (("key", 115.0), ("fill", 42.0), ("rim", 38.0)):
             ld = lights[lkey].data
             for fr, mult in (
                 (1, 1.0),
                 (max(1, d_start - 1), 1.0),
-                (min(total_frames, hs + 1), 0.35),
+                (min(total_frames, dim_peak), 0.35),
                 (he, 0.35),
-                (total_frames, 1.0 if has_post_macro else 0.35),
+                (restore_end, 1.0 if return_macro else 0.35),
+                (total_frames, 1.0 if return_macro else 0.35),
             ):
                 ld.energy = base_en * mult
                 ld.keyframe_insert("energy", frame=fr)
 
         focus_y = p_micro.y - 0.002
-        focus_frames = sorted({1, d_start, hs, min(total_frames, (hs + he) // 2), he, total_frames})
+        dof_start = micro_arrive if early_micro_entry else d_start
+        dof_end = ret_start if has_closing_macro else he
+        focus_frames = sorted({1, d_start, dof_start, min(total_frames, (dof_start + dof_end) // 2), dof_end, total_frames})
         if is_oblique:
             focus_kf = [
                 (
@@ -773,15 +961,16 @@ def build(
         fstop_kf = [
             (1, 16.0),
             (max(1, d_start), 16.0),
-            (min(he, hs + 1), 2.0),
-            (max(hs, he - 1), 2.0),
-            (total_frames, 16.0 if has_post_macro else 2.0),
+            (min(dof_end, dof_start + 1), 2.0),
+            (max(dof_start, dof_end - 1), 2.0),
+            (min(total_frames, restore_end), 16.0 if return_macro else 2.0),
+            (total_frames, 16.0 if return_macro else 2.0),
         ]
         configure_camera_dof(
             cam,
             focus_kf,
             fstop_kf,
-            active_windows=[hist_window],
+            active_windows=[(dof_start, dof_end)],
             total_frames=total_frames,
         )
 

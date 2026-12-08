@@ -269,6 +269,8 @@ def build_hepatic_lobule_interior(
     visible_window: tuple[int, int] = (111, 246),
     glycogen_mode: str = "deplete",
     scale_to_window: bool = False,
+    glycogen_window: tuple[int, int] | None = None,
+    entry_scale_window: tuple[int, int] | None = None,
 ) -> tuple[Any, list[Any], dict[str, Any]]:
     """Build a frameless, full-bleed 3D hepatic lobule interior for camera-inside-tissue zoom.
 
@@ -302,7 +304,16 @@ def build_hepatic_lobule_interior(
     stage = bpy.data.objects.new("EMP-micro_stage", None)
     col_micro.objects.link(stage)
     stage.location = center_w
-    stage.scale = (1.0, 1.0, 1.0)
+    if entry_scale_window is not None and int(entry_scale_window[1]) > int(entry_scale_window[0]):
+        es, ee = int(entry_scale_window[0]), int(entry_scale_window[1])
+        stage.scale = (0.48, 0.48, 0.48)
+        stage.keyframe_insert("scale", frame=max(1, es))
+        stage.scale = (1.0, 1.0, 1.0)
+        stage.keyframe_insert("scale", frame=ee)
+        stage.keyframe_insert("scale", frame=total_frames)
+        set_action_interpolation(stage, "BEZIER", "AUTO_CLAMPED")
+    else:
+        stage.scale = (1.0, 1.0, 1.0)
 
     micro_objs: list[Any] = []
 
@@ -765,20 +776,30 @@ def build_hepatic_lobule_interior(
     order = list(range(n_tot_g))
     rng.shuffle(order)
     g_start_fr = ws if scale_to_window else 111
-    dep_start_min = _map_fr(144)
-    dep_start_max = _map_fr(164)
-    dep_cap = max(dep_start_min + 1, _map_fr(174))
-    dep_dur = max(1, round(10.0 * span / 135.0)) if scale_to_window else 10
+    if glycogen_window is not None:
+        dep_start_min = max(ws, int(glycogen_window[0]))
+        dep_cap = max(dep_start_min + 2, min(we, int(glycogen_window[1])))
+        dep_dur = max(2, round((dep_cap - dep_start_min) * 0.35))
+        dep_start_max = max(dep_start_min, dep_cap - dep_dur)
+    else:
+        dep_start_min = _map_fr(144)
+        dep_start_max = _map_fr(164)
+        dep_cap = max(dep_start_min + 1, _map_fr(174))
+        dep_dur = max(1, round(10.0 * span / 135.0)) if scale_to_window else 10
     for rank, idx in enumerate(order):
         g_obj, base_r = glycogen_objs[idx]
         frac = rank / max(1, n_tot_g - 1)
         is_residual = rank >= int(n_tot_g * 0.93)
-        dep_start = (
-            round(dep_start_min + frac * (dep_start_max - dep_start_min))
-            if scale_to_window
-            else int(144 + frac * 20)
-        )
-        dep_end = min(dep_cap, dep_start + dep_dur) if scale_to_window else min(174, dep_start + 10)
+        if glycogen_window is not None:
+            dep_start = round(dep_start_min + frac * (dep_start_max - dep_start_min))
+            dep_end = min(dep_cap, dep_start + dep_dur)
+        else:
+            dep_start = (
+                round(dep_start_min + frac * (dep_start_max - dep_start_min))
+                if scale_to_window
+                else int(144 + frac * 20)
+            )
+            dep_end = min(dep_cap, dep_start + dep_dur) if scale_to_window else min(174, dep_start + 10)
         if glycogen_mode == "steady":
             g_obj.scale = (base_r, base_r, base_r)
             g_obj.keyframe_insert("scale", frame=g_start_fr)
@@ -866,11 +887,19 @@ def build_hepatic_lobule_interior(
 
     sub_mats = [me_m_gly, me_m_lac, me_m_ami]
     anchor_sub_pt = Vector((-0.014, -0.0012, 0.000))
-    sub_base_fr = _map_fr(190) if scale_to_window else 190
-    sub_loop_start = max(ws, _map_fr(188)) if scale_to_window else 188
-    sub_loop_end = (we + 1) if scale_to_window else 246
-    sub_step = (1 if span < 45 else 2) if scale_to_window else 2
-    sub_dur = max(3.0, 28.0 * span / 135.0) if scale_to_window else 28
+    if glycogen_window is not None and scale_to_window:
+        sub_span = max(12, (we - 12) - dep_cap)
+        sub_base_fr = min(we - 6, dep_cap + 2)
+        sub_loop_start = max(ws, dep_cap)
+        sub_loop_end = we + 1
+        sub_step = 1 if span < 45 else 2
+        sub_dur = max(6.0, round(sub_span * 0.40))
+    else:
+        sub_base_fr = _map_fr(190) if scale_to_window else 190
+        sub_loop_start = max(ws, _map_fr(188)) if scale_to_window else 188
+        sub_loop_end = (we + 1) if scale_to_window else 246
+        sub_step = (1 if span < 45 else 2) if scale_to_window else 2
+        sub_dur = max(3.0, 28.0 * span / 135.0) if scale_to_window else 28
 
     for idx_l, (si, pts) in enumerate(left_sinusoids[:4]):
         mid_s = pts[2]
@@ -916,10 +945,16 @@ def build_hepatic_lobule_interior(
 
     # Nascent new glucose beads budding inside central hepatocytes F210..F236
     central_cells = [c for c in fg_cells if -0.032 < c["cx"] < 0.012 and -0.020 < c["cz"] < 0.020]
-    glu_loc_s = _map_fr(206) if scale_to_window else 206
-    glu_loc_e = max(glu_loc_s + 2, _map_fr(238)) if scale_to_window else 238
-    glu_rise = max(1, round(9.0 * span / 135.0)) if scale_to_window else 9
-    glu_hold = _map_fr(236) if scale_to_window else 236
+    if glycogen_window is not None and scale_to_window:
+        glu_loc_s = min(we - 10, sub_base_fr + max(4, round(sub_dur * 0.45)))
+        glu_loc_e = max(glu_loc_s + 4, we - 12)
+        glu_rise = max(2, round((glu_loc_e - glu_loc_s) * 0.25))
+        glu_hold = glu_loc_e
+    else:
+        glu_loc_s = _map_fr(206) if scale_to_window else 206
+        glu_loc_e = max(glu_loc_s + 2, _map_fr(238)) if scale_to_window else 238
+        glu_rise = max(1, round(9.0 * span / 135.0)) if scale_to_window else 9
+        glu_hold = _map_fr(236) if scale_to_window else 236
     for gi in range(min(14, max(1, len(central_cells)))):
         c = central_cells[(gi * 3) % len(central_cells)]
         g_new = reg(bpy.data.objects.new(f"GEO-micro_glucose_new_{gi:02d}", me_m_glu))
@@ -1205,15 +1240,12 @@ def build_muscle_fascicle_interior(
         return max(pw_s, min(pw_e, int(pw_s + round(((canon_fr - 112.0) / 194.0) * pw_span))))
 
     strand_specs = [
-        (-0.011, -0.042, 0.036, False, 112),
-        (0.001, -0.048, 0.044, False, 118),
-        (0.011, -0.038, 0.034, False, 124),
-        (-0.016, -0.036, 0.032, True, 196),
-        (-0.005, -0.046, 0.042, True, 202),
-        (0.006, -0.044, 0.040, True, 208),
-        (-0.002, -0.032, 0.030, True, 214),
+        (-0.010, -0.044, 0.038, False, 112),
+        (0.010, -0.040, 0.036, False, 120),
+        (-0.005, -0.046, 0.042, True, 198),
+        (0.006, -0.042, 0.040, True, 210),
     ]
-    n_beads_per_strand = 11
+    n_beads_per_strand = 7
     z_scale = (belly_span / 0.215) if muscle_mesh_obj is not None else (bundle_len / 0.215)
     bead_step_fr = max(1, round(3.0 * pw_span / 194.0)) if (pw_s, pw_e) != (112, 306) else 3
     bead_rise_fr = max(1, round(10.0 * pw_span / 194.0)) if (pw_s, pw_e) != (112, 306) else 10

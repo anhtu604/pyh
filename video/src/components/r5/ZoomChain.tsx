@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
 import {FONT_FAMILY} from '../../fonts';
-import type {Box} from '../../layout';
+import {boxesIntersect, type Box} from '../../layout';
 import type {ResolvedR5Shot} from '../../types';
 import {
   isPortraitLayout,
@@ -45,6 +45,14 @@ export type ZoomLandmark = {
 
 export type ZoomBodyOrientation = 'patient_right_on_screen_left' | 'none';
 
+export type ZoomPairedPanel = {
+  id: string;
+  label: string;
+  assetPath: string;
+  active: boolean;
+  claimIds?: readonly string[];
+};
+
 export type ZoomChainProps = {
   shot: ResolvedR5Shot;
   layout: R5LayoutInput;
@@ -55,6 +63,8 @@ export type ZoomChainProps = {
   landmarks: readonly ZoomLandmark[];
   tiers?: readonly ScaleTier[];
   bodyOrientation?: ZoomBodyOrientation;
+  pairedPanels?: readonly ZoomPairedPanel[] | null;
+  pairedCaption?: string | null;
   transitionFrames?: number;
   maxZoomScale?: number;
   frame?: number;
@@ -63,6 +73,9 @@ export type ZoomChainProps = {
 
 export type ZoomChainGeometry = {
   stageBox: Box;
+  stageSafeBox: Box;
+  mediaBox: Box;
+  organScreenBox: Box;
   anatomyCloseUpBox: Box;
   orientationBadgeBoxes: Box[];
   fromPoint: {x: number; y: number; tierId: string};
@@ -82,6 +95,7 @@ export type ZoomChainGeometry = {
     dotColor: string;
     box: Box;
     anchorScreen: {x: number; y: number};
+    leaderStart: {x: number; y: number};
     visible: boolean;
     active: boolean;
     opacity: number;
@@ -90,14 +104,21 @@ export type ZoomChainGeometry = {
 };
 
 const DEFAULT_ZOOM_FRAMES = 20;
-const DEFAULT_MAX_ZOOM_SCALE = 2.2;
-const LABEL_PILL_HEIGHT = 48;
-const LABEL_PILL_WIDTH = 240;
+const DEFAULT_MAX_ZOOM_SCALE = 1.18;
+const MEDIA_REST_FILL_RATIO = 0.84;
+const LABEL_PILL_HEIGHT_LANDSCAPE = 64;
+const LABEL_PILL_HEIGHT_PORTRAIT = 54;
+const LABEL_PILL_WIDTH = 280;
+
+const clampRange = (value: number, min: number, max: number): number =>
+  Math.max(min, Math.min(max, value));
 
 const deOverlapVisibleLandmarks = (
   boxes: ZoomChainGeometry['landmarkBoxes'],
   safeTop: number,
   safeBottom: number,
+  pillHeight: number,
+  minGap = 14,
 ): void => {
   const visibleIndices = boxes
     .map((item, idx) => ({item, idx}))
@@ -109,8 +130,7 @@ const deOverlapVisibleLandmarks = (
     return;
   }
 
-  const minGap = 12;
-  const maxTop = Math.max(safeTop, safeBottom - LABEL_PILL_HEIGHT);
+  const maxTop = Math.max(safeTop, safeBottom - pillHeight);
   const overlapsHorizontally = (a: Box, b: Box): boolean =>
     a.left < b.left + b.width + minGap && b.left < a.left + a.width + minGap;
 
@@ -132,6 +152,208 @@ const deOverlapVisibleLandmarks = (
         cur.top = Math.max(safeTop, next.top - cur.height - minGap);
       }
     }
+  }
+};
+
+const computeLeaderStart = (box: Box, anchor: {x: number; y: number}): {x: number; y: number} => {
+  const midY = box.top + box.height / 2;
+  const clampedX = clampRange(anchor.x, box.left + 24, box.left + box.width - 24);
+  if (box.left >= anchor.x) {
+    return {x: box.left, y: midY};
+  }
+  if (box.left + box.width <= anchor.x) {
+    return {x: box.left + box.width, y: midY};
+  }
+  if (box.top >= anchor.y) {
+    return {x: clampedX, y: box.top};
+  }
+  if (box.top + box.height <= anchor.y) {
+    return {x: clampedX, y: box.top + box.height};
+  }
+  return {x: box.left + box.width / 2, y: midY};
+};
+
+type CalloutZone = {left: number; top: number; right: number; bottom: number};
+
+const placeLandmarksAvoidingStage = (
+  landmarkBoxes: ZoomChainGeometry['landmarkBoxes'],
+  stageBox: Box,
+  organScreenBox: Box,
+  orientationBadgeBoxes: readonly Box[],
+  safeBounds: CalloutZone,
+  pillHeight: number,
+): void => {
+  const sideGap = 36;
+  const trayGap = 14;
+  const stageRight = stageBox.left + stageBox.width;
+  const stageBottom = stageBox.top + stageBox.height;
+
+  const rightRail: CalloutZone | null =
+    safeBounds.right - (stageRight + sideGap) >= LABEL_PILL_WIDTH
+      ? {
+          left: stageRight + sideGap,
+          top: Math.max(safeBounds.top, stageBox.top + 16),
+          right: safeBounds.right,
+          bottom: Math.min(safeBounds.bottom, stageBottom - 16),
+        }
+      : null;
+
+  const leftRail: CalloutZone | null =
+    stageBox.left - sideGap - safeBounds.left >= LABEL_PILL_WIDTH
+      ? {
+          left: safeBounds.left,
+          top: Math.max(safeBounds.top, stageBox.top + 16),
+          right: stageBox.left - sideGap,
+          bottom: Math.min(safeBounds.bottom, stageBottom - 16),
+        }
+      : null;
+
+  const bottomTray: CalloutZone | null =
+    safeBounds.bottom - (stageBottom + trayGap) >= pillHeight
+      ? {
+          left: safeBounds.left,
+          top: stageBottom + trayGap,
+          right: safeBounds.right,
+          bottom: safeBounds.bottom,
+        }
+      : null;
+
+  if (rightRail || leftRail) {
+    for (const item of landmarkBoxes) {
+      let rail = rightRail ?? leftRail!;
+      if (rightRail && leftRail) {
+        const distLeft = Math.abs(item.anchorScreen.x - leftRail.right);
+        const distRight = Math.abs(rightRail.left - item.anchorScreen.x);
+        rail = distLeft < distRight ? leftRail : rightRail;
+      }
+      const railWidth = Math.max(LABEL_PILL_WIDTH, rail.right - rail.left);
+      const width = Math.min(item.box.width, railWidth);
+      const left = rail === leftRail ? rail.right - width : rail.left;
+      const maxTop = Math.max(rail.top, rail.bottom - item.box.height);
+      const top = clampRange(item.anchorScreen.y - item.box.height / 2, rail.top, maxTop);
+      item.box = {left, top, width, height: item.box.height};
+    }
+
+    const railTop = Math.min(rightRail?.top ?? Infinity, leftRail?.top ?? Infinity);
+    const railBottom = Math.max(rightRail?.bottom ?? -Infinity, leftRail?.bottom ?? -Infinity);
+    deOverlapVisibleLandmarks(landmarkBoxes, railTop, railBottom, pillHeight, 16);
+  } else if (bottomTray) {
+    const trayWidth = Math.max(LABEL_PILL_WIDTH, bottomTray.right - bottomTray.left);
+    const colGap = 12;
+    const rowGap = 10;
+    const maxTop = Math.max(bottomTray.top, bottomTray.bottom - pillHeight);
+
+    // Position all landmarks (including hidden ones) cleanly inside the bottom tray first.
+    for (const item of landmarkBoxes) {
+      const width = Math.min(item.box.width, trayWidth);
+      const left = clampRange(
+        item.anchorScreen.x - width / 2,
+        bottomTray.left,
+        bottomTray.right - width,
+      );
+      item.box = {left, top: bottomTray.top, width, height: item.box.height};
+    }
+
+    // Pack visible landmarks into horizontal rows ordered left-to-right by anchorScreen.x
+    // so leader lines stay clear and pills never overlap each other or the stage.
+    const visibleSorted = landmarkBoxes
+      .map((item, idx) => ({item, idx}))
+      .filter(({item}) => item.visible)
+      .sort((a, b) => a.item.anchorScreen.x - b.item.anchorScreen.x || a.idx - b.idx);
+
+    const rows: Array<Array<{item: ZoomChainGeometry['landmarkBoxes'][number]; width: number}>> = [];
+    for (const {item} of visibleSorted) {
+      const width = Math.min(item.box.width, trayWidth);
+      const currentRow = rows[rows.length - 1];
+      const currentRowWidth = currentRow
+        ? currentRow.reduce((sum, entry) => sum + entry.width, 0) + colGap * currentRow.length
+        : 0;
+      if (!currentRow || currentRowWidth + width > trayWidth) {
+        rows.push([{item, width}]);
+      } else {
+        currentRow.push({item, width});
+      }
+    }
+
+    rows.forEach((row, rowIdx) => {
+      const rowTop = clampRange(
+        bottomTray.top + rowIdx * (pillHeight + rowGap),
+        bottomTray.top,
+        maxTop,
+      );
+      if (row.length === 1) {
+        const entry = row[0];
+        const left = clampRange(
+          entry.item.anchorScreen.x - entry.width / 2,
+          bottomTray.left,
+          bottomTray.right - entry.width,
+        );
+        entry.item.box = {left, top: rowTop, width: entry.width, height: pillHeight};
+        return;
+      }
+      const totalWidth =
+        row.reduce((sum, entry) => sum + entry.width, 0) + colGap * (row.length - 1);
+      let cursorX = bottomTray.left + Math.max(0, (trayWidth - totalWidth) / 2);
+      for (const entry of row) {
+        entry.item.box = {
+          left: Math.min(cursorX, bottomTray.right - entry.width),
+          top: rowTop,
+          width: entry.width,
+          height: pillHeight,
+        };
+        cursorX += entry.width + colGap;
+      }
+    });
+  } else {
+    // Generic obstacle-avoidance fallback for custom layouts with no exterior rail/tray:
+    // keep pills clear of organScreenBox, orientation badges, and previously placed pills.
+    const obstacles: Box[] = [organScreenBox, ...orientationBadgeBoxes];
+    const placed: Box[] = [];
+    const margin = 12;
+    const maxTop = Math.max(safeBounds.top, safeBounds.bottom - pillHeight);
+
+    for (const item of landmarkBoxes) {
+      const width = Math.min(item.box.width, safeBounds.right - safeBounds.left);
+      const candidates: Array<{left: number; top: number}> = [
+        {left: organScreenBox.left + organScreenBox.width + margin, top: item.anchorScreen.y - item.box.height / 2},
+        {left: organScreenBox.left - width - margin, top: item.anchorScreen.y - item.box.height / 2},
+        {left: item.anchorScreen.x - width / 2, top: organScreenBox.top + organScreenBox.height + margin},
+        {left: item.anchorScreen.x - width / 2, top: organScreenBox.top - item.box.height - margin},
+      ];
+      let chosen: Box | null = null;
+      let bestDist = Infinity;
+      for (const cand of candidates) {
+        const box: Box = {
+          left: clampRange(cand.left, safeBounds.left, safeBounds.right - width),
+          top: clampRange(cand.top, safeBounds.top, maxTop),
+          width,
+          height: item.box.height,
+        };
+        const hitsObstacle = obstacles.some((obs) => boxesIntersect(box, obs));
+        const hitsPlaced = item.visible && placed.some((p) => boxesIntersect(box, p));
+        if (!hitsObstacle && !hitsPlaced) {
+          const dist = Math.hypot(
+            box.left + box.width / 2 - item.anchorScreen.x,
+            box.top + box.height / 2 - item.anchorScreen.y,
+          );
+          if (dist < bestDist) {
+            bestDist = dist;
+            chosen = box;
+          }
+        }
+      }
+      if (chosen) {
+        item.box = chosen;
+      }
+      if (item.visible) {
+        placed.push(item.box);
+      }
+    }
+    deOverlapVisibleLandmarks(landmarkBoxes, safeBounds.top, safeBounds.bottom, pillHeight, 12);
+  }
+
+  for (const item of landmarkBoxes) {
+    item.leaderStart = computeLeaderStart(item.box, item.anchorScreen);
   }
 };
 
@@ -179,30 +401,102 @@ export const computeZoomChainGeometry = (
         left: 48,
         top: 184,
         width: layout.frame.width - 96,
-        height: Math.min(960, portraitBottom - 184 - 160),
+        height: Math.min(860, portraitBottom - 184 - 208),
       }
     : {
-        left: 110,
-        top: 112,
-        width: 1120,
-        height: 820,
+        left: 64,
+        top: 120,
+        width: 1180,
+        height: 872,
       };
 
-  const fromX = stageBox.left + r5Clamp01(props.fromAnchor.x) * stageBox.width;
-  const fromY = stageBox.top + r5Clamp01(props.fromAnchor.y) * stageBox.height;
-  const toX = stageBox.left + r5Clamp01(props.toAnchor.x) * stageBox.width;
-  const toY = stageBox.top + r5Clamp01(props.toAnchor.y) * stageBox.height;
+  const badgeInsetX = portrait ? 20 : 28;
+  const badgeInsetY = portrait ? 18 : 20;
+  const badgeWidth = portrait ? 256 : 316;
+  const badgeHeight = portrait ? 52 : 62;
+  const orientationBadgeBoxes: Box[] =
+    bodyOrientation === 'patient_right_on_screen_left'
+      ? [
+          {
+            left: stageBox.left + badgeInsetX,
+            top: stageBox.top + badgeInsetY,
+            width: badgeWidth,
+            height: badgeHeight,
+          },
+          {
+            left: stageBox.left + stageBox.width - badgeInsetX - badgeWidth,
+            top: stageBox.top + badgeInsetY,
+            width: badgeWidth,
+            height: badgeHeight,
+          },
+        ]
+      : [];
+
+  // Inner safe viewport inside stageBox, strictly below orientation badges and clear of borders.
+  const mediaPadX = portrait ? 24 : 36;
+  const mediaPadTop =
+    orientationBadgeBoxes.length > 0 ? badgeInsetY + badgeHeight + (portrait ? 16 : 18) : 32;
+  const mediaPadBottom = portrait ? 24 : 32;
+  const stageSafeBox: Box = {
+    left: stageBox.left + mediaPadX,
+    top: stageBox.top + mediaPadTop,
+    width: Math.max(120, stageBox.width - mediaPadX * 2),
+    height: Math.max(120, stageBox.height - mediaPadTop - mediaPadBottom),
+  };
+
+  // Resting mediaBox leaves symmetric zoom headroom so the full organ stays uncropped at peak scale.
+  const mediaWidth = Math.round(stageSafeBox.width * MEDIA_REST_FILL_RATIO);
+  const mediaHeight = Math.round(stageSafeBox.height * MEDIA_REST_FILL_RATIO);
+  const mediaBox: Box = {
+    left: stageSafeBox.left + Math.round((stageSafeBox.width - mediaWidth) / 2),
+    top: stageSafeBox.top + Math.round((stageSafeBox.height - mediaHeight) / 2),
+    width: mediaWidth,
+    height: mediaHeight,
+  };
+
+  const fromX = mediaBox.left + r5Clamp01(props.fromAnchor.x) * mediaBox.width;
+  const fromY = mediaBox.top + r5Clamp01(props.fromAnchor.y) * mediaBox.height;
+  const toX = mediaBox.left + r5Clamp01(props.toAnchor.x) * mediaBox.width;
+  const toY = mediaBox.top + r5Clamp01(props.toAnchor.y) * mediaBox.height;
+
+  const maxContainedScale = Math.min(
+    stageSafeBox.width / mediaBox.width,
+    stageSafeBox.height / mediaBox.height,
+  );
+  const effectiveMaxScale = Math.max(1, Math.min(maxScale, maxContainedScale));
 
   const zoomStart = Math.max(0, duration - transitionFrames);
   const progress = r5EaseInOut((localFrame - zoomStart) / transitionFrames);
-  const holdScale = 1 + 0.04 * r5Clamp01(localFrame / Math.max(1, zoomStart));
-  const scale = r5Lerp(holdScale, maxScale, progress);
-  const stageCenterX = stageBox.left + stageBox.width / 2;
-  const stageCenterY = stageBox.top + stageBox.height / 2;
-  const tx = r5Lerp(0, (stageCenterX - toX) * 0.45, progress);
-  const ty = r5Lerp(0, (stageCenterY - toY) * 0.45, progress);
+  const holdScale = Math.min(
+    effectiveMaxScale,
+    1 + 0.03 * r5Clamp01(localFrame / Math.max(1, zoomStart)),
+  );
+  const scale = r5Lerp(holdScale, effectiveMaxScale, progress);
+  const safeCenterX = stageSafeBox.left + stageSafeBox.width / 2;
+  const safeCenterY = stageSafeBox.top + stageSafeBox.height / 2;
   const originX = toX;
   const originY = toY;
+  const rawTx = r5Lerp(0, (safeCenterX - toX) * 0.45, progress);
+  const rawTy = r5Lerp(0, (safeCenterY - toY) * 0.45, progress);
+
+  // Clamp camera pan so the transformed organ bounding box stays 100% inside stageSafeBox.
+  const unpannedLeft = originX + (mediaBox.left - originX) * scale;
+  const unpannedRight = originX + (mediaBox.left + mediaBox.width - originX) * scale;
+  const unpannedTop = originY + (mediaBox.top - originY) * scale;
+  const unpannedBottom = originY + (mediaBox.top + mediaBox.height - originY) * scale;
+  const txMin = stageSafeBox.left - unpannedLeft;
+  const txMax = stageSafeBox.left + stageSafeBox.width - unpannedRight;
+  const tyMin = stageSafeBox.top - unpannedTop;
+  const tyMax = stageSafeBox.top + stageSafeBox.height - unpannedBottom;
+  const tx = clampRange(rawTx, Math.min(txMin, txMax), Math.max(txMin, txMax));
+  const ty = clampRange(rawTy, Math.min(tyMin, tyMax), Math.max(tyMin, tyMax));
+
+  const organScreenBox: Box = {
+    left: unpannedLeft + tx,
+    top: unpannedTop + ty,
+    width: mediaBox.width * scale,
+    height: mediaBox.height * scale,
+  };
 
   const explicitStartFrames = props.landmarks
     .map((lm) => lm.startFrame)
@@ -250,40 +544,14 @@ export const computeZoomChainGeometry = (
     }
   }
 
-  const badgeInsetX = portrait ? 20 : 28;
-  const badgeInsetY = portrait ? 18 : 20;
-  const badgeWidth = portrait ? 236 : 272;
-  const badgeHeight = portrait ? 48 : 54;
-  const orientationBadgeBoxes: Box[] =
-    bodyOrientation === 'patient_right_on_screen_left'
-      ? [
-          {
-            left: stageBox.left + badgeInsetX,
-            top: stageBox.top + badgeInsetY,
-            width: badgeWidth,
-            height: badgeHeight,
-          },
-          {
-            left: stageBox.left + stageBox.width - badgeInsetX - badgeWidth,
-            top: stageBox.top + badgeInsetY,
-            width: badgeWidth,
-            height: badgeHeight,
-          },
-        ]
-      : [];
-
-  const charW = portrait ? 15.5 : 16.5;
-  const safeLeft = portrait ? 48 : 60;
+  const pillHeight = portrait ? LABEL_PILL_HEIGHT_PORTRAIT : LABEL_PILL_HEIGHT_LANDSCAPE;
+  const charW = portrait ? 17.5 : 21.5;
+  const safeLeft = portrait ? 48 : 56;
   const safeRight = layout.frame.width - safeLeft;
   const maxPillWidth = safeRight - safeLeft;
-  const safeTop =
-    orientationBadgeBoxes.length > 0
-      ? stageBox.top + badgeInsetY + badgeHeight + 14
-      : stageBox.top + 16;
-  const safeBottom = portrait
-    ? Math.min(stageBox.top + stageBox.height - 12, portraitBottom - 12)
-    : layout.frame.height - 60;
-  const maxTop = Math.max(safeTop, safeBottom - LABEL_PILL_HEIGHT);
+  const safeTop = portrait ? stageBox.top + 16 : stageBox.top;
+  const safeBottom = portrait ? portraitBottom - 12 : layout.frame.height - 56;
+  const maxTop = Math.max(safeTop, safeBottom - pillHeight);
 
   const landmarkBoxes = props.landmarks.map((landmark, idx) => {
     const {revealFrame, revealed} = timings[idx];
@@ -295,44 +563,61 @@ export const computeZoomChainGeometry = (
       idx === 0 && revealFrame === props.shot.start_frame
         ? Number((0.94 + 0.06 * r5EaseOut(revealLocal / 10)).toFixed(3))
         : Number(Math.min(1, 0.25 + 0.75 * r5EaseOut(revealLocal / 10)).toFixed(3));
-    const opacity = !visible ? 0 : active ? activeOpacity : 0.58;
+    const opacity = !visible ? 0 : active ? activeOpacity : 0.68;
 
-    const px = stageBox.left + r5Clamp01(landmark.x) * stageBox.width;
-    const py = stageBox.top + r5Clamp01(landmark.y) * stageBox.height;
+    const px = mediaBox.left + r5Clamp01(landmark.x) * mediaBox.width;
+    const py = mediaBox.top + r5Clamp01(landmark.y) * mediaBox.height;
     const screenX = originX + (px - originX) * scale + tx;
     const screenY = originY + (py - originY) * scale + ty;
 
     const pillWidth = Math.min(
       maxPillWidth,
-      Math.max(LABEL_PILL_WIDTH, Math.ceil(Array.from(landmark.label).length * charW + 76)),
+      Math.max(LABEL_PILL_WIDTH, Math.ceil(Array.from(landmark.label).length * charW + 96)),
     );
     const rawLeft = screenX - pillWidth / 2;
-    const rawTop = screenY - LABEL_PILL_HEIGHT / 2;
+    const rawTop = screenY - pillHeight / 2;
     const left = Math.max(safeLeft, Math.min(rawLeft, safeRight - pillWidth));
     const top = Math.max(safeTop, Math.min(rawTop, maxTop));
 
     const anchorScreen = {
-      x: Math.max(safeLeft, Math.min(screenX, safeRight)),
-      y: Math.max(safeTop, Math.min(screenY, safeBottom)),
+      x: clampRange(screenX, stageSafeBox.left, stageSafeBox.left + stageSafeBox.width),
+      y: clampRange(screenY, stageSafeBox.top, stageSafeBox.top + stageSafeBox.height),
     };
+    const box: Box = {left, top, width: pillWidth, height: pillHeight};
 
     return {
       id: landmark.id,
       label: landmark.label,
       claimIds: landmark.claimIds,
       dotColor: landmark.dotColor ?? R5_PALETTE.teal,
-      box: {left, top, width: pillWidth, height: LABEL_PILL_HEIGHT},
+      box,
       anchorScreen,
+      leaderStart: computeLeaderStart(box, anchorScreen),
       visible,
       active,
       opacity,
     };
   });
 
-  deOverlapVisibleLandmarks(landmarkBoxes, safeTop, safeBottom);
+  placeLandmarksAvoidingStage(
+    landmarkBoxes,
+    stageBox,
+    organScreenBox,
+    orientationBadgeBoxes,
+    {
+      left: safeLeft,
+      top: safeTop,
+      right: safeRight,
+      bottom: safeBottom,
+    },
+    pillHeight,
+  );
 
   return {
     stageBox,
+    stageSafeBox,
+    mediaBox,
+    organScreenBox,
     anatomyCloseUpBox: stageBox,
     orientationBadgeBoxes,
     fromPoint: {x: fromX, y: fromY, tierId: props.fromAnchor.tierId},
@@ -363,6 +648,8 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
   landmarks,
   tiers,
   bodyOrientation = 'patient_right_on_screen_left',
+  pairedPanels = null,
+  pairedCaption = null,
   transitionFrames = DEFAULT_ZOOM_FRAMES,
   maxZoomScale = DEFAULT_MAX_ZOOM_SCALE,
   frame,
@@ -377,6 +664,9 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
     throw new Error(`ZoomChain (${shot.id}) requires at least one positioning landmark`);
   }
 
+  const effectiveOrientation: ZoomBodyOrientation =
+    pairedPanels && pairedPanels.length >= 2 ? 'none' : bodyOrientation;
+
   const geom = computeZoomChainGeometry({
     shot,
     layout,
@@ -384,7 +674,7 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
     fromAnchor,
     toAnchor,
     landmarks,
-    bodyOrientation,
+    bodyOrientation: effectiveOrientation,
     transitionFrames,
     maxZoomScale,
     frame: effectiveFrame,
@@ -414,16 +704,151 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
   const orientationBadgeStyle: React.CSSProperties = {
     position: 'absolute',
     top: portrait ? 18 : 20,
-    padding: portrait ? '6px 14px' : '6px 16px',
+    padding: portrait ? '6px 16px' : '8px 20px',
     borderRadius: 999,
-    backgroundColor: 'rgba(247, 244, 236, 0.94)',
-    border: `2px solid ${R5_PALETTE.navy}`,
-    fontSize: portrait ? 26 : 30,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    border: `2.5px solid ${R5_PALETTE.navy}`,
+    fontSize: portrait ? 28 : 34,
     fontWeight: 800,
     color: R5_PALETTE.navy,
     whiteSpace: 'nowrap',
     zIndex: 5,
   };
+
+  const hasPairedPanels = Boolean(pairedPanels && pairedPanels.length >= 2);
+
+  if (hasPairedPanels && pairedPanels) {
+    const stageWidth = portrait ? layout.frame.width - 96 : layout.frame.width - 128;
+    const stageLeft = portrait ? 48 : 64;
+    const stageTop = portrait ? 184 : 120;
+    const stageHeight = portrait ? geom.stageBox.height : 872;
+    return (
+      <AbsoluteFill
+        data-r5-component="ZoomChain"
+        data-zoom-paired="true"
+        data-shot-id={shot.id}
+        data-layout={portrait ? '9:16' : '16:9'}
+        data-from-tier={fromAnchor.tierId}
+        data-to-tier={toAnchor.tierId}
+        data-landmark-count={String(landmarks.length)}
+        data-body-orientation="none"
+        style={{
+          backgroundColor: R5_PALETTE.bg,
+          fontFamily: FONT_FAMILY,
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          data-zoom-stage="true"
+          style={{
+            position: 'absolute',
+            left: stageLeft,
+            top: stageTop,
+            width: stageWidth,
+            height: stageHeight,
+            borderRadius: 28,
+            backgroundColor: R5_PALETTE.surface,
+            border: `3.5px solid ${R5_PALETTE.border}`,
+            boxShadow: '0 12px 28px rgba(18, 48, 74, 0.08)',
+            padding: portrait ? 24 : 36,
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: portrait ? 18 : 24,
+            opacity: enterOpacity,
+          }}
+        >
+          {pairedCaption ? (
+            <div
+              data-zoom-paired-caption="true"
+              style={{
+                fontSize: portrait ? 32 : 44,
+                fontWeight: 800,
+                color: R5_PALETTE.navy,
+                textAlign: 'center',
+                lineHeight: 1.2,
+              }}
+            >
+              {pairedCaption}
+            </div>
+          ) : null}
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: 'grid',
+              gridTemplateColumns: portrait ? '1fr' : `repeat(${pairedPanels.length}, 1fr)`,
+              gridTemplateRows: portrait ? `repeat(${pairedPanels.length}, 1fr)` : '1fr',
+              gap: portrait ? 18 : 28,
+            }}
+          >
+            {pairedPanels.map((panel) => {
+              const panelScale = panel.active ? r5Lerp(1.0, 1.05, r5Clamp01(localFrame / 24)) : 0.98;
+              return (
+                <div
+                  key={panel.id}
+                  data-zoom-paired-panel={panel.id}
+                  data-paired-active={String(panel.active)}
+                  style={{
+                    position: 'relative',
+                    borderRadius: 22,
+                    border: `${panel.active ? 4 : 2.5}px solid ${panel.active ? R5_PALETTE.tealDark : R5_PALETTE.border}`,
+                    backgroundColor: panel.active ? '#FFFFFF' : R5_PALETTE.surfaceSoft,
+                    boxShadow: panel.active ? '0 12px 26px rgba(14, 110, 110, 0.16)' : 'none',
+                    padding: portrait ? 16 : 24,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    overflow: 'hidden',
+                    opacity: panel.active ? 1 : 0.84,
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <div style={{flex: 1, width: '100%', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden'}}>
+                    <Img
+                      src={staticFile(panel.assetPath)}
+                      style={{
+                        maxWidth: '92%',
+                        maxHeight: '92%',
+                        objectFit: 'contain',
+                        transform: `scale(${panelScale.toFixed(4)})`,
+                      }}
+                    />
+                  </div>
+                  <div
+                    data-paired-label={panel.id}
+                    style={{
+                      marginTop: 12,
+                      padding: portrait ? '6px 24px' : '8px 30px',
+                      borderRadius: 999,
+                      backgroundColor: panel.active ? R5_PALETTE.tealDark : R5_PALETTE.navy,
+                      color: '#FFFFFF',
+                      fontSize: portrait ? 30 : 38,
+                      fontWeight: 800,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {panel.label}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {tiers && tiers.length > 0 ? (
+          <ScaleChain
+            shot={shot}
+            layout={layout}
+            assets={assets}
+            tiers={tiers}
+            activeTierId={resolvedScaleActiveTierId}
+            frame={effectiveFrame}
+          />
+        ) : null}
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill
@@ -433,7 +858,7 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
       data-from-tier={fromAnchor.tierId}
       data-to-tier={toAnchor.tierId}
       data-landmark-count={String(landmarks.length)}
-      data-body-orientation={bodyOrientation}
+      data-body-orientation={effectiveOrientation}
       style={{
         backgroundColor: R5_PALETTE.bg,
         fontFamily: FONT_FAMILY,
@@ -471,9 +896,10 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
               src={staticFile(geom.resolvedAssetPath)}
               style={{
                 position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
+                left: geom.mediaBox.left - geom.stageBox.left,
+                top: geom.mediaBox.top - geom.stageBox.top,
+                width: geom.mediaBox.width,
+                height: geom.mediaBox.height,
                 objectFit: 'contain',
               }}
             />
@@ -523,7 +949,7 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
           {children}
         </div>
 
-        {bodyOrientation === 'patient_right_on_screen_left' ? (
+        {effectiveOrientation === 'patient_right_on_screen_left' ? (
           <>
             <div
               data-orientation-side="right"
@@ -558,8 +984,8 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
               <React.Fragment key={`${item.id}-leader`}>
                 <line
                   data-landmark-leader={item.id}
-                  x1={item.box.left + item.box.width / 2}
-                  y1={item.box.top + item.box.height / 2}
+                  x1={item.leaderStart.x}
+                  y1={item.leaderStart.y}
                   x2={item.anchorScreen.x}
                   y2={item.anchorScreen.y}
                   stroke={R5_PALETTE.teal}
@@ -596,13 +1022,13 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 10,
-              padding: '6px 16px',
+              gap: 12,
+              padding: portrait ? '6px 16px' : '8px 22px',
               borderRadius: 999,
-              backgroundColor: 'rgba(247, 244, 236, 0.96)',
-              border: `3px solid ${item.active ? R5_PALETTE.teal : R5_PALETTE.navy}`,
-              boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
-              fontSize: portrait ? 24 : 26,
+              backgroundColor: 'rgba(255, 255, 255, 0.97)',
+              border: `3.5px solid ${item.active ? R5_PALETTE.tealDark : R5_PALETTE.navy}`,
+              boxShadow: '0 8px 20px rgba(18, 48, 74, 0.14)',
+              fontSize: portrait ? 30 : 36,
               fontWeight: 800,
               color: R5_PALETTE.navy,
               opacity: item.opacity,

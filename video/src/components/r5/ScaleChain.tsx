@@ -1,9 +1,8 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {
-  ANATOMY_COMPONENTS,
-  ANATOMY_CUE_ACTIONS,
-  ANATOMY_LABELS,
+  resolveScaleChainDiagram,
+  type R5MechanismDiagramId,
 } from '../../anatomy/registry';
 import {FONT_FAMILY} from '../../fonts';
 import type {FormatProfile} from '../../format';
@@ -16,18 +15,18 @@ import {
   type FrameLayout,
 } from '../../layout';
 import type {Anatomy, ResolvedR5Shot} from '../../types';
-import {localizeTierLabel} from './tierLabels';
+import {localizeTierLabel, resolveApprovedTierLabel} from './tierLabels';
 
 /** Brand palette tokens required by R5 (navy, teal, yellow, warm off-white). */
 export const R5_PALETTE = {
   navy: '#12304A',
   teal: '#18A6A6',
-  tealDark: '#127D7D',
+  tealDark: '#0E6E6E',
   yellow: '#F4B942',
   bg: '#F7F4EC',
   surface: '#FFFFFF',
   surfaceSoft: '#EFECE2',
-  muted: '#5D6E7E',
+  muted: '#33485C',
   border: '#CBD4DA',
   alert: '#C84B52',
 } as const;
@@ -47,6 +46,7 @@ export type R5RevisionAsset = {
   author: string;
   repository?: string;
   license: string;
+  license_url?: string | null;
   source_page?: string | null;
   role?: string | null;
   transformations?: string | null;
@@ -64,6 +64,7 @@ export type ScaleChainProps = {
   tiers: readonly ScaleTier[];
   activeTierId?: string | null;
   anatomy?: Anatomy | null;
+  diagramId?: R5MechanismDiagramId | null;
   frame?: number;
 };
 
@@ -146,33 +147,54 @@ export const computeScaleChainGeometry = (
 ): ScaleChainGeometry => {
   const layout = resolveR5Layout(layoutInput);
   const portrait = isPortraitLayout(layout);
-  const activeIndex = activeTierId ? tiers.findIndex((t) => t.id === activeTierId) : -1;
+  const approvedTiers: Array<{tier: ScaleTier; label: string}> = [];
+  for (const tier of tiers) {
+    const resolved = resolveApprovedTierLabel(tier.label);
+    if (resolved) {
+      approvedTiers.push({tier, label: resolved});
+    }
+  }
 
   const box: Box = portrait
-    ? {left: 48, top: 82, width: layout.frame.width - 96, height: 74}
-    : {left: 48, top: 24, width: layout.frame.width - 96, height: 68};
+    ? {left: 48, top: 82, width: layout.frame.width - 96, height: 78}
+    : {left: 48, top: 24, width: layout.frame.width - 96, height: 76};
+
+  if (approvedTiers.length === 0) {
+    return {
+      box,
+      activeTierId: null,
+      activeIndex: -1,
+      compacted: false,
+      visibleTiers: [],
+    };
+  }
+
+  const activeIndex = activeTierId
+    ? approvedTiers.findIndex((entry) => entry.tier.id === activeTierId)
+    : -1;
 
   // In 9:16 portrait mode, compact long chains (> 4 tiers) or long Vietnamese label chains
   // around the active tier so viewers always see where they are without overflowing 984px width.
-  const totalLabelChars = tiers.reduce(
-    (sum, t) => sum + Array.from(localizeTierLabel(t.label)).length,
+  const totalLabelChars = approvedTiers.reduce(
+    (sum, entry) => sum + Array.from(entry.label).length,
     0,
   );
-  const compacted = portrait && (tiers.length > 4 || (tiers.length > 2 && totalLabelChars > 34));
+  const compacted =
+    portrait && (approvedTiers.length > 4 || (approvedTiers.length > 2 && totalLabelChars > 34));
   let indices: number[];
   if (!compacted) {
-    indices = tiers.map((_, i) => i);
+    indices = approvedTiers.map((_, i) => i);
   } else {
     const center = activeIndex >= 0 ? activeIndex : 0;
-    const start = Math.max(0, Math.min(center - 1, tiers.length - 3));
-    indices = [start, start + 1, start + 2].filter((i) => i >= 0 && i < tiers.length);
+    const start = Math.max(0, Math.min(center - 1, approvedTiers.length - 3));
+    indices = [start, start + 1, start + 2].filter((i) => i >= 0 && i < approvedTiers.length);
   }
 
   const visibleTiers = indices.map((index) => {
-    const tier = tiers[index];
+    const entry = approvedTiers[index];
     return {
-      id: tier.id,
-      label: localizeTierLabel(tier.label),
+      id: entry.tier.id,
+      label: entry.label,
       index,
       active: index === activeIndex,
       visited: activeIndex >= 0 && index < activeIndex,
@@ -181,7 +203,7 @@ export const computeScaleChainGeometry = (
 
   return {
     box,
-    activeTierId: activeIndex >= 0 ? tiers[activeIndex].id : null,
+    activeTierId: activeIndex >= 0 ? approvedTiers[activeIndex].tier.id : null,
     activeIndex,
     compacted,
     visibleTiers,
@@ -193,6 +215,7 @@ export const computeScaleChainAnatomyState = (
   layoutInput: R5LayoutInput,
   anatomy: Anatomy,
   frame: number,
+  diagramId?: R5MechanismDiagramId | null,
 ): ScaleChainAnatomyState => {
   const layout = resolveR5Layout(layoutInput);
   const portrait = isPortraitLayout(layout);
@@ -234,7 +257,8 @@ export const computeScaleChainAnatomyState = (
     }
   }
 
-  const cueActions = ANATOMY_CUE_ACTIONS[anatomy.subject] ?? [];
+  const resolvedDiagram = resolveScaleChainDiagram(anatomy.subject, diagramId);
+  const cueActions = resolvedDiagram.cueActions;
   const resolvedAnatomyCues = (anatomy.cues ?? []).filter((c) => c.start_frame !== undefined);
   let cueProgress: Record<string, number> | undefined;
   if (cueActions.length > 0) {
@@ -270,7 +294,7 @@ export const computeScaleChainAnatomyState = (
     cueProgress = result;
   }
 
-  const allLabelIds = Object.keys(ANATOMY_LABELS[anatomy.subject] ?? {});
+  const allLabelIds = Object.keys(resolvedDiagram.labels);
   let visibleLabels: string[] = [];
   if (allLabelIds.length > 0) {
     if (resolvedAnatomyCues.length > 0) {
@@ -366,6 +390,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
   tiers,
   activeTierId,
   anatomy = null,
+  diagramId = null,
   frame,
 }) => {
   const currentFrame = useCurrentFrame();
@@ -373,7 +398,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
   const layout = resolveR5Layout(layoutInput);
   const portrait = isPortraitLayout(layout);
 
-  if (tiers.length === 0) {
+  if (tiers.length === 0 && !anatomy) {
     return null;
   }
 
@@ -385,7 +410,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
   const firstVisible = geom.visibleTiers[0]?.index ?? 0;
   const lastVisible = geom.visibleTiers[geom.visibleTiers.length - 1]?.index ?? -1;
 
-  const tierBar = (
+  const tierBar = geom.visibleTiers.length > 0 ? (
     <div
       data-r5-component="ScaleChain"
       data-shot-id={shot.id}
@@ -408,7 +433,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
         border: `2.5px solid ${R5_PALETTE.navy}`,
         boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
         fontFamily: FONT_FAMILY,
-        fontSize: portrait ? 28 : 30,
+        fontSize: portrait ? 30 : 34,
         fontWeight: 800,
         opacity: Number(enterOpacity.toFixed(3)),
         boxSizing: 'border-box',
@@ -427,9 +452,9 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
             data-tier-id={tier.id}
             data-tier-active={String(tier.active)}
             style={{
-              padding: portrait ? '5px 14px' : '5px 16px',
+              padding: portrait ? '6px 16px' : '6px 18px',
               borderRadius: 999,
-              backgroundColor: tier.active ? R5_PALETTE.teal : 'transparent',
+              backgroundColor: tier.active ? R5_PALETTE.tealDark : 'transparent',
               color: tier.active
                 ? '#FFFFFF'
                 : tier.visited
@@ -452,15 +477,21 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
         </span>
       ) : null}
     </div>
-  );
+  ) : null;
 
-  const Organ = anatomy ? ANATOMY_COMPONENTS[anatomy.subject] : undefined;
-  if (!anatomy || !Organ) {
+  const resolvedDiagram = anatomy ? resolveScaleChainDiagram(anatomy.subject, diagramId) : null;
+  const Organ = resolvedDiagram?.Component;
+  if (!anatomy || !Organ || !resolvedDiagram) {
     return tierBar;
   }
 
-  const anatomyState = computeScaleChainAnatomyState(shot, layout, anatomy, effectiveFrame);
-  const diagramSize = Math.min(anatomyState.stageBox.width - 48, anatomyState.stageBox.height - 56);
+  const anatomyState = computeScaleChainAnatomyState(shot, layout, anatomy, effectiveFrame, diagramId);
+  const hasCueDots = shot.actions.length > 1;
+  const bottomCueClearance = hasCueDots ? (portrait ? 48 : 52) : 0;
+  const diagramSize = Math.min(
+    anatomyState.stageBox.width - 48,
+    anatomyState.stageBox.height - (hasCueDots ? 104 : 56),
+  );
 
   return (
     <div
@@ -470,6 +501,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
       <div
         data-scalechain-anatomy-stage="true"
         data-anatomy-subject={anatomy.subject}
+        data-anatomy-diagram={resolvedDiagram.id}
         data-anatomy-state={anatomy.state}
         data-active-action-index={String(anatomyState.activeActionIndex)}
         data-shot-progress={anatomyState.shotProgress.toFixed(3)}
@@ -487,6 +519,8 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          paddingBottom: bottomCueClearance,
+          boxSizing: 'border-box',
           zIndex: 1,
         }}
       >
@@ -517,8 +551,8 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
               top: 24,
               display: 'flex',
               flexDirection: 'column',
-              gap: 10,
-              maxWidth: Math.min(420, anatomyState.stageBox.width - 48),
+              gap: 12,
+              maxWidth: Math.min(560, anatomyState.stageBox.width - 48),
             }}
           >
             {anatomyState.activeLabelWindows.map((win, idx) => {
@@ -544,16 +578,16 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 10,
-                    padding: '8px 18px',
+                    gap: 12,
+                    padding: '10px 22px',
                     borderRadius: 999,
                     backgroundColor: 'rgba(247, 244, 236, 0.96)',
-                    border: `2.5px solid ${isNewest ? R5_PALETTE.teal : R5_PALETTE.navy}`,
+                    border: `3px solid ${isNewest ? R5_PALETTE.tealDark : R5_PALETTE.navy}`,
                     boxShadow: isNewest
-                      ? '0 8px 20px rgba(24, 166, 166, 0.24)'
+                      ? '0 8px 20px rgba(14, 110, 110, 0.24)'
                       : '0 6px 16px rgba(18, 48, 74, 0.12)',
                     fontFamily: FONT_FAMILY,
-                    fontSize: portrait ? 24 : 24,
+                    fontSize: portrait ? 32 : 36,
                     fontWeight: 800,
                     color: R5_PALETTE.navy,
                     opacity: pillOpacity,

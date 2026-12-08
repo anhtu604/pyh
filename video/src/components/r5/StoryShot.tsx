@@ -73,8 +73,9 @@ export type StoryShotGeometry = {
   labelBoxes: StoryShotLabelBox[];
 };
 
-const LABEL_PILL_HEIGHT = 48;
-const LABEL_PILL_MAX_WIDTH = 340;
+const LABEL_PILL_HEIGHT_LANDSCAPE = 64;
+const LABEL_PILL_HEIGHT_PORTRAIT = 58;
+const LABEL_PILL_MAX_WIDTH = 760;
 const OUTER_MARGIN_LANDSCAPE = 64;
 const OUTER_MARGIN_PORTRAIT = 48;
 
@@ -218,43 +219,25 @@ export const computeStoryShotGeometry = (
     .filter((w) => w.kind === 'label' && rawFrame >= w.start_frame && rawFrame < w.end_frame)
     .slice(0, R5_MAX_SIMULTANEOUS_LABELS);
 
+  const labelHeight = portrait ? LABEL_PILL_HEIGHT_PORTRAIT : LABEL_PILL_HEIGHT_LANDSCAPE;
   const labelBoxes: StoryShotLabelBox[] = activeLabels.map((win, idx) => {
     const pillWidth = Math.min(LABEL_PILL_MAX_WIDTH, stageBox.width - 48);
     const left = stageBox.left + 24;
-    const top = stageBox.top + 24 + idx * (LABEL_PILL_HEIGHT + 12);
+    const top = stageBox.top + 24 + idx * (labelHeight + 14);
     return {
       id: `${props.shot.id}-label-${idx}`,
       text: win.text,
       claimIds: win.claim_ids,
       box: {
         left,
-        top: Math.min(top, (portrait ? portraitBottom : layout.frame.height - 60) - LABEL_PILL_HEIGHT),
+        top: Math.min(top, (portrait ? portraitBottom : layout.frame.height - 60) - labelHeight),
         width: pillWidth,
-        height: LABEL_PILL_HEIGHT,
+        height: labelHeight,
       },
     };
   });
 
-  const activeCredit =
-    props.shot.text_windows.find(
-      (w) => w.kind === 'credit' && rawFrame >= w.start_frame && rawFrame < w.end_frame,
-    ) ?? null;
-
-  const creditBox: StoryShotCreditBox | null = activeCredit
-    ? {
-        text: activeCredit.text,
-        claimIds: activeCredit.claim_ids,
-        box: {
-          left: Math.round(stageBox.left + (stageBox.width - Math.min(820, stageBox.width - 48)) / 2),
-          top: Math.min(
-            stageBox.top + stageBox.height - 64,
-            (portrait ? portraitBottom : layout.frame.height - 60) - 56,
-          ),
-          width: Math.min(820, stageBox.width - 48),
-          height: 48,
-        },
-      }
-    : null;
+  const creditBox: StoryShotCreditBox | null = null;
 
   return {
     mode,
@@ -467,33 +450,6 @@ export const StoryShot: React.FC<StoryShotProps> = ({
         </div>
       ) : null}
 
-      {geom.creditBox ? (
-        <div
-          data-story-credit="true"
-          data-claim-ids={geom.creditBox.claimIds.join(',')}
-          style={{
-            position: 'absolute',
-            left: geom.creditBox.box.left,
-            top: geom.creditBox.box.top,
-            width: geom.creditBox.box.width,
-            minHeight: geom.creditBox.box.height,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '8px 20px',
-            borderRadius: 999,
-            backgroundColor: 'rgba(18, 48, 74, 0.92)',
-            color: R5_PALETTE.bg,
-            fontSize: portrait ? 22 : 22,
-            fontWeight: 700,
-            boxSizing: 'border-box',
-            opacity: geom.motion.opacity,
-          }}
-        >
-          <span>{geom.creditBox.text}</span>
-        </div>
-      ) : null}
-
       {geom.labelBoxes.map((label) => (
         <div
           key={label.id}
@@ -507,13 +463,13 @@ export const StoryShot: React.FC<StoryShotProps> = ({
             height: label.box.height,
             display: 'inline-flex',
             alignItems: 'center',
-            gap: 10,
-            padding: '6px 18px',
+            gap: 12,
+            padding: '8px 24px',
             borderRadius: 999,
-            backgroundColor: 'rgba(247, 244, 236, 0.96)',
-            border: `3px solid ${R5_PALETTE.navy}`,
-            boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
-            fontSize: portrait ? 24 : 26,
+            backgroundColor: 'rgba(255, 255, 255, 0.96)',
+            border: `3.5px solid ${R5_PALETTE.navy}`,
+            boxShadow: '0 8px 20px rgba(18, 48, 74, 0.14)',
+            fontSize: portrait ? 32 : 36,
             fontWeight: 800,
             color: R5_PALETTE.navy,
             boxSizing: 'border-box',
@@ -523,10 +479,10 @@ export const StoryShot: React.FC<StoryShotProps> = ({
         >
           <span
             style={{
-              width: 12,
-              height: 12,
-              borderRadius: 6,
-              backgroundColor: R5_PALETTE.teal,
+              width: 14,
+              height: 14,
+              borderRadius: 7,
+              backgroundColor: R5_PALETTE.tealDark,
               flexShrink: 0,
             }}
           />

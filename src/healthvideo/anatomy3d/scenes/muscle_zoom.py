@@ -95,14 +95,77 @@ def _is_bilateral(asset: AnatomyAsset) -> bool:
     return has_r and has_l
 
 
+_DISTANT_LOWER_LIMB_MUSCLES: frozenset[str] = frozenset(
+    {
+        "gastrocnemius",
+        "soleus",
+        "rectus_femoris",
+        "vastus_lateralis",
+        "vastus_medialis",
+        "tibialis_anterior",
+    }
+)
+
+
 def _is_body_tier(tier: str) -> bool:
     t = tier.strip().lower()
     return any(tok in t for tok in ("cơ thể", "toàn thân", "body", "whole"))
 
 
+def _is_opening_body_tier(beats: Sequence[Any], organs: Sequence[str]) -> bool:
+    """Return True when the opening beat frames the full body (including 'Khối cơ' with lower-limb muscles)."""
+    if len(beats) < 2:
+        return False
+    first_tier = beats[0].tier.strip().lower()
+    if _is_body_tier(first_tier):
+        return True
+    return "khối cơ" in first_tier and any(k in _DISTANT_LOWER_LIMB_MUSCLES for k in organs[1:])
+
+
 def _is_histology_tier(tier: str) -> bool:
     t = tier.strip().lower()
-    return any(tok in t for tok in ("bên trong", "fascicle", "bó cơ", "tế bào", "mô"))
+    return any(tok in t for tok in ("bên trong", "fascicle", "bó sợi cơ", "bó cơ", "tế bào", "mô"))
+
+
+def _select_exposed_vessel_anchor(
+    vessel_pts: Sequence[Any],
+    muscle_obj: Any,
+    fallback_z: float,
+    z_bounds: tuple[float, float] | None = None,
+) -> Any:
+    """Pick a centerline point where the vessel runs clearly outside the muscle belly edge."""
+    if not vessel_pts:
+        return None
+    verts = [muscle_obj.matrix_world @ v.co for v in muscle_obj.data.vertices]
+    if not verts:
+        return min(vessel_pts, key=lambda p: abs(p.z - fallback_z))
+
+    candidates = list(vessel_pts)
+    if z_bounds is not None:
+        z_lo, z_hi = z_bounds
+        in_band = [p for p in candidates if z_lo <= p.z <= z_hi]
+        if in_band:
+            candidates = in_band
+
+    mean_x = sum(v.x for v in verts) / len(verts)
+    best_pt = None
+    best_score = -1e9
+    for pt in candidates:
+        slice_verts = [v for v in verts if abs(v.z - pt.z) <= 0.015]
+        if not slice_verts:
+            continue
+        if mean_x < 0.0:
+            medial_edge_x = max(v.x for v in slice_verts)
+            clearance = pt.x - medial_edge_x
+        else:
+            medial_edge_x = min(v.x for v in slice_verts)
+            clearance = medial_edge_x - pt.x
+        if clearance > best_score:
+            best_score = clearance
+            best_pt = pt
+    if best_pt is not None and best_score > 0.001:
+        return best_pt
+    return min(candidates, key=lambda p: abs(p.z - fallback_z))
 
 
 def _mean_centroid(objs: Sequence[Any]) -> Any:
@@ -273,6 +336,7 @@ def build(
 
     ctx_entries: list[tuple[str, Any, list[Any]]] = []
     ctx_muscle_objs: list[Any] = []
+    bed_muscle_objs: list[Any] = []
     world_anchors: dict[str, Any] = {}
     distant_anchor_keys: set[str] = set()
 
@@ -292,7 +356,24 @@ def build(
                 world_anchors["biceps_l"] = mesh_centroid(hero_l_obj)
                 distant_anchor_keys.add("biceps_l")
 
-    for ctx_key in params.organs[1:]:
+    if hero_key == "biceps_brachii" and "brachialis" not in params.organs and "brachialis" in catalog.assets:
+        brach_asset = catalog.require("brachialis")
+        brach_obj = _load_side_or_all(
+            registry,
+            catalog,
+            "brachialis",
+            col_muscles,
+            side="right" if _is_bilateral(brach_asset) else None,
+            join_name="GEO-brachialis_r",
+        )
+        if brach_obj is not None:
+            bed_muscle_objs.append(brach_obj)
+
+    extra_ctx_organs: list[str] = []
+    if "gastrocnemius" in params.organs and "soleus" not in params.organs and "soleus" in catalog.assets:
+        extra_ctx_organs.append("soleus")
+
+    for ctx_key in (*params.organs[1:], *extra_ctx_organs):
         if ctx_key == hero_key:
             continue
         ctx_asset = catalog.require(ctx_key)
@@ -399,10 +480,28 @@ def build(
             assign_material(o, mat_ctx)
             recenter_object_origin(o)
 
-    # 3. Hero bbox, centroid, and anterior coronal cutaway
+    if bed_muscle_objs:
+        mat_bed, _ = get_material(
+            "skeletal_muscle",
+            name="MAT-muscle_bed",
+            alpha=1.0,
+            render_method="DITHERED",
+            backface_culling=False,
+            transparency_overlap=True,
+        )
+        for bo in bed_muscle_objs:
+            assign_material(bo, mat_bed)
+            recenter_object_origin(bo)
+
+    # 3. Hero bbox, centroid, and anterior coronal cutaway (belly-only so shoulder/distal tendons stay intact)
     hero_bmin, hero_bmax = world_bbox([hero_r_src])
     hero_center = mesh_centroid(hero_r_src)
     cut_y = float(hero_bmin[1]) + 0.44 * (float(hero_bmax[1]) - float(hero_bmin[1]))
+    span_z_raw = max(1e-4, float(hero_bmax[2]) - float(hero_bmin[2]))
+    belly_z_range = (
+        float(hero_bmin[2]) + 0.16 * span_z_raw,
+        float(hero_bmax[2]) - 0.22 * span_z_raw,
+    )
 
     outer_mat, s_m_hero = get_material(
         "skeletal_muscle",
@@ -440,6 +539,7 @@ def build(
         keep_cap=True,
         name_prefix=f"GEO-{hero_key}_r",
         remove_source=True,
+        z_range=belly_z_range,
     )
     if cut_res.cap_obj is not None:
         recenter_object_origin(cut_res.cap_obj)
@@ -471,6 +571,13 @@ def build(
             b1_fr + 1 if span_b1_b2 >= 4 else b1_fr,
             vis_start - max(3, min(14, span_b1_b2 // 2)),
         )
+        fade_e = vis_start
+        vis_win = (max(1, fade_s), total_frames)
+    elif fascicle_beat is not None and vis_start == int(params.beats[1].frame):
+        # 2-beat muscle zoom where Beat 1 IS the fascicle cutaway beat: finish opening right at vis_start.
+        b0_fr = int(params.beats[0].frame)
+        span_b0_b1 = max(2, vis_start - b0_fr)
+        fade_s = max(b0_fr + 1, vis_start - max(3, min(14, span_b0_b1 // 3)))
         fade_e = vis_start
         vis_win = (max(1, fade_s), total_frames)
     else:
@@ -579,10 +686,15 @@ def build(
         bvh_reports.append({k: v for k, v in bvh_report.items() if k != "points"})
 
         mid_pt = verified_pts[len(verified_pts) // 2]
-        closest_pt = min(verified_pts, key=lambda p: abs(p.z - hero_center.z))
-        world_anchors.setdefault(flow.vessel, mid_pt)
+        exposed_pt = _select_exposed_vessel_anchor(
+            verified_pts,
+            cut_res.body_obj,
+            float(hero_center.z),
+            z_bounds=(float(hero_bmin[2]) + 0.14 * span_z_raw, float(hero_bmax[2]) - 0.14 * span_z_raw),
+        )
+        world_anchors.setdefault(flow.vessel, exposed_pt or mid_pt)
         if amino_anchor_pt is None or "amino_acid" in flow.particles:
-            amino_anchor_pt = closest_pt
+            amino_anchor_pt = exposed_pt or mid_pt
 
         crv = build_curve_from_points(curve_name, verified_pts, col_particles)
 
@@ -627,7 +739,7 @@ def build(
     bvh_summary = build_bvh_summary(bvh_reports) if params.flows else None
 
     # 6. Context fade animations & subtle rim highlight
-    has_body_tier = len(params.beats) >= 2 and _is_body_tier(params.beats[0].tier)
+    has_body_tier = _is_opening_body_tier(params.beats, params.organs)
     body_hold_end = 1
     if has_body_tier:
         b0_fr = int(params.beats[0].frame)
@@ -672,7 +784,7 @@ def build(
     tier_positions: dict[str, Any] = {}
     all_tiers = list(dict.fromkeys([*params.zoom_chain, *(b.tier for b in params.beats)]))
     for tier in all_tiers:
-        if _is_body_tier(tier):
+        if _is_body_tier(tier) or (has_body_tier and tier == params.beats[0].tier):
             tier_positions[tier] = (body_cam_pos, 0.0, False)
         elif fascicle_beat is not None and (
             tier == fascicle_beat.tier or _is_histology_tier(tier)

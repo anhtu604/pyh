@@ -24,16 +24,31 @@ export type {
   ProjectedAnchors,
 };
 
+export type Anatomy3DFlowHint = {
+  readonly vessel: string;
+  readonly particles: readonly string[];
+  readonly frame?: number;
+};
+
 export type Anatomy3DSceneProps = Anatomy3DProps & {
   narration: string;
   words?: Scene['words'];
   durationInFrames?: number;
+  template?: string;
+  flows?: readonly Anatomy3DFlowHint[];
 };
 
 export type VisibleLabelItem = {
   readonly label: Anatomy3DLabel;
   readonly anchorPoint: readonly [number, number];
   readonly index: number;
+  readonly preferLeft?: boolean;
+};
+
+export type Anatomy3DCameraMotion = {
+  readonly scaleFactor: number;
+  readonly translateX: number;
+  readonly translateY: number;
 };
 
 export type ComputedLabelBox = {
@@ -62,28 +77,198 @@ export type Anatomy3DCreditGeometry = Box & {
   readonly maxWidth: number;
 };
 
-export const ANATOMY3D_ZOOM_BAR_FONT_SIZE = {landscape: 30, portrait: 28} as const;
-export const ANATOMY3D_LABEL_FONT_SIZE = {landscape: 30, portrait: 28} as const;
-export const ANATOMY3D_CREDIT_FONT_SIZE = {landscape: 22, portrait: 20} as const;
+export const ANATOMY3D_ZOOM_BAR_FONT_SIZE = {landscape: 34, portrait: 30} as const;
+export const ANATOMY3D_LABEL_FONT_SIZE = {landscape: 36, portrait: 32} as const;
+export const ANATOMY3D_LEGEND_FONT_SIZE = {landscape: 34, portrait: 34} as const;
+export const ANATOMY3D_CREDIT_FONT_SIZE = {landscape: 34, portrait: 26} as const;
+
+const PARTICLE_LEGEND_ENTRIES: Record<string, Anatomy3DLegendItem> = {
+  glycerol: {color: '#D96B27', text: 'Glycerol'},
+  lactate: {color: '#18A6A6', text: 'Lactate'},
+  amino_acid: {color: '#7E4BA8', text: 'Axit amin'},
+  glucose_new: {color: '#F4B942', text: 'Đường mới'},
+  protein_chain: {color: '#2B7A78', text: 'Protein cơ'},
+};
+
+/**
+ * Resolves the color legend items for 3D particle/molecule flows.
+ * Uses explicit `legend` when provided; otherwise infers cleanly from `flows`, `template`,
+ * or scene labels/anchors/narration (for S04 and S09 without modifying `storyboard.yaml`).
+ */
+export const resolveAnatomy3DLegend = ({
+  legend,
+  flows,
+  template,
+  labels,
+  zoomChain,
+  anchors,
+  narration,
+}: {
+  legend?: readonly Anatomy3DLegendItem[];
+  flows?: readonly Anatomy3DFlowHint[];
+  template?: string;
+  labels?: readonly Anatomy3DLabel[];
+  zoomChain?: readonly string[];
+  anchors?: ProjectedAnchors;
+  narration?: string;
+}): readonly Anatomy3DLegendItem[] => {
+  if (legend && legend.length > 0) return legend;
+
+  if (flows && flows.length > 0) {
+    const keys: string[] = [];
+    const seen = new Set<string>();
+    const addKey = (k: string) => {
+      if (!seen.has(k) && k in PARTICLE_LEGEND_ENTRIES) {
+        seen.add(k);
+        keys.push(k);
+      }
+    };
+    for (const flow of flows) {
+      for (const p of flow.particles) {
+        addKey(p);
+      }
+    }
+    if (template === 'organ_cutaway' || flows.some((f) => f.vessel.startsWith('renal_artery_'))) {
+      addKey('glucose_new');
+    }
+    if (template === 'muscle_zoom' || flows.some((f) => f.vessel === 'brachial_artery')) {
+      addKey('protein_chain');
+    }
+    if (keys.length > 0) return keys.map((k) => PARTICLE_LEGEND_ENTRIES[k]);
+  }
+
+  if (template === 'organ_cutaway') {
+    return [
+      PARTICLE_LEGEND_ENTRIES.glycerol,
+      PARTICLE_LEGEND_ENTRIES.lactate,
+      PARTICLE_LEGEND_ENTRIES.amino_acid,
+      PARTICLE_LEGEND_ENTRIES.glucose_new,
+    ];
+  }
+  if (template === 'muscle_zoom') {
+    return [
+      PARTICLE_LEGEND_ENTRIES.amino_acid,
+      PARTICLE_LEGEND_ENTRIES.protein_chain,
+    ];
+  }
+
+  const labelAnchors = new Set((labels ?? []).map((l) => l.anchor));
+  const frameAnchorKeys = new Set(
+    Object.values(anchors?.frames ?? {}).flatMap((m) => Object.keys(m)),
+  );
+  const hasAnchor = (k: string) => labelAnchors.has(k) || frameAnchorKeys.has(k);
+  const tiers = new Set((zoomChain ?? []).map((t) => t.toLowerCase()));
+  const text = (narration ?? '').toLowerCase();
+
+  const isRenalCutawayFlow =
+    (hasAnchor('renal_artery_left') || hasAnchor('renal_artery_right') || hasAnchor('kidney_cortex_l') || hasAnchor('kidney_cortex_r')) &&
+    (tiers.has('vỏ thận') || /glycerol|lactate|đường mới/.test(text));
+  if (isRenalCutawayFlow) {
+    return [
+      PARTICLE_LEGEND_ENTRIES.glycerol,
+      PARTICLE_LEGEND_ENTRIES.lactate,
+      PARTICLE_LEGEND_ENTRIES.amino_acid,
+      PARTICLE_LEGEND_ENTRIES.glucose_new,
+    ];
+  }
+
+  const isMuscleFascicleFlow =
+    (hasAnchor('muscle_cut') || hasAnchor('amino_stream')) &&
+    (tiers.has('bó sợi cơ') || tiers.has('bên trong cơ') || tiers.has('khối cơ') || /protein|axit amin/.test(text));
+  if (isMuscleFascicleFlow) {
+    return [
+      PARTICLE_LEGEND_ENTRIES.amino_acid,
+      PARTICLE_LEGEND_ENTRIES.protein_chain,
+    ];
+  }
+
+  return [];
+};
 
 const MAX_SIMULTANEOUS_LABELS = 2;
 const SAFE_MARGIN_RATIO = 0.05;
-const PILL_HEIGHT_LANDSCAPE = 62;
-const PILL_HEIGHT_PORTRAIT = 58;
-const PILL_MIN_WIDTH = 160;
-const PILL_MAX_WIDTH = 540;
+const PILL_HEIGHT_LANDSCAPE = 72;
+const PILL_HEIGHT_PORTRAIT = 64;
+const PILL_MIN_WIDTH = 180;
+const PILL_MAX_WIDTH = 620;
 const LABEL_OFFSET_X = 140;
 const LABEL_OFFSET_Y = 48;
 const LABEL_FADE_FRAMES = 6;
-const ZOOM_BAR_GUARD_RIGHT_LANDSCAPE = 760;
-const ZOOM_BAR_GUARD_BOTTOM_LANDSCAPE = 112;
-const ZOOM_BAR_GUARD_BOTTOM_PORTRAIT = 176;
+const ZOOM_BAR_GUARD_RIGHT_LANDSCAPE = 860;
+const ZOOM_BAR_GUARD_BOTTOM_LANDSCAPE = 120;
+const ZOOM_BAR_GUARD_BOTTOM_PORTRAIT = 184;
+const MOTION_DRIFT_HZ = 0.1;
+const MOTION_PAN_X_RATIO = 0.018;
+const MOTION_PAN_Y_RATIO = 0.006;
+const LANDSCAPE_REST_SCALE_RATIO = 1.04 / 1.08;
+const PORTRAIT_LETTERBOX_END_SCALE = 1.03;
+const PORTRAIT_NATIVE_START_SCALE = 1.04;
+const PORTRAIT_NATIVE_END_SCALE = 1.07;
+
+/**
+ * Computes a subtle, bounded, deterministic floating-camera drift and gentle push-in
+ * so 3D anatomy scenes stay visually alive even after the Blender camera settles,
+ * without cropping the subject or exposing frame edges.
+ */
+export const computeAnatomy3DCameraMotion = (
+  frame: number,
+  totalFrames: number,
+  fps: number,
+  layout: FrameLayout,
+  viewport: Anatomy3DViewport,
+  canvasW: number,
+  canvasH: number,
+): Anatomy3DCameraMotion => {
+  const safeFps = fps > 0 && Number.isFinite(fps) ? fps : 30;
+  const progress = totalFrames > 1 ? clamp(frame / (totalFrames - 1), 0, 1) : 0;
+  const timeSec = Math.max(0, frame) / safeFps;
+  const phase = 2 * Math.PI * MOTION_DRIFT_HZ * timeSec;
+  const portrait = layout.frame.width < layout.frame.height;
+
+  let scaleFactor: number;
+  if (!portrait) {
+    // Landscape viewport base scale is 1.08x; sweep gently 1.04x -> 1.08x so peak zoom never exceeds baseline.
+    scaleFactor = LANDSCAPE_REST_SCALE_RATIO + (1 - LANDSCAPE_REST_SCALE_RATIO) * progress;
+  } else if (canvasW > canvasH) {
+    // 16:9 3D clip inside 9:16 portrait already has ample horizontal bleed inside contentBox.
+    scaleFactor = 1 + (PORTRAIT_LETTERBOX_END_SCALE - 1) * progress;
+  } else {
+    scaleFactor =
+      PORTRAIT_NATIVE_START_SCALE +
+      (PORTRAIT_NATIVE_END_SCALE - PORTRAIT_NATIVE_START_SCALE) * progress;
+  }
+
+  const translateX = layout.frame.width * MOTION_PAN_X_RATIO * Math.sin(phase);
+  const translateY = viewport.contentBox.height * MOTION_PAN_Y_RATIO * Math.cos(phase);
+
+  return {scaleFactor, translateX, translateY};
+};
+
+export const applyAnatomy3DCameraMotion = (
+  viewport: Anatomy3DViewport,
+  motion: Anatomy3DCameraMotion,
+): Anatomy3DViewport => {
+  const cx = viewport.videoBox.left + viewport.videoBox.width / 2;
+  const cy = viewport.videoBox.top + viewport.videoBox.height / 2;
+  const width = viewport.videoBox.width * motion.scaleFactor;
+  const height = viewport.videoBox.height * motion.scaleFactor;
+  return {
+    contentBox: viewport.contentBox,
+    videoBox: {
+      left: cx - width / 2 + motion.translateX,
+      top: cy - height / 2 + motion.translateY,
+      width,
+      height,
+    },
+    scale: viewport.scale * motion.scaleFactor,
+  };
+};
 
 export const computeAnatomy3DZoomBarBox = (layout: FrameLayout): Box => {
   const portrait = layout.frame.width < layout.frame.height;
   return portrait
-    ? {left: 48, top: 82, width: layout.frame.width - 96, height: 74}
-    : {left: 48, top: 24, width: layout.frame.width - 96, height: 68};
+    ? {left: 48, top: 82, width: layout.frame.width - 96, height: 78}
+    : {left: 48, top: 24, width: layout.frame.width - 96, height: 76};
 };
 
 /**
@@ -115,8 +300,7 @@ export const computeAnatomy3DViewport = (
     };
 
     if (canvasW > canvasH) {
-      const creditReserve = 80;
-      const availableH = Math.max(320, contentHeight - creditReserve);
+      const availableH = Math.max(320, contentHeight);
       const scale = Math.min(availableH / canvasH, (frameW * 1.55) / canvasW);
       const videoW = canvasW * scale;
       const videoH = canvasH * scale;
@@ -256,8 +440,8 @@ const labelFadeOpacity = (frame: number, fromFrame: number, toFrame: number): nu
 };
 
 const estimatePillWidth = (text: string, portrait: boolean): number => {
-  const charW = portrait ? 16.5 : 17.8;
-  return clamp(Math.round(Array.from(text).length * charW + 76), PILL_MIN_WIDTH, PILL_MAX_WIDTH);
+  const charW = portrait ? 18.8 : 21.2;
+  return clamp(Math.round(Array.from(text).length * charW + 88), PILL_MIN_WIDTH, PILL_MAX_WIDTH);
 };
 
 const boxesOverlap = (
@@ -333,7 +517,7 @@ export const computeSafeLabelBoxes = (
     // Offset away from the anchor into the cleaner horizontal side.
     // Prefer clamping on the chosen side if at least 24px of leader clearance remains
     // before flipping across the subject.
-    const preferLeft = anchorX <= width * 0.5;
+    const preferLeft = item.preferLeft ?? anchorX <= width * 0.5;
     const candLeft = anchorX - labelOffsetX - pillW;
     const candRight = anchorX + labelOffsetX;
     let x0: number;
@@ -448,10 +632,12 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
   zoomSteps,
   labels,
   legend,
-  credit,
+  credit: _credit,
   narration,
   words,
   durationInFrames,
+  template,
+  flows,
 }) => {
   const frame = useCurrentFrame();
   const videoConfig = useVideoConfig();
@@ -464,45 +650,63 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
   const frameW = layout.frame.width;
   const frameH = layout.frame.height;
 
-  const viewport = computeAnatomy3DViewport(layout, canvasW, canvasH);
+  const baseViewport = computeAnatomy3DViewport(layout, canvasW, canvasH);
+  const totalFrames = inferTotalFrames(durationInFrames, anchors, videoConfig.durationInFrames);
+  const motion = computeAnatomy3DCameraMotion(
+    frame,
+    totalFrames,
+    videoConfig.fps || anchors.fps || 30,
+    layout,
+    baseViewport,
+    canvasW,
+    canvasH,
+  );
+  const viewport = applyAnatomy3DCameraMotion(baseViewport, motion);
   const zoomBarBox = computeAnatomy3DZoomBarBox(layout);
 
   // projected_anchors.json uses 1-based string frame keys ("1", "2", ...).
   const frameAnchors = anchors.frames[String(frame + 1)];
   const activeTier = resolveActiveZoomTier(zoomChain, zoomSteps, frame);
   const visibleLabels = selectVisibleLabels(labels, frameAnchors, frame, MAX_SIMULTANEOUS_LABELS);
-  const frameVisibleLabels: VisibleLabelItem[] = visibleLabels.map((item) => ({
-    ...item,
-    anchorPoint: [
-      viewport.videoBox.left + item.anchorPoint[0] * viewport.scale,
-      viewport.videoBox.top + item.anchorPoint[1] * viewport.scale,
-    ] as const,
-  }));
-
-  const totalFrames = inferTotalFrames(durationInFrames, anchors, videoConfig.durationInFrames);
-  const trimmedCredit = credit?.trim() ?? '';
-  const creditOpacity = trimmedCredit ? resolveCreditOpacity(frame, totalFrames) : 0;
-  const creditGeom = trimmedCredit ? computeAnatomy3DCreditBox(layout, trimmedCredit) : null;
+  const frameVisibleLabels: VisibleLabelItem[] = visibleLabels.map((item) => {
+    const baseAnchorX = baseViewport.videoBox.left + item.anchorPoint[0] * baseViewport.scale;
+    return {
+      ...item,
+      preferLeft: baseAnchorX <= frameW * 0.5,
+      anchorPoint: [
+        viewport.videoBox.left + item.anchorPoint[0] * viewport.scale,
+        viewport.videoBox.top + item.anchorPoint[1] * viewport.scale,
+      ] as const,
+    };
+  });
 
   const captionCeiling = hasCaptions
     ? shortsCaptionSafeBox(layout, false).top - SAFE_GAP
     : undefined;
-  const maxLabelBottomY =
-    creditOpacity > 0 && creditGeom
-      ? captionCeiling !== undefined
-        ? Math.min(captionCeiling, creditGeom.top - 16)
-        : creditGeom.top - 16
-      : captionCeiling;
+  const maxLabelBottomY = captionCeiling;
 
   const labelBoxes = computeSafeLabelBoxes(frameVisibleLabels, frameW, frameH, frame, maxLabelBottomY);
 
+  const safeMarginX = Math.ceil(frameW * SAFE_MARGIN_RATIO);
+  const safeMarginY = Math.ceil(frameH * SAFE_MARGIN_RATIO);
   const captionClearBottom = hasCaptions
     ? frameH - (shortsCaptionSafeBox(layout, false).top - SAFE_GAP)
     : undefined;
-  const legendBottom = captionClearBottom ?? 52;
-  const creditBottom = captionClearBottom ?? 48;
+  const legendLeft = safeMarginX;
+  const legendBottom = captionClearBottom ?? safeMarginY;
+
+  const resolvedLegend = resolveAnatomy3DLegend({
+    legend,
+    flows,
+    template,
+    labels,
+    zoomChain,
+    anchors,
+    narration,
+  });
 
   const labelFontSize = portrait ? ANATOMY3D_LABEL_FONT_SIZE.portrait : ANATOMY3D_LABEL_FONT_SIZE.landscape;
+  const legendFontSize = portrait ? ANATOMY3D_LEGEND_FONT_SIZE.portrait : ANATOMY3D_LEGEND_FONT_SIZE.landscape;
   const zoomBarFontSize = portrait
     ? ANATOMY3D_ZOOM_BAR_FONT_SIZE.portrait
     : ANATOMY3D_ZOOM_BAR_FONT_SIZE.landscape;
@@ -533,6 +737,10 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
         }}
       >
         <div
+          data-anatomy3d-motion-layer="true"
+          data-motion-scale={motion.scaleFactor.toFixed(4)}
+          data-motion-tx={motion.translateX.toFixed(2)}
+          data-motion-ty={motion.translateY.toFixed(2)}
           style={{
             position: 'absolute',
             left: viewport.videoBox.left - viewport.contentBox.left,
@@ -693,9 +901,9 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
                   data-zoom-tier={tier}
                   data-zoom-active={isActive ? 'true' : 'false'}
                   style={{
-                    padding: portrait ? '5px 14px' : '5px 16px',
+                    padding: portrait ? '6px 16px' : '6px 18px',
                     borderRadius: 999,
-                    backgroundColor: isActive ? R5_PALETTE.teal : 'transparent',
+                    backgroundColor: isActive ? R5_PALETTE.tealDark : 'transparent',
                     color: isActive ? '#FFFFFF' : R5_PALETTE.muted,
                     fontSize: zoomBarFontSize,
                     fontWeight: 800,
@@ -711,27 +919,30 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
         </div>
       ) : null}
 
-      {/* Bottom-left color legend card */}
-      {legend && legend.length > 0 ? (
+      {/* Bottom-left color legend card (auto-derived for S04/S09 flows when legend prop is omitted) */}
+      {resolvedLegend.length > 0 ? (
         <div
           data-anatomy3d-legend="true"
+          data-legend-left={legendLeft}
+          data-legend-bottom={legendBottom}
+          data-legend-font-size={legendFontSize}
           style={{
             position: 'absolute',
-            left: 48,
+            left: legendLeft,
             bottom: legendBottom,
-            maxWidth: frameW - 96,
+            maxWidth: frameW - safeMarginX * 2,
             display: 'flex',
             flexDirection: 'column',
-            gap: 10,
+            gap: 8,
             padding: '14px 20px',
             borderRadius: 14,
-            backgroundColor: 'white',
-            border: `2px solid ${borderStroke}`,
+            backgroundColor: 'rgba(255, 255, 255, 0.96)',
+            border: `2.5px solid ${R5_PALETTE.navy}`,
             boxShadow: cardShadow,
             pointerEvents: 'none',
           }}
         >
-          {legend.map((item) => (
+          {resolvedLegend.map((item) => (
             <div
               key={`${item.color}-${item.text}`}
               data-anatomy3d-legend-item={item.text}
@@ -744,18 +955,20 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
               <span
                 aria-hidden="true"
                 style={{
-                  width: 14,
-                  height: 14,
+                  width: 18,
+                  height: 18,
                   borderRadius: '50%',
                   backgroundColor: item.color,
+                  border: '1.5px solid rgba(30, 45, 61, 0.35)',
+                  boxSizing: 'border-box',
                   flexShrink: 0,
                 }}
               />
               <span
                 style={{
                   color: brand.navy,
-                  fontSize: portrait ? 24 : 26,
-                  fontWeight: 600,
+                  fontSize: legendFontSize,
+                  fontWeight: 700,
                   lineHeight: 1.25,
                   whiteSpace: 'nowrap',
                 }}
@@ -764,44 +977,6 @@ export const Anatomy3DScene: React.FC<Anatomy3DSceneProps> = ({
               </span>
             </div>
           ))}
-        </div>
-      ) : null}
-
-      {/* End-of-scene attribution credit pill (wraps cleanly inside horizontal safe margins, clears 9:16 captions) */}
-      {trimmedCredit && creditOpacity > 0 && creditGeom ? (
-        <div
-          data-anatomy3d-credit="true"
-          style={{
-            position: 'absolute',
-            left: 48,
-            right: 48,
-            bottom: creditBottom,
-            display: 'flex',
-            justifyContent: 'center',
-            pointerEvents: 'none',
-          }}
-        >
-          <div
-            style={{
-              maxWidth: creditGeom.maxWidth,
-              padding: portrait ? '10px 20px' : '10px 24px',
-              borderRadius: creditGeom.lines > 1 ? 20 : 999,
-              backgroundColor: 'rgba(255, 255, 255, 0.96)',
-              border: `2px solid ${borderStroke}`,
-              boxShadow: cardShadow,
-              color: brand.navy,
-              fontSize: creditGeom.fontSize,
-              fontWeight: 600,
-              lineHeight: 1.35,
-              textAlign: 'center',
-              whiteSpace: 'normal',
-              overflowWrap: 'break-word',
-              boxSizing: 'border-box',
-              opacity: creditOpacity,
-            }}
-          >
-            {trimmedCredit}
-          </div>
         </div>
       ) : null}
 

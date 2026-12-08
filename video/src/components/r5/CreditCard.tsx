@@ -18,6 +18,43 @@ import {
 export const CREDIT_MAX_PAGE_SECONDS = D1_MAX_TEXT_SECONDS;
 export const CREDIT_MAX_PAGE_FRAMES = CREDIT_MAX_PAGE_SECONDS * R5_FPS;
 
+const KNOWN_ASSET_DISPLAY_NAMES_VI: Readonly<Record<string, string>> = {
+  'servier-liver-gallbladder': 'Hình giải phẫu gan và túi mật — Servier Medical Art',
+  'servier-kidney-section': 'Hình mặt cắt dọc thận — Servier Medical Art',
+  'reactome-muscle-r-ico-014108': 'Hình sợi cơ vân — Reactome Icon Library',
+};
+
+export const formatCreditAssetName = (asset: R5RevisionAsset): string => {
+  const rawName = asset.name?.trim() || '';
+  const slugKey = (asset.id || rawName || asset.path)
+    .split('/')
+    .pop()
+    ?.replace(/\.(png|svg|jpg|jpeg|webp)$/i, '')
+    .toLowerCase();
+  if (slugKey && Object.prototype.hasOwnProperty.call(KNOWN_ASSET_DISPLAY_NAMES_VI, slugKey)) {
+    if (!rawName || rawName.toLowerCase() === slugKey) {
+      return KNOWN_ASSET_DISPLAY_NAMES_VI[slugKey];
+    }
+  }
+  return rawName || asset.id || asset.path;
+};
+
+export const formatCreditLicenseUrl = (
+  license: string,
+  licenseUrl?: string | null,
+): string | null => {
+  const trimmed = licenseUrl?.trim();
+  if (trimmed) {
+    return trimmed.replace(/^https?:\/\//i, '');
+  }
+  const norm = license.trim().toUpperCase();
+  if (norm === 'CC BY 4.0') return 'creativecommons.org/licenses/by/4.0/';
+  if (norm === 'CC BY-SA 4.0') return 'creativecommons.org/licenses/by-sa/4.0/';
+  if (norm === 'APACHE-2.0') return 'apache.org/licenses/LICENSE-2.0';
+  if (norm === 'MIT') return 'opensource.org/license/mit';
+  return null;
+};
+
 export type CreditCardProps = {
   shot: ResolvedR5Shot;
   layout: R5LayoutInput;
@@ -72,7 +109,7 @@ export const computeCreditPagination = (
 ): CreditPagination => {
   const layout = resolveR5Layout(props.layout);
   const portrait = isPortraitLayout(layout);
-  const defaultPerPage = portrait ? 3 : 4;
+  const defaultPerPage = 3;
   const pages = paginateCreditAssets(props.assets, props.itemsPerPage ?? defaultPerPage);
   const totalPages = pages.length;
 
@@ -178,18 +215,18 @@ export const CreditCard: React.FC<CreditCardProps> = ({
         }}
       >
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 16}}>
-          <div style={{fontSize: portrait ? 34 : 38, fontWeight: 800, color: R5_PALETTE.yellow}}>
+          <div style={{fontSize: portrait ? 40 : 46, fontWeight: 800, color: R5_PALETTE.yellow}}>
             {title}
           </div>
           {pagination.totalPages > 1 ? (
             <div
               data-credit-pager="true"
               style={{
-                padding: '6px 16px',
+                padding: '8px 20px',
                 borderRadius: 999,
-                backgroundColor: 'rgba(24, 166, 166, 0.24)',
-                border: `2px solid ${R5_PALETTE.teal}`,
-                fontSize: portrait ? 20 : 22,
+                backgroundColor: 'rgba(14, 110, 110, 0.5)',
+                border: '2px solid #6EE7E7',
+                fontSize: portrait ? 28 : 34,
                 fontWeight: 800,
                 color: R5_PALETTE.bg,
                 flexShrink: 0,
@@ -208,34 +245,43 @@ export const CreditCard: React.FC<CreditCardProps> = ({
             padding: 0,
             display: 'flex',
             flexDirection: 'column',
-            gap: portrait ? 16 : 18,
+            gap: portrait ? 18 : 22,
             flex: 1,
           }}
         >
           {pagination.currentPageItems.map((asset) => {
-            const displayName = asset.name?.trim() || asset.id || asset.path;
+            const displayName = formatCreditAssetName(asset);
             const authorLine = asset.repository
               ? `${asset.author} (${asset.repository})`
               : asset.author;
+            const licenseUrlText = formatCreditLicenseUrl(asset.license, asset.license_url);
             return (
               <li
                 key={asset.path}
                 data-credit-asset={asset.path}
                 style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                  border: '2px solid rgba(247, 244, 236, 0.24)',
-                  borderRadius: 16,
-                  padding: portrait ? '16px 20px' : '18px 26px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  border: '2.5px solid rgba(247, 244, 236, 0.32)',
+                  borderRadius: 20,
+                  padding: portrait ? '16px 22px' : '18px 28px',
                 }}
               >
-                <div style={{fontSize: portrait ? 24 : 26, fontWeight: 800, color: R5_PALETTE.bg}}>
+                <div style={{fontSize: portrait ? 34 : 44, fontWeight: 800, color: R5_PALETTE.bg, lineHeight: 1.18}}>
                   {displayName}
                 </div>
-                <div style={{fontSize: portrait ? 20 : 22, fontWeight: 600, color: R5_PALETTE.teal, marginTop: 6}}>
+                <div style={{fontSize: portrait ? 26 : 34, fontWeight: 700, color: '#6EE7E7', marginTop: 6, lineHeight: 1.24}}>
                   {authorLine} · {asset.license}
                 </div>
+                {licenseUrlText ? (
+                  <div
+                    data-credit-license-url="true"
+                    style={{fontSize: portrait ? 24 : 34, fontWeight: 600, color: '#D9E2EC', marginTop: 4, lineHeight: 1.2}}
+                  >
+                    {licenseUrlText}
+                  </div>
+                ) : null}
                 {asset.transformations ? (
-                  <div style={{fontSize: portrait ? 18 : 19, opacity: 0.8, marginTop: 4}}>
+                  <div style={{fontSize: portrait ? 24 : 34, color: '#E2E8F0', marginTop: 4, lineHeight: 1.22}}>
                     Biến đổi: {asset.transformations}
                   </div>
                 ) : null}
@@ -244,7 +290,7 @@ export const CreditCard: React.FC<CreditCardProps> = ({
           })}
         </ul>
 
-        <div style={{fontSize: portrait ? 18 : 20, opacity: 0.78, textAlign: 'right'}}>
+        <div style={{fontSize: portrait ? 26 : 34, fontWeight: 700, color: '#D9E2EC', textAlign: 'right', lineHeight: 1.25}}>
           {disclaimer}
         </div>
       </div>
