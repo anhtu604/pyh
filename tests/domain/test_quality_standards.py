@@ -29,7 +29,7 @@ def contract_payload():
 
 
 def shot_payload():
-    return {"id": "SH1", "kind": "mechanism", "tier": "cell", "component": "ZoomChain",
+    return {"id": "SH1", "kind": "mechanism", "tier": "Tế bào", "component": "ZoomChain",
             "asset_paths": ["assets/cell.svg"], "question_ids": ["Q1"],
             "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
             "actions": [], "text_windows": []}
@@ -259,7 +259,7 @@ def test_scale_chain_accepts_local_bar_or_tier_from_another_shot(use_neighbor_ti
     if use_neighbor_tier:
         shots = [scale, {**shot_payload(), "id": "SH2", "component": "StoryShot"}]
     else:
-        scale["text_windows"] = [{"kind": "scale_bar", "text": "cell → organ",
+        scale["text_windows"] = [{"kind": "scale_bar", "text": "Tế bào → Cơ quan",
                                   "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}]
         shots = [scale]
     board = Storyboard(title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
@@ -350,7 +350,7 @@ def test_scale_chain_action_cue_rejects_invalid_and_lists_valid_cues():
     shot = {
         **shot_payload(),
         "id": "SH1",
-        "tier": "organ",
+        "tier": "Cơ quan",
         "component": "ScaleChain",
         "asset_paths": [],
         "actions": [{
@@ -395,7 +395,7 @@ def test_scale_chain_action_cue_accepts_valid_change_or_outcome():
     shot = {
         **shot_payload(),
         "id": "SH1",
-        "tier": "organ",
+        "tier": "Cơ quan",
         "component": "ScaleChain",
         "asset_paths": [],
         "actions": [
@@ -436,7 +436,7 @@ def test_asset_reuse_rejects_more_than_max_scenes():
             "id": f"S0{i}", "start_frame": (i - 1) * 120, "duration_frames": 120, "narration": "Synthetic.",
             "visual": "whiteboard", "on_screen_text": "Synthetic",
             "shots": [{
-                **shot_payload(), "id": f"SH{i}", "tier": "organ", "component": "ScaleChain",
+                **shot_payload(), "id": f"SH{i}", "tier": "Cơ quan", "component": "ScaleChain",
                 "asset_paths": ["assets/r5/reused.svg"],
             }],
         }
@@ -470,9 +470,9 @@ def test_asset_reuse_allows_up_to_max_scenes_even_with_multiple_shots_per_scene(
             "id": f"S0{i}", "start_frame": (i - 1) * 120, "duration_frames": 120, "narration": "Synthetic.",
             "visual": "whiteboard", "on_screen_text": "Synthetic",
             "shots": [
-                {**shot_payload(), "id": f"SH{i}A", "tier": "organ", "component": "ScaleChain",
+                {**shot_payload(), "id": f"SH{i}A", "tier": "Cơ quan", "component": "ScaleChain",
                  "asset_paths": ["assets/r5/reused.svg"]},
-                {**shot_payload(), "id": f"SH{i}B", "tier": "organ", "component": "ScaleChain",
+                {**shot_payload(), "id": f"SH{i}B", "tier": "Cơ quan", "component": "ScaleChain",
                  "asset_paths": ["assets/r5/reused.svg"]},
             ],
         }
@@ -500,7 +500,7 @@ def test_storyshot_share_rejects_above_half_excluding_cards():
          "asset_paths": ["assets/r5/a.svg"]},
         {**shot_payload(), "id": "SH2", "kind": "story", "tier": None, "component": "StoryShot",
          "asset_paths": ["assets/r5/b.svg"]},
-        {**shot_payload(), "id": "SH3", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+        {**shot_payload(), "id": "SH3", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
         takeaway,
         credit,
     ]
@@ -532,7 +532,7 @@ def test_storyshot_share_allows_half_and_ignores_takeaway_and_credit_cards():
     shots = [
         {**shot_payload(), "id": "SH1", "kind": "story", "tier": None, "component": "StoryShot",
          "asset_paths": ["assets/r5/a.svg"]},
-        {**shot_payload(), "id": "SH2", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+        {**shot_payload(), "id": "SH2", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
         takeaway,
         credit,
     ]
@@ -564,7 +564,7 @@ def test_visual_variety_checks_opt_in_default_allows_locked_storyboards(tmp_path
                 "motion": "progressive",
             },
             "shots": [{
-                **shot_payload(), "id": "SH1", "tier": "organ", "component": "ScaleChain",
+                **shot_payload(), "id": "SH1", "tier": "Cơ quan", "component": "ScaleChain",
                 "asset_paths": ["assets/r5/reused.svg"],
                 "actions": [{
                     "actor": "muscle", "compartment": "fiber",
@@ -630,7 +630,7 @@ def test_storyshot_share_unlocks_minimal_greedy_scenes():
             "shots": [
                 {**shot_payload(), "id": "SH1A", "kind": "story", "tier": None,
                  "component": "StoryShot", "asset_paths": ["assets/r5/s1.svg"]},
-                {**shot_payload(), "id": "SH1B", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+                {**shot_payload(), "id": "SH1B", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
             ],
         },
         {
@@ -648,7 +648,7 @@ def test_storyshot_share_unlocks_minimal_greedy_scenes():
             "shots": [
                 {**shot_payload(), "id": "SH3A", "kind": "story", "tier": None,
                  "component": "StoryShot", "asset_paths": ["assets/r5/s3.svg"]},
-                {**shot_payload(), "id": "SH3B", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+                {**shot_payload(), "id": "SH3B", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
             ],
         },
         {
@@ -659,7 +659,7 @@ def test_storyshot_share_unlocks_minimal_greedy_scenes():
                  "component": "StoryShot", "asset_paths": ["assets/r5/s4.svg"]},
                 {**shot_payload(), "id": "SH4B", "kind": "story", "tier": None,
                  "component": "StoryShot", "asset_paths": ["assets/r5/s4.svg"]},
-                {**shot_payload(), "id": "SH4C", "tier": "organ", "component": "ScaleChain", "asset_paths": []},
+                {**shot_payload(), "id": "SH4C", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
             ],
         },
     ]
@@ -679,13 +679,13 @@ def test_clip_only_and_brand_outro_scenes_are_excluded_from_variety_counts():
         {
             "id": "S01", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
             "visual": "whiteboard", "on_screen_text": "Synthetic",
-            "shots": [{**shot_payload(), "id": "SH1", "tier": "organ", "component": "ScaleChain",
+            "shots": [{**shot_payload(), "id": "SH1", "tier": "Cơ quan", "component": "ScaleChain",
                        "asset_paths": ["assets/r5/reused.svg"]}],
         },
         {
             "id": "S02", "start_frame": 120, "duration_frames": 120, "narration": "Synthetic.",
             "visual": "whiteboard", "on_screen_text": "Synthetic",
-            "shots": [{**shot_payload(), "id": "SH2", "tier": "organ", "component": "ScaleChain",
+            "shots": [{**shot_payload(), "id": "SH2", "tier": "Cơ quan", "component": "ScaleChain",
                        "asset_paths": ["assets/r5/reused.svg"]}],
         },
         {

@@ -1,4 +1,5 @@
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
@@ -6,10 +7,14 @@ from pydantic import BaseModel
 
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import Explainer
+from healthvideo.domain.outline import Outline
 from healthvideo.domain.project_v2 import ProjectManifestV2
+from healthvideo.domain.quality_standards import R5Contract
 from healthvideo.domain.script import Script
 from healthvideo.storage.explainer import read_explainer
 from healthvideo.storage.files import read_yaml
+
+MAX_EVIDENCE_UPDATE_SHARE = 0.15
 
 
 class QAIssue(BaseModel):
@@ -232,6 +237,272 @@ def _review_explain_first(script: Script, explainer: Explainer | None) -> list[Q
     return issues
 
 
+_UPDATE_OUTLINE_RE = re.compile(
+    r"(?:cập\s+nhật|tổng\s+quan|y\s+văn|nghiên\s+cứu\s+đến\s+đâu|dành\s+cho\s+các\s+bạn\s+trong\s+ngành)",
+    re.IGNORECASE,
+)
+_UPDATE_LINE_RE = re.compile(
+    r"(?:ngày\s+tìm|phần\s+cập\s+nhật|dành\s+cho\s+các\s+bạn\s+trong\s+ngành|"
+    r"tổng\s+quan|phân\s+tích\s+gộp|nghiên\s+cứu\s+ngẫu\s+nhiên|cỡ\s+mẫu|"
+    r"dải\s+sai\s+số|làm\s+mù|trùng\s+nghiên\s+cứu|nghiên\s+cứu\s+gốc|độc\s+tính\s+hóa\s+trị)",
+    re.IGNORECASE,
+)
+_PREMATURE_NEGATION_RE = re.compile(
+    r"\b(?:chưa\s+có\s+cơ\s+sở|không\s+có\s+cơ\s+sở|chưa\s+có\s+bằng\s+chứng|"
+    r"không\s+có\s+bằng\s+chứng|chưa\s+chứng\s+minh|không\s+chứng\s+minh|"
+    r"không\s+chữa\s+được|không\s+thể\s+chữa|không\s+thay\s+điều\s+trị|"
+    r"(?:chưa|không)[^.?!]{0,40}\bthay\s+điều\s+trị)\b",
+    re.IGNORECASE,
+)
+_HOOK_TRANSITION_RE = re.compile(
+    r"(?:dựa\s+vào\s+đâu|gỡ\s+ba\s+chuyện|ba\s+câu|trả\s+lời\s+được|muốn\s+vậy|bắt\s+đầu\s+từ)",
+    re.IGNORECASE,
+)
+_BOFU_CHAPTER_RE = re.compile(
+    r"(?:hỏi\s+gì|đi\s+khám|chuẩn\s+bị|hành\s+động|bofu|bữa\s+tới|hồ\s+sơ)",
+    re.IGNORECASE,
+)
+_BOFU_ACTION_RE = re.compile(
+    r"(?:hỏi\s+bác\s+sĩ|hỏi\s+thẳng|chuẩn\s+bị|mang\s+theo|ghi\s+lại|trao\s+đổi|"
+    r"báo\s+đội\s+chăm\s+sóc|không\s+tự\s+bỏ|không\s+tự\s+ý|túi\s+hồ\s+sơ|kiểm\s+tra|"
+    r"hỏi\s+nhu\s+cầu|kể\s+bữa)",
+    re.IGNORECASE,
+)
+_BOFU_RED_FLAG_RE = re.compile(
+    r"(?:báo\s+động|cấp\s+cứu|đi\s+khám\s+ngay|khám\s+ngay|vào\s+viện|nhập\s+viện|"
+    r"dấu\s+hiệu\s+nguy\s+hiểm|dấu\s+hiệu\s+cảnh\s+báo|vàng\s+da|vàng\s+mắt|lơ\s+mơ|"
+    r"chảy\s+máu|khó\s+thở|đau\s+ngực|nôn\s+nhiều|nôn\s+ói|sốt\s+cao|mất\s+nước|"
+    r"ngất|kiệt\s+sức|sụt\s+cân\s+nhanh)",
+    re.IGNORECASE,
+)
+_RECAP_CHAPTER_RE = re.compile(r"(?:tổng\s+kết|recap|ba\s+câu\s+trả\s+lời)", re.IGNORECASE)
+_CHAPTER_LINE_RANGE_RE = re.compile(r"\bN(\d{2})\s*[-–—]\s*N(\d{2})\b")
+_CHAPTER_Q_SERVED_RE = re.compile(
+    r"(?:phục\s+vụ|trả|quay\s+lại|nối|trả\s+lời)\s+(Q\d+)",
+    re.IGNORECASE,
+)
+
+
+def review_script_structure(
+    script: Script,
+    *,
+    outline: Outline | None = None,
+    r5_contract: R5Contract | None = None,
+    estimated_ms: Mapping[str, int] | None = None,
+) -> list[QAIssue]:
+    """Deterministically audit TOFU/MOFU/BOFU narrative structure before the medical gate."""
+    from healthvideo.domain.long_form import long_form_lines
+
+    long_lines = long_form_lines(script)
+    content_lines = [line for line in long_lines if line.purpose != "outro"]
+    if not content_lines:
+        return []
+
+    issues: list[QAIssue] = []
+    weights = {
+        line.id: (
+            int(estimated_ms[line.id])
+            if estimated_ms and line.id in estimated_ms and estimated_ms[line.id] > 0
+            else max(1, len(line.text.split()))
+        )
+        for line in content_lines
+    }
+    total_weight = sum(weights.values())
+    total_words = sum(len(line.text.split()) for line in content_lines)
+
+    # 1. Negating conclusion before the curiosity/roadmap hook completes.
+    first_line = content_lines[0]
+    second_line = content_lines[1] if len(content_lines) > 1 else None
+    has_hook_after = bool(_HOOK_TRANSITION_RE.search(first_line.text)) or (
+        second_line is not None and "?" in second_line.text
+    )
+    if has_hook_after:
+        neg_match = _PREMATURE_NEGATION_RE.search(first_line.text)
+        hook_match = _HOOK_TRANSITION_RE.search(first_line.text)
+        if neg_match and (hook_match is None or neg_match.start() < hook_match.start()):
+            issues.append(
+                QAIssue(
+                    code="premature_negation_before_hook",
+                    line_id=first_line.id,
+                    severity="error",
+                    message=(
+                        f"Dòng mở đầu {first_line.id} kết luận phủ định sớm ('{neg_match.group(0)}') "
+                        "trước khi hoàn tất câu móc/câu hỏi dẫn chuyện; giữ cảnh báo ngắn nếu cần nhưng đẩy "
+                        "kết luận bác bỏ xuống sau khi gợi mở câu hỏi như PYH-003 C1-L01"
+                    ),
+                )
+            )
+
+    # 2. Opening question (Q1) must be answered in one contiguous stretch before moving on.
+    if r5_contract is not None and r5_contract.questions:
+        q1_id = r5_contract.questions[0].id
+        single_q_blocks = [b for b in r5_contract.blocks if len(b.question_ids) == 1]
+        saw_q1 = False
+        left_q1 = False
+        first_block_id = ""
+        for block in single_q_blocks:
+            serves_q1 = block.question_ids[0] == q1_id
+            if serves_q1 and not saw_q1:
+                saw_q1 = True
+                first_block_id = block.id
+            elif not serves_q1 and saw_q1:
+                left_q1 = True
+            elif serves_q1 and left_q1:
+                issues.append(
+                    QAIssue(
+                        code="split_opening_question",
+                        line_id=block.line_ids[0],
+                        severity="error",
+                        message=(
+                            f"Câu hỏi mở đầu {q1_id} bị xé đôi giữa khối {first_block_id} và khối {block.id}; "
+                            f"trả lời liền một mạch {q1_id} trước khi sang câu hỏi tiếp theo"
+                        ),
+                    )
+                )
+                break
+    elif outline is not None and outline.chapters:
+        chapters = list(outline.chapters)
+        if chapters and _RECAP_CHAPTER_RE.search(f"{chapters[-1].title} {chapters[-1].goal}"):
+            chapters = chapters[:-1]
+        saw_q1_ch = False
+        left_q1_ch = False
+        first_ch_id = ""
+        for ch in chapters:
+            served = [m.upper() for m in _CHAPTER_Q_SERVED_RE.findall(ch.goal)]
+            if not served or len(set(served)) >= 2:
+                continue
+            serves_q1 = served[0] == "Q1"
+            if serves_q1 and not saw_q1_ch:
+                saw_q1_ch = True
+                first_ch_id = ch.id
+            elif not serves_q1 and saw_q1_ch:
+                left_q1_ch = True
+            elif serves_q1 and left_q1_ch:
+                issues.append(
+                    QAIssue(
+                        code="split_opening_question",
+                        line_id="",
+                        severity="error",
+                        message=(
+                            f"Mạch câu hỏi mở đầu Q1 bị xé đôi giữa {first_ch_id} và {ch.id} trong outline; "
+                            "gộp phần giải đáp Q1 liền một mạch như PYH-003"
+                        ),
+                    )
+                )
+                break
+
+    # 3 & 4 apply to full-length scripts (avoid false positives on short <10-line synthetic test fixtures).
+    if len(content_lines) >= 10 and total_words >= 400 and total_weight > 0:
+        reported_update = False
+        if r5_contract is not None:
+            for block in r5_contract.blocks:
+                if not block.professional_update:
+                    continue
+                share = sum(weights.get(lid, 0) for lid in block.line_ids) / total_weight
+                if share > MAX_EVIDENCE_UPDATE_SHARE:
+                    reported_update = True
+                    issues.append(
+                        QAIssue(
+                            code="evidence_update_share_exceeded",
+                            line_id=block.line_ids[0],
+                            severity="error",
+                            message=(
+                                f"Khối cập nhật bằng chứng {block.id} chiếm {share:.1%} thời lượng "
+                                f"(vượt ngưỡng {MAX_EVIDENCE_UPDATE_SHARE:.0%}, chuẩn PYH-003 khoảng 5–8%); "
+                                "thu gọn thành đoạn rào rõ 'dành cho các bạn trong ngành'"
+                            ),
+                        )
+                    )
+        if not reported_update and outline is not None and outline.chapters:
+            total_target = sum(ch.target_seconds for ch in outline.chapters)
+            for ch in outline.chapters:
+                if not _UPDATE_OUTLINE_RE.search(f"{ch.title} {ch.goal}"):
+                    continue
+                share = ch.target_seconds / total_target if total_target > 0 else 0.0
+                rng = _CHAPTER_LINE_RANGE_RE.search(ch.goal)
+                if rng:
+                    lo, hi = int(rng.group(1)), int(rng.group(2))
+                    span_ids = {f"N{idx:02d}" for idx in range(lo, hi + 1)}
+                    word_share = sum(weights.get(lid, 0) for lid in span_ids if lid in weights) / total_weight
+                    share = max(share, word_share)
+                if share > MAX_EVIDENCE_UPDATE_SHARE:
+                    reported_update = True
+                    issues.append(
+                        QAIssue(
+                            code="evidence_update_share_exceeded",
+                            line_id="",
+                            severity="error",
+                            message=(
+                                f"Chương tổng quan/cập nhật {ch.id} chiếm {share:.1%} "
+                                f"(vượt ngưỡng {MAX_EVIDENCE_UPDATE_SHARE:.0%}, chuẩn PYH-003 khoảng 5–8%); "
+                                "rút gọn và tách rõ câu rào cho người trong ngành"
+                            ),
+                        )
+                    )
+        if not reported_update:
+            best_run: list[str] = []
+            current_run: list[str] = []
+            for line in content_lines:
+                if _UPDATE_LINE_RE.search(line.text):
+                    current_run.append(line.id)
+                    if sum(weights[i] for i in current_run) > sum(weights[i] for i in best_run):
+                        best_run = list(current_run)
+                else:
+                    current_run = []
+            run_share = sum(weights[i] for i in best_run) / total_weight if best_run else 0.0
+            if len(best_run) >= 3 and run_share > MAX_EVIDENCE_UPDATE_SHARE:
+                issues.append(
+                    QAIssue(
+                        code="evidence_update_share_exceeded",
+                        line_id=best_run[0],
+                        severity="error",
+                        message=(
+                            f"Đoạn tổng quan bằng chứng {best_run[0]}–{best_run[-1]} chiếm {run_share:.1%} "
+                            f"(vượt ngưỡng {MAX_EVIDENCE_UPDATE_SHARE:.0%}, chuẩn PYH-003 khoảng 5–8%); "
+                            "nén phần mô tả tổng quan và rào rõ cho người trong ngành"
+                        ),
+                    )
+                )
+
+        # 4. BOFU must include concrete patient actions AND red-flag signs for prompt/urgent care.
+        has_bofu = (
+            outline is not None
+            and any(_BOFU_CHAPTER_RE.search(f"{ch.title} {ch.goal}") for ch in outline.chapters)
+        ) or len(content_lines) >= 15
+        if has_bofu:
+            tail_start = max(0, int(len(content_lines) * 0.6))
+            bofu_lines = content_lines[tail_start:]
+            bofu_text = " ".join(line.text for line in bofu_lines)
+            bofu_anchor_id = bofu_lines[0].id
+            if not _BOFU_ACTION_RE.search(bofu_text):
+                issues.append(
+                    QAIssue(
+                        code="bofu_missing_action",
+                        line_id=bofu_anchor_id,
+                        severity="error",
+                        message=(
+                            "Phần BOFU cuối bài thiếu hành động cụ thể cho người bệnh "
+                            "(chuẩn bị ghi chép/hồ sơ, câu hỏi cụ thể mang đi khám bác sĩ)"
+                        ),
+                    )
+                )
+            if not _BOFU_RED_FLAG_RE.search(bofu_text):
+                issues.append(
+                    QAIssue(
+                        code="bofu_missing_red_flags",
+                        line_id=bofu_anchor_id,
+                        severity="warning",
+                        message=(
+                            "Phần BOFU chưa nêu dấu hiệu báo động đỏ cần đi khám sớm/cấp cứu "
+                            "(cảnh báo — chờ bác sĩ quyết có bắt buộc không; "
+                            "tham chiếu PYH-003 C4-L07: vàng mắt/vàng da, lơ mơ, nôn nhiều, sụt cân nhanh, kiệt sức)"
+                        ),
+                    )
+                )
+
+    return issues
+
+
 def lint_project_script(project_dir: Path) -> list[QAIssue]:
     """Read the active script and its references without mutating project artifacts."""
     data = read_yaml(project_dir / "project.yaml")
@@ -245,4 +516,14 @@ def lint_project_script(project_dir: Path) -> list[QAIssue]:
         path = revision / "explainer" / "explainer.yaml"
         if path.is_file():
             explainer = read_explainer(revision)
-    return review_script(script, claims, [], explainer=explainer)
+    issues = review_script(script, claims, [], explainer=explainer)
+    outline_path = revision / "script" / "outline.yaml"
+    outline = Outline.model_validate(read_yaml(outline_path)) if outline_path.is_file() else None
+    r5_contract = None
+    sb_path = revision / "storyboard" / "storyboard.yaml"
+    if sb_path.is_file():
+        raw_sb = read_yaml(sb_path)
+        if isinstance(raw_sb, dict) and raw_sb.get("r5_contract"):
+            r5_contract = R5Contract.model_validate(raw_sb["r5_contract"])
+    issues.extend(review_script_structure(script, outline=outline, r5_contract=r5_contract))
+    return issues

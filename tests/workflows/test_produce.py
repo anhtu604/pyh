@@ -61,7 +61,7 @@ def _r5_project(tmp_path, *, state: WorkflowState = WorkflowState.AWAITING_MEDIC
                     "takeaway_line_id": ids[-1], "professional_update": True}],
     }
     for index, scene in enumerate(data["scenes"]):
-        scene["shots"] = [{"id": f"SH{index}", "kind": "recap", "tier": "cell",
+        scene["shots"] = [{"id": f"SH{index}", "kind": "recap", "tier": "Tế bào",
             "component": "ScaleChain", "asset_paths": [], "question_ids": ["Q1"],
             "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
             "actions": [], "text_windows": []}]
@@ -1412,6 +1412,7 @@ def test_real_props_validated_before_remotion(tmp_path: Path, monkeypatch) -> No
         m.setattr(draft_workflow, "validate_estimated_layout", lambda *a, **kw: None)
         approve_gate(project, GateKind.MEDICAL, reviewer="doctor", now=V2_REVIEWED_AT)
     _r5_alignment(monkeypatch)
+    monkeypatch.setattr(produce_workflow, "validate_r5_quality", lambda *a, **kw: None)
 
     with pytest.raises(IncidentError) as exc_info:
         produce_project(
@@ -1467,7 +1468,7 @@ def test_realtime_r5_failure_routes_deterministic_data_with_scene_and_shot(
     board_data["scenes"][0]["shots"][0] = {
         "id": "SH_MECH",
         "kind": "mechanism",
-        "tier": "cell",
+        "tier": "Tế bào",
         "component": "ScaleChain",
         "asset_paths": [],
         "question_ids": ["Q1"],

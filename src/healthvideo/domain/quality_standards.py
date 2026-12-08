@@ -6,6 +6,7 @@ report source intervals are composition-relative. No clinical values live here.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any, Literal
@@ -19,9 +20,13 @@ from pydantic import (
     model_validator,
 )
 
+from healthvideo.storage.files import sha256_file
+
 if TYPE_CHECKING:
+    from healthvideo.domain.asset_manifest import AssetManifest
     from healthvideo.domain.script import Script
     from healthvideo.domain.storyboard import Scene, Storyboard
+    from healthvideo.render.input import RenderInput
 
 QualityProfile = Literal["r5_v1"]
 R5_STANDARD_NAME = "pyh_r5_quality_v1"
@@ -43,6 +48,7 @@ R5_MAX_SIMULTANEOUS_LABELS = 2
 R5_MAX_LABEL_WORDS = 3
 R5_MAX_TAKEAWAY_WORDS = 8
 R5_MAX_ASSET_SCENES = 3
+R5_MAX_ILLUSTRATION_SCENES = 1
 R5_MAX_STORYSHOT_SHARE = 0.5
 
 _PLACEHOLDER_ACTOR_RE = re.compile(r"^khung_hinh_[a-z0-9_]+$", re.IGNORECASE)
@@ -50,6 +56,122 @@ _PLACEHOLDER_COMPARTMENT_RE = re.compile(r"^canh_s\d+(?:_\d+)*$", re.IGNORECASE)
 _PLACEHOLDER_CHANGE_RE = re.compile(r"^(?:chuyen_nhip(?:_y)?_\d+|hien_the_chot_(?:\d+|ngan))$", re.IGNORECASE)
 _PLACEHOLDER_OUTCOME_RE = re.compile(r"^lam_ro_(?:y_chinh|cau_chot|thong_diep_chinh|noi_dung)(?:_\d+)?$", re.IGNORECASE)
 _INTERNAL_CODE_RE = re.compile(r"(?<![A-Za-zÀ-ỹ0-9])(?:SH|Q|C|S|N)\d+(?![A-Za-zÀ-ỹ0-9])")
+_SNAKE_CASE_RE = re.compile(r"\b[a-z][a-z0-9]*_[a-z0-9_]+\b")
+_SLUG_OR_FILENAME_RE = re.compile(
+    r"(?:\b(?:servier|reactome|niaid|dbcls|hubmap|z-anatomy|bodyparts3d|pr\d+)-[A-Za-z0-9_-]+\b"
+    r"|\b[A-Za-z0-9_-]+\.(?:png|svg|jpe?g|mp4|yaml|yml|json|tsx?|py|wav)\b"
+    r"|\b(?=[a-z0-9-]*[a-z])[a-z0-9]+(?:-[a-z0-9]+){2,}\b)",
+    re.IGNORECASE,
+)
+_INTERNAL_TIER_TOKENS = frozenset({
+    "organ", "tissue", "cell", "cellular", "molecule", "molecular", "body", "whole_body",
+    "pathology", "pathophysiology", "physiology", "clinical", "mechanism", "mechanism_chain",
+    "overview", "detail", "deficit_risk", "energy_protein", "micro", "macro", "system",
+    "histology", "anatomy", "outro", "hook", "recap", "intro", "summary", "credit",
+    "update", "story", "label", "card", "chart", "stage", "layer", "section", "chapter",
+    "scene", "shot", "slide", "panel", "widget", "banner", "footer", "header", "sidebar",
+    "background", "foreground", "overlay", "placeholder", "default", "generic", "unknown",
+    "none", "null", "debug", "temp", "hepatic", "renal", "muscle", "liver",
+    "kidney", "tumor", "cancer", "vessel", "artery", "vein", "blood", "bone", "skin",
+    "gut", "heart", "lung", "brain", "nerve", "joint", "cartilage", "esophagus", "trachea",
+    "nutrition", "evidence", "trial", "meta", "study", "biochemical", "metabolic",
+    "energy", "deficit", "risk",
+})
+_TIER_ONLY_TOKENS = frozenset({"test"})
+_APPROVED_HYPHEN_TERMS = frozenset({
+    "cc-by-sa", "cc-by-sa-4", "cc-by-4", "covid-19", "omega-3", "ace-step-1", "anti-hcv", "il-1-beta",
+})
+
+_DISTRIBUTION_MARKER_RE = re.compile(
+    r"\b(?:phân\s+bố|phân\s+phối|khoảng\s+tham\s+chiếu|khoảng\s+bình\s+thường"
+    r"|bách\s+phân\s+vị|percentile|đường\s+cong|95%|1/20|giới\s+hạn\s+trên"
+    r"|uln|giá\s+trị\s+tham\s+chiếu|reference_band|upper_tail)\b",
+    re.IGNORECASE,
+)
+_DATE_RE = re.compile(
+    r"(?:\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b(?:ngày|tháng)\s+\d{1,2}\b|\b(?:19|20)\d{2}\b)",
+    re.IGNORECASE,
+)
+_EFFECT_CI_RE = re.compile(
+    r"(?:\b(?:rr|or|hr|ktc|ci)\b|\bdải\s+sai\s+số\b|\bvạch\s+cân\s+bằng\b"
+    r"|\b2\s+phía\b|\bchưa\s+phân\s+định\b)",
+    re.IGNORECASE,
+)
+_OVERLAP_REVIEW_RE = re.compile(
+    r"\b(?:tổng\s+quan|trùng\s+nghiên\s+cứu|dùng\s+chung|cộng\s+dồn|2\s+thứ|1\s+bên)\b",
+    re.IGNORECASE,
+)
+_NON_DIST_COUNT_RE = re.compile(
+    r"(?:\b\d+\s*(?:nghiên\s+cứu|tổng\s+quan|thử\s+nghiệm|rct"
+    r"|người(?!\s+khỏe)|bệnh\s+nhân|ca|nhóm|bên|thứ|phía|tuần|tháng|năm|chu\s+kỳ)\b"
+    r"|\bđộ\s*\d+\b)",
+    re.IGNORECASE,
+)
+_SINGLE_DOSE_RE = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:g/kg|mg/kg|gam|mg|mcg|viên|kcal|calo)\b",
+    re.IGNORECASE,
+)
+
+_ILLUSTRATION_CONCEPT_DOMAINS: dict[str, dict[str, tuple[str, ...]]] = {
+    "meal_food": {
+        "vi": (
+            "bữa ăn", "bữa cơm", "cơm", "cháo", "súp", "khẩu phần", "thực đơn", "món ăn",
+            "bát cơm", "thức ăn", "gạo lứt", "muối mè", "ăn kiêng", "ăn kém", "ăn uống",
+            "ăn thêm", "mâm cơm", "muốn ăn", "ép ăn", "bỏ đói", "nhịn ăn", "đạm",
+            "dinh dưỡng", "suy dinh dưỡng", "năng lượng", "cắt cơm", "khó ăn",
+        ),
+        "en": (
+            "rice", "porridge", "soup", "steamed fish", "tofu", "boiled egg",
+            "food portions", "meal portions", "dining table", "chopsticks", "ceramic bowl",
+            "food", "meal",
+        ),
+    },
+    "consult_clinic": {
+        "vi": (
+            "bác sĩ", "đội chăm sóc", "đội điều trị", "tư vấn", "đi khám", "tái khám",
+            "buổi khám", "phòng khám", "chuyên khoa", "chuyên gia dinh dưỡng", "cuộc hẹn",
+            "hỏi thẳng", "báo đội", "vào viện", "nhập viện", "bệnh viện", "cấp cứu",
+            "khẩn cấp", "hồ sơ", "phiếu xét nghiệm", "phiếu", "đơn thuốc", "thuốc kê đơn",
+            "liên hệ bác sĩ", "đánh giá", "cơ sở y tế", "khám",
+        ),
+        "en": (
+            "oncologist", "dietitian", "clinician", "doctor", "clinic", "hospital",
+            "consultation", "counseling", "medical consultation", "care team",
+            "medical document", "prescription", "laboratory sheet", "document pouch",
+            "assessment sheet",
+        ),
+    },
+    "study_literature": {
+        "vi": (
+            "nghiên cứu", "tổng quan", "tài liệu", "bằng chứng", "thử nghiệm",
+            "phân tích gộp", "rct", "y văn", "cập nhật", "bài báo", "tóm tắt", "đồng thuận",
+        ),
+        "en": (
+            "literature", "clinical study", "index folders", "bound folders",
+            "manuscript", "journal", "research paper", "printed reference",
+        ),
+    },
+    "timeline_calendar": {
+        "vi": (
+            "ngày tìm", "ngày", "tháng", "tuần", "chu kỳ", "lịch",
+            "thời gian", "kéo dài", "ngắn hạn", "theo dõi", "mốc", "giờ",
+        ),
+        "en": (
+            "desk calendar", "wall calendar", "calendar", "hourglass", "stopwatch", "timeline",
+        ),
+    },
+    "scale_weight": {
+        "vi": (
+            "cân nặng", "sụt cân", "giảm cân", "thừa cân", "béo phì",
+            "cái cân", "kim cân", "vòng đo", "suy mòn", "khối cơ", "mất cơ",
+        ),
+        "en": ("bathroom weighing scale", "weighing scale", "tape measure"),
+    },
+    "muscle_body": {
+        "vi": ("khối cơ", "mất cơ", "sức cơ", "teo cơ", "bắp tay", "bắp chân", "cơ bắp", "suy mòn"),
+        "en": ("muscle", "bicep", "body composition"),
+    },
+}
 _ARABIC_NUM_RE = re.compile(r"(?<![0-9])\d+(?:[.,]\d+)?(?![0-9])")
 _VI_WORD_RUN_RE = re.compile(r"[a-zA-ZÀ-ỹ]+(?:\s+[a-zA-ZÀ-ỹ]+)*")
 _VI_YEAR_CONTEXT_RE = re.compile(r"\bnăm\s+(?:\d{4}|nay|ngoái|trước|sau|tới|đó|ấy|nào)\b", re.IGNORECASE)
@@ -299,54 +421,265 @@ def _placeholder_action_fields(action: R5Action) -> list[str]:
     return bad
 
 
-def scene_r5_shot_findings(scene: Scene) -> list[dict[str, Any]]:
-    """Return R5 shot-level findings for placeholder actions, internal codes, and data-less ReferenceDistribution.
+def _internal_label_issues(text: str, *, is_tier: bool = False, check_tier_tokens: bool = False) -> list[str]:
+    """Detect internal snake_case identifiers, slugs/filenames, or internal English/tier tokens."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return []
+    hits = list(_SNAKE_CASE_RE.findall(cleaned))
+    for match in _SLUG_OR_FILENAME_RE.findall(cleaned):
+        if match.casefold() not in _APPROVED_HYPHEN_TERMS:
+            hits.append(match)
+    if is_tier or check_tier_tokens:
+        tokens = _INTERNAL_TIER_TOKENS | _TIER_ONLY_TOKENS if is_tier else _INTERNAL_TIER_TOKENS
+        for raw_tok in re.findall(r"[A-Za-zÀ-ỹ][A-Za-zÀ-ỹ0-9_-]*", cleaned):
+            if raw_tok.casefold() in tokens:
+                hits.append(raw_tok)
+    return list(dict.fromkeys(hits))
 
-    ReferenceDistribution criterion: valid only when ``scene.narration`` contains at least one
-    numeric datum/threshold (Arabic digit or Vietnamese spoken number) AND at least one
-    ``text_window`` of that shot contains a matching normalized numeric token.
-    """
-    if scene.visual == "anatomy_3d" or not scene.shots:
+
+def _reference_distribution_non_dist_message(
+    window_texts: Iterable[str],
+    narration: str,
+) -> str | None:
+    """Return a clear Vietnamese fix message when ReferenceDistribution holds non-distribution data."""
+    win_text = " | ".join(t.strip() for t in window_texts if t and t.strip())
+    if not win_text:
+        return None
+    has_dist_marker = bool(_DISTRIBUTION_MARKER_RE.search(win_text) or _DISTRIBUTION_MARKER_RE.search(narration or ""))
+    if _DATE_RE.search(win_text):
+        return (
+            f"ReferenceDistribution không dùng cho ngày/mốc thời gian ({win_text}); "
+            "đổi sang TakeawayCard (thẻ chữ mốc cập nhật) hoặc StoryShot"
+        )
+    if _EFFECT_CI_RE.search(win_text):
+        return (
+            f"ReferenceDistribution không dùng cho chỉ số hiệu quả/khoảng tin cậy ({win_text}); "
+            "dùng biểu đồ forest plot cho RR/KTC quanh vạch cân bằng 1 hoặc thẻ chữ TakeawayCard"
+        )
+    if _OVERLAP_REVIEW_RE.search(win_text):
+        return (
+            f"ReferenceDistribution không dùng cho so sánh/trùng nghiên cứu ({win_text}); "
+            "dùng sơ đồ hai vòng tròn giao nhau cho trùng nghiên cứu hoặc thẻ chữ TakeawayCard"
+        )
+    if _NON_DIST_COUNT_RE.search(win_text):
+        return (
+            f"ReferenceDistribution không dùng cho số lượng nghiên cứu/người/nhóm/độ ({win_text}); "
+            "đổi sang TakeawayCard (thẻ chữ), StoryShot hoặc thanh trục thời gian"
+        )
+    if _SINGLE_DOSE_RE.search(win_text) and not has_dist_marker:
+        return (
+            f"ReferenceDistribution không dùng cho ngưỡng đơn lẻ ({win_text}); "
+            "chỉ dùng cho phân bố/khoảng tham chiếu thật (ví dụ khoảng 95%), còn ngưỡng đơn lẻ đổi sang TakeawayCard hoặc StoryShot"
+        )
+    return None
+
+
+def _is_slug_like_title(title: str, asset_id: str, asset_path: str) -> bool:
+    clean = (title or "").strip()
+    if not clean:
+        return True
+    if _SLUG_OR_FILENAME_RE.search(clean) or _SNAKE_CASE_RE.search(clean):
+        return True
+    stem = Path(asset_path).stem if asset_path else ""
+    return bool(
+        clean in {asset_id, stem}
+        and re.fullmatch(r"[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+", clean)
+    )
+
+
+def _anatomy_credit_findings(scene_id: str, anatomy3d: Any) -> list[dict[str, Any]]:
+    if anatomy3d is None:
         return []
     findings: list[dict[str, Any]] = []
-    narration_nums = _extract_numeric_tokens(scene.narration)
-    for shot in scene.shots:
+    if isinstance(anatomy3d, Mapping):
+        credit = anatomy3d.get("credit")
+        zoom_chain = anatomy3d.get("zoom_chain") or anatomy3d.get("zoomChain") or ()
+        labels = anatomy3d.get("labels") or ()
+    else:
+        credit = getattr(anatomy3d, "credit", None)
+        zoom_chain = getattr(anatomy3d, "zoom_chain", None) or getattr(anatomy3d, "zoomChain", None) or ()
+        labels = getattr(anatomy3d, "labels", None) or ()
+    if isinstance(credit, str) and credit.strip():
+        findings.append({
+            "scenes": [scene_id],
+            "shot": None,
+            "rule": "r5.in_scene_credit",
+            "message": (
+                f"cảnh {scene_id} dán credit lên cảnh 3D ({credit.strip()}); "
+                "credit chỉ được đặt ở thẻ cuối CreditCard, không đè lên cảnh"
+            ),
+        })
+    for tier in zoom_chain:
+        bad = _internal_label_issues(str(tier), is_tier=True)
+        if bad:
+            findings.append({
+                "scenes": [scene_id],
+                "shot": None,
+                "rule": "r5.internal_tier_label",
+                "message": (
+                    f"breadcrumb anatomy3d.zoom_chain chứa tên tầng nội bộ/tiếng Anh ({', '.join(bad)}); "
+                    "đổi sang nhãn tiếng Việt tự nhiên cho người xem"
+                ),
+            })
+    for label in labels:
+        text = label.get("text", "") if isinstance(label, Mapping) else getattr(label, "text", "")
+        bad = _internal_label_issues(str(text), check_tier_tokens=True)
+        if bad:
+            findings.append({
+                "scenes": [scene_id],
+                "shot": None,
+                "rule": "r5.internal_label_text",
+                "message": (
+                    f"nhãn anatomy3d '{text}' lộ tên nội bộ/slug ({', '.join(bad)}); "
+                    "viết nhãn tiếng Việt tự nhiên"
+                ),
+            })
+    return findings
+
+
+def scene_r5_shot_findings(scene: Scene | Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Return R5 shot-level findings for placeholder actions, internal codes/labels, credits, and ReferenceDistribution.
+
+    Accepts either a validated ``Scene`` or a raw render-input scene dict (checking ``shots`` or ``resolved_shots``).
+    """
+    if isinstance(scene, Mapping):
+        scene_id = str(scene.get("id") or "")
+        visual = scene.get("visual")
+        narration = str(scene.get("narration") or "")
+        on_screen_text = scene.get("on_screen_text")
+        anatomy3d = scene.get("anatomy3d")
+        shots = scene.get("shots") or scene.get("resolved_shots") or ()
+    else:
+        scene_id = scene.id
+        visual = scene.visual
+        narration = scene.narration
+        on_screen_text = scene.on_screen_text
+        anatomy3d = scene.anatomy3d
+        shots = scene.shots or scene.resolved_shots
+
+    findings: list[dict[str, Any]] = []
+    findings.extend(_anatomy_credit_findings(scene_id, anatomy3d))
+    if isinstance(on_screen_text, str) and on_screen_text.strip():
+        bad_ost = _internal_label_issues(on_screen_text)
+        if bad_ost:
+            findings.append({
+                "scenes": [scene_id],
+                "shot": None,
+                "rule": "r5.internal_label_text",
+                "message": (
+                    f"on_screen_text '{on_screen_text}' lộ mã/slug/tên file ({', '.join(bad_ost)}); "
+                    "dùng tiếng Việt tự nhiên cho người xem"
+                ),
+            })
+    if visual == "anatomy_3d" or not shots:
+        return findings
+
+    narration_nums = _extract_numeric_tokens(narration)
+    for shot in shots:
+        if isinstance(shot, Mapping):
+            shot_id = str(shot.get("id") or "")
+            component = str(shot.get("component") or "")
+            tier = shot.get("tier")
+            actions = shot.get("actions") or ()
+            text_windows = shot.get("text_windows") or ()
+        else:
+            shot_id = shot.id
+            component = shot.component
+            tier = shot.tier
+            actions = shot.actions
+            text_windows = shot.text_windows
+
         placeholder_hits: list[str] = []
-        for action in shot.actions:
-            placeholder_hits.extend(_placeholder_action_fields(action))
+        for action in actions:
+            if isinstance(action, Mapping):
+                a_obj = R5Action.model_construct(
+                    actor=str(action.get("actor") or ""),
+                    compartment=str(action.get("compartment") or ""),
+                    change=str(action.get("change") or ""),
+                    outcome=str(action.get("outcome") or ""),
+                )
+            else:
+                a_obj = action
+            placeholder_hits.extend(_placeholder_action_fields(a_obj))
         if placeholder_hits:
             bad = ", ".join(dict.fromkeys(placeholder_hits))
             findings.append({
-                "scenes": [scene.id],
-                "shot": shot.id,
+                "scenes": [scene_id],
+                "shot": shot_id,
                 "rule": "r5.placeholder_action",
                 "message": (
                     f"action giữ chỗ máy sinh ({bad}); thay bằng chủ thể, vùng/bộ phận, "
-                    f"biến đổi và kết quả hình ảnh cụ thể bám sát lời đọc cảnh {scene.id}"
+                    f"biến đổi và kết quả hình ảnh cụ thể bám sát lời đọc cảnh {scene_id}"
                 ),
             })
-        for window in shot.text_windows:
-            codes = list(dict.fromkeys(_INTERNAL_CODE_RE.findall(window.text)))
+        if isinstance(tier, str) and tier.strip():
+            bad_tier = _internal_label_issues(tier, is_tier=True)
+            if bad_tier:
+                findings.append({
+                    "scenes": [scene_id],
+                    "shot": shot_id,
+                    "rule": "r5.internal_tier_label",
+                    "message": (
+                        f"shot.tier '{tier}' lộ tên tầng nội bộ/tiếng Anh ({', '.join(bad_tier)}); "
+                        "đổi sang tên tầng tiếng Việt dễ hiểu (ví dụ 'Cơ thể', 'Gan', 'Vỏ thận')"
+                    ),
+                })
+
+        window_texts: list[str] = []
+        for window in text_windows:
+            w_kind = str(window.get("kind") if isinstance(window, Mapping) else window.kind)
+            w_text = str(window.get("text") if isinstance(window, Mapping) else window.text)
+            window_texts.append(w_text)
+            if w_kind == "credit" and component != "CreditCard":
+                findings.append({
+                    "scenes": [scene_id],
+                    "shot": shot_id,
+                    "rule": "r5.in_scene_credit",
+                    "message": (
+                        f"text_window loại credit ('{w_text}') xuất hiện trong cảnh {scene_id} ({component}); "
+                        "credit chỉ được đặt ở thẻ cuối CreditCard"
+                    ),
+                })
+            if w_kind == "credit" and component == "CreditCard":
+                continue
+            codes = list(dict.fromkeys(_INTERNAL_CODE_RE.findall(w_text)))
             if codes:
                 code_str = ", ".join(codes)
                 findings.append({
-                    "scenes": [scene.id],
-                    "shot": shot.id,
+                    "scenes": [scene_id],
+                    "shot": shot_id,
                     "rule": "r5.internal_code_text",
                     "message": (
-                        f"text_window '{window.text}' lộ mã nội bộ ({code_str}); "
+                        f"text_window '{w_text}' lộ mã nội bộ ({code_str}); "
                         "bỏ mã nội bộ khỏi chữ trên màn hình và viết nhãn tiếng Việt tự nhiên "
                         "cho người xem (không ghi Q/C/S/N/SH)"
                     ),
                 })
-        if shot.component == "ReferenceDistribution":
+            bad_lbl = _internal_label_issues(
+                w_text,
+                is_tier=(w_kind == "scale_bar"),
+                check_tier_tokens=(w_kind in {"label", "scale_bar"}),
+            )
+            if bad_lbl:
+                findings.append({
+                    "scenes": [scene_id],
+                    "shot": shot_id,
+                    "rule": "r5.internal_label_text",
+                    "message": (
+                        f"text_window '{w_text}' ({w_kind}) lộ tên tầng nội bộ/slug/tên file ({', '.join(bad_lbl)}); "
+                        "đổi sang chữ tiếng Việt tự nhiên cho người xem"
+                    ),
+                })
+
+        if component == "ReferenceDistribution":
             window_nums: set[str] = set()
-            for window in shot.text_windows:
-                window_nums.update(_extract_numeric_tokens(window.text))
+            for w_text in window_texts:
+                window_nums.update(_extract_numeric_tokens(w_text))
             if not (narration_nums & window_nums):
                 findings.append({
-                    "scenes": [scene.id],
-                    "shot": shot.id,
+                    "scenes": [scene_id],
+                    "shot": shot_id,
                     "rule": "component.ReferenceDistribution.reference_data",
                     "message": (
                         "ReferenceDistribution requires số liệu phân bố/ngưỡng tham chiếu trong "
@@ -355,6 +688,262 @@ def scene_r5_shot_findings(scene: Scene) -> list[dict[str, Any]]:
                         "StoryShot (kể chuyện có hình minh họa) hoặc ScaleChain (chuỗi cơ chế)"
                     ),
                 })
+            else:
+                non_dist_msg = _reference_distribution_non_dist_message(window_texts, narration)
+                if non_dist_msg:
+                    findings.append({
+                        "scenes": [scene_id],
+                        "shot": shot_id,
+                        "rule": "component.ReferenceDistribution.non_distribution_data",
+                        "message": non_dist_msg,
+                    })
+    return findings
+
+
+def _illustration_domains(text: str, lang: str) -> set[str]:
+    norm = f" {_norm_text(text)} "
+    if not norm.strip():
+        return set()
+    return {
+        domain
+        for domain, cfg in _ILLUSTRATION_CONCEPT_DOMAINS.items()
+        if any(f" {kw} " in norm for kw in cfg[lang])
+    }
+
+
+def _is_illustration_path(path: str, manifest_ill_paths: set[str]) -> bool:
+    return path in manifest_ill_paths or path.startswith("assets/illustrations/")
+
+
+def illustration_integrity_findings(
+    board: Storyboard,
+    manifest: AssetManifest | None = None,
+    *,
+    revision_root: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Check illustration reuse (>1 scene), duplicate bytes/prompts, and prompt-intent mismatch."""
+    from healthvideo.domain.long_form import long_form_storyboard
+
+    long_ids = {
+        s.id
+        for s in long_form_storyboard(board).scenes
+        if s.clip_only is None and s.visual != "brand_outro"
+    }
+    manifest_assets = manifest.assets if manifest is not None else ()
+    ill_records = {
+        a.path: a
+        for a in manifest_assets
+        if str(getattr(a.kind, "value", a.kind)) == "illustration"
+    }
+    manifest_ill_paths = set(ill_records)
+
+    # Track illustration usage in scene order (both shot.asset_paths and scene.visual_assets).
+    ill_scenes: dict[str, list[tuple[str, str | None, int, int]]] = {}
+    all_asset_scenes: dict[str, list[str]] = {}
+    findings: list[dict[str, Any]] = []
+
+    for scene in board.scenes:
+        if scene.visual == "anatomy_3d":
+            continue
+        scene_end = scene.start_frame + scene.duration_frames
+        scene_ill_first_shot: dict[str, str | None] = {}
+        for ref in scene.visual_assets:
+            all_asset_scenes.setdefault(ref.path, [])
+            if scene.id not in all_asset_scenes[ref.path]:
+                all_asset_scenes[ref.path].append(scene.id)
+            if _is_illustration_path(ref.path, manifest_ill_paths):
+                scene_ill_first_shot.setdefault(ref.path, None)
+        for shot in scene.shots:
+            for ap in shot.asset_paths:
+                all_asset_scenes.setdefault(ap, [])
+                if scene.id not in all_asset_scenes[ap]:
+                    all_asset_scenes[ap].append(scene.id)
+                if _is_illustration_path(ap, manifest_ill_paths) and scene_ill_first_shot.get(ap) is None:
+                    scene_ill_first_shot[ap] = shot.id
+        if scene.id in long_ids:
+            for ap, first_shot in scene_ill_first_shot.items():
+                ill_scenes.setdefault(ap, []).append((scene.id, first_shot, scene.start_frame, scene_end))
+
+    for asset_path, entries in ill_scenes.items():
+        if len(entries) > R5_MAX_ILLUSTRATION_SCENES:
+            kept = entries[0][0]
+            for scene_id, shot_id, _s_start, _s_end in entries[R5_MAX_ILLUSTRATION_SCENES:]:
+                findings.append({
+                    "scenes": [scene_id],
+                    "shot": shot_id,
+                    "rule": "visual.illustration_reuse",
+                    "message": (
+                        f"dùng ảnh minh họa riêng cho cảnh {scene_id} hoặc chuyển sang TakeawayCard; "
+                        f"ảnh '{asset_path}' đã dùng ở {kept} (mỗi ảnh minh họa chỉ dùng 1 cảnh chính)"
+                    ),
+                })
+
+    # Duplicate bytes (manifest sha256 or files on disk) and duplicate normalized prompts.
+    by_sha: dict[str, list[str]] = {}
+    by_prompt: dict[str, list[str]] = {}
+    for asset in manifest_assets:
+        if not _is_illustration_path(asset.path, manifest_ill_paths):
+            continue
+        if asset.sha256:
+            by_sha.setdefault(asset.sha256, []).append(asset.path)
+        if asset.path in ill_records and asset.prompt:
+            norm_prompt = " ".join(asset.prompt.casefold().split())
+            if norm_prompt:
+                by_prompt.setdefault(norm_prompt, []).append(asset.path)
+    if revision_root is not None:
+        disk_paths: set[str] = {
+            a.path for a in manifest_assets if _is_illustration_path(a.path, manifest_ill_paths)
+        }
+        ill_dir = revision_root / "assets/illustrations"
+        if ill_dir.is_dir():
+            for file_path in sorted(ill_dir.rglob("*.png")):
+                if file_path.is_file():
+                    disk_paths.add(file_path.relative_to(revision_root).as_posix())
+        for rel in sorted(disk_paths):
+            full = revision_root / rel
+            if full.is_file():
+                digest = sha256_file(full)
+                paths_for_digest = by_sha.setdefault(digest, [])
+                if rel not in paths_for_digest:
+                    paths_for_digest.append(rel)
+
+    dup_reported: set[str] = set()
+    for paths in (*by_sha.values(), *by_prompt.values()):
+        unique_paths = list(dict.fromkeys(paths))
+        if len(unique_paths) <= 1:
+            continue
+        origin = unique_paths[0]
+        for dup_path in unique_paths[1:]:
+            if dup_path in dup_reported:
+                continue
+            dup_reported.add(dup_path)
+            refs = all_asset_scenes.get(dup_path) or ["*"]
+            findings.append({
+                "scenes": refs,
+                "shot": None,
+                "rule": "visual.duplicate_bytes",
+                "message": (
+                    f"ảnh '{dup_path}' trùng nội dung/byte với '{origin}'; "
+                    "tạo ảnh mới với prompt khác biệt rõ cho cảnh này hoặc dùng thẻ chữ TakeawayCard"
+                ),
+            })
+
+    # Prompt-intent mismatch for FLUX illustrations.
+    if ill_records:
+        for scene in board.scenes:
+            if scene.visual == "anatomy_3d":
+                continue
+            scene_text = f"{scene.narration} {scene.on_screen_text or ''}".strip()
+            scene_domains = _illustration_domains(scene_text, "vi")
+            if scene.shots:
+                for shot in scene.shots:
+                    win_text = " ".join(w.text for w in shot.text_windows)
+                    intent_domains = scene_domains | _illustration_domains(win_text, "vi")
+                    for ap in shot.asset_paths:
+                        record = ill_records.get(ap)
+                        if record is None:
+                            continue
+                        prompt = (record.prompt or "").strip()
+                        if len(prompt.split()) < 5:
+                            findings.append({
+                                "scenes": [scene.id],
+                                "shot": shot.id,
+                                "rule": "visual.illustration_prompt_mismatch",
+                                "message": (
+                                    f"ảnh minh họa '{ap}' thiếu mô tả nội dung cụ thể trong prompt; "
+                                    f"viết prompt mô tả rõ hình ảnh khớp ý shot {shot.id}"
+                                ),
+                            })
+                            continue
+                        prompt_domains = _illustration_domains(prompt, "en")
+                        if prompt_domains and intent_domains and prompt_domains.isdisjoint(intent_domains):
+                            findings.append({
+                                "scenes": [scene.id],
+                                "shot": shot.id,
+                                "rule": "visual.illustration_prompt_mismatch",
+                                "message": (
+                                    f"mô tả ảnh '{ap}' ({', '.join(sorted(prompt_domains))}) không khớp ý "
+                                    f"shot {shot.id} ({', '.join(sorted(intent_domains))}); viết lại prompt khớp lời đọc hoặc đổi sang TakeawayCard"
+                                ),
+                            })
+            else:
+                for ref in scene.visual_assets:
+                    record = ill_records.get(ref.path)
+                    if record is None:
+                        continue
+                    prompt = (record.prompt or "").strip()
+                    prompt_domains = _illustration_domains(prompt, "en")
+                    if len(prompt.split()) < 5 or (prompt_domains and scene_domains and prompt_domains.isdisjoint(scene_domains)):
+                        findings.append({
+                            "scenes": [scene.id],
+                            "shot": None,
+                            "rule": "visual.illustration_prompt_mismatch",
+                            "message": (
+                                f"mô tả ảnh '{ref.path}' không khớp nội dung cảnh {scene.id}; "
+                                "viết lại prompt khớp lời đọc cảnh"
+                            ),
+                        })
+
+    return findings
+
+
+def render_input_presentation_findings(render_input: RenderInput | Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Validate render-input scenes and end-card r5_assets against 3D.42 presentation rules."""
+    if isinstance(render_input, Mapping):
+        scenes = render_input.get("scenes") or ()
+        r5_assets = render_input.get("r5_assets") or ()
+    else:
+        scenes = render_input.scenes
+        r5_assets = render_input.r5_assets
+
+    findings: list[dict[str, Any]] = []
+    for scene in scenes:
+        findings.extend(scene_r5_shot_findings(scene))
+
+    for asset in r5_assets:
+        if isinstance(asset, Mapping):
+            aid = str(asset.get("id") or "")
+            path = str(asset.get("path") or "")
+            title = str(asset.get("title") or "")
+            author = str(asset.get("author") or "")
+            repository = str(asset.get("repository") or "")
+            lic = str(asset.get("license") or "")
+            license_url = str(asset.get("license_url") or "")
+            source_page = str(asset.get("source_page") or "")
+        else:
+            aid = asset.id
+            path = asset.path
+            title = asset.title
+            author = asset.author
+            repository = asset.repository
+            lic = asset.license
+            license_url = asset.license_url or ""
+            source_page = asset.source_page
+        if (
+            not author.strip()
+            or not repository.strip()
+            or not lic.strip()
+            or not source_page.startswith("https://")
+            or (lic.startswith("CC BY") and not license_url.startswith("https://"))
+        ):
+            findings.append({
+                "scenes": ["OUTRO"],
+                "shot": None,
+                "rule": "r5.credit_metadata_incomplete",
+                "message": (
+                    f"r5_assets '{aid or path}' thiếu nguồn/giấy phép/link HTTPS đầy đủ cho thẻ credit cuối video"
+                ),
+            })
+        if _is_slug_like_title(title, aid, path):
+            findings.append({
+                "scenes": ["OUTRO"],
+                "shot": None,
+                "rule": "r5.credit_slug_title",
+                "message": (
+                    f"r5_assets '{aid or path}' hiển thị slug/tên file '{title}' trên credit cuối video; "
+                    "bổ sung attribution tên tiếng Việt/tên dễ đọc thay cho slug"
+                ),
+            })
     return findings
 
 
@@ -861,6 +1450,8 @@ def validate_r5_contract(
     script: Script,
     *,
     check_visual_variety: bool = False,
+    asset_manifest: AssetManifest | None = None,
+    revision_root: Path | None = None,
 ) -> None:
     """Validate ID/phrase mapping, never judge medical meaning or mutate the script.
 
@@ -898,6 +1489,12 @@ def validate_r5_contract(
             if scene.visual == "anatomy_3d":
                 # The rendered clip contributes one non-card visual to the variety check.
                 non_card_shot_count += int(is_main_content_scene)
+                for finding in scene_r5_shot_findings(scene):
+                    component_findings.append(finding)
+                    component_issues.append(
+                        f"Scene {scene.id} shot * frame [{scene.start_frame},{scene.start_frame + scene.duration_frames}): "
+                        f"{finding['message']}; owner=storyboard_director"
+                    )
                 continue
             has_mascot = any(asset.role == "mascot" for asset in scene.visual_assets)
             # VisualAssetRef enforces relative POSIX paths. Remotion also rejects
@@ -1005,8 +1602,20 @@ def validate_r5_contract(
                     if window.kind in {"takeaway", "question"} and not 1 <= words <= R5_MAX_TAKEAWAY_WORDS:
                         too_long.append(f"Scene {scene.id} shot {shot.id}: TakeawayCard {window.kind} needs "
                                         f"1..{R5_MAX_TAKEAWAY_WORDS} words, got {words}")
+        if check_visual_variety or asset_manifest is not None:
+            for finding in illustration_integrity_findings(
+                board, asset_manifest, revision_root=revision_root,
+            ):
+                component_findings.append(finding)
+                sid = finding["scenes"][0] if finding["scenes"] else "*"
+                shot_ref = finding["shot"] or "*"
+                component_issues.append(
+                    f"Scene {sid} shot {shot_ref} frame [0,0): {finding['message']}; owner=storyboard_director"
+                )
         if check_visual_variety:
             for asset_path, entries in asset_scenes.items():
+                if asset_path.startswith("assets/illustrations/"):
+                    continue
                 if len(entries) > R5_MAX_ASSET_SCENES:
                     kept = ",".join(sid for sid, _, _, _ in entries[:R5_MAX_ASSET_SCENES])
                     for scene_id, shot_id, s_start, s_end in entries[R5_MAX_ASSET_SCENES:]:

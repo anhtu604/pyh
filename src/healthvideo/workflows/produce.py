@@ -18,7 +18,7 @@ from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any, NoReturn
 
 from healthvideo.anatomy3d import run as anatomy3d_run
-from healthvideo.anatomy3d.catalog import load_catalog, source_credit_line
+from healthvideo.anatomy3d.catalog import load_catalog
 from healthvideo.anatomy3d.qa import AnatomyQAError
 from healthvideo.assets import (
     evidence_asset_hashes,
@@ -65,7 +65,11 @@ from healthvideo.domain.long_form import (
     long_form_storyboard,
 )
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
-from healthvideo.domain.quality_standards import validate_r5_contract
+from healthvideo.domain.quality_standards import (
+    illustration_integrity_findings,
+    render_input_presentation_findings,
+    validate_r5_contract,
+)
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import (
@@ -825,7 +829,7 @@ def _render_anatomy_scene(
                 entry = public_bundle / name
                 if entry.is_symlink() or not entry.is_file() or entry.stat().st_size <= 0:
                     raise FileNotFoundError(entry)
-            anchors, sources_used = _anatomy3d_artifacts(public_bundle, scene, starts)
+            anchors, _sources_used = _anatomy3d_artifacts(public_bundle, scene, starts)
         except (OSError, ValueError, AnatomyQAError) as error:
             raise validation_error(
                 "produce",
@@ -855,18 +859,18 @@ def _render_anatomy_scene(
             validated = _validate_anatomy3d_cache(cached, scene, starts, names)
             rebuilt = False
             if validated is None:
-                anchors, sources_used = _rebuild_anatomy3d_cache(
+                anchors, _sources_used = _rebuild_anatomy3d_cache(
                     scene, starts, cached=cached, cache_dir=cache_dir, blender=blender, log=log,
                 )
                 rebuilt = True
             else:
-                anchors, sources_used = validated
+                anchors, _sources_used = validated
             try:
                 _copy_anatomy3d_bundle(cached, public_bundle, names)
             except OSError:
                 if rebuilt:
                     raise
-                anchors, sources_used = _rebuild_anatomy3d_cache(
+                anchors, _sources_used = _rebuild_anatomy3d_cache(
                     scene, starts, cached=cached, cache_dir=cache_dir, blender=blender, log=log,
                 )
                 _copy_anatomy3d_bundle(cached, public_bundle, names)
@@ -880,13 +884,12 @@ def _render_anatomy_scene(
         except (OSError, RuntimeError, ValueError, AnatomyQAError) as error:
             _raise_anatomy3d_error(scene, log, error)
     try:
-        catalog = load_catalog(ANATOMY3D_CATALOG_PATH)
-        sources = (*sources_used, *(catalog.assets[key].source for key in spec.asset_keys() if key in catalog.assets))
+        load_catalog(ANATOMY3D_CATALOG_PATH)
     except (OSError, ValueError) as error:
         _raise_anatomy3d_error(scene, log, error)
     return anatomy3d_render_props(
         scene, starts, (relative / "clip.mp4").as_posix(), anchors,
-        credit=source_credit_line(sources) or None,
+        credit=None,
     )
 
 
@@ -1187,7 +1190,27 @@ def _produce_v2_inner(
     visual_budget_qa = visual_budget_report.model_dump(mode="json")
     r5_assets: tuple[R5RevisionAsset, ...] = ()
     if storyboard.quality_profile == "r5_v1":
-        validate_r5_contract(long_form_storyboard(storyboard), long_form_script(script))
+        long_board = long_form_storyboard(storyboard)
+        validate_r5_contract(long_board, long_form_script(script))
+        dup_and_mismatch = [
+            f for f in illustration_integrity_findings(
+                long_board, asset_manifest, revision_root=layout.artifact_root,
+            )
+            if f["rule"] == "visual.duplicate_bytes"
+        ]
+        if dup_and_mismatch:
+            first_d = dup_and_mismatch[0]
+            raise validation_error(
+                "produce",
+                "r5.presentation",
+                Target(
+                    file="assets/asset-manifest.yaml",
+                    scene=first_d["scenes"][0] if first_d["scenes"] else None,
+                    shot=first_d["shot"],
+                ),
+                "R5 asset check failed:\n" + "\n".join(f["message"] for f in dup_and_mismatch),
+                details={"findings": dup_and_mismatch},
+            )
         r5_assets = load_r5_revision_assets(layout.artifact_root, storyboard)
     validate_hook_outro(
         script, storyboard, require_brand=script.format_profile == "hook_outro_v1",
@@ -1758,6 +1781,22 @@ def _produce_v2_inner(
         render_input = build_render_input(
             storyboard, audio_file="audio/narration.wav", r5_assets=r5_assets,
         )
+        if storyboard.quality_profile == "r5_v1":
+            pres_findings = render_input_presentation_findings(render_input)
+            if pres_findings:
+                first_p = pres_findings[0]
+                p_scenes = [s for s in (first_p.get("scenes") or ()) if isinstance(s, str)]
+                raise validation_error(
+                    "produce",
+                    "r5.presentation",
+                    Target(
+                        file="storyboard/storyboard.yaml",
+                        scene=p_scenes[0] if len(p_scenes) == 1 else None,
+                        shot=first_p.get("shot"),
+                    ),
+                    "R5 presentation check failed:\n" + "\n".join(f["message"] for f in pres_findings),
+                    details={"findings": pres_findings},
+                )
         final_scene = long_form_scenes(storyboard)[-1]
         final_frame = final_scene.start_frame + final_scene.duration_frames
         audio_report = inspect_wav(staged_audio)

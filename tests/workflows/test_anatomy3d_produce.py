@@ -247,8 +247,7 @@ def test_anatomy_cache_and_remotion_contract(tmp_path, anatomy_jobs):
     assert first["zoomSteps"] == [{"fromFrame": 0, "tier": "Cơ thể"}, {"fromFrame": 75, "tier": "Gan"}]
     assert first["labels"] == [{"anchor": "liver", "text": "Gan", "fromFrame": 75, "toFrame": 149}]
     assert first["anchors"]["frames"]["150"] == {"liver": [960, 540]}
-    assert "BodyParts3D © DBCLS (CC BY 4.0)" in first["credit"]
-    assert "HuBMAP HRA (CC BY 4.0)" in first["credit"]
+    assert "credit" not in first
     data["anatomy3d"]["labels"][0]["text"] = "Lá gan"
     revision = tmp_path / "another-project/revisions/002"
     public = tmp_path / "another-public"

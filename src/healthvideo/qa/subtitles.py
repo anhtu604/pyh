@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 from healthvideo.domain.script import Script
 from healthvideo.qa.script import QAIssue
 from healthvideo.storage.files import AgentEncodingError, validate_agent_text
+from healthvideo.workflows.subtitles import splits_vi_compound
 
 _TIMESTAMP_RE = re.compile(
     r"^(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})\s*-->\s*(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})$"
@@ -192,6 +194,30 @@ def parse_srt(
                     severity="warning",
                 )
             )
+        for line_a, line_b in pairwise(nonblank_lines):
+            words_a = line_a.split()
+            words_b = line_b.split()
+            if words_a and words_b and splits_vi_compound(words_a[-1], words_b[0]):
+                issues.append(
+                    QAIssue(
+                        code="split_vi_compound",
+                        line_id=cue_ref,
+                        message=f"Ngắt dòng tách từ ghép '{words_a[-1]} {words_b[0]}'.",
+                        severity="warning",
+                    )
+                )
+        if cues:
+            prev_words = cues[-1].text.split()
+            curr_words = cue_text.split()
+            if prev_words and curr_words and splits_vi_compound(prev_words[-1], curr_words[0]):
+                issues.append(
+                    QAIssue(
+                        code="split_vi_compound",
+                        line_id=cue_ref,
+                        message=f"Ngắt cue tách từ ghép '{prev_words[-1]} {curr_words[0]}'.",
+                        severity="warning",
+                    )
+                )
 
         cues.append(SrtCue(index=cue_index, start_ms=start_ms, end_ms=end_ms, text=cue_text))
 

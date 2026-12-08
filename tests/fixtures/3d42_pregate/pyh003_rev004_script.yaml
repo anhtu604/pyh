@@ -1,0 +1,781 @@
+source: PYH-003 r004 (thay men gan tang lien voi mua thuoc bo gan mat gan uong coi)
+script:
+  schema_version: '1.0'
+  title: 'Thấy men gan tăng liền vội mua “thuốc bổ gan, mát gan” uống: Coi chừng làm
+    gan tổn thương nặng hơn!'
+  format_profile: explain_first_v1
+  language: vi
+  lines:
+  - schema_version: '1.0'
+    id: C1-L01
+    text: 'Hãy tưởng tượng cảnh này. Bạn mở tờ phiếu khám sức khỏe. Dòng đầu, ổn.
+      Dòng hai, ổn. Rồi tới hai dòng in đậm: ALT, AST, ghi tăng. Phản xạ đầu tiên
+      của nhiều người là ghé nhà thuốc mua một hộp mát gan. Khoan đã. Có ba điều ít
+      ai để ý về hai dòng này. Cái tên "xét nghiệm chức năng gan" thật ra không đo
+      chức năng gan. ALT không phải thứ gan thải ra. Và cứ khoảng hai mươi người khỏe
+      mạnh, có một người có kết quả nằm ngoài khoảng bình thường. Xem hết video này,
+      bạn sẽ tự trả lời được ba câu: ALT, AST là gì? Chúng sinh ra để làm gì? Và khi
+      chúng tăng, mình cần làm gì? Muốn vậy, phải bắt đầu từ chính lá gan.'
+    purpose: content
+    claim_id: LINE-C1-L01
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Hãy tưởng tượng cảnh này. Bạn mở tờ phiếu khám sức khỏe. Dòng đầu,
+      ổn. Dòng hai, ổn. Rồi tới hai dòng in đậm: ALT, AST, ghi tăng. Phản xạ đầu tiên
+      của nhiều người là ghé nhà thuốc mua một hộp mát gan. Khoan đã. Có ba điều ít
+      ai để ý về hai dòng này. Cái tên "xét nghiệm chức năng gan" thật ra không đo
+      chức năng gan. ALT không phải thứ gan thải ra. Và cứ khoảng hai mươi người khỏe
+      mạnh, có một người có kết quả nằm ngoài khoảng bình thường. Xem hết video này,
+      bạn sẽ tự trả lời được ba câu: ALT, AST là gì? Chúng sinh ra để làm gì? Và khi
+      chúng tăng, mình cần làm gì? Muốn vậy, phải bắt đầu từ chính lá gan.'
+  - schema_version: '1.0'
+    id: C1-L02
+    text: Gan nằm ngay dưới cơ hoành, chiếm gần hết vùng bụng trên bên phải, sát với
+      túi mật và thận phải. Nó nặng khoảng 2% cân nặng người lớn; một người 60 ký
+      mang hơn một ký gan.
+    purpose: content
+    claim_id: LINE-C1-L02
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Gan nằm ngay dưới cơ hoành, chiếm gần hết vùng bụng trên bên phải, sát
+      với túi mật và thận phải. Nó nặng khoảng 2% cân nặng người lớn; một người 60
+      ký mang hơn một ký gan.
+  - schema_version: '1.0'
+    id: C1-L03
+    text: Gan nhận máu từ hai nguồn. Khoảng 75% đến từ tĩnh mạch cửa, mang máu từ
+      ruột; khoảng 25% đến từ động mạch gan. Toàn bộ máu từ ruột phải đi qua gan trước.
+      Phần lớn những gì bạn ăn, uống, kể cả viên thuốc hay gói thảo dược, được hấp
+      thu ở ruột rồi đi qua gan trước tiên.
+    purpose: content
+    claim_id: LINE-C1-L03
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Gan nhận máu từ hai nguồn. Khoảng 75% đến từ tĩnh mạch cửa, mang máu
+      từ ruột; khoảng 25% đến từ động mạch gan. Toàn bộ máu từ ruột phải đi qua gan
+      trước. Phần lớn những gì bạn ăn, uống, kể cả viên thuốc hay gói thảo dược, được
+      hấp thu ở ruột rồi đi qua gan trước tiên.
+  - schema_version: '1.0'
+    id: C1-L04
+    text: 'Phóng to một lát gan, bạn sẽ thấy rất nhiều đơn vị hình lục giác, gọi là
+      tiểu thùy, đơn vị chức năng của gan. Giữa tiểu thùy là tĩnh mạch trung tâm.
+      Ở các góc là bộ ba khoảng cửa: nhánh tĩnh mạch cửa, nhánh động mạch gan và nhánh
+      ống mật. Máu đi vào từ các góc, chảy xuyên qua rồi đổ về tĩnh mạch trung tâm.'
+    purpose: content
+    claim_id: LINE-C1-L04
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Phóng to một lát gan, bạn sẽ thấy rất nhiều đơn vị hình lục giác, gọi
+      là tiểu thùy, đơn vị chức năng của gan. Giữa tiểu thùy là tĩnh mạch trung tâm.
+      Ở các góc là bộ ba khoảng cửa: nhánh tĩnh mạch cửa, nhánh động mạch gan và nhánh
+      ống mật. Máu đi vào từ các góc, chảy xuyên qua rồi đổ về tĩnh mạch trung tâm.'
+  - schema_version: '1.0'
+    id: C1-L05
+    text: 'Trên đường đi, máu len qua xoang mạch, những khe có thành rất mỏng và có
+      lỗ, nên tiếp xúc gần như trực tiếp với các dải tế bào gan. Trong xoang có tế
+      bào Kupffer, đại thực bào thường trú của gan. Tế bào gan cũng chia việc: vùng
+      sát khoảng cửa lo chủ yếu chuyển hóa năng lượng bằng oxy; vùng quanh tĩnh mạch
+      trung tâm là nơi chính biến đổi thuốc. Viên thuốc hay gói thảo dược bạn uống
+      được xử lý chính ở đây.'
+    purpose: content
+    claim_id: LINE-C1-L05
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Trên đường đi, máu len qua xoang mạch, những khe có thành rất mỏng
+      và có lỗ, nên tiếp xúc gần như trực tiếp với các dải tế bào gan. Trong xoang
+      có tế bào Kupffer, đại thực bào thường trú của gan. Tế bào gan cũng chia việc:
+      vùng sát khoảng cửa lo chủ yếu chuyển hóa năng lượng bằng oxy; vùng quanh tĩnh
+      mạch trung tâm là nơi chính biến đổi thuốc. Viên thuốc hay gói thảo dược bạn
+      uống được xử lý chính ở đây.'
+  - schema_version: '1.0'
+    id: C1-L06
+    text: Bên trong mỗi tế bào gan là cả một nhà máy. Nó cất đường dưới dạng glycogen.
+      Khi bạn nhịn đói, gan là cơ quan chính tự tạo đường mới để giữ đường huyết ổn
+      định. Nó tạo cholesterol, triglyceride và lipoprotein. Hầu hết protein trong
+      huyết tương, trong đó có albumin và các chất giúp máu đông, được tạo ở đây.
+      Nó biến cholesterol thành acid mật để hấp thu chất béo. Và nó biến thuốc, độc
+      chất từ dạng tan trong mỡ sang dạng tan trong nước để cơ thể thải ra. Tế bào
+      gan là nhà máy chuyển hóa của cả cơ thể. Hãy nhớ danh sách này, vì lát nữa bạn
+      sẽ thấy ALT và AST không đo việc nào trong số đó.
+    purpose: content
+    claim_id: LINE-C1-L06
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Bên trong mỗi tế bào gan là cả một nhà máy. Nó cất đường dưới dạng glycogen.
+      Khi bạn nhịn đói, gan là cơ quan chính tự tạo đường mới để giữ đường huyết ổn
+      định. Nó tạo cholesterol, triglyceride và lipoprotein. Hầu hết protein trong
+      huyết tương, trong đó có albumin và các chất giúp máu đông, được tạo ở đây.
+      Nó biến cholesterol thành acid mật để hấp thu chất béo. Và nó biến thuốc, độc
+      chất từ dạng tan trong mỡ sang dạng tan trong nước để cơ thể thải ra. Tế bào
+      gan là nhà máy chuyển hóa của cả cơ thể. Hãy nhớ danh sách này, vì lát nữa bạn
+      sẽ thấy ALT và AST không đo việc nào trong số đó.
+  - schema_version: '1.0'
+    id: C1-L07
+    text: Một nhà máy như vậy cần rất nhiều công cụ, đó là enzyme. ALT là alanine
+      aminotransferase, một men chuyển amin. Nó xúc tác phản ứng hai chiều giữa alanine
+      và alpha-ketoglutarate, tạo ra pyruvate và glutamate, bốn chất trung gian quan
+      trọng của chuyển hóa. Nhờ vậy, ALT góp phần giữ cân bằng năng lượng khi nhịn
+      đói hay vận động kéo dài. AST, aspartate aminotransferase, cũng là một men chuyển
+      amin. ALT, AST là dụng cụ làm việc bên trong tế bào, chứ không phải thứ gan
+      "thải" ra.
+    purpose: content
+    claim_id: LINE-C1-L07
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Một nhà máy như vậy cần rất nhiều công cụ, đó là enzyme. ALT là alanine
+      aminotransferase, một men chuyển amin. Nó xúc tác phản ứng hai chiều giữa alanine
+      và alpha-ketoglutarate, tạo ra pyruvate và glutamate, bốn chất trung gian quan
+      trọng của chuyển hóa. Nhờ vậy, ALT góp phần giữ cân bằng năng lượng khi nhịn
+      đói hay vận động kéo dài. AST, aspartate aminotransferase, cũng là một men chuyển
+      amin. ALT, AST là dụng cụ làm việc bên trong tế bào, chứ không phải thứ gan
+      "thải" ra.
+  - schema_version: '1.0'
+    id: C1-L08
+    text: ALT nằm chủ yếu trong bào tương của tế bào gan. Khi màng tế bào còn nguyên,
+      ALT ở yên bên trong; trong máu chỉ có một lượng nhỏ.
+    purpose: content
+    claim_id: LINE-C1-L08
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: ALT nằm chủ yếu trong bào tương của tế bào gan. Khi màng tế bào còn
+      nguyên, ALT ở yên bên trong; trong máu chỉ có một lượng nhỏ.
+  - schema_version: '1.0'
+    id: C1-L09
+    text: 'Khi màng tế bào mất toàn vẹn, hoặc tế bào hoại tử, ALT tràn vào máu với
+      lượng lớn. Xét nghiệm đo chính lượng men trong máu ấy, giống như đứng ngoài
+      đường đếm xem bao nhiêu dụng cụ trong xưởng đã lọt ra vỉa hè. ALT có thời gian
+      bán hủy khoảng 47 giờ, nên sau một đợt tổn thương, men còn lưu trong máu thêm
+      vài ngày. Nói gọn: ALT tăng thường báo hiệu tế bào gan đang bị tổn thương, dù
+      đôi khi men còn đến từ cơ; và men không phải cặn bẩn để uống trà rửa trôi.'
+    purpose: content
+    claim_id: LINE-C1-L09
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Khi màng tế bào mất toàn vẹn, hoặc tế bào hoại tử, ALT tràn vào máu
+      với lượng lớn. Xét nghiệm đo chính lượng men trong máu ấy, giống như đứng ngoài
+      đường đếm xem bao nhiêu dụng cụ trong xưởng đã lọt ra vỉa hè. ALT có thời gian
+      bán hủy khoảng 47 giờ, nên sau một đợt tổn thương, men còn lưu trong máu thêm
+      vài ngày. Nói gọn: ALT tăng thường báo hiệu tế bào gan đang bị tổn thương, dù
+      đôi khi men còn đến từ cơ; và men không phải cặn bẩn để uống trà rửa trôi.'
+  - schema_version: '1.0'
+    id: C1-L10
+    text: ALT chủ yếu ở gan, nhưng cũng có một ít ở thận, tim và cơ. Còn AST có nhiều
+      cả trong cơ bắp và tim. Nên nếu riêng AST tăng, bác sĩ còn phải xem men ấy đến
+      từ đâu.
+    purpose: content
+    claim_id: LINE-C1-L10
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: ALT chủ yếu ở gan, nhưng cũng có một ít ở thận, tim và cơ. Còn AST có
+      nhiều cả trong cơ bắp và tim. Nên nếu riêng AST tăng, bác sĩ còn phải xem men
+      ấy đến từ đâu.
+  - schema_version: '1.0'
+    id: C1-L11
+    text: 'Vì vậy, tên "xét nghiệm chức năng gan" dễ gây hiểu lầm. Hội Tiêu hóa Hoa
+      Kỳ khuyên gọi là xét nghiệm sinh hóa gan, vì ALT, AST là dấu hiệu tổn thương
+      tế bào, không đo gan còn làm việc tốt hay không. Muốn biết chức năng tổng hợp,
+      bác sĩ xem các chỉ số khác như albumin hay PT/INR, và cả những chỉ số này cũng
+      không chỉ phụ thuộc vào gan. Gan lại có khả năng dự trữ rất lớn: nhiều người
+      bệnh gan vẫn giữ chức năng bình thường dù gan đã tổn thương nhiều.'
+    purpose: content
+    claim_id: LINE-C1-L11
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Vì vậy, tên "xét nghiệm chức năng gan" dễ gây hiểu lầm. Hội Tiêu hóa
+      Hoa Kỳ khuyên gọi là xét nghiệm sinh hóa gan, vì ALT, AST là dấu hiệu tổn thương
+      tế bào, không đo gan còn làm việc tốt hay không. Muốn biết chức năng tổng hợp,
+      bác sĩ xem các chỉ số khác như albumin hay PT/INR, và cả những chỉ số này cũng
+      không chỉ phụ thuộc vào gan. Gan lại có khả năng dự trữ rất lớn: nhiều người
+      bệnh gan vẫn giữ chức năng bình thường dù gan đã tổn thương nhiều.'
+  - schema_version: '1.0'
+    id: C1-L12
+    text: Phần này dành cho các bạn trong ngành. Khoảng tham chiếu in trên phiếu thường
+      được đặt theo thống kê, là khoảng 95% người khỏe ở giữa, nên cứ khoảng hai mươi
+      người khỏe thì có một người nằm ngoài. Ngược lại, kết quả bình thường chưa loại
+      trừ được gan nhiễm mỡ hay xơ hóa. Hướng dẫn ACG xác định ALT bình thường thật
+      sự ở người khỏe khoảng 29 đến 33 đơn vị mỗi lít ở nam, 19 đến 25 ở nữ, và mức
+      trên ngưỡng này nên được đánh giá; các nghiên cứu gần đây cũng đề xuất ngưỡng
+      trên thấp hơn, tách theo giới.
+    purpose: content
+    claim_id: LINE-C1-L12
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Phần này dành cho các bạn trong ngành. Khoảng tham chiếu in trên phiếu
+      thường được đặt theo thống kê, là khoảng 95% người khỏe ở giữa, nên cứ khoảng
+      hai mươi người khỏe thì có một người nằm ngoài. Ngược lại, kết quả bình thường
+      chưa loại trừ được gan nhiễm mỡ hay xơ hóa. Hướng dẫn ACG xác định ALT bình
+      thường thật sự ở người khỏe khoảng 29 đến 33 đơn vị mỗi lít ở nam, 19 đến 25
+      ở nữ, và mức trên ngưỡng này nên được đánh giá; các nghiên cứu gần đây cũng
+      đề xuất ngưỡng trên thấp hơn, tách theo giới.
+  - schema_version: '1.0'
+    id: C1-L13
+    text: 'ALT tăng rất nhạy với tổn thương tế bào gan, nhưng không đặc hiệu: mức
+      tăng không cho biết nguyên nhân. Các nguyên nhân thường được nghĩ tới là rượu,
+      gan nhiễm mỡ, viêm gan B hoặc C mạn, tổn thương gan do thuốc hay thảo dược;
+      ít gặp hơn là viêm gan tự miễn. Vì thế, khi đi khám, hãy mang theo tờ phiếu
+      và kể đủ mọi thứ bạn đang dùng: thuốc kê đơn, thuốc tự mua, thảo dược, thực
+      phẩm bổ sung, và nói thật về rượu bia. Đó là những điều bác sĩ cần hỏi để tìm
+      nguyên nhân.'
+    purpose: content
+    claim_id: LINE-C1-L13
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'ALT tăng rất nhạy với tổn thương tế bào gan, nhưng không đặc hiệu:
+      mức tăng không cho biết nguyên nhân. Các nguyên nhân thường được nghĩ tới là
+      rượu, gan nhiễm mỡ, viêm gan B hoặc C mạn, tổn thương gan do thuốc hay thảo
+      dược; ít gặp hơn là viêm gan tự miễn. Vì thế, khi đi khám, hãy mang theo tờ
+      phiếu và kể đủ mọi thứ bạn đang dùng: thuốc kê đơn, thuốc tự mua, thảo dược,
+      thực phẩm bổ sung, và nói thật về rượu bia. Đó là những điều bác sĩ cần hỏi
+      để tìm nguyên nhân.'
+  - schema_version: '1.0'
+    id: C1-L14
+    text: Giờ quay lại hộp mát gan. Uống thêm một chế phẩm thảo dược lại có thể thêm
+      nguy cơ tổn thương gan, đúng thứ ALT đang báo. Nếu bạn đang dùng thuốc mỡ máu
+      hay huyết áp bác sĩ kê, đừng tự bỏ ngang; giữ hay đổi cần để bác sĩ trực tiếp
+      rà soát.
+    purpose: content
+    claim_id: LINE-C1-L14
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Giờ quay lại hộp mát gan. Uống thêm một chế phẩm thảo dược lại có thể
+      thêm nguy cơ tổn thương gan, đúng thứ ALT đang báo. Nếu bạn đang dùng thuốc
+      mỡ máu hay huyết áp bác sĩ kê, đừng tự bỏ ngang; giữ hay đổi cần để bác sĩ trực
+      tiếp rà soát.
+  - schema_version: '1.0'
+    id: C1-L15
+    text: Vậy, ba câu hỏi lúc đầu. ALT, AST là gì? Là men chuyển amin, dụng cụ làm
+      việc bên trong tế bào, ALT chủ yếu ở gan, AST có cả ở cơ và tim. Chúng sinh
+      ra để làm gì? Để tế bào chuyển hóa các chất; việc đo chúng trong máu chỉ là
+      cách mình đếm xem có bao nhiêu dụng cụ đã lọt ra ngoài. Và khi chúng tăng, cần
+      làm gì? Đừng vội mua đồ mát gan, đừng tự bỏ thuốc kê đơn, mà mang phiếu tới
+      bác sĩ để tìm ra nguyên nhân. Ở phần tiếp theo, mình sẽ đi vào từng nguyên nhân
+      hay gặp và cách bác sĩ phân biệt chúng.
+    purpose: content
+    claim_id: LINE-C1-L15
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Vậy, ba câu hỏi lúc đầu. ALT, AST là gì? Là men chuyển amin, dụng cụ
+      làm việc bên trong tế bào, ALT chủ yếu ở gan, AST có cả ở cơ và tim. Chúng sinh
+      ra để làm gì? Để tế bào chuyển hóa các chất; việc đo chúng trong máu chỉ là
+      cách mình đếm xem có bao nhiêu dụng cụ đã lọt ra ngoài. Và khi chúng tăng, cần
+      làm gì? Đừng vội mua đồ mát gan, đừng tự bỏ thuốc kê đơn, mà mang phiếu tới
+      bác sĩ để tìm ra nguyên nhân. Ở phần tiếp theo, mình sẽ đi vào từng nguyên nhân
+      hay gặp và cách bác sĩ phân biệt chúng.
+  - schema_version: '1.0'
+    id: C2-L01
+    text: Bạn hãy nhìn lại tế bào gan lúc nãy. Một nguyên nhân hay gặp là mỡ tích
+      lại ngay bên trong tế bào. Nếu đi cùng rối loạn chuyển hóa, như béo bụng hay
+      đái tháo đường, bác sĩ có thể nghĩ tới gan nhiễm mỡ liên quan rối loạn chuyển
+      hóa, gọi tắt là MASLD. Có người chỉ tích mỡ. Có người đã có viêm, tế bào phồng
+      lên và xuất hiện sẹo xơ. Vì vậy, thấy gan nhiễm mỡ trên siêu âm vẫn chưa trả
+      lời hết chuyện gan đang ở giai đoạn nào. Có mỡ chưa nói hết mức tổn thương.
+    purpose: content
+    claim_id: LINE-C2-L01
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Bạn hãy nhìn lại tế bào gan lúc nãy. Một nguyên nhân hay gặp là mỡ tích
+      lại ngay bên trong tế bào. Nếu đi cùng rối loạn chuyển hóa, như béo bụng hay
+      đái tháo đường, bác sĩ có thể nghĩ tới gan nhiễm mỡ liên quan rối loạn chuyển
+      hóa, gọi tắt là MASLD. Có người chỉ tích mỡ. Có người đã có viêm, tế bào phồng
+      lên và xuất hiện sẹo xơ. Vì vậy, thấy gan nhiễm mỡ trên siêu âm vẫn chưa trả
+      lời hết chuyện gan đang ở giai đoạn nào. Có mỡ chưa nói hết mức tổn thương.
+  - schema_version: '1.0'
+    id: C2-L02
+    text: Rượu bia là một nhánh khác. Nhưng hai nhánh này có thể chồng lên nhau. Bạn
+      vừa có rối loạn chuyển hóa, vừa uống rượu bia, thì không thể chỉ chọn một cái
+      rồi bỏ qua cái còn lại. Đó là lý do bác sĩ hỏi uống loại gì, mỗi lần bao nhiêu,
+      một tuần mấy lần, trước đây có uống nhiều hơn không. Câu “tôi chỉ uống xã giao”
+      chưa cho bác sĩ đủ thông tin. Kể rõ lượng uống giúp tìm đúng nguyên nhân.
+    purpose: content
+    claim_id: LINE-C2-L02
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Rượu bia là một nhánh khác. Nhưng hai nhánh này có thể chồng lên nhau.
+      Bạn vừa có rối loạn chuyển hóa, vừa uống rượu bia, thì không thể chỉ chọn một
+      cái rồi bỏ qua cái còn lại. Đó là lý do bác sĩ hỏi uống loại gì, mỗi lần bao
+      nhiêu, một tuần mấy lần, trước đây có uống nhiều hơn không. Câu “tôi chỉ uống
+      xã giao” chưa cho bác sĩ đủ thông tin. Kể rõ lượng uống giúp tìm đúng nguyên
+      nhân.
+  - schema_version: '1.0'
+    id: C2-L03
+    text: Còn viêm gan B, viêm gan C thì sao? Những bệnh này cũng có thể gây tổn thương
+      gan, nhưng nhiều người vẫn không có triệu chứng. Bạn không thể nhìn mức ALT
+      rồi đoán mình có virus hay không. Ngay cả xét nghiệm men gan trong khoảng bình
+      thường cũng chưa loại trừ được viêm gan virus. Vì thế, bác sĩ dùng xét nghiệm
+      tìm dấu hiệu nhiễm virus, thay vì chỉ hỏi bạn có mệt hay có đau vùng gan không.
+      Muốn biết có virus, cần xét nghiệm phù hợp.
+    purpose: content
+    claim_id: LINE-C2-L03
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Còn viêm gan B, viêm gan C thì sao? Những bệnh này cũng có thể gây tổn
+      thương gan, nhưng nhiều người vẫn không có triệu chứng. Bạn không thể nhìn mức
+      ALT rồi đoán mình có virus hay không. Ngay cả xét nghiệm men gan trong khoảng
+      bình thường cũng chưa loại trừ được viêm gan virus. Vì thế, bác sĩ dùng xét
+      nghiệm tìm dấu hiệu nhiễm virus, thay vì chỉ hỏi bạn có mệt hay có đau vùng
+      gan không. Muốn biết có virus, cần xét nghiệm phù hợp.
+  - schema_version: '1.0'
+    id: C2-L04
+    text: Nhánh tiếp theo nằm ngay trong túi thuốc của bạn. Thuốc kê đơn, thuốc tự
+      mua và thảo dược đều cần được rà soát. Nhưng đang uống thuốc mà men tăng chưa
+      đủ để kết tội viên thuốc ấy. Bác sĩ cần biết bạn bắt đầu lúc nào, đổi liều lúc
+      nào, trước đó men ra sao, và còn bệnh gan nào khác không. Có khi nhiều yếu tố
+      cùng góp phần. Trùng thời điểm chưa chứng minh được thủ phạm.
+    purpose: content
+    claim_id: LINE-C2-L04
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Nhánh tiếp theo nằm ngay trong túi thuốc của bạn. Thuốc kê đơn, thuốc
+      tự mua và thảo dược đều cần được rà soát. Nhưng đang uống thuốc mà men tăng
+      chưa đủ để kết tội viên thuốc ấy. Bác sĩ cần biết bạn bắt đầu lúc nào, đổi liều
+      lúc nào, trước đó men ra sao, và còn bệnh gan nào khác không. Có khi nhiều yếu
+      tố cùng góp phần. Trùng thời điểm chưa chứng minh được thủ phạm.
+  - schema_version: '1.0'
+    id: C2-L05
+    text: 'Còn một chuyện rất dễ quên kể: hôm trước bạn vừa tập tạ nặng. Cơ bắp cũng
+      chứa các men này. Một nghiên cứu nhỏ ở nam giới khỏe mạnh ghi nhận cả AST, ALT
+      lẫn CK tăng sau buổi tập tạ. CK là men thường dùng để đánh giá tổn thương cơ.
+      Vì thế, bác sĩ có thể kiểm tra thêm CK và hỏi chuyện vận động gần đây. Tuy nhiên,
+      vừa tập nặng không có nghĩa được bỏ qua mọi nguyên nhân ở gan. Men tăng có thể
+      còn đến từ cơ.'
+    purpose: content
+    claim_id: LINE-C2-L05
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Còn một chuyện rất dễ quên kể: hôm trước bạn vừa tập tạ nặng. Cơ bắp
+      cũng chứa các men này. Một nghiên cứu nhỏ ở nam giới khỏe mạnh ghi nhận cả AST,
+      ALT lẫn CK tăng sau buổi tập tạ. CK là men thường dùng để đánh giá tổn thương
+      cơ. Vì thế, bác sĩ có thể kiểm tra thêm CK và hỏi chuyện vận động gần đây. Tuy
+      nhiên, vừa tập nặng không có nghĩa được bỏ qua mọi nguyên nhân ở gan. Men tăng
+      có thể còn đến từ cơ.'
+  - schema_version: '1.0'
+    id: C2-L06
+    text: Bạn có thể nghe nói tới tỷ lệ AST trên ALT. Hiểu đơn giản là lấy kết quả
+      AST chia cho ALT, xem bên nào trội hơn. AST trội có thể gợi ý bác sĩ xem xét
+      bệnh gan liên quan rượu; tỷ lệ này cũng có thể góp phần đánh giá nguy cơ xơ
+      hóa. Nhưng AST còn đến từ cơ. Một phép chia không tách được tất cả những khả
+      năng ấy. Bác sĩ vẫn phải ghép với bệnh sử và các xét nghiệm khác. Tỷ lệ là manh
+      mối, chưa phải chẩn đoán.
+    purpose: content
+    claim_id: LINE-C2-L06
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Bạn có thể nghe nói tới tỷ lệ AST trên ALT. Hiểu đơn giản là lấy kết
+      quả AST chia cho ALT, xem bên nào trội hơn. AST trội có thể gợi ý bác sĩ xem
+      xét bệnh gan liên quan rượu; tỷ lệ này cũng có thể góp phần đánh giá nguy cơ
+      xơ hóa. Nhưng AST còn đến từ cơ. Một phép chia không tách được tất cả những
+      khả năng ấy. Bác sĩ vẫn phải ghép với bệnh sử và các xét nghiệm khác. Tỷ lệ
+      là manh mối, chưa phải chẩn đoán.
+  - schema_version: '1.0'
+    id: C2-L07
+    text: 'Vậy vì sao cùng là “tăng men” mà cách xử lý khác nhau? Vì mình đang nhìn
+      một tín hiệu chung ở cuối nhiều con đường. Người cần đánh giá virus, người cần
+      quản lý rối loạn chuyển hóa, người cần rà soát phơi nhiễm thuốc hoặc rượu. Những
+      việc ấy không thay thế cho nhau. Mang cùng một hộp bổ gan phát cho tất cả thì
+      giống thấy đèn báo trên xe sáng mà chỉ lo lau cho đèn bớt đỏ. Nói gọn: xử lý
+      phải theo nguyên nhân của bạn.'
+    purpose: content
+    claim_id: LINE-C2-L07
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Vậy vì sao cùng là “tăng men” mà cách xử lý khác nhau? Vì mình đang
+      nhìn một tín hiệu chung ở cuối nhiều con đường. Người cần đánh giá virus, người
+      cần quản lý rối loạn chuyển hóa, người cần rà soát phơi nhiễm thuốc hoặc rượu.
+      Những việc ấy không thay thế cho nhau. Mang cùng một hộp bổ gan phát cho tất
+      cả thì giống thấy đèn báo trên xe sáng mà chỉ lo lau cho đèn bớt đỏ. Nói gọn:
+      xử lý phải theo nguyên nhân của bạn.'
+  - schema_version: '1.0'
+    id: C3-L01
+    text: 'Đến đây, mình thêm một câu hỏi cho hộp mát gan lúc đầu: vì sao thứ mua
+      để bổ lại có thể làm gan tổn thương thêm? Tên gọi trên hộp nói lên mục đích
+      người bán muốn giới thiệu. Nó không tự chứng minh hiệu quả hay độ an toàn. Thảo
+      dược và thực phẩm bổ sung cũng có thể liên quan tới tổn thương gan, có trường
+      hợp nặng. Nhưng cũng không thể từ đó kết luận mọi thảo dược đều độc. Nói gọn:
+      chữ “bổ” không bảo đảm an toàn cho gan.'
+    purpose: content
+    claim_id: LINE-C3-L01
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Đến đây, mình thêm một câu hỏi cho hộp mát gan lúc đầu: vì sao thứ
+      mua để bổ lại có thể làm gan tổn thương thêm? Tên gọi trên hộp nói lên mục đích
+      người bán muốn giới thiệu. Nó không tự chứng minh hiệu quả hay độ an toàn. Thảo
+      dược và thực phẩm bổ sung cũng có thể liên quan tới tổn thương gan, có trường
+      hợp nặng. Nhưng cũng không thể từ đó kết luận mọi thảo dược đều độc. Nói gọn:
+      chữ “bổ” không bảo đảm an toàn cho gan.'
+  - schema_version: '1.0'
+    id: C3-L02
+    text: Nhớ nhà máy bên trong tế bào gan không? Việc xử lý thuốc không phải lúc
+      nào cũng chỉ biến chất lạ thành thứ vô hại. Trong hệ thử nghiệm, một số thuốc
+      tạo chất chuyển hóa dễ phản ứng, gây độc ty thể hoặc cản các bộ vận chuyển acid
+      mật. Đó là những khả năng ở cấp tế bào, không phải chuyện gan bị “nóng”. Những
+      đặc tính này có liên quan với nguy cơ tổn thương gan ở người. Tuy nhiên, không
+      thể nhìn một lọ thảo dược rồi khẳng định nó gây hại qua đúng cơ chế đó. Cơ chế
+      của từng sản phẩm cần bằng chứng riêng.
+    purpose: content
+    claim_id: LINE-C3-L02
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Nhớ nhà máy bên trong tế bào gan không? Việc xử lý thuốc không phải
+      lúc nào cũng chỉ biến chất lạ thành thứ vô hại. Trong hệ thử nghiệm, một số
+      thuốc tạo chất chuyển hóa dễ phản ứng, gây độc ty thể hoặc cản các bộ vận chuyển
+      acid mật. Đó là những khả năng ở cấp tế bào, không phải chuyện gan bị “nóng”.
+      Những đặc tính này có liên quan với nguy cơ tổn thương gan ở người. Tuy nhiên,
+      không thể nhìn một lọ thảo dược rồi khẳng định nó gây hại qua đúng cơ chế đó.
+      Cơ chế của từng sản phẩm cần bằng chứng riêng.
+  - schema_version: '1.0'
+    id: C3-L03
+    text: Có kiểu độc gan phụ thuộc liều. Cũng có kiểu đặc ứng, liên quan đáp ứng
+      khác thường của cơ thể, trong đó miễn dịch được cho là có vai trò. Bởi vậy,
+      câu “người quen uống có sao đâu” không bảo đảm bạn cũng sẽ dung nạp được. Khi
+      tế bào gan bị tổn thương hoặc chết, men có thể thoát vào máu như hình mình đã
+      xem. Đây là thêm một nguồn gây tổn thương, chứ không phải đang rửa men ra ngoài.
+      Người khác uống được chưa bảo đảm bạn uống được.
+    purpose: content
+    claim_id: LINE-C3-L03
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Có kiểu độc gan phụ thuộc liều. Cũng có kiểu đặc ứng, liên quan đáp
+      ứng khác thường của cơ thể, trong đó miễn dịch được cho là có vai trò. Bởi vậy,
+      câu “người quen uống có sao đâu” không bảo đảm bạn cũng sẽ dung nạp được. Khi
+      tế bào gan bị tổn thương hoặc chết, men có thể thoát vào máu như hình mình đã
+      xem. Đây là thêm một nguồn gây tổn thương, chứ không phải đang rửa men ra ngoài.
+      Người khác uống được chưa bảo đảm bạn uống được.
+  - schema_version: '1.0'
+    id: C3-L04
+    text: Ví dụ cụ thể là chiết xuất trà xanh cô đặc, có trong một số sản phẩm giảm
+      cân. Nhóm này đã có báo cáo tổn thương tế bào gan, kể cả trường hợp suy gan
+      nặng. Ở đây mình đang nói về chế phẩm chiết xuất; không lấy dữ liệu ấy để quy
+      kết một chén trà pha thường ngày có nguy cơ y hệt. Cùng tên một loại cây nhưng
+      dạng dùng là chi tiết rất quan trọng. Chiết xuất cô đặc cần được xem xét riêng.
+    purpose: content
+    claim_id: LINE-C3-L04
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Ví dụ cụ thể là chiết xuất trà xanh cô đặc, có trong một số sản phẩm
+      giảm cân. Nhóm này đã có báo cáo tổn thương tế bào gan, kể cả trường hợp suy
+      gan nặng. Ở đây mình đang nói về chế phẩm chiết xuất; không lấy dữ liệu ấy để
+      quy kết một chén trà pha thường ngày có nguy cơ y hệt. Cùng tên một loại cây
+      nhưng dạng dùng là chi tiết rất quan trọng. Chiết xuất cô đặc cần được xem xét
+      riêng.
+  - schema_version: '1.0'
+    id: C3-L05
+    text: 'Nghệ cũng vậy. Nghệ trong bữa ăn không đồng nghĩa với viên bổ sung nghệ
+      hoặc curcumin. Đã có loạt ca tổn thương gan liên quan sản phẩm bổ sung nghệ,
+      phần lớn theo kiểu tổn thương tế bào gan. Những ca được báo cáo không cho biết
+      cứ bao nhiêu người uống thì một người sẽ bị. Chúng cho mình biết một điều hẹp
+      hơn nhưng đủ để lưu ý: thứ quen trong bếp vẫn cần được hỏi kỹ khi dùng dưới
+      dạng bổ sung. Quen thuộc chưa đủ để kết luận vô hại.'
+    purpose: content
+    claim_id: LINE-C3-L05
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Nghệ cũng vậy. Nghệ trong bữa ăn không đồng nghĩa với viên bổ sung
+      nghệ hoặc curcumin. Đã có loạt ca tổn thương gan liên quan sản phẩm bổ sung
+      nghệ, phần lớn theo kiểu tổn thương tế bào gan. Những ca được báo cáo không
+      cho biết cứ bao nhiêu người uống thì một người sẽ bị. Chúng cho mình biết một
+      điều hẹp hơn nhưng đủ để lưu ý: thứ quen trong bếp vẫn cần được hỏi kỹ khi dùng
+      dưới dạng bổ sung. Quen thuộc chưa đủ để kết luận vô hại.'
+  - schema_version: '1.0'
+    id: C3-L06
+    text: Với bài thuốc không rõ thành phần, chuyện tìm thủ phạm còn khó hơn. Bạn
+      không biết chính xác mình đã dùng những gì. Một nghiên cứu tại trung tâm ở Nam
+      Ấn Độ, công bố năm 2026, phân tích các chế phẩm lấy từ người đến khám vì biến
+      cố liên quan sản phẩm thay thế. Họ phát hiện cả kim loại nặng và thuốc không
+      khai báo. Đây là mẫu từ người đã gặp biến cố, không phải khảo sát tất cả sản
+      phẩm trên thị trường Việt Nam. Không rõ thành phần thì càng khó đánh giá.
+    purpose: content
+    claim_id: LINE-C3-L06
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Với bài thuốc không rõ thành phần, chuyện tìm thủ phạm còn khó hơn.
+      Bạn không biết chính xác mình đã dùng những gì. Một nghiên cứu tại trung tâm
+      ở Nam Ấn Độ, công bố năm 2026, phân tích các chế phẩm lấy từ người đến khám
+      vì biến cố liên quan sản phẩm thay thế. Họ phát hiện cả kim loại nặng và thuốc
+      không khai báo. Đây là mẫu từ người đã gặp biến cố, không phải khảo sát tất
+      cả sản phẩm trên thị trường Việt Nam. Không rõ thành phần thì càng khó đánh
+      giá.
+  - schema_version: '1.0'
+    id: C3-L07
+    text: Vậy silymarin, hoạt chất từ cây kế sữa hay được gọi là “bảo vệ gan”, có
+      bằng chứng gì? Một số thử nghiệm ghi nhận ALT, AST giảm, và nhìn chung silymarin
+      được dung nạp tốt. Nhưng giảm chỉ số sinh hóa chưa chứng minh được người bệnh
+      bớt xơ gan, sống lâu hơn hay có chất lượng sống tốt hơn. Tổng quan năm 2025
+      cũng không thấy lợi ích có ý nghĩa thống kê ở nhóm tổn thương gan do thuốc và
+      bệnh gan do rượu. Điều đó chưa có nghĩa đã chứng minh hoàn toàn không có tác
+      dụng. Hạ men chưa chứng minh hết bệnh.
+    purpose: content
+    claim_id: LINE-C3-L07
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Vậy silymarin, hoạt chất từ cây kế sữa hay được gọi là “bảo vệ gan”,
+      có bằng chứng gì? Một số thử nghiệm ghi nhận ALT, AST giảm, và nhìn chung silymarin
+      được dung nạp tốt. Nhưng giảm chỉ số sinh hóa chưa chứng minh được người bệnh
+      bớt xơ gan, sống lâu hơn hay có chất lượng sống tốt hơn. Tổng quan năm 2025
+      cũng không thấy lợi ích có ý nghĩa thống kê ở nhóm tổn thương gan do thuốc và
+      bệnh gan do rượu. Điều đó chưa có nghĩa đã chứng minh hoàn toàn không có tác
+      dụng. Hạ men chưa chứng minh hết bệnh.
+  - schema_version: '1.0'
+    id: C3-L08
+    text: Phần cập nhật này dành cho các bạn trong ngành. Tìm ngày 24 tháng 11 năm
+      2026, tổng quan silymarin mới nhất mình tìm được, công bố ngày 6 tháng 11, vẫn
+      ghi nhận giảm men gan. Phân tích thăm dò còn thấy giảm độ cứng gan. Nhưng tác
+      giả yêu cầu thử nghiệm dài hạn để xác định lợi ích chống xơ hóa và ý nghĩa lâm
+      sàng. Tổng quan Cochrane năm 2025 riêng ở MASLD đánh giá bằng chứng chủ yếu
+      thấp đến rất thấp. Lợi ích lâm sàng vẫn cần bằng chứng chắc hơn.
+    purpose: content
+    claim_id: LINE-C3-L08
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Phần cập nhật này dành cho các bạn trong ngành. Tìm ngày 24 tháng 11
+      năm 2026, tổng quan silymarin mới nhất mình tìm được, công bố ngày 6 tháng 11,
+      vẫn ghi nhận giảm men gan. Phân tích thăm dò còn thấy giảm độ cứng gan. Nhưng
+      tác giả yêu cầu thử nghiệm dài hạn để xác định lợi ích chống xơ hóa và ý nghĩa
+      lâm sàng. Tổng quan Cochrane năm 2025 riêng ở MASLD đánh giá bằng chứng chủ
+      yếu thấp đến rất thấp. Lợi ích lâm sàng vẫn cần bằng chứng chắc hơn.
+  - schema_version: '1.0'
+    id: C3-L09
+    text: Về độ an toàn, dữ liệu DILIN công bố ngày 23 tháng 10 năm 2026 ghi nhận
+      tỷ trọng ca tổn thương gan đặc ứng liên quan thảo dược, thực phẩm bổ sung tăng
+      theo thời gian. Đây là tỷ trọng trong nhóm ca bệnh được ghi nhận ở Hoa Kỳ. Nó
+      không cho mình tính nguy cơ của một người Việt Nam đang dùng một sản phẩm cụ
+      thể. Mình có thêm cảnh báo để hỏi bệnh sử kỹ hơn, chưa có căn cứ để gắn cùng
+      một mức nguy hiểm cho mọi hộp. Cảnh báo có thật, mức nguy cơ cần đúng bối cảnh.
+    purpose: content
+    claim_id: LINE-C3-L09
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Về độ an toàn, dữ liệu DILIN công bố ngày 23 tháng 10 năm 2026 ghi nhận
+      tỷ trọng ca tổn thương gan đặc ứng liên quan thảo dược, thực phẩm bổ sung tăng
+      theo thời gian. Đây là tỷ trọng trong nhóm ca bệnh được ghi nhận ở Hoa Kỳ. Nó
+      không cho mình tính nguy cơ của một người Việt Nam đang dùng một sản phẩm cụ
+      thể. Mình có thêm cảnh báo để hỏi bệnh sử kỹ hơn, chưa có căn cứ để gắn cùng
+      một mức nguy hiểm cho mọi hộp. Cảnh báo có thật, mức nguy cơ cần đúng bối cảnh.
+  - schema_version: '1.0'
+    id: C3-L10
+    text: Thế uống thêm có thể che lấp chuyện gì? Nếu thấy men giảm rồi yên tâm không
+      tìm nguyên nhân, bạn có thể bỏ lỡ bệnh gan vẫn còn bên dưới. Nếu men tăng thêm
+      sau một sản phẩm mới, bác sĩ lại phải phân biệt bệnh cũ đang tiến triển hay
+      sản phẩm mới góp phần. Ở đây, “che lấp” là làm mình hiểu sai con số và chậm
+      tìm bệnh; không phải nói mọi viên bổ đều làm xét nghiệm không phát hiện được
+      bệnh. Đừng dùng con số để thay việc tìm bệnh.
+    purpose: content
+    claim_id: LINE-C3-L10
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Thế uống thêm có thể che lấp chuyện gì? Nếu thấy men giảm rồi yên tâm
+      không tìm nguyên nhân, bạn có thể bỏ lỡ bệnh gan vẫn còn bên dưới. Nếu men tăng
+      thêm sau một sản phẩm mới, bác sĩ lại phải phân biệt bệnh cũ đang tiến triển
+      hay sản phẩm mới góp phần. Ở đây, “che lấp” là làm mình hiểu sai con số và chậm
+      tìm bệnh; không phải nói mọi viên bổ đều làm xét nghiệm không phát hiện được
+      bệnh. Đừng dùng con số để thay việc tìm bệnh.
+  - schema_version: '1.0'
+    id: C4-L01
+    text: 'Giờ mình làm một việc cụ thể: chuẩn bị túi hồ sơ đi khám. Cho vào đó phiếu
+      xét nghiệm cũ và mới, có ngày làm, đơn vị và khoảng tham chiếu. Thêm đơn thuốc,
+      vỏ hộp hoặc ảnh nhãn mọi sản phẩm đang dùng. Kể cả viên bổ, trà lá, bột tập
+      luyện mà bạn không nghĩ là thuốc. Ghi ngày bắt đầu, liều dùng và những lần đổi
+      liều nếu nhớ. Những mốc này giúp bác sĩ đối chiếu với lúc men bắt đầu tăng.
+      Mang đủ hồ sơ, kể đủ thứ đã dùng.'
+    purpose: content
+    claim_id: LINE-C4-L01
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Giờ mình làm một việc cụ thể: chuẩn bị túi hồ sơ đi khám. Cho vào đó
+      phiếu xét nghiệm cũ và mới, có ngày làm, đơn vị và khoảng tham chiếu. Thêm đơn
+      thuốc, vỏ hộp hoặc ảnh nhãn mọi sản phẩm đang dùng. Kể cả viên bổ, trà lá, bột
+      tập luyện mà bạn không nghĩ là thuốc. Ghi ngày bắt đầu, liều dùng và những lần
+      đổi liều nếu nhớ. Những mốc này giúp bác sĩ đối chiếu với lúc men bắt đầu tăng.
+      Mang đủ hồ sơ, kể đủ thứ đã dùng.'
+  - schema_version: '1.0'
+    id: C4-L02
+    text: 'Bác sĩ thường hỏi thêm: bạn từng mắc viêm gan chưa, có bệnh chuyển hóa
+      hay bệnh gan trong gia đình không? Rượu bia uống thế nào? Gần đây có bệnh khác,
+      chấn thương cơ hay tập nặng không? Bạn cứ kể đúng những gì biết, điều nào không
+      nhớ thì nói không nhớ. Mỗi câu trả lời giúp bác sĩ chọn nhánh kiểm tra, thay
+      vì chỉ nhìn hai dòng in đậm rồi chọn một viên thuốc. Bệnh sử giúp định hướng
+      bước kiểm tra tiếp.'
+    purpose: content
+    claim_id: LINE-C4-L02
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Bác sĩ thường hỏi thêm: bạn từng mắc viêm gan chưa, có bệnh chuyển
+      hóa hay bệnh gan trong gia đình không? Rượu bia uống thế nào? Gần đây có bệnh
+      khác, chấn thương cơ hay tập nặng không? Bạn cứ kể đúng những gì biết, điều
+      nào không nhớ thì nói không nhớ. Mỗi câu trả lời giúp bác sĩ chọn nhánh kiểm
+      tra, thay vì chỉ nhìn hai dòng in đậm rồi chọn một viên thuốc. Bệnh sử giúp
+      định hướng bước kiểm tra tiếp.'
+  - schema_version: '1.0'
+    id: C4-L03
+    text: Tùy bệnh cảnh, bác sĩ có thể xét nghiệm viêm gan B bằng HBsAg, sàng lọc
+      viêm gan C bằng kháng thể. Nếu kháng thể viêm gan C dương tính, thường cần kiểm
+      tra vật liệu di truyền của virus để xác nhận còn nhiễm hay không. Siêu âm giúp
+      xem gan và đường mật. Còn bilirubin, albumin, PT hay INR giúp bổ sung việc đánh
+      giá gan, bên cạnh ALT, AST. Không phải ai cũng cần cùng một bộ xét nghiệm. Xét
+      nghiệm tiếp theo phải hợp bệnh cảnh.
+    purpose: content
+    claim_id: LINE-C4-L03
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Tùy bệnh cảnh, bác sĩ có thể xét nghiệm viêm gan B bằng HBsAg, sàng
+      lọc viêm gan C bằng kháng thể. Nếu kháng thể viêm gan C dương tính, thường cần
+      kiểm tra vật liệu di truyền của virus để xác nhận còn nhiễm hay không. Siêu
+      âm giúp xem gan và đường mật. Còn bilirubin, albumin, PT hay INR giúp bổ sung
+      việc đánh giá gan, bên cạnh ALT, AST. Không phải ai cũng cần cùng một bộ xét
+      nghiệm. Xét nghiệm tiếp theo phải hợp bệnh cảnh.
+  - schema_version: '1.0'
+    id: C4-L04
+    text: Nếu nghi gan nhiễm mỡ liên quan chuyển hóa, bác sĩ còn xem đường huyết,
+      mỡ máu và nguy cơ xơ hóa. Có thể dùng thang điểm từ xét nghiệm máu rồi cân nhắc
+      đo độ đàn hồi gan. Vì mục tiêu không chỉ là biết có mỡ, mà còn xem có sẹo xơ
+      đáng kể không. Bạn không cần tự tính mọi chỉ số trước buổi khám. Cần đánh giá
+      cả nguy cơ xơ hóa.
+    purpose: content
+    claim_id: LINE-C4-L04
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Nếu nghi gan nhiễm mỡ liên quan chuyển hóa, bác sĩ còn xem đường huyết,
+      mỡ máu và nguy cơ xơ hóa. Có thể dùng thang điểm từ xét nghiệm máu rồi cân nhắc
+      đo độ đàn hồi gan. Vì mục tiêu không chỉ là biết có mỡ, mà còn xem có sẹo xơ
+      đáng kể không. Bạn không cần tự tính mọi chỉ số trước buổi khám. Cần đánh giá
+      cả nguy cơ xơ hóa.
+  - schema_version: '1.0'
+    id: C4-L05
+    text: Còn bao lâu xét nghiệm lại? Việc này tùy mức tăng, diễn biến và tình trạng
+      của bạn. Bác sĩ có thể cho thử lại để xác nhận hoặc theo dõi, nhưng việc ấy
+      không thay cho tìm nguyên nhân. Đừng tự đặt kế hoạch uống một hộp bổ gan rồi
+      mới tính. Ngay cả khi vẫn thấy khỏe, kết quả bất thường rõ rệt hoặc dấu hiệu
+      giảm chức năng tổng hợp vẫn cần đánh giá khẩn. Thấy khỏe chưa đủ để quyết định
+      chờ.
+    purpose: content
+    claim_id: LINE-C4-L05
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Còn bao lâu xét nghiệm lại? Việc này tùy mức tăng, diễn biến và tình
+      trạng của bạn. Bác sĩ có thể cho thử lại để xác nhận hoặc theo dõi, nhưng việc
+      ấy không thay cho tìm nguyên nhân. Đừng tự đặt kế hoạch uống một hộp bổ gan
+      rồi mới tính. Ngay cả khi vẫn thấy khỏe, kết quả bất thường rõ rệt hoặc dấu
+      hiệu giảm chức năng tổng hợp vẫn cần đánh giá khẩn. Thấy khỏe chưa đủ để quyết
+      định chờ.
+  - schema_version: '1.0'
+    id: C4-L06
+    text: Nếu nghi một chế phẩm tự mua đang gây tổn thương gan, hãy ngưng chế phẩm
+      nghi ngờ và liên hệ bác sĩ sớm, mang theo bao bì. Còn với thuốc được kê, hãy
+      hỏi bác sĩ đang điều trị để quyết định giữ, ngừng hay đổi; đừng tự bỏ vì thấy
+      men tăng. Riêng statin, tổn thương gan thực sự hiếm và nhiều người có men gan
+      bất thường vẫn dùng được khi phù hợp. Không lấy cảnh báo về thảo dược để tự
+      bỏ thuốc bệnh nền. Thuốc kê đơn cần bác sĩ quyết định.
+    purpose: content
+    claim_id: LINE-C4-L06
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Nếu nghi một chế phẩm tự mua đang gây tổn thương gan, hãy ngưng chế
+      phẩm nghi ngờ và liên hệ bác sĩ sớm, mang theo bao bì. Còn với thuốc được kê,
+      hãy hỏi bác sĩ đang điều trị để quyết định giữ, ngừng hay đổi; đừng tự bỏ vì
+      thấy men tăng. Riêng statin, tổn thương gan thực sự hiếm và nhiều người có men
+      gan bất thường vẫn dùng được khi phù hợp. Không lấy cảnh báo về thảo dược để
+      tự bỏ thuốc bệnh nền. Thuốc kê đơn cần bác sĩ quyết định.
+  - schema_version: '1.0'
+    id: C4-L07
+    text: 'Nếu mới vàng mắt, vàng da hoặc nước tiểu sẫm bất thường, hãy đi khám ngay.
+      Nếu có lơ mơ, chảy máu bất thường hay nôn nhiều không uống được, cần tới cấp
+      cứu. Đừng chờ hết hộp mát gan hay tới lịch xét nghiệm định kỳ. Mang theo túi
+      hồ sơ vừa chuẩn bị. Bạn có thể hỏi bác sĩ: “Đợt tăng men này có thể do đâu,
+      có cần đánh giá khẩn không, và tôi cần làm gì tiếp?” Nói gọn: có dấu hiệu báo
+      động, đi khám ngay.'
+    purpose: content
+    claim_id: LINE-C4-L07
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Nếu mới vàng mắt, vàng da hoặc nước tiểu sẫm bất thường, hãy đi khám
+      ngay. Nếu có lơ mơ, chảy máu bất thường hay nôn nhiều không uống được, cần tới
+      cấp cứu. Đừng chờ hết hộp mát gan hay tới lịch xét nghiệm định kỳ. Mang theo
+      túi hồ sơ vừa chuẩn bị. Bạn có thể hỏi bác sĩ: “Đợt tăng men này có thể do đâu,
+      có cần đánh giá khẩn không, và tôi cần làm gì tiếp?” Nói gọn: có dấu hiệu báo
+      động, đi khám ngay.'
+  - schema_version: '1.0'
+    id: C5-L01
+    text: Giờ trả lại ba câu hỏi đầu video, đúng thứ tự nhé. ALT, AST là gì? Là các
+      men chuyển amin bên trong tế bào; ALT chủ yếu ở gan, AST còn có nhiều ở cơ.
+      Chúng sinh ra để làm gì? Giúp tế bào thực hiện các phản ứng chuyển hóa. Khi
+      chúng tăng, cần làm gì? Tìm nguồn men và nguyên nhân tăng, đánh giá mức độ cần
+      xử trí, mang đủ thông tin tới bác sĩ. Đừng tự mua đồ mát gan hoặc tự bỏ thuốc
+      đã kê. Hiểu tín hiệu rồi mới chọn hành động.
+    purpose: content
+    claim_id: LINE-C5-L01
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Giờ trả lại ba câu hỏi đầu video, đúng thứ tự nhé. ALT, AST là gì? Là
+      các men chuyển amin bên trong tế bào; ALT chủ yếu ở gan, AST còn có nhiều ở
+      cơ. Chúng sinh ra để làm gì? Giúp tế bào thực hiện các phản ứng chuyển hóa.
+      Khi chúng tăng, cần làm gì? Tìm nguồn men và nguyên nhân tăng, đánh giá mức
+      độ cần xử trí, mang đủ thông tin tới bác sĩ. Đừng tự mua đồ mát gan hoặc tự
+      bỏ thuốc đã kê. Hiểu tín hiệu rồi mới chọn hành động.
+  - schema_version: '1.0'
+    id: C5-L02
+    text: 'Còn câu hỏi thêm: vì sao đồ “bổ gan” có thể làm gan tổn thương thêm? Vì
+      một số sản phẩm có thể chính là tác nhân gây tổn thương, trong khi lợi ích của
+      việc hạ men chưa bảo đảm bệnh gan được giải quyết. Cầm tờ phiếu lên, việc hữu
+      ích ngay hôm nay là gom hồ sơ và sắp xếp đánh giá y tế phù hợp. Nói gọn: tìm
+      nguyên nhân trước khi tìm viên bổ.'
+    purpose: content
+    claim_id: LINE-C5-L02
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: 'Còn câu hỏi thêm: vì sao đồ “bổ gan” có thể làm gan tổn thương thêm?
+      Vì một số sản phẩm có thể chính là tác nhân gây tổn thương, trong khi lợi ích
+      của việc hạ men chưa bảo đảm bệnh gan được giải quyết. Cầm tờ phiếu lên, việc
+      hữu ích ngay hôm nay là gom hồ sơ và sắp xếp đánh giá y tế phù hợp. Nói gọn:
+      tìm nguyên nhân trước khi tìm viên bổ.'
+  - schema_version: '1.0'
+    id: C5-L03
+    text: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu
+      thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình.
+      Cảm ơn bạn đã xem video!
+    purpose: outro
+    claim_id: null
+    source_marker: null
+    arc_beat: null
+    explainer_layer_id: null
+    delivery: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa.
+      Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng
+      mình. Cảm ơn bạn đã xem video!

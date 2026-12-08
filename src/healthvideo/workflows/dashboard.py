@@ -764,6 +764,8 @@ def _project_pending_step(root: Path, path: Path, project: ProjectManifestV2, bl
         if not (rev / 'posts/posts.yaml').is_file() and (waiting_model or (rev / 'renders/video.mp4').is_file()):
             return 'posts'
         if (rev / 'renders/video.mp4').is_file() and product_review.pending(path):
+            if product_review.dispatch_review_block_reason(path) is not None:
+                return None
             try:
                 action = product_review.next_product_action(path, root=root, create_question=False)
                 return 'product_review' if action == 'retry_auto' else None if action == 'wait_doctor' else action

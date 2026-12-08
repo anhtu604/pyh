@@ -367,11 +367,13 @@ def reusable_review(project: Path, *, rereview_reason: str | None = None) -> dic
 
 def dispatch_review_block_reason(project: Path, *, allow_rereview: bool = False) -> str | None:
     """Fail closed before reserving a product-review attempt for a stale or unchanged cut."""
-    if render_is_stale(project):
+    from healthvideo.workflows.external_revision import is_external
+
+    rev = _root(project)
+    if not is_external(rev) and render_is_stale(project):
         return 'Bản dựng chưa khớp đầu vào hiện tại; cần dựng lại trước khi chấm.'
     if allow_rereview or explicit_rereview_reason(project):
         return None
-    rev = _root(project)
     history = _log(rev)['rounds']
     if not history:
         return None
@@ -850,6 +852,9 @@ def next_product_action(
         validate_render(rev)
         history = _log(rev)['rounds']
         if not history or history[-1].get('render_sha256') != render_hash(project):
+            blocked = dispatch_review_block_reason(project)
+            if blocked is not None:
+                raise ValueError(blocked)
             return 'product_review'
         require_passed_review(project)
         return 'submit_video'
@@ -888,6 +893,9 @@ def next_product_action(
             raise ValueError(reason)
     # A rebuilt render deserves a fresh review: "stuck" only applies to the render already reviewed.
     if latest is None or latest['render_sha256'] != render_sha:
+        blocked = dispatch_review_block_reason(project)
+        if blocked is not None:
+            raise ValueError(blocked)
         if review_budget.enabled(rev):
             review_budget.require_available(rev, 'product')
         return 'product_review'

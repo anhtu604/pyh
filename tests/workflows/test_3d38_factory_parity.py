@@ -89,12 +89,12 @@ def _seed_pyh001_real_project(
 
     manifest = json.loads(json.dumps(ex["asset_manifest"]))
     sha_by_path: dict[str, str] = {}
-    for item in manifest["assets"]:
+    for ill_idx, item in enumerate(manifest["assets"]):
         p = rev / item["path"]
         p.parent.mkdir(parents=True, exist_ok=True)
         if p.suffix.lower() == ".png":
             if item["kind"] == "illustration":
-                Image.new("RGB", (1920, 1080), (247, 244, 236)).save(p)
+                Image.new("RGB", (1920, 1080), (240 + ill_idx % 10, 244, 236)).save(p)
             else:
                 p.write_bytes(png_bytes())
         else:
@@ -104,10 +104,17 @@ def _seed_pyh001_real_project(
         if item.get("sha256") is not None:
             item["sha256"] = digest
 
+    attribution_map = {
+        "servier-liver-gallbladder": "Giải phẫu gan và túi mật",
+        "servier-kidney-section": "Mặt cắt thận",
+        "reactome-muscle-r-ico-014108": "Cơ xương",
+    }
     catalog_data = json.loads(json.dumps(ex["r5_catalog"]))
     for entry in catalog_data.get("assets", []):
         if entry["file"] in sha_by_path:
             entry["sha256"] = sha_by_path[entry["file"]]
+        if not entry.get("attribution") and entry["id"] in attribution_map:
+            entry["attribution"] = attribution_map[entry["id"]]
     write_yaml_atomic(rev / gate_review.R5_CATALOG, catalog_data)
 
     if not with_illustration:

@@ -307,6 +307,7 @@ def _validate_with_style_and_layout(
     """Run structural, Style A mascot pose, and variety/layout checks without masking one with another."""
     style_issues = _validate(
         revision, script, storyboard, assets, project=project, check_visual_variety=False,
+        check_script_structure=False,
     )
     style_exc: StoryboardSceneError | None = None
     if style_a_active(revision):

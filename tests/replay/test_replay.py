@@ -1004,6 +1004,8 @@ def _pin_pre_3d35_r5_shot_checks(monkeypatch) -> None:
     from healthvideo.domain import quality_standards
 
     monkeypatch.setattr(quality_standards, "scene_r5_shot_findings", lambda *_a, **_kw: [])
+    monkeypatch.setattr(quality_standards, "illustration_integrity_findings", lambda *_a, **_kw: [])
+    monkeypatch.setattr(quality_standards, "render_input_presentation_findings", lambda *_a, **_kw: [])
 
 
 def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):

@@ -221,7 +221,7 @@ def _make_r5_board(
     scene_payload: dict = {
         "id": scene_id,
         "start_frame": 0,
-        "duration_frames": 180,
+        "duration_frames": 600,
         "script_line_id": line_id,
         "narration": narration,
         "visual": visual,
@@ -263,7 +263,7 @@ def _make_r5_board(
     ]
     outro_scene = {
         "id": "OUTRO",
-        "start_frame": 180,
+        "start_frame": 600,
         "duration_frames": 90,
         "script_line_id": "OUTRO",
         "narration": OUTRO_TEXT,

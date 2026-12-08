@@ -174,6 +174,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
         {
             "id": "fixture-organ-zoom",
             "file": "assets/r5/organ-zoom.svg",
+            "attribution": "Sơ đồ giải phẫu gan thu phóng",
             "source_page": "https://smart.servier.com/smart_image/fixture-organ/",
             "original_url": "https://smart.servier.com/fixture-organ.svg",
             "author": "Servier Fixture",
@@ -185,6 +186,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
         {
             "id": "fixture-cell-leak",
             "file": "assets/r5/cell-leak.svg",
+            "attribution": "Tế bào gan rò rỉ men gan",
             "source_page": "https://smart.servier.com/smart_image/fixture-cell/",
             "original_url": "https://smart.servier.com/fixture-cell.svg",
             "author": "Servier Fixture",
@@ -196,6 +198,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
         {
             "id": "fixture-reference-curve",
             "file": "assets/r5/reference-curve.svg",
+            "attribution": "Đường phân bố tham chiếu ALT",
             "source_page": "https://smart.servier.com/smart_image/fixture-curve/",
             "original_url": "https://smart.servier.com/fixture-curve.svg",
             "author": "Servier Fixture",
@@ -207,6 +210,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
         {
             "id": "fixture-sinusoid-flow",
             "file": "assets/r5/sinusoid-flow.svg",
+            "attribution": "Mao mạch xoang gan",
             "source_page": "https://smart.servier.com/smart_image/fixture-sinusoid/",
             "original_url": "https://smart.servier.com/fixture-sinusoid.svg",
             "author": "Servier Fixture",
@@ -442,7 +446,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                 {
                     "id": "SH01",
                     "kind": "story",
-                    "tier": "body",
+                    "tier": "Cơ thể",
                     "component": "ScaleChain",
                     "asset_paths": ["assets/r5/organ-zoom.svg"],
                     "question_ids": ["Q1"],
@@ -512,7 +516,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                 {
                     "id": "SH04",
                     "kind": "mechanism",
-                    "tier": "organ",
+                    "tier": "Cơ quan",
                     "component": "ZoomChain",
                     "asset_paths": ["assets/r5/organ-zoom.svg"],
                     "question_ids": ["Q1"],
@@ -576,7 +580,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                 {
                     "id": "SH05",
                     "kind": "mechanism",
-                    "tier": "cell",
+                    "tier": "Tế bào",
                     "component": "R5LiverLeakSignature",
                     "asset_paths": ["assets/r5/cell-leak.svg"],
                     "question_ids": ["Q2"],
@@ -632,7 +636,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                 {
                     "id": "SH06",
                     "kind": "mechanism",
-                    "tier": "clinical",
+                    "tier": "Lâm sàng",
                     "component": "ReferenceDistribution",
                     "asset_paths": ["assets/r5/reference-curve.svg"],
                     "question_ids": ["Q2"],
@@ -696,7 +700,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                 {
                     "id": "SH07",
                     "kind": "mechanism",
-                    "tier": "update",
+                    "tier": "Cập nhật",
                     "component": "ZoomChain",
                     "asset_paths": ["assets/r5/sinusoid-flow.svg"],
                     "question_ids": ["Q3"],
@@ -752,7 +756,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                 {
                     "id": "SH08",
                     "kind": "mechanism",
-                    "tier": "tissue",
+                    "tier": "Mô",
                     "component": "ZoomChain",
                     "asset_paths": ["assets/r5/sinusoid-flow.svg"],
                     "question_ids": ["Q1"],
@@ -789,7 +793,7 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
                 {
                     "id": "SH09",
                     "kind": "mechanism",
-                    "tier": "cell",
+                    "tier": "Tế bào",
                     "component": "R5LiverLeakSignature",
                     "asset_paths": ["assets/r5/cell-leak.svg"],
                     "question_ids": ["Q1"],

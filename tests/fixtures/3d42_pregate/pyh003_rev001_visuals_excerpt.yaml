@@ -1,0 +1,1967 @@
+# Verbatim excerpt from PYH-003 (thay-men-gan-tang-lien-voi-mua-thuoc-bo-gan-mat-gan-uong-coi).
+# Note: PYH-003 r004/r005 is production_mode=external (no storyboard/asset-manifest/render-input).
+# r001 is the only factory revision of PYH-003 containing storyboard, asset-manifest, and render-input.
+source:
+  project: thay-men-gan-tang-lien-voi-mua-thuoc-bo-gan-mat-gan-uong-coi
+  revision: '001'
+  note: r004 is external-only; r001 is the factory revision with storyboard/asset-manifest/render-input.
+disk_illustration_sha256:
+  assets/illustrations/clinic-preparation.png: 85893f535aaef2a103548f09c18f6a8b30a0ad8b3e394afd22757f67407c1b38
+  assets/illustrations/keep-packaging.png: b818a66841e918b7c616ea39a01a5d3ed266bbc14896fa2b4ce23e6b20f40cd0
+  assets/illustrations/lab-slip.png: dda04433789e2d665dcbe18438bea476b793c5691eee00f93b3132fbe8761ada
+  assets/illustrations/prescription-review.png: a54b20671eaceefbc935efb58616857614d591843d823374f47d25ae0977ee4f
+  assets/illustrations/product-choice.png: 3560d7f2076a0c1c22415c66f672c02b0a0e3820c8c8187015fac09b917ece0c
+  assets/illustrations/urgent-care-call.png: 7acd02fae992179d8ff43608a970e6b69710f9c8c225b926d6e07acc52bd136f
+storyboard:
+  schema_version: '1.0'
+  title: 'Men gan tăng: đọc đúng tờ phiếu trước khi mua thuốc bổ gan'
+  visual_style: scale_zoom
+  scenes:
+  - schema_version: '1.0'
+    id: S01
+    start_frame: 0
+    duration_frames: 654
+    narration: Thấy ALT, AST tăng, khoan vội mua đồ mát gan bạn nhé. Hai con số ấy
+      có thể tăng khi gan bị tổn thương, để men bên trong các tế bào thoát ra máu.
+      Nghe tên mát gan cứ tưởng mua về là dịu ngay. Có điều, uống thêm một chế phẩm
+      thảo dược lại có thể thêm nguy cơ tổn thương gan. Vậy tờ phiếu đang báo điều
+      gì, và vì sao thứ mình mua để bổ lại có thể gây hại?
+    visual_takeaway: Men nằm trong tế bào gan có thể thoát sang dòng máu khi tế bào
+      bị tổn thương.
+    entrances:
+    - text: 'Men gan tăng; '
+      start_frame: 0
+    - text: 'khoan mua mát gan; '
+      start_frame: 180
+    - text: tìm nguyên nhân
+      start_frame: 390
+    beats:
+    - at: Thấy ALT, AST
+      focus: overview
+      labels: []
+      action: null
+    - at: Hai con số ấy
+      focus: cell
+      labels:
+      - cell
+      action: null
+    - at: thoát ra máu
+      focus: blood
+      labels:
+      - enzyme
+      - blood
+      action: null
+    - at: Nghe tên mát gan
+      focus: overview
+      labels: []
+      action: null
+    - at: Có điều, uống thêm
+      focus: cell
+      labels:
+      - cell
+      action: null
+    - at: Vậy tờ phiếu
+      focus: blood
+      labels:
+      - enzyme
+      action: null
+    on_screen_text: Men gan tăng; khoan mua mát gan; tìm nguyên nhân
+    script_line_id: N01
+    claim_id: M03
+    chapter_id: CH01
+    source_marker: '[2, 3]'
+    visual: anatomy_animation
+    anatomy:
+      subject: hepatocyte_sinusoid_unit
+      state: diseased
+      severity: 0.35
+      motion: Minh họa định tính tế bào cạnh dòng máu; đổi toàn cảnh, tế bào và men
+        trong máu. Chỉ bật rò men khi lời nhắc tổn thương; không mô phỏng tác dụng
+        một chế phẩm cụ thể hay định lượng tổn thương từ ALT, AST.
+      cues:
+      - word: gan bị tổn thương
+        action: leak
+    evidence_highlight: null
+    motion:
+      emphasis: marker-underline-title
+      emphasis_text: Vậy tờ phiếu đang báo điều gì?
+    mascot_pose: surprised
+    visual_assets:
+    - path: assets/brand/surprised.png
+      role: mascot
+      pose: surprised
+  - schema_version: '1.0'
+    id: S02
+    start_frame: 654
+    duration_frames: 407
+    narration: Nếu bạn đang uống thuốc mỡ máu hay huyết áp bác sĩ kê đơn, đừng thấy
+      men gan nhích lên mà tự bỏ ngang. Cầm phiếu xét nghiệm bất thường thì lo là
+      dễ hiểu. Nhưng giữ hay đổi thuốc kê đơn cần để bác sĩ trực tiếp rà soát.
+    visual_takeaway: Đơn thuốc và phiếu xét nghiệm được đưa tới bác sĩ để rà soát;
+      không tự ngưng thuốc.
+    entrances:
+    - text: "Thuốc kê đơn\tMỡ máu; huyết áp\tKhông tự bỏ"
+      start_frame: 0
+    - text: "Phiếu xét nghiệm\tMen tăng\tMang đi rà soát"
+      start_frame: 135
+    - text: "Bác sĩ điều trị\tGiữ hay đổi thuốc\tBác sĩ đánh giá"
+      start_frame: 270
+    beats:
+    - at: Nếu bạn đang
+      focus: overview
+      labels: []
+      action: null
+    - at: Cầm phiếu xét nghiệm
+      focus: left_lobe
+      labels: []
+      action: null
+    - at: Nhưng giữ hay đổi
+      focus: right_lobe
+      labels: []
+      action: null
+    on_screen_text: 'Thuốc kê đơn: không tự ngưng; hỏi bác sĩ điều trị'
+    script_line_id: N02
+    claim_id: E06
+    chapter_id: CH01
+    source_marker: '[2, 3]'
+    visual: process_animation
+    anatomy:
+      subject: liver_organ
+      state: normal
+      severity: 0.0
+      motion: Toàn cảnh gan; không mô phỏng tác dụng thuốc hay diễn tiến bệnh. Chuyển
+        focus nhẹ để giữ nhịp lời về rà soát thuốc kê đơn.
+    evidence_highlight: null
+    motion:
+      emphasis: marker-underline-title
+      emphasis_text: đừng
+    visual_assets:
+    - path: assets/illustrations/prescription-review.png
+      role: whiteboard
+      pose: null
+  - schema_version: '1.0'
+    id: S03
+    start_frame: 1061
+    duration_frames: 641
+    narration: Chữ nóng gan chưa trả lời được vì sao men tăng. Bác sĩ cần tìm nguyên
+      nhân từ viêm gan virus B, C, gan nhiễm mỡ, rượu tới thuốc hay thực phẩm bổ sung
+      đang dùng. Cùng một dòng xét nghiệm bất thường mà cách xử lý có thể khác nhau.
+      Nếu mình chọn ngay một hộp mát gan trước khi biết nguyên nhân, cái tên trên
+      hộp đã quyết định hộ mình quá nhiều rồi.
+    visual_takeaway: Gan là cơ quan cần tìm nguyên nhân khi phiếu báo men tăng.
+    entrances:
+    - text: "Nóng gan?\tChưa rõ\tNguyên nhân"
+      start_frame: 0
+    - text: "Tìm nguyên nhân\tVirus B, C\tGan nhiễm mỡ"
+      start_frame: 74
+    - text: "Rà soát\tRượu; thuốc\tViên bổ"
+      start_frame: 235
+    - text: "Cùng men tăng\tKhác xử lý\tTìm nguyên nhân"
+      start_frame: 314
+    - text: "Khoan mua bổ\tTrước hết\tTìm nguyên nhân"
+      start_frame: 460
+    beats:
+    - at: Chữ nóng gan
+      focus: overview
+      labels: []
+      action: null
+    - at: Bác sĩ cần
+      focus: right_lobe
+      labels: []
+      action: null
+    - at: rượu tới thuốc
+      focus: left_lobe
+      labels: []
+      action: null
+    - at: Cùng một dòng
+      focus: right_lobe
+      labels: []
+      action: null
+    - at: một hộp mát gan
+      focus: overview
+      labels: []
+      action: null
+    on_screen_text: 'Men gan tăng: tìm nguyên nhân trước'
+    script_line_id: N03
+    claim_id: E01
+    chapter_id: CH01
+    source_marker: '[1, 2]'
+    visual: anatomy_animation
+    anatomy:
+      subject: liver_organ
+      state: normal
+      severity: 0.0
+      motion: Sơ đồ định vị gan làm mốc cho việc tìm nguyên nhân; không chẩn đoán
+        bệnh, không ánh xạ kết quả xét nghiệm sang tổn thương.
+    evidence_highlight: null
+    motion:
+      transition_in: wipe-transitions
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S04
+    start_frame: 1702
+    duration_frames: 694
+    narration: ALT và AST là enzyme, những công cụ làm việc bên trong tế bào gan.
+      Tế bào có lớp màng bao bọc và nằm cạnh các mạch máu nhỏ. Khi màng còn lành lặn,
+      phần lớn men ở trong tế bào; xét nghiệm lại đo lượng men có trong máu. Giống
+      như dụng cụ ở trong xưởng, còn mình đứng ngoài đường kiểm tra xem có bao nhiêu
+      dụng cụ lọt ra ngoài. Men không phải cặn bẩn để mình uống trà rửa trôi.
+    visual_takeaway: Lớp màng ngăn phần men trong tế bào với vùng máu được lấy để
+      xét nghiệm.
+    beats:
+    - at: ALT và AST
+      focus: overview
+      labels: []
+      action: null
+    - at: gan. Tế bào
+      focus: cell
+      labels:
+      - cell
+      action: null
+    - at: nhỏ. Khi màng
+      focus: cell
+      labels:
+      - enzyme
+      action: null
+    - at: nghiệm lại đo
+      focus: blood
+      labels:
+      - blood
+      action: null
+    - at: xưởng, còn mình
+      focus: cell
+      labels:
+      - cell
+      action: null
+    - at: lọt ra ngoài.
+      focus: blood
+      labels:
+      - blood
+      action: null
+    on_screen_text: 'Màng lành: phần lớn ALT, AST ở trong tế bào'
+    script_line_id: N04
+    claim_id: M01
+    chapter_id: CH02
+    source_marker: '[2, 1]'
+    visual: anatomy_animation
+    explainer_layer_id: L1
+    anatomy:
+      subject: hepatocyte_sinusoid_unit
+      state: normal
+      severity: 0.0
+      motion: Cắt sang hình tế bào ở thang mô riêng, không cross-fade giả zoom. Dựng
+        tế bào, enzyme nội bào rồi mạch máu theo lời; giữ hình chi tiết ít nhất 2
+        giây trước nhãn. Không mô phỏng rửa cặn.
+    evidence_highlight: null
+    motion:
+      emphasis: marker-underline-title
+      emphasis_text: enzyme
+    mascot_pose: explain
+    visual_assets:
+    - path: assets/brand/explain.png
+      role: mascot
+      pose: explain
+  - schema_version: '1.0'
+    id: S06
+    start_frame: 2396
+    duration_frames: 511
+    narration: ALT chủ yếu có ở gan, nhưng vẫn có một ít ở nơi khác. Còn AST có nhiều
+      cả trong cơ bắp và tim. Nên nếu bạn thấy riêng dòng AST tăng, bác sĩ còn phải
+      xem men ấy có thể đến từ đâu. Hai dòng nằm cạnh nhau trên phiếu, nhưng không
+      thể đọc một dòng rồi kết luận thay cho dòng kia.
+    visual_takeaway: Các vùng gan, cơ vân và tim cho thấy men xét nghiệm không chỉ
+      gắn với riêng gan.
+    beats:
+    - at: ALT chủ yếu
+      focus: overview
+      labels:
+      - liver
+      - alt
+      action: liver
+    - at: nhưng vẫn có
+      focus: overview
+      labels:
+      - alt
+      action: null
+    - at: Còn AST
+      focus: overview
+      labels:
+      - muscle
+      - ast
+      action: muscle
+    - at: và tim
+      focus: overview
+      labels:
+      - heart
+      - ast
+      action: null
+    - at: Nên nếu bạn
+      focus: overview
+      labels:
+      - ast
+      action: null
+    - at: có thể đến từ đâu
+      focus: overview
+      labels:
+      - liver
+      - muscle
+      - heart
+      action: null
+    - at: Hai dòng nằm
+      focus: overview
+      labels:
+      - alt
+      - ast
+      action: null
+    - at: nhưng không thể
+      focus: overview
+      labels:
+      - liver
+      - alt
+      - ast
+      action: null
+    on_screen_text: ALT chủ yếu ở gan; AST còn ở cơ vân, cơ tim
+    script_line_id: N06
+    claim_id: M01
+    chapter_id: CH02
+    source_marker: '[2, 1]'
+    visual: anatomy_animation
+    anatomy:
+      subject: alt_ast_tissue_distribution
+      state: normal
+      severity: 0.0
+      motion: Ba mẫu mô tách biệt, giữ toàn khung; lần lượt sáng vùng gan rồi cơ vân
+        và cơ tim theo lời. Chỉ minh họa phân bố định tính, không biểu diễn tỷ lệ
+        nồng độ hoặc đường vận chuyển giữa các mô. ALT đặc hiệu cho gan hơn nhưng
+        vẫn có ngoài gan.
+      cues:
+      - word: ALT chủ yếu có ở gan
+        action: liver
+      - word: Còn AST
+        action: muscle
+    evidence_highlight: null
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S08
+    start_frame: 2907
+    duration_frames: 628
+    narration: Tên xét nghiệm chức năng gan dễ làm mình hiểu lầm. ALT, AST tăng có
+      thể báo hiệu tổn thương tế bào gan, nhưng như mình vừa nói, men còn có thể đến
+      từ ngoài gan. Còn gan có sản xuất đủ đạm, tạo các chất giúp máu đông và bài
+      tiết qua mật hay không? Bác sĩ cần cân nhắc những chỉ số khác để đánh giá các
+      công việc ấy. Đọc men tăng thành gan đã mất từng ấy phần chức năng thì sai ngay
+      từ cách đọc phiếu.
+    visual_takeaway: Đường đưa đạm ra máu và đường bài tiết mật thể hiện các công
+      việc khác với việc men thoát khỏi tế bào.
+    entrances:
+    - text: "Men tăng\t≠ mức mất\tChức năng gan"
+      start_frame: 0
+    - text: "Nguồn men\tTổn thương gan\tCòn ngoài gan"
+      start_frame: 172
+    - text: "Việc gan\tĐạm; đông máu\tBài tiết mật"
+      start_frame: 302
+    - text: "Đánh giá\tChỉ số khác\tBác sĩ"
+      start_frame: 440
+    - text: "Đọc phiếu\tMen tăng\t≠ % mất chức năng"
+      start_frame: 536
+    beats:
+    - at: Tên xét nghiệm
+      focus: overview
+      labels: []
+      action: null
+    - at: tế bào gan
+      focus: cell
+      labels: []
+      action: null
+    - at: Còn gan có
+      focus: blood
+      labels: []
+      action: null
+    - at: Bác sĩ cần
+      focus: bile
+      labels: []
+      action: null
+    - at: Đọc men tăng
+      focus: overview
+      labels: []
+      action: null
+    on_screen_text: Men tăng ≠ mức mất chức năng gan
+    script_line_id: N08
+    claim_id: M02
+    chapter_id: CH03
+    source_marker: '[2, 1]'
+    visual: process_animation
+    explainer_layer_id: L2
+    anatomy:
+      subject: hepatic_synthesis_and_bile
+      state: normal
+      severity: 0.0
+      motion: Chỉ minh họa chức năng tổng hợp và bài tiết bình thường; lời đọc không
+        lần lượt định nghĩa thuật ngữ.
+    evidence_highlight: null
+    motion:
+      transition_in: wipe-transitions
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S11
+    start_frame: 3535
+    duration_frames: 390
+    narration: Khi tế bào gan bị tổn thương hoặc chết, ALT và AST bên trong được giải
+      phóng vào máu. Nhưng lượng men đo được không cho mình đếm chính xác bao nhiêu
+      tế bào đã hỏng.
+    visual_takeaway: Men đi từ tế bào tổn thương sang máu; hình rò men không phải
+      phép đếm tế bào đã hỏng.
+    beats:
+    - at: Khi tế bào
+      focus: overview
+      labels:
+      - cell
+      action: null
+    - at: ALT và AST
+      focus: cell
+      labels:
+      - cell
+      - enzyme
+      action: leak
+    - at: máu. Nhưng lượng
+      focus: blood
+      labels:
+      - blood
+      action: null
+    - at: đếm chính xác
+      focus: bile
+      labels:
+      - bile
+      action: null
+    on_screen_text: Tế bào tổn thương giải phóng men; không đếm số tế bào từ mức men
+    script_line_id: N11
+    claim_id: M03
+    chapter_id: CH04
+    source_marker: '[2, 3]'
+    visual: comparison
+    explainer_layer_id: L3
+    anatomy:
+      subject: hepatocyte_sinusoid_unit
+      state: diseased
+      severity: 0.6
+      motion: Minh họa giải phóng enzyme khi tế bào tổn thương; không đếm số tế bào,
+        không ánh xạ mức men sang số tế bào chết.
+    evidence_highlight: null
+    mascot_pose: explain
+    visual_assets:
+    - path: assets/brand/explain.png
+      role: mascot
+      pose: explain
+  - schema_version: '1.0'
+    id: S12
+    start_frame: 3925
+    duration_frames: 560
+    narration: Chữ thảo dược nghe hiền, nhưng thảo dược cũng có thể gây tổn thương
+      gan. Đã có người phải điều trị vì chính thứ họ uống thêm. Cái tên bổ gan trên
+      hộp đâu bảo đảm được rằng gan sẽ chịu được những gì bên trong. Tuy vậy, cũng
+      không thể gom mọi sản phẩm thảo dược thành một loại rồi bảo loại nào cũng độc.
+    visual_takeaway: Hình tế bào rò men minh họa tổn thương có thể gặp liên quan thảo
+      dược, không phân loại mọi sản phẩm là độc.
+    beats:
+    - at: Chữ thảo dược
+      focus: overview
+      labels:
+      - cell
+      action: null
+    - at: tổn thương gan
+      focus: cell
+      labels:
+      - cell
+      - enzyme
+      action: null
+    - at: Đã có người
+      focus: cell
+      labels:
+      - enzyme
+      action: null
+    - at: Cái tên bổ gan
+      focus: blood
+      labels:
+      - blood
+      action: null
+    - at: rằng gan sẽ chịu
+      focus: cell
+      labels:
+      - cell
+      - enzyme
+      action: null
+    - at: Tuy vậy
+      focus: overview
+      labels: []
+      action: null
+    - at: mọi sản phẩm
+      focus: overview
+      labels:
+      - cell
+      action: null
+    on_screen_text: Thảo dược cũng có thể gây tổn thương gan; không phải mọi sản phẩm
+      đều độc
+    script_line_id: N12
+    claim_id: E02
+    chapter_id: CH04
+    source_marker: '[6, 5, 4]'
+    visual: anatomy_animation
+    anatomy:
+      subject: hepatocyte_sinusoid_unit
+      state: diseased
+      severity: 0.3
+      motion: So sánh tế bào nguyên vẹn với rò men do tổn thương tế bào, minh họa
+        kiểu tổn thương tế bào gan trong E02. Chỉ bật leak; không mô phỏng độc ty
+        thể, chặn mật hoặc cơ chế của một chế phẩm cụ thể.
+      cues:
+      - word: tổn thương
+        action: leak
+    evidence_highlight: null
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S17
+    start_frame: 4485
+    duration_frames: 440
+    narration: Có những lọ người bệnh mang đến sau khi gan bị tổn thương, đem kiểm
+      tra mới thấy thuốc tây không ghi trên nhãn, có mẫu còn nhiễm kim loại nặng.
+      Bạn tưởng chỉ uống vài loại cây, hóa ra có thể đang uống thêm thuốc mà mình
+      chẳng biết tên.
+    entrances:
+    - text: '386 chế phẩm / 91 ca tổn thương gan; '
+      start_frame: 0
+    - text: '27,7% trộn thuốc; '
+      start_frame: 147
+    - text: không đại diện mọi sản phẩm
+      start_frame: 293
+    on_screen_text: 386 chế phẩm / 91 ca tổn thương gan; 27,7% trộn thuốc; không đại
+      diện mọi sản phẩm
+    script_line_id: N17
+    claim_id: E03
+    chapter_id: CH04
+    source_marker: '[3, 7]'
+    visual: source_card
+    evidence_highlight: null
+    source_card:
+      source_id: R07_41890551
+      title: Analysis of 386 alternative medicinal products implicated in liver injury
+        reveal clinically relevant associations with potentially hepatotoxic botanicals,
+        pharmaceutical adulteration, heavy metal contamination, and undisclosed animal
+        content
+      journal: Front Gastroenterol (Lausanne)
+      year: 2026
+      pmid: '41890551'
+      doi: 10.3389/fgstr.2026.1784785
+      interpretation: Các chế phẩm thảo dược và thực phẩm bổ sung lỏng lẻo kiểm định
+        tiền lưu hành có nguy cơ sai nhãn, nhiễm kim loại nặng và trộn lén tân dược.
+        Phân tích độc chất 386 chế phẩm thu từ 91 bệnh nhân tổn thương gan cho thấy
+        nhiều mẫu vượt ngưỡng WHO về thủy ngân (34%), cadmi (25%), asen (21%), chì
+        (14%); 27,7% mẫu bị trộn lén thuốc tây; gần 40% bệnh nhân rơi vào suy gan
+        cấp trên nền mạn và việc uống chế phẩm không nhãn mác làm tăng đáng kể nguy
+        cơ tử vong.
+    motion:
+      emphasis: scan-bracket-sweep
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S18
+    start_frame: 4925
+    duration_frames: 363
+    narration: Hà thủ ô và chiết xuất trà xanh cô đặc đều đã có trường hợp gây tổn
+      thương gan. Viên chiết xuất cô đặc khác với chén trà pha thường ngày; nguy cơ
+      của dạng này không thể áp nguyên sang dạng kia.
+    visual_takeaway: Tế bào tổn thương là hậu quả được minh họa, không phải cơ chế
+      độc chất riêng của từng loại thảo dược.
+    beats:
+    - at: Hà thủ ô
+      focus: overview
+      labels:
+      - cell
+      action: null
+    - at: đều đã có
+      focus: cell
+      labels:
+      - cell
+      - enzyme
+      action: null
+    - at: xuất cô đặc
+      focus: blood
+      labels:
+      - blood
+      action: null
+    - at: cơ của dạng
+      focus: overview
+      labels:
+      - cell
+      action: null
+    on_screen_text: Hà thủ ô; chiết xuất trà xanh cô đặc; không đánh đồng trà pha
+    script_line_id: N18
+    claim_id: E02
+    chapter_id: CH04
+    source_marker: '[6, 5, 4]'
+    visual: anatomy_animation
+    anatomy:
+      subject: hepatocyte_sinusoid_unit
+      state: diseased
+      severity: 0.3
+      motion: Minh họa định tính tế bào gan tổn thương; chỉ giải phóng enzyme, không
+        gán đường độc chất cụ thể cho hà thủ ô hay trà xanh. Không biểu diễn liều
+        hoặc xác suất.
+      cues:
+      - word: tổn thương gan
+        action: leak
+    evidence_highlight: null
+    motion:
+      emphasis: marker-underline-title
+      emphasis_text: chiết xuất trà xanh cô đặc
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S19
+    start_frame: 5288
+    duration_frames: 573
+    narration: Khi nghi tổn thương gan do thuốc hoặc thảo dược, bác sĩ còn phải loại
+      trừ những nguyên nhân khác. Có người đang dùng sản phẩm bổ sung nhưng đồng thời
+      cũng cần kiểm tra viêm gan virus hay gan nhiễm mỡ. Thấy men tăng sau khi uống
+      một sản phẩm là chi tiết cần kể, chưa đủ để tự kết luận sản phẩm ấy là thủ phạm.
+    visual_takeaway: Sơ đồ rà soát thuốc và các nguyên nhân khác; dùng trước, men
+      tăng sau chưa xác định thủ phạm.
+    entrances:
+    - text: "Nghi do thuốc\tKể sản phẩm dùng\tBác sĩ rà soát"
+      start_frame: 0
+    - text: "Loại trừ\tNguyên nhân khác\tChưa kết luận"
+      start_frame: 135
+    - text: "Cần kiểm tra\tViêm gan virus\tGan nhiễm mỡ"
+      start_frame: 270
+    - text: "Uống trước\tMen tăng sau\tChưa đủ kết luận"
+      start_frame: 410
+    beats:
+    - at: Khi nghi tổn
+      focus: overview
+      labels: []
+      action: null
+    - at: loại trừ những
+      focus: cell
+      labels: []
+      action: null
+    - at: kiểm tra viêm gan
+      focus: blood
+      labels: []
+      action: null
+    - at: là chi tiết cần kể
+      focus: overview
+      labels: []
+      action: null
+    on_screen_text: 'Uống trước, men tăng sau: cần kể bác sĩ; chưa đủ kết luận thủ
+      phạm'
+    script_line_id: N19
+    claim_id: I01
+    chapter_id: CH04
+    source_marker: '[2, 3, 4, 5, 8]'
+    visual: process_animation
+    anatomy:
+      subject: hepatocyte_sinusoid_unit
+      state: normal
+      severity: 0.0
+      motion: Giữ tế bào làm mốc giải thích, không thêm tổn thương hoặc giả lập nguyên
+        nhân kết hợp. Lần lượt nhấn tế bào và dòng máu; việc dùng sản phẩm trước xét
+        nghiệm không chứng minh quan hệ nhân quả.
+    evidence_highlight: null
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S20
+    start_frame: 5861
+    duration_frames: 707
+    narration: 'Giả sử uống hết một hộp bổ gan, lần thử máu sau ALT trở về bình thường.
+      Bạn dễ thở phào: vậy gan hết bệnh rồi! Có điều, một số người đã xơ hóa đáng
+      kể, thậm chí xơ gan, vẫn có ALT trong khoảng tham chiếu. Con số men trong máu
+      và sẹo ở mô gan là hai chuyện khác nhau. Bác sĩ đánh giá xơ hóa theo bệnh gan
+      và nguy cơ của bạn; men bình thường tự nó không kết luận có xơ hay đã hết xơ.'
+    visual_takeaway: Dải xơ nằm ở mô gan, khác với men đo trong máu; kết quả men không
+      cho biết trực tiếp tình trạng sẹo.
+    entrances:
+    - text: "Tình huống giả định\tALT về bình thường sau một hộp bổ gan"
+      start_frame: 0
+    - text: "“Gan hết bệnh rồi”?\tChưa thể kết luận"
+      start_frame: 134
+    - text: "Một số người xơ hóa đáng kể\tALT vẫn trong khoảng tham chiếu"
+      start_frame: 204
+    - text: "ALT trong khoảng tham chiếu\tVẫn có thể đã xơ hóa đáng kể"
+      start_frame: 314
+    - text: "Hai điều khác nhau\tMen trong máu ≠ sẹo ở mô gan"
+      start_frame: 369
+    - text: "Đánh giá xơ hóa\tTheo bệnh gan và nguy cơ"
+      start_frame: 487
+    - text: "Một kết quả men bình thường\tKhông kết luận có xơ hay đã hết xơ"
+      start_frame: 597
+    beats:
+    - at: Giả sử uống
+      focus: overview
+      labels: []
+      action: null
+    - at: Bạn dễ
+      focus: overview
+      labels: []
+      action: null
+    - at: Có điều
+      focus: cell
+      labels:
+      - scar
+      action: null
+    - at: vẫn có ALT
+      focus: blood
+      labels:
+      - blood
+      action: null
+    - at: Con số men
+      focus: blood
+      labels:
+      - blood
+      - scar
+      action: null
+    - at: Bác sĩ đánh giá
+      focus: overview
+      labels:
+      - scar
+      action: null
+    - at: men bình thường tự
+      focus: overview
+      labels: []
+      action: null
+    on_screen_text: Men trong ngưỡng bình thường vẫn có thể có xơ hóa nặng
+    script_line_id: N20
+    claim_id: M04
+    chapter_id: CH05
+    source_marker: '[2]'
+    visual: timelapse
+    explainer_layer_id: L4
+    anatomy:
+      subject: hepatic_fibrosis_section
+      state: diseased
+      severity: 0.75
+      motion: Minh họa định tính cấu trúc dải xơ ở mô gan; không làm ALT giảm đồng
+        bộ với tăng xơ, không suy ra xơ gan từ một kết quả ALT bình thường. Không
+        coi sơ đồ là diễn tiến cá nhân sau uống một hộp thuốc.
+      cues:
+      - word: Giả sử
+        action: scar
+        start_frame: 0
+    evidence_highlight: null
+    motion:
+      transition_in: wipe-transitions
+    mascot_pose: explain
+    visual_assets:
+    - path: assets/brand/explain.png
+      role: mascot
+      pose: explain
+  - schema_version: '1.0'
+    id: S23
+    start_frame: 6568
+    duration_frames: 445
+    narration: Nếu vốn đã có bệnh gan mạn, người bệnh có thể gặp thêm một đợt suy
+      gan đột ngột sau tổn thương liên quan chế phẩm thảo dược hoặc thay thế. Đổi
+      từ gói lá sang lọ bổ khác rồi chờ con số hạ xuống có thể làm chậm việc chăm
+      sóc y tế cần thiết.
+    visual_takeaway: Tổn thương ở tế bào có thể xuất hiện trên nền bệnh gan mạn, không
+      phải diễn tiến tất yếu sau dùng thảo dược.
+    entrances:
+    - text: "Bệnh gan mạn\tNền bệnh sẵn có\tCần lưu ý"
+      start_frame: 0
+    - text: "Tổn thương thêm\tCó thể suy gan\tĐột ngột"
+      start_frame: 140
+    - text: "Đổi lọ bổ khác\tChờ men hạ\tCó thể chậm khám"
+      start_frame: 290
+    beats:
+    - at: Nếu vốn đã
+      focus: overview
+      labels: []
+      action: null
+    - at: đợt suy gan
+      focus: cell
+      labels: []
+      action: null
+    - at: Đổi từ gói lá
+      focus: blood
+      labels: []
+      action: null
+    on_screen_text: Có thể suy gan cấp trên nền gan mạn
+    script_line_id: N23
+    claim_id: E03
+    chapter_id: CH05
+    source_marker: '[3, 7]'
+    visual: timelapse
+    anatomy:
+      subject: hepatic_toxic_injury
+      state: diseased
+      severity: 0.85
+      motion: Minh họa định tính tổn thương cấp trên nền gan mạn; không mô tả xác
+        suất hoặc diễn tiến tất yếu của người dùng thảo dược.
+      cues:
+      - word: tổn thương
+        action: leak
+    evidence_highlight: null
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S28
+    start_frame: 7013
+    duration_frames: 328
+    narration: Tổn thương gan do thảo dược có ca nặng đến mức phải ghép gan, thậm
+      chí tử vong. Đây là hậu quả ở người đã bị tổn thương gan; không phải ai dùng
+      thảo dược cũng sẽ gặp như vậy.
+    entrances:
+    - text: '936 ca tổn thương gan đã báo cáo; '
+      start_frame: 0
+    - text: 'ghép gan 6,6%; '
+      start_frame: 82
+    - text: 'tử vong 10,4%; '
+      start_frame: 164
+    - text: không là nguy cơ chung
+      start_frame: 246
+    on_screen_text: 936 ca tổn thương gan đã báo cáo; ghép gan 6,6%; tử vong 10,4%;
+      không là nguy cơ chung
+    script_line_id: N28
+    claim_id: E02
+    chapter_id: CH05
+    source_marker: '[6, 5, 4]'
+    visual: source_card
+    evidence_highlight: null
+    source_card:
+      source_id: R06_34307603
+      title: 'Herb-induced liver injury: Systematic review and meta-analysis'
+      journal: World J Clin Cases
+      year: 2021
+      pmid: '34307603'
+      doi: 10.12998/wjcc.v9.i20.5490
+      interpretation: Thảo dược và thực phẩm bổ sung là một trong những nhóm tác nhân
+        hàng đầu gây tổn thương gan do thuốc (DILI), đặc biệt phổ biến tại châu Á.
+        Trong tổng quan hệ thống 936 ca tổn thương gan do thảo dược (như Hà thủ ô,
+        chiết xuất trà xanh cô đặc...), 70% biểu hiện kiểu hoại tử tế bào gan làm
+        vọt ALT/AST, 6,6% phải ghép gan và 10,4% tử vong.
+    motion:
+      emphasis: scan-bracket-sweep
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S24
+    start_frame: 7341
+    duration_frames: 710
+    narration: Vậy viên silymarin chuẩn hóa ở nhà thuốc giúp được gì? Ở một số người
+      gan nhiễm mỡ hoặc viêm gan virus, nó có thể làm ALT, AST giảm nhẹ, nhưng chưa
+      rõ người bệnh có khỏe hơn nhờ mức giảm ấy không. Với tổn thương gan do thuốc
+      hoặc bệnh gan do rượu, lợi ích bảo vệ gan cũng chưa chắc. Chưa đủ để khuyên
+      ai thấy men tăng cũng mua uống, càng không thể uống viên bổ rồi yên tâm nhậu
+      tiếp.
+    entrances:
+    - text: "Silymarin chuẩn hóa\tGiúp được gì?"
+      start_frame: 0
+    - text: "Gan nhiễm mỡ • viêm gan virus\tALT, AST có thể giảm nhẹ"
+      start_frame: 87
+    - text: "Ý nghĩa với người bệnh\tChưa rõ có khỏe hơn nhờ mức giảm ấy"
+      start_frame: 262
+    - text: "Gan do thuốc • gan do rượu\tLợi ích bảo vệ gan cũng chưa chắc"
+      start_frame: 370
+    - text: "Chưa đủ để khuyên mua uống\tKhông phải ai men tăng cũng dùng"
+      start_frame: 521
+    - text: "Không thể uống viên bổ\tRồi yên tâm nhậu tiếp"
+      start_frame: 599
+    on_screen_text: 'Silymarin: men giảm nhẹ; lợi ích chưa rõ; không thay tìm nguyên
+      nhân'
+    script_line_id: N24
+    claim_id: E04
+    chapter_id: CH06
+    source_marker: '[8, 9]'
+    visual: source_card
+    evidence_highlight: null
+    source_card:
+      source_id: R08_28785154
+      title: 'Effect of silymarin on biochemical indicators in patients with liver
+        disease: Systematic review with meta-analysis'
+      journal: World J Gastroenterol
+      year: 2017
+      pmid: '28785154'
+      doi: 10.3748/wjg.v23.i27.5004
+      interpretation: Ngay cả với hoạt chất chuẩn hóa nổi tiếng nhất trong nhóm 'bổ
+        gan' là silymarin, các phân tích gộp thử nghiệm ngẫu nhiên cho thấy mức giảm
+        ALT và AST trên người gan nhiễm mỡ hoặc viêm gan virus là rất nhỏ, chưa mang
+        ý nghĩa lâm sàng rõ rệt do chất lượng nghiên cứu thấp và độ không đồng nhất
+        cao; đặc biệt ở nhóm tổn thương gan do thuốc và bệnh gan do rượu, phân tích
+        gộp 55 thử nghiệm (3.545 bệnh nhân) không ghi nhận tác dụng bảo vệ gan có
+        ý nghĩa thống kê.
+    motion:
+      transition_in: wipe-transitions
+    mascot_pose: blank_board
+    visual_assets:
+    - path: assets/brand/blank_board.png
+      role: mascot
+      pose: blank_board
+  - schema_version: '1.0'
+    id: S30
+    start_frame: 8051
+    duration_frames: 626
+    narration: Còn thuốc mỡ máu statin bác sĩ đã kê thì sao? Tổn thương gan nặng do
+      nhóm thuốc này hiếm gặp; tăng men nhẹ khi dùng có thể tự ổn định. Người gan
+      nhiễm mỡ vẫn có thể dùng statin an toàn khi được bác sĩ đánh giá phù hợp. Chuyện
+      giữ, đổi hay ngừng thuốc cần bác sĩ quyết định.
+    entrances:
+    - text: "Statin bác sĩ đã kê\tKhông tự ngừng thuốc khi thấy men tăng"
+      start_frame: 0
+    - text: "Tổn thương gan nặng\tHiếm gặp với nhóm statin kê đơn"
+      start_frame: 95
+    - text: "Tăng men nhẹ khi dùng\tCó thể tự ổn định; không tự quyết định ngừng thuốc"
+      start_frame: 172
+    - text: "Người gan nhiễm mỡ\tVẫn có thể dùng statin an toàn khi bác sĩ đánh giá\
+        \ phù hợp"
+      start_frame: 247
+    - text: "Giữ, đổi hay ngừng thuốc?\tCần bác sĩ quyết định sau khi đánh giá"
+      start_frame: 382
+    on_screen_text: Statin kê đơn; không tự ngừng; bác sĩ quyết định
+    script_line_id: N30
+    claim_id: E06
+    chapter_id: CH06
+    source_marker: '[2, 3]'
+    visual: source_card
+    evidence_highlight: null
+    source_card:
+      source_id: R03_35899384
+      title: AASLD practice guidance on drug, herbal, and dietary supplement-induced
+        liver injury
+      journal: Hepatology
+      year: 2023
+      pmid: '35899384'
+      doi: 10.1002/hep.32689
+      interpretation: 'Ngược lại với các viên ''mát gan'' tự mua, người bệnh tuyệt
+        đối không tự ý ngưng các thuốc điều trị bệnh mạn tính bác sĩ đang kê đơn (chẳng
+        hạn thuốc hạ mỡ máu statin) khi thấy men gan tăng nhẹ: tổn thương gan nặng
+        thực sự do statin rất hiếm gặp (chỉ chiếm 1,8% số ca DILI trong hệ thống DILIN
+        suốt 8 năm), nhiều trường hợp tăng men gan nhẹ tự ổn định và việc ngừng hay
+        đổi thuốc bắt buộc phải do bác sĩ quyết định.'
+    motion:
+      emphasis: marker-underline-title
+      emphasis_text: bác sĩ quyết định
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S27
+    start_frame: 8677
+    duration_frames: 319
+    narration: Giờ cầm tờ phiếu lên nhé. Mình đọc hai dòng ALT, AST thế nào, rồi mang
+      theo những gì tới buổi khám?
+    visual_takeaway: Gan chỉ là mốc cơ quan của buổi đánh giá; đọc phiếu còn cần đối
+      chiếu hồ sơ.
+    beats:
+    - at: Giờ cầm tờ
+      focus: overview
+      labels: []
+      action: null
+    - at: đọc hai dòng
+      focus: right_lobe
+      labels: []
+      action: null
+    - at: rồi mang theo
+      focus: left_lobe
+      labels: []
+      action: null
+    on_screen_text: Đọc phiếu; chuẩn bị buổi khám
+    script_line_id: N27
+    claim_id: I01
+    chapter_id: CH06
+    source_marker: '[2, 3, 4, 5, 8]'
+    visual: process_animation
+    anatomy:
+      subject: liver_organ
+      state: normal
+      severity: 0.0
+      motion: Sơ đồ định vị gan làm mốc cho việc tìm nguyên nhân; không chẩn đoán
+        bệnh, không ánh xạ kết quả xét nghiệm sang tổn thương.
+    evidence_highlight: null
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S42
+    start_frame: 8996
+    duration_frames: 229
+    narration: Một phiếu giả định ghi ALT 240 U/L, giới hạn trên 40 U/L, tức tăng
+      6 lần. Với AST, bạn cũng tính theo giới hạn trên và đơn vị ở đúng dòng AST trên
+      phiếu của mình nhé.
+    visual_takeaway: Hình gan chỉ định vị cơ quan, không biểu diễn mức tổn thương
+      từ phép tính trên phiếu.
+    entrances:
+    - text: "ALT\t240 U/L\tGiới hạn trên: 40 U/L"
+      start_frame: 0
+    - text: "Phép tính ALT\t240 U/L ÷ 40 U/L\t= 6 lần"
+      start_frame: 168
+    - text: "AST\tChỉ số và đơn vị trên phiếu\tDùng giới hạn trên riêng dòng AST"
+      start_frame: 219
+    beats:
+    - at: Một phiếu giả
+      focus: overview
+      labels: []
+      action: null
+    - at: bạn cũng tính
+      focus: right_lobe
+      labels: []
+      action: null
+    on_screen_text: Phiếu giả định • ALT và AST là hai dòng riêng
+    script_line_id: N42
+    claim_id: E07
+    chapter_id: CH06
+    source_marker: '[2]'
+    visual: anatomy_animation
+    anatomy:
+      subject: liver_organ
+      state: normal
+      severity: 0.0
+      motion: Phiếu giả định hai dòng ALT và AST thay cho hình gan; gan bình thường
+        chỉ làm mốc ngữ cảnh. Không ánh xạ phép chia sang mức tổn thương hoặc chức
+        năng gan.
+    evidence_highlight: null
+    motion:
+      transition_in: wipe-transitions
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S43
+    start_frame: 9225
+    duration_frames: 128
+    narration: Tính được mức tăng rồi. Nhưng nếu mình vẫn thấy khỏe thì có thể để
+      đó, chờ lần khám định kỳ không?
+    visual_takeaway: Sơ đồ cơ quan không cho biết mức khẩn chỉ từ việc người bệnh
+      vẫn thấy khỏe.
+    beats:
+    - at: Tính được mức
+      focus: overview
+      labels:
+      - liver
+      - alt
+      action: null
+    - at: thì có thể
+      focus: overview
+      labels:
+      - liver
+      - ast
+      action: null
+    on_screen_text: Vẫn thấy khỏe; có thể chờ lần khám định kỳ không?
+    script_line_id: N43
+    claim_id: E07
+    chapter_id: CH06
+    source_marker: '[2]'
+    visual: comparison
+    anatomy:
+      subject: alt_ast_tissue_distribution
+      state: normal
+      severity: 0.0
+      motion: Giữ sơ đồ cơ quan bình thường, chuyển điểm nhìn và nhãn theo lời; không
+        gán trạng thái bệnh hay mức độ suy gan cho phiếu giả định. Không dùng mức
+        tăng xét nghiệm để điều khiển severity.
+    evidence_highlight: null
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S45
+    start_frame: 9353
+    duration_frames: 412
+    narration: Có người vẫn thấy khỏe, nhưng xét nghiệm gan đã bất thường nhiều hoặc
+      cho thấy gan giảm khả năng tạo các chất giúp máu đông. Những trường hợp ấy cần
+      bác sĩ đánh giá khẩn để cân nhắc chuyển viện, dù người bệnh chưa thấy triệu
+      chứng.
+    on_screen_text: Chưa có triệu chứng vẫn có thể cần đánh giá khẩn
+    script_line_id: N45
+    claim_id: E08
+    chapter_id: CH06
+    source_marker: '[2]'
+    visual: source_card
+    evidence_highlight: null
+    source_card:
+      source_id: R02_29122851
+      title: Guidelines on the management of abnormal liver blood tests
+      journal: Gut
+      year: 2018
+      pmid: '29122851'
+      doi: 10.1136/gutjnl-2017-314924
+      interpretation: Bất thường xét nghiệm gan rõ rệt hoặc dấu hiệu suy chức năng
+        tổng hợp gan cần được bác sĩ đánh giá khẩn để xem có cần chuyển viện, kể cả
+        khi người bệnh chưa có triệu chứng. Mức khẩn phụ thuộc toàn bộ kết quả và
+        bệnh cảnh; không thể chẩn đoán nguyên nhân hoặc suy gan chỉ từ ALT hay AST.
+    motion:
+      emphasis: scan-bracket-sweep
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S46
+    start_frame: 9765
+    duration_frames: 544
+    narration: 'Với phiếu vừa rồi, bạn nên liên hệ bác sĩ sớm. Bạn có thể hỏi: Tôi
+      chưa thấy triệu chứng, nhưng kết quả này có cần đánh giá khẩn không? Bác sĩ
+      sẽ xem toàn bộ kết quả cùng tình trạng của bạn; sáu lần trong ví dụ không phải
+      mốc nhập viện chung.'
+    visual_takeaway: Phiếu xét nghiệm, câu hỏi mức khẩn và bác sĩ rà soát toàn bộ
+      bệnh cảnh; không suy mốc nhập viện từ sáu lần.
+    entrances:
+    - text: "Phiếu vừa rồi\tLiên hệ bác sĩ\tSớm"
+      start_frame: 0
+    - text: "Chưa triệu chứng\tCần đánh giá khẩn?\tHỏi bác sĩ"
+      start_frame: 130
+    - text: "Toàn bộ kết quả\tCùng bệnh cảnh\tBác sĩ đánh giá"
+      start_frame: 270
+    - text: "Ví dụ sáu lần\tKhông phải mốc\tNhập viện chung"
+      start_frame: 405
+    beats:
+    - at: Với phiếu vừa
+      focus: overview
+      labels: []
+      action: null
+    - at: Tôi chưa thấy
+      focus: right_lobe
+      labels: []
+      action: null
+    - at: Bác sĩ sẽ xem
+      focus: left_lobe
+      labels: []
+      action: null
+    - at: sáu lần trong
+      focus: overview
+      labels: []
+      action: null
+    on_screen_text: Liên hệ bác sĩ sớm; hỏi mức khẩn; bước tiếp theo tùy bệnh cảnh
+    script_line_id: N46
+    claim_id: E08
+    chapter_id: CH06
+    source_marker: '[2]'
+    visual: anatomy_animation
+    anatomy:
+      subject: liver_organ
+      state: normal
+      severity: 0.0
+      motion: Giữ sơ đồ cơ quan bình thường, chuyển điểm nhìn và nhãn theo lời; không
+        gán trạng thái bệnh hay mức độ suy gan cho phiếu giả định. Không dùng mức
+        tăng xét nghiệm để điều khiển severity.
+    evidence_highlight: null
+    visual_assets:
+    - path: assets/illustrations/clinic-preparation.png
+      role: whiteboard
+      pose: null
+  - schema_version: '1.0'
+    id: S37
+    start_frame: 10309
+    duration_frames: 520
+    narration: Khi liên hệ bác sĩ, bạn chuẩn bị luôn phiếu xét nghiệm cũ và mới, đủ
+      đơn vị cùng khoảng tham chiếu. Mang tới buổi khám với đơn thuốc và bao bì sản
+      phẩm đang dùng. Kể cả gói lá hay viên bổ mua thêm nhé. Có món mình vẫn gọi là
+      đồ bổ nên dễ quên kể, đến lúc bác sĩ hỏi chỉ nhớ mang máng một hộp màu gì đó.
+    entrances:
+    - text: 'Phiếu · '
+      start_frame: 0
+    - text: 'đơn · '
+      start_frame: 179
+    - text: 'bao bì · '
+      start_frame: 235
+    - text: 'cả '
+      start_frame: 280
+    - text: đồ bổ
+      start_frame: 418
+    on_screen_text: Phiếu · đơn · bao bì · cả đồ bổ
+    script_line_id: N37
+    claim_id: E05
+    chapter_id: CH06
+    source_marker: '[3, 4]'
+    visual: whiteboard
+    evidence_highlight: null
+    visual_assets:
+    - path: assets/illustrations/lab-slip.png
+      role: whiteboard
+      pose: null
+  - schema_version: '1.0'
+    id: S40
+    start_frame: 10829
+    duration_frames: 423
+    narration: Bạn ghi thêm ngày bắt đầu uống, những lần ngừng hoặc đổi liều nếu còn
+      nhớ. Viên tự mua bắt đầu trước hay sau lần thử máu thấy men tăng? Những mốc
+      ấy giúp bác sĩ đối chiếu với phiếu xét nghiệm, rõ hơn câu tôi uống cũng lâu
+      rồi.
+    visual_takeaway: Các mốc dùng thuốc cần đặt cạnh phiếu xét nghiệm để đối chiếu
+      thời gian, chưa xác định được quan hệ nhân quả.
+    entrances:
+    - text: "Ngày …/…\tBắt đầu uống\tTên thuốc"
+      start_frame: 0
+    - text: "Ngày …/…\tNgừng / đổi liều\tGhi nếu nhớ"
+      start_frame: 56
+    - text: "Ngày …/…\tThử máu\tMang phiếu"
+      start_frame: 205
+    - text: "Đối chiếu\tTrước hay sau?\tChưa rõ nhân quả"
+      start_frame: 242
+    beats:
+    - at: Bạn ghi thêm
+      focus: overview
+      labels: []
+      action: null
+    - at: những lần ngừng
+      focus: cell
+      labels: []
+      action: null
+    - at: lần thử máu
+      focus: blood
+      labels: []
+      action: null
+    - at: Những mốc ấy
+      focus: overview
+      labels: []
+      action: null
+    on_screen_text: Ghi ngày thực tế; không tự đổi thuốc; thứ tự thời gian chưa chứng
+      minh nhân quả
+    script_line_id: N40
+    claim_id: E05
+    chapter_id: CH06
+    source_marker: '[3, 4]'
+    visual: process_animation
+    anatomy:
+      subject: hepatocyte_sinusoid_unit
+      state: normal
+      severity: 0.0
+      motion: Minh họa hồ sơ bằng dòng thời gian điền ngày thực tế và phiếu xét nghiệm,
+        không dùng hình tế bào làm hình chính. Không ấn định lần thử máu trước hay
+        sau ngày bắt đầu. Thứ tự thời gian chưa chứng minh nhân quả; không mô phỏng
+        tác dụng hoặc khuyên tự ngừng, đổi liều.
+    evidence_highlight: null
+    motion:
+      transition_in: wipe-transitions
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S31
+    start_frame: 11252
+    duration_frames: 485
+    narration: Mang hồ sơ ấy tới buổi khám Tiêu hóa, Gan mật, bác sĩ có thể hỏi thêm
+      về bia rượu và cân nhắc đánh giá gan nhiễm mỡ tùy bệnh cảnh. Bác sĩ còn cân
+      nhắc xét nghiệm sàng lọc viêm gan B, C, vì hai dòng ALT, AST chưa cho biết bạn
+      có mắc những bệnh này hay không.
+    entrances:
+    - text: 'Khám Tiêu hóa–Gan mật; '
+      start_frame: 0
+    - text: 'rà bệnh sử; '
+      start_frame: 130
+    - text: cân nhắc sàng lọc B, C
+      start_frame: 295
+    on_screen_text: Khám Tiêu hóa–Gan mật; rà bệnh sử; cân nhắc sàng lọc B, C
+    script_line_id: N31
+    claim_id: E01
+    chapter_id: CH06
+    source_marker: '[1, 2]'
+    visual: whiteboard
+    evidence_highlight: null
+    motion:
+      emphasis: marker-underline-title
+      emphasis_text: buổi khám
+    visual_assets:
+    - path: assets/illustrations/clinic-preparation.png
+      role: whiteboard
+      pose: null
+  - schema_version: '1.0'
+    id: S38
+    start_frame: 11737
+    duration_frames: 343
+    narration: Riêng kết quả sàng lọc viêm gan C, nếu dương tính thì còn cần xét nghiệm
+      xác nhận theo chỉ định của bác sĩ.
+    entrances:
+    - text: "Sàng lọc viêm gan C\tNếu dương tính"
+      start_frame: 0
+    - text: "Xét nghiệm xác nhận\tTheo chỉ định bác sĩ"
+      start_frame: 90
+    on_screen_text: 'Sàng lọc C dương tính; xét nghiệm xác nhận: PCR'
+    script_line_id: N38
+    claim_id: E01
+    chapter_id: CH06
+    source_marker: '[1, 2]'
+    visual: source_card
+    evidence_highlight: null
+    source_card:
+      source_id: R02_29122851
+      title: Guidelines on the management of abnormal liver blood tests
+      journal: Gut
+      year: 2018
+      pmid: '29122851'
+      doi: 10.1136/gutjnl-2017-314924
+      interpretation: Tăng ưu thế ALT và AST là dấu hiệu tổn thương tế bào gan chứ
+        không phải khái niệm chung chung 'nóng gan'; người bệnh cần được tầm soát
+        nguyên nhân bài bản gồm xét nghiệm viêm gan virus B, C, siêu âm bụng, đánh
+        giá gan nhiễm mỡ, rượu và rà soát toàn bộ thuốc hay thực phẩm bổ sung đang
+        dùng, bất kể mức tăng cao hay thấp.
+    motion:
+      emphasis: scan-bracket-sweep
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S39
+    start_frame: 12080
+    duration_frames: 540
+    narration: Siêu âm bụng giúp xem hình ảnh gan và đường mật. Bác sĩ tìm dấu hiệu
+      gan nhiễm mỡ trên siêu âm, rồi ghép kết quả với bệnh sử bạn vừa kể để chọn bước
+      kiểm tra tiếp theo.
+    visual_takeaway: Sơ đồ gan chỉ định vị cơ quan được khảo sát, không phải hình
+      siêu âm chứng minh gan nhiễm mỡ.
+    beats:
+    - at: Siêu âm bụng
+      focus: overview
+      labels: []
+      action: null
+    - at: gan và đường
+      focus: right_lobe
+      labels: []
+      action: null
+    - at: hiệu gan nhiễm
+      focus: left_lobe
+      labels: []
+      action: null
+    - at: ghép kết quả
+      focus: overview
+      labels: []
+      action: null
+    - at: kể để chọn
+      focus: right_lobe
+      labels: []
+      action: null
+    on_screen_text: Siêu âm gan mật; kết hợp bệnh sử và xét nghiệm
+    script_line_id: N39
+    claim_id: E01
+    chapter_id: CH06
+    source_marker: '[1, 2]'
+    visual: anatomy_animation
+    anatomy:
+      subject: liver_organ
+      state: normal
+      severity: 0.0
+      motion: Sơ đồ định vị gan, không phải ảnh siêu âm. Chuyển toàn cảnh và từng
+        thùy khi lời nói về hình ảnh gan; không vẽ tổn thương, mỡ hoặc dấu hiệu chẩn
+        đoán không có dữ liệu của người bệnh.
+    evidence_highlight: null
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S41
+    start_frame: 12620
+    duration_frames: 451
+    narration: Chỉ chờ xét nghiệm lại đơn thuần khi bác sĩ đã xác định rõ tác động
+      cấp gây bất thường. Đồng thời, phải có căn cứ rằng bất thường sẽ hết khi tác
+      động ấy qua đi. Thử lại lúc nào còn tùy mức tăng và bệnh cảnh của bạn, không
+      có một lịch chung cho mọi người.
+    on_screen_text: 'Chỉ chờ thử lại: rõ tác động cấp; có căn cứ bất thường sẽ hết
+      khi tác động qua đi'
+    script_line_id: N41
+    claim_id: E07
+    chapter_id: CH06
+    source_marker: '[2]'
+    visual: source_card
+    evidence_highlight: null
+    source_card:
+      source_id: R02_29122851
+      title: Guidelines on the management of abnormal liver blood tests
+      journal: Gut
+      year: 2018
+      pmid: '29122851'
+      doi: 10.1136/gutjnl-2017-314924
+      interpretation: Khi phát hiện xét nghiệm gan bất thường, bác sĩ cân nhắc tìm
+        nguyên nhân ngay; xét nghiệm lại có thể giúp theo dõi diễn tiến hoặc mức độ
+        nặng, tùy kết quả và bệnh cảnh. Chỉ chờ xét nghiệm lại đơn thuần phù hợp khi
+        có cơ sở rõ ràng cho rằng bất thường sẽ hết sau một tác động cấp đã xác định.
+    motion:
+      emphasis: scan-bracket-sweep
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S32
+    start_frame: 13071
+    duration_frames: 284
+    narration: Bạn đang dùng chế phẩm tự mua mà nghi gây hại gan? Hãy ngưng ngay chế
+      phẩm nghi ngờ đó và đi khám chuyên khoa gan mật. Đừng đợi uống hết rồi mới tính.
+    visual_takeaway: Sơ đồ chế phẩm tự mua nghi ngờ → ngưng → khám gan mật; thuốc
+      kê đơn không tự ngừng.
+    entrances:
+    - text: "Chế phẩm tự mua\tNghi hại gan\tNhận diện hộp"
+      start_frame: 0
+    - text: "Ngưng ngay\tChế phẩm đó\tKhông đợi hết"
+      start_frame: 90
+    - text: "Khám gan mật\tThuốc kê đơn\tKhông tự ngừng"
+      start_frame: 170
+    beats:
+    - at: Bạn đang dùng
+      focus: overview
+      labels: []
+      action: null
+    - at: gan? Hãy ngưng
+      focus: right_lobe
+      labels: []
+      action: null
+    - at: khám chuyên khoa
+      focus: left_lobe
+      labels: []
+      action: null
+    on_screen_text: Chế phẩm tự mua nghi ngờ → Ngưng → Khám gan mật
+    script_line_id: N32
+    claim_id: E05
+    chapter_id: CH07
+    source_marker: '[3, 4]'
+    visual: process_animation
+    anatomy:
+      subject: liver_organ
+      state: normal
+      severity: 0.0
+      motion: Toàn cảnh gan làm mốc cơ quan; không mô phỏng nguy cơ cá nhân, tác dụng
+        thuốc hoặc bảo đảm hồi phục. Hình chuyển focus nhẹ theo lời.
+    evidence_highlight: null
+    mascot_pose: welcome
+    visual_assets:
+    - path: assets/illustrations/keep-packaging.png
+      role: whiteboard
+      pose: null
+    - path: assets/brand/welcome.png
+      role: mascot
+      pose: welcome
+  - schema_version: '1.0'
+    id: S34
+    start_frame: 13355
+    duration_frames: 381
+    narration: Nếu vàng mắt, vàng da, nước tiểu sẫm, chảy máu bất thường hoặc lơ mơ,
+      bạn cần vào viện khẩn cấp. Đừng chờ hết hộp mát gan hay chờ lịch xét nghiệm
+      định kỳ. Mang theo thông tin thuốc và chế phẩm đang dùng.
+    entrances:
+    - text: 'Vàng da, tiểu sẫm; '
+      start_frame: 0
+    - text: 'chảy máu, lơ mơ; '
+      start_frame: 90
+    - text: vào viện khẩn
+      start_frame: 165
+    on_screen_text: Vàng da, tiểu sẫm; chảy máu, lơ mơ; vào viện khẩn
+    script_line_id: N34
+    claim_id: E05
+    chapter_id: CH07
+    source_marker: '[3, 4]'
+    visual: whiteboard
+    evidence_highlight: null
+    motion:
+      emphasis: marker-underline-title
+      emphasis_text: vào viện khẩn cấp
+    mascot_pose: caution
+    visual_assets:
+    - path: assets/illustrations/urgent-care-call.png
+      role: whiteboard
+      pose: null
+    - path: assets/brand/caution.png
+      role: mascot
+      pose: caution
+  - schema_version: '1.0'
+    id: S35
+    start_frame: 13736
+    duration_frames: 273
+    narration: Bạn có thể lưu câu hỏi này để mang tới phòng khám. Đợt tăng men của
+      tôi có thể do đâu, và cần kiểm tra thêm gì để biết gan đang làm việc ra sao?
+    visual_takeaway: 'Phiếu câu hỏi mang đi khám: nguyên nhân tăng men và cần kiểm
+      tra thêm gì.'
+    entrances:
+    - text: "Lưu câu hỏi\tMang đi khám\tGan mật"
+      start_frame: 0
+    - text: "Men tăng\tDo đâu?\tHỏi bác sĩ"
+      start_frame: 70
+    - text: "Kiểm tra gì?\tGan làm việc\tRa sao?"
+      start_frame: 160
+    beats:
+    - at: Bạn có thể
+      focus: overview
+      labels: []
+      action: null
+    - at: Đợt tăng men
+      focus: cell
+      labels: []
+      action: null
+    - at: cần kiểm tra thêm
+      focus: blood
+      labels: []
+      action: null
+    on_screen_text: 'Hỏi bác sĩ: men tăng do đâu? Cần kiểm tra gì?'
+    script_line_id: N35
+    claim_id: E01
+    chapter_id: CH07
+    source_marker: '[1, 2]'
+    visual: process_animation
+    anatomy:
+      subject: hepatic_synthesis_and_bile
+      state: normal
+      severity: 0.0
+      motion: Minh họa chức năng tổng hợp và bài tiết để hỗ trợ câu hỏi thực hành
+        mang đi khám.
+    evidence_highlight: null
+    visual_assets: []
+  - schema_version: '1.0'
+    id: S36
+    start_frame: 14009
+    duration_frames: 335
+    narration: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa.
+      Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng
+      mình. Cảm ơn bạn đã xem video!
+    on_screen_text: Thông tin tổng hợp; lưu ý y khoa; theo dõi kênh
+    script_line_id: N36
+    claim_id: null
+    chapter_id: CH07
+    source_marker: null
+    visual: brand_outro
+    evidence_highlight: null
+    mascot_pose: thumbs_up
+    visual_assets:
+    - path: assets/brand/pyh-logo.svg
+      role: brand
+      pose: null
+    - path: assets/brand/thumbs_up.png
+      role: mascot
+      pose: thumbs_up
+  visual_budget_profile: explain_first_v1
+  visual_budget_override: null
+  format_profile: youtube_long
+asset_manifest:
+  schema_version: '2.0'
+  assets:
+  - path: assets/illustrations/lab-slip.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường; không mang dữ kiện y khoa.
+      Chữ và nhãn chỉ do renderer vẽ rời; ảnh FLUX không có chữ, số hoặc nhãn.
+    sha256: dda04433789e2d665dcbe18438bea476b793c5691eee00f93b3132fbe8761ada
+    prompt: Medium close-up front view of one adult from chest to head occupying the
+      left half of a wide frame, holding an unmarked laboratory sheet, shoulders slightly
+      raised and eyes lowered toward the sheet. Clean 2D flat medical editorial illustration,
+      navy outlines, four-tone matte colors, gentle directional shading on a plain
+      warm cream background. Blank right half reserved for separate text overlay,
+      no text, no numbers. Unlabeled illustration only. No text, letters, numbers,
+      anatomical labels or captions. Flat matte colors, no 3D render, no plastic sheen,
+      no HDR or oversaturation.
+    seed: 31011
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '001'
+    rights_required: false
+    storyboard_role: whiteboard
+  - path: assets/illustrations/prescription-review.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường; không mang dữ kiện y khoa.
+      Chữ và nhãn chỉ do renderer vẽ rời; ảnh FLUX không có chữ, số hoặc nhãn.
+    sha256: a54b20671eaceefbc935efb58616857614d591843d823374f47d25ae0977ee4f
+    prompt: Close-up top-down view of one adult hand resting beside a blank folded
+      prescription sheet, hand and paper filling the left half of a wide frame, cropped
+      at the wrist. Keep the right half empty for a separate overlay. Clean 2D flat
+      editorial illustration, bold uniform dark-navy outline, four-tone cel shading,
+      soft directional shading, warm cream background, flat matte colors, no text,
+      letters, numbers, labels, captions, no 3D render or plastic sheen.
+    seed: 31031
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '001'
+    rights_required: false
+    storyboard_role: whiteboard
+  - path: assets/illustrations/keep-packaging.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường; không mang dữ kiện y khoa.
+      Chữ và nhãn chỉ do renderer vẽ rời; ảnh FLUX không có chữ, số hoặc nhãn.
+    sha256: b818a66841e918b7c616ea39a01a5d3ed266bbc14896fa2b4ce23e6b20f40cd0
+    prompt: Close-up top-down view of one adult hand placing a single closed unmarked
+      supplement carton into a plain tote bag, the hand and bag filling the left half
+      of a wide frame, cropped at the wrist. Keep the right half empty for a separate
+      overlay. Clean 2D flat editorial illustration, bold uniform dark-navy outline,
+      four-tone cel shading, soft directional shading, warm cream background, flat
+      matte colors, no text, letters, numbers, labels, captions, no 3D render or plastic
+      sheen.
+    seed: 31041
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '001'
+    rights_required: false
+    storyboard_role: whiteboard
+  - path: assets/brand/pyh-logo.svg
+    kind: flourish
+    semantic: false
+    classification_reason: null
+    sha256: ba2695c809d6b0f1ceaf3433e99556df961d482b8979c4849c500545a38aec4d
+    source: built_in:pyh-logo
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '001'
+    rights_required: false
+    storyboard_role: brand
+  - path: assets/illustrations/clinic-preparation.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường; không mang dữ kiện y khoa.
+      Chữ và nhãn chỉ do renderer vẽ rời; ảnh FLUX không có chữ, số hoặc nhãn.
+    sha256: null
+    prompt: 'Top-down close-up of one adult hand laying a blank folded medical document
+      on a plain desk, the hand and document occupying the left two-thirds of a wide
+      frame, cropped at the wrist. Leave the upper edge and right third clear. One
+      simple preparation action, no medical equipment or test results. Clean 2D flat
+      medical editorial illustration, bold uniform dark-navy outline, flat 2D matte
+      colors, at most three accent colors, off_white #F7F4EC background with uniform
+      navy #12304A outlines, no gradients, no shadows, no grain, flat matte colors,
+      no text, letters, numbers, labels or captions, no 3D render, no plastic sheen,
+      no HDR or oversaturation.'
+    seed: 31052
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '001'
+    rights_required: false
+    storyboard_role: whiteboard
+  - path: assets/illustrations/urgent-care-call.png
+    kind: illustration
+    semantic: false
+    classification_reason: Minh họa bối cảnh đời thường; không mang dữ kiện y khoa.
+      Chữ và nhãn chỉ do renderer vẽ rời; ảnh FLUX không có chữ, số hoặc nhãn.
+    sha256: null
+    prompt: 'Medium full shot at eye level of one adult stepping through a plain open
+      clinic doorway, the adult occupying the left two-thirds of a wide frame, cropped
+      just below the knees. One hand holds a plain closed document pouch against the
+      torso, body leaning forward into the doorway. Leave the upper edge and right
+      third clear. No signage, no medical symbols, no phone and no diagnostic features.
+      Clean 2D flat medical editorial illustration, bold uniform dark-navy outline,
+      flat 2D matte colors, at most three accent colors, off_white #F7F4EC background
+      with uniform navy #12304A outlines, no gradients, no shadows, no grain, flat
+      matte colors, no text, letters, numbers, labels or captions, no 3D render, no
+      plastic sheen, no HDR or oversaturation.'
+    seed: 31062
+    source: generated:flux2-klein-4b
+    license: Apache-2.0
+    creator: PYH / FLUX.2 klein 4B
+    revision: '001'
+    rights_required: false
+    storyboard_role: whiteboard
+  - path: assets/brand/blank_board.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 5bfa76642794b97458948208601c3445912af31fa42820f55f2131ccd6e73125
+    source: repository:assets/brand/mascot/blank_board.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '001'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/caution.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 76e6e2ee49e0c4817dddcaa448dc6248be07eb62b24f562c40f882514ae1173f
+    source: repository:assets/brand/mascot/caution.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '001'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/explain.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 156edb47bae626e527597a09b3ab0ee7d26773181a90f24475f0fefca830075a
+    source: repository:assets/brand/mascot/explain.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '001'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/surprised.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 00e28c112bcbcaef7fc4a2db4350f8824a52e8e2f0c090c030ab8af672bd0391
+    source: repository:assets/brand/mascot/surprised.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '001'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/thumbs_up.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 147f9995f416fe79de394d2b78f75b858ddf63d44323a546e8713397dbf70e14
+    source: repository:assets/brand/mascot/thumbs_up.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '001'
+    rights_required: false
+    storyboard_role: mascot
+  - path: assets/brand/welcome.png
+    kind: mascot_reaction
+    semantic: false
+    classification_reason: null
+    sha256: 43012ce82cd3a392daf8d2473a3b3e36d4605be6e9166586402e493b09849ef7
+    source: repository:assets/brand/mascot/welcome.png
+    license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+    creator: Protect Your Health
+    revision: '001'
+    rights_required: false
+    storyboard_role: mascot
+render_input:
+  r5_assets: null
+  scenes:
+  - id: S01
+    visual: anatomy_animation
+    narration: Thấy ALT, AST tăng, khoan vội mua đồ mát gan bạn nhé. Hai con số ấy
+      có thể tăng khi gan bị tổn thương, để men bên trong các tế bào thoát ra máu.
+      Nghe tên mát gan cứ tưởng mua về là dịu ngay. Có điều, uống thêm một chế phẩm
+      thảo dược lại có thể thêm nguy cơ tổn thương gan. Vậy tờ phiếu đang báo điều
+      gì, và vì sao thứ mình mua để bổ lại có thể gây hại?
+    on_screen_text: Men gan tăng; khoan mua mát gan; tìm nguyên nhân
+    anatomy3d: null
+    shots: []
+  - id: S02
+    visual: process_animation
+    narration: Nếu bạn đang uống thuốc mỡ máu hay huyết áp bác sĩ kê đơn, đừng thấy
+      men gan nhích lên mà tự bỏ ngang. Cầm phiếu xét nghiệm bất thường thì lo là
+      dễ hiểu. Nhưng giữ hay đổi thuốc kê đơn cần để bác sĩ trực tiếp rà soát.
+    on_screen_text: 'Thuốc kê đơn: không tự ngưng; hỏi bác sĩ điều trị'
+    anatomy3d: null
+    shots: []
+  - id: S03
+    visual: anatomy_animation
+    narration: Chữ nóng gan chưa trả lời được vì sao men tăng. Bác sĩ cần tìm nguyên
+      nhân từ viêm gan virus B, C, gan nhiễm mỡ, rượu tới thuốc hay thực phẩm bổ sung
+      đang dùng. Cùng một dòng xét nghiệm bất thường mà cách xử lý có thể khác nhau.
+      Nếu mình chọn ngay một hộp mát gan trước khi biết nguyên nhân, cái tên trên
+      hộp đã quyết định hộ mình quá nhiều rồi.
+    on_screen_text: 'Men gan tăng: tìm nguyên nhân trước'
+    anatomy3d: null
+    shots: []
+  - id: S04
+    visual: anatomy_animation
+    narration: ALT và AST là enzyme, những công cụ làm việc bên trong tế bào gan.
+      Tế bào có lớp màng bao bọc và nằm cạnh các mạch máu nhỏ. Khi màng còn lành lặn,
+      phần lớn men ở trong tế bào; xét nghiệm lại đo lượng men có trong máu. Giống
+      như dụng cụ ở trong xưởng, còn mình đứng ngoài đường kiểm tra xem có bao nhiêu
+      dụng cụ lọt ra ngoài. Men không phải cặn bẩn để mình uống trà rửa trôi.
+    on_screen_text: 'Màng lành: phần lớn ALT, AST ở trong tế bào'
+    anatomy3d: null
+    shots: []
+  - id: S06
+    visual: anatomy_animation
+    narration: ALT chủ yếu có ở gan, nhưng vẫn có một ít ở nơi khác. Còn AST có nhiều
+      cả trong cơ bắp và tim. Nên nếu bạn thấy riêng dòng AST tăng, bác sĩ còn phải
+      xem men ấy có thể đến từ đâu. Hai dòng nằm cạnh nhau trên phiếu, nhưng không
+      thể đọc một dòng rồi kết luận thay cho dòng kia.
+    on_screen_text: ALT chủ yếu ở gan; AST còn ở cơ vân, cơ tim
+    anatomy3d: null
+    shots: []
+  - id: S08
+    visual: process_animation
+    narration: Tên xét nghiệm chức năng gan dễ làm mình hiểu lầm. ALT, AST tăng có
+      thể báo hiệu tổn thương tế bào gan, nhưng như mình vừa nói, men còn có thể đến
+      từ ngoài gan. Còn gan có sản xuất đủ đạm, tạo các chất giúp máu đông và bài
+      tiết qua mật hay không? Bác sĩ cần cân nhắc những chỉ số khác để đánh giá các
+      công việc ấy. Đọc men tăng thành gan đã mất từng ấy phần chức năng thì sai ngay
+      từ cách đọc phiếu.
+    on_screen_text: Men tăng ≠ mức mất chức năng gan
+    anatomy3d: null
+    shots: []
+  - id: S11
+    visual: comparison
+    narration: Khi tế bào gan bị tổn thương hoặc chết, ALT và AST bên trong được giải
+      phóng vào máu. Nhưng lượng men đo được không cho mình đếm chính xác bao nhiêu
+      tế bào đã hỏng.
+    on_screen_text: Tế bào tổn thương giải phóng men; không đếm số tế bào từ mức men
+    anatomy3d: null
+    shots: []
+  - id: S12
+    visual: anatomy_animation
+    narration: Chữ thảo dược nghe hiền, nhưng thảo dược cũng có thể gây tổn thương
+      gan. Đã có người phải điều trị vì chính thứ họ uống thêm. Cái tên bổ gan trên
+      hộp đâu bảo đảm được rằng gan sẽ chịu được những gì bên trong. Tuy vậy, cũng
+      không thể gom mọi sản phẩm thảo dược thành một loại rồi bảo loại nào cũng độc.
+    on_screen_text: Thảo dược cũng có thể gây tổn thương gan; không phải mọi sản phẩm
+      đều độc
+    anatomy3d: null
+    shots: []
+  - id: S17
+    visual: source_card
+    narration: Có những lọ người bệnh mang đến sau khi gan bị tổn thương, đem kiểm
+      tra mới thấy thuốc tây không ghi trên nhãn, có mẫu còn nhiễm kim loại nặng.
+      Bạn tưởng chỉ uống vài loại cây, hóa ra có thể đang uống thêm thuốc mà mình
+      chẳng biết tên.
+    on_screen_text: 386 chế phẩm / 91 ca tổn thương gan; 27,7% trộn thuốc; không đại
+      diện mọi sản phẩm
+    anatomy3d: null
+    shots: []
+  - id: S18
+    visual: anatomy_animation
+    narration: Hà thủ ô và chiết xuất trà xanh cô đặc đều đã có trường hợp gây tổn
+      thương gan. Viên chiết xuất cô đặc khác với chén trà pha thường ngày; nguy cơ
+      của dạng này không thể áp nguyên sang dạng kia.
+    on_screen_text: Hà thủ ô; chiết xuất trà xanh cô đặc; không đánh đồng trà pha
+    anatomy3d: null
+    shots: []
+  - id: S19
+    visual: process_animation
+    narration: Khi nghi tổn thương gan do thuốc hoặc thảo dược, bác sĩ còn phải loại
+      trừ những nguyên nhân khác. Có người đang dùng sản phẩm bổ sung nhưng đồng thời
+      cũng cần kiểm tra viêm gan virus hay gan nhiễm mỡ. Thấy men tăng sau khi uống
+      một sản phẩm là chi tiết cần kể, chưa đủ để tự kết luận sản phẩm ấy là thủ phạm.
+    on_screen_text: 'Uống trước, men tăng sau: cần kể bác sĩ; chưa đủ kết luận thủ
+      phạm'
+    anatomy3d: null
+    shots: []
+  - id: S20
+    visual: timelapse
+    narration: 'Giả sử uống hết một hộp bổ gan, lần thử máu sau ALT trở về bình thường.
+      Bạn dễ thở phào: vậy gan hết bệnh rồi! Có điều, một số người đã xơ hóa đáng
+      kể, thậm chí xơ gan, vẫn có ALT trong khoảng tham chiếu. Con số men trong máu
+      và sẹo ở mô gan là hai chuyện khác nhau. Bác sĩ đánh giá xơ hóa theo bệnh gan
+      và nguy cơ của bạn; men bình thường tự nó không kết luận có xơ hay đã hết xơ.'
+    on_screen_text: Men trong ngưỡng bình thường vẫn có thể có xơ hóa nặng
+    anatomy3d: null
+    shots: []
+  - id: S23
+    visual: timelapse
+    narration: Nếu vốn đã có bệnh gan mạn, người bệnh có thể gặp thêm một đợt suy
+      gan đột ngột sau tổn thương liên quan chế phẩm thảo dược hoặc thay thế. Đổi
+      từ gói lá sang lọ bổ khác rồi chờ con số hạ xuống có thể làm chậm việc chăm
+      sóc y tế cần thiết.
+    on_screen_text: Có thể suy gan cấp trên nền gan mạn
+    anatomy3d: null
+    shots: []
+  - id: S28
+    visual: source_card
+    narration: Tổn thương gan do thảo dược có ca nặng đến mức phải ghép gan, thậm
+      chí tử vong. Đây là hậu quả ở người đã bị tổn thương gan; không phải ai dùng
+      thảo dược cũng sẽ gặp như vậy.
+    on_screen_text: 936 ca tổn thương gan đã báo cáo; ghép gan 6,6%; tử vong 10,4%;
+      không là nguy cơ chung
+    anatomy3d: null
+    shots: []
+  - id: S24
+    visual: source_card
+    narration: Vậy viên silymarin chuẩn hóa ở nhà thuốc giúp được gì? Ở một số người
+      gan nhiễm mỡ hoặc viêm gan virus, nó có thể làm ALT, AST giảm nhẹ, nhưng chưa
+      rõ người bệnh có khỏe hơn nhờ mức giảm ấy không. Với tổn thương gan do thuốc
+      hoặc bệnh gan do rượu, lợi ích bảo vệ gan cũng chưa chắc. Chưa đủ để khuyên
+      ai thấy men tăng cũng mua uống, càng không thể uống viên bổ rồi yên tâm nhậu
+      tiếp.
+    on_screen_text: 'Silymarin: men giảm nhẹ; lợi ích chưa rõ; không thay tìm nguyên
+      nhân'
+    anatomy3d: null
+    shots: []
+  - id: S30
+    visual: source_card
+    narration: Còn thuốc mỡ máu statin bác sĩ đã kê thì sao? Tổn thương gan nặng do
+      nhóm thuốc này hiếm gặp; tăng men nhẹ khi dùng có thể tự ổn định. Người gan
+      nhiễm mỡ vẫn có thể dùng statin an toàn khi được bác sĩ đánh giá phù hợp. Chuyện
+      giữ, đổi hay ngừng thuốc cần bác sĩ quyết định.
+    on_screen_text: Statin kê đơn; không tự ngừng; bác sĩ quyết định
+    anatomy3d: null
+    shots: []
+  - id: S27
+    visual: process_animation
+    narration: Giờ cầm tờ phiếu lên nhé. Mình đọc hai dòng ALT, AST thế nào, rồi mang
+      theo những gì tới buổi khám?
+    on_screen_text: Đọc phiếu; chuẩn bị buổi khám
+    anatomy3d: null
+    shots: []
+  - id: S42
+    visual: anatomy_animation
+    narration: Một phiếu giả định ghi ALT 240 U/L, giới hạn trên 40 U/L, tức tăng
+      6 lần. Với AST, bạn cũng tính theo giới hạn trên và đơn vị ở đúng dòng AST trên
+      phiếu của mình nhé.
+    on_screen_text: Phiếu giả định • ALT và AST là hai dòng riêng
+    anatomy3d: null
+    shots: []
+  - id: S43
+    visual: comparison
+    narration: Tính được mức tăng rồi. Nhưng nếu mình vẫn thấy khỏe thì có thể để
+      đó, chờ lần khám định kỳ không?
+    on_screen_text: Vẫn thấy khỏe; có thể chờ lần khám định kỳ không?
+    anatomy3d: null
+    shots: []
+  - id: S45
+    visual: source_card
+    narration: Có người vẫn thấy khỏe, nhưng xét nghiệm gan đã bất thường nhiều hoặc
+      cho thấy gan giảm khả năng tạo các chất giúp máu đông. Những trường hợp ấy cần
+      bác sĩ đánh giá khẩn để cân nhắc chuyển viện, dù người bệnh chưa thấy triệu
+      chứng.
+    on_screen_text: Chưa có triệu chứng vẫn có thể cần đánh giá khẩn
+    anatomy3d: null
+    shots: []
+  - id: S46
+    visual: anatomy_animation
+    narration: 'Với phiếu vừa rồi, bạn nên liên hệ bác sĩ sớm. Bạn có thể hỏi: Tôi
+      chưa thấy triệu chứng, nhưng kết quả này có cần đánh giá khẩn không? Bác sĩ
+      sẽ xem toàn bộ kết quả cùng tình trạng của bạn; sáu lần trong ví dụ không phải
+      mốc nhập viện chung.'
+    on_screen_text: Liên hệ bác sĩ sớm; hỏi mức khẩn; bước tiếp theo tùy bệnh cảnh
+    anatomy3d: null
+    shots: []
+  - id: S37
+    visual: whiteboard
+    narration: Khi liên hệ bác sĩ, bạn chuẩn bị luôn phiếu xét nghiệm cũ và mới, đủ
+      đơn vị cùng khoảng tham chiếu. Mang tới buổi khám với đơn thuốc và bao bì sản
+      phẩm đang dùng. Kể cả gói lá hay viên bổ mua thêm nhé. Có món mình vẫn gọi là
+      đồ bổ nên dễ quên kể, đến lúc bác sĩ hỏi chỉ nhớ mang máng một hộp màu gì đó.
+    on_screen_text: Phiếu · đơn · bao bì · cả đồ bổ
+    anatomy3d: null
+    shots: []
+  - id: S40
+    visual: process_animation
+    narration: Bạn ghi thêm ngày bắt đầu uống, những lần ngừng hoặc đổi liều nếu còn
+      nhớ. Viên tự mua bắt đầu trước hay sau lần thử máu thấy men tăng? Những mốc
+      ấy giúp bác sĩ đối chiếu với phiếu xét nghiệm, rõ hơn câu tôi uống cũng lâu
+      rồi.
+    on_screen_text: Ghi ngày thực tế; không tự đổi thuốc; thứ tự thời gian chưa chứng
+      minh nhân quả
+    anatomy3d: null
+    shots: []
+  - id: S31
+    visual: whiteboard
+    narration: Mang hồ sơ ấy tới buổi khám Tiêu hóa, Gan mật, bác sĩ có thể hỏi thêm
+      về bia rượu và cân nhắc đánh giá gan nhiễm mỡ tùy bệnh cảnh. Bác sĩ còn cân
+      nhắc xét nghiệm sàng lọc viêm gan B, C, vì hai dòng ALT, AST chưa cho biết bạn
+      có mắc những bệnh này hay không.
+    on_screen_text: Khám Tiêu hóa–Gan mật; rà bệnh sử; cân nhắc sàng lọc B, C
+    anatomy3d: null
+    shots: []
+  - id: S38
+    visual: source_card
+    narration: Riêng kết quả sàng lọc viêm gan C, nếu dương tính thì còn cần xét nghiệm
+      xác nhận theo chỉ định của bác sĩ.
+    on_screen_text: 'Sàng lọc C dương tính; xét nghiệm xác nhận: PCR'
+    anatomy3d: null
+    shots: []
+  - id: S39
+    visual: anatomy_animation
+    narration: Siêu âm bụng giúp xem hình ảnh gan và đường mật. Bác sĩ tìm dấu hiệu
+      gan nhiễm mỡ trên siêu âm, rồi ghép kết quả với bệnh sử bạn vừa kể để chọn bước
+      kiểm tra tiếp theo.
+    on_screen_text: Siêu âm gan mật; kết hợp bệnh sử và xét nghiệm
+    anatomy3d: null
+    shots: []
+  - id: S41
+    visual: source_card
+    narration: Chỉ chờ xét nghiệm lại đơn thuần khi bác sĩ đã xác định rõ tác động
+      cấp gây bất thường. Đồng thời, phải có căn cứ rằng bất thường sẽ hết khi tác
+      động ấy qua đi. Thử lại lúc nào còn tùy mức tăng và bệnh cảnh của bạn, không
+      có một lịch chung cho mọi người.
+    on_screen_text: 'Chỉ chờ thử lại: rõ tác động cấp; có căn cứ bất thường sẽ hết
+      khi tác động qua đi'
+    anatomy3d: null
+    shots: []
+  - id: S32
+    visual: process_animation
+    narration: Bạn đang dùng chế phẩm tự mua mà nghi gây hại gan? Hãy ngưng ngay chế
+      phẩm nghi ngờ đó và đi khám chuyên khoa gan mật. Đừng đợi uống hết rồi mới tính.
+    on_screen_text: Chế phẩm tự mua nghi ngờ → Ngưng → Khám gan mật
+    anatomy3d: null
+    shots: []
+  - id: S34
+    visual: whiteboard
+    narration: Nếu vàng mắt, vàng da, nước tiểu sẫm, chảy máu bất thường hoặc lơ mơ,
+      bạn cần vào viện khẩn cấp. Đừng chờ hết hộp mát gan hay chờ lịch xét nghiệm
+      định kỳ. Mang theo thông tin thuốc và chế phẩm đang dùng.
+    on_screen_text: Vàng da, tiểu sẫm; chảy máu, lơ mơ; vào viện khẩn
+    anatomy3d: null
+    shots: []
+  - id: S35
+    visual: process_animation
+    narration: Bạn có thể lưu câu hỏi này để mang tới phòng khám. Đợt tăng men của
+      tôi có thể do đâu, và cần kiểm tra thêm gì để biết gan đang làm việc ra sao?
+    on_screen_text: 'Hỏi bác sĩ: men tăng do đâu? Cần kiểm tra gì?'
+    anatomy3d: null
+    shots: []
+  - id: S36
+    visual: brand_outro
+    narration: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa.
+      Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng
+      mình. Cảm ơn bạn đã xem video!
+    on_screen_text: Thông tin tổng hợp; lưu ý y khoa; theo dõi kênh
+    anatomy3d: null
+    shots: []

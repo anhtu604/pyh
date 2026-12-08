@@ -855,8 +855,13 @@ def _assignment_needs_doctor(
         if reappeared:
             open_ids = {issue['issue_id'] for issue in _open_issues(work.latest, 'at')}
             prior = {**prior, 'context': [item for item in prior['context'] if item['code'] in open_ids]}
-        reason = ('Trạm 12 vẫn thấy lỗi sau khi dựng lại. Bác sĩ muốn xử lý thế nào?' if reappeared
-                  else 'Lượt sửa chưa được kiểm tra xong. Bác sĩ muốn xử lý thế nào?')
+        saved_status = work.saved.get('status')
+        if saved_status == 'attempted':
+            reason = 'Lượt giao sửa trước đó thất bại hoặc chưa áp dụng được thay đổi. Bác sĩ muốn xử lý thế nào?'
+        elif reappeared:
+            reason = 'Trạm 12 vẫn thấy lỗi sau khi dựng lại. Bác sĩ muốn xử lý thế nào?'
+        else:
+            reason = 'Lượt sửa chưa được kiểm tra xong. Bác sĩ muốn xử lý thế nào?'
         _ask_again(root, work, prior, reason=reason,
                    allow_text=bool(_owner_targets(project, work)[0]), company=company)
     else:
@@ -1317,8 +1322,17 @@ def run(root: Path, project: Path, work: Work, company, invoke) -> None:
         else:
             _ask(root, work, _fallback(work, 'Cần xác nhận lại hướng xử lý của bác sĩ.'), company=company)
     else:
-        reason = ('Issue vẫn mở sau khi giao sửa.' if work.saved['status'] != 'interrupted'
-                  else 'Hội chẩn bị gián đoạn trước khi có quyết định.')
+        saved_status = work.saved.get('status')
+        if saved_status == 'interrupted':
+            reason = 'Hội chẩn bị gián đoạn trước khi có quyết định.'
+        elif saved_status == 'attempted':
+            reason = 'Lượt giao sửa trước đó thất bại hoặc chưa áp dụng được bản sửa.'
+        elif saved_status == 'ready':
+            reason = 'Hội chẩn đã giao sửa nhưng lượt sửa chưa được thực thi.'
+        elif work.latest.get('round', 0) <= work.saved.get('round', 0):
+            reason = 'Đã giao sửa nhưng chưa có lượt dựng lại và chấm lại mới.'
+        else:
+            reason = 'Issue vẫn mở sau khi đã sửa và chấm lại.'
         _activity(root, work, f'Hội chẩn chuyển issue {work.request.issue.issue_id} sang luồng tự xử lý. {reason}')
         _assignment_needs_doctor(root, project, work, reason, company=company)
 

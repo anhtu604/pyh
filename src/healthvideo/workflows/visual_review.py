@@ -54,6 +54,8 @@ STYLE_ERROR_CODES: dict[str, str] = {
     'style_zoom': 'Phóng to y khoa dùng cross-fade chồng mờ thay vì kính lúp hoặc lệch vùng nguồn',
     'style_hands': 'Bàn tay sai giải phẫu (sai số ngón, ngón cái lệch chỗ, ngón quá dài/dính/chồng, cổ tay đứt khúc)',
     'style_rights': 'Ảnh có logo, nhãn thương hiệu, chữ thương hiệu, khuôn mặt người thật dễ nhận ra hoặc nhân vật có bản quyền',
+    'style_anatomy_defect': 'Lỗi tạo hình AI (mặt trống không mắt mũi miệng, tay cụt/lơ lửng, vật thể xuyên/dính phi lý như bút xuyên đồng hồ cát, cân không kim, thước đứt rời, sổ đặt đè đĩa)',
+    'style_content_mismatch': 'Hình nghèo nàn (khối/bìa hồ sơ trống) hoặc lệch/trái ngược lời đọc (ví dụ sơ đồ mũi tên ngược câu phủ định như Cơ xương -> Máu -> Khối u khi lời nói không ngoạm cơ)',
 }
 MASCOT_POSES: frozenset[str] = frozenset({
     'welcome', 'explain', 'point_up', 'thinking', 'surprised',
@@ -98,7 +100,7 @@ def validate_style_issues(row: dict) -> list[str]:
                 raise ValueError(f'Unknown style error code: {code!r}')
             if code not in codes:
                 codes.append(code)
-    for blocking_code in ('style_hands', 'style_rights'):
+    for blocking_code in ('style_hands', 'style_rights', 'style_anatomy_defect', 'style_content_mismatch'):
         if blocking_code in codes and row.get('decision') == 'select':
             raise ValueError(
                 f'Visual review cannot select a candidate with {blocking_code}; reject and provide new_prompt'

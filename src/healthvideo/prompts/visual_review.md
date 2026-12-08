@@ -9,6 +9,7 @@ Mục tiêu: xem thật mọi ảnh ứng viên và contact sheet trước khi P
 Dùng công cụ xem ảnh để mở TỪNG candidate và MỌI `contact_sheets[].path` trong index.
 Không suy đoán nội dung ảnh từ tên file hay prompt. Ghi trung thực những gì đã xem.
 Kiểm từng ảnh/FLUX theo mục 1: nền `off_white #F7F4EC`, nét/chữ `navy #12304A` phẳng 2D matte, nhấn `teal #18A6A6` / `yellow #F4B942`, tối đa 3 màu nổi, không đỏ báo động, không gradient/bóng đổ/grain/chữ AI trong minh họa; hình khoa học có phép giữ màu giải phẫu khi cần; FLUX chỉ cho cảnh đời sống (không dùng FLUX cho hình y khoa).
+Kiểm bắt buộc lỗi tạo hình AI và lệch lời đọc ở MỌI ảnh/cảnh: bắt lỗi mặt trống không mắt mũi miệng, tay cụt/giấu sau bàn, bút chì đâm xuyên đồng hồ cát, gọng kính xuyên kính lúp, sổ đặt đè đĩa, cân không kim/thước dây đứt rời (`style_anatomy_defect`); bắt hình nghèo nàn như bìa hồ sơ chỉ là 2 khối chữ nhật trống hoặc sơ đồ/minh họa trái ngược lời đọc như mũi tên `Cơ xương → Máu → Khối u` khi lời đọc phủ định "đừng hiểu khối u đang ngoạm cơ" (`style_content_mismatch`). Gặp các lỗi này PHẢI `reject` kèm `new_prompt` sửa bố cục cụ thể, cấm `select`.
 Kiểm bắt buộc bàn tay ở mọi ảnh/FLUX có bàn tay: đếm ngón trên từng bàn tay (đúng 5 ngón mỗi tay, ngón cái đúng chỗ, độ dài ngón hợp lý, không dính/chồng, tay không quá to dính vào tờ giấy/đồ vật), cổ tay/cẳng tay liền mạch. Sai thì ghi `style_hands` vào `style_issues` và `reject`; không chọn ảnh tay sai "cho xong". Nếu cả ba ứng viên tay sai: `reject` và `new_prompt` phải đổi bố cục để KHÔNG có tay (đặt vật lên bàn, không thấy tay — `no hands in frame`) hoặc tay ở xa/bị che một phần (`hands partially out of frame / hidden`).
 Kiểm bắt buộc bản quyền và thương hiệu ở MỌI ảnh (kể cả khi prompt và provenance trông vô hại): soi logo, nhãn/nhãn hiệu trên chai lọ thuốc hoặc bao bì, chữ thương hiệu, khuôn mặt người thật dễ nhận ra, nhân vật hoạt hình/phim có bản quyền. Nếu thấy bất kỳ dấu hiệu nào, ghi `style_rights` kèm mô tả rõ thấy gì vào `style_issues` và `reject` (không được `select`); `new_prompt` phải đổi bố cục để loại bỏ hoàn toàn (chai lọ nhãn trống `blank unbranded label`, bỏ vật có nhãn, tránh khuôn mặt người thật).
 Kiểm và chọn tư thế mascot theo bảng 9 tư thế mục 2 (`welcome`, `explain`, `point_up`, `thinking`, `surprised`, `caution`, `myth_bust`, `blank_board`, `thumbs_up`) khớp đúng ý lời đọc.
@@ -27,14 +28,12 @@ scenes:
     mascot_pose: explain # tư thế mascot mục 2 (tùy chọn nếu cảnh có mascot)
     reason: "Nêu bộ phận nhìn thấy và liên hệ trực tiếp với lời thoại"
     layout_issues: [] # mô tả vấn đề bố cục nhìn thấy, nếu có
-    style_issues: [] # mã lệch phong cách: style_palette, style_typography, style_mascot_pose, style_stroke, style_medical_art, style_caption, style_zoom, style_hands, style_rights (kèm ": mô tả" nếu cần)
+    style_issues: [] # mã lệch phong cách: style_palette, style_typography, style_mascot_pose, style_stroke, style_medical_art, style_caption, style_zoom, style_hands, style_rights, style_anatomy_defect, style_content_mismatch (kèm ": mô tả" nếu cần)
     new_prompt: null # reject: prompt mới cụ thể bằng tiếng Anh, no text
 ```
 Chỉ quyết định các asset chưa có `selected` hoặc `fallback`; vòng sau chỉ mở ảnh mới của asset còn chờ và contact sheet làm ngữ cảnh. Cảnh đã chọn giữ nguyên, không chấm lại. Báo cáo có thể chỉ gồm cảnh còn chờ; Python giữ quyết định cũ. Không nêu lỗi mới ở cảnh không đổi, trừ an toàn y khoa nghiêm trọng ghi `blocking_safety: true` và lý do, dừng chờ bác sĩ. Cảnh dùng chung ảnh phải chọn giống nhau.
 Nếu cả ba ảnh sai chủ đề: reject và prompt mới; không chọn ảnh sai cho xong.
-Mức độ nghiêm khắc (bác sĩ 2026-12-06: đừng chặn vì lỗi nhỏ): ngoài các điểm bắt buộc reject ở trên (bàn tay sai, bản
-quyền/thương hiệu, sai chủ đề, sai giải phẫu, gây hiểu nhầm), hãy `select` ứng viên tốt nhất khi chỉ còn lỗi nhỏ không đổi
-nghĩa (chi tiết phụ hơi lệch màu/nét, bố cục chưa tối ưu, vật nền nhỏ thừa); ghi lỗi nhỏ vào `style_issues` để tham khảo.
+Mức độ nghiêm khắc (bác sĩ 2026-12-06: đừng chặn vì lỗi nhỏ): ngoài các điểm bắt buộc reject ở trên (bàn tay sai, bản quyền/thương hiệu, lỗi tạo hình AI/mặt trống/xuyên vật thể, hình nghèo nàn hoặc trái lời đọc, sai chủ đề, sai giải phẫu, gây hiểu nhầm), hãy `select` ứng viên tốt nhất khi chỉ còn lỗi nhỏ không đổi nghĩa (chi tiết phụ hơi lệch màu/nét, bố cục chưa tối ưu, vật nền nhỏ thừa); ghi lỗi nhỏ vào `style_issues` để tham khảo.
 D4 hình tối đa 3 lần chấm/revision (đầu + hai lần sửa). Cùng issue mở hai lần dừng sớm; hết vòng dừng, giữ chưa đạt và trình brief/bằng chứng qua coordinator cho bác sĩ, không tự submit gate. Thiếu hình/mapping/quyền trả storyboard_director/medical_expert, không tự vẽ cơ quan fallback hoặc chọn ảnh sai.
 Không tự chạy lại GPU, không đổi trạng thái workflow; Python sẽ áp dụng báo cáo và dựng lại.
 Các vấn đề bố cục vẫn phải ghi để bác sĩ xem; không tự duyệt cổng y khoa hay video.

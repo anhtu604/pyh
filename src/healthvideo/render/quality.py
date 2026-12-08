@@ -224,8 +224,13 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
     from healthvideo.render.beats import visual_rhythm_qa
 
     sources, shots, groups = [], [], {"story": [], "mechanism": []}
+    card_intervals: list[FrameInterval] = []
+    seen_illustrations: set[str] = set()
     appearances: dict[tuple[str, str], list[tuple[int, int, Scene, str]]] = {}
     for scene in resolved.scenes:
+        scene_illustrations: set[str] = {
+            ref.path for ref in scene.visual_assets if ref.path.startswith("assets/illustrations/")
+        }
         for finding in scene_anatomy_topic_findings(scene):
             issues.append(
                 _Issue(
@@ -253,6 +258,12 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                                              start_frame=start, end_frame=end))
             if shot.kind in groups:
                 groups[shot.kind].append(end-start)
+            shot_illustrations = {p for p in shot.asset_paths if p.startswith("assets/illustrations/")}
+            scene_illustrations.update(shot_illustrations)
+            if shot.component in {"TakeawayCard", "CreditCard"} or (
+                shot.component == "StoryShot" and any(p in seen_illustrations for p in shot_illustrations)
+            ):
+                card_intervals.append(FrameInterval(start_frame=start, end_frame=end))
             for window in shot.text_windows:
                 sources.append(QualitySourceInterval(scene_id=scene.id, shot_id=shot.id, kind=window.kind,
                     start_frame=scene.start_frame+window.start_frame, end_frame=scene.start_frame+window.end_frame))
@@ -286,6 +297,8 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                     if last-first > D2_ACTION_STEP_SECONDS[1]*30:
                         issues.append(_issue(scene, shot.id, first, last, "D2 causal action gap exceeds 6s",
                                              rule="r5.d2.causal_gap"))
+        if scene.clip_only is None:
+            seen_illustrations.update(scene_illustrations)
     # A continuously visible card cannot reset its clock by splitting its data
     # into several overlapping/touching windows or adjacent shots/scenes.
     for intervals in appearances.values():
@@ -300,8 +313,12 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                                      f"D1 continuous text exceeds {D1_MAX_TEXT_SECONDS}s",
                                      rule="r5.d1.continuous_text"))
     union: list[FrameInterval] = []
-    for interval in sorted((s for s in sources if s.kind not in {"label", "scale_bar"}),
-                           key=lambda s: (s.start_frame, s.end_frame)):
+    text_intervals = [
+        *(FrameInterval(start_frame=s.start_frame, end_frame=s.end_frame)
+          for s in sources if s.kind not in {"label", "scale_bar"}),
+        *card_intervals,
+    ]
+    for interval in sorted(text_intervals, key=lambda s: (s.start_frame, s.end_frame)):
         if union and interval.start_frame <= union[-1].end_frame:
             union[-1] = FrameInterval(start_frame=union[-1].start_frame,
                                      end_frame=max(union[-1].end_frame, interval.end_frame))
@@ -323,7 +340,8 @@ def validate_r5_quality(report: QualityReport, *, estimated: bool) -> None:
     location = ", ".join(f"{s.scene_id}/{s.shot_id}" for s in report.shot_intervals)
     prefix = f"Scene/shot {location} frame [0,{report.denominator_frames}): "
     if report.numerator_frames*100 > report.denominator_frames*D1_MAX_TEXT_PERCENT:
-        message = (f"D1 text {report.numerator_frames}/{report.denominator_frames} exceeds "
+        pct = report.numerator_frames * 100 / report.denominator_frames
+        message = (f"D1 text {report.numerator_frames}/{report.denominator_frames} ({pct:.1f}%) exceeds "
                    f"{D1_MAX_TEXT_PERCENT}%")
         issues.append(prefix + message + "; owner=storyboard_director")
         findings.append(_Issue(issues[-1], tuple(dict.fromkeys(s.scene_id for s in report.shot_intervals)),

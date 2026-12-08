@@ -8,6 +8,26 @@ from healthvideo.render.input import RenderInput
 
 SUBTITLES_NAME = 'subtitles.vi.srt'
 
+_VI_UNBREAKABLE_COMPOUNDS: frozenset[str] = frozenset({
+    'nghiên cứu', 'bác sĩ', 'bệnh nhân', 'ung thư', 'khối u', 'điều trị',
+    'tế bào', 'cơ quan', 'cơ thể', 'dinh dưỡng', 'sức khỏe', 'sức khoẻ',
+    'xét nghiệm', 'hóa trị', 'hoá trị', 'xạ trị', 'phẫu thuật', 'lâm sàng',
+    'bằng chứng', 'tổng quan', 'phân tích', 'dữ liệu', 'nguy cơ', 'tác dụng',
+    'miễn dịch', 'chuyển hóa', 'chuyển hoá', 'huyết áp', 'đường huyết',
+    'mỡ máu', 'men gan', 'suy thận', 'tiêu hóa', 'tiêu hoá',
+})
+_STRIP_PUNCT = '.,!?;:…"\'()[]«»“”‘’'
+
+
+def splits_vi_compound(prev_word: str, next_word: str) -> bool:
+    """Return True when splitting between prev_word and next_word breaks a 2-syllable compound."""
+    clean_prev = prev_word.rstrip()
+    if clean_prev.endswith(('.', '!', '?', ';', ':', '…')):
+        return False
+    left = prev_word.strip(_STRIP_PUNCT).casefold()
+    right = next_word.strip(_STRIP_PUNCT).casefold()
+    return bool(left and right and f'{left} {right}' in _VI_UNBREAKABLE_COMPOUNDS)
+
 
 def _wrap(words: list[str]) -> str | None:
     lines = ['']
@@ -18,7 +38,18 @@ def _wrap(words: list[str]) -> str | None:
         if len(candidate) <= 42:
             lines[-1] = candidate
         else:
-            lines.append(word)
+            line_words = lines[-1].split()
+            if (
+                len(lines) == 1
+                and len(line_words) >= 2
+                and splits_vi_compound(line_words[-1], word)
+                and not splits_vi_compound(line_words[-2], line_words[-1])
+                and len(f'{line_words[-1]} {word}') <= 42
+            ):
+                lines[0] = ' '.join(line_words[:-1])
+                lines.append(f'{line_words[-1]} {word}')
+            else:
+                lines.append(word)
         if len(lines) > 2:
             return None
     return '\n'.join(lines)
@@ -48,7 +79,8 @@ def split_line_srt(text: str, start_ms: int, duration_ms: int) -> list[tuple[int
             if elapsed < 1000 or j not in best:
                 continue
             punctuation = words[j - 1][-1] in '.!?;,:…'
-            cost = best[j][0] + 1 + (0 if punctuation else .4) + ((elapsed - 3000) / 6000) ** 2
+            compound_penalty = 1.5 if j < len(words) and splits_vi_compound(words[j - 1], words[j]) else 0.0
+            cost = best[j][0] + 1 + (0 if punctuation else .4) + compound_penalty + ((elapsed - 3000) / 6000) ** 2
             if i not in best or cost < best[i][0]:
                 best[i] = (cost, j, caption)
     if 0 not in best:

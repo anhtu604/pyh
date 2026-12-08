@@ -42,7 +42,7 @@ from healthvideo.domain.storyboard import (
     validate_anatomy_subjects,
 )
 from healthvideo.domain.visual_budget import validate_visual_budget
-from healthvideo.qa.script import review_script
+from healthvideo.qa.script import review_script, review_script_structure
 from healthvideo.render.input import (
     R5RevisionAsset,
     build_render_input,
@@ -161,7 +161,13 @@ def validate_estimated_layout(
 
         timed = R5RuntimeStoryboard.model_validate({**timed.model_dump(), 'estimated': True})
         try:
-            validate_r5_contract(timed, script, check_visual_variety=check_visual_variety)
+            validate_r5_contract(
+                timed,
+                script,
+                check_visual_variety=check_visual_variety,
+                asset_manifest=assets,
+                revision_root=revision,
+            )
         except IncidentError as error:
             r5_findings.extend(
                 f for f in (error.incident.details or {}).get('findings') or () if isinstance(f, dict)
@@ -340,6 +346,31 @@ def validate_estimated_layout(
         long_input = build_render_input(
             with_anatomy_previews(timed), 'audio/placeholder.wav', r5_assets=r5_assets,
         )
+        if timed.quality_profile == 'r5_v1':
+            from healthvideo.domain.quality_standards import (
+                render_input_presentation_findings,
+            )
+            from healthvideo.workflows import incidents as wf_incidents
+
+            pres_findings = render_input_presentation_findings(long_input)
+            if pres_findings:
+                first_p = pres_findings[0]
+                p_scenes = [s for s in (first_p.get('scenes') or ()) if isinstance(s, str)]
+                raise wf_incidents.validation_error(
+                    'storyboard_design',
+                    'r5.presentation',
+                    wf_incidents.Target(
+                        file='storyboard/storyboard.yaml',
+                        scene=p_scenes[0] if len(p_scenes) == 1 else None,
+                        shot=first_p.get('shot'),
+                    ),
+                    "R5 presentation check failed:\n" + "\n".join(
+                        f"Scene {','.join(f.get('scenes') or ['*'])} shot {f.get('shot') or '*'}: "
+                        f"{f['message']}; owner=storyboard_director"
+                        for f in pres_findings
+                    ),
+                    details={'findings': pres_findings},
+                )
         long_path = tmp / 'long-form.render-input.json'
         long_path.write_text(
             json.dumps(long_input.model_dump(mode='json'), ensure_ascii=False),
@@ -404,6 +435,7 @@ def _validate(
     *,
     project: ProjectManifestV2,
     check_visual_variety: bool = True,
+    check_script_structure: bool = True,
 ) -> list[StyleIssue]:
     _ = project
     ledger = read_yaml(revision / "evidence/ledger.yaml")
@@ -433,6 +465,12 @@ def _validate(
                 f"{layer.id}: {layer.visual.kind}"
             )
     issues = review_script(script, claims, [], explainer=explainer)
+    if check_script_structure:
+        outline_path = revision / "script/outline.yaml"
+        outline_obj = Outline.model_validate(read_yaml(outline_path)) if outline_path.is_file() else None
+        issues.extend(
+            review_script_structure(script, outline=outline_obj, r5_contract=storyboard.r5_contract)
+        )
     blocking = [issue for issue in issues if issue.code == "unknown_claim"]
     if blocking:
         raise ValueError("script references unknown claim: " + blocking[0].message)
@@ -524,6 +562,10 @@ def submit_script_draft(
                     )
         explainer = read_explainer(staging)
         issues = review_script(script, claims, [], explainer=explainer)
+        active_outline = outline
+        if active_outline is None and (staging / "script/outline.yaml").is_file():
+            active_outline = Outline.model_validate(read_yaml(staging / "script/outline.yaml"))
+        issues.extend(review_script_structure(script, outline=active_outline))
         blocking = [issue for issue in issues if issue.code == "unknown_claim"]
         if blocking:
             raise ValueError("script references unknown claim: " + blocking[0].message)

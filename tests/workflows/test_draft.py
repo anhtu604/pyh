@@ -144,6 +144,7 @@ def test_cli_submit_medical_creates_r5_snapshot_before_gate(tmp_path: Path, monk
         "author": "Fixture author",
         "license": "CC BY 4.0",
         "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "attribution": "Minh họa tế bào",
         "sha256": digest,
     }
     write_yaml_atomic(revision / R5_CATALOG, {"assets": [record]})
@@ -429,10 +430,14 @@ def test_credit_card_without_assets_blocked_at_precheck(tmp_path: Path, monkeypa
     if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
         pytest.skip("video/node_modules missing")
 
-    cc_shot = {**shot(0, 90, kind="credit"), "tier": None, "component": "CreditCard", "asset_paths": []}
-    b = board([cc_shot], 90)
-    script = Script(title="CreditCard", lines=[{"id": "L1", "text": "w0 Question1? Question2?"}])
-    monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 2700})
+    story_shots = [
+        {**shot(i * 90, (i + 1) * 90, id=f"ST{i}", kind="story"), "component": "ScaleChain", "asset_paths": []}
+        for i in range(7)
+    ]
+    cc_shot = {**shot(630, 720, kind="credit"), "tier": None, "component": "CreditCard", "asset_paths": []}
+    b = board([*story_shots, cc_shot], 720)
+    script = Script(title="CreditCard", lines=[{"id": "L1", "text": f"{b.scenes[0].narration} Question1? Question2?"}])
+    monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 23700})
 
     with pytest.raises(IncidentError) as exc_info:
         validate_estimated_layout(tmp_path, script, b)
