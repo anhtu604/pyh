@@ -1026,6 +1026,12 @@ phases:
     owner: agy
     note: '[2026-12-08: đã merge master c96643f (squash); pytest 4503 đạt, 4 bỏ qua; ruff sạch. Việc sau: cắt gọn dữ liệu test 830 KB] [2026-12-08 11:5x: commit 1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001 r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework] 2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
     updated: '2026-12-08'
+  - id: '3D.45'
+    title: 'Sửa 3 lỗi chấm 001 lượt 6: tờ ghép khung che đáy ảnh, trang thẻ tràn khung, thẻ cắt nửa câu đổi nghĩa'
+    status: doing
+    owner: agy
+    note: 'Bác sĩ 2026-12-09 chọn sửa 3 chỗ rồi cấp 1 lượt chấm cuối. Agy sửa trên nhánh fix/3d45-page-fit: dải nhãn tờ ghép ra ngoài ảnh, trang thẻ tự tách khi chữ dài quá chiều cao, thẻ không đứng một mình nửa câu điều kiện.'
+    updated: '2026-12-09'
   - id: '3D.44'
     title: 'Kiểm trình bày trước cổng theo đúng cái bộ dựng sẽ hiện (biểu đồ phân bố, tên tầng)'
     status: done
