@@ -684,3 +684,56 @@ def test_contact_sheet_label_strip_sits_outside_frame_and_preserves_bottom_bar(t
         ]
         assert (0, 0, 0) in strip_pixels
         assert any(r > 200 and g > 200 and b > 200 for (r, g, b) in strip_pixels)
+
+
+def test_contact_sheet_no_overlap_invariant_enforced_across_all_builders(tmp_path):
+    """3D.46 invariant: assert_label_outside_frame rejects any label overlapping frame pixels."""
+    from healthvideo.storage.files import sha256_file, write_yaml_atomic
+
+    with pytest.raises(ValueError, match="đè lên khung hình"):
+        frames.assert_label_outside_frame(202, 172, 202, context="tile_frames")
+    with pytest.raises(ValueError, match="cell_height"):
+        frames.assert_label_outside_frame(202, 202, 202, context="tile_frames")
+    frames.assert_label_outside_frame(202, 202, 232, context="tile_frames")
+
+    # Also verify imported_contact_sheet preserves the bottom pixels of the imported asset
+    rev = tmp_path / "rev"
+    imp_path = rev / "assets/imported/hero.png"
+    imp_path.parent.mkdir(parents=True, exist_ok=True)
+    img = Image.new("RGB", (360, 220), (30, 50, 90))
+    for y in range(200, 220):
+        for x in range(360):
+            img.putpixel((x, y), (40, 250, 60))
+    img.save(imp_path)
+    digest = sha256_file(imp_path)
+    write_yaml_atomic(
+        rev / "assets/asset-manifest.yaml",
+        {
+            "assets": [
+                {
+                    "path": "assets/imported/hero.png",
+                    "storyboard_role": "S01",
+                    "sha256": digest,
+                }
+            ]
+        },
+    )
+    write_yaml_atomic(
+        rev / "assets/library.yaml",
+        {
+            "items": [
+                {
+                    "path": "assets/imported/hero.png",
+                    "origin": "doctor_photo",
+                    "used_in": ["S01"],
+                }
+            ]
+        },
+    )
+    sheet_path = frames.imported_contact_sheet(rev)
+    assert sheet_path is not None and sheet_path.is_file()
+    with Image.open(sheet_path) as sheet:
+        assert sheet.size == (720, 260)
+        for x in (10, 180, 350):
+            r, g, b = sheet.getpixel((x, 219))
+            assert r < 80 and g > 210 and b < 90, f"imported bottom pixel covered at x={x}: {(r, g, b)}"

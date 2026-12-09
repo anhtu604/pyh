@@ -1,0 +1,10 @@
+﻿agy : root agent idle; waiting for 1 background task(s) to finish
+At line:1 char:404
++ ... cratchpad'; agy --conversation 64408308-01ed-4356-8b9e-6e4fcfe652de - ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (root agent idle...sk(s) to finish:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+jetski: no output produced — a tool required the "custom" permission that headless mode cannot prompt for, so it was 
+auto-denied. Add an allow-rule under permissions.allow in settings.json (e.g. custom(<target>)). Alternatively, re-run 
+with --dangerously-skip-permissions to auto-approve all tools.

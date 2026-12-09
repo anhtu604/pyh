@@ -357,7 +357,11 @@ def _has_open_dev_ticket(
     brief_context: str | None = None,
 ) -> bool:
     """Return True if an open dev ticket exists for this project and revision."""
-    from healthvideo.workflows.repair_service import obsolete_review_budget_ticket
+    from healthvideo.workflows.repair_service import (
+        _is_review_budget_ticket,
+        obsolete_review_budget_ticket,
+        ticket_superseded_evidence,
+    )
 
     try:
         tickets = incidents.open_tickets(root)
@@ -368,6 +372,8 @@ def _has_open_dev_ticket(
             continue
         ticket_rev = ticket.get("revision")
         if not ticket_rev or not revision or str(ticket_rev) == str(revision):
+            if _is_review_budget_ticket(ticket):
+                continue
             if project_dir is not None and obsolete_review_budget_ticket(ticket, project_dir):
                 continue
             if _ticket_released_by_config_change(
@@ -377,6 +383,14 @@ def _has_open_dev_ticket(
                 project_dir=project_dir,
                 brief_context=brief_context,
             ):
+                continue
+            if ticket_superseded_evidence(
+                root,
+                slug,
+                ticket,
+                project_dir=project_dir,
+                brief_context=brief_context,
+            ) is not None:
                 continue
             return True
     return False
@@ -1985,14 +1999,34 @@ def _failure_incident_from_result(
     fingerprint: str,
     result: AgentResult,
 ) -> incidents.Incident:
+    from healthvideo.failures import (
+        environment_remediation_hint,
+        is_permission_or_env_denial,
+    )
+
     rev_id = _active_revision_id(project_dir)
     kind = getattr(result, "failure_kind", None)
+    log_excerpt = ""
+    if result.log_path and result.log_path.is_file():
+        try:
+            log_excerpt = result.log_path.read_text(encoding="utf-8", errors="replace")[-2000:]
+        except OSError:
+            log_excerpt = ""
+    message = f"agent {result.agent} thất bại ở bước {step}"
+    details: dict[str, Any] | None = None
     if kind == "transient":
         klass: incidents.Klass = "transient"
         code = "timeout" if _agent_timed_out(result) else "agent.transient"
     elif kind == "configuration":
         klass = "code_defect"
-        code = "agent.configuration"
+        if log_excerpt and is_permission_or_env_denial(log_excerpt):
+            code = "agent.environment_permission"
+            hint = environment_remediation_hint(log_excerpt)
+            snippet = " ".join(log_excerpt.strip().splitlines()[-3:])[:300]
+            message = f"agent {result.agent} bị từ chối quyền/môi trường ở bước {step}: {hint} ({snippet})"
+            details = {"failure_kind": "configuration", "remediation": hint}
+        else:
+            code = "agent.configuration"
     elif kind == "shared_code_violation":
         klass = "code_defect"
         code = "agent.shared_code_write"
@@ -2006,8 +2040,9 @@ def _failure_incident_from_result(
         target=_step_default_target(step),
         input_hash=fingerprint,
         klass=klass,
-        message=f"agent {result.agent} thất bại ở bước {step}",
+        message=message,
         evidence=(str(result.log_path),) if result.log_path else (),
+        details=details,
     )
 
 
@@ -3006,7 +3041,11 @@ def _run_agent_invocation(
                 if not already_opened:
                     incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message)
             _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
-            blocked_reason = f"agent {result.agent} thất bại ở bước {step}"
+            blocked_reason = (
+                fail_inc.message
+                if fail_inc.code == "agent.environment_permission"
+                else f"agent {result.agent} thất bại ở bước {step}"
+            )
             if missing_review:
                 blocked_reason = f"{blocked_reason}. {missing_review}"
             if is_fixer:

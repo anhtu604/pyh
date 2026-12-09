@@ -32,6 +32,27 @@ FFMPEG_SELECT_BATCH_SIZE = 50
 LABEL_STRIP_HEIGHT = 30
 
 
+def assert_label_outside_frame(
+    frame_height: int,
+    label_top: int,
+    cell_height: int,
+    *,
+    context: str = "contact_sheet",
+) -> None:
+    """Enforce that contact-sheet label strips never overlap the rendered video frame."""
+    if frame_height <= 0:
+        raise ValueError(f"{context}: frame_height phải dương ({frame_height}).")
+    if label_top < frame_height:
+        raise ValueError(
+            f"{context}: nhãn contact sheet (y={label_top}) đè lên khung hình "
+            f"(frame_height={frame_height})."
+        )
+    if cell_height <= label_top:
+        raise ValueError(
+            f"{context}: cell_height ({cell_height}) phải lớn hơn label_top ({label_top})."
+        )
+
+
 def imported_reviewed_paths(revision_root: Path) -> dict[str, Path]:
     """Bound imported rasters and their inert contact sheet enter video review hashes."""
     manifest_path = revision_root / 'assets/asset-manifest.yaml'
@@ -70,7 +91,9 @@ def imported_contact_sheet(revision_root: Path) -> Path | None:
     if not records:
         return None
     metadata = {i['path']: i for i in _index(revision_root)}
-    sheet = Image.new('RGB', (720, 260 * math.ceil(len(records) / 2)), '#121b30')
+    frame_height, label_top, cell_height = 220, 228, 260
+    assert_label_outside_frame(frame_height, label_top, cell_height, context="imported_contact_sheet")
+    sheet = Image.new('RGB', (720, cell_height * math.ceil(len(records) / 2)), '#121b30')
     hashes = {}
     provenance = []
     for index, record in enumerate(records):
@@ -78,12 +101,12 @@ def imported_contact_sheet(revision_root: Path) -> Path | None:
         if not path.is_file() or sha256_file(path) != record['sha256']:
             raise ValueError('Imported image changed before contact sheet')
         with Image.open(path) as image:
-            tile = ImageOps.pad(image.convert('RGB'), (360, 220), color='#121b30')
-        x, y = index % 2 * 360, index // 2 * 260
+            tile = ImageOps.pad(image.convert('RGB'), (360, frame_height), color='#121b30')
+        x, y = index % 2 * 360, index // 2 * cell_height
         sheet.paste(tile, (x, y))
         row = metadata[record['path']]
         label = f"{row['origin'][:24]} · {', '.join(row.get('used_in', []))}"
-        ImageDraw.Draw(sheet).text((x + 8, y + 228), label, fill='white')
+        ImageDraw.Draw(sheet).text((x + 8, y + label_top), label, fill='white')
         hashes[record['path']] = record['sha256']
         provenance.append(row)
     output = revision_root / 'reviews/imported-contact-sheet.png'
@@ -307,6 +330,7 @@ def _tile_clip_sheet(
     cell_width = CLIP_SHEET_CELL_WIDTH
     frame_height = round(cell_width * height / width)
     cell_height = frame_height + LABEL_STRIP_HEIGHT
+    assert_label_outside_frame(frame_height, frame_height, cell_height, context="_tile_clip_sheet")
     font = ImageFont.load_default(size=18)
     sheet = Image.new(
         "RGB",
@@ -455,6 +479,7 @@ def tile_frames(
             old_sheet.unlink()
     width, frame_height = 360, round(360 * data.height / data.width)
     cell_height = frame_height + LABEL_STRIP_HEIGHT
+    assert_label_outside_frame(frame_height, frame_height, cell_height, context="tile_frames")
     font = ImageFont.load_default(size=18)
     entries = []
     for offset in range(0, len(samples), 8):

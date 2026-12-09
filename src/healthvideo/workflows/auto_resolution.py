@@ -33,6 +33,7 @@ class Resolution:
     role: str | None = None
     ticket_id: str | None = None
     question_id: str | None = None
+    doctor_decision: bool = False
 
 
 @dataclass(frozen=True)
@@ -528,13 +529,24 @@ def auto_resolve(
                                   evidence=(*failure.evidence, *missing))
         if retry_existing:
             return Resolution()
+        exhausted_stage = incidents.review_stage(failure, exhausted=True)
         cause = _brief(failure, issues)
         if isinstance(owner, str):
             cause += f'\nĐịnh tuyến: {owner}.'
         if status:
             cause += f'\nLượt chấm {stage}: {status["used"]}/{status["limit"]}.'
-        if owner == MISSING_COMPONENT:
+        if exhausted_stage is not None:
+            cause += (
+                f'\nPhân loại: hết lượt chấm {exhausted_stage} là quyết định của bác sĩ '
+                '(không đưa vào hàng đợi sửa mã của dev_loop).'
+            )
+            ticket_code = f'auto_resolution.review_budget.exhausted.{exhausted_stage}'
+            ticket_klass: incidents.Klass = 'content_quality'
+            ticket_files: tuple[str, ...] = ()
+        elif owner == MISSING_COMPONENT:
             ticket_code = MISSING_COMPONENT
+            ticket_klass = 'code_defect'
+            ticket_files = files
             failure = replace(failure, details={**(failure.details or {}),
                                                'missing_subject': component.subject,
                                                'scenes': list(component.scenes),
@@ -542,7 +554,9 @@ def auto_resolve(
         else:
             ticket_code = (failure.code if failure.code == incidents.AGENT_LOOP_CODE
                            else f'auto_resolution.{failure.code}')
-        ticket = replace(failure, code=ticket_code, klass='code_defect',
+            ticket_klass = 'code_defect'
+            ticket_files = files
+        ticket = replace(failure, code=ticket_code, klass=ticket_klass,
                          evidence=tuple(dict.fromkeys((*failure.evidence, *(
                              f"{row.get('issue_id')}: {row.get('problem')}" for row in issues
                          ), *([review_budget.LEDGER] if status else [])))), message=cause)
@@ -552,13 +566,13 @@ def auto_resolve(
         ).is_file() else None
         if not existing or existing['status'] not in {'open', 'wontfix'}:
             incidents.record_evidence(root, slug, ticket)
-            if files:
+            if ticket_files:
                 from healthvideo.workflows import repair_service
 
-                repair_service.prepare_auto_ticket_diagnosis(root, slug, ticket, files=files)
-            opened = incidents.open_ticket(root, slug, ticket, cause=cause, files=files)
+                repair_service.prepare_auto_ticket_diagnosis(root, slug, ticket, files=ticket_files)
+            opened = incidents.open_ticket(root, slug, ticket, cause=cause, files=ticket_files)
             _notice(root, slug, failure.revision, f'Đã mở phiếu dev {opened.stem} cho {failure.station}.')
-        return Resolution(ticket_id=ticket_id)
+        return Resolution(ticket_id=ticket_id, doctor_decision=(exhausted_stage is not None))
 
 
 def migrate_question(root: Path, slug: str, question: dict) -> None:

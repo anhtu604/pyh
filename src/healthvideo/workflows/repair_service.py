@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 import yaml
@@ -2889,7 +2889,7 @@ def _product_validation_feedback(logs: Path, ticket: dict) -> str:
 
 def obsolete_review_budget_ticket(ticket: dict, project: Path) -> bool:
     """A ticket for the old count cannot hold a stage that can run today."""
-    stage = _is_review_budget_ticket(ticket)
+    stage = _is_review_budget_ticket(ticket, include_auto_resolution=False)
     if not stage or ticket.get('station') != _REVIEW_STATIONS[stage]:
         return False
     try:
@@ -2901,8 +2901,11 @@ def obsolete_review_budget_ticket(ticket: dict, project: Path) -> bool:
         return False
 
 
-def _is_review_budget_ticket(ticket: dict) -> str | None:
-    _prefix, _separator, stage = _ticket_code(ticket).rpartition('.')
+def _is_review_budget_ticket(ticket: dict, *, include_auto_resolution: bool = True) -> str | None:
+    code = _ticket_code(ticket)
+    if include_auto_resolution and code.startswith('auto_resolution.'):
+        code = code.removeprefix('auto_resolution.')
+    _prefix, _separator, stage = code.rpartition('.')
     if _prefix != 'review_budget.exhausted' or stage not in _REVIEW_STATIONS:
         return None
     return stage if ticket.get('station') in {None, '', 'repair', _REVIEW_STATIONS[stage]} else None
@@ -2923,6 +2926,11 @@ def sweep_review_budget_tickets(
             continue
         ticket_stage = _is_review_budget_ticket(ticket)
         if not ticket_stage:
+            continue
+        if (
+            _ticket_code(ticket).startswith('auto_resolution.')
+            and str(ticket.get('klass') or '') != 'code_defect'
+        ):
             continue
         incidents.mark_ticket_obsolete(
             root,
@@ -4659,6 +4667,259 @@ def _incident_condition_resolved(
     return False, ''
 
 
+def _resolve_revision_target_file(artifact_root: Path, target_file: object) -> tuple[str, Path] | None:
+    if not isinstance(target_file, str) or not target_file.strip():
+        return None
+    rel = target_file.replace('\\', '/').strip().lstrip('./')
+    if not rel or rel.startswith('/') or ':' in rel or '..' in Path(rel).parts:
+        return None
+    rev_resolved = artifact_root.resolve()
+    candidate = (rev_resolved / rel).resolve()
+    try:
+        if not candidate.is_relative_to(rev_resolved) or candidate.is_symlink() or not candidate.is_file():
+            return None
+    except OSError:
+        return None
+    return rel, candidate
+
+
+def ticket_superseded_evidence(
+    root: Path,
+    slug: str,
+    ticket: Mapping[str, Any],
+    *,
+    project_dir: Path | None = None,
+    brief_context: str | None = None,
+) -> tuple[str, list[str]] | None:
+    """Return ``(reason, evidence)`` when an open ticket is superseded by newer target/station inputs."""
+    if not slug or not isinstance(ticket, Mapping):
+        return None
+    if incidents.ticket_asset_paths(dict(ticket)):
+        return None
+    project = project_dir or (root / 'projects' / slug)
+    if not (project / 'project.yaml').is_file():
+        return None
+    try:
+        layout = resolve_project_layout(project)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return None
+
+    active_rev = str(layout.manifest.active_revision or '')
+    ticket_rev = str(ticket.get('revision') or '')
+    if ticket_rev and active_rev and ticket_rev != active_rev:
+        return (
+            'revision_advanced',
+            [f'active_revision={active_rev} != ticket_revision={ticket_rev}'],
+        )
+
+    target = ticket.get('target') if isinstance(ticket.get('target'), Mapping) else {}
+    target_resolved = _resolve_revision_target_file(layout.artifact_root, target.get('file'))
+    if target_resolved is not None:
+        rel, target_path = target_resolved
+        try:
+            current_sha = sha256_file(target_path)
+            target_mtime = datetime.fromtimestamp(target_path.stat().st_mtime, tz=UTC)
+        except OSError:
+            current_sha = ''
+            target_mtime = None
+        recorded_sha = str(ticket.get('target_sha256') or '').strip()
+        if recorded_sha:
+            if current_sha and current_sha != recorded_sha:
+                return (
+                    'target_file_changed',
+                    [f'{rel}: sha256 {recorded_sha[:12]} -> {current_sha[:12]}'],
+                )
+        else:
+            opened_dt = _parse_utc_iso(ticket.get('opened_at'))
+            if (
+                opened_dt is not None
+                and target_mtime is not None
+                and target_mtime > opened_dt + timedelta(seconds=1)
+            ):
+                return (
+                    'target_file_changed',
+                    [
+                        f'{rel}: mtime {target_mtime.isoformat()} > opened_at {opened_dt.isoformat()}'
+                        + (f' (sha256={current_sha[:12]})' if current_sha else ''),
+                    ],
+                )
+
+    station = str(ticket.get('station') or '')
+    code = str(ticket.get('code') or '')
+    ticket_hash = str(ticket.get('input_hash') or '').strip()
+    if code == 'product_repair_unchanged' and ticket_hash:
+        manifest_path = layout.artifact_root / product_review.RENDER_MANIFEST
+        if manifest_path.is_file():
+            try:
+                current_render = product_review.render_hash(project)
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                current_render = ''
+            if current_render and current_render != ticket_hash:
+                return (
+                    'render_changed',
+                    [f'{product_review.RENDER_MANIFEST}: sha256 {ticket_hash[:12]} -> {current_render[:12]}'],
+                )
+
+    from healthvideo.workflows import runner
+
+    if (
+        target_resolved is None
+        and brief_context is not None
+        and station in runner.AGENT_STEPS
+        and ticket_hash
+        and len(ticket_hash) == 64
+        and code.startswith(('agent.', 'unclassified.', 'scope.'))
+    ):
+        try:
+            current_fp = runner.agent_fingerprint(root, project, station, brief_context)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            current_fp = ''
+        if current_fp and current_fp != ticket_hash:
+            return (
+                'station_input_changed',
+                [f'{station}: input_hash {ticket_hash[:12]} -> {current_fp[:12]}'],
+            )
+
+    cause = str(ticket.get('cause') or '')
+    ok_cond, why_cond = _incident_condition_resolved(
+        layout, cause, code=code, revision=ticket_rev or None,
+    )
+    if ok_cond:
+        return (why_cond, [f'condition_resolved:{why_cond}'])
+    return None
+
+
+def block_superseded_evidence(
+    layout,
+    block: Mapping[str, Any] | None,
+) -> tuple[str, list[str]] | None:
+    """Return ``(reason, evidence)`` when an active block hold points to a superseded target/revision."""
+    if not isinstance(block, Mapping):
+        return None
+    block_inc = block.get('incident') if isinstance(block.get('incident'), Mapping) else {}
+    block_rev = str(block_inc.get('revision') or '')
+    active_rev = str(layout.manifest.active_revision or '')
+    if block_rev and active_rev and block_rev != active_rev:
+        return (
+            'revision_advanced',
+            [f'active_revision={active_rev} != block_revision={block_rev}'],
+        )
+    target = block_inc.get('target') if isinstance(block_inc.get('target'), Mapping) else {}
+    target_resolved = _resolve_revision_target_file(layout.artifact_root, target.get('file'))
+    mtime_ns = block.get('mtime_ns')
+    if target_resolved is not None and isinstance(mtime_ns, int) and mtime_ns > 0:
+        rel, target_path = target_resolved
+        try:
+            target_st = target_path.stat()
+            if target_st.st_mtime_ns > mtime_ns + 1_000_000_000:
+                target_sha = sha256_file(target_path)
+                return (
+                    'target_file_changed',
+                    [f'{rel}: mtime_ns {target_st.st_mtime_ns} > block_mtime_ns {mtime_ns} (sha256={target_sha[:12]})'],
+                )
+        except OSError:
+            pass
+    return None
+
+
+def reconcile_superseded_tickets(
+    root: Path,
+    slug: str,
+    *,
+    layout=None,
+    brief_context: str | None = None,
+) -> list[dict[str, Any]]:
+    """Mark superseded open tickets for ``slug`` with reason/evidence and clear matching stale holds."""
+    project = root / 'projects' / slug
+    if layout is None:
+        if not (project / 'project.yaml').is_file():
+            return []
+        try:
+            layout = resolve_project_layout(project)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return []
+
+    superseded_rows: list[dict[str, Any]] = []
+    superseded_ids: set[str] = set()
+    superseded_keys: set[str] = set()
+    for ticket in list(incidents.open_tickets(root)):
+        if ticket.get('slug') != slug:
+            continue
+        verdict = ticket_superseded_evidence(
+            root, slug, ticket, project_dir=project, brief_context=brief_context,
+        )
+        if verdict is None:
+            continue
+        reason, evidence = verdict
+        updated = incidents.mark_ticket_superseded(
+            root, str(ticket['id']), reason=reason, evidence=evidence,
+        )
+        superseded_ids.add(str(ticket['id']))
+        if ticket.get('incident_key'):
+            superseded_keys.add(str(ticket['incident_key']))
+        row = {
+            'ticket_id': str(ticket['id']),
+            'slug': slug,
+            'revision': str(ticket.get('revision') or layout.manifest.active_revision),
+            'reason': reason,
+            'evidence': evidence,
+            'status': updated.get('status'),
+        }
+        superseded_rows.append(row)
+        _record_activity_event(root, {
+            'at': datetime.now(UTC).isoformat(),
+            'step': str(ticket.get('station') or 'repair'),
+            'event': 'ticket_superseded',
+            **row,
+        })
+
+    if not superseded_rows:
+        return []
+
+    record_path = holds.path_for(root, slug)
+    try:
+        block = holds.block(root, slug)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        block = None
+    if isinstance(block, Mapping):
+        block_inc = block.get('incident') if isinstance(block.get('incident'), Mapping) else {}
+        block_key = ''
+        if block_inc:
+            try:
+                block_key = incidents.incident_from_data(dict(block_inc)).key()
+            except (KeyError, TypeError, ValueError):
+                block_key = ''
+        if (
+            (block_key and block_key in superseded_keys)
+            or block_superseded_evidence(layout, block) is not None
+        ):
+            holds.clear_block(root, slug)
+
+    try:
+        record = holds.read_repair(record_path)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        record = {}
+    if isinstance(record, Mapping) and record.get('phase') not in {'resolved', 'validated'}:
+        dev_ticket_ref = str(record.get('dev_ticket') or '')
+        dev_ticket_stem = Path(dev_ticket_ref).stem if dev_ticket_ref else ''
+        rec_key = str(record.get('incident_key') or '')
+        if (dev_ticket_stem and dev_ticket_stem in superseded_ids) or (rec_key and rec_key in superseded_keys):
+            now_iso = datetime.now(UTC).isoformat()
+            resolved_record: dict[str, object] = {
+                'revision': layout.manifest.active_revision,
+                'attempts': int(record.get('attempts') or 0),
+                'phase': 'resolved',
+                'resolved_at': now_iso,
+                'resolved_reason': superseded_rows[0]['reason'],
+                'superseded_tickets': sorted(superseded_ids),
+            }
+            for preserve_key in ('attempts_before_incident', 'playbook_auto_counts'):
+                if preserve_key in record:
+                    resolved_record[preserve_key] = record[preserve_key]
+            holds.write_repair(record_path, resolved_record)
+    return superseded_rows
+
+
 def reconcile_stale_repair_incident(
     root: Path,
     slug: str,
@@ -4674,6 +4935,7 @@ def reconcile_stale_repair_incident(
             layout = resolve_project_layout(project)
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             return None
+    superseded_tickets = reconcile_superseded_tickets(root, slug, layout=layout)
     record_path = holds.path_for(root, slug)
     try:
         record = holds.read_repair(record_path)
@@ -4727,6 +4989,10 @@ def reconcile_stale_repair_incident(
         block_code = str(block_inc.get('code') or '')
         block_rev = block_inc.get('revision') if isinstance(block_inc.get('revision'), str) else None
         ok, why = _incident_condition_resolved(layout, block_reason, code=block_code, revision=block_rev)
+        if not ok:
+            superseded_block = block_superseded_evidence(layout, block)
+            if superseded_block is not None:
+                ok, why = True, superseded_block[0]
         if ok:
             block_resolved = True
             checks.append(why)
@@ -4744,6 +5010,16 @@ def reconcile_stale_repair_incident(
             checks.append(why)
 
     if not (repair_resolved or block_resolved or prod_resolved):
+        if superseded_tickets:
+            return {
+                'slug': slug,
+                'revision': layout.manifest.active_revision,
+                'checks': list(dict.fromkeys(row['reason'] for row in superseded_tickets)),
+                'cleared_repair': False,
+                'cleared_block': False,
+                'cleared_production': False,
+                'superseded_tickets': [row['ticket_id'] for row in superseded_tickets],
+            }
         return None
 
     now_iso = datetime.now(UTC).isoformat()
@@ -4933,7 +5209,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             if ticket and ticket.get('id') == open_t.get('id'):
                 ticket = None
                 record.pop('dev_ticket', None)
-        elif _is_review_budget_ticket(open_t):
+        elif _is_review_budget_ticket(open_t, include_auto_resolution=False):
             incidents.mark_ticket_obsolete(
                 root,
                 str(open_t['id']),
@@ -4955,7 +5231,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     elif ticket is not None and _is_obsolete_review_budget_ticket(root, ticket, project):
         ticket = None
         record.pop('dev_ticket', None)
-    elif ticket is not None and _is_review_budget_ticket(ticket):
+    elif ticket is not None and _is_review_budget_ticket(ticket, include_auto_resolution=False):
         if ticket.get('status') == 'open':
             incidents.mark_ticket_obsolete(
                 root,

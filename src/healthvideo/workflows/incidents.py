@@ -1379,6 +1379,25 @@ _GENERIC_TICKET_CAUSES = frozenset({
 })
 
 
+def _ticket_target_sha256(root: Path, slug: str, revision: str, target_file: str | None) -> str | None:
+    """Capture baseline SHA-256 of an existing in-revision target file when opening a ticket."""
+    if not slug or not revision or not target_file:
+        return None
+    rel = str(target_file).replace("\\", "/").strip().lstrip("./")
+    if not rel or rel.startswith("/") or ":" in rel or ".." in Path(rel).parts:
+        return None
+    rev_root = (root / "projects" / slug / "revisions" / revision).resolve()
+    if not rev_root.is_dir():
+        return None
+    candidate = (rev_root / rel).resolve()
+    try:
+        if not candidate.is_relative_to(rev_root) or candidate.is_symlink() or not candidate.is_file():
+            return None
+        return sha256_file(candidate)
+    except OSError:
+        return None
+
+
 def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
                 files: Sequence[str] = ()) -> Path:
     from healthvideo.workflows import app_update
@@ -1426,6 +1445,8 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
                        "code_version": code_version,
                        "status": "open", "opened_at": _now().isoformat(), "fixed_at": None, "fixed_by": None,
                        "previous_fixes": previous_fixes}
+            if target_sha := _ticket_target_sha256(root, slug, incident.revision, incident.target.file):
+                payload["target_sha256"] = target_sha
         payload["evidence"] = sorted(set((existing or {}).get("evidence", [])).union(incident.evidence))
         payload["files"] = sorted(set((existing or {}).get("files", [])).union(files))
         if (existing is None or existing["status"] not in {"open", "wontfix"}) and (
@@ -1451,6 +1472,30 @@ def mark_ticket_obsolete(root: Path, ticket_id: str, *, reason: str = "") -> dic
             ticket["obsolete_at"] = _now().isoformat()
             if reason:
                 ticket["obsolete_reason"] = reason
+            write_yaml_atomic(
+                directory / f"{ticket_id}.yaml",
+                {k: v for k, v in ticket.items() if k != "id"},
+            )
+        return ticket
+
+
+def mark_ticket_superseded(
+    root: Path,
+    ticket_id: str,
+    *,
+    reason: str,
+    evidence: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Mark an open ticket superseded once its target file or station input has moved on."""
+    directory = _ticket_directory(root)
+    with _lock(directory / ".tickets-lock"):
+        ticket = read_ticket(root, ticket_id)
+        _logs(root, ticket.get("slug") or "")
+        if ticket["status"] == "open":
+            ticket["status"] = "superseded"
+            ticket["superseded_at"] = _now().isoformat()
+            ticket["superseded_reason"] = str(reason or "input_changed").strip()
+            ticket["superseded_evidence"] = [str(item) for item in evidence if str(item).strip()]
             write_yaml_atomic(
                 directory / f"{ticket_id}.yaml",
                 {k: v for k, v in ticket.items() if k != "id"},
@@ -1530,8 +1575,8 @@ def close_ticket(
     with _lock(directory / ".tickets-lock"):
         ticket = read_ticket(root, ticket_id)
         _logs(root, ticket.get("slug") or "")
-        if ticket["status"] == "obsolete":
-            raise ValueError("Phiếu kỹ thuật đã lỗi thời (obsolete), không thể đóng.")
+        if ticket["status"] in {"obsolete", "superseded"}:
+            raise ValueError(f"Phiếu kỹ thuật đã lỗi thời ({ticket['status']}), không thể đóng.")
         paths = ticket_asset_paths(ticket)
         if assets and not paths:
             raise ValueError("Tùy chọn --assets yêu cầu phiếu dựng hình có tên PNG cụ thể.")

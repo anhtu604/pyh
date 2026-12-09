@@ -162,7 +162,10 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                     or repair_service.is_visual_exhausted_no_exit_ticket(ticket)
                     or runner._ticket_released_by_config_change(
                         root, slug, ticket, project_dir=project, brief_context=brief,
-                    )):
+                    )
+                    or repair_service.ticket_superseded_evidence(
+                        root, slug, ticket, project_dir=project, brief_context=brief,
+                    ) is not None):
                 continue
             if gate and ticket["code"] != "decision.no_exit":
                 continue
@@ -212,6 +215,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             station = saved_step if isinstance(saved_step, str) and saved_step in runner.AGENT_STEPS else step
             return _no_exit(revision, station, production_retry._sanitize_reason(error))
         block = holds.block(root, slug)
+        if block and layout and repair_service.block_superseded_evidence(layout, block) is not None:
+            block = None
         repair = holds.read_repair(path) if layout else {}
         blocked_station = ((block or {}).get("incident") or {}).get("station")
         delegated = (repair.get("delegation") or {}).get("step") if repair.get("phase") == "retry_requested" else None
@@ -520,7 +525,10 @@ def _repair_action(root, slug, layout, failure, now) -> Action:
                     and not incidents.review_stage(failure)
                     and not incidents.routing_code(failure).startswith("needs_asset."))):
             fixed = record.get("dev_ticket")
-            if not fixed or incidents.read_ticket(root, Path(fixed).stem)["status"] != "fixed":
+            if (not fixed
+                    or incidents.read_ticket(root, Path(fixed).stem)["status"] not in {
+                        "fixed", "superseded", "obsolete",
+                    }):
                 return _no_exit(failure.revision, failure.station, reason, key=failure.key())
     return Action("run", "fixer", reason, "repair", "repair_engineer", incident=failure)
 
@@ -576,7 +584,9 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
             except (OSError, ValueError, TypeError, yaml.YAMLError):
                 pass  # The ordinary decision handles incomplete project layouts.
             else:
-                repair_service.recover_auto_resolution_tickets(root, slug, layout)
+                if not repair_service.recover_auto_resolution_tickets(root, slug, layout):
+                    repair_service.reconcile_superseded_tickets(root, slug, layout=layout)
+                    repair_service.reconcile_stale_repair_incident(root, slug, layout=layout)
     action = next_action(root, slug, **context)
     prepared = prepare_exit(root, slug, action)
     if action.step == "open_ticket" and action.incident and action.incident.code == "decision.no_exit":

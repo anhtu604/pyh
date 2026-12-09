@@ -22,7 +22,10 @@ from typing import Any
 
 from healthvideo.company import REPO_ROOT, ModelSlot
 from healthvideo.env import child_env
-from healthvideo.failures import classify_failure
+from healthvideo.failures import (
+    HEADLESS_PERMISSION_PATTERNS,
+    classify_failure,
+)
 from healthvideo.process import (
     UnsafeBatchLauncherError,
     is_same_process,
@@ -142,7 +145,7 @@ QUOTA_PATTERNS: tuple[str, ...] = (
     "can't use your claude subscription",
 )
 
-PERMISSION_DENIED_PATTERNS: tuple[str, ...] = ("auto-denied",)
+PERMISSION_DENIED_PATTERNS: tuple[str, ...] = HEADLESS_PERMISSION_PATTERNS
 
 # Provider overload (seen 2026-11-13: agy 503 "No capacity available for model ...").
 BUSY_PATTERNS: tuple[str, ...] = ("no capacity available", "high traffic", "code 503", "overloaded")
@@ -676,14 +679,17 @@ def invoke(
             failure_kind='cancelled',
         )
     lower_output = output.lower()
-    ok = completed.returncode == 0 and not any(
+    permission_denied = any(
         pattern in lower_output for pattern in PERMISSION_DENIED_PATTERNS
     )
+    ok = completed.returncode == 0 and not permission_denied
     quota_exhausted = (not ok) and any(
         pattern.lower() in lower_output for pattern in QUOTA_PATTERNS
     )
     failure_kind = (
-        None if ok else 'transient' if not lower_output.strip()
+        None if ok
+        else 'configuration' if permission_denied
+        else 'transient' if not lower_output.strip()
         else classify_failure(lower_output)
     )
     return AgentResult(

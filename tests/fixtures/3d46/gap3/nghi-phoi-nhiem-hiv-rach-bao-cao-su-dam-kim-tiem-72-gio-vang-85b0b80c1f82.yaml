@@ -1,0 +1,49 @@
+incident_key: 85b0b80c1f82a6f5ce0b53da0518c82babbf8ab0e05e2acc2debd1147a5c326f
+slug: nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang
+revision: '001'
+station: storyboard_design
+code: r5.presentation
+target:
+  file: storyboard/storyboard.yaml
+  scene: S15
+  shot: null
+  clip: null
+  field: null
+input_hash: 8e853ca3bd80f4639272f63a32df73cdd7a0878bca3f349a781c55a4fa132af2
+klass: deterministic_data
+cause: 'R5 storyboard contract failed:
+
+  Scene S15 shot * frame [1930,2088): cảnh S15 dùng chủ thể giải phẫu ''immune_cell_alarm''
+  (nhóm ''inflammasome_gout'') không khớp chủ đề lời đọc; owner=storyboard_director
+
+  Scene S19 shot * frame [2684,2874): cảnh S19 dùng chủ thể giải phẫu ''esophagus_wall_penetration''
+  (nhóm ''esophagus'') không khớp chủ đề lời đọc; owner=storyboard_director
+
+  Scene S30 shot * frame [4711,4901): cảnh S30 dùng chủ thể giải phẫu ''immune_cell_alarm''
+  (nhóm ''inflammasome_gout'') không khớp chủ đề lời đọc; owner=storyboard_director
+
+  Scene S31 shot * frame [4901,5072): cảnh S31 dùng chủ thể giải phẫu ''immune_cell_alarm''
+  (nhóm ''inflammasome_gout'') không khớp chủ đề lời đọc; owner=storyboard_director
+
+  Scene S32 shot * frame [5072,5287): cảnh S32 dùng chủ thể giải phẫu ''immune_cell_alarm''
+  (nhóm ''inflammasome_gout'') không khớp chủ đề lời đọc; owner=storyboard_director
+
+  Scene S33 shot * frame [5287,5518): cảnh S33 dùng chủ thể giải phẫu ''immune_cell_alarm''
+  (nhóm ''inflammasome_gout'') không khớp chủ đề lời đọc; owner=storyboard_director
+
+  Scene S35 shot * frame [5722,5964): cảnh S35 dùng chủ thể giải phẫu ''immune_cell_alarm''
+  (nhóm ''inflammasome_gout'') không khớp chủ đề lời đọc; owner=storyboard_director
+
+  Scene S36 shot * frame [5964,6127): cảnh S36 dùng chủ thể giải phẫu ''immune_cell_alarm''
+  (nhóm ''inflammasome_gout'') không khớp chủ đề lời đọc; owner=storyboard_director
+
+  Scene S39 shot * frame [6449,6559): cảnh S39 dùng chủ thể giải phẫu ''immune_cell_alarm''
+  (nhóm ''inflammasome_gout'') không khớp chủ đề lời đọc; owner=storyboard_director'
+code_version: e3c4209
+status: open
+opened_at: '2026-12-06T09:01:02.208096+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+evidence: []
+files: []

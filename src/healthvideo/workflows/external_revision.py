@@ -80,6 +80,10 @@ def clear_obsolete_holds(root: Path, project_dir: Path) -> None:
     if question and question.get("revision") not in {None, revision}:
         doctor_questions.supersede(root, slug, reason="external_revision_changed")
 
+    from healthvideo.workflows import repair_service
+
+    repair_service.reconcile_superseded_tickets(root, slug)
+
 
 def _load(root: Path, relative: str, model):
     try:

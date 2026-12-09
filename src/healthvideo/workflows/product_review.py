@@ -174,6 +174,8 @@ class ProductIssue(BaseModel):
     blocking_safety: bool = False
     requires_medical_change: bool = Field(default=False, exclude_if=lambda value: not value)
     edits: list[scoped_review.EditScope] = Field(default_factory=list)
+    evidence_frames: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    verification_note: str = Field(default='', exclude_if=lambda value: not value)
 
     @model_validator(mode='after')
     def _validate_kind(self) -> 'ProductIssue':
@@ -1191,8 +1193,19 @@ def _storyboard_related_video_src(
 
 
 @review_budget.serialized_record
-def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = None) -> dict:
+def record_review(
+    project: Path,
+    reviewed_hash: str,
+    *,
+    event_id: str | None = None,
+    frame_extractor=None,
+    model_verifier=None,
+    company=None,
+    enable_model_verifier: bool = True,
+) -> dict:
     """Validate the critic's report, append it to the log and consume the report."""
+    from healthvideo.workflows import visual_evidence
+
     root = _root(project)
     if render_hash(project) != reviewed_hash:
         raise ValueError('Agent duyệt sản phẩm không được dựng lại hay sửa bản dựng.')
@@ -1212,7 +1225,29 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
         raise ValueError(f'Báo cáo duyệt sản phẩm sai YAML: {exc}') from exc
     log = _log(root)
     previous = log['rounds'][-1] if len(log['rounds']) > log['submitted'] else None
+    prior = previous if previous and not previous['passed'] and previous.get('snapshot') is not None else None
+    prior_safety_ids = (
+        {
+            scoped_review.identify(item, 'at')['issue_id']
+            for item in prior['issues']
+            if item.get('blocking_safety')
+        }
+        if prior else set()
+    )
     raw = report.model_dump(mode='json')
+    if prior_safety_ids:
+        for item in raw['issues']:
+            if scoped_review.identify(item, 'at')['issue_id'] in prior_safety_ids:
+                item['blocking_safety'] = True
+    raw, visual_checks = visual_evidence.verify_product_review_issues(
+        root,
+        raw,
+        round_number=len(log['rounds']) + 1,
+        frame_extractor=frame_extractor,
+        model_verifier=model_verifier,
+        company=company,
+        enable_model_verifier=enable_model_verifier,
+    )
     unverified = [scoped_review.identify(item, 'at') for item in raw['issues']
                   if item['kind'] == 'unverified']
     raw['issues'] = [item for item in raw['issues'] if item['kind'] != 'unverified']
@@ -1220,7 +1255,6 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
         item['issue_id'] for item in unverified]
     if len(set(ids)) != len(ids):
         raise ValueError('Duplicate issue_id')
-    prior = previous if previous and not previous['passed'] and previous.get('snapshot') is not None else None
     if prior:
         unchecked_ids = {item['issue_id'] for item in unverified}
         visual_ids = {scoped_review.identify(item, 'at')['issue_id'] for item in raw['issues']
@@ -1264,6 +1298,7 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
             {key: value for key, value in item.items() if key not in {'edits', 'blocking_safety'}}
             for item in unverified
         ],
+        **({'visual_evidence_checks': visual_checks} if visual_checks else {}),
         'snapshot': snapshot(project, extra_paths=edit_paths),
     }
     if budget_event:

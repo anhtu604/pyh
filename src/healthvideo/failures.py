@@ -10,8 +10,23 @@ FailureKind = Literal["transient", "configuration", "agent_error"]
 # Five identical consecutive file-contention failures require operator attention.
 # Callers persist this count per task/input, never in process-global state.
 MAX_FILE_LOCK_FAILURES = 5
+HEADLESS_PERMISSION_PATTERNS: tuple[str, ...] = (
+    "auto-denied",
+    "no output produced",
+    "headless mode cannot prompt",
+    "permission that headless mode cannot prompt",
+    "re-run with --dangerously-skip-permissions",
+    "permission denied by user",
+    "tool use was rejected",
+    "approval required",
+    "cannot prompt for approval",
+    "sandbox denied",
+    "interactive prompt not allowed",
+    "requires interactive approval",
+)
 _CONFIGURATION = (
-    "auto-denied", "permission denied", "access is denied", "unauthorized",
+    *HEADLESS_PERMISSION_PATTERNS,
+    "permission denied", "access is denied", "unauthorized",
     "authentication failed", "not logged in", "invalid api key",
 )
 _TRANSIENT = (
@@ -46,6 +61,33 @@ def is_file_contention(value: BaseException | str) -> bool:
     )
 
 
+def is_permission_or_env_denial(value: BaseException | str) -> bool:
+    """Return True when a headless agent CLI silently failed due to permission/sandbox denial."""
+    text = str(value).lower()
+    return any(pattern in text for pattern in HEADLESS_PERMISSION_PATTERNS)
+
+
+def environment_remediation_hint(value: BaseException | str) -> str:
+    """Return concrete Vietnamese operator guidance for headless permission/environment failures."""
+    text = str(value)
+    lower = text.lower()
+    if "--dangerously-skip-permissions" in lower or "permissions.allow" in lower or "auto-denied" in lower:
+        return (
+            "Lỗi môi trường/quyền headless (agent bị auto-denied và không tạo đầu ra). "
+            "Cần kiểm tra cờ `--dangerously-skip-permissions` trong lệnh CLI hoặc thêm luật `permissions.allow` "
+            "trong `settings.json`; không thử lại mù quáng."
+        )
+    if "sandbox" in lower or "approval" in lower:
+        return (
+            "Lỗi môi trường/quyền sandbox (CLI yêu cầu xác nhận tương tác trong chế độ nền). "
+            "Cần kiểm tra cờ bỏ qua xác nhận của CLI (agy/codex/claude) và quyền thư mục làm việc; không thử lại mù quáng."
+        )
+    return (
+        "Lỗi môi trường/quyền thực thi agent nền (không tạo đầu ra). "
+        "Kiểm tra cấu hình quyền CLI và đăng nhập tài khoản trước khi chạy lại; không thử lại mù quáng."
+    )
+
+
 def classify_failure(value: BaseException | str, *, consecutive_failures: int = 1) -> FailureKind:
     """Classify without shared state; count includes the current identical failure.
 
@@ -57,6 +99,8 @@ def classify_failure(value: BaseException | str, *, consecutive_failures: int = 
     if is_file_contention(value):
         return "configuration" if consecutive_failures >= MAX_FILE_LOCK_FAILURES else "transient"
     text = str(value).lower()
+    if is_permission_or_env_denial(text):
+        return "configuration"
     if (isinstance(value, (ConnectionError, TimeoutError, subprocess.TimeoutExpired))
             or has_transient_http_status(text)
             or any(pattern in text for pattern in _TRANSIENT)):

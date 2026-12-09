@@ -1,0 +1,2497 @@
+{
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "scenes": [
+    {
+      "id": "S01",
+      "start_frame": 0,
+      "duration_frames": 458,
+      "visual": "whiteboard",
+      "narration": "Bớt một bát cơm, khối u có chịu ngồi đói một mình không? Nghe lời hứa chỉ ăn gạo lứt muối mè để bỏ đói ung thư, cứ như khối u có bàn ăn riêng, cắt cơm là mỗi nó chịu trận vậy. Khoan tự cắt khẩu phần nhé bạn. Chưa có cơ sở dùng cách ăn này thay điều trị. Mình xem lời hứa nghe quá dễ đó dựa vào đâu đã.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "cau_hoi_mo_dau",
+              "change": "dat_cau_hoi_bo_doi_u",
+              "compartment": "the_cau_hoi_chinh",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "lời hứa chỉ"
+              },
+              "outcome": "mo_chu_de_gao_lut_muoi_me",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/rice-bowl-table.png"
+          ],
+          "component": "TakeawayCard",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N01",
+            "phrase": "lời hứa chỉ"
+          },
+          "id": "S01_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [
+                "C11"
+              ],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "lời hứa chỉ"
+              },
+              "exception_reason": null,
+              "kind": "question",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Bớt bát cơm, u có đói một mình?"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "bat_com_gao_lut",
+              "change": "hien_boi_canh_loi_hua_kieng_khem",
+              "compartment": "minh_hoa_bat_com",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "khối u có bàn"
+              },
+              "outcome": "dat_lai_hinh_anh_ban_an_rieng",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "lời hứa chỉ"
+              }
+            },
+            {
+              "actor": "bat_com_gao_lut",
+              "change": "nhac_khoan_tu_cat_khau_phan",
+              "compartment": "minh_hoa_bat_com",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "tự cắt"
+              },
+              "outcome": "tranh_tu_y_kieng_khem",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "khối u có bàn"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/rice-bowl-table.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N01",
+            "phrase": "tự cắt"
+          },
+          "id": "S01_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N01",
+            "phrase": "lời hứa chỉ"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "khối u có bàn"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "lời hứa chỉ"
+              },
+              "text": "Bàn ăn riêng"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "tự cắt"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "khối u có bàn"
+              },
+              "text": "Cắt khẩu phần"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "bat_com_gao_lut",
+              "change": "neu_chua_co_co_so_thay_dieu_tri",
+              "compartment": "minh_hoa_bat_com",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "thay điều"
+              },
+              "outcome": "giu_phac_do_dieu_tri",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "tự cắt"
+              }
+            },
+            {
+              "actor": "bat_com_gao_lut",
+              "change": "dat_cau_hoi_loi_hua_dua_vao_dau",
+              "compartment": "minh_hoa_bat_com",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "mo_kiem_chung_bang_chung",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "thay điều"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/rice-bowl-table.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S01_SH03",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N01",
+            "phrase": "tự cắt"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "thay điều"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "tự cắt"
+              },
+              "text": "Thay điều trị"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N01",
+                "phrase": "thay điều"
+              },
+              "text": "Dựa vào đâu"
+            }
+          ],
+          "tier": null
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "start_frame": 1188,
+      "duration_frames": 318,
+      "visual": "anatomy_3d",
+      "narration": "Gan và phần vỏ thận lấy\nglycerol, lactate và một số axit amin để tạo ra đường mới.\nKho đường dự trữ cạn vẫn chưa hết đường.\nChỉ nhìn lượng cơm vừa bớt trong bát, bạn chưa thấy hết nguồn đường bên trong cơ thể."
+    },
+    {
+      "id": "S11",
+      "start_frame": 3041,
+      "duration_frames": 395,
+      "visual": "process_animation",
+      "narration": "Bữa ăn cần đủ cả năng lượng lẫn đạm. Cắt sạch cơm cháo cả ngày rồi chỉ nhón thêm miếng đạm lẻ loi thì rất khó giữ cơ. Có vật liệu nhưng thiếu năng lượng vận hành, cơ thể vẫn hụt như thường. Vì vậy phải tính tổng khẩu phần cả ngày, đừng chỉ nhìn một món nhiều đạm.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "bua_an_du_nang_luong",
+              "change": "recycle",
+              "compartment": "soi_co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "đạm lẻ"
+              },
+              "outcome": "ket_hop_du_nang_luong_va_dam",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "thieu_nang_luong_van_hanh",
+              "change": "waste",
+              "compartment": "soi_co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "hụt như"
+              },
+              "outcome": "co_the_van_hut_khi_chi_co_dam_le",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "đạm lẻ"
+              }
+            },
+            {
+              "actor": "tong_khau_phan_ngay",
+              "change": "withdraw",
+              "compartment": "soi_co_van",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "tinh_tong_khau_phan_ca_ngay",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "hụt như"
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "ScaleChain",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S11_SH01",
+          "kind": "mechanism",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "scale_bar",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Năng lượng → Đạm → Tổng khẩu phần"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "cơm cháo"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Năng lượng"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "Có vật"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "cơm cháo"
+              },
+              "text": "Khó giữ cơ"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "Vì vậy"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "Có vật"
+              },
+              "text": "Thiếu năng lượng"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N11",
+                "phrase": "Vì vậy"
+              },
+              "text": "Tổng khẩu phần"
+            }
+          ],
+          "tier": "energy_protein"
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "start_frame": 3436,
+      "duration_frames": 295,
+      "visual": "comparison",
+      "narration": "Đây là chỗ lời hứa bỏ đói ung thư dễ làm mình đi lệch. Một khẩu phần kiêng thiếu căn cứ có thể làm hụt năng lượng, đạm và vi chất ngay lúc cơ thể dễ suy dinh dưỡng. Rủi ro nằm ở phần thiếu đó.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "khau_phan_kieng_ha_khac",
+              "change": "withdraw",
+              "compartment": "mat_cat_co_xuong",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N12",
+                "phrase": "làm hụt"
+              },
+              "outcome": "lam_hut_nang_luong_dam_vi_chat",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "nguy_co_suy_dinh_duong",
+              "change": "waste",
+              "compartment": "mat_cat_co_xuong",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "rui_ro_nam_o_phan_thieu_hut",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N12",
+                "phrase": "làm hụt"
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "ScaleChain",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S12_SH01",
+          "kind": "mechanism",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "scale_bar",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Khẩu phần kiêng → Suy dinh dưỡng"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N12",
+                "phrase": "làm hụt"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Khẩu phần kiêng"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N12",
+                "phrase": "Rủi ro"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N12",
+                "phrase": "làm hụt"
+              },
+              "text": "Hụt năng lượng"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N12",
+                "phrase": "Rủi ro"
+              },
+              "text": "Suy dinh dưỡng"
+            }
+          ],
+          "tier": "deficit_risk"
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "start_frame": 3731,
+      "duration_frames": 339,
+      "visual": "comparison",
+      "narration": "Nhưng không phải ca sụt cân nào cũng do tự ăn kiêng. Trong suy mòn do ung thư, chuyện ăn kém còn đi cùng viêm và những thay đổi chuyển hóa khiến cơ thể nghiêng về phân giải mô. Tất nhiên, không phải ai mắc ung thư cũng bị suy mòn.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "sut_can",
+              "change": "withdraw",
+              "compartment": "co_the",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N13",
+                "phrase": "chuyện ăn"
+              },
+              "outcome": "mo_goc_nhin_suy_mon",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "an_kem_va_viem",
+              "change": "inflammation",
+              "compartment": "khoi_co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N13",
+                "phrase": "nghiêng về"
+              },
+              "outcome": "waste",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N13",
+                "phrase": "chuyện ăn"
+              }
+            },
+            {
+              "actor": "nguoi_mac_ung_thu",
+              "change": "recycle",
+              "compartment": "quan_the_benh",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "khong_phai_ai_cung_suy_mon",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N13",
+                "phrase": "nghiêng về"
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "ScaleChain",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S13_SH01",
+          "kind": "mechanism",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "scale_bar",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Ăn kém → Phân giải mô → Suy mòn"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N13",
+                "phrase": "chuyện ăn"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Sụt cân"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N13",
+                "phrase": "nghiêng về"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N13",
+                "phrase": "chuyện ăn"
+              },
+              "text": "Phân giải mô"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N13",
+                "phrase": "nghiêng về"
+              },
+              "text": "Không phải ai"
+            }
+          ],
+          "tier": "pathophysiology"
+        }
+      ]
+    },
+    {
+      "id": "S14",
+      "start_frame": 4070,
+      "duration_frames": 407,
+      "visual": "comparison",
+      "narration": "Nếu ví cơ thể như xưởng sửa chữa, chuyện này giống vừa ít vật liệu đưa vào, vừa tăng tháo dỡ bên trong. Ăn kém và tăng phân giải có thể cùng xảy ra. Cái tên suy mòn dùng cho một vấn đề như thế; đừng hiểu thành khối u đang ngoạm cơ hay hút riêng từng miếng thức ăn.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "nguon_vat_lieu_vao",
+              "change": "withdraw",
+              "compartment": "khoi_co_xuong",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "tháo dỡ"
+              },
+              "outcome": "giam_vat_lieu_sua_chua",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "viem_va_phan_giai",
+              "change": "inflammation",
+              "compartment": "khoi_co_xuong",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "một vấn"
+              },
+              "outcome": "waste",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "tháo dỡ"
+              }
+            },
+            {
+              "actor": "ten_suy_mon",
+              "change": "recycle",
+              "compartment": "khoi_co_xuong",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "dat_ten_van_de_suy_mon",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "một vấn"
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "ScaleChain",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S14_SH01",
+          "kind": "mechanism",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "scale_bar",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Ít vật liệu → Tăng tháo dỡ → Suy mòn"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "tháo dỡ"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Ít vật liệu"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "Ăn kém"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "tháo dỡ"
+              },
+              "text": "Tăng tháo dỡ"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "Cái tên"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "Ăn kém"
+              },
+              "text": "Tăng phân giải"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N14",
+                "phrase": "Cái tên"
+              },
+              "text": "Tên suy mòn"
+            }
+          ],
+          "tier": "pathophysiology"
+        }
+      ]
+    },
+    {
+      "id": "S17",
+      "start_frame": 5098,
+      "duration_frames": 206,
+      "visual": "timelapse",
+      "narration": "Có một điều còn dễ bị bỏ qua hơn: khối cơ và sức cơ có thể giảm trước khi cân nặng tụt rõ. Người béo phì vẫn có thể mất cơ.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "khoi_co_va_suc_co",
+              "change": "waste",
+              "compartment": "co_van",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "withdraw",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N17",
+                "phrase": "khối cơ"
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "ScaleChain",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S17_SH01",
+          "kind": "mechanism",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N17",
+                "phrase": "giảm trước"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Khối cơ"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N17",
+                "phrase": "giảm trước"
+              },
+              "text": "Sức cơ"
+            }
+          ],
+          "tier": "pathology"
+        }
+      ]
+    },
+    {
+      "id": "S18",
+      "start_frame": 5304,
+      "duration_frames": 476,
+      "visual": "timelapse",
+      "narration": "Cái cân ở nhà thật thà lắm, có bao nhiêu ký là nó cộng gộp hết vào một cục. Nó đâu có mắt thần soi riêng xem cơ đang rút đi hay mỡ đang che hộ. Thấy kim cân đứng yên mà vội mừng cơ bắp vẫn nguyên vẹn là dễ bị nó đánh lừa đấy. Nhìn ngoại hình hay đứng lên cân một lần cũng không đủ để tự loại trừ hay tự chẩn đoán suy mòn.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "can_nang_tong",
+              "change": "withdraw",
+              "compartment": "bieu_tuong_can",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "Nó đâu"
+              },
+              "outcome": "waste",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "khoi_co_va_mo",
+              "change": "waste",
+              "compartment": "co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "kim cân"
+              },
+              "outcome": "withdraw",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "Nó đâu"
+              }
+            },
+            {
+              "actor": "kim_can_dung_yen",
+              "change": "withdraw",
+              "compartment": "bieu_tuong_can",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "ngoại hình"
+              },
+              "outcome": "waste",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "kim cân"
+              }
+            },
+            {
+              "actor": "nhin_ngoai_hinh",
+              "change": "waste",
+              "compartment": "danh_gia_lam_sang",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "recycle",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "ngoại hình"
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "ScaleChain",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S18_SH01",
+          "kind": "mechanism",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "soi riêng"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Cái cân"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "đánh lừa"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N18",
+                "phrase": "soi riêng"
+              },
+              "text": "Cơ bắp"
+            }
+          ],
+          "tier": "pathology"
+        }
+      ]
+    },
+    {
+      "id": "S34",
+      "start_frame": 10327,
+      "duration_frames": 371,
+      "visual": "whiteboard",
+      "narration": "Trở lại bữa ăn của bạn. Hướng dẫn dinh dưỡng ung thư ESPEN năm hai nghìn không trăm hai mươi mốt đề nghị đáp ứng đủ năng lượng và đạm. Đây là hướng dẫn chăm sóc dinh dưỡng, không phải phát hiện mới về một cách chữa ung thư. Lượng ăn cụ thể cần được đội điều trị tính cho từng người.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "khay_bua_an_du_nhom",
+              "change": "gioi_thieu_huong_dan_espen_2021",
+              "compartment": "khay_thuc_pham",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "hai mươi"
+              },
+              "outcome": "xac_dinh_nguon_khuyen_nghi",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "khay_bua_an_du_nhom",
+              "change": "minh_hoa_bua_an_du_nhom",
+              "compartment": "khay_thuc_pham",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "Đây là"
+              },
+              "outcome": "nhan_manh_du_nang_luong_va_dam",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "hai mươi"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/protein-rich-meal-tray.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N34",
+            "phrase": "Đây là"
+          },
+          "id": "S34_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "hai mươi"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "ESPEN"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "Đây là"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "hai mươi"
+              },
+              "text": "Đủ năng lượng"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "khay_bua_an_du_nhom",
+              "change": "tach_cham_soc_dinh_duong_va_chua_benh",
+              "compartment": "khay_thuc_pham",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "Lượng ăn"
+              },
+              "outcome": "tranh_hieu_nham_cong_dung",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "Đây là"
+              }
+            },
+            {
+              "actor": "khay_bua_an_du_nhom",
+              "change": "chot_tinh_luong_an_theo_tung_nguoi",
+              "compartment": "khay_thuc_pham",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "trao_doi_doi_dieu_tri",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "Lượng ăn"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/protein-rich-meal-tray.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S34_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N34",
+            "phrase": "Đây là"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "Lượng ăn"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "Đây là"
+              },
+              "text": "Chăm sóc"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N34",
+                "phrase": "Lượng ăn"
+              },
+              "text": "Đội điều trị"
+            }
+          ],
+          "tier": null
+        }
+      ]
+    },
+    {
+      "id": "S38",
+      "start_frame": 11837,
+      "duration_frames": 227,
+      "visual": "whiteboard",
+      "narration": "Chuyện hạn chế năng lượng cũng ít thử nghiệm trực tiếp, nhưng đồng thuận chuyên môn rất cao. Sức ăn vừa chớm giảm là cần giữ đà ngay để tránh hụt năng lượng và đạm.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "ban_tu_van_dinh_duong",
+              "change": "neu_it_thu_nghiem_han_che_nang_luong",
+              "compartment": "ban_tu_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N38",
+                "phrase": "nhưng đồng"
+              },
+              "outcome": "minh_bach_muc_bang_chung",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "ban_tu_van_dinh_duong",
+              "change": "nhan_manh_dong_thuan_chuyen_mon",
+              "compartment": "ban_tu_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N38",
+                "phrase": "Sức ăn"
+              },
+              "outcome": "tranh_kieng_nang_luong",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N38",
+                "phrase": "nhưng đồng"
+              }
+            },
+            {
+              "actor": "ban_tu_van_dinh_duong",
+              "change": "nhac_giu_da_tranh_hut_nang_luong_dam",
+              "compartment": "ban_tu_van",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "can_thiep_som",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N38",
+                "phrase": "Sức ăn"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/dietitian-review-desk.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S38_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N38",
+                "phrase": "nhưng đồng"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Ít thử nghiệm"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N38",
+                "phrase": "Sức ăn"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N38",
+                "phrase": "nhưng đồng"
+              },
+              "text": "Đồng thuận"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N38",
+                "phrase": "Sức ăn"
+              },
+              "text": "Giữ đà ngay"
+            }
+          ],
+          "tier": null
+        }
+      ]
+    },
+    {
+      "id": "S41",
+      "start_frame": 12739,
+      "duration_frames": 268,
+      "visual": "whiteboard",
+      "narration": "Có người đã ráng ăn thêm bữa, tăng món mà khẩu phần vẫn hụt. Lúc đó cần quay lại rà kỹ xem triệu chứng nào đang cản trở chuyện ăn uống để xử lý tận gốc và chỉnh lại kế hoạch cho khớp.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "nguoi_benh_an_hut",
+              "change": "mo_ta_nguoi_benh_rang_an_van_hut",
+              "compartment": "ban_an_it_nang_luong",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N41",
+                "phrase": "Lúc đó"
+              },
+              "outcome": "khong_do_loi_co_gang",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "nguoi_benh_an_hut",
+              "change": "tim_nguyen_nhan_can_tro_an",
+              "compartment": "ban_an_it_nang_luong",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N41",
+                "phrase": "để xử"
+              },
+              "outcome": "chuan_bi_xu_ly_tan_goc",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N41",
+                "phrase": "Lúc đó"
+              }
+            },
+            {
+              "actor": "nguoi_benh_an_hut",
+              "change": "xu_ly_trieu_chung_va_chinh_ke_hoach",
+              "compartment": "ban_an_it_nang_luong",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "khop_tinh_trang_thuc_te",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N41",
+                "phrase": "để xử"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/underfed-patient-table.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S41_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N41",
+                "phrase": "Lúc đó"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Thêm bữa"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N41",
+                "phrase": "để xử"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N41",
+                "phrase": "Lúc đó"
+              },
+              "text": "Rà kỹ"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N41",
+                "phrase": "để xử"
+              },
+              "text": "Kế hoạch"
+            }
+          ],
+          "tier": null
+        }
+      ]
+    },
+    {
+      "id": "S42",
+      "start_frame": 13007,
+      "duration_frames": 320,
+      "visual": "whiteboard",
+      "narration": "Cứ bắt đầu từ những món giàu năng lượng, giàu đạm mà bụng mình êm cái đã, rồi thiếu đâu mới bàn chuyện bổ sung dinh dưỡng cùng đội chăm sóc. Đừng để mấy vỏ hộp in chữ đại bổ lấp lánh ngoài kia giành quyền kê thực đơn của bác sĩ.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "khay_bua_an_du_nhom",
+              "change": "uu_tien_mon_giau_nang_luong_dam_em_bung",
+              "compartment": "khay_thuc_pham",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "rồi thiếu"
+              },
+              "outcome": "de_dung_nap_khi_an",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "khay_bua_an_du_nhom",
+              "change": "ban_bo_sung_dinh_duong_cung_doi_cham_soc",
+              "compartment": "khay_thuc_pham",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "Đừng để"
+              },
+              "outcome": "dung_thu_tu_uu_tien",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "rồi thiếu"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/protein-rich-meal-tray.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N42",
+            "phrase": "Đừng để"
+          },
+          "id": "S42_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "rồi thiếu"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Giàu năng lượng"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "Đừng để"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "rồi thiếu"
+              },
+              "text": "Bổ sung"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "khay_bua_an_du_nhom",
+              "change": "tranh_quang_cao_dai_bo_lap_lanh",
+              "compartment": "khay_thuc_pham",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "giành quyền"
+              },
+              "outcome": "bao_ve_quyet_dinh_y_khoa",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "Đừng để"
+              }
+            },
+            {
+              "actor": "khay_bua_an_du_nhom",
+              "change": "giu_quyen_ke_thuc_don_cho_bac_si",
+              "compartment": "khay_thuc_pham",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "tranh_mua_san_pham_vo_co",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "giành quyền"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/protein-rich-meal-tray.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S42_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N42",
+            "phrase": "Đừng để"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "giành quyền"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "Đừng để"
+              },
+              "text": "Chữ đại bổ"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N42",
+                "phrase": "giành quyền"
+              },
+              "text": "Kê thực đơn"
+            }
+          ],
+          "tier": null
+        }
+      ]
+    },
+    {
+      "id": "S43",
+      "start_frame": 13327,
+      "duration_frames": 297,
+      "visual": "whiteboard",
+      "narration": "Lần tái khám tới, bạn cứ hỏi thẳng bác sĩ. Tôi đang ăn như vậy có đủ năng lượng và đạm không, có cần đánh giá suy dinh dưỡng hoặc mất cơ không? Câu hỏi đó kéo cuộc trao đổi về đúng nhu cầu của riêng bạn.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "bac_si_va_nguoi_benh",
+              "change": "chuan_bi_hoi_thang_bac_si_khi_tai_kham",
+              "compartment": "phong_kham_ung_buou",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "Tôi đang"
+              },
+              "outcome": "chu_dong_trao_doi",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/pr4-02-care-team-consult.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N43",
+            "phrase": "Tôi đang"
+          },
+          "id": "S43_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "Tôi đang"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Tái khám tới"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "bac_si_va_nguoi_benh",
+              "change": "hoi_khau_phan_hien_tai_co_du_khong",
+              "compartment": "the_cau_hoi_du_chat",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "cần đánh"
+              },
+              "outcome": "danh_gia_nang_luong_dam",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "Tôi đang"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/pr4-02-care-team-consult.png"
+          ],
+          "component": "TakeawayCard",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N43",
+            "phrase": "cần đánh"
+          },
+          "id": "S43_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N43",
+            "phrase": "Tôi đang"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [
+                "C08"
+              ],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "cần đánh"
+              },
+              "exception_reason": null,
+              "kind": "question",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "Tôi đang"
+              },
+              "text": "Ăn như vậy đủ năng lượng, đạm không?"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "khoi_co_va_dinh_duong",
+              "change": "kiem_tra_nguy_co_suy_dinh_duong",
+              "compartment": "so_do_co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "hoặc mất"
+              },
+              "outcome": "dan_sang_danh_gia_mat_co",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "cần đánh"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/r5/assets/reactome-muscle-R-ICO-014108.svg"
+          ],
+          "component": "ZoomChain",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N43",
+            "phrase": "hoặc mất"
+          },
+          "id": "S43_SH03",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N43",
+            "phrase": "cần đánh"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "hoặc mất"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "cần đánh"
+              },
+              "text": "Suy dinh dưỡng"
+            }
+          ],
+          "tier": "tissue"
+        },
+        {
+          "actions": [
+            {
+              "actor": "khoi_co_va_dinh_duong",
+              "change": "phong_to_cau_hoi_danh_gia_mat_co",
+              "compartment": "so_do_co_van",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "keo_trao_doi_ve_nhu_cau_rieng",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "hoặc mất"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/r5/assets/reactome-muscle-R-ICO-014108.svg"
+          ],
+          "component": "ZoomChain",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S43_SH04",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N43",
+            "phrase": "hoặc mất"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N43",
+                "phrase": "hoặc mất"
+              },
+              "text": "Mất cơ"
+            }
+          ],
+          "tier": "tissue"
+        }
+      ]
+    },
+    {
+      "id": "S49",
+      "start_frame": 14722,
+      "duration_frames": 336,
+      "visual": "whiteboard",
+      "narration": "Còn với chuyện mất cơ, suy mòn không chỉ do ăn ít mà còn đi cùng viêm và thay đổi chuyển hóa. Tăng ăn đơn thuần có thể chưa đủ chặn hao hụt. Người bệnh cần được chăm sóc cả những yếu tố đó, thay vì chỉ bị giục cố ăn.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "khoi_co_suy_mon",
+              "change": "nhac_lai_suy_mon_khong_chi_do_an_it",
+              "compartment": "so_do_co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "đi cùng"
+              },
+              "outcome": "mo_co_che_da_yeu_to",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/r5/assets/reactome-muscle-R-ICO-014108.svg"
+          ],
+          "component": "ZoomChain",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N49",
+            "phrase": "đi cùng"
+          },
+          "id": "S49_SH01",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "đi cùng"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Mất cơ"
+            }
+          ],
+          "tier": "tissue"
+        },
+        {
+          "actions": [
+            {
+              "actor": "viem_va_chuyen_hoa",
+              "change": "phong_to_viem_va_thay_doi_chuyen_hoa",
+              "compartment": "so_do_co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "Tăng ăn"
+              },
+              "outcome": "giai_thich_suy_mon",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "đi cùng"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/r5/assets/reactome-muscle-R-ICO-014108.svg"
+          ],
+          "component": "ZoomChain",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N49",
+            "phrase": "Tăng ăn"
+          },
+          "id": "S49_SH02",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N49",
+            "phrase": "đi cùng"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "Tăng ăn"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "đi cùng"
+              },
+              "text": "Chuyển hóa"
+            }
+          ],
+          "tier": "tissue"
+        },
+        {
+          "actions": [
+            {
+              "actor": "nguoi_benh_an_it",
+              "change": "chot_tang_an_chua_du_chan_hao_hut",
+              "compartment": "the_gioi_han",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "Người bệnh"
+              },
+              "outcome": "hieu_dung_tinh_trang_suy_mon",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "Tăng ăn"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/page-s49-clinic-visit-prep-bag.png"
+          ],
+          "component": "TakeawayCard",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N49",
+            "phrase": "Người bệnh"
+          },
+          "id": "S49_SH03",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N49",
+            "phrase": "Tăng ăn"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [
+                "C13"
+              ],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "Người bệnh"
+              },
+              "exception_reason": null,
+              "kind": "takeaway",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "Tăng ăn"
+              },
+              "text": "Tăng ăn chưa đủ chặn hao hụt"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "nguoi_benh_an_it",
+              "change": "uu_tien_cham_soc_da_yeu_to",
+              "compartment": "ban_an_it_nang_luong",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "khong_ep_an_don_doc",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "Người bệnh"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/page-s49-clinic-visit-prep-bag.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S49_SH04",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N49",
+            "phrase": "Người bệnh"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N49",
+                "phrase": "Người bệnh"
+              },
+              "text": "Chăm sóc"
+            }
+          ],
+          "tier": null
+        }
+      ]
+    },
+    {
+      "id": "S50",
+      "start_frame": 15058,
+      "duration_frames": 351,
+      "visual": "whiteboard",
+      "narration": "Ngay từ bữa tới, hãy mang chuyện ăn uống thực tế của mình ra trao đổi cùng đội điều trị. Hỏi xem khẩu phần có đủ năng lượng và đạm không. Hỏi luôn xem có cần đánh giá dinh dưỡng hay mất cơ không. Bạn có thể lưu lại câu hỏi ấy để dùng khi đi khám.",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "so_ghi_chep_bua_an",
+              "change": "mang_nhat_ky_an_uong_trao_doi",
+              "compartment": "mat_ban_ghi_chep",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Hỏi xem"
+              },
+              "outcome": "mo_cuoc_hen_hieu_qua",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            },
+            {
+              "actor": "so_ghi_chep_bua_an",
+              "change": "hoi_khau_phan_du_nang_luong_va_dam",
+              "compartment": "mat_ban_ghi_chep",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Hỏi luôn"
+              },
+              "outcome": "kiem_tra_nhu_cau_co_ban",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Hỏi xem"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/balanced-meal-desk.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N50",
+            "phrase": "Hỏi luôn"
+          },
+          "id": "S50_SH01",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Hỏi xem"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Chuyện ăn uống"
+            },
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Hỏi luôn"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Hỏi xem"
+              },
+              "text": "Đủ năng lượng"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "nhu_cau_dinh_duong",
+              "change": "hoi_can_danh_gia_dinh_duong",
+              "compartment": "so_do_co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "hay mất"
+              },
+              "outcome": "mo_tam_soat_lam_sang",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Hỏi luôn"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/r5/assets/reactome-muscle-R-ICO-014108.svg"
+          ],
+          "component": "ZoomChain",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N50",
+            "phrase": "hay mất"
+          },
+          "id": "S50_SH02",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N50",
+            "phrase": "Hỏi luôn"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "hay mất"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Hỏi luôn"
+              },
+              "text": "Đánh giá"
+            }
+          ],
+          "tier": "tissue"
+        },
+        {
+          "actions": [
+            {
+              "actor": "khoi_co_can_bao_ton",
+              "change": "phong_to_tam_soat_mat_co",
+              "compartment": "so_do_co_van",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Bạn có"
+              },
+              "outcome": "phat_hien_som_suy_mon",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "hay mất"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/r5/assets/reactome-muscle-R-ICO-014108.svg"
+          ],
+          "component": "ZoomChain",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N50",
+            "phrase": "Bạn có"
+          },
+          "id": "S50_SH03",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N50",
+            "phrase": "hay mất"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Bạn có"
+              },
+              "exception_reason": null,
+              "kind": "label",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "hay mất"
+              },
+              "text": "Mất cơ"
+            }
+          ],
+          "tier": "tissue"
+        },
+        {
+          "actions": [
+            {
+              "actor": "so_ghi_chep_bua_an",
+              "change": "nhac_luu_cau_hoi_mang_vao_cuoc_hen",
+              "compartment": "the_cta_luu",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "chot_hanh_dong_thuc_hanh",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Bạn có"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/balanced-meal-desk.png"
+          ],
+          "component": "TakeawayCard",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S50_SH04",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N50",
+            "phrase": "Bạn có"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [
+                "C08"
+              ],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": null,
+              "kind": "takeaway",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N50",
+                "phrase": "Bạn có"
+              },
+              "text": "Lưu lại câu hỏi dùng khi đi khám"
+            }
+          ],
+          "tier": null
+        }
+      ]
+    }
+  ]
+}

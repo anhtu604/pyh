@@ -47,6 +47,8 @@ CODE_REPEATED_ERROR_24H = "audit.step_repeated_error_24h"
 CODE_HOLD_WITHOUT_EXIT = "audit.hold_without_exit"
 CODE_INVALID_DOCTOR_DECISION = "audit.invalid_doctor_decision_incident"
 CODE_WAIT_DEPENDENCY_SATISFIED = "audit.wait_dependency_satisfied"
+CODE_STALE_TICKET_OR_HOLD = "audit.stale_ticket_or_hold"
+CODE_REVIEW_BUDGET_DEV_TICKET = "audit.review_budget_dev_ticket"
 CODE_SHADOW_RUNTIME_ERROR = "audit.shadow_runtime_error"
 
 _GATE_ARTIFACTS: dict[str, GateKind] = {
@@ -1113,6 +1115,96 @@ def _check_wait_dependency_satisfied(
     return violations
 
 
+def _check_stale_tickets_and_holds(
+    root: Path,
+    projects: Mapping[str, _ProjectMeta],
+    tickets: Sequence[Mapping[str, Any]],
+) -> list[Violation]:
+    """Flag open tickets or active block holds whose target file/revision has already moved on."""
+    from healthvideo.storage.project_layout import resolve_project_layout
+    from healthvideo.workflows import repair_service
+
+    violations: list[Violation] = []
+    for ticket in tickets:
+        if ticket.get("status") != "open":
+            continue
+        slug = str(ticket.get("slug") or "").strip()
+        meta = projects.get(slug)
+        if meta is None or meta.terminal:
+            continue
+        tid = str(ticket.get("id") or "")
+        budget_stage = repair_service._is_review_budget_ticket(dict(ticket))
+        if budget_stage is not None:
+            if str(ticket.get("klass") or "") == "code_defect":
+                violations.append(
+                    Violation(
+                        code=CODE_REVIEW_BUDGET_DEV_TICKET,
+                        slug=slug,
+                        revision=str(ticket.get("revision") or meta.revision),
+                        station=str(ticket.get("station") or "product_review"),
+                        summary=(
+                            f"Phiếu dev {tid} của {slug} mang mã hết lượt chấm ({budget_stage}) với klass='code_defect'; "
+                            "hết lượt chấm là quyết định của bác sĩ, không được nằm trong hàng đợi dev."
+                        ),
+                        fingerprint=f"review_budget_dev_ticket:{tid}:{budget_stage}",
+                        evidence=(f"topics/dev-tickets/{tid}.yaml",),
+                        details={"ticket_id": tid, "stage": budget_stage, "code": str(ticket.get("code") or "")},
+                    )
+                )
+            continue
+        verdict = repair_service.ticket_superseded_evidence(root, slug, ticket)
+        if verdict is None:
+            continue
+        reason, evidence = verdict
+        violations.append(
+            Violation(
+                code=CODE_STALE_TICKET_OR_HOLD,
+                slug=slug,
+                revision=str(ticket.get("revision") or meta.revision),
+                station=str(ticket.get("station") or "repair"),
+                summary=(
+                    f"Phiếu mở {tid} của {slug} đã lỗi thời ({reason}) vì đầu vào/revision đích đã đổi."
+                ),
+                fingerprint=f"stale_ticket:{tid}:{reason}",
+                evidence=(f"topics/dev-tickets/{tid}.yaml", *evidence),
+                details={"ticket_id": tid, "reason": reason, "evidence": list(evidence)},
+            )
+        )
+
+    for slug, meta in sorted(projects.items()):
+        if meta.terminal:
+            continue
+        block = _hold_section_read_only(root, slug, "block")
+        if not isinstance(block, Mapping) or not block:
+            continue
+        project_dir = root / "projects" / slug
+        if not (project_dir / "project.yaml").is_file():
+            continue
+        try:
+            layout = resolve_project_layout(project_dir)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            continue
+        verdict = repair_service.block_superseded_evidence(layout, block)
+        if verdict is None:
+            continue
+        reason, evidence = verdict
+        block_inc = block.get("incident") if isinstance(block.get("incident"), Mapping) else {}
+        station = str(block_inc.get("station") or "repair")
+        violations.append(
+            Violation(
+                code=CODE_STALE_TICKET_OR_HOLD,
+                slug=slug,
+                revision=str(block_inc.get("revision") or meta.revision),
+                station=station,
+                summary=f"Block hold của {slug} đã lỗi thời ({reason}) so với tệp/revision hiện hành.",
+                fingerprint=f"stale_block:{slug}:{station}:{reason}",
+                evidence=(f"topics/logs/{slug}/holds.yaml", *evidence),
+                details={"reason": reason, "evidence": list(evidence)},
+            )
+        )
+    return violations
+
+
 def audit_root(
     root: Path,
     *,
@@ -1147,6 +1239,7 @@ def audit_root(
     violations.extend(_check_holds_without_exit(resolved, projects, tickets, actions))
     violations.extend(_check_doctor_decision_incidents(resolved, projects))
     violations.extend(_check_wait_dependency_satisfied(resolved, projects))
+    violations.extend(_check_stale_tickets_and_holds(resolved, projects, tickets))
 
     dedup: dict[str, Violation] = {}
     for item in violations:

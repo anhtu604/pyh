@@ -1,0 +1,151 @@
+scores:
+  hinh_khop_loi: 9
+  hinh_ro: 6
+  nhip_dung: 8
+  am_thanh_phu_de: 8
+  mo_ket: 8
+  bai_dang: 9
+  dung_phong_cach_pyh: 7
+summary: '1) Contact sheet định kỳ (sheet-01..17.png), chuyển cảnh (hook-transitions/sheet-01..20.png)
+  và cơ chế (mechanism/sheet-01..05.png): hình ảnh, hoạt cảnh giải phẫu 3D (S03–S04,
+  S09), sơ đồ cơ chế (S10–S18, S27, S31) và các trang trình bày bám sát lời đọc đã
+  duyệt, trả lời đủ Q1–Q3 đúng thứ tự kèm giới hạn bằng chứng D3; tuy nhiên khung
+  16:9 bị cắt chữ ở mép dưới lặp lại qua nhiều cảnh (hộp chú giải S04 mất 2 dòng dưới;
+  nhãn đáy sơ đồ ở S11–S14 và S17–S18 bị cắt ngang; thẻ ý cuối trang ở S34, S38, S43,
+  S49–S50 tràn cắt mép dưới) và trang S41–S43 hiển thị lỗi chữ ''tăng món mà khẩu
+  phần vân hụt.''. 2) Khung đơn 720p (keyframes-720p/keyframe-01..06.png): font Be
+  Vietnam Pro sắc nét, rõ dấu, tương phản tốt ở 720p trên cả 6 mẫu. 3) Clip dọc 9:16
+  (clips/CL01.png): bố cục 9:16 sạch, hộp phụ đề tĩnh nằm ổn định ở 71,2%–78,8% chiều
+  cao khung (chữ kết thúc ở 77,5%, cách đáy 22,5%), không đè mascot, nhãn hay cơ chế.
+  4) Dữ liệu QA (video-qa.json, quality-report.json, pronunciation-qa.json, scene-timing.json):
+  bản dài đạt 1920x1080, 521,833s, -14,0 LUFS, -0,9 dBTP, lệch thời lượng 1 ms; R5
+  D2 đạt story median 3,0s (P90 6,23s), mechanism median 10,47s (P90 13,57s), tỷ lệ
+  thẻ chữ D1 5,68% (quality-report issues rỗng); CL01 đạt 1080x1920, 65,323s, -16,4
+  LUFS (warn nhẹ), đuôi lặng CTA 61,94–65,32s; pronunciation blocking_count = 0 và
+  100% thuật ngữ có trong pronunciation.vi.yaml. 5) Phần chưa nghe/xem trực tiếp:
+  chưa có công cụ nghe trực tiếp âm thanh các đoạn thuật ngữ/chữ số có cảnh báo ASR
+  (S04, S09, S21–S23, S34–S35, CL01) và chưa xem phát liên tục MP4.'
+issues:
+- at: S04@00:40
+  criterion: hinh_ro
+  kind: defect
+  problem: Trên khung 16:9 suốt cảnh S04 (00:39,6–00:50,0), hộp chú giải góc dưới
+    trái chỉ hiện 'Glycerol' và 'Lactate', còn hai dòng 'Axit amin' và 'Đường mới'
+    (vốn hiện đủ trên khung 9:16 CL01 S04 00:24,8) bị cắt khuất dưới mép đáy khung
+    hình.
+  fix: Trả điều phối viên lập brief kỹ thuật chỉnh vị trí Y hoặc lề dưới của hộp chú
+    giải overlay anatomy_3d ở tỷ lệ 16:9 để hiển thị trọn cả 4 dòng trong vùng an
+    toàn.
+  fixable: false
+  issue_id: PR4-01
+  blocking_safety: false
+  edits: []
+- at: S11–S14
+  criterion: hinh_ro
+  kind: defect
+  problem: 'Các hộp nhãn ở cạnh dưới sơ đồ cơ chế 16:9 bị mép đáy khung hình cắt ngang
+    không đọc được chữ qua 4 cảnh liên tiếp: nhãn ''Đạm'' ở S11 (01:48,0–01:54,3),
+    nhãn góc dưới phải ở S12 (02:04,0), nhãn ''Axit amin'' ở S13 (02:12,0–02:15,4)
+    và nhãn ''Tăng tháo dỡ'' ở S14 (02:24,0–02:29,0).'
+  fix: Trả điều phối viên lập brief kỹ thuật thu nhẹ tỷ lệ dọc hoặc tăng đệm dưới
+    của khung sơ đồ cơ chế dùng chung (ScaleChain/khung SVG giải phẫu 16:9) để toàn
+    bộ hộp nhãn đáy nằm trọn trong khung.
+  fixable: false
+  issue_id: PR4-02
+  blocking_safety: false
+  edits: []
+- at: S17–S18
+  criterion: hinh_ro
+  kind: defect
+  problem: Ở S17 (02:56,0–02:56,6) và S18 (03:04,0–03:12,4), hộp nhãn 'Khối cơ' dưới
+    cột thành phần cơ thể màu teal bị cắt đôi theo chiều ngang tại mép dưới khung
+    16:9.
+  fix: Trả điều phối viên lập brief kỹ thuật chỉnh bố cục dọc/vị trí nhãn đáy của
+    sơ đồ cân nặng - khối cơ dùng chung để nhãn 'Khối cơ' không tràn mép dưới.
+  fixable: false
+  issue_id: PR4-03
+  blocking_safety: false
+  edits: []
+- at: S34@05:56
+  criterion: hinh_ro
+  kind: defect
+  problem: Thẻ ý thứ 4 ở cuối trang S34 ('Lượng ăn cụ thể cần được đội...') bị cắt
+    ngang dòng tại mép dưới khung 16:9 (sheet-12.png 05:56,0 và hook-transitions/sheet-14.png
+    05:56,4).
+  fix: Trả điều phối viên lập brief kỹ thuật giới hạn chiều cao/khoảng cách cột thẻ
+    ý hoặc tự động co giãn đệm dọc trang trình bày 16:9 khi có 4 thẻ để không tràn
+    đáy khung.
+  fixable: false
+  issue_id: PR4-04
+  blocking_safety: false
+  edits: []
+- at: S38@06:36
+  criterion: hinh_ro
+  kind: defect
+  problem: Thẻ ý thứ 3 ở cuối trang S38 ('Tránh hạn chế năng lượng khi suy dinh dưỡng/có
+    nguy cơ', 06:34,9–06:41,9) bị cắt ngang nửa dưới dòng chữ thứ hai tại mép đáy
+    khung 16:9.
+  fix: Trả điều phối viên lập brief kỹ thuật chỉnh khoảng cách dọc cột thẻ ý trên
+    component trang trình bày 16:9 để dòng cuối không bị cắt ở mép dưới.
+  fixable: false
+  issue_id: PR4-05
+  blocking_safety: false
+  edits: []
+- at: S41–S43
+  criterion: hinh_ro
+  kind: defect
+  problem: Trang trình bày S41–S43 (07:05,0–07:28,0) hiển thị thẻ ý đầu tiên bị cụt
+    đầu câu và sai dấu tiếng Việt 'tăng món mà khẩu phần vân hụt.' (đúng theo kịch
+    bản N41 là 'vẫn hụt') suốt 23 giây; đồng thời ở S43 (07:24,6–07:28,0) thẻ ý thứ
+    4 ở đáy cột phải bị cắt khuất gần hết dưới mép khung 16:9.
+  fix: Trả điều phối viên kiểm tra bước trích/căn chữ thẻ trang từ script N41 (tránh
+    lấy text ASR lệch dấu 'vân hụt') và chỉnh bố cục dọc cột thẻ 16:9 để thẻ thứ 4
+    ở S43 không tràn đáy khung.
+  fixable: false
+  issue_id: PR4-06
+  blocking_safety: false
+  edits: []
+- at: S49–S50
+  criterion: hinh_ro
+  kind: defect
+  problem: Trên trang tóm tắt S49–S50 (08:20,0–08:28,0), dòng cuối của thẻ ý thứ 3
+    ('...thay vì chỉ bị giục cố ăn.') bị mép dưới khung 16:9 cắt ngang nửa chữ.
+  fix: Trả điều phối viên lập brief kỹ thuật giảm khoảng cách/padding dọc cột thẻ
+    trên trang trình bày 16:9 khi thẻ có 3 dòng chữ để hiển thị trọn dòng cuối.
+  fixable: false
+  issue_id: PR4-07
+  blocking_safety: false
+  edits: []
+- at: S01@00:04
+  criterion: nhip_dung
+  kind: defect
+  problem: Trang mở đầu S01 giữ nguyên một thẻ câu hỏi duy nhất ('Bớt bát cơm, u có
+    đói một mình?') suốt khoảng 15,0 giây (video-qa.json báo freeze 0,27–15,3s) trước
+    khi thêm thẻ mới ở S02; nhịp toàn bài theo R5 D2 vẫn đạt nên không chặn.
+  fix: Trả điều phối viên cân nhắc cho hiện thêm nhịp chữ/thẻ phụ ở nửa sau S01 ('Khoan
+    tự cắt khẩu phần') trong đợt chỉnh kỹ thuật tiếp theo.
+  fixable: false
+  issue_id: PR4-08
+  blocking_safety: false
+  edits: []
+checked:
+- 'Đọc project.yaml xác nhận active_revision là 004 (production hash: 99317b421906d2aa819ade230ead51bd030c0b87e98dbd30d711ed4d9ab1d67b).'
+- 'Chạy healthvideo step review-frames projects\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+  --every 4 và đối chiếu index.json, hook-transitions/index.json, mechanism/index.json
+  (video_sha256: 77ed19a7eb4c101eac1a7c06478329047f22aa6c23073e699aa3ac47dd603c80).'
+- Mở và kiểm trực tiếp toàn bộ 17 contact sheet định kỳ (sheet-01.png..sheet-17.png),
+  toàn bộ 20 sheet chuyển cảnh (hook-transitions/sheet-01.png..sheet-20.png) và 5
+  sheet cơ chế (mechanism/sheet-01.png..sheet-05.png).
+- Mở và soi độ nét chữ tiếng Việt trên toàn bộ 6 khung đơn 720p (keyframes-720p/keyframe-01.png..keyframe-06.png).
+- 'Mở và đo tọa độ vùng an toàn phụ đề trực tiếp trên contact sheet clip dọc 9:16
+  (clips/CL01.png): hộp phụ đề nằm ở 71,2%–78,8% chiều cao khung, chữ nằm trên mức
+  77,5%, không đè mascot hay nhãn.'
+- Đối chiếu script/script.yaml, storyboard/storyboard.yaml, evidence/ledger.yaml,
+  renders/license-ledger.yaml, renders/scene-timing.json, renders/clips/CL01.scene-timing.json,
+  reviews/video-qa.json, reviews/quality-report.json, reviews/motion-report.json,
+  reviews/pronunciation-qa.json và profiles/pronunciation.vi.yaml.
+- 'Kiểm posts/posts.yaml: tiêu đề, mô tả, 6 mốc thời gian (00:00, 01:18, 02:04, 03:14,
+  05:44, 08:00), nguồn PMID, caption CL01 (TikTok/Shorts/Reels), bài Facebook/Community
+  và thông số thumbnail khớp nội dung đã duyệt, không hứa chữa khỏi.'
+decisions: []
+overall: ''

@@ -1341,7 +1341,12 @@ def test_flaky_test_passes_on_rerun_without_codex_retry_and_logs_flaky(tmp_path:
         "tests/workflows/test_parallel_company.py::"
         "test_submit_script_draft_then_parallel_storyboard_and_voice_prep_before_critic[True]"
     )
-    base_git = FakeGitRecorder()
+    base_git = FakeGitRecorder(
+        worktree_changed=[
+            "src/healthvideo/workflows/shorts_plan.py",
+            "tests/workflows/test_shorts_plan.py",
+        ]
+    )
     codex_calls = 0
     pytest_calls: list[list[str]] = []
 
@@ -1400,7 +1405,12 @@ def test_flaky_plus_real_failure_passes_only_persistent_failure_to_codex_retry(
     _seed_ticket(tmp_path, files=["src/healthvideo/workflows/shorts_plan.py"])
     flaky_node = "tests/workflows/test_parallel_company.py::test_flaky_case"
     real_node = "tests/workflows/test_shorts_plan.py::test_real_bug"
-    base_git = FakeGitRecorder()
+    base_git = FakeGitRecorder(
+        worktree_changed=[
+            "src/healthvideo/workflows/shorts_plan.py",
+            "tests/workflows/test_shorts_plan.py",
+        ]
+    )
     briefs: list[str] = []
     pytest_calls: list[list[str]] = []
 

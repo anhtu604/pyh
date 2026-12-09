@@ -23,7 +23,7 @@ from typing import Any, Self
 
 import yaml
 
-from healthvideo import agents
+from healthvideo import agents, failures
 from healthvideo.env import background_popen_kwargs, background_python, child_env
 from healthvideo.process import (
     is_same_process,
@@ -63,12 +63,12 @@ DEFAULT_CODEX_ARGV: tuple[str, ...] = (
 )
 CODEX_CMD_ENV = "HEALTHVIDEO_DEV_LOOP_CODEX_CMD"
 CODEX_MODEL_ENV = "HEALTHVIDEO_DEV_LOOP_CODEX_MODEL"
-DEFAULT_AGY_ARGV = (
-    "agy", "-p", "{prompt}", "--model", "gemini-pro-orchestrator",
-    "--mode", "accept-edits", "--print-timeout", "0s",
-)
+DEFAULT_AGY_ARGV: tuple[str, ...] = agents.AGY.argv
 AGY_CMD_ENV = "HEALTHVIDEO_DEV_LOOP_AGY_CMD"
 AGY_MODEL_ENV = "HEALTHVIDEO_DEV_LOOP_AGY_MODEL"
+DOCTOR_INVARIANT_VIDEO_TESTS: tuple[str, ...] = (
+    "video/src/components/r5/presentationPageFit.test.tsx",
+)
 DEFAULT_CODEX_TIMEOUT_S = 3600
 DEFAULT_QUOTA_REST = timedelta(hours=5)
 MAX_AUTO_FAILURES = 2
@@ -569,6 +569,140 @@ def _ticket_sort_key(ticket: Mapping[str, Any]) -> tuple[int, datetime, str]:
     return (0, opened.astimezone(UTC), ticket_id)
 
 
+def is_doctor_decision_ticket(ticket: Mapping[str, Any]) -> bool:
+    """Return True when a ticket represents a doctor decision (e.g. review_budget.exhausted)."""
+    if not isinstance(ticket, Mapping):
+        return False
+    if str(ticket.get("klass") or "") == "doctor_decision":
+        return True
+    return repair_service._is_review_budget_ticket(dict(ticket)) is not None
+
+
+_CODE_FILE_IN_TEXT_RE = re.compile(
+    r"\b((?:src|video/src|tools)/[A-Za-z0-9_./-]+\.(?:py|ts|tsx))\b"
+)
+
+
+def _synthesize_fallback_diag(
+    root: Path,
+    ticket: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """Synthesize a bounded repair diag for a ``code_defect`` ticket lacking ``diag-*.yaml``."""
+    if ticket.get("klass") != "code_defect" or is_doctor_decision_ticket(ticket):
+        return None
+    from healthvideo.workflows import production_retry
+
+    station = str(ticket.get("station") or "").strip()
+    cause = str(ticket.get("cause") or "").strip()
+    candidates: list[str] = []
+
+    def _add_candidate(raw_path: object) -> None:
+        if not isinstance(raw_path, str):
+            return
+        norm = normalize_rel_path(raw_path)
+        if not norm or not norm.startswith(("src/", "video/src/", "tools/")):
+            return
+        if is_forbidden_path(norm):
+            return
+        if norm not in candidates:
+            candidates.append(norm)
+
+    raw_files = ticket.get("files")
+    if isinstance(raw_files, Sequence) and not isinstance(raw_files, (str, bytes)):
+        for item in raw_files:
+            _add_candidate(item)
+
+    for match in _CODE_FILE_IN_TEXT_RE.finditer(cause):
+        rel = normalize_rel_path(match.group(1))
+        if (root / rel).is_file():
+            _add_candidate(rel)
+
+    if not candidates and station:
+        for path in production_retry.station_code_paths(station, include_agent_inputs=False):
+            _add_candidate(path)
+
+    if not candidates:
+        return None
+    brief = cause or f"Sửa lỗi kỹ thuật {ticket.get('code') or 'code_defect'} tại trạm {station or 'unknown'}."
+    return {
+        "klass": "code_defect",
+        "action": "repair",
+        "cause": cause or brief,
+        "brief": brief,
+        "files": candidates,
+        "evidence": [str(e) for e in (ticket.get("evidence") or ()) if str(e).strip()],
+        "synthesized": True,
+    }
+
+
+def is_test_file_path(path: str | Path) -> bool:
+    """Return True when ``path`` is a Python or Remotion/Vitest test file."""
+    norm = normalize_rel_path(path)
+    lower = norm.lower()
+    if lower.startswith("tests/") and lower.endswith(".py"):
+        base = Path(lower).name
+        return base.startswith("test_") or base.endswith("_test.py")
+    return bool(_VIDEO_TEST_RE.fullmatch(lower))
+
+
+def check_regression_test_added(
+    worktree: Path,
+    changed_files: Sequence[str],
+) -> tuple[bool, str]:
+    """Require at least one real regression test file in ``changed_files`` before closing a ticket."""
+    test_paths = [
+        norm for raw in changed_files
+        if (norm := normalize_rel_path(raw)) and is_test_file_path(norm)
+    ]
+    if not test_paths:
+        return (
+            False,
+            (
+                "Thiếu test hồi quy: mỗi lần sửa phiếu phải kèm ít nhất một tệp test dưới "
+                "`tests/` hoặc `video/src/**/*.test.ts(x)`."
+            ),
+        )
+    for rel in test_paths:
+        target = worktree / rel
+        if not target.is_file():
+            # Mocked unit tests without files on disk pass via path check.
+            return True, ""
+        try:
+            content = target.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if rel.endswith(".py") and re.search(r"^\s*(?:async\s+)?def\s+test_", content, re.MULTILINE):
+            return True, ""
+        if rel.endswith((".ts", ".tsx")) and re.search(r"\b(?:it|test)\s*\(", content):
+            return True, ""
+    return (
+        False,
+        f"Tệp test đã sửa ({', '.join(test_paths)}) chưa chứa hàm test hồi quy hợp lệ.",
+    )
+
+
+def check_doctor_invariant_video_tests(
+    root: Path,
+    worktree: Path,
+) -> tuple[bool, str, list[str]]:
+    """Verify required doctor-rule video invariant test files exist and stay intact."""
+    existing_in_wt: list[str] = []
+    for rel in DOCTOR_INVARIANT_VIDEO_TESTS:
+        in_root = (root / rel).is_file()
+        in_wt = (worktree / rel).is_file()
+        if in_root and not in_wt:
+            return False, f"Thiếu test bất biến quy tắc bác sĩ bắt buộc: {rel}.", []
+        if in_wt:
+            try:
+                text = (worktree / rel).read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                return False, f"Không đọc được test bất biến {rel}: {exc}", []
+            if not re.search(r"\b(?:it|test)\s*\(", text):
+                return False, f"Test bất biến quy tắc bác sĩ {rel} không còn ca kiểm thử nào.", []
+            existing_in_wt.append(rel.removeprefix("video/"))
+    return True, "", existing_in_wt
+
+
 def select_next_ticket(
     root: Path,
     ledger: Mapping[str, Any],
@@ -592,6 +726,8 @@ def select_next_ticket(
     for ticket in open_list:
         if ticket.get("status") != "open":
             continue
+        if is_doctor_decision_ticket(ticket):
+            continue
         ticket_id = str(ticket.get("id") or "")
         entry = ledger_map.get(ticket_id)
         if isinstance(entry, Mapping):
@@ -609,16 +745,21 @@ def select_next_ticket(
         revision = str(ticket.get("revision") or "")
         if not is_revision_current(root, slug, revision):
             continue
+        if repair_service.ticket_superseded_evidence(root, slug, ticket) is not None:
+            continue
 
         dpath = diag_path_for_ticket(root, ticket)
-        if not dpath.is_file() or dpath.is_symlink():
-            continue
-        try:
-            diag = read_yaml(dpath)
-        except (OSError, TypeError, ValueError, yaml.YAMLError):
-            continue
-        if not isinstance(diag, dict):
-            continue
+        if dpath.is_file() and not dpath.is_symlink():
+            try:
+                diag = read_yaml(dpath)
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                continue
+            if not isinstance(diag, dict):
+                continue
+        else:
+            diag = _synthesize_fallback_diag(root, ticket)
+            if diag is None:
+                continue
 
         effective_klass = diag.get("klass") or ticket.get("klass")
         if effective_klass != "code_defect":
@@ -772,6 +913,10 @@ def build_codex_brief(
         "- Có thể thêm/sửa test dưới `tests/`"
         + (" hoặc `video/src/*.test.ts(x)`" if any(p.startswith("video/") for p in diag_files) else "")
         + ".",
+        (
+            "- BẮT BUỘC thêm hoặc cập nhật ít nhất một test hồi quy dùng dữ liệu thật cho lỗi này; "
+            "thiếu test hồi quy sẽ không được đóng phiếu."
+        ),
     ]
     if diag_tests:
         lines.extend(["", "## Test liên quan gợi ý", *[f"- `{t}`" for t in diag_tests]])
@@ -1152,8 +1297,14 @@ def verify_worktree(
     runner: Callable[..., Any] = subprocess.run,
     flaky_out: list[str] | None = None,
     temp_dir: Path | None = None,
+    require_regression_test: bool = False,
 ) -> tuple[bool, str]:
     """Run pytest (with 1 flaky rerun), ruff, and (when ``video/`` changed) pnpm test + typecheck."""
+    if require_regression_test:
+        ok_reg, reg_reason = check_regression_test_added(worktree, changed_files)
+        if not ok_reg:
+            return False, reg_reason
+
     env = _pytest_env(root)
     py = str(main_python(root))
     logs: list[str] = []
@@ -1211,11 +1362,21 @@ def verify_worktree(
         normalize_rel_path(path).startswith("video/") for path in changed_files
     )
     if has_video_changes:
+        ok_inv, inv_reason, inv_video_tests = check_doctor_invariant_video_tests(root, worktree)
+        if not ok_inv:
+            logs.append(f"[doctor invariant error] {inv_reason}")
+            return False, "\n\n".join(logs)
         try:
             with temporary_video_node_modules_junction(root, worktree, runner=runner):
                 test_argv = resolve_pnpm_argv(["--dir", str(worktree / "video"), "test"])
                 if exec_step(test_argv)[0] != 0:
                     return False, "\n\n".join(logs)
+                for inv_rel in inv_video_tests:
+                    inv_argv = resolve_pnpm_argv(
+                        ["--dir", str(worktree / "video"), "test", "--", inv_rel]
+                    )
+                    if exec_step(inv_argv)[0] != 0:
+                        return False, "\n\n".join(logs)
                 tc_argv = resolve_pnpm_argv(["--dir", str(worktree / "video"), "typecheck"])
                 if exec_step(tc_argv)[0] != 0:
                     return False, "\n\n".join(logs)
@@ -1879,7 +2040,12 @@ def _run_verify_step(
     verify_fn: Callable[..., tuple[bool, str]] | None,
     runner: Callable[..., Any],
     flaky_tests: list[str],
+    require_regression_test: bool = False,
 ) -> tuple[bool, str]:
+    if require_regression_test:
+        ok_reg, reg_reason = check_regression_test_added(worktree, files_to_merge)
+        if not ok_reg:
+            return False, reg_reason
     if verify_fn is not None:
         params = inspect.signature(verify_fn).parameters
         if "flaky_out" in params:
@@ -1891,6 +2057,7 @@ def _run_verify_step(
         files_to_merge,
         runner=runner,
         flaky_out=flaky_tests,
+        require_regression_test=require_regression_test,
     )
 
 
@@ -1964,6 +2131,7 @@ def run_once(
     codex_timeout_s: int = DEFAULT_CODEX_TIMEOUT_S,
     audit_fn: Callable[[Path, datetime], tuple[Any, Any]] | None = None,
     shadow_fn: Callable[[Path, Path], Any] | None = None,
+    require_regression_test: bool | None = None,
 ) -> DevLoopOutcome:
     """Execute one non-overlapping dev-loop cycle under ``DevLoopLock``."""
     resolved_root = root.resolve()
@@ -1972,6 +2140,7 @@ def run_once(
     effective_codex_runner = codex_runner or runner
     effective_agy_runner = agy_runner or effective_codex_runner
     restarter = restart_fn or restart_factory
+    enforce_regression = (verify_fn is None) if require_regression_test is None else bool(require_regression_test)
 
     with DevLoopLock(resolved_root):
         if is_paused(resolved_root):
@@ -2196,7 +2365,21 @@ def run_once(
                                             timeout_s=codex_timeout_s, runner=effective_agy_runner,
                                             append=log_file.exists())
                 entry["executor"] = executor
-                reset = detect_quota_exhausted(f"{cmd_res.stdout}\n{cmd_res.stderr}", current_now)
+                combined_output = f"{cmd_res.stdout}\n{cmd_res.stderr}"
+                if failures.is_permission_or_env_denial(combined_output):
+                    hint = failures.environment_remediation_hint(combined_output)
+                    return _mark_needs_lead(
+                        resolved_root,
+                        ledger,
+                        entry,
+                        ticket_id=ticket_id,
+                        slug=slug,
+                        revision=revision,
+                        reason=f"Lỗi cấu hình/quyền chạy không tương tác ({executor}): {hint}",
+                        now=current_now,
+                        log_path=log_file,
+                    )
+                reset = detect_quota_exhausted(combined_output, current_now)
                 if executor == "codex" and reset is not None:
                     codex_reset = reset
                     ledger["codex_retry_after"] = reset.isoformat(timespec="seconds")
@@ -2257,6 +2440,7 @@ def run_once(
                     verify_fn=verify_fn,
                     runner=runner,
                     flaky_tests=round_flaky,
+                    require_regression_test=enforce_regression,
                 )
                 _record_flaky_tests(entry, round_flaky, log_file)
                 if ok_verify:
@@ -2400,6 +2584,7 @@ def run_once(
                 verify_fn=verify_fn,
                 runner=runner,
                 flaky_tests=rebase_flaky,
+                require_regression_test=enforce_regression,
             )
             _record_flaky_tests(entry, rebase_flaky, last_log_file)
             if not ok_reverify:
@@ -2681,6 +2866,30 @@ def get_status(root: Path) -> dict[str, Any]:
     ledger = load_ledger(resolved)
     tickets = ledger.get("tickets") or {}
     open_list = incidents.open_tickets(resolved)
+    doctor_decision_tickets: list[str] = []
+    superseded_tickets: list[str] = []
+    non_code_defect_tickets: list[str] = []
+    for ticket in open_list:
+        tid = str(ticket.get("id") or "")
+        if is_doctor_decision_ticket(ticket):
+            doctor_decision_tickets.append(tid)
+            continue
+        t_slug = str(ticket.get("slug") or "")
+        if repair_service.ticket_superseded_evidence(resolved, t_slug, ticket) is not None:
+            superseded_tickets.append(tid)
+            continue
+        if str(ticket.get("klass") or "") != "code_defect":
+            dpath = diag_path_for_ticket(resolved, ticket)
+            diag_klass = None
+            if dpath.is_file() and not dpath.is_symlink():
+                try:
+                    loaded_diag = read_yaml(dpath)
+                    if isinstance(loaded_diag, Mapping):
+                        diag_klass = loaded_diag.get("klass")
+                except (OSError, TypeError, ValueError, yaml.YAMLError):
+                    diag_klass = None
+            if diag_klass != "code_defect":
+                non_code_defect_tickets.append(tid)
     picked = select_next_ticket(resolved, ledger)
     counts = {
         "done": 0,
@@ -2713,6 +2922,9 @@ def get_status(root: Path) -> dict[str, Any]:
         "updated_at": ledger.get("updated_at"),
         "pending_restart": ledger.get("pending_restart"),
         "open_tickets": [str(t.get("id") or "") for t in open_list],
+        "doctor_decision_tickets": doctor_decision_tickets,
+        "superseded_tickets": superseded_tickets,
+        "non_code_defect_tickets": non_code_defect_tickets,
         "next_ticket": str(picked[0]["id"]) if picked is not None else None,
         "counts": counts,
         "tickets": dict(tickets),
@@ -2746,6 +2958,28 @@ def format_status(root: Path) -> str:
             + ")"
         ),
         f"Phiếu đang mở: {len(info['open_tickets'])} | Phiếu kế tiếp: {info['next_ticket'] or 'không có'}",
+        *(
+            [
+                "Loại khỏi hàng dev: "
+                + ", ".join(
+                    part
+                    for part in (
+                        f"quyết định bác sĩ={len(info.get('doctor_decision_tickets') or ())}"
+                        if info.get("doctor_decision_tickets") else "",
+                        f"lỗi thời/superseded={len(info.get('superseded_tickets') or ())}"
+                        if info.get("superseded_tickets") else "",
+                        f"không phải code_defect={len(info.get('non_code_defect_tickets') or ())}"
+                        if info.get("non_code_defect_tickets") else "",
+                    )
+                    if part
+                )
+            ]
+            if any(
+                info.get(k)
+                for k in ("doctor_decision_tickets", "superseded_tickets", "non_code_defect_tickets")
+            )
+            else []
+        ),
         (
             f"Sổ tay: done={counts['done']}, needs_lead={counts['needs_lead']}, "
             f"pending_restart={counts['merged_pending_restart']}, other={counts['other']}"

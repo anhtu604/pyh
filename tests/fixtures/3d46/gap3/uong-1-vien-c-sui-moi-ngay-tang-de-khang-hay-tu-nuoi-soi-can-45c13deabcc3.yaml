@@ -1,0 +1,237 @@
+incident_key: 45c13deabcc3239477f165c6cb91ae4119319783031b81e60351ee6769dedac1
+slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+revision: '001'
+station: product_review
+code: auto_resolution.review_budget.exhausted.product
+target:
+  file: reviews/review-budget.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: product
+input_hash: a8046d28bd1d2c34088feb63686772e7ec04b29e7d95b323514d522cbe9a68c7
+klass: code_defect
+cause: 'Revision 001 dừng ở Trạm 12 (rev 001 · product_review, mã dừng review_budget.exhausted.product)
+  do đã dùng hết 10/10 lượt ngân sách product trong reviews/review-budget.yaml (input_hash
+  sự cố a8046d28bd1d2c34088feb63686772e7ec04b29e7d95b323514d522cbe9a68c7) khi chuẩn
+  bị chấm bản dựng hiện hành có hash manifest a8bcabebf0fbb24b129b1d1c805840b10a2e65a7762c3f8496b3a555f1c8baf3
+  (input_hash sản xuất 413efdc8ef0109f3a2fbce083ccde41ae765614067969d4d19c252bce96a8b36).
+  Ở lượt chấm 10/10 trước đó (render_sha256 959f112b8bf1dbc39cf4eef6dacaed4b550a2a0610c02ddfc56c822c46c5ac65,
+  passed: false), storyboard_director chỉ được cấp phạm vi [S19, S20, S21] và chuyển
+  S19–S21 sang ReferenceDistribution để tránh vượt trần StoryShot 50% (40/81 = 49,4%),
+  làm xuất hiện biểu đồ phân bố chuẩn lệch bản chất đoàn hệ >11 năm (C11), giới hạn
+  quan sát (C11) và khuyến cáo mức D Brazil (C12), đồng thời bỏ rơi minh họa whiteboard/mascot
+  đã khai báo và cắt chữ ở hai đuôi dốc navy. Sau hội chẩn 2e8a55784385322e, phiếu
+  kỹ thuật 7845c72f3930 (commit a3515ce và 738b2a6/bdcdacf) đã bổ sung SkinBarrierCrossSection.tsx
+  (xử lý mục unverified PR8-16) và nối ảnh minh họa manifest/visual theo shot vào
+  đầu vào dựng R5ShotScene, rồi dựng ra bản a8bcabebf0fbb24b129b1d1c805840b10a2e65a7762c3f8496b3a555f1c8baf3;
+  tuy nhiên dữ liệu storyboard/storyboard.yaml và posts/posts.yaml chưa được sửa tiếp
+  (video-qa.json của bản mới vẫn báo motion.passed = false, max_static_s = 11,0s tại
+  S04) và chạm trần 10/10 lượt chấm nên còn mở 10 mã lỗi chia theo 3 tuyến sở hữu:
+  (1) Thiết kế trình bày trong storyboard/storyboard.yaml — gồm PR8-02 tại S19–S21
+  (kéo sang S24, S26 và CL02@00:15,6) dùng ReferenceDistribution lệch nghĩa dịch tễ/khuyến
+  cáo ở S19–S21 và giữ sơ đồ phân tử/nhung mao ruột ScaleChain lệch ngữ cảnh ở S24,
+  S26; PR8-03 và PR8-07 tại S04@00:37 gắn 3 nhãn toàn hệ tiết niệu lên một mặt cắt
+  thận đơn lẻ và đứng tĩnh 11,0s; PR8-06 tại S03–S05 (cùng S11, S15 và CL01@00:56,2)
+  thiếu scale_bar tiếng Việt nên hiện mã tầng tiếng Anh nhỏ; PR8-08 tại S24@04:04
+  (cùng S16–S18) lặp cùng một sơ đồ tĩnh đã hiện đủ nhãn qua các sub-shot; và phần
+  dự án của PR8-14 tại S03–S27 (đầu chương S15 khai báo mascot_pose: explain nhưng
+  thiếu tệp mascot hợp lệ trong visual_assets, các cảnh S10, S16–S18, S24, S26 hiện
+  đồng loạt nhãn từ đầu cảnh); (2) Gói bài đăng Trạm 12 — PR8-09 tại posts (posts/posts.yaml
+  dòng 18–24, fixable: true) lệch mốc chương 19–75s so với renders/scene-timing.json,
+  thuộc quyền ghi của editor (từng bị scope guard từ chối khi gộp vào lượt storyboard),
+  và PR8-10 tại posts (posts/thumbnail.png) thiếu mascot thinking, phủ nền gradient
+  làm chìm hình thận navy; (3) Component và pipeline dùng chung ngoài quyền nhân viên
+  dự án — PR8-05 tại S04@00:49 (ZoomChain.tsx cắt mất nửa đầu nhãn "Hai quả thận"
+  khi phóng cận), PR8-11 tại CL01–CL02 (Captions.tsx dùng phụ đề 9:16 nền xanh đen
+  tô vàng nhảy từng từ lẻ thay vì dải off_white 90% chữ navy tĩnh) và phần mã dùng
+  chung của PR8-14 tại S03–S27 (màu đỏ #D8574B trên nút/hạt oxalat trong video/src/anatomy/*
+  và thiếu kính lúp mở vòng tròn khi đổi thang đo ở S04–S06).
+
+  PR8-02 (S19–S21): S19–S21 (03:15,8–03:44,1 trên sheet-07..08, hook-transitions/sheet-08..09
+  và keyframe-04.png) đã bỏ sơ đồ giải phẫu/phân tử nhưng lại dùng component ReferenceDistribution
+  (''Biểu đồ minh họa phân bố – không mặc định mọi chỉ số đều phân phối chuẩn''),
+  đặt các cụm chữ đoàn hệ >11 năm (''Nam ≥1000 mg/ngày'', ''Tăng nguy cơ'', ''Nữ:
+  chưa rõ liên quan''), giới hạn nghiên cứu quan sát (''Dữ liệu quan sát'', ''Hai
+  yếu tố đi cùng'', ''Chưa chứng minh nhân quả'') và khuyến cáo mức D của Brazil vào
+  ba miền phân bố thống kê sai bản chất nội dung (đồng thời bỏ rơi mascot/whiteboard
+  khai báo trong visual_assets và làm chữ ở đuôi trái/phải cắt đè lên đường viền dốc
+  navy). Ngoài ra S24 (04:04,2–04:22,4, lặp trên CL02@00:15,6) và S26 (04:32,1–04:41,6)
+  vẫn giữ nguyên sơ đồ phản ứng oxy hóa vitamin C và nhung mao ruột hấp thu không
+  khớp cập nhật tài liệu 2026 và cảm thông thường.
+
+  Yêu cầu sửa: Trả điều phối viên để storyboard_director chuyển S19–S21 khỏi ReferenceDistribution
+  và chuyển S24, S26 khỏi các sơ đồ phân tử/nhung mao ruột lệch ngữ cảnh sang StoryShot
+  kết hợp TakeawayCard khớp đúng từng bằng chứng đã duyệt.
+
+  PR8-03 (S04@00:37): Cảnh S04 (00:37,5–00:49,5 trên sheet-02 và mechanism/sheet-01)
+  có lời đọc N04 (C14) giới thiệu toàn cảnh hai quả thận cùng niệu quản, bàng quang
+  và niệu đạo lọc khoảng 200 lít dịch mỗi ngày, nhưng shot S04_SH01 vẫn chỉ hiển thị
+  một mặt cắt dọc thận đơn lẻ và đặt tự động theo đường chéo 3 nhãn ''Hai quả thận''
+  (trên vỏ một thận), ''Hệ tiết niệu'' (trên bể thận) và ''Lọc 200 L/ngày'' (trên
+  đầu niệu quản) chưa khớp đúng cấu trúc giải phẫu.
+
+  Yêu cầu sửa: Trả điều phối viên phối hợp storyboard_director và brief kỹ thuật cho
+  R5ShotScene/ZoomChain để định vị nhãn bám đúng mốc giải phẫu và lời đọc N04.
+
+  PR8-05 (S04@00:49): Tại cuối cảnh S04 (khung S04 [transition] 00:49,3 trên hook-transitions/sheet-03.png),
+  khi ZoomChain phóng cận mặt cắt thận, hộp nhãn ''Hai quả thận'' vẫn bị cắt mất nửa
+  đầu ở mép trái khung hình (chỉ còn thấy ''ả thận'') và nhãn ''Lọc 200 L/ngày'' bị
+  đẩy sát cắt mép dưới.
+
+  Yêu cầu sửa: Lập brief kỹ thuật riêng cho component dùng chung video/src/components/r5/ZoomChain.tsx
+  để kẹp lại tọa độ hộp nhãn trong vùng hiển thị khi camera phóng to hoặc ẩn nhãn
+  tầng tổng quan trước pha zoom.
+
+  PR8-06 (S03–S05): Thanh chỉ tầng góc trên trái tại S03 (00:28–00:36), S04 (00:40–00:48),
+  S05_SH01 (00:52) — cùng S11 (01:56–02:00, lặp trên CL01@00:56,2) và S15 (02:36–02:40)
+  — vẫn hiển thị nguyên mã kỹ thuật tiếng Anh chữ rất nhỏ (''physiology'', ''organ'',
+  ''pathway'', ''cellular'') trên video tiếng Việt và chữ định hướng ''PHẢI (cơ thể)''/''TRÁI
+  (cơ thể)'' trên S04–S05 rất mảnh khó đọc ở cỡ 720p.
+
+  Yêu cầu sửa: Trả điều phối viên bổ sung scale_bar tiếng Việt cho S03, S11, S15 trong
+  storyboard và lập brief kỹ thuật riêng cho R5ShotScene/ZoomChain để Việt hóa nhãn
+  tầng, tăng cỡ chữ định hướng đạt ngưỡng đọc rõ 720p.
+
+  PR8-07 (S04@00:37): Theo video-qa.json (freeze 37,73–48,87s, motion.passed=false)
+  và motion-report.json (max_static_s=11,0s tại S04), đối chiếu trực tiếp với sheet-02
+  (00:40, 00:44, 00:48): shot cơ chế S04_SH01 dài 12,0s vẫn hiện sẵn cả 3 nhãn ngay
+  từ khung đầu rồi giữ tĩnh hoàn toàn suốt 11,13s trước khi mới zoom ở 0,67s cuối,
+  thiếu bước nhân quả mỗi 3–6s theo hợp đồng R5 D2.
+
+  Yêu cầu sửa: Lập brief kỹ thuật cho ZoomChain/R5ShotScene hoặc chỉnh cấu hình shot
+  S04 qua điều phối viên để các mốc nhãn và điểm nhấn xuất hiện tuần tự mỗi 3–4s theo
+  đúng mốc cụm từ lời đọc N04.
+
+  PR8-08 (S24@04:04): Cảnh S24 (04:04,2–04:22,4 dài 18,2s, chia 5 shot danh nghĩa
+  S24_SH01..05 trên sheet-08..09 và mechanism/sheet-04..05) cùng cụm S16–S18 (trừ
+  thẻ chốt cuối S16@02:52) vẫn giữ nguyên sơ đồ tĩnh đã hiện đủ nhãn từ đầu cảnh với
+  cùng một dòng scale_bar không đổi qua các sub-shot (chỉ có chấm nhỏ di chuyển nhẹ);
+  theo R5 D2 việc chia sub-shot trên cùng sơ đồ không tạo ra nhịp chuyển ý thực sự
+  theo lời đọc.
+
+  Yêu cầu sửa: Trả điều phối viên điều chỉnh trình bày S24 và S16–S18 để mỗi nhịp
+  chuyển ý chính có thay đổi bố cục hoặc điểm nhấn thị giác thực chất thay vì giữ
+  nguyên một sơ đồ đã vẽ đủ nhãn từ đầu.
+
+  PR8-09 (posts): Mục ''Mốc thời gian'' trong youtube_description của posts/posts.yaml
+  (dòng 18–24) vẫn ghi mốc ước tính trước TTS (01:12, 02:00, 03:17, 03:57), lệch 19–75
+  giây so với renders/scene-timing.json thực tế của các đầu chương S09 (90,97s = 01:31),
+  S15 (152,30s = 02:32), S25 (262,37s = 04:22) và S31 (311,93s = 05:12).
+
+  Yêu cầu sửa: Cập nhật các mốc chương tại dòng 18–24 trong posts/posts.yaml thành
+  00:00, 01:31, 02:32, 04:22 và 05:12 khớp đúng renders/scene-timing.json.
+
+  PR8-10 (posts): Ảnh bìa đã xuất tại posts/thumbnail.png vẫn thiếu hoàn toàn mascot
+  dẫn chuyện (dù posts.yaml khai báo mascot_pose: thinking) và phủ dải chuyển sắc
+  gradient tối–sáng ngang toàn khung khiến hình thận màu navy ở đáy cốc bị chìm tối,
+  lệch quy tắc phẳng 2D không gradient và nền off_white của Chuẩn phong cách PYH mục
+  1 & mục 6 (Trạm 14).
+
+  Yêu cầu sửa: Trả điều phối viên/dev lead kiểm tra bước ghép ảnh thumbnail để hiển
+  thị đúng mascot thinking trên nền phẳng off_white hoặc night không gradient, bảo
+  đảm độ tương phản cho hình cơ chế thận.
+
+  PR8-11 (CL01–CL02): Soi trực tiếp trên clips/CL01.png và clips/CL02.png: hộp phụ
+  đề cháy cứng 9:16 vẫn dùng dải nền xanh đen chữ trắng và tô sáng hộp vàng nhảy theo
+  từng từ lẻ thông thường (''C'', ''tự'', ''đúng'', ''lọc'', ''chuyện'', ''trên'',
+  ''thận'', ''chỉ'', ''phần'', ''kỳ,'', ''Nếu''), trái với mục 4 Chuẩn phong cách
+  PYH — Hướng A (chữ navy trên dải off_white 90%, phụ đề tĩnh theo trang, không tô
+  sáng nhảy từng chữ, chỉ nhấn vàng tối đa một cụm thuật ngữ có nhãn trên hình ở lần
+  đầu).
+
+  Yêu cầu sửa: Lập brief kỹ thuật riêng cho component phụ đề dùng chung video/src/components/Captions.tsx
+  để chuyển phụ đề 9:16 về dải off_white 90% chữ navy tĩnh theo trang theo đúng chuẩn
+  đã ghim.
+
+  PR8-14 (S03–S27): Cụm S03–S26 vẫn còn lệch Chuẩn phong cách PYH mục 1, 2, 3 và 3b:
+  (1) nút ''Oxalat'' và hạt oxalat trong VitaminCOxalatePathway, RenalTubuleOxalate,
+  CalciumOxalateCrystal dùng màu đỏ #D8574B trên hình vẽ sơ đồ khái niệm (cấm đỏ báo
+  động trên phần tử đồ họa không phải màu mô giải phẫu tự nhiên); (2) S10, S16–S18,
+  S24 và S26 hiện đồng loạt toàn bộ sơ đồ và các nhãn ngay từ đầu cảnh thay vì dựng
+  dần từng phần tử theo lời, còn S19–S21 đổi sang ReferenceDistribution làm mất mascot
+  đã khai báo và chữ đè viền dốc; (3) chuyển thang đo từ thận đại thể (S04) sang ống
+  thận (S06) và từ gan (S05_SH01) sang sơ đồ phân tử (S05_SH02) chỉ phóng khung đơn
+  rồi cắt cảnh chứ chưa có kính lúp mở vòng tròn chi tiết; (4) cảnh mở đầu chương
+  CH03 (S15@02:32,3) khai báo mascot_pose: explain nhưng thiếu mascot trên khung hình.
+
+  Yêu cầu sửa: Trả điều phối viên lập brief kỹ thuật riêng cho các component sơ đồ/zoom
+  dùng chung trong video/src/ (đổi #D8574B sang bảng màu chuẩn navy/teal/yellow, dựng
+  dần nhãn theo beat, bổ sung hiệu ứng kính lúp khi đổi thang đo), chuyển S19–S21
+  về StoryShot có mascot và bổ sung visual_assets mascot explain cho đầu chương S15.
+
+  Lượt chấm product: 10/10.'
+code_version: bdcdacf
+status: open
+opened_at: '2026-12-06T06:00:54.204333+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+evidence:
+- 'PR8-02: S19–S21 (03:15,8–03:44,1 trên sheet-07..08, hook-transitions/sheet-08..09
+  và keyframe-04.png) đã bỏ sơ đồ giải phẫu/phân tử nhưng lại dùng component ReferenceDistribution
+  (''Biểu đồ minh họa phân bố – không mặc định mọi chỉ số đều phân phối chuẩn''),
+  đặt các cụm chữ đoàn hệ >11 năm (''Nam ≥1000 mg/ngày'', ''Tăng nguy cơ'', ''Nữ:
+  chưa rõ liên quan''), giới hạn nghiên cứu quan sát (''Dữ liệu quan sát'', ''Hai
+  yếu tố đi cùng'', ''Chưa chứng minh nhân quả'') và khuyến cáo mức D của Brazil vào
+  ba miền phân bố thống kê sai bản chất nội dung (đồng thời bỏ rơi mascot/whiteboard
+  khai báo trong visual_assets và làm chữ ở đuôi trái/phải cắt đè lên đường viền dốc
+  navy). Ngoài ra S24 (04:04,2–04:22,4, lặp trên CL02@00:15,6) và S26 (04:32,1–04:41,6)
+  vẫn giữ nguyên sơ đồ phản ứng oxy hóa vitamin C và nhung mao ruột hấp thu không
+  khớp cập nhật tài liệu 2026 và cảm thông thường.'
+- 'PR8-03: Cảnh S04 (00:37,5–00:49,5 trên sheet-02 và mechanism/sheet-01) có lời đọc
+  N04 (C14) giới thiệu toàn cảnh hai quả thận cùng niệu quản, bàng quang và niệu đạo
+  lọc khoảng 200 lít dịch mỗi ngày, nhưng shot S04_SH01 vẫn chỉ hiển thị một mặt cắt
+  dọc thận đơn lẻ và đặt tự động theo đường chéo 3 nhãn ''Hai quả thận'' (trên vỏ
+  một thận), ''Hệ tiết niệu'' (trên bể thận) và ''Lọc 200 L/ngày'' (trên đầu niệu
+  quản) chưa khớp đúng cấu trúc giải phẫu.'
+- 'PR8-05: Tại cuối cảnh S04 (khung S04 [transition] 00:49,3 trên hook-transitions/sheet-03.png),
+  khi ZoomChain phóng cận mặt cắt thận, hộp nhãn ''Hai quả thận'' vẫn bị cắt mất nửa
+  đầu ở mép trái khung hình (chỉ còn thấy ''ả thận'') và nhãn ''Lọc 200 L/ngày'' bị
+  đẩy sát cắt mép dưới.'
+- 'PR8-06: Thanh chỉ tầng góc trên trái tại S03 (00:28–00:36), S04 (00:40–00:48),
+  S05_SH01 (00:52) — cùng S11 (01:56–02:00, lặp trên CL01@00:56,2) và S15 (02:36–02:40)
+  — vẫn hiển thị nguyên mã kỹ thuật tiếng Anh chữ rất nhỏ (''physiology'', ''organ'',
+  ''pathway'', ''cellular'') trên video tiếng Việt và chữ định hướng ''PHẢI (cơ thể)''/''TRÁI
+  (cơ thể)'' trên S04–S05 rất mảnh khó đọc ở cỡ 720p.'
+- 'PR8-07: Theo video-qa.json (freeze 37,73–48,87s, motion.passed=false) và motion-report.json
+  (max_static_s=11,0s tại S04), đối chiếu trực tiếp với sheet-02 (00:40, 00:44, 00:48):
+  shot cơ chế S04_SH01 dài 12,0s vẫn hiện sẵn cả 3 nhãn ngay từ khung đầu rồi giữ
+  tĩnh hoàn toàn suốt 11,13s trước khi mới zoom ở 0,67s cuối, thiếu bước nhân quả
+  mỗi 3–6s theo hợp đồng R5 D2.'
+- 'PR8-08: Cảnh S24 (04:04,2–04:22,4 dài 18,2s, chia 5 shot danh nghĩa S24_SH01..05
+  trên sheet-08..09 và mechanism/sheet-04..05) cùng cụm S16–S18 (trừ thẻ chốt cuối
+  S16@02:52) vẫn giữ nguyên sơ đồ tĩnh đã hiện đủ nhãn từ đầu cảnh với cùng một dòng
+  scale_bar không đổi qua các sub-shot (chỉ có chấm nhỏ di chuyển nhẹ); theo R5 D2
+  việc chia sub-shot trên cùng sơ đồ không tạo ra nhịp chuyển ý thực sự theo lời đọc.'
+- 'PR8-09: Mục ''Mốc thời gian'' trong youtube_description của posts/posts.yaml (dòng
+  18–24) vẫn ghi mốc ước tính trước TTS (01:12, 02:00, 03:17, 03:57), lệch 19–75 giây
+  so với renders/scene-timing.json thực tế của các đầu chương S09 (90,97s = 01:31),
+  S15 (152,30s = 02:32), S25 (262,37s = 04:22) và S31 (311,93s = 05:12).'
+- 'PR8-10: Ảnh bìa đã xuất tại posts/thumbnail.png vẫn thiếu hoàn toàn mascot dẫn
+  chuyện (dù posts.yaml khai báo mascot_pose: thinking) và phủ dải chuyển sắc gradient
+  tối–sáng ngang toàn khung khiến hình thận màu navy ở đáy cốc bị chìm tối, lệch quy
+  tắc phẳng 2D không gradient và nền off_white của Chuẩn phong cách PYH mục 1 & mục
+  6 (Trạm 14).'
+- 'PR8-11: Soi trực tiếp trên clips/CL01.png và clips/CL02.png: hộp phụ đề cháy cứng
+  9:16 vẫn dùng dải nền xanh đen chữ trắng và tô sáng hộp vàng nhảy theo từng từ lẻ
+  thông thường (''C'', ''tự'', ''đúng'', ''lọc'', ''chuyện'', ''trên'', ''thận'',
+  ''chỉ'', ''phần'', ''kỳ,'', ''Nếu''), trái với mục 4 Chuẩn phong cách PYH — Hướng
+  A (chữ navy trên dải off_white 90%, phụ đề tĩnh theo trang, không tô sáng nhảy từng
+  chữ, chỉ nhấn vàng tối đa một cụm thuật ngữ có nhãn trên hình ở lần đầu).'
+- 'PR8-14: Cụm S03–S26 vẫn còn lệch Chuẩn phong cách PYH mục 1, 2, 3 và 3b: (1) nút
+  ''Oxalat'' và hạt oxalat trong VitaminCOxalatePathway, RenalTubuleOxalate, CalciumOxalateCrystal
+  dùng màu đỏ #D8574B trên hình vẽ sơ đồ khái niệm (cấm đỏ báo động trên phần tử đồ
+  họa không phải màu mô giải phẫu tự nhiên); (2) S10, S16–S18, S24 và S26 hiện đồng
+  loạt toàn bộ sơ đồ và các nhãn ngay từ đầu cảnh thay vì dựng dần từng phần tử theo
+  lời, còn S19–S21 đổi sang ReferenceDistribution làm mất mascot đã khai báo và chữ
+  đè viền dốc; (3) chuyển thang đo từ thận đại thể (S04) sang ống thận (S06) và từ
+  gan (S05_SH01) sang sơ đồ phân tử (S05_SH02) chỉ phóng khung đơn rồi cắt cảnh chứ
+  chưa có kính lúp mở vòng tròn chi tiết; (4) cảnh mở đầu chương CH03 (S15@02:32,3)
+  khai báo mascot_pose: explain nhưng thiếu mascot trên khung hình.'
+- reviews/review-budget.yaml
+files:
+- projects/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/revisions/001/posts/posts.yaml
+- projects/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/revisions/001/posts/thumbnail.png
+- projects/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/revisions/001/reviews/review-budget.yaml
+- projects/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/revisions/001/storyboard/storyboard.yaml
