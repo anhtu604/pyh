@@ -1388,3 +1388,256 @@ def test_r3_3_real_pyh001_wait_dependency_clears_when_medical_approval_valid_wit
     old_wait = next(r for r in early_journal["incidents"] if r["key"] == wait_inc.key())
     assert len(old_wait["releases"]) == 1
     assert old_wait["decision"]["resolved_reason"] == "station_dispatched"
+
+
+# ===========================================================================
+# Round 4 — Clear awaiting_dev holds & blocks atomically when tickets close
+# ===========================================================================
+
+
+def test_r4_real_pyh006_sweep_and_reconcile_clear_awaiting_dev_dispatch_and_block_without_unpausing(
+    tmp_path: Path,
+) -> None:
+    """Real 006 holds + ticket 45c13deabcc3: run_queue & dev_loop leave 0 hold_without_exit and stay paused."""
+    from datetime import date
+
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.queue import add_to_queue
+
+    src_ticket = FIXTURES / "gap3/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-45c13deabcc3.yaml"
+    fx = read_yaml(FIXTURES / "r4/pyh006_awaiting_dev_holds.yaml")
+    slug = str(fx["slug"])
+    rev_id = str(fx["revision"])
+    tid = src_ticket.stem
+
+    def _setup_real_006(base: Path, *, already_obsolete: bool = False) -> tuple[Path, Path, Path]:
+        add_to_queue(base, QueueEntry(slug=slug, title="C sủi", question="C sủi?", added=date(2026, 11, 25)))
+        project = _seed_project(base, slug, revision=rev_id, state=WorkflowState.PRODUCTION_IN_PROGRESS)
+        rev = project / "revisions" / rev_id
+        write_yaml_atomic(
+            rev / review_budget.LEDGER,
+            {
+                "version": 1,
+                "stages": {
+                    "product": [
+                        {"event_id": f"e{i}", "recorded_result": {"round": i, "passed": False}}
+                        for i in range(1, 11)
+                    ]
+                },
+            },
+        )
+        logs_dir = base / "topics/logs" / slug
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        paused_file = logs_dir / runner.PAUSED_FILE
+        write_yaml_atomic(paused_file, fx["paused"])
+        # Seed exact real holds.yaml sections (repair awaiting_dev + dispatch await_dev + block) + blocked.txt
+        hold_path = holds.path_for(base, slug)
+        with holds.edit(hold_path) as ledger:
+            ledger["repair"] = dict(fx["repair"])
+            ledger["block"] = dict(fx["block"])
+            ledger["dispatch"] = dict(fx["dispatch"])
+        blocked_txt = logs_dir / "blocked.txt"
+        assert blocked_txt.is_file()
+
+        ticket_data = read_yaml(src_ticket)
+        if already_obsolete:
+            ticket_data["status"] = "obsolete"
+            ticket_data["obsolete_at"] = "2026-12-09T16:42:45.990918+00:00"
+            ticket_data["obsolete_reason"] = "Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật."
+        dest = base / "topics/dev-tickets" / src_ticket.name
+        write_yaml_atomic(dest, ticket_data)
+        return project, paused_file, blocked_txt
+
+    def _assert_clean_and_paused(base: Path, project: Path, paused_before: bytes, blocked_txt: Path) -> None:
+        t_after = incidents.read_ticket(base, tid)
+        assert t_after["status"] == "obsolete"
+        assert t_after.get("fixed_at") is None
+        assert incidents.open_tickets(base) == []
+
+        hp = holds.path_for(base, slug)
+        repair_after = holds.read_repair(hp)
+        assert repair_after["phase"] == "resolved"
+        assert "dev_ticket" not in repair_after
+        assert repair_after["attempts"] == fx["repair"]["attempts"]
+        assert repair_after["playbook_auto_counts"] == fx["repair"]["playbook_auto_counts"]
+        assert holds.read(hp, "dispatch") is None
+        assert holds.block(base, slug) is None
+        assert not blocked_txt.exists()
+
+        # Paused file and review budget MUST be untouched (no extra rounds, never unpaused)
+        assert runner.is_project_paused(base, slug) is True
+        assert (base / "topics/logs" / slug / runner.PAUSED_FILE).read_bytes() == paused_before
+        budget_status = review_budget.review_budget_status(project / "revisions" / rev_id, "product")
+        assert budget_status["used"] == 10
+        assert budget_status["grants"] == []
+
+        # Audit invariant: ZERO hold_without_exit and ZERO review_budget_dev_ticket
+        rep = audit.audit_root(base, now=NOW)
+        assert not any(v.code == audit.CODE_HOLD_WITHOUT_EXIT for v in rep.violations)
+        assert not any(v.code == audit.CODE_REVIEW_BUDGET_DEV_TICKET for v in rep.violations)
+
+    # Case 1: Open 45c13deabcc3 + real 006 holds -> run_queue sweeps ticket AND clears holds/block atomically
+    r_open = tmp_path / "open_run"
+    proj_o, paused_o, blocked_o = _setup_real_006(r_open, already_obsolete=False)
+    paused_bytes_o = paused_o.read_bytes()
+    rep_before_o = audit.audit_root(r_open, now=NOW)
+    assert any(v.code == audit.CODE_REVIEW_BUDGET_DEV_TICKET for v in rep_before_o.violations)
+
+    deps_o = runner.RunDeps(
+        create_project=lambda *a, **kw: proj_o,
+        read_state=lambda p: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda p: None,
+        python_steps={},
+        changed_code_paths=lambda p: [],
+        invoke=lambda *a, **kw: pytest.fail("Paused 006 must never invoke any agent"),
+    )
+    runner.run_queue(r_open, deps_o, once=True)
+    _assert_clean_and_paused(r_open, proj_o, paused_bytes_o, blocked_o)
+
+    # Case 2: Already-obsolete 45c13deabcc3 + dangling awaiting_dev hold (exact post-R3 live 006 state)
+    r_post_r3 = tmp_path / "post_r3_dangling"
+    proj_p, paused_p, blocked_p = _setup_real_006(r_post_r3, already_obsolete=True)
+    paused_bytes_p = paused_p.read_bytes()
+    rep_before_p = audit.audit_root(r_post_r3, now=NOW)
+    assert any(
+        v.code == audit.CODE_HOLD_WITHOUT_EXIT and v.slug == slug
+        for v in rep_before_p.violations
+    )
+
+    deps_p = runner.RunDeps(
+        create_project=lambda *a, **kw: proj_p,
+        read_state=lambda p: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda p: None,
+        python_steps={},
+        changed_code_paths=lambda p: [],
+        invoke=lambda *a, **kw: pytest.fail("Paused 006 must never invoke any agent"),
+    )
+    runner.run_queue(r_post_r3, deps_p, once=True)
+    _assert_clean_and_paused(r_post_r3, proj_p, paused_bytes_p, blocked_p)
+
+    # Case 3: dev_loop.run_once also leaves 0 hold_without_exit and 0 review_budget_dev_ticket
+    r_dev = tmp_path / "dev_run"
+    proj_d, paused_d, blocked_d = _setup_real_006(r_dev, already_obsolete=False)
+    paused_bytes_d = paused_d.read_bytes()
+    out = dev_loop.run_once(r_dev, now=lambda: NOW, runner=FakeGitRecorder())
+    assert out.action == "idle"
+    _assert_clean_and_paused(r_dev, proj_d, paused_bytes_d, blocked_d)
+
+
+def test_r4_shared_clear_ticket_holds_cleans_superseded_and_fixed_paths_atomically(
+    tmp_path: Path,
+) -> None:
+    """Single shared cleanup cleans repair/dispatch/block on superseded (R1) and awaiting_dev/dispatch on fixed."""
+    slug = "nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang"
+
+    # 1. Superseded path (Round 1): reconcile_superseded_tickets clears ticket + repair + dispatch + block + blocked.txt
+    r_sup = tmp_path / "superseded_path"
+    proj_s = _seed_project(r_sup, slug, revision="001", state=WorkflowState.PRODUCTION_IN_PROGRESS)
+    sb_file = proj_s / "revisions/001/storyboard/storyboard.yaml"
+    write_yaml_atomic(sb_file, {"schema_version": 2, "scenes": [{"id": "S01", "narration": "v1"}]})
+    inc_s = incidents.Incident(
+        revision="001",
+        station="storyboard_design",
+        code="r5.presentation",
+        target=incidents.Target(file="storyboard/storyboard.yaml", scene="S01"),
+        input_hash="a" * 64,
+        klass="code_defect",
+        message="Lỗi cũ đã thay file",
+    )
+    t_path_s = incidents.open_ticket(r_sup, slug, inc_s, cause="Lỗi cũ đã thay file")
+    t_id_s = t_path_s.stem
+    # Modify target storyboard file after opening ticket -> target_sha256 diverges -> triggers superseding
+    write_yaml_atomic(sb_file, {"schema_version": 2, "scenes": [{"id": "S01", "narration": "v2-updated"}]})
+
+    hp_s = holds.path_for(r_sup, slug)
+    with holds.edit(hp_s) as ledger:
+        ledger["repair"] = {
+            "revision": "001",
+            "attempts": 3,
+            "phase": "awaiting_dev",
+            "dev_ticket": f"topics/dev-tickets/{t_id_s}.yaml",
+            "incident_key": inc_s.key(),
+            "playbook_auto_counts": {"k": 1},
+        }
+        ledger["dispatch"] = {
+            "incident_key": inc_s.key(),
+            "station": "storyboard_design",
+            "fingerprint": "a" * 64,
+            "owner": "dev",
+            "kind": "await_dev",
+            "exit": {"ticket": t_id_s},
+            "reason": "Chờ dev",
+        }
+        ledger["block"] = {
+            "reason": "Chờ dev lead sửa code: Lỗi cũ đã thay file\n",
+            "mtime_ns": 1,
+            "incident": {
+                "revision": "001",
+                "station": "storyboard_design",
+                "code": "r5.presentation",
+                "target": {"file": "storyboard/storyboard.yaml", "scene": "S01", "shot": None, "clip": None, "field": None},
+                "input_hash": "a" * 64,
+                "klass": "code_defect",
+                "message": "Lỗi cũ đã thay file",
+                "evidence": [],
+            },
+        }
+    blocked_s = r_sup / "topics/logs" / slug / "blocked.txt"
+    assert blocked_s.is_file()
+
+    rows = repair_service.reconcile_superseded_tickets(r_sup, slug)
+    assert len(rows) == 1 and rows[0]["ticket_id"] == t_id_s
+    assert incidents.read_ticket(r_sup, t_id_s)["status"] == "superseded"
+    repair_s = holds.read_repair(hp_s)
+    assert repair_s["phase"] == "resolved"
+    assert "dev_ticket" not in repair_s
+    assert t_id_s in repair_s["superseded_tickets"]
+    assert repair_s["playbook_auto_counts"] == {"k": 1}
+    assert holds.read(hp_s, "dispatch") is None
+    assert holds.block(r_sup, slug) is None
+    assert not blocked_s.exists()
+    rep_s = audit.audit_root(r_sup, now=NOW)
+    assert not any(v.code == audit.CODE_HOLD_WITHOUT_EXIT for v in rep_s.violations)
+    assert not any(v.code == audit.CODE_STALE_TICKET_OR_HOLD for v in rep_s.violations)
+
+    # 2. Fixed path: close_ticket clears awaiting_dev + dispatch in the same operation (0 hold_without_exit)
+    r_fix = tmp_path / "fixed_path"
+    _seed_project(r_fix, slug, revision="001", state=WorkflowState.PRODUCTION_IN_PROGRESS)
+    inc_f = incidents.Incident(
+        revision="001",
+        station="produce",
+        code="remotion.render_failed",
+        target=incidents.Target(file="renders"),
+        input_hash="b" * 64,
+        klass="code_defect",
+        message="Lỗi render",
+    )
+    t_path_f = incidents.open_ticket(r_fix, slug, inc_f, cause="Lỗi render")
+    t_id_f = t_path_f.stem
+    hp_f = holds.path_for(r_fix, slug)
+    with holds.edit(hp_f) as ledger:
+        ledger["repair"] = {
+            "revision": "001",
+            "attempts": 2,
+            "phase": "awaiting_dev",
+            "dev_ticket": f"topics/dev-tickets/{t_id_f}.yaml",
+            "incident_key": inc_f.key(),
+        }
+        ledger["dispatch"] = {
+            "incident_key": inc_f.key(),
+            "station": "produce",
+            "fingerprint": "b" * 64,
+            "owner": "dev",
+            "kind": "await_dev",
+            "exit": {"ticket": t_id_f},
+            "reason": "Chờ dev",
+        }
+
+    incidents.close_ticket(r_fix, t_id_f, commit="abc1234")
+    repair_f = holds.read_repair(hp_f)
+    assert repair_f["phase"] == "retry_requested"
+    assert "dev_ticket" not in repair_f
+    assert repair_f["resolved_ticket"] == t_id_f
+    assert holds.read(hp_f, "dispatch") is None
+    rep_f = audit.audit_root(r_fix, now=NOW)
+    assert not any(v.code == audit.CODE_HOLD_WITHOUT_EXIT for v in rep_f.violations)

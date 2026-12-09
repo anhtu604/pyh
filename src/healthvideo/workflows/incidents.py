@@ -1477,8 +1477,180 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
     return path
 
 
-def mark_ticket_obsolete(root: Path, ticket_id: str, *, reason: str = "") -> dict[str, Any]:
-    """Mark an open ticket obsolete so it cannot block the project or grant a retry."""
+def _canonical_target_dict(raw: object) -> dict[str, str | None]:
+    if not isinstance(raw, Mapping):
+        return asdict(Target())
+    return {
+        "file": str(raw.get("file")) if raw.get("file") is not None else None,
+        "scene": str(raw.get("scene")) if raw.get("scene") is not None else None,
+        "shot": str(raw.get("shot")) if raw.get("shot") is not None else None,
+        "clip": str(raw.get("clip")) if raw.get("clip") is not None else None,
+        "field": str(raw.get("field")) if raw.get("field") is not None else None,
+    }
+
+
+def _block_matches_ticket(
+    block: Mapping[str, Any],
+    ticket: Mapping[str, Any],
+    *,
+    ticket_keys: set[str],
+    extra_block_clear: Callable[[Mapping[str, Any]], bool] | None = None,
+) -> bool:
+    if extra_block_clear is not None and extra_block_clear(block):
+        return True
+    inc = block.get("incident")
+    if not isinstance(inc, Mapping):
+        return False
+    try:
+        block_key = incident_from_data(dict(inc)).key()
+    except (KeyError, TypeError, ValueError):
+        block_key = ""
+    if block_key and block_key in ticket_keys:
+        return True
+    t_code = str(ticket.get("code") or "").strip().removeprefix("auto_resolution.")
+    b_code = str(inc.get("code") or "").strip().removeprefix("auto_resolution.")
+    if not t_code or not b_code or t_code != b_code:
+        return False
+    t_rev = str(ticket.get("revision") or "").strip()
+    b_rev = str(inc.get("revision") or "").strip()
+    if t_rev and b_rev and t_rev != b_rev:
+        return False
+    t_station = str(ticket.get("station") or "").strip()
+    b_station = str(inc.get("station") or "").strip()
+    if t_station and b_station and t_station != b_station:
+        return False
+    return _canonical_target_dict(inc.get("target")) == _canonical_target_dict(ticket.get("target"))
+
+
+def clear_ticket_holds(
+    root: Path,
+    ticket: Mapping[str, Any],
+    *,
+    status: str | None = None,
+    reason: str = "",
+    clear_block: bool = True,
+    extra_block_clear: Callable[[Mapping[str, Any]], bool] | None = None,
+    now: datetime | None = None,
+) -> dict[str, bool]:
+    """Atomically clear or transition holds/blocks pointing to a closed/obsolete/superseded ticket.
+
+    Single shared cleanup routine used across ``mark_ticket_obsolete``, ``mark_ticket_superseded``,
+    ``close_ticket``, and ``repair_service.reconcile_closed_ticket_holds``.
+    Never alters ``paused.yaml``, ``project.yaml``, review budgets, gate approvals, or PINs.
+    """
+    from healthvideo.workflows import holds
+
+    cleared = {"repair": False, "dispatch": False, "block": False}
+    slug = str(ticket.get("slug") or "").strip()
+    ticket_id = str(ticket.get("id") or "").strip()
+    if not slug or slug == "system" or not ticket_id:
+        return cleared
+    try:
+        logs_dir = _logs(root, slug)
+    except ValueError:
+        return cleared
+    hold_path = holds.path_for(root, slug)
+    if not (
+        hold_path.is_file()
+        or (logs_dir / holds.LEGACY["repair"]).is_file()
+        or (logs_dir / holds.LEGACY["block"]).is_file()
+    ):
+        return cleared
+
+    effective_status = str(status or ticket.get("status") or "").strip()
+    ticket_keys = {
+        str(k).strip()
+        for k in (ticket.get("incident_key"), ticket.get("release_incident_key"))
+        if str(k or "").strip()
+    }
+    t_rev = str(ticket.get("revision") or "").strip()
+    stamp = (now or _now()).isoformat()
+
+    with holds.edit(hold_path) as ledger:
+        dispatch_row = ledger.get("dispatch")
+        if isinstance(dispatch_row, Mapping):
+            exit_info = dispatch_row.get("exit") if isinstance(dispatch_row.get("exit"), Mapping) else {}
+            exit_ticket = str(exit_info.get("ticket") or "").strip()
+            disp_key = str(dispatch_row.get("incident_key") or "").strip()
+            if (
+                (exit_ticket and exit_ticket == ticket_id)
+                or (dispatch_row.get("kind") == "await_dev" and disp_key and disp_key in ticket_keys)
+            ):
+                ledger.pop("dispatch", None)
+                cleared["dispatch"] = True
+
+        repair_row = ledger.get("repair")
+        if isinstance(repair_row, Mapping) and repair_row.get("phase") not in {"resolved", "validated"}:
+            dev_ticket_ref = str(repair_row.get("dev_ticket") or "").strip()
+            dev_ticket_stem = Path(dev_ticket_ref).stem if dev_ticket_ref else ""
+            rec_key = str(repair_row.get("incident_key") or "").strip()
+            points_to_ticket = (
+                (dev_ticket_stem and dev_ticket_stem == ticket_id)
+                or (
+                    rec_key
+                    and rec_key in ticket_keys
+                    and (repair_row.get("phase") == "awaiting_dev" or effective_status == "superseded")
+                )
+            )
+            if points_to_ticket:
+                if effective_status == "fixed":
+                    updated_repair = dict(repair_row)
+                    updated_repair["phase"] = "retry_requested"
+                    updated_repair["retry_requested_at"] = stamp
+                    updated_repair.pop("dev_ticket", None)
+                    updated_repair["resolved_ticket"] = ticket_id
+                    if ticket.get("fixed_by"):
+                        updated_repair["fixed_by"] = str(ticket["fixed_by"])
+                    ledger["repair"] = updated_repair
+                else:
+                    existing_sup = (
+                        list(repair_row.get("superseded_tickets") or ())
+                        if isinstance(repair_row.get("superseded_tickets"), list)
+                        else []
+                    )
+                    existing_clr = (
+                        list(repair_row.get("cleared_tickets") or ())
+                        if isinstance(repair_row.get("cleared_tickets"), list)
+                        else []
+                    )
+                    resolved_record: dict[str, Any] = {
+                        "revision": str(repair_row.get("revision") or t_rev),
+                        "attempts": int(repair_row.get("attempts") or 0),
+                        "phase": "resolved",
+                        "resolved_at": stamp,
+                        "resolved_reason": reason or f"ticket_{effective_status or 'closed'}",
+                        "cleared_tickets": sorted(set(existing_clr) | {ticket_id}),
+                    }
+                    if effective_status == "superseded":
+                        resolved_record["superseded_tickets"] = sorted(set(existing_sup) | {ticket_id})
+                    for preserve_key in ("attempts_before_incident", "playbook_auto_counts"):
+                        if preserve_key in repair_row:
+                            resolved_record[preserve_key] = repair_row[preserve_key]
+                    ledger["repair"] = resolved_record
+                cleared["repair"] = True
+
+        if clear_block:
+            block_row = ledger.get("block")
+            if isinstance(block_row, Mapping) and _block_matches_ticket(
+                block_row,
+                ticket,
+                ticket_keys=ticket_keys,
+                extra_block_clear=extra_block_clear,
+            ):
+                ledger.pop("block", None)
+                cleared["block"] = True
+
+    return cleared
+
+
+def mark_ticket_obsolete(
+    root: Path,
+    ticket_id: str,
+    *,
+    reason: str = "",
+    clear_block: bool = True,
+) -> dict[str, Any]:
+    """Mark an open ticket obsolete and clear matching dev holds/blocks in the same operation."""
     directory = _ticket_directory(root)
     with _lock(directory / ".tickets-lock"):
         ticket = read_ticket(root, ticket_id)
@@ -1492,7 +1664,15 @@ def mark_ticket_obsolete(root: Path, ticket_id: str, *, reason: str = "") -> dic
                 directory / f"{ticket_id}.yaml",
                 {k: v for k, v in ticket.items() if k != "id"},
             )
-        return ticket
+    if ticket.get("status") == "obsolete":
+        clear_ticket_holds(
+            root,
+            ticket,
+            status="obsolete",
+            reason=reason or str(ticket.get("obsolete_reason") or "ticket_obsolete"),
+            clear_block=clear_block,
+        )
+    return ticket
 
 
 def mark_ticket_superseded(
@@ -1501,8 +1681,10 @@ def mark_ticket_superseded(
     *,
     reason: str,
     evidence: Sequence[str] = (),
+    clear_block: bool = True,
+    extra_block_clear: Callable[[Mapping[str, Any]], bool] | None = None,
 ) -> dict[str, Any]:
-    """Mark an open ticket superseded once its target file or station input has moved on."""
+    """Mark an open ticket superseded and clear matching dev holds/blocks in the same operation."""
     directory = _ticket_directory(root)
     with _lock(directory / ".tickets-lock"):
         ticket = read_ticket(root, ticket_id)
@@ -1516,7 +1698,16 @@ def mark_ticket_superseded(
                 directory / f"{ticket_id}.yaml",
                 {k: v for k, v in ticket.items() if k != "id"},
             )
-        return ticket
+    if ticket.get("status") == "superseded":
+        clear_ticket_holds(
+            root,
+            ticket,
+            status="superseded",
+            reason=str(ticket.get("superseded_reason") or reason or "input_changed"),
+            clear_block=clear_block,
+            extra_block_clear=extra_block_clear,
+        )
+    return ticket
 
 
 def _populate_ticket_incident(entry: dict, ticket: Mapping[str, Any]) -> None:
@@ -1636,6 +1827,13 @@ def close_ticket(
         ):
             raise ValueError("Phiếu kỹ thuật đã đóng.")
         _record_ticket_release(root, ticket)
+    clear_ticket_holds(
+        root,
+        ticket,
+        status="fixed",
+        reason=f"fixed_by:{ticket.get('fixed_by') or ''}",
+        clear_block=False,
+    )
     if assets:
         from healthvideo.workflows import repair_service
 

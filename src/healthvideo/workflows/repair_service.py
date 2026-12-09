@@ -2911,14 +2911,123 @@ def _is_review_budget_ticket(ticket: dict, *, include_auto_resolution: bool = Tr
     return stage if ticket.get('station') in {None, '', 'repair', _REVIEW_STATIONS[stage]} else None
 
 
+def reconcile_closed_ticket_holds(
+    root: Path,
+    *,
+    slug: str | None = None,
+    clear_block: bool = True,
+) -> list[dict[str, Any]]:
+    """Clear orphaned ``awaiting_dev``/``await_dev`` holds pointing to non-open tickets (incl. paused)."""
+    hold_paths = [holds.path_for(root, slug)] if slug else list(holds.repair_records(root))
+    open_slugs: set[str] | None = None
+    cleaned: list[dict[str, Any]] = []
+    for hold_path in hold_paths:
+        cur_slug = hold_path.parent.name
+        if not cur_slug or cur_slug in {'repair', 'dev-loop'}:
+            continue
+        try:
+            repair_row = holds.read_repair(hold_path)
+            dispatch_row = holds.read(hold_path, 'dispatch')
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            continue
+        referenced_tids: list[str] = []
+        if isinstance(repair_row, Mapping) and repair_row.get('phase') == 'awaiting_dev':
+            dev_ref = str(repair_row.get('dev_ticket') or '').strip()
+            if dev_ref:
+                referenced_tids.append(Path(dev_ref).stem)
+            else:
+                if open_slugs is None:
+                    open_slugs = {
+                        str(t.get('slug') or '') for t in incidents.open_tickets(root) if t.get('slug')
+                    }
+                if cur_slug not in open_slugs:
+                    stamp = datetime.now(UTC).isoformat()
+                    resolved_record: dict[str, Any] = {
+                        'revision': str(repair_row.get('revision') or ''),
+                        'attempts': int(repair_row.get('attempts') or 0),
+                        'phase': 'resolved',
+                        'resolved_at': stamp,
+                        'resolved_reason': 'missing_dev_ticket',
+                    }
+                    for preserve_key in ('attempts_before_incident', 'playbook_auto_counts'):
+                        if preserve_key in repair_row:
+                            resolved_record[preserve_key] = repair_row[preserve_key]
+                    holds.write_repair(hold_path, resolved_record)
+                    row = {
+                        'slug': cur_slug,
+                        'ticket_id': '',
+                        'status': 'missing',
+                        'cleared': {'repair': True, 'dispatch': False, 'block': False},
+                        'reason': 'missing_dev_ticket',
+                    }
+                    cleaned.append(row)
+                    _record_activity_event(root, {
+                        'at': stamp,
+                        'step': 'repair',
+                        'event': 'ticket_holds_cleared',
+                        **row,
+                    })
+        if isinstance(dispatch_row, Mapping) and dispatch_row.get('kind') == 'await_dev':
+            exit_info = dispatch_row.get('exit') if isinstance(dispatch_row.get('exit'), Mapping) else {}
+            exit_tid = str(exit_info.get('ticket') or '').strip()
+            if exit_tid and exit_tid not in referenced_tids:
+                referenced_tids.append(exit_tid)
+
+        for tid in referenced_tids:
+            try:
+                ticket = incidents.read_ticket(root, tid)
+            except FileNotFoundError:
+                ticket = {
+                    'id': tid,
+                    'slug': cur_slug,
+                    'revision': str((repair_row or {}).get('revision') or ''),
+                    'status': 'obsolete',
+                    'obsolete_reason': 'Phiếu kỹ thuật không còn tồn tại.',
+                }
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                continue
+            t_status = str(ticket.get('status') or '')
+            if t_status == 'open':
+                continue
+            reason = str(
+                ticket.get('obsolete_reason')
+                or ticket.get('superseded_reason')
+                or (f"fixed_by:{ticket.get('fixed_by') or ''}" if t_status == 'fixed' else f'ticket_{t_status}')
+            )
+            cleared = incidents.clear_ticket_holds(
+                root,
+                ticket,
+                status=t_status,
+                reason=reason,
+                clear_block=clear_block and t_status in {'obsolete', 'superseded'},
+            )
+            if any(cleared.values()):
+                row = {
+                    'slug': cur_slug,
+                    'ticket_id': tid,
+                    'status': t_status,
+                    'cleared': cleared,
+                    'reason': reason,
+                }
+                cleaned.append(row)
+                _record_activity_event(root, {
+                    'at': datetime.now(UTC).isoformat(),
+                    'step': str(ticket.get('station') or 'repair'),
+                    'event': 'ticket_holds_cleared',
+                    **row,
+                })
+    return cleaned
+
+
 def sweep_review_budget_tickets(
     root: Path,
     *,
     slug: str | None = None,
     invoke=invoke_with_failover,
     escalate: bool = True,
+    clear_block: bool = True,
 ) -> list[str]:
-    """Obsolete any open ReviewBudgetExhausted ticket and escalate still-blocked exhausted stages."""
+    """Obsolete any open ReviewBudgetExhausted ticket, clear matching holds, and escalate unpaused stages."""
     obsoleted: list[str] = []
     for ticket in list(incidents.open_tickets(root)):
         t_slug = str(ticket.get('slug') or '').strip()
@@ -2932,10 +3041,12 @@ def sweep_review_budget_tickets(
             and str(ticket.get('klass') or '') != 'code_defect'
         ):
             continue
+        saved_block = holds.block(root, t_slug) if (escalate and t_slug) else None
         incidents.mark_ticket_obsolete(
             root,
             str(ticket['id']),
             reason='Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật.',
+            clear_block=clear_block,
         )
         _record_activity_event(root, {
             'at': datetime.now(UTC).isoformat(),
@@ -2955,7 +3066,7 @@ def sweep_review_budget_tickets(
         if runner.is_project_paused(root, t_slug):
             continue
         project = root / 'projects' / t_slug
-        block = holds.block(root, t_slug)
+        block = saved_block or holds.block(root, t_slug)
         if not (project / 'project.yaml').is_file() or not block:
             continue
         try:
@@ -2973,6 +3084,7 @@ def sweep_review_budget_tickets(
                 escalate_review_budget_exhausted(root, t_slug, project, detail=detail, invoke=invoke)
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             continue
+    reconcile_closed_ticket_holds(root, slug=slug, clear_block=clear_block)
     return obsoleted
 
 
@@ -4854,8 +4966,6 @@ def reconcile_superseded_tickets(
             return []
 
     superseded_rows: list[dict[str, Any]] = []
-    superseded_ids: set[str] = set()
-    superseded_keys: set[str] = set()
     for ticket in list(incidents.open_tickets(root)):
         if ticket.get('slug') != slug:
             continue
@@ -4866,11 +4976,12 @@ def reconcile_superseded_tickets(
             continue
         reason, evidence = verdict
         updated = incidents.mark_ticket_superseded(
-            root, str(ticket['id']), reason=reason, evidence=evidence,
+            root,
+            str(ticket['id']),
+            reason=reason,
+            evidence=evidence,
+            extra_block_clear=lambda b: block_superseded_evidence(layout, b) is not None,
         )
-        superseded_ids.add(str(ticket['id']))
-        if ticket.get('incident_key'):
-            superseded_keys.add(str(ticket['incident_key']))
         row = {
             'ticket_id': str(ticket['id']),
             'slug': slug,
@@ -4887,50 +4998,6 @@ def reconcile_superseded_tickets(
             **row,
         })
 
-    if not superseded_rows:
-        return []
-
-    record_path = holds.path_for(root, slug)
-    try:
-        block = holds.block(root, slug)
-    except (OSError, TypeError, ValueError, yaml.YAMLError):
-        block = None
-    if isinstance(block, Mapping):
-        block_inc = block.get('incident') if isinstance(block.get('incident'), Mapping) else {}
-        block_key = ''
-        if block_inc:
-            try:
-                block_key = incidents.incident_from_data(dict(block_inc)).key()
-            except (KeyError, TypeError, ValueError):
-                block_key = ''
-        if (
-            (block_key and block_key in superseded_keys)
-            or block_superseded_evidence(layout, block) is not None
-        ):
-            holds.clear_block(root, slug)
-
-    try:
-        record = holds.read_repair(record_path)
-    except (OSError, TypeError, ValueError, yaml.YAMLError):
-        record = {}
-    if isinstance(record, Mapping) and record.get('phase') not in {'resolved', 'validated'}:
-        dev_ticket_ref = str(record.get('dev_ticket') or '')
-        dev_ticket_stem = Path(dev_ticket_ref).stem if dev_ticket_ref else ''
-        rec_key = str(record.get('incident_key') or '')
-        if (dev_ticket_stem and dev_ticket_stem in superseded_ids) or (rec_key and rec_key in superseded_keys):
-            now_iso = datetime.now(UTC).isoformat()
-            resolved_record: dict[str, object] = {
-                'revision': layout.manifest.active_revision,
-                'attempts': int(record.get('attempts') or 0),
-                'phase': 'resolved',
-                'resolved_at': now_iso,
-                'resolved_reason': superseded_rows[0]['reason'],
-                'superseded_tickets': sorted(superseded_ids),
-            }
-            for preserve_key in ('attempts_before_incident', 'playbook_auto_counts'):
-                if preserve_key in record:
-                    resolved_record[preserve_key] = record[preserve_key]
-            holds.write_repair(record_path, resolved_record)
     return superseded_rows
 
 
@@ -5320,7 +5387,15 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             record['playbook_auto_counts'] = playbook.normalize_auto_counts(record['playbook_auto_counts'])
     if recover_auto_resolution_tickets(root, slug, layout):
         return 'retry_requested'
-    sweep_review_budget_tickets(root, slug=slug, escalate=False)
+    if sweep_review_budget_tickets(root, slug=slug, escalate=False, clear_block=False):
+        try:
+            record = holds.read_repair(record_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return 'repair_failed'
+        if record.get('revision') != layout.manifest.active_revision:
+            record = {'revision': layout.manifest.active_revision, 'attempts': 0}
+        if 'playbook_auto_counts' in record:
+            record['playbook_auto_counts'] = playbook.normalize_auto_counts(record['playbook_auto_counts'])
     block = holds.block(root, slug)
     if (layout.manifest.state in {WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW}
             and block
@@ -5402,7 +5477,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             holds.write_repair(record_path, record)
             return 'retry_requested'
         holds.write_repair(record_path, record)
-    linked_ticket = record.get('dev_ticket')
+    linked_ticket = record.get('dev_ticket') or (
+        record.get('resolved_ticket') if record.get('phase') == 'retry_requested' else None
+    )
     ticket = incidents.read_ticket(root, Path(linked_ticket).stem) if (
         linked_ticket and (waiting_dev
                            or record.get('incident_key') == failure.key())
@@ -5438,6 +5515,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 root,
                 str(open_t['id']),
                 reason='Chuyển phiếu hết lượt cũ sang luồng tự xử lý.',
+                clear_block=False,
             )
             if waiting_dev and open_t.get('cause'):
                 detail = str(open_t['cause'])
@@ -5461,6 +5539,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 root,
                 str(ticket['id']),
                 reason='Chuyển phiếu hết lượt cũ sang luồng tự xử lý.',
+                clear_block=False,
             )
         if waiting_dev and ticket.get('cause'):
             detail = str(ticket['cause'])
@@ -5477,6 +5556,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             _release(root, slug)
         record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
         record.pop('dev_ticket', None)
+        record.pop('resolved_ticket', None)
         holds.write_repair(record_path, record)
         return 'retry_requested'
     if waiting_dev or ticket is not None:
@@ -5533,6 +5613,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             }
         record.update(phase='retry_requested', retry_requested_at=datetime.now(UTC).isoformat())
         record.pop('dev_ticket', None)
+        record.pop('resolved_ticket', None)
         holds.write_repair(record_path, record)
         return 'retry_requested'
     if _product_stop_key(failure) and _resume_completed_product_direction(root, slug, layout, failure):

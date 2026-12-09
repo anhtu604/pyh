@@ -1,0 +1,111 @@
+source: Extracted read-only from E:/Protect Your Health/topics/logs/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can/{holds.yaml,blocked.txt,paused.yaml}
+  on 2026-12-09
+slug: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can
+revision: '001'
+paused:
+  paused_at: '2026-12-06T10:38:52+00:00'
+  reason: Dev lead tạm dừng xưởng 2026-12-06, điều phối trực tiếp tới khi hoàn thiện
+    xưởng.
+blocked_txt: 'duyệt sản phẩm lỗi: Review budget exhausted: product; 10/10; stop_and_present_to_doctor;
+  assigned_role=editor; evidence=E:\Protect Your Health\projects\uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\revisions\001\reviews\review-budget.yaml;
+  issues=[''PR8-02'', ''PR8-03'', ''PR8-05'', ''PR8-06'', ''PR8-07'', ''PR8-08'',
+  ''PR8-09'', ''PR8-10'', ''PR8-11'', ''PR8-14'']. Route the open issues to a permitted
+  owner, then use bounded review credit or a dev ticket.
+
+  '
+repair:
+  revision: '001'
+  attempts: 21
+  incident:
+    state: medically_approved
+    reason: 'dựng lại sau sửa lỗi: [Errno 2] No such file or directory: ''E:\\Protect
+      Your Health\\projects\\uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\\revisions\\001\\.uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can.produce-oir8grkc\\anatomy3d\\LyKsv-9mu76YnmP3NSsl8sEZGkrvVSXODKVvtZgl4Aw\\projected_anchors.json'''
+  incident_key: ee1e6e8b1c08169a47f2c9cb5d093b35f538ab03a19fa5627aa25eaa8a45b5ca
+  attempts_before_incident: 21
+  playbook_auto_counts:
+    ? 'default:repair:valueerror:r5 quality failed (estimated=false): scene/shot s01/s01_sh01,
+      s01/s01_sh02, s01/s01_sh03, s02/s02_sh01, s02/s02_sh02, s02/s02_sh03, s03/s03_'
+    : 1
+    repair:revise_product:
+      by_fault:
+        legacy: 2
+        2203f67c536232948ba593d414f017d6980c8111b3896b211b5e499395a35ff0: 1
+        146f59ff4268eace02ab9cb80c5efda588d5dfcd2bc5bca87e5575b553176ca2: 1
+        fc601b84e1e5c262f3373e00285d9f8593f649300ff89007f80400e4ec5878f9: 1
+        6d9c0ae27cb72c815583ac600859021234b0782d79b1222c4857beda86028cd5: 1
+      total: 6
+    repair:station12_presentation_budget: 1
+  retry_requested_at: '2026-12-05T02:23:05.827656+00:00'
+  transient_failures: 0
+  phase: awaiting_dev
+  attention_reason: 'duyệt sản phẩm lỗi: Review budget exhausted: product; 6/6; stop_and_present_to_doctor;
+    assigned_role=editor; evidence=E:\Protect Your Health\projects\uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\revisions\001\reviews\review-budget.yaml;
+    issues=[''PR1-01'', ''PR1-03'', ''PR1-04'', ''PR1-05'']. Present evidence and
+    open issues to the doctor; await scoped guidance. Do not submit a gate or reset
+    this revision budget.'
+  validated_at: '2026-12-06T02:58:42.984716+00:00'
+  validated_evidence:
+    state_before: null
+    state_after: production_in_progress
+    state_changed: false
+    post_retry_activity: true
+    validators:
+    - script_schema
+    - storyboard_schema
+    - asset_manifest
+    - script_review
+  dev_ticket: topics/dev-tickets/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-45c13deabcc3.yaml
+block:
+  reason: 'duyệt sản phẩm lỗi: Review budget exhausted: product; 10/10; stop_and_present_to_doctor;
+    assigned_role=editor; evidence=E:\Protect Your Health\projects\uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\revisions\001\reviews\review-budget.yaml;
+    issues=[''PR8-02'', ''PR8-03'', ''PR8-05'', ''PR8-06'', ''PR8-07'', ''PR8-08'',
+    ''PR8-09'', ''PR8-10'', ''PR8-11'', ''PR8-14'']. Route the open issues to a permitted
+    owner, then use bounded review credit or a dev ticket.
+
+    '
+  mtime_ns: 1796536268027462200
+  incident:
+    revision: '001'
+    station: product_review
+    code: review_budget.exhausted.product
+    target:
+      file: reviews/review-budget.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: product
+    input_hash: ''
+    klass: content_quality
+    message: 'Review budget exhausted: product; 10/10; stop_and_present_to_doctor;
+      assigned_role=editor; evidence=E:\Protect Your Health\projects\uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can\revisions\001\reviews\review-budget.yaml;
+      issues=[''PR8-02'', ''PR8-03'', ''PR8-05'', ''PR8-06'', ''PR8-07'', ''PR8-08'',
+      ''PR8-09'', ''PR8-10'', ''PR8-11'', ''PR8-14'']. Route the open issues to a
+      permitted owner, then use bounded review credit or a dev ticket.'
+    evidence:
+    - reviews/review-budget.yaml
+    details:
+      usage:
+      - 10
+      - 10
+      issues:
+      - PR8-02
+      - PR8-03
+      - PR8-05
+      - PR8-06
+      - PR8-07
+      - PR8-08
+      - PR8-09
+      - PR8-10
+      - PR8-11
+      - PR8-14
+dispatch:
+  incident_key: 45c13deabcc3239477f165c6cb91ae4119319783031b81e60351ee6769dedac1
+  station: product_review
+  fingerprint: a8046d28bd1d2c34088feb63686772e7ec04b29e7d95b323514d522cbe9a68c7
+  owner: dev
+  kind: await_dev
+  exit:
+    ticket: uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-45c13deabcc3
+  reason: Revision 001 dừng ở Trạm 12 (rev 001 · product_review, mã dừng review_budget.exhausted.product)
+    do đã dùng hết 10/10 lượt ngân sách product trong reviews/review-budget.yaml (input_hash
+    sự cố a8046d28bd1d2c34088feb63686772e7ec04b29e7d95b3235

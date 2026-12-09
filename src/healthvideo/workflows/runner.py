@@ -5132,63 +5132,66 @@ def run_queue(
             _mark_blocked(root, entry.slug, f"lỗi xử lý chủ đề: {reason}", report, log_path=log, error=exc)
             return False
 
-    if max_parallel_topics > 1 and not once:
-        def dispatch_signature(entry: QueueEntry) -> tuple:
-            logs = root / 'topics/logs' / entry.slug
-            paths = [root / 'projects' / entry.slug / 'project.yaml']
-            paths.extend(logs / name for name in (
-                'leader-guidance.yaml', PAUSED_FILE,
-                doctor_questions.QUESTION_FILE,
-            ))
-            contents = []
-            for path in paths:
-                try:
-                    contents.append(path.read_bytes())
-                except FileNotFoundError:
-                    contents.append(None)
-            quota_until = waiting_until(root, entry.slug)
-            quota_waiting = quota_until is not None and quota_until > datetime.now(UTC)
-            return (entry.model_dump_json(), *contents, holds.change_token(holds.path_for(root, entry.slug)),
-                    tuple(retry_deadlines(root, entry.slug)), quota_waiting)
+    try:
+        if max_parallel_topics > 1 and not once:
+            def dispatch_signature(entry: QueueEntry) -> tuple:
+                logs = root / 'topics/logs' / entry.slug
+                paths = [root / 'projects' / entry.slug / 'project.yaml']
+                paths.extend(logs / name for name in (
+                    'leader-guidance.yaml', PAUSED_FILE,
+                    doctor_questions.QUESTION_FILE,
+                ))
+                contents = []
+                for path in paths:
+                    try:
+                        contents.append(path.read_bytes())
+                    except FileNotFoundError:
+                        contents.append(None)
+                quota_until = waiting_until(root, entry.slug)
+                quota_waiting = quota_until is not None and quota_until > datetime.now(UTC)
+                return (entry.model_dump_json(), *contents, holds.change_token(holds.path_for(root, entry.slug)),
+                        tuple(retry_deadlines(root, entry.slug)), quota_waiting)
 
-        def run_and_snapshot(entry: QueueEntry) -> tuple:
-            _run_entry(entry)
-            return dispatch_signature(entry)
+            def run_and_snapshot(entry: QueueEntry) -> tuple:
+                _run_entry(entry)
+                return dispatch_signature(entry)
 
-        with ThreadPoolExecutor(max_workers=max_parallel_topics) as pool:
-            pending = {}
-            completed = {}
-            while True:
-                active = set(pending.values())
-                if not app_update.update_pending(root):
-                    for entry in entries:
-                        if app_update.update_pending(root):
-                            break
-                        if entry.slug in active:
-                            continue
-                        if completed.get(entry.slug) == dispatch_signature(entry):
-                            continue
-                        # A fresh retry replaces the previous blocked/gate summary.
-                        with _REPORT_LOCK:
-                            for items in (report.blocked, report.at_gate, report.waiting_model, report.waiting_doctor):
-                                if entry.slug in items:
-                                    items.remove(entry.slug)
-                        pending[pool.submit(run_and_snapshot, entry)] = entry.slug
-                        active.add(entry.slug)
-                if not pending:
-                    break
-                finished, _ = wait(pending, timeout=1, return_when=FIRST_COMPLETED)
-                for future in finished:
-                    completed[pending.pop(future)] = future.result()
-                entries = load_queue(root)
+            with ThreadPoolExecutor(max_workers=max_parallel_topics) as pool:
+                pending = {}
+                completed = {}
+                while True:
+                    active = set(pending.values())
+                    if not app_update.update_pending(root):
+                        for entry in entries:
+                            if app_update.update_pending(root):
+                                break
+                            if entry.slug in active:
+                                continue
+                            if completed.get(entry.slug) == dispatch_signature(entry):
+                                continue
+                            # A fresh retry replaces the previous blocked/gate summary.
+                            with _REPORT_LOCK:
+                                for items in (report.blocked, report.at_gate, report.waiting_model, report.waiting_doctor):
+                                    if entry.slug in items:
+                                        items.remove(entry.slug)
+                            pending[pool.submit(run_and_snapshot, entry)] = entry.slug
+                            active.add(entry.slug)
+                    if not pending:
+                        break
+                    finished, _ = wait(pending, timeout=1, return_when=FIRST_COMPLETED)
+                    for future in finished:
+                        completed[pending.pop(future)] = future.result()
+                    entries = load_queue(root)
+            return report
+
+        for entry in entries:
+            if app_update.update_pending(root):
+                break
+            if _run_entry(entry) and once:
+                break
         return report
-
-    for entry in entries:
-        if app_update.update_pending(root):
-            break
-        if _run_entry(entry) and once:
-            break
-    return report
+    finally:
+        repair_service.reconcile_closed_ticket_holds(root)
 
 
 def validate_step_outputs(root: Path, slug: str, step: str) -> list[str]:
