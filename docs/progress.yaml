@@ -1026,6 +1026,12 @@ phases:
     owner: agy
     note: '[2026-12-08: đã merge master c96643f (squash); pytest 4503 đạt, 4 bỏ qua; ruff sạch. Việc sau: cắt gọn dữ liệu test 830 KB] [2026-12-08 11:5x: commit 1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001 r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework] 2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
     updated: '2026-12-08'
+  - id: '3D.46'
+    title: 'Xưởng tự chạy như điều phối: tự gỡ phiếu lỗi thời, kiểm lỗi chấm bằng khung thật, vòng dev tự đóng phiếu, agent nền không vấp quyền'
+    status: doing
+    owner: agy
+    note: 'Bác sĩ 2026-12-09: sửa 4 lỗ hổng lộ ra khi đưa 001 tới cổng video (phiếu S05 lỗi thời giữ 001, chấm báo nhầm do tờ ghép, 3 phiếu 002/004/006 mở từ 6/12, agy nền bị từ chối quyền) trước khi thử xưởng chạy độc lập. Agy gemini-4-neon-xhigh trên nhánh fix/3d46-autonomy.'
+    updated: '2026-12-09'
   - id: '3D.45'
     title: 'Sửa 3 lỗi chấm 001 lượt 6: tờ ghép khung che đáy ảnh, trang thẻ tràn khung, thẻ cắt nửa câu đổi nghĩa'
     status: done
