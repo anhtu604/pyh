@@ -20,12 +20,25 @@ import {
 } from './ScaleChain';
 import {isValidRelativeAssetPath} from './TakeawayCard';
 
-export const PRESENTATION_MIN_TITLE_FONT_16X9 = 56;
-export const PRESENTATION_MIN_BODY_FONT_16X9 = 48;
-export const PRESENTATION_MIN_SECONDARY_FONT_16X9 = 34;
-export const PRESENTATION_MIN_BODY_FONT_9X16 = 52;
-export const PRESENTATION_SPLIT_IMAGE_WIDTH_RATIO_16X9 = 0.45;
-export const PRESENTATION_LINE_REVEAL_FRAMES = 9; // 0.30s at 30fps (<= 0.4s)
+import {
+  estimatePresentationLinesHeight,
+  getPresentationCardStyleMetrics,
+  PRESENTATION_LINE_REVEAL_FRAMES,
+  PRESENTATION_MIN_BODY_FONT_16X9,
+  PRESENTATION_MIN_BODY_FONT_9X16,
+  PRESENTATION_MIN_SECONDARY_FONT_16X9,
+  PRESENTATION_MIN_TITLE_FONT_16X9,
+  PRESENTATION_SPLIT_IMAGE_WIDTH_RATIO_16X9,
+} from './presentationPageMetrics';
+
+export {
+  PRESENTATION_LINE_REVEAL_FRAMES,
+  PRESENTATION_MIN_BODY_FONT_16X9,
+  PRESENTATION_MIN_BODY_FONT_9X16,
+  PRESENTATION_MIN_SECONDARY_FONT_16X9,
+  PRESENTATION_MIN_TITLE_FONT_16X9,
+  PRESENTATION_SPLIT_IMAGE_WIDTH_RATIO_16X9,
+};
 
 export type PresentationPageGeometry = {
   readonly portrait: boolean;
@@ -115,11 +128,7 @@ export const computePresentationPageGeometry = (
       height: Math.max(280, bodyBottom - listTop),
     };
 
-    const bodyFontSize = isSplit
-      ? PRESENTATION_MIN_BODY_FONT_9X16
-      : lineCount <= 2
-        ? 58
-        : PRESENTATION_MIN_BODY_FONT_9X16;
+    const cardMetrics = getPresentationCardStyleMetrics(true, page.layoutKind, lineCount);
 
     return {
       portrait: true,
@@ -139,10 +148,10 @@ export const computePresentationPageGeometry = (
       mascotBox: null, // Never float mascot on 9:16
       kickerFontSize: PRESENTATION_MIN_SECONDARY_FONT_16X9,
       titleFontSize: titleChars > 56 ? 50 : 54,
-      bodyFontSize,
+      bodyFontSize: cardMetrics.bodyFontSize,
       footerBadgeFontSize: 28,
       footerTextFontSize: 34,
-      itemGap: lineCount >= 4 ? 12 : 18,
+      itemGap: cardMetrics.itemGap,
     };
   }
 
@@ -191,19 +200,7 @@ export const computePresentationPageGeometry = (
 
   // Typography >= 56px title, >= 48px body (even larger for 1-3 lines so sparse pages fill the stage cleanly).
   const titleFontSize = titleChars <= 52 ? 60 : PRESENTATION_MIN_TITLE_FONT_16X9;
-  const bodyFontSize = isSplit
-    ? lineCount <= 2
-      ? 54
-      : lineCount === 3
-        ? 50
-        : PRESENTATION_MIN_BODY_FONT_16X9
-    : lineCount <= 2
-      ? 60
-      : lineCount === 3
-        ? 54
-        : lineCount === 4
-          ? 50
-          : PRESENTATION_MIN_BODY_FONT_16X9;
+  const cardMetrics = getPresentationCardStyleMetrics(false, page.layoutKind, lineCount);
 
   return {
     portrait: false,
@@ -216,22 +213,10 @@ export const computePresentationPageGeometry = (
     mascotBox: null, // Never float mascot over empty list space; keep pages typography-first
     kickerFontSize: 36,
     titleFontSize,
-    bodyFontSize,
+    bodyFontSize: cardMetrics.bodyFontSize,
     footerBadgeFontSize: PRESENTATION_MIN_SECONDARY_FONT_16X9,
     footerTextFontSize: PRESENTATION_MIN_BODY_FONT_16X9,
-    itemGap: isSplit
-      ? lineCount <= 2
-        ? 28
-        : lineCount === 3
-          ? 20
-          : 14
-      : lineCount <= 2
-        ? 32
-        : lineCount === 3
-          ? 24
-          : lineCount === 4
-            ? 16
-            : 14,
+    itemGap: cardMetrics.itemGap,
   };
 };
 
@@ -374,35 +359,15 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
     .slice(0, maxKeywords);
 
   const lineCount = page.lines.length;
-  const isSplit = page.layoutKind === 'split';
-  const padY = geom.portrait
-    ? lineCount <= 2
-      ? 18
-      : 12
-    : isSplit
-      ? lineCount <= 2
-        ? 26
-        : lineCount === 3
-          ? 18
-          : 11
-      : lineCount <= 2
-        ? 34
-        : lineCount === 3
-          ? 24
-          : lineCount === 4
-            ? 15
-            : 11;
-  const minCardHeight =
-    !geom.portrait && !isSplit
-      ? lineCount <= 2
-        ? 164
-        : lineCount === 3
-          ? 124
-          : 0
-      : !geom.portrait && isSplit && lineCount <= 2
-        ? 148
-        : 0;
-  const padX = geom.portrait ? 20 : 28;
+  const cardMetrics = getPresentationCardStyleMetrics(geom.portrait, page.layoutKind, lineCount);
+  const {padY, padX, minCardHeight, iconSize, iconMarginLeft, cardInnerGap, borderPx, lineHeight} = cardMetrics;
+  const estimatedListHeight = estimatePresentationLinesHeight(
+    page.lines.map((l) => l.text),
+    geom.portrait,
+    page.layoutKind,
+    geom.listBox.width,
+  );
+  const overflowRisk = estimatedListHeight > geom.listBox.height;
 
   const portraitCaptions = shouldRenderCaptions(layout);
   const shiftedWords = React.useMemo(
@@ -589,10 +554,10 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
         </div>
       ) : null}
 
-      {/* Vertically centered fixed list container (all lines laid out upfront so progressive reveal causes zero Y-shift) */}
+      {/* Fixed list container: vertically centered when all cards fit, anchored top if overflowRisk so top/bottom never clip */}
       <div
         data-page-list="true"
-        data-vertical-align="center"
+        data-vertical-align={overflowRisk ? 'top' : 'center'}
         style={{
           position: 'absolute',
           left: geom.listBox.left,
@@ -601,7 +566,7 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
           height: geom.listBox.height,
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
+          justifyContent: overflowRisk ? 'flex-start' : 'center',
           gap: geom.itemGap,
           overflow: 'hidden',
         }}
@@ -626,12 +591,12 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
                 position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
-                gap: geom.portrait ? 16 : 20,
+                gap: cardInnerGap,
                 padding: `${padY}px ${padX}px`,
                 minHeight: minCardHeight || undefined,
                 borderRadius: 20,
                 backgroundColor: R5_PALETTE.surface,
-                border: `2px solid ${R5_PALETTE.border}`,
+                border: `${borderPx}px solid ${R5_PALETTE.border}`,
                 boxShadow: '0 3px 10px rgba(18, 48, 74, 0.05)',
                 opacity: rowOpacity,
                 overflow: 'hidden',
@@ -653,9 +618,9 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
               {/* Uniform neutral SVG cue icon badge */}
               <div
                 style={{
-                  marginLeft: 6,
-                  width: geom.portrait ? 40 : 44,
-                  height: geom.portrait ? 40 : 44,
+                  marginLeft: iconMarginLeft,
+                  width: iconSize,
+                  height: iconSize,
                   borderRadius: 999,
                   backgroundColor: R5_PALETTE.surfaceSoft,
                   color: R5_PALETTE.tealDark,
@@ -671,7 +636,7 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
                 style={{
                   fontSize: geom.bodyFontSize,
                   fontWeight: 700,
-                  lineHeight: 1.18,
+                  lineHeight,
                   color: R5_PALETTE.navy,
                   flex: 1,
                 }}

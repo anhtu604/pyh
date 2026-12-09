@@ -29,6 +29,7 @@ from healthvideo.visuals.anatomy_library import (
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 UNAPPROVED_COMPONENTS_HEADING = "Component giải phẫu mới hoặc vừa sửa cần soát kỹ"
 FFMPEG_SELECT_BATCH_SIZE = 50
+LABEL_STRIP_HEIGHT = 30
 
 
 def imported_reviewed_paths(revision_root: Path) -> dict[str, Path]:
@@ -304,33 +305,36 @@ def _tile_clip_sheet(
 ) -> None:
     """Tile vertical clip frames into one compact 3x2 9:16 contact sheet."""
     cell_width = CLIP_SHEET_CELL_WIDTH
-    cell_height = round(cell_width * height / width)
+    frame_height = round(cell_width * height / width)
+    cell_height = frame_height + LABEL_STRIP_HEIGHT
     font = ImageFont.load_default(size=18)
     sheet = Image.new(
         "RGB",
         (cell_width * CLIP_SHEET_COLS, cell_height * CLIP_SHEET_ROWS),
         "#151b25",
     )
+    sheet_draw = ImageDraw.Draw(sheet)
     max_cells = CLIP_SHEET_COLS * CLIP_SHEET_ROWS
     for cell, (sample, image_path) in enumerate(
         zip(samples[:max_cells], images[:max_cells], strict=True)
     ):
         with Image.open(image_path) as image:
             tile = ImageOps.pad(
-                image.convert("RGB"), (cell_width, cell_height), color="black"
+                image.convert("RGB"), (cell_width, frame_height), color="black"
             )
-        draw = ImageDraw.Draw(tile)
-        draw.rectangle((0, cell_height - 30, cell_width, cell_height), fill="black")
+        x = cell % CLIP_SHEET_COLS * cell_width
+        y = cell // CLIP_SHEET_COLS * cell_height
+        sheet.paste(tile, (x, y))
+        sheet_draw.rectangle(
+            (x, y + frame_height, x + cell_width, y + cell_height),
+            fill="black",
+        )
         label = (
             f"{clip_id} {sample.scene_id} {timestamp(sample.frame, fps)}"
             if sample.scene_id != clip_id
             else f"{clip_id} {timestamp(sample.frame, fps)}"
         )
-        draw.text((8, cell_height - 26), label, font=font, fill="white")
-        sheet.paste(
-            tile,
-            (cell % CLIP_SHEET_COLS * cell_width, cell // CLIP_SHEET_COLS * cell_height),
-        )
+        sheet_draw.text((x + 8, y + frame_height + 4), label, font=font, fill="white")
     destination.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(destination)
 
@@ -449,33 +453,39 @@ def tile_frames(
     for old_sheet in output.glob("sheet-*.png"):
         if re.fullmatch(r"sheet-\d{2,}\.png", old_sheet.name):
             old_sheet.unlink()
-    width, height = 360, round(360 * data.height / data.width)
+    width, frame_height = 360, round(360 * data.height / data.width)
+    cell_height = frame_height + LABEL_STRIP_HEIGHT
     font = ImageFont.load_default(size=18)
     entries = []
     for offset in range(0, len(samples), 8):
         name = f"sheet-{offset // 8 + 1:02}.png"
-        sheet = Image.new("RGB", (width * 4, height * 2), "#151b25")
+        sheet = Image.new("RGB", (width * 4, cell_height * 2), "#151b25")
+        sheet_draw = ImageDraw.Draw(sheet)
         for cell, (sample, path) in enumerate(
             zip(samples[offset : offset + 8], images[offset : offset + 8], strict=True)
         ):
             with Image.open(path) as image:
                 tile = ImageOps.pad(
-                    image.convert("RGB"), (width, height), color="black"
+                    image.convert("RGB"), (width, frame_height), color="black"
                 )
-            draw = ImageDraw.Draw(tile)
-            draw.rectangle((0, height - 30, width, height), fill="black")
+            x = cell % 4 * width
+            y = cell // 4 * cell_height
+            sheet.paste(tile, (x, y))
+            sheet_draw.rectangle(
+                (x, y + frame_height, x + width, y + cell_height),
+                fill="black",
+            )
             label = (
                 f"{sample.scene_id} [{sample.tag}] {timestamp(sample.frame, data.fps)}"
                 if sample.tag
                 else f"{sample.scene_id}  {timestamp(sample.frame, data.fps)}"
             )
-            draw.text(
-                (8, height - 26),
+            sheet_draw.text(
+                (x + 8, y + frame_height + 4),
                 label,
                 font=font,
                 fill="white",
             )
-            sheet.paste(tile, (cell % 4 * width, cell // 4 * height))
             entry = {
                 "scene_id": sample.scene_id,
                 "frame": sample.frame,

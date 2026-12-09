@@ -5,12 +5,12 @@ import {
   selectScaleChainPresentation,
 } from '../../scenes/R5ShotScene';
 import {
-  compactDisplayLine,
   formatDisplayText,
   hasSpokenFormText,
   isDuplicateOrNearDuplicateLine,
 } from './displayText';
 import {isCompleteKeyPoint, R5_KICKERS, resolveKeyPointKicker} from './KeyPointCard';
+import {doesPresentationPageFit} from './presentationPageMetrics';
 import {selectReferenceDistributionMode} from './ReferenceDistribution';
 import {isValidRelativeAssetPath} from './TakeawayCard';
 
@@ -234,7 +234,7 @@ const estimateChunkLineCost = (chunk: PageableChunk): number => {
   return Math.max(1, Math.min(2, (hasOnScreen ? 1 : 0) + (twCount > 0 ? 1 : 0)));
 };
 
-const splitSentences = (narration: string | null | undefined): string[] =>
+export const splitSentences = (narration: string | null | undefined): string[] =>
   (narration ?? '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -344,7 +344,24 @@ const pickApprovedKeywordForLine = (
   return chosen;
 };
 
-const choosePageIllustration = (chunks: readonly PageableChunk[]): string | null => {
+const pickChunkOwnIllustration = (
+  scene: Scene,
+  shots: readonly ResolvedR5Shot[],
+): string | null => {
+  for (const shot of shots) {
+    const p = getShotIllustrationPath(scene, shot);
+    if (!p) continue;
+    if (!isValidRelativeAssetPath(p)) continue;
+    if (FALLBACK_KEYPOINT_ILLUSTRATION_PATHS.has(p)) continue;
+    return p;
+  }
+  return null;
+};
+
+const choosePageIllustration = (
+  chunks: readonly PageableChunk[],
+  inheritedIllustration: string | null = null,
+): string | null => {
   // Prefer longest chunk with a fresh non-suppressed illustration so a brief pre-shot doesn't override a main split card.
   let best: PageableChunk | null = null;
   for (const c of chunks) {
@@ -353,7 +370,21 @@ const choosePageIllustration = (chunks: readonly PageableChunk[]): string | null
       best = c;
     }
   }
-  return best?.freshIllustrationPath ?? null;
+  if (best?.freshIllustrationPath) return best.freshIllustrationPath;
+
+  // When split off from an illustrated parent run, keep split layout using a chunk's own illustration or the parent's.
+  if (inheritedIllustration) {
+    let bestOwn: {chunk: PageableChunk; path: string} | null = null;
+    for (const c of chunks) {
+      const own = pickChunkOwnIllustration(c.scene, c.shots);
+      if (!own) continue;
+      if (!bestOwn || c.durationFrames > bestOwn.chunk.durationFrames) {
+        bestOwn = {chunk: c, path: own};
+      }
+    }
+    return bestOwn?.path ?? inheritedIllustration;
+  }
+  return null;
 };
 
 const buildPageFromChunks = (
@@ -362,15 +393,16 @@ const buildPageFromChunks = (
   maxLinesSplit: number,
   maxLinesList: number,
   previousPageTexts: readonly string[],
+  portrait: boolean,
+  inheritedIllustration: string | null = null,
 ): PresentationPageModel => {
   const first = chunks[0];
   const last = chunks[chunks.length - 1];
   const startFrame = first.startFrame;
   const endFrame = last.endFrame;
-  const illustrationPath = choosePageIllustration(chunks);
+  const illustrationPath = choosePageIllustration(chunks, inheritedIllustration);
   const layoutKind: 'list' | 'split' = illustrationPath ? 'split' : 'list';
   const maxLines = layoutKind === 'split' ? maxLinesSplit : maxLinesList;
-  const lineCharCap = layoutKind === 'split' ? 88 : 108;
 
   // Choose mascot from dominant or final chunk
   const mascotAsset =
@@ -437,9 +469,9 @@ const buildPageFromChunks = (
     ) {
       rawTitle = primaryTitle;
     } else if (dominantTitle && !isDuplicateOrNearDuplicateLine(dominantTitle, previousPageTexts)) {
-      rawTitle = compactDisplayLine(dominantTitle, 74);
+      rawTitle = dominantTitle;
     } else {
-      rawTitle = compactDisplayLine(primaryTitle || dominantTitle, 74);
+      rawTitle = primaryTitle || dominantTitle;
     }
   }
   if (!rawTitle) {
@@ -450,7 +482,7 @@ const buildPageFromChunks = (
         kicker,
     );
   }
-  const title = compactDisplayLine(rawTitle, 74);
+  const title = formatDisplayText(rawTitle);
 
   // Build progressive lines strictly from display strings first, then normalized fallback sentences
   const candidateLines: Array<{
@@ -465,21 +497,41 @@ const buildPageFromChunks = (
   ];
   const seenAcrossBoundary = [...seenInPage, ...previousPageTexts];
 
+  const pageSceneSlices: PresentationPageSceneSlice[] = chunks.map((c) => ({
+    scene: c.scene,
+    startFrame: c.startFrame,
+    endFrame: c.endFrame,
+  }));
+  const effectiveFooter = hasEffectiveFooterForPage(
+    {takeawayFooter, sceneSlices: pageSceneSlices},
+    portrait,
+  );
+  const canSplitIntoSteadySubpages = endFrame - startFrame >= 2 * MIN_PRESENTATION_PAGE_FRAMES;
+
   const tryPushLine = (
     rawText: string,
     revealFrame: number,
     kind: PresentationPageLineKind,
     sceneId: string,
+    requireHeightFit = false,
   ): boolean => {
-    const compacted = compactDisplayLine(rawText, lineCharCap);
-    if (!compacted || !isCompleteKeyPoint(compacted)) return false;
-    if (hasSpokenFormText(compacted)) return false;
-    if (isDuplicateOrNearDuplicateLine(compacted, seenAcrossBoundary)) return false;
-    seenAcrossBoundary.push(compacted);
-    candidateLines.push({text: compacted, revealFrame, kind, sceneId});
+    const formatted = formatDisplayText(rawText);
+    if (!formatted || !isCompleteKeyPoint(formatted)) return false;
+    if (hasSpokenFormText(formatted)) return false;
+    if (isDuplicateOrNearDuplicateLine(formatted, seenAcrossBoundary)) return false;
+    if (requireHeightFit && candidateLines.length > 0) {
+      const trialTexts = [...candidateLines.map((l) => l.text), formatted];
+      if (!doesPresentationPageFit(trialTexts, portrait, layoutKind, effectiveFooter).fits) {
+        return false;
+      }
+    }
+    seenAcrossBoundary.push(formatted);
+    candidateLines.push({text: formatted, revealFrame, kind, sceneId});
     return true;
   };
 
+  // Pass 1: Collect all explicit storyboard display texts (on_screen_text & question/takeaway text_windows) first.
+  const chunkContributions = new Map<string, number>();
   for (const chunk of chunks) {
     let chunkContributed = 0;
     const onScreen = formatDisplayText(chunk.scene.on_screen_text);
@@ -512,9 +564,16 @@ const buildPageFromChunks = (
         }
       }
     }
+    chunkContributions.set(`${chunk.scene.id}:${chunk.startFrame}`, chunkContributed);
+  }
 
-    // Add concise normalized narration points when a chunk needs progressive bullets
-    // (or page currently has < 2 lines after collecting explicit text/windows).
+  // Pass 2: Add complete normalized narration sentences for chunks that have not yet contributed a card.
+  // When the page is too short to split into two >=8s sub-pages, only add sentences that fit within listBox.height.
+  for (const chunk of chunks) {
+    let chunkContributed = chunkContributions.get(`${chunk.scene.id}:${chunk.startFrame}`) ?? 0;
+    const needMoreFromChunk = chunkContributed === 0;
+    if (!needMoreFromChunk || chunk.isBlockTakeawayScene) continue;
+
     const sentences = splitSentences(chunk.scene.narration)
       .map((s) => formatDisplayText(s))
       .filter((s) => isCompleteKeyPoint(s) && !hasSpokenFormText(s));
@@ -525,23 +584,26 @@ const buildPageFromChunks = (
       chunk.endFrame,
       sentences,
     );
-    const needMoreFromChunk = chunkContributed === 0;
-    if (needMoreFromChunk && !chunk.isBlockTakeawayScene) {
-      for (let i = 0; i < sentences.length; i += 1) {
-        if (candidateLines.length >= maxLines) break;
-        const sentence = sentences[i];
-        if (hasSubstantive && sentence.split(/\s+/).length <= 5 && i === 0) continue;
-        if (kicker === R5_KICKERS.question && !sentence.endsWith('?')) continue;
-        const pushed = tryPushLine(
-          sentence,
-          revealFrames[i] ?? chunk.startFrame,
-          sentence.endsWith('?') ? 'question' : 'point',
-          chunk.scene.id,
-        );
-        if (pushed && chunks.length > 1 && chunkContributed >= 1) {
+    for (let i = 0; i < sentences.length; i += 1) {
+      if (candidateLines.length >= maxLines) break;
+      const sentence = sentences[i];
+      if (hasSubstantive && sentence.split(/\s+/).length <= 5 && i === 0) continue;
+      if (kicker === R5_KICKERS.question && !sentence.endsWith('?')) continue;
+      const pushed = tryPushLine(
+        sentence,
+        revealFrames[i] ?? chunk.startFrame,
+        sentence.endsWith('?') ? 'question' : 'point',
+        chunk.scene.id,
+        !canSplitIntoSteadySubpages,
+      );
+      if (pushed) {
+        chunkContributed += 1;
+        if (chunks.length > 1 && chunkContributed >= 1 && !canSplitIntoSteadySubpages) {
+          break;
+        }
+        if (chunks.length > 1 && chunkContributed >= 2) {
           break; // 1-2 lines per constituent chunk across multi-scene pages
         }
-        if (pushed) chunkContributed += 1;
       }
     }
   }
@@ -570,16 +632,19 @@ const buildPageFromChunks = (
           revealFrames[i] ?? chunk.startFrame,
           sentence.endsWith('?') ? 'question' : 'point',
           chunk.scene.id,
+          !canSplitIntoSteadySubpages,
         );
       }
     }
   }
 
-  // Last-resort guarantee: ensure at least 1 line (or 2 when page >= 6s) from normalized scene text
+  // Last-resort guarantee: ensure at least 1 complete line from approved display text or a full narration sentence
   if (candidateLines.length === 0) {
+    const firstFullSentence = splitSentences(first.scene.narration)
+      .map((s) => formatDisplayText(s))
+      .find((s) => Boolean(s) && !hasSpokenFormText(s));
     const fallbackText =
-      formatDisplayText(first.scene.on_screen_text) ||
-      compactDisplayLine(first.scene.narration, lineCharCap);
+      formatDisplayText(first.scene.on_screen_text) || firstFullSentence || '';
     if (fallbackText && !hasSpokenFormText(fallbackText)) {
       candidateLines.push({
         text: fallbackText,
@@ -660,6 +725,186 @@ const buildPageFromChunks = (
     sceneSlices,
     shotIds: allShots.map((sh) => sh.id),
   };
+};
+
+const hasEffectiveFooterForPage = (
+  page: Pick<PresentationPageModel, 'takeawayFooter' | 'sceneSlices'>,
+  portrait: boolean,
+): boolean => {
+  const footer = page.takeawayFooter;
+  if (!footer) return false;
+  if (!portrait) return true;
+  const matchingSlice = page.sceneSlices.find((s) => s.scene.id === footer.sceneId);
+  if (
+    matchingSlice &&
+    isDuplicateOrNearDuplicateLine(footer.text, [matchingSlice.scene.narration])
+  ) {
+    return false;
+  }
+  return true;
+};
+
+const clipSceneSlicesToRange = (
+  slices: readonly PresentationPageSceneSlice[],
+  startFrame: number,
+  endFrame: number,
+): PresentationPageSceneSlice[] => {
+  const clipped: PresentationPageSceneSlice[] = [];
+  for (const s of slices) {
+    const segStart = Math.max(startFrame, s.startFrame);
+    const segEnd = Math.min(endFrame, s.endFrame);
+    if (segEnd > segStart) {
+      clipped.push({scene: s.scene, startFrame: segStart, endFrame: segEnd});
+    }
+  }
+  if (clipped.length > 0) return clipped;
+  const fallback = slices[slices.length - 1] ?? slices[0];
+  return fallback ? [{scene: fallback.scene, startFrame, endFrame}] : [];
+};
+
+/**
+ * Splits a built PresentationPageModel into 2+ sequential pages whenever the estimated wrapped
+ * card height exceeds listBox.height, without shrinking fonts or truncating any sentence.
+ */
+const splitPageToFitHeight = (
+  page: PresentationPageModel,
+  portrait: boolean,
+  startPageIndex: number,
+): PresentationPageModel[] => {
+  const effectiveFooter = hasEffectiveFooterForPage(page, portrait);
+  const fullFit = doesPresentationPageFit(
+    page.lines.map((l) => l.text),
+    portrait,
+    page.layoutKind,
+    effectiveFooter,
+  );
+  if (fullFit.fits || page.lines.length <= 1) {
+    return [page];
+  }
+
+  // Greedily pack lines into sub-pages so each sub-page fits listBox.height.
+  const lineGroups: PresentationPageLine[][] = [];
+  let current: PresentationPageLine[] = [];
+  for (const line of page.lines) {
+    if (current.length === 0) {
+      current.push(line);
+      continue;
+    }
+    const trialTexts = [...current.map((l) => l.text), line.text];
+    const trialFit = doesPresentationPageFit(trialTexts, portrait, page.layoutKind, false);
+    if (trialFit.fits) {
+      current.push(line);
+    } else {
+      lineGroups.push(current);
+      current = [line];
+    }
+  }
+  if (current.length > 0) {
+    lineGroups.push(current);
+  }
+
+  // Verify the final sub-page still fits when the takeawayFooter is attached; if not, peel off lines.
+  if (effectiveFooter && lineGroups.length > 0) {
+    while (true) {
+      const lastGroup = lineGroups[lineGroups.length - 1];
+      if (lastGroup.length <= 1) break;
+      const lastFit = doesPresentationPageFit(
+        lastGroup.map((l) => l.text),
+        portrait,
+        page.layoutKind,
+        true,
+      );
+      if (lastFit.fits) break;
+      const moved = lastGroup.pop()!;
+      lineGroups.push([moved]);
+    }
+  }
+
+  if (lineGroups.length <= 1) {
+    return [page];
+  }
+
+  // Assign contiguous frame boundaries aligned to the first line revealFrame of each sub-page,
+  // enforcing >= MIN_PRESENTATION_PAGE_FRAMES (8s) per sub-page whenever total duration supports it.
+  const totalDuration = Math.max(lineGroups.length * 15, page.endFrame - page.startFrame);
+  const minSubDuration =
+    totalDuration >= lineGroups.length * MIN_PRESENTATION_PAGE_FRAMES
+      ? MIN_PRESENTATION_PAGE_FRAMES
+      : Math.min(45, Math.max(15, Math.floor(totalDuration / (lineGroups.length + 1))));
+  const boundaries: number[] = [page.startFrame];
+  for (let g = 1; g < lineGroups.length; g += 1) {
+    const prevStart = boundaries[g - 1];
+    const remainingGroups = lineGroups.length - g;
+    const minBoundary = prevStart + minSubDuration;
+    const maxBoundary = page.endFrame - remainingGroups * minSubDuration;
+    const desired = lineGroups[g][0].revealFrame;
+    const boundary =
+      minBoundary <= maxBoundary
+        ? Math.max(minBoundary, Math.min(maxBoundary, desired))
+        : Math.round(page.startFrame + (totalDuration * g) / lineGroups.length);
+    boundaries.push(boundary);
+  }
+  boundaries.push(page.endFrame);
+
+  return lineGroups.map((groupLines, gIdx) => {
+    const subStart = boundaries[gIdx];
+    const subEnd = boundaries[gIdx + 1];
+    const isLast = gIdx === lineGroups.length - 1;
+    const subFooter: PresentationPageFooter | null =
+      isLast && page.takeawayFooter
+        ? {
+            ...page.takeawayFooter,
+            revealFrame: Math.max(
+              subStart,
+              Math.min(subEnd - 12, page.takeawayFooter.revealFrame),
+            ),
+          }
+        : null;
+    const subSlices = clipSceneSlicesToRange(page.sceneSlices, subStart, subEnd);
+    const firstSceneId = subSlices[0]?.scene.id ?? groupLines[0].sceneId;
+    const lastSceneId = subSlices[subSlices.length - 1]?.scene.id ?? groupLines[groupLines.length - 1].sceneId;
+    const pageIdx = startPageIndex + gIdx;
+
+    const normalizedLines: PresentationPageLine[] = [];
+    for (let li = 0; li < groupLines.length; li += 1) {
+      const orig = groupLines[li];
+      const minReveal = li === 0 ? subStart : normalizedLines[li - 1].revealFrame + 24;
+      const revealFrame =
+        li === 0
+          ? subStart
+          : Math.min(
+              subEnd - Math.max(12, (groupLines.length - li) * 10),
+              Math.max(subStart, Math.max(orig.revealFrame, minReveal)),
+            );
+      normalizedLines.push({
+        ...orig,
+        id: `page-${pageIdx}-L${li + 1}`,
+        revealFrame,
+        endFrame: subEnd,
+      });
+    }
+    for (let li = 0; li < normalizedLines.length; li += 1) {
+      const nextReveal =
+        li < normalizedLines.length - 1
+          ? normalizedLines[li + 1].revealFrame
+          : subFooter
+            ? Math.max(normalizedLines[li].revealFrame + 15, subFooter.revealFrame)
+            : subEnd;
+      normalizedLines[li] = {...normalizedLines[li], endFrame: Math.min(subEnd, nextReveal)};
+    }
+
+    return {
+      ...page,
+      id: `R5_PAGE_${String(pageIdx + 1).padStart(2, '0')}_${firstSceneId}${
+        lastSceneId !== firstSceneId ? `_${lastSceneId}` : ''
+      }`,
+      startFrame: subStart,
+      endFrame: subEnd,
+      lines: normalizedLines,
+      takeawayFooter: subFooter,
+      sceneSlices: subSlices,
+    };
+  });
 };
 
 /**
@@ -815,17 +1060,21 @@ export const planPresentationTimeline = (
 
     // Partition `run` into balanced steady pages >= 8s where contiguous shots allow
     let groupStart = 0;
+    let runInheritedIllustration: string | null = null;
     while (groupStart < run.length) {
       const group: PageableChunk[] = [run[groupStart]];
       let groupFrames = run[groupStart].durationFrames;
       let groupLineEst = estimateChunkLineCost(run[groupStart]);
       let activeFreshIllus = run[groupStart].freshIllustrationPath;
       let groupEnd = groupStart + 1;
+      let brokeForHeightOverflow = false;
 
       while (groupEnd < run.length) {
         const nextChunk = run[groupEnd];
         const nextCost = estimateChunkLineCost(nextChunk);
-        const currentSplit = Boolean(activeFreshIllus || nextChunk.freshIllustrationPath);
+        const currentSplit = Boolean(
+          activeFreshIllus || nextChunk.freshIllustrationPath || runInheritedIllustration,
+        );
         const capLines = currentSplit ? maxLinesSplit : maxLinesList;
         const capFrames = currentSplit ? MAX_SPLIT_PAGE_FRAMES : MAX_PRESENTATION_PAGE_FRAMES;
 
@@ -838,12 +1087,32 @@ export const planPresentationTimeline = (
           nextChunk.durationFrames < MIN_PRESENTATION_PAGE_FRAMES &&
           (nextChunk.isBlockTakeawayScene || groupEnd === run.length - 1);
 
+        // Height-aware fit check: never absorb a chunk that would overflow listBox.height
+        // once the current page is already steady (>= 8s), EXCEPT when nextChunk is a short
+        // trailing takeaway/tail (< 8s) that would otherwise be stranded as an orphan <8s page.
+        const trialMerged = buildPageFromChunks(
+          [...group, nextChunk],
+          pageCounter,
+          maxLinesSplit,
+          maxLinesList,
+          prevPageLines,
+          portrait,
+          runInheritedIllustration,
+        );
+        const mergedFits = doesPresentationPageFit(
+          trialMerged.lines.map((l) => l.text),
+          portrait,
+          trialMerged.layoutKind,
+          hasEffectiveFooterForPage(trialMerged, portrait),
+        ).fits;
+
         // Must merge if current page is shorter than 8s AND either nextChunk doesn't start a brand-new fresh illustration OR merging leaves both aligned cleanly.
         if (groupFrames < MIN_PRESENTATION_PAGE_FRAMES) {
           if (
-            groupLineEst + nextCost > Math.max(capLines, 4) &&
-            groupLineEst >= 2
+            (!mergedFits && group.length >= 2 && !isNextTrailingShortTakeaway) ||
+            (groupLineEst + nextCost > Math.max(capLines, 4) && groupLineEst >= 2)
           ) {
+            if (!mergedFits) brokeForHeightOverflow = true;
             break;
           }
           group.push(nextChunk);
@@ -867,6 +1136,21 @@ export const planPresentationTimeline = (
           activeFreshIllus = choosePageIllustration(group);
           groupEnd += 1;
           continue;
+        }
+
+        if (!mergedFits) {
+          // Do not strand a single <8s trailing chunk at the end of a run; absorb it so splitPageToFitHeight can balance >=8s sub-pages.
+          const remainingAfterNext = run.slice(groupEnd).reduce((acc, c) => acc + c.durationFrames, 0);
+          if (remainingAfterNext < MIN_PRESENTATION_PAGE_FRAMES) {
+            group.push(nextChunk);
+            groupFrames += nextChunk.durationFrames;
+            groupLineEst += nextCost;
+            activeFreshIllus = choosePageIllustration(group);
+            groupEnd += 1;
+            continue;
+          }
+          brokeForHeightOverflow = true;
+          break;
         }
 
         // Do not overwrite an already-steady (>=8s) page with a new fresh illustration from nextChunk.
@@ -906,20 +1190,28 @@ export const planPresentationTimeline = (
         break;
       }
 
-      const page = buildPageFromChunks(
+      const rawPage = buildPageFromChunks(
         group,
         pageCounter,
         maxLinesSplit,
         maxLinesList,
         prevPageLines,
+        portrait,
+        runInheritedIllustration,
       );
-      pageCounter += 1;
-      prevPageLines = [
-        page.title,
-        ...page.lines.map((l) => l.text),
-        ...(page.takeawayFooter ? [page.takeawayFooter.text] : []),
-      ];
-      timeline.push({kind: 'page', page});
+      const fittedPages = splitPageToFitHeight(rawPage, portrait, pageCounter);
+      for (const page of fittedPages) {
+        pageCounter += 1;
+        prevPageLines = [
+          page.title,
+          ...page.lines.map((l) => l.text),
+          ...(page.takeawayFooter ? [page.takeawayFooter.text] : []),
+        ];
+        timeline.push({kind: 'page', page});
+      }
+      runInheritedIllustration = brokeForHeightOverflow
+        ? (rawPage.illustrationPath ?? runInheritedIllustration)
+        : null;
       groupStart = groupEnd;
     }
 

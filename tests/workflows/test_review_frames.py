@@ -190,9 +190,11 @@ def test_tiles_paginate_keep_portrait_aspect_and_record_cells(tmp_path):
     assert entries[8]["cell"] == 0
     assert entries[0]["time"] == 0.3
     with Image.open(tmp_path / "sheets/sheet-01.png") as sheet:
-        assert sheet.size == (360 * 4, 640 * 2)
+        cell_h = 640 + frames.LABEL_STRIP_HEIGHT
+        assert sheet.size == (360 * 4, cell_h * 2)
         assert sheet.getpixel((180, 100)) == (255, 0, 0)
-        assert sheet.getpixel((180, 630)) == (0, 0, 0)  # label background
+        assert sheet.getpixel((180, 639)) == (255, 0, 0)  # bottom of frame stays unobstructed
+        assert sheet.getpixel((180, 640 + frames.LABEL_STRIP_HEIGHT - 10)) == (0, 0, 0)  # label strip below frame
     frames.tile_frames(samples[:1], images[:1], tmp_path / "sheets", data)
     assert not (tmp_path / "sheets/sheet-02.png").exists()
 
@@ -603,7 +605,7 @@ def test_review_frames_generates_9_16_clip_sheets_when_clips_exist(tmp_path):
         sheet_path = output / entry["path"]
         assert sheet_path.is_file()
         with Image.open(sheet_path) as sheet:
-            assert sheet.size == (360 * 3, 640 * 2)
+            assert sheet.size == (360 * 3, (640 + frames.LABEL_STRIP_HEIGHT) * 2)
 
     # Removing CL02.mp4 and re-running removes stale clip sheet.
     (clips_dir / "CL02.mp4").unlink()
@@ -611,3 +613,74 @@ def test_review_frames_generates_9_16_clip_sheets_when_clips_exist(tmp_path):
     refreshed = json.loads((output / "index.json").read_text(encoding="utf-8"))
     assert refreshed["clip_sheets"] == [{"clip_id": "CL01", "path": "clips/CL01.png"}]
     assert not (output / "clips/CL02.png").exists()
+
+
+def test_contact_sheet_label_strip_sits_outside_frame_and_preserves_bottom_bar(tmp_path):
+    """3D.45 Bug 1: label bar must sit in a separate strip below each frame, never covering the bottom pixels."""
+    # 1) 16:9 long-form tile_frames with a bright magenta bar in the bottom 10%
+    frame_16x9 = Image.new("RGB", (640, 360), (20, 40, 80))
+    for y in range(324, 360):
+        for x in range(640):
+            frame_16x9.putpixel((x, y), (255, 0, 200))
+    frame_16x9_path = tmp_path / "frame-16x9.png"
+    frame_16x9.save(frame_16x9_path)
+
+    data_16x9 = RenderInput(
+        title="Synthetic 16:9",
+        format_profile="youtube_long",
+        width=1920,
+        height=1080,
+        audio_file="audio/test.wav",
+        scenes=(scene(1, 0, 90),),
+    )
+    samples = frames.sample_frames(data_16x9)
+    frames.tile_frames(samples, [frame_16x9_path], tmp_path / "sheets-16x9", data_16x9)
+    frame_h_16x9 = round(360 * 1080 / 1920)  # 202
+    cell_h_16x9 = frame_h_16x9 + frames.LABEL_STRIP_HEIGHT
+    with Image.open(tmp_path / "sheets-16x9/sheet-01.png") as sheet:
+        assert sheet.size == (360 * 4, cell_h_16x9 * 2)
+        # Bottom row of the actual frame must still be magenta (unobstructed)
+        for x in (10, 180, 350):
+            r, g, b = sheet.getpixel((x, frame_h_16x9 - 1))
+            assert r > 220 and g < 30 and b > 170, f"bottom frame pixel at x={x} was covered: {(r, g, b)}"
+        # Separate label strip below frame has black background and white label text
+        strip_pixels = [
+            sheet.getpixel((x, y))
+            for y in range(frame_h_16x9, cell_h_16x9)
+            for x in range(360)
+        ]
+        assert (0, 0, 0) in strip_pixels
+        assert any(r > 200 and g > 200 and b > 200 for (r, g, b) in strip_pixels)
+
+    # 2) 9:16 clip sheet _tile_clip_sheet with a bright cyan bar in the bottom 10%
+    frame_9x16 = Image.new("RGB", (360, 640), (30, 30, 30))
+    for y in range(576, 640):
+        for x in range(360):
+            frame_9x16.putpixel((x, y), (0, 240, 240))
+    frame_9x16_path = tmp_path / "frame-9x16.png"
+    frame_9x16.save(frame_9x16_path)
+
+    clip_dest = tmp_path / "clips/CL01.png"
+    frames._tile_clip_sheet(
+        "CL01",
+        [frames.FrameSample("S01", 30)],
+        [frame_9x16_path],
+        clip_dest,
+        width=1080,
+        height=1920,
+        fps=30,
+    )
+    frame_h_9x16 = round(frames.CLIP_SHEET_CELL_WIDTH * 1920 / 1080)  # 640
+    cell_h_9x16 = frame_h_9x16 + frames.LABEL_STRIP_HEIGHT
+    with Image.open(clip_dest) as clip_sheet:
+        assert clip_sheet.size == (frames.CLIP_SHEET_CELL_WIDTH * 3, cell_h_9x16 * 2)
+        for x in (10, 180, 350):
+            r, g, b = clip_sheet.getpixel((x, frame_h_9x16 - 1))
+            assert r < 30 and g > 210 and b > 210, f"bottom clip pixel at x={x} was covered: {(r, g, b)}"
+        strip_pixels = [
+            clip_sheet.getpixel((x, y))
+            for y in range(frame_h_9x16, cell_h_9x16)
+            for x in range(frames.CLIP_SHEET_CELL_WIDTH)
+        ]
+        assert (0, 0, 0) in strip_pixels
+        assert any(r > 200 and g > 200 and b > 200 for (r, g, b) in strip_pixels)
