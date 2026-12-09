@@ -954,6 +954,7 @@ def test_gap4_runner_incident_dev_loop_immediate_needs_lead_and_audit_recurrence
     assert outcome.action == "needs_lead"
     assert "--dangerously-skip-permissions" in outcome.reason
     assert agy_calls == 1  # NO blind retry!
+    assert codex_calls == 0  # R3-1: agy runs first and permission denial NEVER burns Codex!
     notices = [m["text"] for m in chat.load(tmp_path, slug) if m["who"] == "coordinator"]
     assert any("--dangerously-skip-permissions" in n for n in notices)
 
@@ -966,3 +967,424 @@ def test_gap4_runner_incident_dev_loop_immediate_needs_lead_and_audit_recurrence
         c.code == "agent.environment_permission" and c.count >= 2
         for c in rec.clusters
     )
+
+
+# ===========================================================================
+# Round 3 (R3-1, R3-2, R3-3)
+# ===========================================================================
+
+
+def _seed_dev_loop_ticket(root: Path) -> str:
+    src = FIXTURES / "gap3/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-efa322862886.yaml"
+    data = read_yaml(src)
+    slug = str(data["slug"])
+    rev = str(data["revision"])
+    _seed_project(root, slug, revision=rev)
+    tid = src.stem
+    dest = root / "topics/dev-tickets" / src.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dest)
+    # Seed explicit bounded diag pointing to a clean non-forbidden workflow file
+    write_yaml_atomic(
+        root / "topics/logs" / slug / f"diag-{str(data['incident_key'])[:24]}.yaml",
+        {
+            "klass": "code_defect",
+            "action": "repair",
+            "brief": "Sửa lỗi định tuyến revise_product.",
+            "files": ["src/healthvideo/workflows/shorts_plan.py"],
+        },
+    )
+    return tid
+
+
+def test_r3_1_default_executors_agy_first_and_configurable_via_config_and_env(
+    tmp_path: Path,
+) -> None:
+    assert dev_loop.DEFAULT_EXECUTORS == ("agy", "codex")
+    assert dev_loop.DEFAULT_AGY_ARGV == agents.AGY.argv
+    assert dev_loop.resolve_executors(tmp_path, env={}) == ("agy", "codex")
+
+    # Config file override
+    write_yaml_atomic(dev_loop.config_path(tmp_path), {"executors": ["codex", "agy"]})
+    assert dev_loop.resolve_executors(tmp_path, env={}) == ("codex", "agy")
+
+    # Env var takes precedence over config.yaml
+    assert dev_loop.resolve_executors(
+        tmp_path, env={dev_loop.DEV_LOOP_EXECUTORS_ENV: "agy"}
+    ) == ("agy",)
+    assert dev_loop.resolve_executors(
+        tmp_path, env={dev_loop.DEV_LOOP_EXECUTORS_ENV: "agy,codex"}
+    ) == ("agy", "codex")
+
+    # Earlier check: invalid executor name raises ValueError
+    with pytest.raises(ValueError, match="Executor dev-loop không hợp lệ"):
+        dev_loop.resolve_executors(
+            tmp_path, env={dev_loop.DEV_LOOP_EXECUTORS_ENV: "unknown_cli"}
+        )
+
+    # Default run_once runs agy FIRST and NEVER calls codex when agy succeeds
+    run_root = tmp_path / "default_run"
+    _seed_dev_loop_ticket(run_root)
+    git = FakeGitRecorder(
+        worktree_changed=[
+            "src/healthvideo/workflows/shorts_plan.py",
+            "tests/workflows/test_shorts_plan.py",
+        ]
+    )
+    calls: list[str] = []
+
+    def agy_ok(argv, **kwargs):
+        calls.append("agy")
+        assert "--dangerously-skip-permissions" in argv
+        assert argv[argv.index("--model") + 1] == "gemini-pro-orchestrator"
+        return subprocess.CompletedProcess(argv, 0, "patched by agy", "")
+
+    def codex_never(argv, **kwargs):
+        calls.append("codex")
+        return subprocess.CompletedProcess(argv, 0, "patched by codex", "")
+
+    outcome = dev_loop.run_once(
+        run_root,
+        now=lambda: NOW,
+        runner=git,
+        agy_runner=agy_ok,
+        codex_runner=codex_never,
+        verify_fn=lambda root, wt, files: (True, "ok"),
+        idle_fn=lambda root: (True, None),
+        restart_fn=lambda root: (True, "ok"),
+        shadow_fn=lambda root, wt: type("ShadowOk", (), {"ok": True})(),
+        require_regression_test=True,
+    )
+    assert outcome.action == "merged_and_closed"
+    assert calls == ["agy"]
+    assert "agy -> codex" in dev_loop.format_status(run_root)
+
+
+def test_r3_1_agy_quota_or_failure_falls_back_to_codex_while_permission_denial_never_burns_codex(
+    tmp_path: Path,
+) -> None:
+    err_log = (FIXTURES / "gap4/agy-3d45.err").read_text(encoding="utf-8")
+
+    # Case A: agy hits quota -> falls back to codex and closes ticket
+    root_quota = tmp_path / "quota"
+    _seed_dev_loop_ticket(root_quota)
+    git_q = FakeGitRecorder(
+        worktree_changed=[
+            "src/healthvideo/workflows/shorts_plan.py",
+            "tests/workflows/test_shorts_plan.py",
+        ]
+    )
+    calls_q: list[str] = []
+    out_q = dev_loop.run_once(
+        root_quota,
+        now=lambda: NOW,
+        runner=git_q,
+        agy_runner=lambda argv, **kw: (calls_q.append("agy"), subprocess.CompletedProcess(argv, 1, "", "RESOURCE_EXHAUSTED"))[1],
+        codex_runner=lambda argv, **kw: (calls_q.append("codex"), subprocess.CompletedProcess(argv, 0, "codex fixed", ""))[1],
+        verify_fn=lambda root, wt, files: (True, "ok"),
+        idle_fn=lambda root: (True, None),
+        restart_fn=lambda root: (True, "ok"),
+        shadow_fn=lambda root, wt: type("ShadowOk", (), {"ok": True})(),
+        require_regression_test=True,
+    )
+    assert out_q.action == "merged_and_closed"
+    assert calls_q == ["agy", "codex"]
+    assert dev_loop.load_ledger(root_quota)["agy_retry_after"] is not None
+
+    # Case B: agy fails (rc=1, not quota) -> falls back to codex and closes ticket
+    root_fail = tmp_path / "fail"
+    _seed_dev_loop_ticket(root_fail)
+    git_f = FakeGitRecorder(
+        worktree_changed=[
+            "src/healthvideo/workflows/shorts_plan.py",
+            "tests/workflows/test_shorts_plan.py",
+        ]
+    )
+    calls_f: list[str] = []
+    out_f = dev_loop.run_once(
+        root_fail,
+        now=lambda: NOW,
+        runner=git_f,
+        agy_runner=lambda argv, **kw: (calls_f.append("agy"), subprocess.CompletedProcess(argv, 1, "", "internal error"))[1],
+        codex_runner=lambda argv, **kw: (calls_f.append("codex"), subprocess.CompletedProcess(argv, 0, "codex fixed", ""))[1],
+        verify_fn=lambda root, wt, files: (True, "ok"),
+        idle_fn=lambda root: (True, None),
+        restart_fn=lambda root: (True, "ok"),
+        shadow_fn=lambda root, wt: type("ShadowOk", (), {"ok": True})(),
+        require_regression_test=True,
+    )
+    assert out_f.action == "merged_and_closed"
+    assert calls_f == ["agy", "codex"]
+
+    # Case C: agy hits permission denial (real agy-3d45.err on exit 0) -> immediate needs_lead, 0 codex calls!
+    root_perm = tmp_path / "perm"
+    _seed_dev_loop_ticket(root_perm)
+    git_p = FakeGitRecorder(worktree_changed=[])
+    calls_p: list[str] = []
+    out_p = dev_loop.run_once(
+        root_perm,
+        now=lambda: NOW,
+        runner=git_p,
+        agy_runner=lambda argv, **kw: (calls_p.append("agy"), subprocess.CompletedProcess(argv, 0, "", err_log))[1],
+        codex_runner=lambda argv, **kw: (calls_p.append("codex"), subprocess.CompletedProcess(argv, 0, "should not run", ""))[1],
+    )
+    assert out_p.action == "needs_lead"
+    assert calls_p == ["agy"]
+    assert "--dangerously-skip-permissions" in out_p.reason
+
+
+def test_r3_2_run_queue_and_dev_loop_sweep_real_45c13deabcc3_on_paused_project_without_unpausing(
+    tmp_path: Path,
+) -> None:
+    from datetime import date
+
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.storage.queue import add_to_queue
+
+    src_ticket = FIXTURES / "gap3/uong-1-vien-c-sui-moi-ngay-tang-de-khang-hay-tu-nuoi-soi-can-45c13deabcc3.yaml"
+    ticket_data = read_yaml(src_ticket)
+    slug = str(ticket_data["slug"])
+    rev_id = str(ticket_data["revision"])
+    tid = src_ticket.stem
+
+    def _setup_paused_case(base: Path) -> Path:
+        add_to_queue(base, QueueEntry(slug=slug, title="C sủi", question="C sủi?", added=date(2026, 12, 1)))
+        project = _seed_project(base, slug, revision=rev_id, state=WorkflowState.PRODUCTION_IN_PROGRESS)
+        rev = project / "revisions" / rev_id
+        # Exhausted review budget (10/10, 0 grants)
+        write_yaml_atomic(
+            rev / review_budget.LEDGER,
+            {
+                "version": 1,
+                "stages": {
+                    "product": [
+                        {"event_id": f"e{i}", "recorded_result": {"round": i, "passed": False}}
+                        for i in range(1, 11)
+                    ]
+                },
+            },
+        )
+        # Pause the project explicitly
+        paused_file = base / "topics/logs" / slug / runner.PAUSED_FILE
+        write_yaml_atomic(paused_file, {"paused_at": "2026-12-06T10:00:00+00:00", "by": "doctor"})
+        # Copy real misclassified ticket 45c13deabcc3
+        dest = base / "topics/dev-tickets" / src_ticket.name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_ticket, dest)
+        return project
+
+    # 1. Factory run_queue(once=True) sweeps 45c13deabcc3 even though project is paused
+    r_factory = tmp_path / "factory_run"
+    proj_f = _setup_paused_case(r_factory)
+    assert any(v.code == audit.CODE_REVIEW_BUDGET_DEV_TICKET for v in audit.audit_root(r_factory, now=NOW).violations)
+    assert runner.is_project_paused(r_factory, slug) is True
+
+    deps = runner.RunDeps(
+        create_project=lambda *a, **kw: proj_f,
+        read_state=lambda p: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda p: None,
+        python_steps={},
+        changed_code_paths=lambda p: [],
+        invoke=lambda *a, **kw: pytest.fail("Paused project must not invoke any agent"),
+    )
+    runner.run_queue(r_factory, deps, once=True)
+
+    t_after_f = incidents.read_ticket(r_factory, tid)
+    assert t_after_f["status"] == "obsolete"  # NOT 'fixed', NOT 'open'
+    assert t_after_f.get("fixed_at") is None
+    assert "bác sĩ" in str(t_after_f.get("obsolete_reason") or "").lower()
+    assert incidents.open_tickets(r_factory) == []
+    assert runner.is_project_paused(r_factory, slug) is True  # NEVER unpaused!
+    assert review_budget.review_budget_status(proj_f / "revisions" / rev_id, "product")["grants"] == []  # NO extra rounds!
+    assert not any(v.code == audit.CODE_REVIEW_BUDGET_DEV_TICKET for v in audit.audit_root(r_factory, now=NOW).violations)
+
+    # 2. dev_loop.run_once ALSO sweeps 45c13deabcc3 on paused project without unpausing
+    r_dev = tmp_path / "dev_run"
+    proj_d = _setup_paused_case(r_dev)
+    outcome = dev_loop.run_once(r_dev, now=lambda: NOW, runner=FakeGitRecorder())
+    assert outcome.action == "idle"
+    t_after_d = incidents.read_ticket(r_dev, tid)
+    assert t_after_d["status"] == "obsolete"
+    assert runner.is_project_paused(r_dev, slug) is True
+    assert review_budget.review_budget_status(proj_d / "revisions" / rev_id, "product")["grants"] == []
+    assert not any(v.code == audit.CODE_REVIEW_BUDGET_DEV_TICKET for v in audit.audit_root(r_dev, now=NOW).violations)
+
+
+def test_r3_3_real_pyh001_wait_dependency_clears_when_medical_approval_valid_without_touching_gate_or_state(
+    tmp_path: Path,
+) -> None:
+    from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
+    from healthvideo.workflows import gate_review, script_review
+
+    fx = read_yaml(FIXTURES / "r3/pyh001_wait_dependency.yaml")
+    slug = str(fx["slug"])
+    proj_meta = fx["project"]
+    rev_id = str(proj_meta["active_revision"])
+    wait_row = fx["wait_dependency_journal_row"]
+
+    project = _seed_project(
+        tmp_path,
+        slug,
+        revision=rev_id,
+        state=WorkflowState.AWAITING_VIDEO_REVIEW,
+    )
+    rev = project / "revisions" / rev_id
+
+    # Seed minimal valid medical-reviewed artifacts + valid medical-approval.yaml (used_spoken_v2)
+    write_yaml_atomic(
+        rev / "script/script.yaml",
+        {
+            "schema_version": 1,
+            "title": "Gạo lứt muối mè",
+            "lines": [{"id": "N01", "text": "Lời đọc đã duyệt.", "claim_ids": ["C01"]}],
+        },
+    )
+    write_yaml_atomic(
+        rev / "evidence/ledger.yaml",
+        {
+            "schema_version": 1,
+            "claims": [{"id": "C01", "text": "Khẳng định đã duyệt.", "sources": ["S01"]}],
+            "records": [{"id": "S01", "title": "Nguồn chuẩn", "url": "https://example.org/s01"}],
+        },
+    )
+    write_yaml_atomic(
+        rev / "storyboard/storyboard.yaml",
+        {
+            "schema_version": 2,
+            "scenes": [
+                {
+                    "id": "S01",
+                    "script_line_id": "N01",
+                    "narration": "Lời đọc đã duyệt.",
+                    "visual": "whiteboard",
+                }
+            ],
+        },
+    )
+    write_yaml_atomic(rev / "renders/render-manifest.json", {"version": 4})
+    med_hashes = gate_review.hash_reviewed_artifacts(gate_review.medical_reviewed_paths(rev))
+    med_record = GateApprovalRecord(
+        kind=GateKind.MEDICAL,
+        reviewer="doctor",
+        reviewed_at=datetime(2026, 12, 5, 10, 0, 0, tzinfo=UTC),
+        artifact_hashes=med_hashes,
+        hash_scheme="used_spoken_v2",
+        note="Đã duyệt y khoa.",
+    )
+    med_path = rev / gate_review.MEDICAL_APPROVAL_ARTIFACT
+    write_yaml_atomic(med_path, med_record.model_dump(mode="json"))
+
+    # Also mark script + video review passed so next_action stays cleanly at await_gate (video)
+    write_yaml_atomic(
+        rev / script_review.LOG,
+        {
+            "version": 1,
+            "submitted": 1,
+            "rounds": [
+                {
+                    "round": 1,
+                    "script_sha256": script_review.script_hash(project),
+                    "passed": True,
+                    "scores": dict.fromkeys(script_review.CRITERIA, 8),
+                    "issues": [],
+                    "summary": "Đạt.",
+                }
+            ],
+        },
+    )
+    write_yaml_atomic(
+        rev / product_review.LOG,
+        {
+            "version": 1,
+            "submitted": 1,
+            "rounds": [
+                {
+                    "round": 1,
+                    "render_sha256": product_review.render_hash(project),
+                    "passed": True,
+                    "scores": dict.fromkeys(product_review.CRITERIA, 8),
+                    "issues": [],
+                    "summary": "Đạt.",
+                }
+            ],
+        },
+    )
+
+    # Seed exact real wait_dependency journal row from PYH-001 rev 004 into holds.yaml
+    holds_file = holds.path_for(tmp_path, slug)
+    holds.set_section(holds_file, "journal", {"version": 1, "incidents": [wait_row]})
+
+    project_yaml_before = (project / "project.yaml").read_bytes()
+    med_approval_before = med_path.read_bytes()
+
+    # 1. BEFORE: audit detects exact CODE_WAIT_DEPENDENCY_SATISFIED on PYH-001 rev 004 shorts_plan
+    rep_before = audit.audit_root(tmp_path, now=NOW)
+    wait_viols = [v for v in rep_before.violations if v.code == audit.CODE_WAIT_DEPENDENCY_SATISFIED]
+    assert len(wait_viols) == 1
+    assert wait_viols[0].station == "shorts_plan"
+    assert wait_viols[0].details["missing_file"] == "reviews/medical-approval.yaml"
+
+    # 2. Fail-closed guard: if medical-approval.yaml has invalid/tampered hash, MUST NOT clear!
+    tampered_path = tmp_path / "tampered_check"
+    shutil.copytree(tmp_path / "projects", tampered_path / "projects")
+    shutil.copytree(tmp_path / "topics", tampered_path / "topics")
+    bad_med = tampered_path / "projects" / slug / "revisions" / rev_id / gate_review.MEDICAL_APPROVAL_ARTIFACT
+    bad_data = read_yaml(bad_med)
+    bad_data["artifact_hashes"]["script/script.yaml"] = "0" * 64
+    write_yaml_atomic(bad_med, bad_data)
+    assert repair_service.reconcile_satisfied_wait_dependencies(tampered_path, slug) == []
+
+    # 3. Reconcile via Round 1 stale-reconciliation mechanism clears the satisfied wait_dependency
+    result = repair_service.reconcile_stale_repair_incident(tmp_path, slug)
+    assert result is not None
+    assert wait_row["key"] in result["cleared_wait_dependencies"]
+
+    # Audit is now clean of CODE_WAIT_DEPENDENCY_SATISFIED
+    rep_after = audit.audit_root(tmp_path, now=NOW)
+    assert not any(v.code == audit.CODE_WAIT_DEPENDENCY_SATISFIED for v in rep_after.violations)
+
+    # Journal row retains history with explicit release, reason, and evidence
+    journal_after = incidents._read_journal(tmp_path / "topics/logs" / slug / "incidents.yaml")
+    updated_row = next(r for r in journal_after["incidents"] if r["key"] == wait_row["key"])
+    assert len(updated_row["releases"]) == 1
+    assert updated_row["releases"][0]["why"] == "input_changed"
+    assert updated_row["decision"]["resolved_reason"] == "dependency_satisfied"
+    assert any("reviews/medical-approval.yaml" in ev and "valid" in ev for ev in updated_row["decision"]["resolved_evidence"])
+
+    # State, gate approval file, and next_action MUST remain completely untouched!
+    assert (project / "project.yaml").read_bytes() == project_yaml_before
+    assert med_path.read_bytes() == med_approval_before
+    act = decision.next_action(tmp_path, slug, now=NOW)
+    assert act.kind == "await_gate" and act.gate == "video"
+
+    # 4. Earlier check: dispatching shorts_plan once inputs exist immediately clears prior wait_dependency
+    early_root = tmp_path / "early_dispatch"
+    _seed_project(early_root, slug, revision=rev_id, state=WorkflowState.MEDICALLY_APPROVED)
+    wait_inc = incidents.Incident(
+        revision=rev_id,
+        station="shorts_plan",
+        code="missing_inputs",
+        target=incidents.Target(file="posts/shorts-plan.yaml"),
+        input_hash="1" * 64,
+        klass="deterministic_data",
+        message="reviews/medical-approval.yaml",
+    )
+    d_wait = incidents.dispatch_decide(
+        early_root, slug, wait_inc, missing_inputs=("reviews/medical-approval.yaml",), now=NOW,
+    )
+    assert d_wait.action == "wait_dependency"
+    run_inc = incidents.Incident(
+        revision=rev_id,
+        station="shorts_plan",
+        code="dispatch",
+        target=incidents.Target(file="posts/shorts-plan.yaml"),
+        input_hash="2" * 64,
+        klass="deterministic_data",
+        message="run shorts_plan",
+    )
+    d_run = incidents.dispatch_decide(early_root, slug, run_inc, now=NOW + timedelta(seconds=5))
+    assert d_run.action == "run"
+    early_journal = incidents._read_journal(early_root / "topics/logs" / slug / "incidents.yaml")
+    old_wait = next(r for r in early_journal["incidents"] if r["key"] == wait_inc.key())
+    assert len(old_wait["releases"]) == 1
+    assert old_wait["decision"]["resolved_reason"] == "station_dispatched"

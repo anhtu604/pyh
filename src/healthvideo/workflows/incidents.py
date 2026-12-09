@@ -1160,7 +1160,7 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
             decision = _scope_decision(root, slug, incident, role, writable) or _policy(
                 incident, entry, entries, now, consume=True, dispatch=dispatch
             )
-        if dispatch and consume_station_tickets and decision.action == "run":
+        if dispatch and decision.action == "run" and not missing_inputs:
             stamp = now.isoformat()
             for row in entries.values():
                 stored = row.get("incident")
@@ -1168,15 +1168,31 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
                     continue
                 if stored.get("revision") != incident.revision or stored.get("station") != incident.station:
                     continue
-                row_inc = incident_from_data(dict(stored))
-                row_related = _fault_entries(entries, row_inc, row)
-                rel = _pending_fault_release(row_related, row, row_inc, dispatch=True)
-                if rel and rel.get("why") == "ticket_fixed":
-                    for r in row_related:
-                        for item in r["releases"]:
-                            if item.get("why") == "ticket_fixed":
-                                item.setdefault("used_at", stamp)
-                                item.setdefault("dispatched_at", stamp)
+                row_dec = row.get("decision")
+                if (
+                    row.get("key") != entry.get("key")
+                    and isinstance(row_dec, dict)
+                    and row_dec.get("action") == "wait_dependency"
+                ):
+                    rel_count = row_dec.get("releases_count")
+                    if len(row["releases"]) <= (rel_count if isinstance(rel_count, int) else 0):
+                        row["releases"].append({
+                            "at": stamp,
+                            "why": "input_changed",
+                            "source": f"station_dispatched:{incident.station}",
+                        })
+                        row_dec["resolved_at"] = stamp
+                        row_dec["resolved_reason"] = "station_dispatched"
+                if consume_station_tickets:
+                    row_inc = incident_from_data(dict(stored))
+                    row_related = _fault_entries(entries, row_inc, row)
+                    rel = _pending_fault_release(row_related, row, row_inc, dispatch=True)
+                    if rel and rel.get("why") == "ticket_fixed":
+                        for r in row_related:
+                            for item in r["releases"]:
+                                if item.get("why") == "ticket_fixed":
+                                    item.setdefault("used_at", stamp)
+                                    item.setdefault("dispatched_at", stamp)
         attempts_count = len(entry["attempts"])
         releases_count = len(entry["releases"])
         normal_produce_dispatch = (

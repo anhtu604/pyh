@@ -477,7 +477,8 @@ def test_verification_failure_retries_once_persists_failures_and_escalates_on_se
     briefs: list[str] = []
 
     def codex(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        briefs.append(kwargs.get("input", ""))
+        prompt = kwargs.get("input") or (argv[argv.index("-p") + 1] if "-p" in argv else "")
+        briefs.append(prompt)
         return subprocess.CompletedProcess(argv, 0, "patched", "")
 
     verify_err = "FAILED tests/workflows/test_shorts_plan.py::test_cap - AssertionError: 195 > 180"
@@ -555,7 +556,8 @@ def test_verification_recovery_on_second_round_merges_cleanly(tmp_path: Path) ->
     briefs: list[str] = []
 
     def codex(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        briefs.append(kwargs.get("input", ""))
+        prompt = kwargs.get("input") or (argv[argv.index("-p") + 1] if "-p" in argv else "")
+        briefs.append(prompt)
         return subprocess.CompletedProcess(argv, 0, "fixed", "")
 
     rounds = 0
@@ -654,6 +656,7 @@ def test_run_once_codex_quota_sets_retry_after_without_incrementing_failures(
 
 @pytest.mark.parametrize("scenario", ["fallback", "both_quota", "resting", "timeout", "no_change"])
 def test_run_once_agy_quota_fallback(tmp_path: Path, scenario: str) -> None:
+    write_yaml_atomic(dev_loop.config_path(tmp_path), {"executors": ["codex", "agy"]})
     source = "src/healthvideo/workflows/shorts_plan.py"
     _seed_ticket(tmp_path, files=[source])
     ticket_id = "men-gan-aabbccddeeff"
@@ -1442,7 +1445,8 @@ def test_flaky_plus_real_failure_passes_only_persistent_failure_to_codex_retry(
         return base_git(argv, **kwargs)
 
     def codex(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        briefs.append(kwargs.get("input", ""))
+        prompt = kwargs.get("input") or (argv[argv.index("-p") + 1] if "-p" in argv else "")
+        briefs.append(prompt)
         return subprocess.CompletedProcess(argv, 0, "ok", "")
 
     outcome = dev_loop.run_once(

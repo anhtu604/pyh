@@ -66,6 +66,9 @@ CODEX_MODEL_ENV = "HEALTHVIDEO_DEV_LOOP_CODEX_MODEL"
 DEFAULT_AGY_ARGV: tuple[str, ...] = agents.AGY.argv
 AGY_CMD_ENV = "HEALTHVIDEO_DEV_LOOP_AGY_CMD"
 AGY_MODEL_ENV = "HEALTHVIDEO_DEV_LOOP_AGY_MODEL"
+DEFAULT_EXECUTORS: tuple[str, ...] = ("agy", "codex")
+VALID_EXECUTORS: frozenset[str] = frozenset({"agy", "codex"})
+DEV_LOOP_EXECUTORS_ENV = "HEALTHVIDEO_DEV_LOOP_EXECUTORS"
 DOCTOR_INVARIANT_VIDEO_TESTS: tuple[str, ...] = (
     "video/src/components/r5/presentationPageFit.test.tsx",
 )
@@ -338,6 +341,62 @@ def _parse_positive_int(value: object, *, minimum: int = 1) -> int | None:
     return parsed if parsed >= minimum else None
 
 
+def _parse_executors(value: object) -> tuple[str, ...] | None:
+    """Parse an ordered executor list from YAML list, JSON list, or comma-separated string."""
+    items: list[str]
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return None
+        if raw.startswith("["):
+            parsed = json.loads(raw)
+            if not isinstance(parsed, list):
+                raise ValueError("executors JSON phải là danh sách chuỗi.")
+            items = [str(item).strip().lower() for item in parsed if str(item).strip()]
+        else:
+            items = [part.strip().lower() for part in raw.split(",") if part.strip()]
+    elif isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray)):
+        items = [str(item).strip().lower() for item in value if str(item).strip()]
+    else:
+        return None
+    if not items:
+        return None
+    invalid = [name for name in items if name not in VALID_EXECUTORS]
+    if invalid:
+        raise ValueError(
+            f"Executor dev-loop không hợp lệ: {', '.join(invalid)} "
+            f"(chỉ chấp nhận: {', '.join(sorted(VALID_EXECUTORS))})."
+        )
+    return tuple(dict.fromkeys(items))
+
+
+def resolve_executors(
+    root: Path,
+    *,
+    env: Mapping[str, str] | None = None,
+) -> tuple[str, ...]:
+    """Resolve executor priority order: env override > config.yaml > default ``('agy', 'codex')``."""
+    effective_env = os.environ if env is None else env
+    raw_env = effective_env.get(DEV_LOOP_EXECUTORS_ENV)
+    if raw_env is not None and str(raw_env).strip():
+        parsed_env = _parse_executors(str(raw_env))
+        if parsed_env:
+            return parsed_env
+
+    cfg_file = config_path(root)
+    if cfg_file.is_file() and not cfg_file.is_symlink():
+        try:
+            data = read_yaml(cfg_file)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            data = None
+        if isinstance(data, Mapping) and "executors" in data:
+            parsed_cfg = _parse_executors(data.get("executors"))
+            if parsed_cfg:
+                return parsed_cfg
+
+    return DEFAULT_EXECUTORS
+
+
 def load_schedule_config(
     root: Path,
     *,
@@ -376,11 +435,16 @@ def load_schedule_config(
         parsed_env_interval = _parse_positive_int(str(raw_interval).strip(), minimum=1)
         if parsed_env_interval is not None:
             interval_minutes = parsed_env_interval
+    try:
+        executors = list(resolve_executors(root, env=effective_env))
+    except ValueError:
+        executors = list(DEFAULT_EXECUTORS)
 
     return {
         "enabled": enabled,
         "interval_minutes": interval_minutes,
         "max_runs_per_day": max_runs_per_day,
+        "executors": executors,
     }
 
 
@@ -473,6 +537,7 @@ def _default_ledger() -> dict[str, Any]:
         "version": 1,
         "updated_at": None,
         "pending_restart": None,
+        "agy_retry_after": None,
         "codex_retry_after": None,
         "tickets": {},
     }
@@ -491,6 +556,7 @@ def load_ledger(root: Path) -> dict[str, Any]:
         "version": int(data.get("version") or 1),
         "updated_at": data.get("updated_at"),
         "pending_restart": data.get("pending_restart"),
+        "agy_retry_after": data.get("agy_retry_after"),
         "codex_retry_after": data.get("codex_retry_after"),
         "tickets": dict(tickets) if isinstance(tickets, Mapping) else {},
     }
@@ -508,6 +574,7 @@ def save_ledger(
         "version": int(ledger.get("version") or 1),
         "updated_at": moment.isoformat(timespec="seconds"),
         "pending_restart": ledger.get("pending_restart"),
+        "agy_retry_after": ledger.get("agy_retry_after"),
         "codex_retry_after": ledger.get("codex_retry_after"),
         "tickets": dict(ledger.get("tickets") or {}),
     }
@@ -718,8 +785,20 @@ def select_next_ticket(
     tickets_ledger = ledger.get("tickets")
     ledger_map = tickets_ledger if isinstance(tickets_ledger, Mapping) else {}
     agy_enabled = _agy_enabled(os.environ)
-    codex_retry_after = _parse_dt(ledger.get("codex_retry_after"))
-    if not agy_enabled and codex_retry_after is not None and codex_retry_after > current_now:
+    try:
+        configured = resolve_executors(root)
+    except ValueError:
+        configured = DEFAULT_EXECUTORS
+    enabled_executors = tuple(ex for ex in configured if ex != "agy" or agy_enabled)
+    resets = {
+        "agy": _parse_dt(ledger.get("agy_retry_after")),
+        "codex": _parse_dt(ledger.get("codex_retry_after")),
+    }
+    available_executors = tuple(
+        ex for ex in enabled_executors
+        if resets[ex] is None or resets[ex] <= current_now
+    )
+    if not available_executors:
         return None
 
     open_list = sorted(incidents.open_tickets(root), key=_ticket_sort_key)
@@ -736,10 +815,20 @@ def select_next_ticket(
             if int(entry.get("failures") or 0) >= MAX_AUTO_FAILURES:
                 continue
             retry_after = _parse_dt(entry.get("retry_after"))
-            if (retry_after is not None and retry_after > current_now
-                    and (entry.get("status") != "retry_after" or entry.get("executor") == "agy"
-                         or not agy_enabled)):
-                continue
+            if retry_after is not None and retry_after > current_now:
+                last_exec = str(entry.get("executor") or "")
+                resting_exec = (
+                    last_exec
+                    if last_exec in VALID_EXECUTORS
+                    else (enabled_executors[0] if enabled_executors else "")
+                )
+                can_failover = (
+                    entry.get("status") == "retry_after"
+                    and resting_exec in VALID_EXECUTORS
+                    and any(ex != resting_exec for ex in available_executors)
+                )
+                if not can_failover:
+                    continue
 
         slug = str(ticket.get("slug") or "")
         revision = str(ticket.get("revision") or "")
@@ -2149,6 +2238,7 @@ def run_once(
                 reason="Đang tạm dừng (paused.yaml).",
             )
 
+        repair_service.sweep_review_budget_tickets(resolved_root, escalate=False)
         _run_dev_loop_audit_step(resolved_root, current_now, audit_fn)
 
         ledger = load_ledger(resolved_root)
@@ -2330,41 +2420,96 @@ def run_once(
         retry_error: str | None = None
         last_log_file: Path | None = None
         files_to_merge: list[str] = []
-        codex_reset = max(
-            (reset for raw in (ledger.get("codex_retry_after"), entry.get("retry_after"))
-             if (reset := _parse_dt(raw)) is not None and reset > current_now),
-            default=None,
+        try:
+            configured_executors = resolve_executors(resolved_root)
+        except ValueError as exc:
+            return _mark_needs_lead(
+                resolved_root,
+                ledger,
+                entry,
+                ticket_id=ticket_id,
+                slug=slug,
+                revision=revision,
+                reason=f"Cấu hình thứ tự executor không hợp lệ: {exc}",
+                now=current_now,
+            )
+        enabled_executors = tuple(
+            ex for ex in configured_executors if ex != "agy" or _agy_enabled(os.environ)
         )
+        exec_resets: dict[str, datetime | None] = {
+            "agy": (
+                dt if (dt := _parse_dt(ledger.get("agy_retry_after"))) is not None and dt > current_now else None
+            ),
+            "codex": (
+                dt if (dt := _parse_dt(ledger.get("codex_retry_after"))) is not None and dt > current_now else None
+            ),
+        }
+        entry_reset = _parse_dt(entry.get("retry_after"))
+        if entry_reset is not None and entry_reset > current_now:
+            last_exec = str(entry.get("executor") or "")
+            if last_exec in exec_resets and exec_resets[last_exec] is None:
+                exec_resets[last_exec] = entry_reset
+            elif not last_exec and enabled_executors and exec_resets[enabled_executors[0]] is None:
+                exec_resets[enabled_executors[0]] = entry_reset
 
         for round_idx in range(2):
             suffix = "" if round_idx == 0 else f"-r{round_idx + 1}"
             log_file = dev_loop_dir(resolved_root) / f"{ticket_id}-{stamp}{suffix}.log"
             last_log_file = log_file
             brief = build_codex_brief(ticket, diag, retry_error=retry_error)
-            executors = ("agy",) if codex_reset else ("codex", "agy")
+            active_executors = tuple(ex for ex in enabled_executors if exec_resets.get(ex) is None)
             baseline: dict[str, str | None] = {}
-            wait_reason = "Hết hạn mức Codex." if codex_reset else ""
-            for executor in executors:
+            last_cmd_res: CommandResult | None = None
+            last_executor = active_executors[0] if active_executors else (enabled_executors[0] if enabled_executors else "agy")
+            executor_succeeded = False
+            quota_reasons: list[str] = [
+                f"Hết hạn mức {ex}." for ex in enabled_executors if exec_resets.get(ex) is not None
+            ]
+            fallback_notes: list[str] = []
+
+            for ex_idx, executor in enumerate(active_executors):
+                has_fallback = (ex_idx + 1) < len(active_executors)
+                last_executor = executor
+                entry["executor"] = executor
                 if executor == "codex":
-                    cmd_res = run_codex(worktree, brief, log_path=log_file, timeout_s=codex_timeout_s,
-                                        runner=effective_codex_runner)
+                    cmd_res = run_codex(
+                        worktree,
+                        brief,
+                        log_path=log_file,
+                        timeout_s=codex_timeout_s,
+                        runner=effective_codex_runner,
+                    )
                 else:
-                    if not _agy_enabled(os.environ):
-                        break
-                    entry["executor"] = executor
-                    if round_idx and not baseline:
-                        baseline = _worktree_contents(worktree, files_to_merge)
                     try:
                         agy_argv = resolve_agy_argv()
                     except ValueError as exc:
-                        wait_reason = f"Cấu hình agy không hợp lệ: {exc}"
-                        _write_executor_log(log_file, argv=[], cwd=worktree, returncode=1, stdout="",
-                                            stderr=wait_reason, executor=executor, append=log_file.exists())
+                        cfg_err = f"Cấu hình agy không hợp lệ: {exc}"
+                        _write_executor_log(
+                            log_file,
+                            argv=[],
+                            cwd=worktree,
+                            returncode=1,
+                            stdout="",
+                            stderr=cfg_err,
+                            executor=executor,
+                            append=log_file.exists(),
+                        )
+                        last_cmd_res = CommandResult(argv=[], returncode=1, stdout="", stderr=cfg_err)
+                        fallback_notes.append(cfg_err)
+                        if has_fallback:
+                            continue
                         break
-                    cmd_res = _run_executor(executor, agy_argv, worktree, brief, log_path=log_file,
-                                            timeout_s=codex_timeout_s, runner=effective_agy_runner,
-                                            append=log_file.exists())
-                entry["executor"] = executor
+                    cmd_res = _run_executor(
+                        executor,
+                        agy_argv,
+                        worktree,
+                        brief,
+                        log_path=log_file,
+                        timeout_s=codex_timeout_s,
+                        runner=effective_agy_runner,
+                        append=log_file.exists(),
+                    )
+                last_cmd_res = cmd_res
                 combined_output = f"{cmd_res.stdout}\n{cmd_res.stderr}"
                 if failures.is_permission_or_env_denial(combined_output):
                     hint = failures.environment_remediation_hint(combined_output)
@@ -2379,58 +2524,97 @@ def run_once(
                         now=current_now,
                         log_path=log_file,
                     )
+
                 reset = detect_quota_exhausted(combined_output, current_now)
-                if executor == "codex" and reset is not None:
-                    codex_reset = reset
-                    ledger["codex_retry_after"] = reset.isoformat(timespec="seconds")
-                    entry.update(status="retry_after", retry_after=ledger["codex_retry_after"],
-                                 updated_at=current_now.isoformat(timespec="seconds"))
+                if reset is not None:
+                    exec_resets[executor] = reset
+                    ledger[f"{executor}_retry_after"] = reset.isoformat(timespec="seconds")
+                    entry.update(
+                        status="retry_after",
+                        retry_after=ledger[f"{executor}_retry_after"],
+                        updated_at=current_now.isoformat(timespec="seconds"),
+                    )
                     save_ledger(resolved_root, ledger, now=current_now)
-                    wait_reason = "Hết hạn mức Codex."
+                    quota_reasons.append(f"Hết hạn mức {executor}.")
 
                 changed_files = _collect_worktree_changed_files(worktree, runner=runner)
                 forbidden_diff, out_of_scope = check_diff_scope(changed_files, diag_files)
                 if forbidden_diff or out_of_scope:
-                    problem = (f"Diff chạm vùng cấm: {', '.join(forbidden_diff)}" if forbidden_diff
-                               else f"Diff sửa file ngoài phạm vi: {', '.join(out_of_scope)}")
+                    problem = (
+                        f"Diff chạm vùng cấm: {', '.join(forbidden_diff)}"
+                        if forbidden_diff
+                        else f"Diff sửa file ngoài phạm vi: {', '.join(out_of_scope)}"
+                    )
                     return _mark_needs_lead(
-                        resolved_root, ledger, entry, ticket_id=ticket_id, slug=slug, revision=revision,
-                        reason=problem, now=current_now, log_path=log_file,
+                        resolved_root,
+                        ledger,
+                        entry,
+                        ticket_id=ticket_id,
+                        slug=slug,
+                        revision=revision,
+                        reason=problem,
+                        now=current_now,
+                        log_path=log_file,
                     )
                 files_to_merge = [f for f in changed_files if f != REPORT_AUTO_NAME]
-                if executor == "codex" and reset is not None:
+
+                if reset is not None:
+                    if has_fallback:
+                        baseline = _worktree_contents(worktree, files_to_merge)
+                        continue
+                    break
+
+                has_real_baseline = any(v is not None for v in baseline.values())
+                made_new_changes = bool(files_to_merge) and (
+                    not has_real_baseline or _worktree_contents(worktree, files_to_merge) != baseline
+                )
+                if cmd_res.returncode == 0 and made_new_changes:
+                    executor_succeeded = True
+                    break
+
+                if cmd_res.returncode != 0:
+                    fallback_notes.append(f"{executor} thoát mã {cmd_res.returncode}.")
+                else:
+                    fallback_notes.append(f"{executor} không tạo thay đổi mã nguồn nào.")
+                if has_fallback:
                     baseline = _worktree_contents(worktree, files_to_merge)
                     continue
-                if executor == "agy":
-                    if reset is not None:
-                        wait_reason = "Hết hạn mức Codex và agy."
-                    elif cmd_res.returncode != 0:
-                        wait_reason = f"agy thoát mã {cmd_res.returncode}."
-                    elif not files_to_merge or _worktree_contents(worktree, files_to_merge) == baseline:
-                        wait_reason = "agy không tạo thay đổi mã nguồn nào."
-                    else:
-                        wait_reason = ""
                 break
 
-            if wait_reason and codex_reset is not None:
-                entry.update(status="retry_after", retry_after=codex_reset.isoformat(timespec="seconds"),
-                             updated_at=current_now.isoformat(timespec="seconds"), last_error=wait_reason)
+            active_resets = [dt for ex in enabled_executors if (dt := exec_resets.get(ex)) is not None]
+            if not executor_succeeded and active_resets:
+                next_retry = min(active_resets)
+                wait_summary = " ".join(dict.fromkeys([*quota_reasons, *fallback_notes])) or "Hết hạn mức executor."
+                entry.update(
+                    status="retry_after",
+                    retry_after=next_retry.isoformat(timespec="seconds"),
+                    updated_at=current_now.isoformat(timespec="seconds"),
+                    last_error=wait_summary,
+                )
                 save_ledger(resolved_root, ledger, now=current_now)
                 cleanup_worktree(resolved_root, worktree, branch, runner=runner)
                 return DevLoopOutcome(
-                    action="retry_after", ticket_id=ticket_id, slug=slug,
-                    reason=f"{wait_reason} Thử lại sau {entry['retry_after']}.", log_path=log_file,
+                    action="retry_after",
+                    ticket_id=ticket_id,
+                    slug=slug,
+                    reason=f"{wait_summary} Thử lại sau {entry['retry_after']}.",
+                    log_path=log_file,
                 )
 
             entry.pop("retry_after", None)
             round_error: str | None = None
-            if cmd_res.returncode != 0:
-                round_error = (
-                    f"Codex thoát mã {cmd_res.returncode}:\n"
-                    f"{(cmd_res.stderr or cmd_res.stdout).strip()}"
-                )
-            elif not files_to_merge:
-                round_error = "Codex không tạo thay đổi mã nguồn nào."
+            if last_cmd_res is None:
+                round_error = "Không có executor dev-loop nào khả dụng."
+            elif not executor_succeeded:
+                if last_cmd_res.returncode != 0:
+                    detail_text = (last_cmd_res.stderr or last_cmd_res.stdout).strip()
+                    round_error = (
+                        f"{last_executor} thoát mã {last_cmd_res.returncode}:\n{detail_text}"
+                        if detail_text
+                        else f"{last_executor} thoát mã {last_cmd_res.returncode}."
+                    )
+                else:
+                    round_error = f"{last_executor} không tạo thay đổi mã nguồn nào."
             else:
                 round_flaky: list[str] = []
                 ok_verify, verify_log = _run_verify_step(
@@ -2929,6 +3113,7 @@ def get_status(root: Path) -> dict[str, Any]:
         "counts": counts,
         "tickets": dict(tickets),
         "schedule_enabled": bool(cfg["enabled"]) and not is_paused(resolved),
+        "executors": list(cfg["executors"]),
         "interval_minutes": int(cfg["interval_minutes"]),
         "runs_today": runs_today,
         "max_runs_per_day": int(cfg["max_runs_per_day"]),
@@ -2950,7 +3135,7 @@ def format_status(root: Path) -> str:
     counts = info["counts"]
     sched_state = "bật" if info["schedule_enabled"] else "tắt"
     lines = [
-        f"Dev-loop: {state}",
+        f"Dev-loop: {state} (thứ tự: {' -> '.join(info.get('executors') or DEFAULT_EXECUTORS)})",
         (
             f"Lịch tự động: {sched_state} ({info['interval_minutes']} phút/lần, "
             f"hôm nay {info['runs_today']}/{info['max_runs_per_day']}"

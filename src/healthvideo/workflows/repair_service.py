@@ -2937,8 +2937,22 @@ def sweep_review_budget_tickets(
             str(ticket['id']),
             reason='Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật.',
         )
+        _record_activity_event(root, {
+            'at': datetime.now(UTC).isoformat(),
+            'slug': t_slug or 'system',
+            'step': str(ticket.get('station') or 'repair'),
+            'event': 'review_budget_ticket_swept',
+            'ticket_id': str(ticket['id']),
+            'stage': ticket_stage,
+            'previous_klass': str(ticket.get('klass') or ''),
+            'reason': 'Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật.',
+        })
         obsoleted.append(str(ticket['id']))
         if not escalate or not t_slug:
+            continue
+        from healthvideo.workflows import runner
+
+        if runner.is_project_paused(root, t_slug):
             continue
         project = root / 'projects' / t_slug
         block = holds.block(root, t_slug)
@@ -4920,6 +4934,211 @@ def reconcile_superseded_tickets(
     return superseded_rows
 
 
+def _dependency_satisfied_evidence(revision_root: Path, rel: str) -> tuple[bool, str]:
+    """Verify read-only that ``rel`` exists inside ``revision_root`` (and is gate-valid if approval)."""
+    from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
+    from healthvideo.workflows import gate_review
+
+    norm = str(rel or '').replace('\\', '/').strip().lstrip('./')
+    if not norm or norm.startswith('/') or ':' in norm or '..' in Path(norm).parts:
+        return False, ''
+    rev_resolved = revision_root.resolve()
+    target = (rev_resolved / norm).resolve()
+    try:
+        if not target.is_relative_to(rev_resolved) or target.is_symlink() or not target.is_file():
+            return False, ''
+    except OSError:
+        return False, ''
+
+    gate_map = {
+        gate_review.MEDICAL_APPROVAL_ARTIFACT: GateKind.MEDICAL,
+        gate_review.VIDEO_APPROVAL_ARTIFACT: GateKind.VIDEO,
+    }
+    if norm in gate_map:
+        gate_kind = gate_map[norm]
+        try:
+            raw_record = read_yaml(target)
+            if not isinstance(raw_record, Mapping):
+                return False, ''
+            record = GateApprovalRecord.model_validate(raw_record)
+            if record.kind is not gate_kind:
+                return False, ''
+            check = gate_review.verify_approval_hashes(revision_root, record)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return False, ''
+        if not check.get('valid'):
+            return False, ''
+        scheme = str(check.get('hash_scheme') or '')
+        return True, f"{norm}: gate={gate_kind.value} valid (hash_scheme={scheme}, sha256={sha256_file(target)[:12]})"
+
+    try:
+        if target.stat().st_size <= 0:
+            return False, ''
+        digest = sha256_file(target)[:12]
+    except OSError:
+        return False, ''
+    return True, f'{norm}: present (sha256={digest})'
+
+
+def _extract_wait_missing(raw_missing: object, fallback_msg: object = None) -> list[str]:
+    if isinstance(raw_missing, Sequence) and not isinstance(raw_missing, (str, bytes)):
+        items = [str(item).replace('\\', '/').strip() for item in raw_missing if str(item).strip()]
+        if items:
+            return items
+    if isinstance(fallback_msg, str) and fallback_msg.strip():
+        return [fallback_msg.strip().replace('\\', '/')]
+    return []
+
+
+def reconcile_satisfied_wait_dependencies(
+    root: Path,
+    slug: str,
+    *,
+    layout=None,
+) -> list[dict[str, Any]]:
+    """Release stale ``wait_dependency`` journal/block entries once their required files are valid.
+
+    Never mutates ``project.yaml``, workflow state, gate approvals, or PIN files.
+    """
+    project = root / 'projects' / slug
+    if layout is None:
+        if not (project / 'project.yaml').is_file():
+            return []
+        try:
+            layout = resolve_project_layout(project)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return []
+
+    active_rev = str(layout.manifest.active_revision or '')
+    now_iso = datetime.now(UTC).isoformat()
+    cleared: list[dict[str, Any]] = []
+
+    journal_path = root / 'topics/logs' / slug / 'incidents.yaml'
+    existing_journal = incidents._read_journal(journal_path)
+    has_candidate = any(
+        isinstance(row, Mapping)
+        and isinstance(row.get('decision'), Mapping)
+        and row['decision'].get('action') == 'wait_dependency'
+        for row in existing_journal.get('incidents', ())
+    )
+    if has_candidate:
+        with incidents._journal(root, slug) as entries:
+            for key, row in entries.items():
+                dec = row.get('decision')
+                if not isinstance(dec, dict) or dec.get('action') != 'wait_dependency':
+                    continue
+                releases = row.get('releases')
+                rel_len = len(releases) if isinstance(releases, list) else 0
+                rel_count = dec.get('releases_count')
+                if rel_len > (rel_count if isinstance(rel_count, int) else 0):
+                    continue
+                attempts = row.get('attempts')
+                att_len = len(attempts) if isinstance(attempts, list) else 0
+                att_count = dec.get('attempts_count')
+                if isinstance(att_count, int) and att_len > att_count:
+                    continue
+                inc = row.get('incident') if isinstance(row.get('incident'), Mapping) else {}
+                row_rev = str(inc.get('revision') or '').strip()
+                station = str(inc.get('station') or 'dispatch').strip() or 'dispatch'
+
+                if row_rev and active_rev and row_rev != active_rev:
+                    reason = 'revision_advanced'
+                    evidence = [f'active_revision={active_rev} != wait_revision={row_rev}']
+                else:
+                    details = inc.get('details') if isinstance(inc.get('details'), Mapping) else {}
+                    missing = _extract_wait_missing(
+                        dec.get('missing') or details.get('missing'),
+                        inc.get('message'),
+                    )
+                    if not missing:
+                        continue
+                    evidence = []
+                    all_ok = True
+                    for rel in missing:
+                        ok_dep, ev_str = _dependency_satisfied_evidence(layout.artifact_root, rel)
+                        if not ok_dep:
+                            all_ok = False
+                            break
+                        evidence.append(ev_str)
+                    if not all_ok:
+                        continue
+                    reason = 'dependency_satisfied'
+
+                row.setdefault('releases', []).append({
+                    'at': now_iso,
+                    'why': 'input_changed',
+                    'source': f'{reason}:{"; ".join(evidence)}',
+                })
+                dec['resolved_at'] = now_iso
+                dec['resolved_reason'] = reason
+                dec['resolved_evidence'] = list(evidence)
+                cleared.append({
+                    'source': 'journal',
+                    'incident_key': str(key),
+                    'revision': row_rev or active_rev,
+                    'station': station,
+                    'reason': reason,
+                    'evidence': list(evidence),
+                })
+
+    block = holds.block(root, slug)
+    if isinstance(block, Mapping):
+        inc = block.get('incident') if isinstance(block.get('incident'), Mapping) else {}
+        if inc.get('code') == 'missing_inputs':
+            block_key = ''
+            try:
+                block_key = incidents.incident_from_data(dict(inc)).key()
+            except (KeyError, TypeError, ValueError):
+                block_key = ''
+            try:
+                repair_record = holds.read_repair(holds.path_for(root, slug))
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                repair_record = {}
+            dep_wait = repair_record.get('dependency_wait') if isinstance(repair_record, Mapping) else None
+            active_dep_wait = (
+                isinstance(dep_wait, Mapping)
+                and bool(dep_wait.get('incident_key'))
+                and dep_wait.get('incident_key') == block_key
+            )
+            block_rev = str(inc.get('revision') or '').strip()
+            if not active_dep_wait and (not block_rev or not active_rev or block_rev == active_rev):
+                details = inc.get('details') if isinstance(inc.get('details'), Mapping) else {}
+                missing = _extract_wait_missing(details.get('missing'), inc.get('message'))
+                if missing:
+                    evidence = []
+                    all_ok = True
+                    for rel in missing:
+                        ok_dep, ev_str = _dependency_satisfied_evidence(layout.artifact_root, rel)
+                        if not ok_dep:
+                            all_ok = False
+                            break
+                        evidence.append(ev_str)
+                    if all_ok:
+                        holds.clear_block(root, slug)
+                        cleared.append({
+                            'source': 'block',
+                            'incident_key': block_key,
+                            'revision': block_rev or active_rev,
+                            'station': str(inc.get('station') or 'dispatch'),
+                            'reason': 'dependency_satisfied',
+                            'evidence': list(evidence),
+                        })
+
+    for item in cleared:
+        _record_activity_event(root, {
+            'at': now_iso,
+            'slug': slug,
+            'step': item['station'],
+            'event': 'wait_dependency_cleared',
+            'revision': item['revision'],
+            'incident_key': item['incident_key'],
+            'source': item['source'],
+            'reason': item['reason'],
+            'evidence': item['evidence'],
+        })
+    return cleared
+
+
 def reconcile_stale_repair_incident(
     root: Path,
     slug: str,
@@ -4936,6 +5155,7 @@ def reconcile_stale_repair_incident(
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             return None
     superseded_tickets = reconcile_superseded_tickets(root, slug, layout=layout)
+    cleared_wait_deps = reconcile_satisfied_wait_dependencies(root, slug, layout=layout)
     record_path = holds.path_for(root, slug)
     try:
         record = holds.read_repair(record_path)
@@ -5010,15 +5230,19 @@ def reconcile_stale_repair_incident(
             checks.append(why)
 
     if not (repair_resolved or block_resolved or prod_resolved):
-        if superseded_tickets:
+        if superseded_tickets or cleared_wait_deps:
             return {
                 'slug': slug,
                 'revision': layout.manifest.active_revision,
-                'checks': list(dict.fromkeys(row['reason'] for row in superseded_tickets)),
+                'checks': list(dict.fromkeys([
+                    *(row['reason'] for row in superseded_tickets),
+                    *(row['reason'] for row in cleared_wait_deps),
+                ])),
                 'cleared_repair': False,
                 'cleared_block': False,
                 'cleared_production': False,
                 'superseded_tickets': [row['ticket_id'] for row in superseded_tickets],
+                'cleared_wait_dependencies': [row['incident_key'] or row['source'] for row in cleared_wait_deps],
             }
         return None
 
