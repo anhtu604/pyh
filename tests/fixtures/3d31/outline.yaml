@@ -1,0 +1,79 @@
+schema_version: '1.0'
+format_profile: youtube_long
+title: 'Hóc xương cá: hiểu vì sao cố đẩy khác với lấy ra, và biết ba bước xử trí'
+mood: null
+chapters:
+- id: CH01
+  title: Nắm cơm đang được đưa tới
+  goal: 'BOFU cho người nghi mắc xương hoặc người nhà định đưa cơm. N01–N04: đưa xử
+    trí an toàn ngay; Q1=N02 hỏi đẩy hay cắm sâu, Q2=N03 hỏi quan hệ với động mạch
+    chủ, Q3=N04 hỏi hành động. Không suy từ đề xuất Shorts 75 giây thành quyền đổi
+    format; giữ bản dài theo hợp đồng draft.'
+  claim_ids:
+  - P01
+  - M04
+  - M05
+  target_seconds: 50
+  mood: null
+- id: CH02
+  title: Miếng ăn đi xuống, vật sắc có thể mắc
+  goal: 'N05–N08: B1/Q1 bắt đầu bằng đường nuốt bình thường và chỗ hẹp, rồi chuyển
+    sang xương mắc. M02/Abstract chỉ hỗ trợ đường đi; không thêm nhu động. Các nhánh
+    cấp máu, vi thể, tế bào và phân tử không triển khai vì không cần trả câu hỏi cơ
+    học, cũng chưa có claim; không đổi explainer. L1/L2 cần hình bình thường trước
+    L3, việc thiết kế thuộc storyboard_director.'
+  claim_ids:
+  - M02
+  - M01
+  - M04
+  target_seconds: 55
+  mood: null
+- id: CH03
+  title: Lực đi vào đầu nhọn
+  goal: 'N09–N15: B1/Q1 giải lực và diện tích tiếp xúc theo M03/Discussion, nối nguy
+    cơ cố nuốt theo M04/Background và Causes of a stuck fishbone. Không gán lực, liều
+    cơm hoặc quỹ đạo. Câu chốt duyệt N15: **Cố đẩy có thể làm xương cắm sâu.** Chưa
+    có đo WAV; không nhận ước lượng là thời lượng thật.'
+  claim_ids:
+  - M03
+  - M04
+  target_seconds: 100
+  mood: null
+- id: CH04
+  title: Muốn nói đến mạch máu, phải xét vị trí
+  goal: 'N16–N20: B2/Q2 đi từ chỗ hẹp M01/Lodging site đến xuyên thành sát mạch M05/Complications.
+    Câu chốt duyệt N20: **Nguy hiểm phụ thuộc vị trí xuyên thành.** Phân biệt khả
+    năng với tất định; không giải thích vi thể giả phình/rò khi chưa có claim riêng.'
+  claim_ids:
+  - M01
+  - M05
+  target_seconds: 70
+  mood: null
+- id: CH05
+  title: Một ca bệnh trả lời được đến đâu
+  goal: 'N21–N29: C02/Case presentation minh họa rồi giới hạn nhân quả và tần suất.
+    Cập nhật N24–N29: tìm ngày 2026-11-25, ca 2026 mới nhất trong nhóm chọn; Li 2025-04-23/M04
+    chủ yếu ca và chuỗi ca, chưa có cập nhật đủ chắc đo lực cơm; ESGE 2016/C01 Abstract
+    khuyến cáo mạnh, bằng chứng thấp, không gọi nguồn cũ là phát hiện mới. Không nhận
+    đã đọc toàn văn C01/M02, không tự tìm nguồn.'
+  claim_ids:
+  - C02
+  - M04
+  - C01
+  target_seconds: 125
+  mood: null
+- id: CH06
+  title: Bỏ mẹo đẩy, chuyển sang xử trí đúng
+  goal: 'N30–N39, N46–N49: B3/Q3 giải mốc cấp cứu và CT theo C01/Abstract Recommendations
+    3,7; phân biệt khối thức ăn Recommendation 8 trong brief, không mở rộng kỹ thuật.
+    P01/ghi chú bác sĩ 2026-11-25 cho ba bước. N39 câu chốt duyệt: **Dừng ăn, không
+    móc, đi khám.** Recap Q1=N46, Q2=N47, Q3=N48 đúng thứ tự; CTA lưu ba bước và hỏi
+    bác sĩ về vị trí/nội soi cấp cứu, không bán hàng. N49 giữ nguyên outro slug chung.
+    Range clip, hình và bản duyệt thể hiện câu chốt do vai sau thực hiện.'
+  claim_ids:
+  - C01
+  - P01
+  - M04
+  - M05
+  target_seconds: 200
+  mood: null

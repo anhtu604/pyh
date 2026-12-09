@@ -1,0 +1,292 @@
+schema_version: '1.0'
+records:
+- schema_version: '1.0'
+  id: europepmc-40269939
+  title: 'Fish bone migration: complications, diagnostic challenges, and treatment
+    strategies'
+  authors:
+  - Li D
+  - Zeng W
+  - Chen J
+  year: 2025
+  study_design: narrative review of case reports and case series
+  sample_size: null
+  doi: 10.1186/s13017-025-00611-9
+  pmid: '40269939'
+  pmcid: PMC12016485
+  url: https://europepmc.org/articles/PMC12016485
+  journal: World Journal of Emergency Surgery
+  retraction_status: clean
+  conflict_of_interest: ''
+  key_findings: Có mô tả trực tiếp việc cố nuốt nắm cơm hoặc thức ăn gây xương di
+    chuyển sâu; không đo lực của cơm và không có nhóm so sánh để tính nguy cơ do cơm.
+    Crossmark báo Document is current ngày tra 2026-11-25.
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: europepmc-27461891
+  title: Oroesophageal Fish Bone Foreign Body.
+  authors:
+  - Kim HU
+  year: 2016
+  study_design: narrative review
+  sample_size: null
+  doi: 10.5946/ce.2016.087
+  pmid: '27461891'
+  pmcid: PMC4977739
+  url: https://europepmc.org/articles/PMC4977739
+  journal: ''
+  retraction_status: clean
+  conflict_of_interest: ''
+  key_findings: ''
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: europepmc-26862844
+  title: 'Removal of foreign bodies in the upper gastrointestinal tract in adults:
+    European Society of Gastrointestinal Endoscopy (ESGE) Clinical Guideline.'
+  authors: []
+  year: 2016
+  study_design: clinical guideline
+  sample_size: null
+  doi: 10.1055/s-0042-100456
+  pmid: '26862844'
+  pmcid: null
+  url: https://europepmc.org/article/MED/26862844
+  journal: ''
+  retraction_status: unverified
+  conflict_of_interest: ''
+  key_findings: ''
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: europepmc-31082115
+  title: Physiology, Swallowing
+  authors:
+  - Panara K
+  - Ramezanpour Ahangar E
+  - Padalia D
+  year: 2023
+  study_design: StatPearls textbook chapter
+  sample_size: null
+  doi: null
+  pmid: '31082115'
+  pmcid: null
+  url: https://europepmc.org/article/MED/31082115
+  journal: ''
+  retraction_status: clean
+  conflict_of_interest: ''
+  key_findings: ''
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: europepmc-41809319
+  title: 'Esophageal Perforation Caused by an Ingested Fish Bone Leading to Aortic
+    Pseudoaneurysm: A Rare Vascular Complication in a 54-Year-Old Patient.'
+  authors: []
+  year: 2026
+  study_design: case report
+  sample_size: null
+  doi: 10.7759/cureus.103083
+  pmid: '41809319'
+  pmcid: PMC12968089
+  url: https://europepmc.org/articles/PMC12968089
+  journal: ''
+  retraction_status: unverified
+  conflict_of_interest: ''
+  key_findings: ''
+  synthetic_test_record: false
+- schema_version: '1.0'
+  id: europepmc-32144333
+  title: 'Retrospective observational analysis of esophageal foreign bodies: a novel
+    characterization based on shape.'
+  authors: []
+  year: 2020
+  study_design: retrospective observational study
+  sample_size: null
+  doi: 10.1038/s41598-020-61207-8
+  pmid: '32144333'
+  pmcid: PMC7060256
+  url: https://europepmc.org/articles/PMC7060256
+  journal: ''
+  retraction_status: clean
+  conflict_of_interest: ''
+  key_findings: ''
+  synthetic_test_record: false
+claims:
+- schema_version: '1.0'
+  id: M01
+  text_public: Thực quản có các chỗ hẹp sinh lý, trong đó có vùng liên quan cung động
+    mạch chủ.
+  text_technical: Ba vùng hẹp sinh lý gồm cơ thắt trên, vùng cung động mạch chủ hoặc
+    phế quản gốc trái, và cơ thắt dưới; đây là các vị trí có thể mắc dị vật.
+  type: mechanism
+  sources:
+  - europepmc-27461891
+  certainty: unrated
+  population: ''
+  applicability: ''
+  evidence_direction: supporting
+  doctor_notes: ''
+  synthetic_test_record: false
+  chart_data: []
+  support:
+  - source_id: europepmc-27461891
+    locator: Lodging site
+    quote: eminence of the aortic arch or the left main bronchus
+  caveat_claim_ids: []
+- schema_version: '1.0'
+  id: M02
+  text_public: Khi nuốt bình thường, thức ăn đi từ miệng qua hầu và thực quản xuống
+    dạ dày.
+  text_technical: Chỉ mô tả tuyến đường vận chuyển có trong abstract StatPearls; không
+    dùng abstract này để mô tả vi thể, sóng nhu động hay định lượng áp lực.
+  type: mechanism
+  sources:
+  - europepmc-31082115
+  certainty: unrated
+  population: ''
+  applicability: ''
+  evidence_direction: supporting
+  doctor_notes: ''
+  synthetic_test_record: false
+  chart_data: []
+  support:
+  - source_id: europepmc-31082115
+    locator: Abstract
+    quote: movement of substances from the mouth (oral cavity) to the stomach via
+      the pharynx and esophagus
+  caveat_claim_ids: []
+- schema_version: '1.0'
+  id: M03
+  text_public: Khi dị vật sắc mắc lại, lực tác động tại vùng tiếp xúc nhỏ ở đầu nhọn
+    có thể tạo áp lực lớn lên thành thực quản.
+  text_technical: Bàn luận nghiên cứu hồi cứu dùng P=F/S để giải thích điểm tỳ của
+    dị vật. Đây là mô hình cơ học định tính của tác giả; không đo lực hay diện tích
+    tiếp xúc của nắm cơm, không giả định tải chia đều giữa mọi đầu xương.
+  type: mechanism
+  sources:
+  - europepmc-32144333
+  certainty: unrated
+  population: ''
+  applicability: Giúp hiểu đầu nhọn gây tổn thương; không dùng tỷ lệ biến chứng của
+    mẫu bệnh viện làm nguy cơ cho người ăn cá nói chung.
+  evidence_direction: supporting
+  doctor_notes: ''
+  synthetic_test_record: false
+  chart_data: []
+  support:
+  - source_id: europepmc-32144333
+    locator: Discussion, paragraph beginning The concept of pressure points
+    quote: the esophageal wall exerts a force that pushes against the EFB
+  caveat_claim_ids: []
+- schema_version: '1.0'
+  id: M04
+  text_public: Cố nuốt nắm cơm hoặc thức ăn để đẩy xương có thể làm xương cắm sâu
+    hơn và di chuyển vào mô.
+  text_technical: Tổng quan tường thuật mô tả trực tiếp rice ball/dry food và food
+    boluses liên quan deeper penetration/migration. Không có thí nghiệm lực của cơm,
+    nhóm đối chứng hay mức tăng nguy cơ được xác định cho mẹo này.
+  type: mechanism
+  sources:
+  - europepmc-40269939
+  certainty: unrated
+  population: ''
+  applicability: Chỉ cho phép nói có thể, không mô phỏng hướng, tốc độ, độ sâu hoặc
+    lực bằng giá trị tự đặt.
+  evidence_direction: supporting
+  doctor_notes: ''
+  synthetic_test_record: false
+  chart_data: []
+  support:
+  - source_id: europepmc-40269939
+    locator: Background
+    quote: forcing the ingestion of a rice ball or dry food
+  - source_id: europepmc-40269939
+    locator: Causes of a stuck fishbone, final sentence
+    quote: resulting in deeper penetration and migration of the bone
+  caveat_claim_ids: []
+- schema_version: '1.0'
+  id: M05
+  text_public: Xương mắc ở vùng sát động mạch chủ có thể xuyên thành thực quản, gây
+    tổn thương mạch như giả phình hoặc rò động mạch chủ–thực quản.
+  text_technical: Đây là biến chứng phụ thuộc vị trí và sự xuyên thành; không phải
+    hậu quả tất yếu khi hóc, cũng không chứng minh riêng cơm đã gây tổn thương mạch.
+  type: mechanism
+  sources:
+  - europepmc-27461891
+  certainty: unrated
+  population: ''
+  applicability: ''
+  evidence_direction: supporting
+  doctor_notes: ''
+  synthetic_test_record: false
+  chart_data: []
+  support:
+  - source_id: europepmc-27461891
+    locator: Complications, paragraph beginning The major concern
+    quote: a pseudoaneurysm [77] or AEF [78,79] can develop
+  caveat_claim_ids: []
+- schema_version: '1.0'
+  id: C01
+  text_public: Dị vật sắc nhọn nằm trong thực quản cần được xử trí nội soi cấp cứu
+    tại cơ sở y tế.
+  text_technical: ESGE khuyến cáo nội soi điều trị lý tưởng trong 2 giờ, chậm nhất
+    6 giờ cho vật sắc nhọn thực quản; CT khi nghi thủng hoặc biến chứng cần phẫu thuật.
+    Đây là mốc tổ chức điều trị, không phải thời gian người bệnh được chờ ở nhà.
+  type: evidence
+  sources:
+  - europepmc-26862844
+  certainty: unrated
+  population: Người trưởng thành có dị vật đường tiêu hóa trên.
+  applicability: ''
+  evidence_direction: supporting
+  doctor_notes: Chỉ đọc Abstract, Recommendations 3 và 7. Hướng dẫn ghi khuyến cáo
+    mạnh, chất lượng bằng chứng thấp; không tự gán GRADE cho toàn bộ câu chuyện cơm.
+  synthetic_test_record: false
+  chart_data: []
+  support:
+  - source_id: europepmc-26862844
+    locator: Abstract
+    quote: emergent (preferably within 2 hours, but at the latest within 6 hours)
+  caveat_claim_ids: []
+- schema_version: '1.0'
+  id: C02
+  text_public: Một báo cáo ca năm 2026 ghi nhận nuốt cơm không gỡ được xương; người
+    bệnh có thủng thực quản và sau đó xuất hiện giả phình động mạch chủ.
+  text_technical: Case presentation và diễn biến theo dõi mô tả sự kiện cùng bệnh
+    nhân. Không có đối chứng và không đo lực; không chứng minh cơm là nguyên nhân
+    độc lập gây thủng hoặc giả phình.
+  type: evidence
+  sources:
+  - europepmc-41809319
+  certainty: unrated
+  population: Một phụ nữ 54 tuổi.
+  applicability: Minh họa lâm sàng và giới hạn suy luận; không dùng để ước lượng tần
+    suất biến chứng.
+  evidence_direction: supporting
+  doctor_notes: ''
+  synthetic_test_record: false
+  chart_data: []
+  support:
+  - source_id: europepmc-41809319
+    locator: Case presentation
+    quote: Attempts to dislodge it by swallowing rice were unsuccessful
+  caveat_claim_ids: []
+- schema_version: '1.0'
+  id: P01
+  text_public: Dừng ăn, không tự móc họng, đến cơ sở y tế để được khám và lấy xương
+    khi cần.
+  text_technical: Chỉ dẫn ba bước do bác sĩ giao trong brief research ngày 2026-11-25;
+    đây là ý kiến chuyên môn được cung cấp, không giả làm kết quả thử nghiệm. Phần
+    tránh cố nuốt thức ăn có M04, phần xử trí dị vật sắc thực quản có C01.
+  type: professional_opinion
+  sources: []
+  certainty: unrated
+  population: ''
+  applicability: ''
+  evidence_direction: supporting
+  doctor_notes: 'Locator: prompt research, Ghi chú bác sĩ 2026-11-25: Nhấn mạnh 3
+    bước xử trí đúng: dừng ăn, không móc họng, đi viện gắp xương. Không gán tỷ lệ
+    giảm thủng cho thao tác không móc họng; không dạy tự gắp bằng ngón tay hay dụng
+    cụ.'
+  synthetic_test_record: false
+  chart_data: []
+  support: []
+  caveat_claim_ids: []

@@ -1101,12 +1101,16 @@ def _open_edit_paths(root: Path) -> set[str]:
     rounds = _cycle(root)
     if not rounds or rounds[-1].get('passed'):
         return set()
-    return {
+    issues = rounds[-1].get('issues', [])
+    paths = {
         scope['path']
-        for item in rounds[-1].get('issues', [])
+        for item in issues
         for scope in item.get('edits', [])
         if isinstance(scope, Mapping) and scope.get('path')
     }
+    if _allowed_scene_ids(issues) and (root / 'assets/asset-manifest.yaml').is_file():
+        paths.add('assets/asset-manifest.yaml')
+    return paths
 
 
 def _load_anatomy_library(repo: Path) -> dict[str, dict[str, Any]]:
@@ -1477,7 +1481,15 @@ def _scene_asset_refs(sb_data: Mapping[str, Any] | None) -> dict[str, set[str]]:
         sid = str(scene['id'])
         for asset_ref in scene.get('visual_assets') or ():
             if isinstance(asset_ref, Mapping) and asset_ref.get('path'):
-                refs.setdefault(str(asset_ref['path']), set()).add(sid)
+                norm = PurePosixPath(str(asset_ref['path'])).as_posix()
+                refs.setdefault(norm, set()).add(sid)
+        for shot in scene.get('shots') or ():
+            if not isinstance(shot, Mapping):
+                continue
+            for shot_path in shot.get('asset_paths') or ():
+                if isinstance(shot_path, str) and shot_path.strip():
+                    norm = PurePosixPath(shot_path).as_posix()
+                    refs.setdefault(norm, set()).add(sid)
     return refs
 
 
@@ -1588,6 +1600,8 @@ def _check_storyboard_repair(
     before_raw: bytes | None,
     after_raw: bytes | None,
     allowed_scenes: set[str],
+    *,
+    before_manifest_raw: bytes | None = None,
 ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     before_data = yaml.safe_load(before_raw) if before_raw is not None else {}
     after_data = yaml.safe_load(after_raw) if after_raw is not None else {}
@@ -1613,8 +1627,16 @@ def _check_storyboard_repair(
     script = Script.model_validate(read_yaml(script_path)) if script_path.is_file() else None
     assets_path = root / 'assets/asset-manifest.yaml'
     manifest = load_asset_manifest(assets_path) if assets_path.is_file() else None
+    before_manifest = manifest
+    if before_manifest_raw is not None:
+        try:
+            before_manifest = AssetManifest.model_validate(yaml.safe_load(before_manifest_raw))
+        except (TypeError, ValueError, yaml.YAMLError):
+            before_manifest = manifest
     if script is not None:
-        _check_no_new_layout_errors(project, script, before_data, storyboard, manifest)
+        _check_no_new_layout_errors(
+            project, script, before_data, storyboard, manifest, before_manifest=before_manifest,
+        )
     return before_data, after_data
 
 
@@ -1627,18 +1649,69 @@ def _layout_errors(project: Path, script: Script, storyboard: Storyboard, manife
 
 
 def _check_no_new_layout_errors(
-    project: Path, script: Script, before_data: Mapping[str, Any], storyboard: Storyboard, manifest,
+    project: Path,
+    script: Script,
+    before_data: Mapping[str, Any],
+    storyboard: Storyboard,
+    manifest,
+    *,
+    before_manifest=None,
 ) -> None:
     # PYH-002 2026-11-28: a correct S19 fix was rolled back twice because the +-10% voice estimate
     # flagged locked S10, which passed on the real voice. A scoped repair must not add faults;
     # faults in scenes it may not touch are not its to fix, and produce re-measures the real voice.
+    baseline_manifest = before_manifest if before_manifest is not None else manifest
     try:
-        baseline = _layout_errors(project, script, Storyboard.model_validate(before_data), manifest)
+        baseline = _layout_errors(project, script, Storyboard.model_validate(before_data), baseline_manifest)
     except ValueError:
         baseline = set()
     new = sorted(_layout_errors(project, script, storyboard, manifest) - baseline)
     if new:
         raise ValueError('Estimated layout precheck failed:\n' + '\n'.join(new))
+
+
+def _verify_asset_manifest_scene_scope(
+    before_manifest: AssetManifest,
+    after_manifest: AssetManifest,
+    before_sb: Mapping[str, Any],
+    after_sb: Mapping[str, Any],
+    allowed_scenes: set[str],
+    *,
+    illustrations_only: bool = True,
+) -> None:
+    before_by_path = {PurePosixPath(asset.path).as_posix(): asset for asset in before_manifest.assets}
+    after_by_path = {PurePosixPath(asset.path).as_posix(): asset for asset in after_manifest.assets}
+    for path, asset in before_by_path.items():
+        if asset.semantic or asset.storyboard_role == 'brand':
+            updated = after_by_path.get(path)
+            if (updated is None
+                    or updated.sha256 != asset.sha256
+                    or updated.semantic != asset.semantic
+                    or updated.storyboard_role != asset.storyboard_role
+                    or updated != asset):
+                msg = ('Repair scope violation: medical artifact is locked'
+                       if asset.semantic else f'Repair scope violation: product target is locked (brand asset {path})')
+                raise ValueError(msg)
+    refs_before = _scene_asset_refs(before_sb)
+    refs_after = _scene_asset_refs(after_sb)
+    for path in sorted(before_by_path.keys() | after_by_path.keys()):
+        old_asset = before_by_path.get(path)
+        new_asset = after_by_path.get(path)
+        if old_asset == new_asset:
+            continue
+        if new_asset is not None and (new_asset.semantic or new_asset.storyboard_role == 'brand'):
+            raise ValueError(f'Repair scope violation: product target is locked (semantic/brand asset {path})')
+        if illustrations_only and (
+            (old_asset is not None and old_asset.kind is not AssetKind.ILLUSTRATION)
+            or (new_asset is not None and new_asset.kind is not AssetKind.ILLUSTRATION)
+        ):
+            raise ValueError(f'Repair scope violation: product target is locked (only illustration assets editable: {path})')
+        referencing = refs_before.get(path, set()) | refs_after.get(path, set())
+        if not allowed_scenes or not referencing or not referencing.issubset(allowed_scenes):
+            raise ValueError(
+                f'Repair scope violation: product target is locked '
+                f'(assets/asset-manifest.yaml entry {path} outside assigned scenes)'
+            )
 
 
 def _check_asset_manifest_repair(
@@ -1656,29 +1729,9 @@ def _check_asset_manifest_repair(
     before_manifest = AssetManifest.model_validate(yaml.safe_load(before_raw))
     after_manifest = AssetManifest.model_validate(yaml.safe_load(after_raw))
     validate_asset_manifest(root, after_manifest)
-    before_by_path = {asset.path: asset for asset in before_manifest.assets}
-    after_by_path = {asset.path: asset for asset in after_manifest.assets}
-    for path, asset in before_by_path.items():
-        if asset.semantic or asset.storyboard_role == 'brand':
-            updated = after_by_path.get(path)
-            if (updated is None
-                    or updated.sha256 != asset.sha256
-                    or updated.semantic != asset.semantic
-                    or updated.storyboard_role != asset.storyboard_role):
-                msg = ('Repair scope violation: medical artifact is locked'
-                       if asset.semantic else 'Repair scope violation: product target is locked')
-                raise ValueError(msg)
-    refs_before = _scene_asset_refs(before_sb)
-    refs_after = _scene_asset_refs(after_sb)
-    for path in before_by_path.keys() | after_by_path.keys():
-        if before_by_path.get(path) == after_by_path.get(path):
-            continue
-        updated = after_by_path.get(path)
-        if updated is not None and (updated.semantic or updated.storyboard_role == 'brand'):
-            raise ValueError('Repair scope violation: product target is locked')
-        referencing = refs_before.get(path, set()) | refs_after.get(path, set())
-        if not allowed_scenes or not referencing or not referencing.issubset(allowed_scenes):
-            raise ValueError('Repair scope violation: product target is locked')
+    _verify_asset_manifest_scene_scope(
+        before_manifest, after_manifest, before_sb, after_sb, allowed_scenes,
+    )
 
 
 def _check_clip_plan_repair(
@@ -1822,14 +1875,24 @@ def _revise_product_guidance_path(project: Path) -> Path:
     return project.parent.parent / 'topics/logs' / project.name / 'leader-guidance.yaml'
 
 
-def _revise_product_guidance_brief(
+def _revise_product_guidance(
     project: Path, active_revision: str, *, verify_input: bool = True,
-) -> str:
-    """Return active Coordinator brief targeting ``revise_product`` for this revision, if any."""
+) -> dict[str, Any] | None:
+    """Return active Coordinator guidance dict targeting ``revise_product`` for this revision, if any."""
     from healthvideo.workflows.guidance import read
 
     data = read(_revise_product_guidance_path(project), project, active_revision, verify_input=verify_input)
     if not data or data.get('step') != 'revise_product':
+        return None
+    return dict(data)
+
+
+def _revise_product_guidance_brief(
+    project: Path, active_revision: str, *, verify_input: bool = True,
+) -> str:
+    """Return active Coordinator brief targeting ``revise_product`` for this revision, if any."""
+    data = _revise_product_guidance(project, active_revision, verify_input=verify_input)
+    if not data:
         return ''
     return str(data.get('brief') or '').strip()
 
@@ -1843,10 +1906,11 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
     guidance_key = _revise_product_guidance_path(project).relative_to(repo).as_posix()
     if after.get(guidance_key) != before.get(guidance_key):
         raise ValueError('Repair scope violation: leader guidance is read-only')
+    guidance_data = _revise_product_guidance(
+        project, layout.manifest.active_revision, verify_input=False,
+    )
     if guidance_brief is None:
-        guidance_brief = _revise_product_guidance_brief(
-            project, layout.manifest.active_revision, verify_input=False,
-        )
+        guidance_brief = str(guidance_data.get('brief') or '').strip() if guidance_data else ''
     rounds = _cycle(root)
     if not rounds and not guidance_brief:
         return
@@ -1883,13 +1947,37 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
             raise ValueError('Repair scope violation: product target is locked')
 
     allowed_scenes = _allowed_scene_ids(latest.get('issues', []))
-    if guidance_brief:
+    guidance_matches_brief = (
+        guidance_data is not None
+        and (guidance_brief == '' or guidance_brief == str(guidance_data.get('brief') or '').strip())
+    )
+    scoped_guidance = bool(
+        guidance_data is not None
+        and (
+            guidance_data.get('role') == 'storyboard_director'
+            or guidance_data.get('source') in {'auto-resolution', 'case_conference', 'repair-needs-asset'}
+        )
+    )
+    if guidance_matches_brief and isinstance(guidance_data.get('scenes'), list):
+        explicit_scenes = {
+            str(s) for s in guidance_data['scenes'] if _SCENE_ID_RE.fullmatch(str(s))
+        }
+        allowed_scenes = explicit_scenes if scoped_guidance else (allowed_scenes | explicit_scenes)
+    elif (
+        guidance_matches_brief
+        and isinstance(guidance_data.get('target'), Mapping)
+        and guidance_data['target'].get('scene')
+    ):
+        target_scene = {str(guidance_data['target']['scene'])}
+        allowed_scenes = target_scene if scoped_guidance else (allowed_scenes | target_scene)
+    elif guidance_brief:
         allowed_scenes |= set(_SCENE_ID_RE.findall(guidance_brief))
     sb_key = f'{rev_prefix}/storyboard/storyboard.yaml'
-    before_sb, after_sb = _check_storyboard_repair(
-        project, root, before.get(sb_key), after.get(sb_key), allowed_scenes
-    )
     am_key = f'{rev_prefix}/assets/asset-manifest.yaml'
+    before_sb, after_sb = _check_storyboard_repair(
+        project, root, before.get(sb_key), after.get(sb_key), allowed_scenes,
+        before_manifest_raw=before.get(am_key),
+    )
     _check_asset_manifest_repair(
         root, before.get(am_key), after.get(am_key), before_sb, after_sb, allowed_scenes
     )
@@ -2258,13 +2346,177 @@ def _verify_presentation_recovery_invariants(
     return checked_fields
 
 
+_NO_BASELINE = object()
+
+
+def validate_revise_product_storyboard(project: Path) -> str | None | object:
+    """Validate storyboard during a post-gate ``revise_product`` turn against its pre-turn baseline.
+
+    Mirrors ``_check_storyboard_repair`` (domain/ref/manifest checks + ``_check_no_new_layout_errors``)
+    so pre-existing baseline R5 issues on already-medically-approved revisions do not block scoped
+    presentation repairs, while any schema/ref/orphan or newly introduced layout/R5 error still fails.
+    Returns ``_NO_BASELINE`` when no post-gate baseline exists (caller should fall back to full validation).
+    """
+    from healthvideo.domain.outline import Outline, validate_outline
+    from healthvideo.workflows.gate_review import (
+        MEDICAL_APPROVAL_ARTIFACT,
+        verify_approval_hashes,
+    )
+
+    root = _root(project)
+    sb_path = root / 'storyboard/storyboard.yaml'
+    if not sb_path.is_file():
+        return _NO_BASELINE
+
+    before_data: Mapping[str, Any] | None = None
+    before_manifest_data: Mapping[str, Any] | None = None
+    cp_path = root / REPAIR_CHECKPOINT
+    if cp_path.is_file():
+        try:
+            cp_raw = read_yaml(cp_path)
+            cp_files = cp_raw.get('files') if isinstance(cp_raw, Mapping) else None
+            if isinstance(cp_files, Mapping):
+                if isinstance(cp_files.get('storyboard/storyboard.yaml'), str):
+                    parsed_cp = yaml.safe_load(cp_files['storyboard/storyboard.yaml'])
+                    if isinstance(parsed_cp, Mapping):
+                        before_data = parsed_cp
+                if isinstance(cp_files.get('assets/asset-manifest.yaml'), str):
+                    parsed_am = yaml.safe_load(cp_files['assets/asset-manifest.yaml'])
+                    if isinstance(parsed_am, Mapping):
+                        before_manifest_data = parsed_am
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            before_data = None
+            before_manifest_data = None
+
+    try:
+        after_data = read_yaml(sb_path)
+        if not isinstance(after_data, Mapping):
+            return 'storyboard/storyboard.yaml phải là mapping YAML'
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+        return f'storyboard/storyboard.yaml lỗi: {exc}'
+
+    if before_data is None:
+        approval_path = root / MEDICAL_APPROVAL_ARTIFACT
+        if approval_path.is_file():
+            try:
+                approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
+                if approval.kind is GateKind.MEDICAL:
+                    baselines = _load_approved_presentation_baselines(
+                        root, approval, {'storyboard/storyboard.yaml', 'assets/asset-manifest.yaml'},
+                    )
+                    if isinstance(baselines.get('storyboard/storyboard.yaml'), Mapping):
+                        before_data = baselines['storyboard/storyboard.yaml']
+                    elif 'storyboard/storyboard.yaml' not in verify_approval_hashes(root, approval)['mismatched_files']:
+                        before_data = after_data
+                    if before_manifest_data is None and isinstance(baselines.get('assets/asset-manifest.yaml'), Mapping):
+                        before_manifest_data = baselines['assets/asset-manifest.yaml']
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                before_data = None
+
+    if before_data is None:
+        return _NO_BASELINE
+
+    try:
+        storyboard = _validate_storyboard_domain_and_refs(root, before_data, after_data)
+        script_path = root / 'script/script.yaml'
+        script = Script.model_validate(read_yaml(script_path)) if script_path.is_file() else None
+        assets_path = root / 'assets/asset-manifest.yaml'
+        manifest = load_asset_manifest(assets_path) if assets_path.is_file() else None
+        before_manifest = manifest
+        if before_manifest_data is not None:
+            try:
+                before_manifest = AssetManifest.model_validate(before_manifest_data)
+            except (TypeError, ValueError):
+                before_manifest = manifest
+        if script is not None:
+            _check_no_new_layout_errors(
+                project, script, before_data, storyboard, manifest, before_manifest=before_manifest,
+            )
+        clip_path = root / 'script/clip-plan.yaml'
+        if storyboard.format_profile == 'youtube_long' and clip_path.is_file():
+            ClipPlan.model_validate(read_yaml(clip_path))
+        outline_path = root / 'script/outline.yaml'
+        if outline_path.is_file():
+            ledger = read_yaml(root / 'evidence/ledger.yaml')
+            claim_ids = [
+                str(item.get('id'))
+                for item in ledger.get('claims', [])
+                if isinstance(item, dict) and item.get('id')
+            ]
+            validate_outline(Outline.model_validate(read_yaml(outline_path)), storyboard, claim_ids)
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+        return str(exc)
+    return None
+
+
+def verify_presentation_approval_drift(
+    root: Path,
+    approval: GateApprovalRecord,
+    *,
+    allowed_scenes: set[str] | None = None,
+) -> dict[str, Any]:
+    """Verify medical-approval hash drift using the shared 3D.28 presentation invariants."""
+    from healthvideo.workflows.gate_review import verify_approval_hashes
+
+    check = verify_approval_hashes(root, approval)
+    if check['valid']:
+        return {'status': 'valid', 'mismatched_files': [], 'checked_fields': []}
+    mismatched = set(check['mismatched_files'])
+    if not mismatched or not mismatched.issubset(_PRESENTATION_APPROVAL_KEYS):
+        return {'status': 'core_mismatch', 'mismatched_files': sorted(mismatched), 'checked_fields': []}
+
+    baselines = _load_approved_presentation_baselines(root, approval, mismatched)
+    try:
+        checked_fields = _verify_presentation_recovery_invariants(root, mismatched, baselines)
+        if allowed_scenes is not None:
+            if 'storyboard/storyboard.yaml' in mismatched:
+                before_sb = baselines['storyboard/storyboard.yaml']
+                after_sb = read_yaml(root / 'storyboard/storyboard.yaml')
+                for bs, as_ in zip(
+                    before_sb.get('scenes', []),
+                    after_sb.get('scenes', []),
+                    strict=True,
+                ):
+                    sid = bs.get('id')
+                    if sid not in allowed_scenes and bs != as_:
+                        raise ValueError(
+                            f'Cảnh ngoài phạm vi được giao {sid} trong storyboard/storyboard.yaml đã thay đổi'
+                        )
+            if 'assets/asset-manifest.yaml' in mismatched:
+                before_manifest = AssetManifest.model_validate(baselines['assets/asset-manifest.yaml'])
+                after_manifest = AssetManifest.model_validate(read_yaml(root / 'assets/asset-manifest.yaml'))
+                before_sb = (
+                    baselines.get('storyboard/storyboard.yaml')
+                    or (read_yaml(root / 'storyboard/storyboard.yaml')
+                        if (root / 'storyboard/storyboard.yaml').is_file() else {})
+                )
+                after_sb = (
+                    read_yaml(root / 'storyboard/storyboard.yaml')
+                    if (root / 'storyboard/storyboard.yaml').is_file() else {}
+                )
+                _verify_asset_manifest_scene_scope(
+                    before_manifest, after_manifest, before_sb, after_sb, allowed_scenes,
+                )
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+        return {
+            'status': 'invariant_failed',
+            'mismatched_files': sorted(mismatched),
+            'reason': str(exc),
+            'checked_fields': [],
+        }
+    return {
+        'status': 'presentation_ok',
+        'mismatched_files': sorted(mismatched),
+        'checked_fields': checked_fields,
+    }
+
+
 def recover_presentation_approval_drift(project: Path) -> dict[str, Any]:
     """Recover from interrupted presentation repairs when all locked medical fields match approval."""
     from healthvideo.workflows.gate_review import (
         MEDICAL_APPROVAL_ARTIFACT,
         hash_reviewed_artifacts,
         medical_reviewed_paths,
-        verify_approval_hashes,
     )
 
     try:
@@ -2278,17 +2530,15 @@ def recover_presentation_approval_drift(project: Path) -> dict[str, Any]:
     approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
     if approval.kind is not GateKind.MEDICAL:
         return {'status': 'not_applicable'}
-    check = verify_approval_hashes(root, approval)
-    if check['valid']:
+    verification = verify_presentation_approval_drift(root, approval)
+    status = verification['status']
+    if status == 'valid':
         return {'status': 'already_valid'}
-    mismatched = set(check['mismatched_files'])
-    if not mismatched or not mismatched.issubset(_PRESENTATION_APPROVAL_KEYS):
+    mismatched = set(verification['mismatched_files'])
+    if status == 'core_mismatch':
         return {'status': 'core_mismatch', 'mismatched_files': sorted(mismatched)}
-
-    baselines = _load_approved_presentation_baselines(root, approval, mismatched)
-    try:
-        checked_fields = _verify_presentation_recovery_invariants(root, mismatched, baselines)
-    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+    if status == 'invariant_failed':
+        reason = str(verification.get('reason') or '')
         cp_path = root / REPAIR_CHECKPOINT
         if cp_path.is_file():
             try:
@@ -2307,14 +2557,16 @@ def recover_presentation_approval_drift(project: Path) -> dict[str, Any]:
                 cp_path.unlink(missing_ok=True)
                 return {
                     'status': 'restored',
-                    'reason': str(exc),
+                    'reason': reason,
                     'restored_artifacts': sorted(mismatched),
                 }
         return {
             'status': 'needs_revise_product',
-            'reason': str(exc),
+            'reason': reason,
             'mismatched_files': sorted(mismatched),
         }
+
+    checked_fields = list(verification['checked_fields'])
 
     if 'storyboard/storyboard.yaml' in mismatched:
         shorts_path = root / 'posts/shorts-plan.yaml'

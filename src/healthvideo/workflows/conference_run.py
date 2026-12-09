@@ -1427,13 +1427,15 @@ def check_script_assignment(guide: dict, before: bytes, after: bytes) -> None:
 
 
 def check_product_assignment(guide: dict, board: str, before: dict[str, bytes], after: dict[str, bytes]) -> None:
+    from healthvideo.workflows import product_review
+
     edits = guide['edits']
     allowed = set(edits)
     if guide['scenes']:
         allowed.add(board)
     illustrations = set(guide.get('illustration_scenes') or ())
     manifest = board.removesuffix(_BOARD) + _ASSET_MANIFEST
-    if illustrations:
+    if illustrations or guide['scenes']:
         allowed.add(manifest)
     changed = {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
     target = incidents.Target(**guide.get('target', {}))
@@ -1453,6 +1455,14 @@ def check_product_assignment(guide: dict, board: str, before: dict[str, bytes], 
                 raise ValueError(f'Không được thêm hoặc xóa đích đã giao {path}.')
             if path == board and guide['scenes']:
                 scoped_review.check_nodes(before[path], after[path], set(guide['scenes']), 'scenes')
+            if path == manifest and not illustrations and guide['scenes']:
+                old_manifest = AssetManifest.model_validate(yaml.safe_load(before[manifest]))
+                new_manifest = AssetManifest.model_validate(yaml.safe_load(after[manifest]))
+                before_sb = yaml.safe_load(before[board]) if board in before else {}
+                after_sb = yaml.safe_load(after[board]) if board in after else {}
+                product_review._verify_asset_manifest_scene_scope(
+                    old_manifest, new_manifest, before_sb, after_sb, set(guide['scenes']),
+                )
             if path in edits:
                 scoped_review.check_edits({path: before[path]}, {path: after[path]}, edits[path])
     except (ValueError, TypeError, KeyError, AttributeError, yaml.YAMLError) as exc:

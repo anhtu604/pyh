@@ -1,0 +1,29 @@
+guidance_version: 1
+origin:
+  incident_key: 1e66ed3fd102b879b147ce6c05dab18e0340891aeada9d838f939b5f55082dbd
+  observed_hash: e156f7150724e006fadd3d92fbc99b1305a831b9074c4f1b486a475d485bb1e1
+  target:
+    file: storyboard/storyboard.yaml
+    scene: S01
+revision: '002'
+role: storyboard_director
+step: revise_product
+brief: "Revision 002 dừng tại visual_review vì đã dùng hết 7/7 lượt. Hai issue mở\
+  \ ghi trong budget chủ yếu phản ánh contact sheet chưa lấy mẫu các shot cần xem:\
+  \ S01_SH04 và S02_SH01, S02_SH03; S02 còn có huy hiệu organ tiếng Anh rất nhỏ. Log\
+  \ lượt mới nhất đồng thời ghi hai ảnh clinic-walk-in và family-table-advice bị từ\
+  \ chối do lỗi bàn tay. Chưa thể kết luận chỉ cần bổ sung khung hình là đóng được\
+  \ các vấn đề hoặc ảnh đã đạt.\nffa7456bc0151c299f1206a7c08ef8c3cea0c5fcca3482c55e1e5eaf26357d32\
+  \ (S01): \nYêu cầu sửa: \nĐích sửa: storyboard/storyboard.yaml.\nCảnh được giao:\
+  \ S01. Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn. Giữ nguyên\
+  \ lời đọc, trường y khoa và mã dùng chung."
+at: '2026-12-06T09:29:22.424116+00:00'
+target:
+  file: storyboard/storyboard.yaml
+  scene: S01
+  shot: null
+  clip: null
+  field: null
+scenes:
+- S01
+source: auto-resolution

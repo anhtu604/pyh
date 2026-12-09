@@ -1,0 +1,28 @@
+incident_key: efa322862886289396171b7b23d5febcc0947b3b2e6fd9abffe6438c7cb87d62
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: revise_product
+code: decision.agent_loop
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: e636b366df194c44978e832afc5ebeecad21668bb98c57e0c660b3ef9e3215c8
+klass: code_defect
+cause: '### Tệp đã sửa - Không sửa tệp nào (đã hoàn nguyên nguyên trạng từng byte
+  sau khi kiểm chứng trực tiếp bằng bộ kiểm bước `revise_product`). ### Lý do trả
+  Điều phối viên trưởng (ngoài phạm vi `storyboard/storyboard.yaml` cảnh `S01`) 1.
+  **Nguyên nhân gốc của issue `ffa7456bc0151c299f1206a7c08ef8c3c...
+
+  Định tuyến: owner.unlocated_target.'
+code_version: e3c4209
+status: open
+opened_at: '2026-12-06T09:33:25.557964+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+evidence:
+- E:\Protect Your Health\topics\logs\hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x\20261206T093018101194-agy.log
+files: []

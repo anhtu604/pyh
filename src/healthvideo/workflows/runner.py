@@ -87,7 +87,6 @@ from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
     POSTS_ARTIFACT,
     check_revision_posts,
-    verify_approval_hashes,
 )
 from healthvideo.workflows.guidance import (
     BRIEF_MAX_BYTES,
@@ -2744,24 +2743,52 @@ def _run_agent_invocation(
                             board_key = (repair_root / 'storyboard/storyboard.yaml').relative_to(
                                 project_dir.parent.parent,
                             ).as_posix()
+                            manifest_key = (repair_root / 'assets/asset-manifest.yaml').relative_to(
+                                project_dir.parent.parent,
+                            ).as_posix()
+                            allowed_keys = (
+                                {board_key, manifest_key} if assigned_product_scenes else {board_key}
+                            )
                             product_after = product_review.repair_files(project_dir)
                             if any(product_after.get(key) != product_before.get(key)
-                                   for key in (product_after.keys() | product_before.keys()) - {board_key}):
+                                   for key in (product_after.keys() | product_before.keys()) - allowed_keys):
                                 raise incidents.validation_error(step, 'scope.locked', _step_default_target(step), 'Repair scope violation: only the assigned storyboard is writable')
                             if product_after.get(board_key) != product_before.get(board_key):
                                 scoped_review.check_nodes(
                                     product_before[board_key], product_after[board_key],
                                     assigned_product_scenes, 'scenes',
                                 )
+                            if product_after.get(manifest_key) != product_before.get(manifest_key):
+                                before_sb = (
+                                    yaml.safe_load(product_before[board_key])
+                                    if board_key in product_before else {}
+                                )
+                                after_sb = (
+                                    yaml.safe_load(product_after[board_key])
+                                    if board_key in product_after else {}
+                                )
+                                product_review._check_asset_manifest_repair(
+                                    repair_root,
+                                    product_before.get(manifest_key),
+                                    product_after.get(manifest_key),
+                                    before_sb,
+                                    after_sb,
+                                    assigned_product_scenes,
+                                )
                         product_review.check_repair(project_dir, product_before, guidance_brief=product_guidance_brief)
                         board = repair_root / 'storyboard/storyboard.yaml'
-                        storyboard_changed = board.is_file() and (
+                        board_changed = board.is_file() and (
                             board.read_bytes() != checkpoint.get(board)
                         )
+                        manifest_file = repair_root / 'assets/asset-manifest.yaml'
+                        manifest_changed = manifest_file.is_file() and (
+                            manifest_file.read_bytes() != checkpoint.get(manifest_file)
+                        )
+                        storyboard_changed = board_changed or manifest_changed
                         if asset_assignment is not None:
                             assigned = asset_assignment[1]
                             before_visuals = _scene_visuals(checkpoint[board]) if board in checkpoint else {}
-                            after_visuals = _scene_visuals(board.read_bytes()) if storyboard_changed else before_visuals
+                            after_visuals = _scene_visuals(board.read_bytes()) if board_changed else before_visuals
                             remaining = [scene for scene in assigned if (
                                 scene not in before_visuals or scene not in after_visuals
                                 or before_visuals[scene] == after_visuals[scene]
@@ -3435,19 +3462,8 @@ def _diagnose_unchanged_state(
         return f"{prefix}: agent chưa gọi lệnh nộp để chuyển trạng thái từ {state.value}"
 
     if step == "revise_production":
-        approval_path = revision_root / MEDICAL_APPROVAL_ARTIFACT
-        if approval_path.is_file():
-            try:
-                record = GateApprovalRecord.model_validate(read_yaml(approval_path))
-                check = verify_approval_hashes(revision_root, record)
-                drifted = list(check["mismatched_files"])
-                if drifted:
-                    return (
-                        f"{prefix}: tệp khóa cổng y khoa đã lệch hash so với {MEDICAL_APPROVAL_ARTIFACT}: "
-                        + ", ".join(drifted[:5])
-                    )
-            except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-                return f"{prefix}: {MEDICAL_APPROVAL_ARTIFACT} chưa hợp lệ: {_sanitize_reason(exc)}"
+        if err := _presentation_approval_error(revision_root):
+            return f"{prefix}: {err}"
         if (revision_root / "storyboard" / "storyboard.yaml").is_file() and not deps.storyboard_ready(project_dir):
             sb_err = storyboard_validation_error(project_dir) or "storyboard.yaml chưa hợp lệ"
             return f"{prefix}: {sb_err}"
@@ -5194,6 +5210,36 @@ def run_queue(
         repair_service.reconcile_closed_ticket_holds(root)
 
 
+def _presentation_approval_error(
+    revision_root: Path,
+    *,
+    allowed_scenes: set[str] | None = None,
+) -> str | None:
+    """Return a concise medical-gate error if presentation drift breaks invariants or core locks."""
+    approval_path = revision_root / MEDICAL_APPROVAL_ARTIFACT
+    if not approval_path.is_file():
+        return None
+    try:
+        record = GateApprovalRecord.model_validate(read_yaml(approval_path))
+        drift = product_review.verify_presentation_approval_drift(
+            revision_root, record, allowed_scenes=allowed_scenes,
+        )
+        if drift["status"] == "core_mismatch":
+            drifted = list(drift["mismatched_files"])
+            return (
+                f"tệp khóa cổng y khoa đã lệch hash so với {MEDICAL_APPROVAL_ARTIFACT}: "
+                + ", ".join(drifted[:5])
+            )
+        if drift["status"] == "invariant_failed":
+            return (
+                f"tệp khóa cổng y khoa đã lệch hash so với {MEDICAL_APPROVAL_ARTIFACT}: "
+                + _sanitize_reason(ValueError(str(drift.get("reason") or "")))
+            )
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+        return f"{MEDICAL_APPROVAL_ARTIFACT} chưa hợp lệ: {_sanitize_reason(exc)}"
+    return None
+
+
 def validate_step_outputs(root: Path, slug: str, step: str) -> list[str]:
     """Read-only validation of current artifacts for ``step`` using runner's validators."""
     if step not in AGENT_STEPS:
@@ -5256,23 +5302,22 @@ def validate_step_outputs(root: Path, slug: str, step: str) -> list[str]:
     elif step == "shorts_plan":
         errors.extend(_readonly_shorts_plan_errors(revision_root))
     elif step in {"revise_product", "revise_production"}:
-        approval_path = revision_root / MEDICAL_APPROVAL_ARTIFACT
-        if approval_path.is_file():
-            try:
-                record = GateApprovalRecord.model_validate(read_yaml(approval_path))
-                check = verify_approval_hashes(revision_root, record)
-                drifted = list(check["mismatched_files"])
-                if drifted:
-                    errors.append(
-                        f"tệp khóa cổng y khoa đã lệch hash so với {MEDICAL_APPROVAL_ARTIFACT}: "
-                        + ", ".join(drifted[:5])
-                    )
-            except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-                errors.append(f"{MEDICAL_APPROVAL_ARTIFACT} chưa hợp lệ: {_sanitize_reason(exc)}")
-        if (revision_root / "storyboard" / "storyboard.yaml").is_file() and (
-            err := storyboard_validation_error(project_dir)
-        ):
+        allowed_scenes: set[str] | None = None
+        if step == "revise_product":
+            scenes, allows_whole = _allowed_revise_product_scope(root, project_dir)
+            if not allows_whole and scenes:
+                allowed_scenes = scenes
+        if err := _presentation_approval_error(revision_root, allowed_scenes=allowed_scenes):
             errors.append(err)
+        if (revision_root / "storyboard" / "storyboard.yaml").is_file():
+            if step == "revise_product":
+                sb_err = product_review.validate_revise_product_storyboard(project_dir)
+                if sb_err is product_review._NO_BASELINE:
+                    sb_err = storyboard_validation_error(project_dir)
+            else:
+                sb_err = storyboard_validation_error(project_dir)
+            if sb_err:
+                errors.append(str(sb_err))
         if (revision_root / POSTS_ARTIFACT).is_file() and (
             err := _posts_validation_problem(project_dir)
         ):

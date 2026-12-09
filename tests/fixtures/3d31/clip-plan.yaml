@@ -1,0 +1,11 @@
+schema_version: '1.0'
+clips:
+- id: CL01
+  title: 'Hóc xương cá: nuốt cơm có làm xương trôi?'
+  first_scene_id: S01
+  last_scene_id: S08
+  hook_scene_id: S44
+  outro_scene_id: S45
+  mascot_max_width_percent: 25.0
+  subtitle_position: bottom_center
+  hook_window_seconds: 2.0
