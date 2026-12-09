@@ -1157,17 +1157,26 @@ def test_schedule_argv_builders_and_wrappers(tmp_path: Path) -> None:
     assert uninstall_argv == ["schtasks", "/Delete", "/TN", dev_loop.DEFAULT_TASK_NAME, "/F"]
 
     seen: list[list[str]] = []
+    captured_xml: list[str] = []
 
     def fake_run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         seen.append(list(argv))
+        if argv[1] == "/Create" and "/XML" in argv:
+            xml_file = Path(argv[argv.index("/XML") + 1])
+            captured_xml.append(xml_file.read_text(encoding="utf-16"))
+            return subprocess.CompletedProcess(argv, 0, "SUCCESS", "")
+        if argv[1] == "/Query" and "/XML" in argv:
+            return subprocess.CompletedProcess(argv, 0, captured_xml[-1], "")
         return subprocess.CompletedProcess(argv, 0, "SUCCESS", "")
 
     inst_res = dev_loop.install_schedule(tmp_path, python_exe=venv_pythonw, runner=fake_run)
     uninst_res = dev_loop.uninstall_schedule(runner=fake_run)
     assert inst_res["ok"] is True
+    assert inst_res["verified"] is True
     assert uninst_res["ok"] is True
-    assert seen[0][0] == "schtasks" and seen[0][1] == "/Create"
-    assert seen[1][0] == "schtasks" and seen[1][1] == "/Delete"
+    assert seen[0][0] == "schtasks" and seen[0][1] == "/Create" and "/XML" in seen[0]
+    assert seen[1][0] == "schtasks" and seen[1][1] == "/Query" and "/XML" in seen[1]
+    assert seen[2][0] == "schtasks" and seen[2][1] == "/Delete"
 
 
 def test_cli_dev_loop_commands_and_invalid_flag_combinations(

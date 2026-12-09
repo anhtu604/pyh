@@ -14,12 +14,14 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Self
+from xml.sax.saxutils import escape as xml_escape
 
 import yaml
 
@@ -92,6 +94,37 @@ TRACKED_CODE_PREFIXES: tuple[str, ...] = ("src/", "tests/", "video/src/")
 PYTEST_HELPER_NAME = "pyh-3d2-pytest.py"
 DEFAULT_TASK_NAME = "ProtectYourHealth-DevLoop"
 DEFAULT_SCHEDULE_MINUTES = 60
+SCHEDULE_RESULT_OK = 0
+SCHEDULE_RESULT_RUNNING = 267009  # 0x41301 SCHED_S_TASK_RUNNING
+SCHEDULE_RESULT_NOT_RUN = 267011  # 0x41303 SCHED_S_TASK_HAS_NOT_RUN
+SCHEDULE_BENIGN_RESULTS: frozenset[int] = frozenset({
+    SCHEDULE_RESULT_OK,
+    SCHEDULE_RESULT_RUNNING,
+    SCHEDULE_RESULT_NOT_RUN,
+})
+_SCHEDULE_RESULT_MEANINGS: dict[int, str] = {
+    0x00000000: "thành công",
+    0x00000001: "tiến trình thoát mã lỗi 1",
+    0x00000002: "không tìm thấy file",
+    0x00000003: "không tìm thấy thư mục",
+    0x00000005: "từ chối quyền truy cập",
+    0x00041300: "tác vụ sẵn sàng",
+    0x00041301: "đang chạy",
+    0x00041302: "tác vụ đang bị tắt",
+    0x00041303: "chưa chạy",
+    0x00041304: "không còn lịch chạy kế tiếp",
+    0x00041305: "một số thuộc tính tác vụ chưa được thiết lập",
+    0x00041306: "lần chạy cuối bị dừng bởi người dùng",
+    0x00041307: "tác vụ bị tắt hoặc thiếu trình kích hoạt",
+    0x00041308: "tác vụ không có lịch kích hoạt",
+    0x80070002: "không tìm thấy file",
+    0x80070003: "không tìm thấy thư mục",
+    0x80070005: "từ chối quyền truy cập",
+    0x80070057: "tham số không hợp lệ",
+    0x8007010B: "thư mục làm việc không hợp lệ",
+    0x8007052E: "sai thông tin đăng nhập tác vụ",
+}
+_ORIGINAL_SUBPROCESS_RUN = subprocess.run
 CONFIG_FILE_NAME = "config.yaml"
 SCHEDULE_STATE_FILE_NAME = "schedule.yaml"
 DEV_LOOP_ENABLED_ENV = "HEALTHVIDEO_DEV_LOOP_ENABLED"
@@ -1139,14 +1172,25 @@ def _run_executor(
     return CommandResult(argv=argv, returncode=returncode, stdout=stdout, stderr=stderr)
 
 
+def _absolute_executable(path: Path) -> Path:
+    """Return an absolute normalized executable path without breaking venv symlinks."""
+    expanded = path.expanduser()
+    return expanded.parent.resolve() / expanded.name
+
+
 def main_python(root: Path) -> Path:
     """Return the main repo venv python executable if present, else ``sys.executable``."""
+    resolved_root = root.resolve()
     candidate = (
-        root / ".venv/Scripts/python.exe"
+        resolved_root / ".venv" / "Scripts" / "python.exe"
         if sys.platform == "win32"
-        else root / ".venv/bin/python"
+        else resolved_root / ".venv" / "bin" / "python"
     )
-    return candidate if candidate.is_file() else Path(sys.executable)
+    return (
+        _absolute_executable(candidate)
+        if candidate.is_file()
+        else _absolute_executable(Path(sys.executable))
+    )
 
 
 @contextmanager
@@ -3044,7 +3088,12 @@ def maybe_start_scheduled(
     }
 
 
-def get_status(root: Path) -> dict[str, Any]:
+def get_status(
+    root: Path,
+    *,
+    task_name: str = DEFAULT_TASK_NAME,
+    schedule_runner: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
     """Return a structured status snapshot of the automated dev loop."""
     resolved = root.resolve()
     ledger = load_ledger(resolved)
@@ -3092,6 +3141,7 @@ def get_status(root: Path) -> dict[str, Any]:
     audit_snap = audit.load_latest_snapshot(resolved)
     cfg = load_schedule_config(resolved)
     sched = _load_schedule_state(resolved)
+    schedule_task = query_schedule_status(resolved, task_name=task_name, runner=schedule_runner)
     today_str = datetime.now(UTC).date().isoformat()
     try:
         runs_today = int(sched.get("runs_today") or 0) if str(sched.get("runs_date") or "") == today_str else 0
@@ -3113,6 +3163,7 @@ def get_status(root: Path) -> dict[str, Any]:
         "counts": counts,
         "tickets": dict(tickets),
         "schedule_enabled": bool(cfg["enabled"]) and not is_paused(resolved),
+        "schedule_task": schedule_task,
         "executors": list(cfg["executors"]),
         "interval_minutes": int(cfg["interval_minutes"]),
         "runs_today": runs_today,
@@ -3128,20 +3179,37 @@ def get_status(root: Path) -> dict[str, Any]:
     }
 
 
-def format_status(root: Path) -> str:
+def format_status(
+    root: Path,
+    *,
+    task_name: str = DEFAULT_TASK_NAME,
+    schedule_runner: Callable[..., Any] | None = None,
+) -> str:
     """Format a concise human-readable status summary for ``dev_loop``."""
-    info = get_status(root)
+    info = get_status(root, task_name=task_name, schedule_runner=schedule_runner)
     state = "tạm dừng" if info["paused"] else ("đang chạy" if info["running"] else "sẵn sàng")
     counts = info["counts"]
-    sched_state = "bật" if info["schedule_enabled"] else "tắt"
+    sched_meta = (
+        f"({info['interval_minutes']} phút/lần, "
+        f"hôm nay {info['runs_today']}/{info['max_runs_per_day']}"
+        + (f", lần cuối {info['last_triggered_at']}" if info.get("last_triggered_at") else "")
+        + ")"
+    )
+    sched_task = info.get("schedule_task") if isinstance(info.get("schedule_task"), Mapping) else {}
+    if sched_task.get("installed") and sched_task.get("matches_root") and sched_task.get("broken"):
+        if sched_task.get("last_result_error"):
+            last_code = sched_task.get("last_result")
+            meaning = str(sched_task.get("last_result_meaning") or "").strip()
+            sched_line = f"Lịch tự động: LỖI {last_code} {meaning} {sched_meta}"
+        else:
+            exec_err = str(sched_task.get("executable_error") or "đường chạy không hợp lệ").strip()
+            sched_line = f"Lịch tự động: LỖI {exec_err} {sched_meta}"
+    else:
+        sched_state = "bật" if info["schedule_enabled"] else "tắt"
+        sched_line = f"Lịch tự động: {sched_state} {sched_meta}"
     lines = [
         f"Dev-loop: {state} (thứ tự: {' -> '.join(info.get('executors') or DEFAULT_EXECUTORS)})",
-        (
-            f"Lịch tự động: {sched_state} ({info['interval_minutes']} phút/lần, "
-            f"hôm nay {info['runs_today']}/{info['max_runs_per_day']}"
-            + (f", lần cuối {info['last_triggered_at']}" if info.get("last_triggered_at") else "")
-            + ")"
-        ),
+        sched_line,
         f"Phiếu đang mở: {len(info['open_tickets'])} | Phiếu kế tiếp: {info['next_ticket'] or 'không có'}",
         *(
             [
@@ -3183,28 +3251,107 @@ def format_status(root: Path) -> str:
     return "\n".join(lines)
 
 
+def _quote_windows_arg(value: str) -> str:
+    """Wrap a Windows path/argument in double quotes safely (handling spaces and trailing backslashes)."""
+    escaped = value.replace('"', '\\"')
+    trailing = len(escaped) - len(escaped.rstrip("\\"))
+    if trailing:
+        escaped += "\\" * trailing
+    return f'"{escaped}"'
+
+
+def resolve_schedule_python(root: Path, *, python_exe: Path | None = None) -> Path:
+    """Resolve the absolute windowless Python executable for scheduled dev-loop runs."""
+    if python_exe is not None:
+        return _absolute_executable(python_exe)
+    resolved_root = root.resolve()
+    if sys.platform == "win32":
+        venv_pythonw = resolved_root / ".venv" / "Scripts" / "pythonw.exe"
+        if venv_pythonw.is_file():
+            return _absolute_executable(venv_pythonw)
+        sys_exe = _absolute_executable(Path(sys.executable))
+        sys_pythonw = sys_exe.with_name("pythonw.exe")
+        if sys_pythonw.is_file():
+            return sys_pythonw
+        return _absolute_executable(Path(background_python()))
+    venv_py = resolved_root / ".venv" / "bin" / "python"
+    if venv_py.is_file():
+        return _absolute_executable(venv_py)
+    return _absolute_executable(Path(sys.executable))
+
+
+def build_schedule_task_arguments(root: Path) -> str:
+    """Build the argument string for the scheduled dev-loop executable."""
+    resolved_root = str(root.resolve())
+    if sys.platform == "win32":
+        return f"-m healthvideo.workflows.dev_loop --once --root {_quote_windows_arg(resolved_root)}"
+    return shlex.join(["-m", "healthvideo.workflows.dev_loop", "--once", "--root", resolved_root])
+
+
 def build_schedule_task_command(root: Path, *, python_exe: Path | None = None) -> str:
     """Build the command string registered with Windows Task Scheduler (windowless pythonw)."""
-    if python_exe is not None:
-        py = python_exe
-    else:
-        venv_py = main_python(root)
-        if sys.platform == "win32":
-            pythonw = venv_py.with_name("pythonw.exe")
-            py = pythonw if pythonw.is_file() else Path(background_python())
-        else:
-            py = venv_py
-    parts = [
-        str(py),
-        "-m",
-        "healthvideo.workflows.dev_loop",
-        "--once",
-        "--root",
-        str(root.resolve()),
-    ]
+    py = resolve_schedule_python(root, python_exe=python_exe)
+    args = build_schedule_task_arguments(root)
     if sys.platform == "win32":
-        return subprocess.list2cmdline(parts)
-    return shlex.join(parts)
+        return f"{_quote_windows_arg(str(py))} {args}"
+    return f"{shlex.quote(str(py))} {args}"
+
+
+def build_schedule_task_xml(
+    root: Path,
+    *,
+    interval_minutes: int = DEFAULT_SCHEDULE_MINUTES,
+    python_exe: Path | None = None,
+    start_boundary: datetime | None = None,
+) -> str:
+    """Build a Windows Task Scheduler 1.2 XML definition with absolute paths and WorkingDirectory."""
+    if int(interval_minutes) < 1:
+        raise ValueError("interval_minutes phải >= 1.")
+    resolved_root = root.resolve()
+    py = resolve_schedule_python(resolved_root, python_exe=python_exe)
+    command_text = _quote_windows_arg(str(py)) if sys.platform == "win32" else str(py)
+    arguments_text = build_schedule_task_arguments(resolved_root)
+    start_dt = start_boundary or datetime.now(UTC).astimezone()
+    start_iso = start_dt.replace(microsecond=0, tzinfo=None).isoformat(timespec="seconds")
+    interval = f"PT{int(interval_minutes)}M"
+    return (
+        '<?xml version="1.0" encoding="UTF-16"?>\n'
+        '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+        "  <RegistrationInfo />\n"
+        "  <Triggers>\n"
+        "    <TimeTrigger>\n"
+        "      <Repetition>\n"
+        f"        <Interval>{xml_escape(interval)}</Interval>\n"
+        "        <StopAtDurationEnd>false</StopAtDurationEnd>\n"
+        "      </Repetition>\n"
+        f"      <StartBoundary>{xml_escape(start_iso)}</StartBoundary>\n"
+        "      <Enabled>true</Enabled>\n"
+        "    </TimeTrigger>\n"
+        "  </Triggers>\n"
+        "  <Settings>\n"
+        "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n"
+        "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n"
+        "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n"
+        "    <AllowHardTerminate>true</AllowHardTerminate>\n"
+        "    <StartWhenAvailable>true</StartWhenAvailable>\n"
+        "    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>\n"
+        "    <AllowStartOnDemand>true</AllowStartOnDemand>\n"
+        "    <Enabled>true</Enabled>\n"
+        "    <Hidden>false</Hidden>\n"
+        "    <RunOnlyIfIdle>false</RunOnlyIfIdle>\n"
+        "    <WakeToRun>false</WakeToRun>\n"
+        "    <ExecutionTimeLimit>PT72H</ExecutionTimeLimit>\n"
+        "    <Priority>7</Priority>\n"
+        "  </Settings>\n"
+        "  <Actions>\n"
+        "    <Exec>\n"
+        f"      <Command>{xml_escape(command_text)}</Command>\n"
+        f"      <Arguments>{xml_escape(arguments_text)}</Arguments>\n"
+        f"      <WorkingDirectory>{xml_escape(str(resolved_root))}</WorkingDirectory>\n"
+        "    </Exec>\n"
+        "  </Actions>\n"
+        "</Task>\n"
+    )
 
 
 def build_install_schedule_argv(
@@ -3213,12 +3360,23 @@ def build_install_schedule_argv(
     task_name: str = DEFAULT_TASK_NAME,
     interval_minutes: int = DEFAULT_SCHEDULE_MINUTES,
     python_exe: Path | None = None,
+    xml_path: Path | None = None,
 ) -> list[str]:
     """Build ``schtasks /Create`` argv for periodic dev-loop execution."""
     if not task_name or not task_name.strip():
         raise ValueError("task_name không được rỗng.")
     if int(interval_minutes) < 1:
         raise ValueError("interval_minutes phải >= 1.")
+    if xml_path is not None:
+        return [
+            "schtasks",
+            "/Create",
+            "/TN",
+            task_name.strip(),
+            "/XML",
+            str(xml_path.resolve()),
+            "/F",
+        ]
     task_cmd = build_schedule_task_command(root, python_exe=python_exe)
     return [
         "schtasks",
@@ -3235,11 +3393,259 @@ def build_install_schedule_argv(
     ]
 
 
+def build_query_schedule_argv(
+    *,
+    task_name: str = DEFAULT_TASK_NAME,
+    as_xml: bool = False,
+) -> list[str]:
+    """Build read-only ``schtasks /Query`` argv for inspecting a registered dev-loop task."""
+    if not task_name or not task_name.strip():
+        raise ValueError("task_name không được rỗng.")
+    if as_xml:
+        return ["schtasks", "/Query", "/TN", task_name.strip(), "/XML"]
+    return ["schtasks", "/Query", "/TN", task_name.strip(), "/V", "/FO", "LIST"]
+
+
 def build_uninstall_schedule_argv(*, task_name: str = DEFAULT_TASK_NAME) -> list[str]:
     """Build ``schtasks /Delete`` argv to remove the dev-loop scheduled task."""
     if not task_name or not task_name.strip():
         raise ValueError("task_name không được rỗng.")
     return ["schtasks", "/Delete", "/TN", task_name.strip(), "/F"]
+
+
+def describe_schedule_last_result(code: int) -> str:
+    """Return a concise Vietnamese explanation + hex code for a Task Scheduler Last Result."""
+    unsigned = code & 0xFFFFFFFF
+    hex_code = f"0x{unsigned:08X}" if unsigned >= 0x10000000 else f"0x{unsigned:X}"
+    meaning = _SCHEDULE_RESULT_MEANINGS.get(unsigned)
+    if meaning:
+        return f"{meaning} ({hex_code})"
+    return f"lỗi thực thi ({hex_code})"
+
+
+def extract_schedule_executable(task_to_run: str) -> str | None:
+    """Extract the executable path from a Windows Task Scheduler ``Task To Run`` string."""
+    text = task_to_run.strip()
+    if not text:
+        return None
+    if text.startswith('"'):
+        end = text.find('"', 1)
+        if end > 1:
+            return text[1:end].strip() or None
+    if text.startswith("'"):
+        end = text.find("'", 1)
+        if end > 1:
+            return text[1:end].strip() or None
+    exe_match = re.match(r"^(.*?\.(?:exe|bat|cmd|com))(?:\s+|$)", text, flags=re.IGNORECASE)
+    if exe_match:
+        return exe_match.group(1).strip() or None
+    return text.split()[0]
+
+
+def extract_schedule_root(task_to_run: str, *, working_dir: str | None = None) -> Path | None:
+    """Extract the ``--root`` directory target (or fallback WorkingDirectory) from a scheduled task."""
+    text = task_to_run.strip()
+    if text:
+        match = re.search(
+            r'(?:^|\s)--root(?:=|\s+)(?:"([^"]+)"|\'([^\']+)\'|(\S+))',
+            text,
+        )
+        if match:
+            raw = next((grp for grp in match.groups() if grp), "").strip()
+            if raw:
+                return Path(raw)
+    if working_dir and working_dir.strip() and working_dir.strip().upper() != "N/A":
+        return Path(working_dir.strip())
+    return None
+
+
+def _strip_outer_quotes(raw: str) -> str:
+    text = raw.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {'"', "'"}:
+        return text[1:-1].strip()
+    return text
+
+
+def _same_resolved_path(a: Path, b: Path) -> bool:
+    try:
+        norm_a = os.path.normcase(str(a.resolve()))
+        norm_b = os.path.normcase(str(b.resolve()))
+    except OSError:
+        norm_a = os.path.normcase(str(a))
+        norm_b = os.path.normcase(str(b))
+    return norm_a == norm_b
+
+
+def parse_schtasks_list(output: str) -> dict[str, Any]:
+    """Parse ``schtasks /Query /V /FO LIST`` output into a normalized dictionary."""
+    fields: dict[str, str] = {}
+    for raw_line in output.splitlines():
+        if ":" not in raw_line:
+            continue
+        key, _, value = raw_line.partition(":")
+        norm_key = key.strip().lower()
+        if not norm_key or norm_key in fields:
+            continue
+        fields[norm_key] = value.strip()
+
+    last_result_raw = fields.get("last result")
+    last_result: int | None = None
+    if last_result_raw:
+        try:
+            last_result = int(last_result_raw.strip(), 0)
+        except ValueError:
+            last_result = None
+
+    task_to_run = fields.get("task to run") or ""
+    raw_start_in = fields.get("start in") or ""
+    working_dir = None if not raw_start_in or raw_start_in.upper() == "N/A" else raw_start_in
+    executable = extract_schedule_executable(task_to_run)
+    target_root = extract_schedule_root(task_to_run, working_dir=working_dir)
+    return {
+        "task_name": fields.get("taskname"),
+        "status": fields.get("status"),
+        "state": fields.get("scheduled task state"),
+        "last_run_time": fields.get("last run time"),
+        "next_run_time": fields.get("next run time"),
+        "last_result_raw": last_result_raw,
+        "last_result": last_result,
+        "task_to_run": task_to_run or None,
+        "working_dir": working_dir,
+        "executable": executable,
+        "target_root": target_root,
+    }
+
+
+def parse_schtasks_xml(xml_text: str) -> dict[str, Any]:
+    """Parse ``schtasks /Query /XML`` output to extract command, arguments, and working directory."""
+    cleaned = xml_text.lstrip("\ufeff").strip()
+    if not cleaned or not cleaned.startswith("<"):
+        return {}
+    try:
+        root_elem = ET.fromstring(cleaned)
+    except ET.ParseError:
+        return {}
+
+    command_raw = ""
+    arguments_raw = ""
+    working_dir_raw = ""
+    for elem in root_elem.iter():
+        local_name = elem.tag.rsplit("}", 1)[-1]
+        if local_name != "Exec":
+            continue
+        for child in elem:
+            child_name = child.tag.rsplit("}", 1)[-1]
+            text = (child.text or "").strip()
+            if child_name == "Command" and not command_raw:
+                command_raw = text
+            elif child_name == "Arguments" and not arguments_raw:
+                arguments_raw = text
+            elif child_name == "WorkingDirectory" and not working_dir_raw:
+                working_dir_raw = text
+        if command_raw:
+            break
+
+    executable = _strip_outer_quotes(command_raw) if command_raw else None
+    working_dir = working_dir_raw or None
+    task_to_run = " ".join(part for part in (command_raw, arguments_raw) if part).strip() or None
+    target_root = extract_schedule_root(task_to_run or "", working_dir=working_dir)
+    return {
+        "task_to_run": task_to_run,
+        "command": command_raw or None,
+        "arguments": arguments_raw or None,
+        "working_dir": working_dir,
+        "executable": executable or None,
+        "target_root": target_root,
+    }
+
+
+def query_schedule_status(
+    root: Path,
+    *,
+    task_name: str = DEFAULT_TASK_NAME,
+    runner: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Query Windows Task Scheduler read-only for ``task_name`` and diagnose broken Last Result or paths."""
+    clean_name = task_name.strip() if task_name else DEFAULT_TASK_NAME
+    resolved = root.resolve()
+    actual_runner = subprocess.run if runner is None else runner
+    custom_runner = (runner is not None) or (actual_runner is not _ORIGINAL_SUBPROCESS_RUN)
+    empty_status: dict[str, Any] = {
+        "installed": False,
+        "matches_root": False,
+        "broken": False,
+        "task_name": clean_name,
+        "status": None,
+        "state": None,
+        "last_run_time": None,
+        "next_run_time": None,
+        "last_result": None,
+        "last_result_meaning": None,
+        "last_result_error": False,
+        "task_to_run": None,
+        "executable": None,
+        "executable_error": None,
+        "working_dir": None,
+        "target_root": None,
+    }
+    if sys.platform != "win32" and not custom_runner:
+        return empty_status
+
+    query_argv = build_query_schedule_argv(task_name=clean_name, as_xml=False)
+    try:
+        res = _run_subprocess(actual_runner, query_argv)
+    except OSError:
+        return empty_status
+
+    rc = int(getattr(res, "returncode", 1))
+    stdout = _decode_stream(getattr(res, "stdout", ""))
+    if rc != 0 or not stdout.strip():
+        return empty_status
+
+    parsed = parse_schtasks_list(stdout)
+    if parsed.get("last_result") is None and not parsed.get("task_to_run"):
+        xml_parsed = parse_schtasks_xml(stdout)
+        if xml_parsed:
+            parsed.update({k: v for k, v in xml_parsed.items() if v is not None})
+
+    target_root = parsed.get("target_root")
+    if isinstance(target_root, Path):
+        matches_root = _same_resolved_path(resolved, target_root)
+    else:
+        matches_root = custom_runner
+
+    last_result = parsed.get("last_result")
+    last_result_error = last_result is not None and last_result not in SCHEDULE_BENIGN_RESULTS
+    executable = parsed.get("executable")
+    executable_error: str | None = None
+    if matches_root and isinstance(executable, str) and executable.strip():
+        exec_path = Path(executable)
+        if not exec_path.is_absolute():
+            executable_error = f"đường chạy tương đối ({executable})"
+        elif not exec_path.is_file():
+            executable_error = f"không tìm thấy trình chạy ({executable})"
+
+    broken = bool(matches_root and (last_result_error or executable_error is not None))
+    return {
+        "installed": True,
+        "matches_root": matches_root,
+        "broken": broken,
+        "task_name": clean_name,
+        "status": parsed.get("status"),
+        "state": parsed.get("state"),
+        "last_run_time": parsed.get("last_run_time"),
+        "next_run_time": parsed.get("next_run_time"),
+        "last_result": last_result,
+        "last_result_meaning": (
+            describe_schedule_last_result(last_result) if last_result is not None else None
+        ),
+        "last_result_error": last_result_error,
+        "task_to_run": parsed.get("task_to_run"),
+        "executable": executable,
+        "executable_error": executable_error,
+        "working_dir": parsed.get("working_dir"),
+        "target_root": str(target_root) if isinstance(target_root, Path) else None,
+    }
 
 
 def install_schedule(
@@ -3248,36 +3654,163 @@ def install_schedule(
     task_name: str = DEFAULT_TASK_NAME,
     interval_minutes: int = DEFAULT_SCHEDULE_MINUTES,
     python_exe: Path | None = None,
-    runner: Callable[..., Any] = subprocess.run,
+    runner: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
-    """Register the Windows Task Scheduler job for dev-loop."""
-    argv = build_install_schedule_argv(
-        root,
-        task_name=task_name,
+    """Register the Windows Task Scheduler job with absolute paths + WorkingDirectory and verify it."""
+    if not task_name or not task_name.strip():
+        raise ValueError("task_name không được rỗng.")
+    if int(interval_minutes) < 1:
+        raise ValueError("interval_minutes phải >= 1.")
+    clean_name = task_name.strip()
+    resolved_root = root.resolve()
+    actual_runner = subprocess.run if runner is None else runner
+    py = resolve_schedule_python(resolved_root, python_exe=python_exe)
+    if not py.is_absolute() or not py.is_file():
+        return {
+            "ok": False,
+            "verified": False,
+            "task_name": clean_name,
+            "interval_minutes": int(interval_minutes),
+            "argv": [],
+            "query_argv": [],
+            "returncode": 1,
+            "stdout": "",
+            "stderr": f"Không tìm thấy trình chạy Python tuyệt đối để cài lịch: {py}",
+            "registered_executable": str(py),
+            "working_directory": str(resolved_root),
+            "task_xml": "",
+        }
+
+    xml_content = build_schedule_task_xml(
+        resolved_root,
         interval_minutes=interval_minutes,
-        python_exe=python_exe,
+        python_exe=py,
     )
-    res = _run_subprocess(runner, argv)
+    with tempfile.TemporaryDirectory(prefix="pyh-schedule-") as tmp_dir:
+        xml_path = Path(tmp_dir) / "dev-loop-task.xml"
+        xml_path.write_text(xml_content, encoding="utf-16")
+        argv = build_install_schedule_argv(
+            resolved_root,
+            task_name=clean_name,
+            interval_minutes=interval_minutes,
+            python_exe=py,
+            xml_path=xml_path,
+        )
+        res = _run_subprocess(actual_runner, argv)
+
     rc = int(getattr(res, "returncode", 1))
+    create_stdout = _decode_stream(getattr(res, "stdout", ""))
+    create_stderr = _decode_stream(getattr(res, "stderr", ""))
+    if rc != 0:
+        err = (create_stderr or create_stdout or f"schtasks /Create thất bại (mã {rc}).").strip()
+        return {
+            "ok": False,
+            "verified": False,
+            "task_name": clean_name,
+            "interval_minutes": int(interval_minutes),
+            "argv": argv,
+            "query_argv": [],
+            "returncode": rc,
+            "stdout": "",
+            "stderr": err,
+            "registered_executable": None,
+            "working_directory": str(resolved_root),
+            "task_xml": xml_content,
+        }
+
+    query_argv = build_query_schedule_argv(task_name=clean_name, as_xml=True)
+    qres = _run_subprocess(actual_runner, query_argv)
+    qrc = int(getattr(qres, "returncode", 1))
+    q_stdout = _decode_stream(getattr(qres, "stdout", ""))
+    q_stderr = _decode_stream(getattr(qres, "stderr", ""))
+    if qrc != 0:
+        err = (
+            f"Đã tạo tác vụ {clean_name} nhưng không đọc lại được tác vụ để xác minh "
+            f"(mã {qrc}): {(q_stderr or q_stdout).strip()}"
+        ).strip()
+        return {
+            "ok": False,
+            "verified": False,
+            "task_name": clean_name,
+            "interval_minutes": int(interval_minutes),
+            "argv": argv,
+            "query_argv": query_argv,
+            "returncode": qrc or 1,
+            "stdout": "",
+            "stderr": err,
+            "registered_executable": None,
+            "working_directory": None,
+            "task_xml": xml_content,
+        }
+
+    parsed = parse_schtasks_xml(q_stdout)
+    if not parsed.get("executable"):
+        parsed = parse_schtasks_list(q_stdout)
+    registered_exec = parsed.get("executable")
+    registered_wd = parsed.get("working_dir")
+    verify_error: str | None = None
+    if not registered_exec:
+        verify_error = (
+            f"Tác vụ {clean_name} đã tạo nhưng không trích xuất được đường chạy từ kết quả schtasks /Query."
+        )
+    else:
+        exec_path = Path(registered_exec)
+        if not exec_path.is_absolute():
+            verify_error = (
+                f"Tác vụ {clean_name} đăng ký đường chạy tương đối (sẽ lỗi 0x80070002): {registered_exec}"
+            )
+        elif not exec_path.is_file():
+            verify_error = (
+                f"Tác vụ {clean_name} đăng ký đường chạy không tồn tại trên đĩa: {registered_exec}"
+            )
+    if verify_error is None and registered_wd:
+        wd_path = Path(registered_wd)
+        if not wd_path.is_absolute() or not wd_path.is_dir():
+            verify_error = (
+                f"Tác vụ {clean_name} đăng ký thư mục làm việc không tồn tại: {registered_wd}"
+            )
+
+    if verify_error is not None:
+        return {
+            "ok": False,
+            "verified": False,
+            "task_name": clean_name,
+            "interval_minutes": int(interval_minutes),
+            "argv": argv,
+            "query_argv": query_argv,
+            "returncode": 1,
+            "stdout": "",
+            "stderr": verify_error,
+            "registered_executable": registered_exec,
+            "working_directory": registered_wd,
+            "task_xml": xml_content,
+        }
+
     return {
-        "ok": rc == 0,
-        "task_name": task_name,
+        "ok": True,
+        "verified": True,
+        "task_name": clean_name,
         "interval_minutes": int(interval_minutes),
         "argv": argv,
-        "returncode": rc,
-        "stdout": _decode_stream(getattr(res, "stdout", "")),
-        "stderr": _decode_stream(getattr(res, "stderr", "")),
+        "query_argv": query_argv,
+        "returncode": 0,
+        "stdout": create_stdout,
+        "stderr": create_stderr,
+        "registered_executable": registered_exec,
+        "working_directory": registered_wd,
+        "task_xml": xml_content,
     }
 
 
 def uninstall_schedule(
     *,
     task_name: str = DEFAULT_TASK_NAME,
-    runner: Callable[..., Any] = subprocess.run,
+    runner: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
     """Remove the Windows Task Scheduler job for dev-loop."""
     argv = build_uninstall_schedule_argv(task_name=task_name)
-    res = _run_subprocess(runner, argv)
+    actual_runner = subprocess.run if runner is None else runner
+    res = _run_subprocess(actual_runner, argv)
     rc = int(getattr(res, "returncode", 1))
     return {
         "ok": rc == 0,

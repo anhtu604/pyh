@@ -50,6 +50,7 @@ CODE_WAIT_DEPENDENCY_SATISFIED = "audit.wait_dependency_satisfied"
 CODE_STALE_TICKET_OR_HOLD = "audit.stale_ticket_or_hold"
 CODE_REVIEW_BUDGET_DEV_TICKET = "audit.review_budget_dev_ticket"
 CODE_SHADOW_RUNTIME_ERROR = "audit.shadow_runtime_error"
+CODE_DEV_LOOP_SCHEDULE_BROKEN = "audit.dev_loop_schedule_broken"
 
 _GATE_ARTIFACTS: dict[str, GateKind] = {
     gate_review.MEDICAL_APPROVAL_ARTIFACT: GateKind.MEDICAL,
@@ -1205,6 +1206,50 @@ def _check_stale_tickets_and_holds(
     return violations
 
 
+def _check_dev_loop_schedule(
+    root: Path,
+    *,
+    schedule_runner: Callable[..., Any] | None = None,
+) -> list[Violation]:
+    """Flag a Windows Task Scheduler dev-loop task targeting ``root`` that fails to run."""
+    from healthvideo.workflows import dev_loop
+
+    sched = dev_loop.query_schedule_status(root, runner=schedule_runner)
+    if not sched.get("installed") or not sched.get("matches_root") or not sched.get("broken"):
+        return []
+    task_name = str(sched.get("task_name") or dev_loop.DEFAULT_TASK_NAME)
+    last_result = sched.get("last_result")
+    meaning = str(sched.get("last_result_meaning") or "").strip()
+    exec_error = str(sched.get("executable_error") or "").strip()
+    if sched.get("last_result_error"):
+        reason_code = str(last_result)
+        summary = f"Lịch tự động {task_name} đang lỗi: Last Result={last_result} ({meaning})."
+    else:
+        reason_code = "invalid_executable"
+        summary = f"Lịch tự động {task_name} có đường chạy không hợp lệ: {exec_error}."
+    return [
+        Violation(
+            code=CODE_DEV_LOOP_SCHEDULE_BROKEN,
+            slug="system",
+            revision="",
+            station="dev_loop",
+            summary=summary,
+            fingerprint=f"dev_loop_schedule_broken:{task_name}:{reason_code}",
+            details={
+                "task_name": task_name,
+                "last_result": last_result,
+                "last_result_meaning": meaning or None,
+                "last_result_error": bool(sched.get("last_result_error")),
+                "task_to_run": sched.get("task_to_run"),
+                "executable": sched.get("executable"),
+                "executable_error": exec_error or None,
+                "working_dir": sched.get("working_dir"),
+                "state": sched.get("state"),
+            },
+        )
+    ]
+
+
 def audit_root(
     root: Path,
     *,
@@ -1212,6 +1257,7 @@ def audit_root(
     repeat_threshold: int = DEFAULT_REPEAT_THRESHOLD,
     window_hours: int = DEFAULT_REPEAT_WINDOW_HOURS,
     precomputed_actions: Mapping[str, Mapping[str, Any]] | None = None,
+    schedule_runner: Callable[..., Any] | None = None,
 ) -> AuditReport:
     """Run all read-only invariant checks against live or copied state under ``root``."""
     resolved = root.resolve()
@@ -1240,6 +1286,7 @@ def audit_root(
     violations.extend(_check_doctor_decision_incidents(resolved, projects))
     violations.extend(_check_wait_dependency_satisfied(resolved, projects))
     violations.extend(_check_stale_tickets_and_holds(resolved, projects, tickets))
+    violations.extend(_check_dev_loop_schedule(resolved, schedule_runner=schedule_runner))
 
     dedup: dict[str, Violation] = {}
     for item in violations:
