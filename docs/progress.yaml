@@ -1028,9 +1028,9 @@ phases:
     updated: '2026-12-08'
   - id: '3D.46'
     title: 'Xưởng tự chạy như điều phối: tự gỡ phiếu lỗi thời, kiểm lỗi chấm bằng khung thật, vòng dev tự đóng phiếu, agent nền không vấp quyền'
-    status: doing
+    status: done
     owner: agy
-    note: 'Bác sĩ 2026-12-09: sửa 4 lỗ hổng lộ ra khi đưa 001 tới cổng video (phiếu S05 lỗi thời giữ 001, chấm báo nhầm do tờ ghép, 3 phiếu 002/004/006 mở từ 6/12, agy nền bị từ chối quyền) trước khi thử xưởng chạy độc lập. Agy gemini-4-neon-xhigh trên nhánh fix/3d46-autonomy.'
+    note: 'Xong ed16be6 (4536 test đạt): phiếu/hold lỗi thời tự gỡ có bằng chứng; lời tố hình được kiểm trên khung full-res, chỉ hạ khi bác bỏ chắc chắn (fail-closed, model nhẹ không tốn lượt); dev-loop nhận phiếu thiếu diag, tách phiếu hết lượt sang bác sĩ, agy có quyền nền; auto-denied thành lỗi cấu hình. Bác sĩ 2026-12-09: sửa 4 lỗ hổng lộ ra khi đưa 001 tới cổng video (phiếu S05 lỗi thời giữ 001, chấm báo nhầm do tờ ghép, 3 phiếu 002/004/006 mở từ 6/12, agy nền bị từ chối quyền) trước khi thử xưởng chạy độc lập. Agy gemini-4-neon-xhigh trên nhánh fix/3d46-autonomy.'
     updated: '2026-12-09'
   - id: '3D.45'
     title: 'Sửa 3 lỗi chấm 001 lượt 6: tờ ghép khung che đáy ảnh, trang thẻ tràn khung, thẻ cắt nửa câu đổi nghĩa'
