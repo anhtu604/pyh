@@ -808,7 +808,7 @@ phases:
     title: 'Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước'
     status: doing
     owner: claude
-    note: '[2026-12-09 09h: đóng phiếu cũ S05; AI chấm lượt 6 (lượt bác sĩ cấp) không đạt: 8 lỗi, phần lớn là báo nhầm do tờ ghép khung phủ dải nhãn đen lên đáy ảnh; lỗi thật: S43 tràn cột thẻ, S35 thẻ cắt nửa câu đổi nghĩa; ngân sách 6/8 dừng, chờ bác sĩ chọn hướng] [2026-12-08 18h: bản dựng mẫu 3D.43 + 9 ảnh trang mới đã vào project (video 77ed19a7, D1 5,7%, hash y khoa hợp lệ, TTS không đổi); master nhận cache_hit; chờ bác sĩ cấp thêm 1 lượt chấm sản phẩm vì ngân sách r004 đã hết 5/7] [2026-12-08 chiều: bác sĩ yêu cầu đóng gói để đăng và chọn dựng lại bằng mẫu 3D.43; bản 12:02 đã chép vào project (lưu ở cache/pilot-archive/2026-12-08-pyh001-1202-build); agy thêm hình cho 10 trang chỉ chữ trên bản sao để D1 ≤ 15%, rồi dựng lại, chấm AI, tới cổng video của bác sĩ] [2026-12-08 12:30: anh Tú tạm duyệt bản xem trước PYH-001 r004 lúc 12:02 (scratch v\p, nhánh pyh001-rework 3d523be) để khép vòng sửa hình; không phải lệnh đăng, không phải duyệt thay đổi y khoa] PYH-001 bản 004 và PYH-004 đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
+    note: '[2026-12-09 12h: sau 3D.45, AI chấm lượt 7 (lượt cuối bác sĩ cấp) ĐẠT; 001 r004 đang chờ bác sĩ duyệt video trong app (PIN), sau đó xưởng đóng gói và đăng qua kết nối đã cấp] [2026-12-09 09h: đóng phiếu cũ S05; AI chấm lượt 6 (lượt bác sĩ cấp) không đạt: 8 lỗi, phần lớn là báo nhầm do tờ ghép khung phủ dải nhãn đen lên đáy ảnh; lỗi thật: S43 tràn cột thẻ, S35 thẻ cắt nửa câu đổi nghĩa; ngân sách 6/8 dừng, chờ bác sĩ chọn hướng] [2026-12-08 18h: bản dựng mẫu 3D.43 + 9 ảnh trang mới đã vào project (video 77ed19a7, D1 5,7%, hash y khoa hợp lệ, TTS không đổi); master nhận cache_hit; chờ bác sĩ cấp thêm 1 lượt chấm sản phẩm vì ngân sách r004 đã hết 5/7] [2026-12-08 chiều: bác sĩ yêu cầu đóng gói để đăng và chọn dựng lại bằng mẫu 3D.43; bản 12:02 đã chép vào project (lưu ở cache/pilot-archive/2026-12-08-pyh001-1202-build); agy thêm hình cho 10 trang chỉ chữ trên bản sao để D1 ≤ 15%, rồi dựng lại, chấm AI, tới cổng video của bác sĩ] [2026-12-08 12:30: anh Tú tạm duyệt bản xem trước PYH-001 r004 lúc 12:02 (scratch v\p, nhánh pyh001-rework 3d523be) để khép vòng sửa hình; không phải lệnh đăng, không phải duyệt thay đổi y khoa] PYH-001 bản 004 và PYH-004 đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
     updated: '2026-12-09'
   - id: '3D.7'
     title: 'Thêm thực quản, động mạch chủ ngực vào danh mục 3D cho PYH-002'
@@ -1028,9 +1028,9 @@ phases:
     updated: '2026-12-08'
   - id: '3D.45'
     title: 'Sửa 3 lỗi chấm 001 lượt 6: tờ ghép khung che đáy ảnh, trang thẻ tràn khung, thẻ cắt nửa câu đổi nghĩa'
-    status: doing
+    status: done
     owner: agy
-    note: 'Bác sĩ 2026-12-09 chọn sửa 3 chỗ rồi cấp 1 lượt chấm cuối. Agy sửa trên nhánh fix/3d45-page-fit: dải nhãn tờ ghép ra ngoài ảnh, trang thẻ tự tách khi chữ dài quá chiều cao, thẻ không đứng một mình nửa câu điều kiện.'
+    note: '[2026-12-09: đã merge master 07ac21b; Vitest 624, pytest 4515, Ruff, tsc sạch; 001 dựng lại video 08a82fd9, D1 5,7%, hash y khoa hợp lệ, TTS không đổi] Bác sĩ 2026-12-09 chọn sửa 3 chỗ rồi cấp 1 lượt chấm cuối. Agy sửa trên nhánh fix/3d45-page-fit: dải nhãn tờ ghép ra ngoài ảnh, trang thẻ tự tách khi chữ dài quá chiều cao, thẻ không đứng một mình nửa câu điều kiện.'
     updated: '2026-12-09'
   - id: '3D.44'
     title: 'Kiểm trình bày trước cổng theo đúng cái bộ dựng sẽ hiện (biểu đồ phân bố, tên tầng)'
