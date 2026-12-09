@@ -1028,9 +1028,9 @@ phases:
     updated: '2026-12-08'
   - id: '3D.47'
     title: 'Lịch dev-loop chưa từng chạy được (đường dẫn tương đối, lỗi im lặng)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Chạy thử xưởng 2026-12-10: tác vụ Windows ProtectYourHealth-DevLoop báo 0x80070002 vì gọi .venv\\Scripts\\pythonw.exe tương đối; status vẫn in bật. Agy sửa: đường tuyệt đối, kiểm sau khi cài, status/audit đọc Last Result.'
+    note: 'Xong 54da15b; đã cài lại lịch, chạy thử Last Result 0. Chạy thử xưởng 2026-12-10: tác vụ Windows ProtectYourHealth-DevLoop báo 0x80070002 vì gọi .venv\\Scripts\\pythonw.exe tương đối; status vẫn in bật. Agy sửa: đường tuyệt đối, kiểm sau khi cài, status/audit đọc Last Result.'
     updated: '2026-12-10'
   - id: '3D.46'
     title: 'Xưởng tự chạy như điều phối: tự gỡ phiếu lỗi thời, kiểm lỗi chấm bằng khung thật, vòng dev tự đóng phiếu, agent nền không vấp quyền'
