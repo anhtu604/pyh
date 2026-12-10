@@ -765,4 +765,32 @@ def answer(
         blocked = holds.block(root, slug)
         if blocked and marker in blocked['reason']:
             holds.clear_block(root, slug)
+    if opt_id in incidents.AGENT_ACCOUNT_OPTIONS and data.get('incident_key'):
+        from healthvideo.agents import clear_account_block
+        from healthvideo.workflows.production_retry import (
+            agent_records,
+            clear_agent_retry,
+        )
+
+        incidents.record_release(root, slug, data['incident_key'], 'doctor_decision',
+                                 source=data['id'], answer=answered['answer'])
+        inc = incidents.incident_by_key(root, slug, data['incident_key'])
+        if inc is not None and inc.target.field == incidents.AGENT_ACCOUNT_FIELD:
+            details = inc.details or {}
+            cli = str(details.get('cli') or '')
+            if cli:
+                clear_account_block(
+                    root, cli, answered_at=_parse_iso_datetime(answered_at),
+                    blocked_at=str(details.get('blocked_at') or '') or None,
+                )
+            step_rec = agent_records(root, slug).get(inc.station) or {}
+            step_inc = step_rec.get('incident')
+            if (isinstance(step_inc, Mapping)
+                    and (step_inc.get('target') or {}).get('field') == incidents.AGENT_ACCOUNT_FIELD):
+                clear_agent_retry(root, slug, inc.station)
+            blocked = holds.block(root, slug)
+            blocked_inc = (blocked or {}).get('incident')
+            if (isinstance(blocked_inc, Mapping)
+                    and (blocked_inc.get('target') or {}).get('field') == incidents.AGENT_ACCOUNT_FIELD):
+                holds.clear_block(root, slug)
     return answered

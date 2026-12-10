@@ -9,6 +9,7 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
+import yaml
 from pydantic import BaseModel, ConfigDict
 
 from healthvideo.env import background_popen_kwargs, child_env
@@ -56,6 +57,37 @@ def _server_argv(port: int) -> list[str]:
         if entry is None or not entry.is_file():
             raise RuntimeError('Không tìm thấy omniroute.mjs; cần cài lại OmniRoute.') from None
         return prepare_subprocess_argv(['node', str(entry), *arguments])
+
+
+def _company_path(root: Path) -> Path:
+    from healthvideo.company import COMPANY_PATH
+
+    path = root / 'profiles/company.yaml'
+    return path if path.is_file() else COMPANY_PATH
+
+
+def agents_use_router(root: Path) -> bool:
+    """True when any tier or role slot in company.yaml still declares ``cli: omniroute``."""
+    try:
+        data = read_yaml(_company_path(root)) or {}
+    except (OSError, ValueError, yaml.YAMLError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    tiers = data.get('tiers')
+    roles = data.get('roles')
+    chains = list(tiers.values()) if isinstance(tiers, dict) else []
+    if isinstance(roles, dict):
+        for role in roles.values():
+            if isinstance(role, dict):
+                chains.extend(role.get(key) for key in ('models', 'rework_models'))
+    return any(isinstance(slot, dict) and slot.get('cli') == 'omniroute'
+               for chain in chains if isinstance(chain, list) for slot in chain)
+
+
+def needed_by_agents(root: Path) -> bool:
+    """3D.56: the factory starts OmniRoute only when it is enabled and some role routes through it."""
+    return configuration(root).enabled and agents_use_router(root)
 
 
 def ensure_ready(root: Path, *, timeout: float = 60) -> None:

@@ -42,6 +42,12 @@ from healthvideo.storage.files import (
     write_text_atomic,
     write_yaml_atomic,
 )
+from healthvideo.workflows.incidents import (
+    AGENT_ACCOUNT_FIELD,
+    Incident,
+    RuntimeIncidentError,
+    Target,
+)
 
 RUNNING_MARKER = ".agent-running"
 _LOG = logging.getLogger(__name__)
@@ -131,7 +137,9 @@ AGENT_CLIS: dict[str, AgentCli] = {
 
 QUOTA_PATTERNS: tuple[str, ...] = (
     "usage limit",
+    "usage_limit_reached",
     "rate limit",
+    "rate_limit_exceeded",
     "quota",
     "resource_exhausted",
     "429",
@@ -155,6 +163,19 @@ MODEL_UNAVAILABLE = re.compile(
     r'model[^\n]{0,180}?(?:not available|not found|not supported|does not exist)',
     re.IGNORECASE,
 )
+# 3D.56 (bác sĩ 2026-12-10): provider khóa tài khoản (403/ToS) thì dừng và chờ bác sĩ, không tự xoay
+# sang tài khoản/CLI khác. 403 chỉ tính khi nằm trên dòng lỗi cuối của CLI (AGY_ERROR:/ERROR:), không
+# tính 403 do agent tải trang web trong lúc làm việc.
+ACCOUNT_BLOCK_PATTERN = re.compile(
+    r'violat\w*[^\n]{0,200}terms of service|terms of service[^\n]{0,200}violat|\btos violation\b'
+    r'|\baccount\b[^\n]{0,80}\b(?:locked|disabled|suspended|banned|deactivated)\b'
+    r'|\b(?:locked|disabled|suspended|banned|deactivated)\b[^\n]{0,80}\baccount\b'
+    r'|^[ \t]*(?:agy_error|error)\b[^\n]*(?:\b403\b|\bpermission_denied\b)',
+    re.IGNORECASE | re.MULTILINE,
+)
+# Only the tail of a failed run holds the CLI's own terminal error.
+ACCOUNT_SCAN_CHARS = 6000
+ACCOUNT_BLOCK_FILE = Path("cache/agent-account-block.yaml")
 
 SHARED_CODE_PREFIXES: tuple[str, ...] = ("src/", "video/src/", "tests/")
 CODE_WRITER_ROLES: frozenset[str] = frozenset({"repair_engineer"})
@@ -198,6 +219,116 @@ class AllAgentsExhausted(RuntimeError):
         self.earliest_return = earliest_return
         when = earliest_return.strftime("%H:%M %d/%m") if earliest_return else "chưa rõ"
         super().__init__(f"Mọi model trong chuỗi đều hết lượt; sớm nhất trở lại: {when}")
+
+
+class AgentAccountBlocked(RuntimeIncidentError):
+    """A CLI account is locked (403/ToS): the chain stops and the doctor decides; no account rotation."""
+
+    def __init__(self, cli: str, incident: Incident) -> None:
+        self.cli = cli
+        super().__init__(incident)
+
+
+def _account_entries(root: Path) -> list[dict]:
+    path = root / ACCOUNT_BLOCK_FILE
+    if not path.is_file():
+        return []
+    return [entry for entry in read_yaml(path).get("entries") or [] if isinstance(entry, dict)]
+
+
+def account_blocks(root: Path) -> list[dict]:
+    """CLI accounts the factory refuses to call until the doctor confirms they are fixed."""
+    return _account_entries(root)
+
+
+def account_block(root: Path, cli: str) -> dict | None:
+    return next((entry for entry in _account_entries(root) if entry.get("cli") == cli), None)
+
+
+def record_account_block(root: Path, cli: str, *, reason: str, at: datetime, **context: str) -> dict:
+    path = root / ACCOUNT_BLOCK_FILE
+    with _quota_lock(path):
+        existing = account_block(root, cli)
+        if existing is not None:
+            return existing
+        entry = {"cli": cli, "blocked_at": at.isoformat(timespec="seconds"), "reason": reason, **context}
+        write_yaml_atomic(path, {"version": 1, "entries": [*_account_entries(root), entry]})
+        return entry
+
+
+def clear_account_block(
+    root: Path,
+    cli: str,
+    *,
+    answered_at: datetime | None = None,
+    blocked_at: str | None = None,
+) -> bool:
+    """Lift a CLI block; a newer block recorded after ``answered_at`` stays."""
+    path = root / ACCOUNT_BLOCK_FILE
+    if not path.is_file():
+        return False
+    with _quota_lock(path):
+        entries = _account_entries(root)
+        kept = [
+            entry for entry in entries
+            if entry.get("cli") != cli or (
+                answered_at is not None
+                and _when(entry["blocked_at"]) > answered_at
+                and (blocked_at is None or entry.get("blocked_at") != blocked_at)
+            )
+        ]
+        if len(kept) == len(entries):
+            return False
+        write_yaml_atomic(path, {"version": 1, "entries": kept})
+        return True
+
+
+def _account_reason(output: str) -> str:
+    match = ACCOUNT_BLOCK_PATTERN.search(output)
+    if match is None:
+        return "tài khoản bị từ chối"
+    start = output.rfind("\n", 0, match.start()) + 1
+    end = output.find("\n", match.end())
+    return output[start:end if end >= 0 else None].strip()[:300]
+
+
+def _account_incident(cwd: Path, slug: str, step: str, block: dict) -> Incident:
+    cli = str(block["cli"])
+    manifest = cwd / "projects" / slug / "project.yaml"
+    revision = str(read_yaml(manifest).get("active_revision") or "") if manifest.is_file() else ""
+    message = (
+        f"Tài khoản {cli} bị nhà cung cấp khóa hoặc từ chối (403/ToS): {block.get('reason') or ''}. "
+        f"Xưởng đã dừng gọi {cli} và không tự chuyển tài khoản khác; bác sĩ kiểm tra tài khoản rồi xác nhận "
+        f"để chạy lại."
+    )
+    return Incident(
+        revision, step, "feedback_clarification", Target(field=AGENT_ACCOUNT_FIELD),
+        canonical_json_hash([cli, block.get("blocked_at")]), "doctor_decision", message,
+        evidence=(str(block["log"]),) if block.get("log") else (),
+        details={"requires_doctor": "account", "cli": cli, "blocked_at": block.get("blocked_at")},
+    )
+
+
+def _stop_for_account(cwd: Path, slug: str, step: str, block: dict) -> AgentAccountBlocked:
+    """Open (or reuse) the doctor's question for a project, then return the stop error."""
+    incident = _account_incident(cwd, slug, step, block)
+    if (cwd / "projects" / slug / "project.yaml").is_file():
+        from healthvideo.workflows import doctor_questions
+
+        cli = incident.details["cli"]
+        try:
+            doctor_questions.ask(
+                cwd, slug, station=step, kind="feedback_clarification",
+                question=f"{incident.message} Xác nhận sau khi đã xử lý tài khoản.",
+                options=[
+                    {"id": "agent_account_restored", "label": f"Tài khoản {cli} đã được mở lại"},
+                    {"id": "agent_account_changed", "label": f"Bác sĩ đã đăng nhập {cli} bằng tài khoản khác"},
+                ],
+                allow_free_text=False, incident=incident,
+            )
+        except (OSError, ValueError) as error:
+            _LOG.warning("Could not open the doctor question for the %s account block: %s", cli, error)
+    return AgentAccountBlocked(str(block["cli"]), incident)
 
 
 def argv_for(slot: ModelSlot) -> tuple[AgentCli, list[str]]:
@@ -683,11 +814,14 @@ def invoke(
         pattern in lower_output for pattern in PERMISSION_DENIED_PATTERNS
     )
     ok = completed.returncode == 0 and not permission_denied
-    quota_exhausted = (not ok) and any(
+    diagnostic = output.replace(prompt, "")[-ACCOUNT_SCAN_CHARS:] if not ok else ""
+    account_blocked = bool(diagnostic) and ACCOUNT_BLOCK_PATTERN.search(diagnostic) is not None
+    quota_exhausted = (not ok) and not account_blocked and any(
         pattern.lower() in lower_output for pattern in QUOTA_PATTERNS
     )
     failure_kind = (
         None if ok
+        else 'account_blocked' if account_blocked
         else 'configuration' if permission_denied
         else 'transient' if not lower_output.strip()
         else classify_failure(lower_output)
@@ -1421,6 +1555,10 @@ def invoke_with_failover(
             )
 
     for slot in candidate_slots:
+        # A locked account stops the chain even while resting: never skip past it to another account.
+        if (block := account_block(cwd, slot.cli)) is not None:
+            log(slot.cli, slot.model, "account_blocked", False, reason=block.get("reason"))
+            raise _stop_for_account(cwd, slug, step, block)
         if quota.resting(slot, now()):
             continue
         cli, argv = argv_for(slot)
@@ -1526,6 +1664,14 @@ def invoke_with_failover(
             return result
         if result.failure_kind == 'cancelled':
             return result
+        if result.failure_kind == 'account_blocked':
+            output = result.log_path.read_text(encoding="utf-8", errors="replace")
+            block = record_account_block(
+                cwd, slot.cli, reason=_account_reason(output[-ACCOUNT_SCAN_CHARS:]), at=now(),
+                model=slot.model, role=role, slug=slug, step=step, log=str(result.log_path),
+            )
+            log(slot.cli, slot.model, "account_blocked", False, reason=block.get("reason"))
+            raise _stop_for_account(cwd, slug, step, block)
         if not result.ok:
             output = result.log_path.read_text(encoding="utf-8", errors="replace").lower()
             if MODEL_UNAVAILABLE.search(output[-8000:]):

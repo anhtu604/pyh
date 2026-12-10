@@ -165,6 +165,11 @@ def test_nonlocal_router_cannot_receive_key(tmp_path):
 def test_factory_background_ensures_router_even_when_factory_is_running(tmp_path, monkeypatch):
     from healthvideo.workflows import factory
 
+    # 3D.56: the router starts only when enabled and some role still declares cli: omniroute.
+    (tmp_path / 'profiles').mkdir(exist_ok=True)
+    (tmp_path / 'profiles/omniroute.yaml').write_text('enabled: true\n', encoding='utf-8')
+    (tmp_path / 'profiles/company.yaml').write_text(
+        'tiers:\n  bulk:\n  - {cli: omniroute, model: agy/gemini-4-neon-medium}\nroles: {}\n', encoding='utf-8')
     calls = []
     monkeypatch.setattr(omniroute, 'ensure_ready', lambda root: calls.append(root))
     monkeypatch.setattr(factory, 'running_pid', lambda root: 123)

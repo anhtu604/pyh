@@ -1,4 +1,6 @@
 # Khóa riêng nằm ngoài repository; không chép token tài khoản provider vào xưởng.
-enabled: true
+# 3D.56 (2026-12-10 bác sĩ): tắt OmniRoute — tài khoản bị khóa ToS; các vai gọi thẳng agy/codex CLI.
+# Xưởng chỉ khởi động OmniRoute khi bật lại và có vai khai báo cli: omniroute trong company.yaml.
+enabled: false
 base_url: http://127.0.0.1:20128/v1
 key_file: ~/.codex/pyh/omniroute-key

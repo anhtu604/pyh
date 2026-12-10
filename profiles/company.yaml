@@ -5,17 +5,17 @@
 # 2026-12-04 bác sĩ: Sol 6.2 chỉ khi cần (biên kịch, chuyên gia y học, bậc hard khi leo thang);
 # thợ sửa và điều phối chuyên sâu ưu tiên agy, rồi Terra, Sol là dự phòng cuối.
 # M2 (2026-11-26): vai làm theo skill dùng Neon. M1 (2026-11-24): kiểm duyệt khác model người làm.
+# 3D.56 (2026-12-10 bác sĩ): tài khoản Google bị khóa ToS khi đi qua OmniRoute; mọi vai gọi thẳng
+# CLI chính thức (agy/codex, mỗi CLI dùng đăng nhập của nó). Ô omniroute cũ đổi sang CLI tương ứng,
+# bỏ tiền tố; ô trùng hẳn với ô đứng trước thì gộp, giữ nguyên model và thứ tự dự phòng.
 tiers:
   hard:
   - {cli: codex, model: gpt-6.2-sol}
-  - {cli: omniroute, model: codex/gpt-6.2-sol}
   medium:
   - {cli: agy, model: gemini-4-neon-medium}
-  - {cli: omniroute, model: agy/gemini-4-hydrogen-medium}
   - {cli: agy, model: gemini-4-hydrogen-medium}
   bulk:
   - {cli: agy, model: gemini-4-neon-medium}
-  - {cli: omniroute, model: agy/gemini-4-hydrogen-medium}
   - {cli: agy, model: gemini-4-hydrogen-medium}
 roles:
   coordinator:
@@ -36,10 +36,8 @@ roles:
     # 2026-12-06 bác sĩ: chẩn đoán dùng codex trước (agy Carbon hết giờ 2×10 phút ở PYH-002).
     models:
     - {cli: codex, model: gpt-6.1-terra}
-    - {cli: omniroute, model: codex/gpt-6.1-terra}
     - {cli: agy, model: gemini-4-carbon-medium}
-    - {cli: omniroute, model: agy/gemini-4-carbon-medium}
-    - {cli: omniroute, model: codex/gpt-6.2-sol}
+    - {cli: codex, model: gpt-6.2-sol}
   researcher:
     name: Chuyên viên Nghiên cứu & Phân tích Kênh
     skills:
@@ -66,9 +64,7 @@ roles:
     tier: medium
     models:
     - {cli: codex, model: gpt-6.2-sol}
-    - {cli: omniroute, model: codex/gpt-6.2-sol}
     - {cli: codex, model: gpt-6.1-terra}
-    - {cli: omniroute, model: codex/gpt-6.1-terra}
     - {cli: agy, model: claude-sonnet-5-5-medium}
   writer:
     name: Biên kịch viral
@@ -81,10 +77,9 @@ roles:
     tier: hard
     rework_models:
     - {cli: agy, model: gemini-4-neon-medium}
-    - {cli: omniroute, model: agy/gemini-4-hydrogen-medium}
+    - {cli: agy, model: gemini-4-hydrogen-medium}
     models:
     - {cli: codex, model: gpt-6.2-sol}
-    - {cli: omniroute, model: codex/gpt-6.2-sol}
     - {cli: agy, model: claude-sonnet-5-5-medium}
   # 2026-11-26: bác sĩ: vai làm theo skill dùng Neon; chất lượng do skill + kiểm duyệt bảo đảm.
   storyboard_director:
@@ -116,7 +111,6 @@ roles:
     models:
     - {cli: agy, model: gemini-4-carbon-medium}
     - {cli: codex, model: gpt-6.1-terra}
-    - {cli: omniroute, model: codex/gpt-6.1-terra}
   art_director:
     name: Đạo diễn hình
     skills:
@@ -127,7 +121,6 @@ roles:
     models:
     - {cli: agy, model: gemini-4-carbon-medium}
     - {cli: codex, model: gpt-6.1-terra}
-    - {cli: omniroute, model: codex/gpt-6.1-terra}
   editor:
     name: Thợ dựng
     skills:
@@ -150,10 +143,8 @@ roles:
     tier: medium
     models:
     - {cli: agy, model: gemini-4-neon-medium}
-    - {cli: omniroute, model: agy/gemini-4-neon-medium}
     - {cli: codex, model: gpt-6.1-terra}
-    - {cli: omniroute, model: codex/gpt-6.1-terra}
-    - {cli: omniroute, model: codex/gpt-6.2-sol}
+    - {cli: codex, model: gpt-6.2-sol}
   product_critic:
     name: Kiểm định sản phẩm
     skills:
@@ -165,7 +156,6 @@ roles:
     models:
     - {cli: agy, model: gemini-4-carbon-medium}
     - {cli: codex, model: gpt-6.1-terra}
-    - {cli: omniroute, model: codex/gpt-6.1-terra}
   copywriter:
     name: Chiến lược Đóng gói & Bài đăng
     skills:

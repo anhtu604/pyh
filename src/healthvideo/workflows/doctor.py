@@ -65,6 +65,7 @@ def check_environment(run: RunCommand) -> list[CheckResult]:
         *_music_checks(),
         *_whisper_checks(),
         *_illustration_checks(),
+        _agent_router_check(REPO_ROOT),
         _projects_check(REPO_ROOT),
         _telegram_check(),
         _vibi_check(),
@@ -142,6 +143,13 @@ def _illustration_checks() -> list[CheckResult]:
     remedy = "Kiểm tra profiles/omniroute.yaml, khóa riêng và dịch vụ OmniRoute cục bộ."
     name = "illustration_omniroute"
     try:
+        if not omniroute.configuration(REPO_ROOT).enabled:
+            # 3D.56: OmniRoute tắt có chủ đích; nguồn ảnh cũ này chỉ cảnh báo, không FAIL.
+            return [CheckResult(name, False, "OmniRoute đang tắt (profiles/omniroute.yaml)", "optional",
+                                "Chọn agy_cli/codex_cli trong profiles/illustration.yaml.")]
+    except (OSError, ValueError, yaml.YAMLError):
+        pass
+    try:
         config, _ = omniroute.agent_environment(REPO_ROOT)
     except (OSError, ValueError, yaml.YAMLError) as error:
         detected = (str(error) if type(error) is ValueError else "Cấu hình nguồn ảnh hoặc khóa OmniRoute không hợp lệ.")
@@ -149,6 +157,22 @@ def _illustration_checks() -> list[CheckResult]:
     ok = omniroute.healthy(config)
     return [CheckResult(name, ok, "OmniRoute sẵn sàng và có khóa" if ok else "OmniRoute chưa sẵn sàng",
                         "recommended", remedy)]
+
+
+def _agent_router_check(root: Path) -> CheckResult:
+    """3D.56: agents call agy/codex directly; a disabled OmniRoute is the expected state."""
+    name, remedy = "agent_router", "Chuyển vai còn cli: omniroute trong profiles/company.yaml sang cli: agy/codex."
+    try:
+        enabled = omniroute.configuration(root).enabled
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        return CheckResult(name, False, f"profiles/omniroute.yaml không hợp lệ: {error}", "recommended", remedy)
+    if not omniroute.agents_use_router(root):
+        state = "OmniRoute bật nhưng không vai nào dùng" if enabled else "OmniRoute tắt"
+        return CheckResult(name, True, f"{state}; các vai gọi thẳng agy/codex CLI", "recommended", remedy)
+    if not enabled:
+        return CheckResult(name, False, "Còn vai khai báo cli: omniroute trong khi OmniRoute tắt", "recommended",
+                           remedy)
+    return CheckResult(name, True, "Có vai đi qua OmniRoute (đang bật)", "recommended", remedy)
 
 
 def _flux_checks() -> list[CheckResult]:

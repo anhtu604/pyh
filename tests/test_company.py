@@ -51,12 +51,11 @@ def test_chain_uses_override_then_tier():
     assert company.chain('writer')[0] == ModelSlot(cli='codex', model='gpt-6.2-sol')
     assert company.chain('medical_expert')[0] == ModelSlot(cli='codex', model='gpt-6.2-sol')
     # 2026-12-04: fixer prefers agy Neon, then Terra; Sol 6.2 is the last fallback only.
+    # 3D.56: the OmniRoute aliases became direct CLI slots; exact duplicates merged, order kept.
     assert company.chain(FIXER_ROLE) == [
         ModelSlot(cli='agy', model='gemini-4-neon-medium'),
-        ModelSlot(cli='omniroute', model='agy/gemini-4-neon-medium'),
         ModelSlot(cli='codex', model='gpt-6.1-terra'),
-        ModelSlot(cli='omniroute', model='codex/gpt-6.1-terra'),
-        ModelSlot(cli='omniroute', model='codex/gpt-6.2-sol'),
+        ModelSlot(cli='codex', model='gpt-6.2-sol'),
     ]
     assert all(company.chain(r)[0].model != 'claude-sonnet-5-5-medium' for r in company.roles)
     assert company.chain('scout') == company.tiers['bulk']

@@ -41,6 +41,13 @@ ILLUSTRATION_ACCOUNT_OPTIONS = frozenset({
     "illustration_account_changed", "illustration_flux_configured", "illustration_provider_configured",
 })
 ILLUSTRATION_DAILY_LIMIT_CODE = "illustration.daily_limit"
+# 3D.56: an agent CLI account locked by the provider (403/ToS) waits for the doctor; never rotates accounts.
+AGENT_ACCOUNT_FIELD = "agent.account_blocked"
+AGENT_ACCOUNT_OPTIONS = frozenset({"agent_account_restored", "agent_account_changed"})
+_ACCOUNT_ANSWER_OPTIONS = {
+    ILLUSTRATION_ACCOUNT_FIELD: ILLUSTRATION_ACCOUNT_OPTIONS,
+    AGENT_ACCOUNT_FIELD: AGENT_ACCOUNT_OPTIONS,
+}
 DOCTOR_ACTION_REQUIREMENTS = frozenset({"pin", "gate", "account", "safety"})
 _IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
 _AGENT_FAILURE_OUTCOMES = frozenset({"validation_rejected", "locked_output_discarded", "failed"})
@@ -1215,7 +1222,7 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
                         if dispatch and item.get("why") == "ticket_fixed":
                             item.setdefault("dispatched_at", stamp)
         return Decision("run", "Đã ghi nhận lý do mới cho một lượt xử lý.")
-    if incident.target.field == ILLUSTRATION_ACCOUNT_FIELD:
+    if incident.target.field in _ACCOUNT_ANSWER_OPTIONS:
         return Decision("ask_doctor", incident.message)
     if incident.code == ILLUSTRATION_DAILY_LIMIT_CODE:
         retry_at = _parse_iso_utc((incident.details or {}).get("retry_at"))
@@ -1259,8 +1266,12 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
     return Decision("run", "Đủ điều kiện để xử lý sự cố.")
 
 
-def _bind_illustration_account_answer(root: Path, slug: str, incident: Incident, entry: dict) -> None:
-    if incident.target.field != ILLUSTRATION_ACCOUNT_FIELD:
+def _bind_illustration_account_answer(
+    root: Path, slug: str, incident: Incident, entry: dict, *, clear_block: bool = False,
+) -> None:
+    """Turn the doctor's account answer into one release (illustration source or agent CLI account)."""
+    options = _ACCOUNT_ANSWER_OPTIONS.get(incident.target.field)
+    if options is None:
         return
     from healthvideo.workflows.doctor_questions import history
 
@@ -1268,11 +1279,20 @@ def _bind_illustration_account_answer(root: Path, slug: str, incident: Incident,
         if question.get("status") != "answered" or question.get("incident_key") != incident.key():
             continue
         answer = question.get("answer") or {}
-        if (answer.get("option_id") in ILLUSTRATION_ACCOUNT_OPTIONS
+        if (answer.get("option_id") in options
                 and not any(row.get("source") == question["id"] for row in entry["releases"])):
             entry["releases"].append({
                 "at": answer["at"], "why": "doctor_decision", "source": question["id"], "answer": answer,
             })
+        if clear_block and incident.target.field == AGENT_ACCOUNT_FIELD and answer.get("option_id") in options:
+            from healthvideo.agents import clear_account_block
+
+            details = incident.details or {}
+            clear_account_block(
+                root, str(details.get("cli") or ""),
+                answered_at=_parse_iso_utc(answer.get("at")),
+                blocked_at=str(details.get("blocked_at") or "") or None,
+            )
         return
 
 
@@ -1334,7 +1354,7 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
             decision = Decision("wait_dependency", "Còn thiếu đầu vào bắt buộc.",
                                 missing=tuple(missing_inputs))
         else:
-            _bind_illustration_account_answer(root, slug, incident, entry)
+            _bind_illustration_account_answer(root, slug, incident, entry, clear_block=True)
             decision = _scope_decision(root, slug, incident, role, writable) or _policy(
                 incident, entry, entries, now, consume=True, dispatch=dispatch
             )

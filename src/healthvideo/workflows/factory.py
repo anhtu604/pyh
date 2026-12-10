@@ -300,9 +300,11 @@ class FactoryLock:
 
 
 def start_background(root: Path, interval: float = 120) -> int:
-    from healthvideo.omniroute import ensure_ready
+    from healthvideo import omniroute
 
-    ensure_ready(root)
+    # 3D.56: roles call agy/codex directly; only start the router when a role still uses it.
+    if omniroute.needed_by_agents(root):
+        omniroute.ensure_ready(root)
     hide_child_consoles()
     existing = running_pid(root)
     if existing:
