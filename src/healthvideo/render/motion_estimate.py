@@ -10,6 +10,7 @@ rules are exactly the measured ones. Calibration against real motion reports is 
 """
 from __future__ import annotations
 
+import itertools
 import math
 import re
 from collections.abc import Iterable, Sequence
@@ -35,6 +36,19 @@ RULE = "r5.motion.static_estimate"
 SLOW_DRIFT_MIN_SECONDS = 8
 SLOW_DRIFT_SEGMENT_SECONDS = 8
 SLOW_DRIFT_MAX_SCALE = 1.08
+# 3D.54: Split PresentationPage illustration drift (continuous pan+zoom <= 10%, > 0.6 MAD).
+PRESENTATION_DRIFT_MIN_SECONDS = 6
+PRESENTATION_DRIFT_CYCLE_SECONDS = 10
+PRESENTATION_DRIFT_MIN_SCALE = 1.05
+PRESENTATION_DRIFT_MAX_SCALE = 1.10
+PRESENTATION_DRIFT_PAN_X_PCT = 2.4
+PRESENTATION_DRIFT_PAN_Y_PCT = 1.6
+# Mirror of video/src/components/r5/presentationPageMetrics.ts (3D.54 build-up cadence).
+PRESENTATION_MAX_STATIC_GAP_FRAMES = 135
+PRESENTATION_BUILD_BEAT_RISE_FRAMES = 9
+PRESENTATION_BUILD_BEAT_HOLD_FRAMES = 24
+PRESENTATION_BUILD_BEAT_SETTLE_FRAMES = 15
+PRESENTATION_BUILD_BEAT_TOTAL_FRAMES = 48
 # Calibrated on real motion reports (report-3d52.md, sweep -0.4..+0.1 s): the
 # measured change lands in the sample containing ``event - 0.2 s`` (ffmpeg fps=2
 # sampling plus ease-out reveals); recall/false-alarm were best at -0.2/-0.3.
@@ -255,8 +269,26 @@ def _page_merge_fits(portrait: bool):
     return fits
 
 
-def _page_events(page: dict[str, Any]) -> tuple[list[int], list[int]]:
-    """Return (line/footer change frames, sub-page transition frames) like splitPageToFitHeight."""
+def _page_build_beats(sub_start: int, sub_end: int, change_frames: Sequence[int]) -> list[int]:
+    """Port of presentationPages.ts:computePresentationPageBuildBeats (beat start frames)."""
+    if sub_end - sub_start <= PRESENTATION_MAX_STATIC_GAP_FRAMES:
+        return []
+    anchors = sorted({sub_start, sub_end, *(f for f in change_frames if sub_start < f < sub_end)})
+    beats: list[int] = []
+    for seg_start, seg_end in itertools.pairwise(anchors):
+        gap = seg_end - seg_start
+        if gap <= PRESENTATION_MAX_STATIC_GAP_FRAMES:
+            continue
+        intervals = math.ceil(gap / PRESENTATION_MAX_STATIC_GAP_FRAMES)
+        for k in range(1, intervals):
+            beats.append(seg_start + math.floor((gap * k) / intervals + 0.5))
+    return beats
+
+
+def _page_events(
+    page: dict[str, Any], *, include_buildup: bool = True,
+) -> tuple[list[int], list[int], list[tuple[int, int]]]:
+    """Return (change frames, sub-page transition frames, split-drift spans) like PresentationPage."""
     start, end, lines = page["start"], page["end"], page["lines"]
     texts = [t for _f, t in lines]
     has_footer = page["footer_text"] is not None
@@ -282,17 +314,33 @@ def _page_events(page: dict[str, Any]) -> tuple[list[int], list[int]]:
             bounds.append(max(lo, min(hi, groups[g][0][0])) if lo <= hi else round(start + total * g / len(groups)))
     bounds.append(end)
     changes: list[int] = []
+    drift_spans: list[tuple[int, int]] = []
+    settle_offset = (
+        PRESENTATION_BUILD_BEAT_RISE_FRAMES
+        + PRESENTATION_BUILD_BEAT_HOLD_FRAMES
+        + PRESENTATION_BUILD_BEAT_SETTLE_FRAMES // 2
+    )
     for g, members in enumerate(groups):
         sub_start, sub_end = bounds[g], bounds[g + 1]
+        sub_changes: list[int] = []
         reveal = sub_start
         for i, (frame, _text) in enumerate(members[1:], start=1):
             spacing = 10 if len(groups) > 1 else 12
             reveal = min(sub_end - max(12 if len(groups) > 1 else 15, (len(members) - i) * spacing),
                          max(sub_start, frame, reveal + PAGE_LINE_SPACING_FRAMES))
-            changes.append(reveal)
-    if page["footer_frame"] is not None:
-        changes.append(max(bounds[-2], min(end - 12, page["footer_frame"])) if len(groups) > 1 else page["footer_frame"])
-    return changes, bounds[1:-1]
+            sub_changes.append(reveal)
+        if g == len(groups) - 1 and page["footer_frame"] is not None:
+            footer_f = max(bounds[-2], min(end - 12, page["footer_frame"])) if len(groups) > 1 else page["footer_frame"]
+            sub_changes.append(footer_f)
+        changes.extend(sub_changes)
+        if include_buildup:
+            for beat_start in _page_build_beats(sub_start, sub_end, sub_changes):
+                changes.append(beat_start)
+                if beat_start + settle_offset < sub_end - 4:
+                    changes.append(beat_start + settle_offset)
+            if page["split"] and (sub_end - sub_start) >= PRESENTATION_DRIFT_MIN_SECONDS * FPS:
+                drift_spans.append((sub_start, sub_end))
+    return changes, bounds[1:-1], drift_spans
 
 
 class _Timeline:
@@ -357,9 +405,11 @@ def _legacy_scene_motion(line: _Timeline, scene: Scene) -> None:
 def estimate_motion_report(board: Storyboard, *, renderer: str = "pages") -> dict[str, Any]:
     """Predict ``motion_report`` output for a timed board, before rendering.
 
-    ``renderer="pages"`` models the current Remotion renderer (presentation pages);
-    ``"shots"`` models the pre-2026-12-08 one-shot-per-cut renderer and is only
-    used to calibrate against older measured renders.
+    ``renderer="pages"`` models the current 3D.54 Remotion renderer (held presentation
+    pages with <=4.5 s structural idea build-up beats and split-illustration slow drift);
+    ``"pages_static"`` models the pre-3D.54 static presentation page renderer (3D.52
+    calibration baseline); ``"shots"`` models the pre-2026-12-08 one-shot-per-cut
+    renderer and is only used to calibrate against older measured renders.
     """
     long_board = long_form_storyboard(board)
     scenes = list(long_board.scenes)
@@ -369,13 +419,14 @@ def estimate_motion_report(board: Storyboard, *, renderer: str = "pages") -> dic
     sources: dict[str, list[str]] = {}
     if long_board.quality_profile == "r5_v1":
         resolved, _issues = render_quality._resolve(long_board)
-        if renderer == "pages":
+        if renderer in {"pages", "pages_static"}:
             layout, _ = render_quality._partition_presentation_layout(
                 resolved, total, merge_fits=_page_merge_fits(portrait),
             )
         else:
             layout = [("anatomy3d", s) if s.visual == "anatomy_3d" else ("slice", s, s.resolved_shots)
                       for s in resolved.scenes]
+        include_buildup = renderer == "pages"
         previous_texts: list[str] = []
         previous_slice: str | None = None
         for item in layout:
@@ -392,11 +443,13 @@ def estimate_motion_report(board: Storyboard, *, renderer: str = "pages") -> dic
                 group = item[1]
                 line.transition(group[0].start_frame)
                 page = _page_lines(group, previous_texts, portrait)
-                changes, transitions = _page_events(page)
+                changes, transitions, drift_spans = _page_events(page, include_buildup=include_buildup)
                 for frame in changes:
                     line.change(frame)
                 for frame in transitions:
                     line.transition(frame)
+                for drift_start, drift_end in drift_spans:
+                    line.animate(drift_start, drift_end)
                 previous_texts = [t for t in (page["title"], *(t for _f, t in page["lines"]),
                                               page["footer_text"]) if t]
                 page_id = "page " + "+".join(dict.fromkeys(c.scene.id for c in group))

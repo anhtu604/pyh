@@ -5,10 +5,13 @@ import {FONT_FAMILY} from '../../fonts';
 import {useLayout, type Box} from '../../layout';
 import type {Scene} from '../../types';
 import {isDuplicateOrNearDuplicateLine} from './displayText';
-import type {
-  PresentationPageFooter,
-  PresentationPageLineIconKind,
-  PresentationPageModel,
+import {presentationDriftTransform} from '../slowDrift';
+import {
+  computePresentationPageBuildBeats,
+  type PresentationPageBuildBeat,
+  type PresentationPageFooter,
+  type PresentationPageLineIconKind,
+  type PresentationPageModel,
 } from './presentationPages';
 import {
   isPortraitLayout,
@@ -23,7 +26,12 @@ import {isValidRelativeAssetPath} from './TakeawayCard';
 import {
   estimatePresentationLinesHeight,
   getPresentationCardStyleMetrics,
+  PRESENTATION_BUILD_BEAT_HOLD_FRAMES,
+  PRESENTATION_BUILD_BEAT_RISE_FRAMES,
+  PRESENTATION_BUILD_BEAT_SETTLE_FRAMES,
+  PRESENTATION_BUILD_BEAT_TOTAL_FRAMES,
   PRESENTATION_LINE_REVEAL_FRAMES,
+  PRESENTATION_MAX_STATIC_GAP_FRAMES,
   PRESENTATION_MIN_BODY_FONT_16X9,
   PRESENTATION_MIN_BODY_FONT_9X16,
   PRESENTATION_MIN_SECONDARY_FONT_16X9,
@@ -32,7 +40,12 @@ import {
 } from './presentationPageMetrics';
 
 export {
+  PRESENTATION_BUILD_BEAT_HOLD_FRAMES,
+  PRESENTATION_BUILD_BEAT_RISE_FRAMES,
+  PRESENTATION_BUILD_BEAT_SETTLE_FRAMES,
+  PRESENTATION_BUILD_BEAT_TOTAL_FRAMES,
   PRESENTATION_LINE_REVEAL_FRAMES,
+  PRESENTATION_MAX_STATIC_GAP_FRAMES,
   PRESENTATION_MIN_BODY_FONT_16X9,
   PRESENTATION_MIN_BODY_FONT_9X16,
   PRESENTATION_MIN_SECONDARY_FONT_16X9,
@@ -248,11 +261,50 @@ export type PresentationPageProps = {
 
 const PAGE_ENTER_FRAMES = 8; // 0.27s at 30fps (<= 0.4s)
 
-const NeutralLineIcon: React.FC<{kind: PresentationPageLineIconKind; size: number}> = ({
-  kind,
-  size,
-}) => {
-  const stroke = R5_PALETTE.tealDark;
+export type PresentationBuildBeatEnvelope = {
+  readonly active: boolean;
+  readonly draw: number; // 0..1 progressive stroke/underline draw
+  readonly intensity: number; // 0..1 rise -> hold -> settle
+};
+
+/**
+ * Evaluates the smooth rise -> hold -> settle envelope of a 3D.54 structural build-up beat.
+ */
+export const evaluatePresentationBuildBeat = (
+  globalFrame: number,
+  beat: Pick<PresentationPageBuildBeat, 'startFrame'>,
+  pageEndFrame: number,
+): PresentationBuildBeatEnvelope => {
+  const elapsed = globalFrame - beat.startFrame;
+  if (
+    elapsed < 0 ||
+    elapsed >= PRESENTATION_BUILD_BEAT_TOTAL_FRAMES ||
+    globalFrame >= pageEndFrame - 4
+  ) {
+    return {active: false, draw: 0, intensity: 0};
+  }
+  if (elapsed < PRESENTATION_BUILD_BEAT_RISE_FRAMES) {
+    const t = r5EaseOut(elapsed / PRESENTATION_BUILD_BEAT_RISE_FRAMES);
+    return {active: true, draw: t, intensity: t};
+  }
+  const settleStart = PRESENTATION_BUILD_BEAT_RISE_FRAMES + PRESENTATION_BUILD_BEAT_HOLD_FRAMES;
+  if (elapsed <= settleStart) {
+    return {active: true, draw: 1, intensity: 1};
+  }
+  const u = Math.max(
+    0,
+    Math.min(1, (elapsed - settleStart) / PRESENTATION_BUILD_BEAT_SETTLE_FRAMES),
+  );
+  const smooth = u * u * (3 - 2 * u);
+  return {active: true, draw: 1, intensity: 1 - smooth};
+};
+
+const NeutralLineIcon: React.FC<{
+  kind: PresentationPageLineIconKind;
+  size: number;
+  color?: string;
+}> = ({kind, size, color}) => {
+  const stroke = color ?? R5_PALETTE.tealDark;
   switch (kind) {
     case 'question':
       return (
@@ -337,6 +389,22 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
   const geom = computePresentationPageGeometry(layout, page);
   const effectiveFooter = resolveEffectivePresentationFooter(page, geom.portrait);
 
+  const buildBeats = page.buildBeats ?? computePresentationPageBuildBeats(page, geom.portrait);
+  let activeBeat: PresentationPageBuildBeat | null = null;
+  let activeBeatState: PresentationBuildBeatEnvelope = {active: false, draw: 0, intensity: 0};
+  for (const beat of buildBeats) {
+    const state = evaluatePresentationBuildBeat(globalFrame, beat, page.endFrame);
+    if (state.active && state.intensity > 0.001) {
+      activeBeat = beat;
+      activeBeatState = state;
+      break;
+    }
+  }
+
+  const illustrationDrift = geom.splitImageBox
+    ? presentationDriftTransform(localFrame, pageDuration, 30)
+    : {active: false, scale: 1, translateX: 0, translateY: 0, transform: undefined};
+
   const revealedCount = page.lines.filter((line) => globalFrame >= line.revealFrame).length;
 
   const activeSlice =
@@ -383,6 +451,7 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
       data-layout={geom.portrait ? '9:16' : '16:9'}
       data-revealed-count={revealedCount}
       data-has-footer={showFooter ? 'true' : 'false'}
+      data-build-beat={activeBeat ? activeBeat.id : 'none'}
       style={{
         backgroundColor: R5_PALETTE.bg,
         fontFamily: FONT_FAMILY,
@@ -520,11 +589,12 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
         }}
       />
 
-      {/* Steady illustration panel on Split Pages (~45% frame width, warm seamless cream backdrop) */}
+      {/* Steady illustration panel on Split Pages (~45% frame width, warm seamless cream backdrop, soft 3D.54 drift) */}
       {geom.splitImageBox && page.illustrationPath && isValidRelativeAssetPath(page.illustrationPath) ? (
         <div
           data-page-illustration="true"
           data-illustration-path={page.illustrationPath}
+          data-presentation-drift={illustrationDrift.active ? 'true' : 'false'}
           style={{
             position: 'absolute',
             left: geom.splitImageBox.left,
@@ -549,6 +619,8 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
               width: '100%',
               height: '100%',
               objectFit: 'contain',
+              transform: illustrationDrift.transform,
+              transformOrigin: 'center center',
             }}
           />
         </div>
@@ -579,6 +651,18 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
           const rowOpacity = isRevealed ? Number(revealT.toFixed(4)) : 0;
           const iconKind: PresentationPageLineIconKind =
             line.iconKind ?? (line.kind === 'question' ? 'question' : line.kind === 'takeaway' ? 'takeaway' : 'point');
+          const lineBeatActive = Boolean(
+            isRevealed &&
+              activeBeat &&
+              activeBeat.target === 'line' &&
+              activeBeat.lineIndex === idx,
+          );
+          const beatIntensity = lineBeatActive ? activeBeatState.intensity : 0;
+          const beatDraw = lineBeatActive ? activeBeatState.draw : 0;
+          const useSecondaryAccent = Boolean(lineBeatActive && activeBeat && activeBeat.beatIndexInLine % 2 === 1);
+          const frameStrokeColor = useSecondaryAccent ? R5_PALETTE.navy : R5_PALETTE.tealDark;
+          const ruleAccentColor = useSecondaryAccent ? R5_PALETTE.tealDark : R5_PALETTE.teal;
+          const iconInverted = lineBeatActive && beatIntensity >= 0.35;
 
           return (
             <div
@@ -604,33 +688,131 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
                 boxSizing: 'border-box',
               }}
             >
-              {/* Uniform left editorial accent stripe (identical on every line) */}
+              {/* Uniform left editorial accent stripe (gently expands inward on a build-up beat, then settles) */}
               <div
                 style={{
                   position: 'absolute',
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width: 8,
-                  backgroundColor: R5_PALETTE.tealDark,
+                  width: lineBeatActive ? 8 + Math.round(8 * beatIntensity) : 8,
+                  backgroundColor: lineBeatActive ? frameStrokeColor : R5_PALETTE.tealDark,
                 }}
               />
-              {/* Uniform neutral SVG cue icon badge */}
+              {/* 3D.54 structural idea build-up: progressive framing stroke + bottom rule + connector chevron (zero text highlight) */}
+              {lineBeatActive ? (
+                <>
+                  <svg
+                    data-line-build-frame="true"
+                    width="100%"
+                    height="100%"
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <rect
+                      x="0"
+                      y="0"
+                      width="100%"
+                      height="100%"
+                      rx="18"
+                      ry="18"
+                      pathLength={100}
+                      fill="none"
+                      stroke={frameStrokeColor}
+                      strokeWidth={12}
+                      strokeDasharray="100"
+                      strokeDashoffset={(100 * (1 - beatDraw)).toFixed(2)}
+                      opacity={Number(beatIntensity.toFixed(4))}
+                    />
+                  </svg>
+                  <div
+                    data-line-build-underline="true"
+                    style={{
+                      position: 'absolute',
+                      left: 10,
+                      right: 10,
+                      bottom: 0,
+                      height: 6,
+                      pointerEvents: 'none',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${(beatDraw * 100).toFixed(2)}%`,
+                        height: '100%',
+                        borderRadius: 999,
+                        backgroundColor: ruleAccentColor,
+                        opacity: Number(beatIntensity.toFixed(4)),
+                      }}
+                    />
+                  </div>
+                  {activeBeat?.cue === 'connector' ? (
+                    <svg
+                      data-line-build-connector="true"
+                      width={20}
+                      height={12}
+                      viewBox="0 0 20 12"
+                      fill="none"
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: 9,
+                        left: padX + iconMarginLeft + Math.round(iconSize / 2) - 10,
+                        pointerEvents: 'none',
+                        opacity: Number(beatIntensity.toFixed(4)),
+                      }}
+                    >
+                      <path
+                        d="M10 0v8M5 4.5 10 9.5 15 4.5"
+                        stroke={frameStrokeColor}
+                        strokeWidth={2.4}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  ) : null}
+                </>
+              ) : null}
+              {/* Uniform neutral SVG cue icon badge (rises softly with concentric halo on build-up beat, then settles) */}
               <div
                 style={{
+                  position: 'relative',
                   marginLeft: iconMarginLeft,
                   width: iconSize,
                   height: iconSize,
                   borderRadius: 999,
-                  backgroundColor: R5_PALETTE.surfaceSoft,
-                  color: R5_PALETTE.tealDark,
+                  backgroundColor: iconInverted ? frameStrokeColor : R5_PALETTE.surfaceSoft,
+                  color: iconInverted ? '#FFFFFF' : R5_PALETTE.tealDark,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
                 }}
               >
-                <NeutralLineIcon kind={iconKind} size={geom.portrait ? 22 : 24} />
+                {lineBeatActive ? (
+                  <div
+                    data-line-build-halo="true"
+                    style={{
+                      position: 'absolute',
+                      inset: -5,
+                      borderRadius: 999,
+                      border: `3px solid ${ruleAccentColor}`,
+                      opacity: Number((0.9 * beatIntensity).toFixed(4)),
+                      transform: `scale(${(0.92 + 0.18 * beatIntensity).toFixed(4)})`,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                ) : null}
+                <NeutralLineIcon
+                  kind={iconKind}
+                  size={geom.portrait ? 22 : 24}
+                  color={iconInverted ? '#FFFFFF' : R5_PALETTE.tealDark}
+                />
               </div>
               <div
                 style={{
@@ -650,56 +832,113 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
 
       {/* At most ONE closing "Chốt" footer per page (suppressed on 9:16 if duplicating live subtitle) */}
       {effectiveFooter && geom.footerBox && showFooter ? (
-        <div
-          data-page-footer="true"
-          style={{
-            position: 'absolute',
-            left: geom.footerBox.left,
-            top: geom.footerBox.top,
-            width: geom.footerBox.width,
-            height: geom.footerBox.height,
-            borderRadius: 20,
-            backgroundColor: '#FFFFFF',
-            border: `2.5px solid ${R5_PALETTE.tealDark}`,
-            boxShadow: '0 6px 18px rgba(14, 110, 110, 0.1)',
-            padding: geom.portrait ? '0 18px' : '0 28px',
-            boxSizing: 'border-box',
-            display: 'flex',
-            alignItems: 'center',
-            gap: geom.portrait ? 14 : 22,
-            opacity: Number(footerEnter.toFixed(4)),
-          }}
-        >
-          <div
-            style={{
-              padding: geom.portrait ? '8px 18px' : '10px 24px',
-              borderRadius: 999,
-              backgroundColor: R5_PALETTE.tealDark,
-              color: '#FFFFFF',
-              fontSize: geom.footerBadgeFontSize,
-              fontWeight: 800,
-              letterSpacing: 1,
-              textTransform: 'uppercase',
-              flexShrink: 0,
-            }}
-          >
-            Chốt
-          </div>
-          <div
-            style={{
-              fontSize: geom.footerTextFontSize,
-              fontWeight: 800,
-              color: R5_PALETTE.navy,
-              lineHeight: 1.18,
-              whiteSpace: geom.portrait ? 'normal' : 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              flex: 1,
-            }}
-          >
-            {effectiveFooter.text}
-          </div>
-        </div>
+        (() => {
+          const footerBeatActive = Boolean(activeBeat && activeBeat.target === 'footer');
+          const footerBeatIntensity = footerBeatActive ? activeBeatState.intensity : 0;
+          const footerBeatDraw = footerBeatActive ? activeBeatState.draw : 0;
+          return (
+            <div
+              data-page-footer="true"
+              style={{
+                position: 'absolute',
+                left: geom.footerBox.left,
+                top: geom.footerBox.top,
+                width: geom.footerBox.width,
+                height: geom.footerBox.height,
+                borderRadius: 20,
+                backgroundColor: '#FFFFFF',
+                border: `2.5px solid ${R5_PALETTE.tealDark}`,
+                boxShadow: '0 6px 18px rgba(14, 110, 110, 0.1)',
+                padding: geom.portrait ? '0 18px' : '0 28px',
+                boxSizing: 'border-box',
+                display: 'flex',
+                alignItems: 'center',
+                gap: geom.portrait ? 14 : 22,
+                opacity: Number(footerEnter.toFixed(4)),
+                overflow: 'hidden',
+              }}
+            >
+              {footerBeatActive ? (
+                <>
+                  <svg
+                    data-footer-build-frame="true"
+                    width="100%"
+                    height="100%"
+                    aria-hidden="true"
+                    style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}
+                  >
+                    <rect
+                      x="0"
+                      y="0"
+                      width="100%"
+                      height="100%"
+                      rx="18"
+                      ry="18"
+                      pathLength={100}
+                      fill="none"
+                      stroke={R5_PALETTE.tealDark}
+                      strokeWidth={12}
+                      strokeDasharray="100"
+                      strokeDashoffset={(100 * (1 - footerBeatDraw)).toFixed(2)}
+                      opacity={Number(footerBeatIntensity.toFixed(4))}
+                    />
+                  </svg>
+                  <div
+                    data-footer-build-underline="true"
+                    style={{
+                      position: 'absolute',
+                      left: 10,
+                      right: 10,
+                      bottom: 0,
+                      height: 6,
+                      pointerEvents: 'none',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${(footerBeatDraw * 100).toFixed(2)}%`,
+                        height: '100%',
+                        borderRadius: 999,
+                        backgroundColor: R5_PALETTE.teal,
+                        opacity: Number(footerBeatIntensity.toFixed(4)),
+                      }}
+                    />
+                  </div>
+                </>
+              ) : null}
+              <div
+                style={{
+                  padding: geom.portrait ? '8px 18px' : '10px 24px',
+                  borderRadius: 999,
+                  backgroundColor: R5_PALETTE.tealDark,
+                  color: '#FFFFFF',
+                  fontSize: geom.footerBadgeFontSize,
+                  fontWeight: 800,
+                  letterSpacing: 1,
+                  textTransform: 'uppercase',
+                  flexShrink: 0,
+                }}
+              >
+                Chốt
+              </div>
+              <div
+                style={{
+                  fontSize: geom.footerTextFontSize,
+                  fontWeight: 800,
+                  color: R5_PALETTE.navy,
+                  lineHeight: 1.18,
+                  whiteSpace: geom.portrait ? 'normal' : 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  flex: 1,
+                }}
+              >
+                {effectiveFooter.text}
+              </div>
+            </div>
+          );
+        })()
       ) : null}
 
       {/* 9:16 vertical clip burned-in captions synchronized across the whole page */}

@@ -27,6 +27,7 @@ from tests.workflows.test_3d49_d1_scope import (
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/3d52"
 SLOW_DRIFT_TS = Path(__file__).resolve().parents[2] / "video/src/components/slowDrift.ts"
+METRICS_TS = Path(__file__).resolve().parents[2] / "video/src/components/r5/presentationPageMetrics.ts"
 MOTION_RULE = motion_estimate.RULE
 
 
@@ -39,18 +40,19 @@ def _measured(name: str) -> dict:
     return json.loads((FIXTURES / f"{name}-motion-report.json").read_text(encoding="utf-8"))
 
 
-# (a) PYH-001 r004 as rendered: the estimate flags exactly the scenes the real motion QA failed.
+# (a) PYH-001 r004 as rendered pre-3D.54: pages_static flags exactly the scenes the real motion QA failed,
+# while the 3D.54 default renderer ("pages", with held-page build-up + split drift) clears all 5 violations.
 def test_pyh001_r004_storyboard_is_flagged_static_where_the_real_motion_report_failed() -> None:
     board = _board("pyh001-r004")
     measured = _measured("pyh001-r004")
 
-    report = motion_estimate.estimate_motion_report(board)
+    baseline = motion_estimate.estimate_motion_report(board, renderer="pages_static")
 
-    assert report["estimated"] is True
-    assert report["scenes_with_violation"] == measured["scenes_with_violation"] == [
+    assert baseline["estimated"] is True
+    assert baseline["scenes_with_violation"] == measured["scenes_with_violation"] == [
         "S21", "S23", "S25", "S28", "S30",
     ]
-    findings = motion_estimate.motion_findings(report)
+    findings = motion_estimate.motion_findings(baseline)
     assert [row["scenes"] for row in findings] == [[sid] for sid in measured["scenes_with_violation"]]
     for row in findings:
         assert row["rule"] == MOTION_RULE
@@ -63,7 +65,14 @@ def test_pyh001_r004_storyboard_is_flagged_static_where_the_real_motion_report_f
         start, end = (float(x) for x in re.findall(r"giây ([\d.]+)–([\d.]+)", row["message"])[0])
         assert any(min(end, r["end_s"]) - max(start, r["start_s"]) > 4 for r in runs)
     # Passing scenes of the same excerpt are not flagged.
-    assert not {"S20", "S22", "S24", "S26", "S27", "S29", "S31"} & set(report["scenes_with_violation"])
+    assert not {"S20", "S22", "S24", "S26", "S27", "S29", "S31"} & set(baseline["scenes_with_violation"])
+
+    # 3D.54 default renderer ("pages"): held-page build-up beats + split illustration drift clear all 5 scenes.
+    after_3d54 = motion_estimate.estimate_motion_report(board)
+    assert after_3d54["passed"] is True
+    assert after_3d54["scenes_with_violation"] == []
+    assert after_3d54["max_static_s"] <= 5.0
+    assert motion_estimate.motion_findings(after_3d54) == []
 
 
 # (b) PYH-001 r003 passed motion QA with the renderer that produced it; it is not flagged.
@@ -78,12 +87,94 @@ def test_pyh001_r003_is_not_flagged_with_the_renderer_that_produced_its_passing_
 
 
 def test_current_page_renderer_would_hold_r003_pages_static() -> None:
-    """Documented conflict (report-3d52.md): held presentation pages (2026-12-08) vs <= 6 s."""
-    report = motion_estimate.estimate_motion_report(_board("pyh001-r003"), renderer="pages")
+    """Documented 3D.52 conflict (pages_static) vs 3D.54 resolution (pages with build-up beats)."""
+    board = _board("pyh001-r003")
+    pre_3d54 = motion_estimate.estimate_motion_report(board, renderer="pages_static")
+    assert pre_3d54["scenes_with_violation"]
+    assert all(src.startswith("page ") for sid in pre_3d54["scenes_with_violation"]
+               for src in pre_3d54["sources"][sid])
 
-    assert report["scenes_with_violation"]
-    assert all(src.startswith("page ") for sid in report["scenes_with_violation"]
-               for src in report["sources"][sid])
+    post_3d54 = motion_estimate.estimate_motion_report(board, renderer="pages")
+    assert post_3d54["passed"] is True
+    assert post_3d54["scenes_with_violation"] == []
+    assert post_3d54["max_static_s"] <= 5.0
+
+
+def test_3d54_motion_estimate_passes_26s_list_page_and_still_flags_static_non_pageable_scene() -> None:
+    """3D.54 build-up beats pass a 26s text-only list page while non-pageable static scenes still fail."""
+    base_raw = json.loads((FIXTURES / "pyh001-r004-render-input.json").read_text(encoding="utf-8"))
+    # Construct a 26s text-only list page (no illustration) by stripping S20+S21 illustrations and stretching to 780f
+    list_raw = {
+        **base_raw,
+        "scenes": [
+            {
+                **base_raw["scenes"][0],
+                "id": "S20",
+                "start_frame": 0,
+                "duration_frames": 405,
+                "visual_assets": [],
+                "shots": [{
+                    **base_raw["scenes"][0]["shots"][0],
+                    "asset_paths": [],
+                    "start": {"kind": "scene_start"},
+                    "end": {"kind": "scene_end"},
+                    "text_windows": [],
+                }],
+            },
+            {
+                **base_raw["scenes"][1],
+                "id": "S21",
+                "start_frame": 405,
+                "duration_frames": 375,
+                "visual_assets": [],
+                "shots": [{
+                    **base_raw["scenes"][1]["shots"][0],
+                    "component": "StoryShot",
+                    "asset_paths": [],
+                    "start": {"kind": "scene_start"},
+                    "end": {"kind": "scene_end"},
+                    "text_windows": [],
+                }],
+            },
+        ],
+    }
+    list_board = Storyboard.model_validate(list_raw, context={"allow_legacy_render_parity": True})
+    static_rep = motion_estimate.estimate_motion_report(list_board, renderer="pages_static")
+    assert static_rep["passed"] is False
+    assert static_rep["scenes_with_violation"]
+
+    buildup_rep = motion_estimate.estimate_motion_report(list_board, renderer="pages")
+    assert buildup_rep["passed"] is True
+    assert buildup_rep["scenes_with_violation"] == []
+    assert buildup_rep["max_static_s"] <= 5.0
+
+    # Non-pageable static ReferenceDistribution (forest plot, 10s, 1s entry) must STILL be flagged.
+    forest_scene = {
+        **base_raw["scenes"][7],  # S27 ReferenceDistribution
+        "start_frame": 0,
+        "duration_frames": 300,
+        "on_screen_text": "RR 1,038 (KTC 95%: 0,844–1,278)",
+        "shots": [{
+            **base_raw["scenes"][7]["shots"][0],
+            "component": "ReferenceDistribution",
+            "start": {"kind": "scene_start"},
+            "end": {"kind": "scene_end"},
+            "text_windows": [{
+                "kind": "label",
+                "text": "RR 1,038 (KTC 95%: 0,844–1,278)",
+                "claim_ids": ["C01"],
+                "start": {"kind": "scene_start"},
+                "end": {"kind": "scene_end"},
+            }],
+        }],
+    }
+    forest_board = Storyboard.model_validate(
+        {**base_raw, "scenes": [forest_scene]},
+        context={"allow_legacy_render_parity": True},
+    )
+    forest_rep = motion_estimate.estimate_motion_report(forest_board, renderer="pages")
+    assert forest_rep["passed"] is False
+    assert forest_rep["scenes_with_violation"] == ["S27"]
 
 
 def test_estimate_uses_the_measured_limits_and_mirrors_slow_drift() -> None:
@@ -93,28 +184,79 @@ def test_estimate_uses_the_measured_limits_and_mirrors_slow_drift() -> None:
         "outro_s": motion_report.OUTRO_LIMIT_S, "data_visuals": sorted(motion_report.DATA_VISUALS),
     }
     assert report["threshold"] == motion_report.STATIC_THRESHOLD
-    ts = SLOW_DRIFT_TS.read_text(encoding="utf-8")
-    consts = dict(re.findall(r"export const (\w+) = ([\d.]+);", ts))
-    assert float(consts["LONG_SCENE_SECONDS"]) == motion_estimate.SLOW_DRIFT_MIN_SECONDS
-    assert float(consts["DRIFT_SEGMENT_SECONDS"]) == motion_estimate.SLOW_DRIFT_SEGMENT_SECONDS
-    assert float(consts["DRIFT_MAX_SCALE"]) == motion_estimate.SLOW_DRIFT_MAX_SCALE
+    ts_drift = SLOW_DRIFT_TS.read_text(encoding="utf-8")
+    drift_consts = dict(re.findall(r"export const (\w+) = ([\d.]+);", ts_drift))
+    assert float(drift_consts["LONG_SCENE_SECONDS"]) == motion_estimate.SLOW_DRIFT_MIN_SECONDS
+    assert float(drift_consts["DRIFT_SEGMENT_SECONDS"]) == motion_estimate.SLOW_DRIFT_SEGMENT_SECONDS
+    assert float(drift_consts["DRIFT_MAX_SCALE"]) == motion_estimate.SLOW_DRIFT_MAX_SCALE
+    assert float(drift_consts["PRESENTATION_DRIFT_MIN_SECONDS"]) == motion_estimate.PRESENTATION_DRIFT_MIN_SECONDS
+    assert float(drift_consts["PRESENTATION_DRIFT_CYCLE_SECONDS"]) == motion_estimate.PRESENTATION_DRIFT_CYCLE_SECONDS
+    assert float(drift_consts["PRESENTATION_DRIFT_MIN_SCALE"]) == motion_estimate.PRESENTATION_DRIFT_MIN_SCALE
+    assert float(drift_consts["PRESENTATION_DRIFT_MAX_SCALE"]) == motion_estimate.PRESENTATION_DRIFT_MAX_SCALE
+    assert float(drift_consts["PRESENTATION_DRIFT_PAN_X_PCT"]) == motion_estimate.PRESENTATION_DRIFT_PAN_X_PCT
+    assert float(drift_consts["PRESENTATION_DRIFT_PAN_Y_PCT"]) == motion_estimate.PRESENTATION_DRIFT_PAN_Y_PCT
+
+    ts_metrics = METRICS_TS.read_text(encoding="utf-8")
+    metric_consts = dict(re.findall(r"export const (\w+) = ([\d.]+);", ts_metrics))
+    assert int(metric_consts["PRESENTATION_MAX_STATIC_GAP_FRAMES"]) == motion_estimate.PRESENTATION_MAX_STATIC_GAP_FRAMES
+    assert int(metric_consts["PRESENTATION_BUILD_BEAT_RISE_FRAMES"]) == motion_estimate.PRESENTATION_BUILD_BEAT_RISE_FRAMES
+    assert int(metric_consts["PRESENTATION_BUILD_BEAT_HOLD_FRAMES"]) == motion_estimate.PRESENTATION_BUILD_BEAT_HOLD_FRAMES
+    assert int(metric_consts["PRESENTATION_BUILD_BEAT_SETTLE_FRAMES"]) == motion_estimate.PRESENTATION_BUILD_BEAT_SETTLE_FRAMES
+    assert int(metric_consts["PRESENTATION_BUILD_BEAT_TOTAL_FRAMES"]) == motion_estimate.PRESENTATION_BUILD_BEAT_TOTAL_FRAMES
+
+
+def _make_static_non_pageable_s08(sb: dict) -> dict:
+    """Turn S08 (11.87s) into a single non-pageable ReferenceDistribution forest plot so it genuinely freezes >6s."""
+    for scene in sb["scenes"]:
+        if scene["id"] != "S08":
+            continue
+        scene["visual"] = "whiteboard"
+        scene["anatomy"] = None
+        scene["on_screen_text"] = "RR 1,038 (KTC 95%: 0,844–1,278)"
+        scene["shots"] = [{
+            "id": "S08_SH01",
+            "kind": "story",
+            "tier": None,
+            "component": "ReferenceDistribution",
+            "asset_paths": [],
+            "question_ids": scene["shots"][0]["question_ids"],
+            "start": {"kind": "scene_start"},
+            "end": {"kind": "scene_end"},
+            "actions": [],
+            "text_windows": [{
+                "kind": "label",
+                "text": "RR 1,038 (KTC 95%: 0,844–1,278)",
+                "claim_ids": ["E01"],
+                "start": {"kind": "scene_start"},
+                "end": {"kind": "scene_end"},
+            }],
+        }]
+    return sb
 
 
 def test_one_contract_on_real_pyh002_timing_reports_motion_with_d1_and_measures_in_brief(tmp_path: Path) -> None:
     _project, rev = _seed_3d49_project(tmp_path, with_real_timing=True)
 
-    findings = storyboard_design.presentation_contract_findings(rev)
+    # Under 3D.54 held-page build-up + split drift, PresentationPage scenes have 0 static violations.
+    clean_findings = storyboard_design.presentation_contract_findings(rev)
+    assert clean_findings == storyboard_design.r5_contract_findings(rev)
+    assert {row["scenes"][0] for row in clean_findings if row["rule"] == MOTION_RULE} == set()
 
+    # When a non-pageable scene (S08 ReferenceDistribution 11.87s) freezes >6s, the unified contract
+    # still reports r5.motion.static_estimate alongside D1 in the same brief.
+    sb_path = rev / "storyboard/storyboard.yaml"
+    write_yaml_atomic(sb_path, _make_static_non_pageable_s08(read_yaml(sb_path)))
+
+    findings = storyboard_design.presentation_contract_findings(rev)
     assert findings == storyboard_design.r5_contract_findings(rev)
     motion = {row["scenes"][0] for row in findings if row["rule"] == MOTION_RULE}
-    # Real PYH-002 r002 motion report, restricted to the fixture's scenes.
-    assert motion == {"S01", "S30", "S31", "S32", "S37"}
+    assert motion == {"S08"}
     assert all(not row.get("estimated") for row in findings if row["rule"] == MOTION_RULE)
     d1 = next(row for row in findings if row["rule"] == "r5.d1.text_fraction")
     assert d1["d1_percent"] == 42.8 and d1["d1_scene_seconds"]["S31"] > 0
     brief = storyboard_design.format_r5_contract_findings(findings, revision_root=rev)
     assert storyboard_design.PRESENTATION_CRITERIA in brief
-    assert re.search(r"- S30: r5\.motion\.static_estimate \d+(\.\d+)?", brief)
+    assert re.search(r"- S08: [^\n]*r5\.motion\.static_estimate \d+(\.\d+)?", brief)
     assert "D1 toàn bài hiện tại: 42.8%" in brief
 
 
@@ -139,12 +281,12 @@ def test_image_to_text_card_swap_is_rejected_with_scene_criterion_and_before_aft
     after = sb_path.read_bytes()
 
     with pytest.raises(ValueError, match="Presentation contract regression") as caught:
-        product_review._check_presentation_contract(rev, before, after, manifest, manifest, {"S30"})
+        product_review._check_presentation_contract(rev, before, after, manifest, manifest, {"S30", "S31"})
 
     text = str(caught.value)
     assert re.search(r"S30 · r5\.d1\.text_fraction: 0 → \d+(\.\d+)? s chữ thuần", text)
     assert re.search(r"\* · r5\.d1\.text_fraction: 42\.8 → \d+(\.\d+)? D1 toàn bài", text)
-    assert "Cảnh được giao (S30) chưa giảm lỗi" in text
+    assert "Cảnh được giao (S30, S31) chưa giảm lỗi" in text
     assert storyboard_design.PRESENTATION_CRITERIA in text
 
 
@@ -190,7 +332,7 @@ def test_runner_returns_image_to_text_card_swap_in_same_round_and_never_produces
     project, rev = _seed_3d49_project(tmp_path, with_real_timing=True)
     logs = tmp_path / "topics/logs" / SLUG
     logs.mkdir(parents=True, exist_ok=True)
-    _guidance(logs, ["S30"])
+    _guidance(logs, ["S30", "S31"])
     sb_path = rev / "storyboard/storyboard.yaml"
     am_path = rev / "assets/asset-manifest.yaml"
     original_sb = sb_path.read_bytes()
@@ -224,9 +366,10 @@ def test_runner_returns_image_to_text_card_swap_in_same_round_and_never_produces
     )
     runner.run_queue(tmp_path, deps, once=True)
 
-    # First prompt already gives storyboard_director all criteria + current S30 measures.
+    # First prompt already gives storyboard_director all criteria + current assigned scene measures.
     assert storyboard_design.PRESENTATION_CRITERIA in prompts[0]
-    assert re.search(r"- S30: r5\.motion\.static_estimate \d+(\.\d+)?", prompts[0])
+    assert re.search(r"- S31: r5\.d1\.text_fraction \d+(\.\d+)?", prompts[0])
+    assert "D1 toàn bài hiện tại: 42.8%" in prompts[0]
     # Mid-turn 3D.31 validator immediately flags the image->card regression too.
     assert midturn_errors and any("Presentation contract regression" in err for err in midturn_errors[0])
     # Runner restores checkpoint and returns the turn in the SAME round with before/after numbers.

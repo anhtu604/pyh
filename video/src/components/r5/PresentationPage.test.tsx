@@ -12,7 +12,11 @@ import {
 } from './displayText';
 import {
   computePresentationPageGeometry,
+  evaluatePresentationBuildBeat,
+  PRESENTATION_BUILD_BEAT_RISE_FRAMES,
+  PRESENTATION_BUILD_BEAT_TOTAL_FRAMES,
   PRESENTATION_LINE_REVEAL_FRAMES,
+  PRESENTATION_MAX_STATIC_GAP_FRAMES,
   PRESENTATION_MIN_BODY_FONT_16X9,
   PRESENTATION_MIN_BODY_FONT_9X16,
   PRESENTATION_MIN_SECONDARY_FONT_16X9,
@@ -21,11 +25,14 @@ import {
   PresentationPage,
   resolveEffectivePresentationFooter,
 } from './PresentationPage';
+import pyh001Long from '../../__fixtures__/3d45/pyh001-16x9.json';
 import {KeyPointCard, computeKeyPointCardGeometry} from './KeyPointCard';
 import {ScaleChain} from './ScaleChain';
 import {ZoomChain} from './ZoomChain';
 import {TakeawayCard} from './TakeawayCard';
 import {
+  computePresentationPageBuildBeats,
+  computePresentationVisibleEventFrames,
   countLegacyShotTransitionsPerMinute,
   countPageTransitionsPerMinute,
   MIN_PRESENTATION_PAGE_FRAMES,
@@ -700,5 +707,185 @@ describe('planPresentationTimeline & PresentationPage', () => {
     );
     expect(zcHtml).not.toContain('data-landmark-active=');
     expect(zcHtml).not.toContain('opacity:0.68');
+  });
+
+  it('3D.54: keeps visible event gaps <= 5s across a 26s held page with structural build-up cues, zero word highlight, and fixed layout', () => {
+    const scenes: Scene[] = [
+      makeScene({
+        id: 'S60',
+        script_line_id: 'N20',
+        start_frame: 0,
+        duration_frames: 480, // 16s
+        on_screen_text: 'Nhịn ăn dài ngày không bỏ đói riêng khối u mà làm cạn dự trữ cơ thể',
+        narration:
+          'Nhịn ăn dài ngày không bỏ đói riêng khối u. Cơ thể sẽ phải huy động dự trữ từ cơ và gan trước.',
+        visual_assets: [],
+        resolved_shots: [
+          {
+            id: 'S60_SH01',
+            kind: 'story',
+            tier: null,
+            component: 'StoryShot',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 0,
+            end_frame: 480,
+            actions: [],
+            text_windows: [
+              {kind: 'label', text: 'Dự trữ cơ', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 480},
+            ],
+          },
+        ],
+      }),
+      makeScene({
+        id: 'S61',
+        script_line_id: 'N21',
+        start_frame: 480,
+        duration_frames: 300, // 10s -> total 780 frames = 26.0s
+        on_screen_text: 'Đánh giá dinh dưỡng sớm trước khi chỉnh khẩu phần',
+        narration: 'Cần đánh giá dinh dưỡng sớm trước khi thay đổi khẩu phần trong quá trình điều trị.',
+        visual_assets: [],
+        resolved_shots: [
+          {
+            id: 'S61_SH01',
+            kind: 'story',
+            tier: null,
+            component: 'StoryShot',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 0,
+            end_frame: 180,
+            actions: [],
+            text_windows: [],
+          },
+          {
+            id: 'S61_SH02',
+            kind: 'recap',
+            tier: null,
+            component: 'TakeawayCard',
+            asset_paths: [],
+            question_ids: ['Q1'],
+            long_shot_reason: null,
+            start_frame: 180,
+            end_frame: 300,
+            actions: [],
+            text_windows: [
+              {kind: 'takeaway', text: 'Đánh giá dinh dưỡng sớm với đội điều trị', claim_ids: ['C01'], exception_reason: null, start_frame: 180, end_frame: 300},
+            ],
+          },
+        ],
+      }),
+    ];
+
+    const timeline = planPresentationTimeline(scenes, SAMPLE_CONTRACT, null, 'youtube_long');
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0].kind).toBe('page');
+    if (timeline[0].kind !== 'page') return;
+
+    const page = timeline[0].page;
+    expect(page.layoutKind).toBe('list');
+    expect(page.endFrame - page.startFrame).toBe(780); // full 26s page, NOT cut short
+
+    const beats = page.buildBeats ?? computePresentationPageBuildBeats(page, false);
+    expect(beats.length).toBeGreaterThanOrEqual(4);
+    // Beats never overlap and always settle before page end
+    for (let i = 0; i < beats.length; i += 1) {
+      expect(beats[i].endFrame).toBeLessThanOrEqual(page.endFrame);
+      if (i > 0) {
+        expect(beats[i].startFrame).toBeGreaterThanOrEqual(beats[i - 1].endFrame);
+      }
+    }
+
+    // No consecutive gap between visible events exceeds 5.0s (150 frames); bounded by 4.5s (135 frames)
+    const events = computePresentationVisibleEventFrames(page, false);
+    expect(events[0]).toBe(page.startFrame);
+    expect(events[events.length - 1]).toBe(page.endFrame);
+    let maxGap = 0;
+    for (let i = 0; i < events.length - 1; i += 1) {
+      maxGap = Math.max(maxGap, events[i + 1] - events[i]);
+    }
+    expect(maxGap).toBeLessThanOrEqual(PRESENTATION_MAX_STATIC_GAP_FRAMES);
+    expect(maxGap).toBeLessThanOrEqual(150); // <= 5.0s at 30fps
+
+    // Check resting vs peak build-up beat rendering: structural cues animate while text & layout stay fixed
+    const firstBeat = beats[0];
+    const peakFrame = firstBeat.startFrame + PRESENTATION_BUILD_BEAT_RISE_FRAMES + 4;
+    const afterSettleFrame = firstBeat.startFrame + PRESENTATION_BUILD_BEAT_TOTAL_FRAMES + 2;
+    expect(evaluatePresentationBuildBeat(peakFrame, firstBeat, page.endFrame).intensity).toBe(1);
+    expect(evaluatePresentationBuildBeat(afterSettleFrame, firstBeat, page.endFrame).active).toBe(false);
+
+    const restHtml = renderWithLayout(<PresentationPage page={page} frame={page.startFrame + 30} />, LAYOUTS.youtube_long);
+    const beatHtml = renderWithLayout(<PresentationPage page={page} frame={peakFrame} />, LAYOUTS.youtube_long);
+    const settledHtml = renderWithLayout(<PresentationPage page={page} frame={afterSettleFrame} />, LAYOUTS.youtube_long);
+
+    expect(restHtml).toContain('data-build-beat="none"');
+    expect(beatHtml).toContain(`data-build-beat="${firstBeat.id}"`);
+    expect(beatHtml).toContain('data-line-build-frame="true"');
+    expect(beatHtml).toContain('data-line-build-underline="true"');
+    expect(beatHtml).toContain('data-line-build-halo="true"');
+    expect(settledHtml).toContain('data-build-beat="none"');
+    expect(settledHtml).not.toContain('data-line-build-frame="true"');
+
+    // Zero word-level karaoke highlight, zero active-line background tint, static divider preserved
+    for (const html of [restHtml, beatHtml, settledHtml]) {
+      expect(html).not.toContain('data-active-line-index');
+      expect(html).not.toContain('data-line-state="active"');
+      expect(html).not.toContain('linear-gradient');
+      expect(html).not.toContain('#EAF7F6');
+      expect(html).toMatch(/data-page-divider="true"[^>]*><\/div>/);
+    }
+
+    // Card outer style & text style remain identical between resting and peak beat (zero layout shift, zero text highlight)
+    const extractBoxStyles = (html: string) => ({
+      kicker: html.match(/data-page-kicker="true"[^>]*style="([^"]+)"/)?.[1],
+      title: html.match(/data-page-title="true"[^>]*style="([^"]+)"/)?.[1],
+      divider: html.match(/data-page-divider="true"[^>]*style="([^"]+)"/)?.[1],
+      list: html.match(/data-page-list="true"[^>]*style="([^"]+)"/)?.[1],
+      line0: html.match(/data-page-line-index="0"[^>]*style="([^"]+)"/)?.[1],
+    });
+    expect(extractBoxStyles(beatHtml)).toEqual(extractBoxStyles(restHtml));
+    expect(extractBoxStyles(settledHtml)).toEqual(extractBoxStyles(restHtml));
+    // Text keeps static navy #12304A and fontWeight 700 across beat peak
+    expect(beatHtml).toContain('font-weight:700;line-height:1.18;color:#12304A;flex:1');
+  });
+
+  it('3D.54: applies gentle <=12% split illustration drift without shifting panel box and keeps every PYH-001 16:9 page gap <= 5s', () => {
+    const scenes = pyh001Long.scenes as unknown as Scene[];
+    const contract = pyh001Long.r5_contract as unknown as R5Contract;
+    const repeated = computeRepeatedIllustrationMap(scenes);
+    const timeline = planPresentationTimeline(scenes, contract, repeated, 'youtube_long');
+    const pages = timeline.filter((seg) => seg.kind === 'page').map((seg) => seg.page);
+    expect(pages.length).toBeGreaterThan(5);
+
+    let checkedSplit = false;
+    for (const page of pages) {
+      const events = computePresentationVisibleEventFrames(page, false);
+      for (let i = 0; i < events.length - 1; i += 1) {
+        expect(events[i + 1] - events[i]).toBeLessThanOrEqual(150); // <= 5.0s
+      }
+      if (!checkedSplit && page.layoutKind === 'split' && page.endFrame - page.startFrame >= 240) {
+        checkedSplit = true;
+        const fA = page.startFrame + 30;
+        const fB = page.startFrame + 120;
+        const htmlA = renderWithLayout(<PresentationPage page={page} frame={fA} />, LAYOUTS.youtube_long);
+        const htmlB = renderWithLayout(<PresentationPage page={page} frame={fB} />, LAYOUTS.youtube_long);
+        expect(htmlA).toContain('data-presentation-drift="true"');
+        expect(htmlB).toContain('data-presentation-drift="true"');
+        const boxA = htmlA.match(/data-page-illustration="true"[^>]*style="([^"]+)"/)?.[1];
+        const boxB = htmlB.match(/data-page-illustration="true"[^>]*style="([^"]+)"/)?.[1];
+        expect(boxA).toBe(boxB); // fixed panel coordinates
+        const transformA = htmlA.match(/transform:(translate\([^)]+\) scale\(([\d.]+)\))/)?.[1];
+        const transformB = htmlB.match(/transform:(translate\([^)]+\) scale\(([\d.]+)\))/)?.[1];
+        expect(transformA).toBeTruthy();
+        expect(transformB).toBeTruthy();
+        expect(transformA).not.toBe(transformB);
+        const scaleB = Number(htmlB.match(/scale\(([\d.]+)\)/)?.[1] ?? '0');
+        expect(scaleB).toBeGreaterThanOrEqual(1.04);
+        expect(scaleB).toBeLessThanOrEqual(1.12);
+      }
+    }
+    expect(checkedSplit).toBe(true);
   });
 });

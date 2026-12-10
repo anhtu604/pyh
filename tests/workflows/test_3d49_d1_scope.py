@@ -49,10 +49,9 @@ NOW = datetime(2026, 12, 10, 2, 30, 0, tzinfo=UTC)
 
 ZERO_TEXT_SCENES = ("S01", "S02", "S08", "S10", "S11", "S30")
 EXPECTED_D1_ORDER = ["S31", "S37", "S32", "S43", "S33", "S15"]
-# 3D.52: the unified presentation contract also predicts the motion QA. S01 and S30
-# were measured static in the real PYH-002 r002 render (reviews/motion-report.json);
-# the contract now reports them before rendering. They are motion-only, not D1.
-EXPECTED_MOTION_ONLY = {"S01", "S30"}
+# 3D.54: PresentationPage build-up beats + split illustration drift clear held-page static
+# violations on S01/S30/S31/S32/S37, restoring clean D1-only routing on this fixture.
+EXPECTED_MOTION_ONLY: set[str] = set()
 MOTION_RULE = "r5.motion.static_estimate"
 
 
@@ -483,10 +482,9 @@ def test_3_placeholder_actions_and_d1_surface_together_in_one_brief_and_fallback
     assert "r5.d1.text_fraction" in rules
 
     scenes = storyboard_design.r5_contract_scenes(findings)
-    assert set(scenes) == {"S01", *EXPECTED_D1_ORDER, *EXPECTED_MOTION_ONLY}
-    for clean_scene in ("S02", "S08", "S10", "S11"):
+    assert set(scenes) == {"S01", *EXPECTED_D1_ORDER}
+    for clean_scene in ("S02", "S08", "S10", "S11", "S30"):
         assert clean_scene not in scenes
-    assert {r for row in findings if "S30" in (row.get("scenes") or ()) for r in [row["rule"]]} == {MOTION_RULE}
 
     # 3a. Normal revise_product brief (product_review.revision_notes) includes BOTH + S08 critic issue
     notes = product_review.revision_notes(project)
@@ -633,9 +631,8 @@ def test_4_after_revise_product_with_remaining_d1_blocks_produce_and_reroutes_wi
     guide = read_yaml(logs / "leader-guidance.yaml")
     assert guide["role"] == "storyboard_director"
     assert guide["step"] == "revise_product"
-    assert set(guide["scenes"]) == set(EXPECTED_D1_ORDER) | EXPECTED_MOTION_ONLY
-    # The fixed S01 placeholder is not routed again; S01 stays only for predicted motion.
-    assert "placeholder" not in guide["brief"].split("S01:", 1)[-1].split("\n", 1)[0]
+    assert set(guide["scenes"]) == set(EXPECTED_D1_ORDER)
+    assert "S01" not in guide["scenes"]
     assert "D1 text 1720/4019 (42.8%) exceeds 15%" in guide["brief"]
 
     next_act = decision.next_action(tmp_path, SLUG, now=NOW)
@@ -781,16 +778,13 @@ def test_5_exhausted_unused_illustrations_routes_to_flux_flow_blocks_reuse_and_p
         invoke=invoke_add_flux,
         visual_review_pending=lambda _: False,
     )
-    runner.run_queue(tmp_path, deps, once=True)
+    report = runner.run_queue(tmp_path, deps, once=True)
 
+    assert not report.blocked
     assert prompts_seen and "Cảnh được giao sinh ảnh: S31, S37, S32" in prompts_seen[0]
-    remaining = storyboard_design.r5_contract_findings(rev)
-    # D1 cleared (<= 15%); 3D.52: the same contract still predicts static pages (S01/S30
-    # and the new split pages S31/S32/S37, all measured static in the real render), so
-    # produce is NOT called yet: illustrations alone do not fix a held page.
-    assert {row["rule"] for row in remaining} == {MOTION_RULE}
-    assert set(storyboard_design.r5_contract_scenes(remaining)) == EXPECTED_MOTION_ONLY | {"S31", "S32", "S37"}
-    assert produce_calls == []
+    # 3D.54: D1 cleared (<= 15%) and held PresentationPage build-up + split drift pass motion QA -> enters produce!
+    assert storyboard_design.r5_contract_findings(rev) == []
+    assert produce_calls == [project]
     approval = GateApprovalRecord.model_validate(read_yaml(rev / gate_review.MEDICAL_APPROVAL_ARTIFACT))
     assert gate_review.verify_approval_hashes(rev, approval)["valid"] is True
 

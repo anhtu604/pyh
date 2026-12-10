@@ -5,7 +5,18 @@ import {describe, expect, it, vi} from 'vitest';
 import {LAYOUTS, LayoutContext} from '../layout';
 import {VisualAsset, visualAssetBox} from './VisualAsset';
 import {WhiteboardScene} from '../scenes/WhiteboardScene';
-import {DRIFT_MAX_SCALE, LONG_SCENE_SECONDS, slowDriftTransform} from './slowDrift';
+import {
+  DRIFT_MAX_SCALE,
+  LONG_SCENE_SECONDS,
+  PRESENTATION_DRIFT_CYCLE_SECONDS,
+  PRESENTATION_DRIFT_MAX_SCALE,
+  PRESENTATION_DRIFT_MIN_SCALE,
+  PRESENTATION_DRIFT_MIN_SECONDS,
+  PRESENTATION_DRIFT_PAN_X_PCT,
+  PRESENTATION_DRIFT_PAN_Y_PCT,
+  presentationDriftTransform,
+  slowDriftTransform,
+} from './slowDrift';
 
 const clock = vi.hoisted(() => ({frame: 120}));
 vi.mock('remotion', async (original) => ({
@@ -52,6 +63,45 @@ describe('slowDriftTransform', () => {
       expect(s.scale).toBeLessThanOrEqual(DRIFT_MAX_SCALE + 1e-6);
       expect(s.transform).toContain('scale(');
     }
+  });
+});
+
+describe('presentationDriftTransform (3D.54 split illustration drift)', () => {
+  it('stays inactive below 6s and smoothly drifts within <= 12% zoom with zero dead stops on 8s-26s pages', () => {
+    expect(presentationDriftTransform(30, PRESENTATION_DRIFT_MIN_SECONDS * 30 - 1, 30).active).toBe(false);
+
+    // Overscan at min scale must cover max horizontal pan so edges never pull away inside overflow:hidden
+    expect((PRESENTATION_DRIFT_MIN_SCALE - 1) * 50).toBeGreaterThanOrEqual(PRESENTATION_DRIFT_PAN_X_PCT);
+    expect(PRESENTATION_DRIFT_MAX_SCALE).toBeLessThanOrEqual(1.12);
+
+    const duration = 780; // 26s at 30fps
+    let prev = presentationDriftTransform(0, duration, 30);
+    expect(prev.active).toBe(true);
+
+    for (let f = 15; f <= duration; f += 15) {
+      const cur = presentationDriftTransform(f, duration, 30);
+      expect(cur.active).toBe(true);
+      expect(cur.scale).toBeGreaterThanOrEqual(PRESENTATION_DRIFT_MIN_SCALE - 1e-6);
+      expect(cur.scale).toBeLessThanOrEqual(PRESENTATION_DRIFT_MAX_SCALE + 1e-6);
+      expect(Math.abs(cur.translateX)).toBeLessThanOrEqual(PRESENTATION_DRIFT_PAN_X_PCT + 1e-6);
+      expect(Math.abs(cur.translateY)).toBeLessThanOrEqual(PRESENTATION_DRIFT_PAN_Y_PCT + 1e-6);
+      // Quadrature motion never stalls across any 0.5s sample interval
+      const motionStep =
+        Math.abs(cur.translateX - prev.translateX) +
+        Math.abs(cur.translateY - prev.translateY) +
+        Math.abs(cur.scale - prev.scale) * 100;
+      expect(motionStep).toBeGreaterThan(0.5);
+      // Smooth (no sudden jump between 0.5s samples)
+      expect(motionStep).toBeLessThan(2.5);
+      prev = cur;
+    }
+
+    // Periodic continuity across full cycle boundary
+    const c0 = presentationDriftTransform(0, duration, 30);
+    const c1 = presentationDriftTransform(PRESENTATION_DRIFT_CYCLE_SECONDS * 30, duration, 30);
+    expect(c1.scale).toBeCloseTo(c0.scale, 4);
+    expect(c1.translateX).toBeCloseTo(c0.translateX, 4);
+    expect(c1.translateY).toBeCloseTo(c0.translateY, 4);
   });
 });
 

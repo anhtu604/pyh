@@ -10,7 +10,11 @@ import {
   isDuplicateOrNearDuplicateLine,
 } from './displayText';
 import {isCompleteKeyPoint, R5_KICKERS, resolveKeyPointKicker} from './KeyPointCard';
-import {doesPresentationPageFit} from './presentationPageMetrics';
+import {
+  doesPresentationPageFit,
+  PRESENTATION_BUILD_BEAT_TOTAL_FRAMES,
+  PRESENTATION_MAX_STATIC_GAP_FRAMES,
+} from './presentationPageMetrics';
 import {selectReferenceDistributionMode} from './ReferenceDistribution';
 import {isValidRelativeAssetPath} from './TakeawayCard';
 
@@ -59,6 +63,20 @@ export type PresentationPageSceneSlice = {
   readonly endFrame: number; // global frame
 };
 
+export type PresentationPageBuildBeatTarget = 'line' | 'footer';
+
+export type PresentationPageBuildBeatCue = 'frame' | 'connector';
+
+export type PresentationPageBuildBeat = {
+  readonly id: string;
+  readonly startFrame: number; // global frame
+  readonly endFrame: number; // global frame
+  readonly target: PresentationPageBuildBeatTarget;
+  readonly lineIndex: number;
+  readonly cue: PresentationPageBuildBeatCue;
+  readonly beatIndexInLine: number;
+};
+
 export type PresentationPageModel = {
   readonly id: string;
   readonly layoutKind: 'list' | 'split';
@@ -74,6 +92,8 @@ export type PresentationPageModel = {
   readonly takeawayFooter: PresentationPageFooter | null;
   readonly sceneSlices: readonly PresentationPageSceneSlice[];
   readonly shotIds: readonly string[];
+  /** 3D.54: Structural idea build-up beats keeping gaps <= 4.5s across long spoken spans. */
+  readonly buildBeats?: readonly PresentationPageBuildBeat[];
 };
 
 export type PresentationTimelineSegment =
@@ -707,7 +727,7 @@ const buildPageFromChunks = (
     endFrame: c.endFrame,
   }));
 
-  return {
+  const pageModel: PresentationPageModel = {
     id: `R5_PAGE_${String(pageIndex + 1).padStart(2, '0')}_${first.scene.id}${
       last.scene.id !== first.scene.id ? `_${last.scene.id}` : ''
     }`,
@@ -724,6 +744,11 @@ const buildPageFromChunks = (
     takeawayFooter,
     sceneSlices,
     shotIds: allShots.map((sh) => sh.id),
+  };
+
+  return {
+    ...pageModel,
+    buildBeats: computePresentationPageBuildBeats(pageModel, portrait),
   };
 };
 
@@ -742,6 +767,108 @@ const hasEffectiveFooterForPage = (
     return false;
   }
   return true;
+};
+
+/**
+ * Computes deterministic structural idea build-up beats so no gap between consecutive visible
+ * events on a held PresentationPage exceeds PRESENTATION_MAX_STATIC_GAP_FRAMES (4.5s).
+ * Mirrored identically by Python render/motion_estimate.py.
+ */
+export const computePresentationPageBuildBeats = (
+  page: Pick<PresentationPageModel, 'id' | 'startFrame' | 'endFrame' | 'lines' | 'takeawayFooter' | 'sceneSlices'>,
+  portrait = false,
+): PresentationPageBuildBeat[] => {
+  const {startFrame, endFrame, lines, takeawayFooter} = page;
+  if (endFrame - startFrame <= PRESENTATION_MAX_STATIC_GAP_FRAMES || lines.length === 0) {
+    return [];
+  }
+
+  const hasFooter = hasEffectiveFooterForPage(page, portrait);
+  const anchorSet = new Set<number>([startFrame, endFrame]);
+  for (const line of lines) {
+    if (line.revealFrame > startFrame && line.revealFrame < endFrame) {
+      anchorSet.add(line.revealFrame);
+    }
+  }
+  if (hasFooter && takeawayFooter && takeawayFooter.revealFrame > startFrame && takeawayFooter.revealFrame < endFrame) {
+    anchorSet.add(takeawayFooter.revealFrame);
+  }
+  const anchors = [...anchorSet].sort((a, b) => a - b);
+
+  const beats: PresentationPageBuildBeat[] = [];
+  const lineBeatCounts = new Map<number, number>();
+  let beatCounter = 0;
+
+  for (let idx = 0; idx < anchors.length - 1; idx += 1) {
+    const segStart = anchors[idx];
+    const segEnd = anchors[idx + 1];
+    const gap = segEnd - segStart;
+    if (gap <= PRESENTATION_MAX_STATIC_GAP_FRAMES) {
+      continue;
+    }
+    const intervals = Math.ceil(gap / PRESENTATION_MAX_STATIC_GAP_FRAMES);
+    for (let k = 1; k < intervals; k += 1) {
+      const beatStart = segStart + Math.round((gap * k) / intervals);
+      const beatEnd = Math.min(endFrame, beatStart + PRESENTATION_BUILD_BEAT_TOTAL_FRAMES);
+      const targetsFooter = Boolean(
+        hasFooter && takeawayFooter && beatStart >= takeawayFooter.revealFrame,
+      );
+      let lineIndex = 0;
+      if (targetsFooter) {
+        lineIndex = Math.max(0, lines.length - 1);
+      } else {
+        for (let li = 0; li < lines.length; li += 1) {
+          if (lines[li].revealFrame <= beatStart) {
+            lineIndex = li;
+          }
+        }
+      }
+      const key = targetsFooter ? -1 : lineIndex;
+      const beatIndexInLine = lineBeatCounts.get(key) ?? 0;
+      lineBeatCounts.set(key, beatIndexInLine + 1);
+      beatCounter += 1;
+      beats.push({
+        id: `${page.id}-beat-${beatCounter}`,
+        startFrame: beatStart,
+        endFrame: beatEnd,
+        target: targetsFooter ? 'footer' : 'line',
+        lineIndex,
+        cue: !targetsFooter && lineIndex > 0 ? 'connector' : 'frame',
+        beatIndexInLine,
+      });
+    }
+  }
+
+  return beats;
+};
+
+/**
+ * Returns sorted unique global frame markers of every visible structural event across a page
+ * (page start, line reveals, structural build-up beats, effective footer reveal, page end).
+ */
+export const computePresentationVisibleEventFrames = (
+  page: Pick<
+    PresentationPageModel,
+    'id' | 'startFrame' | 'endFrame' | 'lines' | 'takeawayFooter' | 'sceneSlices' | 'buildBeats'
+  >,
+  portrait = false,
+): number[] => {
+  const beats = page.buildBeats ?? computePresentationPageBuildBeats(page, portrait);
+  const frames = new Set<number>([page.startFrame, page.endFrame]);
+  for (const line of page.lines) {
+    if (line.revealFrame >= page.startFrame && line.revealFrame <= page.endFrame) {
+      frames.add(line.revealFrame);
+    }
+  }
+  if (hasEffectiveFooterForPage(page, portrait) && page.takeawayFooter) {
+    if (page.takeawayFooter.revealFrame >= page.startFrame && page.takeawayFooter.revealFrame <= page.endFrame) {
+      frames.add(page.takeawayFooter.revealFrame);
+    }
+  }
+  for (const beat of beats) {
+    frames.add(beat.startFrame);
+  }
+  return [...frames].sort((a, b) => a - b);
 };
 
 const clipSceneSlicesToRange = (
@@ -893,7 +1020,7 @@ const splitPageToFitHeight = (
       normalizedLines[li] = {...normalizedLines[li], endFrame: Math.min(subEnd, nextReveal)};
     }
 
-    return {
+    const subPage: PresentationPageModel = {
       ...page,
       id: `R5_PAGE_${String(pageIdx + 1).padStart(2, '0')}_${firstSceneId}${
         lastSceneId !== firstSceneId ? `_${lastSceneId}` : ''
@@ -903,6 +1030,11 @@ const splitPageToFitHeight = (
       lines: normalizedLines,
       takeawayFooter: subFooter,
       sceneSlices: subSlices,
+    };
+
+    return {
+      ...subPage,
+      buildBeats: computePresentationPageBuildBeats(subPage, portrait),
     };
   });
 };
