@@ -32,7 +32,6 @@ from healthvideo.workflows import (
     auto_resolution,
     conference_run,
     decision,
-    dev_loop,
     gate_review,
     holds,
     incidents,
@@ -452,7 +451,7 @@ def test_2_legacy_and_new_d1_messages_parse_and_keep_stable_fault_group_across_n
     assert _run_legacy(new_msg_b, "t2") == "retry_requested"
     # 3rd attempt with another changed D1 number MUST hit the 2-per-fault-group cap!
     new_msg_c = new_msg_b.replace("1410/4019 (35.1%)", "1200/4019 (29.9%)")
-    assert _run_legacy(new_msg_c, "t3") == "exhausted"
+    assert _run_legacy(new_msg_c, "t3") == "presentation_warning"
     counts = holds.read_repair(holds.path_for(root_legacy, SLUG))["playbook_auto_counts"][
         repair_service._PRESENTATION_RETRY
     ]
@@ -559,7 +558,7 @@ def test_3_placeholder_actions_and_d1_surface_together_in_one_brief_and_fallback
 
 
 @pytest.mark.usefixtures("fake_factory_wake")
-def test_4_after_revise_product_with_remaining_d1_blocks_produce_and_reroutes_within_budget(
+def test_4_after_revise_product_retries_d1_then_produces_when_budget_spent(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -639,7 +638,7 @@ def test_4_after_revise_product_with_remaining_d1_blocks_produce_and_reroutes_wi
     assert (next_act.kind, next_act.step, next_act.role) == ("run", "revise_product", "storyboard_director")
 
     # 4b. Budget cap enforcement: once 2 dispatches for this D1 group are already consumed,
-    # another partial revise_product turn that STILL leaves D1 > 15% stops without calling produce or awaiting_dev.
+    # a partial turn with D1 still above 15% releases the original or accepted cut for production.
     remaining_inc = storyboard_design.r5_presentation_incident(rev, project_dir=project)
     assert remaining_inc is not None
     # One dispatch was already recorded by reroute above; record the 2nd dispatch to hit MAX_REPAIRS=2.
@@ -675,14 +674,12 @@ def test_4_after_revise_product_with_remaining_d1_blocks_produce_and_reroutes_wi
     deps2 = replace(deps, invoke=invoke_still_failing_d1)
     monkeypatch.setattr(repair_service, "_active", lambda *a, **kw: False)
     report2 = runner.run_queue(tmp_path, deps2, once=True)
+    if not produce_calls:
+        runner.run_queue(tmp_path, deps2, once=True)
 
-    assert produce_calls == []
-    assert SLUG in report2.blocked
-    open_t = incidents.open_tickets(tmp_path)
-    assert len(open_t) == 1
-    assert open_t[0]["code"] == "auto_resolution.presentation_budget.exhausted"
-    assert open_t[0]["klass"] == "content_quality"
-    assert dev_loop.is_doctor_decision_ticket(open_t[0]) is True
+    assert produce_calls == [project]
+    assert SLUG not in report2.blocked
+    assert incidents.open_tickets(tmp_path) == []
     assert decision.next_action(tmp_path, SLUG, now=NOW).kind != "await_dev"
 
 
@@ -938,28 +935,18 @@ def test_6_legacy_total_10_still_delegates_unassigned_d1_scene_to_storyboard_dir
 
 
 @pytest.mark.usefixtures("fake_factory_wake")
-def test_7_exhausted_d1_budget_opens_doctor_decision_not_code_defect_in_both_repair_and_reroute(
+def test_7_exhausted_d1_budget_releases_repairs_without_a_ticket(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(repair_service, "_active", lambda *a, **kw: False)
 
-    def _assert_doctor_decision_stop(root: Path, outcome: str) -> None:
-        assert outcome == "exhausted"
-        assert outcome != "awaiting_dev"
-        open_t = incidents.open_tickets(root)
-        assert len(open_t) == 1
-        ticket = open_t[0]
-        assert ticket["klass"] == "content_quality"
-        assert ticket["klass"] != "code_defect"
-        assert ticket["code"] == "auto_resolution.presentation_budget.exhausted"
-        assert ticket["files"] == []
-        assert dev_loop.is_doctor_decision_ticket(ticket) is True
-        assert dev_loop.select_next_ticket(root, {"tickets": {}}, now=NOW) is None
+    def _assert_warning_release(root: Path, outcome: str) -> None:
+        assert outcome == "presentation_warning"
+        assert incidents.open_tickets(root) == []
         repair_rec = holds.read_repair(holds.path_for(root, SLUG))
-        assert repair_rec["phase"] == "needs_attention"
-        assert "dev_ticket" not in repair_rec
-        assert repair_rec.get("doctor_decision_ticket")
+        assert repair_rec["phase"] == "retry_requested"
+        assert repair_rec.get("presentation_warning_key")
         assert decision.next_action(root, SLUG, now=NOW).kind != "await_dev"
 
     # 7a. _repair_once after 2 dispatches for the same D1 group
@@ -973,7 +960,7 @@ def test_7_exhausted_d1_budget_opens_doctor_decision_not_code_defect_in_both_rep
     incidents.record_attempt(root_a, SLUG, replace(d1_a, input_hash="d1-turn-2"), "dispatched")
     incidents.write_blocked(logs_a / "blocked.txt", d1_a.message, replace(d1_a, input_hash="d1-turn-3"))
 
-    _assert_doctor_decision_stop(root_a, repair_service.repair_once(root_a, SLUG))
+    _assert_warning_release(root_a, repair_service.repair_once(root_a, SLUG))
 
     # 7b. reroute_r5_presentation_after_revise_product after 2 dispatches for the same D1 group
     root_b = tmp_path / "reroute_d1_2"
@@ -986,7 +973,7 @@ def test_7_exhausted_d1_budget_opens_doctor_decision_not_code_defect_in_both_rep
     outcome_b = repair_service.reroute_r5_presentation_after_revise_product(
         root_b, SLUG, proj_b, replace(d1_b, input_hash="d1-turn-3"),
     )
-    _assert_doctor_decision_stop(root_b, outcome_b)
+    _assert_warning_release(root_b, outcome_b)
 
     # 7c. _repair_once enforces 6-per-revision cap across local R5 handoffs (never awaiting_dev)
     root_c = tmp_path / "repair_once_rev_6"
@@ -1019,7 +1006,7 @@ def test_7_exhausted_d1_budget_opens_doctor_decision_not_code_defect_in_both_rep
     assert d1_c is not None
     incidents.write_blocked(logs_c / "blocked.txt", d1_c.message, d1_c)
 
-    _assert_doctor_decision_stop(root_c, repair_service.repair_once(root_c, SLUG))
+    _assert_warning_release(root_c, repair_service.repair_once(root_c, SLUG))
 
 
 # ===========================================================================
@@ -1166,8 +1153,19 @@ def test_9_repeated_no_change_revise_product_with_remaining_r5_caps_agent_invoca
 
     for _tick in range(8):
         runner.run_queue(tmp_path, deps, once=True)
+        if produce_calls:
+            break
 
-    # Strictly capped at AGENT_LOOP_LIMIT (3) — no infinite loop!
+    assert invoke_calls <= incidents.AGENT_LOOP_LIMIT
+    if not with_placeholder:
+        assert produce_calls == [project]
+        assert incidents.open_tickets(tmp_path) == []
+        assert (holds.read_repair(holds.path_for(tmp_path, SLUG)) or {}).get("phase") not in {
+            "needs_attention", "awaiting_dev",
+        }
+        return
+
+    # The non-presentation placeholder contract still has its original no-change limit.
     assert invoke_calls == incidents.AGENT_LOOP_LIMIT
     assert produce_calls == []
     assert incidents.local_r5_production_revision_count(tmp_path, SLUG, REVISION) == 0

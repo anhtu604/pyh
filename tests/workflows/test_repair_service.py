@@ -2111,7 +2111,6 @@ def test_r5_storyboard_repair_routing(tmp_path, monkeypatch, mode):
 def test_runtime_r5_uses_storyboard_budget_for_local_faults(tmp_path, monkeypatch, state, global_fault):
     from healthvideo.workflows import (
         decision,
-        dev_loop,
         holds,
         incidents,
         production_retry,
@@ -2170,21 +2169,19 @@ def test_runtime_r5_uses_storyboard_budget_for_local_faults(tmp_path, monkeypatc
         production_retry.record_failure(tmp_path, project, state, incidents.IncidentError(current))
         incidents.write_blocked(log.with_name('blocked.txt'), message, current)
         if global_fault:
-            assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
-            assert {ticket['incident_key'] for ticket in incidents.open_tickets(tmp_path)} == {current.key()}
+            assert repair.repair_once(tmp_path, slug) == 'presentation_warning'
+            assert incidents.open_tickets(tmp_path) == []
+            repair_record = holds.read_repair(log)
+            assert repair_record['phase'] == 'retry_requested'
+            assert repair_record.get('presentation_warning_key') == current.key()
             assert not guide.exists()
             break
         if index == repair.MAX_REPAIRS:
-            assert repair.repair_once(tmp_path, slug) == 'exhausted'
-            open_tickets = incidents.open_tickets(tmp_path)
-            assert len(open_tickets) == 1
-            ticket = open_tickets[0]
-            assert ticket['klass'] == 'content_quality'
-            assert ticket['code'] == 'auto_resolution.presentation_budget.exhausted'
-            assert ticket['files'] == []
-            assert dev_loop.is_doctor_decision_ticket(ticket) is True
+            assert repair.repair_once(tmp_path, slug) == 'presentation_warning'
+            assert incidents.open_tickets(tmp_path) == []
             repair_record = holds.read_repair(log)
-            assert repair_record['phase'] == 'needs_attention'
+            assert repair_record['phase'] == 'retry_requested'
+            assert repair_record.get('presentation_warning_key') == current.key()
             assert 'dev_ticket' not in repair_record
             assert decision.next_action(tmp_path, slug).kind != 'await_dev'
             break
@@ -2233,12 +2230,12 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
     repair_fault('S01', 20, 55, 'retry_requested')
     for i in range(2, 6 - legacy_count):
         repair_fault(f'S{i:02d}', 0, 75, 'retry_requested')
-    repair_fault('S09', 0, 75, 'exhausted')
+    repair_fault('S09', 0, 75, 'presentation_warning')
     assert repair.doctor_questions.open_question(tmp_path, project.name) is None
-    open_tickets = repair.incidents.open_tickets(tmp_path)
-    assert len(open_tickets) == 1
-    assert open_tickets[0]['klass'] == 'content_quality'
-    assert open_tickets[0]['code'] == 'auto_resolution.presentation_budget.exhausted'
+    assert repair.incidents.open_tickets(tmp_path) == []
+    repair_rec = repair.holds.read_repair(record)
+    assert repair_rec['phase'] == 'retry_requested'
+    assert repair_rec.get('presentation_warning_key')
     counts = read_hold_yaml(record)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
     assert counts['total'] == sum(counts['by_fault'].values()) == 6
     assert counts['by_fault'].get('legacy', 0) == legacy_count

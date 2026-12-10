@@ -21,6 +21,7 @@ projects/**/workflow/staged-ai-clips/
 projects/**/publish/
 projects/**/source-documents/
 projects/**/reviews/*.html
+projects/**/reviews/warnings/
 projects/**/evidence/source-cache/
 projects/**/.healthvideo/
 

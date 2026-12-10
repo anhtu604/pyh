@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 from collections.abc import Mapping
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 from urllib.parse import urlsplit
@@ -68,6 +71,7 @@ from healthvideo.storage.files import (
     read_agent_yaml,
     read_yaml,
     sha256_file,
+    write_text_atomic,
     write_yaml_atomic,
 )
 from healthvideo.storage.immutable import write_yaml_once
@@ -226,6 +230,56 @@ def r5_reviewed_paths(revision_root: Path, *, include_illustrations: bool = Fals
     return paths
 
 
+PRESENTATION_WARNING_RULES = frozenset({
+    'motion', 'r5.motion.*', 'r5.visual_gap', 'r5.d1.*', 'r5.d2.*',
+    'visual.illustration_reuse', 'visual.duplicate_bytes',
+    'visual.illustration_prompt_mismatch', 'visual.shared_prompt',
+    'visual.asset_reuse', 'visual.storyshot_share',
+})
+VIDEO_QA_BLOCKER_RULES = frozenset({
+    'checks.output_exists', 'media_probe', 'clip_media_probes',
+    'frame_qa.black', 'frame_qa.silence', 'frame_qa.true_peak',
+    'errors', 'status.error', 'status.invalid', 'status.failed',
+})
+PRESENTATION_WARNINGS = 'reviews/presentation-warnings.json'
+
+
+def is_presentation_warning(rule: object) -> bool:
+    return isinstance(rule, str) and any(
+        rule.startswith(entry[:-1]) if entry.endswith('.*') else rule == entry
+        for entry in PRESENTATION_WARNING_RULES
+    )
+
+
+def presentation_warning_only(failure) -> bool:
+    rows = (failure.details or {}).get('findings') or ()
+    return bool(rows) and all(
+        isinstance(row, Mapping) and is_presentation_warning(row.get('rule')) for row in rows
+    )
+
+
+def validate_rendered_r5_quality(report: QualityReport) -> list[dict[str, Any]]:
+    from healthvideo.workflows.incidents import IncidentError, ValidationIncidentError
+
+    try:
+        validate_r5_quality(report, estimated=False)
+    except IncidentError as error:
+        rows = (error.incident.details or {}).get('findings') or []
+        blockers = [row for row in rows if not is_presentation_warning(row.get('rule'))]
+        if not rows:
+            raise
+        if blockers:
+            from dataclasses import replace
+
+            raise ValidationIncidentError(replace(
+                error.incident,
+                details={'findings': blockers},
+                message='R5 quality failed:\n' + '\n'.join(row['message'] for row in blockers),
+            )) from error
+        return rows
+    return []
+
+
 def validate_r5_render_report(revision_root: Path, run_dir: Path | None = None) -> None:
     """Recompute the same aligned validator and bind it to the actual rendered input."""
     run_dir = run_dir or revision_root / "renders"
@@ -239,7 +293,7 @@ def validate_r5_render_report(revision_root: Path, run_dir: Path | None = None) 
     render_input = RenderInput.model_validate(data)
     resolved = resolve_r5_shots(render_input)
     measured = measure_r5_quality(resolved)
-    validate_r5_quality(measured, estimated=False)
+    validate_rendered_r5_quality(measured)
     if (render_input.quality_profile != "r5_v1" or render_input.r5_contract != approved.r5_contract
             or canonical_json_hash(report.get("quality")) != canonical_json_hash(measured.model_dump(mode="json"))
             or report.get("input_hash") != manifest.get("input_hash")
@@ -830,6 +884,7 @@ def approve_gate(
             pronunciation_module.PRONUNCIATION_PROFILE_PATH
         )
 
+    warnings = []
     if kind is GateKind.VIDEO:
         if external:
             from healthvideo.workflows.produce import (
@@ -887,6 +942,8 @@ def approve_gate(
     if kind is GateKind.VIDEO:
         product_review.require_passed_review(project_dir)
 
+    if kind is GateKind.VIDEO:
+        warnings = refresh_presentation_warnings(revision_root)
     record = GateApprovalRecord(
         kind=kind,
         reviewer=reviewer,
@@ -907,6 +964,7 @@ def approve_gate(
     )
     changed = transition_v2(project, _GATE_APPROVED_STATE[kind], context)
     write_yaml_atomic(project_dir / "project.yaml", changed.model_dump(mode="json"))
+    _record_presentation_decisions(project_dir, warnings, now)
     remember(project_dir, gate=kind.value, revision=project.active_revision,
              kind="approve_note", text=note, reviewer=reviewer, at=now)
     return record
@@ -976,6 +1034,335 @@ def motion_qa_violations(revision_root: Path) -> list[dict[str, Any]]:
     return result
 
 
+def _qa_json(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+@lru_cache(maxsize=32)
+def _render_hash(video: Path, size: int, modified: int, changed: int) -> str:
+    return sha256_file(video)
+
+
+def _warning_report(revision_root: Path) -> dict[str, Any]:
+    video = revision_root / 'renders/video.mp4'
+    report = _qa_json(revision_root / PRESENTATION_WARNINGS)
+    if not report:
+        return {}
+    try:
+        stat = video.stat()
+        digest = _render_hash(video, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    except OSError:
+        return {}
+    return report if report.get('video_sha256') == digest else {}
+
+
+def video_qa_warnings(revision_root: Path) -> list[dict[str, Any]]:
+    """Read presentation evidence belonging to the current cut."""
+    return _warning_report(revision_root).get('warnings', [])
+
+
+def _warning_time(seconds: float) -> str:
+    minutes, remaining = divmod(int(seconds), 60)
+    return f'{minutes:02d}:{remaining:02d}'
+
+
+def _fmt_vi(value: float, digits: int = 1) -> str:
+    return f'{round(float(value), digits):g}'.replace('.', ',')
+
+
+def _warning_rows(revision_root: Path, digest: str) -> list[dict[str, Any]]:
+    from healthvideo.domain.quality_standards import (
+        D1_MAX_TEXT_PERCENT,
+        D1_MAX_TEXT_SECONDS,
+        D2_ACTION_STEP_SECONDS,
+        D2_LONG_SHOT_MIN_STEPS,
+        D2_LONG_SHOT_SECONDS,
+        D2_MECHANISM_MEDIAN_SECONDS,
+        D2_STORY_MEDIAN_SECONDS,
+        D2_STORY_P90_MAX_SECONDS,
+        illustration_integrity_findings,
+        render_input_presentation_findings,
+    )
+    from healthvideo.render.quality import d1_scene_contributions
+    from healthvideo.workflows.incidents import IncidentError
+    from healthvideo.workflows.storyboard_design import presentation_contract_findings
+
+    data = _qa_json(revision_root / 'renders/render-input.json')
+    timing = _qa_json(revision_root / 'renders/scene-timing.json')
+    fps = data.get('fps') or timing.get('fps') or 30
+    frames = {
+        row['scene_id' if 'scene_id' in row else 'id']: (
+            row['start_frame'] / fps, (row['start_frame'] + row['duration_frames']) / fps,
+        )
+        for row in (data.get('scenes') or timing.get('scenes') or ())
+    }
+    rows: list[dict[str, Any]] = []
+
+    def add(rule: str, scene: str, reason: str, measurement: dict, start=None, end=None) -> None:
+        if not isinstance(scene, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', scene):
+            return
+        scene_start, scene_end = frames.get(scene, (None, None))
+        start = scene_start if start is None else max(start, scene_start or 0)
+        end = scene_end if end is None else min(end, scene_end if scene_end is not None else end)
+        if start is None or end is None or start >= end:
+            return
+        row = {
+            'rule': rule, 'scene_id': scene, 'reason': reason, 'measurement': measurement,
+            'start_s': start, 'end_s': end, 'start': _warning_time(start), 'end': _warning_time(end),
+        }
+        if row not in rows:
+            rows.append(row)
+
+    motion = _qa_json(revision_root / 'reviews/motion-report.json') or _qa_json(
+        revision_root / 'renders/motion-report.json',
+    )
+    rendered_motion = bool(motion) and motion.get('video_sha256', digest) == digest
+    if rendered_motion:
+        for item in motion_qa_violations(revision_root):
+            duration, limit = item['duration_s'], item['limit_s']
+            reason = 'Cảnh đứng hình quá giới hạn.'
+            if duration is not None and limit is not None:
+                reason = f'Đứng yên {_fmt_vi(duration)} s, giới hạn {_fmt_vi(limit)} s.'
+            add('motion', item['scene_id'], reason, {'duration_s': duration, 'limit_s': limit},
+                item['start_s'], item['end_s'])
+
+    # Use real measurements wherever a rendered R5 report is available.
+    findings = [
+        row for row in presentation_contract_findings(revision_root)
+        if is_presentation_warning(row.get('rule'))
+        and not (rendered_motion and row['rule'].startswith('r5.motion.'))
+    ]
+    board_path = revision_root / 'storyboard/storyboard.yaml'
+    manifest_path = revision_root / 'assets/asset-manifest.yaml'
+    if data.get('quality_profile') == 'r5_v1' and board_path.is_file() and manifest_path.is_file():
+        try:
+            board = Storyboard.model_validate(read_yaml(board_path), context={'allow_legacy_render_parity': True})
+            manifest = load_asset_manifest(manifest_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            board = None
+            manifest = None
+        if board is not None and manifest is not None:
+            findings.extend(
+                row for row in illustration_integrity_findings(board, manifest, revision_root=revision_root)
+                if row.get('severity') == 'warning' and is_presentation_warning(row.get('rule'))
+            )
+    report = None
+    if data.get('quality_profile') == 'r5_v1':
+        try:
+            # Runtime findings are deliberately excluded from the saved quality report.
+            # Re-measure the aligned render input to retain individual D1/D2 intervals.
+            report = measure_r5_quality(resolve_r5_shots(RenderInput.model_validate(data)))
+            measured_findings = validate_rendered_r5_quality(report)
+        except (IncidentError, ValueError):
+            # Legacy evidence may predate the current render schema. Gate validation is separate.
+            report = None
+        else:
+            findings = [row for row in findings if not row['rule'].startswith(('r5.d1.', 'r5.d2.'))]
+            for index, row in enumerate(measured_findings):
+                interval = (re.search(r'frame \[(\d+),(\d+)\)', report.issues[index])
+                            if index < len(report.issues) else None)
+                findings.append({**row, **({
+                    'start_frame': int(interval[1]), 'end_frame': int(interval[2]),
+                } if interval else {})})
+    if data.get('quality_profile') == 'r5_v1':
+        findings.extend(
+            row for row in render_input_presentation_findings(data) if is_presentation_warning(row.get('rule'))
+        )
+    text_by_scene = {c.scene_id: c.text_frames / fps for c in d1_scene_contributions(report)} if report else {}
+    labels = {
+        'visual.illustration_reuse': 'Ảnh minh họa đã dùng ở cảnh khác.',
+        'visual.duplicate_bytes': 'Tệp ảnh trùng nội dung với ảnh minh họa khác.',
+        'visual.illustration_prompt_mismatch': 'Ảnh minh họa chưa khớp nội dung lời đọc.',
+        'visual.shared_prompt': 'Các ảnh minh họa dùng chung mô tả.',
+        'visual.asset_reuse': 'Cùng một tài nguyên hình xuất hiện ở nhiều cảnh.',
+        'visual.storyshot_share': 'Tỷ lệ cảnh kể chuyện bằng hình vượt giới hạn.',
+        'r5.visual_gap': 'Khoảng trống thay đổi hình quá 6 s.',
+        'r5.d1.continuous_text': 'Chữ hiển thị liên tục quá lâu.',
+        'r5.d2.long_shot': 'Cảnh cơ chế dài cần lý do và đủ bước nhân quả.',
+        'r5.d2.step_duration': 'Thời lượng bước nhân quả ngoài khoảng quy định.',
+        'r5.d2.step_onsets': 'Khoảng cách giữa hai bước nhân quả ngoài khoảng quy định.',
+        'r5.d2.causal_gap': 'Khoảng trống giữa các chuyển động nhân quả quá dài.',
+    }
+    for finding in findings:
+        rule = finding['rule']
+        scenes = finding.get('scenes') or ()
+        measurement = {'chi_tiet': finding.get('message', '')}
+        reason = labels.get(rule, 'Thời lượng hiển thị chữ ngoài giới hạn.')
+        if rule == 'r5.d1.text_fraction':
+            percent = (round(report.numerator_frames * 100 / max(1, report.denominator_frames), 1)
+                       if report else finding.get('d1_percent'))
+            measurement.update(percent=percent, limit_percent=D1_MAX_TEXT_PERCENT)
+            reason = f"Tỷ lệ chữ thuần {str(percent).replace('.', ',')}%, giới hạn {D1_MAX_TEXT_PERCENT}%."
+        elif rule.endswith(('.median', '.p90')):
+            kind = rule.split('.')[2]
+            intervals = [shot for shot in report.shot_intervals if shot.kind == kind] if report else []
+            scenes = list(dict.fromkeys(shot.scene_id for shot in intervals)) or scenes or list(frames)
+            if report:
+                stats = getattr(report, kind)
+                if rule.endswith('.p90'):
+                    measurement.update(p90_s=stats.p90_seconds, limit_s=D2_STORY_P90_MAX_SECONDS)
+                    reason = (
+                        f'P90 nhịp kể là {_fmt_vi(stats.p90_seconds)} s, '
+                        f'giới hạn {_fmt_vi(D2_STORY_P90_MAX_SECONDS)} s.'
+                    )
+                else:
+                    bounds = D2_STORY_MEDIAN_SECONDS if kind == 'story' else D2_MECHANISM_MEDIAN_SECONDS
+                    measurement.update(median_s=stats.median_seconds, bounds_s=list(bounds))
+                    reason = (
+                        f'Trung vị thời lượng shot là {_fmt_vi(stats.median_seconds)} s, '
+                        f'khoảng {_fmt_vi(bounds[0])}–{_fmt_vi(bounds[1])} s.'
+                    )
+        elif rule.startswith('r5.motion.'):
+            est_dur = finding.get('estimated_static_s')
+            est_lim = finding.get('limit_s')
+            reason = (
+                f'Ước tính đứng yên {_fmt_vi(est_dur)} s, giới hạn {_fmt_vi(est_lim)} s.'
+                if est_dur is not None and est_lim is not None
+                else 'Ước tính cảnh đứng hình quá giới hạn.'
+            )
+            measurement.update(duration_s=est_dur, limit_s=est_lim)
+        elif rule == 'r5.visual_gap':
+            measurement['limit_s'] = D2_ACTION_STEP_SECONDS[1]
+        elif rule.startswith('r5.d1.'):
+            measurement['limit_s'] = D1_MAX_TEXT_SECONDS
+        elif rule == 'r5.d2.long_shot':
+            measurement.update(limit_s=D2_LONG_SHOT_SECONDS, min_steps=D2_LONG_SHOT_MIN_STEPS)
+        elif rule.startswith('r5.d2.'):
+            measurement['bounds_s'] = list(D2_ACTION_STEP_SECONDS)
+        elif rule == 'visual.illustration_reuse':
+            measurement.update(min_scene_count=2, limit_scene_count=1)
+        elif rule == 'visual.duplicate_bytes':
+            measurement['matching_files'] = 2
+        elif rule == 'visual.shared_prompt':
+            measurement['matching_prompts'] = 2
+        if rule.startswith('visual.'):
+            raw_msg = str(finding.get('message') or '')
+            asset_match = re.search(r"'([^']+)'", raw_msg)
+            share_match = re.search(r'(\d+/\d+\s*\([^)]+\))\s*vượt ngưỡng\s*([^;,.]+)', raw_msg)
+            if rule == 'visual.storyshot_share' and share_match:
+                reason = (
+                    f'Tỷ lệ StoryShot {share_match.group(1).replace(".", ",")} '
+                    f'vượt ngưỡng {share_match.group(2).strip()}.'
+                )
+            elif asset_match:
+                asset_name = Path(asset_match.group(1)).name
+                base = labels.get(rule, 'Tiêu chí hình minh họa chưa đạt.').rstrip('.')
+                reason = f'{base} ({asset_name}).'
+        for scene in scenes:
+            details = dict(measurement)
+            scene_reason = reason
+            if rule == 'r5.d1.text_fraction':
+                details['scene_text_s'] = text_by_scene.get(scene, (finding.get('d1_scene_seconds') or {}).get(scene))
+            shot = next((shot for shot in (report.shot_intervals if report else ())
+                         if shot.scene_id == scene and shot.shot_id == finding.get('shot')), None)
+            start = shot.start_frame / fps if shot else None
+            end = shot.end_frame / fps if shot else None
+            if scene in frames and 'start_frame' in finding:
+                start = frames[scene][0] + finding['start_frame'] / fps
+                end = frames[scene][0] + finding['end_frame'] / fps
+                seconds = (finding['end_frame'] - finding['start_frame']) / fps
+                details['duration_s'] = round(seconds, 3)
+                scene_reason = f'{scene_reason} Đo được {_fmt_vi(seconds, 2)} s.'
+            if rule == 'r5.d1.text_fraction' and report and scene in frames:
+                left, right = frames[scene]
+                overlaps = [(max(left, section.start_frame / fps), min(right, section.end_frame / fps))
+                            for section in report.text_union_intervals
+                            if section.start_frame / fps < right and section.end_frame / fps > left]
+                if overlaps:
+                    start, end = max(overlaps, key=lambda pair: pair[1] - pair[0])
+            add(rule, scene, scene_reason, details, start, end)
+
+    # Some older QA records only retained the failed check without its scene report.
+    qa = _qa_json(revision_root / 'reviews/video-qa.json')
+    failed_checks = {
+        key: value for key, value in qa.items()
+        if is_presentation_warning(key) and isinstance(value, dict) and value.get('passed') is False
+    }
+    checks = qa.get('checks')
+    failed_checks.update({
+        key: {} for key, passed in (checks.items() if isinstance(checks, dict) else ())
+        if is_presentation_warning(key) and passed is False and key not in failed_checks
+    })
+    existing_rules = {row['rule'] for row in rows}
+    for rule, values in failed_checks.items():
+        if rule not in existing_rules:
+            for scene in values.get('scenes') or frames:
+                add(rule, scene, labels.get(rule, 'Báo cáo QA ghi nhận tiêu chí trình bày chưa đạt.'), values)
+    return sorted(rows, key=lambda row: (row['start_s'], row['scene_id'], row['rule']))
+
+
+def refresh_presentation_warnings(revision_root: Path) -> list[dict[str, Any]]:
+    """Write the report and extract one small frame per scene/time, from this exact video."""
+    from healthvideo.render.run import is_mp4_container
+
+    video = revision_root / 'renders/video.mp4'
+    if not video.is_file():
+        return []
+    extract_frames = is_mp4_container(video)
+    current = _warning_report(revision_root)
+    if current and (not extract_frames or all(
+        row.get('image') and (revision_root / row['image']).is_file() for row in current['warnings']
+    )):
+        return current['warnings']
+    digest = sha256_file(video)
+    rows = _warning_rows(revision_root, digest)
+    images: dict[str, str | None] = {}
+    for row in rows:
+        filename = f"{row['scene_id']}-{row['start'].replace(':', '')}.jpg"
+        target = revision_root / 'reviews' / 'warnings' / filename
+        if extract_frames and filename not in images:
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                frame = subprocess.run([
+                    'ffmpeg', '-nostdin', '-v', 'error', '-ss', str(row['start_s']),
+                    '-i', str(video), '-map', '0:v:0', '-frames:v', '1', '-vf',
+                    'scale=320:-2', '-threads', '1', '-q:v', '4', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-',
+                ], capture_output=True, check=True, timeout=20,
+                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
+                if not frame:
+                    raise ValueError('ffmpeg did not return a frame')
+                tmp_target = target.with_suffix('.jpg.tmp')
+                try:
+                    tmp_target.write_bytes(frame)
+                    os.replace(tmp_target, target)
+                finally:
+                    tmp_target.unlink(missing_ok=True)
+            except (OSError, subprocess.SubprocessError, ValueError):
+                images[filename] = None
+            else:
+                images[filename] = target.relative_to(revision_root).as_posix()
+        row['image'] = images.get(filename)
+        row['id'] = canonical_json_hash([digest, row])[:20]
+    write_text_atomic(revision_root / PRESENTATION_WARNINGS, json.dumps({
+        'video_sha256': digest, 'warnings': rows,
+    }, ensure_ascii=False, indent=2) + '\n')
+    warnings_dir = revision_root / 'reviews' / 'warnings'
+    if warnings_dir.is_dir():
+        keep_names = {Path(row['image']).name for row in rows if row.get('image')}
+        for stale in warnings_dir.glob('*.jpg'):
+            if stale.name not in keep_names:
+                stale.unlink(missing_ok=True)
+    return rows
+
+
+def _record_presentation_decisions(project_dir: Path, warnings: list[dict[str, Any]], now: datetime) -> None:
+    if not warnings:
+        return
+    path = project_dir.parent.parent / 'topics/logs/presentation-warning-decisions.jsonl'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = [json.dumps({
+        'project': project_dir.name, 'date': now.isoformat(), 'rule': row['rule'],
+        'scene_id': row['scene_id'], 'measurement': row['measurement'],
+    }, ensure_ascii=False) for row in warnings]
+    # One append per approval, so concurrent projects cannot interleave individual rows.
+    with path.open('ab', buffering=0) as stream:
+        stream.write(('\n'.join(rows) + '\n').encode('utf-8'))
+
+
 def video_qa_blockers(revision_root: Path) -> list[str]:
     """Return non-overridable video QA blockers (excluding doctor-acceptable pronunciation)."""
     qa_path = revision_root / 'reviews/video-qa.json'
@@ -1007,28 +1394,38 @@ def video_qa_blockers(revision_root: Path) -> list[str]:
         pron_blocked = True
 
     blockers: list[str] = []
+    warning_failed = False
     checks = qa.get('checks')
     if isinstance(checks, Mapping):
         for key, passed in checks.items():
             if passed is False:
-                blockers.append(f'checks.{key}: không đạt')
-    for key, value in qa.items():
-        if key == 'pronunciation':
-            continue
-        if isinstance(value, Mapping) and value.get('passed') is False:
-            if key == 'motion':
-                violations = motion_qa_violations(revision_root)
-                scenes = [row['scene_id'] for row in violations]
-                count = len(scenes) or int(value.get('violation_count') or 0)
-                if scenes:
-                    preview = ', '.join(scenes[:5]) + (', …' if len(scenes) > 5 else '')
-                    blockers.append(f'motion: {count} cảnh đứng hình quá giới hạn ({preview})')
-                elif count:
-                    blockers.append(f'motion: {count} cảnh đứng hình quá giới hạn')
+                if is_presentation_warning(key):
+                    warning_failed = True
                 else:
-                    blockers.append('motion: đứng hình quá giới hạn')
+                    blockers.append(f'checks.{key}: không đạt')
+    for key, value in qa.items():
+        if key != 'pronunciation' and isinstance(value, Mapping) and value.get('passed') is False:
+            if is_presentation_warning(key):
+                warning_failed = True
             else:
                 blockers.append(f'{key}: không đạt')
+    clip_probes = qa.get('clip_media_probes')
+    if isinstance(clip_probes, Mapping):
+        for clip_id, probe in clip_probes.items():
+            if isinstance(probe, Mapping) and probe.get('passed') is False:
+                blockers.append(f'clip_media_probes.{clip_id}: không đạt')
+    frame_qa = qa.get('frame_qa') or {}
+    if isinstance(frame_qa, Mapping):
+        clips = frame_qa.get('clips') or {}
+        for cut, report in [('video', frame_qa.get('long')), *(
+            clips.items() if isinstance(clips, Mapping) else ()
+        )]:
+            if isinstance(report, Mapping):
+                blockers.extend(
+                    f"{cut}: {issue.get('kind')} tại {issue.get('at')}"
+                    for issue in report.get('issues') or ()
+                    if isinstance(issue, Mapping) and issue.get('severity') == 'block'
+                )
     errors = qa.get('errors')
     if isinstance(errors, list):
         for err in errors:
@@ -1037,7 +1434,7 @@ def video_qa_blockers(revision_root: Path) -> list[str]:
         blockers.append(f'errors: {errors}')
     if status == 'error':
         blockers.append('status: video QA báo lỗi (error)')
-    if status == 'failed' and not pron_blocked and not blockers:
+    if status == 'failed' and not pron_blocked and not blockers and not warning_failed:
         blockers.append('status: video QA không đạt (failed)')
     return blockers
 

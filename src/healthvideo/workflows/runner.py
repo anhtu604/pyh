@@ -1342,7 +1342,7 @@ def _build_step_prompt(
             if r5_summary:
                 prompt_fields['reject_note'] = (
                     prompt_fields.get('reject_note', '')
-                    + f"\nLỗi hợp đồng R5 đang chặn bước dựng ({', '.join(r5_scenes)}):\n"
+                    + f"\nTiêu chí trình bày R5 cần cải thiện ({', '.join(r5_scenes)}):\n"
                     + r5_summary
                 )
     if rewriting:
@@ -1478,6 +1478,13 @@ def _build_step_prompt(
                 "nếu 6 tiêu chí gốc (`hinh_khop_loi`, `hinh_ro`, `nhip_dung`, `am_thanh_phu_de`, `mo_ket`, `bai_dang`) "
                 "đều đạt >= 7. Không yêu cầu dựng lại video cũ theo mascot Style A hay zoom kính lúp."
             )
+    if step == "product_review":
+        prompt += (
+            "\nĐọc reviews/presentation-warnings.json để biết các cảnh có cảnh báo trình bày. "
+            "Cổng video hiển thị các cảnh này để bác sĩ quyết định. "
+            "Các cảnh báo này không làm trượt Trạm 12. "
+            "Chấm các tiêu chí còn lại và vẫn báo mọi vấn đề y khoa hoặc kỹ thuật có bằng chứng.\n"
+        )
     r5_note = ""
     presentation_contract_note = ""
     if step in {"draft", "revise_medical", "storyboard_design", "shorts_plan", "revise_product"} and (
@@ -2957,6 +2964,10 @@ def _run_agent_invocation(
                     if reroute_outcome == "retry_requested":
                         _mark_advanced(root, entry.slug, report)
                         return "presentation_rerouted", None, None, None
+                    if reroute_outcome == "presentation_warning":
+                        _leader_guidance_path(root, entry.slug).unlink(missing_ok=True)
+                        _mark_advanced(root, entry.slug, report)
+                        return "presentation_rerouted", None, None, None
                     blocked_reason = f"sau revise_product vẫn còn lỗi trình bày R5: {_sanitize_reason(exc)}"
                     _record_outcome(report, entry.slug, "returned_out_of_scope")
                     if mark_blocked_on_failure:
@@ -2968,6 +2979,19 @@ def _run_agent_invocation(
             fail_inc = incidents.exception_incident(
                 exc, revision=_active_revision_id(project_dir), station=step, input_hash=fingerprint,
             )
+            if step == "revise_product" and guidance and guidance.get("step") == step and (
+                fail_inc.code == "scope.no_change" or _is_needs_asset_failure(project_dir, fail_inc)
+            ):
+                from healthvideo.workflows.gate_review import presentation_warning_only
+
+                origin_key = (guidance.get("origin") or {}).get("incident_key", "")
+                origin = incidents.incident_by_key(root, entry.slug, origin_key)
+                if origin and presentation_warning_only(origin):
+                    auto_resolution.release_presentation_warning(root, entry.slug, origin)
+                    _leader_guidance_path(root, entry.slug).unlink(missing_ok=True)
+                    _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
+                    _mark_advanced(root, entry.slug, report)
+                    return "presentation_rerouted", None, None, None
             if fail_inc.target == incidents.Target():
                 fail_inc = replace(fail_inc, target=_step_default_target(step))
             kind = {"transient": "transient", "code_defect": "configuration"}.get(fail_inc.klass, "validation")
@@ -3677,6 +3701,29 @@ def _execute_produce(
             from healthvideo.workflows.produce import sync_presentation_before_produce
 
             sync_presentation_before_produce(project_dir)
+            # Explicit doctor feedback uses the scoped production rework path.
+            if (project_dir / "project.yaml").is_file() and not deps.reject_note(project_dir):
+                from healthvideo.workflows import repair_service, storyboard_design
+                from healthvideo.workflows.gate_review import presentation_warning_only
+
+                try:
+                    layout = resolve_project_layout(project_dir)
+                except (OSError, TypeError, ValueError, yaml.YAMLError):
+                    layout = None
+                finding = (
+                    storyboard_design.r5_presentation_incident(
+                        layout.artifact_root, project_dir=project_dir, blocking_only=True,
+                    )
+                    if layout is not None
+                    else None
+                )
+                if finding and presentation_warning_only(finding):
+                    outcome = repair_service.reroute_r5_presentation_after_revise_product(
+                        root, entry.slug, project_dir, finding,
+                    )
+                    if outcome == "retry_requested":
+                        _mark_advanced(root, entry.slug, report)
+                        return None, "Đã giao sửa trình bày trước khi dựng.", None
             try:
                 produce(project_dir)
             except Exception as exc:  # noqa: BLE001
@@ -4589,6 +4636,50 @@ def _run_topic(
                         remaining_assets = (invoke_meta or {}).get("remaining_asset_scenes")
                         target_changed = (invoke_meta or {}).get("target_changed", True)
                         agent_reason = str((invoke_meta or {}).get("agent_reason") or "").strip()
+                        if remaining_assets is not None or not target_changed:
+                            from healthvideo.workflows import storyboard_design
+                            from healthvideo.workflows.gate_review import (
+                                presentation_warning_only,
+                            )
+
+                            try:
+                                layout = (
+                                    resolve_project_layout(project_dir)
+                                    if (project_dir / "project.yaml").is_file()
+                                    else None
+                                )
+                            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                                layout = None
+                            finding = (
+                                storyboard_design.r5_presentation_incident(
+                                    layout.artifact_root, project_dir=project_dir, blocking_only=True,
+                                )
+                                if layout is not None
+                                else None
+                            )
+                            repair = holds.read_repair(holds.path_for(root, entry.slug))
+                            origin = incidents.incident_by_key(root, entry.slug, repair.get("incident_key", ""))
+                            warning_assignment = (
+                                origin is not None and presentation_warning_only(origin)
+                                or bool(used_guidance and used_guidance.get("source") == "leader-repair"
+                                        and not used_guidance.get("question_id"))
+                            )
+                            if finding and warning_assignment and presentation_warning_only(finding):
+                                if remaining_assets is not None:
+                                    auto_resolution.release_presentation_warning(root, entry.slug, finding)
+                                    reroute = "presentation_warning"
+                                else:
+                                    from healthvideo.workflows.repair_service import (
+                                        reroute_r5_presentation_after_revise_product,
+                                    )
+
+                                    reroute = reroute_r5_presentation_after_revise_product(
+                                        root, entry.slug, project_dir, finding,
+                                    )
+                                if reroute == "presentation_warning":
+                                    _leader_guidance_path(root, entry.slug).unlink(missing_ok=True)
+                                _mark_advanced(root, entry.slug, report)
+                                break
                         if remaining_assets is not None:
                             from healthvideo.workflows.repair_service import (
                                 ask_after_existing_asset_repair,
@@ -4716,7 +4807,11 @@ def _run_topic(
                             if rev_root is not None
                             else None
                         )
-                        if remaining_r5 is not None:
+                        from healthvideo.workflows.gate_review import (
+                            presentation_warning_only,
+                        )
+
+                        if remaining_r5 is not None and not presentation_warning_only(remaining_r5):
                             active_guide = _active_leader_guidance(root, project_dir)
                             if not target_changed and active_guide and active_guide.get("step") == "revise_product":
                                 break

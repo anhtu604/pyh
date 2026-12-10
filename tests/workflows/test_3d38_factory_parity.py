@@ -79,7 +79,7 @@ def _seed_pyh001_real_project(
     # A 6-scene excerpt has higher card density than the full 51-scene video; keep real r5_v1
     # contract validation active while bypassing whole-video D1/D2 ratio thresholds.
     monkeypatch.setattr(r5_quality, "validate_r5_quality", lambda *a, **k: None)
-    monkeypatch.setattr(produce, "validate_r5_quality", lambda *a, **k: None)
+    monkeypatch.setattr(produce, "validate_rendered_r5_quality", lambda *a, **k: [])
     ex = _load_excerpt("pyh001_rev004_excerpt.yaml")
     project = create_v2_project_fixture(root / "projects", state=state)
     rev = project / "revisions/001"

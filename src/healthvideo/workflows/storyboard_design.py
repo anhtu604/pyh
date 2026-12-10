@@ -324,28 +324,8 @@ def _validate_with_style_and_layout(
         )
     except (incidents.IncidentError, ValueError) as exc:
         layout_exc = exc
-    # 3D.52: the same presentation contract as revise_product/produce; the layout check
-    # above already covers R5/D1/D2, so only the motion estimate is added here.
-    motion_rows = [
-        row for row in presentation_contract_findings(
-            revision, storyboard, asset_manifest=assets.model_dump(mode="json"),
-        )
-        if row.get("rule") == "r5.motion.static_estimate"
-    ]
-    if motion_rows:
-        prior = (layout_exc.incident.details or {}).get("findings") or () if isinstance(
-            layout_exc, incidents.IncidentError) else ()
-        motion_scenes = [s for row in motion_rows for s in row["scenes"]]
-        layout_exc = incidents.validation_error(
-            "storyboard_design",
-            "r5.presentation",
-            incidents.Target(file="storyboard/storyboard.yaml",
-                             scene=motion_scenes[0] if len(motion_scenes) == 1 else None),
-            "\n".join([*([str(layout_exc)] if layout_exc is not None else []), "R5 motion estimate failed:",
-                       *(f"Scene {row['scenes'][0]} shot *: {row['message']}; owner=storyboard_director"
-                         for row in motion_rows)]),
-            details={"findings": [*(dict(f) for f in prior if isinstance(f, Mapping)), *motion_rows]},
-        )
+    # Motion estimates remain in presentation_contract_findings and the repair brief.
+    # They do not prevent a structurally valid storyboard from reaching medical review.
     if style_exc is not None and layout_exc is not None:
         combined_findings: list[dict] = [
             {
@@ -1067,12 +1047,11 @@ def r5_presentation_incident(
     project_dir: Path | None = None,
     blocking_only: bool = True,
 ) -> incidents.Incident | None:
-    """Build a structured ``r5.presentation`` incident when blocking R5 contract or real-timed D1/D2 checks fail.
+    """Build an R5 repair assignment from the current storyboard and timing.
 
-    When ``blocking_only=True`` (the default):
-    - R5 contract findings always block.
-    - R5 quality findings measured from real saved timing (``quality_estimated=False``) block.
-    - R5 quality findings measured only from estimated timing (``quality_estimated=True``) do NOT block.
+    The default uses the contract and quality findings measured from saved voice timing.
+    Passing blocking_only=False also includes estimated quality for repair guidance.
+    The presentation warning rule set determines whether the incident can stop production.
     """
     if not isinstance(revision_root, Path):
         return None

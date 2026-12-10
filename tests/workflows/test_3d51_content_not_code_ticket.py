@@ -358,3 +358,29 @@ def test_e_exhausted_visual_budget_never_becomes_code_defect_ticket(tmp_path: Pa
     assert dev_loop.is_doctor_decision_ticket(dd_ticket) is True
     assert not any(t.get("klass") == "code_defect" for t in incidents.open_tickets(tmp_path))
     assert decision.next_action(tmp_path, PYH002_SLUG, now=NOW).kind != "await_dev"
+
+
+
+def test_exhausted_warning_releases_existing_ticket_without_creating_another(tmp_path: Path) -> None:
+    project = _seed_production_project(tmp_path, PYH002_SLUG, "002", ["S30", "S35"])
+    failure = incidents.Incident(
+        revision="002", station="produce", code="r5.presentation",
+        target=incidents.Target(file="storyboard/storyboard.yaml", scene="S30"),
+        input_hash="1" * 64, klass="deterministic_data",
+        message="R5 storyboard contract failed:\nẢnh cảnh S30 bị trùng.",
+        details={"findings": [{
+            "rule": "visual.duplicate_bytes", "scenes": ["S30"], "message": "Ảnh cảnh S30 bị trùng.",
+        }]},
+    )
+    path = incidents.open_ticket(tmp_path, PYH002_SLUG, failure, cause=failure.message, files=())
+    from healthvideo.workflows import auto_resolution
+
+    result = auto_resolution.auto_resolve(
+        tmp_path, PYH002_SLUG, failure, infer_owner=False, presentation_budget_exhausted=True,
+    )
+    assert result.ticket_id is None and not result.doctor_decision
+    assert incidents.read_ticket(tmp_path, path.stem)["status"] == "obsolete"
+    assert incidents.open_tickets(tmp_path) == []
+    record = holds.read_repair(holds.path_for(tmp_path, project.name))
+    assert record["phase"] == "retry_requested"
+    assert record["presentation_warning_key"] == failure.key()

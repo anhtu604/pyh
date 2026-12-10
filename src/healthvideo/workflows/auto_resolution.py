@@ -622,6 +622,21 @@ def auto_resolve(
                                   evidence=(*failure.evidence, *missing))
         if retry_existing:
             return Resolution()
+        from healthvideo.workflows.gate_review import presentation_warning_only
+
+        if (
+            layout
+            and layout.manifest.state in {
+                WorkflowState.MEDICALLY_APPROVED,
+                WorkflowState.PRODUCTION_IN_PROGRESS,
+                WorkflowState.NEEDS_PRODUCTION_REVISION,
+                WorkflowState.AWAITING_VIDEO_REVIEW,
+            }
+            and failure.station == 'produce'
+            and presentation_warning_only(failure)
+        ):
+            release_presentation_warning(root, slug, failure)
+            return Resolution()
         exhausted_stage = incidents.review_stage(failure, exhausted=True)
         is_presentation_exhausted = bool(
             presentation_budget_exhausted
@@ -755,126 +770,36 @@ def migrate_question(root: Path, slug: str, question: dict) -> None:
     doctor_questions.supersede(root, slug, reason=reason, expected_id=qid)
 
 
-def _motion_repair_brief(
-    violations: Sequence[dict],
-) -> str:
-    scenes = [str(row['scene_id']) for row in violations]
-    lines = [
-        f"QA chuyển động (motion) không đạt: {len(scenes)} cảnh đứng hình vượt giới hạn.",
-        'Cảnh được giao: ' + ', '.join(scenes) + '.',
-        (
-            'Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn để thêm chuyển động/'
-            'biến đổi hình ảnh dưới giới hạn đứng hình. Giữ nguyên lời đọc, trường y khoa và mã dùng chung.'
-        ),
-        'Chi tiết từng cảnh vi phạm:',
-    ]
-    for row in violations:
-        sid = row['scene_id']
-        dur = row.get('duration_s')
-        lim = row.get('limit_s')
-        start = row.get('start_s')
-        end = row.get('end_s')
-        vis = row.get('visual')
-        detail = f'- {sid}:'
-        if dur is not None and lim is not None:
-            detail += f' đứng hình {float(dur):.1f}s (giới hạn {float(lim):.1f}s)'
-        elif lim is not None:
-            detail += f' vượt giới hạn đứng hình ({float(lim):.1f}s)'
-        else:
-            detail += ' đứng hình quá giới hạn'
-        if start is not None and end is not None:
-            detail += f', đoạn {float(start):.1f}s–{float(end):.1f}s'
-        if vis:
-            detail += f', visual={vis}'
-        lines.append(detail)
-    return '\n'.join(lines)
+def release_presentation_warning(root: Path, slug: str, failure: incidents.Incident) -> None:
+    """Retain the current measurements and allow the runner to produce this storyboard."""
+    from healthvideo.workflows import production_retry
 
-
-def route_video_qa_blockers(
-    root: Path,
-    project_dir: Path,
-    *,
-    blockers: Sequence[str] | None = None,
-) -> Resolution:
-    """Delegate motion QA presentation failures to ``storyboard_director`` via ``revise_product``.
-
-    Never opens a ``code_defect`` ticket because motion violations are presentation defects.
-    """
-    from healthvideo.workflows import (
-        external_revision,
-        gate_review,
-        production_retry,
-        repair_service,
+    path = holds.path_for(root, slug)
+    record = holds.read_repair(path)
+    if record.get('revision') != failure.revision:
+        record = {'revision': failure.revision, 'attempts': 0}
+    if record.get('presentation_warning_key') == failure.key():
+        production_retry.clear_retry(root, slug)
+        holds.clear_retry_holds(root, slug, keep_model=True)
+        return
+    incidents.record_evidence(root, slug, failure)
+    record.update(
+        phase='retry_requested', incident_key=failure.key(), presentation_warning_key=failure.key(),
+        retry_requested_at=datetime.now(UTC).isoformat(),
     )
-
-    if not (project_dir / 'project.yaml').is_file():
-        return Resolution()
-    layout = resolve_project_layout(project_dir)
-    revision_root = layout.artifact_root
-    active_blockers = (
-        list(blockers) if blockers is not None else gate_review.video_qa_blockers(revision_root)
-    )
-    if not active_blockers or external_revision.is_external(revision_root):
-        return Resolution()
-    violations = gate_review.motion_qa_violations(revision_root)
-    if not violations:
-        return Resolution()
-    board_path = revision_root / BOARD
-    known: set[str] = set()
-    if board_path.is_file():
-        try:
-            board = read_yaml(board_path)
-            known = {
-                str(row['id'])
-                for row in (board.get('scenes') or ())
-                if isinstance(row, dict) and row.get('id')
-            }
-        except (OSError, ValueError, TypeError, yaml.YAMLError):
-            known = set()
-    scoped_violations = [row for row in violations if not known or row['scene_id'] in known]
-    scenes = [str(row['scene_id']) for row in scoped_violations]
-    if not scenes:
-        return Resolution()
-    if not repair_service._can_delegate_revise_product(layout, 'storyboard_director'):
-        return Resolution()
-
-    slug = project_dir.name
-    revision = layout.manifest.active_revision
-    cause = '; '.join(active_blockers)
-    brief = _motion_repair_brief(scoped_violations)
-    target = incidents.Target(file=BOARD, scene=scenes[0])
-    failure = incidents.Incident(
-        revision=revision,
-        station='produce',
-        code='video_qa.motion',
-        target=target,
-        input_hash=canonical_json_hash(['video_qa.motion', revision, scenes, active_blockers]),
-        klass='content_quality',
-        message=cause,
-        evidence=('reviews/video-qa.json', 'reviews/motion-report.json'),
-        details={'scenes': scenes},
-    )
-    plan = repair_service.Diagnosis(
-        action='delegate',
-        delegate_role='storyboard_director',
-        cause=cause,
-        brief=brief,
-        evidence=['reviews/video-qa.json', 'reviews/motion-report.json'],
-        target=target,
-        scenes=scenes,
-    )
-    role = _delegate(root, slug, layout, plan, failure)
-    if not role:
-        return Resolution()
+    record.pop('attention_reason', None)
+    for ticket in incidents.open_tickets(root):
+        if (ticket.get('slug') == slug and ticket.get('revision') == failure.revision
+                and ticket.get('incident_key') == failure.key()):
+            incidents.mark_ticket_obsolete(
+                root, ticket['id'], reason='Tiêu chí trình bày được hiển thị ở cổng video.', clear_block=False,
+            )
+            record.pop('dev_ticket', None)
+            record.pop('doctor_decision_ticket', None)
+    holds.write_repair(path, record)
     production_retry.clear_retry(root, slug)
     holds.clear_retry_holds(root, slug, keep_model=True)
-    _notice(
-        root,
-        slug,
-        revision,
-        f'Đã giao {role} sửa chuyển động phần trình bày cho các cảnh: {", ".join(scenes)}.',
-    )
-    return Resolution(role=role)
+    _notice(root, slug, failure.revision, 'Tiếp tục dựng. Các lỗi trình bày còn lại sẽ hiện ở cổng video.')
 
 
 def recover_blocked_video_gates(
@@ -906,6 +831,7 @@ def recover_blocked_video_gates(
         revision_root = project_dir / 'revisions' / project.active_revision
         blockers = gate_review.video_qa_blockers(revision_root)
         if not blockers:
+            gate_review.refresh_presentation_warnings(revision_root)
             continue
         reason_text = '; '.join(blockers)
         ctx = TransitionContext(
@@ -936,10 +862,9 @@ def recover_blocked_video_gates(
             project_dir.name,
             project.active_revision,
             (
-                'Video chưa đạt QA nên xưởng tự đưa dự án từ cổng duyệt video về sửa phần trình bày: '
+                'Video chưa đạt QA nên xưởng tự đưa dự án từ cổng duyệt video về sản xuất để xử lý lỗi kỹ thuật: '
                 f'{reason_text}.'
             ),
         )
-        route_video_qa_blockers(root, project_dir, blockers=blockers)
         recovered.append(project_dir.name)
     return recovered

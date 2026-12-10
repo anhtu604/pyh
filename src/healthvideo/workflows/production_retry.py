@@ -503,8 +503,14 @@ def record_failure(
     now = _now()
     incidents._record_attempt_at(root, project_dir.name, incident, "failed", now)
     decision = incidents.preview_decision(root, project_dir.name, incident, now=now)
+    from healthvideo.workflows.gate_review import presentation_warning_only
+
     # The repair worker owns unexpected failures once the runner has published the hold.
-    if decision.action == "ticket" and not incident.code.startswith("unclassified."):
+    if (
+        decision.action == "ticket"
+        and not incident.code.startswith("unclassified.")
+        and not presentation_warning_only(incident)
+    ):
         incidents.open_ticket(root, project_dir.name, incident, cause=incident.message or incident.code)
     holds.set_section(
         path, "production",

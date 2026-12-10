@@ -752,6 +752,43 @@ pre.md{white-space:pre-wrap;word-break:break-word;font-family:'Be Vietnam Pro',s
 /* Backdrop & Review Modal */
 .backdrop{position:fixed;inset:0;z-index:15;display:none;place-items:center;padding:18px;background:rgba(3,6,14,.66);backdrop-filter:blur(6px)}
 .backdrop.show{display:grid}
+#dlg-choices .choice span{display:block;margin-top:2px;color:var(--muted)}
+.qa-warnings{margin:14px 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid color-mix(in srgb,var(--amber) 38%,transparent);background:color-mix(in srgb,var(--amber) 6%,var(--panel-2))}
+.qa-warnings[hidden]{display:none}
+.qa-warnings-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.qa-warnings h3{margin:0;color:var(--amber);font-size:var(--fs-md);font-weight:700;letter-spacing:-.01em}
+.qa-warning-actions{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
+.qa-warning-selected{color:var(--rose);font-weight:700}
+.qa-warning-selected[hidden],.qa-warning-clear[hidden]{display:none}
+.qa-warning-clear{min-height:28px;padding:3px 8px;font-size:var(--fs-xs)}
+.qa-warnings p{margin:6px 0 0;color:var(--muted);font-size:var(--fs-sm);line-height:1.45}
+.qa-warning-now{margin:8px 0 4px;font-size:var(--fs-xs);font-family:'JetBrains Mono',monospace;color:var(--teal);font-variant-numeric:tabular-nums}
+.qa-warning-now[hidden]{display:none}
+.qa-warning-list{list-style:none;margin:10px 0 0;padding:0;max-height:280px;overflow:auto;border-top:1px solid var(--line)}
+.qa-warning-list li{display:grid;grid-template-columns:clamp(80px,22%,120px) minmax(0,1fr);gap:12px;align-items:start;padding:10px 6px;border-bottom:1px solid var(--line);transition:background .16s var(--ease)}
+.qa-warning-list li:last-child{border-bottom:0}
+.qa-warning-list li.is-selected{background:color-mix(in srgb,var(--rose) 9%,transparent);border-radius:var(--r-sm)}
+.qa-warning-thumb{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:var(--r-sm);background:#000;overflow:hidden;cursor:pointer;transition:border-color .16s var(--ease)}
+.qa-warning-thumb:hover{border-color:var(--teal)}
+.qa-warning-frame{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000}
+.qa-warning-empty{display:grid;place-items:center;width:100%;aspect-ratio:16/9;border:1px dashed var(--line-strong);border-radius:var(--r-sm);background:var(--panel);color:var(--faint);font-size:11.5px;text-align:center;padding:4px}
+.qa-warning-body{min-width:0}
+.qa-warning-meta{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.qa-warning-scene{font-family:'JetBrains Mono',monospace;font-size:var(--fs-sm);font-weight:700;color:var(--text)}
+.qa-warning-time{font-family:'JetBrains Mono',monospace;font-size:var(--fs-xs);font-variant-numeric:tabular-nums;min-height:30px;padding:4px 9px}
+.qa-warning-time[aria-pressed="true"]{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);color:var(--text)}
+.qa-warning-fix{display:inline-flex;align-items:center;gap:6px;min-height:30px;margin-left:auto;padding:2px 6px;border-radius:var(--r-sm);font-size:var(--fs-sm);font-weight:600;color:var(--text);cursor:pointer;user-select:none}
+.qa-warning-fix:hover{background:color-mix(in srgb,var(--text) 7%,transparent)}
+.qa-warning-fix input{accent-color:var(--rose);width:15px;height:15px;cursor:pointer}
+.qa-warning-reason{margin:5px 0 0;color:var(--muted);font-size:var(--fs-sm);line-height:1.45;overflow-wrap:anywhere}
+#dlg-warning-video{display:block;width:100%;max-height:240px;margin:6px 0 4px;border-radius:var(--r-sm);border:1px solid var(--line);background:#000}
+#dlg-warning-video[hidden]{display:none}
+.dcard-warn-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0 12px;padding:10px 12px;border-radius:var(--r-md);border:1px solid color-mix(in srgb,var(--amber) 42%,transparent);background:color-mix(in srgb,var(--amber) 8%,var(--panel-2));font-size:var(--fs-sm);color:var(--text)}
+.dcard-warn-bar b{color:var(--amber)}
+@media (max-width:520px){
+  .qa-warning-list li{grid-template-columns:88px minmax(0,1fr);gap:10px}
+  .qa-warning-fix{margin-left:0}
+}
 .modal{width:min(620px,100%);max-height:92vh;overflow:auto;padding:22px;border-radius:18px;background:var(--panel-solid);border:1px solid var(--line-strong)}
 .packet-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0;padding:12px 14px;border-radius:12px;background:rgba(148,173,255,.05);border:1px solid var(--line)}
 .choices{display:grid;gap:8px;margin:6px 0 14px}
@@ -1558,6 +1595,19 @@ body.has-alert-bar .view{top:48px}
       <button class="btn" type="button" id="dlg-open">Mở gói duyệt</button>
     </div>
     <div class="err-box" id="dlg-qa-blockers" role="alert"></div>
+    <section class="qa-warnings" id="dlg-qa-warnings" aria-labelledby="dlg-warning-heading" hidden>
+      <div class="qa-warnings-head">
+        <h3 id="dlg-warning-heading">Cảnh báo trình bày</h3>
+        <div class="qa-warning-actions">
+          <span class="qa-warning-selected" id="dlg-warning-selected" hidden></span>
+          <button class="btn ghost qa-warning-clear" type="button" id="dlg-warning-clear" hidden>Bỏ chọn</button>
+        </div>
+      </div>
+      <p id="dlg-warning-summary"></p>
+      <div class="qa-warning-now" id="dlg-warning-now" hidden></div>
+      <video id="dlg-warning-video" preload="none" controls playsinline aria-label="Xem bản dựng" hidden></video>
+      <ul class="qa-warning-list" id="dlg-warning-list"></ul>
+    </section>
     <div class="choices" id="dlg-choices"></div>
     <div id="dlg-approve">
       <label class="f" for="dlg-note">Ghi chú (không bắt buộc)</label>
@@ -3772,6 +3822,12 @@ function renderDecisionCardSlot(b){
   const decisions = Array.isArray(card.decisions) ? card.decisions : [];
   const checkedList = Array.isArray(card.checked) ? card.checked : [];
   const unverifiedChecks = !isMedical && Array.isArray(card.unverified_checks) ? card.unverified_checks : [];
+  const videoWarnings = !isMedical && Array.isArray(b.video_qa_warnings) ? b.video_qa_warnings : [];
+  const videoWarningsBarHtml = videoWarnings.length ? `
+    <div class="dcard-warn-bar" role="status">
+      <span><b>${videoWarnings.length} cảnh báo trình bày</b> · Không chặn duyệt; bác sĩ có thể xem từng mốc và chọn cảnh cần sửa.</span>
+      <button type="button" class="btn ghost" data-open-video-warnings>Xem &amp; chọn cảnh sửa</button>
+    </div>` : '';
   const unverifiedHtml = unverifiedChecks.length ? `
     <section class="dcard-kp">
       <h4>Cần bác sĩ xem ở cổng video</h4>
@@ -3875,6 +3931,7 @@ function renderDecisionCardSlot(b){
       </div>
       ${followupHtml}
       ${checksHtml ? `<div class="dcard-checks">${checksHtml}</div>` : ''}
+      ${videoWarningsBarHtml}
       ${keyPointsHtml}
       ${unverifiedHtml}
       ${decisions.length && isMedical ? `<h4 class="dcard-sec-title">Điểm khó cần quyết định (${decisions.length})</h4>` : ''}
@@ -3914,6 +3971,9 @@ function renderDecisionCardSlot(b){
   });
   form.querySelectorAll('[data-goto-claim]').forEach(btn => {
     btn.onclick = () => gotoClaim(btn.dataset.gotoClaim);
+  });
+  form.querySelectorAll('[data-open-video-warnings]').forEach(btn => {
+    btn.onclick = () => openReview(b.slug);
   });
 
   const syncDcButton = () => {
@@ -5997,7 +6057,10 @@ function openReview(slug){
   const rawBlockers=Array.isArray(p.video_qa_blockers)?p.video_qa_blockers:(pv&&pv.slug===p.slug&&Array.isArray(pv.video_qa_blockers)?pv.video_qa_blockers:[]);
   const qaBlockers=video?rawBlockers.filter(Boolean):[];
   const hasQaBlocker=qaBlockers.length>0;
+  const rawWarnings=Array.isArray(p.video_qa_warnings)?p.video_qa_warnings:(pv&&pv.slug===p.slug&&Array.isArray(pv.video_qa_warnings)?pv.video_qa_warnings:[]);
+  const warnings=video?rawWarnings:[];
   current={slug:p.slug,revision:p.revision,gate:p.gate,locs,hasQaBlocker};
+  renderGateWarnings(warnings);
   $('dlg-title').textContent=(video?'Duyệt video · ':'Duyệt y khoa · ')+p.title;
   $('dlg-meta').textContent=`${p.slug} · revision ${p.revision}`;
   const qaBox=$('dlg-qa-blockers');
@@ -6043,6 +6106,80 @@ function openReview(slug){
   markSeen(); syncChoice();
   $('dlg').classList.add('show'); setTimeout(()=>$('dlg-open').focus(),50);
 }
+function renderGateWarnings(warnings){
+  $('dlg-qa-warnings').hidden=warnings.length===0;
+  $('dlg-warning-summary').textContent=warnings.length
+    ? `${warnings.length} cảnh báo (không chặn duyệt). Bấm mốc thời gian để xem đúng đoạn, hoặc chọn “Cần sửa” ở các cảnh muốn chỉnh.`:'';
+  $('dlg-warning-now').hidden=true;
+  $('dlg-warning-now').textContent='';
+  const list=$('dlg-warning-list');
+  list.innerHTML=warnings.map(w=>`<li>
+    ${w.image_url
+      ? `<button class="qa-warning-thumb" type="button" data-warning-time="${esc(w.start_s)}" data-warning-label="${esc(w.scene_id)} · ${esc(w.start)}–${esc(w.end)}" aria-label="Mở khung hình cảnh ${esc(w.scene_id)} lúc ${esc(w.start)}"><img class="qa-warning-frame" loading="lazy" alt="Khung hình cảnh ${esc(w.scene_id)}" src="${esc(w.image_url)}"></button>`
+      : '<span class="qa-warning-empty">Chưa có ảnh</span>'}
+    <div class="qa-warning-body"><div class="qa-warning-meta">
+      <span class="qa-warning-scene">${esc(w.scene_id)}</span>
+      <button class="btn qa-warning-time" type="button" aria-pressed="false" data-warning-time="${esc(w.start_s)}" data-warning-label="${esc(w.scene_id)} · ${esc(w.start)}–${esc(w.end)}" aria-label="Xem cảnh ${esc(w.scene_id)} từ ${esc(w.start)}">${esc(w.start)}–${esc(w.end)}</button>
+      <label class="qa-warning-fix"><input type="checkbox" value="${esc(w.id)}" aria-label="Cần sửa cảnh ${esc(w.scene_id)} lúc ${esc(w.start)}">Cần sửa</label>
+    </div><p class="qa-warning-reason">${esc(w.reason)}</p></div></li>`).join('');
+  const seekTo=(trigger)=>{
+    const player=$('dlg-warning-video');
+    const nowBar=$('dlg-warning-now');
+    const sec=Number(trigger.dataset.warningTime);
+    list.querySelectorAll('.qa-warning-time').forEach(b=>b.setAttribute('aria-pressed','false'));
+    const rowTime=trigger.closest('li')?.querySelector('.qa-warning-time');
+    if(rowTime) rowTime.setAttribute('aria-pressed','true');
+    if(nowBar){
+      nowBar.textContent=`Đang xem ${trigger.dataset.warningLabel||''}`;
+      nowBar.hidden=false;
+    }
+    player.hidden=false;
+    const seek=()=>{player.currentTime=sec;};
+    if(!player.getAttribute('src')){
+      player.preload='metadata';
+      player.onloadedmetadata=seek;
+      player.src=`/media/${encodeURIComponent(current.slug)}/video.mp4`;
+    }else if(player.readyState===0){
+      player.onloadedmetadata=seek;
+    }else{
+      seek();
+    }
+    player.scrollIntoView({block:'nearest'});
+    player.focus();
+  };
+  list.querySelectorAll('[data-warning-time]').forEach(button=>button.onclick=()=>seekTo(button));
+  const syncWarningSelection=()=>{
+    const checked=selectedWarnings();
+    list.querySelectorAll('li').forEach(li=>{
+      const cb=li.querySelector('input[type=checkbox]');
+      li.classList.toggle('is-selected',Boolean(cb&&cb.checked));
+    });
+    const badge=$('dlg-warning-selected');
+    const clearBtn=$('dlg-warning-clear');
+    if(badge){
+      badge.hidden=checked.length===0;
+      badge.textContent=checked.length?`Đã chọn sửa: ${checked.length}/${warnings.length}`:'';
+    }
+    if(clearBtn) clearBtn.hidden=checked.length===0;
+  };
+  list.onchange=()=>{
+    syncWarningSelection();
+    if(selectedWarnings().length) $('dlg-choices').querySelector('[value="reject"]').checked=true;
+    syncChoice();
+  };
+  const clearBtn=$('dlg-warning-clear');
+  if(clearBtn){
+    clearBtn.onclick=()=>{
+      list.querySelectorAll('input:checked').forEach(cb=>{cb.checked=false;});
+      syncWarningSelection();
+      syncChoice();
+    };
+  }
+  syncWarningSelection();
+}
+function selectedWarnings(){
+  return [...$('dlg-warning-list').querySelectorAll('input:checked')].map(input=>input.value);
+}
 function markSeen(){
   const ok=current&&seen.has(current.slug+'@'+current.revision);
   $('dlg-packet').classList.toggle('seen',ok);
@@ -6054,7 +6191,12 @@ function syncChoice(){
   $('dlg-reject').hidden=!rej; $('dlg-approve').hidden=rej;
   const s=$('dlg-submit'); s.className='btn '+(rej?'rose':'primary');
   s.textContent=rej?'Gửi yêu cầu sửa':'Xác nhận duyệt';
+  const selected=selectedWarnings().length;
+  const warningFix=rej&&selected>0;
   const hasLocs=Boolean(current&&current.locs&&current.locs.hasAny);
+  $('dlg-loc-picker').hidden=!hasLocs||warningFix;
+  $('dlg-resume').disabled=warningFix;
+  if(warningFix) $('dlg-resume').value='1';
   if(hasLocs){
     const sel=readSelectedLocations($('dlg-loc-list'));
     const cnt=$('dlg-loc-count');
@@ -6064,7 +6206,7 @@ function syncChoice(){
         :'Đã chọn: 0';
       cnt.classList.toggle('has',sel.all.length>0);
     }
-    const locked=rej&&sel.all.length===0;
+    const locked=rej&&!warningFix&&sel.all.length===0;
     const hint=$('dlg-loc-hint');
     if(hint) hint.hidden=!locked;
     s.disabled=locked;
@@ -6072,7 +6214,18 @@ function syncChoice(){
     s.disabled=false;
   }
 }
-function closeReview(){$('dlg').classList.remove('show');$('dlg-pin').value='';current=null}
+function closeReview(){
+  $('dlg').classList.remove('show');
+  $('dlg-pin').value='';
+  const nowBar=$('dlg-warning-now');
+  if(nowBar){nowBar.hidden=true; nowBar.textContent='';}
+  const player=$('dlg-warning-video');
+  player.onloadedmetadata=null;
+  player.removeAttribute('src');
+  player.load();
+  player.hidden=true;
+  current=null;
+}
 $('dlg-reason').oninput=()=>{const re=$('dlg-reject-err'); if(re){re.className='err-box'; re.textContent='';}};
 $('dlg-open').onclick=async()=>{
   if(!current) return;
@@ -6098,7 +6251,10 @@ $('dlg-form').onsubmit=async(e)=>{
   if(act!=='reject'&&!seen.has(current.slug+'@'+current.revision)&&!confirm('Bác sĩ chưa mở gói duyệt của revision này trong app. Vẫn duyệt?')) return;
   let reasonOut=$('dlg-reason').value;
   let payloadLocs={};
-  if(act==='reject'&&current.locs&&current.locs.hasAny){
+  const warningIds=act==='reject'?selectedWarnings():[];
+  if(warningIds.length){
+    payloadLocs={warning_ids:warningIds};
+  }else if(act==='reject'&&current.locs&&current.locs.hasAny){
     const sel=readSelectedLocations($('dlg-loc-list'));
     if(sel.all.length===0){
       if(rejErr){

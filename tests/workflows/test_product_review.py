@@ -1280,14 +1280,16 @@ def test_measured_r5_failure_routes_to_scoped_repair_before_first_product_review
     assert not (rev / pr.LOG).exists()
     assert not (rev / 'reviews/video-approval.yaml').exists()
     if exhausted:
-        # Local visual gap uses 1 attempt; 2nd D2 story median failure exhausts _MAX_TECHNICAL_ATTEMPTS and opens a dev ticket.
+        # Local visual gap uses 1 attempt; 2nd D2 story median warning releases to produce without opening a dev ticket.
         assert edits == ['S19', 'S03']
         assert renders == [WorkflowState.MEDICALLY_APPROVED] * 3
-        assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'awaiting_dev'
-        assert read_hold_yaml(log_dir / repair_service.REPORT)['phase'] == 'awaiting_dev'
+        assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'presentation_warning'
+        repair_rec = read_hold_yaml(log_dir / repair_service.REPORT)
+        assert repair_rec['phase'] == 'retry_requested'
+        assert repair_rec.get('presentation_warning_key')
         tickets = list((tmp_path / 'topics/dev-tickets').glob(f'{project.name}-*.yaml'))
-        assert len(tickets) == 1
-        assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'awaiting_dev'
+        assert tickets == []
+        assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'waiting_retry'
     else:
         assert edits == ['S19']
         assert renders == [WorkflowState.MEDICALLY_APPROVED] * 2

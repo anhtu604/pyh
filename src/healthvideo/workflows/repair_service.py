@@ -139,6 +139,23 @@ _POST_VIDEO_GATE_STATES = frozenset({
     WorkflowState.PACKAGED,
     WorkflowState.PUBLISHED_MANUAL,
 })
+_PRODUCTION_WARNING_STATES = frozenset({
+    WorkflowState.MEDICALLY_APPROVED,
+    WorkflowState.PRODUCTION_IN_PROGRESS,
+    WorkflowState.NEEDS_PRODUCTION_REVISION,
+    WorkflowState.AWAITING_VIDEO_REVIEW,
+})
+
+
+def _is_post_medical_presentation_warning(layout, failure: incidents.Incident | None) -> bool:
+    from healthvideo.workflows.gate_review import presentation_warning_only
+
+    return (
+        failure is not None
+        and layout.manifest.state in _PRODUCTION_WARNING_STATES
+        and failure.station == 'produce'
+        and presentation_warning_only(failure)
+    )
 
 
 class DoctorOption(BaseModel):
@@ -1027,7 +1044,7 @@ def _product_review_presentation_plan(layout, failure: incidents.Incident) -> tu
             r5_findings, revision_root=layout.artifact_root,
         )
         if r5_summary:
-            brief += '\n\nLỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
+            brief += '\n\nTiêu chí trình bày R5 cần cải thiện cùng lượt:\n' + r5_summary
     return Diagnosis(
         action='delegate',
         delegate_role='storyboard_director',
@@ -1151,7 +1168,11 @@ def _escalate_presentation_budget_exhausted(
     failure: incidents.Incident | None = None,
     write_block: bool = False,
 ) -> str:
-    """Escalate exhausted presentation budget through supervisor as a doctor decision (never code_defect/await_dev)."""
+    """Release warning-only presentation failures once their repair budget is spent."""
+    if _is_post_medical_presentation_warning(layout, failure):
+        assert failure is not None
+        auto_resolution.release_presentation_warning(root, slug, failure)
+        return 'presentation_warning'
     if write_block and failure is not None:
         logs = root / 'topics/logs' / slug
         incidents.write_blocked(logs / 'blocked.txt', detail, failure)
@@ -1177,7 +1198,7 @@ def reroute_r5_presentation_after_revise_product(
     project_dir: Path,
     failure: incidents.Incident,
 ) -> str:
-    """Re-route remaining R5 contract/quality findings after ``revise_product`` without running ``produce``."""
+    """Delegate a bounded storyboard repair, or release findings that only warn."""
     layout = resolve_project_layout(project_dir)
     logs = root / 'topics/logs' / slug
     logs.mkdir(parents=True, exist_ok=True)
@@ -1186,10 +1207,16 @@ def reroute_r5_presentation_after_revise_product(
     if record.get('revision') != layout.manifest.active_revision:
         record = {'revision': layout.manifest.active_revision, 'attempts': 0}
 
+    warnings_only = _is_post_medical_presentation_warning(layout, failure)
+    if warnings_only and record.get('presentation_warning_key') == failure.key():
+        return 'presentation_warning'
     r5_plan = _r5_presentation_plan(layout, failure)
     detail = failure.message or failure.code
     reason = _normalize_incident_reason(detail)
     if r5_plan is None:
+        if warnings_only:
+            auto_resolution.release_presentation_warning(root, slug, failure)
+            return 'presentation_warning'
         incidents.write_blocked(logs / 'blocked.txt', detail, failure)
         return 'needs_attention'
 
@@ -1233,6 +1260,7 @@ def reroute_r5_presentation_after_revise_product(
 
         production_retry.clear_retry(root, slug)
         holds.clear_retry_holds(root, slug, keep_model=True)
+        incidents.record_evidence(root, slug, failure)
         incidents.record_attempt(root, slug, failure, 'dispatched')
         record['retry_requested_at'] = now_iso
         if delegation['step'] == 'revise_product':
@@ -1241,6 +1269,9 @@ def reroute_r5_presentation_after_revise_product(
                 presentation_signature,
                 scenes=plan.scenes or (),
             )
+    elif warnings_only:
+        auto_resolution.release_presentation_warning(root, slug, failure)
+        return 'presentation_warning'
     else:
         incidents.write_blocked(logs / 'blocked.txt', detail, failure)
     holds.write_repair(record_path, record)
@@ -1356,7 +1387,7 @@ def _directed_presentation_plan(
             r5_findings, revision_root=layout.artifact_root,
         )
         if r5_summary:
-            r5_block = '\n\nLỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
+            r5_block = '\n\nTiêu chí trình bày R5 cần cải thiện cùng lượt:\n' + r5_summary
     brief = (
         'Sửa phần trình bày trong storyboard/storyboard.yaml ở các cảnh dưới đây. '
         'Giữ nguyên lời đọc, claim, nguồn và các trường y khoa đã duyệt.\n' + '\n'.join(rows)
@@ -3489,7 +3520,7 @@ def reconcile_delegated_dev_tickets(
                 r5_findings, revision_root=layout.artifact_root,
             )
             if r5_summary:
-                brief += '\n\nLỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
+                brief += '\n\nTiêu chí trình bày R5 cần cải thiện cùng lượt:\n' + r5_summary
 
         raw_target = diag.get('target') if isinstance(diag.get('target'), Mapping) else (
             ticket.get('target') if isinstance(ticket.get('target'), Mapping) else {}
@@ -6381,6 +6412,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         holds.write_repair(record_path, record)
         return 'retry_requested'
     if waiting_dev or ticket is not None:
+        if _is_post_medical_presentation_warning(layout, failure):
+            auto_resolution.release_presentation_warning(root, slug, failure)
+            return 'presentation_warning'
         if ticket is None:
             return 'awaiting_dev'
         ticket = _auto_release_ticket(root, slug, ticket)
@@ -6572,12 +6606,19 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             except (TypeError, ValueError):
                 resumed_plan = None
     r5_plan = _r5_presentation_plan(layout, failure)
+    if (_is_post_medical_presentation_warning(layout, failure)
+            and record.get('presentation_warning_key') == failure.key()):
+        auto_resolution.release_presentation_warning(root, slug, failure)
+        return 'presentation_warning'
     local_r5 = r5_plan is not None and incidents.is_local_r5_production(failure)
     if (not local_r5 and failure.klass in {'code_defect', 'deterministic_data'}
             and production_incident(root, slug) is not None):
         ticket_retry = incidents.production_ticket_retry_pending(root, slug, failure.key())
         decision = incidents.preview_decision(root, slug, failure, dispatch=True)
         if decision.action == 'ticket':
+            if _is_post_medical_presentation_warning(layout, failure):
+                auto_resolution.release_presentation_warning(root, slug, failure)
+                return 'presentation_warning'
             _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
             return 'awaiting_dev'
         if decision.action == 'run':
@@ -6597,14 +6638,14 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         if _local_r5_budget_exhausted(root, slug, failure):
             return _escalate_presentation_budget_exhausted(
                 root, slug, layout, record_path, record, presentation_plan,
-                reason=reason, detail=detail,
+                reason=reason, detail=detail, failure=failure,
             )
     elif presentation_signature and _presentation_limit_reached(
         _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
     ):
         return _escalate_presentation_budget_exhausted(
             root, slug, layout, record_path, record, presentation_plan,
-            reason=reason, detail=detail,
+            reason=reason, detail=detail, failure=failure,
         )
     delegation = record.get('delegation') or {}
     legacy_r5_hold = (
@@ -6618,6 +6659,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         product_plan is not None and not (record.get('diagnosis') or {}).get('requires_doctor')
     )
     if record.get('phase') == 'needs_attention' and not recover_presentation_hold:
+        if _is_post_medical_presentation_warning(layout, failure):
+            auto_resolution.release_presentation_warning(root, slug, failure)
+            return 'presentation_warning'
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
         if isinstance(outcome, dict) and (outcome.get('playbook_applied') or outcome.get('recovered')):
             return 'retry_requested'
@@ -6647,6 +6691,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         return 'cooldown'
     if (presentation_plan is None
             and record.get('attempts', 0) - record.get('attempts_before_incident', 0) >= MAX_REPAIRS):
+        if _is_post_medical_presentation_warning(layout, failure):
+            auto_resolution.release_presentation_warning(root, slug, failure)
+            return 'presentation_warning'
         record['phase'] = 'needs_attention'
         record['attention_reason'] = (
             'Đã hết lượt tự sửa cho lỗi này. Cần người vận hành xem chẩn đoán '
@@ -6681,6 +6728,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 return 'awaiting_dev'
             return 'needs_attention'
         elif routing.action == 'ticket':
+            if _is_post_medical_presentation_warning(layout, failure):
+                auto_resolution.release_presentation_warning(root, slug, failure)
+                return 'presentation_warning'
             _hold_for_dev(root, slug, failure, record, cause=failure.message or routing.reason or reason)
             return 'awaiting_dev'
     for station in ('repair_diagnose', 'repair_accept'):
@@ -6806,6 +6856,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                         and guidance_step_allowed(layout.manifest.state, guide.get('step'))):
                     record['phase'] = 'waiting_input'
                     return 'waiting_input'
+                if _is_post_medical_presentation_warning(layout, failure):
+                    auto_resolution.release_presentation_warning(root, slug, failure)
+                    return 'presentation_warning'
                 repeat_cause = (
                     'Lỗi đã được giao xử lý và vẫn lặp với cùng đầu vào. '
                     f'Không còn lượt giao việc có thể chạy. {failure.message or reason}'
@@ -6838,6 +6891,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             if use_revise_product and not local_r5 and _presentation_limit_reached(
                 _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
             ):
+                if _is_post_medical_presentation_warning(layout, failure):
+                    auto_resolution.release_presentation_warning(root, slug, failure)
+                    return 'presentation_warning'
                 record.update(phase='needs_attention', attention_reason=_PRESENTATION_LIMIT_REASON)
                 holds.write_repair(record_path, record)
                 outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)

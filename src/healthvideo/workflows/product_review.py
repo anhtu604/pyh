@@ -2821,7 +2821,7 @@ def revision_notes(project: Path) -> str:
         rows = [f'- Yêu cầu điều phối từ Leader: {guidance_brief}'] if guidance_brief else []
         if r5_summary:
             rows.append(
-                'Lỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
+                'Tiêu chí trình bày R5 cần cải thiện cùng lượt:\n' + r5_summary
             )
         elif allowed_scenes:
             rows.append(storyboard_design.format_scene_measures(all_contract_findings, allowed_scenes[:16]))
@@ -2856,7 +2856,7 @@ def revision_notes(project: Path) -> str:
             for item in active_issues]
     if r5_summary:
         rows.append(
-            'Lỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
+            'Tiêu chí trình bày R5 cần cải thiện cùng lượt:\n' + r5_summary
         )
     elif allowed_scenes:
         rows.append(storyboard_design.format_scene_measures(all_contract_findings, allowed_scenes[:16]))

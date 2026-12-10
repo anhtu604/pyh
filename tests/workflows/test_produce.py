@@ -1414,7 +1414,7 @@ def test_real_props_validated_before_remotion(tmp_path: Path, monkeypatch) -> No
         m.setattr(draft_workflow, "validate_estimated_layout", lambda *a, **kw: None)
         approve_gate(project, GateKind.MEDICAL, reviewer="doctor", now=V2_REVIEWED_AT)
     _r5_alignment(monkeypatch)
-    monkeypatch.setattr(produce_workflow, "validate_r5_quality", lambda *a, **kw: None)
+    monkeypatch.setattr(produce_workflow, "validate_rendered_r5_quality", lambda *a, **kw: [])
 
     with pytest.raises(IncidentError) as exc_info:
         produce_project(
@@ -1524,11 +1524,47 @@ def test_realtime_r5_failure_routes_deterministic_data_with_scene_and_shot(
                 stream.writeframes(padded)
             return result
 
+    # 3D.55: real-time D2/visual-gap presentation findings no longer block Remotion;
+    # they proceed to render and surface as presentation warnings at the video gate.
+    remotion_calls: list[list[str]] = []
+
+    def stop_at_remotion(argv: list[str]) -> int:
+        remotion_calls.append(argv)
+        raise RuntimeError("reached_remotion")
+
+    with pytest.raises(RuntimeError, match="reached_remotion"):
+        produce_project(project, LongActionTTS(), stop_at_remotion, music=False)
+    assert len(remotion_calls) == 1
+
+    # Non-warning real-time R5 blockers (e.g. shot outside composition) still abort before Remotion
+    # and route to storyboard_director as deterministic_data with exact scene and shot.
+    from healthvideo.workflows import gate_review as gate_review_mod
+    from healthvideo.workflows import incidents
+
+    def raise_non_warning_blocker(_report):
+        raise IncidentError(
+            incidents.Incident(
+                revision="001",
+                station="produce",
+                code="r5.presentation",
+                target=incidents.Target(file="storyboard/storyboard.yaml", scene="S01", shot="SH_MECH"),
+                input_hash="",
+                klass="deterministic_data",
+                message="R5 quality failed:\nScene S01 shot SH_MECH: shot outside composition",
+                details={"findings": [{
+                    "scenes": ["S01"], "shot": "SH_MECH", "rule": "r5.shot_outside_composition",
+                    "message": "shot outside composition",
+                }]},
+            )
+        )
+
+    monkeypatch.setattr(produce_workflow, "validate_rendered_r5_quality", raise_non_warning_blocker)
+    monkeypatch.setattr(gate_review_mod, "validate_rendered_r5_quality", raise_non_warning_blocker)
     with pytest.raises(IncidentError) as exc_info:
         produce_project(
             project,
             LongActionTTS(),
-            lambda _: pytest.fail("Remotion must not run on real-time R5 failure"),
+            lambda _: pytest.fail("Remotion must not run on non-warning R5 blocker"),
             music=False,
         )
     inc = exc_info.value.incident

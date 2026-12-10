@@ -67,7 +67,6 @@ from healthvideo.domain.long_form import (
 )
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.quality_standards import (
-    illustration_integrity_findings,
     render_input_presentation_findings,
     validate_r5_contract,
 )
@@ -109,7 +108,6 @@ from healthvideo.render.openmontage import require_preview_renderer, selected_re
 from healthvideo.render.quality import (
     measure_r5_quality,
     resolve_r5_shots,
-    validate_r5_quality,
 )
 from healthvideo.render.remotion import (
     active_bundle,
@@ -170,9 +168,12 @@ from healthvideo.workflows.factory_standards import pinned_style_spec, style_a_a
 from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
     R5_QUALITY_REPORT,
+    is_presentation_warning,
     load_r5_revision_assets,
+    refresh_presentation_warnings,
     require_current_approval,
     validate_r5_render_report,
+    validate_rendered_r5_quality,
 )
 from healthvideo.workflows.incidents import (
     ANATOMY3D_LAYOUT_CODE,
@@ -1250,25 +1251,6 @@ def _produce_v2_inner(
     if storyboard.quality_profile == "r5_v1":
         long_board = long_form_storyboard(storyboard)
         validate_r5_contract(long_board, long_form_script(script))
-        dup_and_mismatch = [
-            f for f in illustration_integrity_findings(
-                long_board, asset_manifest, revision_root=layout.artifact_root,
-            )
-            if f["rule"] == "visual.duplicate_bytes"
-        ]
-        if dup_and_mismatch:
-            first_d = dup_and_mismatch[0]
-            raise validation_error(
-                "produce",
-                "r5.presentation",
-                Target(
-                    file="assets/asset-manifest.yaml",
-                    scene=first_d["scenes"][0] if first_d["scenes"] else None,
-                    shot=first_d["shot"],
-                ),
-                "R5 asset check failed:\n" + "\n".join(f["message"] for f in dup_and_mismatch),
-                details={"findings": dup_and_mismatch},
-            )
         r5_assets = load_r5_revision_assets(layout.artifact_root, storyboard)
     validate_hook_outro(
         script, storyboard, require_brand=script.format_profile == "hook_outro_v1",
@@ -1482,7 +1464,7 @@ def _produce_v2_inner(
             )})
             if storyboard.quality_profile == "r5_v1":
                 storyboard = resolve_r5_shots(storyboard)
-                validate_r5_quality(measure_r5_quality(storyboard), estimated=False)
+                validate_rendered_r5_quality(measure_r5_quality(storyboard))
             storyboard = apply_visual_fallbacks(layout.artifact_root, storyboard)
             if anatomy_options is not None:
                 storyboard = _prepare_anatomy3d(
@@ -1737,7 +1719,7 @@ def _produce_v2_inner(
             try:
                 storyboard = resolve_r5_shots(storyboard)
                 r5_quality_report = measure_r5_quality(storyboard)
-                validate_r5_quality(r5_quality_report, estimated=False)
+                validate_rendered_r5_quality(r5_quality_report)
             except IncidentError as error:
                 raise _r5_runtime_incident_error(
                     error,
@@ -1849,7 +1831,10 @@ def _produce_v2_inner(
             storyboard, audio_file="audio/narration.wav", r5_assets=r5_assets,
         )
         if storyboard.quality_profile == "r5_v1":
-            pres_findings = render_input_presentation_findings(render_input)
+            pres_findings = [
+                row for row in render_input_presentation_findings(render_input)
+                if not is_presentation_warning(row.get("rule"))
+            ]
             if pres_findings:
                 first_p = pres_findings[0]
                 p_scenes = [s for s in (first_p.get("scenes") or ()) if isinstance(s, str)]
@@ -2627,14 +2612,8 @@ def submit_video(project_dir: Path) -> None:
 
     blockers = video_qa_blockers(layout.artifact_root)
     if blockers:
-        from healthvideo.workflows.auto_resolution import route_video_qa_blockers
-
-        routed = route_video_qa_blockers(
-            layout.project_dir.parent.parent, layout.project_dir, blockers=blockers,
-        )
-        if routed.role:
-            return
         raise ValueError(f"QA video chưa đạt, không thể mở cổng bác sĩ: {'; '.join(blockers)}")
+    refresh_presentation_warnings(layout.artifact_root)
     write_yaml_atomic(
         layout.project_dir / "project.yaml",
         _completed_v2_project(project, input_hash).model_dump(mode="json"),
@@ -2649,6 +2628,8 @@ def _production_project(layout: ProjectLayout, project: ProjectManifestV2, input
 
     (layout.artifact_root / REBUILD_MARKER).unlink(missing_ok=True)
     blockers = video_qa_blockers(layout.artifact_root)
+    if not blockers:
+        refresh_presentation_warnings(layout.artifact_root)
     if not blockers and review_complete(layout.artifact_root) and not hold:
         from healthvideo.workflows import script_review
         from healthvideo.workflows.product_review import require_passed_review
@@ -2664,12 +2645,6 @@ def _production_project(layout: ProjectLayout, project: ProjectManifestV2, input
         from healthvideo.workflows.product_review import hold as hold_for_review
 
         hold_for_review(layout.artifact_root, input_hash)
-    if blockers:
-        from healthvideo.workflows.auto_resolution import route_video_qa_blockers
-
-        route_video_qa_blockers(
-            layout.project_dir.parent.parent, layout.project_dir, blockers=blockers,
-        )
     # No approval transition: Python rendered candidates or the final cut and now awaits
     # agent judgement.
     producing = project

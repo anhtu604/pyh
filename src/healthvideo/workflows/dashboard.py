@@ -67,6 +67,7 @@ from healthvideo.workflows.gate_review import (
     approve_gate,
     reject_gate,
     video_qa_blockers,
+    video_qa_warnings,
 )
 from healthvideo.workflows.script_review import (
     CRITERIA,
@@ -1508,6 +1509,7 @@ def overview(
             'state_label': state_label,
             'gate': gate,
             'video_qa_blockers': video_qa_blockers(rev_dir) if gate == 'video' else [],
+            'video_qa_warnings': _video_warning_cards(rev_dir, path.name) if gate == 'video' else [],
             'revision': project.active_revision,
             'line_ids': gate_locs['line_ids'],
             'scene_ids': gate_locs['scene_ids'],
@@ -1675,6 +1677,10 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
             'gate': gate,
             'video_qa_blockers': (
                 video_qa_blockers(path / 'revisions' / project.active_revision)
+                if gate == 'video' else []
+            ),
+            'video_qa_warnings': (
+                _video_warning_cards(path / 'revisions' / project.active_revision, path.name)
                 if gate == 'video' else []
             ),
             'line_ids': gate_locs['line_ids'],
@@ -2381,6 +2387,8 @@ def review_bundle(
             'code': project_codes(root)[project_dir.name],
             'state': project.state.value, 'state_label': state_label,
             'gate': gate, 'revision': project.active_revision,
+            'video_qa_blockers': video_qa_blockers(rev) if gate == 'video' else [],
+            'video_qa_warnings': _video_warning_cards(rev, project_dir.name) if gate == 'video' else [],
             'line_ids': gate_locs['line_ids'], 'scene_ids': gate_locs['scene_ids'],
             'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
             'doctor_question': open_q,
@@ -2476,6 +2484,7 @@ def review_bundle(
         'state': project.state.value, 'state_label': state_label,
         'gate': gate, 'revision': project.active_revision,
         'video_qa_blockers': video_qa_blockers(rev) if gate == 'video' else [],
+        'video_qa_warnings': _video_warning_cards(rev, project_dir.name) if gate == 'video' else [],
         'line_ids': gate_locs['line_ids'], 'scene_ids': gate_locs['scene_ids'],
         'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
         'doctor_question': open_q,
@@ -2542,7 +2551,18 @@ def media_file(project_dir: Path, project: ProjectManifestV2, rel: str) -> Path:
     return target
 
 
-def review_sheet_file(project_dir: Path, project: ProjectManifestV2, filename: str) -> Path:
+def _video_warning_cards(revision_root: Path, slug: str) -> list[dict]:
+    return [
+        {**row, 'image_url': (
+            f'/media/{slug}/warnings/{Path(row["image"]).name}?v={row["id"]}' if row.get('image') else None
+        )}
+        for row in video_qa_warnings(revision_root)
+    ]
+
+
+def review_sheet_file(
+    project_dir: Path, project: ProjectManifestV2, filename: str, *, warnings: bool = False,
+) -> Path:
     """Resolve a visual review contact sheet inside revisions/<active>/reviews/visual."""
     if (not filename or '/' in filename or '\\' in filename or '..' in filename
             or Path(filename).name != filename):
@@ -2551,7 +2571,11 @@ def review_sheet_file(project_dir: Path, project: ProjectManifestV2, filename: s
     rev = (project_dir / 'revisions' / project.active_revision).resolve()
     if not rev.is_relative_to(proj_root):
         raise LookupError('Không có file này')
-    visual_dir = (rev / 'reviews/visual').resolve()
+    if warnings and not any(
+        row.get('image') == f'reviews/warnings/{filename}' for row in video_qa_warnings(rev)
+    ):
+        raise LookupError('Không có file này')
+    visual_dir = (rev / ('reviews/warnings' if warnings else 'reviews/visual')).resolve()
     target = (visual_dir / filename).resolve()
     if (not visual_dir.is_relative_to(rev)
             or not target.is_relative_to(visual_dir)
@@ -2691,6 +2715,29 @@ def decide(root: Path, project_dir: Path, body: dict, *, limiter: PinLimiter,
     body_scene_ids = body.get('scene_ids')
     draft = load_draft(root, project_dir.name)
     reason = standards.compose_reason(str(body.get('reason', '')), draft)
+    warning_ids = body.get('warning_ids', [])
+    if not isinstance(warning_ids, list) or any(not isinstance(key, str) for key in warning_ids):
+        raise ValueError('Danh sách cảnh báo cần sửa không hợp lệ.')
+    if warning_ids:
+        if action != 'reject' or gate is not GateKind.VIDEO or int(body.get('resume', 1)) != 1:
+            raise ValueError('Cảnh báo đã chọn dùng cho yêu cầu sửa bản dựng.')
+        warnings = {row['id']: row for row in video_qa_warnings(revision_root)}
+        if not set(warning_ids) <= warnings.keys():
+            raise ValueError('Bản dựng đã thay đổi. Tải lại trang để chọn lại cảnh báo.')
+        selected = [warnings[key] for key in dict.fromkeys(warning_ids)]
+        body_scene_ids = list(dict.fromkeys(row['scene_id'] for row in selected))
+        body_line_ids = []
+        notes = []
+        for row in selected:
+            scene_id = row['scene_id']
+            # Never let another scene ID inside a warning description widen rework scope.
+            clean_reason = re.sub(
+                r'(?<![\w])S\d+(?![\w])',
+                lambda m, sid=scene_id: m.group(0) if m.group(0) == sid else 'cảnh khác',
+                str(row.get('reason') or ''),
+            )
+            notes.append(f"{scene_id} ({row['start']}–{row['end']}) · {clean_reason}")
+        reason = '\n'.join([*notes, *([reason] if reason else [])])
     if action == 'reject':
         options = RESUME_TARGETS[gate]
         choice = int(body.get('resume', 1))
@@ -2914,9 +2961,11 @@ class _Handler(BaseHTTPRequestHandler):
                 lite_flag = query.get('lite', [''])[0] in {'1', 'true', 'yes'}
                 tab_name = (query.get('tab', [''])[0] or '').strip() or None
                 self._json(review_bundle(self.server.root, project_dir, project, lite=lite_flag, tab=tab_name))
-            elif len(parts) >= 4 and parts[0] == 'media' and parts[2] == 'review-sheet':
+            elif len(parts) >= 4 and parts[0] == 'media' and parts[2] in {'review-sheet', 'warnings'}:
                 project_dir, project = self.server.project_dir(parts[1])
-                self._file(review_sheet_file(project_dir, project, '/'.join(parts[3:])))
+                self._file(review_sheet_file(
+                    project_dir, project, '/'.join(parts[3:]), warnings=parts[2] == 'warnings',
+                ))
             elif len(parts) >= 3 and parts[0] == 'media':
                 project_dir, project = self.server.project_dir(parts[1])
                 self._file(media_file(project_dir, project, '/'.join(parts[2:])))
@@ -2937,9 +2986,11 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if len(parts) >= 5 and parts[:2] == ['api', 'medanim'] and parts[3] == 'preview':
                 self._file(medanim_library.resolve_medanim_preview(self.server.root, parts[2], '/'.join(parts[4:])), head_only=True)
-            elif len(parts) >= 4 and parts[0] == 'media' and parts[2] == 'review-sheet':
+            elif len(parts) >= 4 and parts[0] == 'media' and parts[2] in {'review-sheet', 'warnings'}:
                 project_dir, project = self.server.project_dir(parts[1])
-                self._file(review_sheet_file(project_dir, project, '/'.join(parts[3:])), head_only=True)
+                self._file(review_sheet_file(
+                    project_dir, project, '/'.join(parts[3:]), warnings=parts[2] == 'warnings',
+                ), head_only=True)
             elif len(parts) >= 3 and parts[0] == 'media':
                 project_dir, project = self.server.project_dir(parts[1])
                 self._file(media_file(project_dir, project, '/'.join(parts[2:])), head_only=True)
