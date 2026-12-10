@@ -63,7 +63,11 @@ from healthvideo.workflows import (
     stall_watch,
     standards,
 )
-from healthvideo.workflows.gate_review import approve_gate, reject_gate
+from healthvideo.workflows.gate_review import (
+    approve_gate,
+    reject_gate,
+    video_qa_blockers,
+)
 from healthvideo.workflows.script_review import (
     CRITERIA,
     CYCLE_LIMIT_REASON,
@@ -1503,6 +1507,7 @@ def overview(
             'state': project.state.value,
             'state_label': state_label,
             'gate': gate,
+            'video_qa_blockers': video_qa_blockers(rev_dir) if gate == 'video' else [],
             'revision': project.active_revision,
             'line_ids': gate_locs['line_ids'],
             'scene_ids': gate_locs['scene_ids'],
@@ -1668,6 +1673,10 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
             'state_label': state_label,
             'stage': stage_index(project),
             'gate': gate,
+            'video_qa_blockers': (
+                video_qa_blockers(path / 'revisions' / project.active_revision)
+                if gate == 'video' else []
+            ),
             'line_ids': gate_locs['line_ids'],
             'scene_ids': gate_locs['scene_ids'],
             'blocked': note,
@@ -2466,6 +2475,7 @@ def review_bundle(
         'code': project_codes(root)[project_dir.name],
         'state': project.state.value, 'state_label': state_label,
         'gate': gate, 'revision': project.active_revision,
+        'video_qa_blockers': video_qa_blockers(rev) if gate == 'video' else [],
         'line_ids': gate_locs['line_ids'], 'scene_ids': gate_locs['scene_ids'],
         'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
         'doctor_question': open_q,

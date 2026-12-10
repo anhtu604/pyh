@@ -2556,6 +2556,18 @@ def submit_video(project_dir: Path) -> None:
 
     if is_external(layout.artifact_root):
         validate_render(layout.artifact_root)
+    from healthvideo.workflows.gate_review import video_qa_blockers
+
+    blockers = video_qa_blockers(layout.artifact_root)
+    if blockers:
+        from healthvideo.workflows.auto_resolution import route_video_qa_blockers
+
+        routed = route_video_qa_blockers(
+            layout.project_dir.parent.parent, layout.project_dir, blockers=blockers,
+        )
+        if routed.role:
+            return
+        raise ValueError(f"QA video chưa đạt, không thể mở cổng bác sĩ: {'; '.join(blockers)}")
     write_yaml_atomic(
         layout.project_dir / "project.yaml",
         _completed_v2_project(project, input_hash).model_dump(mode="json"),
@@ -2565,10 +2577,12 @@ def submit_video(project_dir: Path) -> None:
 
 def _production_project(layout: ProjectLayout, project: ProjectManifestV2, input_hash: str,
                         *, hold: bool = False) -> ProjectManifestV2:
+    from healthvideo.workflows.gate_review import video_qa_blockers
     from healthvideo.workflows.product_review import REBUILD_MARKER
 
     (layout.artifact_root / REBUILD_MARKER).unlink(missing_ok=True)
-    if review_complete(layout.artifact_root) and not hold:
+    blockers = video_qa_blockers(layout.artifact_root)
+    if not blockers and review_complete(layout.artifact_root) and not hold:
         from healthvideo.workflows import script_review
         from healthvideo.workflows.product_review import require_passed_review
 
@@ -2583,6 +2597,12 @@ def _production_project(layout: ProjectLayout, project: ProjectManifestV2, input
         from healthvideo.workflows.product_review import hold as hold_for_review
 
         hold_for_review(layout.artifact_root, input_hash)
+    if blockers:
+        from healthvideo.workflows.auto_resolution import route_video_qa_blockers
+
+        route_video_qa_blockers(
+            layout.project_dir.parent.parent, layout.project_dir, blockers=blockers,
+        )
     # No approval transition: Python rendered candidates or the final cut and now awaits
     # agent judgement.
     producing = project

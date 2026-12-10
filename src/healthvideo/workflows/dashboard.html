@@ -1557,6 +1557,7 @@ body.has-alert-bar .view{top:48px}
       <p id="dlg-packet-text">Hãy xem gói duyệt trước khi quyết định.</p>
       <button class="btn" type="button" id="dlg-open">Mở gói duyệt</button>
     </div>
+    <div class="err-box" id="dlg-qa-blockers" role="alert"></div>
     <div class="choices" id="dlg-choices"></div>
     <div id="dlg-approve">
       <label class="f" for="dlg-note">Ghi chú (không bắt buộc)</label>
@@ -5992,14 +5993,30 @@ function openReview(slug){
   const p=state&&state.projects.find(x=>x.slug===slug); if(!p||!p.gate) return;
   if(!state.pin_set){toast('Chưa đặt PIN duyệt. Chạy một lần: healthvideo review set-pin',true);return}
   const locs = extractGateLocations(slug);
-  current={slug:p.slug,revision:p.revision,gate:p.gate,locs};
   const video=p.gate==='video';
+  const rawBlockers=Array.isArray(p.video_qa_blockers)?p.video_qa_blockers:(pv&&pv.slug===p.slug&&Array.isArray(pv.video_qa_blockers)?pv.video_qa_blockers:[]);
+  const qaBlockers=video?rawBlockers.filter(Boolean):[];
+  const hasQaBlocker=qaBlockers.length>0;
+  current={slug:p.slug,revision:p.revision,gate:p.gate,locs,hasQaBlocker};
   $('dlg-title').textContent=(video?'Duyệt video · ':'Duyệt y khoa · ')+p.title;
   $('dlg-meta').textContent=`${p.slug} · revision ${p.revision}`;
+  const qaBox=$('dlg-qa-blockers');
+  if(qaBox){
+    if(hasQaBlocker){
+      qaBox.className='err-box show';
+      qaBox.innerHTML='<b>QA video chưa đạt — không thể duyệt video này:</b><br>'+qaBlockers.map(r=>'• '+esc(r)).join('<br>');
+    }else{
+      qaBox.className='err-box'; qaBox.textContent='';
+    }
+  }
   const opts=[['approve','Duyệt',video?'Video đạt, cho đóng gói.':'Nội dung y khoa đúng, cho sản xuất video.','']];
   if(video) opts.push(['approve_pronunciation','Đã nghe, chấp nhận phát âm và duyệt','Dùng khi QA phát âm còn cảnh báo nhưng bác sĩ đã nghe và thấy ổn.','']);
   opts.push(['reject','Từ chối, yêu cầu sửa','Ghi rõ cần sửa gì; agent sẽ sửa rồi nộp lại.','rej']);
-  $('dlg-choices').innerHTML=opts.map(([v,b,s,c],i)=>`<label class="choice ${c}"><input type="radio" name="act" value="${v}" ${i===0?'checked':''}><div><b>${esc(b)}</b><span>${esc(s)}</span></div></label>`).join('');
+  $('dlg-choices').innerHTML=opts.map(([v,b,s,c],i)=>{
+    const disabled=hasQaBlocker&&v!=='reject';
+    const checked=hasQaBlocker?(v==='reject'):(i===0);
+    return `<label class="choice ${c}"${disabled?' style="opacity:.5;cursor:not-allowed"':''}><input type="radio" name="act" value="${v}" ${checked?'checked':''} ${disabled?'disabled':''}><div><b>${esc(b)}</b><span>${esc(s)}</span></div></label>`;
+  }).join('');
   $('dlg-choices').querySelectorAll('input').forEach(i=>i.onchange=syncChoice);
   $('dlg-resume').innerHTML=(state.resume_options[p.gate]||[]).map((l,i)=>`<option value="${i+1}">${i+1}. ${esc(l)}</option>`).join('');
   $('dlg-reviewer-box').hidden=!!state.reviewer;
@@ -6031,7 +6048,7 @@ function markSeen(){
   $('dlg-packet').classList.toggle('seen',ok);
   $('dlg-packet-text').textContent=ok?'✓ Đã mở gói duyệt của revision này.':'Hãy xem gói duyệt trước khi quyết định.';
 }
-function choice(){const c=document.querySelector('input[name=act]:checked');return c?c.value:'approve'}
+function choice(){const c=document.querySelector('input[name=act]:checked');if(c&&!c.disabled)return c.value;return current&&current.hasQaBlocker?'reject':'approve'}
 function syncChoice(){
   const rej=choice()==='reject';
   $('dlg-reject').hidden=!rej; $('dlg-approve').hidden=rej;

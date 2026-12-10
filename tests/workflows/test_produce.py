@@ -505,6 +505,9 @@ def test_m65_cache_rejects_each_tampered_visual_qa_field(
         return 0
 
     produce_project(project, CountingSilent(project), runner)
+    from tests.helpers import submit_video_fixture
+
+    submit_video_fixture(project)
     qa_path = revision / "reviews/video-qa.json"
     qa = json.loads(qa_path.read_text(encoding="utf-8"))
     replacements = {
@@ -526,9 +529,6 @@ def test_m65_cache_rejects_each_tampered_visual_qa_field(
     else:
         qa["visual_budget"][tamper]["whiteboard_svg"] += 1
     qa_path.write_text(json.dumps(qa), encoding="utf-8")
-    from tests.helpers import submit_video_fixture
-
-    submit_video_fixture(project)
     with pytest.raises(ValueError, match="medically_approved"):
         produce_project(
             project,

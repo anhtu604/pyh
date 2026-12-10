@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import Any
 from urllib.parse import urlsplit
+
+import yaml
 
 from healthvideo.approver_pin import verify_pin
 from healthvideo.assets import referenced_storyboard_assets
@@ -908,18 +912,143 @@ def approve_gate(
     return record
 
 
+def motion_qa_violations(revision_root: Path) -> list[dict[str, Any]]:
+    """Return ordered per-scene motion QA violations from ``motion-report.json``."""
+    report_path = revision_root / 'reviews/motion-report.json'
+    if not report_path.is_file():
+        fallback = revision_root / 'renders/motion-report.json'
+        report_path = fallback if fallback.is_file() else report_path
+    if not report_path.is_file():
+        return []
+    try:
+        report = read_yaml(report_path)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return []
+    if not isinstance(report, Mapping):
+        return []
+    raw_scenes = report.get('scenes_with_violation')
+    if not isinstance(raw_scenes, list) or not raw_scenes:
+        return []
+    ordered_scenes: list[str] = []
+    seen: set[str] = set()
+    for item in raw_scenes:
+        if isinstance(item, str) and item and item not in seen:
+            seen.add(item)
+            ordered_scenes.append(item)
+    if not ordered_scenes:
+        return []
+    limits = report.get('limits') if isinstance(report.get('limits'), Mapping) else {}
+    default_limit = limits.get('default_s')
+    worst_by_scene: dict[str, dict[str, Any]] = {}
+    for run in report.get('static_runs') or ():
+        if not isinstance(run, Mapping):
+            continue
+        for overlap in run.get('scene_overlaps') or ():
+            if not isinstance(overlap, Mapping) or overlap.get('exceeded') is not True:
+                continue
+            sid = overlap.get('scene_id')
+            if not isinstance(sid, str) or not sid:
+                continue
+            duration = float(overlap.get('duration_s') or 0.0)
+            prev = worst_by_scene.get(sid)
+            if prev is None or duration > float(prev.get('duration_s') or 0.0):
+                worst_by_scene[sid] = {
+                    'scene_id': sid,
+                    'duration_s': duration,
+                    'limit_s': overlap.get('limit_s', default_limit),
+                    'start_s': overlap.get('start_s'),
+                    'end_s': overlap.get('end_s'),
+                    'visual': overlap.get('visual'),
+                }
+    result: list[dict[str, Any]] = []
+    for sid in ordered_scenes:
+        if sid in worst_by_scene:
+            result.append(worst_by_scene[sid])
+        else:
+            result.append({
+                'scene_id': sid,
+                'duration_s': None,
+                'limit_s': default_limit,
+                'start_s': None,
+                'end_s': None,
+                'visual': None,
+            })
+    return result
+
+
+def video_qa_blockers(revision_root: Path) -> list[str]:
+    """Return non-overridable video QA blockers (excluding doctor-acceptable pronunciation)."""
+    qa_path = revision_root / 'reviews/video-qa.json'
+    if not qa_path.is_file():
+        return []
+    try:
+        qa = read_yaml(qa_path)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return ['video QA không đọc được hoặc sai định dạng']
+    if not isinstance(qa, Mapping):
+        return ['video QA không đọc được hoặc sai định dạng']
+    status = qa.get('status')
+    # 'failed' is emitted for pronunciation blocks, whose existing doctor/PIN
+    # exception remains in _check_video_qa. Every unknown or absent state fails closed.
+    if not isinstance(status, str) or status not in {'render_complete', 'passed', 'failed', 'error'}:
+        return ['status: video QA thiếu hoặc không hợp lệ']
+
+    report_path = revision_root / 'reviews/pronunciation-qa.json'
+    try:
+        pronunciation = read_yaml(report_path) if report_path.is_file() else {}
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        pronunciation = {}
+    pron_flags = pronunciation.get('flags', []) if isinstance(pronunciation, Mapping) else []
+    pron_blocked = any(
+        isinstance(flag, Mapping) and flag.get('severity') == 'block' for flag in pron_flags
+    )
+    pron_qa = qa.get('pronunciation')
+    if isinstance(pron_qa, Mapping) and pron_qa.get('passed') is False:
+        pron_blocked = True
+
+    blockers: list[str] = []
+    checks = qa.get('checks')
+    if isinstance(checks, Mapping):
+        for key, passed in checks.items():
+            if passed is False:
+                blockers.append(f'checks.{key}: không đạt')
+    for key, value in qa.items():
+        if key == 'pronunciation':
+            continue
+        if isinstance(value, Mapping) and value.get('passed') is False:
+            if key == 'motion':
+                violations = motion_qa_violations(revision_root)
+                scenes = [row['scene_id'] for row in violations]
+                count = len(scenes) or int(value.get('violation_count') or 0)
+                if scenes:
+                    preview = ', '.join(scenes[:5]) + (', …' if len(scenes) > 5 else '')
+                    blockers.append(f'motion: {count} cảnh đứng hình quá giới hạn ({preview})')
+                elif count:
+                    blockers.append(f'motion: {count} cảnh đứng hình quá giới hạn')
+                else:
+                    blockers.append('motion: đứng hình quá giới hạn')
+            else:
+                blockers.append(f'{key}: không đạt')
+    errors = qa.get('errors')
+    if isinstance(errors, list):
+        for err in errors:
+            blockers.append(f'errors: {err}')
+    elif errors:
+        blockers.append(f'errors: {errors}')
+    if status == 'error':
+        blockers.append('status: video QA báo lỗi (error)')
+    if status == 'failed' and not pron_blocked and not blockers:
+        blockers.append('status: video QA không đạt (failed)')
+    return blockers
+
+
 def _check_video_qa(revision_root: Path, *, accept_pronunciation: bool,
                     pronunciation_pin: str | None, pin_file: Path | None) -> str | None:
     """A doctor's listening decision covers only the exact pronunciation report."""
     qa_path = revision_root / 'reviews/video-qa.json'
     report_path = revision_root / 'reviews/pronunciation-qa.json'
     qa = read_yaml(qa_path) if qa_path.is_file() else {}
-    if qa_path.is_file():
-        status = qa.get('status')
-        # 'failed' is emitted for pronunciation blocks, whose existing doctor/PIN
-        # exception remains below. Every unknown or absent state fails closed.
-        if not isinstance(status, str) or status not in {'render_complete', 'passed', 'failed', 'error'}:
-            raise ValueError('video gate refuses missing or unknown video QA status')
+    blockers = video_qa_blockers(revision_root)
     pronunciation = read_yaml(report_path) if report_path.is_file() else {}
     manifest_path = revision_root / 'renders/render-manifest.json'
     manifest = read_yaml(manifest_path) if manifest_path.is_file() else {}
@@ -931,19 +1060,13 @@ def _check_video_qa(revision_root: Path, *, accept_pronunciation: bool,
             raise ValueError('pronunciation QA report hash does not match render manifest')
         if manifest.get('input_hash') is not None and qa.get('input_hash') != manifest['input_hash']:
             raise ValueError('video QA input_hash does not match render manifest')
+    if blockers:
+        raise ValueError(f"video gate refuses failed video QA: {'; '.join(blockers)}")
     blocked = any(flag.get('severity') == 'block' for flag in pronunciation.get('flags', []))
-    pronunciation_qa = qa.get('pronunciation', {})
-    blocked = blocked or pronunciation_qa.get('passed') is False
+    pronunciation_qa = qa.get('pronunciation', {}) if isinstance(qa, Mapping) else {}
+    blocked = blocked or (isinstance(pronunciation_qa, Mapping) and pronunciation_qa.get('passed') is False)
     if qa:
-        failed_checks = [key for key, passed in qa.get('checks', {}).items()
-                         if passed is False]
-        other_failed = any(isinstance(value, dict) and value.get('passed') is False
-                           for key, value in qa.items() if key != 'pronunciation')
-        if (failed_checks or other_failed or qa.get('errors')
-                or qa.get('status') == 'error'
-                or (qa.get('status') == 'failed' and not blocked)):
-            raise ValueError('video gate refuses failed video QA')
-        expected = pronunciation_qa.get('report_sha256')
+        expected = pronunciation_qa.get('report_sha256') if isinstance(pronunciation_qa, Mapping) else None
         if expected and (not report_path.is_file() or sha256_file(report_path) != expected):
             raise ValueError('video pronunciation QA report hash does not match render')
     if not blocked:

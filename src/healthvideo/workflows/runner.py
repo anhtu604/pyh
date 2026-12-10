@@ -5148,10 +5148,11 @@ def run_queue(
     report = RunReport()
     if app_update.update_pending(root):
         return report
-    from healthvideo.workflows import repair_service
+    from healthvideo.workflows import auto_resolution, repair_service
 
     repair_service.sweep_review_budget_tickets(root, escalate=False)
     repair_service.reconcile_delegated_dev_tickets(root)
+    auto_resolution.recover_blocked_video_gates(root)
     entries = load_queue(root)
 
     def _run_entry(entry: QueueEntry) -> bool:

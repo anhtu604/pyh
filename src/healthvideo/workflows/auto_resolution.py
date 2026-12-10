@@ -5,13 +5,15 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING
 
 import yaml
 
-from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.storage.files import canonical_json_hash, read_yaml
+from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
+from healthvideo.domain.state_graph import TransitionContext, transition_v2
+from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import (
     chat,
@@ -664,3 +666,193 @@ def migrate_question(root: Path, slug: str, question: dict) -> None:
         reason = (f'Chuyển câu hỏi quy trình cũ sang phiếu {result.ticket_id}.' if result.ticket_id
                   else 'Chuyển câu hỏi cũ sang luồng tự xử lý.')
     doctor_questions.supersede(root, slug, reason=reason, expected_id=qid)
+
+
+def _motion_repair_brief(
+    violations: Sequence[dict],
+) -> str:
+    scenes = [str(row['scene_id']) for row in violations]
+    lines = [
+        f"QA chuyển động (motion) không đạt: {len(scenes)} cảnh đứng hình vượt giới hạn.",
+        'Cảnh được giao: ' + ', '.join(scenes) + '.',
+        (
+            'Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn để thêm chuyển động/'
+            'biến đổi hình ảnh dưới giới hạn đứng hình. Giữ nguyên lời đọc, trường y khoa và mã dùng chung.'
+        ),
+        'Chi tiết từng cảnh vi phạm:',
+    ]
+    for row in violations:
+        sid = row['scene_id']
+        dur = row.get('duration_s')
+        lim = row.get('limit_s')
+        start = row.get('start_s')
+        end = row.get('end_s')
+        vis = row.get('visual')
+        detail = f'- {sid}:'
+        if dur is not None and lim is not None:
+            detail += f' đứng hình {float(dur):.1f}s (giới hạn {float(lim):.1f}s)'
+        elif lim is not None:
+            detail += f' vượt giới hạn đứng hình ({float(lim):.1f}s)'
+        else:
+            detail += ' đứng hình quá giới hạn'
+        if start is not None and end is not None:
+            detail += f', đoạn {float(start):.1f}s–{float(end):.1f}s'
+        if vis:
+            detail += f', visual={vis}'
+        lines.append(detail)
+    return '\n'.join(lines)
+
+
+def route_video_qa_blockers(
+    root: Path,
+    project_dir: Path,
+    *,
+    blockers: Sequence[str] | None = None,
+) -> Resolution:
+    """Delegate motion QA presentation failures to ``storyboard_director`` via ``revise_product``.
+
+    Never opens a ``code_defect`` ticket because motion violations are presentation defects.
+    """
+    from healthvideo.workflows import (
+        external_revision,
+        gate_review,
+        production_retry,
+        repair_service,
+    )
+
+    if not (project_dir / 'project.yaml').is_file():
+        return Resolution()
+    layout = resolve_project_layout(project_dir)
+    revision_root = layout.artifact_root
+    active_blockers = (
+        list(blockers) if blockers is not None else gate_review.video_qa_blockers(revision_root)
+    )
+    if not active_blockers or external_revision.is_external(revision_root):
+        return Resolution()
+    violations = gate_review.motion_qa_violations(revision_root)
+    if not violations:
+        return Resolution()
+    board_path = revision_root / BOARD
+    known: set[str] = set()
+    if board_path.is_file():
+        try:
+            board = read_yaml(board_path)
+            known = {
+                str(row['id'])
+                for row in (board.get('scenes') or ())
+                if isinstance(row, dict) and row.get('id')
+            }
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            known = set()
+    scoped_violations = [row for row in violations if not known or row['scene_id'] in known]
+    scenes = [str(row['scene_id']) for row in scoped_violations]
+    if not scenes:
+        return Resolution()
+    if not repair_service._can_delegate_revise_product(layout, 'storyboard_director'):
+        return Resolution()
+
+    slug = project_dir.name
+    revision = layout.manifest.active_revision
+    cause = '; '.join(active_blockers)
+    brief = _motion_repair_brief(scoped_violations)
+    target = incidents.Target(file=BOARD, scene=scenes[0])
+    failure = incidents.Incident(
+        revision=revision,
+        station='produce',
+        code='video_qa.motion',
+        target=target,
+        input_hash=canonical_json_hash(['video_qa.motion', revision, scenes, active_blockers]),
+        klass='content_quality',
+        message=cause,
+        evidence=('reviews/video-qa.json', 'reviews/motion-report.json'),
+        details={'scenes': scenes},
+    )
+    plan = repair_service.Diagnosis(
+        action='delegate',
+        delegate_role='storyboard_director',
+        cause=cause,
+        brief=brief,
+        evidence=['reviews/video-qa.json', 'reviews/motion-report.json'],
+        target=target,
+        scenes=scenes,
+    )
+    role = _delegate(root, slug, layout, plan, failure)
+    if not role:
+        return Resolution()
+    production_retry.clear_retry(root, slug)
+    holds.clear_retry_holds(root, slug, keep_model=True)
+    _notice(
+        root,
+        slug,
+        revision,
+        f'Đã giao {role} sửa chuyển động phần trình bày cho các cảnh: {", ".join(scenes)}.',
+    )
+    return Resolution(role=role)
+
+
+def recover_blocked_video_gates(
+    root: Path,
+    *,
+    now: datetime | None = None,
+) -> list[str]:
+    """Return projects stuck at ``awaiting_video_review`` with failing video QA back to production."""
+    from healthvideo.workflows import gate_review
+
+    projects_dir = root / 'projects'
+    if not projects_dir.is_dir():
+        return []
+    recovered: list[str] = []
+    ts = now or datetime.now(UTC)
+    for project_dir in sorted(projects_dir.iterdir()):
+        manifest_path = project_dir / 'project.yaml'
+        if not manifest_path.is_file():
+            continue
+        try:
+            raw = read_yaml(manifest_path)
+            if not isinstance(raw, dict) or raw.get('schema_version') != '2.0':
+                continue
+            project = ProjectManifestV2.model_validate(raw)
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            continue
+        if project.state is not WorkflowState.AWAITING_VIDEO_REVIEW:
+            continue
+        revision_root = project_dir / 'revisions' / project.active_revision
+        blockers = gate_review.video_qa_blockers(revision_root)
+        if not blockers:
+            continue
+        reason_text = '; '.join(blockers)
+        ctx = TransitionContext(
+            active_revision=project.active_revision,
+            current_input_hash=canonical_json_hash({
+                'video_qa_blockers': blockers,
+                'revision': project.active_revision,
+                'at': ts.isoformat(),
+            }),
+            validated_artifacts=frozenset(),
+        )
+        in_side = transition_v2(
+            project,
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            ctx,
+            reason_code='video_qa_blocked',
+            resume_state=WorkflowState.PRODUCTION_IN_PROGRESS,
+            entered_at=ts,
+        )
+        resumed = transition_v2(
+            in_side,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            ctx,
+        )
+        write_yaml_atomic(manifest_path, resumed.model_dump(mode='json'))
+        _notice(
+            root,
+            project_dir.name,
+            project.active_revision,
+            (
+                'Video chưa đạt QA nên xưởng tự đưa dự án từ cổng duyệt video về sửa phần trình bày: '
+                f'{reason_text}.'
+            ),
+        )
+        route_video_qa_blockers(root, project_dir, blockers=blockers)
+        recovered.append(project_dir.name)
+    return recovered

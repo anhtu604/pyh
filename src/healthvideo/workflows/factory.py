@@ -425,6 +425,9 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
                     _sleep_until_wakeup(root, min(delay, 5.0), sleep=sleep)
                     continue
                 try:
+                    from healthvideo.workflows.auto_resolution import (
+                        recover_blocked_video_gates,
+                    )
                     from healthvideo.workflows.repair_service import (
                         reconcile_delegated_dev_tickets,
                         sweep_review_budget_tickets,
@@ -432,6 +435,7 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
 
                     sweep_review_budget_tickets(root)
                     reconcile_delegated_dev_tickets(root)
+                    recover_blocked_video_gates(root)
                     prepare_semantic_revisions(root)
                     if 'max_parallel_topics' in inspect.signature(run_queue).parameters:
                         report = run_queue(root, deps, max_parallel_topics=1 if once else 3)
