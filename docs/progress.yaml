@@ -1,4 +1,5 @@
-không dựng lại 001, không merge. Xong trên nhánh 0c7371a: Vitest 620/620, tsc sạch, ảnh tĩnh 844/390 px đạt; chờ bác sĩ duyệt thứ tự merge (sau pyh001-rework, trước 3D.42).'
+version: 1
+updated: '2026-12-06'
 phases:
 - id: R1
   title: Hoàn thiện xưởng trước khi làm video mới
@@ -807,8 +808,8 @@ phases:
     title: 'Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước'
     status: doing
     owner: claude
-    note: 'PYH-001 bản 004 và PYH-004 đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
-    updated: '2026-12-05'
+    note: '[2026-12-09 12h: sau 3D.45, AI chấm lượt 7 (lượt cuối bác sĩ cấp) ĐẠT; 001 r004 đang chờ bác sĩ duyệt video trong app (PIN), sau đó xưởng đóng gói và đăng qua kết nối đã cấp] [2026-12-09 09h: đóng phiếu cũ S05; AI chấm lượt 6 (lượt bác sĩ cấp) không đạt: 8 lỗi, phần lớn là báo nhầm do tờ ghép khung phủ dải nhãn đen lên đáy ảnh; lỗi thật: S43 tràn cột thẻ, S35 thẻ cắt nửa câu đổi nghĩa; ngân sách 6/8 dừng, chờ bác sĩ chọn hướng] [2026-12-08 18h: bản dựng mẫu 3D.43 + 9 ảnh trang mới đã vào project (video 77ed19a7, D1 5,7%, hash y khoa hợp lệ, TTS không đổi); master nhận cache_hit; chờ bác sĩ cấp thêm 1 lượt chấm sản phẩm vì ngân sách r004 đã hết 5/7] [2026-12-08 chiều: bác sĩ yêu cầu đóng gói để đăng và chọn dựng lại bằng mẫu 3D.43; bản 12:02 đã chép vào project (lưu ở cache/pilot-archive/2026-12-08-pyh001-1202-build); agy thêm hình cho 10 trang chỉ chữ trên bản sao để D1 ≤ 15%, rồi dựng lại, chấm AI, tới cổng video của bác sĩ] [2026-12-08 12:30: anh Tú tạm duyệt bản xem trước PYH-001 r004 lúc 12:02 (scratch v\p, nhánh pyh001-rework 3d523be) để khép vòng sửa hình; không phải lệnh đăng, không phải duyệt thay đổi y khoa] PYH-001 bản 004 và PYH-004 đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
+    updated: '2026-12-09'
   - id: '3D.7'
     title: 'Thêm thực quản, động mạch chủ ngực vào danh mục 3D cho PYH-002'
     status: done
@@ -881,3 +882,183 @@ phases:
     owner: codex
     note: 'Đã gộp 3522708: mọi câu hỏi có ít nhất 2 phương án; chọn sửa code chung thành phiếu dev rồi dựng lại; lượt produce chỉ tính ngay trước khi dựng.'
     updated: '2026-12-05'
+  - id: '3D.19'
+    title: 'Sửa shorts_plan: so lời đọc 3D, trần 180 s, giao đúng shorts_producer'
+    status: done
+    owner: codex
+    note: 'Đã gộp 05fe0fd: lời đọc 3D tách dòng được chấp nhận, trần 180 s từ clip_plan, lỗi shorts-plan giao shorts_producer.'
+    updated: '2026-12-05'
+  - id: '3D.20'
+    title: 'Vòng dev lead tự động: phiếu sửa mã tự giao codex, kiểm, gộp, chạy lại'
+    status: done
+    owner: codex
+    note: 'Đã gộp 2f0667c: healthvideo dev-loop tự giao codex phiếu sửa mã, kiểm toàn bộ test, gộp, chạy lại xưởng; chặn vùng cấm, xóa test, gộp dở. Chưa cài lịch.'
+    updated: '2026-12-05'
+  - id: '3D.21'
+    title: 'Đóng phiếu luôn cho bước chạy lại đúng một lần, mọi trạm'
+    status: done
+    owner: agy
+    note: 'Đã gộp c0c3a04: chỉ 6 nơi gọi bước được tiêu lượt chạy lại; release theo fault qua input_hash; ngân sách chỉ đếm lỗi sau bản sửa; test 15 trạm.'
+    updated: '2026-12-05'
+  - id: '3D.22'
+    title: 'Hội chẩn cần hình mới: luôn có vai thực thi, không hỏi bác sĩ'
+    status: done
+    owner: agy
+    note: 'Đã gộp 77b305a: cảnh không có FLUX giao storyboard_director dựng lại; khôi phục câu hỏi treo ở mọi state; kiểm nhãn 3D theo lời đọc.'
+    updated: '2026-12-05'
+  - id: '3D.23'
+    title: 'Chỉ hỏi bác sĩ về y khoa; mọi lỗi quy trình tự sửa'
+    status: done
+    owner: codex
+    note: 'Đã gộp: câu hỏi bác sĩ chỉ còn cách đọc, nghe thử, đổi nội dung y khoa, làm rõ góp ý; lỗi quy trình tự giao vai, cấp lượt, rồi phiếu dev.'
+    updated: '2026-12-05'
+  - id: '3D.24'
+    title: 'Phòng lỗi: kiểm bất biến trên dữ liệu thật, chạy khô trước khi gộp, theo dõi lỗi lặp'
+    status: done
+    owner: codex
+    note: 'Đã gộp: healthvideo audit kiểm bất biến trên dữ liệu thật (không chặn dự án), chạy khô trước khi dev-loop gộp, đếm lớp lỗi lặp, bật kiểm nhãn 2D.'
+    updated: '2026-12-06'
+  - id: '3D.25'
+    title: 'Thang tự xử lý không tìm ra vai → phiếu dev chặn cả 4 dự án'
+    status: done
+    owner: codex
+    note: 'Đã gộp: giao vai cho mọi dạng đích (bài đăng, dải cảnh, cảnh@thời điểm, clip); 5 phiếu kẹt tự giao lại vai và đóng; test dựng từ đúng 5 phiếu thật.'
+    updated: '2026-12-06'
+  - id: '3D.26'
+    title: 'Việc cần hình hoặc thành phần mới: có đường xử lý riêng, gỡ PYH-002 và PYH-006'
+    status: done
+    owner: codex
+    note: 'Đã gộp a3515ce và 738b2a6: thành phần mặt cắt da (PYH-006), ảnh manifest tới render-input và sinh FLUX theo cảnh khi sửa (PYH-002), nhãn owner.missing_component; phiếu kẹt tự giao lại. Chờ khởi động lại xưởng.'
+    updated: '2026-12-06'
+  - id: '3D.27'
+    title: 'Gỡ các điểm dừng còn lại: lỗi quy trình gắn nhầm chờ bác sĩ, cache 3D thiếu, lượt chạy lại bị tiêu sớm, dev-loop chưa lịch'
+    status: done
+    owner: agy
+    note: 'Đã gộp 0440021: lỗi quy trình không còn gắn chờ bác sĩ (kèm kiểm bất biến), cache 3D thiếu tự dựng lại, lượt chạy lại chỉ tiêu khi dispatch, không đóng phiếu bằng commit không sửa mã, dev-loop tự chạy theo lịch, chặn agent nội dung ghi mã dùng chung.'
+    updated: '2026-12-06'
+  - id: '3D.28'
+    title: 'Checkpoint revise_product không được đè mã dùng chung; shorts_plan kiểm duyệt y khoa theo phần trình bày'
+    status: done
+    owner: agy
+    note: 'Đã gộp 0f957b3: checkpoint không còn đè mã dùng chung; mọi chỗ kiểm duyệt dùng một hàm; lượt sửa trình bày bị ngắt tự đồng bộ hash khi trường y khoa khóa giữ nguyên.'
+    updated: '2026-12-06'
+  - id: '3D.29'
+    title: 'Dev-loop chuyển sang agy khi codex hết hạn mức; gỡ nốt nhãn chờ bác sĩ cho lỗi quy trình'
+    status: done
+    owner: codex
+    note: 'Đã gộp fc88df1: dev-loop tự chuyển sang agy khi codex hết hạn mức; lỗi quy trình trong repair_service không còn chờ bác sĩ; đã phân lại 52 sự cố nhãn sai trên dữ liệu thật.'
+    updated: '2026-12-06'
+  - id: '3D.30'
+    title: 'Phiếu kỹ thuật không ai nhặt; lỗi nội dung bị đẩy thành phiếu dev (PYH-004, PYH-006)'
+    status: blocked
+    owner: codex
+    note: 'Dừng, không gộp: bản sửa thêm 715 dòng cơ chế phiếu/lượt chấm cho xưởng và còn 152 test lỗi. Bác sĩ đã tạm dừng xưởng (coi như chưa có xưởng); giữ nhánh fix/3d30-dead-tickets để tham khảo, PYH-004/006 làm tay.'
+    updated: '2026-12-06'
+  - id: '3D.31'
+    title: 'Lượt sửa trình bày bị chính bộ kiểm trong lượt chặn (PYH-002)'
+    status: done
+    owner: agy
+    updated: '2026-12-10'
+    note: 'Xong 62d2a71 (4548 test đạt), chuyển từ bản bỏ dở sang master mới. 2026-12-10: việc bỏ dở từ 06/12 (chưa commit ở .worktrees/3d31) chặn vòng dev nhận phiếu 002; agy đem bản sửa sang master mới ở E:\pyh-3d31b. Trước đó: bộ kiểm trong lượt revise_product cho qua khi chỉ phần trình bày đổi và trường y khoa khóa giữ nguyên; cho phép sửa mục ảnh minh họa trong asset-manifest của cảnh được giao.'
+  - id: '3D.32'
+    title: 'Bộ hình giải phẫu HIV/CD4 và niêm mạc (gỡ PYH-006)'
+    status: doing
+    owner: agy
+    note: 'Đang làm: nhóm cd4_hiv chưa có thành phần nào nên PYH-006 phải mượn hình gout; dựng tế bào T CD4, chu trình nhân lên HIV, điểm chặn PEP, niêm mạc. Xưởng tạm dừng 2026-12-06, dev lead điều phối trực tiếp.'
+    updated: '2026-12-06'
+  - id: '3D.33'
+    title: 'Sửa thành phần dùng chung theo lần chấm PYH-004 (ZoomChain, nhãn tầng, phụ đề 9:16, màu oxalat, ảnh bìa)'
+    status: done
+    owner: agy
+    note: 'Xong 12bb464: nhãn ZoomChain trong vùng an toàn và hiện tuần tự, nhãn tầng tiếng Việt, phụ đề 9:16 off_white/navy, màu oxalat theo bảng chuẩn, ảnh bìa có mascot nền phẳng.'
+    updated: '2026-12-06'
+  - id: '3D.34'
+    title: 'Logo kênh ở cảnh kết R5 và vùng an toàn phụ đề 9:16'
+    status: done
+    owner: agy
+    note: 'Xong: cảnh kết R5 hiện credit rồi thẻ logo + tên kênh ≥2 giây cuối; phụ đề 9:16 neo trên vạch 78% theo tỉ lệ khung.'
+    updated: '2026-12-06'
+  - id: '3D.36'
+    title: 'Bố cục dọc 9:16 và nhãn cảnh giải phẫu 3D'
+    status: done
+    owner: agy
+    note: 'Xong: ZoomChain dọc gọn trong hộp, nhãn hướng tách thanh tầng; cảnh 3D thanh tầng và nhãn cỡ R5, ghi công xuống dòng; TakeawayCard dọc canh giữa.'
+    updated: '2026-12-06'
+  - id: '3D.40'
+    title: 'Không đốt lượt chấm vào bản dựng chưa đổi; hội chẩn biết lượt sửa đã hỏng'
+    status: done
+    owner: agy (trong 3D.42)
+    note: '[2026-12-08: xong trong 3D.42, đã merge c96643f] [2026-12-08: 3a85970 đã chặn chấm bản dựng cũ/không đổi; phần còn lại gộp vào 3D.42, agy kiểm lại bằng replay] PYH-001 23:14: đóng phiếu dev sau lượt sửa hỏng (lỗi xuống dòng) làm xưởng dựng lại và chấm lại bản dựng không đổi, tốn lượt chấm 5/6; hội chẩn ghi "issue vẫn mở sau khi giao sửa" dù bản sửa chưa từng được áp. Phụ đề 9:16 còn tách "nghiên | cứu" sang hai trang. Bộ kiểm storyboard chưa đo tỉ lệ thời lượng thẻ chữ (D1 ≤15%): bản vòng 3 PYH-001 có 73% thẻ vẫn qua validate.'
+    updated: '2026-12-08'
+  - id: '3D.39'
+    title: 'Chạy từng lượt: chờ không phải lỗi, cập nhật app không tự bật xưởng, không mất kết quả duyệt'
+    status: done
+    owner: agy
+    note: 'Xong: chờ không thành lỗi, cập nhật app chỉ bật lại xưởng liên tục, giữ báo cáo duyệt cũ tới khi có bản mới, trả kiểu xuống dòng gốc trước kiểm phạm vi.'
+    updated: '2026-12-06'
+  - id: '3D.38'
+    title: 'Xưởng ra sản phẩm ngang điều phối trực tiếp'
+    status: done
+    owner: agy
+    note: 'Xong (c4af081): chặn action giữ chỗ và mã nội bộ trên màn hình, ReferenceDistribution chỉ khi có số liệu khớp; lưu baseline trình bày mỗi lần đồng bộ hash; produce CLI dùng chung bước đồng bộ; candidates cũ được lưu trữ và dựng lại; tự đóng incident cũ khi điều kiện hết.'
+    updated: '2026-12-06'
+  - id: '3D.37'
+    title: 'Đồng bộ hash trình bày lần hai không tìm được bản gốc'
+    status: done
+    owner: agy
+    note: 'Xong trong 3D.38 (c4af081): mỗi lần đồng bộ hash trình bày lưu snapshot vào reviews/product/presentation-baselines.yaml.'
+    updated: '2026-12-06'
+  - id: '3D.35'
+    title: 'Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard'
+    status: done
+    owner: agy
+    note: 'Xong trong 3D.38 (c4af081): bộ kiểm storyboard chặn action giữ chỗ, mã nội bộ và ReferenceDistribution không số liệu; PYH-002/004/006 sẽ bị bắt khi chạy lại.'
+    updated: '2026-12-06'
+  - id: '3D.41'
+    title: 'PYH-002: rà và chuẩn bị bản sửa ba cảnh 3D S05/S06/S16 (chỉ phần trình bày)'
+    status: doing
+    owner: claude
+    note: 'Agy đã xong bản đề xuất (ngoài thư mục dự án): S16 trở lại 3D khung cổ–ngực, S06 nhãn chỗ hẹp và động mạch chủ tách rõ; trường y khoa khóa giữ nguyên hash. Chờ anh Tú quyết áp vào dự án; nên áp sau khi bản sửa chuyển động 3D (6edff97, nhánh PYH-001) vào master.'
+    updated: '2026-12-07'
+  - id: '3D.42'
+    title: 'Kiểm trước cổng rút từ lần rà PYH-001 (hình lặp/lệch lời, credit và nhãn nội bộ, biểu đồ sai cách, mạch TOFU/MOFU/BOFU, không tốn lượt chấm cho bản không đổi)'
+    status: done
+    owner: agy
+    note: '[2026-12-08: đã merge master c96643f (squash); pytest 4503 đạt, 4 bỏ qua; ruff sạch. Việc sau: cắt gọn dữ liệu test 830 KB] [2026-12-08 11:5x: commit 1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001 r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework] 2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
+    updated: '2026-12-08'
+  - id: '3D.48'
+    title: 'Thử xưởng tự chạy A–Z với 002 (hóc xương cá), sửa lỗi lộ ra'
+    status: doing
+    owner: claude
+    note: 'Bác sĩ 2026-12-10 cho chạy A–Z: bỏ tạm dừng 002, bật xưởng nền, theo dõi; lỗi xưởng lộ ra thì giao agy sửa; dừng ở cổng duyệt, không tự duyệt. [09:02] Lỗi 1: revise_product chỉ nhận S08–S19 trong khi hợp đồng R5 lúc dựng chặn S01–S43; hết lượt nên mở nhầm phiếu code_defect, 002 đứng await_dev. Agy sửa, merge 7b42c24 (4564 test đạt); đã khởi động lại xưởng, theo dõi tiếp.'
+    updated: '2026-12-10'
+  - id: '3D.47'
+    title: 'Lịch dev-loop chưa từng chạy được (đường dẫn tương đối, lỗi im lặng)'
+    status: done
+    owner: agy
+    note: 'Xong 54da15b; đã cài lại lịch, chạy thử Last Result 0. Chạy thử xưởng 2026-12-10: tác vụ Windows ProtectYourHealth-DevLoop báo 0x80070002 vì gọi .venv\\Scripts\\pythonw.exe tương đối; status vẫn in bật. Agy sửa: đường tuyệt đối, kiểm sau khi cài, status/audit đọc Last Result.'
+    updated: '2026-12-10'
+  - id: '3D.46'
+    title: 'Xưởng tự chạy như điều phối: tự gỡ phiếu lỗi thời, kiểm lỗi chấm bằng khung thật, vòng dev tự đóng phiếu, agent nền không vấp quyền'
+    status: done
+    owner: agy
+    note: 'Xong ed16be6 (4536 test đạt): phiếu/hold lỗi thời tự gỡ có bằng chứng; lời tố hình được kiểm trên khung full-res, chỉ hạ khi bác bỏ chắc chắn (fail-closed, model nhẹ không tốn lượt); dev-loop nhận phiếu thiếu diag, tách phiếu hết lượt sang bác sĩ, agy có quyền nền; auto-denied thành lỗi cấu hình. Bác sĩ 2026-12-09: sửa 4 lỗ hổng lộ ra khi đưa 001 tới cổng video (phiếu S05 lỗi thời giữ 001, chấm báo nhầm do tờ ghép, 3 phiếu 002/004/006 mở từ 6/12, agy nền bị từ chối quyền) trước khi thử xưởng chạy độc lập. Agy gemini-4-neon-xhigh trên nhánh fix/3d46-autonomy.'
+    updated: '2026-12-09'
+  - id: '3D.45'
+    title: 'Sửa 3 lỗi chấm 001 lượt 6: tờ ghép khung che đáy ảnh, trang thẻ tràn khung, thẻ cắt nửa câu đổi nghĩa'
+    status: done
+    owner: agy
+    note: '[2026-12-09: đã merge master 07ac21b; Vitest 624, pytest 4515, Ruff, tsc sạch; 001 dựng lại video 08a82fd9, D1 5,7%, hash y khoa hợp lệ, TTS không đổi] Bác sĩ 2026-12-09 chọn sửa 3 chỗ rồi cấp 1 lượt chấm cuối. Agy sửa trên nhánh fix/3d45-page-fit: dải nhãn tờ ghép ra ngoài ảnh, trang thẻ tự tách khi chữ dài quá chiều cao, thẻ không đứng một mình nửa câu điều kiện.'
+    updated: '2026-12-09'
+  - id: '3D.44'
+    title: 'Kiểm trình bày trước cổng theo đúng cái bộ dựng sẽ hiện (biểu đồ phân bố, tên tầng)'
+    status: done
+    owner: agy
+    note: '[2026-12-08: đã merge master 4883787; pytest 4514 đạt; 001 r004 còn chặn đúng ở D1 36,7% do 10 trang chỉ chữ] 2026-12-08: dựng lại PYH-001 bằng mẫu 3D.43 bị kiểm 3D.42 chặn nhầm 46 lỗi: render-input thô còn ReferenceDistribution và khóa tầng nội bộ, nhưng bộ dựng đã đổi thành thẻ chữ và nhãn tiếng Việt. Lỗi gốc: 3D.42 và pyh001-rework làm trên hai nhánh tách nhau. Sửa trên nhánh fix/3d44-render-aware-checks: Python mô phỏng selector và bảng nhãn của bộ dựng, có test đồng bộ TS–Python và test hồi quy bằng dữ liệu 001 thật.'
+    updated: '2026-12-08'
+  - id: '3D.43'
+    title: 'Trình bày theo trang làm mẫu dùng chung: không bôi nổi dòng đang đọc, không quét màu, trang đứng đủ lâu'
+    status: done
+    owner: agy
+    note: '[2026-12-08: đã merge master d443c13; Vitest 620/620, tsc sạch] 2026-12-08: quy tắc bác sĩ ghi ở profiles/doctor-feedback.yaml (slug chung, 12:30). Mẫu PresentationPage của pyh001-rework còn tô đậm dòng đang nói và vạch màu chạy dưới thẻ; sửa trên nhánh feat/3d43-presentation-rule (từ pyh001-rework 3d523be), chỉ test và ảnh tĩnh, không dựng lại 001, không merge. Đã xong trên nhánh (0c7371a): Vitest 620/620, tsc sạch, ảnh tĩnh 844/390 px không còn dòng bị tô nổi hay vạch chạy; chờ bác sĩ duyệt merge (sau pyh001-rework, trước 3D.42).'
+    updated: '2026-12-08'
