@@ -313,11 +313,16 @@ def apply_rework(root: Path) -> None:
 
 
 def incident_scenes(failure: incidents.Incident, valid: set[str] | dict | None = None) -> list[str]:
-    """Extract all localized scene IDs from an incident's target and findings."""
+    """Extract all localized scene IDs from an incident's target, details, and findings."""
     found: list[str] = []
     if failure.target.scene and (valid is None or failure.target.scene in valid):
         found.append(failure.target.scene)
-    for finding in (failure.details or {}).get('findings') or ():
+    details = failure.details or {}
+    if details.get('loop_kind') != 'no_change':
+        for scene in details.get('scenes') or ():
+            if isinstance(scene, str) and (valid is None or scene in valid) and scene not in found:
+                found.append(scene)
+    for finding in details.get('findings') or ():
         if isinstance(finding, dict):
             for scene in finding.get('scenes') or ():
                 if isinstance(scene, str) and (valid is None or scene in valid) and scene not in found:

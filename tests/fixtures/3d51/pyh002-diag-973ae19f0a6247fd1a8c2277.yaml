@@ -1,0 +1,47 @@
+action: hold
+cause: 'Hai hình đích có tệp trên đĩa nhưng chưa có ứng viên được chọn: candidates.yaml
+  ghi selected và fallback là null, needs_asset là true cho cả hai, với exhausted_review_count
+  là 12. Review 11 từ chối các ứng viên vì lỗi tạo hình; đây là thiếu hình đạt duyệt,
+  chưa chứng minh lỗi mã nguồn. Quy tắc phạm vi hiện hành không cho đọc thư viện ngoài
+  revision, nên chưa xác minh được component phù hợp hoặc xác định file mã nguồn hiện
+  có cần sửa.'
+evidence:
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/visual/candidates.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/reviews/visual/review-11.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/parts/S30.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/parts/S35.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/parts/S44.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/parts/S45.yaml
+files:
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/storyboard.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/assets/asset-manifest.yaml
+tests:
+- Đối chiếu tham chiếu của cả bốn cảnh với hình hoặc component thay thế đã được xác
+  minh và có quyền sử dụng.
+- Kiểm hình thực tế ở cả khung ngang và khung dọc 9:16, gồm nội dung, mép cắt và chữ;
+  đưa vào quy trình duyệt hiện hành khi đủ điều kiện.
+- Kiểm các cổng và hash liên quan theo quy trình hiện hành trước khi thử lại; chỉ
+  xác nhận phục hồi sau lượt chạy thực đạt.
+delegate_role: null
+brief: Giữ phiếu để người có phạm vi thích hợp kiểm kê library/medanim/ và video/src/anatomy/library.json,
+  xác định chính xác asset hoặc component hiện có, cách tích hợp và các file cần sửa
+  trước khi lập brief thực thi. S35 và S44 dùng dining-table-rice.png; S30 và S45
+  dùng clinic-visit-desk.png. Nếu có phương án dựng, giữ lời đọc, claim và ý nghĩa
+  cảnh, không tạo subject mới; S44 và S45 cần kiểm riêng khung dọc. Không coi tệp
+  PNG tồn tại là hình đã được duyệt, không reset lượt duyệt hoặc thay kết quả critic.
+  Chưa đủ căn cứ chọn repair hoặc retry.
+requires_doctor: null
+doctor_options: []
+klass: content_quality
+code: needs_asset.missing
+target:
+  file: assets/illustrations/dining-table-rice.png
+  scene: S35
+  shot: null
+  clip: null
+  field: null
+scenes:
+- S30
+- S35
+- S44
+- S45

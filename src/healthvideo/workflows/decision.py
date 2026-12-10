@@ -551,7 +551,9 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
         except (OSError, ValueError, TypeError, yaml.YAMLError):
             pass
         else:
-            if auto_resolution.component_need(layout, failure) or auto_resolution.illustration_need(layout, failure):
+            if (auto_resolution.component_need(layout, failure)
+                    or auto_resolution.illustration_need(layout, failure)
+                    or incidents.is_visual_content_incident(failure)):
                 step = "ask_about_agent_loop"
     return Action("run", "factory", failure.message, step, "factory", incident=failure)
 

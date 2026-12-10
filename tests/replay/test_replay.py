@@ -712,8 +712,10 @@ def test_replay_vitamin_c_existing_asset_live4(tmp_path, monkeypatch, can_releas
         assert scenes == set(data['repair']['needs_asset_scenes']) and len(scenes) == 30 and not whole
     else:
         assert doctor_questions.open_question(root, entry.slug) is None
-        assert action.kind == 'await_dev'
-        assert 'Cần mở lại cổng y khoa.' in incidents.read_ticket(root, action.ticket_id)['cause']
+        opened_ticket, = incidents.open_tickets(root)
+        assert opened_ticket['klass'] == 'content_quality'
+        assert 'Cần mở lại cổng y khoa.' in opened_ticket['cause']
+        assert action.kind != 'await_dev'
     assert not safety_errors, safety_errors
     assert not ticket.exists()
 
@@ -1333,7 +1335,8 @@ def test_live9_vitamin_c_replacement_visual_review_and_exhaustion(tmp_path, monk
         runner.run_queue(exec_root, deps, max_steps_per_topic=1)
         after = decision.next_action(exec_root, slug, now=captured_at, model_now=captured_at)
         assert doctor_questions.open_question(exec_root, slug) is None
-        assert after.kind == 'await_dev' or after.step == 'revise_product', after
+        assert not any(t.get('klass') == 'code_defect' for t in incidents.open_tickets(exec_root))
+        assert after.kind != 'await_dev' and after.step in {'revise_product', 'repair'}, after
 
     assert manifest_path.read_bytes() == manifest_bytes_before
     assert gate_review.hash_reviewed_artifacts(
@@ -1522,8 +1525,10 @@ def test_live10_fishbone_no_change_and_scope_expansion_open_dev_ticket(tmp_path,
     assert ledger[-1]['outcome'] == 'no_change'
     assert doctor_questions.open_question(exec_root, slug) is None
     action = decision.next_action(exec_root, slug, now=captured_at, model_now=captured_at)
-    assert action.kind == 'await_dev'
-    assert 'storyboard' in incidents.read_ticket(exec_root, action.ticket_id)['cause']
+    assert action.kind != 'await_dev'
+    opened_ticket, = incidents.open_tickets(exec_root)
+    assert opened_ticket['klass'] == 'content_quality'
+    assert 'storyboard' in opened_ticket['cause']
     assert manifest_path.read_bytes() == manifest_bytes_before
     medical_hashes_after = gate_review.hash_reviewed_artifacts(
         gate_review.medical_reviewed_paths(rev), revision_root=rev,

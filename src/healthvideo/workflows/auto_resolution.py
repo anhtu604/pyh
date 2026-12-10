@@ -26,6 +26,15 @@ from healthvideo.workflows import (
 BOARD = 'storyboard/storyboard.yaml'
 MEDICAL_APPROVAL = 'reviews/medical-approval.yaml'
 MISSING_COMPONENT = 'owner.missing_component'
+VISUAL_ASSET_REPAIR_BRIEF = (
+    'Quyền sửa cho lỗi hình/asset ở các cảnh được giao: '
+    'được thay hình minh họa hỏng, thiếu hoặc trùng bằng thành phần có sẵn trong '
+    '`library/medanim/` hoặc `video/src/anatomy/library.json`, hoặc dùng asset khác đã được duyệt '
+    'trong cùng revision; được sửa mục tương ứng trong `assets/asset-manifest.yaml` của đúng các cảnh '
+    'được giao (theo phạm vi 3D.31). '
+    'Không gọi lại FLUX cho hình đã hết lượt duyệt. '
+    'Giữ nguyên lời đọc và mọi trường y khoa đã khóa.'
+)
 if TYPE_CHECKING:
     from healthvideo.workflows.repair_service import Diagnosis
 
@@ -298,7 +307,8 @@ def _owner_plan(
     state = layout.manifest.state
     if external_revision.is_external(layout.artifact_root):
         return 'owner.external_revision'
-    if failure.klass == 'code_defect' and not (component or illustrations):
+    visual_content = incidents.is_visual_content_incident(failure)
+    if failure.klass == 'code_defect' and not (component or illustrations or visual_content):
         return 'owner.code_defect'
     if state in {
         WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW,
@@ -335,9 +345,13 @@ def _owner_plan(
             scope = 'Cảnh được giao: ' + ', '.join(scenes) + '.'
             if illustrations:
                 brief = f'{scope}\n{conference_run.ILLUSTRATION_BRIEF}\n{brief}'
+            elif role == 'storyboard_director' and visual_content:
+                brief += f'\n{scope}\n{VISUAL_ASSET_REPAIR_BRIEF}'
             else:
                 brief += (f'\n{scope} Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn.'
                           ' Giữ nguyên lời đọc, trường y khoa và mã dùng chung.')
+        elif role == 'storyboard_director' and visual_content:
+            brief += f'\n{VISUAL_ASSET_REPAIR_BRIEF}'
         if r5_summary:
             brief += f'\nLỗi hợp đồng R5 đang chặn bước dựng:\n{r5_summary}'
         return repair_service.Diagnosis(
@@ -368,8 +382,18 @@ def _owner_plan(
 
     if (scenes := storyboard_parts.incident_scenes(failure)) and (
         stage or failure.station == 'storyboard_design' or failure.target.file in {None, BOARD}
+        or visual_content
     ):
         return scene_plan(scenes, issues)
+
+    if visual_content:
+        board = layout.artifact_root / BOARD
+        known = {row['id'] for row in read_yaml(board).get('scenes', [])} if board.is_file() else set()
+        extracted = incidents.extract_scene_ids(failure.message, valid=known or None)
+        if not extracted and failure.evidence:
+            extracted = incidents.extract_scene_ids('\n'.join(failure.evidence), valid=known or None)
+        if extracted:
+            return scene_plan(extracted, issues)
 
     reason = 'owner.unlocated_target'
     if stage or _post_target(failure.target.file or ''):
@@ -523,7 +547,9 @@ def auto_resolve(
 
                     production_retry.clear_retry(root, slug)
                     holds.clear_retry_holds(root, slug, keep_model=True)
-                    if (component or illustrations) and failure.code == incidents.AGENT_LOOP_CODE:
+                    if (component or illustrations or incidents.is_visual_content_incident(failure)) and (
+                        failure.code == incidents.AGENT_LOOP_CODE
+                    ):
                         incidents.record_evidence(root, slug, failure)
                         incidents.record_release(root, slug, failure.key(), 'ticket_fixed', source=route_key)
                     repair = holds.read_repair(state)
@@ -553,6 +579,15 @@ def auto_resolve(
             or (failure.details or {}).get('presentation_budget_exhausted')
             or incidents.routing_code(failure) == 'presentation_budget.exhausted'
         )
+        is_visual_content = (
+            incidents.is_visual_content_incident(failure)
+            and owner != MISSING_COMPONENT
+            and not any(
+                isinstance(p, str)
+                and p.replace('\\', '/').lstrip('./').startswith(('src/', 'tools/', 'video/'))
+                for p in files
+            )
+        )
         cause = _brief(failure, issues)
         if isinstance(owner, str):
             cause += f'\nĐịnh tuyến: {owner}.'
@@ -566,10 +601,13 @@ def auto_resolve(
             ticket_code = f'auto_resolution.review_budget.exhausted.{exhausted_stage}'
             ticket_klass: incidents.Klass = 'content_quality'
             ticket_files: tuple[str, ...] = ()
-        elif is_presentation_exhausted:
+        elif is_presentation_exhausted or is_visual_content:
             cause += (
                 '\nPhân loại: hết lượt tự sửa phần trình bày là quyết định của bác sĩ '
                 '(không đưa vào hàng đợi sửa mã của dev_loop).'
+                if is_presentation_exhausted else
+                '\nPhân loại: lỗi hình/asset/trình bày thuộc nội dung cần điều phối hoặc quyết định '
+                'của bác sĩ (không đưa vào hàng đợi sửa mã của dev_loop).'
             )
             ticket_code = 'auto_resolution.presentation_budget.exhausted'
             ticket_klass = 'content_quality'
@@ -605,7 +643,7 @@ def auto_resolve(
             _notice(root, slug, failure.revision, f'Đã mở phiếu dev {opened.stem} cho {failure.station}.')
         return Resolution(
             ticket_id=ticket_id,
-            doctor_decision=(exhausted_stage is not None or is_presentation_exhausted),
+            doctor_decision=(exhausted_stage is not None or is_presentation_exhausted or is_visual_content),
         )
 
 

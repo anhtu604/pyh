@@ -1,0 +1,72 @@
+action: hold
+cause: 'Revision 004 đã dùng 3/3 lượt visual_review và dừng theo giới hạn. Sáu vấn
+  đề hiện hành vẫn mở: S05_SH01 hình gan bị cắt và nhãn che đường mật; S05_SH02 cả
+  ba ảnh ứng viên lỗi bàn tay; S07 nền ảnh lỗi bàn tay và phong cách; S39 và S45 có
+  mẩu tay cụt; S43_SH03 hình thoi cơ chạm sát góc khung. Đây là nhận xét từ lần chấm,
+  chưa có bằng chứng các vấn đề đã được khắc phục hoặc được chấm lại.'
+evidence:
+- 'rev 004 · visual_review: review_budget.exhausted.visual, 3/3; reviews/review-budget.yaml'
+- S07 · 0bef84c84885e2a6f3b66df49f2f6ba4fb00098cb1e9232ac0143efcf1939889
+- S05_SH01 · 411db08275661301457660e84e5fa1907f482169760329f65c44c71d1583de24
+- S43_SH03 · 4a95cbfe5d860ec6a38f362406c50fba567853afa09f7f2d59aa6790a0ff1dd4
+- S39 · 60031870a41d0af31b0916c158c4c1b3ee7565157e77dbd691b5ef0dc67980f8
+- S45 · caa94cbf243e5b8ea1d1b9d77ec3bd43ba99fb84f0c2f61f0e976ef29ff1e35c
+- S05_SH02 · f186610a94107208596b6fc3ff10decd932523585e4c6647651df6505333a8d9
+- reviews/visual-review.yaml; topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/blocked.txt
+- 'Hash manifest bản dựng do phiếu hiện hành cung cấp: 1eba8d95c0ed5e45980078b0c03ca7faf61b46affaf34555d1814b23f1b01245'
+files:
+- storyboard/storyboard.yaml
+- assets/asset-manifest.yaml
+- reviews/visual-review.yaml
+- reviews/review-budget.yaml
+tests:
+- Đối chiếu từng mã issue với hình và contact sheet mới; kiểm S05_SH01 và S43_SH03
+  có khoảng trống trong khung, nhãn không che giải phẫu.
+- Kiểm S05_SH02, S07, S39 và S45 không còn bàn tay lỗi, không có chữ giả và đúng phong
+  cách; chấm hình độc lập chỉ khi có lượt bổ sung hợp lệ.
+delegate_role: null
+brief: 'Giao Thợ sửa hình theo chỉ đạo: đạo diễn phân cảnh xử lý sáu issue tại S05,
+  S07, S39, S43 và S45 trong storyboard/storyboard.yaml và assets/asset-manifest.yaml
+  theo phương án bác sĩ chọn. Tạo hoặc chọn hình phù hợp quyền được giao, kiểm bố
+  cục từng shot và cung cấp bằng chứng trước–sau. Giữ nguyên lời đọc, dữ liệu y khoa
+  và kết quả critic; trình chấm độc lập bằng lượt bổ sung có giới hạn nếu được cấp,
+  không tự đặt lại ngân sách hay vượt cổng. Hoàn tất khi từng issue có bằng chứng
+  kiểm tra và kết quả chấm hiện hành hợp lệ.'
+requires_doctor: null
+doctor_options:
+- label: Giao Thợ sửa hình theo chỉ đạo, tạo hình không có bàn tay
+  detail: 'Đề xuất: thay hình lỗi S05_SH02 và S07 bằng hình đồ vật phẳng 2D không
+    người, không tay; thay hình có tay cụt ở S39 và S45 bằng bố cục tương ứng không
+    tay. Chỉnh khung và nhãn S05_SH01, tạo khoảng đệm cho S43_SH03.'
+  action: delegate
+  delegate_role: storyboard_director
+  direction: 'Giao Thợ sửa hình theo chỉ đạo: dùng mô tả đồ vật không tay trong reviews/visual-review.yaml
+    cho S05 và S07; thiết kế S39, S45 phù hợp lời đọc hiện có, không thêm nội dung
+    y khoa. Sửa crop/nhãn S05_SH01 và khung S43_SH03; xuất bằng chứng cho cả sáu mã,
+    sau đó xin lượt visual_review bổ sung có giới hạn qua quy trình hiện hành, không
+    tự reset 3/3.'
+- label: Giao Thợ sửa hình theo chỉ đạo, dùng hình sẵn có phù hợp
+  detail: Đối chiếu hình sẵn có trong revision để thay các hình lỗi ở S05_SH02, S07,
+    S39 và S45; đồng thời chỉnh crop, nhãn và khoảng đệm ở S05_SH01, S43_SH03. Chỉ
+    dùng hình đáp ứng lời đọc và tiêu chí của người chấm; thiếu hình phù hợp thì báo
+    lại, không chọn tạm ảnh lỗi.
+  action: delegate
+  delegate_role: storyboard_director
+  direction: 'Giao Thợ sửa hình theo chỉ đạo: kiểm từng hình được chọn trong revision,
+    bảo đảm không có tay lỗi hoặc chữ giả và đúng phong cách; chỉnh S05_SH01, S43_SH03
+    theo sáu issue. Cung cấp bằng chứng từng cảnh và trình chấm độc lập bằng lượt
+    bổ sung hợp lệ nếu được cấp; không tự đổi ngân sách hay cổng.'
+klass: content_quality
+code: review_budget.exhausted.visual
+target:
+  file: reviews/review-budget.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: visual
+scenes:
+- S05
+- S07
+- S39
+- S43
+- S45

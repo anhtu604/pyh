@@ -239,9 +239,10 @@ def test_handle_needs_asset_escalates_repeated_missing_asset_to_dev(
 
     assert repair_service._handle_needs_asset(
         tmp_path, slug, layout, logs, failure, failure.message, record, record_path, detected,
-    ) == 'awaiting_dev'
+    ) == 'needs_attention'
     assert doctor_questions.open_question(tmp_path, slug) is None
     ticket, = repair_service.incidents.open_tickets(tmp_path)
+    assert ticket['klass'] == 'content_quality'
     assert 'S02' in ticket['cause']
 
 
@@ -273,7 +274,7 @@ def test_handle_needs_asset_uses_automatic_exit_after_no_change_or_historical_an
     )
     assert repair_service._handle_needs_asset(
         root_a, slug_a, layout_a, logs_a, failure_a, failure_a.message, record_a, record_path_a, detected_a,
-    ) in {'retry_requested', 'awaiting_dev'}
+    ) in {'retry_requested', 'needs_attention'}
     assert doctor_questions.open_question(root_a, slug_a) is None
 
     # Case B: doctor_questions.history already has an answered fixer_replace_existing_asset
@@ -298,5 +299,5 @@ def test_handle_needs_asset_uses_automatic_exit_after_no_change_or_historical_an
     doctor_questions.answer(root_b, slug_b, prev_q['id'], 'fixer_replace_existing_asset')
     assert repair_service._handle_needs_asset(
         root_b, slug_b, layout_b, logs_b, failure_b, failure_b.message, record_b, record_path_b, detected_b,
-    ) in {'retry_requested', 'awaiting_dev'}
+    ) in {'retry_requested', 'needs_attention'}
     assert doctor_questions.open_question(root_b, slug_b) is None

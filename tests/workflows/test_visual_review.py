@@ -385,11 +385,13 @@ def test_non_gout_exhaustion_preserves_evidence_and_routes_to_fixer(tmp_path, mo
     logs = tmp_path / 'topics/logs' / project.name
     monkeypatch.setattr(repair_service, '_active', lambda *_: False)
     monkeypatch.setattr(factory, 'wake_background', lambda *_: None)
-    for expected in ('retry_requested', 'awaiting_dev'):
+    for expected in ('retry_requested', 'needs_attention'):
         write_block_fixture(logs / 'blocked.txt', str(caught.value))
         assert repair_service.repair_once(
             tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail('must not call diagnose'),
         ) == expected
+    ticket, = incidents.open_tickets(tmp_path)
+    assert ticket['klass'] == 'content_quality'
     guidance = read_yaml(logs / 'leader-guidance.yaml')
     assert guidance['scenes'] == ['S01']
     assert guidance['step'] == 'revise_product'

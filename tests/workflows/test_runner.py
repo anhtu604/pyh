@@ -2170,9 +2170,10 @@ def test_existing_asset_repair_opens_ticket_only_for_unreplaced_scenes(tmp_path,
         return
     assert calls == ['revise_product']
     ticket, = repair_service.incidents.open_tickets(tmp_path)
+    assert ticket['klass'] == 'content_quality'
     assert 'S03' in ticket['cause']
     assert ('S02' in ticket['cause']) == (edit in {'no_edit', 'text_only'})
-    assert repair_service.repair_once(tmp_path, project.name, invoke=invoke) == 'awaiting_dev'
+    assert repair_service.repair_once(tmp_path, project.name, invoke=invoke) in {'idle', 'needs_attention'}
     assert calls == ['revise_product']
     if edit in {'no_edit', 'text_only'}:
         assert board_path.read_bytes() == before

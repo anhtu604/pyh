@@ -45,6 +45,25 @@ _SCOPE_EXPANSION_RE = re.compile(
     r"trả điều phối viên|không được phép sửa|scope violation|expand scope",
     re.IGNORECASE,
 )
+_VISUAL_CONTENT_CODES = frozenset({
+    "needs_asset.missing",
+    "needs_asset.visual_exhausted",
+    "needs_asset.credit_card",
+    "needs_new_visual.exhausted",
+    "review_budget.exhausted.visual",
+    "video_qa.motion",
+})
+_VISUAL_CONTENT_TARGET_FILES = frozenset({
+    "storyboard/storyboard.yaml",
+    "assets/asset-manifest.yaml",
+})
+_VISUAL_CONTENT_TARGET_PREFIXES = ("assets/", "storyboard/parts/")
+_SCENE_ID_TOKEN_RE = re.compile(r"\b(S\d+|HOOK|OUTRO)\b")
+_VISUAL_ASSET_CAUSE_RE = re.compile(
+    r"assets/|trùng ảnh|thiếu ảnh|ảnh minh h(?:ọa|oạ)|hình minh h(?:ọa|oạ)|"
+    r"needs_asset|visual_exhausted|video_qa\.motion|đứng hình",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -327,6 +346,65 @@ def routing_code(incident: Incident) -> str:
     if incident.code.startswith("legacy:"):
         return (incident.details or {}).get("legacy_code") or legacy_incident(incident.code).code
     return incident.code
+
+
+def is_visual_content_target(target_file: str | None) -> bool:
+    """Return True when ``target_file`` points to storyboard or scene asset artifacts."""
+    if not isinstance(target_file, str) or not target_file.strip():
+        return False
+    norm = target_file.replace("\\", "/").strip().lstrip("./")
+    return norm in _VISUAL_CONTENT_TARGET_FILES or norm.startswith(_VISUAL_CONTENT_TARGET_PREFIXES)
+
+
+def is_visual_content_code(
+    code: str | None,
+    target_file: str | None = None,
+    *,
+    cause: str = "",
+) -> bool:
+    """Return True for visual/asset/presentation content errors that must never become code_defect."""
+    raw = str(code or "").strip()
+    if raw.startswith("legacy:"):
+        raw = legacy_incident(raw).code
+    base = raw.removeprefix("auto_resolution.")
+    if base == "owner.missing_component":
+        return False
+    if base in _VISUAL_CONTENT_CODES or base.startswith(("needs_asset.", "needs_new_visual.")):
+        return True
+    if not is_visual_content_target(target_file):
+        return False
+    norm_target = str(target_file or "").replace("\\", "/").strip().lstrip("./")
+    if base in {AGENT_LOOP_CODE, "owner.unlocated_target"} or "owner.unlocated_target" in (cause or ""):
+        if norm_target.startswith("assets/"):
+            return True
+        return bool(_VISUAL_ASSET_CAUSE_RE.search(cause or ""))
+    return False
+
+
+def is_visual_content_incident(incident: Incident) -> bool:
+    """Return True when ``incident`` belongs to visual/asset/presentation content repair."""
+    if (incident.details or {}).get("loop_kind") == "no_change":
+        return False
+    return is_visual_content_code(
+        routing_code(incident),
+        incident.target.file,
+        cause=incident.message,
+    )
+
+
+def extract_scene_ids(
+    text: str | None,
+    *,
+    valid: set[str] | Mapping[str, Any] | None = None,
+) -> list[str]:
+    """Extract unique scene IDs (S01, HOOK, OUTRO) from text, preserving first-seen order."""
+    if not isinstance(text, str) or not text:
+        return []
+    found: list[str] = []
+    for scene in _SCENE_ID_TOKEN_RE.findall(text):
+        if (valid is None or scene in valid) and scene not in found:
+            found.append(scene)
+    return found
 
 
 def is_local_r5_contract(incident: Incident) -> bool:

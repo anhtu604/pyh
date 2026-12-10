@@ -2263,9 +2263,29 @@ def _build_doctor_options(diag: dict) -> list[dict]:
 
 def _hold_for_dev(root: Path, slug: str, failure: incidents.Incident, record: dict, *,
                   cause: str, files: tuple[str, ...] = ()) -> dict:
+    logs = root / 'topics/logs' / slug
+    if not files and incidents.is_visual_content_incident(failure):
+        decision_failure = replace(
+            failure,
+            klass='content_quality',
+            message=cause or failure.message,
+            details={**(failure.details or {}), 'presentation_budget_exhausted': True},
+        )
+        res = auto_resolution.auto_resolve(
+            root, slug, decision_failure, infer_owner=False, presentation_budget_exhausted=True,
+        )
+        record.update(
+            phase='needs_attention',
+            attention_reason=cause or failure.message,
+            incident_key=failure.key(),
+        )
+        record.pop('dev_ticket', None)
+        if res.ticket_id:
+            record['doctor_decision_ticket'] = f'topics/dev-tickets/{res.ticket_id}.yaml'
+        holds.write_repair(logs / REPORT, record)
+        return {'doctor_decision': True, 'ticket_id': res.ticket_id}
     incidents.record_evidence(root, slug, failure)
     ticket = incidents.open_ticket(root, slug, failure, cause=cause, files=files)
-    logs = root / 'topics/logs' / slug
     record.update(phase='awaiting_dev', dev_ticket=ticket.relative_to(root).as_posix(),
                   incident_key=failure.key())
     holds.write_repair(logs / REPORT, record)
@@ -3099,12 +3119,52 @@ def ticket_diagnosis(root: Path, ticket: Mapping[str, Any]) -> tuple[Path, dict[
     return None
 
 
+def _is_visual_content_diag_or_ticket(
+    ticket: Mapping[str, Any],
+    diag: Mapping[str, Any] | None = None,
+) -> bool:
+    ticket_target = ticket.get('target') if isinstance(ticket.get('target'), Mapping) else {}
+    ticket_file = ticket_target.get('file') if isinstance(ticket_target.get('file'), str) else None
+    ticket_code = _ticket_code(dict(ticket))
+    ticket_cause = str(ticket.get('cause') or '')
+    if incidents.is_visual_content_code(ticket_code, ticket_file, cause=ticket_cause):
+        return True
+    if diag is None:
+        return False
+    diag_target = diag.get('target') if isinstance(diag.get('target'), Mapping) else {}
+    diag_file = diag_target.get('file') if isinstance(diag_target.get('file'), str) else None
+    diag_code = str(diag.get('code') or '').strip()
+    diag_cause = str(diag.get('cause') or '')
+    return (
+        incidents.is_visual_content_code(diag_code, diag_file, cause=diag_cause)
+        or incidents.is_visual_content_target(diag_file)
+        or incidents.is_visual_content_target(ticket_file)
+    )
+
+
+def _known_board_scenes(layout) -> set[str]:
+    board_path = layout.artifact_root / auto_resolution.BOARD
+    if not board_path.is_file():
+        return set()
+    try:
+        board = read_yaml(board_path)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return set()
+    if not isinstance(board, Mapping):
+        return set()
+    return {
+        str(row['id'])
+        for row in (board.get('scenes') or ())
+        if isinstance(row, Mapping) and isinstance(row.get('id'), str)
+    }
+
+
 def ticket_reclassified_to_delegate(
     root: Path,
     slug: str,
     ticket: Mapping[str, Any],
 ) -> tuple[Path, dict[str, Any]] | None:
-    """Return ``(diag_path, diag)`` when a dev ticket's diagnosis is non-code_defect with a delegate_role."""
+    """Return ``(diag_path, diag)`` when a dev ticket belongs to content delegation, not code_defect."""
     if not slug or not isinstance(ticket, Mapping):
         return None
     if str(ticket.get('status') or '') != 'open':
@@ -3112,14 +3172,61 @@ def ticket_reclassified_to_delegate(
     if _is_review_budget_ticket(dict(ticket)) or _is_presentation_budget_ticket(ticket):
         return None
     found = ticket_diagnosis(root, ticket)
-    if found is None:
+    if found is not None:
+        diag_path, diag = found
+        diag_klass = str(diag.get('klass') or '').strip()
+        delegate_role = str(diag.get('delegate_role') or '').strip()
+        if diag_klass and diag_klass != 'code_defect':
+            if delegate_role:
+                return diag_path, diag
+            if _is_visual_content_diag_or_ticket(ticket, diag):
+                return diag_path, {**diag, 'delegate_role': 'storyboard_director'}
         return None
-    diag_path, diag = found
-    diag_klass = str(diag.get('klass') or '').strip()
-    delegate_role = str(diag.get('delegate_role') or '').strip()
-    if diag_klass and diag_klass != 'code_defect' and delegate_role:
-        return diag_path, diag
-    return None
+    if ticket.get('files'):
+        return None
+    if not _is_visual_content_diag_or_ticket(ticket):
+        return None
+    ticket_code = _ticket_code(dict(ticket))
+    ticket_cause = str(ticket.get('cause') or '')
+    ticket_target = ticket.get('target') if isinstance(ticket.get('target'), Mapping) else {}
+    project = root / 'projects' / slug
+    if (project / 'project.yaml').is_file():
+        try:
+            layout = resolve_project_layout(project)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            layout = None
+        if layout is not None and ticket_code == incidents.AGENT_LOOP_CODE:
+            probe = incidents.Incident(
+                revision=str(ticket.get('revision') or layout.manifest.active_revision),
+                station=str(ticket.get('station') or 'revise_product'),
+                code=ticket_code,
+                target=incidents.Target(
+                    file=ticket_target.get('file'),
+                    scene=ticket_target.get('scene'),
+                    shot=ticket_target.get('shot'),
+                    clip=ticket_target.get('clip'),
+                    field=ticket_target.get('field'),
+                ),
+                input_hash=str(ticket.get('input_hash') or ''),
+                klass='content_quality',
+                message=ticket_cause.split('\nĐịnh tuyến:')[0].strip(),
+                evidence=tuple(str(x) for x in (ticket.get('evidence') or ()) if isinstance(x, str)),
+            )
+            if auto_resolution.component_need(layout, probe) or auto_resolution.illustration_need(layout, probe):
+                return None
+    tid = str(ticket.get('id') or '')
+    ticket_path = incidents._ticket_directory(root) / f'{tid}.yaml' if tid else root / 'topics/dev-tickets'
+    extracted_scenes = incidents.extract_scene_ids(ticket_cause)
+    return ticket_path, {
+        'action': 'delegate',
+        'klass': 'content_quality',
+        'code': ticket_code.removeprefix('auto_resolution.'),
+        'delegate_role': 'storyboard_director',
+        'target': dict(ticket_target),
+        'scenes': extracted_scenes,
+        'cause': ticket_cause,
+        'brief': ticket_cause,
+    }
 
 
 def reconcile_delegated_dev_tickets(
@@ -3187,6 +3294,16 @@ def reconcile_delegated_dev_tickets(
                 sc = raw_t['scene'].strip()
                 if re.fullmatch(_R5_SCENE_ID, sc):
                     raw_scenes.append(sc)
+        known_scenes = _known_board_scenes(layout)
+        if not raw_scenes:
+            for text in (diag.get('cause'), diag.get('brief'), ticket.get('cause')):
+                for sc in incidents.extract_scene_ids(str(text or ''), valid=known_scenes or None):
+                    if sc not in raw_scenes:
+                        raw_scenes.append(sc)
+        elif known_scenes:
+            filtered = [sc for sc in raw_scenes if sc in known_scenes]
+            if filtered:
+                raw_scenes = filtered
         use_revise_product = _can_delegate_revise_product(layout, delegate_role)
         can_delegate = use_revise_product or ((delegate_role, layout.manifest.state) in _DELEGATION_STEPS)
 
@@ -3200,10 +3317,15 @@ def reconcile_delegated_dev_tickets(
 
         diag_cause = str(diag.get('cause') or ticket.get('cause') or 'Chẩn đoán chuyển giao vai trình bày.').strip()
         diag_brief = str(diag.get('brief') or diag_cause).strip()
+        is_visual_content = _is_visual_content_diag_or_ticket(ticket, diag)
         if merged_scenes:
             brief = f"Cảnh được giao: {', '.join(merged_scenes)}.\n{diag_brief}"
         else:
             brief = diag_brief
+        if (delegate_role == 'storyboard_director'
+                and is_visual_content
+                and auto_resolution.VISUAL_ASSET_REPAIR_BRIEF not in brief):
+            brief += f'\n\n{auto_resolution.VISUAL_ASSET_REPAIR_BRIEF}'
         if r5_findings:
             r5_summary = storyboard_design.format_r5_contract_findings(r5_findings)
             if r5_summary:
@@ -3213,6 +3335,10 @@ def reconcile_delegated_dev_tickets(
             ticket.get('target') if isinstance(ticket.get('target'), Mapping) else {}
         )
         target_file = str(raw_target.get('file') or ('storyboard/storyboard.yaml' if use_revise_product else '')) or None
+        if delegate_role == 'storyboard_director' and use_revise_product and (
+            not target_file or target_file.replace('\\', '/').startswith('assets/')
+        ):
+            target_file = auto_resolution.BOARD
         target_scene = merged_scenes[0] if merged_scenes else (raw_target.get('scene') or None)
         plan_target = incidents.Target(file=target_file, scene=target_scene)
 
@@ -3284,7 +3410,7 @@ def reconcile_delegated_dev_tickets(
             incidents.mark_ticket_superseded(
                 root,
                 tid,
-                reason='diag_non_code_defect_delegated',
+                reason=f'Lỗi nội dung/hình ảnh ({diag_klass}), không phải lỗi mã; đã chuyển giao vai {delegate_role}.',
                 evidence=[diag_rel, f'klass={diag_klass}', f'delegate_role={delegate_role}'],
                 clear_block=clear_block,
             )
@@ -4501,7 +4627,8 @@ def _handle_needs_asset(
     direction = (
         f'Dựng lại {scenes_str} đang báo needs_asset ({missing_str}) '
         'bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`; '
-        'không đặt subject mới.'
+        'không đặt subject mới.\n'
+        f'{auto_resolution.VISUAL_ASSET_REPAIR_BRIEF}'
     )
     if detected['credit_card']:
         direction += (
@@ -4565,18 +4692,58 @@ def _handle_needs_asset(
         chat.post_coordinator_notice(root, slug, f'Đã giao storyboard_director thay hình ở {scenes_str}.')
         return 'retry_requested'
 
+    effective_diag_files = diag_files or tuple(record.get('needs_asset_files') or ())
+    code_diag_files = tuple(
+        path for path in effective_diag_files
+        if isinstance(path, str) and path.replace('\\', '/').lstrip('./').startswith(('src/', 'tools/', 'video/'))
+    )
+    if code_diag_files:
+        remaining = replace(
+            _classify_escalation(failure, 'content_quality'),
+            message=f'Thiếu asset/component ở {scenes_str}: {missing_str}\n{direction}',
+            details={**(failure.details or {}), 'scenes': scenes, 'missing_assets': missing},
+            evidence=(*failure.evidence, *missing),
+        )
+        result = auto_resolution.auto_resolve(
+            root, slug, remaining, infer_owner=False, files=code_diag_files,
+        )
+        record.update(
+            phase='awaiting_dev',
+            attention_reason=remaining.message,
+            dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml' if result.ticket_id else None,
+            needs_asset_missing=missing,
+            needs_asset_scenes=scenes,
+            needs_asset_files=list(code_diag_files),
+        )
+        holds.write_repair(record_path, record)
+        return 'awaiting_dev'
+
     remaining = replace(
         _classify_escalation(failure, 'content_quality'),
         message=f'Thiếu asset/component ở {scenes_str}: {missing_str}\n{direction}',
-        details={**(failure.details or {}), 'scenes': scenes, 'missing_assets': missing},
+        details={
+            **(failure.details or {}),
+            'scenes': scenes,
+            'missing_assets': missing,
+            'presentation_budget_exhausted': True,
+        },
         evidence=(*failure.evidence, *missing),
     )
-    result = auto_resolution.auto_resolve(root, slug, remaining, infer_owner=False, files=diag_files)
-    record.update(phase='awaiting_dev', attention_reason=remaining.message,
-                  dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml' if result.ticket_id else None,
-                  needs_asset_missing=missing, needs_asset_scenes=scenes, needs_asset_files=list(diag_files))
+    result = auto_resolution.auto_resolve(
+        root, slug, remaining, infer_owner=False, presentation_budget_exhausted=True,
+    )
+    record.update(
+        phase='needs_attention',
+        attention_reason=remaining.message,
+        needs_asset_missing=missing,
+        needs_asset_scenes=scenes,
+        needs_asset_files=list(diag_files),
+    )
+    record.pop('dev_ticket', None)
+    if result.ticket_id:
+        record['doctor_decision_ticket'] = f'topics/dev-tickets/{result.ticket_id}.yaml'
     holds.write_repair(record_path, record)
-    return 'awaiting_dev'
+    return 'needs_attention'
 
 
 @dataclass(frozen=True)
@@ -6454,6 +6621,36 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 root, slug, layout, logs, failure, detail, record, record_path,
                 detected_asset, diag_files=tuple(plan.files or ()),
             )
+        converted_visual_hold = False
+        if (plan.action == 'hold'
+                and plan.klass == 'content_quality'
+                and plan.delegate_role is None
+                and not plan.requires_doctor
+                and (incidents.is_visual_content_code(
+                    plan.code or incidents.routing_code(failure),
+                    (plan.target or failure.target).file,
+                    cause=plan.cause,
+                ) or incidents.is_visual_content_target((plan.target or failure.target).file))):
+            known_scenes = _known_board_scenes(layout)
+            hold_scenes = list(plan.scenes or ())
+            if not hold_scenes:
+                hold_scenes = incidents.extract_scene_ids(
+                    f'{plan.cause}\n{plan.brief}\n{failure.message}',
+                    valid=known_scenes or None,
+                )
+            target_scene = hold_scenes[0] if hold_scenes else (plan.target.scene if plan.target else failure.target.scene)
+            hold_brief = plan.brief
+            if auto_resolution.VISUAL_ASSET_REPAIR_BRIEF not in hold_brief:
+                hold_brief += f'\n\n{auto_resolution.VISUAL_ASSET_REPAIR_BRIEF}'
+            plan = plan.model_copy(update={
+                'action': 'delegate',
+                'delegate_role': 'storyboard_director',
+                'scenes': hold_scenes or None,
+                'target': incidents.Target(file=auto_resolution.BOARD, scene=target_scene),
+                'brief': hold_brief,
+            })
+            record['diagnosis'] = plan.model_dump(mode='json')
+            converted_visual_hold = True
         if plan.action == 'hold':
             record['phase'] = 'needs_attention'
         elif plan.action == 'delegate':
@@ -6474,10 +6671,27 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                         and guidance_step_allowed(layout.manifest.state, guide.get('step'))):
                     record['phase'] = 'waiting_input'
                     return 'waiting_input'
-                _hold_for_dev(root, slug, failure, record, cause=(
+                repeat_cause = (
                     'Lỗi đã được giao xử lý và vẫn lặp với cùng đầu vào. '
                     f'Không còn lượt giao việc có thể chạy. {failure.message or reason}'
-                ))
+                )
+                if incidents.is_visual_content_incident(failure) or plan.klass == 'content_quality':
+                    decision_failure = replace(
+                        failure,
+                        klass='content_quality',
+                        message=repeat_cause,
+                        details={**(failure.details or {}), 'presentation_budget_exhausted': True},
+                    )
+                    res = auto_resolution.auto_resolve(
+                        root, slug, decision_failure, infer_owner=False, presentation_budget_exhausted=True,
+                    )
+                    record.update(phase='needs_attention', attention_reason=repeat_cause)
+                    record.pop('dev_ticket', None)
+                    if res.ticket_id:
+                        record['doctor_decision_ticket'] = f'topics/dev-tickets/{res.ticket_id}.yaml'
+                    holds.write_repair(record_path, record)
+                    return 'needs_attention'
+                _hold_for_dev(root, slug, failure, record, cause=repeat_cause)
                 return 'awaiting_dev'
             use_revise_product = not plan.requires_doctor and _can_delegate_revise_product(layout, plan.delegate_role)
             if use_revise_product and presentation_signature is None:
@@ -6496,7 +6710,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                     return 'retry_requested'
             else:
                 phase, delegation = _delegate_content_fix(
-                    root, slug, layout, plan, record['attempts'], failure=failure,
+                    root, slug, layout, plan, record['attempts'],
+                    source='auto-resolution' if converted_visual_hold else None,
+                    failure=failure,
                 )
                 record['delegation'] = delegation
                 if delegation['status'] == 'dispatch_without_issue':

@@ -1,0 +1,27 @@
+incident_key: e351817a6faaae1081e97903a80056d47ab8ceaffa09963f2208c75266f49321
+slug: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day
+revision: '004'
+station: revise_product
+code: decision.agent_loop
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: 17a003c0b4f7b1775740a5b5e2dc3403046c33dcfb3f6d424503cff69270d8ba
+klass: code_defect
+cause: 'Trả Điều phối viên — không thể xử lý triệt để lỗi trùng ảnh `assets/illustrations/pr4-02-care-team-consult.png`
+  ở các cảnh `S39`, `S43`, `S45` trong phạm vi chỉ sửa [storyboard.yaml](file:///E:/Protect%20Your%20Health/projects/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day/revisions...
+
+  Định tuyến: owner.unlocated_target.'
+code_version: 408c5e4
+status: open
+opened_at: '2026-12-10T08:46:15.200712+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+target_sha256: e58a5d420b14ceccac642ad151dec39259d196bd854ae9dfd6d7851749a26f75
+evidence:
+- E:\Protect Your Health\topics\logs\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day\20261210T084102726845-agy.log
+files: []
