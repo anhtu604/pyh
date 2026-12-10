@@ -1,0 +1,458 @@
+[
+  {
+    "word": "Giờ",
+    "start": 0.0,
+    "end": 0.24,
+    "prob": 0.985595703125,
+    "matched": true,
+    "heard": "Giờ"
+  },
+  {
+    "word": "tới",
+    "start": 0.24,
+    "end": 0.38,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "tới"
+  },
+  {
+    "word": "con",
+    "start": 0.38,
+    "end": 0.64,
+    "prob": 0.68505859375,
+    "matched": true,
+    "heard": "con"
+  },
+  {
+    "word": "số",
+    "start": 0.64,
+    "end": 0.84,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "số"
+  },
+  {
+    "word": "rất",
+    "start": 0.84,
+    "end": 1.0,
+    "prob": 0.99755859375,
+    "matched": true,
+    "heard": "rất"
+  },
+  {
+    "word": "dễ",
+    "start": 1.0,
+    "end": 1.22,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "dễ"
+  },
+  {
+    "word": "bị",
+    "start": 1.22,
+    "end": 1.28,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "bị"
+  },
+  {
+    "word": "hiểu",
+    "start": 1.28,
+    "end": 1.46,
+    "prob": 0.9990234375,
+    "matched": true,
+    "heard": "hiểu"
+  },
+  {
+    "word": "ngược.",
+    "start": 1.46,
+    "end": 1.7,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "ngược"
+  },
+  {
+    "word": "Khi",
+    "start": 2.0999999999999996,
+    "end": 2.42,
+    "prob": 0.7283935546875,
+    "matched": true,
+    "heard": "Khi"
+  },
+  {
+    "word": "vật",
+    "start": 2.42,
+    "end": 2.54,
+    "prob": 0.999267578125,
+    "matched": true,
+    "heard": "vật"
+  },
+  {
+    "word": "sắc",
+    "start": 2.54,
+    "end": 2.64,
+    "prob": 0.940185546875,
+    "matched": true,
+    "heard": "sắc"
+  },
+  {
+    "word": "nhọn",
+    "start": 2.64,
+    "end": 2.84,
+    "prob": 0.998779296875,
+    "matched": true,
+    "heard": "nhọn"
+  },
+  {
+    "word": "đã",
+    "start": 2.84,
+    "end": 2.98,
+    "prob": 0.99560546875,
+    "matched": true,
+    "heard": "đã"
+  },
+  {
+    "word": "nằm",
+    "start": 2.98,
+    "end": 3.2,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "nằm"
+  },
+  {
+    "word": "trong",
+    "start": 3.2,
+    "end": 3.26,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "trong"
+  },
+  {
+    "word": "thực",
+    "start": 3.26,
+    "end": 3.4,
+    "prob": 0.96484375,
+    "matched": true,
+    "heard": "thực"
+  },
+  {
+    "word": "quản,",
+    "start": 3.4,
+    "end": 3.7,
+    "prob": 0.99658203125,
+    "matched": true,
+    "heard": "quản"
+  },
+  {
+    "word": "cần",
+    "start": 3.7,
+    "end": 4.08,
+    "prob": 0.781494140625,
+    "matched": true,
+    "heard": "Cần"
+  },
+  {
+    "word": "nội",
+    "start": 4.08,
+    "end": 4.26,
+    "prob": 0.990234375,
+    "matched": true,
+    "heard": "nội"
+  },
+  {
+    "word": "soi",
+    "start": 4.26,
+    "end": 4.38,
+    "prob": 0.97119140625,
+    "matched": true,
+    "heard": "soi"
+  },
+  {
+    "word": "cấp",
+    "start": 4.38,
+    "end": 4.64,
+    "prob": 0.99462890625,
+    "matched": true,
+    "heard": "cấp"
+  },
+  {
+    "word": "cứu",
+    "start": 4.64,
+    "end": 4.76,
+    "prob": 0.997802734375,
+    "matched": true,
+    "heard": "cứu"
+  },
+  {
+    "word": "lý",
+    "start": 4.76,
+    "end": 4.96,
+    "prob": 0.998291015625,
+    "matched": true,
+    "heard": "lý"
+  },
+  {
+    "word": "tưởng",
+    "start": 4.96,
+    "end": 5.18,
+    "prob": 0.998046875,
+    "matched": true,
+    "heard": "tưởng"
+  },
+  {
+    "word": "trong",
+    "start": 5.18,
+    "end": 5.3,
+    "prob": 0.97705078125,
+    "matched": true,
+    "heard": "trong"
+  },
+  {
+    "word": "vòng",
+    "start": 5.3,
+    "end": 5.48,
+    "prob": 0.999755859375,
+    "matched": true,
+    "heard": "vòng"
+  },
+  {
+    "word": "2",
+    "start": 5.48,
+    "end": 5.6,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "2"
+  },
+  {
+    "word": "giờ",
+    "start": 5.6,
+    "end": 5.84,
+    "prob": 0.6513671875,
+    "matched": true,
+    "heard": "giờ"
+  },
+  {
+    "word": "và",
+    "start": 5.84,
+    "end": 6.1,
+    "prob": 0.79443359375,
+    "matched": true,
+    "heard": "và"
+  },
+  {
+    "word": "muộn",
+    "start": 6.1,
+    "end": 6.32,
+    "prob": 0.9967447916666666,
+    "matched": true,
+    "heard": "muộn"
+  },
+  {
+    "word": "nhất",
+    "start": 6.32,
+    "end": 6.38,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "nhất"
+  },
+  {
+    "word": "6",
+    "start": 6.38,
+    "end": 6.56,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "6"
+  },
+  {
+    "word": "giờ.",
+    "start": 6.56,
+    "end": 6.8,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "giờ"
+  },
+  {
+    "word": "Đây",
+    "start": 6.8,
+    "end": 7.44,
+    "prob": 0.9970703125,
+    "matched": true,
+    "heard": "Đây"
+  },
+  {
+    "word": "là",
+    "start": 7.44,
+    "end": 7.56,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "là"
+  },
+  {
+    "word": "mốc",
+    "start": 7.56,
+    "end": 7.72,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "mốc"
+  },
+  {
+    "word": "để",
+    "start": 7.72,
+    "end": 7.86,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "để"
+  },
+  {
+    "word": "cơ",
+    "start": 7.86,
+    "end": 8.04,
+    "prob": 0.993408203125,
+    "matched": true,
+    "heard": "cơ"
+  },
+  {
+    "word": "sở",
+    "start": 8.04,
+    "end": 8.12,
+    "prob": 0.999755859375,
+    "matched": true,
+    "heard": "sở"
+  },
+  {
+    "word": "y",
+    "start": 8.12,
+    "end": 8.16,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "y"
+  },
+  {
+    "word": "tế",
+    "start": 8.16,
+    "end": 8.38,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "tế"
+  },
+  {
+    "word": "tổ",
+    "start": 8.38,
+    "end": 8.52,
+    "prob": 0.999755859375,
+    "matched": true,
+    "heard": "tổ"
+  },
+  {
+    "word": "chức",
+    "start": 8.52,
+    "end": 8.66,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "chức"
+  },
+  {
+    "word": "điều",
+    "start": 8.66,
+    "end": 8.76,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "điều"
+  },
+  {
+    "word": "trị,",
+    "start": 8.76,
+    "end": 9.04,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "trị"
+  },
+  {
+    "word": "không",
+    "start": 9.04,
+    "end": 9.46,
+    "prob": 0.9794921875,
+    "matched": true,
+    "heard": "Không"
+  },
+  {
+    "word": "phải",
+    "start": 9.46,
+    "end": 9.6,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "phải"
+  },
+  {
+    "word": "khoảng",
+    "start": 9.6,
+    "end": 9.76,
+    "prob": 0.999755859375,
+    "matched": true,
+    "heard": "khoảng"
+  },
+  {
+    "word": "thời",
+    "start": 9.76,
+    "end": 9.84,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "thời"
+  },
+  {
+    "word": "gian",
+    "start": 9.84,
+    "end": 10.1,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "gian"
+  },
+  {
+    "word": "bạn",
+    "start": 10.1,
+    "end": 10.2,
+    "prob": 0.9921875,
+    "matched": true,
+    "heard": "bạn"
+  },
+  {
+    "word": "được",
+    "start": 10.2,
+    "end": 10.34,
+    "prob": 0.9990234375,
+    "matched": true,
+    "heard": "được"
+  },
+  {
+    "word": "ngồi",
+    "start": 10.34,
+    "end": 10.5,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "ngồi"
+  },
+  {
+    "word": "chờ",
+    "start": 10.5,
+    "end": 10.66,
+    "prob": 0.99560546875,
+    "matched": true,
+    "heard": "chờ"
+  },
+  {
+    "word": "ở",
+    "start": 10.66,
+    "end": 10.74,
+    "prob": 0.99853515625,
+    "matched": true,
+    "heard": "ở"
+  },
+  {
+    "word": "nhà.",
+    "start": 10.74,
+    "end": 10.88,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "nhà"
+  }
+]

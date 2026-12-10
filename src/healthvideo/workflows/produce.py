@@ -135,6 +135,7 @@ from healthvideo.render.timing import (
     retime_storyboard,
 )
 from healthvideo.render.word_timing import apply_alignment
+from healthvideo.render.word_timing import read_alignment as _read_alignment
 from healthvideo.storage.files import (
     canonical_json_hash,
     read_yaml,
@@ -2697,18 +2698,6 @@ def _write_json_atomic(path: Path, data: Mapping[str, Any]) -> None:
     finally:
         if temporary.exists():
             temporary.unlink()
-
-
-def _read_alignment(run_dir: Path, script: Script) -> dict[str, list[dict]]:
-    result = {}
-    for line in script.lines:
-        path = run_dir / "audio/alignment" / f"{line.id}.json"
-        if path.is_file():
-            words = json.loads(path.read_text(encoding="utf-8"))
-            if [word["word"] for word in words] != line.text.split():
-                raise ValueError("Cached alignment differs from script")
-            result[line.id] = words
-    return result
 
 
 def _record_motion_qa(run_dir: Path, visuals: Mapping[str, str]) -> None:

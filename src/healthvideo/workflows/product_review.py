@@ -1603,6 +1603,34 @@ def _validate_storyboard_domain_and_refs(
     return storyboard
 
 
+class PresentationContractRegressionError(ValueError):
+    """Raised when a revise_product edit worsens the presentation contract or fails to reduce assigned contract faults."""
+
+
+def _check_storyboard_layout_regression(
+    project: Path,
+    root: Path,
+    before_data: Mapping[str, Any],
+    storyboard: Storyboard,
+    before_manifest_raw: bytes | None,
+) -> None:
+    script_path = root / 'script/script.yaml'
+    if not script_path.is_file():
+        return
+    script = Script.model_validate(read_yaml(script_path))
+    assets_path = root / 'assets/asset-manifest.yaml'
+    manifest = load_asset_manifest(assets_path) if assets_path.is_file() else None
+    before_manifest = manifest
+    if before_manifest_raw is not None:
+        try:
+            before_manifest = AssetManifest.model_validate(yaml.safe_load(before_manifest_raw))
+        except (TypeError, ValueError, yaml.YAMLError):
+            before_manifest = manifest
+    _check_no_new_layout_errors(
+        project, script, before_data, storyboard, manifest, before_manifest=before_manifest,
+    )
+
+
 def _check_storyboard_repair(
     project: Path,
     root: Path,
@@ -1611,6 +1639,7 @@ def _check_storyboard_repair(
     allowed_scenes: set[str],
     *,
     before_manifest_raw: bytes | None = None,
+    check_layout: bool = True,
 ) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     before_data = yaml.safe_load(before_raw) if before_raw is not None else {}
     after_data = yaml.safe_load(after_raw) if after_raw is not None else {}
@@ -1632,20 +1661,8 @@ def _check_storyboard_repair(
             if before_scenes[sid].get(field) != after_scenes[sid].get(field):
                 raise ValueError(f'Repair scope violation: medical field {field} in scene {sid} is locked')
     storyboard = _validate_storyboard_domain_and_refs(root, before_data, after_data)
-    script_path = root / 'script/script.yaml'
-    script = Script.model_validate(read_yaml(script_path)) if script_path.is_file() else None
-    assets_path = root / 'assets/asset-manifest.yaml'
-    manifest = load_asset_manifest(assets_path) if assets_path.is_file() else None
-    before_manifest = manifest
-    if before_manifest_raw is not None:
-        try:
-            before_manifest = AssetManifest.model_validate(yaml.safe_load(before_manifest_raw))
-        except (TypeError, ValueError, yaml.YAMLError):
-            before_manifest = manifest
-    if script is not None:
-        _check_no_new_layout_errors(
-            project, script, before_data, storyboard, manifest, before_manifest=before_manifest,
-        )
+    if check_layout:
+        _check_storyboard_layout_regression(project, root, before_data, storyboard, before_manifest_raw)
     return before_data, after_data
 
 
@@ -2025,9 +2042,9 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
         allowed_scenes |= set(_SCENE_ID_RE.findall(guidance_brief))
     sb_key = f'{rev_prefix}/storyboard/storyboard.yaml'
     am_key = f'{rev_prefix}/assets/asset-manifest.yaml'
-    if not (guidance_matches_brief and _has_explicit_scoped_guidance(guidance_data)):
-        from healthvideo.workflows import storyboard_design
+    from healthvideo.workflows import storyboard_design
 
+    if not (guidance_matches_brief and _has_explicit_scoped_guidance(guidance_data)):
         r5_before_findings = storyboard_design.r5_contract_findings(
             root,
             storyboard_raw=before.get(sb_key),
@@ -2037,10 +2054,23 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
     before_sb, after_sb = _check_storyboard_repair(
         project, root, before.get(sb_key), after.get(sb_key), allowed_scenes,
         before_manifest_raw=before.get(am_key),
+        check_layout=False,
     )
     _check_asset_manifest_repair(
         root, before.get(am_key), after.get(am_key), before_sb, after_sb, allowed_scenes
     )
+    targets_contract = storyboard_design.brief_targets_presentation_contract(
+        guidance_brief, guidance_data,
+    )
+    _check_presentation_contract(
+        root, before.get(sb_key), after.get(sb_key),
+        before.get(am_key), after.get(am_key), allowed_scenes,
+        require_improvement=targets_contract,
+    )
+    if before.get(sb_key) != after.get(sb_key):
+        _check_storyboard_layout_regression(
+            project, root, before_sb, Storyboard.model_validate(after_sb), before.get(am_key),
+        )
     cp_key = f'{rev_prefix}/script/clip-plan.yaml'
     _check_clip_plan_repair(
         root, cp_key, before.get(cp_key), after.get(cp_key),
@@ -2051,6 +2081,47 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
         root, vp_key, before.get(vp_key), after.get(vp_key), fixable_issues, edits_by_path
     )
     _check_posts_repairs(root, rev_prefix, before, after, fixable_issues, edits_by_path)
+
+
+def _check_presentation_contract(
+    root: Path,
+    before_board: bytes | Mapping[str, Any] | None,
+    after_board: bytes | Mapping[str, Any] | None,
+    before_manifest: bytes | Mapping[str, Any] | None,
+    after_manifest: bytes | Mapping[str, Any] | None,
+    assigned_scenes: set[str],
+    *,
+    require_improvement: bool = True,
+) -> None:
+    """3D.52 no-regression: a presentation turn may not trade one criterion for another.
+
+    Raising ``PresentationContractRegressionError`` (a ``ValueError``) makes the runner
+    restore the checkpoint and return the turn to the agent in the same round with this
+    message (no render, no new review round).
+    """
+    if before_board is None or (before_board == after_board and before_manifest == after_manifest):
+        return
+    from healthvideo.workflows import storyboard_design
+
+    contract_before = storyboard_design.presentation_contract_findings(
+        root, before_board, asset_manifest=before_manifest,
+    )
+    contract_after = storyboard_design.presentation_contract_findings(
+        root, after_board, asset_manifest=after_manifest,
+    )
+    problems = storyboard_design.contract_regressions(
+        contract_before,
+        contract_after,
+        assigned_scenes=assigned_scenes,
+        require_improvement=require_improvement,
+    )
+    if problems:
+        raise PresentationContractRegressionError(
+            'Presentation contract regression: lượt sửa làm xấu hợp đồng trình bày, chưa dựng, '
+            'sửa tiếp trong lượt này (cảnh · tiêu chí: trước → sau):\n'
+            + '\n'.join(f'- {item}' for item in problems)
+            + '\n' + storyboard_design.PRESENTATION_CRITERIA
+        )
 
 
 def finalize_product_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str | None = None) -> None:
@@ -2488,6 +2559,11 @@ def validate_revise_product_storyboard(project: Path) -> str | None | object:
                 before_manifest = AssetManifest.model_validate(before_manifest_data)
             except (TypeError, ValueError):
                 before_manifest = manifest
+        after_manifest_data = read_yaml(assets_path) if assets_path.is_file() else None
+        _check_presentation_contract(
+            root, before_data, after_data, before_manifest_data, after_manifest_data, set(),
+            require_improvement=False,
+        )
         if script is not None:
             _check_no_new_layout_errors(
                 project, script, before_data, storyboard, manifest, before_manifest=before_manifest,
@@ -2722,9 +2798,9 @@ def revision_notes(project: Path) -> str:
     guidance_data = _revise_product_guidance(project, layout.manifest.active_revision, verify_input=False)
     explicit_scoped_guidance = _has_explicit_scoped_guidance(guidance_data)
     guidance_brief = _revise_product_guidance_brief(project, layout.manifest.active_revision)
-    r5_findings = [] if explicit_scoped_guidance else storyboard_design.r5_contract_findings(root)
+    all_contract_findings = storyboard_design.presentation_contract_findings(root)
+    r5_findings = [] if explicit_scoped_guidance else all_contract_findings
     r5_scenes = set(storyboard_design.r5_contract_scenes(r5_findings))
-    r5_summary = storyboard_design.format_r5_contract_findings(r5_findings) if r5_findings else ''
     rounds = _cycle(root)
     if not rounds and not guidance_brief and not r5_findings:
         return ''
@@ -2736,11 +2812,19 @@ def revision_notes(project: Path) -> str:
             | set(_SCENE_ID_RE.findall(guidance_brief))
             | r5_scenes
         )
+        r5_summary = (
+            storyboard_design.format_r5_contract_findings(
+                r5_findings, revision_root=root, assigned_scenes=allowed_scenes,
+            )
+            if r5_findings else ''
+        )
         rows = [f'- Yêu cầu điều phối từ Leader: {guidance_brief}'] if guidance_brief else []
         if r5_summary:
             rows.append(
                 'Lỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
             )
+        elif allowed_scenes:
+            rows.append(storyboard_design.format_scene_measures(all_contract_findings, allowed_scenes[:16]))
         if allowed_scenes:
             rows.append(
                 f"Cảnh được phép sửa trong storyboard/assets: {', '.join(allowed_scenes)}. "
@@ -2756,6 +2840,17 @@ def revision_notes(project: Path) -> str:
         if item.get('kind', 'defect') == 'defect' and item['fixable']
         and (style_required or item['criterion'] != STYLE_CRITERION)
     ]
+    allowed_scenes = sorted(
+        _allowed_scene_ids(active_issues)
+        | (set(_SCENE_ID_RE.findall(guidance_brief)) if guidance_brief else set())
+        | r5_scenes
+    )
+    r5_summary = (
+        storyboard_design.format_r5_contract_findings(
+            r5_findings, revision_root=root, assigned_scenes=allowed_scenes,
+        )
+        if r5_findings else ''
+    )
     rows = [f"- {item['at']} ({CRITERIA[item['criterion']]}): {item['problem']} "
             f"Hướng sửa: {item['fix']}"
             for item in active_issues]
@@ -2763,17 +2858,14 @@ def revision_notes(project: Path) -> str:
         rows.append(
             'Lỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
         )
+    elif allowed_scenes:
+        rows.append(storyboard_design.format_scene_measures(all_contract_findings, allowed_scenes[:16]))
     if (_fix_attempt_count(latest) and (root / RENDER_MANIFEST).is_file()
             and latest.get('render_sha256') == render_hash(project)):
         rows.insert(0, '- Lần sửa trước không làm đổi bản dựng. Xử lý các lỗi còn mở dưới đây.')
     if len(latest.get('decisions', [])) > MAX_DECISIONS:
         rows.append('Còn quá 5 điểm khó: tự xử lý các lỗi thuộc thẩm quyền; '
                     'không tự quyết điểm cần bác sĩ. Xếp điểm nặng nhất trước.')
-    allowed_scenes = sorted(
-        _allowed_scene_ids(active_issues)
-        | (set(_SCENE_ID_RE.findall(guidance_brief)) if guidance_brief else set())
-        | r5_scenes
-    )
     if allowed_scenes:
         rows.append(
             f"Cảnh được phép sửa trong storyboard/assets: {', '.join(allowed_scenes)}. "

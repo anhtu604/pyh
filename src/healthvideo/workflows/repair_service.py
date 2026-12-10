@@ -1012,6 +1012,8 @@ def _product_review_presentation_plan(layout, failure: incidents.Incident) -> tu
     r5_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
     r5_scenes = set(storyboard_design.r5_contract_scenes(r5_findings))
     for finding in r5_findings:
+        if finding.get('estimated'):
+            continue
         rule = str(finding.get('rule') or 'r5.contract')
         for sid in finding.get('scenes') or ():
             if isinstance(sid, str) and sid.strip():
@@ -1021,7 +1023,9 @@ def _product_review_presentation_plan(layout, failure: incidents.Incident) -> tu
         'Giữ nguyên lời đọc, claim, nguồn và các trường y khoa đã duyệt.\n' + '\n'.join(rows)
     )
     if r5_findings:
-        r5_summary = storyboard_design.format_r5_contract_findings(r5_findings)
+        r5_summary = storyboard_design.format_r5_contract_findings(
+            r5_findings, revision_root=layout.artifact_root,
+        )
         if r5_summary:
             brief += '\n\nLỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
     return Diagnosis(
@@ -1042,11 +1046,27 @@ def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosi
         return None
     findings = [dict(row) for row in (failure.details or {}).get('findings', ()) if isinstance(row, Mapping)]
     if code == 'r5.presentation':
+        live_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
+        has_real_d1_in_failure = any(
+            row.get('rule') == 'r5.d1.text_fraction' and not row.get('estimated')
+            for row in findings
+        )
+        has_real_d1_live = any(
+            row.get('rule') == 'r5.d1.text_fraction' and not row.get('estimated')
+            for row in live_findings
+        )
+        if has_real_d1_live:
+            findings = [row for row in findings if row.get('rule') != 'r5.d1.text_fraction']
+        elif has_real_d1_in_failure:
+            live_findings = [
+                row for row in live_findings
+                if not (row.get('rule') == 'r5.d1.text_fraction' and row.get('estimated'))
+            ]
         seen_keys = {
             (tuple(row.get('scenes') or ()), row.get('shot'), row.get('rule'))
             for row in findings
         }
-        for extra in storyboard_design.r5_contract_findings(layout.artifact_root):
+        for extra in live_findings:
             key = (tuple(extra.get('scenes') or ()), extra.get('shot'), extra.get('rule'))
             if key not in seen_keys:
                 findings.append(extra)
@@ -1054,6 +1074,7 @@ def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosi
     scenes: set[str] = set()
     messages: list[str] = []
     faults: set[tuple[str, str]] = set()
+    estimated_faults: set[tuple[str, str]] = set()
     expanded_findings: list[dict[str, Any]] = []
     for finding in findings:
         issue_scenes = set(finding['scenes'])
@@ -1067,13 +1088,23 @@ def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosi
             return None
         message = finding['message']
         scenes.update(issue_scenes)
-        faults.update((scene, finding['rule']) for scene in issue_scenes)
+        target_faults = estimated_faults if finding.get('estimated') else faults
+        target_faults.update((scene, finding['rule']) for scene in issue_scenes)
         messages.append(message)
-        expanded_findings.append({**finding, 'scenes': sorted(issue_scenes)})
+        ordered_scenes = (
+            list(dict.fromkeys(finding['scenes']))
+            if not finding.get('global') and finding.get('rule') == 'r5.d1.text_fraction'
+            else sorted(issue_scenes)
+        )
+        expanded_findings.append({**finding, 'scenes': ordered_scenes})
     if not scenes:
         return None
+    if not faults:
+        faults = estimated_faults
     scope = ', '.join(sorted(scenes))
-    grouped = storyboard_design.format_r5_contract_findings(expanded_findings)
+    grouped = storyboard_design.format_r5_contract_findings(
+        expanded_findings, revision_root=layout.artifact_root,
+    )
     fault = grouped or ' | '.join(dict.fromkeys(messages))
     brief = (
         f'Sửa phần trình bày trong storyboard/storyboard.yaml ở các cảnh {scope}.\n'
@@ -1096,6 +1127,124 @@ def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosi
         scenes=sorted(scenes),
         brief=brief,
     ), _presentation_signature(faults)
+
+
+def _local_r5_budget_exhausted(root: Path, slug: str, failure: incidents.Incident) -> bool:
+    """Enforce local R5 storyboard budget: 2 per fault group, 6 per revision (actual dispatched R5 handoffs only)."""
+    return (
+        incidents.local_r5_dispatch_count(root, slug, failure) >= MAX_REPAIRS
+        or incidents.local_r5_production_revision_count(root, slug, failure.revision)
+        >= _MAX_PRESENTATION_REPAIRS_PER_REVISION
+    )
+
+
+def _escalate_presentation_budget_exhausted(
+    root: Path,
+    slug: str,
+    layout,
+    record_path: Path,
+    record: dict[str, Any],
+    plan: Diagnosis,
+    *,
+    reason: str,
+    detail: str,
+    failure: incidents.Incident | None = None,
+    write_block: bool = False,
+) -> str:
+    """Escalate exhausted presentation budget through supervisor as a doctor decision (never code_defect/await_dev)."""
+    if write_block and failure is not None:
+        logs = root / 'topics/logs' / slug
+        incidents.write_blocked(logs / 'blocked.txt', detail, failure)
+    already_escalated = record.get('phase') == 'needs_attention'
+    record['phase'] = 'needs_attention'
+    record['attention_reason'] = _PRESENTATION_LIMIT_REASON
+    record['diagnosis'] = plan.model_dump(mode='json')
+    if failure is not None:
+        record['incident'] = {'state': layout.manifest.state.value, 'reason': reason}
+        record['incident_key'] = failure.key()
+    holds.write_repair(record_path, record)
+    outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
+    if (outcome or {}).get('recovered'):
+        return 'retry_requested'
+    if (outcome or {}).get('awaiting_dev'):
+        return 'awaiting_dev'
+    return 'needs_attention' if already_escalated else 'exhausted'
+
+
+def reroute_r5_presentation_after_revise_product(
+    root: Path,
+    slug: str,
+    project_dir: Path,
+    failure: incidents.Incident,
+) -> str:
+    """Re-route remaining R5 contract/quality findings after ``revise_product`` without running ``produce``."""
+    layout = resolve_project_layout(project_dir)
+    logs = root / 'topics/logs' / slug
+    logs.mkdir(parents=True, exist_ok=True)
+    record_path = holds.path_for(root, slug)
+    record = holds.read_repair(record_path)
+    if record.get('revision') != layout.manifest.active_revision:
+        record = {'revision': layout.manifest.active_revision, 'attempts': 0}
+
+    r5_plan = _r5_presentation_plan(layout, failure)
+    detail = failure.message or failure.code
+    reason = _normalize_incident_reason(detail)
+    if r5_plan is None:
+        incidents.write_blocked(logs / 'blocked.txt', detail, failure)
+        return 'needs_attention'
+
+    plan, presentation_signature = r5_plan
+    local_r5 = incidents.is_local_r5_production(failure)
+    if local_r5:
+        limit_hit = _local_r5_budget_exhausted(root, slug, failure)
+    else:
+        counts = _presentation_counts(record.get('playbook_auto_counts', {}))
+        limit_hit = _presentation_limit_reached(counts, presentation_signature)
+
+    if limit_hit:
+        return _escalate_presentation_budget_exhausted(
+            root, slug, layout, record_path, record, plan,
+            reason=reason, detail=detail, failure=failure, write_block=True,
+        )
+
+    d1_illustrations = (
+        auto_resolution.illustration_need(layout, failure)
+        if plan.delegate_role == 'storyboard_director' and not plan.requires_doctor
+        else ()
+    )
+    phase, delegation = _delegate_content_fix(
+        root,
+        slug,
+        layout,
+        plan,
+        int(record.get('attempts') or 0) + 1,
+        failure=failure,
+        release_hold=False,
+        illustration_scenes=d1_illustrations,
+    )
+    now_iso = datetime.now(UTC).isoformat()
+    record['delegation'] = delegation
+    record['diagnosis'] = plan.model_dump(mode='json')
+    record['incident'] = {'state': layout.manifest.state.value, 'reason': reason}
+    record['incident_key'] = failure.key()
+    record['phase'] = phase
+    if phase == 'retry_requested':
+        from healthvideo.workflows import production_retry
+
+        production_retry.clear_retry(root, slug)
+        holds.clear_retry_holds(root, slug, keep_model=True)
+        incidents.record_attempt(root, slug, failure, 'dispatched')
+        record['retry_requested_at'] = now_iso
+        if delegation['step'] == 'revise_product':
+            _count_presentation_repair(
+                record.setdefault('playbook_auto_counts', {}),
+                presentation_signature,
+                scenes=plan.scenes or (),
+            )
+    else:
+        incidents.write_blocked(logs / 'blocked.txt', detail, failure)
+    holds.write_repair(record_path, record)
+    return phase
 
 
 def _repair_pregate_r5(root: Path, slug: str, layout, failure: incidents.Incident, block: dict) -> str | None:
@@ -1157,7 +1306,7 @@ def _repair_pregate_r5(root: Path, slug: str, layout, failure: incidents.Inciden
                 return None
             storyboard_parts.invalidate_scene(revision, failure, scene_errors=errors)
     target = replace(failure.target, file='storyboard/storyboard.yaml')
-    grouped = storyboard_design.format_r5_contract_findings(findings)
+    grouped = storyboard_design.format_r5_contract_findings(findings, revision_root=revision)
     body = grouped or '\n'.join(f'- {scene}: {message}' for scene, message in errors.items())
     plan = Diagnosis(
         action='delegate', delegate_role='storyboard_director', target=target, scenes=scenes,
@@ -1203,7 +1352,9 @@ def _directed_presentation_plan(
     instruction = f'\n\nChỉ đạo:\n{direction}' if direction.strip() else ''
     r5_block = ''
     if r5_findings:
-        r5_summary = storyboard_design.format_r5_contract_findings(r5_findings)
+        r5_summary = storyboard_design.format_r5_contract_findings(
+            r5_findings, revision_root=layout.artifact_root,
+        )
         if r5_summary:
             r5_block = '\n\nLỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
     brief = (
@@ -1329,7 +1480,11 @@ def _delegate_content_fix(
 
     if use_revise_product:
         local_r5 = failure is not None and incidents.is_local_r5_production(failure)
-        effective_role = role if source in {'doctor-escalation', 'auto-resolution'} or local_r5 else 'editor'
+        effective_role = (
+            role
+            if source in {'doctor-escalation', 'auto-resolution'} or local_r5 or bool(illustration_scenes)
+            else 'editor'
+        )
         target_step = 'revise_product'
     else:
         effective_role = role
@@ -1399,7 +1554,10 @@ def _delegate_content_fix(
                 **({'scenes': plan.scenes} if plan.scenes is not None else {}),
                 # The runner uses the scoped assignment format to dispatch to the owner.
                 **({'source': 'case_conference', 'edits': {},
-                    'targets': [f'storyboard/storyboard.yaml:scenes.{scene}' for scene in illustration_scenes],
+                    'targets': [
+                        f'storyboard/storyboard.yaml:scenes.{scene}'
+                        for scene in (plan.scenes or illustration_scenes)
+                    ],
                     'illustration_scenes': list(illustration_scenes), 'auto_resolution': True} if illustration_scenes else
                    {'source': 'case_conference', 'targets': owner_targets} if owner_targets else
                    {'source': source} if source is not None else {}),
@@ -3327,7 +3485,9 @@ def reconcile_delegated_dev_tickets(
                 and auto_resolution.VISUAL_ASSET_REPAIR_BRIEF not in brief):
             brief += f'\n\n{auto_resolution.VISUAL_ASSET_REPAIR_BRIEF}'
         if r5_findings:
-            r5_summary = storyboard_design.format_r5_contract_findings(r5_findings)
+            r5_summary = storyboard_design.format_r5_contract_findings(
+                r5_findings, revision_root=layout.artifact_root,
+            )
             if r5_summary:
                 brief += '\n\nLỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
 
@@ -3342,8 +3502,12 @@ def reconcile_delegated_dev_tickets(
         target_scene = merged_scenes[0] if merged_scenes else (raw_target.get('scene') or None)
         plan_target = incidents.Target(file=target_file, scene=target_scene)
 
-        if r5_findings and use_revise_product:
-            first_f = r5_findings[0]
+        blocking_local_r5 = [
+            row for row in r5_findings
+            if not row.get('estimated') and not row.get('global') and row.get('scenes')
+        ]
+        if blocking_local_r5 and use_revise_product:
+            first_f = blocking_local_r5[0]
             handoff_failure = incidents.Incident(
                 revision=active_rev,
                 station='storyboard_design',
@@ -3358,20 +3522,15 @@ def reconcile_delegated_dev_tickets(
                 message='R5 storyboard contract failed:\n' + '\n'.join(
                     f"Scene {row['scenes'][0]} shot {row.get('shot') or '*'} frame [0,0): "
                     f"{row['message']}; owner=storyboard_director"
-                    for row in r5_findings if row.get('scenes')
+                    for row in blocking_local_r5 if row.get('scenes')
                 ),
                 evidence=(diag_rel,),
-                details={'findings': r5_findings},
+                details={'findings': blocking_local_r5},
             )
-            fault_used = incidents.local_r5_dispatch_count(root, t_slug, handoff_failure)
-            rev_used = incidents.local_r5_contract_revision_count(root, t_slug, active_rev)
-            budget_exhausted = (
-                fault_used >= MAX_REPAIRS
-                or rev_used >= _MAX_PRESENTATION_REPAIRS_PER_REVISION
-            )
+            budget_exhausted = _local_r5_budget_exhausted(root, t_slug, handoff_failure)
             pres_faults = [
                 (sid, str(row.get('rule') or 'r5.contract'))
-                for row in r5_findings for sid in (row.get('scenes') or ())
+                for row in blocking_local_r5 for sid in (row.get('scenes') or ())
                 if isinstance(sid, str) and sid.strip()
             ]
             pres_sig = _presentation_signature(set(pres_faults) or {(s, 'r5.presentation') for s in (merged_scenes or [''])})
@@ -6434,43 +6593,19 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         return 'awaiting_dev'
     presentation = r5_plan or product_plan
     presentation_plan, presentation_signature = presentation if presentation else (None, None)
-    local_r5_contract = local_r5 and incidents.is_local_r5_contract(failure)
-    if local_r5_contract:
-        contract_limit_hit = (
-            incidents.local_r5_dispatch_count(root, slug, failure) >= MAX_REPAIRS
-            or incidents.local_r5_contract_revision_count(root, slug, failure.revision)
-            >= _MAX_PRESENTATION_REPAIRS_PER_REVISION
-        )
-        if contract_limit_hit:
-            already_escalated = record.get('phase') == 'needs_attention'
-            record['phase'] = 'needs_attention'
-            record['attention_reason'] = _PRESENTATION_LIMIT_REASON
-            record['diagnosis'] = presentation_plan.model_dump(mode='json')
-            holds.write_repair(record_path, record)
-            outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
-            if (outcome or {}).get('recovered'):
-                return 'retry_requested'
-            if (outcome or {}).get('awaiting_dev'):
-                return 'awaiting_dev'
-            return 'needs_attention' if already_escalated else 'exhausted'
-    elif local_r5:
-        if incidents.local_r5_dispatch_count(root, slug, failure) >= MAX_REPAIRS:
-            _hold_for_dev(root, slug, failure, record, cause=f'Đã hết {MAX_REPAIRS} lượt sửa storyboard cho lỗi R5 này.')
-            return 'awaiting_dev'
+    if local_r5:
+        if _local_r5_budget_exhausted(root, slug, failure):
+            return _escalate_presentation_budget_exhausted(
+                root, slug, layout, record_path, record, presentation_plan,
+                reason=reason, detail=detail,
+            )
     elif presentation_signature and _presentation_limit_reached(
         _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
     ):
-        already_escalated = record.get('phase') == 'needs_attention'
-        record['phase'] = 'needs_attention'
-        record['attention_reason'] = _PRESENTATION_LIMIT_REASON
-        record['diagnosis'] = presentation_plan.model_dump(mode='json')
-        holds.write_repair(record_path, record)
-        outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
-        if (outcome or {}).get('recovered'):
-            return 'retry_requested'
-        if (outcome or {}).get('awaiting_dev'):
-            return 'awaiting_dev'
-        return 'needs_attention' if already_escalated else 'exhausted'
+        return _escalate_presentation_budget_exhausted(
+            root, slug, layout, record_path, record, presentation_plan,
+            reason=reason, detail=detail,
+        )
     delegation = record.get('delegation') or {}
     legacy_r5_hold = (
         r5_plan is not None
@@ -6709,10 +6844,14 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 if (outcome or {}).get('recovered'):
                     return 'retry_requested'
             else:
+                d1_illustrations: tuple[str, ...] = ()
+                if use_revise_product and r5_plan is not None and plan.delegate_role == 'storyboard_director':
+                    d1_illustrations = auto_resolution.illustration_need(layout, failure)
                 phase, delegation = _delegate_content_fix(
                     root, slug, layout, plan, record['attempts'],
                     source='auto-resolution' if converted_visual_hold else None,
                     failure=failure,
+                    illustration_scenes=d1_illustrations,
                 )
                 record['delegation'] = delegation
                 if delegation['status'] == 'dispatch_without_issue':
@@ -6722,9 +6861,34 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                     ))
                     return 'awaiting_dev'
                 if phase == 'retry_requested':
-                    incidents.record_attempt(root, slug, replace(
+                    recorded_failure = replace(
                         failure, evidence=tuple(sorted(set(failure.evidence) | request_evidence)),
-                    ), 'dispatched')
+                    )
+                    if r5_plan is not None and incidents.routing_code(failure) == 'r5.presentation':
+                        live_r5 = [
+                            row for row in storyboard_design.r5_contract_findings(layout.artifact_root)
+                            if not row.get('estimated')
+                        ]
+                        if live_r5:
+                            merged_details = dict(recorded_failure.details or {})
+                            existing_f = [
+                                dict(row) for row in merged_details.get('findings') or ()
+                                if isinstance(row, Mapping)
+                            ]
+                            if any(row.get('rule') == 'r5.d1.text_fraction' for row in live_r5):
+                                existing_f = [row for row in existing_f if row.get('rule') != 'r5.d1.text_fraction']
+                            seen_f = {
+                                (tuple(row.get('scenes') or ()), row.get('shot'), row.get('rule'))
+                                for row in existing_f
+                            }
+                            for extra_f in live_r5:
+                                k = (tuple(extra_f.get('scenes') or ()), extra_f.get('shot'), extra_f.get('rule'))
+                                if k not in seen_f:
+                                    existing_f.append(extra_f)
+                                    seen_f.add(k)
+                            merged_details['findings'] = existing_f
+                            recorded_failure = replace(recorded_failure, details=merged_details)
+                    incidents.record_attempt(root, slug, recorded_failure, 'dispatched')
                     record['retry_requested_at'] = datetime.now(UTC).isoformat()
                     if delegation['step'] == 'revise_product':
                         _count_presentation_repair(

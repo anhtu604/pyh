@@ -1389,9 +1389,15 @@ def begin_assignment(root: Path, project: Path, work: Work) -> dict:
             if r5_findings:
                 r5_scenes = storyboard_design.r5_contract_scenes(r5_findings)
                 guide['scenes'] = sorted(set(guide['scenes']) | set(r5_scenes))
-                summary = storyboard_design.format_r5_contract_findings(r5_findings)
+                summary = storyboard_design.format_r5_contract_findings(
+                    r5_findings, revision_root=layout.artifact_root,
+                )
                 if summary:
                     guide['brief'] += f'\nLỗi hợp đồng R5 đang chặn bước dựng:\n{summary}'
+                if verdict.owner_role == 'storyboard_director' and not guide.get('illustration_scenes'):
+                    d1_inv = storyboard_design.d1_illustration_inventory(layout.artifact_root, r5_findings)
+                    if d1_inv and d1_inv.get('needed_scenes'):
+                        guide['illustration_scenes'] = list(d1_inv['needed_scenes'])
     if work.step == 'revise_product' and not work.saved.get('scoped_issue'):
         layout = resolve_project_layout(project)
         prefix = _revision_prefix(layout)

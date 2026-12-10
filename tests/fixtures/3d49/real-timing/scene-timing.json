@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0",
+  "fps": 30,
+  "pad_frames": 9,
+  "scenes": [
+    {
+      "scene_id": "S01",
+      "script_line_id": "N01",
+      "storyboard_start_frame": 0,
+      "storyboard_duration_frames": 199,
+      "audio_ms": 12979,
+      "start_frame": 0,
+      "duration_frames": 399
+    },
+    {
+      "scene_id": "S02",
+      "script_line_id": "N02",
+      "storyboard_start_frame": 199,
+      "storyboard_duration_frames": 263,
+      "audio_ms": 12042,
+      "start_frame": 399,
+      "duration_frames": 371
+    },
+    {
+      "scene_id": "S08",
+      "script_line_id": "N08",
+      "storyboard_start_frame": 462,
+      "storyboard_duration_frames": 359,
+      "audio_ms": 11554,
+      "start_frame": 770,
+      "duration_frames": 356
+    },
+    {
+      "scene_id": "S10",
+      "script_line_id": "N10",
+      "storyboard_start_frame": 821,
+      "storyboard_duration_frames": 340,
+      "audio_ms": 10417,
+      "start_frame": 1126,
+      "duration_frames": 322
+    },
+    {
+      "scene_id": "S11",
+      "script_line_id": "N11",
+      "storyboard_start_frame": 1161,
+      "storyboard_duration_frames": 359,
+      "audio_ms": 11756,
+      "start_frame": 1448,
+      "duration_frames": 362
+    },
+    {
+      "scene_id": "S15",
+      "script_line_id": "N15",
+      "storyboard_start_frame": 1520,
+      "storyboard_duration_frames": 313,
+      "audio_ms": 9318,
+      "start_frame": 1810,
+      "duration_frames": 289
+    },
+    {
+      "scene_id": "S30",
+      "script_line_id": "N30",
+      "storyboard_start_frame": 1833,
+      "storyboard_duration_frames": 375,
+      "audio_ms": 11218,
+      "start_frame": 2099,
+      "duration_frames": 346
+    },
+    {
+      "scene_id": "S31",
+      "script_line_id": "N31",
+      "storyboard_start_frame": 2208,
+      "storyboard_duration_frames": 330,
+      "audio_ms": 13204,
+      "start_frame": 2445,
+      "duration_frames": 406
+    },
+    {
+      "scene_id": "S32",
+      "script_line_id": "N32",
+      "storyboard_start_frame": 2538,
+      "storyboard_duration_frames": 394,
+      "audio_ms": 10534,
+      "start_frame": 2851,
+      "duration_frames": 326
+    },
+    {
+      "scene_id": "S33",
+      "script_line_id": "N33",
+      "storyboard_start_frame": 2932,
+      "storyboard_duration_frames": 357,
+      "audio_ms": 6153,
+      "start_frame": 3177,
+      "duration_frames": 194
+    },
+    {
+      "scene_id": "S37",
+      "script_line_id": "N37",
+      "storyboard_start_frame": 3289,
+      "storyboard_duration_frames": 330,
+      "audio_ms": 13049,
+      "start_frame": 3371,
+      "duration_frames": 401
+    },
+    {
+      "scene_id": "S43",
+      "script_line_id": "N49",
+      "storyboard_start_frame": 3619,
+      "storyboard_duration_frames": 262,
+      "audio_ms": 7913,
+      "start_frame": 3772,
+      "duration_frames": 247
+    }
+  ]
+}

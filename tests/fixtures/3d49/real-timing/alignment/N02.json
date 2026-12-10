@@ -1,0 +1,394 @@
+[
+  {
+    "word": "Cảnh",
+    "start": 0.0,
+    "end": 0.2,
+    "prob": 0.9949544270833334,
+    "matched": true,
+    "heard": "Cảnh"
+  },
+  {
+    "word": "quen",
+    "start": 0.2,
+    "end": 0.36,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "quen"
+  },
+  {
+    "word": "thuộc",
+    "start": 0.36,
+    "end": 0.56,
+    "prob": 0.999755859375,
+    "matched": true,
+    "heard": "thuộc"
+  },
+  {
+    "word": "nhé.",
+    "start": 0.56,
+    "end": 0.76,
+    "prob": 0.93310546875,
+    "matched": true,
+    "heard": "nhé,"
+  },
+  {
+    "word": "Bạn",
+    "start": 0.76,
+    "end": 1.26,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "bạn"
+  },
+  {
+    "word": "ăn",
+    "start": 1.26,
+    "end": 1.4,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "ăn"
+  },
+  {
+    "word": "cá,",
+    "start": 1.4,
+    "end": 1.6,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "cá,"
+  },
+  {
+    "word": "nuốt",
+    "start": 1.82,
+    "end": 2.18,
+    "prob": 0.863525390625,
+    "matched": true,
+    "heard": "nuốt"
+  },
+  {
+    "word": "miếng",
+    "start": 2.18,
+    "end": 2.34,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "miếng"
+  },
+  {
+    "word": "cơm",
+    "start": 2.34,
+    "end": 2.56,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "cơm"
+  },
+  {
+    "word": "thì",
+    "start": 2.56,
+    "end": 2.64,
+    "prob": 0.9326171875,
+    "matched": true,
+    "heard": "thì"
+  },
+  {
+    "word": "thấy",
+    "start": 2.64,
+    "end": 2.78,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "thấy"
+  },
+  {
+    "word": "vướng.",
+    "start": 2.78,
+    "end": 3.16,
+    "prob": 0.9986979166666666,
+    "matched": true,
+    "heard": "vướng,"
+  },
+  {
+    "word": "Cả",
+    "start": 3.18,
+    "end": 3.6,
+    "prob": 0.99853515625,
+    "matched": true,
+    "heard": "cả"
+  },
+  {
+    "word": "bàn",
+    "start": 3.6,
+    "end": 3.82,
+    "prob": 0.983154296875,
+    "matched": true,
+    "heard": "bàn"
+  },
+  {
+    "word": "xúm",
+    "start": 3.82,
+    "end": 4.02,
+    "prob": 0.0,
+    "matched": false,
+    "heard": "súng"
+  },
+  {
+    "word": "lại,",
+    "start": 4.02,
+    "end": 4.18,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "lại,"
+  },
+  {
+    "word": "người",
+    "start": 4.34,
+    "end": 4.7,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "người"
+  },
+  {
+    "word": "bảo",
+    "start": 4.7,
+    "end": 4.94,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "bảo"
+  },
+  {
+    "word": "nuốt",
+    "start": 4.94,
+    "end": 5.1,
+    "prob": 0.999755859375,
+    "matched": true,
+    "heard": "nuốt"
+  },
+  {
+    "word": "cục",
+    "start": 5.1,
+    "end": 5.26,
+    "prob": 0.9542643229166666,
+    "matched": true,
+    "heard": "cục"
+  },
+  {
+    "word": "cơm",
+    "start": 5.26,
+    "end": 5.42,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "cơm"
+  },
+  {
+    "word": "cho",
+    "start": 5.42,
+    "end": 5.52,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "cho"
+  },
+  {
+    "word": "trôi,",
+    "start": 5.52,
+    "end": 5.82,
+    "prob": 0.99072265625,
+    "matched": true,
+    "heard": "trôi,"
+  },
+  {
+    "word": "người",
+    "start": 5.9,
+    "end": 6.32,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "người"
+  },
+  {
+    "word": "bảo",
+    "start": 6.32,
+    "end": 6.5,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "bảo"
+  },
+  {
+    "word": "nuốt",
+    "start": 6.5,
+    "end": 6.66,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "nuốt"
+  },
+  {
+    "word": "thêm",
+    "start": 6.66,
+    "end": 6.82,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "thêm"
+  },
+  {
+    "word": "một",
+    "start": 6.82,
+    "end": 6.9,
+    "prob": 0.58837890625,
+    "matched": true,
+    "heard": "một"
+  },
+  {
+    "word": "miếng",
+    "start": 6.9,
+    "end": 7.14,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "miếng"
+  },
+  {
+    "word": "nữa.",
+    "start": 7.14,
+    "end": 7.22,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "nữa"
+  },
+  {
+    "word": "Câu",
+    "start": 7.700000000000001,
+    "end": 8.06,
+    "prob": 0.6898193359375,
+    "matched": true,
+    "heard": "Câu"
+  },
+  {
+    "word": "hỏi",
+    "start": 8.06,
+    "end": 8.16,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "hỏi"
+  },
+  {
+    "word": "thứ",
+    "start": 8.16,
+    "end": 8.24,
+    "prob": 0.9990234375,
+    "matched": true,
+    "heard": "thứ"
+  },
+  {
+    "word": "nhất:",
+    "start": 8.24,
+    "end": 8.42,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "nhất,"
+  },
+  {
+    "word": "nắm",
+    "start": 8.72,
+    "end": 9.16,
+    "prob": 0.9912109375,
+    "matched": true,
+    "heard": "nắm"
+  },
+  {
+    "word": "cơm",
+    "start": 9.16,
+    "end": 9.4,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "cơm"
+  },
+  {
+    "word": "ấy",
+    "start": 9.4,
+    "end": 9.5,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "ấy"
+  },
+  {
+    "word": "lấy",
+    "start": 9.5,
+    "end": 9.72,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "lấy"
+  },
+  {
+    "word": "xương",
+    "start": 9.72,
+    "end": 9.92,
+    "prob": 0.978271484375,
+    "matched": true,
+    "heard": "xương"
+  },
+  {
+    "word": "ra,",
+    "start": 9.92,
+    "end": 10.04,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "ra"
+  },
+  {
+    "word": "hay",
+    "start": 10.04,
+    "end": 10.62,
+    "prob": 0.671875,
+    "matched": true,
+    "heard": "hay"
+  },
+  {
+    "word": "có",
+    "start": 10.62,
+    "end": 10.76,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "có"
+  },
+  {
+    "word": "thể",
+    "start": 10.76,
+    "end": 10.88,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "thể"
+  },
+  {
+    "word": "làm",
+    "start": 10.88,
+    "end": 11.0,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "làm"
+  },
+  {
+    "word": "xương",
+    "start": 11.0,
+    "end": 11.24,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "xương"
+  },
+  {
+    "word": "cắm",
+    "start": 11.24,
+    "end": 11.38,
+    "prob": 0.9990234375,
+    "matched": true,
+    "heard": "cắm"
+  },
+  {
+    "word": "sâu",
+    "start": 11.38,
+    "end": 11.56,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "sâu"
+  },
+  {
+    "word": "hơn?",
+    "start": 11.56,
+    "end": 11.7,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "hơn?"
+  }
+]

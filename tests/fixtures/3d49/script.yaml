@@ -1,0 +1,170 @@
+schema_version: '1.0'
+title: 'Hóc xương cá: đẩy xuống có phải là lấy ra?'
+format_profile: explain_first_v1
+language: vi
+lines:
+- schema_version: '1.0'
+  id: N01
+  text: Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra để no bụng,
+    chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang mắc xương,
+    cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để được khám và
+    lấy xương khi cần.
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[pause] Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra
+    để no bụng, chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang
+    mắc xương, cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để
+    được khám và lấy xương khi cần.'
+- schema_version: '1.0'
+  id: N02
+  text: 'Cảnh quen thuộc nhé. Bạn ăn cá, nuốt miếng cơm thì thấy vướng. Cả bàn xúm
+    lại, người bảo nuốt cục cơm cho trôi, người bảo nuốt thêm một miếng nữa. Câu hỏi
+    thứ nhất: nắm cơm ấy lấy xương ra, hay có thể làm xương cắm sâu hơn?'
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: '[curious] Cảnh quen thuộc nhé. Bạn ăn cá, nuốt miếng cơm thì thấy vướng.
+    Cả bàn xúm lại, người bảo nuốt cục cơm cho trôi, người bảo nuốt thêm một miếng
+    nữa. Câu hỏi thứ nhất: nắm cơm ấy lấy xương ra, hay có thể làm xương cắm sâu hơn?'
+- schema_version: '1.0'
+  id: N08
+  text: Cái mẹo nuốt cơm nghe hợp lý lắm. Cơm trôi xuống thì xương cá cũng ngoan ngoãn
+    khoác tay đi theo, như hai người bạn cùng đi xe buýt. Tiếc là xương cá không mua
+    vé. Cố nuốt nắm cơm để đẩy xương có thể làm xương cắm sâu hơn và di chuyển vào
+    mô.
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Cái mẹo nuốt cơm nghe hợp lý lắm. Cơm trôi xuống thì xương cá
+    cũng ngoan ngoãn khoác tay đi theo, như hai người bạn cùng đi xe buýt. Tiếc là
+    xương cá không mua vé. Cố nuốt nắm cơm để đẩy xương có thể làm xương cắm sâu hơn
+    và di chuyển vào mô.'
+- schema_version: '1.0'
+  id: N10
+  text: Xương cá cũng vậy. Mũi xương rất bé, nên lực nào đẩy vào cũng dồn lên chỗ
+    chạm bé tí đó. Miếng cơm phía sau thì mềm thật. Nhưng thành thực quản đâu biết
+    cơm mềm, nó chỉ cảm thấy một điểm bị tì rất mạnh.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[curious] Xương cá cũng vậy. Mũi xương rất bé, nên lực nào đẩy vào cũng
+    dồn lên chỗ chạm bé tí đó. Miếng cơm phía sau thì mềm thật. Nhưng thành thực quản
+    đâu biết cơm mềm, nó chỉ cảm thấy một điểm bị tì rất mạnh.'
+- schema_version: '1.0'
+  id: N11
+  text: Vật lý gọi đó là áp lực, bằng lực chia cho diện tích tiếp xúc. Không chỉ có
+    lực từ miếng ăn đẩy xuống, bản thân thành thực quản cũng ép lên dị vật đang mắc.
+    Dồn vào điểm tỳ bé tí ở đầu nhọn, áp lực tăng vọt nên thành ống rất dễ bị tổn
+    thương.
+  purpose: content
+  claim_id: M03
+  source_marker: '[4]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Vật lý gọi đó là áp lực, bằng lực chia cho diện tích tiếp xúc.
+    Không chỉ có lực từ miếng ăn đẩy xuống, bản thân thành thực quản cũng ép lên dị
+    vật đang mắc. Dồn vào điểm tỳ bé tí ở đầu nhọn, áp lực tăng vọt nên thành ống
+    rất dễ bị tổn thương.'
+- schema_version: '1.0'
+  id: N15
+  text: Cố đẩy có thể làm xương cắm sâu. Miếng cơm mềm thật, nhưng thứ tì vào thành
+    thực quản của bạn là đầu xương cứng và nhọn. Cảm giác dễ nuốt chỉ nói về cơm,
+    nó chẳng nói gì về chiếc xương.
+  purpose: content
+  claim_id: M04
+  source_marker: '[1]'
+  arc_beat: 4
+  explainer_layer_id: L3
+  delivery: '[pause] Cố đẩy có thể làm xương cắm sâu. Miếng cơm mềm thật, nhưng thứ
+    tì vào thành thực quản của bạn là đầu xương cứng và nhọn. Cảm giác dễ nuốt chỉ
+    nói về cơm, nó chẳng nói gì về chiếc xương.'
+- schema_version: '1.0'
+  id: N30
+  text: Giờ tới con số rất dễ bị hiểu ngược. Khi vật sắc nhọn đã nằm trong thực quản,
+    cần nội soi cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6 giờ. Đây là mốc để
+    cơ sở y tế tổ chức điều trị, không phải khoảng thời gian bạn được ngồi chờ ở nhà.
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Giờ tới con số rất dễ bị hiểu ngược. Khi vật sắc nhọn đã nằm
+    trong thực quản, cần nội soi cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6
+    giờ. Đây là mốc để cơ sở y tế tổ chức điều trị, không phải khoảng thời gian bạn
+    được ngồi chờ ở nhà.'
+- schema_version: '1.0'
+  id: N31
+  text: 'Nghe tới sáu giờ, đừng mừng thầm kiểu: còn tận nửa buổi, đủ thử hết mẹo dân
+    gian rồi đi viện sau. Mốc ấy không phải voucher giảm giá cho sự chần chừ. Nghi
+    mắc xương thì đến cơ sở y tế để được khám ngay. Bác sĩ khám mới biết ca của bạn
+    có thuộc nhóm cần nội soi cấp cứu hay không.'
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[sarcastic] Nghe tới sáu giờ, đừng mừng thầm kiểu: còn tận nửa buổi,
+    đủ thử hết mẹo dân gian rồi đi viện sau. Mốc ấy không phải voucher giảm giá cho
+    sự chần chừ. Nghi mắc xương thì đến cơ sở y tế để được khám ngay. Bác sĩ khám
+    mới biết ca của bạn có thuộc nhóm cần nội soi cấp cứu hay không.'
+- schema_version: '1.0'
+  id: N32
+  text: Chụp cắt lớp vi tính, gọi ngắn là chụp CT, được đặt ra khi bác sĩ nghi có
+    thủng thực quản hoặc biến chứng cần phẫu thuật. Không phải ai vừa thấy vướng sau
+    bữa cá cũng phải chụp; chỉ định này tùy vào thăm khám trực tiếp.
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Chụp cắt lớp vi tính, gọi ngắn là chụp CT, được đặt ra khi bác
+    sĩ nghi có thủng thực quản hoặc biến chứng cần phẫu thuật. Không phải ai vừa thấy
+    vướng sau bữa cá cũng phải chụp; chỉ định này tùy vào thăm khám trực tiếp.'
+- schema_version: '1.0'
+  id: N33
+  text: Vị trí xương mắc và mức độ tổn thương ở mỗi người mỗi khác. Vì vậy cách lấy
+    xương cũng khác nhau, không có một kiểu gắp chung cho tất cả.
+  purpose: content
+  claim_id: C01
+  source_marker: '[6]'
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Vị trí xương mắc và mức độ tổn thương ở mỗi người mỗi khác. Vì
+    vậy cách lấy xương cũng khác nhau, không có một kiểu gắp chung cho tất cả.'
+- schema_version: '1.0'
+  id: N37
+  text: Bước ba, đến cơ sở y tế để được khám và lấy xương khi cần. Còn nếu bạn là
+    người nhà đang cầm sẵn bát cơm, mình hiểu thấy người thân khó chịu ai cũng muốn
+    làm gì đó ngay. Việc tốt nhất lúc này là đặt bát xuống, trấn an người ấy rồi đưa
+    đi khám. Bát cơm đợi được.
+  purpose: content
+  claim_id: P01
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Bước ba, đến cơ sở y tế để được khám và lấy xương khi cần. Còn
+    nếu bạn là người nhà đang cầm sẵn bát cơm, mình hiểu thấy người thân khó chịu
+    ai cũng muốn làm gì đó ngay. Việc tốt nhất lúc này là đặt bát xuống, trấn an người
+    ấy rồi đưa đi khám. Bát cơm đợi được.'
+- schema_version: '1.0'
+  id: N49
+  text: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu thấy
+    hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình. Cảm
+    ơn bạn đã xem video!
+  purpose: outro
+  claim_id: null
+  source_marker: null
+  arc_beat: 7
+  explainer_layer_id: null
+  delivery: '[pause] Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên
+    y khoa. Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho
+    chúng mình. Cảm ơn bạn đã xem video!'

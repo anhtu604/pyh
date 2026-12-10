@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -158,13 +158,48 @@ def component_need(layout, failure: incidents.Incident, issues: Sequence[dict] =
     return None
 
 
+def _d1_illustration_scenes(layout, failure: incidents.Incident) -> tuple[str, ...]:
+    """Return everyday D1 scenes needing new FLUX recipes when unused illustrations are exhausted."""
+    from healthvideo.workflows import storyboard_design
+
+    if failure.station not in {'produce', 'revise_product'}:
+        return ()
+    details = failure.details or {}
+    if details.get('loop_kind') == 'no_change' or details.get('needs_asset'):
+        return ()
+    code = incidents.routing_code(failure)
+    if code != 'r5.presentation' and failure.code != incidents.AGENT_LOOP_CODE:
+        return ()
+    raw_findings = details.get('findings') or ()
+    findings = [
+        dict(row) for row in raw_findings
+        if isinstance(row, Mapping) and not row.get('estimated')
+    ]
+    if not any(row.get('rule') == 'r5.d1.text_fraction' for row in findings):
+        live = [
+            row for row in storyboard_design.r5_contract_findings(layout.artifact_root)
+            if not row.get('estimated')
+        ]
+        if not any(row.get('rule') == 'r5.d1.text_fraction' for row in live):
+            return ()
+        findings = live
+    inventory = storyboard_design.d1_illustration_inventory(layout.artifact_root, findings)
+    if not inventory or not inventory.get('exhausted_unused'):
+        return ()
+    needed = inventory.get('needed_scenes') or ()
+    return tuple(dict.fromkeys(str(sid) for sid in needed if isinstance(sid, str) and sid.strip()))
+
+
 def illustration_need(layout, failure: incidents.Incident, issues: Sequence[dict] = ()) -> tuple[str, ...]:
     """Identify a stopped request for new everyday stage visuals in specific scenes."""
     from healthvideo.workflows import conference_run
 
-    if failure.station != 'revise_product':
-        return ()
     details = failure.details or {}
+    if details.get('loop_kind') == 'no_change' and details.get('needs_asset'):
+        return ()
+    d1_needed = _d1_illustration_scenes(layout, failure)
+    if failure.station != 'revise_product':
+        return d1_needed
     scenes = details.get('illustration_scenes')
     if scenes is None and failure.code == incidents.AGENT_LOOP_CODE:
         match = re.search(
@@ -174,22 +209,22 @@ def illustration_need(layout, failure: incidents.Incident, issues: Sequence[dict
         )
         scenes = re.findall(r'S\d+', match[1]) if match else ()
     if not isinstance(scenes, (list, tuple)) or not scenes or not all(isinstance(s, str) for s in scenes):
-        return ()
+        return d1_needed
     try:
         board = read_yaml(layout.artifact_root / BOARD)
         known = {
             row['id'] for row in board['scenes']
-            if row.get('visual') != 'anatomy_3d'
+            if row.get('visual') not in {'anatomy_3d', 'brand_outro'}
             and any(shot.get('kind') != 'mechanism' and shot.get('component') in {'StoryShot', 'TakeawayCard'}
                    for shot in row.get('shots') or ())
         }
     except (OSError, ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError):
-        return ()
+        return d1_needed
     requested = {s for issue in issues if issue.get('kind') == 'needs_new_visual'
                  for s in conference_run._scenes(str(issue.get('at') or issue.get('scene') or ''))}
     if set(scenes) <= known and (not requested or set(scenes) <= requested):
         return tuple(dict.fromkeys(scenes))
-    return ()
+    return d1_needed
 
 
 def _notice(root: Path, slug: str, revision: str, text: str) -> None:
@@ -307,9 +342,17 @@ def _owner_plan(
     state = layout.manifest.state
     if external_revision.is_external(layout.artifact_root):
         return 'owner.external_revision'
+    # 3D.51: a visual/asset content failure never becomes a code ticket.
+    # 3D.49: an agent loop that changed nothing keeps its own owner reason.
+    # ``is_visual_content_incident`` is False for no_change loops, so both hold.
     visual_content = incidents.is_visual_content_incident(failure)
-    if failure.klass == 'code_defect' and not (component or illustrations or visual_content):
-        return 'owner.code_defect'
+    is_no_change_loop = (
+        failure.code == incidents.AGENT_LOOP_CODE
+        and (failure.details or {}).get('loop_kind') == 'no_change'
+    )
+    if (((failure.klass == 'code_defect' and not visual_content) or is_no_change_loop)
+            and not (component or illustrations)):
+        return 'owner.no_change_loop' if is_no_change_loop else 'owner.code_defect'
     if state in {
         WorkflowState.AWAITING_MEDICAL_REVIEW, WorkflowState.AWAITING_VIDEO_REVIEW,
         WorkflowState.VIDEO_APPROVED, WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL,
@@ -369,7 +412,13 @@ def _owner_plan(
         r5_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
         r5_scenes = [sid for sid in storyboard_design.r5_contract_scenes(r5_findings) if sid in known]
         merged_scenes = sorted(set(scenes) | set(r5_scenes)) if r5_scenes else list(scenes)
-        r5_summary = storyboard_design.format_r5_contract_findings(r5_findings) if r5_findings else ''
+        r5_summary = (
+            storyboard_design.format_r5_contract_findings(
+                r5_findings,
+                revision_root=None if illustrations else layout.artifact_root,
+            )
+            if r5_findings else ''
+        )
         return plan('storyboard_director', incidents.Target(file=BOARD, scene=merged_scenes[0]),
                     rows=rows, scenes=merged_scenes, r5_summary=r5_summary)
 

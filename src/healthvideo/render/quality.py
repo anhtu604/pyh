@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import ceil
 
@@ -394,11 +395,13 @@ def _choose_page_illustration(chunks: list[_PageableChunk]) -> str | None:
     return best.fresh_illustration_path if best is not None else None
 
 
-def _screen_text_only_segments_from_resolved(
+def _partition_presentation_layout(
     resolved: Storyboard,
     denominator: int,
-) -> list[ScreenTextSegment]:
-    """Mirror presentationPages.ts + R5ShotScene.tsx to collect text-only screen segments.
+    *,
+    merge_fits: Callable[[list[_PageableChunk]], bool] | None = None,
+) -> tuple[list[tuple], list[ScreenTextSegment]]:
+    """Mirror presentationPages.ts + R5ShotScene.tsx to partition layout and collect text-only screen segments.
 
     Screen-based D1 definition:
     - Counted as text-only: full-frame list PresentationPages (no illustration),
@@ -542,14 +545,19 @@ def _screen_text_only_segments_from_resolved(
                 elif not (has_fresh_illus or has_non_illus_asset):
                     text_segments.append(ScreenTextSegment("slice:StoryShot(suppressed)", (scene.id,), sf, ef))
 
+    # 3D.52: ``out`` collects the timeline in render order so motion_estimate reuses
+    # this exact partition without keeping a second copy of it.
+    out: list[tuple] = []
     idx = 0
     while idx < len(raw_segments):
         kind, payload = raw_segments[idx]
         if kind == "anatomy3d":
+            out.append(("anatomy3d", payload))
             idx += 1
             continue
         if kind == "scene_slice":
             scene, slice_shots = payload  # type: ignore[misc]
+            out.append(("slice", scene, slice_shots))
             _emit_slice_shots(scene, slice_shots)
             idx += 1
             continue
@@ -567,6 +575,7 @@ def _screen_text_only_segments_from_resolved(
             nxt_idx += 1
 
         if len(run) == 1 and len(run[0].shots) == 1:
+            out.append(("slice", run[0].scene, run[0].shots))
             _emit_slice_shots(run[0].scene, run[0].shots)
             idx = nxt_idx
             continue
@@ -595,7 +604,9 @@ def _screen_text_only_segments_from_resolved(
                 )
 
                 if group_frames < _MIN_PRESENTATION_PAGE_FRAMES:
-                    if group_line_est + next_cost > max(cap_lines, 4) and group_line_est >= 2:
+                    merged_fits = merge_fits is None or merge_fits([*group, next_chunk])
+                    if (not merged_fits and len(group) >= 2 and not is_next_trailing_short) or (
+                            group_line_est + next_cost > max(cap_lines, 4) and group_line_est >= 2):
                         break
                     group.append(next_chunk)
                     group_frames += next_chunk.duration_frames
@@ -613,6 +624,16 @@ def _screen_text_only_segments_from_resolved(
                     group_frames += next_chunk.duration_frames
                     if not next_chunk.is_block_takeaway:
                         group_line_est += next_cost
+                    active_fresh = _choose_page_illustration(group)
+                    group_end += 1
+                    continue
+
+                if merge_fits is not None and not merge_fits([*group, next_chunk]):
+                    if sum(c.duration_frames for c in run[group_end:]) >= _MIN_PRESENTATION_PAGE_FRAMES:
+                        break
+                    group.append(next_chunk)
+                    group_frames += next_chunk.duration_frames
+                    group_line_est += next_cost
                     active_fresh = _choose_page_illustration(group)
                     group_end += 1
                     continue
@@ -643,6 +664,7 @@ def _screen_text_only_segments_from_resolved(
                 break
 
             page_illus = _choose_page_illustration(group)
+            out.append(("page", tuple(group), max_lines_split if page_illus else max_lines_list))
             if page_illus is None:
                 p_start = max(0, group[0].start_frame)
                 p_end = min(denominator, group[-1].end_frame)
@@ -659,7 +681,15 @@ def _screen_text_only_segments_from_resolved(
 
         idx = nxt_idx
 
-    return text_segments
+    return out, text_segments
+
+
+def _screen_text_only_segments_from_resolved(
+    resolved: Storyboard,
+    denominator: int,
+) -> list[ScreenTextSegment]:
+    """Mirror presentationPages.ts + R5ShotScene.tsx to collect text-only screen segments."""
+    return _partition_presentation_layout(resolved, denominator)[1]
 
 
 def screen_text_only_segments(board: Storyboard) -> tuple[ScreenTextSegment, ...]:
@@ -793,6 +823,92 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
         runtime_findings=tuple(issue.data() for issue in issues))
 
 
+_D1_BREAKDOWN_MAX_SCENES = 12
+_D1_BREAKDOWN_MAX_CHARS = 240
+
+
+@dataclass(frozen=True)
+class D1SceneContribution:
+    """Text-only frame contribution for one scene overlapping ``text_union_intervals``."""
+
+    scene_id: str
+    text_frames: int
+    scene_frames: int
+    shot_ids: tuple[str, ...]
+
+
+def d1_scene_contributions(report: QualityReport) -> tuple[D1SceneContribution, ...]:
+    """Return scenes overlapping ``text_union_intervals`` sorted by text frames descending."""
+    if not report.text_union_intervals or not report.shot_intervals:
+        return ()
+    scene_order: dict[str, int] = {}
+    text_frames: dict[str, int] = {}
+    scene_frames: dict[str, int] = {}
+    contributing_shots: dict[str, list[str]] = {}
+    for shot in report.shot_intervals:
+        sid = shot.scene_id
+        if sid not in scene_order:
+            scene_order[sid] = len(scene_order)
+        scene_frames[sid] = scene_frames.get(sid, 0) + (shot.end_frame - shot.start_frame)
+        overlap = 0
+        for interval in report.text_union_intervals:
+            lo = max(shot.start_frame, interval.start_frame)
+            hi = min(shot.end_frame, interval.end_frame)
+            if hi > lo:
+                overlap += hi - lo
+        if overlap > 0:
+            text_frames[sid] = text_frames.get(sid, 0) + overlap
+            shots_for_scene = contributing_shots.setdefault(sid, [])
+            if shot.shot_id not in shots_for_scene:
+                shots_for_scene.append(shot.shot_id)
+    rows = [
+        D1SceneContribution(
+            scene_id=sid,
+            text_frames=frames,
+            scene_frames=scene_frames[sid],
+            shot_ids=tuple(contributing_shots[sid]),
+        )
+        for sid, frames in text_frames.items()
+        if frames > 0
+    ]
+    rows.sort(key=lambda item: (-item.text_frames, scene_order[item.scene_id]))
+    return tuple(rows)
+
+
+def _format_d1_message(
+    report: QualityReport,
+    contributions: tuple[D1SceneContribution, ...],
+) -> str:
+    fps = report.fps
+    pct = report.numerator_frames * 100 / report.denominator_frames
+    total_s = report.numerator_frames / fps
+    den_s = report.denominator_frames / fps
+    cap_frames = (report.denominator_frames * D1_MAX_TEXT_PERCENT) // 100
+    cap_s = cap_frames / fps
+    trim_frames = max(1, report.numerator_frames - cap_frames)
+    trim_s = ceil(trim_frames * 10 / fps) / 10
+
+    parts: list[str] = []
+    used = 0
+    for idx, item in enumerate(contributions):
+        token = f"{item.scene_id} {item.text_frames / fps:.1f}/{item.scene_frames / fps:.1f}s"
+        projected = used + len(token) + (2 if parts else 0)
+        if parts and (idx >= _D1_BREAKDOWN_MAX_SCENES or projected > _D1_BREAKDOWN_MAX_CHARS):
+            parts.append(f"+{len(contributions) - idx} cảnh khác")
+            break
+        parts.append(token)
+        used = projected
+    breakdown = ", ".join(parts) if parts else "không xác định"
+    return (
+        f"D1 text {report.numerator_frames}/{report.denominator_frames} ({pct:.1f}%) exceeds "
+        f"{D1_MAX_TEXT_PERCENT}% ({total_s:.1f}s/{den_s:.1f}s, trần {cap_s:.1f}s, "
+        f"cần bớt >= {trim_s:.1f}s). "
+        f"Cảnh góp chữ: {breakdown}. "
+        "Cách sửa hợp lệ (không cắt lời đọc): thêm hình minh họa CHƯA dùng ở cảnh khác "
+        "(hình lặp bị bỏ khi đếm D1), hoặc dùng sơ đồ giải phẫu có sẵn, ZoomChain, hay anatomy_3d"
+    )
+
+
 def validate_r5_quality(report: QualityReport, *, estimated: bool) -> None:
     """Raise one actionable packet; manual review remains a separate pending check."""
     issues = list(report.issues)
@@ -802,12 +918,21 @@ def validate_r5_quality(report: QualityReport, *, estimated: bool) -> None:
     location = ", ".join(f"{s.scene_id}/{s.shot_id}" for s in report.shot_intervals)
     prefix = f"Scene/shot {location} frame [0,{report.denominator_frames}): "
     if report.numerator_frames*100 > report.denominator_frames*D1_MAX_TEXT_PERCENT:
-        pct = report.numerator_frames * 100 / report.denominator_frames
-        message = (f"D1 text {report.numerator_frames}/{report.denominator_frames} ({pct:.1f}%) exceeds "
-                   f"{D1_MAX_TEXT_PERCENT}%")
-        issues.append(prefix + message + "; owner=storyboard_director")
-        findings.append(_Issue(issues[-1], tuple(dict.fromkeys(s.scene_id for s in report.shot_intervals)),
-                               message, rule="r5.d1.text_fraction").data())
+        contributions = d1_scene_contributions(report)
+        if contributions:
+            d1_scenes = tuple(item.scene_id for item in contributions)
+            d1_location = ", ".join(
+                f"{item.scene_id}/{shot_id}"
+                for item in contributions
+                for shot_id in item.shot_ids
+            )
+            d1_prefix = f"Scene/shot {d1_location} frame [0,{report.denominator_frames}): "
+        else:
+            d1_scenes = tuple(dict.fromkeys(s.scene_id for s in report.shot_intervals))
+            d1_prefix = prefix
+        message = _format_d1_message(report, contributions)
+        issues.append(d1_prefix + message + "; owner=storyboard_director")
+        findings.append(_Issue(issues[-1], d1_scenes, message, rule="r5.d1.text_fraction").data())
     for kind, bounds in (("story", D2_STORY_MEDIAN_SECONDS), ("mechanism", D2_MECHANISM_MEDIAN_SECONDS)):
         stats = getattr(report, kind)
         if stats.count and not bounds[0] <= stats.median_seconds <= bounds[1]:
@@ -829,5 +954,5 @@ def validate_r5_quality(report: QualityReport, *, estimated: bool) -> None:
             'r5.presentation' if actionable else 'r5.quality',
             incidents.Target(file='storyboard/storyboard.yaml', scene=scene, shot=shot),
             "R5 quality failed (estimated=" + str(estimated) + "):\n" + "\n".join(issues),
-            details={'findings': findings} if actionable and not estimated else None,
+            details={'findings': findings} if actionable else None,
         )

@@ -1,0 +1,250 @@
+[
+  {
+    "word": "Vị",
+    "start": 0.0,
+    "end": 0.2,
+    "prob": 0.886474609375,
+    "matched": true,
+    "heard": "Vị"
+  },
+  {
+    "word": "trí",
+    "start": 0.2,
+    "end": 0.38,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "trí"
+  },
+  {
+    "word": "xương",
+    "start": 0.38,
+    "end": 0.52,
+    "prob": 0.939453125,
+    "matched": true,
+    "heard": "xương"
+  },
+  {
+    "word": "mắc",
+    "start": 0.52,
+    "end": 0.7,
+    "prob": 0.786865234375,
+    "matched": true,
+    "heard": "mắc"
+  },
+  {
+    "word": "và",
+    "start": 0.7,
+    "end": 0.86,
+    "prob": 0.99853515625,
+    "matched": true,
+    "heard": "và"
+  },
+  {
+    "word": "mức",
+    "start": 0.86,
+    "end": 1.12,
+    "prob": 0.999755859375,
+    "matched": true,
+    "heard": "mức"
+  },
+  {
+    "word": "độ",
+    "start": 1.12,
+    "end": 1.18,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "độ"
+  },
+  {
+    "word": "tổn",
+    "start": 1.18,
+    "end": 1.4,
+    "prob": 0.9991861979166666,
+    "matched": true,
+    "heard": "tổn"
+  },
+  {
+    "word": "thương",
+    "start": 1.4,
+    "end": 1.66,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "thương"
+  },
+  {
+    "word": "ở",
+    "start": 1.66,
+    "end": 1.72,
+    "prob": 0.8564453125,
+    "matched": true,
+    "heard": "ở"
+  },
+  {
+    "word": "mỗi",
+    "start": 1.72,
+    "end": 1.9,
+    "prob": 0.999755859375,
+    "matched": true,
+    "heard": "mỗi"
+  },
+  {
+    "word": "người",
+    "start": 1.9,
+    "end": 2.04,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "người"
+  },
+  {
+    "word": "mỗi",
+    "start": 2.04,
+    "end": 2.2,
+    "prob": 0.996337890625,
+    "matched": true,
+    "heard": "mỗi"
+  },
+  {
+    "word": "khác.",
+    "start": 2.2,
+    "end": 2.38,
+    "prob": 0.99853515625,
+    "matched": true,
+    "heard": "khác"
+  },
+  {
+    "word": "Vì",
+    "start": 2.8600000000000008,
+    "end": 3.22,
+    "prob": 0.75244140625,
+    "matched": true,
+    "heard": "Vì"
+  },
+  {
+    "word": "vậy",
+    "start": 3.22,
+    "end": 3.32,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "vậy"
+  },
+  {
+    "word": "cách",
+    "start": 3.32,
+    "end": 3.52,
+    "prob": 0.7744140625,
+    "matched": true,
+    "heard": "cách"
+  },
+  {
+    "word": "lấy",
+    "start": 3.52,
+    "end": 3.7,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "lấy"
+  },
+  {
+    "word": "xương",
+    "start": 3.7,
+    "end": 3.94,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "xương"
+  },
+  {
+    "word": "cũng",
+    "start": 3.94,
+    "end": 4.02,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "cũng"
+  },
+  {
+    "word": "khác",
+    "start": 4.02,
+    "end": 4.18,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "khác"
+  },
+  {
+    "word": "nhau,",
+    "start": 4.18,
+    "end": 4.48,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "nhau,"
+  },
+  {
+    "word": "không",
+    "start": 4.5,
+    "end": 4.86,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "không"
+  },
+  {
+    "word": "có",
+    "start": 4.86,
+    "end": 5.0,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "có"
+  },
+  {
+    "word": "một",
+    "start": 5.0,
+    "end": 5.08,
+    "prob": 0.98046875,
+    "matched": true,
+    "heard": "một"
+  },
+  {
+    "word": "kiểu",
+    "start": 5.08,
+    "end": 5.26,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "kiểu"
+  },
+  {
+    "word": "gắp",
+    "start": 5.26,
+    "end": 5.48,
+    "prob": 0.9249674479166666,
+    "matched": true,
+    "heard": "gắp"
+  },
+  {
+    "word": "chung",
+    "start": 5.48,
+    "end": 5.62,
+    "prob": 0.99462890625,
+    "matched": true,
+    "heard": "chung"
+  },
+  {
+    "word": "cho",
+    "start": 5.62,
+    "end": 5.7,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "cho"
+  },
+  {
+    "word": "tất",
+    "start": 5.7,
+    "end": 5.88,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "tất"
+  },
+  {
+    "word": "cả.",
+    "start": 5.88,
+    "end": 5.98,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "cả"
+  }
+]

@@ -1336,7 +1336,9 @@ def _build_step_prompt(
         r5_findings = storyboard_design_mod.r5_contract_findings(parts_root)
         if r5_findings:
             r5_scenes = storyboard_design_mod.r5_contract_scenes(r5_findings)
-            r5_summary = storyboard_design_mod.format_r5_contract_findings(r5_findings)
+            r5_summary = storyboard_design_mod.format_r5_contract_findings(
+                r5_findings, revision_root=parts_root,
+            )
             if r5_summary:
                 prompt_fields['reject_note'] = (
                     prompt_fields.get('reject_note', '')
@@ -1477,12 +1479,31 @@ def _build_step_prompt(
                 "đều đạt >= 7. Không yêu cầu dựng lại video cũ theo mascot Style A hay zoom kính lúp."
             )
     r5_note = ""
-    if step in {"draft", "revise_medical", "storyboard_design", "shorts_plan"} and (
+    presentation_contract_note = ""
+    if step in {"draft", "revise_medical", "storyboard_design", "shorts_plan", "revise_product"} and (
         project_dir / "project.yaml"
     ).is_file():
         revision_dir = resolve_project_layout(project_dir).artifact_root
         if r5_active(revision_dir):
-            r5_note = _r5_prompt_block(step, entry.slug)
+            if step in {"draft", "revise_medical", "storyboard_design", "shorts_plan"}:
+                r5_note = _r5_prompt_block(step, entry.slug)
+            if step in {"storyboard_design", "revise_product"}:
+                from healthvideo.workflows import (
+                    storyboard_design as storyboard_design_mod,
+                )
+
+                pc_findings = storyboard_design_mod.presentation_contract_findings(revision_dir)
+                if step == "revise_product":
+                    assigned, _ = _allowed_revise_product_scope(root, project_dir)
+                    measure_scenes = (
+                        sorted(assigned) if assigned else storyboard_design_mod.r5_contract_scenes(pc_findings)
+                    )
+                else:
+                    measure_scenes = storyboard_design_mod.r5_contract_scenes(pc_findings)
+                presentation_contract_note = (
+                    "## Hợp đồng trình bày và số đo hiện tại\n"
+                    + storyboard_design_mod.format_scene_measures(pc_findings, measure_scenes[:16])
+                )
     standards_block = prompt_block(root, slug=entry.slug, step=step)
     stale_visual_note = (
         prepare_stale_review(resolve_project_layout(project_dir).artifact_root)
@@ -1528,6 +1549,7 @@ def _build_step_prompt(
         for part in (
             style_note,
             r5_note,
+            presentation_contract_note,
             standards_block.rstrip(),
             stale_visual_note,
             conference_note,
@@ -2909,6 +2931,40 @@ def _run_agent_invocation(
                 _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
             if is_project_paused(root, entry.slug):
                 return "paused", None, None, None
+            if step == "revise_product" and isinstance(exc, product_review.PresentationContractRegressionError):
+                from healthvideo.workflows import repair_service as repair_service_mod
+                from healthvideo.workflows import (
+                    storyboard_design as storyboard_design_mod,
+                )
+
+                rev_root = (
+                    resolve_project_layout(project_dir).artifact_root
+                    if (project_dir / "project.yaml").is_file()
+                    else None
+                )
+                remaining_r5 = (
+                    storyboard_design_mod.r5_presentation_incident(
+                        rev_root, project_dir=project_dir, blocking_only=True,
+                    )
+                    if rev_root is not None
+                    else None
+                )
+                if remaining_r5 is not None:
+                    reroute_outcome = repair_service_mod.reroute_r5_presentation_after_revise_product(
+                        root, entry.slug, project_dir, remaining_r5,
+                    )
+                    _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
+                    if reroute_outcome == "retry_requested":
+                        _mark_advanced(root, entry.slug, report)
+                        return "presentation_rerouted", None, None, None
+                    blocked_reason = f"sau revise_product vẫn còn lỗi trình bày R5: {_sanitize_reason(exc)}"
+                    _record_outcome(report, entry.slug, "returned_out_of_scope")
+                    if mark_blocked_on_failure:
+                        _mark_blocked(
+                            root, entry.slug, blocked_reason, report,
+                            failure=remaining_r5, station="produce",
+                        )
+                    return "blocked", None, None, {"error": blocked_reason, "incident": remaining_r5}
             fail_inc = incidents.exception_incident(
                 exc, revision=_active_revision_id(project_dir), station=step, input_hash=fingerprint,
             )
@@ -4386,6 +4442,10 @@ def _run_topic(
                         if once:
                             return True
                         continue
+                    if outcome == "presentation_rerouted":
+                        if once:
+                            return True
+                        break
                     if outcome != "ok":
                         break
                     prior_review = (invoke_meta or {}).get("prior_review")
@@ -4640,6 +4700,48 @@ def _run_topic(
                             _record_deferred_fix_outcome(
                                 root, entry.slug, project_dir, step, invoke_meta, accepted=True,
                             )
+                        from healthvideo.workflows import (
+                            storyboard_design as storyboard_design_mod,
+                        )
+
+                        rev_root = (
+                            resolve_project_layout(project_dir).artifact_root
+                            if (project_dir / "project.yaml").is_file()
+                            else None
+                        )
+                        remaining_r5 = (
+                            storyboard_design_mod.r5_presentation_incident(
+                                rev_root, project_dir=project_dir, blocking_only=True,
+                            )
+                            if rev_root is not None
+                            else None
+                        )
+                        if remaining_r5 is not None:
+                            active_guide = _active_leader_guidance(root, project_dir)
+                            if not target_changed and active_guide and active_guide.get("step") == "revise_product":
+                                break
+                            from healthvideo.workflows.repair_service import (
+                                reroute_r5_presentation_after_revise_product,
+                            )
+
+                            reroute_outcome = reroute_r5_presentation_after_revise_product(
+                                root, entry.slug, project_dir, remaining_r5,
+                            )
+                            if reroute_outcome == "retry_requested":
+                                _mark_advanced(root, entry.slug, report)
+                                if once:
+                                    return True
+                            else:
+                                _mark_blocked(
+                                    root,
+                                    entry.slug,
+                                    f"sau revise_product vẫn còn lỗi trình bày R5: {remaining_r5.message}",
+                                    report,
+                                    log_path=result_log_path,
+                                    failure=remaining_r5,
+                                    station="produce",
+                                )
+                            break
                         ok, err, prod_exc = _execute_produce(root, deps, entry, project_dir, report)
                         if ok is None:
                             if pre_incident is not None:

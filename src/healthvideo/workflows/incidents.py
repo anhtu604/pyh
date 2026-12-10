@@ -246,12 +246,11 @@ def legacy_incident(text: str, *, feedback: str = '') -> LegacyIncident:
     elif "r5 quality failed" in lower or "r5 storyboard contract failed" in lower:
         kind, klass, station = "r5.presentation", "deterministic_data", "produce"
         target = Target(file="storyboard/storyboard.yaml")
-        if not re.search(r"\bD2 (?:story|mechanism) (?:median|P90)\b", reason):
-            local = set(re.findall(r"\b(?:Scene\s+|Scene/shot\s+)(S\d+|HOOK|OUTRO)\b", reason))
-            if len(local) == 1:
-                target = Target(file="storyboard/storyboard.yaml", scene=local.pop())
-        header = next((h for h in ("R5 quality failed (estimated=False):", "R5 storyboard contract failed:")
-                       if h in reason), None)
+        header = next((h for h in (
+            "R5 quality failed (estimated=False):",
+            "R5 quality failed (estimated=True):",
+            "R5 storyboard contract failed:",
+        ) if h in reason), None)
         if header:
             rows = reason.partition(header)[2].split("; owner=storyboard_director")
             for row in rows[:-1] if not rows[-1].strip() else ():
@@ -264,16 +263,27 @@ def legacy_incident(text: str, *, feedback: str = '') -> LegacyIncident:
                 is_global = (start == "0" and re.match(r"D2 (?:story|mechanism) (?:median|P90)\b", message)
                              and (location.startswith("Scene/shot ") or location in {"", "Scene * shot *"}))
                 issue_scenes = ([local_scene[1]] if local_scene else
-                                re.findall(r"\b(S\d+|HOOK|OUTRO)/", location))
+                                list(dict.fromkeys(re.findall(r"\b(S\d+|HOOK|OUTRO)/", location))))
                 if not issue_scenes and not is_global:
                     findings.clear()
                     break
-                fault = re.sub(r"\bframes?\s*(?:\[\s*\d+\s*,\s*\d+\s*\)|\d+\b)", "", message,
-                               flags=re.IGNORECASE)
-                fault = re.sub(r"\bD1 text \d+/\d+(?= exceeds\b)", "D1 text", fault)
-                fault = re.sub(r"(\bD2 (?:story|mechanism) median) [\d.]+s(?= outside\b)", r"\1", fault)
+                if re.match(r"D1 text \d+/\d+(?:\s*\([^)]*\))?\s+exceeds\s+\d+(?:\.\d+)?%", message):
+                    rule = "r5.d1.text_fraction"
+                else:
+                    fault = re.sub(r"\bframes?\s*(?:\[\s*\d+\s*,\s*\d+\s*\)|\d+\b)", "", message,
+                                   flags=re.IGNORECASE)
+                    fault = re.sub(r"\bD1 text \d+/\d+(?:\s*\([^)]*\))?(?= exceeds\b)", "D1 text", fault)
+                    fault = re.sub(r"(\bD2 (?:story|mechanism) median) [\d.]+s(?= outside\b)", r"\1", fault)
+                    rule = " ".join(fault.casefold().split()).rstrip(".")
                 findings.append({"scenes": issue_scenes, "global": bool(is_global), "message": message,
-                                 "rule": " ".join(fault.casefold().split()).rstrip(".")})
+                                 "rule": rule})
+        if not re.search(r"\bD2 (?:story|mechanism) (?:median|P90)\b", reason):
+            if findings:
+                local = {sid for item in findings for sid in item.get("scenes") or ()}
+            else:
+                local = set(re.findall(r"\b(?:Scene\s+|Scene/shot\s+)(S\d+|HOOK|OUTRO)\b", reason))
+            if len(local) == 1:
+                target = Target(file="storyboard/storyboard.yaml", scene=local.pop())
     else:
         asset = re.search(
             r"(?:^|:\s)(needs_asset\.(?:credit_card|visual_exhausted)|"
@@ -968,6 +978,22 @@ def local_r5_contract_revision_count(root: Path, slug: str, revision: str) -> in
         if dispatched:
             previous = incident_from_data(stored)
             if is_local_r5_contract(previous):
+                count += dispatched
+    return count
+
+
+def local_r5_production_revision_count(root: Path, slug: str, revision: str) -> int:
+    """Count total local R5 production/contract handoffs dispatched in ``revision``."""
+    path = _logs(root, slug) / "incidents.yaml"
+    count = 0
+    for entry in _read_journal(path)["incidents"]:
+        stored = entry.get("incident") or {}
+        if stored.get("revision") != revision:
+            continue
+        dispatched = sum(row["outcome"] == "dispatched" for row in entry["attempts"])
+        if dispatched:
+            previous = incident_from_data(stored)
+            if is_local_r5_production(previous):
                 count += dispatched
     return count
 

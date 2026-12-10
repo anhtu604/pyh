@@ -1,9 +1,25 @@
 """Scene-local word/cue/entrance timing derived from measured line audio."""
+import json
 import re
 from collections.abc import Mapping
+from pathlib import Path
 
 from healthvideo.audio.align import normalize_word
+from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import CaptionWord, Scene, Storyboard, TextEntrance
+
+
+def read_alignment(run_dir: Path, script: Script) -> dict[str, list[dict]]:
+    """Read saved per-line word alignment JSONs and verify each still matches script words."""
+    result: dict[str, list[dict]] = {}
+    for line in script.lines:
+        path = run_dir / "audio/alignment" / f"{line.id}.json"
+        if path.is_file():
+            words = json.loads(path.read_text(encoding="utf-8"))
+            if [word["word"] for word in words] != line.text.split():
+                raise ValueError("Cached alignment differs from script")
+            result[line.id] = words
+    return result
 
 
 def _keyword_frame(text: str, words: tuple[CaptionWord, ...]) -> int | None:

@@ -1,0 +1,314 @@
+[
+  {
+    "word": "Trên",
+    "start": 0.0,
+    "end": 0.2,
+    "prob": 0.80419921875,
+    "matched": true,
+    "heard": "Trên"
+  },
+  {
+    "word": "đây",
+    "start": 0.2,
+    "end": 0.28,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "đây"
+  },
+  {
+    "word": "chỉ",
+    "start": 0.28,
+    "end": 0.4,
+    "prob": 0.99755859375,
+    "matched": true,
+    "heard": "chỉ"
+  },
+  {
+    "word": "là",
+    "start": 0.4,
+    "end": 0.52,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "là"
+  },
+  {
+    "word": "thông",
+    "start": 0.52,
+    "end": 0.68,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "thông"
+  },
+  {
+    "word": "tin",
+    "start": 0.68,
+    "end": 0.76,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "tin"
+  },
+  {
+    "word": "tổng",
+    "start": 0.76,
+    "end": 1.02,
+    "prob": 0.9996744791666666,
+    "matched": true,
+    "heard": "tổng"
+  },
+  {
+    "word": "hợp,",
+    "start": 1.02,
+    "end": 1.24,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "hợp,"
+  },
+  {
+    "word": "không",
+    "start": 1.24,
+    "end": 1.52,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "không"
+  },
+  {
+    "word": "phải",
+    "start": 1.52,
+    "end": 1.64,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "phải"
+  },
+  {
+    "word": "là",
+    "start": 1.64,
+    "end": 1.76,
+    "prob": 0.916015625,
+    "matched": true,
+    "heard": "là"
+  },
+  {
+    "word": "lời",
+    "start": 1.76,
+    "end": 1.9,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "lời"
+  },
+  {
+    "word": "khuyên",
+    "start": 1.9,
+    "end": 2.08,
+    "prob": 0.9931640625,
+    "matched": true,
+    "heard": "khuyên"
+  },
+  {
+    "word": "y",
+    "start": 2.08,
+    "end": 2.16,
+    "prob": 0.99169921875,
+    "matched": true,
+    "heard": "y"
+  },
+  {
+    "word": "khoa.",
+    "start": 2.16,
+    "end": 2.52,
+    "prob": 0.998779296875,
+    "matched": true,
+    "heard": "khoa"
+  },
+  {
+    "word": "Nếu",
+    "start": 2.52,
+    "end": 3.12,
+    "prob": 0.6995849609375,
+    "matched": true,
+    "heard": "Nếu"
+  },
+  {
+    "word": "thấy",
+    "start": 3.12,
+    "end": 3.2,
+    "prob": 0.99560546875,
+    "matched": true,
+    "heard": "thấy"
+  },
+  {
+    "word": "hay",
+    "start": 3.2,
+    "end": 3.4,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "hay"
+  },
+  {
+    "word": "và",
+    "start": 3.4,
+    "end": 3.5,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "và"
+  },
+  {
+    "word": "thích",
+    "start": 3.5,
+    "end": 3.68,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "thích"
+  },
+  {
+    "word": "video,",
+    "start": 3.68,
+    "end": 3.84,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "video,"
+  },
+  {
+    "word": "xin",
+    "start": 4.06,
+    "end": 4.46,
+    "prob": 0.96923828125,
+    "matched": true,
+    "heard": "xin"
+  },
+  {
+    "word": "hãy",
+    "start": 4.46,
+    "end": 4.58,
+    "prob": 0.9990234375,
+    "matched": true,
+    "heard": "hãy"
+  },
+  {
+    "word": "để",
+    "start": 4.58,
+    "end": 4.64,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "để"
+  },
+  {
+    "word": "lại",
+    "start": 4.64,
+    "end": 4.8,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "lại"
+  },
+  {
+    "word": "1",
+    "start": 4.8,
+    "end": 4.9,
+    "prob": 0.76220703125,
+    "matched": true,
+    "heard": "một"
+  },
+  {
+    "word": "lượt",
+    "start": 4.9,
+    "end": 5.1,
+    "prob": 0.9973958333333334,
+    "matched": true,
+    "heard": "lượt"
+  },
+  {
+    "word": "like",
+    "start": 5.1,
+    "end": 5.26,
+    "prob": 0.9921875,
+    "matched": true,
+    "heard": "like"
+  },
+  {
+    "word": "và",
+    "start": 5.26,
+    "end": 5.4,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "và"
+  },
+  {
+    "word": "subscribe",
+    "start": 5.4,
+    "end": 5.6,
+    "prob": 0.9990234375,
+    "matched": true,
+    "heard": "subscribe"
+  },
+  {
+    "word": "cho",
+    "start": 5.6,
+    "end": 5.96,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "cho"
+  },
+  {
+    "word": "chúng",
+    "start": 5.96,
+    "end": 6.06,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "chúng"
+  },
+  {
+    "word": "mình.",
+    "start": 6.06,
+    "end": 6.24,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "mình"
+  },
+  {
+    "word": "Cảm",
+    "start": 6.6000000000000005,
+    "end": 6.92,
+    "prob": 0.9899088541666666,
+    "matched": true,
+    "heard": "Cảm"
+  },
+  {
+    "word": "ơn",
+    "start": 6.92,
+    "end": 7.02,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "ơn"
+  },
+  {
+    "word": "bạn",
+    "start": 7.02,
+    "end": 7.12,
+    "prob": 0.994140625,
+    "matched": true,
+    "heard": "bạn"
+  },
+  {
+    "word": "đã",
+    "start": 7.12,
+    "end": 7.2,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "đã"
+  },
+  {
+    "word": "xem",
+    "start": 7.2,
+    "end": 7.34,
+    "prob": 0.99951171875,
+    "matched": true,
+    "heard": "xem"
+  },
+  {
+    "word": "video!",
+    "start": 7.34,
+    "end": 7.52,
+    "prob": 1.0,
+    "matched": true,
+    "heard": "video"
+  }
+]

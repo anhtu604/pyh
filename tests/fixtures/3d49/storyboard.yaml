@@ -1,0 +1,1788 @@
+schema_version: '1.0'
+title: 'Hóc xương cá: đẩy xuống có phải là lấy ra?'
+quality_profile: r5_v1
+r5_contract:
+  questions:
+  - id: Q1
+    text: nắm cơm ấy lấy xương ra, hay có thể làm xương cắm sâu hơn?
+    hook_line_id: N02
+    answer_line_ids:
+    - N08
+    - N10
+    - N11
+    - N15
+  - id: Q3
+    text: Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra để no bụng,
+      chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang mắc xương,
+      cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để được khám
+      và lấy xương khi cần.
+    hook_line_id: N01
+    answer_line_ids:
+    - N01
+    - N30
+    - N31
+    - N32
+    - N33
+    - N37
+  blocks:
+  - id: B1
+    line_ids:
+    - N01
+    - N02
+    - N08
+    - N10
+    - N11
+    - N15
+    question_ids:
+    - Q1
+    takeaway_line_id: N15
+    professional_update: true
+  - id: B4
+    line_ids:
+    - N30
+    - N31
+    - N32
+    - N33
+    - N37
+    - N49
+    question_ids:
+    - Q3
+    takeaway_line_id: N37
+    professional_update: false
+visual_style: scale_zoom
+visual_budget_profile: explain_first_v1
+visual_budget_override: null
+format_profile: youtube_long
+scenes:
+- schema_version: '1.0'
+  id: S01
+  start_frame: 0
+  duration_frames: 199
+  narration: Khoan đã bạn ơi, đặt nắm cơm to đùng đó xuống! Cơm dẻo sinh ra để no
+    bụng, chưa ai tuyển nó vào đội cứu hộ xương cá đâu. Nếu bạn nghi mình đang mắc
+    xương, cách gọn nhất là dừng ăn, không tự móc họng. Rồi đến cơ sở y tế để được
+    khám và lấy xương khi cần.
+  script_line_id: N01
+  claim_id: P01
+  chapter_id: CH01
+  source_marker: null
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/illustrations/s01-rice-ball-set-down.png
+    role: whiteboard
+    pose: null
+  - path: assets/illustrations/s01-stop-eating-pause.png
+    role: whiteboard
+    pose: null
+  - path: assets/illustrations/s01-clinic-walk-in.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/caution.png
+    role: mascot
+    pose: caution
+  mascot_pose: caution
+  visual: whiteboard
+  on_screen_text: Khoan nuốt cơm! Dừng ăn · Không móc họng · Đi khám
+  shots:
+  - id: S01_SH01
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths:
+    - assets/illustrations/s01-rice-ball-set-down.png
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: đó xuống!
+    actions:
+    - actor: nam_com_va_mascot_canh_bao
+      compartment: ban_an_com_ca
+      change: dat_nam_com_xuong_dia
+      outcome: chan_phan_xa_nuot_com_ngay_tu_dau
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+    text_windows:
+    - kind: question
+      text: 'Khoan nuốt cơm: đặt xuống ngay!'
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+      claim_ids:
+      - P01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/s01-stop-eating-pause.png
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: đó xuống!
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: xương cá đâu.
+    actions:
+    - actor: nguoi_an_com_ca
+      compartment: ghe_ngoi_ban_an
+      change: nga_nguoi_dung_an_gac_dua
+      outcome: tach_com_deo_khoi_vai_tro_cuu_ho_xuong
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+    text_windows:
+    - kind: label
+      text: Đặt cơm xuống
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đó xuống!
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+      claim_ids:
+      - P01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH03
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths:
+    - assets/illustrations/s01-rice-ball-set-down.png
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: xương cá đâu.
+    end:
+      kind: phrase
+      line_id: N01
+      phrase: đến cơ sở y tế
+    actions:
+    - actor: the_ba_buoc_xu_tri
+      compartment: khung_canh_bao_ban_an
+      change: hien_quy_tac_dung_an_khong_moc_hong
+      outcome: chot_hai_nguyen_tac_an_toan_tai_cho
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+    text_windows:
+    - kind: takeaway
+      text: Dừng ăn · Không tự móc họng
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: xương cá đâu.
+      end:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+      claim_ids:
+      - P01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S01_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/s01-clinic-walk-in.png
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N01
+      phrase: đến cơ sở y tế
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: nguoi_benh_va_bac_si
+      compartment: quay_tiep_don_phong_kham
+      change: di_toi_co_so_y_te_de_kham
+      outcome: mo_huong_lay_xuong_an_toan_khi_can
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: label
+      text: Đi khám ngay
+      start:
+        kind: phrase
+        line_id: N01
+        phrase: đến cơ sở y tế
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - P01
+      exception_reason: null
+    long_shot_reason: null
+  motion:
+    emphasis: marker-underline-title
+    emphasis_text: Khoan đã bạn ơi
+    transition_in: crash-zoom-punch
+- schema_version: '1.0'
+  id: S02
+  start_frame: 199
+  duration_frames: 263
+  narration: 'Cảnh quen thuộc nhé. Bạn ăn cá, nuốt miếng cơm thì thấy vướng. Cả bàn
+    xúm lại, người bảo nuốt cục cơm cho trôi, người bảo nuốt thêm một miếng nữa. Câu
+    hỏi thứ nhất: nắm cơm ấy lấy xương ra, hay có thể làm xương cắm sâu hơn?'
+  script_line_id: N02
+  claim_id: M04
+  chapter_id: CH01
+  source_marker: '[1]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/illustrations/s02-family-table-advice.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/thinking.png
+    role: mascot
+    pose: thinking
+  visual: comparison
+  visual_takeaway: Đặt câu hỏi đầu tiên liệu nắm cơm có lấy xương ra hay làm xương
+    cắm sâu hơn.
+  on_screen_text: Nắm cơm lấy xương ra hay làm xương cắm sâu hơn?
+  anatomy:
+    subject: esophagus_food_bolus
+    state: diseased
+    severity: 0.35
+    motion: Minh họa nhanh câu hỏi nắm cơm gặp chiếc xương cá trong đường ăn; chỉ
+      gợi mở cơ chế sẽ phân tích tiếp.
+    cues:
+    - word: thấy vướng.
+      action: swallow
+    - word: 'Câu hỏi thứ nhất:'
+      action: press
+  shots:
+  - id: S02_SH01
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/s02-family-table-advice.png
+    question_ids:
+    - Q1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N02
+      phrase: thấy vướng.
+    actions:
+    - actor: nguoi_an_va_gia_dinh
+      compartment: ban_an_gia_dinh
+      change: nguoi_ngoi_giua_thay_vuong_co
+      outcome: goi_lai_tinh_huong_hoc_xuong_quen_thuoc
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: thấy vướng.
+    text_windows:
+    - kind: label
+      text: Thấy vướng cổ
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: thấy vướng.
+      claim_ids:
+      - M04
+      exception_reason: null
+    long_shot_reason: null
+  - id: S02_SH02
+    kind: story
+    tier: organ
+    component: ScaleChain
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: phrase
+      line_id: N02
+      phrase: thấy vướng.
+    end:
+      kind: phrase
+      line_id: N02
+      phrase: 'Câu hỏi thứ nhất:'
+    actions:
+    - actor: khoi_thuc_an
+      compartment: long_thuc_quan
+      change: swallow
+      outcome: swallow
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: thấy vướng.
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: 'Câu hỏi thứ nhất:'
+    text_windows:
+    - kind: label
+      text: Mẹo nuốt cơm
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: thấy vướng.
+      end:
+        kind: phrase
+        line_id: N02
+        phrase: 'Câu hỏi thứ nhất:'
+      claim_ids:
+      - M04
+      exception_reason: null
+    long_shot_reason: null
+  - id: S02_SH03
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths:
+    - assets/illustrations/s02-family-table-advice.png
+    question_ids:
+    - Q1
+    start:
+      kind: phrase
+      line_id: N02
+      phrase: 'Câu hỏi thứ nhất:'
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: the_cau_hoi_so_mot
+      compartment: khung_ban_an_gia_dinh
+      change: doi_chieu_lay_xuong_va_cam_sau_hon
+      outcome: dat_van_de_co_che_nam_com
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: 'Câu hỏi thứ nhất:'
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: question
+      text: Nắm cơm lấy xương hay cắm sâu hơn?
+      start:
+        kind: phrase
+        line_id: N02
+        phrase: 'Câu hỏi thứ nhất:'
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids:
+      - M04
+      exception_reason: null
+    long_shot_reason: null
+  mascot_pose: thinking
+- schema_version: '1.0'
+  id: S08
+  start_frame: 462
+  duration_frames: 359
+  narration: Cái mẹo nuốt cơm nghe hợp lý lắm. Cơm trôi xuống thì xương cá cũng ngoan
+    ngoãn khoác tay đi theo, như hai người bạn cùng đi xe buýt. Tiếc là xương cá không
+    mua vé. Cố nuốt nắm cơm để đẩy xương có thể làm xương cắm sâu hơn và di chuyển
+    vào mô.
+  script_line_id: N08
+  claim_id: M04
+  chapter_id: CH02
+  source_marker: '[1]'
+  evidence_highlight: null
+  visual_assets: []
+  visual: comparison
+  explainer_layer_id: L3
+  visual_takeaway: Đẩy thêm cơm vào vật sắc đang mắc có thể làm xương cắm sâu thay
+    vì trôi ra.
+  on_screen_text: Đẩy xuống không đồng nghĩa với lấy xương ra
+  anatomy:
+    subject: esophagus_food_bolus
+    state: diseased
+    severity: 0.45
+    motion: So sánh cảm giác cơm trôi với tình huống vật sắc đã mắc trong lòng thực
+      quản; biểu diễn nhánh có thể xuyên sâu hơn, không vẽ quỹ đạo tất định.
+    cues:
+    - word: Cơm trôi xuống
+      action: swallow
+    - word: khoác tay đi theo,
+      action: press
+    - word: Cố nuốt nắm cơm
+      action: penetrate
+  shots:
+  - id: S08_SH01
+    kind: mechanism
+    tier: organ
+    component: ScaleChain
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: khoi_com
+      compartment: long_thuc_quan
+      change: swallow
+      outcome: neu_ly_le_truyen_mieng
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N08
+        phrase: khoác tay đi theo,
+    - actor: khoi_com_va_xuong
+      compartment: long_thuc_quan
+      change: press
+      outcome: xuong_khong_tu_di_theo
+      start:
+        kind: phrase
+        line_id: N08
+        phrase: khoác tay đi theo,
+      end:
+        kind: phrase
+        line_id: N08
+        phrase: Cố nuốt nắm cơm
+    - actor: xuong_ca
+      compartment: long_thuc_quan
+      change: penetrate
+      outcome: nhanh_co_the_xuyen_sau
+      start:
+        kind: phrase
+        line_id: N08
+        phrase: Cố nuốt nắm cơm
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: label
+      text: Xương cá
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N08
+        phrase: khoác tay đi theo,
+      claim_ids: []
+      exception_reason: null
+    - kind: label
+      text: Thành thực quản
+      start:
+        kind: phrase
+        line_id: N08
+        phrase: khoác tay đi theo,
+      end:
+        kind: phrase
+        line_id: N08
+        phrase: Cố nuốt nắm cơm
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  motion:
+    transition_in: circle-match-iris
+- schema_version: '1.0'
+  id: S10
+  start_frame: 821
+  duration_frames: 340
+  narration: Xương cá cũng vậy. Mũi xương rất bé, nên lực nào đẩy vào cũng dồn lên
+    chỗ chạm bé tí đó. Miếng cơm phía sau thì mềm thật. Nhưng thành thực quản đâu
+    biết cơm mềm, nó chỉ cảm thấy một điểm bị tì rất mạnh.
+  script_line_id: N10
+  claim_id: M03
+  chapter_id: CH03
+  source_marker: '[4]'
+  evidence_highlight: null
+  visual_assets: []
+  visual: comparison
+  explainer_layer_id: L3
+  visual_takeaway: Cùng một lực nhưng dồn vào đầu nhọn tạo khác biệt lớn so với bề
+    mặt rộng.
+  on_screen_text: Lực đẩy khác áp lực vì phụ thuộc diện tích tiếp xúc
+  anatomy:
+    subject: esophagus_food_bolus
+    state: diseased
+    severity: 0.55
+    motion: So sánh định tính cùng một lực tác động trên bề mặt rộng và trên đầu nhọn
+      nhỏ của xương; không gắn con số định lượng.
+    cues:
+    - word: chỗ chạm bé tí
+      action: press
+    - word: phía sau thì mềm
+      action: penetrate
+    - word: một điểm bị tì
+      action: swell
+  shots:
+  - id: S10_SH01
+    kind: mechanism
+    tier: Lòng ống
+    component: ScaleChain
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: mui_xuong
+      compartment: diem_tiep_xuc
+      change: penetrate
+      outcome: minh_hoa_khai_niem_luc
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N10
+        phrase: phía sau thì mềm
+    - actor: mui_xuong
+      compartment: thanh_thuc_quan
+      change: swell
+      outcome: nhan_manh_dien_tich_tiep_xuc
+      start:
+        kind: phrase
+        line_id: N10
+        phrase: phía sau thì mềm
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: scale_bar
+      text: Thực quản → Lòng ống → Mũi xương → Thành ống
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids: []
+      exception_reason: null
+    - kind: label
+      text: Lực đẩy
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N10
+        phrase: phía sau thì mềm
+      claim_ids: []
+      exception_reason: null
+    - kind: label
+      text: Diện tích nhỏ
+      start:
+        kind: phrase
+        line_id: N10
+        phrase: phía sau thì mềm
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+- schema_version: '1.0'
+  id: S11
+  start_frame: 1161
+  duration_frames: 359
+  narration: Vật lý gọi đó là áp lực, bằng lực chia cho diện tích tiếp xúc. Không
+    chỉ có lực từ miếng ăn đẩy xuống, bản thân thành thực quản cũng ép lên dị vật
+    đang mắc. Dồn vào điểm tỳ bé tí ở đầu nhọn, áp lực tăng vọt nên thành ống rất
+    dễ bị tổn thương.
+  script_line_id: N11
+  claim_id: M03
+  chapter_id: CH03
+  source_marker: '[4]'
+  evidence_highlight: null
+  visual_assets: []
+  visual: comparison
+  explainer_layer_id: L3
+  visual_takeaway: Lực từ miếng ăn và thành thực quản dồn vào điểm tỳ bé tí ở đầu
+    nhọn làm áp lực tăng vọt lên thành ống.
+  on_screen_text: Áp lực = Lực / Diện tích tiếp xúc (quy luật định tính)
+  anatomy:
+    subject: esophagus_transverse_impaction
+    state: diseased
+    severity: 0.65
+    motion: Minh họa mô hình định tính áp lực bằng lực chia diện tích tiếp xúc khi
+      lực từ miếng ăn và thành thực quản cùng ép lên đầu nhọn.
+    cues:
+    - word: lực từ miếng ăn
+      action: press
+    - word: Dồn vào điểm tỳ
+      action: penetrate
+    - word: áp lực tăng vọt
+      action: swell
+  shots:
+  - id: S11_SH01
+    kind: mechanism
+    tier: Thành ống
+    component: ScaleChain
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: mo_hinh_co_hoc
+      compartment: diem_ty_dau_nhon
+      change: press
+      outcome: lam_ro_quy_luat_dinh_tinh
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N11
+        phrase: lực từ miếng ăn
+    - actor: thanh_thuc_quan
+      compartment: niem_mac_thuc_quan
+      change: penetrate
+      outcome: thay_tac_dong_len_di_vat_mac
+      start:
+        kind: phrase
+        line_id: N11
+        phrase: lực từ miếng ăn
+      end:
+        kind: phrase
+        line_id: N11
+        phrase: Dồn vào điểm tỳ
+    - actor: vung_tiep_xuc
+      compartment: diem_ty_dau_nhon
+      change: swell
+      outcome: hieu_co_che_gay_ton_thuong
+      start:
+        kind: phrase
+        line_id: N11
+        phrase: Dồn vào điểm tỳ
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: scale_bar
+      text: Thực quản → Lòng ống → Mũi xương → Thành ống
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids: []
+      exception_reason: null
+    - kind: label
+      text: Áp lực
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N11
+        phrase: lực từ miếng ăn
+      claim_ids: []
+      exception_reason: null
+    - kind: label
+      text: Điểm tỳ
+      start:
+        kind: phrase
+        line_id: N11
+        phrase: lực từ miếng ăn
+      end:
+        kind: phrase
+        line_id: N11
+        phrase: Dồn vào điểm tỳ
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+- schema_version: '1.0'
+  id: S15
+  start_frame: 1520
+  duration_frames: 313
+  narration: Cố đẩy có thể làm xương cắm sâu. Miếng cơm mềm thật, nhưng thứ tì vào
+    thành thực quản của bạn là đầu xương cứng và nhọn. Cảm giác dễ nuốt chỉ nói về
+    cơm, nó chẳng nói gì về chiếc xương.
+  script_line_id: N15
+  claim_id: M04
+  chapter_id: CH03
+  source_marker: '[1]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/brand/myth_bust.png
+    role: mascot
+    pose: myth_bust
+  mascot_pose: myth_bust
+  visual: comparison
+  explainer_layer_id: L3
+  visual_takeaway: Cảm giác cơm mềm không xóa được nguy cơ đẩy vật sắc cắm sâu vào
+    thành thực quản.
+  on_screen_text: Cố đẩy có thể làm xương cắm sâu.
+  anatomy:
+    subject: esophagus_wall_penetration
+    state: diseased
+    severity: 0.7
+    motion: 'Chốt ý khối B1: tác động cơ học lên vật sắc đang mắc khiến cảm giác cơm
+      mềm không thể bảo đảm an toàn.'
+    cues:
+    - word: Miếng cơm mềm thật,
+      action: press
+    - word: đầu xương cứng
+      action: penetrate
+    - word: Cảm giác dễ nuốt
+      action: swell
+  shots:
+  - id: S15_SH01
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N15
+      phrase: đầu xương cứng
+    actions:
+    - actor: mascot_bac_bo_meo_va_the_chot
+      compartment: khung_chot_chuong_ba
+      change: nhan_manh_dau_xuong_cung_ti_thanh_ong
+      outcome: chot_nguy_co_co_day_lam_xuong_cam_sau
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N15
+        phrase: đầu xương cứng
+    text_windows:
+    - kind: takeaway
+      text: Cố đẩy có thể làm xương cắm sâu
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N15
+        phrase: đầu xương cứng
+      claim_ids:
+      - M04
+      exception_reason: null
+    long_shot_reason: null
+  - id: S15_SH02
+    kind: mechanism
+    tier: Thành ống
+    component: ScaleChain
+    asset_paths: []
+    question_ids:
+    - Q1
+    start:
+      kind: phrase
+      line_id: N15
+      phrase: đầu xương cứng
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: thanh_thuc_quan
+      compartment: mo_thuc_quan
+      change: swell
+      outcome: khong_nhin_moi_do_mem_com
+      start:
+        kind: phrase
+        line_id: N15
+        phrase: đầu xương cứng
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: scale_bar
+      text: Thực quản → Lòng ống → Mũi xương → Thành ống
+      start:
+        kind: phrase
+        line_id: N15
+        phrase: đầu xương cứng
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids: []
+      exception_reason: null
+    - kind: label
+      text: Cắm sâu
+      start:
+        kind: phrase
+        line_id: N15
+        phrase: đầu xương cứng
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+- schema_version: '1.0'
+  id: S30
+  start_frame: 1833
+  duration_frames: 375
+  narration: Giờ tới con số rất dễ bị hiểu ngược. Khi vật sắc nhọn đã nằm trong thực
+    quản, cần nội soi cấp cứu lý tưởng trong vòng 2 giờ và muộn nhất 6 giờ. Đây là
+    mốc để cơ sở y tế tổ chức điều trị, không phải khoảng thời gian bạn được ngồi
+    chờ ở nhà.
+  script_line_id: N30
+  claim_id: C01
+  chapter_id: CH06
+  source_marker: '[6]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/illustrations/clinic-visit-desk.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/caution.png
+    role: mascot
+    pose: caution
+  mascot_pose: caution
+  visual: whiteboard
+  on_screen_text: Mốc 2 giờ (tối đa 6 giờ) là mốc nội soi, không phải chờ ở nhà
+  shots:
+  - id: S30_SH01
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/clinic-visit-desk.png
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: thực quản,
+    actions:
+    - actor: ban_tiep_don_phong_kham
+      compartment: khu_vuc_tiep_nhan_y_te
+      change: mo_boi_canh_vat_sac_trong_thuc_quan
+      outcome: dan_vao_moc_thoi_gian_noi_soi
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: thực quản,
+    text_windows: []
+    long_shot_reason: null
+  - id: S30_SH02
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: thực quản,
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: 2 giờ và muộn nhất
+    actions:
+    - actor: thanh_moc_noi_soi_cap_cuu
+      compartment: thang_thoi_gian_dieu_tri
+      change: danh_dau_moc_ly_tuong_2_gio
+      outcome: nhan_manh_uu_tien_xu_tri_som
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: thực quản,
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: 2 giờ và muộn nhất
+    text_windows:
+    - kind: label
+      text: Trong 2 giờ
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: thực quản,
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: 2 giờ và muộn nhất
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S30_SH03
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: 2 giờ và muộn nhất
+    end:
+      kind: phrase
+      line_id: N30
+      phrase: không phải khoảng
+    actions:
+    - actor: thanh_moc_noi_soi_cap_cuu
+      compartment: thang_thoi_gian_dieu_tri
+      change: danh_dau_nguong_muon_nhat_6_gio
+      outcome: xac_dinh_gioi_han_to_chuc_dieu_tri
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: 2 giờ và muộn nhất
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: không phải khoảng
+    text_windows:
+    - kind: label
+      text: Mốc 6 giờ
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: 2 giờ và muộn nhất
+      end:
+        kind: phrase
+        line_id: N30
+        phrase: không phải khoảng
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S30_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/clinic-visit-desk.png
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N30
+      phrase: không phải khoảng
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: mascot_canh_bao_tai_phong_kham
+      compartment: ban_tiep_don_phong_kham
+      change: tach_moc_benh_vien_khoi_cho_o_nha
+      outcome: tranh_hieu_nguoc_thanh_thoi_gian_tri_hoan
+      start:
+        kind: phrase
+        line_id: N30
+        phrase: không phải khoảng
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null
+  motion:
+    transition_in: wipe-transitions
+- schema_version: '1.0'
+  id: S31
+  start_frame: 2208
+  duration_frames: 330
+  narration: 'Nghe tới sáu giờ, đừng mừng thầm kiểu: còn tận nửa buổi, đủ thử hết
+    mẹo dân gian rồi đi viện sau. Mốc ấy không phải voucher giảm giá cho sự chần chừ.
+    Nghi mắc xương thì đến cơ sở y tế để được khám ngay. Bác sĩ khám mới biết ca của
+    bạn có thuộc nhóm cần nội soi cấp cứu hay không.'
+  script_line_id: N31
+  claim_id: C01
+  chapter_id: CH06
+  source_marker: '[6]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/brand/explain.png
+    role: mascot
+    pose: explain
+  mascot_pose: explain
+  visual: whiteboard
+  on_screen_text: Đừng chờ 6 giờ để thử thêm mẹo — đi khám sớm
+  shots:
+  - id: S31_SH01
+    kind: story
+    tier: null
+    component: ReferenceDistribution
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N31
+      phrase: đủ thử hết
+    actions:
+    - actor: thanh_moc_6_gio_va_mascot
+      compartment: thang_thoi_gian_noi_soi
+      change: bac_bo_tam_ly_thu_them_meo_dan_gian
+      outcome: canh_bao_khong_dung_moc_6_gio_de_cho
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: đủ thử hết
+    text_windows:
+    - kind: label
+      text: Mốc 6 giờ
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: đủ thử hết
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S31_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N31
+      phrase: đủ thử hết
+    end:
+      kind: phrase
+      line_id: N31
+      phrase: sự chần chừ.
+    actions:
+    - actor: mascot_giai_thich
+      compartment: khung_phan_bien_tri_hoan
+      change: gach_bo_hieu_nham_voucher_chan_chu
+      outcome: nhan_manh_khong_tri_hoan_khi_nghi_hoc_xuong
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: đủ thử hết
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: sự chần chừ.
+    text_windows: []
+    long_shot_reason: null
+  - id: S31_SH03
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N31
+      phrase: sự chần chừ.
+    end:
+      kind: phrase
+      line_id: N31
+      phrase: Bác sĩ khám mới biết
+    actions:
+    - actor: the_khuyen_nghi_di_kham_som
+      compartment: khung_hanh_dong_y_te
+      change: hien_thong_diep_den_co_so_y_te_ngay
+      outcome: dinh_huong_nguoi_xem_di_kham_som
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: sự chần chừ.
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: Bác sĩ khám mới biết
+    text_windows:
+    - kind: takeaway
+      text: Nghi mắc xương hãy đi khám sớm
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: sự chần chừ.
+      end:
+        kind: phrase
+        line_id: N31
+        phrase: Bác sĩ khám mới biết
+      claim_ids:
+      - C01
+      exception_reason: null
+    long_shot_reason: null
+  - id: S31_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N31
+      phrase: Bác sĩ khám mới biết
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: mascot_giai_thich_quy_trinh
+      compartment: khung_phan_loai_lam_sang
+      change: neu_vai_tro_bac_si_kham_phan_loai
+      outcome: lam_ro_chi_dinh_noi_soi_cap_cuu_do_bac_si_quyet
+      start:
+        kind: phrase
+        line_id: N31
+        phrase: Bác sĩ khám mới biết
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null
+- schema_version: '1.0'
+  id: S32
+  start_frame: 2538
+  duration_frames: 394
+  narration: Chụp cắt lớp vi tính, gọi ngắn là chụp CT, được đặt ra khi bác sĩ nghi
+    có thủng thực quản hoặc biến chứng cần phẫu thuật. Không phải ai vừa thấy vướng
+    sau bữa cá cũng phải chụp; chỉ định này tùy vào thăm khám trực tiếp.
+  script_line_id: N32
+  claim_id: C01
+  chapter_id: CH06
+  source_marker: '[6]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/brand/point_up.png
+    role: mascot
+    pose: point_up
+  mascot_pose: point_up
+  visual: whiteboard
+  on_screen_text: Chụp CT khi bác sĩ nghi thủng hoặc cần đánh giá biến chứng
+  shots:
+  - id: S32_SH01
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N32
+      phrase: khi bác sĩ nghi
+    actions:
+    - actor: mascot_chi_diem_chi_dinh_ct
+      compartment: khung_giai_thich_can_lam_sang
+      change: gioi_thieu_chup_cat_lop_vi_tinh_ct
+      outcome: dat_chup_ct_vao_dung_boi_canh_tham_kham
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: khi bác sĩ nghi
+    text_windows: []
+    long_shot_reason: null
+  - id: S32_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N32
+      phrase: khi bác sĩ nghi
+    end:
+      kind: phrase
+      line_id: N32
+      phrase: cần phẫu thuật.
+    actions:
+    - actor: mascot_neu_dau_hieu_nghi_thung
+      compartment: khung_danh_gia_bien_chung
+      change: lien_ket_chi_dinh_ct_voi_nghi_thung_thuc_quan
+      outcome: lam_ro_khi_nao_can_danh_gia_phau_thuat
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: khi bác sĩ nghi
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: cần phẫu thuật.
+    text_windows: []
+    long_shot_reason: null
+  - id: S32_SH03
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N32
+      phrase: cần phẫu thuật.
+    end:
+      kind: phrase
+      line_id: N32
+      phrase: cũng phải chụp;
+    actions:
+    - actor: mascot_lam_ro_gioi_han_chi_dinh
+      compartment: khung_so_sanh_chi_dinh
+      change: loai_tru_hieu_nham_ai_vuong_cung_chup_ct
+      outcome: tranh_tam_ly_lo_lang_hoac_yeu_cau_chup_dai_tra
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: cần phẫu thuật.
+      end:
+        kind: phrase
+        line_id: N32
+        phrase: cũng phải chụp;
+    text_windows: []
+    long_shot_reason: null
+  - id: S32_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N32
+      phrase: cũng phải chụp;
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: mascot_chot_tham_kham_truc_tiep
+      compartment: khung_ket_luan_chi_dinh
+      change: nhan_manh_quyet_dinh_dua_tren_kham_truc_tiep
+      outcome: giao_quyen_chi_dinh_cho_bac_si_kham
+      start:
+        kind: phrase
+        line_id: N32
+        phrase: cũng phải chụp;
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null
+- schema_version: '1.0'
+  id: S33
+  start_frame: 2932
+  duration_frames: 357
+  narration: Vị trí xương mắc và mức độ tổn thương ở mỗi người mỗi khác. Vì vậy cách
+    lấy xương cũng khác nhau, không có một kiểu gắp chung cho tất cả.
+  script_line_id: N33
+  claim_id: C01
+  chapter_id: CH06
+  source_marker: '[6]'
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/brand/thinking.png
+    role: mascot
+    pose: thinking
+  visual: whiteboard
+  on_screen_text: Đi viện để khám vị trí và chọn cách lấy xương phù hợp
+  shots:
+  - id: S33_SH01
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: ở mỗi người
+    actions:
+    - actor: mascot_suy_nghi_vi_tri_xuong
+      compartment: khung_phan_tich_ca_benh
+      change: so_sanh_vi_tri_mac_khac_nhau
+      outcome: thay_ro_khong_co_hai_ca_giong_het_nhau
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N33
+        phrase: ở mỗi người
+    text_windows: []
+    long_shot_reason: null
+  - id: S33_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: ở mỗi người
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: cách lấy xương
+    actions:
+    - actor: mascot_doi_chieu_muc_do_ton_thuong
+      compartment: khung_danh_gia_ton_thuong
+      change: gan_muc_do_ton_thuong_voi_huong_xu_tri
+      outcome: giai_thich_vi_sao_phuong_an_lay_xuong_khac_nhau
+      start:
+        kind: phrase
+        line_id: N33
+        phrase: ở mỗi người
+      end:
+        kind: phrase
+        line_id: N33
+        phrase: cách lấy xương
+    text_windows: []
+    long_shot_reason: null
+  - id: S33_SH03
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: cách lấy xương
+    end:
+      kind: phrase
+      line_id: N33
+      phrase: không có một kiểu
+    actions:
+    - actor: mascot_phan_loai_phuong_an_lay_xuong
+      compartment: khung_quy_trinh_y_te
+      change: tach_cac_cach_lay_xuong_theo_tung_ca
+      outcome: cho_thay_can_kham_de_chon_ky_thuat_phu_hop
+      start:
+        kind: phrase
+        line_id: N33
+        phrase: cách lấy xương
+      end:
+        kind: phrase
+        line_id: N33
+        phrase: không có một kiểu
+    text_windows: []
+    long_shot_reason: null
+  - id: S33_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N33
+      phrase: không có một kiểu
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: mascot_chot_ca_the_hoa
+      compartment: khung_ket_luan_xu_tri
+      change: bac_bo_mot_kieu_gap_chung_cho_tat_ca
+      outcome: cung_co_ly_do_den_co_so_y_te_kham
+      start:
+        kind: phrase
+        line_id: N33
+        phrase: không có một kiểu
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null
+  mascot_pose: thinking
+- schema_version: '1.0'
+  id: S37
+  start_frame: 3289
+  duration_frames: 330
+  narration: Bước ba, đến cơ sở y tế để được khám và lấy xương khi cần. Còn nếu bạn
+    là người nhà đang cầm sẵn bát cơm, mình hiểu thấy người thân khó chịu ai cũng
+    muốn làm gì đó ngay. Việc tốt nhất lúc này là đặt bát xuống, trấn an người ấy
+    rồi đưa đi khám. Bát cơm đợi được.
+  script_line_id: N37
+  claim_id: P01
+  chapter_id: CH06
+  source_marker: null
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/brand/thinking.png
+    role: mascot
+    pose: thinking
+  visual: whiteboard
+  on_screen_text: 'Bước ba: đến cơ sở y tế — đặt bát cơm xuống, đưa đi khám'
+  shots:
+  - id: S37_SH01
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: người nhà đang cầm
+    actions:
+    - actor: mascot_huong_dan_buoc_ba
+      compartment: khung_buoc_ba_di_kham
+      change: chi_huong_den_co_so_y_te_de_kham
+      outcome: neu_ro_buoc_ba_khi_nghi_hoc_xuong
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N37
+        phrase: người nhà đang cầm
+    text_windows: []
+    long_shot_reason: null
+  - id: S37_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: người nhà đang cầm
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: ai cũng muốn làm
+    actions:
+    - actor: mascot_dong_cam_nguoi_nha
+      compartment: khung_tinh_huong_nguoi_than
+      change: ghi_nhan_tam_ly_sot_ruot_cua_nguoi_nha_cam_bat_com
+      outcome: tao_su_dong_cam_truoc_khi_dieu_chinh_hanh_dong
+      start:
+        kind: phrase
+        line_id: N37
+        phrase: người nhà đang cầm
+      end:
+        kind: phrase
+        line_id: N37
+        phrase: ai cũng muốn làm
+    text_windows: []
+    long_shot_reason: null
+  - id: S37_SH03
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: ai cũng muốn làm
+    end:
+      kind: phrase
+      line_id: N37
+      phrase: đặt bát xuống,
+    actions:
+    - actor: mascot_goi_y_dat_bat_com
+      compartment: khung_hanh_dong_nguoi_nha
+      change: chuyen_tu_cam_bat_com_sang_dat_bat_xuong_tran_an
+      outcome: thay_meo_day_com_bang_ho_tro_binh_tinh
+      start:
+        kind: phrase
+        line_id: N37
+        phrase: ai cũng muốn làm
+      end:
+        kind: phrase
+        line_id: N37
+        phrase: đặt bát xuống,
+    text_windows: []
+    long_shot_reason: null
+  - id: S37_SH04
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q3
+    start:
+      kind: phrase
+      line_id: N37
+      phrase: đặt bát xuống,
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: mascot_chot_dua_di_kham
+      compartment: khung_ket_luan_buoc_ba
+      change: nhan_manh_dua_nguoi_than_di_kham_truoc
+      outcome: chot_thong_diep_bat_com_doi_duoc
+      start:
+        kind: phrase
+        line_id: N37
+        phrase: đặt bát xuống,
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null
+  mascot_pose: thinking
+- schema_version: '1.0'
+  id: S43
+  start_frame: 3619
+  duration_frames: 262
+  narration: Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa.
+    Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng
+    mình. Cảm ơn bạn đã xem video!
+  script_line_id: N49
+  claim_id: null
+  chapter_id: CH06
+  source_marker: null
+  evidence_highlight: null
+  visual_assets:
+  - path: assets/brand/pyh-logo.svg
+    role: brand
+    pose: null
+  - path: assets/brand/thumbs_up.png
+    role: mascot
+    pose: thumbs_up
+  mascot_pose: thumbs_up
+  visual: brand_outro
+  shots:
+  - id: S43_SH01
+    kind: recap
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q1
+    - Q3
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end:
+      kind: phrase
+      line_id: N49
+      phrase: Nếu thấy hay
+    actions:
+    - actor: logo_kenh_va_mascot_outro
+      compartment: khung_mien_tru_y_khoa
+      change: hien_luu_y_thong_tin_tong_hop_khong_thay_loi_khuyen_y_khoa
+      outcome: giu_ranh_gioi_truyen_thong_y_te_ro_rang
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end:
+        kind: phrase
+        line_id: N49
+        phrase: Nếu thấy hay
+    text_windows: []
+    long_shot_reason: null
+  - id: S43_SH02
+    kind: recap
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q1
+    - Q3
+    start:
+      kind: phrase
+      line_id: N49
+      phrase: Nếu thấy hay
+    end:
+      kind: phrase
+      line_id: N49
+      phrase: Cảm ơn bạn
+    actions:
+    - actor: mascot_thumbs_up_va_logo_pyh
+      compartment: khung_ket_kenh_pyh
+      change: moi_nguoi_xem_like_va_subscribe_kenh
+      outcome: tang_ket_noi_voi_kenh_protect_your_health
+      start:
+        kind: phrase
+        line_id: N49
+        phrase: Nếu thấy hay
+      end:
+        kind: phrase
+        line_id: N49
+        phrase: Cảm ơn bạn
+    text_windows: []
+    long_shot_reason: null
+  - id: S43_SH03
+    kind: recap
+    tier: null
+    component: StoryShot
+    asset_paths: []
+    question_ids:
+    - Q1
+    - Q3
+    start:
+      kind: phrase
+      line_id: N49
+      phrase: Cảm ơn bạn
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: mascot_thumbs_up_va_logo_pyh
+      compartment: khung_chao_tam_biet
+      change: hien_loi_cam_on_nguoi_xem_cuoi_video
+      outcome: ket_thuc_video_gon_gang_dung_nhan_dien
+      start:
+        kind: phrase
+        line_id: N49
+        phrase: Cảm ơn bạn
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows: []
+    long_shot_reason: null

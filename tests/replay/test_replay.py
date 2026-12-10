@@ -1031,6 +1031,13 @@ def _pin_pre_3d44_render_aware_d1(monkeypatch) -> None:
     monkeypatch.setattr(render_quality, "_screen_text_only_segments_from_resolved", _legacy_d1_segments)
 
 
+def _pin_pre_3d52_motion_estimate(monkeypatch) -> None:
+    """Pin pre-3D.52 motion estimate for historical snapshots captured before PresentationPage."""
+    from healthvideo.render import motion_estimate
+
+    monkeypatch.setattr(motion_estimate, "motion_findings", lambda *_a, **_kw: [])
+
+
 def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     import importlib
 
@@ -1043,10 +1050,11 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     captured_at, version = _capture_context(CASES / LIVE9_HIV_CASE, metadata)
     _hermetic_environment(monkeypatch, root, metadata)
     _pin_runtime(monkeypatch, captured_at, version, release=True)
-    # Captured pre-3D.24 HIV snapshot predates 2D anatomy, 3D.35 shot rules, and 3D.44 PresentationPage D1.
+    # Captured pre-3D.24 HIV snapshot predates 2D anatomy, 3D.35 shot rules, 3D.44 PresentationPage D1, and 3D.52 motion.
     _pin_pre_3d24_2d_anatomy(monkeypatch)
     _pin_pre_3d35_r5_shot_checks(monkeypatch)
     _pin_pre_3d44_render_aware_d1(monkeypatch)
+    _pin_pre_3d52_motion_estimate(monkeypatch)
     safety_errors = _offline(monkeypatch, root, stubs)
     _relocate_fingerprints(monkeypatch, root, metadata)
     monkeypatch.setattr(draft, 'validate_render_inputs', lambda *_a, **_kw: [])
@@ -1354,8 +1362,10 @@ def _restore_live10_fishbone_revise_product(tmp_path: Path, monkeypatch):
     captured_at, version = _capture_context(CASES / LIVE10_FISHBONE_CASE, metadata)
     _hermetic_environment(monkeypatch, root, metadata)
     _pin_runtime(monkeypatch, captured_at, version, release=False)
-    # Captured pre-3D.44 fishbone snapshot predates PresentationPage screen-based D1 (mascot-only StoryShots).
+    # Captured pre-3D.44 fishbone snapshot predates 3D.35/3D.42/3D.44/3D.52 presentation checks.
+    _pin_pre_3d35_r5_shot_checks(monkeypatch)
     _pin_pre_3d44_render_aware_d1(monkeypatch)
+    _pin_pre_3d52_motion_estimate(monkeypatch)
     safety_errors = _offline(monkeypatch, root, stubs)
     _relocate_fingerprints(monkeypatch, root, metadata)
     exec_root = Path('\\\\?\\' + str(root)) if os.name == 'nt' else root

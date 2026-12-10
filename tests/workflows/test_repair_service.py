@@ -2111,6 +2111,7 @@ def test_r5_storyboard_repair_routing(tmp_path, monkeypatch, mode):
 def test_runtime_r5_uses_storyboard_budget_for_local_faults(tmp_path, monkeypatch, state, global_fault):
     from healthvideo.workflows import (
         decision,
+        dev_loop,
         holds,
         incidents,
         production_retry,
@@ -2168,11 +2169,24 @@ def test_runtime_r5_uses_storyboard_budget_for_local_faults(tmp_path, monkeypatc
         current = replace(failure, input_hash=f'input-{index}')
         production_retry.record_failure(tmp_path, project, state, incidents.IncidentError(current))
         incidents.write_blocked(log.with_name('blocked.txt'), message, current)
-        if global_fault or index == repair.MAX_REPAIRS:
+        if global_fault:
             assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
             assert {ticket['incident_key'] for ticket in incidents.open_tickets(tmp_path)} == {current.key()}
-            if global_fault:
-                assert not guide.exists()
+            assert not guide.exists()
+            break
+        if index == repair.MAX_REPAIRS:
+            assert repair.repair_once(tmp_path, slug) == 'exhausted'
+            open_tickets = incidents.open_tickets(tmp_path)
+            assert len(open_tickets) == 1
+            ticket = open_tickets[0]
+            assert ticket['klass'] == 'content_quality'
+            assert ticket['code'] == 'auto_resolution.presentation_budget.exhausted'
+            assert ticket['files'] == []
+            assert dev_loop.is_doctor_decision_ticket(ticket) is True
+            repair_record = holds.read_repair(log)
+            assert repair_record['phase'] == 'needs_attention'
+            assert 'dev_ticket' not in repair_record
+            assert decision.next_action(tmp_path, slug).kind != 'await_dev'
             break
 
         assert not incidents.open_tickets(tmp_path)
