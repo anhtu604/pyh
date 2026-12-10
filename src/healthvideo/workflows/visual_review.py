@@ -27,10 +27,15 @@ from healthvideo.storage.files import (
     write_yaml_atomic,
 )
 from healthvideo.storage.project_layout import resolve_project_layout
+from healthvideo.visuals import flux
 from healthvideo.visuals.flux import (
-    generate_candidates,
     illustration_recipe_hash,
     validate_illustration_png,
+)
+from healthvideo.visuals.illustration import (
+    candidate_generation_stamp,
+    read_receipt,
+    select_provider,
 )
 from healthvideo.workflows import incidents, review_budget
 
@@ -49,7 +54,7 @@ STYLE_ERROR_CODES: dict[str, str] = {
     'style_typography': 'Sai font Be Vietnam Pro, cỡ chữ nhỏ dưới ngưỡng hoặc tương phản < 4.5:1',
     'style_mascot_pose': 'Tư thế mascot không khớp ý lời đọc hoặc sai bảng 9 tư thế mục 2',
     'style_stroke': 'Sai nét 2D phẳng matte (gradient, bóng đổ, grain, ảnh stock hoặc lệch nét navy)',
-    'style_medical_art': 'Dùng FLUX/tự vẽ thay hình y khoa chuẩn khoa học hoặc sai màu giải phẫu thực tế',
+    'style_medical_art': 'Dùng ảnh sinh/tự vẽ thay hình y khoa chuẩn khoa học hoặc sai màu giải phẫu thực tế',
     'style_caption': 'Phụ đề đè hình/nhãn/mascot, vượt dòng/ký tự hoặc có tô sáng từng chữ',
     'style_zoom': 'Phóng to y khoa dùng cross-fade chồng mờ thay vì kính lúp hoặc lệch vùng nguồn',
     'style_hands': 'Bàn tay sai giải phẫu (sai số ngón, ngón cái lệch chỗ, ngón quá dài/dính/chồng, cổ tay đứt khúc)',
@@ -225,7 +230,7 @@ def reopen_product_visuals(
     index_path = root / CANDIDATES
     if not index_path.is_file():
         raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
-                                             target, f'{stop}: không có recipe FLUX đã duyệt cho cảnh cần hình mới.',
+                                             target, f'{stop}: không có recipe ảnh đã duyệt cho cảnh cần hình mới.',
                                              klass='content_quality', details=details)
     data = read_yaml(index_path)
     request = canonical_json_hash([product_round['round'], product_round['render_sha256'], issues])
@@ -266,7 +271,7 @@ def reopen_product_visuals(
             choices = [a for a in data['assets'] if scene in a['scenes'] and a['path'] in unlocked]
             if len(choices) != 1:
                 raise incidents.validation_error('visual_review', 'needs_new_visual.unavailable',
-                                             target, f'{stop}: cảnh {scene} thiếu một recipe FLUX trang trí có thể mở lại.',
+                                             target, f'{stop}: cảnh {scene} thiếu một recipe ảnh trang trí có thể mở lại.',
                                              klass='content_quality', details=details)
             directions = requested.setdefault(choices[0]['path'], [])
             if issue['fix'] not in directions:
@@ -811,7 +816,7 @@ def _illustrated_recipes_hash(
     width: int,
     height: int,
 ) -> str:
-    """Hash only illustration configs and the scenes that reference illustrations."""
+    """Keep the reviewed storyboard recipe hash compatible with existing indexes."""
     illustrated_paths = {a.path for a in assets}
     illustrated_scenes = [
         scene.model_dump(mode='json', exclude={'start_frame'})
@@ -826,6 +831,15 @@ def _illustrated_recipes_hash(
             for a in assets
         ],
     })
+
+
+def candidate_generation_changed(index: Mapping[str, Any], stamp: str | None, unlocked_paths: set[str]) -> bool:
+    if index.get('generation_sha256') == stamp:
+        return False
+    return any(
+        row.get('path') in unlocked_paths and not (row.get('selected') or row.get('ticket_replacement_sha256'))
+        for row in index.get('assets', ()) if isinstance(row, dict)
+    )
 
 
 def _asset_scene_signature(board: Storyboard, asset_path: str) -> str:
@@ -1131,7 +1145,8 @@ def ensure_candidates(
     board: Storyboard,
     manifest: AssetManifest,
     *,
-    generate,
+    generate=None,
+    provider=None,
     archived_prior: Mapping[str, Any] | None = None,
 ) -> dict:
     spec = FORMAT_SPECS[board.format_profile]
@@ -1156,6 +1171,8 @@ def ensure_candidates(
             (root / REPORT).unlink(missing_ok=True)
             path.unlink(missing_ok=True)
         return {}
+    provider = provider or select_provider()
+    generation_stamp = candidate_generation_stamp(provider)
     locked_sources = restore_locked_illustrations(root, board, manifest)
     by_path = {a.path: a for a in assets}
     locked_hashes = {a.sha256 for a in assets if a.sha256 is not None}
@@ -1164,19 +1181,25 @@ def ensure_candidates(
     prior_by_path = {a['path']: a for a in prior_assets if isinstance(a, dict) and 'path' in a}
     ticket_replacements = {a['path']: a['ticket_replacement_sha256'] for a in prior_assets
                            if isinstance(a, dict) and 'ticket_replacement_sha256' in a}
+    accepted_replacements = {
+        path for path, row in prior_by_path.items()
+        if any(candidate.get('ticket_replacement') for candidate in row.get('candidates', ()))
+    }
     unmaterialized_replacements = (
         has_unmaterialized_ticket_replacement(root, prior) if ticket_replacements else False
     )
-    recipes_changed = (not prior_exists) or prior.get('recipes_sha256') != recipes or unmaterialized_replacements
+    provider_changed = prior.get('generation_sha256') != generation_stamp
+    pending_source_changed = candidate_generation_changed(
+        prior, generation_stamp, {a.path for a in assets if a.sha256 is None},
+    )
+    recipes_changed = (
+        not prior_exists or prior.get('recipes_sha256') != recipes or pending_source_changed or unmaterialized_replacements
+    )
     if recipes_changed:
         new_shot_paths = {
             rel for scene in board.scenes for shot in scene.shots for rel in shot.asset_paths
         } & (by_path.keys() - prior_by_path.keys())
         keep_selection = bool(new_shot_paths and prior.get('review_sha256') and review_complete(root))
-        if (root / REPORT).is_file():
-            old = root / REPORT
-            (root / 'reviews/visual').mkdir(parents=True, exist_ok=True)
-            _replace_atomic_with_retry(old, root / 'reviews/visual' / f'stale-review-{sha256_file(old)}.yaml')
         new_assets: list[dict] = []
         for a in assets:
             assert a.prompt is not None and a.seed is not None
@@ -1211,6 +1234,17 @@ def ensure_candidates(
                     'locked': True,
                 })
                 continue
+            keep_replacement = a.path in ticket_replacements or a.path in accepted_replacements
+            previous = prior_by_path.get(a.path, {})
+            if (
+                provider_changed and previous and not previous.get('candidates')
+                and not (previous.get('fallback') or previous.get('needs_asset'))
+                and previous.get('scene_signature') == scene_sig
+                and previous.get('recipe_prompt', previous.get('prompt')) == a.prompt
+                and (previous.get('width'), previous.get('height'), previous.get('seed')) == (spec.width, spec.height, a.seed)
+            ):
+                new_assets.append(dict(previous))
+                continue
             reused = _reusable_unlocked_asset(
                 root,
                 record=a,
@@ -1221,7 +1255,12 @@ def ensure_candidates(
                 prior_assets=prior_assets,
                 keep_selection=keep_selection,
             )
+            if provider_changed and reused is not None and not (reused.get('selected') or keep_replacement):
+                reused = None
             if reused is not None:
+                if provider_changed and prior.get('generation_sha256') is None and not keep_replacement:
+                    for candidate in reused['candidates']:
+                        candidate.setdefault('model_id', flux.MODEL_ID)
                 new_assets.append(reused)
             else:
                 rep_sha = ticket_replacements.get(a.path)
@@ -1249,6 +1288,8 @@ def ensure_candidates(
             'review_count': _next_review_count(root, prior),
             'assets': new_assets,
         }
+        if generation_stamp is not None:
+            data['generation_sha256'] = generation_stamp
     else:
         data = prior
         for asset in data.get('assets', ()):
@@ -1290,6 +1331,8 @@ def ensure_candidates(
                         and not asset.get('locked')
                         and not asset.get('needs_asset')):
                     asset.setdefault('ticket_replacement_sha256', ticket_replacements[asset['path']])
+        if recipes_changed:
+            _archive_changed_review(root)
         if not prior_exists or read_yaml(path) != data:
             write_yaml_atomic(path, data)
         scenes = sorted({scene for asset in exhausted for scene in asset['scenes']})
@@ -1317,6 +1360,8 @@ def ensure_candidates(
             p.relative_to(root).as_posix()
             for p in (root / 'reviews/visual').glob('asset-*/round-*/candidate-*.png')
         )
+    if provider_changed:
+        claimed_paths.update(c['path'] for item in prior_assets for c in item.get('candidates', ()))
     for number, asset in enumerate(data['assets']):
         record = by_path[asset['path']]
         if record.sha256 is not None:
@@ -1343,7 +1388,7 @@ def ensure_candidates(
                 _copy_file_atomic(source, candidate)
                 paths = (candidate,)
             else:
-                paths = generate_candidates(
+                paths = provider.generate_candidates(
                     asset['prompt'],
                     out_dir=out_dir,
                     width=spec.width,
@@ -1351,20 +1396,40 @@ def ensure_candidates(
                     seed=(asset['seed'] + asset['round'] * 3) % 2**63,
                     generate=generate,
                 )
-            asset['candidates'] = [{
-                'path': p.relative_to(root).as_posix(),
-                'sha256': sha256_file(p),
-                'seed': (asset['seed'] + asset['round'] * 3 + i) % 2**63,
-            } for i, p in enumerate(paths)]
+            candidates = []
+            for i, candidate in enumerate(paths):
+                digest = sha256_file(candidate)
+                row = {
+                    'path': candidate.relative_to(root).as_posix(),
+                    'sha256': digest,
+                    'seed': (asset['seed'] + asset['round'] * 3 + i) % 2**63,
+                }
+                if replacement_sha:
+                    row['ticket_replacement'] = True
+                elif generation_stamp is not None:
+                    row['model_id'] = read_receipt(candidate, digest).get('model_id', provider.MODEL_ID)
+                candidates.append(row)
+            asset['candidates'] = candidates
             claimed_paths.update(c['path'] for c in asset['candidates'])
-        if not asset.get('fallback'):
+    for asset in data['assets']:
+        if not asset.get('locked') and not asset.get('fallback'):
             source = _safe_path(root, asset.get('selected') or asset['candidates'][0]['path'])
             destination = _safe_path(root, asset['path'])
             if not destination.is_file() or sha256_file(destination) != sha256_file(source):
                 _copy_file_atomic(source, destination)
+    if recipes_changed:
+        _archive_changed_review(root)
     if not path.is_file() or read_yaml(path) != data:
         write_yaml_atomic(path, data)
     return data
+
+
+def _archive_changed_review(root: Path) -> None:
+    old = root / REPORT
+    if old.is_file():
+        archive = root / 'reviews/visual' / f'stale-review-{sha256_file(old)}.yaml'
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        _replace_atomic_with_retry(old, archive)
 
 
 def exhausted_asset_evidence(root: Path) -> list[dict]:

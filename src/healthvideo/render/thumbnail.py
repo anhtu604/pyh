@@ -1,4 +1,4 @@
-"""FLUX background and branded Remotion still, cached by recipe and verified bytes."""
+"""Generated background and branded Remotion still, cached by recipe and verified bytes."""
 
 import hashlib
 import json
@@ -18,11 +18,14 @@ from healthvideo.storage.files import (
     sha256_file,
     write_yaml_atomic,
 )
+from healthvideo.visuals import flux, nano_banana
 from healthvideo.visuals.brand import render_pyh_logo
-from healthvideo.visuals.flux import (
-    MODEL_ID,
-    generate_illustration,
-    validate_illustration_png,
+from healthvideo.visuals.flux import validate_illustration_png
+from healthvideo.visuals.illustration import (
+    candidate_generation_stamp,
+    license_provenance,
+    read_receipt,
+    select_provider,
 )
 from healthvideo.visuals.mascot import mascot_asset
 
@@ -40,7 +43,13 @@ def _run(argv: list[str]) -> int:
     return _run_render_argv(argv)
 
 
-def render_thumbnail(revision_root: Path, *, runner: RemotionRunner = _run) -> Path:
+def generate_illustration(prompt: str, **kwargs) -> Path:
+    return select_provider().generate_illustration(prompt, **kwargs)
+
+
+def render_thumbnail(
+    revision_root: Path, *, runner: RemotionRunner = _run, preserve_reviewed_background: bool = False,
+) -> Path:
     """Materialize a thumbnail without changing any medically reviewed artifacts."""
     posts = PostSet.model_validate(read_yaml(revision_root / "posts/posts.yaml"))
     if posts.thumbnail is None:
@@ -58,18 +67,28 @@ def render_thumbnail(revision_root: Path, *, runner: RemotionRunner = _run) -> P
         mascot_filename = f"mascot-{spec.mascot_pose.value}{mascot_ext}"
         mascot_sha256 = hashlib.sha256(mascot_bytes).hexdigest()
     prompt = spec.background_prompt + BACKGROUND_PROMPT_SUFFIX
-    key = canonical_json_hash({
+    provider = select_provider()
+    recipe = {
         "thumbnail": spec.model_dump(),
         "brand": brand.model_dump(mode="json"),
         "renderer": renderer_identity(),
         "logo": logo.decode(),
-        "model": MODEL_ID,
         "prompt": prompt,
         "size": [1280, 720],
         "background_theme": theme,
         "mascot_sha256": mascot_sha256,
         "recipe_version": 2,
-    })
+    }
+
+    def input_hash(backend) -> str:
+        stamp = candidate_generation_stamp(backend)
+        return canonical_json_hash({
+            **recipe, "model": backend.MODEL_ID,
+            **({"generation_sha256": stamp} if stamp is not None else {}),
+        })
+
+    key = input_hash(provider)
+    content_hash = canonical_json_hash(recipe)
     directory = revision_root / "posts"
     output = directory / "thumbnail.png"
     receipt = directory / "thumbnail.json"
@@ -79,19 +98,23 @@ def render_thumbnail(revision_root: Path, *, runner: RemotionRunner = _run) -> P
         try:
             data = json.loads(receipt.read_text(encoding="utf-8"))
             validate_illustration_png(output, 1280, 720)
-            if data == {
-                "input_hash": key, "sha256": sha256_file(output),
-                "background_sha256": sha256_file(background),
-                "ledger_sha256": sha256_file(ledger_path),
-            }:
-                return output
+            if isinstance(data, dict):
+                matching_recipe = data.get("input_hash") == key
+                if preserve_reviewed_background and not matching_recipe:
+                    matching_recipe = data.get("content_hash") == content_hash or (
+                        "content_hash" not in data and data.get("input_hash") in {input_hash(flux), input_hash(nano_banana)}
+                    )
+                if matching_recipe and all(data.get(field) == sha256_file(path) for field, path in (
+                    ("sha256", output), ("background_sha256", background), ("ledger_sha256", ledger_path),
+                )):
+                    return output
         except (OSError, ValueError):
             pass
     directory.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".thumbnail-", dir=directory) as temporary:
         staging = Path(temporary)
         # FLUX dimensions are multiples of 16; crop 1280x736 to the YouTube canvas.
-        generated = generate_illustration(prompt, out=staging / "flux.png", width=1280, height=736, seed=spec.seed)
+        generated = generate_illustration(prompt, out=staging / "background.png", width=1280, height=736, seed=spec.seed)
         with Image.open(generated) as image:
             ImageOps.fit(image.convert("RGB"), (1280, 720)).save(staging / background.name)
         (staging / "logo.svg").write_bytes(logo)
@@ -117,24 +140,26 @@ def render_thumbnail(revision_root: Path, *, runner: RemotionRunner = _run) -> P
         if code:
             raise RuntimeError(f"Remotion thumbnail failed with exit code {code}")
         validate_illustration_png(staged_output, 1280, 720)
+        generation_receipt = read_receipt(generated, sha256_file(generated))
         entry = LicenseEntry(
-            path="posts/thumbnail-background.png", source="generated:flux2-klein-4b",
-            creator=brand.assets.creator, license="Apache-2.0",
-            rights_basis="Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B weights",
+            path="posts/thumbnail-background.png", creator=brand.assets.creator,
             revision=revision_root.name, sha256=sha256_file(staging / background.name),
+            **license_provenance(generation_receipt.get("model_id", provider.MODEL_ID)),
         )
         write_yaml_atomic(staging / ledger_path.name, LicenseLedger(entries=(entry,)).model_dump(mode="json"))
         for name in (background.name, output.name, ledger_path.name):
             (staging / name).replace(directory / name)
         (staging / receipt.name).write_text(json.dumps({
-            "input_hash": key, "sha256": sha256_file(output),
+            "input_hash": key, "content_hash": content_hash, "sha256": sha256_file(output),
             "background_sha256": sha256_file(background), "ledger_sha256": sha256_file(ledger_path),
         }), encoding="utf-8")
         (staging / receipt.name).replace(receipt)
     return output
 
 
-def render_optional_thumbnail(revision_root: Path, *, runner: RemotionRunner) -> None:
+def render_optional_thumbnail(
+    revision_root: Path, *, runner: RemotionRunner, preserve_reviewed_background: bool = False,
+) -> None:
     posts_path = revision_root / "posts/posts.yaml"
     if posts_path.is_file() and PostSet.model_validate(read_yaml(posts_path)).thumbnail is not None:
         from healthvideo.workflows.gate_review import check_revision_posts
@@ -142,4 +167,4 @@ def render_optional_thumbnail(revision_root: Path, *, runner: RemotionRunner) ->
         errors = check_revision_posts(revision_root, require_medical_approval=True)
         if errors:
             raise ValueError("Invalid thumbnail posts: " + "; ".join(errors))
-        render_thumbnail(revision_root, runner=runner)
+        render_thumbnail(revision_root, runner=runner, preserve_reviewed_background=preserve_reviewed_background)

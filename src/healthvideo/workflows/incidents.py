@@ -36,6 +36,11 @@ _MAX_TECHNICAL_ATTEMPTS = 2
 AGENT_LOOP_LIMIT = 3
 AGENT_LOOP_CODE = "decision.agent_loop"
 ANATOMY3D_LAYOUT_CODE = "anatomy3d.layout"
+ILLUSTRATION_ACCOUNT_FIELD = "illustration.account_blocked"
+ILLUSTRATION_ACCOUNT_OPTIONS = frozenset({
+    "illustration_account_changed", "illustration_flux_configured", "illustration_provider_configured",
+})
+ILLUSTRATION_DAILY_LIMIT_CODE = "illustration.daily_limit"
 DOCTOR_ACTION_REQUIREMENTS = frozenset({"pin", "gate", "account", "safety"})
 _IDLE_DECISION_ACTIONS = frozenset({"ask_doctor", "ticket", "skip_no_change", "wait_dependency"})
 _AGENT_FAILURE_OUTCOMES = frozenset({"validation_rejected", "locked_output_discarded", "failed"})
@@ -1210,6 +1215,13 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
                         if dispatch and item.get("why") == "ticket_fixed":
                             item.setdefault("dispatched_at", stamp)
         return Decision("run", "Đã ghi nhận lý do mới cho một lượt xử lý.")
+    if incident.target.field == ILLUSTRATION_ACCOUNT_FIELD:
+        return Decision("ask_doctor", incident.message)
+    if incident.code == ILLUSTRATION_DAILY_LIMIT_CODE:
+        retry_at = _parse_iso_utc((incident.details or {}).get("retry_at"))
+        if retry_at is not None and now < retry_at:
+            return Decision("retry_after", incident.message, retry_at=retry_at)
+        return Decision("run", "Đã sang ngày mới cho nguồn tạo ảnh.")
     if incident.klass == "transient" and failures:
         if len(failures) > len(_TRANSIENT_BACKOFF):
             return Decision("ticket", "Đã hết lượt thử lại lỗi tạm thời.")
@@ -1247,6 +1259,23 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
     return Decision("run", "Đủ điều kiện để xử lý sự cố.")
 
 
+def _bind_illustration_account_answer(root: Path, slug: str, incident: Incident, entry: dict) -> None:
+    if incident.target.field != ILLUSTRATION_ACCOUNT_FIELD:
+        return
+    from healthvideo.workflows.doctor_questions import history
+
+    for question in reversed(history(root, slug)):
+        if question.get("status") != "answered" or question.get("incident_key") != incident.key():
+            continue
+        answer = question.get("answer") or {}
+        if (answer.get("option_id") in ILLUSTRATION_ACCOUNT_OPTIONS
+                and not any(row.get("source") == question["id"] for row in entry["releases"])):
+            entry["releases"].append({
+                "at": answer["at"], "why": "doctor_decision", "source": question["id"], "answer": answer,
+            })
+        return
+
+
 def preview_decision(
     root: Path, slug: str, incident: Incident, *,
     role: str | None = None,
@@ -1263,8 +1292,10 @@ def preview_decision(
         return scoped
     path = _logs(root, slug) / "incidents.yaml"
     entries = {item["key"]: item for item in _read_journal(path)["incidents"]}
+    entry = _entry(entries, incident)
+    _bind_illustration_account_answer(root, slug, incident, entry)
     return _policy(
-        incident, _entry(entries, incident), entries, now or _now(),
+        incident, entry, entries, now or _now(),
         consume=False, dispatch=dispatch or production_dispatch,
     )
 
@@ -1303,6 +1334,7 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
             decision = Decision("wait_dependency", "Còn thiếu đầu vào bắt buộc.",
                                 missing=tuple(missing_inputs))
         else:
+            _bind_illustration_account_answer(root, slug, incident, entry)
             decision = _scope_decision(root, slug, incident, role, writable) or _policy(
                 incident, entry, entries, now, consume=True, dispatch=dispatch
             )
@@ -2090,18 +2122,12 @@ def requeue_ticket_assets(root: Path, ticket_id: str) -> list[str]:
             if sha in internal_by_sha:
                 sources[name] = internal_by_sha[sha]
 
-        remaining_shas = {sha for name, sha in expected_shas.items() if name not in sources}
-        if remaining_shas:
-            retry_hits = _scan_png_cache_by_sha(root / "cache/flux-retry", remaining_shas)
-            for name, sha in expected_shas.items():
-                if name not in sources and sha in retry_hits:
-                    sources[name] = retry_hits[sha]
-        remaining_shas = {sha for name, sha in expected_shas.items() if name not in sources}
-        if remaining_shas:
-            flux_hits = _scan_png_cache_by_sha(root / "cache/flux", remaining_shas)
-            for name, sha in expected_shas.items():
-                if name not in sources and sha in flux_hits:
-                    sources[name] = flux_hits[sha]
+        for cache_name in ("flux-retry", "flux", "nano-banana"):
+            remaining_shas = {sha for name, sha in expected_shas.items() if name not in sources}
+            if not remaining_shas:
+                break
+            hits = _scan_png_cache_by_sha(root / "cache" / cache_name, remaining_shas)
+            sources.update({name: hits[sha] for name, sha in expected_shas.items() if name not in sources and sha in hits})
 
         missing = [f"{name} ({sha[:12]})" for name, sha in expected_shas.items() if name not in sources]
         if missing:

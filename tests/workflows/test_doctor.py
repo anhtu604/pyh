@@ -2,8 +2,64 @@ from pathlib import Path
 
 import pytest
 
+from healthvideo import omniroute
 from healthvideo.workflows import doctor
 from healthvideo.workflows.doctor import check_environment
+
+
+@pytest.fixture(autouse=True)
+def offline_omniroute(monkeypatch):
+    monkeypatch.setattr(omniroute, "healthy", lambda _config: False)
+
+
+@pytest.mark.parametrize("key, healthy, expected", [(None, True, False), ("", True, False),
+                                                     ("fixture-only", False, False), ("fixture-only", True, True)])
+def test_doctor_checks_omniroute_only_for_nano_banana(tmp_path, monkeypatch, key, healthy, expected):
+    monkeypatch.setattr(doctor, "REPO_ROOT", tmp_path)
+    profiles = tmp_path / "profiles"
+    profiles.mkdir()
+    (profiles / "illustration.yaml").write_text("illustration_provider: nano_banana\n", encoding="utf-8")
+    (profiles / "omniroute.yaml").write_text("enabled: true\nkey_file: synthetic-key\n", encoding="utf-8")
+    if key is not None:
+        (tmp_path / "synthetic-key").write_text(key, encoding="utf-8")
+    calls = []
+
+    def check(config):
+        calls.append(config.base_url)
+        return healthy
+
+    monkeypatch.setattr(omniroute, "healthy", check)
+    checks = {item.name: item for item in check_environment(lambda _: (0, "24.14.0"))}
+    assert "flux_weights" not in checks and "flux_venv" not in checks
+    result = checks["illustration_omniroute"]
+    assert result.ok == expected
+    assert "fixture-only" not in repr(result)
+    assert calls == (["http://127.0.0.1:20128/v1"] if key else [])
+
+
+def test_doctor_checks_flux_when_explicitly_selected(tmp_path, monkeypatch):
+    monkeypatch.setattr(doctor, "REPO_ROOT", tmp_path)
+    profiles = tmp_path / "profiles"
+    profiles.mkdir()
+    (profiles / "illustration.yaml").write_text("illustration_provider: flux\n", encoding="utf-8")
+    monkeypatch.setattr(omniroute, "agent_environment", lambda *_: pytest.fail("OmniRoute checked in FLUX mode"))
+    checks = {item.name: item for item in check_environment(lambda _: (0, "24.14.0"))}
+    assert {"flux_weights", "flux_venv"} <= checks.keys()
+    assert "illustration_omniroute" not in checks
+
+
+def test_doctor_checks_cli_chain_on_path_and_obeys_single_selection(tmp_path, monkeypatch):
+    monkeypatch.setattr(doctor, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(omniroute, "agent_environment", lambda *_: pytest.fail("OmniRoute checked in CLI mode"))
+    agy = tmp_path / "agy.exe"
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: str(agy) if name == "agy" else None)
+    checks = {item.name: item for item in doctor._illustration_checks()}
+    assert set(checks) == {"illustration_agy_cli", "illustration_codex_cli"}
+    assert checks["illustration_agy_cli"].ok and checks["illustration_agy_cli"].detected == str(agy)
+    assert not checks["illustration_codex_cli"].ok
+    (tmp_path / "profiles").mkdir()
+    (tmp_path / "profiles/illustration.yaml").write_text("illustration_provider: codex_cli\n", encoding="utf-8")
+    assert doctor._illustration_checks() == [checks["illustration_codex_cli"]]
 
 
 def test_doctor_uses_tts_python_env(tmp_path: Path, monkeypatch) -> None:

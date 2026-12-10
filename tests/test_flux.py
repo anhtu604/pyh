@@ -131,6 +131,10 @@ def test_illustration_manifest_requires_decorative_prompt_and_seed(field, value)
 def test_doctor_flags_non_4b_weights(tmp_path, monkeypatch, heads):
     from healthvideo.workflows import doctor
 
+    profiles = tmp_path / 'profiles'
+    profiles.mkdir()
+    (profiles / 'illustration.yaml').write_text('illustration_provider: flux\n', encoding='utf-8')
+    monkeypatch.setattr(doctor, 'REPO_ROOT', tmp_path)
     weights = tmp_path / 'flux2-klein-4b'
     weights.mkdir()
     (weights / 'model_index.json').write_text(json.dumps({'_class_name': 'Flux2KleinPipeline', 'is_distilled': True}))

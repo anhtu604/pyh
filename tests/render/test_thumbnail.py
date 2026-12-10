@@ -11,6 +11,7 @@ from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.render import thumbnail
 from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
 from healthvideo.tts.silent import SilentTTS
+from healthvideo.visuals import flux, nano_banana
 from healthvideo.visuals.mascot import mascot_asset
 from healthvideo.workflows.gate_review import approve_gate
 from healthvideo.workflows.package import package_project
@@ -52,6 +53,27 @@ def test_thumbnail_claim_marker_not_rendered(tmp_path):
     thumbnail.render_thumbnail(root, runner=inspect)
     ledger = read_yaml(root / "posts/license-ledger.yaml")
     assert ledger["entries"][0]["sha256"] == sha256_file(root / "posts/thumbnail-background.png")
+
+
+def test_thumbnail_provider_change_keeps_current_video_review_thumbnail(tmp_path, monkeypatch):
+    project = create_v2_project_fixture(tmp_path)
+    root = project / "revisions/001"
+    add_thumbnail(root)
+    monkeypatch.setattr(thumbnail, "select_provider", lambda: flux)
+    thumbnail.render_thumbnail(root, runner=runner)
+    receipt = root / "posts/thumbnail.json"
+    original = receipt.read_bytes()
+
+    monkeypatch.setattr(thumbnail, "select_provider", lambda: nano_banana)
+    thumbnail.render_thumbnail(
+        root, preserve_reviewed_background=True,
+        runner=lambda _: pytest.fail("current video review thumbnail was regenerated"),
+    )
+    assert receipt.read_bytes() == original
+    thumbnail.render_thumbnail(root, runner=runner)
+    assert receipt.read_bytes() != original
+    ledger = read_yaml(root / "posts/license-ledger.yaml")["entries"][0]
+    assert ledger["source"] == f"generated:{nano_banana.MODEL_ID}"
 
 
 def test_render_thumbnail_cached_by_hash(tmp_path, monkeypatch):

@@ -1311,6 +1311,8 @@ def test_live9_vitamin_c_replacement_visual_review_and_exhaustion(tmp_path, monk
         return AgentResult(slots[0].cli, True, False, log_dir / f'{step}.log', model=slots[0].model)
 
     def produce_stub(path: Path):
+        from healthvideo.visuals import flux
+
         board = Storyboard.model_validate(
             files.read_yaml(rev / 'storyboard/storyboard.yaml'),
             context={'allow_legacy_render_parity': True},
@@ -1318,6 +1320,7 @@ def test_live9_vitamin_c_replacement_visual_review_and_exhaustion(tmp_path, monk
         manifest = load_asset_manifest(manifest_path)
         visual_review.ensure_candidates(
             rev, board, manifest,
+            provider=flux,  # Recorded pre-3D.53 candidate review.
             generate=lambda *a, **kw: pytest.fail('FLUX must not run during replacement review'),
         )
 

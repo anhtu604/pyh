@@ -1,0 +1,4 @@
+# A CLI list sets the retry order. Use nano_banana or flux alone to opt in.
+illustration_provider: [agy_cli, codex_cli]
+# Per provider, per calendar day in Vietnam. Can also be a mapping by source.
+daily_limit: 60

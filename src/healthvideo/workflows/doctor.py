@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -10,10 +11,12 @@ from pathlib import Path
 
 import yaml
 
+from healthvideo import omniroute
 from healthvideo.audio.align import model_ready, whisper_model, whisper_python
 from healthvideo.audio.music import music_python, music_weights
 from healthvideo.process import prepare_subprocess_argv, resolve_pnpm_argv
 from healthvideo.visuals.flux import flux_python, flux_weights, validate_flux_weights
+from healthvideo.visuals.illustration import CLI_SOURCES, select_provider
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RunCommand = Callable[[list[str]], tuple[int, str]]
@@ -61,7 +64,7 @@ def check_environment(run: RunCommand) -> list[CheckResult]:
         *_pyh_checks(),
         *_music_checks(),
         *_whisper_checks(),
-        *_flux_checks(),
+        *_illustration_checks(),
         _projects_check(REPO_ROOT),
         _telegram_check(),
         _vibi_check(),
@@ -112,6 +115,40 @@ def _projects_check(root: Path) -> CheckResult:
         "projects", not bad, "; ".join(bad) or "ok", "recommended",
         "Xóa hoặc chuyển các thư mục này ra khỏi projects/; xưởng sẽ bỏ qua chúng.",
     )
+
+
+def _illustration_checks() -> list[CheckResult]:
+    try:
+        provider = select_provider(REPO_ROOT)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return [CheckResult("illustration_provider", False, "Cấu hình nguồn ảnh không hợp lệ",
+                            "recommended", "Kiểm tra profiles/illustration.yaml.")]
+    if provider.name == "flux":
+        return _flux_checks()
+    if provider.name in CLI_SOURCES:
+        checks = []
+        for source in provider.names:
+            executable, _, _ = CLI_SOURCES[source]
+            path = shutil.which(executable)
+            try:
+                resolved = prepare_subprocess_argv([path])[0] if path else None
+            except RuntimeError:
+                resolved = None
+            checks.append(CheckResult(
+                f"illustration_{source}", resolved is not None, resolved or "Thiếu CLI chạy trực tiếp trên PATH",
+                "recommended", f"Cài CLI chính thức {executable} và thêm vào PATH.",
+            ))
+        return checks
+    remedy = "Kiểm tra profiles/omniroute.yaml, khóa riêng và dịch vụ OmniRoute cục bộ."
+    name = "illustration_omniroute"
+    try:
+        config, _ = omniroute.agent_environment(REPO_ROOT)
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        detected = (str(error) if type(error) is ValueError else "Cấu hình nguồn ảnh hoặc khóa OmniRoute không hợp lệ.")
+        return [CheckResult(name, False, detected, "recommended", remedy)]
+    ok = omniroute.healthy(config)
+    return [CheckResult(name, ok, "OmniRoute sẵn sàng và có khóa" if ok else "OmniRoute chưa sẵn sàng",
+                        "recommended", remedy)]
 
 
 def _flux_checks() -> list[CheckResult]:

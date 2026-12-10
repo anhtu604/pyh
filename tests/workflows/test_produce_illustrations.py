@@ -1,3 +1,5 @@
+import json
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -10,7 +12,15 @@ from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
 from healthvideo.tts.silent import SilentTTS
-from healthvideo.workflows import produce
+from healthvideo.visuals import illustration as illustration_sources
+from healthvideo.visuals.nano_banana import IllustrationProviderBlocked
+from healthvideo.workflows import (
+    decision,
+    doctor_questions,
+    incidents,
+    produce,
+    production_retry,
+)
 from healthvideo.workflows.gate_review import (
     approve_gate,
     hash_reviewed_artifacts,
@@ -59,11 +69,86 @@ def renderer(argv):
     return 0
 
 
+def test_omniroute_account_block_waits_for_doctor(illustrated_project, tmp_path, monkeypatch):
+    project = tmp_path / 'projects' / read_yaml(illustrated_project / 'project.yaml')['slug']
+    project.parent.mkdir()
+    illustrated_project.rename(project)
+    rev = project / 'revisions/001'
+    reviewed = hash_reviewed_artifacts(medical_reviewed_paths(rev))
+    calls = []
+
+    def blocked(prompt, **_kwargs):
+        calls.append(prompt)
+        raise IllustrationProviderBlocked()
+
+    def no_render(_argv):
+        pytest.fail('account block reached rendering')
+
+    monkeypatch.setattr(produce, 'generate_illustration', blocked)
+    with pytest.raises(incidents.RuntimeIncidentError, match='cần đổi tài khoản') as stopped:
+        produce.produce_project(project, SilentTTS(), no_render, music=False)
+    failure = stopped.value.incident
+    assert isinstance(stopped.value.__cause__, IllustrationProviderBlocked)
+    assert failure.klass == 'doctor_decision'
+    assert failure.details == {'requires_doctor': 'account'}
+    production_retry.record_failure(tmp_path, project, WorkflowState.MEDICALLY_APPROVED, stopped.value)
+    question = doctor_questions.open_question(tmp_path, project.name)
+    assert question['incident_key'] == failure.key()
+    assert 'OmniRoute bị khóa' in question['question']
+    assert decision.next_action(tmp_path, project.name).kind == 'ask_doctor'
+    assert incidents.preview_decision(tmp_path, project.name, failure).action == 'ask_doctor'
+    assert incidents.open_tickets(tmp_path) == []
+    assert len(calls) == 1
+    assert not (rev / 'assets/illustrations/park.png').exists()
+    assert not (rev / 'reviews/visual/candidates.yaml').exists()
+    assert hash_reviewed_artifacts(medical_reviewed_paths(rev)) == reviewed
+
+    doctor_questions.answer(tmp_path, project.name, question['id'], 'illustration_account_changed')
+    assert production_retry.retry_status(tmp_path, project, WorkflowState.MEDICALLY_APPROVED)['allowed']
+    assert incidents.dispatch_decide(tmp_path, project.name, failure).action == 'run'
+    assert incidents.preview_decision(tmp_path, project.name, failure).action == 'ask_doctor'
+
+
+def test_cli_daily_limit_stops_production_before_render(illustrated_project, tmp_path, monkeypatch):
+    profiles = tmp_path / 'profiles'
+    profiles.mkdir()
+    (profiles / 'brand.vi.yaml').write_bytes((illustration_sources.REPO_ROOT / 'profiles/brand.vi.yaml').read_bytes())
+    (profiles / 'illustration.yaml').write_text('daily_limit: 1\n', encoding='utf-8')
+    provider = illustration_sources.select_provider(tmp_path)
+    monkeypatch.setattr(produce, 'select_provider', lambda: provider)
+    monkeypatch.setattr(produce, 'generate_illustration', provider.generate_illustration)
+    monkeypatch.setattr(illustration_sources.shutil, 'which', lambda name: str(tmp_path / f'{name}.exe'))
+    calls = []
+
+    def run(argv, *, cwd, **options):
+        calls.append(Path(argv[0]).stem)
+        Image.new('RGB', (168, 96), 'teal').save(cwd / illustration_sources.IMAGE_FILENAME)
+        return subprocess.CompletedProcess(argv, 0, '', '')
+
+    monkeypatch.setattr(illustration_sources, 'run_bounded', run)
+    rev = illustrated_project / 'revisions/001'
+    reviewed = hash_reviewed_artifacts(medical_reviewed_paths(rev))
+    with pytest.raises(incidents.RuntimeIncidentError, match='agy_cli.*trần 1') as stopped:
+        produce.produce_project(
+            illustrated_project, SilentTTS(), lambda _: pytest.fail('daily limit reached render'), music=False,
+        )
+    assert stopped.value.incident.code == incidents.ILLUSTRATION_DAILY_LIMIT_CODE
+    assert calls == ['agy']
+    assert not (rev / 'assets/illustrations/park.png').exists()
+    assert not (rev / 'reviews/visual/candidates.yaml').exists()
+    assert hash_reviewed_artifacts(medical_reviewed_paths(rev)) == reviewed
+
+
 @pytest.mark.parametrize('music', [True, False])
 def test_illustration_license_recorded(illustrated_project, music, monkeypatch):
     def generate(prompt, *, out, width, height, seed):
         out.parent.mkdir(parents=True, exist_ok=True)
         Image.new('RGB', (width, height), 'green').save(out)
+        provider = illustration_sources.select_provider()
+        out.with_suffix('.flux.json').write_text(json.dumps({
+            'recipe_sha256': provider.illustration_recipe_hash(prompt, width, height, seed),
+            'sha256': sha256_file(out), 'seed': seed, 'model_id': 'gpt-6.2-sol', 'provider': 'codex_cli',
+        }), encoding='utf-8')
         return out
 
     monkeypatch.setattr(produce, 'generate_illustration', generate, raising=False)
@@ -71,10 +156,15 @@ def test_illustration_license_recorded(illustrated_project, music, monkeypatch):
     before = hash_reviewed_artifacts(medical_reviewed_paths(root))
     produce.produce_project(illustrated_project, SilentTTS(), renderer, music=music)
     entries = read_yaml(root / 'renders/license-ledger.yaml')['entries']
-    illustration = next(entry for entry in entries if entry['source'] == 'generated:flux2-klein-4b')
-    assert illustration['license'] == 'Apache-2.0'
+    illustration = next(entry for entry in entries if entry['source'] == 'generated:gpt-6.2-sol')
+    assert illustration['license'] == 'Chưa xác minh'
+    receipt = json.loads((root / illustration['path']).with_suffix('.flux.json').read_text(encoding='utf-8'))
+    assert receipt['model_id'] == 'gpt-6.2-sol' and receipt['provider'] == 'codex_cli'
+    assert receipt['sha256'] == illustration['sha256']
     assert illustration['sha256'] == sha256_file(root / illustration['path'])
     assert illustration['sha256'] == sha256_file(root / 'renders' / illustration['path'])
+    index = read_yaml(root / 'reviews/visual/candidates.yaml')
+    assert {row['model_id'] for row in index['assets'][0]['candidates']} == {'gpt-6.2-sol'}
     assert len(entries) == (2 if music else 1)
     assert before == hash_reviewed_artifacts(medical_reviewed_paths(root))
     submit(root)

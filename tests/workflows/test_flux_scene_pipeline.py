@@ -14,6 +14,7 @@ from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
 from healthvideo.tts.silent import SilentTTS
+from healthvideo.visuals import flux
 from healthvideo.visuals.flux import generate_illustration
 from healthvideo.workflows import produce
 from healthvideo.workflows.gate_review import approve_gate
@@ -23,6 +24,7 @@ from tests.test_flux import illustration_record
 
 @pytest.fixture
 def fake_flux(tmp_path, monkeypatch):
+    monkeypatch.setattr(produce, "select_provider", lambda: flux)
     """Replace only the model subprocess, keeping PNG validation/cache/copy real."""
     buffer = BytesIO()
     image = Image.new("RGB", (1080, 1920), "#e0f0de")

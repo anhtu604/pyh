@@ -16,6 +16,7 @@ from itertools import accumulate, pairwise
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any, NoReturn
+from uuid import uuid4
 
 from healthvideo.anatomy3d import run as anatomy3d_run
 from healthvideo.anatomy3d.catalog import load_catalog
@@ -155,13 +156,16 @@ from healthvideo.tts.pronunciation import (
     load_pronunciation_lexicon,
     pronunciation_hash,
 )
-from healthvideo.visuals.flux import (
-    generate_illustration as _generate_illustration,
+from healthvideo.visuals import flux, nano_banana
+from healthvideo.visuals.flux import validate_illustration_png
+from healthvideo.visuals.illustration import (
+    candidate_generation_stamp,
+    illustration_provider_name,
+    license_provenance,
+    read_receipt,
+    select_provider,
 )
-from healthvideo.visuals.flux import (
-    illustration_recipe_hash,
-    validate_illustration_png,
-)
+from healthvideo.visuals.nano_banana import IllustrationProviderBlocked
 from healthvideo.workflows.factory_standards import pinned_style_spec, style_a_active
 from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
@@ -172,10 +176,12 @@ from healthvideo.workflows.gate_review import (
 )
 from healthvideo.workflows.incidents import (
     ANATOMY3D_LAYOUT_CODE,
+    ILLUSTRATION_ACCOUNT_FIELD,
     Incident,
     IncidentError,
     RuntimeIncidentError,
     Target,
+    incident_by_key,
     validation_error,
 )
 from healthvideo.workflows.long_form import (
@@ -193,6 +199,7 @@ from healthvideo.workflows.visual_review import (
     CANDIDATES,
     _illustrated_recipes_hash,
     apply_visual_fallbacks,
+    candidate_generation_changed,
     ensure_candidates,
     has_current_contact_sheet,
     has_unmaterialized_ticket_replacement,
@@ -242,9 +249,13 @@ def _run_generator(engine: str, target: Target, argv: list[str], *, timeout=None
 generate_music = partial(
     _generate_music, runner=partial(_run_generator, "music", Target(file="audio/music.wav")),
 )
-generate_illustration = partial(
-    _generate_illustration, runner=partial(_run_generator, "flux", Target(file="assets/asset-manifest.yaml")),
-)
+
+
+def generate_illustration(prompt: str, **kwargs) -> Path:
+    provider = select_provider()
+    if illustration_provider_name(provider) == "flux":
+        kwargs["runner"] = partial(_run_generator, "flux", Target(file="assets/asset-manifest.yaml"))
+    return provider.generate_illustration(prompt, **kwargs)
 
 
 def _accepts_asr_lexicon(fn: Callable[..., Any]) -> bool:
@@ -461,35 +472,36 @@ def _prepare_illustrations(
     *,
     generate: bool,
     archived_prior: Mapping[str, Any] | None = None,
+    provider=None,
 ) -> list[LicenseEntry]:
     """Materialize reviewed decorative recipes without changing any medical artifact."""
     spec = FORMAT_SPECS[storyboard.format_profile]
     references = {PurePosixPath(ref.path).as_posix() for scene in storyboard.scenes for ref in scene.visual_assets}
     rights = []
+    locked_sources = {}
     if generate:
-        restore_locked_illustrations(root, storyboard, manifest)
+        locked_sources = restore_locked_illustrations(root, storyboard, manifest)
         restore_ticket_replacements(root, storyboard, manifest)
-    candidates = (
+    illustrations = [a for a in manifest.assets if a.kind is AssetKind.ILLUSTRATION and a.path in references]
+    if not illustrations:
+        # Retire exhausted recipes removed from the board.
+        if generate:
+            ensure_candidates(root, storyboard, manifest, archived_prior=archived_prior)
+        return rights
+    provider = provider or select_provider()
+    index = (
         ensure_candidates(
-            root, storyboard, manifest, generate=generate_illustration, archived_prior=archived_prior,
+            root, storyboard, manifest, generate=generate_illustration, archived_prior=archived_prior, provider=provider,
         )
-        if generate else {}
+        if generate else read_yaml(root / CANDIDATES) if (root / CANDIDATES).is_file() else {}
     )
-    candidate_governed: set[str] = set()
-    if not generate and (root / CANDIDATES).is_file():
-        existing_index = read_yaml(root / CANDIDATES)
-        if isinstance(existing_index, dict):
-            candidate_governed = {
-                row["path"] for row in existing_index.get("assets", ())
-                if isinstance(row, dict) and isinstance(row.get("path"), str)
-            }
-    for asset in manifest.assets:
-        if asset.kind is not AssetKind.ILLUSTRATION or asset.path not in references:
-            continue
+    candidate_rows = {
+        row["path"]: row for row in index.get("assets", ())
+        if isinstance(row, dict) and isinstance(row.get("path"), str)
+    }
+    for asset in illustrations:
         path = root.joinpath(*Path(asset.path).parts)
         assert asset.prompt is not None and asset.seed is not None
-        recipe_hash = illustration_recipe_hash(asset.prompt, spec.width, spec.height, asset.seed)
-        receipt = path.with_suffix(".flux.json")
         if asset.sha256 is not None:
             # Locked illustrations must never be regenerated or overwritten by another candidate.
             if not path.is_file():
@@ -500,18 +512,24 @@ def _prepare_illustrations(
             digest = sha256_file(path)
             if asset.sha256 != digest:
                 raise ValueError(f"Generated illustration sha256 mismatch: {asset.path}")
+            provenance = read_receipt(path, digest)
+            if not provenance and asset.path in locked_sources:
+                provenance = read_receipt(locked_sources[asset.path], digest)
+            model_id = provenance.get("model_id", flux.MODEL_ID)
         else:
-            needs_generation = not path.is_file()
-            if path.is_file():
-                try:
-                    needs_generation = json.loads(receipt.read_text(encoding="utf-8")) != {
-                        "recipe_sha256": recipe_hash, "sha256": sha256_file(path),
-                    }
-                except (OSError, ValueError):
-                    needs_generation = True
-            if candidates or (asset.path in candidate_governed and path.is_file()):
-                # Selection is a derived production choice, never a change to the reviewed recipe.
-                needs_generation = False
+            recipe_hash = provider.illustration_recipe_hash(asset.prompt, spec.width, spec.height, asset.seed)
+            previous = read_receipt(path, sha256_file(path)) if path.is_file() else {}
+            row = candidate_rows.get(asset.path)
+            needs_generation = not path.is_file() or (row is None and previous.get("recipe_sha256") != recipe_hash)
+            legacy_receipt = False
+            if not generate and needs_generation and path.is_file():
+                for legacy in (flux, nano_banana):
+                    if previous.get("model_id", flux.MODEL_ID) != legacy.MODEL_ID:
+                        continue
+                    legacy_hash = legacy.illustration_recipe_hash(asset.prompt, spec.width, spec.height, asset.seed)
+                    if previous.get("recipe_sha256") == legacy_hash:
+                        legacy_receipt = legacy is flux
+                        needs_generation = False
             # The shared resolver has already checked path/symlink safety and label policy.
             if needs_generation:
                 if not generate:
@@ -521,12 +539,27 @@ def _prepare_illustrations(
                 generate_illustration(asset.prompt, out=path, width=spec.width, height=spec.height, seed=asset.seed)
             validate_illustration_png(path, spec.width, spec.height)
             digest = sha256_file(path)
-            if needs_generation or candidates:
-                _write_json_atomic(receipt, {"recipe_sha256": recipe_hash, "sha256": digest})
+            provenance = read_receipt(path, digest)
+            selected = next((c for c in (row or {}).get("candidates", ()) if c["sha256"] == digest), None)
+            generated = read_receipt(root / selected["path"], digest) if selected else {}
+            if generated:
+                provenance = {
+                    "generation_recipe_sha256": generated["recipe_sha256"],
+                    **{key: generated[key] for key in ("model_id", "provider", "seed", "refs_ignored") if key in generated},
+                }
+            replacement = bool(selected and selected.get("ticket_replacement"))
+            legacy_source = legacy_receipt or bool(index and index.get("generation_sha256") is None)
+            default_model = flux.MODEL_ID if legacy_source else provider.MODEL_ID
+            candidate_model = (selected or {}).get("model_id", None if replacement else default_model)
+            model_id = provenance.get("model_id", candidate_model)
+            if generate and (needs_generation or row is not None):
+                _write_json_atomic(path.with_suffix(".flux.json"), {
+                    **provenance, "recipe_sha256": recipe_hash, "sha256": digest,
+                    "model_id": model_id, "seed": provenance.get("seed", selected["seed"] if selected else asset.seed),
+                })
         rights.append(LicenseEntry(
-            path=asset.path, source="generated:flux2-klein-4b", creator=asset.creator,
-            license="Apache-2.0", rights_basis="Generated unlabeled illustration using Apache-2.0 FLUX.2 klein 4B weights",
-            revision=asset.revision, sha256=digest,
+            path=asset.path, creator=asset.creator, revision=asset.revision, sha256=digest,
+            **license_provenance(model_id),
         ))
     return rights
 
@@ -1034,6 +1067,11 @@ def _pending_candidates_match_current_inputs(
         and pending.get("recipes_sha256") != _illustrated_recipes_hash(storyboard, ill_assets, spec.width, spec.height)
     ):
         return False
+    unlocked_paths = {a.path for a in ill_assets if a.sha256 is None}
+    if unlocked_paths and candidate_generation_changed(
+        pending, candidate_generation_stamp(select_provider()), unlocked_paths,
+    ):
+        return False
     try:
         asset_hashes = evidence_asset_hashes(artifact_root, storyboard)
         visual_paths = referenced_storyboard_assets(
@@ -1147,17 +1185,36 @@ def _produce_v2(
                     gpu=False,
                 )
             )
-        return _produce_v2_inner(
-            layout,
-            project,
-            renderer,
-            telemetry_root,
-            tts,
-            runner,
-            dry_run=dry_run,
-            music=music,
-            hold=hold,
-        )
+        try:
+            return _produce_v2_inner(
+                layout, project, renderer, telemetry_root, tts, runner,
+                dry_run=dry_run, music=music, hold=hold,
+            )
+        except IllustrationProviderBlocked as error:
+            from healthvideo.workflows import doctor_questions
+
+            current = doctor_questions.open_question(telemetry_root, project.slug)
+            failure = Incident(
+                project.active_revision, "produce", "feedback_clarification",
+                Target(field=ILLUSTRATION_ACCOUNT_FIELD), uuid4().hex, "doctor_decision", str(error),
+                details={"requires_doctor": "account"},
+            )
+            if current:
+                previous = incident_by_key(telemetry_root, project.slug, current.get("incident_key", ""))
+                if previous and previous.revision == failure.revision and previous.target == failure.target:
+                    failure = previous
+            else:
+                doctor_questions.ask(
+                    telemetry_root, project.slug, station="produce", kind="feedback_clarification",
+                    question=f"{error} Xác nhận sau khi đã cập nhật cấu hình.",
+                    options=[
+                        {"id": "illustration_account_changed", "label": f"Đã đổi tài khoản {error.source}"},
+                        {"id": "illustration_provider_configured", "label": "Đã đổi nguồn tạo ảnh",
+                         "detail": "Dành cho trường hợp bác sĩ đã chọn nguồn khác trong profiles/illustration.yaml."},
+                    ],
+                    allow_free_text=False, incident=failure,
+                )
+            raise RuntimeIncidentError(failure) from error
 
 
 def _produce_v2_inner(
@@ -1319,9 +1376,9 @@ def _produce_v2_inner(
             archived_candidates = _archive_stale_candidates(layout.artifact_root)
 
     # Restore/verify locked illustrations before referenced_storyboard_assets so a stale working copy
-    # never triggers an unrecoverable hash error or wastes FLUX GPU time.
-    should_generate_flux = not dry_run and project.state is not WorkflowState.AWAITING_VIDEO_REVIEW
-    if should_generate_flux:
+    # never triggers an unrecoverable hash error or wastes an image generation call.
+    should_generate_illustrations = not dry_run and project.state is not WorkflowState.AWAITING_VIDEO_REVIEW
+    if should_generate_illustrations:
         restore_locked_illustrations(layout.artifact_root, storyboard, asset_manifest)
         restore_ticket_replacements(layout.artifact_root, storyboard, asset_manifest)
     referenced_storyboard_assets(
@@ -1329,32 +1386,41 @@ def _produce_v2_inner(
         storyboard,
         manifest_for_storyboard(layout.artifact_root, storyboard, asset_manifest),
     )
-    flux_references = {
+    illustration_references = {
         PurePosixPath(ref.path).as_posix()
         for scene in storyboard.scenes
         for ref in scene.visual_assets
     }
     has_illustrations = any(
-        asset.kind is AssetKind.ILLUSTRATION and asset.path in flux_references
+        asset.kind is AssetKind.ILLUSTRATION and asset.path in illustration_references
         for asset in asset_manifest.assets
     )
-    with ExitStack() as flux_stack:
-        if has_illustrations and should_generate_flux:
-            flux_stack.enter_context(_gpu_mutex(telemetry_root))
-            flux_stack.enter_context(
+    illustration_provider = select_provider() if has_illustrations else None
+    illustration_station = illustration_provider_name(illustration_provider) if illustration_provider is not None else None
+    uses_flux = illustration_station == "flux"
+    with ExitStack() as illustration_stack:
+        if has_illustrations and should_generate_illustrations:
+            if uses_flux:
+                illustration_stack.enter_context(_gpu_mutex(telemetry_root))
+            illustration_stack.enter_context(
                 station_span(
                     telemetry_root,
                     project.slug,
-                    "flux",
+                    illustration_station,
                     revision=project.active_revision,
-                    gpu=True,
+                    gpu=uses_flux,
                 )
             )
-        illustration_rights = _prepare_illustrations(
-            layout.artifact_root, storyboard, asset_manifest,
-            generate=should_generate_flux, archived_prior=archived_prior,
-        )
-    if has_illustrations and should_generate_flux:
+        try:
+            illustration_rights = _prepare_illustrations(
+                layout.artifact_root, storyboard, asset_manifest,
+                generate=should_generate_illustrations, archived_prior=archived_prior, provider=illustration_provider,
+            )
+        except Exception:
+            if archived_candidates is not None and not visual_index.is_file():
+                archived_candidates.replace(visual_index)
+            raise
+    if uses_flux and should_generate_illustrations:
         gc.collect()
     asset_hashes = evidence_asset_hashes(layout.artifact_root, storyboard)
     visual_paths = referenced_storyboard_assets(
@@ -1464,7 +1530,7 @@ def _produce_v2_inner(
             # reviews/video-qa.json is in the video gate hash: never rewrite it while the doctor reviews.
             _promote_pronunciation_qa(layout.artifact_root, input_hash)
             _promote_r5_quality_report(layout.artifact_root)
-            render_optional_thumbnail(layout.artifact_root, runner=runner)
+            render_optional_thumbnail(layout.artifact_root, runner=runner, preserve_reviewed_background=True)
         return ProduceResult(output=output, rendered=False, reason="awaiting_video_review")
     if dry_run:
         return ProduceResult(output=output, rendered=False, reason="dry_run")

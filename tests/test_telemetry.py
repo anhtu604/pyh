@@ -188,15 +188,21 @@ def test_produce_project_emits_station_telemetry_and_skips_dry_run(tmp_path: Pat
     assert {"produce", "tts", "qa", "render"}.issubset(stations)
 
 
-def test_produce_project_records_flux_span_for_illustrations(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("station", "gpu_runs"), [("flux", 1), ("nano_banana", 0)])
+def test_produce_project_records_illustration_provider_span(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, station: str, gpu_runs: int,
 ) -> None:
     import wave
 
     import healthvideo.workflows.produce as produce_workflow
     from healthvideo.tts.base import TTSRequest, TTSResult
+    from healthvideo.visuals.illustration import select_provider
     from tests.helpers import align_fixture_script
 
+    profiles = tmp_path / "profiles"
+    profiles.mkdir()
+    (profiles / "illustration.yaml").write_text(f"illustration_provider: {station}\n", encoding="utf-8")
+    monkeypatch.setattr(produce_workflow, "select_provider", lambda: select_provider(tmp_path))
     monkeypatch.setattr(produce_workflow, "prepare_contact_sheet", lambda *a, **kw: None)
     project = create_v2_project_fixture(tmp_path / "projects", state=WorkflowState.AWAITING_MEDICAL_REVIEW)
     revision = project / "revisions/001"
@@ -273,5 +279,4 @@ def test_produce_project_records_flux_span_for_illustrations(
 
     produce_project(project, ExactDurationSilent(), runner, dry_run=False)
     summary = summarize_telemetry(tmp_path, slug="muoi-va-huyet-ap")
-    assert "flux" in summary["stations"]["by_station"]
-    assert summary["stations"]["by_station"]["flux"]["gpu_runs"] == 1
+    assert summary["stations"]["by_station"][station]["gpu_runs"] == gpu_runs

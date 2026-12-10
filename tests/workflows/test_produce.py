@@ -1228,6 +1228,7 @@ def test_produce_gpu_steps_hold_gpu_mutex_and_collect_memory(tmp_path, monkeypat
 
     from PIL import Image
 
+    from healthvideo.visuals import flux
     from healthvideo.workflows import produce
     from healthvideo.workflows import runner as runner_mod
     from tests.test_flux import illustration_record
@@ -1301,6 +1302,7 @@ def test_produce_gpu_steps_hold_gpu_mutex_and_collect_memory(tmp_path, monkeypat
         _write_synthetic_output(argv)
         return 0
 
+    monkeypatch.setattr(produce, "select_provider", lambda: flux)
     monkeypatch.setattr(produce, "generate_illustration", fake_flux, raising=False)
     monkeypatch.setattr(produce, "align_lines", fake_align)
     monkeypatch.setattr(produce, "generate_music", fake_music)
