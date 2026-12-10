@@ -1026,6 +1026,12 @@ phases:
     owner: agy
     note: '[2026-12-08: đã merge master c96643f (squash); pytest 4503 đạt, 4 bỏ qua; ruff sạch. Việc sau: cắt gọn dữ liệu test 830 KB] [2026-12-08 11:5x: commit 1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001 r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework] 2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
     updated: '2026-12-08'
+  - id: '3D.49'
+    title: 'Lỗi màn hình chỉ có chữ (D1) phải chỉ đúng cảnh và thấy trước khi dựng'
+    status: doing
+    owner: agy
+    note: 'Lộ ra khi 002 chạy A–Z 2026-12-10: dựng lại 13 phút mới báo D1 28,3% (trần 15%), giao sửa cả 41 cảnh trong khi chữ dồn ở S31–S34 và S37–S43. Nhánh fix/3d49-d1-scope.'
+    updated: '2026-12-10'
   - id: '3D.48'
     title: 'Thử xưởng tự chạy A–Z với 002 (hóc xương cá), sửa lỗi lộ ra'
     status: doing
