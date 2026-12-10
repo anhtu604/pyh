@@ -1,0 +1,62 @@
+action: hold
+cause: Storyboard hiện có chứa action giữ chỗ và lựa chọn component cần đối chiếu
+  với từng đoạn lời đọc. Hồ sơ được phép đọc chưa chứng minh lỗi mã nguồn cụ thể hay
+  xác định được các file mã nguồn và test hiện có cần sửa; nhãn code_defect trong
+  incident chưa đủ để kết luận. Không đủ căn cứ giao sửa kỹ thuật.
+evidence:
+- 'revisions/002/storyboard/storyboard.yaml, dòng 168–190: S01_SH01 có actor khung_hinh_dan_chuyen
+  và compartment, change, outcome dạng giữ chỗ.'
+- 'revisions/002/storyboard/storyboard.yaml, dòng 4003–4041: S30_SH01 dùng ReferenceDistribution,
+  action giữ chỗ và nhãn Vật sắc nhọn không có số.'
+- revisions/002/storyboard/parts/S30.yaml ghi lời đọc N30 có mốc 2 giờ và 6 giờ; S30_SH01
+  chỉ kết thúc tại cụm thực quản, trước đoạn đọc các mốc đó.
+- SHA-256 tệp storyboard.yaml tại thời điểm đọc là 89230335010c656c0ad7756bf1c9e99fa0c43f854447939cf220733c04e0f4b4;
+  chưa xác minh được input_hash của incident có cùng cách tính hay cùng thời điểm.
+files:
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/storyboard.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/storyboard/parts/S30.yaml
+- projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/script/script.yaml
+tests:
+- Đối chiếu lại toàn bộ finding R5 với storyboard và lời đọc hiện hành, theo từng
+  shot và khoảng thời gian tương ứng.
+- Sau khi chủ sở hữu xử lý theo quy trình được phép, chạy kiểm định R5 của storyboard
+  và xác nhận từng finding đã hết trên đầu vào hiện hành; chưa chạy trong lượt chẩn
+  đoán này.
+delegate_role: storyboard_director
+brief: 'Giữ phiếu để xác minh nguồn tạo action giữ chỗ và cơ chế chọn component trước
+  khi lập phạm vi sửa mã. Chuyển nội dung trình bày cho storyboard_director xem xét
+  theo lời đọc hiện hành: cụ thể hóa action và chọn component phù hợp cho các shot
+  bị nêu, đặc biệt S30–S32. Không thêm số liệu, sửa lời đọc hay claim; nếu cần thay
+  nội dung y khoa hoặc tài liệu đã khóa, áp dụng quy trình duyệt hiện hành. Xác minh
+  quyền sửa và ngân sách review trước mọi lượt xử lý; không tự chạy lại hoặc mở cổng.'
+requires_doctor: null
+doctor_options: []
+klass: content_quality
+code: r5.storyboard.placeholder_action
+target:
+  file: storyboard/storyboard.yaml
+  scene: S01
+  shot: S01_SH01
+  clip: null
+  field: actions
+scenes:
+- S01
+- S02
+- S03
+- S04
+- S15
+- S20
+- S30
+- S31
+- S32
+- S33
+- S34
+- S35
+- S36
+- S37
+- S38
+- S39
+- S40
+- S41
+- S42
+- S43

@@ -1,0 +1,105 @@
+schema_version: '2.0'
+assets:
+- path: assets/illustrations/clinic-visit-desk.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường bàn tiếp đón phòng khám; không
+    mang dữ kiện y khoa và không có chữ, số hay nhãn trong ảnh.
+  sha256: null
+  prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling the
+    frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51021
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '001'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/brand/caution.png
+  kind: mascot_reaction
+  semantic: false
+  classification_reason: null
+  sha256: 76e6e2ee49e0c4817dddcaa448dc6248be07eb62b24f562c40f882514ae1173f
+  source: repository:assets/brand/mascot/caution.png
+  license: PYH internal artwork; mascot AI-generated for PYH (Gamma, 2026-10-18)
+  creator: Protect Your Health
+  revision: '001'
+  rights_required: false
+  storyboard_role: mascot
+- path: assets/illustrations/s01-rice-ball-set-down.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường đặt nắm cơm và gác đũa xuống
+    bàn ăn; không mang dữ kiện y khoa và không có chữ, số hay nhãn trong ảnh.
+  sha256: null
+  prompt: 'Top-down close-up of a clean dining tabletop filling the lower three-quarters
+    of the frame: a large round mound of steamed white rice rests set down firmly
+    on a small teal plate at center, beside a ceramic rice bowl pushed slightly back,
+    a small dish with a cooked yellow fish silhouette on the right, and a pair of
+    navy chopsticks laid flat across a warm yellow chopstick rest in front, wide clean
+    empty space around the tableware. Flat 2D vector editorial illustration, solid
+    flat color fills, uniform navy #12304A outlines, plain flat #F7F4EC background.
+    Flat even lighting with solid color fills. Palette limited to off-white #F7F4EC,
+    navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51031
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '002'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/illustrations/s01-stop-eating-pause.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường dừng ăn bình tĩnh tại bàn ăn,
+    không tự móc họng; không mang dữ kiện y khoa và không có chữ, số hay nhãn trong
+    ảnh.
+  sha256: null
+  prompt: 'Medium three-quarter shot framed from head to tabletop: an adult in a plain
+    teal shirt sits upright and leans gently back away from a clean dining table with
+    calm composed posture, arms resting out of frame below the table edge; a ceramic
+    rice bowl and a pair of navy chopsticks laid flat on a warm yellow rest sit pushed
+    forward on the clean tabletop beside a small dish of cooked fish. Flat 2D vector
+    editorial illustration, solid flat color fills, uniform navy #12304A outlines,
+    plain flat #F7F4EC background. Flat even lighting with solid color fills. Palette
+    limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51032
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '002'
+  rights_required: false
+  storyboard_role: whiteboard
+- path: assets/illustrations/s01-clinic-walk-in.png
+  kind: illustration
+  semantic: false
+  classification_reason: Minh họa bối cảnh đời thường người bệnh đến cơ sở y tế khám;
+    không mang dữ kiện y khoa và không có chữ, số hay nhãn trong ảnh.
+  sha256: null
+  prompt: 'Wide straight-on chest-up shot of a clean modern medical clinic reception
+    area with a continuous solid navy-trimmed off-white reception counter spanning
+    horizontally from the far left frame edge to the far right frame edge across the
+    entire lower third of the frame, completely hiding all forearms, hands, and legs
+    below the counter, no hands in frame: behind the counter on the left stands a
+    welcoming clinician in a plain white coat over a teal top with a simple navy stethoscope,
+    and in front of the counter on the right stands an arriving adult in a solid warm
+    yellow collared shirt facing the clinician in calm profile with both upper arms
+    hanging straight down behind the solid counter front; a simple circular teal medical
+    cross icon with navy outline hangs centered on the plain back wall, and a closed
+    blank teal folder lies flat on the counter, blank unbranded surfaces, no logos,
+    no text. Flat 2D vector editorial illustration, solid flat matte color fills,
+    uniform navy #12304A outlines, plain flat off-white #F7F4EC background, flat even
+    lighting, no gradients, no drop shadows, no grain, palette strictly limited to
+    off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942, no text.'
+  seed: 51036
+  source: generated:flux2-klein-4b
+  license: Apache-2.0
+  creator: PYH / FLUX.2 klein 4B
+  revision: '002'
+  rights_required: false
+  storyboard_role: whiteboard

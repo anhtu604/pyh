@@ -620,30 +620,9 @@ def diag_path_for_ticket(root: Path, ticket: Mapping[str, Any]) -> Path:
     slug = str(ticket.get("slug") or "")
     incident_key = str(ticket.get("incident_key") or "")
     primary = root / "topics/logs" / slug / f"diag-{incident_key[:24]}.yaml"
-    if primary.is_file() and not primary.is_symlink():
-        return primary
-
-    root_resolved = root.resolve()
-    prefix = f"topics/logs/{slug}/diag-"
-    evidence = ticket.get("evidence") or ()
-    if isinstance(evidence, Sequence) and not isinstance(evidence, (str, bytes)):
-        for raw_item in evidence:
-            if not isinstance(raw_item, str):
-                continue
-            norm = normalize_rel_path(raw_item)
-            if not norm.startswith(prefix) or not norm.endswith(".yaml"):
-                continue
-            rel_path = Path(norm)
-            if rel_path.is_absolute() or ".." in rel_path.parts or ":" in norm:
-                continue
-            candidate = root / rel_path
-            if candidate.is_symlink() or not candidate.is_file():
-                continue
-            try:
-                if candidate.resolve().is_relative_to(root_resolved):
-                    return candidate
-            except OSError:
-                continue
+    for candidate in repair_service.ticket_diagnosis_candidates(root, ticket):
+        if candidate.is_file() and not candidate.is_symlink():
+            return candidate
     return primary
 
 
@@ -670,12 +649,15 @@ def _ticket_sort_key(ticket: Mapping[str, Any]) -> tuple[int, datetime, str]:
 
 
 def is_doctor_decision_ticket(ticket: Mapping[str, Any]) -> bool:
-    """Return True when a ticket represents a doctor decision (e.g. review_budget.exhausted)."""
+    """Return True when a ticket represents a doctor decision (review/presentation budget exhausted)."""
     if not isinstance(ticket, Mapping):
         return False
     if str(ticket.get("klass") or "") == "doctor_decision":
         return True
-    return repair_service._is_review_budget_ticket(dict(ticket)) is not None
+    return (
+        repair_service._is_review_budget_ticket(dict(ticket)) is not None
+        or repair_service._is_presentation_budget_ticket(ticket)
+    )
 
 
 _CODE_FILE_IN_TEXT_RE = re.compile(
@@ -2283,6 +2265,7 @@ def run_once(
             )
 
         repair_service.sweep_review_budget_tickets(resolved_root, escalate=False)
+        repair_service.reconcile_delegated_dev_tickets(resolved_root)
         _run_dev_loop_audit_step(resolved_root, current_now, audit_fn)
 
         ledger = load_ledger(resolved_root)
@@ -3111,18 +3094,18 @@ def get_status(
         if repair_service.ticket_superseded_evidence(resolved, t_slug, ticket) is not None:
             superseded_tickets.append(tid)
             continue
-        if str(ticket.get("klass") or "") != "code_defect":
-            dpath = diag_path_for_ticket(resolved, ticket)
-            diag_klass = None
-            if dpath.is_file() and not dpath.is_symlink():
-                try:
-                    loaded_diag = read_yaml(dpath)
-                    if isinstance(loaded_diag, Mapping):
-                        diag_klass = loaded_diag.get("klass")
-                except (OSError, TypeError, ValueError, yaml.YAMLError):
-                    diag_klass = None
-            if diag_klass != "code_defect":
-                non_code_defect_tickets.append(tid)
+        dpath = diag_path_for_ticket(resolved, ticket)
+        diag_klass = None
+        if dpath.is_file() and not dpath.is_symlink():
+            try:
+                loaded_diag = read_yaml(dpath)
+                if isinstance(loaded_diag, Mapping):
+                    diag_klass = loaded_diag.get("klass")
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                diag_klass = None
+        effective_klass = diag_klass or ticket.get("klass")
+        if str(effective_klass or "") != "code_defect":
+            non_code_defect_tickets.append(tid)
     picked = select_next_ticket(resolved, ledger)
     counts = {
         "done": 0,

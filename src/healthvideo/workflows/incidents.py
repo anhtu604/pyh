@@ -329,8 +329,26 @@ def routing_code(incident: Incident) -> str:
     return incident.code
 
 
+def is_local_r5_contract(incident: Incident) -> bool:
+    """Identify a local R5 storyboard contract failure (structured or parsed from blocked.txt)."""
+    details = incident.details or {}
+    findings = details.get("findings")
+    return (
+        incident.station in {"produce", "storyboard_design"}
+        and routing_code(incident) == "r5.presentation"
+        and "r5 storyboard contract failed:" in (incident.message or "").casefold()
+        and incident.klass == "deterministic_data"
+        and incident.target.file == "storyboard/storyboard.yaml"
+        and not details.get("global")
+        and bool(findings)
+        and all(finding.get("scenes") and not finding.get("global") for finding in findings)
+    )
+
+
 def is_local_r5_production(incident: Incident) -> bool:
     """Identify a structured R5 failure that can be assigned to storyboard production repair."""
+    if is_local_r5_contract(incident):
+        return True
     details = incident.details or {}
     findings = details.get("findings")
     return (
@@ -830,24 +848,48 @@ def attempts_for(root: Path, slug: str, key: str) -> list[dict]:
 
 
 def local_r5_dispatch_count(root: Path, slug: str, incident: Incident) -> int:
-    """Count actual handoffs for the same R5 rules and locations in this revision."""
+    """Count actual handoffs covering the same R5 rules and locations in this revision."""
     def fault(item: Incident) -> set[tuple[str, str, str]]:
         return {
             (scene, finding.get("shot") or item.target.shot or "", finding["rule"])
-            for finding in item.details["findings"] for scene in finding["scenes"]
+            for finding in (item.details or {}).get("findings") or ()
+            for scene in finding.get("scenes") or ()
         }
 
     path = _logs(root, slug) / "incidents.yaml"
     current_fault = fault(incident)
+    if not current_fault:
+        return 0
+    current_code = routing_code(incident)
     count = 0
     for entry in _read_journal(path)["incidents"]:
         stored = entry.get("incident") or {}
-        if stored.get("revision") != incident.revision or stored.get("code") != incident.code:
+        if stored.get("revision") != incident.revision:
             continue
         dispatched = sum(row["outcome"] == "dispatched" for row in entry["attempts"])
         if dispatched:
             previous = incident_from_data(stored)
-            if is_local_r5_production(previous) and fault(previous) == current_fault:
+            if (
+                routing_code(previous) == current_code
+                and is_local_r5_production(previous)
+                and current_fault <= fault(previous)
+            ):
+                count += dispatched
+    return count
+
+
+def local_r5_contract_revision_count(root: Path, slug: str, revision: str) -> int:
+    """Count total local R5 storyboard contract handoffs dispatched in ``revision``."""
+    path = _logs(root, slug) / "incidents.yaml"
+    count = 0
+    for entry in _read_journal(path)["incidents"]:
+        stored = entry.get("incident") or {}
+        if stored.get("revision") != revision:
+            continue
+        dispatched = sum(row["outcome"] == "dispatched" for row in entry["attempts"])
+        if dispatched:
+            previous = incident_from_data(stored)
+            if is_local_r5_contract(previous):
                 count += dispatched
     return count
 

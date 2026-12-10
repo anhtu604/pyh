@@ -1379,6 +1379,19 @@ def begin_assignment(root: Path, project: Path, work: Work) -> dict:
         guide['edits'] = {}
         if work.saved.get('illustration_scenes'):
             guide['illustration_scenes'] = work.saved['illustration_scenes']
+        if verdict.owner_role in {'storyboard_director', 'editor'} and (
+            guide['scenes'] or target_file == _BOARD
+        ):
+            from healthvideo.workflows import storyboard_design
+
+            layout = resolve_project_layout(project)
+            r5_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
+            if r5_findings:
+                r5_scenes = storyboard_design.r5_contract_scenes(r5_findings)
+                guide['scenes'] = sorted(set(guide['scenes']) | set(r5_scenes))
+                summary = storyboard_design.format_r5_contract_findings(r5_findings)
+                if summary:
+                    guide['brief'] += f'\nLỗi hợp đồng R5 đang chặn bước dựng:\n{summary}'
     if work.step == 'revise_product' and not work.saved.get('scoped_issue'):
         layout = resolve_project_layout(project)
         prefix = _revision_prefix(layout)

@@ -1,0 +1,25 @@
+incident_key: 63bc60dff4e09162fda4827635edd958def156ba578d92fd643cacbdb72e2baa
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: storyboard_design
+code: auto_resolution.r5.presentation
+target:
+  file: storyboard/storyboard.yaml
+  scene: S01
+  shot: S01_SH01
+  clip: null
+  field: null
+input_hash: 7699b6235c7fd62823becb88abf9368ee28b88c0bb1020dfaeb287bba5fa2ab6
+klass: code_defect
+cause: 'Storyboard không đạt chuẩn trình bày R5.
+
+  Định tuyến: owner.not_attempted.'
+code_version: a3d705b
+status: open
+opened_at: '2026-12-10T00:12:36.720150+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+target_sha256: 89230335010c656c0ad7756bf1c9e99fa0c43f854447939cf220733c04e0f4b4
+evidence: []
+files: []

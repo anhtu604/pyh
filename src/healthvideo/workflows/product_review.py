@@ -1394,6 +1394,15 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
             '\nEditable fragments:\n' + yaml.safe_dump(fragments, allow_unicode=True),
         ]
         allowed_scenes = sorted(_allowed_scene_ids(editor_issues))
+        layout = resolve_project_layout(project)
+        guidance_data = _revise_product_guidance(
+            project, layout.manifest.active_revision, verify_input=False,
+        )
+        if not _has_explicit_scoped_guidance(guidance_data):
+            from healthvideo.workflows import storyboard_design
+
+            r5_findings = storyboard_design.r5_contract_findings(root)
+            allowed_scenes = sorted(set(allowed_scenes) | set(storyboard_design.r5_contract_scenes(r5_findings)))
         sb_path = root / 'storyboard/storyboard.yaml'
         if allowed_scenes and sb_path.is_file():
             sb_data = read_yaml(sb_path)
@@ -1887,6 +1896,48 @@ def _revise_product_guidance(
     return dict(data)
 
 
+def _has_explicit_scoped_guidance(guidance_data: Mapping[str, Any] | None) -> bool:
+    if not isinstance(guidance_data, Mapping):
+        return False
+    scoped = bool(
+        guidance_data.get('role') == 'storyboard_director'
+        or guidance_data.get('source') in {'auto-resolution', 'case_conference', 'repair-needs-asset'}
+    )
+    if not scoped:
+        return False
+    if isinstance(guidance_data.get('scenes'), list) and any(
+        _SCENE_ID_RE.fullmatch(str(s)) for s in guidance_data['scenes']
+    ):
+        return True
+    target = guidance_data.get('target')
+    return bool(isinstance(target, Mapping) and target.get('scene'))
+
+
+def checkpoint_r5_contract_scenes(revision_root: Path) -> set[str]:
+    """Return R5 contract failing scene IDs from the pre-turn repair checkpoint (or current storyboard)."""
+    from healthvideo.workflows import storyboard_design
+
+    sb_raw: bytes | Mapping[str, Any] | None = None
+    am_raw: bytes | Mapping[str, Any] | None = None
+    cp_path = revision_root / REPAIR_CHECKPOINT
+    if cp_path.is_file():
+        try:
+            cp_data = read_yaml(cp_path)
+            cp_files = cp_data.get('files') if isinstance(cp_data, Mapping) else None
+            if isinstance(cp_files, Mapping):
+                if isinstance(cp_files.get('storyboard/storyboard.yaml'), str):
+                    sb_raw = cp_files['storyboard/storyboard.yaml'].encode('utf-8')
+                if isinstance(cp_files.get('assets/asset-manifest.yaml'), str):
+                    am_raw = cp_files['assets/asset-manifest.yaml'].encode('utf-8')
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            sb_raw = None
+            am_raw = None
+    findings = storyboard_design.r5_contract_findings(
+        revision_root, storyboard_raw=sb_raw, asset_manifest_raw=am_raw,
+    )
+    return set(storyboard_design.r5_contract_scenes(findings))
+
+
 def _revise_product_guidance_brief(
     project: Path, active_revision: str, *, verify_input: bool = True,
 ) -> str:
@@ -1974,6 +2025,15 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
         allowed_scenes |= set(_SCENE_ID_RE.findall(guidance_brief))
     sb_key = f'{rev_prefix}/storyboard/storyboard.yaml'
     am_key = f'{rev_prefix}/assets/asset-manifest.yaml'
+    if not (guidance_matches_brief and _has_explicit_scoped_guidance(guidance_data)):
+        from healthvideo.workflows import storyboard_design
+
+        r5_before_findings = storyboard_design.r5_contract_findings(
+            root,
+            storyboard_raw=before.get(sb_key),
+            asset_manifest_raw=before.get(am_key),
+        )
+        allowed_scenes |= set(storyboard_design.r5_contract_scenes(r5_before_findings))
     before_sb, after_sb = _check_storyboard_repair(
         project, root, before.get(sb_key), after.get(sb_key), allowed_scenes,
         before_manifest_raw=before.get(am_key),
@@ -2655,17 +2715,32 @@ def mark_submitted(artifact_root: Path) -> None:
 
 def revision_notes(project: Path) -> str:
     """Render the fixable issues of the latest round as instructions for the fixer."""
+    from healthvideo.workflows import storyboard_design
+
     root = _root(project)
     layout = resolve_project_layout(project)
+    guidance_data = _revise_product_guidance(project, layout.manifest.active_revision, verify_input=False)
+    explicit_scoped_guidance = _has_explicit_scoped_guidance(guidance_data)
     guidance_brief = _revise_product_guidance_brief(project, layout.manifest.active_revision)
+    r5_findings = [] if explicit_scoped_guidance else storyboard_design.r5_contract_findings(root)
+    r5_scenes = set(storyboard_design.r5_contract_scenes(r5_findings))
+    r5_summary = storyboard_design.format_r5_contract_findings(r5_findings) if r5_findings else ''
     rounds = _cycle(root)
-    if not rounds and not guidance_brief:
+    if not rounds and not guidance_brief and not r5_findings:
         return ''
     if not rounds:
         all_rounds = _log(root)['rounds']
         latest = all_rounds[-1] if all_rounds else {'round': 0, 'summary': '', 'issues': []}
-        allowed_scenes = sorted(_allowed_scene_ids(latest.get('issues', [])) | set(_SCENE_ID_RE.findall(guidance_brief)))
-        rows = [f'- Yêu cầu điều phối từ Leader: {guidance_brief}']
+        allowed_scenes = sorted(
+            _allowed_scene_ids(latest.get('issues', []))
+            | set(_SCENE_ID_RE.findall(guidance_brief))
+            | r5_scenes
+        )
+        rows = [f'- Yêu cầu điều phối từ Leader: {guidance_brief}'] if guidance_brief else []
+        if r5_summary:
+            rows.append(
+                'Lỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
+            )
         if allowed_scenes:
             rows.append(
                 f"Cảnh được phép sửa trong storyboard/assets: {', '.join(allowed_scenes)}. "
@@ -2684,15 +2759,21 @@ def revision_notes(project: Path) -> str:
     rows = [f"- {item['at']} ({CRITERIA[item['criterion']]}): {item['problem']} "
             f"Hướng sửa: {item['fix']}"
             for item in active_issues]
+    if r5_summary:
+        rows.append(
+            'Lỗi hợp đồng R5 đang chặn bước dựng (bắt buộc sửa cùng lượt):\n' + r5_summary
+        )
     if (_fix_attempt_count(latest) and (root / RENDER_MANIFEST).is_file()
             and latest.get('render_sha256') == render_hash(project)):
         rows.insert(0, '- Lần sửa trước không làm đổi bản dựng. Xử lý các lỗi còn mở dưới đây.')
     if len(latest.get('decisions', [])) > MAX_DECISIONS:
         rows.append('Còn quá 5 điểm khó: tự xử lý các lỗi thuộc thẩm quyền; '
                     'không tự quyết điểm cần bác sĩ. Xếp điểm nặng nhất trước.')
-    allowed_scenes = sorted(_allowed_scene_ids(active_issues) | (
-        set(_SCENE_ID_RE.findall(guidance_brief)) if guidance_brief else set()
-    ))
+    allowed_scenes = sorted(
+        _allowed_scene_ids(active_issues)
+        | (set(_SCENE_ID_RE.findall(guidance_brief)) if guidance_brief else set())
+        | r5_scenes
+    )
     if allowed_scenes:
         rows.append(
             f"Cảnh được phép sửa trong storyboard/assets: {', '.join(allowed_scenes)}. "

@@ -2219,8 +2219,12 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
     repair_fault('S01', 20, 55, 'retry_requested')
     for i in range(2, 6 - legacy_count):
         repair_fault(f'S{i:02d}', 0, 75, 'retry_requested')
-    repair_fault('S09', 0, 75, 'awaiting_dev')
+    repair_fault('S09', 0, 75, 'exhausted')
     assert repair.doctor_questions.open_question(tmp_path, project.name) is None
+    open_tickets = repair.incidents.open_tickets(tmp_path)
+    assert len(open_tickets) == 1
+    assert open_tickets[0]['klass'] == 'content_quality'
+    assert open_tickets[0]['code'] == 'auto_resolution.presentation_budget.exhausted'
     counts = read_hold_yaml(record)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
     assert counts['total'] == sum(counts['by_fault'].values()) == 6
     assert counts['by_fault'].get('legacy', 0) == legacy_count

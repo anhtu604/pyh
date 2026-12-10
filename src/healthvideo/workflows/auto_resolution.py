@@ -314,7 +314,14 @@ def _owner_plan(
         if issues[0]['line'] in known and (plan := repair_service._station07_issue_plan(layout, [issues[0]])):
             return plan
 
-    def plan(role: str, target: incidents.Target | None = None, *, rows=issues, scenes=None):
+    def plan(
+        role: str,
+        target: incidents.Target | None = None,
+        *,
+        rows=issues,
+        scenes=None,
+        r5_summary: str = '',
+    ):
         if (not repair_service._can_delegate_revise_product(layout, role)
                 and (role, state) not in repair_service._DELEGATION_STEPS):
             return 'owner.stage_not_writable'
@@ -329,18 +336,26 @@ def _owner_plan(
             else:
                 brief += (f'\n{scope} Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn.'
                           ' Giữ nguyên lời đọc, trường y khoa và mã dùng chung.')
+        if r5_summary:
+            brief += f'\nLỗi hợp đồng R5 đang chặn bước dựng:\n{r5_summary}'
         return repair_service.Diagnosis(
             action='delegate', delegate_role=role, cause=failure.message or failure.code,
             brief=brief, evidence=evidence, target=target, scenes=scenes,
         )
 
     def scene_plan(scenes, rows):
+        from healthvideo.workflows import storyboard_design
+
         board = layout.artifact_root / BOARD
         known = {row['id'] for row in read_yaml(board).get('scenes', [])} if board.is_file() else set()
         if not set(scenes) <= known:
             return 'owner.unknown_scene'
-        return plan('storyboard_director', incidents.Target(file=BOARD, scene=scenes[0]),
-                    rows=rows, scenes=scenes)
+        r5_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
+        r5_scenes = [sid for sid in storyboard_design.r5_contract_scenes(r5_findings) if sid in known]
+        merged_scenes = sorted(set(scenes) | set(r5_scenes)) if r5_scenes else list(scenes)
+        r5_summary = storyboard_design.format_r5_contract_findings(r5_findings) if r5_findings else ''
+        return plan('storyboard_director', incidents.Target(file=BOARD, scene=merged_scenes[0]),
+                    rows=rows, scenes=merged_scenes, r5_summary=r5_summary)
 
     if component and component.subject:
         return scene_plan(component.scenes, ())
@@ -438,6 +453,7 @@ def auto_resolve(
     route: Callable[[], str | None] | None = None, infer_owner: bool = True,
     files: tuple[str, ...] = (), retry_existing: bool = False,
     component_only: bool = False,
+    presentation_budget_exhausted: bool = False,
 ) -> Resolution:
     """Apply one transition at a worker boundary. Issue records stay with the critic."""
 
@@ -530,6 +546,11 @@ def auto_resolve(
         if retry_existing:
             return Resolution()
         exhausted_stage = incidents.review_stage(failure, exhausted=True)
+        is_presentation_exhausted = bool(
+            presentation_budget_exhausted
+            or (failure.details or {}).get('presentation_budget_exhausted')
+            or incidents.routing_code(failure) == 'presentation_budget.exhausted'
+        )
         cause = _brief(failure, issues)
         if isinstance(owner, str):
             cause += f'\nĐịnh tuyến: {owner}.'
@@ -543,6 +564,14 @@ def auto_resolve(
             ticket_code = f'auto_resolution.review_budget.exhausted.{exhausted_stage}'
             ticket_klass: incidents.Klass = 'content_quality'
             ticket_files: tuple[str, ...] = ()
+        elif is_presentation_exhausted:
+            cause += (
+                '\nPhân loại: hết lượt tự sửa phần trình bày là quyết định của bác sĩ '
+                '(không đưa vào hàng đợi sửa mã của dev_loop).'
+            )
+            ticket_code = 'auto_resolution.presentation_budget.exhausted'
+            ticket_klass = 'content_quality'
+            ticket_files = ()
         elif owner == MISSING_COMPONENT:
             ticket_code = MISSING_COMPONENT
             ticket_klass = 'code_defect'
@@ -572,7 +601,10 @@ def auto_resolve(
                 repair_service.prepare_auto_ticket_diagnosis(root, slug, ticket, files=ticket_files)
             opened = incidents.open_ticket(root, slug, ticket, cause=cause, files=ticket_files)
             _notice(root, slug, failure.revision, f'Đã mở phiếu dev {opened.stem} cho {failure.station}.')
-        return Resolution(ticket_id=ticket_id, doctor_decision=(exhausted_stage is not None))
+        return Resolution(
+            ticket_id=ticket_id,
+            doctor_decision=(exhausted_stage is not None or is_presentation_exhausted),
+        )
 
 
 def migrate_question(root: Path, slug: str, question: dict) -> None:

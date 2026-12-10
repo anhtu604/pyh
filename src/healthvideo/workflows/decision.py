@@ -159,6 +159,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 # Older tickets used the conference ID alone and did not require a completed doctor assignment.
                 continue
             if (repair_service._is_review_budget_ticket(ticket)
+                    or repair_service._is_presentation_budget_ticket(ticket)
+                    or repair_service.ticket_reclassified_to_delegate(root, slug, ticket) is not None
                     or repair_service.is_visual_exhausted_no_exit_ticket(ticket)
                     or runner._ticket_released_by_config_change(
                         root, slug, ticket, project_dir=project, brief_context=brief,
@@ -523,7 +525,9 @@ def _repair_action(root, slug, layout, failure, now) -> Action:
         if (record.get("phase") == "awaiting_dev" and not record.get("dev_ticket")
                 or (record.get("phase") == "needs_attention"
                     and not incidents.review_stage(failure)
-                    and not incidents.routing_code(failure).startswith("needs_asset."))):
+                    and not incidents.routing_code(failure).startswith("needs_asset.")
+                    and record.get("attention_reason") != repair_service._PRESENTATION_LIMIT_REASON
+                    and not record.get("doctor_decision_ticket"))):
             fixed = record.get("dev_ticket")
             if (not fixed
                     or incidents.read_ticket(root, Path(fixed).stem)["status"] not in {
@@ -584,6 +588,7 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
             except (OSError, ValueError, TypeError, yaml.YAMLError):
                 pass  # The ordinary decision handles incomplete project layouts.
             else:
+                repair_service.reconcile_delegated_dev_tickets(root, slug=slug)
                 if not repair_service.recover_auto_resolution_tickets(root, slug, layout):
                     repair_service.reconcile_superseded_tickets(root, slug, layout=layout)
                     repair_service.reconcile_stale_repair_incident(root, slug, layout=layout)

@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 import re
 import shutil
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from difflib import get_close_matches
 from pathlib import Path
 from tempfile import mkdtemp
-from typing import get_args
+from typing import Any, get_args
 
 import yaml
 from pydantic import ValidationError
@@ -617,3 +618,158 @@ def _submit_storyboard_design(
     finally:
         if not promoted and staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
+
+
+_R5_SCENE_LINE_RE = re.compile(
+    r"^\s*Scene\s+(S\d+|HOOK|OUTRO)(?:\s+shot\s+(\S+))?(?:\s+frame\s+\[\d+,\d+\))?:\s*(.+?)(?:;\s*owner=\S+)?\s*$"
+)
+
+
+def _parse_r5_contract_text_findings(message: str) -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    for raw_line in (message or "").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("R5 storyboard contract failed"):
+            continue
+        match = _R5_SCENE_LINE_RE.match(line)
+        if not match:
+            continue
+        scene_id, shot_id, body = match.groups()
+        findings.append({
+            "scenes": [scene_id],
+            "shot": shot_id if shot_id and shot_id != "*" else None,
+            "rule": "r5.contract",
+            "message": body.strip(),
+        })
+    return findings
+
+
+def r5_contract_findings(
+    revision_root: Path | None,
+    *,
+    storyboard_raw: bytes | Mapping[str, Any] | None = None,
+    asset_manifest_raw: bytes | Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Run the exact same R5 storyboard contract check as ``produce`` and return structured findings."""
+    if not isinstance(revision_root, Path):
+        return []
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.domain.long_form import long_form_script, long_form_storyboard
+    from healthvideo.domain.quality_standards import validate_r5_contract
+    from healthvideo.render.input import with_shot_illustrations
+
+    script_path = revision_root / "script/script.yaml"
+    sb_path = revision_root / "storyboard/storyboard.yaml"
+    if not script_path.is_file() or (storyboard_raw is None and not sb_path.is_file()):
+        return []
+    try:
+        script = Script.model_validate(read_yaml(script_path))
+        if storyboard_raw is None:
+            raw_sb = read_yaml(sb_path)
+        elif isinstance(storyboard_raw, bytes):
+            raw_sb = yaml.safe_load(storyboard_raw)
+        else:
+            raw_sb = storyboard_raw
+        storyboard = Storyboard.model_validate(
+            raw_sb,
+            context={"allow_legacy_render_parity": True},
+        )
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return []
+    if storyboard.quality_profile != "r5_v1":
+        return []
+    manifest: AssetManifest | None = None
+    try:
+        if asset_manifest_raw is not None:
+            raw_am = yaml.safe_load(asset_manifest_raw) if isinstance(asset_manifest_raw, bytes) else asset_manifest_raw
+            manifest = AssetManifest.model_validate(raw_am)
+        elif (revision_root / "assets/asset-manifest.yaml").is_file():
+            manifest = load_asset_manifest(revision_root / "assets/asset-manifest.yaml")
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        manifest = None
+    if manifest is not None:
+        storyboard = with_shot_illustrations(storyboard, manifest)
+    try:
+        validate_r5_contract(long_form_storyboard(storyboard), long_form_script(script))
+    except incidents.IncidentError as exc:
+        raw_findings = (exc.incident.details or {}).get("findings") or ()
+        findings = [dict(row) for row in raw_findings if isinstance(row, Mapping)]
+        return findings or _parse_r5_contract_text_findings(exc.incident.message)
+    except ValueError as exc:
+        return _parse_r5_contract_text_findings(str(exc))
+    return []
+
+
+def r5_contract_scenes(findings: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Return sorted unique scene IDs affected by ``findings``."""
+    scenes: set[str] = set()
+    for row in findings:
+        for sid in row.get("scenes") or ():
+            if isinstance(sid, str) and sid.strip():
+                scenes.add(sid.strip())
+    return sorted(scenes)
+
+
+def format_r5_contract_findings(
+    findings: Sequence[Mapping[str, Any]],
+    *,
+    max_chars: int = 2400,
+) -> str:
+    """Group R5 contract findings by scene and rule with a bounded summary length."""
+    if not findings:
+        return ""
+    by_scene: dict[str, dict[str, tuple[list[str], str]]] = {}
+    for row in findings:
+        rule = str(row.get("rule") or "r5.contract").strip()
+        msg = " ".join(str(row.get("message") or "").split()).strip()
+        shot = str(row.get("shot") or "").strip()
+        if not msg:
+            continue
+        for sid in row.get("scenes") or ():
+            if not isinstance(sid, str) or not sid.strip():
+                continue
+            scene_groups = by_scene.setdefault(sid.strip(), {})
+            if rule not in scene_groups:
+                scene_groups[rule] = ([], msg)
+            shots, _first_msg = scene_groups[rule]
+            if shot and shot != "*" and shot not in shots:
+                shots.append(shot)
+    if not by_scene:
+        return ""
+
+    scene_lines: list[tuple[str, str, set[str]]] = []
+    for sid in sorted(by_scene):
+        parts: list[str] = []
+        rules_in_scene: set[str] = set()
+        for rule, (shots, msg) in by_scene[sid].items():
+            rules_in_scene.add(rule)
+            if len(shots) > 1:
+                shot_label = f"{len(shots)} shot ({', '.join(shots)})"
+            elif len(shots) == 1:
+                shot_label = shots[0]
+            else:
+                shot_label = ""
+            if len(msg) > 220:
+                msg = msg[:219].rstrip() + "…"
+            parts.append(f"[{shot_label}] {msg}" if shot_label else msg)
+        scene_lines.append((sid, f"- {sid}: " + "; ".join(parts), rules_in_scene))
+
+    emitted: list[str] = []
+    used = 0
+    remaining_idx = len(scene_lines)
+    for idx, (_sid, line, _rules) in enumerate(scene_lines):
+        projected = used + len(line) + (1 if emitted else 0)
+        reserve = 260 if idx < len(scene_lines) - 1 else 0
+        if emitted and projected + reserve > max_chars:
+            remaining_idx = idx
+            break
+        emitted.append(line)
+        used = projected
+    if remaining_idx < len(scene_lines):
+        rest_scenes = [sid for sid, _, _ in scene_lines[remaining_idx:]]
+        rest_rules = sorted({rule for _, _, rset in scene_lines[remaining_idx:] for rule in rset})
+        emitted.append(
+            f"- Còn {len(rest_scenes)} cảnh lỗi hợp đồng R5 khác ({', '.join(rest_scenes)}): "
+            f"cùng nhóm lỗi {', '.join(rest_rules)} — sửa hết toàn bộ các cảnh trong phạm vi."
+        )
+    return "\n".join(emitted)

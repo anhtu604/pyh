@@ -1331,6 +1331,18 @@ def _build_step_prompt(
                 parts_note = f'Chưa lập được danh sách cảnh; cần sửa đầu vào script: {exc}'
         else:
             prompt_fields['reject_note'] += '\n' + rework.storyboard_context(project_dir)
+        from healthvideo.workflows import storyboard_design as storyboard_design_mod
+
+        r5_findings = storyboard_design_mod.r5_contract_findings(parts_root)
+        if r5_findings:
+            r5_scenes = storyboard_design_mod.r5_contract_scenes(r5_findings)
+            r5_summary = storyboard_design_mod.format_r5_contract_findings(r5_findings)
+            if r5_summary:
+                prompt_fields['reject_note'] = (
+                    prompt_fields.get('reject_note', '')
+                    + f"\nLỗi hợp đồng R5 đang chặn bước dựng ({', '.join(r5_scenes)}):\n"
+                    + r5_summary
+                )
     if rewriting:
         if not answering:
             from healthvideo.workflows.script_review import ensure_repair_baseline
@@ -1666,6 +1678,11 @@ def _allowed_revise_product_scope(root: Path, project_dir: Path) -> tuple[set[st
                 has_rounds = True
             fixable = [item for item in latest.get("issues", []) if item.get("fixable")]
             allowed_scenes.update(product_review._allowed_scene_ids(fixable))
+            raw_guidance = product_review._revise_product_guidance(
+                project_dir, _active_revision_id(project_dir), verify_input=False,
+            )
+            if not product_review._has_explicit_scoped_guidance(raw_guidance):
+                allowed_scenes.update(product_review.checkpoint_r5_contract_scenes(rev))
             for item in fixable:
                 for scope in item.get("edits", []):
                     if (
@@ -5134,6 +5151,7 @@ def run_queue(
     from healthvideo.workflows import repair_service
 
     repair_service.sweep_review_budget_tickets(root, escalate=False)
+    repair_service.reconcile_delegated_dev_tickets(root)
     entries = load_queue(root)
 
     def _run_entry(entry: QueueEntry) -> bool:

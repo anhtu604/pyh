@@ -426,10 +426,12 @@ def run_factory(root: Path, deps: RunDeps, *, interval: float = 120, once: bool 
                     continue
                 try:
                     from healthvideo.workflows.repair_service import (
+                        reconcile_delegated_dev_tickets,
                         sweep_review_budget_tickets,
                     )
 
                     sweep_review_budget_tickets(root)
+                    reconcile_delegated_dev_tickets(root)
                     prepare_semantic_revisions(root)
                     if 'max_parallel_topics' in inspect.signature(run_queue).parameters:
                         report = run_queue(root, deps, max_parallel_topics=1 if once else 3)

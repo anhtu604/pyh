@@ -1,0 +1,246 @@
+version: 1
+repair:
+  revision: '002'
+  attempts: 18
+  incident:
+    state: production_in_progress
+    reason: 'dựng lại sau sửa lỗi: R5 storyboard contract failed:
+
+      Scene S01 shot S01_SH01 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director
+
+      Scene S01 shot S01_SH02 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_2'', change=''chuyen_nhip_y_2'', outcome=''lam_ro_y_chinh_2'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director
+
+      Scene S01 shot S01_SH03 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_3'', change=''chuyen_nhip_y_3'', outcome=''lam_ro_y_chinh_3'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director
+
+      Scene S01 shot S01_SH04 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_4'', change=''chuyen_nhip_y_4'', outcome=''lam_ro_y_chinh_4'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director
+
+      Scene S02 shot S02_SH01 frame [199,462): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S02_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S02; owner=storyboard_director'
+  incident_key: 6c6a5d73b124b34a653171703677fc6c257905c9edea00560bd84d0bbe6f2552
+  attempts_before_incident: 18
+  playbook_auto_counts:
+    repair:revise_product:
+      by_fault:
+        legacy: 2
+        11095e0b040905f50c999dac9202884d30490b04f12c3366b7fd65f585f6a516: 1
+        9c0eb8dc253c897ab233bb19a11b42f5e1e1b8edaeb290f9d15f6622194445f1: 1
+        0b6edf72be687e736eea3b12ac20d3aff3b459b5a8c02cbd0b87a526786f76e9: 1
+        7e739375364c517361f3ffaaec2e5517417c5a304393f0a53187c5d62bb40812: 1
+        a4cb16ee73f905df047230fc12ce5925283977045ba5298977dfb4ffe4ff68ca: 1
+        efff9a61c47770edb0315670be66dd1293e78ef1abbd9289056824435ab7af30: 1
+      total: 8
+    'default:repair:incident:dựng lại sau sửa lỗi: clip cl01 render failed': 1
+    ? 'repair:incident:review budget exhausted: diagnosis:<id>; <n>; stop_and_present_to_doctor;
+      assigned_role=repair_engineer; evidence=<path>; issues=[]. present'
+    : 1
+    'default:repair:incident:dựng lại sau sửa lỗi: chunk ch01 render failed': 2
+    repair:station12_presentation_budget:6572b76c619cc8a4ca1cabf9ca72030661113203f0482ee9255f5aea31a0deef: 1
+  phase: awaiting_dev
+  attention_reason: Đã hết lượt tự sửa phần trình bày (hai lượt mỗi nhóm lỗi, sáu
+    lượt mỗi revision).
+  diagnosis:
+    action: delegate
+    cause: Storyboard không đạt chuẩn trình bày R5.
+    evidence:
+    - storyboard/storyboard.yaml
+    files: []
+    tests: []
+    delegate_role: storyboard_director
+    brief: 'Sửa phần trình bày trong storyboard/storyboard.yaml ở các cảnh S01, S02,
+      S03, S04, S15, S20, S30, S31, S32, S33, S34, S35, S36, S37, S38, S39, S40, S41,
+      S42, S43. Xử lý lỗi R5 sau: action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đ...'
+    requires_doctor: null
+    doctor_options: []
+    klass: null
+    code: null
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    scenes:
+    - S01
+    - S30
+  dev_ticket: topics/dev-tickets/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-63bc60dff4e0.yaml
+dispatch:
+  incident_key: 63bc60dff4e09162fda4827635edd958def156ba578d92fd643cacbdb72e2baa
+  station: storyboard_design
+  fingerprint: 7699b6235c7fd62823becb88abf9368ee28b88c0bb1020dfaeb287bba5fa2ab6
+  owner: dev
+  kind: await_dev
+  exit:
+    ticket: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-63bc60dff4e0
+  reason: 'Storyboard không đạt chuẩn trình bày R5.
+
+    Định tuyến: owner.not_attempted.'
+block:
+  reason: 'dựng lại sau sửa lỗi: R5 storyboard contract failed:
+
+    Scene S01 shot S01_SH01 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S01_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S01; owner=storyboard_director
+
+    Scene S01 shot S01_SH02 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S01_2'', change=''chuyen_nhip_y_2'', outcome=''lam_ro_y_chinh_2'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S01; owner=storyboard_director
+
+    Scene S01 shot S01_SH03 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S01_3'', change=''chuyen_nhip_y_3'', outcome=''lam_ro_y_chinh_3'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S01; owner=storyboard_director
+
+    Scene S01 shot S01_SH04 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S01_4'', change=''chuyen_nhip_y_4'', outcome=''lam_ro_y_chinh_4'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S01; owner=storyboard_director
+
+    Scene S02 shot S02_SH01 frame [199,462): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S02_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S02; owner=storyboard_director'
+  mtime_ns: 1796861535892461300
+  incident:
+    revision: '002'
+    station: storyboard_design
+    code: r5.presentation
+    target: &id001
+      file: storyboard/storyboard.yaml
+      scene: S01
+      shot: S01_SH01
+      clip: null
+      field: null
+    input_hash: 7699b6235c7fd62823becb88abf9368ee28b88c0bb1020dfaeb287bba5fa2ab6
+    klass: deterministic_data
+    message: 'R5 storyboard contract failed:
+
+      Scene S01 shot S01_SH01 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director
+
+      Scene S01 shot S01_SH02 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_2'', change=''chuyen_nhip_y_2'', outcome=''lam_ro_y_chinh_2'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director
+
+      Scene S01 shot S01_SH03 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_3'', change=''chuyen_nhip_y_3'', outcome=''lam_ro_y_chinh_3'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director'
+    evidence: &id002 []
+    details:
+      findings:
+      - &id003
+        scenes:
+        - S01
+        shot: S01_SH01
+        rule: r5.placeholder_action
+        message: action giữ chỗ máy sinh (actor='khung_hinh_dan_chuyen', compartment='canh_S01_1',
+          change='chuyen_nhip_y_1', outcome='lam_ro_y_chinh_1'); thay bằng chủ thể,
+          vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời đọc cảnh S01
+      - &id004
+        scenes:
+        - S01
+        shot: S01_SH02
+        rule: r5.placeholder_action
+        message: action giữ chỗ máy sinh (actor='khung_hinh_dan_chuyen', compartment='canh_S01_2',
+          change='chuyen_nhip_y_2', outcome='lam_ro_y_chinh_2'); thay bằng chủ thể,
+          vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời đọc cảnh S01
+      - &id005
+        scenes:
+        - S01
+        shot: S01_SH03
+        rule: r5.placeholder_action
+        message: action giữ chỗ máy sinh (actor='khung_hinh_dan_chuyen', compartment='canh_S01_3',
+          change='chuyen_nhip_y_3', outcome='lam_ro_y_chinh_3'); thay bằng chủ thể,
+          vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời đọc cảnh S01
+      - &id006
+        scenes:
+        - S01
+        shot: S01_SH04
+        rule: r5.placeholder_action
+        message: action giữ chỗ máy sinh (actor='khung_hinh_dan_chuyen', compartment='canh_S01_4',
+          change='chuyen_nhip_y_4', outcome='lam_ro_y_chinh_4'); thay bằng chủ thể,
+          vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời đọc cảnh S01
+production:
+  fingerprint: 6c6a5d73b124b34a653171703677fc6c257905c9edea00560bd84d0bbe6f2552
+  kind: validation
+  attempts: 1
+  reason: 'ValidationIncidentError: dựng lại sau sửa lỗi: R5 storyboard contract failed:
+
+    Scene S01 shot S01_SH01 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S01_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S01; owner=storyboard_director
+
+    Scene S01 shot S01_SH02 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S01_2'', change=''chuyen_nhip_y_2'', outcome=''lam_ro_y_chinh_2'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S01; owner=storyboard_director
+
+    Scene S01 shot S01_SH03 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S01_3'', change=''chuyen_nhip_y_3'', outcome=''lam_ro_y_chinh_3'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S01; owner=storyboard_director
+
+    Scene S01 shot S01_SH04 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S01_4'', change=''chuyen_nhip_y_4'', outcome=''lam_ro_y_chinh_4'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S01; owner=storyboard_director
+
+    Scene S02 shot S02_SH01 frame [199,462): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+    compartment=''canh_S02_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+    thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát lời
+    đọc cảnh S02; owner=storyboard_director'
+  retry_after: null
+  incident:
+    revision: '002'
+    station: storyboard_design
+    code: r5.presentation
+    target: *id001
+    input_hash: 7699b6235c7fd62823becb88abf9368ee28b88c0bb1020dfaeb287bba5fa2ab6
+    klass: deterministic_data
+    message: 'R5 storyboard contract failed:
+
+      Scene S01 shot S01_SH01 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_1'', change=''chuyen_nhip_y_1'', outcome=''lam_ro_y_chinh_1'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director
+
+      Scene S01 shot S01_SH02 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_2'', change=''chuyen_nhip_y_2'', outcome=''lam_ro_y_chinh_2'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director
+
+      Scene S01 shot S01_SH03 frame [0,199): action giữ chỗ máy sinh (actor=''khung_hinh_dan_chuyen'',
+      compartment=''canh_S01_3'', change=''chuyen_nhip_y_3'', outcome=''lam_ro_y_chinh_3'');
+      thay bằng chủ thể, vùng/bộ phận, biến đổi và kết quả hình ảnh cụ thể bám sát
+      lời đọc cảnh S01; owner=storyboard_director'
+    evidence: *id002
+    details:
+      findings:
+      - *id003
+      - *id004
+      - *id005
+      - *id006
+  observed_hash: 7699b6235c7fd62823becb88abf9368ee28b88c0bb1020dfaeb287bba5fa2ab6
