@@ -256,9 +256,9 @@ def test_new_shot_illustration_is_generated_and_reviewed_without_replacing_old_p
         return _generate(prompt, out=out, width=width, height=height, seed=seed)
 
     # Both images appear in S01. The existing selection remains in place when
-    # a fresh recipe is attached to S01_SH04.
+    # a fresh recipe is attached to S01_SH04 (default CLI provider draws 1 candidate).
     candidates = visual_review.ensure_candidates(tmp_path, render_board, manifest, generate=generate)
-    assert len(calls) == 3
+    assert len(calls) == 1
     existing, added = candidates['assets']
     assert existing['selected'] == original['assets'][0]['selected']
     assert existing['scenes'] == added['scenes'] == ['S01']
@@ -267,7 +267,7 @@ def test_new_shot_illustration_is_generated_and_reviewed_without_replacing_old_p
     contact = tmp_path / 'reviews/visual/contact-sheet.jpg'
     candidates['contact_sheet'] = {'path': contact.relative_to(tmp_path).as_posix(), 'sha256': sha256_file(contact)}
     write_yaml_atomic(tmp_path / visual_review.CANDIDATES, candidates)
-    row = {'scene': 'S01', 'decision': 'select', 'selected': added['candidates'][1]['path'],
+    row = {'scene': 'S01', 'decision': 'select', 'selected': added['candidates'][0]['path'],
            'reason': 'Synthetic candidate for the clinic shot', 'layout_issues': []}
     report = {
         'candidate_index_sha256': sha256_file(tmp_path / visual_review.CANDIDATES),
@@ -281,9 +281,9 @@ def test_new_shot_illustration_is_generated_and_reviewed_without_replacing_old_p
     write_yaml_atomic(tmp_path / visual_review.REPORT, report)
     visual_review.ensure_candidates(tmp_path, render_board, manifest, generate=generate)
     assert visual_review.review_complete(tmp_path)
-    assert len(calls) == 3
+    assert len(calls) == 1
     assert sha256_file(tmp_path / rice.path) == old_sha
-    assert sha256_file(tmp_path / clinic.path) == added['candidates'][1]['sha256']
+    assert sha256_file(tmp_path / clinic.path) == added['candidates'][0]['sha256']
 
 
 @pytest.mark.parametrize('field', ['reason', 'layout_issues', 'style_issues', 'summary', 'overall', 'checked'])
@@ -675,6 +675,7 @@ def test_visual_review_requires_all_images_and_contact_sheet(tmp_path):
 
 
 def test_visual_review_selection_cannot_change_after_consumption(tmp_path):
+    from healthvideo.visuals import flux
     from healthvideo.workflows.visual_review import (
         CANDIDATES,
         ensure_candidates,
@@ -682,9 +683,9 @@ def test_visual_review_selection_cannot_change_after_consumption(tmp_path):
     )
 
     manifest = AssetManifest.model_validate({'assets': [illustration_record()]})
-    ensure_candidates(tmp_path, _board(), manifest, generate=_generate)
+    ensure_candidates(tmp_path, _board(), manifest, provider=flux, generate=_generate)
     submit(tmp_path)
-    ensure_candidates(tmp_path, _board(), manifest, generate=_generate)
+    ensure_candidates(tmp_path, _board(), manifest, provider=flux, generate=_generate)
     index = read_yaml(tmp_path / CANDIDATES)
     index['assets'][0]['selected'] = index['assets'][0]['candidates'][0]['path']
     write_yaml_atomic(tmp_path / CANDIDATES, index)
@@ -1107,8 +1108,8 @@ def test_ensure_candidates_restores_locked_across_renumbering_and_narrow_hash(tm
         return out
 
     data = ensure_candidates(tmp_path, board, manifest, generate=gen)
-    # Only the new unlocked clinic-preparation triggers FLUX (3 candidates), never locked assets!
-    assert [p for p, _ in flux_calls] == ['Clinic desk'] * 3
+    # Only the new unlocked clinic-preparation triggers generation (1 candidate on default CLI), never locked assets!
+    assert [p for p, _ in flux_calls] == ['Clinic desk']
     assert sha256_file(tmp_path / 'assets/illustrations/lab-slip.png') == lab_sha
     assert sha256_file(tmp_path / 'assets/illustrations/prescription-review.png') == pr_sha
     assert sha256_file(pr_cand3) == pr_sha

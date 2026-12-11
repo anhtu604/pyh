@@ -20,14 +20,16 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 def generate_candidates(
     prompt: str, *, out_dir: Path, width: int, height: int, seed: int,
-    generate=None,
+    generate=None, count: int = 3,
 ) -> tuple[Path, ...]:
-    """Generate three independently seeded, cached PNGs, sequentially on the GPU."""
+    """Generate independently seeded, cached PNGs, sequentially on the GPU."""
+    if type(count) is not int or count <= 0:
+        raise ValueError("Candidate count must be a positive integer")
     generate = generate or generate_illustration
     return tuple(generate(
         prompt, out=out_dir / f"candidate-{index + 1}.png", width=width,
         height=height, seed=(seed + index) % 2**63,
-    ) for index in range(3))
+    ) for index in range(count))
 
 
 def flux_python(repo: Path = REPO_ROOT) -> Path:

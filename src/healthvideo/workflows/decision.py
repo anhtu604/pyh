@@ -554,7 +554,7 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
     step = "open_ticket" if failure.klass == "code_defect" else "ask_about_agent_loop"
     project = root / "projects" / slug
     if step == "open_ticket" and (project / "project.yaml").is_file():
-        from healthvideo.workflows import auto_resolution
+        from healthvideo.workflows import auto_resolution, repair_service
 
         try:
             layout = resolve_project_layout(project)
@@ -563,7 +563,8 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
         else:
             if (auto_resolution.component_need(layout, failure)
                     or auto_resolution.illustration_need(layout, failure)
-                    or incidents.is_visual_content_incident(failure)):
+                    or incidents.is_visual_content_incident(failure)
+                    or repair_service._is_post_medical_presentation_warning(layout, failure)):
                 step = "ask_about_agent_loop"
     return Action("run", "factory", failure.message, step, "factory", incident=failure)
 

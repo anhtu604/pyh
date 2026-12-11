@@ -113,7 +113,7 @@ def test_cli_daily_limit_stops_production_before_render(illustrated_project, tmp
     profiles = tmp_path / 'profiles'
     profiles.mkdir()
     (profiles / 'brand.vi.yaml').write_bytes((illustration_sources.REPO_ROOT / 'profiles/brand.vi.yaml').read_bytes())
-    (profiles / 'illustration.yaml').write_text('daily_limit: 1\n', encoding='utf-8')
+    (profiles / 'illustration.yaml').write_text('daily_limit: 1\ncandidates_per_image: 2\n', encoding='utf-8')
     provider = illustration_sources.select_provider(tmp_path)
     monkeypatch.setattr(produce, 'select_provider', lambda: provider)
     monkeypatch.setattr(produce, 'generate_illustration', provider.generate_illustration)
@@ -193,12 +193,12 @@ def test_produce_generates_missing_illustration_once(illustrated_project, monkey
     monkeypatch.setattr(produce, 'generate_illustration', generate, raising=False)
     class Voice(SilentTTS):
         def synthesize(self, request, out):
-            assert len(calls) == 3, 'All three FLUX candidates must finish before TTS'
+            assert len(calls) == 1, 'Configured candidates must finish before TTS'
             return super().synthesize(request, out)
 
     produce.produce_project(illustrated_project, Voice(), renderer)
     produce.produce_project(illustrated_project, Voice(), lambda _: pytest.fail('render repeated'))
-    assert calls == [('A park without lettering', 1080, 1920, seed) for seed in (42, 43, 44)]
+    assert calls == [('A park without lettering', 1080, 1920, 42)]
     assert read_yaml(illustrated_project / 'project.yaml')['state'] == 'production_in_progress'
     assert Image.open(illustrated_project / 'revisions/001/assets/illustrations/park.png').size == (1080, 1920)
 
@@ -241,11 +241,11 @@ def test_illustration_recipe_and_normalized_reference_control_reuse(tmp_path, mo
     assert len(rights) == 1
     assert Image.open(tmp_path / recipe['path']).getpixel((0, 0)) == (0, 128, 0)
     produce._prepare_illustrations(tmp_path, board, manifest, generate=True)
-    assert calls == ['A park without lettering'] * 3
+    assert calls == ['A park without lettering']
     recipe['prompt'] = 'A different park'
     changed = AssetManifest.model_validate({'assets': [recipe]})
     produce._prepare_illustrations(tmp_path, board, changed, generate=True)
-    assert calls == ['A park without lettering'] * 3 + ['A different park'] * 3
+    assert calls == ['A park without lettering', 'A different park']
     assert Image.open(tmp_path / recipe['path']).getpixel((0, 0)) == (0, 0, 255)
 
 

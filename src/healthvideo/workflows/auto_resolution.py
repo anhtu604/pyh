@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -168,35 +168,9 @@ def component_need(layout, failure: incidents.Incident, issues: Sequence[dict] =
 
 
 def _d1_illustration_scenes(layout, failure: incidents.Incident) -> tuple[str, ...]:
-    """Return everyday D1 scenes needing new FLUX recipes when unused illustrations are exhausted."""
-    from healthvideo.workflows import storyboard_design
-
-    if failure.station not in {'produce', 'revise_product'}:
-        return ()
-    details = failure.details or {}
-    if details.get('loop_kind') == 'no_change' or details.get('needs_asset'):
-        return ()
-    code = incidents.routing_code(failure)
-    if code != 'r5.presentation' and failure.code != incidents.AGENT_LOOP_CODE:
-        return ()
-    raw_findings = details.get('findings') or ()
-    findings = [
-        dict(row) for row in raw_findings
-        if isinstance(row, Mapping) and not row.get('estimated')
-    ]
-    if not any(row.get('rule') == 'r5.d1.text_fraction' for row in findings):
-        live = [
-            row for row in storyboard_design.r5_contract_findings(layout.artifact_root)
-            if not row.get('estimated')
-        ]
-        if not any(row.get('rule') == 'r5.d1.text_fraction' for row in live):
-            return ()
-        findings = live
-    inventory = storyboard_design.d1_illustration_inventory(layout.artifact_root, findings)
-    if not inventory or not inventory.get('exhausted_unused'):
-        return ()
-    needed = inventory.get('needed_scenes') or ()
-    return tuple(dict.fromkeys(str(sid) for sid in needed if isinstance(sid, str) and sid.strip()))
+    """Return everyday D1 scenes needing new recipes (none: r5.d1.* is a video-gate warning)."""
+    del layout, failure
+    return ()
 
 
 def illustration_need(layout, failure: incidents.Incident, issues: Sequence[dict] = ()) -> tuple[str, ...]:
@@ -413,12 +387,20 @@ def _owner_plan(
 
     def scene_plan(scenes, rows):
         from healthvideo.workflows import storyboard_design
+        from healthvideo.workflows.gate_review import is_presentation_warning
 
         board = layout.artifact_root / BOARD
         known = {row['id'] for row in read_yaml(board).get('scenes', [])} if board.is_file() else set()
         if not set(scenes) <= known:
             return 'owner.unknown_scene'
         r5_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
+        if state in {
+            WorkflowState.MEDICALLY_APPROVED,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.AWAITING_VIDEO_REVIEW,
+        }:
+            r5_findings = [row for row in r5_findings if not is_presentation_warning(row.get('rule'))]
         r5_scenes = [sid for sid in storyboard_design.r5_contract_scenes(r5_findings) if sid in known]
         merged_scenes = sorted(set(scenes) | set(r5_scenes)) if r5_scenes else list(scenes)
         r5_summary = (
@@ -544,7 +526,10 @@ def auto_resolve(
     project = root / 'projects' / slug
     layout = resolve_project_layout(project) if (project / 'project.yaml').is_file() else None
     if layout and failure.revision == layout.manifest.active_revision:
-        from healthvideo.workflows.repair_service import presentation_repair_released
+        from healthvideo.workflows.repair_service import (
+            _is_post_medical_presentation_warning,
+            presentation_repair_released,
+        )
 
         stage = stage or incidents.review_stage(failure)
         issues = issues or (review_issues(layout.artifact_root, stage) if stage else ())
@@ -553,6 +538,10 @@ def auto_resolve(
                 return Resolution()
             return _ask_medical(root, slug, failure, issues)
         if presentation_repair_released(root, slug, failure):
+            return Resolution()
+        if _is_post_medical_presentation_warning(layout, failure):
+            if not retry_existing:
+                release_presentation_warning(root, slug, failure)
             return Resolution()
     else:
         layout, route = None, None

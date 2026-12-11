@@ -204,10 +204,12 @@ def test_render_now_keeps_protected_guidance(render_now_project, orphaned_presen
 def test_factory_delegation_persists_source(render_now_project, orphaned_presentation_guidance,
                                               source_args, expected_source):
     server, project, _, _ = render_now_project
-    guide_path, failure = orphaned_presentation_guidance
+    guide_path, _ = orphaned_presentation_guidance
+    failure = replace(_finding('004', 'r5.placeholder_action'),
+                      target=incidents.Target(file='storyboard/storyboard.yaml'))
     plan = repair_service.Diagnosis(
         action='delegate', cause=failure.message, evidence=[failure.target.file],
-        delegate_role='editor', brief='Sửa hình minh họa ở cảnh S05.', target=failure.target,
+        delegate_role='editor', brief='Sửa action giữ chỗ ở cảnh S05.', target=failure.target,
     )
 
     phase, _ = repair_service._delegate_content_fix(

@@ -71,10 +71,11 @@ def _recipe_hash(prompt: str, width: int, height: int, seed: int) -> str:
 
 def generate_candidates(
     prompt: str, *, out_dir: Path, width: int, height: int, seed: int, generate=None,
+    count: int = 3,
 ) -> tuple[Path, ...]:
     return flux.generate_candidates(
         prompt, out_dir=out_dir, width=width, height=height, seed=seed,
-        generate=generate or generate_illustration,
+        generate=generate or generate_illustration, count=count,
     )
 
 

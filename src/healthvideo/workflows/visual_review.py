@@ -35,6 +35,7 @@ from healthvideo.visuals.flux import (
 from healthvideo.visuals.illustration import (
     CLI_SOURCES,
     LEGACY_SOURCES,
+    candidate_count_for,
     candidate_generation_stamp,
     illustration_provider_name,
     read_receipt,
@@ -844,7 +845,10 @@ def candidate_generation_changed(index: Mapping[str, Any], stamp: str | None, un
         return False
     return any(
         row.get('path') in unlocked_paths
-        and not (row.get('selected') or row.get('ticket_replacement_sha256') or row.get('needs_asset'))
+        and not (
+            row.get('selected') or row.get('candidates')
+            or row.get('ticket_replacement_sha256') or row.get('needs_asset')
+        )
         for row in index.get('assets', ()) if isinstance(row, dict)
     )
 
@@ -1330,9 +1334,6 @@ def ensure_candidates(
                 prior_assets=prior_assets,
                 keep_selection=keep_selection,
             )
-            if (provider_changed and not source_retries and reused is not None
-                    and not (reused.get('selected') or keep_replacement)):
-                reused = None
             if reused is not None:
                 if provider_changed and prior.get('generation_sha256') is None and not keep_replacement:
                     for candidate in reused['candidates']:
@@ -1444,6 +1445,9 @@ def ensure_candidates(
                 claimed_paths=claimed_paths,
                 locked_hashes=locked_hashes,
             )
+            count = candidate_count_for(provider)
+            stride = max(3, count)
+            base_seed = (asset['seed'] + asset['round'] * stride) % 2**63
             if isinstance(replacement_sha, str) and _HEX_SHA256.fullmatch(replacement_sha):
                 source = _resolve_ticket_replacement_source(
                     root, record.path, replacement_sha, spec.width, spec.height,
@@ -1459,7 +1463,7 @@ def ensure_candidates(
                 generator = generate or provider.generate_illustration
                 paths = (generator(
                     asset['prompt'], out=out_dir / 'candidate-1.png', width=spec.width, height=spec.height,
-                    seed=(asset['seed'] + asset['round'] * 3) % 2**63,
+                    seed=base_seed,
                 ),)
             else:
                 paths = provider.generate_candidates(
@@ -1467,8 +1471,9 @@ def ensure_candidates(
                     out_dir=out_dir,
                     width=spec.width,
                     height=spec.height,
-                    seed=(asset['seed'] + asset['round'] * 3) % 2**63,
+                    seed=base_seed,
                     generate=generate,
+                    count=count,
                 )
             candidates = []
             for i, candidate in enumerate(paths):
@@ -1476,7 +1481,7 @@ def ensure_candidates(
                 row = {
                     'path': candidate.relative_to(root).as_posix(),
                     'sha256': digest,
-                    'seed': (asset['seed'] + asset['round'] * 3 + i) % 2**63,
+                    'seed': (base_seed + i) % 2**63,
                 }
                 if replacement_sha:
                     row['ticket_replacement'] = True

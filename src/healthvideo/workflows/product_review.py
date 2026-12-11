@@ -1564,8 +1564,12 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
         )
         if not _has_explicit_scoped_guidance(guidance_data):
             from healthvideo.workflows import storyboard_design
+            from healthvideo.workflows.gate_review import is_presentation_warning
 
-            r5_findings = storyboard_design.r5_contract_findings(root)
+            r5_findings = [
+                row for row in storyboard_design.r5_contract_findings(root)
+                if not is_presentation_warning(row.get('rule'))
+            ]
             allowed_scenes = sorted(set(allowed_scenes) | set(storyboard_design.r5_contract_scenes(r5_findings)))
         sb_path = root / 'storyboard/storyboard.yaml'
         if allowed_scenes and sb_path.is_file():
@@ -2113,9 +2117,14 @@ def checkpoint_r5_contract_scenes(revision_root: Path) -> set[str]:
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             sb_raw = None
             am_raw = None
-    findings = storyboard_design.r5_contract_findings(
-        revision_root, storyboard_raw=sb_raw, asset_manifest_raw=am_raw,
-    )
+    from healthvideo.workflows.gate_review import is_presentation_warning
+
+    findings = [
+        row for row in storyboard_design.r5_contract_findings(
+            revision_root, storyboard_raw=sb_raw, asset_manifest_raw=am_raw,
+        )
+        if not is_presentation_warning(row.get('rule'))
+    ]
     return set(storyboard_design.r5_contract_scenes(findings))
 
 
@@ -2209,11 +2218,16 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
     from healthvideo.workflows import storyboard_design
 
     if not (guidance_matches_brief and _has_explicit_scoped_guidance(guidance_data)):
-        r5_before_findings = storyboard_design.r5_contract_findings(
-            root,
-            storyboard_raw=before.get(sb_key),
-            asset_manifest_raw=before.get(am_key),
-        )
+        from healthvideo.workflows.gate_review import is_presentation_warning
+
+        r5_before_findings = [
+            row for row in storyboard_design.r5_contract_findings(
+                root,
+                storyboard_raw=before.get(sb_key),
+                asset_manifest_raw=before.get(am_key),
+            )
+            if not is_presentation_warning(row.get('rule'))
+        ]
         allowed_scenes |= set(storyboard_design.r5_contract_scenes(r5_before_findings))
     before_sb, after_sb = _check_storyboard_repair(
         project, root, before.get(sb_key), after.get(sb_key), allowed_scenes,
@@ -2962,8 +2976,14 @@ def revision_notes(project: Path) -> str:
     guidance_data = _revise_product_guidance(project, layout.manifest.active_revision, verify_input=False)
     explicit_scoped_guidance = _has_explicit_scoped_guidance(guidance_data)
     guidance_brief = _revise_product_guidance_brief(project, layout.manifest.active_revision)
+    from healthvideo.workflows.gate_review import is_presentation_warning
+
     all_contract_findings = storyboard_design.presentation_contract_findings(root)
-    r5_findings = [] if explicit_scoped_guidance else all_contract_findings
+    r5_findings = (
+        []
+        if explicit_scoped_guidance
+        else [row for row in all_contract_findings if not is_presentation_warning(row.get('rule'))]
+    )
     r5_scenes = set(storyboard_design.r5_contract_scenes(r5_findings))
     rounds = _cycle(root)
     if not rounds and not guidance_brief and not r5_findings:

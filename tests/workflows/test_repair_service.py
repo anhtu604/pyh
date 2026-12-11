@@ -2049,8 +2049,12 @@ def test_r5_storyboard_repair_routing(tmp_path, monkeypatch, mode):
         write_yaml_atomic(neighbor, {'id': 'S18', 'status': 'invalid', 'validation_error': 'Previous error'})
         other_bytes = other.read_bytes()
 
-    message = 'Scene S19 shot S19_SH01: visual gap exceeds 6s'
-    findings = [{'scenes': ['S19'], 'rule': 'r5.visual_gap', 'message': message}]
+    if mode == 'post_gate':
+        message = 'Scene S19 shot S19_SH01: action giữ chỗ máy sinh'
+        findings = [{'scenes': ['S19'], 'rule': 'r5.placeholder_action', 'message': message}]
+    else:
+        message = 'Scene S19 shot S19_SH01: visual gap exceeds 6s'
+        findings = [{'scenes': ['S19'], 'rule': 'r5.visual_gap', 'message': message}]
     neighbor_message = 'Scene S18: text exceeds the limit'
     if mode == 'multi':
         findings.append({'scenes': ['S18'], 'rule': 'r5.text_density', 'message': neighbor_message})
@@ -2133,11 +2137,9 @@ def test_runtime_r5_uses_storyboard_budget_for_local_faults(tmp_path, monkeypatc
         }},
     })
     faults = [
-        ('211,399', 'visual gap exceeds 6s', 'r5.visual_gap'),
-        ('0,85', 'D2 action step must last (3, 6) seconds', 'r5.d2.step_duration'),
-        ('211,399', 'D2 action step must last (3, 6) seconds', 'r5.d2.step_duration'),
-        ('0,85', 'D2 step onsets must be (3, 6) seconds apart', 'r5.d2.step_onsets'),
-        ('211,399', 'D2 causal action gap exceeds 6s', 'r5.d2.causal_gap'),
+        ('211,399', 'action giữ chỗ máy sinh', 'r5.placeholder_action'),
+        ('0,85', 'thiếu trường layout bắt buộc', 'r5.layout.required'),
+        ('211,399', 'thiếu trường layout bắt buộc', 'r5.layout.required'),
     ]
     target = incidents.Target(file='storyboard/storyboard.yaml', scene='S19', shot='S19_SH01')
     findings = [
@@ -2177,13 +2179,9 @@ def test_runtime_r5_uses_storyboard_budget_for_local_faults(tmp_path, monkeypatc
             assert not guide.exists()
             break
         if index == repair.MAX_REPAIRS:
-            assert repair.repair_once(tmp_path, slug) == 'presentation_warning'
-            assert incidents.open_tickets(tmp_path) == []
+            assert repair.repair_once(tmp_path, slug) == 'exhausted'
             repair_record = holds.read_repair(log)
-            assert repair_record['phase'] == 'retry_requested'
-            assert repair_record.get('presentation_warning_key') == current.key()
-            assert 'dev_ticket' not in repair_record
-            assert decision.next_action(tmp_path, slug).kind != 'await_dev'
+            assert repair_record['phase'] == 'needs_attention'
             break
 
         assert not incidents.open_tickets(tmp_path)
@@ -2216,7 +2214,7 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
         write_block_fixture(logs / 'blocked.txt',
             'R5 quality failed (estimated=False):\n'
             f'Scene/shot {scene}/SH1 frame [{start},{start + 100}): '
-            f'D1 text {measurement}/200 exceeds 25%; owner=storyboard_director',
+            f'action giữ chỗ máy sinh frame {measurement}; owner=storyboard_director',
             encoding='utf-8',
         )
         assert repair.repair_once(tmp_path, project.name) == expected
@@ -2230,12 +2228,10 @@ def test_r5_retry_counts_same_fault_across_frame_changes_and_caps_revision(tmp_p
     repair_fault('S01', 20, 55, 'retry_requested')
     for i in range(2, 6 - legacy_count):
         repair_fault(f'S{i:02d}', 0, 75, 'retry_requested')
-    repair_fault('S09', 0, 75, 'presentation_warning')
-    assert repair.doctor_questions.open_question(tmp_path, project.name) is None
-    assert repair.incidents.open_tickets(tmp_path) == []
+    repair_fault('S09', 0, 75, 'exhausted')
+    assert len(repair.incidents.open_tickets(tmp_path)) == 1
     repair_rec = repair.holds.read_repair(record)
-    assert repair_rec['phase'] == 'retry_requested'
-    assert repair_rec.get('presentation_warning_key')
+    assert repair_rec['phase'] == 'needs_attention'
     counts = read_hold_yaml(record)['playbook_auto_counts'][repair._PRESENTATION_RETRY]
     assert counts['total'] == sum(counts['by_fault'].values()) == 6
     assert counts['by_fault'].get('legacy', 0) == legacy_count

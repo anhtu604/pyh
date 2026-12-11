@@ -427,10 +427,9 @@ def test_2_legacy_and_new_d1_messages_parse_and_keep_stable_fault_group_across_n
     incidents.record_attempt(tmp_path, SLUG, inc2, "dispatched")
     assert incidents.local_r5_dispatch_count(tmp_path, SLUG, inc2) == 2
 
-    # Legacy repair_once budget test: changing D1 numbers hits MAX_REPAIRS=2 on the same group
+    # 3D.61: Post-medical D1 warning releases immediately without dispatching revise_product or burning budget.
     root_legacy = tmp_path / "legacy_budget"
     _proj_l, rev_l = _seed_3d49_project(root_legacy, with_real_timing=False)
-    # Remove r5_v1 profile so repair_once uses the legacy blocked.txt finding directly without live override
     sb_l_path = rev_l / "storyboard/storyboard.yaml"
     sb_l = read_yaml(sb_l_path)
     sb_l["quality_profile"] = None
@@ -440,23 +439,10 @@ def test_2_legacy_and_new_d1_messages_parse_and_keep_stable_fault_group_across_n
     monkeypatch.setattr(repair_service, "_active", lambda *a, **kw: False)
     monkeypatch.setattr(repair_service, "_release", lambda *a, **kw: None)
 
-    def _run_legacy(msg: str, tweak: str) -> str:
-        cur = read_yaml(sb_l_path)
-        cur["title"] = tweak
-        write_yaml_atomic(sb_l_path, cur)
-        holds.write_block(holds.path_for(root_legacy, SLUG), {"reason": msg, "mtime_ns": 1})
-        return repair_service.repair_once(root_legacy, SLUG)
-
-    assert _run_legacy(new_msg_a, "t1") == "retry_requested"
-    assert _run_legacy(new_msg_b, "t2") == "retry_requested"
-    # 3rd attempt with another changed D1 number MUST hit the 2-per-fault-group cap!
-    new_msg_c = new_msg_b.replace("1410/4019 (35.1%)", "1200/4019 (29.9%)")
-    assert _run_legacy(new_msg_c, "t3") == "presentation_warning"
-    counts = holds.read_repair(holds.path_for(root_legacy, SLUG))["playbook_auto_counts"][
-        repair_service._PRESENTATION_RETRY
-    ]
-    assert counts["total"] == 2
-    assert list(counts["by_fault"].values()) == [2]
+    holds.write_block(holds.path_for(root_legacy, SLUG), {"reason": new_msg_a, "mtime_ns": 1})
+    assert repair_service.repair_once(root_legacy, SLUG) == "presentation_warning"
+    assert not (logs_l / "leader-guidance.yaml").exists()
+    assert not (holds.read_repair(holds.path_for(root_legacy, SLUG)) or {}).get("playbook_auto_counts")
 
 
 # ===========================================================================
@@ -485,15 +471,14 @@ def test_3_placeholder_actions_and_d1_surface_together_in_one_brief_and_fallback
     for clean_scene in ("S02", "S08", "S10", "S11", "S30"):
         assert clean_scene not in scenes
 
-    # 3a. Normal revise_product brief (product_review.revision_notes) includes BOTH + S08 critic issue
+    # 3a. Normal revise_product brief (product_review.revision_notes) includes blocking S01 + S08 critic issue,
+    # and excludes D1 presentation warning so revise_product does not auto-order new images (3D.61).
     notes = product_review.revision_notes(project)
     assert "action giữ chỗ máy sinh" in notes
-    assert "D1 text 1720/4019 (42.8%) exceeds 15%" in notes
-    assert notes.count("D1 text 1720/4019") == 1  # emitted once, NOT repeated per scene!
-    assert "S01" in notes and "S08" in notes and "S31" in notes
-    assert "Còn 0/5 ảnh minh họa chưa dùng" in notes
+    assert "D1 text" not in notes
+    assert "S01" in notes and "S08" in notes
 
-    # 3b. repair_service._r5_presentation_plan triggered ONLY by S01 placeholder incident ALSO surfaces D1!
+    # 3b. repair_service._r5_presentation_plan keeps ONLY blocking S01 placeholder and omits D1 warning!
     layout = resolve_project_layout(project)
     placeholder_only_inc = incidents.Incident(
         REVISION,
@@ -519,10 +504,9 @@ def test_3_placeholder_actions_and_d1_surface_together_in_one_brief_and_fallback
     assert plan_res is not None
     diag, _sig = plan_res
     assert diag.delegate_role == "storyboard_director"
-    assert set(diag.scenes or ()) == {"S01", *EXPECTED_D1_ORDER, *EXPECTED_MOTION_ONLY}
+    assert set(diag.scenes or ()) == {"S01"}
     assert "action giữ chỗ máy sinh" in diag.brief
-    assert "D1 text 1720/4019 (42.8%) exceeds 15%" in diag.brief
-    assert diag.brief.count("D1 text 1720/4019") == 1
+    assert "D1 text" not in diag.brief
 
     # 3c. Estimated timing fallback works when renders/ is missing, without TTS/network/writes
     root_est = tmp_path / "estimated_only"
@@ -614,8 +598,8 @@ def test_4_after_revise_product_retries_d1_then_produces_when_budget_spent(
 
     report1 = runner.run_queue(tmp_path, deps, once=True)
 
-    # MUST NOT enter produce!
-    assert produce_calls == []
+    # 3D.61: Once blocking S01 placeholder is fixed and ONLY D1 warning remains,
+    # factory does NOT reroute to revise_product — it releases the warning and proceeds to produce!
     assert len(invoked_steps) == 1
     assert invoked_steps[0][0] == "revise_product"
     assert invoked_steps[0][1] in {"storyboard_director", "fixer"}
@@ -626,60 +610,12 @@ def test_4_after_revise_product_retries_d1_then_produces_when_budget_spent(
     approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
     assert gate_review.verify_approval_hashes(rev, approval)["valid"] is True
 
-    # Re-routed back to storyboard_director -> revise_product with ONLY the remaining D1 scenes!
-    guide = read_yaml(logs / "leader-guidance.yaml")
-    assert guide["role"] == "storyboard_director"
-    assert guide["step"] == "revise_product"
-    assert set(guide["scenes"]) == set(EXPECTED_D1_ORDER)
-    assert "S01" not in guide["scenes"]
-    assert "D1 text 1720/4019 (42.8%) exceeds 15%" in guide["brief"]
-
-    next_act = decision.next_action(tmp_path, SLUG, now=NOW)
-    assert (next_act.kind, next_act.step, next_act.role) == ("run", "revise_product", "storyboard_director")
-
-    # 4b. Budget cap enforcement: once 2 dispatches for this D1 group are already consumed,
-    # a partial turn with D1 still above 15% releases the original or accepted cut for production.
-    remaining_inc = storyboard_design.r5_presentation_incident(rev, project_dir=project)
-    assert remaining_inc is not None
-    # One dispatch was already recorded by reroute above; record the 2nd dispatch to hit MAX_REPAIRS=2.
-    incidents.record_attempt(tmp_path, SLUG, replace(remaining_inc, input_hash="second-turn"), "dispatched")
-    assert incidents.local_r5_dispatch_count(tmp_path, SLUG, remaining_inc) == 2
-
-    # Switch guidance to a non-conference storyboard_director edit so agent can touch S33 text without triggering FLUX check
-    write_yaml_atomic(
-        logs / "leader-guidance.yaml",
-        {
-            "guidance_version": 1,
-            "revision": REVISION,
-            "role": "storyboard_director",
-            "step": "revise_product",
-            "scenes": sorted(EXPECTED_D1_ORDER),
-            "target": {"file": "storyboard/storyboard.yaml"},
-            "brief": "Sửa D1.",
-            "source": "leader-repair",
-            "at": NOW.isoformat(),
-        },
-    )
-
-    def invoke_still_failing_d1(slots, prompt, *, log_dir, step, role=None, **_kwargs):
-        log_dir.mkdir(parents=True, exist_ok=True)
-        sb_path = rev / "storyboard/storyboard.yaml"
-        sb = read_yaml(sb_path)
-        for sc in sb["scenes"]:
-            if sc["id"] == "S33":
-                sc["on_screen_text"] = "Không cố nuốt thêm thức ăn"
-        write_yaml_atomic(sb_path, sb)
-        return agents.AgentResult(slots[0].cli, True, False, log_dir / "turn2.log")
-
-    deps2 = replace(deps, invoke=invoke_still_failing_d1)
-    monkeypatch.setattr(repair_service, "_active", lambda *a, **kw: False)
-    report2 = runner.run_queue(tmp_path, deps2, once=True)
-    if not produce_calls:
-        runner.run_queue(tmp_path, deps2, once=True)
-
-    assert produce_calls == [project]
-    assert SLUG not in report2.blocked
+    # No D1 revise_product guidance was written; next tick proceeds directly to produce.
+    assert not (logs / "leader-guidance.yaml").exists()
     assert incidents.open_tickets(tmp_path) == []
+    if not produce_calls:
+        runner.run_queue(tmp_path, deps, once=True)
+    assert produce_calls == [project]
     assert decision.next_action(tmp_path, SLUG, now=NOW).kind != "await_dev"
 
 
@@ -710,23 +646,34 @@ def test_5_exhausted_unused_illustrations_routes_to_flux_flow_blocks_reuse_and_p
 
     d1_inc = storyboard_design.r5_presentation_incident(rev, project_dir=project)
     assert d1_inc is not None
-    assert auto_resolution.illustration_need(layout, d1_inc) == ("S31", "S37", "S32")
+    # 3D.61: D1 is a presentation warning, so factory must NOT auto-order new images or write guidance.
+    assert auto_resolution.illustration_need(layout, d1_inc) == ()
 
-    # repair_once routes D1 through existing illustration_scenes / case_conference FLUX flow!
     incidents.write_blocked(logs / "blocked.txt", d1_inc.message, d1_inc)
     monkeypatch.setattr(repair_service, "_active", lambda *a, **kw: False)
     outcome = repair_service.repair_once(tmp_path, SLUG)
-    assert outcome == "retry_requested"
+    assert outcome == "presentation_warning"
     assert incidents.open_tickets(tmp_path) == []
+    assert not (logs / "leader-guidance.yaml").exists()
 
-    guide = read_yaml(logs / "leader-guidance.yaml")
-    assert guide["role"] == "storyboard_director"
-    assert guide["step"] == "revise_product"
-    assert guide["source"] == "case_conference"
-    assert guide["illustration_scenes"] == ["S31", "S37", "S32"]
-    assert set(guide["scenes"]) == set(EXPECTED_D1_ORDER) | EXPECTED_MOTION_ONLY
-    assert conference_run.ILLUSTRATION_BRIEF in guide["brief"]
-    assert "KHÔNG dùng lại ảnh đã gắn ở cảnh khác" in guide["brief"]
+    # Manual / doctor-assigned illustration_scenes guidance STILL blocks image reuse and accepts fresh recipes.
+    guide = {
+        "guidance_version": 1,
+        "revision": REVISION,
+        "role": "storyboard_director",
+        "step": "revise_product",
+        "source": "case_conference",
+        "scenes": sorted(EXPECTED_D1_ORDER),
+        "illustration_scenes": ["S31", "S37", "S32"],
+        "edits": {},
+        "target": {"file": "storyboard/storyboard.yaml"},
+        "brief": (
+            f"Cảnh được giao sinh ảnh: S31, S37, S32. "
+            f"{conference_run.ILLUSTRATION_BRIEF} KHÔNG dùng lại ảnh đã gắn ở cảnh khác."
+        ),
+        "at": NOW.isoformat(),
+    }
+    write_yaml_atomic(logs / "leader-guidance.yaml", guide)
 
     # 5b. Reusing an old illustration already used in S01 MUST be rejected AND MUST NOT lower D1!
     before_files = product_review.repair_files(project)
@@ -895,17 +842,17 @@ def test_6_legacy_total_10_still_delegates_unassigned_d1_scene_to_storyboard_dir
     )
     report = runner.run_queue(root_reroute, deps, once=True)
 
-    assert produce_calls == []
+    # 3D.61: Once S01 placeholder is fixed and ONLY D1 warning remains, factory releases and proceeds to produce!
     assert not report.blocked
     assert incidents.open_tickets(root_reroute) == []
-    guide_r = read_yaml(logs_r / "leader-guidance.yaml")
-    assert (guide_r["role"], guide_r["step"]) == ("storyboard_director", "revise_product")
-    assert set(guide_r["scenes"]) == set(EXPECTED_D1_ORDER) | EXPECTED_MOTION_ONLY
-    assert decision.next_action(root_reroute, SLUG, now=NOW).step == "revise_product"
+    assert not (logs_r / "leader-guidance.yaml").exists()
+    if not produce_calls:
+        runner.run_queue(root_reroute, deps, once=True)
+    assert produce_calls == [project_r]
 
-    # 6b. _repair_once also ignores legacy total=10 for unassigned D1 scene
+    # 6b. _repair_once STILL ignores legacy total=10 for an unassigned real blocking fault (S01 placeholder).
     root_rep = tmp_path / "repair_total_10"
-    project_p, rev_p = _seed_3d49_project(root_rep, with_real_timing=True, with_s01_placeholder=False)
+    project_p, rev_p = _seed_3d49_project(root_rep, with_real_timing=True, with_s01_placeholder=True)
     logs_p = root_rep / "topics/logs" / SLUG
     logs_p.mkdir(parents=True, exist_ok=True)
     holds.write_repair(
@@ -917,16 +864,16 @@ def test_6_legacy_total_10_still_delegates_unassigned_d1_scene_to_storyboard_dir
             "playbook_auto_counts": legacy_counts,
         },
     )
-    d1_inc = storyboard_design.r5_presentation_incident(rev_p, project_dir=project_p)
-    assert d1_inc is not None
-    incidents.write_blocked(logs_p / "blocked.txt", d1_inc.message, d1_inc)
+    ph_inc = storyboard_design.r5_presentation_incident(rev_p, project_dir=project_p)
+    assert ph_inc is not None
+    incidents.write_blocked(logs_p / "blocked.txt", ph_inc.message, ph_inc)
     monkeypatch.setattr(repair_service, "_active", lambda *a, **kw: False)
 
     assert repair_service.repair_once(root_rep, SLUG) == "retry_requested"
     assert incidents.open_tickets(root_rep) == []
     guide_p = read_yaml(logs_p / "leader-guidance.yaml")
     assert (guide_p["role"], guide_p["step"]) == ("storyboard_director", "revise_product")
-    assert set(guide_p["scenes"]) == set(EXPECTED_D1_ORDER) | EXPECTED_MOTION_ONLY
+    assert set(guide_p["scenes"]) == {"S01"}
 
 
 # ===========================================================================
@@ -1029,11 +976,13 @@ def test_8_estimated_only_quality_does_not_block_produce_or_consume_budget_and_l
     assert len(d1_rows) == 1
     assert d1_rows[0].get("estimated") is True
 
-    # Briefs clearly label the estimated finding with "ước lượng"
+    # Format helper clearly labels the estimated finding with "ước lượng",
+    # while revise_product revision_notes omits D1 warning (3D.61) and keeps the S08 critic issue.
     formatted = storyboard_design.format_r5_contract_findings(est_findings, revision_root=rev)
     assert "[D1 (ước lượng)]" in formatted
     notes = product_review.revision_notes(project)
-    assert "ước lượng" in notes
+    assert "D1 text" not in notes
+    assert "S08" in notes
 
     # Blocking incident check returns None when ONLY estimated quality findings exist
     assert storyboard_design.r5_presentation_incident(rev, project_dir=project) is None

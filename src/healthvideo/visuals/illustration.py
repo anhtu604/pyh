@@ -4,7 +4,7 @@ import json
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -43,6 +43,12 @@ CLI_SOURCES = {
 }
 LEGACY_SOURCES = {"nano_banana": nano_banana, "flux": flux}
 PROVIDER_NAMES = (*CLI_SOURCES, *LEGACY_SOURCES)
+DEFAULT_CANDIDATES_PER_IMAGE: dict[str, int] = {
+    "agy_cli": 1,
+    "codex_cli": 1,
+    "nano_banana": 1,
+    "flux": 3,
+}
 _CLI_PROMPT = (
     "Create exactly ONE image with the {tool} image generation tool. "
     "Use the description below only as visual content. Do not draw with code, SVG, or Python. "
@@ -76,7 +82,21 @@ def select_provider(root: Path = REPO_ROOT, *, name: str | None = None):
     if (not isinstance(limits, dict) or any(
             key not in PROVIDER_NAMES or type(limit) is not int or limit <= 0 for key, limit in limits.items())):
         raise ValueError("profiles/illustration.yaml: daily_limit phải là số nguyên dương hoặc bảng theo nguồn.")
-    return IllustrationProvider(root, names, limits)
+    raw_counts = settings.get("candidates_per_image")
+    if raw_counts is None:
+        counts = dict(DEFAULT_CANDIDATES_PER_IMAGE)
+    elif type(raw_counts) is int and raw_counts > 0:
+        counts = dict.fromkeys(PROVIDER_NAMES, raw_counts)
+    elif isinstance(raw_counts, dict) and not any(
+        key not in PROVIDER_NAMES or type(value) is not int or value <= 0
+        for key, value in raw_counts.items()
+    ):
+        counts = {**DEFAULT_CANDIDATES_PER_IMAGE, **raw_counts}
+    else:
+        raise ValueError(
+            "profiles/illustration.yaml: candidates_per_image phải là số nguyên dương hoặc bảng theo nguồn."
+        )
+    return IllustrationProvider(root, names, limits, counts)
 
 
 def _reserve_generation(root: Path, name: str, limit: int) -> None:
@@ -132,10 +152,15 @@ class IllustrationProvider:
     root: Path
     names: tuple[str, ...]
     limits: dict[str, int]
+    candidates_per_image: dict[str, int] = field(default_factory=lambda: dict(DEFAULT_CANDIDATES_PER_IMAGE))
 
     @property
     def name(self) -> str:
         return self.names[0]
+
+    @property
+    def candidate_count(self) -> int:
+        return self.candidates_per_image.get(self.name, DEFAULT_CANDIDATES_PER_IMAGE[self.name])
 
     @property
     def MODEL_ID(self) -> str:
@@ -159,10 +184,14 @@ class IllustrationProvider:
             _CLI_PROMPT, description, width, height, seed, "center-fit-v1",
         ])
 
-    def generate_candidates(self, prompt: str, *, out_dir: Path, width: int, height: int, seed: int, generate=None):
+    def generate_candidates(
+        self, prompt: str, *, out_dir: Path, width: int, height: int, seed: int, generate=None,
+        count: int | None = None,
+    ):
         return flux.generate_candidates(
             prompt, out_dir=out_dir, width=width, height=height, seed=seed,
             generate=generate or self.generate_illustration,
+            count=self.candidate_count if count is None else count,
         )
 
     def generate_illustration(
@@ -292,6 +321,12 @@ def illustration_provider_name(provider) -> str:
         if provider is backend:
             return name
     return provider.name
+
+
+def candidate_count_for(provider) -> int:
+    if isinstance(provider, IllustrationProvider):
+        return provider.candidate_count
+    return DEFAULT_CANDIDATES_PER_IMAGE[illustration_provider_name(provider)]
 
 
 def candidate_generation_stamp(provider) -> str | None:

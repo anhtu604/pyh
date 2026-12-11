@@ -1499,19 +1499,22 @@ def _build_step_prompt(
                 from healthvideo.workflows import (
                     storyboard_design as storyboard_design_mod,
                 )
+                from healthvideo.workflows.gate_review import is_presentation_warning
 
                 pc_findings = storyboard_design_mod.presentation_contract_findings(revision_dir)
                 if step == "revise_product":
                     assigned, _ = _allowed_revise_product_scope(root, project_dir)
+                    blocking_pc = [row for row in pc_findings if not is_presentation_warning(row.get("rule"))]
                     measure_scenes = (
-                        sorted(assigned) if assigned else storyboard_design_mod.r5_contract_scenes(pc_findings)
+                        sorted(assigned) if assigned else storyboard_design_mod.r5_contract_scenes(blocking_pc)
                     )
                 else:
                     measure_scenes = storyboard_design_mod.r5_contract_scenes(pc_findings)
-                presentation_contract_note = (
-                    "## Hợp đồng trình bày và số đo hiện tại\n"
-                    + storyboard_design_mod.format_scene_measures(pc_findings, measure_scenes[:16])
-                )
+                if measure_scenes:
+                    presentation_contract_note = (
+                        "## Hợp đồng trình bày và số đo hiện tại\n"
+                        + storyboard_design_mod.format_scene_measures(pc_findings, measure_scenes[:16])
+                    )
     standards_block = prompt_block(root, slug=entry.slug, step=step)
     stale_visual_note = (
         prepare_stale_review(resolve_project_layout(project_dir).artifact_root)
@@ -3702,29 +3705,6 @@ def _execute_produce(
             from healthvideo.workflows.produce import sync_presentation_before_produce
 
             sync_presentation_before_produce(project_dir)
-            # Explicit doctor feedback uses the scoped production rework path.
-            if (project_dir / "project.yaml").is_file() and not deps.reject_note(project_dir):
-                from healthvideo.workflows import repair_service, storyboard_design
-                from healthvideo.workflows.gate_review import presentation_warning_only
-
-                try:
-                    layout = resolve_project_layout(project_dir)
-                except (OSError, TypeError, ValueError, yaml.YAMLError):
-                    layout = None
-                finding = (
-                    storyboard_design.r5_presentation_incident(
-                        layout.artifact_root, project_dir=project_dir, blocking_only=True,
-                    )
-                    if layout is not None
-                    else None
-                )
-                if finding and presentation_warning_only(finding):
-                    outcome = repair_service.reroute_r5_presentation_after_revise_product(
-                        root, entry.slug, project_dir, finding,
-                    )
-                    if outcome == "retry_requested":
-                        _mark_advanced(root, entry.slug, report)
-                        return None, "Đã giao sửa trình bày trước khi dựng.", None
             try:
                 produce(project_dir)
             except Exception as exc:  # noqa: BLE001

@@ -1388,9 +1388,13 @@ def begin_assignment(root: Path, project: Path, work: Work) -> dict:
             guide['scenes'] or target_file == _BOARD
         ):
             from healthvideo.workflows import storyboard_design
+            from healthvideo.workflows.gate_review import is_presentation_warning
 
             layout = resolve_project_layout(project)
-            r5_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
+            r5_findings = [
+                row for row in storyboard_design.r5_contract_findings(layout.artifact_root)
+                if not is_presentation_warning(row.get('rule'))
+            ]
             if r5_findings:
                 r5_scenes = storyboard_design.r5_contract_scenes(r5_findings)
                 guide['scenes'] = sorted(set(guide['scenes']) | set(r5_scenes))

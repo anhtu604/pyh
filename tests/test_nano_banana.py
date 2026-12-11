@@ -175,15 +175,16 @@ def test_provider_default_and_flux_dispatch(tmp_path, monkeypatch):
         illustration.select_provider(tmp_path)
 
 
-def test_switching_provider_regenerates_unlocked_candidates_without_rewriting_old_images(tmp_path):
+def test_switching_provider_keeps_existing_candidates_and_regenerates_only_on_reject(tmp_path):
     from healthvideo.domain.asset_manifest import AssetManifest
     from healthvideo.workflows import visual_review
     from tests.test_flux import illustration_record
-    from tests.workflows.test_visual_review import _board, _generate
+    from tests.workflows.test_visual_review import _board, _generate, submit
 
     board = _board()
     manifest = AssetManifest.model_validate({"assets": [illustration_record()]})
     old = visual_review.ensure_candidates(tmp_path, board, manifest, provider=flux, generate=_generate)
+    assert len(old["assets"][0]["candidates"]) == 3
     old_candidates = {item["path"]: item["sha256"] for item in old["assets"][0]["candidates"]}
     calls = []
 
@@ -191,10 +192,18 @@ def test_switching_provider_regenerates_unlocked_candidates_without_rewriting_ol
         calls.append(prompt)
         return _generate(prompt, **{**options, "seed": options["seed"] + 40})
 
+    # 3D.61: Switching provider must not redraw assets that already have valid candidates.
+    kept = visual_review.ensure_candidates(tmp_path, board, manifest, provider=nano_banana, generate=generate)
+    assert calls == []
+    assert kept["recipes_sha256"] == old["recipes_sha256"]
+    assert {item["path"]: item["sha256"] for item in kept["assets"][0]["candidates"]} == old_candidates
+
+    # Only after rejection does the new provider generate its configured candidate count (1) in a fresh dir.
+    submit(tmp_path, reject=True)
     new = visual_review.ensure_candidates(tmp_path, board, manifest, provider=nano_banana, generate=generate)
-    assert len(calls) == 3
+    assert len(calls) == 1
+    assert len(new["assets"][0]["candidates"]) == 1
     assert new["recipes_sha256"] == old["recipes_sha256"]
-    assert new["generation_sha256"] == illustration.candidate_generation_stamp(nano_banana)
     assert not new["assets"][0]["selected"] and not new["assets"][0]["fallback"]
     assert {item["path"] for item in new["assets"][0]["candidates"]}.isdisjoint(old_candidates)
     assert {path: sha256_file(tmp_path / path) for path in old_candidates} == old_candidates

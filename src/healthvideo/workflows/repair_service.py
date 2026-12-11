@@ -149,13 +149,11 @@ _PRODUCTION_WARNING_STATES = frozenset({
 
 
 def _is_post_medical_presentation_warning(layout, failure: incidents.Incident | None) -> bool:
-    from healthvideo.workflows.gate_review import presentation_warning_only
-
     return (
         failure is not None
         and layout.manifest.state in _PRODUCTION_WARNING_STATES
-        and failure.station == 'produce'
-        and presentation_warning_only(failure)
+        and failure.station in {'produce', 'revise_product', 'storyboard_design'}
+        and _warning_origin(failure) is not None
     )
 
 
@@ -1027,7 +1025,12 @@ def _product_review_presentation_plan(layout, failure: incidents.Incident) -> tu
     rows, faults = _product_review_presentation_details(layout)
     if not rows:
         return None
-    r5_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
+    from healthvideo.workflows.gate_review import is_presentation_warning
+
+    r5_findings = [
+        row for row in storyboard_design.r5_contract_findings(layout.artifact_root)
+        if not is_presentation_warning(row.get('rule'))
+    ]
     r5_scenes = set(storyboard_design.r5_contract_scenes(r5_findings))
     for finding in r5_findings:
         if finding.get('estimated'):
@@ -1058,13 +1061,21 @@ def _product_review_presentation_plan(layout, failure: incidents.Incident) -> tu
 
 
 def _r5_presentation_plan(layout, failure: incidents.Incident) -> tuple[Diagnosis, str] | None:
+    from healthvideo.workflows.gate_review import is_presentation_warning
+
     code = incidents.routing_code(failure)
     if (code not in {'r5.presentation', incidents.ANATOMY3D_LAYOUT_CODE}
             or not _can_delegate_revise_product(layout, 'storyboard_director')):
         return None
-    findings = [dict(row) for row in (failure.details or {}).get('findings', ()) if isinstance(row, Mapping)]
+    findings = [
+        dict(row) for row in (failure.details or {}).get('findings', ())
+        if isinstance(row, Mapping) and not is_presentation_warning(row.get('rule'))
+    ]
     if code == 'r5.presentation':
-        live_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
+        live_findings = [
+            row for row in storyboard_design.r5_contract_findings(layout.artifact_root)
+            if not is_presentation_warning(row.get('rule'))
+        ]
         has_real_d1_in_failure = any(
             row.get('rule') == 'r5.d1.text_fraction' and not row.get('estimated')
             for row in findings
@@ -1209,8 +1220,8 @@ def reroute_r5_presentation_after_revise_product(
         record = {'revision': layout.manifest.active_revision, 'attempts': 0}
 
     warnings_only = _is_post_medical_presentation_warning(layout, failure)
-    if warnings_only and (record.get('presentation_warning_key') == failure.key()
-                          or presentation_repair_released(root, slug, failure)):
+    if warnings_only:
+        auto_resolution.release_presentation_warning(root, slug, failure)
         return 'presentation_warning'
     r5_plan = _r5_presentation_plan(layout, failure)
     detail = failure.message or failure.code
@@ -1502,6 +1513,22 @@ def _delegate_content_fix(
         }
 
     use_revise_product = not plan.requires_doctor and _can_delegate_revise_product(layout, role)
+    if (
+        use_revise_product
+        and not question_id
+        and source not in {'doctor-escalation', 'doctor-review-retry'}
+        and _is_post_medical_presentation_warning(layout, failure)
+    ):
+        assert failure is not None
+        auto_resolution.release_presentation_warning(root, slug, failure, clear_holds=release_hold)
+        return 'presentation_warning', {
+            'role': role,
+            'step': 'produce',
+            'status': 'presentation_warning',
+            'requires_doctor_reopen': False,
+            'brief': plan.brief,
+            'cause': plan.cause,
+        }
     if not use_revise_product and state in _PRODUCTION_STATES and (
         role in {'writer', 'medical_expert', 'storyboard_director', 'voice_director'}
         or (role == 'editor' and plan.requires_doctor)
@@ -3477,6 +3504,13 @@ def reconcile_delegated_dev_tickets(
         if origin and presentation_repair_released(root, t_slug, origin):
             reconcile_changed_production_rules(root, t_slug, layout)
             continue
+        if origin and _is_post_medical_presentation_warning(layout, origin):
+            auto_resolution.release_presentation_warning(root, t_slug, origin, clear_holds=clear_block)
+            reconciled.append({
+                'slug': t_slug, 'ticket_id': tid, 'action': 'presentation_warning',
+                'delegate_role': delegate_role, 'klass': diag_klass,
+            })
+            continue
 
         hold_path = holds.path_for(root, t_slug)
         repair_row = holds.read_repair(hold_path) if hold_path.is_file() else {}
@@ -3513,6 +3547,10 @@ def reconcile_delegated_dev_tickets(
             use_revise_product or layout.manifest.state in _PRE_MEDICAL_GATE_STATES
         ):
             r5_findings = storyboard_design.r5_contract_findings(layout.artifact_root)
+            if use_revise_product:
+                from healthvideo.workflows.gate_review import is_presentation_warning
+
+                r5_findings = [row for row in r5_findings if not is_presentation_warning(row.get('rule'))]
         r5_scenes = storyboard_design.r5_contract_scenes(r5_findings)
         merged_scenes = sorted(set(raw_scenes) | set(r5_scenes))
 
@@ -4054,16 +4092,14 @@ def reconcile_changed_production_rules(
     # Legacy guidance must point directly to a factory incident in this project's journal.
     legacy_factory_guide = not source and origin is not None and origin.klass != 'doctor_decision'
     doctor_release = render_now or already_released
-    if origin is None and doctor_release and origin_key and linked and record.get('incident_key'):
+    if origin is None and origin_key and linked and record.get('incident_key'):
         origin = incidents.incident_by_key(root, slug, record['incident_key'])
     warning = _warning_origin(origin) if origin and origin.revision == revision else None
     auto_guide = not guide.get('question_id') and (
-        source == 'auto-resolution' or (doctor_release and (
-            source == _FACTORY_GUIDANCE_SOURCE
-            or legacy_factory_guide
-            or (source == 'case_conference' and guide.get('auto_resolution') is True)
-            or (source == 'leader-repair' and linked)
-        ))
+        source in {'auto-resolution', _FACTORY_GUIDANCE_SOURCE}
+        or legacy_factory_guide
+        or (source == 'case_conference' and guide.get('auto_resolution') is True)
+        or (source == 'leader-repair' and linked)
     )
     retire_guide = warning is not None and auto_guide
     linked = linked and retire_guide
@@ -4078,7 +4114,9 @@ def reconcile_changed_production_rules(
     warning_candidates = [warning] if retire_guide else []
     question = None
     render_entry = None
-    if doctor_release:
+    retries_by_step: list[incidents.Incident] = []
+    scan_warnings = doctor_release or not (guide and not retire_guide)
+    if scan_warnings:
         agent_data = (holds.read(path, 'agents') or {}).get('steps', {})
         retries_by_step = [incidents.incident_from_data(item['incident'])
                            for item in agent_data.values() if item.get('incident')]
@@ -4106,11 +4144,12 @@ def reconcile_changed_production_rules(
             retire_guide = linked = False
         if preview:
             return bool(warning_candidates)
-        question = doctor_questions.open_question(root, slug)
-        if question and (question.get('revision') != revision or question.get('incident_key') not in keys):
-            if render_now:
-                raise ValueError('Cần xử lý câu hỏi đang chờ bác sĩ trước khi dựng.')
-            question = None
+        if doctor_release:
+            question = doctor_questions.open_question(root, slug)
+            if question and (question.get('revision') != revision or question.get('incident_key') not in keys):
+                if render_now:
+                    raise ValueError('Cần xử lý câu hỏi đang chờ bác sĩ trước khi dựng.')
+                question = None
         if render_now:
             if guide and not retire_guide:
                 raise ValueError('Dự án còn chỉ đạo đang mở ngoài lỗi cảnh báo trình bày.')
@@ -4294,7 +4333,7 @@ def reconcile_changed_production_rules(
                          product_warning_reason if product_warning_release and product_budget_repair
                          else warning_reason if linked or record.get('incident_key') in keys and doctor_release
                          else visual_reason))
-    clear_agent = doctor_release and any(retired(failure) for failure in retries_by_step)
+    clear_agent = scan_warnings and any(retired(failure) for failure in retries_by_step)
     if not (rows or render_entry or question or clear_agent):
         return False
     # Keep an inventory with the original routing identifiers, including holds that still apply.
@@ -4336,7 +4375,7 @@ def reconcile_changed_production_rules(
             ledger.pop('dispatch', None)
     for ticket_id, reason in obsolete:
         incidents.mark_ticket_obsolete(root, ticket_id, reason=reason, clear_block=False)
-    if retire_guide or (doctor_release and keys):
+    if retire_guide or (scan_warnings and keys):
         for failure in (origin, blocked, *(incidents.incident_by_key(root, slug, key) for key in keys)):
             if retired(failure) and failure.code == incidents.AGENT_LOOP_CODE:
                 incidents.release_presentation_agent_loop(root, slug, failure)
@@ -6777,6 +6816,9 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     detail = block['reason']
     failure = _blocked_incident(root, slug, layout, detail)
     if presentation_repair_released(root, slug, failure) and reconcile_changed_production_rules(root, slug, layout):
+        return 'presentation_warning'
+    if _is_post_medical_presentation_warning(layout, failure):
+        auto_resolution.release_presentation_warning(root, slug, failure)
         return 'presentation_warning'
     waiting_dev = _waiting_for_dev(failure, detail, record)
     if waiting_dev and incidents.review_stage(failure, exhausted=True):
