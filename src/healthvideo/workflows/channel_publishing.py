@@ -362,7 +362,7 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
                 raise ValueError('Empty video')
             if browser:
                 from healthvideo.workflows import tiktok_browser
-                result = tiktok_browser.upload_snapshot(stream, sha256=preview['sha256'],
+                result = tiktok_browser.upload_snapshot(stream, root=root, sha256=preview['sha256'],
                     caption=preview['caption'], privacy=privacy, authorization=authorization)
                 receipt.update(result, status='pending_verification',
                                guidance='Check the TikTok profile in your browser. Acceptance does not confirm publication; do not resend blindly.')
@@ -415,6 +415,12 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
                 from healthvideo.workflows import tiktok_browser
                 if isinstance(exc, tiktok_browser.SessionExpired):
                     tiktok_browser.invalidate_session(root, preview['account']['id'])
+                if isinstance(exc, tiktok_browser.BrowserFailure):
+                    receipt['failure_code'] = exc.code
+                    if exc.stage:
+                        receipt['failure_stage'] = exc.stage
+                    if exc.log_path:
+                        receipt['log_path'] = exc.log_path
             # Never expose provider bodies, bearer URLs, tokens or arbitrary exception text.
             receipt['error'] = 'Lượt đăng bị gián đoạn; kiểm tra trạng thái trước khi thử lại.'
         return _save(path, receipt)

@@ -2540,8 +2540,15 @@ async function loadResearchInbox(){
 
 let autoSettingsSignature = '', autoWorkSignature = '', autoSettingsBusy = false;
 const autoBusy = new Set();
+function publicationFailureLabel(r){
+  const stages = {launch_browser:'khởi động Chrome',restore_session:'khôi phục phiên đăng nhập',
+    open_upload:'mở lượt tải lên',upload_file:'tải tệp video',fill_caption:'chuẩn bị chú thích',
+    set_privacy:'thiết lập quyền hiển thị',submit:'gửi bài',confirm:'kiểm tra phản hồi TikTok'};
+  return Object.hasOwn(stages, r?.failure_stage) ? ` · Hỏng ở bước ${stages[r.failure_stage]}` : '';
+}
 function publicationLabel(r){
-  return ({posted:'Đã đăng và được nền tảng xác nhận',pending:'Đang chờ nền tảng xử lý',pending_verification:'Đã gửi, chờ xác minh trên TikTok; không gửi lại',needs_reconciliation:'Chưa rõ kết quả; kiểm tra trạng thái trước khi đăng lại',error:'Chưa đăng được. Kiểm tra kết nối và gói duyệt.',failed:'Nền tảng báo đăng thất bại'})[r?.status] || 'Chờ bác sĩ xác nhận đăng';
+  const label = ({posted:'Đã đăng và được nền tảng xác nhận',pending:'Đang chờ nền tảng xử lý',pending_verification:'Đã gửi, chờ xác minh trên TikTok; không gửi lại',needs_reconciliation:'Chưa rõ kết quả; kiểm tra trạng thái trước khi đăng lại',error:'Chưa đăng được. Kiểm tra kết nối và gói duyệt.',failed:'Nền tảng báo đăng thất bại'})[r?.status] || 'Chờ bác sĩ xác nhận đăng';
+  return label + publicationFailureLabel(r);
 }
 function renderAutoPublish(data){
   const settings = data.settings || {}, sig = JSON.stringify(settings);
@@ -2753,7 +2760,7 @@ function renderChannelPublish(){
 function renderChannelReceipt(r){
   channelReceipt = {...channelReceipt,...r};
   const labels = {posted:'Đã đăng và được nền tảng xác nhận',pending:'Đang chờ nền tảng xử lý',pending_verification:'Đã gửi, chờ xác minh trên TikTok',needs_reconciliation:'Chưa xác định kết quả · kiểm tra trạng thái trước khi đăng lại',failed:'Đăng thất bại'};
-  $('ch-receipt').textContent = (labels[r.status] || 'Chưa xác định kết quả')+' · '+(channelReceipt.receipt_id || '');
+  $('ch-receipt').textContent = (labels[r.status] || 'Chưa xác định kết quả')+publicationFailureLabel(r)+' · '+(channelReceipt.receipt_id || '');
   if(r.status === 'pending_verification') $('ch-receipt').textContent += ' · Mở TikTok kiểm tra video; không gửi lại khi chưa rõ kết quả.';
   if(r.thumbnail_status) $('ch-receipt').textContent += ' · Ảnh thu nhỏ: '+({posted:'đã tải lên',uploaded:'đã tải lên',failed:'chưa tải được; video đã đăng, không đăng lại video',not_applicable:'không áp dụng',pending:'đang chờ'}[r.thumbnail_status] || r.thumbnail_status);
   $('ch-check').hidden = !['pending','pending_verification','needs_reconciliation'].includes(r.status);

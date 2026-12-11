@@ -1,4 +1,5 @@
 import json
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -369,6 +370,53 @@ def test_browser_acceptance_remains_pending_and_never_resends(tmp_path, monkeypa
     assert pub.publication_status(tmp_path, result['receipt_id']) == result
     assert _publish(tmp_path, 'valid-slug', **options) == result
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize(('stage', 'code', 'expected_stage', 'expected_code'), [
+    ('upload_file', None, 'upload_file', 'upload_failed'),
+    ('restore_session', 'session_expired', 'restore_session', 'session_expired'),
+    ('fake-stage-secret', 'fake-code-secret', None, 'bridge_failed'),
+])
+def test_browser_failure_receipt_logs_stage_and_never_resends(
+        tmp_path, monkeypatch, stage, code, expected_stage, expected_code):
+    from healthvideo.workflows import tiktok_browser
+
+    asset = tmp_path / 'clip.mp4'
+    asset.write_bytes(b'approved')
+    preview = {'platform': 'tiktok', 'slug': 'valid-slug', 'revision': '001', 'clip_id': 'CL01',
+               'sha256': pub.sha256_file(asset), 'account': {'id': '123'}, 'caption': 'approved caption'}
+    fake = SimpleNamespace(authorized_account=lambda *a, **k: {
+        'account_id': '123', 'connection_method': 'browser_session', 'session': {'cookies': 'fake-cookie'}})
+    monkeypatch.setattr(pub, '_connections', lambda: fake)
+    monkeypatch.setattr(pub, '_validated', lambda *a: (preview, asset))
+    monkeypatch.setattr(pub, '_account', lambda *a: preview['account'])
+    monkeypatch.setattr(pub, '_tt', lambda *a: pytest.fail('No official OAuth calls'))
+    monkeypatch.setattr(tiktok_browser, '_python', lambda: asset)
+    monkeypatch.setattr(tiktok_browser, '_chrome', lambda: asset)
+    invalidated = []
+    monkeypatch.setattr(tiktok_browser, 'invalidate_session', lambda root, uid: invalidated.append(uid))
+    calls = []
+
+    def run(argv, **kwargs):
+        calls.append(argv)
+        reply = {'ok': False, 'stage': stage, 'message_safe': 'fake-message-secret'}
+        if code is not None:
+            reply['code'] = code
+        return subprocess.CompletedProcess(argv, 0, json.dumps(reply).encode(), b'')
+
+    monkeypatch.setattr(tiktok_browser, 'run_bounded', run)
+    options = {'platform': 'tiktok', 'clip_id': 'CL01', 'confirmed': True, 'privacy': 'private',
+               'expected_account_id': '123', 'music_usage_confirmed': True, 'noncommercial_confirmed': True}
+    receipt = _publish(tmp_path, 'valid-slug', **options)
+    assert receipt['status'] == 'needs_reconciliation'
+    assert receipt.get('failure_stage') == expected_stage and receipt['failure_code'] == expected_code
+    log = (tmp_path / receipt['log_path']).read_text(encoding='utf-8')
+    assert f'code={expected_code}' in log
+    assert 'fake-' not in json.dumps(receipt) + log
+    assert pub.publication_status(tmp_path, receipt['receipt_id']) == receipt
+    assert _publish(tmp_path, 'valid-slug', **options) == receipt
+    assert len(calls) == 1
+    assert invalidated == (['123'] if code == 'session_expired' else [])
 
 
 def test_publication_preview_includes_existing_receipt(approved, monkeypatch):

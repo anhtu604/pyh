@@ -1,7 +1,9 @@
 import copy
+import hashlib
 import json
 import subprocess
-from types import SimpleNamespace
+import sys
+from types import FunctionType, SimpleNamespace
 
 import pytest
 
@@ -78,20 +80,99 @@ def test_bridge_credentials_stdin_only(tmp_path, monkeypatch):
     monkeypatch.setattr(browser, '_chrome', lambda: python)
     def run(argv, **kwargs):
         assert 'SECRET' not in str(argv) + str(kwargs.get('env'))
-        assert kwargs['body']['session'] == 'SECRET'
+        assert json.loads(kwargs['input'])['session'] == 'SECRET'
         assert kwargs['env']['AUTOTOK_BROWSER'] == 'local'
-        return b'{"ok":true}'
-    monkeypatch.setattr(browser, '_run', run)
-    browser.bridge({'action': 'upload', 'session': 'SECRET'})
+        return subprocess.CompletedProcess(argv, 0, b'{"ok":true}', b'')
+    monkeypatch.setattr(browser, 'run_bounded', run)
+    browser.bridge(tmp_path, {'action': 'upload', 'session': 'SECRET'})
+    assert 'returncode=0' in next(tmp_path.glob('cache/logs/tiktok/*-upload.log')).read_text()
 
 
-def test_bounded_helper_redacts_timeout(monkeypatch):
-    def fail(*a, **k):
-        raise subprocess.TimeoutExpired('SECRET', 1, output=b'SECRET')
+@pytest.mark.parametrize('timeout', [False, True])
+def test_bridge_logs_redacted_stderr_on_exit_or_timeout(tmp_path, monkeypatch, timeout):
+    python = tmp_path / 'python.exe'
+    python.touch()
+    monkeypatch.setattr(browser, '_python', lambda: python)
+    monkeypatch.setattr(browser, '_chrome', lambda: python)
+    stderr = ('cũ\n' * 4000 + 'Cookie: preference=fake-cookie\n'
+              'stderr tail: test-only-echo\n').encode()
+
+    def fail(argv, **kwargs):
+        assert kwargs['stderr'] == subprocess.PIPE
+        if timeout:
+            raise subprocess.TimeoutExpired(argv, 600, output=b'fake-output', stderr=stderr)
+        return subprocess.CompletedProcess(argv, 7, b'fake-output', stderr)
+
     monkeypatch.setattr(browser, 'run_bounded', fail)
     with pytest.raises(ValueError) as error:
-        browser._run(['python'], body={'session': 'SECRET'}, timeout=1)
-    assert 'SECRET' not in str(error.value)
+        browser.bridge(tmp_path, {'action': 'upload', 'session': {'cookies': [{'value': 'test-only-echo'}]}})
+    assert 'test-only-echo' not in str(error.value)
+    log = next(tmp_path.glob('cache/logs/tiktok/*-upload.log')).read_text(encoding='utf-8')
+    assert 'action=upload' in log and 'duration_ms=' in log
+    assert ('timeout=true' if timeout else 'returncode=7') in log
+    tail = log.split('stderr_tail:\n', 1)[1]
+    assert len(tail.encode()) <= 8192
+    assert 'stderr tail:' in tail
+    for secret in ('fake-cookie', 'test-only-echo', 'fake-output'):
+        assert secret not in log
+
+
+def test_redacts_credential_formats_and_shortens_profile_paths():
+    stderr = (r'Chrome at C:\Users\Test User\AppData\Local\Chrome' + '\n'
+              'Cookie: custom=fake-cookie; another=fake-other\n'
+              'cookie=custom=fake-cookie-value; another=fake-other-value\n'
+              '"Authorization": Bearer fake-auth\n'
+              "{'sessionid_ss': 'fake-session', 'sid_guard': 'fake-sid', 'ttwid': 'fake-ttwid'}\n"
+              'msToken=fake-ms X-Bogus="fake-signature"\n'
+              'https://example.invalid/path?%74oken=fake-query&other=fake-param\n'
+              'GET /api?upload_id=fake-upload HTTP/1.1\n'
+              'echo fake+body/abcdefghijklmnopqrstuvwxyzABCDE\\\"tail\n'
+              f"blob={'Ab-_+/5z' * 4} digest={'a0' * 16} padded={'zX' * 15}==\n"
+              '{"session": {\n "unlabelled": "fake-stdin-value"\n}}')
+    safe = browser._redact_stderr(stderr.encode(), {'authorization': 'fake+body/abcdefghijklmnopqrstuvwxyzABCDE"tail'})
+    assert r'~\AppData\Local\Chrome' in safe
+    assert 'https://example.invalid/path' in safe
+    assert 'fake-' not in safe and 'Test User' not in safe
+    assert 'fake+' not in safe and '"tail' not in safe
+    assert 'Ab-_+/5z' not in safe and 'a0' * 16 not in safe and 'zX' * 15 not in safe
+
+
+@pytest.mark.parametrize(('step', 'module', 'function'), [
+    ('launch_browser', 'autotok.signer', 'start'),
+    ('restore_session', None, 'check_session'),
+    ('open_upload', None, 'upload'),
+    ('upload_file', 'autotok.uploader', '_transfer'),
+    ('fill_caption', 'autotok.captions', 'build_caption'),
+    ('set_privacy', 'autotok.uploader', '_payload'),
+    ('submit', 'autotok.uploader', '_publish'),
+    ('confirm', None, None),
+])
+def test_bridge_execute_reports_sdk_failure_stage(tmp_path, monkeypatch, step, module, function):
+    def fail(*args, **kwargs):
+        raise RuntimeError('fake-exception-secret')
+
+    def upload(*args, **kwargs):
+        return SimpleNamespace(video_id='invalid acceptance id', creation_id='id')
+
+    if module:
+        # Reproduce the pinned SDK traceback frame without installing or running the SDK.
+        upload = FunctionType(fail.__code__.replace(co_name=function), {'__name__': module})
+    elif function == 'upload':
+        upload = fail
+    client = SimpleNamespace(upload=upload, check_session=fail if function == 'check_session' else lambda: True)
+    monkeypatch.setitem(sys.modules, 'autotok.accounts', SimpleNamespace(Account=lambda *a, **k: object()))
+    monkeypatch.setitem(sys.modules, 'autotok.auth', SimpleNamespace(open_login_session=fail))
+    monkeypatch.setitem(sys.modules, 'autotok.uploader', SimpleNamespace(Client=lambda *a, **k: client,
+                                                                         MAX_CAPTION_LENGTH=2200))
+    video = tmp_path / 'approved.mp4'
+    video.write_bytes(b'approved')
+    monkeypatch.setenv('AUTOTOK_BROWSER', 'local')
+    monkeypatch.setenv('AUTOTOK_BROWSER_PATH', str(video))
+    reply = helper.execute({'action': 'upload', 'account_id': '123', 'session': {'cookies': cookies()},
+                            'path': str(video), 'sha256': hashlib.sha256(b'approved').hexdigest(),
+                            'privacy': 'private', 'caption': 'caption'})
+    assert reply == {'ok': False, 'code': helper.STAGE_FAILURES[step][0], 'stage': step,
+                     'message_safe': helper.STAGE_FAILURES[step][1]}
 
 
 def test_root_scoped_session_store(tmp_path, monkeypatch):
