@@ -272,6 +272,8 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .pv-prog-bar .pprog-pct{font-size:14px}
 @media (max-width:640px){.pv-prog-bar{padding:10px 14px}}
 .prow-act{grid-area:act;display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.prow [data-render-now]{max-width:min(17rem,100%);line-height:1.3;text-wrap:balance}
+.prow.awaiting-dev [data-render-now]{margin-top:8px}
 .prow-title:focus-visible,.pmenu summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
 .msteps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .msteps .bar{height:7px}
@@ -3136,6 +3138,9 @@ function renderProjects(d){
     const cls=chipClass({...p, awaiting_dev: devInfo, paused: isPaused, active_processing: ap.active});
     const done=['packaged','published_manual'].includes(p.state);
     const prog = resolveProjectProgress(p, ovp, stages);
+    const renderNowBtn = p.render_now_available
+      ? `<button type="button" class="btn primary" data-render-now="${esc(p.slug)}" data-revision="${esc(p.revision)}">Dựng ngay, lỗi trình bày để ở cổng</button>`
+      : '';
     if(devInfo){
       const openedDate = formatDevDate(devInfo.opened_at);
       return `<article class="glass prow awaiting-dev" data-row-slug="${esc(p.slug)}">
@@ -3149,6 +3154,7 @@ function renderProjects(d){
             <span class="prow-dev-summary" title="${esc(devInfo.summary)}">${esc(devInfo.summary)}</span>
             ${openedDate ? `<span class="prow-dev-date">Mở ngày ${esc(openedDate)}</span>` : ''}
           </div>
+          ${renderNowBtn}
         </div>
         <div class="prow-prog">
           ${renderProjectProgressHtml(prog)}
@@ -3177,6 +3183,10 @@ function renderProjects(d){
     more.push(`<button type="button" class="btn ghost" data-chat-project="${esc(p.slug)}" data-revision="${esc(p.revision)}">💬 Nhắn điều phối</button>`);
     more.push(`<button type="button" class="btn ghost" data-act="/api/project/${q}/folder">Mở thư mục</button>`);
     more.push(`<button type="button" class="btn danger" data-delete-project="${esc(p.slug)}">Xoá dự án</button>`);
+    if(renderNowBtn){
+      more.unshift(primary);
+      primary = renderNowBtn;
+    }
     const chipText = cls==='question' ? 'Chờ ý kiến bác sĩ'
       : (cls==='gate' ? (p.gate==='medical' ? 'Chờ bác sĩ · Duyệt y khoa' : (p.gate==='video' ? 'Chờ bác sĩ · Duyệt video' : 'Chờ bác sĩ'))
       : (cls==='bad' ? 'Lỗi cần xử lý'
@@ -3214,6 +3224,7 @@ function renderProjects(d){
   box.querySelectorAll('[data-reopen]').forEach(b=>b.onclick=()=>openReopen(d.projects.find(p=>p.slug===b.dataset.reopen)).catch(e=>toast(e.message,true)));
   box.querySelectorAll('[data-pause-project]').forEach(b=>b.onclick=()=>pauseProject(b.dataset.pauseProject, b));
   box.querySelectorAll('[data-resume-project]').forEach(b=>b.onclick=()=>resumeProject(b.dataset.resumeProject, b));
+  box.querySelectorAll('[data-render-now]').forEach(b=>b.onclick=()=>renderProjectNow(b));
   box.querySelectorAll('[data-chat-project]').forEach(b=>b.onclick=()=>openChatForProject(b.dataset.chatProject, b.dataset.revision, 'overview'));
   box.querySelectorAll('[data-delete-project]').forEach(b=>b.onclick=()=>openDeleteModal(b.dataset.deleteProject));
   box.querySelectorAll('.prow').forEach(row=>row.onclick=ev=>{
@@ -3302,6 +3313,21 @@ async function resumeProject(slug, button){
     if(pv && pv.slug === slug) await openProduct(slug, pvTab);
   }catch(e){toast(e.message, true)}
   finally{busy = false; if(button) button.disabled = false}
+}
+
+async function renderProjectNow(button){
+  if(busy) return;
+  busy = true;
+  const {renderNow: slug, revision} = button.dataset;
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Đang gửi yêu cầu dựng…';
+  try{
+    const res = await postJson(`/api/project/${encodeURIComponent(slug)}/render-now`, {expected_revision: revision});
+    toast(res.note);
+    await refresh();
+  }catch(e){toast(e.message, true)}
+  finally{busy = false; button.disabled = false; button.textContent = label}
 }
 
 function openChatForProject(slug, revision, view){

@@ -1208,7 +1208,8 @@ def reroute_r5_presentation_after_revise_product(
         record = {'revision': layout.manifest.active_revision, 'attempts': 0}
 
     warnings_only = _is_post_medical_presentation_warning(layout, failure)
-    if warnings_only and record.get('presentation_warning_key') == failure.key():
+    if warnings_only and (record.get('presentation_warning_key') == failure.key()
+                          or presentation_repair_released(root, slug, failure)):
         return 'presentation_warning'
     r5_plan = _r5_presentation_plan(layout, failure)
     detail = failure.message or failure.code
@@ -1594,6 +1595,8 @@ def _delegate_content_fix(
                    {'source': source} if source is not None else {}),
                 **({'question_id': question_id} if question_id else {}),
             })
+            if binding and _warning_origin(binding):
+                incidents.record_evidence(root, slug, binding)
             if resume_production:
                 resume_gate(project_dir, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=now)
                 resumed_production = True
@@ -3465,6 +3468,10 @@ def reconcile_delegated_dev_tickets(
         ticket_rev = str(ticket.get('revision') or '')
         if ticket_rev and ticket_rev != active_rev:
             continue
+        origin = incidents.incident_by_key(root, t_slug, ticket['incident_key']) or incidents.ticket_incident(ticket)
+        if origin and presentation_repair_released(root, t_slug, origin):
+            reconcile_changed_production_rules(root, t_slug, layout)
+            continue
 
         hold_path = holds.path_for(root, t_slug)
         repair_row = holds.read_repair(hold_path) if hold_path.is_file() else {}
@@ -3897,7 +3904,9 @@ def _warning_origin(failure: incidents.Incident | None) -> incidents.Incident | 
     details = failure.details or {}
     rule = incidents.routing_code(failure)
     if (rule.startswith(('needs_asset.', 'needs_new_visual.', 'illustration.'))
-            or any(details.get(key) for key in ('needs_asset', 'missing_assets', 'blocking_safety'))):
+            or any(details.get(key) for key in (
+                'needs_asset', 'missing', 'missing_assets', 'blocking_safety', 'requires_medical_change',
+            ))):
         return None
     if details.get('findings'):
         return failure if presentation_warning_only(failure) else None
@@ -3915,46 +3924,212 @@ def _warning_origin(failure: incidents.Incident | None) -> incidents.Incident | 
     return None
 
 
-def reconcile_changed_production_rules(root: Path, slug: str, layout) -> bool:
-    """Reconcile saved routing at the first worker dispatch after startup or resume."""
+def presentation_repair_released(root: Path, slug: str, failure: incidents.Incident) -> bool:
+    if _warning_origin(failure) is None:
+        return False
+    release = holds.read(holds.path_for(root, slug), 'render_now') or {}
+    return release.get('revision') == failure.revision
+
+
+def _render_now_blocker(failure: incidents.Incident) -> str:
+    from healthvideo.workflows.gate_review import is_presentation_warning
+
+    rules = [str(row['rule']) for row in (failure.details or {}).get('findings') or ()
+             if isinstance(row, dict) and row.get('rule') and not is_presentation_warning(row['rule'])]
+    return ', '.join(rules) or failure.message or failure.code
+
+
+def _check_render_now_inputs(layout) -> None:
+    from healthvideo.assets import referenced_evidence_assets
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.domain.gate_review import GateKind
+    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.render.input import with_shot_illustrations
+    from healthvideo.workflows.gate_review import (
+        load_r5_revision_assets,
+        require_current_approval,
+        video_qa_blockers,
+    )
+
+    revision = layout.artifact_root
+    blockers = video_qa_blockers(revision)
+    if blockers:
+        raise ValueError('Bản dựng có lỗi chặn: ' + '; '.join(blockers))
+    board = Storyboard.model_validate(
+        read_yaml(revision / 'storyboard/storyboard.yaml'), context={'allow_legacy_render_parity': True},
+    )
+    board = with_shot_illustrations(board, load_asset_manifest(revision / 'assets/asset-manifest.yaml'))
+    missing = {ref.path for scene in board.scenes for ref in scene.visual_assets
+               if not (revision / ref.path).is_file()}
+    missing.update(name for name, path in referenced_evidence_assets(revision, board).items() if not path.is_file())
+    if missing:
+        raise ValueError('Thiếu file ảnh: ' + ', '.join(sorted(missing)))
+    require_current_approval(
+        revision, GateKind.MEDICAL,
+        missing_error='Chưa có phê duyệt y khoa cho revision này.',
+        kind_error='Hồ sơ phê duyệt y khoa không hợp lệ.',
+        stale_error='Phê duyệt y khoa của revision này đã hết hiệu lực.',
+    )
+    if board.quality_profile == 'r5_v1':
+        load_r5_revision_assets(revision, board)
+    finding = storyboard_design.r5_presentation_incident(revision, project_dir=layout.project_dir)
+    if finding and _warning_origin(finding) is None:
+        raise ValueError('Storyboard có lỗi chặn: ' + _render_now_blocker(finding))
+    for issue in auto_resolution.review_issues(revision, 'product'):
+        if issue.get('blocking_safety') or issue.get('requires_medical_change'):
+            raise ValueError('Trạm 12 còn lỗi an toàn: ' + str(issue.get('problem') or issue.get('issue_id')))
+    if change_request.pending(layout.project_dir):
+        raise ValueError('Dự án còn yêu cầu sửa đang mở của bác sĩ.')
+
+
+def _record_render_now(root: Path, slug: str, revision: str) -> dict:
+    path = root / 'topics/logs/presentation-warning-decisions.jsonl'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry = {'action': 'render_now', 'slug': slug, 'project': slug, 'revision': revision,
+             'date': datetime.now(UTC).isoformat()}
+    # The log can outlive an interrupted request. Reuse its decision on retry.
+    if path.is_file():
+        with path.open(encoding='utf-8') as stream:
+            for line in stream:
+                try:
+                    prior = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(prior, dict) and all(prior.get(key) == entry[key] for key in ('action', 'slug', 'revision')):
+                    return prior
+    with path.open('ab', buffering=0) as stream:
+        stream.write((json.dumps(entry, ensure_ascii=False) + '\n').encode('utf-8'))
+    return entry
+
+
+def reconcile_changed_production_rules(
+    root: Path, slug: str, layout, *, render_now: bool = False, preview: bool = False,
+) -> bool:
+    """Reconcile saved routing at dispatch or apply a doctor-requested presentation release."""
     from healthvideo.visuals.illustration import select_provider
     from healthvideo.workflows import external_revision
 
     path = holds.path_for(root, slug)
-    if (layout.manifest.state not in _PRODUCTION_WARNING_STATES
-            or path.with_name('paused.yaml').is_file()
-            or external_revision.is_external(layout.artifact_root)):
-        return False
     revision = layout.manifest.active_revision
+    if (layout.manifest.state not in _PRODUCTION_WARNING_STATES
+            or (not render_now and path.with_name('paused.yaml').is_file())
+            or external_revision.is_external(layout.artifact_root)):
+        if render_now and not preview:
+            raise ValueError('Dự án này không có bước dựng nội bộ để tiếp tục.')
+        return False
+    if render_now and layout.manifest.state != WorkflowState.PRODUCTION_IN_PROGRESS:
+        if not preview:
+            raise ValueError('Chỉ có thể dựng ngay khi dự án đang ở khâu dựng video.')
+        return False
     guide_path = path.with_name('leader-guidance.yaml')
     try:
+        release = holds.read(path, 'render_now') or {}
+        already_released = release.get('revision') == revision
+        if preview and already_released:
+            return False
         guide = persisted_guidance.read(guide_path, layout.project_dir, revision, verify_input=False) or {}
         block = holds.block(root, slug)
-        if not (guide or block or path.is_file()):
+        if not (render_now or guide or block or path.is_file()):
             return False
         blocked = _blocked_incident(root, slug, layout, block['reason']) if block else None
         production = production_incident(root, slug)
         prior_audit = holds.read(path, 'rule_reconciliation') or {}
         record = holds.read_repair(path)
     except (FileNotFoundError, ValueError, KeyError, TypeError, yaml.YAMLError):
+        if render_now and not preview:
+            raise ValueError('Không đọc được chỉ đạo hoặc trạng thái chặn của revision này.') from None
         return False  # The normal decision path owns malformed saved state.
     record = record if record.get('revision') == revision else {}
     delegation = record.get('delegation') or {}
+    linked = bool(guide and delegation.get('step') == guide.get('step')
+                  and delegation.get('brief') == guide.get('brief'))
     origin_key = (guide.get('origin') or {}).get('incident_key')
     origin = incidents.incident_by_key(root, slug, origin_key) if origin_key else None
+    doctor_release = render_now or already_released
+    if origin is None and doctor_release and origin_key and linked and record.get('incident_key'):
+        origin = incidents.incident_by_key(root, slug, record['incident_key'])
     warning = _warning_origin(origin) if origin and origin.revision == revision else None
-    retire_guide = warning is not None and guide.get('source') == 'auto-resolution'
-    linked = bool(retire_guide and delegation.get('step') == guide.get('step')
-                  and delegation.get('brief') == guide.get('brief'))
+    auto_guide = guide.get('source') == 'auto-resolution' or (
+        doctor_release and not guide.get('question_id') and (
+            guide.get('auto_resolution') is True
+            or (linked and guide.get('source') in {None, 'leader-repair'})
+        )
+    )
+    retire_guide = warning is not None and auto_guide
+    linked = linked and retire_guide
     keys = {origin.key()} if retire_guide else set()
     if linked and record.get('incident_key'):
         keys.add(record['incident_key'])
+
+    ticket_rows = [
+        ticket for ticket in incidents.open_tickets(root)
+        if ticket['slug'] == slug and ticket['revision'] in {None, '', revision}
+    ] if retire_guide or block or production or prior_audit or render_now or already_released else []
+    warning_candidates = [warning] if retire_guide else []
+    question = None
+    render_entry = None
+    if doctor_release:
+        agent_data = (holds.read(path, 'agents') or {}).get('steps', {})
+        retries_by_step = [incidents.incident_from_data(item['incident'])
+                           for item in agent_data.values() if item.get('incident')]
+        ticket_failures = [
+            incidents.ticket_incident(ticket) if ticket.get('details') else
+            incidents.incident_by_key(root, slug, ticket['incident_key']) or incidents.ticket_incident(ticket)
+            for ticket in ticket_rows if ticket['revision'] == revision
+        ]
+        active_failures = [failure for failure in (blocked, production, *retries_by_step, *ticket_failures)
+                           if failure and failure.revision == revision]
+        for failure in active_failures:
+            candidate = _warning_origin(failure)
+            if candidate:
+                keys.add(failure.key())
+                warning_candidates.append(candidate)
+        # A stored finding with its own rule evidence takes precedence over a linked assignment key.
+        for failure in active_failures:
+            details = failure.details or {}
+            if (failure.code != incidents.AGENT_LOOP_CODE or details.get('findings')
+                    or details.get('needs_asset') or details.get('missing') or details.get('missing_assets')
+                    or details.get('blocking_safety') or details.get('requires_medical_change')
+                    ) and not _warning_origin(failure):
+                keys.discard(failure.key())
+        if retire_guide and origin.key() not in keys:
+            retire_guide = linked = False
+        if preview:
+            return bool(warning_candidates)
+        question = doctor_questions.open_question(root, slug)
+        if question and (question.get('revision') != revision or question.get('incident_key') not in keys):
+            if render_now:
+                raise ValueError('Cần xử lý câu hỏi đang chờ bác sĩ trước khi dựng.')
+            question = None
+        if render_now:
+            if guide and not retire_guide:
+                raise ValueError('Dự án còn chỉ đạo đang mở ngoài lỗi cảnh báo trình bày.')
+            for failure in active_failures:
+                if failure.key() not in keys:
+                    raise ValueError('Dự án còn lỗi chặn: ' + _render_now_blocker(failure))
+            for ticket in ticket_rows:
+                if ticket['revision'] != revision or ticket['incident_key'] not in keys:
+                    raise ValueError('Dự án còn phiếu lỗi chặn: ' + str(ticket.get('cause') or ticket['code']))
+            if record.get('phase') in {'awaiting_dev', 'needs_attention', 'diagnosing', 'repair_failed'} and (
+                record.get('incident_key') not in keys
+            ):
+                raise ValueError('Dự án còn lỗi đang chờ xử lý: ' + str(record.get('attention_reason') or record['phase']))
+            _check_render_now_inputs(layout)
+            if not (warning_candidates or already_released):
+                raise ValueError('Revision này không có lỗi trình bày đang mở.')
+            if not already_released:
+                if not product_review.reset_cycle_for_rebuild(layout.project_dir, reason='render_now'):
+                    raise ValueError('Đang cập nhật kết quả Trạm 12. Hãy thử lại khi lượt hiện tại kết thúc.')
+                render_entry = _record_render_now(root, slug, revision)
+                if (review_budget.enabled(layout.artifact_root)
+                        and review_budget.review_budget_status(layout.artifact_root, 'product')['exhausted']):
+                    _grant_doctor_review_round(layout, 'product', f'render_now:{revision}')
 
     def exhausted(failure):
         return (failure is not None and failure.revision == revision
                 and incidents.routing_code(failure) in visual_review.EXHAUSTED_CODES)
 
-    visual_failures = [failure for failure in (blocked, production) if exhausted(failure)]
+    visual_failures = [failure for failure in (blocked, production) if exhausted(failure)] if not render_now else []
     index = layout.artifact_root / visual_review.CANDIDATES
     retries = {}
     candidate_index = {}
@@ -3975,7 +4150,10 @@ def reconcile_changed_production_rules(root: Path, slug: str, layout) -> bool:
     def note(item, action, reason):
         return {'item': item, 'action': action, 'reason': reason}
 
-    warning_reason = 'Tiêu chí trình bày được hiển thị ở cổng video.'
+    warning_reason = (
+        'Bác sĩ yêu cầu dựng ngay và xem cảnh báo trình bày ở cổng video.'
+        if doctor_release else 'Tiêu chí trình bày được hiển thị ở cổng video.'
+    )
     visual_reason = (
         f'Cấp một lượt tạo ảnh qua {" → ".join(provider.names)} cho '
         + ', '.join(f'{asset} (nguồn cũ {source})' for asset, source in sorted(retries.items()))
@@ -3991,14 +4169,14 @@ def reconcile_changed_production_rules(root: Path, slug: str, layout) -> bool:
     clear_block = retired(blocked)
     clear_production = retired(production)
     for section, failure, clear in (('block', blocked, clear_block), ('production', production, clear_production)):
-        if failure and (retire_guide or visual_failures):
+        if failure and (retire_guide or visual_failures or (keys and doctor_release)):
             reason = visual_reason if exhausted(failure) else warning_reason if clear else 'Giữ lỗi độc lập.'
             rows.append(note(f'holds.yaml/{section}', 'released' if clear else 'kept', reason))
 
     obsolete = []
-    if retire_guide or visual_failures or prior_audit:
-        for ticket in incidents.open_tickets(root):
-            if ticket['slug'] != slug or ticket['revision'] != revision:
+    if keys or visual_failures or prior_audit:
+        for ticket in ticket_rows:
+            if ticket['revision'] != revision:
                 continue
             audited = prior_audit.get(f"{revision}/{ticket['id']}", {})
             pending_release = (
@@ -4022,17 +4200,22 @@ def reconcile_changed_production_rules(root: Path, slug: str, layout) -> bool:
 
     old_missing = set(record.get('needs_asset_missing') or ())
     clear_repair = bool(record and (
-        linked or record.get('incident_key') in keys
+        (linked and not record.get('incident_key')) or record.get('incident_key') in keys
         or (old_missing and old_missing <= retries.keys() and not record.get('needs_asset_files'))
         or any(Path(str(record.get('doctor_decision_ticket') or '')).stem == ticket_id
                for ticket_id, _ in obsolete)
     ))
     if clear_repair:
-        rows.append(note('holds.yaml/repair', 'released', warning_reason if linked else visual_reason))
-    if not rows:
+        rows.append(note('holds.yaml/repair', 'released',
+                         warning_reason if linked or record.get('incident_key') in keys and doctor_release
+                         else visual_reason))
+    clear_agent = doctor_release and any(retired(failure) for failure in retries_by_step)
+    if not (rows or render_entry or question or clear_agent):
         return False
     # Keep an inventory with the original routing identifiers, including holds that still apply.
     with holds.edit(path) as ledger:
+        if render_entry:
+            ledger['render_now'] = render_entry
         audit = ledger.setdefault('rule_reconciliation', {})
         for row in rows:
             audit[f"{revision}/{row['item']}"] = row
@@ -4057,15 +4240,18 @@ def reconcile_changed_production_rules(root: Path, slug: str, layout) -> bool:
             ledger.pop('dispatch', None)
     for ticket_id, reason in obsolete:
         incidents.mark_ticket_obsolete(root, ticket_id, reason=reason, clear_block=False)
-    if retire_guide:
+    if retire_guide or (doctor_release and keys):
         for failure in (origin, blocked, *(incidents.incident_by_key(root, slug, key) for key in keys)):
             if retired(failure) and failure.code == incidents.AGENT_LOOP_CODE:
                 incidents.release_presentation_agent_loop(root, slug, failure)
-        if not record or clear_repair:
-            auto_resolution.release_presentation_warning(root, slug, warning, clear_holds=False)
-        if persisted_guidance.read(guide_path, layout.project_dir, revision, verify_input=False) == guide:
-            guide_path.unlink(missing_ok=True)
-    return bool(retire_guide or clear_block or clear_production or clear_repair or obsolete)
+        if warning_candidates and (not record or clear_repair):
+            auto_resolution.release_presentation_warning(root, slug, warning_candidates[0], clear_holds=False)
+    if question:
+        doctor_questions.supersede(root, slug, expected_id=question['id'], reason=warning_reason)
+    if retire_guide and persisted_guidance.read(guide_path, layout.project_dir, revision, verify_input=False) == guide:
+        guide_path.unlink(missing_ok=True)
+    return bool(retire_guide or clear_block or clear_production or clear_repair or obsolete
+                or render_entry or question or clear_agent)
 
 
 def recover_auto_resolution_tickets(root: Path, slug: str, layout) -> bool:
@@ -6491,6 +6677,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         return 'idle'
     detail = block['reason']
     failure = _blocked_incident(root, slug, layout, detail)
+    if presentation_repair_released(root, slug, failure) and reconcile_changed_production_rules(root, slug, layout):
+        return 'presentation_warning'
     waiting_dev = _waiting_for_dev(failure, detail, record)
     if waiting_dev and incidents.review_stage(failure, exhausted=True):
         record.pop('dev_ticket', None)

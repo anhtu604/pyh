@@ -1671,6 +1671,8 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
                 payload["target_sha256"] = target_sha
         payload["evidence"] = sorted(set((existing or {}).get("evidence", [])).union(incident.evidence))
         payload["files"] = sorted(set((existing or {}).get("files", [])).union(files))
+        if (incident.details or {}).get("findings"):
+            payload["details"] = incident.details
         if (existing is None or existing["status"] not in {"open", "wontfix"}) and (
             paths := ticket_asset_paths(payload)
         ):
@@ -1933,7 +1935,14 @@ def _populate_ticket_incident(entry: dict, ticket: Mapping[str, Any]) -> None:
             "klass": str(ticket.get("klass") or "code_defect"),
             "message": str(ticket.get("cause") or ""),
             "evidence": list(ticket.get("evidence") or ()),
+            **({"details": ticket["details"]} if ticket.get("details") else {}),
         }
+
+
+def ticket_incident(ticket: Mapping[str, Any]) -> Incident | None:
+    entry: dict[str, Any] = {}
+    _populate_ticket_incident(entry, ticket)
+    return incident_from_data(entry["incident"]) if entry else None
 
 
 def _record_ticket_release(root: Path, ticket: dict[str, Any]) -> None:

@@ -544,12 +544,16 @@ def auto_resolve(
     project = root / 'projects' / slug
     layout = resolve_project_layout(project) if (project / 'project.yaml').is_file() else None
     if layout and failure.revision == layout.manifest.active_revision:
+        from healthvideo.workflows.repair_service import presentation_repair_released
+
         stage = stage or incidents.review_stage(failure)
         issues = issues or (review_issues(layout.artifact_root, stage) if stage else ())
         if _locked_content((layout.artifact_root / MEDICAL_APPROVAL).is_file(), failure, issues):
             if retry_existing:
                 return Resolution()
             return _ask_medical(root, slug, failure, issues)
+        if presentation_repair_released(root, slug, failure):
+            return Resolution()
     else:
         layout, route = None, None
 

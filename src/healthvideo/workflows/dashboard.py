@@ -39,6 +39,7 @@ from healthvideo.env import child_env, hide_child_consoles
 from healthvideo.process import is_same_process, process_token, resolve_pnpm_argv
 from healthvideo.project_codes import project_codes
 from healthvideo.storage.files import read_yaml, write_text_atomic, write_yaml_atomic
+from healthvideo.storage.project_layout import ProjectLayout
 from healthvideo.storage.queue import load_queue
 from healthvideo.workflows import (
     app_update,
@@ -1317,6 +1318,17 @@ def _awaiting_dev(root: Path, slug: str, revision: str) -> dict | None:
             'opened_at': ticket['opened_at']}
 
 
+def _render_now_available(root: Path, path: Path, project: ProjectManifestV2, revision: Path) -> bool:
+    if project.state is not WorkflowState.PRODUCTION_IN_PROGRESS or not revision.is_dir():
+        return False
+    try:
+        return repair_service.reconcile_changed_production_rules(
+            root, path.name, ProjectLayout(path, revision, '2.0', project), render_now=True, preview=True,
+        )
+    except (OSError, TypeError, ValueError, KeyError, yaml.YAMLError):
+        return False
+
+
 def overview(
     root: Path,
     *,
@@ -1518,6 +1530,7 @@ def overview(
             'doctor_question': open_q,
             'awaiting_dev': _awaiting_dev(root, path.name, project.active_revision),
             'paused': is_paused,
+            'render_now_available': _render_now_available(root, path, project, rev_dir),
             'is_running': is_running,
             'in_queue': path.name in queue_dates,
             'repair': _project_repair_summary(root, path.name, role_names),
@@ -1666,7 +1679,8 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
             updated_dt=mtime_dt,
             render_logs=render_logs,
         )
-        gate_locs = _gate_locations(path / 'revisions' / project.active_revision, gate)
+        rev_dir = path / 'revisions' / project.active_revision
+        gate_locs = _gate_locations(rev_dir, gate)
         items.append({
             'slug': path.name,
             'code': codes[path.name],
@@ -1689,6 +1703,7 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
             'doctor_question': open_q,
             'awaiting_dev': _awaiting_dev(root, path.name, project.active_revision),
             'paused': is_paused,
+            'render_now_available': _render_now_available(root, path, project, rev_dir),
             'progress': progress_info,
             'handler': project_handler(
                 root, path.name, gate=gate, paused=is_paused and not gate, blocked_note=note,
@@ -3566,10 +3581,29 @@ class DashboardServer(ThreadingHTTPServer):
             if key in self.actions:
                 return self.actions[key]()
         if len(parts) == 4 and parts[0] == 'api' and parts[1] == 'project':
+            if parts[3] == 'render-now':
+                return render_project_now(self.root, parts[2], body or {})
             key = f'project/{parts[3]}'
             if key in self.actions:
                 return self.actions[key](parts[2], body or {})
         raise LookupError('Không có thao tác này')
+
+
+def render_project_now(root: Path, slug: str, body: dict) -> dict:
+    with dashboard_operations._MUTATION_LOCK:
+        layout = dashboard_operations.project_layout(root, slug)
+        dashboard_operations._assert_safe_project_tree(root, slug)
+        if body.get('expected_revision') != layout.manifest.active_revision:
+            raise ValueError('Revision đã thay đổi. Tải lại dự án trước khi dựng.')
+        if repair_service._active(root, slug):
+            raise ValueError('Dự án đang xử lý một lượt. Hãy thử lại khi lượt này kết thúc.')
+        try:
+            repair_service.reconcile_changed_production_rules(root, slug, layout, render_now=True)
+        except yaml.YAMLError as error:
+            raise ValueError('Hồ sơ dựng có tệp YAML sai định dạng. Kiểm tra lại dữ liệu revision.') from error
+        resumed = dashboard_operations.resume_project(root, slug)['resumed']
+    return {'slug': slug, 'revision': layout.manifest.active_revision, 'resumed': resumed, 'paused': False,
+            'note': 'Đã yêu cầu dựng lại. Cảnh báo trình bày sẽ hiện ở cổng video.'}
 
 
 def answer_doctor_question(root: Path, slug: str, body: dict) -> dict:

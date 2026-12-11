@@ -970,7 +970,7 @@ def illustration_integrity_findings(
                     "shot": shot_id,
                     "rule": "visual.illustration_reuse",
                     "message": (
-                        f"dùng ảnh minh họa riêng cho cảnh {scene_id} hoặc chuyển sang TakeawayCard; "
+                        f"tạo ảnh minh họa mới cho cảnh {scene_id} với prompt khác biệt theo profiles/illustration.yaml; "
                         f"ảnh '{asset_path}' đã dùng ở {kept} (mỗi ảnh minh họa chỉ dùng 1 cảnh chính)"
                     ),
                 })
@@ -1022,7 +1022,7 @@ def illustration_integrity_findings(
                 "severity": "error",
                 "message": (
                     f"ảnh '{dup_path}' trùng nội dung/byte với '{origin}'; "
-                    "tạo ảnh mới với prompt khác biệt rõ cho cảnh này hoặc dùng thẻ chữ TakeawayCard"
+                    "tạo ảnh mới với prompt khác biệt rõ cho cảnh này theo profiles/illustration.yaml"
                 ),
             })
 
@@ -1044,7 +1044,8 @@ def illustration_integrity_findings(
                 "severity": "warning",
                 "message": (
                     f"hai ảnh dùng chung prompt trong asset-manifest.yaml: '{dup_path}' và '{origin}' "
-                    "(ảnh trên đĩa khác byte nên không chặn dựng; nên ghi lại prompt phân biệt cho rõ nguồn gốc)"
+                    "(ảnh trên đĩa khác byte nên không chặn dựng); "
+                    "tạo ảnh mới với prompt riêng cho từng cảnh theo profiles/illustration.yaml"
                 ),
             })
 
@@ -1071,7 +1072,8 @@ def illustration_integrity_findings(
                                 "rule": "visual.illustration_prompt_mismatch",
                                 "message": (
                                     f"ảnh minh họa '{ap}' thiếu mô tả nội dung cụ thể trong prompt; "
-                                    f"viết prompt mô tả rõ hình ảnh khớp ý shot {shot.id}"
+                                    f"tạo ảnh mới với prompt riêng mô tả rõ hình ảnh khớp ý shot {shot.id} "
+                                    "theo profiles/illustration.yaml"
                                 ),
                             })
                             continue
@@ -1083,7 +1085,8 @@ def illustration_integrity_findings(
                                 "rule": "visual.illustration_prompt_mismatch",
                                 "message": (
                                     f"mô tả ảnh '{ap}' ({', '.join(sorted(prompt_domains))}) không khớp ý "
-                                    f"shot {shot.id} ({', '.join(sorted(intent_domains))}); viết lại prompt khớp lời đọc hoặc đổi sang TakeawayCard"
+                                    f"shot {shot.id} ({', '.join(sorted(intent_domains))}); "
+                                    "tạo ảnh mới với prompt riêng khớp lời đọc theo profiles/illustration.yaml"
                                 ),
                             })
             else:
@@ -1100,7 +1103,7 @@ def illustration_integrity_findings(
                             "rule": "visual.illustration_prompt_mismatch",
                             "message": (
                                 f"mô tả ảnh '{ref.path}' không khớp nội dung cảnh {scene.id}; "
-                                "viết lại prompt khớp lời đọc cảnh"
+                                "tạo ảnh mới với prompt riêng khớp lời đọc cảnh theo profiles/illustration.yaml"
                             ),
                         })
 
@@ -1844,7 +1847,8 @@ def validate_r5_contract(
                     for scene_id, shot_id, s_start, s_end in entries[R5_MAX_ASSET_SCENES:]:
                         message = (
                             f"dùng hình khác, hình '{asset_path}' đã dùng ở {kept} "
-                            f"(tối đa {R5_MAX_ASSET_SCENES} cảnh)"
+                            f"(tối đa {R5_MAX_ASSET_SCENES} cảnh). Nếu cần ảnh minh họa, tạo ảnh mới "
+                            "với prompt riêng theo profiles/illustration.yaml"
                         )
                         component_findings.append({
                             "scenes": [scene_id],
