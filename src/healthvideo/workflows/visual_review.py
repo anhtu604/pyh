@@ -481,6 +481,24 @@ def _fallback_subject(board: Storyboard, scenes: list[str]) -> str | None:
             else 'joint_fluid_urate_to_inflammation')
 
 
+def _raise_safety_stop(root: Path, report_path: Path, report: Mapping[str, Any]) -> None:
+    rows = [row for row in report.get('scenes') or () if isinstance(row, Mapping) and row.get('blocking_safety')]
+    if not report.get('blocking_safety') and not rows:
+        return
+    scenes = sorted({str(row['scene']) for row in rows if row.get('scene')})
+    reason = str(report.get('blocking_reason') or '; '.join(str(row.get('reason') or '') for row in rows)).strip()
+    try:
+        file = report_path.relative_to(root).as_posix()
+    except ValueError:
+        file = REPORT
+    raise incidents.validation_error(
+        'visual_review', 'visual_review.editorial_stop',
+        incidents.Target(file=file, scene=scenes[0] if len(scenes) == 1 else None),
+        f"blocking_safety: {', '.join(scenes) or 'toàn bộ'}; cần bác sĩ kiểm tra hình. {reason}".strip(),
+        klass='content_quality', details={'blocking_safety': True, 'scenes': scenes},
+    )
+
+
 @review_budget.serialized_record
 def _consume_report(
     root: Path,
@@ -505,6 +523,9 @@ def _consume_report(
             sha256_file(root / sheet['path']) != sheet['sha256']
         ):
             raise ValueError('Visual review requires current rendered contact sheet')
+    # A safety stop may end the review early (prompt: "ghi blocking_safety và dừng"),
+    # so route it as a content stop before the completeness checks.
+    _raise_safety_stop(root, report_path, report)
     pending = [a for a in data['assets']
                if data.get('stale_review_count') or (not a.get('selected') and not a.get('fallback'))]
     required = {c['path'] for a in pending for c in a['candidates']} | {s['path'] for s in sheets}

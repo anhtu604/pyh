@@ -727,6 +727,32 @@ def test_followup_visual_review_preserves_accepted_scene(tmp_path, change):
             assert saved['dropped_issues'][0]['reason']
 
 
+def test_early_safety_stop_routes_as_content_stop_not_code_defect(tmp_path):
+    # PYH-001 rev 004 (2026-12-11 22:43): the reviewer stopped on a medical-safety doubt
+    # with a report-level flag, no scenes and only part of the images inspected.
+    from healthvideo.workflows import incidents
+    from healthvideo.workflows.visual_review import (
+        CANDIDATES,
+        REPORT,
+        ensure_candidates,
+    )
+
+    manifest = AssetManifest.model_validate({'assets': [illustration_record()]})
+    ensure_candidates(tmp_path, _board(), manifest, generate=_generate)
+    submit(tmp_path)
+    report = read_yaml(tmp_path / REPORT)
+    report.update(blocking_safety=True, blocking_reason='Mũi tên gợi khối u hút cơ, trái lời N14.',
+                  scenes=[], inspected_images=[read_yaml(tmp_path / CANDIDATES)['contact_sheet']['path']])
+    write_yaml_atomic(tmp_path / REPORT, report)
+    with pytest.raises(incidents.ValidationIncidentError) as caught:
+        ensure_candidates(tmp_path, _board(), manifest, generate=_generate)
+    incident = caught.value.incident
+    assert incident.code == 'visual_review.editorial_stop'
+    assert incident.klass == 'content_quality'
+    assert incidents.review_stage(incident) == 'visual'
+    assert 'khối u hút cơ' in incident.message
+
+
 def test_reapproved_narration_invalidates_visual_review(tmp_path):
     from healthvideo.workflows.visual_review import (
         REPORT,
