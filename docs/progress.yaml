@@ -1,5 +1,5 @@
 version: 1
-updated: '2026-12-06'
+updated: '2026-12-11'
 phases:
 - id: R1
   title: Hoàn thiện xưởng trước khi làm video mới
@@ -8,44 +8,58 @@ phases:
     title: Dừng và lưu trữ toàn bộ pilot cũ
     status: done
     owner: codex
-    note: '2026-11-14 theo yêu cầu bác sĩ: xưởng dừng, queue rỗng; hai project và log riêng giữ ở cache/pilot-archive/2026-11-14; không xóa dữ liệu'
+    note: '2026-11-14 theo yêu cầu bác sĩ: xưởng dừng, queue rỗng; hai project và
+      log riêng giữ ở cache/pilot-archive/2026-11-14; không xóa dữ liệu'
   - id: R1.2
     title: Chuẩn hóa skill và hợp đồng công việc từng agent
     status: done
     owner: codex
-    note: 11 skill và 6 prompt đồng bộ; kiểm độc lập 5 nhóm tình huống, review đạt; 117 test liên quan đạt và Ruff sạch; chưa nghiệm thu runtime/video
+    note: 11 skill và 6 prompt đồng bộ; kiểm độc lập 5 nhóm tình huống, review đạt;
+      117 test liên quan đạt và Ruff sạch; chưa nghiệm thu runtime/video
   - id: R1.3
     title: Phân model ban đầu và kiểm mẫu biên kịch/kiểm duyệt
     status: done
     owner: codex
-    note: Sol viết, Carbon high y khoa, Carbon medium kiểm duyệt/hình/dựng, Hydrogen việc nhẹ, Sonnet chấm sản phẩm; 2 mẫu viết và 1 mẫu critic thật; vai khác chưa
+    note: Sol viết, Carbon high y khoa, Carbon medium kiểm duyệt/hình/dựng, Hydrogen
+      việc nhẹ, Sonnet chấm sản phẩm; 2 mẫu viết và 1 mẫu critic thật; vai khác chưa
       benchmark, không Opus/astra
   - id: R1.4
     title: Sửa khả năng phục hồi lỗi runtime và cô lập chủ đề của xưởng
     status: done
     owner: codex
-    note: '8c9fa8f: timeout + dọn process tree theo token, retry/hold agent bền vững theo fingerprint, cô lập lỗi từng chủ đề, tách lỗi công cụ khỏi cổng duyệt'
+    note: '8c9fa8f: timeout + dọn process tree theo token, retry/hold agent bền vững
+      theo fingerprint, cô lập lỗi từng chủ đề, tách lỗi công cụ khỏi cổng duyệt'
   - id: R1.5
     title: Kiểm model trên bộ tình huống riêng từng vai trước sản xuất
     status: done
     owner: codex
-    note: 'Vá exclude_slots trong src/healthvideo/agents.py không rơi về list(slots) khi hết ứng viên critic (+2 unit test). Đã đo CLI 7 lượt thật tại cache/dev-lead/model-benchmark/2026-11-15/: writer Sol/Carbon TOFU/MOFU/BOFU, script_critic chấm mù + bắt đủ 5 bẫy C, medical_expert tra Europe PMC PMC13671609, art_director đọc pixel PNG, editor kiểm ArterySection.tsx, coordinator timeout agy tự failover codex. Xem docs/reference/agent-model-evaluation.md.'
+    note: 'Vá exclude_slots trong src/healthvideo/agents.py không rơi về list(slots)
+      khi hết ứng viên critic (+2 unit test). Đã đo CLI 7 lượt thật tại cache/dev-lead/model-benchmark/2026-11-15/:
+      writer Sol/Carbon TOFU/MOFU/BOFU, script_critic chấm mù + bắt đủ 5 bẫy C, medical_expert
+      tra Europe PMC PMC13671609, art_director đọc pixel PNG, editor kiểm ArterySection.tsx,
+      coordinator timeout agy tự failover codex. Xem docs/reference/agent-model-evaluation.md.'
   - id: R1.6
     title: Hoạt cảnh nhân viên theo trạng thái làm việc và nghỉ thật
     status: done
     owner: agy
-    note: '8c9fa8f + vá UI: xưởng isometric theo thực thi đã xác minh (.production-running/PID token), 9 hoạt cảnh vai + dáng nghỉ/chờ/lỗi/offline, giảm chuyển động,
-      sửa tràn chữ'
+    note: '8c9fa8f + vá UI: xưởng isometric theo thực thi đã xác minh (.production-running/PID
+      token), 9 hoạt cảnh vai + dáng nghỉ/chờ/lỗi/offline, giảm chuyển động, sửa tràn
+      chữ'
   - id: R1.7
     title: Gỡ giới hạn nội dung cứng và tách biên kịch khỏi kỹ thuật dựng
     status: done
     owner: agy
-    note: outline flexible_v1 gỡ khóa cứng 10–25 phút; tách draft-script, storyboard_design và voice_prep chạy song song trước script_review
+    note: outline flexible_v1 gỡ khóa cứng 10–25 phút; tách draft-script, storyboard_design
+      và voice_prep chạy song song trước script_review
   - id: R1.8
     title: Kiểm khói bước dựng (VRAM/render) và chốt giọng phát âm trước pilot
     status: done
     owner: codex
-    note: 'profiles/voice.yaml giữ speech-2.8-hd; profiles/pronunciation.vi.yaml v3 đã bỏ needs_doctor_review cả 9 mục theo bác sĩ 2026-11-15. Vibi TTS 110 ký tự (6.84s WAV) + Whisper align 19 từ (match_ratio 0.632, flagged 7 từ ghép âm để bác sĩ nghe ở Video Gate). PYH_REAL_RENDER_SMOKE=1 pytest tests/e2e/test_real_production_smoke.py đạt 1 passed (83.41s).'
+    note: profiles/voice.yaml giữ speech-2.8-hd; profiles/pronunciation.vi.yaml v3
+      đã bỏ needs_doctor_review cả 9 mục theo bác sĩ 2026-11-15. Vibi TTS 110 ký tự
+      (6.84s WAV) + Whisper align 19 từ (match_ratio 0.632, flagged 7 từ ghép âm để
+      bác sĩ nghe ở Video Gate). PYH_REAL_RENDER_SMOKE=1 pytest tests/e2e/test_real_production_smoke.py
+      đạt 1 passed (83.41s).
 - id: C2
   title: Công ty Tự hành PYH 2.0 — 15 nhân sự, Song song & Phân tích kênh
   tasks:
@@ -53,28 +67,33 @@ phases:
     title: Nâng cấp Trưởng nhóm Điều phối (Leader Coordinator)
     status: done
     owner: agy
-    note: phân tích chỉ thị theo trạng thái công ty, lập danh sách phân việc assignments, tự thực thi lệnh an toàn và chỉ giữ pending khi cần xác nhận cổng đã duyệt
+    note: phân tích chỉ thị theo trạng thái công ty, lập danh sách phân việc assignments,
+      tự thực thi lệnh an toàn và chỉ giữ pending khi cần xác nhận cổng đã duyệt
   - id: C2.2
-    title: Bổ sung Researcher đồng bộ Google Sheet 100 điểm, tìm đề AI & phân tích kênh
+    title: Bổ sung Researcher đồng bộ Google Sheet 100 điểm, tìm đề AI & phân tích
+      kênh
     status: done
     owner: agy
-    note: đồng bộ read-only Sheet 1e-WrbZP062LSlNTF8rmpYuHYECgXI10n6HUtiOBfOXg (Tier A/B/C), topics/inbox/, kênh KET_QUA_KENH/CSV/insights và chép dossier vào project
+    note: đồng bộ read-only Sheet 1e-WrbZP062LSlNTF8rmpYuHYECgXI10n6HUtiOBfOXg (Tier
+      A/B/C), topics/inbox/, kênh KET_QUA_KENH/CSV/insights và chép dossier vào project
   - id: C2.3
     title: Mở rộng 15 vai nhân sự & tách pipeline trước cổng y khoa
     status: done
     owner: agy
-    note: thêm researcher, storyboard_director, voice_director, shorts_producer; giữ bất biến tách maker/critic (CRITIC_OF) và không dùng opus/astra
+    note: thêm researcher, storyboard_director, voice_director, shorts_producer; giữ
+      bất biến tách maker/critic (CRITIC_OF) và không dùng opus/astra
   - id: C2.4
     title: Động cơ chạy song song đa chủ đề/đa nhánh & gpu_mutex
     status: done
     owner: agy
-    note: max_parallel_topics=3, fan-out storyboard_design||voice_prep và posts||shorts_plan||produce, khóa gpu_mutex Windows-safe, cancel_running_job theo child
-      PID token
+    note: max_parallel_topics=3, fan-out storyboard_design||voice_prep và posts||shorts_plan||produce,
+      khóa gpu_mutex Windows-safe, cancel_running_job theo child PID token
   - id: C2.5
     title: Nâng cấp Dashboard 2.0 cho 15 trạm, Kho đề tài, Kênh & Hủy tác vụ treo
     status: done
     owner: agy
-    note: 15 trạm xưởng 3D, /api/research/*, /api/channel/*, /api/jobs/cancel và thẻ giao việc assignments trong khung chat
+    note: 15 trạm xưởng 3D, /api/research/*, /api/channel/*, /api/jobs/cancel và thẻ
+      giao việc assignments trong khung chat
 - id: CH
   title: Kết nối YouTube và TikTok, đăng gói đã duyệt
   tasks:
@@ -82,27 +101,34 @@ phases:
     title: Kiểm tiến độ Company 2.0 và chặn phân tích khi chưa có dữ liệu
     status: done
     owner: codex
-    note: 1986 pytest đạt, 1 bỏ qua; Ruff/diff sạch; Company 2.0 kiểm offline, chặn không dữ liệu và dữ liệu kênh cũ, chưa nghiệm thu video thật
+    note: 1986 pytest đạt, 1 bỏ qua; Ruff/diff sạch; Company 2.0 kiểm offline, chặn
+      không dữ liệu và dữ liệu kênh cũ, chưa nghiệm thu video thật
   - id: CH.2
     title: OAuth desktop và đồng bộ số liệu thật YouTube/TikTok
     status: done
     owner: codex
-    note: 'YouTube Protect Your Health đã OAuth (can_sync=True, can_publish=True) và sync_connected_channel sạch (0 video). TikTok Autotok DPAPI browser session đã connected (can_publish=True, không analytics theo spec bổ sung 2026-11-15).'
+    note: YouTube Protect Your Health đã OAuth (can_sync=True, can_publish=True) và
+      sync_connected_channel sạch (0 video). TikTok Autotok DPAPI browser session
+      đã connected (can_publish=True, không analytics theo spec bổ sung 2026-11-15).
   - id: CH.3
     title: Đăng gói sau hai cổng với chống trùng và đối soát
     status: doing
     owner: codex
-    note: Đã tích hợp gửi thumbnail YouTube và adapter Autotok. Test kiểm hai cổng, hash gói, chống đăng trùng và trạng thái chờ xác minh. Đang chờ chủ đề thật qua 2 cổng PIN bác sĩ để đăng thật.
+    note: Đã tích hợp gửi thumbnail YouTube và adapter Autotok. Test kiểm hai cổng,
+      hash gói, chống đăng trùng và trạng thái chờ xác minh. Đang chờ chủ đề thật
+      qua 2 cổng PIN bác sĩ để đăng thật.
   - id: CH.4
     title: Giao diện thiết lập kênh và đăng bài
     status: done
     owner: codex (agy fallback)
-    note: Sol dự phòng hoàn tất. Chrome desktop/mobile trên app chính kiểm nút TikTok sẵn sàng, thông báo chưa có video và Researcher chờ dữ liệu.
+    note: Sol dự phòng hoàn tất. Chrome desktop/mobile trên app chính kiểm nút TikTok
+      sẵn sàng, thông báo chưa có video và Researcher chờ dữ liệu.
   - id: CH.5
     title: Đánh giá Autotok bác sĩ gửi cho phương án TikTok không OAuth
     status: done
     owner: codex
-    note: review source autotok 2.1.0 tại 0bcbbdc; API web qua session, chưa cài/chạy; cần store mã hóa, xác minh account/post thật; không có analytics. docs/reference/tiktok-autouploader-review.md
+    note: review source autotok 2.1.0 tại 0bcbbdc; API web qua session, chưa cài/chạy;
+      cần store mã hóa, xác minh account/post thật; không có analytics. docs/reference/tiktok-autouploader-review.md
 - id: P0
   title: Giữ an toàn dữ liệu và môi trường
   tasks:
@@ -141,7 +167,8 @@ phases:
     title: Chạy các bộ kiểm của bước dựng ngay khi nộp cổng y khoa
     status: done
     owner: codex
-    note: chặn sớm sai ngân sách hình 16–24%, beat lệch cảnh, chữ dồn đầu cảnh và clip ngoài 45–180s
+    note: chặn sớm sai ngân sách hình 16–24%, beat lệch cảnh, chữ dồn đầu cảnh và
+      clip ngoài 45–180s
   - id: '1.3'
     title: Lệch nhỏ sau khi có giọng thật thì tự kẹp thay vì chặn
     status: done
@@ -158,7 +185,8 @@ phases:
     title: Xóa giọng ElevenLabs và module ASR không dùng
     status: done
     owner: codex
-    note: Đã bỏ ElevenLabs và module ASR cũ. Giữ Vibi, cache giọng và bước căn lời Whisper.
+    note: Đã bỏ ElevenLabs và module ASR cũ. Giữ Vibi, cache giọng và bước căn lời
+      Whisper.
   - id: '3.3'
     title: Bỏ các skill agent không vai nào dùng
     status: done
@@ -173,22 +201,28 @@ phases:
     title: Xóa worktree và nhánh cũ
     status: done
     owner: claude
-    note: 'Đã sao lưu report-* và cache-shots vào cache/dev-lead/worktree-backups/, gắn tag archive/* cho 14 nhánh chưa gộp, gỡ toàn bộ 20 worktree phụ + 41 nhánh cũ. git worktree list còn 1 dòng (master), git branch còn * master.'
+    note: Đã sao lưu report-* và cache-shots vào cache/dev-lead/worktree-backups/,
+      gắn tag archive/* cho 14 nhánh chưa gộp, gỡ toàn bộ 20 worktree phụ + 41 nhánh
+      cũ. git worktree list còn 1 dòng (master), git branch còn * master.
   - id: '3.6'
     title: Gộp tab Ý kiến vào khung chat
     status: done
     owner: agy
-    note: 'Tab ops-feedback đã gỡ; #pv-general thành nút "Nhắn điều phối viên" mở #chat-panel và focus #chat-input duy nhất (chat.py phân loại sửa sản phẩm vs factory_feedback).'
+    note: 'Tab ops-feedback đã gỡ; #pv-general thành nút "Nhắn điều phối viên" mở
+      #chat-panel và focus #chat-input duy nhất (chat.py phân loại sửa sản phẩm vs
+      factory_feedback).'
   - id: '3.7'
     title: Nghiên cứu các agent và chuẩn hoá skill từng vai
     status: done
     owner: agy
-    note: 11 skill pyh-<vai>, mỗi vai 1–3 skill; bỏ 4 skill lệch việc; pytest 1788 đạt
+    note: 11 skill pyh-<vai>, mỗi vai 1–3 skill; bỏ 4 skill lệch việc; pytest 1788
+      đạt
   - id: '3.8'
     title: Xưởng 3D, agent thành nhân viên đang làm việc
     status: done
     owner: agy
-    note: xưởng isometric 11 trạm + Máy dựng, dữ liệu thật từ nhật ký; pytest 1791 đạt
+    note: xưởng isometric 11 trạm + Máy dựng, dữ liệu thật từ nhật ký; pytest 1791
+      đạt
 - id: P4
   title: Pilot chủ đề mới và bàn giao
   tasks:
@@ -196,22 +230,27 @@ phases:
     title: Bác sĩ chọn một chủ đề thật
     status: done
     owner: bác sĩ
-    note: 'Đã thêm men-gan-tang-va-thuoc-bo-gan cùng các chủ đề thật của bác sĩ vào topics/queue.yaml.'
+    note: Đã thêm men-gan-tang-va-thuoc-bo-gan cùng các chủ đề thật của bác sĩ vào
+      topics/queue.yaml.
   - id: '4.2'
     title: Xưởng chạy A–Z, chỉ quan sát và ghi chỗ phải can thiệp
     status: doing
     owner: xưởng
-    note: '2026-11-16 21:45: PYH-002 chờ bác sĩ duyệt y khoa; PYH-003 bị chặn ở Trạm 07 sau vòng 16 (xử lý ở R2.1); PYH-001, PYH-004 tạm dừng ở bước kịch bản.'
+    note: '2026-11-16 21:45: PYH-002 chờ bác sĩ duyệt y khoa; PYH-003 bị chặn ở Trạm
+      07 sau vòng 16 (xử lý ở R2.1); PYH-001, PYH-004 tạm dừng ở bước kịch bản.'
   - id: '4.3'
     title: Sửa các chỗ đã ghi
     status: doing
     owner: codex
-    note: 'Đã sửa src/healthvideo/agents.py phân loại CLI thoát khác 0 kèm log rỗng 0 byte thành transient (failover + thử lại có giới hạn thay vì khóa agent_error); tiếp tục theo dõi lượt chạy thật trong Bước 4.2.'
+    note: Đã sửa src/healthvideo/agents.py phân loại CLI thoát khác 0 kèm log rỗng
+      0 byte thành transient (failover + thử lại có giới hạn thay vì khóa agent_error);
+      tiếp tục theo dõi lượt chạy thật trong Bước 4.2.
   - id: '4.4'
     title: Cài thử trên checkout sạch và kiểm lệnh /pyh
     status: done
     owner: claude
-    note: 'Đã clone sạch vào TEMP chạy install/install.ps1 -SkipTts đạt exit 0 ("HealthVideo installation complete."); pyh_skill và pyh_claude_command đều OK.'
+    note: Đã clone sạch vào TEMP chạy install/install.ps1 -SkipTts đạt exit 0 ("HealthVideo
+      installation complete."); pyh_skill và pyh_claude_command đều OK.
 - id: R2
   title: Tiếp nhận từ Codex — xưởng tự chạy tới sản phẩm hoặc quyết định của bác sĩ
   tasks:
@@ -219,852 +258,1329 @@ phases:
     title: Kiểm toàn bộ thay đổi Codex để lại và commit thành mốc an toàn
     status: done
     owner: claude
-    note: 'HANDOFF.md 2026-11-16: nhiều thay đổi chưa commit trên master (agents, Repair, dashboard, prompt); chạy pytest + Ruff rồi commit theo nhóm.'
+    note: 'HANDOFF.md 2026-11-16: nhiều thay đổi chưa commit trên master (agents,
+      Repair, dashboard, prompt); chạy pytest + Ruff rồi commit theo nhóm.'
   - id: R2.1
-    title: Trạm 07 hội tụ — Writer sửa theo danh sách lỗi cộng dồn, có trần rồi hỏi bác sĩ
+    title: Trạm 07 hội tụ — Writer sửa theo danh sách lỗi cộng dồn, có trần rồi hỏi
+      bác sĩ
     status: done
     owner: codex
-    note: 'Tự mở chu kỳ, trần 3 chu kỳ (6 vòng) rồi dừng chờ bác sĩ hướng dẫn qua chat; mỗi yêu cầu sửa của bác sĩ cấp lại 3 chu kỳ. Writer nhận lỗi gộp 3 vòng + xu hướng điểm, sửa tại chỗ; critic đối chiếu vòng trước. Hoãn storyboard/voice_prep khi đang sửa. Ngưỡng 7 giữ nguyên. pytest 2112 đạt.'
+    note: Tự mở chu kỳ, trần 3 chu kỳ (6 vòng) rồi dừng chờ bác sĩ hướng dẫn qua chat;
+      mỗi yêu cầu sửa của bác sĩ cấp lại 3 chu kỳ. Writer nhận lỗi gộp 3 vòng + xu
+      hướng điểm, sửa tại chỗ; critic đối chiếu vòng trước. Hoãn storyboard/voice_prep
+      khi đang sửa. Ngưỡng 7 giữ nguyên. pytest 2112 đạt.
   - id: R2.2
     title: Thư viện anatomy đọc lúc kiểm, không giữ bản chụp lúc khởi động
     status: done
     owner: codex
-    note: supported_anatomy_subjects() đọc library.json mỗi lần kiểm; JSON hỏng báo lỗi rõ; 5 test mới. Worker sống lâu không cần restart khi agent thêm hình.
+    note: supported_anatomy_subjects() đọc library.json mỗi lần kiểm; JSON hỏng báo
+      lỗi rõ; 5 test mới. Worker sống lâu không cần restart khi agent thêm hình.
   - id: R2.3
     title: Trang chủ gọn, thêm tab Tiến độ, hiện ai đang xử lý và bác sĩ cần làm gì
     status: done
     owner: agy
-    note: 'agy Sonnet 5.5: Tổng quan còn Việc của bác sĩ + mỗi dự án một dòng có cột Ai đang xử lý; tab Tiến độ; Hoạt động sang Sơ đồ xưởng. 103 test dashboard/UI đạt, kiểm 1440px và 375px.'
+    note: 'agy Sonnet 5.5: Tổng quan còn Việc của bác sĩ + mỗi dự án một dòng có cột
+      Ai đang xử lý; tab Tiến độ; Hoạt động sang Sơ đồ xưởng. 103 test dashboard/UI
+      đạt, kiểm 1440px và 375px.'
   - id: R2.4
     title: Đưa mascot thương hiệu vào storyboard theo nội dung cảnh
     status: done
     owner: codex
-    note: 'Đường mascot từ storyboard tới 16:9/9:16 đã có sẵn; bổ sung hướng dẫn pose theo cảnh cho Đạo diễn phân cảnh + cảnh báo mềm mascot_missing/mascot_dense_scene. Chưa nghiệm thu bằng khung hình thật; PYH-003 cần storyboard mới (trước duyệt y khoa thì không cần mở cổng).'
+    note: Đường mascot từ storyboard tới 16:9/9:16 đã có sẵn; bổ sung hướng dẫn pose
+      theo cảnh cho Đạo diễn phân cảnh + cảnh báo mềm mascot_missing/mascot_dense_scene.
+      Chưa nghiệm thu bằng khung hình thật; PYH-003 cần storyboard mới (trước duyệt
+      y khoa thì không cần mở cổng).
   - id: R2.5
     title: OpenMontage làm renderer (tùy chọn)
     status: done
     owner: codex
-    note: 'PYH_RENDERER=openmontage bật renderer HyperFrames; mặc định vẫn Remotion. Smoke thật 2 s có audio+phụ đề đạt. Giấy phép AGPL-3.0. Chưa có anatomy, mascot, clip 9:16, caption theo dòng nên chưa dùng cho video thật.'
+    note: PYH_RENDERER=openmontage bật renderer HyperFrames; mặc định vẫn Remotion.
+      Smoke thật 2 s có audio+phụ đề đạt. Giấy phép AGPL-3.0. Chưa có anatomy, mascot,
+      clip 9:16, caption theo dòng nên chưa dùng cho video thật.
 - id: R3
   title: Dây chuyền gọn, nhanh, có phong cách — dừng làm video tới khi xong
   tasks:
   - id: R3.34
-    title: Lỗi mất dấu tiếng Việt (chữ thành ?) ở mọi kênh agent ghi tệp (chấm, chat Điều phối, v.v.) — sửa gốc, chặn tái phạm
+    title: Lỗi mất dấu tiếng Việt (chữ thành ?) ở mọi kênh agent ghi tệp (chấm, chat
+      Điều phối, v.v.) — sửa gốc, chặn tái phạm
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Commit d528958: read_agent_yaml/read_agent_text + AGENT_UTF8_RULE + ép PYTHONUTF8=1/PYTHONIOENCODING=utf-8; không sửa tay log cũ. ruff sạch, test_agent_encoding/test_files/test_agents/test_visual_review đạt.'
+    note: 'Commit d528958: read_agent_yaml/read_agent_text + AGENT_UTF8_RULE + ép
+      PYTHONUTF8=1/PYTHONIOENCODING=utf-8; không sửa tay log cũ. ruff sạch, test_agent_encoding/test_files/test_agents/test_visual_review
+      đạt.'
   - id: R3.32
-    title: S7 — bản nháp storyboard PYH-003 theo scale_zoom (chỉ nháp ở cache/r3.32, chưa mở cổng y khoa)
+    title: S7 — bản nháp storyboard PYH-003 theo scale_zoom (chỉ nháp ở cache/r3.32,
+      chưa mở cổng y khoa)
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Commit 0292484: hoàn tất S7 scale_zoom cho PYH-003 và đã được bác sĩ duyệt lại cổng y khoa 2026-11-21T23:49:54 (9/9 SHA256 medical-approval.yaml khớp 100%).'
+    note: 'Commit 0292484: hoàn tất S7 scale_zoom cho PYH-003 và đã được bác sĩ duyệt
+      lại cổng y khoa 2026-11-21T23:49:54 (9/9 SHA256 medical-approval.yaml khớp 100%).'
   - id: R3.30
-    title: S5 vòng sửa — tế bào, phân bố ALT/AST (cơ tim), nhãn organ, khung phân tử, ảnh chuyển tầng
+    title: S5 vòng sửa — tế bào, phân bố ALT/AST (cơ tim), nhãn organ, khung phân
+      tử, ảnh chuyển tầng
     status: done
     owner: agy (gemini-4-neon-medium)
-    note: 'Commit 0292484: hoàn tất vòng sửa giải phẫu S5 + vá S01/S08 scale_zoom (bỏ marker-underline-title đè nhãn, sửa chú thích normal); vitest 51 files / 414 tests & typecheck đạt; ảnh mẫu ở cache/visual-review-2026-11-22/.'
+    note: 'Commit 0292484: hoàn tất vòng sửa giải phẫu S5 + vá S01/S08 scale_zoom
+      (bỏ marker-underline-title đè nhãn, sửa chú thích normal); vitest 51 files /
+      414 tests & typecheck đạt; ảnh mẫu ở cache/visual-review-2026-11-22/.'
   - id: R3.29
-    title: S5 — chuẩn hóa thư viện hình giải phẫu (màu thực thể, tầng phân tử thật, bố cục, sổ chủ thể)
+    title: S5 — chuẩn hóa thư viện hình giải phẫu (màu thực thể, tầng phân tử thật,
+      bố cục, sổ chủ thể)
     status: done
     owner: agy (gemini-4-neon-medium)
-    note: 'Commit 0292484: chuẩn hóa màu thực thể S1 (entityColors.ts) và 6 hình giải phẫu gan/men gan; vitest 51 files / 414 tests & typecheck đạt; ảnh mẫu ở cache/visual-review-2026-11-22/.'
+    note: 'Commit 0292484: chuẩn hóa màu thực thể S1 (entityColors.ts) và 6 hình giải
+      phẫu gan/men gan; vitest 51 files / 414 tests & typecheck đạt; ảnh mẫu ở cache/visual-review-2026-11-22/.'
   - id: R3.28
-    title: S4 — Trạm 09 sinh motion-report.json (đoạn hình tĩnh), chuyển visual_style vào render-input
+    title: S4 — Trạm 09 sinh motion-report.json (đoạn hình tĩnh), chuyển visual_style
+      vào render-input
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Commit 0292484 + ee7511c: thêm motion_report.py, truyền visual_style vào render-input và gắn bằng chứng motion-report.json cho Trạm 12; test_motion_report & test_motion_evidence đạt.'
+    note: 'Commit 0292484 + ee7511c: thêm motion_report.py, truyền visual_style vào
+      render-input và gắn bằng chứng motion-report.json cho Trạm 12; test_motion_report
+      & test_motion_evidence đạt.'
   - id: R3.27
-    title: S3 — bộ cảnh Scale Zoom (zoom log nhiều tầng, nhãn đơn, thanh tỷ lệ, màu thực thể)
+    title: S3 — bộ cảnh Scale Zoom (zoom log nhiều tầng, nhãn đơn, thanh tỷ lệ, màu
+      thực thể)
     status: done
     owner: agy (gemini-4-neon-medium)
-    note: 'Commit 0292484: thêm bộ cảnh ScaleZoomStage, ScaleBar, SingleLabel, MembraneMolecularCloseup; vitest 51 files / 414 tests & typecheck đạt; ảnh mẫu S01/S08/S42 ở cache/visual-review-2026-11-22/.'
+    note: 'Commit 0292484: thêm bộ cảnh ScaleZoomStage, ScaleBar, SingleLabel, MembraneMolecularCloseup;
+      vitest 51 files / 414 tests & typecheck đạt; ảnh mẫu S01/S08/S42 ở cache/visual-review-2026-11-22/.'
   - id: R3.26
-    title: S2 — trường visual_style và visual_takeaway ở schema storyboard, kèm kiểm và test
+    title: S2 — trường visual_style và visual_takeaway ở schema storyboard, kèm kiểm
+      và test
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Commit 0292484: thêm visual_style & visual_takeaway vào storyboard/render-input schema + validator; test_storyboard_visual_style & test_input_visual_style đạt.'
+    note: 'Commit 0292484: thêm visual_style & visual_takeaway vào storyboard/render-input
+      schema + validator; test_storyboard_visual_style & test_input_visual_style đạt.'
   - id: R3.25
-    title: Bộ style hình (scale_zoom, iso_infographic, whiteboard), chuẩn hình y khoa, nâng Trạm 09
+    title: Bộ style hình (scale_zoom, iso_infographic, whiteboard), chuẩn hình y khoa,
+      nâng Trạm 09
     status: doing
     owner: Claude (thiết kế); codex/agy theo giai đoạn S2–S6
-    note: 'Đã hoàn thành S2–S5 & S7 (0292484); đã xuất đầy đủ bộ ảnh mẫu S1 (s1-medical-entity-colors.png), 6 hình giải phẫu S5 và khung hình PYH-003 scale_zoom (S01/S08/S42) tại cache/visual-review-2026-11-22/ (vitest 51 files / 414 tests đạt) chờ bác sĩ duyệt mắt.'
+    note: Đã hoàn thành S2–S5 & S7 (0292484); đã xuất đầy đủ bộ ảnh mẫu S1 (s1-medical-entity-colors.png),
+      6 hình giải phẫu S5 và khung hình PYH-003 scale_zoom (S01/S08/S42) tại cache/visual-review-2026-11-22/
+      (vitest 51 files / 414 tests đạt) chờ bác sĩ duyệt mắt.
   - id: R3.24
     title: Xuất phụ đề .srt kèm gói đăng cho video dài (thay phụ đề cháy cứng)
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Commit 7304999: xuất publish/subtitles.vi.srt cho youtube_long từ lời đọc đã duyệt và scene-timing.json, băm vào manifest.json; test_subtitles & test_package đạt.'
+    note: 'Commit 7304999: xuất publish/subtitles.vi.srt cho youtube_long từ lời đọc
+      đã duyệt và scene-timing.json, băm vào manifest.json; test_subtitles & test_package
+      đạt.'
   - id: R3.23
     title: Bỏ phụ đề cháy cứng ở 16:9 và sửa bôi vàng che chữ
     status: done
     owner: agy (gemini-4-neon-medium)
-    note: 'Commit 7304999: bỏ phụ đề cháy cứng và chữ CTA cuối màn trên 16:9, giữ phụ đề 9:16, sửa MarkerUnderlineTitle không che chữ; vitest 51 files / 414 tests & typecheck đạt.'
+    note: 'Commit 7304999: bỏ phụ đề cháy cứng và chữ CTA cuối màn trên 16:9, giữ
+      phụ đề 9:16, sửa MarkerUnderlineTitle không che chữ; vitest 51 files / 414 tests
+      & typecheck đạt.'
   - id: R3.22
-    title: Cổng hỏi ý kiến bác sĩ ngoài duyệt sản phẩm (thay các chỗ chặn kiểu "cần bác sĩ quyết định")
+    title: Cổng hỏi ý kiến bác sĩ ngoài duyệt sản phẩm (thay các chỗ chặn kiểu "cần
+      bác sĩ quyết định")
     status: done
     owner: agy (gemini-4-neon-medium)
-    note: 'Commit ee7511c: hàng đợi doctor-question.yaml, chống lặp câu hỏi theo fingerprint/lịch sử, kiểm render cũ (render_is_stale) & rebuild_requested, né cổng 8765 khi bận; test_doctor_questions & test_factory_recovery đạt.'
+    note: 'Commit ee7511c: hàng đợi doctor-question.yaml, chống lặp câu hỏi theo fingerprint/lịch
+      sử, kiểm render cũ (render_is_stale) & rebuild_requested, né cổng 8765 khi bận;
+      test_doctor_questions & test_factory_recovery đạt.'
   - id: R3.21
     title: Hiện lỗi Trạm 12 (kẹt issue hai vòng) trong app kèm hai nút chọn hướng
     status: done
     owner: agy (gemini-4-neon-medium)
-    note: 'Commit ee7511c: giao diện dashboard.html/dashboard.py hiển thị câu hỏi Trạm 07/12 kèm phương án chọn hướng + trả lời tự do và company_summary; test_dashboard & test_factory_app đạt.'
+    note: 'Commit ee7511c: giao diện dashboard.html/dashboard.py hiển thị câu hỏi
+      Trạm 07/12 kèm phương án chọn hướng + trả lời tự do và company_summary; test_dashboard
+      & test_factory_app đạt.'
   - id: R3.20
     title: Sửa PR-01, PR-02, PR-04 của PYH-003 (vòng duyệt sản phẩm 11, Trạm 12)
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Commit 0292484: bổ sung AuthoredPanels (phiếu giả định S42, dòng thời gian thuốc S40) và kiểm phạm vi sửa Trạm 12; vitest AuthoredPanels.test.tsx & typecheck đạt.'
+    note: 'Commit 0292484: bổ sung AuthoredPanels (phiếu giả định S42, dòng thời gian
+      thuốc S40) và kiểm phạm vi sửa Trạm 12; vitest AuthoredPanels.test.tsx & typecheck
+      đạt.'
   - id: R3.0
     title: Dừng xưởng, chỉ test nhẹ cho tới khi dây chuyền hoàn thiện
     status: done
     owner: claude
-    note: 'Bác sĩ 2026-11-17: dừng tạo video. Xưởng đã dừng; PYH-003 kẹt Trạm 07 sau 3 chu kỳ (claim 6).'
+    note: 'Bác sĩ 2026-11-17: dừng tạo video. Xưởng đã dừng; PYH-003 kẹt Trạm 07 sau
+      3 chu kỳ (claim 6).'
   - id: R3.1
-    title: Sửa và duyệt từng phần — người viết chỉ sửa điểm bị nêu, người duyệt chỉ kiểm lại điểm đó rồi xem tổng thể
+    title: Sửa và duyệt từng phần — người viết chỉ sửa điểm bị nêu, người duyệt chỉ
+      kiểm lại điểm đó rồi xem tổng thể
     status: done
     owner: codex
-    note: 'Merged 10400f0: issue_id cố định, người duyệt chỉ nhận issue mở + diff, issue ngoài phạm vi bị lọc vào dropped_issues, kẹt 2 vòng → bác sĩ. Áp cho kịch bản, sửa y khoa, dựng–kiểm sản phẩm, storyboard.'
+    note: 'Merged 10400f0: issue_id cố định, người duyệt chỉ nhận issue mở + diff,
+      issue ngoài phạm vi bị lọc vào dropped_issues, kẹt 2 vòng → bác sĩ. Áp cho kịch
+      bản, sửa y khoa, dựng–kiểm sản phẩm, storyboard.'
   - id: R3.2
     title: Đánh giá skill từng agent theo luồng một công ty
     status: done
     owner: codex
-    note: 'Báo cáo docs/reference/agent-skill-audit-2026-11-17.md. Tổng thời gian A–Z chưa đo; men gan tốn ~11h52 agent, 3,68M token ở bước viết. Top 5 việc nằm cuối báo cáo.'
+    note: Báo cáo docs/reference/agent-skill-audit-2026-11-17.md. Tổng thời gian A–Z
+      chưa đo; men gan tốn ~11h52 agent, 3,68M token ở bước viết. Top 5 việc nằm cuối
+      báo cáo.
   - id: R3.3
-    title: Phong cách A Mascot dẫn chuyện + hoạt cảnh y khoa chuẩn khoa học, áp cho trạm 09–15
+    title: Phong cách A Mascot dẫn chuyện + hoạt cảnh y khoa chuẩn khoa học, áp cho
+      trạm 09–15
     status: done
     owner: codex
-    note: 'Chuẩn ở docs/superpowers/specs/2026-11-17-pyh-style-a-mascot-host.md. Đã commit Style A (d8a20a3), trạm 09–15 (75a0d98), 9:16 (199de79) + thư viện 4 hoạt cảnh y khoa (men gan, trao đổi khí phế nang, đại thực bào, vỡ mảng xơ vữa) tại library/medanim, frame_slop_lint, Bioicons CLI, tab Thư viện hoạt cảnh. Mọi hoạt cảnh để trạng thái pending: bác sĩ chưa duyệt, chưa có doctor-approval.yaml. Báo cáo docs/reports/2026-11-19-r3-acceptance-report.md. Nghiệm thu 2026-11-19: ĐẠT CÓ ĐIỀU KIỆN. Còn treo: đối chiếu 20 PMID + trích dẫn 3 hoạt cảnh mới khi có mạng; men gan còn open_issue nội mô xoang có cửa sổ; chưa chạy xưởng thật với luật R3.5; chưa bật Ollama (qwen3:4b chưa đo).'
+    note: 'Chuẩn ở docs/superpowers/specs/2026-11-17-pyh-style-a-mascot-host.md. Đã
+      commit Style A (d8a20a3), trạm 09–15 (75a0d98), 9:16 (199de79) + thư viện 4
+      hoạt cảnh y khoa (men gan, trao đổi khí phế nang, đại thực bào, vỡ mảng xơ vữa)
+      tại library/medanim, frame_slop_lint, Bioicons CLI, tab Thư viện hoạt cảnh.
+      Mọi hoạt cảnh để trạng thái pending: bác sĩ chưa duyệt, chưa có doctor-approval.yaml.
+      Báo cáo docs/reports/2026-11-19-r3-acceptance-report.md. Nghiệm thu 2026-11-19:
+      ĐẠT CÓ ĐIỀU KIỆN. Còn treo: đối chiếu 20 PMID + trích dẫn 3 hoạt cảnh mới khi
+      có mạng; men gan còn open_issue nội mô xoang có cửa sổ; chưa chạy xưởng thật
+      với luật R3.5; chưa bật Ollama (qwen3:4b chưa đo).'
   - id: R3.4
     title: Giảm thời gian và token — model nhẹ qua Ollama khi máy rảnh
     status: done
     owner: codex
-    note: 'Telemetry token/thời gian theo trạm, local_llm (mặc định TẮT, chưa có profiles/local-llm.yaml), cache voice_prep. Benchmark thật qwen2.5:3b 6/6 schema pass 123,8 tok/s; qwen3:4b không kéo được, chưa đo; chưa đánh giá chất lượng ngữ nghĩa. Xem docs/reference/ollama-r34-benchmark.md.'
+    note: Telemetry token/thời gian theo trạm, local_llm (mặc định TẮT, chưa có profiles/local-llm.yaml),
+      cache voice_prep. Benchmark thật qwen2.5:3b 6/6 schema pass 123,8 tok/s; qwen3:4b
+      không kéo được, chưa đo; chưa đánh giá chất lượng ngữ nghĩa. Xem docs/reference/ollama-r34-benchmark.md.
   - id: R3.5
     title: Thống nhất vai trò, skill và nối shorts-plan vào xuất clip
     status: done
     owner: codex
-    note: 'writer sở hữu script/outline, storyboard_director sở hữu hình; shorts-plan nối clip-plan qua cổng y khoa; bỏ systematic-literature-review khỏi researcher; 12 skill pyh cập nhật. Chưa chạy xưởng thật với quy trình mới.'
+    note: writer sở hữu script/outline, storyboard_director sở hữu hình; shorts-plan
+      nối clip-plan qua cổng y khoa; bỏ systematic-literature-review khỏi researcher;
+      12 skill pyh cập nhật. Chưa chạy xưởng thật với quy trình mới.
   - id: R3.7
-    title: Sửa lỗi produce 'Generated illustration sha256 mismatch' và pháp y/vá lỗi dừng xưởng
+    title: Sửa lỗi produce 'Generated illustration sha256 mismatch' và pháp y/vá lỗi
+      dừng xưởng
     status: done
     owner: agy (swarm fix-daemon / fix-media / fix-pipeline / verifier)
-    note: 'Bác sĩ 2026-11-19. Ngoài 2 lỗi cổng shorts-plan (bb4cbef, e008cff), đã vá: repair_service _maintenance finally luôn khởi động lại xuong + backoff 5s khóa Windows; retry WinError 5/32 ở write_text_atomic/agents; PYTHONUTF8=1; restore_locked_illustrations không tái sinh/ghi đè ảnh khóa; shorts_plan lock + validate 1800..2700f + fallback pre-Style-A; gpu_mutex reentrant + batch FFmpeg <=50f; Trạm 12 legacy 6 tiêu chí khi style_a_active=False; xóa mù blocked.txt/agent-retry; dọn cờ kẹt thay-men-gan & .xuong.lock PID 13064. Kiểm sau cùng: ruff exit 0, 5x test_files.py đạt, pytest 2304 passed / 2 skipped / 0 failed. Báo cáo docs/reports/2026-11-19-factory-log-audit-and-fixes.md.'
+    note: 'Bác sĩ 2026-11-19. Ngoài 2 lỗi cổng shorts-plan (bb4cbef, e008cff), đã
+      vá: repair_service _maintenance finally luôn khởi động lại xuong + backoff 5s
+      khóa Windows; retry WinError 5/32 ở write_text_atomic/agents; PYTHONUTF8=1;
+      restore_locked_illustrations không tái sinh/ghi đè ảnh khóa; shorts_plan lock
+      + validate 1800..2700f + fallback pre-Style-A; gpu_mutex reentrant + batch FFmpeg
+      <=50f; Trạm 12 legacy 6 tiêu chí khi style_a_active=False; xóa mù blocked.txt/agent-retry;
+      dọn cờ kẹt thay-men-gan & .xuong.lock PID 13064. Kiểm sau cùng: ruff exit 0,
+      5x test_files.py đạt, pytest 2304 passed / 2 skipped / 0 failed. Báo cáo docs/reports/2026-11-19-factory-log-audit-and-fixes.md.'
   - id: R3.8
     title: Chặn bàn tay sai giải phẫu (sai số ngón, ngón dài, dính) trong ảnh FLUX
     status: done
     owner: agy
-    note: 'Bác sĩ 2026-11-19: FLUX hay vẽ tay 4/6 ngón. Đã merge 80e7e8d: mục kiểm tay trong visual_review.md, mã style_hands (select kèm mã này bị từ chối), storyboard_design.md ưu tiên prompt không có tay. Chưa chặn lỗi khác (giấy, vỉ thuốc, tỷ lệ): đang thử Z-Image GGUF và cân nhắc giảm dùng FLUX. Test workflows 929 đạt, ruff sạch.'
+    note: 'Bác sĩ 2026-11-19: FLUX hay vẽ tay 4/6 ngón. Đã merge 80e7e8d: mục kiểm
+      tay trong visual_review.md, mã style_hands (select kèm mã này bị từ chối), storyboard_design.md
+      ưu tiên prompt không có tay. Chưa chặn lỗi khác (giấy, vỉ thuốc, tỷ lệ): đang
+      thử Z-Image GGUF và cân nhắc giảm dùng FLUX. Test workflows 929 đạt, ruff sạch.'
   - id: R3.9
-    title: Viết lại hướng dẫn prompt FLUX theo Style A và quy tắc FLUX (hex, khẳng định, không bóng đổ, không tay)
+    title: Viết lại hướng dẫn prompt FLUX theo Style A và quy tắc FLUX (hex, khẳng
+      định, không bóng đổ, không tay)
     status: done
     owner: agy (Neon)
-    note: 'Bác sĩ 2026-11-19. Đã merge 1ca3ba2: image-prompting.md viết lại theo Style A (hex, khẳng định, ánh sáng phẳng, không ví dụ có tay), storyboard_design.md trỏ theo, thêm test. CÒN MỞ (chưa sửa vì dính hash/cache): tools/flux/generate.py nối hậu tố phủ định; render/thumbnail.py BACKGROUND_PROMPT_SUFFIX nằm trong hash thumbnail; tools/flux/mascot_poses.py BACKGROUND_CLAUSE. Chưa đo xem prompt mới có giảm lỗi ảnh thật (chờ thí nghiệm Z-Image/FLUX). Test workflows 930 đạt, ruff sạch.'
+    note: 'Bác sĩ 2026-11-19. Đã merge 1ca3ba2: image-prompting.md viết lại theo Style
+      A (hex, khẳng định, ánh sáng phẳng, không ví dụ có tay), storyboard_design.md
+      trỏ theo, thêm test. CÒN MỞ (chưa sửa vì dính hash/cache): tools/flux/generate.py
+      nối hậu tố phủ định; render/thumbnail.py BACKGROUND_PROMPT_SUFFIX nằm trong
+      hash thumbnail; tools/flux/mascot_poses.py BACKGROUND_CLAUSE. Chưa đo xem prompt
+      mới có giảm lỗi ảnh thật (chờ thí nghiệm Z-Image/FLUX). Test workflows 930 đạt,
+      ruff sạch.'
   - id: R3.10
-    title: Kiểm bản quyền/thương hiệu trong ảnh (style_rights) và câu thoại có số/liều thiếu claim
+    title: Kiểm bản quyền/thương hiệu trong ảnh (style_rights) và câu thoại có số/liều
+      thiếu claim
     status: done
     owner: agy (Neon)
-    note: 'Đã merge 174436d: mã style_rights ở visual_review, lint dose_without_claim (block) / number_without_claim (warn) ở qa/script.py; hiệu chỉnh trên 4 script thật: 0 báo oan. Rà soát 2026-11-19 (so với X-Studio).'
+    note: 'Đã merge 174436d: mã style_rights ở visual_review, lint dose_without_claim
+      (block) / number_without_claim (warn) ở qa/script.py; hiệu chỉnh trên 4 script
+      thật: 0 báo oan. Rà soát 2026-11-19 (so với X-Studio).'
   - id: R3.11
-    title: Lỗi tạm thời không thành lỗi vĩnh viễn (khóa Windows) và QA không lọt khi thiếu trạng thái
+    title: Lỗi tạm thời không thành lỗi vĩnh viễn (khóa Windows) và QA không lọt khi
+      thiếu trạng thái
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Đã merge 56fda2a: classify_failure dùng chung (khóa Windows tạm thời, trần 5), repair không tiêu hao lượt cho lỗi tạm thời, QA video fail-closed khi thiếu/lạ status, ffmpeg vibi timeout 120s. Còn đề xuất D3: ffprobe kiểm bản dựng trong produce.py.'
+    note: 'Đã merge 56fda2a: classify_failure dùng chung (khóa Windows tạm thời, trần
+      5), repair không tiêu hao lượt cho lỗi tạm thời, QA video fail-closed khi thiếu/lạ
+      status, ffmpeg vibi timeout 120s. Còn đề xuất D3: ffprobe kiểm bản dựng trong
+      produce.py.'
   - id: R3.17
     title: issue_statuses dạng danh sách của agent chấm không làm kẹt xưởng
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Đã merge e70ddf7: chuẩn hóa [{issue_id,status}] thành dict, prompt nêu rõ hình dạng. PYH-003 qua produce, vào product_review; Trạm 12 báo cùng issue kẹt 2 vòng, chờ bác sĩ quyết phạm vi sửa (nhịp dựng, chữ nhỏ, QA phát âm 110 từ thiếu). Còn đề xuất: tách lỗi hình dạng báo cáo agent thành loại thử lại riêng.'
+    note: 'Đã merge e70ddf7: chuẩn hóa [{issue_id,status}] thành dict, prompt nêu
+      rõ hình dạng. PYH-003 qua produce, vào product_review; Trạm 12 báo cùng issue
+      kẹt 2 vòng, chờ bác sĩ quyết phạm vi sửa (nhịp dựng, chữ nhỏ, QA phát âm 110
+      từ thiếu). Còn đề xuất: tách lỗi hình dạng báo cáo agent thành loại thử lại
+      riêng.'
   - id: R3.13
-    title: Báo cáo chấm hình lệch chỉ mục thì coi là cũ và chấm lại (không chặn vĩnh viễn)
+    title: Báo cáo chấm hình lệch chỉ mục thì coi là cũ và chấm lại (không chặn vĩnh
+      viễn)
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Đã merge af605aa. Sau đó mở khóa PYH-003 qua R3.14 (3f57a8a: shorts_plan chạy trước visual_review khi kế hoạch hỏng), R3.15 (8f89ded: production-retry validation hold không chặn shorts_plan), R3.16 (368b62f: agent-retry hold không chặn shorts_plan); agent viết lại CL02 thành S17-S20 và xưởng chạy produce lúc 02:27. Gốc: PYH-003: visual-review.yaml dòng S32 trỏ asset-03/round-0 trong khi chỉ mục khóa asset-02/round-0 (đánh số asset đổi). Worktree E:/pyh-r3-13, brief scratchpad brief-r3-13.md.'
+    note: 'Đã merge af605aa. Sau đó mở khóa PYH-003 qua R3.14 (3f57a8a: shorts_plan
+      chạy trước visual_review khi kế hoạch hỏng), R3.15 (8f89ded: production-retry
+      validation hold không chặn shorts_plan), R3.16 (368b62f: agent-retry hold không
+      chặn shorts_plan); agent viết lại CL02 thành S17-S20 và xưởng chạy produce lúc
+      02:27. Gốc: PYH-003: visual-review.yaml dòng S32 trỏ asset-03/round-0 trong
+      khi chỉ mục khóa asset-02/round-0 (đánh số asset đổi). Worktree E:/pyh-r3-13,
+      brief scratchpad brief-r3-13.md.'
   - id: R3.12
-    title: Kế hoạch short sai luật clip dọc (2 chủ thể giải phẫu) phải bị bắt sớm và được agent viết lại; mở khóa PYH-003
+    title: Kế hoạch short sai luật clip dọc (2 chủ thể giải phẫu) phải bị bắt sớm
+      và được agent viết lại; mở khóa PYH-003
     status: done
     owner: codex (gpt-6.1-sol)
-    note: 'Đã merge fbe4d37, pytest 2317 đạt, ruff sạch; xưởng khởi động lại PID 36468 để nạp code mới. PYH-003 kẹt produce: shorts-plan CL02 (S12-S19) có 3 cảnh cùng hepatocyte_sinusoid_unit, shorts_plan_ready chỉ kiểm hash nên trạm shorts_plan không chạy lại. Brief: scratchpad brief-r3-12.md; worktree E:/pyh-r3-12.'
+    note: 'Đã merge fbe4d37, pytest 2317 đạt, ruff sạch; xưởng khởi động lại PID 36468
+      để nạp code mới. PYH-003 kẹt produce: shorts-plan CL02 (S12-S19) có 3 cảnh cùng
+      hepatocyte_sinusoid_unit, shorts_plan_ready chỉ kiểm hash nên trạm shorts_plan
+      không chạy lại. Brief: scratchpad brief-r3-12.md; worktree E:/pyh-r3-12.'
   - id: R3.6
-    title: Mở rộng nguồn y văn — Elsevier làm provider tìm kiếm, PubMed connector để kiểm chéo khi nghiệm thu
+    title: Mở rộng nguồn y văn — Elsevier làm provider tìm kiếm, PubMed connector
+      để kiểm chéo khi nghiệm thu
     status: done
     owner: agy
-    note: 'Merged 60e1744: ScopusProvider nối vào get_default_clients, chỉ bật khi có ELSEVIER_API_KEY (bác sĩ cần dán khoá vào .env; chưa thử với khoá thật). Luật 1.7 sửa; kiểm chéo 20 PMID bằng PubMed: 15 khớp hoàn toàn, 5 chương StatPearls chỉ khớp PMID+tiêu đề. Quote ≤25 từ của 3 hoạt cảnh mới vẫn chờ đối chiếu toàn văn.'
+    note: 'Merged 60e1744: ScopusProvider nối vào get_default_clients, chỉ bật khi
+      có ELSEVIER_API_KEY (bác sĩ cần dán khoá vào .env; chưa thử với khoá thật).
+      Luật 1.7 sửa; kiểm chéo 20 PMID bằng PubMed: 15 khớp hoàn toàn, 5 chương StatPearls
+      chỉ khớp PMID+tiêu đề. Quote ≤25 từ của 3 hoạt cảnh mới vẫn chờ đối chiếu toàn
+      văn.'
 - id: R4
   title: Tối ưu chuẩn MXH, pipeline 0-token, S6, Remotion 1-bundle & hạ tầng Vibi/QA
   tasks:
   - id: R4.1
-    title: Nghiên cứu sản phẩm mẫu MXH & đánh giá thực chứng từng lõi công nghệ; đồng bộ README
+    title: Nghiên cứu sản phẩm mẫu MXH & đánh giá thực chứng từng lõi công nghệ; đồng
+      bộ README
     status: done
     owner: agy (mxh-architect)
-    note: 'Commit a4687b0: docs/reference/2026-11-22-exemplar-and-stack-optimization.md và README.md; chốt giữ & nâng cấp Remotion 4, Vibi MiniMax, FLUX.2 klein 4B, faster-whisper, ACE-Step 1.5 và Company 2.0 (16 vai).'
+    note: 'Commit a4687b0: docs/reference/2026-11-22-exemplar-and-stack-optimization.md
+      và README.md; chốt giữ & nâng cấp Remotion 4, Vibi MiniMax, FLUX.2 klein 4B,
+      faster-whisper, ACE-Step 1.5 và Company 2.0 (16 vai).'
   - id: R4.2
-    title: Hoàn thiện S6 (IsoInfographicStage, Whiteboard progressive) và phụ đề highlight 9:16 đúng vùng an toàn
+    title: Hoàn thiện S6 (IsoInfographicStage, Whiteboard progressive) và phụ đề highlight
+      9:16 đúng vùng an toàn
     status: done
     owner: agy (visual-sampler)
-    note: 'Commit 634bbe7: thêm IsoInfographicStage.tsx, nâng cấp WhiteboardScene.tsx, phụ đề highlight theo từ Whisper trong shortsCaptionSafeBox 9:16 (giữ 16:9 không cháy cứng). typecheck exit 0; vitest 52 files / 422 tests passed; 3 ảnh mẫu mới ở cache/visual-review-2026-11-22/.'
+    note: 'Commit 634bbe7: thêm IsoInfographicStage.tsx, nâng cấp WhiteboardScene.tsx,
+      phụ đề highlight theo từ Whisper trong shortsCaptionSafeBox 9:16 (giữ 16:9 không
+      cháy cứng). typecheck exit 0; vitest 52 files / 422 tests passed; 3 ảnh mẫu
+      mới ở cache/visual-review-2026-11-22/.'
   - id: R4.3
-    title: Đường nhanh 0-token voice_prep, tinh gọn skill/prompt và QA tất định .srt + safe-zone
+    title: Đường nhanh 0-token voice_prep, tinh gọn skill/prompt và QA tất định .srt
+      + safe-zone
     status: done
     owner: agy (pipeline-opt)
-    note: 'Commit 45c2e59 (+ nối runner.py ở bản vá kế tiếp): thêm try_auto_voice_prep & build_voice_prep_delta_context, cắt nhiễu 12 skill tổng quát + đồng bộ 5 skill pyh + 3 prompt <=60 dòng, thêm src/healthvideo/qa/{subtitles,safe_zone,pipeline}.py. ruff sạch; pytest toàn repo 2781 passed, 2 skipped.'
+    note: 'Commit 45c2e59 (+ nối runner.py ở bản vá kế tiếp): thêm try_auto_voice_prep
+      & build_voice_prep_delta_context, cắt nhiễu 12 skill tổng quát + đồng bộ 5 skill
+      pyh + 3 prompt <=60 dòng, thêm src/healthvideo/qa/{subtitles,safe_zone,pipeline}.py.
+      ruff sạch; pytest toàn repo 2781 passed, 2 skipped.'
   - id: R4.4
-    title: Chẩn đoán HTTP 400 Vibi, Remotion 1-bundle reuse, loudness -14/-16 LUFS, ffprobe QA & FLUX khẳng định
+    title: Chẩn đoán HTTP 400 Vibi, Remotion 1-bundle reuse, loudness -14/-16 LUFS,
+      ffprobe QA & FLUX khẳng định
     status: done
     owner: agy (factory-fixer)
-    note: 'Commit 77b8c8b: sanitize lỗi JSON trong vibi.py + thêm voices(); tái sử dụng 1 Remotion bundle + fallback ANGLE/SwiftShader; chuẩn hóa master loudness -14/-16 LUFS; probe_video_streams bằng ffprobe; sửa hậu tố FLUX Style A trong tools/flux/generate.py. ruff sạch; pytest toàn repo 2781 passed, 2 skipped.'
+    note: 'Commit 77b8c8b: sanitize lỗi JSON trong vibi.py + thêm voices(); tái sử
+      dụng 1 Remotion bundle + fallback ANGLE/SwiftShader; chuẩn hóa master loudness
+      -14/-16 LUFS; probe_video_streams bằng ffprobe; sửa hậu tố FLUX Style A trong
+      tools/flux/generate.py. ruff sạch; pytest toàn repo 2781 passed, 2 skipped.'
   - id: R4.5
-    title: Bác sĩ chốt voice_id Vibi mới cho profiles/voice.yaml và chạy produce hoàn chỉnh PYH-003
+    title: Bác sĩ chốt voice_id Vibi mới cho profiles/voice.yaml và chạy produce hoàn
+      chỉnh PYH-003
     status: done
     owner: bác sĩ + xưởng
-    note: 'Đã chuyển voice_id trong profiles/voice.yaml sang fd0856c1-f9db-45c8-a7de-c8f3f3f1d380 ("Tú", Vietnamese, Male, status done), phá deadlock visual_review/produce (has_current_contact_sheet), sửa nút Làm lại (force=true + tự refresh CSRF token + wakeup 1s) và giữ 9/9 SHA256 medical-approval.yaml; 224 test liên quan + ruff sạch.'
+    note: Đã chuyển voice_id trong profiles/voice.yaml sang fd0856c1-f9db-45c8-a7de-c8f3f3f1d380
+      ("Tú", Vietnamese, Male, status done), phá deadlock visual_review/produce (has_current_contact_sheet),
+      sửa nút Làm lại (force=true + tự refresh CSRF token + wakeup 1s) và giữ 9/9
+      SHA256 medical-approval.yaml; 224 test liên quan + ruff sạch.
   - id: R4.6
     title: Cơ chế "Không Treo Lỗi" & vá lỗi đệ quy .remotion-bundle khi produce
     status: done
     owner: agy (factory-fixer + ui-designer + ui-reviewer)
-    note: 'Đặt staged_bundle_dir ra ngoài staging_dir tránh copyDir đệ quy; tái sử dụng diagnosis khi waiting_idle, runner nhường repair_service, tự trình cấp trên (kind=escalation) kèm 3 lựa chọn, /api/overview trả repair/retry_after, UI hiện trạng thái đang chạy/tự khắc phục và thẻ nhắc bật xưởng; 240 test + ruff sạch.'
+    note: Đặt staged_bundle_dir ra ngoài staging_dir tránh copyDir đệ quy; tái sử
+      dụng diagnosis khi waiting_idle, runner nhường repair_service, tự trình cấp
+      trên (kind=escalation) kèm 3 lựa chọn, /api/overview trả repair/retry_after,
+      UI hiện trạng thái đang chạy/tự khắc phục và thẻ nhắc bật xưởng; 240 test +
+      ruff sạch.
   - id: R4.7
     title: Phá vòng lặp M6.4 brand_outro giữa revise_product, repair_service và revise_production
     status: done
     owner: agy
-    note: 'Commit 7430357: nới motion_report outro_s=15s cho brand_outro; khóa M6.4/anatomy/style A ngay trong product_review._check_storyboard_repair và hỗ trợ leader-guidance.yaml; nối runner + repair_service thoát bẫy needs_production_revision về revise_product; thêm answered_escalations vào fingerprint leo thang và ẩn nhãn interrupted cũ trên dashboard khi không blocked; 379 test + ruff sạch.'
+    note: 'Commit 7430357: nới motion_report outro_s=15s cho brand_outro; khóa M6.4/anatomy/style
+      A ngay trong product_review._check_storyboard_repair và hỗ trợ leader-guidance.yaml;
+      nối runner + repair_service thoát bẫy needs_production_revision về revise_product;
+      thêm answered_escalations vào fingerprint leo thang và ẩn nhãn interrupted cũ
+      trên dashboard khi không blocked; 379 test + ruff sạch.'
   - id: R4.8
-    title: Nối quyết định accept_for_video_gate của bác sĩ ở Trạm 12 sang Cổng duyệt Video
+    title: Nối quyết định accept_for_video_gate của bác sĩ ở Trạm 12 sang Cổng duyệt
+      Video
     status: done
     owner: agy
-    note: 'Commit 7c19c5b: product_review.next_product_action & require_passed_review công nhận quyết định accept_for_video_gate của bác sĩ trên đúng render_sha256 hiện hành (không blocking_safety) để submit_video chuyển sang awaiting_video_review; answer_doctor_question tự wake xuong; 194 test + ruff sạch.'
+    note: 'Commit 7c19c5b: product_review.next_product_action & require_passed_review
+      công nhận quyết định accept_for_video_gate của bác sĩ trên đúng render_sha256
+      hiện hành (không blocking_safety) để submit_video chuyển sang awaiting_video_review;
+      answer_doctor_question tự wake xuong; 194 test + ruff sạch.'
   - id: R4.9
     title: Sửa lỗi khung xem trước video đen xì trên Dashboard & thêm faststart MP4
     status: done
     owner: agy
-    note: 'Đặt preload=auto + playsinline + controls + poster, mồi Frame 0 tại 0.02s (primeFirstFrame) và pendingSeek khi chuyển Clip, tách URL/trì hoãn filmstrip sau loadeddata, đưa .pv-nle-studio lên đầu tab Video; thêm -movflags +faststart vào build_concat_argv; 118 test UI/remotion/dashboard + ruff sạch.'
+    note: Đặt preload=auto + playsinline + controls + poster, mồi Frame 0 tại 0.02s
+      (primeFirstFrame) và pendingSeek khi chuyển Clip, tách URL/trì hoãn filmstrip
+      sau loadeddata, đưa .pv-nle-studio lên đầu tab Video; thêm -movflags +faststart
+      vào build_concat_argv; 118 test UI/remotion/dashboard + ruff sạch.
   - id: R4.10
-    title: Làm mượt chuyển cảnh Style A (không nháy tối) & nhạc nền nối vòng êm, ducking không pumping, SFX post-duck
+    title: Làm mượt chuyển cảnh Style A (không nháy tối) & nhạc nền nối vòng êm, ducking
+      không pumping, SFX post-duck
     status: done
     owner: agy (visual-sampler + factory-fixer + verifier)
-    note: 'Thêm sceneEnvelope.ts (smoothstep cubic, hook_open/shared_continuation/scene_cut/chapter_enter, data-chapter-bridge), ép nền sáng #F7F4EC trên youtube_long, làm mượt PresenterMascot continuation & WipeTransitions 14f; sửa music.py (48s pt-offload-v2, _prepare_seamless_loop_wav, vocal-pocket EQ, sidechain-v2 release=950), generate.py (raised-cosine 2s), sfx.py (cc0-bed-sidechain-v2 post-duck). Kiểm tuần tự: tsc exit 0, vitest 53/429, ruff 0, pytest 130/130, diff --check sạch; dựng thật PYH-003 (0 gọi Vibi, 9/9 SHA256 y khoa nguyên vẹn): music.wav 48s head/tail 1790/2047.6 (-25.25/-24.08 dBFS), narration -13.98 LUFS, video/CL01..03 faststart, S06/S12 nền [246,243,235].'
+    note: 'Thêm sceneEnvelope.ts (smoothstep cubic, hook_open/shared_continuation/scene_cut/chapter_enter,
+      data-chapter-bridge), ép nền sáng #F7F4EC trên youtube_long, làm mượt PresenterMascot
+      continuation & WipeTransitions 14f; sửa music.py (48s pt-offload-v2, _prepare_seamless_loop_wav,
+      vocal-pocket EQ, sidechain-v2 release=950), generate.py (raised-cosine 2s),
+      sfx.py (cc0-bed-sidechain-v2 post-duck). Kiểm tuần tự: tsc exit 0, vitest 53/429,
+      ruff 0, pytest 130/130, diff --check sạch; dựng thật PYH-003 (0 gọi Vibi, 9/9
+      SHA256 y khoa nguyên vẹn): music.wav 48s head/tail 1790/2047.6 (-25.25/-24.08
+      dBFS), narration -13.98 LUFS, video/CL01..03 faststart, S06/S12 nền [246,243,235].'
   - id: R4.11
-    title: Nâng cấp hình giải phẫu mở NIAID/Servier/DBCLS/Reactome, bố cục 2 cột phiếu minh họa & chặn revise_product mồ côi asset
+    title: Nâng cấp hình giải phẫu mở NIAID/Servier/DBCLS/Reactome, bố cục 2 cột phiếu
+      minh họa & chặn revise_product mồ côi asset
     status: done
     owner: agy (factory-fixer + visual-sampler + verifier)
-    note: 'Stage library/medanim/*/assets/* vào Remotion public_dir & hash vào renderer_identity() (remotion.py), rmtree_long_path (files.py/produce.py); sửa snake_case visual_style/visual_takeaway trong types.ts; thêm ScientificHepaticArtwork.tsx, SplitClinicalWorksheetStage.tsx, credit NIAID/Servier/DBCLS/Reactome trên OutroScene và ép ScaleZoomStage 16:9; chặn _check_storyboard_repair xóa mất tham chiếu tới manifest (product_review.py). Kiểm tuần tự: tsc exit 0, vitest 54/434, ruff 0, pytest 143/143, diff --check sạch; khôi phục S37 lab-slip.png trên PYH-003 (9/9 SHA256 y khoa khớp), dựng thật video.mp4 90.5 MB (0 gọi Vibi, 0 ACE-Step), soi đủ 8 khung S01/S02/S06/S08/S11/S20/S37/S36 sắc nét, nền #F7F4EC.'
+    note: 'Stage library/medanim/*/assets/* vào Remotion public_dir & hash vào renderer_identity()
+      (remotion.py), rmtree_long_path (files.py/produce.py); sửa snake_case visual_style/visual_takeaway
+      trong types.ts; thêm ScientificHepaticArtwork.tsx, SplitClinicalWorksheetStage.tsx,
+      credit NIAID/Servier/DBCLS/Reactome trên OutroScene và ép ScaleZoomStage 16:9;
+      chặn _check_storyboard_repair xóa mất tham chiếu tới manifest (product_review.py).
+      Kiểm tuần tự: tsc exit 0, vitest 54/434, ruff 0, pytest 143/143, diff --check
+      sạch; khôi phục S37 lab-slip.png trên PYH-003 (9/9 SHA256 y khoa khớp), dựng
+      thật video.mp4 90.5 MB (0 gọi Vibi, 0 ACE-Step), soi đủ 8 khung S01/S02/S06/S08/S11/S20/S37/S36
+      sắc nét, nền #F7F4EC.'
 - id: R5
   title: Nâng chất lượng sản phẩm theo kênh mẫu, chuẩn hoá agent và chọn model
   tasks:
   - id: R5.1
-    title: Đo chuẩn video mẫu (Xấu Vê Nờ, TikTok infographic, kênh thành công) bằng khung hình + phụ đề thật
+    title: Đo chuẩn video mẫu (Xấu Vê Nờ, TikTok infographic, kênh thành công) bằng
+      khung hình + phụ đề thật
     status: done
     owner: codex
-    note: 'Xong (docs/reference/2026-11-23-reference-benchmark.md): 23 video; Xấu Vê Nờ đổi hình trung vị 2,2-2,7s, 0 chữ trên hình, lời 255-280 tiếng/phút, ảnh tĩnh + pan/zoom là đủ. agy lỗi quyền + 503 quá tải, chuyển codex. Bác sĩ 2026-11-23 chê sản phẩm như slide; agy xem thật 10-15 video, đo nhịp cảnh, chữ trên hình, cấu trúc lời; chỉ viết tài liệu.'
+    note: 'Xong (docs/reference/2026-11-23-reference-benchmark.md): 23 video; Xấu
+      Vê Nờ đổi hình trung vị 2,2-2,7s, 0 chữ trên hình, lời 255-280 tiếng/phút, ảnh
+      tĩnh + pan/zoom là đủ. agy lỗi quyền + 503 quá tải, chuyển codex. Bác sĩ 2026-11-23
+      chê sản phẩm như slide; agy xem thật 10-15 video, đo nhịp cảnh, chữ trên hình,
+      cấu trúc lời; chỉ viết tài liệu.'
   - id: R5.2
-    title: Kiểm toán khoảng cách xưởng ↔ mẫu (schema phân cảnh, hình, agent, model, token/thời gian)
+    title: Kiểm toán khoảng cách xưởng ↔ mẫu (schema phân cảnh, hình, agent, model,
+      token/thời gian)
     status: done
     owner: codex
-    note: 'docs/reference/2026-11-23-factory-gap-audit.md: bảng + thẻ nguồn chiếm 53,56% thời lượng PYH-003, 31 cảnh trung bình 14,8s, 5 ảnh FLUX; quota hình 15-25%/55-70% và route tab→phiếu là nguyên nhân chính; 24 vòng product review đều chưa đạt; đề xuất giữ model, cắt vòng lặp.'
+    note: 'docs/reference/2026-11-23-factory-gap-audit.md: bảng + thẻ nguồn chiếm
+      53,56% thời lượng PYH-003, 31 cảnh trung bình 14,8s, 5 ảnh FLUX; quota hình
+      15-25%/55-70% và route tab→phiếu là nguyên nhân chính; 24 vòng product review
+      đều chưa đạt; đề xuất giữ model, cắt vòng lặp.'
   - id: R5.4
-    title: Hoạt ảnh y khoa làm đặc trưng kênh (giải phẫu, sinh lý, sinh lý bệnh, GPB, mô phôi, vi sinh)
+    title: Hoạt ảnh y khoa làm đặc trưng kênh (giải phẫu, sinh lý, sinh lý bệnh, GPB,
+      mô phôi, vi sinh)
     status: done
     owner: codex
-    note: 'Xong (docs/reference/2026-11-23-medanim-signature.md): xem 7 kênh (Nucleus, Zack, Osmosis, Kurzgesagt, TED-Ed, Armando, HayHo); chọn rig 2D vector Remotion làm nền, 3D chọn lọc; 26 hoạt ảnh lõi, đợt đầu 6. Bác sĩ 2026-11-23 chọn hoạt ảnh y khoa làm đặc trưng; codex xem mẫu thật, kiểm thư viện medanim, so 2-3 cách sản xuất theo chất lượng/thời gian/chi phí.'
+    note: 'Xong (docs/reference/2026-11-23-medanim-signature.md): xem 7 kênh (Nucleus,
+      Zack, Osmosis, Kurzgesagt, TED-Ed, Armando, HayHo); chọn rig 2D vector Remotion
+      làm nền, 3D chọn lọc; 26 hoạt ảnh lõi, đợt đầu 6. Bác sĩ 2026-11-23 chọn hoạt
+      ảnh y khoa làm đặc trưng; codex xem mẫu thật, kiểm thư viện medanim, so 2-3
+      cách sản xuất theo chất lượng/thời gian/chi phí.'
   - id: R5.5
-    title: Làm thử 90 giây đầu PYH-003 theo chuẩn mới (nhân vật kể chuyện, mỗi câu một hình)
+    title: Làm thử 90 giây đầu PYH-003 theo chuẩn mới (nhân vật kể chuyện, mỗi câu
+      một hình)
     status: done
     owner: agy
-    note: 'Chương 1 v6 chờ bác sĩ xem: cache/r5-proto/chapter1-deep-v6.mp4 (5 phút 11 giây). Hình giải phẫu NIAID/Servier có giấy phép, nửa sau chuyển thành cảnh chuyển động, mascot ở các câu chốt. Nhánh r5-5, chưa vào master.'
+    note: 'Chương 1 v6 chờ bác sĩ xem: cache/r5-proto/chapter1-deep-v6.mp4 (5 phút
+      11 giây). Hình giải phẫu NIAID/Servier có giấy phép, nửa sau chuyển thành cảnh
+      chuyển động, mascot ở các câu chốt. Nhánh r5-5, chưa vào master.'
   - id: R5.6
-    title: Làm lại hoạt ảnh men gan theo chuẩn một tác nhân - một thay đổi, gần như không chữ
+    title: Làm lại hoạt ảnh men gan theo chuẩn một tác nhân - một thay đổi, gần như
+      không chữ
     status: done
     owner: agy
-    note: 'Đạt sau 1 vòng sửa (màng là viền ngoài, tế bào trơn); đã ghép vào bản thử. Đoạn S04 của bản thử; ghép vào R5.5 khi xong.'
+    note: Đạt sau 1 vòng sửa (màng là viền ngoài, tế bào trơn); đã ghép vào bản thử.
+      Đoạn S04 của bản thử; ghép vào R5.5 khi xong.
   - id: R5.3
     title: Thiết kế chuẩn mới (spec) và kế hoạch thực hiện, bác sĩ duyệt hướng
     status: done
     owner: codex
-    note: 'Spec và kế hoạch đã vào master; bác sĩ chốt D1 ≤15% chữ, D2 ngưỡng nhịp cứng, D4 hết vòng thì dừng trình bác sĩ, D5 chạy thử chủ đề gan 10–15 phút. Tiếp theo: triển khai R5.3.1–R5.3.10.'
-
+    note: 'Spec và kế hoạch đã vào master; bác sĩ chốt D1 ≤15% chữ, D2 ngưỡng nhịp
+      cứng, D4 hết vòng thì dừng trình bác sĩ, D5 chạy thử chủ đề gan 10–15 phút.
+      Tiếp theo: triển khai R5.3.1–R5.3.10.'
   - id: R5.3.1
     title: Hợp đồng dữ liệu chuẩn R5, giữ tương thích project cũ
     status: done
     owner: codex
-    note: 'Đã vào master 58baf09: chuẩn pyh_r5_quality_v1 bật tùy chọn bằng quality_profile r5_v1; project cũ giữ nguyên byte và hash. pytest 2838 đạt.'
-
+    note: 'Đã vào master 58baf09: chuẩn pyh_r5_quality_v1 bật tùy chọn bằng quality_profile
+      r5_v1; project cũ giữ nguyên byte và hash. pytest 2838 đạt.'
   - id: R5.3.2
     title: Catalog hình có giấy phép và tải có kiểm soát
     status: done
     owner: codex
-    note: 'Đã vào master 5aaf961: assets.yaml ghi nguồn và giấy phép 10 hình gan; chỉ nhận PD, CC0, CC BY 4.0 từ Servier, NIAID, DBCLS, Reactome; file hình giữ nguyên byte (gitattributes). pytest 2907 đạt.'
-
+    note: 'Đã vào master 5aaf961: assets.yaml ghi nguồn và giấy phép 10 hình gan;
+      chỉ nhận PD, CC0, CC BY 4.0 từ Servier, NIAID, DBCLS, Reactome; file hình giữ
+      nguyên byte (gitattributes). pytest 2907 đạt.'
   - id: R5.3.4
     title: Hợp đồng 16 vai, model, lời và điểm chạm TOFU
     status: done
     owner: codex
-    note: 'Đã vào master: 16 vai có hợp đồng input/output/done_when; lời theo mạch cơ chế, câu hỏi-câu chốt-recap, D3, D4 2/3/3; bỏ quota biểu đồ; model Neon/Sol/Terra, critic khác model maker; giọng Anh Tu tốc độ 1,18. pytest 2938 đạt. Còn mở: orchestrator-neon chưa có ID xác thực.'
-
+    note: 'Đã vào master: 16 vai có hợp đồng input/output/done_when; lời theo mạch
+      cơ chế, câu hỏi-câu chốt-recap, D3, D4 2/3/3; bỏ quota biểu đồ; model Neon/Sol/Terra,
+      critic khác model maker; giọng Anh Tu tốc độ 1,18. pytest 2938 đạt. Còn mở:
+      orchestrator-neon chưa có ID xác thực.'
   - id: R5.3.3
     title: Resolve shot và đo chất lượng bằng frame
     status: done
     owner: codex
-    note: 'Đã vào master: đo D1 (hợp khoảng chữ ≤15%, mỗi lần ≤6s) và D2 (median/P90 theo nhóm shot) theo frame, kiểm trước cổng bằng timing ước lượng; project cũ giữ đúng byte/hash. pytest 2973 đạt.'
-
+    note: 'Đã vào master: đo D1 (hợp khoảng chữ ≤15%, mỗi lần ≤6s) và D2 (median/P90
+      theo nhóm shot) theo frame, kiểm trước cổng bằng timing ước lượng; project cũ
+      giữ đúng byte/hash. pytest 2973 đạt.'
   - id: R5.3.5
     title: Bộ component R5 (zoom, thanh tầng, câu chốt, phiếu VN, đường cong, credit)
     status: done
     owner: agy
-    note: 'Đã vào master: 6 component trong video/src/components/r5 (ScaleChain, ZoomChain, TakeawayCard, VnLabSheet, ReferenceDistribution, CreditCard), không import proto, không số liệu viết cứng; Vitest 15 đạt, tsc sạch. Chưa render thật: nối vào video ở R5.3.7.'
-
+    note: 'Đã vào master: 6 component trong video/src/components/r5 (ScaleChain, ZoomChain,
+      TakeawayCard, VnLabSheet, ReferenceDistribution, CreditCard), không import proto,
+      không số liệu viết cứng; Vitest 15 đạt, tsc sạch. Chưa render thật: nối vào
+      video ở R5.3.7.'
   - id: R5.3.6
     title: Rig đặc trưng men gan vào máu
     status: done
     owner: agy
-    note: 'Đã vào master: rig men gan vào máu chạy theo mốc action (3 bước tường minh, không dò từ khóa), dùng hình có giấy phép, có bản 9:16; Vitest 9 đạt, tsc sạch. Nối vào video ở R5.3.7.'
-
+    note: 'Đã vào master: rig men gan vào máu chạy theo mốc action (3 bước tường minh,
+      không dò từ khóa), dùng hình có giấy phép, có bản 9:16; Vitest 9 đạt, tsc sạch.
+      Nối vào video ở R5.3.7.'
   - id: R5.3.7
     title: Renderer R5, bỏ tab thành bảng, khóa chính sách phụ đề
     status: done
     owner: agy
-    note: 'Đã vào master cùng R5.3.8: renderer R5 theo registry 7 component, fail closed; không tự biến tab thành bảng; 16:9 không phụ đề, 9:16 có; project cũ giữ renderer cũ. Vitest 500 đạt.'
-
+    note: 'Đã vào master cùng R5.3.8: renderer R5 theo registry 7 component, fail
+      closed; không tự biến tab thành bảng; 16:9 không phụ đề, 9:16 có; project cũ
+      giữ renderer cũ. Vitest 500 đạt.'
   - id: R5.3.8
     title: Tích hợp sản xuất, cache, nguồn và cổng
     status: done
     owner: codex
-    note: 'Đã vào master b4c233a: R5 đo lại chất lượng sau căn giọng, báo cáo gắn với đúng bản dựng; danh sách hình và sổ giấy phép ghi lúc nộp cổng y khoa, cổng chỉ kiểm; credit dùng giấy phép thật; cache theo giọng/tốc độ/shot; clip dọc giữ chuẩn R5. pytest 3015, Vitest 500 đạt. Codex làm phần đầu, agy hoàn tất.'
+    note: 'Đã vào master b4c233a: R5 đo lại chất lượng sau căn giọng, báo cáo gắn
+      với đúng bản dựng; danh sách hình và sổ giấy phép ghi lúc nộp cổng y khoa, cổng
+      chỉ kiểm; credit dùng giấy phép thật; cache theo giọng/tốc độ/shot; clip dọc
+      giữ chuẩn R5. pytest 3015, Vitest 500 đạt. Codex làm phần đầu, agy hoàn tất.'
   - id: R5.3.9
     title: Giới hạn vòng chấm và chẩn đoán bền qua restart
     status: done
     owner: codex
-    note: 'Đã vào master: sổ vòng chấm bền (lời 2, hình 3, sản phẩm 3) trừ một lần ngay trước khi gọi critic, restart không reset, hết vòng dừng trình bác sĩ (chỉ r5_v1); critic hết model độc lập thì dừng, không quay về model maker (mọi project). pytest 3002 đạt. Codex làm phần đầu, agy hoàn tất.'
-
+    note: 'Đã vào master: sổ vòng chấm bền (lời 2, hình 3, sản phẩm 3) trừ một lần
+      ngay trước khi gọi critic, restart không reset, hết vòng dừng trình bác sĩ (chỉ
+      r5_v1); critic hết model độc lập thì dừng, không quay về model maker (mọi project).
+      pytest 3002 đạt. Codex làm phần đầu, agy hoàn tất.'
   - id: R5.3.10
     title: Chốt chuẩn R5, kiểm tích hợp offline và bàn giao
     status: done
     owner: agy
-    note: 'Đã vào master: kiểm toàn luồng R5 offline đạt (pytest 3022, Vitest 500); ghi chuẩn pyh_r5_quality_v1 D1–D4 vào factory-standards (chỉ thêm). Chưa nghiệm thu video thật.'
-
+    note: 'Đã vào master: kiểm toàn luồng R5 offline đạt (pytest 3022, Vitest 500);
+      ghi chuẩn pyh_r5_quality_v1 D1–D4 vào factory-standards (chỉ thêm). Chưa nghiệm
+      thu video thật.'
   - id: IMP.1
     title: Nhập PYH-003 bản 4 vào xưởng để duyệt và đăng
     status: done
     owner: codex
-    note: 'Đã vào master (03025d2, d4be58d): nhập bản dựng ngoài qua đủ hai cổng PIN, critic chỉ tham khảo với bản dựng ngoài. PYH-003 rev 004 (sửa 3 câu y khoa, clip dọc 74 s) đã duyệt và tự đăng YouTube công khai 2026-11-25 (video 4bYZDDWlydI); TikTok chờ bác sĩ đăng từng clip.'
-
+    note: 'Đã vào master (03025d2, d4be58d): nhập bản dựng ngoài qua đủ hai cổng PIN,
+      critic chỉ tham khảo với bản dựng ngoài. PYH-003 rev 004 (sửa 3 câu y khoa,
+      clip dọc 74 s) đã duyệt và tự đăng YouTube công khai 2026-11-25 (video 4bYZDDWlydI);
+      TikTok chờ bác sĩ đăng từng clip.'
   - id: CLIP.1
     title: Clip dọc xem riêng vẫn hiểu (mở và kết riêng cho clip)
     status: done
     owner: codex
-    note: 'Đã vào master bc4dc8c: với R5, mỗi clip 9:16 = câu mở riêng 3–5 s + đoạn giữa cắt từ video dài + câu kết riêng 5–8 s; lời riêng nằm trong script.yaml, duyệt cùng cổng y khoa (mục Lời riêng cho clip), không vào video dài. Codex làm phần lớn rồi hết lượt, agy hoàn tất. pytest 3226 đạt.'
-
+    note: 'Đã vào master bc4dc8c: với R5, mỗi clip 9:16 = câu mở riêng 3–5 s + đoạn
+      giữa cắt từ video dài + câu kết riêng 5–8 s; lời riêng nằm trong script.yaml,
+      duyệt cùng cổng y khoa (mục Lời riêng cho clip), không vào video dài. Codex
+      làm phần lớn rồi hết lượt, agy hoàn tất. pytest 3226 đạt.'
   - id: PLAY.1
     title: Sổ định hướng để xưởng tự sửa, tự học từ câu trả lời của bác sĩ
     status: done
     owner: agy
-    note: 'Đã vào master: lỗi mạng tự thử lại (5/15/45 phút); sự cố khác tự chạy lại 2 lần; sổ profiles/factory-playbook.yaml (chỉ thêm) có 3 luật sẵn và tự thêm luật từ câu trả lời bác sĩ; khi phải hỏi thì đưa 2–3 phương án cụ thể. PIN, cổng duyệt, tài khoản, an toàn vẫn hỏi bác sĩ. pytest 3243 đạt.'
-
+    note: 'Đã vào master: lỗi mạng tự thử lại (5/15/45 phút); sự cố khác tự chạy lại
+      2 lần; sổ profiles/factory-playbook.yaml (chỉ thêm) có 3 luật sẵn và tự thêm
+      luật từ câu trả lời bác sĩ; khi phải hỏi thì đưa 2–3 phương án cụ thể. PIN,
+      cổng duyệt, tài khoản, an toàn vẫn hỏi bác sĩ. pytest 3243 đạt.'
   - id: UPD.1
     title: Nút cập nhật app chờ xưởng làm xong rồi tự cập nhật
     status: done
     owner: agy
-    note: 'Đã vào master và GitHub (fc23e69): bấm Cập nhật khi xưởng bận thì app ghi lệnh chờ, không nhận việc mới, việc dở chạy xong thì tự cập nhật và mở lại; có nút Huỷ. Chat vẫn dùng được khi đang chờ.'
+    note: 'Đã vào master và GitHub (fc23e69): bấm Cập nhật khi xưởng bận thì app ghi
+      lệnh chờ, không nhận việc mới, việc dở chạy xong thì tự cập nhật và mở lại;
+      có nút Huỷ. Chat vẫn dùng được khi đang chờ.'
   - id: PUB.1
     title: Nút Đăng ngay tại từng video/clip; nút R5 ngay trong câu hỏi của xưởng
     status: done
     owner: agy
-    note: 'Xong (f6e4334, 10f0eb8): mỗi video/clip đã đóng gói có nút Đăng (YouTube/TikTok, không gửi lại bài đã đăng); câu hỏi sự cố có nút Làm lại theo chuẩn R5.'
+    note: 'Xong (f6e4334, 10f0eb8): mỗi video/clip đã đóng gói có nút Đăng (YouTube/TikTok,
+      không gửi lại bài đã đăng); câu hỏi sự cố có nút Làm lại theo chuẩn R5.'
   - id: M2
-    title: Model nhanh cho vai làm theo skill; chia nhỏ sản phẩm để chỉ làm lại phần chưa đạt
+    title: Model nhanh cho vai làm theo skill; chia nhỏ sản phẩm để chỉ làm lại phần
+      chưa đạt
     status: done
     owner: codex
-    note: 'Xong (8f603cc, 4677b9c): phân cảnh/sửa lỗi chạy Neon; biên kịch sửa theo góp ý chạy Neon; code kiểm đầu vào trước khi gọi agent; phân cảnh lưu từng cảnh, chạy lại chỉ cảnh chưa đạt.'
+    note: 'Xong (8f603cc, 4677b9c): phân cảnh/sửa lỗi chạy Neon; biên kịch sửa theo
+      góp ý chạy Neon; code kiểm đầu vào trước khi gọi agent; phân cảnh lưu từng cảnh,
+      chạy lại chỉ cảnh chưa đạt.'
   - id: M3
-    title: Sửa gốc 4 nhóm lỗi lặp (sản phẩm tự cập nhật theo nhau, ghi chú cũ tự hết hạn, lỗi chỉ đúng chỗ, sửa lỗi không đụng code)
+    title: Sửa gốc 4 nhóm lỗi lặp (sản phẩm tự cập nhật theo nhau, ghi chú cũ tự hết
+      hạn, lỗi chỉ đúng chỗ, sửa lỗi không đụng code)
     status: done
     owner: agy
-    note: 'Xong: storyboard cũ tự tách cảnh trước cổng y khoa; lỗi tự định vị cảnh; luật chỉ học khi bác sĩ chọn rõ và chỉ áp cho đúng dự án; cảnh kết do code chuẩn hoá; yêu cầu sửa kịch bản tự đóng sau 2 lần; kỹ sư sửa lỗi mở phiếu topics/dev-tickets thay vì sửa code; kiểm đầu vào cho draft/script_review/voice_prep/shorts_plan. pytest 3293 đạt.'
+    note: 'Xong: storyboard cũ tự tách cảnh trước cổng y khoa; lỗi tự định vị cảnh;
+      luật chỉ học khi bác sĩ chọn rõ và chỉ áp cho đúng dự án; cảnh kết do code chuẩn
+      hoá; yêu cầu sửa kịch bản tự đóng sau 2 lần; kỹ sư sửa lỗi mở phiếu topics/dev-tickets
+      thay vì sửa code; kiểm đầu vào cho draft/script_review/voice_prep/shorts_plan.
+      pytest 3293 đạt.'
   - id: UI.ALERT
-    title: App báo bằng âm thanh và thông báo khi có việc chờ bác sĩ (học từ giao diện agent-office)
+    title: App báo bằng âm thanh và thông báo khi có việc chờ bác sĩ (học từ giao
+      diện agent-office)
     status: done
     owner: agy
-    note: 'Xong (4c239af): dải đỏ trên cùng khi có cổng/câu hỏi chờ, nút Xem ngay, phím N nhảy tới việc chờ; bấm nút chuông cạnh Sáng/Tối để bật chuông và thông báo trình duyệt; tiếng ding khi xử lý xong.'
+    note: 'Xong (4c239af): dải đỏ trên cùng khi có cổng/câu hỏi chờ, nút Xem ngay,
+      phím N nhảy tới việc chờ; bấm nút chuông cạnh Sáng/Tối để bật chuông và thông
+      báo trình duyệt; tiếng ding khi xử lý xong.'
   - id: R5.STORY
     title: Thêm component StoryShot cho shot kể chuyện không chữ (R5)
     status: done
     owner: agy
-    note: 'Xong (a57f399): thêm StoryShot (hình có giấy phép hoặc mascot, chuyển động nhẹ, không chữ); kiểm điều kiện từng component trước cổng. Trước đó: storyboard gán TakeawayCard không chữ cho ~100 shot mỗi video vì R5 chưa có component cho shot kể chuyện thuần; thêm StoryShot (TS+Python), kiểm điều kiện component trước cổng.'
+    note: 'Xong (a57f399): thêm StoryShot (hình có giấy phép hoặc mascot, chuyển động
+      nhẹ, không chữ); kiểm điều kiện từng component trước cổng. Trước đó: storyboard
+      gán TakeawayCard không chữ cho ~100 shot mỗi video vì R5 chưa có component cho
+      shot kể chuyện thuần; thêm StoryShot (TS+Python), kiểm điều kiện component trước
+      cổng.'
   - id: GATE.KEY
     title: Cổng y khoa chỉ hiện 5–10 điểm rủi ro do AI chọn, kịch bản đầy đủ gấp lại
     status: done
     owner: codex
-    note: 'Xong (e549bcc): agent chấm kịch bản chọn 5–10 điểm rủi ro (dòng, luận điểm, vì sao cần xem); thẻ duyệt y khoa hiện các điểm này, kịch bản đầy đủ ở tab riêng; sửa lỗi thẻ không hiện điểm khó. Cùng đợt (110dc68): xưởng không còn gọi Claude CLI trực tiếp.'
+    note: 'Xong (e549bcc): agent chấm kịch bản chọn 5–10 điểm rủi ro (dòng, luận điểm,
+      vì sao cần xem); thẻ duyệt y khoa hiện các điểm này, kịch bản đầy đủ ở tab riêng;
+      sửa lỗi thẻ không hiện điểm khó. Cùng đợt (110dc68): xưởng không còn gọi Claude
+      CLI trực tiếp.'
   - id: FIX.BLOCKS
-    title: Báo cáo chấm sai định dạng được tự sửa một lần; Whisper lỗi tạm không thành chặn vĩnh viễn
+    title: Báo cáo chấm sai định dạng được tự sửa một lần; Whisper lỗi tạm không thành
+      chặn vĩnh viễn
     status: done
     owner: codex
-    note: 'Xong (468cad7): agent chấm nộp báo cáo sai định dạng được gửi lại lỗi để sửa một lần thay vì hỏi bác sĩ; Whisper lỗi tạm thì chạy lại trên audio đã có, không tổng hợp giọng mới. Cùng đợt: codex chuyển sang gpt-6.2-sol.'
+    note: 'Xong (468cad7): agent chấm nộp báo cáo sai định dạng được gửi lại lỗi để
+      sửa một lần thay vì hỏi bác sĩ; Whisper lỗi tạm thì chạy lại trên audio đã có,
+      không tổng hợp giọng mới. Cùng đợt: codex chuyển sang gpt-6.2-sol.'
   - id: FIX.R5ROUTE
-    title: Lỗi nhịp hình sau giọng thật tự giao dựng storyboard sửa, không hỏi bác sĩ
+    title: Lỗi nhịp hình sau giọng thật tự giao dựng storyboard sửa, không hỏi bác
+      sĩ
     status: done
     owner: codex
-    note: 'Xong: lỗi R5 (nhịp shot, khoảng trống hình) sau giọng thật tự giao dựng sửa đúng cảnh lỗi qua revise_product, lời đọc/claim khoá; tối đa 2 lượt mỗi bản rồi mới hỏi bác sĩ. Gỡ được câu hỏi cũ của PYH-002, PYH-004.'
+    note: 'Xong: lỗi R5 (nhịp shot, khoảng trống hình) sau giọng thật tự giao dựng
+      sửa đúng cảnh lỗi qua revise_product, lời đọc/claim khoá; tối đa 2 lượt mỗi
+      bản rồi mới hỏi bác sĩ. Gỡ được câu hỏi cũ của PYH-002, PYH-004.'
   - id: FIX.PRODROUTE
-    title: Sửa phần trình bày sau cổng video đi đúng vai có quyền sửa storyboard; không lộ mã nội bộ lên hình
+    title: Sửa phần trình bày sau cổng video đi đúng vai có quyền sửa storyboard;
+      không lộ mã nội bộ lên hình
     status: done
     owner: codex
-    note: 'Xong (9dcf44e): lỗi trình bày sau cổng video (kể cả khi bác sĩ gửi yêu cầu sửa) giao dựng sửa đúng cảnh qua revise_product, mang theo yêu cầu đang mở, lời đọc/claim khoá; chung giới hạn 2 lượt. R5 chặn shot phân bố tham chiếu thiếu chữ; renderer không in mã nội bộ.'
+    note: 'Xong (9dcf44e): lỗi trình bày sau cổng video (kể cả khi bác sĩ gửi yêu
+      cầu sửa) giao dựng sửa đúng cảnh qua revise_product, mang theo yêu cầu đang
+      mở, lời đọc/claim khoá; chung giới hạn 2 lượt. R5 chặn shot phân bố tham chiếu
+      thiếu chữ; renderer không in mã nội bộ.'
   - id: QA.FRAMES
     title: 'Kiểm file video cuối: khung đen, đứng hình, âm lượng (học từ claude-animated-shorts)'
     status: done
     owner: codex
-    note: 'Xong: sau khi dựng, ffmpeg đo khung đen, đứng hình, im lặng, LUFS và true peak trên video dài và từng clip, ghi vào video-qa.json. Chặn: đen ≥0,5 s, im lặng giữa video ≥3 s, peak > -0,5 dBTP. Ghi chú cho agent chấm: đứng hình ≥6 s, LUFS ngoài -16..-12, im lặng ở màn kết. Thử trên Thay men gan: không báo nhầm.'
+    note: 'Xong: sau khi dựng, ffmpeg đo khung đen, đứng hình, im lặng, LUFS và true
+      peak trên video dài và từng clip, ghi vào video-qa.json. Chặn: đen ≥0,5 s, im
+      lặng giữa video ≥3 s, peak > -0,5 dBTP. Ghi chú cho agent chấm: đứng hình ≥6
+      s, LUFS ngoài -16..-12, im lặng ở màn kết. Thử trên Thay men gan: không báo
+      nhầm.'
   - id: FIX.ROUTE3
-    title: Playbook/chỉ đạo giao đúng vai sửa trình bày; lượt tự sửa tính theo từng lỗi; R5 bắt đủ lỗi component trước khi dựng
+    title: Playbook/chỉ đạo giao đúng vai sửa trình bày; lượt tự sửa tính theo từng
+      lỗi; R5 bắt đủ lỗi component trước khi dựng
     status: done
     owner: codex
-    note: 'Xong 5b97de1: giao revise_product theo cảnh cho playbook và chỉ đạo bác sĩ; lượt tự sửa 2/lỗi, 6/revision; nút thử thêm cấp 1 vòng kiểm định; R5 bắt ZoomChain/ScaleChain/TakeawayCard.'
+    note: 'Xong 5b97de1: giao revise_product theo cảnh cho playbook và chỉ đạo bác
+      sĩ; lượt tự sửa 2/lỗi, 6/revision; nút thử thêm cấp 1 vòng kiểm định; R5 bắt
+      ZoomChain/ScaleChain/TakeawayCard.'
   - id: FIX.ESCALATE
-    title: 'Đợt sửa lớn: xưởng chỉ hỏi bác sĩ việc chuyên môn; lỗi kỹ thuật thành phiếu cho dev lead, không hỏi lặp'
+    title: 'Đợt sửa lớn: xưởng chỉ hỏi bác sĩ việc chuyên môn; lỗi kỹ thuật thành
+      phiếu cho dev lead, không hỏi lặp'
     status: done
     owner: claude
-    note: 'Hoàn tất Đợt 1 (P1/P3/P6), Đợt 2 (P2/P4/P5a/P5b), đồng bộ TS clip (d547ddf), đối soát playbook (PB-057) và nghiệm thu Đợt 3 (57342c9, d719eed): pytest 3479+ passed, Ruff sạch, tsc 0, Vitest 59/59 (535 tests). Task 7.1 phát lại 163 câu: còn 14 ask_doctor (14/14 câu chuyên môn giữ nguyên, 0 chặn nhầm). Task 7.2 precheck dự án thật: bắt đúng PYH-002 rev 002 S43 component.CreditCard.missing_assets không gọi Remotion. Task 7.3 chạy thật: 0 câu hỏi bác sĩ mới (PYH-001 & PYH-004 giữ ổn định 2 câu Trạm 12), 0 lần dựng hỏng, PYH-002 tự sửa S43, dựng xong MP4, Q8 tái dùng chấm không lặp critic, mở 1 phiếu kỹ thuật 73a38bb36fa3 (đã sửa 4 file R5 + vá runner bỏ qua awaiting_dev ở d719eed và đóng phiếu).'
+    note: 'Hoàn tất Đợt 1 (P1/P3/P6), Đợt 2 (P2/P4/P5a/P5b), đồng bộ TS clip (d547ddf),
+      đối soát playbook (PB-057) và nghiệm thu Đợt 3 (57342c9, d719eed): pytest 3479+
+      passed, Ruff sạch, tsc 0, Vitest 59/59 (535 tests). Task 7.1 phát lại 163 câu:
+      còn 14 ask_doctor (14/14 câu chuyên môn giữ nguyên, 0 chặn nhầm). Task 7.2 precheck
+      dự án thật: bắt đúng PYH-002 rev 002 S43 component.CreditCard.missing_assets
+      không gọi Remotion. Task 7.3 chạy thật: 0 câu hỏi bác sĩ mới (PYH-001 & PYH-004
+      giữ ổn định 2 câu Trạm 12), 0 lần dựng hỏng, PYH-002 tự sửa S43, dựng xong MP4,
+      Q8 tái dùng chấm không lặp critic, mở 1 phiếu kỹ thuật 73a38bb36fa3 (đã sửa
+      4 file R5 + vá runner bỏ qua awaiting_dev ở d719eed và đóng phiếu).'
   - id: FIX.BUDGET
-    title: 'Không đốt lượt chấm vô ích: không chấm lại bản dựng chưa đổi; chấm hình đạt không trừ lượt; giao dựng không ghi thành sự cố'
+    title: 'Không đốt lượt chấm vô ích: không chấm lại bản dựng chưa đổi; chấm hình
+      đạt không trừ lượt; giao dựng không ghi thành sự cố'
     status: done
     owner: codex
-    note: 'Xong 35c1517: Trạm 12 không chấm lại bản dựng chưa đổi (sửa không đổi lần 2 thành phiếu dev lead); kiểm bản dựng cũ thêm asset và mã Remotion; chấm hình đạt không trừ lượt; giao dựng bình thường không ghi thành sự cố. pytest 3559 đạt, 4 bỏ qua; Ruff sạch.'
+    note: 'Xong 35c1517: Trạm 12 không chấm lại bản dựng chưa đổi (sửa không đổi lần
+      2 thành phiếu dev lead); kiểm bản dựng cũ thêm asset và mã Remotion; chấm hình
+      đạt không trừ lượt; giao dựng bình thường không ghi thành sự cố. pytest 3559
+      đạt, 4 bỏ qua; Ruff sạch.'
   - id: FIX.ROUTE
-    title: 'Chuyển chỉ đạo bác sĩ thành việc có phạm vi cho đạo diễn storyboard ở Trạm 12; chẩn đoán "hold" có phương án không được đứng im'
+    title: Chuyển chỉ đạo bác sĩ thành việc có phạm vi cho đạo diễn storyboard ở Trạm
+      12; chẩn đoán "hold" có phương án không được đứng im
     status: done
     owner: codex
-    note: 'Xong db7bbc9: chỉ đạo trình bày bác sĩ chọn được giao đúng đạo diễn storyboard theo cảnh; chẩn đoán hold có phương án mở câu hỏi, không đứng im; dừng ngân sách cũ không còn chặn bước còn lượt; hết quota không tiêu quyết định bác sĩ. pytest 3571 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+    note: 'Xong db7bbc9: chỉ đạo trình bày bác sĩ chọn được giao đúng đạo diễn storyboard
+      theo cảnh; chẩn đoán hold có phương án mở câu hỏi, không đứng im; dừng ngân
+      sách cũ không còn chặn bước còn lượt; hết quota không tiêu quyết định bác sĩ.
+      pytest 3571 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
   - id: FIX.ROUTE4
-    title: 'Bộ kiểm nhận hình minh họa cấp cảnh cho StoryShot; câu trả lời bác sĩ chọn giao đạo diễn storyboard thành việc thật'
+    title: Bộ kiểm nhận hình minh họa cấp cảnh cho StoryShot; câu trả lời bác sĩ chọn
+      giao đạo diễn storyboard thành việc thật
     status: done
     owner: codex
-    note: 'Xong 209e8c8: bộ kiểm Python/TS nhận hình minh họa cấp cảnh cho StoryShot như bộ dựng; bác sĩ chọn giao đạo diễn storyboard hoặc thợ dựng thì guidance được ghi trước khi gỡ chặn, câu trả lời đã bị tiêu được áp dụng lại một lần. pytest 3577 đạt, 4 bỏ qua; Vitest validation và tsc sạch; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+    note: 'Xong 209e8c8: bộ kiểm Python/TS nhận hình minh họa cấp cảnh cho StoryShot
+      như bộ dựng; bác sĩ chọn giao đạo diễn storyboard hoặc thợ dựng thì guidance
+      được ghi trước khi gỡ chặn, câu trả lời đã bị tiêu được áp dụng lại một lần.
+      pytest 3577 đạt, 4 bỏ qua; Vitest validation và tsc sạch; Ruff sạch. Chờ bác
+      sĩ bấm cập nhật.'
   - id: FIX.ROUTE5
-    title: 'Sau sửa có phạm vi thì dựng và chấm lại; bỏ chặn product cũ; lỗi bộ kiểm trả về agent một lần trước khi mở phiếu'
+    title: Sau sửa có phạm vi thì dựng và chấm lại; bỏ chặn product cũ; lỗi bộ kiểm
+      trả về agent một lần trước khi mở phiếu
     status: done
     owner: codex
-    note: 'Xong fc09f19: sửa có phạm vi đạt thì dựng và chấm lại thay vì giao lại theo issue chấm cũ; chặn product đã được bác sĩ trả lời không dựng lại, câu hỏi trùng tự thành superseded; prompt nêu tư thế mascot bắt buộc, lỗi bộ kiểm được trả về agent khi đóng phiếu. pytest 3583 đạt, 4 bỏ qua; 432 test liên quan và Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+    note: 'Xong fc09f19: sửa có phạm vi đạt thì dựng và chấm lại thay vì giao lại
+      theo issue chấm cũ; chặn product đã được bác sĩ trả lời không dựng lại, câu
+      hỏi trùng tự thành superseded; prompt nêu tư thế mascot bắt buộc, lỗi bộ kiểm
+      được trả về agent khi đóng phiếu. pytest 3583 đạt, 4 bỏ qua; 432 test liên quan
+      và Ruff sạch. Chờ bác sĩ bấm cập nhật.'
   - id: FIX.TICKET
-    title: 'Phiếu kỹ thuật không treo dự án: chỉ lỗi code thật mới thành phiếu; cập nhật app tự cấp một lượt thử; thiếu hình thành câu hỏi có phương án'
+    title: 'Phiếu kỹ thuật không treo dự án: chỉ lỗi code thật mới thành phiếu; cập
+      nhật app tự cấp một lượt thử; thiếu hình thành câu hỏi có phương án'
     status: done
     owner: agy
-    note: 'Xong 22e6e15: vai Thợ sửa riêng (skill pyh-fixer, model Sonnet khác tác giả và người chấm, sổ sửa chống lặp) làm mọi lượt sửa; lỗi bộ kiểm và thiếu hình giao Thợ sửa rồi hỏi bác sĩ, không mở phiếu; phiếu tự thử lại một lần mỗi commit mới; hết lượt chấm thành câu hỏi có phương án cụ thể. pytest 3612 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+    note: 'Xong 22e6e15: vai Thợ sửa riêng (skill pyh-fixer, model Sonnet khác tác
+      giả và người chấm, sổ sửa chống lặp) làm mọi lượt sửa; lỗi bộ kiểm và thiếu
+      hình giao Thợ sửa rồi hỏi bác sĩ, không mở phiếu; phiếu tự thử lại một lần mỗi
+      commit mới; hết lượt chấm thành câu hỏi có phương án cụ thể. pytest 3612 đạt,
+      4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
   - id: FIX.GRANT
-    title: 'Bác sĩ chọn giao Thợ sửa khi hết lượt chấm thì sửa xong được chấm lại đúng một lượt'
+    title: Bác sĩ chọn giao Thợ sửa khi hết lượt chấm thì sửa xong được chấm lại đúng
+      một lượt
     status: done
     owner: codex
-    note: 'Xong 04e3ca0: bác sĩ chọn giao Thợ sửa khi hết lượt chấm thì được cấp đúng một lượt chấm lại; dự án đã áp dụng chỉ đạo theo code cũ được tự cấp lượt đó một lần; chấm lại vẫn hỏng thì hỏi bác sĩ câu mới. pytest 3628 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+    note: 'Xong 04e3ca0: bác sĩ chọn giao Thợ sửa khi hết lượt chấm thì được cấp đúng
+      một lượt chấm lại; dự án đã áp dụng chỉ đạo theo code cũ được tự cấp lượt đó
+      một lần; chấm lại vẫn hỏng thì hỏi bác sĩ câu mới. pytest 3628 đạt, 4 bỏ qua;
+      Ruff sạch. Chờ bác sĩ bấm cập nhật.'
   - id: FIX.CRITIC
-    title: 'Người chấm không tự áp ngân sách; lượt chấm không có kết quả không bị trừ'
+    title: Người chấm không tự áp ngân sách; lượt chấm không có kết quả không bị trừ
     status: done
     owner: codex
-    note: 'Xong 8688b02: người chấm luôn chấm khi được gọi, chỉ Python giữ ngân sách; lượt không ra kết quả không bị trừ, ba dự án lấy lại lượt chấm hình bị trừ oan. pytest 3639 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
+    note: 'Xong 8688b02: người chấm luôn chấm khi được gọi, chỉ Python giữ ngân sách;
+      lượt không ra kết quả không bị trừ, ba dự án lấy lại lượt chấm hình bị trừ oan.
+      pytest 3639 đạt, 4 bỏ qua; Ruff sạch. Chờ bác sĩ bấm cập nhật.'
   - id: FIX.FALLBACK
-    title: 'Hết lượt tạo hình không còn cần hình tổng quan gout; CreditCard thiếu thông tin hình không thành phiếu treo'
+    title: Hết lượt tạo hình không còn cần hình tổng quan gout; CreditCard thiếu thông
+      tin hình không thành phiếu treo
     status: done
     owner: codex
-    note: 'Xong 7e167b6: hết lượt tạo hình ở chủ đề không phải gout và thẻ ghi công rỗng giờ giao Thợ sửa rồi hỏi bác sĩ có phương án, không chặn hay mở phiếu. pytest 3640 đạt, 4 bỏ qua; Ruff sạch.'
+    note: 'Xong 7e167b6: hết lượt tạo hình ở chủ đề không phải gout và thẻ ghi công
+      rỗng giờ giao Thợ sửa rồi hỏi bác sĩ có phương án, không chặn hay mở phiếu.
+      pytest 3640 đạt, 4 bỏ qua; Ruff sạch.'
   - id: FIX.SPLIT
-    title: 'Lỗi chưa kiểm được không chặn; lỗi cần hình mới đi đường tạo hình; dự án được nhả phiếu phải chạy lại'
+    title: Lỗi chưa kiểm được không chặn; lỗi cần hình mới đi đường tạo hình; dự án
+      được nhả phiếu phải chạy lại
     status: done
     owner: codex
-    note: 'Xong ce18b0e: lỗi người chấm chưa kiểm được không chặn mà lên cổng video; lỗi cần hình mới mở lượt FLUX mới khi an toàn; dự án được nhả phiếu dựng lại đúng một lần; đường thiếu asset cần cảnh/asset cụ thể. pytest 3651 đạt, 4 bỏ qua; Ruff sạch.'
+    note: 'Xong ce18b0e: lỗi người chấm chưa kiểm được không chặn mà lên cổng video;
+      lỗi cần hình mới mở lượt FLUX mới khi an toàn; dự án được nhả phiếu dựng lại
+      đúng một lần; đường thiếu asset cần cảnh/asset cụ thể. pytest 3651 đạt, 4 bỏ
+      qua; Ruff sạch.'
   - id: ROOT.4
     title: 'Bộ phát lại ca kẹt thật: bản sửa chỉ xong khi dự án thật đi tiếp'
     status: done
     owner: codex
-    note: 'Xong bb8e846: 7 ca phát lại (4 dự án thật, 3 ca tổng hợp), tất định theo giờ và phiên bản lúc chụp; 2 ca kẹt làm mốc (HIV CreditCard, phiếu nhả mà hold cũ chặn).'
+    note: 'Xong bb8e846: 7 ca phát lại (4 dự án thật, 3 ca tổng hợp), tất định theo
+      giờ và phiên bản lúc chụp; 2 ca kẹt làm mốc (HIV CreditCard, phiếu nhả mà hold
+      cũ chặn).'
   - id: ROOT.3W
     title: 'Bộ canh: dự án đứng yên không có câu hỏi hay phiếu thì báo ngay'
     status: done
     owner: agy
-    note: 'Xong 96f7afe: app báo ngay dự án đứng yên quá 3 giờ không câu hỏi/phiếu, hoặc quay vòng cùng sự cố. Chạy thử bắt đúng Hóc xương cá và Uống 1 viên C. pytest 3658 đạt; Ruff sạch.'
+    note: 'Xong 96f7afe: app báo ngay dự án đứng yên quá 3 giờ không câu hỏi/phiếu,
+      hoặc quay vòng cùng sự cố. Chạy thử bắt đúng Hóc xương cá và Uống 1 viên C.
+      pytest 3658 đạt; Ruff sạch.'
   - id: ROOT.1
-    title: 'Lỗi mang mã có cấu trúc từ nơi phát sinh; Thợ sửa không đoán bằng chữ'
+    title: Lỗi mang mã có cấu trúc từ nơi phát sinh; Thợ sửa không đoán bằng chữ
     status: done
     owner: codex
-    note: 'Xong 8c60745: lỗi mang mã và đích từ nơi kiểm; Thợ sửa định tuyến theo mã (dò chữ 47 → 7, chỉ kiểm định dạng); lỗi bất ngờ thành phiếu dev có nguồn. pytest 3743 đạt, vitest 546, tsc, Ruff sạch; replay giữ mốc.'
+    note: 'Xong 8c60745: lỗi mang mã và đích từ nơi kiểm; Thợ sửa định tuyến theo
+      mã (dò chữ 47 → 7, chỉ kiểm định dạng); lỗi bất ngờ thành phiếu dev có nguồn.
+      pytest 3743 đạt, vitest 546, tsc, Ruff sạch; replay giữ mốc.'
   - id: ROOT.2
-    title: 'Một hàm quyết định chạy tiếp; mọi chỗ dừng có đúng một người chịu trách nhiệm và lối ra'
+    title: Một hàm quyết định chạy tiếp; mọi chỗ dừng có đúng một người chịu trách
+      nhiệm và lối ra
     status: done
     owner: codex
-    note: 'Xong 2155842: một hàm quyết định, một sổ giữ/nhả; chỗ dừng thiếu lối ra tự mở phiếu; commit không liên quan không nhả hold. Replay 14/14 (hai ca kẹt mốc đã đi tiếp). pytest 3766 đạt, vitest 546, tsc, Ruff sạch.'
+    note: 'Xong 2155842: một hàm quyết định, một sổ giữ/nhả; chỗ dừng thiếu lối ra
+      tự mở phiếu; commit không liên quan không nhả hold. Replay 14/14 (hai ca kẹt
+      mốc đã đi tiếp). pytest 3766 đạt, vitest 546, tsc, Ruff sạch.'
   - id: ROOT.5
-    title: 'Hội chẩn có khuôn: người chấm, vai sửa và điều phối viên chốt một phương án khi lỗi lặp hoặc ngoài quyền'
+    title: 'Hội chẩn có khuôn: người chấm, vai sửa và điều phối viên chốt một phương
+      án khi lỗi lặp hoặc ngoài quyền'
     status: done
     owner: codex
-    note: 'Xong: khuôn d99de17 (agy), nối vào xưởng a2294fe (codex). pytest 3784 đạt, Ruff sạch. Mới kiểm bằng fixture và agent giả lập; xem lần chạy thật đầu tiên sau Cập nhật.'
+    note: 'Xong: khuôn d99de17 (agy), nối vào xưởng a2294fe (codex). pytest 3784 đạt,
+      Ruff sạch. Mới kiểm bằng fixture và agent giả lập; xem lần chạy thật đầu tiên
+      sau Cập nhật.'
   - id: FIX.LIVE3
-    title: 'Ba phiếu dev đang mở: Hóc xương cá dựng lặp dùng lại bản xem trước; HIV S89 không mở khóa được; Uống 1 viên C còn chỉ dẫn cũ sai'
+    title: 'Ba phiếu dev đang mở: Hóc xương cá dựng lặp dùng lại bản xem trước; HIV
+      S89 không mở khóa được; Uống 1 viên C còn chỉ dẫn cũ sai'
     status: done
     owner: codex
-    note: 'Xong 30b1954: pytest 3773 đạt, Ruff sạch. Ba ca phát lại thật nay đạt; ba phiếu dev nhả khi bác sĩ bấm Cập nhật.'
+    note: 'Xong 30b1954: pytest 3773 đạt, Ruff sạch. Ba ca phát lại thật nay đạt;
+      ba phiếu dev nhả khi bác sĩ bấm Cập nhật.'
   - id: FIX.LIVE4
-    title: 'Uống 1 viên C không có lối ra sau khi bác sĩ chọn thay hình có sẵn; hội chẩn không chốt được khi một vai hết giờ'
+    title: Uống 1 viên C không có lối ra sau khi bác sĩ chọn thay hình có sẵn; hội
+      chẩn không chốt được khi một vai hết giờ
     status: done
     owner: codex
-    note: 'Xong 6c90193: pytest 3789 đạt, Ruff sạch. Uống: câu trả lời thay hình luôn có lối ra (khe giữa lưu trả lời và ghi hướng dẫn). Hội chẩn: vai hết giờ được gọi lại một lần rồi ghi vắng.'
+    note: 'Xong 6c90193: pytest 3789 đạt, Ruff sạch. Uống: câu trả lời thay hình luôn
+      có lối ra (khe giữa lưu trả lời và ghi hướng dẫn). Hội chẩn: vai hết giờ được
+      gọi lại một lần rồi ghi vắng.'
   - id: FIX.LIVE5
-    title: 'Gạo lứt: trả lời hội chẩn thiếu hướng xử lý thì mở phiếu dev thay vì hỏi lại; bộ test gọi agy và tiến trình thật'
+    title: 'Gạo lứt: trả lời hội chẩn thiếu hướng xử lý thì mở phiếu dev thay vì hỏi
+      lại; bộ test gọi agy và tiến trình thật'
     status: done
     owner: codex
-    note: 'Xong dce572c: pytest 3804 đạt, Ruff sạch. Trả lời hội chẩn trống thì hỏi lại; chốt chung trong conftest chặn test gọi agy, codex hay tiến trình thật.'
+    note: 'Xong dce572c: pytest 3804 đạt, Ruff sạch. Trả lời hội chẩn trống thì hỏi
+      lại; chốt chung trong conftest chặn test gọi agy, codex hay tiến trình thật.'
   - id: FIX.LIVE6
-    title: 'Phiếu dựng hình đóng được bằng bằng chứng hình mới; câu hỏi thay hình ghi đúng cảnh; thợ sửa không thay gì thì không tính là xong'
+    title: Phiếu dựng hình đóng được bằng bằng chứng hình mới; câu hỏi thay hình ghi
+      đúng cảnh; thợ sửa không thay gì thì không tính là xong
     status: done
     owner: codex
-    note: 'Merge 91879bb. Hai phiếu dựng hình đã đóng bằng --assets; manifest trả về bản đã duyệt nên chữ ký y khoa còn hiệu lực.'
+    note: Merge 91879bb. Hai phiếu dựng hình đã đóng bằng --assets; manifest trả về
+      bản đã duyệt nên chữ ký y khoa còn hiệu lực.
   - id: FIX.LIVE7
-    title: 'Chặn quay vòng khi cùng một lỗi lặp lại dưới mã sự cố mới (Hóc, Uống, HIV)'
+    title: Chặn quay vòng khi cùng một lỗi lặp lại dưới mã sự cố mới (Hóc, Uống, HIV)
     status: done
     owner: codex
-    note: 'Merge c64eea4: pytest 3824 đạt, Ruff sạch. Cùng lỗi lặp 3 lượt thì dừng, hỏi bác sĩ hoặc mở phiếu; Hóc, Uống đi tiếp sang dựng; HIV sửa đúng part S49.'
+    note: 'Merge c64eea4: pytest 3824 đạt, Ruff sạch. Cùng lỗi lặp 3 lượt thì dừng,
+      hỏi bác sĩ hoặc mở phiếu; Hóc, Uống đi tiếp sang dựng; HIV sửa đúng part S49.'
   - id: FIX.TOKEN1
-    title: 'Thu gọn prompt agent: chỉ đạo hiện hành, bỏ tài liệu không thuộc vai, luật trả lời ngắn'
+    title: 'Thu gọn prompt agent: chỉ đạo hiện hành, bỏ tài liệu không thuộc vai,
+      luật trả lời ngắn'
     status: done
     owner: agy
-    note: 'Merge b893fbb: pytest 3830 đạt. Prompt revise_product 80→8 KB, storyboard 64→14 KB; giữ mọi góp ý bác sĩ thuộc bước.'
+    note: 'Merge b893fbb: pytest 3830 đạt. Prompt revise_product 80→8 KB, storyboard
+      64→14 KB; giữ mọi góp ý bác sĩ thuộc bước.'
   - id: FIX.LIVE8
-    title: 'Hình thay thế của phiếu dựng hình bị bỏ qua, Máy dựng vẽ lại FLUX từ đầu'
+    title: Hình thay thế của phiếu dựng hình bị bỏ qua, Máy dựng vẽ lại FLUX từ đầu
     status: done
     owner: agy
-    note: 'df869b1: giữ dấu hình thay thế tới khi art_director quyết, sao lưu PNG theo SHA, từ chối thì dừng không vẽ lại FLUX; lệnh ticket requeue-assets.'
+    note: 'df869b1: giữ dấu hình thay thế tới khi art_director quyết, sao lưu PNG
+      theo SHA, từ chối thì dừng không vẽ lại FLUX; lệnh ticket requeue-assets.'
   - id: FIX.LIVE9
-    title: 'Cửa sổ nháy từ dịch vụ sửa lỗi; HIV và Uống treo chờ sửa kỹ thuật sau cập nhật'
+    title: Cửa sổ nháy từ dịch vụ sửa lỗi; HIV và Uống treo chờ sửa kỹ thuật sau cập
+      nhật
     status: done
     owner: agy
-    note: 'Xong ddc710c: repair_service ẩn cửa sổ git; validator phong cách gắn cảnh lỗi để mở khoá; dọn trạng thái cạn hình cũ, hình thay thế đi thẳng sang chấm hình. 3842 test đạt.'
+    note: 'Xong ddc710c: repair_service ẩn cửa sổ git; validator phong cách gắn cảnh
+      lỗi để mở khoá; dọn trạng thái cạn hình cũ, hình thay thế đi thẳng sang chấm
+      hình. 3842 test đạt.'
   - id: FIX.LIVE10
-    title: 'Hóc và Uống quay vòng thợ sửa: thay hình có sẵn không làm được vì manifest khoá y khoa'
+    title: 'Hóc và Uống quay vòng thợ sửa: thay hình có sẵn không làm được vì manifest
+      khoá y khoa'
     status: done
     owner: agy
-    note: 'Xong 5b1ebc4: hình cạn ứng viên được bỏ tham chiếu mà manifest giữ nguyên; lượt không đổi ghi no_change; 3 lượt no_change hoặc báo mở phạm vi thì hỏi bác sĩ. 3860 test đạt.'
+    note: 'Xong 5b1ebc4: hình cạn ứng viên được bỏ tham chiếu mà manifest giữ nguyên;
+      lượt không đổi ghi no_change; 3 lượt no_change hoặc báo mở phạm vi thì hỏi bác
+      sĩ. 3860 test đạt.'
     updated: '2026-12-04'
   - id: FIX.MODEL1
-    title: 'Sol 6.2 chỉ dùng khi cần: thợ sửa và điều phối chuyên sâu ưu tiên agy rồi Terra; agy không bị khoá cả tài khoản vì hết một nhóm hạn mức'
+    title: 'Sol 6.2 chỉ dùng khi cần: thợ sửa và điều phối chuyên sâu ưu tiên agy
+      rồi Terra; agy không bị khoá cả tài khoản vì hết một nhóm hạn mức'
     status: done
     owner: agy
-    note: 'Xong 343cade + bbcea13: fixer Neon → OmniRoute Neon → Terra → Sol; coordinator_senior Carbon medium → Terra → Sol; agy hết một nhóm hạn mức chỉ khoá nhóm đó. 3862 test đạt. Dọn worktree lỡ xoá video/node_modules (thiếu zod); đã cài lại offline, đóng phiếu zod của HIV và Uống.'
+    note: 'Xong 343cade + bbcea13: fixer Neon → OmniRoute Neon → Terra → Sol; coordinator_senior
+      Carbon medium → Terra → Sol; agy hết một nhóm hạn mức chỉ khoá nhóm đó. 3862
+      test đạt. Dọn worktree lỡ xoá video/node_modules (thiếu zod); đã cài lại offline,
+      đóng phiếu zod của HIV và Uống.'
     updated: '2026-12-04'
   - id: FIX.ENV1
-    title: 'Đóng phiếu lỗi môi trường (thiếu thư viện, mất node_modules) không cần commit giả'
+    title: Đóng phiếu lỗi môi trường (thiếu thư viện, mất node_modules) không cần
+      commit giả
     status: done
     owner: codex
-    note: 'Xong 967d144: healthvideo ticket close <id> --env cấp một lượt thử lại sau khi sửa môi trường, không cần commit giả. 199 test liên quan đạt, Ruff sạch.'
+    note: 'Xong 967d144: healthvideo ticket close <id> --env cấp một lượt thử lại
+      sau khi sửa môi trường, không cần commit giả. 199 test liên quan đạt, Ruff sạch.'
     updated: '2026-12-04'
   - id: FIX.VIS1
-    title: 'Video 001 lặp 3 hình cho cả video, hoạt ảnh chạy cue mặc định sai sinh lý'
+    title: Video 001 lặp 3 hình cho cả video, hoạt ảnh chạy cue mặc định sai sinh
+      lý
     status: done
     owner: agy
-    note: 'Xong 11f57dc: trước cổng y khoa, storyboard bị trả về nếu hoạt ảnh không khớp cue module, một hình dùng quá 3 cảnh chính hoặc StoryShot quá 50%; mở đúng cảnh cần sửa. Renderer bỏ cue mặc định theo vòng, chuyển shot chồng mờ không chớp trắng. 3879 pytest, Vitest, tsc đạt.'
+    note: 'Xong 11f57dc: trước cổng y khoa, storyboard bị trả về nếu hoạt ảnh không
+      khớp cue module, một hình dùng quá 3 cảnh chính hoặc StoryShot quá 50%; mở đúng
+      cảnh cần sửa. Renderer bỏ cue mặc định theo vòng, chuyển shot chồng mờ không
+      chớp trắng. 3879 pytest, Vitest, tsc đạt.'
     updated: '2026-12-04'
   - id: PROTO3D1
-    title: 'Bản thử 30 giây hoạt hình 3D giải phẫu (Blender + Z-Anatomy) cho PYH-001 S03–S04'
+    title: Bản thử 30 giây hoạt hình 3D giải phẫu (Blender + Z-Anatomy) cho PYH-001
+      S03–S04
     status: done
     owner: agy
-    note: 'v1→v3 xong: nền sáng, zoom kiểu 003, mô hình thật BodyParts3D + HuBMAP; tiếp ở PROTO3D3.'
+    note: 'v1→v3 xong: nền sáng, zoom kiểu 003, mô hình thật BodyParts3D + HuBMAP;
+      tiếp ở PROTO3D3.'
     updated: '2026-12-04'
   - id: PROTO3D3
-    title: 'Hoạt hình 3D nguồn thật + bộ công cụ cache/proto-3d/lib + đoạn thử S09'
+    title: Hoạt hình 3D nguồn thật + bộ công cụ cache/proto-3d/lib + đoạn thử S09
     status: done
     owner: agy
-    note: 'PROTO3D4 đã sửa 5 điểm: tế bào gan đa giác trong mô, mặt gan liền, hết hạt nhiễu, mặt cắt thận đặc, nhãn S09 thống nhất. Còn nhỏ: dải tế bào chưa tỏa rõ về TM trung tâm, nhãn Nguyên liệu sát mép dưới.'
+    note: 'PROTO3D4 đã sửa 5 điểm: tế bào gan đa giác trong mô, mặt gan liền, hết
+      hạt nhiễu, mặt cắt thận đặc, nhãn S09 thống nhất. Còn nhỏ: dải tế bào chưa tỏa
+      rõ về TM trung tâm, nhãn Nguyên liệu sát mép dưới.'
     updated: '2026-12-04'
   - id: 3D.SPEC
-    title: 'Spec đưa hoạt hình giải phẫu 3D vào xưởng'
+    title: Spec đưa hoạt hình giải phẫu 3D vào xưởng
     status: done
     owner: claude
-    note: 'Bác sĩ duyệt: 3D tối đa 25–35%, ưu tiên BodyParts3D/HuBMAP, chỉ dựng cảnh 3D thật cần. Tiếp: 3D.1 (codex) và 3D.3 (agy).'
+    note: 'Bác sĩ duyệt: 3D tối đa 25–35%, ưu tiên BodyParts3D/HuBMAP, chỉ dựng cảnh
+      3D thật cần. Tiếp: 3D.1 (codex) và 3D.3 (agy).'
     updated: '2026-12-04'
-  - id: '3D.1'
-    title: 'Chuyển bộ công cụ 3D vào src/healthvideo/anatomy3d + danh mục tài sản'
+  - id: 3D.1
+    title: Chuyển bộ công cụ 3D vào src/healthvideo/anatomy3d + danh mục tài sản
     status: done
     owner: codex
-    note: 'Đã vào master: src/healthvideo/anatomy3d, danh mục 35 mô hình, bước cài, doctor; dựng lại khớp PROTO3D4 ≤1 LSB.'
+    note: 'Đã vào master: src/healthvideo/anatomy3d, danh mục 35 mô hình, bước cài,
+      doctor; dựng lại khớp PROTO3D4 ≤1 LSB.'
     updated: '2026-12-04'
-  - id: '3D.3'
-    title: 'Cảnh Anatomy3DScene trong Remotion'
+  - id: 3D.3
+    title: Cảnh Anatomy3DScene trong Remotion
     status: done
     owner: agy
-    note: 'Đã vào master: cảnh 3D phát clip, thanh zoom, tối đa 2 nhãn, phụ đề chỉ ở 9:16; tsc sạch, Vitest 558 đạt.'
+    note: 'Đã vào master: cảnh 3D phát clip, thanh zoom, tối đa 2 nhãn, phụ đề chỉ
+      ở 9:16; tsc sạch, Vitest 558 đạt.'
     updated: '2026-12-04'
-  - id: '3D.2'
-    title: 'Schema anatomy_3d, kiểm trước cổng và bước dựng 3D có cache trong produce'
+  - id: 3D.2
+    title: Schema anatomy_3d, kiểm trước cổng và bước dựng 3D có cache trong produce
     status: done
     owner: codex
-    note: 'Đã vào master: cảnh anatomy_3d trong storyboard (cả luồng R5), kiểm trước cổng (≤35%, nhãn thống nhất), bước Blender có cache. Codex làm, agy làm nốt.'
+    note: 'Đã vào master: cảnh anatomy_3d trong storyboard (cả luồng R5), kiểm trước
+      cổng (≤35%, nhãn thống nhất), bước Blender có cache. Codex làm, agy làm nốt.'
     updated: '2026-12-04'
-  - id: '3D.4'
-    title: 'Bốn mẫu cảnh 3D chạy từ tham số'
+  - id: 3D.4
+    title: Bốn mẫu cảnh 3D chạy từ tham số
     status: done
     owner: agy
-    note: 'Đã vào master: bốn mẫu organ_zoom, organ_cutaway, vessel_flow (cây tĩnh mạch cửa), muscle_zoom chạy từ tham số; 66 test 3D đạt.'
+    note: 'Đã vào master: bốn mẫu organ_zoom, organ_cutaway, vessel_flow (cây tĩnh
+      mạch cửa), muscle_zoom chạy từ tham số; 66 test 3D đạt.'
     updated: '2026-12-04'
-  - id: '3D.5'
-    title: 'Agent đạo diễn phân cảnh biết dùng cảnh 3D'
+  - id: 3D.5
+    title: Agent đạo diễn phân cảnh biết dùng cảnh 3D
     status: done
     owner: codex
-    note: 'Đã vào master: agent phân cảnh có danh mục khóa 3D trong prompt, ví dụ PYH-001 S03–S04, S09; lời đọc ngắt dòng để đặt mốc vẫn khớp kịch bản.'
+    note: 'Đã vào master: agent phân cảnh có danh mục khóa 3D trong prompt, ví dụ
+      PYH-001 S03–S04, S09; lời đọc ngắt dòng để đặt mốc vẫn khớp kịch bản.'
     updated: '2026-12-05'
-  - id: '3D.6'
-    title: 'Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước'
+  - id: 3D.6
+    title: Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước
     status: doing
     owner: claude
-    note: '[2026-12-09 12h: sau 3D.45, AI chấm lượt 7 (lượt cuối bác sĩ cấp) ĐẠT; 001 r004 đang chờ bác sĩ duyệt video trong app (PIN), sau đó xưởng đóng gói và đăng qua kết nối đã cấp] [2026-12-09 09h: đóng phiếu cũ S05; AI chấm lượt 6 (lượt bác sĩ cấp) không đạt: 8 lỗi, phần lớn là báo nhầm do tờ ghép khung phủ dải nhãn đen lên đáy ảnh; lỗi thật: S43 tràn cột thẻ, S35 thẻ cắt nửa câu đổi nghĩa; ngân sách 6/8 dừng, chờ bác sĩ chọn hướng] [2026-12-08 18h: bản dựng mẫu 3D.43 + 9 ảnh trang mới đã vào project (video 77ed19a7, D1 5,7%, hash y khoa hợp lệ, TTS không đổi); master nhận cache_hit; chờ bác sĩ cấp thêm 1 lượt chấm sản phẩm vì ngân sách r004 đã hết 5/7] [2026-12-08 chiều: bác sĩ yêu cầu đóng gói để đăng và chọn dựng lại bằng mẫu 3D.43; bản 12:02 đã chép vào project (lưu ở cache/pilot-archive/2026-12-08-pyh001-1202-build); agy thêm hình cho 10 trang chỉ chữ trên bản sao để D1 ≤ 15%, rồi dựng lại, chấm AI, tới cổng video của bác sĩ] [2026-12-08 12:30: anh Tú tạm duyệt bản xem trước PYH-001 r004 lúc 12:02 (scratch v\p, nhánh pyh001-rework 3d523be) để khép vòng sửa hình; không phải lệnh đăng, không phải duyệt thay đổi y khoa] PYH-001 bản 004 và PYH-004 đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
+    note: '[2026-12-09 12h: sau 3D.45, AI chấm lượt 7 (lượt cuối bác sĩ cấp) ĐẠT;
+      001 r004 đang chờ bác sĩ duyệt video trong app (PIN), sau đó xưởng đóng gói
+      và đăng qua kết nối đã cấp] [2026-12-09 09h: đóng phiếu cũ S05; AI chấm lượt
+      6 (lượt bác sĩ cấp) không đạt: 8 lỗi, phần lớn là báo nhầm do tờ ghép khung
+      phủ dải nhãn đen lên đáy ảnh; lỗi thật: S43 tràn cột thẻ, S35 thẻ cắt nửa câu
+      đổi nghĩa; ngân sách 6/8 dừng, chờ bác sĩ chọn hướng] [2026-12-08 18h: bản dựng
+      mẫu 3D.43 + 9 ảnh trang mới đã vào project (video 77ed19a7, D1 5,7%, hash y
+      khoa hợp lệ, TTS không đổi); master nhận cache_hit; chờ bác sĩ cấp thêm 1 lượt
+      chấm sản phẩm vì ngân sách r004 đã hết 5/7] [2026-12-08 chiều: bác sĩ yêu cầu
+      đóng gói để đăng và chọn dựng lại bằng mẫu 3D.43; bản 12:02 đã chép vào project
+      (lưu ở cache/pilot-archive/2026-12-08-pyh001-1202-build); agy thêm hình cho
+      10 trang chỉ chữ trên bản sao để D1 ≤ 15%, rồi dựng lại, chấm AI, tới cổng video
+      của bác sĩ] [2026-12-08 12:30: anh Tú tạm duyệt bản xem trước PYH-001 r004 lúc
+      12:02 (scratch v\p, nhánh pyh001-rework 3d523be) để khép vòng sửa hình; không
+      phải lệnh đăng, không phải duyệt thay đổi y khoa] PYH-001 bản 004 và PYH-004
+      đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục
+      chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
     updated: '2026-12-09'
-  - id: '3D.7'
-    title: 'Thêm thực quản, động mạch chủ ngực vào danh mục 3D cho PYH-002'
+  - id: 3D.7
+    title: Thêm thực quản, động mạch chủ ngực vào danh mục 3D cho PYH-002
     status: done
     owner: agy
-    note: 'Đã gộp: thực quản, động mạch chủ ngực, khí quản, phế quản gốc trái, ba neo hẹp, góc nhìn nghiêng (view). Bác sĩ duyệt bản thử LAO 30°. PYH-002 đã mở lại cổng y khoa, S05/S06/S16 làm lại bằng 3D.'
+    note: 'Đã gộp: thực quản, động mạch chủ ngực, khí quản, phế quản gốc trái, ba
+      neo hẹp, góc nhìn nghiêng (view). Bác sĩ duyệt bản thử LAO 30°. PYH-002 đã mở
+      lại cổng y khoa, S05/S06/S16 làm lại bằng 3D.'
     updated: '2026-12-05'
-  - id: '3D.8'
-    title: 'Cho phép cảnh anatomy_3d thay hình 2D đã khai báo ở tầng giải thích'
+  - id: 3D.8
+    title: Cho phép cảnh anatomy_3d thay hình 2D đã khai báo ở tầng giải thích
     status: done
     owner: agy
-    note: 'PYH-001/004 kẹt ở phân cảnh vì bộ kiểm đòi đúng anatomy_animation; đã sửa: anatomy_3d được thay cho anatomy_animation/process_animation, 2D và 3D phối hợp trong cùng video; không đổi hash cổng. Xưởng chạy lại.'
+    note: 'PYH-001/004 kẹt ở phân cảnh vì bộ kiểm đòi đúng anatomy_animation; đã sửa:
+      anatomy_3d được thay cho anatomy_animation/process_animation, 2D và 3D phối
+      hợp trong cùng video; không đổi hash cổng. Xưởng chạy lại.'
     updated: '2026-12-05'
-  - id: '3D.9'
-    title: 'Lỗi trình bày R5 ở bước nháp tự giao agent phân cảnh sửa, không treo chờ dev lead'
+  - id: 3D.9
+    title: Lỗi trình bày R5 ở bước nháp tự giao agent phân cảnh sửa, không treo chờ
+      dev lead
     status: done
     owner: codex
-    note: 'PYH-002 bị treo vì bộ sửa chỉ giao agent khi đã qua cổng y khoa; đã sửa: ở bước nháp lỗi R5 có cảnh cụ thể đánh dấu part để agent phân cảnh tự sửa; lặp quá giới hạn vẫn báo lên.'
+    note: 'PYH-002 bị treo vì bộ sửa chỉ giao agent khi đã qua cổng y khoa; đã sửa:
+      ở bước nháp lỗi R5 có cảnh cụ thể đánh dấu part để agent phân cảnh tự sửa; lặp
+      quá giới hạn vẫn báo lên.'
     updated: '2026-12-05'
-  - id: '3D.10'
-    title: 'Rút ngắn đường dẫn bản dựng 3D (Windows giới hạn 260 ký tự)'
+  - id: 3D.10
+    title: Rút ngắn đường dẫn bản dựng 3D (Windows giới hạn 260 ký tự)
     status: done
     owner: codex
-    note: 'Lần dựng 3D thật đầu tiên (PYH-004) hỏng vì đường dẫn file tạm dài 262 ký tự; đã rút ngắn (≤240 ký tự, báo lỗi rõ nếu vượt), không đổi hash cổng. PYH-004 đang dựng lại.'
+    note: Lần dựng 3D thật đầu tiên (PYH-004) hỏng vì đường dẫn file tạm dài 262 ký
+      tự; đã rút ngắn (≤240 ký tự, báo lỗi rõ nếu vượt), không đổi hash cổng. PYH-004
+      đang dựng lại.
     updated: '2026-12-05'
-  - id: '3D.11'
-    title: 'Gỡ ba chỗ xưởng treo: lỗi R5 sau cổng, câu trả lời Trạm 07 bị bỏ quên, phiếu dev mở lại sau khi sửa'
+  - id: 3D.11
+    title: 'Gỡ ba chỗ xưởng treo: lỗi R5 sau cổng, câu trả lời Trạm 07 bị bỏ quên,
+      phiếu dev mở lại sau khi sửa'
     status: done
     owner: codex
-    note: 'Đã gộp 2b9163f; xưởng khởi động lại, PYH-001/002/006 chạy tiếp.'
+    note: Đã gộp 2b9163f; xưởng khởi động lại, PYH-001/002/006 chạy tiếp.
     updated: '2026-12-05'
-  - id: '3D.12'
-    title: 'Câu trả lời Trạm 07 giao đúng người phụ trách (lời đọc → Biên kịch, hình → Đạo diễn phân cảnh)'
+  - id: 3D.12
+    title: Câu trả lời Trạm 07 giao đúng người phụ trách (lời đọc → Biên kịch, hình
+      → Đạo diễn phân cảnh)
     status: done
     owner: codex
-    note: 'Đã gộp ed67ed3; PYH-006 chạy lại khi xưởng khởi động lại lúc rảnh.'
+    note: Đã gộp ed67ed3; PYH-006 chạy lại khi xưởng khởi động lại lúc rảnh.
     updated: '2026-12-05'
-  - id: '3D.13'
-    title: 'Chặn vòng tự sửa sinh yêu cầu rỗng cho Biên kịch (PYH-006)'
+  - id: 3D.13
+    title: Chặn vòng tự sửa sinh yêu cầu rỗng cho Biên kịch (PYH-006)
     status: done
     owner: codex
-    note: 'Đã gộp 87e7893; PYH-006 đi tiếp sau khi xưởng khởi động lại.'
+    note: Đã gộp 87e7893; PYH-006 đi tiếp sau khi xưởng khởi động lại.
     updated: '2026-12-05'
-  - id: '3D.14'
-    title: 'Lỗi dựng 3D về đúng Đạo diễn phân cảnh, không thành phiếu FileNotFoundError (PYH-001)'
+  - id: 3D.14
+    title: Lỗi dựng 3D về đúng Đạo diễn phân cảnh, không thành phiếu FileNotFoundError
+      (PYH-001)
     status: done
     owner: codex
-    note: 'Đã gộp 0045680; PYH-001 chạy lại sau khi xưởng khởi động lại.'
+    note: Đã gộp 0045680; PYH-001 chạy lại sau khi xưởng khởi động lại.
     updated: '2026-12-05'
-  - id: '3D.15'
-    title: 'Hội chẩn bớt lượt thừa, câu hỏi bác sĩ đủ phương án, gộp issue cùng gốc'
+  - id: 3D.15
+    title: Hội chẩn bớt lượt thừa, câu hỏi bác sĩ đủ phương án, gộp issue cùng gốc
     status: done
     owner: codex
-    note: 'Đã gộp 9965921; mở phạm vi giao thẳng storyboard_director, không phiếu dev.'
+    note: Đã gộp 9965921; mở phạm vi giao thẳng storyboard_director, không phiếu dev.
     updated: '2026-12-05'
-  - id: '3D.16'
-    title: 'Sửa hai test replay HIV hỏng trên master'
+  - id: 3D.16
+    title: Sửa hai test replay HIV hỏng trên master
     status: done
     owner: codex
-    note: 'Đã gộp 34e84b8; hồi quy từ 3D.5 (hash thêm catalog 3D làm mất checkpoint cảnh 2D).'
+    note: Đã gộp 34e84b8; hồi quy từ 3D.5 (hash thêm catalog 3D làm mất checkpoint
+      cảnh 2D).
     updated: '2026-12-05'
-  - id: '3D.17'
-    title: 'Phụ đề 9:16 không ngắt trang tách cụm phủ định (PYH-002 CL01)'
+  - id: 3D.17
+    title: Phụ đề 9:16 không ngắt trang tách cụm phủ định (PYH-002 CL01)
     status: done
     owner: agy
-    note: 'Đã gộp c9273e2; PYH-002 CL01 dựng lại sau khi 3D.18 gỡ câu hỏi ngõ cụt.'
+    note: Đã gộp c9273e2; PYH-002 CL01 dựng lại sau khi 3D.18 gỡ câu hỏi ngõ cụt.
     updated: '2026-12-05'
-  - id: '3D.18'
+  - id: 3D.18
     title: 'Rà soát mọi lối ra của xưởng: không lối nào treo'
     status: done
     owner: codex
-    note: 'Đã gộp 3522708: mọi câu hỏi có ít nhất 2 phương án; chọn sửa code chung thành phiếu dev rồi dựng lại; lượt produce chỉ tính ngay trước khi dựng.'
+    note: 'Đã gộp 3522708: mọi câu hỏi có ít nhất 2 phương án; chọn sửa code chung
+      thành phiếu dev rồi dựng lại; lượt produce chỉ tính ngay trước khi dựng.'
     updated: '2026-12-05'
-  - id: '3D.19'
+  - id: 3D.19
     title: 'Sửa shorts_plan: so lời đọc 3D, trần 180 s, giao đúng shorts_producer'
     status: done
     owner: codex
-    note: 'Đã gộp 05fe0fd: lời đọc 3D tách dòng được chấp nhận, trần 180 s từ clip_plan, lỗi shorts-plan giao shorts_producer.'
+    note: 'Đã gộp 05fe0fd: lời đọc 3D tách dòng được chấp nhận, trần 180 s từ clip_plan,
+      lỗi shorts-plan giao shorts_producer.'
     updated: '2026-12-05'
-  - id: '3D.20'
+  - id: 3D.20
     title: 'Vòng dev lead tự động: phiếu sửa mã tự giao codex, kiểm, gộp, chạy lại'
     status: done
     owner: codex
-    note: 'Đã gộp 2f0667c: healthvideo dev-loop tự giao codex phiếu sửa mã, kiểm toàn bộ test, gộp, chạy lại xưởng; chặn vùng cấm, xóa test, gộp dở. Chưa cài lịch.'
+    note: 'Đã gộp 2f0667c: healthvideo dev-loop tự giao codex phiếu sửa mã, kiểm toàn
+      bộ test, gộp, chạy lại xưởng; chặn vùng cấm, xóa test, gộp dở. Chưa cài lịch.'
     updated: '2026-12-05'
-  - id: '3D.21'
-    title: 'Đóng phiếu luôn cho bước chạy lại đúng một lần, mọi trạm'
+  - id: 3D.21
+    title: Đóng phiếu luôn cho bước chạy lại đúng một lần, mọi trạm
     status: done
     owner: agy
-    note: 'Đã gộp c0c3a04: chỉ 6 nơi gọi bước được tiêu lượt chạy lại; release theo fault qua input_hash; ngân sách chỉ đếm lỗi sau bản sửa; test 15 trạm.'
+    note: 'Đã gộp c0c3a04: chỉ 6 nơi gọi bước được tiêu lượt chạy lại; release theo
+      fault qua input_hash; ngân sách chỉ đếm lỗi sau bản sửa; test 15 trạm.'
     updated: '2026-12-05'
-  - id: '3D.22'
+  - id: 3D.22
     title: 'Hội chẩn cần hình mới: luôn có vai thực thi, không hỏi bác sĩ'
     status: done
     owner: agy
-    note: 'Đã gộp 77b305a: cảnh không có FLUX giao storyboard_director dựng lại; khôi phục câu hỏi treo ở mọi state; kiểm nhãn 3D theo lời đọc.'
+    note: 'Đã gộp 77b305a: cảnh không có FLUX giao storyboard_director dựng lại; khôi
+      phục câu hỏi treo ở mọi state; kiểm nhãn 3D theo lời đọc.'
     updated: '2026-12-05'
-  - id: '3D.23'
-    title: 'Chỉ hỏi bác sĩ về y khoa; mọi lỗi quy trình tự sửa'
+  - id: 3D.23
+    title: Chỉ hỏi bác sĩ về y khoa; mọi lỗi quy trình tự sửa
     status: done
     owner: codex
-    note: 'Đã gộp: câu hỏi bác sĩ chỉ còn cách đọc, nghe thử, đổi nội dung y khoa, làm rõ góp ý; lỗi quy trình tự giao vai, cấp lượt, rồi phiếu dev.'
+    note: 'Đã gộp: câu hỏi bác sĩ chỉ còn cách đọc, nghe thử, đổi nội dung y khoa,
+      làm rõ góp ý; lỗi quy trình tự giao vai, cấp lượt, rồi phiếu dev.'
     updated: '2026-12-05'
-  - id: '3D.24'
-    title: 'Phòng lỗi: kiểm bất biến trên dữ liệu thật, chạy khô trước khi gộp, theo dõi lỗi lặp'
+  - id: 3D.24
+    title: 'Phòng lỗi: kiểm bất biến trên dữ liệu thật, chạy khô trước khi gộp, theo
+      dõi lỗi lặp'
     status: done
     owner: codex
-    note: 'Đã gộp: healthvideo audit kiểm bất biến trên dữ liệu thật (không chặn dự án), chạy khô trước khi dev-loop gộp, đếm lớp lỗi lặp, bật kiểm nhãn 2D.'
+    note: 'Đã gộp: healthvideo audit kiểm bất biến trên dữ liệu thật (không chặn dự
+      án), chạy khô trước khi dev-loop gộp, đếm lớp lỗi lặp, bật kiểm nhãn 2D.'
     updated: '2026-12-06'
-  - id: '3D.25'
-    title: 'Thang tự xử lý không tìm ra vai → phiếu dev chặn cả 4 dự án'
+  - id: 3D.25
+    title: Thang tự xử lý không tìm ra vai → phiếu dev chặn cả 4 dự án
     status: done
     owner: codex
-    note: 'Đã gộp: giao vai cho mọi dạng đích (bài đăng, dải cảnh, cảnh@thời điểm, clip); 5 phiếu kẹt tự giao lại vai và đóng; test dựng từ đúng 5 phiếu thật.'
+    note: 'Đã gộp: giao vai cho mọi dạng đích (bài đăng, dải cảnh, cảnh@thời điểm,
+      clip); 5 phiếu kẹt tự giao lại vai và đóng; test dựng từ đúng 5 phiếu thật.'
     updated: '2026-12-06'
-  - id: '3D.26'
-    title: 'Việc cần hình hoặc thành phần mới: có đường xử lý riêng, gỡ PYH-002 và PYH-006'
+  - id: 3D.26
+    title: 'Việc cần hình hoặc thành phần mới: có đường xử lý riêng, gỡ PYH-002 và
+      PYH-006'
     status: done
     owner: codex
-    note: 'Đã gộp a3515ce và 738b2a6: thành phần mặt cắt da (PYH-006), ảnh manifest tới render-input và sinh FLUX theo cảnh khi sửa (PYH-002), nhãn owner.missing_component; phiếu kẹt tự giao lại. Chờ khởi động lại xưởng.'
+    note: 'Đã gộp a3515ce và 738b2a6: thành phần mặt cắt da (PYH-006), ảnh manifest
+      tới render-input và sinh FLUX theo cảnh khi sửa (PYH-002), nhãn owner.missing_component;
+      phiếu kẹt tự giao lại. Chờ khởi động lại xưởng.'
     updated: '2026-12-06'
-  - id: '3D.27'
-    title: 'Gỡ các điểm dừng còn lại: lỗi quy trình gắn nhầm chờ bác sĩ, cache 3D thiếu, lượt chạy lại bị tiêu sớm, dev-loop chưa lịch'
+  - id: 3D.27
+    title: 'Gỡ các điểm dừng còn lại: lỗi quy trình gắn nhầm chờ bác sĩ, cache 3D
+      thiếu, lượt chạy lại bị tiêu sớm, dev-loop chưa lịch'
     status: done
     owner: agy
-    note: 'Đã gộp 0440021: lỗi quy trình không còn gắn chờ bác sĩ (kèm kiểm bất biến), cache 3D thiếu tự dựng lại, lượt chạy lại chỉ tiêu khi dispatch, không đóng phiếu bằng commit không sửa mã, dev-loop tự chạy theo lịch, chặn agent nội dung ghi mã dùng chung.'
+    note: 'Đã gộp 0440021: lỗi quy trình không còn gắn chờ bác sĩ (kèm kiểm bất biến),
+      cache 3D thiếu tự dựng lại, lượt chạy lại chỉ tiêu khi dispatch, không đóng
+      phiếu bằng commit không sửa mã, dev-loop tự chạy theo lịch, chặn agent nội dung
+      ghi mã dùng chung.'
     updated: '2026-12-06'
-  - id: '3D.28'
-    title: 'Checkpoint revise_product không được đè mã dùng chung; shorts_plan kiểm duyệt y khoa theo phần trình bày'
+  - id: 3D.28
+    title: Checkpoint revise_product không được đè mã dùng chung; shorts_plan kiểm
+      duyệt y khoa theo phần trình bày
     status: done
     owner: agy
-    note: 'Đã gộp 0f957b3: checkpoint không còn đè mã dùng chung; mọi chỗ kiểm duyệt dùng một hàm; lượt sửa trình bày bị ngắt tự đồng bộ hash khi trường y khoa khóa giữ nguyên.'
+    note: 'Đã gộp 0f957b3: checkpoint không còn đè mã dùng chung; mọi chỗ kiểm duyệt
+      dùng một hàm; lượt sửa trình bày bị ngắt tự đồng bộ hash khi trường y khoa khóa
+      giữ nguyên.'
     updated: '2026-12-06'
-  - id: '3D.29'
-    title: 'Dev-loop chuyển sang agy khi codex hết hạn mức; gỡ nốt nhãn chờ bác sĩ cho lỗi quy trình'
+  - id: 3D.29
+    title: Dev-loop chuyển sang agy khi codex hết hạn mức; gỡ nốt nhãn chờ bác sĩ
+      cho lỗi quy trình
     status: done
     owner: codex
-    note: 'Đã gộp fc88df1: dev-loop tự chuyển sang agy khi codex hết hạn mức; lỗi quy trình trong repair_service không còn chờ bác sĩ; đã phân lại 52 sự cố nhãn sai trên dữ liệu thật.'
+    note: 'Đã gộp fc88df1: dev-loop tự chuyển sang agy khi codex hết hạn mức; lỗi
+      quy trình trong repair_service không còn chờ bác sĩ; đã phân lại 52 sự cố nhãn
+      sai trên dữ liệu thật.'
     updated: '2026-12-06'
-  - id: '3D.30'
-    title: 'Phiếu kỹ thuật không ai nhặt; lỗi nội dung bị đẩy thành phiếu dev (PYH-004, PYH-006)'
+  - id: 3D.30
+    title: Phiếu kỹ thuật không ai nhặt; lỗi nội dung bị đẩy thành phiếu dev (PYH-004,
+      PYH-006)
     status: blocked
     owner: codex
-    note: 'Dừng, không gộp: bản sửa thêm 715 dòng cơ chế phiếu/lượt chấm cho xưởng và còn 152 test lỗi. Bác sĩ đã tạm dừng xưởng (coi như chưa có xưởng); giữ nhánh fix/3d30-dead-tickets để tham khảo, PYH-004/006 làm tay.'
+    note: 'Dừng, không gộp: bản sửa thêm 715 dòng cơ chế phiếu/lượt chấm cho xưởng
+      và còn 152 test lỗi. Bác sĩ đã tạm dừng xưởng (coi như chưa có xưởng); giữ nhánh
+      fix/3d30-dead-tickets để tham khảo, PYH-004/006 làm tay.'
     updated: '2026-12-06'
-  - id: '3D.31'
-    title: 'Lượt sửa trình bày bị chính bộ kiểm trong lượt chặn (PYH-002)'
+  - id: 3D.31
+    title: Lượt sửa trình bày bị chính bộ kiểm trong lượt chặn (PYH-002)
     status: done
     owner: agy
     updated: '2026-12-10'
-    note: 'Xong 62d2a71 (4548 test đạt), chuyển từ bản bỏ dở sang master mới. 2026-12-10: việc bỏ dở từ 06/12 (chưa commit ở .worktrees/3d31) chặn vòng dev nhận phiếu 002; agy đem bản sửa sang master mới ở E:\pyh-3d31b. Trước đó: bộ kiểm trong lượt revise_product cho qua khi chỉ phần trình bày đổi và trường y khoa khóa giữ nguyên; cho phép sửa mục ảnh minh họa trong asset-manifest của cảnh được giao.'
-  - id: '3D.32'
-    title: 'Bộ hình giải phẫu HIV/CD4 và niêm mạc (gỡ PYH-006)'
+    note: 'Xong 62d2a71 (4548 test đạt), chuyển từ bản bỏ dở sang master mới. 2026-12-10:
+      việc bỏ dở từ 06/12 (chưa commit ở .worktrees/3d31) chặn vòng dev nhận phiếu
+      002; agy đem bản sửa sang master mới ở E:\pyh-3d31b. Trước đó: bộ kiểm trong
+      lượt revise_product cho qua khi chỉ phần trình bày đổi và trường y khoa khóa
+      giữ nguyên; cho phép sửa mục ảnh minh họa trong asset-manifest của cảnh được
+      giao.'
+  - id: 3D.32
+    title: Bộ hình giải phẫu HIV/CD4 và niêm mạc (gỡ PYH-006)
     status: doing
     owner: agy
-    note: 'Đang làm: nhóm cd4_hiv chưa có thành phần nào nên PYH-006 phải mượn hình gout; dựng tế bào T CD4, chu trình nhân lên HIV, điểm chặn PEP, niêm mạc. Xưởng tạm dừng 2026-12-06, dev lead điều phối trực tiếp.'
+    note: 'Đang làm: nhóm cd4_hiv chưa có thành phần nào nên PYH-006 phải mượn hình
+      gout; dựng tế bào T CD4, chu trình nhân lên HIV, điểm chặn PEP, niêm mạc. Xưởng
+      tạm dừng 2026-12-06, dev lead điều phối trực tiếp.'
     updated: '2026-12-06'
-  - id: '3D.33'
-    title: 'Sửa thành phần dùng chung theo lần chấm PYH-004 (ZoomChain, nhãn tầng, phụ đề 9:16, màu oxalat, ảnh bìa)'
+  - id: 3D.33
+    title: Sửa thành phần dùng chung theo lần chấm PYH-004 (ZoomChain, nhãn tầng,
+      phụ đề 9:16, màu oxalat, ảnh bìa)
     status: done
     owner: agy
-    note: 'Xong 12bb464: nhãn ZoomChain trong vùng an toàn và hiện tuần tự, nhãn tầng tiếng Việt, phụ đề 9:16 off_white/navy, màu oxalat theo bảng chuẩn, ảnh bìa có mascot nền phẳng.'
+    note: 'Xong 12bb464: nhãn ZoomChain trong vùng an toàn và hiện tuần tự, nhãn tầng
+      tiếng Việt, phụ đề 9:16 off_white/navy, màu oxalat theo bảng chuẩn, ảnh bìa
+      có mascot nền phẳng.'
     updated: '2026-12-06'
-  - id: '3D.34'
-    title: 'Logo kênh ở cảnh kết R5 và vùng an toàn phụ đề 9:16'
+  - id: 3D.34
+    title: Logo kênh ở cảnh kết R5 và vùng an toàn phụ đề 9:16
     status: done
     owner: agy
-    note: 'Xong: cảnh kết R5 hiện credit rồi thẻ logo + tên kênh ≥2 giây cuối; phụ đề 9:16 neo trên vạch 78% theo tỉ lệ khung.'
+    note: 'Xong: cảnh kết R5 hiện credit rồi thẻ logo + tên kênh ≥2 giây cuối; phụ
+      đề 9:16 neo trên vạch 78% theo tỉ lệ khung.'
     updated: '2026-12-06'
-  - id: '3D.36'
-    title: 'Bố cục dọc 9:16 và nhãn cảnh giải phẫu 3D'
+  - id: 3D.36
+    title: Bố cục dọc 9:16 và nhãn cảnh giải phẫu 3D
     status: done
     owner: agy
-    note: 'Xong: ZoomChain dọc gọn trong hộp, nhãn hướng tách thanh tầng; cảnh 3D thanh tầng và nhãn cỡ R5, ghi công xuống dòng; TakeawayCard dọc canh giữa.'
+    note: 'Xong: ZoomChain dọc gọn trong hộp, nhãn hướng tách thanh tầng; cảnh 3D
+      thanh tầng và nhãn cỡ R5, ghi công xuống dòng; TakeawayCard dọc canh giữa.'
     updated: '2026-12-06'
-  - id: '3D.40'
-    title: 'Không đốt lượt chấm vào bản dựng chưa đổi; hội chẩn biết lượt sửa đã hỏng'
+  - id: 3D.40
+    title: Không đốt lượt chấm vào bản dựng chưa đổi; hội chẩn biết lượt sửa đã hỏng
     status: done
     owner: agy (trong 3D.42)
-    note: '[2026-12-08: xong trong 3D.42, đã merge c96643f] [2026-12-08: 3a85970 đã chặn chấm bản dựng cũ/không đổi; phần còn lại gộp vào 3D.42, agy kiểm lại bằng replay] PYH-001 23:14: đóng phiếu dev sau lượt sửa hỏng (lỗi xuống dòng) làm xưởng dựng lại và chấm lại bản dựng không đổi, tốn lượt chấm 5/6; hội chẩn ghi "issue vẫn mở sau khi giao sửa" dù bản sửa chưa từng được áp. Phụ đề 9:16 còn tách "nghiên | cứu" sang hai trang. Bộ kiểm storyboard chưa đo tỉ lệ thời lượng thẻ chữ (D1 ≤15%): bản vòng 3 PYH-001 có 73% thẻ vẫn qua validate.'
+    note: '[2026-12-08: xong trong 3D.42, đã merge c96643f] [2026-12-08: 3a85970 đã
+      chặn chấm bản dựng cũ/không đổi; phần còn lại gộp vào 3D.42, agy kiểm lại bằng
+      replay] PYH-001 23:14: đóng phiếu dev sau lượt sửa hỏng (lỗi xuống dòng) làm
+      xưởng dựng lại và chấm lại bản dựng không đổi, tốn lượt chấm 5/6; hội chẩn ghi
+      "issue vẫn mở sau khi giao sửa" dù bản sửa chưa từng được áp. Phụ đề 9:16 còn
+      tách "nghiên | cứu" sang hai trang. Bộ kiểm storyboard chưa đo tỉ lệ thời lượng
+      thẻ chữ (D1 ≤15%): bản vòng 3 PYH-001 có 73% thẻ vẫn qua validate.'
     updated: '2026-12-08'
-  - id: '3D.39'
-    title: 'Chạy từng lượt: chờ không phải lỗi, cập nhật app không tự bật xưởng, không mất kết quả duyệt'
+  - id: 3D.39
+    title: 'Chạy từng lượt: chờ không phải lỗi, cập nhật app không tự bật xưởng, không
+      mất kết quả duyệt'
     status: done
     owner: agy
-    note: 'Xong: chờ không thành lỗi, cập nhật app chỉ bật lại xưởng liên tục, giữ báo cáo duyệt cũ tới khi có bản mới, trả kiểu xuống dòng gốc trước kiểm phạm vi.'
+    note: 'Xong: chờ không thành lỗi, cập nhật app chỉ bật lại xưởng liên tục, giữ
+      báo cáo duyệt cũ tới khi có bản mới, trả kiểu xuống dòng gốc trước kiểm phạm
+      vi.'
     updated: '2026-12-06'
-  - id: '3D.38'
-    title: 'Xưởng ra sản phẩm ngang điều phối trực tiếp'
+  - id: 3D.38
+    title: Xưởng ra sản phẩm ngang điều phối trực tiếp
     status: done
     owner: agy
-    note: 'Xong (c4af081): chặn action giữ chỗ và mã nội bộ trên màn hình, ReferenceDistribution chỉ khi có số liệu khớp; lưu baseline trình bày mỗi lần đồng bộ hash; produce CLI dùng chung bước đồng bộ; candidates cũ được lưu trữ và dựng lại; tự đóng incident cũ khi điều kiện hết.'
+    note: 'Xong (c4af081): chặn action giữ chỗ và mã nội bộ trên màn hình, ReferenceDistribution
+      chỉ khi có số liệu khớp; lưu baseline trình bày mỗi lần đồng bộ hash; produce
+      CLI dùng chung bước đồng bộ; candidates cũ được lưu trữ và dựng lại; tự đóng
+      incident cũ khi điều kiện hết.'
     updated: '2026-12-06'
-  - id: '3D.37'
-    title: 'Đồng bộ hash trình bày lần hai không tìm được bản gốc'
+  - id: 3D.37
+    title: Đồng bộ hash trình bày lần hai không tìm được bản gốc
     status: done
     owner: agy
-    note: 'Xong trong 3D.38 (c4af081): mỗi lần đồng bộ hash trình bày lưu snapshot vào reviews/product/presentation-baselines.yaml.'
+    note: 'Xong trong 3D.38 (c4af081): mỗi lần đồng bộ hash trình bày lưu snapshot
+      vào reviews/product/presentation-baselines.yaml.'
     updated: '2026-12-06'
-  - id: '3D.35'
-    title: 'Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard'
+  - id: 3D.35
+    title: Chặn shot giữ chỗ và ReferenceDistribution không dữ liệu trong storyboard
     status: done
     owner: agy
-    note: 'Xong trong 3D.38 (c4af081): bộ kiểm storyboard chặn action giữ chỗ, mã nội bộ và ReferenceDistribution không số liệu; PYH-002/004/006 sẽ bị bắt khi chạy lại.'
+    note: 'Xong trong 3D.38 (c4af081): bộ kiểm storyboard chặn action giữ chỗ, mã
+      nội bộ và ReferenceDistribution không số liệu; PYH-002/004/006 sẽ bị bắt khi
+      chạy lại.'
     updated: '2026-12-06'
-  - id: '3D.41'
-    title: 'PYH-002: rà và chuẩn bị bản sửa ba cảnh 3D S05/S06/S16 (chỉ phần trình bày)'
+  - id: 3D.41
+    title: 'PYH-002: rà và chuẩn bị bản sửa ba cảnh 3D S05/S06/S16 (chỉ phần trình
+      bày)'
     status: doing
     owner: claude
-    note: 'Agy đã xong bản đề xuất (ngoài thư mục dự án): S16 trở lại 3D khung cổ–ngực, S06 nhãn chỗ hẹp và động mạch chủ tách rõ; trường y khoa khóa giữ nguyên hash. Chờ anh Tú quyết áp vào dự án; nên áp sau khi bản sửa chuyển động 3D (6edff97, nhánh PYH-001) vào master.'
+    note: 'Agy đã xong bản đề xuất (ngoài thư mục dự án): S16 trở lại 3D khung cổ–ngực,
+      S06 nhãn chỗ hẹp và động mạch chủ tách rõ; trường y khoa khóa giữ nguyên hash.
+      Chờ anh Tú quyết áp vào dự án; nên áp sau khi bản sửa chuyển động 3D (6edff97,
+      nhánh PYH-001) vào master.'
     updated: '2026-12-07'
-  - id: '3D.42'
-    title: 'Kiểm trước cổng rút từ lần rà PYH-001 (hình lặp/lệch lời, credit và nhãn nội bộ, biểu đồ sai cách, mạch TOFU/MOFU/BOFU, không tốn lượt chấm cho bản không đổi)'
+  - id: 3D.42
+    title: Kiểm trước cổng rút từ lần rà PYH-001 (hình lặp/lệch lời, credit và nhãn
+      nội bộ, biểu đồ sai cách, mạch TOFU/MOFU/BOFU, không tốn lượt chấm cho bản không
+      đổi)
     status: done
     owner: agy
-    note: '[2026-12-08: đã merge master c96643f (squash); pytest 4503 đạt, 4 bỏ qua; ruff sạch. Việc sau: cắt gọn dữ liệu test 830 KB] [2026-12-08 11:5x: commit 1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001 r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework] 2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp, trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh; tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt, đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970, không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không bật xưởng, không đổi luật duyệt y khoa.'
+    note: '[2026-12-08: đã merge master c96643f (squash); pytest 4503 đạt, 4 bỏ qua;
+      ruff sạch. Việc sau: cắt gọn dữ liệu test 830 KB] [2026-12-08 11:5x: commit
+      1a8718a trên fix/3d42-pregate-checks; pytest 4493 đạt, ruff sạch; replay 001
+      r004 bị chặn, 003 không bắt nhầm; 002/004/006 sẽ bị chặn khi chạy lại (cần sửa
+      trình bày); báo động đỏ chỉ cảnh báo chờ bác sĩ; chờ merge sau pyh001-rework]
+      2026-12-08: lỗi gốc từ bản rà PYH-001 r004 so với PYH-003: ảnh minh họa lặp,
+      trùng byte, nghèo nàn hoặc lệch lời đọc vẫn qua cổng; credit đè trên cảnh 3D/ảnh;
+      tên tầng nội bộ (pathology) và slug lọt ra màn hình; ReferenceDistribution ép
+      ngày/số lên đường cong chuông; kịch bản qua cổng dù mạch TOFU/MOFU/BOFU đứt,
+      đoạn tổng quan chiếm 29% và 3 chỗ nói quá. Dùng lại 3D.38 (c4af081) và 3a85970,
+      không làm trùng. Nhánh fix/3d42-pregate-checks, chỉ test offline/replay; không
+      bật xưởng, không đổi luật duyệt y khoa.'
     updated: '2026-12-08'
-  - id: '3D.49'
-    title: 'Lỗi màn hình chỉ có chữ (D1) phải chỉ đúng cảnh và thấy trước khi dựng'
+  - id: 3D.49
+    title: Lỗi màn hình chỉ có chữ (D1) phải chỉ đúng cảnh và thấy trước khi dựng
     status: doing
     owner: agy
-    note: 'Lộ ra khi 002 chạy A–Z 2026-12-10: dựng lại 13 phút mới báo D1 28,3% (trần 15%), giao sửa cả 41 cảnh trong khi chữ dồn ở S31–S34 và S37–S43. Nhánh fix/3d49-d1-scope.'
+    note: 'Lộ ra khi 002 chạy A–Z 2026-12-10: dựng lại 13 phút mới báo D1 28,3% (trần
+      15%), giao sửa cả 41 cảnh trong khi chữ dồn ở S31–S34 và S37–S43. Nhánh fix/3d49-d1-scope.'
     updated: '2026-12-10'
-  - id: '3D.48'
-    title: 'Thử xưởng tự chạy A–Z với 002 (hóc xương cá), sửa lỗi lộ ra'
+  - id: 3D.48
+    title: Thử xưởng tự chạy A–Z với 002 (hóc xương cá), sửa lỗi lộ ra
     status: doing
     owner: claude
-    note: 'Bác sĩ 2026-12-10 cho chạy A–Z: bỏ tạm dừng 002, bật xưởng nền, theo dõi; lỗi xưởng lộ ra thì giao agy sửa; dừng ở cổng duyệt, không tự duyệt. [09:02] Lỗi 1: revise_product chỉ nhận S08–S19 trong khi hợp đồng R5 lúc dựng chặn S01–S43; hết lượt nên mở nhầm phiếu code_defect, 002 đứng await_dev. Agy sửa, merge 7b42c24 (4564 test đạt); đã khởi động lại xưởng, theo dõi tiếp.'
+    note: 'Bác sĩ 2026-12-10 cho chạy A–Z: bỏ tạm dừng 002, bật xưởng nền, theo dõi;
+      lỗi xưởng lộ ra thì giao agy sửa; dừng ở cổng duyệt, không tự duyệt. [09:02]
+      Lỗi 1: revise_product chỉ nhận S08–S19 trong khi hợp đồng R5 lúc dựng chặn S01–S43;
+      hết lượt nên mở nhầm phiếu code_defect, 002 đứng await_dev. Agy sửa, merge 7b42c24
+      (4564 test đạt); đã khởi động lại xưởng, theo dõi tiếp.'
     updated: '2026-12-10'
-  - id: '3D.47'
-    title: 'Lịch dev-loop chưa từng chạy được (đường dẫn tương đối, lỗi im lặng)'
+  - id: 3D.47
+    title: Lịch dev-loop chưa từng chạy được (đường dẫn tương đối, lỗi im lặng)
     status: done
     owner: agy
-    note: 'Xong 54da15b; đã cài lại lịch, chạy thử Last Result 0. Chạy thử xưởng 2026-12-10: tác vụ Windows ProtectYourHealth-DevLoop báo 0x80070002 vì gọi .venv\\Scripts\\pythonw.exe tương đối; status vẫn in bật. Agy sửa: đường tuyệt đối, kiểm sau khi cài, status/audit đọc Last Result.'
+    note: 'Xong 54da15b; đã cài lại lịch, chạy thử Last Result 0. Chạy thử xưởng 2026-12-10:
+      tác vụ Windows ProtectYourHealth-DevLoop báo 0x80070002 vì gọi .venv\\Scripts\\pythonw.exe
+      tương đối; status vẫn in bật. Agy sửa: đường tuyệt đối, kiểm sau khi cài, status/audit
+      đọc Last Result.'
     updated: '2026-12-10'
-  - id: '3D.46'
-    title: 'Xưởng tự chạy như điều phối: tự gỡ phiếu lỗi thời, kiểm lỗi chấm bằng khung thật, vòng dev tự đóng phiếu, agent nền không vấp quyền'
+  - id: 3D.46
+    title: 'Xưởng tự chạy như điều phối: tự gỡ phiếu lỗi thời, kiểm lỗi chấm bằng
+      khung thật, vòng dev tự đóng phiếu, agent nền không vấp quyền'
     status: done
     owner: agy
-    note: 'Xong ed16be6 (4536 test đạt): phiếu/hold lỗi thời tự gỡ có bằng chứng; lời tố hình được kiểm trên khung full-res, chỉ hạ khi bác bỏ chắc chắn (fail-closed, model nhẹ không tốn lượt); dev-loop nhận phiếu thiếu diag, tách phiếu hết lượt sang bác sĩ, agy có quyền nền; auto-denied thành lỗi cấu hình. Bác sĩ 2026-12-09: sửa 4 lỗ hổng lộ ra khi đưa 001 tới cổng video (phiếu S05 lỗi thời giữ 001, chấm báo nhầm do tờ ghép, 3 phiếu 002/004/006 mở từ 6/12, agy nền bị từ chối quyền) trước khi thử xưởng chạy độc lập. Agy gemini-4-neon-xhigh trên nhánh fix/3d46-autonomy.'
+    note: 'Xong ed16be6 (4536 test đạt): phiếu/hold lỗi thời tự gỡ có bằng chứng;
+      lời tố hình được kiểm trên khung full-res, chỉ hạ khi bác bỏ chắc chắn (fail-closed,
+      model nhẹ không tốn lượt); dev-loop nhận phiếu thiếu diag, tách phiếu hết lượt
+      sang bác sĩ, agy có quyền nền; auto-denied thành lỗi cấu hình. Bác sĩ 2026-12-09:
+      sửa 4 lỗ hổng lộ ra khi đưa 001 tới cổng video (phiếu S05 lỗi thời giữ 001,
+      chấm báo nhầm do tờ ghép, 3 phiếu 002/004/006 mở từ 6/12, agy nền bị từ chối
+      quyền) trước khi thử xưởng chạy độc lập. Agy gemini-4-neon-xhigh trên nhánh
+      fix/3d46-autonomy.'
     updated: '2026-12-09'
-  - id: '3D.45'
-    title: 'Sửa 3 lỗi chấm 001 lượt 6: tờ ghép khung che đáy ảnh, trang thẻ tràn khung, thẻ cắt nửa câu đổi nghĩa'
+  - id: 3D.45
+    title: 'Sửa 3 lỗi chấm 001 lượt 6: tờ ghép khung che đáy ảnh, trang thẻ tràn khung,
+      thẻ cắt nửa câu đổi nghĩa'
     status: done
     owner: agy
-    note: '[2026-12-09: đã merge master 07ac21b; Vitest 624, pytest 4515, Ruff, tsc sạch; 001 dựng lại video 08a82fd9, D1 5,7%, hash y khoa hợp lệ, TTS không đổi] Bác sĩ 2026-12-09 chọn sửa 3 chỗ rồi cấp 1 lượt chấm cuối. Agy sửa trên nhánh fix/3d45-page-fit: dải nhãn tờ ghép ra ngoài ảnh, trang thẻ tự tách khi chữ dài quá chiều cao, thẻ không đứng một mình nửa câu điều kiện.'
+    note: '[2026-12-09: đã merge master 07ac21b; Vitest 624, pytest 4515, Ruff, tsc
+      sạch; 001 dựng lại video 08a82fd9, D1 5,7%, hash y khoa hợp lệ, TTS không đổi]
+      Bác sĩ 2026-12-09 chọn sửa 3 chỗ rồi cấp 1 lượt chấm cuối. Agy sửa trên nhánh
+      fix/3d45-page-fit: dải nhãn tờ ghép ra ngoài ảnh, trang thẻ tự tách khi chữ
+      dài quá chiều cao, thẻ không đứng một mình nửa câu điều kiện.'
     updated: '2026-12-09'
-  - id: '3D.44'
-    title: 'Kiểm trình bày trước cổng theo đúng cái bộ dựng sẽ hiện (biểu đồ phân bố, tên tầng)'
+  - id: 3D.44
+    title: Kiểm trình bày trước cổng theo đúng cái bộ dựng sẽ hiện (biểu đồ phân bố,
+      tên tầng)
     status: done
     owner: agy
-    note: '[2026-12-08: đã merge master 4883787; pytest 4514 đạt; 001 r004 còn chặn đúng ở D1 36,7% do 10 trang chỉ chữ] 2026-12-08: dựng lại PYH-001 bằng mẫu 3D.43 bị kiểm 3D.42 chặn nhầm 46 lỗi: render-input thô còn ReferenceDistribution và khóa tầng nội bộ, nhưng bộ dựng đã đổi thành thẻ chữ và nhãn tiếng Việt. Lỗi gốc: 3D.42 và pyh001-rework làm trên hai nhánh tách nhau. Sửa trên nhánh fix/3d44-render-aware-checks: Python mô phỏng selector và bảng nhãn của bộ dựng, có test đồng bộ TS–Python và test hồi quy bằng dữ liệu 001 thật.'
+    note: '[2026-12-08: đã merge master 4883787; pytest 4514 đạt; 001 r004 còn chặn
+      đúng ở D1 36,7% do 10 trang chỉ chữ] 2026-12-08: dựng lại PYH-001 bằng mẫu 3D.43
+      bị kiểm 3D.42 chặn nhầm 46 lỗi: render-input thô còn ReferenceDistribution và
+      khóa tầng nội bộ, nhưng bộ dựng đã đổi thành thẻ chữ và nhãn tiếng Việt. Lỗi
+      gốc: 3D.42 và pyh001-rework làm trên hai nhánh tách nhau. Sửa trên nhánh fix/3d44-render-aware-checks:
+      Python mô phỏng selector và bảng nhãn của bộ dựng, có test đồng bộ TS–Python
+      và test hồi quy bằng dữ liệu 001 thật.'
     updated: '2026-12-08'
-  - id: '3D.43'
-    title: 'Trình bày theo trang làm mẫu dùng chung: không bôi nổi dòng đang đọc, không quét màu, trang đứng đủ lâu'
+  - id: 3D.43
+    title: 'Trình bày theo trang làm mẫu dùng chung: không bôi nổi dòng đang đọc,
+      không quét màu, trang đứng đủ lâu'
     status: done
     owner: agy
-    note: '[2026-12-08: đã merge master d443c13; Vitest 620/620, tsc sạch] 2026-12-08: quy tắc bác sĩ ghi ở profiles/doctor-feedback.yaml (slug chung, 12:30). Mẫu PresentationPage của pyh001-rework còn tô đậm dòng đang nói và vạch màu chạy dưới thẻ; sửa trên nhánh feat/3d43-presentation-rule (từ pyh001-rework 3d523be), chỉ test và ảnh tĩnh, không dựng lại 001, không merge. Đã xong trên nhánh (0c7371a): Vitest 620/620, tsc sạch, ảnh tĩnh 844/390 px không còn dòng bị tô nổi hay vạch chạy; chờ bác sĩ duyệt merge (sau pyh001-rework, trước 3D.42).'
+    note: '[2026-12-08: đã merge master d443c13; Vitest 620/620, tsc sạch] 2026-12-08:
+      quy tắc bác sĩ ghi ở profiles/doctor-feedback.yaml (slug chung, 12:30). Mẫu
+      PresentationPage của pyh001-rework còn tô đậm dòng đang nói và vạch màu chạy
+      dưới thẻ; sửa trên nhánh feat/3d43-presentation-rule (từ pyh001-rework 3d523be),
+      chỉ test và ảnh tĩnh, không dựng lại 001, không merge. Đã xong trên nhánh (0c7371a):
+      Vitest 620/620, tsc sạch, ảnh tĩnh 844/390 px không còn dòng bị tô nổi hay vạch
+      chạy; chờ bác sĩ duyệt merge (sau pyh001-rework, trước 3D.42).'
     updated: '2026-12-08'
+- id: AUTO
+  title: Tự động sửa phiếu kỹ thuật (Dev Loop)
+  tasks:
+  - id: AUTO-0c7e17f8821c
+    title: '[an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day] unclassified.ValueError:
+      ValueError: Agent must inspect all candidates and the rendered contact sheet'
+    status: done
+    owner: codex (auto)
+    note: Tự sửa phiếu an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-0c7e17f8821c
+      tại commit 130d916.
+    updated: '2026-12-11'
