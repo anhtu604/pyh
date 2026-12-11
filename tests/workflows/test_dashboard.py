@@ -377,6 +377,39 @@ def post_json(srv, path, payload):
     return response.status, body
 
 
+def test_channel_reconcile_not_posted_requires_token_and_confirmation(live):
+    srv, project = live
+    receipt_id = 'a' * 64
+    path = srv.root / 'topics' / 'channel-publications' / f'{receipt_id}.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    original = {'receipt_id': receipt_id, 'platform': 'tiktok', 'connection_method': 'browser_session',
+                'status': 'needs_reconciliation', 'slug': project.name, 'revision': '001', 'clip_id': 'CL01',
+                'sha256': 'b' * 64, 'account': {'id': 'acct'}}
+    path.write_text(json.dumps(original), encoding='utf-8')
+
+    endpoint = '/api/channel/publish-reconcile-not-posted'
+    payload = {'receipt_id': receipt_id, 'confirmed': True}
+    port = srv.server_address[1]
+    for auth_headers in ({}, {'X-Dashboard-Token': 'wrong'}):
+        conn = HTTPConnection('127.0.0.1', port, timeout=5)
+        try:
+            conn.request('POST', endpoint, body=json.dumps(payload),
+                         headers={'Host': f'127.0.0.1:{port}', 'Content-Type': 'application/json', **auth_headers})
+            response = conn.getresponse()
+            assert response.status == 403
+            assert json.loads(response.read()) == {'error': 'forbidden'}
+        finally:
+            conn.close()
+    assert post_json(srv, endpoint, {'receipt_id': receipt_id})[0] == 400
+    assert json.loads(path.read_text(encoding='utf-8')) == original
+
+    status, response = post_json(srv, endpoint, payload)
+    assert status == 200
+    assert response['status'] == 'reconciled_not_posted'
+    assert response['reconciliation']['decision'] == 'not_posted'
+    assert json.loads(path.read_text(encoding='utf-8')) == response['message']
+
+
 def test_bundle_lists_products_and_media(live):
     srv, project = live
     status, body = request(srv, 'GET', f'/api/project/{project.name}/bundle')

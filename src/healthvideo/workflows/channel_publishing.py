@@ -7,6 +7,7 @@ import math
 import re
 import subprocess
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryFile
 from urllib.error import HTTPError
@@ -26,6 +27,7 @@ from healthvideo.workflows import package
 
 YT_SCOPE = 'https://www.googleapis.com/auth/youtube.upload'
 TT_BASE = 'https://open.tiktokapis.com/v2/post/publish/'
+BROWSER_RECONCILABLE = {'needs_reconciliation', 'pending_verification'}
 
 
 def _connections():
@@ -183,6 +185,11 @@ def _prior_receipt(root, identity):
     A later revision that only changes clips keeps the identical long video; without
     this, its revision-scoped key would upload a duplicate to the channel.
     """
+    return next((receipt for receipt in _matching_receipts(root, identity)
+                 if receipt.get('status') != 'reconciled_not_posted'), None)
+
+
+def _matching_receipts(root, identity):
     base = Path(root) / 'topics/channel-publications'
     want = {k: identity[k] for k in ('platform', 'slug', 'clip_id', 'sha256')}
     for path in sorted(base.glob('*.json')) if base.is_dir() else ():
@@ -192,14 +199,26 @@ def _prior_receipt(root, identity):
             continue
         if (isinstance(receipt, dict) and all(receipt.get(k) == v for k, v in want.items())
                 and (receipt.get('account') or {}).get('id') == identity['account']['id']):
-            return receipt
-    return None
+            yield receipt
+
+
+def _receipt_key(identity, *, attempt=1):
+    dedup = {**identity, 'account': identity['account']['id']}
+    if attempt > 1:
+        dedup['attempt'] = attempt
+    return hashlib.sha256(json.dumps(dedup, sort_keys=True).encode()).hexdigest()
 
 
 def _receipt_path(root, key):
     base = Path(root) / 'topics/channel-publications'
     base.mkdir(parents=True, exist_ok=True)
     return _inside(Path(root), base / (key + '.json'))
+
+
+def _browser_lock_path(root, identity):
+    # Identical bytes can carry over to another revision. Share the lock across them.
+    content = {k: identity[k] for k in ('platform', 'slug', 'clip_id', 'sha256', 'account')}
+    return _receipt_path(root, _receipt_key(content))
 
 
 @contextmanager
@@ -219,6 +238,24 @@ def _lock(path):
 def _save(path, receipt):
     write_text_atomic(path, json.dumps(receipt, ensure_ascii=False))
     return receipt
+
+
+def reconcile_not_posted(root, receipt_id):
+    if not isinstance(receipt_id, str) or not re.fullmatch('[a-f0-9]{64}', receipt_id):
+        raise ValueError('Invalid receipt ID')
+    path = _receipt_path(root, receipt_id)
+    receipt = json.loads(path.read_text(encoding='utf-8'))
+    if (receipt.get('platform') != 'tiktok' or receipt.get('connection_method') != 'browser_session'
+            or receipt.get('status') not in BROWSER_RECONCILABLE):
+        raise ValueError('Chỉ xác nhận được lượt đăng TikTok bằng phiên trình duyệt đang chờ xác minh.')
+    with _lock(_browser_lock_path(root, receipt)):
+        receipt = json.loads(path.read_text(encoding='utf-8'))
+        if receipt['status'] not in BROWSER_RECONCILABLE:
+            raise ValueError('Trạng thái lượt đăng đã thay đổi. Hãy kiểm tra lại.')
+        receipt.update(status='reconciled_not_posted', reconciliation={
+            'decision': 'not_posted', 'confirmed_by': 'doctor', 'at': datetime.now(UTC).isoformat(),
+        })
+        return _save(path, receipt)
 
 
 def _safe_upload_url(url, platform):
@@ -328,15 +365,31 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
         if _duration(asset) > creator.get('max_video_post_duration_sec', 0):
             raise ValueError('Clip exceeds creator duration limit')
     identity = {k: preview[k] for k in ('platform', 'slug', 'revision', 'clip_id', 'sha256', 'account')}
-    dedup = {**identity, 'account': preview['account']['id']}
-    key = hashlib.sha256(json.dumps(dedup, sort_keys=True).encode()).hexdigest()
+    key = _receipt_key(identity)
     path = _receipt_path(root, key)
-    with _lock(path):
+    browser_retry = platform == 'tiktok' and browser
+    lock_path = _browser_lock_path(root, identity) if browser_retry else path
+    with _lock(lock_path):
         if path.exists():
-            return json.loads(path.read_text(encoding='utf-8'))
-        prior = _prior_receipt(root, identity)
-        if prior is not None:
-            return prior  # Same approved file already sent from an earlier revision.
+            existing = json.loads(path.read_text(encoding='utf-8'))
+            if not browser_retry or existing.get('status') != 'reconciled_not_posted':
+                return existing
+        previous = None
+        attempt = 1
+        if browser_retry:
+            for candidate in _matching_receipts(root, identity):
+                if candidate.get('status') != 'reconciled_not_posted':
+                    return candidate
+                if previous is None or candidate.get('attempt', 1) > previous.get('attempt', 1):
+                    previous = candidate
+            if previous is not None:
+                attempt = previous.get('attempt', 1) + 1
+                key = _receipt_key(identity, attempt=attempt)
+                path = _receipt_path(root, key)
+        else:
+            prior = _prior_receipt(root, identity)
+            if prior is not None:
+                return prior  # Same approved file already sent from an earlier revision.
         # Revalidate both gates immediately before recording the remote intent.
         fresh, _ = _validated(root, slug, platform, clip_id, title_index)
         if fresh != preview:
@@ -348,6 +401,8 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
             raise ValueError('Connected account changed before upload')
         receipt = {**identity, 'receipt_id': key, 'privacy': privacy, 'status': 'needs_reconciliation'}
         receipt.update(title_index=title_index, connection_method='browser_session' if browser else 'oauth')
+        if previous is not None:
+            receipt.update(attempt=attempt, previous_receipt_id=previous['receipt_id'])
         if platform == 'youtube':
             receipt.update(thumbnail_sha256=preview.get('thumbnail_sha256'),
                            thumbnail_status='pending' if thumbnail_data is not None else 'not_applicable')

@@ -1,5 +1,6 @@
 import json
 import subprocess
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -478,3 +479,84 @@ def test_publication_preview_tiktok_browser_session_includes_existing_receipt(tm
     )
     after = pub.publication_preview(tmp_path, 'valid-slug', 'tiktok', clip_id='CL01')
     assert after['existing_receipt'] == receipt
+
+
+@pytest.mark.parametrize('initial_status', ['needs_reconciliation', 'pending_verification'])
+def test_browser_retry_requires_confirmation_and_consumes_it_once(tmp_path, monkeypatch, initial_status):
+    from healthvideo.workflows import tiktok_browser
+
+    asset = tmp_path / 'clip.mp4'
+    asset.write_bytes(b'approved')
+    preview = {'platform': 'tiktok', 'slug': 'valid-slug', 'revision': '001', 'clip_id': 'CL01',
+               'sha256': pub.sha256_file(asset), 'account': {'id': 'acct'}, 'caption': 'approved caption'}
+    authorization = {'account_id': 'acct', 'connection_method': 'browser_session'}
+    monkeypatch.setattr(pub, '_connections', lambda: SimpleNamespace(authorized_account=lambda *a, **k: authorization))
+    monkeypatch.setattr(pub, '_validated', lambda *a: (dict(preview), asset))
+    monkeypatch.setattr(pub, '_account', lambda *a: preview['account'])
+    calls = []
+    options = {'platform': 'tiktok', 'clip_id': 'CL01', 'confirmed': True, 'privacy': 'private',
+               'expected_account_id': 'acct', 'music_usage_confirmed': True, 'noncommercial_confirmed': True}
+
+    def upload(stream, **kwargs):
+        calls.append(stream.read())
+        if len(calls) == 1 and initial_status == 'needs_reconciliation':
+            raise RuntimeError('Fake interruption')
+        if len(calls) == 2:
+            in_flight = pub.publication_preview(tmp_path, 'valid-slug', 'tiktok', 'CL01')['existing_receipt']
+            assert in_flight['status'] == 'needs_reconciliation'
+            with pytest.raises(ValueError, match='already in progress'):
+                pub.reconcile_not_posted(tmp_path, in_flight['receipt_id'])
+            preview['revision'] = '002'
+            try:
+                with pytest.raises(ValueError, match='already in progress'):
+                    _publish(tmp_path, 'valid-slug', **options)
+            finally:
+                preview['revision'] = '001'
+        return {'storage_video_id': 'storage-id'}
+
+    monkeypatch.setattr(tiktok_browser, 'upload_snapshot', upload)
+    first = _publish(tmp_path, 'valid-slug', **options)
+    assert first['status'] == initial_status
+    assert _publish(tmp_path, 'valid-slug', **options) == first
+    assert calls == [b'approved']
+
+    first_id = first['receipt_id']
+    reconciled = pub.reconcile_not_posted(tmp_path, first_id)
+    assert reconciled['status'] == 'reconciled_not_posted'
+    assert reconciled['reconciliation']['decision'] == 'not_posted'
+    assert reconciled['reconciliation']['confirmed_by'] == 'doctor'
+    assert datetime.fromisoformat(reconciled['reconciliation']['at']).utcoffset() is not None
+    assert pub.publication_status(tmp_path, first_id) == reconciled
+    assert calls == [b'approved']
+    assert pub.publication_preview(tmp_path, 'valid-slug', 'tiktok', 'CL01')['existing_receipt'] is None
+
+    retry = _publish(tmp_path, 'valid-slug', **options)
+    assert retry['status'] == 'pending_verification'
+    assert retry['attempt'] == 2
+    assert retry['receipt_id'] != first_id
+    assert retry['previous_receipt_id'] == first_id
+    assert 'reconciliation' not in retry
+    assert pub.publication_status(tmp_path, first_id) == reconciled
+    assert pub.publication_preview(tmp_path, 'valid-slug', 'tiktok', 'CL01')['existing_receipt'] == retry
+    assert _publish(tmp_path, 'valid-slug', **options) == retry
+    preview['revision'] = '002'
+    assert _publish(tmp_path, 'valid-slug', **options) == retry
+    assert calls == [b'approved', b'approved']
+
+
+@pytest.mark.parametrize(('platform', 'method', 'status'), [
+    ('tiktok', 'browser_session', 'posted'),
+    ('tiktok', 'browser_session', 'pending'),
+    ('tiktok', 'browser_session', 'reconciled_not_posted'),
+    ('tiktok', 'oauth', 'needs_reconciliation'),
+    ('youtube', 'oauth', 'needs_reconciliation'),
+])
+def test_reconcile_not_posted_refuses_ineligible_receipt(tmp_path, platform, method, status):
+    receipt_id = 'a' * 64
+    path = pub._receipt_path(tmp_path, receipt_id)
+    existing = {'receipt_id': receipt_id, 'platform': platform, 'connection_method': method, 'status': status}
+    path.write_text(json.dumps(existing), encoding='utf-8')
+
+    with pytest.raises(ValueError):
+        pub.reconcile_not_posted(tmp_path, receipt_id)
+    assert json.loads(path.read_text(encoding='utf-8')) == existing

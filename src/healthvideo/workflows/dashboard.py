@@ -3596,6 +3596,12 @@ class DashboardServer(ThreadingHTTPServer):
             return self.start_studio()
         if len(parts) == 4 and parts[:2] == ['api', 'medanim'] and parts[3] in {'approve', 'reject'}:
             return medanim_decide(self.root, parts[2], parts[3], body or {}, limiter=self.limiter)
+        if parts == ['api', 'channel', 'publish-reconcile-not-posted']:
+            from healthvideo.workflows import channel_publishing
+
+            if not body or set(body) != {'receipt_id', 'confirmed'} or body['confirmed'] is not True:
+                raise ValueError('Cần xác nhận đã kiểm tra và video chưa đăng trên TikTok.')
+            return channel_publishing.reconcile_not_posted(self.root, body['receipt_id'])
         extra = dashboard_operations.post_route(self, parts, body or {})
         if extra is not None:
             return extra

@@ -2546,10 +2546,35 @@ function publicationFailureLabel(r){
     set_privacy:'thiết lập quyền hiển thị',submit:'gửi bài',confirm:'kiểm tra phản hồi TikTok'};
   return Object.hasOwn(stages, r?.failure_stage) ? ` · Hỏng ở bước ${stages[r.failure_stage]}` : '';
 }
+const tiktokReconcileLabel = 'Đã kiểm tra trên TikTok: chưa lên — cho thử lại';
+const tiktokRetryReadyLabel = 'Đã xác nhận video chưa lên. Xem trước gói và xác nhận để thử đăng lại.';
+function canReconcileTikTokReceipt(r){
+  return Boolean(r?.receipt_id && r.platform === 'tiktok' && r.connection_method === 'browser_session'
+    && ['needs_reconciliation','pending_verification'].includes(r.status));
+}
+function bindTikTokReconciliation(button, receipt, onReconciled){
+  if(!button || !canReconcileTikTokReceipt(receipt)) return;
+  button.onclick = async () => {
+    if(button.disabled) return;
+    const account = receipt.account?.name || receipt.account?.id || '';
+    if(!confirm(`Chỉ xác nhận khi bác sĩ đã mở TikTok, kiểm tra tài khoản ${account} và chắc chắn video ${receipt.clip_id} chưa lên. Xác nhận này cho phép thử đăng lại một lần.`)) return;
+    button.disabled = true;
+    try{
+      const result = await postJson('/api/channel/publish-reconcile-not-posted',{receipt_id:receipt.receipt_id,confirmed:true});
+      await onReconciled(result);
+    }catch(e){toast(e.message,true);}
+    finally{button.disabled = false;}
+  };
+}
 function publicationLabel(r){
+  if(r?.status === 'reconciled_not_posted') return tiktokRetryReadyLabel;
   const label = ({posted:'Đã đăng và được nền tảng xác nhận',pending:'Đang chờ nền tảng xử lý',pending_verification:'Đã gửi, chờ xác minh trên TikTok; không gửi lại',needs_reconciliation:'Chưa rõ kết quả; kiểm tra trạng thái trước khi đăng lại',error:'Chưa đăng được. Kiểm tra kết nối và gói duyệt.',failed:'Nền tảng báo đăng thất bại'})[r?.status] || 'Chờ bác sĩ xác nhận đăng';
   return label + publicationFailureLabel(r);
 }
+function tiktokReconciliationButton(r){
+  return canReconcileTikTokReceipt(r) ? `<button type="button" class="btn" data-tiktok-reconcile>${tiktokReconcileLabel}</button>` : '';
+}
+function autoTikTokCanPreview(p){return !p.receipt || p.receipt.status === 'reconciled_not_posted';}
 function renderAutoPublish(data){
   const settings = data.settings || {}, sig = JSON.stringify(settings);
   if(sig !== autoSettingsSignature && !autoSettingsBusy){
@@ -2572,7 +2597,12 @@ function renderAutoPublish(data){
   if(workSig === autoWorkSignature || autoBusy.size)return;
   autoWorkSignature = workSig;
   const el = $('auto-publish-work');
-  el.innerHTML = items.map(item => `<article class="glass channel-box"><h3>YouTube · ${esc(item.youtube_preview?.title || item.slug)}</h3><p>${esc(publicationLabel(item.youtube))}</p>${item.youtube?.thumbnail_status === 'failed' ? '<p>Video đã đăng; ảnh thu nhỏ chưa tải được. Kiểm tra trạng thái để thử lại riêng ảnh.</p>' : ''}${['error','needs_reconciliation','failed'].includes(item.youtube?.status) ? `<button class="btn" type="button" data-auto-retry="${esc(item.id)}">Thử đăng lại</button>` : ''}${item.youtube?.receipt_id ? `<button class="btn ghost" type="button" data-auto-status="${esc(item.youtube.receipt_id)}">Kiểm tra trạng thái đăng</button>` : ''}${item.tiktok_error ? `<p>${esc(item.tiktok_error)}</p>` : ''}${(item.tiktok || []).map((p,i) => `<details id="auto-tt-${esc(item.id)}-${i}" ${!p.receipt ? `data-auto-preview="${esc(item.id)}" data-clip-index="${i}"` : ''}><summary>Đăng TikTok · ${esc(p.clip_id)}</summary><p>Kênh đích: <b>${esc(p.account.name || p.account.id)}</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.caption)}</p><p>${esc(publicationLabel(p.receipt))}</p>${p.receipt ? `<button type="button" class="btn ghost" data-auto-status="${esc(p.receipt.receipt_id)}">Kiểm tra trạng thái đăng</button>` : `<div class="auto-tt-preview ops-form" role="status">Mở thẻ để xem quyền hiển thị mới nhất và xác nhận đăng.</div>`}</details>`).join('')}</article>`).join('');
+  const renderAutoTikTok = (item, p, i) => `<details id="auto-tt-${esc(item.id)}-${i}" data-auto-tiktok="${esc(item.id)}" data-clip-index="${i}" ${autoTikTokCanPreview(p) ? 'data-auto-preview' : ''}>
+    <summary>Đăng TikTok · ${esc(p.clip_id)}</summary><p>Kênh đích: <b>${esc(p.account.name || p.account.id)}</b></p>
+    <p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.caption)}</p><p data-auto-tiktok-status>${esc(publicationLabel(p.receipt))}</p>
+    ${autoTikTokCanPreview(p) ? '<div class="auto-tt-preview ops-form" role="status">Mở thẻ để xem quyền hiển thị mới nhất và xác nhận đăng.</div>'
+      : `<button type="button" class="btn ghost" data-auto-status="${esc(p.receipt.receipt_id)}">Kiểm tra trạng thái đăng</button>${tiktokReconciliationButton(p.receipt)}`}</details>`;
+  el.innerHTML = items.map(item => `<article class="glass channel-box"><h3>YouTube · ${esc(item.youtube_preview?.title || item.slug)}</h3><p>${esc(publicationLabel(item.youtube))}</p>${item.youtube?.thumbnail_status === 'failed' ? '<p>Video đã đăng; ảnh thu nhỏ chưa tải được. Kiểm tra trạng thái để thử lại riêng ảnh.</p>' : ''}${['error','needs_reconciliation','failed'].includes(item.youtube?.status) ? `<button class="btn" type="button" data-auto-retry="${esc(item.id)}">Thử đăng lại</button>` : ''}${item.youtube?.receipt_id ? `<button class="btn ghost" type="button" data-auto-status="${esc(item.youtube.receipt_id)}">Kiểm tra trạng thái đăng</button>` : ''}${item.tiktok_error ? `<p>${esc(item.tiktok_error)}</p>` : ''}${(item.tiktok || []).map((p,i)=>renderAutoTikTok(item,p,i)).join('')}</article>`).join('');
   el.querySelectorAll('[data-auto-retry]').forEach(b => b.onclick = async () => {
     if(autoBusy.has(b.dataset.autoRetry))return;
     autoBusy.add(b.dataset.autoRetry);b.disabled = true;
@@ -2585,15 +2615,29 @@ function renderAutoPublish(data){
     try{const r=await postJson('/api/channel/publish-status',{receipt_id:b.dataset.autoStatus});toast(publicationLabel(r));await refresh();}
     catch(e){toast(e.message,true);}finally{b.disabled=false;}
   });
+  const afterReconciliation = async result => {
+    toast(publicationLabel(result)); autoWorkSignature = ''; await refresh();
+  };
+  el.querySelectorAll('[data-auto-tiktok]').forEach(b => {
+    const item=items.find(x=>x.id===b.dataset.autoTiktok), p=item.tiktok[Number(b.dataset.clipIndex)];
+    bindTikTokReconciliation(b.querySelector('[data-tiktok-reconcile]'), p.receipt, afterReconciliation);
+  });
   el.querySelectorAll('[data-auto-preview]').forEach(b => b.ontoggle = async () => {
     if(!b.open || b.dataset.loading)return;
     b.dataset.loading='true';
-    const item=items.find(x=>x.id===b.dataset.autoPreview), p=item.tiktok[Number(b.dataset.clipIndex)];
+    const item=items.find(x=>x.id===b.dataset.autoTiktok), p=item.tiktok[Number(b.dataset.clipIndex)];
     const slot=b.querySelector('.auto-tt-preview');slot.textContent='Đang lấy quyền hiển thị mới nhất…';
     try{
       const fresh=await postJson('/api/channel/publish-preview',{platform:'tiktok',slug:p.slug,clip_id:p.clip_id,title_index:0});
       if(!b.open)return;
       if(fresh.account.id!==p.account.id || fresh.revision!==p.revision || fresh.sha256!==p.sha256)throw Error('Gói hoặc kênh đã đổi; hãy kiểm tra lại trong tab Kênh.');
+      if(fresh.connection_method === 'browser_session' && fresh.existing_receipt){
+        const receipt = fresh.existing_receipt;
+        b.querySelector('[data-auto-tiktok-status]').textContent = publicationLabel(receipt);
+        slot.innerHTML = tiktokReconciliationButton(receipt);
+        bindTikTokReconciliation(slot.querySelector('[data-tiktok-reconcile]'), receipt, afterReconciliation);
+        return;
+      }
       slot.innerHTML=`<p>Kênh nhận: <b>${esc(fresh.account.name || fresh.account.id)}</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(fresh.caption)}</p><label>Quyền hiển thị<select class="auto-privacy"><option value="">Chọn quyền hiển thị…</option>${(fresh.privacy_options || []).map(v=>`<option value="${esc(v)}">${esc(({public:'Công khai',private:'Riêng tư',SELF_ONLY:'Chỉ mình tôi'})[v] || v)}</option>`).join('')}</select></label><label><input type="checkbox" class="auto-music"> Tôi đồng ý <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">sử dụng nhạc TikTok</a> cho lượt đăng này.</label><label><input type="checkbox" class="auto-noncommercial"> Tôi xác nhận nội dung phi thương mại.</label><p>Nút Đăng TikTok xác nhận gửi đúng clip và caption trên vào kênh này.${fresh.connection_method==='browser_session' ? ' Gửi xong vẫn cần xác minh video trên TikTok.' : ''}</p><button type="button" class="btn primary auto-send" disabled>Đăng TikTok</button>`;
       const send=slot.querySelector('.auto-send'), privacy=slot.querySelector('.auto-privacy'), music=slot.querySelector('.auto-music'), nc=slot.querySelector('.auto-noncommercial');
       const ready=()=>privacy.value && music.checked && nc.checked && !autoBusy.has(item.id);
@@ -2719,7 +2763,7 @@ function renderChannelPublish(){
   const el = $('channel-publish'); if(!el) return;
   if(!el.dataset.ready){
     el.dataset.ready = 'true';
-    el.innerHTML = `<details><summary>Đăng gói đã duyệt</summary><p>Chỉ đăng gói còn hiệu lực qua cả hai cổng bác sĩ. Tiêu đề và mô tả giữ đúng bản đã duyệt.</p><div id="ch-p-empty" class="empty"></div><div class="ops-form"><label>Gói đã duyệt<select id="ch-p-slug"></select></label><label>Nền tảng<select id="ch-p-platform"><option value="youtube">YouTube</option><option value="tiktok">TikTok</option></select></label><label>Mã clip (bắt buộc với TikTok)<input id="ch-p-clip"></label><label>Biến thể tiêu đề đã duyệt<select id="ch-p-title"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select></label><button type="button" class="btn" id="ch-preview">Xem chính xác gói sẽ đăng</button></div><div id="ch-preview-body"></div><button type="button" class="btn primary" id="ch-send" disabled>Đăng gói đã xác nhận</button><p id="ch-receipt" role="status"></p><button type="button" class="btn ghost" id="ch-check" hidden>Kiểm tra trạng thái đăng</button></details>`;
+    el.innerHTML = `<details><summary>Đăng gói đã duyệt</summary><p>Chỉ đăng gói còn hiệu lực qua cả hai cổng bác sĩ. Tiêu đề và mô tả giữ đúng bản đã duyệt.</p><div id="ch-p-empty" class="empty"></div><div class="ops-form"><label>Gói đã duyệt<select id="ch-p-slug"></select></label><label>Nền tảng<select id="ch-p-platform"><option value="youtube">YouTube</option><option value="tiktok">TikTok</option></select></label><label>Mã clip (bắt buộc với TikTok)<input id="ch-p-clip"></label><label>Biến thể tiêu đề đã duyệt<select id="ch-p-title"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select></label><button type="button" class="btn" id="ch-preview">Xem chính xác gói sẽ đăng</button></div><div id="ch-preview-body"></div><button type="button" class="btn primary" id="ch-send" disabled>Đăng gói đã xác nhận</button><p id="ch-receipt" role="status"></p><button type="button" class="btn ghost" id="ch-check" hidden>Kiểm tra trạng thái đăng</button><button type="button" class="btn" id="ch-reconcile" hidden>${tiktokReconcileLabel}</button></details>`;
     for(const id of ['ch-p-slug','ch-p-platform','ch-p-clip','ch-p-title']) $(id).onchange = invalidateChannelPreview;
     $('ch-p-clip').oninput = invalidateChannelPreview;
     $('ch-preview').onclick = async () => {
@@ -2729,6 +2773,10 @@ function renderChannelPublish(){
         const p = await postJson('/api/channel/publish-preview',selection);
         if(JSON.stringify(selection) !== JSON.stringify(channelSelection())) return;
         if(!p.gates_current || !p.account?.id) throw Error('Gói hoặc tài khoản chưa đủ điều kiện đăng.');
+        if(p.connection_method === 'browser_session'){
+          renderChannelReceipt(p.existing_receipt);
+          if(p.existing_receipt) return;
+        }
         channelPreview = p;
         $('ch-preview-body').innerHTML = `<p><b>Tài khoản nhận: ${esc(p.account.name || p.account.id)}</b></p><p>${esc(p.title)}</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.caption)}</pre>${p.connection_method === 'browser_session' ? '<p>Gửi bằng phiên trình duyệt (thử nghiệm). Sau khi gửi, cần kiểm tra trực tiếp trên TikTok để xác minh video.</p>' : ''}<p class="meta">Bản ${esc(p.revision)} · ${esc(p.sha256)}</p><label>Quyền hiển thị<select id="ch-privacy"><option value="">Chọn quyền hiển thị…</option>${(p.privacy_options || []).map(v=>`<option value="${esc(v)}">${esc(({public:'Công khai',private:'Riêng tư'})[v] || v)}</option>`).join('')}</select></label>${p.platform === 'tiktok' ? '<p>TikTok: chỉ hỗ trợ nội dung sức khỏe phi thương mại. Mọi tương tác mặc định tắt.</p><label><input type="checkbox" id="ch-music"> Bằng việc đăng, tôi đồng ý <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">Xác nhận sử dụng nhạc của TikTok</a></label><label><input type="checkbox" id="ch-noncommercial"> Tôi xác nhận đây là nội dung phi thương mại.</label>' : ''}<label><input type="checkbox" id="ch-confirm"> Tôi xác nhận đăng đúng gói trên vào tài khoản này.</label>`;
         for(const id of ['ch-privacy','ch-confirm','ch-music','ch-noncommercial']) if($(id)) $(id).onchange = () => $('ch-send').disabled = !channelPublishAllowed();
@@ -2739,11 +2787,17 @@ function renderChannelPublish(){
       const p = channelPreview, selection = channelSelection(); channelPublishBusy = true; $('ch-send').disabled = true;
       try{
         const r = await postJson('/api/channel/publish',{...selection,privacy:$('ch-privacy').value,expected_account_id:p.account.id,expected_revision:p.revision,expected_sha256:p.sha256,confirmed:true,...(p.platform === 'tiktok' ? {music_usage_confirmed:true,noncommercial_confirmed:true} : {})});
-        channelReceipt = r; invalidateChannelPreview(); renderChannelReceipt(r);
+        invalidateChannelPreview(); renderChannelReceipt(r);
       }catch(e){invalidateChannelPreview();toast(e.message+' Kiểm tra trạng thái trước khi đăng lại.',true);}
       finally{channelPublishBusy = false;}
     };
-    $('ch-check').onclick = async () => {if(!channelReceipt?.receipt_id)return;try{renderChannelReceipt(await postJson('/api/channel/publish-status',{receipt_id:channelReceipt.receipt_id}));}catch(e){toast(e.message,true);}};
+    $('ch-check').onclick = async () => {
+      const receipt = channelReceipt; if(!receipt?.receipt_id) return;
+      try{
+        const updated = await postJson('/api/channel/publish-status',{receipt_id:receipt.receipt_id});
+        if(channelReceipt === receipt) renderChannelReceipt(updated);
+      }catch(e){toast(e.message,true);}
+    };
   }
   const projects = (state?.projects || overviewData?.projects || []).filter(p => p.state === 'packaged');
   const signature = JSON.stringify(projects.map(p => [p.slug,p.title]));
@@ -2758,12 +2812,23 @@ function renderChannelPublish(){
   $('ch-send').disabled = !channelPublishAllowed();
 }
 function renderChannelReceipt(r){
-  channelReceipt = {...channelReceipt,...r};
+  channelReceipt = r;
   const labels = {posted:'Đã đăng và được nền tảng xác nhận',pending:'Đang chờ nền tảng xử lý',pending_verification:'Đã gửi, chờ xác minh trên TikTok',needs_reconciliation:'Chưa xác định kết quả · kiểm tra trạng thái trước khi đăng lại',failed:'Đăng thất bại'};
-  $('ch-receipt').textContent = (labels[r.status] || 'Chưa xác định kết quả')+publicationFailureLabel(r)+' · '+(channelReceipt.receipt_id || '');
-  if(r.status === 'pending_verification') $('ch-receipt').textContent += ' · Mở TikTok kiểm tra video; không gửi lại khi chưa rõ kết quả.';
-  if(r.thumbnail_status) $('ch-receipt').textContent += ' · Ảnh thu nhỏ: '+({posted:'đã tải lên',uploaded:'đã tải lên',failed:'chưa tải được; video đã đăng, không đăng lại video',not_applicable:'không áp dụng',pending:'đang chờ'}[r.thumbnail_status] || r.thumbnail_status);
-  $('ch-check').hidden = !['pending','pending_verification','needs_reconciliation'].includes(r.status);
+  const status = r?.status;
+  const label = status === 'reconciled_not_posted' ? tiktokRetryReadyLabel
+    : (labels[status] || 'Chưa xác định kết quả')+publicationFailureLabel(r);
+  $('ch-receipt').textContent = r ? label+' · '+(r.receipt_id || '') : '';
+  if(status === 'pending_verification') $('ch-receipt').textContent += ' · Mở TikTok kiểm tra video; không gửi lại khi chưa rõ kết quả.';
+  if(r?.thumbnail_status) $('ch-receipt').textContent += ' · Ảnh thu nhỏ: '+({posted:'đã tải lên',uploaded:'đã tải lên',failed:'chưa tải được; video đã đăng, không đăng lại video',not_applicable:'không áp dụng',pending:'đang chờ'}[r.thumbnail_status] || r.thumbnail_status);
+  $('ch-check').hidden = !['pending','pending_verification','needs_reconciliation'].includes(status);
+  const reconcile = $('ch-reconcile');
+  reconcile.hidden = !canReconcileTikTokReceipt(r);
+  reconcile.onclick = null;
+  bindTikTokReconciliation(reconcile, r, updated => {
+    if(channelReceipt?.receipt_id !== r.receipt_id) return;
+    invalidateChannelPreview();
+    renderChannelReceipt(updated);
+  });
 }
 
 function renderChannelSection(ch){
@@ -5317,13 +5382,14 @@ function wireVideoNle(body, b){
   let pubReqSeq = 0;
   let pubSending = false;
   const renderPubStatus = (panel, titleText, receipt) => {
+    const seq = pubReqSeq;
     panel.innerHTML = `
       <div class="pv-pub-head">
         <b>${esc(titleText)}</b>
         <button type="button" class="btn ghost" data-pv-pub-close>Đóng</button>
       </div>
       <p role="status" data-pv-pub-status>${esc(publicationLabel(receipt))}</p>
-      ${receipt?.receipt_id ? `<div class="pv-pub-actions"><button type="button" class="btn ghost" data-pv-pub-check="${esc(receipt.receipt_id)}">Kiểm tra trạng thái đăng</button></div>` : ''}
+      ${receipt?.receipt_id && receipt.status !== 'reconciled_not_posted' ? `<div class="pv-pub-actions"><button type="button" class="btn ghost" data-pv-pub-check="${esc(receipt.receipt_id)}">Kiểm tra trạng thái đăng</button>${tiktokReconciliationButton(receipt)}</div>` : ''}
     `;
     const closeBtn = panel.querySelector('[data-pv-pub-close]');
     if(closeBtn) closeBtn.onclick = () => { pubReqSeq++; panel.hidden = true; panel.innerHTML = ''; };
@@ -5333,13 +5399,16 @@ function wireVideoNle(body, b){
         checkBtn.disabled = true;
         try{
           const updated = await postJson('/api/channel/publish-status', {receipt_id: checkBtn.dataset.pvPubCheck});
-          const st = panel.querySelector('[data-pv-pub-status]');
-          if(st) st.textContent = publicationLabel(updated);
+          if(seq === pubReqSeq && panel.contains(checkBtn)) renderPubStatus(panel, titleText, updated);
           toast(publicationLabel(updated));
         }catch(e){ toast(e.message, true); }
         finally{ checkBtn.disabled = false; }
       };
     }
+    const reconcileBtn = panel.querySelector('[data-tiktok-reconcile]');
+    bindTikTokReconciliation(reconcileBtn, receipt, updated => {
+      if(seq === pubReqSeq && !panel.hidden) renderPubStatus(panel, titleText, updated);
+    });
   };
   if(pubPanel){
     body.querySelectorAll('[data-pv-pub]').forEach(btn => {
