@@ -1,14 +1,17 @@
 """Select the configured illustration backend for all generation entry points."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 from uuid import uuid4
 
 from PIL import Image
@@ -37,6 +40,8 @@ CLI_TIMEOUT = 300
 DEFAULT_DAILY_LIMIT = 60
 VIETNAM = timezone(timedelta(hours=7))
 IMAGE_FILENAME = "illustration.png"
+ILLUSTRATION_INVALID_CODE = "needs_asset.illustration_invalid"
+CLI_LOG_TAIL_BYTES = 4096
 CLI_SOURCES = {
     "agy_cli": ("agy", "gemini-4-neon-medium", "generate_image"),
     "codex_cli": ("codex", "gpt-6.2-sol", "image_gen"),
@@ -63,6 +68,54 @@ _ACCOUNT_BLOCK = re.compile(
 )
 _QUOTA = re.compile(r"\b429\b|" + "|".join(re.escape(word) for word in QUOTA_PATTERNS if word != "429"))
 _TIMEOUT = re.compile(r"\btimed out\b|\btimeout\b|\bdeadline[ _]exceeded\b|\betimedout\b|\b(?:408|504)\b")
+_SENSITIVE_ENV_WORDS = ("TOKEN", "SECRET", "KEY", "PASS", "PIN", "AUTH", "COOKIE", "CREDENTIAL")
+_SECRET_ASSIGNMENT = re.compile(
+    r"(?i)\b([A-Za-z0-9_.-]*(?:api[_-]?key|token|secret|password|passwd|authorization|cookie|credential|private[_-]?key|pin)[A-Za-z0-9_.-]*)\s*([:=])\s*\S+"
+)
+_AUTH_SCHEME = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}")
+_RAW_SECRET_TOKEN = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b")
+_ENV_LINE = re.compile(r"(?m)^[ \t]*[A-Z][A-Z0-9_]{2,}=[^\r\n]*$")
+
+
+@dataclass(frozen=True)
+class _CliAttemptResult:
+    name: str
+    outcome: str
+    reason: str | None
+    log_path: Path
+
+
+def _redact_secrets(text: str) -> str:
+    redacted = text
+    for key, value in os.environ.items():
+        if len(value) >= 6 and any(word in key.upper() for word in _SENSITIVE_ENV_WORDS):
+            redacted = redacted.replace(value, "[REDACTED]")
+    redacted = _AUTH_SCHEME.sub(r"\1 [REDACTED]", redacted)
+    redacted = _SECRET_ASSIGNMENT.sub(r"\1\2[REDACTED]", redacted)
+    redacted = _RAW_SECRET_TOKEN.sub("[REDACTED]", redacted)
+    return _ENV_LINE.sub("[ENV REDACTED]", redacted)
+
+
+def _tail_utf8(text: str, max_bytes: int = CLI_LOG_TAIL_BYTES) -> str:
+    encoded = text.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return text
+    prefix = b"...(truncated)\n"
+    budget = max(0, max_bytes - len(prefix))
+    tail = encoded[-budget:].decode("utf-8", errors="ignore") if budget else ""
+    return prefix.decode("ascii") + tail
+
+
+def _sanitize_cli_tail(stdout: str, stderr: str, prompt: str, *, max_bytes: int = CLI_LOG_TAIL_BYTES) -> str:
+    parts: list[str] = []
+    for label, raw in (("stdout", stdout), ("stderr", stderr)):
+        cleaned = raw.replace(prompt, "<prompt>") if prompt else raw
+        cleaned = _redact_secrets(cleaned).strip()
+        if cleaned:
+            parts.append(f"[{label}]\n{cleaned}")
+    if not parts:
+        return ""
+    return _tail_utf8("\n".join(parts), max_bytes=max_bytes)
 
 
 def select_provider(root: Path = REPO_ROOT, *, name: str | None = None):
@@ -133,7 +186,8 @@ def _cli_invocation(name: str, description: str) -> tuple[list[str], str | None]
     if name == "agy_cli":
         return [executable, "-p", prompt, "--model", model, "--mode", "accept-edits",
                 "--dangerously-skip-permissions", "--print-timeout", "0s"], None
-    return [executable, "exec", "-m", model, "--skip-git-repo-check", "--sandbox", "workspace-write", "-"], prompt
+    return [executable, "exec", "-m", model, "--skip-git-repo-check",
+            "--dangerously-bypass-approvals-and-sandbox", "-"], prompt
 
 
 def _cli_failure(output: str, prompt: str, *, timed_out: bool) -> str | None:
@@ -254,18 +308,41 @@ class IllustrationProvider:
         return {}
 
     def _run_cli_chain(self, description: str, fitted: Path, width: int, height: int) -> str:
-        failures = []
+        results: list[_CliAttemptResult] = []
         for name in self.names:
-            outcome = self._run_cli(name, description, fitted, width, height)
-            if outcome == "ok":
+            result = self._run_cli(name, description, fitted, width, height)
+            if result.outcome == "ok":
                 return name
-            failures.append(f"{name} ({outcome})")
+            results.append(result)
+        failures = [
+            f"{row.name} ({row.outcome}: {row.reason})" if row.reason else f"{row.name} ({row.outcome})"
+            for row in results
+        ]
+        evidence = tuple(
+            row.log_path.relative_to(self.root).as_posix()
+            if row.log_path.is_relative_to(self.root) else row.log_path.name
+            for row in results
+        )
+        details = {
+            "outcomes": {row.name: row.outcome for row in results},
+            "reasons": {row.name: row.reason for row in results if row.reason},
+            "logs": list(evidence),
+        }
+        if results and all(row.outcome == "invalid_png" for row in results):
+            raise RuntimeIncidentError(Incident(
+                "", "produce", ILLUSTRATION_INVALID_CODE, Target(field="illustration"), "", "content_quality",
+                "Mọi nguồn CLI đều không tạo được ảnh PNG hợp lệ: " + "; ".join(failures) + ".",
+                evidence=evidence,
+                details=details,
+            ))
         raise RuntimeIncidentError(Incident(
             "", "produce", "illustration.provider_unavailable", Target(), "", "transient",
-            "Không tạo được ảnh từ các nguồn CLI đã chọn: " + ", ".join(failures) + ".",
+            "Không tạo được ảnh từ các nguồn CLI đã chọn: " + "; ".join(failures) + ".",
+            evidence=evidence,
+            details=details,
         ))
 
-    def _run_cli(self, name: str, description: str, fitted: Path, width: int, height: int) -> str:
+    def _run_cli(self, name: str, description: str, fitted: Path, width: int, height: int) -> _CliAttemptResult:
         argv, stdin_prompt = _cli_invocation(name, description)
         executable = shutil.which(argv[0])
         if executable is None:
@@ -275,6 +352,9 @@ class IllustrationProvider:
         self._reserve(name)
         log = self.root / "cache/logs/illustration" / f"{name}-{uuid4().hex}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
+        reason: str | None = None
+        stdout = ""
+        stderr = ""
         with log.open("w", encoding="utf-8") as stream, TemporaryDirectory(prefix="pyh-illustration-") as temporary:
             workdir = Path(temporary).resolve()
             stream.write(f"{datetime.now(VIETNAM).isoformat()} {name} {CLI_SOURCES[name][1]} started\n")
@@ -286,34 +366,64 @@ class IllustrationProvider:
                     capture_output=True, text=True, encoding="utf-8", errors="replace",
                     **background_popen_kwargs(),
                 )
-                output = "\n".join((completed.stdout or "", completed.stderr or ""))
+                stdout = completed.stdout or ""
+                stderr = completed.stderr or ""
+                output = f"{stdout}\n{stderr}"
                 outcome = _cli_failure(output, prompt, timed_out=False)
                 stream.write(f"Exit code: {completed.returncode}\n")
                 if outcome != "account_blocked" and completed.returncode == 0:
-                    outcome = self._fit_cli_output(workdir, fitted, width, height) or outcome or "invalid_png"
+                    fit_outcome, fit_reason = self._fit_cli_output(workdir, fitted, width, height)
+                    if fit_outcome:
+                        outcome = fit_outcome
+                    else:
+                        outcome = outcome or "invalid_png"
+                        reason = fit_reason
                 outcome = outcome or "cli_error"
             except subprocess.TimeoutExpired as error:
-                outcome = _cli_failure(timeout_diagnostic(error), prompt, timed_out=True)
-            except OSError:
+                diag = timeout_diagnostic(error)
+                outcome = _cli_failure(diag, prompt, timed_out=True)
+                stderr = diag
+                reason = f"timeout: quá thời gian {CLI_TIMEOUT}s"
+            except OSError as error:
                 outcome = "launch_error"
-            # Raw CLI output can contain prompts or login data. Persist only the classified result.
+                reason = f"launch_error: {type(error).__name__}: {error}"
             stream.write(f"Result: {outcome}\n")
+            if reason:
+                stream.write(f"Reason: {reason}\n")
+            if outcome not in {"ok", "account_blocked"}:
+                tail = _sanitize_cli_tail(stdout, stderr, prompt)
+                if tail:
+                    stream.write(f"Output tail:\n{tail}\n")
         if outcome == "account_blocked":
             raise IllustrationProviderBlocked(CLI_SOURCES[name][0])
         if outcome in {"cli_error", "launch_error"}:
             raise RuntimeError(f"{name} tạo ảnh thất bại ({outcome}). Nhật ký: {log.name}.")
-        return outcome
+        return _CliAttemptResult(name, outcome, reason, log)
 
     @staticmethod
-    def _fit_cli_output(workdir: Path, fitted: Path, width: int, height: int) -> str | None:
+    def _fit_cli_output(workdir: Path, fitted: Path, width: int, height: int) -> tuple[str | None, str | None]:
+        resolved_workdir = workdir.resolve()
         path = workdir / IMAGE_FILENAME
-        if path.is_symlink() or not path.is_file() or path.resolve().parent != workdir:
-            return None
+        if path.is_symlink():
+            return None, f"symlink: {IMAGE_FILENAME} là symlink"
+        if not path.is_file():
+            if path.exists():
+                return None, f"missing_file: {IMAGE_FILENAME} không phải tệp thường"
+            entries = sorted(
+                p.relative_to(workdir).as_posix()
+                for p in workdir.rglob("*")
+                if p.is_file() or p.is_symlink()
+            )[:10]
+            if entries:
+                return None, f"missing_file: không có {IMAGE_FILENAME} trong thư mục làm việc (tệp hiện có: {', '.join(entries)})"
+            return None, f"missing_file: không có {IMAGE_FILENAME} trong thư mục làm việc"
+        if path.resolve().parent != resolved_workdir:
+            return None, f"wrong_dir: {IMAGE_FILENAME} trỏ ra ngoài thư mục làm việc"
         try:
             nano_banana.fit_png(path, fitted, width, height)
-        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
-            return None
-        return "ok"
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+            return None, f"pil_error: {type(error).__name__}: {error}"
+        return "ok", None
 
 
 def illustration_provider_name(provider) -> str:
@@ -345,6 +455,22 @@ def read_receipt(path: Path, digest: str) -> dict:
     ):
         return receipt
     return {}
+
+
+def receipt_matches_provider(receipt: Mapping[str, Any], provider, expected_recipe: str) -> bool:
+    """Return True when ``receipt`` matches the expected recipe hash and configured provider."""
+    if not isinstance(receipt, Mapping) or receipt.get("recipe_sha256") != expected_recipe:
+        return False
+    source = receipt.get("provider")
+    model_id = receipt.get("model_id")
+    if isinstance(provider, IllustrationProvider) and provider.name in CLI_SOURCES:
+        return source in provider.names and model_id == CLI_SOURCES[source][1]
+    provider_name = illustration_provider_name(provider)
+    if provider_name == "nano_banana":
+        return source in (None, "nano_banana") and model_id == nano_banana.MODEL_ID
+    if provider_name == "flux":
+        return source in (None, "flux") and model_id in (None, flux.MODEL_ID)
+    return False
 
 
 def license_provenance(model_id: str | None) -> dict[str, str]:

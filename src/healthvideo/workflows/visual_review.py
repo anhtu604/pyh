@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import time
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -34,11 +35,13 @@ from healthvideo.visuals.flux import (
 )
 from healthvideo.visuals.illustration import (
     CLI_SOURCES,
+    ILLUSTRATION_INVALID_CODE,
     LEGACY_SOURCES,
     candidate_count_for,
     candidate_generation_stamp,
     illustration_provider_name,
     read_receipt,
+    receipt_matches_provider,
     select_provider,
 )
 from healthvideo.workflows import incidents, review_budget
@@ -192,6 +195,11 @@ def review_pending(project: Path) -> bool:
     if not has_current_contact_sheet(root, data):
         return False
     if any(asset.get('needs_asset') for asset in data.get('assets', [])):
+        return False
+    if any(
+        not asset.get('candidates') and not asset.get('fallback') and not asset.get('needs_asset')
+        for asset in data.get('assets', [])
+    ):
         return False
     if review_complete(root):
         return False
@@ -909,11 +917,11 @@ def _locked_candidate_entries(
     height: int,
     prior_assets: list[dict],
 ) -> tuple[list[dict], str]:
-    prior_seeds = {
-        c['path']: c['seed']
+    prior_by_rel = {
+        c['path']: c
         for prev in prior_assets
         for c in prev.get('candidates', [])
-        if isinstance(c, dict) and isinstance(c.get('path'), str) and isinstance(c.get('seed'), int)
+        if isinstance(c, dict) and isinstance(c.get('path'), str)
     }
     matched_rel = matched.relative_to(root).as_posix()
     visual_dir = (root / 'reviews/visual').resolve()
@@ -923,13 +931,41 @@ def _locked_candidate_entries(
             if p.resolve().is_relative_to(root.resolve()) and _valid_illustration_png(p, width, height)
         ]
         if round_files and matched in round_files:
-            entries = [{
-                'path': p.relative_to(root).as_posix(),
-                'sha256': sha256_file(p),
-                'seed': prior_seeds.get(p.relative_to(root).as_posix(), seed),
-            } for p in round_files]
+            matched_receipt = read_receipt(matched, locked_sha256)
+            entries = []
+            for p in round_files:
+                rel = p.relative_to(root).as_posix()
+                digest = locked_sha256 if p == matched else sha256_file(p)
+                receipt = matched_receipt if p == matched else read_receipt(p, digest)
+                if (
+                    p != matched and matched_receipt and receipt
+                    and isinstance(matched_receipt.get('seed'), int)
+                    and isinstance(receipt.get('seed'), int)
+                    and abs(receipt['seed'] - matched_receipt['seed']) >= 10
+                ):
+                    continue
+                prior_row = prior_by_rel.get(rel, {})
+                cand_seed = (
+                    prior_row['seed']
+                    if isinstance(prior_row.get('seed'), int)
+                    else receipt.get('seed', seed)
+                )
+                row = {'path': rel, 'sha256': digest, 'seed': cand_seed}
+                model_id = receipt.get('model_id') or prior_row.get('model_id')
+                provider_name = receipt.get('provider') or prior_row.get('provider')
+                if model_id:
+                    row['model_id'] = model_id
+                if provider_name:
+                    row['provider'] = provider_name
+                entries.append(row)
             return entries, matched_rel
-    return [{'path': matched_rel, 'sha256': locked_sha256, 'seed': seed}], matched_rel
+    receipt = read_receipt(matched, locked_sha256)
+    row = {'path': matched_rel, 'sha256': locked_sha256, 'seed': receipt.get('seed', seed)}
+    if receipt.get('model_id'):
+        row['model_id'] = receipt['model_id']
+    if receipt.get('provider'):
+        row['provider'] = receipt['provider']
+    return [row], matched_rel
 
 
 def _reusable_unlocked_asset(
@@ -1025,19 +1061,152 @@ def _candidate_out_dir(
     claimed_paths: set[str],
     locked_hashes: set[str],
 ) -> Path:
+    del locked_hashes  # Never overwrite any existing candidate PNG on disk.
     slot = number
     while True:
+        rel_prefix = f'reviews/visual/asset-{slot:02d}/round-{round_number}/'
         out_dir = root / 'reviews/visual' / f'asset-{slot:02d}' / f'round-{round_number}'
-        existing = list(out_dir.glob('candidate-*.png')) if out_dir.is_dir() else []
-        conflict = any(
-            p.relative_to(root).as_posix() in claimed_paths
-            or (locked_hashes and sha256_file(p) in locked_hashes)
-            for p in existing
-            if p.is_file()
+        existing = (
+            [p for p in out_dir.glob('candidate-*.png') if p.is_file() or p.is_symlink()]
+            if out_dir.is_dir() else []
         )
-        if not conflict:
+        if not existing and not any(path.startswith(rel_prefix) for path in claimed_paths):
             return out_dir
         slot += 1
+
+
+def _disk_receipt_index(root: Path) -> dict[str, list[tuple[Path, str, dict]]]:
+    """Index revision-internal candidate PNGs that carry a valid matching .flux.json receipt."""
+    visual_dir = root / 'reviews/visual'
+    if not visual_dir.is_dir():
+        return {}
+    resolved_root = root.resolve()
+    by_recipe: dict[str, list[tuple[Path, str, dict]]] = {}
+    for cand_path in sorted(visual_dir.glob('asset-*/round-*/candidate-*.png')):
+        if cand_path.is_symlink() or not cand_path.is_file():
+            continue
+        if not cand_path.with_suffix('.flux.json').is_file():
+            continue
+        if not cand_path.resolve().is_relative_to(resolved_root):
+            continue
+        digest = sha256_file(cand_path)
+        receipt = read_receipt(cand_path, digest)
+        if receipt:
+            by_recipe.setdefault(receipt['recipe_sha256'], []).append((cand_path, digest, receipt))
+    return by_recipe
+
+
+def _recover_disk_candidates(
+    root: Path,
+    *,
+    prompt: str,
+    width: int,
+    height: int,
+    base_seed: int,
+    stride: int,
+    round_number: int,
+    provider,
+    disk_index: Mapping[str, list[tuple[Path, str, dict]]],
+    assigned_paths: set[str],
+) -> dict[int, tuple[Path, str, dict, int]]:
+    """Recover valid on-disk candidate PNGs whose .flux.json receipt matches the asset recipe."""
+    if not disk_index:
+        return {}
+    candidates_by_offset: dict[int, list[tuple[Path, str, dict, int]]] = {}
+    for offset in range(stride):
+        cand_seed = (base_seed + offset) % 2**63
+        expected_recipe = provider.illustration_recipe_hash(prompt, width, height, cand_seed)
+        matches: list[tuple[Path, str, dict, int]] = []
+        for cand_path, digest, receipt in disk_index.get(expected_recipe, ()):
+            rel = cand_path.relative_to(root).as_posix()
+            if rel in assigned_paths:
+                continue
+            if not receipt_matches_provider(receipt, provider, expected_recipe):
+                continue
+            receipt_seed = receipt.get('seed')
+            if isinstance(receipt_seed, int) and receipt_seed != cand_seed:
+                continue
+            if not _valid_illustration_png(cand_path, width, height):
+                continue
+            matches.append((cand_path, digest, receipt, cand_seed))
+        if matches:
+            candidates_by_offset[offset] = matches
+    if not candidates_by_offset:
+        return {}
+    dir_counts: dict[Path, int] = {}
+    for matches in candidates_by_offset.values():
+        for cand_path, _, _, _ in matches:
+            dir_counts[cand_path.parent] = dir_counts.get(cand_path.parent, 0) + 1
+    preferred_round = f'round-{round_number}'
+    recovered: dict[int, tuple[Path, str, dict, int]] = {}
+    for offset, matches in sorted(candidates_by_offset.items()):
+        recovered[offset] = max(
+            matches,
+            key=lambda item: (
+                item[0].parent.name == preferred_round,
+                dir_counts.get(item[0].parent, 0),
+                item[0].stat().st_mtime_ns,
+                item[0].as_posix(),
+            ),
+        )
+    return recovered
+
+
+def _candidate_row(
+    root: Path,
+    candidate: Path,
+    *,
+    seed: int,
+    provider,
+    generation_stamp: str | None,
+    replacement_sha: str | None = None,
+    digest: str | None = None,
+    receipt: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    file_digest = digest or sha256_file(candidate)
+    row: dict[str, Any] = {
+        'path': candidate.relative_to(root).as_posix(),
+        'sha256': file_digest,
+        'seed': seed,
+    }
+    if replacement_sha:
+        row['ticket_replacement'] = True
+    elif generation_stamp is not None or receipt:
+        active_receipt = dict(receipt) if receipt is not None else read_receipt(candidate, file_digest)
+        if generation_stamp is not None or active_receipt.get('model_id'):
+            row['model_id'] = active_receipt.get('model_id', provider.MODEL_ID)
+        if active_receipt.get('provider'):
+            row['provider'] = active_receipt['provider']
+    return row
+
+
+def _enrich_invalid_illustration_incident(
+    root: Path,
+    asset: Mapping[str, Any],
+    incident: incidents.Incident,
+) -> incidents.Incident:
+    scenes = list(asset.get('scenes') or ())
+    asset_path = str(asset.get('path') or '')
+    target = incidents.Target(
+        file=asset_path or 'assets/asset-manifest.yaml',
+        scene=scenes[0] if len(scenes) == 1 else None,
+    )
+    details = {
+        **(incident.details or {}),
+        'asset': asset_path,
+        'scenes': scenes,
+        'missing': [asset_path] if asset_path else [],
+        'prompt': asset.get('prompt', ''),
+    }
+    scene_label = ', '.join(scenes) if scenes else 'chưa rõ cảnh'
+    return replace(
+        incident,
+        revision=incident.revision or root.name,
+        target=target,
+        klass='content_quality',
+        message=f'Không tạo được ảnh hợp lệ cho {asset_path} (cảnh {scene_label}): {incident.message}',
+        details=details,
+    )
 
 
 def _next_review_count(root: Path, prior: dict) -> int:
@@ -1417,9 +1586,10 @@ def ensure_candidates(
         _raise_exhausted(root, exhausted)
     if not prior_exists and all(a.sha256 is not None for a in assets):
         return data
-    claimed_paths = {
+    assigned_paths = {
         c['path'] for item in data['assets'] for c in item.get('candidates', []) if isinstance(c, dict) and 'path' in c
     }
+    claimed_paths = set(assigned_paths)
     if ticket_replacements or any('ticket_replacement_sha256' in item for item in data['assets']):
         # Keep old candidate images available to the archived rejection reports.
         claimed_paths.update(
@@ -1427,7 +1597,12 @@ def ensure_candidates(
             for p in (root / 'reviews/visual').glob('asset-*/round-*/candidate-*.png')
         )
     if provider_changed or source_retries:
-        claimed_paths.update(c['path'] for item in prior_assets for c in item.get('candidates', ()))
+        prior_cand_paths = {c['path'] for item in prior_assets for c in item.get('candidates', ())}
+        claimed_paths.update(prior_cand_paths)
+        if source_retries:
+            assigned_paths.update(prior_cand_paths)
+    disk_index: dict[str, list[tuple[Path, str, dict]]] | None = None
+    archived_review = False
     numbered_assets = list(enumerate(data['assets']))
     if source_retries:
         numbered_assets.sort(key=lambda item: item[1]['path'] not in source_retries)
@@ -1438,17 +1613,18 @@ def ensure_candidates(
             continue
         replacement_sha = asset.get('ticket_replacement_sha256')
         if not asset['candidates']:
-            out_dir = _candidate_out_dir(
-                root,
-                number=number,
-                round_number=asset['round'],
-                claimed_paths=claimed_paths,
-                locked_hashes=locked_hashes,
-            )
-            count = candidate_count_for(provider)
+            count = 1 if asset['path'] in source_retries else candidate_count_for(provider)
             stride = max(3, count)
             base_seed = (asset['seed'] + asset['round'] * stride) % 2**63
+            candidates: list[dict[str, Any]] = []
             if isinstance(replacement_sha, str) and _HEX_SHA256.fullmatch(replacement_sha):
+                out_dir = _candidate_out_dir(
+                    root,
+                    number=number,
+                    round_number=asset['round'],
+                    claimed_paths=claimed_paths,
+                    locked_hashes=locked_hashes,
+                )
                 source = _resolve_ticket_replacement_source(
                     root, record.path, replacement_sha, spec.width, spec.height,
                 )
@@ -1458,48 +1634,131 @@ def ensure_candidates(
                     )
                 candidate = out_dir / 'candidate-1.png'
                 _copy_file_atomic(source, candidate)
-                paths = (candidate,)
-            elif asset['path'] in source_retries:
-                generator = generate or provider.generate_illustration
-                paths = (generator(
-                    asset['prompt'], out=out_dir / 'candidate-1.png', width=spec.width, height=spec.height,
-                    seed=base_seed,
-                ),)
+                candidates = [
+                    _candidate_row(
+                        root, candidate, seed=base_seed, provider=provider,
+                        generation_stamp=generation_stamp, replacement_sha=replacement_sha,
+                    )
+                ]
             else:
-                paths = provider.generate_candidates(
-                    asset['prompt'],
-                    out_dir=out_dir,
+                if disk_index is None:
+                    disk_index = _disk_receipt_index(root)
+                recovered = _recover_disk_candidates(
+                    root,
+                    prompt=asset['prompt'],
                     width=spec.width,
                     height=spec.height,
-                    seed=base_seed,
-                    generate=generate,
-                    count=count,
+                    base_seed=base_seed,
+                    stride=stride,
+                    round_number=asset['round'],
+                    provider=provider,
+                    disk_index=disk_index,
+                    assigned_paths=assigned_paths,
                 )
-            candidates = []
-            for i, candidate in enumerate(paths):
-                digest = sha256_file(candidate)
-                row = {
-                    'path': candidate.relative_to(root).as_posix(),
-                    'sha256': digest,
-                    'seed': (base_seed + i) % 2**63,
-                }
-                if replacement_sha:
-                    row['ticket_replacement'] = True
-                elif generation_stamp is not None:
-                    receipt = read_receipt(candidate, digest)
-                    row['model_id'] = receipt.get('model_id', provider.MODEL_ID)
-                    if receipt.get('provider'):
-                        row['provider'] = receipt['provider']
-                candidates.append(row)
+                try:
+                    if len(recovered) >= count:
+                        candidates = [
+                            _candidate_row(
+                                root, cand_path, seed=cand_seed, provider=provider,
+                                generation_stamp=generation_stamp, digest=digest, receipt=receipt,
+                            )
+                            for _, (cand_path, digest, receipt, cand_seed) in sorted(recovered.items())
+                        ]
+                    elif recovered:
+                        missing_offsets = [i for i in range(count) if i not in recovered]
+                        shared_dirs = {item[0].parent for item in recovered.values()}
+                        shared_dir = next(iter(shared_dirs)) if len(shared_dirs) == 1 else None
+                        if shared_dir is not None and all(
+                            not (shared_dir / f'candidate-{i + 1}.png').exists()
+                            and not (shared_dir / f'candidate-{i + 1}.png').is_symlink()
+                            and (shared_dir / f'candidate-{i + 1}.png').relative_to(root).as_posix() not in claimed_paths
+                            for i in missing_offsets
+                        ):
+                            target_dir = shared_dir
+                        else:
+                            target_dir = _candidate_out_dir(
+                                root,
+                                number=number,
+                                round_number=asset['round'],
+                                claimed_paths=claimed_paths,
+                                locked_hashes=locked_hashes,
+                            )
+                        generator = generate or provider.generate_illustration
+                        by_offset: dict[int, dict[str, Any]] = {
+                            offset: _candidate_row(
+                                root, cand_path, seed=cand_seed, provider=provider,
+                                generation_stamp=generation_stamp, digest=digest, receipt=receipt,
+                            )
+                            for offset, (cand_path, digest, receipt, cand_seed) in recovered.items()
+                        }
+                        for offset in missing_offsets:
+                            cand_seed = (base_seed + offset) % 2**63
+                            generated = generator(
+                                asset['prompt'],
+                                out=target_dir / f'candidate-{offset + 1}.png',
+                                width=spec.width,
+                                height=spec.height,
+                                seed=cand_seed,
+                            )
+                            by_offset[offset] = _candidate_row(
+                                root, generated, seed=cand_seed, provider=provider,
+                                generation_stamp=generation_stamp,
+                            )
+                        candidates = [by_offset[offset] for offset in sorted(by_offset)]
+                    else:
+                        out_dir = _candidate_out_dir(
+                            root,
+                            number=number,
+                            round_number=asset['round'],
+                            claimed_paths=claimed_paths,
+                            locked_hashes=locked_hashes,
+                        )
+                        if asset['path'] in source_retries:
+                            generator = generate or provider.generate_illustration
+                            paths = (generator(
+                                asset['prompt'], out=out_dir / 'candidate-1.png', width=spec.width, height=spec.height,
+                                seed=base_seed,
+                            ),)
+                        else:
+                            paths = provider.generate_candidates(
+                                asset['prompt'],
+                                out_dir=out_dir,
+                                width=spec.width,
+                                height=spec.height,
+                                seed=base_seed,
+                                generate=generate,
+                                count=count,
+                            )
+                        candidates = [
+                            _candidate_row(
+                                root, candidate, seed=(base_seed + i) % 2**63, provider=provider,
+                                generation_stamp=generation_stamp,
+                            )
+                            for i, candidate in enumerate(paths)
+                        ]
+                except incidents.IncidentError as error:
+                    if error.incident.code == ILLUSTRATION_INVALID_CODE:
+                        raise incidents.RuntimeIncidentError(
+                            _enrich_invalid_illustration_incident(root, asset, error.incident)
+                        ) from error
+                    raise
             asset['candidates'] = candidates
-            claimed_paths.update(c['path'] for c in asset['candidates'])
+            new_paths = [c['path'] for c in asset['candidates']]
+            claimed_paths.update(new_paths)
+            assigned_paths.update(new_paths)
+            data.pop('contact_sheet', None)
+            data.pop('contact_sheets', None)
+            if recipes_changed and not archived_review:
+                _archive_changed_review(root)
+                archived_review = True
+            write_yaml_atomic(path, data)
     for asset in data['assets']:
         if not (asset.get('locked') or asset.get('fallback') or asset.get('needs_asset')):
             source = _safe_path(root, asset.get('selected') or asset['candidates'][0]['path'])
             destination = _safe_path(root, asset['path'])
             if not destination.is_file() or sha256_file(destination) != sha256_file(source):
                 _copy_file_atomic(source, destination)
-    if recipes_changed:
+    if recipes_changed and not archived_review:
         _archive_changed_review(root)
     if (source_retries and not exhausted and review_budget.enabled(root)
             and review_budget.review_budget_status(root, 'visual')['exhausted']):

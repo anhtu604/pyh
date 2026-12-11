@@ -284,7 +284,10 @@ def test_cli_retries_with_codex_and_reuses_fallback_cache(cli_repo, monkeypatch,
             return subprocess.CompletedProcess(argv, 0, "", "")
         assert cwd != calls[0]
         assert Path(argv[0]).name == "codex.exe"
-        assert argv[1:] == ["exec", "-m", "gpt-6.2-sol", "--skip-git-repo-check", "--sandbox", "workspace-write", "-"]
+        assert argv[1:] == [
+            "exec", "-m", "gpt-6.2-sol", "--skip-git-repo-check",
+            "--dangerously-bypass-approvals-and-sandbox", "-",
+        ]
         assert "image_gen" in options["input"] and PROMPT in options["input"]
         assert options["timeout"] == 300 and options["shell"] is False
         _cli_png(cwd)
