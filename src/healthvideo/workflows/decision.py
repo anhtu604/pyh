@@ -14,8 +14,9 @@ from healthvideo.storage.files import canonical_json_hash
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import holds, incidents, production_retry
 
-Kind = Literal["run", "wait_model", "ask_doctor", "await_dev", "await_gate", "done", "paused"]
+Kind = Literal["run", "wait", "wait_model", "ask_doctor", "await_dev", "await_gate", "done", "paused"]
 Owner = Literal["fixer", "doctor", "dev", "factory"]
+COMPLETED_STATES = frozenset({WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL, WorkflowState.TOPIC_REJECTED})
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,14 @@ def _no_exit(revision: str, step: str, reason: str, *, key: str = "") -> Action:
     return Action("run", "factory", reason, "open_ticket", "factory", incident=failure)
 
 
+def _completion_action(state: WorkflowState | None) -> Action | None:
+    if state == WorkflowState.VIDEO_APPROVED:
+        return Action("wait", "factory", "Đang đóng gói sau duyệt video.", step="package")
+    if state in COMPLETED_STATES:
+        return Action("done", "factory", "Project complete.")
+    return None
+
+
 def _timestamp(raw) -> datetime | None:
     if raw is None:
         return None
@@ -108,6 +117,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
     try:
         if runner.is_project_paused(root, slug):
             return Action("paused", "doctor", "Doctor paused automation.")
+        if (action := _completion_action(state)) is not None:
+            return action
         layout = None
         if (project / "project.yaml").is_file():
             try:
@@ -126,8 +137,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             revision = layout.manifest.active_revision
         elif state is not None and not revision:
             revision = runner._active_revision_id(project)
-        if state in {WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL, WorkflowState.TOPIC_REJECTED}:
-            return Action("done", "factory", "Project complete.")
+        if (action := _completion_action(state)) is not None:
+            return action
         step = runner.next_step(state) or "repair"
         brief = _brief(root, slug) if brief is None else brief
         gate = None
@@ -578,12 +589,33 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
         runner,
     )
 
+    project = root / "projects" / slug
+    layout = None
+    manifest = None
+    if (project / "project.yaml").is_file():
+        try:
+            layout = resolve_project_layout(project)
+            manifest = layout.manifest
+        except FileNotFoundError:
+            try:
+                manifest = ProjectManifestV2.model_validate(read_or_empty(project / "project.yaml"))
+            except (OSError, ValueError, TypeError, yaml.YAMLError):
+                pass
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            pass  # The ordinary decision handles incomplete project layouts.
+    completion = _completion_action(manifest.state if manifest else None) or _completion_action(context.get("state"))
+    if completion:
+        if layout and layout.manifest.state in COMPLETED_STATES and not repair_service._active(root, slug):
+            repair_service.reconcile_changed_production_rules(root, slug, layout)
+        if runner.is_project_paused(root, slug):
+            return Action("paused", "doctor", "Doctor paused automation.")
+        return completion
+
     holds.migrate(root, slug)
     from healthvideo.workflows import auto_resolution
 
     question = doctor_questions.open_question(root, slug)
     if question and question.get("kind") not in doctor_questions.ALLOWED_KINDS:
-        project = root / "projects" / slug
         migrated = False
         if question.get("kind") == "case_conference" and (project / "project.yaml").is_file():
             try:
@@ -594,17 +626,11 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
             auto_resolution.migrate_question(root, slug, question)
     if not runner.is_project_paused(root, slug):
         repair_service.retire_script_dispatch(root, slug)
-        project = root / "projects" / slug
-        if (project / "project.yaml").is_file() and not repair_service._active(root, slug):
-            try:
-                layout = resolve_project_layout(project)
-            except (OSError, ValueError, TypeError, yaml.YAMLError):
-                pass  # The ordinary decision handles incomplete project layouts.
-            else:
-                repair_service.reconcile_delegated_dev_tickets(root, slug=slug)
-                if not repair_service.recover_auto_resolution_tickets(root, slug, layout):
-                    repair_service.reconcile_superseded_tickets(root, slug, layout=layout)
-                    repair_service.reconcile_stale_repair_incident(root, slug, layout=layout)
+        if layout and not repair_service._active(root, slug):
+            repair_service.reconcile_delegated_dev_tickets(root, slug=slug)
+            if not repair_service.recover_auto_resolution_tickets(root, slug, layout):
+                repair_service.reconcile_superseded_tickets(root, slug, layout=layout)
+                repair_service.reconcile_stale_repair_incident(root, slug, layout=layout)
     action = next_action(root, slug, **context)
     prepared = prepare_exit(root, slug, action)
     if action.step == "open_ticket" and action.incident and action.incident.code == "decision.no_exit":

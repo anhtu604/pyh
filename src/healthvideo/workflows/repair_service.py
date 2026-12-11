@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from healthvideo.agents import AllAgentsExhausted, invoke_with_failover
 from healthvideo.company import load_company, role_skill_block
-from healthvideo.domain.project_v2 import WorkflowState
+from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.env import (
     background_popen_kwargs,
     background_python,
@@ -4048,7 +4048,22 @@ def _record_render_now(root: Path, slug: str, revision: str) -> dict:
 def reconcile_changed_production_rules(
     root: Path, slug: str, layout, *, render_now: bool = False, preview: bool = False,
 ) -> bool:
-    """Reconcile saved routing at dispatch or apply a doctor-requested presentation release."""
+    """Retire completed project tickets or reconcile saved production routing."""
+    if layout.manifest.state in project_decision.COMPLETED_STATES and not (render_now or preview):
+        tickets = [ticket for ticket in incidents.open_tickets(root) if ticket['slug'] == slug]
+        if not tickets:
+            return False
+        # A project may have been reopened since the caller read its layout.
+        try:
+            state = ProjectManifestV2.model_validate(read_yaml(layout.project_dir / 'project.yaml')).state
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            return False
+        if state not in project_decision.COMPLETED_STATES:
+            return False
+        for ticket in tickets:
+            incidents.mark_ticket_obsolete(root, ticket['id'], reason=f'Dự án đã kết thúc ({state.value}).')
+        return True
+
     from healthvideo.visuals.illustration import select_provider
     from healthvideo.workflows import external_revision
 
@@ -6000,14 +6015,6 @@ def repair_once(
     run=subprocess.run,
     respect_cooldown: bool = False,
 ) -> str:
-    question = doctor_questions.open_question(root, slug)
-    if (question and question.get('kind') not in doctor_questions.ALLOWED_KINDS
-            and (question.get('kind') != 'escalation' or not holds.block(root, slug))):
-        if _active(root, slug):
-            return 'busy'
-        migrated = project_decision.prepare_action(root, slug)
-        if migrated.kind == 'await_dev':
-            return 'awaiting_dev'
     project = root / 'projects' / slug
     if (project / 'project.yaml').is_file() and not _active(root, slug):
         try:
@@ -6016,11 +6023,21 @@ def repair_once(
             pass  # Existing decision paths handle incomplete or invalid layouts.
         else:
             if reconcile_changed_production_rules(root, slug, layout):
-                return 'retry_requested'
+                return 'idle' if layout.manifest.state in project_decision.COMPLETED_STATES else 'retry_requested'
     current = project_decision.next_action(root, slug)
+    if current.kind in {"done", "wait"}:
+        return "idle"
+    question = doctor_questions.open_question(root, slug)
+    if (question and question.get('kind') not in doctor_questions.ALLOWED_KINDS
+            and (question.get('kind') != 'escalation' or not holds.block(root, slug))):
+        if _active(root, slug):
+            return 'busy'
+        current = project_decision.prepare_action(root, slug)
+        if current.kind == 'await_dev':
+            return 'awaiting_dev'
     if current.kind == "paused":
         return "paused"
-    if current.kind == "done":
+    if current.kind in {"done", "wait"}:
         return "idle"
     if current.conference_id:
         # The runner owns the conference and its scoped assignment, including any

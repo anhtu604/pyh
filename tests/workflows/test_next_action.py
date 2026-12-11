@@ -94,6 +94,90 @@ def test_done(tmp_path):
     assert next_action(tmp_path, project.name).kind == "done"
 
 
+def _project_in_state(tmp_path, state):
+    from healthvideo.storage.files import read_yaml, write_yaml_atomic
+    from tests.helpers import create_v2_project_fixture
+
+    project = create_v2_project_fixture(tmp_path / "projects")
+    manifest_path = project / "project.yaml"
+    manifest = {**read_yaml(manifest_path), "state": str(state)}
+    if state == "topic_rejected":
+        manifest["side_state"] = {
+            "type": state, "reason_code": "fixture", "entered_at": datetime.now(UTC).isoformat(),
+        }
+    write_yaml_atomic(manifest_path, manifest)
+    return project
+
+
+@pytest.mark.parametrize("legacy_question", [False, True])
+def test_video_approved_waits_for_factory_packaging(tmp_path, legacy_question):
+    from healthvideo.domain.project_v2 import WorkflowState
+    from healthvideo.workflows import repair_service, runner
+
+    state = WorkflowState.VIDEO_APPROVED
+    project = _project_in_state(tmp_path, state)
+    if legacy_question:
+        from healthvideo.storage.files import write_yaml_atomic
+        from healthvideo.workflows import doctor_questions
+
+        write_yaml_atomic(doctor_questions.question_path(tmp_path, project.name), {
+            "id": "dq-legacy", "kind": "case_conference", "status": "open",
+            "options": [{"id": "pause", "label": "Pause"}],
+        })
+    action = next_action(tmp_path, project.name)
+    assert (action.kind, action.owner, action.step, action.incident) == ("wait", "factory", "package", None)
+
+    deps = runner.RunDeps(
+        create_project=lambda *_: project, read_state=lambda _: state, reject_note=lambda _: None,
+        python_steps={}, changed_code_paths=lambda _: [],
+    )
+    entry = runner.QueueEntry(slug=project.name, title="Fixture", question="Fixture?", added="2026-12-11")
+    report = runner.RunReport()
+    runner._run_topic(tmp_path, deps, entry, report)
+    assert not report.blocked
+    assert repair_service.repair_once(tmp_path, project.name) == "idle"
+    assert not incidents.open_tickets(tmp_path)
+
+
+@pytest.mark.parametrize("state", ["packaged", "published_manual", "topic_rejected", "production_in_progress"])
+def test_reconcile_dev_ticket_when_project_is_complete(tmp_path, state):
+    from healthvideo.storage.project_layout import resolve_project_layout
+    from healthvideo.workflows import dashboard, repair_service
+
+    project = _project_in_state(tmp_path, state)
+    slug = project.name
+    layout = resolve_project_layout(project)
+    revision = layout.manifest.active_revision
+    fault = incidents.Incident(revision, "repair", "decision.no_exit", incidents.Target(), "", "code_defect")
+    ticket = incidents.open_ticket(tmp_path, slug, fault, cause="Project state has no runnable step or exit.")
+
+    reconciled = repair_service.reconcile_changed_production_rules(tmp_path, slug, layout)
+    row = incidents.read_ticket(tmp_path, ticket.stem)
+    if state == "production_in_progress":
+        assert not reconciled
+        assert row["status"] == "open"
+        assert dashboard._awaiting_dev(tmp_path, slug, revision)["ticket_id"] == ticket.stem
+    else:
+        assert reconciled
+        assert row["status"] == "obsolete"
+        assert state in row["obsolete_reason"]
+        assert not incidents.open_tickets(tmp_path)
+        assert dashboard._awaiting_dev(tmp_path, slug, revision) is None
+        assert not repair_service.reconcile_changed_production_rules(tmp_path, slug, layout)
+
+
+def test_dashboard_hides_completed_project_ticket_before_reconcile(tmp_path):
+    from healthvideo.workflows import dashboard, repair_service
+
+    project = _project_in_state(tmp_path, "packaged")
+    fault = incidents.Incident("001", "repair", "decision.no_exit", incidents.Target(), "", "code_defect")
+    ticket = incidents.open_ticket(tmp_path, project.name, fault, cause="Old ticket")
+    assert dashboard._awaiting_dev(tmp_path, project.name, "001") is None
+    assert incidents.read_ticket(tmp_path, ticket.stem)["status"] == "open"
+    assert repair_service.repair_once(tmp_path, project.name) == "idle"
+    assert incidents.read_ticket(tmp_path, ticket.stem)["status"] == "obsolete"
+
+
 def test_import_is_one_time_and_preserves_agent_hold(tmp_path):
     from healthvideo.storage.files import write_yaml_atomic
     from healthvideo.workflows import production_retry

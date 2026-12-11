@@ -369,12 +369,7 @@ STEP_LABELS: dict[str, str] = {
 }
 
 
-_TERMINAL_STATES: frozenset[WorkflowState] = frozenset({
-    WorkflowState.VIDEO_APPROVED,
-    WorkflowState.PACKAGED,
-    WorkflowState.PUBLISHED_MANUAL,
-    WorkflowState.TOPIC_REJECTED,
-})
+_TERMINAL_STATES = decision.COMPLETED_STATES | {WorkflowState.VIDEO_APPROVED}
 
 
 def _safe_astimezone(dt: datetime) -> datetime:
@@ -1307,9 +1302,17 @@ def _dev_tickets(root: Path) -> list[dict]:
 
 
 def _awaiting_dev(root: Path, slug: str, revision: str) -> dict | None:
+    project_dir = root / 'projects' / slug
+    try:
+        project = ProjectManifestV2.model_validate(read_yaml(project_dir / 'project.yaml'))
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        pass
+    else:
+        if project.state in decision.COMPLETED_STATES:
+            return None
     matching = [row for row in incidents.open_tickets(root)
                 if row.get('slug') == slug and row.get('revision') in {None, revision}
-                and not repair_service.obsolete_review_budget_ticket(row, root / 'projects' / slug)
+                and not repair_service.obsolete_review_budget_ticket(row, project_dir)
                 and not repair_service._is_review_budget_ticket(row)]
     if not matching:
         return None
