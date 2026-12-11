@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -498,18 +499,20 @@ def test_rejected_cli_candidate_generates_one_more_next_round_and_respects_cache
     assert round1_cand["seed"] == 503
     assert sha256_file(rev / round0_cand["path"]) == round0_sha
 
-    # Rejecting again when daily_limit (2) is spent raises ILLUSTRATION_DAILY_LIMIT_CODE before mutating index.
+    # Approving round 1 (before any rejection of round 1) succeeds with 0 new CLI calls.
+    rev_approve = tmp_path / "rev-approve"
+    shutil.copytree(rev, rev_approve)
+    _write_visual_review_report(rev_approve, {"S01": ("select", round1_cand["path"], None)})
+    done = visual_review.ensure_candidates(rev_approve, board, manifest, provider=provider)
+    assert done["assets"][0]["selected"] == round1_cand["path"]
+    assert visual_review.review_complete(rev_approve) is True
+    assert len(cli_calls) == 2
+
+    # Rejecting round 1 when daily_limit (2) is spent raises ILLUSTRATION_DAILY_LIMIT_CODE.
     _write_visual_review_report(rev, {"S01": ("reject", None, "Overhead view of bowl, no text")})
     with pytest.raises(incidents.RuntimeIncidentError, match="agy_cli.*trần 2") as exc:
         visual_review.ensure_candidates(rev, board, manifest, provider=provider)
     assert exc.value.incident.code == incidents.ILLUSTRATION_DAILY_LIMIT_CODE
-    assert len(cli_calls) == 2
-
-    # Approving round 1 instead succeeds with 0 new CLI calls.
-    _write_visual_review_report(rev, {"S01": ("select", round1_cand["path"], None)})
-    done = visual_review.ensure_candidates(rev, board, manifest, provider=provider)
-    assert done["assets"][0]["selected"] == round1_cand["path"]
-    assert visual_review.review_complete(rev) is True
     assert len(cli_calls) == 2
 
     # Recipe cache hit in a second revision consumes 0 CLI calls even though daily_limit (2) is full.

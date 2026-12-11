@@ -22,6 +22,19 @@ LIMITS = {'script': D4_SCRIPT_REVIEW_ROUNDS, 'visual': D4_VISUAL_REVIEW_ROUNDS,
 ROLES = {'script': 'writer', 'visual': 'storyboard_director', 'product': 'editor'}
 MAX_AUTO_ROUNDS_PER_ISSUE = 2
 MAX_AUTO_ROUNDS_PER_REVISION = 6
+VISUAL_REJECTED_RECHECK_EXEMPT = 'rejected_candidates_recheck'
+DISK_REPLACEMENT_GRANT_SOURCE = 'disk_candidate_replacement'
+
+
+def _is_exempt_visual_result(stage: str, result: object) -> bool:
+    """Return True when a visual review round only re-rejected previously rejected candidates."""
+    if stage != 'visual' or not isinstance(result, dict):
+        return False
+    if result.get('budget_exempt_reason') != VISUAL_REJECTED_RECHECK_EXEMPT:
+        return False
+    if any(isinstance(row, dict) and row.get('blocking_safety') for row in result.get('scenes', ())):
+        return False
+    return not any(isinstance(item, dict) and item.get('blocking_safety') for item in result.get('issues', ()))
 
 
 def enabled(revision: Path) -> bool:
@@ -102,7 +115,7 @@ def review_budget_status(revision: Path, stage: str) -> dict:
     grants = list((data.get('grants') or {}).get(stage) or [])
     limit = base_limit
     for grant in grants:
-        if grant['source'] == 'auto' and isinstance(grant.get('at_used'), int):
+        if grant['source'] in {'auto', DISK_REPLACEMENT_GRANT_SOURCE} and isinstance(grant.get('at_used'), int):
             # A legacy review log can already contain more results than the base limit.
             # A grant buys one future result, while all those historical results stay counted.
             limit = max(limit, grant['at_used'])
@@ -145,6 +158,8 @@ def _counts_as_round(stage: str, event: dict) -> bool:
         if stage == 'visual' and isinstance(scenes, list):
             return any(isinstance(row, dict) and (row.get('decision') == 'reject' or row.get('blocking_safety'))
                        for row in scenes)
+    if _is_exempt_visual_result(stage, result):
+        return False
     passed = result.get('passed') if isinstance(result, dict) else None
     return passed is False if stage == 'visual' else isinstance(passed, bool)
 
@@ -233,7 +248,9 @@ def record_evidence(revision: Path, stage: str, event_id: str, evidence: dict, *
                             or not re.fullmatch(r'[0-9a-f]{64}', input_hash)):
                         raise ValueError('Review result requires a report binding and input hash')
                     # Check again under the ledger lock: a concurrent result may have used the last round.
-                    if stage != 'visual' or evidence['passed'] is False:
+                    if stage != 'visual' or (
+                        evidence['passed'] is False and not _is_exempt_visual_result(stage, evidence)
+                    ):
                         require_available(revision, stage)
                     event['input_sha256'] = input_hash
                     event['recorded_result'] = evidence

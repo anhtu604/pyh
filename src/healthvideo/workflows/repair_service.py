@@ -4208,6 +4208,57 @@ def reconcile_changed_production_rules(
         if retries:
             keys.update(failure.key() for failure in visual_failures)
 
+    visual_budget_guide = bool(
+        not render_now
+        and not retire_guide
+        and guide
+        and guide.get('source') == 'auto-resolution'
+        and not guide.get('question_id')
+        and guide.get('role') == 'storyboard_director'
+        and guide.get('step') == 'revise_product'
+        and isinstance(guide.get('scenes'), list)
+        and guide['scenes']
+        and (
+            (origin is not None and incidents.review_stage(origin, exhausted=True) == 'visual')
+            or 'lượt visual' in str(guide.get('brief') or '').casefold()
+            or 'review_budget.exhausted.visual' in str(guide.get('brief') or '').casefold()
+        )
+    )
+    visual_budget_failures = [
+        failure for failure in (blocked, production)
+        if failure is not None and failure.revision == revision
+        and incidents.review_stage(failure, exhausted=True) == 'visual'
+    ] if not render_now else []
+    disk_replacements: dict[str, list[str]] = {}
+    disk_replacement_scenes: set[str] = set()
+    disk_replacement_release = False
+    if (visual_budget_guide or visual_budget_failures) and index.is_file():
+        provider = provider or select_provider(root)
+        candidate_index = candidate_index or read_yaml(index)
+        disk_replacements = visual_review.pending_disk_replacements(
+            root, layout.artifact_root, provider=provider,
+        )
+        if disk_replacements:
+            disk_replacement_scenes = {
+                scene
+                for row in candidate_index.get('assets', ())
+                if isinstance(row, Mapping) and row.get('path') in disk_replacements
+                for scene in row.get('scenes', ())
+            }
+            guide_covered = (
+                visual_budget_guide
+                and set(guide['scenes']) <= disk_replacement_scenes
+            )
+            if guide_covered or visual_budget_failures:
+                if preview:
+                    return True
+                disk_replacement_release = True
+                if guide_covered:
+                    retire_guide = True
+                    if origin is not None:
+                        keys.add(origin.key())
+                keys.update(failure.key() for failure in visual_budget_failures)
+
     product_budget_tickets = [
         ticket for ticket in ticket_rows
         if ticket['revision'] == revision and _is_review_budget_ticket(ticket) == 'product'
@@ -4279,10 +4330,21 @@ def reconcile_changed_production_rules(
         + ', '.join(f'{asset} (nguồn cũ {source})' for asset, source in sorted(retries.items()))
         if retries else 'Giữ lỗi thiếu ảnh. Bằng chứng chưa cho phép cấp thêm lượt theo nguồn.'
     )
+    disk_replacement_reason = (
+        'Đĩa đã có sẵn ứng viên hợp lệ theo nguồn hiện hành; thu hồi chỉ đạo tự động để dùng ảnh trên đĩa.'
+    )
     rows = []
     if retries:
         scenes = sorted({scene for row in candidate_index['assets'] if row['path'] in retries for scene in row['scenes']})
         rows.append({**note('illustration_source', 'released', visual_reason), 'assets': retries, 'scenes': scenes})
+    if disk_replacement_release:
+        rows.append({
+            **note('visual_disk_replacements', 'released', disk_replacement_reason),
+            'assets': disk_replacements,
+            'scenes': sorted(disk_replacement_scenes),
+        })
+        if visual_budget_guide and retire_guide and not warning:
+            rows.append(note(guide_path.name, 'released', disk_replacement_reason))
     if product_warning_release:
         rows.append({
             **note('product_review_warnings', 'released', product_warning_reason),
@@ -4297,10 +4359,15 @@ def reconcile_changed_production_rules(
     clear_block = retired(blocked)
     clear_production = retired(production)
     for section, failure, clear in (('block', blocked, clear_block), ('production', production, clear_production)):
-        if failure and (retire_guide or visual_failures or (keys and doctor_release) or (product_warning_release and section == 'block')):
+        if failure and (
+            retire_guide or visual_failures or disk_replacement_release
+            or (keys and doctor_release) or (product_warning_release and section == 'block')
+        ):
             reason = (
                 product_warning_reason
                 if product_warning_release and section == 'block' and clear
+                else disk_replacement_reason
+                if disk_replacement_release and failure in visual_budget_failures and clear
                 else visual_reason if exhausted(failure) else warning_reason if clear else 'Giữ lỗi độc lập.'
             )
             rows.append(note(f'holds.yaml/{section}', 'released' if clear else 'kept', reason))
@@ -4404,7 +4471,7 @@ def reconcile_changed_production_rules(
     if retire_guide and persisted_guidance.read(guide_path, layout.project_dir, revision, verify_input=False) == guide:
         guide_path.unlink(missing_ok=True)
     return bool(retire_guide or clear_block or clear_production or clear_repair or obsolete
-                or render_entry or question or clear_agent or product_warning_release)
+                or render_entry or question or clear_agent or product_warning_release or disk_replacement_release)
 
 
 def recover_auto_resolution_tickets(root: Path, slug: str, layout) -> bool:

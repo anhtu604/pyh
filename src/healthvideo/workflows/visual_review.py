@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
@@ -49,6 +49,7 @@ from healthvideo.workflows import incidents, review_budget
 CANDIDATES = 'reviews/visual/candidates.yaml'
 REPORT = 'reviews/visual-review.yaml'
 RETIRED_NEEDS_ASSETS = 'reviews/visual/retired-needs-assets.yaml'
+REJECTED_CANDIDATES = 'reviews/visual/rejected-candidates.yaml'
 TICKET_REPLACEMENTS_DIR = 'reviews/visual/ticket-replacements'
 MAX_REGENERATIONS = 2
 EXHAUSTED_CODE = 'needs_asset.visual_exhausted'
@@ -211,7 +212,7 @@ def review_pending(project: Path) -> bool:
                 return False  # Produce validates the submitted decisions before using them.
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             pass
-    return True
+    return not _needs_candidate_refresh(project, root, data)
 
 
 def unprocessed_report(root: Path, data: dict) -> Path | None:
@@ -481,10 +482,16 @@ def _fallback_subject(board: Storyboard, scenes: list[str]) -> str | None:
 
 
 @review_budget.serialized_record
-def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
+def _consume_report(
+    root: Path,
+    data: dict,
+    board: Storyboard,
+    *,
+    rejection_history: '_RejectionHistory | None' = None,
+) -> bool:
     report_path = unprocessed_report(root, data)
     if report_path is None:
-        return
+        return False
     budget_event = None
     if review_budget.enabled(root):
         budget_event = review_budget.report_event(
@@ -512,7 +519,7 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
         mismatches = _report_selection_mismatches(data, report)
         if mismatches:
             _archive_stale_selection(root, data, mismatches, report=report_path)
-            return
+            return False
         for row in decisions:
             if not str(row.get('reason', '')).strip() or not isinstance(row.get('layout_issues'), list):
                 raise ValueError('Visual review requires a reason and layout_issues list')
@@ -544,7 +551,19 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
     by_key = {_decision_key(row, paths): row for row in decisions}
     if by_key.keys() != {(scene, path) for scene, assets in paths.items() for path in assets}:
         raise ValueError('Visual review needs exactly one decision for each illustration in a scene')
+    prior_history = (
+        rejection_history
+        if rejection_history is not None
+        else _load_rejection_history(
+            root,
+            known_indexes=_known_candidate_indexes(root, data),
+            exclude_report=report_path,
+        )
+    )
     shot_paths = {path for scene in board.scenes for shot in scene.shots for path in shot.asset_paths}
+    rejected_to_persist: list[tuple[str, list[dict[str, Any]]]] = []
+    rejected_all_prior_flags: list[bool] = []
+    pending_updates: list[tuple[dict[str, Any], str, Any]] = []
     for asset in data['assets']:
         if asset.get('selected') or asset.get('fallback'):
             continue
@@ -560,17 +579,48 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
         kinds = {row.get('decision') for row in rows}
         if kinds == {'select'} and len(selections) == 1:
             selected = selections.pop()
-            if selected not in {c['path'] for c in asset['candidates']}:
+            selected_row = next((c for c in asset['candidates'] if c['path'] == selected), None)
+            if selected_row is None:
                 raise ValueError('Visual review must select an existing candidate')
-            asset['selected'] = selected
-            asset.pop('ticket_replacement_sha256', None)
+            is_active_ticket_replacement = (
+                isinstance(asset.get('ticket_replacement_sha256'), str)
+                and asset['ticket_replacement_sha256'] == selected_row.get('sha256')
+            )
+            if not is_active_ticket_replacement and prior_history.is_candidate_rejected(
+                asset['path'],
+                asset['scenes'],
+                cand_path=selected_row.get('path'),
+                cand_sha256=selected_row.get('sha256'),
+            ):
+                raise ValueError(f'Visual review cannot select a previously rejected candidate: {selected}')
+            pending_updates.append((asset, 'select', selected))
         elif kinds == {'reject'}:
             prompts = {row.get('new_prompt') for row in rows}
             if len(prompts) != 1 or not str(next(iter(prompts)) or '').strip():
                 raise ValueError('Rejected illustrations require one concrete new_prompt')
+            old_candidates = [dict(c) for c in asset['candidates']]
+            all_prior_rejected = bool(old_candidates) and all(
+                prior_history.is_candidate_rejected(
+                    asset['path'],
+                    asset['scenes'],
+                    cand_path=c.get('path'),
+                    cand_sha256=c.get('sha256'),
+                )
+                for c in old_candidates
+            )
+            rejected_all_prior_flags.append(all_prior_rejected)
+            rejected_to_persist.append((asset['path'], old_candidates))
+            pending_updates.append((asset, 'reject', prompts.pop()))
+        else:
+            raise ValueError('Scenes sharing one asset must agree on select/reject and candidate')
+    for asset, action, value in pending_updates:
+        if action == 'select':
+            asset['selected'] = value
+            asset.pop('ticket_replacement_sha256', None)
+        else:
             had_ticket_replacement = bool(asset.pop('ticket_replacement_sha256', None))
             if not had_ticket_replacement and asset['round'] < MAX_REGENERATIONS:
-                asset.update(round=asset['round'] + 1, prompt=prompts.pop(), candidates=[], selected=None)
+                asset.update(round=asset['round'] + 1, prompt=value, candidates=[], selected=None)
             else:
                 subject = (None if asset.get('product_visual_request') or asset['path'] in shot_paths
                            else _fallback_subject(board, asset['scenes']))
@@ -580,10 +630,15 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
                     asset['fallback'] = subject
                     asset['fallback_reason'] = ('Normal qualitative overview only; no new disease state, '
                                                 'labels or unsupported foot localization added.')
-        else:
-            raise ValueError('Scenes sharing one asset must agree on select/reject and candidate')
+    if rejected_to_persist:
+        _record_rejected_candidates(root, rejected_to_persist, history=prior_history)
     if decisions != report.get('scenes', []) or report.get('dropped_issues'):
         write_yaml_atomic(report_path, {**report, 'scenes': decisions})
+    rechecked_rejected_only = (
+        bool(rejected_all_prior_flags)
+        and all(rejected_all_prior_flags)
+        and not any(row.get('blocking_safety') for row in decisions)
+    )
     if budget_event:
         issues = [{'issue_id': canonical_json_hash({
                        'scene': row['scene'], 'cause': cause,
@@ -593,10 +648,11 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
                    'blocking_safety': bool(row.get('blocking_safety'))}
                   for row in decisions if row.get('decision') == 'reject' or row.get('blocking_safety')
                   for cause in (row.get('layout_issues') or ['illustration_rejected'])]
-        review_budget.record_evidence(root, 'visual', budget_event,
-                                      {'issues': issues, 'scenes': decisions, 'passed': not issues},
-                                      result=True)
-        if issues and not any(asset.get('needs_asset') for asset in data['assets']):
+        evidence: dict[str, Any] = {'issues': issues, 'scenes': decisions, 'passed': not issues}
+        if rechecked_rejected_only:
+            evidence['budget_exempt_reason'] = review_budget.VISUAL_REJECTED_RECHECK_EXEMPT
+        review_budget.record_evidence(root, 'visual', budget_event, evidence, result=True)
+        if issues and not rechecked_rejected_only and not any(asset.get('needs_asset') for asset in data['assets']):
             review_budget.require_available(root, 'visual')
     data.pop('stale_review_count', None)
     data['review_sha256'] = sha256_file(report_path)
@@ -604,6 +660,7 @@ def _consume_report(root: Path, data: dict, board: Storyboard) -> None:
     archive = root / 'reviews/visual' / f"review-{data.get('review_count', 0):02d}.yaml"
     shutil.copyfile(report_path, archive)
     data['review_count'] = data.get('review_count', 0) + 1
+    return bool(rejected_to_persist)
 
 
 def _win_io_path(path: Path) -> Path:
@@ -898,6 +955,550 @@ def pending_source_retries(factory: Path, revision: Path) -> dict[str, str]:
     return exhausted_source_retries(revision, data, select_provider(factory))
 
 
+class _RejectionHistory:
+    """Revision-local record of candidate PNGs that received ``decision: reject`` in any visual review."""
+
+    def __init__(self) -> None:
+        self.exact_shas_by_asset: dict[str, set[str]] = {}
+        self.exact_paths_by_asset: dict[str, set[str]] = {}
+        self.exact_recipes_by_asset: dict[str, set[str]] = {}
+        self.report_entries: list[
+            tuple[set[tuple[str, str | None]], set[str], set[str], set[str]]
+        ] = []
+
+    def record_exact(
+        self,
+        asset_path: str,
+        *,
+        cand_path: str | None = None,
+        cand_sha256: str | None = None,
+        recipe_sha256: str | None = None,
+    ) -> None:
+        if isinstance(cand_sha256, str) and _HEX_SHA256.fullmatch(cand_sha256):
+            self.exact_shas_by_asset.setdefault(asset_path, set()).add(cand_sha256)
+        elif isinstance(cand_path, str) and cand_path.strip():
+            self.exact_paths_by_asset.setdefault(asset_path, set()).add(cand_path)
+        if isinstance(recipe_sha256, str) and _HEX_SHA256.fullmatch(recipe_sha256):
+            self.exact_recipes_by_asset.setdefault(asset_path, set()).add(recipe_sha256)
+
+    def is_candidate_rejected(
+        self,
+        asset_path: str,
+        scenes: Iterable[str],
+        *,
+        cand_path: str | None = None,
+        cand_sha256: str | None = None,
+    ) -> bool:
+        if cand_sha256 and cand_sha256 in self.exact_shas_by_asset.get(asset_path, ()):
+            return True
+        if cand_path and cand_path in self.exact_paths_by_asset.get(asset_path, ()):
+            return True
+        scene_set = set(scenes)
+        for reject_scenes, paths, shas, _recipes in self.report_entries:
+            if not any(
+                (scene in scene_set and (opt_path is None or opt_path == asset_path))
+                or (opt_path == asset_path)
+                for scene, opt_path in reject_scenes
+            ):
+                continue
+            if (cand_path and cand_path in paths) or (cand_sha256 and cand_sha256 in shas):
+                return True
+        return False
+
+    def is_recipe_rejected(
+        self,
+        asset_path: str,
+        scenes: Iterable[str],
+        recipe_sha256: str,
+    ) -> bool:
+        if recipe_sha256 in self.exact_recipes_by_asset.get(asset_path, ()):
+            return True
+        scene_set = set(scenes)
+        for reject_scenes, _paths, _shas, recipes in self.report_entries:
+            if recipe_sha256 not in recipes:
+                continue
+            if any(
+                (scene in scene_set and (opt_path is None or opt_path == asset_path))
+                or (opt_path == asset_path)
+                for scene, opt_path in reject_scenes
+            ):
+                return True
+        return False
+
+
+def _known_candidate_indexes(
+    root: Path,
+    *extra_indexes: Mapping[str, Any] | None,
+) -> dict[str, Mapping[str, Any]]:
+    """Map on-disk candidate index sha256 -> parsed index data (current + archived)."""
+    by_sha: dict[str, Mapping[str, Any]] = {}
+    current = root / CANDIDATES
+    if current.is_file():
+        try:
+            digest = sha256_file(current)
+            parsed = read_yaml(current)
+            if isinstance(parsed, Mapping):
+                by_sha[digest] = parsed
+        except (OSError, ValueError, yaml.YAMLError):
+            pass
+    archive_dir = root / 'reviews/visual/archive'
+    if archive_dir.is_dir():
+        for archived in sorted(archive_dir.glob('candidates-*.yaml')):
+            if not archived.is_file():
+                continue
+            try:
+                digest = sha256_file(archived)
+                parsed = read_yaml(archived)
+                if isinstance(parsed, Mapping):
+                    by_sha.setdefault(digest, parsed)
+            except (OSError, ValueError, yaml.YAMLError):
+                continue
+    del extra_indexes  # Disk digests stay authoritative for candidate_index_sha256 matching.
+    return by_sha
+
+
+def _report_already_recorded_in_budget(root: Path, report_path: Path) -> bool:
+    if not report_path.is_file() or not review_budget.enabled(root):
+        return False
+    try:
+        digest = sha256_file(report_path)
+        events = review_budget.review_budget_status(root, 'visual')['events']
+    except (OSError, ValueError, yaml.YAMLError):
+        return False
+    return any(
+        isinstance(event, dict)
+        and event.get('report_sha256') == digest
+        and 'recorded_result' in event
+        for event in events
+    )
+
+
+def _report_matches_index(root: Path, report_path: Path) -> bool:
+    index_path = root / CANDIDATES
+    if not report_path.is_file() or not index_path.is_file():
+        return False
+    try:
+        report = read_yaml(report_path)
+        return isinstance(report, Mapping) and report.get('candidate_index_sha256') == sha256_file(index_path)
+    except (OSError, ValueError, yaml.YAMLError):
+        return False
+
+
+def _load_rejection_history(
+    root: Path,
+    *,
+    known_indexes: Mapping[str, Mapping[str, Any]] | None = None,
+    exclude_report: Path | None = None,
+) -> _RejectionHistory:
+    """Collect rejected candidates across rejected-candidates.yaml and all visual review reports."""
+    history = _RejectionHistory()
+    index_map = known_indexes if known_indexes is not None else _known_candidate_indexes(root)
+    sha_cache: dict[Path, str] = {}
+
+    def cached_sha(path: Path) -> str:
+        digest = sha_cache.get(path)
+        if digest is None:
+            digest = sha256_file(path)
+            sha_cache[path] = digest
+        return digest
+
+    ledger_path = root / REJECTED_CANDIDATES
+    if ledger_path.is_file():
+        try:
+            ledger = read_yaml(ledger_path)
+        except (OSError, ValueError, yaml.YAMLError):
+            ledger = {}
+        if isinstance(ledger, Mapping):
+            for entry in ledger.get('entries') or ():
+                if not isinstance(entry, Mapping):
+                    continue
+                asset_path = entry.get('asset_path')
+                if not isinstance(asset_path, str) or not asset_path.strip():
+                    continue
+                history.record_exact(
+                    asset_path,
+                    cand_path=entry.get('path') if isinstance(entry.get('path'), str) else None,
+                    cand_sha256=entry.get('sha256') if isinstance(entry.get('sha256'), str) else None,
+                    recipe_sha256=(
+                        entry.get('recipe_sha256') if isinstance(entry.get('recipe_sha256'), str) else None
+                    ),
+                )
+
+    visual_dir = root / 'reviews/visual'
+    report_files: list[Path] = []
+    if visual_dir.is_dir():
+        report_files.extend(sorted(visual_dir.glob('review-*.yaml')))
+        report_files.extend(sorted(visual_dir.glob('stale-*.yaml')))
+    active_report = root / REPORT
+    if active_report.is_file():
+        report_files.append(active_report)
+    excluded_resolved = exclude_report.resolve() if exclude_report is not None else None
+
+    for report_file in report_files:
+        if not report_file.is_file():
+            continue
+        if excluded_resolved is not None and report_file.resolve() == excluded_resolved:
+            continue
+        try:
+            report = read_yaml(report_file)
+        except (OSError, ValueError, yaml.YAMLError):
+            continue
+        if not isinstance(report, Mapping):
+            continue
+        scene_rows = report.get('scenes')
+        if not isinstance(scene_rows, list):
+            continue
+        reject_rows = [
+            row for row in scene_rows
+            if isinstance(row, Mapping)
+            and row.get('decision') == 'reject'
+            and isinstance(row.get('scene'), str)
+            and row['scene'].strip()
+        ]
+        if not reject_rows:
+            continue
+        idx_sha = report.get('candidate_index_sha256')
+        matched_index = index_map.get(idx_sha) if isinstance(idx_sha, str) else None
+        if matched_index is not None and isinstance(matched_index.get('assets'), list):
+            idx_paths = _scene_illustrations(dict(matched_index))
+            assets_by_path = {
+                a['path']: a for a in matched_index['assets']
+                if isinstance(a, Mapping) and isinstance(a.get('path'), str)
+            }
+            for row in reject_rows:
+                key = _decision_key(dict(row), idx_paths)
+                if key is None:
+                    continue
+                _, asset_path = key
+                asset = assets_by_path.get(asset_path)
+                if not isinstance(asset, Mapping):
+                    continue
+                for cand in asset.get('candidates') or ():
+                    if not isinstance(cand, Mapping):
+                        continue
+                    rel = cand.get('path') if isinstance(cand.get('path'), str) else None
+                    digest = cand.get('sha256') if isinstance(cand.get('sha256'), str) else None
+                    recipe_sha = None
+                    if rel and digest:
+                        try:
+                            cand_file = _safe_path(root, rel)
+                        except ValueError:
+                            cand_file = None
+                        if cand_file is not None and cand_file.is_file():
+                            receipt = read_receipt(cand_file, digest)
+                            if receipt.get('recipe_sha256'):
+                                recipe_sha = receipt['recipe_sha256']
+                    history.record_exact(
+                        asset_path,
+                        cand_path=rel,
+                        cand_sha256=digest,
+                        recipe_sha256=recipe_sha,
+                    )
+            continue
+
+        # Historical / stale report without an archived candidates.yaml snapshot:
+        # candidate dirs inspected in this report and NOT selected by any scene in it.
+        inspected = [
+            p for p in (report.get('inspected_images') or ())
+            if isinstance(p, str) and p.strip()
+        ]
+        selected_dirs = {
+            PurePosixPath(row['selected']).parent.as_posix()
+            for row in scene_rows
+            if isinstance(row, Mapping)
+            and row.get('decision') == 'select'
+            and isinstance(row.get('selected'), str)
+            and row['selected'].strip()
+        }
+        rejected_paths = {
+            p for p in inspected
+            if PurePosixPath(p).name.startswith('candidate-')
+            and PurePosixPath(p).parent.as_posix() not in selected_dirs
+        }
+        if not rejected_paths:
+            continue
+        rejected_shas: set[str] = set()
+        rejected_recipes: set[str] = set()
+        for rel in rejected_paths:
+            try:
+                cand_file = _safe_path(root, rel)
+            except ValueError:
+                continue
+            if not cand_file.is_file():
+                continue
+            try:
+                digest = cached_sha(cand_file)
+            except OSError:
+                continue
+            rejected_shas.add(digest)
+            receipt = read_receipt(cand_file, digest)
+            if receipt.get('recipe_sha256'):
+                rejected_recipes.add(receipt['recipe_sha256'])
+        reject_scene_pairs = {
+            (row['scene'], row['asset_path'] if isinstance(row.get('asset_path'), str) else None)
+            for row in reject_rows
+        }
+        history.report_entries.append((reject_scene_pairs, rejected_paths, rejected_shas, rejected_recipes))
+    return history
+
+
+def _record_rejected_candidates(
+    root: Path,
+    entries: Iterable[tuple[str, Sequence[Mapping[str, Any]]]],
+    *,
+    history: _RejectionHistory | None = None,
+) -> None:
+    """Persist rejected candidate digests/paths so they can never be reused for the same asset."""
+    ledger_path = root / REJECTED_CANDIDATES
+    existing: list[dict[str, Any]] = []
+    seen: set[tuple[str, str | None, str | None, str | None]] = set()
+    if ledger_path.is_file():
+        try:
+            loaded = read_yaml(ledger_path)
+        except (OSError, ValueError, yaml.YAMLError):
+            loaded = {}
+        if isinstance(loaded, Mapping) and isinstance(loaded.get('entries'), list):
+            for item in loaded['entries']:
+                if not isinstance(item, Mapping) or not isinstance(item.get('asset_path'), str):
+                    continue
+                row = {
+                    'asset_path': item['asset_path'],
+                    **({'path': item['path']} if isinstance(item.get('path'), str) else {}),
+                    **({'sha256': item['sha256']} if isinstance(item.get('sha256'), str) else {}),
+                    **({'recipe_sha256': item['recipe_sha256']} if isinstance(item.get('recipe_sha256'), str) else {}),
+                }
+                sig = (row['asset_path'], row.get('path'), row.get('sha256'), row.get('recipe_sha256'))
+                if sig not in seen:
+                    seen.add(sig)
+                    existing.append(row)
+    changed = False
+    for asset_path, candidates in entries:
+        for cand in candidates:
+            rel = cand.get('path') if isinstance(cand.get('path'), str) else None
+            digest = cand.get('sha256') if isinstance(cand.get('sha256'), str) else None
+            recipe_sha = None
+            if rel and digest:
+                try:
+                    cand_file = _safe_path(root, rel)
+                except ValueError:
+                    cand_file = None
+                if cand_file is not None and cand_file.is_file():
+                    receipt = read_receipt(cand_file, digest)
+                    if receipt.get('recipe_sha256'):
+                        recipe_sha = receipt['recipe_sha256']
+            if history is not None:
+                history.record_exact(
+                    asset_path, cand_path=rel, cand_sha256=digest, recipe_sha256=recipe_sha,
+                )
+            row = {
+                'asset_path': asset_path,
+                **({'path': rel} if rel else {}),
+                **({'sha256': digest} if digest else {}),
+                **({'recipe_sha256': recipe_sha} if recipe_sha else {}),
+            }
+            sig = (row['asset_path'], row.get('path'), row.get('sha256'), row.get('recipe_sha256'))
+            if sig not in seen:
+                seen.add(sig)
+                existing.append(row)
+                changed = True
+    if changed:
+        write_yaml_atomic(ledger_path, {'version': 1, 'entries': existing})
+
+
+def _candidate_has_current_receipt(
+    root: Path,
+    cand: Mapping[str, Any],
+    *,
+    prompt: str,
+    width: int,
+    height: int,
+    provider,
+) -> bool:
+    rel = cand.get('path')
+    digest = cand.get('sha256')
+    seed = cand.get('seed')
+    if not isinstance(rel, str) or not isinstance(digest, str) or not isinstance(seed, int):
+        return False
+    try:
+        cand_path = _safe_path(root, rel)
+    except ValueError:
+        return False
+    if not cand_path.is_file():
+        return False
+    receipt = read_receipt(cand_path, digest)
+    if not receipt:
+        return False
+    expected_recipe = provider.illustration_recipe_hash(prompt, width, height, seed)
+    return receipt_matches_provider(receipt, provider, expected_recipe)
+
+
+def _provider_for_project(project: Path):
+    factory_root = project.parent.parent
+    if (factory_root / 'profiles/illustration.yaml').is_file():
+        return select_provider(factory_root)
+    return select_provider()
+
+
+def pending_disk_replacements(
+    factory: Path,
+    revision: Path,
+    *,
+    provider=None,
+) -> dict[str, list[str]]:
+    """Return {asset_path: [replacement_rel_paths]} for rejected or legacy unselected assets with valid disk matches."""
+    index = revision / CANDIDATES
+    if not index.is_file():
+        return {}
+    try:
+        data = read_yaml(index)
+    except (OSError, ValueError, yaml.YAMLError):
+        return {}
+    if not isinstance(data, Mapping):
+        return {}
+    assets = data.get('assets') or ()
+    if not isinstance(assets, list) or not assets:
+        return {}
+    disk_index = _disk_receipt_index(revision)
+    if not disk_index:
+        return {}
+    provider = provider or select_provider(factory)
+    count = candidate_count_for(provider)
+    stride = max(3, count)
+    rejection_history = _load_rejection_history(
+        revision,
+        known_indexes=_known_candidate_indexes(revision, data),
+    )
+    assigned_paths = {
+        c['path']
+        for item in assets
+        if isinstance(item, Mapping)
+        for c in item.get('candidates') or ()
+        if isinstance(c, Mapping) and isinstance(c.get('path'), str)
+    }
+    replacements: dict[str, list[str]] = {}
+    for asset in assets:
+        if not isinstance(asset, Mapping):
+            continue
+        asset_path = asset.get('path')
+        if (
+            not isinstance(asset_path, str)
+            or asset.get('locked')
+            or asset.get('fallback')
+            or asset.get('needs_asset')
+            or 'ticket_replacement_sha256' in asset
+        ):
+            continue
+        cands = asset.get('candidates') or []
+        if not isinstance(cands, list) or not cands:
+            continue
+        if any(isinstance(c, Mapping) and c.get('ticket_replacement') for c in cands):
+            continue
+        selected = asset.get('selected')
+        if selected:
+            sel_row = next((c for c in cands if isinstance(c, Mapping) and c.get('path') == selected), None)
+            if sel_row is None or not rejection_history.is_candidate_rejected(
+                asset_path,
+                asset.get('scenes') or (),
+                cand_path=sel_row.get('path'),
+                cand_sha256=sel_row.get('sha256'),
+            ):
+                continue
+        prompt = asset.get('prompt')
+        seed = asset.get('seed')
+        width = asset.get('width')
+        height = asset.get('height')
+        round_number = asset.get('round', 0)
+        if not (
+            isinstance(prompt, str) and prompt.strip()
+            and isinstance(seed, int)
+            and isinstance(width, int) and width > 0
+            and isinstance(height, int) and height > 0
+            and isinstance(round_number, int) and round_number >= 0
+        ):
+            continue
+        scenes = asset.get('scenes') or ()
+        kept = [
+            c for c in cands
+            if isinstance(c, Mapping)
+            and not rejection_history.is_candidate_rejected(
+                asset_path, scenes, cand_path=c.get('path'), cand_sha256=c.get('sha256'),
+            )
+        ]
+        had_rejected = len(kept) < len(cands)
+        all_legacy_unmatched = bool(kept) and not any(
+            _candidate_has_current_receipt(
+                revision, c, prompt=prompt, width=width, height=height, provider=provider,
+            )
+            for c in kept
+        )
+        if not had_rejected and not all_legacy_unmatched:
+            continue
+        base_seed = (seed + round_number * stride) % 2**63
+        recovered = _recover_disk_candidates(
+            revision,
+            prompt=prompt,
+            width=width,
+            height=height,
+            base_seed=base_seed,
+            stride=stride,
+            round_number=round_number,
+            provider=provider,
+            disk_index=disk_index,
+            assigned_paths=assigned_paths,
+            asset_path=asset_path,
+            scenes=scenes,
+            rejection_history=rejection_history,
+        )
+        if len(recovered) >= count:
+            rel_paths = [
+                cand_path.relative_to(revision).as_posix()
+                for _, (cand_path, _, _, _) in sorted(recovered.items())
+            ]
+            replacements[asset_path] = rel_paths
+            for old in cands:
+                if isinstance(old, Mapping) and isinstance(old.get('path'), str):
+                    assigned_paths.discard(old['path'])
+            assigned_paths.update(rel_paths)
+    return replacements
+
+
+def _needs_candidate_refresh(project: Path, root: Path, data: Mapping[str, Any]) -> bool:
+    """Return True when produce must refresh rejected or disk-replaceable legacy candidates before visual review."""
+    assets = data.get('assets') or ()
+    if not isinstance(assets, list) or not assets:
+        return False
+    rejection_history = _load_rejection_history(
+        root,
+        known_indexes=_known_candidate_indexes(root, data),
+    )
+    for asset in assets:
+        if not isinstance(asset, Mapping):
+            continue
+        asset_path = asset.get('path')
+        if (
+            not isinstance(asset_path, str)
+            or asset.get('locked')
+            or asset.get('selected')
+            or asset.get('fallback')
+            or asset.get('needs_asset')
+            or 'ticket_replacement_sha256' in asset
+        ):
+            continue
+        scenes = asset.get('scenes') or ()
+        for cand in asset.get('candidates') or ():
+            if isinstance(cand, Mapping) and rejection_history.is_candidate_rejected(
+                asset_path, scenes, cand_path=cand.get('path'), cand_sha256=cand.get('sha256'),
+            ):
+                return True
+    if not _disk_receipt_index(root):
+        return False
+    try:
+        provider = _provider_for_project(project)
+    except ValueError:
+        return False
+    return bool(pending_disk_replacements(project.parent.parent, root, provider=provider))
+
+
 def _asset_scene_signature(board: Storyboard, asset_path: str) -> str:
     scenes = [
         scene.model_dump(mode='json', exclude={'start_frame'})
@@ -1108,6 +1709,9 @@ def _recover_disk_candidates(
     provider,
     disk_index: Mapping[str, list[tuple[Path, str, dict]]],
     assigned_paths: set[str],
+    asset_path: str | None = None,
+    scenes: Iterable[str] = (),
+    rejection_history: _RejectionHistory | None = None,
 ) -> dict[int, tuple[Path, str, dict, int]]:
     """Recover valid on-disk candidate PNGs whose .flux.json receipt matches the asset recipe."""
     if not disk_index:
@@ -1120,6 +1724,14 @@ def _recover_disk_candidates(
         for cand_path, digest, receipt in disk_index.get(expected_recipe, ()):
             rel = cand_path.relative_to(root).as_posix()
             if rel in assigned_paths:
+                continue
+            if (
+                rejection_history is not None
+                and asset_path is not None
+                and rejection_history.is_candidate_rejected(
+                    asset_path, scenes, cand_path=rel, cand_sha256=digest,
+                )
+            ):
                 continue
             if not receipt_matches_provider(receipt, provider, expected_recipe):
                 continue
@@ -1360,6 +1972,172 @@ def manifest_for_storyboard(root: Path, board: Storyboard, manifest: AssetManife
     return manifest.model_copy(update={'assets': filtered})
 
 
+def _advance_past_rejected_recipes(
+    asset: dict[str, Any],
+    *,
+    width: int,
+    height: int,
+    count: int,
+    stride: int,
+    provider,
+    rejection_history: _RejectionHistory,
+) -> int:
+    """Advance ``asset['round']`` if the current-provider recipe at ``base_seed`` was already rejected."""
+    while asset['round'] < MAX_REGENERATIONS:
+        base_seed = (asset['seed'] + asset['round'] * stride) % 2**63
+        if not any(
+            rejection_history.is_recipe_rejected(
+                asset['path'],
+                asset['scenes'],
+                provider.illustration_recipe_hash(
+                    asset['prompt'], width, height, (base_seed + offset) % 2**63,
+                ),
+            )
+            for offset in range(count)
+        ):
+            return base_seed
+        asset['round'] += 1
+    return (asset['seed'] + asset['round'] * stride) % 2**63
+
+
+def _refresh_rejected_and_legacy_candidates(
+    root: Path,
+    data: dict[str, Any],
+    *,
+    by_path: Mapping[str, AssetRecord],
+    width: int,
+    height: int,
+    provider,
+    generation_stamp: str | None,
+    rejection_history: _RejectionHistory,
+    source_retries: Mapping[str, str],
+) -> tuple[bool, dict[str, list[str]], dict[str, list[tuple[Path, str, dict]]] | None]:
+    """Never keep rejected candidates; upgrade rejected/legacy unselected assets from disk with 0 draws."""
+    assets = data.get('assets') or ()
+    assigned_paths = {
+        c['path']
+        for item in assets
+        for c in item.get('candidates', ())
+        if isinstance(c, Mapping) and isinstance(c.get('path'), str)
+    }
+    disk_index: dict[str, list[tuple[Path, str, dict]]] | None = None
+    replaced_from_disk: dict[str, list[str]] = {}
+    changed_any = False
+
+    for asset in assets:
+        asset_path = asset['path']
+        record = by_path[asset_path]
+        if (
+            record.sha256 is not None
+            or asset.get('locked')
+            or asset.get('fallback')
+            or asset.get('needs_asset')
+            or 'ticket_replacement_sha256' in asset
+        ):
+            continue
+        cands = asset.get('candidates') or []
+        if not cands or any(isinstance(c, Mapping) and c.get('ticket_replacement') for c in cands):
+            continue
+        selected = asset.get('selected')
+        if selected:
+            sel_row = next((c for c in cands if c.get('path') == selected), None)
+            if sel_row is None or not rejection_history.is_candidate_rejected(
+                asset_path,
+                asset['scenes'],
+                cand_path=sel_row.get('path'),
+                cand_sha256=sel_row.get('sha256'),
+            ):
+                # Approved candidates (including approved legacy FLUX, 3D.61) are preserved.
+                continue
+            asset['selected'] = None
+            changed_any = True
+
+        kept_cands = [
+            c for c in cands
+            if not rejection_history.is_candidate_rejected(
+                asset_path,
+                asset['scenes'],
+                cand_path=c.get('path'),
+                cand_sha256=c.get('sha256'),
+            )
+        ]
+        had_rejected = len(kept_cands) < len(cands)
+        all_legacy_unmatched = bool(kept_cands) and not any(
+            _candidate_has_current_receipt(
+                root,
+                c,
+                prompt=asset['prompt'],
+                width=width,
+                height=height,
+                provider=provider,
+            )
+            for c in kept_cands
+        )
+        if not had_rejected and not all_legacy_unmatched:
+            continue
+
+        count = 1 if asset_path in source_retries else candidate_count_for(provider)
+        stride = max(3, count)
+        base_seed = (asset['seed'] + asset['round'] * stride) % 2**63
+        if disk_index is None:
+            disk_index = _disk_receipt_index(root)
+        recovered = _recover_disk_candidates(
+            root,
+            prompt=asset['prompt'],
+            width=width,
+            height=height,
+            base_seed=base_seed,
+            stride=stride,
+            round_number=asset['round'],
+            provider=provider,
+            disk_index=disk_index,
+            assigned_paths=assigned_paths,
+            asset_path=asset_path,
+            scenes=asset['scenes'],
+            rejection_history=rejection_history,
+        )
+        if len(recovered) >= count:
+            new_cands = [
+                _candidate_row(
+                    root,
+                    cand_path,
+                    seed=cand_seed,
+                    provider=provider,
+                    generation_stamp=generation_stamp,
+                    digest=digest,
+                    receipt=receipt,
+                )
+                for _, (cand_path, digest, receipt, cand_seed) in sorted(recovered.items())
+            ]
+            for old in cands:
+                assigned_paths.discard(old['path'])
+            asset['candidates'] = new_cands
+            assigned_paths.update(c['path'] for c in new_cands)
+            replaced_from_disk[asset_path] = [c['sha256'] for c in new_cands]
+            changed_any = True
+        elif had_rejected:
+            for old in cands:
+                if old not in kept_cands:
+                    assigned_paths.discard(old['path'])
+            if kept_cands and not all_legacy_unmatched:
+                asset['candidates'] = kept_cands
+            else:
+                for old in kept_cands:
+                    assigned_paths.discard(old['path'])
+                asset['candidates'] = []
+                _advance_past_rejected_recipes(
+                    asset,
+                    width=width,
+                    height=height,
+                    count=count,
+                    stride=stride,
+                    provider=provider,
+                    rejection_history=rejection_history,
+                )
+            changed_any = True
+    return changed_any, replaced_from_disk, disk_index
+
+
 def ensure_candidates(
     root: Path,
     board: Storyboard,
@@ -1551,9 +2329,51 @@ def ensure_candidates(
                     if src is not None:
                         _copy_file_atomic(src, cand_path)
         _check_candidates(root, {'assets': [row for row in data['assets'] if not row.get('needs_asset')]})
-    if not recipes_changed and not any(asset.get('needs_asset') for asset in data['assets']):
-        report_file = root / REPORT
-        submitted = unprocessed_report(root, data)
+    report_file = root / REPORT
+    pending_report = (
+        unprocessed_report(root, data)
+        if not recipes_changed and not any(asset.get('needs_asset') for asset in data['assets'])
+        else None
+    )
+    pending_report_recorded = (
+        pending_report is not None and _report_already_recorded_in_budget(root, pending_report)
+    )
+    known_indexes = _known_candidate_indexes(root, data, prior, archived_prior)
+    exclude_for_precheck = (
+        pending_report
+        if (
+            pending_report is not None
+            and not pending_report_recorded
+            and _report_matches_index(root, pending_report)
+        )
+        else None
+    )
+    rejection_history = _load_rejection_history(
+        root,
+        known_indexes=known_indexes,
+        exclude_report=exclude_for_precheck,
+    )
+    refreshed_candidates, replaced_from_disk, disk_index = _refresh_rejected_and_legacy_candidates(
+        root,
+        data,
+        by_path=by_path,
+        width=spec.width,
+        height=spec.height,
+        provider=provider,
+        generation_stamp=generation_stamp,
+        rejection_history=rejection_history,
+        source_retries=source_retries,
+    )
+    archived_review = False
+    if refreshed_candidates:
+        data.pop('contact_sheet', None)
+        data.pop('contact_sheets', None)
+        data.pop('review_sha256', None)
+        data.pop('stale_review_count', None)
+        _archive_changed_review(root)
+        archived_review = True
+    elif not recipes_changed and not any(asset.get('needs_asset') for asset in data['assets']):
+        submitted = pending_report
         if (
             submitted is not None
             and not has_current_contact_sheet(root, data)
@@ -1568,7 +2388,7 @@ def ensure_candidates(
             mismatches = _report_selection_mismatches(data, read_yaml(report_file))
             if mismatches:
                 _archive_stale_selection(root, data, mismatches)
-        _consume_report(root, data, board)
+        _consume_report(root, data, board, rejection_history=rejection_history)
     exhausted = [asset for asset in data['assets'] if asset.get('needs_asset')]
     if exhausted and not source_retries:
         for asset in exhausted:
@@ -1579,7 +2399,7 @@ def ensure_candidates(
                         and not asset.get('locked')
                         and not asset.get('needs_asset')):
                     asset.setdefault('ticket_replacement_sha256', ticket_replacements[asset['path']])
-        if recipes_changed:
+        if recipes_changed and not archived_review:
             _archive_changed_review(root)
         if not prior_exists or read_yaml(path) != data:
             write_yaml_atomic(path, data)
@@ -1601,8 +2421,6 @@ def ensure_candidates(
         claimed_paths.update(prior_cand_paths)
         if source_retries:
             assigned_paths.update(prior_cand_paths)
-    disk_index: dict[str, list[tuple[Path, str, dict]]] | None = None
-    archived_review = False
     numbered_assets = list(enumerate(data['assets']))
     if source_retries:
         numbered_assets.sort(key=lambda item: item[1]['path'] not in source_retries)
@@ -1654,7 +2472,37 @@ def ensure_candidates(
                     provider=provider,
                     disk_index=disk_index,
                     assigned_paths=assigned_paths,
+                    asset_path=asset['path'],
+                    scenes=asset['scenes'],
+                    rejection_history=rejection_history,
                 )
+                if len(recovered) < count:
+                    prev_round = asset['round']
+                    base_seed = _advance_past_rejected_recipes(
+                        asset,
+                        width=spec.width,
+                        height=spec.height,
+                        count=count,
+                        stride=stride,
+                        provider=provider,
+                        rejection_history=rejection_history,
+                    )
+                    if asset['round'] != prev_round:
+                        recovered = _recover_disk_candidates(
+                            root,
+                            prompt=asset['prompt'],
+                            width=spec.width,
+                            height=spec.height,
+                            base_seed=base_seed,
+                            stride=stride,
+                            round_number=asset['round'],
+                            provider=provider,
+                            disk_index=disk_index,
+                            assigned_paths=assigned_paths,
+                            asset_path=asset['path'],
+                            scenes=asset['scenes'],
+                            rejection_history=rejection_history,
+                        )
                 try:
                     if len(recovered) >= count:
                         candidates = [
@@ -1766,6 +2614,15 @@ def ensure_candidates(
         review_budget.grant_extra_round(
             root, 'visual', source='illustration_source_change',
             issue_key=key, grant_id=f'illustration_source_change:{key}',
+        )
+    if (replaced_from_disk and not exhausted and review_budget.enabled(root)
+            and review_budget.review_budget_status(root, 'visual')['exhausted']):
+        key = canonical_json_hash(replaced_from_disk)
+        review_budget.grant_extra_round(
+            root, 'visual',
+            source=review_budget.DISK_REPLACEMENT_GRANT_SOURCE,
+            issue_key=key,
+            grant_id=f'{review_budget.DISK_REPLACEMENT_GRANT_SOURCE}:{key}',
         )
     if not path.is_file() or read_yaml(path) != data:
         write_yaml_atomic(path, data)
