@@ -50,3 +50,6 @@ topics/channel-publications/
 topics/channel-metrics.yaml
 topics/discovered/
 topics/inbox/
+
+# 3D.57 imgtools sample images and measurements (local only)
+samples-3d57/

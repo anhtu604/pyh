@@ -17,6 +17,11 @@ from healthvideo.audio.music import music_python, music_weights
 from healthvideo.process import prepare_subprocess_argv, resolve_pnpm_argv
 from healthvideo.visuals.flux import flux_python, flux_weights, validate_flux_weights
 from healthvideo.visuals.illustration import CLI_SOURCES, select_provider
+from healthvideo.visuals.postprocess import (
+    CUTOUT_MODEL,
+    UPSCALE_MODEL,
+    missing_components,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RunCommand = Callable[[list[str]], tuple[int, str]]
@@ -65,6 +70,7 @@ def check_environment(run: RunCommand) -> list[CheckResult]:
         *_music_checks(),
         *_whisper_checks(),
         *_illustration_checks(),
+        _imgtools_check(REPO_ROOT),
         _agent_router_check(REPO_ROOT),
         _projects_check(REPO_ROOT),
         _telegram_check(),
@@ -157,6 +163,15 @@ def _illustration_checks() -> list[CheckResult]:
     ok = omniroute.healthy(config)
     return [CheckResult(name, ok, "OmniRoute sẵn sàng và có khóa" if ok else "OmniRoute chưa sẵn sàng",
                         "recommended", remedy)]
+
+
+def _imgtools_check(root: Path) -> CheckResult:
+    """3D.57: Real-ESRGAN + rembg in cache/imgtools-venv; optional polish, never blocks production."""
+    missing = missing_components(root)
+    detected = (f"sẵn sàng ({UPSCALE_MODEL}, rembg {CUTOUT_MODEL})" if not missing
+                else "thiếu: " + ", ".join(missing))
+    return CheckResult("imgtools", not missing, detected, "recommended",
+                       "Cài Real-ESRGAN ncnn-vulkan và rembg theo tools/imgtools/README.md.")
 
 
 def _agent_router_check(root: Path) -> CheckResult:
