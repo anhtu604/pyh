@@ -751,6 +751,10 @@ def test_early_safety_stop_routes_as_content_stop_not_code_defect(tmp_path):
     assert incident.klass == 'content_quality'
     assert incidents.review_stage(incident) == 'visual'
     assert 'khối u hút cơ' in incident.message
+    # The stop consumes the report, so the rebuild after the repair is not re-blocked by it.
+    assert not (tmp_path / REPORT).exists()
+    assert list((tmp_path / 'reviews/visual').glob('safety-stop-*.yaml'))
+    ensure_candidates(tmp_path, _board(), manifest, generate=_generate)
 
 
 def test_reapproved_narration_invalidates_visual_review(tmp_path):

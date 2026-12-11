@@ -491,6 +491,11 @@ def _raise_safety_stop(root: Path, report_path: Path, report: Mapping[str, Any])
         file = report_path.relative_to(root).as_posix()
     except ValueError:
         file = REPORT
+    # The stop consumes the report: after the repair the rebuild must get a fresh review,
+    # not re-read this one (PYH-001 S13 was re-blocked by the same report at 23:40).
+    archive = root / 'reviews/visual' / f'safety-stop-{sha256_file(report_path)[:16]}.yaml'
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    _replace_atomic_with_retry(report_path, archive)
     raise incidents.validation_error(
         'visual_review', 'visual_review.editorial_stop',
         incidents.Target(file=file, scene=scenes[0] if len(scenes) == 1 else None),
