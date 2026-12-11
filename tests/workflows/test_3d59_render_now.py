@@ -1,6 +1,7 @@
 import json
 import shutil
 import threading
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from healthvideo.domain.asset_manifest import AssetManifest
 from healthvideo.domain.quality_standards import illustration_integrity_findings
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
+from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import (
     auto_resolution,
     dashboard,
@@ -118,6 +120,105 @@ def _finding(revision, *rules):
         'Fixture R5 findings',
         details={'findings': [{'rule': rule, 'scenes': ['S01']} for rule in rules]},
     )
+
+
+@pytest.fixture
+def orphaned_presentation_guidance(render_now_project):
+    server, project, _, _ = render_now_project
+    root, slug = server.root, project.name
+    ledger = holds.path_for(root, slug)
+    for ticket in incidents.open_tickets(root):
+        incidents.mark_ticket_obsolete(root, ticket['id'])
+    holds.clear_block(root, slug)
+    with holds.edit(ledger) as data:
+        data.pop('repair', None)
+
+    guide_path = ledger.with_name('leader-guidance.yaml')
+    fixture = Path(__file__).parents[1] / 'fixtures/3d59b/leader-guidance-001-0917.yaml'
+    shutil.copyfile(fixture, guide_path)
+    guide = read_yaml(guide_path)
+    origin = guide['origin']
+    # Reconstruct the incident identity from the captured board hash and target.
+    failure = replace(
+        _finding('004', 'visual.illustration_reuse', 'visual.duplicate_bytes', 'visual.illustration_prompt_mismatch'),
+        target=incidents.Target(**origin['target']), input_hash=origin['observed_hash'],
+    )
+    assert failure.key() == origin['incident_key']
+    assert 'source' not in guide and not holds.read_repair(ledger)
+    return guide_path, failure
+
+
+@pytest.mark.parametrize('source', [None, 'factory-repair'], ids=['09h17-legacy', 'factory-source'])
+def test_render_now_retires_unlinked_factory_guidance(render_now_project, orphaned_presentation_guidance, source):
+    server, project, revision, wakes = render_now_project
+    root, slug = server.root, project.name
+    guide_path, failure = orphaned_presentation_guidance
+    if source:
+        write_yaml_atomic(guide_path, {**read_yaml(guide_path), 'source': source})
+    incidents.record_evidence(root, slug, failure)
+    approval = revision / 'reviews/medical-approval.yaml'
+    original_approval = approval.read_bytes()
+
+    status, body = post_json(server, f'/api/project/{slug}/render-now', {'expected_revision': '004'})
+
+    assert status == 200, body
+    assert not guide_path.exists()
+    assert product_review.rebuild_requested(revision)
+    assert decision.prepare_action(root, slug).step == 'produce'
+    assert approval.read_bytes() == original_approval
+    assert wakes == [root]
+
+
+@pytest.mark.parametrize(('extra', 'klass'), [
+    ({}, None),
+    ({}, 'doctor_decision'),
+    ({'question_id': 'doctor-question'}, 'deterministic_data'),
+    ({'source': 'auto-resolution', 'question_id': 'doctor-question'}, 'deterministic_data'),
+    ({'source': 'doctor-escalation', 'auto_resolution': True}, 'deterministic_data'),
+    ({'source': 'doctor-review-retry'}, 'deterministic_data'),
+], ids=['unrecorded-origin', 'doctor-incident', 'question', 'auto-with-question', 'doctor-source', 'doctor-retry'])
+def test_render_now_keeps_protected_guidance(render_now_project, orphaned_presentation_guidance, extra, klass):
+    server, project, revision, wakes = render_now_project
+    guide_path, failure = orphaned_presentation_guidance
+    if extra:
+        write_yaml_atomic(guide_path, {**read_yaml(guide_path), **extra})
+    if klass:
+        incidents.record_evidence(server.root, project.name, replace(failure, klass=klass))
+    before = guide_path.read_bytes()
+
+    status, body = post_json(server, f'/api/project/{project.name}/render-now', {'expected_revision': '004'})
+
+    assert status == 400, body
+    assert 'chỉ đạo' in body['error']
+    assert guide_path.read_bytes() == before
+    assert not product_review.rebuild_requested(revision)
+    assert not wakes
+
+
+@pytest.mark.parametrize(('source_args', 'expected_source'), [
+    ({}, 'factory-repair'),
+    ({'source': '  '}, 'factory-repair'),
+    ({'source': 'auto-resolution'}, 'auto-resolution'),
+    ({'source': 'doctor-escalation', 'question_id': 'doctor-question'}, 'doctor-escalation'),
+])
+def test_factory_delegation_persists_source(render_now_project, orphaned_presentation_guidance,
+                                              source_args, expected_source):
+    server, project, _, _ = render_now_project
+    guide_path, failure = orphaned_presentation_guidance
+    plan = repair_service.Diagnosis(
+        action='delegate', cause=failure.message, evidence=[failure.target.file],
+        delegate_role='editor', brief='Sửa hình minh họa ở cảnh S05.', target=failure.target,
+    )
+
+    phase, _ = repair_service._delegate_content_fix(
+        server.root, project.name, resolve_project_layout(project), plan, 0, failure=failure, **source_args,
+    )
+
+    assert phase == 'retry_requested'
+    written = read_yaml(guide_path)
+    assert written['source'] == expected_source
+    assert written.get('question_id') == source_args.get('question_id')
+    assert written['origin']['incident_key'] == failure.key()
 
 
 @pytest.mark.parametrize('blocker', ['medical', 'missing_image', 'video_qa', 'mixed', 'ticket', 'mixed_ticket', 'manual'])

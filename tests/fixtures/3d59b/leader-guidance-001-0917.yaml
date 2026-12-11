@@ -1,0 +1,115 @@
+guidance_version: 1
+origin:
+  incident_key: 6ad83f57e7c889b29e7f8aa7212b95d34ffa92c5a8c638c955855fc511f86caf
+  observed_hash: e58a5d420b14ceccac642ad151dec39259d196bd854ae9dfd6d7851749a26f75
+  target:
+    file: storyboard/storyboard.yaml
+revision: '004'
+role: storyboard_director
+step: revise_product
+brief: 'Sửa phần trình bày trong storyboard/storyboard.yaml ở các cảnh S05, S24, S27,
+  S29, S31, S36, S38, S39, S40, S42, S43, S45, S46, S50.
+
+  Xử lý lỗi R5 sau:
+
+  - [S39, S43, S45] ảnh ''assets/illustrations/pr4-02-care-team-consult.png'' trùng
+  nội dung/byte với ''assets/illustrations/dietitian-review-desk.png''; tạo ảnh mới
+  với prompt khác biệt rõ cho cảnh này hoặc dùng thẻ chữ TakeawayCard
+
+  - S05: [S05_SH02] mô tả ảnh ''assets/illustrations/calendar-study-timeline.png''
+  (timeline_calendar) không khớp ý shot S05_SH02 (study_literature); viết lại prompt
+  khớp lời đọc hoặc đổi sang TakeawayCard
+
+  - S24: [S24_SH05] dùng ảnh minh họa riêng cho cảnh S24 hoặc chuyển sang TakeawayCard;
+  ảnh ''assets/illustrations/calendar-study-timeline.png'' đã dùng ở S05 (mỗi ảnh
+  minh họa chỉ dùng 1 cảnh chính)
+
+  - S27: [S27_SH04] dùng ảnh minh họa riêng cho cảnh S27 hoặc chuyển sang TakeawayCard;
+  ảnh ''assets/illustrations/evidence-balance-scale.png'' đã dùng ở S06 (mỗi ảnh minh
+  họa chỉ dùng 1 cảnh chính)
+
+  - S29: [S29_SH01] dùng ảnh minh họa riêng cho cảnh S29 hoặc chuyển sang TakeawayCard;
+  ảnh ''assets/illustrations/clinical-study-folders.png'' đã dùng ở S22 (mỗi ảnh minh
+  họa chỉ dùng 1 cảnh chính)
+
+  - S31: [S31_SH05] dùng ảnh minh họa riêng cho cảnh S31 hoặc chuyển sang TakeawayCard;
+  ảnh ''assets/illustrations/evidence-balance-scale.png'' đã dùng ở S06 (mỗi ảnh minh
+  họa chỉ dùng 1 cảnh chính)
+
+  - S36: [S36_SH03] dùng ảnh minh họa riêng cho cảnh S36 hoặc chuyển sang TakeawayCard;
+  ảnh ''assets/illustrations/scale-and-tape-measure.png'' đã dùng ở S25 (mỗi ảnh minh
+  họa chỉ dùng 1 cảnh chính)
+
+  - S38: [S38_SH01] dùng ảnh minh họa riêng cho cảnh S38 hoặc chuyển sang TakeawayCard;
+  ảnh ''assets/illustrations/dietitian-review-desk.png'' đã dùng ở S35 (mỗi ảnh minh
+  họa chỉ dùng 1 cảnh chính)
+
+  - S40: [S40_SH01] dùng ảnh minh họa riêng cho cảnh S40 hoặc chuyển sang TakeawayCard;
+  ảnh ''assets/illustrations/balanced-meal-desk.png'' đã dùng ở S02 (mỗi ảnh minh
+  họa chỉ dùng 1 cảnh chính)
+
+  - S42: [S42_SH01] dùng ảnh minh họa riêng cho cảnh S42 hoặc chuyển sang TakeawayCard;
+  ảnh ''assets/illustrations/protein-rich-meal-tray.png'' đã dùng ở S34 (mỗi ảnh minh
+  họa chỉ dùng 1 cảnh chính)
+
+  - Còn 4 cảnh lỗi hợp đồng R5 khác (S43, S45, S46, S50): cùng nhóm lỗi visual.illustration_reuse
+  — sửa hết toàn bộ các cảnh trong phạm vi.
+
+  Hợp đồng trình bày kiểm CÙNG LÚC trên storyboard, lượt sửa bị trả lại nếu làm tăng
+  bất kỳ tiêu chí nào ở bất kỳ cảnh nào: (1) hợp đồng R5 (shot/text_window/action);
+  (2) ảnh không lặp, không trùng byte, khớp lời; (3) D1 chữ thuần ≤ 15% thời lượng;
+  (4) đứng hình ≤ 6 s (10 s cảnh số liệu, 15 s outro) — trang chữ/ảnh tĩnh chỉ đổi
+  khi hiện dòng mới, nên thay ảnh bằng thẻ chữ làm tăng cả D1 lẫn đứng hình; (5) D2
+  nhịp shot.
+
+  - S05: visual.illustration_prompt_mismatch 1
+
+  - S24: visual.illustration_reuse 1
+
+  - S27: visual.illustration_reuse 1
+
+  - S29: visual.illustration_reuse 1
+
+  - S31: visual.illustration_reuse 1
+
+  - S36: visual.illustration_reuse 1
+
+  - S38: visual.illustration_reuse 1
+
+  - S39: visual.duplicate_bytes 1
+
+  - S40: visual.illustration_reuse 1
+
+  - S42: visual.illustration_reuse 1
+
+  - S43: visual.duplicate_bytes 1; visual.illustration_reuse 1
+
+  - S45: visual.duplicate_bytes 1; visual.illustration_reuse 1
+
+  - S46: visual.illustration_reuse 1
+
+  - S50: visual.illustration_reuse 1
+
+  Giữ nguyên lời đọc, claim và nguồn đã duyệt.'
+at: '2026-12-11T02:17:08.975826+00:00'
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+scenes:
+- S05
+- S24
+- S27
+- S29
+- S31
+- S36
+- S38
+- S39
+- S40
+- S42
+- S43
+- S45
+- S46
+- S50

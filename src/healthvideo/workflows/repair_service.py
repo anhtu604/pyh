@@ -83,6 +83,7 @@ _PRESENTATION_BUDGET_CODE = 'presentation_budget.exhausted'
 _R5_SCENE_ID = r'(?:S\d+|HOOK|OUTRO)'
 REPAIR_COOLDOWN_SECONDS = 120
 REPORT = 'leader-repair.yaml'
+_FACTORY_GUIDANCE_SOURCE = 'factory-repair'
 _REVIEW_STATIONS = {'script': 'script_review', 'product': 'product_review', 'visual': 'visual_review'}
 _PRODUCT_STOP_CODE = 'station12_presentation_budget'
 MAINTENANCE_STATE = 'cache/repair-worker/maintenance.json'
@@ -1478,11 +1479,14 @@ def _delegate_content_fix(
     illustration_scenes: tuple[str, ...] = (),
 ) -> tuple[str, dict]:
     """Route content/evidence/production-visual issues to the right role while respecting gates."""
+    source = (source or '').strip() or ('doctor-escalation' if question_id else _FACTORY_GUIDANCE_SOURCE)
     role = plan.delegate_role
     if role is None:
         raise ValueError('Thiếu delegate_role khi giao lại xử lý nội dung.')
     bare_dispatch = failure is not None and _bare_dispatch(failure)
-    if source in {None, 'leader-repair'} and (bare_dispatch or change_request.is_dispatch_placeholder(plan.cause)):
+    if source in {_FACTORY_GUIDANCE_SOURCE, 'leader-repair'} and (
+        bare_dispatch or change_request.is_dispatch_placeholder(plan.cause)
+    ):
         return 'waiting_input', {'role': role, 'status': 'dispatch_without_issue'}
     state = layout.manifest.state
     project_dir = layout.project_dir
@@ -1592,7 +1596,7 @@ def _delegate_content_fix(
                     ],
                     'illustration_scenes': list(illustration_scenes), 'auto_resolution': True} if illustration_scenes else
                    {'source': 'case_conference', 'targets': owner_targets} if owner_targets else
-                   {'source': source} if source is not None else {}),
+                   {'source': source}),
                 **({'question_id': question_id} if question_id else {}),
             })
             if binding and _warning_origin(binding):
@@ -1995,6 +1999,7 @@ def apply_reopen_or_delegate(
 ) -> str:
     """Apply doctor or playbook delegation via change_request/guidance and release holds."""
     direction = str(direction or '')
+    source = source.strip() or 'doctor-escalation'
     logs = root / 'topics/logs' / slug
     detail = ''
     grant_stage = None
@@ -4045,15 +4050,20 @@ def reconcile_changed_production_rules(
                   and delegation.get('brief') == guide.get('brief'))
     origin_key = (guide.get('origin') or {}).get('incident_key')
     origin = incidents.incident_by_key(root, slug, origin_key) if origin_key else None
+    source = guide.get('source')
+    # Legacy guidance must point directly to a factory incident in this project's journal.
+    legacy_factory_guide = not source and origin is not None and origin.klass != 'doctor_decision'
     doctor_release = render_now or already_released
     if origin is None and doctor_release and origin_key and linked and record.get('incident_key'):
         origin = incidents.incident_by_key(root, slug, record['incident_key'])
     warning = _warning_origin(origin) if origin and origin.revision == revision else None
-    auto_guide = guide.get('source') == 'auto-resolution' or (
-        doctor_release and not guide.get('question_id') and (
-            guide.get('auto_resolution') is True
-            or (linked and guide.get('source') in {None, 'leader-repair'})
-        )
+    auto_guide = not guide.get('question_id') and (
+        source == 'auto-resolution' or (doctor_release and (
+            source == _FACTORY_GUIDANCE_SOURCE
+            or legacy_factory_guide
+            or (source == 'case_conference' and guide.get('auto_resolution') is True)
+            or (source == 'leader-repair' and linked)
+        ))
     )
     retire_guide = warning is not None and auto_guide
     linked = linked and retire_guide
@@ -4164,8 +4174,10 @@ def reconcile_changed_production_rules(
         scenes = sorted({scene for row in candidate_index['assets'] if row['path'] in retries for scene in row['scenes']})
         rows.append({**note('illustration_source', 'released', visual_reason), 'assets': retries, 'scenes': scenes})
     if warning:
+        keep_reason = ('Giữ chỉ đạo chưa xác định là giao việc tự động từ cảnh báo trình bày.'
+                       if doctor_release else 'Chỉ thu hồi chỉ đạo có nguồn auto-resolution.')
         rows.append(note(guide_path.name, 'released' if retire_guide else 'kept',
-                         warning_reason if retire_guide else 'Chỉ thu hồi chỉ đạo có nguồn auto-resolution.'))
+                         warning_reason if retire_guide else keep_reason))
     clear_block = retired(blocked)
     clear_production = retired(production)
     for section, failure, clear in (('block', blocked, clear_block), ('production', production, clear_production)):
@@ -5780,7 +5792,7 @@ def retire_script_dispatch(root: Path, slug: str) -> bool:
         guidance_path = path.with_name('leader-guidance.yaml')
         guide = persisted_guidance.read(guidance_path, project, revision, verify_input=False) or {}
         stale_guide = (
-            guide.get('source') in {None, 'leader-repair'}
+            guide.get('source') in {None, _FACTORY_GUIDANCE_SOURCE, 'leader-repair'}
             and not guide.get('question_id') and change_request.is_dispatch_placeholder(guide.get('brief'))
         )
         tickets = [ticket for ticket in incidents.open_tickets(root)
