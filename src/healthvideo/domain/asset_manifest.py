@@ -111,6 +111,9 @@ class AssetRecord(BaseModel):
     storyboard_role: Literal[
         "whiteboard", "mascot", "brand", "chart"
     ] | None = None
+    # 3D.57: cut the subject out of this illustration (one person/object on a plain background).
+    # Omitted from dumps when false so older manifests keep their bytes and hashes.
+    cutout: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def _validate_path_shape(self) -> AssetRecord:
@@ -134,6 +137,8 @@ class AssetRecord(BaseModel):
             raise ValueError("Existing assets require sha256; only a pending illustration may omit it")
         elif self.prompt is not None or self.seed is not None:
             raise ValueError("Only an illustration asset may declare prompt/seed")
+        if self.cutout and self.kind is not AssetKind.ILLUSTRATION:
+            raise ValueError("Only an AI illustration asset may declare cutout: true")
         if self.kind is AssetKind.MASCOT_REACTION and self.semantic:
             raise ValueError("asset kind 'mascot_reaction' must be semantic=false")
         if self.kind in SEMANTIC_REQUIRED_KINDS and not self.semantic:

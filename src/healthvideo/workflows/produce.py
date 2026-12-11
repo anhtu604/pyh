@@ -2,6 +2,7 @@ import errno
 import gc
 import inspect
 import json
+import logging
 import os
 import re
 import shutil
@@ -52,6 +53,7 @@ from healthvideo.audio.sfx import (
 from healthvideo.domain.asset_manifest import (
     AssetKind,
     AssetManifest,
+    AssetRecord,
     load_asset_manifest,
 )
 from healthvideo.domain.brand import load_brand_profile
@@ -102,6 +104,7 @@ from healthvideo.render.input import (
     audio_timing_qa,
     build_render_input,
     validate_render_inputs,
+    with_illustration_variants,
     with_shot_illustrations,
 )
 from healthvideo.render.openmontage import require_preview_renderer, selected_renderer
@@ -163,7 +166,15 @@ from healthvideo.visuals.illustration import (
     read_receipt,
     select_provider,
 )
+from healthvideo.visuals.illustration_variants import (
+    PostprocessSettings,
+    load_postprocess_settings,
+    postprocess_illustrations,
+    select_illustration_variants,
+    variant_files,
+)
 from healthvideo.visuals.nano_banana import IllustrationProviderBlocked
+from healthvideo.visuals.postprocess import PostprocessError
 from healthvideo.workflows.factory_standards import pinned_style_spec, style_a_active
 from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
@@ -214,6 +225,8 @@ from healthvideo.workflows.visual_review import (
 )
 
 Runner = Callable[[list[str]], int]
+LOGGER = logging.getLogger(__name__)
+POSTPROCESS_REPORT = "reviews/visual/postprocess.json"
 AUTHOR_PROFILE_PATH = (
     Path(__file__).resolve().parents[3] / "profiles" / "author-voice.vi.yaml"
 )
@@ -474,8 +487,14 @@ def _prepare_illustrations(
     generate: bool,
     archived_prior: Mapping[str, Any] | None = None,
     provider=None,
+    postprocess_queue: list[AssetRecord] | None = None,
 ) -> list[LicenseEntry]:
-    """Materialize reviewed decorative recipes without changing any medical artifact."""
+    """Materialize reviewed decorative recipes without changing any medical artifact.
+
+    ``postprocess_queue`` (optional) receives each illustration whose file is the reviewed choice
+    (locked, or the visual-review ``selected`` candidate) so the caller can post-process it
+    (3D.57); unreviewed candidates copied in for a first draft render are never queued.
+    """
     spec = FORMAT_SPECS[storyboard.format_profile]
     references = {PurePosixPath(ref.path).as_posix() for scene in storyboard.scenes for ref in scene.visual_assets}
     rights = []
@@ -513,6 +532,8 @@ def _prepare_illustrations(
             digest = sha256_file(path)
             if asset.sha256 != digest:
                 raise ValueError(f"Generated illustration sha256 mismatch: {asset.path}")
+            if postprocess_queue is not None:
+                postprocess_queue.append(asset)
             provenance = read_receipt(path, digest)
             if not provenance and asset.path in locked_sources:
                 provenance = read_receipt(locked_sources[asset.path], digest)
@@ -542,6 +563,10 @@ def _prepare_illustrations(
             digest = sha256_file(path)
             provenance = read_receipt(path, digest)
             selected = next((c for c in (row or {}).get("candidates", ()) if c["sha256"] == digest), None)
+            reviewed = next((c for c in (row or {}).get("candidates", ())
+                             if row.get("selected") and c["path"] == row["selected"]), None)
+            if postprocess_queue is not None and (row is None or (reviewed and reviewed["sha256"] == digest)):
+                postprocess_queue.append(asset)
             generated = read_receipt(root / selected["path"], digest) if selected else {}
             if generated:
                 provenance = {
@@ -563,6 +588,36 @@ def _prepare_illustrations(
             **license_provenance(model_id),
         ))
     return rights
+
+
+def _postprocess_settings() -> PostprocessSettings:
+    """profiles/illustration.yaml postprocess; a broken block disables side images, never the render."""
+    try:
+        return load_postprocess_settings()
+    except (OSError, ValueError, TypeError) as error:
+        LOGGER.warning("3D.57 postprocess off: %s", error)
+        return PostprocessSettings()
+
+
+def _postprocess_selected_illustrations(
+    root: Path, selected: list[AssetRecord], settings: PostprocessSettings, telemetry_root: Path,
+) -> None:
+    """Write .hd.png/.cutout.png beside the selected illustrations; failures only warn."""
+    if not selected or not settings.enabled:
+        return
+    try:
+        with _gpu_mutex(telemetry_root):
+            report = postprocess_illustrations(root, selected, settings=settings, log=LOGGER.warning)
+    except (OSError, ValueError, PostprocessError) as error:
+        # PostprocessError is handled per image inside; anything else here must not block rendering.
+        LOGGER.warning("3D.57 postprocess skipped: %s", error)
+        report = None
+    payload = ({"hd": report.hd, "cutout": report.cutout, "warnings": report.warnings}
+               if report is not None else {"hd": [], "cutout": [], "warnings": ["postprocess skipped"]})
+    try:
+        _write_json_atomic(root / POSTPROCESS_REPORT, payload)
+    except OSError as error:
+        LOGGER.warning("3D.57 postprocess report not written: %s", error)
 
 
 def _anatomy3d_identity(blender: Path) -> dict[str, str]:
@@ -1380,6 +1435,7 @@ def _produce_v2_inner(
     illustration_provider = select_provider() if has_illustrations else None
     illustration_station = illustration_provider_name(illustration_provider) if illustration_provider is not None else None
     uses_flux = illustration_station == "flux"
+    selected_illustrations: list[AssetRecord] = []
     with ExitStack() as illustration_stack:
         if has_illustrations and should_generate_illustrations:
             if uses_flux:
@@ -1397,6 +1453,7 @@ def _produce_v2_inner(
             illustration_rights = _prepare_illustrations(
                 layout.artifact_root, storyboard, asset_manifest,
                 generate=should_generate_illustrations, archived_prior=archived_prior, provider=illustration_provider,
+                postprocess_queue=selected_illustrations,
             )
         except Exception:
             if archived_candidates is not None and not visual_index.is_file():
@@ -1404,6 +1461,17 @@ def _produce_v2_inner(
             raise
     if uses_flux and should_generate_illustrations:
         gc.collect()
+    postprocess_settings = _postprocess_settings()
+    if should_generate_illustrations:
+        # 3D.57: only the selected illustration of each asset, after FLUX/CLI and visual review are done.
+        _postprocess_selected_illustrations(
+            layout.artifact_root, selected_illustrations, postprocess_settings, telemetry_root,
+        )
+    illustration_variants = select_illustration_variants(
+        layout.artifact_root,
+        [asset for asset in asset_manifest.assets if asset.path in illustration_references],
+        settings=postprocess_settings,
+    )
     asset_hashes = evidence_asset_hashes(layout.artifact_root, storyboard)
     visual_paths = referenced_storyboard_assets(
         layout.artifact_root,
@@ -1471,9 +1539,9 @@ def _produce_v2_inner(
                     storyboard, script, timing_record, cached_alignment,
                     public_dir=renders_dir, reuse_public=True, **anatomy_options,
                 )
-            expected_input = build_render_input(
+            expected_input = with_illustration_variants(build_render_input(
                 storyboard, audio_file="audio/narration.wav", r5_assets=r5_assets,
-            ).model_dump(mode="json")
+            ), illustration_variants).model_dump(mode="json")
             cached_input = json.loads((renders_dir / RENDER_INPUT_NAME).read_text(encoding="utf-8"))
             cache_valid = canonical_json_hash(expected_input) == canonical_json_hash(cached_input)
             if cache_valid and storyboard.quality_profile == "r5_v1":
@@ -1549,6 +1617,7 @@ def _produce_v2_inner(
     try:
         _copy_v2_assets(
             layout.artifact_root, staging_dir, storyboard, asset_hashes, r5_assets=r5_assets,
+            illustration_variants=illustration_variants,
         )
         staged_audio = staging_dir / "audio" / "narration.wav"
         line_wavs: dict[str, Path] = {}
@@ -1827,9 +1896,9 @@ def _produce_v2_inner(
                 path.relative_to(staging_dir).as_posix(): sha256_file(path)
                 for path in sorted((staging_dir / "anatomy3d").glob("*/*")) if path.is_file()
             })
-        render_input = build_render_input(
+        render_input = with_illustration_variants(build_render_input(
             storyboard, audio_file="audio/narration.wav", r5_assets=r5_assets,
-        )
+        ), illustration_variants)
         if storyboard.quality_profile == "r5_v1":
             pres_findings = [
                 row for row in render_input_presentation_findings(render_input)
@@ -1969,6 +2038,7 @@ def _produce_v2_inner(
                                 revision=project.active_revision,
                                 sfx_events=all_sfx_events,
                                 r5_assets=r5_assets,
+                                illustration_variants=illustration_variants,
                             )
                             if render_input.quality_profile == "r5_v1":
                                 chapter_parts = render_chunked(
@@ -2283,6 +2353,27 @@ def _v2_run_is_valid(
             return False
         if not all(_clip_qa_is_valid(run_dir, clip_id) for clip_id in manifest["clips"]):
             return False
+    raw_variants = render_input.get("illustration_variants")
+    if raw_variants is not None:
+        if not isinstance(raw_variants, dict):
+            return False
+        resolved_run = run_dir.resolve()
+        for variant in raw_variants.values():
+            if not isinstance(variant, dict):
+                return False
+            for kind in ("hd", "cutout"):
+                relative = variant.get(kind)
+                if relative is None:
+                    continue
+                if not isinstance(relative, str):
+                    return False
+                target = (run_dir / relative).resolve()
+                if (
+                    not target.is_relative_to(resolved_run)
+                    or not target.is_file()
+                    or sha256_file(target) != variant.get(f"{kind}_sha256")
+                ):
+                    return False
     return all(
         (run_dir / relative).is_file()
         and sha256_file(run_dir / relative) == expected
@@ -2696,6 +2787,7 @@ def _copy_v2_assets(
     expected_hashes: Mapping[str, str],
     *,
     r5_assets: tuple[R5RevisionAsset, ...] = (),
+    illustration_variants: Mapping[str, Mapping[str, str]] | None = None,
 ) -> None:
     paths = referenced_evidence_assets(revision_root, storyboard)
     paths.update(
@@ -2716,6 +2808,13 @@ def _copy_v2_assets(
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
         if sha256_file(destination) != expected_hashes[relative]:
+            raise ValueError(f"Visual asset changed while staging: {relative}")
+    # 3D.57 side images: bound to the render input by sha256, copied beside the originals.
+    for relative, digest in variant_files(illustration_variants or {}).items():
+        destination = staging_dir.joinpath(*PurePosixPath(relative).parts)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(revision_root.joinpath(*PurePosixPath(relative).parts), destination)
+        if sha256_file(destination) != digest:
             raise ValueError(f"Visual asset changed while staging: {relative}")
 
 

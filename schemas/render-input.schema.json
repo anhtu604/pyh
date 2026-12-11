@@ -656,6 +656,64 @@
         "y_plus_height": "y + height <= 1"
       }
     },
+    "IllustrationVariant": {
+      "additionalProperties": false,
+      "description": "3D.57 side images of one illustration, each bound to its bytes for render caching.",
+      "properties": {
+        "cutout": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cutout"
+        },
+        "cutout_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cutout Sha256"
+        },
+        "hd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hd"
+        },
+        "hd_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hd Sha256"
+        }
+      },
+      "title": "IllustrationVariant",
+      "type": "object"
+    },
     "KineticTerm": {
       "additionalProperties": false,
       "description": "Medical term + short definition rendered via lead-word or outline-fill.",
@@ -2356,6 +2414,13 @@
       ],
       "title": "Height",
       "type": "integer"
+    },
+    "illustration_variants": {
+      "additionalProperties": {
+        "$ref": "#/$defs/IllustrationVariant"
+      },
+      "title": "Illustration Variants",
+      "type": "object"
     },
     "quality_profile": {
       "anyOf": [

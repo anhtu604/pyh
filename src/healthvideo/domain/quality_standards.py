@@ -994,7 +994,7 @@ def illustration_integrity_findings(
         ill_dir = revision_root / "assets/illustrations"
         if ill_dir.is_dir():
             for file_path in sorted(ill_dir.rglob("*.png")):
-                if file_path.is_file():
+                if file_path.is_file() and not file_path.name.endswith((".hd.png", ".cutout.png")):
                     disk_paths.add(file_path.relative_to(revision_root).as_posix())
         for rel in sorted(disk_paths):
             full = revision_root / rel

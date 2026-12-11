@@ -313,8 +313,8 @@ describe('Anatomy3DScene', () => {
       ],
     });
 
-    const provider = HealthVideo(parsed) as React.ReactElement<{children: React.ReactElement}>;
-    const fill = provider.props.children as React.ReactElement<{children: React.ReactNode}>;
+    const provider = HealthVideo(parsed) as React.ReactElement<{children: React.ReactElement<{children: React.ReactElement}>}>;
+    const fill = provider.props.children.props.children as React.ReactElement<{children: React.ReactNode}>;
     const sequence = React.Children.toArray(fill.props.children)[1] as React.ReactElement<{
       children: React.ReactNode;
     }>;

@@ -50,6 +50,7 @@ missing_data_to: storyboard_director sửa hình; medical_expert xác minh giả
   khoảng thời gian không tự chứng minh hình có ích hoặc video hấp dẫn.
 - Chỉ ảnh/contact sheet không chứng minh đã nghe âm thanh hoặc xem mọi khung.
 - Cảnh dùng chung asset chọn cùng ứng viên; không chọn sai để xong bước.
+- Asset có `cutout: true` trong `assets/asset-manifest.yaml` sẽ được tách nền: ứng viên phải là một người/một vật trên nền trơn một màu. Nền rối, nhiều người hay có bàn ghế thì ghi `layout_issues`, reject và viết `new_prompt` yêu cầu nền trơn. Cảnh đông người không nên mang cờ này; báo storyboard_director nếu gặp.
 - Cả ba seed lỗi thì reject, viết `new_prompt` tiếng Anh: cỡ cảnh/góc nhìn,
   tỉ lệ chủ thể, mép cắt rõ; một chủ thể, biểu hiện nhìn thấy nếu phù hợp;
   tả hiệu ứng ánh sáng thay vì gọi nguồn sáng, phong cách phẳng matte, `no text`.

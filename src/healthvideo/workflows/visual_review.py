@@ -1666,6 +1666,15 @@ def prepare_contact_sheet(root: Path, *, runner=None, final: bool = False) -> No
                     sheet_index += 1
     sheets = [{'path': p.relative_to(root).as_posix(), 'sha256': sha256_file(p)} for p in paths]
     if final:
+        from healthvideo.visuals.illustration_variants import CUTOUT_PREVIEW
+
+        has_cutouts = any(
+            isinstance(variant, dict) and variant.get('cutout')
+            for variant in (rendered.get('illustration_variants') or {}).values()
+        )
+        preview = root / CUTOUT_PREVIEW
+        if has_cutouts and preview.is_file():
+            sheets.append({'path': CUTOUT_PREVIEW, 'sha256': sha256_file(preview)})
         write_yaml_atomic(root / 'reviews/visual/final-contact-sheets.yaml', {
             'render_sha256': sha256_file(root / 'renders/video.mp4'),
             'render_manifest_sha256': sha256_file(root / 'renders/render-manifest.json'),

@@ -49,15 +49,21 @@ def chapter_cache_key(
     missing = sorted(paths - asset_hashes.keys())
     if missing:
         raise ValueError(f"Chapter {span.chapter_id}: no content hash for asset {missing[0]}")
-    return canonical_json_hash(
-        {
-            "format_profile": render_input.format_profile,
-            "fps": render_input.fps,
-            "scenes": scenes,
-            "assets": {path: asset_hashes[path] for path in sorted(paths)},
-            "renderer": dict(renderer_identity),
-        }
-    )
+    variants = {
+        path: render_input.illustration_variants[path].model_dump(mode="json")
+        for path in sorted(paths)
+        if path in render_input.illustration_variants
+    }
+    payload = {
+        "format_profile": render_input.format_profile,
+        "fps": render_input.fps,
+        "scenes": scenes,
+        "assets": {path: asset_hashes[path] for path in sorted(paths)},
+        "renderer": dict(renderer_identity),
+    }
+    if variants:
+        payload["illustration_variants"] = variants
+    return canonical_json_hash(payload)
 
 
 def render_long_form(

@@ -12,6 +12,7 @@ import {brand} from './anatomy/palette';
 import {SceneMotionOverlay} from './motion/SceneMotionOverlay';
 import {sceneTransitionPlan} from './motion/sceneEnvelope';
 import {VisualAsset} from './components/VisualAsset';
+import {IllustrationVariantsContext} from './components/illustrationVariants';
 import {CAPTION_BACKGROUND_COLOR, CAPTION_TEXT_COLOR} from './components/Captions';
 import {LAYOUTS, LayoutContext} from './layout';
 import {isMechanismVisual, parseRenderInput} from './types';
@@ -26,7 +27,9 @@ import {PresentationPage} from './components/r5/PresentationPage';
 import {planPresentationTimeline} from './components/r5/presentationPages';
 import type {R5RevisionAsset} from './components/r5/ScaleChain';
 import {panelRows} from './components/AuthoredPanels';
-import type {RenderInput, Scene, SceneMotion, SceneTiming, VisualStyle} from './types';
+import type {IllustrationVariants, RenderInput, Scene, SceneMotion, SceneTiming, VisualStyle} from './types';
+
+const NO_VARIANTS: IllustrationVariants = {};
 
 const ANATOMY_3D_CREDIT_SPECS: ReadonlyArray<{
   match: RegExp;
@@ -169,7 +172,7 @@ export const activeSceneIndex = (scenes: SceneTiming[], frame: number): number =
   );
 
 export const HealthVideo: React.FC<RenderInput> = (rawInput) => {
-  const {audio_file, format_profile, scenes, youtube_cta, visualStyle, quality_profile, r5_contract, r5_assets} = parseRenderInput(rawInput);
+  const {audio_file, format_profile, scenes, youtube_cta, visualStyle, quality_profile, r5_contract, r5_assets, illustration_variants} = parseRenderInput(rawInput);
   const isR5 = quality_profile === 'r5_v1';
   const cameraFramings = isR5 ? [] : mechanismSequenceFramings(scenes);
   const repeatedIllustrations = isR5 ? computeRepeatedIllustrationMap(scenes) : null;
@@ -181,6 +184,7 @@ export const HealthVideo: React.FC<RenderInput> = (rawInput) => {
 
   return (
     <LayoutContext.Provider value={LAYOUTS[format_profile]}>
+    <IllustrationVariantsContext.Provider value={illustration_variants ?? NO_VARIANTS}>
     <AbsoluteFill style={{backgroundColor: forceLightCanvas ? brand.off_white : CAPTION_BACKGROUND_COLOR, color: CAPTION_TEXT_COLOR}}>
       <Audio src={staticFile(audio_file)} />
       {isR5 && r5Timeline ? r5Timeline.map((segment) => {
@@ -288,6 +292,7 @@ export const HealthVideo: React.FC<RenderInput> = (rawInput) => {
         </Sequence>
       )}
     </AbsoluteFill>
+    </IllustrationVariantsContext.Provider>
     </LayoutContext.Provider>
   );
 };

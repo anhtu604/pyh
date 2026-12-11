@@ -38,6 +38,7 @@ from healthvideo.render.input import (
     audio_timing_qa,
     build_render_input,
     validate_render_inputs,
+    with_illustration_variants,
 )
 from healthvideo.render.remotion import (
     build_concat_argv,
@@ -314,11 +315,14 @@ def clip_render_input(
     *,
     brand: BrandProfile | None = None,
     r5_assets: tuple[R5RevisionAsset, ...] = (),
+    illustration_variants: Mapping[str, Mapping[str, str]] | None = None,
 ) -> RenderInput:
     """Re-time the clip's approved scenes from frame 0 as a 9:16 render (re-laid out, not cropped)."""
     board = vertical_clip_storyboard(storyboard, scenes)
     brand = brand or load_brand_profile(BRAND_PROFILE_PATH)
-    result = build_render_input(board, audio_file, r5_assets=r5_assets)
+    result = with_illustration_variants(
+        build_render_input(board, audio_file, r5_assets=r5_assets), illustration_variants,
+    )
     return RenderInput.model_validate(
         {
             **result.model_dump(),
@@ -342,6 +346,7 @@ def render_clips(
     revision: str = "001",
     sfx_events: list[dict] | None = None,
     r5_assets: tuple[R5RevisionAsset, ...] = (),
+    illustration_variants: Mapping[str, Mapping[str, str]] | None = None,
 ) -> dict[str, str]:
     """Reuse measured line audio for each clip; return run-relative mp4 paths."""
     # ponytail: clips re-render with every long-form render; cache per clip if it gets slow.
@@ -385,7 +390,8 @@ def render_clips(
         audio = f"audio/clips/{clip_id}.wav"
         selected_paths = {path for scene in scenes for shot in scene.shots for path in shot.asset_paths}
         render_input = clip_render_input(storyboard, scenes, audio, brand=brand,
-            r5_assets=tuple(a for a in r5_assets if a.path in selected_paths))
+            r5_assets=tuple(a for a in r5_assets if a.path in selected_paths),
+            illustration_variants=illustration_variants)
         # The reviewed clip content is followed by an intentional silent CTA.
         cta = Scene(
             id=f"{clip_id}-CTA", start_frame=frames - CTA_FRAMES, duration_frames=CTA_FRAMES,

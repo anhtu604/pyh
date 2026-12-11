@@ -477,6 +477,20 @@ export const SceneSchema = z.preprocess((raw) => {
   return raw;
 }, BaseSceneSchema);
 
+const ILLUSTRATION_DIR = 'assets/illustrations/';
+const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** 3D.57: side images of one illustration; Python binds each to the current original by sha256. */
+export const IllustrationVariantSchema = z.object({
+  hd: safeRelativePath.optional(),
+  hd_sha256: sha256Hex.optional(),
+  cutout: safeRelativePath.optional(),
+  cutout_sha256: sha256Hex.optional(),
+}).strict();
+
+export const illustrationVariantPath = (path: string, kind: 'hd' | 'cutout'): string =>
+  `${path.replace(/\.png$/, '')}.${kind}.png`;
+
 const BaseRenderInputSchema = z.object({
   schema_version: z.string().default('1.0'),
   title: z.string(),
@@ -484,6 +498,7 @@ const BaseRenderInputSchema = z.object({
   quality_profile: z.literal('r5_v1').nullable().optional(),
   r5_contract: R5ContractSchema.nullable().optional(),
   r5_assets: z.array(R5RevisionAssetSchema).optional(),
+  illustration_variants: z.record(safeRelativePath, IllustrationVariantSchema).optional(),
   youtube_cta: z.object({
     text: z.string().regex(/\S/),
     mascot_path: safeRelativePath,
@@ -505,6 +520,20 @@ const BaseRenderInputSchema = z.object({
   if (new Set(input.r5_assets?.map(a => a.path)).size !== (input.r5_assets?.length ?? 0)
     || new Set(input.r5_assets?.map(a => a.id)).size !== (input.r5_assets?.length ?? 0)) {
     context.addIssue({code: 'custom', message: 'R5 asset metadata requires unique id/path'});
+  }
+  for (const [path, variant] of Object.entries(input.illustration_variants ?? {})) {
+    const named = (['hd', 'cutout'] as const).every((kind) => {
+      const sha = kind === 'hd' ? variant.hd_sha256 : variant.cutout_sha256;
+      return (variant[kind] === undefined) === (sha === undefined)
+        && (variant[kind] === undefined || variant[kind] === illustrationVariantPath(path, kind));
+    });
+    if (!path.startsWith(ILLUSTRATION_DIR) || !path.endsWith('.png') || !named || (!variant.hd && !variant.cutout)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['illustration_variants', path],
+        message: 'Illustration variants must be <name>.hd.png / <name>.cutout.png beside an assets/illustrations PNG, each with sha256',
+      });
+    }
   }
   if (input.youtube_cta) {
     const frames = Math.max(0, ...input.scenes.map((s) => s.start_frame + s.duration_frames)) + 90;
@@ -558,6 +587,8 @@ export type VisualAssetRef = z.input<typeof VisualAssetRefSchema>;
 export type Scene = z.input<typeof BaseSceneSchema>;
 export type SceneTiming = Pick<Scene, 'id' | 'start_frame' | 'duration_frames'>;
 export type RenderInput = z.output<typeof BaseRenderInputSchema>;
+export type IllustrationVariant = z.output<typeof IllustrationVariantSchema>;
+export type IllustrationVariants = Readonly<Record<string, IllustrationVariant>>;
 
 export const parseRenderInput = (value: unknown): RenderInput =>
   RenderInputSchema.parse(value);

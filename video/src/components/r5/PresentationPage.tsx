@@ -1,5 +1,6 @@
 import React from 'react';
-import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {IllustrationImg} from '../illustrationVariants';
 import {Captions, shouldRenderCaptions} from '../Captions';
 import {FONT_FAMILY} from '../../fonts';
 import {useLayout, type Box} from '../../layout';
@@ -613,8 +614,8 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
             boxSizing: 'border-box',
           }}
         >
-          <Img
-            src={staticFile(page.illustrationPath)}
+          <IllustrationImg
+            path={page.illustrationPath}
             style={{
               width: '100%',
               height: '100%',

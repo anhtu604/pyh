@@ -1,6 +1,7 @@
 import React from 'react';
 import {Img, interpolate, staticFile, useCurrentFrame} from 'remotion';
 import {PresenterMascot} from './PresenterMascot';
+import {IllustrationImg} from './illustrationVariants';
 import {isReverseLogoPath, logoBadgeSpec} from './logoContrast';
 import {slowDriftTransform} from './slowDrift';
 import {LAYOUTS, useLayout} from '../layout';
@@ -81,8 +82,8 @@ export const VisualAsset: React.FC<{
         data-slow-drift="true"
         style={{...box, overflow: 'hidden', position: 'absolute', transform: env?.transform}}
       >
-        <Img
-          src={staticFile(asset.path)}
+        <IllustrationImg
+          path={asset.path}
           style={{
             width: '100%',
             height: '100%',
@@ -97,9 +98,9 @@ export const VisualAsset: React.FC<{
   }
 
   return (
-    <Img
+    <IllustrationImg
       aria-label={label}
-      src={staticFile(asset.path)}
+      path={asset.path}
       style={{...box, objectFit: 'contain', opacity, position: 'absolute', transform: env?.transform}}
     />
   );

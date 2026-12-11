@@ -1,5 +1,6 @@
 import React from 'react';
 import {Img, staticFile, useCurrentFrame} from 'remotion';
+import {IllustrationImg} from '../illustrationVariants';
 import {FONT_FAMILY} from '../../fonts';
 import {boxesIntersect, SAFE_GAP, type Box} from '../../layout';
 import type {MascotPose} from '../../style/pyhStyle';
@@ -310,8 +311,8 @@ export const TakeawayCard: React.FC<TakeawayCardProps> = ({
             boxSizing: 'border-box',
           }}
         >
-          <Img
-            src={staticFile(stageVisual.assetPath)}
+          <IllustrationImg
+            path={stageVisual.assetPath}
             alt={stageVisual.alt ?? ''}
             style={{
               width: '100%',

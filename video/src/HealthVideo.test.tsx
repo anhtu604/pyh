@@ -47,10 +47,11 @@ const input = (visual: 'whiteboard' | 'evidence_highlight') => ({
   width: 1080 as const, height: 1920 as const, fps: 30 as const,
 });
 
-// HealthVideo wraps the frame in LayoutContext.Provider; unwrap to the AbsoluteFill.
+// HealthVideo wraps the frame in LayoutContext.Provider and IllustrationVariantsContext.Provider;
+// unwrap both to the AbsoluteFill.
 const renderVideo = (props: ReturnType<typeof parseRenderInput>) =>
-  (HealthVideo(props) as React.ReactElement<{children: React.ReactElement}>).props.children as
-    React.ReactElement<{children: React.ReactNode}>;
+  ((HealthVideo(props) as React.ReactElement<{children: React.ReactElement<{children: React.ReactElement}>}>)
+    .props.children.props.children) as React.ReactElement<{children: React.ReactNode}>;
 
 describe('HealthVideo visual asset layer', () => {
   it('labels current visual assets with the PYH identity', () => {

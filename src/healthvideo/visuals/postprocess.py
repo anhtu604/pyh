@@ -38,6 +38,8 @@ CUTOUT_MODEL = "birefnet-general"
 CUTOUT_MODELS = ("isnet-general-use", "u2net", "birefnet-general", "birefnet-general-lite", "isnet-anime")
 UPSCALE_TIMEOUT = 300
 CUTOUT_TIMEOUT = 300
+# Batch cutout: one birefnet load (5-18 s cold) plus ~1.3 s inference per image; allow headroom per image.
+CUTOUT_BATCH_PER_IMAGE_TIMEOUT = 30
 _OUT_OF_MEMORY = re.compile(
     r"out of memory|outofmemory|vkallocatememory failed|vk_error_out_of_(?:device|host)_memory|"
     r"failed to allocate memory|cudnn_status_alloc_failed|bad_alloc|memoryerror",
@@ -150,9 +152,8 @@ def cutout_illustration(
     timeout: float = CUTOUT_TIMEOUT, runner=run_bounded, repo: Path = REPO_ROOT, cache_dir: Path | None = None,
 ) -> PostprocessResult:
     """Write an RGBA PNG of the same size as ``src`` with a transparent background to ``out``."""
-    if model not in CUTOUT_MODELS:
-        raise ValueError(f"Unknown rembg model: {model}")
-    params = {"alpha_matting": bool(alpha_matting)}
+    # Never let rembg download weights mid-production; install them first (README).
+    params, validate, ready = _cutout_contract(model, alpha_matting, repo)
 
     def argv(source: Path, staged: Path) -> list[str]:
         command = [
@@ -162,6 +163,15 @@ def cutout_illustration(
         ]
         return command + (["--alpha-matting"] if alpha_matting else [])
 
+    return _postprocess("cutout", Path(src), Path(out), model, params, argv, validate, ready,
+                        timeout=timeout, runner=runner, repo=repo, cache_dir=cache_dir)
+
+
+def _cutout_contract(model: str, alpha_matting: bool, repo: Path):
+    if model not in CUTOUT_MODELS:
+        raise ValueError(f"Unknown rembg model: {model}")
+    params = {"alpha_matting": bool(alpha_matting)}
+
     def validate(source_size: tuple[int, int], image: Image.Image) -> None:
         if image.size != source_size or image.mode != "RGBA":
             raise ValueError(f"expected RGBA {source_size}, got {image.mode} {image.size}")
@@ -170,12 +180,108 @@ def cutout_illustration(
             raise ValueError("cutout mask is empty or fully opaque")
 
     def ready() -> list[str]:
-        # Never let rembg download weights mid-production; install them first (README).
         weights = rembg_model_file(model, repo)
         return [] if weights.is_file() else [f"rembg/{weights.name}"]
 
-    return _postprocess("cutout", Path(src), Path(out), model, params, argv, validate, ready,
-                        timeout=timeout, runner=runner, repo=repo, cache_dir=cache_dir)
+    return params, validate, ready
+
+
+def cutout_illustrations(
+    items, *, model: str = CUTOUT_MODEL, alpha_matting: bool = False, timeout: float = CUTOUT_TIMEOUT,
+    runner=run_bounded, repo: Path = REPO_ROOT, cache_dir: Path | None = None,
+) -> list["PostprocessResult | PostprocessError"]:
+    """Cut out several ``(src, out)`` pairs with one rembg process (one model load per video).
+
+    Returns one entry per pair, in order: a :class:`PostprocessResult` or the
+    :class:`PostprocessError` for that pair. Cache hits never start the tool; a failure of one
+    image never discards the others, and the source files are only ever read.
+    """
+    params, validate, ready = _cutout_contract(model, alpha_matting, repo)
+    cache = (cache_dir if cache_dir is not None else postprocess_cache(repo)) / "cutout"
+    results: list = []
+    jobs: list[tuple[int, _Job]] = []
+    for index, (src, out) in enumerate(items):
+        try:
+            job = _prepare_job("cutout", Path(src), Path(out), model, params, validate, cache)
+        except PostprocessError as error:
+            results.append(error)
+            continue
+        if job.receipt is not None:
+            results.append(_deliver(job, "cutout", job.receipt, True))
+        else:
+            results.append(None)
+            jobs.append((index, job))
+    if not jobs:
+        return results
+    python = imgtools_python(repo)
+    missing = ([] if python.is_file() else [str(python)]) + ready()
+    if missing:
+        error = PostprocessError("missing_tool", f"Thiếu công cụ cutout: {', '.join(missing)}. Xem tools/imgtools/README.md.")
+        for index, _ in jobs:
+            results[index] = error
+        return results
+    total_timeout = timeout + CUTOUT_BATCH_PER_IMAGE_TIMEOUT * len(jobs)
+    cache.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".cutout-batch-", dir=cache) as temporary:
+        staged = {index: Path(temporary) / f"{index:04d}.png" for index, _ in jobs}
+        batch = Path(temporary) / "batch.json"
+        batch.write_text(json.dumps([{"input": str(job.src), "output": str(staged[index])} for index, job in jobs],
+                                    ensure_ascii=False), encoding="utf-8")
+        argv = [
+            str(python), "-X", "utf8", str(REPO_ROOT / "tools/imgtools/cutout.py"), "--batch", str(batch),
+            "--model", model, "--models-dir", str(rembg_models(repo)),
+        ] + (["--alpha-matting"] if alpha_matting else [])
+        try:
+            completed = runner(argv, timeout=total_timeout, shell=False, check=False, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace",
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except subprocess.TimeoutExpired as error:
+            failure = PostprocessError("timeout", f"cutout quá {total_timeout}s; giữ ảnh gốc. "
+                                       f"{timeout_diagnostic(error)[-1000:]}")
+            for index, _ in jobs:
+                results[index] = failure
+            return results
+        except OSError as error:
+            failure = PostprocessError("missing_tool", f"Không chạy được cutout: {error}")
+            for index, _ in jobs:
+                results[index] = failure
+            return results
+        output = f"{completed.stdout or ''}\n{completed.stderr or ''}"
+        if completed.returncode:
+            code = _classify(completed.returncode, output)
+            failure = PostprocessError(code, f"cutout thất bại ({code}, exit {completed.returncode}); giữ ảnh gốc. "
+                                       f"{output.strip()[-2000:]}")
+            for index, _ in jobs:
+                results[index] = failure
+            return results
+        reports = _json_lines_by_output(completed.stdout)
+        for index, job in jobs:
+            report = reports.get(str(staged[index]), {})
+            if report.get("error") or not staged[index].is_file():
+                message = report.get("error") or "công cụ không ghi ảnh ra"
+                code = "out_of_memory" if _OUT_OF_MEMORY.search(str(message)) else "failed"
+                results[index] = PostprocessError(code, f"cutout thất bại ({code}) cho {job.src.name}; giữ ảnh gốc. "
+                                                  f"{str(message)[-1000:]}")
+                continue
+            try:
+                receipt = _store_staged(job, "cutout", model, params, staged[index], validate, report)
+            except PostprocessError as error:
+                results[index] = error
+                continue
+            results[index] = _deliver(job, "cutout", receipt, False)
+    return results
+
+
+def _json_lines_by_output(text: str) -> dict[str, dict]:
+    reports = {}
+    for line in (text or "").splitlines():
+        try:
+            value = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(value, dict) and isinstance(value.get("output"), str):
+            reports[value["output"]] = value
+    return reports
 
 
 def recipe_key(kind: str, source_sha256: str, model: str, params: dict) -> str:
@@ -184,7 +290,9 @@ def recipe_key(kind: str, source_sha256: str, model: str, params: dict) -> str:
 
 
 def receipt_path(image: Path, kind: str) -> Path:
-    return image.with_name(f"{image.stem}.{kind}.json")
+    # <name>.cutout.png -> <name>.cutout.json (not <name>.cutout.cutout.json).
+    stem = image.stem.removesuffix(f".{kind}")
+    return image.with_name(f"{stem}.{kind}.json")
 
 
 def _sha256(path: Path) -> str:
@@ -244,21 +352,9 @@ def _classify(returncode: int, output: str) -> str:
 
 
 def _postprocess(kind, src, out, model, params, build_argv, validate, ready, *, timeout, runner, repo, cache_dir):
-    if not src.is_file():
-        raise PostprocessError("failed", f"Ảnh gốc không tồn tại: {src}")
-    if out.resolve() == src.resolve():
-        raise ValueError("Output must differ from the source; the original image is never overwritten")
-    try:
-        with _open_png(src) as image:
-            source_size = image.size
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
-        raise PostprocessError("failed", f"Ảnh gốc không đọc được như PNG: {error}") from error
-    source_sha = _sha256(src)
-    key = recipe_key(kind, source_sha, model, params)
     cache = (cache_dir if cache_dir is not None else postprocess_cache(repo)) / kind
-    cache.mkdir(parents=True, exist_ok=True)
-    cached = cache / f"{key}.png"
-    receipt = _read_cache(cached, key, source_size, validate)
+    job = _prepare_job(kind, src, out, model, params, validate, cache)
+    receipt = job.receipt
     hit = receipt is not None
     if not hit:
         python = imgtools_python(repo)
@@ -266,6 +362,7 @@ def _postprocess(kind, src, out, model, params, build_argv, validate, ready, *, 
         if missing:
             raise PostprocessError("missing_tool", f"Thiếu công cụ {kind}: {', '.join(missing)}. "
                                    "Xem tools/imgtools/README.md.")
+        cache.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=f".{kind}-", dir=cache) as temporary:
             staged = Path(temporary) / "out.png"
             try:
@@ -282,25 +379,62 @@ def _postprocess(kind, src, out, model, params, build_argv, validate, ready, *, 
                 code = _classify(completed.returncode, output)
                 raise PostprocessError(code, f"{kind} thất bại ({code}, exit {completed.returncode}); giữ ảnh gốc. "
                                        f"{output.strip()[-2000:]}")
-            try:
-                with _open_png(staged) as image:
-                    validate(source_size, image)
-                    output_size = list(image.size)
-            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
-                raise PostprocessError("invalid_output", f"{kind} trả ảnh không hợp lệ; giữ ảnh gốc: {error}") from error
-            report = _last_json_line(completed.stdout)
-            receipt = {
-                "kind": kind, "recipe_sha256": key, "recipe_version": RECIPE_VERSION,
-                "sha256": _sha256(staged), "source_sha256": source_sha, "model": model, "params": params,
-                "source_size": list(source_size), "output_size": output_size,
-                "created_at": datetime.now(VIETNAM).isoformat(timespec="seconds"),
-                "tool": {name: report[name] for name in sorted(report) if name not in {"input_size", "output_size"}},
-            }
-            os.replace(staged, cached)
-            _write_atomic(receipt_path(cached, "receipt"),
-                          lambda path: path.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8"))
-    _write_atomic(out, lambda path: shutil.copyfile(cached, path))
-    out_receipt = {**receipt, "source": src.name, "cache_hit": hit}
-    _write_atomic(receipt_path(out, kind),
+            receipt = _store_staged(job, kind, model, params, staged, validate, _last_json_line(completed.stdout))
+    return _deliver(job, kind, receipt, hit)
+
+
+@dataclass
+class _Job:
+    src: Path
+    out: Path
+    source_size: tuple[int, int]
+    source_sha: str
+    key: str
+    cached: Path
+    receipt: dict | None
+
+
+def _prepare_job(kind, src, out, model, params, validate, cache: Path) -> _Job:
+    if not src.is_file():
+        raise PostprocessError("failed", f"Ảnh gốc không tồn tại: {src}")
+    if out.resolve() == src.resolve():
+        raise ValueError("Output must differ from the source; the original image is never overwritten")
+    try:
+        with _open_png(src) as image:
+            source_size = image.size
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
+        raise PostprocessError("failed", f"Ảnh gốc không đọc được như PNG: {error}") from error
+    source_sha = _sha256(src)
+    key = recipe_key(kind, source_sha, model, params)
+    cached = cache / f"{key}.png"
+    return _Job(src, out, source_size, source_sha, key, cached, _read_cache(cached, key, source_size, validate))
+
+
+def _store_staged(job: _Job, kind, model, params, staged: Path, validate, report: dict) -> dict:
+    """Validate a freshly written tool output and move it into the cache with its receipt."""
+    try:
+        with _open_png(staged) as image:
+            validate(job.source_size, image)
+            output_size = list(image.size)
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
+        raise PostprocessError("invalid_output", f"{kind} trả ảnh không hợp lệ; giữ ảnh gốc: {error}") from error
+    receipt = {
+        "kind": kind, "recipe_sha256": job.key, "recipe_version": RECIPE_VERSION,
+        "sha256": _sha256(staged), "source_sha256": job.source_sha, "model": model, "params": params,
+        "source_size": list(job.source_size), "output_size": output_size,
+        "created_at": datetime.now(VIETNAM).isoformat(timespec="seconds"),
+        "tool": {name: report[name] for name in sorted(report)
+                 if name not in {"input_size", "output_size", "input", "output"}},
+    }
+    os.replace(staged, job.cached)
+    _write_atomic(receipt_path(job.cached, "receipt"),
+                  lambda path: path.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8"))
+    return receipt
+
+
+def _deliver(job: _Job, kind, receipt: dict, hit: bool) -> PostprocessResult:
+    _write_atomic(job.out, lambda path: shutil.copyfile(job.cached, path))
+    out_receipt = {**receipt, "source": job.src.name, "cache_hit": hit}
+    _write_atomic(receipt_path(job.out, kind),
                   lambda path: path.write_text(json.dumps(out_receipt, ensure_ascii=False, indent=2), encoding="utf-8"))
-    return PostprocessResult(out, out_receipt, hit)
+    return PostprocessResult(job.out, out_receipt, hit)

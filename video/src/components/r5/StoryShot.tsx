@@ -1,5 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
+import {IllustrationImg} from '../illustrationVariants';
 import {FONT_FAMILY} from '../../fonts';
 import type {Box} from '../../layout';
 import type {MascotPose} from '../../style/pyhStyle';
@@ -320,9 +321,9 @@ export const StoryShot: React.FC<StoryShotProps> = ({
             opacity: geom.motion.opacity,
           }}
         >
-          <Img
+          <IllustrationImg
             data-story-asset-img="true"
-            src={staticFile(geom.resolvedAssetPath)}
+            path={geom.resolvedAssetPath}
             style={{
               width: '100%',
               height: '100%',

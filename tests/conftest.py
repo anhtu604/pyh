@@ -4,6 +4,7 @@ from functools import wraps
 from hashlib import sha256
 from os import fsdecode
 from pathlib import PureWindowsPath
+from uuid import uuid4
 
 import pytest
 
@@ -204,6 +205,20 @@ def synthetic_workflow_illustrations(monkeypatch):
 
     monkeypatch.setattr(produce, "generate_illustration", generate)
     monkeypatch.setattr(thumbnail, "generate_illustration", generate)
+
+
+@pytest.fixture(autouse=True)
+def no_real_imgtools(monkeypatch, tmp_path_factory):
+    """Never run Real-ESRGAN/rembg (GPU) or read the shared imgtools cache from tests (3D.57).
+
+    Tests that exercise post-processing inject a fake runner and their own repo/cache.
+    """
+    from healthvideo.visuals import postprocess
+
+    # Per-test path, created only if a test's fake tool actually writes to the cache.
+    sandbox = tmp_path_factory.getbasetemp() / "no-imgtools" / uuid4().hex
+    monkeypatch.setenv(postprocess.IMGTOOLS_PYTHON_ENV, str(sandbox / "missing/python.exe"))
+    monkeypatch.setattr(postprocess, "postprocess_cache", lambda repo=None: sandbox / "imgtools-cache")
 
 
 @pytest.fixture(autouse=True)

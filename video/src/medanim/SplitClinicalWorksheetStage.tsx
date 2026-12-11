@@ -1,5 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
+import {IllustrationImg} from '../components/illustrationVariants';
 import {brand} from '../anatomy/palette';
 import {ANATOMY_COMPONENTS} from '../anatomy/registry';
 import {activePanelIndex, panelRows} from '../components/AuthoredPanels';
@@ -118,9 +119,9 @@ export const SplitClinicalWorksheetStage: React.FC<SplitClinicalWorksheetStagePr
         }}
       >
         {whiteboardAsset ? (
-          <Img
+          <IllustrationImg
             aria-label={`PYH whiteboard ${scene.id}`}
-            src={staticFile(whiteboardAsset.path)}
+            path={whiteboardAsset.path}
             style={{width: '100%', height: '100%', objectFit: 'contain', borderRadius: 14}}
           />
         ) : scene.anatomy && isScientificHepaticSubject(scene.anatomy.subject) ? (

@@ -92,6 +92,11 @@
           "title": "Creator",
           "type": "string"
         },
+        "cutout": {
+          "default": false,
+          "title": "Cutout",
+          "type": "boolean"
+        },
         "kind": {
           "$ref": "#/$defs/AssetKind"
         },

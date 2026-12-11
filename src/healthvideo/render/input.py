@@ -103,6 +103,55 @@ class YouTubeCTA(BaseModel):
         return self
 
 
+class IllustrationVariant(BaseModel):
+    """3D.57 side images of one illustration, each bound to its bytes for render caching."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    hd: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    hd_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
+    cutout: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    cutout_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def paired_hashes(self) -> "IllustrationVariant":
+        if (self.hd is None) != (self.hd_sha256 is None) or (self.cutout is None) != (self.cutout_sha256 is None):
+            raise ValueError("Illustration variant paths require their sha256")
+        if self.hd is None and self.cutout is None:
+            raise ValueError("Illustration variant must name hd or cutout")
+        return self
+
+
+def variant_path(path: str, kind: Literal["hd", "cutout"]) -> str:
+    """``assets/illustrations/x.png`` -> ``assets/illustrations/x.hd.png`` / ``x.cutout.png``."""
+    return f"{path.removesuffix('.png')}.{kind}.png"
+
+
+def _render_input_paths(scenes: Sequence[Scene]) -> set[str]:
+    paths = set()
+    for scene in scenes:
+        paths.update(PurePosixPath(ref.path).as_posix() for ref in scene.visual_assets)
+        for shot in (*scene.shots, *scene.resolved_shots):
+            paths.update(PurePosixPath(path).as_posix() for path in shot.asset_paths)
+    return paths
+
+
+def with_illustration_variants(
+    render_input: "RenderInput", variants: Mapping[str, Mapping[str, str]] | None,
+) -> "RenderInput":
+    """Attach the side images of illustrations this render input actually shows."""
+    if not variants:
+        return render_input
+    used = _render_input_paths(render_input.scenes)
+    selected = {path: entry for path, entry in sorted(variants.items()) if path in used}
+    if not selected:
+        return render_input
+    # model_copy keeps the already validated scenes byte-for-byte; check the new field explicitly.
+    updated = render_input.model_copy(update={"illustration_variants": {
+        path: IllustrationVariant.model_validate(entry) for path, entry in selected.items()
+    }})
+    return updated.validate_illustration_variants()
+
+
 class RenderInput(BaseModel):
     model_config = ConfigDict(
         frozen=True,
@@ -120,6 +169,8 @@ class RenderInput(BaseModel):
     quality_profile: QualityProfile | None = Field(default=None, exclude_if=lambda v: v is None)
     r5_contract: R5Contract | None = Field(default=None, exclude_if=lambda v: v is None)
     r5_assets: tuple[R5RevisionAsset, ...] = Field(default=(), exclude_if=lambda v: not v)
+    # 3D.57: original illustration path -> sharpened/cut-out side images Remotion may show instead.
+    illustration_variants: dict[str, IllustrationVariant] = Field(default_factory=dict, exclude_if=lambda v: not v)
     visual_style: VisualStyle | None = Field(default=None, exclude_if=lambda v: v is None)
     youtube_cta: YouTubeCTA | None = None
     audio_file: str
@@ -129,6 +180,18 @@ class RenderInput(BaseModel):
     width: Literal[1080, 1920] = 1080
     height: Literal[1920, 1080] = 1920
     fps: Literal[30] = FRAMES_PER_SECOND
+
+    @model_validator(mode="after")
+    def validate_illustration_variants(self) -> "RenderInput":
+        for path, variant in self.illustration_variants.items():
+            _validate_relative_posix_path(path, "illustration variant")
+            if not path.startswith(ILLUSTRATION_DIR) or not path.endswith(".png"):
+                raise ValueError(f"Illustration variant key must be {ILLUSTRATION_DIR}<name>.png: {path}")
+            for kind in ("hd", "cutout"):
+                value = getattr(variant, kind)
+                if value is not None and value != variant_path(path, kind):
+                    raise ValueError(f"Illustration variant {kind} for {path} must be {variant_path(path, kind)}")
+        return self
 
     @model_validator(mode="after")
     def validate_r5_activation(self) -> "RenderInput":

@@ -2,3 +2,8 @@
 illustration_provider: [agy_cli, codex_cli]
 # Per provider, per calendar day in Vietnam. Can also be a mapping by source.
 daily_limit: 60
+# 3D.57 (bác sĩ quyết 2026-12-11): sinh ảnh phụ cạnh ảnh đã chọn, không thay ảnh gốc.
+# upscale: <tên>.hd.png cho mọi ảnh minh họa; cutout: <tên>.cutout.png chỉ cho asset có cutout: true.
+postprocess:
+  upscale: {enabled: true, model: realesr-animevideov3, min_width: 2560}
+  cutout: {enabled: true, model: birefnet-general}
