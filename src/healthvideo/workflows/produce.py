@@ -19,6 +19,8 @@ from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any, NoReturn
 from uuid import uuid4
 
+import yaml
+
 from healthvideo.anatomy3d import run as anatomy3d_run
 from healthvideo.anatomy3d.catalog import load_catalog
 from healthvideo.anatomy3d.qa import AnatomyQAError
@@ -139,7 +141,9 @@ from healthvideo.render.timing import (
 from healthvideo.render.word_timing import apply_alignment
 from healthvideo.render.word_timing import read_alignment as _read_alignment
 from healthvideo.storage.files import (
+    AgentEncodingError,
     canonical_json_hash,
+    read_agent_yaml,
     read_yaml,
     replace_directory_atomic,
     rmtree_long_path,
@@ -194,6 +198,9 @@ from healthvideo.workflows.incidents import (
     IncidentError,
     RuntimeIncidentError,
     Target,
+    ValidationIncidentError,
+    encoding_error,
+    extract_scene_ids,
     incident_by_key,
     validation_error,
 )
@@ -214,6 +221,7 @@ from healthvideo.workflows.visual_review import (
     apply_visual_fallbacks,
     candidate_generation_changed,
     ensure_candidates,
+    exhausted_source_retries,
     has_current_contact_sheet,
     has_unmaterialized_ticket_replacement,
     manifest_for_storyboard,
@@ -223,6 +231,9 @@ from healthvideo.workflows.visual_review import (
     review_complete,
     unprocessed_report,
     visual_identity,
+)
+from healthvideo.workflows.visual_review import (
+    REPORT as VISUAL_REVIEW_REPORT,
 )
 
 Runner = Callable[[list[str]], int]
@@ -315,6 +326,325 @@ def _ensure_contact_sheet(artifact_root: Path) -> None:
         prepare_contact_sheet(artifact_root)
     if reviewed:
         prepare_contact_sheet(artifact_root, final=True)
+
+
+def _visual_review_report_error(
+    revision: str,
+    report_path: Path,
+    message: str,
+    *,
+    details: dict[str, Any] | None = None,
+) -> ValidationIncidentError:
+    """Wrap visual-review report validation failures as deterministic_data."""
+    report_hash = sha256_file(report_path) if report_path.is_file() else ""
+    return ValidationIncidentError(
+        Incident(
+            revision=revision,
+            station="produce",
+            code="visual_review.invalid_report",
+            target=Target(file=VISUAL_REVIEW_REPORT),
+            input_hash=report_hash,
+            klass="deterministic_data",
+            message=message,
+            evidence=(VISUAL_REVIEW_REPORT, CANDIDATES),
+            details=details,
+        )
+    )
+
+
+def _safe_visual_review_path(root: Path, relative: str) -> Path | None:
+    if not isinstance(relative, str) or not relative.strip():
+        return None
+    rel = PurePosixPath(relative)
+    if (
+        rel.is_absolute()
+        or "\\" in relative
+        or ".." in rel.parts
+        or (rel.parts and ":" in rel.parts[0])
+    ):
+        return None
+    path = root.joinpath(*rel.parts)
+    if not path.resolve().is_relative_to(root.resolve()):
+        return None
+    return path
+
+
+def _preflight_visual_review_report(
+    root: Path,
+    *,
+    telemetry_root: Path,
+    project: ProjectManifestV2,
+    storyboard: Storyboard,
+    manifest: AssetManifest,
+    provider: Any,
+) -> None:
+    """Validate unprocessed visual-review reports before GPU/candidate work."""
+    referenced = {
+        PurePosixPath(ref.path).as_posix()
+        for scene in storyboard.scenes
+        for ref in scene.visual_assets
+    }
+    illustrations = [
+        asset
+        for asset in manifest.assets
+        if asset.kind is AssetKind.ILLUSTRATION and asset.path in referenced
+    ]
+    if not illustrations:
+        return
+    visual_index = root / CANDIDATES
+    if not visual_index.is_file():
+        return
+    pending = read_yaml(visual_index)
+    if not isinstance(pending, dict):
+        return
+    report_path = unprocessed_report(root, pending)
+    if report_path is None:
+        return
+    if not has_current_contact_sheet(root, pending):
+        return
+    raw_assets = pending.get("assets") or ()
+    if any(isinstance(asset, Mapping) and asset.get("needs_asset") for asset in raw_assets):
+        return
+
+    spec = FORMAT_SPECS[storyboard.format_profile]
+    recipes = _illustrated_recipes_hash(storyboard, illustrations, spec.width, spec.height)
+    generation_stamp = candidate_generation_stamp(provider)
+    unlocked_paths = {asset.path for asset in illustrations if asset.sha256 is None}
+    by_path = {asset.path: asset for asset in illustrations}
+    source_retries = {
+        name: source
+        for name, source in exhausted_source_retries(root, pending, provider).items()
+        if name in by_path and by_path[name].sha256 is None
+    }
+    if (
+        pending.get("recipes_sha256") != recipes
+        or candidate_generation_changed(pending, generation_stamp, unlocked_paths)
+        or has_unmaterialized_ticket_replacement(root, pending)
+        or bool(source_retries)
+    ):
+        return
+
+    try:
+        report = read_agent_yaml(report_path)
+    except AgentEncodingError as error:
+        raise encoding_error("produce", VISUAL_REVIEW_REPORT, error) from error
+    except (yaml.YAMLError, ValueError, TypeError) as error:
+        raise _visual_review_report_error(
+            project.active_revision,
+            report_path,
+            f"Invalid visual review report: {error}",
+        ) from error
+    if not isinstance(report, dict):
+        raise _visual_review_report_error(
+            project.active_revision,
+            report_path,
+            "Invalid visual review report: top-level mapping required",
+        )
+    if report.get("candidate_index_sha256") != sha256_file(visual_index):
+        raise _visual_review_report_error(
+            project.active_revision,
+            report_path,
+            "Visual review does not match current candidate index",
+        )
+
+    raw_sheets = pending.get("contact_sheets") or [pending.get("contact_sheet")]
+    sheet_paths = {
+        sheet["path"]
+        for sheet in raw_sheets
+        if isinstance(sheet, Mapping) and isinstance(sheet.get("path"), str) and sheet["path"].strip()
+    }
+    assets = [asset for asset in raw_assets if isinstance(asset, Mapping)]
+    known_images = {
+        cand["path"]
+        for asset in assets
+        for cand in asset.get("candidates", ())
+        if isinstance(cand, Mapping) and isinstance(cand.get("path"), str)
+    } | sheet_paths
+    stale = bool(pending.get("stale_review_count"))
+    pending_assets = [
+        asset
+        for asset in assets
+        if stale or (not asset.get("selected") and not asset.get("fallback"))
+    ]
+    required_images = {
+        cand["path"]
+        for asset in pending_assets
+        for cand in asset.get("candidates", ())
+        if isinstance(cand, Mapping) and isinstance(cand.get("path"), str)
+    } | sheet_paths
+
+    raw_inspected = report.get("inspected_images")
+    if not isinstance(raw_inspected, list) or any(
+        not isinstance(item, str) or _safe_visual_review_path(root, item) is None
+        for item in raw_inspected
+    ):
+        raise _visual_review_report_error(
+            project.active_revision,
+            report_path,
+            "Agent must inspect all candidates and the rendered contact sheet",
+        )
+    inspected_set = set(raw_inspected)
+
+    top_blocking = bool(report.get("blocking_safety"))
+    raw_scenes = report.get("scenes", [])
+    flagged_rows = (
+        [row for row in raw_scenes if isinstance(row, Mapping) and row.get("blocking_safety")]
+        if isinstance(raw_scenes, list)
+        else []
+    )
+    if top_blocking or flagged_rows:
+        observed = {
+            rel
+            for rel in (inspected_set & known_images)
+            if (cand_path := _safe_visual_review_path(root, rel)) is not None and cand_path.is_file()
+        }
+        if not observed:
+            missing = sorted(required_images - inspected_set)
+            raise _visual_review_report_error(
+                project.active_revision,
+                report_path,
+                "Agent must inspect all candidates and the rendered contact sheet",
+                details={"missing_count": len(missing), "missing_sample": missing[:10]},
+            )
+        valid_scenes = {scene.id for scene in storyboard.scenes}
+        flagged_scenes: list[str] = []
+        for row in flagged_rows:
+            scene_id = row.get("scene")
+            if isinstance(scene_id, str) and scene_id.strip() and scene_id.strip() not in flagged_scenes:
+                flagged_scenes.append(scene_id.strip())
+        if not flagged_scenes:
+            for field in ("blocking_reason", "review_note", "reason"):
+                for scene_id in extract_scene_ids(report.get(field), valid=valid_scenes):
+                    if scene_id not in flagged_scenes:
+                        flagged_scenes.append(scene_id)
+        reason_parts: list[str] = []
+        for candidate_text in (
+            report.get("blocking_reason"),
+            report.get("reason"),
+            *(row.get("reason") or row.get("blocking_reason") for row in flagged_rows),
+        ):
+            if isinstance(candidate_text, str):
+                cleaned = " ".join(candidate_text.split()).strip()
+                if cleaned and cleaned not in reason_parts:
+                    reason_parts.append(cleaned)
+        if not reason_parts and isinstance(report.get("review_note"), str):
+            cleaned = " ".join(report["review_note"].split()).strip()
+            if cleaned:
+                reason_parts.append(cleaned)
+        summary = "; ".join(reason_parts) or (
+            "Báo cáo visual_review gắn blocking_safety: true; cần bác sĩ kiểm tra an toàn y khoa."
+        )
+        review_status = str(report.get("review_status") or "").strip()
+        failure = Incident(
+            revision=project.active_revision,
+            station="produce",
+            code="medical_content",
+            target=Target(file=VISUAL_REVIEW_REPORT),
+            input_hash=sha256_file(report_path),
+            klass="doctor_decision",
+            message=f"blocking_safety: {summary}; cần bác sĩ kiểm tra hình và nội dung y khoa",
+            evidence=(VISUAL_REVIEW_REPORT,),
+            details={
+                "blocking_safety": True,
+                "requires_doctor": "safety",
+                "scenes": flagged_scenes,
+                **({"review_status": review_status} if review_status else {}),
+            },
+        )
+        context = (
+            [
+                {
+                    "code": "blocking_safety",
+                    "location": str(row.get("scene") or VISUAL_REVIEW_REPORT),
+                    "summary": str(row.get("reason") or row.get("blocking_reason") or summary),
+                    "file": VISUAL_REVIEW_REPORT,
+                }
+                for row in flagged_rows
+            ]
+            if flagged_rows
+            else [
+                {
+                    "code": "blocking_safety",
+                    "location": ", ".join(flagged_scenes) or VISUAL_REVIEW_REPORT,
+                    "summary": summary,
+                    "file": VISUAL_REVIEW_REPORT,
+                }
+            ]
+        )
+        from healthvideo.workflows import doctor_questions
+
+        doctor_questions.ask(
+            telemetry_root,
+            project.slug,
+            station="visual_review",
+            kind="medical_content",
+            question=f"Cảnh báo an toàn y khoa khi duyệt hình (revision {project.active_revision}): {summary}",
+            context=context,
+            options=[
+                {
+                    "id": "reopen_for_writer",
+                    "action": "revise_script",
+                    "label": "Mở lại để sửa kịch bản",
+                    "detail": (
+                        "Mở lại cổng y khoa về bước Biên kịch. "
+                        "Sửa lời dựa trên bằng chứng hiện có và nộp lại."
+                    ),
+                },
+                {
+                    "id": "reopen_for_evidence",
+                    "action": "reassess_evidence",
+                    "label": "Mở lại để rà bằng chứng",
+                    "detail": (
+                        "Mở lại cổng y khoa về bước Nghiên cứu. "
+                        "Rà lại nguồn trước khi sửa claim và nộp lại."
+                    ),
+                },
+            ],
+            allow_free_text=False,
+            incident=failure,
+        )
+        raise ValidationIncidentError(failure)
+
+    if not required_images.issubset(inspected_set):
+        missing = sorted(required_images - inspected_set)
+        raise _visual_review_report_error(
+            project.active_revision,
+            report_path,
+            "Agent must inspect all candidates and the rendered contact sheet",
+            details={"missing_count": len(missing), "missing_sample": missing[:10]},
+        )
+
+
+def _classify_visual_review_report_error(
+    artifact_root: Path,
+    revision: str,
+    error: Exception,
+) -> IncidentError | None:
+    """Convert visual_review report-consumption ValueError/TypeError into structured incidents."""
+    if isinstance(error, IncidentError):
+        return None
+    if isinstance(error, AgentEncodingError):
+        return encoding_error("produce", VISUAL_REVIEW_REPORT, error)
+    if not isinstance(error, (ValueError, TypeError, yaml.YAMLError)):
+        return None
+    report_path = artifact_root / VISUAL_REVIEW_REPORT
+    if not report_path.is_file():
+        return None
+    tb = error.__traceback__
+    while tb is not None:
+        frame = tb.tb_frame
+        if (
+            frame.f_globals.get("__name__") == "healthvideo.workflows.visual_review"
+            and frame.f_code.co_name in {
+                "_consume_report",
+                "validate_style_issues",
+                "_report_selection_mismatches",
+                "_archive_stale_selection",
+            }
+        ):
+            return _visual_review_report_error(revision, report_path, str(error))
+        tb = tb.tb_next
+    return None
 
 
 def _r5_runtime_incident_error(
@@ -1436,6 +1766,15 @@ def _produce_v2_inner(
     illustration_provider = select_provider() if has_illustrations else None
     illustration_station = illustration_provider_name(illustration_provider) if illustration_provider is not None else None
     uses_flux = illustration_station == "flux"
+    if should_generate_illustrations:
+        _preflight_visual_review_report(
+            layout.artifact_root,
+            telemetry_root=telemetry_root,
+            project=project,
+            storyboard=storyboard,
+            manifest=asset_manifest,
+            provider=illustration_provider,
+        )
     selected_illustrations: list[AssetRecord] = []
     with ExitStack() as illustration_stack:
         if has_illustrations and should_generate_illustrations:
@@ -1456,9 +1795,14 @@ def _produce_v2_inner(
                 generate=should_generate_illustrations, archived_prior=archived_prior, provider=illustration_provider,
                 postprocess_queue=selected_illustrations,
             )
-        except Exception:
+        except Exception as error:
             if archived_candidates is not None and not visual_index.is_file():
                 archived_candidates.replace(visual_index)
+            converted = _classify_visual_review_report_error(
+                layout.artifact_root, project.active_revision, error,
+            )
+            if converted is not None:
+                raise converted from error
             raise
     if uses_flux and should_generate_illustrations:
         gc.collect()
