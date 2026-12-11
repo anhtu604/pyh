@@ -45,6 +45,13 @@ _NUMBER_CHANGE = re.compile(
     r'|(?:đổi|sửa|thay|tăng|giảm|thêm|bỏ|xoá|xóa|change|replace|edit)\s+(?:\S+\s+){0,3}?'
     r'(?:claim|số liệu|lời đọc|lời thoại)'
     r'|(?:đổi|sửa|thay|tăng|giảm|change|replace)\s+(?:số\s+)?\d', re.IGNORECASE)
+_NEGATION = re.compile(r'(?:^|\s)(?:không|chẳng|đừng|chớ|cấm|not|no|never|don\'t|do not)(?:\s+\S+)?\s*$', re.IGNORECASE)
+
+
+def _changes_numbers(text: str) -> bool:
+    # "không đổi claim" keeps claims: a negated change verb is not a medical change.
+    return any(not _NEGATION.search(text[max(0, m.start() - 24):m.start()])
+               for m in _NUMBER_CHANGE.finditer(text or ''))
 
 
 AssignmentAction = Literal[
@@ -206,13 +213,13 @@ class CoordinatorReply(BaseModel):
 
 def guard(reply: CoordinatorReply) -> CoordinatorReply:
     updates: dict = {}
-    if reply.action == 'edit_production' and _NUMBER_CHANGE.search(reply.brief):
+    if reply.action == 'edit_production' and _changes_numbers(reply.brief):
         updates['action'] = 'edit_script'
     if reply.assignments:
         guarded = []
         changed = False
         for item in reply.assignments:
-            if item.action == 'edit_production' and _NUMBER_CHANGE.search(item.brief or item.task):
+            if item.action == 'edit_production' and _changes_numbers(item.brief or item.task):
                 guarded.append(item.model_copy(update={'action': 'edit_script'}))
                 changed = True
             else:
@@ -676,7 +683,7 @@ def run_coordinator(root: Path, message_id: str, *, invoke=invoke_with_failover)
                 report.unlink(missing_ok=True)
                 prompt += '\n## Vòng chuyên sâu\nĐiều tra kỹ rồi trả lời; escalate không còn tác dụng.\n'
             # Also guard against medical changes mentioned by the doctor but omitted in brief.
-            if _NUMBER_CHANGE.search(message['text']):
+            if _changes_numbers(message['text']):
                 if reply.action == 'edit_production':
                     reply = reply.model_copy(update={'action': 'edit_script'})
                 if reply.assignments:

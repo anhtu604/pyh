@@ -69,6 +69,20 @@ def test_guard_keeps_visual_edit_that_says_keep_claims():
     assert chat.guard(chat.CoordinatorReply(reply='OK', action='edit_production', brief=brief)).action == 'edit_production'
 
 
+@pytest.mark.parametrize('brief', [
+    # Real doctor message 2026-12-12 (PYH-001 S14/S15): negated claim change is a visual edit.
+    'Bỏ sơ đồ ở S14, S15, thay bằng muscle_protein_turnover như S13. Giữ nguyên lời đọc, không đổi claim.',
+    'Không thay đổi lời đọc hay claim; chỉ đổi hình S07.',
+])
+def test_guard_keeps_visual_edit_with_negated_claim_change(brief):
+    assert chat.guard(chat.CoordinatorReply(reply='OK', action='edit_production', brief=brief)).action == 'edit_production'
+
+
+def test_guard_still_downgrades_change_after_negated_one():
+    brief = 'Không đổi claim C01, nhưng sửa claim C02.'
+    assert chat.guard(chat.CoordinatorReply(reply='OK', action='edit_production', brief=brief)).action == 'edit_script'
+
+
 @pytest.mark.parametrize('output', ['reply: [', 'reply: OK\naction: approve', 'reply: OK\naction: edit_script', '[]', 'hello', ''])
 def test_bad_yaml_marks_message_failed_state_unchanged(tmp_path, project, output):
     before = (project / 'project.yaml').read_bytes()
