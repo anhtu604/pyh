@@ -1,0 +1,76 @@
+incident_key: 97fc49533c530a7ec313bc95878c0184ae7fc4524e87f1a92e843954e5bbaff9
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: product_review
+code: auto_resolution.review_budget.exhausted.product
+target:
+  file: reviews/review-budget.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: product
+input_hash: df7996fe4e59844baf0c0a201724e97eb65c7893cfd644b75ee8ca5341c2f7af
+klass: content_quality
+cause: 'Revision 002 đã dùng 13/13 lượt product review; bản chấm thứ 13 vẫn để mở
+  PR1-03, PR1-06 và PR1-07. Đây là điểm dừng ngân sách, không chứng minh lỗi đã được
+  sửa. Báo cáo chấm hiện hành mô tả S28 thiếu thẻ nguồn, clip dọc S10 chồng nhãn và
+  mốc chương trong bài đăng lệch thời gian.
+
+  PR1-03 (S28@05:36): Từ 05:36,2 đến 05:45,5 (S28_SH02 trên sheet-11.png ô 5–6 và
+  hook-transitions/sheet-12.png ô 0, khớp cảnh báo freeze 336,37–345,50s trong video-qa.json
+  và static run 8,5s trong motion-report.json), màn hình chỉ có thanh ''ESGE 2016
+  → Nội soi cấp cứu → Khuyến cáo mạnh → Bằng chứng thấp'' ở góc trên trái, ~95% khung
+  hình trống suốt ~9,1 giây và không hiện nội dung thẻ nguồn hướng dẫn ESGE 2016 (PMID
+  26862844) khi lời N28 nêu mức khuyến cáo và chất lượng bằng chứng.
+
+  Yêu cầu sửa: Trả coordinator mở hẹp storyboard S28 (tương tự cách đã sửa S21 và
+  S25 bằng StoryShot/TakeawayCard hoặc xử lý fallback ở component dùng chung) để hiển
+  thị đúng trang thẻ nguồn ESGE 2016 khớp lời đọc N28.
+
+  PR1-06 (S10@01:54): Trên bản dọc 9:16 CL01 ở đoạn tương ứng cảnh S10 (xác nhận trực
+  tiếp trên renders/review-frames/long/clips/CL01.png ô 3 — CL01 S10 00:32,6), thẻ
+  bước góc trên trái ''• Diện tích nhỏ'' đè lên nửa trên và dấu thanh của hộp nhãn
+  ''Thành thực quản'' khi hai nhãn đỉnh (''Thành thực quản'' và ''Khối thức ăn mềm'')
+  cùng xuất hiện.
+
+  Yêu cầu sửa: Trả coordinator lập brief kỹ thuật hạ thấp vùng vẽ sơ đồ hoặc dời vị
+  trí thẻ bước góc trái của ScaleChain ở khung dọc 9:16.
+
+  PR1-07 (posts): Mục ''Mốc thời gian'' trong youtube_description của posts/posts.yaml
+  (dòng 16–22: 00:00, 00:35, 01:23, 02:43, 03:43, 05:36) đang tính theo storyboard_start_frame
+  trước khi căn TTS nên lệch sớm 12–22 giây so với thời điểm thực trong renders/scene-timing.json
+  (S05=00:47, S09=01:37, S16=03:02, S21=04:05, S30=05:56).
+
+  Yêu cầu sửa: Cập nhật các mốc chương trong posts/posts.yaml dòng 16–22 khớp với
+  video_start_ms thực tế của S01 (00:00), S05 (00:47), S09 (01:37), S16 (03:02), S21
+  (04:05) và S30 (05:56).
+
+  Lượt chấm product: 13/13.
+
+  Phân loại: hết lượt chấm product là quyết định của bác sĩ (không đưa vào hàng đợi
+  sửa mã của dev_loop).'
+code_version: cc2f949
+status: open
+opened_at: '2026-12-11T04:34:58.622379+00:00'
+fixed_at: null
+fixed_by: null
+previous_fixes: []
+target_sha256: 2fe8c2450e795d3aa181d886355e0935474cef153bfbe837f7a2a185560c6c01
+evidence:
+- 'PR1-03: Từ 05:36,2 đến 05:45,5 (S28_SH02 trên sheet-11.png ô 5–6 và hook-transitions/sheet-12.png
+  ô 0, khớp cảnh báo freeze 336,37–345,50s trong video-qa.json và static run 8,5s
+  trong motion-report.json), màn hình chỉ có thanh ''ESGE 2016 → Nội soi cấp cứu →
+  Khuyến cáo mạnh → Bằng chứng thấp'' ở góc trên trái, ~95% khung hình trống suốt
+  ~9,1 giây và không hiện nội dung thẻ nguồn hướng dẫn ESGE 2016 (PMID 26862844) khi
+  lời N28 nêu mức khuyến cáo và chất lượng bằng chứng.'
+- 'PR1-06: Trên bản dọc 9:16 CL01 ở đoạn tương ứng cảnh S10 (xác nhận trực tiếp trên
+  renders/review-frames/long/clips/CL01.png ô 3 — CL01 S10 00:32,6), thẻ bước góc
+  trên trái ''• Diện tích nhỏ'' đè lên nửa trên và dấu thanh của hộp nhãn ''Thành
+  thực quản'' khi hai nhãn đỉnh (''Thành thực quản'' và ''Khối thức ăn mềm'') cùng
+  xuất hiện.'
+- 'PR1-07: Mục ''Mốc thời gian'' trong youtube_description của posts/posts.yaml (dòng
+  16–22: 00:00, 00:35, 01:23, 02:43, 03:43, 05:36) đang tính theo storyboard_start_frame
+  trước khi căn TTS nên lệch sớm 12–22 giây so với thời điểm thực trong renders/scene-timing.json
+  (S05=00:47, S09=01:37, S16=03:02, S21=04:05, S30=05:56).'
+- reviews/review-budget.yaml
+files: []

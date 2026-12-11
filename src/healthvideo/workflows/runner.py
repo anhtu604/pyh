@@ -87,6 +87,7 @@ from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
     POSTS_ARTIFACT,
     check_revision_posts,
+    sync_revision_post_chapters,
 )
 from healthvideo.workflows.guidance import (
     BRIEF_MAX_BYTES,
@@ -3852,6 +3853,10 @@ def _run_parallel_branches(
         if status != "ok":
             return status, log_p, (meta or {}).get("error"), (meta or {}).get("incident")
         pre_inc = (meta or {}).get("pre_incident")
+        if b_step == "posts":
+            rev_posts, _ = _revision_root_or_error(project_dir)
+            if rev_posts is not None:
+                sync_revision_post_chapters(rev_posts)
         nonstate_failure = _validate_nonstate_agent_step(deps, project_dir, b_step)
         if nonstate_failure is not None:
             problem = nonstate_failure.message
@@ -3925,6 +3930,10 @@ def _run_parallel_branches(
         return "waiting", len(branches)
     if any(outcomes[b_step][0] == "partial" for b_step in branches):
         return "partial", len(branches)
+    if "posts" in branches or "produce" in branches:
+        rev_sync, _ = _revision_root_or_error(project_dir)
+        if rev_sync is not None:
+            sync_revision_post_chapters(rev_sync)
     with _topic_lock(entry.slug):
         clear_model_resume(root, entry.slug)
     _mark_advanced(root, entry.slug, report)
@@ -4317,6 +4326,9 @@ def _run_topic(
                     elif need_shorts:
                         step = "shorts_plan"
                     elif deps.product_review_pending(project_dir):
+                        rev_sync, _ = _revision_root_or_error(project_dir)
+                        if rev_sync is not None:
+                            sync_revision_post_chapters(rev_sync)
                         try:
                             step = product_review.next_product_action(project_dir)
                         except (OSError, ValueError) as exc:
@@ -5131,6 +5143,10 @@ def _run_topic(
                         _record_outcome(report, entry.slug, "submitted")
                         _mark_advanced(root, entry.slug, report)
                 elif step in {"posts", "storyboard_design", "voice_prep", "shorts_plan"}:
+                    if step == "posts":
+                        rev_posts, _ = _revision_root_or_error(project_dir)
+                        if rev_posts is not None:
+                            sync_revision_post_chapters(rev_posts)
                     nonstate_failure = _validate_nonstate_agent_step(deps, project_dir, step)
                     if not nonstate_failure and station07_parts:
                         still_open = [

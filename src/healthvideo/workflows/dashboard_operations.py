@@ -511,6 +511,7 @@ def retry_project(
         if not decision_authorized:
             from healthvideo.workflows import incidents, repair_service
 
+            repair_service.reconcile_changed_production_rules(root, slug, layout)
             if any(ticket.get('slug') == slug and ticket.get('revision') in {None, expected_revision}
                    for ticket in incidents.open_tickets(root)):
                 raise ValueError('Dự án đang chờ dev lead xử lý phiếu kỹ thuật.')

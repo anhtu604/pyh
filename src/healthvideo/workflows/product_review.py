@@ -159,6 +159,144 @@ _POSTSET_KEYS = frozenset({
     'facebook_post',
     'youtube_community',
 })
+_BROKEN_RENDER_ISSUE_RE = re.compile(
+    r'màn\s+hình\s+đen|khung\s+(?:hình\s+)?đen|black\s+frame'
+    r'|mất\s+(?:tiếng|âm\s+thanh)|không\s+có\s+âm\s+thanh|audio\s+(?:missing|corrupt)'
+    r'|bản\s+dựng\s+hỏng|video\s+hỏng|(?:file|tệp)\s+hỏng|clip\s+hỏng'
+    r'|thiếu\s+(?:file|tệp|video|clip|âm\s+thanh|audio)|không\s+phát\s+được'
+    r'|\b(?:corrupt|unplayable)\b|missing\s+(?:file|video|clip|audio|asset)',
+    re.IGNORECASE,
+)
+_LOCKED_MEDICAL_PATH_RE = re.compile(
+    r'(?:^|/)(?:script/script\.yaml|evidence/(?:claims|ledger|records)\.yaml)(?::|$)',
+)
+
+
+def is_blocking_product_issue(issue: Mapping[str, Any]) -> bool:
+    """Return True when a Trạm 12 issue must still stop instead of becoming a video-gate warning."""
+    if not isinstance(issue, Mapping):
+        return True
+    if issue.get('blocking_safety') or issue.get('requires_medical_change'):
+        return True
+    if issue.get('kind', 'defect') == 'needs_new_visual':
+        return True
+    if issue.get('missing_files') or issue.get('broken_render'):
+        return True
+    if issue.get('fixable') is not True:
+        paths = [
+            str(issue.get('file') or ''),
+            *(
+                str(edit.get('path') or '')
+                for edit in (issue.get('edits') or ())
+                if isinstance(edit, Mapping)
+            ),
+        ]
+        if any(_LOCKED_MEDICAL_PATH_RE.search(path.replace('\\', '/')) for path in paths):
+            return True
+    return bool(_BROKEN_RENDER_ISSUE_RE.search(str(issue.get('problem') or '')))
+
+
+def exhausted_presentation_warnings_for_revision(
+    revision_root: Path,
+    *,
+    project_dir: Path | None = None,
+    recover: bool = True,
+) -> tuple[bool, list[dict[str, Any]]]:
+    """Return ``(eligible, warning_issues)`` when Trạm 12 is out of budget with presentation-only issues.
+
+    Fail closed on missing/broken/stale renders, invalid video QA, missing/stale medical approval,
+    invalid posts, excessive decisions, or any safety/medical/broken-render open issue.
+    """
+    from healthvideo.domain.posts import is_chapter_timestamp_issue
+    from healthvideo.workflows import gate_review
+    from healthvideo.workflows.external_revision import is_external
+
+    if is_external(revision_root) or not review_budget.enabled(revision_root):
+        return False, []
+    if recover:
+        review_budget.recover_results(revision_root)
+    status = review_budget.review_budget_status(revision_root, 'product')
+    if not status['exhausted']:
+        return False, []
+
+    rounds = _log(revision_root)['rounds']
+    if not recover:
+        rounds = [*rounds, *review_budget.unprojected_results(revision_root, 'product', rounds)]
+    if not rounds:
+        return False, []
+    latest = rounds[-1]
+    if latest.get('passed') is True:
+        return False, []
+
+    try:
+        report = ProductReviewReport.model_validate({
+            key: latest[key] for key in ProductReviewReport.model_fields if key in latest
+        })
+        style_required = style_a_active(revision_root)
+        unchecked = _recorded_unverified_criteria(latest)
+        _validated(
+            report,
+            allow_legacy=not style_required,
+            style_required=style_required,
+            unverified_criteria=unchecked,
+        )
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return False, []
+    if len(report.decisions) > MAX_DECISIONS:
+        return False, []
+
+    if not (revision_root / 'renders/video.mp4').is_file() or not (revision_root / RENDER_MANIFEST).is_file():
+        return False, []
+    if project_dir is not None and (project_dir / 'project.yaml').is_file() and render_is_stale(project_dir):
+        return False, []
+    if gate_review.video_qa_blockers(revision_root):
+        return False, []
+    try:
+        gate_review.require_current_approval(
+            revision_root,
+            GateKind.MEDICAL,
+            missing_error='Thiếu phê duyệt y khoa.',
+            kind_error='Hồ sơ phê duyệt y khoa không hợp lệ.',
+            stale_error='Phê duyệt y khoa đã hết hiệu lực.',
+        )
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return False, []
+    if gate_review.check_revision_posts(revision_root, require_medical_approval=False):
+        return False, []
+
+    open_issues = auto_resolution.review_issues(revision_root, 'product')
+    statuses = latest.get('issue_statuses') or {}
+    for raw_issue in latest.get('issues') or ():
+        if not isinstance(raw_issue, Mapping):
+            continue
+        iid = str(raw_issue.get('issue_id') or '')
+        if iid and statuses.get(iid) == 'resolved':
+            continue
+        if is_blocking_product_issue(raw_issue):
+            return False, []
+    if any(is_blocking_product_issue(issue) for issue in open_issues):
+        return False, []
+
+    chapters_synced = gate_review.revision_post_chapters_synced(revision_root)
+    warnings = [
+        dict(issue)
+        for issue in open_issues
+        if not (is_chapter_timestamp_issue(issue) and chapters_synced)
+    ]
+    return True, warnings
+
+
+def exhausted_presentation_warnings_eligible(
+    project: Path,
+    *,
+    recover: bool = True,
+) -> tuple[bool, list[dict[str, Any]]]:
+    """Check whether ``project`` can advance from an exhausted Trạm 12 to the video gate with warnings."""
+    return exhausted_presentation_warnings_for_revision(
+        _root(project),
+        project_dir=project,
+        recover=recover,
+    )
 
 
 class ProductIssue(BaseModel):
@@ -899,9 +1037,31 @@ def next_product_action(
         if blocked is not None:
             raise ValueError(blocked)
         if review_budget.enabled(rev):
+            if (
+                review_budget.review_budget_status(rev, 'product')['exhausted']
+                and exhausted_presentation_warnings_eligible(project)[0]
+            ):
+                if create_question:
+                    from healthvideo.workflows.gate_review import (
+                        sync_revision_post_chapters,
+                    )
+
+                    sync_revision_post_chapters(rev)
+                return 'submit_video'
             review_budget.require_available(rev, 'product')
         return 'product_review'
     if not latest['passed'] and review_budget.enabled(rev):
+        if (
+            review_budget.review_budget_status(rev, 'product')['exhausted']
+            and exhausted_presentation_warnings_eligible(project)[0]
+        ):
+            if create_question:
+                from healthvideo.workflows.gate_review import (
+                    sync_revision_post_chapters,
+                )
+
+                sync_revision_post_chapters(rev)
+            return 'submit_video'
         review_budget.require_available(rev, 'product')
     new_visuals = [item for item in latest['issues'] if item.get('kind') == 'needs_new_visual']
     if new_visuals and not any(item.get('blocking_safety') for item in latest['issues']):
@@ -997,6 +1157,8 @@ def require_passed_review(project: Path, *, root: Path | None = None, recover: b
         raise ValueError('Trạm 12 chưa có kết quả kiểm định sản phẩm.')
     latest = rounds[-1]
     if latest.get('render_sha256') != render_hash(project):
+        if exhausted_presentation_warnings_eligible(project, recover=recover)[0]:
+            return
         raise ValueError('Trạm 12 cần kiểm định lại bản dựng hiện hành.')
     report = ProductReviewReport.model_validate({
         key: latest[key] for key in ProductReviewReport.model_fields if key in latest
@@ -1022,6 +1184,8 @@ def require_passed_review(project: Path, *, root: Path | None = None, recover: b
         and not any(i.blocking_safety for i in report.issues)
         and _has_doctor_video_gate_override(project, latest, root=root)
     ):
+        return
+    if exhausted_presentation_warnings_eligible(project, recover=recover)[0]:
         return
     blocking = criteria_for_revision(rev_root)
     if (latest.get('passed') is not True

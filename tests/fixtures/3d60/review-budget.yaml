@@ -1,0 +1,1051 @@
+version: 1
+stages:
+  product:
+  - event_id: 64b37d50ba174f0b916bfbabdf5da3ec
+    consumed_at: '2026-11-29T04:52:49.307774+00:00'
+    report_sha256: 8b0e084231b845cdc6a0fcd8ef89b0e7016b906e4f89538aba123f6c7bb133df
+    report_path: reviews/product-review.yaml
+    input_sha256: 8bb442fd6ae4d18cd878f4e8293427beefb809ff2cd78a89215714e505e707d2
+    recorded_result:
+      round: 1
+      render_sha256: 8bb442fd6ae4d18cd878f4e8293427beefb809ff2cd78a89215714e505e707d2
+      passed: false
+      scores:
+        hinh_khop_loi: 2
+        hinh_ro: 2
+        nhip_dung: 2
+        am_thanh_phu_de: 5
+        mo_ket: 4
+        bai_dang: 7
+        dung_phong_cach_pyh: 2
+      summary: Round 1 summary
+      issues: &id001
+      - issue_id: PR1-01
+        at: S05@00:48
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-02
+        at: S06@01:00
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-03
+        at: S05@00:47
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-04
+        at: S28@05:33
+        criterion: am_thanh_phu_de
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-05
+        at: S01@00:00
+        criterion: mo_ket
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S05@00:48
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      budget_event_id: 64b37d50ba174f0b916bfbabdf5da3ec
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id001
+  - event_id: 253b8efcd044491db955894045ac564a
+    consumed_at: '2026-11-29T09:51:39.209002+00:00'
+    report_sha256: 5a59d0ebf17b097c288db8be787a818bc2acb162d790d6d0e41f23926dcdc828
+    report_path: reviews/product-review.yaml
+    input_sha256: ffe96409b20a3e0cb28ee156d94e1368a8d2b474a7b6083495f64cdc87e81fa6
+    recorded_result:
+      round: 2
+      render_sha256: ffe96409b20a3e0cb28ee156d94e1368a8d2b474a7b6083495f64cdc87e81fa6
+      passed: false
+      scores:
+        hinh_khop_loi: 4
+        hinh_ro: 4
+        nhip_dung: 3
+        am_thanh_phu_de: 5
+        mo_ket: 4
+        bai_dang: 7
+        dung_phong_cach_pyh: 3
+      summary: Round 2 summary
+      issues: &id002
+      - issue_id: PR1-01
+        at: S05@00:48
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-02
+        at: S06@01:00
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-03
+        at: S05@00:47
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-04
+        at: S28@05:33
+        criterion: am_thanh_phu_de
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-05
+        at: S01@00:00
+        criterion: mo_ket
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S05@00:48
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      budget_event_id: 253b8efcd044491db955894045ac564a
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id002
+  - event_id: 735cc726510b4016b2754cd013c5aaab
+    consumed_at: '2026-11-30T01:22:16.614538+00:00'
+    report_sha256: 6e0f970faf5965d591016e648d8991e230bce822a279d4886d9131ff63da7849
+    report_path: reviews/product-review.yaml
+    input_sha256: c79bb72406e39b0934ea1c5df9e9633ebdc71d2f3ce8225d0a2b8b366e09bfc3
+    recorded_result:
+      round: 3
+      render_sha256: c79bb72406e39b0934ea1c5df9e9633ebdc71d2f3ce8225d0a2b8b366e09bfc3
+      passed: false
+      scores:
+        hinh_khop_loi: 5
+        hinh_ro: 7
+        nhip_dung: 4
+        am_thanh_phu_de: 7
+        mo_ket: 7
+        bai_dang: 7
+        dung_phong_cach_pyh: 5
+      summary: Round 3 summary
+      issues: &id003
+      - issue_id: PR1-01
+        at: S05@00:48
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-03
+        at: S05@00:47
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S05@00:48
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      budget_event_id: 735cc726510b4016b2754cd013c5aaab
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id003
+  - event_id: 84bec25f1cb64202a385002d4102b6de
+    consumed_at: '2026-12-04T06:06:47.972073+00:00'
+    report_sha256: 3dde5fb12fd1bca4d4908fa8cb0fc966dcf3dc58abe6cb3cc96e0662db6965d5
+    report_path: reviews/product-review.yaml
+    input_sha256: edb995072f3d9250eec3e0fd1c494aae318b38305e876a1d746e4d14cbf396d9
+    recorded_result:
+      round: 4
+      render_sha256: edb995072f3d9250eec3e0fd1c494aae318b38305e876a1d746e4d14cbf396d9
+      passed: false
+      scores:
+        hinh_khop_loi: 7
+        hinh_ro: 7
+        nhip_dung: 4
+        am_thanh_phu_de: 7
+        mo_ket: 7
+        bai_dang: 7
+        dung_phong_cach_pyh: 5
+      summary: Round 4 summary
+      issues: &id004
+      - issue_id: PR1-03
+        at: S05@00:47
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S05@00:48
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      budget_event_id: 84bec25f1cb64202a385002d4102b6de
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id004
+  - event_id: 7f88876fdcfe42079fcc0837cfb4f117
+    consumed_at: '2026-12-05T06:06:40.307365+00:00'
+    report_sha256: dd17a53fee6702417249da43cac0d9cd85b64ebedac09ca580998e15910f9ad5
+    report_path: reviews/product-review.yaml
+    input_sha256: 08584616ca3c8cd68946d72a76e5a42d3277e3b6400c2d4eb591bd59db8903ff
+    recorded_result:
+      round: 5
+      render_sha256: 08584616ca3c8cd68946d72a76e5a42d3277e3b6400c2d4eb591bd59db8903ff
+      passed: false
+      scores:
+        hinh_khop_loi: 5
+        hinh_ro: 8
+        nhip_dung: 4
+        am_thanh_phu_de: 5
+        mo_ket: 7
+        bai_dang: 6
+        dung_phong_cach_pyh: 5
+      summary: Round 5 summary
+      issues: &id005
+      - issue_id: PR1-01
+        at: S21–S27
+        criterion: hinh_khop_loi
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-02
+        at: S01–S04
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-03
+        at: S21–S27
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-04
+        at: S13@01:04
+        criterion: am_thanh_phu_de
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-05
+        at: posts
+        criterion: bai_dang
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S09–S20
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-07
+        at: S01@00:00
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      budget_event_id: 7f88876fdcfe42079fcc0837cfb4f117
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id005
+  - event_id: 4e8b12528dfb4830aa075c9b4b8a696a
+    consumed_at: '2026-12-05T13:46:14.528505+00:00'
+    report_sha256: 963c4317020711d7459f945818416a832eb7a21bc8ea5cb4bee806aefbd1a7eb
+    report_path: reviews/product-review.yaml
+    input_sha256: 090da942d55c754b41d9f0243424fea2dcf5b86756bb8c5d14324f8b5983de89
+    recorded_result:
+      round: 6
+      render_sha256: 090da942d55c754b41d9f0243424fea2dcf5b86756bb8c5d14324f8b5983de89
+      passed: false
+      scores:
+        hinh_khop_loi: 5
+        hinh_ro: 8
+        nhip_dung: 4
+        am_thanh_phu_de: 7
+        mo_ket: 6
+        bai_dang: 7
+        dung_phong_cach_pyh: 5
+      summary: Round 6 summary
+      issues: &id006
+      - issue_id: PR-01
+        at: S01–S04
+        criterion: hinh_khop_loi
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-02
+        at: S21–S29
+        criterion: nhip_dung
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-03
+        at: S30–S32
+        criterion: hinh_khop_loi
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-04
+        at: S01–S04
+        criterion: mo_ket
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-05
+        at: S21–S29
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-06
+        at: S06@01:05
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      budget_event_id: 4e8b12528dfb4830aa075c9b4b8a696a
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id006
+  - event_id: e56906b615f24f32821191a9ad3e4f8a
+    consumed_at: '2026-12-05T16:59:27.541363+00:00'
+    report_sha256: 16e94fab996cdc4bba1348dabbfe952cf3d677fb566b59bf282e8bcb16fbb0bd
+    report_path: reviews/product-review.yaml
+    input_sha256: cb0453ac31e7f8133860329119950e4c2a2ae131efeecff93623ad3d8201f6fb
+    recorded_result:
+      round: 7
+      render_sha256: cb0453ac31e7f8133860329119950e4c2a2ae131efeecff93623ad3d8201f6fb
+      passed: false
+      scores:
+        hinh_khop_loi: 5
+        hinh_ro: 8
+        nhip_dung: 4
+        am_thanh_phu_de: 7
+        mo_ket: 6
+        bai_dang: 7
+        dung_phong_cach_pyh: 5
+      summary: Round 7 summary
+      issues: &id007
+      - issue_id: PR-01
+        at: S01–S04
+        criterion: hinh_khop_loi
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-02
+        at: S21–S29
+        criterion: nhip_dung
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-03
+        at: S30–S32
+        criterion: hinh_khop_loi
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-04
+        at: S01–S04
+        criterion: mo_ket
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-05
+        at: S21–S29
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-06
+        at: S06@01:05
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      budget_event_id: e56906b615f24f32821191a9ad3e4f8a
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id007
+  - event_id: add8b90dd1bb4ea18e0c5b8ea4687252
+    consumed_at: '2026-12-06T01:53:09.310587+00:00'
+    report_sha256: 538676df17630a9892c0bf6bc1f728682b42825f1fcc2189e2138430c1102856
+    report_path: reviews/product-review.yaml
+    input_sha256: 432c91faac910c37ea5b3b85ca8fa69ebe8d4fb62f7908550cdce2921b45bc5e
+    recorded_result:
+      round: 8
+      render_sha256: 432c91faac910c37ea5b3b85ca8fa69ebe8d4fb62f7908550cdce2921b45bc5e
+      passed: false
+      scores:
+        am_thanh_phu_de: 7
+        bai_dang: 7
+        dung_phong_cach_pyh: 5
+        hinh_khop_loi: 5
+        hinh_ro: 8
+        mo_ket: 6
+        nhip_dung: 4
+      summary: Round 8 summary
+      issues: &id008
+      - issue_id: PR-01
+        at: S01–S04
+        criterion: hinh_khop_loi
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-02
+        at: S21–S29
+        criterion: nhip_dung
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-03
+        at: S30–S32
+        criterion: hinh_khop_loi
+        kind: needs_new_visual
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-04
+        at: S01–S04
+        criterion: mo_ket
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-05
+        at: S21–S29
+        criterion: dung_phong_cach_pyh
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR-06
+        at: S06@01:05
+        criterion: nhip_dung
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      budget_event_id: add8b90dd1bb4ea18e0c5b8ea4687252
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id008
+  - event_id: 21ffbce7982547558ba13864a7524ce9
+    consumed_at: '2026-12-11T01:43:31.881728+00:00'
+    report_sha256: 3b9bf643ef2c336dec4d373ddd00ef4c4ea1ee883dae0b50c34f63ca0de3f941
+    report_path: reviews/product-review.yaml
+    input_sha256: afe7b0a0004c1f479e5429f59211002d067b8341cc63e32c8bdeb32cd3498bfc
+    recorded_result:
+      round: 9
+      render_sha256: afe7b0a0004c1f479e5429f59211002d067b8341cc63e32c8bdeb32cd3498bfc
+      passed: false
+      scores:
+        hinh_khop_loi: 6
+        hinh_ro: 7
+        nhip_dung: 7
+        am_thanh_phu_de: 8
+        mo_ket: 9
+        bai_dang: 8
+        dung_phong_cach_pyh: 8
+      summary: Round 9 summary
+      issues: &id009
+      - issue_id: PR1-01
+        at: S21@04:09
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-02
+        at: S25@04:58
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-03
+        at: S28@05:36
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-04
+        at: S02@00:24
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-05
+        at: S04@00:40
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S10@01:54
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-07
+        at: posts
+        criterion: bai_dang
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: true
+      budget_event_id: 21ffbce7982547558ba13864a7524ce9
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id009
+  - event_id: cc7dd4c4e6e64772bd13192033b9503f
+    consumed_at: '2026-12-11T02:42:46.241028+00:00'
+    report_sha256: 20a66d743fa50ff72ec98e21118fb75acc4f3028ff1c71c5d72126b0d6de092f
+    report_path: reviews/product-review.yaml
+    input_sha256: 999285816e18b2d09f9b7c8b4a668ae15c8db1d277e8bdf0a1c348f11f640ada
+    recorded_result:
+      round: 10
+      render_sha256: 999285816e18b2d09f9b7c8b4a668ae15c8db1d277e8bdf0a1c348f11f640ada
+      passed: false
+      scores:
+        hinh_khop_loi: 6
+        hinh_ro: 7
+        nhip_dung: 7
+        am_thanh_phu_de: 8
+        mo_ket: 9
+        bai_dang: 8
+        dung_phong_cach_pyh: 8
+      summary: Round 10 summary
+      issues: &id010
+      - issue_id: PR1-01
+        at: S21@04:09
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-02
+        at: S25@04:58
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-03
+        at: S28@05:36
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-05
+        at: S04@00:40
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S10@01:54
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-07
+        at: posts
+        criterion: bai_dang
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: true
+      budget_event_id: cc7dd4c4e6e64772bd13192033b9503f
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id010
+  - event_id: e837fe7cdeb24616b585e602034fbd5c
+    consumed_at: '2026-12-11T03:16:00.898192+00:00'
+    report_sha256: e7d580576bc377cceabbdbf5376fdc6bad81825aefa97b90b948b1dbc5e500cb
+    report_path: reviews/product-review.yaml
+    input_sha256: e61c3752d2190002882ce04747f0dd59f0618489054965f73b07245c7e6a3885
+    recorded_result:
+      round: 11
+      render_sha256: e61c3752d2190002882ce04747f0dd59f0618489054965f73b07245c7e6a3885
+      passed: false
+      scores:
+        hinh_khop_loi: 6
+        hinh_ro: 7
+        nhip_dung: 7
+        am_thanh_phu_de: 8
+        mo_ket: 9
+        bai_dang: 8
+        dung_phong_cach_pyh: 8
+      summary: Round 11 summary
+      issues: &id011
+      - issue_id: PR1-02
+        at: S25@04:58
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-03
+        at: S28@05:36
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-05
+        at: S04@00:40
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S10@01:54
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-07
+        at: posts
+        criterion: bai_dang
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: true
+      budget_event_id: e837fe7cdeb24616b585e602034fbd5c
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id011
+  - event_id: 53b5fd07c21a4ad4bd2c260710f74041
+    consumed_at: '2026-12-11T03:37:51.012570+00:00'
+    report_sha256: 26df76603dc9b8eb9ab260c19bec559823c4e638e83f36bb5c518683d1d669b0
+    report_path: reviews/product-review.yaml
+    input_sha256: 98681524ff86ce871687800de50cf032d4bc7dd1b7c1ad747960b8ae99e01947
+    recorded_result:
+      round: 12
+      render_sha256: 98681524ff86ce871687800de50cf032d4bc7dd1b7c1ad747960b8ae99e01947
+      bundle_sha256: fd2275823ddb21d59a78e88351f28ae2c6afc2f9022262b3a05130b888bb395b
+      rubric_version: product:17f87fcd9c8eda21
+      passed: false
+      scores:
+        am_thanh_phu_de: 8
+        bai_dang: 8
+        dung_phong_cach_pyh: 8
+        hinh_khop_loi: 6
+        hinh_ro: 7
+        mo_ket: 9
+        nhip_dung: 7
+      summary: Round 12 summary
+      issues: &id012
+      - issue_id: PR1-02
+        at: S25@04:58
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-03
+        at: S28@05:36
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-06
+        at: S10@01:54
+        criterion: hinh_ro
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: false
+      - issue_id: PR1-07
+        at: posts
+        criterion: bai_dang
+        kind: defect
+        problem: Prior round issue
+        fix: Fix
+        fixable: true
+      overall: 'Vòng duyệt từng phần: đã đóng PR1-05 tại S04 (nhãn bước ''• Xuống
+        họng'' 1 dòng tách rõ khỏi hộp nhãn ''Thành thực quản'' trên sheet-02.png
+        ô 2); còn mở 4 lỗi PR1-02 (S25 khung trống ~10s), PR1-03 (S28 khung trống
+        ~9,1s), PR1-06 (CL01 9:16 S10 nhãn bước đè hộp ''Thành thực quản'') và PR1-07
+        (mốc thời gian posts.yaml lệch scene-timing.json).'
+      budget_event_id: 53b5fd07c21a4ad4bd2c260710f74041
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id012
+  - event_id: b4857d32fae744f5be5617e8b4a8e99d
+    consumed_at: '2026-12-11T03:54:10.320962+00:00'
+    report_sha256: 71d037fbe981919e831dff41e2e596d55922e6ecf57ecff61ca82ba6700595af
+    report_path: reviews/product-review.yaml
+    input_sha256: 066dada7b76ea7cc70663ba11892e094bf4875e91595f4ec8fe50c1d5f065c5c
+    recorded_result:
+      round: 13
+      render_sha256: 066dada7b76ea7cc70663ba11892e094bf4875e91595f4ec8fe50c1d5f065c5c
+      bundle_sha256: cb17dd6a03694b9ac67d344557880873ca7438180f056952703e77ee9c7cd754
+      rubric_version: product:17f87fcd9c8eda21
+      passed: false
+      scores:
+        hinh_khop_loi: 6
+        hinh_ro: 7
+        nhip_dung: 7
+        am_thanh_phu_de: 8
+        mo_ket: 9
+        bai_dang: 8
+        dung_phong_cach_pyh: 8
+      summary: '1. Quan sát từ contact sheet định kỳ và hook-transitions (video_sha256:
+        58a805701b81de33a104f08a324a22a5a681f2cf5e84cb14da3b929293604410): Cảnh S25
+        (sheet-10.png ô 2–5, hook-transitions/sheet-10.png ô 5–7, hook-transitions/sheet-11.png
+        ô 0) đã khắc phục dứt điểm PR1-02, hiển thị trang ''CẬP NHẬT BẰNG CHỨNG''
+        với mục ''Tổng quan Li & cs (2025)'' nổi bật theo nhịp đọc và thanh ''CHỐT
+        | Xuất bản 23/04/2025: ca và chuỗi ca'', không gây lệch ngữ cảnh ở S24 hay
+        S26. Ngược lại, PR1-03 tại S28 (sheet-11.png ô 5–6, hook-transitions/sheet-12.png
+        ô 0) vẫn chưa được sửa: từ 05:36,2 đến 05:45,5 thân khung hình trống ~95%
+        suốt ~9,1 giây, chỉ hiện thanh tiến trình nhỏ ở góc trên trái và thiếu nội
+        dung thẻ nguồn ESGE 2016. Rà tổng thể ngắn các trang mở đầu, cơ chế và kết
+        (sheet-01, 02, 04, 06, 08, 09, 12, 16; hook-transitions/sheet-01) nhất quán
+        với Chuẩn phong cách PYH Hướng A, không phát sinh lỗi an toàn y khoa mới.
+
+        2. Quan sát từ 6 khung đơn 720p (keyframes_720p/keyframe-01.png đến keyframe-06.png):
+        Toàn bộ 6 khung (gồm keyframe-04.png tại 302,433s thuộc S25) hiển thị chữ
+        Be Vietnam Pro rõ nét ở độ phân giải 720p, đầy đủ dấu tiếng Việt, không chồng
+        cắt chữ trên khung ngang 16:9, bảng màu đúng chuẩn off_white/navy/teal/yellow.
+
+        3. Quan sát từ clip_sheets dọc 9:16 (clips/CL01.png): Phụ đề của clip CL01
+        nằm gọn trong vùng an toàn 9:16, không đè mascot hay nguồn; tuy nhiên tại
+        ô 3 (CL01 S10 00:32,6), lỗi PR1-06 vẫn còn mở do thẻ bước ''• Diện tích nhỏ''
+        đè lên nửa trên và dấu thanh của hộp nhãn ''Thành thực quản''.
+
+        4. Đối chiếu bài đăng và dữ liệu QA (posts/posts.yaml, renders/scene-timing.json,
+        reviews/video-qa.json, reviews/pronunciation-qa.json, reviews/presentation-warnings.json,
+        motion-report.json): Lỗi PR1-07 vẫn mở vì mục ''Mốc thời gian'' ở dòng 16–22
+        trong posts/posts.yaml vẫn giữ mốc cũ (00:00, 00:35, 01:23, 02:43, 03:43,
+        05:36) thay vì video_start_ms thực tế (00:00, 00:47, 01:37, 03:02, 04:05,
+        05:56). Tệp presentation-warnings.json không có cảnh báo (warnings: []); video-qa.json
+        không còn cảnh báo freeze ở S25 (chỉ còn cảnh báo freeze 336,37–345,50s tại
+        S28), độ lớn âm thanh bản dài đạt -14,0 LUFS (true peak -0,8 dBTP), bản dọc
+        CL01 ở mức -16,3 LUFS (warn), pronunciation.blocking_count = 0.
+
+        5. Phần chưa nghe/xem trực tiếp: Chưa có công cụ nghe trực tiếp audio để xác
+        nhận phát âm TTS các từ viết tắt/ngoại ngữ (''ESGE'', ''voucher'', ''CT'',
+        ''like/subscribe''), các cụm ''mắt tia X'', ''Li'', ''milimét'', độ tự nhiên
+        giọng đọc tốc độ 1,18x tại S31 và CL01_O, và chưa xem phát video MP4 liên
+        tục 30fps; giữ nguyên 4 mục unverified (PR1-08 đến PR1-11) để bác sĩ kiểm
+        tại cổng duyệt video.'
+      issues: &id013
+      - at: S28@05:36
+        criterion: hinh_khop_loi
+        kind: defect
+        problem: Từ 05:36,2 đến 05:45,5 (S28_SH02 trên sheet-11.png ô 5–6 và hook-transitions/sheet-12.png
+          ô 0, khớp cảnh báo freeze 336,37–345,50s trong video-qa.json và static run
+          8,5s trong motion-report.json), màn hình chỉ có thanh 'ESGE 2016 → Nội soi
+          cấp cứu → Khuyến cáo mạnh → Bằng chứng thấp' ở góc trên trái, ~95% khung
+          hình trống suốt ~9,1 giây và không hiện nội dung thẻ nguồn hướng dẫn ESGE
+          2016 (PMID 26862844) khi lời N28 nêu mức khuyến cáo và chất lượng bằng chứng.
+        fix: Trả coordinator mở hẹp storyboard S28 (tương tự cách đã sửa S21 và S25
+          bằng StoryShot/TakeawayCard hoặc xử lý fallback ở component dùng chung)
+          để hiển thị đúng trang thẻ nguồn ESGE 2016 khớp lời đọc N28.
+        fixable: false
+        issue_id: PR1-03
+        blocking_safety: false
+        edits: []
+      - at: S10@01:54
+        criterion: hinh_ro
+        kind: defect
+        problem: Trên bản dọc 9:16 CL01 ở đoạn tương ứng cảnh S10 (xác nhận trực tiếp
+          trên renders/review-frames/long/clips/CL01.png ô 3 — CL01 S10 00:32,6),
+          thẻ bước góc trên trái '• Diện tích nhỏ' đè lên nửa trên và dấu thanh của
+          hộp nhãn 'Thành thực quản' khi hai nhãn đỉnh ('Thành thực quản' và 'Khối
+          thức ăn mềm') cùng xuất hiện.
+        fix: Trả coordinator lập brief kỹ thuật hạ thấp vùng vẽ sơ đồ hoặc dời vị
+          trí thẻ bước góc trái của ScaleChain ở khung dọc 9:16.
+        fixable: false
+        issue_id: PR1-06
+        blocking_safety: false
+        edits: []
+        evidence_frames:
+        - reviews/product/evidence/r13-PR1-06-01-S10.png
+        - reviews/product/evidence/r13-PR1-06-02-S10.png
+        verification_note: 'Đã xác nhận lỗi qua model nhẹ (tier bulk): Hai ảnh trích
+          xuất r13-PR1-06-01-S10.png và r13-PR1-06-02-S10.png là khung ngang 16:9
+          (không chồng lấn), nhưng kiểm tra trực tiếp renders/review-frames/long/clips/CL01.png
+          (ô 3 — CL01 S10 00:32.6) đúng như lời tố cho thấy thẻ ''• Diện tích nhỏ''
+          thực sự đè lên nửa trên và dấu thanh của hộp nhãn ''Thành thực quản''.'
+      - at: posts
+        criterion: bai_dang
+        kind: defect
+        problem: 'Mục ''Mốc thời gian'' trong youtube_description của posts/posts.yaml
+          (dòng 16–22: 00:00, 00:35, 01:23, 02:43, 03:43, 05:36) đang tính theo storyboard_start_frame
+          trước khi căn TTS nên lệch sớm 12–22 giây so với thời điểm thực trong renders/scene-timing.json
+          (S05=00:47, S09=01:37, S16=03:02, S21=04:05, S30=05:56).'
+        fix: Cập nhật các mốc chương trong posts/posts.yaml dòng 16–22 khớp với video_start_ms
+          thực tế của S01 (00:00), S05 (00:47), S09 (01:37), S16 (03:02), S21 (04:05)
+          và S30 (05:56).
+        fixable: true
+        issue_id: PR1-07
+        blocking_safety: false
+        edits:
+        - path: projects/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/revisions/002/posts/posts.yaml
+          start_line: 16
+          end_line: 22
+      dropped_issues: []
+      checked:
+      - Chạy healthvideo step review-frames --every 4 trên bản dựng hiện hành (video_sha256
+        58a805701b81de33a104f08a324a22a5a681f2cf5e84cb14da3b929293604410, render_input_sha256
+        3950e3273a5e84d4839b788653ba77b16b9ae6844915b619cdff6ccd831e72ae).
+      - Mở và kiểm trực tiếp các contact sheet cảnh có issue, cảnh kề và mẫu tổng
+        thể gồm sheet-01.png, sheet-02.png, sheet-04.png, sheet-06.png, sheet-08.png,
+        sheet-09.png, sheet-10.png, sheet-11.png, sheet-12.png, sheet-16.png cùng
+        hook-transitions/sheet-01.png, sheet-10.png, sheet-11.png, sheet-12.png.
+      - Mở và soi độ nét chữ tiếng Việt ở 720p trên đủ 6 khung đơn keyframes-720p/keyframe-01.png
+        đến keyframe-06.png (gồm keyframe-04.png tại 302,433s thuộc S25).
+      - Mở và kiểm trực tiếp bố cục 9:16 cùng vùng an toàn phụ đề trên clips/CL01.png
+        (xác nhận lỗi chồng nhãn PR1-06 tại ô 3 — CL01 S10 00:32,6).
+      - Đọc và đối chiếu reviews/presentation-warnings.json (warnings rỗng), reviews/video-qa.json,
+        reviews/pronunciation-qa.json, motion-report.json, script/voice-prep.yaml,
+        renders/scene-timing.json, storyboard/storyboard.yaml (S21–S29) và posts/posts.yaml
+        (dòng 16–22).
+      decisions:
+      - id: D1
+        where: S16@03:04
+        question: Với các cảnh sơ đồ tương quan thực quản – cung động mạch chủ (S03,
+          S16, S18, S20, S23, S29) đang dùng component 2D mới chưa duyệt esophagus_aortic_arch_impaction,
+          bác sĩ muốn giữ lược đồ 2D hiện tại hay chỉnh lại hình thái cung động mạch
+          chủ / chuyển sang anatomy_3d?
+        why_hard: Component mới esophagus_aortic_arch_impaction thể hiện đúng ý định
+          tính của claim M01 và M05 rằng chỉ đoạn hẹp giữa của thực quản nằm sát mạch
+          lớn, nhưng hình vẽ 2D để nhánh lên của ống chữ U 'Cung động mạch chủ' cắt
+          cụt ngay sát thành bên thực quản có thể làm người xem hiểu nhầm hình thái
+          giải phẫu so với mô hình 3D chuẩn ở S05–S06.
+        options:
+        - id: D1-O1
+          label: Chỉnh hình học cung động mạch chủ liền mạch hoặc đồng bộ sang anatomy_3d
+          effect: Lập brief kỹ thuật chỉnh SVG esophagus_aortic_arch_impaction (hoặc
+            mở hẹp storyboard dùng anatomy_3d như S05–S06) để cung động mạch chủ vòng
+            liên tục sát vách thực quản, giữ nguyên lời đọc và claim M01, M05.
+          recommended: true
+          keep: false
+        - id: D1-O2
+          label: Giữ lược đồ 2D hiện tại như ký hiệu định tính sau khi đã xem 3D ở
+            S05–S06
+          effect: Chấp nhận component esophagus_aortic_arch_impaction hiện hành cho
+            S03, S16, S18, S20, S23, S29 không cần dựng lại phần sơ đồ này; giữ nguyên
+            lời đọc và claim M01, M05.
+          recommended: false
+          keep: true
+      issue_statuses:
+        PR1-01: resolved
+        PR1-02: resolved
+        PR1-03: still_open
+        PR1-04: resolved
+        PR1-05: resolved
+        PR1-06: still_open
+        PR1-07: still_open
+      overall: Đã khắc phục PR1-02 tại S25 (hiển thị đầy đủ trang cập nhật bằng chứng
+        cho tổng quan Li & cs 2025, hết khung trống và hết cảnh báo freeze); còn mở
+        3 lỗi gồm PR1-03 (khung trống ~9,1 giây thiếu thẻ nguồn ESGE 2016 tại S28),
+        PR1-06 (chồng nhãn góc trái trên clip dọc 9:16 tại S10) và PR1-07 (lệch mốc
+        thời gian chương trong posts/posts.yaml).
+      unverified_checks:
+      - at: S28@05:37
+        criterion: am_thanh_phu_de
+        kind: unverified
+        problem: 'Chưa có công cụ nghe trực tiếp audio để xác nhận cách TTS đọc các
+          từ viết tắt/ngoại ngữ đã duyệt trong từ điển: ''ESGE'' tại S28@05:37 (Whisper
+          ghi ''SG,'' - asr_unverifiable), ''voucher'' tại S31@06:13, ''CT'' tại S32@06:22,
+          ''like/subscribe'' tại S43@08:20.'
+        fix: Bác sĩ nghe trực tiếp tại S28@05:37, S31@06:13, S32@06:22 và S43@08:20
+          ở cổng duyệt video.
+        fixable: false
+        issue_id: PR1-08
+      - at: S19@03:43
+        criterion: am_thanh_phu_de
+        kind: unverified
+        problem: Chưa nghe trực tiếp cách phát âm cụm 'mắt tia X' (S19@03:43, giọng
+          [sarcastic]), tên tác giả 'Li' (S25@04:58, Whisper nghe 'Lee') và đơn vị
+          'milimét' (S12@02:15, Whisper nghe 'mm.') chưa có mục riêng trong pronunciation.vi.yaml.
+        fix: Bác sĩ nghe trực tiếp tại S12@02:15, S19@03:43 và S25@04:58 ở cổng duyệt
+          video.
+        fixable: false
+        issue_id: PR1-09
+      - at: S31@06:08
+        criterion: am_thanh_phu_de
+        kind: unverified
+        problem: Chưa nghe trực tiếp độ tự nhiên của giọng đọc tốc độ 1,18x, cân bằng
+          nhạc nền/SFX và các câu có cảnh báo ASR mức warn (đặc biệt S31@06:08 / N31
+          có match_ratio 0,906 và outro clip dọc CL01_O có match_ratio 0,90, cùng
+          mức âm lượng CL01 -16,3 LUFS).
+        fix: Bác sĩ nghe trực tiếp S31@06:08 và bản clip dọc CL01.mp4 ở cổng duyệt
+          video.
+        fixable: false
+        issue_id: PR1-10
+      - at: S05@00:47
+        criterion: nhip_dung
+        kind: unverified
+        problem: Chỉ mới đối chiếu tiến triển qua khung mẫu 4 giây, hook-transitions
+          và motion-report.json; chưa xem phát video MP4 liên tục 30fps ở các đoạn
+          zoom 3D (S05–S06) và chuyển bước cơ chế 2D (S07–S20).
+        fix: Bác sĩ xem trực tiếp chuyển động liên tục tại S05–S06 (00:47–01:12) và
+          mẫu các đoạn chuyển tầng trên video.mp4 ở cổng duyệt video.
+        fixable: false
+        issue_id: PR1-11
+      budget_event_id: b4857d32fae744f5be5617e8b4a8e99d
+    evidence:
+      outcome: reported
+      passed: false
+      issues: *id013
+grants:
+  product:
+  - grant_id: playbook:PB-003:repair:station12_presentation_budget:1
+    extra_rounds: 1
+    source: playbook PB-003
+    issue_key: repair:station12_presentation_budget
+    at_used: 1
+    granted_at: '2026-11-29T05:11:30.445846+00:00'
+  - grant_id: doctor:2026-11-30-option1-pyh002
+    extra_rounds: 1
+    source: doctor
+    issue_key: doctor:product:50528fd-d530f39
+    at_used: 2
+    granted_at: '2026-11-30T01:14:03.827456+00:00'
+  - grant_id: doctor:ae3c6782d1c844788e80c82914349fb0
+    extra_rounds: 1
+    source: doctor
+    issue_key: doctor:product
+    at_used: 3
+    granted_at: '2026-11-30T10:12:29.388494+00:00'
+  - grant_id: doctor:dq-1a97802f1bb9
+    extra_rounds: 1
+    source: doctor
+    issue_key: doctor:product
+    at_used: 4
+    granted_at: '2026-12-05T05:19:41.804553+00:00'
+  - grant_id: doctor:dq-584a33704d1b
+    extra_rounds: 1
+    source: doctor
+    issue_key: doctor:product
+    at_used: 5
+    granted_at: '2026-12-05T12:51:10.513745+00:00'
+  - grant_id: auto:product:d40c6c4d3f1a61c2612819e15b682c5fda1019552fa7312ee39770eae9bf0f13:7
+    extra_rounds: 1
+    source: auto
+    issue_key: d40c6c4d3f1a61c2612819e15b682c5fda1019552fa7312ee39770eae9bf0f13
+    at_used: 7
+    granted_at: '2026-12-06T01:26:52.082260+00:00'
+    issue_keys:
+    - product:PR-01
+  - grant_id: auto:product:30b1a51f03917861b5f08854b80edac41102d8a97ac294a11ebcb672423c4622:8
+    extra_rounds: 1
+    source: auto
+    issue_key: 30b1a51f03917861b5f08854b80edac41102d8a97ac294a11ebcb672423c4622
+    at_used: 8
+    granted_at: '2026-12-06T02:41:57.341697+00:00'
+    issue_keys:
+    - product:PR-01
+    - product:PR-02
+    - product:PR-03
+    - product:PR-04
+    - product:PR-05
+    - product:PR-06
+  - grant_id: auto:product:316cdba1913174b1ef15f613d22a793fbfeb6ec1c17131d88151c6da83c8b175:10
+    extra_rounds: 1
+    source: auto
+    issue_key: 316cdba1913174b1ef15f613d22a793fbfeb6ec1c17131d88151c6da83c8b175
+    at_used: 10
+    granted_at: '2026-12-11T02:55:25.273693+00:00'
+    issue_keys:
+    - product:PR1-01
+    - product:PR1-02
+    - product:PR1-03
+    - product:PR1-05
+    - product:PR1-06
+    - product:PR1-07
+  - grant_id: auto:product:2f734218ff14fdee46bdcb3cf644fbf4e33b839c37f93cb96d616f2afa53973f:11
+    extra_rounds: 1
+    source: auto
+    issue_key: 2f734218ff14fdee46bdcb3cf644fbf4e33b839c37f93cb96d616f2afa53973f
+    at_used: 11
+    granted_at: '2026-12-11T03:22:59.851890+00:00'
+    issue_keys:
+    - product:PR1-05
+  - grant_id: auto:product:66b634fb385ffd7cb78235793315355e19d56fbe4f2f2ff40b25d7fa953450e2:12
+    extra_rounds: 1
+    source: auto
+    issue_key: 66b634fb385ffd7cb78235793315355e19d56fbe4f2f2ff40b25d7fa953450e2
+    at_used: 12
+    granted_at: '2026-12-11T03:46:02.023812+00:00'
+    issue_keys:
+    - product:PR1-02
+    - product:PR1-03
+    - product:PR1-06
+    - product:PR1-07

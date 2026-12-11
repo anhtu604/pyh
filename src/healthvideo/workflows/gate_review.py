@@ -44,7 +44,13 @@ from healthvideo.domain.license_ledger import (
 )
 from healthvideo.domain.long_form import long_form_scenes
 from healthvideo.domain.outline import Outline
-from healthvideo.domain.posts import PostSet, validate_posts
+from healthvideo.domain.posts import (
+    PostSet,
+    chapter_timestamps_from_timing,
+    has_synced_chapter_timestamps,
+    sync_youtube_description_chapters,
+    validate_posts,
+)
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.quality_standards import QualityReport, validate_r5_contract
 from healthvideo.domain.script import Script
@@ -235,6 +241,7 @@ PRESENTATION_WARNING_RULES = frozenset({
     'visual.illustration_reuse', 'visual.duplicate_bytes',
     'visual.illustration_prompt_mismatch', 'visual.shared_prompt',
     'visual.asset_reuse', 'visual.storyshot_share',
+    'product_review.presentation',
 })
 VIDEO_QA_BLOCKER_RULES = frozenset({
     'checks.output_exists', 'media_probe', 'clip_media_probes',
@@ -416,6 +423,94 @@ def check_revision_posts(
         chapter_titles=chapter_titles,
         source_labels=source_labels,
     )
+
+
+def _revision_chapter_timestamps(revision_root: Path) -> list[tuple[str, str]]:
+    """Compute authoritative ``(chapter_title, timestamp)`` pairs from ``renders/scene-timing.json``."""
+    timing_path = revision_root / "renders" / "scene-timing.json"
+    outline_path = revision_root / OUTLINE_ARTIFACT
+    if not timing_path.is_file() or not outline_path.is_file():
+        return []
+    try:
+        timing = json.loads(timing_path.read_text(encoding="utf-8"))
+        outline_data = read_yaml(outline_path)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return []
+    if not isinstance(timing, Mapping) or not isinstance(outline_data, Mapping):
+        return []
+    outline_chapters = outline_data.get("chapters")
+    if not isinstance(outline_chapters, list) or not outline_chapters:
+        return []
+    scenes: list[Any] = []
+    render_input_path = revision_root / "renders" / "render-input.json"
+    if render_input_path.is_file():
+        try:
+            ri = json.loads(render_input_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            ri = {}
+        ri_scenes = ri.get("scenes") if isinstance(ri, Mapping) else None
+        if isinstance(ri_scenes, list) and any(
+            isinstance(row, Mapping) and row.get("chapter_id") for row in ri_scenes
+        ):
+            scenes = ri_scenes
+    if not scenes:
+        board_path = revision_root / "storyboard" / "storyboard.yaml"
+        if board_path.is_file():
+            try:
+                board = read_yaml(board_path)
+            except (OSError, ValueError, TypeError, yaml.YAMLError):
+                board = {}
+            board_scenes = board.get("scenes") if isinstance(board, Mapping) else None
+            if isinstance(board_scenes, list):
+                scenes = board_scenes
+    if not scenes:
+        return []
+    return chapter_timestamps_from_timing(outline_chapters, scenes, timing)
+
+
+def revision_post_chapters_synced(revision_root: Path) -> bool:
+    """Return True when ``posts/posts.yaml`` chapter timestamps match ``renders/scene-timing.json``."""
+    posts_path = revision_root / POSTS_ARTIFACT
+    if not posts_path.is_file():
+        return False
+    chapters = _revision_chapter_timestamps(revision_root)
+    if not chapters:
+        return False
+    try:
+        posts = PostSet.model_validate(read_agent_yaml(posts_path))
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return False
+    return has_synced_chapter_timestamps(posts.youtube_description, chapters)
+
+
+def sync_revision_post_chapters(revision_root: Path) -> bool:
+    """Deterministically sync YouTube chapter timestamps in ``posts/posts.yaml`` to post-TTS timing.
+
+    Keeps estimates untouched before a render exists, refuses to mutate after video approval,
+    and returns True only when ``posts/posts.yaml`` was updated.
+    """
+    if (revision_root / VIDEO_APPROVAL_ARTIFACT).exists():
+        return False
+    posts_path = revision_root / POSTS_ARTIFACT
+    if not posts_path.is_file():
+        return False
+    chapters = _revision_chapter_timestamps(revision_root)
+    if not chapters:
+        return False
+    try:
+        raw_posts = read_agent_yaml(posts_path)
+        if not isinstance(raw_posts, Mapping):
+            return False
+        posts = PostSet.model_validate(raw_posts)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return False
+    updated_desc = sync_youtube_description_chapters(posts.youtube_description, chapters)
+    if updated_desc == posts.youtube_description:
+        return False
+    updated_raw = {**raw_posts, "youtube_description": updated_desc}
+    PostSet.model_validate(updated_raw)
+    write_yaml_atomic(posts_path, updated_raw)
+    return True
 
 
 def medical_reviewed_paths(revision_root: Path) -> dict[str, Path]:
@@ -1292,54 +1387,361 @@ def _warning_rows(revision_root: Path, digest: str) -> list[dict[str, Any]]:
         if rule not in existing_rules:
             for scene in values.get('scenes') or frames:
                 add(rule, scene, labels.get(rule, 'Báo cáo QA ghi nhận tiêu chí trình bày chưa đạt.'), values)
-    return sorted(rows, key=lambda row: (row['start_s'], row['scene_id'], row['rule']))
+    pr_rows, _ = _product_review_warning_rows(revision_root, frames)
+    for row in pr_rows:
+        if row not in rows:
+            rows.append(row)
+    return sorted(rows, key=lambda row: (row['start_s'], row['scene_id'], row['rule'], row.get('issue_id', '')))
+
+
+def _project_dir_for_revision(revision_root: Path) -> Path | None:
+    candidate = revision_root.parent.parent
+    return candidate if (candidate / 'project.yaml').is_file() else None
+
+
+def _product_review_warning_rows(
+    revision_root: Path,
+    frames: Mapping[str, tuple[float, float]],
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Convert exhausted Trạm 12 presentation-only issues into 3D.55 warning rows."""
+    from healthvideo.workflows import product_review, visual_evidence
+
+    eligible, issues = product_review.exhausted_presentation_warnings_for_revision(
+        revision_root,
+        project_dir=_project_dir_for_revision(revision_root),
+        recover=False,
+    )
+    if not eligible or not issues:
+        return [], {}
+    rows: list[dict[str, Any]] = []
+    meta_by_key: dict[str, dict[str, Any]] = {}
+    for issue in issues:
+        at = str(issue.get('at') or '').strip()
+        issue_id = str(issue.get('issue_id') or '').strip()
+        problem = str(issue.get('problem') or '').strip()
+        criterion = str(issue.get('criterion') or '').strip()
+        scene_ids = visual_evidence.parse_scene_ids(at)
+        clip_match = re.search(r'\b(CL\d{2})\b', f'{at} {problem}')
+        clip_id = clip_match.group(1) if clip_match else None
+        if scene_ids:
+            scene_id = scene_ids[0]
+        elif clip_id:
+            scene_id = clip_id
+        elif at.casefold() in {'posts', 'posts/posts.yaml', 'description', 'mô tả'} or criterion == 'bai_dang':
+            scene_id = 'posts'
+        else:
+            cleaned = re.sub(r'[^A-Za-z0-9_-]+', '_', at).strip('_')
+            scene_id = cleaned or 'product'
+
+        explicit_ts = visual_evidence.parse_timestamps_seconds(at)
+        if scene_id in frames:
+            scene_start, scene_end = frames[scene_id]
+            if explicit_ts and scene_start <= explicit_ts[0] < scene_end:
+                start_s, end_s = float(explicit_ts[0]), float(scene_end)
+            else:
+                start_s, end_s = float(scene_start), float(scene_end)
+        elif explicit_ts:
+            start_s, end_s = float(explicit_ts[0]), float(explicit_ts[0] + 5.0)
+        else:
+            start_s, end_s = 0.0, 0.0
+
+        reason = f'{issue_id}: {problem}' if issue_id else problem
+        measurement: dict[str, Any] = {
+            'source': 'product_review',
+            'issue_id': issue_id,
+            'criterion': criterion,
+            'at': at,
+            'chi_tiet': problem,
+        }
+        if issue.get('fix'):
+            measurement['fix'] = str(issue['fix']).strip()
+        row = {
+            'rule': 'product_review.presentation',
+            'source': 'product_review',
+            'issue_id': issue_id,
+            'scene_id': scene_id,
+            'reason': reason,
+            'measurement': measurement,
+            'start_s': start_s,
+            'end_s': end_s,
+            'start': _warning_time(start_s),
+            'end': _warning_time(end_s),
+        }
+        rows.append(row)
+        meta_by_key[f"{scene_id}|{row['start']}|{issue_id}"] = {
+            'clip_id': clip_id,
+            'evidence_frames': tuple(
+                str(p) for p in (issue.get('evidence_frames') or ()) if isinstance(p, str) and p.strip()
+            ),
+            'problem': problem,
+        }
+    return rows, meta_by_key
+
+
+def _save_warning_thumbnail_jpeg(image: Any, target: Path) -> bool:
+    from PIL import Image
+
+    try:
+        rgb = image.convert('RGB')
+        if rgb.width > 320:
+            height = max(2, round(rgb.height * 320 / rgb.width))
+            if height % 2:
+                height += 1
+            rgb = rgb.resize((320, height), Image.Resampling.LANCZOS)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp_target = target.with_suffix('.jpg.tmp')
+        try:
+            rgb.save(tmp_target, format='JPEG', quality=85)
+            os.replace(tmp_target, target)
+        finally:
+            tmp_target.unlink(missing_ok=True)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _frame_from_review_frames(
+    revision_root: Path,
+    row: Mapping[str, Any],
+    digest: str,
+    target: Path,
+    *,
+    allow_unverified_hash: bool,
+    meta: Mapping[str, Any],
+) -> bool:
+    """Extract a cropped thumbnail from existing ``renders/review-frames`` contact sheets if available."""
+    from PIL import Image
+
+    from healthvideo.workflows.review_frames import (
+        CLIP_SHEET_COLS,
+        CLIP_SHEET_FRAME_COUNT,
+        CLIP_SHEET_ROWS,
+        LABEL_STRIP_HEIGHT,
+        sample_keyframes,
+    )
+
+    review_dir = revision_root / 'renders' / 'review-frames' / 'long'
+    if not review_dir.is_dir():
+        return False
+
+    long_index = _qa_json(review_dir / 'index.json')
+    index_sha = str(long_index.get('video_sha256') or '')
+    if index_sha and index_sha != digest and not allow_unverified_hash:
+        return False
+
+    scene_id = str(row.get('scene_id') or '')
+    start_s = float(row.get('start_s') or 0.0)
+    clip_id = meta.get('clip_id')
+    if clip_id:
+        clip_sheet = review_dir / 'clips' / f'{clip_id}.png'
+        if clip_sheet.is_file():
+            cell_idx: int | None = None
+            clip_input_path = revision_root / 'renders' / 'clips' / f'{clip_id}.render-input.json'
+            if clip_input_path.is_file():
+                try:
+                    clip_data = RenderInput.model_validate_json(clip_input_path.read_text(encoding='utf-8'))
+                    clip_samples = sample_keyframes(clip_data, count=CLIP_SHEET_FRAME_COUNT)
+                    for idx, sample in enumerate(clip_samples):
+                        if sample.scene_id == scene_id:
+                            cell_idx = idx
+                            break
+                except (OSError, ValueError):
+                    cell_idx = None
+            if cell_idx is None:
+                cell_match = re.search(r'\bô\s*(\d)\b', str(meta.get('problem') or ''), re.IGNORECASE)
+                if cell_match:
+                    parsed = int(cell_match.group(1))
+                    if 0 <= parsed < CLIP_SHEET_COLS * CLIP_SHEET_ROWS:
+                        cell_idx = parsed
+            try:
+                with Image.open(clip_sheet) as sheet:
+                    if cell_idx is not None:
+                        cell_w = sheet.width // CLIP_SHEET_COLS
+                        cell_h = sheet.height // CLIP_SHEET_ROWS
+                        frame_h = max(1, cell_h - LABEL_STRIP_HEIGHT)
+                        x = (cell_idx % CLIP_SHEET_COLS) * cell_w
+                        y = (cell_idx // CLIP_SHEET_COLS) * cell_h
+                        crop = sheet.crop((x, y, x + cell_w, y + frame_h))
+                        if _save_warning_thumbnail_jpeg(crop, target):
+                            return True
+                    elif _save_warning_thumbnail_jpeg(sheet, target):
+                        return True
+            except (OSError, ValueError):
+                pass
+
+    best: tuple[float, Path, int] | None = None
+    for sub in (review_dir, review_dir / 'hook-transitions', review_dir / 'mechanism'):
+        idx_data = _qa_json(sub / 'index.json')
+        if not idx_data:
+            continue
+        sub_sha = str(idx_data.get('video_sha256') or '')
+        if sub_sha and sub_sha != digest and not allow_unverified_hash:
+            continue
+        for entry in idx_data.get('frames') or ():
+            if not isinstance(entry, Mapping) or entry.get('scene_id') != scene_id:
+                continue
+            sheet_name = str(entry.get('sheet') or '')
+            cell = entry.get('cell')
+            if not sheet_name or not isinstance(cell, int) or not (0 <= cell < 8):
+                continue
+            sheet_path = sub / sheet_name
+            if not sheet_path.is_file():
+                continue
+            dist = abs(float(entry.get('time') or 0.0) - start_s)
+            if best is None or dist < best[0]:
+                best = (dist, sheet_path, cell)
+
+    if best is not None:
+        _, sheet_path, cell = best
+        try:
+            with Image.open(sheet_path) as sheet:
+                cell_w = sheet.width // 4
+                cell_h = sheet.height // 2
+                frame_h = max(1, cell_h - LABEL_STRIP_HEIGHT)
+                x = (cell % 4) * cell_w
+                y = (cell // 4) * cell_h
+                crop = sheet.crop((x, y, x + cell_w, y + frame_h))
+                if _save_warning_thumbnail_jpeg(crop, target):
+                    return True
+        except (OSError, ValueError):
+            pass
+    return False
+
+
+def _frame_from_evidence_images(
+    revision_root: Path,
+    evidence_frames: tuple[str, ...],
+    target: Path,
+) -> bool:
+    from PIL import Image
+
+    rev_resolved = revision_root.resolve()
+    for rel in evidence_frames:
+        candidate = (revision_root / rel).resolve()
+        if not candidate.is_relative_to(rev_resolved) or not candidate.is_file():
+            continue
+        try:
+            with Image.open(candidate) as img:
+                if _save_warning_thumbnail_jpeg(img, target):
+                    return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+def _clip_video_seek(revision_root: Path, clip_id: str, scene_id: str) -> tuple[Path, float] | None:
+    from healthvideo.render.run import is_mp4_container
+
+    clip_video = revision_root / 'renders' / 'clips' / f'{clip_id}.mp4'
+    if not clip_video.is_file() or not is_mp4_container(clip_video):
+        return None
+    timing = _qa_json(revision_root / 'renders' / 'clips' / f'{clip_id}.scene-timing.json')
+    for row in timing.get('audio_alignment') or ():
+        if isinstance(row, Mapping) and row.get('scene_id') == scene_id:
+            raw_ms = row.get('video_start_ms')
+            if isinstance(raw_ms, (int, float)) and not isinstance(raw_ms, bool):
+                return clip_video, max(0.0, float(raw_ms) / 1000.0)
+    return None
 
 
 def refresh_presentation_warnings(revision_root: Path) -> list[dict[str, Any]]:
     """Write the report and extract one small frame per scene/time, from this exact video."""
     from healthvideo.render.run import is_mp4_container
+    from healthvideo.workflows import product_review
 
     video = revision_root / 'renders/video.mp4'
     if not video.is_file():
         return []
     extract_frames = is_mp4_container(video)
+    pr_eligible, pr_issues = product_review.exhausted_presentation_warnings_for_revision(
+        revision_root,
+        project_dir=_project_dir_for_revision(revision_root),
+        recover=False,
+    )
+    pr_fingerprint = canonical_json_hash(pr_issues) if pr_eligible else ''
     current = _warning_report(revision_root)
-    if current and (not extract_frames or all(
-        row.get('image') and (revision_root / row['image']).is_file() for row in current['warnings']
-    )):
+    if (
+        current
+        and str(current.get('product_review_fingerprint') or '') == pr_fingerprint
+        and (not extract_frames or all(
+            row.get('image') and (revision_root / row['image']).is_file() for row in current['warnings']
+        ))
+    ):
         return current['warnings']
     digest = sha256_file(video)
+    data = _qa_json(revision_root / 'renders/render-input.json')
+    timing = _qa_json(revision_root / 'renders/scene-timing.json')
+    fps = data.get('fps') or timing.get('fps') or 30
+    frames = {
+        row['scene_id' if 'scene_id' in row else 'id']: (
+            row['start_frame'] / fps, (row['start_frame'] + row['duration_frames']) / fps,
+        )
+        for row in (data.get('scenes') or timing.get('scenes') or ())
+    }
+    _, pr_meta = _product_review_warning_rows(revision_root, frames)
     rows = _warning_rows(revision_root, digest)
     images: dict[str, str | None] = {}
     for row in rows:
-        filename = f"{row['scene_id']}-{row['start'].replace(':', '')}.jpg"
+        issue_suffix = ''
+        raw_iid = str(row.get('issue_id') or '').strip()
+        if raw_iid and re.fullmatch(r'[A-Za-z0-9_-]+', raw_iid):
+            issue_suffix = f'-{raw_iid}'
+        filename = f"{row['scene_id']}-{row['start'].replace(':', '')}{issue_suffix}.jpg"
         target = revision_root / 'reviews' / 'warnings' / filename
-        if extract_frames and filename not in images:
-            try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                frame = subprocess.run([
-                    'ffmpeg', '-nostdin', '-v', 'error', '-ss', str(row['start_s']),
-                    '-i', str(video), '-map', '0:v:0', '-frames:v', '1', '-vf',
-                    'scale=320:-2', '-threads', '1', '-q:v', '4', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-',
-                ], capture_output=True, check=True, timeout=20,
-                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
-                if not frame:
-                    raise ValueError('ffmpeg did not return a frame')
-                tmp_target = target.with_suffix('.jpg.tmp')
+        if filename not in images:
+            meta = pr_meta.get(f"{row['scene_id']}|{row['start']}|{raw_iid}", {})
+            extracted_path: str | None = None
+            if row.get('source') == 'product_review' and _frame_from_review_frames(
+                revision_root,
+                row,
+                digest,
+                target,
+                allow_unverified_hash=not extract_frames,
+                meta=meta,
+            ):
+                extracted_path = target.relative_to(revision_root).as_posix()
+            elif extract_frames:
+                source_video = video
+                seek_s = float(row['start_s'])
+                if meta.get('clip_id'):
+                    clip_seek = _clip_video_seek(revision_root, str(meta['clip_id']), str(row['scene_id']))
+                    if clip_seek is not None:
+                        source_video, seek_s = clip_seek
                 try:
-                    tmp_target.write_bytes(frame)
-                    os.replace(tmp_target, target)
-                finally:
-                    tmp_target.unlink(missing_ok=True)
-            except (OSError, subprocess.SubprocessError, ValueError):
-                images[filename] = None
-            else:
-                images[filename] = target.relative_to(revision_root).as_posix()
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    frame = subprocess.run([
+                        'ffmpeg', '-nostdin', '-v', 'error', '-ss', str(seek_s),
+                        '-i', str(source_video), '-map', '0:v:0', '-frames:v', '1', '-vf',
+                        'scale=320:-2', '-threads', '1', '-q:v', '4', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-',
+                    ], capture_output=True, check=True, timeout=20,
+                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
+                    if not frame:
+                        raise ValueError('ffmpeg did not return a frame')
+                    tmp_target = target.with_suffix('.jpg.tmp')
+                    try:
+                        tmp_target.write_bytes(frame)
+                        os.replace(tmp_target, target)
+                    finally:
+                        tmp_target.unlink(missing_ok=True)
+                except (OSError, subprocess.SubprocessError, ValueError):
+                    extracted_path = None
+                else:
+                    extracted_path = target.relative_to(revision_root).as_posix()
+            if (
+                extracted_path is None
+                and meta.get('evidence_frames')
+                and _frame_from_evidence_images(revision_root, tuple(meta['evidence_frames']), target)
+            ):
+                extracted_path = target.relative_to(revision_root).as_posix()
+            images[filename] = extracted_path
         row['image'] = images.get(filename)
         row['id'] = canonical_json_hash([digest, row])[:20]
-    write_text_atomic(revision_root / PRESENTATION_WARNINGS, json.dumps({
-        'video_sha256': digest, 'warnings': rows,
-    }, ensure_ascii=False, indent=2) + '\n')
+    payload: dict[str, Any] = {'video_sha256': digest, 'warnings': rows}
+    if pr_fingerprint:
+        payload['product_review_fingerprint'] = pr_fingerprint
+    write_text_atomic(revision_root / PRESENTATION_WARNINGS, json.dumps(
+        payload, ensure_ascii=False, indent=2,
+    ) + '\n')
     warnings_dir = revision_root / 'reviews' / 'warnings'
     if warnings_dir.is_dir():
         keep_names = {Path(row['image']).name for row in rows if row.get('image')}

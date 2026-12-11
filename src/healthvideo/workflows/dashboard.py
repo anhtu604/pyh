@@ -2740,18 +2740,42 @@ def decide(root: Path, project_dir: Path, body: dict, *, limiter: PinLimiter,
         if not set(warning_ids) <= warnings.keys():
             raise ValueError('Bản dựng đã thay đổi. Tải lại trang để chọn lại cảnh báo.')
         selected = [warnings[key] for key in dict.fromkeys(warning_ids)]
-        body_scene_ids = list(dict.fromkeys(row['scene_id'] for row in selected))
+        valid_scene_ids = {
+            item['id'] for item in rework.revision_locations(revision_root)['scene_ids']
+        }
+        raw_scene_ids = list(dict.fromkeys(row['scene_id'] for row in selected))
+        body_scene_ids = (
+            [sid for sid in raw_scene_ids if sid in valid_scene_ids]
+            if valid_scene_ids
+            else raw_scene_ids
+        )
         body_line_ids = []
         notes = []
         for row in selected:
             scene_id = row['scene_id']
-            # Never let another scene ID inside a warning description widen rework scope.
+            # Never let another scene or narration ID inside a warning description widen rework scope
+            # or trip gate feedback location validation.
             clean_reason = re.sub(
-                r'(?<![\w])S\d+(?![\w])',
-                lambda m, sid=scene_id: m.group(0) if m.group(0) == sid else 'cảnh khác',
+                r'(?<![\w])(LN|L|N|S)(\d+)\s*[–-]\s*(?:\1)?(\d+)(?![\w])',
+                lambda m, sid=scene_id: sid if (m.group(1) == 'S' and sid in valid_scene_ids) else 'đoạn liên quan',
                 str(row.get('reason') or ''),
             )
-            notes.append(f"{scene_id} ({row['start']}–{row['end']}) · {clean_reason}")
+            clean_reason = re.sub(
+                r'(?<![\w])S\d+(?![\w])',
+                lambda m, sid=scene_id: m.group(0) if (m.group(0) == sid and (not valid_scene_ids or sid in valid_scene_ids)) else 'cảnh khác',
+                clean_reason,
+            )
+            clean_reason = re.sub(
+                r'(?<![\w])(?:LN|L|N)\d{1,4}(?![\w])',
+                'lời thoại',
+                clean_reason,
+            )
+            label = (
+                'mục liên quan'
+                if valid_scene_ids and scene_id not in valid_scene_ids and re.fullmatch(r'(?:LN|L|N|S)\d{1,4}', scene_id)
+                else scene_id
+            )
+            notes.append(f"{label} ({row['start']}–{row['end']}) · {clean_reason}")
         reason = '\n'.join([*notes, *([reason] if reason else [])])
     if action == 'reject':
         options = RESUME_TARGETS[gate]

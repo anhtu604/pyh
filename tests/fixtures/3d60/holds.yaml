@@ -1,0 +1,181 @@
+version: 1
+block:
+  reason: 'duyệt sản phẩm lỗi: Review budget exhausted: product; 13/13; stop_and_present_to_doctor;
+    assigned_role=editor; evidence=E:\Protect Your Health\projects\hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x\revisions\002\reviews\review-budget.yaml;
+    issues=[''PR1-03'', ''PR1-06'', ''PR1-07'']. Route the open issues to a permitted
+    owner, then use bounded review credit or a dev ticket.
+
+    '
+  mtime_ns: 1796963604190921200
+  incident:
+    revision: '002'
+    station: product_review
+    code: review_budget.exhausted.product
+    target:
+      file: reviews/review-budget.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: product
+    input_hash: ''
+    klass: content_quality
+    message: 'Review budget exhausted: product; 13/13; stop_and_present_to_doctor;
+      assigned_role=editor; evidence=E:\Protect Your Health\projects\hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x\revisions\002\reviews\review-budget.yaml;
+      issues=[''PR1-03'', ''PR1-06'', ''PR1-07'']. Route the open issues to a permitted
+      owner, then use bounded review credit or a dev ticket.'
+    evidence:
+    - reviews/review-budget.yaml
+    details:
+      usage:
+      - 13
+      - 13
+      issues:
+      - PR1-03
+      - PR1-06
+      - PR1-07
+dispatch:
+  incident_key: 7d6d2805dd2613ed71c2cfd80019d36e103c92615f1e03636c8f6c219c1fa742
+  station: product_review
+  fingerprint: 2f4a3c33a47714649a3a7433171812ae352c5ac479d4b0bcab9fb6ce0d93f1e3
+  owner: fixer
+  kind: run
+  exit: {}
+  reason: 'Review budget exhausted: product; 13/13; stop_and_present_to_doctor; assigned_role=editor;
+    evidence=E:\Protect Your Health\projects\hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x\revisions\002\reviews\review-budget.yaml;
+    issues=[''PR1-03'', ''PR1-06'', ''PR1-07'']. Route the open issues to a permitted
+    owner, then use bounded review credit or a dev ticket.'
+repair:
+  revision: '002'
+  attempts: 19
+  phase: awaiting_dev
+  needs_asset_counts:
+    3c61213cdbb07bdf: 1
+  needs_asset_missing:
+  - metadata ghi công của các asset thực sự được dùng
+  needs_asset_scenes:
+  - S21
+  needs_asset_files: []
+  retry_requested_at: '2026-12-11T03:01:16.197986+00:00'
+  delegation:
+    role: storyboard_director
+    step: revise_product
+    status: delegated
+    requires_doctor_reopen: false
+    brief: 'Dựng lại cảnh S21 đang báo needs_asset (metadata ghi công của các asset
+      thực sự được dùng) bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;
+      không đặt subject mới.
+
+      Quyền sửa cho lỗi hình/asset ở các cảnh được giao: được thay hình minh họa hỏng,
+      thiếu hoặc trùng bằng thành phần có sẵn trong `library/medanim/` hoặc `video/src/anatomy/library.json`,
+      hoặc dùng asset khác đã được duyệt trong cùng revision; được sửa mục tương ứng
+      trong `assets/asset-manifest.yaml` của đúng các cảnh được giao (theo phạm vi
+      3D.31). Giữ nguyên lời đọc và mọi trường y khoa đã khóa. Nguồn ảnh cấu hình
+      hiện hành là agy_cli → codex_cli theo `profiles/illustration.yaml`. Xưởng quản
+      lý lượt tạo ảnh theo nguồn này. Nếu bản dựng này không dùng asset cần ghi công,
+      thay shot CreditCard bằng shot phù hợp với nội dung và thời lượng cảnh. Nếu
+      có dùng asset, giữ ghi công và khôi phục đầy đủ metadata, nguồn và giấy phép
+      từ hồ sơ asset.'
+  validated_at: '2026-12-11T03:46:23.156979+00:00'
+  validated_evidence:
+    state_before: null
+    state_after: production_in_progress
+    state_changed: false
+    post_retry_activity: true
+    validators:
+    - script_schema
+    - storyboard_schema
+    - asset_manifest
+    - script_review
+  diagnosis:
+    action: hold
+    cause: Revision 002 đã dùng 13/13 lượt product review; bản chấm thứ 13 vẫn để
+      mở PR1-03, PR1-06 và PR1-07. Đây là điểm dừng ngân sách, không chứng minh lỗi
+      đã được sửa. Báo cáo chấm hiện hành mô tả S28 thiếu thẻ nguồn, clip dọc S10
+      chồng nhãn và mốc chương trong bài đăng lệch thời gian.
+    evidence:
+    - 'reviews/review-budget.yaml: product 13/13 theo phiếu sự cố hiện hành.'
+    - 'reviews/product-review-log.yaml: lượt 13 ghi PR1-03 S28@05:36, PR1-06 S10@01:54
+      và PR1-07 posts vẫn mở.'
+    - 'topics/logs/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/20261211T035413204805-agy.log:
+      S28 trống khoảng 9,1 giây; CL01 S10 00:32,6 chồng nhãn; mốc chương lệch 12–22
+      giây.'
+    - renders/review-frames/long/sheet-11.png và clips/CL01.png là bằng chứng hình
+      được báo cáo chấm viện dẫn; renders/scene-timing.json là căn cứ đối chiếu mốc
+      chương.
+    - 'Manifest bản dựng theo phiếu hiện hành: b1f3a1895a0936aa9ad29a124f5b2424544d13ea1bff1721a669e90ee3d810f0.'
+    files:
+    - storyboard/storyboard.yaml
+    - posts/posts.yaml
+    - renders/scene-timing.json
+    - reviews/product-review-log.yaml
+    tests:
+    - 'Đối chiếu khung và video liên tục tại S28 05:36,2–05:45,5: thẻ nguồn hiện đầy
+      đủ, đọc được và khớp lời đã duyệt.'
+    - 'Kiểm clip dọc CL01 S10 00:32,6: thẻ Diện tích nhỏ không che nhãn Thành thực
+      quản; cả hai nằm trong vùng hiển thị an toàn.'
+    - Đối chiếu mốc chương posts/posts.yaml với video_start_ms trong renders/scene-timing.json
+      của bản dựng tương ứng.
+    - Sau sửa, chỉ trình kiểm định độc lập khi có lượt kiểm bổ sung hữu hạn được cho
+      phép; giữ nguyên kết quả critic và các cổng.
+    delegate_role: null
+    brief: 'Giao Thợ sửa hình và dựng theo chỉ đạo: xử lý S28_SH02 trong storyboard/storyboard.yaml
+      để thẻ nguồn ESGE 2016 xuất hiện rõ trong đoạn 05:36,2–05:45,5; kiểm và xử lý
+      bố cục clip dọc CL01 tại S10 để thẻ bước không che nhãn giải phẫu. Đối chiếu
+      và sửa riêng các mốc chương dòng 16–22 của posts/posts.yaml theo renders/scene-timing.json
+      của bản dựng thực tế, giữ nguyên nội dung y khoa. Nếu không thể sửa trong phạm
+      vi revision, lập yêu cầu kỹ thuật riêng nêu vị trí và bằng chứng, không sửa
+      thư viện dùng chung. Hoàn tất bằng bằng chứng hình/video và đối chiếu mốc; không
+      tự cấp thêm lượt chấm hoặc thay đổi cổng.'
+    requires_doctor: null
+    doctor_options:
+    - label: Giao Thợ sửa hình và dựng theo chỉ đạo (đề xuất)
+      detail: 'Xử lý cả ba lỗi: thẻ nguồn S28, chồng nhãn CL01 S10 và mốc chương posts;
+        sau đó trình kiểm định độc lập trong hạn mức được cho phép.'
+      action: delegate
+      delegate_role: editor
+      direction: Sửa trong revision 002 theo brief; nếu bố cục cần sửa component dùng
+        chung thì lập yêu cầu kỹ thuật riêng. Đối chiếu bản dựng và mốc chương, giữ
+        nguyên claim và cổng; không tự đặt lại ngân sách.
+    - label: Giao Thợ sửa mốc chương theo chỉ đạo
+      detail: 'Ưu tiên lỗi PR1-07: đối chiếu sáu mốc trong posts/posts.yaml với thời
+        gian thực; hai lỗi hình PR1-03 và PR1-06 vẫn giữ mở.'
+      action: delegate
+      delegate_role: editor
+      direction: Chỉ sửa mốc chương theo renders/scene-timing.json của bản dựng tương
+        ứng, kiểm từng mốc và báo riêng S28 cùng CL01 S10 chưa xử lý; giữ nguyên claim
+        và kết quả critic.
+    - label: Giao Thợ sửa phương án hình theo chỉ đạo
+      detail: 'Ưu tiên PR1-03 và PR1-06: lập phương án thẻ nguồn S28 và bố cục dọc
+        S10 trong phạm vi revision; PR1-07 vẫn giữ mở.'
+      action: delegate
+      delegate_role: storyboard_director
+      direction: Xác định chỉnh sửa khả thi ở storyboard/storyboard.yaml cho S28_SH02
+        và S10; kiểm khung 16:9 và 9:16, báo yêu cầu kỹ thuật riêng nếu cần thay component
+        dùng chung; không đổi lời hoặc claim đã duyệt.
+    klass: content_quality
+    code: review_budget.exhausted.product
+    target:
+      file: reviews/review-budget.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: product
+    scenes:
+    - S28
+    - S10
+  editorial_diagnosed_incident:
+    incident_key: 7d6d2805dd2613ed71c2cfd80019d36e103c92615f1e03636c8f6c219c1fa742
+    revision: '002'
+    state: production_in_progress
+    station: product_review
+    stage: product
+    render_manifest_sha256: b1f3a1895a0936aa9ad29a124f5b2424544d13ea1bff1721a669e90ee3d810f0
+    budget:
+      used: 13
+      limit: 13
+      exhausted: true
+    open_issues:
+      PR1-03: S28@05:36
+      PR1-06: S10@01:54
+      PR1-07: posts
+  dev_ticket: topics/dev-tickets/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-97fc49533c53.yaml

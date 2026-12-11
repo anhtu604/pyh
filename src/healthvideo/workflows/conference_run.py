@@ -319,6 +319,11 @@ def pending(
     for role, log, rounds, location, current in _review_sources(
         layout, saved=saved, ignore_state=ignore_state,
     ):
+        if role == 'product_critic':
+            from healthvideo.workflows import product_review
+
+            if product_review.exhausted_presentation_warnings_eligible(layout.project_dir, recover=False)[0]:
+                continue
         latest = rounds[-1]
         issues = _open_issues(latest, location)
         open_ids = {issue['issue_id'] for issue in issues}

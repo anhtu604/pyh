@@ -183,6 +183,7 @@ from healthvideo.workflows.gate_review import (
     load_r5_revision_assets,
     refresh_presentation_warnings,
     require_current_approval,
+    sync_revision_post_chapters,
     validate_r5_render_report,
     validate_rendered_r5_quality,
 )
@@ -1596,6 +1597,7 @@ def _produce_v2_inner(
         _refresh_cached_frame_qa(qa_path, renders_dir, runner)
         _ensure_contact_sheet(layout.artifact_root)
         render_optional_thumbnail(layout.artifact_root, runner=runner)
+        sync_revision_post_chapters(layout.artifact_root)
         _promote_v2_video_qa_if_needed(
             layout.artifact_root,
             input_hash,
@@ -2200,6 +2202,7 @@ def _produce_v2_inner(
         _promote_run(staging_dir, renders_dir)
         _ensure_contact_sheet(layout.artifact_root)
         render_optional_thumbnail(layout.artifact_root, runner=runner)
+        sync_revision_post_chapters(layout.artifact_root)
         _promote_v2_video_qa_if_needed(
             layout.artifact_root,
             input_hash,
@@ -2697,13 +2700,16 @@ def submit_video(project_dir: Path) -> None:
     _ensure_v2_medical_approval_current(layout.artifact_root)
     from healthvideo.workflows.external_revision import is_external, validate_render
 
-    if is_external(layout.artifact_root):
+    external = is_external(layout.artifact_root)
+    if external:
         validate_render(layout.artifact_root)
     from healthvideo.workflows.gate_review import video_qa_blockers
 
     blockers = video_qa_blockers(layout.artifact_root)
     if blockers:
         raise ValueError(f"QA video chưa đạt, không thể mở cổng bác sĩ: {'; '.join(blockers)}")
+    if not external:
+        sync_revision_post_chapters(layout.artifact_root)
     refresh_presentation_warnings(layout.artifact_root)
     write_yaml_atomic(
         layout.project_dir / "project.yaml",

@@ -1,0 +1,9 @@
+schema_version: '2.0'
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+language: vi
+content_profile: explain_first_v1
+state: production_in_progress
+active_revision: '002'
+side_state: null
+artifact_hashes:
+  production: a95cc3f98deb3c4eac416be1da355768a4b6d34177c00a94d3d4f959e5b598f4

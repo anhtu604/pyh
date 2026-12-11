@@ -1,8 +1,8 @@
 """Domain models and validators for multi-channel post drafts (spec §5.4)."""
 
 import re
-from collections.abc import Iterator, Sequence
-from typing import Annotated, Literal
+from collections.abc import Iterator, Mapping, Sequence
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -15,6 +15,23 @@ THUMBNAIL_FONT_WEIGHT = 800
 THUMBNAIL_BACKGROUND_THEMES = ("off_white", "night")
 _CHAPTER_TIMESTAMP_PREFIX = re.compile(
     r"^\s*\d{1,2}:\d{2}(?::\d{2})?(?=\s|$|[-–—:])\s*[-–—:]?\s*"
+)
+_CHAPTER_LINE_RE = re.compile(
+    r"^(\s*(?:[-*•]\s*)?)(\d{1,2}:\d{2}(?::\d{2})?)(\s*(?:[-–—:]\s*)?)(.+?)\s*$"
+)
+_CHAPTER_LABEL_PREFIX_RE = re.compile(
+    r"^(?:CH\d+|Chương\s*\d+)\s*[-–—:]\s*",
+    re.IGNORECASE,
+)
+_CHAPTER_TIMESTAMP_ISSUE_RE = re.compile(
+    r"mốc\s+thời\s+gian|mốc\s+chương|chapter\s+timestamp|video_start_ms"
+    r"|storyboard_start_frame|scene-timing\.json",
+    re.IGNORECASE,
+)
+_NON_TIMESTAMP_POST_ISSUE_RE = re.compile(
+    r"\b(?:thumbnail|tiktok|shorts|reels|facebook|community|claim|youtube_titles"
+    r"|youtube_tags|clip_captions)\b|hứa\s+hẹn|tiêu\s+đề|nguồn\s+tham\s+khảo",
+    re.IGNORECASE,
 )
 _SENTENCE_SPLIT = re.compile(r"[!?]+|\.(?!(?<=\d\.)\d)")
 _DIGIT_RE = re.compile(r"\d")
@@ -223,3 +240,177 @@ def validate_posts(
             errors.append(f"youtube_description: thiếu nguồn: {source_label}")
 
     return errors
+
+
+def format_chapter_timestamp(start_ms: float) -> str:
+    """Format a chapter start in milliseconds as YouTube ``MM:SS`` (or ``H:MM:SS``)."""
+    total_seconds = max(0, int(start_ms)) // 1000
+    hours, rem = divmod(total_seconds, 3600)
+    minutes, seconds = divmod(rem, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{seconds:02d}"
+    return f"{minutes:02d}:{seconds:02d}"
+
+
+def _chapter_attr(item: Any, key: str) -> Any:
+    if isinstance(item, Mapping):
+        return item.get(key)
+    return getattr(item, key, None)
+
+
+def chapter_timestamps_from_timing(
+    outline_chapters: Sequence[Any],
+    scenes: Sequence[Any],
+    scene_timing: Mapping[str, Any],
+) -> list[tuple[str, str]]:
+    """Resolve ``(chapter_title, timestamp)`` from actual post-TTS ``renders/scene-timing.json``.
+
+    Uses ``audio_alignment[].video_start_ms`` as the authoritative timestamp and falls back to
+    ``scenes[].start_frame`` only when a scene is absent from ``audio_alignment``.
+    """
+    first_scene_by_chapter: dict[str, str] = {}
+    for scene in scenes:
+        if _chapter_attr(scene, "clip_only"):
+            continue
+        scene_id = str(_chapter_attr(scene, "id") or _chapter_attr(scene, "scene_id") or "").strip()
+        chapter_id = str(_chapter_attr(scene, "chapter_id") or "").strip()
+        if scene_id and chapter_id and chapter_id not in first_scene_by_chapter:
+            first_scene_by_chapter[chapter_id] = scene_id
+
+    video_start_ms_by_scene: dict[str, int] = {}
+    for row in scene_timing.get("audio_alignment") or ():
+        if not isinstance(row, Mapping):
+            continue
+        scene_id = str(row.get("scene_id") or "").strip()
+        raw_ms = row.get("video_start_ms")
+        if scene_id and isinstance(raw_ms, (int, float)) and not isinstance(raw_ms, bool):
+            video_start_ms_by_scene[scene_id] = int(raw_ms)
+
+    raw_fps = scene_timing.get("fps")
+    fps = int(raw_fps) if isinstance(raw_fps, (int, float)) and not isinstance(raw_fps, bool) and raw_fps > 0 else 30
+    frame_ms_by_scene: dict[str, int] = {}
+    for row in scene_timing.get("scenes") or ():
+        if not isinstance(row, Mapping):
+            continue
+        scene_id = str(row.get("scene_id") or row.get("id") or "").strip()
+        start_frame = row.get("start_frame")
+        if scene_id and isinstance(start_frame, (int, float)) and not isinstance(start_frame, bool):
+            frame_ms_by_scene[scene_id] = int(start_frame * 1000 // fps)
+
+    resolved: list[tuple[str, str]] = []
+    for chapter in outline_chapters:
+        chapter_id = str(_chapter_attr(chapter, "id") or "").strip()
+        title = str(_chapter_attr(chapter, "title") or "").strip()
+        if not chapter_id or not title:
+            continue
+        scene_id = first_scene_by_chapter.get(chapter_id)
+        if not scene_id:
+            continue
+        start_ms = video_start_ms_by_scene.get(scene_id)
+        if start_ms is None:
+            start_ms = frame_ms_by_scene.get(scene_id)
+        if start_ms is None:
+            continue
+        resolved.append((title, format_chapter_timestamp(start_ms)))
+    return resolved
+
+
+def _norm_chapter_title(text: str) -> str:
+    return " ".join(text.strip().split()).casefold()
+
+
+def _match_chapter_line(
+    line: str,
+    chapters_by_norm: Mapping[str, str],
+) -> tuple[str, str, str, str, str, str] | None:
+    """Return ``(prefix, old_ts, sep, title_part, norm_title, new_ts)`` when ``line`` is a chapter row."""
+    match = _CHAPTER_LINE_RE.match(line)
+    if not match:
+        return None
+    prefix, old_ts, sep, title_part = match.groups()
+    cleaned = _norm_chapter_title(title_part)
+    if cleaned in chapters_by_norm:
+        return prefix, old_ts, sep, title_part, cleaned, chapters_by_norm[cleaned]
+    stripped = _norm_chapter_title(_CHAPTER_LABEL_PREFIX_RE.sub("", title_part))
+    if stripped in chapters_by_norm:
+        return prefix, old_ts, sep, title_part, stripped, chapters_by_norm[stripped]
+    return None
+
+
+def sync_youtube_description_chapters(
+    description: str,
+    chapters: Sequence[tuple[str, str]],
+) -> str:
+    """Rewrite timestamped chapter rows in ``description`` to match authoritative ``chapters``."""
+    chapters_by_norm = {
+        _norm_chapter_title(title): ts
+        for title, ts in chapters
+        if title.strip() and ts.strip()
+    }
+    if not chapters_by_norm or not description:
+        return description
+    updated_lines: list[str] = []
+    for raw_line in description.splitlines():
+        matched = _match_chapter_line(raw_line, chapters_by_norm)
+        if matched is not None:
+            prefix, _old_ts, sep, title_part, _norm_title, new_ts = matched
+            updated_lines.append(f"{prefix}{new_ts}{sep}{title_part}")
+        else:
+            updated_lines.append(raw_line)
+    suffix = "\n" if description.endswith("\n") else ""
+    return "\n".join(updated_lines) + suffix
+
+
+def has_synced_chapter_timestamps(
+    description: str,
+    chapters: Sequence[tuple[str, str]],
+) -> bool:
+    """Return True when every chapter in ``chapters`` appears with its exact timestamp."""
+    chapters_by_norm = {
+        _norm_chapter_title(title): ts
+        for title, ts in chapters
+        if title.strip() and ts.strip()
+    }
+    if not chapters_by_norm or not description:
+        return False
+    matched_titles: set[str] = set()
+    for raw_line in description.splitlines():
+        matched = _match_chapter_line(raw_line, chapters_by_norm)
+        if matched is None:
+            continue
+        _prefix, old_ts, _sep, _title_part, norm_title, new_ts = matched
+        if old_ts != new_ts:
+            return False
+        matched_titles.add(norm_title)
+    return matched_titles == set(chapters_by_norm)
+
+
+def is_chapter_timestamp_issue(issue: Mapping[str, Any]) -> bool:
+    """Return True when a Trạm 12 issue is solely a YouTube chapter-timestamp drift defect."""
+    if not isinstance(issue, Mapping):
+        return False
+    if issue.get("blocking_safety") or issue.get("requires_medical_change"):
+        return False
+    if issue.get("kind", "defect") == "needs_new_visual":
+        return False
+    at = str(issue.get("at") or "").strip().casefold().replace("\\", "/")
+    criterion = str(issue.get("criterion") or "").strip()
+    edits = issue.get("edits") or ()
+    edit_paths = [
+        str(scope.get("path") or "").strip().replace("\\", "/")
+        for scope in edits
+        if isinstance(scope, Mapping) and scope.get("path")
+    ]
+    targets_posts = (
+        at in {"posts", "posts/posts.yaml", "description", "youtube_description", "mô tả"}
+        or criterion == "bai_dang"
+        or (bool(edit_paths) and all(path.endswith("posts/posts.yaml") for path in edit_paths))
+    )
+    if not targets_posts:
+        return False
+    problem = str(issue.get("problem") or "")
+    fix = str(issue.get("fix") or "")
+    combined = f"{problem}\n{fix}"
+    if not _CHAPTER_TIMESTAMP_ISSUE_RE.search(combined):
+        return False
+    return not _NON_TIMESTAMP_POST_ISSUE_RE.search(problem)
