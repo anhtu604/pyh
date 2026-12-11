@@ -1,0 +1,186 @@
+version: 1
+block:
+  reason: 'Trả Điều phối viên trưởng / Bác sĩ quyết định — **không sửa tệp và không
+    lặp lại** cách đã bị trả về liên tiếp ở các lượt `2026-12-10T08:46:14`, `2026-12-10T10:17:12`,
+    `2026-12-10T10:22:56` trong [fix-ledger.yaml](file:///E:/Protect%20Your%20Health/topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu...
+
+    log_path: E:\Protect Your Health\topics\logs\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day\20261210T232331205627-agy.log
+
+    '
+  mtime_ns: 1796945122769033000
+  incident:
+    revision: '004'
+    station: revise_product
+    code: decision.agent_loop
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: 80f1583768e469dbe494e396a7a946b19f9ddfccc0b869ef605b12fbc3699b61
+    klass: doctor_decision
+    message: Trả Điều phối viên trưởng / Bác sĩ quyết định — **không sửa tệp và không
+      lặp lại** cách đã bị trả về liên tiếp ở các lượt `2026-12-10T08:46:14`, `2026-12-10T10:17:12`,
+      `2026-12-10T10:22:56` trong [fix-ledger.yaml](file:///E:/Protect%20Your%20Health/topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu...
+    evidence:
+    - E:\Protect Your Health\topics\logs\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day\20261210T232331205627-agy.log
+    details:
+      loop_kind: no_change
+      needs_scope_expansion: true
+      agent_reason: Trả Điều phối viên trưởng / Bác sĩ quyết định — **không sửa tệp
+        và không lặp lại** cách đã bị trả về liên tiếp ở các lượt `2026-12-10T08:46:14`,
+        `2026-12-10T10:17:12`, `2026-12-10T10:22:56` trong [fix-ledger.yaml](file:///E:/Protect%20Your%20Health/topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu...
+repair:
+  revision: '004'
+  attempts: 8
+  phase: awaiting_dev
+  incident_key: 2303cf8e84f0ba548ef34c9e8e92e2ac5599fef52b501b9e26d32bb687cf97b1
+  diagnosis:
+    action: delegate
+    cause: 'Trả Điều phối viên — không thể hoàn tất sửa lỗi trùng ảnh `assets/illustrations/pr4-02-care-team-consult.png`
+      ở các cảnh `S39`, `S43`, `S45` trong phạm vi hiện tại vì xung đột cứng với bộ
+      kiểm `Estimated layout precheck` của `healthvideo validate --step revise_product`.
+      ### 1. Tệp đã sửa - **Khôn...
+
+      Định tuyến: owner.unlocated_target.'
+    evidence:
+    - topics/dev-tickets/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-75a0d0ad7602.yaml
+    files: []
+    tests: []
+    delegate_role: storyboard_director
+    brief: 'Cảnh được giao: S39, S43, S45.
+
+      Trả Điều phối viên — không thể hoàn tất sửa lỗi trùng ảnh `assets/illustrations/pr4-02-care-team-consult.png`
+      ở các cảnh `S39`, `S43`, `S45` trong phạm vi hiện tại vì xung đột cứng với bộ
+      kiểm `Estimated layout precheck` của `healthvideo validate --step revise_product`.
+      ### 1. Tệp đã sửa - **Khôn...
+
+      Định tuyến: owner.unlocated_target.
+
+
+      Quyền sửa cho lỗi hình/asset ở các cảnh được giao: được thay hình minh họa hỏng,
+      thiếu hoặc trùng bằng thành phần có sẵn trong `library/medanim/` hoặc `video/src/anatomy/library.json`,
+      hoặc dùng asset khác đã được duyệt trong cùng revision; được sửa mục tương ứng
+      trong `assets/asset-manifest.yaml` của đúng các cảnh được giao (theo phạm vi
+      3D.31). Không gọi lại FLUX cho hình đã hết lượt duyệt. Giữ nguyên lời đọc và
+      mọi trường y khoa đã khóa.'
+    requires_doctor: null
+    doctor_options: []
+    klass: content_quality
+    code: decision.agent_loop
+    target:
+      file: storyboard/storyboard.yaml
+      scene: S39
+      shot: null
+      clip: null
+      field: null
+    scenes:
+    - S39
+    - S43
+    - S45
+  delegation:
+    role: storyboard_director
+    step: revise_product
+    status: delegated
+    requires_doctor_reopen: false
+    brief: 'Cảnh được giao: S39, S43, S45.
+
+      Trả Điều phối viên — không thể hoàn tất sửa lỗi trùng ảnh `assets/illustrations/pr4-02-care-team-consult.png`
+      ở các cảnh `S39`, `S43`, `S45` trong phạm vi hiện tại vì xung đột cứng với bộ
+      kiểm `Estimated layout precheck` của `healthvideo validate --step revise_product`.
+      ### 1. Tệp đã sửa - **Khôn...
+
+      Định tuyến: owner.unlocated_target.
+
+
+      Quyền sửa cho lỗi hình/asset ở các cảnh được giao: được thay hình minh họa hỏng,
+      thiếu hoặc trùng bằng thành phần có sẵn trong `library/medanim/` hoặc `video/src/anatomy/library.json`,
+      hoặc dùng asset khác đã được duyệt trong cùng revision; được sửa mục tương ứng
+      trong `assets/asset-manifest.yaml` của đúng các cảnh được giao (theo phạm vi
+      3D.31). Không gọi lại FLUX cho hình đã hết lượt duyệt. Giữ nguyên lời đọc và
+      mọi trường y khoa đã khóa.'
+    cause: 'Trả Điều phối viên — không thể hoàn tất sửa lỗi trùng ảnh `assets/illustrations/pr4-02-care-team-consult.png`
+      ở các cảnh `S39`, `S43`, `S45` trong phạm vi hiện tại vì xung đột cứng với bộ
+      kiểm `Estimated layout precheck` của `healthvideo validate --step revise_product`.
+      ### 1. Tệp đã sửa - **Khôn...
+
+      Định tuyến: owner.unlocated_target.'
+  retry_requested_at: '2026-12-10T23:23:21.326204+00:00'
+  superseded_tickets:
+  - an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-75a0d0ad7602
+  - an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-e351817a6faa
+  attempts_before_incident: 7
+  dev_ticket: topics/dev-tickets/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-2303cf8e84f0.yaml
+dispatch:
+  incident_key: 2303cf8e84f0ba548ef34c9e8e92e2ac5599fef52b501b9e26d32bb687cf97b1
+  station: revise_product
+  fingerprint: 80f1583768e469dbe494e396a7a946b19f9ddfccc0b869ef605b12fbc3699b61
+  owner: dev
+  kind: await_dev
+  exit:
+    ticket: an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-2303cf8e84f0
+  reason: 'Trả Điều phối viên trưởng / Bác sĩ quyết định — **không sửa tệp và không
+    lặp lại** cách đã bị trả về liên tiếp ở các lượt `2026-12-10T08:46:14`, `2026-12-10T10:17:12`,
+    `2026-12-10T10:22:56` trong [fix-ledger.yaml](file:///E:/Protect%20Your%20Health/topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu...
+
+    Định tuyến: owner.no_change_loop.'
+journal:
+  version: 1
+  incidents:
+  - key: ae489c616a3e020868fc2e0a0483871362022d73ba9b76455abd856fbebbae05
+    attempts:
+    - at: '2026-12-10T10:17:25.982774+00:00'
+      outcome: dispatched
+    releases: []
+    decision: null
+    incident:
+      revision: '004'
+      station: revise_product
+      code: decision.agent_loop
+      target:
+        file: storyboard/storyboard.yaml
+        scene: S39
+        shot: null
+        clip: null
+        field: null
+      input_hash: a622310a3a6631f65b7b52534db7a8c43f29009d0621406a3f6bf84d835b7f47
+      klass: content_quality
+      message: 'Trả Điều phối viên — không thể hoàn tất sửa lỗi trùng ảnh `assets/illustrations/pr4-02-care-team-consult.png`
+        ở các cảnh `S39`, `S43`, `S45` trong phạm vi hiện tại vì xung đột cứng với
+        bộ kiểm `Estimated layout precheck` của `healthvideo validate --step revise_product`.
+        ### 1. Tệp đã sửa - **Khôn...
+
+        Định tuyến: owner.unlocated_target.'
+      evidence:
+      - topics/dev-tickets/an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-75a0d0ad7602.yaml
+      details: null
+  - key: 2303cf8e84f0ba548ef34c9e8e92e2ac5599fef52b501b9e26d32bb687cf97b1
+    attempts: []
+    releases: []
+    decision: null
+    incident:
+      revision: '004'
+      station: revise_product
+      code: decision.agent_loop
+      target:
+        file: storyboard/storyboard.yaml
+        scene: null
+        shot: null
+        clip: null
+        field: null
+      input_hash: 80f1583768e469dbe494e396a7a946b19f9ddfccc0b869ef605b12fbc3699b61
+      klass: code_defect
+      message: 'Trả Điều phối viên trưởng / Bác sĩ quyết định — **không sửa tệp và
+        không lặp lại** cách đã bị trả về liên tiếp ở các lượt `2026-12-10T08:46:14`,
+        `2026-12-10T10:17:12`, `2026-12-10T10:22:56` trong [fix-ledger.yaml](file:///E:/Protect%20Your%20Health/topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu...
+
+        Định tuyến: owner.no_change_loop.'
+      evidence:
+      - E:\Protect Your Health\topics\logs\an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day\20261210T232331205627-agy.log
+      details:
+        loop_kind: no_change
+        needs_scope_expansion: true
+        agent_reason: Trả Điều phối viên trưởng / Bác sĩ quyết định — **không sửa
+          tệp và không lặp lại** cách đã bị trả về liên tiếp ở các lượt `2026-12-10T08:46:14`,
+          `2026-12-10T10:17:12`, `2026-12-10T10:22:56` trong [fix-ledger.yaml](file:///E:/Protect%20Your%20Health/topics/logs/an-gao-lut-muoi-me-de-bo-doi-ung-thu...

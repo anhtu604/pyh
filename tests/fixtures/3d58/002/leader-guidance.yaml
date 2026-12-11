@@ -1,0 +1,148 @@
+guidance_version: 1
+origin:
+  incident_key: ecf5a8963e2cfa808aecaced7fa737deec4b742720f21681f023d8ea146cba66
+  observed_hash: 9052e23f20ccce26e1e6611d381d1c012172ec6a8e432eda3da549cde0a86826
+  target:
+    file: storyboard/storyboard.yaml
+revision: '002'
+role: storyboard_director
+step: revise_product
+brief: 'Sửa phần trình bày trong storyboard/storyboard.yaml ở các cảnh S01, S02, S03,
+  S04, S07, S08, S09, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21,
+  S22, S23, S24, S25, S26, S27, S28, S29, S30, S31, S32, S33, S34, S35, S36, S37,
+  S38, S39, S40, S41, S42, S43.
+
+  Xử lý lỗi R5 sau:
+
+  - S01: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S02: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S03: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S04: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S07: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S08: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S09: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S10: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S11: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S12: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S13: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S14: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S15: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S16: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S17: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S18: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S19: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S20: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S21: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S22: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S23: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S24: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S25: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S26: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S27: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S28: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S29: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S30: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S31: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S32: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S33: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S34: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S35: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S36: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S37: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S38: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S39: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S40: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S41: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S42: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  - S43: D1 text 4285/15143 (28.3%) exceeds 15%
+
+  Giữ nguyên lời đọc, claim và nguồn đã duyệt.'
+at: '2026-12-10T02:19:02.010930+00:00'
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+scenes:
+- S01
+- S02
+- S03
+- S04
+- S07
+- S08
+- S09
+- S10
+- S11
+- S12
+- S13
+- S14
+- S15
+- S16
+- S17
+- S18
+- S19
+- S20
+- S21
+- S22
+- S23
+- S24
+- S25
+- S26
+- S27
+- S28
+- S29
+- S30
+- S31
+- S32
+- S33
+- S34
+- S35
+- S36
+- S37
+- S38
+- S39
+- S40
+- S41
+- S42
+- S43

@@ -1,0 +1,38 @@
+guidance_version: 1
+origin:
+  incident_key: ae489c616a3e020868fc2e0a0483871362022d73ba9b76455abd856fbebbae05
+  observed_hash: ec3d2bb010e9f0ea3061c02dea20127056475fbc1c7fa4277a65a11c2ba264f6
+  target:
+    file: storyboard/storyboard.yaml
+    scene: S39
+revision: '004'
+role: storyboard_director
+step: revise_product
+brief: 'Cảnh được giao: S39, S43, S45.
+
+  Trả Điều phối viên — không thể hoàn tất sửa lỗi trùng ảnh `assets/illustrations/pr4-02-care-team-consult.png`
+  ở các cảnh `S39`, `S43`, `S45` trong phạm vi hiện tại vì xung đột cứng với bộ kiểm
+  `Estimated layout precheck` của `healthvideo validate --step revise_product`. ###
+  1. Tệp đã sửa - **Khôn...
+
+  Định tuyến: owner.unlocated_target.
+
+
+  Quyền sửa cho lỗi hình/asset ở các cảnh được giao: được thay hình minh họa hỏng,
+  thiếu hoặc trùng bằng thành phần có sẵn trong `library/medanim/` hoặc `video/src/anatomy/library.json`,
+  hoặc dùng asset khác đã được duyệt trong cùng revision; được sửa mục tương ứng trong
+  `assets/asset-manifest.yaml` của đúng các cảnh được giao (theo phạm vi 3D.31). Không
+  gọi lại FLUX cho hình đã hết lượt duyệt. Giữ nguyên lời đọc và mọi trường y khoa
+  đã khóa.'
+at: '2026-12-10T10:17:25.856663+00:00'
+target:
+  file: storyboard/storyboard.yaml
+  scene: S39
+  shot: null
+  clip: null
+  field: null
+scenes:
+- S39
+- S43
+- S45
+source: auto-resolution

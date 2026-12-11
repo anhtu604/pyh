@@ -1,0 +1,67 @@
+recipes_sha256: 75ce4e8e09d41dc11455ca73cbd53acff12261ca0b34ad2a887fd39a8d090b5f
+review_count: 12
+assets:
+- path: assets/illustrations/dining-table-rice.png
+  prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden dining
+    table filling the lower half of the frame: a plain ceramic bowl of steamed white
+    rice sits centered beside a small dish with a cooked fish silhouette and a pair
+    of navy chopsticks resting neatly on a teal coaster, empty space around the dishes,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat color fills,
+    uniform navy #12304A outlines, plain flat #F7F4EC background. Flat even lighting
+    with solid color fills. Palette limited to off-white #F7F4EC, navy #12304A, teal
+    #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Eye-level tabletop close-up aligned straight with a clean wooden
+    dining table filling the lower half of the frame: a plain ceramic bowl of steamed
+    white rice sits centered beside a small dish with a cooked fish silhouette and
+    a pair of navy chopsticks resting neatly on a teal coaster, empty space around
+    the dishes, no hands in frame. Flat 2D vector editorial illustration, solid flat
+    color fills, uniform navy #12304A outlines, plain flat #F7F4EC background. Flat
+    even lighting with solid color fills. Palette limited to off-white #F7F4EC, navy
+    #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51011
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S35
+  - S44
+  scene_signature: 0d37299bcb7c23f7d9274fb7896912a91e9664372fd4d786852097e73fda4818
+  candidates:
+  - path: reviews/visual/asset-04/round-2/candidate-1.png
+    sha256: 1a31328aa7e3c6ec40cfa353402a998967ec3b87ea5ce619eb198153cc67591e
+    seed: 51017
+  selected: null
+  fallback: null
+  needs_asset: true
+  exhausted_review_count: 12
+- path: assets/illustrations/clinic-visit-desk.png
+  prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling the
+    frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  recipe_prompt: 'Top-down tabletop close-up of a clean clinic reception desk filling
+    the frame: an empty blank folded intake paper sheet rests flat on the left beside
+    a pair of navy eyeglasses, a teal pen, and a small warm yellow sticky note on
+    the right, empty blank paper surfaces, no hands in frame. Flat 2D vector editorial
+    illustration, solid flat color fills, uniform navy #12304A outlines, plain flat
+    #F7F4EC background. Flat even lighting with solid color fills. Palette limited
+    to off-white #F7F4EC, navy #12304A, teal #18A6A6, and yellow #F4B942.'
+  seed: 51021
+  width: 1920
+  height: 1080
+  round: 2
+  scenes:
+  - S30
+  - S45
+  scene_signature: b9abad4ed088fa8e28168340f8279aa942e59c55e983e027e01b405d3cf22af9
+  candidates:
+  - path: reviews/visual/asset-05/round-2/candidate-1.png
+    sha256: c9a313e33097f154cf452ed9b0833c9441a138999f96ceec80af196d1eb23685
+    seed: 51027
+  selected: null
+  fallback: null
+  needs_asset: true
+  exhausted_review_count: 12

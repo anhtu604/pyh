@@ -1,0 +1,350 @@
+version: 1
+block:
+  reason: 'visual_review lỗi: IncidentError: needs_asset.visual_exhausted: S30, S35,
+    S44, S45
+
+    '
+  mtime_ns: 1796879076363595200
+  incident:
+    revision: '002'
+    station: produce
+    code: needs_asset.visual_exhausted
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+    klass: content_quality
+    message: 'needs_asset.visual_exhausted: S30, S35, S44, S45'
+    evidence:
+    - reviews/visual/candidates.yaml
+    details: null
+repair:
+  revision: '002'
+  attempts: 19
+  phase: needs_attention
+  resolved_at: '2026-12-10T10:12:09.470262+00:00'
+  resolved_reason: Chẩn đoán là content_quality (vai storyboard_director), đã hết
+    ngân sách tự sửa trình bày; chuyển sang quyết định bác sĩ.
+  cleared_tickets:
+  - hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-e24c2561e2e2
+  attempts_before_incident: 18
+  attention_reason: "Thiếu asset/component ở cảnh S30, S35, S44, S45: assets/illustrations/dining-table-rice.png,\
+    \ assets/illustrations/clinic-visit-desk.png\nDựng lại cảnh S30, S35, S44, S45\
+    \ đang báo needs_asset (assets/illustrations/dining-table-rice.png, assets/illustrations/clinic-visit-desk.png)\
+    \ bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;\
+    \ không đặt subject mới.\nQuyền sửa cho lỗi hình/asset ở các cảnh được giao: được\
+    \ thay hình minh họa hỏng, thiếu hoặc trùng bằng thành phần có sẵn trong `library/medanim/`\
+    \ hoặc `video/src/anatomy/library.json`, hoặc dùng asset khác đã được duyệt trong\
+    \ cùng revision; được sửa mục tương ứng trong `assets/asset-manifest.yaml` của\
+    \ đúng các cảnh được giao (theo phạm vi 3D.31). Không gọi lại FLUX cho hình đã\
+    \ hết lượt duyệt. Giữ nguyên lời đọc và mọi trường y khoa đã khóa.\nBằng chứng\
+    \ các lượt duyệt hình:\n- assets/illustrations/dining-table-rice.png (S35, S44)\n\
+    \  last_prompt: Eye-level tabletop close-up aligned straight with a clean wooden\
+    \ dining table filling the lower half of the frame: a plain ceramic bowl of steamed\
+    \ white rice sits centered beside a small dish with a cooked fish silhou...\n\
+    \  - reviews/visual/review-11.yaml [S35]: Ứng viên duy nhất hiện tại (reviews/visual/asset-04/round-2/candidate-1.png)\
+    \ vẽ một nhân vật mặc áo teal ngồi sau bàn ăn với phần thân trên là một khối vòm\
+    \ trơn hoàn toàn không có hai cánh tay hay đường ráp tay áo, ha...\n  - reviews/visual/review-11.yaml\
+    \ [S44]: Cảnh mở đầu clip dọc 9:16 (CL01_H: 'Hóc xương cá, nuốt nắm cơm to có\
+    \ làm xương trôi không?') dùng chung asset dining-table-rice.png với S35. Ứng\
+    \ viên hiện tại (reviews/visual/asset-04/round-2/candidate-1.png) mắc lỗi...\n\
+    - assets/illustrations/clinic-visit-desk.png (S30, S45)\n  last_prompt: Top-down\
+    \ tabletop close-up of a clean clinic reception desk filling the frame: an empty\
+    \ blank folded intake paper sheet rests flat on the left beside a pair of navy\
+    \ eyeglasses, a teal pen, and a small warm yellow stic...\n  - reviews/visual/review-11.yaml\
+    \ [S30]: Ứng viên duy nhất hiện tại (reviews/visual/asset-05/round-2/candidate-1.png)\
+    \ vẽ bác sĩ bên trái và người bệnh áo vàng bên phải đều bị khuyết mặt (chỉ có\
+    \ hai chấm mắt, hoàn toàn không có mũi và không có miệng), hai cán...\n  - reviews/visual/review-11.yaml\
+    \ [S45]: Cảnh kết clip dọc 9:16 (CL01_O: 'Dừng ăn, không móc họng, đến cơ sở y\
+    \ tế khám, lấy xương khi cần. Xem đầy đủ trên kênh!') dùng chung asset clinic-visit-desk.png\
+    \ với S30. Ứng viên hiện tại (reviews/visual/asset-05/roun..."
+  needs_asset_missing:
+  - assets/illustrations/dining-table-rice.png
+  - assets/illustrations/clinic-visit-desk.png
+  needs_asset_scenes:
+  - S30
+  - S35
+  - S44
+  - S45
+  needs_asset_files: []
+  doctor_decision_ticket: topics/dev-tickets/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-b686576d6624.yaml
+production:
+  fingerprint: 062b7a2942fbc37591a2247fbae6b1a902f1512152b6d85286b9b620f4ca75a9
+  kind: validation
+  attempts: 1
+  reason: 'IncidentError: needs_asset.visual_exhausted: S30, S35, S44, S45'
+  retry_after: null
+  incident:
+    revision: '002'
+    station: produce
+    code: needs_asset.visual_exhausted
+    target:
+      file: storyboard/storyboard.yaml
+      scene: null
+      shot: null
+      clip: null
+      field: null
+    input_hash: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+    klass: content_quality
+    message: 'needs_asset.visual_exhausted: S30, S35, S44, S45'
+    evidence:
+    - reviews/visual/candidates.yaml
+    details: null
+  observed_hash: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+dispatch:
+  incident_key: 062b7a2942fbc37591a2247fbae6b1a902f1512152b6d85286b9b620f4ca75a9
+  station: produce
+  fingerprint: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+  owner: fixer
+  kind: run
+  exit: {}
+  reason: 'needs_asset.visual_exhausted: S30, S35, S44, S45'
+journal:
+  version: 1
+  incidents:
+  - key: ecf5a8963e2cfa808aecaced7fa737deec4b742720f21681f023d8ea146cba66
+    attempts:
+    - at: '2026-12-10T02:18:43.774112+00:00'
+      outcome: failed
+      message: 'R5 quality failed (estimated=False):
+
+        Scene/shot S01/S01_SH01, S01/S01_SH02, S01/S01_SH03, S01/S01_SH04, S02/S02_SH01,
+        S02/S02_SH02, S02/S02_SH03, S03/S03_SH01, S03/S03_SH02, S03/S03_SH03, S04/S04_SH01,
+        S04/S04_SH02, S04/S04_SH03, S04/S04_SH04, S07/S07_SH01, S08/S08_SH01, S09/S09_SH01,
+        S10/S10_SH01, S11/S11_SH01, S12/S12_SH01, S13/S13_SH01, S14/S14_SH01, S15/S15_SH01,
+        S15/S15_SH02, S16/S16_SH01, S17/S17_SH01, S18/S18_SH01, S19/S19_SH01, S20/S20_SH01,
+        S20/S20_SH02, S21/S21_SH01, S21/S21_SH02, S22/S22_SH01, S23/S23_SH01, S24/S24_SH01,
+        S24/S24_SH02, S25/S25_SH01, S25/S25_SH02, S26/S26_SH01, S27/S27_SH01, S28/S28_SH01,
+        S28/S28_SH02, S29/S29_SH01, S29/S29_SH02, S30/S30_SH01, S30/S30_SH02, S30/S30_SH03,
+        S30/S30_SH04, S31/S31_SH01, S31/S31_SH02, S31/S31_SH03, S31/S31_SH04, S32/S32_SH01,
+        S32/S32_SH02, S32/S32_SH03, S32/S32_SH04, S33/S33_SH01, S33/S33_SH02, S33/S33_SH03,
+        S33/S33_SH04, S34/S34_SH01, S34/S34_SH02, S34/S34_SH03, S34/S34_SH04, S35/S35_SH01,
+        S35/S35_SH02, S35/S35_SH03, S35/S35_SH04, S36/S36_SH01, S36/S36_SH02, S36/S36_SH03,
+        S36/S36_SH04, S37/S37_SH01, S37/S37_SH02, S37/S37_SH03, S37/S37_SH04, S38/S38_SH01,
+        S38/S38_SH02, S38/S38_SH03, S38/S38_SH04, S39/S39_SH01, S39/S39_SH02, S39/S39_SH03,
+        S40/S40_SH01, S40/S40_SH02, S40/S40_SH03, S41/S41_SH01, S41/S41_SH02, S41/S41_SH03,
+        S41/S41_SH04, S42/S42_SH01, S42/S42_SH02, S42/S42_SH03, S42/S42_SH04, S43/S43_SH01,
+        S43/S43_SH02, S43/S43_SH03 frame [0,15143): D1 text 4285/15143 (28.3%) exceeds
+        15%; owner=storyboard_director'
+      klass: deterministic_data
+      evidence: []
+    - at: '2026-12-10T02:19:04.328207+00:00'
+      outcome: dispatched
+    releases: []
+    decision: null
+    incident:
+      revision: '002'
+      station: produce
+      code: r5.presentation
+      target:
+        file: storyboard/storyboard.yaml
+        scene: null
+        shot: null
+        clip: null
+        field: null
+      input_hash: 8b73fe8344ba03b41ff12ccc63bc35fa464a5457a515cc29fa38969d75683fa0
+      klass: deterministic_data
+      message: 'R5 quality failed (estimated=False):
+
+        Scene/shot S01/S01_SH01, S01/S01_SH02, S01/S01_SH03, S01/S01_SH04, S02/S02_SH01,
+        S02/S02_SH02, S02/S02_SH03, S03/S03_SH01, S03/S03_SH02, S03/S03_SH03, S04/S04_SH01,
+        S04/S04_SH02, S04/S04_SH03, S04/S04_SH04, S07/S07_SH01, S08/S08_SH01, S09/S09_SH01,
+        S10/S10_SH01, S11/S11_SH01, S12/S12_SH01, S13/S13_SH01, S14/S14_SH01, S15/S15_SH01,
+        S15/S15_SH02, S16/S16_SH01, S17/S17_SH01, S18/S18_SH01, S19/S19_SH01, S20/S20_SH01,
+        S20/S20_SH02, S21/S21_SH01, S21/S21_SH02, S22/S22_SH01, S23/S23_SH01, S24/S24_SH01,
+        S24/S24_SH02, S25/S25_SH01, S25/S25_SH02, S26/S26_SH01, S27/S27_SH01, S28/S28_SH01,
+        S28/S28_SH02, S29/S29_SH01, S29/S29_SH02, S30/S30_SH01, S30/S30_SH02, S30/S30_SH03,
+        S30/S30_SH04, S31/S31_SH01, S31/S31_SH02, S31/S31_SH03, S31/S31_SH04, S32/S32_SH01,
+        S32/S32_SH02, S32/S32_SH03, S32/S32_SH04, S33/S33_SH01, S33/S33_SH02, S33/S33_SH03,
+        S33/S33_SH04, S34/S34_SH01, S34/S34_SH02, S34/S34_SH03, S34/S34_SH04, S35/S35_SH01,
+        S35/S35_SH02, S35/S35_SH03, S35/S35_SH04, S36/S36_SH01, S36/S36_SH02, S36/S36_SH03,
+        S36/S36_SH04, S37/S37_SH01, S37/S37_SH02, S37/S37_SH03, S37/S37_SH04, S38/S38_SH01,
+        S38/S38_SH02, S38/S38_SH03, S38/S38_SH04, S39/S39_SH01, S39/S39_SH02, S39/S39_SH03,
+        S40/S40_SH01, S40/S40_SH02, S40/S40_SH03, S41/S41_SH01, S41/S41_SH02, S41/S41_SH03,
+        S41/S41_SH04, S42/S42_SH01, S42/S42_SH02, S42/S42_SH03, S42/S42_SH04, S43/S43_SH01,
+        S43/S43_SH02, S43/S43_SH03 frame [0,15143): D1 text 4285/15143 (28.3%) exceeds
+        15%; owner=storyboard_director'
+      evidence: []
+      details:
+        findings:
+        - scenes:
+          - S01
+          - S02
+          - S03
+          - S04
+          - S07
+          - S08
+          - S09
+          - S10
+          - S11
+          - S12
+          - S13
+          - S14
+          - S15
+          - S16
+          - S17
+          - S18
+          - S19
+          - S20
+          - S21
+          - S22
+          - S23
+          - S24
+          - S25
+          - S26
+          - S27
+          - S28
+          - S29
+          - S30
+          - S31
+          - S32
+          - S33
+          - S34
+          - S35
+          - S36
+          - S37
+          - S38
+          - S39
+          - S40
+          - S41
+          - S42
+          - S43
+          shot: null
+          message: D1 text 4285/15143 (28.3%) exceeds 15%
+          global: false
+          rule: r5.d1.text_fraction
+  - key: 062b7a2942fbc37591a2247fbae6b1a902f1512152b6d85286b9b620f4ca75a9
+    attempts:
+    - at: '2026-12-10T05:04:34.722882+00:00'
+      outcome: failed
+      message: 'needs_asset.visual_exhausted: S30, S35, S44, S45'
+      klass: content_quality
+      evidence:
+      - reviews/visual/candidates.yaml
+    releases: []
+    decision: null
+    incident:
+      revision: '002'
+      station: produce
+      code: needs_asset.visual_exhausted
+      target:
+        file: storyboard/storyboard.yaml
+        scene: null
+        shot: null
+        clip: null
+        field: null
+      input_hash: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+      klass: content_quality
+      message: 'needs_asset.visual_exhausted: S30, S35, S44, S45'
+      evidence:
+      - reviews/visual/candidates.yaml
+      details: null
+  - key: c863680bb20b47a7f3574883ee0063972ba1a460abdb81fde64d1ee6c8689bdc
+    attempts: []
+    releases:
+    - at: '2026-12-10T23:27:03.048817+00:00'
+      why: ticket_fixed
+      source: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-c863680bb20b:2026-12-10T23:27:03.048817+00:00
+      commit: c371d4a
+    decision: null
+    incident:
+      revision: '002'
+      station: produce
+      code: auto_resolution.presentation_budget.exhausted
+      target:
+        file: storyboard/storyboard.yaml
+        scene: S30
+        shot: null
+        clip: null
+        field: null
+      input_hash: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+      klass: content_quality
+      message: 'Hai hình đích có tệp trên đĩa nhưng chưa có ứng viên được chọn: candidates.yaml
+        ghi selected và fallback là null, needs_asset là true cho cả hai, với exhausted_review_count
+        là 12. Review 11 từ chối các ứng viên vì lỗi tạo hình; đây là thiếu hình đạt
+        duyệt, chưa chứng minh lỗi mã nguồn. Quy tắc phạm vi hiện hành không cho đọc
+        thư viện ngoài revision, nên chưa xác minh được component phù hợp hoặc xác
+        định file mã nguồn hiện có cần sửa.
+
+        Đã hết lượt tự sửa phần trình bày (hai lượt mỗi nhóm lỗi, sáu lượt mỗi revision).
+
+        Định tuyến: owner.not_attempted.
+
+        Phân loại: hết lượt tự sửa phần trình bày là quyết định của bác sĩ (không
+        đưa vào hàng đợi sửa mã của dev_loop).'
+      evidence:
+      - topics/logs/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/dev-scope-e24c2561e2e23ef72540f955.yaml
+      details:
+        presentation_budget_exhausted: true
+        delegate_role: storyboard_director
+  - key: b686576d6624b673ad57e713b98a1886530311ce62a99c0c504965ce9fa49a4b
+    attempts: []
+    releases:
+    - at: '2026-12-10T23:27:01.375625+00:00'
+      why: ticket_fixed
+      source: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-b686576d6624:2026-12-10T23:27:01.375625+00:00
+      commit: c371d4a
+    decision: null
+    incident:
+      revision: '002'
+      station: produce
+      code: auto_resolution.presentation_budget.exhausted
+      target:
+        file: storyboard/storyboard.yaml
+        scene: null
+        shot: null
+        clip: null
+        field: null
+      input_hash: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+      klass: content_quality
+      message: "Thiếu asset/component ở cảnh S30, S35, S44, S45: assets/illustrations/dining-table-rice.png,\
+        \ assets/illustrations/clinic-visit-desk.png\nDựng lại cảnh S30, S35, S44,\
+        \ S45 đang báo needs_asset (assets/illustrations/dining-table-rice.png, assets/illustrations/clinic-visit-desk.png)\
+        \ bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;\
+        \ không đặt subject mới.\nQuyền sửa cho lỗi hình/asset ở các cảnh được giao:\
+        \ được thay hình minh họa hỏng, thiếu hoặc trùng bằng thành phần có sẵn trong\
+        \ `library/medanim/` hoặc `video/src/anatomy/library.json`, hoặc dùng asset\
+        \ khác đã được duyệt trong cùng revision; được sửa mục tương ứng trong `assets/asset-manifest.yaml`\
+        \ của đúng các cảnh được giao (theo phạm vi 3D.31). Không gọi lại FLUX cho\
+        \ hình đã hết lượt duyệt. Giữ nguyên lời đọc và mọi trường y khoa đã khóa.\n\
+        Bằng chứng các lượt duyệt hình:\n- assets/illustrations/dining-table-rice.png\
+        \ (S35, S44)\n  last_prompt: Eye-level tabletop close-up aligned straight\
+        \ with a clean wooden dining table filling the lower half of the frame: a\
+        \ plain ceramic bowl of steamed white rice sits centered beside a small dish\
+        \ with a cooked fish silhou...\n  - reviews/visual/review-11.yaml [S35]: Ứng\
+        \ viên duy nhất hiện tại (reviews/visual/asset-04/round-2/candidate-1.png)\
+        \ vẽ một nhân vật mặc áo teal ngồi sau bàn ăn với phần thân trên là một khối\
+        \ vòm trơn hoàn toàn không có hai cánh tay hay đường ráp tay áo, ha...\n \
+        \ - reviews/visual/review-11.yaml [S44]: Cảnh mở đầu clip dọc 9:16 (CL01_H:\
+        \ 'Hóc xương cá, nuốt nắm cơm to có làm xương trôi không?') dùng chung asset\
+        \ dining-table-rice.png với S35. Ứng viên hiện tại (reviews/visual/asset-04/round-2/candidate-1.png)\
+        \ mắc lỗi...\n- assets/illustrations/clinic-visit-desk.png (S30, S45)\n  last_prompt:\
+        \ Top-down tabletop close-up of a clean clinic reception desk filling the\
+        \ frame: an empty blank folded intake paper sheet rests flat on the left beside\
+        \ a pair of navy eyeglasses, a teal pen, and a small warm yellow stic...\n\
+        \  - reviews/visual/review-11.yaml [S30]: Ứng viên duy nhất hiện tại (reviews/visual/asset-05/round-2/candidate-1.png)\
+        \ vẽ bác sĩ bên trái và người bệnh áo vàng bên phải đều bị khuyết mặt (chỉ\
+        \ có hai chấm mắt, hoàn toàn không có mũi và không có miệng), hai cán...\n\
+        \  - reviews/visual/review-11.yaml [S45]: Cảnh kết clip dọc 9:16 (CL01_O:\
+        \ 'Dừng ăn, không móc họng, đến cơ sở y tế khám, lấy xương khi cần. Xem đầy\
+        \ đủ trên kênh!') dùng chung asset clinic-visit-desk.png với S30. Ứng viên\
+        \ hiện tại (reviews/visual/asset-05/roun...\nĐịnh tuyến: owner.not_attempted.\n\
+        Phân loại: hết lượt tự sửa phần trình bày là quyết định của bác sĩ (không\
+        \ đưa vào hàng đợi sửa mã của dev_loop)."
+      evidence:
+      - assets/illustrations/clinic-visit-desk.png
+      - assets/illustrations/dining-table-rice.png
+      - reviews/visual/candidates.yaml
+      details:
+        scenes:
+        - S30
+        - S35
+        - S44
+        - S45
+        missing_assets:
+        - assets/illustrations/dining-table-rice.png
+        - assets/illustrations/clinic-visit-desk.png
+        presentation_budget_exhausted: true

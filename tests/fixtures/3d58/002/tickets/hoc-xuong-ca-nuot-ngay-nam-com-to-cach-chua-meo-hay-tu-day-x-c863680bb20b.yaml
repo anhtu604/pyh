@@ -1,0 +1,35 @@
+incident_key: c863680bb20b47a7f3574883ee0063972ba1a460abdb81fde64d1ee6c8689bdc
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: produce
+code: auto_resolution.presentation_budget.exhausted
+target:
+  file: storyboard/storyboard.yaml
+  scene: S30
+  shot: null
+  clip: null
+  field: null
+input_hash: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+klass: content_quality
+cause: 'Hai hình đích có tệp trên đĩa nhưng chưa có ứng viên được chọn: candidates.yaml
+  ghi selected và fallback là null, needs_asset là true cho cả hai, với exhausted_review_count
+  là 12. Review 11 từ chối các ứng viên vì lỗi tạo hình; đây là thiếu hình đạt duyệt,
+  chưa chứng minh lỗi mã nguồn. Quy tắc phạm vi hiện hành không cho đọc thư viện ngoài
+  revision, nên chưa xác minh được component phù hợp hoặc xác định file mã nguồn hiện
+  có cần sửa.
+
+  Đã hết lượt tự sửa phần trình bày (hai lượt mỗi nhóm lỗi, sáu lượt mỗi revision).
+
+  Định tuyến: owner.not_attempted.
+
+  Phân loại: hết lượt tự sửa phần trình bày là quyết định của bác sĩ (không đưa vào
+  hàng đợi sửa mã của dev_loop).'
+code_version: e051766
+status: fixed
+opened_at: '2026-12-10T10:12:11.212450+00:00'
+fixed_at: '2026-12-10T23:27:03.048817+00:00'
+fixed_by: c371d4a
+target_sha256: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+evidence:
+- topics/logs/hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x/dev-scope-e24c2561e2e23ef72540f955.yaml
+files: []

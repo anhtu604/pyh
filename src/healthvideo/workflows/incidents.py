@@ -663,7 +663,7 @@ def _agent_loop_releases(
         if (data.get("code"), data.get("revision"), data.get("station")) != (AGENT_LOOP_CODE, revision, station):
             continue
         for release in row["releases"]:
-            if (release.get("why") in {"ticket_fixed", "doctor_decision"}
+            if (release.get("why") in {"ticket_fixed", "doctor_decision", "presentation_rule_changed"}
                     and (at := _parse_iso_utc(release.get("at"))) is not None):
                 yield at, data, False
         # An answered loop can fall back to decision.no_exit. Its input hash is
@@ -674,6 +674,14 @@ def _agent_loop_releases(
                     and re.fullmatch(r"[0-9a-fA-F]{7,40}", str(release.get("commit") or ""))
                     and (at := _parse_iso_utc(release.get("at"))) is not None):
                 yield at, data, True
+
+
+def release_presentation_agent_loop(root: Path, slug: str, failure: Incident) -> None:
+    """End the streak for a retired assignment while retaining its attempts."""
+    with _journal(root, slug) as entries:
+        releases = _entry(entries, failure)["releases"]
+        if not any(row.get("why") == "presentation_rule_changed" for row in releases):
+            releases.append({"at": _now().isoformat(), "why": "presentation_rule_changed"})
 
 
 def repeated_no_change_fix(

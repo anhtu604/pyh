@@ -90,7 +90,9 @@ def _assert_library_and_manifest_permissions(brief: str) -> None:
     assert "library/medanim/" in brief
     assert "video/src/anatomy/library.json" in brief
     assert "assets/asset-manifest.yaml" in brief
-    assert "FLUX" in brief
+    assert "agy_cli → codex_cli" in brief
+    assert "profiles/illustration.yaml" in brief
+    assert "Không gọi lại FLUX" not in brief
 
 
 # ---------------------------------------------------------------------------

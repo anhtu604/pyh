@@ -280,6 +280,12 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
 
         auto_guide = (not gate and (guide.get("source") == "auto-resolution" or guide.get("auto_resolution") is True)
                       and runner.guidance_step_allowed(state, guide.get("step")))
+        reconciled = (holds.read(path, 'rule_reconciliation') or {}).get(f'{revision}/illustration_source', {})
+        source_retry = (
+            layout and not is_external_rev and step == "produce" and not (block or prod or resume or guide)
+            and reconciled.get('assets')
+            and reconciled['assets'] == visual_review.pending_source_retries(root, layout.artifact_root)
+        )
         if layout and state == layout.manifest.state and resume is None and not auto_guide:
             failure = (repair_service._blocked_incident(root, slug, layout, block["reason"])
                        if block else prod)
@@ -287,6 +293,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             if failure is not None and not incidents.review_stage(failure):
                 allow_new &= incidents.routing_code(failure).startswith("needs_new_visual.")
             if allow_new and change_request.pending(project):
+                allow_new = False
+            if source_retry:
                 allow_new = False
             conference = conference_run.pending(
                 root, layout, _company(), has_hold=bool(block or prod), allow_new=allow_new,
@@ -351,6 +359,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
             if status["kind"] and status["attempts"]:
                 return _run_step(root, "produce", "Production retry is eligible.", retry=True, incident=prod)
 
+        if source_retry and not agent and not invalid_shorts():
+            return _run_step(root, "produce", "Tạo lại ảnh đã hết lượt ở nguồn cũ.", forced=True)
         selected = agent[0] if agent else resume or guided or step
         if block and layout:
             failure = repair_service._blocked_incident(root, slug, layout, block["reason"])

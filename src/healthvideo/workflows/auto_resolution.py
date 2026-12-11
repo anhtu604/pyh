@@ -32,7 +32,6 @@ VISUAL_ASSET_REPAIR_BRIEF = (
     '`library/medanim/` hoặc `video/src/anatomy/library.json`, hoặc dùng asset khác đã được duyệt '
     'trong cùng revision; được sửa mục tương ứng trong `assets/asset-manifest.yaml` của đúng các cảnh '
     'được giao (theo phạm vi 3D.31). '
-    'Không gọi lại FLUX cho hình đã hết lượt duyệt. '
     'Giữ nguyên lời đọc và mọi trường y khoa đã khóa.'
 )
 if TYPE_CHECKING:
@@ -52,6 +51,16 @@ class ComponentNeed:
     scenes: tuple[str, ...]
     subject: str | None
     available: bool
+
+
+def visual_asset_repair_brief(root: Path) -> str:
+    from healthvideo.visuals.illustration import select_provider
+
+    sources = ' → '.join(select_provider(root).names)
+    return (
+        f'{VISUAL_ASSET_REPAIR_BRIEF} Nguồn ảnh cấu hình hiện hành là {sources} '
+        'theo `profiles/illustration.yaml`. Xưởng quản lý lượt tạo ảnh theo nguồn này.'
+    )
 
 
 def _agent_logs(layout, failure: incidents.Incident) -> str:
@@ -389,12 +398,12 @@ def _owner_plan(
             if illustrations:
                 brief = f'{scope}\n{conference_run.ILLUSTRATION_BRIEF}\n{brief}'
             elif role == 'storyboard_director' and visual_content:
-                brief += f'\n{scope}\n{VISUAL_ASSET_REPAIR_BRIEF}'
+                brief += f'\n{scope}\n{visual_asset_repair_brief(layout.project_dir.parent.parent)}'
             else:
                 brief += (f'\n{scope} Chỉ sửa cách trình bày trong các cảnh này bằng thành phần có sẵn.'
                           ' Giữ nguyên lời đọc, trường y khoa và mã dùng chung.')
         elif role == 'storyboard_director' and visual_content:
-            brief += f'\n{VISUAL_ASSET_REPAIR_BRIEF}'
+            brief += f'\n{visual_asset_repair_brief(layout.project_dir.parent.parent)}'
         if r5_summary:
             brief += f'\nLỗi hợp đồng R5 đang chặn bước dựng:\n{r5_summary}'
         return repair_service.Diagnosis(
@@ -770,7 +779,9 @@ def migrate_question(root: Path, slug: str, question: dict) -> None:
     doctor_questions.supersede(root, slug, reason=reason, expected_id=qid)
 
 
-def release_presentation_warning(root: Path, slug: str, failure: incidents.Incident) -> None:
+def release_presentation_warning(
+    root: Path, slug: str, failure: incidents.Incident, *, clear_holds: bool = True,
+) -> None:
     """Retain the current measurements and allow the runner to produce this storyboard."""
     from healthvideo.workflows import production_retry
 
@@ -779,8 +790,9 @@ def release_presentation_warning(root: Path, slug: str, failure: incidents.Incid
     if record.get('revision') != failure.revision:
         record = {'revision': failure.revision, 'attempts': 0}
     if record.get('presentation_warning_key') == failure.key():
-        production_retry.clear_retry(root, slug)
-        holds.clear_retry_holds(root, slug, keep_model=True)
+        if clear_holds:
+            production_retry.clear_retry(root, slug)
+            holds.clear_retry_holds(root, slug, keep_model=True)
         return
     incidents.record_evidence(root, slug, failure)
     record.update(
@@ -797,8 +809,9 @@ def release_presentation_warning(root: Path, slug: str, failure: incidents.Incid
             record.pop('dev_ticket', None)
             record.pop('doctor_decision_ticket', None)
     holds.write_repair(path, record)
-    production_retry.clear_retry(root, slug)
-    holds.clear_retry_holds(root, slug, keep_model=True)
+    if clear_holds:
+        production_retry.clear_retry(root, slug)
+        holds.clear_retry_holds(root, slug, keep_model=True)
     _notice(root, slug, failure.revision, 'Tiếp tục dựng. Các lỗi trình bày còn lại sẽ hiện ở cổng video.')
 
 

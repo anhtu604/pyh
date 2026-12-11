@@ -1,0 +1,118 @@
+scenes:
+- scene: S30
+  asset_path: assets/illustrations/clinic-visit-desk.png
+  decision: reject
+  reason: Ứng viên duy nhất hiện tại (reviews/visual/asset-05/round-2/candidate-1.png)
+    vẽ bác sĩ bên trái và người bệnh áo vàng bên phải đều bị khuyết mặt (chỉ có hai
+    chấm mắt, hoàn toàn không có mũi và không có miệng), hai cánh tay của cả hai nhân
+    vật bị cắt cụt/giấu sau mặt bàn khám màu teal, trên bàn chỉ có một tấm chữ nhật
+    teal trống và một khối trụ đen nhỏ (đồng thời sai lệch hẳn so với bố cục bàn tiếp
+    đón tĩnh vật không người). Theo quy tắc bắt buộc với lỗi mặt trống không đủ mắt
+    mũi miệng và tay cụt/giấu sau bàn, phải reject và tạo lại bằng bố cục cận cảnh
+    mặt bàn tiếp nhận cơ sở y tế không có người và không có tay (bìa kẹp hồ sơ y tế
+    có kẹp kim loại navy và các dòng kẻ ngang gọn không chữ, ống nghe navy cuộn gọn,
+    mắt kính navy và đồng hồ để bàn tròn tối giản chỉ mốc thời gian không số) để minh
+    họa lời thoại N30 về mốc 2–6 giờ tổ chức nội soi tại cơ sở y tế và đồng bộ với
+    cảnh dùng chung S45.
+  layout_issues:
+  - Trên contact-sheet-002.jpg, ô (2,1) frame 11608 hiển thị thẻ chia đôi của S30
+    với tiêu đề 'Mốc 2 giờ (tối đa 6 giờ) là mốc nội soi, không phải chờ ở nhà' và
+    hai ý tóm tắt bên phải đọc rõ ở 720p, không có phụ đề cháy cứng 16:9, khung ảnh
+    bên trái đang hiện ảnh lỗi mặt thiếu mũi miệng asset-05/round-2/candidate-1.png
+    và bố cục thẻ này không hiển thị mascot caution.
+  new_prompt: 'Top-down three-quarter tabletop close-up of a clean medical clinic
+    reception desk centered in frame with generous margins: a structured off-white
+    medical clipboard with a navy top clip and three neat horizontal ruled bars without
+    writing rests on the left beside a neatly coiled navy stethoscope, a teal pen,
+    and a compact round warm yellow desk clock icon with two simple navy clock hands
+    and no numbers on the right, separate non-overlapping objects, no people, no faces,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat matte color
+    fills, uniform navy #12304A outlines, plain flat off-white #F7F4EC background,
+    flat even lighting, no gradients, no drop shadows, no grain, palette strictly
+    limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and warm yellow #F4B942,
+    blank unbranded surfaces, no logos, no text.'
+- scene: S35
+  asset_path: assets/illustrations/dining-table-rice.png
+  decision: reject
+  reason: Ứng viên duy nhất hiện tại (reviews/visual/asset-04/round-2/candidate-1.png)
+    vẽ một nhân vật mặc áo teal ngồi sau bàn ăn với phần thân trên là một khối vòm
+    trơn hoàn toàn không có hai cánh tay hay đường ráp tay áo, hai tay bị cắt cụt/giấu
+    toàn bộ sau mép bàn ăn (tay cụt/giấu sau bàn, đồng thời lệch hẳn khỏi mô tả cận
+    cảnh mặt bàn không người của recipe). Theo quy tắc bắt buộc với lỗi tạo hình tay
+    cụt/giấu sau bàn, phải reject và sinh lại bằng bố cục cận cảnh mặt bàn ăn không
+    có người và không có tay (bát gốm trắng đựng cơm trắng, đôi đũa navy đã đặt nằm
+    ngang ngay ngắn trên gác đũa vàng ở trung tâm và đĩa tròn màu teal đựng cá chín
+    màu vàng bên cạnh) để minh họa trực tiếp Bước 1 dừng ăn, đặt đũa xuống ngay ở
+    lời thoại N35 và đồng bộ với cảnh dùng chung S44.
+  layout_issues:
+  - Trên contact-sheet-002.jpg, ô (3,1) frame 13002 hiển thị tiêu đề 'Dừng ăn ngay
+    — không nuốt nốt nắm cơm' và dòng 'Đặt đũa xuống ngay.' đọc rõ ở 720p, không có
+    phụ đề cháy cứng 16:9; khung ảnh bên trái đang hiện ảnh nhân vật không tay asset-04/round-2/candidate-1.png
+    và bố cục thẻ này không hiện mascot myth_bust.
+  new_prompt: 'Slight high-angle tabletop close-up of a clean dining table centered
+    in frame with generous margins for both horizontal and vertical crops: on the
+    left sits a plain off-white ceramic bowl of steamed white rice with navy rim,
+    in the center a pair of navy chopsticks rests laid down flat and parallel across
+    a warm yellow chopstick rest, and on the right sits a round teal plate holding
+    a whole cooked warm yellow fish silhouette, clean empty space separating each
+    item, no people, no faces, no hands in frame. Flat 2D vector editorial illustration,
+    solid flat matte color fills, uniform navy #12304A outlines, plain flat off-white
+    #F7F4EC background, flat even lighting, no gradients, no drop shadows, no grain,
+    palette strictly limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and
+    warm yellow #F4B942, blank unbranded surfaces, no logos, no text.'
+- scene: S44
+  asset_path: assets/illustrations/dining-table-rice.png
+  decision: reject
+  reason: 'Cảnh mở đầu clip dọc 9:16 (CL01_H: ''Hóc xương cá, nuốt nắm cơm to có làm
+    xương trôi không?'') dùng chung asset dining-table-rice.png với S35. Ứng viên
+    hiện tại (reviews/visual/asset-04/round-2/candidate-1.png) mắc lỗi tạo hình nhân
+    vật có phần thân áo teal dạng khối vòm không tay, hai cánh tay bị cắt cụt/giấu
+    hoàn toàn sau mép bàn ăn (tay cụt/giấu sau bàn). Do đó phải reject đồng nhất với
+    S35 và dùng cùng new_prompt cận cảnh mặt bàn ăn cơm cá gác đũa gom gọn ở vùng
+    trung tâm (không người, không bàn tay) để vừa loại bỏ triệt để lỗi giải phẫu vừa
+    an toàn khi cắt khung dọc 9:16; tư thế mascot thinking khớp đúng ý đặt câu hỏi
+    hook.'
+  layout_issues:
+  - Cảnh thuộc clip dọc 9:16 (CL01_H) nhưng candidates.yaml hiện chỉ có hai contact
+    sheet 16:9 (contact-sheet-001.jpg, contact-sheet-002.jpg); chưa có mẫu contact
+    sheet 9:16 để kiểm trực tiếp phụ đề cháy cứng, highlight từ/cụm và mép cắt dọc
+    hai bên.
+  new_prompt: 'Slight high-angle tabletop close-up of a clean dining table centered
+    in frame with generous margins for both horizontal and vertical crops: on the
+    left sits a plain off-white ceramic bowl of steamed white rice with navy rim,
+    in the center a pair of navy chopsticks rests laid down flat and parallel across
+    a warm yellow chopstick rest, and on the right sits a round teal plate holding
+    a whole cooked warm yellow fish silhouette, clean empty space separating each
+    item, no people, no faces, no hands in frame. Flat 2D vector editorial illustration,
+    solid flat matte color fills, uniform navy #12304A outlines, plain flat off-white
+    #F7F4EC background, flat even lighting, no gradients, no drop shadows, no grain,
+    palette strictly limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and
+    warm yellow #F4B942, blank unbranded surfaces, no logos, no text.'
+- scene: S45
+  asset_path: assets/illustrations/clinic-visit-desk.png
+  decision: reject
+  reason: 'Cảnh kết clip dọc 9:16 (CL01_O: ''Dừng ăn, không móc họng, đến cơ sở y
+    tế khám, lấy xương khi cần. Xem đầy đủ trên kênh!'') dùng chung asset clinic-visit-desk.png
+    với S30. Ứng viên hiện tại (reviews/visual/asset-05/round-2/candidate-1.png) mắc
+    lỗi tạo hình cả bác sĩ và người bệnh đều thiếu hoàn toàn mũi và miệng trên khuôn
+    mặt, hai cánh tay bị cắt cụt/giấu sau bàn khám và bìa hồ sơ trên bàn chỉ là một
+    khối chữ nhật phẳng trống. Do đó phải reject đồng nhất với S30 và dùng cùng new_prompt
+    cận cảnh bàn tiếp đón phòng khám không người, không bàn tay, bố cục gom gọn vùng
+    trung tâm an toàn cho cả khung 16:9 và 9:16; tư thế mascot thumbs_up khớp đúng
+    ý chốt ba việc nên làm.'
+  layout_issues:
+  - Cảnh thuộc clip dọc 9:16 (CL01_O) nhưng candidates.yaml hiện chỉ có hai contact
+    sheet 16:9 (contact-sheet-001.jpg, contact-sheet-002.jpg); chưa có mẫu contact
+    sheet 9:16 để kiểm trực tiếp phụ đề cháy cứng, highlight từ/cụm và mép cắt dọc
+    hai bên.
+  new_prompt: 'Top-down three-quarter tabletop close-up of a clean medical clinic
+    reception desk centered in frame with generous margins: a structured off-white
+    medical clipboard with a navy top clip and three neat horizontal ruled bars without
+    writing rests on the left beside a neatly coiled navy stethoscope, a teal pen,
+    and a compact round warm yellow desk clock icon with two simple navy clock hands
+    and no numbers on the right, separate non-overlapping objects, no people, no faces,
+    no hands in frame. Flat 2D vector editorial illustration, solid flat matte color
+    fills, uniform navy #12304A outlines, plain flat off-white #F7F4EC background,
+    flat even lighting, no gradients, no drop shadows, no grain, palette strictly
+    limited to off-white #F7F4EC, navy #12304A, teal #18A6A6, and warm yellow #F4B942,
+    blank unbranded surfaces, no logos, no text.'

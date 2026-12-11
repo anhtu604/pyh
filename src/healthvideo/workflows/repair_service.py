@@ -3514,7 +3514,7 @@ def reconcile_delegated_dev_tickets(
         if (delegate_role == 'storyboard_director'
                 and is_visual_content
                 and auto_resolution.VISUAL_ASSET_REPAIR_BRIEF not in brief):
-            brief += f'\n\n{auto_resolution.VISUAL_ASSET_REPAIR_BRIEF}'
+            brief += f'\n\n{auto_resolution.visual_asset_repair_brief(root)}'
         if r5_findings:
             r5_summary = storyboard_design.format_r5_contract_findings(
                 r5_findings, revision_root=layout.artifact_root,
@@ -3886,11 +3886,195 @@ def sweep_review_budget_tickets(
     return obsoleted
 
 
+def _warning_origin(failure: incidents.Incident | None) -> incidents.Incident | None:
+    from healthvideo.workflows.gate_review import (
+        is_presentation_warning,
+        presentation_warning_only,
+    )
+
+    if failure is None:
+        return None
+    details = failure.details or {}
+    rule = incidents.routing_code(failure)
+    if (rule.startswith(('needs_asset.', 'needs_new_visual.', 'illustration.'))
+            or any(details.get(key) for key in ('needs_asset', 'missing_assets', 'blocking_safety'))):
+        return None
+    if details.get('findings'):
+        return failure if presentation_warning_only(failure) else None
+    if rule == incidents.AGENT_LOOP_CODE:
+        # Older auto-resolution handoffs journaled the stated repair target inside the loop.
+        reuse = re.search(r'không thể hoàn tất sửa lỗi trùng ảnh `assets/illustrations/[^\s`]+\.png`',
+                          failure.message, re.IGNORECASE)
+        rule = 'visual.illustration_reuse' if reuse else rule
+    if is_presentation_warning(rule):
+        scenes = re.findall(r'\bS\d+\b', failure.message)
+        return replace(failure, details={
+            **details,
+            'findings': [{'rule': rule, 'scenes': list(dict.fromkeys(scenes)), 'message': failure.message}],
+        })
+    return None
+
+
+def reconcile_changed_production_rules(root: Path, slug: str, layout) -> bool:
+    """Reconcile saved routing at the first worker dispatch after startup or resume."""
+    from healthvideo.visuals.illustration import select_provider
+    from healthvideo.workflows import external_revision
+
+    path = holds.path_for(root, slug)
+    if (layout.manifest.state not in _PRODUCTION_WARNING_STATES
+            or path.with_name('paused.yaml').is_file()
+            or external_revision.is_external(layout.artifact_root)):
+        return False
+    revision = layout.manifest.active_revision
+    guide_path = path.with_name('leader-guidance.yaml')
+    try:
+        guide = persisted_guidance.read(guide_path, layout.project_dir, revision, verify_input=False) or {}
+        block = holds.block(root, slug)
+        if not (guide or block or path.is_file()):
+            return False
+        blocked = _blocked_incident(root, slug, layout, block['reason']) if block else None
+        production = production_incident(root, slug)
+        prior_audit = holds.read(path, 'rule_reconciliation') or {}
+        record = holds.read_repair(path)
+    except (FileNotFoundError, ValueError, KeyError, TypeError, yaml.YAMLError):
+        return False  # The normal decision path owns malformed saved state.
+    record = record if record.get('revision') == revision else {}
+    delegation = record.get('delegation') or {}
+    origin_key = (guide.get('origin') or {}).get('incident_key')
+    origin = incidents.incident_by_key(root, slug, origin_key) if origin_key else None
+    warning = _warning_origin(origin) if origin and origin.revision == revision else None
+    retire_guide = warning is not None and guide.get('source') == 'auto-resolution'
+    linked = bool(retire_guide and delegation.get('step') == guide.get('step')
+                  and delegation.get('brief') == guide.get('brief'))
+    keys = {origin.key()} if retire_guide else set()
+    if linked and record.get('incident_key'):
+        keys.add(record['incident_key'])
+
+    def exhausted(failure):
+        return (failure is not None and failure.revision == revision
+                and incidents.routing_code(failure) in visual_review.EXHAUSTED_CODES)
+
+    visual_failures = [failure for failure in (blocked, production) if exhausted(failure)]
+    index = layout.artifact_root / visual_review.CANDIDATES
+    retries = {}
+    candidate_index = {}
+    provider = None
+    if visual_failures and index.is_file() and not any(
+        asset_answer_for_hold(root, slug, layout, failure) or pending_asset_answer(root, slug, layout, failure)
+        for failure in visual_failures
+    ):
+        provider = select_provider(root)
+        candidate_index = read_yaml(index)
+        retries = visual_review.exhausted_source_retries(layout.artifact_root, candidate_index, provider)
+        if retries:
+            keys.update(failure.key() for failure in visual_failures)
+
+    def retired(failure):
+        return failure is not None and failure.revision == revision and failure.key() in keys
+
+    def note(item, action, reason):
+        return {'item': item, 'action': action, 'reason': reason}
+
+    warning_reason = 'Tiêu chí trình bày được hiển thị ở cổng video.'
+    visual_reason = (
+        f'Cấp một lượt tạo ảnh qua {" → ".join(provider.names)} cho '
+        + ', '.join(f'{asset} (nguồn cũ {source})' for asset, source in sorted(retries.items()))
+        if retries else 'Giữ lỗi thiếu ảnh. Bằng chứng chưa cho phép cấp thêm lượt theo nguồn.'
+    )
+    rows = []
+    if retries:
+        scenes = sorted({scene for row in candidate_index['assets'] if row['path'] in retries for scene in row['scenes']})
+        rows.append({**note('illustration_source', 'released', visual_reason), 'assets': retries, 'scenes': scenes})
+    if warning:
+        rows.append(note(guide_path.name, 'released' if retire_guide else 'kept',
+                         warning_reason if retire_guide else 'Chỉ thu hồi chỉ đạo có nguồn auto-resolution.'))
+    clear_block = retired(blocked)
+    clear_production = retired(production)
+    for section, failure, clear in (('block', blocked, clear_block), ('production', production, clear_production)):
+        if failure and (retire_guide or visual_failures):
+            reason = visual_reason if exhausted(failure) else warning_reason if clear else 'Giữ lỗi độc lập.'
+            rows.append(note(f'holds.yaml/{section}', 'released' if clear else 'kept', reason))
+
+    obsolete = []
+    if retire_guide or visual_failures or prior_audit:
+        for ticket in incidents.open_tickets(root):
+            if ticket['slug'] != slug or ticket['revision'] != revision:
+                continue
+            audited = prior_audit.get(f"{revision}/{ticket['id']}", {})
+            pending_release = (
+                audited.get('action') == 'released' and audited.get('opened_at') == ticket['opened_at']
+            )
+            related_visual = not ticket.get('files') and (
+                ticket['code'] in visual_review.EXHAUSTED_CODES
+                or _is_presentation_budget_ticket(ticket)
+                or is_visual_exhausted_no_exit_ticket(ticket)
+            ) and any(ticket.get('input_hash') in {failure.input_hash, failure.key()}
+                      for failure in visual_failures)
+            reason = warning_reason if ticket['incident_key'] in keys and not related_visual else visual_reason
+            if pending_release:
+                obsolete.append((ticket['id'], audited['reason']))
+                rows.append(audited)
+            elif ticket['incident_key'] in keys or (retries and related_visual):
+                obsolete.append((ticket['id'], reason))
+                rows.append({**note(ticket['id'], 'released', reason), 'opened_at': ticket['opened_at']})
+            elif related_visual:
+                rows.append(note(ticket['id'], 'kept', reason))
+
+    old_missing = set(record.get('needs_asset_missing') or ())
+    clear_repair = bool(record and (
+        linked or record.get('incident_key') in keys
+        or (old_missing and old_missing <= retries.keys() and not record.get('needs_asset_files'))
+        or any(Path(str(record.get('doctor_decision_ticket') or '')).stem == ticket_id
+               for ticket_id, _ in obsolete)
+    ))
+    if clear_repair:
+        rows.append(note('holds.yaml/repair', 'released', warning_reason if linked else visual_reason))
+    if not rows:
+        return False
+    # Keep an inventory with the original routing identifiers, including holds that still apply.
+    with holds.edit(path) as ledger:
+        audit = ledger.setdefault('rule_reconciliation', {})
+        for row in rows:
+            audit[f"{revision}/{row['item']}"] = row
+        if clear_block and ledger.get('block') == block:
+            ledger.pop('block', None)
+        latest_production = (ledger.get('production') or {}).get('incident')
+        if clear_production and latest_production and retired(incidents.incident_from_data(latest_production)):
+            ledger.pop('production', None)
+        if clear_repair and ledger.get('repair') == record:
+            ledger['repair'] = {
+                key: value for key, value in record.items()
+                if key in {'revision', 'attempts', 'playbook_auto_counts', 'needs_asset_counts'}
+            }
+        steps = (ledger.get('agents') or {}).get('steps', {})
+        for step, retry in list(steps.items()):
+            if retry.get('incident') and retired(incidents.incident_from_data(retry['incident'])):
+                del steps[step]
+        if retire_guide and (ledger.get('model_resume') or {}).get('step') == guide['step']:
+            ledger.pop('model_resume', None)
+            ledger.pop('model_until', None)
+        if (ledger.get('dispatch') or {}).get('incident_key') in keys:
+            ledger.pop('dispatch', None)
+    for ticket_id, reason in obsolete:
+        incidents.mark_ticket_obsolete(root, ticket_id, reason=reason, clear_block=False)
+    if retire_guide:
+        for failure in (origin, blocked, *(incidents.incident_by_key(root, slug, key) for key in keys)):
+            if retired(failure) and failure.code == incidents.AGENT_LOOP_CODE:
+                incidents.release_presentation_agent_loop(root, slug, failure)
+        if not record or clear_repair:
+            auto_resolution.release_presentation_warning(root, slug, warning, clear_holds=False)
+        if persisted_guidance.read(guide_path, layout.project_dir, revision, verify_input=False) == guide:
+            guide_path.unlink(missing_ok=True)
+    return bool(retire_guide or clear_block or clear_production or clear_repair or obsolete)
+
+
 def recover_auto_resolution_tickets(root: Path, slug: str, layout) -> bool:
     """Recheck obsolete routes before an old ticket can hide its current issue."""
     from healthvideo.workflows import conference_run, external_revision
 
     revision = layout.manifest.active_revision
+    if reconcile_changed_production_rules(root, slug, layout):
+        return True
     if (layout.manifest.state in _POST_VIDEO_GATE_STATES | {WorkflowState.AWAITING_MEDICAL_REVIEW}
             or external_revision.is_external(layout.artifact_root)):
         return False
@@ -4818,7 +5002,7 @@ def _handle_needs_asset(
         f'Dựng lại {scenes_str} đang báo needs_asset ({missing_str}) '
         'bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`; '
         'không đặt subject mới.\n'
-        f'{auto_resolution.VISUAL_ASSET_REPAIR_BRIEF}'
+        f'{auto_resolution.visual_asset_repair_brief(root)}'
     )
     if detected['credit_card']:
         direction += (
@@ -5500,6 +5684,15 @@ def repair_once(
         migrated = project_decision.prepare_action(root, slug)
         if migrated.kind == 'await_dev':
             return 'awaiting_dev'
+    project = root / 'projects' / slug
+    if (project / 'project.yaml').is_file() and not _active(root, slug):
+        try:
+            layout = resolve_project_layout(project)
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            pass  # Existing decision paths handle incomplete or invalid layouts.
+        else:
+            if reconcile_changed_production_rules(root, slug, layout):
+                return 'retry_requested'
     current = project_decision.next_action(root, slug)
     if current.kind == "paused":
         return "paused"
@@ -6826,7 +7019,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             target_scene = hold_scenes[0] if hold_scenes else (plan.target.scene if plan.target else failure.target.scene)
             hold_brief = plan.brief
             if auto_resolution.VISUAL_ASSET_REPAIR_BRIEF not in hold_brief:
-                hold_brief += f'\n\n{auto_resolution.VISUAL_ASSET_REPAIR_BRIEF}'
+                hold_brief += f'\n\n{auto_resolution.visual_asset_repair_brief(root)}'
             plan = plan.model_copy(update={
                 'action': 'delegate',
                 'delegate_role': 'storyboard_director',

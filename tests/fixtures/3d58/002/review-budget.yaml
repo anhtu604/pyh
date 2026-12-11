@@ -1,0 +1,161 @@
+version: 1
+stages:
+  visual:
+  - event_id: ee77509c45fe4fc0a378f9d5288fa965
+    consumed_at: '2026-11-29T04:39:40.405020+00:00'
+    evidence: {}
+    report_sha256: fd63c35bf5fb015f56b05fde28c0b4789ad742b0020e92b82bb808c825607eeb
+    report_path: reviews/visual-review.yaml
+    input_sha256: 0c654c10eeba462a3bb3142e9a8cbb8f0fb223083a70e7ada55772dc0e252b81
+    recorded_result:
+      passed: true
+  - event_id: 6416b351bda248deb8cd05829f39a103
+    consumed_at: '2026-12-02T03:32:03.451125+00:00'
+    evidence: {}
+  - event_id: a2fd2f1bfdc6489380764368b3998251
+    consumed_at: '2026-12-02T03:33:33.116026+00:00'
+    evidence: {}
+    report_sha256: 9dd8c4d8bc866999fbca7ffbb79c2c41252d3eb158cc40836baeb6abde53a414
+    report_path: reviews/visual-review.yaml
+    input_sha256: 62db713deef320a74640f803bbad26b3c32c082223d255339899973f6e3f9d72
+    recorded_result:
+      passed: false
+  - event_id: 7ccdc002afda478588353b07aacc1bd1
+    consumed_at: '2026-12-02T04:05:34.530329+00:00'
+    evidence: {}
+  - event_id: dca6ee9664a745e59013aa03c506570b
+    consumed_at: '2026-12-02T08:16:45.959856+00:00'
+    evidence: {}
+    report_sha256: 173edb1424f0bf8f35d72268a4bc1b0a169cfe36e2960227e765ff47731391b9
+    report_path: reviews/visual-review.yaml
+    input_sha256: 03622d2ebc37c9e9a33eedda3eedd01772396acf7bfd76b677d2ebcac64ae319
+    recorded_result:
+      passed: false
+  - event_id: cdcfa6fd22a648028639faa4593a975e
+    consumed_at: '2026-12-02T09:20:19.943742+00:00'
+    evidence: {}
+    report_sha256: 16b1bad21c467cb4e0f088e57ca22e0710ce26d53a23e3dfa9d21a3fb01ec44d
+    report_path: reviews/visual-review.yaml
+    input_sha256: 22fee7d275df93de1a4e6a38d0e980852ad0411e1818042edfa4f5497d60cc42
+    recorded_result:
+      passed: false
+  - event_id: 253c5d81fd28426c994039a305551faa
+    consumed_at: '2026-12-03T13:45:36.804587+00:00'
+    evidence: {}
+    report_sha256: 9c1e9482b2ce11804cb0c9b4e478d029ec1cb9fddf0e90b72f91632bf64ab4df
+    report_path: reviews/visual-review.yaml
+    input_sha256: 7b8c16b6f1d217f19fd19072ff3673a2bd3450a21cb8071e7c828b9b701a1bc7
+    recorded_result:
+      passed: false
+  - event_id: 1376a63a63bb4646bd846c0606f4a2e0
+    consumed_at: '2026-12-03T15:05:55.978560+00:00'
+    evidence: {}
+    report_sha256: 33cc33ba60907f0071b02c1417ecfbb1389882b5f161b3c3006da87055109d91
+    report_path: reviews/visual-review.yaml
+    input_sha256: 2c237602ef69947541e1a36d1bc3160b74a8f33aec61413c19967c89beaea2ab
+    recorded_result:
+      passed: false
+  - event_id: bac8d794eae8436aa44bc112aec6e8ba
+    consumed_at: '2026-12-04T00:38:38.588877+00:00'
+    evidence: {}
+    report_sha256: abffb9a1f76a08304abd4b91a350fa87adfd19036d5c1ba3aacec30d3a12254d
+    report_path: reviews/visual-review.yaml
+  - event_id: f370cb89600f44d3959e4ab5f8a842bb
+    consumed_at: '2026-12-04T00:45:44.579462+00:00'
+    evidence: {}
+    report_sha256: 53efeae8b1358cc4ad662952cca3b384719e54aab1e6b39252e91f3f0a9ebf3a
+    report_path: reviews/visual-review.yaml
+    input_sha256: ea8bf4957469a87d60b55aa841b10d86a7ad3d43724cb285a2bbc2f603bac821
+    recorded_result:
+      passed: false
+  - event_id: d4ec544b65524ec3ba5aa29459cb6326
+    consumed_at: '2026-12-04T05:56:12.179885+00:00'
+    evidence: {}
+    report_sha256: 3d2d823c2d6a4e10fa9b07fc9b1112d41fd143808be5656abb403ffe1a559172
+    report_path: reviews/visual-review.yaml
+    input_sha256: b364d52e117724118af330bb91b575e4d953fca7c56295cf6b0500381c6ecf3e
+    recorded_result:
+      passed: true
+  - event_id: 2bb9797067b441da9bc1d53dbb132b96
+    consumed_at: '2026-12-05T04:25:57.535209+00:00'
+    evidence: {}
+    report_sha256: 96518c3e1a99cfea0fd1c33ed3ca58c82e2f976c614b8c8a92329432264b93a1
+    report_path: reviews/visual-review.yaml
+    input_sha256: fd294d8f306a0c11d8187dcdafb469b085a14f4777575320aab58469581efa13
+    recorded_result:
+      passed: true
+  - event_id: b3a9629ce12f41cab19766fd32686729
+    consumed_at: '2026-12-05T13:35:37.191087+00:00'
+    evidence: {}
+    report_sha256: ececa1f7d685830c389d490406738a365999a86ac8efcc58bb0251147b93997a
+    report_path: reviews/visual-review.yaml
+    input_sha256: 063e03b1c29c70ffd50a7ee1e4681cb74057e2374ad0a0294888eec30e5b6fbe
+    recorded_result:
+      passed: true
+  - event_id: 6c5abd4fb4754e17b2ef69f8778917fb
+    consumed_at: '2026-12-05T16:37:55.180500+00:00'
+    evidence: {}
+    report_sha256: c9f8508dd3adb4b632d7f62cdf10776c21f146ea452e84453e87962a1ef30ddf
+    report_path: reviews/visual-review.yaml
+    input_sha256: a009b03cb4e9ade27c52777dc50b4ccb455d355ed08b5b81127a4edf9595b208
+    recorded_result:
+      passed: true
+  - event_id: 737f940109e34cbb94165de0eb0db8b9
+    consumed_at: '2026-12-06T01:40:12.217396+00:00'
+    evidence: {}
+    report_sha256: a3b5a1c6cebca75eaf28de0b5c13d1ffe4b87e1c318883d88c63bbfcce77e7d6
+    report_path: reviews/visual-review.yaml
+    input_sha256: ed7923f7d9f43f8e6fdd0f79aac1817ba092316bda7d4894ae3f9612be2cd52a
+    recorded_result:
+      passed: true
+  - event_id: 661065bc59c64453b3fb53663a924eb3
+    consumed_at: '2026-12-06T08:55:36.653340+00:00'
+    evidence: {}
+    report_sha256: f1f2f20957a4d7952c57a88ee8e838999bc8ef0b09cbc880427f593857473cf3
+    report_path: reviews/visual-review.yaml
+    input_sha256: 9084d36c8cd4fe498373cd766b9cb874b48c8aeb764d7657dd3455c8e12c2da8
+    recorded_result:
+      passed: false
+  - event_id: 7a303f8dafa944db82434f3538dc211d
+    consumed_at: '2026-12-10T04:52:18.315368+00:00'
+    evidence: {}
+    report_sha256: 59742325e9882621a7e6d60408934b6f7bcde79a78e71af5eecb828e7848e899
+    report_path: reviews/visual-review.yaml
+    input_sha256: b26f2e465ba8de00559ebea72b211e3172c82d69a575027c5fd84a6a879a8723
+    recorded_result:
+      passed: false
+grants:
+  visual:
+  - grant_id: doctor:dq-286cddd7b4b9
+    extra_rounds: 1
+    source: doctor
+    issue_key: doctor:visual
+    at_used: 3
+    granted_at: '2026-12-02T08:16:40.419671+00:00'
+  - grant_id: doctor:dq-f9b6c3b34192
+    extra_rounds: 1
+    source: doctor
+    issue_key: doctor:visual
+    at_used: 4
+    granted_at: '2026-12-02T08:42:49.796405+00:00'
+  - grant_id: ticket-requeue:hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-f1d3a53bf7b0:2026-12-03T17:36:41.084648+00:00:1
+    extra_rounds: 1
+    source: ticket-requeue hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-f1d3a53bf7b0
+    issue_key: f1d3a53bf7b0a74c57ea2869ac15e58b6f0ec0680552ae3443a06915a6500dcb
+    at_used: 5
+    granted_at: '2026-12-03T17:36:41.145116+00:00'
+  - grant_id: ticket-assets:hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-075104f7c4fa:2026-12-04T05:46:15.321658+00:00:1
+    extra_rounds: 1
+    source: ticket hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x-075104f7c4fa
+    issue_key: 075104f7c4faaeced35560376f325015256df729a40c304968b1f872a1b5f47f
+    at_used: 6
+    granted_at: '2026-12-04T05:46:16.364112+00:00'
+  - grant_id: auto:visual:af0ca828e408063427af1bda3a74a52c0471514413bf06277c423842eb3f0144:7
+    extra_rounds: 1
+    source: auto
+    issue_key: af0ca828e408063427af1bda3a74a52c0471514413bf06277c423842eb3f0144
+    at_used: 7
+    granted_at: '2026-12-06T09:29:19.738606+00:00'
+    issue_keys:
+    - visual:6981fa496ce11e8515c2804021299251a027f0215f53b35686ab0e489a333a28
+    - visual:ffa7456bc0151c299f1206a7c08ef8c3cea0c5fcca3482c55e1e5eaf26357d32

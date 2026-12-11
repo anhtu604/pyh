@@ -33,7 +33,10 @@ from healthvideo.visuals.flux import (
     validate_illustration_png,
 )
 from healthvideo.visuals.illustration import (
+    CLI_SOURCES,
+    LEGACY_SOURCES,
     candidate_generation_stamp,
+    illustration_provider_name,
     read_receipt,
     select_provider,
 )
@@ -45,6 +48,7 @@ RETIRED_NEEDS_ASSETS = 'reviews/visual/retired-needs-assets.yaml'
 TICKET_REPLACEMENTS_DIR = 'reviews/visual/ticket-replacements'
 MAX_REGENERATIONS = 2
 EXHAUSTED_CODE = 'needs_asset.visual_exhausted'
+EXHAUSTED_CODES = frozenset({EXHAUSTED_CODE, 'needs_new_visual.exhausted'})
 CONTACT_SHEET_TIMEOUT = 15 * 60  # Decode the full video and sample every scene/beat.
 _FFMPEG_SELECT_BATCH_SIZE = 50
 _WINDOWS_RETRY_ERRORS = frozenset({5, 32})
@@ -372,6 +376,8 @@ def review_complete(root: Path) -> bool:
     if not (root / CANDIDATES).is_file():
         return True
     data = read_yaml(root / CANDIDATES)
+    if has_exhausted_assets(root, data):
+        return False
     _check_candidates(root, data)
     assets = data.get('assets') or []
     if not assets:
@@ -837,9 +843,47 @@ def candidate_generation_changed(index: Mapping[str, Any], stamp: str | None, un
     if index.get('generation_sha256') == stamp:
         return False
     return any(
-        row.get('path') in unlocked_paths and not (row.get('selected') or row.get('ticket_replacement_sha256'))
+        row.get('path') in unlocked_paths
+        and not (row.get('selected') or row.get('ticket_replacement_sha256') or row.get('needs_asset'))
         for row in index.get('assets', ()) if isinstance(row, dict)
     )
+
+
+def exhausted_source_retries(root: Path, index: Mapping[str, Any], provider) -> dict[str, str]:
+    """Identify exhausted images with one unused retry under a different source."""
+    current = getattr(provider, 'names', None) or (illustration_provider_name(provider),)
+    model_sources = {model: name for name, (_, model, _) in CLI_SOURCES.items()}
+    model_sources.update({backend.MODEL_ID: name for name, backend in LEGACY_SOURCES.items()})
+    known_sources = set(model_sources.values())
+    retries = {}
+    for row in index.get('assets', ()):
+        if not row.get('needs_asset') or any(row.get(key) for key in (
+            'locked', 'selected', 'fallback', 'ticket_replacement_sha256', 'source_retry',
+        )):
+            continue
+        sources = set()
+        for candidate in row.get('candidates', ()):
+            if candidate.get('ticket_replacement'):
+                sources.add(None)
+                continue
+            receipt = read_receipt(_safe_path(root, candidate['path']), candidate['sha256'])
+            model = receipt.get('model_id') or candidate.get('model_id')
+            source = receipt.get('provider') or candidate.get('provider') or model_sources.get(model)
+            if source is None and not model and not index.get('generation_sha256'):
+                # V1 FLUX candidates may have no surviving sidecar or model stamp.
+                source = 'flux'
+            sources.add(source)
+        if sources and sources <= known_sources and sources.isdisjoint(current):
+            retries[row['path']] = ' + '.join(sorted(sources))
+    return retries
+
+
+def pending_source_retries(factory: Path, revision: Path) -> dict[str, str]:
+    index = revision / CANDIDATES
+    data = read_yaml(index) if index.is_file() else {}
+    if not has_exhausted_assets(revision, data):
+        return {}
+    return exhausted_source_retries(revision, data, select_provider(factory))
 
 
 def _asset_scene_signature(board: Storyboard, asset_path: str) -> str:
@@ -962,6 +1006,9 @@ def _reusable_unlocked_asset(
         if same_scenes and prev.get('needs_asset') and not has_active_rep:
             entry['needs_asset'] = True
             entry['exhausted_review_count'] = prev.get('exhausted_review_count', 0)
+        for key in ('source_retry', 'product_visual_request'):
+            if key in prev:
+                entry[key] = prev[key]
         return entry
     return None
 
@@ -1189,11 +1236,16 @@ def ensure_candidates(
         has_unmaterialized_ticket_replacement(root, prior) if ticket_replacements else False
     )
     provider_changed = prior.get('generation_sha256') != generation_stamp
+    source_retries = {
+        name: source for name, source in exhausted_source_retries(root, prior, provider).items()
+        if name in by_path and by_path[name].sha256 is None
+    }
     pending_source_changed = candidate_generation_changed(
         prior, generation_stamp, {a.path for a in assets if a.sha256 is None},
     )
     recipes_changed = (
-        not prior_exists or prior.get('recipes_sha256') != recipes or pending_source_changed or unmaterialized_replacements
+        not prior_exists or prior.get('recipes_sha256') != recipes or pending_source_changed
+        or unmaterialized_replacements or bool(source_retries)
     )
     if recipes_changed:
         new_shot_paths = {
@@ -1236,6 +1288,29 @@ def ensure_candidates(
                 continue
             keep_replacement = a.path in ticket_replacements or a.path in accepted_replacements
             previous = prior_by_path.get(a.path, {})
+            same_recipe = (
+                previous.get('recipe_prompt', previous.get('prompt')) == a.prompt
+                and (previous.get('width'), previous.get('height'), previous.get('seed'))
+                == (spec.width, spec.height, a.seed)
+            )
+            if a.path in source_retries:
+                entry = {
+                    **previous,
+                    'prompt': previous['prompt'] if same_recipe else a.prompt,
+                    'recipe_prompt': a.prompt, 'seed': a.seed,
+                    'width': spec.width, 'height': spec.height,
+                    'scenes': scene_ids, 'scene_signature': scene_sig,
+                    'round': MAX_REGENERATIONS, 'candidates': [], 'selected': None, 'fallback': None,
+                    'source_retry': source_retries[a.path],
+                }
+                entry.pop('needs_asset', None)
+                entry.pop('exhausted_review_count', None)
+                new_assets.append(entry)
+                continue
+            if (previous.get('needs_asset') and not keep_replacement and same_recipe
+                    and previous.get('scenes') == scene_ids):
+                new_assets.append({**previous, 'scene_signature': scene_sig})
+                continue
             if (
                 provider_changed and previous and not previous.get('candidates')
                 and not (previous.get('fallback') or previous.get('needs_asset'))
@@ -1255,7 +1330,8 @@ def ensure_candidates(
                 prior_assets=prior_assets,
                 keep_selection=keep_selection,
             )
-            if provider_changed and reused is not None and not (reused.get('selected') or keep_replacement):
+            if (provider_changed and not source_retries and reused is not None
+                    and not (reused.get('selected') or keep_replacement)):
                 reused = None
             if reused is not None:
                 if provider_changed and prior.get('generation_sha256') is None and not keep_replacement:
@@ -1282,6 +1358,8 @@ def ensure_candidates(
                 }
                 if has_rep_sha:
                     entry['ticket_replacement_sha256'] = rep_sha
+                if 'source_retry' in previous:
+                    entry['source_retry'] = previous['source_retry']
                 new_assets.append(entry)
         data = {
             'recipes_sha256': recipes,
@@ -1302,7 +1380,7 @@ def ensure_candidates(
                     src = _resolve_ticket_replacement_source(root, asset['path'], rep_sha, spec.width, spec.height)
                     if src is not None:
                         _copy_file_atomic(src, cand_path)
-        _check_candidates(root, data)
+        _check_candidates(root, {'assets': [row for row in data['assets'] if not row.get('needs_asset')]})
     if not recipes_changed and not any(asset.get('needs_asset') for asset in data['assets']):
         report_file = root / REPORT
         submitted = unprocessed_report(root, data)
@@ -1322,7 +1400,7 @@ def ensure_candidates(
                 _archive_stale_selection(root, data, mismatches)
         _consume_report(root, data, board)
     exhausted = [asset for asset in data['assets'] if asset.get('needs_asset')]
-    if exhausted:
+    if exhausted and not source_retries:
         for asset in exhausted:
             asset.setdefault('exhausted_review_count', data['review_count'])
         if recipes_changed:
@@ -1335,20 +1413,7 @@ def ensure_candidates(
             _archive_changed_review(root)
         if not prior_exists or read_yaml(path) != data:
             write_yaml_atomic(path, data)
-        scenes = sorted({scene for asset in exhausted for scene in asset['scenes']})
-        code = ('needs_new_visual.exhausted' if any(asset.get('product_visual_request') for asset in exhausted)
-                else EXHAUSTED_CODE)
-        raise incidents.IncidentError(incidents.Incident(
-            revision=root.name,
-            station='produce',
-            code=code,
-            target=incidents.Target(file='storyboard/storyboard.yaml',
-                                    scene=scenes[0] if len(scenes) == 1 else None),
-            input_hash='',
-            klass='content_quality',
-            message=f'{code}: {", ".join(scenes)}',
-            evidence=(CANDIDATES,),
-        ))
+        _raise_exhausted(root, exhausted)
     if not prior_exists and all(a.sha256 is not None for a in assets):
         return data
     claimed_paths = {
@@ -1360,12 +1425,15 @@ def ensure_candidates(
             p.relative_to(root).as_posix()
             for p in (root / 'reviews/visual').glob('asset-*/round-*/candidate-*.png')
         )
-    if provider_changed:
+    if provider_changed or source_retries:
         claimed_paths.update(c['path'] for item in prior_assets for c in item.get('candidates', ()))
-    for number, asset in enumerate(data['assets']):
+    numbered_assets = list(enumerate(data['assets']))
+    if source_retries:
+        numbered_assets.sort(key=lambda item: item[1]['path'] not in source_retries)
+    for number, asset in numbered_assets:
         record = by_path[asset['path']]
-        if record.sha256 is not None:
-            # Locked illustrations are already verified/restored; never regenerate or overwrite them.
+        if record.sha256 is not None or asset.get('needs_asset'):
+            # Locked files are restored above; exhausted rows still require a separate replacement.
             continue
         replacement_sha = asset.get('ticket_replacement_sha256')
         if not asset['candidates']:
@@ -1387,6 +1455,12 @@ def ensure_candidates(
                 candidate = out_dir / 'candidate-1.png'
                 _copy_file_atomic(source, candidate)
                 paths = (candidate,)
+            elif asset['path'] in source_retries:
+                generator = generate or provider.generate_illustration
+                paths = (generator(
+                    asset['prompt'], out=out_dir / 'candidate-1.png', width=spec.width, height=spec.height,
+                    seed=(asset['seed'] + asset['round'] * 3) % 2**63,
+                ),)
             else:
                 paths = provider.generate_candidates(
                     asset['prompt'],
@@ -1407,21 +1481,44 @@ def ensure_candidates(
                 if replacement_sha:
                     row['ticket_replacement'] = True
                 elif generation_stamp is not None:
-                    row['model_id'] = read_receipt(candidate, digest).get('model_id', provider.MODEL_ID)
+                    receipt = read_receipt(candidate, digest)
+                    row['model_id'] = receipt.get('model_id', provider.MODEL_ID)
+                    if receipt.get('provider'):
+                        row['provider'] = receipt['provider']
                 candidates.append(row)
             asset['candidates'] = candidates
             claimed_paths.update(c['path'] for c in asset['candidates'])
     for asset in data['assets']:
-        if not asset.get('locked') and not asset.get('fallback'):
+        if not (asset.get('locked') or asset.get('fallback') or asset.get('needs_asset')):
             source = _safe_path(root, asset.get('selected') or asset['candidates'][0]['path'])
             destination = _safe_path(root, asset['path'])
             if not destination.is_file() or sha256_file(destination) != sha256_file(source):
                 _copy_file_atomic(source, destination)
     if recipes_changed:
         _archive_changed_review(root)
+    if (source_retries and not exhausted and review_budget.enabled(root)
+            and review_budget.review_budget_status(root, 'visual')['exhausted']):
+        key = canonical_json_hash(source_retries)
+        review_budget.grant_extra_round(
+            root, 'visual', source='illustration_source_change',
+            issue_key=key, grant_id=f'illustration_source_change:{key}',
+        )
     if not path.is_file() or read_yaml(path) != data:
         write_yaml_atomic(path, data)
+    if exhausted:
+        _raise_exhausted(root, exhausted)
     return data
+
+
+def _raise_exhausted(root: Path, exhausted: list[dict]) -> None:
+    scenes = sorted({scene for asset in exhausted for scene in asset['scenes']})
+    code = ('needs_new_visual.exhausted' if any(asset.get('product_visual_request') for asset in exhausted)
+            else EXHAUSTED_CODE)
+    raise incidents.IncidentError(incidents.Incident(
+        revision=root.name, station='produce', code=code,
+        target=incidents.Target(file='storyboard/storyboard.yaml', scene=scenes[0] if len(scenes) == 1 else None),
+        input_hash='', klass='content_quality', message=f'{code}: {", ".join(scenes)}', evidence=(CANDIDATES,),
+    ))
 
 
 def _archive_changed_review(root: Path) -> None:

@@ -1,0 +1,55 @@
+incident_key: b686576d6624b673ad57e713b98a1886530311ce62a99c0c504965ce9fa49a4b
+slug: hoc-xuong-ca-nuot-ngay-nam-com-to-cach-chua-meo-hay-tu-day-x
+revision: '002'
+station: produce
+code: auto_resolution.presentation_budget.exhausted
+target:
+  file: storyboard/storyboard.yaml
+  scene: null
+  shot: null
+  clip: null
+  field: null
+input_hash: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+klass: content_quality
+cause: "Thiếu asset/component ở cảnh S30, S35, S44, S45: assets/illustrations/dining-table-rice.png,\
+  \ assets/illustrations/clinic-visit-desk.png\nDựng lại cảnh S30, S35, S44, S45 đang\
+  \ báo needs_asset (assets/illustrations/dining-table-rice.png, assets/illustrations/clinic-visit-desk.png)\
+  \ bằng asset/component đã có trong `library/medanim/` và `video/src/anatomy/library.json`;\
+  \ không đặt subject mới.\nQuyền sửa cho lỗi hình/asset ở các cảnh được giao: được\
+  \ thay hình minh họa hỏng, thiếu hoặc trùng bằng thành phần có sẵn trong `library/medanim/`\
+  \ hoặc `video/src/anatomy/library.json`, hoặc dùng asset khác đã được duyệt trong\
+  \ cùng revision; được sửa mục tương ứng trong `assets/asset-manifest.yaml` của đúng\
+  \ các cảnh được giao (theo phạm vi 3D.31). Không gọi lại FLUX cho hình đã hết lượt\
+  \ duyệt. Giữ nguyên lời đọc và mọi trường y khoa đã khóa.\nBằng chứng các lượt duyệt\
+  \ hình:\n- assets/illustrations/dining-table-rice.png (S35, S44)\n  last_prompt:\
+  \ Eye-level tabletop close-up aligned straight with a clean wooden dining table\
+  \ filling the lower half of the frame: a plain ceramic bowl of steamed white rice\
+  \ sits centered beside a small dish with a cooked fish silhou...\n  - reviews/visual/review-11.yaml\
+  \ [S35]: Ứng viên duy nhất hiện tại (reviews/visual/asset-04/round-2/candidate-1.png)\
+  \ vẽ một nhân vật mặc áo teal ngồi sau bàn ăn với phần thân trên là một khối vòm\
+  \ trơn hoàn toàn không có hai cánh tay hay đường ráp tay áo, ha...\n  - reviews/visual/review-11.yaml\
+  \ [S44]: Cảnh mở đầu clip dọc 9:16 (CL01_H: 'Hóc xương cá, nuốt nắm cơm to có làm\
+  \ xương trôi không?') dùng chung asset dining-table-rice.png với S35. Ứng viên hiện\
+  \ tại (reviews/visual/asset-04/round-2/candidate-1.png) mắc lỗi...\n- assets/illustrations/clinic-visit-desk.png\
+  \ (S30, S45)\n  last_prompt: Top-down tabletop close-up of a clean clinic reception\
+  \ desk filling the frame: an empty blank folded intake paper sheet rests flat on\
+  \ the left beside a pair of navy eyeglasses, a teal pen, and a small warm yellow\
+  \ stic...\n  - reviews/visual/review-11.yaml [S30]: Ứng viên duy nhất hiện tại (reviews/visual/asset-05/round-2/candidate-1.png)\
+  \ vẽ bác sĩ bên trái và người bệnh áo vàng bên phải đều bị khuyết mặt (chỉ có hai\
+  \ chấm mắt, hoàn toàn không có mũi và không có miệng), hai cán...\n  - reviews/visual/review-11.yaml\
+  \ [S45]: Cảnh kết clip dọc 9:16 (CL01_O: 'Dừng ăn, không móc họng, đến cơ sở y tế\
+  \ khám, lấy xương khi cần. Xem đầy đủ trên kênh!') dùng chung asset clinic-visit-desk.png\
+  \ với S30. Ứng viên hiện tại (reviews/visual/asset-05/roun...\nĐịnh tuyến: owner.not_attempted.\n\
+  Phân loại: hết lượt tự sửa phần trình bày là quyết định của bác sĩ (không đưa vào\
+  \ hàng đợi sửa mã của dev_loop)."
+code_version: c371d4a
+status: open
+opened_at: '2026-12-10T23:27:05.992567+00:00'
+fixed_at: null
+fixed_by: null
+target_sha256: 17138c1e1ce5315c85838ea14766e754371a6dc92bb3e28e7aa654df87e05222
+evidence:
+- assets/illustrations/clinic-visit-desk.png
+- assets/illustrations/dining-table-rice.png
+- reviews/visual/candidates.yaml
+files: []
