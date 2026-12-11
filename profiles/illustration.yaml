@@ -1,8 +1,8 @@
 # A CLI list sets the retry order. Use nano_banana or flux alone to opt in.
 illustration_provider: [agy_cli, codex_cli]
 # Per provider, per calendar day in Vietnam. Can also be a mapping by source.
-# 2026-12-11 bác sĩ: nâng 60 → 80 (mỗi ảnh vẽ 3 ứng viên).
-daily_limit: 80
+# 2026-12-11 bác sĩ: nâng 60 → 80 → 90 (mỗi ảnh vẽ 3 ứng viên).
+daily_limit: 90
 # 3D.57 (bác sĩ quyết 2026-12-11): sinh ảnh phụ cạnh ảnh đã chọn, không thay ảnh gốc.
 # upscale: <tên>.hd.png cho mọi ảnh minh họa; cutout: <tên>.cutout.png chỉ cho asset có cutout: true.
 postprocess:
