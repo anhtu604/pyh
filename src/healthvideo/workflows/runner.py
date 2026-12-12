@@ -1120,7 +1120,7 @@ def _is_fixer_turn(
 
 
 _PREFERRED_SUMMARY_RE = re.compile(
-    r"Tệp đã sửa|Trả điều phối viên|Cần mở phạm vi", re.IGNORECASE,
+    r"returned_out_of_scope|Tệp đã sửa|Trả điều phối viên|Cần mở phạm vi", re.IGNORECASE,
 )
 
 
@@ -3988,6 +3988,8 @@ def _escalate_no_change_to_doctor(
         with _REPORT_LOCK:
             if entry.slug not in report.waiting_doctor:
                 report.waiting_doctor.append(entry.slug)
+    elif exit_action.kind == "run" and exit_action.step != "repair":
+        _mark_advanced(root, entry.slug, report)
     else:
         _mark_blocked(root, entry.slug, exit_action.reason, report, log_path=log_path, failure=exit_action.incident)
 

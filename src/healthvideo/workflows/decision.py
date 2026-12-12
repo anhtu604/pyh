@@ -171,6 +171,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 continue
             if (repair_service._is_review_budget_ticket(ticket)
                     or repair_service._is_presentation_budget_ticket(ticket)
+                    or ticket.get("klass") == "doctor_decision"
                     or repair_service.ticket_reclassified_to_delegate(root, slug, ticket) is not None
                     or repair_service.is_visual_exhausted_no_exit_ticket(ticket)
                     or runner._ticket_released_by_config_change(
@@ -384,6 +385,11 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 if (not stale_visual_exhausted and guided is None
                         and incidents.routing_code(failure).startswith("needs_asset.")
                         and not production_retry.agent_records(root, slug)):
+                    return _repair_action(root, slug, layout, failure, now)
+                if (guided is None and not resume and not agent
+                        and not production_retry.agent_records(root, slug)
+                        and repair.get("revision") == revision
+                        and repair.get("phase") == "needs_attention"):
                     return _repair_action(root, slug, layout, failure, now)
                 stage = incidents.review_stage(failure, exhausted=True)
                 if stage and review_status(layout.artifact_root, stage)["exhausted"]:

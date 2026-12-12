@@ -1877,7 +1877,7 @@ def test_delegate_post_product_review_routes_to_revise_product_and_escapes_needs
         assert read_yaml(proj / 'project.yaml')['state'] == entry_state.value
         guidance = read_yaml(logs / 'leader-guidance.yaml')
         assert guidance['step'] == 'revise_product'
-        assert guidance['role'] == 'editor'
+        assert guidance['role'] == role
         assert 'S36' in guidance['brief']
         assert not change_request.pending(proj)
         assert (root, proj.name) in released
@@ -1937,7 +1937,7 @@ def test_chat_change_presentation_repair_carries_requests_and_limits_same_fault(
         assert read_yaml(project / 'project.yaml')['state'] == 'production_in_progress'
         guidance = read_yaml(logs / 'leader-guidance.yaml')
         assert guidance['step'] == 'revise_product'
-        assert guidance['role'] == 'editor'
+        assert guidance['role'] == 'storyboard_director'
         assert request in guidance['brief']
         assert 'S03 @ 00:05' in guidance['brief']
         assert set(re.findall(r'\bS\d+\b', guidance['brief'])) == {f'S{n:02d}' for n in range(1, 51)}

@@ -968,6 +968,36 @@ def _is_repair_production_side_state(layout) -> bool:
     )
 
 
+def _has_pending_doctor_production_request(layout) -> bool:
+    """Return True when ``needs_production_revision`` carries a pending doctor ``edit_production`` request."""
+    if layout.manifest.state != WorkflowState.NEEDS_PRODUCTION_REVISION:
+        return False
+    side_state = layout.manifest.side_state
+    if side_state is None or side_state.reason_code != 'chat_change':
+        return False
+    return any(
+        isinstance(req, dict)
+        and req.get('kind') == 'edit_production'
+        and not str((req.get('context') or {}).get('source') or '').startswith(('leader-', 'playbook:'))
+        for _, req in change_request.pending(layout.project_dir)
+    )
+
+
+def _obsolete_stale_presentation_budget_tickets(
+    root: Path,
+    slug: str,
+    revision: str,
+    *,
+    reason: str = 'Đã chuyển giao lại cho storyboard_director (revise_product).',
+) -> None:
+    """Retire open presentation-budget decision tickets superseded by an active delegation."""
+    for ticket in list(incidents.open_tickets(root)):
+        if ticket.get('slug') != slug or ticket.get('revision') not in {None, '', revision}:
+            continue
+        if _is_presentation_budget_ticket(ticket):
+            incidents.mark_ticket_obsolete(root, str(ticket['id']), reason=reason, clear_block=False)
+
+
 def _can_delegate_revise_product(layout, role: str | None) -> bool:
     """Return True when a production-stage visual fix can safely route through ``revise_product``."""
     if role not in {'editor', 'storyboard_director'}:
@@ -1542,12 +1572,7 @@ def _delegate_content_fix(
         }
 
     if use_revise_product:
-        local_r5 = failure is not None and incidents.is_local_r5_production(failure)
-        effective_role = (
-            role
-            if source in {'doctor-escalation', 'auto-resolution'} or local_r5 or bool(illustration_scenes)
-            else 'editor'
-        )
+        effective_role = role
         target_step = 'revise_product'
     else:
         effective_role = role
@@ -1584,7 +1609,7 @@ def _delegate_content_fix(
         with chat.locked(root) if use_revise_product else contextlib.nullcontext():
             requests = (
                 change_request.pending(project_dir)
-                if use_revise_product and effective_role == 'editor'
+                if use_revise_product and effective_role in {'editor', 'storyboard_director'}
                 and not (source == 'doctor-escalation' and question_id) else []
             )
             if requests:
@@ -1602,6 +1627,25 @@ def _delegate_content_fix(
                 if notes:
                     notes.reverse()
                     brief += '\n\nYêu cầu sửa đang mở (giữ các khóa y khoa của bước này)\n' + '\n\n'.join(notes)
+            effective_scenes = list(plan.scenes) if plan.scenes is not None else None
+            if use_revise_product and effective_role == 'storyboard_director' and requests:
+                known = _known_board_scenes(layout)
+                extra_scenes: set[str] = set()
+                for _, request in requests:
+                    if not isinstance(request, dict):
+                        continue
+                    ctx = request.get('context') or {}
+                    req_scene = str(ctx.get('scene') or '').strip()
+                    if req_scene and re.fullmatch(_R5_SCENE_ID, req_scene):
+                        extra_scenes.add(req_scene)
+                    extra_scenes.update(_presentation_scenes(str(request.get('brief') or '')))
+                if known:
+                    extra_scenes &= known
+                if extra_scenes:
+                    base_scenes = set(effective_scenes or ())
+                    if plan.target and plan.target.scene and (not known or plan.target.scene in known):
+                        base_scenes.add(plan.target.scene)
+                    effective_scenes = sorted(base_scenes | extra_scenes)
             binding = replace(failure, target=plan.target) if (
                 failure and source == 'auto-resolution' and plan.target
             ) else failure
@@ -1614,12 +1658,12 @@ def _delegate_content_fix(
                 'brief': brief,
                 'at': now.isoformat(),
                 **({'target': asdict(plan.target)} if plan.target is not None else {}),
-                **({'scenes': plan.scenes} if plan.scenes is not None else {}),
+                **({'scenes': effective_scenes} if effective_scenes is not None else {}),
                 # The runner uses the scoped assignment format to dispatch to the owner.
                 **({'source': 'case_conference', 'edits': {},
                     'targets': [
                         f'storyboard/storyboard.yaml:scenes.{scene}'
-                        for scene in (plan.scenes or illustration_scenes)
+                        for scene in (effective_scenes or illustration_scenes)
                     ],
                     'illustration_scenes': list(illustration_scenes), 'auto_resolution': True} if illustration_scenes else
                    {'source': 'case_conference', 'targets': owner_targets} if owner_targets else
@@ -1633,6 +1677,20 @@ def _delegate_content_fix(
                 resumed_production = True
                 if requests:
                     change_request.mark_applied(project_dir)
+            if (use_revise_product and effective_role == 'storyboard_director'
+                    and effective_scenes and failure is not None
+                    and (layout.artifact_root / 'storyboard/parts').is_dir()
+                    and (layout.artifact_root / auto_resolution.BOARD).is_file()):
+                from healthvideo.storage.revision_lock import revision_lock
+                from healthvideo.workflows import storyboard_parts
+
+                with revision_lock(layout.artifact_root):
+                    storyboard_parts.invalidate_scene(
+                        layout.artifact_root,
+                        failure,
+                        scene_errors=dict.fromkeys(effective_scenes, brief),
+                        post_gate=True,
+                    )
             if (use_revise_product and failure and failure.code == incidents.ANATOMY3D_LAYOUT_CODE
                     and (scene := failure.target.scene) and re.fullmatch(r'[A-Za-z0-9_-]+', scene)):
                 # Parts are checkpoints. Post-gate repair edits the promoted board through revise_product.
@@ -3541,6 +3599,22 @@ def reconcile_delegated_dev_tickets(
                 raw_scenes = filtered
         use_revise_product = _can_delegate_revise_product(layout, delegate_role)
         can_delegate = use_revise_product or ((delegate_role, layout.manifest.state) in _DELEGATION_STEPS)
+        has_doctor_prod_request = _has_pending_doctor_production_request(layout)
+        if has_doctor_prod_request and delegate_role == 'storyboard_director':
+            req_scenes: set[str] = set()
+            for _, req in change_request.pending(layout.project_dir):
+                if not isinstance(req, dict):
+                    continue
+                ctx = req.get('context') or {}
+                req_sc = str(ctx.get('scene') or '').strip()
+                if req_sc and re.fullmatch(_R5_SCENE_ID, req_sc):
+                    req_scenes.add(req_sc)
+                req_scenes.update(_presentation_scenes(str(req.get('brief') or '')))
+            if known_scenes:
+                req_scenes &= known_scenes
+            for sc in sorted(req_scenes):
+                if sc not in raw_scenes:
+                    raw_scenes.append(sc)
 
         r5_findings: list[dict[str, Any]] = []
         if delegate_role in {'storyboard_director', 'editor'} and (
@@ -3608,7 +3682,10 @@ def reconcile_delegated_dev_tickets(
                 evidence=(diag_rel,),
                 details={'findings': blocking_local_r5},
             )
-            budget_exhausted = _local_r5_budget_exhausted(root, t_slug, handoff_failure)
+            budget_exhausted = (
+                not has_doctor_prod_request
+                and _local_r5_budget_exhausted(root, t_slug, handoff_failure)
+            )
             pres_faults = [
                 (sid, str(row.get('rule') or 'r5.contract'))
                 for row in blocking_local_r5 for sid in (row.get('scenes') or ())
@@ -3631,10 +3708,12 @@ def reconcile_delegated_dev_tickets(
             pres_sig = _presentation_signature(set(pres_faults))
             budget_exhausted = bool(
                 use_revise_product
+                and not has_doctor_prod_request
                 and _presentation_limit_reached(_presentation_counts(preserved_counts), pres_sig)
             )
 
         delegated_ok = False
+        delegation_status = ''
         if can_delegate and not budget_exhausted:
             plan = Diagnosis(
                 action='delegate',
@@ -3647,13 +3726,6 @@ def reconcile_delegated_dev_tickets(
                 klass=diag_klass,
                 code=str(diag.get('code') or '') or None,
             )
-            incidents.mark_ticket_superseded(
-                root,
-                tid,
-                reason=f'Lỗi nội dung/hình ảnh ({diag_klass}), không phải lỗi mã; đã chuyển giao vai {delegate_role}.',
-                evidence=[diag_rel, f'klass={diag_klass}', f'delegate_role={delegate_role}'],
-                clear_block=clear_block,
-            )
             phase, delegation = _delegate_content_fix(
                 root,
                 t_slug,
@@ -3664,11 +3736,22 @@ def reconcile_delegated_dev_tickets(
                 failure=handoff_failure,
                 release_hold=False,
             )
+            delegation_status = str(delegation.get('status') or phase)
             if phase == 'retry_requested':
                 from healthvideo.workflows import production_retry
 
+                incidents.mark_ticket_superseded(
+                    root,
+                    tid,
+                    reason=f'Lỗi nội dung/hình ảnh ({diag_klass}), không phải lỗi mã; đã chuyển giao vai {delegate_role}.',
+                    evidence=[diag_rel, f'klass={diag_klass}', f'delegate_role={delegate_role}'],
+                    clear_block=clear_block,
+                )
+                _obsolete_stale_presentation_budget_tickets(root, t_slug, active_rev)
                 production_retry.clear_retry(root, t_slug)
                 holds.clear_retry_holds(root, t_slug, keep_model=True)
+                if clear_block:
+                    holds.clear_block(root, t_slug)
                 incidents.record_attempt(root, t_slug, handoff_failure, 'dispatched')
                 updated_counts = dict(preserved_counts)
                 if delegation.get('step') == 'revise_product':
@@ -3706,38 +3789,100 @@ def reconcile_delegated_dev_tickets(
                     **row_event,
                 })
                 delegated_ok = True
+            elif phase == 'presentation_warning':
+                incidents.mark_ticket_obsolete(
+                    root,
+                    tid,
+                    reason='Cảnh báo trình bày sau cổng y khoa theo 3D.55; không chặn dựng.',
+                    clear_block=clear_block,
+                )
+                reconciled.append({
+                    'slug': t_slug, 'ticket_id': tid, 'action': 'presentation_warning',
+                    'delegate_role': delegate_role, 'klass': diag_klass,
+                })
+                delegated_ok = True
 
         if not delegated_ok:
-            obsolete_reason = (
-                f'Chẩn đoán là {diag_klass} (vai {delegate_role}), đã hết ngân sách tự sửa trình bày; '
-                'chuyển sang quyết định bác sĩ.'
-            )
-            incidents.mark_ticket_obsolete(root, tid, reason=obsolete_reason, clear_block=False)
-            decision_failure = incidents.Incident(
-                revision=active_rev,
-                station=str(ticket.get('station') or 'storyboard_design'),
-                code=_PRESENTATION_BUDGET_CODE,
-                target=plan_target,
-                input_hash=str(ticket.get('input_hash') or canonical_json_hash([tid, diag_rel])),
-                klass='content_quality',
-                message=f'{diag_cause}\n{_PRESENTATION_LIMIT_REASON}',
-                evidence=(diag_rel,),
-                details={'presentation_budget_exhausted': True, 'delegate_role': delegate_role},
-            )
-            res = auto_resolution.auto_resolve(
-                root, t_slug, decision_failure,
-                infer_owner=False, presentation_budget_exhausted=True,
-            )
+            existing_block = holds.block(root, t_slug)
+            if existing_block:
+                block_inc = _blocked_incident(root, t_slug, layout, existing_block['reason'])
+                held_incident_key = block_inc.key()
+                held_incident_reason = existing_block['reason']
+            else:
+                held_incident_key = str(ticket.get('incident_key') or handoff_failure.key())
+                held_incident_reason = diag_cause
+            if budget_exhausted:
+                attention_reason = _PRESENTATION_LIMIT_REASON
+                obsolete_reason = (
+                    f'Chẩn đoán là {diag_klass} (vai {delegate_role}), đã hết ngân sách tự sửa trình bày; '
+                    'chuyển sang quyết định bác sĩ.'
+                )
+                incidents.mark_ticket_obsolete(root, tid, reason=obsolete_reason, clear_block=False)
+                decision_failure = incidents.Incident(
+                    revision=active_rev,
+                    station=str(ticket.get('station') or 'storyboard_design'),
+                    code=_PRESENTATION_BUDGET_CODE,
+                    target=plan_target,
+                    input_hash=str(ticket.get('input_hash') or canonical_json_hash([tid, diag_rel])),
+                    klass='content_quality',
+                    message=f'{diag_cause}\n{attention_reason}',
+                    evidence=(diag_rel,),
+                    details={'presentation_budget_exhausted': True, 'delegate_role': delegate_role},
+                )
+                res = auto_resolution.auto_resolve(
+                    root, t_slug, decision_failure,
+                    infer_owner=False, presentation_budget_exhausted=True,
+                )
+                dd_ticket_id = res.ticket_id
+            else:
+                attention_reason = (
+                    f'Không thể tự giao vai {delegate_role} ở trạng thái {layout.manifest.state.value}; '
+                    'cần quyết định hoặc mở cổng từ bác sĩ.'
+                    if not can_delegate else
+                    f'Không thể giao vai {delegate_role} ({delegation_status or "delegation_blocked"}) '
+                    f'ở trạng thái {layout.manifest.state.value}.'
+                )
+                obsolete_reason = f'Chẩn đoán là {diag_klass} (vai {delegate_role}); {attention_reason}'
+                incidents.mark_ticket_obsolete(root, tid, reason=obsolete_reason, clear_block=False)
+                decision_failure = incidents.Incident(
+                    revision=active_rev,
+                    station=str(ticket.get('station') or 'revise_production'),
+                    code='delegation_blocked',
+                    target=plan_target,
+                    input_hash=str(ticket.get('input_hash') or canonical_json_hash([tid, diag_rel, layout.manifest.state.value])),
+                    klass='doctor_decision',
+                    message=f'{diag_cause}\n{attention_reason}',
+                    evidence=(diag_rel,),
+                    details={
+                        'delegate_role': delegate_role,
+                        'state': layout.manifest.state.value,
+                        **({'delegation_status': delegation_status} if delegation_status else {}),
+                    },
+                )
+                opened = incidents.open_ticket(
+                    root, t_slug, decision_failure, cause=f'{diag_cause}\n{attention_reason}',
+                )
+                dd_ticket_id = opened.stem
+            if existing_block is None:
+                incidents.write_blocked(
+                    root / 'topics/logs' / t_slug / 'blocked.txt',
+                    f'{diag_cause}\n{attention_reason}',
+                    decision_failure,
+                )
+                held_incident_key = decision_failure.key()
+                held_incident_reason = f'{diag_cause}\n{attention_reason}'
             new_record = {
                 'revision': active_rev,
                 'attempts': attempts,
                 'phase': 'needs_attention',
-                'attention_reason': _PRESENTATION_LIMIT_REASON,
+                'attention_reason': attention_reason,
+                'incident_key': held_incident_key,
+                'incident': {'state': layout.manifest.state.value, 'reason': held_incident_reason},
                 'diagnosis': diag,
                 'cleared_tickets': sorted(set(repair_row.get('cleared_tickets') or ()) | {tid}),
             }
-            if res.ticket_id:
-                new_record['doctor_decision_ticket'] = f'topics/dev-tickets/{res.ticket_id}.yaml'
+            if dd_ticket_id:
+                new_record['doctor_decision_ticket'] = f'topics/dev-tickets/{dd_ticket_id}.yaml'
             if attempts_before is not None:
                 new_record['attempts_before_incident'] = attempts_before
             if preserved_counts:
@@ -3746,7 +3891,7 @@ def reconcile_delegated_dev_tickets(
             reconcile_closed_ticket_holds(root, slug=t_slug, clear_block=False)
             row_event = {
                 'slug': t_slug, 'ticket_id': tid, 'action': 'doctor_decision',
-                'doctor_decision_ticket': res.ticket_id,
+                'doctor_decision_ticket': dd_ticket_id,
                 'delegate_role': delegate_role, 'klass': diag_klass,
             }
             reconciled.append(row_event)
@@ -6218,9 +6363,14 @@ def repair_once(
     if current.superseded_asset_guidance:
         project_decision.prepare_exit(root, slug, current)
         return "idle"
-    if current.incident and current.incident.code == incidents.AGENT_LOOP_CODE:
+    if (current.step in {"ask_about_agent_loop", "open_ticket"}
+            and current.incident and current.incident.code == incidents.AGENT_LOOP_CODE):
         stopped = project_decision.prepare_exit(root, slug, current)
-        return "awaiting_dev" if stopped.kind == "await_dev" else "waiting_doctor"
+        if stopped.kind == "await_dev":
+            return "awaiting_dev"
+        if stopped.kind == "run" and stopped.step != "repair":
+            return "retry_requested"
+        return "waiting_doctor"
     if (current.kind == "ask_doctor" and current.incident
             and incidents.routing_code(current.incident).startswith("needs_asset.")):
         return "waiting_doctor"
@@ -7331,17 +7481,20 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     if failure.code.startswith('unclassified.'):
         _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
         return 'awaiting_dev'
+    has_doctor_prod_request = _has_pending_doctor_production_request(layout)
     presentation = r5_plan or product_plan
     presentation_plan, presentation_signature = presentation if presentation else (None, None)
     if local_r5:
-        if _local_r5_budget_exhausted(root, slug, failure):
+        if not has_doctor_prod_request and _local_r5_budget_exhausted(root, slug, failure):
             return _escalate_presentation_budget_exhausted(
                 root, slug, layout, record_path, record, presentation_plan,
                 reason=reason, detail=detail, failure=failure,
             )
-    elif presentation_signature and _presentation_limit_reached(
-        _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
-    ):
+    elif (presentation_signature
+          and not has_doctor_prod_request
+          and _presentation_limit_reached(
+              _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
+          )):
         return _escalate_presentation_budget_exhausted(
             root, slug, layout, record_path, record, presentation_plan,
             reason=reason, detail=detail, failure=failure,
@@ -7356,6 +7509,11 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     )
     recover_presentation_hold = legacy_r5_hold or (
         product_plan is not None and not (record.get('diagnosis') or {}).get('requires_doctor')
+    ) or (
+        has_doctor_prod_request
+        and record.get('phase') == 'needs_attention'
+        and record.get('attention_reason') == _PRESENTATION_LIMIT_REASON
+        and not (record.get('diagnosis') or {}).get('requires_doctor')
     )
     if record.get('phase') == 'needs_attention' and not recover_presentation_hold:
         if _is_post_medical_presentation_warning(layout, failure):
@@ -7587,17 +7745,14 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 presentation_signature = _presentation_signature(
                     {(scene, plan.code or incidents.routing_code(failure)) for scene in scenes or {''}},
                 )
-            if use_revise_product and not local_r5 and _presentation_limit_reached(
-                _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
-            ):
+            if (use_revise_product and not local_r5 and not has_doctor_prod_request
+                    and _presentation_limit_reached(
+                        _presentation_counts(record.get('playbook_auto_counts', {})), presentation_signature,
+                    )):
                 if _is_post_medical_presentation_warning(layout, failure):
                     auto_resolution.release_presentation_warning(root, slug, failure)
                     return 'presentation_warning'
                 record.update(phase='needs_attention', attention_reason=_PRESENTATION_LIMIT_REASON)
-                holds.write_repair(record_path, record)
-                outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
-                if (outcome or {}).get('recovered'):
-                    return 'retry_requested'
             else:
                 d1_illustrations: tuple[str, ...] = ()
                 if use_revise_product and r5_plan is not None and plan.delegate_role == 'storyboard_director':
@@ -7645,12 +7800,21 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                             recorded_failure = replace(recorded_failure, details=merged_details)
                     incidents.record_attempt(root, slug, recorded_failure, 'dispatched')
                     record['retry_requested_at'] = datetime.now(UTC).isoformat()
+                    record.pop('attention_reason', None)
+                    record.pop('doctor_decision_ticket', None)
                     if delegation['step'] == 'revise_product':
+                        _obsolete_stale_presentation_budget_tickets(root, slug, layout.manifest.active_revision)
                         _count_presentation_repair(
                             record.setdefault('playbook_auto_counts', {}),
                             presentation_signature,
                             scenes=plan.scenes or (),
                         )
+                elif phase == 'needs_attention' and not record.get('attention_reason'):
+                    status_label = str(delegation.get('status') or 'delegation_blocked')
+                    record['attention_reason'] = (
+                        f"Không thể tự giao vai {delegation.get('role') or plan.delegate_role} "
+                        f"({status_label}) ở trạng thái {layout.manifest.state.value}."
+                    )
                 record['phase'] = phase
         elif plan.action == 'repair':
             # Repair engineer no longer edits code directly; open a dev ticket and hold for dev lead.

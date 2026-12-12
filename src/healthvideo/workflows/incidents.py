@@ -54,7 +54,8 @@ _AGENT_FAILURE_OUTCOMES = frozenset({"validation_rejected", "locked_output_disca
 _AGENT_COMPLETION_OUTCOMES = frozenset({"submitted", "agent_progress"})
 _SCOPE_EXPANSION_RE = re.compile(
     r"mở phạm vi|ngoài phạm vi|đồng thời storyboard và manifest|asset-manifest\.yaml|mất tham chiếu|"
-    r"trả điều phối viên|không được phép sửa|scope violation|expand scope",
+    r"trả điều phối viên|không được phép sửa|scope violation|expand scope|"
+    r"returned_out_of_scope|tệp khóa|file khóa|owner=storyboard_director",
     re.IGNORECASE,
 )
 _VISUAL_CONTENT_CODES = frozenset({

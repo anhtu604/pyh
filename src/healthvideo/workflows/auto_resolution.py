@@ -333,7 +333,20 @@ def _owner_plan(
         failure.code == incidents.AGENT_LOOP_CODE
         and (failure.details or {}).get('loop_kind') == 'no_change'
     )
-    if (((failure.klass == 'code_defect' and not visual_content) or is_no_change_loop)
+    post_gate_scope_handoff = (
+        is_no_change_loop
+        and failure.station == 'revise_production'
+        and (failure.details or {}).get('needs_scope_expansion') is True
+        and state == WorkflowState.NEEDS_PRODUCTION_REVISION
+        and (layout.artifact_root / MEDICAL_APPROVAL).is_file()
+        and repair_service._can_delegate_revise_product(layout, 'storyboard_director')
+        and (
+            failure.target.file in {None, BOARD}
+            or incidents.is_visual_content_target(failure.target.file)
+        )
+    )
+    if (((failure.klass == 'code_defect' and not visual_content)
+         or (is_no_change_loop and not post_gate_scope_handoff))
             and not (component or illustrations)):
         return 'owner.no_change_loop' if is_no_change_loop else 'owner.code_defect'
     if state in {
@@ -419,6 +432,42 @@ def _owner_plan(
         if not repair_service._can_delegate_revise_product(layout, 'storyboard_director'):
             return 'owner.stage_not_writable'
         return scene_plan(list(illustrations), issues)
+
+    if post_gate_scope_handoff:
+        from healthvideo.workflows import change_request, product_review
+
+        board = layout.artifact_root / BOARD
+        known = {row['id'] for row in read_yaml(board).get('scenes', [])} if board.is_file() else set()
+        candidate_scenes: set[str] = set()
+        for _, req in change_request.pending(layout.project_dir):
+            if not isinstance(req, dict):
+                continue
+            ctx = req.get('context') or {}
+            req_scene = str(ctx.get('scene') or '').strip()
+            if req_scene:
+                candidate_scenes.update(repair_service._presentation_scenes(req_scene))
+            candidate_scenes.update(repair_service._presentation_scenes(str(req.get('brief') or '')))
+        candidate_scenes.update(repair_service._presentation_scenes(_agent_logs(layout, failure)))
+        for row in product_review.storyboard_repair_issues(layout.artifact_root):
+            candidate_scenes.update(repair_service._presentation_scenes(str(row.get('at') or '')))
+        if known:
+            candidate_scenes &= known
+        if not candidate_scenes:
+            return 'owner.no_change_loop'
+        handoff_scenes = sorted(candidate_scenes)
+        if not repair_service._has_pending_doctor_production_request(layout):
+            pres_sig = repair_service._presentation_signature(
+                {(sc, 'storyboard.scope_handoff') for sc in handoff_scenes},
+            )
+            repair_row = holds.read_repair(
+                holds.path_for(layout.project_dir.parent.parent, layout.project_dir.name),
+            )
+            if repair_service._presentation_limit_reached(
+                repair_service._presentation_counts(repair_row.get('playbook_auto_counts', {})),
+                pres_sig,
+            ):
+                return 'owner.presentation_budget_exhausted'
+        return scene_plan(handoff_scenes, issues)
 
     if (scenes := storyboard_parts.incident_scenes(failure)) and (
         stage or failure.station == 'storyboard_design' or failure.target.file in {None, BOARD}
@@ -594,18 +643,25 @@ def auto_resolve(
                 role = (route() if route and not illustrations else None) or (
                     _delegate(root, slug, layout, plan, failure, illustrations=illustrations) if plan else None)
                 if role:
-                    from healthvideo.workflows import production_retry
+                    from healthvideo.workflows import production_retry, repair_service
 
                     production_retry.clear_retry(root, slug)
                     holds.clear_retry_holds(root, slug, keep_model=True)
-                    if (component or illustrations or incidents.is_visual_content_incident(failure)) and (
+                    holds.clear_block(root, slug)
+                    if (component or illustrations or incidents.is_visual_content_incident(failure)
+                            or (failure.station == 'revise_production' and role == 'storyboard_director')) and (
                         failure.code == incidents.AGENT_LOOP_CODE
                     ):
                         incidents.record_evidence(root, slug, failure)
                         incidents.record_release(root, slug, failure.key(), 'ticket_fixed', source=route_key)
+                    if role in {'storyboard_director', 'editor'}:
+                        repair_service._obsolete_stale_presentation_budget_tickets(root, slug, failure.revision)
                     repair = holds.read_repair(state)
                     if repair:
-                        holds.write_repair(state, {**repair, 'phase': 'retry_requested'})
+                        updated_repair = {**repair, 'phase': 'retry_requested'}
+                        updated_repair.pop('attention_reason', None)
+                        updated_repair.pop('doctor_decision_ticket', None)
+                        holds.write_repair(state, updated_repair)
                     with holds.edit(state) as ledger:
                         ledger.setdefault('auto_resolutions', {})[route_key] = {
                             'revision': failure.revision, 'role': role,
@@ -642,6 +698,7 @@ def auto_resolve(
         exhausted_stage = incidents.review_stage(failure, exhausted=True)
         is_presentation_exhausted = bool(
             presentation_budget_exhausted
+            or owner == 'owner.presentation_budget_exhausted'
             or (failure.details or {}).get('presentation_budget_exhausted')
             or incidents.routing_code(failure) == 'presentation_budget.exhausted'
         )
@@ -707,6 +764,21 @@ def auto_resolve(
                 repair_service.prepare_auto_ticket_diagnosis(root, slug, ticket, files=ticket_files)
             opened = incidents.open_ticket(root, slug, ticket, cause=cause, files=ticket_files)
             _notice(root, slug, failure.revision, f'Đã mở phiếu dev {opened.stem} cho {failure.station}.')
+        if owner == 'owner.presentation_budget_exhausted' and layout is not None:
+            from healthvideo.workflows import repair_service
+
+            repair = holds.read_repair(state) if state.is_file() else {}
+            updated_repair = {
+                **(repair if isinstance(repair, dict) else {}),
+                'revision': failure.revision,
+                'attempts': int((repair or {}).get('attempts') or 0) if isinstance(repair, dict) else 0,
+                'phase': 'needs_attention',
+                'attention_reason': repair_service._PRESENTATION_LIMIT_REASON,
+                'incident_key': failure.key(),
+                'incident': {'state': layout.manifest.state.value, 'reason': failure.message or failure.code},
+                'doctor_decision_ticket': f'topics/dev-tickets/{ticket_id}.yaml',
+            }
+            holds.write_repair(state, updated_repair)
         return Resolution(
             ticket_id=ticket_id,
             doctor_decision=(exhausted_stage is not None or is_presentation_exhausted or is_visual_content),
