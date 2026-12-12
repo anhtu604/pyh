@@ -1967,6 +1967,12 @@ def resume_gate(
                 "bác sĩ bấm \"Mở lại cổng y khoa để sửa\" trên thẻ dự án trong app"
             )
         approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
+        from healthvideo.workflows import product_review
+
+        # A visual-only revise_production edit syncs hashes the way revise_product does (logged).
+        if product_review.verify_presentation_approval_drift(revision_root, approval)["status"] == "presentation_ok":
+            product_review.recover_presentation_approval_drift(project_dir)
+            approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
         check = verify_approval_hashes(revision_root, approval)
         if not check["valid"]:
             raise ValueError(str(check["message"]))

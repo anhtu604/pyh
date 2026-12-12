@@ -736,3 +736,49 @@ def test_round2_interrupted_or_failed_revise_product_leaves_no_hash_drift(
     assert approval_path.read_bytes() == orig_approval_bytes
     assert not (rev / pr.REPAIR_CHECKPOINT).exists()
     assert gate_review.verify_approval_hashes(rev, GateApprovalRecord.model_validate(read_yaml(approval_path)))["valid"] is True
+
+
+def test_revise_production_visual_edit_resumes_with_synced_hashes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PYH-001 2026-12-12: a doctor's S14/S15 picture swap via revise_production stalled on stale hashes."""
+    from healthvideo.workflows import change_request
+
+    project, rev, _s04_before, s04_after = _seed_pyh001_presentation_project(tmp_path, monkeypatch)
+    change_request.request_change(project, "edit_production", "Đổi hình S04", {},
+                                  now=datetime.now(UTC))
+    sb_path = rev / "storyboard/storyboard.yaml"
+    sb = read_yaml(sb_path)
+    sb["scenes"][3]["anatomy3d"] = s04_after["anatomy3d"]
+    write_yaml_atomic(sb_path, sb)
+    assert runner._presentation_only_drift(rev) is True
+
+    stale = "posts/shorts-plan.yaml revision_hash lệch (trong file: a, hiện tại: b)"
+    monkeypatch.setattr(runner, "_readonly_shorts_plan_errors", lambda _root: [stale])
+    (rev / runner.SHORTS_PLAN_ARTIFACT).parent.mkdir(parents=True, exist_ok=True)
+    write_yaml_atomic(rev / runner.SHORTS_PLAN_ARTIFACT, {"schema_version": "1.0"})
+    assert stale not in runner.validate_step_outputs(tmp_path, project.name, "revise_production")
+    (rev / runner.SHORTS_PLAN_ARTIFACT).unlink()
+
+    state = gate_review.resume_gate(project, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS,
+                                    now=datetime.now(UTC))
+    assert state is WorkflowState.PRODUCTION_IN_PROGRESS
+    approval = GateApprovalRecord.model_validate(read_yaml(rev / gate_review.MEDICAL_APPROVAL_ARTIFACT))
+    assert gate_review.verify_approval_hashes(rev, approval)["valid"] is True
+
+
+def test_revise_production_narration_edit_still_blocks_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from healthvideo.workflows import change_request
+
+    project, rev, _s04_before, _s04_after = _seed_pyh001_presentation_project(tmp_path, monkeypatch)
+    change_request.request_change(project, "edit_production", "Đổi hình S04", {}, now=datetime.now(UTC))
+    sb_path = rev / "storyboard/storyboard.yaml"
+    sb = read_yaml(sb_path)
+    sb["scenes"][3]["narration"] = str(sb["scenes"][3].get("narration") or "") + " thêm"
+    write_yaml_atomic(sb_path, sb)
+    assert runner._presentation_only_drift(rev) is False
+    with pytest.raises(ValueError):
+        gate_review.resume_gate(project, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS,
+                                now=datetime.now(UTC))

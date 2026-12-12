@@ -5539,7 +5539,11 @@ def validate_step_outputs(root: Path, slug: str, step: str) -> list[str]:
         ):
             errors.append(err)
         if step == "revise_production" and (revision_root / SHORTS_PLAN_ARTIFACT).is_file():
-            errors.extend(_readonly_shorts_plan_errors(revision_root))
+            shorts_errors = _readonly_shorts_plan_errors(revision_root)
+            if shorts_errors and _presentation_only_drift(revision_root):
+                # step resume re-stamps the plan with the approval hashes (gate_review.resume_gate).
+                shorts_errors = [item for item in shorts_errors if "revision_hash lệch" not in item]
+            errors.extend(shorts_errors)
     elif step == "research":
         ledger_path = revision_root / "evidence" / "ledger.yaml"
         if not ledger_path.is_file():
@@ -5576,6 +5580,16 @@ def validate_step_outputs(root: Path, slug: str, step: str) -> list[str]:
             except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
                 errors.append(f"báo cáo {step} chưa hợp lệ: {_sanitize_reason(exc)}")
     return errors
+
+
+def _presentation_only_drift(revision_root: Path) -> bool:
+    approval_path = revision_root / MEDICAL_APPROVAL_ARTIFACT
+    try:
+        approval = GateApprovalRecord.model_validate(read_yaml(approval_path))
+        drift = product_review.verify_presentation_approval_drift(revision_root, approval)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return False
+    return drift["status"] == "presentation_ok" and "storyboard/storyboard.yaml" in drift["mismatched_files"]
 
 
 def _readonly_shorts_plan_errors(revision_root: Path) -> list[str]:
