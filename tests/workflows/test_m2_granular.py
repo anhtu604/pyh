@@ -223,6 +223,23 @@ def test_validator_invalidates_only_named_scene_and_rolls_back(storyboard_job, m
     assert (root / 'storyboard/parts/S01.yaml').read_bytes() == locked
 
 
+def test_unlocalized_incident_unlocks_scenes_named_in_message(storyboard_job, monkeypatch):
+    # PYH-007 2026-12-12: "Scene S19: visual must match explainer layer L2" arrived with
+    # target.scene=None, no part was unlocked, the retry saw pending: {} and looped.
+    from healthvideo.workflows import incidents
+    from healthvideo.workflows import storyboard_parts as parts
+
+    _, root, _, _ = storyboard_job
+    for scene in _three_scenes(root):
+        write_yaml_atomic(root / f"storyboard/parts/{scene['id']}.yaml", scene)
+    failure = incidents.Incident(root.name, 'storyboard_design', 'agent.validation.storyboard',
+                                 incidents.Target(file='storyboard/storyboard.yaml'), '', 'deterministic_data',
+                                 'Scene S02: visual must match explainer layer L2')
+    monkeypatch.setattr(parts, '_validation_error', lambda _: failure)
+    assert parts.assemble(root) == ['Scene S02: visual must match explainer layer L2']
+    assert parts.part_status(root) == {'S01': 'ok', 'S02': 'invalid', 'S03': 'ok'}
+
+
 def test_scoped_writer_rework_uses_neon_even_for_scope_retry(storyboard_job, monkeypatch):
     from healthvideo.agents import AgentResult
     from healthvideo.workflows import rework, runner

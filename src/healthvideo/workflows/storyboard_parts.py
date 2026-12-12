@@ -464,6 +464,10 @@ def _assemble(artifact_root: Path) -> list[str]:
             )
             failure = replace(localized, code='agent.validation.storyboard_parts')
         affected = set(incident_scenes(failure, details))
+        if not affected:
+            # Unlock the scenes the message names; with none unlocked the next turn had
+            # pending: {} and storyboard_design looped (PYH-007 2026-12-12).
+            affected = set(incidents.extract_scene_ids(error, valid=set(details)))
         if isinstance(exc, ValidationError):
             for issue in exc.errors():
                 loc = issue['loc']

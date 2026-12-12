@@ -252,10 +252,13 @@ def validate_estimated_layout(
         if clip_plan is None:
             if revision is None or not (revision / 'script/clip-plan.yaml').is_file():
                 # The storyboard director writes it in storyboard_design; say so instead of crashing.
-                raise ValueError('Estimated layout precheck failed:\n' + '\n'.join([*errors,
-                    ('youtube_long requires script/clip-plan.yaml written in storyboard_design; '
-                     'owner=storyboard_director')]))
-            clip_plan = ClipPlan.model_validate(read_yaml(revision / 'script/clip-plan.yaml'))
+                # Keep going so the failure still names the R5 scenes: an early bare ValueError
+                # unlocked no storyboard part and looped (PYH-007 2026-12-12).
+                errors.append('youtube_long requires script/clip-plan.yaml written in storyboard_design; '
+                              'owner=storyboard_director')
+            else:
+                clip_plan = ClipPlan.model_validate(read_yaml(revision / 'script/clip-plan.yaml'))
+    if timed.format_profile == 'youtube_long' and clip_plan is not None:
         if claims is None:
             ledger = read_yaml(revision / 'evidence/ledger.yaml') if revision else {}
             claims = {item.id: item for item in (
