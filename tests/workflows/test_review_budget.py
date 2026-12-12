@@ -279,3 +279,26 @@ def test_grant_extra_round_adds_exactly_one_round_with_evidence(tmp_path):
     _report_round(tmp_path, 'script', 'ev-extra')
     with pytest.raises(ReviewBudgetExhausted):
         consume_review_budget(tmp_path, 'script', 'ev-fourth')
+
+
+def test_passed_round_leftover_issue_is_not_a_repeated_block(tmp_path):
+    """PYH-001 2026-12-12: product round 7 passed with PR4-08 still open (non-blocking);
+    round 6 failed with PR4-08 too. Budget 7/9 must not read as exhausted."""
+    from healthvideo.storage.files import write_yaml_atomic
+    from healthvideo.workflows import review_budget
+
+    report = tmp_path / 'reviews/product-review.yaml'
+    write_yaml_atomic(report, {'summary': 'Fixture'})
+    rounds = [('r6', False, ['PR4-01', 'PR4-08']), ('r7', True, ['PR4-08'])]
+    for event, passed, issues in rounds:
+        consume_review_budget(tmp_path, 'product', event)
+        review_budget.finish_attempt(tmp_path, 'product', event, outcome='reported',
+                                     detail='Fixture', report=report)
+        review_budget.record_evidence(tmp_path, 'product', event,
+                                      {'render_sha256': 'c' * 64, 'passed': passed,
+                                       'issues': [{'issue_id': i, 'kind': 'defect'} for i in issues]},
+                                      result=True)
+    status = review_budget_status(tmp_path, 'product')
+    assert status['used'] == 2
+    assert status['repeated_issues'] == []
+    assert not status['exhausted']

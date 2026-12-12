@@ -120,8 +120,11 @@ def review_budget_status(revision: Path, stage: str) -> dict:
             # A grant buys one future result, while all those historical results stay counted.
             limit = max(limit, grant['at_used'])
         limit += grant['extra_rounds']
-    issue_sets = [{i.get('issue_id') for i in e.get('evidence', {}).get('issues', [])
-                   if i.get('issue_id') and i.get('kind') != 'unverified'} for e in counted]
+    # A passed round blocks nothing: issues it leaves open are non-blocking notes and
+    # cannot form a repeated block with the round before it (PYH-001 2026-12-12, PR4-08).
+    issue_sets = [set() if (e.get('recorded_result') or e.get('evidence') or {}).get('passed') is True
+                  else {i.get('issue_id') for i in e.get('evidence', {}).get('issues', [])
+                        if i.get('issue_id') and i.get('kind') != 'unverified'} for e in counted]
     repeated = sorted(issue_sets[-1] & issue_sets[-2]) if len(issue_sets) >= 2 else []
     pending_grant = any(
         isinstance(g.get('at_used'), int) and len(counted) <= g['at_used']
