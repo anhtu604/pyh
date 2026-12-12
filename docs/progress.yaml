@@ -1393,12 +1393,12 @@ phases:
       giao.'
   - id: 3D.32
     title: Bộ hình giải phẫu HIV/CD4 và niêm mạc (gỡ PYH-006)
-    status: doing
+    status: done
     owner: agy
-    note: 'Đang làm: nhóm cd4_hiv chưa có thành phần nào nên PYH-006 phải mượn hình
-      gout; dựng tế bào T CD4, chu trình nhân lên HIV, điểm chặn PEP, niêm mạc. Xưởng
-      tạm dừng 2026-12-06, dev lead điều phối trực tiếp.'
-    updated: '2026-12-06'
+    note: 'Xong 479a8f0: thêm cd4_helper_cell, hiv_replication_steps, pep_block_steps
+      (nhóm cd4_hiv) và mucosa_exposure (nhóm mucosa mới); 8 cảnh lỗi của PYH-006 nay
+      có chủ thể khớp lời đọc. Việc làm xong 06/12 nhưng bị bỏ quên chưa merge.'
+    updated: '2026-12-12'
   - id: 3D.33
     title: Sửa thành phần dùng chung theo lần chấm PYH-004 (ZoomChain, nhãn tầng,
       phụ đề 9:16, màu oxalat, ảnh bìa)
