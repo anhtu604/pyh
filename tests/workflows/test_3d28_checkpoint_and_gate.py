@@ -26,6 +26,7 @@ from healthvideo.workflows import (
     doctor_questions,
     gate_review,
     holds,
+    incidents,
     package,
     produce,
     repair_service,
@@ -782,3 +783,28 @@ def test_revise_production_narration_edit_still_blocks_resume(
     with pytest.raises(ValueError):
         gate_review.resume_gate(project, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS,
                                 now=datetime.now(UTC))
+
+
+@pytest.mark.parametrize(("ready", "code"), [(True, "dispatch"), (False, "shorts_plan.stale_revision_hash")])
+def test_repaired_shorts_plan_failure_no_longer_routes_revise_production(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ready: bool, code: str,
+) -> None:
+    project, _rev, _before, _after = _seed_pyh001_presentation_project(tmp_path, monkeypatch)
+    stale = incidents.Incident(
+        "001", "revise_production", "shorts_plan.stale_revision_hash",
+        incidents.Target(file=runner.SHORTS_PLAN_ARTIFACT, scene="S14"), "fp-1", "deterministic_data",
+        message="Kế hoạch Shorts còn gắn hash cũ.",
+    )
+    monkeypatch.setattr(runner, "_matching_failed_incident", lambda *_a, **_k: stale)
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.NEEDS_PRODUCTION_REVISION,
+        reject_note=lambda _: None,
+        python_steps={},
+        changed_code_paths=lambda _: [],
+        invoke=lambda *a, **k: pytest.fail("not called"),
+        shorts_plan_ready=lambda _: ready,
+    )
+    entry = QueueEntry(slug=project.name, title="PYH-001", question="Q?", added=date(2026, 12, 12))
+    inc, _missing, _errors = runner._pre_dispatch_incident(tmp_path, deps, entry, project, "revise_production", "fp-1")
+    assert inc.code == code
