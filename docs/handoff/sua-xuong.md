@@ -96,6 +96,11 @@ Bác sĩ quyết định ngày 2026-12-12: chỉ cho xưởng chạy dev-loop kh
 `ProtectYourHealth-DevLoop` đã được gỡ (`healthvideo dev-loop --uninstall-schedule`). Trong thời
 gian này, mọi lỗi đều do cửa sổ này sửa.
 
+Gỡ lịch không đủ: vòng xưởng vẫn gọi `dev_loop.maybe_start_scheduled` mỗi lượt (2026-12-12 dev-loop
+vẫn tự chạy 4 lần, kể cả trên phiếu đã đóng). Công tắc thật là `topics/logs/dev-loop/paused.yaml`,
+đặt bằng `python -m healthvideo.workflows.dev_loop --root . --pause` (đã đặt 2026-12-12 17:17).
+Bật lại: `--resume` rồi `--install-schedule`, sau khi bác sĩ đồng ý.
+
 Chỉ đề xuất bật lại khi đủ hai điều kiện:
 - Ít nhất một dự án đi từ hàng đợi tới `packaged` mà không phát sinh lỗi xưởng mới.
 - Hộp thư lỗi đang trống.
