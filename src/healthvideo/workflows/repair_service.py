@@ -3876,8 +3876,46 @@ def sweep_review_budget_tickets(
     clear_block: bool = True,
 ) -> list[str]:
     """Obsolete any open ReviewBudgetExhausted ticket, clear matching holds, and escalate unpaused stages."""
+    from healthvideo.workflows import runner
+
+    root_path = Path(root)
     obsoleted: list[str] = []
-    for ticket in list(incidents.open_tickets(root)):
+    sweep_reason = 'Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật.'
+
+    def _record_skip(ticket: Mapping[str, Any], t_slug: str, stage: str, reason: str) -> None:
+        # PYH-004 2026-12-12: keep ticket + block; only emit activity when (ticket_id, reason) changes.
+        tid = str(ticket['id'])
+        if str(ticket.get('sweep_skip_reason') or '') == reason:
+            return
+        directory = incidents._ticket_directory(root_path)
+        if directory.is_dir():
+            with incidents._lock(directory / '.tickets-lock'):
+                try:
+                    current = incidents.read_ticket(root_path, tid)
+                except (FileNotFoundError, OSError, TypeError, ValueError, yaml.YAMLError):
+                    current = None
+                if current is not None:
+                    if current.get('status') != 'open':
+                        return
+                    if str(current.get('sweep_skip_reason') or '') == reason:
+                        return
+                    current['sweep_skip_reason'] = reason
+                    write_yaml_atomic(
+                        directory / f'{tid}.yaml',
+                        {k: v for k, v in current.items() if k != 'id'},
+                    )
+        _record_activity_event(root_path, {
+            'at': datetime.now(UTC).isoformat(),
+            'slug': t_slug or 'system',
+            'step': str(ticket.get('station') or 'repair'),
+            'event': 'review_budget_sweep_skipped',
+            'ticket_id': tid,
+            'stage': stage,
+            'previous_klass': str(ticket.get('klass') or ''),
+            'reason': reason,
+        })
+
+    for ticket in list(incidents.open_tickets(root_path)):
         t_slug = str(ticket.get('slug') or '').strip()
         if slug is not None and t_slug != slug:
             continue
@@ -3889,50 +3927,105 @@ def sweep_review_budget_tickets(
             and str(ticket.get('klass') or '') != 'code_defect'
         ):
             continue
-        saved_block = holds.block(root, t_slug) if (escalate and t_slug) else None
+        ticket_id = str(ticket['id'])
+        if not t_slug:
+            _record_skip(ticket, t_slug, ticket_stage, 'missing_slug')
+            continue
+
+        # PYH-004 2026-12-12: for unpaused projects, verify or create the replacement
+        # escalation doctor question BEFORE obsoleting the ticket or clearing the block.
+        if not runner.is_project_paused(root_path, t_slug):
+            try:
+                existing = doctor_questions.open_question(root_path, t_slug)
+            except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                _record_skip(ticket, t_slug, ticket_stage, f'open_question_error:{type(exc).__name__}')
+                continue
+            has_open_escalation = bool(existing is not None and existing.get('kind') == 'escalation')
+            if not has_open_escalation:
+                prior_skip = str(ticket.get('sweep_skip_reason') or '')
+                if (
+                    prior_skip == 'no_escalation_question'
+                    or prior_skip.startswith(('escalation_error:', 'post_question_error:'))
+                ):
+                    # PYH-004 2026-12-12: attempt escalate_review_budget_exhausted at most once per ticket.
+                    continue
+                if not escalate:
+                    _record_skip(ticket, t_slug, ticket_stage, 'escalation_disabled')
+                    continue
+                project = root_path / 'projects' / t_slug
+                if not (project / 'project.yaml').is_file():
+                    _record_skip(ticket, t_slug, ticket_stage, 'missing_project_manifest')
+                    continue
+                try:
+                    block = holds.block(root_path, t_slug)
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    _record_skip(ticket, t_slug, ticket_stage, f'block_read_error:{type(exc).__name__}')
+                    continue
+                if not block or not str(block.get('reason') or '').strip():
+                    _record_skip(ticket, t_slug, ticket_stage, 'missing_block')
+                    continue
+                detail = str(block['reason'])
+                try:
+                    layout = resolve_project_layout(project)
+                    blocked_stage = incidents.review_stage(
+                        _blocked_incident(root_path, t_slug, layout, detail),
+                        exhausted=True,
+                    )
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    _record_skip(ticket, t_slug, ticket_stage, f'preflight_error:{type(exc).__name__}')
+                    continue
+                if blocked_stage != ticket_stage:
+                    _record_skip(
+                        ticket,
+                        t_slug,
+                        ticket_stage,
+                        f'stage_mismatch:{blocked_stage or "none"}!={ticket_stage}',
+                    )
+                    continue
+                try:
+                    if not review_budget.enabled(layout.artifact_root):
+                        _record_skip(ticket, t_slug, ticket_stage, 'review_budget_disabled')
+                        continue
+                    if not project_decision.review_status(layout.artifact_root, blocked_stage)['exhausted']:
+                        _record_skip(ticket, t_slug, ticket_stage, 'review_budget_not_exhausted')
+                        continue
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    _record_skip(ticket, t_slug, ticket_stage, f'budget_check_error:{type(exc).__name__}')
+                    continue
+                try:
+                    escalate_review_budget_exhausted(
+                        root_path, t_slug, project, detail=detail, invoke=invoke,
+                    )
+                except Exception as exc:  # noqa: BLE001 — PYH-004 2026-12-12: failed escalation must keep ticket + block
+                    _record_skip(ticket, t_slug, ticket_stage, f'escalation_error:{type(exc).__name__}')
+                    continue
+                try:
+                    post_question = doctor_questions.open_question(root_path, t_slug)
+                except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                    _record_skip(ticket, t_slug, ticket_stage, f'post_question_error:{type(exc).__name__}')
+                    continue
+                if post_question is None or post_question.get('kind') != 'escalation':
+                    _record_skip(ticket, t_slug, ticket_stage, 'no_escalation_question')
+                    continue
+
         incidents.mark_ticket_obsolete(
-            root,
-            str(ticket['id']),
-            reason='Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật.',
+            root_path,
+            ticket_id,
+            reason=sweep_reason,
             clear_block=clear_block,
         )
-        _record_activity_event(root, {
+        _record_activity_event(root_path, {
             'at': datetime.now(UTC).isoformat(),
             'slug': t_slug or 'system',
             'step': str(ticket.get('station') or 'repair'),
             'event': 'review_budget_ticket_swept',
-            'ticket_id': str(ticket['id']),
+            'ticket_id': ticket_id,
             'stage': ticket_stage,
             'previous_klass': str(ticket.get('klass') or ''),
-            'reason': 'Hết lượt chấm là quyết định của bác sĩ; không dùng phiếu kỹ thuật.',
+            'reason': sweep_reason,
         })
-        obsoleted.append(str(ticket['id']))
-        if not escalate or not t_slug:
-            continue
-        from healthvideo.workflows import runner
-
-        if runner.is_project_paused(root, t_slug):
-            continue
-        project = root / 'projects' / t_slug
-        block = saved_block or holds.block(root, t_slug)
-        if not (project / 'project.yaml').is_file() or not block:
-            continue
-        try:
-            detail = block['reason']
-            layout = resolve_project_layout(project)
-            blocked_stage = incidents.review_stage(_blocked_incident(root, t_slug, layout, detail), exhausted=True)
-            if blocked_stage != ticket_stage:
-                continue
-            if not review_budget.enabled(layout.artifact_root):
-                continue
-            if not project_decision.review_status(layout.artifact_root, blocked_stage)['exhausted']:
-                continue
-            existing = doctor_questions.open_question(root, t_slug)
-            if existing is None or existing.get('kind') != 'escalation':
-                escalate_review_budget_exhausted(root, t_slug, project, detail=detail, invoke=invoke)
-        except (OSError, TypeError, ValueError, yaml.YAMLError):
-            continue
-    reconcile_closed_ticket_holds(root, slug=slug, clear_block=clear_block)
+        obsoleted.append(ticket_id)
+    reconcile_closed_ticket_holds(root_path, slug=slug, clear_block=clear_block)
     return obsoleted
 
 

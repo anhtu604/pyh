@@ -764,8 +764,10 @@ def test_r2_item4_stuck_review_budget_projects_diagnose_once_and_obsolete_ticket
     assert dashboard._awaiting_dev(root_c, p_c.name, '001') is None
     assert repair_service.repair_once(root_c, p_c.name) == 'waiting_retry'
     assert diag_calls == [(p_gao.name, 'repair_diagnose')]
-    assert read_yaml(t_c)['status'] == 'obsolete'
-    assert not incidents.open_tickets(root_c)
+    # PYH-004 2026-12-12: unpaused project without a replacement escalation doctor question
+    # keeps its review-budget ticket open rather than silently dropping it.
+    assert read_yaml(t_c)['status'] == 'open'
+    assert [row['id'] for row in incidents.open_tickets(root_c)] == [t_c.stem]
     assert dashboard._awaiting_dev(root_c, p_c.name, '001') is None
 
 
