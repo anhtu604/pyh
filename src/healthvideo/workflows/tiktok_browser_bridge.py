@@ -61,7 +61,12 @@ def _sdk_failure(stage, error):
             trace = trace.tb_next
     kind = type(error)
     code = _SUBMIT_CODES.get(kind.__name__) if stage == 'submit' and kind.__module__ == 'autotok.errors' else None
-    return _failure(stage, code)
+    failure = _failure(stage, code)
+    # TikTok's numeric status_code is a public error code, not provider text (PYH-002 2026-12-12).
+    remote = getattr(error, 'status_code', None) if code == 'publish_rejected' else None
+    if type(remote) is int and -2**31 <= remote < 2**31:
+        failure['remote_status_code'] = remote
+    return failure
 
 
 def verified_uid(cookies):

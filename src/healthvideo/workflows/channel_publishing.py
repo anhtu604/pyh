@@ -476,6 +476,8 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
                         receipt['failure_stage'] = exc.stage
                     if exc.log_path:
                         receipt['log_path'] = exc.log_path
+                    if exc.remote_status_code is not None:
+                        receipt['failure_remote_code'] = exc.remote_status_code
             # Never expose provider bodies, bearer URLs, tokens or arbitrary exception text.
             receipt['error'] = 'Lượt đăng bị gián đoạn; kiểm tra trạng thái trước khi thử lại.'
         return _save(path, receipt)

@@ -186,3 +186,46 @@ def test_helper_never_persists_upstream_account_store():
     source = helper.Path(helper.__file__).read_text(encoding='utf-8')
     assert 'AccountStore' not in source
     assert 'login_interactive' not in source
+
+
+def test_publish_rejection_keeps_tiktok_numeric_code_only(tmp_path, monkeypatch):
+    # PYH-002 2026-12-12: CL01 attempt 3 ended "publish_rejected" with no reason anywhere.
+    rejection = type('PublishError', (Exception,), {'__module__': 'autotok.errors'})
+
+    def publish(*args, **kwargs):
+        error = globals()['rejection']('fake-provider-text secret')
+        error.status_code, error.status_msg = 10224, 'fake-provider-text'
+        raise error
+
+    upload = FunctionType(publish.__code__.replace(co_name='_publish'), {'__name__': 'autotok.uploader',
+                                                                         'rejection': rejection})
+    client = SimpleNamespace(upload=upload, check_session=lambda: True)
+    monkeypatch.setitem(sys.modules, 'autotok.accounts', SimpleNamespace(Account=lambda *a, **k: object()))
+    monkeypatch.setitem(sys.modules, 'autotok.auth', SimpleNamespace(open_login_session=None))
+    monkeypatch.setitem(sys.modules, 'autotok.uploader', SimpleNamespace(Client=lambda *a, **k: client,
+                                                                         MAX_CAPTION_LENGTH=2200))
+    video = tmp_path / 'approved.mp4'
+    video.write_bytes(b'approved')
+    monkeypatch.setenv('AUTOTOK_BROWSER', 'local')
+    monkeypatch.setenv('AUTOTOK_BROWSER_PATH', str(video))
+    reply = helper.execute({'action': 'upload', 'account_id': '123', 'session': {'cookies': cookies()},
+                            'path': str(video), 'sha256': hashlib.sha256(b'approved').hexdigest(),
+                            'privacy': 'private', 'caption': 'caption'})
+    assert reply == {'ok': False, 'code': 'publish_rejected', 'stage': 'submit',
+                     'message_safe': 'TikTok rejected the submission', 'remote_status_code': 10224}
+    assert 'fake-provider-text' not in json.dumps(reply)
+
+
+def test_bridge_carries_rejection_code_to_failure_and_log(tmp_path, monkeypatch):
+    # PYH-002 2026-12-12: the log said only "TikTok rejected the submission".
+    python = tmp_path / 'python.exe'
+    python.touch()
+    monkeypatch.setattr(browser, '_python', lambda: python)
+    monkeypatch.setattr(browser, '_chrome', lambda: python)
+    reply = {'ok': False, 'code': 'publish_rejected', 'stage': 'submit', 'remote_status_code': 10224}
+    monkeypatch.setattr(browser, 'run_bounded', lambda argv, **kwargs: subprocess.CompletedProcess(
+        argv, 0, json.dumps(reply).encode(), b''))
+    with pytest.raises(browser.BrowserFailure) as error:
+        browser.bridge(tmp_path, {'action': 'upload', 'session': 'SECRET'})
+    assert (error.value.code, error.value.remote_status_code) == ('publish_rejected', 10224)
+    assert 'remote_status_code=10224' in next(tmp_path.glob('cache/logs/tiktok/*-upload.log')).read_text()
