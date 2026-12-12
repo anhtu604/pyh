@@ -341,8 +341,9 @@ def test_extracted_liver_catalog_preserves_original_provenance():
     entry = load_medanim_entry(path)
     assert len(entry.assets) == 10
     # Dates are only added after a re-download whose SHA-256 matches the pinned bytes.
+    # The other nine were re-fetched and matched byte for byte on 2026-12-12 (PYH-007).
     verified = {'reactome-muscle-r-ico-014108': date(2026, 11, 27)}
-    assert all(a.id and a.retrieved_at == verified.get(a.id) for a in entry.assets)
+    assert all(a.id and a.retrieved_at == verified.get(a.id, date(2026, 12, 12)) for a in entry.assets)
     assert entry.assets[0].sha256 == '4eb567dbe9159feae60c151d688f441378ce24447bcc04128ef1f6f52774bf24'
 
 
