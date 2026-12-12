@@ -779,6 +779,30 @@ def test_review_waits_for_requested_rebuild(tmp_path, monkeypatch):
     assert not visual_review.review_pending(project)
 
 
+def test_review_waits_for_stale_render(tmp_path, monkeypatch):
+    # PYH-001 2026-12-12: revise_production changed S14/S15 and the reviewer was sent the 00:25 cut.
+    from types import SimpleNamespace
+
+    from healthvideo.workflows import product_review, visual_review
+    from healthvideo.workflows.visual_review import REPORT, ensure_candidates
+
+    rev = tmp_path / 'rev'
+    project = tmp_path / 'project'
+    project.mkdir()
+    (project / 'project.yaml').write_text('slug: p\n', encoding='utf-8')
+    monkeypatch.setattr(visual_review, 'resolve_project_layout', lambda _: SimpleNamespace(artifact_root=rev))
+    manifest = AssetManifest.model_validate({'assets': [illustration_record()]})
+    ensure_candidates(rev, _board(), manifest, generate=_generate)
+    submit(rev)
+    (rev / REPORT).unlink()
+    assert visual_review.review_pending(project)
+    monkeypatch.setattr(product_review, 'render_is_stale', lambda _project: True)
+    assert visual_review.review_pending(project)  # no cut yet: the review may run on candidates
+    (rev / product_review.RENDER_MANIFEST).parent.mkdir(parents=True, exist_ok=True)
+    (rev / product_review.RENDER_MANIFEST).write_text('{}', encoding='utf-8')
+    assert not visual_review.review_pending(project)
+
+
 def test_reapproved_narration_invalidates_visual_review(tmp_path):
     from healthvideo.workflows.visual_review import (
         REPORT,

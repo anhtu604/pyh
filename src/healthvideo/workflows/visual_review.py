@@ -195,11 +195,16 @@ def review_pending(project: Path) -> bool:
         return False
     if not has_current_contact_sheet(root, data):
         return False
-    from healthvideo.workflows.product_review import rebuild_requested
+    from healthvideo.workflows.product_review import (
+        RENDER_MANIFEST,
+        rebuild_requested,
+        render_is_stale,
+    )
 
     # A repair changed the board after this contact sheet was rendered: re-render first, or the
-    # reviewer judges the old frames (PYH-001 S13 re-flagged from the 22:27 sheet, 2026-12-12).
-    if rebuild_requested(root):
+    # reviewer judges the old frames (PYH-001 S13 re-flagged from the 22:27 sheet, 2026-12-12;
+    # S14/S15 reviewed on the 00:25 cut after a revise_production board edit, 2026-12-12).
+    if rebuild_requested(root) or ((root / RENDER_MANIFEST).is_file() and render_is_stale(project)):
         return False
     if any(asset.get('needs_asset') for asset in data.get('assets', [])):
         return False
