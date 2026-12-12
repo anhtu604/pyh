@@ -982,3 +982,28 @@ def test_domainless_scene_cannot_borrow_another_topics_anatomy() -> None:
     assert [f["rule"] for f in flagged] == ["anatomy.topic_mismatch"]
     # A video naming no domain anywhere keeps the old behaviour.
     assert anatomy_topic_mismatch_findings(board) == []
+
+
+def test_airway_scene_may_draw_the_trachea() -> None:
+    # PYH-007 2026-12-12: S19 ("đường khí ... hít vào ... phổi") drawing trachea and bronchus
+    # was rejected as the esophagus topic and looped through three checks.
+    from healthvideo.domain.storyboard import Scene
+
+    def scene(narration: str) -> Scene:
+        return Scene.model_validate({
+            "id": "S19", "narration": narration, "script_line_id": "L19", "start_frame": 0,
+            "duration_frames": 300,
+            "visual": "anatomy_3d",
+            "anatomy3d": {
+                "template": "organ_zoom", "organs": ["trachea", "left_main_bronchus"],
+                "zoom_chain": ["Đường dẫn khí", "Phế quản"],
+                "labels": [{"anchor": "trachea", "line": 1, "text": "Khí quản"},
+                           {"anchor": "left_main_bronchus", "line": 2, "text": "Phế quản"}],
+            },
+        })
+
+    airway = scene("Từ đường máu, mình đổi sang đường khí. Không khí hít vào đi qua các ống dẫn vào phổi.\nMặt trong ống có lớp tế bào sống.")
+    assert scene_anatomy_topic_findings(airway, topic_domains={"heart"}) == []
+    unrelated = scene("Tổn thương ADN và đột biến là hai bước.\nCần phân biệt hai bước này.")
+    [finding] = scene_anatomy_topic_findings(unrelated, topic_domains={"heart"})
+    assert "nhóm 'esophagus/airway'" in finding["message"]

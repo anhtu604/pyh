@@ -301,6 +301,16 @@ _ANATOMY_DOMAINS: dict[str, dict[str, Any]] = {
             "lồng ngực", "nắm cơm", "miếng cơm", "cắm sâu", "thủng",
         ),
     },
+    # PYH-007 2026-12-12: an airway scene ("đường khí ... hít vào ... phổi") drawing the
+    # trachea was rejected as the esophagus topic; the airway keys belong to both.
+    "airway": {
+        "keys_3d": frozenset({"trachea", "left_main_bronchus"}),
+        "subjects_2d": frozenset(),
+        "keywords": (
+            "khí quản", "phế quản", "tiểu phế quản", "phế nang", "phổi", "đường thở",
+            "đường khí", "hít vào", "thở ra", "hô hấp",
+        ),
+    },
     "gout_urate": {
         "keys_3d": frozenset(),
         "subjects_2d": frozenset({
@@ -428,11 +438,10 @@ _SUBJECT_TO_DOMAIN: dict[str, str] = {
     for subject in cfg["subjects_2d"]
 }
 
-_KEY_3D_TO_DOMAIN: dict[str, str] = {
-    key: domain
-    for domain, cfg in _ANATOMY_DOMAINS.items()
-    for key in cfg["keys_3d"]
-}
+_KEY_3D_TO_DOMAINS: dict[str, tuple[str, ...]] = {}
+for _domain, _cfg in _ANATOMY_DOMAINS.items():
+    for _key in _cfg["keys_3d"]:
+        _KEY_3D_TO_DOMAINS[_key] = (*_KEY_3D_TO_DOMAINS.get(_key, ()), _domain)
 
 
 def _norm_text(s: str | None) -> str:
@@ -1313,9 +1322,10 @@ def _anatomy3d_topic_findings(
     ])
     domain_keys: dict[str, list[str]] = {}
     for key in referenced_keys:
-        dom = _KEY_3D_TO_DOMAIN.get(key)
-        if dom is not None:
-            domain_keys.setdefault(dom, []).append(key)
+        doms = _KEY_3D_TO_DOMAINS.get(key, ())
+        # A key shared by several topics (trachea: esophagus and airway) fits any of them.
+        if doms and not narration_domains.intersection(doms):
+            domain_keys.setdefault("/".join(doms), []).append(key)
 
     any_spec_label_spoken = any(
         _has_kw(narration_norm, norm) for _, norm in spec_label_pairs if norm
