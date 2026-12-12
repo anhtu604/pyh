@@ -751,6 +751,7 @@ def _execute(root: Path, slug: str | None, message: dict) -> dict:
             raise ValueError('Chọn project trước khi yêu cầu sửa.')
         change_request.request_change(project_layout(root, slug).project_dir, action,
                                       message['brief'], message['context'], now=datetime.now().astimezone())
+        _release_content_block(root, slug)
     elif action == 'queue_topic':
         add_to_queue(root, QueueEntry(**message['topic'], added=datetime.now().astimezone().date()))
     elif action == 'factory_feedback':
@@ -774,6 +775,16 @@ def confirm(root: Path, slug: str | None, message_id: str) -> dict:
             if any((log / marker).exists() for marker in (RUNNING_MARKER, STEP_MARKER)):
                 return _append(root, slug, {**message, 'status': 'queued'})
         return _execute(root, slug, message)
+
+
+def _release_content_block(root: Path, slug: str) -> None:
+    """A confirmed doctor edit answers a content stop; re-diagnosing it would open a code ticket."""
+    from healthvideo.workflows import doctor_questions, holds
+
+    incident = (holds.block(root, slug) or {}).get('incident')
+    if isinstance(incident, dict) and incident.get('klass') in {'content_quality', 'doctor_decision'}:
+        holds.clear_block(root, slug)
+        doctor_questions.supersede_kind(root, slug, 'escalation', reason='Bác sĩ đã gửi yêu cầu sửa.')
 
 
 def dismiss(root: Path, slug: str | None, message_id: str) -> dict:

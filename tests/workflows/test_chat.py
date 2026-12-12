@@ -108,6 +108,21 @@ def test_confirm_while_agent_running_queues(tmp_path, project):
     assert not list(project.rglob('*-requested.yaml'))
 
 
+@pytest.mark.parametrize(('klass', 'released'), [('content_quality', True), ('code_defect', False)])
+def test_confirmed_edit_releases_content_block(tmp_path, project, klass, released):
+    # PYH-001 2026-12-12: a doctor edit left the visual safety stop blocked; repair re-diagnosed it into a code ticket.
+    from healthvideo.workflows import holds
+
+    holds.write_block(holds.path_for(tmp_path, project.name), {
+        'reason': 'visual_review lỗi', 'mtime_ns': 1,
+        'incident': {'station': 'visual_review', 'code': 'visual_review.editorial_stop', 'klass': klass},
+    })
+    response = reply_to(tmp_path, project.name, 'Đổi hình S07')
+    assert chat.confirm(tmp_path, project.name, response['id'])['status'] == 'done'
+    assert read_state(project) == WorkflowState.NEEDS_PRODUCTION_REVISION
+    assert (holds.block(tmp_path, project.name) is None) is released
+
+
 def test_runner_applies_queued_change_between_steps(tmp_path, project):
     entry = QueueEntry(slug=project.name, title='TEST', question='TEST', added=date(2026, 11, 8))
     write_yaml_atomic(tmp_path / 'topics/queue.yaml', {'version': 1, 'entries': [entry.model_dump(mode='json')]})
