@@ -968,3 +968,17 @@ def test_2d_anatomy_check_no_false_positives_on_vitc_s26_and_muscle_scenes() -> 
         visual="timelapse",
     )
     assert scene_anatomy_topic_findings(muscle_board.scenes[0]) == []
+
+
+def test_domainless_scene_cannot_borrow_another_topics_anatomy() -> None:
+    # PYH-006 2026-12-12: S18 narration named no organ, so esophagus_wall_penetration
+    # (fish-bone video art) passed in a needle-stick video about skin and CD4/HIV.
+    board, _ = _r5_scene_board(
+        "S18", "Vì vậy, đừng lấy chuyện kim có chạm mạch hay không để tự quyết định.",
+        "esophagus_wall_penetration")
+    scene = board.scenes[0]
+    assert scene_anatomy_topic_findings(scene) == []
+    flagged = scene_anatomy_topic_findings(scene, topic_domains={"cd4_hiv", "skin"})
+    assert [f["rule"] for f in flagged] == ["anatomy.topic_mismatch"]
+    # A video naming no domain anywhere keeps the old behaviour.
+    assert anatomy_topic_mismatch_findings(board) == []

@@ -1344,6 +1344,7 @@ def _anatomy2d_topic_findings(
     narration_norm: str,
     narration_domains: set[str],
     preset_entries: tuple[tuple[str, str, frozenset[str], frozenset[str]], ...],
+    topic_domains: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     if scene.anatomy is None:
         return []
@@ -1359,7 +1360,9 @@ def _anatomy2d_topic_findings(
         return []
     if any(_has_kw(narration_norm, dl) for dl in distinctive):
         return []
-    if not (narration_domains - {dom}):
+    if not (narration_domains - {dom}) and (not topic_domains or dom in topic_domains):
+        # A scene naming no domain may reuse the video's own anatomy, never another topic's
+        # (PYH-006 2026-12-12: needle-in-leg S18 passed with esophagus_wall_penetration).
         return []
     return [{
         "scenes": [scene.id],
@@ -1377,6 +1380,7 @@ def scene_anatomy_topic_findings(
     *,
     repo: Path | None = None,
     include_2d: bool = True,
+    topic_domains: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Return topic-coherence findings when scene anatomy presets or labels contradict narration."""
     if not (scene.narration or "").strip():
@@ -1399,9 +1403,15 @@ def scene_anatomy_topic_findings(
         )
     if is_2d:
         findings.extend(
-            _anatomy2d_topic_findings(scene, narration_norm, narration_domains, preset_entries)
+            _anatomy2d_topic_findings(scene, narration_norm, narration_domains, preset_entries,
+                                      topic_domains)
         )
     return findings
+
+
+def board_topic_domains(scenes) -> set[str]:
+    """Anatomy domains named anywhere in the video's narration."""
+    return {dom for scene in scenes for dom in _narration_domains(_norm_text(scene.narration))}
 
 
 def validate_scene_anatomy_topic(
@@ -1424,8 +1434,10 @@ def anatomy_topic_mismatch_findings(
 ) -> list[dict[str, Any]]:
     """Collect anatomy topic-coherence findings across all scenes in a storyboard."""
     findings: list[dict[str, Any]] = []
+    topic = board_topic_domains(board.scenes)
     for scene in board.scenes:
-        findings.extend(scene_anatomy_topic_findings(scene, repo=repo, include_2d=include_2d))
+        findings.extend(scene_anatomy_topic_findings(scene, repo=repo, include_2d=include_2d,
+                                                     topic_domains=topic))
     return findings
 
 
@@ -1715,7 +1727,8 @@ def validate_r5_contract(
         storyshot_by_scene: dict[str, tuple[int, str, int, int, int]] = {}
         for scene_idx, scene in enumerate(board.scenes):
             is_main_content_scene = scene.id in long_form_ids
-            for finding in scene_anatomy_topic_findings(scene, repo=repo):
+            for finding in scene_anatomy_topic_findings(
+                    scene, repo=repo, topic_domains=board_topic_domains(board.scenes)):
                 component_findings.append(finding)
                 component_issues.append(
                     f"Scene {scene.id} shot * frame [{scene.start_frame},{scene.start_frame + scene.duration_frames}): "

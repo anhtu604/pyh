@@ -35,6 +35,7 @@ from healthvideo.domain.quality_standards import (
     ResolvedR5Shot,
     ResolvedR5TextWindow,
     ShotStatistics,
+    board_topic_domains,
     scene_anatomy_topic_findings,
     select_reference_distribution_mode,
 )
@@ -732,7 +733,8 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
     sources, shots, groups = [], [], {"story": [], "mechanism": []}
     appearances: dict[tuple[str, str], list[tuple[int, int, Scene, str]]] = {}
     for scene in resolved.scenes:
-        for finding in scene_anatomy_topic_findings(scene):
+        for finding in scene_anatomy_topic_findings(
+                scene, topic_domains=board_topic_domains(resolved.scenes)):
             issues.append(
                 _Issue(
                     f"Scene {scene.id} shot * frame [0,{scene.duration_frames}): "
