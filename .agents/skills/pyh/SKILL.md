@@ -10,14 +10,14 @@ Run `healthvideo` from the repo root using the installed local executable; if mi
 Read `AGENTS.md` and the required design/plan before changing workflow or schema.
 Never invent a source, DOI, PMID, medical number, result, or doctor's experience.
 
+Cửa sổ (bác sĩ 2026-12-12): `/pyh` cho một dự án biến phiên này thành cửa sổ điều phối riêng của dự án đó tới khi ra video, đặt tên `PYH-<mã> · <tên ngắn>`, làm theo `docs/handoff/dieu-phoi-du-an.md` (+ `du-an-<mã>.md`); không sửa code hay file trạng thái, lỗi xưởng ghi `topics/inbox/factory-errors/` và gửi cửa sổ `PYH · Sửa xưởng`.
 Start with `healthvideo status`; for a known project use `healthvideo status <project> --json`.
 Resolve the project from the user's request or current context; ask only if ambiguous.
 Use `healthvideo topic discover --query <query> [--title <title> --question <question> --layers a,b]` for discovery.
 Show recorded signals and source failures; never call a topic hot when heat is absent.
 Use `healthvideo topic list` to inspect the queue. For “làm video” or a selected discovery card, use `healthvideo topic add --slug <slug> --title <title> --question <question> [--note <doctor-note>]`.
 If chưa có project, queue the topic; do not fabricate a question, trend, or doctor's position.
-Use a neutral copy of the user's topic as the question if none was supplied.
-Do not overwrite slug collisions.
+Use a neutral copy of the user's topic as the question if none was supplied; do not overwrite slug collisions.
 
 Daily operation:
 1. First time: the doctor runs `healthvideo review set-pin`, then `healthvideo xuong --background`.

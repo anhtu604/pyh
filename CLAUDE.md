@@ -105,6 +105,14 @@ kiến; báo cho bác sĩ, xử lý, rồi đổi thành `status: done`.
 Worktree mới của Claude Code được cắt từ `origin/main`. Nếu `master` chưa push thì worktree
 sẽ thiếu code mới: chạy `git merge --ff-only master` ngay đầu phiên.
 
+### Mô hình cửa sổ (bác sĩ 2026-12-12)
+
+- Một cửa sổ **`PYH · Sửa xưởng`** nhận và sửa mọi lỗi xưởng: `docs/handoff/sua-xuong.md`.
+- Mỗi dự án video một cửa sổ riêng, chỉ điều phối xưởng tới khi ra video; `/pyh` cho dự án
+  mới mở thêm một cửa sổ như vậy: `docs/handoff/dieu-phoi-du-an.md`, `docs/handoff/du-an-<mã>.md`.
+- Cửa sổ dự án không tự sửa code; lỗi ghi vào `topics/inbox/factory-errors/` và gửi cửa sổ sửa
+  xưởng bằng `SendMessage`.
+
 ## 4. Kết cấu: chỗ chưa hợp lý
 
 Đo ngày 2026-11-11: 22.199 dòng Python, 26.456 dòng test, 8.789 dòng TypeScript.
