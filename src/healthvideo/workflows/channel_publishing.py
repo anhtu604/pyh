@@ -478,6 +478,13 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
                         receipt['log_path'] = exc.log_path
                     if exc.remote_status_code is not None:
                         receipt['failure_remote_code'] = exc.remote_status_code
+                        if exc.code == 'publish_rejected':
+                            # TikTok answered with a numeric refusal: nothing was posted, so the
+                            # doctor can retry without reconciling by hand (doctor 2026-12-12, PYH-002).
+                            receipt.update(status='reconciled_not_posted', reconciliation={
+                                'decision': 'not_posted', 'confirmed_by': 'tiktok_rejection',
+                                'at': datetime.now(UTC).isoformat(),
+                            })
             # Never expose provider bodies, bearer URLs, tokens or arbitrary exception text.
             receipt['error'] = 'Lượt đăng bị gián đoạn; kiểm tra trạng thái trước khi thử lại.'
         return _save(path, receipt)

@@ -560,3 +560,49 @@ def test_reconcile_not_posted_refuses_ineligible_receipt(tmp_path, platform, met
     with pytest.raises(ValueError):
         pub.reconcile_not_posted(tmp_path, receipt_id)
     assert json.loads(path.read_text(encoding='utf-8')) == existing
+
+
+@pytest.mark.parametrize(('remote', 'expected_status'), [
+    (10224, 'reconciled_not_posted'),
+    (None, 'needs_reconciliation'),
+])
+def test_tiktok_numeric_rejection_marks_not_posted(tmp_path, monkeypatch, remote, expected_status):
+    # Doctor 2026-12-12 (PYH-002 CL01): a refusal TikTok answers with a numeric code means
+    # nothing was posted; only that case skips manual reconciliation.
+    from healthvideo.workflows import tiktok_browser
+
+    asset = tmp_path / 'clip.mp4'
+    asset.write_bytes(b'approved')
+    preview = {'platform': 'tiktok', 'slug': 'valid-slug', 'revision': '001', 'clip_id': 'CL01',
+               'sha256': pub.sha256_file(asset), 'account': {'id': '123'}, 'caption': 'approved caption'}
+    fake = SimpleNamespace(authorized_account=lambda *a, **k: {
+        'account_id': '123', 'connection_method': 'browser_session', 'session': {'cookies': 'fake-cookie'}})
+    monkeypatch.setattr(pub, '_connections', lambda: fake)
+    monkeypatch.setattr(pub, '_validated', lambda *a: (preview, asset))
+    monkeypatch.setattr(pub, '_account', lambda *a: preview['account'])
+    monkeypatch.setattr(tiktok_browser, '_python', lambda: asset)
+    monkeypatch.setattr(tiktok_browser, '_chrome', lambda: asset)
+    calls = []
+
+    def run(argv, **kwargs):
+        calls.append(argv)
+        reply = {'ok': False, 'stage': 'submit', 'code': 'publish_rejected'}
+        if remote is not None:
+            reply['remote_status_code'] = remote
+        return subprocess.CompletedProcess(argv, 0, json.dumps(reply).encode(), b'')
+
+    monkeypatch.setattr(tiktok_browser, 'run_bounded', run)
+    options = {'platform': 'tiktok', 'clip_id': 'CL01', 'confirmed': True, 'privacy': 'private',
+               'expected_account_id': '123', 'music_usage_confirmed': True, 'noncommercial_confirmed': True}
+    receipt = _publish(tmp_path, 'valid-slug', **options)
+    assert receipt['status'] == expected_status
+    assert receipt['failure_code'] == 'publish_rejected'
+    assert receipt.get('failure_remote_code') == remote
+    if remote is None:
+        assert 'reconciliation' not in receipt
+        assert _publish(tmp_path, 'valid-slug', **options) == receipt and len(calls) == 1
+    else:
+        assert receipt['reconciliation']['decision'] == 'not_posted'
+        assert receipt['reconciliation']['confirmed_by'] == 'tiktok_rejection'
+        _publish(tmp_path, 'valid-slug', **options)  # doctor's explicit retry is allowed
+        assert len(calls) == 2
