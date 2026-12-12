@@ -90,6 +90,18 @@ app (`/api/project/<slug>/pause`), rồi báo ngay cho cửa sổ dự án.
   - `profiles/pronunciation.vi.yaml`
   - `topics/code-review.yaml`
 
+### Dev-loop tự sửa code: đang tắt
+
+Bác sĩ quyết định ngày 2026-12-12: chỉ cho xưởng chạy dev-loop khi xưởng đã hoạt động ổn. Lịch
+`ProtectYourHealth-DevLoop` đã được gỡ (`healthvideo dev-loop --uninstall-schedule`). Trong thời
+gian này, mọi lỗi đều do cửa sổ này sửa.
+
+Chỉ đề xuất bật lại khi đủ hai điều kiện:
+- Ít nhất một dự án đi từ hàng đợi tới `packaged` mà không phát sinh lỗi xưởng mới.
+- Hộp thư lỗi đang trống.
+
+Phải hỏi bác sĩ trước khi bật lại. Lệnh bật: `healthvideo dev-loop --install-schedule`.
+
 ### Việc còn treo
 
 1. **agy treo khi kiểm hình.**
