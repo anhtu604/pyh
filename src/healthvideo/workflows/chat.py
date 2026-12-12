@@ -48,10 +48,21 @@ _NUMBER_CHANGE = re.compile(
 _NEGATION = re.compile(r'(?:^|\s)(?:không|chẳng|đừng|chớ|cấm|not|no|never|don\'t|do not)(?:\s+\S+)?\s*$', re.IGNORECASE)
 
 
+# Presentation QA readings ("chữ thuần 45,2%, giới hạn 15%", "đứng hình 11 s") are not medical
+# numbers; PYH-004 2026-12-12 had a visual-only fix forced to edit_script by them.
+_QA_CLAUSE = re.compile(r'(?:chữ thuần|tỷ lệ chữ|đứng hình|giữ hình|giữ nguyên hình)[^\n.;]{0,60}', re.IGNORECASE)
+_QA_READING = re.compile(r'\d+(?:[,.]\d+)?\s*(?:%|s\b|giây)', re.IGNORECASE)
+
+
+def _without_qa_readings(text: str) -> str:
+    return _QA_CLAUSE.sub(lambda m: _QA_READING.sub(' ', m.group(0)), text)
+
+
 def _changes_numbers(text: str) -> bool:
     # "không đổi claim" keeps claims: a negated change verb is not a medical change.
+    text = _without_qa_readings(text or '')
     return any(not _NEGATION.search(text[max(0, m.start() - 24):m.start()])
-               for m in _NUMBER_CHANGE.finditer(text or ''))
+               for m in _NUMBER_CHANGE.finditer(text))
 
 
 AssignmentAction = Literal[

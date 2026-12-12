@@ -235,3 +235,14 @@ def test_queued_changes_are_applied_one_per_step(tmp_path, project):
     with chat.step_boundary(tmp_path, project.name):
         assert pending_note(project) == 'Hình đầu\nS07 @ 03:12'
     assert next(row for row in chat.load(tmp_path, project.name) if row['id'] == second['id'])['status'] == 'queued'
+
+
+def test_qa_presentation_readings_are_not_medical_numbers() -> None:
+    # PYH-004 2026-12-12: a visual-only fix was forced to edit_script by these QA readings.
+    from healthvideo.workflows.chat import _changes_numbers
+
+    assert not _changes_numbers('7) Giảm chữ thuần cả video (đang 45,2%, giới hạn 15%): thay đoạn chữ bằng hình.')
+    assert not _changes_numbers('6) Giảm tỷ lệ chữ thuần cả video xuống dưới ngưỡng 15%: thay các trang chữ.')
+    assert not _changes_numbers('S12 đứng hình 11 s, thêm chuyển động.')
+    assert _changes_numbers('Giảm chữ thuần; đổi liều thành 500 mg.')
+    assert _changes_numbers('Tỷ lệ đáp ứng 45%.')
