@@ -401,11 +401,22 @@ _ANATOMY_DOMAINS: dict[str, dict[str, Any]] = {
             "đầu kim", "vết kim", "vết đâm", "bao rách", "rách bao",
         ),
     },
+    "mucosa": {
+        "keys_3d": frozenset(),
+        "subjects_2d": frozenset({"mucosa_exposure"}),
+        "keywords": (
+            "niêm mạc", "biểu mô", "lớp đệm",
+        ),
+    },
     "cd4_hiv": {
         "keys_3d": frozenset(),
-        "subjects_2d": frozenset(),
+        "subjects_2d": frozenset({
+            "cd4_helper_cell",
+            "hiv_replication_steps",
+            "pep_block_steps",
+        }),
         "keywords": (
-            "t cd4", "tế bào cd4", "tế bào t", "hiv", "pep", "arv",
+            "t cd4", "tế bào cd4", "tế bào t", "cd4", "hiv", "pep", "arv",
             "tích hợp dna", "sao chép ngược", "vi rút",
         ),
     },

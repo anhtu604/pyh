@@ -19,6 +19,10 @@ import * as ScaleVsMuscleCompositionModule from './ScaleVsMuscleComposition';
 import * as EsophagusTransverseImpactionModule from './EsophagusTransverseImpaction';
 import * as EsophagusWallPenetrationModule from './EsophagusWallPenetration';
 import * as SkinBarrierCrossSectionModule from './SkinBarrierCrossSection';
+import * as MucosaExposureModule from './MucosaExposure';
+import * as CD4HelperCellModule from './CD4HelperCell';
+import * as HivReplicationStepsModule from './HivReplicationSteps';
+import * as PepBlockStepsModule from './PepBlockSteps';
 import * as EsophagusFoodBolusModule from './EsophagusFoodBolus';
 import * as EsophagusAorticArchModule from './EsophagusAorticArch';
 import type React from 'react';
@@ -51,6 +55,10 @@ export const ANATOMY_CUE_ACTIONS: Record<AnatomySubject, readonly string[]> = {
   vitamin_c_transport: VitaminCTransportModule.CUE_ACTIONS,
   renal_tubule_oxalate: RenalTubuleOxalateModule.CUE_ACTIONS,
   skin_barrier_cross_section: SkinBarrierCrossSectionModule.CUE_ACTIONS,
+  mucosa_exposure: MucosaExposureModule.CUE_ACTIONS,
+  cd4_helper_cell: CD4HelperCellModule.CUE_ACTIONS,
+  hiv_replication_steps: HivReplicationStepsModule.CUE_ACTIONS,
+  pep_block_steps: PepBlockStepsModule.CUE_ACTIONS,
   muscle_wasting_section: MuscleWastingSectionModule.CUE_ACTIONS,
   tumor_protein_uptake: TumorProteinUptakeModule.CUE_ACTIONS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.CUE_ACTIONS,
@@ -82,6 +90,10 @@ export const ANATOMY_CONTENT_BOXES: Record<AnatomySubject, FocusRegion> = {
   vitamin_c_transport: VitaminCTransportModule.CONTENT_BOX,
   renal_tubule_oxalate: RenalTubuleOxalateModule.CONTENT_BOX,
   skin_barrier_cross_section: SkinBarrierCrossSectionModule.CONTENT_BOX,
+  mucosa_exposure: MucosaExposureModule.CONTENT_BOX,
+  cd4_helper_cell: CD4HelperCellModule.CONTENT_BOX,
+  hiv_replication_steps: HivReplicationStepsModule.CONTENT_BOX,
+  pep_block_steps: PepBlockStepsModule.CONTENT_BOX,
   muscle_wasting_section: MuscleWastingSectionModule.CONTENT_BOX,
   tumor_protein_uptake: TumorProteinUptakeModule.CONTENT_BOX,
   muscle_protein_turnover: MuscleProteinTurnoverModule.CONTENT_BOX,
@@ -113,6 +125,10 @@ export const ANATOMY_FOCUS_REGIONS: Record<AnatomySubject, Record<string, FocusR
   vitamin_c_transport: VitaminCTransportModule.FOCUS_REGIONS,
   renal_tubule_oxalate: RenalTubuleOxalateModule.FOCUS_REGIONS,
   skin_barrier_cross_section: SkinBarrierCrossSectionModule.FOCUS_REGIONS,
+  mucosa_exposure: MucosaExposureModule.FOCUS_REGIONS,
+  cd4_helper_cell: CD4HelperCellModule.FOCUS_REGIONS,
+  hiv_replication_steps: HivReplicationStepsModule.FOCUS_REGIONS,
+  pep_block_steps: PepBlockStepsModule.FOCUS_REGIONS,
   muscle_wasting_section: MuscleWastingSectionModule.FOCUS_REGIONS,
   tumor_protein_uptake: TumorProteinUptakeModule.FOCUS_REGIONS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.FOCUS_REGIONS,
@@ -144,6 +160,10 @@ export const ANATOMY_LABELS: Record<AnatomySubject, DiagramLabels> = {
   vitamin_c_transport: VitaminCTransportModule.LABELS,
   renal_tubule_oxalate: RenalTubuleOxalateModule.LABELS,
   skin_barrier_cross_section: SkinBarrierCrossSectionModule.LABELS,
+  mucosa_exposure: MucosaExposureModule.LABELS,
+  cd4_helper_cell: CD4HelperCellModule.LABELS,
+  hiv_replication_steps: HivReplicationStepsModule.LABELS,
+  pep_block_steps: PepBlockStepsModule.LABELS,
   muscle_wasting_section: MuscleWastingSectionModule.LABELS,
   tumor_protein_uptake: TumorProteinUptakeModule.LABELS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.LABELS,
@@ -175,6 +195,10 @@ export const ANATOMY_COMPONENTS: Record<AnatomySubject, React.FC<OrganProps>> = 
   vitamin_c_transport: VitaminCTransportModule.VitaminCTransport,
   renal_tubule_oxalate: RenalTubuleOxalateModule.RenalTubuleOxalate,
   skin_barrier_cross_section: SkinBarrierCrossSectionModule.SkinBarrierCrossSection,
+  mucosa_exposure: MucosaExposureModule.MucosaExposure,
+  cd4_helper_cell: CD4HelperCellModule.CD4HelperCell,
+  hiv_replication_steps: HivReplicationStepsModule.HivReplicationSteps,
+  pep_block_steps: PepBlockStepsModule.PepBlockSteps,
   muscle_wasting_section: MuscleWastingSectionModule.MuscleWastingSection,
   tumor_protein_uptake: TumorProteinUptakeModule.TumorProteinUptake,
   muscle_protein_turnover: MuscleProteinTurnoverModule.MuscleProteinTurnover,
@@ -206,6 +230,10 @@ export const ANATOMY_VIEW_BOXES: Record<AnatomySubject, FocusRegion> = {
   vitamin_c_transport: {left:0,top:0,width:560,height:560},
   renal_tubule_oxalate: {left:0,top:0,width:560,height:560},
   skin_barrier_cross_section: SkinBarrierCrossSectionModule.FOCUS_REGIONS.overview,
+  mucosa_exposure: MucosaExposureModule.FOCUS_REGIONS.overview,
+  cd4_helper_cell: CD4HelperCellModule.FOCUS_REGIONS.overview,
+  hiv_replication_steps: HivReplicationStepsModule.FOCUS_REGIONS.overview,
+  pep_block_steps: PepBlockStepsModule.FOCUS_REGIONS.overview,
   muscle_wasting_section: {left:0,top:0,width:560,height:560},
   tumor_protein_uptake: {left:0,top:0,width:560,height:560},
   muscle_protein_turnover: {left:0,top:0,width:560,height:560},
@@ -267,12 +295,16 @@ export const ANATOMY_REGISTRY: Readonly<Record<AnatomySubject, AnatomyRegistryEn
   intestinal_vitamin_c_absorption: entry('intestinal_vitamin_c_absorption', 'tissue'),
   renal_tubule_oxalate: entry('renal_tubule_oxalate', 'tissue'),
   skin_barrier_cross_section: entry('skin_barrier_cross_section', 'tissue'),
+  mucosa_exposure: entry('mucosa_exposure', 'tissue'),
 
   hepatocyte_sinusoid_unit: entry('hepatocyte_sinusoid_unit', 'cell'),
   hepatic_toxic_injury: entry('hepatic_toxic_injury', 'cell'),
   hepatic_synthesis_and_bile: entry('hepatic_synthesis_and_bile', 'cell'),
   hepatic_cell_and_tissue_lipid_balance: entry('hepatic_cell_and_tissue_lipid_balance', 'cell'),
   immune_cell_alarm: entry('immune_cell_alarm', 'cell'),
+  cd4_helper_cell: entry('cd4_helper_cell', 'cell'),
+  hiv_replication_steps: entry('hiv_replication_steps', 'cell'),
+  pep_block_steps: entry('pep_block_steps', 'cell'),
   tumor_protein_uptake: entry('tumor_protein_uptake', 'cell'),
   muscle_protein_turnover: entry('muscle_protein_turnover', 'cell'),
   muscle_tumor_amino_acid_balance: entry('muscle_tumor_amino_acid_balance', 'cell'),

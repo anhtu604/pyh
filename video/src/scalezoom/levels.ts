@@ -49,6 +49,7 @@ export const SUBJECT_SCALE_LEVEL: Readonly<Record<AnatomySubject, ScaleLevel>> =
   muscle_wasting_section: 'tissue',
   esophagus_wall_penetration: 'tissue',
   skin_barrier_cross_section: 'tissue',
+  mucosa_exposure: 'tissue',
   intestinal_vitamin_c_absorption: 'tissue',
   renal_tubule_oxalate: 'tissue',
 
@@ -58,6 +59,9 @@ export const SUBJECT_SCALE_LEVEL: Readonly<Record<AnatomySubject, ScaleLevel>> =
   hepatic_synthesis_and_bile: 'cell',
   hepatic_cell_and_tissue_lipid_balance: 'cell',
   immune_cell_alarm: 'cell',
+  cd4_helper_cell: 'cell',
+  hiv_replication_steps: 'cell',
+  pep_block_steps: 'cell',
   tumor_protein_uptake: 'cell',
   muscle_protein_turnover: 'cell',
   muscle_tumor_amino_acid_balance: 'cell',
