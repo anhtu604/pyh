@@ -1160,6 +1160,15 @@ def video_qa_warnings(revision_root: Path) -> list[dict[str, Any]]:
     return _warning_report(revision_root).get('warnings', [])
 
 
+def d1_text_fraction_reason(percent, limit, scene_seconds=None) -> str:
+    """D1 is a whole-video ratio; each scene row names its own share (PYH-004 2026-12-12:
+    30 scenes showed the identical "45,2%" line as if each scene were 45% text)."""
+    text = f"Tỷ lệ chữ thuần cả video {str(percent).replace('.', ',')}%, giới hạn {limit}%."
+    if isinstance(scene_seconds, int | float) and scene_seconds > 0:
+        text += f" Cảnh này góp {_fmt_vi(scene_seconds)} s chữ."
+    return text
+
+
 def _warning_time(seconds: float) -> str:
     minutes, remaining = divmod(int(seconds), 60)
     return f'{minutes:02d}:{remaining:02d}'
@@ -1291,7 +1300,7 @@ def _warning_rows(revision_root: Path, digest: str) -> list[dict[str, Any]]:
             percent = (round(report.numerator_frames * 100 / max(1, report.denominator_frames), 1)
                        if report else finding.get('d1_percent'))
             measurement.update(percent=percent, limit_percent=D1_MAX_TEXT_PERCENT)
-            reason = f"Tỷ lệ chữ thuần {str(percent).replace('.', ',')}%, giới hạn {D1_MAX_TEXT_PERCENT}%."
+            reason = d1_text_fraction_reason(percent, D1_MAX_TEXT_PERCENT)
         elif rule.endswith(('.median', '.p90')):
             kind = rule.split('.')[2]
             intervals = [shot for shot in report.shot_intervals if shot.kind == kind] if report else []
@@ -1352,6 +1361,7 @@ def _warning_rows(revision_root: Path, digest: str) -> list[dict[str, Any]]:
             scene_reason = reason
             if rule == 'r5.d1.text_fraction':
                 details['scene_text_s'] = text_by_scene.get(scene, (finding.get('d1_scene_seconds') or {}).get(scene))
+                scene_reason = d1_text_fraction_reason(percent, D1_MAX_TEXT_PERCENT, details['scene_text_s'])
             shot = next((shot for shot in (report.shot_intervals if report else ())
                          if shot.scene_id == scene and shot.shot_id == finding.get('shot')), None)
             start = shot.start_frame / fps if shot else None

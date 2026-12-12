@@ -558,3 +558,13 @@ def test_submit_video_refuses_non_motion_video_qa_blocker_without_opening_gate(
     after = ProjectManifestV2.model_validate(read_yaml(project_dir / "project.yaml"))
     assert after.state is WorkflowState.PRODUCTION_IN_PROGRESS
 
+
+
+def test_d1_reason_is_video_wide_and_names_scene_share() -> None:
+    # PYH-004 2026-12-12: 30 scenes showed the identical "Tỷ lệ chữ thuần 45,2%" line.
+    from healthvideo.workflows.gate_review import d1_text_fraction_reason
+
+    assert d1_text_fraction_reason(45.2, 15) == "Tỷ lệ chữ thuần cả video 45,2%, giới hạn 15%."
+    assert d1_text_fraction_reason(45.2, 15, 7.25) == (
+        "Tỷ lệ chữ thuần cả video 45,2%, giới hạn 15%. Cảnh này góp 7,2 s chữ.")
+    assert d1_text_fraction_reason(45.2, 15, 0) == "Tỷ lệ chữ thuần cả video 45,2%, giới hạn 15%."
