@@ -1757,6 +1757,13 @@ def _scene_visuals(board: bytes) -> dict:
     }
 
 
+def _rendered_scene_visuals(revision: Path) -> dict:
+    try:
+        return _scene_visuals((revision / 'renders/render-input.json').read_bytes())
+    except (OSError, KeyError, TypeError, AttributeError, yaml.YAMLError):
+        return {}
+
+
 def _step_writable_checker(
     root: Path,
     project_dir: Path,
@@ -2433,6 +2440,7 @@ def _run_agent_invocation(
         invoke_kwargs: dict[str, object] = {}
         checkpoint: dict[Path, bytes] = {}
         remaining_asset_scenes: list[str] | None = None
+        asset_repair_changed = False
         restore_repair: Callable[[], None] | None = None
         parts_root = (resolve_project_layout(project_dir).artifact_root
                       if step == 'storyboard_design' and (project_dir / 'project.yaml').is_file() else None)
@@ -2492,6 +2500,7 @@ def _run_agent_invocation(
 
                 claim_stack.enter_context(product_review.product_state_checkpoint(repair_root))
                 asset_assignment = existing_asset_assignment(root, entry.slug, guidance)
+                rendered_visuals = _rendered_scene_visuals(repair_root) if asset_assignment is not None else {}
                 product_guidance_brief = str(guidance.get('brief') or '') if (
                     guidance and guidance.get('step') == 'revise_product'
                 ) else ''
@@ -2845,17 +2854,21 @@ def _run_agent_invocation(
                             assigned = asset_assignment[1]
                             before_visuals = _scene_visuals(checkpoint[board]) if board in checkpoint else {}
                             after_visuals = _scene_visuals(board.read_bytes()) if board_changed else before_visuals
-                            remaining = [scene for scene in assigned if (
-                                scene not in before_visuals or scene not in after_visuals
-                                or before_visuals[scene] == after_visuals[scene]
-                            )]
-                            if remaining or not assigned:
-                                remaining_asset_scenes = remaining
-                            if len(remaining) == len(assigned):
+                            # PYH-006 2026-12-12: count repairs since the reviewed render too.
+                            asset_repair_changed = any(
+                                scene in after_visuals and any(
+                                    scene in baseline and baseline[scene] != after_visuals[scene]
+                                    for baseline in (before_visuals, rendered_visuals)
+                                )
+                                for scene in assigned
+                            )
+                            if not asset_repair_changed:
+                                remaining_asset_scenes = assigned
                                 restore_repair()
                                 storyboard_changed = False
                                 product_finalized = True
                                 break
+                            storyboard_changed = True
                         product_review.finalize_product_repair(
                             project_dir, product_before, guidance_brief=product_guidance_brief,
                         )
@@ -3264,7 +3277,7 @@ def _run_agent_invocation(
         if granular and result.ok and not parts_errors:
             (parts_root / storyboard_parts.CHECKPOINT_FILE).unlink(missing_ok=True)
 
-        target_changed = (
+        target_changed = asset_repair_changed or (
             fix_targets_after != fix_targets_before
             if (fix_targets_before is not None and fix_targets_after is not None)
             else True

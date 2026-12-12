@@ -2165,14 +2165,15 @@ def test_existing_asset_repair_opens_ticket_only_for_unreplaced_scenes(tmp_path,
     )
     runner.run_queue(tmp_path, deps, once=True)
     assert doctor_questions.open_question(tmp_path, project.name) is None
-    if edit == 'both_visuals':
+    # PYH-006 2026-12-12: one replaced scene is enough; the rebuilt video's visual review
+    # judges the scene left alone (it may have been misattributed) instead of a dev ticket.
+    if edit in {'one_visual', 'both_visuals'}:
         assert calls == ['revise_product', 'produce']
         return
     assert calls == ['revise_product']
     ticket, = repair_service.incidents.open_tickets(tmp_path)
     assert ticket['klass'] == 'content_quality'
-    assert 'S03' in ticket['cause']
-    assert ('S02' in ticket['cause']) == (edit in {'no_edit', 'text_only'})
+    assert 'S02' in ticket['cause'] and 'S03' in ticket['cause']
     assert repair_service.repair_once(tmp_path, project.name, invoke=invoke) in {'idle', 'needs_attention'}
     assert calls == ['revise_product']
     if edit in {'no_edit', 'text_only'}:

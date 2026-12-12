@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import json
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+import pytest
 
 from healthvideo.agents import AgentResult
 from healthvideo.domain.project_v2 import WorkflowState
 from healthvideo.domain.queue import QueueEntry
-from healthvideo.storage.files import write_yaml_atomic
+from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.storage.queue import add_to_queue
 from healthvideo.workflows import decision, doctor_questions, incidents, runner
 from tests.helpers import create_v2_project_fixture, legacy_doctor_question
@@ -351,3 +355,95 @@ def test_revise_product_remaining_assets_open_dev_ticket(
     ticket, = incidents.open_tickets(tmp_path)
     assert ticket['klass'] == 'code_defect'
     assert runner.read_fix_ledger(tmp_path, slug)[-1]['outcome'] == 'no_change'
+
+
+@pytest.mark.parametrize(
+    ("repair_timing", "render_has_s18", "expected_outcome"),
+    [
+        pytest.param("during_run", True, "accepted", id="partial-repair"),
+        pytest.param("before_run", True, "accepted", id="prior-repair"),
+        pytest.param("unchanged", True, "no_change", id="no-repair"),
+        pytest.param("during_run", False, "accepted", id="scene-missing-from-render"),
+    ],
+)
+def test_revise_product_compares_assigned_assets_to_reviewed_render(
+    tmp_path: Path, monkeypatch, repair_timing: str, render_has_s18: bool, expected_outcome: str,
+) -> None:
+    from healthvideo.workflows import product_review, repair_service
+
+    project, rev, _ = _setup_station12_revise_project(tmp_path)
+    slug = project.name
+    board_path = rev / "storyboard/storyboard.yaml"
+    board = read_yaml(board_path)
+    skin = "skin_barrier_cross_section"
+    esophagus = "esophagus_wall_penetration"
+    for scene, scene_id, subject in zip(board["scenes"][2:4], ("S17", "S18"), (skin, esophagus), strict=True):
+        scene["id"] = scene_id
+        scene["anatomy"]["subject"] = subject
+        scene.pop("beats", None)
+    rendered_scenes = [scene for scene in board["scenes"] if render_has_s18 or scene["id"] != "S18"]
+    (rev / "renders/render-input.json").write_text(json.dumps({"scenes": rendered_scenes}), encoding="utf-8")
+    if repair_timing == "before_run":
+        board["scenes"][3]["anatomy"]["subject"] = skin
+    # Preserve the reviewed-render setup so the runner reaches revise_product.
+    before_times = board_path.stat()
+    write_yaml_atomic(board_path, board)
+    os.utime(board_path, ns=(before_times.st_atime_ns, before_times.st_mtime_ns))
+    before_bytes = board_path.read_bytes()
+
+    guide_path = tmp_path / "topics/logs" / slug / "leader-guidance.yaml"
+    write_yaml_atomic(guide_path, {
+        "revision": "001",
+        "step": "revise_product",
+        "role": "storyboard_director",
+        "source": "repair-needs-asset",
+        "scenes": ["S17", "S18"],
+        "brief": "Rà lại hình ở S17 và S18.",
+    })
+    handoffs = []
+
+    def ask_after_repair(*_, scenes=None):
+        handoffs.append(scenes)
+        return False
+
+    monkeypatch.setattr(repair_service, "ask_after_existing_asset_repair", ask_after_repair)
+
+    def invoke(slots, prompt, *, step, log_dir, **_):
+        assert step == "revise_product"
+        if repair_timing == "during_run":
+            board = read_yaml(board_path)
+            board["scenes"][3]["anatomy"]["subject"] = skin
+            write_yaml_atomic(board_path, board)
+        return AgentResult(slots[0].cli, True, False, log_dir / "revise.log")
+
+    produce_calls = []
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: WorkflowState.PRODUCTION_IN_PROGRESS,
+        reject_note=lambda _: None,
+        python_steps={"produce": produce_calls.append},
+        changed_code_paths=lambda _: [],
+        invoke=invoke,
+        visual_review_pending=lambda _: False,
+    )
+    report = runner.run_queue(tmp_path, deps, once=True)
+
+    attempts = runner.read_fix_ledger(tmp_path, slug)
+    assert [attempt["outcome"] for attempt in attempts] == [expected_outcome], [
+        attempt["rejection"] for attempt in attempts
+    ]
+    if expected_outcome == "accepted":
+        assert not handoffs
+        assert not report.blocked and not report.waiting_doctor
+        assert not incidents.open_tickets(tmp_path)
+        assert produce_calls == [project]
+        assert not guide_path.exists()
+        assert (rev / product_review.REBUILD_MARKER).is_file()
+        scenes = read_yaml(board_path)["scenes"]
+        assert [scene["anatomy"]["subject"] for scene in scenes if scene["id"] in {"S17", "S18"}] == [skin, skin]
+    else:
+        assert handoffs == [["S17", "S18"]]
+        assert not produce_calls
+        assert board_path.read_bytes() == before_bytes
+        ticket, = incidents.open_tickets(tmp_path)
+        assert ticket["klass"] == "code_defect"
