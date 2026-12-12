@@ -194,7 +194,8 @@ def test_publish_rejection_keeps_tiktok_numeric_code_only(tmp_path, monkeypatch)
 
     def publish(*args, **kwargs):
         error = globals()['rejection']('fake-provider-text secret')
-        error.status_code, error.status_msg = 10224, 'fake-provider-text'
+        error.status_code, error.status_msg = 10224, (
+            'Content restricted https://t.example/x ABCDEFGHIJKLMNOPQRSTUVWX\x07')
         raise error
 
     upload = FunctionType(publish.__code__.replace(co_name='_publish'), {'__name__': 'autotok.uploader',
@@ -212,8 +213,10 @@ def test_publish_rejection_keeps_tiktok_numeric_code_only(tmp_path, monkeypatch)
                             'path': str(video), 'sha256': hashlib.sha256(b'approved').hexdigest(),
                             'privacy': 'private', 'caption': 'caption'})
     assert reply == {'ok': False, 'code': 'publish_rejected', 'stage': 'submit',
-                     'message_safe': 'TikTok rejected the submission', 'remote_status_code': 10224}
-    assert 'fake-provider-text' not in json.dumps(reply)
+                     'message_safe': 'TikTok rejected the submission', 'remote_status_code': 10224,
+                     'remote_status_msg': 'Content restricted'}
+    # Doctor 2026-12-12 (PYH-001): the filtered status_msg is kept; exception text never is.
+    assert 'secret' not in json.dumps(reply)
 
 
 def test_bridge_carries_rejection_code_to_failure_and_log(tmp_path, monkeypatch):
@@ -222,10 +225,13 @@ def test_bridge_carries_rejection_code_to_failure_and_log(tmp_path, monkeypatch)
     python.touch()
     monkeypatch.setattr(browser, '_python', lambda: python)
     monkeypatch.setattr(browser, '_chrome', lambda: python)
-    reply = {'ok': False, 'code': 'publish_rejected', 'stage': 'submit', 'remote_status_code': 10224}
+    reply = {'ok': False, 'code': 'publish_rejected', 'stage': 'submit', 'remote_status_code': 10224,
+             'remote_status_msg': 'Content restricted'}
     monkeypatch.setattr(browser, 'run_bounded', lambda argv, **kwargs: subprocess.CompletedProcess(
         argv, 0, json.dumps(reply).encode(), b''))
     with pytest.raises(browser.BrowserFailure) as error:
         browser.bridge(tmp_path, {'action': 'upload', 'session': 'SECRET'})
     assert (error.value.code, error.value.remote_status_code) == ('publish_rejected', 10224)
-    assert 'remote_status_code=10224' in next(tmp_path.glob('cache/logs/tiktok/*-upload.log')).read_text()
+    log = next(tmp_path.glob('cache/logs/tiktok/*-upload.log')).read_text()
+    assert 'remote_status_code=10224' in log and 'remote_status_msg=Content restricted' in log
+    assert error.value.remote_status_msg == 'Content restricted'

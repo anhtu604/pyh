@@ -478,6 +478,8 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
                         receipt['log_path'] = exc.log_path
                     if exc.remote_status_code is not None:
                         receipt['failure_remote_code'] = exc.remote_status_code
+                        if getattr(exc, 'remote_status_msg', None):
+                            receipt['failure_remote_message'] = exc.remote_status_msg
                         if exc.code == 'publish_rejected':
                             # TikTok answered with a numeric refusal: nothing was posted, so the
                             # doctor can retry without reconciling by hand (doctor 2026-12-12, PYH-002).

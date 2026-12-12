@@ -53,6 +53,7 @@ class BrowserFailure(ValueError):
         self.stage = stage
         self.log_path = None
         self.remote_status_code = None
+        self.remote_status_msg = None
 
 
 class SessionExpired(BrowserFailure):
@@ -95,7 +96,7 @@ def _write_log(root, body, started_at, duration_ms, returncode, failure, bridge_
     stage = failure.stage if failure else None
     header = (f'action={action}\nduration_ms={duration_ms}\nreturncode={returncode}\n'
               f'timeout={str(code == "timeout").lower()}\ncode={code}\nstage={stage}\n'
-              f'bridge_code={bridge_code}\nremote_status_code={getattr(failure, "remote_status_code", None)}\nmessage_safe={str(failure) if failure else ""}\nstderr_tail:\n')
+              f'bridge_code={bridge_code}\nremote_status_code={getattr(failure, "remote_status_code", None)}\nremote_status_msg={getattr(failure, "remote_status_msg", None)}\nmessage_safe={str(failure) if failure else ""}\nstderr_tail:\n')
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open('x', encoding='utf-8', newline='\n') as log:
@@ -188,6 +189,9 @@ def bridge(root, body, *, cancel=None):
             remote = response.get('remote_status_code')
             if bridge_code == 'publish_rejected' and type(remote) is int and -2**31 <= remote < 2**31:
                 rejected.remote_status_code = remote
+            reason = response.get('remote_status_msg')
+            if bridge_code == 'publish_rejected' and isinstance(reason, str) and reason.isprintable():
+                rejected.remote_status_msg = reason[:120]
             raise rejected
         return response
     except subprocess.TimeoutExpired as error:

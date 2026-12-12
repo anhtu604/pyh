@@ -66,7 +66,20 @@ def _sdk_failure(stage, error):
     remote = getattr(error, 'status_code', None) if code == 'publish_rejected' else None
     if type(remote) is int and -2**31 <= remote < 2**31:
         failure['remote_status_code'] = remote
+    # Doctor 2026-12-12 (PYH-001 code 5): keep TikTok's status_msg, filtered, never the exception text.
+    reason = _safe_status_msg(getattr(error, 'status_msg', None)) if code == 'publish_rejected' else None
+    if reason:
+        failure['remote_status_msg'] = reason
     return failure
+
+
+def _safe_status_msg(value):
+    if not isinstance(value, str):
+        return None
+    text = re.sub(r'https?://\S+|www\.\S+|\S+@\S+', ' ', value)
+    text = re.sub(r'[A-Za-z0-9_\-=+/]{20,}', ' ', text)
+    text = ' '.join(''.join(c for c in text if c.isprintable()).split())
+    return text[:120] or None
 
 
 def verified_uid(cookies):
