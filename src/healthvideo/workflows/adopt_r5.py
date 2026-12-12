@@ -325,6 +325,11 @@ def stage_r5_assets(
 
     try:
         records = load_asset_catalog(resolved_catalog)
+        # Step preflight requires retrieved_at; refuse at the library boundary instead of
+        # blocking storyboard_design later (PYH-007 2026-12-12).
+        undated = [record.id for record in records if record.id in cleaned_ids and record.retrieved_at is None]
+        if undated:
+            raise ValueError(f"Hình thư viện thiếu retrieved_at: {', '.join(undated)}.")
         used = copy_used_assets(records, cleaned_ids, resolved_catalog.parent, r5_dir)
     except OSError as exc:
         _raise_stage_os_error(

@@ -96,8 +96,9 @@ def test_liver_anatomy_library_catalog_valid_and_hashes_match(tmp_path: Path) ->
     for record in records:
         if record.id != "niaid-human-anatomy-519":
             assert record.license == "CC BY 4.0"
-        # 2026-11-26: gallbladder re-fetched from original_url, SHA-256 identical.
-        expected = date(2026, 11, 26) if record.id == "servier-liver-gallbladder" else None
+        # 2026-11-26: gallbladder re-fetched from original_url, SHA-256 identical; the rest
+        # re-fetched and matched byte for byte on 2026-12-12 (PYH-007).
+        expected = date(2026, 11, 26) if record.id == "servier-liver-gallbladder" else date(2026, 12, 12)
         assert record.retrieved_at == expected
         png_path = LIVER_CATALOG.parent / record.file
         assert png_path.is_file()
@@ -315,6 +316,15 @@ def test_stage_r5_assets_copies_verifies_merges_and_blocks_unsafe_paths(tmp_path
     outside.write_text(LIVER_CATALOG.read_text(encoding="utf-8"), encoding="utf-8")
     with pytest.raises(ValueError, match="library/medanim"):
         stage_r5_assets(tmp_path, "liver-r5", catalog=outside, asset_ids=["servier-liver-lobule"])
+
+    # PYH-007 2026-12-12: a library entry without retrieved_at is refused at staging.
+    undated = lib_dst / "assets.yaml"
+    undated.write_text(undated.read_text(encoding="utf-8").replace(
+        "retrieved_at: '2026-12-12'", "retrieved_at: null", 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="thiếu retrieved_at: niaid-human-anatomy-519"):
+        stage_r5_assets(tmp_path, "liver-r5", catalog=Path("library/medanim/liver-anatomy/assets.yaml"),
+                        asset_ids=["niaid-human-anatomy-519"])
+    undated.write_text(LIVER_CATALOG.read_text(encoding="utf-8"), encoding="utf-8")
 
     # Rejects unknown ID.
     with pytest.raises(ValueError, match="Unknown used asset"):

@@ -8,7 +8,7 @@ assets:
   sha256: cff1bdbde1787d39c0f3c0bf6ff8dc79cba545490925cc839d8aaf7ef08d516e
   role: Cơ thể người nhìn thẳng có phổi, gan dưới vòm cơ hoành bên phải, dạ dày và
     ruột (Cảnh R02)
-  retrieved_at: null
+  retrieved_at: '2026-12-12'
   transformations: null
   license_evidence: null
 - id: servier-digestive-system
@@ -21,7 +21,7 @@ assets:
   sha256: 055f837a28e97c21ebd5a05363a811f18d421920b2abfc946ff4d7c165b6091f
   role: Hệ tiêu hóa hoàn chỉnh có gan, túi mật, tĩnh mạch cửa từ ruột, động mạch gan
     và dạ dày-ruột (Cảnh R03)
-  retrieved_at: null
+  retrieved_at: '2026-12-12'
   transformations: null
   license_evidence: null
 - id: servier-liver-gallbladder
@@ -46,7 +46,7 @@ assets:
   license_url: https://creativecommons.org/licenses/by/4.0/
   sha256: 599bc1f0c34203350b55cc9ac95e5c93665a6f10ddf37651ac7674af682b37a0
   role: Tiểu thùy gan khối 3D chuyển dần sang sơ đồ lục giác (Cảnh R04)
-  retrieved_at: null
+  retrieved_at: '2026-12-12'
   transformations: null
   license_evidence: null
 - id: servier-bile-secretion
@@ -59,6 +59,6 @@ assets:
   sha256: 817af3233431b7396307d3c184099dc573aa76dd7b411c208e17b78bec5a8837
   role: Mặt cắt vi thể dải tế bào gan đa diện có nhân và xoang mạch chứa hồng cầu,
     tế bào Kupffer (Cảnh R05)
-  retrieved_at: null
+  retrieved_at: '2026-12-12'
   transformations: null
   license_evidence: null
