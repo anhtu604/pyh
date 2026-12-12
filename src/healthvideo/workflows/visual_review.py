@@ -528,8 +528,16 @@ def _consume_report(
         return False
     budget_event = None
     if review_budget.enabled(root):
-        budget_event = review_budget.report_event(
-            root, 'visual', report_path, allow_recorded=True)
+        try:
+            budget_event = review_budget.report_event(
+                root, 'visual', report_path, allow_recorded=True)
+        except ValueError:
+            # No reservation binds this report (its job was cancelled, PYH-001 2026-12-12): keep it
+            # for audit and review again under a reservation instead of failing produce forever.
+            archive = root / 'reviews/visual' / f'unreserved-{sha256_file(report_path)[:16]}.yaml'
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            _replace_atomic_with_retry(report_path, archive)
+            return False
     report = read_agent_yaml(report_path)
     if report.get('candidate_index_sha256') != sha256_file(root / CANDIDATES):
         raise ValueError('Visual review does not match current candidate index')

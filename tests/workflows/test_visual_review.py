@@ -803,6 +803,26 @@ def test_review_waits_for_stale_render(tmp_path, monkeypatch):
     assert not visual_review.review_pending(project)
 
 
+def test_unreserved_report_is_archived_not_fatal(tmp_path):
+    # PYH-001 2026-12-12: pausing cancelled a visual review after it wrote its report; produce then
+    # failed on "Review budget reservation missing" until a dev ticket was closed.
+    from healthvideo.workflows import review_budget
+    from healthvideo.workflows.visual_review import REPORT, ensure_candidates
+
+    rev = tmp_path / 'rev'
+    manifest = AssetManifest.model_validate({'assets': [illustration_record()]})
+    ensure_candidates(rev, _board(), manifest, generate=_generate)
+    review_budget.consume_review_budget(rev, 'visual', 'cancelled')
+    submit(rev)
+    report = read_yaml(rev / REPORT)
+    report['scenes'][0]['reason'] = 'written by a cancelled job'
+    write_yaml_atomic(rev / REPORT, report)
+
+    ensure_candidates(rev, _board(), manifest, generate=_generate)
+    assert not (rev / REPORT).exists()
+    assert list((rev / 'reviews/visual').glob('unreserved-*.yaml'))
+
+
 def test_reapproved_narration_invalidates_visual_review(tmp_path):
     from healthvideo.workflows.visual_review import (
         REPORT,
