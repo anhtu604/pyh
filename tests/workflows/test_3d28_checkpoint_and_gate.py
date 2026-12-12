@@ -785,15 +785,24 @@ def test_revise_production_narration_edit_still_blocks_resume(
                                 now=datetime.now(UTC))
 
 
-@pytest.mark.parametrize(("ready", "code"), [(True, "dispatch"), (False, "shorts_plan.stale_revision_hash")])
+@pytest.mark.parametrize(("ready", "failed_code", "target", "message", "code"), [
+    (True, "shorts_plan.stale_revision_hash", "posts/shorts-plan.yaml", "Kế hoạch Shorts còn gắn hash cũ.", "dispatch"),
+    (False, "shorts_plan.stale_revision_hash", "posts/shorts-plan.yaml", "Kế hoạch Shorts còn gắn hash cũ.",
+     "shorts_plan.stale_revision_hash"),
+    # Real 001 failure: the agent could not resume while the plan hash was stale.
+    (True, "agent.no_state_change", "storyboard/storyboard.yaml",
+     "agent không làm đổi trạng thái: posts/shorts-plan.yaml revision_hash lệch", "dispatch"),
+    (True, "agent.no_state_change", "storyboard/storyboard.yaml", "agent không làm đổi trạng thái",
+     "agent.no_state_change"),
+])
 def test_repaired_shorts_plan_failure_no_longer_routes_revise_production(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ready: bool, code: str,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ready: bool, failed_code: str, target: str,
+    message: str, code: str,
 ) -> None:
     project, _rev, _before, _after = _seed_pyh001_presentation_project(tmp_path, monkeypatch)
     stale = incidents.Incident(
-        "001", "revise_production", "shorts_plan.stale_revision_hash",
-        incidents.Target(file=runner.SHORTS_PLAN_ARTIFACT, scene="S14"), "fp-1", "deterministic_data",
-        message="Kế hoạch Shorts còn gắn hash cũ.",
+        "001", "revise_production", failed_code, incidents.Target(file=target), "fp-1", "deterministic_data",
+        message=message,
     )
     monkeypatch.setattr(runner, "_matching_failed_incident", lambda *_a, **_k: stale)
     deps = runner.RunDeps(

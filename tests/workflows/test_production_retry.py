@@ -278,6 +278,16 @@ def test_agent_fingerprint_tracks_consumed_input_not_partial_outputs(tmp_path):
     assert production_retry.agent_fingerprint(tmp_path, project, 'draft', 'brief') != fingerprint
 
 
+def test_revise_production_fingerprint_tracks_repaired_shorts_plan(tmp_path):
+    project = _setup_project(tmp_path)
+    plan = project / 'revisions/001/posts/shorts-plan.yaml'
+    plan.parent.mkdir(parents=True)
+    plan.write_text('revision_hash: old\n', encoding='utf-8')
+    fingerprint = production_retry.agent_fingerprint(tmp_path, project, 'revise_production', 'brief')
+    plan.write_text('revision_hash: new\n', encoding='utf-8')
+    assert production_retry.agent_fingerprint(tmp_path, project, 'revise_production', 'brief') != fingerprint
+
+
 @pytest.mark.parametrize('content', ['[bad', 'version: 1\nsteps: []',
     'version: 1\nsteps: {research: {fingerprint: abc, kind: transient, attempts: 1, reason: timeout}}'])
 def test_corrupt_agent_retry_fails_closed_even_if_inputs_changed(tmp_path, content):

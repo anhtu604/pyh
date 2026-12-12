@@ -553,7 +553,9 @@ _AGENT_INPUTS = {
                        "renders/scene-timing.json", "renders/render-input.json", "reviews/video-qa.json"),
     "revise_product": ("script/**", "storyboard/**", "evidence/**", "explainer/**",
                        "reviews/product-review-log.yaml", "renders/render-input*.json"),
-    "revise_production": ("script/**", "evidence/**", "explainer/**"),
+    # The shorts plan is checked, not written, by revise_production: a repair by shorts_producer
+    # is a new input (PYH-001 2026-12-12 looped on the same-input rule).
+    "revise_production": ("script/**", "evidence/**", "explainer/**", "posts/shorts-plan.yaml"),
 }
 
 

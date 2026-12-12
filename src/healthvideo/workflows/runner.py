@@ -1946,7 +1946,8 @@ def _pre_dispatch_incident(
         if not decision.review_status(revision, step.removesuffix('_review'))["exhausted"]:
             prior_failed = None
     if (prior_failed is not None and step in {"revise_product", "revise_production"}
-            and prior_failed.target.file == SHORTS_PLAN_ARTIFACT and deps.shorts_plan_ready(project_dir)):
+            and SHORTS_PLAN_ARTIFACT in f"{prior_failed.target.file} {prior_failed.message}"
+            and deps.shorts_plan_ready(project_dir)):
         # The shorts owner already repaired the plan; this step's inputs did not change, so the
         # old failure would otherwise route back to shorts_producer forever (PYH-001 2026-12-12).
         prior_failed = None
