@@ -22,6 +22,19 @@ REVISION_SOURCE_DIRS = (
     "storyboard",
     "assets",
 )
+_MEDICAL_APPROVAL_REL = Path("reviews") / "medical-approval.yaml"
+_POST_GATE_SKIPPED_STORYBOARD_ENTRIES = frozenset(
+    {
+        "parts",
+        "parts-checkpoint.yaml",
+        "parts-metadata.yaml",
+        "parts-validation.yaml",
+    }
+)
+
+
+def _parent_passed_medical_gate(parent_root: Path) -> bool:
+    return (parent_root / _MEDICAL_APPROVAL_REL).is_file()
 
 
 def create_revision(project_dir: Path, reason: str, *, now: datetime, recover: bool = False,
@@ -32,7 +45,10 @@ def create_revision(project_dir: Path, reason: str, *, now: datetime, recover: b
     Only ``topic/``, ``author/``, ``evidence/``, ``explainer/``, ``script/``, ``storyboard/``
     and ``assets/`` are carried forward; audit trails such as ``handoffs/``,
     ``reviews/``, ``audio/``, ``renders/`` and ``publish/`` belong to a
-    specific past run and are never copied into a new revision.
+    specific past run and are never copied into a new revision. When the parent
+    revision has passed the medical gate (``reviews/medical-approval.yaml``),
+    stale ``storyboard/parts/`` and its ``parts-*.yaml`` sidecars are also
+    omitted so ``storyboard/storyboard.yaml`` remains the sole source of truth.
 
     The new revision is built in a staging directory that is a sibling of the
     final path, validated in place, then promoted with a single rename that
@@ -108,9 +124,26 @@ def create_revision(project_dir: Path, reason: str, *, now: datetime, recover: b
 
 
 def _copy_revision_sources(parent_root: Path, staging_dir: Path) -> None:
+    skip_stale_parts = _parent_passed_medical_gate(parent_root)
     for name in REVISION_SOURCE_DIRS:
         source = parent_root / name
-        if source.is_dir():
+        if not source.is_dir():
+            continue
+        if skip_stale_parts and name == "storyboard":
+
+            def _ignore_stale_parts(
+                directory: str, entries: list[str], *, _root: Path = source
+            ) -> set[str]:
+                if Path(directory) == _root:
+                    return {
+                        entry
+                        for entry in entries
+                        if entry in _POST_GATE_SKIPPED_STORYBOARD_ENTRIES
+                    }
+                return set()
+
+            shutil.copytree(source, staging_dir / name, ignore=_ignore_stale_parts)
+        else:
             shutil.copytree(source, staging_dir / name)
 
 
@@ -123,6 +156,7 @@ def _validate_staged_revision(
         raise ValueError(
             "staged workflow.yaml does not match the intended revision record"
         )
+    skip_stale_parts = _parent_passed_medical_gate(parent_root)
     for name in REVISION_SOURCE_DIRS:
         source = parent_root / name
         if not source.is_dir():
@@ -130,10 +164,23 @@ def _validate_staged_revision(
         staged = staging_dir / name
         if not staged.is_dir():
             raise ValueError(f"staged revision is missing copied directory: {name}")
+        if skip_stale_parts and name == "storyboard":
+            for skipped in sorted(_POST_GATE_SKIPPED_STORYBOARD_ENTRIES):
+                if (staged / skipped).exists():
+                    raise ValueError(
+                        "staged revision must not copy post-gate stale storyboard artifact: "
+                        f"{name}/{skipped}"
+                    )
         for source_file in source.rglob("*"):
             if not source_file.is_file():
                 continue
             relative = source_file.relative_to(source)
+            if (
+                skip_stale_parts
+                and name == "storyboard"
+                and relative.parts[0] in _POST_GATE_SKIPPED_STORYBOARD_ENTRIES
+            ):
+                continue
             staged_file = staged / relative
             if not staged_file.is_file():
                 raise ValueError(

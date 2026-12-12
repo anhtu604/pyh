@@ -103,7 +103,9 @@ def _declared_shot_asset_paths(root: Path) -> list[tuple[str, str, str]]:
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             pass
     parts_dir = root / 'storyboard/parts'
-    if parts_dir.is_dir():
+    # After the medical gate storyboard.yaml is the only source; parts/ are stale drafts
+    # (PYH-001 2026-12-12: 34/53 parts lagged post-gate repairs).
+    if parts_dir.is_dir() and not (root / 'reviews/medical-approval.yaml').is_file():
         for part_file in sorted(parts_dir.glob('*.yaml')):
             try:
                 part = read_yaml(part_file)
