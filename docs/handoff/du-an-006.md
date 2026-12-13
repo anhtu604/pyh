@@ -25,9 +25,21 @@ Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `promp
   theo đường tiếp xúc N04–N25 → cơ chế CD4/PEP/72 giờ N26–N37 → không chờ triệu chứng N38–N44 → nơi khám và
   28 ngày N52–N70 → xét nghiệm N71–N77 → chốt N78–N89 (sửa N87, bớt câu "đi ngay" lặp).
 
+- 18:41 bác sĩ chọn "Sắp lại toàn bài" (trả lời dq-05fc20c96b00 bằng dải N01–N89). `revise_medical` qua runner hỏng
+  2 lần: lần 1 ghi chú rỗng (yêu cầu edit_script bị đánh `abandoned` sau 2 lượt hỏng), lần 2 agy làm đúng nhưng runner
+  hoàn tác vì `reviews/scoped-medical-rework.yaml` bị ghi lại giữa lượt (yêu cầu edit_script bị `applied` giữa lượt).
+  Đã báo `topics/inbox/factory-errors/20261213-1840-PYH-006.md`.
+- Làm ngoài runner: agy (brief `scratchpad/pyh006/brief-restructure.md`) sắp lại theo thứ tự mở đầu → sơ cứu →
+  đường tiếp xúc → cơ chế/72 giờ → triệu chứng → nơi khám/28 ngày → xét nghiệm → chốt; 91 dòng, claim/nguồn/tầng
+  giữ nguyên (đã đối chiếu multiset), 14 dòng đổi chữ (câu nối, bớt lặp, N85 ← N87 "quá mốc 72 giờ"). Tôi trả N58
+  ("Gần mốc 72 giờ, hãy đi ngay") và N78 (lint chặn "Tóm lại") về câu gốc, đặt arc_beat sơ cứu = 1. `step resume` +
+  `step draft-script` → `draft_ready`. Bản sao kịch bản cũ: `scratchpad/pyh006/bak-script/`.
+- Gỡ sự cố cũ `revise_medical scope.locked` (`holds.clear_retry_holds`). `script_review` dừng: ngân sách chấm
+  kịch bản 5/5 đã cạn từ các vòng trước → cần cấp 1 lượt chấm cho bản tái cấu trúc.
+
 ## Bước tiếp
 
-1. Bác sĩ trả lời `dq-05fc20c96b00` trong app → chạy `run_one_step` → `revise_medical` → `script_review` →
+1. Cấp 1 lượt chấm kịch bản (`review_budget.grant_extra_round`) → `run_one_step` → `script_review` →
    cổng y khoa (bác sĩ nhập PIN).
 2. Trước khâu storyboard: kiểm chuẩn "reveal rồi đứng yên, không drift/loop" và ảnh giải phẫu có nguồn đã
    vào mã (3D.54 từng thêm drift cho trang giữ hình) — nếu chưa, báo cửa sổ `PYH · Sửa xưởng`.
