@@ -4518,8 +4518,9 @@ def reconcile_changed_production_rules(
             )
         )
     )
-    product_warning_release = False
-    product_warning_reason = 'Hết lượt chấm Trạm 12 chỉ còn lỗi trình bày; đưa lên cổng video kèm cảnh báo.'
+    product_budget_release = False
+    product_recheck_release = False
+    product_budget_reason = 'Hết lượt chấm Trạm 12 chỉ còn lỗi trình bày; đưa lên cổng video kèm cảnh báo.'
     product_chapters_synced = False
     product_warning_rows: list[dict[str, Any]] = []
     if (
@@ -4532,19 +4533,26 @@ def reconcile_changed_production_rules(
         eligible, _ = product_review.exhausted_presentation_warnings_eligible(
             layout.project_dir, recover=not preview,
         )
-        if eligible:
+        if (not eligible and (product_budget_blocked or product_budget_tickets)
+                and product_review.pending(layout.project_dir)):
+            status = review_budget.review_budget_status(layout.artifact_root, 'product')
+            product_recheck_release = review_budget.product_recheck_hash(layout.artifact_root, status) is not None
+        if eligible or product_recheck_release:
             if preview:
                 return True
-            product_warning_release = True
-            product_chapters_synced = gate_review.sync_revision_post_chapters(layout.artifact_root)
-            product_warning_rows = gate_review.refresh_presentation_warnings(layout.artifact_root)
+            product_budget_release = True
+            if product_recheck_release:
+                product_budget_reason = 'Bản dựng đã đổi, chuyển Trạm 12 kiểm định bản hiện hành.'
+            else:
+                product_chapters_synced = gate_review.sync_revision_post_chapters(layout.artifact_root)
+                product_warning_rows = gate_review.refresh_presentation_warnings(layout.artifact_root)
             if product_budget_blocked:
                 keys.add(blocked.key())
             for ticket in product_budget_tickets:
                 keys.add(ticket['incident_key'])
             if product_budget_repair and record.get('incident_key'):
                 keys.add(record['incident_key'])
-            open_q = doctor_questions.open_question(root, slug)
+            open_q = doctor_questions.open_question(root, slug) if eligible else None
             if (
                 open_q
                 and open_q.get('kind') == 'escalation'
@@ -4583,9 +4591,11 @@ def reconcile_changed_production_rules(
         })
         if visual_budget_guide and retire_guide and not warning:
             rows.append(note(guide_path.name, 'released', disk_replacement_reason))
-    if product_warning_release:
+    if product_recheck_release:
+        rows.append(note('product_review_recheck', 'released', product_budget_reason))
+    elif product_budget_release:
         rows.append({
-            **note('product_review_warnings', 'released', product_warning_reason),
+            **note('product_review_warnings', 'released', product_budget_reason),
             'issues': [str(row['issue_id']) for row in product_warning_rows if row.get('issue_id')],
             'chapters_synced': product_chapters_synced,
         })
@@ -4599,11 +4609,11 @@ def reconcile_changed_production_rules(
     for section, failure, clear in (('block', blocked, clear_block), ('production', production, clear_production)):
         if failure and (
             retire_guide or visual_failures or disk_replacement_release
-            or (keys and doctor_release) or (product_warning_release and section == 'block')
+            or (keys and doctor_release) or (product_budget_release and section == 'block')
         ):
             reason = (
-                product_warning_reason
-                if product_warning_release and section == 'block' and clear
+                product_budget_reason
+                if product_budget_release and section == 'block' and clear
                 else disk_replacement_reason
                 if disk_replacement_release and failure in visual_budget_failures and clear
                 else visual_reason if exhausted(failure) else warning_reason if clear else 'Giữ lỗi độc lập.'
@@ -4625,9 +4635,9 @@ def reconcile_changed_production_rules(
                 or is_visual_exhausted_no_exit_ticket(ticket)
             ) and any(ticket.get('input_hash') in {failure.input_hash, failure.key()}
                       for failure in visual_failures)
-            related_product_budget = product_warning_release and ticket in product_budget_tickets
+            related_product_budget = product_budget_release and ticket in product_budget_tickets
             reason = (
-                product_warning_reason
+                product_budget_reason
                 if related_product_budget
                 else warning_reason if ticket['incident_key'] in keys and not related_visual else visual_reason
             )
@@ -4643,14 +4653,14 @@ def reconcile_changed_production_rules(
     old_missing = set(record.get('needs_asset_missing') or ())
     clear_repair = bool(record and (
         (linked and not record.get('incident_key')) or record.get('incident_key') in keys
-        or (product_warning_release and product_budget_repair)
+        or (product_budget_release and not product_recheck_release and product_budget_repair)
         or (old_missing and old_missing <= retries.keys() and not record.get('needs_asset_files'))
         or any(Path(str(record.get('doctor_decision_ticket') or '')).stem == ticket_id
                for ticket_id, _ in obsolete)
     ))
     if clear_repair:
         rows.append(note('holds.yaml/repair', 'released',
-                         product_warning_reason if product_warning_release and product_budget_repair
+                         product_budget_reason if product_budget_release and product_budget_repair
                          else warning_reason if linked or record.get('incident_key') in keys and doctor_release
                          else visual_reason))
     clear_agent = scan_warnings and any(retired(failure) for failure in retries_by_step)
@@ -4666,7 +4676,7 @@ def reconcile_changed_production_rules(
         if clear_block and (
             ledger.get('block') == block
             or (
-                product_warning_release
+                product_budget_release
                 and isinstance(ledger.get('block'), Mapping)
                 and isinstance(block, Mapping)
                 and ledger['block'].get('reason') == block.get('reason')
@@ -4690,7 +4700,8 @@ def reconcile_changed_production_rules(
             ledger.pop('model_until', None)
         dispatch_entry = ledger.get('dispatch') or {}
         if dispatch_entry.get('incident_key') in keys or (
-            product_warning_release and dispatch_entry.get('station') == 'product_review'
+            product_budget_release and not product_recheck_release
+            and dispatch_entry.get('station') == 'product_review'
         ):
             ledger.pop('dispatch', None)
     for ticket_id, reason in obsolete:
@@ -4704,12 +4715,12 @@ def reconcile_changed_production_rules(
     if question:
         doctor_questions.supersede(
             root, slug, expected_id=question['id'],
-            reason=product_warning_reason if product_warning_release else warning_reason,
+            reason=product_budget_reason if product_budget_release else warning_reason,
         )
     if retire_guide and persisted_guidance.read(guide_path, layout.project_dir, revision, verify_input=False) == guide:
         guide_path.unlink(missing_ok=True)
     return bool(retire_guide or clear_block or clear_production or clear_repair or obsolete
-                or render_entry or question or clear_agent or product_warning_release or disk_replacement_release)
+                or render_entry or question or clear_agent or product_budget_release or disk_replacement_release)
 
 
 def recover_auto_resolution_tickets(root: Path, slug: str, layout) -> bool:

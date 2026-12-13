@@ -208,7 +208,7 @@ def exhausted_presentation_warnings_for_revision(
     invalid posts, excessive decisions, or any safety/medical/broken-render open issue.
     """
     from healthvideo.domain.posts import is_chapter_timestamp_issue
-    from healthvideo.workflows import gate_review
+    from healthvideo.workflows import conference_run, gate_review
     from healthvideo.workflows.external_revision import is_external
 
     if is_external(revision_root) or not review_budget.enabled(revision_root):
@@ -247,6 +247,8 @@ def exhausted_presentation_warnings_for_revision(
 
     if not (revision_root / 'renders/video.mp4').is_file() or not (revision_root / RENDER_MANIFEST).is_file():
         return False, []
+    if latest.get('render_sha256') != sha256_file(revision_root / RENDER_MANIFEST):
+        return False, []
     if project_dir is not None and (project_dir / 'project.yaml').is_file() and render_is_stale(project_dir):
         return False, []
     if gate_review.video_qa_blockers(revision_root):
@@ -264,7 +266,7 @@ def exhausted_presentation_warnings_for_revision(
     if gate_review.check_revision_posts(revision_root, require_medical_approval=False):
         return False, []
 
-    open_issues = auto_resolution.review_issues(revision_root, 'product')
+    open_issues = conference_run._open_issues(latest, 'at')
     statuses = latest.get('issue_statuses') or {}
     for raw_issue in latest.get('issues') or ():
         if not isinstance(raw_issue, Mapping):
@@ -1037,18 +1039,9 @@ def next_product_action(
         if blocked is not None:
             raise ValueError(blocked)
         if review_budget.enabled(rev):
-            if (
-                review_budget.review_budget_status(rev, 'product')['exhausted']
-                and exhausted_presentation_warnings_eligible(project)[0]
-            ):
-                if create_question:
-                    from healthvideo.workflows.gate_review import (
-                        sync_revision_post_chapters,
-                    )
-
-                    sync_revision_post_chapters(rev)
-                return 'submit_video'
-            review_budget.require_available(rev, 'product')
+            status = review_budget.review_budget_status(rev, 'product')
+            if status['exhausted'] and review_budget.product_recheck_hash(rev, status) != render_sha:
+                raise review_budget.ReviewBudgetExhausted(rev, status)
         return 'product_review'
     if not latest['passed'] and review_budget.enabled(rev):
         if (
@@ -1157,8 +1150,6 @@ def require_passed_review(project: Path, *, root: Path | None = None, recover: b
         raise ValueError('Trạm 12 chưa có kết quả kiểm định sản phẩm.')
     latest = rounds[-1]
     if latest.get('render_sha256') != render_hash(project):
-        if exhausted_presentation_warnings_eligible(project, recover=recover)[0]:
-            return
         raise ValueError('Trạm 12 cần kiểm định lại bản dựng hiện hành.')
     report = ProductReviewReport.model_validate({
         key: latest[key] for key in ProductReviewReport.model_fields if key in latest
@@ -1394,6 +1385,7 @@ def record_review(
     log = _log(root)
     previous = log['rounds'][-1] if len(log['rounds']) > log['submitted'] else None
     prior = previous if previous and not previous['passed'] and previous.get('snapshot') is not None else None
+    full_recheck = budget_event is not None and review_budget.is_product_recheck(root, budget_event)
     prior_safety_ids = (
         {
             scoped_review.identify(item, 'at')['issue_id']
@@ -1441,7 +1433,8 @@ def record_review(
     if unknown:
         raise ValueError('Tiêu chí không tồn tại: ' + ', '.join(sorted(unknown)))
     report = ProductReviewReport.model_validate(scoped_review.reconcile(
-        prior, raw, 'at', closed=previous.get('conference_dropped', []) if previous else [],
+        None if full_recheck else prior, raw, 'at',
+        closed=previous.get('conference_dropped', []) if previous and not full_recheck else [],
     ))
     # An unchecked criterion must not inherit a stale score that its own report did not assign.
     for key in unchecked_criteria & raw['scores'].keys():
@@ -1460,7 +1453,8 @@ def record_review(
         'passed': (all(score >= PASS_SCORE for key, score in report.scores.items()
                        if key in blocking and key not in unchecked_only)
                    and len(report.decisions) <= MAX_DECISIONS
-                   and not any(i.blocking_safety or i.kind == 'needs_new_visual' for i in report.issues)),
+                   and not any(i.blocking_safety or i.kind == 'needs_new_visual' for i in report.issues)
+                   and not (full_recheck and any(is_blocking_product_issue(i) for i in raw['issues']))),
         **report.model_dump(mode='json'),
         'unverified_checks': [
             {key: value for key, value in item.items() if key not in {'edits', 'blocking_safety'}}
@@ -1544,6 +1538,10 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
     if not rounds or rounds[-1]['passed'] or 'snapshot' not in rounds[-1]:
         return ''
     latest = rounds[-1]
+    if not writer and review_budget.enabled(root):
+        status = review_budget.review_budget_status(root, 'product')
+        if review_budget.product_recheck_hash(root, status) is not None:
+            return ''
     if writer:
         editor_issues = [item for item in latest['issues'] if item.get('kind', 'defect') == 'defect']
         current = snapshot(project)

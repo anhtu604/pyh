@@ -163,8 +163,31 @@ def _counts_as_round(stage: str, event: dict) -> bool:
                        for row in scenes)
     if _is_exempt_visual_result(stage, result):
         return False
+    if (stage == 'product' and event.get('recheck_render_sha256') and isinstance(result, dict)
+            and result.get('render_sha256') == event['recheck_render_sha256']):
+        return False
     passed = result.get('passed') if isinstance(result, dict) else None
     return passed is False if stage == 'visual' else isinstance(passed, bool)
+
+
+def _product_render_reviewed(revision: Path, render_sha256: str, events: list[dict]) -> bool:
+    return any(
+        (event.get('recorded_result') or event.get('evidence') or {}).get('render_sha256') == render_sha256
+        for event in [*events, *_historical_events(revision, 'product')]
+    )
+
+
+def product_recheck_hash(revision: Path, status: dict) -> str | None:
+    """Find a rebuilt cut eligible for one Station 12 result outside the regular budget."""
+    from healthvideo.workflows.external_revision import is_external
+    from healthvideo.workflows.product_review import RENDER_MANIFEST
+
+    manifest = revision / RENDER_MANIFEST
+    if (not status['exhausted'] or is_external(revision)
+            or not manifest.is_file() or not (revision / 'renders/video.mp4').is_file()):
+        return None
+    render_sha256 = sha256_file(manifest)
+    return None if _product_render_reviewed(revision, render_sha256, status['events']) else render_sha256
 
 
 def grant_extra_round(
@@ -225,8 +248,14 @@ def consume_review_budget(revision: Path, stage: str, event_id: str) -> int:
         for index, event in enumerate(events):
             if event['event_id'] == event_id:
                 return index + 1
-        require_available(revision, stage)
-        events.append({'event_id': event_id, 'consumed_at': datetime.now(UTC).isoformat()})
+        status = review_budget_status(revision, stage)
+        event = {'event_id': event_id, 'consumed_at': datetime.now(UTC).isoformat()}
+        if status['exhausted']:
+            recheck_hash = product_recheck_hash(revision, status) if stage == 'product' else None
+            if recheck_hash is None:
+                raise ReviewBudgetExhausted(revision, status)
+            event['recheck_render_sha256'] = recheck_hash
+        events.append(event)
         write_yaml_atomic(revision / LEDGER, data)
         return len(events)
 
@@ -251,7 +280,14 @@ def record_evidence(revision: Path, stage: str, event_id: str, evidence: dict, *
                             or not re.fullmatch(r'[0-9a-f]{64}', input_hash)):
                         raise ValueError('Review result requires a report binding and input hash')
                     # Check again under the ledger lock: a concurrent result may have used the last round.
-                    if stage != 'visual' or (
+                    recheck_hash = event.get('recheck_render_sha256') if stage == 'product' else None
+                    if recheck_hash:
+                        if input_hash != recheck_hash:
+                            raise ValueError('Station 12 recheck result does not match its reserved render')
+                        events = data['stages'][stage]
+                        if _product_render_reviewed(revision, recheck_hash, events):
+                            raise ReviewBudgetExhausted(revision, review_budget_status(revision, stage))
+                    elif stage != 'visual' or (
                         evidence['passed'] is False and not _is_exempt_visual_result(stage, evidence)
                     ):
                         require_available(revision, stage)
@@ -336,6 +372,13 @@ def recorded_result(revision: Path, stage: str, event_id: str | None) -> dict | 
         return None
     return next((e.get('recorded_result') for e in review_budget_status(revision, stage)['events']
                  if e['event_id'] == event_id), None)
+
+
+def is_product_recheck(revision: Path, event_id: str) -> bool:
+    return any(
+        event['event_id'] == event_id and event.get('recheck_render_sha256')
+        for event in _read(revision)['stages'].get('product', [])
+    )
 
 
 def _committed_results(ledger: dict, stage: str) -> list[dict]:

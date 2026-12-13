@@ -1394,7 +1394,7 @@ def test_check_repair_rejects_orphaning_manifest_visual_asset(tmp_path):
         pr.check_repair(project, before)
 
 
-def test_r5_product_twenty_four_resets_remain_bounded(tmp_path):
+def test_r5_product_twenty_four_resets_keep_reviewed_hash_blocked(tmp_path):
     from healthvideo.workflows import product_review
     from healthvideo.workflows.review_budget import review_budget_status
     project = _project(tmp_path)
@@ -1410,10 +1410,119 @@ def test_r5_product_twenty_four_resets_remain_bounded(tmp_path):
         product_review.mark_submitted(revision)
     for index in range(24):
         product_review.reset_cycle_for_rebuild(project, reason=f'reset-{index}')
-        _render(project, index + 10)
-        with pytest.raises(ValueError, match='budget'):
+        _render(project, 2)
+        with pytest.raises(ValueError, match='Bản dựng chưa đổi'):
             product_review.next_product_action(project, create_question=False)
     assert review_budget_status(revision, 'product')['used'] == 3
+
+
+@pytest.fixture
+def unreviewed_cut_after_exhaustion(tmp_path):
+    from healthvideo.workflows import review_budget
+    from tests.workflows.test_3d50_video_qa_before_gate import (
+        _setup_production_in_progress,
+    )
+
+    project = _setup_production_in_progress(tmp_path)
+    rev = project / REV
+    render_a = pr.render_hash(project)
+    write_yaml_atomic(rev / pr.LOG, {'version': 1, 'submitted': 0, 'rounds': [
+        {
+            'round': number, 'render_sha256': render_a, 'passed': False,
+            'summary': 'Chữ bị cắt.',
+            'snapshot': {},
+            'scores': {**dict.fromkeys(pr.CRITERIA, 8), 'hinh_ro': 6},
+            'issues': [{
+                'at': 'S01', 'criterion': 'hinh_ro', 'issue_id': f'PR{number}-01',
+                'problem': 'Chữ cũ bị cắt.', 'fix': 'Chỉnh nhãn cũ.', 'fixable': True,
+            }],
+        } for number in range(1, 11)
+    ]})
+    write_yaml_atomic(rev / review_budget.LEDGER, {'version': 1, 'stages': {}})
+    _render(project, 2)
+    return project
+
+
+@pytest.mark.parametrize('submit', [pr.require_passed_review, submit_video])
+def test_exhausted_product_gate_rejects_unreviewed_cut(unreviewed_cut_after_exhaustion, submit):
+    with pytest.raises(ValueError, match='kiểm định lại bản dựng hiện hành'):
+        submit(unreviewed_cut_after_exhaustion)
+
+
+def test_exhausted_production_does_not_auto_submit_unreviewed_cut(unreviewed_cut_after_exhaustion):
+    from healthvideo.storage.project_layout import resolve_project_layout
+    from healthvideo.workflows.produce import _production_project
+
+    layout = resolve_project_layout(unreviewed_cut_after_exhaustion)
+    project = layout.manifest
+    result = _production_project(layout, project, project.artifact_hashes['production'])
+    assert result.state is WorkflowState.PRODUCTION_IN_PROGRESS
+
+
+def test_exhausted_product_routes_unreviewed_cut_to_critic(unreviewed_cut_after_exhaustion):
+    project = unreviewed_cut_after_exhaustion
+    assert pr.dispatch_review_block_reason(project) is None
+    assert pr.next_product_action(project, create_question=False) == 'product_review'
+    assert pr.incremental_context(project) == ''
+
+
+def _record_product_recheck(project, event, **report):
+    from healthvideo.workflows import review_budget
+
+    rev = project / REV
+    review_budget.consume_review_budget(rev, 'product', event)
+    _report(project, **report)
+    review_budget.finish_attempt(rev, 'product', event, outcome='reported', detail='Fixture',
+                                 report=rev / pr.REPORT)
+    return pr.record_review(project, pr.render_hash(project), event_id=event)
+
+
+@pytest.mark.parametrize('verdict', ['presentation', 'pass', 'blocking', 'broken_render'])
+def test_exhausted_product_uses_current_recheck_verdict(unreviewed_cut_after_exhaustion, verdict):
+    from healthvideo.workflows import gate_review, review_budget
+
+    project = unreviewed_cut_after_exhaustion
+    rev = project / REV
+    issue = {
+        'at': 'S01', 'criterion': 'hinh_ro', 'issue_id': 'PR11-01',
+        'problem': 'Video hỏng.' if verdict == 'broken_render' else 'Tiêu đề mới bị cắt.',
+        'fix': 'Chỉnh tiêu đề mới.', 'fixable': True,
+        'blocking_safety': verdict == 'blocking',
+    }
+    scores = {**dict.fromkeys(pr.CRITERIA, 8), 'hinh_ro': 6 if verdict == 'presentation' else 8}
+    row = _record_product_recheck(project, 'recheck-b', scores=scores,
+                                  issues=[] if verdict == 'pass' else [issue])
+    assert row['render_sha256'] == pr.render_hash(project)
+    status = review_budget.review_budget_status(rev, 'product')
+    assert status['used'] == 10
+    assert status['exhausted']
+    if verdict in {'blocking', 'broken_render'}:
+        with pytest.raises(review_budget.ReviewBudgetExhausted):
+            pr.next_product_action(project, create_question=False)
+        with pytest.raises(ValueError, match='Trạm 12 chưa đạt'):
+            submit_video(project)
+    else:
+        assert pr.next_product_action(project, create_question=False) == 'submit_video'
+        submit_video(project)
+        warnings = gate_review.video_qa_warnings(rev)
+        assert [w['issue_id'] for w in warnings] == (['PR11-01'] if verdict == 'presentation' else [])
+
+
+def test_exhausted_product_rechecks_each_new_hash_once(unreviewed_cut_after_exhaustion):
+    from healthvideo.workflows import review_budget
+
+    project = unreviewed_cut_after_exhaustion
+    rev = project / REV
+    for version in (2, 3):
+        _render(project, version)
+        assert pr.next_product_action(project, create_question=False) == 'product_review'
+        _record_product_recheck(project, f'recheck-{version}')
+        with pytest.raises(review_budget.ReviewBudgetExhausted):
+            review_budget.consume_review_budget(rev, 'product', f'duplicate-{version}')
+    assert review_budget.review_budget_status(rev, 'product')['used'] == 10
+    _render(project, 2)
+    with pytest.raises(review_budget.ReviewBudgetExhausted):
+        review_budget.consume_review_budget(rev, 'product', 'recheck-old-hash')
 
 
 def test_r5_product_result_recovers_after_history_write_failure(tmp_path, monkeypatch):

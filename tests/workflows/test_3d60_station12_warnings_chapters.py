@@ -60,7 +60,7 @@ def _build_pyh002_fixture(
     root: Path,
     *,
     with_contact_sheets: bool = True,
-    same_render_hash: bool = False,
+    same_render_hash: bool = True,
 ) -> tuple[Path, Path]:
     """Restore minimal real PYH-002 rev 002 state on top of a valid synthetic medical-approved base."""
     synthetic = _setup_production_in_progress(root / "_synthetic", long_form=True)
@@ -294,17 +294,33 @@ def test_pyh002_exhausted_station12_reconciles_to_video_gate_with_two_warnings_a
     assert is_chapter_timestamp_issue(issues[0]) is False
     assert is_chapter_timestamp_issue(issues[1]) is False
 
-    # Startup reconciliation (3D.58 + 3D.60) retires the stale exhausted-product hold/ticket,
-    # syncs chapters, writes 2 warnings, and unlocks dispatch.
+    # Retire the budget stop. A rebuilt cut must go through Station 12 again.
     action = decision.prepare_action(tmp_path, SLUG)
     assert (action.kind, action.step) == ("run", "produce"), action
     assert holds.block(tmp_path, SLUG) is None
     assert not (holds.path_for(tmp_path, SLUG).with_name("blocked.txt")).exists()
     assert incidents.open_tickets(tmp_path) == []
     audit = holds.read(holds.path_for(tmp_path, SLUG), "rule_reconciliation")
-    assert audit["002/product_review_warnings"]["action"] == "released"
-    assert audit["002/product_review_warnings"]["chapters_synced"] is True
-    assert set(audit["002/product_review_warnings"]["issues"]) == {"PR1-03", "PR1-06"}
+    if same_render_hash:
+        assert audit["002/product_review_warnings"]["action"] == "released"
+        assert audit["002/product_review_warnings"]["chapters_synced"] is True
+        assert set(audit["002/product_review_warnings"]["issues"]) == {"PR1-03", "PR1-06"}
+    else:
+        assert audit["002/product_review_recheck"]["action"] == "released"
+        assert product_review.next_product_action(project, root=tmp_path) == "product_review"
+        with pytest.raises(ValueError, match="kiểm định lại bản dựng hiện hành"):
+            produce.submit_video(project)
+        assert gate_review.video_qa_warnings(rev) == []
+        latest = read_yaml(rev / product_review.LOG)["rounds"][-1]
+        report = rev / product_review.REPORT
+        write_yaml_atomic(report, {
+            key: latest[key] for key in product_review.ProductReviewReport.model_fields if key in latest
+        })
+        review_budget.consume_review_budget(rev, "product", "rebuilt-cut")
+        review_budget.finish_attempt(rev, "product", "rebuilt-cut", outcome="reported", detail="Fixture",
+                                     report=report)
+        product_review.record_review(project, product_review.render_hash(project), event_id="rebuilt-cut")
+        assert product_review.next_product_action(project, root=tmp_path) == "submit_video"
 
     # Chapter timestamps in posts/posts.yaml are deterministically fixed.
     updated_desc = read_yaml(rev / "posts/posts.yaml")["youtube_description"]
