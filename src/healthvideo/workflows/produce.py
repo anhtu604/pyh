@@ -57,7 +57,12 @@ from healthvideo.domain.asset_manifest import (
     load_asset_manifest,
 )
 from healthvideo.domain.brand import load_brand_profile
-from healthvideo.domain.clip_plan import CTA_FRAMES, MAX_CLIP_FRAMES
+from healthvideo.domain.clip_plan import (
+    CTA_FRAMES,
+    MAX_CLIP_FRAMES,
+    resolve_series_scenes,
+    series_render_plan,
+)
 from healthvideo.domain.format_profile import FORMAT_SPECS
 from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
 from healthvideo.domain.hook_outro import validate_hook_outro
@@ -72,6 +77,7 @@ from healthvideo.domain.quality_standards import (
     render_input_presentation_findings,
     validate_r5_contract,
 )
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import (
@@ -175,6 +181,7 @@ from healthvideo.visuals.illustration_variants import (
 )
 from healthvideo.visuals.nano_banana import IllustrationProviderBlocked
 from healthvideo.visuals.postprocess import PostprocessError
+from healthvideo.workflows.create_project_v2 import revision_distribution
 from healthvideo.workflows.factory_standards import pinned_style_spec, style_a_active
 from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
@@ -203,7 +210,7 @@ from healthvideo.workflows.long_form import (
     load_clip_scenes,
     render_clips,
 )
-from healthvideo.workflows.shorts_plan import revision_tx_lock
+from healthvideo.workflows.shorts_plan import plan_series_for_timing, revision_tx_lock
 from healthvideo.workflows.visual_assets import (
     BRAND_PROFILE_PATH,
     recover_chart_asset_binding,
@@ -349,6 +356,10 @@ def _gpu_mutex(telemetry_root: Path):
 def _effective_clip_plan_payload(revision: Path) -> tuple[dict[str, Any], bool]:
     """Return canonical clip-plan payload for ``input_hash`` under ``revision_tx_lock``."""
     with revision_tx_lock(revision):
+        if revision_distribution(revision) == SERIES_DISTRIBUTION:
+            # Hash đầu vào dùng phiên bản thuật toán, vì kế hoạch ước lượng có thể
+            # đổi khi hiệu chỉnh giọng. Manifest bản dựng giữ ranh giới theo TTS thật.
+            return {"source": SERIES_DISTRIBUTION, "planner_version": 1}, True
         plan, from_shorts = _resolve_effective_clip_plan(revision)
         if from_shorts:
             return {"source": "shorts_plan", "plan": plan.model_dump(mode="json")}, True
@@ -1357,6 +1368,9 @@ def _produce_v2_inner(
         if storyboard.format_profile == "youtube_long" else None
     )
     effective_clip_payload: dict[str, Any] | None = None
+    is_series = revision_distribution(layout.artifact_root) == SERIES_DISTRIBUTION
+    if is_series and storyboard.format_profile != "youtube_long":
+        raise ValueError("Dự án bộ phần cần storyboard youtube_long")
     if storyboard.format_profile == "youtube_long":
         effective_clip_payload, _ = _effective_clip_plan_payload(layout.artifact_root)
     music_settings = {
@@ -1545,6 +1559,11 @@ def _produce_v2_inner(
             ), illustration_variants).model_dump(mode="json")
             cached_input = json.loads((renders_dir / RENDER_INPUT_NAME).read_text(encoding="utf-8"))
             cache_valid = canonical_json_hash(expected_input) == canonical_json_hash(cached_input)
+            if cache_valid and is_series:
+                cached_manifest = json.loads((renders_dir / V2_RENDER_MANIFEST_NAME).read_text(encoding="utf-8"))
+                cache_valid = series_render_plan(cached_manifest) == plan_series_for_timing(
+                    layout.artifact_root, storyboard,
+                )
             if cache_valid and storyboard.quality_profile == "r5_v1":
                 validate_r5_render_report(layout.artifact_root, renders_dir)
         except (OSError, ValueError, KeyError, TypeError, AnatomyQAError):
@@ -1932,6 +1951,8 @@ def _produce_v2_inner(
         staged_output = staging_dir / OUTPUT_NAME
         chapter_parts: tuple[str, ...] = ()
         clip_outputs: dict[str, str] = {}
+        series_plan = plan_series_for_timing(layout.artifact_root, storyboard) if is_series else None
+        series_scenes = resolve_series_scenes(series_plan, storyboard) if series_plan else None
         if render_input.format_profile == "youtube_long":
             latest_clip_payload, _ = _effective_clip_plan_payload(layout.artifact_root)
             if latest_clip_payload != effective_clip_payload:
@@ -1996,7 +2017,9 @@ def _produce_v2_inner(
             ),
         ):
             if renderer.__name__.endswith('.openmontage'):
-                if render_input.format_profile == 'youtube_long' and load_clip_scenes(layout.artifact_root, storyboard):
+                if render_input.format_profile == 'youtube_long' and (
+                    series_scenes or load_clip_scenes(layout.artifact_root, storyboard)
+                ):
                     raise ValueError('OpenMontage chưa hỗ trợ gói clip 9:16; dùng PYH_RENDERER=remotion.')
                 renderer.render(
                     staged_render_input, staged_output, staging_dir,
@@ -2031,7 +2054,8 @@ def _produce_v2_inner(
                     ):
                         if render_input.format_profile == "youtube_long":
                             clip_outputs = render_clips(
-                                load_clip_scenes(layout.artifact_root, storyboard),
+                                series_scenes if series_scenes is not None
+                                else load_clip_scenes(layout.artifact_root, storyboard),
                                 storyboard,
                                 staging_dir,
                                 line_wavs=line_wavs,
@@ -2141,6 +2165,13 @@ def _produce_v2_inner(
                 "generated_visual_sha256": generated_visual_hashes,
                 **({"chapter_parts": list(chapter_parts)} if chapter_parts else {}),
                 **({"clips": clip_outputs} if clip_outputs else {}),
+                **({
+                    "series_plan": series_plan.model_dump(mode="json"),
+                    "series_clip_sha256": {
+                        clip_id: sha256_file(staging_dir / relative)
+                        for clip_id, relative in clip_outputs.items()
+                    },
+                } if series_plan else {}),
                 **({"clip_artifact_sha256": {
                     path.relative_to(staging_dir).as_posix(): sha256_file(path)
                     for clip_id in clip_outputs
@@ -2355,6 +2386,13 @@ def _v2_run_is_valid(
         ):
             return False
         if not all(_clip_qa_is_valid(run_dir, clip_id) for clip_id in manifest["clips"]):
+            return False
+    if "series_plan" in manifest:
+        hashes = manifest.get("series_clip_sha256", {})
+        if not isinstance(hashes, dict) or any(
+            hashes.get(clip_id) != sha256_file(run_dir / relative)
+            for clip_id, relative in manifest.get("clips", {}).items()
+        ):
             return False
     raw_variants = render_input.get("illustration_variants")
     if raw_variants is not None:

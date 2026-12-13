@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from healthvideo.domain.queue import QueueEntry, QueueError
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, QueueEntry, QueueError
 from healthvideo.storage.files import read_yaml
 from healthvideo.storage.queue import (
     add_to_queue,
@@ -33,6 +33,24 @@ def test_add_then_load_roundtrip(tmp_path: Path) -> None:
     raw_yaml = read_yaml(queue_path(tmp_path))
     assert raw_yaml["version"] == 1
     assert raw_yaml["entries"][0]["added"] == "2026-10-22"
+
+
+def test_distribution_survives_both_queue_writers_without_changing_legacy_bytes(tmp_path: Path) -> None:
+    legacy = QueueEntry(slug="legacy", title="Chủ đề cũ", question="Câu hỏi cũ?", added=date(2026, 10, 22))
+    series = legacy.model_copy(update={"slug": "series", "distribution": SERIES_DISTRIBUTION})
+    extra = legacy.model_copy(update={"slug": "extra"})
+    add_to_queue(tmp_path, legacy)
+    path = queue_path(tmp_path)
+    original = path.read_bytes()
+    assert b"distribution:" not in original
+
+    add_to_queue(tmp_path, series)
+    add_to_queue(tmp_path, extra)
+    assert load_queue(tmp_path) == [legacy, series, extra]
+    assert remove_from_queue(tmp_path, "extra") == extra
+    assert read_yaml(path)["entries"][1]["distribution"] == SERIES_DISTRIBUTION
+    assert remove_from_queue(tmp_path, "series") == series
+    assert path.read_bytes() == original
 
 
 def test_duplicate_slug_rejected(tmp_path: Path) -> None:

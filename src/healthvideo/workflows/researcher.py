@@ -18,7 +18,7 @@ import yaml
 
 from healthvideo.agents import invoke_with_failover
 from healthvideo.company import load_company, role_skill_block
-from healthvideo.domain.queue import QueueEntry
+from healthvideo.domain.queue import DEFAULT_DISTRIBUTION, Distribution, QueueEntry
 from healthvideo.domain.topic import RubricScore100, TopicCard, TopicDossier
 from healthvideo.project_codes import project_codes
 from healthvideo.storage.files import read_agent_yaml, read_yaml, write_yaml_atomic
@@ -540,7 +540,10 @@ def sync_reference_sheet(
     }
 
 
-def promote_inbox_topic(root: Path, slug: str, *, doctor_note: str | None = None) -> dict[str, Any]:
+def promote_inbox_topic(
+    root: Path, slug: str, *, doctor_note: str | None = None,
+    distribution: Distribution = DEFAULT_DISTRIBUTION,
+) -> dict[str, Any]:
     """Promote an inbox topic into topics/queue.yaml (doctor/Leader choice A4)."""
     dossier = get_dossier(root, slug)
     note_parts: list[str] = []
@@ -559,6 +562,7 @@ def promote_inbox_topic(root: Path, slug: str, *, doctor_note: str | None = None
         question=dossier.question,
         doctor_note=combined_note,
         added=datetime.now().astimezone().date(),
+        distribution=distribution,
     )
     add_to_queue(root, entry)
     updated = dossier.model_copy(update={"status": "selected", "rejection_reason": None})

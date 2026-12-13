@@ -43,7 +43,7 @@ from healthvideo.domain.evidence import EvidenceClaim, SourceRecord
 from healthvideo.domain.gate_review import GateApprovalRecord
 from healthvideo.domain.hook_outro import CHANNEL_OUTRO_TEXT, OUTRO_TEXT
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.domain.queue import QueueEntry
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, QueueEntry
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import lint_script_style
 from healthvideo.process import process_token
@@ -82,6 +82,7 @@ from healthvideo.workflows import (
     visual_review,
 )
 from healthvideo.workflows.adopt_r5 import r5_active
+from healthvideo.workflows.create_project_v2 import project_distribution
 from healthvideo.workflows.factory_standards import style_a_active
 from healthvideo.workflows.gate_review import (
     MEDICAL_APPROVAL_ARTIFACT,
@@ -116,7 +117,14 @@ from healthvideo.workflows.script_review import (
     revision_notes,
     script_hash,
 )
-from healthvideo.workflows.shorts_plan import SHORTS_PLAN_ARTIFACT, ShortsPlan
+from healthvideo.workflows.shorts_plan import (
+    SERIES_PLAN_ARTIFACT,
+    SHORTS_PLAN_ARTIFACT,
+    ShortsPlan,
+    load_estimated_series_plan,
+    save_estimated_series_plan,
+    shorts_plan_ready,
+)
 from healthvideo.workflows.standards import prompt_block
 from healthvideo.workflows.storyboard_design import (
     anatomy3d_prompt_context,
@@ -414,6 +422,7 @@ PROMPT_FIELDS: tuple[str, ...] = (
     "question",
     "doctor_note",
     "reject_note",
+    "distribution",
 )
 
 
@@ -436,6 +445,9 @@ def render_prompt(
         else step
     )
     text = (PROMPTS_DIR / f"{template}.md").read_text(encoding="utf-8")
+    if fields.get("distribution") != SERIES_DISTRIBUTION:
+        # Only the series workflow needs the distribution-specific paragraph.
+        text = re.sub(r"(?m)^.*\{distribution\}.*\n\n?", "", text)
     if step in _CRITIC_STEPS:
         # The source templates still contain old budget policy. Keep the quality
         # instructions that share those paragraphs and send only Python-owned policy.
@@ -447,6 +459,9 @@ def render_prompt(
         text = text.replace(f"{{{name}}}", replacement)
     if step == "storyboard_design":
         text = f"{text.rstrip()}\n\n{anatomy3d_prompt_context()}\n"
+    if step == "draft" and fields.get("distribution") == SERIES_DISTRIBUTION:
+        text = (f"{text.rstrip()}\n\nDạng dự án là youtube_tiktok_series. Chỉ viết lời bản dài, "
+                "không viết dòng clip_hook hoặc clip_outro. Xưởng tự chia phần.\n")
     if step in {"draft", "script_review", "revise_medical"}:
         for name in ("style_examples.vi.md", "ai_writing_signs.vi.md"):
             examples_path = PROMPTS_DIR / name
@@ -1300,6 +1315,7 @@ def _build_step_prompt(
         "title": entry.title,
         "question": entry.question,
         "doctor_note": entry.doctor_note or "",
+        "distribution": project_distribution(project_dir),
     }
     if step.startswith("revise_") or step in {"draft", "script_review", "storyboard_design"}:
         prompt_fields["reject_note"] = deps.reject_note(project_dir) or ""
@@ -1836,7 +1852,8 @@ def _missing_shorts_handoff(
     entry: QueueEntry,
     deps: RunDeps,
 ) -> bool:
-    if not (project_dir / "project.yaml").is_file():
+    if (not (project_dir / "project.yaml").is_file()
+            or project_distribution(project_dir) == SERIES_DISTRIBUTION):
         return False
     try:
         rev = resolve_project_layout(project_dir).artifact_root
@@ -2169,6 +2186,16 @@ def _run_agent_invocation(
     from healthvideo.workflows import storyboard_parts
 
     revision = _active_revision_id(project_dir)
+    if step == "shorts_plan" and project_distribution(project_dir) == SERIES_DISTRIBUTION:
+        try:
+            save_estimated_series_plan(project_dir)
+        except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+            failure = incidents.exception_incident(exc, revision=revision, station=step)
+            reason = f"Không tính được kế hoạch bộ phần: {_sanitize_reason(exc)}"
+            if mark_blocked_on_failure:
+                _mark_blocked(root, entry.slug, reason, report, failure=failure, station=step)
+            return "blocked", None, None, {"error": reason, "incident": failure}
+        return "ok", None, None, None
     if loop := dispatch_policy.agent_loop_action(root, entry.slug, revision, step):
         exit_action = dispatch_policy.prepare_exit(root, entry.slug, loop)
         return "blocked", None, None, {"error": exit_action.reason, "incident": exit_action.incident}
@@ -3432,6 +3459,12 @@ def _shorts_plan_validation_problem(project_dir: Path) -> str | None:
     revision_root, root_err = _revision_root_or_error(project_dir)
     if revision_root is None:
         return f"{SHORTS_PLAN_ARTIFACT} chưa hợp lệ ({root_err})"
+    if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+        try:
+            load_estimated_series_plan(revision_root)
+        except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+            return f"{SERIES_PLAN_ARTIFACT} chưa hợp lệ: {_sanitize_reason(exc)}"
+        return None
     plan_path = revision_root / SHORTS_PLAN_ARTIFACT
     if not plan_path.is_file():
         return f"thiếu {SHORTS_PLAN_ARTIFACT}"
@@ -3472,8 +3505,10 @@ def _diagnose_shorts_plan_error(project_dir: Path) -> str:
 def _existing_invalid_shorts_plan(deps: RunDeps, project_dir: Path) -> bool:
     """Missing plans keep the original visual-first order for new projects."""
     revision_root, _ = _revision_root_or_error(project_dir)
+    artifact = (SERIES_PLAN_ARTIFACT if project_distribution(project_dir) == SERIES_DISTRIBUTION
+                else SHORTS_PLAN_ARTIFACT)
     return (revision_root is not None
-            and (revision_root / SHORTS_PLAN_ARTIFACT).is_file()
+            and (revision_root / artifact).is_file()
             and not deps.shorts_plan_ready(project_dir))
 
 
@@ -4421,6 +4456,10 @@ def _run_topic(
                     step = "research"  # no expert brief yet or open questions: research is not finished
                 if forced_step:
                     step = forced_step
+                if (step == "submit_medical" and state == WorkflowState.DRAFT_READY
+                        and project_distribution(project_dir) == SERIES_DISTRIBUTION
+                        and not shorts_plan_ready(project_dir)):
+                    step = "shorts_plan"
                 rewriting = step == "draft" and state == WorkflowState.DRAFT_READY
 
                 if steps_taken >= max_steps_per_topic:

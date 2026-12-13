@@ -1422,6 +1422,7 @@ def overview(
     lead_days: list[float] = []
 
     from healthvideo.workflows.adopt_r5 import r5_active
+    from healthvideo.workflows.create_project_v2 import project_distribution
 
     for path, project in factory.projects(root):
         note = _blocked_note(root, path, project)
@@ -1574,6 +1575,7 @@ def overview(
             'slug': path.name,
             'code': codes[path.name],
             'title': title,
+            'distribution': project_distribution(path),
             'stage_index': stage_index(project),
             'stage': stage_index(project),
             'state': project.state.value,
@@ -3244,6 +3246,7 @@ def _projects_sig(root: Path, *, deep_revisions: bool = False) -> tuple:
             _stat_sig(pdir / 'blocked-reason.md'),
         ]
         if deep_revisions:
+            row.append(_stat_sig(pdir / 'distribution.yaml'))
             revs_dir = pdir / 'revisions'
             if revs_dir.is_dir():
                 row.append(_stat_sig(revs_dir))

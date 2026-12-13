@@ -455,9 +455,12 @@ def submission_fingerprint(root: Path, project: Path, state: WorkflowState, step
     from healthvideo.workflows import runner
 
     revision = project / "revisions" / runner._active_revision_id(project)
+    patterns = _SUBMISSION_OUTPUTS.get(step, ())
+    if step == "shorts_plan":
+        patterns = (_shorts_plan_artifact(revision),)
     outputs = {
         path.relative_to(revision).as_posix(): sha256_file(path)
-        for pattern in _SUBMISSION_OUTPUTS.get(step, ()) for path in revision.glob(pattern)
+        for pattern in patterns for path in revision.glob(pattern)
         if path.is_file()
     }
     if step == "produce":
@@ -493,10 +496,21 @@ def review_status(revision: Path, stage: str) -> dict:
     return review_budget.review_budget_status(revision, stage)
 
 
+def _shorts_plan_artifact(revision: Path) -> str:
+    from healthvideo.domain.queue import SERIES_DISTRIBUTION
+    from healthvideo.workflows.create_project_v2 import revision_distribution
+    from healthvideo.workflows.shorts_plan import (
+        SERIES_PLAN_ARTIFACT,
+        SHORTS_PLAN_ARTIFACT,
+    )
+
+    return SERIES_PLAN_ARTIFACT if revision_distribution(revision) == SERIES_DISTRIBUTION else SHORTS_PLAN_ARTIFACT
+
+
 def _invalid_shorts(project: Path, revision: Path) -> bool:
     from healthvideo.workflows import shorts_plan
 
-    path = revision / "posts/shorts-plan.yaml"
+    path = revision / _shorts_plan_artifact(revision)
     if not path.is_file():
         return False
     try:

@@ -10,19 +10,25 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from healthvideo.domain.clip_plan import (
+    CTA_FRAMES,
     FPS,
     MAX_CLIP_FRAMES,
     ClipPlan,
     ClipSpec,
+    build_series_plan,
     resolve_clip_scenes,
+    resolve_series_scenes,
     validate_clip_plan,
 )
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import Nonblank
 from healthvideo.domain.hook_outro import narration_matches_script
+from healthvideo.domain.project_v2 import WorkflowState
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.storage.files import (
@@ -32,10 +38,12 @@ from healthvideo.storage.files import (
     write_yaml_atomic,
 )
 from healthvideo.storage.revision_lock import revision_lock
+from healthvideo.workflows.create_project_v2 import project_distribution
 from healthvideo.workflows.draft import _project
 from healthvideo.workflows.incidents import IncidentError, ValidationIncidentError
 
 SHORTS_PLAN_ARTIFACT = "posts/shorts-plan.yaml"
+SERIES_PLAN_ARTIFACT = "posts/series-plan.yaml"
 _CLAIM_REF_RE = re.compile(r"\[claim:([^\]]+)\]")
 STYLE_A_MASCOT_MAX_WIDTH_PERCENT = 28.0
 STYLE_A_SUBTITLE_POSITION = "bottom_center"
@@ -177,6 +185,61 @@ def _load_ledger_claims(revision: Path) -> dict[str, EvidenceClaim]:
             EvidenceClaim.model_validate(item) for item in ledger.get("claims", [])
         )
     }
+
+
+def plan_series_for_timing(revision: Path, storyboard: Storyboard) -> ClipPlan:
+    """Dựng bộ phần theo storyboard đã mang timing ước lượng hoặc timing TTS."""
+    return build_series_plan(storyboard, _load_ledger_claims(revision))
+
+
+def save_estimated_series_plan(project_dir: Path) -> Path:
+    """Ghi kế hoạch để xem trước cổng y khoa, với cùng bộ tính thời lượng P1."""
+    from healthvideo.render.timing import (
+        calibrated_rate,
+        estimate_line_ms,
+        retime_storyboard,
+    )
+    from healthvideo.workflows.voice_preview import draft_line_ms
+
+    if project_distribution(project_dir) != SERIES_DISTRIBUTION:
+        raise ValueError("Chỉ dự án youtube_tiktok_series mới có kế hoạch bộ phần")
+    project = _project(project_dir)
+    revision = project_dir / "revisions" / project.active_revision
+    with revision_tx_lock(revision):
+        pre_gate = project.state in {WorkflowState.DRAFT_READY, WorkflowState.AWAITING_MEDICAL_REVIEW}
+        _verify_medical_gate(revision, require_medical_approval=not pre_gate)
+        script = Script.model_validate(read_yaml(revision / "script/script.yaml"))
+        board = Storyboard.model_validate(read_yaml(revision / "storyboard/storyboard.yaml"))
+        measured = None
+        if board.quality_profile == "r5_v1" and calibrated_rate(project_dir, script.language) is None:
+            measured = draft_line_ms(project_dir, script)
+        timing = measured if measured is not None else estimate_line_ms(script, project_dir)
+        timed, _ = retime_storyboard(board, timing)
+        plan = plan_series_for_timing(revision, timed)
+        target = revision / SERIES_PLAN_ARTIFACT
+        write_yaml_atomic(target, {
+            "revision_hash": _revision_hash(revision),
+            "plan": plan.model_dump(mode="json"),
+            "duration_frames": {
+                key: sum(scene.duration_frames for scene in scenes) + CTA_FRAMES
+                for key, scenes in resolve_series_scenes(plan, timed).items()
+            },
+        })
+        return target
+
+
+def load_estimated_series_plan(revision: Path) -> ClipPlan:
+    """Đọc kế hoạch dự kiến cho đúng bản kịch bản và storyboard hiện hành."""
+    try:
+        data = read_yaml(revision / SERIES_PLAN_ARTIFACT)
+    except yaml.YAMLError as error:
+        raise ValueError("Kế hoạch bộ phần không đọc được") from error
+    if data.get("revision_hash") != _revision_hash(revision):
+        raise ValueError("Kế hoạch bộ phần đã cũ so với kịch bản hoặc storyboard")
+    plan = ClipPlan.model_validate(data.get("plan"))
+    board = Storyboard.model_validate(read_yaml(revision / "storyboard/storyboard.yaml"))
+    resolve_series_scenes(plan, board)
+    return plan
 
 
 def _validate_locked_clip_ranges(revision: Path, plan: ClipPlan) -> None:
@@ -324,6 +387,8 @@ def load_effective_clip_specs(
 
 def save_shorts_plan(project_dir: Path, file_path: Path) -> Path:
     """Validate a shorts plan against storyboard, ledger and clip-plan rules, then save atomically."""
+    if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+        raise ValueError("Kế hoạch bộ phần do xưởng tính trực tiếp từ storyboard")
     project = _project(project_dir)
     revision = project_dir / "revisions" / project.active_revision
     with revision_tx_lock(revision):
@@ -375,6 +440,11 @@ def shorts_plan_ready(project_dir: Path) -> bool:
         project = _project(project_dir)
         revision = project_dir / "revisions" / project.active_revision
         with revision_tx_lock(revision):
+            if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+                pre_gate = project.state in {WorkflowState.DRAFT_READY, WorkflowState.AWAITING_MEDICAL_REVIEW}
+                _verify_medical_gate(revision, require_medical_approval=not pre_gate)
+                load_estimated_series_plan(revision)
+                return True
             target = revision / SHORTS_PLAN_ARTIFACT
             if not target.is_file():
                 return False

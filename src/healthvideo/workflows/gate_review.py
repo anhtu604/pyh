@@ -43,7 +43,7 @@ from healthvideo.domain.license_ledger import (
     validate_license_ledger,
 )
 from healthvideo.domain.long_form import long_form_scenes
-from healthvideo.domain.outline import Outline
+from healthvideo.domain.outline import Outline, validate_outline
 from healthvideo.domain.posts import (
     PostSet,
     chapter_timestamps_from_timing,
@@ -53,6 +53,7 @@ from healthvideo.domain.posts import (
 )
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.quality_standards import QualityReport, validate_r5_contract
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import (
     _POST_MEDICAL_GATE_STATES,
@@ -89,6 +90,10 @@ from healthvideo.visuals.medanim_assets import (
     load_asset_catalog,
 )
 from healthvideo.workflows.citations import resolve_citations
+from healthvideo.workflows.create_project_v2 import (
+    DISTRIBUTION_ARTIFACT,
+    revision_distribution,
+)
 from healthvideo.workflows.long_form import (
     CLIP_PLAN_ARTIFACT,
     OUTLINE_ARTIFACT,
@@ -537,13 +542,18 @@ def medical_reviewed_paths(revision_root: Path) -> dict[str, Path]:
     }
     if (revision_root / 'workflow/standards.yaml').is_file():
         paths['workflow/standards.yaml'] = revision_root / 'workflow/standards.yaml'
+    series = revision_distribution(revision_root) == SERIES_DISTRIBUTION
+    if series:
+        # Bác sĩ duyệt dạng phân phối và lời đọc. Ranh giới phần được tính lại
+        # từ thời lượng TTS nên chỉ bản dựng và cổng video ràng buộc ranh giới.
+        paths[DISTRIBUTION_ARTIFACT] = revision_root.parent.parent / DISTRIBUTION_ARTIFACT
     manifest_path = paths["assets/asset-manifest.yaml"]
     storyboard_path = paths["storyboard/storyboard.yaml"]
     if (
         storyboard_path.is_file()
         and read_yaml(storyboard_path).get("format_profile") == "youtube_long"
     ):
-        for name in (OUTLINE_ARTIFACT, CLIP_PLAN_ARTIFACT):
+        for name in (OUTLINE_ARTIFACT,) if series else (OUTLINE_ARTIFACT, CLIP_PLAN_ARTIFACT):
             paths[name] = revision_root / name
     if manifest_path.is_file():
         manifest = load_asset_manifest(manifest_path)
@@ -911,7 +921,8 @@ def approve_gate(
         script = Script.model_validate(read_yaml(revision_root / "script/script.yaml"))
         from healthvideo.domain.clip_plan import validate_clip_script
 
-        validate_clip_script(script, storyboard)
+        distribution = revision_distribution(revision_root)
+        validate_clip_script(script, storyboard, distribution=distribution)
         if storyboard.quality_profile == "r5_v1":
             validate_r5_contract(storyboard, script)
             # Same timing source as submission (measured draft voice, else estimate); a raw
@@ -921,8 +932,20 @@ def approve_gate(
             validate_estimated_layout(project_dir, script, storyboard, manifest)
         validate_hook_outro(script, storyboard, require_brand=True, allow_line_references=True)
         if storyboard.format_profile == "youtube_long":
-            # The medical approval record does not exist yet while this gate is being approved.
-            load_clip_scenes(revision_root, storyboard, require_medical_approval=False)
+            if distribution == SERIES_DISTRIBUTION:
+                from healthvideo.workflows.shorts_plan import (
+                    save_estimated_series_plan,
+                    shorts_plan_ready,
+                )
+
+                ledger = read_yaml(revision_root / "evidence/ledger.yaml")
+                outline = Outline.model_validate(read_yaml(revision_root / OUTLINE_ARTIFACT))
+                validate_outline(outline, storyboard, {claim["id"] for claim in ledger.get("claims", [])})
+                if not shorts_plan_ready(project_dir):
+                    save_estimated_series_plan(project_dir)
+            else:
+                # The medical approval record does not exist yet while this gate is being approved.
+                load_clip_scenes(revision_root, storyboard, require_medical_approval=False)
         referenced_storyboard_assets(revision_root, with_shot_illustrations(storyboard, manifest), manifest)
         if script.format_profile == "hook_outro_v1" or any(
             scene.source_card is not None or scene.on_screen_text is not None

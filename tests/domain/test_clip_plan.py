@@ -3,8 +3,11 @@ from pydantic import ValidationError
 
 from healthvideo.domain.clip_plan import (
     CTA_FRAMES,
+    FPS,
     MAX_CLIP_FRAMES,
+    SERIES_MIN_FRAMES,
     ClipPlan,
+    build_series_plan,
     validate_clip_plan,
 )
 from healthvideo.domain.evidence import EvidenceClaim
@@ -36,6 +39,68 @@ def _claim(claim_id: str, caveats: list[str]) -> EvidenceClaim:
 
 
 CLAIMS = {"C01": _claim("C01", ["C02"]), "C02": _claim("C02", [])}
+
+# Đọc ngày 2026-12-13 từ storyboard dự án hóc xương cá, revision 002.
+# Chỉ giữ chapter_id và duration_frames của bản dài; chuẩn hóa tổng vào từng ca kiểm.
+FISHBONE_CHAPTER_FRAMES = (
+    (199, 263, 276, 339),
+    (349, 366, 347, 359),
+    (330, 340, 359, 327, 355, 369, 313),
+    (336, 380, 346, 373, 367),
+    (375, 420, 409, 367, 322, 403, 330, 406, 375),
+    (375, 330, 394, 357, 397, 357, 352, 330, 394, 316, 316, 377, 342, 262),
+)
+
+
+def _series_board(seconds: int, chapters: tuple[tuple[int, ...], ...]) -> Storyboard:
+    scenes = []
+    source_total = sum(map(sum, chapters))
+    start = source_end = 0
+    for chapter_index, chapter in enumerate(chapters, 1):
+        for frames in chapter:
+            source_end += frames
+            end = round(source_end / source_total * seconds * FPS)
+            index = len(scenes) + 1
+            scenes.append(Scene(
+                id=f"S{index:02d}", chapter_id=f"CH{chapter_index:02d}",
+                start_frame=start, duration_frames=end - start, visual="whiteboard",
+                narration=f"Lời đọc mẫu cảnh {index}", on_screen_text=f"Cảnh thử {index}",
+            ))
+            start = end
+    return Storyboard(title="Kịch bản thử bộ phần", format_profile="youtube_long", scenes=tuple(scenes))
+
+
+@pytest.mark.parametrize(("seconds", "chapters", "parts"), [
+    (900, FISHBONE_CHAPTER_FRAMES, 6),
+    (120, FISHBONE_CHAPTER_FRAMES[:2], 1),
+])
+def test_series_covers_long_form_within_duration_bounds(seconds, chapters, parts):
+    board = _series_board(seconds, chapters)
+    plan = build_series_plan(board, {})
+    assert plan == build_series_plan(board, {})
+    assert len(plan.clips) == parts
+    resolved = validate_clip_plan(plan, board, {}, require_style_a=True)
+    assert [scene for scenes in resolved.values() for scene in scenes] == list(board.scenes)
+    lengths = [sum(scene.duration_frames for scene in scenes) + CTA_FRAMES for scenes in resolved.values()]
+    assert all(SERIES_MIN_FRAMES <= frames <= MAX_CLIP_FRAMES for frames in lengths)
+    assert max(lengths) - min(lengths) < 40 * FPS
+    for index, clip in enumerate(plan.clips, 1):
+        assert (clip.series_index, clip.series_total) == (index, parts)
+        assert clip.hook_scene_id is clip.outro_scene_id is None
+
+
+def test_series_prefers_chapter_boundary_when_balanced():
+    board = _series_board(300, ((100, 100, 100), (100, 100, 100)))
+    assert [part.last_scene_id for part in build_series_plan(board, {}).clips] == ["S03", "S06"]
+
+
+def test_series_limit_does_not_expand_excerpt_plan():
+    board = _series_board(1200, ((100,) * 35,))
+    parts = build_series_plan(board, {}).clips
+    assert len(parts) == 7
+    raw_clips = [part.model_dump(mode="json", exclude={"series_index", "series_total"}) for part in parts]
+    with pytest.raises(ValidationError, match="tối đa 6 clip"):
+        ClipPlan.model_validate({"clips": raw_clips})
 
 
 def test_r5_vertical_clip_preserves_opt_in_and_contract():

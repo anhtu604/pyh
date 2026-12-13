@@ -15,3 +15,12 @@ def test_bad_slug_rejected(bad_slug: str) -> None:
             question="Ăn mặn ảnh hưởng thế nào đến huyết áp?",
             added=date(2026, 10, 22),
         )
+
+
+def test_distribution_is_serialized_only_for_series():
+    raw = {"slug": "topic-thu", "title": "Tiêu đề", "question": "Câu hỏi", "added": "2026-12-13"}
+    legacy = QueueEntry.model_validate(raw)
+    assert legacy.distribution == "youtube_clips"
+    assert legacy.model_dump(mode="json") == {**raw, "doctor_note": None}
+    series = QueueEntry.model_validate({**raw, "distribution": "youtube_tiktok_series"})
+    assert series.model_dump(mode="json")["distribution"] == "youtube_tiktok_series"

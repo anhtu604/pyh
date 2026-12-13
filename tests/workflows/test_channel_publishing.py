@@ -7,7 +7,9 @@ import pytest
 
 from healthvideo.workflows import channel_publishing as pub
 from healthvideo.workflows.package import package_project
+from tests.helpers import submit_video_fixture
 from tests.workflows.test_package import _v2_video_approved_project
+from tests.workflows.test_produce_long_form import REVIEWED_AT, produce_series_fixture
 
 
 @pytest.fixture
@@ -44,6 +46,53 @@ def test_preview_and_tampered_package(approved):
     asset.write_bytes(b'tampered')
     with pytest.raises(ValueError, match='hash'):
         pub.publication_preview(root, slug, 'youtube')
+
+
+def test_series_package_and_out_of_order_preview_does_not_block(tmp_path, monkeypatch):
+    from healthvideo.storage.files import read_yaml
+    from healthvideo.workflows.gate_review import approve_gate
+
+    project, _ = produce_series_fixture(tmp_path / 'projects', monkeypatch)
+    slug = read_yaml(project / 'project.yaml')['slug']
+    project = project.rename(project.with_name(slug))
+    submit_video_fixture(project)
+    approve_gate(project, pub.GateKind.VIDEO, reviewer='BS thử', now=REVIEWED_AT)
+    package = package_project(project)
+    parts = read_yaml(package / 'series.yaml')['parts']
+    assert [(item['clip_id'], item['series_index'], item['series_total']) for item in parts] == [
+        ('CL01', 1, 2), ('CL02', 2, 2),
+    ]
+    manifest = json.loads((package / 'manifest.json').read_text(encoding='utf-8'))
+    assert manifest['payload_sha256']['series.yaml'] == pub.sha256_file(package / 'series.yaml')
+
+    first_title = read_yaml(package / 'posts.yaml')['youtube_titles'][0]
+    account = {'account_id': 'acct', 'connected': True}
+    fake = SimpleNamespace(
+        connection_status=lambda root: {'accounts': {'youtube': account, 'tiktok': account}},
+        authorized_account=lambda *a, **k: {**account, 'access_token': 'token'},
+        store_publication_secret=lambda *a: None,
+    )
+    monkeypatch.setattr(pub, '_connections', lambda: fake)
+    monkeypatch.setattr(pub, '_tt', lambda *a: {'privacy_level_options': ['SELF_ONLY']})
+    root = project.parent.parent
+    preview = pub.publication_preview(root, slug, 'youtube', 'CL02')
+    assert preview['title'] == first_title + ' (Phần 2/2)'
+    assert preview['caption'] == parts[1]['caption']
+    assert 'Phần 1/2' in preview['warnings'][0]
+    assert pub.publication_preview(root, slug, 'tiktok', 'CL02')['title'] == preview['title']
+
+    replies = iter([
+        (200, {'Location': 'https://www.googleapis.com/upload/session'}, {}),
+        (200, {}, {'id': 'clip2'}),
+        (200, {'Location': 'https://www.googleapis.com/upload/session'}, {}),
+        (200, {}, {'id': 'clip1'}),
+    ])
+    monkeypatch.setattr(pub, '_request', lambda *a, **k: next(replies))
+    options = {'platform': 'youtube', 'confirmed': True, 'expected_account_id': 'acct', 'privacy': 'private'}
+    assert _publish(root, slug, clip_id='CL02', **options)['status'] == 'posted'
+    assert _publish(root, slug, clip_id='CL01', **options)['status'] == 'posted'
+    assert pub.publication_preview(root, slug, 'youtube', 'CL02')['warnings'] == []
+    assert 'Phần 1/2' in pub.publication_preview(root, slug, 'tiktok', 'CL02')['warnings'][0]
 
 
 @pytest.mark.parametrize('slug,clip', [('../bad', None), ('valid-slug', '../clip'), ('valid-slug', 'C:evil')])

@@ -3,11 +3,15 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from healthvideo.agents import AgentResult
+from healthvideo.domain.queue import DEFAULT_DISTRIBUTION, SERIES_DISTRIBUTION
 from healthvideo.domain.topic import RubricScore100
 from healthvideo.storage.files import write_yaml_atomic
 from healthvideo.storage.queue import load_queue
 from healthvideo.workflows import researcher
+from healthvideo.workflows.create_project_v2 import project_distribution
 from healthvideo.workflows.factory_deps import create_project
 
 NOW = datetime(2026, 11, 15, 9, 30, tzinfo=UTC)
@@ -77,7 +81,8 @@ def test_sync_reference_sheet_scores_tabs_and_preserves_decisions(tmp_path: Path
     assert reloaded.rejection_reason == "Trùng chủ đề cũ"
 
 
-def test_promote_inbox_topic_and_create_project_copies_dossier(tmp_path: Path):
+@pytest.mark.parametrize("distribution", [None, SERIES_DISTRIBUTION])
+def test_promote_inbox_topic_and_create_project_copies_dossier(tmp_path: Path, distribution):
     def fake_fetcher(url: str) -> str:
         if "gid=728612942" in url:
             return (
@@ -91,14 +96,17 @@ def test_promote_inbox_topic_and_create_project_copies_dossier(tmp_path: Path):
     res = researcher.sync_reference_sheet(tmp_path, fetcher=fake_fetcher, now=lambda: NOW)
     slug = res["items"][0]["slug"]
 
-    promoted = researcher.promote_inbox_topic(tmp_path, slug, doctor_note="Nhấn mạnh tuân thủ thuốc.")
+    selection = {"distribution": distribution} if distribution else {}
+    promoted = researcher.promote_inbox_topic(tmp_path, slug, doctor_note="Nhấn mạnh tuân thủ thuốc.", **selection)
     assert promoted["dossier"]["status"] == "selected"
 
     entries = load_queue(tmp_path)
     assert [e.slug for e in entries] == [slug]
+    assert entries[0].distribution == (distribution or DEFAULT_DISTRIBUTION)
     assert "Nhấn mạnh tuân thủ thuốc." in (entries[0].doctor_note or "")
 
     project_dir = create_project(tmp_path, entries[0])
+    assert project_distribution(project_dir) == entries[0].distribution
     copied = project_dir / "revisions/001/topic/dossier.yaml"
     assert copied.is_file()
     assert "PMID 4242" in copied.read_text(encoding="utf-8")

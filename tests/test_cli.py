@@ -927,6 +927,19 @@ def test_topic_queue_and_status(tmp_path):
     assert "create" in result.output
 
 
+def test_topic_add_distribution(tmp_path):
+    from healthvideo.storage.queue import load_queue
+
+    args = ["topic", "add", "--slug", "series-test", "--title", "Series", "--question", "Series?",
+            "--root", str(tmp_path), "--distribution"]
+    invalid = runner.invoke(app, [*args, "other"])
+    assert invalid.exit_code == 2
+    assert load_queue(tmp_path) == []
+    added = runner.invoke(app, [*args, "youtube_tiktok_series"])
+    assert added.exit_code == 0, added.output
+    assert load_queue(tmp_path)[0].distribution == "youtube_tiktok_series"
+
+
 def test_run_empty_queue_exits_zero(tmp_path):
     result = runner.invoke(app, ["run", "--root", str(tmp_path)])
     assert result.exit_code == 0

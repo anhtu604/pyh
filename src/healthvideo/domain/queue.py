@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+Distribution = Literal["youtube_clips", "youtube_tiktok_series"]
+DEFAULT_DISTRIBUTION: Distribution = "youtube_clips"
+SERIES_DISTRIBUTION: Distribution = "youtube_tiktok_series"
 
 
 class QueueError(ValueError):
@@ -19,3 +24,6 @@ class QueueEntry(BaseModel):
     question: str = Field(min_length=1)
     doctor_note: str | None = None
     added: date
+    distribution: Distribution = Field(
+        default=DEFAULT_DISTRIBUTION, exclude_if=lambda value: value == DEFAULT_DISTRIBUTION,
+    )

@@ -1,6 +1,8 @@
 # Bước: Soạn bài đăng đa kênh (`posts`)
 
 ## Bối cảnh
+Dạng dự án do xưởng cấp là `{distribution}`. Nếu dự án là `youtube_tiktok_series`, chỉ soạn bài đăng dựa trên nội dung bản dài đã duyệt. Bỏ qua yêu cầu đọc `clip-plan.yaml` và để `clip_captions: {}`. Xưởng lấy tiêu đề/mô tả bản dài để tạo tiêu đề và chú thích TikTok/Shorts theo thứ tự. Không viết hook, outro, lời/cảnh `clip_only` hay chọn điểm cắt cho từng phần.
+
 - Project: `{project}`
 - Slug: `{slug}`
 - Chủ đề: `{title}`

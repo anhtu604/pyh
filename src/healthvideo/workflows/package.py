@@ -17,10 +17,12 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
+from healthvideo.domain.clip_plan import ClipSpec, series_render_plan
 from healthvideo.domain.evidence import EvidenceClaim, SourceRecord
 from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
 from healthvideo.domain.posts import CLAIM_REF, PostSet, validate_style_a_thumbnail
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import Storyboard
@@ -40,6 +42,7 @@ from healthvideo.storage.files import (
 )
 from healthvideo.storage.project_layout import ProjectLayout, resolve_project_layout
 from healthvideo.workflows.citations import resolve_citations
+from healthvideo.workflows.create_project_v2 import revision_distribution
 from healthvideo.workflows.factory_standards import style_a_active
 from healthvideo.workflows.gate_review import (
     POSTS_ARTIFACT,
@@ -55,6 +58,7 @@ SOURCES_NAME = "sources.md"
 POSTS_YAML_NAME = "posts.yaml"
 POSTS_MD_NAME = "posts.md"
 PACKAGE_MANIFEST_NAME = "manifest.json"
+SERIES_PACKAGE_NAME = "series.yaml"
 PROJECT_MANIFEST_NAME = "project.yaml"
 DISCLAIMER = (
     "Nội dung chỉ mang tính thông tin chung, không thay thế khám, chẩn đoán "
@@ -127,6 +131,13 @@ def _package_v2(layout: ProjectLayout) -> Path:
     render_manifest = json.loads(
         render_manifest_path.read_text(encoding="utf-8")
     )
+    series = series_render_plan(render_manifest)
+    if bool(series) != (revision_distribution(layout.artifact_root) == SERIES_DISTRIBUTION):
+        raise ValueError("Kế hoạch bản dựng không khớp dạng phân phối đã duyệt")
+    if series:
+        _require_approved_hash(
+            video_approval, "renders/render-manifest.json", canonical_json_hash(render_manifest),
+        )
     render_input_data = json.loads(
         render_input_path.read_text(encoding="utf-8")
     )
@@ -186,6 +197,21 @@ def _package_v2(layout: ProjectLayout) -> Path:
         write_text_atomic(staging_dir / POSTS_MD_NAME, _posts_markdown(posts))
         if subtitles is not None:
             write_text_atomic(staging_dir / SUBTITLES_NAME, subtitles)
+        parts = {clip.id: clip for clip in series.clips} if series else {}
+        if series:
+            write_yaml_atomic(staging_dir / SERIES_PACKAGE_NAME, {
+                "distribution": series.distribution,
+                "parts": [
+                    {
+                        "clip_id": clip.id,
+                        "series_index": clip.series_index,
+                        "series_total": clip.series_total,
+                        "asset": render_manifest["clips"][clip.id],
+                        **series_part_copy(posts, clip),
+                    }
+                    for clip in series.clips
+                ],
+            })
         for clip_id, relative in render_manifest.get("clips", {}).items():
             # Gate 2 freshness above binds these final MP4 bytes.
             clip_dir = staging_dir / "clips"
@@ -195,9 +221,11 @@ def _package_v2(layout: ProjectLayout) -> Path:
                 f"renders/{relative}"
             ):
                 raise ValueError("packaged clip does not match current video approval")
+            part_copy = series_part_copy(posts, parts[clip_id]) if clip_id in parts else None
             write_text_atomic(
                 clip_dir / f"{clip_id}.caption.txt",
-                _caption(script, citations) + "\n<YOUTUBE_URL>\n",
+                f"{part_copy['title']}\n\n{part_copy['caption']}\n" if part_copy
+                else _caption(script, citations) + "\n<YOUTUBE_URL>\n",
             )
         write_text_atomic(
             staging_dir / PACKAGE_MANIFEST_NAME,
@@ -507,6 +535,37 @@ def _source_fields(record: SourceRecord) -> list[str]:
     return [f"- {label}: {value}" for label, value in fields if value is not None]
 
 
+def series_part_title(title: str, clip: ClipSpec) -> str:
+    suffix = f" (Phần {clip.series_index}/{clip.series_total})"
+    base = CLAIM_REF.sub("", title).strip()
+    limit = 100 - len(suffix)
+    if len(base) > limit:
+        boundary = base.rfind(" ", 0, limit + 1)
+        base = base[:boundary if boundary > 0 else limit].rstrip()
+    return base + suffix
+
+
+def series_part_copy(posts: PostSet, clip: ClipSpec, title_index: int = 0) -> dict[str, str]:
+    """Tạo tiêu đề và chú thích dùng chung từ bài đăng đã duyệt."""
+    title = series_part_title(posts.youtube_titles[title_index], clip)
+    description = CLAIM_REF.sub("", posts.youtube_description).strip()
+    # Giữ nguyên câu/đoạn hoàn chỉnh để phần rút gọn không cắt mất điều kiện của câu.
+    paragraphs = re.split(r"\n\s*\n", description)
+    caption = paragraphs[0].strip()
+    cap = 2200 - len(title) - 2  # TikTok nhận tiêu đề và chú thích trong cùng trường.
+    if len(caption) > cap:
+        sentences = re.split(r"(?<=[.!?…])\s+", caption)
+        caption = ""
+        for sentence in sentences:
+            candidate = f"{caption} {sentence}".strip()
+            if len(candidate) > cap:
+                break
+            caption = candidate
+    if not caption:
+        caption = title.rsplit(" (Phần ", 1)[0]
+    return {"title": title, "caption": caption}
+
+
 def _posts_markdown(posts: PostSet) -> str:
     """Write a readable Markdown summary of the approved multi-channel posts."""
     lines: list[str] = [
@@ -589,6 +648,8 @@ def _manifest_json(
             "video": _approval_binding(video_approval),
         },
         "payload_sha256": {
+            **({SERIES_PACKAGE_NAME: sha256_file(staging_dir / SERIES_PACKAGE_NAME)}
+               if (staging_dir / SERIES_PACKAGE_NAME).is_file() else {}),
             **({SUBTITLES_NAME: sha256_file(staging_dir / SUBTITLES_NAME)}
                if (staging_dir / SUBTITLES_NAME).is_file() else {}),
             **({'workflow/standards.yaml': sha256_file(staging_dir / 'workflow/standards.yaml')}

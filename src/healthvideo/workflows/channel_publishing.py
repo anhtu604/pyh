@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from healthvideo.domain.clip_plan import series_render_plan
 from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.posts import PostSet
 from healthvideo.domain.project_v2 import WorkflowState
@@ -91,20 +92,40 @@ def _validated(root, slug, platform, clip_id, title_index):
     digest = sha256_file(asset)
     if manifest.get('payload_sha256', {}).get(relative) != digest:
         raise ValueError('Asset missing from package manifest')
+    part = None
+    previous_part = None
     if clip_id:
         renders = json.loads((rev / 'renders/render-manifest.json').read_text(encoding='utf-8'))
         original = renders.get('clips', {}).get(clip_id)
         if not original:
             raise ValueError('Clip missing from approved render manifest')
         original = 'renders/' + original
+        series = series_render_plan(renders)
+        if series:
+            package._require_approved_hash(
+                approvals['video'], 'renders/render-manifest.json', canonical_json_hash(renders),
+            )
+            index = next(i for i, candidate in enumerate(series.clips) if candidate.id == clip_id)
+            part = series.clips[index]
+            if index:
+                prior_id = series.clips[index - 1].id
+                prior_path = 'renders/' + renders['clips'][prior_id]
+                previous_part = {'clip_id': prior_id, 'sha256': approvals['video'].artifact_hashes[prior_path]}
     else:
         original = 'renders/video.mp4'
     package._require_approved_hash(approvals['video'], original, digest)
-    caption = (getattr(posts.clip_captions[clip_id], 'tiktok' if platform == 'tiktok' else 'shorts')
-               if clip_id else posts.youtube_description)
+    if part:
+        copy = package.series_part_copy(posts, part, title_index)
+    else:
+        caption = (getattr(posts.clip_captions[clip_id], 'tiktok' if platform == 'tiktok' else 'shorts')
+                   if clip_id else posts.youtube_description)
+        copy = {'title': package.CLAIM_REF.sub('', posts.youtube_titles[title_index]),
+                'caption': package.CLAIM_REF.sub('', caption)}
     public = {'platform': platform, 'slug': slug, 'revision': layout.manifest.active_revision,
-              'clip_id': clip_id, 'sha256': digest, 'title': package.CLAIM_REF.sub('', posts.youtube_titles[title_index]),
-              'caption': package.CLAIM_REF.sub('', caption), 'tags': list(posts.youtube_tags), 'gates_current': True, 'account': _account(root, platform)}
+              'clip_id': clip_id, 'sha256': digest, **copy,
+              'tags': list(posts.youtube_tags), 'gates_current': True, 'account': _account(root, platform)}
+    if part:
+        public.update(series_index=part.series_index, series_total=part.series_total, previous_part=previous_part)
     if platform == 'youtube' and not clip_id and posts.thumbnail is not None:
         thumbnail = _inside(pub, pub / 'thumbnail.png')
         thumb_hash = sha256_file(thumbnail)
@@ -158,6 +179,8 @@ def _tt(endpoint, token, body):
 def publication_preview(root, slug, platform, clip_id=None, title_index=0):
     result, _ = _validated(root, slug, platform, clip_id, title_index)
     result['existing_receipt'] = _prior_receipt(root, result)
+    if 'series_index' in result:
+        result['warnings'] = series_order_warnings(root, result, result['previous_part'])
     if platform == 'tiktok':
         authorization = _connections().authorized_account(root, platform, required_scopes=('video.publish',))
         if authorization['account_id'] != result['account']['id']:
@@ -177,6 +200,26 @@ def publication_preview(root, slug, platform, clip_id=None, title_index=0):
         result['privacy_options'] = ['private', 'unlisted', 'public']
     result['connection_method'] = 'oauth'
     return result
+
+
+def series_order_warnings(root, identity, previous_part):
+    if not previous_part or any(
+        receipt.get('status') == 'posted'
+        for receipt in _matching_receipts(root, {**identity, **previous_part})
+    ):
+        return []
+    return [(
+        f"Chưa xác nhận đăng Phần {identity['series_index'] - 1}/{identity['series_total']} "
+        f"trên tài khoản {identity['platform']} này."
+    )]
+
+
+def series_receipt_status(root, identity):
+    """Read the publication state of this render on the selected platform account."""
+    statuses = [receipt.get('status') for receipt in _matching_receipts(root, identity)]
+    if 'posted' in statuses:
+        return 'posted'
+    return next((status for status in statuses if status and status != 'reconciled_not_posted'), 'not_posted')
 
 
 def _prior_receipt(root, identity):
@@ -415,10 +458,13 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
             _save(path, receipt)
             if not size:
                 raise ValueError('Empty video')
+            tiktok_caption = (
+                f"{preview['title']}\n\n{preview['caption']}" if 'series_index' in preview else preview['caption']
+            )
             if browser:
                 from healthvideo.workflows import tiktok_browser
                 result = tiktok_browser.upload_snapshot(stream, root=root, sha256=preview['sha256'],
-                    caption=preview['caption'], privacy=privacy, authorization=authorization)
+                    caption=tiktok_caption, privacy=privacy, authorization=authorization)
                 receipt.update(result, status='pending_verification',
                                guidance='Check the TikTok profile in your browser. Acceptance does not confirm publication; do not resend blindly.')
                 stream.close()
@@ -435,7 +481,7 @@ def publish_approved(root, slug, *, platform, clip_id=None, privacy=None, title_
                 count = max(1, size // chunk_size)
                 if size > 4 * 1024 ** 3 or count > 1000:
                     raise ValueError('Video exceeds TikTok transfer limits')
-                data = _tt('video/init', token, {'post_info': {'title': preview['caption'], 'privacy_level': privacy,
+                data = _tt('video/init', token, {'post_info': {'title': tiktok_caption, 'privacy_level': privacy,
                     'disable_duet': True, 'disable_stitch': True, 'disable_comment': True},
                     'source_info': {'source': 'FILE_UPLOAD', 'video_size': size, 'chunk_size': chunk_size, 'total_chunk_count': count}})
                 receipt['publish_id'] = data['publish_id']

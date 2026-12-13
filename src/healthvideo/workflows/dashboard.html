@@ -3262,6 +3262,7 @@ function autoPublishStatusChip(label, receipt){
 }
 function seriesPlatformChip(label, st){
   if(st === 'posted') return `<span class="chip done">${esc(label)} ✓</span>`;
+  if(st === 'not_connected') return `<span class="chip pending">${esc(label)} · Chưa kết nối kênh</span>`;
   if(['failed','error','needs_reconciliation'].includes(st)) return `<span class="chip bad">${esc(label)} · Lỗi</span>`;
   if(['pending','pending_verification'].includes(st)) return `<span class="chip work">${esc(label)} · Chờ xác minh</span>`;
   return `<span class="chip pending">${esc(label)} · Chưa đăng</span>`;
@@ -3370,10 +3371,15 @@ async function loadAndRenderSeriesParts(cardEl, slug, item){
     container.innerHTML = `<div class="series-parts-list" data-series-parts="${esc(slug)}">${sorted.map((part, idx) => {
       const pNum = Number(part.series_index || (idx + 1));
       const clipId = String(part.clip_id || `CL${String(pNum).padStart(2, '0')}`);
-      const dur = formatDurationMmSs(part.duration_s);
-      const ttSt = String(part.platforms?.tiktok?.status || 'none');
-      const ytSt = String(part.platforms?.youtube?.status || 'none');
-      const warnings = Array.isArray(part.warnings) ? part.warnings.filter(Boolean) : [];
+      // API UX2.4: duration_seconds + publication.{tiktok,youtube}.{status,warnings}
+      const pubs = part.publication || part.platforms || {};
+      const dur = formatDurationMmSs(part.duration_seconds ?? part.duration_s);
+      const ttSt = String(pubs.tiktok?.status || 'none');
+      const ytSt = String(pubs.youtube?.status || 'none');
+      const warnings = [...new Set([
+        ...(Array.isArray(part.warnings) ? part.warnings : []),
+        ...(pubs.tiktok?.warnings || []), ...(pubs.youtube?.warnings || []),
+      ].filter(Boolean))];
       return `<div class="series-part-row" data-series-part="${esc(clipId)}">
         <div class="series-part-head">
           <div class="series-part-info">

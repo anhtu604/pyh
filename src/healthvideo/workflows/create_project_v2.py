@@ -8,8 +8,16 @@ from pathlib import Path
 from tempfile import mkdtemp
 
 from healthvideo.domain.project_v2 import ProjectManifestV2
+from healthvideo.domain.queue import (
+    DEFAULT_DISTRIBUTION,
+    SERIES_DISTRIBUTION,
+    Distribution,
+)
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
+from healthvideo.storage.queue import load_queue
+
+DISTRIBUTION_ARTIFACT = "distribution.yaml"
 
 REVISION_DIRECTORIES = (
     "topic",
@@ -25,7 +33,29 @@ REVISION_DIRECTORIES = (
 )
 
 
-def create_project_v2(root: Path, slug: str, title: str, *, now: datetime) -> Path:
+def project_distribution(project_dir: Path) -> Distribution:
+    """Đọc lựa chọn lúc khởi tạo, với dự án cũ ngầm dùng dạng trích đoạn."""
+    path = project_dir / DISTRIBUTION_ARTIFACT
+    if not path.is_file():
+        return DEFAULT_DISTRIBUTION
+    match read_yaml(path).get("distribution"):
+        case "youtube_tiktok_series":
+            return SERIES_DISTRIBUTION
+        case "youtube_clips":
+            return DEFAULT_DISTRIBUTION
+        case _:
+            raise ValueError(f"{path}: dạng dự án không hợp lệ")
+
+
+def revision_distribution(revision: Path) -> Distribution:
+    if revision.parent.name != "revisions":
+        return DEFAULT_DISTRIBUTION
+    return project_distribution(revision.parent.parent)
+
+
+def create_project_v2(
+    root: Path, slug: str, title: str, *, now: datetime, distribution: Distribution | None = None,
+) -> Path:
     """Create a schema-2.0 project and publish its initial revision once."""
     # Keep the creation API stable; the selected topic card supplies the title.
     del now, title
@@ -34,6 +64,12 @@ def create_project_v2(root: Path, slug: str, title: str, *, now: datetime) -> Pa
     root.mkdir(parents=True, exist_ok=True)
     if project_dir.exists():
         raise FileExistsError(f"Project already exists: {project_dir}")
+    if distribution is None and root.name == "projects":
+        # Đường tạo từ hàng đợi hiện gọi API này bằng slug và title.
+        distribution = next(
+            (entry.distribution for entry in load_queue(root.parent) if entry.slug == slug),
+            DEFAULT_DISTRIBUTION,
+        )
 
     staging_dir = Path(mkdtemp(prefix=f".{manifest.slug}.tmp-", dir=root))
     revision_root = staging_dir / "revisions" / manifest.active_revision
@@ -42,6 +78,9 @@ def create_project_v2(root: Path, slug: str, title: str, *, now: datetime) -> Pa
             (revision_root / directory).mkdir(parents=True)
 
         write_yaml_atomic(staging_dir / "project.yaml", manifest.model_dump(mode="json"))
+        if distribution is not None and distribution != DEFAULT_DISTRIBUTION:
+            write_yaml_atomic(staging_dir / DISTRIBUTION_ARTIFACT, {"distribution": distribution})
+            project_distribution(staging_dir)
         # Legacy roots remain readable; configured factories pin only accepted versions.
         from healthvideo.workflows.factory_standards import (
             STANDARDS_FILE,

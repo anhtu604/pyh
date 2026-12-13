@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from healthvideo.domain.queue import QueueEntry, QueueError
+from healthvideo.domain.queue import DEFAULT_DISTRIBUTION, QueueEntry, QueueError
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 
 _QUEUE_VERSION = 1
@@ -17,13 +17,16 @@ def queue_path(root: Path) -> Path:
 
 
 def _serialize_entry(entry: QueueEntry) -> dict[str, Any]:
-    return {
+    data = {
         "slug": entry.slug,
         "title": entry.title,
         "question": entry.question,
         "doctor_note": entry.doctor_note,
         "added": entry.added.isoformat(),
     }
+    if entry.distribution != DEFAULT_DISTRIBUTION:
+        data["distribution"] = entry.distribution
+    return data
 
 
 def load_queue(root: Path) -> list[QueueEntry]:

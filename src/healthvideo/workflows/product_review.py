@@ -5,6 +5,7 @@ The critic scores it; fixable issues return for correction and another review.
 Only a passing current review allows submission to the doctor.
 """
 
+import hashlib
 import json
 import re
 import threading
@@ -25,14 +26,19 @@ from healthvideo.domain.asset_manifest import (
     validate_asset_manifest,
 )
 from healthvideo.domain.clip_plan import (
+    CLIP_MAX_FRAMES,
+    CTA_FRAMES,
+    SERIES_MIN_FRAMES,
     ClipPlan,
     resolve_clip_scenes,
+    series_render_plan,
     validate_clip_plan,
 )
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import scene_visual_matches_layer
 from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
 from healthvideo.domain.hook_outro import validate_hook_outro
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import (
     Storyboard,
@@ -249,6 +255,10 @@ def exhausted_presentation_warnings_for_revision(
         return False, []
     if latest.get('render_sha256') != sha256_file(revision_root / RENDER_MANIFEST):
         return False, []
+    try:
+        verify_series_render(revision_root)
+    except (OSError, KeyError, TypeError, ValueError):
+        return False, []
     if project_dir is not None and (project_dir / 'project.yaml').is_file() and render_is_stale(project_dir):
         return False, []
     if gate_review.video_qa_blockers(revision_root):
@@ -386,6 +396,47 @@ def render_hash(project: Path) -> str:
         return canonical_json_hash({name: sha256_file(rev / name)
                                     for name in paths if (rev / name).is_file()})
     return sha256_file(rev / RENDER_MANIFEST)
+
+
+def verify_series_render(revision: Path) -> None:
+    """Trạm 12 kiểm toàn bộ phần theo timeline thật, hash và QA của từng clip."""
+    from healthvideo.workflows.create_project_v2 import revision_distribution
+    from healthvideo.workflows.produce import _clip_qa_is_valid
+
+    if revision_distribution(revision) != SERIES_DISTRIBUTION:
+        return
+    manifest = json.loads((revision / RENDER_MANIFEST).read_text(encoding='utf-8'))
+    series = series_render_plan(manifest)
+    if not series:
+        raise ValueError('Trạm 12: manifest bản dựng thiếu kế hoạch bộ phần.')
+
+    renders = revision / 'renders'
+    long_input = json.loads((renders / 'render-input.json').read_text(encoding='utf-8'))
+    if manifest.get('render_input_sha256') != canonical_json_hash(long_input):
+        raise ValueError('Trạm 12: timeline bản dài đã đổi sau khi dựng.')
+    long_scenes = [(scene['id'], scene['duration_frames']) for scene in long_input['scenes']]
+    clip_hashes = manifest.get('clip_artifact_sha256', {})
+    reviewed_scenes = []
+    for clip in series.clips:
+        relative = manifest['clips'][clip.id]
+        input_relative = f'clips/{clip.id}.render-input.json'
+        raw_input = (renders / input_relative).read_bytes()
+        render_input = json.loads(raw_input)
+        scenes = [(scene['id'], scene['duration_frames']) for scene in render_input['scenes']]
+        frames = sum(duration for _, duration in scenes) + CTA_FRAMES
+        if (
+            not scenes
+            or (scenes[0][0], scenes[-1][0]) != (clip.first_scene_id, clip.last_scene_id)
+            or render_input.get('format_profile') != 'vertical_clip'
+            or not SERIES_MIN_FRAMES <= frames <= CLIP_MAX_FRAMES
+            or clip_hashes.get(input_relative) != hashlib.sha256(raw_input).hexdigest()
+            or manifest.get('series_clip_sha256', {}).get(clip.id) != sha256_file(renders / relative)
+            or not _clip_qa_is_valid(renders, clip.id)
+        ):
+            raise ValueError(f'Trạm 12: bản dựng hoặc QA của {clip.id} không hợp lệ.')
+        reviewed_scenes.extend(scenes)
+    if reviewed_scenes != long_scenes:
+        raise ValueError('Trạm 12: bản dựng các phần không phủ đúng timeline của video dài.')
 
 
 def review_bundle_hash(project: Path) -> str:
@@ -1141,6 +1192,7 @@ def _has_doctor_video_gate_override(
 def require_passed_review(project: Path, *, root: Path | None = None, recover: bool = True) -> None:
     """Require a current pass, or a valid non-safety advisory round for external cuts."""
     rev_root = _root(project)
+    verify_series_render(rev_root)
     if recover:
         review_budget.recover_results(rev_root)
     rounds = _log(rev_root)['rounds']
@@ -1368,6 +1420,7 @@ def record_review(
     root = _root(project)
     if render_hash(project) != reviewed_hash:
         raise ValueError('Agent duyệt sản phẩm không được dựng lại hay sửa bản dựng.')
+    verify_series_render(root)
     budget_event = None
     if review_budget.enabled(root):
         recorded = review_budget.recorded_result(root, 'product', event_id)

@@ -9,15 +9,26 @@ from typing import Any
 import yaml
 
 from healthvideo.domain.gate_review import GateKind
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import doctor_questions, incidents, scoped_review
+from healthvideo.workflows.create_project_v2 import revision_distribution
 
 PLAN = 'reviews/scoped-medical-rework.yaml'
 COLLECTIONS = {'script/script.yaml': 'lines', 'storyboard/storyboard.yaml': 'scenes',
                'script/outline.yaml': 'chapters', 'script/clip-plan.yaml': 'clips',
                'assets/asset-manifest.yaml': 'assets'}
 STORYBOARD_PLAN = 'reviews/storyboard-rework.yaml'
+_CLIP_PLAN = 'script/clip-plan.yaml'
+
+
+def _discard_series_clip_scope(root: Path, plan: dict) -> dict:
+    if revision_distribution(root) == SERIES_DISTRIBUTION:
+        # Older scoped requests may have captured a clip input the series never uses.
+        for key in ('scope', 'snapshot'):
+            plan.get(key, {}).pop(_CLIP_PLAN, None)
+    return plan
 
 
 def _storyboard_plan(root: Path) -> dict:
@@ -28,7 +39,7 @@ def _storyboard_plan(root: Path) -> dict:
     if plan.get('script_sha256') != canonical_json_hash(read_yaml(root / 'script/script.yaml')):
         path.unlink()
         return {}
-    return plan
+    return _discard_series_clip_scope(root, plan)
 
 
 def _locate_storyboard_scenes(root: Path, board_raw: str, error_text: str) -> list[str]:
@@ -121,7 +132,7 @@ def storyboard_failure(project: Path, files: dict[str, Path], error: ValueError)
 
 def check_storyboard(project: Path, files: dict[str, Path], *, plan: dict | None = None) -> None:
     root = resolve_project_layout(project).artifact_root
-    plan = _storyboard_plan(root) if plan is None else plan
+    plan = _storyboard_plan(root) if plan is None else _discard_series_clip_scope(root, plan)
     if not plan:
         return
     if plan['still_open_rounds'] >= 2:
@@ -397,7 +408,10 @@ def request_legacy_location_clarification(project: Path, note: str) -> dict[str,
 def _scan_scope(root: Path, effective_note: str) -> tuple[dict[str, list[str]], dict[str, str]]:
     scope: dict[str, list[str]] = {}
     snapshot: dict[str, str] = {}
+    is_series = revision_distribution(root) == SERIES_DISTRIBUTION
     for relative, collection in COLLECTIONS.items():
+        if is_series and relative == _CLIP_PLAN:
+            continue
         file = root / relative
         if not file.is_file():
             continue
@@ -470,7 +484,7 @@ def prepare(project: Path, note: str) -> dict:
         clarified_text, clarified_qid = _clarified_note_from_history(ws_root, slug, new_incident.key())
 
     if path.is_file():
-        existing = read_yaml(path)
+        existing = _discard_series_clip_scope(root, read_yaml(path))
         if existing.get('request') == request and (
             any((existing.get('scope') or {}).values())
         ):
@@ -554,7 +568,7 @@ def context(project: Path, note: str) -> str:
 
 def check(project: Path) -> None:
     root = resolve_project_layout(project).artifact_root
-    plan = read_yaml(root / PLAN)
+    plan = _discard_series_clip_scope(root, read_yaml(root / PLAN))
     for relative, before in plan['snapshot'].items():
         scoped_review.check_nodes(before.encode('utf-8'), (root / relative).read_bytes(),
                                   set(plan['scope'][relative]), COLLECTIONS[relative])

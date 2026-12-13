@@ -18,6 +18,7 @@ from healthvideo.domain.asset_manifest import (
 )
 from healthvideo.domain.clip_plan import (
     ClipPlan,
+    resolve_series_scenes,
     validate_clip_plan,
     validate_clip_script,
     vertical_clip_storyboard,
@@ -25,10 +26,11 @@ from healthvideo.domain.clip_plan import (
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import scene_visual_matches_layer
 from healthvideo.domain.hook_outro import validate_hook_outro
-from healthvideo.domain.long_form import long_form_scenes
+from healthvideo.domain.long_form import CLIP_PURPOSES, long_form_scenes
 from healthvideo.domain.mascot_usage import lint_mascot_usage
 from healthvideo.domain.outline import Outline
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import StyleIssue, lint_script_style
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
@@ -59,6 +61,10 @@ from healthvideo.storage.files import (
     write_yaml_atomic,
 )
 from healthvideo.workflows.citations import resolve_citations
+from healthvideo.workflows.create_project_v2 import (
+    project_distribution,
+    revision_distribution,
+)
 from healthvideo.workflows.incidents import IncidentError
 from healthvideo.workflows.visual_review import manifest_for_storyboard
 
@@ -243,13 +249,16 @@ def validate_estimated_layout(
                                       'in assets/r5/catalog.yaml (stage licensed assets with `healthvideo step '
                                       'stage-r5-assets`, or drop asset_paths and use the scene mascot for '
                                       'StoryShot); owner=storyboard_director')
+    is_series = project_distribution(project_dir) == SERIES_DISTRIBUTION
+    if is_series:
+        clip_plan = None
     resolved_clips: dict[str, tuple] = {}
     if timed.format_profile == 'youtube_long':
         if revision is not None and not (revision / 'script/outline.yaml').is_file():
             # The medical gate reads the outline; fail here so the writer adds it, not at approval.
             errors.append('youtube_long requires script/outline.yaml (writer: `healthvideo step draft-script '
                           '<project> --script script/script.yaml --outline <file>`, script unchanged); owner=writer')
-        if clip_plan is None:
+        if not is_series and clip_plan is None:
             if revision is None or not (revision / 'script/clip-plan.yaml').is_file():
                 # The storyboard director writes it in storyboard_design; say so instead of crashing.
                 # Keep going so the failure still names the R5 scenes: an early bare ValueError
@@ -258,7 +267,12 @@ def validate_estimated_layout(
                               'owner=storyboard_director')
             else:
                 clip_plan = ClipPlan.model_validate(read_yaml(revision / 'script/clip-plan.yaml'))
-    if timed.format_profile == 'youtube_long' and clip_plan is not None:
+        if is_series and revision is not None:
+            from healthvideo.workflows.shorts_plan import plan_series_for_timing
+
+            clip_plan = plan_series_for_timing(revision, timed)
+            resolved_clips = resolve_series_scenes(clip_plan, timed)
+    if timed.format_profile == 'youtube_long' and clip_plan is not None and not is_series:
         if claims is None:
             ledger = read_yaml(revision / 'evidence/ledger.yaml') if revision else {}
             claims = {item.id: item for item in (
@@ -444,7 +458,7 @@ def _validate(
     ledger = read_yaml(revision / "evidence/ledger.yaml")
     if not script.lines or not storyboard.scenes:
         raise ValueError("draft requires nonempty script lines and storyboard scenes")
-    validate_clip_script(script, storyboard)
+    validate_clip_script(script, storyboard, distribution=revision_distribution(revision))
     claims = [EvidenceClaim.model_validate(item) for item in ledger.get("claims", [])]
     if script.format_profile != "explain_first_v1":
         raise ValueError(
@@ -534,6 +548,10 @@ def submit_script_draft(
             "script draft submission requires evidence_ready, draft_ready, or needs_medical_revision"
         )
     script = Script.model_validate(read_agent_yaml(script_file))
+    if project_distribution(project_dir) == SERIES_DISTRIBUTION and any(
+        line.purpose in CLIP_PURPOSES for line in script.lines
+    ):
+        raise ValueError("Dự án bộ phần chỉ dùng lời đọc bản dài, không dùng clip_hook hoặc clip_outro")
     if not script.lines:
         raise ValueError("draft requires nonempty script lines")
     if script.format_profile != "explain_first_v1":
@@ -691,6 +709,14 @@ def submit_medical_review(project_dir: Path) -> ProjectManifestV2:
         from healthvideo.workflows.gate_review import snapshot_r5_assets
 
         snapshot_r5_assets(revision, storyboard)
+    if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+        from healthvideo.workflows.shorts_plan import (
+            save_estimated_series_plan,
+            shorts_plan_ready,
+        )
+
+        if not shorts_plan_ready(project_dir):
+            save_estimated_series_plan(project_dir)
     context = TransitionContext(
         active_revision=project.active_revision,
         current_input_hash=canonical_json_hash(script_data),

@@ -47,6 +47,84 @@ def request(srv, method, path, *, headers=None):
     return response.status, body
 
 
+def test_series_topic_and_publication_routes(server, monkeypatch):
+    from types import SimpleNamespace
+
+    from healthvideo.domain.gate_review import GateKind
+    from healthvideo.domain.queue import DEFAULT_DISTRIBUTION, SERIES_DISTRIBUTION
+    from healthvideo.domain.topic import TopicDossier
+    from healthvideo.storage.files import write_text_atomic
+    from healthvideo.workflows import channel_publishing, researcher
+    from healthvideo.workflows.gate_review import approve_gate
+    from healthvideo.workflows.package import package_project
+    from tests.helpers import submit_video_fixture
+    from tests.workflows.test_produce_long_form import (
+        REVIEWED_AT,
+        produce_series_fixture,
+    )
+
+    srv, legacy, _ = server
+    root = srv.root
+    body = {'slug': 'series-added', 'title': 'Fixture chủ đề', 'question': 'Câu hỏi thử?'}
+    route = '/api/topics/add'
+    assert post_json(srv, route, {**body, 'distribution': 'invalid'})[0] == 400
+    status, added = post_json(srv, route, {**body, 'distribution': SERIES_DISTRIBUTION})
+    assert status == 200, added
+    assert added['distribution'] == SERIES_DISTRIBUTION
+
+    dossier = TopicDossier.model_validate({**body, 'slug': 'series-promoted'})
+    researcher.save_dossier(root, dossier)
+    status, promoted = post_json(srv, '/api/research/promote',
+                                 {'slug': dossier.slug, 'distribution': SERIES_DISTRIBUTION})
+    assert status == 200, promoted
+    assert promoted['entry']['distribution'] == SERIES_DISTRIBUTION
+    _, raw = request(srv, 'GET', '/api/topics')
+    assert {item['slug']: item['distribution'] for item in json.loads(raw)['entries']} == {
+        'series-added': SERIES_DISTRIBUTION, 'series-promoted': SERIES_DISTRIBUTION,
+    }
+
+    project, _ = produce_series_fixture(root / 'fixture', monkeypatch)
+    slug = read_yaml(project / 'project.yaml')['slug']
+    project = project.rename(root / 'projects' / slug)
+    submit_video_fixture(project)
+    approve_gate(project, GateKind.VIDEO, reviewer='BS fixture', now=REVIEWED_AT)
+    published = package_project(project)
+    package_parts = read_yaml(published / 'series.yaml')['parts']
+    fake_connections = SimpleNamespace(connection_status=lambda _: {
+        'youtube': {'account_id': 'yt', 'connected': True},
+        'tiktok': {'account_id': 'tt', 'connected': True},
+    })
+    monkeypatch.setattr(channel_publishing, '_connections', lambda: fake_connections)
+    monkeypatch.setattr(channel_publishing, '_tt', lambda *_: pytest.fail('GET must be a local read'))
+    receipt = {
+        'platform': 'youtube', 'slug': slug, 'clip_id': 'CL01', 'account': {'id': 'yt'},
+        'sha256': channel_publishing.sha256_file(published / 'clips/CL01.mp4'), 'status': 'posted',
+    }
+    receipt_path = root / 'topics/channel-publications/test.json'
+    write_text_atomic(receipt_path, json.dumps(receipt))
+
+    status, raw = request(srv, 'GET', '/api/overview')
+    assert status == 200, raw
+    assert {item['slug']: item['distribution'] for item in json.loads(raw)['projects']} == {
+        legacy.name: DEFAULT_DISTRIBUTION, slug: SERIES_DISTRIBUTION,
+    }
+    status, raw = request(srv, 'GET', f'/api/project/{slug}/series')
+    assert status == 200, raw
+    data = json.loads(raw)
+    assert data['stage'] == 'rendered'
+    assert data['revision'] == '001'
+    assert [(p['series_index'], p['title']) for p in data['parts']] == [(1, package_parts[0]['title']),
+                                                                     (2, package_parts[1]['title'])]
+    first, second = data['parts']
+    assert all(20 <= part['duration_seconds'] <= 180 for part in data['parts'])
+    assert first['publication']['youtube'] == {'status': 'posted', 'warnings': []}
+    assert second['publication']['youtube'] == {'status': 'not_posted', 'warnings': []}
+    assert 'Phần 1/2' in second['publication']['tiktok']['warnings'][0]
+    assert json.loads(receipt_path.read_text(encoding='utf-8')) == receipt
+    assert json.loads(request(srv, 'GET', f'/api/project/{legacy.name}/series')[1])['parts'] == []
+    assert request(srv, 'GET', '/api/project/unknown/series')[0] == 404
+
+
 def test_api_dev_tickets(server):
     from healthvideo.workflows.incidents import Incident, Target, open_ticket
 

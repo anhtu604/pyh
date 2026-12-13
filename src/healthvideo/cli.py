@@ -26,7 +26,12 @@ from healthvideo.domain.evidence import (
 )
 from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
-from healthvideo.domain.queue import QueueEntry, QueueError
+from healthvideo.domain.queue import (
+    DEFAULT_DISTRIBUTION,
+    Distribution,
+    QueueEntry,
+    QueueError,
+)
 from healthvideo.domain.state_graph import SIDE_EXIT_RULES
 from healthvideo.env import hide_child_consoles, load_dotenv
 from healthvideo.evidence import elsevier
@@ -1323,10 +1328,14 @@ def topic_add(
     question: Annotated[str, typer.Option("--question")],
     note: Annotated[str | None, typer.Option("--note")] = None,
     root: Root = Path("."),
+    distribution: Annotated[Distribution, typer.Option("--distribution")] = DEFAULT_DISTRIBUTION,
 ) -> None:
     """Thêm chủ đề vào hàng đợi; không ghi đè project đã có."""
     try:
-        add_to_queue(root, QueueEntry(slug=slug, title=title, question=question, doctor_note=note, added=date.today()))  # noqa: DTZ011 — queue uses the local calendar date.
+        add_to_queue(root, QueueEntry(
+            slug=slug, title=title, question=question, doctor_note=note, distribution=distribution,
+            added=date.today(),  # noqa: DTZ011 — queue uses the local calendar date.
+        ))
     except (OSError, QueueError, ValueError) as error:
         _echo_error(error)
         raise typer.Exit(code=1) from error

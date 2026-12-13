@@ -1,4 +1,4 @@
-"""Vertical clip plan: approved dedicated hook/outro around a long-form scene range.
+"""Kế hoạch clip dọc và bộ phần từ các cảnh đã duyệt.
 
 A clip only points at approved storyboard scenes, so it cannot carry new wording;
 ``extra="forbid"`` keeps free text, and therefore new claims, out of the plan.
@@ -11,6 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.long_form import CLIP_PURPOSES, long_form_scenes
+from healthvideo.domain.queue import (
+    DEFAULT_DISTRIBUTION,
+    SERIES_DISTRIBUTION,
+    Distribution,
+)
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Scene, Storyboard
 from healthvideo.workflows.incidents import Incident, IncidentError, Target
@@ -19,6 +24,8 @@ FPS = 30
 MAX_CLIP_FRAMES = 180 * FPS
 CTA_FRAMES = 3 * FPS
 CLIP_MIN_FRAMES = 60 * FPS
+SERIES_MIN_FRAMES = 20 * FPS
+SERIES_MAX_PARTS = 12
 CLIP_MAX_FRAMES = MAX_CLIP_FRAMES
 CLIP_CTA_FRAMES = CTA_FRAMES
 STYLE_A_MASCOT_MAX_WIDTH_PERCENT = 28.0
@@ -55,20 +62,58 @@ class ClipSpec(BaseModel):
         allow_inf_nan=False,
         exclude_if=lambda v: v is None,
     )
+    series_index: int | None = Field(default=None, ge=1, le=SERIES_MAX_PARTS, exclude_if=lambda v: v is None)
+    series_total: int | None = Field(default=None, ge=1, le=SERIES_MAX_PARTS, exclude_if=lambda v: v is None)
 
 
 class ClipPlan(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_version: Literal["1.0"] = "1.0"
-    clips: tuple[ClipSpec, ...] = Field(min_length=1, max_length=6)
+    clips: tuple[ClipSpec, ...] = Field(min_length=1, max_length=SERIES_MAX_PARTS)
+    distribution: Distribution = Field(
+        default=DEFAULT_DISTRIBUTION, exclude_if=lambda value: value == DEFAULT_DISTRIBUTION,
+    )
 
     @model_validator(mode="after")
-    def _unique_ids(self) -> "ClipPlan":
+    def _validate_parts(self) -> "ClipPlan":
         ids = [clip.id for clip in self.clips]
         if len(ids) != len(set(ids)):
             raise ValueError("clip IDs must be unique")
+        if self.distribution == SERIES_DISTRIBUTION:
+            for index, clip in enumerate(self.clips, 1):
+                if (clip.series_index, clip.series_total) != (index, len(self.clips)):
+                    raise ValueError(f"{clip.id}: sai thứ tự hoặc tổng số phần")
+                if clip.hook_scene_id is not None or clip.outro_scene_id is not None:
+                    raise ValueError(f"{clip.id}: bộ phần chỉ dùng cảnh của bản dài")
+        elif len(self.clips) > 6 or any(
+            clip.series_index is not None or clip.series_total is not None for clip in self.clips
+        ):
+            raise ValueError("clip trích đoạn có tối đa 6 clip và không có số phần")
         return self
+
+
+def resolve_series_scenes(plan: ClipPlan, storyboard: Storyboard) -> dict[str, tuple[Scene, ...]]:
+    """Kiểm tra các phần phủ đúng một lần từng cảnh của bản dài, theo thứ tự."""
+    if plan.distribution != SERIES_DISTRIBUTION or storyboard.format_profile != "youtube_long":
+        raise ValueError("bộ phần cần kế hoạch youtube_tiktok_series và storyboard youtube_long")
+    resolved = {clip.id: resolve_clip_scenes(clip, storyboard) for clip in plan.clips}
+    if tuple(scene.id for scenes in resolved.values() for scene in scenes) != tuple(
+        scene.id for scene in long_form_scenes(storyboard)
+    ):
+        raise ValueError("bộ phần phải phủ toàn bộ cảnh bản dài, liền mạch và không chồng lặp")
+    return resolved
+
+
+def series_render_plan(manifest: Mapping) -> ClipPlan | None:
+    """Đọc thứ tự phần từ manifest bản dựng và kiểm đủ tệp đích."""
+    if "series_plan" not in manifest:
+        return None
+    plan = ClipPlan.model_validate(manifest["series_plan"])
+    expected = {clip.id: f"clips/{clip.id}.mp4" for clip in plan.clips}
+    if plan.distribution != SERIES_DISTRIBUTION or manifest.get("clips") != expected:
+        raise ValueError("Manifest bản dựng thiếu phần hoặc sai danh sách tệp bộ phần")
+    return plan
 
 
 def resolve_clip_scenes(clip: ClipSpec, storyboard: Storyboard) -> tuple[Scene, ...]:
@@ -98,13 +143,23 @@ def resolve_clip_scenes(clip: ClipSpec, storyboard: Storyboard) -> tuple[Scene, 
     return tuple(hook + list(long_scenes[first : last + 1]) + outro)
 
 
-def validate_clip_script(script: Script, storyboard: Storyboard) -> None:
+def validate_clip_script(
+    script: Script, storyboard: Storyboard, *, distribution: Distribution = DEFAULT_DISTRIBUTION,
+) -> None:
     """Require each clip-only scene to preserve its approved script line exactly."""
     lines = {line.id: line for line in script.lines}
     if len(lines) != len(script.lines):
         raise ValueError("clip validation: duplicate script line ID")
     if len({scene.id for scene in storyboard.scenes}) != len(storyboard.scenes):
         raise ValueError("clip validation: duplicate scene ID")
+    if distribution == SERIES_DISTRIBUTION:
+        if storyboard.format_profile != "youtube_long":
+            raise ValueError("Dự án bộ phần cần storyboard youtube_long")
+        if any(line.purpose in CLIP_PURPOSES for line in script.lines) or any(
+            scene.clip_only is not None for scene in storyboard.scenes
+        ):
+            raise ValueError("Dự án bộ phần chỉ dùng lời và cảnh bản dài, không dùng clip_hook, clip_outro hoặc clip_only")
+        return
     referenced: set[str] = set()
     for scene in storyboard.scenes:
         line = lines.get(scene.script_line_id)
@@ -159,6 +214,60 @@ def vertical_clip_storyboard(storyboard: Storyboard, scenes: Sequence[Scene]) ->
     )
 
 
+def build_series_plan(storyboard: Storyboard, claims: Mapping[str, EvidenceClaim]) -> ClipPlan:
+    """Tìm phương án ít phần nhất, cân độ dài và ưu tiên ranh giới chương."""
+    if storyboard.format_profile != "youtube_long":
+        raise ValueError("bộ phần cần storyboard youtube_long")
+    scenes = long_form_scenes(storyboard)
+    # Mỗi phần chịu cùng chi phí CTA. Với cùng số phần, tổng bình phương số
+    # frame nhỏ nhất tương ứng với phương án có độ dài đồng đều nhất.
+    chapter_cut_penalty = (25 * FPS) ** 2
+    best: dict[int, tuple[int, int, tuple[int, ...]]] = {len(scenes): (0, 0, ())}
+    for first in reversed(range(len(scenes))):
+        frames = CTA_FRAMES
+        for last in range(first + 1, len(scenes) + 1):
+            frames += scenes[last - 1].duration_frames
+            if frames > CLIP_MAX_FRAMES:
+                break
+            if frames < SERIES_MIN_FRAMES or last not in best:
+                continue
+            count, cost, cuts = best[last]
+            if count >= SERIES_MAX_PARTS:
+                continue
+            selection = scenes[first:last]
+            try:
+                _validate_claims(selection, claims, scenes[first].id)
+                vertical_clip_storyboard(storyboard, selection)
+            except ValueError:
+                continue
+            mid_chapter = last < len(scenes) and scenes[last - 1].chapter_id == scenes[last].chapter_id
+            candidate = (count + 1, cost + frames**2 + chapter_cut_penalty * mid_chapter, (last, *cuts))
+            if first not in best or candidate < best[first]:
+                best[first] = candidate
+
+    if not scenes or 0 not in best:
+        raise ValueError(
+            "Không thể chia bộ phần ở ranh giới cảnh thành tối đa 12 video 20–180 giây "
+            "với bố cục dọc và các lưu ý y khoa đi cùng claim."
+        )
+    total, _, cuts = best[0]
+    starts = (0, *cuts[:-1])
+    return ClipPlan(distribution=SERIES_DISTRIBUTION, clips=tuple(
+        ClipSpec(
+            id=f"CL{index:02d}",
+            title=f"Phần {index}/{total}",
+            first_scene_id=scenes[first].id,
+            last_scene_id=scenes[last - 1].id,
+            mascot_max_width_percent=STYLE_A_MASCOT_MAX_WIDTH_PERCENT,
+            subtitle_position=STYLE_A_SUBTITLE_POSITION,
+            hook_window_seconds=STYLE_A_HOOK_MAX_SECONDS,
+            series_index=index,
+            series_total=total,
+        )
+        for index, (first, last) in enumerate(zip(starts, cuts, strict=True), 1)
+    ))
+
+
 def validate_clip_plan(
     plan: ClipPlan, storyboard: Storyboard, claims: Mapping[str, EvidenceClaim],
     *, min_frames: int = 0, max_frames: int = MAX_CLIP_FRAMES,
@@ -170,12 +279,16 @@ def validate_clip_plan(
         raise ValueError("clip plan requires a youtube_long storyboard")
     if script is not None:
         validate_clip_script(script, storyboard)
+    series = plan.distribution == SERIES_DISTRIBUTION
+    series_scenes = resolve_series_scenes(plan, storyboard) if series else {}
+    if series:
+        min_frames = SERIES_MIN_FRAMES
     resolved: dict[str, tuple[Scene, ...]] = {}
     for clip in plan.clips:
         if require_style_a:
             validate_style_a_vertical_clip(clip)
-        scenes = resolve_clip_scenes(clip, storyboard)
-        if storyboard.quality_profile == "r5_v1" and (not clip.hook_scene_id or not clip.outro_scene_id):
+        scenes = series_scenes[clip.id] if series else resolve_clip_scenes(clip, storyboard)
+        if not series and storyboard.quality_profile == "r5_v1" and (not clip.hook_scene_id or not clip.outro_scene_id):
             raise ValueError(f"{clip.id}: R5 clip requires hook_scene_id and outro_scene_id")
         for role, scene_id, max_seconds in (("hook", clip.hook_scene_id, 5), ("outro", clip.outro_scene_id, 8)):
             if scene_id is None:
@@ -251,19 +364,19 @@ def validate_clip_plan(
                 f"{clip.id}: duration {frames} frames must be between "
                 f"{min_frames} and {max_frames}"
             )
-        present = {scene.claim_id for scene in scenes if scene.claim_id}
-        for claim_id in sorted(present):
-            claim = claims.get(claim_id)
-            if claim is None:
-                raise ValueError(f"{clip.id}: claim {claim_id} is not in the ledger")
-            for caveat_id in claim.caveat_claim_ids:
-                if caveat_id not in claims:
-                    raise ValueError(
-                        f"{clip.id}: caveat {caveat_id} of claim {claim_id} is not in the ledger"
-                    )
-                if caveat_id not in present:
-                    raise ValueError(
-                        f"{clip.id}: claim {claim_id} requires caveat {caveat_id} in the clip"
-                    )
+        _validate_claims(scenes, claims, clip.id)
         resolved[clip.id] = scenes
     return resolved
+
+
+def _validate_claims(scenes: Sequence[Scene], claims: Mapping[str, EvidenceClaim], label: str) -> None:
+    present = {scene.claim_id for scene in scenes if scene.claim_id}
+    for claim_id in sorted(present):
+        claim = claims.get(claim_id)
+        if claim is None:
+            raise ValueError(f"{label}: claim {claim_id} is not in the ledger")
+        for caveat_id in claim.caveat_claim_ids:
+            if caveat_id not in claims:
+                raise ValueError(f"{label}: caveat {caveat_id} of claim {claim_id} is not in the ledger")
+            if caveat_id not in present:
+                raise ValueError(f"{label}: claim {claim_id} requires caveat {caveat_id} in the clip")

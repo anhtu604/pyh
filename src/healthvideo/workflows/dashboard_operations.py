@@ -21,9 +21,20 @@ from healthvideo.domain.asset_manifest import (
     load_asset_manifest,
     validate_asset_manifest,
 )
+from healthvideo.domain.clip_plan import (
+    CTA_FRAMES,
+    FPS,
+    resolve_series_scenes,
+    series_render_plan,
+)
 from healthvideo.domain.gate_review import GateKind
+from healthvideo.domain.posts import PostSet
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.domain.queue import QueueEntry
+from healthvideo.domain.queue import (
+    DEFAULT_DISTRIBUTION,
+    SERIES_DISTRIBUTION,
+    QueueEntry,
+)
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.process import is_same_process
@@ -40,6 +51,10 @@ from healthvideo.workflows import (
     researcher,
 )
 from healthvideo.workflows.adopt_r5 import adopt_r5_project
+from healthvideo.workflows.create_project_v2 import (
+    DISTRIBUTION_ARTIFACT,
+    project_distribution,
+)
 from healthvideo.workflows.gate_review import reopen_gate
 from healthvideo.workflows.review import approval_is_stale, latest_approval
 from healthvideo.workflows.runner import next_step
@@ -91,11 +106,106 @@ def add_topic(root: Path, body: dict) -> dict:
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f'Nhập {key}.')
         values[key] = value.strip()
-    entry = QueueEntry(**values, doctor_note=body.get('doctor_note'), added=datetime.now().astimezone().date())
+    entry = QueueEntry(
+        **values, doctor_note=body.get('doctor_note'), added=datetime.now().astimezone().date(),
+        distribution=body.get('distribution', DEFAULT_DISTRIBUTION),
+    )
     with _MUTATION_LOCK:
         inside(root, root / 'topics/queue.yaml')
         add_to_queue(root, entry)
     return entry.model_dump(mode='json')
+
+
+def project_series(root: Path, slug: str) -> dict:
+    """Read the active series plan and local receipts, without connecting to providers."""
+    from healthvideo.render.timing import estimate_line_ms, retime_storyboard
+    from healthvideo.workflows import channel_publishing, package
+    from healthvideo.workflows.shorts_plan import (
+        SERIES_PLAN_ARTIFACT,
+        load_estimated_series_plan,
+    )
+
+    layout = project_layout(root, slug)
+    project, revision = layout.project_dir, layout.artifact_root
+    inside(project, project / DISTRIBUTION_ARTIFACT)
+    distribution = project_distribution(project)
+    result = {
+        'slug': slug, 'revision': layout.manifest.active_revision, 'distribution': distribution,
+        'stage': None, 'parts': [],
+    }
+    if distribution != SERIES_DISTRIBUTION:
+        return result
+
+    manifest_path = inside(revision, revision / 'renders/render-manifest.json')
+    estimate_path = inside(revision, revision / SERIES_PLAN_ARTIFACT)
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.is_file() else {}
+    plan = series_render_plan(manifest)
+    digests = {}
+    if plan is not None:
+        result['stage'] = 'rendered'
+        digests = manifest['series_clip_sha256']
+        frames = {}
+        for part in plan.clips:
+            path = inside(revision, revision / f'renders/clips/{part.id}.render-input.json')
+            data = json.loads(path.read_text(encoding='utf-8'))
+            frames[part.id] = sum(scene['duration_frames'] for scene in data['scenes']) + CTA_FRAMES
+    elif estimate_path.is_file():
+        board_path = inside(revision, revision / 'storyboard/storyboard.yaml')
+        script_path = inside(revision, revision / 'script/script.yaml')
+        plan = load_estimated_series_plan(revision)
+        result['stage'] = 'estimated'
+        frames = read_yaml(estimate_path).get('duration_frames')
+        if frames is None:
+            # Plans written before duration_frames used the same ranges. Recover an
+            # estimate from local data without calling TTS or updating the plan.
+            script = Script.model_validate(read_yaml(script_path))
+            board = Storyboard.model_validate(read_yaml(board_path))
+            timed, _ = retime_storyboard(board, estimate_line_ms(script, project))
+            frames = {
+                key: sum(scene.duration_frames for scene in scenes) + CTA_FRAMES
+                for key, scenes in resolve_series_scenes(plan, timed).items()
+            }
+    else:
+        return result
+
+    title = slug
+    card = inside(revision, revision / 'topic/card.yaml')
+    if card.is_file():
+        title = read_yaml(card).get('title', slug)
+    posts_rel = 'publish/posts.yaml' if layout.manifest.state is WorkflowState.PACKAGED else 'posts/posts.yaml'
+    posts_path = inside(revision, revision / posts_rel)
+    if posts_path.is_file():
+        title = PostSet.model_validate(read_yaml(posts_path)).youtube_titles[0]
+
+    accounts = {}
+    for platform in ('youtube', 'tiktok'):
+        try:
+            accounts[platform] = channel_publishing._account(root, platform)
+        except ValueError:
+            accounts[platform] = None
+
+    previous = None
+    for part in plan.clips:
+        publication = {}
+        digest = digests.get(part.id)
+        for platform, account in accounts.items():
+            status = 'not_connected' if account is None else 'not_posted'
+            warnings = []
+            if digest and account is not None:
+                identity = {
+                    'slug': slug, 'platform': platform, 'account': account, 'clip_id': part.id,
+                    'sha256': digest, 'series_index': part.series_index, 'series_total': part.series_total,
+                }
+                status = channel_publishing.series_receipt_status(root, identity)
+                warnings = channel_publishing.series_order_warnings(root, identity, previous)
+            publication[platform] = {'status': status, 'warnings': warnings}
+        result['parts'].append({
+            'clip_id': part.id, 'series_index': part.series_index, 'series_total': part.series_total,
+            'title': package.series_part_title(title, part), 'duration_seconds': round(frames[part.id] / FPS, 3),
+            'publication': publication,
+        })
+        previous = {'clip_id': part.id, 'sha256': digest} if digest else None
+    return result
 
 
 def _retry_api():
@@ -641,7 +751,8 @@ def get_route(server, parts: list[str], query: dict) -> dict | bytes | None:
 
         return {'messages': chat.load(server.root, query.get('slug', [None])[0] or None)[-100:]}
     if parts == ['api', 'topics']:
-        return {'entries': [e.model_dump(mode='json') for e in load_queue(server.root)]}
+        return {'entries': [{**e.model_dump(mode='json'), 'distribution': e.distribution}
+                            for e in load_queue(server.root)]}
     if parts == ['api', 'research', 'inbox']:
         if hasattr(server, 'cached_research_inbox'):
             return server.cached_research_inbox()
@@ -652,6 +763,8 @@ def get_route(server, parts: list[str], query: dict) -> dict | bytes | None:
         return {'items': list_deleted_projects(server.root)}
     if len(parts) == 4 and parts[:2] == ['api', 'project'] and parts[3] == 'operations':
         return project_operations(server.root, parts[2])
+    if len(parts) == 4 and parts[:2] == ['api', 'project'] and parts[3] == 'series':
+        return project_series(server.root, parts[2])
     if parts == ['api', 'library']:
         return {'items': library.list_assets(server.root, slug=query.get('slug', [None])[0] or None,
                                             kind=query.get('kind', [None])[0] or None,
@@ -705,6 +818,7 @@ def post_route(server, parts: list[str], body: dict) -> dict | None:
             server.root,
             str(body.get('slug') or ''),
             doctor_note=body.get('doctor_note'),
+            distribution=body.get('distribution', DEFAULT_DISTRIBUTION),
         )
     if parts == ['api', 'research', 'reject']:
         return researcher.reject_inbox_topic(

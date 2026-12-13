@@ -27,6 +27,7 @@ from healthvideo.domain.clip_plan import ClipPlan
 from healthvideo.domain.hook_outro import CHANNEL_OUTRO_TEXT, OUTRO_TEXT
 from healthvideo.domain.outline import Outline, validate_outline
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import (
@@ -48,6 +49,7 @@ from healthvideo.storage.files import (
 from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows import incidents
 from healthvideo.workflows.citations import SceneCitationError
+from healthvideo.workflows.create_project_v2 import project_distribution
 from healthvideo.workflows.draft import _project, _validate, validate_estimated_layout
 from healthvideo.workflows.factory_standards import style_a_active
 
@@ -442,7 +444,8 @@ def storyboard_failure(project_dir: Path) -> incidents.Incident | None:
             scene_ids={scene.id for scene in storyboard.scenes},
         )
     clip_path = revision / "script/clip-plan.yaml"
-    if storyboard.format_profile == "youtube_long" and clip_path.is_file():
+    if (project_distribution(project_dir) != SERIES_DISTRIBUTION
+            and storyboard.format_profile == "youtube_long" and clip_path.is_file()):
         try:
             ClipPlan.model_validate(read_yaml(clip_path))
         except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
@@ -481,6 +484,9 @@ def submit_storyboard_design(
     outline_file: Path | None = None,
 ) -> ProjectManifestV2:
     """Validate and atomically store storyboard, asset manifest, and optional clip-plan."""
+    if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+        # The series planner owns all part boundaries, including during scoped rework.
+        clip_plan_file = None
     project = _project(project_dir)
     revision = project_dir / "revisions" / project.active_revision
     # The sibling lock survives whole-revision promotion and coordinates voice

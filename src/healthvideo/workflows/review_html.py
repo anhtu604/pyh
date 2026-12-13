@@ -14,10 +14,12 @@ from html import escape
 from pathlib import Path
 
 from healthvideo.domain.asset_manifest import AssetManifest
+from healthvideo.domain.clip_plan import resolve_series_scenes, series_render_plan
 from healthvideo.domain.evidence import EvidenceClaim, SourceRecord
 from healthvideo.domain.long_form import long_form_lines, long_form_scenes
 from healthvideo.domain.outline import Outline
 from healthvideo.domain.posts import PostSet
+from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import lint_script_style
 from healthvideo.domain.storyboard import Storyboard
@@ -26,6 +28,7 @@ from healthvideo.render.timing import restore_timed_storyboard
 from healthvideo.storage.explainer import read_explainer
 from healthvideo.storage.files import canonical_json_hash, read_yaml
 from healthvideo.workflows import product_review
+from healthvideo.workflows.create_project_v2 import revision_distribution
 from healthvideo.workflows.long_form import OUTLINE_ARTIFACT, load_clip_scenes
 from healthvideo.workflows.review_frames import mechanism_sheets
 from healthvideo.workflows.script_review import review_view
@@ -153,6 +156,17 @@ def _render_long_form_section(revision_root: Path, storyboard: Storyboard) -> st
         f"<td>{chapter.target_seconds}</td></tr>"
         for chapter in outline.chapters
     )
+    chapters = (
+        '<section><h2>Dàn ý chương</h2><table border="1"><thead><tr>'
+        "<th>Chương</th><th>Tiêu đề</th><th>Mục tiêu</th><th>Claim</th><th>Giây dự kiến</th>"
+        f"</tr></thead><tbody>{chapter_rows}</tbody></table></section>"
+    )
+    if revision_distribution(revision_root) == SERIES_DISTRIBUTION:
+        from healthvideo.workflows.shorts_plan import load_estimated_series_plan
+
+        count = len(load_estimated_series_plan(revision_root).clips)
+        return chapters + f"<p>Dạng: YouTube + TikTok trọn bộ, dự kiến {count} phần</p>"
+
     clip_rows = "".join(
         f"<tr><td>{escape(clip_id)}</td>"
         f"<td>{escape(', '.join(scene.id for scene in scenes))}</td>"
@@ -161,10 +175,7 @@ def _render_long_form_section(revision_root: Path, storyboard: Storyboard) -> st
         for clip_id, scenes in load_clip_scenes(revision_root, storyboard).items()
     )
     return (
-        '<section><h2>Dàn ý chương</h2><table border="1"><thead><tr>'
-        "<th>Chương</th><th>Tiêu đề</th><th>Mục tiêu</th><th>Claim</th><th>Giây dự kiến</th>"
-        f"</tr></thead><tbody>{chapter_rows}</tbody></table></section>"
-        '<section><h2>Clip dọc 9:16 cắt từ kịch bản</h2><table border="1"><thead><tr>'
+        chapters + '<section><h2>Clip dọc 9:16 cắt từ kịch bản</h2><table border="1"><thead><tr>'
         "<th>Clip</th><th>Cảnh</th><th>Lời thoại</th><th>Claim</th>"
         f"</tr></thead><tbody>{clip_rows}</tbody></table></section>"
     )
@@ -518,15 +529,18 @@ def render_video_packet(revision_root: Path) -> str:
         revision_root, product_review.review_view, "Người duyệt sản phẩm chấm video", "các chỗ nêu dưới",
     ) + budget_section
 
-    clip_spans = (
-        {
-            clip_id: (min(scene.start_frame for scene in scenes),
-                      max(scene.start_frame + scene.duration_frames for scene in scenes))
-            for clip_id, scenes in load_clip_scenes(revision_root, storyboard).items()
-        }
-        if storyboard.format_profile == "youtube_long" and manifest.get("clips")
-        else {}
-    )
+    clip_scenes = {}
+    if storyboard.format_profile == "youtube_long" and manifest.get("clips"):
+        series = series_render_plan(manifest)
+        if series is not None:
+            clip_scenes = resolve_series_scenes(series, storyboard)
+        else:
+            clip_scenes = load_clip_scenes(revision_root, storyboard)
+    clip_spans = {
+        clip_id: (min(scene.start_frame for scene in scenes),
+                  max(scene.start_frame + scene.duration_frames for scene in scenes))
+        for clip_id, scenes in clip_scenes.items()
+    }
     clip_videos = "".join(
         f"<h2>Clip {escape(clip_id)}</h2>"
         + (f"<p>Source timeline: {clip_spans[clip_id][0]}–{clip_spans[clip_id][1]} frame</p>"

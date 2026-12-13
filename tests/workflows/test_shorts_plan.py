@@ -9,9 +9,12 @@ import pytest
 from pydantic import ValidationError
 
 from healthvideo.domain.gate_review import GateKind
+from healthvideo.domain.project_v2 import WorkflowState
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, QueueEntry
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows.gate_review import approve_gate
 from healthvideo.workflows.shorts_plan import (
+    SERIES_PLAN_ARTIFACT,
     SHORTS_PLAN_ARTIFACT,
     ShortClipSpec,
     _revision_hash,
@@ -23,6 +26,37 @@ from tests.helpers import create_long_form_project_fixture
 
 NOW = datetime(2026, 11, 19, 4, 0, tzinfo=UTC)
 REVIEWER = "BS Nguyễn Văn An"
+
+
+def test_series_shorts_plan_runs_before_gate_without_agent(tmp_path, monkeypatch):
+    from healthvideo.render import timing
+    from healthvideo.workflows import runner
+    from healthvideo.workflows.create_project_v2 import DISTRIBUTION_ARTIFACT
+
+    project = create_long_form_project_fixture(tmp_path / "projects")
+    write_yaml_atomic(project / DISTRIBUTION_ARTIFACT, {"distribution": SERIES_DISTRIBUTION})
+    manifest = read_yaml(project / "project.yaml")
+    write_yaml_atomic(project / "project.yaml", {**manifest, "state": WorkflowState.DRAFT_READY.value})
+    entry = QueueEntry(slug=manifest["slug"], title="Chủ đề", question="Câu hỏi", added=NOW.date())
+    monkeypatch.setattr(timing, "estimate_line_ms", lambda script, _: {line.id: 20_000 for line in script.lines})
+    deps = runner.RunDeps(
+        create_project=lambda *_: pytest.fail("Dự án đã tồn tại"),
+        read_state=lambda _: WorkflowState.DRAFT_READY,
+        reject_note=lambda _: None,
+        python_steps={},
+        changed_code_paths=lambda _: [],
+        invoke=lambda *a, **k: pytest.fail("Bộ phần không được gọi agent"),
+    )
+    result, *_ = runner._run_agent_invocation(
+        tmp_path, deps, entry, project, runner.RunReport(), step="shorts_plan",
+        brief_context="", log_dir=tmp_path / "logs",
+    )
+    assert result == "ok"
+    revision = project / "revisions/001"
+    assert shorts_plan_ready(project)
+    assert (revision / SERIES_PLAN_ARTIFACT).is_file()
+    assert not (revision / SHORTS_PLAN_ARTIFACT).exists()
+    assert not (revision / "reviews/medical-approval.yaml").exists()
 
 
 def _write_shorts(project_dir: Path, tmp_path: Path, clips: list[dict]) -> Path:
