@@ -1194,6 +1194,79 @@ body.has-alert-bar .view{top:48px}
   .done-title{white-space:normal}
   .done-meta{justify-content:flex-start}
 }
+/* UX2.3 — Kho đề tài mới, chọn dạng dự án, đăng bộ phần P1..Pn */
+.res-groups{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.res-group-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--muted);background:transparent;border:1px solid transparent;transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease)}
+.res-group-btn:hover{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent)}
+.res-group-btn[aria-selected="true"]{background:color-mix(in srgb,var(--teal) 15%,transparent);color:var(--text);border-color:color-mix(in srgb,var(--teal) 48%,transparent)}
+.res-group-btn.is-muted{margin-left:auto;min-height:30px;padding:4px 10px;font-size:12.5px;color:var(--faint)}
+.res-group-btn.is-muted .res-gcount{font-size:11px;padding:1px 5px}
+.res-gcount{font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--muted)}
+.res-group-btn[aria-selected="true"] .res-gcount{background:color-mix(in srgb,var(--teal) 24%,transparent);color:var(--text)}
+.res-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}
+.res-prio-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.res-prio-filters[hidden]{display:none}
+.res-prio-btn{min-height:32px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);background:transparent;border:1px solid var(--line)}
+.res-prio-btn:hover{color:var(--text);border-color:var(--line-strong)}
+.res-prio-btn.is-active{background:color-mix(in srgb,var(--teal) 16%,transparent);color:var(--text);border-color:color-mix(in srgb,var(--teal) 50%,transparent)}
+.res-search{min-height:36px;min-width:200px;flex:0 1 280px;padding:6px 12px;border-radius:10px;background:var(--inp-bg);border:1px solid var(--line-strong);color:var(--text);font:inherit;font-size:13.5px;outline:none}
+.res-search:focus{border-color:var(--teal)}
+.res-item{display:grid;gap:10px;padding:13px 15px;border-radius:var(--r-md);background:var(--panel-2);border:1px solid var(--line)}
+.res-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.res-item-main{min-width:0;flex:1 1 300px;display:grid;gap:5px}
+.res-item-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.res-rank{font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:700;color:var(--faint);font-variant-numeric:tabular-nums}
+.res-prio-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.res-prio-badge.prio-high{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 42%,transparent)}
+.res-prio-badge.prio-medium{background:color-mix(in srgb,var(--amber) 15%,transparent);color:var(--amber);border:1px solid color-mix(in srgb,var(--amber) 44%,transparent)}
+.res-prio-badge.prio-low{background:color-mix(in srgb,var(--st-paused) 15%,transparent);color:var(--st-paused);border:1px solid color-mix(in srgb,var(--st-paused) 38%,transparent)}
+.res-score{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.res-source-tag{font-size:11.5px;color:var(--faint)}
+.res-title{font-weight:700;font-size:14.5px;color:var(--text);line-height:1.4;overflow-wrap:anywhere}
+.res-reason{font-size:13.5px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.res-item-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.res-expand-btn{min-height:28px;padding:3px 9px;font-size:12.5px;border-radius:var(--r-sm)}
+.res-criteria-panel{padding-top:10px;border-top:1px solid var(--line);display:grid;gap:10px}
+.res-criteria-panel[hidden]{display:none}
+.res-crit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:7px 18px}
+.res-crit-row{display:grid;grid-template-columns:132px minmax(0,1fr) 46px;align-items:center;gap:8px;font-size:12.5px}
+.res-crit-label{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res-crit-track{height:6px;border-radius:999px;background:color-mix(in srgb,var(--text) 10%,transparent);overflow:hidden}
+.res-crit-fill{display:block;height:100%;border-radius:999px;background:var(--teal)}
+.res-crit-val{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.res-orig-notes{display:grid;gap:4px;font-size:13px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.res-orig-notes b{color:var(--text);font-weight:600}
+.res-promote-box{padding:12px 14px;border-radius:var(--r-md);background:var(--panel);border:1px solid color-mix(in srgb,var(--teal) 45%,transparent);display:grid;gap:10px}
+.res-promote-box h4{margin:0;font-size:13.5px;font-weight:700;color:var(--text)}
+.res-radio-group{display:grid;gap:6px;border:0;padding:0;margin:0}
+.res-radio-group legend{font-size:13.5px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.res-radio-opt{display:flex!important;align-items:flex-start!important;gap:8px;padding:8px 10px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--panel-2);cursor:pointer;font-size:13.5px;font-weight:500!important;color:var(--text)!important;line-height:1.4}
+.res-radio-opt:hover{border-color:var(--line-strong)}
+.res-radio-opt:has(input:checked){border-color:color-mix(in srgb,var(--teal) 60%,transparent);background:color-mix(in srgb,var(--teal) 10%,var(--panel-2))}
+.res-radio-opt input[type=radio]{margin-top:3px;width:15px;height:15px;accent-color:var(--teal);flex-shrink:0}
+.res-promote-note{width:100%;min-height:60px;resize:vertical;padding:8px 10px;border-radius:var(--r-sm);background:var(--inp-bg);border:1px solid var(--line-strong);color:var(--text);font:inherit;font-size:13.5px;outline:none}
+.res-promote-note:focus{border-color:var(--teal)}
+.res-promote-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.series-badge{background:color-mix(in srgb,var(--sky) 16%,transparent);color:var(--sky);border:1px solid color-mix(in srgb,var(--sky) 42%,transparent);font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.series-parts-list{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.series-part-row{display:grid;gap:8px;padding:10px 12px;border-radius:var(--r-sm);background:var(--panel-2);border:1px solid var(--line)}
+.series-part-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.series-part-info{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 240px}
+.series-part-idx{font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:700;color:var(--teal);padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--teal) 14%,transparent)}
+.series-part-title{font-weight:600;font-size:13.5px;color:var(--text);overflow-wrap:anywhere}
+.series-part-dur{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.series-part-warn{padding:7px 10px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--amber) 12%,transparent);border:1px solid color-mix(in srgb,var(--amber) 42%,transparent);color:var(--amber);font-size:12.5px;line-height:1.45}
+.series-part-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.series-pub-slot{padding:10px 12px;border-radius:var(--r-sm);background:var(--panel);border:1px solid var(--line-strong);display:grid;gap:8px;font-size:13.5px}
+.series-pub-slot[hidden]{display:none}
+.series-pub-slot label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.series-pub-slot label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:8px;font-weight:500;color:var(--text)}
+.series-pub-slot select{min-height:36px;padding:6px 10px;border-radius:8px;background:var(--inp-bg);border:1px solid var(--line-strong);color:var(--text);font:inherit;font-size:13.5px}
+@media (max-width:640px){
+  .res-group-btn.is-muted{margin-left:0}
+  .res-search{flex:1 1 100%;min-width:0}
+  .res-crit-row{grid-template-columns:116px minmax(0,1fr) 42px}
+}
 @media (prefers-reduced-motion: reduce){
   #workshop:not([data-motion="on"]) *,#workshop:not([data-motion="on"]) *::before,#workshop:not([data-motion="on"]) *::after{animation:none !important;transition-duration:0.01ms !important}
   #workshop:not([data-motion="on"]) .ws-turn-track::after{animation:none !important;display:none}
@@ -1315,29 +1388,36 @@ body.has-alert-bar .view{top:48px}
     <div id="prog-phases"></div>
   </section>
 
-  <!-- 3b. Kho đề tài & Researcher (Google Sheet 100đ + AI) -->
+  <!-- 3b. Kho đề tài -->
   <section class="glass card" id="research-panel" data-home-view="research-panel" hidden>
     <div class="res-bar">
       <div>
-        <h3 style="margin:0;font-size:15.5px">Kho đề tài &amp; Researcher (Google Sheet 100đ)</h3>
+        <h3 style="margin:0;font-size:16px">Kho đề tài</h3>
         <div class="meta" id="res-summary">Chưa đồng bộ kho đề tài.</div>
       </div>
-      <div class="res-head" style="flex-wrap:nowrap">
+      <div class="res-head" style="flex-wrap:wrap">
         <button type="button" class="btn" id="btn-sync-sheet">Đồng bộ Google Sheet</button>
         <input type="text" class="inp" id="res-discover-q" placeholder="Từ khóa để AI tìm đề tài…" style="min-width:170px;max-width:230px" />
         <button type="button" class="btn primary" id="btn-discover-ai">AI Tìm đề</button>
       </div>
     </div>
-    <details id="res-details" open style="margin-top:10px">
-      <summary id="res-details-summary" style="cursor:pointer;font-weight:600;font-size:13.5px">Mở kho đề tài đã chấm điểm (Tier A/B/C)</summary>
-      <div class="res-filters" style="margin-top:10px">
-        <button type="button" class="btn primary" data-res-tier="all">Tất cả</button>
-        <button type="button" class="btn ghost" data-res-tier="A">Tier A (80–100)</button>
-        <button type="button" class="btn ghost" data-res-tier="B">Tier B (65–79)</button>
-        <button type="button" class="btn ghost" data-res-tier="C">Tier C (&lt;65)</button>
+    <div class="res-groups" role="tablist" aria-label="Nhóm trạng thái đề tài">
+      <button type="button" class="res-group-btn" role="tab" aria-selected="true" data-res-group="todo">Chưa làm <span class="res-gcount" data-res-gcount="todo">0</span></button>
+      <button type="button" class="res-group-btn" role="tab" aria-selected="false" data-res-group="queued">Trong hàng đợi <span class="res-gcount" data-res-gcount="queued">0</span></button>
+      <button type="button" class="res-group-btn" role="tab" aria-selected="false" data-res-group="doing">Đang làm <span class="res-gcount" data-res-gcount="doing">0</span></button>
+      <button type="button" class="res-group-btn" role="tab" aria-selected="false" data-res-group="done">Đã làm <span class="res-gcount" data-res-gcount="done">0</span></button>
+      <button type="button" class="res-group-btn is-muted" role="tab" aria-selected="false" data-res-group="rejected">Đã bỏ qua <span class="res-gcount" data-res-gcount="rejected">0</span></button>
+    </div>
+    <div class="res-toolbar" id="res-toolbar">
+      <div class="res-prio-filters" id="res-prio-filters" aria-label="Lọc theo bậc ưu tiên">
+        <button type="button" class="res-prio-btn is-active" data-res-priority="all">Tất cả bậc</button>
+        <button type="button" class="res-prio-btn" data-res-priority="high">Ưu tiên cao</button>
+        <button type="button" class="res-prio-btn" data-res-priority="medium">Nên làm</button>
+        <button type="button" class="res-prio-btn" data-res-priority="low">Để sau</button>
       </div>
-      <div class="res-list" id="res-list"><div class="sub">Đang tải kho đề tài…</div></div>
-    </details>
+      <input type="search" class="res-search" id="res-search" placeholder="Tìm theo tiêu đề, câu hỏi, mã…" aria-label="Tìm đề tài theo chữ" />
+    </div>
+    <div class="res-list" id="res-list"><div class="sub">Đang tải kho đề tài…</div></div>
   </section>
 
   <!-- 2b. Xưởng 3D -->
@@ -1532,6 +1612,11 @@ body.has-alert-bar .view{top:48px}
           <label>Tên chủ đề<input class="inp" name="title" required maxlength="200"></label>
           <label>Mã chủ đề (chữ thường, số, dấu gạch ngang)<input class="inp" name="slug" required pattern="[a-z0-9-]{3,80}" maxlength="80"></label>
           <label>Câu hỏi cần giải thích<textarea class="inp" name="question" required maxlength="2000"></textarea></label>
+          <fieldset class="res-radio-group" aria-label="Dạng dự án">
+            <legend>Dạng dự án</legend>
+            <label class="res-radio-opt"><input type="radio" name="distribution" value="youtube_clips" checked><span>YouTube + clip trích (như hiện nay)</span></label>
+            <label class="res-radio-opt"><input type="radio" name="distribution" value="youtube_tiktok_series"><span>YouTube + TikTok trọn bộ (P1, P2… mỗi phần ≤ 3 phút)</span></label>
+          </fieldset>
           <label>Ghi chú của bác sĩ<textarea class="inp" name="doctor_note" maxlength="2000"></textarea></label>
           <button class="btn primary" type="submit">Thêm vào hàng đợi</button>
         </form>
@@ -2699,55 +2784,353 @@ function renderOverview(ov){
   syncOpsIndicators();
 }
 
-let resTierFilter = 'all';
+let resGroupFilter = 'todo';
+let resPriorityFilter = 'all';
+let resSearchQuery = '';
 let resInboxItems = null;
+let resExpandedSlugs = new Set();
+let resPromoteSlug = null;
+
+const RESEARCH_CRITERIA = [
+  { key: 'audience_demand', label: 'Nhu cầu người xem', max: 25 },
+  { key: 'harm_prevention', label: 'Hại nếu hiểu sai', max: 20 },
+  { key: 'story_hook', label: 'Điều thú vị', max: 15 },
+  { key: 'evidence_readiness', label: 'Bằng chứng', max: 15 },
+  { key: 'tiktok_fit', label: 'Hợp TikTok', max: 10 },
+  { key: 'novelty_vs_projects', label: 'Khác video đã làm', max: 10 },
+  { key: 'low_production_cost', label: 'Chi phí dựng thấp', max: 5 },
+];
+
+const PROJECT_STATE_LABELS = {
+  queued: 'Trong hàng đợi',
+  researching: 'Đang nghiên cứu y khoa',
+  drafting: 'Đang viết kịch bản',
+  draft_ready: 'Đang kiểm duyệt kịch bản',
+  script_review: 'Đang kiểm duyệt kịch bản',
+  awaiting_medical_review: 'Chờ bác sĩ duyệt y khoa',
+  needs_medical_revision: 'Đang sửa kịch bản theo góp ý',
+  medically_approved: 'Đã duyệt y khoa, chờ dựng video',
+  voice_prep: 'Đang chuẩn bị giọng đọc',
+  storyboard_design: 'Đang thiết kế phân cảnh',
+  production_in_progress: 'Đang dựng video',
+  visual_review: 'Đang kiểm tra hình ảnh',
+  product_review: 'Đang kiểm duyệt video',
+  awaiting_video_review: 'Chờ bác sĩ duyệt video',
+  needs_production_revision: 'Đang sửa video theo góp ý',
+  packaged: 'Đã đóng gói, sẵn sàng đăng',
+  published_manual: 'Đã đăng',
+  published: 'Đã đăng',
+  rejected: 'Đã dừng / hủy',
+};
+
+function projectStatePlainLabel(stateVal, ovp = null){
+  if(ovp && ovp.state_label) return ovp.state_label;
+  const key = String(stateVal || '').trim().toLowerCase();
+  return PROJECT_STATE_LABELS[key] || (key ? key.replace(/_/g, ' ') : 'Chưa rõ trạng thái');
+}
+
+function projectDistribution(p, ovp = null){
+  const raw = String(ovp?.distribution || p?.distribution || '').trim().toLowerCase();
+  return raw === 'youtube_tiktok_series' ? 'youtube_tiktok_series' : 'youtube_clips';
+}
+
+function isSeriesProject(p, ovp = null){
+  return projectDistribution(p, ovp) === 'youtube_tiktok_series';
+}
+
+function seriesBadgeHtml(p, ovp = null){
+  return isSeriesProject(p, ovp) ? '<span class="chip series-badge">TikTok trọn bộ</span>' : '';
+}
+
+function formatDurationMmSs(seconds){
+  const s = Number(seconds);
+  if(!Number.isFinite(s) || s < 0) return '';
+  const total = Math.round(s);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function researchProjectMap(){
+  const map = {};
+  (overviewData?.projects || []).forEach(p => { if(p && p.slug) map[p.slug] = p; });
+  (state?.projects || []).forEach(p => { if(p && p.slug) map[p.slug] = {...(map[p.slug] || {}), ...p}; });
+  return map;
+}
+
+function inferInboxLifecycle(it, projMap = null){
+  const lc = String(it?.lifecycle || '').trim().toLowerCase();
+  if(['todo','queued','doing','done','rejected'].includes(lc)) return lc;
+  const st = String(it?.status || '').trim().toLowerCase();
+  if(st === 'rejected' || st === 'dismissed' || st === 'skipped') return 'rejected';
+  const proj = (projMap && it?.slug) ? projMap[it.slug] : null;
+  if(proj){
+    if(isCompletedProject(proj)) return 'done';
+    return 'doing';
+  }
+  if(Boolean(it?.queued) || st === 'selected' || st === 'queued') return 'queued';
+  return 'todo';
+}
+
+function researchRankScore(it){
+  if(typeof it?.priority_score === 'number' && Number.isFinite(it.priority_score)) return it.priority_score;
+  return Number(it?.rubric_total ?? it?.score ?? 0);
+}
+
+function priorityTierInfo(it){
+  const tier = String(it?.priority_tier || '').trim().toLowerCase();
+  const defaults = { high: 'Ưu tiên cao', medium: 'Nên làm', low: 'Để sau' };
+  const resolved = tier in defaults ? tier : (researchRankScore(it) >= 75 ? 'high' : (researchRankScore(it) >= 55 ? 'medium' : 'low'));
+  const label = String(it?.priority_tier_label || '').trim() || defaults[resolved];
+  return { tier: resolved, label };
+}
+
+function updateResearchGroupCounts(counts){
+  for(const key of ['todo','queued','doing','done','rejected']){
+    const badge = document.querySelector(`[data-res-gcount="${key}"]`);
+    if(badge) badge.textContent = String(counts[key] ?? 0);
+  }
+}
 
 function renderResearchSummary(inbox){
   const el = $('res-summary');
   if(!el || !inbox) return;
-  el.textContent = `${inbox.total || 0} đề tài · Tier A (chờ): ${inbox.tier_a || 0} · Tier B (chờ): ${inbox.tier_b || 0} · Tier C (chờ): ${inbox.tier_c || 0}`;
+  const hasGroups = ['todo','queued','doing','done','rejected'].some(k => typeof inbox[k] === 'number');
+  if(hasGroups){
+    const counts = {
+      todo: Number(inbox.todo || 0),
+      queued: Number(inbox.queued || 0),
+      doing: Number(inbox.doing || 0),
+      done: Number(inbox.done || 0),
+      rejected: Number(inbox.rejected || 0),
+    };
+    const total = typeof inbox.total === 'number' ? inbox.total : (counts.todo + counts.queued + counts.doing + counts.done + counts.rejected);
+    el.textContent = `${total} đề tài · Chưa làm: ${counts.todo} · Trong hàng đợi: ${counts.queued} · Đang làm: ${counts.doing} · Đã làm: ${counts.done} · Bỏ qua: ${counts.rejected}`;
+    if(!Array.isArray(resInboxItems)) updateResearchGroupCounts(counts);
+  }else{
+    el.textContent = `${inbox.total || 0} đề tài · Chưa đồng bộ phân nhóm mới.`;
+  }
+}
+
+function renderResearchCriteriaHtml(it){
+  const crit = (it && typeof it.priority_criteria === 'object' && it.priority_criteria) ? it.priority_criteria : {};
+  const hasCrit = RESEARCH_CRITERIA.some(c => typeof crit[c.key] === 'number' && Number.isFinite(crit[c.key]));
+  const barsHtml = hasCrit
+    ? `<div class="res-crit-grid">${RESEARCH_CRITERIA.map(c => {
+        const val = typeof crit[c.key] === 'number' && Number.isFinite(crit[c.key]) ? crit[c.key] : 0;
+        const pct = Math.max(0, Math.min(100, Math.round((val / c.max) * 100)));
+        const valText = Number.isInteger(val) ? String(val) : String(Math.round(val * 10) / 10);
+        return `<div class="res-crit-row">
+          <span class="res-crit-label" title="${esc(c.label)}">${esc(c.label)}</span>
+          <span class="res-crit-track"><i class="res-crit-fill" style="width:${pct}%"></i></span>
+          <span class="res-crit-val">${esc(valText)}/${c.max}</span>
+        </div>`;
+      }).join('')}</div>`
+    : '<div class="sub">Chưa có chi tiết điểm từng tiêu chí.</div>';
+  const origNotes = [];
+  if(it.question) origNotes.push(`<div><b>Câu hỏi gốc:</b> ${esc(it.question)}</div>`);
+  const noteText = it.doctor_note || it.notes || it.note || '';
+  if(noteText) origNotes.push(`<div><b>Ghi chú:</b> ${esc(noteText)}</div>`);
+  const metaBits = [it.slug];
+  if(it.source_tab) metaBits.push(`Tab: ${it.source_tab}`);
+  if(it.tier) metaBits.push(`Tier cũ: ${String(it.tier).toUpperCase()}`);
+  if(it.priority_source) metaBits.push(it.priority_source === 'agent' ? 'Chấm bởi AI' : 'Ước tính nhanh');
+  origNotes.push(`<div class="meta">${esc(metaBits.join(' · '))}</div>`);
+  return `${barsHtml}<div class="res-orig-notes">${origNotes.join('')}</div>`;
 }
 
 function renderResearchList(){
   const listEl = $('res-list');
   if(!listEl) return;
+  document.querySelectorAll('[data-res-group]').forEach(btn => {
+    const active = btn.dataset.resGroup === resGroupFilter;
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const prioBar = $('res-prio-filters');
+  if(prioBar) prioBar.hidden = resGroupFilter !== 'todo';
+  document.querySelectorAll('[data-res-priority]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.resPriority === resPriorityFilter);
+  });
+
   if(!Array.isArray(resInboxItems)){
     listEl.innerHTML = '<div class="sub">Đang tải kho đề tài…</div>';
     return;
   }
-  const filtered = resInboxItems.filter(it => resTierFilter === 'all' || String(it.tier || '').toUpperCase() === resTierFilter);
-  if(!filtered.length){
-    listEl.innerHTML = '<div class="sub">Chưa có đề tài nào khớp bộ lọc.</div>';
-    return;
+
+  const projMap = researchProjectMap();
+  const grouped = { todo: [], queued: [], doing: [], done: [], rejected: [] };
+  resInboxItems.forEach(it => {
+    if(!it || !it.slug) return;
+    const lc = inferInboxLifecycle(it, projMap);
+    grouped[lc].push(it);
+  });
+  grouped.todo.sort((a, b) => researchRankScore(b) - researchRankScore(a));
+  const counts = {
+    todo: grouped.todo.length,
+    queued: grouped.queued.length,
+    doing: grouped.doing.length,
+    done: grouped.done.length,
+    rejected: grouped.rejected.length,
+  };
+  updateResearchGroupCounts(counts);
+  renderResearchSummary({ total: resInboxItems.length, ...counts });
+
+  const q = resSearchQuery.trim().toLowerCase();
+  const matchesQuery = it => {
+    if(!q) return true;
+    const hay = [
+      it.title, it.slug, it.question, it.priority_reason, it.project_code,
+      it.doctor_note, it.notes, it.source_tab,
+    ].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(q);
+  };
+
+  if(resGroupFilter === 'todo'){
+    const rankedTodo = grouped.todo.map((it, idx) => ({ it, rank: idx + 1 }));
+    const visible = rankedTodo.filter(({ it }) => {
+      if(resPriorityFilter !== 'all' && priorityTierInfo(it).tier !== resPriorityFilter) return false;
+      return matchesQuery(it);
+    });
+    if(!visible.length){
+      listEl.innerHTML = '<div class="empty">Không có đề tài chưa làm nào khớp bộ lọc.</div>';
+      return;
+    }
+    listEl.innerHTML = visible.map(({ it, rank }) => {
+      const { tier, label } = priorityTierInfo(it);
+      const scoreVal = Math.round(researchRankScore(it) * 10) / 10;
+      const expanded = resExpandedSlugs.has(it.slug);
+      const promoting = resPromoteSlug === it.slug;
+      const reason = String(it.priority_reason || '').trim();
+      const radioName = `res-dist-${it.slug.replace(/[^a-z0-9_-]/gi, '_')}`;
+      return `<article class="res-item" data-res-slug="${esc(it.slug)}" data-res-lifecycle="todo">
+        <div class="res-item-top">
+          <div class="res-item-main">
+            <div class="res-item-head">
+              <span class="res-rank">#${rank}</span>
+              <span class="res-prio-badge prio-${esc(tier)}">${esc(label)}</span>
+              <span class="res-score">${esc(scoreVal)}đ</span>
+              ${it.priority_source === 'agent' ? '<span class="res-source-tag">AI</span>' : ''}
+            </div>
+            <div class="res-title">${esc(it.title || it.slug)}</div>
+            ${reason ? `<div class="res-reason">${esc(reason)}</div>` : ''}
+            <div class="res-item-foot">
+              <button type="button" class="btn ghost res-expand-btn" data-res-expand="${esc(it.slug)}" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? 'Ẩn chi tiết điểm' : 'Xem chi tiết điểm'}</button>
+            </div>
+          </div>
+          <div class="ch-actions">
+            <button type="button" class="btn primary" data-res-promote-open="${esc(it.slug)}">Đưa vào hàng đợi</button>
+            <button type="button" class="btn ghost" data-res-reject="${esc(it.slug)}">Bỏ qua</button>
+          </div>
+        </div>
+        ${expanded ? `<div class="res-criteria-panel" data-res-criteria-for="${esc(it.slug)}">${renderResearchCriteriaHtml(it)}</div>` : ''}
+        ${promoting ? `<form class="res-promote-box" data-res-promote-form="${esc(it.slug)}">
+          <h4>Chọn dạng dự án cho “${esc(it.title || it.slug)}”</h4>
+          <fieldset class="res-radio-group" aria-label="Dạng dự án">
+            <label class="res-radio-opt"><input type="radio" name="${esc(radioName)}" value="youtube_clips" checked><span>YouTube + clip trích (như hiện nay)</span></label>
+            <label class="res-radio-opt"><input type="radio" name="${esc(radioName)}" value="youtube_tiktok_series"><span>YouTube + TikTok trọn bộ (P1, P2… mỗi phần ≤ 3 phút)</span></label>
+          </fieldset>
+          <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)">Ghi chú bác sĩ (tùy chọn)<textarea class="res-promote-note" name="doctor_note" placeholder="Lưu ý chuyên môn hoặc góc kể cho nhóm viết…"></textarea></label>
+          <div class="res-promote-acts">
+            <button type="submit" class="btn primary" data-res-promote-confirm="${esc(it.slug)}">Xác nhận đưa vào hàng đợi</button>
+            <button type="button" class="btn ghost" data-res-promote-cancel>Hủy</button>
+          </div>
+        </form>` : ''}
+      </article>`;
+    }).join('');
+  }else{
+    const list = grouped[resGroupFilter].filter(matchesQuery);
+    const emptyMsgs = {
+      queued: 'Chưa có đề tài nào đang chờ trong hàng đợi.',
+      doing: 'Hiện không có đề tài nào đang sản xuất.',
+      done: 'Chưa có đề tài nào đã hoàn thành.',
+      rejected: 'Không có đề tài nào bị bỏ qua.',
+    };
+    if(!list.length){
+      listEl.innerHTML = `<div class="empty">${emptyMsgs[resGroupFilter] || 'Không có đề tài nào.'}</div>`;
+      return;
+    }
+    listEl.innerHTML = list.map(it => {
+      const proj = projMap[it.slug] || null;
+      const code = it.project_code || proj?.code || '';
+      const distBadge = seriesBadgeHtml(it, proj);
+      const stateText = projectStatePlainLabel(it.project_state || proj?.state, proj);
+      const metaParts = [];
+      if(it.has_dossier === false) metaParts.push('Dự án tạo tay');
+      if(it.question) metaParts.push(it.question);
+      let rightHtml = '';
+      if(resGroupFilter === 'queued'){
+        rightHtml = '<span class="chip work">Trong hàng đợi</span>';
+      }else if(resGroupFilter === 'doing'){
+        rightHtml = `<span class="chip work">${esc(stateText)}</span>${proj ? `<button type="button" class="btn ghost" data-product="${esc(it.slug)}">Xem chi tiết</button>` : ''}`;
+      }else if(resGroupFilter === 'done'){
+        const platforms = proj ? getPublishedPlatformsForProject(proj, proj) : (Array.isArray(it.published_platforms) ? it.published_platforms : []);
+        const chips = platforms.length
+          ? platforms.map(pl => `<span class="chip done">${esc(platformDisplayName(pl))} ✓</span>`).join('')
+          : `<span class="chip done">${esc(stateText)}</span>`;
+        const views = typeof proj?.views === 'number' ? proj.views : (typeof it.views === 'number' ? it.views : null);
+        const viewsHtml = views !== null ? `<span class="done-views">${esc(formatNumberVi(views))} lượt xem</span>` : '';
+        rightHtml = `${chips}${viewsHtml}${proj ? `<button type="button" class="btn ghost" data-product="${esc(it.slug)}">Xem chi tiết</button>` : ''}`;
+      }else{
+        rightHtml = '<span class="chip bad">Đã bỏ qua</span>';
+      }
+      return `<article class="res-item" data-res-slug="${esc(it.slug)}" data-res-lifecycle="${esc(resGroupFilter)}">
+        <div class="res-item-top">
+          <div class="res-item-main">
+            <div class="res-item-head">
+              ${code ? `<span class="prow-code">${esc(code)}</span>` : ''}
+              ${distBadge}
+              ${resGroupFilter === 'doing' ? '' : ''}
+            </div>
+            <div class="res-title">${esc(it.title || it.slug)}</div>
+            ${metaParts.length ? `<div class="meta">${esc(metaParts.join(' · '))}</div>` : ''}
+          </div>
+          <div class="ch-actions">${rightHtml}</div>
+        </div>
+      </article>`;
+    }).join('');
   }
-  listEl.innerHTML = filtered.map(it => {
-    const tier = String(it.tier || 'C').toUpperCase();
-    const score = it.rubric_total ?? it.score ?? 0;
-    const chipCls = tier === 'A' ? 'done' : (tier === 'B' ? 'work' : 'pending');
-    const queued = Boolean(it.queued) || it.status === 'selected';
-    const rejected = it.status === 'rejected';
-    const actions = queued
-      ? '<span class="chip done">Trong queue</span>'
-      : (rejected
-        ? '<span class="chip bad">Đã bỏ qua</span>'
-        : `<button type="button" class="btn primary" data-res-promote="${esc(it.slug)}">Đưa vào queue</button><button type="button" class="btn ghost" data-res-reject="${esc(it.slug)}">Bỏ qua</button>`);
-    return `<div class="res-row">
-      <div>
-        <div><span class="chip ${chipCls}">Tier ${esc(tier)} · ${esc(score)}đ</span> <b>${esc(it.title || it.slug)}</b></div>
-        <div class="meta">${esc(it.slug)}${it.source_tab ? ' · ' + esc(it.source_tab) : ''}${it.question ? ' · ' + esc(it.question) : ''}</div>
-      </div>
-      <div class="ch-actions">${actions}</div>
-    </div>`;
-  }).join('');
-  listEl.querySelectorAll('[data-res-promote]').forEach(b => {
-    b.onclick = async () => {
-      b.disabled = true;
+
+  listEl.querySelectorAll('[data-res-expand]').forEach(btn => {
+    btn.onclick = () => {
+      const slug = btn.dataset.resExpand;
+      if(resExpandedSlugs.has(slug)) resExpandedSlugs.delete(slug);
+      else resExpandedSlugs.add(slug);
+      renderResearchList();
+    };
+  });
+  listEl.querySelectorAll('[data-res-promote-open]').forEach(btn => {
+    btn.onclick = () => {
+      const slug = btn.dataset.resPromoteOpen;
+      resPromoteSlug = resPromoteSlug === slug ? null : slug;
+      renderResearchList();
+    };
+  });
+  listEl.querySelectorAll('[data-res-promote-cancel]').forEach(btn => {
+    btn.onclick = () => {
+      resPromoteSlug = null;
+      renderResearchList();
+    };
+  });
+  listEl.querySelectorAll('[data-res-promote-form]').forEach(form => {
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      const slug = form.dataset.resPromoteForm;
+      const checked = [...form.querySelectorAll('input[type="radio"]')].find(r => r.checked);
+      const distribution = checked ? (checked.value || checked.getAttribute('value') || 'youtube_clips') : 'youtube_clips';
+      const noteEl = form.querySelector('textarea[name="doctor_note"]');
+      const doctor_note = noteEl ? noteEl.value.trim() : '';
+      const submitBtn = form.querySelector('[data-res-promote-confirm]');
+      if(submitBtn) submitBtn.disabled = true;
       try{
-        await postJson('/api/research/promote', {slug: b.dataset.resPromote});
+        await postJson('/api/research/promote', { slug, distribution, doctor_note });
+        resPromoteSlug = null;
         toast('Đã đưa chủ đề vào hàng đợi.');
         await loadResearchInbox();
         await refresh();
-      }catch(e){ toast(e.message, true); b.disabled = false; }
+      }catch(e){
+        toast(e.message, true);
+        if(submitBtn) submitBtn.disabled = false;
+      }
     };
   });
   listEl.querySelectorAll('[data-res-reject]').forEach(b => {
@@ -2760,6 +3143,9 @@ function renderResearchList(){
         await refresh();
       }catch(e){ toast(e.message, true); b.disabled = false; }
     };
+  });
+  listEl.querySelectorAll('[data-product]').forEach(b => {
+    b.onclick = () => openProduct(b.dataset.product);
   });
 }
 
@@ -2874,6 +3260,161 @@ function autoPublishStatusChip(label, receipt){
   if(['pending','pending_verification'].includes(st)) return `<span class="chip work">${esc(label)} · Chờ xác minh</span>`;
   return `<span class="chip pending">${esc(label)} · Chờ đăng</span>`;
 }
+function seriesPlatformChip(label, st){
+  if(st === 'posted') return `<span class="chip done">${esc(label)} ✓</span>`;
+  if(['failed','error','needs_reconciliation'].includes(st)) return `<span class="chip bad">${esc(label)} · Lỗi</span>`;
+  if(['pending','pending_verification'].includes(st)) return `<span class="chip work">${esc(label)} · Chờ xác minh</span>`;
+  return `<span class="chip pending">${esc(label)} · Chưa đăng</span>`;
+}
+async function openClipPublishPanel(slot, { platform, slug, clipId, titleText, busyKey, onAfterPublish }){
+  if(!slot) return;
+  const reqId = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7);
+  slot.dataset.pubReqId = reqId;
+  slot.hidden = false;
+  slot.innerHTML = `<div class="pv-pub-head"><b>${esc(titleText)}</b><button type="button" class="btn ghost" data-sp-close>Đóng</button></div><p class="sub" role="status">Đang tải thông tin xem trước…</p>`;
+  const closeSlot = () => { delete slot.dataset.pubReqId; slot.hidden = true; slot.innerHTML = ''; };
+  const closeBtn0 = slot.querySelector('[data-sp-close]');
+  if(closeBtn0) closeBtn0.onclick = closeSlot;
+  try{
+    const fresh = await postJson('/api/channel/publish-preview', { platform, slug, clip_id: clipId, title_index: 0 });
+    if(slot.dataset.pubReqId !== reqId || slot.hidden) return;
+    if(fresh.existing_receipt){
+      const receipt = fresh.existing_receipt;
+      slot.innerHTML = `<div class="pv-pub-head"><b>${esc(titleText)}</b><button type="button" class="btn ghost" data-sp-close>Đóng</button></div><p role="status">${esc(publicationLabel(receipt))}</p><div class="pub-actions">${receipt.receipt_id ? `<button type="button" class="btn ghost" data-sp-status="${esc(receipt.receipt_id)}">Kiểm tra trạng thái đăng</button>` : ''}${tiktokReconciliationButton(receipt)}</div>`;
+      const cb = slot.querySelector('[data-sp-close]'); if(cb) cb.onclick = closeSlot;
+      const sb = slot.querySelector('[data-sp-status]');
+      if(sb) sb.onclick = async () => {
+        sb.disabled = true;
+        try{ const u = await postJson('/api/channel/publish-status', { receipt_id: sb.dataset.spStatus }); toast(publicationLabel(u)); if(onAfterPublish) await onAfterPublish(); }
+        catch(e){ toast(e.message, true); }finally{ sb.disabled = false; }
+      };
+      bindTikTokReconciliation(slot.querySelector('[data-tiktok-reconcile]'), receipt, async res => {
+        toast(publicationLabel(res));
+        if(onAfterPublish) await onAfterPublish();
+      });
+      return;
+    }
+    if(!fresh.gates_current || !fresh.account?.id) throw Error('Gói hoặc tài khoản chưa đủ điều kiện đăng.');
+    const isTikTok = fresh.platform === 'tiktok';
+    const privacyLabels = { public:'Công khai', unlisted:'Không công khai', private:'Riêng tư', SELF_ONLY:'Chỉ mình tôi' };
+    const opts = Array.isArray(fresh.privacy_options) ? fresh.privacy_options : [];
+    const defaultPrivacy = !isTikTok && opts.includes('public') ? 'public' : '';
+    const privacyHtml = (isTikTok || !defaultPrivacy ? '<option value="">Chọn quyền hiển thị…</option>' : '')
+      + opts.map(v => `<option value="${esc(v)}"${v === defaultPrivacy ? ' selected' : ''}>${esc(privacyLabels[v] || v)}</option>`).join('');
+    slot.innerHTML = `<div class="pv-pub-head"><b>${esc(titleText)}</b><button type="button" class="btn ghost" data-sp-close>Đóng</button></div>
+      <p>Kênh nhận: <b>${esc(fresh.account.name || fresh.account.id)}</b></p>
+      ${!isTikTok && fresh.title ? `<p><b>${esc(fresh.title)}</b></p>` : ''}
+      <p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(fresh.caption || '')}</p>
+      <label>Quyền hiển thị<select class="sp-privacy">${privacyHtml}</select></label>
+      ${isTikTok ? `<label><input type="checkbox" class="sp-music"> Tôi đồng ý <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">sử dụng nhạc TikTok</a> cho lượt đăng này.</label><label><input type="checkbox" class="sp-noncommercial"> Tôi xác nhận nội dung phi thương mại.</label>` : ''}
+      <div class="pub-actions"><button type="button" class="btn primary sp-send" disabled>${isTikTok ? 'Đăng TikTok' : 'Đăng YouTube Shorts'}</button></div>`;
+    const cb = slot.querySelector('[data-sp-close]'); if(cb) cb.onclick = closeSlot;
+    const send = slot.querySelector('.sp-send');
+    const privacy = slot.querySelector('.sp-privacy');
+    if(privacy && defaultPrivacy) privacy.value = defaultPrivacy;
+    const music = slot.querySelector('.sp-music');
+    const nc = slot.querySelector('.sp-noncommercial');
+    const ready = () => Boolean(privacy?.value && (!isTikTok || (music?.checked && nc?.checked)) && (!busyKey || !autoBusy.has(busyKey)));
+    const sync = () => { if(send) send.disabled = !ready(); };
+    sync();
+    for(const inp of [privacy, music, nc]) if(inp) inp.onchange = sync;
+    if(send){
+      send.onclick = async () => {
+        if(!ready()) return;
+        if(busyKey) autoBusy.add(busyKey);
+        send.disabled = true;
+        try{
+          const r = await postJson('/api/channel/publish', {
+            platform: fresh.platform,
+            slug,
+            clip_id: clipId,
+            title_index: 0,
+            privacy: privacy.value,
+            expected_account_id: fresh.account.id,
+            expected_revision: fresh.revision,
+            expected_sha256: fresh.sha256,
+            confirmed: true,
+            ...(isTikTok ? { music_usage_confirmed: music.checked, noncommercial_confirmed: nc.checked } : {}),
+          });
+          slot.innerHTML = `<div class="pv-pub-head"><b>${esc(titleText)}</b><button type="button" class="btn ghost" data-sp-close>Đóng</button></div><p role="status">${esc(publicationLabel(r))}</p>`;
+          const cb2 = slot.querySelector('[data-sp-close]'); if(cb2) cb2.onclick = closeSlot;
+          toast(publicationLabel(r));
+          if(onAfterPublish) await onAfterPublish();
+        }catch(e){
+          slot.innerHTML = `<div class="pv-pub-head"><b>${esc(titleText)}</b><button type="button" class="btn ghost" data-sp-close>Đóng</button></div><p role="status">Chưa rõ kết quả. Kiểm tra trạng thái đăng trong tab Kênh trước khi thử lại.</p>`;
+          const cb2 = slot.querySelector('[data-sp-close]'); if(cb2) cb2.onclick = closeSlot;
+          toast(e.message, true);
+        }finally{
+          if(busyKey) autoBusy.delete(busyKey);
+        }
+      };
+    }
+  }catch(e){
+    if(slot.dataset.pubReqId !== reqId || slot.hidden) return;
+    slot.innerHTML = `<div class="pv-pub-head"><b>${esc(titleText)}</b><button type="button" class="btn ghost" data-sp-close>Đóng</button></div><p role="status">${esc(e.message)}</p>`;
+    const cb = slot.querySelector('[data-sp-close]'); if(cb) cb.onclick = closeSlot;
+  }
+}
+async function loadAndRenderSeriesParts(cardEl, slug, item){
+  if(!cardEl || !slug) return;
+  try{
+    const r = await fetch(`/api/project/${encodeURIComponent(slug)}/series`, { cache: 'no-store' });
+    if(!r.ok) return;
+    const data = await r.json();
+    const parts = Array.isArray(data?.parts) ? data.parts : [];
+    if(!parts.length) return;
+    if(!cardEl.isConnected && !document.getElementById('auto-publish-work')?.contains(cardEl)) return;
+    const container = cardEl.querySelector('[data-series-slot]');
+    if(!container) return;
+    const sorted = [...parts].sort((a, b) => Number(a.series_index || 0) - Number(b.series_index || 0));
+    container.innerHTML = `<div class="series-parts-list" data-series-parts="${esc(slug)}">${sorted.map((part, idx) => {
+      const pNum = Number(part.series_index || (idx + 1));
+      const clipId = String(part.clip_id || `CL${String(pNum).padStart(2, '0')}`);
+      const dur = formatDurationMmSs(part.duration_s);
+      const ttSt = String(part.platforms?.tiktok?.status || 'none');
+      const ytSt = String(part.platforms?.youtube?.status || 'none');
+      const warnings = Array.isArray(part.warnings) ? part.warnings.filter(Boolean) : [];
+      return `<div class="series-part-row" data-series-part="${esc(clipId)}">
+        <div class="series-part-head">
+          <div class="series-part-info">
+            <span class="series-part-idx">P${esc(pNum)}</span>
+            <span class="series-part-title">${esc(part.title || `${clipId} (Phần ${pNum})`)}</span>
+            ${dur ? `<span class="series-part-dur">${esc(dur)}</span>` : ''}
+          </div>
+          <div class="pub-chips">
+            ${seriesPlatformChip('TikTok', ttSt)}
+            ${seriesPlatformChip('Shorts', ytSt)}
+          </div>
+        </div>
+        ${warnings.length ? `<div class="series-part-warn" role="alert">${warnings.map(w => `<div>${esc(w)}</div>`).join('')}</div>` : ''}
+        <div class="series-part-acts">
+          ${ttSt === 'posted' ? '' : `<button type="button" class="btn primary" data-series-pub="tiktok" data-series-clip="${esc(clipId)}" data-series-index="${esc(pNum)}">Đăng TikTok</button>`}
+          ${ytSt === 'posted' ? '' : `<button type="button" class="btn" data-series-pub="youtube" data-series-clip="${esc(clipId)}" data-series-index="${esc(pNum)}">Đăng YouTube Shorts</button>`}
+        </div>
+        <div class="series-pub-slot" data-series-pub-slot="${esc(clipId)}" hidden></div>
+      </div>`;
+    }).join('')}</div>`;
+    container.querySelectorAll('[data-series-pub]').forEach(btn => {
+      btn.onclick = () => {
+        const platform = btn.dataset.seriesPub === 'tiktok' ? 'tiktok' : 'youtube';
+        const clipId = btn.dataset.seriesClip;
+        const pIdx = btn.dataset.seriesIndex;
+        const slot = container.querySelector(`[data-series-pub-slot="${clipId}"]`);
+        const label = platform === 'tiktok' ? `Đăng TikTok · P${pIdx} (${clipId})` : `Đăng YouTube Shorts · P${pIdx} (${clipId})`;
+        openClipPublishPanel(slot, {
+          platform,
+          slug,
+          clipId,
+          titleText: label,
+          busyKey: `${item?.id || slug}:${clipId}:${platform}`,
+          onAfterPublish: async () => { autoWorkSignature = ''; await refresh(); },
+        });
+      };
+    });
+  }catch(_e){
+    // Route unavailable (e.g. 404 or network error): keep existing fallback clip display silently.
+  }
+}
 function renderAutoPublish(data){
   const settings = data.settings || {}, sig = JSON.stringify(settings);
   if(sig !== autoSettingsSignature && !autoSettingsBusy){
@@ -2954,19 +3495,27 @@ function renderAutoPublish(data){
       : '';
     const ttErrNote = item.tiktok_error ? `<p class="pub-note bad">${esc(item.tiktok_error)}</p>` : '';
     const ttDetails = ttList.map((p, i) => renderAutoTikTok(item, p, i)).filter(Boolean).join('');
-    return `<article class="glass pub-card" data-pub-slug="${esc(item.slug)}">
+    const distBadge = seriesBadgeHtml(item, proj);
+    const isSeries = isSeriesProject(item, proj);
+    return `<article class="glass pub-card" data-pub-slug="${esc(item.slug)}"${isSeries ? ' data-pub-series="1"' : ''}>
       <div class="pub-card-head">
         <div class="pub-card-title">
           ${proj?.code ? `<span class="prow-code">${esc(proj.code)}</span>` : ''}
           <span>${esc(title)}</span>
+          ${distBadge}
         </div>
         <div class="pub-chips">${chips}</div>
       </div>
       ${ytNote}${thumbNote}
       ${ytActs.length ? `<div class="pub-actions">${ytActs.join('')}</div>` : ''}
-      ${ttErrNote}${ttDetails}
+      ${ttErrNote}<div data-series-slot>${ttDetails}</div>
     </article>`;
   }).join('');
+  el.querySelectorAll('[data-pub-series="1"]').forEach(cardEl => {
+    const slug = cardEl.dataset.pubSlug;
+    const item = visibleItems.find(x => x.slug === slug);
+    if(slug) loadAndRenderSeriesParts(cardEl, slug, item);
+  });
   el.querySelectorAll('[data-auto-retry]').forEach(b => b.onclick = async () => {
     if(autoBusy.has(b.dataset.autoRetry))return;
     autoBusy.add(b.dataset.autoRetry);b.disabled = true;
@@ -3263,9 +3812,7 @@ function initCompanyControls(){
       const b = $('btn-sync-sheet'); b.disabled = true;
       try{
         const r = await postJson('/api/research/sync-sheet', {});
-        toast(`Đã đồng bộ ${r.synced_count || 0} đề tài (Tổng ${r.total || 0} · Tier A: ${r.tier_a || 0}).`);
-        const det = $('res-details');
-        if(det) det.open = true;
+        toast(`Đã đồng bộ ${r.synced_count || 0} đề tài (Tổng ${r.total || 0}).`);
         await loadResearchInbox();
         await refresh();
       }catch(e){ toast(e.message, true); }
@@ -3281,32 +3828,33 @@ function initCompanyControls(){
         const r = await postJson('/api/research/discover', {query: q});
         if(r.error) throw new Error(r.error);
         toast(`AI đã tìm thêm ${r.added_count || 0} đề tài mới.`);
-        const det = $('res-details');
-        if(det) det.open = true;
         await loadResearchInbox();
         await refresh();
       }catch(e){ toast(e.message, true); }
       finally{ b.disabled = false; }
     };
   }
-  if($('res-details-summary')){
-    $('res-details-summary').onclick = () => {
-      setTimeout(() => {
-        const det = $('res-details');
-        if(det && det.open) loadResearchInbox();
-      }, 0);
-    };
-  }
-  document.querySelectorAll('[data-res-tier]').forEach(btn => {
+  document.querySelectorAll('[data-res-group]').forEach(btn => {
     btn.onclick = () => {
-      resTierFilter = btn.dataset.resTier || 'all';
-      document.querySelectorAll('[data-res-tier]').forEach(b => {
-        b.className = b === btn ? 'btn primary' : 'btn ghost';
-      });
+      resGroupFilter = btn.dataset.resGroup || 'todo';
+      resPromoteSlug = null;
       if(resInboxItems === null) loadResearchInbox();
       else renderResearchList();
     };
   });
+  document.querySelectorAll('[data-res-priority]').forEach(btn => {
+    btn.onclick = () => {
+      resPriorityFilter = btn.dataset.resPriority || 'all';
+      if(resInboxItems === null) loadResearchInbox();
+      else renderResearchList();
+    };
+  });
+  if($('res-search')){
+    $('res-search').oninput = () => {
+      resSearchQuery = $('res-search').value || '';
+      if(resInboxItems !== null) renderResearchList();
+    };
+  }
   if($('btn-ch-sync')){
     $('btn-ch-sync').onclick = async () => {
       const b = $('btn-ch-sync'); b.disabled = true;
@@ -3584,10 +4132,12 @@ function renderCompletedProjects(completed, ovMap){
     }
     const views = typeof ovp.views === 'number' ? ovp.views : (typeof p.views === 'number' ? p.views : null);
     const viewsHtml = views !== null ? `<span class="done-views">${esc(formatNumberVi(views))} lượt xem</span>` : '';
+    const distBadge = seriesBadgeHtml(p, ovp);
     return `<article class="glass done-row" data-completed-slug="${esc(p.slug)}">
       <div class="done-main">
         ${p.code ? `<span class="prow-code">${esc(p.code)}</span>` : ''}
         <button type="button" class="done-title" data-product="${esc(p.slug)}" title="${esc(p.title)}">${esc(p.title)}</button>
+        ${distBadge}
       </div>
       <div class="done-meta">
         ${chipsHtml}
@@ -3643,8 +4193,9 @@ function renderProjects(d){
     const rawProg = resolveProjectProgress(p, ovp, stages);
     const hasTechErr = Boolean(p.blocked && !p.gate && !p.doctor_question && !ap.active);
     const prog = (hasTechErr || devInfo)
-      ? {...rawProg, detail: 'Xưởng đang sửa lỗi kỹ thuật'}
+      ? {...rawProg, detail: ''}
       : (ap.active ? {...rawProg, detail: rawProg.sub_label || ''} : rawProg);
+    const distBadge = seriesBadgeHtml(p, ovp);
     const renderNowBtn = p.render_now_available
       ? `<button type="button" class="btn primary" data-render-now="${esc(p.slug)}" data-revision="${esc(p.revision)}">Dựng ngay, lỗi trình bày để ở cổng</button>`
       : '';
@@ -3654,11 +4205,12 @@ function renderProjects(d){
         <div class="prow-head">
           ${p.code ? `<span class="prow-code">${esc(p.code)}</span>` : ''}
           <span class="chip st awaiting-dev" title="Chờ sửa kỹ thuật">Chờ sửa kỹ thuật</span>
+          ${distBadge}
         </div>
         <div class="prow-main">
           <div class="prow-title-static" title="${esc(p.title)}">${esc(p.title)}</div>
           <div class="prow-dev-note">
-            <span class="prow-dev-summary">Xưởng đang sửa lỗi kỹ thuật · <a href="#ops" class="ops-inline-link" data-go-tab="ops">Xem Vận hành</a></span>
+            <span class="prow-dev-summary"><span>Xưởng đang sửa lỗi kỹ thuật</span> · <a href="#ops" class="ops-inline-link" data-go-tab="ops">Xem Vận hành</a></span>
             ${openedDate ? `<span class="prow-dev-date">Mở ngày ${esc(openedDate)}</span>` : ''}
           </div>
           ${renderNowBtn}
@@ -3701,7 +4253,7 @@ function renderProjects(d){
       : (cls==='done' ? (p.state_label || 'Đã xong')
       : (ap.active ? ap.chipText : 'Đang chạy')))));
     const reasonHtml = hasTechErr
-      ? '<div class="prow-reason bad">Xưởng đang sửa lỗi kỹ thuật · <a href="#ops" class="ops-inline-link" data-go-tab="ops">Xem Vận hành</a></div>'
+      ? '<div class="prow-reason bad"><span>Xưởng đang sửa lỗi kỹ thuật</span> · <a href="#ops" class="ops-inline-link" data-go-tab="ops">Xem Vận hành</a></div>'
       : (!ap.active && hv.reason && (hv.kind === 'paused' || hv.kind === 'doctor')
         ? `<div class="prow-reason" title="${esc(hv.reason)}">${esc(hv.reason)}</div>`
         : '');
@@ -3711,6 +4263,7 @@ function renderProjects(d){
         <div class="prow-head">
           <span class="prow-code">${esc(p.code || '')}</span>
           <span class="chip st ${cls}" title="${esc(p.state_label || chipText)}">${esc(chipText)}</span>
+          ${distBadge}
         </div>
         <div class="prow-main">
           <button type="button" class="prow-title" data-product="${esc(p.slug)}" title="${esc(p.title)}">${esc(p.title)}</button>

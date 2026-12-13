@@ -49,6 +49,7 @@ def _run_workshop_js(test_body: str, *, pre_storage: dict[str, str] | None = Non
         ' renderVersion, renderStage12DecisionSlot, renderAutoPublish,'
         ' renderProjects, renderPvProgress, resolveProjectProgress, renderProjectProgressHtml,'
         ' renderOverview, renderOpsProjectErrors, renderNextTopics, loadResearchInbox,'
+        ' renderResearchList, initCompanyControls, loadAndRenderSeriesParts,'
         ' showHomeView, switchHomeTab, syncOpsIndicators,'
         ' getVideoState: () => ({ pv, pvTab, chatCtx, pvVideoState }),'
         ' setVideoState: (patch) => {'
@@ -2177,4 +2178,288 @@ def test_ux21_home_content_focus_and_ops_tab():
     assert(nextCards[1].dataset.nextTopic === 'cand-rubric', 'fallback rubric_total second');
     assert(nextCards[2].dataset.nextTopic === 'cand-low', 'third item matches rank');
     assert(nextCards[0].textContent.includes('Khán giả hỏi nhiều trên YouTube'), 'priority_reason displayed');
+    ''')
+
+
+def test_ux23_research_inbox_series_and_error_dedup():
+    html = DASHBOARD_HTML.read_text(encoding='utf-8')
+    assert 'data-res-tier' not in html, 'old Tier A/B/C filter buttons must be removed'
+    assert 'name="distribution" value="youtube_clips" checked' in html, 'ops-topic must default distribution to youtube_clips'
+    assert 'name="distribution" value="youtube_tiktok_series"' in html, 'ops-topic must include youtube_tiktok_series radio'
+
+    _run_workshop_js(r'''
+    const { pyh, doc, setFetchHandler } = ctx;
+    const assert = (c, m) => { if (!c) throw new Error(m); };
+
+    // Populate #research-panel skeleton matching dashboard.html
+    const rp = doc.getElementById('research-panel');
+    rp.innerHTML = `
+      <div class="res-groups">
+        <button type="button" data-res-group="todo">Chưa làm <span data-res-gcount="todo">0</span></button>
+        <button type="button" data-res-group="queued">Trong hàng đợi <span data-res-gcount="queued">0</span></button>
+        <button type="button" data-res-group="doing">Đang làm <span data-res-gcount="doing">0</span></button>
+        <button type="button" data-res-group="done">Đã làm <span data-res-gcount="done">0</span></button>
+        <button type="button" data-res-group="rejected">Đã bỏ qua <span data-res-gcount="rejected">0</span></button>
+      </div>
+      <div id="res-prio-filters">
+        <button type="button" data-res-priority="all">Tất cả bậc</button>
+        <button type="button" data-res-priority="high">Ưu tiên cao</button>
+        <button type="button" data-res-priority="medium">Nên làm</button>
+        <button type="button" data-res-priority="low">Để sau</button>
+      </div>
+    `;
+    rp.appendChild(doc.getElementById('res-search'));
+    rp.appendChild(doc.getElementById('res-list'));
+    pyh.initCompanyControls();
+
+    const overviewProjects = [
+      {
+        slug: 'doing-series', code: 'PYH-020', title: 'Đột quỵ sáng sớm',
+        state: 'production_in_progress', state_label: 'Đang dựng video',
+        stage: 4, gate: null, blocked: '', paused: false, revision: '001',
+        distribution: 'youtube_tiktok_series',
+      },
+      {
+        slug: 'done-series', code: 'PYH-018', title: 'Ăn tối muộn có hại gan?',
+        state: 'packaged', state_label: 'Đã đóng gói',
+        stage: 6, gate: null, blocked: '', paused: false, revision: '001',
+        is_completed: true, is_published: true,
+        published_platforms: ['youtube', 'tiktok'], views: 3450,
+        distribution: 'youtube_tiktok_series',
+        updated_at: '2026-12-10T10:00:00+07:00',
+      },
+      {
+        slug: 'err-blocked', code: 'PYH-021', title: 'Lỗi kỹ thuật dựng',
+        state: 'production_in_progress', state_label: 'Đang dựng video',
+        stage: 4, gate: null, blocked: 'Remotion exit code 1', paused: false, revision: '001',
+      },
+      {
+        slug: 'err-dev', code: 'PYH-022', title: 'Chờ dev sửa lỗi',
+        state: 'production_in_progress', state_label: 'Đang dựng video',
+        stage: 4, gate: null, blocked: '', paused: false, revision: '001',
+        awaiting_dev: { status: 'awaiting_dev', opened_at: '2026-12-12T08:00:00+07:00' },
+      },
+    ];
+
+    pyh.setState({
+      state: { projects: overviewProjects, stalls: [] },
+      overviewData: { projects: overviewProjects, auto_publish: { settings: {}, items: [] } },
+    });
+
+    // 1. UX2.1 bug fix: "Xưởng đang sửa lỗi kỹ thuật" appears ONCE per error/dev card (not duplicated under % bar)
+    pyh.renderProjects({
+      stages: ['Chủ đề','Nghiên cứu','Kịch bản','Duyệt y khoa','Sản xuất','Duyệt video','Đóng gói'],
+      projects: overviewProjects,
+    });
+    for (const slug of ['err-blocked', 'err-dev']) {
+      const row = doc.getElementById('projects').querySelector(`[data-row-slug="${slug}"]`);
+      assert(row, `row ${slug} must exist`);
+      const count = (row.textContent.match(/Xưởng đang sửa lỗi kỹ thuật/g) || []).length;
+      assert(count === 1, `${slug} must show "Xưởng đang sửa lỗi kỹ thuật" exactly once, got ${count}`);
+      assert(row.textContent.includes('Xem Vận hành'), `${slug} keeps Xem Vận hành link`);
+    }
+    const activeSeriesRow = doc.getElementById('projects').querySelector('[data-row-slug="doing-series"]');
+    assert(activeSeriesRow && activeSeriesRow.textContent.includes('TikTok trọn bộ'), 'active series card shows TikTok trọn bộ badge');
+    const normalRow = doc.getElementById('projects').querySelector('[data-row-slug="err-blocked"]');
+    assert(normalRow && !normalRow.textContent.includes('TikTok trọn bộ'), 'default project hides TikTok trọn bộ badge');
+    assert(doc.getElementById('completed-projects').textContent.includes('TikTok trọn bộ'), 'completed series row shows TikTok trọn bộ badge');
+
+    // 2. Research Inbox: lifecycle groups, priority ranking, criteria expansion, filters, search, promote box
+    const postedCalls = [];
+    setFetchHandler(async (url, opts) => {
+      const method = (opts && opts.method) || 'GET';
+      const body = opts && opts.body ? JSON.parse(opts.body) : null;
+      if (method === 'POST') postedCalls.push({ url, body });
+      if (url.startsWith('/api/status')) {
+        return { ok: true, status: 200, async json() { return { factory: { running: false }, projects: overviewProjects, stages: ['1','2','3','4','5','6','7'], log: [], agents: [], waiting: 0, standards: 0 }; } };
+      }
+      if (url.startsWith('/api/overview')) {
+        return { ok: true, status: 200, async json() { return { tiles: {}, projects: overviewProjects, decisions: [], resting: [], auto_publish: { settings: {}, items: [] } }; } };
+      }
+      if (url.startsWith('/api/research/inbox')) {
+        return {
+          ok: true, status: 200,
+          async json() {
+            return {
+              summary: { total: 6, todo: 3, queued: 1, doing: 1, done: 1, rejected: 0 },
+              items: [
+                {
+                  slug: 'todo-low', title: 'Đề tài để sau', lifecycle: 'todo',
+                  priority_score: 48, priority_tier: 'low', priority_tier_label: 'Để sau',
+                  priority_reason: 'Ít người tìm hơn nhóm tim mạch.', priority_source: 'heuristic',
+                  priority_criteria: { audience_demand: 10, harm_prevention: 8, story_hook: 6, evidence_readiness: 8, tiktok_fit: 5, novelty_vs_projects: 7, low_production_cost: 4 },
+                  question: 'Câu hỏi để sau?',
+                },
+                {
+                  slug: 'todo-high', title: 'Uống nước chanh buổi sáng có hại dạ dày?', lifecycle: 'todo',
+                  priority_score: 91, priority_tier: 'high', priority_tier_label: 'Ưu tiên cao',
+                  priority_reason: 'Rất nhiều người hỏi và dễ hiểu sai gây đau dạ dày.', priority_source: 'agent',
+                  priority_criteria: { audience_demand: 24, harm_prevention: 18, story_hook: 14, evidence_readiness: 14, tiktok_fit: 9, novelty_vs_projects: 8, low_production_cost: 4 },
+                  question: 'Uống nước chanh lúc đói có gây loét dạ dày không?',
+                  notes: 'Ghi chú gốc từ sheet',
+                },
+                {
+                  slug: 'todo-med', title: 'Ngủ trưa bao lâu là tốt nhất?', lifecycle: 'todo',
+                  priority_score: 72, priority_tier: 'medium', priority_tier_label: 'Nên làm',
+                  priority_reason: 'Hợp định dạng ngắn, dễ áp dụng.', priority_source: 'agent',
+                  priority_criteria: { audience_demand: 18, harm_prevention: 12, story_hook: 12, evidence_readiness: 12, tiktok_fit: 8, novelty_vs_projects: 6, low_production_cost: 4 },
+                  question: 'Ngủ trưa quá 30 phút có mệt hơn không?',
+                },
+                {
+                  slug: 'queued-1', title: 'Hàng đợi chờ làm', lifecycle: 'queued',
+                  priority_score: 80, question: 'Câu hỏi hàng đợi',
+                },
+                {
+                  slug: 'doing-series', title: 'Đột quỵ sáng sớm', lifecycle: 'doing',
+                  project_code: 'PYH-020', project_state: 'production_in_progress', has_dossier: false,
+                },
+                {
+                  slug: 'done-series', title: 'Ăn tối muộn có hại gan?', lifecycle: 'done',
+                  project_code: 'PYH-018', project_state: 'packaged', has_dossier: true,
+                },
+              ],
+            };
+          },
+        };
+      }
+      if (url === '/api/project/done-series/series') {
+        return {
+          ok: true, status: 200,
+          async json() {
+            return {
+              parts: [
+                {
+                  clip_id: 'CL02', series_index: 2, series_total: 2,
+                  title: 'Ăn tối muộn (Phần 2/2)', duration_s: 165.0,
+                  platforms: { tiktok: { status: 'none' }, youtube: { status: 'posted' } },
+                  warnings: [],
+                },
+                {
+                  clip_id: 'CL01', series_index: 1, series_total: 2,
+                  title: 'Ăn tối muộn (Phần 1/2)', duration_s: 172.4,
+                  platforms: { tiktok: { status: 'none' }, youtube: { status: 'none' } },
+                  warnings: ['Phần 1 sát mốc 3 phút (2:52)'],
+                },
+              ],
+            };
+          },
+        };
+      }
+      if (url === '/api/project/fallback-series/series') {
+        return { ok: false, status: 404, async json() { return { error: 'not found' }; } };
+      }
+      if (url === '/api/channel/publish-preview') {
+        return {
+          ok: true, status: 200,
+          async json() {
+            return {
+              platform: body.platform, slug: body.slug, clip_id: body.clip_id,
+              gates_current: true, revision: '001', sha256: 'hash123',
+              account: { id: 'acc-1', name: 'PYH Official' },
+              title: 'Tiêu đề Shorts P1', caption: 'Caption P1',
+              privacy_options: ['public', 'private'],
+            };
+          },
+        };
+      }
+      if (url === '/api/channel/publish') {
+        return { ok: true, status: 200, async json() { return { status: 'posted', receipt_id: 'rcpt-1' }; } };
+      }
+      return { ok: true, status: 200, async json() { return { ok: true }; } };
+    });
+
+    await pyh.loadResearchInbox();
+    const listEl = doc.getElementById('res-list');
+    const todoRows = listEl.querySelectorAll('[data-res-lifecycle="todo"]');
+    assert(todoRows.length === 3, 'default group is Chưa làm with 3 items');
+    assert(todoRows[0].dataset.resSlug === 'todo-high' && todoRows[0].textContent.includes('#1'), 'sorted by priority_score desc with #1');
+    assert(todoRows[1].dataset.resSlug === 'todo-med' && todoRows[1].textContent.includes('#2'), 'second rank is #2');
+    assert(todoRows[2].dataset.resSlug === 'todo-low' && todoRows[2].textContent.includes('#3'), 'third rank is #3');
+    assert(todoRows[0].innerHTML.includes('prio-high') && todoRows[0].textContent.includes('Ưu tiên cao'), 'high tier badge');
+    assert(todoRows[1].innerHTML.includes('prio-medium') && todoRows[1].textContent.includes('Nên làm'), 'medium tier badge');
+    assert(todoRows[2].innerHTML.includes('prio-low') && todoRows[2].textContent.includes('Để sau'), 'low tier badge');
+
+    // Expand criteria details
+    todoRows[0].querySelector('[data-res-expand="todo-high"]').onclick();
+    const critPanel = listEl.querySelector('[data-res-criteria-for="todo-high"]');
+    assert(critPanel, 'criteria panel opens');
+    for (const lbl of ['Nhu cầu người xem', 'Hại nếu hiểu sai', 'Điều thú vị', 'Bằng chứng', 'Hợp TikTok', 'Khác video đã làm', 'Chi phí dựng thấp']) {
+      assert(critPanel.textContent.includes(lbl), `criteria panel includes ${lbl}`);
+    }
+    assert(critPanel.textContent.includes('Uống nước chanh lúc đói có gây loét dạ dày không?'), 'shows original question');
+
+    // Quick filter by priority tier
+    doc.querySelector('[data-res-priority="high"]').onclick();
+    assert(listEl.querySelectorAll('[data-res-lifecycle="todo"]').length === 1, 'priority high filter shows 1 row');
+    doc.querySelector('[data-res-priority="all"]').onclick();
+
+    // Search filter
+    const searchEl = doc.getElementById('res-search');
+    searchEl.value = 'ngủ trưa';
+    searchEl.oninput();
+    assert(listEl.querySelectorAll('[data-res-lifecycle="todo"]').length === 1 && listEl.textContent.includes('todo-med') || listEl.textContent.includes('Ngủ trưa'), 'search filters todo rows');
+    searchEl.value = '';
+    searchEl.oninput();
+
+    // Promote box: select youtube_tiktok_series + doctor_note and submit
+    listEl.querySelector('[data-res-promote-open="todo-high"]').onclick();
+    const promoteForm = listEl.querySelector('[data-res-promote-form="todo-high"]');
+    assert(promoteForm, 'promote inline box opens');
+    const radios = promoteForm.querySelectorAll('input[type="radio"]');
+    radios.forEach(r => { r.value = r.getAttribute('value'); r.checked = r.value === 'youtube_tiktok_series'; });
+    const noteEl = promoteForm.querySelector('textarea[name="doctor_note"]');
+    noteEl.value = 'Nhấn mạnh người có tiền sử loét dạ dày';
+    await promoteForm.onsubmit({ preventDefault() {} });
+    const promoteCall = postedCalls.find(c => c.url === '/api/research/promote');
+    assert(promoteCall && promoteCall.body.slug === 'todo-high' && promoteCall.body.distribution === 'youtube_tiktok_series' && promoteCall.body.doctor_note === 'Nhấn mạnh người có tiền sử loét dạ dày', 'promote posts slug, distribution, doctor_note');
+
+    // Switch to Đang làm and Đã làm groups
+    doc.querySelector('[data-res-group="doing"]').onclick();
+    assert(listEl.textContent.includes('PYH-020') && listEl.textContent.includes('Đang dựng video') && listEl.textContent.includes('TikTok trọn bộ'), 'doing group shows code, plain state, series badge');
+
+    doc.querySelector('[data-res-group="done"]').onclick();
+    assert(listEl.textContent.includes('PYH-018') && listEl.textContent.includes('YouTube ✓') && listEl.textContent.includes('TikTok ✓') && listEl.textContent.includes('lượt xem'), 'done group shows code, platform chips, views');
+
+    // 3. Ready-to-publish series P1..Pn + 404 fallback
+    const seriesPubItem = {
+      id: 'ev-series-1', slug: 'done-series', distribution: 'youtube_tiktok_series',
+      youtube: { status: 'posted', receipt_id: 'r-yt-1' },
+      youtube_preview: { title: 'Ăn tối muộn có hại gan?' },
+      tiktok: [{ clip_id: 'CL01', slug: 'done-series', revision: '001', sha256: 'abc', account: { id: 'tt', name: 'TT' }, caption: 'Cap', receipt: null }],
+    };
+    const fallbackPubItem = {
+      id: 'ev-series-404', slug: 'fallback-series', distribution: 'youtube_tiktok_series',
+      youtube: { status: 'posted', receipt_id: 'r-yt-2' },
+      youtube_preview: { title: 'Dự án chưa có route series' },
+      tiktok: [{ clip_id: 'CL01', slug: 'fallback-series', revision: '001', sha256: 'def', account: { id: 'tt', name: 'TT' }, caption: 'Fallback clip', receipt: null }],
+    };
+    pyh.renderAutoPublish({ settings: { youtube_enabled: false, youtube_privacy: 'public' }, items: [seriesPubItem, fallbackPubItem] });
+    await new Promise(r => setTimeout(r, 20));
+
+    const pubBox = doc.getElementById('auto-publish-work');
+    const seriesCard = pubBox.querySelector('[data-pub-slug="done-series"]');
+    assert(seriesCard && seriesCard.textContent.includes('TikTok trọn bộ'), 'series card in Sẵn sàng đăng shows badge');
+    const partRows = seriesCard.querySelectorAll('[data-series-part]');
+    assert(partRows.length === 2, 'renders 2 series parts');
+    assert(partRows[0].dataset.seriesPart === 'CL01' && partRows[0].textContent.includes('P1') && partRows[0].textContent.includes('2:52'), 'P1 sorted first with duration');
+    assert(partRows[1].dataset.seriesPart === 'CL02' && partRows[1].textContent.includes('P2'), 'P2 sorted second');
+    assert(partRows[0].textContent.includes('Phần 1 sát mốc 3 phút'), 'warning rendered on P1');
+
+    // Click "Đăng YouTube Shorts" on P1 (even with warning present!) and confirm publish
+    const shortsBtn = partRows[0].querySelector('[data-series-pub="youtube"]');
+    assert(shortsBtn && !shortsBtn.disabled, 'Đăng YouTube Shorts button clickable despite warning');
+    shortsBtn.onclick();
+    await new Promise(r => setTimeout(r, 20));
+    const slot = partRows[0].querySelector('[data-series-pub-slot="CL01"]');
+    assert(slot && !slot.hidden, 'inline publish preview opens for CL01');
+    const sendBtn = slot.querySelector('.sp-send');
+    assert(sendBtn && !sendBtn.disabled, 'YouTube Shorts send button enabled with default public privacy');
+    await sendBtn.onclick();
+    const previewCall = postedCalls.find(c => c.url === '/api/channel/publish-preview' && c.body.clip_id === 'CL01' && c.body.platform === 'youtube');
+    const pubCall = postedCalls.find(c => c.url === '/api/channel/publish' && c.body.clip_id === 'CL01' && c.body.platform === 'youtube');
+    assert(previewCall && pubCall, 'series part uses existing clip publish-preview and publish routes with clip_id');
+
+    // 404 fallback card keeps original clip <details>
+    const fbCard = pubBox.querySelector('[data-pub-slug="fallback-series"]');
+    assert(fbCard && fbCard.textContent.includes('Đăng TikTok · CL01') && !fbCard.querySelector('[data-series-parts]'), '404 series route falls back cleanly to clip display');
     ''')
