@@ -1,0 +1,34 @@
+# PYH-006 · Phơi nhiễm HIV 72 giờ
+
+Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `prompt-cua-so-du-an.md`).
+
+- Slug: `nghi-phoi-nhiem-hiv-rach-bao-cao-su-dam-kim-tiem-72-gio-vang`, revision `001`
+- Trạng thái 2026-12-13: `needs_medical_revision` (resume `draft_ready`), dự án `paused.yaml`; điều phối
+  trực tiếp bằng `tools/run_one_step.py` (tạm bỏ pause cho đúng một bước).
+- Góp ý bác sĩ khi từ chối video 12/12 18:32: `topics/inbox/factory-errors/20261212-1925-PYH-006.md` —
+  mạch nội dung không logic; hình lặp kiểu GIF rối mắt, muốn "nói đến đâu hiện đến đó" rồi đứng yên; thiếu
+  ảnh giải phẫu có nguồn. Bác sĩ chọn "Sửa cả trình tự kịch bản và dựng lại hình ảnh" → `edit_script` 19:23.
+
+## Nhật ký
+
+- 2026-12-13 18:3x: bước đầu báo `blocked`: `decision.next_action` trả `await_dev` vì phiếu
+  `…-8da3a786d78d` (station `submit_video`, "Current gate lacks a valid critic result", mở 19:21 ngày 12/12,
+  trước khi chuyển sang edit_script). Phiếu của trạng thái cũ không tự hết hiệu lực khi đổi trạng thái
+  (lỗi xưởng). Đã `incidents.mark_ticket_obsolete`; bước tiếp thành `revise_medical`.
+- `revise_medical` dừng: `rework.context` đòi ID dòng/cảnh (`medical_revision.missing_location`); xưởng mở
+  câu hỏi `dq-05fc20c96b00` trong app. Góp ý "sửa cả trình tự" không có ID nên phải trả lời bằng dải ID.
+- Chẩn đoán mạch kịch bản (91 dòng, 7 chương): sơ cứu kim đâm (N45–N51) nằm sau phần cơ chế và triệu chứng,
+  trong khi đó là việc phải làm ngay; N04–N07 hỏi chi tiết khám trước khi người xem biết vì sao; CH02 dồn
+  da/niêm mạc + CD4 + PEP + nghiên cứu động vật (230 s); "đi đánh giá ngay" lặp ≥ 9 lần; N87 "Qua mốc đó"
+  treo sau N86 (xét nghiệm lại) — mất nghĩa.
+- Phương án đề xuất cho bác sĩ (trả lời câu hỏi bằng dải N01–N89): móc N01–N03 → sơ cứu N45–N51 → đánh giá
+  theo đường tiếp xúc N04–N25 → cơ chế CD4/PEP/72 giờ N26–N37 → không chờ triệu chứng N38–N44 → nơi khám và
+  28 ngày N52–N70 → xét nghiệm N71–N77 → chốt N78–N89 (sửa N87, bớt câu "đi ngay" lặp).
+
+## Bước tiếp
+
+1. Bác sĩ trả lời `dq-05fc20c96b00` trong app → chạy `run_one_step` → `revise_medical` → `script_review` →
+   cổng y khoa (bác sĩ nhập PIN).
+2. Trước khâu storyboard: kiểm chuẩn "reveal rồi đứng yên, không drift/loop" và ảnh giải phẫu có nguồn đã
+   vào mã (3D.54 từng thêm drift cho trang giữ hình) — nếu chưa, báo cửa sổ `PYH · Sửa xưởng`.
+3. Không nộp cổng video khi Trạm 12 chưa ĐẠT trên đúng bản dựng hiện tại.
