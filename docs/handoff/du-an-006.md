@@ -37,10 +37,15 @@ Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `promp
 - Gỡ sự cố cũ `revise_medical scope.locked` (`holds.clear_retry_holds`). `script_review` dừng: ngân sách chấm
   kịch bản 5/5 đã cạn từ các vòng trước → cần cấp 1 lượt chấm cho bản tái cấu trúc.
 
+- 20:44 cấp 1 lượt chấm (grant `pyh006-20261213-restructure`, chưa dùng). `run_one_step` vẫn `blocked`: ở draft_ready
+  runner chạy song song storyboard_design + voice_prep; cả hai dừng preflight vì storyboard cũ khai asset_paths mà
+  revision chưa từng có `assets/r5/catalog.yaml` → script_review không chạy (lỗi 3 trong file factory-errors).
+  `library/medanim/` chưa có chủ đề HIV (da, niêm mạc, tế bào T CD4, virion).
+
 ## Bước tiếp
 
-1. Cấp 1 lượt chấm kịch bản (`review_budget.grant_extra_round`) → `run_one_step` → `script_review` →
-   cổng y khoa (bác sĩ nhập PIN).
+1. Gỡ chặn preflight (sửa xưởng) hoặc dựng thư viện ảnh giải phẫu HIV có nguồn rồi `step stage-r5-assets` →
+   `run_one_step` → `script_review` → storyboard → cổng y khoa (bác sĩ nhập PIN).
 2. Trước khâu storyboard: kiểm chuẩn "reveal rồi đứng yên, không drift/loop" và ảnh giải phẫu có nguồn đã
    vào mã (3D.54 từng thêm drift cho trang giữ hình) — nếu chưa, báo cửa sổ `PYH · Sửa xưởng`.
 3. Không nộp cổng video khi Trạm 12 chưa ĐẠT trên đúng bản dựng hiện tại.
