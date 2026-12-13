@@ -1601,13 +1601,13 @@ phases:
     updated: '2026-12-13'
   - id: UX2.3
     title: Thiết kế lại tab Kho đề tài; chọn dạng dự án khi đưa vào hàng đợi; đăng P1, P2…
-    status: todo
+    status: doing
     owner: agy
-    note: 'Chờ UX2.1, UX2.2, UX2.4'
+    note: '2026-12-13: agy Neon trên nhánh feat/ux2-3 (chỉ dashboard.html), song song vòng sửa UX2.4'
     updated: '2026-12-13'
   - id: UX2.4
     title: 'Dạng dự án youtube_tiktok_series: YouTube dài + TikTok trọn bộ P1, P2… (≤ 3 phút/phần)'
     status: doing
     owner: codex
-    note: '2026-12-13 bác sĩ chọn: kèm YouTube dài, mỗi phần ≤ 3 phút; codex Sol trên nhánh feat/ux2-4'
+    note: '2026-12-13: vòng 1 xong (bất biến hash dự án cũ giữ nguyên); vòng sửa 1 đang chạy: lưu lựa chọn qua hàng đợi, tiền duyệt R5, test đầu-cuối, API cho giao diện'
     updated: '2026-12-13'
