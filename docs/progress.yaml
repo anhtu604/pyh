@@ -1,5 +1,5 @@
 version: 1
-updated: '2026-12-11'
+updated: '2026-12-13'
 phases:
 - id: R1
   title: Hoàn thiện xưởng trước khi làm video mới
@@ -1584,3 +1584,30 @@ phases:
     note: Tự sửa phiếu an-gao-lut-muoi-me-de-bo-doi-ung-thu-tu-chua-lanh-hay-tu-day-0c7e17f8821c
       tại commit 130d916.
     updated: '2026-12-11'
+- id: UX2
+  title: 'Gọn màn hình chính, kho đề tài ưu tiên, dạng dự án YouTube + TikTok trọn bộ'
+  tasks:
+  - id: UX2.1
+    title: Tổng quan chỉ còn việc cần làm, video đang làm, đã đăng, đề tài tiếp; thêm tab Vận hành
+    status: doing
+    owner: agy
+    note: '2026-12-13 bác sĩ: màn hình chính rối; agy Neon trên nhánh feat/ux2-1'
+    updated: '2026-12-13'
+  - id: UX2.2
+    title: Chấm điểm ưu tiên đề tài kỹ hơn, tách đã làm / đang làm / chưa làm (backend)
+    status: doing
+    owner: agy
+    note: '2026-12-13: 108/123 đề tài đều Tier A nên điểm vô dụng; agy trên nhánh feat/ux2-2'
+    updated: '2026-12-13'
+  - id: UX2.3
+    title: Thiết kế lại tab Kho đề tài; chọn dạng dự án khi đưa vào hàng đợi; đăng P1, P2…
+    status: todo
+    owner: agy
+    note: 'Chờ UX2.1, UX2.2, UX2.4'
+    updated: '2026-12-13'
+  - id: UX2.4
+    title: 'Dạng dự án youtube_tiktok_series: YouTube dài + TikTok trọn bộ P1, P2… (≤ 3 phút/phần)'
+    status: doing
+    owner: codex
+    note: '2026-12-13 bác sĩ chọn: kèm YouTube dài, mỗi phần ≤ 3 phút; codex Sol trên nhánh feat/ux2-4'
+    updated: '2026-12-13'
