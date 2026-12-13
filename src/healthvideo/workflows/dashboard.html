@@ -1140,6 +1140,60 @@ body.has-alert-bar .view{top:48px}
   body.has-alert-bar{padding-top:96px}
   body.has-alert-bar .view{top:96px}
 }
+/* UX2.1: Tổng quan gọn cho người làm nội dung + tab Vận hành */
+.home-summary-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;font-size:var(--fs-md);color:var(--muted);line-height:1.5;font-variant-numeric:tabular-nums}
+.home-summary-line b{color:var(--text);font-weight:700}
+.home-summary-line .sum-sep{color:var(--faint)}
+.home-summary-line .sum-doctor-has b,.home-summary-line .sum-doctor-has{color:var(--st-doctor)}
+.home-ops-notice{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;font-size:var(--fs-sm);color:var(--muted)}
+.home-ops-notice[hidden]{display:none}
+.home-ops-notice::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--st-error);flex-shrink:0}
+.home-ops-notice a,.ops-inline-link{color:var(--sky);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.section-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:28px 2px 10px}
+.section-head-row .section-title{margin:0}
+.section-title .count-muted{background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--muted)}
+.pub-list{display:grid;gap:10px}
+.pub-list[hidden]{display:none}
+.pub-card{padding:14px 18px;display:grid;gap:10px}
+.pub-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap}
+.pub-card-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;font-weight:700;font-size:15px}
+.pub-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pub-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pub-note{font-size:var(--fs-xs);color:var(--muted);line-height:1.45}
+.pub-note.bad{color:var(--st-error)}
+.pub-tt{border-top:1px solid var(--line);padding-top:8px;font-size:var(--fs-sm)}
+.pub-tt summary{cursor:pointer;font-weight:600;color:var(--text);padding:4px 0;list-style:none;display:inline-flex;align-items:center;gap:8px}
+.pub-tt summary::-webkit-details-marker{display:none}
+.pub-tt-body{display:grid;gap:8px;margin-top:8px}
+.done-list{display:grid;gap:8px}
+.done-row{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:11px 16px}
+.done-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 260px}
+.done-title{background:none;padding:0;text-align:left;font-weight:600;font-size:14.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.done-title:hover{text-decoration:underline;text-underline-offset:3px}
+.done-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.done-views{font-family:'JetBrains Mono',monospace;font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.done-more-wrap{margin-top:4px;display:flex;justify-content:flex-start}
+.next-topics-list{display:grid;gap:8px}
+.next-topic-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px}
+.next-topic-main{min-width:0;flex:1 1 260px;display:grid;gap:3px}
+.next-topic-title{font-weight:700;font-size:14.5px;color:var(--text);line-height:1.4;overflow-wrap:anywhere}
+.next-topic-reason{font-size:var(--fs-sm);color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.next-topic-score{font-family:'JetBrains Mono',monospace;font-size:var(--fs-xs);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ops-nav-badge{background:color-mix(in srgb,var(--st-error) 18%,transparent);color:var(--st-error);border:1px solid color-mix(in srgb,var(--st-error) 45%,transparent);font-variant-numeric:tabular-nums}
+.ops-view{display:grid;gap:14px}
+.ops-errors-card{display:grid;gap:10px;margin-bottom:0}
+.ops-err-list{display:grid;gap:10px}
+.ops-err-row{display:grid;gap:6px;padding:12px 14px;border-radius:var(--r-md);background:color-mix(in srgb,var(--st-error) 6%,var(--panel-2));border:1px solid color-mix(in srgb,var(--st-error) 35%,transparent)}
+.ops-err-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ops-err-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700;font-size:14.5px}
+.ops-err-friendly{font-size:var(--fs-sm);color:var(--text)}
+.ops-err-raw{margin:0;padding:8px 10px;border-radius:8px;background:var(--inp-bg);border:1px solid var(--line);font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto}
+.ops-err-acts{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:640px){
+  .done-row,.next-topic-row{padding:11px 13px}
+  .done-title{white-space:normal}
+  .done-meta{justify-content:flex-start}
+}
 @media (prefers-reduced-motion: reduce){
   #workshop:not([data-motion="on"]) *,#workshop:not([data-motion="on"]) *::before,#workshop:not([data-motion="on"]) *::after{animation:none !important;transition-duration:0.01ms !important}
   #workshop:not([data-motion="on"]) .ws-turn-track::after{animation:none !important;display:none}
@@ -1211,29 +1265,42 @@ body.has-alert-bar .view{top:48px}
     <a href="#research-panel" data-home-tab="research-panel">Kho đề tài</a>
     <a href="#medanim" data-home-tab="medanim">Thư viện hoạt cảnh <span class="tag" id="medanim-nav-badge" hidden>0</span></a>
     <a href="#channel" data-home-tab="channel">Kênh</a>
+    <a href="#ops" data-home-tab="ops">Vận hành <span class="tag ops-nav-badge" id="ops-nav-badge" hidden>0</span></a>
   </nav>
 
+  <!-- 1. Tóm tắt 1 dòng + thông báo lỗi kỹ thuật (ẩn khi N = 0) -->
   <div class="home-head" data-home-view="home">
-    <h2 class="home-title">Tổng quan xưởng</h2>
-    <p class="home-summary" id="tiles" role="status" aria-label="Tóm tắt xưởng"></p>
-    <p class="dev-tickets-line" id="dev-tickets-line" role="status" hidden></p>
-    <section class="audit-card" id="audit-card" role="status" aria-label="Kiểm bất biến">
-      <div class="audit-head">
-        <span class="audit-title"><i class="audit-dot" aria-hidden="true"></i><span>Kiểm bất biến</span></span>
-        <span class="audit-meta">Đang đọc kết quả gần nhất…</span>
-      </div>
-    </section>
-    <section class="stall-strip" id="stall-strip" role="alert" aria-live="polite" hidden></section>
+    <h2 class="home-title">Tổng quan</h2>
+    <p class="home-summary-line" id="tiles" role="status" aria-label="Tóm tắt xưởng">Đang tải…</p>
+    <p class="home-ops-notice" id="home-ops-notice" role="status" hidden></p>
   </div>
 
   <!-- 2. Việc của bác sĩ -->
   <h2 class="section-title" id="sec-todo" data-home-view="home">Việc của bác sĩ <span class="count" id="todo-count" hidden>0</span></h2>
   <section class="glass todo-list" id="decisions" data-home-view="home" aria-live="polite"><div class="todo-calm">Đang kiểm tra việc cần bác sĩ…</div></section>
-  <section id="auto-publish-work" data-home-view="home" aria-label="Việc đăng kênh" aria-live="polite"></section>
 
-  <!-- 3. Project cards -->
-  <h2 class="section-title" id="sec-projects" data-home-view="home">Dự án video</h2>
+  <!-- 3. Sẵn sàng đăng -->
+  <div id="ready-publish-section" data-home-view="home">
+    <div id="ready-publish-inner" hidden>
+      <h2 class="section-title" id="sec-ready-publish">Sẵn sàng đăng <span class="count" id="ready-publish-count" hidden>0</span></h2>
+      <section id="auto-publish-work" class="pub-list" aria-label="Sẵn sàng đăng" aria-live="polite"></section>
+    </div>
+  </div>
+
+  <!-- 4. Video đang làm -->
+  <h2 class="section-title" id="sec-projects" data-home-view="home">Video đang làm</h2>
   <section id="projects" class="plist" data-home-view="home"><div class="glass empty">Đang tải danh sách dự án…</div></section>
+
+  <!-- 5. Đã hoàn thành -->
+  <h2 class="section-title" id="sec-completed" data-home-view="home">Đã hoàn thành <span class="count count-muted" id="completed-count" hidden>0</span></h2>
+  <section id="completed-projects" class="done-list" data-home-view="home" aria-label="Video đã hoàn thành"></section>
+
+  <!-- 6. Đề tài nên làm tiếp -->
+  <div class="section-head-row" id="sec-next-topics" data-home-view="home">
+    <h2 class="section-title">Đề tài nên làm tiếp</h2>
+    <button type="button" class="btn ghost" id="btn-open-research" data-go-tab="research-panel">Mở kho đề tài</button>
+  </div>
+  <section id="next-topics" class="next-topics-list" data-home-view="home" aria-label="Đề tài nên làm tiếp"><div class="glass done-row"><span class="sub">Đang tải gợi ý đề tài…</span></div></section>
 
   <!-- 3c. Tiến độ hoàn thiện xưởng -->
   <section id="progress" data-home-view="progress" hidden aria-labelledby="prog-title">
@@ -1335,17 +1402,32 @@ body.has-alert-bar .view{top:48px}
     </div>
   </section>
 
-  <!-- 4. "Công ty đang làm gì" (tab Sơ đồ xưởng) -->
-  <section class="glass card" id="activity" data-home-view="workshop" hidden aria-labelledby="activity-title">
-    <h3 id="activity-title" style="font-size:15px;margin:0 0 10px">Hoạt động xưởng</h3>
-    <div class="agent" id="agent">
-      <div class="orb" id="agent-orb"></div>
-      <div><b id="agent-title">—</b><p id="agent-sub" class="sub"></p></div>
-    </div>
-    <details class="activity-history">
-      <summary>Nhật ký gần đây</summary>
-      <div class="act-list" id="activity-list"><div class="empty">Chưa có hoạt động agent nào.</div></div>
-    </details>
+  <!-- 6. Tab Vận hành (thông tin kỹ thuật của xưởng) -->
+  <section id="ops-view" class="ops-view" data-home-view="ops" hidden aria-labelledby="ops-view-title">
+    <h2 class="home-title" id="ops-view-title">Vận hành xưởng</h2>
+    <p class="dev-tickets-line" id="dev-tickets-line" role="status" hidden></p>
+    <section class="stall-strip" id="stall-strip" role="alert" aria-live="polite" hidden></section>
+    <section class="audit-card" id="audit-card" role="status" aria-label="Kiểm bất biến">
+      <div class="audit-head">
+        <span class="audit-title"><i class="audit-dot" aria-hidden="true"></i><span>Kiểm bất biến</span></span>
+        <span class="audit-meta">Đang đọc kết quả gần nhất…</span>
+      </div>
+    </section>
+    <section class="glass card ops-errors-card" id="ops-project-errors" aria-labelledby="ops-errors-title">
+      <h3 id="ops-errors-title" style="font-size:15px;margin:0">Lỗi kỹ thuật của dự án</h3>
+      <div class="ops-err-list" id="ops-project-errors-list"><p class="sub">Không có dự án nào đang gặp lỗi kỹ thuật.</p></div>
+    </section>
+    <section class="glass card" id="activity" aria-labelledby="activity-title">
+      <h3 id="activity-title" style="font-size:15px;margin:0 0 10px">Hoạt động xưởng</h3>
+      <div class="agent" id="agent">
+        <div class="orb" id="agent-orb"></div>
+        <div><b id="agent-title">—</b><p id="agent-sub" class="sub"></p></div>
+      </div>
+      <details class="activity-history">
+        <summary>Nhật ký gần đây</summary>
+        <div class="act-list" id="activity-list"><div class="empty">Chưa có hoạt động agent nào.</div></div>
+      </details>
+    </section>
   </section>
 
   <!-- 5. "Kết quả kênh" -->
@@ -2038,6 +2120,153 @@ function formatDevDate(iso){
   const yyyy = d.getFullYear();
   return `${dd}/${mm}/${yyyy}`;
 }
+let completedShowAll = false;
+function isCompletedProject(p){
+  return Boolean(p && (p.is_completed === true || ['packaged','published_manual'].includes(p.state)));
+}
+function getPublishedPlatformsForProject(p, ovp = null){
+  const set = new Set();
+  const srcA = Array.isArray(ovp?.published_platforms) ? ovp.published_platforms : [];
+  const srcB = Array.isArray(p?.published_platforms) ? p.published_platforms : [];
+  for(const pl of [...srcA, ...srcB]){
+    const k = String(pl || '').trim().toLowerCase();
+    if(k) set.add(k);
+  }
+  const slug = p?.slug || ovp?.slug || '';
+  if(slug && overviewData && overviewData.auto_publish && Array.isArray(overviewData.auto_publish.items)){
+    for(const item of overviewData.auto_publish.items){
+      if(item.slug !== slug) continue;
+      if(item.youtube?.status === 'posted') set.add('youtube');
+      if(Array.isArray(item.tiktok) && item.tiktok.some(t => t.receipt?.status === 'posted')) set.add('tiktok');
+    }
+  }
+  const rank = {youtube:0, tiktok:1, facebook:2};
+  return [...set].sort((a,b) => (rank[a] ?? 9) - (rank[b] ?? 9) || a.localeCompare(b));
+}
+function isPublishedProject(p, ovp = null){
+  if(!p) return false;
+  if(p.is_published === true || ovp?.is_published === true) return true;
+  if(p.state === 'published_manual') return true;
+  return getPublishedPlatformsForProject(p, ovp).length > 0;
+}
+function formatNumberVi(n){
+  if(typeof n !== 'number' || !Number.isFinite(n)) return '';
+  try{ return n.toLocaleString('vi-VN'); }catch(e){ return String(n); }
+}
+function platformDisplayName(pl){
+  const map = {youtube:'YouTube', tiktok:'TikTok', facebook:'Facebook'};
+  return map[String(pl || '').toLowerCase()] || String(pl || '');
+}
+function collectOpsProjectErrors(){
+  const bySlug = new Map();
+  const stProjs = Array.isArray(state?.projects) ? state.projects : [];
+  const ovProjs = Array.isArray(overviewData?.projects) ? overviewData.projects : [];
+  for(const p of stProjs){
+    if(p && p.slug) bySlug.set(p.slug, {p, ovp: {}});
+  }
+  for(const ovp of ovProjs){
+    if(!ovp || !ovp.slug) continue;
+    if(bySlug.has(ovp.slug)) bySlug.get(ovp.slug).ovp = ovp;
+    else bySlug.set(ovp.slug, {p: ovp, ovp});
+  }
+  const list = [];
+  for(const {p, ovp} of bySlug.values()){
+    if(isCompletedProject(p)) continue;
+    const devInfo = getAwaitingDev(p, ovp);
+    const ap = activeProcessingInfo(p, ovp);
+    const rawBlocked = String(p.blocked || ovp.blocked || '').trim();
+    if(devInfo){
+      list.push({
+        slug: p.slug,
+        code: p.code || ovp.code || '',
+        title: p.title || ovp.title || p.slug,
+        revision: p.revision || ovp.revision || '001',
+        devInfo,
+        active: false,
+        raw: String(devInfo.summary || rawBlocked || 'Đang chờ xử lý kỹ thuật'),
+        friendly: 'Đang chờ phiếu kỹ thuật của xưởng xử lý.',
+      });
+    } else if(rawBlocked && !p.gate && !p.doctor_question){
+      list.push({
+        slug: p.slug,
+        code: p.code || ovp.code || '',
+        title: p.title || ovp.title || p.slug,
+        revision: p.revision || ovp.revision || '001',
+        devInfo: null,
+        active: ap.active,
+        raw: rawBlocked,
+        friendly: ap.active ? (ap.statusText || 'Xưởng đang tự khắc phục') : (friendlyError(rawBlocked) || ''),
+      });
+    }
+  }
+  return list;
+}
+function renderOpsProjectErrors(){
+  const box = $('ops-project-errors-list');
+  if(!box) return;
+  const list = collectOpsProjectErrors();
+  if(!list.length){
+    box.innerHTML = '<p class="sub">Không có dự án nào đang gặp lỗi kỹ thuật.</p>';
+    return;
+  }
+  box.innerHTML = list.map(item => {
+    const badge = item.devInfo
+      ? '<span class="chip awaiting-dev">Chờ phiếu kỹ thuật</span>'
+      : (item.active ? '<span class="chip work">Đang tự khắc phục</span>' : '<span class="chip bad">Lỗi kỹ thuật</span>');
+    const friendlyLine = item.friendly && item.friendly !== item.raw
+      ? `<div class="ops-err-friendly">${esc(item.friendly)}</div>`
+      : '';
+    return `<article class="ops-err-row" data-ops-err-slug="${esc(item.slug)}">
+      <div class="ops-err-head">
+        <div class="ops-err-title">
+          ${item.code ? `<span class="prow-code">${esc(item.code)}</span>` : ''}
+          <span>${esc(item.title)}</span>
+          ${badge}
+        </div>
+        <div class="ops-err-acts">
+          ${!item.devInfo && !item.active ? `<button type="button" class="btn err" data-ops-retry="${esc(item.slug)}" data-revision="${esc(item.revision)}">Làm lại</button>` : ''}
+          <button type="button" class="btn" data-ops-product="${esc(item.slug)}">Xem chi tiết</button>
+        </div>
+      </div>
+      ${friendlyLine}
+      <pre class="ops-err-raw"><code>${esc(item.raw)}</code></pre>
+    </article>`;
+  }).join('');
+  box.querySelectorAll('[data-ops-product]').forEach(b => { b.onclick = () => openProduct(b.dataset.opsProduct); });
+  box.querySelectorAll('[data-ops-retry]').forEach(b => {
+    b.onclick = () => retryBlockedProject({
+      dataset: { retryProject: b.dataset.opsRetry, revision: b.dataset.revision },
+      get disabled(){ return b.disabled; },
+      set disabled(v){ b.disabled = v; },
+      get textContent(){ return b.textContent; },
+      set textContent(v){ b.textContent = v; },
+    });
+  });
+}
+function syncOpsIndicators(){
+  const errList = collectOpsProjectErrors();
+  const awaitingDevCount = errList.filter(e => Boolean(e.devInfo)).length;
+  const blockedOnlyCount = errList.filter(e => !e.devInfo).length;
+  const ticketsCount = Math.max(0, Number(devTicketsData && devTicketsData.count) || 0);
+  const stallsCount = Array.isArray(state && state.stalls) ? state.stalls.length : 0;
+  const auditCount = Math.max(0, Number(auditData && auditData.violation_count) || 0);
+  const total = Math.max(ticketsCount, awaitingDevCount) + blockedOnlyCount + stallsCount + auditCount;
+  const badge = $('ops-nav-badge');
+  if(badge){
+    badge.textContent = String(total);
+    badge.hidden = total <= 0;
+  }
+  const notice = $('home-ops-notice');
+  if(notice){
+    if(total > 0){
+      notice.innerHTML = `<span>Xưởng có </span><b>${total}</b><span> lỗi kỹ thuật đang xử lý — </span><a href="#ops" data-go-tab="ops">xem Vận hành</a>`;
+      notice.hidden = false;
+    }else{
+      notice.innerHTML = '';
+      notice.hidden = true;
+    }
+  }
+}
 function renderDevTicketsSummary(){
   const el = $('dev-tickets-line');
   if(!el) return;
@@ -2045,10 +2274,12 @@ function renderDevTicketsSummary(){
   if(!Number.isFinite(count) || count <= 0){
     el.hidden = true;
     el.innerHTML = '';
+    syncOpsIndicators();
     return;
   }
   el.innerHTML = `<i></i><span>Phiếu kỹ thuật đang mở: <b>${Math.floor(count)}</b></span>`;
   el.hidden = false;
+  syncOpsIndicators();
 }
 const STALL_KIND_LABEL = {
   dung_yen: 'Đứng yên',
@@ -2073,6 +2304,7 @@ function renderStalls(d){
   if(!list.length){
     el.hidden = true;
     el.innerHTML = '';
+    syncOpsIndicators();
     return;
   }
   const bySlug = {};
@@ -2103,6 +2335,7 @@ function renderStalls(d){
     + `</div>`
     + `<ul class="stall-list">${rows}</ul>`;
   el.hidden = false;
+  syncOpsIndicators();
 }
 async function loadDevTickets(){
   try{
@@ -2133,6 +2366,7 @@ function renderAuditCard(){
       + `<span class="audit-title"><i class="audit-dot" aria-hidden="true"></i><span>Kiểm bất biến</span></span>`
       + `<span class="audit-meta">Chưa có kết quả kiểm tra gần nhất.</span>`
       + `</div>`;
+    syncOpsIndicators();
     return;
   }
   const count = Number(d.violation_count || 0);
@@ -2150,6 +2384,7 @@ function renderAuditCard(){
       + `<span class="audit-title"><i class="audit-dot" aria-hidden="true"></i><span>Kiểm bất biến: Đạt (0 vi phạm)</span></span>`
       + `<span class="audit-meta">${esc(metaText)}</span>`
       + `</div>`;
+    syncOpsIndicators();
     return;
   }
   el.classList.add('is-warn');
@@ -2172,6 +2407,7 @@ function renderAuditCard(){
     + `<span class="audit-meta">${esc(metaText)}</span>`
     + `</div>`
     + (rows ? `<ul class="audit-list">${rows}</ul>` : '');
+  syncOpsIndicators();
 }
 async function loadAudit(){
   try{
@@ -2244,20 +2480,6 @@ function renderOverview(ov){
   const projMap = {};
   projs.forEach(p => { projMap[p.slug] = p; });
   const xuongOn = isXuongRunning();
-  const questionCount = projs.filter(p => p.doctor_question && !p.gate).length;
-  const attention = projs.filter(p => p.blocked && !p.gate && !p.doctor_question && !getAwaitingDev(p) && !activeProcessingInfo(p).active).length;
-  const total = projs.length;
-  const sumPill = (cls, n, lbl, has=false) =>
-    `<span class="sum-i ${cls}${has?' has':''}"><i></i><b>${n}</b><span> ${lbl}</span></span>`;
-  $('tiles').innerHTML = total
-    ? [
-        sumPill('', total, 'dự án'),
-        sumPill('run', t.running ?? 0, 'đang chạy'),
-        sumPill('doctor', Math.max(0, (t.waiting_doctor ?? 0) - questionCount), 'chờ duyệt', ((t.waiting_doctor ?? 0) - questionCount) > 0),
-        questionCount ? sumPill('doctor', questionCount, 'chờ ý kiến', true) : '',
-        sumPill('error', attention, 'cần chú ý', attention > 0),
-      ].filter(Boolean).join(' ')
-    : '<span class="sum-i">Chưa có dự án nào.</span>';
   const decBox = $('decisions');
   const decs = ov.decisions || [];
   const seen = new Set(decs.map(d => d.slug));
@@ -2314,6 +2536,21 @@ function renderOverview(ov){
       firstReason: unhandledBlocked.length === 1 ? (friendlyError(unhandledBlocked[0].blocked) || '') : '',
     }] : []),
   ];
+  const inProgressCount = typeof t.in_progress === 'number'
+    ? t.in_progress
+    : projs.filter(p => !isCompletedProject(p)).length;
+  const waitingDoctorCount = rows.length;
+  const publishedCount = typeof t.published === 'number'
+    ? t.published
+    : projs.filter(p => isPublishedProject(p, p)).length;
+  const tilesEl = $('tiles');
+  if(tilesEl){
+    tilesEl.innerHTML = `<span><b>${inProgressCount}</b><span> video đang làm</span></span>`
+      + `<span class="sum-sep" aria-hidden="true">·</span>`
+      + `<span class="${waitingDoctorCount > 0 ? 'sum-doctor-has' : ''}"><b>${waitingDoctorCount}</b><span> việc chờ bác sĩ</span></span>`
+      + `<span class="sum-sep" aria-hidden="true">·</span>`
+      + `<span><b>${publishedCount}</b><span> video đã đăng</span></span>`;
+  }
   const todoBadge = $('todo-count');
   if(todoBadge){
     todoBadge.textContent = String(rows.length);
@@ -2321,7 +2558,7 @@ function renderOverview(ov){
   }
   decBox.classList.toggle('has-items', rows.length > 0);
   if(!rows.length){
-    decBox.innerHTML = '<div class="todo-calm"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-4.8"/></svg><div><div>Không có việc nào cần bác sĩ lúc này</div><small>Xưởng đang tự xử lý hoặc chờ bạn bấm Bật xưởng để chạy tiếp.</small></div></div>';
+    decBox.innerHTML = '<div class="todo-calm"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-4.8"/></svg><span>Không có việc nào cần bác sĩ lúc này.</span></div>';
   } else {
     decBox.innerHTML = rows.map(r => {
       if(r.factoryStoppedReminder){
@@ -2458,6 +2695,8 @@ function renderOverview(ov){
   renderResearchSummary(ov.inbox || null);
   renderAutoPublish(ov.auto_publish || {settings:{youtube_enabled:false,youtube_privacy:'public'},items:[]});
   renderChannelSection(ov.channel || {connected: false});
+  renderOpsProjectErrors();
+  syncOpsIndicators();
 }
 
 let resTierFilter = 'all';
@@ -2524,8 +2763,53 @@ function renderResearchList(){
   });
 }
 
+function renderNextTopics(){
+  const box = $('next-topics');
+  if(!box) return;
+  if(!Array.isArray(resInboxItems)){
+    box.innerHTML = '<div class="glass done-row"><span class="sub">Đang tải gợi ý đề tài…</span></div>';
+    return;
+  }
+  const existingSlugs = new Set([
+    ...(Array.isArray(state?.projects) ? state.projects : []).map(p => p?.slug).filter(Boolean),
+    ...(Array.isArray(overviewData?.projects) ? overviewData.projects : []).map(p => p?.slug).filter(Boolean),
+  ]);
+  const candidates = resInboxItems.filter(it => {
+    if(!it || !it.slug) return false;
+    const st = String(it.status || '').trim().toLowerCase();
+    if(Boolean(it.queued) || st === 'selected' || st === 'queued') return false;
+    if(Boolean(it.project_slug) || existingSlugs.has(it.slug) || ['in_project','produced','published','done'].includes(st)) return false;
+    if(['rejected','dismissed','skipped'].includes(st)) return false;
+    return true;
+  });
+  const rankScore = it => {
+    if(typeof it.priority_score === 'number' && Number.isFinite(it.priority_score)) return it.priority_score;
+    return Number(it.rubric_total ?? it.score ?? 0);
+  };
+  const top3 = [...candidates].sort((a, b) => rankScore(b) - rankScore(a)).slice(0, 3);
+  if(!top3.length){
+    box.innerHTML = '<div class="glass done-row"><span class="sub">Chưa có đề tài mới nào trong kho. Mở kho đề tài để đồng bộ hoặc tìm thêm.</span></div>';
+    return;
+  }
+  box.innerHTML = top3.map(it => {
+    const hasPriority = typeof it.priority_score === 'number' && Number.isFinite(it.priority_score);
+    const scoreVal = hasPriority ? Math.round(it.priority_score * 10) / 10 : Number(it.rubric_total ?? it.score ?? 0);
+    const tier = String(it.tier || '').toUpperCase();
+    const chipCls = tier === 'A' ? 'done' : (tier === 'B' ? 'work' : 'pending');
+    const scoreText = hasPriority ? `${scoreVal}đ ưu tiên` : `${tier ? `Tier ${tier} · ` : ''}${scoreVal}đ`;
+    const reason = String(it.priority_reason || '').trim();
+    return `<article class="glass next-topic-row" data-next-topic="${esc(it.slug)}">
+      <div class="next-topic-main">
+        <div class="next-topic-title">${esc(it.title || it.slug)}</div>
+        ${reason ? `<div class="next-topic-reason">${esc(reason)}</div>` : ''}
+      </div>
+      <span class="chip ${chipCls} next-topic-score">${esc(scoreText)}</span>
+    </article>`;
+  }).join('');
+}
+
 async function loadResearchInbox(){
-  if(!$('res-list')) return;
+  if(!$('res-list') && !$('next-topics')) return;
   try{
     const r = await fetch('/api/research/inbox', {cache:'no-store'});
     const d = await r.json();
@@ -2533,8 +2817,10 @@ async function loadResearchInbox(){
     resInboxItems = d.items || [];
     if(d.summary) renderResearchSummary(d.summary);
     renderResearchList();
+    renderNextTopics();
   }catch(e){
-    $('res-list').innerHTML = `<div class="sub">${esc(e.message)}</div>`;
+    if($('res-list')) $('res-list').innerHTML = `<div class="sub">${esc(e.message)}</div>`;
+    if($('next-topics')) $('next-topics').innerHTML = `<div class="glass done-row"><span class="sub">Chưa tải được gợi ý đề tài.</span></div>`;
   }
 }
 
@@ -2575,6 +2861,19 @@ function tiktokReconciliationButton(r){
   return canReconcileTikTokReceipt(r) ? `<button type="button" class="btn" data-tiktok-reconcile>${tiktokReconcileLabel}</button>` : '';
 }
 function autoTikTokCanPreview(p){return !p.receipt || p.receipt.status === 'reconciled_not_posted';}
+function isAutoPublishItemAllPosted(item){
+  const ytPosted = !item.youtube || item.youtube.status === 'posted';
+  const ttList = Array.isArray(item.tiktok) ? item.tiktok : [];
+  const ttAllPosted = !item.tiktok_error && ttList.every(p => p.receipt?.status === 'posted');
+  return ytPosted && ttAllPosted;
+}
+function autoPublishStatusChip(label, receipt){
+  const st = receipt?.status || '';
+  if(st === 'posted') return `<span class="chip done">${esc(label)} ✓</span>`;
+  if(['error','needs_reconciliation','failed'].includes(st)) return `<span class="chip bad">${esc(label)} · Lỗi</span>`;
+  if(['pending','pending_verification'].includes(st)) return `<span class="chip work">${esc(label)} · Chờ xác minh</span>`;
+  return `<span class="chip pending">${esc(label)} · Chờ đăng</span>`;
+}
 function renderAutoPublish(data){
   const settings = data.settings || {}, sig = JSON.stringify(settings);
   if(sig !== autoSettingsSignature && !autoSettingsBusy){
@@ -2597,12 +2896,77 @@ function renderAutoPublish(data){
   if(workSig === autoWorkSignature || autoBusy.size)return;
   autoWorkSignature = workSig;
   const el = $('auto-publish-work');
-  const renderAutoTikTok = (item, p, i) => `<details id="auto-tt-${esc(item.id)}-${i}" data-auto-tiktok="${esc(item.id)}" data-clip-index="${i}" ${autoTikTokCanPreview(p) ? 'data-auto-preview' : ''}>
-    <summary>Đăng TikTok · ${esc(p.clip_id)}</summary><p>Kênh đích: <b>${esc(p.account.name || p.account.id)}</b></p>
-    <p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.caption)}</p><p data-auto-tiktok-status>${esc(publicationLabel(p.receipt))}</p>
-    ${autoTikTokCanPreview(p) ? '<div class="auto-tt-preview ops-form" role="status">Mở thẻ để xem quyền hiển thị mới nhất và xác nhận đăng.</div>'
-      : `<button type="button" class="btn ghost" data-auto-status="${esc(p.receipt.receipt_id)}">Kiểm tra trạng thái đăng</button>${tiktokReconciliationButton(p.receipt)}`}</details>`;
-  el.innerHTML = items.map(item => `<article class="glass channel-box"><h3>YouTube · ${esc(item.youtube_preview?.title || item.slug)}</h3><p>${esc(publicationLabel(item.youtube))}</p>${item.youtube?.thumbnail_status === 'failed' ? '<p>Video đã đăng; ảnh thu nhỏ chưa tải được. Kiểm tra trạng thái để thử lại riêng ảnh.</p>' : ''}${['error','needs_reconciliation','failed'].includes(item.youtube?.status) ? `<button class="btn" type="button" data-auto-retry="${esc(item.id)}">Thử đăng lại</button>` : ''}${item.youtube?.receipt_id ? `<button class="btn ghost" type="button" data-auto-status="${esc(item.youtube.receipt_id)}">Kiểm tra trạng thái đăng</button>` : ''}${item.tiktok_error ? `<p>${esc(item.tiktok_error)}</p>` : ''}${(item.tiktok || []).map((p,i)=>renderAutoTikTok(item,p,i)).join('')}</article>`).join('');
+  const wrap = $('ready-publish-inner');
+  const badge = $('ready-publish-count');
+  const visibleItems = items.filter(item => !isAutoPublishItemAllPosted(item));
+  if(badge){
+    badge.textContent = String(visibleItems.length);
+    badge.hidden = visibleItems.length === 0;
+  }
+  if(wrap){
+    wrap.hidden = visibleItems.length === 0;
+  }
+  if(!visibleItems.length){
+    el.innerHTML = '';
+    return;
+  }
+  const projBySlug = {};
+  (overviewData?.projects || []).forEach(p => { if(p && p.slug) projBySlug[p.slug] = p; });
+  (state?.projects || []).forEach(p => { if(p && p.slug && !projBySlug[p.slug]) projBySlug[p.slug] = p; });
+  const renderAutoTikTok = (item, p, i) => {
+    const isPosted = p.receipt?.status === 'posted';
+    if(isPosted) return '';
+    return `<details class="pub-tt" id="auto-tt-${esc(item.id)}-${i}" data-auto-tiktok="${esc(item.id)}" data-clip-index="${i}" ${autoTikTokCanPreview(p) ? 'data-auto-preview' : ''}>
+      <summary>Đăng TikTok · ${esc(p.clip_id)} <span class="sub">(${esc(p.account.name || p.account.id)})</span></summary>
+      <div class="pub-tt-body">
+        <p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.caption)}</p>
+        <p class="pub-note" data-auto-tiktok-status>${esc(publicationLabel(p.receipt))}</p>
+        ${autoTikTokCanPreview(p)
+          ? '<div class="auto-tt-preview ops-form" role="status">Mở thẻ để xem quyền hiển thị mới nhất và xác nhận đăng.</div>'
+          : `<div class="pub-actions">${p.receipt?.receipt_id ? `<button type="button" class="btn ghost" data-auto-status="${esc(p.receipt.receipt_id)}">Kiểm tra trạng thái đăng</button>` : ''}${tiktokReconciliationButton(p.receipt)}</div>`}
+      </div>
+    </details>`;
+  };
+  el.innerHTML = visibleItems.map(item => {
+    const proj = projBySlug[item.slug] || null;
+    const title = item.youtube_preview?.title || proj?.title || item.slug;
+    const yt = item.youtube || null;
+    const ytConfirmed = yt && yt.status === 'posted';
+    const ttList = Array.isArray(item.tiktok) ? item.tiktok : [];
+    const chips = [
+      yt ? autoPublishStatusChip('YouTube', yt) : '',
+      ...ttList.map(p => autoPublishStatusChip(`TikTok · ${p.clip_id}`, p.receipt)),
+    ].filter(Boolean).join('');
+    const ytActs = [];
+    if(yt && !ytConfirmed){
+      if(['error','needs_reconciliation','failed'].includes(yt.status)){
+        ytActs.push(`<button class="btn primary" type="button" data-auto-retry="${esc(item.id)}">Thử đăng lại YouTube</button>`);
+      }
+      if(yt.receipt_id){
+        ytActs.push(`<button class="btn ghost" type="button" data-auto-status="${esc(yt.receipt_id)}">Kiểm tra trạng thái đăng</button>`);
+      }
+    }
+    const ytNote = yt && !ytConfirmed
+      ? `<p class="pub-note ${['error','failed'].includes(yt.status) ? 'bad' : ''}">${esc(publicationLabel(yt))}</p>`
+      : '';
+    const thumbNote = yt?.thumbnail_status === 'failed'
+      ? '<p class="pub-note">Video đã đăng; ảnh thu nhỏ chưa tải được.</p>'
+      : '';
+    const ttErrNote = item.tiktok_error ? `<p class="pub-note bad">${esc(item.tiktok_error)}</p>` : '';
+    const ttDetails = ttList.map((p, i) => renderAutoTikTok(item, p, i)).filter(Boolean).join('');
+    return `<article class="glass pub-card" data-pub-slug="${esc(item.slug)}">
+      <div class="pub-card-head">
+        <div class="pub-card-title">
+          ${proj?.code ? `<span class="prow-code">${esc(proj.code)}</span>` : ''}
+          <span>${esc(title)}</span>
+        </div>
+        <div class="pub-chips">${chips}</div>
+      </div>
+      ${ytNote}${thumbNote}
+      ${ytActs.length ? `<div class="pub-actions">${ytActs.join('')}</div>` : ''}
+      ${ttErrNote}${ttDetails}
+    </article>`;
+  }).join('');
   el.querySelectorAll('[data-auto-retry]').forEach(b => b.onclick = async () => {
     if(autoBusy.has(b.dataset.autoRetry))return;
     autoBusy.add(b.dataset.autoRetry);b.disabled = true;
@@ -3186,12 +3550,79 @@ function renderPvProgress(b){
   slot.innerHTML = renderProjectProgressHtml(prog);
   slot.hidden = false;
 }
+function renderCompletedProjects(completed, ovMap){
+  const box = $('completed-projects');
+  const badge = $('completed-count');
+  if(!box) return;
+  if(badge){
+    badge.textContent = String(completed.length);
+    badge.hidden = completed.length === 0;
+  }
+  if(!completed.length){
+    box.innerHTML = '<div class="glass done-row"><span class="sub">Chưa có video nào hoàn thành.</span></div>';
+    return;
+  }
+  const sorted = [...completed].sort((a, b) => {
+    const ovA = ovMap[a.slug] || {};
+    const ovB = ovMap[b.slug] || {};
+    const tA = String(ovA.updated_at || a.updated_at || '');
+    const tB = String(ovB.updated_at || b.updated_at || '');
+    return tB.localeCompare(tA);
+  });
+  const limit = completedShowAll ? sorted.length : 5;
+  const shown = sorted.slice(0, limit);
+  const rowsHtml = shown.map(p => {
+    const ovp = ovMap[p.slug] || {};
+    const platforms = getPublishedPlatformsForProject(p, ovp);
+    let chipsHtml = '';
+    if(platforms.length){
+      chipsHtml = platforms.map(pl => `<span class="chip done">${esc(platformDisplayName(pl))} ✓</span>`).join('');
+    }else if(p.state === 'published_manual' || ovp.is_published){
+      chipsHtml = '<span class="chip done">Đã đăng ✓</span>';
+    }else{
+      chipsHtml = '<span class="chip pending">Đã đóng gói</span>';
+    }
+    const views = typeof ovp.views === 'number' ? ovp.views : (typeof p.views === 'number' ? p.views : null);
+    const viewsHtml = views !== null ? `<span class="done-views">${esc(formatNumberVi(views))} lượt xem</span>` : '';
+    return `<article class="glass done-row" data-completed-slug="${esc(p.slug)}">
+      <div class="done-main">
+        ${p.code ? `<span class="prow-code">${esc(p.code)}</span>` : ''}
+        <button type="button" class="done-title" data-product="${esc(p.slug)}" title="${esc(p.title)}">${esc(p.title)}</button>
+      </div>
+      <div class="done-meta">
+        ${chipsHtml}
+        ${viewsHtml}
+      </div>
+    </article>`;
+  }).join('');
+  const moreCount = sorted.length - shown.length;
+  const toggleBtn = sorted.length > 5
+    ? `<div class="done-more-wrap"><button type="button" class="btn ghost" id="btn-completed-toggle">${completedShowAll ? 'Thu gọn' : `Xem thêm (còn ${moreCount})`}</button></div>`
+    : '';
+  box.innerHTML = rowsHtml + toggleBtn;
+  box.querySelectorAll('[data-product]').forEach(b => { b.onclick = () => openProduct(b.dataset.product); });
+  const toggle = box.querySelector('#btn-completed-toggle');
+  if(toggle){
+    toggle.onclick = () => {
+      completedShowAll = !completedShowAll;
+      renderCompletedProjects(completed, ovMap);
+    };
+  }
+}
 function renderProjects(d){
   const box=$('projects');
   const expanded = new Set([...box.querySelectorAll('.pmenu[open]')].map(el => el.dataset.projectMore));
-  if(!d.projects.length){box.innerHTML='<div class="glass empty">Chưa có chủ đề nào. Vào <b>Kho đề tài</b> hoặc <b>Quản trị → Hàng đợi</b> để thêm chủ đề mới.</div>';return}
   const ovMap = {};
   (overviewData?.projects || []).forEach(p => ovMap[p.slug] = p);
+  const allProjects = Array.isArray(d.projects) ? d.projects : [];
+  const activeProjects = allProjects.filter(p => !isCompletedProject(p));
+  const completedProjects = allProjects.filter(p => isCompletedProject(p));
+  renderCompletedProjects(completedProjects, ovMap);
+  renderOpsProjectErrors();
+  syncOpsIndicators();
+  renderNextTopics();
+  if(!allProjects.length){box.innerHTML='<div class="glass empty">Chưa có chủ đề nào. Vào <b>Kho đề tài</b> hoặc <b>Quản trị → Hàng đợi</b> để thêm chủ đề mới.</div>';return}
+  if(!activeProjects.length){box.innerHTML='<div class="glass done-row"><span class="sub">Hiện không có video nào đang làm.</span></div>';return}
   const stages = d.stages || [];
   const order=p=>{
     const ovp = ovMap[p.slug] || {};
@@ -3202,14 +3633,18 @@ function renderProjects(d){
     if(Boolean(ovp.paused ?? p.paused)) return 3;
     return 2;
   };
-  box.innerHTML=[...d.projects].sort((a,b)=>order(a)-order(b)).map(p=>{
+  box.innerHTML=[...activeProjects].sort((a,b)=>order(a)-order(b)).map(p=>{
     const ovp = ovMap[p.slug] || {};
     const devInfo = getAwaitingDev(p, ovp);
     const isPaused = Boolean(ovp.paused ?? p.paused);
     const ap = activeProcessingInfo(p, ovp);
     const cls=chipClass({...p, awaiting_dev: devInfo, paused: isPaused, active_processing: ap.active});
-    const done=['packaged','published_manual'].includes(p.state);
-    const prog = resolveProjectProgress(p, ovp, stages);
+    const done = isCompletedProject(p);
+    const rawProg = resolveProjectProgress(p, ovp, stages);
+    const hasTechErr = Boolean(p.blocked && !p.gate && !p.doctor_question && !ap.active);
+    const prog = (hasTechErr || devInfo)
+      ? {...rawProg, detail: 'Xưởng đang sửa lỗi kỹ thuật'}
+      : (ap.active ? {...rawProg, detail: rawProg.sub_label || ''} : rawProg);
     const renderNowBtn = p.render_now_available
       ? `<button type="button" class="btn primary" data-render-now="${esc(p.slug)}" data-revision="${esc(p.revision)}">Dựng ngay, lỗi trình bày để ở cổng</button>`
       : '';
@@ -3223,7 +3658,7 @@ function renderProjects(d){
         <div class="prow-main">
           <div class="prow-title-static" title="${esc(p.title)}">${esc(p.title)}</div>
           <div class="prow-dev-note">
-            <span class="prow-dev-summary" title="${esc(devInfo.summary)}">${esc(devInfo.summary)}</span>
+            <span class="prow-dev-summary">Xưởng đang sửa lỗi kỹ thuật · <a href="#ops" class="ops-inline-link" data-go-tab="ops">Xem Vận hành</a></span>
             ${openedDate ? `<span class="prow-dev-date">Mở ngày ${esc(openedDate)}</span>` : ''}
           </div>
           ${renderNowBtn}
@@ -3265,10 +3700,13 @@ function renderProjects(d){
       : (cls==='paused' ? 'Tạm dừng'
       : (cls==='done' ? (p.state_label || 'Đã xong')
       : (ap.active ? ap.chipText : 'Đang chạy')))));
-    const reasonText = ap.active ? ap.detailText : hv.reason;
+    const reasonHtml = hasTechErr
+      ? '<div class="prow-reason bad">Xưởng đang sửa lỗi kỹ thuật · <a href="#ops" class="ops-inline-link" data-go-tab="ops">Xem Vận hành</a></div>'
+      : (!ap.active && hv.reason && (hv.kind === 'paused' || hv.kind === 'doctor')
+        ? `<div class="prow-reason" title="${esc(hv.reason)}">${esc(hv.reason)}</div>`
+        : '');
     const whoText = ap.active ? ap.statusText : hv.who;
-    const reasonHtml = reasonText ? `<div class="prow-reason ${ap.active || hv.kind==='paused' || hv.kind==='doctor'?'':'bad'}" title="${esc(reasonText)}">${esc(reasonText)}</div>` : '';
-    const whoHtml = whoText && whoText !== '—' ? `<div class="prow-who ${!ap.active && hv.none?'none':''}" title="${esc(whoText)}">${esc(whoText)}</div>` : '';
+    const whoHtml = !hasTechErr && whoText && whoText !== '—' ? `<div class="prow-who ${!ap.active && hv.none?'none':''}" title="${esc(whoText)}">${esc(whoText)}</div>` : '';
     return `<article class="glass prow ${p.gate?'gate':''} ${p.doctor_question?'st-doctor':''} ${cls==='bad'?'blocked':''}" data-row-slug="${esc(p.slug)}">
         <div class="prow-head">
           <span class="prow-code">${esc(p.code || '')}</span>
@@ -3569,7 +4007,7 @@ function render(d){
   processDoctorAlerts(d);
   syncStartGate();
 }
-let refreshInFlight = null, medanimInitialLoaded = false, progressInitialLoaded = false;
+let refreshInFlight = null, medanimInitialLoaded = false, progressInitialLoaded = false, researchInitialLoaded = false;
 async function refresh(opts = {}){
   const fromPoll = Boolean(opts && opts.fromPoll);
   if(refreshInFlight){
@@ -3646,6 +4084,10 @@ async function refresh(opts = {}){
       if(tab === 'medanim' || !medanimInitialLoaded){
         medanimInitialLoaded = true;
         loadMedanimLibrary(false).catch(()=>{});
+      }
+      if((tab === 'home' || tab === 'research-panel') && !researchInitialLoaded && typeof loadResearchInbox === 'function'){
+        researchInitialLoaded = true;
+        loadResearchInbox().catch(()=>{});
       }
     }catch(e){
       if(updatingApp) return;
@@ -8040,6 +8482,17 @@ window.addEventListener('resize', () => {
 initWorkshopControls();
 initCompanyControls();
 renderWorkshop();
+function switchHomeTab(tabName){
+  const target = [...document.querySelectorAll('[data-home-tab]')].find(l => l.dataset.homeTab === tabName);
+  if(!target) return;
+  if(window.location.hash !== target.hash && typeof history !== 'undefined' && history.replaceState){
+    history.replaceState(null, '', target.hash);
+  } else {
+    window.location.hash = target.hash;
+  }
+  showHomeView();
+  window.scrollTo(0, 0);
+}
 function showHomeView(){
   const links = [...document.querySelectorAll('[data-home-tab]')];
   const active = links.find(link => link.hash === window.location.hash)?.dataset.homeTab || 'home';
@@ -8056,14 +8509,14 @@ function showHomeView(){
 document.querySelectorAll('[data-home-tab]').forEach(link => {
   link.addEventListener('click', (e) => {
     e.preventDefault();
-    if(window.location.hash !== link.hash && typeof history !== 'undefined' && history.replaceState){
-      history.replaceState(null, '', link.hash);
-    } else {
-      window.location.hash = link.hash;
-    }
-    showHomeView();
-    window.scrollTo(0, 0);
+    switchHomeTab(link.dataset.homeTab);
   });
+});
+document.addEventListener('click', (e) => {
+  const go = e.target && e.target.closest ? e.target.closest('[data-go-tab]') : null;
+  if(!go) return;
+  e.preventDefault();
+  switchHomeTab(go.dataset.goTab);
 });
 let medanimData = null, medanimFilter = 'all';
 const MEDANIM_STATUS = {

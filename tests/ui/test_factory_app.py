@@ -48,6 +48,8 @@ def _run_workshop_js(test_body: str, *, pre_storage: dict[str, str] | None = Non
         ' updateChatContext, closeProduct, postJson,'
         ' renderVersion, renderStage12DecisionSlot, renderAutoPublish,'
         ' renderProjects, renderPvProgress, resolveProjectProgress, renderProjectProgressHtml,'
+        ' renderOverview, renderOpsProjectErrors, renderNextTopics, loadResearchInbox,'
+        ' showHomeView, switchHomeTab, syncOpsIndicators,'
         ' getVideoState: () => ({ pv, pvTab, chatCtx, pvVideoState }),'
         ' setVideoState: (patch) => {'
         '   if ("pv" in patch) pv = patch.pv;'
@@ -1451,10 +1453,11 @@ def test_stage12_guidance_blocked_card_and_preset_replies():
       return { ok: true, status: 200, async json() { return {}; } };
     });
 
-    // Refresh home view: verify neutral badge "Chờ ý kiến bác sĩ" and separate count in #tiles
+    // Refresh home view: verify neutral badge "Chờ ý kiến bác sĩ" and 1-line summary in #tiles
     await pyh.refresh();
     const tilesText = doc.getElementById('tiles').textContent;
-    assert(tilesText.includes('1 chờ ý kiến') && tilesText.includes('1 cần chú ý'), 'tiles shows separate chờ ý kiến count: ' + tilesText);
+    assert(tilesText.includes('2 video đang làm') && tilesText.includes('việc chờ bác sĩ') && tilesText.includes('0 video đã đăng'), 'tiles shows 1-line summary: ' + tilesText);
+    assert(doc.getElementById('home-ops-notice').hidden === false && doc.getElementById('ops-nav-badge').textContent === '1', 'ops notice and badge reflect 1 technical error');
     const chip = doc.getElementById('projects').querySelector('.chip.question');
     assert(chip && chip.textContent === 'Chờ ý kiến bác sĩ', 'project row shows neutral Chờ ý kiến bác sĩ badge');
     assert(!doc.getElementById('projects').querySelector('.chip.bad'), 'question project must not use red Bị chặn badge');
@@ -1588,8 +1591,10 @@ def test_overview_status_labels_friendly_errors_offline_and_mobile_chat():
     const projectsEl = doc.getElementById('projects');
     const errRow = projectsEl.querySelector('[data-row-slug="err-proj"]');
     assert(errRow && errRow.querySelector('.chip.bad').textContent === 'Lỗi cần xử lý', 'error row shows Lỗi cần xử lý');
-    assert(!errRow.textContent.includes('Visual review requires'), 'raw English error must be translated');
-    assert(errRow.textContent.includes('Chưa có bảng ảnh liên hoàn mới nhất'), 'friendly Vietnamese error shown');
+    assert(!errRow.textContent.includes('Visual review requires'), 'raw English error must not appear on home');
+    assert(errRow.textContent.includes('Xưởng đang sửa lỗi kỹ thuật') && errRow.textContent.includes('Xem Vận hành'), 'home hides raw tech error behind Vận hành link');
+    const opsErrText = doc.getElementById('ops-project-errors-list').textContent;
+    assert(opsErrText.includes('Chưa có bảng ảnh liên hoàn mới nhất') && opsErrText.includes('Visual review requires'), 'Vận hành shows friendly + verbatim technical error');
     const gateRow = projectsEl.querySelector('[data-row-slug="gate-proj"]');
     assert(gateRow && gateRow.querySelector('.chip.gate').textContent === 'Chờ bác sĩ · Duyệt y khoa', 'medical gate label');
     const runRow = projectsEl.querySelector('[data-row-slug="run-proj"]');
@@ -2052,12 +2057,124 @@ def test_project_progress_bar_renders_in_cards_and_project_view():
     const htmlOut = doc.getElementById('projects').innerHTML;
     assert(htmlOut.includes('70%') && htmlOut.includes('Đang render 50%') && htmlOut.includes('cập nhật 21:15'), 'running card shows percent, sub-progress and updated hh:mm');
     assert(htmlOut.includes('is-gate') && htmlOut.includes('Chờ bác sĩ duyệt') && htmlOut.includes('40%'), 'gate card shows doctor gate label and gate class');
-    assert(htmlOut.includes('is-error') && htmlOut.includes('Chrome timeout 25s'), 'error card shows error class and short reason');
-    assert(htmlOut.includes('is-done') && htmlOut.includes('100%'), 'packaged card shows done class and 100%');
+    assert(htmlOut.includes('is-error') && htmlOut.includes('Xưởng đang sửa lỗi kỹ thuật') && !htmlOut.includes('Chrome timeout 25s'), 'error card hides verbatim tech error on home');
+    assert(doc.getElementById('ops-project-errors-list').textContent.includes('Chrome timeout 25s'), 'verbatim tech error moved to Vận hành');
+    assert(!htmlOut.includes('done-vid'), 'packaged project hidden from Video đang làm');
+    assert(doc.getElementById('completed-projects').innerHTML.includes('done-vid'), 'packaged project shown in Đã hoàn thành');
 
     // Project detail view progress bar slot
     pyh.renderPvProgress(projects[0]);
     const slot = doc.getElementById('pv-progress-slot');
     assert(slot.hidden === false, 'project view progress slot is visible');
     assert(slot.innerHTML.includes('70%') && slot.innerHTML.includes('Đang render 50%'), 'project view renders progress bar');
+    ''')
+
+
+def test_ux21_home_content_focus_and_ops_tab():
+    html = DASHBOARD_HTML.read_text(encoding='utf-8')
+    nav_idx_channel = html.index('data-home-tab="channel"')
+    nav_idx_ops = html.index('data-home-tab="ops"')
+    assert nav_idx_ops > nav_idx_channel, 'Vận hành tab must appear after Kênh'
+    ops_section_start = html.index('id="ops-view"')
+    ops_section_end = html.index('</section>', html.index('id="activity"'))
+    ops_chunk = html[ops_section_start:ops_section_end]
+    for moved_id in ('id="dev-tickets-line"', 'id="stall-strip"', 'id="audit-card"', 'id="ops-project-errors"', 'id="activity"'):
+        assert moved_id in ops_chunk, f'{moved_id} must live inside #ops-view'
+
+    _run_workshop_js(r'''
+    const { pyh, doc, setFetchHandler } = ctx;
+    const assert = (c, m) => { if (!c) throw new Error(m); };
+
+    // 1. Ready-to-publish grouping: fully posted project is hidden; unconfirmed shows check-status
+    const postedItem = {
+      id: 'ev-done', slug: 'done-1',
+      youtube: { status: 'posted', receipt_id: 'r-yt-done' },
+      youtube_preview: { title: 'Video đã đăng xong' },
+      tiktok: [{ clip_id: 'CL01', account: { id: 'tt', name: 'TT' }, caption: 'c', receipt: { status: 'posted', receipt_id: 'r-tt-done' } }],
+    };
+    const pendingItem = {
+      id: 'ev-pend', slug: 'pend-1',
+      youtube: { status: 'posted', receipt_id: 'r-yt-ok' },
+      youtube_preview: { title: 'Video chờ đăng TikTok' },
+      tiktok: [{
+        clip_id: 'CL02', slug: 'pend-1', revision: '001', sha256: 'abc',
+        account: { id: 'tt', name: 'TT' }, caption: 'Cap',
+        receipt: { status: 'pending_verification', receipt_id: 'r-tt-pend' },
+      }],
+    };
+    pyh.renderAutoPublish({ settings: { youtube_enabled: false, youtube_privacy: 'public' }, items: [postedItem, pendingItem] });
+    const pubHtml = doc.getElementById('auto-publish-work').innerHTML;
+    assert(!pubHtml.includes('done-1'), 'fully posted project must be hidden from Sẵn sàng đăng');
+    assert(pubHtml.includes('pend-1') && pubHtml.includes('YouTube ✓'), 'pending project shown with YouTube ✓ chip');
+    assert(!pubHtml.includes('r-yt-ok'), 'check-status button must not appear for confirmed YouTube receipt');
+    assert(pubHtml.includes('r-tt-pend'), 'check-status button appears for unconfirmed TikTok receipt');
+
+    // 2. Completed projects: default 5 + Xem thêm + platform chips + views
+    const activeProj = {
+      slug: 'active-1', code: 'PYH-010', title: 'Đang dựng', state: 'production_in_progress',
+      stage: 4, gate: null, blocked: 'TS validator timed out after 60s', paused: false, revision: '001',
+    };
+    const completedProjs = Array.from({ length: 7 }, (_, i) => ({
+      slug: `done-${i + 1}`, code: `PYH-00${i + 1}`, title: `Video xong ${i + 1}`,
+      state: 'packaged', stage: 6, gate: null, blocked: '', paused: false, revision: '001',
+      is_completed: true, is_published: i === 0,
+      published_platforms: i === 0 ? ['youtube', 'tiktok'] : [],
+      views: i === 0 ? 1250 : null,
+      updated_at: `2026-11-2${i}T10:00:00+07:00`,
+    }));
+    pyh.setState({
+      state: { projects: [activeProj, ...completedProjs], stalls: [] },
+      overviewData: {
+        projects: [activeProj, ...completedProjs],
+        auto_publish: { settings: {}, items: [] },
+      },
+    });
+    pyh.renderProjects({
+      stages: ['Chủ đề','Nghiên cứu','Kịch bản','Duyệt y khoa','Sản xuất','Duyệt video','Đóng gói'],
+      projects: [activeProj, ...completedProjs],
+    });
+    assert(!doc.getElementById('projects').textContent.includes('TS validator timed out after 60s'), 'raw TS timeout hidden on home');
+    assert(doc.getElementById('ops-project-errors-list').textContent.includes('TS validator timed out after 60s'), 'raw TS timeout shown in Vận hành');
+    assert(doc.getElementById('ops-nav-badge').textContent === '1' && !doc.getElementById('ops-nav-badge').hidden, 'Vận hành badge shows 1');
+    assert(!doc.getElementById('home-ops-notice').hidden && doc.getElementById('home-ops-notice').textContent.includes('1 lỗi kỹ thuật'), 'home ops notice shows 1');
+
+    const doneBox = doc.getElementById('completed-projects');
+    assert(doneBox.querySelectorAll('[data-completed-slug]').length === 5, 'completed defaults to 5 items');
+    const moreBtn = doneBox.querySelector('#btn-completed-toggle');
+    assert(moreBtn && moreBtn.textContent.includes('Xem thêm'), 'Xem thêm button present');
+    moreBtn.onclick();
+    assert(doneBox.querySelectorAll('[data-completed-slug]').length === 7, 'Xem thêm expands all completed projects');
+    assert(doneBox.textContent.includes('YouTube ✓') && doneBox.textContent.includes('TikTok ✓'), 'platform chips rendered');
+    assert(doneBox.textContent.includes('lượt xem'), 'views rendered when available');
+
+    // 3. Next topics: top 3, filtered, sorted by priority_score then rubric_total
+    setFetchHandler(async (url) => {
+      if (url.startsWith('/api/research/inbox')) {
+        return {
+          ok: true, status: 200,
+          async json() {
+            return {
+              summary: { total: 6, tier_a: 4, tier_b: 2, tier_c: 0 },
+              items: [
+                { slug: 'queued-one', title: 'Đã vào queue', status: 'selected', queued: true, priority_score: 99, rubric_total: 95 },
+                { slug: 'rejected-one', title: 'Đã bỏ qua', status: 'rejected', priority_score: 98, rubric_total: 92 },
+                { slug: 'active-1', title: 'Đã thành dự án', status: 'inbox', priority_score: 97, rubric_total: 91 },
+                { slug: 'cand-low', title: 'Đề tài điểm vừa', status: 'inbox', rubric_total: 72, tier: 'B' },
+                { slug: 'cand-prio', title: 'Đề tài ưu tiên cao', status: 'inbox', priority_score: 94, priority_reason: 'Khán giả hỏi nhiều trên YouTube', rubric_total: 80, tier: 'A' },
+                { slug: 'cand-rubric', title: 'Đề tài rubric cao', status: 'inbox', rubric_total: 88, tier: 'A' },
+                { slug: 'cand-fourth', title: 'Đề tài thứ tư', status: 'inbox', rubric_total: 65, tier: 'B' },
+              ],
+            };
+          },
+        };
+      }
+      return { ok: true, status: 200, async json() { return {}; } };
+    });
+    await pyh.loadResearchInbox();
+    const nextCards = doc.getElementById('next-topics').querySelectorAll('[data-next-topic]');
+    assert(nextCards.length === 3, 'next topics shows exactly 3 items: ' + nextCards.length);
+    assert(nextCards[0].dataset.nextTopic === 'cand-prio', 'highest priority_score first');
+    assert(nextCards[1].dataset.nextTopic === 'cand-rubric', 'fallback rubric_total second');
+    assert(nextCards[2].dataset.nextTopic === 'cand-low', 'third item matches rank');
+    assert(nextCards[0].textContent.includes('Khán giả hỏi nhiều trên YouTube'), 'priority_reason displayed');
     ''')

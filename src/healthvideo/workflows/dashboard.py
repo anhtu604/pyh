@@ -1332,6 +1332,50 @@ def _render_now_available(root: Path, path: Path, project: ProjectManifestV2, re
         return False
 
 
+def _published_platforms_by_slug(root: Path) -> dict[str, list[str]]:
+    """Collect confirmed ('posted') platform names per project slug from local receipts."""
+    pub_dir = root / 'topics' / 'channel-publications'
+    if not pub_dir.is_dir():
+        return {}
+    by_slug: dict[str, set[str]] = {}
+    for path in sorted(pub_dir.glob('*.json')):
+        try:
+            receipt = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(receipt, dict) or receipt.get('status') != 'posted':
+            continue
+        slug = str(receipt.get('slug') or '').strip()
+        platform = str(receipt.get('platform') or '').strip().lower()
+        if slug and platform:
+            by_slug.setdefault(slug, set()).add(platform)
+    order = {'youtube': 0, 'tiktok': 1, 'facebook': 2}
+    return {
+        slug: sorted(platforms, key=lambda p: (order.get(p, 9), p))
+        for slug, platforms in by_slug.items()
+    }
+
+
+def _channel_views_index(channel_payload: dict) -> tuple[dict[str, int], dict[str, int]]:
+    """Index observed channel views by slug and normalized title."""
+    by_slug: dict[str, int] = {}
+    by_title: dict[str, int] = {}
+    for item in channel_payload.get('videos') or []:
+        if not isinstance(item, dict):
+            continue
+        observed = item.get('metrics_observed') or []
+        views = item.get('views')
+        if 'views' not in observed or not isinstance(views, int) or isinstance(views, bool):
+            continue
+        slug = str(item.get('slug') or '').strip().lower()
+        title = str(item.get('title_used') or '').strip().lower()
+        if slug:
+            by_slug[slug] = by_slug.get(slug, 0) + views
+        if title:
+            by_title[title] = by_title.get(title, 0) + views
+    return by_slug, by_title
+
+
 def overview(
     root: Path,
     *,
@@ -1365,9 +1409,13 @@ def overview(
     verified_jobs = _active_running_jobs(root)
     role_names = _role_names()
     render_logs = project_progress.scan_render_logs(root)
+    channel_payload = channel_analytics.channel_overview_payload(root)
+    published_by_slug = _published_platforms_by_slug(root)
+    views_by_slug, views_by_title = _channel_views_index(channel_payload)
     decisions: list[dict] = []
     project_cards: list[dict] = []
     done_states = {WorkflowState.VIDEO_APPROVED, WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL}
+    completed_states = {WorkflowState.PACKAGED, WorkflowState.PUBLISHED_MANUAL}
     running_count = 0
     done_7d = 0
     done_30d = 0
@@ -1514,6 +1562,14 @@ def overview(
             render_logs=render_logs,
         )
         gate_locs = _gate_locations(rev_dir, gate)
+        slug_key = path.name.strip().lower()
+        title_key = title.strip().lower()
+        pub_platforms = published_by_slug.get(path.name, [])
+        is_completed = project.state in completed_states
+        is_published = bool(pub_platforms) or project.state is WorkflowState.PUBLISHED_MANUAL
+        proj_views = views_by_slug.get(slug_key)
+        if proj_views is None and title_key:
+            proj_views = views_by_title.get(title_key)
         project_cards.append({
             'slug': path.name,
             'code': codes[path.name],
@@ -1535,6 +1591,10 @@ def overview(
             'paused': is_paused,
             'render_now_available': _render_now_available(root, path, project, rev_dir),
             'is_running': is_running,
+            'is_completed': is_completed,
+            'is_published': is_published,
+            'published_platforms': pub_platforms,
+            'views': proj_views,
             'in_queue': path.name in queue_dates,
             'repair': _project_repair_summary(root, path.name, role_names),
             'retry_after': _project_retry_after(root, path, project.state, current_now),
@@ -1577,7 +1637,7 @@ def overview(
         'auto_publish': publication_work,
         'projects': project_cards,
         'resting': resting,
-        'channel': channel_analytics.channel_overview_payload(root),
+        'channel': channel_payload,
         'inbox': researcher.inbox_summary(root),
         'running_jobs': verified_jobs,
     }

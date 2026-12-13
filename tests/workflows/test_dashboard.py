@@ -3097,3 +3097,56 @@ def test_api_state_includes_stalls_and_survives_watcher_error(tmp_path, monkeypa
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_overview_payload_marks_completed_published_and_views(tmp_path, monkeypatch) -> None:
+    """UX2.1: overview() exposes completion, confirmed platforms, and channel views."""
+    active_root = tmp_path / 'active'
+    active_dir = create_v2_project_fixture(active_root / 'projects', state='draft_ready')
+    ov_active = dashboard.overview(active_root)
+    active_row = next(p for p in ov_active['projects'] if p['slug'] == active_dir.name)
+    assert active_row['is_completed'] is False
+    assert active_row['is_published'] is False
+    assert active_row['published_platforms'] == []
+    assert active_row['views'] is None
+
+    done_root = tmp_path / 'done'
+    done_dir = create_v2_project_fixture(done_root / 'projects', state='draft_ready')
+    manifest_path = done_dir / 'project.yaml'
+    manifest_path.write_text(
+        manifest_path.read_text(encoding='utf-8').replace('state: draft_ready', 'state: packaged', 1),
+        encoding='utf-8',
+    )
+    pub_dir = done_root / 'topics' / 'channel-publications'
+    pub_dir.mkdir(parents=True, exist_ok=True)
+    (pub_dir / 'yt-done.json').write_text(
+        json.dumps({'slug': done_dir.name, 'platform': 'youtube', 'status': 'posted'}),
+        encoding='utf-8',
+    )
+    (pub_dir / 'tt-pending.json').write_text(
+        json.dumps({'slug': done_dir.name, 'platform': 'tiktok', 'status': 'pending_verification'}),
+        encoding='utf-8',
+    )
+    monkeypatch.setattr(
+        dashboard.channel_analytics,
+        'channel_overview_payload',
+        lambda root: {
+            'connected': True,
+            'videos': [
+                {
+                    'slug': done_dir.name,
+                    'title_used': 'Video xong',
+                    'views': 3450,
+                    'metrics_observed': ['views'],
+                },
+            ],
+        },
+    )
+
+    ov_done = dashboard.overview(done_root)
+    done_row = next(p for p in ov_done['projects'] if p['slug'] == done_dir.name)
+    assert done_row['is_completed'] is True
+    assert done_row['is_published'] is True
+    assert done_row['published_platforms'] == ['youtube']
+    assert done_row['views'] == 3450
+
