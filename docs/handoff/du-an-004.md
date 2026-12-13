@@ -39,6 +39,9 @@ Cửa sổ dự án chỉ đọc file này (không cần đọc toàn bộ CLAUD
   `awaiting_video_review`. Cảnh báo còn: PR11-01 S29 dùng ảnh bàn rau của S28 thay vì
   `s29-supplement-bottle-calendar.png`; PR11-02 thẻ nguồn S35 "Trang 1/2" không thấy trang 2; PR11-03 khung
   trống <0,4 s ở vài điểm wipe; PR11-05 S01 thiếu mascot. Thẻ "Câu 2" (S32) trống thân ~3 s.
+- 2026-12-13 tối: bác sĩ duyệt video; `healthvideo package` → `packaged`, gói ở `revisions/001/publish/`
+  (video.mp4, clips/, thumbnail.png, posts.md, caption.txt, subtitles.vi.srt, sources.md). Chưa đăng; chỉ đăng
+  khi bác sĩ yêu cầu.
 - Còn để ý: sơ đồ vitamin C → oxalat lặp ~6 lần; mascot >35%.
 
 ## Bước tiếp
