@@ -1595,9 +1595,9 @@ phases:
     updated: '2026-12-13'
   - id: UX2.2
     title: Chấm điểm ưu tiên đề tài kỹ hơn, tách đã làm / đang làm / chưa làm (backend)
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-13: 108/123 đề tài đều Tier A nên điểm vô dụng; agy trên nhánh feat/ux2-2'
+    note: '2026-12-13 merge d2bd0cb: điểm ưu tiên 7 tiêu chí, bậc 15/35/50%, nhóm todo/doing/done; pytest 309 đạt, Ruff sạch'
     updated: '2026-12-13'
   - id: UX2.3
     title: Thiết kế lại tab Kho đề tài; chọn dạng dự án khi đưa vào hàng đợi; đăng P1, P2…
