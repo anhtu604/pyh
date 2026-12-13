@@ -474,6 +474,55 @@ const DEFAULT_ILLUSTRATIVE_CURVE: readonly DistributionPoint[] = [
   {x: 1.0, y: 0.04},
 ];
 
+const normalizeTierMatchText = (text: string): string =>
+  text.replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi-VN');
+
+const matchTierIdForLabelWindow = (
+  shot: ResolvedR5Shot,
+  tiers: readonly ScaleTier[],
+  frame: number,
+): string | null => {
+  const labelWindows = shot.text_windows.filter((w) => w.kind === 'label');
+  if (labelWindows.length === 0 || tiers.length === 0) return null;
+
+  const sameWindowGroups = new Map<string, number[]>();
+  labelWindows.forEach((w, idx) => {
+    const key = `${w.start_frame}:${w.end_frame}`;
+    const group = sameWindowGroups.get(key) ?? [];
+    group.push(idx);
+    sameWindowGroups.set(key, group);
+  });
+
+  const timedLabels = labelWindows.map((w, idx) => {
+    const key = `${w.start_frame}:${w.end_frame}`;
+    const group = sameWindowGroups.get(key)!;
+    let revealStart = w.start_frame;
+    if (group.length >= 2) {
+      const posInGroup = group.indexOf(idx);
+      const groupDur = Math.max(1, w.end_frame - w.start_frame);
+      const stepFrames = Math.min(105, Math.max(1, Math.floor(groupDur / group.length)));
+      revealStart = w.start_frame + posInGroup * stepFrames;
+    }
+    return {text: w.text, startFrame: revealStart, endFrame: w.end_frame};
+  });
+
+  const activeLabels = timedLabels.filter((w) => frame >= w.startFrame && frame < w.endFrame);
+  const candidates =
+    activeLabels.length > 0
+      ? [...activeLabels].reverse()
+      : [...timedLabels.filter((w) => frame >= w.startFrame)].reverse();
+
+  for (const candidate of candidates) {
+    const normLabel = normalizeTierMatchText(candidate.text);
+    if (!normLabel) continue;
+    const matched = tiers.find(
+      (t) => normalizeTierMatchText(t.label) === normLabel || normalizeTierMatchText(t.id) === normLabel,
+    );
+    if (matched) return matched.id;
+  }
+  return null;
+};
+
 const resolveScaleChainActiveTierId = (
   shot: ResolvedR5Shot,
   tiers: readonly ScaleTier[],
@@ -482,6 +531,10 @@ const resolveScaleChainActiveTierId = (
   const hasExplicitScaleBar = shot.text_windows.some((w) => w.kind === 'scale_bar');
   const tierInList = Boolean(shot.tier && tiers.some((t) => t.id === shot.tier));
   if (hasExplicitScaleBar && !tierInList) {
+    const matchedByLabel = matchTierIdForLabelWindow(shot, tiers, frame);
+    if (matchedByLabel) {
+      return matchedByLabel;
+    }
     if (shot.actions.length > 1) {
       let activeActionIdx = shot.actions.findIndex(
         (a) => frame >= a.start_frame && frame < a.end_frame,

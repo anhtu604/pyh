@@ -435,7 +435,6 @@ describe('planPresentationTimeline & PresentationPage', () => {
         script_line_id: 'N21',
         start_frame: 240,
         duration_frames: 360,
-        on_screen_text: 'Cập nhật 25/11/2026: tổng quan mới nhất tháng 09/2025',
         narration: 'Phần cập nhật chốt ở ngày 25/11/2026. Tổng quan mới nhất công bố tháng 09/2025.',
         resolved_shots: [
           {

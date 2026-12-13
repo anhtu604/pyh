@@ -5,7 +5,7 @@ import {Captions, shouldRenderCaptions} from '../Captions';
 import {FONT_FAMILY} from '../../fonts';
 import {useLayout, type Box} from '../../layout';
 import type {Scene} from '../../types';
-import {isDuplicateOrNearDuplicateLine} from './displayText';
+import {formatDisplayText, isDuplicateOrNearDuplicateLine} from './displayText';
 import {presentationDriftTransform} from '../slowDrift';
 import {
   computePresentationPageBuildBeats,
@@ -371,6 +371,51 @@ const NeutralLineIcon: React.FC<{
   }
 };
 
+type PresentationTitleGroup = {
+  readonly title: string;
+  readonly startFrame: number;
+  readonly sceneIds: ReadonlySet<string>;
+};
+
+const resolvePresentationTitleGroups = (
+  page: PresentationPageModel,
+): PresentationTitleGroup[] => {
+  if (page.sceneSlices.length === 0) {
+    return [{title: page.title, startFrame: page.startFrame, sceneIds: new Set()}];
+  }
+  const groups: Array<{title: string; startFrame: number; sceneIds: Set<string>}> = [];
+  for (const slice of page.sceneSlices) {
+    const sliceTitle = formatDisplayText(slice.scene.on_screen_text);
+    const hasOwnLines = page.lines.some((l) => l.sceneId === slice.scene.id);
+    const isFooterOnlyTakeaway = Boolean(
+      page.takeawayFooter &&
+        page.takeawayFooter.sceneId === slice.scene.id &&
+        !hasOwnLines &&
+        (!sliceTitle || sliceTitle === page.takeawayFooter.text),
+    );
+    if (groups.length === 0) {
+      groups.push({
+        title: sliceTitle || page.title,
+        startFrame: page.startFrame,
+        sceneIds: new Set([slice.scene.id]),
+      });
+    } else if (
+      sliceTitle &&
+      !isFooterOnlyTakeaway &&
+      sliceTitle !== groups[groups.length - 1].title
+    ) {
+      groups.push({
+        title: sliceTitle,
+        startFrame: slice.startFrame,
+        sceneIds: new Set([slice.scene.id]),
+      });
+    } else {
+      groups[groups.length - 1].sceneIds.add(slice.scene.id);
+    }
+  }
+  return groups;
+};
+
 export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: frameOverride}) => {
   const layout = useLayout();
   const currentLocalFrame = useCurrentFrame();
@@ -406,25 +451,76 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
     ? presentationDriftTransform(localFrame, pageDuration, 30)
     : {active: false, scale: 1, translateX: 0, translateY: 0, transform: undefined};
 
-  const revealedCount = page.lines.filter((line) => globalFrame >= line.revealFrame).length;
+  const sceneStartById = new Map<string, number>();
+  for (const slice of page.sceneSlices) {
+    const existing = sceneStartById.get(slice.scene.id);
+    if (existing === undefined || slice.startFrame < existing) {
+      sceneStartById.set(slice.scene.id, slice.startFrame);
+    }
+  }
+
+  const titleGroups = resolvePresentationTitleGroups(page);
+  let activeTitleGroup = titleGroups[0];
+  for (const grp of titleGroups) {
+    if (globalFrame >= grp.startFrame) {
+      activeTitleGroup = grp;
+    }
+  }
+  const activeTitle = activeTitleGroup ? activeTitleGroup.title : page.title;
+  const titleChangeFrame = activeTitleGroup ? activeTitleGroup.startFrame : page.startFrame;
+  const titleOpacity =
+    titleChangeFrame > page.startFrame
+      ? Number(
+          r5EaseOut((globalFrame - titleChangeFrame) / PRESENTATION_LINE_REVEAL_FRAMES).toFixed(4),
+        )
+      : 1;
+
+  const indexedGroupLines = page.lines
+    .map((line, originalIndex) => ({
+      line,
+      originalIndex,
+      effectiveRevealFrame: Math.max(
+        line.revealFrame,
+        sceneStartById.get(line.sceneId) ?? page.startFrame,
+      ),
+    }))
+    .filter(({line}) => !activeTitleGroup || activeTitleGroup.sceneIds.has(line.sceneId));
+
+  const revealedCount = indexedGroupLines.filter(
+    ({effectiveRevealFrame}) => globalFrame >= effectiveRevealFrame,
+  ).length;
 
   const activeSlice =
     page.sceneSlices.find((s) => globalFrame >= s.startFrame && globalFrame < s.endFrame) ??
     page.sceneSlices[page.sceneSlices.length - 1];
 
+  const footerMinFrame = effectiveFooter
+    ? Math.max(
+        effectiveFooter.revealFrame,
+        sceneStartById.get(effectiveFooter.sceneId) ?? page.startFrame,
+      )
+    : Number.POSITIVE_INFINITY;
+  const footerInActiveGroup = Boolean(
+    effectiveFooter &&
+      (!activeTitleGroup || activeTitleGroup.sceneIds.has(effectiveFooter.sceneId)),
+  );
   const showFooter = Boolean(
     effectiveFooter &&
       geom.footerBox &&
-      globalFrame >= effectiveFooter.revealFrame,
+      footerInActiveGroup &&
+      globalFrame >= footerMinFrame,
   );
   const footerEnter =
     showFooter && effectiveFooter
-      ? r5EaseOut((globalFrame - effectiveFooter.revealFrame) / PRESENTATION_LINE_REVEAL_FRAMES)
+      ? r5EaseOut((globalFrame - footerMinFrame) / PRESENTATION_LINE_REVEAL_FRAMES)
       : 0;
 
   const maxKeywords = geom.portrait ? 1 : 3;
-  const keywordEntries = page.lines
-    .filter((line): line is typeof line & {keyword: string} => Boolean(line.keyword))
+  const keywordEntries = indexedGroupLines
+    .filter(
+      (entry): entry is typeof entry & {line: typeof entry.line & {keyword: string}} =>
+        Boolean(entry.line.keyword),
+    )
     .slice(0, maxKeywords);
 
   const lineCount = page.lines.length;
@@ -512,11 +608,11 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
               flexShrink: 1,
             }}
           >
-            {keywordEntries.map((entry) => {
-              const isShown = globalFrame >= entry.revealFrame;
+            {keywordEntries.map(({line: entry, effectiveRevealFrame}) => {
+              const isShown = globalFrame >= effectiveRevealFrame;
               const kwOpacity = isShown
                 ? Number(
-                    r5EaseOut((globalFrame - entry.revealFrame) / PRESENTATION_LINE_REVEAL_FRAMES).toFixed(4),
+                    r5EaseOut((globalFrame - effectiveRevealFrame) / PRESENTATION_LINE_REVEAL_FRAMES).toFixed(4),
                   )
                 : 0;
               return (
@@ -570,9 +666,10 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
             overflow: 'hidden',
+            opacity: titleOpacity,
           }}
         >
-          {page.title}
+          {activeTitle}
         </div>
       </div>
 
@@ -644,10 +741,10 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
           overflow: 'hidden',
         }}
       >
-        {page.lines.map((line, idx) => {
-          const isRevealed = globalFrame >= line.revealFrame;
+        {indexedGroupLines.map(({line, originalIndex: idx, effectiveRevealFrame}) => {
+          const isRevealed = globalFrame >= effectiveRevealFrame;
           const revealT = isRevealed
-            ? r5EaseOut((globalFrame - line.revealFrame) / PRESENTATION_LINE_REVEAL_FRAMES)
+            ? r5EaseOut((globalFrame - effectiveRevealFrame) / PRESENTATION_LINE_REVEAL_FRAMES)
             : 0;
           const rowOpacity = isRevealed ? Number(revealT.toFixed(4)) : 0;
           const iconKind: PresentationPageLineIconKind =
@@ -669,6 +766,7 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
             <div
               key={line.id}
               data-page-line-index={idx}
+              data-line-scene-id={line.sceneId}
               data-line-state={isRevealed ? 'revealed' : 'hidden'}
               data-line-icon={iconKind}
               data-line-font-size={geom.bodyFontSize}

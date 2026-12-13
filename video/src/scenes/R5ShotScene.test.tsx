@@ -1479,4 +1479,72 @@ with TemporaryDirectory() as tmp:
     expect(htmlSh02).not.toContain(`static://${mls}`);
     expect(htmlSh01).not.toEqual(htmlSh02);
   });
+
+  it('syncs ScaleChain tier bar active highlight on the exact frame a matching diagram label appears (PYH-004 S05/S06)', () => {
+    const extractActiveTierLabel = (html: string): string | null => {
+      const m = html.match(/data-tier-active="true"[^>]*>([^<]+)<\/span>/);
+      return m ? m[1] : null;
+    };
+
+    // S05_SH02: scale_bar has 3 tiers ("Gan → Nhánh vitamin C → Không cần enzyme"),
+    // while this shot's 2 labels start at tier 1 ("Nhánh vitamin C" @ f=92) and tier 2 ("Không cần enzyme" @ f=203).
+    const s05Sh02 = makeShotForComponent('ScaleChain', {
+      id: 'S05_SH02',
+      kind: 'mechanism',
+      tier: 'Chuyển hóa',
+      asset_paths: [],
+      start_frame: 92,
+      end_frame: 315,
+      actions: [
+        {actor: 'vitamin_c', compartment: 'gan', change: 'flow', outcome: 'oxalat', start_frame: 92, end_frame: 203},
+        {actor: 'nhanh_khong_enzyme', compartment: 'gan', change: 'flow', outcome: 'oxalat', start_frame: 203, end_frame: 315},
+      ],
+      text_windows: [
+        {kind: 'scale_bar', text: 'Gan → Nhánh vitamin C → Không cần enzyme', claim_ids: [], exception_reason: null, start_frame: 92, end_frame: 315},
+        {kind: 'label', text: 'Nhánh vitamin C', claim_ids: [], exception_reason: null, start_frame: 92, end_frame: 203},
+        {kind: 'label', text: 'Không cần enzyme', claim_ids: [], exception_reason: null, start_frame: 203, end_frame: 315},
+      ],
+    });
+    const s05Scene = makeScene([s05Sh02], {
+      id: 'S05',
+      duration_frames: 315,
+      visual: 'process_animation',
+      anatomy: {subject: 'vitamin_c_transport' as const, state: 'normal' as const, severity: 0.2, motion: 'progressive'},
+    });
+
+    // At frame 92 (exact start of "Nhánh vitamin C"), tier bar must highlight "Nhánh vitamin C" (not "Gan").
+    expect(extractActiveTierLabel(renderScene(s05Scene, LAYOUTS.youtube_long, 92))).toBe('Nhánh vitamin C');
+    // At frame 203 (exact start of "Không cần enzyme"), tier bar must highlight "Không cần enzyme" (not "Nhánh vitamin C").
+    expect(extractActiveTierLabel(renderScene(s05Scene, LAYOUTS.youtube_long, 203))).toBe('Không cần enzyme');
+
+    // S06_SH01: scale_bar has 3 tiers ("Động mạch thận → Thận → Ống thận"),
+    // labels jump from "Động mạch thận" (0..158) directly to "Ống thận" (158..297).
+    const s06Sh01 = makeShotForComponent('ScaleChain', {
+      id: 'S06_SH01',
+      kind: 'mechanism',
+      tier: 'Cơ quan',
+      asset_paths: [],
+      start_frame: 0,
+      end_frame: 297,
+      actions: [
+        {actor: 'oxalat', compartment: 'than', change: 'flow', outcome: 'loc', start_frame: 0, end_frame: 158},
+        {actor: 'ong_than', compartment: 'than', change: 'flow', outcome: 'loc', start_frame: 158, end_frame: 297},
+      ],
+      text_windows: [
+        {kind: 'scale_bar', text: 'Động mạch thận → Thận → Ống thận', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 297},
+        {kind: 'label', text: 'Động mạch thận', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 158},
+        {kind: 'label', text: 'Ống thận', claim_ids: [], exception_reason: null, start_frame: 158, end_frame: 297},
+      ],
+    });
+    const s06Scene = makeScene([s06Sh01], {
+      id: 'S06',
+      duration_frames: 297,
+      visual: 'anatomy_animation',
+      anatomy: {subject: 'renal_tubule_oxalate' as const, state: 'normal' as const, severity: 0.2, motion: 'progressive'},
+    });
+
+    expect(extractActiveTierLabel(renderScene(s06Scene, LAYOUTS.youtube_long, 0))).toBe('Động mạch thận');
+    // At frame 158 (exact start of "Ống thận"), tier bar must highlight "Ống thận" (not "Thận").
+    expect(extractActiveTierLabel(renderScene(s06Scene, LAYOUTS.youtube_long, 158))).toBe('Ống thận');
+  });
 });

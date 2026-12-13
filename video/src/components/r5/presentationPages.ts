@@ -463,7 +463,7 @@ const buildPageFromChunks = (
       if (cleanedFooter && !hasSpokenFormText(cleanedFooter)) {
         takeawayFooter = {
           text: cleanedFooter,
-          revealFrame: last.scene.start_frame + tw.start_frame,
+          revealFrame: Math.max(last.startFrame, last.scene.start_frame + tw.start_frame),
           sceneId: last.scene.id,
         };
       }
@@ -679,16 +679,32 @@ const buildPageFromChunks = (
   candidateLines.sort((a, b) => a.revealFrame - b.revealFrame);
   const cappedLines = candidateLines.slice(0, maxLines);
 
+  const sceneStartById = new Map<string, number>();
+  for (const ch of chunks) {
+    const existing = sceneStartById.get(ch.scene.id);
+    if (existing === undefined || ch.startFrame < existing) {
+      sceneStartById.set(ch.scene.id, ch.startFrame);
+    }
+  }
+
   const lines: PresentationPageLine[] = [];
   const seenKeywords: string[] = [];
   for (let i = 0; i < cappedLines.length; i += 1) {
     const c = cappedLines[i];
-    const minReveal = i === 0 ? startFrame : lines[i - 1].revealFrame + 24;
-    const clampedReveal = Math.min(
+    const sceneStart = sceneStartById.get(c.sceneId) ?? startFrame;
+    const minReveal =
+      i === 0
+        ? Math.max(startFrame, sceneStart)
+        : Math.max(sceneStart, lines[i - 1].revealFrame + 24);
+    const maxAllowedReveal = Math.max(
+      sceneStart,
       endFrame - Math.max(15, (cappedLines.length - i) * 12),
+    );
+    const clampedReveal = Math.min(
+      maxAllowedReveal,
       Math.max(startFrame, Math.max(c.revealFrame, minReveal)),
     );
-    const effectiveReveal = i === 0 ? startFrame : clampedReveal;
+    const effectiveReveal = i === 0 ? Math.max(startFrame, sceneStart) : clampedReveal;
     const keyword = pickApprovedKeywordForLine(chunks, c.sceneId, effectiveReveal, seenKeywords);
     lines.push({
       id: `page-${pageIndex}-L${i + 1}`,
