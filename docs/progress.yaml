@@ -1607,7 +1607,7 @@ phases:
     updated: '2026-12-13'
   - id: UX2.4
     title: 'Dạng dự án youtube_tiktok_series: YouTube dài + TikTok trọn bộ P1, P2… (≤ 3 phút/phần)'
-    status: doing
+    status: done
     owner: codex
-    note: '2026-12-13: vòng 1 xong (bất biến hash dự án cũ giữ nguyên); vòng sửa 1 đang chạy: lưu lựa chọn qua hàng đợi, tiền duyệt R5, test đầu-cuối, API cho giao diện'
+    note: '2026-12-13 merge 6ece856 + sửa vòng 2: dạng youtube_tiktok_series chọn khi đưa vào hàng đợi, P1..Pn ≤ 180 s chia tất định, chia lại theo TTS không mở cổng, hash dự án cũ giữ nguyên; pytest 4.904 đạt, lỗi còn lại có từ trước'
     updated: '2026-12-13'
