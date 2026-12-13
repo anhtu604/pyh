@@ -5,6 +5,7 @@ assets:
   original_url: https://smart.servier.com/wp-content/uploads/2022/06/Integumentary-system.png
   author: Servier Medical Art (Laboratoires Servier)
   license: CC BY 4.0
+  attribution: Mặt cắt giải phẫu các lớp da
   license_url: https://creativecommons.org/licenses/by/4.0/
   sha256: 990ab3a1fdf86db02862b9c504692f63a5234dc5e88b25b41db6f27d6b640866
   role: Mặt cắt 3D toàn bộ da phân rõ lớp biểu bì không có mạch máu, lớp trung bì có
@@ -19,6 +20,7 @@ assets:
   original_url: https://smart.servier.com/wp-content/uploads/2016/10/Epiderme.png
   author: Servier Medical Art (Laboratoires Servier)
   license: CC BY 4.0
+  attribution: Vi thể lớp biểu bì và trung bì
   license_url: https://creativecommons.org/licenses/by/4.0/
   sha256: de956f4c83fdb799aa7e681d5b97d81597c7d96233fc320791d6ea39ccefcf27
   role: Mặt cắt vi thể lớp biểu bì nhiều tầng (tế bào sừng, tế bào Langerhans, màng
@@ -33,6 +35,7 @@ assets:
   original_url: https://bioart.niaid.nih.gov/api/bioarts/505/files/636183
   author: NIAID Visual & Medical Arts (Courtesy of NIAID)
   license: Public Domain
+  attribution: Ống tiêm y tế có vạch chia
   sha256: 48c6b6be9e1d81bb6cfa8227f22b5db86f546b2a55b148ced3122df3e01970ce
   role: Ống tiêm y tế có vạch chia dung tích và đầu kim nhọn; dùng cho cảnh mô phỏng
     dẫm hoặc bị đâm kim tiêm xuyên qua da
@@ -45,6 +48,7 @@ assets:
   original_url: https://smart.servier.com/wp-content/uploads/2016/10/Epi_pavimenteuxstrati_01.png
   author: Servier Medical Art (Laboratoires Servier)
   license: CC BY 4.0
+  attribution: Biểu mô lát tầng không sừng hóa
   license_url: https://creativecommons.org/licenses/by/4.0/
   sha256: f509bdd1ca15398f66a17d17bc056413b483af5b08db26bf7a125cabe5b56eea
   role: Mặt cắt biểu mô lát tầng không sừng hóa nhiều lớp tế bào xếp chồng trên màng
@@ -58,6 +62,7 @@ assets:
   original_url: https://smart.servier.com/wp-content/uploads/2016/10/Epi_cylindrique_goblet_01.png
   author: Servier Medical Art (Laboratoires Servier)
   license: CC BY 4.0
+  attribution: Biểu mô trụ đơn niêm mạc có tế bào đài
   license_url: https://creativecommons.org/licenses/by/4.0/
   sha256: d137ad0b8fe37133ddd7862531f1dd1a5517ead22fb6223e77ebcb8724d8eba0
   role: Mặt cắt biểu mô trụ đơn một lớp tế bào xen kẽ tế bào đài tiết nhầy trên màng
@@ -71,6 +76,7 @@ assets:
   original_url: https://bioart.niaid.nih.gov/api/bioarts/508/files/636218
   author: NIAID Visual & Medical Arts (Courtesy of NIAID)
   license: Public Domain
+  attribution: Tế bào miễn dịch lympho T
   sha256: eb44f5705b5bbcc96e62f88bc1b7742dedcfe7cce0f95a39c4cb2a737bb1c484
   role: Tế bào lympho T có bề mặt nhiều vi nhung mao (đại diện tế bào đích miễn dịch
     T hỗ trợ CD4); dùng cho cảnh virus HIV tiếp cận và xâm nhập tế bào CD4
@@ -83,6 +89,7 @@ assets:
   original_url: https://bioart.niaid.nih.gov/api/bioarts/659/files/743730
   author: NIAID Visual & Medical Arts (Courtesy of NIAID)
   license: Public Domain
+  attribution: Mặt cắt cấu trúc hạt vi rút HIV
   sha256: 5526028b26a18cb8a2106a2ac5c5b6721113ba71ff4d1aadfd32f67210443896
   role: Mặt cắt hạt virus HIV (virion) thấy rõ gai bề mặt, vỏ lipid, lõi capsid hình
     nón và hai sợi RNA; dùng cho cảnh cấu trúc virion HIV và cơ chế thuốc PEP ức chế
@@ -96,6 +103,7 @@ assets:
   original_url: https://smart.servier.com/wp-content/uploads/2016/10/vih_f.png
   author: Servier Medical Art (Laboratoires Servier)
   license: CC BY 4.0
+  attribution: Hạt vi rút HIV nhìn từ bên ngoài
   license_url: https://creativecommons.org/licenses/by/4.0/
   sha256: 5282763534f2f6e160cb937e23d473f86f5b8627c31f502fa6b2bdaf2fc2abae
   role: Hạt virus HIV (virion) nhìn từ bên ngoài với vỏ cầu và các gai glycoprotein
@@ -109,6 +117,7 @@ assets:
   original_url: https://bioart.niaid.nih.gov/api/bioarts/55/files/627998
   author: NIAID Visual & Medical Arts (Courtesy of NIAID)
   license: Public Domain
+  attribution: Mặt cắt dọc thành mạch máu
   sha256: 08d382cdae72d96a172b9685eb0fd19e32203f29805ff5d1ba92cdc65c45bb26
   role: Mặt cắt dọc thành mạch máu với hàng tế bào nội mô lót lòng mạch; dùng cho cảnh
     mạch máu ở lớp trung bì khi kim tiêm đâm sâu gây chảy máu
@@ -121,6 +130,7 @@ assets:
   original_url: https://bioart.niaid.nih.gov/api/bioarts/443/files/634624
   author: NIAID Visual & Medical Arts (Courtesy of NIAID)
   license: Public Domain
+  attribution: Hồng cầu dạng đĩa lõm hai mặt
   sha256: 41285d8da539e68e59a12df6a42bce577d09be6210f8a967bf300a689f8184d1
   role: Hồng cầu nhìn nghiêng dạng đĩa lõm hai mặt; dùng cho cảnh dòng máu trong mao
     mạch trung bì hoặc giọt máu dính trên đầu kim tiêm
