@@ -120,6 +120,7 @@ step_app = typer.Typer(no_args_is_help=True)
 evidence_app = typer.Typer(no_args_is_help=True, help="Tra cứu Elsevier qua API chính thức.")
 ticket_app = typer.Typer(no_args_is_help=True, help="Quản lý phiếu kỹ thuật của xưởng.")
 incidents_app = typer.Typer(no_args_is_help=True, help="Quản lý sự cố đã ghi nhận trong xưởng.")
+research_app = typer.Typer(no_args_is_help=True, help="Nghiên cứu và chấm điểm ưu tiên đề tài.")
 app.add_typer(review_app, name="review")
 app.add_typer(topic_app, name="topic")
 app.add_typer(project_app, name="project")
@@ -129,6 +130,7 @@ app.add_typer(step_app, name="step", hidden=True)
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(ticket_app, name="ticket")
 app.add_typer(incidents_app, name="incidents")
+app.add_typer(research_app, name="research")
 step_app.command("new")(operator.new)
 step_app.command("select")(operator.select)
 step_app.command("draft")(operator.draft)
@@ -1401,6 +1403,33 @@ def topic_discover_ai(
             root, query=query or "phòng bệnh thường gặp tại Việt Nam", max_topics=max_topics
         )
     except (OSError, RuntimeError, ValueError) as error:
+        _echo_error(error)
+        raise typer.Exit(code=1) from error
+    typer.echo(json.dumps(summary, ensure_ascii=False, indent=2))
+
+
+@research_app.command("rescore")
+def research_rescore(
+    all_topics: Annotated[
+        bool,
+        typer.Option("--all", help="Chấm lại toàn bộ đề tài todo kể cả đề tài còn mới"),
+    ] = False,
+    slug: Annotated[
+        list[str] | None,
+        typer.Option("--slug", help="Chỉ chấm các slug được chỉ định (có thể lặp lại)"),
+    ] = None,
+    root: Root = Path("."),
+) -> None:
+    """Chấm điểm ưu tiên 0–100 cho các đề tài chưa làm trong hộp đề tài."""
+    from healthvideo.workflows import topic_priority
+
+    try:
+        summary = topic_priority.rescore_inbox(
+            root,
+            slugs=slug or None,
+            only_stale=not all_topics,
+        )
+    except (LookupError, OSError, RuntimeError, ValueError) as error:
         _echo_error(error)
         raise typer.Exit(code=1) from error
     typer.echo(json.dumps(summary, ensure_ascii=False, indent=2))

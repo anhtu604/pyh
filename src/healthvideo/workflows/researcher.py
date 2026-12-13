@@ -20,8 +20,10 @@ from healthvideo.agents import invoke_with_failover
 from healthvideo.company import load_company, role_skill_block
 from healthvideo.domain.queue import QueueEntry
 from healthvideo.domain.topic import RubricScore100, TopicCard, TopicDossier
+from healthvideo.project_codes import project_codes
 from healthvideo.storage.files import read_agent_yaml, read_yaml, write_yaml_atomic
 from healthvideo.storage.queue import add_to_queue, load_queue
+from healthvideo.workflows import topic_priority
 
 DEFAULT_SHEET_ID = "1e-WrbZP062LSlNTF8rmpYuHYECgXI10n6HUtiOBfOXg"
 TOPIC_SHEET_TABS: tuple[tuple[str, int], ...] = (
@@ -266,27 +268,161 @@ def _dossier_path(root: Path, slug: str) -> Path:
     return root / INBOX_DIR / f"{slug}.dossier.yaml"
 
 
+def _safe_project_codes(root: Path, *, has_projects: bool, has_queue: bool) -> dict[str, str]:
+    if not has_projects and not has_queue and not (root / "topics/project-codes.yaml").is_file():
+        return {}
+    try:
+        return project_codes(root)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return {}
+
+
+def _summarize_inbox_items(items: list[dict[str, Any]]) -> dict[str, int]:
+    todo_items = [it for it in items if it.get("lifecycle") == "todo"]
+    return {
+        "total": len(items),
+        "tier_a": sum(1 for it in items if it.get("tier") == "A" and it.get("status") == "inbox"),
+        "tier_b": sum(1 for it in items if it.get("tier") == "B" and it.get("status") == "inbox"),
+        "tier_c": sum(1 for it in items if it.get("tier") == "C" and it.get("status") == "inbox"),
+        "todo": len(todo_items),
+        "queued": sum(1 for it in items if it.get("lifecycle") == "queued"),
+        "doing": sum(1 for it in items if it.get("lifecycle") == "doing"),
+        "done": sum(1 for it in items if it.get("lifecycle") == "done"),
+        "rejected": sum(1 for it in items if it.get("lifecycle") == "rejected"),
+        "priority_high": sum(1 for it in todo_items if it.get("priority_tier") == "high"),
+        "priority_medium": sum(1 for it in todo_items if it.get("priority_tier") == "medium"),
+        "priority_low": sum(1 for it in todo_items if it.get("priority_tier") == "low"),
+        "scored_agent": sum(1 for it in todo_items if it.get("priority_source") == "agent"),
+        "scored_heuristic": sum(1 for it in todo_items if it.get("priority_source") == "heuristic"),
+    }
+
+
 def load_inbox(root: Path) -> list[dict[str, Any]]:
-    """Load all topic dossiers in topics/inbox ordered by rubric score desc."""
+    """Load all topic dossiers and manual projects with lifecycle and priority metadata."""
     inbox_dir = root / INBOX_DIR
-    if not inbox_dir.is_dir():
-        return []
     queued = {entry.slug for entry in load_queue(root)}
-    existing_projects = {
-        path.parent.name for path in (root / "projects").glob("*/project.yaml")
-    } if (root / "projects").is_dir() else set()
-    items: list[dict[str, Any]] = []
-    for path in sorted(inbox_dir.glob("*.dossier.yaml")):
-        try:
-            dossier = TopicDossier.model_validate(read_yaml(path))
-        except (OSError, TypeError, ValueError, yaml.YAMLError):
+    projects = topic_priority.scan_projects(root)
+    if not inbox_dir.is_dir() and not projects:
+        return []
+
+    projects_list = list(projects.values())
+    priorities = topic_priority.load_priorities(root)
+    codes = _safe_project_codes(root, has_projects=bool(projects), has_queue=bool(queued))
+
+    grouped: dict[str, list[dict[str, Any]]] = {
+        "todo": [],
+        "queued": [],
+        "doing": [],
+        "done": [],
+        "rejected": [],
+    }
+    seen_slugs: set[str] = set()
+
+    if inbox_dir.is_dir():
+        for path in sorted(inbox_dir.glob("*.dossier.yaml")):
+            try:
+                dossier = TopicDossier.model_validate(read_yaml(path))
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                continue
+            seen_slugs.add(dossier.slug)
+            proj = projects.get(dossier.slug)
+            if proj is not None:
+                lifecycle = proj.lifecycle
+            elif dossier.slug in queued:
+                lifecycle = "queued"
+            elif dossier.status == "rejected":
+                lifecycle = "rejected"
+            else:
+                lifecycle = "todo"
+
+            resolved = topic_priority.resolve_dossier_priority(dossier, priorities, projects_list)
+            item = dossier.model_dump(mode="json")
+            item["queued"] = dossier.slug in queued
+            item["in_project"] = proj is not None
+            item["has_dossier"] = True
+            item["lifecycle"] = lifecycle
+            item["project_code"] = codes.get(dossier.slug)
+            item["project_state"] = proj.state.value if proj is not None else None
+            item["priority_score"] = resolved["priority_score"]
+            item["priority_tier"] = None
+            item["priority_tier_label"] = ""
+            item["priority_reason"] = resolved["priority_reason"]
+            item["priority_source"] = resolved["source"]
+            item["priority_criteria"] = resolved["criteria"]
+            grouped[lifecycle].append(item)
+
+    for slug, proj in projects.items():
+        if slug in seen_slugs:
             continue
-        item = dossier.model_dump(mode="json")
-        item["queued"] = dossier.slug in queued
-        item["in_project"] = dossier.slug in existing_projects
-        items.append(item)
-    items.sort(key=lambda d: (-int(d.get("rubric_total", 0)), str(d.get("slug", ""))))
-    return items
+        manual_item: dict[str, Any] = {
+            "slug": proj.slug,
+            "title": proj.title,
+            "question": proj.question,
+            "origin": "manual_project",
+            "source_tab": "",
+            "status": "rejected" if proj.lifecycle == "rejected" else "selected",
+            "tier": "",
+            "rubric_total": 0,
+            "recommended_format": "both",
+            "queued": proj.slug in queued,
+            "in_project": True,
+            "has_dossier": False,
+            "lifecycle": proj.lifecycle,
+            "project_code": codes.get(proj.slug),
+            "project_state": proj.state.value,
+            "priority_score": None,
+            "priority_tier": None,
+            "priority_tier_label": "",
+            "priority_reason": "",
+            "priority_source": None,
+            "priority_criteria": {},
+        }
+        grouped[proj.lifecycle].append(manual_item)
+
+    grouped["todo"].sort(
+        key=lambda d: (
+            -float(d.get("priority_score") or 0.0),
+            0 if d.get("priority_source") == "agent" else 1,
+            str(d.get("slug", "")),
+        )
+    )
+    topic_priority.assign_priority_tiers(grouped["todo"])
+
+    for key in ("queued", "doing", "done", "rejected"):
+        grouped[key].sort(
+            key=lambda d: (
+                -float(d.get("priority_score") or 0.0),
+                str(d.get("slug", "")),
+            )
+        )
+
+    return [
+        *grouped["todo"],
+        *grouped["queued"],
+        *grouped["doing"],
+        *grouped["done"],
+        *grouped["rejected"],
+    ]
+
+
+def inbox_groups(root: Path) -> dict[str, Any]:
+    """Return inbox items split into lifecycle groups plus aggregate summary."""
+    items = load_inbox(root)
+    groups: dict[str, list[dict[str, Any]]] = {
+        "todo": [],
+        "queued": [],
+        "doing": [],
+        "done": [],
+        "rejected": [],
+    }
+    for item in items:
+        lifecycle = str(item.get("lifecycle") or "todo")
+        if lifecycle in groups:
+            groups[lifecycle].append(item)
+    return {
+        **groups,
+        "summary": _summarize_inbox_items(items),
+    }
 
 
 def _write_inbox_index(root: Path, items: list[dict[str, Any]], *, now: datetime) -> None:
@@ -315,13 +451,7 @@ def _write_inbox_index(root: Path, items: list[dict[str, Any]], *, now: datetime
 
 
 def inbox_summary(root: Path) -> dict[str, int]:
-    items = load_inbox(root)
-    return {
-        "total": len(items),
-        "tier_a": sum(1 for it in items if it.get("tier") == "A" and it.get("status") == "inbox"),
-        "tier_b": sum(1 for it in items if it.get("tier") == "B" and it.get("status") == "inbox"),
-        "tier_c": sum(1 for it in items if it.get("tier") == "C" and it.get("status") == "inbox"),
-    }
+    return _summarize_inbox_items(load_inbox(root))
 
 
 def save_dossier(root: Path, dossier: TopicDossier) -> Path:
@@ -350,9 +480,11 @@ def sync_reference_sheet(
     existing_by_source: dict[tuple[str, int], TopicDossier] = {}
     used_slugs: set[str] = set()
     for raw in load_inbox(root):
+        if raw.get("has_dossier") is False:
+            continue
         try:
             d = TopicDossier.model_validate({
-                k: v for k, v in raw.items() if k not in {"queued", "in_project"}
+                k: v for k, v in raw.items() if k in TopicDossier.model_fields
             })
         except ValueError:
             continue
