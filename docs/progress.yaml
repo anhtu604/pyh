@@ -1589,9 +1589,9 @@ phases:
   tasks:
   - id: UX2.1
     title: Tổng quan chỉ còn việc cần làm, video đang làm, đã đăng, đề tài tiếp; thêm tab Vận hành
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-13 bác sĩ: màn hình chính rối; agy Neon trên nhánh feat/ux2-1'
+    note: '2026-12-13 merge: Tổng quan gọn + tab Vận hành; pytest 205 đạt, Ruff sạch, xem thử trên dữ liệu thật không lỗi console'
     updated: '2026-12-13'
   - id: UX2.2
     title: Chấm điểm ưu tiên đề tài kỹ hơn, tách đã làm / đang làm / chưa làm (backend)
