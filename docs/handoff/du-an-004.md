@@ -32,6 +32,13 @@ Cửa sổ dự án chỉ đọc file này (không cần đọc toàn bộ CLAUD
   tiếng Anh/nhỏ; PR8-07 S04 sơ đồ tĩnh hiện sẵn 3 nhãn; PR8-08 S16–S18, S24 sơ đồ tĩnh lặp; PR8-09 mốc
   chương trong mô tả; PR8-10 ảnh bìa thiếu mascot + gradient; PR8-11 phụ đề 9:16 tô vàng từng từ;
   PR8-14 lệch chuẩn phong cách (màu oxalat đỏ…). Chi tiết: `scratchpad/pyh004/all-issues.yaml`.
+- 17:00 sửa mã (master 9feb5d3): 656e3e5 không nộp bản chưa qua Trạm 12 (mỗi bản dựng mới sau khi cạn
+  được một lượt kiểm lại); 042ef69 trang trình bày đổi tiêu đề theo cảnh, ý/CHỐT không hiện trước cảnh,
+  thanh tầng đúng nhịp. Chạy từng bước bằng `scratchpad/pyh004/step_one.py` (gọi `runner._run_topic` once,
+  nạp `.env`, tạm bỏ `paused.yaml`). 17:36 dựng lại; Trạm 12 lượt 11 ĐẠT (điểm 8–9); nộp
+  `awaiting_video_review`. Cảnh báo còn: PR11-01 S29 dùng ảnh bàn rau của S28 thay vì
+  `s29-supplement-bottle-calendar.png`; PR11-02 thẻ nguồn S35 "Trang 1/2" không thấy trang 2; PR11-03 khung
+  trống <0,4 s ở vài điểm wipe; PR11-05 S01 thiếu mascot. Thẻ "Câu 2" (S32) trống thân ~3 s.
 - Còn để ý: sơ đồ vitamin C → oxalat lặp ~6 lần; mascot >35%.
 
 ## Bước tiếp
