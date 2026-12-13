@@ -1567,6 +1567,27 @@ def test_scoped_storyboard_repair_ignores_estimate_faults_it_did_not_add(monkeyp
         pr._check_no_new_layout_errors(tmp_path, None, before, SimpleNamespace(bad={'S10', 'S19'}), None)
 
 
+@pytest.mark.parametrize(('before_ratio', 'after_ratio', 'regression'), [
+    ('2413/5479', '851/5479', False),
+    ('851/5479', '820/5000', True),
+    ('', '851/5479', True),
+])
+def test_scoped_storyboard_repair_compares_estimated_d1_ratios(
+    monkeypatch, tmp_path, before_ratio, after_ratio, regression,
+):
+    def layout_errors(project, script, storyboard, manifest):
+        return {f'D1 text {storyboard} exceeds 15%'} if storyboard else set()
+
+    monkeypatch.setattr(pr, '_layout_errors', layout_errors)
+    monkeypatch.setattr(pr.Storyboard, 'model_validate', staticmethod(lambda data: data['ratio']))
+    before = {'ratio': before_ratio}
+    if regression:
+        with pytest.raises(ValueError, match=f'D1 text {after_ratio} exceeds 15%'):
+            pr._check_no_new_layout_errors(tmp_path, None, before, after_ratio, None)
+    else:
+        pr._check_no_new_layout_errors(tmp_path, None, before, after_ratio, None)
+
+
 def test_product_review_prompt_and_skill_cover_keyframes_clips_and_honest_audio_boundary():
     repo_root = Path(__file__).resolve().parents[2]
     prompt_text = (repo_root / 'src/healthvideo/prompts/product_review.md').read_text(encoding='utf-8')

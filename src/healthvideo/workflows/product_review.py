@@ -13,6 +13,7 @@ import time
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
+from fractions import Fraction
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
@@ -117,6 +118,7 @@ _REBUILD_TEXT_RE = re.compile(
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SCENE_ID_RE = re.compile(r'\b(?:S\d+|HOOK|OUTRO)\b')
+_D1_LAYOUT_RATIO = re.compile(r'\bD1 text (\d+)/([1-9]\d*)(?:\s*\([^)]*\))? exceeds \d+(?:\.\d+)?%')
 _CLIP_ID_RE = re.compile(r'\bCL\d+\b')
 _LOCAL_VALUE_IMPORT_RE = re.compile(
     r"^\s*import\s+(?!type\b).*?\s+from\s+['\"](\./[^'\"]+)['\"]",
@@ -1910,9 +1912,22 @@ def _check_no_new_layout_errors(
         baseline = _layout_errors(project, script, Storyboard.model_validate(before_data), baseline_manifest)
     except ValueError:
         baseline = set()
-    new = sorted(_layout_errors(project, script, storyboard, manifest) - baseline)
+    new = _layout_errors(project, script, storyboard, manifest) - baseline
+    if not new:
+        return
+    # The whole-video D1 message changes when a repair removes contributing shots.
+    # Compare the worst reported ratio across the estimate and its speed variants.
+    baseline_d1 = max(
+        (Fraction(int(match[1]), int(match[2]))
+         for issue in baseline if (match := _D1_LAYOUT_RATIO.search(issue))),
+        default=Fraction(0),
+    )
+    new = {
+        issue for issue in new
+        if not (match := _D1_LAYOUT_RATIO.search(issue)) or Fraction(int(match[1]), int(match[2])) > baseline_d1
+    }
     if new:
-        raise ValueError('Estimated layout precheck failed:\n' + '\n'.join(new))
+        raise ValueError('Estimated layout precheck failed:\n' + '\n'.join(sorted(new)))
 
 
 def _verify_asset_manifest_scene_scope(
