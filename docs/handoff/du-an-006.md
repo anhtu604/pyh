@@ -42,10 +42,20 @@ Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `promp
   revision chưa từng có `assets/r5/catalog.yaml` → script_review không chạy (lỗi 3 trong file factory-errors).
   `library/medanim/` chưa có chủ đề HIV (da, niêm mạc, tế bào T CD4, virion).
 
+- 21:30–22:15 dựng `library/medanim/hiv-exposure/` (10 ảnh Servier CC BY 4.0 + NIAID PD, đã tải lại khớp sha256,
+  có tên tiếng Việt cho thẻ nguồn) và stage vào revision. Rút CL01-H còn "Bao vừa rách hay vừa dẫm phải kim tiêm?
+  Đây là việc cần làm ngay." (hook clip > 5 s). Gỡ chặn máy: input_hash phần cảnh (gắn lại sau khi catalog đổi),
+  S91 bị agent đặt `brand_outro` dù có nguồn (trả `whiteboard`, bỏ logo), manifest khai 10 ảnh r5 có
+  `storyboard_role: whiteboard` (đặt `null` như dự án khác). Agent phân cảnh sau đó sửa ScaleChain/tái dùng ảnh/
+  tỷ lệ StoryShot/mascot → storyboard 91 cảnh lắp xong 22:01.
+- 22:15 `script_review` chạy (89 issue N01–N89 `resolved`) nhưng bị từ chối "out-of-scope node CL01-H modified":
+  phạm vi `scoped-medical-rework.yaml` chỉ có N01–N89. Cần thêm CL01-H vào phạm vi (bác sĩ cho phép) hoặc trả CL01-H
+  về câu gốc rồi xử lý độ dài hook sau cổng.
+
 ## Bước tiếp
 
-1. Gỡ chặn preflight (sửa xưởng) hoặc dựng thư viện ảnh giải phẫu HIV có nguồn rồi `step stage-r5-assets` →
-   `run_one_step` → `script_review` → storyboard → cổng y khoa (bác sĩ nhập PIN).
+1. Thêm CL01-H vào phạm vi sửa → `run_one_step` → `script_review` ghi vòng mới → chuẩn bị hồ sơ y khoa →
+   cổng y khoa (bác sĩ nhập PIN).
 2. Trước khâu storyboard: kiểm chuẩn "reveal rồi đứng yên, không drift/loop" và ảnh giải phẫu có nguồn đã
    vào mã (3D.54 từng thêm drift cho trang giữ hình) — nếu chưa, báo cửa sổ `PYH · Sửa xưởng`.
 3. Không nộp cổng video khi Trạm 12 chưa ĐẠT trên đúng bản dựng hiện tại.
