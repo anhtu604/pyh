@@ -1622,7 +1622,13 @@ phases:
     updated: '2026-12-14'
   - id: FX.2
     title: 'Chuẩn hình: hiện đúng lúc nói rồi đứng yên (bỏ drift/loop); phân cảnh dùng ảnh giải phẫu có nguồn'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-14 agy Opus trên nhánh fix/fx2; đổi video/src nên mọi dự án chưa dựng sẽ dựng theo chuẩn mới'
+    note: '2026-12-14 merge c977411: bỏ drift/loop, hiện theo lời rồi đứng yên (ảnh tĩnh cách 2 s trùng từng pixel); đứng yên lâu chỉ cảnh báo; phân cảnh tự lấy ảnh medanim ĐÃ DUYỆT; nút duyệt bộ ảnh tĩnh trong app. 3 bộ ảnh tĩnh chờ bác sĩ duyệt'
+    updated: '2026-12-14'
+  - id: FX.3
+    title: 'Sự cố giữ kết luận sau khi dữ liệu đổi: input_hash thiếu file, lượt ngắt tiêu release, lỗi dữ liệu xếp code_defect, record_review sai phạm vi'
+    status: doing
+    owner: codex
+    note: '2026-12-14 codex Sol trên nhánh fix/fx3'
     updated: '2026-12-14'
