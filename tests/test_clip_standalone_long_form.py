@@ -11,7 +11,6 @@ from healthvideo.domain.visual_budget import calculate_visual_budget
 from healthvideo.render.input import RenderInput
 from healthvideo.render.quality import measure_r5_quality, resolve_r5_shots
 from healthvideo.workflows.subtitles import render_subtitles
-from tests.render.test_quality import board as quality_board
 from tests.render.test_quality import shot
 
 
@@ -47,7 +46,9 @@ def test_clip_repetition_does_not_trip_long_form_style_lint():
 
 
 def test_long_r5_measurement_excludes_clip_shots_and_contract_forbids_clip_lines():
-    original = quality_board([shot(0, 120)], frames=120)
+    from tests.workflows.test_draft import _r5_board_with_anatomy
+
+    original = _r5_board_with_anatomy([shot(0, 120)], frames=120)
     main = original.scenes[0].model_copy(update={'chapter_id': 'CH01'})
     clip = main.model_copy(update={'id': 'HOOK', 'clip_only': 'CL01', 'chapter_id': None,
                                   'script_line_id': 'H1', 'shots': (), 'resolved_shots': ()})

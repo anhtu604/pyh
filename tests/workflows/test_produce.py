@@ -65,8 +65,55 @@ def _r5_project(tmp_path, *, state: WorkflowState = WorkflowState.AWAITING_MEDIC
             "component": "ScaleChain", "asset_paths": [], "question_ids": ["Q1"],
             "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
             "actions": [], "text_windows": []}]
+        if scene["visual"] == "whiteboard":
+            scene.update(visual="anatomy_animation", anatomy={
+                "subject": "artery_cross_section", "state": "normal", "motion": "progressive",
+            })
+    manifest_path = revision / "assets/asset-manifest.yaml"
+    manifest = read_yaml(manifest_path)
+    for scene, role, kind, extra in (
+        (data["scenes"][0], "whiteboard", "background", {}),
+        (data["scenes"][-1], "mascot", "mascot_reaction", {"pose": "explain"}),
+    ):
+        path = f"assets/test-{role}.svg"
+        (revision / path).write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+        scene["shots"][0].update(component="StoryShot", tier=None)
+        scene.setdefault("visual_assets", []).append({"role": role, "path": path, **extra})
+        manifest["assets"].append({
+            "path": path, "kind": kind, "semantic": False,
+            "storyboard_role": role, "sha256": sha256_file(revision / path), "revision": "001",
+            "source": "synthetic fixture", "license": "synthetic_test_only", "creator": "test",
+        })
+    write_yaml_atomic(manifest_path, manifest)
     write_yaml_atomic(revision / "storyboard/storyboard.yaml", data)
     return project
+
+
+def test_produce_blocks_empty_scalechain_before_tts_or_render(tmp_path, monkeypatch):
+    # PYH-006, 2026-12-14: produce precheck must block empty ScaleChain before TTS/render without changing gate hash.
+    from healthvideo.workflows.incidents import IncidentError
+
+    project = _r5_project(tmp_path)
+    approve_gate(project, GateKind.MEDICAL, reviewer="doctor", now=V2_REVIEWED_AT)
+    revision = project / "revisions/001"
+    approval_path = revision / "reviews/medical-approval.yaml"
+    approval = approval_path.read_bytes()
+    board_path = revision / "storyboard/storyboard.yaml"
+    board = read_yaml(board_path)
+    scene = board["scenes"][1]
+    scene.pop("anatomy")
+    scene.pop("beats")
+    scene.update(visual="whiteboard", on_screen_text="Synthetic")
+    write_yaml_atomic(board_path, board)
+    # Simulate a medical approval written by the previous validator.
+    monkeypatch.setattr(produce_workflow, "_ensure_v2_medical_approval_current", lambda *_: None)
+    monkeypatch.setattr(SilentTTS, "synthesize", lambda *_: pytest.fail("TTS before storyboard validation"))
+    with pytest.raises(IncidentError, match="owner=storyboard_director") as error:
+        produce_project(project, SilentTTS(), lambda _: pytest.fail("render before storyboard validation"), music=False)
+    assert error.value.incident.target.scene == scene["id"]
+    assert error.value.incident.target.shot == scene["shots"][0]["id"]
+    assert error.value.incident.details["findings"][0]["rule"] == "component.ScaleChain.visual_source"
+    assert approval_path.read_bytes() == approval
 
 
 def _r5_alignment(monkeypatch):
@@ -166,22 +213,20 @@ def test_r5_overlapping_text_windows_report_union_and_speed_changes_tts_cache(tm
     script_path = revision / "script/script.yaml"
     board = read_yaml(board_path)
     script = read_yaml(script_path)
-    first = board["scenes"][0]
-    line_id = first["script_line_id"]
-    first["narration"] = "AlphaOne BetaTwo GammaThree DeltaFour EpsilonFive ZetaSix EtaSeven ThetaEight"
+    scene = board["scenes"][1]
+    line_id = scene["script_line_id"]
+    scene["narration"] = "AlphaOne BetaTwo GammaThree DeltaFour EpsilonFive ZetaSix EtaSeven ThetaEight"
     for line in script["lines"]:
         if line["id"] == line_id:
-            line["text"] = first["narration"]
-    for question in board["r5_contract"]["questions"]:
-        question["text"] = "AlphaOne"
-    first["shots"][0]["text_windows"] = [
-        {"kind": "takeaway", "text": "Chốt một",
+            line["text"] = scene["narration"]
+    scene["shots"][0].update(component="VnLabSheet", text_windows=[
+        {"kind": "lab_sheet", "text": "Chỉ số một | 1",
          "start": {"kind": "phrase", "line_id": line_id, "phrase": "AlphaOne"},
          "end": {"kind": "phrase", "line_id": line_id, "phrase": "GammaThree"}},
-        {"kind": "question", "text": "Câu hỏi",
+        {"kind": "table", "text": "Chỉ số hai | 2",
          "start": {"kind": "phrase", "line_id": line_id, "phrase": "BetaTwo"},
          "end": {"kind": "phrase", "line_id": line_id, "phrase": "DeltaFour"}},
-    ]
+    ])
     write_yaml_atomic(script_path, script)
     write_yaml_atomic(board_path, board)
     submit_medical_review_fixture(project)
@@ -191,10 +236,19 @@ def test_r5_overlapping_text_windows_report_union_and_speed_changes_tts_cache(tm
     report = json.loads((revision / "renders/quality-report.json").read_text(encoding="utf-8"))
     sources = report["quality"]["source_intervals"]
     union = report["quality"]["text_union_intervals"]
-    assert len(sources) == 2
-    assert len(union) == 1
-    assert report["quality"]["numerator_frames"] == union[0]["end_frame"] - union[0]["start_frame"]
-    assert report["quality"]["numerator_frames"] < sum(s["end_frame"] - s["start_frame"] for s in sources)
+    shot_intervals = [interval for interval in sources if interval["scene_id"] == scene["id"]]
+    assert len(shot_intervals) == 2
+    # The second interval is the mascot-only branded outro.
+    assert len(union) == 2
+    assert union[0] == {
+        "start_frame": min(interval["start_frame"] for interval in shot_intervals),
+        "end_frame": max(interval["end_frame"] for interval in shot_intervals),
+    }
+    assert report["quality"]["numerator_frames"] == sum(interval["end_frame"] - interval["start_frame"]
+                                                       for interval in union)
+    assert union[0]["end_frame"] - union[0]["start_frame"] < sum(
+        interval["end_frame"] - interval["start_frame"] for interval in shot_intervals
+    )
 
     # Changing TTS speed must not reuse a WAV cached for another speed.
     class FakeVibiTTS(SilentTTS):
@@ -1458,16 +1512,14 @@ def test_realtime_r5_failure_routes_deterministic_data_with_scene_and_shot(
     revision = project / "revisions/001"
     script_data = read_yaml(revision / "script/script.yaml")
     line_ids = [line["id"] for line in script_data["lines"]]
-    first_line_id = line_ids[0]
+    mechanism_line_id = line_ids[1]
     narration = "AlphaOne BetaTwo GammaThree DeltaFour"
-    script_data["lines"][0]["text"] = narration
+    script_data["lines"][1]["text"] = narration
     write_yaml_atomic(revision / "script/script.yaml", script_data)
 
     board_data = read_yaml(revision / "storyboard/storyboard.yaml")
-    board_data["r5_contract"]["questions"][0]["text"] = "AlphaOne"
-    board_data["r5_contract"]["questions"][1]["text"] = "AlphaOne"
-    board_data["scenes"][0]["narration"] = narration
-    board_data["scenes"][0]["shots"][0] = {
+    board_data["scenes"][1]["narration"] = narration
+    board_data["scenes"][1]["shots"][0] = {
         "id": "SH_MECH",
         "kind": "mechanism",
         "tier": "Tế bào",
@@ -1483,14 +1535,14 @@ def test_realtime_r5_failure_routes_deterministic_data_with_scene_and_shot(
                 "change": "swells",
                 "outcome": "stress",
                 "start": {"kind": "scene_start"},
-                "end": {"kind": "phrase", "line_id": first_line_id, "phrase": "GammaThree"},
+                "end": {"kind": "phrase", "line_id": mechanism_line_id, "phrase": "GammaThree"},
             },
             {
                 "actor": "cell",
                 "compartment": "membrane",
                 "change": "leaks",
                 "outcome": "release",
-                "start": {"kind": "phrase", "line_id": first_line_id, "phrase": "GammaThree"},
+                "start": {"kind": "phrase", "line_id": mechanism_line_id, "phrase": "GammaThree"},
                 "end": {"kind": "scene_end"},
             },
         ],
@@ -1502,7 +1554,7 @@ def test_realtime_r5_failure_routes_deterministic_data_with_scene_and_shot(
         m.setattr(
             timing,
             "estimate_line_ms",
-            lambda *a, **kw: {lid: (9000 if lid == first_line_id else 3000) for lid in line_ids},
+            lambda *a, **kw: {lid: (9000 if lid == mechanism_line_id else 3000) for lid in line_ids},
         )
         approve_gate(project, GateKind.MEDICAL, reviewer="doctor", now=V2_REVIEWED_AT)
     _r5_alignment(monkeypatch)

@@ -14,6 +14,7 @@ import pytest
 
 from healthvideo import agents
 from healthvideo.domain.project_v2 import WorkflowState
+from healthvideo.domain.quality_standards import R5_STORYSHOT_SHARE_RULE
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.render import motion_estimate, motion_report
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
@@ -238,7 +239,10 @@ def test_one_contract_on_real_pyh002_timing_reports_motion_warning_with_d1_but_n
     _project, rev = _seed_3d49_project(tmp_path, with_real_timing=True)
 
     clean_findings = storyboard_design.presentation_contract_findings(rev)
-    assert clean_findings == storyboard_design.r5_contract_findings(rev)
+    assert any(row["rule"] == R5_STORYSHOT_SHARE_RULE for row in clean_findings)
+    assert storyboard_design.r5_contract_findings(rev) == [
+        row for row in clean_findings if row["rule"] != R5_STORYSHOT_SHARE_RULE
+    ]
     clean_motion = {row["scenes"][0] for row in clean_findings if row["rule"] == MOTION_RULE}
 
     # When a non-pageable scene (S08 ReferenceDistribution 11.87s) holds still >6s, the unified contract
@@ -247,7 +251,9 @@ def test_one_contract_on_real_pyh002_timing_reports_motion_warning_with_d1_but_n
     write_yaml_atomic(sb_path, _make_static_non_pageable_s08(read_yaml(sb_path)))
 
     findings = storyboard_design.presentation_contract_findings(rev)
-    assert findings == storyboard_design.r5_contract_findings(rev)
+    assert storyboard_design.r5_contract_findings(rev) == [
+        row for row in findings if row["rule"] != R5_STORYSHOT_SHARE_RULE
+    ]
     motion_rows = [row for row in findings if row["rule"] == MOTION_RULE]
     assert {row["scenes"][0] for row in motion_rows} == clean_motion | {"S08"}
     assert all(not row.get("estimated") for row in motion_rows)
@@ -264,7 +270,7 @@ def test_one_contract_on_real_pyh002_timing_reports_motion_warning_with_d1_but_n
     assert "S08" not in storyboard_design.r5_contract_scenes(motion_rows)
     incident = storyboard_design.r5_presentation_incident(rev, blocking_only=False)
     assert incident is not None
-    assert all(row["rule"] != MOTION_RULE for row in incident.details["findings"])
+    assert all(row["rule"] not in {MOTION_RULE, R5_STORYSHOT_SHARE_RULE} for row in incident.details["findings"])
 
 
 def _swap_image_for_text_card(board: dict, scenes: set[str]) -> dict:

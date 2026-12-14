@@ -9,6 +9,7 @@ from healthvideo.domain.quality_standards import (
     R5_STANDARD_NAME,
     R5Contract,
     R5Shot,
+    storyshot_share_findings,
     validate_r5_contract,
 )
 from healthvideo.domain.script import Script
@@ -238,16 +239,20 @@ def test_r5_component_preconditions_report_all_missing_inputs():
     )
     with pytest.raises(ValueError) as error:
         validate_r5_contract(board, script)
-    assert str(error.value).splitlines() == [
-        "R5 storyboard contract failed:",
-        "Scene S08 shot SH1 frame [90,210): ZoomChain requires shot.tier; owner=storyboard_director",
-        ("Scene S08 shot SH1 frame [90,210): ZoomChain requires at least one licensed asset_path; "
-         "owner=storyboard_director"),
-        ("Scene S08 shot SH1 frame [90,210): ZoomChain requires at least one label text_window or action "
-         "positioning landmark; owner=storyboard_director"),
-        ("Scene S09 shot SH2 frame [210,270): ScaleChain requires a non-null tier or scale_bar text_window; "
-         "owner=storyboard_director"),
+    findings = error.value.incident.details["findings"]
+    assert [(row["scenes"], row["shot"], row["rule"]) for row in findings] == [
+        (["S08"], "SH1", "component.ZoomChain.tier"),
+        (["S08"], "SH1", "component.ZoomChain.asset_path"),
+        (["S08"], "SH1", "component.ZoomChain.landmark"),
+        (["S09"], "SH2", "component.ScaleChain.visual_source"),
+        (["S09"], "SH2", "component.ScaleChain.tier_or_scale_bar"),
     ]
+    assert "visual_assets" in findings[1]["message"]
+    assert "StoryShot" in findings[1]["message"]
+    assert "visual_assets" in findings[3]["message"]
+    assert "StoryShot" in findings[3]["message"]
+    assert "owner=storyboard_director" in str(error.value)
+
 
 
 @pytest.mark.parametrize("use_neighbor_tier", [False, True])
@@ -264,7 +269,9 @@ def test_scale_chain_accepts_local_bar_or_tier_from_another_shot(use_neighbor_ti
         shots = [scale]
     board = Storyboard(title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
                        scenes=[{"id": "S09", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
-                                "visual": "whiteboard", "on_screen_text": "Scale", "shots": shots}])
+                                "visual": "anatomy_animation", "on_screen_text": "Scale", "shots": shots,
+                                "anatomy": {"subject": "muscle_protein_turnover", "state": "normal",
+                                            "motion": "progressive"}}])
     validate_r5_contract(board, script)
 
 
@@ -320,8 +327,12 @@ def test_story_shot_without_text_passes_with_asset_or_mascot_and_rejects_empty()
                  "visual": "whiteboard", "on_screen_text": "Synthetic",
                  "shots": [{**base_shot, "asset_paths": []}]}],
     )
-    with pytest.raises(ValueError, match="S09 shot SH1: StoryShot requires asset_paths or a scene mascot"):
+    with pytest.raises(ValueError, match="S09 shot SH1 .*StoryShot requires asset_paths or a scene mascot") as empty_err:
         validate_r5_contract(board_empty, script)
+    assert "owner=storyboard_director" in str(empty_err.value)
+    assert [(row["scenes"], row["shot"], row["rule"]) for row in empty_err.value.incident.details["findings"]] == [
+        (["S09"], "SH1", "component.StoryShot.visual_source"),
+    ]
 
     scene_with_whiteboard = board_empty.scenes[0].model_dump()
     scene_with_whiteboard["visual_assets"] = [{"path": "assets/r5/story.png", "role": "whiteboard"}]
@@ -436,7 +447,7 @@ def test_asset_reuse_rejects_more_than_max_scenes():
             "id": f"S0{i}", "start_frame": (i - 1) * 120, "duration_frames": 120, "narration": "Synthetic.",
             "visual": "whiteboard", "on_screen_text": "Synthetic",
             "shots": [{
-                **shot_payload(), "id": f"SH{i}", "tier": "Cơ quan", "component": "ScaleChain",
+                **shot_payload(), "id": f"SH{i}", "tier": "Cơ quan", "component": "StoryShot",
                 "asset_paths": ["assets/r5/reused.svg"],
             }],
         }
@@ -470,9 +481,9 @@ def test_asset_reuse_allows_up_to_max_scenes_even_with_multiple_shots_per_scene(
             "id": f"S0{i}", "start_frame": (i - 1) * 120, "duration_frames": 120, "narration": "Synthetic.",
             "visual": "whiteboard", "on_screen_text": "Synthetic",
             "shots": [
-                {**shot_payload(), "id": f"SH{i}A", "tier": "Cơ quan", "component": "ScaleChain",
+                {**shot_payload(), "id": f"SH{i}A", "tier": "Cơ quan", "component": "StoryShot",
                  "asset_paths": ["assets/r5/reused.svg"]},
-                {**shot_payload(), "id": f"SH{i}B", "tier": "Cơ quan", "component": "ScaleChain",
+                {**shot_payload(), "id": f"SH{i}B", "tier": "Cơ quan", "component": "StoryShot",
                  "asset_paths": ["assets/r5/reused.svg"]},
             ],
         }
@@ -484,64 +495,243 @@ def test_asset_reuse_allows_up_to_max_scenes_even_with_multiple_shots_per_scene(
     validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
 
 
-def test_storyshot_share_rejects_above_half_excluding_cards():
-    takeaway = {
-        **shot_payload(), "id": "SH_TC", "kind": "recap", "tier": None, "component": "TakeawayCard",
-        "asset_paths": [],
-        "text_windows": [{"kind": "takeaway", "text": "Chốt ngắn gọn",
-                          "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}],
-    }
-    credit = {
-        **shot_payload(), "id": "SH_CC", "kind": "credit", "tier": None, "component": "CreditCard",
-        "asset_paths": [],
-    }
+@pytest.mark.parametrize(("illustrated_paths", "share"), [
+    (["assets/r5/a.svg"], None),
+    ([], "2/3"),
+])
+def test_storyshot_share_counts_only_mascot_shots_and_excludes_cards(tmp_path, monkeypatch, illustrated_paths, share):
+    from healthvideo.workflows import gate_review, storyboard_design
+
     shots = [
         {**shot_payload(), "id": "SH1", "kind": "story", "tier": None, "component": "StoryShot",
-         "asset_paths": ["assets/r5/a.svg"]},
+         "asset_paths": illustrated_paths},
         {**shot_payload(), "id": "SH2", "kind": "story", "tier": None, "component": "StoryShot",
+         "asset_paths": []},
+        {**shot_payload(), "id": "SH3", "kind": "story", "tier": None, "component": "StoryShot",
          "asset_paths": ["assets/r5/b.svg"]},
-        {**shot_payload(), "id": "SH3", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
-        takeaway,
-        credit,
+        {**shot_payload(), "id": "SH_TC", "kind": "recap", "tier": None, "component": "TakeawayCard",
+         "asset_paths": [], "text_windows": [{"kind": "takeaway", "text": "Chốt ngắn gọn",
+                                            "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}]},
+        {**shot_payload(), "id": "SH_CC", "kind": "credit", "tier": None, "component": "CreditCard",
+         "asset_paths": []},
     ]
     board = Storyboard(
         title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
         scenes=[{"id": "S01", "start_frame": 0, "duration_frames": 180, "narration": "Synthetic.",
-                 "visual": "whiteboard", "on_screen_text": "Synthetic", "shots": shots}],
+                 "visual": "whiteboard", "on_screen_text": "Synthetic", "shots": shots,
+                 "visual_assets": [{"path": "mascot.png", "role": "mascot", "pose": "explain"}]}],
     )
-    with pytest.raises(ValueError) as exc_info:
-        validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
-    message = str(exc_info.value)
-    assert "2/3" in message
-    assert "owner=storyboard_director" in message
-    findings = exc_info.value.incident.details["findings"]
-    assert any(f["rule"] == "visual.storyshot_share" for f in findings)
+    script = _synthetic_script()
+    validate_r5_contract(board, script, check_visual_variety=True)
+    findings = storyshot_share_findings(board)
+    if share:
+        finding, = findings
+        assert finding["scenes"] == ["S01"]
+        assert finding["shot"] == "SH1"
+        assert finding["rule"] == "visual.storyshot_share"
+        assert finding["severity"] == "warning"
+        assert finding["blocking"] is False
+        assert share in finding["message"]
+        write_yaml_atomic(tmp_path / "script/script.yaml", script.model_dump(mode="json"))
+        write_yaml_atomic(tmp_path / "storyboard/storyboard.yaml", board.model_dump(mode="json"))
+        (tmp_path / "renders").mkdir()
+        (tmp_path / "renders/render-input.json").write_text(board.model_dump_json(), encoding="utf-8")
+        monkeypatch.setattr(storyboard_design, "_try_estimated_quality", lambda *_: None)
+        assert storyboard_design.presentation_contract_findings(tmp_path) == findings
+        assert storyboard_design.r5_contract_findings(tmp_path) == []
+        assert storyboard_design.r5_presentation_incident(tmp_path) is None
+        assert storyboard_design.r5_presentation_incident(tmp_path, blocking_only=False) is None
+        assert storyboard_design.r5_contract_scenes(findings) == []
+        assert storyboard_design.contract_regressions([], findings) == []
+        assert storyboard_design.format_r5_contract_findings(findings) == ""
+        assert "visual.storyshot_share" not in storyboard_design.format_scene_measures(findings, ["S01"])
+        warning, = gate_review._warning_rows(tmp_path, "synthetic")
+        assert (warning["scene_id"], warning["rule"]) == ("S01", "visual.storyshot_share")
+        assert share in warning["reason"] and "mascot" in warning["reason"]
+    else:
+        assert findings == []
 
 
-def test_storyshot_share_allows_half_and_ignores_takeaway_and_credit_cards():
-    takeaway = {
-        **shot_payload(), "id": "SH_TC", "kind": "recap", "tier": None, "component": "TakeawayCard",
-        "asset_paths": [],
-        "text_windows": [{"kind": "takeaway", "text": "Chốt ngắn gọn",
-                          "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}],
-    }
-    credit = {
-        **shot_payload(), "id": "SH_CC", "kind": "credit", "tier": None, "component": "CreditCard",
-        "asset_paths": [],
-    }
-    shots = [
-        {**shot_payload(), "id": "SH1", "kind": "story", "tier": None, "component": "StoryShot",
-         "asset_paths": ["assets/r5/a.svg"]},
-        {**shot_payload(), "id": "SH2", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
-        takeaway,
-        credit,
-    ]
+def test_storyshot_share_allows_exact_half_mascot_only():
+    # PYH-006, 2026-12-14: 50% mascot-only is within the threshold and emits no warning.
     board = Storyboard(
         title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
         scenes=[{"id": "S01", "start_frame": 0, "duration_frames": 180, "narration": "Synthetic.",
-                 "visual": "whiteboard", "on_screen_text": "Synthetic", "shots": shots}],
+                 "visual": "whiteboard", "on_screen_text": "Synthetic",
+                 "visual_assets": [{"path": "mascot.png", "role": "mascot", "pose": "explain"}],
+                 "shots": [
+                     {**shot_payload(), "id": "SH1", "kind": "story", "tier": None,
+                      "component": "StoryShot", "asset_paths": []},
+                     {**shot_payload(), "id": "SH2", "kind": "story", "tier": None,
+                      "component": "StoryShot", "asset_paths": ["assets/r5/a.svg"]},
+                 ]}],
     )
     validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+    assert storyshot_share_findings(board) == []
+
+
+@pytest.fixture
+def pyh006_fx5():
+    return read_yaml(Path(__file__).resolve().parents[1] / "fixtures/pyh006-fx5.yaml")
+
+
+@pytest.mark.parametrize("check_visual_variety", [False, True])
+def test_pyh006_empty_scalechains_are_blocked_at_each_shot(pyh006_fx5, check_visual_variety):
+    # PYH-006, 2026-12-14: 46 empty ScaleChain shots across 23 scenes must all be blocked.
+    empty_scalechain = pyh006_fx5["empty_scalechain"]
+    scenes = [
+        {
+            "id": scene_id, "start_frame": index * 120, "duration_frames": 120,
+            "narration": "Synthetic.", "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "visual_assets": [{"role": "whiteboard", "path": f"assets/illustrations/{scene_id}.png"}],
+            "shots": [
+                {**shot_payload(), "id": shot_id, "kind": "story", "component": "ScaleChain", "asset_paths": []}
+                for shot_id in shot_ids
+            ],
+        }
+        for index, (scene_id, shot_ids) in enumerate(empty_scalechain.items())
+    ]
+    board = Storyboard(title="PYH-006 FX5", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=scenes)
+    with pytest.raises(ValueError, match="owner=storyboard_director") as exc_info:
+        validate_r5_contract(board, _synthetic_script(), check_visual_variety=check_visual_variety)
+    findings = exc_info.value.incident.details["findings"]
+    assert len(findings) == 46
+    assert {(row["scenes"][0], row["shot"]) for row in findings} == {
+        (scene_id, shot_id) for scene_id, shot_ids in empty_scalechain.items() for shot_id in shot_ids
+    }
+    assert all(row["rule"] == "component.ScaleChain.visual_source" for row in findings)
+    assert all("visual_assets" in row["message"] and "StoryShot" in row["message"] for row in findings)
+
+
+def test_pyh006_99_illustrated_storyshots_pass_the_contract(pyh006_fx5):
+    # PYH-006, 2026-12-14: 99/131 illustrated StoryShots must pass without blocking or warning.
+    illustration = "assets/illustrations/scene.png"
+    illustrated = [
+        {**shot_payload(), "id": f"SH{i}", "kind": "story", "tier": None,
+         "component": "StoryShot", "asset_paths": [illustration] if i % 2 else []}
+        for i in range(pyh006_fx5["illustrated_storyshots"])
+    ]
+    other = [
+        {**shot_payload(), "id": f"Z{i}", "component": "ZoomChain", "actions": [{
+            "actor": "cell", "compartment": "membrane", "change": "focus", "outcome": "close-up",
+            "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"},
+        }]}
+        for i in range(pyh006_fx5["non_card_shots"] - len(illustrated))
+    ]
+    board = Storyboard(
+        title="PYH-006 FX5", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[{"id": "S01", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+                 "visual": "whiteboard", "on_screen_text": "Synthetic", "shots": [*illustrated, *other],
+                 "visual_assets": [{"role": "whiteboard", "path": illustration}]}],
+    )
+    validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+    assert storyshot_share_findings(board) == []
+
+
+def test_scalechain_does_not_use_declared_asset_paths():
+    # PYH-006, 2026-12-14 (S02_SH01): ScaleChain only draws anatomy, never shot.asset_paths.
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[{"id": "S02", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+                 "visual": "whiteboard", "on_screen_text": "Synthetic",
+                 "shots": [{**shot_payload(), "component": "ScaleChain"}]}],
+    )
+    with pytest.raises(ValueError, match=r"Scene S02 shot SH1.*ScaleChain requires supported scene.anatomy"):
+        validate_r5_contract(board, _synthetic_script())
+
+
+def test_zoomchain_requires_shot_asset_paths_even_with_scene_anatomy_and_whiteboard():
+    # PYH-006, 2026-12-14: ZoomChain only draws shot.asset_paths, never scene.anatomy or visual_assets.
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[{"id": "S10", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+                 "visual": "anatomy_animation", "on_screen_text": "Synthetic",
+                 "anatomy": {"subject": "liver_organ", "state": "normal", "motion": "progressive"},
+                 "visual_assets": [{"role": "whiteboard", "path": "assets/illustrations/s10.png"}],
+                 "shots": [{
+                     **shot_payload(), "id": "S10_SH01", "component": "ZoomChain", "asset_paths": [],
+                     "text_windows": [{"kind": "label", "text": "Màng tế bào",
+                                       "start": {"kind": "scene_start"}, "end": {"kind": "scene_end"}}],
+                 }]}],
+    )
+    with pytest.raises(ValueError, match="owner=storyboard_director") as exc_info:
+        validate_r5_contract(board, _synthetic_script())
+    finding, = exc_info.value.incident.details["findings"]
+    assert (finding["scenes"], finding["shot"], finding["rule"]) == (
+        ["S10"], "S10_SH01", "component.ZoomChain.asset_path",
+    )
+    assert "visual_assets" in finding["message"] and "StoryShot" in finding["message"]
+
+
+def test_empty_scalechain_in_clip_only_scene_is_blocked():
+    # PYH-006, 2026-12-14: clip_only scenes are rendered by R5ShotScene too and must not have empty ScaleChain.
+    board = Storyboard(
+        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(),
+        scenes=[
+            {"id": "S01", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
+             "visual": "whiteboard", "on_screen_text": "Synthetic",
+             "visual_assets": [{"role": "whiteboard", "path": "assets/illustrations/s01.png"}],
+             "shots": [{**shot_payload(), "id": "SH1", "kind": "story", "tier": None,
+                        "component": "StoryShot", "asset_paths": []}]},
+            {"id": "CL01_H", "start_frame": 0, "duration_frames": 90, "narration": "Hook.",
+             "clip_only": "CL01", "visual": "whiteboard", "on_screen_text": "Hook",
+             "shots": [{**shot_payload(), "id": "SH_CL", "kind": "story",
+                        "component": "ScaleChain", "asset_paths": []}]},
+        ],
+    )
+    with pytest.raises(ValueError, match="owner=storyboard_director") as exc_info:
+        validate_r5_contract(board, _synthetic_script())
+    finding, = exc_info.value.incident.details["findings"]
+    assert (finding["scenes"], finding["shot"], finding["rule"]) == (
+        ["CL01_H"], "SH_CL", "component.ScaleChain.visual_source",
+    )
+
+
+def test_pyh006_revise_product_switching_empty_scalechain_to_storyshot_has_no_regression(
+    tmp_path, monkeypatch, pyh006_fx5,
+):
+    # PYH-006, 2026-12-14: revise_product fixing empty ScaleChain -> StoryShot must succeed without hitting share blocks.
+    from healthvideo.workflows import storyboard_design
+
+    script = _synthetic_script()
+    empty_scalechain = pyh006_fx5["empty_scalechain"]
+    before_scenes = [
+        {
+            "id": scene_id, "start_frame": idx * 120, "duration_frames": 120,
+            "narration": "Synthetic.", "visual": "whiteboard", "on_screen_text": "Synthetic",
+            "visual_assets": [{"role": "whiteboard", "path": f"assets/illustrations/{scene_id}.png"}],
+            "shots": [
+                {**shot_payload(), "id": shot_id, "kind": "story", "component": "ScaleChain", "asset_paths": []}
+                for shot_id in shot_ids
+            ],
+        }
+        for idx, (scene_id, shot_ids) in enumerate(empty_scalechain.items())
+    ]
+    after_scenes = [
+        {
+            **scene,
+            "shots": [{**sh, "component": "StoryShot", "tier": None} for sh in scene["shots"]],
+        }
+        for scene in before_scenes
+    ]
+    before_board = Storyboard(
+        title="PYH-006 FX5", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=before_scenes,
+    )
+    after_board = Storyboard(
+        title="PYH-006 FX5", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=after_scenes,
+    )
+    write_yaml_atomic(tmp_path / "script/script.yaml", script.model_dump(mode="json"))
+    write_yaml_atomic(tmp_path / "storyboard/storyboard.yaml", before_board.model_dump(mode="json"))
+    monkeypatch.setattr(storyboard_design, "_try_estimated_quality", lambda *_: None)
+
+    before_findings = storyboard_design.presentation_contract_findings(tmp_path, before_board)
+    after_findings = storyboard_design.presentation_contract_findings(tmp_path, after_board)
+    assert len(before_findings) == 46
+    assert all(row["rule"] == "component.ScaleChain.visual_source" for row in before_findings)
+    assert after_findings == []
+    assert storyboard_design.contract_regressions(
+        before_findings, after_findings, assigned_scenes=empty_scalechain.keys(), require_improvement=True,
+    ) == []
 
 
 def test_visual_variety_checks_opt_in_default_allows_locked_storyboards(tmp_path):
@@ -591,14 +781,13 @@ def test_visual_variety_checks_opt_in_default_allows_locked_storyboards(tmp_path
     )
     # Default call (used by gate_review and produce on medical-locked storyboards) must not raise.
     validate_r5_contract(board, script)
-    # Opt-in call (used by draft) must catch all three rules.
+    # Opt-in call (used by draft) must catch both rules.
     with pytest.raises(ValueError) as exc_info:
         validate_r5_contract(board, script, check_visual_variety=True)
     rules = {f["rule"] for f in exc_info.value.incident.details["findings"]}
     assert rules == {
         "component.ScaleChain.action_cue",
         "visual.asset_reuse",
-        "visual.storyshot_share",
     }
 
     # validate_estimated_layout defaults to check_visual_variety=False (post-gate callers).
@@ -607,85 +796,31 @@ def test_visual_variety_checks_opt_in_default_allows_locked_storyboards(tmp_path
         validate_estimated_layout(tmp_path, script, board)
     except ValueError as err:
         default_msg = str(err)
-    for marker in ("valid cues", "dùng hình khác", "đổi bớt StoryShot"):
+    for marker in ("valid cues", "dùng hình khác"):
         assert marker not in default_msg
 
-    # Opt-in check_visual_variety=True (pre-gate callers) surfaces all three variety errors.
+    # Opt-in check_visual_variety=True (pre-gate callers) surfaces both variety errors.
     with pytest.raises(ValueError) as strict_exc:
         validate_estimated_layout(tmp_path, script, board, check_visual_variety=True)
     strict_msg = str(strict_exc.value)
-    for marker in ("valid cues", "dùng hình khác", "đổi bớt StoryShot"):
+    for marker in ("valid cues", "dùng hình khác"):
         assert marker in strict_msg
 
 
-def test_storyshot_share_unlocks_minimal_greedy_scenes():
-    from healthvideo.workflows.storyboard_parts import incident_scenes
-
-    # 4 scenes with StoryShot counts [1, 3, 1, 2] + 3 ScaleChain shots = 7/10 StoryShot (need to drop 2).
-    # Greedy selection unlocks only S02 (3 StoryShots >= 2) instead of all 4 scenes.
-    scenes = [
-        {
-            "id": "S01", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
-            "visual": "whiteboard", "on_screen_text": "Synthetic",
-            "shots": [
-                {**shot_payload(), "id": "SH1A", "kind": "story", "tier": None,
-                 "component": "StoryShot", "asset_paths": ["assets/r5/s1.svg"]},
-                {**shot_payload(), "id": "SH1B", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
-            ],
-        },
-        {
-            "id": "S02", "start_frame": 120, "duration_frames": 120, "narration": "Synthetic.",
-            "visual": "whiteboard", "on_screen_text": "Synthetic",
-            "shots": [
-                {**shot_payload(), "id": f"SH2{c}", "kind": "story", "tier": None,
-                 "component": "StoryShot", "asset_paths": ["assets/r5/s2.svg"]}
-                for c in ("A", "B", "C")
-            ],
-        },
-        {
-            "id": "S03", "start_frame": 240, "duration_frames": 120, "narration": "Synthetic.",
-            "visual": "whiteboard", "on_screen_text": "Synthetic",
-            "shots": [
-                {**shot_payload(), "id": "SH3A", "kind": "story", "tier": None,
-                 "component": "StoryShot", "asset_paths": ["assets/r5/s3.svg"]},
-                {**shot_payload(), "id": "SH3B", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
-            ],
-        },
-        {
-            "id": "S04", "start_frame": 360, "duration_frames": 120, "narration": "Synthetic.",
-            "visual": "whiteboard", "on_screen_text": "Synthetic",
-            "shots": [
-                {**shot_payload(), "id": "SH4A", "kind": "story", "tier": None,
-                 "component": "StoryShot", "asset_paths": ["assets/r5/s4.svg"]},
-                {**shot_payload(), "id": "SH4B", "kind": "story", "tier": None,
-                 "component": "StoryShot", "asset_paths": ["assets/r5/s4.svg"]},
-                {**shot_payload(), "id": "SH4C", "tier": "Cơ quan", "component": "ScaleChain", "asset_paths": []},
-            ],
-        },
-    ]
-    board = Storyboard(
-        title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=scenes,
-    )
-    with pytest.raises(ValueError) as exc_info:
-        validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
-    assert incident_scenes(exc_info.value.incident) == ["S02"]
-    assert exc_info.value.incident.details["findings"][0]["rule"] == "visual.storyshot_share"
-
-
 def test_clip_only_and_brand_outro_scenes_are_excluded_from_variety_counts():
-    # 3 main scenes reuse the same asset (at the max limit) with 1 StoryShot + 2 ScaleChain (33% <= 50%).
+    # 3 main scenes reuse the same asset (at the max limit) in illustrated StoryShots.
     # Additional clip_only and brand_outro scenes reusing the same asset as StoryShot must not trigger findings.
     scenes = [
         {
             "id": "S01", "start_frame": 0, "duration_frames": 120, "narration": "Synthetic.",
             "visual": "whiteboard", "on_screen_text": "Synthetic",
-            "shots": [{**shot_payload(), "id": "SH1", "tier": "Cơ quan", "component": "ScaleChain",
+            "shots": [{**shot_payload(), "id": "SH1", "tier": "Cơ quan", "component": "StoryShot",
                        "asset_paths": ["assets/r5/reused.svg"]}],
         },
         {
             "id": "S02", "start_frame": 120, "duration_frames": 120, "narration": "Synthetic.",
             "visual": "whiteboard", "on_screen_text": "Synthetic",
-            "shots": [{**shot_payload(), "id": "SH2", "tier": "Cơ quan", "component": "ScaleChain",
+            "shots": [{**shot_payload(), "id": "SH2", "tier": "Cơ quan", "component": "StoryShot",
                        "asset_paths": ["assets/r5/reused.svg"]}],
         },
         {
@@ -717,3 +852,4 @@ def test_clip_only_and_brand_outro_scenes_are_excluded_from_variety_counts():
         title="Synthetic", quality_profile="r5_v1", r5_contract=contract_payload(), scenes=scenes,
     )
     validate_r5_contract(board, _synthetic_script(), check_visual_variety=True)
+    assert storyshot_share_findings(board) == []

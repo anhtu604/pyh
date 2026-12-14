@@ -51,6 +51,8 @@ R5_MAX_TAKEAWAY_WORDS = 8
 R5_MAX_ASSET_SCENES = 3
 R5_MAX_ILLUSTRATION_SCENES = 1
 R5_MAX_STORYSHOT_SHARE = 0.5
+R5_STORYSHOT_SHARE_RULE = "visual.storyshot_share"
+_VISUAL_SOURCE_REPAIR = "Dùng StoryShot để hiện ảnh trong visual_assets của cảnh hoặc để hiện mascot"
 
 _PLACEHOLDER_ACTOR_RE = re.compile(r"^khung_hinh_[a-z0-9_]+$", re.IGNORECASE)
 _PLACEHOLDER_COMPARTMENT_RE = re.compile(r"^canh_s\d+(?:_\d+)*$", re.IGNORECASE)
@@ -1702,6 +1704,48 @@ class QualityReport(R5Model):
         return self
 
 
+def _has_scene_visual_asset(scene: Scene, role: str) -> bool:
+    # VisualAssetRef checks relative POSIX paths. Remotion also rejects colons anywhere
+    # and whitespace in older scene asset references.
+    return any(asset.role == role and not re.search(r"[\s:]", asset.path) for asset in scene.visual_assets)
+
+
+def storyshot_share_findings(board: Storyboard) -> list[dict[str, Any]]:
+    """Video-gate warnings for mascot-only StoryShots in the main timeline."""
+    from healthvideo.domain.long_form import long_form_scenes
+
+    non_card_count = 0
+    mascot_only_count = 0
+    affected: list[tuple[str, str]] = []
+    for scene in long_form_scenes(board):
+        if scene.clip_only is not None or scene.visual == "brand_outro":
+            continue
+        if scene.visual == "anatomy_3d":
+            non_card_count += 1
+            continue
+        shots = [shot for shot in (scene.shots or scene.resolved_shots)
+                 if shot.component not in {"TakeawayCard", "CreditCard"}]
+        non_card_count += len(shots)
+        if _has_scene_visual_asset(scene, "whiteboard") or not _has_scene_visual_asset(scene, "mascot"):
+            continue
+        mascot_shots = [shot for shot in shots if shot.component == "StoryShot" and not shot.asset_paths]
+        if mascot_shots:
+            mascot_only_count += len(mascot_shots)
+            affected.append((scene.id, mascot_shots[0].id))
+
+    if not non_card_count or mascot_only_count / non_card_count <= R5_MAX_STORYSHOT_SHARE:
+        return []
+    message = (
+        f"Tỷ lệ StoryShot {mascot_only_count}/{non_card_count} "
+        f"({mascot_only_count / non_card_count:.1%}) vượt ngưỡng {R5_MAX_STORYSHOT_SHARE:.0%} cho shot chỉ có mascot"
+    )
+    return [
+        {"scenes": [scene_id], "shot": shot_id, "rule": R5_STORYSHOT_SHARE_RULE,
+         "severity": "warning", "blocking": False, "message": message}
+        for scene_id, shot_id in affected
+    ]
+
+
 def validate_r5_contract(
     board: Storyboard,
     script: Script,
@@ -1715,6 +1759,7 @@ def validate_r5_contract(
     Manifest membership and aligned anchor resolution belong to later integration.
     """
     from healthvideo.domain.long_form import long_form_script, long_form_storyboard
+    from healthvideo.domain.storyboard import supported_anatomy_subjects
 
     if board.quality_profile is not None:
         # Clip-only scenes are filtered below, yet Remotion renders them too (TakeawayCard.tsx).
@@ -1723,6 +1768,7 @@ def validate_r5_contract(
         component_issues = []
         component_findings = []
         repo = Path(__file__).resolve().parents[3]
+        anatomy_subjects = frozenset(supported_anatomy_subjects(repo))
         long_form_ids = {
             s.id
             for s in long_form_storyboard(board).scenes
@@ -1731,11 +1777,7 @@ def validate_r5_contract(
         subject_cues: dict[str, tuple[str, ...]] = {}
         # Map asset_path -> [(scene_id, first_shot_id, scene_start, scene_end)] in scene order.
         asset_scenes: dict[str, list[tuple[str, str, int, int]]] = {}
-        storyshot_count = 0
-        non_card_shot_count = 0
-        # Map scene_id -> (storyshot_count, first_storyshot_id, scene_start, scene_end, order_idx).
-        storyshot_by_scene: dict[str, tuple[int, str, int, int, int]] = {}
-        for scene_idx, scene in enumerate(board.scenes):
+        for scene in board.scenes:
             is_main_content_scene = scene.id in long_form_ids
             for finding in scene_anatomy_topic_findings(
                     scene, repo=repo, topic_domains=board_topic_domains(board.scenes)):
@@ -1745,8 +1787,6 @@ def validate_r5_contract(
                     f"{finding['message']}; owner=storyboard_director"
                 )
             if scene.visual == "anatomy_3d":
-                # The rendered clip contributes one non-card visual to the variety check.
-                non_card_shot_count += int(is_main_content_scene)
                 for finding in scene_r5_shot_findings(scene):
                     component_findings.append(finding)
                     component_issues.append(
@@ -1754,15 +1794,11 @@ def validate_r5_contract(
                         f"{finding['message']}; owner=storyboard_director"
                     )
                 continue
-            has_mascot = any(asset.role == "mascot" for asset in scene.visual_assets)
-            # VisualAssetRef enforces relative POSIX paths. Remotion also rejects
-            # colons anywhere and whitespace in older scene asset references.
-            has_scene_illustration = any(
-                asset.role in {"whiteboard", "illustration"} and not re.search(r"[\s:]", asset.path)
-                for asset in scene.visual_assets
-            )
+            has_mascot = _has_scene_visual_asset(scene, "mascot")
+            has_scene_illustration = _has_scene_visual_asset(scene, "whiteboard")
+            shots = scene.shots or scene.resolved_shots
             # ScaleChain falls back to tiers from all resolved shots in this scene.
-            has_tier = any(shot.tier for shot in scene.shots)
+            has_tier = any(shot.tier for shot in shots)
             scene_end = scene.start_frame + scene.duration_frames
             for finding in scene_r5_shot_findings(scene):
                 component_findings.append(finding)
@@ -1770,25 +1806,12 @@ def validate_r5_contract(
                     f"Scene {scene.id} shot {finding['shot']} frame [{scene.start_frame},{scene_end}): "
                     f"{finding['message']}; owner=storyboard_director"
                 )
-            for shot in scene.shots:
+            for shot in shots:
                 if is_main_content_scene:
                     for asset_path in shot.asset_paths:
                         entries = asset_scenes.setdefault(asset_path, [])
                         if not any(entry[0] == scene.id for entry in entries):
                             entries.append((scene.id, shot.id, scene.start_frame, scene_end))
-                    if shot.component not in {"TakeawayCard", "CreditCard"}:
-                        non_card_shot_count += 1
-                        if shot.component == "StoryShot":
-                            storyshot_count += 1
-                            prev = storyshot_by_scene.get(scene.id)
-                            if prev is None:
-                                storyshot_by_scene[scene.id] = (
-                                    1, shot.id, scene.start_frame, scene_end, scene_idx,
-                                )
-                            else:
-                                storyshot_by_scene[scene.id] = (
-                                    prev[0] + 1, prev[1], prev[2], prev[3], prev[4],
-                                )
                 # Mirror R5ShotScene.tsx preconditions so the storyboard fails here, not in Remotion.
                 kinds = {w.kind for w in shot.text_windows}
                 where = f"Scene {scene.id} shot {shot.id}: {shot.component}"
@@ -1808,10 +1831,13 @@ def validate_r5_contract(
                     if not shot.tier:
                         requirements.append(("tier", "shot.tier"))
                     if not shot.asset_paths:
-                        requirements.append(("asset_path", "at least one licensed asset_path"))
+                        requirements.append(("asset_path", f"at least one licensed asset_path. {_VISUAL_SOURCE_REPAIR}"))
                     if "label" not in kinds and not shot.actions:
                         requirements.append(("landmark", "at least one label text_window or action positioning landmark"))
                 if shot.component == "ScaleChain":
+                    # The renderer draws the anatomy stage or its tier bar. It never draws asset_paths.
+                    if scene.anatomy is None or scene.anatomy.subject not in anatomy_subjects:
+                        requirements.append(("visual_source", f"supported scene.anatomy. {_VISUAL_SOURCE_REPAIR}"))
                     if not has_tier and not any(
                         part.strip()
                         for window in shot.text_windows if window.kind == "scale_bar"
@@ -1842,6 +1868,11 @@ def validate_r5_contract(
                             ))
                 if shot.component == "TakeawayCard" and not kinds & {"takeaway", "question"}:
                     requirements.append(("takeaway_window", "a takeaway or question text_window"))
+                if shot.component == "StoryShot" and not (shot.asset_paths or has_mascot or has_scene_illustration):
+                    requirements.append((
+                        "visual_source",
+                        f"asset_paths or a scene mascot or illustration in visual_assets. {_VISUAL_SOURCE_REPAIR}",
+                    ))
                 for rule, requirement in requirements:
                     component_findings.append({'scenes': [scene.id], 'shot': shot.id,
                                                'rule': f'component.{shot.component}.{rule}',
@@ -1851,8 +1882,6 @@ def validate_r5_contract(
                         f"Scene {scene.id} shot {shot.id} frame [{scene.start_frame},{scene_end}): "
                         f"{shot.component} requires {requirement}; owner=storyboard_director"
                     )
-                if shot.component == "StoryShot" and not (shot.asset_paths or has_mascot or has_scene_illustration):
-                    too_long.append(f"{where} requires asset_paths or a scene mascot or illustration in visual_assets")
                 if shot.component != "TakeawayCard":
                     continue
                 for window in shot.text_windows:
@@ -1894,35 +1923,6 @@ def validate_r5_contract(
                             f"Scene {scene_id} shot {shot_id} frame [{s_start},{s_end}): "
                             f"{message}; owner=storyboard_director"
                         )
-            if non_card_shot_count > 0:
-                storyshot_share = storyshot_count / non_card_shot_count
-                if storyshot_share > R5_MAX_STORYSHOT_SHARE:
-                    max_allowed = int(non_card_shot_count * R5_MAX_STORYSHOT_SHARE)
-                    needed = storyshot_count - max_allowed
-                    ranked = sorted(
-                        storyshot_by_scene.items(),
-                        key=lambda item: (-item[1][0], item[1][4]),
-                    )
-                    covered = 0
-                    for scene_id, (count, shot_id, s_start, s_end, _idx) in ranked:
-                        message = (
-                            f"đổi bớt StoryShot ({count} shot) sang component minh hoạ/cơ chế khác; "
-                            f"tỷ lệ StoryShot {storyshot_count}/{non_card_shot_count} "
-                            f"({storyshot_share:.1%}) vượt ngưỡng {R5_MAX_STORYSHOT_SHARE:.0%}"
-                        )
-                        component_findings.append({
-                            "scenes": [scene_id],
-                            "shot": shot_id,
-                            "rule": "visual.storyshot_share",
-                            "message": message,
-                        })
-                        component_issues.append(
-                            f"Scene {scene_id} shot {shot_id} frame [{s_start},{s_end}): "
-                            f"{message}; owner=storyboard_director"
-                        )
-                        covered += count
-                        if covered >= needed:
-                            break
         if component_issues:
             from healthvideo.workflows import incidents
 

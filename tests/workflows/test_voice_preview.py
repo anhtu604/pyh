@@ -142,9 +142,10 @@ def test_r5_precheck_uses_measured_local_duration(tmp_path, monkeypatch):
     from healthvideo.domain.script import Script
     from healthvideo.render import timing
     from healthvideo.workflows.draft import validate_estimated_layout
-    from tests.render.test_quality import board, shot
+    from tests.render.test_quality import shot
+    from tests.workflows.test_draft import _r5_board_with_anatomy
 
-    b = board([shot(0, 90, kind='story')], 90)
+    b = _r5_board_with_anatomy([shot(0, 90, kind='story')], 90)
     script = Script(title='Synthetic', lines=[{'id': 'L1', 'text': 'w0 Question1? Question2?'}])
     monkeypatch.setattr(voice_preview, 'draft_line_ms', lambda *args: {'L1': 2700})
     monkeypatch.setattr(timing, 'estimate_line_ms', lambda *args: pytest.fail('character estimate'))

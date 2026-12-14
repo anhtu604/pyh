@@ -543,6 +543,7 @@ def test_r5_estimated_precheck_aggregates_scenes_without_tts(tmp_path, monkeypat
     from healthvideo.domain.script import Script
     from healthvideo.render import timing
     from healthvideo.workflows.draft import validate_estimated_layout
+    from healthvideo.workflows.incidents import IncidentError
     from tests.render.test_quality import board, shot, window
 
     b = board([shot(0, 300, windows=[window(0, 250)])], 300)
@@ -552,20 +553,80 @@ def test_r5_estimated_precheck_aggregates_scenes_without_tts(tmp_path, monkeypat
     script = Script(title="Synthetic", lines=[{"id": "L1", "text": "w0 w250 Question1? Question2?"}])
     monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 20000})
     before = b.model_dump_json(), script.model_dump_json()
-    with pytest.raises(ValueError) as exc:
+    with pytest.raises(IncidentError) as exc:
         validate_estimated_layout(tmp_path, script, b)
     message = str(exc.value)
     assert "S1" in message and "S2" in message and "storyboard_director" in message
+    assert [(r["scenes"], r["shot"], r["rule"]) for r in exc.value.incident.details["findings"]] == [
+        (["S1"], "SH1", "component.ScaleChain.visual_source"),
+        (["S2"], "SH2", "component.ScaleChain.visual_source"),
+    ]
     assert before == (b.model_dump_json(), script.model_dump_json())
+
+
+def _r5_board_with_anatomy(shots, frames):
+    from healthvideo.domain.storyboard import SceneAnatomy
+    from tests.render.test_quality import board
+
+    source = board(shots, frames)
+    anatomy = SceneAnatomy(subject="liver_organ", state="normal", motion="progressive")
+    scene = source.scenes[0].model_copy(update={"visual": "anatomy_animation", "anatomy": anatomy})
+    return source.model_copy(update={"scenes": (scene,)})
+
+
+def test_r5_precheck_allows_storyshot_share_and_blocks_empty_scalechain(tmp_path, monkeypatch):
+    # PYH-006, 2026-12-14: precheck before medical gate allows illustrated StoryShot (>50%),
+    # never blocks on visual.storyshot_share, and blocks empty ScaleChain with scene + shot + owner.
+    from healthvideo.domain.quality_standards import storyshot_share_findings
+    from healthvideo.domain.script import Script
+    from healthvideo.domain.storyboard import VisualAssetRef
+    from healthvideo.render import timing
+    from healthvideo.workflows.draft import validate_estimated_layout
+    from healthvideo.workflows.incidents import IncidentError
+    from tests.render.test_quality import board, shot
+
+    script = Script(title="Synthetic", lines=[{"id": "L1", "text": "w0 Question1? Question2?"}])
+    monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 2700})
+
+    # 100% illustrated StoryShot (> 50%) passes precheck without blocking or warning.
+    illustrated_board = board([{**shot(0, 90, kind="story"), "component": "StoryShot", "tier": None}], 90)
+    illustrated_scene = illustrated_board.scenes[0].model_copy(update={
+        "visual_assets": (VisualAssetRef(path="assets/illustrations/s1.png", role="whiteboard"),),
+    })
+    illustrated_board = illustrated_board.model_copy(update={"scenes": (illustrated_scene,)})
+    validate_estimated_layout(tmp_path, script, illustrated_board, check_visual_variety=True)
+    assert storyshot_share_findings(illustrated_board) == []
+
+    # 100% mascot-only StoryShot (> 50%) emits a non-blocking warning and never raises visual.storyshot_share.
+    mascot_board = board([{**shot(0, 90, kind="story"), "component": "StoryShot", "tier": None}], 90)
+    mascot_scene = mascot_board.scenes[0].model_copy(update={
+        "visual_assets": (VisualAssetRef(path="assets/brand/explain.png", role="mascot", pose="explain"),),
+    })
+    mascot_board = mascot_board.model_copy(update={"scenes": (mascot_scene,)})
+    warning, = storyshot_share_findings(mascot_board)
+    assert warning["rule"] == "visual.storyshot_share" and warning["blocking"] is False
+    try:
+        validate_estimated_layout(tmp_path, script, mascot_board, check_visual_variety=True)
+    except ValueError as err:
+        assert "storyshot_share" not in str(err).lower()
+        assert "tỷ lệ storyshot" not in str(err).lower()
+
+    # Switching StoryShot -> ScaleChain without anatomy is blocked at precheck with scene, shot, owner.
+    empty_scale = board([shot(0, 90, kind="story")], 90)
+    with pytest.raises(IncidentError, match="owner=storyboard_director") as exc:
+        validate_estimated_layout(tmp_path, script, empty_scale, check_visual_variety=True)
+    assert [(r["scenes"], r["shot"], r["rule"]) for r in exc.value.incident.details["findings"]] == [
+        (["S1"], "SH1", "component.ScaleChain.visual_source"),
+    ]
 
 
 def test_r5_estimated_precheck_returns_runtime_and_preserves_sources(tmp_path, monkeypatch):
     from healthvideo.domain.script import Script
     from healthvideo.render import timing
     from healthvideo.workflows.draft import validate_estimated_layout
-    from tests.render.test_quality import board, shot
+    from tests.render.test_quality import shot
 
-    b = board([shot(0, 90, kind="story")], 90)
+    b = _r5_board_with_anatomy([shot(0, 90, kind="story")], 90)
     script = Script(title="Synthetic", lines=[{"id": "L1", "text": "w0 Question1? Question2?"}])
     monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 2700})
     before = b.model_dump_json(), script.model_dump_json()
@@ -650,13 +711,12 @@ def test_precheck_validates_each_clip(tmp_path: Path, monkeypatch) -> None:
     from healthvideo.domain.storyboard import Storyboard
     from healthvideo.workflows.draft import validate_estimated_layout
     from healthvideo.workflows.incidents import IncidentError
-    from tests.render.test_quality import board as r5_board
     from tests.render.test_quality import shot
 
     if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
         pytest.skip("video/node_modules missing")
 
-    base = r5_board([shot(0, 1800)], frames=1800)
+    base = _r5_board_with_anatomy([shot(0, 1800)], frames=1800)
     main = base.scenes[0].model_copy(update={"chapter_id": "CH01"})
     scene_shot = {
         **shot(0, 90),
@@ -667,13 +727,13 @@ def test_precheck_validates_each_clip(tmp_path: Path, monkeypatch) -> None:
     valid_hook = {
         "id": "H01", "start_frame": 0, "duration_frames": 90,
         "narration": "Hook 1", "script_line_id": "LH1", "clip_only": "CL01",
-        "visual": "whiteboard", "on_screen_text": "Hook 1",
+        "visual": "anatomy_animation", "anatomy": main.anatomy.model_dump(), "on_screen_text": "Hook 1",
         "shots": [{**scene_shot, "id": "SH_H1"}],
     }
     valid_outro = {
         "id": "O01", "start_frame": 0, "duration_frames": 90,
         "narration": "Outro 1", "script_line_id": "LO1", "clip_only": "CL01",
-        "visual": "whiteboard", "on_screen_text": "Outro 1",
+        "visual": "anatomy_animation", "anatomy": main.anatomy.model_dump(), "on_screen_text": "Outro 1",
         "shots": [{**scene_shot, "id": "SH_O1"}],
     }
     bad_hook_cl02 = {
@@ -690,7 +750,7 @@ def test_precheck_validates_each_clip(tmp_path: Path, monkeypatch) -> None:
     valid_outro_cl02 = {
         "id": "O02", "start_frame": 0, "duration_frames": 90,
         "narration": "Outro 2", "script_line_id": "LO2", "clip_only": "CL02",
-        "visual": "whiteboard", "on_screen_text": "Outro 2",
+        "visual": "anatomy_animation", "anatomy": main.anatomy.model_dump(), "on_screen_text": "Outro 2",
         "shots": [{**scene_shot, "id": "SH_O2"}],
     }
     storyboard = Storyboard.model_validate({
@@ -731,7 +791,7 @@ def test_credit_card_without_assets_blocked_at_precheck(tmp_path: Path, monkeypa
     from healthvideo.render import timing
     from healthvideo.workflows.draft import validate_estimated_layout
     from healthvideo.workflows.incidents import IncidentError
-    from tests.render.test_quality import board, shot
+    from tests.render.test_quality import shot
 
     if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
         pytest.skip("video/node_modules missing")
@@ -741,7 +801,7 @@ def test_credit_card_without_assets_blocked_at_precheck(tmp_path: Path, monkeypa
         for i in range(7)
     ]
     cc_shot = {**shot(630, 720, kind="credit"), "tier": None, "component": "CreditCard", "asset_paths": []}
-    b = board([*story_shots, cc_shot], 720)
+    b = _r5_board_with_anatomy([*story_shots, cc_shot], 720)
     script = Script(title="CreditCard", lines=[{"id": "L1", "text": f"{b.scenes[0].narration} Question1? Question2?"}])
     monkeypatch.setattr(timing, "estimate_line_ms", lambda *args: {"L1": 23700})
 
@@ -761,13 +821,13 @@ def test_estimated_r5_precheck_uses_margin(tmp_path: Path, monkeypatch) -> None:
     from healthvideo.render.quality import measure_r5_quality, validate_r5_quality
     from healthvideo.render.timing import retime_storyboard
     from healthvideo.workflows.draft import validate_estimated_layout
-    from tests.render.test_quality import board, shot
+    from tests.render.test_quality import shot
 
     if not (Path(__file__).resolve().parents[2] / "video" / "node_modules" / "zod").exists():
         pytest.skip("video/node_modules missing")
 
     assert D2_STORY_MEDIAN_SECONDS == (2.5, 3.5)
-    b = board([shot(0, 90, kind="story")], 90)
+    b = _r5_board_with_anatomy([shot(0, 90, kind="story")], 90)
     script = Script(title="Margin", lines=[{"id": "L1", "text": "w0 Question1? Question2?"}])
 
     # 3100ms + 9 pad frames = 102 frames (3.4s): passes nominal 3.5s cap, but +10% exceeds 3.5s.

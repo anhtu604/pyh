@@ -192,10 +192,10 @@ def test_pre_gate_estimated_layout_blocks_r5_missing_clip_hook_outro(tmp_path, m
 ])
 def test_pre_gate_measured_clip_speech_limits(tmp_path, monkeypatch, hook_ms, outro_ms, error):
     from healthvideo.workflows.draft import validate_estimated_layout
-    from tests.render.test_quality import board as r5_board
     from tests.render.test_quality import shot
+    from tests.workflows.test_draft import _r5_board_with_anatomy
 
-    original = r5_board([shot(0, 1800)], frames=1800)
+    original = _r5_board_with_anatomy([shot(0, 1800)], frames=1800)
     main_text = f"{original.scenes[0].narration} Question1? Question2?"
     main = original.scenes[0].model_copy(update={"chapter_id": "CH01", "narration": main_text})
 
@@ -233,9 +233,9 @@ def test_pre_gate_shot_rhythm_keeps_ten_percent_speech_margin(tmp_path, monkeypa
     # Hóc xương cá 2026-11-27: steps ~5.7s by estimate became 6.1-6.5s with the real voice.
     from healthvideo.workflows.draft import validate_estimated_layout
     from tests.render.test_quality import action, shot
-    from tests.render.test_quality import board as r5_board
+    from tests.workflows.test_draft import _r5_board_with_anatomy
 
-    storyboard = r5_board([shot(0, 300, kind="mechanism", actions=[
+    storyboard = _r5_board_with_anatomy([shot(0, 300, kind="mechanism", actions=[
         action(0, 100, 0), action(100, 200, 1), action(200, 300, 2)])], frames=300)
     # Equal token spans: each causal step lasts a third of the scene.
     text = "w0 a b w100 c d w200 Question1? Question2?"

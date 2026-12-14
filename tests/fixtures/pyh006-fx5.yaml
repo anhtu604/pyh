@@ -1,0 +1,28 @@
+# PYH-006, 2026-12-14. Reduced from revision 001 (46 story shots without asset_paths).
+# S46–S49 now have anatomy in the live revision. This fixture reproduces their pre-repair state.
+empty_scalechain:
+  S03: [S03_SH01, S03_SH02]
+  S04: [S04_SH01, S04_SH02]
+  S11: [S11_SH01, S11_SH02, S11_SH03]
+  S12: [S12_SH01, S12_SH02]
+  S13: [S13_SH01, S13_SH02]
+  S23: [S23_SH01, S23_SH02]
+  S24: [S24_SH01, S24_SH02]
+  S25: [S25_SH01, S25_SH02]
+  S26: [S26_SH01, S26_SH02]
+  S27: [S27_SH01, S27_SH02]
+  S28: [S28_SH01, S28_SH02]
+  S29: [S29_SH01, S29_SH02]
+  S31: [S31_SH01, S31_SH02]
+  S38: [S38_SH01, S38_SH02]
+  S41: [S41_SH01, S41_SH02, S41_SH03]
+  S42: [S42_SH01, S42_SH02]
+  S46: [S46_SH01, S46_SH02]
+  S47: [S47_SH01]
+  S48: [S48_SH01, S48_SH02]
+  S49: [S49_SH01]
+  S52: [S52_SH01]
+  S71: [S71_SH01, S71_SH02]
+  S84: [S84_SH01, S84_SH02, S84_SH03]
+illustrated_storyshots: 99
+non_card_shots: 131

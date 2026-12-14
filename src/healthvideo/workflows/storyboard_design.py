@@ -27,6 +27,10 @@ from healthvideo.domain.clip_plan import ClipPlan
 from healthvideo.domain.hook_outro import CHANNEL_OUTRO_TEXT, OUTRO_TEXT
 from healthvideo.domain.outline import Outline, validate_outline
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
+from healthvideo.domain.quality_standards import (
+    R5_STORYSHOT_SHARE_RULE,
+    storyshot_share_findings,
+)
 from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
@@ -914,7 +918,6 @@ def _analyze_r5_presentation(
         return _R5_ANALYSIS_CACHE[cache_key]
 
     from healthvideo.domain.asset_manifest import load_asset_manifest
-    from healthvideo.domain.long_form import long_form_script, long_form_storyboard
     from healthvideo.domain.quality_standards import validate_r5_contract
     from healthvideo.render.input import with_shot_illustrations
     from healthvideo.render.quality import validate_r5_quality
@@ -987,8 +990,7 @@ def _analyze_r5_presentation(
     try:
         # 3D.52: pass the manifest so the 3D.42/3D.44 illustration checks (repeated,
         # duplicate-byte or caption-mismatched images) run in the same contract.
-        validate_r5_contract(long_form_storyboard(storyboard), long_form_script(script),
-                             asset_manifest=manifest, revision_root=revision_root)
+        validate_r5_contract(storyboard, script, asset_manifest=manifest, revision_root=revision_root)
     except incidents.IncidentError as exc:
         raw_findings = (exc.incident.details or {}).get("findings") or ()
         parsed = [dict(row) for row in raw_findings if isinstance(row, Mapping)]
@@ -1007,6 +1009,9 @@ def _analyze_r5_presentation(
             for line in str(exc).splitlines()
             if line.strip() and not line.strip().startswith("R5 storyboard contract failed")
         )
+
+    for row in storyshot_share_findings(storyboard):
+        _add_finding(row, bucket=contract_findings)
 
     measured = _try_real_timed_quality(revision_root, script, storyboard)
     if measured is None:
@@ -1110,8 +1115,11 @@ def r5_contract_findings(
     storyboard_raw: bytes | Mapping[str, Any] | None = None,
     asset_manifest_raw: bytes | Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Compatibility name for :func:`presentation_contract_findings`."""
-    return presentation_contract_findings(revision_root, storyboard_raw, asset_manifest=asset_manifest_raw)
+    """Return findings used by callers that assemble repair assignments."""
+    return [
+        row for row in presentation_contract_findings(revision_root, storyboard_raw, asset_manifest=asset_manifest_raw)
+        if row.get("rule") != R5_STORYSHOT_SHARE_RULE
+    ]
 
 
 def r5_presentation_incident(
@@ -1139,8 +1147,7 @@ def r5_presentation_incident(
     else:
         include_quality = analysis.has_quality_findings
         raw_findings = list(analysis.findings)
-    # FX2 (1a): static-run estimates are warnings for the video gate only, never a repair incident.
-    raw_findings = [row for row in raw_findings if not is_motion_warning(row)]
+    raw_findings = [row for row in raw_findings if not _is_video_gate_only_warning(row)]
     if not raw_findings:
         return None
     findings = [dict(row) for row in raw_findings]
@@ -1353,11 +1360,17 @@ def is_motion_warning(row: Mapping[str, Any]) -> bool:
     return isinstance(row, Mapping) and str(row.get("rule") or "") == MOTION_STATIC_RULE
 
 
+def _is_video_gate_only_warning(row: Mapping[str, Any]) -> bool:
+    return is_motion_warning(row) or (
+        isinstance(row, Mapping) and str(row.get("rule") or "") == R5_STORYSHOT_SHARE_RULE
+    )
+
+
 def r5_contract_scenes(findings: Sequence[Mapping[str, Any]]) -> list[str]:
-    """Return sorted unique scene IDs affected by ``findings`` (static-run warnings excluded)."""
+    """Return sorted scene IDs eligible for the repair brief."""
     scenes: set[str] = set()
     for row in findings:
-        if is_motion_warning(row):
+        if _is_video_gate_only_warning(row):
             continue
         for sid in row.get("scenes") or ():
             if isinstance(sid, str) and sid.strip():
@@ -1379,8 +1392,8 @@ def _contract_measures(findings: Sequence[Mapping[str, Any]]) -> dict[tuple[str,
     """(scene, criterion) -> size; larger is worse. D1 is split into per-scene text seconds."""
     out: dict[tuple[str, str], float] = {}
     for row in findings:
-        if is_motion_warning(row):
-            continue  # FX2 (1a): holding still is not a regression and not a repair measure.
+        if _is_video_gate_only_warning(row):
+            continue
         rule = str(row.get("rule") or "r5.contract")
         if rule == "r5.d1.text_fraction":
             out[("*", rule)] = float(row.get("d1_percent") or 0)
@@ -1468,8 +1481,7 @@ def format_r5_contract_findings(
     assigned_scenes: Iterable[str] = (),
 ) -> str:
     """Group R5 contract and quality findings with bounded summary length (no multi-scene duplication)."""
-    # FX2 (1a): static-run warnings belong to the video gate, never to a repair brief.
-    findings = [row for row in findings if not is_motion_warning(row)]
+    findings = [row for row in findings if not _is_video_gate_only_warning(row)]
     if not findings:
         return ""
     aggregate_lines: list[str] = []

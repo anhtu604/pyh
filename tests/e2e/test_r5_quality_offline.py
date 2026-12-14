@@ -439,8 +439,9 @@ def _synthetic_r5_project(root: Path, *, slug: str = "r5-offline-fixture") -> Pa
             "duration_frames": 270,
             "script_line_id": "L01",
             "narration": lines[0]["text"],
-            "visual": "whiteboard",
+            "visual": "anatomy_animation",
             "on_screen_text": "Ba câu hỏi về men gan",
+            "anatomy": {"subject": "liver_organ", "state": "normal", "motion": "progressive"},
             "chapter_id": "CH01",
             "shots": [
                 {

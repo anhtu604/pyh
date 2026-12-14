@@ -69,7 +69,6 @@ from healthvideo.domain.hook_outro import validate_hook_outro
 from healthvideo.domain.license_ledger import LicenseEntry, LicenseLedger
 from healthvideo.domain.long_form import (
     long_form_scenes,
-    long_form_script,
     long_form_storyboard,
 )
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
@@ -1316,8 +1315,7 @@ def _produce_v2_inner(
     visual_budget_qa = visual_budget_report.model_dump(mode="json")
     r5_assets: tuple[R5RevisionAsset, ...] = ()
     if storyboard.quality_profile == "r5_v1":
-        long_board = long_form_storyboard(storyboard)
-        validate_r5_contract(long_board, long_form_script(script))
+        validate_r5_contract(storyboard, script)
         r5_assets = load_r5_revision_assets(layout.artifact_root, storyboard)
     validate_hook_outro(
         script, storyboard, require_brand=script.format_profile == "hook_outro_v1",
