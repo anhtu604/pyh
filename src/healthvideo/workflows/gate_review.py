@@ -18,6 +18,7 @@ import yaml
 from healthvideo.approver_pin import verify_pin
 from healthvideo.assets import referenced_storyboard_assets
 from healthvideo.domain.asset_manifest import (
+    AssetIntegrityError,
     AssetKind,
     load_asset_manifest,
     validate_asset_manifest,
@@ -89,10 +90,16 @@ from healthvideo.visuals.medanim_assets import (
     copy_used_assets,
     load_asset_catalog,
 )
-from healthvideo.workflows.citations import resolve_citations
+from healthvideo.workflows.citations import SceneCitationError, resolve_citations
 from healthvideo.workflows.create_project_v2 import (
     DISTRIBUTION_ARTIFACT,
     revision_distribution,
+)
+from healthvideo.workflows.incidents import (
+    Incident,
+    IncidentError,
+    Target,
+    validation_error,
 )
 from healthvideo.workflows.long_form import (
     CLIP_PLAN_ARTIFACT,
@@ -110,6 +117,23 @@ R5_CATALOG = "assets/r5/catalog.yaml"
 R5_USED_ASSETS = "assets/r5/used-assets.yaml"
 R5_LICENSE_LEDGER = "assets/r5/license-ledger.yaml"
 R5_QUALITY_REPORT = "reviews/quality-report.json"
+ASSET_LICENSE_LEDGER = "assets/license-ledger.yaml"
+
+
+class _MissingMedicalArtifactError(IncidentError, FileNotFoundError):
+    """A missing pre-gate data artifact that its owner role can repair."""
+
+
+class _AssetIntegrityIncidentError(IncidentError, AssetIntegrityError):
+    """An asset byte/path integrity error that the storyboard director can repair."""
+
+
+def _missing_data_error(
+    revision: str, code: str, target: Target, message: str,
+) -> _MissingMedicalArtifactError:
+    return _MissingMedicalArtifactError(
+        Incident(revision, "submit_medical", code, target, "", "deterministic_data", message)
+    )
 
 
 def _r5_asset_paths(board: Storyboard) -> set[str]:
@@ -132,7 +156,7 @@ def snapshot_r5_assets(
     *,
     source_root: Path | None = None,
 ) -> None:
-    """Pin only selected catalog records/bytes before medical submission.
+    """Pin selected catalog records/bytes and register required rights before submission.
 
     When ``source_root`` points to an external library directory distinct from
     ``revision_root``, selected assets are copied and verified via
@@ -142,17 +166,57 @@ def snapshot_r5_assets(
     Refuses to overwrite once medical approval exists.
     """
     used_paths = _r5_catalog_paths(revision_root, board)
-    if board.quality_profile != "r5_v1" or not used_paths:
+    catalog_path = revision_root / R5_CATALOG
+    if board.quality_profile != "r5_v1" or not (used_paths or catalog_path.is_file()):
         return
     if (revision_root / MEDICAL_APPROVAL_ARTIFACT).exists():
         raise ValueError("R5 snapshot requires reopening the medical gate")
-    records = load_asset_catalog(revision_root / R5_CATALOG)
+    records = load_asset_catalog(catalog_path)
     by_path = {record.file: record for record in records}
     missing = used_paths - by_path.keys()
     if missing:
         raise ValueError(f"R5 catalog missing used asset: {min(missing)}")
-    selected_ids = [by_path[path].id for path in sorted(used_paths)]
+
+    manifest_path = revision_root / "assets/asset-manifest.yaml"
+    manifest = load_asset_manifest(manifest_path) if (used_paths or manifest_path.is_file()) else None
+    required_paths = (
+        {a.path for a in manifest.assets if a.rights_required and a.path in by_path}
+        if manifest is not None
+        else set()
+    )
+    rights_path = assert_safe_path(revision_root / ASSET_LICENSE_LEDGER)
     rev_resolved = assert_safe_path(revision_root).resolve()
+    common_ledger = None
+    if required_paths:
+        assert manifest is not None
+        existing = LicenseLedger.model_validate(read_yaml(rights_path)) if rights_path.is_file() else LicenseLedger()
+        additions = []
+        for path in sorted(required_paths - {entry.path for entry in existing.entries}):
+            record = by_path[path]
+            basis = (record.license_evidence or "").strip() or record.license_url
+            if not basis:
+                raise ValueError(f"R5 catalog needs license evidence or license_url for {path}")
+            additions.append(LicenseEntry(
+                path=path, source=record.source_page, creator=record.author, license=record.license,
+                rights_basis=basis, revision=revision_root.name, sha256=record.sha256,
+            ))
+        if additions:
+            common_ledger = LicenseLedger(entries=(*existing.entries, *additions))
+            validate_license_ledger(manifest, common_ledger, revision_root.name)
+            for entry in additions:
+                if entry.path in used_paths:
+                    continue
+                asset_path = assert_safe_path(revision_root / entry.path)
+                if not asset_path.resolve().is_relative_to(rev_resolved) or not asset_path.is_file():
+                    raise ValueError(f"R5 asset missing or escapes revision: {entry.path}")
+                if asset_path.stat().st_size > MAX_ASSET_BYTES or sha256_file(asset_path) != entry.sha256:
+                    raise ValueError(f"R5 asset size/SHA-256 mismatch: {entry.path}")
+
+    if not used_paths:
+        if common_ledger is not None:
+            write_yaml_atomic(rights_path, common_ledger.model_dump(mode="json"))
+        return
+    selected_ids = [by_path[path].id for path in sorted(used_paths)]
     if source_root is not None and assert_safe_path(source_root).resolve() != rev_resolved:
         used = copy_used_assets(records, selected_ids, source_root, revision_root)
     else:
@@ -173,6 +237,8 @@ def snapshot_r5_assets(
     ) for r in used))
     write_yaml_atomic(revision_root / R5_LICENSE_LEDGER, ledger.model_dump(mode="json"))
     load_r5_revision_assets(revision_root, board)
+    if common_ledger is not None:
+        write_yaml_atomic(rights_path, common_ledger.model_dump(mode="json"))
 
 
 def load_r5_revision_assets(revision_root: Path, board: Storyboard) -> tuple[R5RevisionAsset, ...]:
@@ -866,6 +932,342 @@ def _revision_root(project_dir: Path, project: ProjectManifestV2) -> Path:
     return project_dir / "revisions" / project.active_revision
 
 
+def _validated_gate_hashes(
+    project_dir: Path, revision_root: Path, kind: GateKind,
+) -> tuple[dict[str, Path], dict[str, str]]:
+    paths = _REVIEWED_PATHS[kind](revision_root)
+    missing = [name for name, path in paths.items() if not path.is_file()]
+    if missing:
+        ordered = sorted(missing)
+        message = f"{kind.value} gate needs artifacts: {', '.join(ordered)}"
+        if kind is GateKind.MEDICAL:
+            if ordered == [OUTLINE_ARTIFACT]:
+                raise _missing_data_error(
+                    revision_root.name, "medical.missing_outline", Target(file=OUTLINE_ARTIFACT), message,
+                )
+            storyboard_prefixes = ("asset:", "assets/", "r5-byte:assets/", "storyboard/")
+            if all(name == CLIP_PLAN_ARTIFACT or name.startswith(storyboard_prefixes) for name in ordered):
+                raise _missing_data_error(
+                    revision_root.name,
+                    "needs_asset.missing",
+                    Target(file="storyboard/storyboard.yaml", field=ordered[0]),
+                    message,
+                )
+        raise FileNotFoundError(message)
+    artifact_hashes = hash_reviewed_artifacts(
+        paths, hash_scheme=CURRENT_HASH_SCHEME, revision_root=revision_root,
+    )
+
+    from healthvideo.workflows import product_review, script_review
+
+    script_review.require_passed_review(project_dir)
+    if kind is GateKind.VIDEO:
+        product_review.require_passed_review(project_dir)
+    return paths, artifact_hashes
+
+
+def validate_medical_gate(
+    project_dir: Path, revision_root: Path,
+) -> tuple[dict[str, Path], dict[str, str]]:
+    """Check the active medical packet before submission or approval, without a PIN."""
+    from healthvideo.workflows import script_review
+    from healthvideo.workflows.external_revision import is_external, validate_import
+
+    external = is_external(revision_root)
+    rev_id = revision_root.name
+    if external:
+        if (revision_root / 'workflow/pending-hook-outro.yaml').exists():
+            raise ValueError('medical gate refuses pending hook/outro authoring')
+        validate_import(revision_root)
+        pronunciation_module.load_pronunciation_lexicon(pronunciation_module.PRONUNCIATION_PROFILE_PATH)
+        pronunciation_module.load_pronunciation_lexicon(revision_root / 'profiles/pronunciation.vi.yaml')
+    else:
+        board_target = Target(file="storyboard/storyboard.yaml")
+        assets_target = Target(file="storyboard/storyboard.yaml", field="assets/asset-manifest.yaml")
+        rights_target = Target(file="storyboard/storyboard.yaml", field=ASSET_LICENSE_LEDGER)
+        recover_chart_asset_binding(project_dir)
+        if (revision_root / "workflow/pending-hook-outro.yaml").exists():
+            raise validation_error(
+                "submit_medical",
+                "medical.pending_hook_outro",
+                Target(file="storyboard/storyboard.yaml", field="workflow/pending-hook-outro.yaml"),
+                "medical gate refuses pending hook/outro authoring",
+                revision=rev_id,
+            )
+        try:
+            manifest = load_asset_manifest(revision_root / "assets" / "asset-manifest.yaml")
+            validate_asset_manifest(revision_root, manifest)
+        except IncidentError:
+            raise
+        except AssetIntegrityError as error:
+            raise _AssetIntegrityIncidentError(
+                Incident(rev_id, "submit_medical", "needs_asset.integrity", assets_target,
+                         "", "deterministic_data", str(error))
+            ) from error
+        except FileNotFoundError as error:
+            raise _missing_data_error(rev_id, "needs_asset.manifest", assets_target, str(error)) from error
+        except (ValueError, yaml.YAMLError) as error:
+            raise validation_error(
+                "submit_medical", "needs_asset.manifest", assets_target, str(error), revision=rev_id,
+            ) from error
+        hardened_highlights = [
+            asset
+            for asset in manifest.assets
+            if asset.kind is AssetKind.EVIDENCE_HIGHLIGHT and asset.rights_required
+        ]
+        try:
+            storyboard = Storyboard.model_validate(
+                read_yaml(revision_root / "storyboard/storyboard.yaml")
+            )
+        except IncidentError:
+            raise
+        except FileNotFoundError as error:
+            raise _missing_data_error(rev_id, "medical.storyboard", board_target, str(error)) from error
+        except (ValueError, yaml.YAMLError) as error:
+            raise validation_error(
+                "submit_medical", "medical.storyboard", board_target, str(error), revision=rev_id,
+            ) from error
+        if storyboard.quality_profile == "r5_v1":
+            r5_target = Target(file="storyboard/storyboard.yaml", field=R5_CATALOG)
+            try:
+                load_r5_revision_assets(revision_root, storyboard)
+            except IncidentError:
+                raise
+            except FileNotFoundError as error:
+                raise _missing_data_error(rev_id, "needs_asset.r5_catalog", r5_target, str(error)) from error
+            except (ValueError, yaml.YAMLError) as error:
+                raise validation_error(
+                    "submit_medical", "needs_asset.r5_catalog", r5_target, str(error), revision=rev_id,
+                ) from error
+        try:
+            validate_visual_budget(storyboard, manifest)
+        except IncidentError:
+            raise
+        except ValueError as error:
+            raise validation_error(
+                "submit_medical",
+                "medical.visual_budget",
+                Target(file="storyboard/storyboard.yaml", field="visual_budget"),
+                str(error),
+                revision=rev_id,
+            ) from error
+        try:
+            script = Script.model_validate(read_yaml(revision_root / "script/script.yaml"))
+        except IncidentError:
+            raise
+        except (ValueError, yaml.YAMLError) as error:
+            raise validation_error(
+                "submit_medical",
+                "medical.script",
+                Target(file="script/script.yaml"),
+                str(error),
+                revision=rev_id,
+            ) from error
+        from healthvideo.domain.clip_plan import validate_clip_script
+
+        distribution = revision_distribution(revision_root)
+        try:
+            validate_clip_script(script, storyboard, distribution=distribution)
+        except IncidentError:
+            raise
+        except ValueError as error:
+            raise validation_error(
+                "submit_medical",
+                "medical.clip_script",
+                Target(file="storyboard/storyboard.yaml", field="clip_script"),
+                str(error),
+                revision=rev_id,
+            ) from error
+        if storyboard.quality_profile == "r5_v1":
+            try:
+                validate_r5_contract(storyboard, script)
+                # Same timing source as submission (measured draft voice, else estimate); a raw
+                # agent-frame check here let a submitted draft fail approval on S17 (PYH-001).
+                from healthvideo.workflows.draft import validate_estimated_layout
+
+                validate_estimated_layout(project_dir, script, storyboard, manifest)
+            except IncidentError:
+                raise
+            except ValueError as error:
+                raise validation_error(
+                    "submit_medical",
+                    "medical.r5_contract",
+                    board_target,
+                    str(error),
+                    revision=rev_id,
+                ) from error
+        try:
+            validate_hook_outro(script, storyboard, require_brand=True, allow_line_references=True)
+        except IncidentError:
+            raise
+        except ValueError as error:
+            raise validation_error(
+                "submit_medical",
+                "medical.hook_outro",
+                Target(file="storyboard/storyboard.yaml", field="hook_outro"),
+                str(error),
+                revision=rev_id,
+            ) from error
+        if storyboard.format_profile == "youtube_long":
+            if distribution == SERIES_DISTRIBUTION:
+                from healthvideo.workflows.shorts_plan import (
+                    save_estimated_series_plan,
+                    shorts_plan_ready,
+                )
+
+                ledger = read_yaml(revision_root / "evidence/ledger.yaml")
+                outline_target = Target(file=OUTLINE_ARTIFACT)
+                try:
+                    outline = Outline.model_validate(read_yaml(revision_root / OUTLINE_ARTIFACT))
+                    validate_outline(outline, storyboard, {claim["id"] for claim in ledger.get("claims", [])})
+                except IncidentError:
+                    raise
+                except FileNotFoundError as error:
+                    raise _missing_data_error(rev_id, "medical.outline", outline_target, str(error)) from error
+                except (ValueError, yaml.YAMLError) as error:
+                    raise validation_error(
+                        "submit_medical", "medical.outline", outline_target, str(error), revision=rev_id,
+                    ) from error
+                if not shorts_plan_ready(project_dir):
+                    save_estimated_series_plan(project_dir)
+            else:
+                clip_target = Target(file="storyboard/storyboard.yaml", field=CLIP_PLAN_ARTIFACT)
+                try:
+                    # The medical approval record does not exist yet while this gate is being approved.
+                    load_clip_scenes(revision_root, storyboard, require_medical_approval=False)
+                except IncidentError:
+                    raise
+                except FileNotFoundError as error:
+                    missing_outline = OUTLINE_ARTIFACT in str(error)
+                    raise _missing_data_error(
+                        rev_id,
+                        "medical.outline" if missing_outline else "medical.clip_plan",
+                        Target(file=OUTLINE_ARTIFACT) if missing_outline else clip_target,
+                        str(error),
+                    ) from error
+                except (ValueError, yaml.YAMLError) as error:
+                    raise validation_error(
+                        "submit_medical", "medical.clip_plan", clip_target, str(error), revision=rev_id,
+                    ) from error
+        try:
+            referenced_storyboard_assets(revision_root, with_shot_illustrations(storyboard, manifest), manifest)
+        except IncidentError:
+            raise
+        except FileNotFoundError as error:
+            raise _missing_data_error(rev_id, "needs_asset.missing", assets_target, str(error)) from error
+        except (ValueError, yaml.YAMLError) as error:
+            is_license = "license ledger" in str(error).casefold()
+            raise validation_error(
+                "submit_medical",
+                "needs_asset.license_ledger" if is_license else "medical.assets",
+                rights_target if is_license else assets_target,
+                str(error),
+                revision=rev_id,
+            ) from error
+        if script.format_profile == "hook_outro_v1" or any(
+            scene.source_card is not None or scene.on_screen_text is not None
+            for scene in storyboard.scenes
+        ):
+            try:
+                resolve_citations(
+                    script,
+                    read_yaml(revision_root / "evidence/ledger.yaml"),
+                    storyboard.scenes,
+                    strict_line_ids=script.format_profile == "hook_outro_v1",
+                )
+            except IncidentError:
+                raise
+            except SceneCitationError as error:
+                raise validation_error(
+                    "submit_medical",
+                    "medical.citations",
+                    Target(file="storyboard/storyboard.yaml", scene=error.scene, field=error.field),
+                    str(error),
+                    revision=rev_id,
+                ) from error
+            except ValueError as error:
+                raise validation_error(
+                    "submit_medical",
+                    "medical.citations",
+                    Target(file="storyboard/storyboard.yaml", field="citations"),
+                    str(error),
+                    revision=rev_id,
+                ) from error
+        highlight_target = Target(file="storyboard/storyboard.yaml", field="evidence_highlight")
+        for asset in hardened_highlights:
+            if not any(
+                scene.evidence_highlight is not None
+                and scene.evidence_highlight.image == asset.path
+                and scene.evidence_highlight.source_id == asset.source
+                and scene.evidence_highlight.page is not None
+                and scene.evidence_highlight.crop_x is not None
+                for scene in storyboard.scenes
+            ):
+                raise validation_error(
+                    "submit_medical",
+                    "needs_asset.highlight_provenance",
+                    highlight_target,
+                    "medical gate needs complete highlight crop provenance",
+                    revision=rev_id,
+                )
+        for scene in storyboard.scenes:
+            highlight = scene.evidence_highlight
+            if highlight is None or highlight.crop_x is None:
+                continue
+            if not any(
+                asset.path == highlight.image
+                and asset.kind is AssetKind.EVIDENCE_HIGHLIGHT
+                and asset.rights_required
+                and asset.source == highlight.source_id
+                for asset in hardened_highlights
+            ):
+                raise validation_error(
+                    "submit_medical",
+                    "needs_asset.highlight_provenance",
+                    Target(file="storyboard/storyboard.yaml", scene=scene.id, field="evidence_highlight"),
+                    "medical gate needs complete highlight crop provenance",
+                    revision=rev_id,
+                )
+        rights_path = revision_root / ASSET_LICENSE_LEDGER
+        if (
+            any(
+                asset.kind is AssetKind.DATA_CHART or asset.rights_required
+                for asset in manifest.assets
+            )
+            and not rights_path.is_file()
+        ):
+            raise _missing_data_error(
+                rev_id,
+                "needs_asset.license_ledger",
+                rights_target,
+                "medical gate needs asset license ledger",
+            )
+        if rights_path.is_file():
+            try:
+                validate_license_ledger(
+                    manifest,
+                    LicenseLedger.model_validate(read_yaml(rights_path)),
+                    revision_root.name,
+                )
+            except IncidentError:
+                raise
+            except (ValueError, yaml.YAMLError) as error:
+                raise validation_error(
+                    "submit_medical",
+                    "needs_asset.license_ledger",
+                    rights_target,
+                    str(error),
+                    revision=rev_id,
+                ) from error
+        pronunciation_module.load_pronunciation_lexicon(
+            pronunciation_module.PRONUNCIATION_PROFILE_PATH
+        )
+
+    if external:
+        script_review.require_passed_review(project_dir)
+    return _validated_gate_hashes(project_dir, revision_root, GateKind.MEDICAL)
+
+
 def approve_gate(
     project_dir: Path, kind: GateKind, *, reviewer: str, note: str = "", now: datetime,
     accept_pronunciation: bool = False, pronunciation_pin: str | None = None,
@@ -888,122 +1290,16 @@ def approve_gate(
 
     from healthvideo.workflows.external_revision import (
         is_external,
-        validate_import,
         validate_render,
     )
 
     external = is_external(revision_root)
     if external and (not doctor_pin or not verify_pin(doctor_pin, path=pin_file)):
         raise ValueError('Bản dựng ngoài cần PIN bác sĩ đúng để duyệt cổng')
-    if kind is GateKind.MEDICAL and external:
-        if (revision_root / 'workflow/pending-hook-outro.yaml').exists():
-            raise ValueError('medical gate refuses pending hook/outro authoring')
-        validate_import(revision_root)
-        pronunciation_module.load_pronunciation_lexicon(pronunciation_module.PRONUNCIATION_PROFILE_PATH)
-        pronunciation_module.load_pronunciation_lexicon(revision_root / 'profiles/pronunciation.vi.yaml')
-    if kind is GateKind.MEDICAL and not external:
-        recover_chart_asset_binding(project_dir)
-        if (revision_root / "workflow/pending-hook-outro.yaml").exists():
-            raise ValueError("medical gate refuses pending hook/outro authoring")
-        manifest = load_asset_manifest(revision_root / "assets" / "asset-manifest.yaml")
-        validate_asset_manifest(revision_root, manifest)
-        hardened_highlights = [
-            asset
-            for asset in manifest.assets
-            if asset.kind is AssetKind.EVIDENCE_HIGHLIGHT and asset.rights_required
-        ]
-        storyboard = Storyboard.model_validate(
-            read_yaml(revision_root / "storyboard/storyboard.yaml")
-        )
-        if storyboard.quality_profile == "r5_v1":
-            load_r5_revision_assets(revision_root, storyboard)
-        validate_visual_budget(storyboard, manifest)
-        script = Script.model_validate(read_yaml(revision_root / "script/script.yaml"))
-        from healthvideo.domain.clip_plan import validate_clip_script
-
-        distribution = revision_distribution(revision_root)
-        validate_clip_script(script, storyboard, distribution=distribution)
-        if storyboard.quality_profile == "r5_v1":
-            validate_r5_contract(storyboard, script)
-            # Same timing source as submission (measured draft voice, else estimate); a raw
-            # agent-frame check here let a submitted draft fail approval on S17 (PYH-001).
-            from healthvideo.workflows.draft import validate_estimated_layout
-
-            validate_estimated_layout(project_dir, script, storyboard, manifest)
-        validate_hook_outro(script, storyboard, require_brand=True, allow_line_references=True)
-        if storyboard.format_profile == "youtube_long":
-            if distribution == SERIES_DISTRIBUTION:
-                from healthvideo.workflows.shorts_plan import (
-                    save_estimated_series_plan,
-                    shorts_plan_ready,
-                )
-
-                ledger = read_yaml(revision_root / "evidence/ledger.yaml")
-                outline = Outline.model_validate(read_yaml(revision_root / OUTLINE_ARTIFACT))
-                validate_outline(outline, storyboard, {claim["id"] for claim in ledger.get("claims", [])})
-                if not shorts_plan_ready(project_dir):
-                    save_estimated_series_plan(project_dir)
-            else:
-                # The medical approval record does not exist yet while this gate is being approved.
-                load_clip_scenes(revision_root, storyboard, require_medical_approval=False)
-        referenced_storyboard_assets(revision_root, with_shot_illustrations(storyboard, manifest), manifest)
-        if script.format_profile == "hook_outro_v1" or any(
-            scene.source_card is not None or scene.on_screen_text is not None
-            for scene in storyboard.scenes
-        ):
-            resolve_citations(
-                script,
-                read_yaml(revision_root / "evidence/ledger.yaml"),
-                storyboard.scenes,
-                strict_line_ids=script.format_profile == "hook_outro_v1",
-            )
-        for asset in hardened_highlights:
-            if not any(
-                scene.evidence_highlight is not None
-                and scene.evidence_highlight.image == asset.path
-                and scene.evidence_highlight.source_id == asset.source
-                and scene.evidence_highlight.page is not None
-                and scene.evidence_highlight.crop_x is not None
-                for scene in storyboard.scenes
-            ):
-                raise ValueError(
-                    "medical gate needs complete highlight crop provenance"
-                )
-        for scene in storyboard.scenes:
-            highlight = scene.evidence_highlight
-            if highlight is None or highlight.crop_x is None:
-                continue
-            if not any(
-                asset.path == highlight.image
-                and asset.kind is AssetKind.EVIDENCE_HIGHLIGHT
-                and asset.rights_required
-                and asset.source == highlight.source_id
-                for asset in hardened_highlights
-            ):
-                raise ValueError(
-                    "medical gate needs complete highlight crop provenance"
-                )
-        rights_path = revision_root / "assets/license-ledger.yaml"
-        if (
-            any(
-                asset.kind is AssetKind.DATA_CHART or asset.rights_required
-                for asset in manifest.assets
-            )
-            and not rights_path.is_file()
-        ):
-            raise FileNotFoundError("medical gate needs asset license ledger")
-        if rights_path.is_file():
-            validate_license_ledger(
-                manifest,
-                LicenseLedger.model_validate(read_yaml(rights_path)),
-                revision_root.name,
-            )
-        pronunciation_module.load_pronunciation_lexicon(
-            pronunciation_module.PRONUNCIATION_PROFILE_PATH
-        )
-
     warnings = []
-    if kind is GateKind.VIDEO:
+    if kind is GateKind.MEDICAL:
+        paths, artifact_hashes = validate_medical_gate(project_dir, revision_root)
+    else:
         if external:
             from healthvideo.workflows.produce import (
                 _ensure_v2_medical_approval_current,
@@ -1038,27 +1334,12 @@ def approve_gate(
                 + "; ".join(post_errors)
             )
 
-    from healthvideo.workflows import product_review, script_review
+        if external:
+            from healthvideo.workflows import product_review, script_review
 
-    if external:
-        script_review.require_passed_review(project_dir)
-        if kind is GateKind.VIDEO:
+            script_review.require_passed_review(project_dir)
             product_review.require_passed_review(project_dir)
-    paths = _REVIEWED_PATHS[kind](revision_root)
-    missing = [name for name, path in paths.items() if not path.is_file()]
-    if missing:
-        raise FileNotFoundError(
-            f"{kind.value} gate needs artifacts: {', '.join(sorted(missing))}"
-        )
-    artifact_hashes = hash_reviewed_artifacts(
-        paths, hash_scheme=CURRENT_HASH_SCHEME, revision_root=revision_root,
-    )
-
-    from healthvideo.workflows import product_review, script_review
-
-    script_review.require_passed_review(project_dir)
-    if kind is GateKind.VIDEO:
-        product_review.require_passed_review(project_dir)
+        paths, artifact_hashes = _validated_gate_hashes(project_dir, revision_root, kind)
 
     if kind is GateKind.VIDEO:
         warnings = refresh_presentation_warnings(revision_root)

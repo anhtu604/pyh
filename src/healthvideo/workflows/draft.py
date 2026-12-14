@@ -9,6 +9,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from urllib.parse import urlsplit
 
+import yaml
+
 from healthvideo.assets import referenced_storyboard_assets
 from healthvideo.domain.asset_manifest import (
     AssetKind,
@@ -238,7 +240,17 @@ def validate_estimated_layout(
         from healthvideo.visuals.medanim_assets import load_asset_catalog
 
         catalog = revision / 'assets/r5/catalog.yaml'
-        catalog_records = load_asset_catalog(catalog) if catalog.is_file() else ()
+        try:
+            catalog_records = load_asset_catalog(catalog) if catalog.is_file() else ()
+        except (ValueError, yaml.YAMLError) as error:
+            raise validation_error(
+                'storyboard_design',
+                'needs_asset.r5_catalog',
+                Target(file='storyboard/storyboard.yaml', field='assets/r5/catalog.yaml'),
+                f'{error}. Kiểm tra nguồn, giấy phép và tệp ảnh trong assets/r5/catalog.yaml '
+                'cùng assets/asset-manifest.yaml và assets/license-ledger.yaml.',
+                revision=revision.name,
+            ) from error
         known = {record.file for record in catalog_records}
         # Name every scene: storyboard parts reopen only scenes the error mentions.
         for scene in timed.scenes:
@@ -318,21 +330,31 @@ def validate_estimated_layout(
     r5_assets: tuple[R5RevisionAsset, ...] = ()
     if timed.quality_profile == 'r5_v1' and used_assets:
         if catalog_records:
-            r5_assets = tuple(
-                R5RevisionAsset(
-                    id=record.id,
-                    path=record.file,
-                    title=record.attribution or Path(record.file).stem,
-                    author=record.author,
-                    repository=urlsplit(record.source_page).hostname or 'unknown',
-                    license=record.license,
-                    license_url=record.license_url,
-                    source_page=record.source_page,
-                    sha256=record.sha256,
+            try:
+                r5_assets = tuple(
+                    R5RevisionAsset(
+                        id=record.id,
+                        path=record.file,
+                        title=record.attribution or Path(record.file).stem,
+                        author=record.author,
+                        repository=urlsplit(record.source_page).hostname or 'unknown',
+                        license=record.license,
+                        license_url=record.license_url,
+                        source_page=record.source_page,
+                        sha256=record.sha256,
+                    )
+                    for record in catalog_records
+                    if record.file in used_assets
                 )
-                for record in catalog_records
-                if record.file in used_assets
-            )
+            except ValueError as error:
+                raise validation_error(
+                    'storyboard_design',
+                    'needs_asset.r5_catalog',
+                    Target(file='storyboard/storyboard.yaml', field='assets/r5/catalog.yaml'),
+                    f'{error}. Kiểm tra nguồn, giấy phép và tệp ảnh trong assets/r5/catalog.yaml '
+                    'cùng assets/asset-manifest.yaml và assets/license-ledger.yaml.',
+                    revision=revision.name if revision is not None else '',
+                ) from error
         elif revision is None:
             r5_assets = tuple(
                 R5RevisionAsset(
@@ -454,6 +476,8 @@ def _validate(
     check_visual_variety: bool = True,
     check_script_structure: bool = True,
     submitting_medical: bool = False,
+    check_estimated_layout: bool = True,
+    check_referenced_assets: bool = True,
 ) -> list[StyleIssue]:
     _ = project
     ledger = read_yaml(revision / "evidence/ledger.yaml")
@@ -515,10 +539,11 @@ def _validate(
     from healthvideo.render.beats import draft_visual_rhythm_qa
 
     if storyboard.quality_profile == 'r5_v1':
-        validate_estimated_layout(
-            revision.parents[1], script, storyboard, assets,
-            check_visual_variety=check_visual_variety,
-        )
+        if check_estimated_layout:
+            validate_estimated_layout(
+                revision.parents[1], script, storyboard, assets,
+                check_visual_variety=check_visual_variety,
+            )
     else:
         draft_visual_rhythm_qa(long_form_scenes(storyboard))
     validate_hook_outro(script, storyboard, require_brand=True, allow_line_references=True)
@@ -529,12 +554,13 @@ def _validate(
         strict_line_ids=script.format_profile == "hook_outro_v1",
     )
     validate_asset_manifest(revision, assets)
-    storyboard = with_shot_illustrations(storyboard, assets)
-    referenced_storyboard_assets(
-        revision,
-        storyboard,
-        manifest_for_storyboard(revision, storyboard, assets),
-    )
+    if check_referenced_assets:
+        storyboard = with_shot_illustrations(storyboard, assets)
+        referenced_storyboard_assets(
+            revision,
+            storyboard,
+            manifest_for_storyboard(revision, storyboard, assets),
+        )
     style_issues.extend(lint_mascot_usage(storyboard))
     return style_issues
 
@@ -696,13 +722,26 @@ def submit_draft(
 
 def submit_medical_review(project_dir: Path) -> ProjectManifestV2:
     """Enter medical review after revalidating the active draft, without approval."""
+    from healthvideo.workflows.gate_review import (
+        MEDICAL_APPROVAL_ARTIFACT,
+        R5_CATALOG,
+        snapshot_r5_assets,
+        validate_medical_gate,
+    )
+    from healthvideo.workflows.script_review import (
+        mark_submitted,
+        require_passed_review,
+    )
+    from healthvideo.workflows.visual_assets import recover_chart_asset_binding
+
     project = _project(project_dir)
     if project.state is not WorkflowState.DRAFT_READY:
         raise ValueError("medical submission requires draft_ready")
-    from healthvideo.workflows.script_review import require_passed_review
-
     require_passed_review(project_dir)
     revision = project_dir / "revisions" / project.active_revision
+    if (revision / MEDICAL_APPROVAL_ARTIFACT).is_file():
+        raise FileExistsError(f"medical gate already approved for revision {project.active_revision}")
+    recover_chart_asset_binding(project_dir)
     script_data = read_yaml(revision / "script/script.yaml")
     script = Script.model_validate(script_data)
     storyboard = Storyboard.model_validate(
@@ -711,20 +750,28 @@ def submit_medical_review(project_dir: Path) -> ProjectManifestV2:
     )
     assets = AssetManifest.model_validate(read_yaml(revision / "assets/asset-manifest.yaml"))
     validate_estimated_layout(project_dir, script, storyboard, assets, check_visual_variety=True)
-    _validate(revision, script, storyboard, assets, project=project, submitting_medical=True)
+    _validate(
+        revision,
+        script,
+        storyboard,
+        assets,
+        project=project,
+        submitting_medical=True,
+        check_estimated_layout=False,
+        check_referenced_assets=False,
+    )
     if storyboard.quality_profile == "r5_v1":
-        # Every submit path (CLI or factory) pins the R5 used-asset snapshot the gate reviews.
-        from healthvideo.workflows.gate_review import snapshot_r5_assets
-
-        snapshot_r5_assets(revision, storyboard)
-    if project_distribution(project_dir) == SERIES_DISTRIBUTION:
-        from healthvideo.workflows.shorts_plan import (
-            save_estimated_series_plan,
-            shorts_plan_ready,
-        )
-
-        if not shorts_plan_ready(project_dir):
-            save_estimated_series_plan(project_dir)
+        try:
+            snapshot_r5_assets(revision, storyboard)
+        except (FileNotFoundError, ValueError, yaml.YAMLError) as error:
+            raise validation_error(
+                "submit_medical", "needs_asset.r5_catalog",
+                Target(file="storyboard/storyboard.yaml", field=R5_CATALOG),
+                f"{error}. Kiểm tra nguồn, giấy phép và tệp ảnh trong {R5_CATALOG} "
+                "cùng assets/asset-manifest.yaml và assets/license-ledger.yaml.",
+                revision=revision.name,
+            ) from error
+    validate_medical_gate(project_dir, revision)
     context = TransitionContext(
         active_revision=project.active_revision,
         current_input_hash=canonical_json_hash(script_data),
@@ -734,7 +781,5 @@ def submit_medical_review(project_dir: Path) -> ProjectManifestV2:
     )
     changed = transition_v2(project, WorkflowState.AWAITING_MEDICAL_REVIEW, context)
     write_yaml_atomic(project_dir / "project.yaml", changed.model_dump(mode="json"))
-    from healthvideo.workflows.script_review import mark_submitted
-
     mark_submitted(revision)
     return changed

@@ -164,6 +164,7 @@ def test_cli_submit_medical_creates_r5_snapshot_before_gate(tmp_path: Path, monk
     board_data["scenes"][0]["shots"][0]["asset_paths"] = ["assets/cell.svg"]
     write_yaml_atomic(revision / "storyboard/storyboard.yaml", board_data)
     write_critic_review_fixture(project)
+    rights_before = (revision / "assets/license-ledger.yaml").read_bytes()
 
     assert not (revision / R5_USED_ASSETS).exists()
     assert not (revision / R5_LICENSE_LEDGER).exists()
@@ -173,6 +174,7 @@ def test_cli_submit_medical_creates_r5_snapshot_before_gate(tmp_path: Path, monk
     assert _state(project) is WorkflowState.AWAITING_MEDICAL_REVIEW
     assert (revision / R5_USED_ASSETS).is_file()
     assert (revision / R5_LICENSE_LEDGER).is_file()
+    assert (revision / "assets/license-ledger.yaml").read_bytes() == rights_before
 
     hashes = hash_reviewed_artifacts(medical_reviewed_paths(revision))
     assert f"r5-byte:{R5_USED_ASSETS}" in hashes
@@ -183,6 +185,310 @@ def test_cli_submit_medical_creates_r5_snapshot_before_gate(tmp_path: Path, monk
     approval = approve_gate(project, GateKind.MEDICAL, reviewer="doctor", now=V2_REVIEWED_AT)
     assert approval.artifact_hashes[f"r5-byte:{R5_USED_ASSETS}"] == hashes[f"r5-byte:{R5_USED_ASSETS}"]
     assert approval.artifact_hashes[f"r5-byte:{R5_LICENSE_LEDGER}"] == hashes[f"r5-byte:{R5_LICENSE_LEDGER}"]
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["new", "merge", "existing", "missing_ccby_url", "missing_pd_basis", "manifest_mismatch"],
+)
+def test_pyh006_submit_medical_checks_r5_rights(tmp_path: Path, monkeypatch, case: str) -> None:
+    from healthvideo.domain.asset_manifest import load_asset_manifest
+    from healthvideo.domain.license_ledger import LicenseLedger, validate_license_ledger
+    from healthvideo.domain.storyboard import SourceCard
+    from healthvideo.storage.files import sha256_file
+    from healthvideo.workflows import auto_resolution, incidents
+    from healthvideo.workflows.draft import submit_medical_review
+    from healthvideo.workflows.gate_review import (
+        ASSET_LICENSE_LEDGER,
+        R5_CATALOG,
+        R5_LICENSE_LEDGER,
+        R5_USED_ASSETS,
+        validate_medical_gate,
+    )
+    from healthvideo.workflows.incidents import (
+        ValidationIncidentError,
+        preview_decision,
+    )
+    from tests.workflows.test_produce import _r5_project
+
+    # PYH-006 (2026-12-14), revision 001: Servier CC BY catalog assets marked
+    # rights_required=true must be written to assets/license-ledger.yaml from
+    # real catalog license metadata, or block before the medical gate and route
+    # to storyboard_director (never a dev ticket).
+    project = _r5_project(tmp_path / "projects", state=WorkflowState.DRAFT_READY, monkeypatch=monkeypatch)
+    revision = project / "revisions/001"
+    asset = revision / "assets/cell.svg"
+    asset.write_bytes(b"<svg xmlns='http://www.w3.org/2000/svg'/>")
+    digest = sha256_file(asset)
+    is_pd = case == "missing_pd_basis"
+    record = {
+        "id": "cell",
+        "file": "assets/cell.svg",
+        "source_page": (
+            "https://bioart.niaid.nih.gov/bioart/505"
+            if is_pd
+            else "https://smart.servier.com/smart_image/cell/"
+        ),
+        "original_url": (
+            "https://bioart.niaid.nih.gov/api/bioarts/505/files/636183"
+            if is_pd
+            else "https://smart.servier.com/cell.svg"
+        ),
+        "author": "NIAID Visual & Medical Arts" if is_pd else "Servier Medical Art (Laboratoires Servier)",
+        "license": "Public Domain" if is_pd else "CC BY 4.0",
+        "license_url": (
+            None
+            if case in {"missing_ccby_url", "missing_pd_basis"}
+            else "https://creativecommons.org/licenses/by/4.0/"
+        ),
+        "attribution": "Minh họa tế bào",
+        "sha256": digest,
+    }
+    write_yaml_atomic(revision / R5_CATALOG, {"assets": [record]})
+    manifest_data = read_yaml(revision / "assets/asset-manifest.yaml")
+    manifest_data["assets"].append({
+        "path": "assets/cell.svg",
+        "kind": "medical_diagram",
+        "semantic": True,
+        "creator": "Wrong Creator" if case == "manifest_mismatch" else record["author"],
+        "revision": "001",
+        "source": record["source_page"],
+        "license": record["license"],
+        "sha256": digest,
+        "rights_required": True,
+    })
+    board_data = read_yaml(revision / "storyboard/storyboard.yaml")
+    board_data["scenes"][0]["shots"][0]["asset_paths"] = ["assets/cell.svg"]
+    rights_path = revision / ASSET_LICENSE_LEDGER
+    existing_entries = []
+    if case == "merge":
+        existing_entries = LicenseLedger.model_validate(read_yaml(rights_path)).entries
+    else:
+        # Remove the unrelated synthetic crop and its rights entry from the base fixture.
+        manifest_data["assets"] = [
+            item for item in manifest_data["assets"] if item["path"] != "assets/evidence-r01-crop.png"
+        ]
+        evidence = read_yaml(revision / "evidence/ledger.yaml")
+        for scene in board_data["scenes"]:
+            if scene.pop("evidence_highlight", None):
+                scene["visual"] = "source_card"
+                scene["source_card"] = SourceCard.from_ledger(
+                    evidence, scene["claim_id"], "R01"
+                ).model_dump(mode="json")
+        rights_path.unlink()
+    if case == "existing":
+        write_yaml_atomic(
+            rights_path,
+            {
+                "schema_version": "2.0",
+                "entries": [
+                    {
+                        "path": "assets/cell.svg",
+                        "source": record["source_page"],
+                        "creator": record["author"],
+                        "license": record["license"],
+                        "rights_basis": "https://creativecommons.org/licenses/by/4.0/",
+                        "source_license": None,
+                        "revision": "001",
+                        "sha256": digest,
+                    }
+                ],
+            },
+        )
+        existing_bytes = rights_path.read_bytes()
+    write_yaml_atomic(revision / "assets/asset-manifest.yaml", manifest_data)
+    write_yaml_atomic(revision / "storyboard/storyboard.yaml", board_data)
+    write_critic_review_fixture(project)
+
+    assert not (revision / R5_USED_ASSETS).exists()
+    assert not (revision / R5_LICENSE_LEDGER).exists()
+    assert rights_path.exists() == (case in {"merge", "existing"})
+
+    if case in {"missing_ccby_url", "missing_pd_basis", "manifest_mismatch"}:
+        with pytest.raises(ValidationIncidentError, match="license") as failure:
+            submit_medical_review(project)
+        inc = failure.value.incident
+        assert inc.klass == "deterministic_data"
+        routing = preview_decision(tmp_path, project.name, inc, writable=lambda _: False)
+        assert (routing.action, routing.owner_role) == ("route_to_owner", "storyboard_director")
+        resolved = auto_resolution.auto_resolve(tmp_path, project.name, inc, retry_existing=True)
+        assert resolved.role == "storyboard_director"
+        assert not incidents.open_tickets(tmp_path)
+        assert not rights_path.exists()
+        assert not (revision / R5_USED_ASSETS).exists()
+        assert not (revision / R5_LICENSE_LEDGER).exists()
+        assert _state(project) is WorkflowState.DRAFT_READY
+        assert not (revision / "reviews/medical-approval.yaml").exists()
+        return
+
+    result = CliRunner().invoke(app, ["step", "submit-medical", str(project)])
+    assert result.exit_code == 0, result.stdout
+    assert _state(project) is WorkflowState.AWAITING_MEDICAL_REVIEW
+    assert (revision / R5_USED_ASSETS).is_file()
+    assert (revision / R5_LICENSE_LEDGER).is_file()
+    if case == "existing":
+        assert rights_path.read_bytes() == existing_bytes
+
+    ledger = LicenseLedger.model_validate(read_yaml(rights_path))
+    validate_license_ledger(load_asset_manifest(revision / "assets/asset-manifest.yaml"), ledger, "001")
+    if case != "existing":
+        assert ledger.entries[:-1] == tuple(existing_entries)
+    entry = ledger.entries[-1]
+    assert (entry.path, entry.rights_basis) == ("assets/cell.svg", "https://creativecommons.org/licenses/by/4.0/")
+
+    _, hashes = validate_medical_gate(project, revision)
+    assert "assets/license-ledger.yaml" in hashes
+    assert f"r5-byte:{R5_USED_ASSETS}" in hashes
+    assert f"r5-byte:{R5_LICENSE_LEDGER}" in hashes
+    assert f"r5-byte:{R5_CATALOG}" in hashes
+    assert "r5-byte:assets/cell.svg" in hashes
+    assert not (revision / "reviews/medical-approval.yaml").exists()
+
+
+@pytest.mark.usefixtures("fake_factory_wake")
+@pytest.mark.parametrize("case", ["missing_non_r5_ledger", "invalid_ledger", "pending_hook_outro"])
+def test_pyh006_submit_medical_shares_gate_prechecks_and_routes_to_owner(
+    tmp_path: Path, case: str,
+) -> None:
+    from datetime import date
+
+    from healthvideo.domain.queue import QueueEntry
+    from healthvideo.domain.storyboard import SourceCard
+    from healthvideo.storage.files import sha256_file
+    from healthvideo.workflows import incidents, repair_service, runner
+    from healthvideo.workflows.draft import submit_medical_review
+    from healthvideo.workflows.gate_review import ASSET_LICENSE_LEDGER
+    from tests.helpers import create_v2_project_fixture
+
+    # PYH-006 (2026-12-14): every no-PIN medical gate condition must fail at
+    # submit_medical (not only when the doctor clicks approve) and route data
+    # defects to storyboard_director without opening a dev ticket.
+    project = create_v2_project_fixture(tmp_path / "projects", state=WorkflowState.DRAFT_READY)
+    revision = project / "revisions/001"
+    rights_path = revision / ASSET_LICENSE_LEDGER
+    if case in {"missing_non_r5_ledger", "invalid_ledger"}:
+        # Remove evidence_highlight scene so _validate would previously skip
+        # license-ledger checks, leaving only a rights_required diagram asset.
+        board = read_yaml(revision / "storyboard/storyboard.yaml")
+        evidence = read_yaml(revision / "evidence/ledger.yaml")
+        for scene in board["scenes"]:
+            if scene.pop("evidence_highlight", None):
+                scene["visual"] = "source_card"
+                scene["source_card"] = SourceCard.from_ledger(
+                    evidence, scene["claim_id"], "R01"
+                ).model_dump(mode="json")
+        write_yaml_atomic(revision / "storyboard/storyboard.yaml", board)
+        diagram = revision / "assets/diagram.svg"
+        diagram.write_bytes(b"<svg xmlns='http://www.w3.org/2000/svg'/>")
+        manifest = read_yaml(revision / "assets/asset-manifest.yaml")
+        manifest["assets"] = [
+            item for item in manifest["assets"] if item["path"] != "assets/evidence-r01-crop.png"
+        ]
+        manifest["assets"].append({
+            "path": "assets/diagram.svg",
+            "kind": "medical_diagram",
+            "semantic": True,
+            "creator": "External Author",
+            "revision": "001",
+            "source": "https://example.org/diagram",
+            "license": "CC BY 4.0",
+            "sha256": sha256_file(diagram),
+            "rights_required": True,
+        })
+        write_yaml_atomic(revision / "assets/asset-manifest.yaml", manifest)
+        if case == "missing_non_r5_ledger":
+            rights_path.unlink()
+        else:
+            write_yaml_atomic(rights_path, {"schema_version": "2.0", "entries": []})
+    else:
+        write_yaml_atomic(revision / "workflow/pending-hook-outro.yaml", {"pending": True})
+    write_critic_review_fixture(project)
+
+    expected_exc = FileNotFoundError if case == "missing_non_r5_ledger" else ValueError
+    expected_match = (
+        "medical gate needs asset license ledger"
+        if case == "missing_non_r5_ledger"
+        else ("license ledger" if case == "invalid_ledger" else "pending hook/outro")
+    )
+    with pytest.raises(expected_exc, match=expected_match) as caught:
+        submit_medical_review(project)
+    assert isinstance(caught.value, incidents.IncidentError)
+    assert caught.value.incident.klass == "deterministic_data"
+    assert _state(project) is WorkflowState.DRAFT_READY
+    assert not (revision / "reviews/medical-approval.yaml").exists()
+
+    entry = QueueEntry(slug=project.name, title="PYH-006", question="Test?", added=date(2026, 12, 14))
+    deps = runner.RunDeps(
+        create_project=lambda *_: project,
+        read_state=lambda _: _state(project),
+        reject_note=lambda _: None,
+        python_steps={"submit_medical": submit_medical_review},
+        changed_code_paths=lambda _: [],
+    )
+    ok, err, fail_inc = runner._execute_python_step(
+        tmp_path, deps, entry, project, runner.RunReport(), "submit_medical",
+    )
+    assert ok is False and err and fail_inc is not None
+    assert not incidents.open_tickets(tmp_path)
+    incidents.write_blocked(tmp_path / "topics/logs" / project.name / "blocked.txt", err, fail_inc)
+    phase = repair_service.repair_once(
+        tmp_path, project.name, invoke=lambda *a, **kw: pytest.fail("Data route must not call LLM"),
+    )
+    assert phase == "retry_requested"
+    assert not incidents.open_tickets(tmp_path)
+    guidance = read_yaml(tmp_path / "topics/logs" / project.name / "leader-guidance.yaml")
+    assert (guidance["role"], guidance["step"]) == ("storyboard_director", "storyboard_design")
+
+
+def test_pyh006_snapshot_r5_refuses_unused_rights_asset_with_missing_file(tmp_path: Path) -> None:
+    from healthvideo.domain.storyboard import Storyboard
+    from healthvideo.workflows.gate_review import (
+        ASSET_LICENSE_LEDGER,
+        R5_CATALOG,
+        snapshot_r5_assets,
+    )
+    from tests.render.test_quality import board, shot
+
+    # PYH-006 (2026-12-14): never write an assets/license-ledger.yaml entry
+    # for a catalog asset whose bytes are missing on disk.
+    revision = tmp_path / "revisions/001"
+    (revision / "assets").mkdir(parents=True)
+    digest = "a" * 64
+    record = {
+        "id": "cell",
+        "file": "assets/cell.svg",
+        "source_page": "https://smart.servier.com/smart_image/cell/",
+        "original_url": "https://smart.servier.com/cell.svg",
+        "author": "Servier Medical Art (Laboratoires Servier)",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "sha256": digest,
+    }
+    write_yaml_atomic(revision / R5_CATALOG, {"assets": [record]})
+    write_yaml_atomic(
+        revision / "assets/asset-manifest.yaml",
+        {
+            "schema_version": "2.0",
+            "assets": [
+                {
+                    "path": "assets/cell.svg",
+                    "kind": "background",
+                    "semantic": False,
+                    "classification_reason": "synthetic unused test asset",
+                    "creator": record["author"],
+                    "revision": "001",
+                    "source": record["source_page"],
+                    "license": record["license"],
+                    "sha256": digest,
+                    "rights_required": True,
+                }
+            ],
+        },
+    )
+    empty_board = Storyboard.model_validate(board([shot(0, 90, kind="story")], frames=90).model_dump(mode="json"))
+    with pytest.raises(ValueError, match="missing or escapes"):
+        snapshot_r5_assets(revision, empty_board)
+    assert not (revision / ASSET_LICENSE_LEDGER).exists()
 
 
 @pytest.mark.parametrize("medical", [False, True])
