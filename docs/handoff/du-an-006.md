@@ -60,7 +60,9 @@ Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `promp
 
 ## Bước tiếp
 
-1. Bác sĩ duyệt cổng y khoa trong app (PIN). Sau đó xưởng dựng; kiểm "hiện theo lời rồi đứng yên, không loop".
+1. Bác sĩ duyệt cổng y khoa trong app (PIN). KHÔNG chạy produce trước khi cửa sổ sửa xưởng báo FX.2 đã merge
+   (renderer mới: reveal theo lời rồi đứng yên). Phân cảnh hiện có giữ nguyên, không dựng lại; produce dựng lại
+   toàn bộ. Lỗi 4 do codex làm FX.3 (nhánh fix/fx3).
 2. Không nộp cổng video khi Trạm 12 chưa ĐẠT trên đúng bản dựng hiện tại.
 3. Báo cửa sổ `PYH · Sửa xưởng`: lỗi 4 — sự cố "cùng đầu vào" giữ kết luận cũ sau khi dữ liệu storyboard đổi
    (input_hash không phủ storyboard/scope); lượt bị ngắt tiêu mất release.
