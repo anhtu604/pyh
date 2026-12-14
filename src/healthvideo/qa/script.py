@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import Explainer
@@ -22,6 +22,7 @@ class QAIssue(BaseModel):
     line_id: str
     message: str
     severity: Literal["error", "warning"] = "error"
+    r5_block: str | None = Field(default=None, exclude=True)
 
 
 _NUM = r"\d+(?:[.,]\d+)*"
@@ -406,6 +407,7 @@ def review_script_structure(
                             code="evidence_update_share_exceeded",
                             line_id=block.line_ids[0],
                             severity="error",
+                            r5_block=block.id,
                             message=(
                                 f"Khối cập nhật bằng chứng {block.id} chiếm {share:.1%} thời lượng "
                                 f"(vượt ngưỡng {MAX_EVIDENCE_UPDATE_SHARE:.0%}, chuẩn PYH-003 khoảng 5–8%); "

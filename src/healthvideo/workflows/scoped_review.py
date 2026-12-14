@@ -81,6 +81,7 @@ def identify(item: dict, location: str) -> dict:
 
 def reconcile(
     previous: dict | None, report: dict, location: str, *, closed: list[dict] | None = None,
+    scope: set[str] | None = None,
 ) -> dict:
     """Freeze accepted work and trace unsolicited issues without failing the review."""
     report = deepcopy(report)
@@ -109,7 +110,8 @@ def reconcile(
     for item in report['issues']:
         prior = by_id.get(item['issue_id'])
         safety = bool(item.get('blocking_safety') or (prior or {}).get('blocking_safety'))
-        if prior is None and not item.get('blocking_safety'):
+        scoped_issue = scope is not None and {item[location], *item.get('related_lines', [])} <= scope
+        if prior is None and not item.get('blocking_safety') and not scoped_issue:
             report.setdefault('dropped_issues', []).append({
                 'issue': item, 'reason': 'New issue outside previously open issues'})
             continue
@@ -122,7 +124,7 @@ def reconcile(
             item = deepcopy(prior)
         if safety:
             item['blocking_safety'] = True
-        if item.get('blocking_safety'):
+        if item.get('blocking_safety') or scoped_issue:
             active.add(item['criterion'])
         kept.append(item)
     report['issues'] = kept
@@ -132,6 +134,7 @@ def reconcile(
             report['scores'][criterion] = score
     affected = {str(item[location]).split('@')[0] for item in old}
     affected.update(line for item in old for line in item.get('related_lines', []))
+    affected.update(scope or ())
     for decision in previous.get('decisions', []):
         if str(decision['where']).split('@')[0] in affected:
             continue

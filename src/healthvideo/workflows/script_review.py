@@ -483,18 +483,16 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
     failed_round = previous is not None
     if previous is None:
         previous = medical_baseline(project) or log.get('guidance_baseline')
-    # A doctor baseline copied from a passed round has no issues and therefore no scope: the
-    # doctor's line scope is enforced by rework.check after the writer. A failed round without
-    # issues (decisions only) still freezes every accepted line.
-    if previous and (previous['issues'] or failed_round):
-        allowed = {line for item in previous['issues']
-                   for line in [item['line'], *item.get('related_lines', [])]}
+    # A failed round without issues (decisions only) still freezes every accepted line.
+    allowed = _editable_lines(previous) if previous else set()
+    if previous and not previous.get('whole_script') and (allowed or failed_round):
         scoped_review.check_script(previous['snapshot']['script/script.yaml'].encode('utf-8'),
                                    script_path(project).read_bytes(), allowed)
     report = ScriptReviewReport.model_validate(scoped_review.reconcile(
         previous if not (previous and previous.get('whole_script')) else None,
         report.model_dump(mode='json'), 'line',
         closed=rounds[-1].get('conference_dropped', []) if len(rounds) > start else [],
+        scope=allowed if previous and previous.get('scope', {}).get('script/script.yaml') else None,
     ))
     if not report.key_points:
         # Scoped critics may omit these; older intermediate rounds may have none either.
@@ -525,6 +523,12 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
     (root / REREVIEW_FILE).unlink(missing_ok=True)
     report_file.unlink()
     return entry
+
+
+def _editable_lines(baseline: dict) -> set[str]:
+    return set(baseline.get('scope', {}).get('script/script.yaml', ())) | {
+        line for item in baseline['issues'] for line in [item['line'], *item.get('related_lines', [])]
+    }
 
 
 def revision_notes(project: Path) -> str:
@@ -583,11 +587,13 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
     issues = latest['issues']
     if writer:
         script = read_yaml(script_path(project))
-        allowed = {line for item in issues for line in [item['line'], *item.get('related_lines', [])]}
+        allowed = _editable_lines(latest)
         fragments = [line for line in script['lines'] if line['id'] in allowed]
         return ('Open issues:\n' + yaml.safe_dump(issues, allow_unicode=True)
                 + '\nEditable lines only:\n' + yaml.safe_dump(fragments, allow_unicode=True))
     return (scoped_review.packet(issues, before, current)
+            + ('\nDòng được giao thêm trong phạm vi sửa: ' + ', '.join(sorted(_editable_lines(latest)))
+               if latest.get('scope', {}).get('script/script.yaml') else '')
             + '\nĐiểm và điểm khó đã ghi (chỉ đọc):\n' + yaml.safe_dump(
                 {'scores': latest['scores'], 'decisions': latest.get('decisions', [])}, allow_unicode=True))
 
@@ -619,7 +625,8 @@ def medical_baseline(project: Path) -> dict | None:
         return None
     plan = read_yaml(path)
     return {**rounds[-1], 'snapshot': {'script/script.yaml': plan['snapshot']['script/script.yaml']},
-            'issues': plan['issues'], 'issue_statuses': {}, 'whole_script': bool(plan.get('whole_script'))}
+            'issues': plan['issues'], 'scope': plan.get('scope', {}),
+            'issue_statuses': {}, 'whole_script': bool(plan.get('whole_script'))}
 
 
 def check_rewrite(project: Path, before: bytes, after: bytes) -> None:

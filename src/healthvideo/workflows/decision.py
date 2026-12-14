@@ -144,6 +144,34 @@ def _brief(root: Path, slug: str) -> str:
     return ""
 
 
+def _ticket_input_changed(root: Path, project: Path, ticket: dict, brief: str) -> list[str]:
+    from healthvideo.workflows import runner
+
+    station = ticket["station"]
+    prior = str(ticket.get("input_hash") or "")
+    if len(prior) != 64 or incidents.ticket_asset_paths(ticket):
+        return []
+    if station in {"submit_medical", "submit_video"}:
+        # Only compare runner fingerprints. A repair worker may use its own key.
+        if not incidents.attempts_for(root, project.name, ticket["incident_key"]):
+            return []
+        current = runner.agent_fingerprint(root, project, station, "")
+    elif station in runner.AGENT_STEPS:
+        record = production_retry.agent_records(root, project.name).get(station) or {}
+        failure = record.get("incident") or {}
+        if failure.get("input_hash") != prior or failure.get("revision") != ticket.get("revision"):
+            return []
+        if incidents.incident_from_data(failure).key() != ticket["incident_key"]:
+            return []
+        current = runner.agent_fingerprint(root, project, station, brief)
+        if runner._agent_retry_status(root, project, station, brief, current)["kind"] is not None:
+            return []
+        prior = production_retry._effective_fingerprint(record)
+    else:
+        return []
+    return [f"{station}: input_hash {prior[:12]} -> {current[:12]}"] if current != prior else []
+
+
 def next_action(root: Path, slug: str, *, now: datetime | None = None,
                 state: WorkflowState | None = None, brief: str | None = None, model_now: datetime | None = None,
                 invalid_shorts: Callable[[], bool] | None = None,
@@ -227,6 +255,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                     or ticket.get("klass") == "doctor_decision"
                     or repair_service.ticket_reclassified_to_delegate(root, slug, ticket) is not None
                     or repair_service.is_visual_exhausted_no_exit_ticket(ticket)
+                    or (layout and _ticket_input_changed(root, project, ticket, brief))
                     or runner._ticket_released_by_config_change(
                         root, slug, ticket, project_dir=project, brief_context=brief,
                     )
@@ -414,7 +443,11 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
 
         if invalid_shorts is None:
             invalid_shorts = lambda: bool(layout and _invalid_shorts(project, layout.artifact_root))
-        agent = production_retry.outstanding_agent_retry(root, project, brief, now=now)
+        agent = next(((station, status) for station in production_retry.agent_records(root, slug)
+                      if (status := runner._agent_retry_status(
+                          root, project, station, brief,
+                          runner.agent_fingerprint(root, project, station, brief), now=now,
+                      ))["kind"] is not None), None)
         if agent and agent[0] == lane_station:
             agent = None
         if agent and not agent[1]["allowed"]:
@@ -532,7 +565,7 @@ def submission_fingerprint(root: Path, project: Path, state: WorkflowState, step
     }
     if step == "produce":
         outputs["video_exists"] = (revision / "renders/video.mp4").is_file()
-    return canonical_json_hash([state, production_retry.agent_fingerprint(root, project, step, brief), outputs])
+    return canonical_json_hash([state, runner.agent_fingerprint(root, project, step, brief), outputs])
 
 
 def record_submission(root: Path, project: Path, step: str, before: str, after: str) -> None:
@@ -718,6 +751,12 @@ def prepare_action(root: Path, slug: str, *, at_step_boundary: bool = False, **c
             retire_route_tickets(root, project, layout.manifest)
             repair_service.reconcile_delegated_dev_tickets(root, slug=slug)
             if not repair_service.recover_auto_resolution_tickets(root, slug, layout):
+                for ticket in incidents.open_tickets(root):
+                    if (ticket.get("slug") == slug and ticket.get("revision") == layout.manifest.active_revision
+                            and (evidence := _ticket_input_changed(root, project, ticket,
+                                                                  context.get("brief") or _brief(root, slug)))):
+                        incidents.mark_ticket_superseded(root, ticket["id"], reason="station_input_changed",
+                                                        evidence=evidence)
                 repair_service.reconcile_superseded_tickets(root, slug, layout=layout)
                 repair_service.reconcile_stale_repair_incident(root, slug, layout=layout)
     action = next_action(root, slug, **context)

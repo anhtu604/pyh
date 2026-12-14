@@ -97,7 +97,6 @@ from healthvideo.workflows.guidance import (
 )
 from healthvideo.workflows.production_retry import (
     _sanitize_reason,
-    agent_fingerprint,
     agent_retry_status,
     clear_agent_retry,
     clear_model_resume,
@@ -1630,6 +1629,155 @@ def _step_default_target(step: str) -> incidents.Target:
     return incidents.Target(file=mapping.get(step))
 
 
+# The retry fingerprint covers the common inputs, including normalized writer
+# questions. Include the additional files each dispatch reads for its own task.
+# Keep checkpoint counters and generated logs out of the incident identity.
+_STATION_INPUTS = {
+    "research": ("script/outline.yaml", "evidence/criteria.yaml", "evidence/selections.yaml",
+                 "evidence/candidates.json"),
+    "draft": ("reviews/scoped-medical-rework.yaml",),
+    "revise_medical": ("reviews/scoped-medical-rework.yaml", "reviews/script-review-log.yaml",
+                       "script/voice-prep.yaml"),
+    "script_review": ("reviews/scoped-medical-rework.yaml", "reviews/style-lint.json"),
+    "storyboard_design": ("reviews/storyboard-rework.yaml", "script/clip-plan.yaml", "script/voice-prep.yaml",
+                          "posts/shorts-plan.yaml", "assets/asset-manifest.yaml", "assets/r5/catalog.yaml",
+                          "storyboard/parts-metadata.yaml", "storyboard/parts/*.yaml"),
+    "voice_prep": ("storyboard/storyboard.yaml", "assets/r5/catalog.yaml"),
+    "shorts_plan": ("reviews/medical-approval.yaml", "assets/r5/catalog.yaml",
+                    "reviews/presentation-warnings.json"),
+    "visual_review": ("assets/r5/catalog.yaml", "reviews/medical-approval.yaml",
+                      "renders/render-input.json", "renders/scene-timing.json"),
+    "posts": ("reviews/medical-approval.yaml", "renders/scene-timing.json"),
+    "produce": ("reviews/visual/candidates.yaml",),
+    "product_review": ("renders/review-frames/**/index.json", "publish/subtitles.vi.srt", "renders/video.mp4",
+                       "renders/clips/*", "reviews/motion-report.json", "renders/pronunciation-qa.json",
+                       "reviews/presentation-warnings.json", "reviews/pronunciation-qa.json"),
+    "revise_product": ("assets/asset-manifest.yaml", "posts/shorts-plan.yaml",
+                       "reviews/medical-approval.yaml", "reviews/visual-review.yaml",
+                       "reviews/presentation-warnings.json", "renders/scene-timing.json"),
+    "revise_production": ("reviews/product-review-log.yaml", "reviews/visual-review.yaml",
+                          "reviews/medical-approval.yaml", "renders/render-input*.json"),
+    "submit_medical": ("script/**", "storyboard/storyboard.yaml", "storyboard/parts-metadata.yaml",
+                       "assets/**", "evidence/**", "explainer/**", "posts/series-plan.yaml",
+                       "reviews/script-review-log.yaml"),
+    "submit_video": ("script/**", "storyboard/storyboard.yaml", "assets/**", "evidence/**", "explainer/**",
+                     "posts/**", "reviews/medical-approval.yaml", "reviews/script-review-log.yaml",
+                     "reviews/product-review-log.yaml", "reviews/video-qa.json", "reviews/pronunciation-qa.json",
+                     "renders/*.json", "renders/video.mp4", "renders/clips/*"),
+    "package": ("reviews/medical-approval.yaml", "reviews/video-approval.yaml", "posts/**",
+                "renders/render-manifest.json", "renders/scene-timing.json", "renders/video.mp4"),
+}
+
+_STATION_PROFILE_INPUTS = {
+    "draft": ("profiles/doctor-feedback.yaml", "profiles/voice.yaml"),
+    "revise_medical": ("profiles/doctor-feedback.yaml", "profiles/voice.yaml"),
+    "voice_prep": ("profiles/pronunciation.vi.yaml",),
+    "produce": ("profiles/pronunciation.vi.yaml",),
+    "posts": ("profiles/brand.vi.yaml",),
+    "shorts_plan": ("topics/channel-insights.yaml",),
+    "product_review": ("profiles/pronunciation.vi.yaml",),
+    "submit_medical": ("profiles/voice.yaml", "profiles/pronunciation.vi.yaml"),
+}
+
+
+def _input_files(directory: Path, patterns: Sequence[str]) -> dict[str, Path]:
+    return {
+        path.relative_to(directory).as_posix(): path
+        for pattern in patterns
+        for path in directory.glob(pattern + "/*" if pattern.endswith("/**") else pattern)
+        # Atomic writes expose a temporary sibling before replacing the input.
+        if not (path.name.startswith(".") and path.suffix == ".tmp") and path.is_file()
+    }
+
+
+def _station_input_files(root: Path, project: Path, step: str) -> dict[str, Path]:
+    revision, _ = _revision_root_or_error(project)
+    if revision is None:
+        return {}
+    patterns = (*_STATION_INPUTS.get(step, ()), "workflow/standards.yaml")
+    inputs = _input_files(revision, patterns)
+    for path in _STATION_PROFILE_INPUTS.get(step, ()):
+        if (root / path).is_file():
+            inputs[path] = root / path
+    if step == "submit_medical":
+        metadata = "storyboard/parts-metadata.yaml"
+        board = "storyboard/storyboard.yaml"
+        if metadata in inputs and board in inputs:
+            try:
+                assembled = read_yaml(inputs[board])
+                assembled.pop("scenes", None)
+                # Repair may initialize parts by copying the already hashed board.
+                if read_yaml(inputs[metadata]) == assembled:
+                    inputs.pop(metadata)
+            except (TypeError, ValueError, yaml.YAMLError):
+                pass  # Keep malformed inputs in the fingerprint so repairs can unlock them.
+    return inputs
+
+
+def _produce_dispatch_fingerprint(root: Path, project: Path, brief: str) -> str:
+    # Produce can overlap the posts branch. Preserve its existing fingerprint
+    # inputs while excluding the writer's temporary files before opening them.
+    revision_id = _active_revision_id(project)
+    revision = project / "revisions" / revision_id
+    patterns = (*production_retry._AGENT_INPUTS["produce"], "reviews/**/*rejected*.yaml",
+                "reviews/**/*reopened*.yaml", "reviews/changes/*requested.yaml")
+    inputs: dict[str, Any] = {
+        name: sha256_file(path) for name, path in _input_files(revision, patterns).items()
+    }
+    if (revision / "workflow.yaml").is_file() and (reason := read_yaml(revision / "workflow.yaml").get("reason")):
+        inputs["workflow.yaml"] = {"reason": reason}
+    production_retry._collect_code_hashes(inputs, root, project, include_agent_inputs=True, station="produce")
+    guidance = _leader_guidance_path(root, project.name)
+    if guidance.is_file():
+        inputs["leader-guidance.yaml"] = sha256_file(guidance)
+    return canonical_json_hash({"step": "produce", "revision": revision_id, "prompt": brief, "files": inputs})
+
+
+def agent_fingerprint(root: Path, project: Path, step: str, brief: str) -> str:
+    base = (_produce_dispatch_fingerprint(root, project, brief) if step == "produce"
+            else production_retry.agent_fingerprint(root, project, step, brief))
+    inputs = {name: sha256_file(path) for name, path in _station_input_files(root, project, step).items()}
+    if step in {"shorts_plan", "submit_medical", "submit_video", "package"}:
+        distribution = project_distribution(project)
+        if distribution:
+            inputs["distribution"] = distribution
+    return canonical_json_hash([base, inputs]) if inputs else base
+
+
+def _agent_retry_status(root: Path, project: Path, step: str, brief: str, fingerprint: str, *,
+                        now: datetime | None = None) -> dict[str, Any]:
+    status = (agent_retry_status(root, project, step, fingerprint, now=now) if now is not None
+              else agent_retry_status(root, project, step, fingerprint))
+    if "kind" not in status or status["kind"] is not None:
+        interrupted = ((status.get("incident") or {}).get("details") or {}).get("agent_interrupted")
+        if interrupted and status["kind"] == "transient":
+            deadline = status["retry_after"]
+            return {**status, "allowed": bool(deadline and (now or production_retry._now())
+                                              >= datetime.fromisoformat(deadline))}
+        if not status["allowed"] and "incident" in status:
+            failure = incidents.incident_from_data(status["incident"])
+            if incidents.attempt_release_pending(root, project.name, failure):
+                return {**status, "allowed": True}
+        return status
+    # Old retry rows contain only the original digest. Keep the existing hold
+    # unless we can see a newly tracked input edited after the recorded attempt.
+    legacy = production_retry.agent_fingerprint(root, project, step, brief)
+    if fingerprint == legacy:
+        return status
+    prior = (agent_retry_status(root, project, step, legacy, now=now) if now is not None
+             else agent_retry_status(root, project, step, legacy))
+    if "incident" in prior:
+        failure = incidents.incident_from_data(prior["incident"])
+        latest = max((at for row in incidents.attempts_for(root, project.name, failure.key())
+                      if row["outcome"] in {"failed", "validation_rejected", "locked_output_discarded"}
+                      and (at := incidents._parse_iso_utc(row["at"])) is not None),
+                     default=None)
+        if latest and any(path.stat().st_mtime > latest.timestamp()
+                          for path in _station_input_files(root, project, step).values()):
+            return status
+    return prior
+
+
 def _matching_failed_incident(
     root: Path,
     slug: str,
@@ -2280,7 +2428,13 @@ def _run_agent_invocation(
             return "waiting", None, None, {"reason": f"bước {step} đang chờ cập nhật app."}
         now = production_retry._now()
         with _topic_lock(entry.slug):
-            status = agent_retry_status(root, project_dir, step, fingerprint)
+            status = _agent_retry_status(root, project_dir, step, brief_context, fingerprint)
+        interrupted = ((status.get("incident") or {}).get("details") or {}).get("agent_interrupted")
+        if interrupted and status.get("kind") == "transient" and not status["allowed"]:
+            if status["retry_after"]:
+                return "waiting", None, None, {"reason": status["reason"]}
+            failure = incidents.incident_from_data(status["incident"])
+            return "blocked", None, None, {"error": status["reason"], "incident": failure}
         if not status["allowed"] or status.get("kind") is not None:
             preview = incidents.preview_decision(
                 root,
@@ -2293,11 +2447,11 @@ def _run_agent_invocation(
                 dispatch=True,
             )
             if preview.action == "run":
-                has_pending_ticket = (
-                    incidents.ticket_retry_pending(root, entry.slug, pre_incident)
+                has_release = (
+                    incidents.attempt_release_pending(root, entry.slug, pre_incident)
                     or incidents.station_ticket_retry_pending(root, entry.slug, pre_incident.revision, step)
                 )
-                if not status["allowed"] and not has_pending_ticket:
+                if not status["allowed"] and not has_release:
                     if status["retry_after"]:
                         return "waiting", None, None, {"reason": status["reason"]}
                     blocked_reason = f"bước {step}: cần sửa đầu vào hoặc cấu hình; {status['reason']}"
@@ -2305,7 +2459,7 @@ def _run_agent_invocation(
                     if mark_blocked_on_failure:
                         _mark_blocked(root, entry.slug, blocked_reason, report, failure=failure)
                     return "blocked", None, None, {"error": blocked_reason, "incident": failure}
-                if has_pending_ticket and status.get("kind") is not None:
+                if has_release and status.get("kind") is not None and not interrupted:
                     with _topic_lock(entry.slug):
                         clear_agent_retry(root, entry.slug, step)
         decision = incidents.dispatch_decide(
@@ -2316,7 +2470,7 @@ def _run_agent_invocation(
             writable=writable_fn,
             missing_inputs=missing_inputs,
             now=now,
-            consume_station_tickets=True,
+            defer_release=True,
         )
         if decision.action != "run":
             if decision.action == "wait_dependency":
@@ -2388,7 +2542,7 @@ def _run_agent_invocation(
                 if not detail:
                     with _topic_lock(entry.slug):
                         detail = str(
-                            agent_retry_status(root, project_dir, step, fingerprint).get("reason") or ""
+                            _agent_retry_status(root, project_dir, step, brief_context, fingerprint).get("reason") or ""
                         )
                 reason = (
                     f"bước {step}: {decision.reason} ({detail})"
@@ -2471,8 +2625,22 @@ def _run_agent_invocation(
         def invoke_agent(*args, **kwargs):
             nonlocal agent_returned
             try:
-                invoked = deps.invoke(*args, **kwargs)
-                agent_returned = True
+                try:
+                    invoked = deps.invoke(*args, **kwargs)
+                except incidents.ValidationIncidentError:
+                    if not agent_returned:
+                        incidents.record_agent_result(root, entry.slug, pre_incident, now)
+                        agent_returned = True
+                    raise
+                if not agent_returned:
+                    try:
+                        has_log_output = bool(invoked.log_path and invoked.log_path.stat().st_size)
+                    except OSError:
+                        has_log_output = False
+                    if invoked.ok or (has_log_output and not _agent_timed_out(invoked)
+                                      and invoked.failure_kind != "cancelled"):
+                        incidents.record_agent_result(root, entry.slug, pre_incident, now)
+                        agent_returned = True
                 return invoked
             finally:
                 for path, raw in locked_parts.items():
@@ -3047,7 +3215,8 @@ def _run_agent_invocation(
                     failure=fail_inc,
                 )
             now = production_retry._now()
-            incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
+            incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now,
+                                         consume_release=False)
             fail_decision = incidents.preview_decision(root, entry.slug, fail_inc, now=now)
             guided_scope_rejection = bool(
                 scope_rejected
@@ -3120,6 +3289,8 @@ def _run_agent_invocation(
                     parts_root, timed_out=True, previous_ok=before_ok_parts,
                 )
                 if cp["added_parts"]:
+                    if not agent_returned:
+                        incidents.record_agent_result(root, entry.slug, pre_incident, now)
                     _record_code_changes(root, entry.slug, deps, report, before, role=owner_role.id)
                     return "partial", result.log_path, None, {
                         "error": "Phân cảnh hết giờ nhưng đã lưu checkpoint từng phần.",
@@ -3137,7 +3308,8 @@ def _run_agent_invocation(
                         evidence=(str(result.log_path),) if result.log_path else (),
                     )
                     now = production_retry._now()
-                    incidents._record_attempt_at(root, entry.slug, stalled_inc, "failed", now)
+                    incidents._record_attempt_at(root, entry.slug, stalled_inc, "failed", now,
+                                                 consume_release=False)
                     stalled_decision = incidents.preview_decision(root, entry.slug, stalled_inc, now=now)
                     if stalled_decision.action == "ticket" and _is_needs_asset_failure(
                         project_dir, stalled_inc,
@@ -3177,6 +3349,8 @@ def _run_agent_invocation(
                 # Evidence is summarized independently of the CLI failure kind.
                 failure = RuntimeError(f"agent {result.agent} thất bại ở bước {step}: {detail}")
             fail_inc = _failure_incident_from_result(project_dir, step, fingerprint, result)
+            if not agent_returned:
+                fail_inc = replace(fail_inc, details={**(fail_inc.details or {}), "agent_interrupted": True})
             observed_fp = agent_fingerprint(root, project_dir, step, brief_context)
             with _topic_lock(entry.slug):
                 record_agent_failure(
@@ -3190,7 +3364,8 @@ def _run_agent_invocation(
                     failure=fail_inc,
                 )
             now = production_retry._now()
-            incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
+            incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now,
+                                         consume_release=False)
             fail_decision = incidents.preview_decision(root, entry.slug, fail_inc, now=now)
             asked_about_asset = False
             if fail_inc.klass == "deterministic_data" and guidance and guidance.get("step") == step:
@@ -3834,6 +4009,11 @@ def _execute_python_step(
             if fail_inc.target == incidents.Target():
                 fail_inc = replace(fail_inc, target=_step_default_target(step))
             incidents._record_attempt_at(root, entry.slug, fail_inc, "failed", now)
+            if fail_inc.code == "evidence_update_share_exceeded" and fail_inc.station == "submit_medical":
+                resolution = auto_resolution.auto_resolve(root, entry.slug, fail_inc, retry_existing=True)
+                if resolution.role:
+                    _mark_advanced(root, entry.slug, report)
+                    return None, None, None
             fail_decision = incidents.preview_decision(root, entry.slug, fail_inc, now=now)
             if fail_decision.action == "ticket" and not fail_inc.code.startswith("unclassified."):
                 incidents.open_ticket(root, entry.slug, fail_inc, cause=fail_inc.message or _sanitize_reason(exc))

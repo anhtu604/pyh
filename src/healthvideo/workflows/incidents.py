@@ -585,7 +585,8 @@ def _entry(entries: dict[str, dict], incident: Incident) -> dict:
     return entry
 
 
-def _record_attempt_at(root: Path, slug: str, incident: Incident, outcome: str, at: datetime) -> None:
+def _record_attempt_at(root: Path, slug: str, incident: Incident, outcome: str, at: datetime, *,
+                       consume_release: bool = True) -> None:
     at_utc = at.replace(tzinfo=UTC) if at.tzinfo is None else at.astimezone(UTC)
     stamp = at.isoformat()
     with _journal(root, slug) as entries:
@@ -594,6 +595,8 @@ def _record_attempt_at(root: Path, slug: str, incident: Incident, outcome: str, 
         if outcome in _AGENT_FAILURE_OUTCOMES:
             attempt.update(message=incident.message, klass=incident.klass, evidence=list(incident.evidence))
         entry["attempts"].append(attempt)
+        if not consume_release:
+            return
         if outcome == "failed":
             for related in _fault_entries(entries, incident, entry):
                 for release in related["releases"]:
@@ -1162,13 +1165,17 @@ def _production_ticket_release(entry: dict) -> dict | None:
     return None
 
 
-def ticket_retry_pending(root: Path, slug: str, incident: Incident) -> bool:
+def attempt_release_pending(root: Path, slug: str, incident: Incident, *, ticket_only: bool = False) -> bool:
     path = _logs(root, slug) / "incidents.yaml"
     entries = {item["key"]: item for item in _read_journal(path)["incidents"]}
     entry = _entry(entries, incident)
     related_entries = _fault_entries(entries, incident, entry)
     rel = _pending_fault_release(related_entries, entry, incident, dispatch=True)
-    return bool(rel and rel.get("why") == "ticket_fixed")
+    return bool(rel and (not ticket_only or rel.get("why") == "ticket_fixed"))
+
+
+def ticket_retry_pending(root: Path, slug: str, incident: Incident) -> bool:
+    return attempt_release_pending(root, slug, incident, ticket_only=True)
 
 
 def station_ticket_retry_pending(root: Path, slug: str, revision: str, station: str) -> bool:
@@ -1218,18 +1225,7 @@ def _policy(incident: Incident, entry: dict, entries: dict[str, dict], now: date
     release = _pending_fault_release(related_entries, entry, incident, dispatch=dispatch)
     if release is not None:
         if consume:
-            stamp = now.isoformat()
-            # Several approvals or evidence updates before a run coalesce into one entitlement.
-            for row in related_entries:
-                for item in row["releases"]:
-                    eligible = _eligible_release_entries(related_entries, entry, incident, why=item.get("why"))
-                    if any(row is cand or (row.get("key") is not None and row.get("key") == cand.get("key"))
-                           for cand in eligible):
-                        if item.get("why") == "ticket_fixed" and not dispatch:
-                            continue
-                        item.setdefault("used_at", stamp)
-                        if dispatch and item.get("why") == "ticket_fixed":
-                            item.setdefault("dispatched_at", stamp)
+            _consume_fault_releases(incident, entry, related_entries, now, dispatch=dispatch)
         return Decision("run", "Đã ghi nhận lý do mới cho một lượt xử lý.")
     if incident.target.field in _ACCOUNT_ANSWER_OPTIONS:
         return Decision("ask_doctor", incident.message)
@@ -1329,6 +1325,45 @@ def preview_decision(
     )
 
 
+def _consume_fault_releases(incident: Incident, entry: dict, related_entries: Sequence[dict],
+                            at: datetime, *, dispatch: bool, tickets_only: bool = False) -> None:
+    # Coalesce all eligible releases available at the start of this attempt.
+    for row in related_entries:
+        for item in row["releases"]:
+            if (item["why"] != "ticket_fixed" and tickets_only
+                    or item["why"] == "ticket_fixed" and not dispatch
+                    or (_parse_iso_utc(item.get("at")) or at) > at):
+                continue
+            eligible = _eligible_release_entries(related_entries, entry, incident, why=item["why"])
+            if row in eligible:
+                item.setdefault("used_at", at.isoformat())
+                if item["why"] == "ticket_fixed":
+                    item.setdefault("dispatched_at", at.isoformat())
+
+
+def _consume_station_tickets(entries: dict[str, dict], incident: Incident, at: datetime) -> None:
+    for row in entries.values():
+        stored = row.get("incident") or {}
+        if stored.get("revision") != incident.revision or stored.get("station") != incident.station:
+            continue
+        prior = incident_from_data(stored)
+        related = _fault_entries(entries, prior, row)
+        release = _pending_fault_release(related, row, prior, dispatch=True)
+        if release and release["why"] == "ticket_fixed":
+            _consume_fault_releases(prior, row, related, at, dispatch=True, tickets_only=True)
+
+
+def record_agent_result(root: Path, slug: str, incident: Incident, started: datetime) -> None:
+    """Settle releases under the incident claim once the agent has returned a result."""
+    with _journal(root, slug) as entries:
+        entry = _entry(entries, incident)
+        related = _fault_entries(entries, incident, entry)
+        if _pending_fault_release(related, entry, incident, dispatch=True):
+            _consume_fault_releases(incident, entry, related, started, dispatch=True)
+        _consume_station_tickets(entries, incident, started)
+        entry["attempts"].append({"at": max(started, _now()).isoformat(), "outcome": "agent_result"})
+
+
 def dispatch_decide(
     root: Path, slug: str, incident: Incident, *,
     role: str | None = None,
@@ -1336,10 +1371,11 @@ def dispatch_decide(
     missing_inputs: Sequence[str] = (),
     now: datetime | None = None,
     consume_station_tickets: bool = False,
+    defer_release: bool = False,
 ) -> Decision:
     return _decide(
         root, slug, incident, role=role, writable=writable, missing_inputs=missing_inputs,
-        now=now, dispatch=True, consume_station_tickets=consume_station_tickets,
+        now=now, dispatch=True, consume_station_tickets=consume_station_tickets, defer_release=defer_release,
     )
 
 
@@ -1353,7 +1389,7 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
             writable: Callable[[Target], bool] | None = None,
             missing_inputs: Sequence[str] = (), now: datetime | None = None,
             dispatch: bool = False, production_dispatch: bool = False,
-            consume_station_tickets: bool = False) -> Decision:
+            consume_station_tickets: bool = False, defer_release: bool = False) -> Decision:
     now = now or _now()
     dispatch = dispatch or production_dispatch
     with _journal(root, slug) as entries:
@@ -1365,7 +1401,7 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
         else:
             _bind_illustration_account_answer(root, slug, incident, entry, clear_block=True)
             decision = _scope_decision(root, slug, incident, role, writable) or _policy(
-                incident, entry, entries, now, consume=True, dispatch=dispatch
+                incident, entry, entries, now, consume=not defer_release, dispatch=dispatch
             )
         if dispatch and decision.action == "run" and not missing_inputs:
             stamp = now.isoformat()
@@ -1390,16 +1426,8 @@ def _decide(root: Path, slug: str, incident: Incident, *, role: str | None = Non
                         })
                         row_dec["resolved_at"] = stamp
                         row_dec["resolved_reason"] = "station_dispatched"
-                if consume_station_tickets:
-                    row_inc = incident_from_data(dict(stored))
-                    row_related = _fault_entries(entries, row_inc, row)
-                    rel = _pending_fault_release(row_related, row, row_inc, dispatch=True)
-                    if rel and rel.get("why") == "ticket_fixed":
-                        for r in row_related:
-                            for item in r["releases"]:
-                                if item.get("why") == "ticket_fixed":
-                                    item.setdefault("used_at", stamp)
-                                    item.setdefault("dispatched_at", stamp)
+            if consume_station_tickets and not defer_release:
+                _consume_station_tickets(entries, incident, now)
         attempts_count = len(entry["attempts"])
         releases_count = len(entry["releases"])
         normal_produce_dispatch = (

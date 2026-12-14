@@ -1,0 +1,16 @@
+# PYH-006, 2026-12-14, revision 001. Dialogue replaced with word counts.
+script_scope_before: [N52]
+script_scope_after: [N52, CL01-H]
+interrupted_log: 20261213T163232811322-agy.log
+ticket: b45d3a0b0207
+# B5 + B5U accounted for 325 of 1911 content words (~17.0%).
+other_content_words: 1586
+blocks:
+  B5:
+    line_ids: [N52, N53, N54, N55, N56, N57, N58, N59, N60, N61, N62, N63, N64, N65]
+    words: [19, 17, 16, 12, 10, 20, 13, 17, 16, 11, 15, 11, 12, 11]
+    takeaway: N60
+  B5U:
+    line_ids: [N66, N67, N68, N69, N70]
+    words: [12, 26, 31, 27, 29]
+    takeaway: N69

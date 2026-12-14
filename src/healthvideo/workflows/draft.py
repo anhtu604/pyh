@@ -65,7 +65,7 @@ from healthvideo.workflows.create_project_v2 import (
     project_distribution,
     revision_distribution,
 )
-from healthvideo.workflows.incidents import IncidentError
+from healthvideo.workflows.incidents import IncidentError, Target, validation_error
 from healthvideo.workflows.visual_review import manifest_for_storyboard
 
 
@@ -453,6 +453,7 @@ def _validate(
     project: ProjectManifestV2,
     check_visual_variety: bool = True,
     check_script_structure: bool = True,
+    submitting_medical: bool = False,
 ) -> list[StyleIssue]:
     _ = project
     ledger = read_yaml(revision / "evidence/ledger.yaml")
@@ -493,7 +494,14 @@ def _validate(
         raise ValueError("script references unknown claim: " + blocking[0].message)
     errors = [issue for issue in issues if issue.severity == "error"]
     if errors:
-        raise ValueError(f"script review error ({errors[0].code}): {errors[0].message}")
+        issue = errors[0]
+        message = f"script review error ({issue.code}): {issue.message}"
+        if submitting_medical and issue.r5_block:
+            target = ("storyboard/parts-metadata.yaml" if (revision / "storyboard/parts-metadata.yaml").is_file()
+                      else "storyboard/storyboard.yaml")
+            raise validation_error("submit_medical", issue.code,
+                                   Target(file=target, field=f"r5_contract.blocks.{issue.r5_block}"), message)
+        raise ValueError(message)
     style_issues = lint_script_style(script)
     style_blocks = [issue for issue in style_issues if issue.severity == "block"]
     if style_blocks:
@@ -703,7 +711,7 @@ def submit_medical_review(project_dir: Path) -> ProjectManifestV2:
     )
     assets = AssetManifest.model_validate(read_yaml(revision / "assets/asset-manifest.yaml"))
     validate_estimated_layout(project_dir, script, storyboard, assets, check_visual_variety=True)
-    _validate(revision, script, storyboard, assets, project=project)
+    _validate(revision, script, storyboard, assets, project=project, submitting_medical=True)
     if storyboard.quality_profile == "r5_v1":
         # Every submit path (CLI or factory) pins the R5 used-asset snapshot the gate reviews.
         from healthvideo.workflows.gate_review import snapshot_r5_assets
