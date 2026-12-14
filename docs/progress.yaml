@@ -1611,3 +1611,18 @@ phases:
     owner: codex
     note: '2026-12-13 merge 6ece856 + sửa vòng 2: dạng youtube_tiktok_series chọn khi đưa vào hàng đợi, P1..Pn ≤ 180 s chia tất định, chia lại theo TTS không mở cổng, hash dự án cũ giữ nguyên; pytest 4.904 đạt, lỗi còn lại có từ trước'
     updated: '2026-12-13'
+- id: FX
+  title: 'Phiếu lỗi xưởng 14/12'
+  tasks:
+  - id: FX.1
+    title: 'PYH-006: phiếu cũ chặn trạng thái mới, phạm vi sửa toàn bài, revise_medical bị hoàn tác, script_review bị lane song song chặn, prompt 841 KB'
+    status: doing
+    owner: codex
+    note: '2026-12-14 codex Sol trên nhánh fix/fx1'
+    updated: '2026-12-14'
+  - id: FX.2
+    title: 'Chuẩn hình: hiện đúng lúc nói rồi đứng yên (bỏ drift/loop); phân cảnh dùng ảnh giải phẫu có nguồn'
+    status: doing
+    owner: agy
+    note: '2026-12-14 agy Opus trên nhánh fix/fx2; đổi video/src nên mọi dự án chưa dựng sẽ dựng theo chuẩn mới'
+    updated: '2026-12-14'
