@@ -58,11 +58,14 @@ Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `promp
   `storyboard/parts-metadata.yaml`, ghép lại sạch. Phiếu dev `-b45d3a0b0207` đóng obsolete (dữ liệu, không phải code).
   11:55 → `awaiting_medical_review`. Cảnh báo không chặn: BOFU chưa nêu dấu hiệu báo động cần đi khám sớm.
 
+- 2026-12-14 chiều: bác sĩ duyệt cổng y khoa 14:03; TTS QA "pep" → bác sĩ chọn đọc đúng; cấp 1 lượt chấm hình
+  (grant `pyh006-20261214-fx2-visual`); chấm hình loại S79/S80/S90, vẽ lại lần 2 qua. Dựng 16:29 và 17:05 trượt duyệt
+  sản phẩm (hình 4/10): 46 shot `kind: story` bị đổi sang ScaleChain rỗng để qua luật StoryShot ≤ 50% → khung trống
+  (Lỗi 6). Cửa sổ sửa xưởng làm FX.5. DỪNG ở production_in_progress, không chạy vòng sửa tự động.
+
 ## Bước tiếp
 
-1. Bác sĩ duyệt cổng y khoa trong app (PIN). KHÔNG chạy produce trước khi cửa sổ sửa xưởng báo FX.2 đã merge
-   (renderer mới: reveal theo lời rồi đứng yên). Phân cảnh hiện có giữ nguyên, không dựng lại; produce dựng lại
-   toàn bộ. Lỗi 4 do codex làm FX.3 (nhánh fix/fx3).
-2. Không nộp cổng video khi Trạm 12 chưa ĐẠT trên đúng bản dựng hiện tại.
-3. Báo cửa sổ `PYH · Sửa xưởng`: lỗi 4 — sự cố "cùng đầu vào" giữ kết luận cũ sau khi dữ liệu storyboard đổi
-   (input_hash không phủ storyboard/scope); lượt bị ngắt tiêu mất release.
+1. Chờ cửa sổ sửa xưởng báo FX.5 đã merge và app đã nạp code.
+2. Trả 46 shot `kind: story` đang ScaleChain rỗng về StoryShot dùng ảnh `visual_assets` sẵn có của cảnh (sửa trình bày
+   sau cổng y khoa, không đổi lời) → dựng lại → duyệt sản phẩm → Trạm 12.
+3. Không nộp cổng video khi Trạm 12 chưa ĐẠT trên đúng bản dựng hiện tại.
