@@ -1628,7 +1628,7 @@ phases:
     updated: '2026-12-14'
   - id: FX.3
     title: 'Sự cố giữ kết luận sau khi dữ liệu đổi: input_hash thiếu file, lượt ngắt tiêu release, lỗi dữ liệu xếp code_defect, record_review sai phạm vi'
-    status: doing
+    status: done
     owner: codex
-    note: '2026-12-14 codex Sol trên nhánh fix/fx3'
+    note: '2026-12-14 merge e029e6a: dấu vân tay sự cố phủ mọi file bước đọc, lượt ngắt giữ quyền chạy lại, lỗi dữ liệu R5 giao storyboard_director, Trạm 07 đọc phạm vi từ scope; 389 test đạt'
     updated: '2026-12-14'
