@@ -1616,9 +1616,9 @@ phases:
   tasks:
   - id: FX.1
     title: 'PYH-006: phiếu cũ chặn trạng thái mới, phạm vi sửa toàn bài, revise_medical bị hoàn tác, script_review bị lane song song chặn, prompt 841 KB'
-    status: doing
+    status: done
     owner: codex
-    note: '2026-12-14 codex Sol trên nhánh fix/fx1'
+    note: '2026-12-14 merge 08f77a7: phiếu luồng cũ tự hết hiệu lực, phạm vi sửa toàn bài gồm dòng clip, một runner mỗi dự án, script_review không bị lane phụ chặn, prompt revise_medical 841→32 KB; 378 test đạt'
     updated: '2026-12-14'
   - id: FX.2
     title: 'Chuẩn hình: hiện đúng lúc nói rồi đứng yên (bỏ drift/loop); phân cảnh dùng ảnh giải phẫu có nguồn'
