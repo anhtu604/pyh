@@ -20,6 +20,26 @@ PRODUCTION = frozenset({WorkflowState.PRODUCTION_IN_PROGRESS, WorkflowState.AWAI
                         WorkflowState.VIDEO_APPROVED, WorkflowState.PACKAGED})
 MEDICAL = PRODUCTION | {WorkflowState.MEDICALLY_APPROVED, WorkflowState.AWAITING_MEDICAL_REVIEW}
 MAX_EDIT_SCRIPT_ATTEMPTS = 2
+_FULL_SCRIPT_RESTRUCTURE = re.compile(
+    r'^[ \t]*(?:[-*]|\d+[.)])?[ \t]*'
+    r'(?:sửa cả trình tự kịch bản|sắp lại toàn bài|'
+    r'sắp xếp lại mạch nội dung và trình tự giải thích từ đầu đến cuối)\b',
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def whole_script_requested(project_dir: Path, note: str) -> bool:
+    requests = pending(project_dir)
+    if not requests:
+        return False
+    record = requests[-1][1]
+    return (
+        record['kind'] == 'edit_script'
+        and record.get('by') == 'doctor-chat'
+        and (record.get('context') or {}).get('source') in {None, 'doctor-chat'}
+        and record['brief'] in note
+        and bool(_FULL_SCRIPT_RESTRUCTURE.search(record['brief']))
+    )
 
 
 def request_change(project_dir: Path, kind: Literal['edit_production', 'edit_script'],
@@ -74,6 +94,10 @@ def request_change(project_dir: Path, kind: Literal['edit_production', 'edit_scr
     write_yaml_atomic(revision / 'reviews/changes' / f'{stamp}-requested.yaml', record)
     if updated is not project:
         write_yaml_atomic(project_dir / 'project.yaml', updated.model_dump(mode='json'))
+        if project_dir.parent.name == 'projects':
+            from healthvideo.workflows.decision import retire_route_tickets
+
+            retire_route_tickets(project_dir.parent.parent, project_dir, updated, changed_at=now)
     return record
 
 
@@ -103,21 +127,29 @@ def pending_note(project_dir: Path) -> str | None:
 
 def record_attempt(path: Path) -> int:
     record = read_yaml(path)
+    if record.get('applied'):
+        return int(record.get('attempts') or 0)
     attempts = int(record.get('attempts') or 0) + 1
     write_yaml_atomic(path, {**record, 'attempts': attempts})
     return attempts
 
 
-def undo_attempt(path: Path) -> None:
-    record = read_yaml(path)
-    record['attempts'] = max(0, int(record.get('attempts') or 0) - 1)
-    write_yaml_atomic(path, record)
-
-
-def mark_applied(project_dir: Path, *, outcome: str | None = None) -> None:
+def mark_applied(project_dir: Path, *, outcome: str | None = None,
+                 kind: str | None = None, request_path: Path | None = None) -> None:
     extra = {'outcome': outcome} if outcome else {}
-    for path, record in pending(project_dir):
-        write_yaml_atomic(path, {**record, 'applied': True, **extra})
+    requests = pending(project_dir)
+    if request_path is not None:
+        selected = next((record for path, record in requests if path == request_path), None)
+        if selected is None:
+            return
+        kind = selected['kind']
+    for path, record in requests:
+        if kind is not None and record['kind'] != kind:
+            continue
+        if request_path is not None and path > request_path:
+            continue
+        result = {'outcome': 'superseded'} if request_path is not None and path < request_path else extra
+        write_yaml_atomic(path, {**record, 'applied': True, **result})
 
 
 def is_dispatch_placeholder(text: str | None) -> bool:

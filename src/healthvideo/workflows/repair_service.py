@@ -1676,7 +1676,7 @@ def _delegate_content_fix(
                 resume_gate(project_dir, GateKind.VIDEO, target=WorkflowState.PRODUCTION_IN_PROGRESS, now=now)
                 resumed_production = True
                 if requests:
-                    change_request.mark_applied(project_dir)
+                    change_request.mark_applied(project_dir, kind='edit_production', outcome='delegated')
             if (use_revise_product and effective_role == 'storyboard_director'
                     and effective_scenes and failure is not None
                     and (layout.artifact_root / 'storyboard/parts').is_dir()
@@ -2056,7 +2056,7 @@ def _apply_retry_repair_cycle(
         _is_repair_production_side_state(layout)
         and (layout.artifact_root / product_review.LOG).is_file()
     ):
-        change_request.mark_applied(layout.project_dir)
+        change_request.mark_applied(layout.project_dir, kind='edit_production', outcome='kept_existing')
         resume_gate(
             layout.project_dir,
             GateKind.VIDEO,
@@ -2137,7 +2137,7 @@ def apply_reopen_or_delegate(
                 (logs / 'leader-guidance.yaml').unlink(missing_ok=True)
                 (logs / 'repair-scope-rejection.txt').unlink(missing_ok=True)
                 if _is_repair_production_side_state(layout):
-                    change_request.mark_applied(layout.project_dir)
+                    change_request.mark_applied(layout.project_dir, kind='edit_production', outcome='kept_existing')
                     resume_gate(
                         layout.project_dir,
                         GateKind.VIDEO,
@@ -2258,7 +2258,7 @@ def apply_reopen_or_delegate(
         _is_repair_production_side_state(layout)
         and (layout.artifact_root / product_review.LOG).is_file()
     ):
-        change_request.mark_applied(layout.project_dir)
+        change_request.mark_applied(layout.project_dir, kind='edit_production', outcome='kept_existing')
         resume_gate(
             layout.project_dir,
             GateKind.VIDEO,

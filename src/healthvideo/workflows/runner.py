@@ -244,28 +244,10 @@ def _active_leader_guidance(root: Path, project_dir: Path) -> dict[str, Any] | N
 
 def _change_touches_script(project_dir: Path, note: str) -> bool:
     """Return False only when the change request targets non-script IDs exclusively."""
-    plan_file: Path | None = None
-    prior_bytes: bytes | None = None
     try:
-        if (project_dir / "project.yaml").is_file():
-            plan_file = resolve_project_layout(project_dir).artifact_root / rework.PLAN
-            if plan_file.is_file():
-                prior_bytes = plan_file.read_bytes()
-    except (OSError, TypeError, ValueError, yaml.YAMLError):
-        plan_file = None
-    try:
-        plan = rework.prepare(project_dir, note)
+        plan = rework.prepare(project_dir, note, persist=False)
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return True
-    finally:
-        if plan_file is not None:
-            try:
-                if prior_bytes is None:
-                    plan_file.unlink(missing_ok=True)
-                elif not plan_file.is_file() or plan_file.read_bytes() != prior_bytes:
-                    plan_file.write_bytes(prior_bytes)
-            except OSError:
-                pass
     scope = plan.get("scope") if isinstance(plan, Mapping) else None
     if not isinstance(scope, Mapping):
         return True
@@ -276,8 +258,8 @@ _SCRIPT_LINE_ID_RE = re.compile(r"(?<![\w])L\d+(?![\w])")
 
 
 def _request_mentions_script_lines(project_dir: Path, note: str) -> bool:
-    """Return True when the change-request note explicitly names a script line ID."""
-    if _SCRIPT_LINE_ID_RE.search(note):
+    """Return True when the request explicitly targets script lines or the whole script."""
+    if _SCRIPT_LINE_ID_RE.search(note) or change_request.whole_script_requested(project_dir, note):
         return True
     try:
         script_file = resolve_project_layout(project_dir).artifact_root / "script/script.yaml"
@@ -1330,13 +1312,15 @@ def _build_step_prompt(
             head = truncate_utf8(head, 1536, pointer=guidance_pointer)
             rev_notes = f"{head}{sep}{tail}" if sep else truncate_utf8(rev_notes, BRIEF_MAX_BYTES, pointer=guidance_pointer)
         prompt_fields["reject_note"] = rev_notes
-    if step == 'revise_medical' and (project_dir / 'project.yaml').is_file():
-        from healthvideo.workflows import rework
-
+    whole_draft_rework = (
+        step == 'draft' and rewriting and not answering
+        and change_request.whole_script_requested(project_dir, prompt_fields.get('reject_note', ''))
+    )
+    if (step == 'revise_medical' or whole_draft_rework) and (project_dir / 'project.yaml').is_file():
         prompt_fields['reject_note'] = rework.context(project_dir, prompt_fields['reject_note'])
     parts_note = ''
     if step == 'storyboard_design' and (project_dir / 'project.yaml').is_file():
-        from healthvideo.workflows import rework, storyboard_parts
+        from healthvideo.workflows import storyboard_parts
 
         parts_root = resolve_project_layout(project_dir).artifact_root
         if storyboard_parts.enabled(parts_root):
@@ -1362,7 +1346,7 @@ def _build_step_prompt(
                     + f"\nTiêu chí trình bày R5 cần cải thiện ({', '.join(r5_scenes)}):\n"
                     + r5_summary
                 )
-    if rewriting:
+    if rewriting and not whole_draft_rework:
         if not answering:
             from healthvideo.workflows.script_review import ensure_repair_baseline
 
@@ -1393,7 +1377,7 @@ def _build_step_prompt(
     incremental = (protocol.incremental_context(project_dir, writer=step in {'draft', 'revise_product'})
                    if (project_dir / 'project.yaml').is_file()
                    and (step in {'script_review', 'product_review', 'revise_product'}
-                        or (step == 'draft' and rewriting and not answering)) else '')
+                        or (step == 'draft' and rewriting and not answering and not whole_draft_rework)) else '')
     if incremental:
         reviewing = step in {'script_review', 'product_review'}
         schema = (script_review.ScriptReviewReport if step == 'script_review'
@@ -2482,9 +2466,14 @@ def _run_agent_invocation(
         parts_errors: list[str] = []
         locked_edits: set[str] = set()
 
+        agent_returned = False
+
         def invoke_agent(*args, **kwargs):
+            nonlocal agent_returned
             try:
-                return deps.invoke(*args, **kwargs)
+                invoked = deps.invoke(*args, **kwargs)
+                agent_returned = True
+                return invoked
             finally:
                 for path, raw in locked_parts.items():
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -2516,8 +2505,14 @@ def _run_agent_invocation(
                                  and (resolve_project_layout(project_dir).artifact_root
                                       / 'reviews/storyboard-rework.yaml').is_file())
             scoped_script = step == 'draft' and rewriting and not answering
+            whole_draft_rework = scoped_script and change_request.whole_script_requested(
+                project_dir, change_request.pending_note(project_dir) or '',
+            )
+            scoped_script = scoped_script and not whole_draft_rework
             scoped_product = step == 'revise_product' and (project_dir / 'project.yaml').is_file()
-            scoped_medical = step == 'revise_medical' and (project_dir / 'project.yaml').is_file()
+            scoped_medical = (step == 'revise_medical' or whole_draft_rework) and (
+                project_dir / 'project.yaml'
+            ).is_file()
             scoped = scoped_script or scoped_product or scoped_medical or scoped_storyboard or station07_storyboard
             repair_root = resolve_project_layout(project_dir).artifact_root if scoped else project_dir
             if scoped_product:
@@ -3091,7 +3086,11 @@ def _run_agent_invocation(
                         root, entry.slug, project_dir, detail=blocked_reason, invoke=deps.invoke,
                     )
             return "blocked", None, None, {"error": blocked_reason, "agent_outcome": agent_outcome,
-                                           "incident": fail_inc}
+                                           "incident": fail_inc, "charge_edit_attempt": (
+                                               agent_returned and fail_inc.klass in {
+                                                   "deterministic_data", "content_quality",
+                                               }
+                                           )}
         finally:
             if scoped_product:
                 if not product_finalized and restore_repair is not None:
@@ -3246,6 +3245,7 @@ def _run_agent_invocation(
                 )
             return "blocked", result.log_path, None, {
                 "error": blocked_reason, "decision": fail_decision, "incident": fail_inc,
+                "charge_edit_attempt": fail_inc.klass in {"deterministic_data", "content_quality"},
             }
 
         if granular and parts_errors and result.ok:
@@ -3851,6 +3851,7 @@ def _run_parallel_branches(
     *,
     branches: tuple[str, ...],
     brief_context: str,
+    defer_dependency_failure: bool = False,
 ) -> tuple[str, int]:
     """Execute independent steps concurrently for the same topic with isolated log dirs."""
     outcomes: dict[str, tuple[str, Path | None, str | None, incidents.Incident | None]] = {}
@@ -3885,6 +3886,8 @@ def _run_parallel_branches(
             allow_missing_storyboard=(b_step == "voice_prep" and "storyboard_design" in branches),
         )
         if status != "ok":
+            if (meta or {}).get("agent_outcome") == "waiting_dependency":
+                status = "waiting_dependency"
             return status, log_p, (meta or {}).get("error"), (meta or {}).get("incident")
         pre_inc = (meta or {}).get("pre_incident")
         if b_step == "posts":
@@ -3940,7 +3943,11 @@ def _run_parallel_branches(
 
     if any(outcomes[b_step][0] == "paused" for b_step in branches):
         return "paused", len(branches)
-    blocked_items = [(b_step, *outcomes[b_step][1:]) for b_step in branches if outcomes[b_step][0] == "blocked"]
+    blocked_items = [
+        (b_step, *outcomes[b_step][1:]) for b_step in branches
+        if outcomes[b_step][0] == "blocked"
+        or (outcomes[b_step][0] == "waiting_dependency" and not defer_dependency_failure)
+    ]
     if blocked_items:
         holds.set_section(holds.path_for(root, entry.slug), "model_until", None)
         with _REPORT_LOCK:
@@ -3958,6 +3965,8 @@ def _run_parallel_branches(
         _mark_blocked(root, entry.slug, combined_err, report, log_path=first_log, failure=failure,
                       station=blocked_items[0][0])
         return "blocked", len(branches)
+    if any(outcomes[b_step][0] == "waiting_dependency" for b_step in branches):
+        return "waiting_dependency", len(branches)
     if any(outcomes[b_step][0] == "waiting_model" for b_step in branches):
         return "waiting_model", len(branches)
     if any(outcomes[b_step][0] == "waiting" for b_step in branches):
@@ -4037,14 +4046,14 @@ def _queue_action(
     context = {"state": state, "brief": brief, "model_now": datetime.now(UTC),
                "invalid_shorts": lambda: _existing_invalid_shorts_plan(deps, project),
                "visual_review_pending": lambda: deps.visual_review_pending(project)}
-    action = decision.prepare_action(root, slug, **context)
+    action = decision.prepare_action(root, slug, at_step_boundary=True, **context)
     if (action.kind == "run" and action.step == "repair" and action.incident is not None
             and incidents.routing_code(action.incident).startswith("needs_asset.")):
         # This route writes scoped guidance or an escalation, without invoking a maker.
         from healthvideo.workflows.repair_service import repair_asset_hold
 
         if repair_asset_hold(root, slug, action.incident):
-            action = decision.prepare_action(root, slug, **context)
+            action = decision.prepare_action(root, slug, at_step_boundary=True, **context)
     bucket = {
         "ask_doctor": report.waiting_doctor, "await_gate": report.at_gate,
         "await_dev": report.blocked, "wait_model": report.waiting_model,
@@ -4140,23 +4149,12 @@ def _run_topic(
         # artifacts. Keep the queue brief stable when a failed agent mutates state.
         brief_context = json.dumps({"title": entry.title, "question": entry.question,
                                     "doctor_note": entry.doctor_note}, sort_keys=True)
-        candidate_dir = root / "projects" / entry.slug
-        if (candidate_dir / "project.yaml").is_file():
-            clear_obsolete_holds(root, candidate_dir)
-            product_review.reconcile_doctor_question(root, candidate_dir)
-            repair_service.reconcile_stale_repair_incident(root, entry.slug)
-        candidate_state = deps.read_state(candidate_dir) if candidate_dir.exists() else None
-        action = _queue_action(root, entry.slug, report, deps, brief_context, candidate_state)
-        if action.kind != "run" or action.step == "repair":
-            continue
         project_dir = root / "projects" / entry.slug
-        if not project_dir.exists():
-            project_dir = deps.create_project(root, entry)
 
         steps_taken = 0
         while True:
-            with chat.step_boundary(root, entry.slug):
-                if app_update.update_pending(root):
+            with chat.step_boundary(root, entry.slug) as claimed:
+                if not claimed or app_update.update_pending(root):
                     break
                 if is_project_paused(root, entry.slug):
                     break
@@ -4164,10 +4162,16 @@ def _run_topic(
                     clear_obsolete_holds(root, project_dir)
                     product_review.reconcile_doctor_question(root, project_dir)
                     repair_service.reconcile_stale_repair_incident(root, entry.slug)
-                state = deps.read_state(project_dir)
+                state = deps.read_state(project_dir) if project_dir.exists() else None
                 action = _queue_action(root, entry.slug, report, deps, brief_context, state)
                 if action.kind != "run" or action.step == "repair":
                     break
+                if not project_dir.exists():
+                    project_dir = deps.create_project(root, entry)
+                    state = deps.read_state(project_dir)
+                    action = _queue_action(root, entry.slug, report, deps, brief_context, state)
+                    if action.kind != "run" or action.step == "repair":
+                        break
                 station07 = None
                 station07_note = ""
                 station07_parts = {}
@@ -4201,44 +4205,33 @@ def _run_topic(
                             return True
                         continue
                 pending_change = change_request.pending_note(project_dir)
+                requests = change_request.pending(project_dir) if pending_change else []
+                request_path = requests[-1][0] if requests else None
                 pending_edit_script: tuple[Path, dict[str, Any]] | None = None
                 touches_script: bool | None = None
-                if pending_change and (station07 is None or station07.step == "draft") and state in {
-                    WorkflowState.DRAFT_READY, WorkflowState.NEEDS_MEDICAL_REVISION,
-                }:
-                    requests = change_request.pending(project_dir)
-                    if requests and requests[-1][1].get('kind') == 'edit_script':
-                        req_path, req_data = requests[-1]
-                        if int(req_data.get('attempts') or 0) >= change_request.MAX_EDIT_SCRIPT_ATTEMPTS:
-                            change_request.mark_applied(project_dir, outcome='abandoned')
-                            reset_for_doctor_guidance(
-                                project_dir,
-                                str(req_path),
-                                require_script_rewrite=False,
-                            )
-                            with _topic_lock(entry.slug):
-                                clear_agent_retry(root, entry.slug, "draft")
-                                clear_agent_retry(root, entry.slug, "revise_medical")
-                                clear_model_resume(root, entry.slug)
-                            chat.post_coordinator_notice(
-                                root,
-                                entry.slug,
-                                (
-                                    "Yêu cầu sửa kịch bản đã thử quá "
-                                    f"{change_request.MAX_EDIT_SCRIPT_ATTEMPTS} lần; "
-                                    "tự đóng (abandoned) để tránh lặp."
-                                ),
-                                context=req_data.get('context') if isinstance(req_data.get('context'), dict) else {},
-                            )
-                            pending_change = change_request.pending_note(project_dir)
-                        else:
-                            pending_edit_script = (req_path, req_data)
-                            touches_script = _change_touches_script(project_dir, pending_change)
-                            reset_for_doctor_guidance(
-                                project_dir,
-                                str(req_path),
-                                require_script_rewrite=touches_script,
-                            )
+                if (pending_change and requests and requests[-1][1].get('kind') == 'edit_script'
+                        and (station07 is None or station07.step == "draft")
+                        and state in {WorkflowState.DRAFT_READY, WorkflowState.NEEDS_MEDICAL_REVISION}):
+                    req_path, req_data = requests[-1]
+                    if int(req_data.get('attempts') or 0) >= change_request.MAX_EDIT_SCRIPT_ATTEMPTS:
+                        change_request.mark_applied(project_dir, outcome='abandoned', request_path=req_path)
+                        reset_for_doctor_guidance(project_dir, str(req_path), require_script_rewrite=False)
+                        with _topic_lock(entry.slug):
+                            clear_agent_retry(root, entry.slug, "draft")
+                            clear_agent_retry(root, entry.slug, "revise_medical")
+                            clear_model_resume(root, entry.slug)
+                        chat.post_coordinator_notice(
+                            root, entry.slug,
+                            f"Yêu cầu sửa kịch bản đã thử quá {change_request.MAX_EDIT_SCRIPT_ATTEMPTS} lần; "
+                            "tự đóng (abandoned) để tránh lặp.",
+                            context=req_data.get('context') if isinstance(req_data.get('context'), dict) else {},
+                        )
+                        pending_change = change_request.pending_note(project_dir)
+                        request_path = None
+                    else:
+                        pending_edit_script = (req_path, req_data)
+                        touches_script = _change_touches_script(project_dir, pending_change)
+                        reset_for_doctor_guidance(project_dir, str(req_path), require_script_rewrite=touches_script)
                 forced_step = action.step if action.forced else None
                 conference_ticket = action.incident if conference and conference.saved.get("status") == "dev" else None
                 step = action.step
@@ -4419,13 +4412,19 @@ def _run_topic(
                         and not pending_change and not forced_step):
                     need_sb = not deps.storyboard_ready(project_dir)
                     need_vp = not deps.voice_prep_ready(project_dir)
+                    from healthvideo.workflows.step_preflight import preflight
+
                     if need_vp and deps.voice_prep_ready is default_voice_prep_ready:
                         try:
                             if try_auto_voice_prep(project_dir, root=root) is not None:
                                 need_vp = not deps.voice_prep_ready(project_dir)
                         except (OSError, TypeError, ValueError, yaml.YAMLError):
                             pass
-                    if deps.parallel_branches and need_sb and need_vp:
+                    vp_ready = not need_vp or not preflight(
+                        "voice_prep", project_dir, allow_missing_storyboard=need_sb and deps.parallel_branches,
+                    )
+                    sb_ready = not need_sb or (vp_ready and not preflight("storyboard_design", project_dir))
+                    if deps.parallel_branches and need_sb and need_vp and sb_ready and vp_ready:
                         if steps_taken + 2 > max_steps_per_topic:
                             _mark_blocked(root, entry.slug, "vượt số bước", report)
                             break
@@ -4437,16 +4436,18 @@ def _run_topic(
                             report,
                             branches=("storyboard_design", "voice_prep"),
                             brief_context=brief_context,
+                            defer_dependency_failure=step == "script_review",
                         )
                         steps_taken += delta
-                        if outcome != "ok":
+                        if outcome == "ok":
+                            if once:
+                                return True
+                            continue
+                        if outcome != "waiting_dependency":
                             break
-                        if once:
-                            return True
-                        continue
-                    if need_sb:
+                    elif need_sb and (step == "submit_medical" or (sb_ready and vp_ready)):
                         step = "storyboard_design"
-                    elif need_vp:
+                    elif need_vp and (step == "submit_medical" or (sb_ready and vp_ready)):
                         step = "voice_prep"
                 if (
                     step == "draft"
@@ -4502,13 +4503,6 @@ def _run_topic(
                                 pre_script_hash = script_hash(project_dir)
                         except (OSError, ValueError, TypeError, yaml.YAMLError):
                             pre_script_hash = None
-                    if pending_edit_script is not None and step in {"draft", "revise_medical"}:
-                        from healthvideo.workflows.step_preflight import (
-                            preflight as _step_preflight,
-                        )
-
-                        if not _step_preflight(step, project_dir):
-                            change_request.record_attempt(pending_edit_script[0])
                     reviewing = step in {"script_review", "product_review"}
                     reviewed_hash = (
                         script_hash(project_dir)
@@ -4535,8 +4529,10 @@ def _run_topic(
                         station07_storyboard=bool(station07_parts),
                         defer_validation_record=True,
                     )
+                    if (pending_edit_script is not None and step in {"draft", "revise_medical"}
+                            and (outcome == "ok" or (invoke_meta or {}).get("charge_edit_attempt"))):
+                        change_request.record_attempt(pending_edit_script[0])
                     if outcome == "rerouted":
-                        change_request.undo_attempt(pending_edit_script[0])
                         steps_taken += 1
                         if once:
                             return True
@@ -5122,7 +5118,8 @@ def _run_topic(
                         )
                         if keep_requested:
                             if pending_edit_script is not None:
-                                change_request.mark_applied(project_dir, outcome="no_script_change")
+                                change_request.mark_applied(project_dir, outcome="no_script_change",
+                                                            request_path=pending_edit_script[0])
                                 reset_for_doctor_guidance(
                                     project_dir,
                                     str(pending_edit_script[0]),
@@ -5286,7 +5283,8 @@ def _run_topic(
                         )
                         if unchanged_keep:
                             if pending_edit_script is not None:
-                                change_request.mark_applied(project_dir, outcome="no_script_change")
+                                change_request.mark_applied(project_dir, outcome="no_script_change",
+                                                            request_path=pending_edit_script[0])
                             if pre_incident is not None:
                                 incidents._record_attempt_at(
                                     root, entry.slug, pre_incident, "submitted", production_retry._now()
@@ -5342,13 +5340,13 @@ def _run_topic(
                         _mark_advanced(root, entry.slug, report)
 
                 if (
-                    pending_change
+                    request_path is not None
                     and (station07 is None or station07.step == "draft")
                     and step in {'draft', 'storyboard_design', 'revise_medical', 'revise_production'}
                     and new_state != WorkflowState.RESEARCH_IN_PROGRESS
                     and (new_state != state or rewriting or step == 'storyboard_design')
                 ):
-                    chat.completed(root, entry.slug, project_dir)
+                    chat.completed(root, entry.slug, project_dir, request_path=request_path)
 
                 if step in AGENT_STEPS:
                     guidance_path = _leader_guidance_path(root, entry.slug)

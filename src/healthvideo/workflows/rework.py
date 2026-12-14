@@ -1,4 +1,4 @@
-"""Locate doctor's requested repairs without granting agents a whole-document rewrite."""
+"""Bind editable nodes and their baseline to the doctor's confirmed request."""
 
 import re
 import unicodedata
@@ -12,7 +12,12 @@ from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
-from healthvideo.workflows import doctor_questions, incidents, scoped_review
+from healthvideo.workflows import (
+    change_request,
+    doctor_questions,
+    incidents,
+    scoped_review,
+)
 from healthvideo.workflows.create_project_v2 import revision_distribution
 
 PLAN = 'reviews/scoped-medical-rework.yaml'
@@ -405,7 +410,8 @@ def request_legacy_location_clarification(project: Path, note: str) -> dict[str,
     )
 
 
-def _scan_scope(root: Path, effective_note: str) -> tuple[dict[str, list[str]], dict[str, str]]:
+def _scan_scope(root: Path, effective_note: str, *, whole_script: bool = False
+                ) -> tuple[dict[str, list[str]], dict[str, str]]:
     scope: dict[str, list[str]] = {}
     snapshot: dict[str, str] = {}
     is_series = revision_distribution(root) == SERIES_DISTRIBUTION
@@ -418,6 +424,11 @@ def _scan_scope(root: Path, effective_note: str) -> tuple[dict[str, list[str]], 
         snapshot[relative] = file.read_bytes().decode('utf-8')
         items = read_yaml(file).get(collection, [])
         identities = [str(item.get('id') or item.get('path', '')) for item in items]
+        if whole_script:
+            scope[relative] = [identity for identity in identities if identity] if relative in {
+                'script/script.yaml', 'script/outline.yaml',
+            } else []
+            continue
         scope[relative] = [identity for identity in identities if identity and (re.search(
             r'(?<![\w])' + re.escape(identity) + r'(?![\w])', effective_note) or _in_range(identity, effective_note))]
     return scope, snapshot
@@ -470,11 +481,12 @@ def _infer_feedback_scope(note: str, snapshot: dict[str, str]) -> list[str]:
     return sorted(matches) if len(matches) == 1 else []
 
 
-def prepare(project: Path, note: str) -> dict:
+def prepare(project: Path, note: str, *, persist: bool = True) -> dict:
     layout = resolve_project_layout(project)
     root = layout.artifact_root
     path = root / PLAN
     request = canonical_json_hash({'note': note})
+    whole_script = change_request.whole_script_requested(project, note)
     ws_root, slug = _workspace_root_and_slug(project)
     incident = _legacy_location_incident(project, note, request)
     clarified_text, clarified_qid = _clarified_note_from_history(ws_root, slug, incident.key())
@@ -485,7 +497,7 @@ def prepare(project: Path, note: str) -> dict:
 
     if path.is_file():
         existing = _discard_series_clip_scope(root, read_yaml(path))
-        if existing.get('request') == request and (
+        if existing.get('request') == request and bool(existing.get('whole_script')) == whole_script and (
             any((existing.get('scope') or {}).values())
         ):
             if 'target_ids' not in existing:
@@ -499,7 +511,7 @@ def prepare(project: Path, note: str) -> dict:
                 }
             return existing
 
-    scope, snapshot = _scan_scope(root, note)
+    scope, snapshot = _scan_scope(root, note, whole_script=whole_script)
     effective_note = note
     used_clarification = None
     if not any(scope.values()) and (inferred := _infer_feedback_scope(note, snapshot)):
@@ -518,10 +530,12 @@ def prepare(project: Path, note: str) -> dict:
         'line_ids': list(dict.fromkeys(scope.get('script/script.yaml', []))),
         'scene_ids': list(dict.fromkeys(scope.get('storyboard/storyboard.yaml', []))),
     }
+    line_ids = target_ids_map['line_ids']
     issues = [{'issue_id': 'medical-' + request[:12] + '-' + identity,
                'line': identity, 'criterion': 'dung_yeu_cau', 'problem': effective_note,
-               'fix': 'Sửa đúng góp ý bác sĩ; giữ nguyên mọi phần khác.'}
-              for identity in target_ids_map['line_ids']]
+               'fix': 'Sửa đúng góp ý bác sĩ; giữ nguyên mọi phần khác.',
+               **({'related_lines': line_ids[1:]} if whole_script else {})}
+              for identity in (line_ids[:1] if whole_script else line_ids)]
     plan: dict[str, Any] = {
         'request': request,
         'scope': scope,
@@ -529,9 +543,11 @@ def prepare(project: Path, note: str) -> dict:
         'snapshot': snapshot,
         'issues': issues,
         'note': effective_note,
+        **({'whole_script': True} if whole_script else {}),
         **({'legacy_note': note, 'clarified_by_question': used_clarification} if used_clarification else {}),
     }
-    write_yaml_atomic(path, plan)
+    if persist:
+        write_yaml_atomic(path, plan)
     return plan
 
 
@@ -552,18 +568,20 @@ def context(project: Path, note: str) -> str:
         raise incidents.validation_error("revise_medical", "medical_revision.missing_location",
                     incidents.Target(file='script/script.yaml'),
                     'Góp ý y khoa chưa có vị trí: cần bác sĩ chỉ rõ ID dòng/cảnh cần sửa.', klass='doctor_decision')
-    fragments = {}
-    for relative, identities in plan['scope'].items():
-        if identities:
-            data = yaml.safe_load(plan['snapshot'][relative])
-            fragments[relative] = [item for item in data[COLLECTIONS[relative]]
-                                   if str(item.get('id') or item.get('path', '')) in identities]
-    return ('Góp ý bác sĩ (chỉ sửa các ID được nêu rõ):\n' + plan['note']
-            + '\nIssue và đoạn liên quan:\n' + yaml.safe_dump(
-                {'issues': plan['issues'], 'target_ids': plan['target_ids'], 'fragments': fragments},
-                allow_unicode=True)
-            + '\nGiữ nguyên từng chữ ngoài các ID trên. Nếu thiếu vị trí thì dừng, '
-            'báo cần bác sĩ chỉ rõ dòng/cảnh; không tự nhận toàn bài làm phạm vi.')
+    scope = '\n'.join(
+        f'- `{relative}`: {", ".join(identities)}'
+        for relative, identities in plan['scope'].items() if identities
+    )
+    instruction = (
+        'Bác sĩ đã xác nhận sắp lại toàn bộ kịch bản, gồm cả hook và outro của clip.'
+        if plan.get('whole_script') else 'Giữ nguyên từng chữ ngoài các ID được giao.'
+    )
+    return (
+        f'{plan["note"]}\n\n{instruction}\n'
+        f'target_ids theo file:\n{scope}\n'
+        'Đọc nguyên văn các dòng cần sửa từ file hiện hành. '
+        f'Phạm vi và bản chụp đối chiếu nằm ở `{PLAN}` trong revision, chỉ đọc.'
+    )
 
 
 def check(project: Path) -> None:

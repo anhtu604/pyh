@@ -72,7 +72,8 @@ def test_catalog_absent_ok_without_asset_paths(tmp_path: Path) -> None:
     assert preflight("voice_prep", project_dir) == []
     assert preflight("shorts_plan", project_dir) == []
 
-    # 3. Once a shot declares asset_paths, absent catalog is reported cleanly (no FileNotFoundError).
+    # 2026-12-13 PYH-006: a stale shot declaration may block consumers, but
+    # the storyboard writer is about to replace it.
     write_yaml_atomic(
         rev / "storyboard" / "storyboard.yaml",
         {
@@ -95,10 +96,11 @@ def test_catalog_absent_ok_without_asset_paths(tmp_path: Path) -> None:
             ],
         },
     )
-    errors = preflight("storyboard_design", project_dir)
+    assert preflight("storyboard_design", project_dir) == []
+    errors = preflight("voice_prep", project_dir)
     assert any("assets/r5/catalog.yaml" in err for err in errors)
     assert any("S01/S01_SH01" in err for err in errors)
-    assert any("assets/r5/catalog.yaml" in err for err in preflight("voice_prep", project_dir))
+    assert any("assets/r5/catalog.yaml" in err for err in preflight("shorts_plan", project_dir))
 
 
 def test_preflight_reports_stage_target_before_shot(tmp_path: Path) -> None:

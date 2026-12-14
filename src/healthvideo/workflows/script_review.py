@@ -492,7 +492,8 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
         scoped_review.check_script(previous['snapshot']['script/script.yaml'].encode('utf-8'),
                                    script_path(project).read_bytes(), allowed)
     report = ScriptReviewReport.model_validate(scoped_review.reconcile(
-        previous, report.model_dump(mode='json'), 'line',
+        previous if not (previous and previous.get('whole_script')) else None,
+        report.model_dump(mode='json'), 'line',
         closed=rounds[-1].get('conference_dropped', []) if len(rounds) > start else [],
     ))
     if not report.key_points:
@@ -573,7 +574,7 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
     start = max(int(log.get('submitted', 0)), int(log.get('guidance_start', 0)))
     latest = (rounds[-1] if len(rounds) > start and not rounds[-1]['passed']
               else medical_baseline(project) or log.get('guidance_baseline'))
-    if latest is None:
+    if latest is None or latest.get('whole_script'):
         return ''
     if not latest.get('snapshot'):
         return ''  # Old logs have no trustworthy baseline; take one full review first.
@@ -618,7 +619,7 @@ def medical_baseline(project: Path) -> dict | None:
         return None
     plan = read_yaml(path)
     return {**rounds[-1], 'snapshot': {'script/script.yaml': plan['snapshot']['script/script.yaml']},
-            'issues': plan['issues'], 'issue_statuses': {}}
+            'issues': plan['issues'], 'issue_statuses': {}, 'whole_script': bool(plan.get('whole_script'))}
 
 
 def check_rewrite(project: Path, before: bytes, after: bytes) -> None:

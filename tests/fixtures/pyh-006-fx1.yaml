@@ -1,0 +1,23 @@
+# 2026-12-13 PYH-006: trích phiếu, yêu cầu sửa và nhật ký hoạt động.
+request:
+  at: '2026-12-12T19:23:50.046934+07:00'
+  brief: |
+    1. Sửa trình tự và logic kịch bản (`script/script.yaml`):
+       - Sắp xếp lại mạch nội dung và trình tự giải thích từ đầu đến cuối để khán giả dễ theo dõi, tránh nhảy ý gây khó hiểu.
+    2. Định hướng dựng lại phân cảnh và hình ảnh sau khi kịch bản mới qua cổng y khoa.
+  context: {revision: '001', view: video}
+ticket:
+  station: submit_video
+  code: decision.no_exit
+  opened_at: '2026-12-12T12:21:20.336320+00:00'
+  cause: Current gate lacks a valid critic result.
+script_ids: [N01, N89, CL01-H, CL01-O]
+stale_scene:
+  id: S02
+  shots:
+    - id: S02_SH01
+      asset_paths: [assets/illustrations/s02-pep-window-calendar-clock.png]
+overlap:
+  - {pid: 27816, start: '18:42:53', end: '18:52:11'}
+  - {pid: 24736, start: '18:43:17', end: '18:52:06'}
+prompt_bytes: 841634

@@ -813,40 +813,52 @@ def dismiss(root: Path, slug: str | None, message_id: str) -> dict:
 
 @contextmanager
 def step_boundary(root: Path, slug: str):
-    """Apply confirmations before selecting a step, and protect its entire execution."""
+    """Claim one project through dispatch, validation and completion."""
     marker = root / 'topics/logs' / slug / STEP_MARKER
     with locked(root):
-        rows = _load(root, slug) if (root / 'projects' / slug / 'chat.jsonl').is_file() else []
-        queued = [row for row in rows if row['status'] == 'queued']
-        for row in queued[:1]:
-            try:
-                _execute(root, slug, row)
-            except ValueError as exc:
-                _append(root, slug, {**row, 'status': 'failed', 'error': str(exc)})
-        marker.parent.mkdir(parents=True, exist_ok=True)
-        write_text_atomic(
-            marker,
-            json.dumps({
+        claimed = not _step_marker_live(marker)
+        if claimed:
+            rows = _load(root, slug) if (root / 'projects' / slug / 'chat.jsonl').is_file() else []
+            queued = [row for row in rows if row['status'] == 'queued']
+            for row in queued[:1]:
+                try:
+                    _execute(root, slug, row)
+                except ValueError as exc:
+                    _append(root, slug, {**row, 'status': 'failed', 'error': str(exc)})
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            write_text_atomic(marker, json.dumps({
                 'pid': os.getpid(),
                 'process_token': process_token(os.getpid()),
                 'started_at': datetime.now(UTC).isoformat(),
-            }),
-        )
+            }))
     try:
-        yield
+        yield claimed
     finally:
-        with locked(root):
-            marker.unlink(missing_ok=True)
+        if claimed:
+            with locked(root):
+                marker.unlink(missing_ok=True)
 
 
-def completed(root: Path, slug: str, project: Path) -> None:
+def _step_marker_live(marker: Path) -> bool:
+    try:
+        data = json.loads(marker.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    pid, token = data.get('pid'), data.get('process_token')
+    return type(pid) is int and isinstance(token, str) and is_same_process(pid, token)
+
+
+def completed(root: Path, slug: str, project: Path, *, request_path: Path) -> None:
     label: str | None = None
     with locked(root):
-        requests = change_request.pending(project)
+        requests = [(path, request) for path, request in change_request.pending(project)
+                    if path == request_path]
         if not requests:
             return
         context = requests[-1][1]['context']
-        change_request.mark_applied(project)
+        change_request.mark_applied(project, outcome='submitted', request_path=request_path)
         label = change_request.context_label(context)
         _append(root, slug, _message('coordinator', f'Đã sửa {label}, xem lại', context,
                                     action='none', link=f'/#project/{slug}'))

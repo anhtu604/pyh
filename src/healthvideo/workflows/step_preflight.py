@@ -208,7 +208,9 @@ def preflight_report(
                 r5_active=is_r5,
                 missing_paths=tuple(missing),
             )
-        declared = _declared_shot_asset_paths(root) if is_r5 else []
+        # The storyboard writer replaces these declarations. Consumers still
+        # check the catalog against the board they will actually read.
+        declared = _declared_shot_asset_paths(root) if is_r5 and step != 'storyboard_design' else []
         declared_paths = tuple(dict.fromkeys(path for _, _, path in declared))
         if step in {'voice_prep', 'shorts_plan'}:
             if not (root / 'script/script.yaml').is_file():
@@ -251,13 +253,6 @@ def preflight_report(
             )
         library_ids = _verified_library_asset_ids(resolved_repo)
         if not catalog_present:
-            # Absent R5 catalog is valid when no shot declares asset_paths; skip reading catalog.
-            if declared:
-                missing.append('assets/r5/catalog.yaml')
-                refs = ', '.join(f'{s}/{sh}:{p}' for s, sh, p in declared[:5])
-                errors.append(
-                    f'Thiếu assets/r5/catalog.yaml (đích dàn: {stage_target}) cho shot đã khai asset_paths: {refs}.'
-                )
             return StoryboardPreflightReport(
                 errors=tuple(errors),
                 stage_target=stage_target,
@@ -266,7 +261,6 @@ def preflight_report(
                 staged_asset_ids=(),
                 library_asset_ids=library_ids,
                 verified_asset_ids=library_ids,
-                declared_asset_paths=declared_paths,
                 r5_active=True,
                 missing_paths=tuple(missing),
             )

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -79,6 +79,57 @@ def _timestamp(raw) -> datetime | None:
     if value.tzinfo is None:
         raise ValueError("Missing timezone on hold deadline")
     return value
+
+
+_SCRIPT_ROUTE = frozenset({
+    "research", "draft", "script_review", "07", "storyboard_design", "voice_prep", "submit_medical",
+})
+_VIDEO_ROUTE = frozenset({
+    "produce", "shorts_plan", "posts", "visual_review", "product_review", "revise_product", "12", "submit_video",
+})
+
+
+def _route_ticket_reason(project: Path, manifest: ProjectManifestV2, ticket: dict,
+                         changed_at: datetime | None = None) -> str | None:
+    """A station from a previous route cannot block the next doctor gate."""
+    state = manifest.state
+    side = manifest.side_state
+    station = ticket["station"]
+    if state in {WorkflowState.TOPIC_SELECTED, WorkflowState.RESEARCH_IN_PROGRESS,
+                 WorkflowState.EVIDENCE_READY, WorkflowState.DRAFT_READY, WorkflowState.NEEDS_MEDICAL_REVISION,
+                 WorkflowState.AWAITING_MEDICAL_REVIEW}:
+        off_route = (_VIDEO_ROUTE - {"shorts_plan"}) | {"revise_production", "package"}
+        if state != WorkflowState.NEEDS_MEDICAL_REVISION:
+            off_route |= {"revise_medical"}
+    elif state in {WorkflowState.MEDICALLY_APPROVED, WorkflowState.PRODUCTION_IN_PROGRESS,
+                   WorkflowState.NEEDS_PRODUCTION_REVISION, WorkflowState.AWAITING_VIDEO_REVIEW}:
+        off_route = _SCRIPT_ROUTE | {"revise_medical", "package"}
+        if state != WorkflowState.NEEDS_PRODUCTION_REVISION:
+            off_route |= {"revise_production"}
+    else:
+        return None
+    if station not in off_route:
+        return None
+    try:
+        opened_at = _timestamp(ticket.get("opened_at"))
+    except ValueError:
+        return None  # Legacy timestamps without a timezone cannot order a transition.
+    if changed_at is None:
+        changed_at = (side.entered_at if state in {
+            WorkflowState.NEEDS_MEDICAL_REVISION, WorkflowState.NEEDS_PRODUCTION_REVISION,
+        } and side else datetime.fromtimestamp((project / "project.yaml").stat().st_mtime, UTC))
+    if opened_at is not None and opened_at < changed_at:
+        return f"Trạm {station} thuộc luồng cũ trước khi dự án chuyển sang {state.value}."
+    return None
+
+
+def retire_route_tickets(root: Path, project: Path, manifest: ProjectManifestV2,
+                         *, changed_at: datetime | None = None) -> None:
+    for ticket in incidents.open_tickets(root):
+        if (ticket.get("slug") == project.name
+                and ticket.get("revision") in {"", None, manifest.active_revision}
+                and (reason := _route_ticket_reason(project, manifest, ticket, changed_at))):
+            incidents.mark_ticket_obsolete(root, ticket["id"], reason=reason)
 
 
 def _brief(root: Path, slug: str) -> str:
@@ -163,6 +214,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         for ticket in incidents.open_tickets(root):
             if ticket.get("slug") != slug or ticket.get("revision") not in {"", None, revision}:
                 continue
+            if layout and state == layout.manifest.state and _route_ticket_reason(project, layout.manifest, ticket):
+                continue
             if answer and answer.obsolete_ticket(ticket):
                 continue
             if (ticket["code"] == "conference.unresolved"
@@ -231,6 +284,18 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         block = holds.block(root, slug)
         if block and layout and repair_service.block_superseded_evidence(layout, block) is not None:
             block = None
+        lane_station = None
+        blocked_incident = (block or {}).get("incident") or {}
+        if (layout and state == WorkflowState.DRAFT_READY
+                and blocked_incident.get("station") in {"storyboard_design", "voice_prep"}
+                and blocked_incident.get("code") in {"missing_inputs", "agent.validation.preflight"}):
+            from healthvideo.workflows import script_review
+
+            try:
+                script_review.require_passed_review(project, recover=False)
+            except ValueError:
+                lane_station = blocked_incident["station"]
+                block = None
         repair = holds.read_repair(path) if layout else {}
         blocked_station = ((block or {}).get("incident") or {}).get("station")
         delegated = (repair.get("delegation") or {}).get("step") if repair.get("phase") == "retry_requested" else None
@@ -350,6 +415,8 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         if invalid_shorts is None:
             invalid_shorts = lambda: bool(layout and _invalid_shorts(project, layout.artifact_root))
         agent = production_retry.outstanding_agent_retry(root, project, brief, now=now)
+        if agent and agent[0] == lane_station:
+            agent = None
         if agent and not agent[1]["allowed"]:
             agent_step, status = agent
             if loop := agent_loop_action(root, slug, revision, agent_step):
@@ -600,7 +667,7 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
     return Action("run", "factory", failure.message, step, "factory", incident=failure)
 
 
-def prepare_action(root: Path, slug: str, **context) -> Action:
+def prepare_action(root: Path, slug: str, *, at_step_boundary: bool = False, **context) -> Action:
     """Migrate at a worker boundary and materialize an ownerless-stop ticket."""
     from healthvideo.workflows import (
         conference_run,
@@ -645,8 +712,10 @@ def prepare_action(root: Path, slug: str, **context) -> Action:
         if not migrated:
             auto_resolution.migrate_question(root, slug, question)
     if not runner.is_project_paused(root, slug):
-        repair_service.retire_script_dispatch(root, slug)
-        if layout and not repair_service._active(root, slug):
+        if at_step_boundary or not repair_service._active(root, slug):
+            repair_service.retire_script_dispatch(root, slug)
+        if layout and (at_step_boundary or not repair_service._active(root, slug)):
+            retire_route_tickets(root, project, layout.manifest)
             repair_service.reconcile_delegated_dev_tickets(root, slug=slug)
             if not repair_service.recover_auto_resolution_tickets(root, slug, layout):
                 repair_service.reconcile_superseded_tickets(root, slug, layout=layout)

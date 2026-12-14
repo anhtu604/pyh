@@ -1905,12 +1905,13 @@ def test_chat_change_presentation_repair_carries_requests_and_limits_same_fault(
     monkeypatch.setattr(repair, '_ask', unexpected_diagnosis)
     mark_applied = change_request.mark_applied
 
-    def mark_after_writing_guidance(project_dir):
+    def mark_after_writing_guidance(project_dir, **kwargs):
         guidance = read_yaml(logs / 'leader-guidance.yaml')
         pending = change_request.pending(project_dir)
         assert pending
         assert all(request['brief'] in guidance['brief'] for _, request in pending)
-        mark_applied(project_dir)
+        assert kwargs['kind'] == 'edit_production'
+        mark_applied(project_dir, **kwargs)
 
     monkeypatch.setattr(change_request, 'mark_applied', mark_after_writing_guidance)
     for i in range(2):
