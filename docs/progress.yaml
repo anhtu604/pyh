@@ -1638,3 +1638,9 @@ phases:
     owner: codex → agy
     note: '2026-12-14 merge f237cd0: submit_medical dùng chung bộ kiểm không PIN của approve_gate; sổ chung license-ledger tự ghi từ catalog khi ảnh rights_required; 28/28 bộ hash dự án thật giữ nguyên; 800 test đạt'
     updated: '2026-12-14'
+  - id: FX.5
+    title: 'Cảnh trống vì ScaleChain không có ảnh; luật StoryShot ≤ 50% thành cảnh báo'
+    status: done
+    owner: codex → agy
+    note: '2026-12-14 merge 44a11f4: component cần hình mà không có nguồn bị chặn ở kiểm storyboard; tỷ lệ StoryShot chỉ cảnh báo, chỉ đếm shot mascot-only. PYH-006 bị chặn đúng 41 shot/20 cảnh; PYH-002 đã đóng gói có 1 shot trống S28_SH02'
+    updated: '2026-12-14'
