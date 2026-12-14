@@ -52,10 +52,15 @@ Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `promp
   phạm vi `scoped-medical-rework.yaml` chỉ có N01–N89. Cần thêm CL01-H vào phạm vi (bác sĩ cho phép) hoặc trả CL01-H
   về câu gốc rồi xử lý độ dài hook sau cổng.
 
+- 2026-12-14: bác sĩ cho thêm CL01-H vào phạm vi (`scope`, `target_ids`, related_lines của issue N01). Vòng chấm 6
+  ĐẠT (7/10 cả 6 tiêu chí). `submit_medical` chặn "B5 chiếm 17%": agent phân cảnh gắn `professional_update` cho cả
+  khối hướng dẫn thực hành N52–N70 → tách B5 (N52–N65, false) + B5U (N66–N70, true, ~5%) trong
+  `storyboard/parts-metadata.yaml`, ghép lại sạch. Phiếu dev `-b45d3a0b0207` đóng obsolete (dữ liệu, không phải code).
+  11:55 → `awaiting_medical_review`. Cảnh báo không chặn: BOFU chưa nêu dấu hiệu báo động cần đi khám sớm.
+
 ## Bước tiếp
 
-1. Thêm CL01-H vào phạm vi sửa → `run_one_step` → `script_review` ghi vòng mới → chuẩn bị hồ sơ y khoa →
-   cổng y khoa (bác sĩ nhập PIN).
-2. Trước khâu storyboard: kiểm chuẩn "reveal rồi đứng yên, không drift/loop" và ảnh giải phẫu có nguồn đã
-   vào mã (3D.54 từng thêm drift cho trang giữ hình) — nếu chưa, báo cửa sổ `PYH · Sửa xưởng`.
-3. Không nộp cổng video khi Trạm 12 chưa ĐẠT trên đúng bản dựng hiện tại.
+1. Bác sĩ duyệt cổng y khoa trong app (PIN). Sau đó xưởng dựng; kiểm "hiện theo lời rồi đứng yên, không loop".
+2. Không nộp cổng video khi Trạm 12 chưa ĐẠT trên đúng bản dựng hiện tại.
+3. Báo cửa sổ `PYH · Sửa xưởng`: lỗi 4 — sự cố "cùng đầu vào" giữ kết luận cũ sau khi dữ liệu storyboard đổi
+   (input_hash không phủ storyboard/scope); lượt bị ngắt tiêu mất release.
