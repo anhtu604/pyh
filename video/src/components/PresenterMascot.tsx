@@ -8,11 +8,12 @@ import {
 } from '../motion/sceneEnvelope';
 import type {VisualAssetRef} from '../types';
 
-// The wrapper stays fixed at the cut line. The lower 35% remains below it,
-// even at the highest bob, so animation cannot uncover the bottom edge.
-export const presenterGeometry = (box: Box, entrance: number, frame: number, fps: number) => ({
+// The wrapper stays fixed at the cut line. The lower 35% remains below it
+// so entrance animation cannot uncover the bottom edge.
+// FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, bỏ nhịp nhấp nhô (bob) liên tục.
+export const presenterGeometry = (box: Box, entrance: number, _frame: number, _fps: number) => ({
   fullHeight: box.height / 0.65,
-  offsetY: (1 - Math.min(1, entrance)) * box.height + Math.sin(frame / fps * 2) * 4,
+  offsetY: (1 - Math.min(1, entrance)) * box.height,
 });
 
 export const PresenterMascot: React.FC<{
@@ -24,7 +25,7 @@ export const PresenterMascot: React.FC<{
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const layout = useLayout();
-  const bob = Math.sin(frame / fps * 2) * 4;
+  const bob = 0;
   const fullHeight = box.height / 0.65;
 
   let offsetY: number;

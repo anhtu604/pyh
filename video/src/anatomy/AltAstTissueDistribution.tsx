@@ -1,5 +1,4 @@
 import React from 'react';
-import {useCurrentFrame} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {DiagramAnnotations, type DiagramLabels} from './annotations';
 import {ENTITY_COLORS} from './entityColors';
@@ -37,9 +36,10 @@ const EnzymeDot: React.FC<{cx: number; cy: number; kind: 'ALT' | 'AST'; r?: numb
 };
 
 export const AltAstTissueDistribution: React.FC<OrganProps> = ({visibleLabels = [], cueProgress}) => {
-  const frame = useCurrentFrame();
-  const liverOpacity = 0.55 + 0.45 * (cueProgress?.liver ?? (Math.sin(frame / 28) + 1) / 2);
-  const muscleOpacity = 0.55 + 0.45 * (cueProgress?.muscle ?? (Math.sin(frame / 31) + 1) / 2);
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  // Không có cue thì hiện đầy đủ, không nhấp nháy.
+  const liverOpacity = 0.55 + 0.45 * (cueProgress?.liver ?? 1);
+  const muscleOpacity = 0.55 + 0.45 * (cueProgress?.muscle ?? 1);
 
   // Distinct value & texture hierarchy across the three tissues (all strictly on-palette):
   // 1. Liver: smooth solid-medium teal parenchyma + falciform ligament

@@ -38,8 +38,11 @@ it('separates dissolved urate, nucleation and growth without creating needles in
   expect(render(1, 0)).not.toContain('data-crystal');
   expect(render(1, 1)).toContain('data-crystal');
   const first = render(1, 1);
+  // FX2 1a: với cue đầy đủ (seed/grow = 1) tinh thể đã hiện xong nên đứng yên giữa các khung.
   clock.frame = 120;
-  expect(render(1, 1)).not.toBe(first);
+  expect(render(1, 1)).toBe(first);
+  clock.frame = 240;
+  expect(render(1, 1)).toBe(first);
   clock.frame = 180;
   expect(render(1, 1)).toBe(first);
 });

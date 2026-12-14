@@ -31,8 +31,8 @@ export const CUE_ACTIONS = ['withdraw', 'inflammation', 'waste', 'recycle'] as c
 export const workshopGeometry = (
   state: OrganProps['state'],
   severity: number,
-  frame: number,
-  fps: number,
+  _frame: number,
+  _fps: number,
   cues?: Record<string, number>,
 ) => {
   const level = state === 'normal' ? 0 : Math.max(0, Math.min(1, severity));
@@ -40,7 +40,8 @@ export const workshopGeometry = (
   const supplyDrop = level * active('withdraw');
   const teardown = level * Math.max(active('inflammation'), active('waste'));
   const structureRemaining = Math.max(0.32, 1 - teardown * 0.55);
-  const phase = ((frame / Math.max(1, fps)) * 0.2) % 1;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  const phase = 0.5;
   return {supplyDrop, teardown, structureRemaining, phase};
 };
 

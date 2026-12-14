@@ -199,7 +199,7 @@ describe('PepBlockSteps', () => {
 
     clock.frame = 45;
     const moved = renderToStaticMarkup(<PepBlockSteps state="diseased" severity={1} />);
-    expect(moved).not.toBe(diseased);
+    expect(moved).toBe(diseased); // FX2 1a: đứng yên, không bob/pulse
     clock.frame = 0;
     expect(renderToStaticMarkup(<PepBlockSteps state="diseased" severity={1} />)).toBe(diseased);
   });

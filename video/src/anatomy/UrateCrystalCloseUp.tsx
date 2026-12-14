@@ -41,7 +41,7 @@ export const UrateCrystalCloseUp: React.FC<OrganProps> = ({state, severity, cueP
   const {fps} = useVideoConfig();
   const growInput = cueProgress?.grow ?? smoothstep(Math.min(1, Math.max(0, frame / fps / 5)));
   const g = crystalGeometry(state, severity, cueProgress?.seed ?? 1, growInput);
-  const drift = frame / Math.max(1, fps);
+  // FX2 (bác sĩ 2026-12-12, 1a): hạt hòa tan đứng yên, không trôi lặp theo thời gian.
 
   return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img"
     aria-label="Magnified dissolved urate, crystal nucleus and needle growth" data-state={state}>
@@ -93,8 +93,8 @@ export const UrateCrystalCloseUp: React.FC<OrganProps> = ({state, severity, cueP
     <g data-layer="dissolved-urate" fill={brand.teal}>
       {Array.from({length: 38}, (_, i) => {
         const angle = i * 2.4, r = 45 + 150 * Math.sqrt(i / 37);
-        const cx = 280 + r * Math.cos(angle) + 3.5 * Math.sin(drift + i);
-        const cy = 264 + r * 0.85 * Math.sin(angle) + 3.5 * Math.cos(drift + i);
+        const cx = 280 + r * Math.cos(angle) + 3.5 * Math.sin(i);
+        const cy = 264 + r * 0.85 * Math.sin(angle) + 3.5 * Math.cos(i);
         return <g key={i}>
           <circle cx={cx} cy={cy} r="6.2" fill={c.cartilageShade} opacity="0.38"/>
           <circle cx={cx} cy={cy} r="4.1" fill={c.cartilageMid}/>

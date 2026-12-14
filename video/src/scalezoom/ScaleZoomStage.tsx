@@ -396,7 +396,9 @@ export const ScaleZoomStage: React.FC<ScaleZoomStageProps> = ({
       ? Math.max(0, Math.min(1, (layerTransitionT - 0.56) / 0.22))
       : Math.max(0, Math.min(1, 1 - (layerTransitionT - 0.08) / 0.2))
     : 1;
-  const pulsePhase = (frame % 45) / 45;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  // Quầng nhãn không nhịp đập: pha cố định (bán kính/độ mờ nghỉ).
+  const pulsePhase = 0;
   const IncomingCellOrgan = ANATOMY_COMPONENTS.hepatocyte_sinusoid_unit;
 
   // Flat one-step drop shadow (Style: Scale Zoom — no soft blur, single crisp offset step).

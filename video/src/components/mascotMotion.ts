@@ -36,9 +36,8 @@ export const entranceProgress = (frame: number, enterFrame = 0,
 export const entranceOffset = (frame: number, slide: number, enterFrame = 0): number =>
   (1 - entranceProgress(frame, enterFrame)) * slide;
 
-/** 2 px breathing bob, one cycle every 2 seconds, only while speaking. */
-export const bobOffset = (frame: number, fps: number, speaking = true): number =>
-  speaking ? Math.sin(frame / (fps * pyhTiming.mascotBobPeriodSeconds) * Math.PI * 2) * pyhTiming.mascotBobPx : 0;
+/** FX2 (bác sĩ 2026-12-12, 1a): bỏ nhịp thở nhấp nhô liên tục; mascot vào/đổi pose xong thì đứng yên. */
+export const bobOffset = (_frame: number, _fps: number, _speaking = true): number => 0;
 
 /** Source artwork looks to the right; flip when the diagram sits to the mascot's left. */
 export const facesDiagram = (mascotCenterX: number, diagramCenterX: number): boolean =>

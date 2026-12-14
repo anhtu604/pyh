@@ -1,5 +1,4 @@
 import React from 'react';
-import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {brand} from './palette';
 import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
@@ -91,9 +90,6 @@ export const MucosaExposure: React.FC<OrganProps> = ({
   focus,
   cueProgress,
 }) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-
   const level = state === 'normal' ? 0 : clamp01(severity);
   const cue = (action: (typeof CUE_ACTIONS)[number]) =>
     clamp01(cueProgress?.[action] ?? 0);
@@ -112,10 +108,9 @@ export const MucosaExposure: React.FC<OrganProps> = ({
   const baseY = 162;
 
   const itones = immuneActive ? immuneActiveTones : immuneRestTones;
-  const pulse = immuneActive
-    ? 0.55 + 0.35 * Math.sin((frame / Math.max(1, fps)) * Math.PI * 2)
-    : 0;
-  const bloodDrift = ((frame / Math.max(1, fps)) * 14) % 410;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  const pulse = immuneActive ? 0.8 : 0;
+  const bloodDrift = 0;
 
   return (
     <svg

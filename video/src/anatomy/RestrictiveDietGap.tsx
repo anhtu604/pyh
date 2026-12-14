@@ -27,15 +27,16 @@ export const CUE_ACTIONS = ['withdraw', 'waste'] as const;
 export const restrictiveDietGeometry = (
   state: OrganProps['state'],
   severity: number,
-  frame: number,
-  fps: number,
+  _frame: number,
+  _fps: number,
   cues?: Record<string, number>,
 ) => {
   const level = state === 'normal' ? 0 : Math.max(0, Math.min(1, severity));
   const active = (key: string) => (cues ? Math.max(0, Math.min(1, cues[key] ?? 0)) : 1);
   const gapRatio = level * Math.max(active('withdraw'), active('waste'), 0.35 * level);
   const riskPulse = level * active('waste');
-  const phase = ((frame / Math.max(1, fps)) * 0.22) % 1;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  const phase = 0.5;
   return {gapRatio, riskPulse, phase};
 };
 
@@ -120,7 +121,7 @@ export const RestrictiveDietGap: React.FC<OrganProps> = ({
                     width={Math.max(10, gapW - 14)}
                     height="64"
                     rx="12"
-                    fill={hexToRgba(brand.yellow, 0.35 + 0.25 * Math.sin((g.phase + idx * 0.25) * Math.PI * 2))}
+                    fill={hexToRgba(brand.yellow, 0.45)}
                     stroke={brand.navy}
                     strokeWidth="2"
                   />

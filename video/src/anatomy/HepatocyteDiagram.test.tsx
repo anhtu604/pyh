@@ -19,8 +19,8 @@ describe('hepatic mechanism boundaries',()=>{
   const g=hepaticMechanics('diseased',0.8,150,30,{leak:1});
   expect(g.leak).toBe(0.8); expect(g.toxic).toBe(0); expect(g.bile).toBe(0); expect(g.scar).toBe(0);
  });
- it('moves blood continuously by frame and clamps pathological severity',()=>{
-  expect(hepaticMechanics('normal',0,15,30).flow).not.toBe(hepaticMechanics('normal',0,30,30).flow);
+ it('keeps blood particles still after reveal (FX2 1a) and clamps pathological severity',()=>{
+  expect(hepaticMechanics('normal',0,15,30).flow).toBe(hepaticMechanics('normal',0,30,30).flow);
   expect(hepaticMechanics('diseased',5,150,30,{scar:1}).scar).toBe(1);
  });
  it('renders distinct functional and fibrous layers with fixed Vietnamese labels',()=>{

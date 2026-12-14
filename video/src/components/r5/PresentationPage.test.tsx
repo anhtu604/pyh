@@ -708,7 +708,7 @@ describe('planPresentationTimeline & PresentationPage', () => {
     expect(zcHtml).not.toContain('opacity:0.68');
   });
 
-  it('3D.54: keeps visible event gaps <= 5s across a 26s held page with structural build-up cues, zero word highlight, and fixed layout', () => {
+  it('FX2 1a: a 26s held page reveals each line when narrated, inserts no build-up beats, and stays pixel-still after the last reveal', () => {
     const scenes: Scene[] = [
       makeScene({
         id: 'S60',
@@ -787,48 +787,54 @@ describe('planPresentationTimeline & PresentationPage', () => {
     expect(page.layoutKind).toBe('list');
     expect(page.endFrame - page.startFrame).toBe(780); // full 26s page, NOT cut short
 
+    // FX2 (bác sĩ 2026-12-12, 1a): no forced build-up beats; a long hold is only a gate warning.
     const beats = page.buildBeats ?? computePresentationPageBuildBeats(page, false);
-    expect(beats.length).toBeGreaterThanOrEqual(4);
-    // Beats never overlap and always settle before page end
-    for (let i = 0; i < beats.length; i += 1) {
-      expect(beats[i].endFrame).toBeLessThanOrEqual(page.endFrame);
-      if (i > 0) {
-        expect(beats[i].startFrame).toBeGreaterThanOrEqual(beats[i - 1].endFrame);
-      }
-    }
+    expect(beats).toEqual([]);
+    expect(computePresentationPageBuildBeats(page, false)).toEqual([]);
 
-    // No consecutive gap between visible events exceeds 5.0s (150 frames); bounded by 4.5s (135 frames)
+    // Visible events are only page start/end, narrated line reveals and the footer reveal.
     const events = computePresentationVisibleEventFrames(page, false);
     expect(events[0]).toBe(page.startFrame);
     expect(events[events.length - 1]).toBe(page.endFrame);
+    const revealFrames = new Set<number>([
+      page.startFrame,
+      page.endFrame,
+      ...page.lines.map((l) => l.revealFrame),
+      ...(page.takeawayFooter ? [page.takeawayFooter.revealFrame] : []),
+    ]);
+    for (const ev of events) {
+      expect(revealFrames.has(ev)).toBe(true);
+    }
+    // A held gap longer than the advisory threshold is allowed (warning only, never extra motion).
     let maxGap = 0;
     for (let i = 0; i < events.length - 1; i += 1) {
       maxGap = Math.max(maxGap, events[i + 1] - events[i]);
     }
-    expect(maxGap).toBeLessThanOrEqual(PRESENTATION_MAX_STATIC_GAP_FRAMES);
-    expect(maxGap).toBeLessThanOrEqual(150); // <= 5.0s at 30fps
+    expect(maxGap).toBeGreaterThan(PRESENTATION_MAX_STATIC_GAP_FRAMES);
 
-    // Check resting vs peak build-up beat rendering: structural cues animate while text & layout stay fixed
-    const firstBeat = beats[0];
-    const peakFrame = firstBeat.startFrame + PRESENTATION_BUILD_BEAT_RISE_FRAMES + 4;
-    const afterSettleFrame = firstBeat.startFrame + PRESENTATION_BUILD_BEAT_TOTAL_FRAMES + 2;
-    expect(evaluatePresentationBuildBeat(peakFrame, firstBeat, page.endFrame).intensity).toBe(1);
-    expect(evaluatePresentationBuildBeat(afterSettleFrame, firstBeat, page.endFrame).active).toBe(false);
+    // The explicit beat envelope still settles (kept for authored beats only).
+    const authoredBeat = {startFrame: page.startFrame + 200};
+    expect(evaluatePresentationBuildBeat(authoredBeat.startFrame + PRESENTATION_BUILD_BEAT_RISE_FRAMES + 4, authoredBeat, page.endFrame).intensity).toBe(1);
+    expect(evaluatePresentationBuildBeat(authoredBeat.startFrame + PRESENTATION_BUILD_BEAT_TOTAL_FRAMES + 2, authoredBeat, page.endFrame).active).toBe(false);
 
+    // After the last reveal (+ fade), two frames 2 s apart render identically.
+    const lastReveal = Math.max(...[...revealFrames].filter((f) => f < page.endFrame));
+    const settledA = lastReveal + PRESENTATION_LINE_REVEAL_FRAMES + 1;
+    const settledB = settledA + 60;
+    expect(settledB).toBeLessThan(page.endFrame - 6); // before the page exit fade
     const restHtml = renderWithLayout(<PresentationPage page={page} frame={page.startFrame + 30} />, LAYOUTS.youtube_long);
-    const beatHtml = renderWithLayout(<PresentationPage page={page} frame={peakFrame} />, LAYOUTS.youtube_long);
-    const settledHtml = renderWithLayout(<PresentationPage page={page} frame={afterSettleFrame} />, LAYOUTS.youtube_long);
+    const settledHtml = renderWithLayout(<PresentationPage page={page} frame={settledA} />, LAYOUTS.youtube_long);
+    const settledLaterHtml = renderWithLayout(<PresentationPage page={page} frame={settledB} />, LAYOUTS.youtube_long);
+    expect(settledLaterHtml).toBe(settledHtml);
 
-    expect(restHtml).toContain('data-build-beat="none"');
-    expect(beatHtml).toContain(`data-build-beat="${firstBeat.id}"`);
-    expect(beatHtml).toContain('data-line-build-frame="true"');
-    expect(beatHtml).toContain('data-line-build-underline="true"');
-    expect(beatHtml).toContain('data-line-build-halo="true"');
-    expect(settledHtml).toContain('data-build-beat="none"');
-    expect(settledHtml).not.toContain('data-line-build-frame="true"');
+    for (const html of [restHtml, settledHtml]) {
+      expect(html).toContain('data-build-beat="none"');
+      expect(html).not.toContain('data-line-build-frame="true"');
+      expect(html).not.toContain('data-line-build-halo="true"');
+    }
 
     // Zero word-level karaoke highlight, zero active-line background tint, static divider preserved
-    for (const html of [restHtml, beatHtml, settledHtml]) {
+    for (const html of [restHtml, settledHtml]) {
       expect(html).not.toContain('data-active-line-index');
       expect(html).not.toContain('data-line-state="active"');
       expect(html).not.toContain('linear-gradient');
@@ -836,21 +842,18 @@ describe('planPresentationTimeline & PresentationPage', () => {
       expect(html).toMatch(/data-page-divider="true"[^>]*><\/div>/);
     }
 
-    // Card outer style & text style remain identical between resting and peak beat (zero layout shift, zero text highlight)
+    // Fixed coordinates: kicker/title/divider/list boxes never move between reveal states.
     const extractBoxStyles = (html: string) => ({
       kicker: html.match(/data-page-kicker="true"[^>]*style="([^"]+)"/)?.[1],
       title: html.match(/data-page-title="true"[^>]*style="([^"]+)"/)?.[1],
       divider: html.match(/data-page-divider="true"[^>]*style="([^"]+)"/)?.[1],
       list: html.match(/data-page-list="true"[^>]*style="([^"]+)"/)?.[1],
-      line0: html.match(/data-page-line-index="0"[^>]*style="([^"]+)"/)?.[1],
     });
-    expect(extractBoxStyles(beatHtml)).toEqual(extractBoxStyles(restHtml));
     expect(extractBoxStyles(settledHtml)).toEqual(extractBoxStyles(restHtml));
-    // Text keeps static navy #12304A and fontWeight 700 across beat peak
-    expect(beatHtml).toContain('font-weight:700;line-height:1.18;color:#12304A;flex:1');
+    expect(settledHtml).toContain('font-weight:700;line-height:1.18;color:#12304A;flex:1');
   });
 
-  it('3D.54: applies gentle <=12% split illustration drift without shifting panel box and keeps every PYH-001 16:9 page gap <= 5s', () => {
+  it('FX2 1a: split illustrations never drift; panel and image are identical 2 s apart after reveal across PYH-001 16:9 pages', () => {
     const scenes = pyh001Long.scenes as unknown as Scene[];
     const contract = pyh001Long.r5_contract as unknown as R5Contract;
     const repeated = computeRepeatedIllustrationMap(scenes);
@@ -860,29 +863,18 @@ describe('planPresentationTimeline & PresentationPage', () => {
 
     let checkedSplit = false;
     for (const page of pages) {
-      const events = computePresentationVisibleEventFrames(page, false);
-      for (let i = 0; i < events.length - 1; i += 1) {
-        expect(events[i + 1] - events[i]).toBeLessThanOrEqual(150); // <= 5.0s
-      }
+      expect(computePresentationPageBuildBeats(page, false)).toEqual([]);
       if (!checkedSplit && page.layoutKind === 'split' && page.endFrame - page.startFrame >= 240) {
         checkedSplit = true;
         const fA = page.startFrame + 30;
         const fB = page.startFrame + 120;
         const htmlA = renderWithLayout(<PresentationPage page={page} frame={fA} />, LAYOUTS.youtube_long);
         const htmlB = renderWithLayout(<PresentationPage page={page} frame={fB} />, LAYOUTS.youtube_long);
-        expect(htmlA).toContain('data-presentation-drift="true"');
-        expect(htmlB).toContain('data-presentation-drift="true"');
-        const boxA = htmlA.match(/data-page-illustration="true"[^>]*style="([^"]+)"/)?.[1];
-        const boxB = htmlB.match(/data-page-illustration="true"[^>]*style="([^"]+)"/)?.[1];
-        expect(boxA).toBe(boxB); // fixed panel coordinates
-        const transformA = htmlA.match(/transform:(translate\([^)]+\) scale\(([\d.]+)\))/)?.[1];
-        const transformB = htmlB.match(/transform:(translate\([^)]+\) scale\(([\d.]+)\))/)?.[1];
-        expect(transformA).toBeTruthy();
-        expect(transformB).toBeTruthy();
-        expect(transformA).not.toBe(transformB);
-        const scaleB = Number(htmlB.match(/scale\(([\d.]+)\)/)?.[1] ?? '0');
-        expect(scaleB).toBeGreaterThanOrEqual(1.04);
-        expect(scaleB).toBeLessThanOrEqual(1.12);
+        expect(htmlA).not.toContain('data-presentation-drift');
+        const panel = (html: string) => html.match(/data-page-illustration="true"[^>]*>(?:(?!<\/div>).)*<\/div>/s)?.[0];
+        expect(panel(htmlA)).toBeTruthy();
+        expect(panel(htmlA)).toBe(panel(htmlB)); // same box, same image, no transform
+        expect(panel(htmlA)).not.toMatch(/scale\(|translate\(/);
       }
     }
     expect(checkedSplit).toBe(true);

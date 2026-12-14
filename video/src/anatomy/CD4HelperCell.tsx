@@ -173,12 +173,12 @@ export const CD4HelperCell: React.FC<OrganProps> = ({state, severity, cueProgres
   const cd4Highlight = cueProgress
     ? cue('highlight_cd4')
     : state === 'diseased' && level > 0
-      ? 0.65 + 0.35 * Math.sin(tSec * 2.33) * level
+      ? 0.65 + 0.35 * level
       : 0;
 
   const signalStrength = cueProgress
     ? cue('signal')
-    : (state === 'diseased' ? 0.55 + 0.45 * level : 0.35) * (0.72 + 0.28 * Math.sin(tSec * 2.11 + 0.4));
+    : (state === 'diseased' ? 0.55 + 0.45 * level : 0.35) * 0.86;
 
   const targetActive = state === 'diseased' && level > 0 && (cueProgress ? cue('target') > 0 : true);
   const targetApproach = targetActive
@@ -187,8 +187,8 @@ export const CD4HelperCell: React.FC<OrganProps> = ({state, severity, cueProgres
       : (0.22 + 0.78 * smoothstep(Math.min(1, tSec / 2.2))) * (0.55 + 0.45 * level)
     : 0;
 
-  const breath = 1 + 0.007 * Math.sin(tSec * 2.57);
-  const cellTransform = `translate(${CELL_CX} ${CELL_CY}) scale(${fmt(breath)}) translate(${-CELL_CX} ${-CELL_CY})`;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong thì đứng yên, không "thở"/lắc/xoay lặp liên tục.
+  const cellTransform: string | undefined = undefined;
 
   return (
     <svg
@@ -315,7 +315,7 @@ export const CD4HelperCell: React.FC<OrganProps> = ({state, severity, cueProgres
         {signalStrength > 0 && (
           <g data-immune-signal="true" opacity={fmt(0.32 + 0.68 * signalStrength)}>
             {[0, 1, 2].map((arcIdx) => {
-              const rArc = 32 + arcIdx * 18 + 3.5 * Math.sin(tSec * 2.11 - arcIdx * 0.8);
+              const rArc = 32 + arcIdx * 18;
               const x1 = 412 + rArc * 0.78;
               const y1 = 294 - rArc * 0.42;
               const x2 = 412 + rArc * 0.64;
@@ -333,9 +333,9 @@ export const CD4HelperCell: React.FC<OrganProps> = ({state, severity, cueProgres
               );
             })}
             {[0, 1, 2, 3, 4].map((vIdx) => {
-              const drift = (tSec * 0.34 + vIdx * 0.2) % 1;
+              const drift = vIdx * 0.2;
               const vx = 418 + drift * 64;
-              const vy = 278 + vIdx * 18 + 5 * Math.sin(tSec * 2.4 + vIdx * 1.3);
+              const vy = 278 + vIdx * 18;
               return (
                 <g key={vIdx} opacity={fmt(1 - 0.45 * drift)}>
                   <circle cx={fmt(vx)} cy={fmt(vy)} r="5.4" fill={yellowTones[2]} opacity="0.35" />
@@ -391,8 +391,8 @@ export const CD4HelperCell: React.FC<OrganProps> = ({state, severity, cueProgres
           <>
             {VIRION_PATHS.map((v, idx) => {
               const cx = v.startX + (v.dockX - v.startX) * targetApproach;
-              const cy = v.startY + (v.dockY - v.startY) * targetApproach + 2.5 * Math.sin(tSec * 2.1 + idx);
-              const spin = (tSec * 12 + idx * 28 + v.spinOffset * 40) % 360;
+              const cy = v.startY + (v.dockY - v.startY) * targetApproach;
+              const spin = idx * 28 + v.spinOffset * 40;
               return (
                 <g
                   key={idx}

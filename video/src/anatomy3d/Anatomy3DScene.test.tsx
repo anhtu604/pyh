@@ -422,7 +422,7 @@ describe('Anatomy3DScene', () => {
     ['16:9', LAYOUTS.youtube_long],
     ['9:16', LAYOUTS.vertical_clip],
   ] as const)(
-    'applies continuous bounded camera motion across every 0.5s sample without exposing edges or flipping near-center labels in %s',
+    'keeps the overlay camera still (FX2 1a: no drift/push-in) without exposing edges or flipping near-center labels in %s',
     (label, layout) => {
       const totalFrames = 373;
       const fps = 30;
@@ -437,11 +437,9 @@ describe('Anatomy3DScene', () => {
         const motion = computeAnatomy3DCameraMotion(f, totalFrames, fps, layout, baseVp, 1920, 1080);
         const vp = applyAnatomy3DCameraMotion(baseVp, motion);
 
-        // Motion must never stall across any 0.5s interval.
-        const displacement =
-          Math.hypot(vp.videoBox.left - prevVp.videoBox.left, vp.videoBox.top - prevVp.videoBox.top) +
-          Math.abs(vp.videoBox.width - prevVp.videoBox.width);
-        expect(displacement).toBeGreaterThan(2);
+        // FX2 (bác sĩ 2026-12-12, 1a): no continuous camera drift or slow zoom between samples.
+        expect(vp.videoBox).toEqual(prevVp.videoBox);
+        expect(vp.scale).toBe(prevVp.scale);
 
         // Video layer must stay seamlessly covering the horizontal viewport with no exposed edge seams.
         expect(vp.videoBox.left).toBeLessThanOrEqual(0.01);

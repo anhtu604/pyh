@@ -13,15 +13,16 @@ export const CUE_ACTIONS = ['fat', 'inflame', 'fibrose'] as const;
  * Yellow droplets remain intracellular; extracellular matrix never replaces fat.
  * Normal, steatosis, injury and matrix are selectable illustrations, not a prognosis.
  */
-export const hepaticGeometry = (state: OrganProps['state'], severity: number, frame: number, fps: number) => {
+// FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+export const hepaticGeometry = (state: OrganProps['state'], severity: number, _frame: number, _fps: number) => {
   const level = state === 'normal' ? 0 : Math.max(0, Math.min(1, severity));
   return {
     dropletRadius: 13 + Math.min(level, 0.3) * 60,
     injury: level >= 0.5,
     matrix: level >= 0.8,
     incomingParticles: level > 0 ? 5 : 2,
-    flow: ((frame / Math.max(1, fps)) * 30) % 100,
-    signal: 0.65 + 0.25 * Math.sin(frame / Math.max(1, fps) * Math.PI),
+    flow: 50,
+    signal: 0.8,
   };
 };
 

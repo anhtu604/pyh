@@ -27,15 +27,16 @@ export const CUE_ACTIONS = ['recycle', 'waste', 'withdraw'] as const;
 export const energyProteinGeometry = (
   state: OrganProps['state'],
   severity: number,
-  frame: number,
-  fps: number,
+  _frame: number,
+  _fps: number,
   cues?: Record<string, number>,
 ) => {
   const level = state === 'normal' ? 0 : Math.max(0, Math.min(1, severity));
   const active = (key: string) => (cues ? Math.max(0, Math.min(1, cues[key] ?? 0)) : 1);
   const energyDeficit = level * Math.max(active('waste'), active('withdraw'));
   const synthesisActive = 1 - energyDeficit * 0.7;
-  const phase = ((frame / Math.max(1, fps)) * 0.2) % 1;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  const phase = 0.5;
   return {energyDeficit, synthesisActive, phase};
 };
 

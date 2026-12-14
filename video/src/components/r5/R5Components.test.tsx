@@ -508,7 +508,8 @@ describe('ZoomChain', () => {
     });
     expect(f220Geom.landmarkBoxes[2].visible).toBe(true);
     expect(f220Geom.landmarkBoxes[2].active).toBe(true);
-    expect(f220Geom.camera.scale).toBeGreaterThan(1);
+    // FX2 (bác sĩ 2026-12-12, 1a): the hold no longer creeps in; zoom happens only at the tier change.
+    expect(f220Geom.camera.scale).toBe(1);
   });
 
   it('hides timed overview landmarks during zoom phase and maps storyboard scale_bar tiers by active landmark', () => {
@@ -1260,7 +1261,7 @@ describe('StoryShot', () => {
   it.each([
     ['16:9', LAYOUTS.youtube_long],
     ['9:16', LAYOUTS.vertical_clip],
-  ] as const)('renders licensed asset with frame-driven push-in/pan and no text in %s', (label, layout) => {
+  ] as const)('renders licensed asset that fades in and then stays still (FX2 1a, no push-in/pan) and no text in %s', (label, layout) => {
     const shot = makeShot({
       id: 'SH-STORY-ASSET',
       kind: 'story',
@@ -1278,8 +1279,7 @@ describe('StoryShot', () => {
     );
 
     expect(earlyGeom.mode).toBe('asset');
-    expect(lateGeom.motion.scale).toBeGreaterThan(earlyGeom.motion.scale);
-    expect(lateGeom.motion.tx).not.toBe(earlyGeom.motion.tx);
+    expect(lateGeom.motion).toEqual(earlyGeom.motion);
     expect(html).toContain('data-r5-component="StoryShot"');
     expect(html).toContain(`data-layout="${label}"`);
     expect(html).toContain('data-story-mode="asset"');
@@ -1295,7 +1295,7 @@ describe('StoryShot', () => {
   it.each([
     ['16:9', LAYOUTS.youtube_long],
     ['9:16', LAYOUTS.vertical_clip],
-  ] as const)('falls back to scene mascot with gentle breathing/tilt when no asset is present in %s', (label, layout) => {
+  ] as const)('falls back to scene mascot that stays still (FX2 1a, no breathing/tilt loop) when no asset is present in %s', (label, layout) => {
     const shot = makeShot({
       id: 'SH-STORY-MASCOT',
       kind: 'story',
@@ -1315,8 +1315,9 @@ describe('StoryShot', () => {
 
     expect(geomA.mode).toBe('mascot');
     expect(geomA.mascotBox).not.toBeNull();
-    expect(geomB.motion.ty).not.toBe(geomA.motion.ty);
-    expect(geomB.motion.rotateDeg).not.toBe(geomA.motion.rotateDeg);
+    expect(geomB.motion.ty).toBe(geomA.motion.ty);
+    expect(geomB.motion.rotateDeg).toBe(geomA.motion.rotateDeg);
+    expect(geomB.motion.scale).toBe(geomA.motion.scale);
     expect(html).toContain('data-story-mode="mascot"');
     expect(html).toContain('data-story-mascot="true"');
     expect(html).toContain('static://assets/brand/mascot/explain.png');
@@ -1443,7 +1444,7 @@ describe('StoryShot', () => {
     ['16:9', LAYOUTS.youtube_long],
     ['9:16', LAYOUTS.vertical_clip],
   ] as const)(
-    'renders declared sceneVisual with push-in/pan motion and optional mascot badge when shot.asset_paths is empty in %s',
+    'renders declared sceneVisual that stays still (FX2 1a) with optional mascot badge when shot.asset_paths is empty in %s',
     (label, layout) => {
       const storyShot = makeShot({
         id: 'SH-STORY-VISUAL',
@@ -1487,8 +1488,7 @@ describe('StoryShot', () => {
       expect(earlyGeom.mode).toBe('asset');
       expect(earlyGeom.isSceneVisual).toBe(true);
       expect(earlyGeom.mascotBox).not.toBeNull();
-      expect(lateGeom.motion.scale).toBeGreaterThan(earlyGeom.motion.scale);
-      expect(lateGeom.motion.tx).not.toBe(earlyGeom.motion.tx);
+      expect(lateGeom.motion).toEqual(earlyGeom.motion);
       expect(html).toContain('data-story-mode="asset"');
       expect(html).toContain('data-story-scene-visual="true"');
       expect(html).toContain('static://assets/illustrations/dining-table-rice.png');

@@ -176,6 +176,23 @@ entries:
   trial_id: cb6feff17a2f4a39b870e7d3d2a5a2b3
   evidence_hash: 61a1f75211a1531dd329f256460220032f6f1ef27b27f3117408d51901ce8b22
   scope: channel
+- id: fx2-1a-2a-20261212
+  stage: 2
+  version: 1
+  text: 'Chuẩn hình FX2 (bác sĩ chọn 2026-12-12 khi từ chối PYH-006). 1a — Nói đến đâu
+    hiện đến đó, rồi đứng yên: mỗi thành phần hình chỉ xuất hiện đúng lúc lời đọc nhắc
+    tới (hiệu ứng vào ngắn được giữ), sau đó ĐỨNG YÊN; không drift, không loop kiểu ảnh
+    gif, không lắc/nhịp đập/xoay/phóng chậm liên tục. Trang hoặc cảnh giữ yên lâu chỉ
+    là CẢNH BÁO ở cổng video (ghi cảnh + mốc thời gian), không bao giờ chặn và không
+    được thêm chuyển động hay thẻ chữ để lấp. Thay thế phần drift/build-up của 3D.54.
+    2a — Ảnh giải phẫu có nguồn: cảnh cơ chế/giải phẫu ưu tiên ảnh giấy phép mở (Servier
+    Medical Art CC BY, NIAID PD, Wikimedia CC0/CC BY) trong library/medanim/, có ghi
+    tác giả + giấy phép + ngày lấy trên thẻ nguồn; chỉ dùng mục bác sĩ đã duyệt danh
+    sách. Chủ đề thiếu ảnh đã duyệt thì ghi vào báo cáo bước, không tự thay bằng nguồn
+    chưa duyệt.'
+  source: 'Quyết định bác sĩ 2026-12-12 (từ chối PYH-006), ghi theo brief FX2'
+  accepted_at: '2026-12-12'
+  scope: channel
 feedback_scope: Only chung and matching project slug; history preserved.
 quality_standards:
 - name: pyh_r5_quality_v1

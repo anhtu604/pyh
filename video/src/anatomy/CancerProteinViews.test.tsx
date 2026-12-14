@@ -26,9 +26,9 @@ describe('protein metabolism diagrams',()=>{
   expect(wasting.loss).toBe(.8);expect(wasting.inflammation).toBe(0);
   expect(Axis.proteinGeometry('diseased',2,0,30).loss).toBe(1);
  });
- it('animates flow by frame while keeping tissue loss qualitative and bounded',()=>{
+ it('keeps flow particles still across frames (FX2 1a) while keeping tissue loss qualitative and bounded',()=>{
   const a=Axis.proteinGeometry('diseased',.5,0,30),b=Axis.proteinGeometry('diseased',.5,90,30);
-  expect(a.phase).not.toBe(b.phase);expect(a.loss).toBe(b.loss);
+  expect(a.phase).toBe(b.phase);expect(a.loss).toBe(b.loss);
   expect(b.phase).toBeGreaterThanOrEqual(0);expect(b.phase).toBeLessThan(1);
  });
  it('renders distinct anatomical scales and moving processes without invented data',()=>{
@@ -36,7 +36,7 @@ describe('protein metabolism diagrams',()=>{
    frame=0;const first=renderToStaticMarkup(<Component state="diseased" severity={.7}/>);
    frame=90;const next=renderToStaticMarkup(<Component state="diseased" severity={.7}/>);
    expect(first).toContain(`data-view="${view}"`);expect(first).not.toMatch(/<linearGradient|<radialGradient|<filter/);
-   if(view!=='section')expect(next).not.toBe(first);
+   expect(next).toBe(first); // FX2 1a: đứng yên giữa các khung khi cue không đổi
    if(view==='section')expect((first.match(/<circle/g)||[]).length).toBeGreaterThan(30);
    else expect(first).toContain('data-process-arrow');
   }

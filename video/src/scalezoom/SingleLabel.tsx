@@ -338,6 +338,7 @@ export const SingleLabelOverlay: React.FC<SingleLabelOverlayProps> = ({
   const cardBg = surfaceCardBackgroundHex(surface);
   const ringAccent = ENTITY_COLORS.warning_threshold.hex; // yellow
   const secondaryStroke = ENTITY_COLORS.blood_flow.hex; // teal
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp. (pulsePhase do ScaleZoomStage truyền hằng 0)
   const haloRadius = 18 + Math.sin(pulsePhase * Math.PI * 2) * 5;
   const haloOpacity = 0.42 - Math.sin(pulsePhase * Math.PI * 2) * 0.14;
 

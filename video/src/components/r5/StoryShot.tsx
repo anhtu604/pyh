@@ -9,9 +9,7 @@ import {
   isPortraitLayout,
   R5_MAX_SIMULTANEOUS_LABELS,
   R5_PALETTE,
-  r5Clamp01,
   r5EaseOut,
-  r5Lerp,
   r5PortraitContentBottom,
   resolveR5Layout,
   type R5LayoutInput,
@@ -108,7 +106,6 @@ export const computeStoryShotGeometry = (
   const duration = Math.max(1, props.shot.end_frame - props.shot.start_frame);
   const rawFrame = props.frame ?? props.shot.start_frame;
   const localFrame = Math.max(0, Math.min(duration, rawFrame - props.shot.start_frame));
-  const progress = r5Clamp01(localFrame / duration);
   const opacity = Number((0.92 + 0.08 * r5EaseOut(localFrame / 10)).toFixed(3));
 
   const resolvedAsset = matchLicensedAsset(props.shot, props.assets);
@@ -198,23 +195,9 @@ export const computeStoryShotGeometry = (
     };
   }
 
-  // Pure frame-driven storytelling motion: slow push-in/pan for assets, gentle breath/tilt for mascot.
-  const motion =
-    mode === 'asset'
-      ? {
-          scale: r5Lerp(1.0, 1.07, progress),
-          tx: r5Lerp(portrait ? -10 : -18, portrait ? 10 : 18, progress),
-          ty: r5Lerp(6, -6, progress),
-          rotateDeg: 0,
-          opacity,
-        }
-      : {
-          scale: 1 + Math.sin(localFrame * 0.08) * 0.015,
-          tx: 0,
-          ty: Math.sin(localFrame * 0.08) * 5,
-          rotateDeg: Math.sin(localFrame * 0.05) * 1.4,
-          opacity,
-        };
+  // FX2 (bác sĩ 2026-12-12, 1a): no slow push-in/pan for assets and no breathing/tilt loop for the
+  // mascot. The shot fades in (opacity, ~10 frames) and then stays still.
+  const motion = {scale: 1, tx: 0, ty: 0, rotateDeg: 0, opacity};
 
   const activeLabels = props.shot.text_windows
     .filter((w) => w.kind === 'label' && rawFrame >= w.start_frame && rawFrame < w.end_frame)
@@ -256,7 +239,8 @@ export const computeStoryShotGeometry = (
 
 /**
  * Pure storytelling R5 shot (narration + visual, no slide text/data).
- * Priority: licensed asset in shot.asset_paths (slow push-in/pan) -> declared scene visual (slow push-in/pan, with optional mascot corner badge) -> scene mascot (gentle breath/tilt).
+ * Priority: licensed asset in shot.asset_paths -> declared scene visual (with optional mascot corner badge) -> scene mascot.
+ * FX2 1a: every variant fades in and then stays still (no push-in/pan, no breathing/tilt).
  * Never renders an empty frame; fails closed if none of licensed asset, scene visual, or mascot is available.
  */
 export const StoryShot: React.FC<StoryShotProps> = ({
@@ -284,7 +268,6 @@ export const StoryShot: React.FC<StoryShotProps> = ({
   });
 
   const haloSize = portrait ? 680 : 760;
-  const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
 
   return (
     <AbsoluteFill
@@ -347,7 +330,6 @@ export const StoryShot: React.FC<StoryShotProps> = ({
             width: geom.mascotBox.width,
             height: geom.mascotBox.height,
             opacity: geom.motion.opacity,
-            transform: `translateY(${(Math.sin(localFrame * 0.08) * 3).toFixed(2)}px)`,
             filter: 'drop-shadow(0 8px 18px rgba(18, 48, 74, 0.22))',
           }}
         >

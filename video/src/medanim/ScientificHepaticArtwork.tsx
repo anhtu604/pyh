@@ -77,7 +77,9 @@ const SingleHepaticArtwork: React.FC<{
 }> = ({subject, state, severity, cueProgress, lightBackground, compact, frame, fps}) => {
   const level = state === 'normal' ? 0 : clamp01(severity);
   const ink = lightBackground ? brand.navy : brand.off_white;
-  const flowPhase = ((frame / Math.max(1, fps)) * 36) % 100;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  // Hồng cầu trong xoang đặt cố định (frame/fps giữ trong props để không đổi API).
+  const flowPhase = 0;
 
   const cue = (name: string) => clamp01(cueProgress?.[name] ?? (level > 0 ? level : 0));
   const leakActive = state === 'diseased' && (cueProgress ? cue('leak') > 0 : level > 0);

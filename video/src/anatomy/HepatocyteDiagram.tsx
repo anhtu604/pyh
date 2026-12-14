@@ -15,7 +15,8 @@ export const hepaticMechanics = (state: OrganProps['state'], severity: number, f
   const p = (key: string) => {const x = clamp(cues ? (cues[key] ?? 0) : frame / fps / 5); return x * x * (3 - 2 * x);};
   const d = state === 'diseased' ? clamp(severity) : 0;
   return {
-    flow: (frame / fps * 24) % 80,
+    // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+    flow: 40,
     leak: d * p('leak'),
     toxic: d * p('toxic'),
     bile: d * p('block'),

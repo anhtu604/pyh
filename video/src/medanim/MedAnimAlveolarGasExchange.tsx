@@ -112,9 +112,10 @@ const LungOverviewScene: React.FC = () => {
   );
 };
 
+// FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+// Phế nang không còn 'thở' phập phồng liên tục.
 const AlveoliDetailScene: React.FC = () => {
-  const frame = useCurrentFrame();
-  const pulse = Math.sin((frame / 30) * Math.PI * 1.4) * 0.015;
+  const pulse = 0;
   return (
     <AbsoluteFill data-medanim-scene="alveoli-detail">
       <div
@@ -197,7 +198,8 @@ const GasBarrierDiagram: React.FC<{
   const rbcSize = 74;
 
   const rbcOffsets = [0, 1, 2, 3, 4].map((i) => {
-    const prog = ((frame * (edemaMode ? 1.8 : 2.6) + i * 240) % (box.width - 120)) / (box.width - 120);
+    // Hồng cầu đặt cố định, rải đều trong mao mạch (không chạy vòng).
+    const prog = ((i * 240) % (box.width - 120)) / (box.width - 120);
     const x = box.left + 60 + prog * (box.width - 140);
     const oxygenated = !edemaMode && prog > 0.38 && frame >= 480;
     return {i, x, prog, oxygenated};
@@ -205,21 +207,20 @@ const GasBarrierDiagram: React.FC<{
 
   // Gas particles: O2 flows downward into capillary; CO2 flows upward into alveolar space.
   const o2Particles = Array.from({length: 6}, (_, i) => {
-    const cycle = ((frame - 360 + i * 16) % 72) / 72;
-    const clamped = cycle < 0 ? 0 : cycle;
+    // Đi một lượt từ phế nang vào mao mạch (so le theo chỉ số) rồi đứng yên tại đích.
+    const clamped = clamp01((frame - 360 - i * 16) / 72);
     const baseX = box.left + 150 + i * ((box.width - 320) / 5);
     const targetY = edemaMode ? epiY + 80 + interstitialThickness * 0.45 : endoY + 58;
     const y = frame < 360 ? epiY - 90 : lerp(epiY - 85, targetY, smoothstep(clamped));
-    const opacity = frame < 360 ? 0 : Math.sin(clamped * Math.PI);
+    const opacity = frame < 360 ? 0 : clamp01(clamped * 4);
     return {i, x: baseX, y, opacity};
   });
 
   const co2Particles = Array.from({length: 5}, (_, i) => {
-    const cycle = ((frame - 375 + i * 19) % 76) / 76;
-    const clamped = cycle < 0 ? 0 : cycle;
+    const clamped = clamp01((frame - 375 - i * 19) / 76);
     const baseX = box.left + 210 + i * ((box.width - 420) / 4);
     const y = frame < 375 ? endoY + 52 : lerp(endoY + 55, epiY - 120, smoothstep(clamped));
-    const opacity = frame < 375 ? 0 : Math.sin(clamped * Math.PI);
+    const opacity = frame < 375 ? 0 : clamp01(clamped * 4);
     return {i, x: baseX, y, opacity};
   });
 

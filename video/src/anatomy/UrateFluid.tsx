@@ -41,7 +41,7 @@ export const UrateFluid: React.FC<OrganProps> = ({state, severity, cueProgress, 
     g.length = 8 + 62 * g.growth * g.level;
   }
   const deposits = g.level * (cueProgress ? cue('deposit') : 1);
-  const driftPhase = (frame / Math.max(1, fps)) * 0.75;
+  // FX2 (bác sĩ 2026-12-12, 1a): hạt hòa tan đứng yên, không trôi lặp theo thời gian.
 
   return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img"
     aria-label="Synovial joint section with magnified urate in fluid" data-state={state} data-severity={g.level}>
@@ -174,8 +174,8 @@ export const UrateFluid: React.FC<OrganProps> = ({state, severity, cueProgress, 
     <g data-layer="dissolved-urate" fill={brand.teal}>
       {Array.from({length: 32}, (_, i) => {
         const angle = i * 2.4, radius = 18 + 76 * Math.sqrt(i / 31);
-        const cx = 414 + radius * Math.cos(angle) + 2.6 * Math.sin(driftPhase + i);
-        const cy = 170 + radius * Math.sin(angle) + 2.6 * Math.cos(driftPhase + i);
+        const cx = 414 + radius * Math.cos(angle) + 2.6 * Math.sin(i);
+        const cy = 170 + radius * Math.sin(angle) + 2.6 * Math.cos(i);
         return <g key={i}>
           <circle r="4.2" cx={cx} cy={cy} fill={c.cartilageShade} opacity="0.45"/>
           <circle r="2.6" cx={cx} cy={cy} fill={c.cartilageLight}/>

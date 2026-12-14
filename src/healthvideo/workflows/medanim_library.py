@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -18,7 +20,7 @@ from healthvideo.domain.medanim_library import (
     MedAnimRejectionRecord,
     validate_safe_relative_path,
 )
-from healthvideo.storage.files import read_yaml, sha256_file
+from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
 from healthvideo.storage.immutable import write_yaml_once
 from healthvideo.visuals.medanim_assets import assert_safe_path, load_asset_catalog
 
@@ -384,9 +386,10 @@ def list_medanim_library(root: Path) -> list[dict[str, Any]]:
             _assert_inside(lib_root, child)
         except ValueError:
             continue
-        if not (child / "animation.yaml").is_file():
-            continue
-        entries.append(inspect_medanim_entry(root, child))
+        if (child / "animation.yaml").is_file():
+            entries.append(inspect_medanim_entry(root, child))
+        elif _is_still_entry_dir(child):
+            entries.append(inspect_medanim_still_entry(root, child))
     return entries
 
 
@@ -467,6 +470,10 @@ def approve_medanim_entry(
 
     entry_dir = _entry_dir(root, anim_id)
     animation_path = entry_dir / "animation.yaml"
+    if _is_still_entry_dir(entry_dir):
+        return _approve_still_entry(
+            root, entry_dir, reviewer=clean_reviewer, note=note, reviewed_at=reviewed_at,
+        )
     if animation_path.is_symlink() or not animation_path.is_file():
         raise LookupError(f"Thiếu animation.yaml cho {anim_id!r}")
 
@@ -546,15 +553,18 @@ def reject_medanim_entry(
 
     entry_dir = _entry_dir(root, anim_id)
     animation_path = entry_dir / "animation.yaml"
-    if animation_path.is_symlink() or not animation_path.is_file():
-        raise LookupError(f"Thiếu animation.yaml cho {anim_id!r}")
-
-    content_sha256 = _content_sha256(animation_path)
-    try:
-        raw_yaml = read_yaml(animation_path)
-    except (OSError, ValueError, TypeError, yaml.YAMLError):
-        raw_yaml = {}
-    asset_sha256 = _best_effort_disk_hashes(root, entry_dir, anim_id, raw_yaml)
+    if _is_still_entry_dir(entry_dir):
+        content_sha256 = sha256_file(entry_dir / _STILL_CATALOG)
+        asset_sha256 = _still_disk_hashes(entry_dir)
+    else:
+        if animation_path.is_symlink() or not animation_path.is_file():
+            raise LookupError(f"Thiếu animation.yaml cho {anim_id!r}")
+        content_sha256 = _content_sha256(animation_path)
+        try:
+            raw_yaml = read_yaml(animation_path)
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            raw_yaml = {}
+        asset_sha256 = _best_effort_disk_hashes(root, entry_dir, anim_id, raw_yaml)
 
     approval_path = entry_dir / "doctor-approval.yaml"
     if approval_path.is_symlink():
@@ -574,3 +584,549 @@ def reject_medanim_entry(
     rejection_path = _unique_history_path(entry_dir, reviewed_at, "rejected")
     write_yaml_once(rejection_path, record.model_dump(mode="json"))
     return record
+
+
+# ---------------------------------------------------------------------------
+# Bộ ảnh tĩnh có giấy phép: thư mục chỉ có ``assets.yaml`` (vd. hiv-exposure).
+# Duyệt bằng đúng cơ chế hoạt cảnh: ``doctor-approval.yaml`` (PIN bác sĩ) gắn
+# content_sha256 = SHA-256 của assets.yaml và asset_sha256 = SHA-256 từng ảnh.
+
+_STILL_CATALOG = "assets.yaml"
+
+
+def _is_still_entry_dir(entry_dir: Path) -> bool:
+    """Return True for a licensed still-image set (``assets.yaml`` without ``animation.yaml``)."""
+    animation = entry_dir / "animation.yaml"
+    catalog = entry_dir / _STILL_CATALOG
+    return (
+        not animation.exists()
+        and not animation.is_symlink()
+        and not catalog.is_symlink()
+        and catalog.is_file()
+    )
+
+
+def _verify_still_assets(
+    entry_dir: Path, records: tuple[Any, ...],
+) -> tuple[dict[str, str], dict[str, bool], list[str]]:
+    """Check each image next to ``assets.yaml`` exists, stays inside and matches its SHA-256."""
+    actual: dict[str, str] = {}
+    ok: dict[str, bool] = {}
+    errors: list[str] = []
+    for record in records:
+        target = entry_dir.joinpath(*PurePosixPath(record.file).parts)
+        if target.is_symlink():
+            errors.append(f"Ảnh là symlink không hợp lệ: {record.file}")
+            ok[record.file] = False
+            continue
+        try:
+            resolved = _assert_inside(entry_dir, target)
+        except ValueError as exc:
+            errors.append(str(exc))
+            ok[record.file] = False
+            continue
+        if not resolved.is_file():
+            errors.append(f"Thiếu file ảnh {record.file!r} trong library/medanim/{entry_dir.name}/")
+            ok[record.file] = False
+            continue
+        digest = sha256_file(resolved)
+        actual[record.file] = digest
+        ok[record.file] = digest == record.sha256
+        if not ok[record.file]:
+            errors.append(f"SHA-256 không khớp cho {record.file!r}: khai báo {record.sha256}, thực tế {digest}")
+        if record.retrieved_at is None:
+            errors.append(f"Ảnh {record.id} thiếu retrieved_at (ngày lấy)")
+    return actual, ok, errors
+
+
+def _still_disk_hashes(entry_dir: Path) -> dict[str, str]:
+    """Best-effort current hashes of files declared by ``assets.yaml`` (for rejection records)."""
+    try:
+        raw = read_yaml(entry_dir / _STILL_CATALOG)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return {}
+    items = raw.get("assets") if isinstance(raw, dict) else None
+    result: dict[str, str] = {}
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("file"), str):
+            continue
+        try:
+            rel = validate_safe_relative_path(item["file"])
+            target = entry_dir.joinpath(*PurePosixPath(rel).parts)
+            if target.is_symlink():
+                continue
+            resolved = _assert_inside(entry_dir, target)
+        except ValueError:
+            continue
+        if resolved.is_file():
+            result[rel] = sha256_file(resolved)
+    return result
+
+
+def inspect_medanim_still_entry(root: Path, entry_dir: Path) -> dict[str, Any]:
+    """Validate a still-image set and compute its doctor approval status like an animation entry."""
+    del root  # Still images live next to assets.yaml; no video/public mirror is involved.
+    anim_id = entry_dir.name
+    catalog_path = entry_dir / _STILL_CATALOG
+    approval_path = entry_dir / "doctor-approval.yaml"
+    errors: list[str] = []
+    try:
+        content_sha256 = sha256_file(catalog_path)
+    except OSError as exc:
+        content_sha256 = ""
+        errors.append(f"Không đọc được assets.yaml: {exc}")
+    records: tuple[Any, ...] = ()
+    try:
+        records = load_asset_catalog(catalog_path)
+    except (OSError, ValueError, TypeError, yaml.YAMLError) as exc:
+        errors.append(f"assets.yaml không hợp lệ: {exc}")
+    if records:
+        actual_hashes, asset_ok, asset_errors = _verify_still_assets(entry_dir, records)
+        errors.extend(asset_errors)
+    else:
+        actual_hashes, asset_ok = _still_disk_hashes(entry_dir), {}
+
+    approval_record: MedAnimApprovalRecord | None = None
+    approval_parse_error: str | None = None
+    has_approval_file = approval_path.is_file()
+    if has_approval_file:
+        try:
+            approval_record = MedAnimApprovalRecord.model_validate(read_yaml(approval_path))
+        except (OSError, ValueError, TypeError, yaml.YAMLError) as exc:
+            approval_parse_error = f"doctor-approval.yaml không hợp lệ: {exc}"
+            errors.append(approval_parse_error)
+    rejection_record = _latest_rejection(entry_dir)
+
+    reapproval_reasons: list[str] = []
+    if has_approval_file:
+        if approval_parse_error is not None or approval_record is None:
+            reapproval_reasons.append(approval_parse_error or "Bản duyệt trước không đọc được")
+        elif not records:
+            reapproval_reasons.append("assets.yaml đã thay đổi hoặc không hợp lệ sau khi duyệt")
+        else:
+            if approval_record.anim_id != anim_id:
+                reapproval_reasons.append("Mã thư mục ảnh không khớp bản duyệt")
+            if approval_record.content_sha256 != content_sha256:
+                reapproval_reasons.append("assets.yaml đã thay đổi sau khi bác sĩ duyệt")
+            if approval_record.asset_sha256 != actual_hashes:
+                reapproval_reasons.append("Ảnh đã thay đổi sau khi bác sĩ duyệt")
+            if errors:
+                reapproval_reasons.append("Một hoặc nhiều ảnh thiếu, lệch SHA-256 hoặc thiếu ngày lấy")
+        status = "approved" if not reapproval_reasons else "needs_reapproval"
+    elif errors:
+        status = "invalid"
+    elif (
+        rejection_record is not None
+        and rejection_record.content_sha256 == content_sha256
+        and rejection_record.asset_sha256 == actual_hashes
+    ):
+        status = "rejected"
+    else:
+        status = "pending"
+
+    raster = [
+        record.file for record in records
+        if PurePosixPath(record.file).suffix.lower() in _PREVIEW_EXTENSIONS
+    ]
+    return {
+        "schema_version": "1.0",
+        "kind": "still_assets",
+        "id": anim_id,
+        "title": anim_id,
+        "category": "",
+        "summary": f"Bộ {len(records)} ảnh tĩnh có giấy phép (assets.yaml), không có hoạt cảnh.",
+        "target_duration_seconds": 0,
+        "compositions": {},
+        "sources": [],
+        "steps": [],
+        "medical_audit": None,
+        "open_issues": [],
+        "assets": [
+            {**record.model_dump(mode="json"), "hash_ok": asset_ok.get(record.file, False)}
+            for record in records
+        ],
+        "preview_frames": _preview_items(entry_dir, anim_id, raster),
+        "status": status,
+        "approved": status == "approved",
+        "content_sha256": content_sha256,
+        "asset_sha256": actual_hashes,
+        "approval": approval_record.model_dump(mode="json") if approval_record is not None else None,
+        "rejection": rejection_record.model_dump(mode="json") if rejection_record is not None else None,
+        "reapproval_reasons": reapproval_reasons,
+        "errors": errors,
+    }
+
+
+def _approve_still_entry(
+    root: Path,
+    entry_dir: Path,
+    *,
+    reviewer: str,
+    note: str,
+    reviewed_at: datetime,
+) -> MedAnimApprovalRecord:
+    """Doctor approval (PIN already verified) bound to assets.yaml bytes and every image hash."""
+    del root
+    anim_id = entry_dir.name
+    records = load_asset_catalog(entry_dir / _STILL_CATALOG)
+    actual_hashes, _, asset_errors = _verify_still_assets(entry_dir, records)
+    if asset_errors:
+        raise ValueError("Không thể duyệt vì kiểm tra ảnh thất bại: " + "; ".join(asset_errors))
+    content_sha256 = sha256_file(entry_dir / _STILL_CATALOG)
+    asset_sha256 = {record.file: actual_hashes[record.file] for record in records}
+    approval_path = entry_dir / "doctor-approval.yaml"
+    if approval_path.is_symlink():
+        raise ValueError("doctor-approval.yaml không được là symlink")
+    if approval_path.exists():
+        try:
+            existing = MedAnimApprovalRecord.model_validate(read_yaml(approval_path))
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            existing = None
+        if (
+            existing is not None
+            and existing.anim_id == anim_id
+            and existing.content_sha256 == content_sha256
+            and existing.asset_sha256 == asset_sha256
+        ):
+            raise FileExistsError(f"Bộ ảnh {anim_id!r} đã được duyệt cho phiên bản hiện tại.")
+        superseded = _unique_history_path(entry_dir, reviewed_at, "superseded-approval")
+        os.replace(approval_path, superseded)
+    record = MedAnimApprovalRecord(
+        anim_id=anim_id,
+        reviewer=reviewer,
+        reviewed_at=reviewed_at,
+        content_sha256=content_sha256,
+        asset_sha256=asset_sha256,
+        note=str(note or "").strip(),
+    )
+    write_yaml_once(approval_path, record.model_dump(mode="json"))
+    return record
+
+
+# ---------------------------------------------------------------------------
+# Phân cảnh dùng ảnh có nguồn: khớp chủ đề, dàn ảnh đã duyệt, báo thiếu ảnh.
+
+MEDANIM_LIBRARY_REPORT = "reviews/medanim-library.yaml"
+
+# Từ khóa khớp chủ đề theo từng token trong mã thư mục/ảnh (tiếng Anh -> lời đọc tiếng Việt).
+_TERMS_BY_TOKEN: dict[str, tuple[str, ...]] = {
+    "hiv": ("hiv",),
+    "exposure": ("phơi nhiễm",),
+    "kidney": ("thận",),
+    "liver": ("gan",),
+    "enzyme": ("men gan", "alt", "ast"),
+    "alveolar": ("phế nang", "phổi"),
+    "alveoli": ("phế nang",),
+    "lung": ("phổi",),
+    "gas": ("trao đổi khí",),
+    "atherosclerotic": ("xơ vữa",),
+    "plaque": ("mảng xơ vữa",),
+    "macrophage": ("đại thực bào",),
+    "phagocytosis": ("thực bào",),
+    "skin": ("da", "biểu bì", "trung bì"),
+    "epidermis": ("biểu bì",),
+    "dermis": ("trung bì",),
+    "syringe": ("kim tiêm", "ống tiêm"),
+    "mucosa": ("niêm mạc",),
+    "epithelium": ("biểu mô", "niêm mạc"),
+    "squamous": ("biểu mô lát",),
+    "columnar": ("biểu mô trụ",),
+    "goblet": ("tế bào đài",),
+    "virion": ("virus", "vi rút"),
+    "blood": ("máu",),
+    "vessel": ("mạch máu",),
+    "red": ("hồng cầu",),
+    "lobule": ("tiểu thùy",),
+    "gallbladder": ("túi mật",),
+    "bile": ("mật",),
+    "digestive": ("tiêu hóa",),
+    "hepatocyte": ("tế bào gan",),
+    "hepatic": ("gan",),
+    "mitochondria": ("ty thể",),
+    "heart": ("tim",),
+    "muscle": ("cơ vân",),
+    "platelet": ("tiểu cầu",),
+    "monocyte": ("bạch cầu đơn nhân",),
+    "capillary": ("mao mạch",),
+    "erythrocyte": ("hồng cầu",),
+}
+_GENERIC_TOKENS = frozenset({
+    "anatomy", "exchange", "leak", "rupture", "cell", "section", "cross", "system",
+    "overview", "human", "niaid", "servier", "dbcls", "reactome", "bioicons", "assets",
+})
+
+
+def _norm_text(text: object) -> str:
+    return unicodedata.normalize("NFC", str(text or "")).casefold()
+
+
+def _has_term(normalized_text: str, term: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(term)}(?!\w)", normalized_text) is not None
+
+
+def _token_terms(identifier: str, *, raw_fallback: bool) -> tuple[str, ...]:
+    terms: list[str] = []
+    for token in str(identifier or "").casefold().split("-"):
+        if token in _TERMS_BY_TOKEN:
+            terms.extend(_TERMS_BY_TOKEN[token])
+        elif raw_fallback and token not in _GENERIC_TOKENS and len(token) >= 4 and token.isalpha():
+            terms.append(token)
+    return tuple(dict.fromkeys(_norm_text(term) for term in terms))
+
+
+def entry_topic_terms(entry_id: str) -> tuple[str, ...]:
+    """Keywords/organs (Vietnamese) a script must mention for a library entry to be relevant."""
+    return _token_terms(entry_id, raw_fallback=True)
+
+
+def revision_topic_text(revision_root: Path) -> str:
+    """Topic title/question and every narration line of the revision's script."""
+    parts: list[str] = []
+    for rel, keys in (("topic/card.yaml", ("title", "question")), ("script/script.yaml", ("title",))):
+        path = revision_root / rel
+        if not path.is_file():
+            continue
+        try:
+            data = read_yaml(path)
+        except (OSError, ValueError, TypeError, yaml.YAMLError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        parts.extend(str(data.get(key) or "") for key in keys)
+        for line in data.get("lines") or []:
+            if isinstance(line, dict):
+                parts.append(str(line.get("text") or ""))
+    return "\n".join(part for part in parts if part)
+
+
+_MATCH_ASSET_FIELDS = (
+    "id", "file", "attribution", "role", "author", "license", "license_url", "source_page", "retrieved_at",
+)
+
+
+def _match_item(root: Path, entry: dict[str, Any], hits: list[str], normalized: str) -> dict[str, Any]:
+    entry_id = str(entry.get("id"))
+    catalog = medanim_library_root(root) / entry_id / _STILL_CATALOG
+    assets = []
+    for asset in entry.get("assets") or []:
+        if not isinstance(asset, dict):
+            continue
+        key = str(asset.get("id") or PurePosixPath(str(asset.get("file") or "")).stem)
+        assets.append({
+            **{name: asset.get(name) for name in _MATCH_ASSET_FIELDS},
+            "matched_terms": [t for t in _token_terms(key, raw_fallback=False) if _has_term(normalized, t)],
+        })
+    return {
+        "id": entry_id,
+        "kind": entry.get("kind") or "animation",
+        "status": entry.get("status"),
+        "matched_terms": hits,
+        "catalog": f"library/medanim/{entry_id}/{_STILL_CATALOG}" if catalog.is_file() else None,
+        "compositions": entry.get("compositions") or {},
+        "assets": assets,
+    }
+
+
+def match_library_entries(
+    root: Path, text: str, *, entries: list[dict[str, Any]] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    """Split topic-matched library entries into doctor-approved and not-approved (unusable)."""
+    entries = list_medanim_library(root) if entries is None else entries
+    normalized = _norm_text(text)
+    approved: list[dict[str, Any]] = []
+    unapproved: list[dict[str, Any]] = []
+    for entry in entries:
+        hits = [term for term in entry_topic_terms(str(entry.get("id"))) if _has_term(normalized, term)]
+        if not hits:
+            continue
+        item = _match_item(root, entry, hits, normalized)
+        (approved if entry.get("status") == "approved" else unapproved).append(item)
+
+    def order(item: dict[str, Any]) -> tuple[int, str]:
+        return -len(item["matched_terms"]), item["id"]
+
+    return {"approved": sorted(approved, key=order), "unapproved": sorted(unapproved, key=order)}
+
+
+def _unapproved_assets_in_use(revision_root: Path, approved_sha: set[str]) -> list[dict[str, Any]]:
+    """Catalog images used by storyboard shots whose bytes are not in any approved library entry."""
+    board_path = revision_root / "storyboard/storyboard.yaml"
+    catalog_path = revision_root / "assets/r5/catalog.yaml"
+    if not board_path.is_file() or not catalog_path.is_file():
+        return []
+    try:
+        board = read_yaml(board_path)
+        catalog = read_yaml(catalog_path)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        return []
+    scenes_by_path: dict[str, list[str]] = {}
+    scenes = board.get("scenes") if isinstance(board, dict) else None
+    records = catalog.get("assets") if isinstance(catalog, dict) else None
+    for scene in scenes if isinstance(scenes, list) else []:
+        if not isinstance(scene, dict):
+            continue
+        for shot in scene.get("shots") or []:
+            for path in (shot.get("asset_paths") or []) if isinstance(shot, dict) else []:
+                if isinstance(path, str) and str(scene.get("id")) not in scenes_by_path.setdefault(path, []):
+                    scenes_by_path[path].append(str(scene.get("id")))
+    result = []
+    for record in records if isinstance(records, list) else []:
+        if not isinstance(record, dict) or record.get("file") not in scenes_by_path:
+            continue
+        if record.get("sha256") in approved_sha:
+            continue
+        result.append({
+            "id": record.get("id"),
+            "file": record.get("file"),
+            "author": record.get("author"),
+            "license": record.get("license"),
+            "scenes": scenes_by_path[record["file"]],
+        })
+    return result
+
+
+def build_library_report(
+    root: Path,
+    revision_root: Path,
+    *,
+    revision: str | None = None,
+    entries: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Approved/unapproved topic matches, missing-image flag and unapproved images in use."""
+    entries = list_medanim_library(root) if entries is None else entries
+    matches = match_library_entries(root, revision_topic_text(revision_root), entries=entries)
+    approved_sha = {
+        str(asset.get("sha256"))
+        for entry in entries if entry.get("status") == "approved"
+        for asset in entry.get("assets") or [] if isinstance(asset, dict) and asset.get("sha256")
+    }
+    missing = not matches["approved"]
+    in_use = _unapproved_assets_in_use(revision_root, approved_sha)
+    notes: list[str] = []
+    if missing:
+        pending = ", ".join(item["id"] for item in matches["unapproved"])
+        notes.append(
+            "Chủ đề chưa có ảnh thư viện được bác sĩ duyệt"
+            + (f" (khớp nhưng chưa duyệt: {pending})" if pending else "")
+            + "; cần luồng tìm ảnh mới có giấy phép mở và bác sĩ duyệt danh sách trước khi dùng."
+        )
+    if in_use:
+        notes.append(
+            "Storyboard đang dùng ảnh không thuộc mục thư viện đã duyệt: "
+            + ", ".join(str(item["id"]) for item in in_use)
+        )
+    return {
+        "schema_version": "1.0",
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "revision": revision or revision_root.name,
+        "approved_matches": matches["approved"],
+        "unapproved_matches": matches["unapproved"],
+        "missing_images": missing,
+        "unapproved_in_use": in_use,
+        "staged": [],
+        "notes": notes,
+    }
+
+
+def prepare_storyboard_library(root: Path, project_dir: Path, *, stage: bool = True) -> dict[str, Any]:
+    """Stage approved, topic-matched library images into ``assets/r5/catalog.yaml`` and write the report.
+
+    Staging reuses ``stage_r5_assets`` (license/provenance/SHA-256 checks, catalog merge)
+    so the catalog keeps its existing schema. Unapproved entries are never staged.
+    """
+    from healthvideo.storage.project_layout import resolve_project_layout
+    from healthvideo.workflows.adopt_r5 import r5_active, stage_r5_assets
+    from healthvideo.workflows.gate_review import MEDICAL_APPROVAL_ARTIFACT
+
+    layout = resolve_project_layout(project_dir)
+    revision_root = layout.artifact_root
+    report = build_library_report(root, revision_root, revision=layout.manifest.active_revision)
+    staged: list[dict[str, Any]] = []
+    notes: list[str] = list(report["notes"])
+    if stage and report["approved_matches"]:
+        if not r5_active(revision_root):
+            notes.append("Revision không dùng chuẩn R5: không dàn assets/r5/catalog.yaml, chỉ liệt kê ảnh đã duyệt.")
+        elif (revision_root / MEDICAL_APPROVAL_ARTIFACT).exists():
+            notes.append("Revision đã duyệt y khoa: không dàn thêm ảnh (cần mở lại cổng hoặc revision mới).")
+        else:
+            for item in report["approved_matches"]:
+                if not item["catalog"]:
+                    notes.append(f"{item['id']}: hoạt cảnh không có assets.yaml để dàn ảnh; dùng composition của mục.")
+                    continue
+                ids = [a["id"] for a in item["assets"] if a.get("id") and a.get("retrieved_at")]
+                if not ids:
+                    continue
+                try:
+                    result = stage_r5_assets(root, project_dir, catalog=Path(item["catalog"]), asset_ids=ids)
+                except (OSError, ValueError) as exc:
+                    notes.append(f"Không dàn được ảnh {item['id']}: {exc}")
+                    continue
+                staged.extend({**row, "library_entry": item["id"]} for row in result["staged"])
+    report["staged"] = staged
+    report["notes"] = notes
+    write_yaml_atomic(revision_root / MEDANIM_LIBRARY_REPORT, report)
+    return report
+
+
+def _credit_line(asset: dict[str, Any]) -> str:
+    bits = [str(asset.get("author") or "?"), str(asset.get("license") or "?")]
+    if asset.get("retrieved_at"):
+        bits.append(f"lấy ngày {asset['retrieved_at']}")
+    return " · ".join(bits)
+
+
+def library_prompt_block(report: dict[str, Any]) -> str:
+    """Markdown block for the storyboard_design agent: approved images, unusable entries, gaps."""
+    staged = {row.get("id"): row.get("file") for row in report.get("staged") or []}
+    rows = ["## Thư viện ảnh giải phẫu có nguồn (library/medanim) cho chủ đề này"]
+    approved = report.get("approved_matches") or []
+    if approved:
+        rows.append(
+            "Ảnh dưới đây đã được bác sĩ duyệt. Cảnh cơ chế/giải phẫu ưu tiên dùng các ảnh này, không dùng FLUX. "
+            "Tác giả, giấy phép, ngày lấy chỉ lấy từ catalog; không tự gõ credit."
+        )
+        for item in approved:
+            terms = ", ".join(item.get("matched_terms") or [])
+            rows.append(f"- Mục `{item['id']}` (khớp: {terms})")
+            for asset in item.get("assets") or []:
+                path = staged.get(asset.get("id"))
+                where = f"`{path}`" if path else f"`library/medanim/{item['id']}/{asset.get('file')}` (chưa dàn)"
+                name = asset.get("attribution") or asset.get("id") or asset.get("file")
+                hit = f" — khớp lời: {', '.join(asset['matched_terms'])}" if asset.get("matched_terms") else ""
+                rows.append(f"  - {where}: {name} — {_credit_line(asset)}{hit}. Dùng cho: {asset.get('role') or '—'}")
+    else:
+        rows.append(
+            "Chưa có mục thư viện nào được bác sĩ duyệt khớp chủ đề. Không tự chọn ảnh thư viện chưa duyệt; "
+            "xưởng đã ghi thiếu ảnh vào `" + MEDANIM_LIBRARY_REPORT + "`."
+        )
+    unapproved = report.get("unapproved_matches") or []
+    if unapproved:
+        rows.append(
+            "Mục khớp chủ đề nhưng CHƯA được bác sĩ duyệt (KHÔNG dùng): "
+            + ", ".join(f"`{item['id']}` ({item.get('status')})" for item in unapproved)
+        )
+    for note in report.get("notes") or []:
+        rows.append(f"- Ghi chú xưởng: {note}")
+    return "\n".join(rows)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """``python -m healthvideo.workflows.medanim_library <project>``: stage approved images, print block."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    if len(args) != 1:
+        print("Cách dùng: python -m healthvideo.workflows.medanim_library <thư mục project>", file=sys.stderr)
+        return 2
+    project_dir = Path(args[0]).resolve()
+    if project_dir.parent.name != "projects" or not (project_dir / "project.yaml").is_file():
+        print(f"Không phải thư mục project: {project_dir}", file=sys.stderr)
+        return 2
+    report = prepare_storyboard_library(project_dir.parent.parent, project_dir)
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(reconfigure):
+        reconfigure(encoding="utf-8")
+    print(library_prompt_block(report))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

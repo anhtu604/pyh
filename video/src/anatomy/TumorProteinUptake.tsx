@@ -12,10 +12,11 @@ export const LABELS = {
 };
 export const CUE_ACTIONS = ['recycle','inflammation','withdraw','waste'] as const;
 /** Qualitative tissue state, not a growth rate, clinical score, or treatment prediction. */
-export const proteinGeometry = (state:OrganProps['state'], severity:number, frame:number, fps:number, cues?:Record<string,number>) => {
+// FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+export const proteinGeometry = (state:OrganProps['state'], severity:number, _frame:number, _fps:number, cues?:Record<string,number>) => {
  const level=state==='normal'?0:Math.max(0,Math.min(1,severity));
  const active=(key:string)=>cues?Math.max(0,Math.min(1,cues[key]??0)):1;
- return {loss:level*active('waste'), inflammation:level*active('inflammation'), withdraw:level*active('withdraw'), phase:(frame/Math.max(1,fps)*.18)%1, recycling:1-level*.65*active('inflammation')};
+ return {loss:level*active('waste'), inflammation:level*active('inflammation'), withdraw:level*active('withdraw'), phase:0.5, recycling:1-level*.65*active('inflammation')};
 };
 export const TumorProteinUptake:React.FC<OrganProps> = ({state,severity,cueProgress,visibleLabels=[]}) => {
  const frame=useCurrentFrame(); const {fps}=useVideoConfig(); const g=proteinGeometry(state,severity,frame,fps,cueProgress);

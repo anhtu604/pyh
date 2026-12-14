@@ -726,8 +726,10 @@ def test_5_exhausted_unused_illustrations_routes_to_flux_flow_blocks_reuse_and_p
 
     assert not report.blocked
     assert prompts_seen and "Cảnh được giao sinh ảnh: S31, S37, S32" in prompts_seen[0]
-    # 3D.54: D1 cleared (<= 15%) and held PresentationPage build-up + split drift pass motion QA -> enters produce!
-    assert storyboard_design.r5_contract_findings(rev) == []
+    # D1 cleared (<= 15%). FX2 (1a): held still pages only add static-run WARNINGS; they never block -> enters produce!
+    remaining = storyboard_design.r5_contract_findings(rev)
+    assert [row for row in remaining if not storyboard_design.is_motion_warning(row)] == []
+    assert all(row["severity"] == "warning" for row in remaining)
     assert produce_calls == [project]
     approval = GateApprovalRecord.model_validate(read_yaml(rev / gate_review.MEDICAL_APPROVAL_ARTIFACT))
     assert gate_review.verify_approval_hashes(rev, approval)["valid"] is True

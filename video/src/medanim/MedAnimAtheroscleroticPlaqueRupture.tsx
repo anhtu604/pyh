@@ -96,7 +96,9 @@ const ArterialWallScene: React.FC<{box: Box; inMagnifier?: boolean}> = ({box, in
 
   const rbcOffsets = Array.from({length: 6}, (_, i) => {
     const span = box.width - 130;
-    const x = box.left + 40 + ((frame * (1 - thrombusT * 0.45) * 3.1 + i * (span / 6)) % span);
+    // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+    // Hồng cầu đặt cố định, rải đều trong lòng mạch (không chạy vòng).
+    const x = box.left + 40 + ((i * (span / 6)) % span);
     const distCenter = Math.abs(x - cx);
     const localRoof = distCenter < 260 ? domeLift * Math.cos((distCenter / 260) * (Math.PI / 2)) : 0;
     return {i, x, y: box.top + 86 + (i % 2) * 52 - localRoof * 0.25};

@@ -59,14 +59,14 @@ describe('anatomy geometry', () => {
     expect(severe.flowSpeed).toBeLessThan(normal.flowSpeed);
     expect(severe.cellCount).toBeGreaterThan(normal.cellCount);
   });
-  it('pulses less in a stiff artery and thickens the left ventricle', () => {
-    expect(arteryGeometry('normal', 0, 5, 30).outerRadius).not.toBe(arteryGeometry('normal', 0, 0, 30).outerRadius);
+  it('keeps artery and heart still across frames (FX2 1a) and thickens the left ventricle', () => {
+    expect(arteryGeometry('normal', 0, 5, 30).outerRadius).toBe(arteryGeometry('normal', 0, 0, 30).outerRadius);
     expect(heartGeometry('diseased', 1, 0, 30).wallThickness).toBeGreaterThan(heartGeometry('normal', 0, 0, 30).wallThickness);
     for (const Component of [ArterySection, Heart]) {
       clock.frame = 0;
       const first = renderToStaticMarkup(<Component state="diseased" severity={0.8} />);
       clock.frame = 5;
-      expect(renderToStaticMarkup(<Component state="diseased" severity={0.8} />)).not.toBe(first);
+      expect(renderToStaticMarkup(<Component state="diseased" severity={0.8} />)).toBe(first);
     }
   });
 });
@@ -215,11 +215,13 @@ describe('anterior heart regression', () => {
     expect(surface).toContain('data-heart-silhouette="true"');
     expect(surface).not.toContain('data-cutaway-chambers');
   });
-  it('contracts atria before ventricles and anchors ventricular squeeze at the apex', () => {
+  it('holds the heart at rest without beating (FX2 1a) and keeps the apex anchor', () => {
     const early = heartGeometry('normal', 0, 0, 30);
-    const ventricularBeat = heartGeometry('normal', 0, 6, 30);
-    expect(early.atrialScale).toBeLessThan(ventricularBeat.atrialScale);
-    expect(early.scaleY).toBeGreaterThan(ventricularBeat.scaleY);
+    const later = heartGeometry('normal', 0, 6, 30);
+    expect(later).toEqual(early);
+    expect(early.scaleX).toBe(1);
+    expect(early.scaleY).toBe(1);
+    expect(early.atrialScale).toBe(1);
     clock.frame = 6;
     expect(renderToStaticMarkup(<Heart state="normal" severity={0} />)).toContain('translate(365 510) scale(');
   });

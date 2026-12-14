@@ -1,5 +1,4 @@
 import React from 'react';
-import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {ENTITY_COLORS} from '../anatomy/entityColors';
 import {brand} from '../anatomy/palette';
 import type {Box} from '../layout';
@@ -77,9 +76,9 @@ export const MembraneMolecularCloseup: React.FC<MembraneMolecularCloseupProps> =
   severity,
   lightBackground = false,
 }) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const t = (frame / Math.max(1, fps)) * 0.45;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  // t cố định: enzyme thoát ra đứng ở các vị trí rải đều dọc lỗ thủng, không chạy vòng/nhấp nhô.
+  const t = 0;
   const leakStrength = state === 'diseased' ? Math.max(0.15, Math.min(1, severity)) : 0;
 
   const tissueHex = ENTITY_COLORS.tissue_normal.hex;
@@ -117,7 +116,7 @@ export const MembraneMolecularCloseup: React.FC<MembraneMolecularCloseupProps> =
     {x: 446, y: 168, scale: 0.9},
   ];
 
-  const flowShift = ((frame / Math.max(1, fps)) * 42) % 96;
+  const flowShift = 0;
 
   return (
     <svg

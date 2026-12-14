@@ -390,8 +390,10 @@ export const computeR5LiverLeakGeometry = (
     const padY = cellBox.height * 0.16;
     const homeX = cellBox.left + padX + spec.nx * (cellBox.width - padX * 2);
     const homeY = cellBox.top + padY + spec.ny * (cellBox.height - padY * 2);
-    const driftX = Math.sin(effectiveFrame * spec.fx + spec.phase) * spec.ax;
-    const driftY = Math.cos(effectiveFrame * spec.fy + spec.phase * 1.3) * spec.ay;
+    // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+    // Lệch tĩnh theo pha riêng của từng enzyme (giữ bố cục rải đều), không trôi theo thời gian.
+    const driftX = Math.sin(spec.phase) * spec.ax;
+    const driftY = Math.cos(spec.phase * 1.3) * spec.ay;
 
     let x = Math.max(cellBox.left + 28, Math.min(cellBox.left + cellBox.width - 28, homeX + driftX));
     let y = Math.max(cellBox.top + 28, Math.min(cellBox.top + cellBox.height - 28, homeY + driftY));
@@ -435,9 +437,9 @@ export const computeR5LiverLeakGeometry = (
         } else {
           const downstreamX = portrait
             ? r5Lerp(vesselEntryX, vesselBox.left + vesselBox.width - 72, t)
-            : vesselEntryX + Math.sin(effectiveFrame * 0.04 + idx) * 8;
+            : vesselEntryX + Math.sin(idx) * 8;
           const downstreamY = portrait
-            ? vesselEntryY + Math.cos(effectiveFrame * 0.04 + idx) * 8
+            ? vesselEntryY + Math.cos(idx) * 8
             : r5Lerp(vesselEntryY, vesselBox.top + 96 + (idx % 3) * 44, t);
           x = downstreamX;
           y = downstreamY;
@@ -446,7 +448,7 @@ export const computeR5LiverLeakGeometry = (
       }
     }
 
-    const rot = (effectiveFrame * (spec.kind === 'primary' ? 1.2 : -1.0) + spec.phase * 40) % 360;
+    const rot = (spec.phase * 40) % 360;
     return {
       id: spec.id,
       kind: spec.kind,
@@ -603,7 +605,8 @@ export const R5LiverLeakSignature: React.FC<R5LiverLeakSignatureProps> = ({
   const rbcCount = 5;
   const rbcs = resolvedAssets.rbc
     ? Array.from({length: rbcCount}, (_, i) => {
-        const t = ((effectiveFrame * 0.004 + i / rbcCount) % 1 + 1) % 1;
+        // Hồng cầu đặt cố định, rải đều (không chạy vòng, không lắc).
+        const t = i / rbcCount;
         const size = portrait ? 48 : 56;
         const x = portrait
           ? r5Lerp(vesselBox.left + 32, vesselBox.left + vesselBox.width - 32, t)
@@ -611,7 +614,7 @@ export const R5LiverLeakSignature: React.FC<R5LiverLeakSignatureProps> = ({
         const y = portrait
           ? vesselBox.top + vesselBox.height * 0.5 + ((i % 3) - 1) * 28
           : r5Lerp(vesselBox.top + vesselBox.height - 32, vesselBox.top + 32, t);
-        const rot = Math.sin(effectiveFrame * 0.05 + i) * 16;
+        const rot = Math.sin(i) * 16;
         return {id: i, x, y, size, rot};
       })
     : [];

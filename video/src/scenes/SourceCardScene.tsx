@@ -1,7 +1,6 @@
 import React from 'react';
 import {interpolate, useCurrentFrame} from 'remotion';
 import {Captions} from '../components/Captions';
-import {LONG_SCENE_SECONDS} from '../components/slowDrift';
 import {FONT_FAMILY} from '../fonts';
 import {useLayout} from '../layout';
 import {SceneEnvelopeWrapper, type SceneTransitionProps} from '../motion/sceneEnvelope';
@@ -15,6 +14,8 @@ const DEFAULT_FPS = 30;
 const PREVIOUS_SENTENCE_OPACITY = 0.45;
 const PREVIOUS_SENTENCE_RATIO = 0.72;
 const COLON_CLAUSE_MIN_CHARS = 24;
+/** Source cards of at least this length reveal interpretation sentence by sentence as narrated. */
+export const PROGRESSIVE_SOURCE_CARD_MIN_SECONDS = 8;
 
 export type SentenceTiming = {
   text: string;
@@ -59,7 +60,7 @@ export const isProgressiveSourceCard = (
   sentences: string[],
   durationFrames: number,
   fps = DEFAULT_FPS,
-): boolean => sentences.length >= 2 && durationFrames >= LONG_SCENE_SECONDS * fps;
+): boolean => sentences.length >= 2 && durationFrames >= PROGRESSIVE_SOURCE_CARD_MIN_SECONDS * fps;
 
 const matchWordStartFrames = (
   sentences: string[],

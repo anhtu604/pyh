@@ -6,7 +6,6 @@ import {FONT_FAMILY} from '../../fonts';
 import {useLayout, type Box} from '../../layout';
 import type {Scene} from '../../types';
 import {formatDisplayText, isDuplicateOrNearDuplicateLine} from './displayText';
-import {presentationDriftTransform} from '../slowDrift';
 import {
   computePresentationPageBuildBeats,
   type PresentationPageBuildBeat,
@@ -447,9 +446,7 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
     }
   }
 
-  const illustrationDrift = geom.splitImageBox
-    ? presentationDriftTransform(localFrame, pageDuration, 30)
-    : {active: false, scale: 1, translateX: 0, translateY: 0, transform: undefined};
+  // FX2 (bác sĩ 2026-12-12, 1a): split illustrations no longer drift/zoom; they appear and stay still.
 
   const sceneStartById = new Map<string, number>();
   for (const slice of page.sceneSlices) {
@@ -687,12 +684,11 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
         }}
       />
 
-      {/* Steady illustration panel on Split Pages (~45% frame width, warm seamless cream backdrop, soft 3D.54 drift) */}
+      {/* Steady illustration panel on Split Pages (~45% frame width, warm seamless cream backdrop, no drift) */}
       {geom.splitImageBox && page.illustrationPath && isValidRelativeAssetPath(page.illustrationPath) ? (
         <div
           data-page-illustration="true"
           data-illustration-path={page.illustrationPath}
-          data-presentation-drift={illustrationDrift.active ? 'true' : 'false'}
           style={{
             position: 'absolute',
             left: geom.splitImageBox.left,
@@ -717,8 +713,6 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
               width: '100%',
               height: '100%',
               objectFit: 'contain',
-              transform: illustrationDrift.transform,
-              transformOrigin: 'center center',
             }}
           />
         </div>

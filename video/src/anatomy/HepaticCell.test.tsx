@@ -59,7 +59,7 @@ describe('hepatic cell qualitative mechanism', () => {
   });
   it('supports seeking without accumulating damage as time passes', () => {
     clock.frame = 0; const first = render(.25);
-    clock.frame = 120; expect(render(.25)).not.toBe(first);
+    clock.frame = 120; expect(render(.25)).toBe(first); // FX2 1a: không còn chuyển động lặp
     expect(render(.25)).not.toContain('extracellular-matrix');
     clock.frame = 0; expect(render(.25)).toBe(first);
   });

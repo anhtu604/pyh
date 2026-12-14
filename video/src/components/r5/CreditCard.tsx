@@ -181,7 +181,8 @@ export const CreditCard: React.FC<CreditCardProps> = ({
   });
 
   const localFrame = Math.max(0, effectiveFrame - shot.start_frame);
-  const pageLocalFrame = localFrame % pagination.pageDurationFrames;
+  // FX2 (bác sĩ 2026-12-12, 1a): mỗi trang credit chỉ fade vào một lần rồi đứng yên (không lặp modulo ở trang cuối).
+  const pageLocalFrame = Math.max(0, localFrame - pagination.currentPageIndex * pagination.pageDurationFrames);
   const opacity = Number((0.92 + 0.08 * r5EaseOut(pageLocalFrame / 10)).toFixed(3));
 
   return (

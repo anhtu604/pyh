@@ -1,5 +1,4 @@
 import React from 'react';
-import {useCurrentFrame,useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {DiagramAnnotations,ProcessArrow} from './annotations';
 import {brand} from './palette';
@@ -15,7 +14,8 @@ export const LABELS={
 export const CUE_ACTIONS=['flow','absorb','retain'] as const;
 /** Qualitative intestinal absorption; severity is illustrative, not a dose-response scale. */
 export const IntestinalVitaminCAbsorption:React.FC<OrganProps>=({state,severity,cueProgress,visibleLabels=[]})=>{
- const frame=useCurrentFrame();const {fps}=useVideoConfig();const phase=(frame/Math.max(1,fps)*.12)%1;
+ // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+ const phase=0.5;
  const disease=state==='diseased'?Math.max(0,Math.min(1,severity)):0;
  const absorb=cueProgress?.absorb??1;
  return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img" aria-label="Hấp thu vitamin C ở ruột" data-state={state}>

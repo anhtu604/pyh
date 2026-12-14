@@ -1,5 +1,4 @@
 import React from 'react';
-import {useCurrentFrame,useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {DiagramAnnotations,ProcessArrow} from './annotations';
 import {brand} from './palette';
@@ -11,8 +10,8 @@ export const LABELS={"vitamin": {"text": "Vitamin C", "region": "detail", "x": 3
 export const CUE_ACTIONS=['flow','reclaim','convert','crystallize'] as const;
 /** Qualitative mechanism only: no biological timescale, stone probability or dose mapping. */
 export const VitaminCOxalatePathway:React.FC<OrganProps>=({state,severity,cueProgress,visibleLabels=[]})=>{
- const frame=useCurrentFrame();const {fps}=useVideoConfig();
- const phase=(frame/Math.max(1,fps)*.12)%1;
+ // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+ const phase=0.5;
  const active=(key:string)=>Math.max(0,Math.min(1,cueProgress?.[key]??1));
  const disease=state==='diseased'?Math.max(0,Math.min(1,severity)):0;
  const view='pathway' as string;

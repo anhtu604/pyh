@@ -9117,17 +9117,18 @@ function renderMedanimLibrary(force = false){
     return;
   }
   const filtered = items.filter(it => medanimFilter === 'all' || it.status === medanimFilter);
-  const nextSig = JSON.stringify([medanimFilter, medanimData.pin_set, medanimData.reviewer, filtered.map(it => [it.id, it.status, it.content_sha256, (it.errors||[]).length, it.approval?.reviewed_at, it.rejection?.reviewed_at])]);
+  const nextSig = JSON.stringify([medanimFilter, medanimData.pin_set, medanimData.reviewer, filtered.map(it => [it.id, it.kind, it.status, it.content_sha256, (it.errors||[]).length, it.approval?.reviewed_at, it.rejection?.reviewed_at])]);
   if(!force && listEl.dataset.medSig === nextSig) return;
   listEl.dataset.medSig = nextSig;
 
   if(!filtered.length){
-    listEl.innerHTML = `<div class="empty">${items.length ? 'Không có hoạt cảnh khớp bộ lọc.' : 'Chưa có hoạt cảnh nào trong library/medanim/.'}</div>`;
+    listEl.innerHTML = `<div class="empty">${items.length ? 'Không có hoạt cảnh/bộ ảnh khớp bộ lọc.' : 'Chưa có mục nào trong library/medanim/.'}</div>`;
     return;
   }
   const needRevInput = !medanimData.reviewer;
   listEl.innerHTML = filtered.map(it => {
     const st = MEDANIM_STATUS[it.status] || {cls:'pending', label:it.status || 'Chưa rõ'};
+    const isStill = it.kind === 'still_assets';
     const srcMap = {};
     (it.sources || []).forEach(s => { if(s.id) srcMap[s.id] = s; });
     const audit = it.medical_audit || {};
@@ -9157,42 +9158,70 @@ function renderMedanimLibrary(force = false){
       const links = medanimSourceLinks(s);
       return `<li style="margin-bottom:4px"><b>${esc(s.id)}</b>: ${esc(s.citation)} <span class="tag">${esc(s.checked_in)}</span>${links ? ' · '+links : ''}${s.scope ? ` <span class="sub">(${esc(s.scope)})</span>` : ''}</li>`;
     }).join('')}</ul></details>` : '';
-    const assetsHtml = (it.assets || []).length ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">Giấy phép hình ảnh &amp; SHA-256 (${it.assets.length} tệp)</summary><div class="ch-list">${it.assets.map(a => {
+    const assetsList = Array.isArray(it.assets) ? it.assets : [];
+    const stillValid = Boolean(
+      isStill
+      && !(it.errors || []).length
+      && it.status !== 'invalid'
+      && assetsList.length > 0
+      && assetsList.every(a => a.hash_ok && a.author && a.license && a.retrieved_at)
+    );
+    const assetsHtml = assetsList.length ? `<details${isStill ? ' open' : ''} style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">${isStill ? `Danh sách ảnh giải phẫu · nguồn &amp; SHA-256 (${assetsList.length} ảnh)` : `Giấy phép hình ảnh &amp; SHA-256 (${assetsList.length} tệp)`}</summary><div class="ch-list">${assetsList.map(a => {
       const sp = safeHref(a.source_page), ou = safeHref(a.original_url);
-      return `<div class="ch-row"><div><b>${esc(a.file)}</b> · <span class="chip ${a.hash_ok ? 'done' : 'bad'}">${esc(a.license)} · ${a.hash_ok ? 'SHA-256 khớp' : 'Lệch/thiếu SHA-256'}</span><div class="meta">Tác giả: ${esc(a.author)}${a.role ? ' · '+esc(a.role) : ''}</div><div class="meta">sha256: ${esc((a.sha256||'').slice(0,16))}… ${sp?`· <a href="${esc(sp)}" target="_blank" rel="noopener noreferrer">Trang nguồn</a>`:''} ${ou?`· <a href="${esc(ou)}" target="_blank" rel="noopener noreferrer">File gốc</a>`:''}</div></div></div>`;
+      const creditParts = [a.author, a.license, a.retrieved_at ? `lấy ngày ${a.retrieved_at}` : ''].filter(Boolean).join(' · ');
+      return `<div class="ch-row"><div><b>${esc(a.file)}</b>${a.attribution ? ` — <span>${esc(a.attribution)}</span>` : ''} · <span class="chip ${a.hash_ok ? 'done' : 'bad'}">${esc(a.license)} · ${a.hash_ok ? 'SHA-256 khớp' : 'Lệch/thiếu SHA-256'}</span><div class="meta">${esc(creditParts)}${a.role ? ' · '+esc(a.role) : ''}</div><div class="meta">sha256: ${esc((a.sha256||'').slice(0,16))}… ${sp?`· <a href="${esc(sp)}" target="_blank" rel="noopener noreferrer">Trang nguồn</a>`:''} ${ou?`· <a href="${esc(ou)}" target="_blank" rel="noopener noreferrer">File gốc</a>`:''}</div></div></div>`;
     }).join('')}</div></details>` : '';
-    const canApprove = Boolean(medanimData.pin_set && audit.passed === true && !(it.errors||[]).length && it.status !== 'approved');
+    const auditReady = isStill ? stillValid : audit.passed === true;
+    const canApprove = Boolean(medanimData.pin_set && auditReady && !(it.errors||[]).length && it.status !== 'approved');
+    const blockReasonChip = !medanimData.pin_set
+      ? '<span class="chip bad">Chưa đặt PIN (chạy healthvideo review set-pin)</span>'
+      : (isStill
+        ? (stillValid ? '' : '<span class="chip bad">Bộ ảnh chưa hợp lệ (cần đủ file, SHA-256, giấy phép và ngày lấy)</span>')
+        : (audit.passed !== true ? '<span class="chip bad">Cần medical_audit.passed = true trước khi duyệt</span>' : ''));
     const approvalBox = it.status === 'approved' && it.approval ? `
       <div class="medanim-review" style="border-color:hsl(168 78% 52% / .4)">
         <div><b style="color:var(--teal)">✓ Đã duyệt 1 lần vào thư viện dùng lại</b> · BS ${esc(it.approval.reviewer)} · ${esc((it.approval.reviewed_at||'').slice(0,19).replace('T',' '))}</div>
         <div class="meta">content_sha256: ${esc((it.approval.content_sha256||'').slice(0,20))}…${it.approval.note ? ' · Ghi chú: '+esc(it.approval.note) : ''}</div>
       </div>` : `
-      <form class="medanim-review" data-medanim-form="${esc(it.id)}" autocomplete="off">
-        <div><b>Duyệt 1 lần đưa vào thư viện hoạt cảnh dùng lại</b> ${!medanimData.pin_set ? '<span class="chip bad">Chưa đặt PIN (chạy healthvideo review set-pin)</span>' : (audit.passed !== true ? '<span class="chip bad">Cần medical_audit.passed = true trước khi duyệt</span>' : '')}</div>
+      <form class="medanim-review" data-medanim-form="${esc(it.id)}" data-medanim-kind="${esc(it.kind || 'animation')}" autocomplete="off">
+        <div><b>${isStill ? 'Duyệt bộ ảnh tĩnh đưa vào thư viện dùng lại' : 'Duyệt 1 lần đưa vào thư viện hoạt cảnh dùng lại'}</b> ${blockReasonChip}</div>
         <div class="medanim-pin-row">
           ${needRevInput ? `<label style="display:grid;gap:4px;font-size:13px">Tên bác sĩ duyệt<input class="inp" name="reviewer" maxlength="80" required></label>` : ''}
           <label style="flex:1;min-width:210px;display:grid;gap:4px;font-size:13px">Ghi chú duyệt hoặc lý do từ chối<input class="inp" name="note" maxlength="2000" placeholder="Ghi chú tùy chọn khi duyệt; bắt buộc nếu từ chối…"></label>
           <label style="display:grid;gap:4px;font-size:13px">PIN bác sĩ<input class="inp pin" name="pin" type="password" inputmode="numeric" autocomplete="new-password" required></label>
-          <button type="submit" class="btn primary" ${canApprove ? '' : 'disabled'}>Duyệt hoạt cảnh · PIN</button>
+          <button type="submit" class="btn primary" ${canApprove ? '' : 'disabled'}>${isStill ? 'Duyệt bộ ảnh · PIN' : 'Duyệt hoạt cảnh · PIN'}</button>
           <button type="button" class="btn danger" data-medanim-reject="${esc(it.id)}" ${medanimData.pin_set ? '' : 'disabled'}>Từ chối · PIN</button>
         </div>
       </form>`;
-    return `<article class="medanim-card ${esc(it.status || '')}">
+    const metaLine = isStill
+      ? `${esc(it.id)} · Bộ ảnh tĩnh · ${assetsList.length} ảnh · hash ${esc((it.content_sha256||'').slice(0,12))}`
+      : `${esc(it.id)} · ${esc(it.category || '—')} · ${esc(it.target_duration_seconds || 0)}s${comps ? ' · '+esc(comps) : ''} · hash ${esc((it.content_sha256||'').slice(0,12))}`;
+    const rmetaHtml = isStill
+      ? `<div class="rmeta">
+          <span class="tag">Bộ ảnh giải phẫu tĩnh</span>
+          <span class="tag">Kiểm nguồn &amp; SHA-256: ${stillValid ? 'Đạt' : 'Chưa đạt'}</span>
+          <span class="tag">${assetsList.length} ảnh có nguồn</span>
+        </div>`
+      : `<div class="rmeta">
+          <span class="tag">Audit y khoa (${esc(audit.auditor_role || '—')}): ${audit.passed ? 'Đạt' : 'Chưa đạt'}</span>
+          <span class="tag">Kiểm claim: ${audit.checked_claims ? '✓' : '✕'}</span>
+          <span class="tag">Kiểm giải phẫu: ${audit.checked_anatomy ? '✓' : '✕'}</span>
+        </div>`;
+    const stepsDetailsHtml = (!isStill || (it.steps || []).length > 0)
+      ? `<details open style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Các bước hoạt cảnh &amp; trích dẫn Europe PMC (${(it.steps||[]).length} bước)</summary>${stepsHtml}</details>`
+      : '';
+    return `<article class="medanim-card ${esc(it.status || '')}" data-medanim-kind="${esc(it.kind || 'animation')}">
       <div class="medanim-head">
         <div>
           <h3 style="margin:0;font-size:17px">${esc(it.title || it.id)}</h3>
-          <div class="meta">${esc(it.id)} · ${esc(it.category || '—')} · ${esc(it.target_duration_seconds || 0)}s${comps ? ' · '+esc(comps) : ''} · hash ${esc((it.content_sha256||'').slice(0,12))}</div>
+          <div class="meta">${metaLine}</div>
         </div>
         <span class="chip ${st.cls}">${esc(st.label)}</span>
       </div>
       ${it.summary ? `<p style="margin-top:8px">${esc(it.summary)}</p>` : ''}
-      <div class="rmeta">
-        <span class="tag">Audit y khoa (${esc(audit.auditor_role || '—')}): ${audit.passed ? 'Đạt' : 'Chưa đạt'}</span>
-        <span class="tag">Kiểm claim: ${audit.checked_claims ? '✓' : '✕'}</span>
-        <span class="tag">Kiểm giải phẫu: ${audit.checked_anatomy ? '✓' : '✕'}</span>
-      </div>
+      ${rmetaHtml}
       ${errHtml}${rejHtml}${issueHtml}${previewHtml}
-      <details open style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Các bước hoạt cảnh &amp; trích dẫn Europe PMC (${(it.steps||[]).length} bước)</summary>${stepsHtml}</details>
+      ${stepsDetailsHtml}
       ${sourcesHtml}${assetsHtml}${approvalBox}
     </article>`;
   }).join('');

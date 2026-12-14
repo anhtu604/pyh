@@ -171,10 +171,12 @@ const CellScene: React.FC<{format: SceneFormat}> = ({format}) => {
   const scaleRatio = cellBox.width / CELL_BOX.width;
   const mitoBox = Math.round(124 * scaleRatio);
   const rbcSize = format === 'landscape' ? 60 : 56;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  // Hồng cầu đặt cố định, rải đều trong mạch (không chạy vòng).
   const lane = Array.from({length: 7}, (_, i) => {
     const x = format === 'landscape'
-      ? 765 + ((frame * 3.0 + i * 155) % 1060)
-      : 90 + ((frame * 2.8 + i * 145) % 900);
+      ? 765 + ((i * 155) % 1060)
+      : 90 + ((i * 145) % 900);
     return {i, x};
   });
   const ring = imageToScreen(cellBox, 'cell', CELL_POINTS.injury);
@@ -408,7 +410,8 @@ const SourcesScene: React.FC<{format: SceneFormat}> = ({format}) => {
         const c = center(s.imageBox);
         const dots: React.ReactNode[] = [];
         for (let i = 0; i < 6; i++) {
-          const k = ((t - i * 9) % 60 + 60) % 60 / 60;
+          // Mỗi hạt bay lên MỘT lượt (so le theo chỉ số) rồi đứng yên, không lặp vòng.
+          const k = clamp01((t - i * 9) / 60);
           if (t - i * 9 < 0) continue;
           const isAlt = s.id === 'liver' ? i % 2 === 0 : i === 0;
           const x = c.x + (i - 2.5) * (s.imageBox.width / 7);

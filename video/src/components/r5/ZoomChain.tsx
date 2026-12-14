@@ -467,10 +467,8 @@ export const computeZoomChainGeometry = (
 
   const zoomStart = Math.max(0, duration - transitionFrames);
   const progress = r5EaseInOut((localFrame - zoomStart) / transitionFrames);
-  const holdScale = Math.min(
-    effectiveMaxScale,
-    1 + 0.03 * r5Clamp01(localFrame / Math.max(1, zoomStart)),
-  );
+  // FX2 (bác sĩ 2026-12-12, 1a): hold the tier still (no slow 3% creep); zoom only at the tier change.
+  const holdScale = 1;
   const scale = r5Lerp(holdScale, effectiveMaxScale, progress);
   const safeCenterX = stageSafeBox.left + stageSafeBox.width / 2;
   const safeCenterY = stageSafeBox.top + stageSafeBox.height / 2;

@@ -3,7 +3,6 @@ import {Img, interpolate, staticFile, useCurrentFrame} from 'remotion';
 import {PresenterMascot} from './PresenterMascot';
 import {IllustrationImg} from './illustrationVariants';
 import {isReverseLogoPath, logoBadgeSpec} from './logoContrast';
-import {slowDriftTransform} from './slowDrift';
 import {LAYOUTS, useLayout} from '../layout';
 import type {FrameLayout} from '../layout';
 import {computeSceneEnvelope, type SceneTransitionProps} from '../motion/sceneEnvelope';
@@ -25,10 +24,11 @@ export const VisualAsset: React.FC<{
   asset: VisualAssetRef;
   outro?: boolean;
   box?: VisualAssetBox;
+  /** Kept for caller compatibility; long whiteboard images no longer drift (FX2 1a). */
   durationFrames?: number;
   continuation?: boolean;
   transition?: SceneTransitionProps;
-}> = ({asset, outro = false, box: overrideBox, durationFrames, continuation, transition}) => {
+}> = ({asset, outro = false, box: overrideBox, continuation, transition}) => {
   const frame = useCurrentFrame();
   const layout = useLayout();
   const box = overrideBox ?? visualAssetBox(asset, outro, layout);
@@ -72,31 +72,7 @@ export const VisualAsset: React.FC<{
     );
   }
 
-  const drift = asset.role === 'whiteboard' && durationFrames !== undefined
-    ? slowDriftTransform(frame, durationFrames)
-    : null;
-  if (drift?.active) {
-    return (
-      <div
-        aria-label={label}
-        data-slow-drift="true"
-        style={{...box, overflow: 'hidden', position: 'absolute', transform: env?.transform}}
-      >
-        <IllustrationImg
-          path={asset.path}
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'contain',
-            opacity,
-            transform: drift.transform,
-            transformOrigin: 'center center',
-          }}
-        />
-      </div>
-    );
-  }
-
+  // FX2 (bác sĩ 2026-12-12, 1a): ảnh hiện (fade vào 10 khung) rồi đứng yên, không drift/zoom chậm.
   return (
     <IllustrationImg
       aria-label={label}

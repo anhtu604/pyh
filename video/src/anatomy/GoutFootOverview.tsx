@@ -1,5 +1,4 @@
 import React from 'react';
-import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {anatomyColors as c, brand} from './palette';
 import {DiagramAnnotations, type DiagramLabels} from './annotations';
@@ -21,11 +20,10 @@ const heelLobules = [[78, 458, 12, 6], [104, 468, 14, 6.5], [134, 472, 15, 6.5],
 
 /** Example anatomic location only; not a diagnostic image or a claim that every flare affects MTP1. */
 export const GoutFootOverview: React.FC<OrganProps> = ({state, severity, cueProgress, visibleLabels}) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
   const rawLevel = state === 'normal' ? 0 : Math.max(0, Math.min(1, severity)) * (cueProgress ? cueProgress.swell ?? 0 : 1);
   const level = smoothstep(rawLevel);
-  const pulse = 0.6 + 0.15 * Math.sin(frame / Math.max(1, fps) * 2);
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  const pulse = 0.68;
   const skinBase = level > 0 ? mixHex('#E8DFC8', c.intima, 0.45 * level) : normalSkin[1];
   const skinShade = level > 0 ? mixHex(normalSkin[2], c.media, 0.45 * level) : normalSkin[2];
   const skinDeep = level > 0 ? mixHex(normalSkin[3], c.adventitia, 0.5 * level) : normalSkin[3];

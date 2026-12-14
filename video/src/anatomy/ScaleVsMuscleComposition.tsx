@@ -30,15 +30,16 @@ export const CUE_ACTIONS = ['waste', 'withdraw', 'recycle'] as const;
 export const scaleCompositionGeometry = (
   state: OrganProps['state'],
   severity: number,
-  frame: number,
-  fps: number,
+  _frame: number,
+  _fps: number,
   cues?: Record<string, number>,
 ) => {
   const level = state === 'normal' ? 0 : Math.max(0, Math.min(1, severity));
   const active = (key: string) => (cues ? Math.max(0, Math.min(1, cues[key] ?? 0)) : 1);
   const muscleDrop = level * Math.max(active('waste'), active('withdraw'));
   const fatMask = muscleDrop * 0.92;
-  const phase = ((frame / Math.max(1, fps)) * 0.2) % 1;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  const phase = 0.5;
   return {muscleDrop, fatMask, phase};
 };
 

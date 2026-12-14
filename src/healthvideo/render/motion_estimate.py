@@ -1,4 +1,4 @@
-"""Pre-render estimate of the measured motion QA (3D.52).
+"""Pre-render estimate of the measured motion QA (3D.52, FX2).
 
 ``render/motion_report.py`` measures whole-frame change after a ~13 minute render.
 This module predicts the same report from a timed storyboard: it marks the 0.5 s
@@ -7,10 +7,14 @@ page/shot transitions, animated components) and feeds that series into
 ``motion_report.build_motion_report`` so limits, thresholds and per-scene overlap
 rules are exactly the measured ones. Calibration against real motion reports is in
 ``report-3d52.md``; the rules below are the calibrated ones, not guesses.
+
+FX2 (bác sĩ 2026-12-12, 1a): the renderer no longer drifts illustrations or inserts
+build-up beats; each element appears when narrated and then stays still. A long
+static run is therefore expected and reported only as a WARNING (scene + time) for
+the video gate. It never blocks and never asks for added motion.
 """
 from __future__ import annotations
 
-import itertools
 import math
 import re
 from collections.abc import Iterable, Sequence
@@ -32,18 +36,11 @@ from healthvideo.render.quality import (
 
 FPS = 30
 RULE = "r5.motion.static_estimate"
-# Mirror of video/src/components/slowDrift.ts (a test keeps these equal to the TS file).
-SLOW_DRIFT_MIN_SECONDS = 8
-SLOW_DRIFT_SEGMENT_SECONDS = 8
-SLOW_DRIFT_MAX_SCALE = 1.08
-# 3D.54: Split PresentationPage illustration drift (continuous pan+zoom <= 10%, > 0.6 MAD).
-PRESENTATION_DRIFT_MIN_SECONDS = 6
-PRESENTATION_DRIFT_CYCLE_SECONDS = 10
-PRESENTATION_DRIFT_MIN_SCALE = 1.05
-PRESENTATION_DRIFT_MAX_SCALE = 1.10
-PRESENTATION_DRIFT_PAN_X_PCT = 2.4
-PRESENTATION_DRIFT_PAN_Y_PCT = 1.6
-# Mirror of video/src/components/r5/presentationPageMetrics.ts (3D.54 build-up cadence).
+SEVERITY = "warning"
+# Mirror of video/src/components/r5/presentationPageMetrics.ts (a test keeps these equal).
+# FX2: the renderer inserts no automatic build-up beats any more; a page held longer than
+# PRESENTATION_MAX_STATIC_GAP_FRAMES is only a warning. The beat envelope constants stay
+# mirrored because the renderer still supports explicitly authored beats.
 PRESENTATION_MAX_STATIC_GAP_FRAMES = 135
 PRESENTATION_BUILD_BEAT_RISE_FRAMES = 9
 PRESENTATION_BUILD_BEAT_HOLD_FRAMES = 24
@@ -56,10 +53,11 @@ REVEAL_LEAD_S = -0.2
 PAGE_LINE_SPACING_FRAMES = 24  # presentationPages.ts minimum spacing between reveals
 LEGACY_ENTRANCE_MIN_CHARS = 12
 # Seconds of visible entry animation after a shot cut, per R5ShotScene component.
-# StoryShot slices and anatomy diagrams animate for the whole shot.
+# FX2: StoryShot no longer pushes in/pans and anatomy diagrams settle after their reveal;
+# the R5 liver-leak signature still animates its cue-driven leak for the whole shot.
 _ENTRY_S = {"ReferenceDistribution": 1.0, "VnLabSheet": 0.6, "ZoomChain": 1.0,
             "CreditCard": 1.1, "TakeawayCard": 2.4}
-_ALWAYS_MOVING = frozenset({"StoryShot", "R5LiverLeakSignature"})
+_ALWAYS_MOVING = frozenset({"R5LiverLeakSignature"})
 # Legacy (non-R5) scene visuals that animate for the whole scene.
 _LEGACY_MOVING_VISUALS = frozenset({
     "anatomy_animation", "process_animation", "timelapse", "anatomy_3d", "brand_outro", "comparison",
@@ -269,26 +267,12 @@ def _page_merge_fits(portrait: bool):
     return fits
 
 
-def _page_build_beats(sub_start: int, sub_end: int, change_frames: Sequence[int]) -> list[int]:
-    """Port of presentationPages.ts:computePresentationPageBuildBeats (beat start frames)."""
-    if sub_end - sub_start <= PRESENTATION_MAX_STATIC_GAP_FRAMES:
-        return []
-    anchors = sorted({sub_start, sub_end, *(f for f in change_frames if sub_start < f < sub_end)})
-    beats: list[int] = []
-    for seg_start, seg_end in itertools.pairwise(anchors):
-        gap = seg_end - seg_start
-        if gap <= PRESENTATION_MAX_STATIC_GAP_FRAMES:
-            continue
-        intervals = math.ceil(gap / PRESENTATION_MAX_STATIC_GAP_FRAMES)
-        for k in range(1, intervals):
-            beats.append(seg_start + math.floor((gap * k) / intervals + 0.5))
-    return beats
+def _page_events(page: dict[str, Any]) -> tuple[list[int], list[int]]:
+    """Return (change frames, sub-page transition frames) like PresentationPage.
 
-
-def _page_events(
-    page: dict[str, Any], *, include_buildup: bool = True,
-) -> tuple[list[int], list[int], list[tuple[int, int]]]:
-    """Return (change frames, sub-page transition frames, split-drift spans) like PresentationPage."""
+    FX2: only narrated line reveals, the footer reveal and sub-page cuts change the frame;
+    no build-up beats and no split-illustration drift.
+    """
     start, end, lines = page["start"], page["end"], page["lines"]
     texts = [t for _f, t in lines]
     has_footer = page["footer_text"] is not None
@@ -314,12 +298,6 @@ def _page_events(
             bounds.append(max(lo, min(hi, groups[g][0][0])) if lo <= hi else round(start + total * g / len(groups)))
     bounds.append(end)
     changes: list[int] = []
-    drift_spans: list[tuple[int, int]] = []
-    settle_offset = (
-        PRESENTATION_BUILD_BEAT_RISE_FRAMES
-        + PRESENTATION_BUILD_BEAT_HOLD_FRAMES
-        + PRESENTATION_BUILD_BEAT_SETTLE_FRAMES // 2
-    )
     for g, members in enumerate(groups):
         sub_start, sub_end = bounds[g], bounds[g + 1]
         sub_changes: list[int] = []
@@ -333,14 +311,7 @@ def _page_events(
             footer_f = max(bounds[-2], min(end - 12, page["footer_frame"])) if len(groups) > 1 else page["footer_frame"]
             sub_changes.append(footer_f)
         changes.extend(sub_changes)
-        if include_buildup:
-            for beat_start in _page_build_beats(sub_start, sub_end, sub_changes):
-                changes.append(beat_start)
-                if beat_start + settle_offset < sub_end - 4:
-                    changes.append(beat_start + settle_offset)
-            if page["split"] and (sub_end - sub_start) >= PRESENTATION_DRIFT_MIN_SECONDS * FPS:
-                drift_spans.append((sub_start, sub_end))
-    return changes, bounds[1:-1], drift_spans
+    return changes, bounds[1:-1]
 
 
 class _Timeline:
@@ -377,7 +348,7 @@ def _slice_motion(line: _Timeline, scene: Scene, shots: Sequence[Any], previous:
             # Same lab-table layout, only cell text changes: measured as static (006 S40/S64).
             continue
         line.transition(start)
-        if scene.visual == "brand_outro" and comp == "StoryShot" or comp in _ALWAYS_MOVING or comp == "ScaleChain" and scene.anatomy is not None:
+        if comp in _ALWAYS_MOVING or comp == "ScaleChain" and scene.anatomy is not None:
             line.animate(start, end)
         else:
             line.animate(start, min(end, start + round(_ENTRY_S.get(comp, 1.0) * FPS)))
@@ -391,11 +362,8 @@ def _legacy_scene_motion(line: _Timeline, scene: Scene) -> None:
     if scene.visual in _LEGACY_MOVING_VISUALS:
         line.animate(start, end)
         return
-    # slowDrift (whiteboard >= 8 s) peaks at 8%/8 s zoom: below the 0.6 threshold per
-    # 0.5 s sample on a 160x90 frame, so it is not counted as motion.
+    # FX2: whiteboard art and mascot enter and then stay still (no slow drift, no continuous bob).
     line.animate(start, min(end, start + FPS))
-    if any(asset.role == "mascot" for asset in scene.visual_assets):
-        line.animate(start, end)  # legacy mascot guide idles/gestures continuously
     for entrance in scene.entrances or ():
         # Short fragments ("đơn · ") stay under the threshold (003 S37); full rows do not.
         if 0 < entrance.start_frame < scene.duration_frames and len(_norm(entrance.text)) >= LEGACY_ENTRANCE_MIN_CHARS:
@@ -405,11 +373,12 @@ def _legacy_scene_motion(line: _Timeline, scene: Scene) -> None:
 def estimate_motion_report(board: Storyboard, *, renderer: str = "pages") -> dict[str, Any]:
     """Predict ``motion_report`` output for a timed board, before rendering.
 
-    ``renderer="pages"`` models the current 3D.54 Remotion renderer (held presentation
-    pages with <=4.5 s structural idea build-up beats and split-illustration slow drift);
-    ``"pages_static"`` models the pre-3D.54 static presentation page renderer (3D.52
-    calibration baseline); ``"shots"`` models the pre-2026-12-08 one-shot-per-cut
-    renderer and is only used to calibrate against older measured renders.
+    ``renderer="pages"`` models the current FX2 Remotion renderer (held presentation
+    pages whose lines appear when narrated and then stay still: no build-up beats, no
+    illustration drift). ``"pages_static"`` is kept as an alias of ``"pages"`` (it was
+    the pre-3D.54 static page renderer, which FX2 restores). ``"shots"`` models the
+    pre-2026-12-08 one-shot-per-cut renderer and is only used to calibrate against
+    older measured renders.
     """
     long_board = long_form_storyboard(board)
     scenes = list(long_board.scenes)
@@ -426,7 +395,6 @@ def estimate_motion_report(board: Storyboard, *, renderer: str = "pages") -> dic
         else:
             layout = [("anatomy3d", s) if s.visual == "anatomy_3d" else ("slice", s, s.resolved_shots)
                       for s in resolved.scenes]
-        include_buildup = renderer == "pages"
         previous_texts: list[str] = []
         previous_slice: str | None = None
         for item in layout:
@@ -443,13 +411,11 @@ def estimate_motion_report(board: Storyboard, *, renderer: str = "pages") -> dic
                 group = item[1]
                 line.transition(group[0].start_frame)
                 page = _page_lines(group, previous_texts, portrait)
-                changes, transitions, drift_spans = _page_events(page, include_buildup=include_buildup)
+                changes, transitions = _page_events(page)
                 for frame in changes:
                     line.change(frame)
                 for frame in transitions:
                     line.transition(frame)
-                for drift_start, drift_end in drift_spans:
-                    line.animate(drift_start, drift_end)
                 previous_texts = [t for t in (page["title"], *(t for _f, t in page["lines"]),
                                               page["footer_text"]) if t]
                 page_id = "page " + "+".join(dict.fromkeys(c.scene.id for c in group))
@@ -473,7 +439,13 @@ def estimate_motion_report(board: Storyboard, *, renderer: str = "pages") -> dic
 
 
 def motion_findings(report: dict[str, Any]) -> list[dict[str, Any]]:
-    """One finding per scene whose predicted static overlap exceeds the measured limit."""
+    """One WARNING per scene whose predicted static run exceeds the measured limit (FX2).
+
+    Bác sĩ 2026-12-12 (1a): a page that stays still is the intended look, so the row is
+    ``severity="warning"`` for the video gate, names scene + time span, and never asks
+    for added motion. Blocking is reserved for an idea that is narrated with no matching
+    visual element; this estimate cannot measure that correspondence, so it only warns.
+    """
     worst: dict[str, dict[str, Any]] = {}
     for run in report.get("static_runs") or ():
         for overlap in run.get("scene_overlaps") or ():
@@ -485,11 +457,13 @@ def motion_findings(report: dict[str, Any]) -> list[dict[str, Any]]:
         row = worst[sid]
         where = ", ".join(dict.fromkeys((report.get("sources") or {}).get(sid, ())))
         findings.append({
-            "scenes": [sid], "shot": None, "rule": RULE, "estimated_static_s": round(row["duration_s"], 1),
-            "limit_s": row["limit_s"],
-            "message": (f"Đứng hình ~{row['duration_s']:.1f}s (giây {row['start_s']:.1f}–{row['end_s']:.1f}) "
-                        f"> {row['limit_s']:g}s QA chuyển động, đo trước khi dựng; nguồn: "
-                        f"{where or row['visual']}. Cần thay đổi hình mỗi <{row['limit_s']:g}s, "
-                        "không thêm thẻ chữ đứng yên."),
+            "scenes": [sid], "shot": None, "rule": RULE, "severity": SEVERITY, "blocking": False,
+            "estimated_static_s": round(row["duration_s"], 1), "limit_s": row["limit_s"],
+            "start_s": round(row["start_s"], 1), "end_s": round(row["end_s"], 1),
+            "message": (f"CẢNH BÁO (không chặn): cảnh {sid} giữ yên ~{row['duration_s']:.1f}s "
+                        f"(giây {row['start_s']:.1f}–{row['end_s']:.1f}), ước tính trước khi dựng; "
+                        f"nguồn: {where or row['visual']}. Chuẩn 1a: mỗi thành phần hiện khi lời đọc "
+                        "nhắc tới rồi đứng yên; không thêm chuyển động để lấp khoảng lặng. "
+                        "Chỉ bổ sung hình nếu đoạn này nói một ý mới mà chưa có thành phần hình tương ứng."),
         })
     return findings

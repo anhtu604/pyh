@@ -355,16 +355,13 @@ export const computeScaleChainAnatomyState = (
       startFrame,
     }));
 
+  // FX2 (bác sĩ 2026-12-12, 1a): bỏ phóng/lia chậm liên tục theo shotProgress;
+  // chỉ bước vào nhẹ khi sang action mới theo lời đọc rồi đứng yên.
   const severity = anatomy.state === 'normal' ? 0 : anatomy.severity;
   const cueBoost = activeActionIndex > 0 ? 0.025 * Math.min(activeActionIndex, 4) : 0;
-  const scale = Number((1.0 + 0.07 * shotProgress + cueBoost).toFixed(4));
-  const tx = Number(
-    (
-      r5Lerp(portrait ? -6 : -12, portrait ? 6 : 12, shotProgress) +
-      (activeActionIndex >= 0 ? (activeActionIndex % 2 === 0 ? -4 : 4) : 0)
-    ).toFixed(2),
-  );
-  const ty = Number(r5Lerp(5, -5, shotProgress).toFixed(2));
+  const scale = Number((1.0 + cueBoost).toFixed(4));
+  const tx = 0;
+  const ty = 0;
 
   return {
     stageBox,

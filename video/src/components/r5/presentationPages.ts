@@ -10,11 +10,7 @@ import {
   isDuplicateOrNearDuplicateLine,
 } from './displayText';
 import {isCompleteKeyPoint, R5_KICKERS, resolveKeyPointKicker} from './KeyPointCard';
-import {
-  doesPresentationPageFit,
-  PRESENTATION_BUILD_BEAT_TOTAL_FRAMES,
-  PRESENTATION_MAX_STATIC_GAP_FRAMES,
-} from './presentationPageMetrics';
+import {doesPresentationPageFit} from './presentationPageMetrics';
 import {selectReferenceDistributionMode} from './ReferenceDistribution';
 import {isValidRelativeAssetPath} from './TakeawayCard';
 
@@ -786,77 +782,15 @@ const hasEffectiveFooterForPage = (
 };
 
 /**
- * Computes deterministic structural idea build-up beats so no gap between consecutive visible
- * events on a held PresentationPage exceeds PRESENTATION_MAX_STATIC_GAP_FRAMES (4.5s).
- * Mirrored identically by Python render/motion_estimate.py.
+ * FX2 (bác sĩ 2026-12-12, 1a): no automatic build-up beats. Each line/footer appears when the
+ * narration reaches it and then the page stays still; a long hold is only a video-gate warning
+ * (Python render/motion_estimate.py mirrors this: no beat events). Explicit `page.buildBeats`
+ * remain supported by the renderer for callers that author them.
  */
 export const computePresentationPageBuildBeats = (
-  page: Pick<PresentationPageModel, 'id' | 'startFrame' | 'endFrame' | 'lines' | 'takeawayFooter' | 'sceneSlices'>,
-  portrait = false,
-): PresentationPageBuildBeat[] => {
-  const {startFrame, endFrame, lines, takeawayFooter} = page;
-  if (endFrame - startFrame <= PRESENTATION_MAX_STATIC_GAP_FRAMES || lines.length === 0) {
-    return [];
-  }
-
-  const hasFooter = hasEffectiveFooterForPage(page, portrait);
-  const anchorSet = new Set<number>([startFrame, endFrame]);
-  for (const line of lines) {
-    if (line.revealFrame > startFrame && line.revealFrame < endFrame) {
-      anchorSet.add(line.revealFrame);
-    }
-  }
-  if (hasFooter && takeawayFooter && takeawayFooter.revealFrame > startFrame && takeawayFooter.revealFrame < endFrame) {
-    anchorSet.add(takeawayFooter.revealFrame);
-  }
-  const anchors = [...anchorSet].sort((a, b) => a - b);
-
-  const beats: PresentationPageBuildBeat[] = [];
-  const lineBeatCounts = new Map<number, number>();
-  let beatCounter = 0;
-
-  for (let idx = 0; idx < anchors.length - 1; idx += 1) {
-    const segStart = anchors[idx];
-    const segEnd = anchors[idx + 1];
-    const gap = segEnd - segStart;
-    if (gap <= PRESENTATION_MAX_STATIC_GAP_FRAMES) {
-      continue;
-    }
-    const intervals = Math.ceil(gap / PRESENTATION_MAX_STATIC_GAP_FRAMES);
-    for (let k = 1; k < intervals; k += 1) {
-      const beatStart = segStart + Math.round((gap * k) / intervals);
-      const beatEnd = Math.min(endFrame, beatStart + PRESENTATION_BUILD_BEAT_TOTAL_FRAMES);
-      const targetsFooter = Boolean(
-        hasFooter && takeawayFooter && beatStart >= takeawayFooter.revealFrame,
-      );
-      let lineIndex = 0;
-      if (targetsFooter) {
-        lineIndex = Math.max(0, lines.length - 1);
-      } else {
-        for (let li = 0; li < lines.length; li += 1) {
-          if (lines[li].revealFrame <= beatStart) {
-            lineIndex = li;
-          }
-        }
-      }
-      const key = targetsFooter ? -1 : lineIndex;
-      const beatIndexInLine = lineBeatCounts.get(key) ?? 0;
-      lineBeatCounts.set(key, beatIndexInLine + 1);
-      beatCounter += 1;
-      beats.push({
-        id: `${page.id}-beat-${beatCounter}`,
-        startFrame: beatStart,
-        endFrame: beatEnd,
-        target: targetsFooter ? 'footer' : 'line',
-        lineIndex,
-        cue: !targetsFooter && lineIndex > 0 ? 'connector' : 'frame',
-        beatIndexInLine,
-      });
-    }
-  }
-
-  return beats;
-};
+  _page: Pick<PresentationPageModel, 'id' | 'startFrame' | 'endFrame' | 'lines' | 'takeawayFooter' | 'sceneSlices'>,
+  _portrait = false,
+): PresentationPageBuildBeat[] => [];
 
 /**
  * Returns sorted unique global frame markers of every visible structural event across a page

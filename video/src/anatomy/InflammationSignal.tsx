@@ -13,7 +13,8 @@ export const signalGeometry = (state: OrganProps['state'], severity: number, fra
   return {
     level,
     recruited: Math.ceil(level * 6),
-    phase: ((frame / fps) % 4) / 4,
+    // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+    phase: 0.5,
     capillaryRadius: 25 + 13 * level,
     engulfment: Math.min(1, Math.max(0, frame / fps / 2)),
     migration: Math.min(1, Math.max(0, frame / fps / 7)),
@@ -99,7 +100,7 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
       <rect x="50" y={436 - g.capillaryRadius} width="460" height={2 * g.capillaryRadius} rx={g.capillaryRadius} fill={alarm > 0 ? c.blood : c.heartDeep}/>
       <rect x="58" y={436 - g.capillaryRadius * 0.55} width="444" height={g.capillaryRadius * 1.1} rx={g.capillaryRadius * 0.55} fill={alarm > 0 ? c.heartMid : c.bloodInset} opacity="0.65"/>
       {/* Intraluminal biconcave red blood cells */}
-      {[0, 1, 2, 3, 4, 5, 6].map(i => <g key={i} transform={`translate(${79 + ((i * 60 + frame / fps * 9) % 395)} ${438 + (i % 2 ? 5 : -4)}) rotate(${(i % 3 - 1) * 8})`}>
+      {[0, 1, 2, 3, 4, 5, 6].map(i => <g key={i} transform={`translate(${79 + ((i * 60) % 395)} ${438 + (i % 2 ? 5 : -4)}) rotate(${(i % 3 - 1) * 8})`}>
         <ellipse rx="14" ry="8.8" cy="1.2" fill={brand.night} opacity="0.22"/>
         <ellipse rx="13.5" ry="8.2" fill={c.bloodInset}/>
         <ellipse rx="12" ry="7" cy="-0.6" fill={c.bloodLight}/>
@@ -147,11 +148,11 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
       {/* NLRP3 inflammasome wheel complex */}
       <g data-layer="inflammasome">
         {alarm > 0 && <g data-activation="true" opacity={.55 + .45 * alarm}>
-          <circle cx="206" cy="201" r={25 + 2.5 * Math.sin(frame / fps * 2)} fill={brand.night} opacity="0.35"/>
-          <circle cx="206" cy="201" r={22 + 2.5 * Math.sin(frame / fps * 2)} fill="none" stroke={signalTones[2]} strokeWidth="3.2"/>
-          <circle cx="206" cy="201" r={17 + 1.5 * Math.sin(frame / fps * 2)} fill="none" stroke={signalTones[0]} strokeWidth="0.9" strokeDasharray="3 2"/>
+          <circle cx="206" cy="201" r={25} fill={brand.night} opacity="0.35"/>
+          <circle cx="206" cy="201" r={22} fill="none" stroke={signalTones[2]} strokeWidth="3.2"/>
+          <circle cx="206" cy="201" r={17} fill="none" stroke={signalTones[0]} strokeWidth="0.9" strokeDasharray="3 2"/>
           {[0, 1, 2, 3, 4, 5].map(i => {
-            const ang = i * Math.PI / 3 + frame / fps * 0.35;
+            const ang = i * Math.PI / 3;
             const sx = 206 + 13 * Math.cos(ang), sy = 201 + 13 * Math.sin(ang);
             return <g key={i}>
               <path d={`M206 201 L${sx} ${sy}`} stroke={signalTones[1]} strokeWidth="1.2"/>

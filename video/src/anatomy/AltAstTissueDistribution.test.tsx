@@ -16,7 +16,7 @@ it('separates liver, striated skeletal muscle and branching cardiac muscle witho
   // Distribution is physiological; the renderer's comparison state must not imply injury.
   expect(render('diseased')).toBe(html);
 });
-it('keeps both tissue groups in motion and cues their emphasis independently', () => {
-  const start = render(); clock.frame = 60; expect(render()).not.toBe(start);
+it('keeps both tissue groups still (FX2 1a) and cues their emphasis independently', () => {
+  const start = render(); clock.frame = 60; expect(render()).toBe(start);
   expect(render('normal', {liver: 1, muscle: 0})).not.toBe(render('normal', {liver: 0, muscle: 1}));
 });

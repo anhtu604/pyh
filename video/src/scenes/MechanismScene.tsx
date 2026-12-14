@@ -153,7 +153,9 @@ export const MechanismScene: React.FC<{
     width: 0, height: 0};
   viewport.width = Math.max(...boxes.map(b => b.left + b.width)) - viewport.left;
   viewport.height = Math.max(...boxes.map(b => b.top + b.height)) - viewport.top;
-  const legacyCamera = mechanismCamera(scene.id, progress, framingIndex, {
+  // FX2 (bác sĩ 2026-12-12, 1a): the legacy (beat-less) camera holds its framing instead of a
+  // scene-long slow zoom/pan; beat scenes still move the camera only when a narrated beat changes focus.
+  const legacyCamera = mechanismCamera(scene.id, 0, framingIndex, {
     viewport, content: mechanismContentBounds(anatomy.subject, boxes, viewport),
   });
   const camera = scene.beats?.length ? beatCamera(scene, frame, ANATOMY_FOCUS_REGIONS[anatomy.subject],

@@ -26,7 +26,7 @@ it('can show a crystal cue without an active alarm and recruits cells only in ac
   expect(signalGeometry('normal', 1, 90, 30).recruited).toBe(0);
   expect(signalGeometry('diseased', 1, 90, 30).recruited).toBe(6);
   expect(signalGeometry('diseased', .5, 90, 30).recruited).toBe(3);
-  expect(signalGeometry('diseased', 1, 90, 30).phase).not.toBe(signalGeometry('diseased', 1, 0, 30).phase);
+  expect(signalGeometry('diseased', 1, 90, 30).phase).toBe(signalGeometry('diseased', 1, 0, 30).phase); // FX2 1a
   expect(active).not.toBe(quiet);
   for (const layer of ['sample-window', 'resident-cell', 'crystal-cue', 'alarm-signal', 'recruited-cells']) expect(active).toContain(`data-layer="${layer}"`);
   expect(active).not.toMatch(/<text|gradient|filter=/i);

@@ -46,12 +46,12 @@ describe('mascot motion', () => {
     expect(entranceOffset(30, 200)).toBeCloseTo(0);
   });
 
-  it('bobs 2 px with a 2 s period only while speaking', () => {
-    expect(bobOffset(15, 30)).toBeCloseTo(2);
-    expect(bobOffset(45, 30)).toBeCloseTo(-2);
-    expect(bobOffset(60, 30)).toBeCloseTo(0);
+  it('stays still after entrance (FX2 1a: no continuous breathing bob)', () => {
+    expect(bobOffset(15, 30)).toBe(0);
+    expect(bobOffset(45, 30)).toBe(0);
+    expect(bobOffset(60, 30)).toBe(0);
     expect(bobOffset(15, 30, false)).toBe(0);
-    for (let f = 0; f < 200; f++) expect(Math.abs(bobOffset(f, 30))).toBeLessThanOrEqual(2);
+    for (let f = 0; f < 200; f++) expect(bobOffset(f, 30)).toBe(0);
   });
 
   it('is deterministic per frame', () => {

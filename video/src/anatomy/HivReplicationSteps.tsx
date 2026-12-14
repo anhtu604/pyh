@@ -171,7 +171,8 @@ export const HivReplicationSteps: React.FC<OrganProps> = ({
 
   const bindVirionY = 114 - (1 - smoothstep(bind)) * 18;
   const budVirionY = 138 - smoothstep(bud) * 4;
-  const rnaWaveShift = Math.sin((frame / Math.max(1, fps)) * Math.PI * 1.4) * 2.2;
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  const rnaWaveShift = 0;
 
   return (
     <svg

@@ -210,7 +210,13 @@ describe('CD4HelperCell', () => {
     expect(renderToStaticMarkup(<CD4HelperCell state="diseased" severity={1} />)).toBe(f0);
     expect(renderToStaticMarkup(<CD4HelperCell state="normal" severity={0} />)).toBe(n0);
 
+    // Diseased: the virion approach is a one-way reveal (2.2 s), so 0 s and 2 s still differ.
     expect(f60).not.toBe(f0);
-    expect(n60).not.toBe(n0);
+    // FX2 (bác sĩ 2026-12-12, 1a): no breathing/spin/signal loop, so the normal cell is still.
+    expect(n60).toBe(n0);
+    clock.frame = 120;
+    const f120 = renderToStaticMarkup(<CD4HelperCell state="diseased" severity={1} />);
+    clock.frame = 180;
+    expect(renderToStaticMarkup(<CD4HelperCell state="diseased" severity={1} />)).toBe(f120);
   });
 });

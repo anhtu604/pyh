@@ -4,7 +4,6 @@ import {interpolate, useCurrentFrame} from 'remotion';
 import {brand} from '../anatomy/palette';
 import {Captions} from '../components/Captions';
 import {textEntrances} from '../components/entrances';
-import {slowDriftTransform} from '../components/slowDrift';
 import {useLayout} from '../layout';
 import {SceneEnvelopeWrapper, type SceneTransitionProps} from '../motion/sceneEnvelope';
 import {SplitClinicalWorksheetStage} from '../medanim/SplitClinicalWorksheetStage';
@@ -66,7 +65,6 @@ export const WhiteboardScene: React.FC<WhiteboardSceneProps> = ({scene, transiti
   const hasMascot = visualAssets.some(asset => asset.role === 'mascot');
   const textBox = hasIllustration ? layout.illustrationText : layout.whiteboardText;
   const pieces = textEntrances(scene);
-  const drift = slowDriftTransform(frame, scene.duration_frames);
   const captionVariant = scene.words?.length ? 'shorts' : undefined;
 
   if (qualityProfile !== 'r5_v1' && panelRows(scene, 3, qualityProfile).length) {
@@ -89,12 +87,12 @@ export const WhiteboardScene: React.FC<WhiteboardSceneProps> = ({scene, transiti
     <>
       {!hasIllustration ? <svg
         aria-label="Nét vẽ whiteboard"
-        data-slow-drift={drift.active ? 'true' : undefined}
         data-whiteboard-palette="brand-3plus1"
         style={{height: '100%', left: 0, position: 'absolute', top: 0, width: '100%', overflow: 'hidden'}}
         viewBox={`0 0 ${layout.frame.width} ${layout.frame.height}`}
       >
-        <g style={{transform: drift.transform, transformOrigin: 'center', transformBox: 'fill-box'}}>
+        {/* FX2 (bác sĩ 2026-12-12, 1a): nét vẽ hiện theo lời rồi đứng yên, không drift. */}
+        <g>
           <path
             d={layout.whiteboardPath}
             fill="none"

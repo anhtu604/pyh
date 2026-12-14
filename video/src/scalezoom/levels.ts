@@ -423,9 +423,9 @@ export const computeScaleZoomState = (
   const baseCamera = mixAt(frame);
   const transitionProgress = activeIdx === 0 ? 1 : clamp01((frame - activeBeat.startFrame) / SCALE_TRANSITION_FRAMES);
 
-  // Subtle living push during settled holds so camera stays smoothly alive without jumping.
-  const holdFrames = Math.max(0, frame - activeBeat.startFrame);
-  const subtlePush = Math.exp(Math.min(1, holdFrames / 120) * Math.log(1.035));
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  // Đã bỏ cú đẩy zoom chậm khi giữ cảnh: chuyển cảnh theo beat xong là camera đứng yên.
+  const subtlePush = 1;
   const finalZoom = baseCamera.zoom * subtlePush;
   const cxOffset = (finalZoom / baseCamera.zoom - 1) * 50;
 

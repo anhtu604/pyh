@@ -1,5 +1,4 @@
 import React from 'react';
-import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {brand} from './palette';
 import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
@@ -83,10 +82,6 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
   visibleLabels,
   cueProgress,
 }) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const safeFps = Math.max(1, fps);
-  const t = frame / safeFps;
 
   const isDiseased = state === 'diseased';
   const level = isDiseased ? clamp01(severity) : 0;
@@ -105,8 +100,9 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
   const rtEase = smoothstep(blockRt);
   const intEase = smoothstep(blockIntegrate);
 
-  const bob = Math.sin(t * Math.PI * 1.4) * 2;
-  const shieldPulse = 1 + 0.025 * Math.sin(t * Math.PI * 2);
+  // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+  const bob = 0;
+  const shieldPulse = 1;
   const virionY = 104 + 16 * enterEase + bob * 0.6;
 
   return (

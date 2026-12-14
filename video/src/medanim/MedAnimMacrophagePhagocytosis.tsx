@@ -274,7 +274,6 @@ const PhagolysosomeFusionScene: React.FC<{inMagnifier?: boolean; digestMode?: bo
   digestMode = false,
 }) => {
   const frame = useCurrentFrame();
-  const startF = digestMode ? 720 : 516;
   const fuseT = digestMode ? 1 : smoothstep((frame - 560) / 72);
   const digestT = digestMode ? smoothstep((frame - 742) / 145) : 0;
   const box = digestMode ? {left: 545, top: 150, width: 700, height: 640} : FUSION_DETAIL_BOX;
@@ -285,16 +284,18 @@ const PhagolysosomeFusionScene: React.FC<{inMagnifier?: boolean; digestMode?: bo
   const lysoAngles = [0.2, 2.2, 4.1];
   const lysoDots = lysoAngles.map((ang, i) => {
     const r = lerp(digestMode ? 185 : 275, digestMode ? 175 : 192, fuseT);
-    const x = vacuoleCx + Math.cos(ang + (frame - startF) * 0.008) * r - 38;
-    const y = vacuoleCy + Math.sin(ang + (frame - startF) * 0.008) * r - 38;
+    // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+    // Lysosome tiến vào không bào theo fuseT rồi đứng yên, không xoay vòng.
+    const x = vacuoleCx + Math.cos(ang) * r - 38;
+    const y = vacuoleCy + Math.sin(ang) * r - 38;
     return {i, x, y};
   });
 
   // ROS / acid micro-dots active after lysosome fusion
   const rosActive = digestMode || fuseT > 0.7;
   const rosParticles = Array.from({length: 8}, (_, i) => {
-    const ang = (i / 8) * Math.PI * 2 + frame * 0.05;
-    const r = digestMode ? 95 + Math.sin(frame * 0.14 + i) * 28 : 135;
+    const ang = (i / 8) * Math.PI * 2;
+    const r = digestMode ? 95 + Math.sin(i) * 28 : 135;
     return {i, x: vacuoleCx + Math.cos(ang) * r, y: vacuoleCy + Math.sin(ang) * r};
   });
 

@@ -1,5 +1,4 @@
 import React from 'react';
-import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {Anatomy} from '../types';
 import {anatomyColors as c, brand} from './palette';
 
@@ -8,20 +7,20 @@ export const CONTENT_BOX = {left: 38, top: 38, width: 484, height: 488};
 
 export const CUE_ACTIONS: readonly string[] = [];
 export type OrganProps = Pick<Anatomy, 'state' | 'severity'> & {emphasizeFlow?: boolean; lightBackground?: boolean; visibleLabels?: readonly string[]; focus?: string | null; cueProgress?: Record<string, number>};
-export const arteryGeometry = (state: Anatomy['state'], severity: number, frame: number, fps: number) => {
+// FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
+// Không còn nhịp đập: thành mạch giữ bán kính nghỉ; frame/fps giữ trong chữ ký để không đổi API.
+export const arteryGeometry = (state: Anatomy['state'], severity: number, _frame: number, _fps: number) => {
   const disease = state === 'diseased' ? Math.max(0, Math.min(1, severity)) : 0;
-  const pulse = Math.sin(frame / fps * Math.PI * 2 * 1.1);
-  const outerRadius = 216 + pulse * 216 * (0.035 - disease * 0.012);
+  const outerRadius = 216;
   const wallThickness = 53 + disease * 83;
   return {outerRadius, wallThickness, lumenRadius: outerRadius - wallThickness,
     flowSpeed: 52 - disease * 33, cellCount: 9 + Math.round(disease * 9)};
 };
 
 export const ArterySection: React.FC<OrganProps> = ({state, severity, emphasizeFlow = false, lightBackground = false}) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const g = arteryGeometry(state, severity, frame, fps);
-  const flowPosition = frame / fps * g.flowSpeed * (emphasizeFlow ? 2.5 : 1);
+  const g = arteryGeometry(state, severity, 0, 30);
+  // Hồng cầu rải cố định trong lòng mạch (không trôi vòng).
+  const flowPosition = 0;
   return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img" aria-label="Stylised artery cross section"
     data-state={state} data-severity={severity}>
     <circle cx="280" cy="280" r={g.outerRadius + 18} fill={brand.teal} />
@@ -41,7 +40,7 @@ export const ArterySection: React.FC<OrganProps> = ({state, severity, emphasizeF
         <ellipse cy="-4" rx="10" ry="5" fill={c.bloodLight} />
       </g>;
     })}
-    {emphasizeFlow && <path data-flow-arrow="true" transform={`translate(${Math.sin(frame / fps * Math.PI * 2) * 14} 0)`}
+    {emphasizeFlow && <path data-flow-arrow="true" transform="translate(0 0)"
       d="M240 510 H320 L306 498 M320 510 L306 522" fill="none" stroke={lightBackground ? brand.navy : brand.yellow} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />}
   </svg>;
 };

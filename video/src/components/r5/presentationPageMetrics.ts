@@ -9,9 +9,11 @@ export const PRESENTATION_SPLIT_IMAGE_WIDTH_RATIO_16X9 = 0.45;
 export const PRESENTATION_LINE_REVEAL_FRAMES = 9; // 0.30s at 30fps (<= 0.4s)
 
 /**
- * 3D.54: Structural idea build-up cadence constants mirrored in Python motion_estimate.py.
- * Splits any gap > 4.5s (135 frames) between page/line/footer events with a gentle rise-hold-settle
- * structural cue (never word karaoke, never layout shift).
+ * 3D.54 build-up cadence constants, mirrored in Python motion_estimate.py.
+ * FX2 (bác sĩ 2026-12-12, 1a): the renderer no longer inserts build-up beats to break long
+ * holds. A held page longer than PRESENTATION_MAX_STATIC_GAP_FRAMES is only a video-gate
+ * WARNING; new visual change happens only when narration introduces a new idea.
+ * The beat envelope constants remain for explicitly supplied beats.
  */
 export const PRESENTATION_MAX_STATIC_GAP_FRAMES = 135;
 export const PRESENTATION_BUILD_BEAT_RISE_FRAMES = 9;

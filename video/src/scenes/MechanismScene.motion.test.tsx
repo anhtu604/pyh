@@ -58,15 +58,16 @@ describe('visible mechanism motion', () => {
   });
   for (const kind of ['anatomy', 'process', 'comparison', 'timelapse'] as const) {
     for (const subject of ['artery_cross_section', 'heart'] as const) {
-      it(`${kind}/${subject} moves the camera and organ geometry through first/mid/last frames`, () => {
+      it(`${kind}/${subject} holds the legacy camera still and keeps organ geometry free of loops through first/mid/last frames`, () => {
         const outputs = [0, 45, 89].map(frame => render(kind, frame, {...scene, anatomy: {...scene.anatomy!, subject}}));
         const cameras = outputs.map(camera);
         expect(cameras.every(Boolean)).toBe(true);
-        expect(new Set(cameras).size).toBe(3);
-        expect(cameras[0]).not.toBe(cameras[2]);
+        // FX2 (bác sĩ 2026-12-12, 1a): no scene-long slow zoom/pan on beat-less mechanism scenes.
+        expect(new Set(cameras).size).toBe(1);
         const geometry = outputs.map(output => subject === 'heart'
           ? attribute(output, 'data-beat-scale') : attribute(output, 'data-lumen-radius'));
-        expect(new Set(geometry).size).toBeGreaterThan(1);
+        // FX2 (bác sĩ 2026-12-12, 1a): tim không còn nhịp đập; lòng mạch chỉ đổi theo mức bệnh, không theo nhịp.
+        if (subject === 'heart') expect([...new Set(geometry)]).toEqual(['1']);
         expect(render(kind, 45, {...scene, anatomy: {...scene.anatomy!, subject}})).toBe(outputs[1]);
       });
     }
@@ -89,13 +90,12 @@ describe('visible mechanism motion', () => {
       expect(numbers(normal, 'data-severity')).toEqual([0]);
     }
   });
-  it('keeps the stiff artery wall beat visible at a few percent radius', () => {
+  it('keeps the artery wall still with no pulse (FX2 1a)', () => {
     const radii = Array.from({length: 30}, (_, frame) => arteryGeometry('diseased', 1, frame, 30).outerRadius);
-    expect(Math.max(...radii) - Math.min(...radii)).toBeGreaterThan(216 * 0.04);
-    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(216 * 0.09);
+    expect(Math.max(...radii) - Math.min(...radii)).toBe(0);
   });
   for (const Organ of [ArterySection, Heart]) {
-    it(`${Organ.name} beats and moves a process arrow and flow faster than ordinary flow`, () => {
+    it(`${Organ.name} shows a still process arrow and still flow cells (FX2 1a: no beat, no loop)`, () => {
       const organ = (frame: number, emphasizeFlow: boolean) => {
         clock.frame = frame;
         return renderToStaticMarkup(<Organ state="diseased" severity={0.8} emphasizeFlow={emphasizeFlow} />);
@@ -103,15 +103,9 @@ describe('visible mechanism motion', () => {
       const outputs = [0, 5, 89].map(frame => organ(frame, true));
       const arrows = outputs.map(output => output.match(/data-flow-arrow="true" transform="([^"]+)"/)?.[1]);
       expect(arrows.every(Boolean)).toBe(true);
-      expect(new Set(arrows).size).toBe(3);
-      expect(new Set(outputs.map(output => attribute(output, Organ === Heart ? 'data-beat-scale' : 'data-lumen-radius'))).size).toBe(3);
-      if (Organ === ArterySection) {
-        const firstCellX = (frame: number, emphasized: boolean) => Number(organ(frame, emphasized).match(/<g transform="translate\(([\d.]+) /)?.[1]);
-        expect(firstCellX(1, true) - firstCellX(0, true)).toBeGreaterThan((firstCellX(1, false) - firstCellX(0, false)) * 1.8);
-      } else {
-        const firstCellY = (frame: number) => Number(organ(frame, true).match(/<circle cx="215" cy="([\d.]+)"/)?.[1]);
-        expect(firstCellY(1) - firstCellY(0)).toBeGreaterThan(4);
-      }
+      expect(new Set(arrows).size).toBe(1);
+      expect(new Set(outputs).size).toBe(1);
+      expect(organ(0, false)).toBe(organ(89, false));
     });
   }
 });

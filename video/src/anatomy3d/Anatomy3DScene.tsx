@@ -197,51 +197,27 @@ const LABEL_FADE_FRAMES = 6;
 const ZOOM_BAR_GUARD_RIGHT_LANDSCAPE = 860;
 const ZOOM_BAR_GUARD_BOTTOM_LANDSCAPE = 120;
 const ZOOM_BAR_GUARD_BOTTOM_PORTRAIT = 184;
-const MOTION_DRIFT_HZ = 0.1;
-const MOTION_PAN_X_RATIO = 0.018;
-const MOTION_PAN_Y_RATIO = 0.006;
-const LANDSCAPE_REST_SCALE_RATIO = 1.04 / 1.08;
-const PORTRAIT_LETTERBOX_END_SCALE = 1.03;
-const PORTRAIT_NATIVE_START_SCALE = 1.04;
-const PORTRAIT_NATIVE_END_SCALE = 1.07;
+const PORTRAIT_NATIVE_REST_SCALE = 1.04;
 
 /**
- * Computes a subtle, bounded, deterministic floating-camera drift and gentle push-in
- * so 3D anatomy scenes stay visually alive even after the Blender camera settles,
- * without cropping the subject or exposing frame edges.
+ * FX2 (bác sĩ 2026-12-12, 1a): the overlay camera no longer drifts or pushes in.
+ * The Blender clip carries its own beat-driven camera; once it settles the frame
+ * stays still. Returns a constant rest placement (no crop, no exposed edges), the
+ * same for every frame. Signature kept for callers/tests.
  */
 export const computeAnatomy3DCameraMotion = (
-  frame: number,
-  totalFrames: number,
-  fps: number,
+  _frame: number,
+  _totalFrames: number,
+  _fps: number,
   layout: FrameLayout,
-  viewport: Anatomy3DViewport,
+  _viewport: Anatomy3DViewport,
   canvasW: number,
   canvasH: number,
 ): Anatomy3DCameraMotion => {
-  const safeFps = fps > 0 && Number.isFinite(fps) ? fps : 30;
-  const progress = totalFrames > 1 ? clamp(frame / (totalFrames - 1), 0, 1) : 0;
-  const timeSec = Math.max(0, frame) / safeFps;
-  const phase = 2 * Math.PI * MOTION_DRIFT_HZ * timeSec;
   const portrait = layout.frame.width < layout.frame.height;
-
-  let scaleFactor: number;
-  if (!portrait) {
-    // Landscape viewport base scale is 1.08x; sweep gently 1.04x -> 1.08x so peak zoom never exceeds baseline.
-    scaleFactor = LANDSCAPE_REST_SCALE_RATIO + (1 - LANDSCAPE_REST_SCALE_RATIO) * progress;
-  } else if (canvasW > canvasH) {
-    // 16:9 3D clip inside 9:16 portrait already has ample horizontal bleed inside contentBox.
-    scaleFactor = 1 + (PORTRAIT_LETTERBOX_END_SCALE - 1) * progress;
-  } else {
-    scaleFactor =
-      PORTRAIT_NATIVE_START_SCALE +
-      (PORTRAIT_NATIVE_END_SCALE - PORTRAIT_NATIVE_START_SCALE) * progress;
-  }
-
-  const translateX = layout.frame.width * MOTION_PAN_X_RATIO * Math.sin(phase);
-  const translateY = viewport.contentBox.height * MOTION_PAN_Y_RATIO * Math.cos(phase);
-
-  return {scaleFactor, translateX, translateY};
+  // Landscape base viewport is already 1.08x; a 16:9 clip inside 9:16 has horizontal bleed.
+  const scaleFactor = portrait && canvasW <= canvasH ? PORTRAIT_NATIVE_REST_SCALE : 1;
+  return {scaleFactor, translateX: 0, translateY: 0};
 };
 
 export const applyAnatomy3DCameraMotion = (

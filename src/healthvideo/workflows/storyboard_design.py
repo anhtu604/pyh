@@ -83,6 +83,66 @@ def anatomy3d_prompt_context() -> str:
     return "\n".join(["## Khóa giải phẫu 3D hợp lệ", *rows])
 
 
+def medanim_library_prompt_context(project_dir: Path, *, stage: bool = True) -> str:
+    """Approved, topic-matched licensed images for the storyboard_design prompt.
+
+    Stages them into ``assets/r5/catalog.yaml`` (R5 revisions, before medical approval)
+    and writes ``reviews/medanim-library.yaml``; unapproved library entries are never offered.
+    """
+    from healthvideo.workflows import medanim_library
+
+    try:
+        report = medanim_library.prepare_storyboard_library(
+            project_dir.parent.parent, project_dir, stage=stage,
+        )
+    except (OSError, ValueError, TypeError, yaml.YAMLError) as exc:
+        return f"## Thư viện ảnh giải phẫu có nguồn (library/medanim)\n- Chưa đọc được thư viện: {exc}"
+    return medanim_library.library_prompt_block(report)
+
+
+def _record_medanim_library(
+    project_dir: Path, staging: Path, storyboard: Storyboard, revision: str,
+) -> list[Any]:
+    """Write the library step report for R5 revisions; return advisory (warn) style issues only."""
+    from healthvideo.domain.script_style import StyleIssue
+    from healthvideo.workflows import medanim_library
+    from healthvideo.workflows.adopt_r5 import r5_active
+
+    if not r5_active(staging):
+        return []
+    report_path = staging / medanim_library.MEDANIM_LIBRARY_REPORT
+    try:
+        report = medanim_library.build_library_report(project_dir.parent.parent, staging, revision=revision)
+    except (OSError, ValueError, TypeError, yaml.YAMLError) as exc:
+        report = {"schema_version": "1.0", "revision": revision, "error": f"Không đọc được thư viện: {exc}"}
+    try:
+        previous = read_yaml(report_path) if report_path.is_file() else {}
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        previous = {}
+    if isinstance(previous, dict) and previous.get("staged"):
+        # Keep what the factory staged before the agent ran; this pass only re-reads.
+        report["staged"] = previous["staged"]
+    write_yaml_atomic(report_path, report)
+    first_scene = storyboard.scenes[0].id if storyboard.scenes else "storyboard"
+    issues = []
+    if report.get("missing_images"):
+        issues.append(StyleIssue(
+            first_scene, "medanim_library_missing",
+            "Chủ đề chưa có ảnh thư viện được bác sĩ duyệt; cần luồng tìm ảnh mới "
+            f"(xem {medanim_library.MEDANIM_LIBRARY_REPORT}).",
+            "warn",
+        ))
+    for item in report.get("unapproved_in_use") or []:
+        scenes = item.get("scenes") or [first_scene]
+        issues.append(StyleIssue(
+            str(scenes[0]), "medanim_library_unapproved",
+            f"Ảnh {item.get('id')} ({item.get('file')}) chưa thuộc mục thư viện bác sĩ đã duyệt; "
+            f"cảnh {', '.join(map(str, scenes))}.",
+            "warn",
+        ))
+    return issues
+
+
 def storyboard_input_hash(revision: Path) -> str:
     """Hash direct revision inputs and contract version for storyboard checkpoints."""
     files = {
@@ -574,6 +634,10 @@ def _submit_storyboard_design(
         style_issues = _validate_with_style_and_layout(
             staging, project_dir, script, storyboard, assets, project=project, clip_plan=clip_plan,
         )
+        style_issues = [
+            *style_issues,
+            *_record_medanim_library(project_dir, staging, storyboard, project.active_revision),
+        ]
         if (staging / "script/outline.yaml").is_file():
             ledger = read_yaml(staging / "evidence/ledger.yaml")
             claim_ids = [
@@ -632,6 +696,8 @@ _R5_SCENE_LINE_RE = re.compile(
     r"^\s*Scene\s+(S\d+|HOOK|OUTRO)(?:\s+shot\s+(\S+))?(?:\s+frame\s+\[\d+,\d+\))?:\s*(.+?)(?:;\s*owner=\S+)?\s*$"
 )
 _R5_ANALYSIS_CACHE_MAX = 64
+# Same string as render/motion_estimate.RULE (kept literal to avoid importing the renderer model here).
+MOTION_STATIC_RULE = "r5.motion.static_estimate"
 
 
 @dataclass(frozen=True)
@@ -972,7 +1038,10 @@ def _analyze_r5_presentation(
                 for line in str(exc).splitlines()[1:]
                 if line.strip()
             )
-        # 3D.52: predicted motion QA (<= 6 s static, 10 s data) on the same timed board.
+        # 3D.52 / FX2: predicted motion QA on the same timed board. Bác sĩ 2026-12-12 (1a): a long
+        # static run is only a video-gate WARNING (scene + time). It is kept in the findings so the
+        # gate can show it, but it does not mark quality as failed, is not written into the repair
+        # brief, and never asks the storyboard director to add motion.
         from healthvideo.render.motion_estimate import (
             estimate_motion_report,
             motion_findings,
@@ -983,9 +1052,7 @@ def _analyze_r5_presentation(
         except (ValueError, KeyError, TypeError):
             motion = None
         for row in motion_findings(motion) if motion else ():
-            has_quality_findings = True
             _add_finding(row, bucket=quality_findings, estimated=quality_estimated)
-            quality_lines.append(f"Scene {row['scenes'][0]} shot *: {row['message']}; owner=storyboard_director")
         if any(row.get("rule") == "r5.d1.text_fraction" for row in quality_findings):
             from healthvideo.render.quality import d1_scene_contributions
 
@@ -1072,6 +1139,8 @@ def r5_presentation_incident(
     else:
         include_quality = analysis.has_quality_findings
         raw_findings = list(analysis.findings)
+    # FX2 (1a): static-run estimates are warnings for the video gate only, never a repair incident.
+    raw_findings = [row for row in raw_findings if not is_motion_warning(row)]
     if not raw_findings:
         return None
     findings = [dict(row) for row in raw_findings]
@@ -1279,10 +1348,17 @@ def format_d1_illustration_guidance(inventory: Mapping[str, Any] | None) -> str:
     return ""
 
 
+def is_motion_warning(row: Mapping[str, Any]) -> bool:
+    """True for the FX2 static-run estimate: a video-gate warning, never a repair target."""
+    return isinstance(row, Mapping) and str(row.get("rule") or "") == MOTION_STATIC_RULE
+
+
 def r5_contract_scenes(findings: Sequence[Mapping[str, Any]]) -> list[str]:
-    """Return sorted unique scene IDs affected by ``findings``."""
+    """Return sorted unique scene IDs affected by ``findings`` (static-run warnings excluded)."""
     scenes: set[str] = set()
     for row in findings:
+        if is_motion_warning(row):
+            continue
         for sid in row.get("scenes") or ():
             if isinstance(sid, str) and sid.strip():
                 scenes.add(sid.strip())
@@ -1292,8 +1368,9 @@ def r5_contract_scenes(findings: Sequence[Mapping[str, Any]]) -> list[str]:
 PRESENTATION_CRITERIA = (
     "Hợp đồng trình bày kiểm CÙNG LÚC trên storyboard, lượt sửa bị trả lại nếu làm tăng bất kỳ tiêu chí nào "
     "ở bất kỳ cảnh nào: (1) hợp đồng R5 (shot/text_window/action); (2) ảnh không lặp, không trùng byte, "
-    "khớp lời; (3) D1 chữ thuần ≤ 15% thời lượng; (4) đứng hình ≤ 6 s (10 s cảnh số liệu, 15 s outro) — "
-    "trang chữ/ảnh tĩnh chỉ đổi khi hiện dòng mới, nên thay ảnh bằng thẻ chữ làm tăng cả D1 lẫn đứng hình; "
+    "khớp lời; (3) D1 chữ thuần ≤ 15% thời lượng; (4) chuẩn 1a (bác sĩ 2026-12-12): mỗi thành phần hình "
+    "hiện đúng lúc lời đọc nhắc tới rồi đứng yên, không drift/loop/lắc/phóng chậm; trang giữ yên lâu chỉ là "
+    "CẢNH BÁO ở cổng video, KHÔNG thêm chuyển động hay thẻ chữ để lấp; "
     "(5) D2 nhịp shot."
 )
 
@@ -1302,6 +1379,8 @@ def _contract_measures(findings: Sequence[Mapping[str, Any]]) -> dict[tuple[str,
     """(scene, criterion) -> size; larger is worse. D1 is split into per-scene text seconds."""
     out: dict[tuple[str, str], float] = {}
     for row in findings:
+        if is_motion_warning(row):
+            continue  # FX2 (1a): holding still is not a regression and not a repair measure.
         rule = str(row.get("rule") or "r5.contract")
         if rule == "r5.d1.text_fraction":
             out[("*", rule)] = float(row.get("d1_percent") or 0)
@@ -1389,6 +1468,8 @@ def format_r5_contract_findings(
     assigned_scenes: Iterable[str] = (),
 ) -> str:
     """Group R5 contract and quality findings with bounded summary length (no multi-scene duplication)."""
+    # FX2 (1a): static-run warnings belong to the video gate, never to a repair brief.
+    findings = [row for row in findings if not is_motion_warning(row)]
     if not findings:
         return ""
     aggregate_lines: list[str] = []
