@@ -22,15 +22,20 @@ def _read_codes(path: Path) -> dict[str, str]:
         if data.get('version') != 1 or not isinstance(codes, dict):
             raise ValueError('Invalid project-code registry')
         for slug, code in codes.items():
-            if (not isinstance(slug, str) or not slug
-                    or not isinstance(code, str) or not re.fullmatch(r'PYH-[0-9]{3,}', code)
-                    or int(code[4:]) < 1 or code != f'PYH-{int(code[4:]):03d}'):
+            if (not isinstance(slug, str) or not slug or not isinstance(code, str)
+                    or not (_series_code(code) or (re.fullmatch(r'PYH-[0-9]{3,}', code)
+                            and int(code[4:]) >= 1 and code == f'PYH-{int(code[4:]):03d}'))):
                 raise ValueError('Invalid project-code mapping')
         if len(set(codes.values())) != len(codes):
             raise ValueError('Duplicate project-code mapping')
         return dict(codes)
     except (TypeError, yaml.YAMLError) as exc:
         raise ValueError('Invalid project-code registry') from exc
+
+
+def _series_code(code: str) -> bool:
+    """Series codes set by hand, e.g. PB-D01 (long) or PB-N01 (short); never auto-allocated."""
+    return re.fullmatch(r'[A-Z]{2,4}-[DN][0-9]{2,}', code) is not None
 
 
 def project_codes(root: Path) -> dict[str, str]:
@@ -45,7 +50,7 @@ def project_codes(root: Path) -> dict[str, str]:
         except (OSError, ValueError, TypeError, yaml.YAMLError):
             # A broken queue must not hide codes of existing projects.
             queued = []
-        number = max((int(code[4:]) for code in codes.values()), default=0)
+        number = max((int(code[4:]) for code in codes.values() if not _series_code(code)), default=0)
         changed = False
         for slug in dict.fromkeys([*queued, *projects]):
             if slug not in codes:

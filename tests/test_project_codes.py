@@ -120,3 +120,25 @@ def test_malformed_registry_is_never_overwritten(tmp_path, payload):
     with pytest.raises(ValueError, match='project.code'):
         project_codes(tmp_path)
     assert path.read_bytes() == before
+
+
+def test_series_codes_are_kept_and_pyh_numbering_skips_them(tmp_path):
+    from healthvideo.project_codes import project_codes
+
+    write_yaml_atomic(tmp_path / 'topics/project-codes.yaml', {
+        'version': 1, 'codes': {'alpha': 'PYH-001', 'bravo': 'PB-D01', 'charlie': 'PB-N02'},
+    })
+    for slug in ['alpha', 'bravo', 'charlie', 'delta']:
+        project(tmp_path, slug)
+    assert project_codes(tmp_path) == {
+        'alpha': 'PYH-001', 'bravo': 'PB-D01', 'charlie': 'PB-N02', 'delta': 'PYH-002',
+    }
+
+
+@pytest.mark.parametrize('code', ['PB-X01', 'pb-D01', 'PB-D1', 'PYH-01'])
+def test_malformed_series_codes_are_rejected(tmp_path, code):
+    from healthvideo.project_codes import project_codes
+
+    write_yaml_atomic(tmp_path / 'topics/project-codes.yaml', {'version': 1, 'codes': {'alpha': code}})
+    with pytest.raises(ValueError):
+        project_codes(tmp_path)
