@@ -1632,3 +1632,9 @@ phases:
     owner: codex
     note: '2026-12-14 merge e029e6a: dấu vân tay sự cố phủ mọi file bước đọc, lượt ngắt giữ quyền chạy lại, lỗi dữ liệu R5 giao storyboard_director, Trạm 07 đọc phạm vi từ scope; 389 test đạt'
     updated: '2026-12-14'
+  - id: FX.4
+    title: 'Cổng y khoa: bước nộp kiểm cùng điều kiện với bước duyệt (sổ giấy phép ảnh)'
+    status: done
+    owner: codex → agy
+    note: '2026-12-14 merge f237cd0: submit_medical dùng chung bộ kiểm không PIN của approve_gate; sổ chung license-ledger tự ghi từ catalog khi ảnh rights_required; 28/28 bộ hash dự án thật giữ nguyên; 800 test đạt'
+    updated: '2026-12-14'
