@@ -11,11 +11,15 @@ import pytest
 from typer.testing import CliRunner
 
 from healthvideo import cli
-from healthvideo.domain.posts import extract_youtube_chapters, validate_youtube_chapters
 from healthvideo.domain.gate_review import GateKind
+from healthvideo.domain.posts import extract_youtube_chapters, validate_youtube_chapters
 from healthvideo.storage.files import read_yaml, write_yaml_atomic
 from healthvideo.workflows import gate_review, produce
-from tests.workflows.test_3d38_factory_parity import NOW, _r5_alignment, _seed_pyh001_real_project
+from tests.workflows.test_3d38_factory_parity import (
+    NOW,
+    _r5_alignment,
+    _seed_pyh001_real_project,
+)
 
 FIXTURES = Path(__file__).parents[1] / "fixtures/3d60"
 
@@ -54,7 +58,7 @@ def test_estimated_last_chapter_past_the_end_is_fixed_by_sync(tmp_path: Path) ->
 def test_produce_syncs_chapters_before_the_thumbnail_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    project, rev = _seed_pyh001_real_project(tmp_path, monkeypatch)
+    project, _rev = _seed_pyh001_real_project(tmp_path, monkeypatch)
     gate_review.approve_gate(project, GateKind.MEDICAL, reviewer="BS Duyệt", now=NOW)
 
     from healthvideo.workflows import voice_prep
