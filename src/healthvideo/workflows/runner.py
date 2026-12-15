@@ -1818,6 +1818,15 @@ def _storyboard_only_product_guidance(guidance: dict[str, Any] | None) -> bool:
     ))
 
 
+_PARTS_VALIDATION_ARTIFACT = "storyboard/parts-validation.yaml"
+
+
+def _is_parts_validation_guidance(guidance: dict[str, Any] | None) -> bool:
+    return bool(guidance and guidance.get("step") == "storyboard_design"
+                and guidance.get("source") == "auto-resolution"
+                and (guidance.get("target") or {}).get("file") == _PARTS_VALIDATION_ARTIFACT)
+
+
 def _guidance_target(guidance: Mapping[str, Any]) -> incidents.Target | None:
     if "target" in guidance:
         target = guidance["target"]
@@ -2054,6 +2063,59 @@ def _recover_presentation_drift_for_runner(
         },
     )
     return {**outcome, "incident": failure}
+
+
+def _handoff_invalid_storyboard_parts(
+    root: Path, project_dir: Path, slug: str,
+) -> tuple[str, incidents.Incident] | None:
+    from healthvideo.domain.storyboard import supported_anatomy_subjects
+    from healthvideo.workflows import repair_service, storyboard_parts
+
+    layout = resolve_project_layout(project_dir)
+    revision = layout.artifact_root
+    try:
+        validation = read_yaml(revision / _PARTS_VALIDATION_ARTIFACT)
+        failure = incidents.incident_from_data(validation["incident"])
+    except (FileNotFoundError, KeyError, TypeError, yaml.YAMLError):
+        return None
+    if failure.revision != layout.manifest.active_revision or failure.klass != "deterministic_data":
+        return None
+
+    scenes: list[str] = []
+    errors: dict[str, list[str]] = {}
+    for scene in storyboard_parts.incident_scenes(failure):
+        if not _SCENE_TARGET_RE.fullmatch(scene):
+            continue
+        try:
+            part = read_yaml(revision / "storyboard/parts" / f"{scene}.yaml")
+        except (FileNotFoundError, TypeError, yaml.YAMLError):
+            continue
+        if part.get("status") == "invalid":
+            scenes.append(scene)
+            error = part.get("validation_error") or validation.get("error") or failure.message
+            errors.setdefault(str(error), []).append(scene)
+    if not scenes:
+        return None
+
+    brief = "\n".join([
+        "Sửa các part phân cảnh lỗi trước khi chấm kịch bản.",
+        *(f"- {', '.join(affected)} — {error}" for error, affected in errors.items()),
+        "Subject giải phẫu được hỗ trợ — " + ", ".join(supported_anatomy_subjects()),
+    ])
+    target = incidents.Target(file=_PARTS_VALIDATION_ARTIFACT)
+    failure = replace(failure, target=target, message=brief)
+    if (not guidance_step_allowed(layout.manifest.state, "storyboard_design")
+            or (revision / MEDICAL_APPROVAL_ARTIFACT).is_file()):
+        return "blocked", failure
+    plan = repair_service.Diagnosis(
+        action="delegate", cause=str(validation.get("error") or failure.code),
+        evidence=[_PARTS_VALIDATION_ARTIFACT], delegate_role="storyboard_director", brief=brief,
+        target=target, scenes=scenes,
+    )
+    outcome, _ = repair_service._delegate_content_fix(
+        root, slug, layout, plan, 0, source="auto-resolution", failure=failure, release_hold=False,
+    )
+    return ("rerouted" if outcome == "retry_requested" else "blocked"), failure
 
 
 def _pre_dispatch_incident(
@@ -2369,7 +2431,8 @@ def _run_agent_invocation(
     is_fixer = localized_storyboard_failure or _is_fixer_turn(
         root, project_dir, step, rewriting=rewriting, answering=answering, guidance=guidance,
     )
-    if (step == "draft" and station07_edit) or station07_storyboard:
+    if ((step == "draft" and station07_edit) or station07_storyboard
+            or (step == "storyboard_design" and _is_parts_validation_guidance(guidance))):
         is_fixer = False
     conference_guide = guidance if (
         not station07_storyboard
@@ -2819,6 +2882,11 @@ def _run_agent_invocation(
             if exec_role.tier == 'medium' and exec_role.models is None and status.get('consecutive_failures', 0) >= 2:
                 slots = list(deps.company.tiers['hard'])
             if critic_step:
+                if step == 'script_review' and (project_dir / 'project.yaml').is_file():
+                    handoff = _handoff_invalid_storyboard_parts(root, project_dir, entry.slug)
+                    if handoff is not None:
+                        outcome, failure = handoff
+                        return outcome, None, None, {"error": failure.message, "incident": failure}
                 excluded = _maker_slots_for_critic(root, entry.slug, exec_role.id, company=deps.company)
                 identities = {slot.model_identity for slot in excluded}
                 slots = tuple(slot for slot in slots if slot.model_identity not in identities)
@@ -4234,6 +4302,12 @@ def _queue_action(
 
         if repair_asset_hold(root, slug, action.incident):
             action = decision.prepare_action(root, slug, at_step_boundary=True, **context)
+    if (state == WorkflowState.DRAFT_READY and action.kind == "run" and action.step == "script_review"
+            and _is_parts_validation_guidance(_active_leader_guidance(root, project))):
+        # An answered Station 07 question can force review ahead of ordinary guidance.
+        # Resolve the known input failure first, then let the same answer resume review.
+        action = decision.Action("run", "factory", "Sửa part phân cảnh trước khi chấm kịch bản.",
+                                 "storyboard_design", "storyboard_director", forced=True)
     bucket = {
         "ask_doctor": report.waiting_doctor, "await_gate": report.at_gate,
         "await_dev": report.blocked, "wait_model": report.waiting_model,
@@ -4814,6 +4888,11 @@ def _run_topic(
                                     defer_validation_record=True, mark_blocked_on_failure=False,
                                     review_correction=correction,
                                 )
+                                if outcome == "rerouted":
+                                    steps_taken += 1
+                                    if once:
+                                        return True
+                                    continue
                                 pre_fingerprint = (invoke_meta or {}).get('fingerprint', pre_fingerprint)
                                 pre_incident = (invoke_meta or {}).get('pre_incident', pre_incident)
                                 if outcome in {"paused", "waiting", "waiting_model"} or is_project_paused(root, entry.slug):

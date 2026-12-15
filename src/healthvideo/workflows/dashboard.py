@@ -595,10 +595,23 @@ def activity(
 
 
 def _blocked_note(root: Path, path: Path, project: ProjectManifestV2) -> str:
+    record = _repair_record(holds.path_for(root, path.name))
+    if stop := repair_service.doctor_ticket_stop(root, path.name, project.active_revision, record):
+        ticket, failure = stop
+        return str(repair_service._doctor_attention_record(
+            record, ticket['id'], failure, project.state.value,
+        )['attention_reason'])
+    block = holds.block(root, path.name) or {}
+    incident = block.get('incident') or {}
+    if block.get('reason') and incident.get('revision') in {None, '', project.active_revision}:
+        return str(block['reason']).strip()
+    if (record.get('revision') == project.active_revision and record.get('phase') == 'needs_attention'
+            and record.get('attention_reason') and not record.get('doctor_decision_ticket')):
+        return str(record['attention_reason'])
     blocked = root / 'topics' / 'logs' / path.name / 'blocked.txt'
     reason = path / 'blocked-reason.md'
     if project.state is WorkflowState.BLOCKED or blocked.exists():
-        source = reason if reason.exists() else blocked
+        source = reason if project.state is WorkflowState.BLOCKED and reason.exists() else blocked
         return source.read_text(encoding='utf-8', errors='replace').strip() if source.exists() else ''
     return ''
 
@@ -681,6 +694,16 @@ def project_handler(
             'kind': 'doctor',
             'reason': _first_line(doctor_question.get('question')),
         }
+    record = _repair_record(logs_dir / holds.FILE)
+    manifest = _safe_yaml(root / 'projects' / slug / 'project.yaml')
+    if stop := repair_service.doctor_ticket_stop(root, slug, manifest.get('active_revision'), record):
+        ticket, failure = stop
+        diag = record.get('diagnosis') or {}
+        options = repair_service._diagnosed_doctor_options(diag) or []
+        reason = repair_service._doctor_attention_record(record, ticket['id'], failure, '')['attention_reason']
+        if options:
+            reason += ' Phương án: ' + '; '.join(option['label'] for option in options) + '.'
+        return {'label': 'Chờ ý kiến bác sĩ', 'kind': 'doctor', 'reason': reason, 'doctor_options': options}
     if paused:
         reason = _first_line(_safe_yaml(logs_dir / 'paused.yaml').get('reason'))
         return {'label': 'Tạm dừng', 'kind': 'paused', 'reason': reason}
@@ -695,7 +718,6 @@ def project_handler(
             or 'Góp ý y khoa chưa có vị trí:' in (blocked_note or '')):
         return {'label': 'Chờ bác sĩ xác định phạm vi sửa', 'kind': 'doctor',
                 'reason': _first_line(blocked_note)}
-    record = _repair_record(logs_dir / holds.FILE)
     phase = str(record.get('phase') or '')
     incident = record.get('incident')
     repair_reason = _first_line(incident.get('reason') if isinstance(incident, dict) else '')
@@ -710,7 +732,7 @@ def project_handler(
             if isinstance(delegation, dict) and delegation.get('requires_doctor_reopen'):
                 attention = 'Cần bác sĩ mở lại cổng để sửa nội dung.'
             return {'label': 'Leader đã chẩn đoán, chờ xử lý', 'kind': 'repair',
-                    'reason': reason or attention}
+                    'reason': attention or reason}
         if phase == 'repairing':
             return {'label': f'{role_name("repair_engineer")} đang sửa lỗi', 'kind': 'repair',
                     'reason': reason}
@@ -1250,7 +1272,7 @@ def _project_repair_summary(root: Path, slug: str, roles: dict[str, str]) -> dic
         (root / 'topics' / 'logs' / slug / 'blocked.txt').is_file()
         or (root / 'projects' / slug / 'blocked-reason.md').is_file()
     )
-    if not blocked_exists and phase not in {'diagnosing', 'repairing', 'retry_requested', 'waiting_idle'}:
+    if not blocked_exists and phase not in {'diagnosing', 'repairing', 'retry_requested', 'waiting_idle', 'needs_attention'}:
         return None
     attempts = record.get('attempts') if isinstance(record.get('attempts'), int) else 0
     diag = record.get('diagnosis') if isinstance(record.get('diagnosis'), dict) else {}
@@ -1267,7 +1289,8 @@ def _project_repair_summary(root: Path, slug: str, roles: dict[str, str]) -> dic
     else:
         who = roles.get('coordinator_senior') or 'Trưởng nhóm'
     detail = str(
-        diag.get('cause')
+        (record.get('attention_reason') if record.get('doctor_decision_ticket') else None)
+        or diag.get('cause')
         or delegation.get('brief')
         or record.get('attention_reason')
         or record.get('error')
@@ -1302,6 +1325,8 @@ def _dev_tickets(root: Path) -> list[dict]:
 
 
 def _awaiting_dev(root: Path, slug: str, revision: str) -> dict | None:
+    from healthvideo.workflows.dev_loop import is_doctor_decision_ticket
+
     project_dir = root / 'projects' / slug
     try:
         project = ProjectManifestV2.model_validate(read_yaml(project_dir / 'project.yaml'))
@@ -1313,7 +1338,7 @@ def _awaiting_dev(root: Path, slug: str, revision: str) -> dict | None:
     matching = [row for row in incidents.open_tickets(root)
                 if row.get('slug') == slug and row.get('revision') in {None, revision}
                 and not repair_service.obsolete_review_budget_ticket(row, project_dir)
-                and not repair_service._is_review_budget_ticket(row)]
+                and not is_doctor_decision_ticket(row)]
     if not matching:
         return None
     ticket = max(matching, key=lambda row: str(row['opened_at'] or ''))
@@ -1712,12 +1737,7 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
     role_names = _role_names()
     render_logs = project_progress.scan_render_logs(root)
     for path, project in factory.projects(root):
-        blocked = logs / path.name / 'blocked.txt'
-        reason = path / 'blocked-reason.md'
-        note = ''
-        if project.state is WorkflowState.BLOCKED or blocked.exists():
-            source = reason if reason.exists() else blocked
-            note = source.read_text(encoding='utf-8', errors='replace').strip() if source.exists() else ''
+        note = _blocked_note(root, path, project)
         manifest = path / 'project.yaml'
         mtime_dt = _safe_mtime(manifest, now_dt)
         gate = factory.gate_for_project(path, project)

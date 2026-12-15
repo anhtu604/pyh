@@ -618,32 +618,47 @@ def retry_project(
         blocked_note = log_dir / 'blocked.txt'
         inside(root, blocked_note)
         retry = api.retry_status(root, layout.project_dir, layout.manifest.state)
+        ticket = None
         if not decision_authorized:
             from healthvideo.workflows import incidents, repair_service
+            from healthvideo.workflows.dev_loop import is_doctor_decision_ticket
 
             repair_service.reconcile_changed_production_rules(root, slug, layout)
             if any(ticket.get('slug') == slug and ticket.get('revision') in {None, expected_revision}
+                   and not is_doctor_decision_ticket(ticket)
                    for ticket in incidents.open_tickets(root)):
                 raise ValueError('Dự án đang chờ dev lead xử lý phiếu kỹ thuật.')
-            if blocked_note.is_file() or retry.get('kind'):
-                detail = (blocked_note.read_text(encoding='utf-8') if blocked_note.is_file()
-                          else retry.get('reason') or '')
-                incident = repair_service._blocked_incident(root, slug, layout, detail)
-                missing = repair_service._missing_dependencies(layout, incident)
+            stop = repair_service.doctor_ticket_stop(root, slug, expected_revision)
+            if stop and not allow_repair_release:
+                raise ValueError('Dự án đang chờ bác sĩ cho phép thử lại.')
+            block = holds.block(root, slug) or {}
+            if stop or block or blocked_note.is_file() or retry.get('kind'):
+                detail = str(block.get('reason') or (
+                    blocked_note.read_text(encoding='utf-8') if blocked_note.is_file() else retry.get('reason') or ''
+                ))
+                ticket, incident = stop or (None, repair_service._blocked_incident(root, slug, layout, detail))
                 if allow_repair_release:
                     from uuid import uuid4
 
-                    grant_id = f'doctor:{uuid4().hex}'
+                    release_id = (f'{ticket["id"]}:{ticket["opened_at"]}' if ticket else uuid4().hex)
                     authorized = repair_service._doctor_release(
-                        root, slug, layout, grant_id.removeprefix('doctor:'), detail,
+                        root, slug, layout, release_id, detail,
+                        decision_ticket=ticket['id'] if ticket else None, current=incident,
                     )
                     if authorized:
                         stage = incidents.review_stage(incident, exhausted=True)
-                        if stage:
+                        if stage and (ticket or not repair_service.review_budget.enabled(rev)
+                                      or repair_service.review_budget.review_budget_status(rev, stage)['exhausted']):
                             repair_service.review_budget.grant_extra_round(
-                                rev, stage, source='doctor', issue_key=f'doctor:{stage}', grant_id=grant_id,
+                                rev, stage, source='doctor', issue_key=f'doctor:{stage}', grant_id=f'doctor:{release_id}',
+                            )
+                        if ticket:
+                            incidents.mark_ticket_obsolete(
+                                root, ticket['id'], clear_block=False,
+                                reason='Bác sĩ cấp thêm lượt chấm.' if stage else 'Bác sĩ cho phép thử lại.',
                             )
                 else:
+                    missing = repair_service._missing_dependencies(layout, incident)
                     decision = incidents.decide(root, slug, incident, missing_inputs=missing)
                     authorized = decision.action == 'run' and (not retry.get('kind') or retry['allowed'])
                 if not authorized:
@@ -660,13 +675,20 @@ def retry_project(
                     repair_data = holds.read_repair(repair_path)
                 except (OSError, TypeError, ValueError, yaml.YAMLError):
                     repair_data = {}
-                if isinstance(repair_data, dict) and repair_data.get('phase') in {
-                    'needs_attention',
-                    'repair_failed',
-                }:
-                    for field in ('phase', 'attention_reason', 'error', 'retry_after', 'transient_retry_pending'):
-                        repair_data.pop(field, None)
-                    holds.write_repair(repair_path, repair_data)
+                if isinstance(repair_data, dict):
+                    legacy_ref = repair_data.get('dev_ticket') or ''
+                    released_legacy = ticket and Path(legacy_ref).stem == ticket['id']
+                    if released_legacy or repair_data.get('phase') in {'needs_attention', 'repair_failed'}:
+                        for field in ('phase', 'attention_reason', 'error', 'retry_after', 'transient_retry_pending',
+                                      'doctor_decision_ticket', 'doctor_decision_ticket_key'):
+                            repair_data.pop(field, None)
+                        if released_legacy:
+                            repair_data.pop('dev_ticket', None)
+                        holds.write_repair(repair_path, repair_data)
+            if ticket:
+                dispatch = holds.read(holds.path_for(root, slug), 'dispatch') or {}
+                if (dispatch.get('exit') or {}).get('ticket') == ticket['id']:
+                    holds.set_section(holds.path_for(root, slug), 'dispatch', None)
         factory.wake_background(root)
         return project_operations(root, slug)
 

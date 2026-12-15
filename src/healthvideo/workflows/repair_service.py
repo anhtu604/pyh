@@ -1922,11 +1922,14 @@ _repair_claim: ContextVar[tuple[Path, str, str] | None] = ContextVar('_repair_cl
 
 def _doctor_release(
     root: Path, slug: str, layout, question_id: str, detail: str, *,
-    consume: bool = True, delegation: bool = False,
+    consume: bool = True, delegation: bool = False, decision_ticket: str | None = None,
+    current: incidents.Incident | None = None,
 ) -> bool:
+    from healthvideo.workflows.dev_loop import is_doctor_decision_ticket
+
     question = _historical_question(root, slug, question_id)
     failure = incidents.incident_by_key(root, slug, question.get('incident_key', ''))
-    current = _blocked_incident(root, slug, layout, detail)
+    current = current or _blocked_incident(root, slug, layout, detail)
     stage = incidents.review_stage(current)
     if failure is None:
         if question and (question.get('status') != 'answered'
@@ -1956,6 +1959,8 @@ def _doctor_release(
         _record_deferred_answer(root, slug, failure, question_id)
         return False
     if any(ticket.get('slug') == slug and ticket.get('revision') == failure.revision
+           and ticket['id'] != decision_ticket
+           and (question or not is_doctor_decision_ticket(ticket))
            and not _is_obsolete_review_budget_ticket(root, ticket, root / 'projects' / slug)
            for ticket in incidents.open_tickets(root)):
         _record_deferred_answer(root, slug, failure, question_id)
@@ -1963,9 +1968,11 @@ def _doctor_release(
     lock = (contextlib.nullcontext(True) if _repair_claim.get() == (root, slug, failure.key())
             else incidents.claim_incident(root, slug, failure.key()))
     with lock as claimed:
-        if not claimed or any(row.get('outcome') == f'doctor:{question_id}'
-                              for row in incidents.attempts_for(root, slug, failure.key())):
+        if not claimed:
             return False
+        if any(row.get('outcome') == f'doctor:{question_id}'
+               for row in incidents.attempts_for(root, slug, failure.key())):
+            return decision_ticket is not None
         if not consume:
             incidents.record_evidence(root, slug, failure)
             if delegation:
@@ -2546,26 +2553,21 @@ def _build_doctor_options(diag: dict) -> list[dict]:
 def _hold_for_dev(root: Path, slug: str, failure: incidents.Incident, record: dict, *,
                   cause: str, files: tuple[str, ...] = ()) -> dict:
     logs = root / 'topics/logs' / slug
-    if not files and incidents.is_visual_content_incident(failure):
+    if (incidents.review_stage(failure, exhausted=True)
+        or incidents.routing_code(failure) == _PRESENTATION_BUDGET_CODE
+        or (failure.details or {}).get('presentation_budget_exhausted')
+    ) or (
+        not files and incidents.is_visual_content_incident(failure)
+    ):
         decision_failure = replace(
             failure,
             klass='content_quality',
             message=cause or failure.message,
-            details={**(failure.details or {}), 'presentation_budget_exhausted': True},
         )
-        res = auto_resolution.auto_resolve(
-            root, slug, decision_failure, infer_owner=False, presentation_budget_exhausted=True,
-        )
-        record.update(
-            phase='needs_attention',
-            attention_reason=cause or failure.message,
-            incident_key=failure.key(),
-        )
-        record.pop('dev_ticket', None)
-        if res.ticket_id:
-            record['doctor_decision_ticket'] = f'topics/dev-tickets/{res.ticket_id}.yaml'
-        holds.write_repair(logs / REPORT, record)
-        return {'doctor_decision': True, 'ticket_id': res.ticket_id}
+        res = auto_resolution.auto_resolve(root, slug, decision_failure, infer_owner=False)
+        if res.doctor_decision and res.ticket_id:
+            _save_doctor_attention(root, slug, res.ticket_id, failure, record=record)
+        return {'doctor_decision': res.doctor_decision, 'ticket_id': res.ticket_id, 'phase': 'needs_attention'}
     incidents.record_evidence(root, slug, failure)
     ticket = incidents.open_ticket(root, slug, failure, cause=cause, files=files)
     record.update(phase='awaiting_dev', dev_ticket=ticket.relative_to(root).as_posix(),
@@ -2575,7 +2577,7 @@ def _hold_for_dev(root: Path, slug: str, failure: incidents.Incident, record: di
     incidents.write_blocked(logs / 'blocked.txt', f'Chờ dev lead sửa code: {summary}\n', failure)
     doctor_questions.supersede_kind(root, slug, 'escalation',
                                     reason=f'Chuyển sang phiếu kỹ thuật {ticket.stem}.')
-    return {'awaiting_dev': True, 'ticket_id': ticket.stem}
+    return {'awaiting_dev': True, 'ticket_id': ticket.stem, 'phase': 'awaiting_dev'}
 
 
 def _diagnosis_cache(logs: Path, failure: incidents.Incident) -> Path:
@@ -3245,13 +3247,9 @@ def _escalate_to_supervisor(
         doctor_questions.supersede(root, slug, expected_id=existing['id'],
                                    reason='Chuyển câu hỏi lỗi quy trình sang luồng tự xử lý.')
     if result.ticket_id:
-        if presentation_limit and result.doctor_decision:
-            rec.update(
-                phase='needs_attention',
-                doctor_decision_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml',
-            )
-            rec.pop('dev_ticket', None)
-            holds.write_repair(logs / REPORT, rec)
+        if result.doctor_decision:
+            _save_doctor_attention(root, slug, result.ticket_id, failure, record=rec,
+                                   state=layout.manifest.state.value)
             return {'doctor_decision': True, 'ticket_id': result.ticket_id}
         rec.update(phase='awaiting_dev', dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml')
         holds.write_repair(logs / REPORT, rec)
@@ -3321,6 +3319,100 @@ def _is_presentation_budget_ticket(ticket: Mapping[str, Any]) -> bool:
         return False
     code = _ticket_code(dict(ticket)).removeprefix('auto_resolution.')
     return code == _PRESENTATION_BUDGET_CODE
+
+
+def _doctor_attention_record(record: dict, ticket_id: str, failure: incidents.Incident, state: str, *,
+                             ticket_key: str = '') -> dict:
+    details = failure.details or {}
+    reason = failure.message or failure.code
+    stage = incidents.review_stage(failure, exhausted=True)
+    usage = details.get('usage')
+    if stage and isinstance(usage, (list, tuple)) and len(usage) == 2:
+        reason = f'{failure.station}: hết lượt chấm {stage} ({usage[0]}/{usage[1]}).'
+        if details.get('issues'):
+            reason += f' Issue còn mở: {", ".join(map(str, details["issues"]))}.'
+    elif not stage and (incidents.routing_code(failure) == _PRESENTATION_BUDGET_CODE
+                        or details.get('presentation_budget_exhausted')):
+        reason = f'{failure.station}: {_PRESENTATION_LIMIT_REASON} {reason}'
+    updated = {
+        **record, 'revision': failure.revision, 'phase': 'needs_attention',
+        'doctor_decision_ticket': f'topics/dev-tickets/{ticket_id}.yaml',
+        'attention_reason': reason, 'incident_key': failure.key(),
+        'incident': {'state': state, 'reason': reason, 'station': failure.station},
+    }
+    updated.pop('dev_ticket', None)
+    if ticket_key:
+        updated['doctor_decision_ticket_key'] = ticket_key
+    return updated
+
+
+def _save_doctor_attention(root: Path, slug: str, ticket_id: str, failure: incidents.Incident, *,
+                           record: dict | None = None, state: str = '') -> None:
+    path = holds.path_for(root, slug)
+    incidents.record_evidence(root, slug, failure)
+    ticket_key = incidents.read_ticket(root, ticket_id)['incident_key']
+    with holds.edit(path) as ledger:
+        previous = record if record is not None else ledger.get('repair') or {}
+        saved_incident = (ledger.get('repair') or {}).get('incident') or {}
+        ledger['repair'] = _doctor_attention_record(
+            previous, ticket_id, failure, state or saved_incident.get('state') or '', ticket_key=ticket_key,
+        )
+
+
+def doctor_ticket_stop(root: Path, slug: str, revision: str | None,
+                       record: dict | None = None) -> tuple[dict, incidents.Incident] | None:
+    from healthvideo.workflows.dev_loop import is_doctor_decision_ticket
+
+    path = holds.path_for(root, slug)
+    record = holds.read_repair(path) if record is None else record
+    phase = record.get('phase')
+    if record.get('revision') != revision or phase not in {'awaiting_dev', 'needs_attention'}:
+        return None
+    ref = record.get('dev_ticket' if phase == 'awaiting_dev' else 'doctor_decision_ticket')
+    if not isinstance(ref, str) or not ref:
+        return None
+    ticket_id = Path(ref).stem
+    try:
+        ticket = incidents.read_ticket(root, ticket_id)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return None
+    if (ticket.get('slug') != slug or ticket.get('revision') != revision or ticket.get('status') != 'open'
+            or not is_doctor_decision_ticket(ticket)):
+        return None
+    ticket_fault = incidents.ticket_incident(ticket)
+    if ticket_fault is None:
+        return None
+    current = incidents.read_blocked_incident(path.with_name('blocked.txt'), revision)
+    saved_key = record.get('incident_key')
+    bound = phase == 'needs_attention' and record.get('doctor_decision_ticket_key') == ticket.get('incident_key')
+    if current is None:
+        if not bound and saved_key != ticket_fault.key():
+            return None
+        current = incidents.incident_by_key(root, slug, saved_key or '') or ticket_fault
+    elif not (bound and current.key() == saved_key):
+        ticket_code = _ticket_code(ticket).removeprefix('auto_resolution.')
+        previous_code = (ticket_fault.details or {}).get('previous_code')
+        if (current.revision != ticket_fault.revision or current.station != ticket_fault.station
+                or current.target != ticket_fault.target
+                or incidents.routing_code(current) not in {ticket_code, previous_code}
+                or (current.input_hash and ticket_fault.input_hash and current.input_hash != ticket_fault.input_hash)):
+            return None
+    return ticket, current
+
+
+def reconcile_doctor_decision_ticket(root: Path, slug: str, layout) -> None:
+    path = holds.path_for(root, slug)
+    record = holds.read_repair(path)
+    if record.get('phase') != 'awaiting_dev':
+        return
+    if not (stop := doctor_ticket_stop(root, slug, layout.manifest.active_revision, record)):
+        return
+    ticket, failure = stop
+    with holds.edit(path) as ledger:
+        if ledger.get('repair') == record:
+            ledger['repair'] = _doctor_attention_record(
+                record, ticket['id'], failure, layout.manifest.state.value, ticket_key=ticket['incident_key'],
+            )
 
 
 def _dev_scope_incident_key(ticket: Mapping[str, Any]) -> str | None:
@@ -3882,7 +3974,12 @@ def reconcile_delegated_dev_tickets(
                 'cleared_tickets': sorted(set(repair_row.get('cleared_tickets') or ()) | {tid}),
             }
             if dd_ticket_id:
-                new_record['doctor_decision_ticket'] = f'topics/dev-tickets/{dd_ticket_id}.yaml'
+                current = incidents.read_blocked_incident(hold_path.with_name('blocked.txt'), active_rev)
+                current = replace(current, message=decision_failure.message) if current else decision_failure
+                new_record = _doctor_attention_record(
+                    new_record, dd_ticket_id, current, layout.manifest.state.value,
+                    ticket_key=incidents.read_ticket(root, dd_ticket_id)['incident_key'],
+                )
             if attempts_before is not None:
                 new_record['attempts_before_incident'] = attempts_before
             if preserved_counts:
@@ -4995,6 +5092,10 @@ def _handle_validation_rejection(
 
     fault = _validation_escalation(failure, guidance_step, feedback, val_key, prior_count)
     result = auto_resolution.auto_resolve(root, slug, fault, infer_owner=False)
+    if result.doctor_decision and result.ticket_id:
+        _save_doctor_attention(root, slug, result.ticket_id, fault, record=record,
+                               state=layout.manifest.state.value)
+        return 'needs_attention'
     record.update(phase='awaiting_dev', attention_reason=feedback,
                   dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml' if result.ticket_id else None)
     holds.write_repair(record_path, record)
@@ -5737,13 +5838,16 @@ def _handle_needs_asset(
             root, slug, remaining, infer_owner=False, files=code_diag_files,
         )
         record.update(
-            phase='awaiting_dev',
-            attention_reason=remaining.message,
-            dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml' if result.ticket_id else None,
             needs_asset_missing=missing,
             needs_asset_scenes=scenes,
             needs_asset_files=list(code_diag_files),
         )
+        if result.doctor_decision and result.ticket_id:
+            _save_doctor_attention(root, slug, result.ticket_id, remaining, record=record,
+                                   state=layout.manifest.state.value)
+            return 'needs_attention'
+        record.update(phase='awaiting_dev', attention_reason=remaining.message,
+                      dev_ticket=f'topics/dev-tickets/{result.ticket_id}.yaml' if result.ticket_id else None)
         holds.write_repair(record_path, record)
         return 'awaiting_dev'
 
@@ -5768,10 +5872,12 @@ def _handle_needs_asset(
         needs_asset_scenes=scenes,
         needs_asset_files=list(diag_files),
     )
-    record.pop('dev_ticket', None)
-    if result.ticket_id:
-        record['doctor_decision_ticket'] = f'topics/dev-tickets/{result.ticket_id}.yaml'
-    holds.write_repair(record_path, record)
+    if result.doctor_decision and result.ticket_id:
+        _save_doctor_attention(root, slug, result.ticket_id, remaining, record=record,
+                               state=layout.manifest.state.value)
+    else:
+        record.pop('dev_ticket', None)
+        holds.write_repair(record_path, record)
     return 'needs_attention'
 
 
@@ -6353,6 +6459,8 @@ def repair_once(
             return 'awaiting_dev'
     if current.kind == "paused":
         return "paused"
+    if current.kind == 'ask_doctor' and current.ticket_id:
+        return 'needs_attention'
     if current.kind in {"done", "wait"}:
         return "idle"
     if current.conference_id:
@@ -7433,7 +7541,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         )
         if (outcome or {}).get('recovered'):
             return 'retry_requested'
-        if not (outcome or {}).get('awaiting_dev'):
+        if not ((outcome or {}).get('awaiting_dev') or (outcome or {}).get('doctor_decision')):
             record.update(phase='needs_attention', attention_reason=reason)
             record.pop('dev_ticket', None)
             holds.write_repair(record_path, record)
@@ -7479,8 +7587,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             if _is_post_medical_presentation_warning(layout, failure):
                 auto_resolution.release_presentation_warning(root, slug, failure)
                 return 'presentation_warning'
-            _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
-            return 'awaiting_dev'
+            return _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)['phase']
         if decision.action == 'run':
             if ticket_retry:
                 holds.clear_block(root, slug)
@@ -7490,8 +7597,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             holds.write_repair(record_path, record)
             return 'retry_requested'
     if failure.code.startswith('unclassified.'):
-        _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)
-        return 'awaiting_dev'
+        return _hold_for_dev(root, slug, failure, record, cause=failure.message or failure.code)['phase']
     has_doctor_prod_request = _has_pending_doctor_production_request(layout)
     presentation = r5_plan or product_plan
     presentation_plan, presentation_signature = presentation if presentation else (None, None)
@@ -7523,7 +7629,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     ) or (
         has_doctor_prod_request
         and record.get('phase') == 'needs_attention'
-        and record.get('attention_reason') == _PRESENTATION_LIMIT_REASON
+        and _PRESENTATION_LIMIT_REASON in str(record.get('attention_reason') or '')
         and not (record.get('diagnosis') or {}).get('requires_doctor')
     )
     if record.get('phase') == 'needs_attention' and not recover_presentation_hold:
@@ -7551,8 +7657,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             record.pop('transient_retry_pending', None)
             record.pop('retry_after', None)
         elif decision.action == 'ticket':
-            _hold_for_dev(root, slug, failure, record, cause=failure.message or reason)
-            return 'awaiting_dev'
+            return _hold_for_dev(root, slug, failure, record, cause=failure.message or reason)['phase']
         holds.write_repair(record_path, record)
         return record['phase']
     if respect_cooldown and record.get('phase') == 'repair_failed' and _in_cooldown(record, now):
@@ -7571,6 +7676,8 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         outcome = _escalate_to_supervisor(root, slug, layout, reason=reason, detail=detail, record=record)
         if isinstance(outcome, dict) and (outcome.get('playbook_applied') or outcome.get('recovered')):
             return 'retry_requested'
+        if (outcome or {}).get('doctor_decision'):
+            return 'needs_attention'
         return 'awaiting_dev' if (outcome or {}).get('awaiting_dev') else 'exhausted'
     if failure.klass == 'deterministic_data' and failure.target.file and presentation_plan is None:
         routing = incidents.preview_decision(root, slug, failure, writable=lambda _: False)
@@ -7599,8 +7706,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             if _is_post_medical_presentation_warning(layout, failure):
                 auto_resolution.release_presentation_warning(root, slug, failure)
                 return 'presentation_warning'
-            _hold_for_dev(root, slug, failure, record, cause=failure.message or routing.reason or reason)
-            return 'awaiting_dev'
+            return _hold_for_dev(root, slug, failure, record, cause=failure.message or routing.reason or reason)['phase']
     for station in ('repair_diagnose', 'repair_accept'):
         previous = _stage_incident(root, slug, failure, station)
         if previous.klass == 'transient':
@@ -7664,8 +7770,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
         else:
             plan = _diagnose_once(root, slug, failure, context, work / 'diagnosis.yaml', invoke)
             if plan is None:
-                _hold_for_dev(root, slug, failure, record, cause=reason)
-                return 'awaiting_dev'
+                return _hold_for_dev(root, slug, failure, record, cause=reason)['phase']
         record['diagnosis'] = plan.model_dump(mode='json')
         detected_asset = _detect_needs_asset(layout, failure, diagnosis=plan)
         if detected_asset is not None:
@@ -7741,14 +7846,11 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                     res = auto_resolution.auto_resolve(
                         root, slug, decision_failure, infer_owner=False, presentation_budget_exhausted=True,
                     )
-                    record.update(phase='needs_attention', attention_reason=repeat_cause)
-                    record.pop('dev_ticket', None)
-                    if res.ticket_id:
-                        record['doctor_decision_ticket'] = f'topics/dev-tickets/{res.ticket_id}.yaml'
-                    holds.write_repair(record_path, record)
+                    if res.doctor_decision and res.ticket_id:
+                        _save_doctor_attention(root, slug, res.ticket_id, decision_failure, record=record,
+                                               state=layout.manifest.state.value)
                     return 'needs_attention'
-                _hold_for_dev(root, slug, failure, record, cause=repeat_cause)
-                return 'awaiting_dev'
+                return _hold_for_dev(root, slug, failure, record, cause=repeat_cause)['phase']
             use_revise_product = not plan.requires_doctor and _can_delegate_revise_product(layout, plan.delegate_role)
             if use_revise_product and presentation_signature is None:
                 scene = (plan.target or failure.target).scene
@@ -7776,11 +7878,10 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                 )
                 record['delegation'] = delegation
                 if delegation['status'] == 'dispatch_without_issue':
-                    _hold_for_dev(root, slug, failure, record, cause=(
+                    return _hold_for_dev(root, slug, failure, record, cause=(
                         'Bước báo dừng nhưng chưa ghi issue cụ thể để giao lại. '
                         'Kiểm tra log của bước và xác định đầu vào hoặc lỗi cần sửa.'
-                    ))
-                    return 'awaiting_dev'
+                    ))['phase']
                 if phase == 'retry_requested':
                     recorded_failure = replace(
                         failure, evidence=tuple(sorted(set(failure.evidence) | request_evidence)),
@@ -7838,8 +7939,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             repair_stage = 'repair_accept'
             acceptance = _stage_incident(root, slug, failure, repair_stage)
             if incidents.dispatch_decide(root, slug, acceptance).action != 'run':
-                _hold_for_dev(root, slug, failure, record, cause=plan.cause)
-                return 'awaiting_dev'
+                return _hold_for_dev(root, slug, failure, record, cause=plan.cause)['phase']
             repair_after = {relative: (root / relative).read_bytes()
                             for relative in record.get('changed_files', []) if relative in before_bytes}
             diff = scoped_review.packet(
@@ -7890,8 +7990,7 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
             record['attempts'] = max(0, record['attempts'] - 1)
             record['transient_failures'] = len(incidents.attempts_for(root, slug, stage.key()))
             if decision.action == 'ticket':
-                _hold_for_dev(root, slug, stage, record, cause=_sanitize_reason(error))
-                return 'awaiting_dev'
+                return _hold_for_dev(root, slug, stage, record, cause=_sanitize_reason(error))['phase']
             record['phase'] = 'cooldown'
             retry_at = decision.retry_at or now
             if isinstance(error, AllAgentsExhausted) and error.earliest_return:

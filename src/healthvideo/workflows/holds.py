@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from copy import deepcopy
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -175,6 +176,39 @@ def clear_retry_holds(root: Path, slug: str, *, keep_model: bool = False) -> Non
         for name in sections:
             ledger.pop(name, None)
             ledger.get("migration_errors", {}).pop(name, None)
+
+
+def clear_quota_waits(root: Path, cli: str, deadlines: frozenset[datetime]) -> int:
+    def matches(ledger: dict) -> bool:
+        dispatch = ledger.get('dispatch') or {}
+        wait = dispatch if dispatch.get('kind') == 'wait_model' else {}
+        exit_info = wait.get('exit') or {}
+        provider = wait.get('cli') or exit_info.get('cli')
+        if provider:
+            return provider == cli
+        deadline = ledger.get('model_until') or exit_info.get('deadline')
+        try:
+            return datetime.fromisoformat(str(deadline)) in deadlines
+        except ValueError:
+            return False
+
+    cleared = 0
+    paths = set(repair_records(root))
+    paths.update(path.with_name(FILE) for path in (root / 'topics/logs').glob('*/waiting-model.txt'))
+    for path in sorted(paths):
+        try:
+            current = {name: read(path, name) for name in ('dispatch', 'model_until')}
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            continue
+        if not matches(current):
+            continue
+        with edit(path) as ledger:
+            if matches(ledger):
+                if (ledger.get('dispatch') or {}).get('kind') == 'wait_model':
+                    ledger.pop('dispatch', None)
+                ledger.pop('model_until', None)
+                cleared += 1
+    return cleared
 
 
 def migrate(root: Path, slug: str) -> None:

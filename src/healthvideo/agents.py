@@ -443,6 +443,18 @@ class QuotaBook:
         times = [self._until(slot, now) for slot in slots]
         return min((moment for moment in times if moment is not None), default=None)
 
+    def restore(self, cli: str, model: str = '*') -> frozenset[datetime]:
+        """Remove exactly this quota entry; return deadlines unique to the restored CLI."""
+        with _quota_lock(self.path):
+            entries = self._entries()
+            kept = [entry for entry in entries if (entry['cli'], entry['model']) != (cli, model)]
+            if len(kept) == len(entries):
+                return frozenset()
+            write_yaml_atomic(self.path, {'version': 1, 'entries': kept})
+            deadlines = {_when(entry['resting_until']) for entry in entries
+                         if (entry['cli'], entry['model']) == (cli, model)}
+            return frozenset(deadlines - {_when(entry['resting_until']) for entry in kept})
+
     def snapshot(self, now: datetime) -> list[dict]:
         return [entry for entry in self._entries() if _when(entry["resting_until"]) > now]
 

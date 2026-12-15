@@ -39,7 +39,7 @@ class Action:
     def __post_init__(self) -> None:
         requirements = {
             "wait_model": ("factory", self.until),
-            "ask_doctor": ("doctor", self.question_id),
+            "ask_doctor": ("doctor", self.question_id or self.ticket_id),
             "await_dev": ("dev", self.ticket_id),
             "await_gate": ("doctor", self.gate),
         }
@@ -297,6 +297,11 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                               incident=owned_exit)
             return _no_exit(revision, step, "Câu hỏi cũ thiếu hai phương án có thể chọn.",
                             key=str(question.get("id") or ""))
+
+        if layout and not gate and (stop := repair_service.doctor_ticket_stop(root, slug, revision)):
+            ticket, failure = stop
+            return Action("ask_doctor", "doctor", failure.message or ticket["cause"],
+                          ticket_id=ticket["id"], incident=failure)
 
         guide = (guidance.read(guidance_path, project, revision) or {}) if layout else {}
         raw_until = holds.read(path, "model_until")
@@ -732,6 +737,8 @@ def prepare_action(root: Path, slug: str, *, at_step_boundary: bool = False, **c
         return completion
 
     holds.migrate(root, slug)
+    if layout:
+        repair_service.reconcile_doctor_decision_ticket(root, slug, layout)
     from healthvideo.workflows import auto_resolution
 
     question = doctor_questions.open_question(root, slug)
@@ -758,7 +765,8 @@ def prepare_action(root: Path, slug: str, *, at_step_boundary: bool = False, **c
                         incidents.mark_ticket_superseded(root, ticket["id"], reason="station_input_changed",
                                                         evidence=evidence)
                 repair_service.reconcile_superseded_tickets(root, slug, layout=layout)
-                repair_service.reconcile_stale_repair_incident(root, slug, layout=layout)
+                if not repair_service.doctor_ticket_stop(root, slug, layout.manifest.active_revision):
+                    repair_service.reconcile_stale_repair_incident(root, slug, layout=layout)
     action = next_action(root, slug, **context)
     prepared = prepare_exit(root, slug, action)
     if action.step == "open_ticket" and action.incident and action.incident.code == "decision.no_exit":
@@ -786,7 +794,10 @@ def prepare_exit(root: Path, slug: str, action: Action) -> Action:
         failure = action.incident
         assert failure is not None
         result = auto_resolution.auto_resolve(root, slug, failure)
-        if result.ticket_id:
+        if result.ticket_id and result.doctor_decision:
+            action = Action("ask_doctor", "doctor", action.reason, step=failure.station,
+                            ticket_id=result.ticket_id, incident=failure)
+        elif result.ticket_id:
             action = Action("await_dev", "dev", action.reason, step=failure.station,
                             ticket_id=result.ticket_id, incident=failure)
         elif result.question_id:

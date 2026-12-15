@@ -1807,7 +1807,7 @@ def test_visual_budget_stop_rechecks_current_usage(tmp_path, monkeypatch, used):
     outcome = repair.repair_once(tmp_path, slug)
     assert budget.read_bytes() == before
     if used == 3:
-        assert outcome == 'awaiting_dev'
+        assert outcome == 'needs_attention'
         assert blocked.is_file()
         return
     assert outcome == 'retry_requested'
@@ -2363,7 +2363,7 @@ def test_doctor_retry_button_records_release(tmp_path, monkeypatch):
                        {'source': 'doctor', 'issue_key': 'doctor:product', 'grant_id': 'doctor:dq-1'})]
 
 
-def test_repair_poll_with_open_ticket_does_not_spam_activity_log(tmp_path, monkeypatch):
+def test_repair_poll_with_doctor_ticket_does_not_spam_activity_log(tmp_path, monkeypatch):
     from healthvideo.workflows import doctor_questions
 
     project = create_v2_project_fixture(tmp_path / 'projects', state=WorkflowState.DRAFT_READY)
@@ -2401,14 +2401,15 @@ def test_repair_poll_with_open_ticket_does_not_spam_activity_log(tmp_path, monke
     )
 
     for _ in range(6):
-        assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
+        assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
     assert doctor_questions.open_question(tmp_path, project.name) is None
     assert len(repair.incidents.open_tickets(tmp_path)) == 1
-    assert sum('Đã mở phiếu dev' in message['text'] for message in repair.chat.load(tmp_path, project.name)) == 1
+    assert sum('Đã mở phiếu quyết định bác sĩ' in message['text']
+               for message in repair.chat.load(tmp_path, project.name)) == 1
 
 
 
-def test_legacy_answered_escalation_routes_to_dev_when_newer_review_evidence_exists(tmp_path, monkeypatch):
+def test_legacy_answered_escalation_routes_to_doctor_when_newer_review_evidence_exists(tmp_path, monkeypatch):
     import os
     from datetime import UTC, datetime
 
@@ -2474,7 +2475,7 @@ def test_legacy_answered_escalation_routes_to_dev_when_newer_review_evidence_exi
         ),
     )
 
-    assert repair.repair_once(tmp_path, project.name) == 'awaiting_dev'
+    assert repair.repair_once(tmp_path, project.name) == 'needs_attention'
     assert doctor_questions.open_question(tmp_path, project.name) is None
     assert doctor_questions.history(tmp_path, project.name)[0]['id'] == 'dq-legacy-old'
     assert len(repair.incidents.open_tickets(tmp_path)) == 1
@@ -2574,7 +2575,7 @@ def test_budget_escalation_deduplicates_old_path_keys(tmp_path, monkeypatch, cha
     if changed_render:
         write_yaml_atomic(render, {'render': 'second'})
 
-    assert repair.repair_once(tmp_path, slug) == 'awaiting_dev'
+    assert repair.repair_once(tmp_path, slug) == 'needs_attention'
     history = questions.history(tmp_path, slug)
     if answered:
         assert history[0]['status'] == 'answered'

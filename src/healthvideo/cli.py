@@ -126,6 +126,7 @@ evidence_app = typer.Typer(no_args_is_help=True, help="Tra cứu Elsevier qua AP
 ticket_app = typer.Typer(no_args_is_help=True, help="Quản lý phiếu kỹ thuật của xưởng.")
 incidents_app = typer.Typer(no_args_is_help=True, help="Quản lý sự cố đã ghi nhận trong xưởng.")
 research_app = typer.Typer(no_args_is_help=True, help="Nghiên cứu và chấm điểm ưu tiên đề tài.")
+quota_app = typer.Typer(no_args_is_help=True, help="Quản lý thời gian nghỉ do hết quota agent.")
 app.add_typer(review_app, name="review")
 app.add_typer(topic_app, name="topic")
 app.add_typer(project_app, name="project")
@@ -136,6 +137,7 @@ app.add_typer(evidence_app, name="evidence")
 app.add_typer(ticket_app, name="ticket")
 app.add_typer(incidents_app, name="incidents")
 app.add_typer(research_app, name="research")
+app.add_typer(quota_app, name="quota")
 step_app.command("new")(operator.new)
 step_app.command("select")(operator.select)
 step_app.command("draft")(operator.draft)
@@ -1169,6 +1171,19 @@ def status(
 ) -> None:
     """Xem hàng đợi hoặc bước kế tiếp của một project."""
     if project_dir is not None:
+        if project_dir.parent == Path('.') and not (project_dir / 'project.yaml').is_file():
+            slug = project_dir.name
+            queued_project = root / 'projects' / slug
+            if (queued_project / 'project.yaml').is_file():
+                project_dir = queued_project
+            else:
+                for position, entry in enumerate(load_queue(root), start=1):
+                    if entry.slug == slug:
+                        if json_output:
+                            typer.echo(json.dumps({'slug': slug, 'queue_position': position, 'has_project': False}))
+                        else:
+                            typer.echo(f'{slug}: vị trí {position} trong hàng đợi; chưa có project.')
+                        return
         operator.status(project_dir, json_output=json_output)
     else:
         _queue_table(root, include_next=True)
@@ -1176,6 +1191,19 @@ def status(
         typer.echo(f'Xưởng nền: PID {pid}' if pid else 'Xưởng nền: không chạy')
         waiting = factory.waiting_doctor_count(root)
         typer.echo(f'Đang chờ bác sĩ: {waiting}')
+
+
+@quota_app.command('restore')
+def quota_restore(cli: str, *, root: Root = Path('.')) -> None:
+    """Gỡ dấu nghỉ toàn CLI sau khi bác sĩ khôi phục quota."""
+    from healthvideo.agents import AGENT_CLIS, QUOTA_FILE, QuotaBook
+    from healthvideo.workflows import holds
+
+    if cli not in AGENT_CLIS:
+        raise typer.BadParameter(f'CLI không hợp lệ: {", ".join(sorted(AGENT_CLIS))}')
+    deadlines = QuotaBook(root / QUOTA_FILE).restore(cli)
+    cleared = holds.clear_quota_waits(root, cli, deadlines)
+    typer.echo(f'Đã khôi phục quota cho {cli}; gỡ chờ model của {cleared} dự án.')
 
 
 @step_app.command("revision-create")

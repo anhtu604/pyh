@@ -553,7 +553,7 @@ def test_non_delegatable_halts(
 
     repair_row = holds.read_repair(holds.path_for(root_ex, SLUG))
     assert repair_row["phase"] == "needs_attention"
-    assert repair_row["attention_reason"] == repair_service._PRESENTATION_LIMIT_REASON
+    assert repair_service._PRESENTATION_LIMIT_REASON in repair_row["attention_reason"]
     assert repair_row.get("incident_key")
 
     # Crucially: next_action must NOT re-dispatch revise_production (the 17:25 Turn 2 bug).

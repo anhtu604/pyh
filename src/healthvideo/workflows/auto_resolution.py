@@ -735,6 +735,7 @@ def auto_resolve(
             ticket_code = 'auto_resolution.presentation_budget.exhausted'
             ticket_klass = 'content_quality'
             ticket_files = ()
+            failure = replace(failure, details={**(failure.details or {}), 'previous_code': incidents.routing_code(failure)})
         elif owner == MISSING_COMPONENT:
             ticket_code = MISSING_COMPONENT
             ticket_klass = 'code_defect'
@@ -763,26 +764,16 @@ def auto_resolve(
 
                 repair_service.prepare_auto_ticket_diagnosis(root, slug, ticket, files=ticket_files)
             opened = incidents.open_ticket(root, slug, ticket, cause=cause, files=ticket_files)
-            _notice(root, slug, failure.revision, f'Đã mở phiếu dev {opened.stem} cho {failure.station}.')
-        if owner == 'owner.presentation_budget_exhausted' and layout is not None:
+            ticket_owner = 'quyết định bác sĩ' if ticket_klass == 'content_quality' else 'dev'
+            _notice(root, slug, failure.revision, f'Đã mở phiếu {ticket_owner} {opened.stem} cho {failure.station}.')
+        doctor_decision = exhausted_stage is not None or is_presentation_exhausted or is_visual_content
+        if doctor_decision:
             from healthvideo.workflows import repair_service
 
-            repair = holds.read_repair(state) if state.is_file() else {}
-            updated_repair = {
-                **(repair if isinstance(repair, dict) else {}),
-                'revision': failure.revision,
-                'attempts': int((repair or {}).get('attempts') or 0) if isinstance(repair, dict) else 0,
-                'phase': 'needs_attention',
-                'attention_reason': repair_service._PRESENTATION_LIMIT_REASON,
-                'incident_key': failure.key(),
-                'incident': {'state': layout.manifest.state.value, 'reason': failure.message or failure.code},
-                'doctor_decision_ticket': f'topics/dev-tickets/{ticket_id}.yaml',
-            }
-            holds.write_repair(state, updated_repair)
-        return Resolution(
-            ticket_id=ticket_id,
-            doctor_decision=(exhausted_stage is not None or is_presentation_exhausted or is_visual_content),
-        )
+            repair_service._save_doctor_attention(
+                root, slug, ticket_id, failure, state=layout.manifest.state.value if layout else '',
+            )
+        return Resolution(ticket_id=ticket_id, doctor_decision=doctor_decision)
 
 
 def migrate_question(root: Path, slug: str, question: dict) -> None:

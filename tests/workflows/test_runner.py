@@ -502,6 +502,94 @@ def critic_job(tmp_path, monkeypatch):
     return project, revision, deps, slots, calls, run
 
 
+@pytest.fixture
+def pb_n01_parts_validation(critic_job):
+    from healthvideo.storage.files import write_yaml_atomic
+
+    _, revision, _, _, _, _ = critic_job
+    # PB-N01 2026-12-14: localized assembly report and the 16 invalid part markers.
+    scenes = [f'S{i:02}' for i in (*range(12, 17), *range(18, 29))]
+    error = "Scene S12: unsupported anatomy subject 'small_intestinal_epithelium_and_capillaries'"
+    write_yaml_atomic(revision / 'storyboard/parts-validation.yaml', {
+        'error': error,
+        'incident': {
+            'revision': '001', 'station': 'storyboard_design', 'code': 'agent.validation.storyboard',
+            'target': {'file': 'storyboard/storyboard.yaml', 'scene': None}, 'input_hash': '',
+            'klass': 'deterministic_data', 'message': error,
+            'details': {'findings': [{'scenes': scenes, 'message': error}]},
+        },
+    })
+
+    def write_parts(status):
+        for index in range(1, 29):
+            scene = f'S{index:02}'
+            part = {'id': scene, 'status': 'ok'}
+            if scene in scenes and status == 'invalid':
+                part.update(status=status, validation_error=error)
+            write_yaml_atomic(revision / 'storyboard/parts' / f'{scene}.yaml', part)
+
+    return scenes, error, write_parts
+
+
+@pytest.mark.parametrize('after_doctor_answer', [False, True])
+def test_runner_script_review_returns_invalid_parts_to_storyboard_director(
+    critic_job, pb_n01_parts_validation, monkeypatch, after_doctor_answer,
+):
+    from healthvideo.domain.storyboard import supported_anatomy_subjects
+    from healthvideo.workflows import (
+        doctor_questions,
+        incidents,
+        production_retry,
+        runner,
+    )
+    from healthvideo.workflows.review_budget import review_budget_status
+
+    project, revision, deps, _, calls, run = critic_job
+    scenes, error, write_parts = pb_n01_parts_validation
+    write_parts('invalid')
+    budget_before = review_budget_status(revision, 'script')
+    root = project.parents[1]
+    production_retry.record_model_resume(root, project, 'script_review', 'fixture')
+    if after_doctor_answer:
+        answer = doctor_questions.ScriptAnswer(
+            incident=incidents.Incident('001', '07', 'stuck_issue', incidents.Target(), '', 'doctor_decision'),
+            row={}, writer=[], visual={'S12': {'SR1-12'}}, pending_scenes={}, released=True, wrong_owner_at=None,
+        )
+        monkeypatch.setattr(doctor_questions, 'pending_script_answer', lambda *_: answer)
+
+    assert run()[0] == 'rerouted'
+
+    assert review_budget_status(revision, 'script') == budget_before
+    assert calls == []
+    guide = runner._active_leader_guidance(root, project)
+    assert guide['scenes'] == scenes
+    assert all(scene in guide['brief'] for scene in scenes)
+    assert error in guide['brief']
+    assert ', '.join(supported_anatomy_subjects()) in guide['brief']
+    action = runner._queue_action(root, project.name, runner.RunReport(), deps, 'fixture', WorkflowState.DRAFT_READY)
+    assert (action.kind, action.step, action.role) == ('run', 'storyboard_design', 'storyboard_director')
+
+
+def test_runner_script_review_charges_normally_when_parts_are_ok(critic_job, pb_n01_parts_validation):
+    from healthvideo.workflows import runner, script_review
+    from healthvideo.workflows.review_budget import review_budget_status
+
+    project, revision, _, _, calls, run = critic_job
+    _, _, write_parts = pb_n01_parts_validation
+    write_parts('ok')
+
+    outcome = run()
+
+    assert outcome[0] == 'ok'
+    result = script_review.record_review(
+        project, script_review.script_hash(project), event_id=outcome[3]['review_event_id'],
+    )
+    assert result['passed']
+    assert review_budget_status(revision, 'script')['used'] == 1
+    assert len(calls) == 1
+    assert runner._active_leader_guidance(project.parents[1], project) is None
+
+
 def test_r5_cooldown_probe_does_not_consume_budget(critic_job, monkeypatch):
     from healthvideo.workflows import holds, runner
     from healthvideo.workflows.review_budget import review_budget_status

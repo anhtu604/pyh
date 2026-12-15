@@ -564,7 +564,7 @@ def test_quality_stop_uses_automatic_exit(tmp_path, monkeypatch):
     monkeypatch.setattr(repair_service, '_ask', fake_ask)
 
     result = repair_service.repair_once(tmp_path, project.name)
-    assert result in {'retry_requested', 'awaiting_dev'}
+    assert result in {'retry_requested', 'needs_attention'}
     assert doctor_questions.open_question(tmp_path, project.name) is None
     status = repair_service.review_budget.review_budget_status(rev, 'script')
     assert status['used'] == 2
