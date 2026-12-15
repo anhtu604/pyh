@@ -1686,3 +1686,9 @@ phases:
     owner: claude
     note: '2026-12-15 merge d1ddae9: thư mục tạm bỏ slug (.produce-), app đọc cả tên cũ; asset có đường dẫn dựng > 220 ký tự bị báo trước cổng y khoa. Quét dự án thật: 0 vượt'
     updated: '2026-12-15'
+  - id: FX.13
+    title: 'Dựng hỏng "chương cuối chỉ dài -68 s": thumbnail kiểm bài đăng trước khi chương đồng bộ theo giờ thật (PB-N01)'
+    status: done
+    owner: claude
+    note: '2026-12-15 merge 505745c: lỗi do FX.10; produce đồng bộ chương trước khi dựng thumbnail ở cả nhánh dựng và nhánh cache; nhánh chờ duyệt video không đổi posts'
+    updated: '2026-12-15'
