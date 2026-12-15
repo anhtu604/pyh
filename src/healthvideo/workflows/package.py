@@ -20,7 +20,12 @@ from pydantic import BaseModel
 from healthvideo.domain.clip_plan import ClipSpec, series_render_plan
 from healthvideo.domain.evidence import EvidenceClaim, SourceRecord
 from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
-from healthvideo.domain.posts import CLAIM_REF, PostSet, validate_style_a_thumbnail
+from healthvideo.domain.posts import (
+    CLAIM_REF,
+    PostSet,
+    packaging_warnings,
+    validate_style_a_thumbnail,
+)
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
@@ -232,6 +237,7 @@ def _package_v2(layout: ProjectLayout) -> Path:
             _manifest_json(
                 project=project,
                 script=script,
+                posts=posts,
                 medical_approval=medical_approval,
                 video_approval=video_approval,
                 staging_dir=staging_dir,
@@ -301,6 +307,7 @@ def _package_external(layout: ProjectLayout) -> Path:
             'approval_bindings': {'medical': _approval_binding(medical), 'video': _approval_binding(video)},
             'payload_sha256': {p.relative_to(staging).as_posix(): sha256_file(p)
                                for p in sorted(staging.rglob('*')) if p.is_file()},
+            'packaging_warnings': packaging_warnings(posts),
         }
         write_text_atomic(staging / PACKAGE_MANIFEST_NAME, json.dumps(manifest, ensure_ascii=False, indent=2))
         # Recheck approvals after copying so edits during packaging fail closed.
@@ -630,6 +637,7 @@ def _manifest_json(
     *,
     project: ProjectManifestV2,
     script: Script,
+    posts: PostSet | None = None,
     medical_approval: GateApprovalRecord,
     video_approval: GateApprovalRecord,
     staging_dir: Path,
@@ -676,6 +684,7 @@ def _manifest_json(
             marker: [record.id for record in records]
             for marker, records in citations.items()
         },
+        "packaging_warnings": packaging_warnings(posts) if posts is not None else [],
     }
     return json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 

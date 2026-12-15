@@ -67,6 +67,7 @@ from healthvideo.workflows import (
 from healthvideo.workflows.gate_review import (
     approve_gate,
     reject_gate,
+    revision_packaging_warnings,
     video_qa_blockers,
     video_qa_warnings,
 )
@@ -1608,6 +1609,7 @@ def overview(
             'gate': gate,
             'video_qa_blockers': video_qa_blockers(rev_dir) if gate == 'video' else [],
             'video_qa_warnings': _video_warning_cards(rev_dir, path.name) if gate == 'video' else [],
+            'packaging_warnings': revision_packaging_warnings(rev_dir) if gate == 'video' else [],
             'revision': project.active_revision,
             'line_ids': gate_locs['line_ids'],
             'scene_ids': gate_locs['scene_ids'],
@@ -1780,6 +1782,10 @@ def snapshot(root: Path, *, agents: Callable[[], list[str]] | None = None) -> di
             ),
             'video_qa_warnings': (
                 _video_warning_cards(path / 'revisions' / project.active_revision, path.name)
+                if gate == 'video' else []
+            ),
+            'packaging_warnings': (
+                revision_packaging_warnings(rev_dir)
                 if gate == 'video' else []
             ),
             'line_ids': gate_locs['line_ids'],
@@ -2489,6 +2495,7 @@ def review_bundle(
             'gate': gate, 'revision': project.active_revision,
             'video_qa_blockers': video_qa_blockers(rev) if gate == 'video' else [],
             'video_qa_warnings': _video_warning_cards(rev, project_dir.name) if gate == 'video' else [],
+            'packaging_warnings': revision_packaging_warnings(rev) if gate == 'video' else [],
             'line_ids': gate_locs['line_ids'], 'scene_ids': gate_locs['scene_ids'],
             'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
             'doctor_question': open_q,
@@ -2585,6 +2592,7 @@ def review_bundle(
         'gate': gate, 'revision': project.active_revision,
         'video_qa_blockers': video_qa_blockers(rev) if gate == 'video' else [],
         'video_qa_warnings': _video_warning_cards(rev, project_dir.name) if gate == 'video' else [],
+        'packaging_warnings': revision_packaging_warnings(rev),
         'line_ids': gate_locs['line_ids'], 'scene_ids': gate_locs['scene_ids'],
         'paused': is_paused, 'paused_info': paused_info, 'blocked': blocked,
         'doctor_question': open_q,

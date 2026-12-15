@@ -18,7 +18,7 @@ from healthvideo.domain.clip_plan import resolve_series_scenes, series_render_pl
 from healthvideo.domain.evidence import EvidenceClaim, SourceRecord
 from healthvideo.domain.long_form import long_form_lines, long_form_scenes
 from healthvideo.domain.outline import Outline
-from healthvideo.domain.posts import PostSet
+from healthvideo.domain.posts import PostSet, packaging_warnings
 from healthvideo.domain.queue import SERIES_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import lint_script_style
@@ -480,8 +480,17 @@ def _render_posts_section(revision_root: Path) -> str:
         'alt="Thumbnail YouTube" style="max-width:100%;width:640px">'
         if posts.thumbnail is not None else ""
     )
+    pkg_warnings = packaging_warnings(posts)
+    warnings_html = (
+        '<h3>Cảnh báo tiêu đề &amp; thumbnail (không chặn)</h3><ul>'
+        + "".join(f'<li role="status">{escape(w)}</li>' for w in pkg_warnings)
+        + "</ul>"
+        if pkg_warnings
+        else ""
+    )
     return (
         "<section><h2>Bài đăng</h2>"
+        f"{warnings_html}"
         f"{thumbnail_html}"
         f"<h3>Tiêu đề YouTube</h3><ul>{titles_html}</ul>"
         f"<h3>Mô tả YouTube</h3><pre>{escape(posts.youtube_description)}</pre>"

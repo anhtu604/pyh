@@ -1,6 +1,12 @@
-"""Domain models and validators for multi-channel post drafts (spec §5.4)."""
+"""Domain models and validators for multi-channel post drafts (spec §5.4).
+
+# Ý tưởng kiểm tiêu đề/thumbnail và luật chương YouTube từ https://github.com/jakeschincariol/youtube-agent-skill (MIT), viết lại cho tiếng Việt Unicode.
+"""
+
+from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Annotated, Any, Literal
 
@@ -13,6 +19,93 @@ THUMBNAIL_MAX_WORDS = 4
 THUMBNAIL_FONT_FAMILY = "Be Vietnam Pro"
 THUMBNAIL_FONT_WEIGHT = 800
 THUMBNAIL_BACKGROUND_THEMES = ("off_white", "night")
+YOUTUBE_TITLE_DESKTOP_LIMIT = 60
+YOUTUBE_TITLE_MOBILE_LIMIT = 40
+YOUTUBE_MIN_CHAPTERS = 3
+YOUTUBE_MIN_CHAPTER_SECONDS = 10
+_UNICODE_WORD_RE = re.compile(r"\w+", re.UNICODE)
+_VI_STOPWORDS: frozenset[str] = frozenset(
+    unicodedata.normalize("NFC", word)
+    for word in (
+        "và",
+        "của",
+        "là",
+        "có",
+        "cho",
+        "các",
+        "những",
+        "một",
+        "khi",
+        "với",
+        "thì",
+        "mà",
+        "này",
+        "đó",
+        "bạn",
+        "mình",
+        "ở",
+        "tại",
+        "từ",
+        "đến",
+        "tới",
+        "về",
+        "trong",
+        "trên",
+        "dưới",
+        "để",
+        "hay",
+        "hoặc",
+        "nhưng",
+        "nếu",
+        "vì",
+        "do",
+        "bởi",
+        "theo",
+        "như",
+        "bằng",
+        "qua",
+        "cùng",
+        "cũng",
+        "vẫn",
+        "đều",
+        "đã",
+        "đang",
+        "sẽ",
+        "rồi",
+        "lại",
+        "nên",
+        "còn",
+        "chỉ",
+        "rất",
+        "quá",
+        "hơn",
+        "nhất",
+        "bị",
+        "được",
+        "không",
+        "sao",
+        "gì",
+        "nào",
+        "đâu",
+        "ai",
+        "thế",
+        "vậy",
+        "ấy",
+        "kia",
+        "nọ",
+        "ta",
+        "tôi",
+        "chúng",
+        "họ",
+        "nhé",
+        "nha",
+        "ạ",
+        "ơi",
+        "đi",
+        "ra",
+        "vào",
+    )
+)
 _CHAPTER_TIMESTAMP_PREFIX = re.compile(
     r"^\s*\d{1,2}:\d{2}(?::\d{2})?(?=\s|$|[-–—:])\s*[-–—:]?\s*"
 )
@@ -123,6 +216,66 @@ def validate_style_a_thumbnail(thumbnail: ThumbnailSpec) -> list[str]:
     return errors
 
 
+def _strip_claim_refs(text: str) -> str:
+    return re.sub(r"[ \t]*" + CLAIM_REF.pattern, "", text).strip()
+
+
+def _truncate_word_boundary(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    head = text[: limit + 1]
+    boundary = head.rfind(" ")
+    if boundary > 0:
+        return head[:boundary].rstrip()
+    return text[:limit].rstrip()
+
+
+def _meaningful_vi_words(text: str) -> set[str]:
+    normalized = unicodedata.normalize("NFC", _strip_claim_refs(text)).lower()
+    return {
+        token
+        for token in _UNICODE_WORD_RE.findall(normalized)
+        if token.strip("_") and token not in _VI_STOPWORDS
+    }
+
+
+def packaging_warnings(posts: PostSet) -> list[str]:
+    """Return non-blocking Vietnamese warnings for YouTube title length and thumbnail overlap."""
+    warnings: list[str] = []
+    thumb_words = (
+        _meaningful_vi_words(posts.thumbnail.headline)
+        if posts.thumbnail is not None
+        else set()
+    )
+    for index, raw_title in enumerate(posts.youtube_titles):
+        visible_title = unicodedata.normalize("NFC", _strip_claim_refs(raw_title))
+        length = len(visible_title)
+        if length > YOUTUBE_TITLE_DESKTOP_LIMIT:
+            desktop_head = _truncate_word_boundary(
+                visible_title, YOUTUBE_TITLE_DESKTOP_LIMIT
+            )
+            warnings.append(
+                f'youtube_titles[{index}]: dài {length} ký tự (> {YOUTUBE_TITLE_DESKTOP_LIMIT}), '
+                f'desktop có thể cắt còn "{desktop_head}…"'
+            )
+        if length > YOUTUBE_TITLE_MOBILE_LIMIT:
+            mobile_head = _truncate_word_boundary(
+                visible_title, YOUTUBE_TITLE_MOBILE_LIMIT
+            )
+            warnings.append(
+                f'youtube_titles[{index}]: dài {length} ký tự (> {YOUTUBE_TITLE_MOBILE_LIMIT}), '
+                f'mobile chỉ hiện khoảng "{mobile_head}…" — kiểm tra xem chủ đề chính còn không'
+            )
+        if thumb_words:
+            shared = sorted(_meaningful_vi_words(visible_title) & thumb_words)
+            if shared:
+                warnings.append(
+                    f"youtube_titles[{index}] / thumbnail.headline: trùng từ có nghĩa với tiêu đề "
+                    f"({', '.join(shared)}) — thumbnail nên bổ sung góc nhìn khác thay vì lặp tiêu đề"
+                )
+    return warnings
+
+
 class PostSet(BaseModel):
     """Multi-channel post drafts prepared before the video review gate."""
 
@@ -191,6 +344,7 @@ def validate_posts(
     chapter_titles: Sequence[str],
     source_labels: Sequence[str],
     require_style_a_thumbnail: bool = False,
+    video_duration_seconds: float | None = None,
 ) -> list[str]:
     """Return validation errors for ``posts`` (empty list when valid)."""
     errors: list[str] = []
@@ -235,9 +389,117 @@ def validate_posts(
         if chapter_title not in posts.youtube_description:
             errors.append(f"youtube_description: thiếu chương: {chapter_title}")
 
+    errors.extend(
+        validate_youtube_chapters(
+            posts.youtube_description,
+            chapter_titles=chapter_titles,
+            video_duration_seconds=video_duration_seconds,
+        )
+    )
+
     for source_label in source_labels:
         if source_label not in posts.youtube_description:
             errors.append(f"youtube_description: thiếu nguồn: {source_label}")
+
+    return errors
+
+
+def _parse_chapter_timestamp_seconds(timestamp: str) -> int | None:
+    parts = timestamp.strip().split(":")
+    if len(parts) == 2:
+        minutes, seconds = int(parts[0]), int(parts[1])
+        if seconds >= 60:
+            return None
+        return minutes * 60 + seconds
+    if len(parts) == 3:
+        hours, minutes, seconds = int(parts[0]), int(parts[1]), int(parts[2])
+        if minutes >= 60 or seconds >= 60:
+            return None
+        return hours * 3600 + minutes * 60 + seconds
+    return None
+
+
+def extract_youtube_chapters(description: str) -> list[tuple[str, int, str]]:
+    """Return ``(raw_timestamp, start_seconds, title)`` for valid chapter rows in ``description``."""
+    chapters: list[tuple[str, int, str]] = []
+    for raw_line in description.splitlines():
+        match = _CHAPTER_LINE_RE.match(raw_line)
+        if match is None:
+            continue
+        _prefix, raw_ts, _sep, title_part = match.groups()
+        seconds = _parse_chapter_timestamp_seconds(raw_ts)
+        if seconds is None:
+            continue
+        chapters.append((raw_ts, seconds, title_part.strip()))
+    return chapters
+
+
+def validate_youtube_chapters(
+    description: str,
+    *,
+    chapter_titles: Sequence[str] = (),
+    video_duration_seconds: float | None = None,
+) -> list[str]:
+    """Enforce YouTube chapter rules: starts at 00:00, >= 3 chapters, ascending, each >= 10 s."""
+    errors: list[str] = []
+    chapters: list[tuple[str, int, str]] = []
+    for raw_line in description.splitlines():
+        match = _CHAPTER_LINE_RE.match(raw_line)
+        if match is None:
+            continue
+        _prefix, raw_ts, _sep, title_part = match.groups()
+        title = title_part.strip()
+        seconds = _parse_chapter_timestamp_seconds(raw_ts)
+        if seconds is None:
+            errors.append(
+                f'youtube_description: mốc thời gian chương không hợp lệ "{raw_ts}" ở chương "{title}"'
+            )
+            continue
+        chapters.append((raw_ts, seconds, title))
+
+    if not chapters and not chapter_titles:
+        return errors
+
+    if len(chapters) < YOUTUBE_MIN_CHAPTERS:
+        errors.append(
+            f"youtube_description: cần ít nhất {YOUTUBE_MIN_CHAPTERS} chương để YouTube hiển thị "
+            f"(hiện chỉ có {len(chapters)} chương; YouTube sẽ không hiện chương)"
+        )
+
+    if not chapters:
+        return errors
+
+    first_ts, first_sec, first_title = chapters[0]
+    if first_sec != 0:
+        errors.append(
+            f'youtube_description: chương đầu "{first_title}" phải bắt đầu từ 00:00 (hiện là {first_ts})'
+        )
+
+    for index in range(1, len(chapters)):
+        prev_ts, prev_sec, prev_title = chapters[index - 1]
+        cur_ts, cur_sec, cur_title = chapters[index]
+        if cur_sec <= prev_sec:
+            errors.append(
+                f'youtube_description: thứ tự chương không tăng dần tại chương {index + 1} '
+                f'"{cur_title}" ({cur_ts} <= {prev_ts} của chương {index} "{prev_title}")'
+            )
+            continue
+        duration = cur_sec - prev_sec
+        if duration < YOUTUBE_MIN_CHAPTER_SECONDS:
+            errors.append(
+                f'youtube_description: chương {index} "{prev_title}" ({prev_ts}–{cur_ts}) '
+                f"chỉ dài {duration} s (< {YOUTUBE_MIN_CHAPTER_SECONDS} s tối thiểu của YouTube)"
+            )
+
+    if video_duration_seconds is not None:
+        last_ts, last_sec, last_title = chapters[-1]
+        remaining = video_duration_seconds - last_sec
+        if remaining < YOUTUBE_MIN_CHAPTER_SECONDS:
+            remaining_text = f"{round(remaining, 1):g}"
+            errors.append(
+                f'youtube_description: chương cuối {len(chapters)} "{last_title}" ({last_ts}) '
+                f"chỉ dài {remaining_text} s (< {YOUTUBE_MIN_CHAPTER_SECONDS} s tối thiểu của YouTube)"
+            )
 
     return errors
 

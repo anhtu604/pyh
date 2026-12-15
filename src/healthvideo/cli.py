@@ -127,6 +127,7 @@ ticket_app = typer.Typer(no_args_is_help=True, help="Quản lý phiếu kỹ thu
 incidents_app = typer.Typer(no_args_is_help=True, help="Quản lý sự cố đã ghi nhận trong xưởng.")
 research_app = typer.Typer(no_args_is_help=True, help="Nghiên cứu và chấm điểm ưu tiên đề tài.")
 quota_app = typer.Typer(no_args_is_help=True, help="Quản lý thời gian nghỉ do hết quota agent.")
+analytics_app = typer.Typer(no_args_is_help=True, help="Phân tích đường giữ chân từ CSV YouTube Studio.")
 app.add_typer(review_app, name="review")
 app.add_typer(topic_app, name="topic")
 app.add_typer(project_app, name="project")
@@ -138,6 +139,7 @@ app.add_typer(ticket_app, name="ticket")
 app.add_typer(incidents_app, name="incidents")
 app.add_typer(research_app, name="research")
 app.add_typer(quota_app, name="quota")
+app.add_typer(analytics_app, name="analytics")
 step_app.command("new")(operator.new)
 step_app.command("select")(operator.select)
 step_app.command("draft")(operator.draft)
@@ -1810,3 +1812,38 @@ def channel_create_sheet(
         _echo_error(error)
         raise typer.Exit(code=1) from error
     typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+@analytics_app.command("retention")
+def analytics_retention(
+    project: Annotated[Path, typer.Argument(help="Thư mục dự án hoặc slug dưới projects/")],
+    csv_file: Annotated[Path, typer.Argument(help="File CSV 'Audience retention' xuất từ YouTube Studio")],
+    root: Root = Path("."),
+    report_date: Annotated[
+        str | None,
+        typer.Option("--date", help="Ngày ghi báo cáo YYYY-MM-DD (mặc định hôm nay)"),
+    ] = None,
+) -> None:
+    """Đọc CSV đường giữ chân YouTube Studio, ánh xạ về dòng lời và lưu analytics/retention-<ngày>.yaml."""
+    from healthvideo.workflows.retention_curve import (
+        analyze_project_retention,
+        format_retention_report,
+    )
+
+    target = project
+    if (
+        not (target / "project.yaml").is_file()
+        and (root / "projects" / project / "project.yaml").is_file()
+    ):
+        target = root / "projects" / project
+    try:
+        parsed_date = date.fromisoformat(report_date) if report_date is not None else None
+        report, output_path = analyze_project_retention(
+            target,
+            csv_file,
+            report_date=parsed_date,
+        )
+    except (OSError, ValueError, TypeError, yaml.YAMLError) as error:
+        _echo_error(error)
+        raise typer.Exit(code=1) from error
+    typer.echo(format_retention_report(report, output_path=output_path))

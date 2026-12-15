@@ -147,13 +147,15 @@ def test_chapter_titles_with_digits_are_not_numbers() -> None:
     posts = _valid_post_set(
         youtube_description=(
             "0:00 Chương 1\n"
+            "1:00 Chương 2\n"
+            "2:00 Chương 3\n"
             "Nguồn: Tạp chí Tim mạch Việt Nam; Hướng dẫn ESC về tăng huyết áp"
         )
     )
     errors = validate_posts(
         posts,
         approved_claim_ids=APPROVED_CLAIMS,
-        chapter_titles=["Chương 1"],
+        chapter_titles=["Chương 1", "Chương 2", "Chương 3"],
         source_labels=SOURCES,
     )
     assert errors == []
@@ -161,6 +163,8 @@ def test_chapter_titles_with_digits_are_not_numbers() -> None:
     posts_with_unclaimed_stat = _valid_post_set(
         youtube_description=(
             "0:00 Chương 1\n"
+            "1:00 Chương 2\n"
+            "2:00 Chương 3\n"
             "Chương 1 có 30% người bệnh\n"
             "Nguồn: Tạp chí Tim mạch Việt Nam; Hướng dẫn ESC về tăng huyết áp"
         )
@@ -168,7 +172,7 @@ def test_chapter_titles_with_digits_are_not_numbers() -> None:
     stat_errors = validate_posts(
         posts_with_unclaimed_stat,
         approved_claim_ids=APPROVED_CLAIMS,
-        chapter_titles=["Chương 1"],
+        chapter_titles=["Chương 1", "Chương 2", "Chương 3"],
         source_labels=SOURCES,
     )
     assert len(stat_errors) == 1

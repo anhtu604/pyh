@@ -1777,6 +1777,13 @@ body.has-alert-bar .view{top:48px}
       <video id="dlg-warning-video" preload="none" controls playsinline aria-label="Xem bản dựng" hidden></video>
       <ul class="qa-warning-list" id="dlg-warning-list"></ul>
     </section>
+    <section class="qa-warnings" id="dlg-packaging-warnings" aria-labelledby="dlg-packaging-heading" hidden>
+      <div class="qa-warnings-head">
+        <h3 id="dlg-packaging-heading">Cảnh báo tiêu đề &amp; thumbnail (không chặn duyệt)</h3>
+      </div>
+      <p id="dlg-packaging-summary"></p>
+      <ul class="qa-warning-list" id="dlg-packaging-list"></ul>
+    </section>
     <div class="choices" id="dlg-choices"></div>
     <div id="dlg-approve">
       <label class="f" for="dlg-note">Ghi chú (không bắt buộc)</label>
@@ -6732,6 +6739,10 @@ function tabPosts(b){
     return '<div class="glass empty">Chưa có bài đăng hoặc kế hoạch Shorts ở revision này.</div>';
   }
   let h='';
+  const pkgWarnings=Array.isArray(b.packaging_warnings)?b.packaging_warnings.filter(Boolean):[];
+  if(pkgWarnings.length){
+    h+=`<div class="sec-card"><h3>Cảnh báo tiêu đề &amp; thumbnail (không chặn)</h3><ul>${pkgWarnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`;
+  }
   if(b.thumbnail_url||posts.thumbnail){
     h+=`<div class="sec-card"><h3>Thumbnail</h3>
       ${b.thumbnail_url?`<img src="${esc(b.thumbnail_url)}" alt="Thumbnail" style="max-width:360px;width:100%;border-radius:10px;border:1px solid var(--line);margin-bottom:8px">`:''}
@@ -7162,8 +7173,11 @@ function openReview(slug){
   const hasQaBlocker=qaBlockers.length>0;
   const rawWarnings=Array.isArray(p.video_qa_warnings)?p.video_qa_warnings:(pv&&pv.slug===p.slug&&Array.isArray(pv.video_qa_warnings)?pv.video_qa_warnings:[]);
   const warnings=video?rawWarnings:[];
+  const rawPkgWarnings=Array.isArray(p.packaging_warnings)?p.packaging_warnings:(pv&&pv.slug===p.slug&&Array.isArray(pv.packaging_warnings)?pv.packaging_warnings:[]);
+  const pkgWarnings=video?rawPkgWarnings.filter(Boolean):[];
   current={slug:p.slug,revision:p.revision,gate:p.gate,locs,hasQaBlocker};
   renderGateWarnings(warnings);
+  renderPackagingWarnings(pkgWarnings);
   $('dlg-title').textContent=(video?'Duyệt video · ':'Duyệt y khoa · ')+p.title;
   $('dlg-meta').textContent=`${p.slug} · revision ${p.revision}`;
   const qaBox=$('dlg-qa-blockers');
@@ -7279,6 +7293,15 @@ function renderGateWarnings(warnings){
     };
   }
   syncWarningSelection();
+}
+function renderPackagingWarnings(warnings){
+  const box=$('dlg-packaging-warnings');
+  if(!box) return;
+  box.hidden=warnings.length===0;
+  const sum=$('dlg-packaging-summary');
+  if(sum) sum.textContent=warnings.length?`${warnings.length} gợi ý kiểm tiêu đề/thumbnail (không chặn duyệt).`:'';
+  const list=$('dlg-packaging-list');
+  if(list) list.innerHTML=warnings.map(w=>`<li style="display:block"><p class="qa-warning-reason">${esc(w)}</p></li>`).join('');
 }
 function selectedWarnings(){
   return [...$('dlg-warning-list').querySelectorAll('input:checked')].map(input=>input.value);

@@ -49,6 +49,7 @@ from healthvideo.domain.posts import (
     PostSet,
     chapter_timestamps_from_timing,
     has_synced_chapter_timestamps,
+    packaging_warnings,
     sync_youtube_description_chapters,
     validate_posts,
 )
@@ -493,7 +494,63 @@ def check_revision_posts(
         approved_claim_ids=approved_claim_ids,
         chapter_titles=chapter_titles,
         source_labels=source_labels,
+        video_duration_seconds=_revision_video_duration_seconds(revision_root),
     )
+
+
+def revision_packaging_warnings(revision_root: Path) -> list[str]:
+    """Return non-blocking YouTube title/thumbnail warnings for ``posts/posts.yaml``."""
+    posts_path = revision_root / POSTS_ARTIFACT
+    if not posts_path.is_file():
+        return []
+    try:
+        raw_posts = read_agent_yaml(posts_path)
+        posts = PostSet.model_validate(raw_posts)
+    except Exception:  # noqa: BLE001
+        return []
+    return packaging_warnings(posts)
+
+
+def _revision_video_duration_seconds(revision_root: Path) -> float | None:
+    """Compute rendered long-form duration in seconds from ``renders/scene-timing.json`` when present."""
+    timing_path = revision_root / "renders" / "scene-timing.json"
+    if not timing_path.is_file():
+        return None
+    try:
+        timing = json.loads(timing_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(timing, Mapping):
+        return None
+    raw_fps = timing.get("fps")
+    fps = (
+        float(raw_fps)
+        if isinstance(raw_fps, (int, float)) and not isinstance(raw_fps, bool) and raw_fps > 0
+        else 30.0
+    )
+    aligned_ids = {
+        str(row.get("scene_id") or "").strip()
+        for row in (timing.get("audio_alignment") or ())
+        if isinstance(row, Mapping) and row.get("scene_id")
+    }
+    max_end_s = 0.0
+    for row in timing.get("scenes") or ():
+        if not isinstance(row, Mapping):
+            continue
+        scene_id = str(row.get("scene_id") or row.get("id") or "").strip()
+        if aligned_ids and scene_id not in aligned_ids:
+            continue
+        start_frame = row.get("start_frame")
+        duration_frames = row.get("duration_frames")
+        if (
+            isinstance(start_frame, (int, float))
+            and not isinstance(start_frame, bool)
+            and isinstance(duration_frames, (int, float))
+            and not isinstance(duration_frames, bool)
+        ):
+            end_s = (float(start_frame) + float(duration_frames)) / fps
+            max_end_s = max(max_end_s, end_s)
+    return max_end_s if max_end_s > 0.0 else None
 
 
 def _revision_chapter_timestamps(revision_root: Path) -> list[tuple[str, str]]:
