@@ -2406,6 +2406,129 @@
           ]
         }
       }
+    },
+    "small_intestinal_epithelium_and_capillaries": {
+      "file": "SmallIntestinalEpitheliumAndCapillaries.tsx",
+      "layers": [
+        "stage-frame",
+        "intestinal-lumen",
+        "intestinal-epithelium",
+        "submucosal-capillaries",
+        "mucosal-absorption",
+        "charcoal-adsorption-barrier"
+      ],
+      "focus_regions": {
+        "overview": {
+          "left": 0,
+          "top": 0,
+          "width": 560,
+          "height": 560
+        },
+        "lumen": {
+          "left": 32,
+          "top": 32,
+          "width": 496,
+          "height": 210
+        },
+        "epithelium": {
+          "left": 36,
+          "top": 196,
+          "width": 488,
+          "height": 194
+        },
+        "capillary": {
+          "left": 36,
+          "top": 356,
+          "width": 488,
+          "height": 176
+        },
+        "absorption": {
+          "left": 36,
+          "top": 84,
+          "width": 276,
+          "height": 444
+        },
+        "charcoal": {
+          "left": 276,
+          "top": 36,
+          "width": 256,
+          "height": 344
+        }
+      },
+      "labels": {
+        "lumen": {
+          "text": "Lòng ruột non",
+          "region": "lumen",
+          "x": 36,
+          "y": 36,
+          "width": 170,
+          "height": 36,
+          "anchor": [
+            104,
+            120
+          ]
+        },
+        "charcoal": {
+          "text": "Than bám, không qua",
+          "region": "charcoal",
+          "x": 294,
+          "y": 36,
+          "width": 230,
+          "height": 36,
+          "anchor": [
+            434,
+            118
+          ]
+        },
+        "microvilli": {
+          "text": "Vi nhung mao",
+          "region": "epithelium",
+          "x": 184,
+          "y": 168,
+          "width": 150,
+          "height": 36,
+          "anchor": [
+            262,
+            232
+          ]
+        },
+        "epithelium": {
+          "text": "Tế bào biểu mô",
+          "region": "epithelium",
+          "x": 214,
+          "y": 374,
+          "width": 172,
+          "height": 36,
+          "anchor": [
+            279,
+            286
+          ]
+        },
+        "absorption": {
+          "text": "Hấp thu vào máu",
+          "region": "absorption",
+          "x": 36,
+          "y": 488,
+          "width": 188,
+          "height": 36,
+          "anchor": [
+            212,
+            454
+          ]
+        },
+        "capillary": {
+          "text": "Mao mạch",
+          "region": "capillary",
+          "x": 374,
+          "y": 488,
+          "width": 150,
+          "height": 36,
+          "anchor": [
+            442,
+            454
+          ]
+        }
+      }
     }
   }
 }

@@ -5,6 +5,7 @@ import * as HepaticSynthesisAndBileModule from './HepaticSynthesisAndBile';
 import * as HepatocyteSinusoidUnitModule from './HepatocyteSinusoidUnit';
 import * as IntestinalVitaminCAbsorptionModule from './IntestinalVitaminCAbsorption';
 import * as ActivatedCharcoalAdsorptionModule from './ActivatedCharcoalAdsorption';
+import * as SmallIntestinalEpitheliumAndCapillariesModule from './SmallIntestinalEpitheliumAndCapillaries';
 import * as CalciumOxalateCrystalModule from './CalciumOxalateCrystal';
 import * as VitaminCOxalatePathwayModule from './VitaminCOxalatePathway';
 import * as VitaminCTransportModule from './VitaminCTransport';
@@ -52,6 +53,7 @@ export const ANATOMY_CUE_ACTIONS: Record<AnatomySubject, readonly string[]> = {
   hepatocyte_sinusoid_unit: HepatocyteSinusoidUnitModule.CUE_ACTIONS,
   intestinal_vitamin_c_absorption: IntestinalVitaminCAbsorptionModule.CUE_ACTIONS,
   activated_charcoal_adsorption: ActivatedCharcoalAdsorptionModule.CUE_ACTIONS,
+  small_intestinal_epithelium_and_capillaries: SmallIntestinalEpitheliumAndCapillariesModule.CUE_ACTIONS,
   calcium_oxalate_crystal: CalciumOxalateCrystalModule.CUE_ACTIONS,
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.CUE_ACTIONS,
   vitamin_c_transport: VitaminCTransportModule.CUE_ACTIONS,
@@ -88,6 +90,7 @@ export const ANATOMY_CONTENT_BOXES: Record<AnatomySubject, FocusRegion> = {
   hepatocyte_sinusoid_unit: HepatocyteSinusoidUnitModule.CONTENT_BOX,
   intestinal_vitamin_c_absorption: IntestinalVitaminCAbsorptionModule.CONTENT_BOX,
   activated_charcoal_adsorption: ActivatedCharcoalAdsorptionModule.CONTENT_BOX,
+  small_intestinal_epithelium_and_capillaries: SmallIntestinalEpitheliumAndCapillariesModule.CONTENT_BOX,
   calcium_oxalate_crystal: CalciumOxalateCrystalModule.CONTENT_BOX,
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.CONTENT_BOX,
   vitamin_c_transport: VitaminCTransportModule.CONTENT_BOX,
@@ -124,6 +127,7 @@ export const ANATOMY_FOCUS_REGIONS: Record<AnatomySubject, Record<string, FocusR
   hepatocyte_sinusoid_unit: HepatocyteSinusoidUnitModule.FOCUS_REGIONS,
   intestinal_vitamin_c_absorption: IntestinalVitaminCAbsorptionModule.FOCUS_REGIONS,
   activated_charcoal_adsorption: ActivatedCharcoalAdsorptionModule.FOCUS_REGIONS,
+  small_intestinal_epithelium_and_capillaries: SmallIntestinalEpitheliumAndCapillariesModule.FOCUS_REGIONS,
   calcium_oxalate_crystal: CalciumOxalateCrystalModule.FOCUS_REGIONS,
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.FOCUS_REGIONS,
   vitamin_c_transport: VitaminCTransportModule.FOCUS_REGIONS,
@@ -160,6 +164,7 @@ export const ANATOMY_LABELS: Record<AnatomySubject, DiagramLabels> = {
   hepatocyte_sinusoid_unit: HepatocyteSinusoidUnitModule.LABELS,
   intestinal_vitamin_c_absorption: IntestinalVitaminCAbsorptionModule.LABELS,
   activated_charcoal_adsorption: ActivatedCharcoalAdsorptionModule.LABELS,
+  small_intestinal_epithelium_and_capillaries: SmallIntestinalEpitheliumAndCapillariesModule.LABELS,
   calcium_oxalate_crystal: CalciumOxalateCrystalModule.LABELS,
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.LABELS,
   vitamin_c_transport: VitaminCTransportModule.LABELS,
@@ -196,6 +201,7 @@ export const ANATOMY_COMPONENTS: Record<AnatomySubject, React.FC<OrganProps>> = 
   hepatocyte_sinusoid_unit: HepatocyteSinusoidUnitModule.HepatocyteSinusoidUnit,
   intestinal_vitamin_c_absorption: IntestinalVitaminCAbsorptionModule.IntestinalVitaminCAbsorption,
   activated_charcoal_adsorption: ActivatedCharcoalAdsorptionModule.ActivatedCharcoalAdsorption,
+  small_intestinal_epithelium_and_capillaries: SmallIntestinalEpitheliumAndCapillariesModule.SmallIntestinalEpitheliumAndCapillaries,
   calcium_oxalate_crystal: CalciumOxalateCrystalModule.CalciumOxalateCrystal,
   vitamin_c_oxalate_pathway: VitaminCOxalatePathwayModule.VitaminCOxalatePathway,
   vitamin_c_transport: VitaminCTransportModule.VitaminCTransport,
@@ -232,6 +238,7 @@ export const ANATOMY_VIEW_BOXES: Record<AnatomySubject, FocusRegion> = {
   hepatic_fibrosis_section: {left:0,top:0,width:560,height:560},
   intestinal_vitamin_c_absorption: {left:0,top:0,width:560,height:560},
   activated_charcoal_adsorption: {left:0,top:0,width:560,height:560},
+  small_intestinal_epithelium_and_capillaries: {left:0,top:0,width:560,height:560},
   calcium_oxalate_crystal: {left:0,top:0,width:560,height:560},
   vitamin_c_oxalate_pathway: {left:0,top:0,width:560,height:560},
   vitamin_c_transport: {left:0,top:0,width:560,height:560},
@@ -301,6 +308,7 @@ export const ANATOMY_REGISTRY: Readonly<Record<AnatomySubject, AnatomyRegistryEn
   esophagus_wall_penetration: entry('esophagus_wall_penetration', 'tissue'),
   intestinal_vitamin_c_absorption: entry('intestinal_vitamin_c_absorption', 'tissue'),
   activated_charcoal_adsorption: entry('activated_charcoal_adsorption', 'tissue'),
+  small_intestinal_epithelium_and_capillaries: entry('small_intestinal_epithelium_and_capillaries', 'tissue'),
   renal_tubule_oxalate: entry('renal_tubule_oxalate', 'tissue'),
   skin_barrier_cross_section: entry('skin_barrier_cross_section', 'tissue'),
   mucosa_exposure: entry('mucosa_exposure', 'tissue'),

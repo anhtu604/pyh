@@ -158,4 +158,10 @@ describe('anatomy and scalezoom entity-color guard', () => {
   it('does not allowlist ActivatedCharcoalAdsorption', () => {
     expect('anatomy/ActivatedCharcoalAdsorption.tsx' in LEGACY_ANATOMY_ALLOWLIST).toBe(false);
   });
+
+  it('does not allowlist SmallIntestinalEpitheliumAndCapillaries', () => {
+    expect(
+      'anatomy/SmallIntestinalEpitheliumAndCapillaries.tsx' in LEGACY_ANATOMY_ALLOWLIST,
+    ).toBe(false);
+  });
 });

@@ -299,3 +299,58 @@ def test_activated_charcoal_adsorption_registered_and_validated() -> None:
     assert subject in _ANATOMY_DOMAINS["intestine"]["subjects_2d"]
     assert "than hoạt tính" in _ANATOMY_DOMAINS["intestine"]["keywords"]
     assert "hấp phụ" in _ANATOMY_DOMAINS["intestine"]["keywords"]
+
+
+def test_small_intestinal_epithelium_and_capillaries_registered_and_validated() -> None:
+    from healthvideo.domain.quality_standards import (
+        _ANATOMY_DOMAINS,
+        _SUBJECT_TO_DOMAIN,
+        scene_anatomy_topic_findings,
+    )
+
+    subject = "small_intestinal_epithelium_and_capillaries"
+    assert subject in SUPPORTED_ANATOMY_SUBJECTS
+    assert cue_actions(REPOSITORY_ROOT, subject) == (
+        "lumen",
+        "epithelium",
+        "capillary",
+        "absorb",
+        "charcoal_bind",
+    )
+
+    board = Storyboard(
+        title="Small intestinal epithelium and capillaries",
+        scenes=(
+            Scene(
+                id="S14",
+                start_frame=0,
+                duration_frames=193,
+                narration=(
+                    "Trong lòng ruột non, thuốc đi qua lớp tế bào biểu mô có vi nhung mao "
+                    "để vào mao mạch bên dưới, còn than hoạt tính bám chất độc trong lòng ruột "
+                    "và không qua biểu mô."
+                ),
+                visual="anatomy_animation",
+                anatomy={
+                    "subject": subject,
+                    "state": "normal",
+                    "severity": 0.5,
+                    "motion": "static",
+                    "cues": [
+                        {"word": "lòng ruột non", "action": "lumen"},
+                        {"word": "biểu mô", "action": "epithelium"},
+                        {"word": "mao mạch", "action": "capillary"},
+                        {"word": "đi qua", "action": "absorb"},
+                        {"word": "than hoạt tính", "action": "charcoal_bind"},
+                    ],
+                },
+            ),
+        ),
+    )
+    validate_anatomy_subjects(board)
+    assert scene_anatomy_topic_findings(board.scenes[0]) == []
+
+    assert _SUBJECT_TO_DOMAIN[subject] == "intestine"
+    assert subject in _ANATOMY_DOMAINS["intestine"]["subjects_2d"]
+    for kw in ("ruột non", "biểu mô ruột", "tế bào ruột", "vi nhung mao", "nhung mao"):
+        assert kw in _ANATOMY_DOMAINS["intestine"]["keywords"]

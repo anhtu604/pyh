@@ -52,6 +52,7 @@ export const SUBJECT_SCALE_LEVEL: Readonly<Record<AnatomySubject, ScaleLevel>> =
   mucosa_exposure: 'tissue',
   intestinal_vitamin_c_absorption: 'tissue',
   activated_charcoal_adsorption: 'tissue',
+  small_intestinal_epithelium_and_capillaries: 'tissue',
   renal_tubule_oxalate: 'tissue',
 
   // Cellular level (~20 µm)
