@@ -1656,3 +1656,15 @@ phases:
     owner: codex
     note: '2026-12-15 merge b31e462: hết lượt chấm/hình về quyết định bác sĩ (không phiếu dev), app hiện lý do hiện hành và phương án, nút Làm lại bước lỗi cấp 1 lượt và đóng phiếu; part lỗi trả storyboard_director trước khi trừ lượt; healthvideo quota restore, status cho topic trong hàng đợi'
     updated: '2026-12-15'
+  - id: FX.8
+    title: 'Subject giải phẫu 2D "biểu mô ruột non và mao mạch" cho PB-N01 S12–S28'
+    status: doing
+    owner: agy
+    note: '2026-12-15: 11 cảnh cơ chế đang mượn sơ đồ vitamin C; làm subject chung, lộ theo cue rồi đứng yên'
+    updated: '2026-12-15'
+  - id: FX.9
+    title: 'Chấm lại kịch bản báo "Repair scope violation" sau thay đổi có chủ đích của cửa sổ dự án'
+    status: doing
+    owner: claude
+    note: '2026-12-15: PB-N01 N17 bị coi là ngoài phạm vi fix-ledger SR1-12; tìm gốc trong scoped_review'
+    updated: '2026-12-15'
