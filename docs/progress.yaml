@@ -1670,9 +1670,9 @@ phases:
     updated: '2026-12-15'
   - id: FX.10
     title: 'Kiểm máy từ youtube-agent-skill: tiêu đề bị cắt, thumbnail lặp tiêu đề, luật chương YouTube, đọc giữ chân theo dòng lời'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-15: viết lại bằng tiếng Việt từ repo MIT jakeschincariol/youtube-agent-skill; tiêu đề bị cắt chỉ cảnh báo'
+    note: '2026-12-15 merge a5f94a6: cảnh báo tiêu đề > 60/40 ký tự và thumbnail lặp tiêu đề (cổng video, app, manifest); lỗi chương sai luật YouTube; healthvideo analytics retention chỉ dòng lời người xem rời. Kiểm trên dự án thật: không dự án nào bị chặn'
     updated: '2026-12-15'
   - id: FX.11
     title: 'Luật soạn từ youtube-agent-skill vào skill biên kịch, chấm kịch bản, Shorts, bài đăng'
