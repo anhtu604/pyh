@@ -1664,7 +1664,7 @@ phases:
     updated: '2026-12-15'
   - id: FX.9
     title: 'Chấm lại kịch bản báo "Repair scope violation" sau thay đổi có chủ đích của cửa sổ dự án'
-    status: doing
-    owner: claude
-    note: '2026-12-15: PB-N01 N17 bị coi là ngoài phạm vi fix-ledger SR1-12; tìm gốc trong scoped_review'
+    status: done
+    owner: agy
+    note: '2026-12-15 merge dcd3c47: gốc là chấm lại chỉ cho sửa dòng của issue đang mở; thêm healthvideo step record-script-edit (đối chiếu diff thật, gắn hash kịch bản và vòng so sánh, chặn sau cổng y khoa, không cấp lượt). Test dữ liệu PB-N01'
     updated: '2026-12-15'
