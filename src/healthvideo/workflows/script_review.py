@@ -1,5 +1,7 @@
 """Bounded script review: a critic agent scores, Python decides rewrite or submit."""
 
+from collections.abc import Iterable
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -11,6 +13,7 @@ from healthvideo.storage.files import (
     read_agent_yaml,
     read_yaml,
     sha256_file,
+    validate_agent_text,
     write_yaml_atomic,
 )
 from healthvideo.storage.project_layout import resolve_project_layout
@@ -478,21 +481,31 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
     rounds = _rounds(root)
     log = _log(root)
     start = max(int(log.get('submitted', 0)), int(log.get('guidance_start', 0)))
-    previous = (rounds[-1] if len(rounds) > start and rounds[-1].get('snapshot')
-                and not rounds[-1]['passed'] else None)
-    failed_round = previous is not None
-    if previous is None:
-        previous = medical_baseline(project) or log.get('guidance_baseline')
+    previous, failed_round = _comparison_baseline(project, log)
+    base_allowed = _editable_lines(previous) if previous else set()
+    coordinator_edits = (
+        _matching_coordinator_edits(log, previous, current)
+        if previous and not previous.get('whole_script') and (base_allowed or failed_round)
+        else []
+    )
+    coordinator_lines = {line for item in coordinator_edits for line in item['lines']}
     # A failed round without issues (decisions only) still freezes every accepted line.
-    allowed = _editable_lines(previous) if previous else set()
+    allowed = base_allowed | coordinator_lines
     if previous and not previous.get('whole_script') and (allowed or failed_round):
-        scoped_review.check_script(previous['snapshot']['script/script.yaml'].encode('utf-8'),
-                                   script_path(project).read_bytes(), allowed)
+        scoped_review.check_script(
+            previous['snapshot']['script/script.yaml'].encode('utf-8'),
+            script_path(project).read_bytes(),
+            allowed,
+            allow_add_remove=coordinator_lines or None,
+        )
+    has_extra_scope = bool(
+        previous and (previous.get('scope', {}).get('script/script.yaml') or coordinator_lines)
+    )
     report = ScriptReviewReport.model_validate(scoped_review.reconcile(
         previous if not (previous and previous.get('whole_script')) else None,
         report.model_dump(mode='json'), 'line',
         closed=rounds[-1].get('conference_dropped', []) if len(rounds) > start else [],
-        scope=allowed if previous and previous.get('scope', {}).get('script/script.yaml') else None,
+        scope=allowed if has_extra_scope else None,
     ))
     if not report.key_points:
         # Scoped critics may omit these; older intermediate rounds may have none either.
@@ -522,6 +535,154 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
                                  'submitted': int(log.get('submitted', 0))})
     (root / REREVIEW_FILE).unlink(missing_ok=True)
     report_file.unlink()
+    return entry
+
+
+def _comparison_baseline(project: Path, log: dict) -> tuple[dict | None, bool]:
+    """Select the comparison round using the exact same policy as record_review."""
+    rounds = list(log.get('rounds', []))
+    start = max(int(log.get('submitted', 0)), int(log.get('guidance_start', 0)))
+    previous = (
+        rounds[-1]
+        if len(rounds) > start and rounds[-1].get('snapshot') and not rounds[-1]['passed']
+        else None
+    )
+    failed_round = previous is not None
+    if previous is None:
+        previous = medical_baseline(project) or log.get('guidance_baseline')
+    return previous, failed_round
+
+
+def _valid_round_number(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _matching_coordinator_edits(
+    log: dict, previous: dict | None, current_hash: str
+) -> list[dict]:
+    """Return coordinator_edits entries matching both the active script hash and base round."""
+    if previous is None or previous.get('whole_script'):
+        return []
+    base_round = _valid_round_number(previous.get('round'))
+    if base_round is None:
+        return []
+    raw = log.get('coordinator_edits')
+    if not isinstance(raw, list):
+        return []
+    matched: list[dict] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        if _valid_round_number(item.get('base_round')) != base_round:
+            continue
+        if item.get('script_sha256') != current_hash:
+            continue
+        lines = item.get('lines')
+        if (
+            not isinstance(lines, list)
+            or not lines
+            or not all(isinstance(line, str) and line.strip() for line in lines)
+        ):
+            continue
+        reason = item.get('reason')
+        at = item.get('at')
+        if (
+            not isinstance(reason, str)
+            or not reason.strip()
+            or not isinstance(at, str)
+            or not at.strip()
+        ):
+            continue
+        matched.append(item)
+    return matched
+
+
+@review_budget.serialized_record
+def record_coordinator_edit(project: Path, line_ids: Iterable[str], reason: str) -> dict:
+    """Record intentional pre-gate script edits verified against the comparison snapshot."""
+    from healthvideo.workflows.gate_review import MEDICAL_APPROVAL_ARTIFACT
+
+    root = _root(project)
+    if (root / MEDICAL_APPROVAL_ARTIFACT).exists():
+        raise ValueError(
+            'Revision đã có duyệt y khoa; sau cổng y khoa cần đi đường mở lại cổng '
+            'thay vì ghi nhận sửa trực tiếp.'
+        )
+    clean_reason = str(reason or '').strip()
+    if not clean_reason:
+        raise ValueError('Phải ghi lý do sửa kịch bản (--reason).')
+    validate_agent_text(clean_reason, 'reason')
+
+    if isinstance(line_ids, str):
+        raw_lines = [part.strip() for part in line_ids.split(',') if part.strip()]
+    else:
+        items = sorted(line_ids) if isinstance(line_ids, (set, frozenset)) else list(line_ids)
+        raw_lines = []
+        for item in items:
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError('Mỗi ID dòng trong --lines phải là chuỗi không rỗng.')
+            raw_lines.append(item.strip())
+    declared_list = list(dict.fromkeys(raw_lines))
+    if not declared_list:
+        raise ValueError('Phải khai báo ít nhất một ID dòng đã sửa (--lines).')
+
+    log = _log(root)
+    previous, failed_round = _comparison_baseline(project, log)
+    if previous is None:
+        raise ValueError(
+            'Chưa có vòng so sánh để ghi nhận sửa kịch bản; lượt chấm kế tiếp sẽ chấm toàn bài.'
+        )
+    if previous.get('whole_script'):
+        raise ValueError('Vòng so sánh hiện tại là chấm toàn bài; không cần ghi nhận sửa kịch bản.')
+    snapshot_text = (previous.get('snapshot') or {}).get('script/script.yaml')
+    if not isinstance(snapshot_text, str) or not snapshot_text:
+        raise ValueError('Vòng so sánh hiện tại không có snapshot script/script.yaml.')
+    base_round = _valid_round_number(previous.get('round'))
+    if base_round is None:
+        raise ValueError('Vòng so sánh hiện tại thiếu số vòng (round) hợp lệ.')
+    base_allowed = _editable_lines(previous)
+    if not failed_round and not base_allowed:
+        raise ValueError('Vòng so sánh hiện tại không khóa phạm vi dòng kịch bản.')
+
+    diff = scoped_review.diff_script(snapshot_text.encode('utf-8'), script_path(project).read_bytes())
+    modified = set(diff['modified'])
+    added = set(diff['added'])
+    removed = set(diff['removed'])
+    actual_changed = modified | added | removed
+    if not actual_changed:
+        raise ValueError('Kịch bản hiện hành không có dòng nào thay đổi so với snapshot vòng so sánh.')
+
+    declared = set(declared_list)
+    unchanged = sorted(declared - actual_changed)
+    if unchanged:
+        raise ValueError('Danh sách --lines liệt kê dòng không đổi: ' + ', '.join(unchanged))
+
+    undeclared_added = sorted(added - declared)
+    undeclared_removed = sorted(removed - declared)
+    if undeclared_added or undeclared_removed:
+        parts = []
+        if undeclared_added:
+            parts.append('thêm ' + ', '.join(undeclared_added))
+        if undeclared_removed:
+            parts.append('xóa ' + ', '.join(undeclared_removed))
+        raise ValueError('Kịch bản có thêm/xóa dòng chưa khai báo: ' + '; '.join(parts))
+
+    missing_modified = sorted((modified - base_allowed) - declared)
+    if missing_modified:
+        raise ValueError('Danh sách --lines thiếu dòng đã đổi: ' + ', '.join(missing_modified))
+
+    entry = {
+        'lines': declared_list,
+        'reason': clean_reason,
+        'at': datetime.now().astimezone().isoformat(),
+        'script_sha256': script_hash(project),
+        'base_round': base_round,
+    }
+    existing_edits = list(log.get('coordinator_edits') or [])
+    write_yaml_atomic(
+        root / LOG,
+        {**log, 'version': int(log.get('version', 1)), 'coordinator_edits': [*existing_edits, entry]},
+    )
     return entry
 
 
@@ -591,9 +752,29 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
         fragments = [line for line in script['lines'] if line['id'] in allowed]
         return ('Open issues:\n' + yaml.safe_dump(issues, allow_unicode=True)
                 + '\nEditable lines only:\n' + yaml.safe_dump(fragments, allow_unicode=True))
+    failed_round = len(rounds) > start and not rounds[-1]['passed']
+    base_allowed = _editable_lines(latest)
+    coordinator_edits = (
+        _matching_coordinator_edits(log, latest, script_hash(project))
+        if failed_round or base_allowed
+        else []
+    )
+    coordinator_lines = {line for item in coordinator_edits for line in item['lines']}
+    allowed = base_allowed | coordinator_lines
+    extra_scope = ''
+    if latest.get('scope', {}).get('script/script.yaml') or coordinator_lines:
+        extra_scope += '\nDòng được giao thêm trong phạm vi sửa: ' + ', '.join(sorted(allowed))
+    if coordinator_edits:
+        edit_notes = [
+            {'lines': list(item['lines']), 'reason': item['reason']}
+            for item in coordinator_edits
+        ]
+        extra_scope += (
+            '\nThay đổi có chủ đích đã ghi nhận (cần chấm theo diff):\n'
+            + yaml.safe_dump(edit_notes, allow_unicode=True, sort_keys=False, width=1000).rstrip()
+        )
     return (scoped_review.packet(issues, before, current)
-            + ('\nDòng được giao thêm trong phạm vi sửa: ' + ', '.join(sorted(_editable_lines(latest)))
-               if latest.get('scope', {}).get('script/script.yaml') else '')
+            + extra_scope
             + '\nĐiểm và điểm khó đã ghi (chỉ đọc):\n' + yaml.safe_dump(
                 {'scores': latest['scores'], 'decisions': latest.get('decisions', [])}, allow_unicode=True))
 

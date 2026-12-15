@@ -35,6 +35,11 @@ Quy định này có từ ngày 2026-12-12, theo quyết định của bác sĩ.
     cửa sổ dự án đọc kỹ rồi mới xác nhận (`/api/chat/confirm`).
   - Đề xuất mở lại cổng y khoa trong khi bác sĩ chỉ nói chuyện hình (ví dụ chỉ đổi hình, giữ
     claim) là **lỗi xưởng**. Khi đó không xác nhận đề xuất, mà gửi lỗi về cửa sổ sửa xưởng.
+- **Sửa kịch bản trực tiếp (trước cổng y khoa):**
+  - Khi sửa `script/script.yaml` trực tiếp, chạy
+    `healthvideo step record-script-edit <project> --lines N17,N30,... --reason "<một câu>"`
+    trước khi cho chấm lại để xưởng đối chiếu diff và ghi nhận đúng các dòng đã đổi (không sửa tay
+    `reviews/script-review-log.yaml`). Nếu revision đã có duyệt y khoa thì đi đường mở lại cổng.
 - **Hỏi bác sĩ:**
   - Chỉ hỏi về nội dung y khoa, cách đọc và hai cổng duyệt. Mỗi câu hỏi kèm 2–3 phương án trả lời
     sẵn, phương án đề xuất đứng đầu.

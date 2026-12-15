@@ -195,6 +195,37 @@ def outro_author(
     typer.echo("Đã chuẩn bị câu kết để duyệt y khoa.")
 
 
+@step_app.command("record-script-edit")
+def record_script_edit(
+    project: Annotated[Path, typer.Argument(help="Thư mục dự án (hoặc slug dưới projects/)")],
+    lines: Annotated[
+        str,
+        typer.Option("--lines", help="Danh sách ID dòng đã sửa, cách nhau bằng dấu phẩy (vd: N17,N30)"),
+    ],
+    reason: Annotated[str, typer.Option("--reason", help="Lý do sửa kịch bản (một câu)")],
+) -> None:
+    """Ghi nhận sửa kịch bản trực tiếp trước cổng y khoa để lượt chấm lại chấp nhận đúng phạm vi."""
+    from healthvideo.workflows.script_review import record_coordinator_edit
+
+    target = project
+    if (
+        target.parent == Path(".")
+        and not (target / "project.yaml").is_file()
+        and (Path("projects") / target.name / "project.yaml").is_file()
+    ):
+        target = Path("projects") / target.name
+    line_ids = [part.strip() for part in lines.split(",") if part.strip()]
+    try:
+        entry = record_coordinator_edit(target, line_ids, reason)
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as error:
+        _echo_error(error)
+        raise typer.Exit(code=1) from error
+    typer.echo(
+        f"Đã ghi nhận sửa kịch bản ({len(entry['lines'])} dòng: {', '.join(entry['lines'])}; "
+        f"base_round={entry['base_round']}; sha256={entry['script_sha256'][:12]})."
+    )
+
+
 ProjectDir = Annotated[Path, typer.Argument(help="Thư mục dự án")]
 Reviewer = Annotated[str, typer.Option("--reviewer", help="Tên bác sĩ duyệt")]
 Note = Annotated[str, typer.Option("--note", help="Ghi chú của người duyệt")]
