@@ -1644,3 +1644,15 @@ phases:
     owner: codex → agy
     note: '2026-12-14 merge 44a11f4: component cần hình mà không có nguồn bị chặn ở kiểm storyboard; tỷ lệ StoryShot chỉ cảnh báo, chỉ đếm shot mascot-only. PYH-006 bị chặn đúng 41 shot/20 cảnh; PYH-002 đã đóng gói có 1 shot trống S28_SH02'
     updated: '2026-12-14'
+  - id: FX.6
+    title: 'Subject giải phẫu 2D "than hoạt tính hấp phụ" cho PB-N01 S21–S24'
+    status: doing
+    owner: agy
+    note: 'Sơ đồ cơ chế hạt than xốp, chất bám/không bám, so sánh hấp thu qua biểu mô với hấp phụ vào than; lộ dần rồi đứng yên'
+    updated: '2026-12-15'
+  - id: FX.7
+    title: 'Hết lượt chấm kịch bản bị xếp phiếu dev, app không cho bác sĩ cấp lượt; lý do chặn cũ'
+    status: doing
+    owner: codex
+    note: 'Sửa đường review_budget.exhausted → quyết định bác sĩ (needs_attention), nút thử lại bỏ qua phiếu quyết định, lý do chặn hiện hành; kèm dấu nghỉ quota codex'
+    updated: '2026-12-15'
