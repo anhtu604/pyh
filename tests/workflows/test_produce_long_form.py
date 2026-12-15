@@ -99,6 +99,11 @@ def test_series_queue_through_both_gates_and_package(tmp_path, monkeypatch, r5):
     topic = QueueEntry(slug="series-offline", title="Fixture bộ phần", question="Câu hỏi thử?",
                        added=REVIEWED_AT.date(), distribution=SERIES_DISTRIBUTION,
                        doctor_note="Bàn giao shorts_producer là hướng dẫn cũ.")
+    # 2026-12-15 FX.10: the synthetic video's first chapter is 9 s; this test is about the queue and both
+    # gates, not YouTube's 10 s chapter minimum (covered in test_fx10_yt_checks.py).
+    from healthvideo.domain import posts as posts_domain
+
+    monkeypatch.setattr(posts_domain, "YOUTUBE_MIN_CHAPTER_SECONDS", 0)
     add_to_queue(tmp_path, topic)
     (entry,) = load_queue(tmp_path)
     if r5:
