@@ -1692,3 +1692,9 @@ phases:
     owner: claude
     note: '2026-12-15 merge 505745c: lỗi do FX.10; produce đồng bộ chương trước khi dựng thumbnail ở cả nhánh dựng và nhánh cache; nhánh chờ duyệt video không đổi posts'
     updated: '2026-12-15'
+  - id: FX.14
+    title: 'Hold lỗi produce chưa phân loại (WinError, FileNotFoundError) không tự mở khi code đã sửa; chỉ còn bác sĩ bấm'
+    status: doing
+    owner: agy
+    note: '2026-12-15: _target_hash của sự cố không trỏ file chỉ băm đầu vào revision, không băm code trạm; ghi thêm hash code lúc lỗi để thử lại một lần khi code đổi'
+    updated: '2026-12-15'
