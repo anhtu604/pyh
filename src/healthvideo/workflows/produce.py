@@ -1613,8 +1613,10 @@ def _produce_v2_inner(
         )
         _refresh_cached_frame_qa(qa_path, renders_dir, runner)
         _ensure_contact_sheet(layout.artifact_root)
-        render_optional_thumbnail(layout.artifact_root, runner=runner)
+        # 2026-12-15 PB-N01: the thumbnail step checks posts against the rendered duration, so chapter
+        # timestamps must follow the real timing first (estimates can run past the video's end).
         sync_revision_post_chapters(layout.artifact_root)
+        render_optional_thumbnail(layout.artifact_root, runner=runner)
         _promote_v2_video_qa_if_needed(
             layout.artifact_root,
             input_hash,
@@ -2233,8 +2235,10 @@ def _produce_v2_inner(
                 validate_r5_render_report(layout.artifact_root, staging_dir)
         _promote_run(staging_dir, renders_dir)
         _ensure_contact_sheet(layout.artifact_root)
-        render_optional_thumbnail(layout.artifact_root, runner=runner)
+        # 2026-12-15 PB-N01: the thumbnail step checks posts against the rendered duration, so chapter
+        # timestamps must follow the real timing first (estimates can run past the video's end).
         sync_revision_post_chapters(layout.artifact_root)
+        render_optional_thumbnail(layout.artifact_root, runner=runner)
         _promote_v2_video_qa_if_needed(
             layout.artifact_root,
             input_hash,
