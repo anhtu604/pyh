@@ -1676,7 +1676,7 @@ phases:
     updated: '2026-12-15'
   - id: FX.11
     title: 'Luật soạn từ youtube-agent-skill vào skill biên kịch, chấm kịch bản, Shorts, bài đăng'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-15: 15 s đầu khớp lời hứa tiêu đề, không chào kênh ở 0:15–0:45, 2 dòng đầu mô tả chứa từ người xem tìm, Shorts trọn ý'
+    note: '2026-12-15 merge ba2c938: luật 15 s đầu, không chào kênh 0:15–0:45, một lời kêu gọi, Shorts trọn ý có bước ngoặt, 2 dòng đầu mô tả + 3 truy vấn, ≤ 15 tag; luật y khoa cũ thắng khi lệch'
     updated: '2026-12-15'
