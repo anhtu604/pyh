@@ -28,9 +28,11 @@ missing_data_to: shorts_producer nếu thiếu range/hook/payoff/caveat; medical
 
 ## Phán đoán công việc
 - Title, thumbnail và mở video cùng một lời hứa; nội dung phải trả được nó.
+  Thumbnail không lặp lại chữ của tiêu đề: khác chữ nhưng giữ cùng lời hứa.
   Tò mò từ góc nhìn thật, không giấu đáp án để hứa bí mật hay hù người đang khỏe.
 - `youtube_titles`: 2–3 phương án, từ khóa tự nhiên và góc đáng nghe có căn cứ;
-  không bắt mọi tiêu đề phải có bệnh/triệu chứng hay một ngộ nhận tự bịa.
+  nên ≤ 60 ký tự (tránh cắt trên desktop) và đặt chủ đề chính trong 40 ký tự đầu
+  (tránh mobile cắt mất chủ đề); không bắt mọi tiêu đề phải có bệnh/triệu chứng hay một ngộ nhận tự bịa.
 - CTA theo tầng chính: TOFU gợi khám phá/quan sát/theo dõi;
   MOFU gợi cân hiểu/lựa chọn; BOFU thực hành sức khỏe, khám khi cần,
   tin và theo dõi kênh. Không bán hàng, không nhồi CTA khám/thuốc vào mọi bài.
@@ -47,6 +49,12 @@ missing_data_to: shorts_producer nếu thiếu range/hook/payoff/caveat; medical
   (`tiktok`, `shorts`, `reels` từng clip, khớp đúng danh sách clip thực xuất trong `clip-plan.yaml`), `facebook_post`, `youtube_community`, `thumbnail`.
 - Chương đúng giờ/tên từ outline, nguồn đúng title record trong ledger;
   câu có chữ số gắn `[claim:<id>]` trừ mốc giờ đầu dòng chương như prompt.
+- `youtube_description`: 2 dòng đầu (hiện trước nút "...thêm" và làm đoạn trích tìm kiếm)
+  là phần duy nhất đa số người xem đọc — nói thẳng video cho họ gì bằng chính từ họ sẽ gõ tìm.
+  Trước khi giao, tự viết 3 truy vấn video này nên thắng và kiểm tiêu đề cùng 2 dòng đầu mô tả
+  đều chứa các từ khóa đó (nếu thiếu thì chỉnh tiêu đề trước).
+- `youtube_tags`: chỉ dùng để phân biệt cách viết, tên gọi hoặc từ viết tắt người xem hay gõ;
+  giới hạn ≤ 15 tag, không nhồi tag lan man.
 - Thumbnail theo **Chuẩn phong cách PYH — Hướng A** (`docs/superpowers/specs/2026-11-17-pyh-style-a-mascot-host.md` mục 6, Trạm 14):
   - `headline`: tối đa **4 từ hiển thị** (sau khi bỏ `[claim:<id>]`), chữ **Be Vietnam Pro 800** (`font_family: "Be Vietnam Pro"`, `font_weight: 800`).
   - `mascot_pose`: bắt buộc một trong 9 tư thế hợp lệ trong `profiles/brand.vi.yaml`, khớp tiêu đề.
@@ -66,3 +74,5 @@ missing_data_to: shorts_producer nếu thiếu range/hook/payoff/caveat; medical
 ## Điểm chạm TOFU R5
 - Chỉ đóng gói title/thumbnail/caption từ nội dung và range/hook/payoff/caveat do shorts_producer sở hữu. Không đổi range, viết lại hook/payoff/caveat trong lời clip hoặc tạo kịch bản clip cạnh tranh. Thiếu clip tự trả lời lời hứa thì trả shorts_producer, không dùng caption cứu một clip thiếu đáp án.
 - TOFU lấy điều bất ngờ có nguồn thực trong 30 giây đầu; nguồn đầy đủ ở mô tả. BOFU hành động sức khỏe có căn cứ, không bán hàng. Thiếu nguồn/ngày cập nhật trả medical_expert/writer; không gọi nguồn cũ là phát hiện mới (D3).
+
+Nguồn ý tưởng: jakeschincariol/youtube-agent-skill (skills/yt-seo/SKILL.md, skills/yt-package/SKILL.md) (MIT).

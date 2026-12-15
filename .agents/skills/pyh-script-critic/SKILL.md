@@ -47,10 +47,14 @@ missing_data_to: medical_expert khi thiếu claim/locator; writer sửa lời.
   phần nào trả lời được lời hứa, CTA có hợp ý định không? Ánh xạ vào sáu key sẵn.
 - `giong_nguoi_that`: nói được thành tiếng với “bạn”, câu ngắn/cảnh đời thường; không đọc metadata máy móc. Khối cập nhật được nêu tên hướng dẫn/ngày hữu ích, không phạt vì có nguồn/ngày đúng chức năng. Chấm **≤ 6** nếu lộ dàn ý thành tiếng ("Câu hỏi thứ nhất / thứ hai / thứ ba"), lặp từ nối robot ("Nghe ... lắm/đấy", "Tiếc là", "Thực ra", "Công bằng mà nói", "Nghĩa là", "Bởi vậy"), đóng khối bằng slogan đối chữ, hoặc còn từ 3 dòng dính dấu hiệu `ai_*` / `pyh-script-humanizer`.
 - `nhip_cau`: nhịp câu và chuỗi phát hiện/hệ quả dẫn tới payoff, không giậm chân,
-  không lặp khuôn nêu ý → rào lại → đi khám. Hook phải được nội dung trả lời. Chấm **≤ 6**
-  nếu kịch bản lặp khuôn mỗi `Nxx` là một tiểu luận 3 câu khép kín, nhịp câu phẳng đều
-  (>65% câu mắc ở 12–26 từ, thiếu nhịp 1 câu ngắn 4–9 từ), hoặc spam câu hỏi tự hỏi-tự trả lời
-  (`?` đầu dòng quá 2 lần / >10% dòng, hoặc 2 dòng liên tiếp mở bằng `?`).
+  không lặp khuôn nêu ý → rào lại → đi khám. Kiểm 15 giây đầu làm đủ 3 việc (xác nhận
+  đúng lời hứa tiêu đề, mở câu hỏi người xem chưa tự đóng được, cho thấy câu trả lời có
+  thật trong bài) và đoạn 0:15–0:45 chốt video sẽ làm gì trong một câu rồi vào thẳng nội
+  dung (trừ điểm nếu giới thiệu kênh, "trước khi bắt đầu" hoặc kêu gọi đăng ký sớm). Mỗi
+  nhịp một ý; hook phải được nội dung trả lời và khi trả lời lời hứa cần nói rõ là đang
+  trả lời. Chấm **≤ 6** nếu kịch bản lặp khuôn mỗi `Nxx` là một tiểu luận 3 câu khép kín,
+  nhịp câu phẳng đều (>65% câu mắc ở 12–26 từ, thiếu nhịp 1 câu ngắn 4–9 từ), hoặc spam
+  câu hỏi tự hỏi-tự trả lời (`?` đầu dòng quá 2 lần / >10% dòng, hoặc 2 dòng liên tiếp mở bằng `?`).
 - `khong_lap_y`: mỗi đoạn thêm ý; chỉ rõ đoạn định nghĩa/danh sách có thể cắt
   mà không mất đáp án, không bắt nhắc lại ý khó chỉ vì skill ngoài khuyên vậy.
 - `hinh_anh`: ví dụ/hình dung giúp hiểu điểm đáng nghe; không thưởng ẩn dụ
@@ -64,7 +68,11 @@ missing_data_to: medical_expert khi thiếu claim/locator; writer sửa lời.
   nhà, đùa ngay trong câu cảnh báo hay liều/ngưỡng, hoặc bịa số/ngộ nhận để gây cười. Không tự
   bịa retention hay viral.
 - `dung_yeu_cau`: audience, intent, promise, payoff, CTA và ghi chú bác sĩ khớp;
-  không nói quá brief/ledger, giữ câu kết chuẩn chưa được thay.
+  không nói quá brief/ledger, giữ câu kết chuẩn chưa được thay và cuối bài chỉ một lời
+  kêu gọi (outro cố định đã là lời kêu gọi đó, không chồng thêm CTA). Kiểm dạng mở bài
+  (con số có nguồn, ngộ nhận phổ biến, câu hỏi thật, cảnh báo cụ thể, đối chiếu hai lựa
+  chọn, gọi đúng đối tượng) không rơi vào điểm hỏng: số thiếu claim, cãi ngược không có
+  bằng chứng sớm, hù dọa vượt rủi ro thật, so sánh một chiều hay câu hỏi kiểu giáo trình.
 - TOFU gợi khám phá; MOFU gỡ hiểu lầm/cân lựa chọn; BOFU thực hành, khám khi cần,
   tin/theo dõi kênh. Một tầng chính, có thể chạm tầng khác có chủ đích;
   không đòi đủ ba tầng hay bắt CTA thuốc/khám ở mọi video.
@@ -90,3 +98,5 @@ missing_data_to: medical_expert khi thiếu claim/locator; writer sửa lời.
 - Báo cáo đủ điểm, nhận xét kiểm chứng được; `checked` chỉ ghi điều đã kiểm.
 - Thiếu brief/ledger hoặc không đọc được file: báo thiếu, không tự suy ra claim;
   lỗi công cụ ghi đúng lỗi. Không đổi workflow, duyệt cổng hay tự sửa để chấm đạt.
+
+Nguồn ý tưởng: jakeschincariol/youtube-agent-skill (skills/yt-script/SKILL.md, hooks.json) (MIT).

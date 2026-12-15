@@ -54,12 +54,24 @@ missing_data_to: medical_expert qua script/questions.yaml; coordinator nếu val
   Thử 2–3 hook trong scratch, chọn một vào kịch bản; không xuất cả ba vào script.
 - Hook rõ chủ đề, mở câu hỏi trả được bằng claim có sẵn. Không hứa bí mật,
   số gây sốc, trải nghiệm bác sĩ hay bệnh nhân thật nếu đầu vào không có.
+- 15 giây đầu làm đủ 3 việc: xác nhận đúng lời hứa của tiêu đề, mở (các) câu hỏi
+  người xem chưa tự đóng được, và cho thấy câu trả lời có thật trong video.
+  Từ 0:15–0:45 nói video sẽ làm gì trong một câu rồi bắt đầu luôn; không giới
+  thiệu kênh, không "trước khi bắt đầu", không kêu gọi đăng ký sớm.
+- Dạng mở bài hợp kênh y khoa (chọn 1 dạng khớp claim, không dùng công thức giật gân):
+  - Con số có nguồn: nêu con số ít người biết kèm `[claim:…]` rồi chỉ hệ quả; hỏng khi số mơ hồ hoặc thiếu nguồn kiểm chứng.
+  - Ngộ nhận hoặc thói quen sai phổ biến: nêu điều nhiều người đang tin/làm sai rồi lật lại bằng bằng chứng; hỏng khi thói quen hiếm gặp hoặc không đưa bằng chứng sớm khiến nghe như cãi ngược lấy sốc.
+  - Câu hỏi người xem thật sự tìm: đặt đúng câu hỏi đời thường người xem hay gõ; hỏng khi hỏi kiểu giáo trình thay vì thắc mắc thật.
+  - Hệ quả hoặc cảnh báo cụ thể: nêu rõ rủi ro thật nếu bỏ qua dấu hiệu/thói quen; hỏng khi rủi ro nhỏ nhưng nói quá thành hù dọa.
+  - Đối chiếu hai lựa chọn: đặt hai cách làm cạnh nhau xem bằng chứng nghiêng về đâu; hỏng khi khen một chiều như quảng cáo mà giấu hạn chế/điều kiện áp dụng.
+  - Gọi đúng nhóm người xem: gọi thẳng nhóm đối tượng cụ thể ngay câu đầu; hỏng khi gọi quá chung chung ("ai cũng cần biết").
 - Mạch R5: cơ quan → giải phẫu/cấp máu → đơn vị mô → tế bào → cấu tạo/chức năng/sinh lý → ý nghĩa xét nghiệm/cơ chế bệnh → hành động. Tầng không liên quan ghi lý do, không thêm chi tiết để đủ tầng.
 - Hook nêu 2–4 câu hỏi có ID; mỗi khối sâu phục vụ câu hỏi và kết bằng câu chốt in đậm ở bản duyệt (không chèn Markdown vào text/delivery TTS). Cuối trả từng câu đúng thứ tự/ID. TOFU có điều bất ngờ có nguồn trong 30 giây đầu, ước lượng trước cổng và xác nhận sau WAV.
 - Có khối “cập nhật chuyên môn”: phạm vi, nguồn/ngày nguồn, ngày tìm và mức chắc chắn. D3: thiếu cập nhật mới thì nêu nguồn mới nhất tìm được và chưa có cập nhật đủ chắc; không gọi hướng dẫn cũ là phát hiện mới. Nói với “bạn”, cảnh đời thường, câu ngắn; không hy sinh chiều sâu để cắt nhanh.
 - Từng mệnh đề y khoa, kể cả câu chốt/cập nhật, phải có claim và locator đã đọc; Abstract chỉ hỗ trợ điều thực có trong abstract. Thiếu claim trả medical_expert, không tự tìm hay suy thành đã đọc toàn văn.
-- Mỗi đoạn tăng giá trị: giải được điều đang treo, mở hệ quả mới hoặc ví dụ
-  đời thường giúp hiểu. Cắt liệt kê rời câu hỏi; giữ câu chốt và recap có nhiệm vụ trả lời.
+- Mỗi nhịp chỉ mang một ý và tăng giá trị: giải được điều đang treo, mở hệ quả
+  mới hoặc ví dụ đời thường giúp hiểu. Khi trả lời lời hứa đã mở, nói rõ là đang
+  trả lời thay vì để trôi. Cắt liệt kê rời câu hỏi; giữ câu chốt và recap có nhiệm vụ trả lời.
 - Giọng vui (bác sĩ 2026-11-27, áp dụng cùng `pyh-script-humanizer`): kể như người bạn
   lanh lợi ngồi cà phê, không như thầy đứng bục. Cả video chỉ cần **2–4 nhịp vui hoặc
   châm biếm sắc, tự nhiên, đúng lúc** (quan sát đời thường sắc, câu đá xoáy nhẹ, tình
@@ -82,7 +94,8 @@ missing_data_to: medical_expert qua script/questions.yaml; coordinator nếu val
 - Nối ý từ hệ quả; callback gần cuối chỉ khi trả lời mở đầu, không lặp đoạn trước.
   CTA theo intent: gợi nghĩ/thử quan sát/lưu/theo dõi, hoặc thực hành/khám khi phù hợp.
 - Câu kết dùng nguyên văn trong `profiles/doctor-feedback.yaml` mục `slug: chung` hiện hành,
-  không mặc định bản cũ; không tự thêm nhắc thuốc. Không bịa quan điểm/trải nghiệm cá nhân bác sĩ.
+  không mặc định bản cũ; kết bài chỉ giữ một lời kêu gọi (outro cố định đã là lời kêu gọi đó,
+  không chồng thêm nhiều CTA); không tự thêm nhắc thuốc. Không bịa quan điểm/trải nghiệm cá nhân bác sĩ.
 
 ## Đầu ra
 - `writer` sở hữu `script/script.yaml` và `script/outline.yaml` (cùng `script/questions.yaml` khi cần chuyên gia bổ sung); `storyboard_director` chịu trách nhiệm thiết kế hình, sơ đồ dần, `mascot_pose`, nhịp `beats` và SVG ở bước `storyboard_design`.
@@ -114,3 +127,5 @@ missing_data_to: medical_expert qua script/questions.yaml; coordinator nếu val
   không đổi yêu cầu khẳng định thành câu hỏi để lách chặn hay tự nới an toàn.
 - Lỗi kiểm/công cụ: đọc lỗi thật, sửa trong file/budget bước; không kéo dài bằng lặp ý
   để đủ phút, không đổi claim/cổng hay báo thành công khi lệnh còn lỗi.
+
+Nguồn ý tưởng: jakeschincariol/youtube-agent-skill (skills/yt-script/SKILL.md, hooks.json) (MIT).
