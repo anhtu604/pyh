@@ -247,3 +247,55 @@ def test_cue_actions_reads_library_and_component_changes(tmp_path: Path) -> None
     path.write_text('{"components":', encoding="utf-8")
     with pytest.raises(ValueError, match=r"Invalid anatomy library JSON.*library\.json"):
         cue_actions(repo, "heart")
+
+
+def test_activated_charcoal_adsorption_registered_and_validated() -> None:
+    from healthvideo.domain.quality_standards import (
+        _ANATOMY_DOMAINS,
+        _SUBJECT_TO_DOMAIN,
+    )
+
+    subject = "activated_charcoal_adsorption"
+    assert subject in SUPPORTED_ANATOMY_SUBJECTS
+    assert cue_actions(REPOSITORY_ROOT, subject) == (
+        "pores",
+        "bind",
+        "absorb",
+        "affinity",
+        "pass",
+    )
+
+    board = Storyboard(
+        title="Activated charcoal adsorption",
+        scenes=(
+            Scene(
+                id="S21",
+                start_frame=0,
+                duration_frames=180,
+                narration=(
+                    "Than hoạt tính có nhiều lỗ xốp để chất bám trên bề mặt, "
+                    "khác với hấp thu qua niêm mạc; mức ái lực khác nhau và có chất đi qua."
+                ),
+                visual="anatomy_animation",
+                anatomy={
+                    "subject": subject,
+                    "state": "normal",
+                    "severity": 0.5,
+                    "motion": "static",
+                    "cues": [
+                        {"word": "lỗ xốp", "action": "pores"},
+                        {"word": "bám", "action": "bind"},
+                        {"word": "hấp thu", "action": "absorb"},
+                        {"word": "ái lực", "action": "affinity"},
+                        {"word": "đi qua", "action": "pass"},
+                    ],
+                },
+            ),
+        ),
+    )
+    validate_anatomy_subjects(board)
+
+    assert _SUBJECT_TO_DOMAIN[subject] == "intestine"
+    assert subject in _ANATOMY_DOMAINS["intestine"]["subjects_2d"]
+    assert "than hoạt tính" in _ANATOMY_DOMAINS["intestine"]["keywords"]
+    assert "hấp phụ" in _ANATOMY_DOMAINS["intestine"]["keywords"]

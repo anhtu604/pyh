@@ -154,4 +154,8 @@ describe('anatomy and scalezoom entity-color guard', () => {
       expect(file in LEGACY_ANATOMY_ALLOWLIST).toBe(false);
     }
   });
+
+  it('does not allowlist ActivatedCharcoalAdsorption', () => {
+    expect('anatomy/ActivatedCharcoalAdsorption.tsx' in LEGACY_ANATOMY_ALLOWLIST).toBe(false);
+  });
 });

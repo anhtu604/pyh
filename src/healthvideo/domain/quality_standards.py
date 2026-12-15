@@ -374,8 +374,14 @@ _ANATOMY_DOMAINS: dict[str, dict[str, Any]] = {
     },
     "intestine": {
         "keys_3d": frozenset(),
-        "subjects_2d": frozenset({"intestinal_vitamin_c_absorption"}),
-        "keywords": ("ruột", "hấp thu", "tiêu hóa", "vitamin c", "lòng ruột"),
+        "subjects_2d": frozenset({
+            "intestinal_vitamin_c_absorption",
+            "activated_charcoal_adsorption",
+        }),
+        "keywords": (
+            "ruột", "hấp thu", "tiêu hóa", "vitamin c", "lòng ruột",
+            "than hoạt tính", "hấp phụ",
+        ),
     },
     "muscle_tumor": {
         "keys_3d": frozenset({

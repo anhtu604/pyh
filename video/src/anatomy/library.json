@@ -2293,6 +2293,119 @@
           ]
         }
       }
+    },
+    "activated_charcoal_adsorption": {
+      "file": "ActivatedCharcoalAdsorption.tsx",
+      "layers": [
+        "intestinal-lumen",
+        "intestinal-epithelium",
+        "charcoal-granule",
+        "charcoal-pores",
+        "adsorbed-molecules",
+        "mucosal-absorption",
+        "affinity-comparison",
+        "non-binding-pass"
+      ],
+      "focus_regions": {
+        "overview": {
+          "left": 0,
+          "top": 0,
+          "width": 560,
+          "height": 560
+        },
+        "pores": {
+          "left": 215,
+          "top": 105,
+          "width": 310,
+          "height": 310
+        },
+        "compare": {
+          "left": 36,
+          "top": 190,
+          "width": 488,
+          "height": 342
+        },
+        "free_pool": {
+          "left": 44,
+          "top": 68,
+          "width": 472,
+          "height": 310
+        }
+      },
+      "labels": {
+        "charcoal": {
+          "text": "Hạt than hoạt tính",
+          "region": "pores",
+          "x": 332,
+          "y": 34,
+          "width": 204,
+          "height": 36,
+          "anchor": [
+            396,
+            146
+          ]
+        },
+        "pores": {
+          "text": "Lỗ xốp",
+          "region": "pores",
+          "x": 406,
+          "y": 422,
+          "width": 130,
+          "height": 36,
+          "anchor": [
+            420,
+            314
+          ]
+        },
+        "adsorption": {
+          "text": "Chất bám (hấp phụ)",
+          "region": "compare",
+          "x": 326,
+          "y": 486,
+          "width": 210,
+          "height": 36,
+          "anchor": [
+            338,
+            344
+          ]
+        },
+        "absorption": {
+          "text": "Hấp thu qua niêm mạc",
+          "region": "compare",
+          "x": 34,
+          "y": 274,
+          "width": 224,
+          "height": 36,
+          "anchor": [
+            132,
+            386
+          ]
+        },
+        "capillary": {
+          "text": "Mao mạch",
+          "region": "compare",
+          "x": 34,
+          "y": 486,
+          "width": 148,
+          "height": 36,
+          "anchor": [
+            164,
+            498
+          ]
+        },
+        "non_binding": {
+          "text": "Chất không bám",
+          "region": "free_pool",
+          "x": 34,
+          "y": 34,
+          "width": 184,
+          "height": 36,
+          "anchor": [
+            174,
+            128
+          ]
+        }
+      }
     }
   }
 }
