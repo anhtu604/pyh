@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 from base64 import urlsafe_b64encode
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
@@ -1628,9 +1628,12 @@ def _produce_v2_inner(
         )
         return ProduceResult(output=output, rendered=False, reason="cache_hit")
 
+    errors = staging_path_errors(layout.artifact_root, _staged_relative_paths(layout.artifact_root))
+    if errors:
+        raise ValueError(errors[0])
     staging_dir = Path(
         mkdtemp(
-            prefix=f".{project.slug}.produce-", dir=layout.artifact_root
+            prefix=STAGING_PREFIX, dir=layout.artifact_root
         )
     )
     try:
@@ -2817,9 +2820,35 @@ def _input_hash(
     return canonical_json_hash(payload)
 
 
+# 2026-12-15 PB-N01: ".<slug>.produce-" plus a 71-char slug pushed staged copies past Windows MAX_PATH
+# (LongPathsEnabled=0). The staging dir already lives inside the project's revision, so the slug is redundant.
+STAGING_PREFIX = ".produce-"
+# Root + "\.produce-XXXXXXXX\" + relative path must stay under 260; keep 40 chars for derived names
+# such as anatomy3d/<43-char hash>/projected_anchors.json.
+MAX_STAGED_PATH = 220
+
+
+def staging_path_errors(artifact_root: Path, relative_paths: Iterable[str]) -> list[str]:
+    """Name files whose staged copy would exceed the Windows path limit."""
+    base = len(str(artifact_root.resolve())) + 1 + len(STAGING_PREFIX) + 8 + 1
+    return [
+        f"Đường dẫn quá dài khi dựng ({base + len(rel)} > {MAX_STAGED_PATH} ký tự): {rel}. "
+        "Đặt tên file ngắn hơn trước cổng y khoa."
+        for rel in sorted(set(relative_paths), key=len, reverse=True)
+        if base + len(rel) > MAX_STAGED_PATH
+    ]
+
+
+def _staged_relative_paths(artifact_root: Path) -> list[str]:
+    manifest = artifact_root / "assets" / "asset-manifest.yaml"
+    if not manifest.is_file():
+        return []
+    return [asset.path for asset in load_asset_manifest(manifest).assets]
+
+
 def _create_staging_directory(renders_dir: Path, slug: str) -> Path:
     renders_dir.mkdir(parents=True, exist_ok=True)
-    return Path(mkdtemp(prefix=f".{slug}.produce-", dir=renders_dir))
+    return Path(mkdtemp(prefix=STAGING_PREFIX, dir=renders_dir))
 
 
 def _copy_v2_assets(

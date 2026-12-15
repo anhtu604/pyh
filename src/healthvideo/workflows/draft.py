@@ -146,6 +146,12 @@ def validate_estimated_layout(
             assets = load_asset_manifest(revision / 'assets/asset-manifest.yaml')
         storyboard = with_shot_illustrations(storyboard, assets)
     illustration_paths = {asset.path for asset in assets.assets if asset.kind is AssetKind.ILLUSTRATION} if assets else set()
+    if revision is not None and assets is not None:
+        from healthvideo.workflows.produce import staging_path_errors
+
+        long_paths = staging_path_errors(revision, [asset.path for asset in assets.assets])
+        if long_paths:
+            raise ValueError(long_paths[0])
 
     measured = None
     # The draft voice is another speaker; once the published voice has receipts its rate wins.

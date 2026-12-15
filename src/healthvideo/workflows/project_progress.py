@@ -180,7 +180,7 @@ def _log_matches_slug(log_path: Path, slug: str) -> bool:
     return (
         f'projects/{slug}/' in first_lines
         or f'projects\\{slug}\\' in first_lines
-        or f'.{slug}.produce-' in first_lines
+        or f'.{slug}.produce-' in first_lines  # staging name before 2026-12-15
     )
 
 
@@ -254,7 +254,7 @@ def _find_tts_subprogress(
     try:
         with os.scandir(rev_dir) as it:
             for entry in it:
-                if not entry.name.startswith(prefix):
+                if not entry.name.startswith((prefix, '.produce-')):
                     continue
                 try:
                     if not entry.is_dir(follow_symlinks=False):
