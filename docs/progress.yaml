@@ -1658,9 +1658,9 @@ phases:
     updated: '2026-12-15'
   - id: FX.8
     title: 'Subject giải phẫu 2D "biểu mô ruột non và mao mạch" cho PB-N01 S12–S28'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-15: 11 cảnh cơ chế đang mượn sơ đồ vitamin C; làm subject chung, lộ theo cue rồi đứng yên'
+    note: '2026-12-15 merge 1c22fb7: subject small_intestinal_epithelium_and_capillaries (lòng ruột, biểu mô vi nhung mao, mao mạch, hấp thu vào máu, than bám ở lòng ruột không qua), lộ theo cue rồi đứng yên; Vitest 212, tsc sạch. Chờ bác sĩ duyệt ở cổng video'
     updated: '2026-12-15'
   - id: FX.9
     title: 'Chấm lại kịch bản báo "Repair scope violation" sau thay đổi có chủ đích của cửa sổ dự án'
