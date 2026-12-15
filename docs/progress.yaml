@@ -1668,3 +1668,15 @@ phases:
     owner: agy
     note: '2026-12-15 merge dcd3c47: gốc là chấm lại chỉ cho sửa dòng của issue đang mở; thêm healthvideo step record-script-edit (đối chiếu diff thật, gắn hash kịch bản và vòng so sánh, chặn sau cổng y khoa, không cấp lượt). Test dữ liệu PB-N01'
     updated: '2026-12-15'
+  - id: FX.10
+    title: 'Kiểm máy từ youtube-agent-skill: tiêu đề bị cắt, thumbnail lặp tiêu đề, luật chương YouTube, đọc giữ chân theo dòng lời'
+    status: doing
+    owner: agy
+    note: '2026-12-15: viết lại bằng tiếng Việt từ repo MIT jakeschincariol/youtube-agent-skill; tiêu đề bị cắt chỉ cảnh báo'
+    updated: '2026-12-15'
+  - id: FX.11
+    title: 'Luật soạn từ youtube-agent-skill vào skill biên kịch, chấm kịch bản, Shorts, bài đăng'
+    status: doing
+    owner: agy
+    note: '2026-12-15: 15 s đầu khớp lời hứa tiêu đề, không chào kênh ở 0:15–0:45, 2 dòng đầu mô tả chứa từ người xem tìm, Shorts trọn ý'
+    updated: '2026-12-15'
