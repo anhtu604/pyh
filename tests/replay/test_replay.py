@@ -995,8 +995,8 @@ def _pin_pre_3d24_2d_anatomy(monkeypatch) -> None:
 
     orig = quality_standards.scene_anatomy_topic_findings
 
-    def _legacy_3d_only(scene, *, repo=None, include_2d=False):
-        return orig(scene, repo=repo, include_2d=False)
+    def _legacy_3d_only(scene, *, repo=None, include_2d=False, topic_domains=None):
+        return orig(scene, repo=repo, include_2d=False, topic_domains=topic_domains)
 
     monkeypatch.setattr(quality_standards, "scene_anatomy_topic_findings", _legacy_3d_only)
     monkeypatch.setattr(render_quality, "scene_anatomy_topic_findings", _legacy_3d_only)
@@ -1059,6 +1059,9 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     _relocate_fingerprints(monkeypatch, root, metadata)
     monkeypatch.setattr(draft, 'validate_render_inputs', lambda *_a, **_kw: [])
     exec_root = Path('\\\\?\\' + str(root)) if os.name == 'nt' else root
+    # FX.12 checks the full staged path. Charge the captured checkout prefix, not pytest's temp tree.
+    prefix_delta = len(str(exec_root.resolve())) - len(metadata['source_root'])
+    monkeypatch.setattr(production, 'MAX_STAGED_PATH', production.MAX_STAGED_PATH + prefix_delta)
 
     entry, = load_queue(exec_root)
     slug = entry.slug
@@ -1096,18 +1099,13 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
     repair_service.repair_once(exec_root, slug, invoke=lambda *a, **kw: pytest.fail('no diagnosis invoke'))
     assert incidents.read_ticket(exec_root, ticket_id)['status'] == 'fixed'
 
-    # Historical HIV snapshot also triggers VIS1 variety checks alongside S30's missing mascot_pose:
-    # - action_cue (ScaleChain actions not in anatomy CUE_ACTIONS):
+    # ScaleChain actions outside CUE_ACTIONS still block assembly. Since FX.5 the
+    # StoryShot share is advisory, so scenes flagged only for share stay locked.
     expected_action_cue = {
         'S09', 'S10', 'S11', 'S12', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19',
         'S30', 'S31', 'S32', 'S33', 'S34', 'S35', 'S36', 'S37', 'S39',
     }
-    # - storyshot_share (greedy 17 scenes with 3 StoryShots each to bring 133/169 down to <= 50%):
-    expected_storyshot_share = {
-        'S02', 'S05', 'S21', 'S22', 'S27', 'S28', 'S40', 'S45', 'S48',
-        'S50', 'S52', 'S53', 'S54', 'S57', 'S60', 'S64', 'S67',
-    }
-    expected_pending = {'S30'} | expected_action_cue | expected_storyshot_share
+    expected_pending = {'S30'} | expected_action_cue
 
     observed_pending: list[set[str]] = []
     observed_prompts: list[tuple[str, str]] = []
@@ -1119,13 +1117,19 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
             }
             observed_pending.append(pending)
             observed_prompts.append((role, prompt))
+            validation = files.read_yaml(rev / 'storyboard/parts-validation.yaml')
+            findings = validation['incident']['details']['findings']
+            assert {(row['rule'], sid) for row in findings for sid in row['scenes']} == {
+                ('style_a.mascot_pose', 'S30'),
+                *(('component.ScaleChain.action_cue', sid) for sid in expected_action_cue),
+            }
             assert pending == expected_pending
             assert 'S30' in pending and 'S01' not in pending
             locked_line = prompt.split('Cảnh đã khoá, không sửa: ')[1].splitlines()[0]
             assert 'S30' not in locked_line.split(', ')
             assert 'S01' in locked_line.split(', ')
             assert set(locked_line.split(', ')) == set(verified_parts) - expected_pending
-            # Agent fixes S30 (mascot_pose + ScaleChain cue), resolves unlocked variety scenes,
+            # Agent fixes S30 (mascot_pose + ScaleChain cue), resolves the other invalid cues,
             # and attempts an out-of-scope edit on locked S01.
             for sid in sorted(expected_pending):
                 part_path = rev / f'storyboard/parts/{sid}.yaml'
@@ -1137,11 +1141,6 @@ def test_live9_hiv_mascot_pose_unlock_and_assemble(tmp_path, monkeypatch):
                     for shot in part.get('shots') or ():
                         if shot.get('component') == 'ScaleChain':
                             shot['actions'] = []
-                if sid in expected_storyshot_share:
-                    for shot in part.get('shots') or ():
-                        if shot.get('component') == 'StoryShot':
-                            shot['component'] = 'ScaleChain'
-                            shot['tier'] = shot.get('tier') or 'organ'
                 part['status'] = 'ok'
                 files.write_yaml_atomic(part_path, part)
             s01_path = rev / 'storyboard/parts/S01.yaml'

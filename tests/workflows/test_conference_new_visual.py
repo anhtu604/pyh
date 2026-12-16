@@ -720,13 +720,14 @@ def test_single_scene_flux_regression_reopens_via_art_director(tmp_path: Path) -
     )
 
     candidates_after = read_yaml(revision / visual_review.CANDIDATES)
-    reopened = candidates_after["assets"][0]
+    reopened, = candidates_after["assets"]
+    assert reopened["path"] == s09_asset and reopened["scenes"] == ["S09"]
     assert reopened["round"] == 2
     assert reopened["candidates"] == []
     assert reopened["selected"] is None
     assert (revision / product_review.REBUILD_MARKER).is_file()
 
-    # After candidates + contact sheet are regenerated, decision dispatches visual_review (art_director).
+    # A fresh candidate and contact sheet alone cannot make the old cut reviewable.
     new_cand = "assets/illustrations/candidates/s09-skin-2.png"
     _write_png(revision / new_cand, (200, 210, 220))
     reopened["candidates"] = [{"path": new_cand, "sha256": sha256_file(revision / new_cand)}]
@@ -735,6 +736,13 @@ def test_single_scene_flux_regression_reopens_via_art_director(tmp_path: Path) -
     candidates_after["contact_sheet"] = {"path": sheet_rel, "sha256": sha256_file(revision / sheet_rel)}
     write_yaml_atomic(revision / visual_review.CANDIDATES, candidates_after)
 
+    assert product_review.rebuild_requested(revision)
+    next_act = decision.next_action(tmp_path, project.name)
+    assert (next_act.kind, next_act.step, next_act.role) == ("run", "produce", "factory")
+
+    # The preview is ready for visual selection, before the final cut goes to the product critic.
+    assert _write_render(project, revision, version=2, pending=False) != render_sha
+    assert not product_review.rebuild_requested(revision)
     next_act = decision.next_action(tmp_path, project.name)
     assert (next_act.kind, next_act.step, next_act.role) == ("run", "visual_review", "art_director")
 
