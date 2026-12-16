@@ -1770,3 +1770,9 @@ phases:
     owner: codex
     note: 'Bác sĩ 16/12: làm sau khi FX.21 merge. Phương án 1 trong cache/external/report-explainer-video.md; không đụng video/src, không thêm dependency; nghiệm thu trên ca FX.16 và FX.18b S21–S24'
     updated: '2026-12-16'
+  - id: FX.25
+    title: 'Nhãn giải phẫu chỉ vào chỗ trống ở 39 component có cue (HIV S36/S39/S45; gốc chung FX.16, FX.18): nhãn hiện ⇒ hình đích được vẽ, anchor nằm trên hình; test quét toàn registry'
+    status: doing
+    owner: agy
+    note: 'Phát hiện khi dựng thử HIV sau FX.21 (bố cục FX.21 đạt); giao agy Neon xhigh, song song FX.22 (khác file)'
+    updated: '2026-12-16'
