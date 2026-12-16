@@ -1718,9 +1718,9 @@ phases:
     updated: '2026-12-16'
   - id: FX.20
     title: 'Bộ dựng: gộp trang StoryShot giữ thẻ cảnh trước, phụ đề 9:16 tách từ ghép, tiêu đề đầu trang 9:16 sai vùng an toàn, CreditCard quá ngắn (PYH-006 Lỗi 8)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Bốn lỗi bộ dựng storyboard không sửa được; nhánh fix/fx20-renderer-006'
+    note: '2026-12-16 merge 60b0742: không gộp trang qua hai cảnh có hình riêng, StoryShot có ảnh nguồn không gộp; phụ đề 9:16 giữ liền từ ghép; tiêu đề 9:16 trong vùng an toàn; CreditCard tối thiểu 3,5 s mượn từ shot kề, không tính vào D1 (ghi công bắt buộc). Quét 11 revision thật: 0 dự án chuyển đạt sang hỏng. Đổi video/src nên mọi dự án dựng lại'
     updated: '2026-12-16'
   - id: FX.16
     title: 'IntestinalVitaminCAbsorption: đường dẫn nhãn "Tế bào hấp thu"/"Lòng ruột" chấm sai chỗ, mũi tên hấp thu hiện trước action absorb (PB-N01 PR1-01)'
