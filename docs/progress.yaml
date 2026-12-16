@@ -1776,3 +1776,9 @@ phases:
     owner: agy
     note: '2026-12-16 merge 62d7369: nhãn hiện thì hình đích được vẽ, anchor trên hình (39 component, test quét registry); gốc thứ hai: ScaleChain chia cả bộ nhãn theo thời gian, nay lấy nhãn storyboard của cảnh. Dựng thật HIV S36/S39/S45 và PB-N01 S21–S24 đạt; vòng 1 làm hỏng PB-N01 (bắt được khi dựng thử), vòng 2 sửa'
     updated: '2026-12-16'
+  - id: FX.26
+    title: 'Yêu cầu sửa kịch bản (edit_script) bị từ chối khi dự án ở needs_production_revision (PB-N01 sau FX.21 không thêm được cảnh mở đầu FX.22)'
+    status: doing
+    owner: agy
+    note: 'Cho edit_script đi từ needs_production_revision sang needs_medical_revision (bỏ hiệu lực duyệt y khoa như các state sau cổng); test bằng trạng thái thật của PB-N01'
+    updated: '2026-12-16'
