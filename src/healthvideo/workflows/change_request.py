@@ -18,7 +18,11 @@ EARLY = frozenset({WorkflowState.TOPIC_SELECTED, WorkflowState.RESEARCH_IN_PROGR
                    WorkflowState.EVIDENCE_READY, WorkflowState.DRAFT_READY})
 PRODUCTION = frozenset({WorkflowState.PRODUCTION_IN_PROGRESS, WorkflowState.AWAITING_VIDEO_REVIEW,
                         WorkflowState.VIDEO_APPROVED, WorkflowState.PACKAGED})
-MEDICAL = PRODUCTION | {WorkflowState.MEDICALLY_APPROVED, WorkflowState.AWAITING_MEDICAL_REVIEW}
+MEDICAL = PRODUCTION | {
+    WorkflowState.MEDICALLY_APPROVED,
+    WorkflowState.AWAITING_MEDICAL_REVIEW,
+    WorkflowState.NEEDS_PRODUCTION_REVISION,
+}
 MAX_EDIT_SCRIPT_ATTEMPTS = 2
 _FULL_SCRIPT_RESTRUCTURE = re.compile(
     r'^[ \t]*(?:[-*]|\d+[.)])?[ \t]*'

@@ -736,3 +736,147 @@ def test_removed_workflow_states_absent() -> None:
     removed = {"orientation_research_in_progress", "awaiting_editorial_direction",
                "author_brief_ready", "awaiting_browser_login", "awaiting_second_model_review"}
     assert not removed.intersection(state.value for state in WorkflowState)
+
+
+def test_needs_production_revision_can_enter_needs_medical_revision(frozen_now: datetime) -> None:
+    project = manifest_at(
+        WorkflowState.NEEDS_PRODUCTION_REVISION,
+        active_revision="002",
+        resume_state=WorkflowState.PRODUCTION_IN_PROGRESS,
+        reason_code="distribution_changed",
+    )
+
+    changed = transition_v2(
+        project,
+        WorkflowState.NEEDS_MEDICAL_REVISION,
+        valid_context("002"),
+        reason_code="chat_change",
+        resume_state=WorkflowState.DRAFT_READY,
+        entered_at=frozen_now,
+    )
+
+    reloaded = ProjectManifestV2.model_validate(changed.model_dump(mode="json"))
+    assert reloaded.state is WorkflowState.NEEDS_MEDICAL_REVISION
+    assert reloaded.side_state == ResumableSideState(
+        type=WorkflowState.NEEDS_MEDICAL_REVISION,
+        resume_state=WorkflowState.DRAFT_READY,
+        reason_code="chat_change",
+        entered_at=frozen_now,
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "source_resume", "target", "target_resume", "message"),
+    [
+        (
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.NEEDS_MEDICAL_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            "not a valid exit",
+        ),
+        (
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.NEEDS_MEDICAL_REVISION,
+            WorkflowState.MEDICALLY_APPROVED,
+            "not a valid exit",
+        ),
+        (
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            "invalid v2 side entry",
+        ),
+        (
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.BLOCKED,
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            "invalid v2 side entry",
+        ),
+        (
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.TOPIC_REJECTED,
+            None,
+            "invalid v2 side entry",
+        ),
+        (
+            WorkflowState.NEEDS_MEDICAL_REVISION,
+            WorkflowState.DRAFT_READY,
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            "invalid v2 side entry",
+        ),
+        (
+            WorkflowState.BLOCKED,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.NEEDS_MEDICAL_REVISION,
+            WorkflowState.DRAFT_READY,
+            "invalid v2 side entry",
+        ),
+        (
+            WorkflowState.TOPIC_REJECTED,
+            None,
+            WorkflowState.NEEDS_MEDICAL_REVISION,
+            WorkflowState.DRAFT_READY,
+            "invalid v2 side entry",
+        ),
+    ],
+)
+def test_side_to_side_entry_only_allows_production_to_medical_revision(
+    source: WorkflowState,
+    source_resume: WorkflowState | None,
+    target: WorkflowState,
+    target_resume: WorkflowState | None,
+    message: str,
+) -> None:
+    project = manifest_at(source, resume_state=source_resume)
+
+    with pytest.raises(TransitionError, match=message):
+        transition_v2(
+            project,
+            target,
+            valid_context(),
+            reason_code="chat_change",
+            resume_state=target_resume,
+            entered_at=FROZEN_NOW,
+        )
+
+
+@pytest.mark.parametrize(
+    ("source", "source_resume", "target"),
+    [
+        (
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.MEDICALLY_APPROVED,
+        ),
+        (
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            WorkflowState.PRODUCTION_IN_PROGRESS,
+            WorkflowState.VIDEO_APPROVED,
+        ),
+        (
+            WorkflowState.NEEDS_MEDICAL_REVISION,
+            WorkflowState.DRAFT_READY,
+            WorkflowState.MEDICALLY_APPROVED,
+        ),
+        (
+            WorkflowState.NEEDS_MEDICAL_REVISION,
+            WorkflowState.DRAFT_READY,
+            WorkflowState.VIDEO_APPROVED,
+        ),
+    ],
+)
+def test_side_states_cannot_exit_directly_to_approval(
+    source: WorkflowState,
+    source_resume: WorkflowState,
+    target: WorkflowState,
+) -> None:
+    project = manifest_at(source, resume_state=source_resume)
+
+    with pytest.raises(TransitionError, match="invalid v2 side exit"):
+        transition_v2(project, target, valid_context())

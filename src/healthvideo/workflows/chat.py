@@ -110,6 +110,7 @@ _LEGACY_CONFIRM_ACTIONS = frozenset({
 _APPROVED_GATE_STATES = frozenset({
     WorkflowState.MEDICALLY_APPROVED,
     WorkflowState.PRODUCTION_IN_PROGRESS,
+    WorkflowState.NEEDS_PRODUCTION_REVISION,
     WorkflowState.AWAITING_VIDEO_REVIEW,
     WorkflowState.VIDEO_APPROVED,
     WorkflowState.PACKAGED,

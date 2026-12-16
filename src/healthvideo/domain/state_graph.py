@@ -279,6 +279,9 @@ SIDE_ENTRY_RULES: Mapping[WorkflowState, SideEntryRule] = {
         _POST_MEDICAL_GATE_STATES
         | {
             WorkflowState.AWAITING_MEDICAL_REVIEW,
+            # Entering medical revision supersedes a post-medical production revision:
+            # medical approval is invalidated and resume returns via DRAFT_READY/RESEARCH.
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
         },
         ResumePolicy.EXIT,
     ),
