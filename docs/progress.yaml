@@ -1704,3 +1704,15 @@ phases:
     owner: codex
     note: '2026-12-16 merge 2d7df64: lỗi trình bày R5 sau cổng y khoa giao revise_product storyboard_director đúng 41 shot/20 cảnh của 006; incident dữ liệu có owner không còn decision None; 341 test đạt (2 replay HIV hỏng có sẵn)'
     updated: '2026-12-16'
+  - id: FX.16
+    title: 'IntestinalVitaminCAbsorption: đường dẫn nhãn "Tế bào hấp thu"/"Lòng ruột" chấm sai chỗ, mũi tên hấp thu hiện trước action absorb (PB-N01 PR1-01)'
+    status: doing
+    owner: agy
+    note: 'Sửa điểm neo nhãn và chỉ bật mũi tên xuyên biểu mô ở action absorb; thêm test'
+    updated: '2026-12-16'
+  - id: FX.17
+    title: 'Phiếu dev code_defect mở khi xưởng dừng thì không ai nhận, không báo cửa sổ Sửa xưởng (PB-N01 62bea5392ed1)'
+    status: doing
+    owner: agy
+    note: 'Mở phiếu dev thì ghi luôn hộp thư topics/inbox/factory-errors để cửa sổ Sửa xưởng nhận'
+    updated: '2026-12-16'
