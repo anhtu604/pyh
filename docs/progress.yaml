@@ -1712,9 +1712,9 @@ phases:
     updated: '2026-12-16'
   - id: FX.19
     title: 'revise_product chế độ parts sửa shot nhưng part vẫn invalid, không assemble; xưởng dựng và chấm lại storyboard cũ, cạn ngân sách (PYH-006 Lỗi 8)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Sửa phải validate + assemble trước khi dựng; part còn invalid thì trả agent phân cảnh, không dựng/chấm lại bản không đổi; nhánh fix/fx19-parts-assemble'
+    note: '2026-12-16 merge c98c8cd: gốc là xưởng tự đánh invalid sau cổng và chép nhầm nội dung cũ vào part; revise_product không đổi gì vẫn dựng; Trạm 12 chỉ so hash bản dựng. Nay part chép đúng cảnh đã chấm, cảnh sửa được kiểm lại bằng validator part, đầu vào sản phẩm y hệt vòng trượt thì báo incident có chủ (storyboard_director), không chấm, không trừ ngân sách. Không assemble storyboard từ parts sau cổng (sẽ xoá sửa đã duyệt)'
     updated: '2026-12-16'
   - id: FX.20
     title: 'Bộ dựng: gộp trang StoryShot giữ thẻ cảnh trước, phụ đề 9:16 tách từ ghép, tiêu đề đầu trang 9:16 sai vùng an toàn, CreditCard quá ngắn (PYH-006 Lỗi 8)'
