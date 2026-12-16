@@ -1,7 +1,7 @@
 """Project dispatch policy. Observers read decisions, workers prepare and execute them."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -10,7 +10,7 @@ from typing import Literal
 import yaml
 
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
-from healthvideo.storage.files import canonical_json_hash
+from healthvideo.storage.files import canonical_json_hash, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import holds, incidents, production_retry
 
@@ -55,6 +55,15 @@ class Action:
         if self.kind == "run" and (not self.step or not self.role):
             raise ValueError("Run action requires a step and role")
 
+    @property
+    def scenes(self) -> tuple[str, ...]:
+        return tuple(sorted(incidents.r5_presentation_scope(self.incident))) if self.incident else ()
+
+    @property
+    def shots(self) -> tuple[str, ...]:
+        scope = incidents.r5_presentation_scope(self.incident) if self.incident else {}
+        return tuple(sorted({shot for shots in scope.values() for shot in shots}))
+
 
 def _no_exit(revision: str, step: str, reason: str, *, key: str = "") -> Action:
     failure = incidents.Incident(
@@ -87,6 +96,67 @@ _SCRIPT_ROUTE = frozenset({
 _VIDEO_ROUTE = frozenset({
     "produce", "shorts_plan", "posts", "visual_review", "product_review", "revise_product", "12", "submit_video",
 })
+_PRODUCT_REPAIR_STATES = frozenset({
+    WorkflowState.MEDICALLY_APPROVED, WorkflowState.PRODUCTION_IN_PROGRESS,
+})
+_POST_MEDICAL_STATES = _PRODUCT_REPAIR_STATES | {
+    WorkflowState.NEEDS_PRODUCTION_REVISION, WorkflowState.AWAITING_VIDEO_REVIEW,
+}
+
+
+def _owned_data_action(root: Path, slug: str, layout, failure: incidents.Incident,
+                       *, assigned: bool = False) -> Action | None:
+    from healthvideo.workflows import repair_service
+    from healthvideo.workflows.gate_review import (
+        MEDICAL_APPROVAL_ARTIFACT,
+        presentation_warning_only,
+    )
+
+    if (failure.klass != "deterministic_data" or failure.revision != layout.manifest.active_revision
+            or presentation_warning_only(failure)):
+        return None
+    owner = incidents.deterministic_owner(failure)
+    if owner is None:
+        owner = incidents.recorded_owner(root, slug, failure.key())
+        if owner is None:
+            return None
+        failure = replace(failure, details={**(failure.details or {}), "owner_role": owner})
+    if (incidents.r5_presentation_scope(failure)
+            and layout.manifest.state in _PRODUCT_REPAIR_STATES
+            and (layout.artifact_root / MEDICAL_APPROVAL_ARTIFACT).is_file()
+            and (assigned or not repair_service._local_r5_budget_exhausted(root, slug, failure))):
+        return Action("run", "factory", "Sửa trình bày R5 tại các shot/cảnh được chỉ định.",
+                      "revise_product", owner, forced=True, incident=failure)
+    return Action("run", "factory", f"{failure.code}: cần định tuyến cho {owner}.",
+                  "resolve_owned_data", "factory", incident=failure)
+
+
+def _legacy_r5_failure(path: Path, layout) -> incidents.Incident | None:
+    """Recover an old post-gate R5 stop preserved only in the incident journal."""
+    from healthvideo.workflows.gate_review import MEDICAL_APPROVAL_ARTIFACT
+
+    candidates = []
+    for row in (holds.read(path, "journal") or {}).get("incidents", ()):
+        failure = row.get("incident") or {}
+        attempts = row.get("attempts") or ()
+        if (failure.get("revision") == layout.manifest.active_revision
+                and failure.get("station") == "storyboard_design" and failure.get("code") == "r5.presentation"
+                and attempts and attempts[-1]["outcome"] == "failed"
+                and not any(attempt["outcome"] == "dispatched" for attempt in attempts)):
+            candidates.append((attempts[-1]["at"], failure))
+    if not candidates:
+        return None
+    stamp, raw = max(candidates, key=lambda row: row[0])
+    reviewed = read_or_empty(layout.artifact_root / MEDICAL_APPROVAL_ARTIFACT).get("reviewed_at")
+    reviewed_at = reviewed if isinstance(reviewed, datetime) else _timestamp(reviewed)
+    failed_at = _timestamp(stamp)
+    failure = incidents.incident_from_data(raw)
+    if (reviewed_at and failed_at and failed_at >= reviewed_at and incidents.r5_presentation_scope(failure)
+            and not incidents.submitted_after(layout.project_dir.parent.parent, layout.project_dir.name,
+                                              failure.revision, "produce", failed_at)
+            and failure.input_hash == production_retry._target_hash(layout.project_dir, failure)):
+        return failure
+    return None
 
 
 def _route_ticket_reason(project: Path, manifest: ProjectManifestV2, ticket: dict,
@@ -239,6 +309,7 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
         if (layout and state == layout.manifest.state == WorkflowState.DRAFT_READY and not is_external_rev
                 and not (layout.artifact_root / "reviews/medical-approval.yaml").is_file()):
             answer = doctor_questions.pending_script_answer(root, project, revision)
+        owned_ticket_failure = None
         for ticket in incidents.open_tickets(root):
             if ticket.get("slug") != slug or ticket.get("revision") not in {"", None, revision}:
                 continue
@@ -264,6 +335,11 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                     ) is not None):
                 continue
             if gate and ticket["code"] != "decision.no_exit":
+                continue
+            if (layout and not is_external_rev and not gate and state in _POST_MEDICAL_STATES
+                    and (fault := incidents.incident_by_key(root, slug, ticket["incident_key"]))
+                    and _owned_data_action(root, slug, layout, fault)):
+                owned_ticket_failure = owned_ticket_failure or fault
                 continue
             return Action("await_dev", "dev", ticket.get("cause") or ticket["code"],
                           step=ticket["station"], ticket_id=ticket["id"])
@@ -300,7 +376,9 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
 
         if layout and not gate and (stop := repair_service.doctor_ticket_stop(root, slug, revision)):
             ticket, failure = stop
-            return Action("ask_doctor", "doctor", failure.message or ticket["cause"],
+            reason = (ticket["cause"] if ticket["code"] == "owned_data.needs_decision"
+                      else failure.message or ticket["cause"])
+            return Action("ask_doctor", "doctor", reason,
                           ticket_id=ticket["id"], incident=failure)
 
         guide = (guidance.read(guidance_path, project, revision) or {}) if layout else {}
@@ -455,6 +533,25 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                       ))["kind"] is not None), None)
         if agent and agent[0] == lane_station:
             agent = None
+        if layout and not is_external_rev and not gate and state in _POST_MEDICAL_STATES:
+            failure = (repair_service._blocked_incident(root, slug, layout, block["reason"])
+                       if block else None)
+            assignment = runner.product_review.r5_guidance_incident(project, guide)
+            legacy = _legacy_r5_failure(path, layout) if not (failure or prod or assignment) else None
+            owned_prod = prod
+            if prod and incidents.r5_presentation_scope(prod):
+                stored = production_retry.production_incident(root, slug)
+                if stored and prod.key() != stored.key():
+                    owned_prod = None  # The validator must measure again after the target changes.
+                    if failure and failure.key() in {stored.key(), prod.key()}:
+                        failure = None
+            for fault in (failure, owned_prod, owned_ticket_failure, legacy):
+                if (fault and (not assignment or fault.key() != assignment.key())
+                        and (action := _owned_data_action(root, slug, layout, fault))):
+                    return action
+            if (assignment and (not agent or agent[1]["allowed"]) and resume in {None, "revise_product"}
+                    and (action := _owned_data_action(root, slug, layout, assignment, assigned=True))):
+                return action
         if agent and not agent[1]["allowed"]:
             agent_step, status = agent
             if loop := agent_loop_action(root, slug, revision, agent_step):
@@ -463,6 +560,9 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                     and step == "produce" and invalid_shorts()):
                 return _run_step(root, "shorts_plan", "Repair the failed production prerequisite.", forced=True)
             failure = incidents.incident_from_data(status["incident"]) if "incident" in status else None
+            if (failure and layout and not is_external_rev and not gate and state in _POST_MEDICAL_STATES
+                    and (action := _owned_data_action(root, slug, layout, failure))):
+                return action
             return _held(root, slug, layout, revision, agent_step, status["reason"],
                          status["retry_after"], block, now, failure=failure)
 
@@ -778,6 +878,12 @@ def prepare_action(root: Path, slug: str, *, at_step_boundary: bool = False, **c
 
 
 def prepare_exit(root: Path, slug: str, action: Action) -> Action:
+    if (action.incident and action.role == "storyboard_director" and action.step == "revise_product"
+            and incidents.r5_presentation_scope(action.incident)
+            and not _prepare_r5_assignment(root, slug, action)):
+        return Action("wait", "factory", "Phân công R5 đang được xử lý.", step=action.step)
+    if action.step == "resolve_owned_data":
+        action = _resolve_owned_data(root, slug, action)
     if action.step == "resolve_conference":
         from healthvideo.workflows import conference_run
 
@@ -815,6 +921,79 @@ def prepare_exit(root: Path, slug: str, action: Action) -> Action:
                         incident=failure)
     _save_exit(root, slug, action)
     return action
+
+
+def _prepare_r5_assignment(root: Path, slug: str, action: Action) -> bool:
+    from healthvideo.workflows import guidance, product_review
+
+    project = root / "projects" / slug
+    failure = action.incident
+    assert failure is not None
+    path = holds.path_for(root, slug)
+    guide_path = path.with_name("leader-guidance.yaml")
+    with incidents.claim_incident(root, slug, failure.key()) as claimed:
+        if not claimed:
+            return False
+        current = guidance.read(guide_path, project, failure.revision) or {}
+        if not (assigned := product_review.r5_guidance_incident(project, current)) or assigned.key() != failure.key():
+            target = incidents.Target(file="storyboard/storyboard.yaml")
+            origin = guidance.binding(project, replace(failure, target=target))
+            origin["incident_key"] = failure.key()
+            incidents.record_evidence(root, slug, failure)
+            write_yaml_atomic(guide_path, {
+                "guidance_version": guidance.VERSION, "origin": origin, "revision": failure.revision,
+                "role": action.role, "step": action.step, "source": "r5-production",
+                "brief": product_review.r5_scope_brief(failure),
+                "target": asdict(target), "scenes": list(action.scenes),
+                "at": datetime.now(UTC).isoformat(),
+            })
+        incidents.record_owner_exit(root, slug, failure, incidents.Decision(
+            "route_to_owner", action.reason, action.role,
+        ))
+        if (prod := production_retry.production_incident(root, slug)) and prod.key() == failure.key():
+            production_retry.clear_retry(root, slug)
+        block = holds.block(root, slug)
+        if block and (raw := block.get("incident")) and incidents.incident_from_data(raw).key() == failure.key():
+            holds.clear_block(root, slug)
+        _retire_owned_data_tickets(root, slug, failure)
+    return True
+
+
+def _resolve_owned_data(root: Path, slug: str, action: Action) -> Action:
+    from healthvideo.workflows import auto_resolution, repair_service
+
+    failure = action.incident
+    assert failure is not None
+    owner = incidents.deterministic_owner(failure)
+    project = root / "projects" / slug
+    layout = resolve_project_layout(project)
+    r5 = incidents.routing_code(failure) == "r5.presentation"
+    if not r5:
+        resolution = auto_resolution.auto_resolve(root, slug, failure, retry_existing=True)
+        if resolution.role:
+            selected = next_action(root, slug)
+            if selected.step != "resolve_owned_data":
+                incidents.record_owner_exit(root, slug, failure, incidents.Decision(
+                    "route_to_owner", action.reason, resolution.role,
+                ))
+                _retire_owned_data_tickets(root, slug, failure)
+                return selected
+    location = failure.target.shot or failure.target.scene or failure.target.file or failure.station
+    reason = (f"{failure.code} tại {location} ({owner}). "
+              "Bác sĩ muốn bổ sung phạm vi sửa để giữ duyệt y khoa, hay mở lại cổng nếu cần đổi nội dung đã duyệt?")
+    ticket = replace(failure, code="owned_data.needs_decision", klass="doctor_decision", message=reason,
+                     details={**(failure.details or {}), "previous_code": incidents.routing_code(failure)})
+    path = incidents.open_ticket(root, slug, ticket, cause=reason)
+    incidents.record_owner_exit(root, slug, failure, incidents.Decision("ask_doctor", reason, owner))
+    repair_service._save_doctor_attention(root, slug, path.stem, failure, state=layout.manifest.state.value)
+    _retire_owned_data_tickets(root, slug, failure)
+    return Action("ask_doctor", "doctor", reason, step=failure.station, ticket_id=path.stem, incident=failure)
+
+
+def _retire_owned_data_tickets(root: Path, slug: str, failure: incidents.Incident) -> None:
+    for ticket in incidents.open_tickets(root):
+        if ticket.get("slug") == slug and ticket.get("incident_key") == failure.key():
+            incidents.mark_ticket_obsolete(root, ticket["id"], reason="owned_data_routed", clear_block=False)
 
 
 def _save_exit(root: Path, slug: str, action: Action) -> None:

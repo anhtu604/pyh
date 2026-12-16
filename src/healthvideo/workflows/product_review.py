@@ -1589,6 +1589,10 @@ def snapshot(project: Path, *, extra_paths: Iterable[str] | None = None) -> dict
 
 def incremental_context(project: Path, *, writer: bool = False) -> str:
     root = _root(project)
+    if writer:
+        revision = resolve_project_layout(project).manifest.active_revision
+        if failure := r5_guidance_incident(project, _revise_product_guidance(project, revision)):
+            return r5_scope_brief(failure)
     rounds = _cycle(root)
     if not rounds or rounds[-1]['passed'] or 'snapshot' not in rounds[-1]:
         return ''
@@ -2204,6 +2208,48 @@ def _revise_product_guidance_brief(
     return str(data.get('brief') or '').strip()
 
 
+def r5_guidance_incident(project: Path, guide: Mapping[str, Any] | None) -> incidents.Incident | None:
+    """Read the scoped production incident behind an assignment, including old handoffs."""
+    if (not guide or guide.get('step') != 'revise_product' or guide.get('role') != 'storyboard_director'
+            or guide.get('source') not in {'r5-production', 'factory-repair'}):
+        return None
+    origin = (guide.get('origin') or {}).get('incident_key', '')
+    failure = incidents.incident_by_key(project.parent.parent, project.name, origin)
+    if (failure and failure.revision == guide.get('revision') and incidents.r5_presentation_scope(failure)):
+        return failure
+    return None
+
+
+def r5_scope_brief(failure: incidents.Incident) -> str:
+    from healthvideo.workflows import storyboard_design
+    from healthvideo.workflows.gate_review import is_presentation_warning
+
+    scope = incidents.r5_presentation_scope(failure)
+    shots = sorted({shot for ids in scope.values() for shot in ids})
+    rows = [row for row in (failure.details or {}).get('findings', ())
+            if isinstance(row, Mapping) and not is_presentation_warning(row.get('rule'))]
+    return (f"Cảnh được giao: {', '.join(sorted(scope))}.\n"
+            f"Shot được giao: {', '.join(shots) or 'theo cảnh'}.\n"
+            'Chỉ sửa storyboard hoặc asset trong phạm vi dưới đây. Giữ nguyên lời đọc và dữ kiện đã duyệt.\n'
+            f'Xử lý lỗi R5 sau:\n{storyboard_design.format_r5_contract_findings(rows)}')
+
+
+def _check_r5_shot_scope(before: Mapping[str, Any], after: Mapping[str, Any],
+                         scope: Mapping[str, set[str]]) -> None:
+    after_scenes = {scene['id']: scene for scene in after.get('scenes', ())}
+    for scene in before.get('scenes', ()):
+        allowed = scope.get(scene['id'])
+        if not allowed:
+            continue
+        edited = after_scenes[scene['id']]
+        for field in ('shots', 'resolved_shots'):
+            old = scene.get(field) or ()
+            new = edited.get(field) or ()
+            if ([shot['id'] for shot in old] != [shot['id'] for shot in new]
+                    or any(a != b for a, b in zip(old, new) if a['id'] not in allowed)):
+                raise ValueError(f"Repair scope violation: unassigned shots in scene {scene['id']} are locked")
+
+
 def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str | None = None) -> None:
     """Verify surgical Station 12 repair stayed strictly within permitted product targets."""
     root = _root(project)
@@ -2295,11 +2341,17 @@ def check_repair(project: Path, before: dict[str, bytes], *, guidance_brief: str
             if not is_presentation_warning(row.get('rule'))
         ]
         allowed_scenes |= set(storyboard_design.r5_contract_scenes(r5_before_findings))
+    r5_incident = r5_guidance_incident(project, guidance_data) if guidance_matches_brief else None
+    shot_scope = incidents.r5_presentation_scope(r5_incident) if r5_incident else {}
+    if shot_scope:
+        allowed_scenes = set(shot_scope)
     before_sb, after_sb = _check_storyboard_repair(
         project, root, before.get(sb_key), after.get(sb_key), allowed_scenes,
         before_manifest_raw=before.get(am_key),
         check_layout=False,
     )
+    if shot_scope:
+        _check_r5_shot_scope(before_sb, after_sb, shot_scope)
     _check_asset_manifest_repair(
         root, before.get(am_key), after.get(am_key), before_sb, after_sb, allowed_scenes
     )
@@ -3039,6 +3091,8 @@ def revision_notes(project: Path) -> str:
 
     root = _root(project)
     layout = resolve_project_layout(project)
+    if failure := r5_guidance_incident(project, _revise_product_guidance(project, layout.manifest.active_revision)):
+        return r5_scope_brief(failure)
     guidance_data = _revise_product_guidance(project, layout.manifest.active_revision, verify_input=False)
     explicit_scoped_guidance = _has_explicit_scoped_guidance(guidance_data)
     guidance_brief = _revise_product_guidance_brief(project, layout.manifest.active_revision)

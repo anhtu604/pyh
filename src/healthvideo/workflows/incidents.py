@@ -569,6 +569,51 @@ def extract_scene_ids(
     return found
 
 
+def deterministic_owner(incident: Incident) -> str | None:
+    """Read explicit finding ownership, including the legacy R5 storyboard contract."""
+    if incident.klass != "deterministic_data":
+        return None
+    details = incident.details or {}
+    for row in (details, *(details.get("findings") or ())):
+        if isinstance(row, Mapping):
+            owner = row.get("owner_role") or row.get("owner")
+            if isinstance(owner, str) and owner.strip():
+                return owner.strip()
+    if (details.get("findings") and routing_code(incident) == "r5.presentation"
+            and incident.target.file == "storyboard/storyboard.yaml"):
+        return "storyboard_director"
+    return None
+
+
+def r5_presentation_scope(incident: Incident) -> dict[str, set[str]]:
+    """Return blocking scene/shot targets. An empty shot set is a scene-level finding."""
+    from healthvideo.workflows.gate_review import is_presentation_warning
+
+    if (routing_code(incident) != "r5.presentation"
+            or incident.station not in {"produce", "storyboard_design", "revise_product"}
+            or incident.target.file != "storyboard/storyboard.yaml"
+            or deterministic_owner(incident) != "storyboard_director"):
+        return {}
+    scope: dict[str, set[str]] = {}
+    details = incident.details or {}
+    if details.get("global"):
+        return {}
+    for row in details.get("findings") or ():
+        if not isinstance(row, Mapping) or is_presentation_warning(row.get("rule")):
+            continue
+        if row.get("global") or not row.get("scenes"):
+            return {}
+        shot = row.get("shot")
+        for scene in row["scenes"]:
+            if not isinstance(scene, str) or extract_scene_ids(scene) != [scene]:
+                return {}
+            if not shot:
+                scope[scene] = set()
+            elif isinstance(shot, str) and (scene not in scope or scope[scene]):
+                scope.setdefault(scene, set()).add(shot)
+    return scope
+
+
 def is_local_r5_contract(incident: Incident) -> bool:
     """Identify a local R5 storyboard contract failure (structured or parsed from blocked.txt)."""
     details = incident.details or {}
@@ -594,8 +639,9 @@ def is_local_r5_production(incident: Incident) -> bool:
     return (
         incident.station == "produce"
         and (
-            (incident.code == "r5.presentation"
-             and incident.message.startswith("R5 quality failed (estimated=False):"))
+            (incident.code == "r5.presentation" and incident.message.startswith((
+                "R5 quality failed (estimated=False):", "R5 presentation check failed:",
+            )))
             or (incident.code == ANATOMY3D_LAYOUT_CODE
                 and incident.target.scene and incident.target.field == "anatomy3d")
         )
@@ -753,6 +799,19 @@ def _record_attempt_at(root: Path, slug: str, incident: Incident, outcome: str, 
 
 def record_attempt(root: Path, slug: str, incident: Incident, outcome: str) -> None:
     _record_attempt_at(root, slug, incident, outcome, _now())
+
+
+def record_owner_exit(root: Path, slug: str, incident: Incident, decision: Decision) -> None:
+    """Persist a handoff or question against the original incident, including legacy keys."""
+    with _journal(root, slug) as entries:
+        entry = _entry(entries, incident)
+        entry["decision"] = {
+            "action": decision.action, "reason": decision.reason, "owner_role": decision.owner_role,
+        }
+        if decision.action == "route_to_owner" and not any(
+            row["outcome"] == "dispatched" for row in entry["attempts"]
+        ):
+            entry["attempts"].append({"at": _now().isoformat(), "outcome": "dispatched"})
 
 
 _AGENT_LOG_NAME = re.compile(r"\d{8}T\d{12}-(?:agy|claude|codex|omniroute)\.log")
@@ -1090,6 +1149,14 @@ def incident_by_key(root: Path, slug: str, key: str) -> Incident | None:
     for entry in _read_journal(path)["incidents"]:
         if entry["key"] == key and entry.get("incident"):
             return incident_from_data(entry["incident"])
+    return None
+
+
+def recorded_owner(root: Path, slug: str, key: str) -> str | None:
+    for row in _read_journal(_logs(root, slug) / "incidents.yaml")["incidents"]:
+        if row["key"] == key:
+            prior = row.get("decision") or {}
+            return prior.get("owner_role") if prior.get("action") == "route_to_owner" else None
     return None
 
 

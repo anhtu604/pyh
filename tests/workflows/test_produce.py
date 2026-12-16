@@ -110,6 +110,7 @@ def test_produce_blocks_empty_scalechain_before_tts_or_render(tmp_path, monkeypa
     monkeypatch.setattr(SilentTTS, "synthesize", lambda *_: pytest.fail("TTS before storyboard validation"))
     with pytest.raises(IncidentError, match="owner=storyboard_director") as error:
         produce_project(project, SilentTTS(), lambda _: pytest.fail("render before storyboard validation"), music=False)
+    assert error.value.incident.station == "produce"
     assert error.value.incident.target.scene == scene["id"]
     assert error.value.incident.target.shot == scene["shots"][0]["id"]
     assert error.value.incident.details["findings"][0]["rule"] == "component.ScaleChain.visual_source"

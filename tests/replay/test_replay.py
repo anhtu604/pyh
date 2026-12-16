@@ -600,9 +600,9 @@ def _replay(case, root, monkeypatch):
         action = decision.next_action(exec_root, slug, now=captured_at)
         if case.name == "xuong-ca-produce-loop-ticket":
             assert sum(n for (step, _), n in calls.items() if step == "produce") == 1
-            if action.step == "repair":
-                action = runner._queue_action(exec_root, slug, runner.RunReport(), deps, brief, manifest.state)
-            assert action.kind == 'await_dev' or action.owner == 'fixer', action
+            assert (action.kind, action.step, action.role) == ('run', 'revise_product', 'storyboard_director'), action
+            assert action.incident is not None and action.incident.code == 'r5.presentation'
+            assert action.scenes and action.shots
             assert action.ticket_id != f'{slug}-{suffix}'
             assert doctor_questions.open_question(exec_root, slug) is None
         elif case.name == "hiv-credit-card-ticket":

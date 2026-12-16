@@ -1093,6 +1093,8 @@ def _is_fixer_turn(
 ) -> bool:
     if step in {"script_review", "visual_review", "product_review", "research"}:
         return False
+    if step == "revise_product" and product_review.r5_guidance_incident(project_dir, guidance):
+        return False
     if step in {"revise_medical", "revise_production", "revise_product"}:
         return True
     if step == "draft" and rewriting and not answering:
@@ -1849,6 +1851,8 @@ def _allowed_revise_product_scope(root: Path, project_dir: Path) -> tuple[set[st
     if guidance and _storyboard_only_product_guidance(guidance):
         from healthvideo.workflows.repair_service import existing_asset_assignment
 
+        if failure := product_review.r5_guidance_incident(project_dir, guidance):
+            return set(incidents.r5_presentation_scope(failure)), False
         if assignment := existing_asset_assignment(root, project_dir.name, guidance):
             return set(assignment[1]), False
         return _guidance_scenes(guidance), False

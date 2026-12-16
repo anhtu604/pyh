@@ -1315,7 +1315,16 @@ def _produce_v2_inner(
     visual_budget_qa = visual_budget_report.model_dump(mode="json")
     r5_assets: tuple[R5RevisionAsset, ...] = ()
     if storyboard.quality_profile == "r5_v1":
-        validate_r5_contract(storyboard, script)
+        # The shared validator labels the finding for its pre-gate caller. Here the
+        # stop belongs to production and must be assigned through the post-gate route.
+        from healthvideo.workflows.incidents import ValidationIncidentError
+
+        try:
+            validate_r5_contract(storyboard, script)
+        except ValidationIncidentError as error:
+            if error.incident.code != "r5.presentation":
+                raise
+            raise ValidationIncidentError(replace(error.incident, station="produce")) from error
         r5_assets = load_r5_revision_assets(layout.artifact_root, storyboard)
     validate_hook_outro(
         script, storyboard, require_brand=script.format_profile == "hook_outro_v1",
