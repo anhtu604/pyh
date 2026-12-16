@@ -1734,3 +1734,9 @@ phases:
     owner: agy
     note: '2026-12-16 merge 1f80c42: open_ticket mở mới/mở lại phiếu code_defect (không phải phiếu quyết định bác sĩ) thì ghi topics/inbox/factory-errors/<giờ>-<mã>-<id12>.md, một lần mỗi phiếu; lỗi ghi không làm hỏng việc mở phiếu'
     updated: '2026-12-16'
+  - id: FX.18
+    title: 'ActivatedCharcoalAdsorption: lỗ xốp/chất bám tắt ở S22–S24, nhãn chỉ vào chỗ trống, nhãn "Chất không bám" hiện trước hình (PB-N01 PR2-01)'
+    status: doing
+    owner: agy
+    note: 'Lỗ xốp và chất bám giữ nguyên ở cảnh sau; nhãn chỉ bật khi lớp hình của nó đã hiện; không sửa storyboard đã duyệt'
+    updated: '2026-12-16'
