@@ -1752,3 +1752,9 @@ phases:
     owner: agy
     note: 'Đang giao: distribution mới dùng storyboard đã duyệt, không đổi hash cổng y khoa; PB-N01 dựng lại dọc'
     updated: '2026-12-16'
+  - id: FX.22
+    title: 'Thử astra 6.3: phân tích repo doorlessai/explainer-video, đề xuất cách dùng cho xưởng'
+    status: doing
+    owner: codex
+    note: 'Astra clone vào cache/external, chỉ đọc và viết báo cáo phù hợp/giấy phép/cách tích hợp; chưa cài hay chạy code của repo'
+    updated: '2026-12-16'
