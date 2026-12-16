@@ -1740,3 +1740,9 @@ phases:
     owner: agy
     note: '2026-12-16 merge 4c3cd9b: cue sau (bind/absorb/affinity/pass) giữ lớp lỗ xốp, affinity/pass giữ chất bám; nhãn lọc theo lớp đang hiện (non_binding chỉ khi pass); test cue thật S21–S24; Vitest anatomy 208/208; phiếu b7979c87a299 đóng'
     updated: '2026-12-16'
+  - id: FX.20
+    title: 'ActivatedCharcoalAdsorption dựng thật S21–S24: chất bám chớp tắt đầu S22/S23, nhãn "Mao mạch" đè mao mạch, nhãn "Chất không bám" chỉ chỗ trống (PB-N01)'
+    status: doing
+    owner: agy
+    note: 'Lớp cấu trúc lấy max với cue sau; dời nhãn mao mạch; anchor chất không bám vào tam giác; dựng lại khung để xem'
+    updated: '2026-12-16'
