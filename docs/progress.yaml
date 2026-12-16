@@ -1742,7 +1742,7 @@ phases:
     updated: '2026-12-16'
   - id: FX.18b
     title: 'ActivatedCharcoalAdsorption dựng thật S21–S24: chất bám chớp tắt đầu S22/S23, nhãn "Mao mạch" đè mao mạch, nhãn "Chất không bám" chỉ chỗ trống (PB-N01)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Lớp cấu trúc lấy max với cue sau; dời nhãn mao mạch; anchor chất không bám vào tam giác; dựng lại khung để xem'
+    note: '2026-12-16 merge de56264: chất bám giữ khi có absorb/affinity/pass hoặc khi cảnh hiện nhãn của nó; nhãn Mao mạch dưới ống, có đường dẫn; nhãn Chất không bám chỉ vào tam giác; đã dựng khung thật S21–S24 (đầu/giữa/cuối) và xem; Vitest anatomy 209/209'
     updated: '2026-12-16'
