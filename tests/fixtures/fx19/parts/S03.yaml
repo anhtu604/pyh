@@ -1,0 +1,83 @@
+schema_version: '1.0'
+id: S03
+start_frame: 388
+duration_frames: 225
+narration: Vi rút đang nói tới là HIV. Nếu lo vừa tiếp xúc với HIV, hãy đi đánh giá
+  ngay, kể cả khi vẫn thấy khỏe.
+script_line_id: N03
+claim_id: E07
+chapter_id: CH01
+source_marker: '[2, 4, 8]'
+evidence_highlight: null
+visual: whiteboard
+on_screen_text: Vi rút đang nói tới là HIV. Nếu lo vừa…
+visual_assets:
+- path: assets/illustrations/clinic-intake-desk.png
+  role: whiteboard
+  pose: null
+shots:
+- id: S03_SH01
+  kind: story
+  tier: Bối cảnh lo lắng → Đánh giá y khoa ngay
+  component: ScaleChain
+  asset_paths: []
+  question_ids: &id003
+  - Q4
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: phrase
+    line_id: N03
+    phrase: hãy đi đánh
+  actions:
+  - actor: Hình minh họa bối cảnh
+    compartment: Khung trình bày chính
+    change: Mở khung minh họa theo ý đầu
+    outcome: Tạo điểm neo thị giác khớp bối cảnh lời đọc.
+    start: *id001
+    end: *id002
+  text_windows: []
+  long_shot_reason: null
+- id: S03_SH02
+  kind: story
+  tier: Bối cảnh lo lắng → Đánh giá y khoa ngay
+  component: ScaleChain
+  asset_paths: []
+  question_ids: *id003
+  start: *id002
+  end: &id004
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: Hình minh họa bối cảnh
+    compartment: Khung trình bày chính
+    change: Chuyển tiêu điểm sang chi tiết tiếp theo
+    outcome: Giữ mạch trực quan liền lạc theo diễn tiến câu.
+    start: *id002
+    end: *id004
+  text_windows: []
+  long_shot_reason: null
+clip_only: null
+script_sha256: 38a5a9c6d972f529b975a16b199eb2c420fc4487ca8b076aceddeae4ab7fd34a
+status: invalid
+contract_version: 1
+input_hash: b591bcb556d68bd61f3526d1f774313949f02a548e4cc506d1c35b7838308bd9
+validation_error: "Visual review của revision 001 đã dùng hết ngân sách hiện hành\
+  \ 4/4 và còn ba vấn đề bố cục chưa đóng tại S03, S24, S25. Log lượt 2026-12-16 ghi\
+  \ S03 có hai mặt giấy trắng chiếm nhiều khung và gọng kính bị che cụt; S24 có chân\
+  \ đèn vàng bị cắt ở mép trên và khay bên phải rỗng; S25 cắt cụt kính lúp, khay thẻ,\
+  \ mép sổ và để hai trang trắng chiếm gần hết khung. Đây là nhận xét của critic,\
+  \ chưa phải xác nhận đã sửa hay đã đạt.\n6566876cee47d960f9f2bc028d2c1923e45e960d6db3516bfd49cd0a531cc2ac\
+  \ (S03): \nYêu cầu sửa: \nc411fa68717385190bd4f97f041719a9eb06bc7229700acc082a015777bbb808\
+  \ (S24): \nYêu cầu sửa: \n607cf98ed9bdce38a85e560df77c554e0d0be484278f3527941a0d91a91333e9\
+  \ (S25): \nYêu cầu sửa: \nĐích sửa: storyboard/storyboard.yaml.\nCảnh được giao:\
+  \ S03, S24, S25.\nQuyền sửa cho lỗi hình/asset ở các cảnh được giao: được thay hình\
+  \ minh họa hỏng, thiếu hoặc trùng bằng thành phần có sẵn trong `library/medanim/`\
+  \ hoặc `video/src/anatomy/library.json`, hoặc dùng asset khác đã được duyệt trong\
+  \ cùng revision; được sửa mục tương ứng trong `assets/asset-manifest.yaml` của đúng\
+  \ các cảnh được giao (theo phạm vi 3D.31). Giữ nguyên lời đọc và mọi trường y khoa\
+  \ đã khóa. Nguồn ảnh cấu hình hiện hành là agy_cli → codex_cli theo `profiles/illustration.yaml`.\
+  \ Xưởng quản lý lượt tạo ảnh theo nguồn này."

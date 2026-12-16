@@ -1,0 +1,74 @@
+schema_version: '1.0'
+id: S02
+start_frame: 219
+duration_frames: 169
+narration: Bạn có thể đang lo một chuyện. Vi rút có vào cơ thể qua chỗ vừa tiếp xúc
+  không?
+script_line_id: N02
+claim_id: null
+chapter_id: CH01
+source_marker: null
+evidence_highlight: null
+explainer_layer_id: L4
+visual: process_animation
+on_screen_text: Bề mặt tiếp xúc → Vi rút HIV
+visual_takeaway: Hạt vi rút HIV cần vượt qua hàng rào bề mặt tại vị trí tiếp xúc mới
+  vào được cơ thể.
+anatomy:
+  subject: hiv_replication_steps
+  state: diseased
+  severity: 0.35
+  motion: Đặt hình hạt vi rút HIV cạnh bề mặt hàng rào da để mở câu hỏi về đường xâm
+    nhập.
+visual_assets: []
+shots:
+- id: S02_SH01
+  kind: story
+  tier: Bề mặt tiếp xúc → Vi rút HIV
+  component: ScaleChain
+  asset_paths:
+  - assets/r5/servier-hiv-virion.png
+  - assets/r5/servier-skin-cross-section.png
+  question_ids:
+  - Q1
+  start: &id001
+    kind: scene_start
+    line_id: null
+    phrase: null
+  end: &id002
+    kind: scene_end
+    line_id: null
+    phrase: null
+  actions:
+  - actor: Sơ đồ Bề mặt tiếp xúc → Vi rút HIV
+    compartment: Bề mặt tiếp xúc → Vi rút HIV
+    change: enter
+    outcome: Hạt vi rút HIV cần vượt qua hàng rào bề mặt tại vị trí tiếp xúc mới vào
+      được cơ thể.
+    start: *id001
+    end: *id002
+  text_windows:
+  - kind: label
+    text: Vi rút HIV
+    start: *id001
+    end: *id002
+    claim_ids: []
+    exception_reason: null
+  long_shot_reason: null
+clip_only: null
+script_sha256: 8cd8c4d4c69d35cedfbc5fec0224d233d07c2650ba574a27f67be7511efe1ceb
+status: invalid
+contract_version: 1
+input_hash: b591bcb556d68bd61f3526d1f774313949f02a548e4cc506d1c35b7838308bd9
+validation_error: 'PR5-02 [hinh_khop_loi]: Lời đọc hỏi "Vi rút có vào cơ thể qua chỗ
+  vừa tiếp xúc không?" và tiêu đề/thẻ trên khung ghi "Hàng rào bề mặt da → Vị trí
+  tiếp xúc", nhưng dù storyboard.yaml đã khai báo servier-skin-cross-section.png trong
+  visual_assets của S02, cơ chế gộp trang StoryShot với S01 vẫn khiến khung hình giữ
+  nguyên ảnh đồng hồ và lịch để bàn (nightstand-clock-decision.png) suốt 00:05.3–00:09.2
+  trên sheet-01.png và hook-transitions/sheet-02.png.
+
+  Hướng sửa: Trả coordinator mở lại storyboard/storyboard.yaml (hoặc cơ chế tách trang
+  StoryShot) để S02 hiển thị đúng hình minh họa hàng rào bề mặt da/vị trí tiếp xúc
+  thay vì giữ nguyên ảnh đồng hồ và lịch của S01.
+
+  Giữ nguyên lời đọc, claim và các khóa y khoa.'

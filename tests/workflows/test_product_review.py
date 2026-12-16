@@ -48,6 +48,14 @@ def _project(root: Path) -> Path:
     return project
 
 
+def _repair_board(project: Path, version: int) -> None:
+    """Stand in for a real repair: FX.19 never grades an unchanged storyboard twice."""
+    path = project / REV / 'storyboard/storyboard.yaml'
+    board = read_yaml(path)
+    board['scenes'][0]['on_screen_text'] = f'Sửa lần {version}'
+    write_yaml_atomic(path, board)
+
+
 def _report(project: Path, score: int = 8, *, fixable: bool = True, **changes) -> None:
     issues = [] if score >= pr.PASS_SCORE else [{
         'at': 'S02', 'criterion': key, 'problem': 'Nhãn bị cắt.', 'fix': 'Thu nhỏ nhãn.',
@@ -252,6 +260,7 @@ def test_failed_fixable_review_asks_for_fix_then_new_render_is_reviewed(tmp_path
     assert pr.next_product_action(project) == 'revise_product'
     assert 'S02' in pr.revision_notes(project) and 'Thu nhỏ nhãn.' in pr.revision_notes(project)
     pr.mark_fix_attempted(project)
+    _repair_board(project, 2)
     _render(project, 2)
     assert pr.next_product_action(project) == 'product_review'
     assert _review(project, 8)['passed'] is True
@@ -341,6 +350,7 @@ def test_rounds_are_bounded_and_reset_after_submission(tmp_path):
     assert doctor_questions.open_question(tmp_path, project.name) is None
     pr.mark_submitted(project / REV)
     assert not pr.pending(project)
+    _repair_board(project, 99)
     _render(project, 99)
     assert pr.next_product_action(project, root=tmp_path) == 'product_review'
     assert pr.review_view(project / REV)['round'] == pr.MAX_REVIEWS
@@ -359,6 +369,7 @@ def test_excess_decisions_recheck_after_new_render_and_stay_bounded(tmp_path):
         else:
             assert pr.next_product_action(project) == 'revise_product'
             pr.mark_fix_attempted(project)
+            _repair_board(project, attempt + 2)
             _render(project, attempt + 2)
             assert pr.next_product_action(project) == 'product_review'
 
@@ -430,6 +441,11 @@ def test_run_reviews_fixes_rerenders_then_submits_without_approving(tmp_path):
         else:
             assert '(`revise_product`)' in prompt
             assert 'Thu nhỏ nhãn.' in prompt
+            # FX.19: the fixer must change the product before Station 12 grades it again.
+            board_path = project / REV / 'storyboard/storyboard.yaml'
+            board = read_yaml(board_path)
+            board['scenes'][1]['anatomy']['motion'] = 'Updated S02 motion'
+            write_yaml_atomic(board_path, board)
         return AgentResult(agents[0].cli, True, False, log_dir / 'fake.log')
 
     report = run_queue(tmp_path, _deps(project, state, invoke))
@@ -449,7 +465,6 @@ def test_run_queue_does_not_consume_product_budget_after_unchanged_fixes(tmp_pat
     from healthvideo.workflows import (
         doctor_questions,
         incidents,
-        repair_service,
         review_budget,
     )
 
@@ -473,19 +488,19 @@ def test_run_queue_does_not_consume_product_budget_after_unchanged_fixes(tmp_pat
         pytest.fail('An unchanged render must not consume a product review round')
 
     monkeypatch.setattr(review_budget, 'consume_review_budget', unexpected_consume)
-    deps = replace(_deps(project, state, invoke), python_steps={'produce': lambda _: None})
+    produced = []
+    deps = replace(_deps(project, state, invoke), python_steps={'produce': produced.append})
     report = run_queue(tmp_path, deps)
-    assert calls == ['revise_product', 'revise_product']
+    # FX.19: the first turn that changed nothing returns to its owner before any re-render.
+    assert calls == ['revise_product']
+    assert produced == []
     assert report.blocked == [project.name]
-    assert incidents.open_tickets(tmp_path)[0]['code'] == 'product_repair_unchanged'
+    blocked = incidents.read_blocked_incident(tmp_path / 'topics/logs' / project.name / 'blocked.txt', '001')
+    assert blocked is not None and blocked.code == pr.UNCHANGED_PRODUCT_CODE
+    assert incidents.deterministic_owner(blocked)
     assert review_budget.review_budget_status(revision, 'product')['used'] == 1
     rounds = read_yaml(project / REV / pr.LOG)['rounds']
     assert [row['passed'] for row in rounds] == [False]
-
-    def unexpected_diagnosis(*args, **kwargs):
-        pytest.fail('The repair worker must leave the technical ticket with the dev lead')
-
-    assert repair_service.repair_once(tmp_path, project.name, invoke=unexpected_diagnosis) == 'awaiting_dev'
     assert doctor_questions.open_question(tmp_path, project.name) is None
 
 

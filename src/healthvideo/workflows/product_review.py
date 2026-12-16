@@ -576,7 +576,119 @@ def dispatch_review_block_reason(project: Path, *, allow_rereview: bool = False)
     # A rebuild may archive the prior cycle without replacing the rendered cut.
     if any(not row.get('passed') and row.get('render_sha256') == current for row in history):
         return 'Bản dựng chưa đổi từ lượt chấm không đạt; cần dựng bản mới trước khi chấm.'
+    unchanged = unchanged_review_incident(project)
+    if unchanged is not None:
+        return unchanged.message
     return None
+
+
+UNCHANGED_PRODUCT_CODE = 'product_review.unchanged_product'
+
+
+def _render_manifest_data(rev: Path) -> Mapping[str, Any]:
+    try:
+        data = json.loads((rev / RENDER_MANIFEST).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, Mapping) else {}
+
+
+def product_inputs(rev: Path) -> dict[str, Any]:
+    """Fingerprint what a Station 12 repair can change, plus the identity of the rendered cut.
+
+    ``renders/video.mp4`` is re-encoded on every render, so its hash cannot tell a real
+    repair from a re-render of the same inputs (PYH-006 2026-12-16).
+    """
+    manifest = _render_manifest_data(rev)
+    renderer = manifest.get('renderer_identity')
+    assets = manifest.get('asset_sha256')
+    thumbnail = rev / 'posts/thumbnail.png'
+    return {
+        'files': {rel: sha256_file(rev / rel) for rel in sorted(_EDITABLE_REV_YAMLS) if (rev / rel).is_file()},
+        'renderer_source_sha256': renderer.get('source_sha256') if isinstance(renderer, Mapping) else None,
+        'pronunciation_sha256': manifest.get('pronunciation_sha256'),
+        'asset_sha256': canonical_json_hash(dict(assets)) if isinstance(assets, Mapping) else None,
+        'thumbnail_sha256': sha256_file(thumbnail) if thumbnail.is_file() else None,
+    }
+
+
+def _round_has_current_inputs(row: Mapping[str, Any], project: Path, rev: Path,
+                              current: Mapping[str, Any]) -> bool:
+    recorded = row.get('product_inputs')
+    if isinstance(recorded, Mapping):
+        return dict(recorded) == dict(current)
+    # Rounds recorded before FX.19 keep the reviewed YAML text and renderer sources.
+    snapshot = row.get('snapshot')
+    if not isinstance(snapshot, Mapping):
+        return False
+    repo = project.parent.parent
+    prefix = rev.relative_to(repo).as_posix()
+    files = {
+        rel: hashlib.sha256(text.encode('utf-8')).hexdigest()
+        for rel in sorted(_EDITABLE_REV_YAMLS)
+        if isinstance(text := snapshot.get(f'{prefix}/{rel}'), str)
+    }
+    if 'storyboard/storyboard.yaml' not in files or files != current['files']:
+        return False
+    for rel, text in snapshot.items():
+        if isinstance(rel, str) and rel.startswith('video/src/'):
+            path = repo / rel
+            if not isinstance(text, str) or not path.is_file() or path.read_bytes() != text.encode('utf-8'):
+                return False
+    return True
+
+
+def unchanged_review_incident(
+    project: Path, *, allow_rereview: bool = False, station: str = 'product_review',
+) -> incidents.Incident | None:
+    """Return a factory incident when the product equals a cut Station 12 already failed.
+
+    Grading the same storyboard again only repeats the same issues and spends the
+    product budget (PYH-006 2026-12-16, rounds 6 and 7). The stop is a factory fault
+    owned by the repair role, never a new review round.
+    """
+    from healthvideo.workflows.external_revision import is_external
+
+    if allow_rereview or not (project / 'project.yaml').is_file():
+        return None
+    try:
+        rev = _root(project)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return None
+    if is_external(rev) or explicit_rereview_reason(project):
+        return None
+    history = _log(rev)['rounds']
+    if not history:
+        return None
+    current = product_inputs(rev)
+    rubric = rubric_version(rev)
+    failed = next((
+        row for row in reversed(history)
+        if not row.get('passed') and row.get('rubric_version') in (None, rubric)
+        and _round_has_current_inputs(row, project, rev, current)
+    ), None)
+    if failed is None:
+        return None
+    layout = resolve_project_layout(project)
+    guidance_data = _revise_product_guidance(project, layout.manifest.active_revision, verify_input=False)
+    owner = str((guidance_data or {}).get('role') or 'storyboard_director')
+    board_sha = current['files'].get('storyboard/storyboard.yaml', '')
+    open_ids = [str(item.get('issue_id')) for item in failed.get('issues') or ()
+                if isinstance(item, Mapping) and item.get('issue_id')]
+    message = (
+        f"Trạm 12 không chấm lại: storyboard ({board_sha[:12]}) và các đầu vào sản phẩm giống hệt "
+        f"vòng {failed.get('round')} đã chấm trượt. Đây là lỗi xưởng, không phải vòng chấm mới; "
+        f"trả {owner} sửa các issue còn mở"
+        + (f" ({', '.join(open_ids)})" if open_ids else '') + '.'
+    )
+    return incidents.Incident(
+        layout.manifest.active_revision, station, UNCHANGED_PRODUCT_CODE,
+        incidents.Target(file='storyboard/storyboard.yaml'),
+        canonical_json_hash([current, failed.get('round')]), 'deterministic_data', message,
+        evidence=(LOG,),
+        details={'owner_role': owner, 'round': failed.get('round'),
+                 'storyboard_sha256': board_sha, 'issues': open_ids},
+    )
 
 
 def _parse_utc_dt(value: object) -> datetime | None:
@@ -1090,6 +1202,9 @@ def next_product_action(
     if latest is None or latest['render_sha256'] != render_sha:
         blocked = dispatch_review_block_reason(project)
         if blocked is not None:
+            unchanged = unchanged_review_incident(project)
+            if unchanged is not None and unchanged.message == blocked:
+                raise incidents.ValidationIncidentError(unchanged)
             raise ValueError(blocked)
         if review_budget.enabled(rev):
             status = review_budget.review_budget_status(rev, 'product')
@@ -1517,6 +1632,7 @@ def record_review(
         ],
         **({'visual_evidence_checks': visual_checks} if visual_checks else {}),
         'snapshot': snapshot(project, extra_paths=edit_paths),
+        'product_inputs': product_inputs(root),
     }
     if budget_event:
         entry['budget_event_id'] = budget_event

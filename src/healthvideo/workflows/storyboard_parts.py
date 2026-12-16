@@ -234,18 +234,24 @@ def part_details(artifact_root: Path) -> dict[str, tuple[str, str]]:
                 continue
             if data.get('status', 'ok') != 'ok' or data.get('validation_error'):
                 raise ValueError(data.get('validation_error') or 'cảnh cần sửa')
-            scene = _validate_part_scene(data, artifact_root, scene_id)
-            if (
-                scene.id != scene_id or scene.script_line_id != line.id
-                or not narration_matches_script(scene.narration, line.text)
-            ):
-                raise ValueError('id/script_line_id/narration không khớp dòng kịch bản')
-            if scene.claim_id != line.claim_id or scene.clip_only != line.clip_id:
-                raise ValueError('claim_id/clip_only không khớp dòng kịch bản')
+            _check_part_against_line(data, artifact_root, scene_id, line)
             result[scene_id] = ('ok', '')
         except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError) as exc:
             result[scene_id] = ('invalid', str(exc))
     return result
+
+
+def _check_part_against_line(data: dict, root: Path, scene_id: str, line) -> Scene:
+    """Run the part validator and bind the scene to its script line."""
+    scene = _validate_part_scene(data, root, scene_id)
+    if (
+        scene.id != scene_id or scene.script_line_id != line.id
+        or not narration_matches_script(scene.narration, line.text)
+    ):
+        raise ValueError('id/script_line_id/narration không khớp dòng kịch bản')
+    if scene.claim_id != line.claim_id or scene.clip_only != line.clip_id:
+        raise ValueError('claim_id/clip_only không khớp dòng kịch bản')
+    return scene
 
 
 def part_status(artifact_root: Path) -> dict[str, str]:
@@ -339,6 +345,7 @@ def invalidate_scene(
     if approved and not (post_gate and scene_errors):
         return False
     by_id = None
+    promoted: dict[str, dict] | None = None
     if scene_errors is None:
         statuses = part_status(root)
         targets = [scene for scene in incident_scenes(failure, statuses) if statuses.get(scene) == 'ok']
@@ -347,10 +354,12 @@ def invalidate_scene(
             by_id = {item['id']: item for item in board.get('scenes', ()) if isinstance(item, dict) and 'id' in item}
         scene_errors = dict.fromkeys(targets, failure.message)
     elif approved:
-        # Post-gate repairs edit the promoted board through revise_product.
-        # Only mark checkpoints for scenes in that board, leaving their content intact.
+        # Post-gate repairs edit the promoted board through revise_product. The
+        # checkpoint records the reviewed scene, so the next repair is measured
+        # against what the critic actually saw (FX.19, PYH-006 2026-12-16).
         board = read_yaml(root / 'storyboard/storyboard.yaml')
-        targets = [item['id'] for item in board['scenes'] if item['id'] in scene_errors]
+        promoted = _scenes_by_id(board)
+        targets = [scene_id for scene_id in promoted if scene_id in scene_errors]
     else:
         known = _lines(root)
         targets = [scene for scene in scene_errors if scene in known]
@@ -362,6 +371,9 @@ def invalidate_scene(
         if not path.is_file():
             continue
         part = read_yaml(path)
+        if promoted is not None:
+            part = {**promoted[scene],
+                    **{key: value for key, value in (part or {}).items() if key in PART_FIELDS}}
         if by_id is not None:
             original = by_id.get(scene)
             # A part saved in an earlier turn may already fix the last promoted board.
@@ -379,6 +391,72 @@ def invalidate_scene(
         write_yaml_atomic(path, part)
         invalidated = True
     return invalidated
+
+
+def _scenes_by_id(board: object) -> dict[str, dict]:
+    if isinstance(board, bytes | str):
+        board = yaml.safe_load(board)
+    scenes = board.get('scenes') if isinstance(board, dict) else None
+    return {item['id']: item for item in scenes or ()
+            if isinstance(item, dict) and isinstance(item.get('id'), str)}
+
+
+def post_gate_sync(root: Path, board_before: bytes | str | dict | None) -> dict[str, dict]:
+    """Validate the part checkpoints of scenes a post-gate repair changed (FX.19).
+
+    After the medical gate the promoted ``storyboard.yaml`` is the product and
+    ``revise_product`` edits it directly. ``assemble`` refuses to rebuild that board
+    from parts while the approval is on file, and a rebuild would also revert
+    accepted repairs in scenes whose checkpoint is older than the board. Here the
+    direction is reversed: each changed scene is copied into its part and checked
+    with the same part validator; a passing part becomes ``status: ok``.
+
+    Returns the validated parts to write after the repair is accepted. Raises an
+    owned validation incident when a changed scene fails the part validator.
+    """
+    board_path = root / 'storyboard/storyboard.yaml'
+    if (board_before is None or not board_path.is_file()
+            or not (root / MEDICAL_APPROVAL_ARTIFACT).is_file()
+            or not (root / 'storyboard/parts').is_dir()):
+        return {}
+    before = _scenes_by_id(board_before)
+    after = _scenes_by_id(read_yaml(board_path))
+    lines = _lines(root)
+    hashes = script_hashes(root)
+    current_input_hash = checkpoint_input_hash(root)
+    updates: dict[str, dict] = {}
+    errors: dict[str, str] = {}
+    for scene_id, scene in after.items():
+        path = root / f'storyboard/parts/{scene_id}.yaml'
+        if scene_id not in lines or before.get(scene_id) == scene or not path.is_file():
+            continue
+        part = read_yaml(path)
+        kept = {key: value for key, value in (part if isinstance(part, dict) else {}).items()
+                if key in PART_FIELDS and key not in {'status', 'validation_error', 'missing'}}
+        candidate = {**scene, **kept, 'script_sha256': hashes[scene_id],
+                     'input_hash': current_input_hash, 'contract_version': CONTRACT_VERSION, 'status': 'ok'}
+        try:
+            _check_part_against_line(candidate, root, scene_id, lines[scene_id])
+        except (ValueError, TypeError) as exc:
+            errors[scene_id] = str(exc)
+            continue
+        updates[scene_id] = candidate
+    if errors:
+        first = next(iter(errors))
+        raise incidents.validation_error(
+            'revise_product', 'storyboard_parts.post_gate_invalid',
+            incidents.Target(file=f'storyboard/parts/{first}.yaml', scene=first),
+            'Cảnh đã sửa chưa qua kiểm part, chưa dựng:\n'
+            + '\n'.join(f'- {scene_id}: {error}' for scene_id, error in errors.items()),
+            details={'owner_role': 'storyboard_director', 'scenes': list(errors)},
+        )
+    return updates
+
+
+def apply_post_gate_sync(root: Path, updates: dict[str, dict]) -> None:
+    """Write the parts validated by ``post_gate_sync`` once the repair is accepted."""
+    for scene_id, data in updates.items():
+        write_yaml_atomic(root / f'storyboard/parts/{scene_id}.yaml', data)
 
 
 def prompt_context(root: Path) -> str:

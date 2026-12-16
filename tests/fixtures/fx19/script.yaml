@@ -1,0 +1,37 @@
+schema_version: '1.0'
+title: 'Rách bao hoặc dẫm kim tiêm: Khi nào cần thuốc dự phòng HIV?'
+format_profile: explain_first_v1
+language: vi
+lines:
+- schema_version: '1.0'
+  id: N01
+  text: Bao cao su vừa rách khi bạn đang quan hệ. Hoặc bạn vừa phát hiện mình dẫm
+    lên một chiếc kim tiêm bỏ ngoài đường.
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: Bao cao su vừa rách khi bạn đang quan hệ. Hoặc bạn vừa phát hiện mình
+    dẫm lên một chiếc kim tiêm bỏ ngoài đường.
+- schema_version: '1.0'
+  id: N02
+  text: Bạn có thể đang lo một chuyện. Vi rút có vào cơ thể qua chỗ vừa tiếp xúc không?
+  purpose: content
+  claim_id: null
+  source_marker: null
+  arc_beat: 1
+  explainer_layer_id: L4
+  delivery: '[curious] Bạn có thể đang lo một chuyện. Vi rút có vào cơ thể qua chỗ
+    vừa tiếp xúc không?'
+- schema_version: '1.0'
+  id: N03
+  text: Vi rút đang nói tới là HIV. Nếu lo vừa tiếp xúc với HIV, hãy đi đánh giá ngay,
+    kể cả khi vẫn thấy khỏe.
+  purpose: content
+  claim_id: E07
+  source_marker: '[2, 4, 8]'
+  arc_beat: 1
+  explainer_layer_id: null
+  delivery: Vi rút đang nói tới là HIV. Nếu lo vừa tiếp xúc với HIV, hãy đi đánh giá
+    ngay, kể cả khi vẫn thấy khỏe. [pause]

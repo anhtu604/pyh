@@ -51,8 +51,13 @@ def test_revise_product_no_target_change_records_no_change_with_agent_reason(tmp
         visual_review_pending=lambda _: False,
     )
     report = runner.run_queue(tmp_path, deps, once=True)
-    assert not report.blocked
-    assert produce_calls == 1
+    # FX.19: a turn that changed nothing must not re-render the cut Station 12 already failed.
+    assert report.blocked == [slug]
+    assert produce_calls == 0
+    blocked = incidents.read_blocked_incident(tmp_path / "topics/logs" / slug / "blocked.txt", "001")
+    assert blocked is not None and blocked.code == "product_review.unchanged_product"
+    assert blocked.station == "revise_product"
+    assert blocked.details["owner_role"]
 
     ledger = runner.read_fix_ledger(tmp_path, slug)
     assert len(ledger) == 1

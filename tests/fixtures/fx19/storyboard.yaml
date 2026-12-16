@@ -1,0 +1,213 @@
+schema_version: '1.0'
+title: 'Rách bao hoặc dẫm kim tiêm: Khi nào cần thuốc dự phòng HIV?'
+scenes:
+- schema_version: '1.0'
+  id: S01
+  start_frame: 0
+  duration_frames: 219
+  narration: Bao cao su vừa rách khi bạn đang quan hệ. Hoặc bạn vừa phát hiện mình
+    dẫm lên một chiếc kim tiêm bỏ ngoài đường.
+  script_line_id: N01
+  claim_id: null
+  chapter_id: CH01
+  source_marker: null
+  evidence_highlight: null
+  visual: whiteboard
+  on_screen_text: 'Rách bao hay dẫm kim: xử trí sao?'
+  mascot_pose: thinking
+  visual_assets:
+  - path: assets/illustrations/nightstand-clock-decision.png
+    role: whiteboard
+    pose: null
+  - path: assets/brand/thinking.png
+    role: mascot
+    pose: thinking
+  shots:
+  - id: S01_SH01
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/nightstand-clock-decision.png
+    question_ids: &id002
+    - Q1
+    - Q2
+    - Q4
+    start:
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id001
+      kind: phrase
+      line_id: N01
+      phrase: Hoặc bạn vừa
+    actions:
+    - actor: Hình minh họa bối cảnh
+      compartment: Khung chính
+      change: Mở bối cảnh trực quan khớp phần đầu lời đọc
+      outcome: Người xem nhận diện tình huống trước khi chốt ý.
+      start:
+        kind: scene_start
+        line_id: null
+        phrase: null
+      end: *id001
+    text_windows: []
+    long_shot_reason: null
+  - id: S01_SH02
+    kind: story
+    tier: null
+    component: TakeawayCard
+    asset_paths:
+    - assets/illustrations/nightstand-clock-decision.png
+    question_ids: *id002
+    start: *id001
+    end:
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: Thẻ điểm chốt và mascot
+      compartment: Khung thẻ chốt
+      change: Hiện thông điệp ngắn gọn khớp vế chốt của lời đọc
+      outcome: Giữ trọn câu chốt ngắn trên màn hình dưới 6 giây.
+      start: *id001
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+    text_windows:
+    - kind: question
+      text: 'Rách bao hay dẫm kim: xử trí sao?'
+      start: *id001
+      end:
+        kind: scene_end
+        line_id: null
+        phrase: null
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  motion:
+    emphasis: marker-underline-title
+    emphasis_text: Bao cao su vừa rách
+    transition_in: crash-zoom-punch
+  clip_only: null
+- schema_version: '1.0'
+  id: S02
+  start_frame: 219
+  duration_frames: 169
+  narration: Bạn có thể đang lo một chuyện. Vi rút có vào cơ thể qua chỗ vừa tiếp
+    xúc không?
+  script_line_id: N02
+  claim_id: null
+  chapter_id: CH01
+  source_marker: null
+  evidence_highlight: null
+  explainer_layer_id: null
+  visual: whiteboard
+  on_screen_text: Hàng rào bề mặt da → Vị trí tiếp xúc
+  visual_takeaway: Hàng rào bề mặt da và niêm mạc là lớp chắn đầu tiên tại vị trí
+    tiếp xúc.
+  visual_assets:
+  - path: assets/r5/servier-skin-cross-section.png
+    role: whiteboard
+    pose: null
+  shots:
+  - id: S02_SH01
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/r5/servier-skin-cross-section.png
+    - assets/r5/servier-hiv-virion.png
+    question_ids:
+    - Q1
+    start: &id003
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id004
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: Sơ đồ Hàng rào bề mặt da → Vị trí tiếp xúc
+      compartment: Hàng rào bề mặt da → Vị trí tiếp xúc
+      change: surface
+      outcome: Hàng rào bề mặt da và niêm mạc là lớp chắn đầu tiên tại vị trí tiếp
+        xúc.
+      start: *id003
+      end: *id004
+    text_windows:
+    - kind: label
+      text: Hàng rào bề mặt
+      start: *id003
+      end: *id004
+      claim_ids: []
+      exception_reason: null
+    long_shot_reason: null
+  clip_only: null
+- schema_version: '1.0'
+  id: S03
+  start_frame: 388
+  duration_frames: 225
+  narration: Vi rút đang nói tới là HIV. Nếu lo vừa tiếp xúc với HIV, hãy đi đánh
+    giá ngay, kể cả khi vẫn thấy khỏe.
+  script_line_id: N03
+  claim_id: E07
+  chapter_id: CH01
+  source_marker: '[2, 4, 8]'
+  evidence_highlight: null
+  visual: whiteboard
+  on_screen_text: Vi rút đang nói tới là HIV. Nếu lo vừa…
+  visual_assets:
+  - path: assets/illustrations/s03-clinic-intake-desk-v2.png
+    role: whiteboard
+    pose: null
+  shots:
+  - id: S03_SH01
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/s03-clinic-intake-desk-v2.png
+    question_ids: &id007
+    - Q4
+    start: &id005
+      kind: scene_start
+      line_id: null
+      phrase: null
+    end: &id006
+      kind: phrase
+      line_id: N03
+      phrase: hãy đi đánh
+    actions:
+    - actor: Hình minh họa bối cảnh
+      compartment: Khung trình bày chính
+      change: Mở khung minh họa theo ý đầu
+      outcome: Tạo điểm neo thị giác khớp bối cảnh lời đọc.
+      start: *id005
+      end: *id006
+    text_windows: []
+    long_shot_reason: null
+  - id: S03_SH02
+    kind: story
+    tier: null
+    component: StoryShot
+    asset_paths:
+    - assets/illustrations/s03-clinic-intake-desk-v2.png
+    question_ids: *id007
+    start: *id006
+    end: &id008
+      kind: scene_end
+      line_id: null
+      phrase: null
+    actions:
+    - actor: Hình minh họa bối cảnh
+      compartment: Khung trình bày chính
+      change: Chuyển tiêu điểm sang chi tiết tiếp theo
+      outcome: Giữ mạch trực quan liền lạc theo diễn tiến câu.
+      start: *id006
+      end: *id008
+    text_windows: []
+    long_shot_reason: null
+  clip_only: null

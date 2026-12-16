@@ -1,0 +1,213 @@
+round: 6
+passed: false
+render_sha256: 8e7057169563c181b20247e9e66770fea2a0290da890120acee2ac7e6ad215f2
+bundle_sha256: 88632f8cc89ee7499e981f7102d5310a12800ad825bb21f59d1cf97a170bab82
+rubric_version: product:17f87fcd9c8eda21
+scores:
+  hinh_khop_loi: 6
+  hinh_ro: 7
+  nhip_dung: 7
+  am_thanh_phu_de: 8
+  mo_ket: 8
+  bai_dang: 8
+  dung_phong_cach_pyh: 7
+issues:
+- at: S02@00:05
+  criterion: hinh_khop_loi
+  kind: defect
+  problem: Lời đọc hỏi "Vi rút có vào cơ thể qua chỗ vừa tiếp xúc không?" và tiêu
+    đề/thẻ trên khung ghi "Hàng rào bề mặt da → Vị trí tiếp xúc", nhưng dù storyboard.yaml
+    đã khai báo servier-skin-cross-section.png trong visual_assets của S02, cơ chế
+    gộp trang StoryShot với S01 vẫn khiến khung hình giữ nguyên ảnh đồng hồ và lịch
+    để bàn (nightstand-clock-decision.png) suốt 00:05.3–00:09.2 trên sheet-01.png
+    và hook-transitions/sheet-02.png.
+  fix: Trả coordinator mở lại storyboard/storyboard.yaml (hoặc cơ chế tách trang StoryShot)
+    để S02 hiển thị đúng hình minh họa hàng rào bề mặt da/vị trí tiếp xúc thay vì
+    giữ nguyên ảnh đồng hồ và lịch của S01.
+  fixable: false
+  issue_id: PR5-02
+  blocking_safety: false
+  edits: []
+- at: S79@06:18
+  criterion: hinh_khop_loi
+  kind: defect
+  problem: 'Lời đọc hướng dẫn sơ cứu vết kim đâm xuyên da ("rửa ngay dưới vòi nước
+    sạch bằng xà phòng, tránh nặn bóp rồi đến cơ sở y tế") và tiêu đề đã đổi thành
+    "Kim đâm: rửa nước xà phòng, tránh nặn bóp", nhưng cả bản 16:9 (sheet-12.png S79
+    06:20.0, hook-transitions/sheet-31.png 06:18.7–06:23.6) lẫn clip dọc CL01 (clips/CL01.png
+    S79 00:12.6) vẫn gộp trang với S80 nên hiển thị ảnh ống nghe, sổ mở, tập hồ sơ
+    và kính lúp (s74-prescribed-clinic-pack.png), bỏ trống cột thẻ phải trên 16:9
+    và không hiển thị hình bồn rửa với xà phòng (s84-summary-sink-soap-clean.png).'
+  fix: Trả coordinator mở lại storyboard/storyboard.yaml và quy tắc gộp trang tại
+    S79 để tách trang khỏi cảnh cơ sở y tế S80 và hiển thị đúng hình sơ cứu rửa vết
+    thương dưới vòi nước sạch với xà phòng.
+  fixable: false
+  issue_id: PR5-03
+  blocking_safety: false
+  edits: []
+  evidence_frames:
+  - reviews/product/evidence/r06-PR5-03-01-S79.png
+  - reviews/product/evidence/r06-PR5-03-02-S79.png
+  verification_note: 'Đã xác nhận lỗi qua model nhẹ (tier bulk): Trên khung hình full-res
+    r06-PR5-03-02-S79.png, tiêu đề hiển thị ''Kim đâm: rửa nước xà phòng, tránh nặn
+    bóp'' nhưng ảnh minh họa bên trái lại là ống nghe, sổ mở, tập hồ sơ và kính lúp
+    thay vì bồn rửa với xà phòng, đồng thời toàn bộ cột thẻ bên phải bị bỏ trống.'
+- at: S85@06:58
+  criterion: hinh_khop_loi
+  kind: needs_new_visual
+  problem: 'Lời đọc S85 nêu trường hợp đã quá mốc 72 giờ vẫn cần đi khám (khi hướng
+    dẫn không còn khuyên bắt đầu PEP thường quy theo N59), nhưng cơ chế gộp trang
+    S85–S88 trên cả 16:9 (sheet-14.png S85 07:00.0–S88 07:12.0, hook-transitions/sheet-33.png–sheet-34.png)
+    lẫn CL01 (clips/CL01.png S85 00:49.0) vẫn hiển thị hộp chia thuốc uống hằng ngày
+    và ly nước (s80-summary-28day-water.png) ngay dưới tiêu đề "Quá mốc 72 giờ: bạn
+    vẫn cần đi khám" và giữ nguyên hộp thuốc này qua cả S87–S88 khi lời đọc chuyển
+    sang lịch xét nghiệm lại, dễ gây hiểu nhầm rằng quá 72 giờ vẫn uống hộp thuốc
+    PEP 28 ngày thường quy.'
+  fix: 'Trả coordinator mở lại storyboard/storyboard.yaml để tách trang dải S85–S88:
+    cảnh S85 dùng bố cục bàn khám/tư vấn bác sĩ theo dõi sau mốc 72 giờ (s81-summary-followup-desk.png),
+    chỉ hiển thị hộp thuốc 28 ngày và ly nước ở cảnh S86, và chuyển sang bố cục phiếu
+    câu hỏi/lịch hẹn xét nghiệm lại ở cảnh S87–S88.'
+  fixable: false
+  issue_id: PR5-04
+  blocking_safety: false
+  edits: []
+- at: S60@04:50
+  criterion: hinh_khop_loi
+  kind: defect
+  problem: 'Tại S60 (sheet-10.png 04:52.0, hook-transitions/sheet-23.png 04:50.4–04:50.8),
+    khi lời đọc chuyển sang câu chốt "Nếu được kê thuốc, uống mỗi ngày theo đơn, đủ
+    hai mươi tám ngày liên tục" và thanh [CHỐT] đáy khung hiện "Uống theo đơn đủ 28
+    ngày liên tục.", trang bảng trắng vẫn giữ nguyên tiêu đề và thẻ phải "Qua 72 giờ:
+    vẫn đi khám để theo dõi" cùng ảnh bìa kẹp hồ sơ, lịch và đồng hồ bấm giờ của S58–S59
+    thay vì chuyển sang hình liệu trình thuốc 28 ngày (medicine-28day-pack.png).'
+  fix: 'Trả coordinator tách S60 sang trang riêng hiển thị hình liệu trình 28 ngày
+    (medicine-28day-pack.png) hoặc ẩn tiêu đề/thẻ "Qua 72 giờ: vẫn đi khám để theo
+    dõi" khi câu chốt 28 ngày xuất hiện.'
+  fixable: false
+  issue_id: PR5-05
+  blocking_safety: false
+  edits: []
+- at: S36@02:59
+  criterion: hinh_khop_loi
+  kind: defect
+  problem: Trên sơ đồ hiv_replication_steps tại S36 (hook-transitions/sheet-15.png
+    02:59.4) và lượt lặp lại S47 (sheet-08.png 04:04.0, hook-transitions/sheet-19.png
+    04:04.3), nhãn "Vi rút mới" cùng đường chỉ góc trên phải vẫn xuất hiện trước khi
+    bước nảy chồi (bud) vẽ hạt vi rút mới ở S37 (03:03.8) và S48 (04:09.3), khiến
+    đầu đường chỉ trỏ vào khoảng nền tối trống phía trên màng tế bào.
+  fix: Trả coordinator lập brief kỹ thuật đồng bộ điều kiện hiển thị nhãn "Vi rút
+    mới" trong component hiv_replication_steps để chỉ bật cùng trạng thái nảy chồi
+    (bud).
+  fixable: false
+  issue_id: PR5-06
+  blocking_safety: false
+  edits: []
+- at: S45–S48
+  criterion: nhip_dung
+  kind: defect
+  problem: 'Đoạn 03:47–04:09 (22,3 giây, sheet-08.png S45–S48) giải thích độ trễ thời
+    gian giữa cửa sổ 72 giờ bắt đầu PEP và triệu chứng nhiễm HIV cấp sau 2–4 tuần,
+    nhưng hình ảnh vẫn lặp lại sơ đồ chu kỳ nội bào hiv_replication_steps của S36–S37
+    và toàn bộ các shot gắn kind: story khiến nhóm mechanism trong renders/quality-report.json
+    vẫn có count: 0 thay vì sơ đồ trục thời gian đối chiếu mốc 72 giờ với mốc 2–4
+    tuần.'
+  fix: 'Khi coordinator mở lại storyboard/storyboard.yaml, cân nhắc thay S46–S48 bằng
+    sơ đồ trục thời gian so sánh cửa sổ 72 giờ với giai đoạn triệu chứng 2–4 tuần
+    và gắn đúng kind: mechanism cho các shot cơ chế.'
+  fixable: false
+  issue_id: PR5-07
+  blocking_safety: false
+  edits: []
+- at: S81@00:24
+  criterion: am_thanh_phu_de
+  kind: defect
+  problem: Trên contact sheet clip dọc hiện hành renders/review-frames/long/clips/CL01.png
+    (ô CL01 S81 00:24.7), bộ ngắt trang phụ đề tĩnh 9:16 vẫn tách đôi từ ghép giải
+    phẫu "âm đạo" qua hai trang phụ đề liên tiếp, làm trang tại 00:24.7 mở đầu cụt
+    bằng dòng "đạo hoặc hậu môn và có / khả năng tiếp xúc dịch".
+  fix: Trả coordinator điều chỉnh quy tắc ngắt dòng/trang phụ đề 9:16 dùng chung để
+    không tách đôi từ ghép y khoa hai âm tiết ở biên trang.
+  fixable: false
+  issue_id: PR5-08
+  blocking_safety: false
+  edits: []
+- at: S89@07:19
+  criterion: mo_ket
+  kind: defect
+  problem: storyboard.yaml khai báo shot S89_SH03 (CreditCard ghi công Servier Medical
+    Art CC BY 4.0 và NIAID Visual & Medical Arts Public Domain) ở khung 13173–13231
+    (439,1–441,0s), nhưng khung đơn 720p keyframe-06.png và sheet-14.png tại 440,0s
+    vẫn chỉ hiển thị màn kết thương hiệu PYH nền tối (motion-report.json ghi đứng
+    yên 438,5–440,5s), không thấy dòng ghi công nguồn hình trên khung hình video.
+  fix: Trả coordinator kiểm tra template brand_outro để hiển thị dòng CreditCard CC
+    BY 4.0 / Public Domain ở 2 giây cuối như storyboard.yaml đã khai báo.
+  fixable: false
+  issue_id: PR5-09
+  blocking_safety: false
+  edits: []
+- at: S90@00:00
+  criterion: dung_phong_cach_pyh
+  kind: defect
+  problem: Trên renders/review-frames/long/clips/CL01.png (các ô S90 00:00.5, S79
+    00:12.6, S81 00:24.7, S83 00:36.9, S85 00:49.0, S91 01:01.1), cụm tiêu đề đầu
+    trang 9:16 vẫn nằm ở khoảng 3%–12% chiều cao khung từ mép trên (đi vào vùng an
+    toàn 15% đỉnh khung của giao diện Shorts/Reels/TikTok), các thẻ chữ trắng ở S90,
+    S83, S91 vẫn trải rộng tới ~95% chiều ngang lấn cột nút tương tác bên phải, và
+    mascot khai báo ở cảnh hook S90 / màn kết dọc S91 vẫn không hiển thị (để trống
+    mảng giữa khung tại CL01 S91 01:01.1).
+  fix: Trả coordinator lập brief kỹ thuật cho layout 9:16 dùng chung để hạ cụm tiêu
+    đề xuống dưới mốc 15% đỉnh khung, chừa biên phải cho cột nút nền tảng và hiển
+    thị mascot ở cảnh hook/kết theo chuẩn Hướng A.
+  fixable: false
+  issue_id: PR5-11
+  blocking_safety: false
+  edits: []
+  evidence_frames:
+  - reviews/product/evidence/r06-PR5-11-01-S90.png
+  verification_note: 'Chưa xác minh chắc chắn qua model nhẹ (tier bulk — unconfirmed):
+    Ảnh bằng chứng r06-PR5-11-01-S90.png chỉ là một khung hình ngang 16:9 trống hoàn
+    toàn với nền kem trơn (không có nội dung cảnh, không có bố cục dọc 9:16 của clip
+    CL01), nên không thể kiểm chứng được các lỗi về vùng an toàn tiêu đề, độ rộng
+    thẻ chữ hay việc thiếu mascot ở S90/S83/S91 như mô tả.; giữ nguyên lỗi chặn.'
+issue_statuses:
+  PR5-01: resolved
+  PR5-02: still_open
+  PR5-03: still_open
+  PR5-04: still_open
+  PR5-05: still_open
+  PR5-06: still_open
+  PR5-07: still_open
+  PR5-08: still_open
+  PR5-09: still_open
+  PR5-10: resolved
+  PR5-11: still_open
+unverified_checks:
+- at: S01–S89
+  criterion: nhip_dung
+  kind: unverified
+  problem: Chưa có công cụ phát video trực tiếp trong phiên chấm để xem chuyển động
+    liên tục trên renders/video.mp4 và renders/clips/CL01.mp4 (chuyển cảnh, độ mượt
+    tiến trình SVG và 2 giây cuối màn kết).
+  fix: Bác sĩ xem trực tiếp chuyển động liên tục trên MP4 tại cổng duyệt video.
+  fixable: false
+  issue_id: PR5-12
+- at: S40@03:15
+  criterion: am_thanh_phu_de
+  kind: unverified
+  problem: 'Chưa nghe trực tiếp bản thu renders/video.mp4 tại các vị trí pronunciation-qa.json
+    ghi cảnh báo ASR không chặn: thuật ngữ PEP bị ASR nghe thành "phép"/"bép" (S40@03:15,
+    S52@04:20, S53@04:24), cụm tế bào T CD4 / lây HIV (S35@02:55, S27@02:09) và các
+    từ thường "nặn" (S08@00:28), "Qua" (S59@04:46), "quá" (S85@06:58).'
+  fix: Bác sĩ nghe trực tiếp các mốc trên ở cổng duyệt video để xác nhận giọng đọc
+    TTS rõ và tự nhiên.
+  fixable: false
+  issue_id: PR5-13
+- at: S90@00:01
+  criterion: am_thanh_phu_de
+  kind: unverified
+  problem: Chưa nghe trực tiếp renders/clips/CL01.mp4 để kiểm độ khớp nghe-nhìn của
+    phụ đề tĩnh 9:16 và cụm mở đầu S90@00:01 ("dẫm phải kim tiêm" — nơi pronunciation-qa.json
+    ghi cảnh báo ASR tại CL01-H nghe thành "rậm về").
+  fix: Bác sĩ nghe và đối chiếu trực tiếp clip CL01.mp4 tại cổng duyệt video.
+  fixable: false
+  issue_id: PR5-14

@@ -2651,10 +2651,17 @@ def _run_agent_invocation(
                     "agent_outcome": "submitted",
                 }
         if step == "product_review" and (project_dir / "project.yaml").is_file():
+            allow_rereview = bool(review_correction or pending_review)
             blocked = product_review.dispatch_review_block_reason(
-                project_dir, allow_rereview=bool(review_correction or pending_review),
+                project_dir, allow_rereview=allow_rereview,
             )
             if blocked:
+                unchanged = product_review.unchanged_review_incident(project_dir, allow_rereview=allow_rereview)
+                if unchanged is not None and unchanged.message == blocked:
+                    # FX.19: an unchanged product is a factory fault with an owner, not a review round.
+                    if mark_blocked_on_failure:
+                        _mark_blocked(root, entry.slug, blocked, report, failure=unchanged, station=step)
+                    return "blocked", None, None, {"error": blocked, "incident": unchanged}
                 if mark_blocked_on_failure:
                     _mark_blocked(root, entry.slug, blocked, report)
                 return "blocked", None, None, {"error": blocked}
@@ -3131,9 +3138,14 @@ def _run_agent_invocation(
                                 product_finalized = True
                                 break
                             storyboard_changed = True
+                        # FX.19: changed scenes are re-checked with the part validator before
+                        # the repair is accepted; a failure returns the turn with that error.
+                        part_sync = (storyboard_parts.post_gate_sync(repair_root, checkpoint.get(board))
+                                     if board_changed else {})
                         product_review.finalize_product_repair(
                             project_dir, product_before, guidance_brief=product_guidance_brief,
                         )
+                        storyboard_parts.apply_post_gate_sync(repair_root, part_sync)
                         product_finalized = True
                     elif scoped_storyboard:
                         rework.check_storyboard(project_dir,
@@ -5147,6 +5159,13 @@ def _run_topic(
                                     failure=remaining_r5,
                                     station="produce",
                                 )
+                            break
+                        unchanged = product_review.unchanged_review_incident(project_dir, station=step)
+                        if unchanged is not None:
+                            # FX.19: a repair turn that left the failed product as it was goes back to
+                            # its owner. Re-rendering would only lead to the same Station 12 round.
+                            _mark_blocked(root, entry.slug, unchanged.message, report,
+                                          log_path=result_log_path, failure=unchanged, station=step)
                             break
                         ok, err, prod_exc = _execute_produce(root, deps, entry, project_dir, report)
                         if ok is None:
