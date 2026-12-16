@@ -1760,9 +1760,9 @@ phases:
     updated: '2026-12-16'
   - id: FX.22
     title: 'Series PB: cảnh mở đầu "mẹo sai" 3–5 s (người mách mẹo + dấu SAI), luật người viết/storyboard, kiểm tự động, thành phần MythOpener 16:9 và dọc (bác sĩ duyệt 16/12)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đã ghi quyết định vào doctor-feedback; brief sẵn, giao ngay khi FX.21 merge (sửa chung file storyboard/types)'
+    note: '2026-12-16 merge 59b202e: MythOpener (16:9, dọc clip, dọc full), dòng myth_quote có nhãn mẹo, kiểm chặn trước cổng y khoa khi thiếu cảnh mở đầu hoặc SAI sau 4 s; luật trong 6 prompt và skill viết/storyboard. Chờ PB-N01 sửa kịch bản (duyệt lại cổng y khoa), PB-N02 thêm trước cổng'
     updated: '2026-12-16'
   - id: FX.24
     title: 'Chấm video: ảnh đối chiếu trước/đúng/sau mỗi động tác ở cảnh cơ chế (review_frames), để bắt nhãn hiện sớm hoặc chỉ chỗ trống'
