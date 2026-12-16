@@ -1716,7 +1716,7 @@ phases:
     owner: agy
     note: 'Sửa phải validate + assemble trước khi dựng; part còn invalid thì trả agent phân cảnh, không dựng/chấm lại bản không đổi; nhánh fix/fx19-parts-assemble'
     updated: '2026-12-16'
-  - id: FX.18b
+  - id: FX.20
     title: 'Bộ dựng: gộp trang StoryShot giữ thẻ cảnh trước, phụ đề 9:16 tách từ ghép, tiêu đề đầu trang 9:16 sai vùng an toàn, CreditCard quá ngắn (PYH-006 Lỗi 8)'
     status: doing
     owner: agy
