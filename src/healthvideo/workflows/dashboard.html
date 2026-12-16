@@ -5490,7 +5490,7 @@ function tabScript(b,dm,opts={}){
   return h+b.lines.map(l=>{const id=l.id||'?';
     const deliv=l.delivery?`<span class="tag">${esc(typeof l.delivery==='string'?l.delivery:JSON.stringify(l.delivery))}</span>`:'';
     return `<div class="row ${dm[id]?'has-c':''}" id="line-${esc(id)}" data-line-id="${esc(id)}"><div class="rid">${esc(id)}</div>
-      <div><div class="rtext">${esc(l.text)}</div><div class="rmeta">${opts.readOnly?'':`<button type="button" class="btn" data-voice-preview="${esc(id)}">Nghe thử dòng (máy)</button>`}${l.purpose&&l.purpose!=='content'?`<span class="tag">${esc(l.purpose)}</span>`:''}${deliv}${l.claim_id?`<span class="tag claim" data-goto="${esc(l.claim_id)}" title="Xem bằng chứng">${esc(l.claim_id)}${l.source_marker?' · '+esc(l.source_marker):''}</span>`:''}</div></div>
+      <div><div class="rtext">${esc(l.text)}</div><div class="rmeta">${opts.readOnly?'':`<button type="button" class="btn" data-voice-preview="${esc(id)}">Nghe thử dòng (máy)</button>`}${l.purpose&&l.purpose!=='content'?`<span class="tag">${esc(l.purpose==='myth_quote'?'Mẹo sai (mở đầu)':l.purpose)}</span>`:''}${deliv}${l.claim_id?`<span class="tag claim" data-goto="${esc(l.claim_id)}" title="Xem bằng chứng">${esc(l.claim_id)}${l.source_marker?' · '+esc(l.source_marker):''}</span>`:''}</div></div>
       ${opts.readOnly?'':cbtn(id,dm)+cmtRow(id,dm)}</div>`}).join('');
 }
 function srcLine(r){

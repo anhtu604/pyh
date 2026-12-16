@@ -51,6 +51,10 @@ from healthvideo.domain.queue import (
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import lint_script_style
 from healthvideo.process import process_token
+from healthvideo.project_codes import (
+    is_myth_rebuttal_project,
+    is_myth_rebuttal_series,
+)
 from healthvideo.qa.script import review_script
 from healthvideo.storage.explainer import read_explainer
 from healthvideo.storage.files import (
@@ -408,6 +412,7 @@ PROMPT_FIELDS: tuple[str, ...] = (
     "doctor_note",
     "reject_note",
     "distribution",
+    "pb_series",
 )
 
 
@@ -856,7 +861,7 @@ def _restore_prior_review(
         _restore_file_if_changed(path, raw, times)
 
 
-def _r5_prompt_block(step: str, slug: str) -> str:
+def _r5_prompt_block(step: str, slug: str, *, is_pb: bool = False) -> str:
     if step in {"draft", "revise_medical"}:
         return (
             "## Revision này dùng chuẩn R5 (quality_profile: r5_v1)\n"
@@ -869,8 +874,16 @@ def _r5_prompt_block(step: str, slug: str) -> str:
             "## Revision này dùng chuẩn R5 (quality_profile: r5_v1)\n"
             "- Revision này đã ghim chuẩn chất lượng R5 (`workflow/standards.yaml` -> `quality_standard.profile: r5_v1`).\n"
             "- `storyboard/storyboard.yaml` BẮT BUỘC khai `quality_profile: r5_v1` và `r5_contract` (`questions` 2–4 câu khớp `hook_line_id`/`answer_line_ids` trong `script/script.yaml`; `blocks` có `line_ids`, `question_ids`, `takeaway_line_id`, ít nhất 1 khối `professional_update: true`).\n"
-            "- Mỗi scene BẮT BUỘC có `shots` dùng component trong registry (`ScaleChain`, `ZoomChain`, `TakeawayCard`, `VnLabSheet`, `ReferenceDistribution`, `CreditCard`, `R5LiverLeakSignature`, `StoryShot`), anchor cụm thật, `actions`/`text_windows` đạt D1/D2 (cấm tab layout):\n"
-            "  - `StoryShot`: bối cảnh đời thường, **có hình minh họa nội dung** (`asset_paths` hoặc `illustration`/`whiteboard`), **không chỉ gắn mỗi mascot**. `TakeawayCard`: câu hỏi/chốt ≤8 từ. `ScaleChain`/`ZoomChain`: cơ chế nhiều tầng. `VnLabSheet`: bảng xét nghiệm. `R5LiverLeakSignature`: rò rỉ men gan (≥3 actions). `CreditCard`: ghi công cuối.\n"
+            "- Mỗi scene BẮT BUỘC có `shots` dùng component trong registry (`ScaleChain`, `ZoomChain`, `TakeawayCard`, `VnLabSheet`, `ReferenceDistribution`, `CreditCard`, `R5LiverLeakSignature`, `StoryShot`"
+            + (", `MythOpener`" if is_pb else "")
+            + "), anchor cụm thật, `actions`/`text_windows` đạt D1/D2 (cấm tab layout):\n"
+            "  - `StoryShot`: bối cảnh đời thường, **có hình minh họa nội dung** (`asset_paths` hoặc `illustration`/`whiteboard`), **không chỉ gắn mỗi mascot**. "
+            + (
+                "`MythOpener`: cảnh mở đầu mẹo sai cho series PB (tự vẽ nhân vật người mách mẹo + dấu SAI đỏ chậm nhất giây 4, không cần ảnh nguồn/giấy phép). "
+                if is_pb
+                else ""
+            )
+            + "`TakeawayCard`: câu hỏi/chốt ≤8 từ. `ScaleChain`/`ZoomChain`: cơ chế nhiều tầng. `VnLabSheet`: bảng xét nghiệm. `R5LiverLeakSignature`: rò rỉ men gan (≥3 actions). `CreditCard`: ghi công cuối.\n"
             "  - `ReferenceDistribution`: chỉ dùng khi lời đọc có số liệu phân bố/ngưỡng khớp nhãn số trong `text_windows`; không dùng để đổi chữ (thay bằng `TakeawayCard`/`StoryShot`/`ScaleChain`).\n"
             "  - Cấm action giữ chỗ (`khung_hinh_dan_chuyen`, `chuyen_nhip_y_N`, `lam_ro_y_chinh_N`, `canh_SXX_N`), cấm mã nội bộ (`Q1`/`C01`/`S01`/`N01`/`SH01`) trong `text_windows`. Cấm đặt thông tin nghiên cứu (năm, cỡ mẫu, tên hướng dẫn) lên sơ đồ cơ chế giải phẫu.\n"
             f"- Asset y khoa/giải phẫu phải lấy từ `assets/r5/catalog.yaml` (dàn từ thư viện repo bằng `healthvideo step stage-r5-assets {slug} --catalog library/medanim/<chủ đề>/assets.yaml --ids <id,...>`, không chép hash tay, không tải mạng) và khai báo đầy đủ trong `assets/asset-manifest.yaml`."
@@ -1299,6 +1312,7 @@ def _build_step_prompt(
     role: Role | None = None,
     use_fixer: bool = False,
 ) -> str:
+    is_pb = is_myth_rebuttal_series(root, entry.slug)
     prompt_fields: dict[str, str] = {
         "project": str(project_dir),
         "slug": entry.slug,
@@ -1306,6 +1320,7 @@ def _build_step_prompt(
         "question": entry.question,
         "doctor_note": entry.doctor_note or "",
         "distribution": project_distribution(project_dir),
+        "pb_series": "Có (series PB — phản biện mẹo dân gian)" if is_pb else "Không",
     }
     if step.startswith("revise_") or step in {"draft", "script_review", "storyboard_design"}:
         prompt_fields["reject_note"] = deps.reject_note(project_dir) or ""
@@ -1391,12 +1406,17 @@ def _build_step_prompt(
         schema = (script_review.ScriptReviewReport if step == 'script_review'
                   else product_review.ProductReviewReport)
         if reviewing:
+            pb_header = (
+                f'Series PB (phản biện mẹo dân gian): {prompt_fields["pb_series"]}\n'
+                if is_pb else ''
+            )
             output = (
                 f'Chỉ ghi {_artifact_report_path(project_dir, step)} bằng Python với encoding="utf-8". '
                 f'Schema báo cáo:\n'
                 + json.dumps(schema.model_json_schema(), ensure_ascii=False)
             )
             prompt = (f'Project: {project_dir}\nBước: (`{step}`)\n'
+                      f'{pb_header}'
                       f'Ghi chú bác sĩ: {entry.doctor_note or ""}\n'
                       f'Yêu cầu bác sĩ: {deps.reject_note(project_dir) or ""}\n'
                       f'{_CRITIC_REVIEW_INSTRUCTIONS}\n'
@@ -1449,7 +1469,12 @@ def _build_step_prompt(
                 'Ghi file YAML bằng Python với encoding="utf-8". '
                 'Dùng lệnh nộp của bước hiện hành sau khi sửa; không tự duyệt cổng.'
             )
+            pb_header = (
+                f'Series PB (phản biện mẹo dân gian): {prompt_fields["pb_series"]}\n'
+                if is_pb else ''
+            )
             prompt = (f'Project: {project_dir}\nBước: (`{step}`)\n'
+                      f'{pb_header}'
                       f'Ghi chú bác sĩ: {entry.doctor_note or ""}\n'
                       f'Yêu cầu bác sĩ: {deps.reject_note(project_dir) or ""}\n'
                       'Đây là vòng sửa/duyệt từng phần. Gói bên dưới là đầu vào chính; '
@@ -1502,7 +1527,7 @@ def _build_step_prompt(
         revision_dir = resolve_project_layout(project_dir).artifact_root
         if r5_active(revision_dir):
             if step in {"draft", "revise_medical", "storyboard_design", "shorts_plan"}:
-                r5_note = _r5_prompt_block(step, entry.slug)
+                r5_note = _r5_prompt_block(step, entry.slug, is_pb=is_pb)
             if step in {"storyboard_design", "revise_product"}:
                 from healthvideo.workflows import (
                     storyboard_design as storyboard_design_mod,
@@ -3822,10 +3847,23 @@ def _diagnose_script_error(revision_root: Path) -> str | None:
             return f"explainer/explainer.yaml chưa hợp lệ: {_sanitize_reason(exc)}"
     elif script.format_profile == "explain_first_v1":
         return "thiếu explainer/explainer.yaml (bắt buộc cho explain_first_v1)"
-    if claims or explainer is not None or script.format_profile == "explain_first_v1":
+    project_dir = (
+        revision_root.parent.parent
+        if revision_root.parent.name == "revisions"
+        else revision_root
+    )
+    is_pb = is_myth_rebuttal_project(project_dir)
+    if is_pb or claims or explainer is not None or script.format_profile == "explain_first_v1":
         qa_issues = [
             f"{iss.line_id or 'script'}:{iss.code}({iss.message})"
-            for iss in review_script(script, claims, [], explainer=explainer)
+            for iss in review_script(
+                script,
+                claims,
+                [],
+                explainer=explainer,
+                is_pb=is_pb,
+                project_dir=project_dir,
+            )
             if iss.severity == "error"
         ]
         if qa_issues:

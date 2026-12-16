@@ -1486,11 +1486,16 @@ def r5_standard_snapshot() -> dict[str, object]:
 R5Component = Literal[
     "ScaleChain", "ZoomChain", "TakeawayCard", "VnLabSheet",
     "ReferenceDistribution", "CreditCard", "R5LiverLeakSignature", "StoryShot",
+    "MythOpener",
 ]
 R5_COMPONENT_IDS = (
     "ScaleChain", "ZoomChain", "TakeawayCard", "VnLabSheet",
     "ReferenceDistribution", "CreditCard", "R5LiverLeakSignature", "StoryShot",
+    "MythOpener",
 )
+PB_STAMP_MAX_SECONDS = 4
+PB_STAMP_MAX_FRAME = PB_STAMP_MAX_SECONDS * 30
+_MYTH_STAMP_ACTION_TOKENS = ("sai", "stamp", "dong_dau", "gach", "bac_bo", "cross", "reject")
 ShotKind = Literal["story", "mechanism", "recap", "credit"]
 TextKind = Literal[
     "question", "takeaway", "worksheet", "source_card", "table", "lab_sheet",
@@ -1732,7 +1737,7 @@ def storyshot_share_findings(board: Storyboard) -> list[dict[str, Any]]:
             non_card_count += 1
             continue
         shots = [shot for shot in (scene.shots or scene.resolved_shots)
-                 if shot.component not in {"TakeawayCard", "CreditCard"}]
+                 if shot.component not in {"TakeawayCard", "CreditCard", "MythOpener"}]
         non_card_count += len(shots)
         if _has_scene_visual_asset(scene, "whiteboard") or not _has_scene_visual_asset(scene, "mascot"):
             continue
@@ -1754,6 +1759,243 @@ def storyshot_share_findings(board: Storyboard) -> list[dict[str, Any]]:
     ]
 
 
+def extract_myth_opener_bubble_text(shot: R5Shot | ResolvedR5Shot) -> str | None:
+    """Return the first non-credit/non-scale_bar text_window quote on a MythOpener shot."""
+    from healthvideo.domain.script import normalize_myth_quote
+
+    for window in shot.text_windows:
+        if window.kind in {"credit", "scale_bar"}:
+            continue
+        cleaned = normalize_myth_quote(window.text)
+        if cleaned:
+            return cleaned
+    return None
+
+
+def resolve_myth_stamp_frame(shot: ResolvedR5Shot) -> int:
+    """Resolve scene-local SAI stamp onset frame (mirrors MythOpener.tsx:resolveMythStampFrame)."""
+    shot_start = shot.start_frame
+    shot_end = shot.end_frame
+    duration = max(1, shot_end - shot_start)
+    mid_actions = [
+        action for action in shot.actions
+        if shot_start < action.start_frame < shot_end
+    ]
+    if mid_actions:
+        preferred = [
+            action for action in mid_actions
+            if any(
+                token in f"{action.actor} {action.change} {action.outcome}".casefold()
+                for token in _MYTH_STAMP_ACTION_TOKENS
+            )
+        ]
+        chosen = min(preferred or mid_actions, key=lambda item: item.start_frame)
+        return chosen.start_frame
+    default_offset = (duration * 62 + 50) // 100
+    min_offset = 18 if duration >= 24 else max(1, duration // 3)
+    max_offset = duration - 24 if duration >= 36 else max(min_offset, duration - 1)
+    return shot_start + max(min_offset, min(max_offset, default_offset))
+
+
+def _resolve_scene_myth_stamp_frame(scene: Scene, shot: R5Shot | ResolvedR5Shot) -> int:
+    """Resolve global frame where the SAI stamp hits for a MythOpener scene."""
+    if isinstance(shot, ResolvedR5Shot):
+        return scene.start_frame + resolve_myth_stamp_frame(shot)
+    from healthvideo.domain.storyboard import CaptionWord
+    from healthvideo.render.quality import _anchor
+
+    words = scene.words
+    if not words:
+        tokens = scene.narration.split()
+        total = max(1, scene.duration_frames)
+        words = tuple(
+            CaptionWord(
+                text=token,
+                start_frame=round(idx * total / max(1, len(tokens))),
+                end_frame=round((idx + 1) * total / max(1, len(tokens))),
+            )
+            for idx, token in enumerate(tokens)
+        )
+
+    def _safe_frame(anchor: R5Anchor, fallback: int) -> int:
+        try:
+            return _anchor(anchor, scene, words)
+        except ValueError:
+            return fallback
+
+    s_start = _safe_frame(shot.start, 0)
+    s_end = _safe_frame(shot.end, scene.duration_frames)
+    if s_end <= s_start:
+        s_start, s_end = 0, max(1, scene.duration_frames)
+    resolved_actions: list[ResolvedR5Action] = []
+    for action in shot.actions:
+        a_start = _safe_frame(action.start, s_start)
+        a_end = _safe_frame(action.end, s_end)
+        a_start = max(s_start, min(s_end - 1, a_start))
+        a_end = max(a_start + 1, min(s_end, a_end))
+        resolved_actions.append(
+            ResolvedR5Action(
+                actor=action.actor,
+                compartment=action.compartment,
+                change=action.change,
+                outcome=action.outcome,
+                start_frame=a_start,
+                end_frame=a_end,
+            )
+        )
+    pseudo = ResolvedR5Shot(
+        id=shot.id,
+        kind=shot.kind,
+        tier=shot.tier,
+        component=shot.component,
+        asset_paths=shot.asset_paths,
+        question_ids=shot.question_ids,
+        start_frame=s_start,
+        end_frame=s_end,
+        actions=tuple(resolved_actions),
+        text_windows=(),
+        long_shot_reason=shot.long_shot_reason,
+    )
+    return scene.start_frame + resolve_myth_stamp_frame(pseudo)
+
+
+def pb_storyboard_findings(board: Storyboard, script: Script) -> list[dict[str, Any]]:
+    """Validate PB myth-rebuttal opening scene rules before the medical gate."""
+    from healthvideo.domain.long_form import long_form_lines, long_form_scenes
+    from healthvideo.domain.script import extract_myth_quote, normalize_myth_quote
+
+    long_lines = long_form_lines(script)
+    long_scenes = long_form_scenes(board)
+    myth_line = next((line for line in long_lines if line.purpose == "myth_quote"), None)
+    if myth_line is None:
+        return [{
+            "scenes": [long_scenes[0].id] if long_scenes else ["*"],
+            "shot": None,
+            "rule": "pb.storyboard.missing_myth_quote_line",
+            "message": "Dự án series PB chưa có dòng purpose: myth_quote ở đầu bản dài trong script.yaml.",
+        }]
+    if not long_scenes:
+        return [{
+            "scenes": ["*"],
+            "shot": None,
+            "rule": "pb.storyboard.empty",
+            "message": "Storyboard dự án series PB chưa có cảnh bản dài nào cho dòng myth_quote.",
+        }]
+
+    findings: list[dict[str, Any]] = []
+    first_scene = long_scenes[0]
+    if first_scene.script_line_id != myth_line.id:
+        findings.append({
+            "scenes": [first_scene.id],
+            "shot": None,
+            "rule": "pb.storyboard.myth_not_first_scene",
+            "message": (
+                f"Cảnh đầu tiên ({first_scene.id}) của dự án PB phải gắn với dòng myth_quote "
+                f"'{myth_line.id}' (hiện đang gắn '{first_scene.script_line_id or '(trống)'}')."
+            ),
+        })
+        return findings
+    if first_scene.start_frame != 0:
+        findings.append({
+            "scenes": [first_scene.id],
+            "shot": None,
+            "rule": "pb.storyboard.myth_start_nonzero",
+            "message": (
+                f"Cảnh mở đầu PB ({first_scene.id}) phải bắt đầu tại frame 0 "
+                f"(hiện bắt đầu ở frame {first_scene.start_frame})."
+            ),
+        })
+    extra_myth_scenes = [scene for scene in long_scenes[1:] if scene.script_line_id == myth_line.id]
+    for extra in extra_myth_scenes:
+        findings.append({
+            "scenes": [extra.id],
+            "shot": None,
+            "rule": "pb.storyboard.myth_split_scenes",
+            "message": (
+                f"Dòng myth_quote '{myth_line.id}' chỉ được nằm gọn trong 1 cảnh mở đầu duy nhất "
+                f"({first_scene.id}), không tách sang {extra.id}."
+            ),
+        })
+
+    shots = first_scene.resolved_shots or first_scene.shots
+    if len(shots) != 1 or shots[0].component != "MythOpener":
+        actual = ", ".join(s.component for s in shots) if shots else "trống"
+        findings.append({
+            "scenes": [first_scene.id],
+            "shot": shots[0].id if shots else None,
+            "rule": "pb.storyboard.requires_myth_opener",
+            "message": (
+                f"Cảnh đầu ({first_scene.id}) của dòng myth_quote trong dự án PB phải dùng đúng 1 shot "
+                f"component 'MythOpener' (hiện có {len(shots)} shot: {actual})."
+            ),
+        })
+        return findings
+
+    shot = shots[0]
+    expected_quote = extract_myth_quote(myth_line.text)
+    bubble_quote = extract_myth_opener_bubble_text(shot)
+    if not bubble_quote:
+        findings.append({
+            "scenes": [first_scene.id],
+            "shot": shot.id,
+            "rule": "pb.storyboard.missing_bubble_quote",
+            "message": (
+                f"Shot MythOpener ({first_scene.id}/{shot.id}) thiếu text_window chứa câu mẹo sai "
+                "trong bong bóng."
+            ),
+        })
+    elif expected_quote is not None and normalize_myth_quote(bubble_quote) != normalize_myth_quote(expected_quote):
+        findings.append({
+            "scenes": [first_scene.id],
+            "shot": shot.id,
+            "rule": "pb.storyboard.bubble_quote_mismatch",
+            "message": (
+                f"Câu trong bong bóng MythOpener ('{bubble_quote}') không khớp đúng câu trong ngoặc "
+                f"của kịch bản ('{expected_quote}')."
+            ),
+        })
+
+    stamp_frame = _resolve_scene_myth_stamp_frame(first_scene, shot)
+    if stamp_frame > PB_STAMP_MAX_FRAME:
+        findings.append({
+            "scenes": [first_scene.id],
+            "shot": shot.id,
+            "rule": "pb.storyboard.stamp_too_late",
+            "message": (
+                f"Dấu SAI ở cảnh mở đầu PB ({first_scene.id}/{shot.id}) hiện ở giây {stamp_frame / 30:.2f} "
+                f"(> {PB_STAMP_MAX_SECONDS},0 giây tính từ đầu video); đẩy mốc đóng dấu SAI hoặc rút ngắn "
+                f"cảnh mở đầu về ≤ {PB_STAMP_MAX_SECONDS},0 giây."
+            ),
+        })
+    return findings
+
+
+def validate_pb_storyboard(board: Storyboard, script: Script) -> None:
+    """Raise a storyboard_director validation incident when a PB storyboard violates myth-opener rules."""
+    findings = pb_storyboard_findings(board, script)
+    if not findings:
+        return
+    from healthvideo.workflows import incidents
+
+    first = findings[0]
+    lines = [
+        f"Scene {row['scenes'][0] if row['scenes'] else '*'} shot {row['shot'] or '*'}: "
+        f"{row['message']}; owner=storyboard_director"
+        for row in findings
+    ]
+    raise incidents.validation_error(
+        "storyboard_design",
+        "pb.myth_opener",
+        incidents.Target(
+            file="storyboard/storyboard.yaml",
+            scene=first["scenes"][0] if first["scenes"] and first["scenes"][0] != "*" else None,
+            shot=first["shot"],
+        ),
+        "PB storyboard myth-opener check failed:\n" + "\n".join(lines),
+        details={"findings": findings},
+    )
+
+
 def validate_r5_contract(
     board: Storyboard,
     script: Script,
@@ -1761,6 +2003,7 @@ def validate_r5_contract(
     check_visual_variety: bool = False,
     asset_manifest: AssetManifest | None = None,
     revision_root: Path | None = None,
+    is_pb: bool = False,
 ) -> None:
     """Validate ID/phrase mapping, never judge medical meaning or mutate the script.
 
@@ -1881,6 +2124,11 @@ def validate_r5_contract(
                         "visual_source",
                         f"asset_paths or a scene mascot or illustration in visual_assets. {_VISUAL_SOURCE_REPAIR}",
                     ))
+                if shot.component == "MythOpener" and extract_myth_opener_bubble_text(shot) is None:
+                    requirements.append((
+                        "missing_quote",
+                        "a non-empty text_window containing the quoted folk myth",
+                    ))
                 for rule, requirement in requirements:
                     component_findings.append({'scenes': [scene.id], 'shot': shot.id,
                                                'rule': f'component.{shot.component}.{rule}',
@@ -1931,6 +2179,14 @@ def validate_r5_contract(
                             f"Scene {scene_id} shot {shot_id} frame [{s_start},{s_end}): "
                             f"{message}; owner=storyboard_director"
                         )
+        if is_pb:
+            for finding in pb_storyboard_findings(board, script):
+                component_findings.append(finding)
+                sid = finding["scenes"][0] if finding["scenes"] else "*"
+                shot_ref = finding["shot"] or "*"
+                component_issues.append(
+                    f"Scene {sid} shot {shot_ref} frame [0,0): {finding['message']}; owner=storyboard_director"
+                )
         if component_issues:
             from healthvideo.workflows import incidents
 

@@ -59,6 +59,7 @@ missing_data_to: medical_expert qua script/questions.yaml; coordinator nếu val
   Từ 0:15–0:45 nói video sẽ làm gì trong một câu rồi bắt đầu luôn; không giới
   thiệu kênh, không "trước khi bắt đầu", không kêu gọi đăng ký sớm.
 - Dạng mở bài hợp kênh y khoa (chọn 1 dạng khớp claim, không dùng công thức giật gân):
+  - **Riêng series PB (phản biện mẹo dân gian, khi prompt báo Series PB là Có):** dòng đầu tiên của bản dài bắt buộc dùng `purpose: myth_quote`, mở bằng `"Mẹo truyền miệng:"` kèm đúng câu mẹo sai trong ngoặc kép `“…”`, ước lượng ≤ 4 giây (để cả cảnh mở đầu kể cả dấu SAI nằm trong 3–5 giây), không dùng clip thật của người khác và không nêu tên người thật hay tên kênh khác; dòng kế tiếp là phản biện (`purpose: content`).
   - Con số có nguồn: nêu con số ít người biết kèm `[claim:…]` rồi chỉ hệ quả; hỏng khi số mơ hồ hoặc thiếu nguồn kiểm chứng.
   - Ngộ nhận hoặc thói quen sai phổ biến: nêu điều nhiều người đang tin/làm sai rồi lật lại bằng bằng chứng; hỏng khi thói quen hiếm gặp hoặc không đưa bằng chứng sớm khiến nghe như cãi ngược lấy sốc.
   - Câu hỏi người xem thật sự tìm: đặt đúng câu hỏi đời thường người xem hay gõ; hỏng khi hỏi kiểu giáo trình thay vì thắc mắc thật.

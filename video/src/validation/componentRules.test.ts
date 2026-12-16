@@ -36,12 +36,12 @@ const makeShot = (
         ? 'credit'
         : component === 'TakeawayCard'
           ? 'recap'
-          : component === 'VnLabSheet' || component === 'StoryShot'
+          : component === 'VnLabSheet' || component === 'StoryShot' || component === 'MythOpener'
             ? 'story'
             : 'mechanism',
-    tier: component === 'CreditCard' || component === 'StoryShot' ? null : 'organ',
+    tier: component === 'CreditCard' || component === 'StoryShot' || component === 'MythOpener' ? null : 'organ',
     component,
-    asset_paths: ['assets/medanim/sample-organ.svg'],
+    asset_paths: component === 'MythOpener' ? [] : ['assets/medanim/sample-organ.svg'],
     question_ids: ['Q1'],
     start_frame: 0,
     end_frame: 180,
@@ -144,7 +144,17 @@ const makeShot = (
                         end_frame: 180,
                       },
                     ]
-                  : [],
+                  : component === 'MythOpener'
+                    ? [
+                        {
+                          kind: 'label',
+                          text: 'Nuốt than vào là hút sạch độc trong người',
+                          claim_ids: [],
+                          start_frame: 0,
+                          end_frame: 180,
+                        },
+                      ]
+                    : [],
     ...overrides,
   });
 
@@ -159,6 +169,7 @@ describe('componentRules.checkShot', () => {
       'CreditCard',
       'R5LiverLeakSignature',
       'StoryShot',
+      'MythOpener',
     ];
     for (const component of components) {
       const shot = makeShot(component);
@@ -447,5 +458,25 @@ describe('extractShotTiers', () => {
       {id: 'Thực quản', label: 'Thực quản'},
       {id: 'Thành thực quản', label: 'Thành thực quản'},
     ]);
+  });
+
+  it('flags MythOpener without a quote text_window and passes without assets or mascot', () => {
+    const empty = makeShot('MythOpener', {asset_paths: [], text_windows: []});
+    const failed = checkShot(empty, {
+      sceneId: 'S01',
+      allShots: [empty],
+      r5Assets: [],
+      sceneVisualAssets: [],
+    });
+    expect(failed.map((issue) => issue.code)).toEqual(['component.MythOpener.missing_quote']);
+
+    const valid = makeShot('MythOpener', {asset_paths: []});
+    const passed = checkShot(valid, {
+      sceneId: 'S01',
+      allShots: [valid],
+      r5Assets: [],
+      sceneVisualAssets: [],
+    });
+    expect(passed).toEqual([]);
   });
 });

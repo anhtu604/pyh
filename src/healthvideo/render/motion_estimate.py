@@ -58,7 +58,7 @@ LEGACY_ENTRANCE_MIN_CHARS = 12
 # the R5 liver-leak signature still animates its cue-driven leak for the whole shot.
 _ENTRY_S = {"ReferenceDistribution": 1.0, "VnLabSheet": 0.6, "ZoomChain": 1.0,
             "CreditCard": 1.1, "TakeawayCard": 2.4}
-_ALWAYS_MOVING = frozenset({"R5LiverLeakSignature"})
+_ALWAYS_MOVING = frozenset({"R5LiverLeakSignature", "MythOpener"})
 # Legacy (non-R5) scene visuals that animate for the whole scene.
 _LEGACY_MOVING_VISUALS = frozenset({
     "anatomy_animation", "process_animation", "timelapse", "anatomy_3d", "brand_outro", "comparison",

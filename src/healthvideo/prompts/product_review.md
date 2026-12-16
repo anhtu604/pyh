@@ -1,7 +1,7 @@
 # Bước: Duyệt toàn bộ sản phẩm trước bác sĩ (`product_review`)
 Bạn là người duyệt sản phẩm độc lập của kênh. Bản dựng cuối vừa xong; bác sĩ chỉ xem sau khi bạn chấm. Bạn chỉ xem và chấm, không sửa gì.
 ## Bối cảnh
-- Project: `{project}` | Chủ đề: `{title}` | Câu hỏi chính: `{question}`
+- Project: `{project}` | Series PB: `{pb_series}` | Chủ đề: `{title}` | Câu hỏi chính: `{question}`
 - Ghi chú bác sĩ: `{doctor_note}`
 ## Việc cần làm
 Thực hiện trực tiếp trong lượt này, không giao agent con hoặc tác vụ nền. Chờ lệnh lấy contact sheet xong rồi mở ảnh và ghi báo cáo; nếu lỗi, ghi nguyên nhân và phần chưa kiểm.
@@ -18,7 +18,7 @@ Chỉ hạ một tiêu chí dưới 7 khi lỗi người xem bình thường s�
 - `hinh_ro`: Hình rõ, nhãn tiếng Việt đọc được ở 720p (soi qua `keyframes_720p` và contact sheet), không chồng hay cắt chữ
 - `nhip_dung`: R5 D2 story median 2,5–3,5s/P90 ≤8s; mechanism median 8–20s, bước nhân quả mỗi 3–6s; shot >20s có lý do và ≥3 bước. Dùng frame intervals/quality report, không áp trần shot 6s cũ; nhóm trống N/A, đổi nhãn/hạt nền/caption không tạo shot/beat.
 - `am_thanh_phu_de`: Chấm nghiêm trên bằng chứng khách quan kiểm chứng được (`video-qa.json` LUFS/true-peak/khoảng lặng, timing/đồng bộ `subtitles.vi.srt`, vùng an toàn phụ đề 9:16 trên `clip_sheets`, độ phủ `profiles/pronunciation.vi.yaml`); giữ nguyên ngưỡng đạt ≥7 và không vượt cổng duyệt video. Không đánh rớt `<7` chỉ vì LLM không nghe được âm thanh trực tiếp; ghi phần chưa nghe hoặc thuật ngữ rủi ro thành issue `kind: unverified` (không `edits`, không hạ điểm) để bác sĩ kiểm tại cổng duyệt video, không đưa vào `decisions`.
-- `mo_ket`: Mở đầu cuốn hút, kết rõ ràng có nhận diện kênh
+- `mo_ket`: Mở đầu cuốn hút, kết rõ ràng có nhận diện kênh. Nếu Series PB là Có: kiểm 3–5 giây đầu có cảnh `MythOpener` tự dựng (không clip thật người khác, không tên người thật/kênh khác), nhân vật khác mascot bác sĩ, bong bóng đúng câu mẹo trong ngoặc kèm nhãn "MẸO TRUYỀN MIỆNG", dấu **SAI** đỏ đóng rõ trong 4 giây đầu rồi chuyển phản biện; chữ đọc rõ ở cả 16:9 và 9:16, không đè phụ đề.
 - `bai_dang`: Bài đăng đúng nội dung video, không hứa hẹn quá đà
 - `dung_phong_cach_pyh`: Đúng phong cách PYH (màu, chữ Be Vietnam Pro đọc rõ 720p trên `keyframes_720p`, mascot đúng nghĩa, sơ đồ dựng dần, zoom kính lúp). Video dài 16:9 không có phụ đề cháy cứng; 9:16 giữ phụ đề/highlight đúng timing và vùng an toàn (kiểm trực tiếp qua `clip_sheets`). Video dài có file `publish/subtitles.vi.srt` bật/tắt khi đăng, được sinh ở bước đóng gói sau duyệt video. Reviewer không được trừ điểm vì thiếu phụ đề trên khung hình 16:9.
 ## `fixable` (quyền sửa phẫu thuật Trạm 12)

@@ -10,11 +10,32 @@ from healthvideo.domain.explainer import Explainer
 from healthvideo.domain.outline import Outline
 from healthvideo.domain.project_v2 import ProjectManifestV2
 from healthvideo.domain.quality_standards import R5Contract
-from healthvideo.domain.script import Script
+from healthvideo.domain.script import (
+    MYTH_LABEL_PREFIX,
+    Script,
+    extract_myth_quote,
+    has_myth_label,
+)
+from healthvideo.project_codes import is_myth_rebuttal_project
 from healthvideo.storage.explainer import read_explainer
 from healthvideo.storage.files import read_yaml
 
 MAX_EVIDENCE_UPDATE_SHARE = 0.15
+PB_MYTH_MAX_ESTIMATED_MS = 4000
+
+_PB_HANDLE_RE = re.compile(r"@[A-Za-z0-9_.-]{2,}")
+_PB_TITLE_PROPER_RE = re.compile(
+    r"(?<!\w)(?i:kênh|trang|tài\s+khoản|nick|tiktoker|youtuber|bác\s+sĩ|lương\s+y|thầy|cô|chú|ông|bà)"
+    r"\s+([A-ZÀ-Ỹ][^\W\d_]+(?:\s+[A-ZÀ-Ỹ][^\W\d_]+)*)",
+    re.UNICODE,
+)
+_PB_TITLE_WORD_RE = re.compile(r"^[A-ZÀ-Ỹ][a-zà-ỹ]+$")
+_PB_ALLOWED_PROPER_PHRASES = frozenset({
+    "việt nam", "nhật bản", "hàn quốc", "trung quốc", "đông y", "tây y",
+    "đông nam á", "châu âu", "châu á", "hoa kỳ", "thái lan", "đài loan",
+    "hồng kông", "hà nội", "sài gòn", "nam bộ", "bắc bộ", "trung bộ",
+    "tây nguyên", "tây bắc", "đông bắc",
+})
 
 
 class QAIssue(BaseModel):
@@ -138,12 +159,174 @@ def _check_unclaimed_numbers(line_id: str, text: str) -> list[QAIssue]:
     return issues
 
 
+def _find_pb_named_entity(text: str) -> str | None:
+    """Detect obvious real-person or channel names in a PB myth_quote line."""
+    handle = _PB_HANDLE_RE.search(text)
+    if handle is not None:
+        return handle.group(0)
+    titled = _PB_TITLE_PROPER_RE.search(text)
+    if titled is not None:
+        candidate = titled.group(1).strip()
+        if candidate.casefold() not in _PB_ALLOWED_PROPER_PHRASES:
+            return titled.group(0).strip()
+    quote = extract_myth_quote(text) or text
+    for raw_sentence in re.split(r"[.?!…]+", quote):
+        tokens = [
+            tok.strip("“”\"'(),;:!?…")
+            for tok in raw_sentence.split()
+            if tok.strip("“”\"'(),;:!?…")
+        ]
+        run: list[str] = []
+        for token in tokens[1:]:
+            if _PB_TITLE_WORD_RE.fullmatch(token):
+                run.append(token)
+            else:
+                if len(run) >= 2:
+                    phrase = " ".join(run)
+                    if phrase.casefold() not in _PB_ALLOWED_PROPER_PHRASES:
+                        return phrase
+                run = []
+        if len(run) >= 2:
+            phrase = " ".join(run)
+            if phrase.casefold() not in _PB_ALLOWED_PROPER_PHRASES:
+                return phrase
+    return None
+
+
+def review_pb_script(
+    script: Script,
+    *,
+    project_dir: Path | None = None,
+    estimated_ms: Mapping[str, int] | None = None,
+) -> list[QAIssue]:
+    """Validate PB myth-rebuttal opening line rules before the medical gate."""
+    from healthvideo.domain.long_form import long_form_lines
+    from healthvideo.render.timing import estimate_line_ms
+
+    issues: list[QAIssue] = []
+    long_lines = long_form_lines(script)
+    myth_lines = [line for line in script.lines if line.purpose == "myth_quote"]
+    if not myth_lines:
+        issues.append(
+            QAIssue(
+                code="pb_missing_myth_quote",
+                line_id=long_lines[0].id if long_lines else "",
+                message=(
+                    "Dự án series PB bắt buộc có đúng 1 dòng mở đầu dùng purpose: myth_quote "
+                    f"(dạng '{MYTH_LABEL_PREFIX} “...”') ở vị trí đầu tiên của bản dài."
+                ),
+            )
+        )
+        return issues
+    if len(myth_lines) > 1:
+        issues.append(
+            QAIssue(
+                code="pb_multiple_myth_quotes",
+                line_id=myth_lines[1].id,
+                message=(
+                    f"Dự án series PB chỉ được có đúng 1 dòng purpose: myth_quote "
+                    f"(đang có {len(myth_lines)} dòng: {', '.join(line.id for line in myth_lines)})."
+                ),
+            )
+        )
+    myth_line = myth_lines[0]
+    if not long_lines or long_lines[0].id != myth_line.id:
+        first_id = long_lines[0].id if long_lines else "(trống)"
+        issues.append(
+            QAIssue(
+                code="pb_myth_quote_not_first",
+                line_id=myth_line.id,
+                message=(
+                    f"Dòng myth_quote ({myth_line.id}) phải là dòng đầu tiên của bản dài "
+                    f"(hiện dòng đầu là {first_id})."
+                ),
+            )
+        )
+    if not has_myth_label(myth_line.text):
+        issues.append(
+            QAIssue(
+                code="pb_myth_quote_missing_label",
+                line_id=myth_line.id,
+                message=(
+                    f"Dòng myth_quote ({myth_line.id}) phải mở bằng nhãn mẹo sai "
+                    f"'{MYTH_LABEL_PREFIX}' trước câu trích trong ngoặc kép (ví dụ: {MYTH_LABEL_PREFIX} “...”)."
+                ),
+            )
+        )
+    quote = extract_myth_quote(myth_line.text)
+    if quote is None:
+        issues.append(
+            QAIssue(
+                code="pb_myth_quote_missing_quotes",
+                line_id=myth_line.id,
+                message=(
+                    f"Dòng myth_quote ({myth_line.id}) phải đặt nguyên câu mẹo sai trong ngoặc kép “…” "
+                    f"sau nhãn '{MYTH_LABEL_PREFIX}'."
+                ),
+            )
+        )
+    if estimated_ms is not None and myth_line.id in estimated_ms:
+        est_ms = int(estimated_ms[myth_line.id])
+    else:
+        single = Script(
+            title=script.title,
+            format_profile=script.format_profile,
+            language=script.language,
+            lines=[myth_line],
+        )
+        est_ms = estimate_line_ms(single, project_dir)[myth_line.id]
+    if est_ms > PB_MYTH_MAX_ESTIMATED_MS:
+        issues.append(
+            QAIssue(
+                code="pb_myth_quote_too_long",
+                line_id=myth_line.id,
+                message=(
+                    f"Dòng myth_quote ({myth_line.id}) ước lượng dài {est_ms / 1000:.2f} giây "
+                    f"(> {PB_MYTH_MAX_ESTIMATED_MS / 1000:.1f} giây); rút ngắn câu mẹo sai để cả cảnh "
+                    "mở đầu kể cả dấu SAI nằm gọn trong 3–5 giây."
+                ),
+            )
+        )
+    if len(long_lines) < 2 or long_lines[1].purpose != "content":
+        next_desc = (
+            f"{long_lines[1].id} (purpose={long_lines[1].purpose})"
+            if len(long_lines) >= 2
+            else "không có dòng kế tiếp"
+        )
+        issues.append(
+            QAIssue(
+                code="pb_myth_quote_next_not_content",
+                line_id=long_lines[1].id if len(long_lines) >= 2 else myth_line.id,
+                message=(
+                    f"Ngay sau dòng myth_quote ({myth_line.id}) phải là dòng phản biện có purpose: content "
+                    f"(hiện là {next_desc})."
+                ),
+            )
+        )
+    named = _find_pb_named_entity(myth_line.text)
+    if named is not None:
+        issues.append(
+            QAIssue(
+                code="pb_myth_quote_named_entity",
+                line_id=myth_line.id,
+                message=(
+                    f"Dòng myth_quote ({myth_line.id}) có dấu hiệu nêu tên người thật hoặc tên kênh khác "
+                    f"('{named}'); bỏ tên riêng/tài khoản, chỉ trích câu mẹo dân gian chung."
+                ),
+            )
+        )
+    return issues
+
+
 def review_script(
     script: Script,
     claims: list[EvidenceClaim],
     forbidden_phrases: list[str],
     *,
     explainer: Explainer | None = None,
+    is_pb: bool = False,
+    project_dir: Path | None = None,
+    estimated_ms: Mapping[str, int] | None = None,
 ) -> list[QAIssue]:
     known = {claim.id for claim in claims}
     issues: list[QAIssue] = []
@@ -160,7 +343,7 @@ def review_script(
             issues.append(
                 QAIssue(code="unknown_claim", line_id=line.id, message=line.claim_id)
             )
-        if line.claim_id is None:
+        if line.claim_id is None and line.purpose != "myth_quote":
             issues.extend(_check_unclaimed_numbers(line.id, line.text))
         spoken_sentences = re.split(r"[.?!…]+", line.text)
         if any(
@@ -177,6 +360,10 @@ def review_script(
             )
     if script.format_profile == "explain_first_v1":
         issues.extend(_review_explain_first(script, explainer))
+    if is_pb:
+        issues.extend(
+            review_pb_script(script, project_dir=project_dir, estimated_ms=estimated_ms)
+        )
     return issues
 
 
@@ -312,10 +499,12 @@ def review_script_structure(
     total_words = sum(len(line.text.split()) for line in content_lines)
 
     # 1. Negating conclusion before the curiosity/roadmap hook completes.
+    # PB series intentionally opens with a myth_quote followed immediately by rebuttal.
     first_line = content_lines[0]
     second_line = content_lines[1] if len(content_lines) > 1 else None
-    has_hook_after = bool(_HOOK_TRANSITION_RE.search(first_line.text)) or (
-        second_line is not None and "?" in second_line.text
+    has_hook_after = first_line.purpose != "myth_quote" and (
+        bool(_HOOK_TRANSITION_RE.search(first_line.text))
+        or (second_line is not None and "?" in second_line.text)
     )
     if has_hook_after:
         neg_match = _PREMATURE_NEGATION_RE.search(first_line.text)
@@ -518,7 +707,14 @@ def lint_project_script(project_dir: Path) -> list[QAIssue]:
         path = revision / "explainer" / "explainer.yaml"
         if path.is_file():
             explainer = read_explainer(revision)
-    issues = review_script(script, claims, [], explainer=explainer)
+    issues = review_script(
+        script,
+        claims,
+        [],
+        explainer=explainer,
+        is_pb=is_myth_rebuttal_project(project_dir),
+        project_dir=project_dir,
+    )
     outline_path = revision / "script" / "outline.yaml"
     outline = Outline.model_validate(read_yaml(outline_path)) if outline_path.is_file() else None
     r5_contract = None

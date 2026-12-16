@@ -9,6 +9,7 @@ Dạng dự án do xưởng cấp là `{distribution}`. Nếu là `youtube_tikto
 - Slug: `{slug}`
 - Chủ đề: `{title}`
 - Câu hỏi chính: `{question}`
+- Series PB (phản biện mẹo dân gian): `{pb_series}`
 - Ghi chú bác sĩ: `{doctor_note}`
 - Yêu cầu sửa liên quan (nếu có): `{reject_note}`
 
@@ -24,6 +25,7 @@ Khi nhận lỗi validator, chỉ sửa đúng cảnh/trường bị báo; giữ
    - Ảnh minh họa FLUX chỉ dùng 1 cảnh chính, không trùng byte/prompt và prompt khớp ý shot. Cảnh đời thường ưu tiên đồ vật (`no hands in frame`); nếu có tay dùng `hands partially out of frame / hidden` và đúng giải phẫu. `cutout: true`: chỉ 1 người/vật, nền trơn.
 5. Shots khai kind/tier/component registry/asset_paths/question_ids/start/end/actions/text_windows, anchor cụm thật; `shot.tier` và nhãn dùng tiếng Việt tự nhiên (cấm `organ`, `pathology`, `snake_case`, slug); giữ vùng đích/bên cơ thể/màu/chiều dòng khi chuyển tầng. Thiếu component trả coordinator, không gửi JS/path thực thi. Không cross-fade giả zoom; hook có diễn hành.
    - `StoryShot` cần hình nội dung (không chỉ gắn mỗi mascot); `ReferenceDistribution` chỉ cho phân bố/khoảng tham chiếu thật khớp số `text_windows`, cấm ngày/số nghiên cứu/số người/ngưỡng đơn (đổi sang `TakeawayCard`, forest plot cho RR/KTC, hai vòng tròn cho trùng nghiên cứu). Cấm action giữ chỗ (`khung_hinh_dan_chuyen`, `chuyen_nhip_y_N`), mã nội bộ (`Q1`/`C01`/`S01`); Cấm đặt thông tin nghiên cứu lên sơ đồ giải phẫu.
+   - **Series PB (khi Series PB = Có):** cảnh đầu (`myth_quote`) dùng đúng 1 shot `MythOpener` (tự vẽ, không cần ảnh nguồn/giấy phép hay mascot bác sĩ), bong bóng khớp câu mẹo trong ngoặc, dấu **SAI** đỏ chậm nhất giây 4 (miễn D1/StoryShot/motion).
 6. Bỏ quota chart/source_card/subject, source_card chỉ dùng khi có nguồn thật cần hiện, metadata đúng ledger, không phải hạn ngạch; evidence_highlight chỉ crop nguồn thật đã đăng ký giấy phép, không làm giả ảnh nguồn. Metadata nguồn đủ trong gói duyệt/mô tả. Không vẽ ảnh nguồn giả hoặc dựng bảng từ tab; phiếu dùng component cột khai báo và giá trị từ claim.
 7. D1: hợp khoảng thẻ/bảng/cây chữ/credit ≤15% toàn MP4 kể cả outro, giữ mỗi lần ≤6s; câu chốt ≤8 đơn vị cách trắng. Nhãn cơ chế ≤2 đồng thời, mỗi nhãn ≤3 đơn vị (thuật ngữ dài ghi ngoại lệ); câu chốt không đồng thời bảng.
 8. D2: story median 2,5–3,5s/P90 ≤8s; mechanism median 8–20s, bước nhân quả mới mỗi 3–6s; shot >20s cần lý do và ≥3 bước. Đổi nhãn/hạt nền/từ caption không thành shot/beat; nhóm trống N/A. Ước lượng trước cổng và xác nhận frame đã retime sau WAV.

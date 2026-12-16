@@ -130,6 +130,18 @@ def _render_mechanism_section(
     )
 
 
+def _render_myth_opener_section(script: Script) -> str:
+    myth_lines = [line for line in script.lines if line.purpose == "myth_quote"]
+    if not myth_lines:
+        return ""
+    rows = "".join(
+        f'<li><strong>{escape(line.id)}</strong> '
+        f'<span>[Mẹo sai (mở đầu)]</span>: {escape(line.text)}</li>'
+        for line in myth_lines
+    )
+    return f'<section><h2>Mẹo sai (mở đầu)</h2><ul>{rows}</ul></section>'
+
+
 def _render_clip_lines_section(script: Script) -> str:
     groups: dict[str, list] = {}
     for line in script.lines:
@@ -241,9 +253,13 @@ def _render_script_review_section(
 def _external_medical_packet(revision_root: Path) -> str:
     script = Script.model_validate(read_yaml(revision_root / 'script/script.yaml'))
     ledger = read_yaml(revision_root / 'evidence/ledger.yaml')
-    lines = ''.join(f'<tr><td>{escape(line.id)}</td><td>{escape(line.text)}</td>'
-                    f'<td>{escape(line.tts_text())}</td><td>{escape(line.claim_id or "")}</td></tr>'
-                    for line in script.lines)
+    lines = ''.join(
+        f'<tr><td>{escape(line.id)}'
+        f'{" · <strong>Mẹo sai (mở đầu)</strong>" if line.purpose == "myth_quote" else ""}</td>'
+        f'<td>{escape(line.text)}</td>'
+        f'<td>{escape(line.tts_text())}</td><td>{escape(line.claim_id or "")}</td></tr>'
+        for line in script.lines
+    )
     claims = ''.join('<tr>' + ''.join(f'<td>{escape(str(value))}</td>' for value in
                                     (c['id'], c['text_public'], c['text_technical'],
                                      ', '.join(c.get('sources', [])), c.get('certainty', 'unrated')))
@@ -411,7 +427,8 @@ def render_medical_packet(revision_root: Path) -> str:
         '<!doctype html><html lang="vi"><head><meta charset="utf-8">'
         "<title>Gói duyệt y khoa</title></head><body>"
         f"<h1>{escape(storyboard.title)}</h1>"
-        '<table border="1"><thead><tr>'
+        + _render_myth_opener_section(script)
+        + '<table border="1"><thead><tr>'
         "<th>Claim</th><th>Câu công chúng</th><th>Mệnh đề kỹ thuật</th>"
         "<th>Nguồn</th><th>Độ tin cậy</th><th>Quần thể</th><th>Câu thoại</th><th>Marker</th>"
         "</tr></thead><tbody>"

@@ -478,7 +478,7 @@ def _is_pageable_r5_shot(scene: Scene, shot: ResolvedR5Shot) -> bool:
     """Mirror video/src/components/r5/presentationPages.ts:isPageableR5Shot."""
     if scene.visual in {"anatomy_3d", "brand_outro"}:
         return False
-    if shot.component in {"ZoomChain", "VnLabSheet", "CreditCard", "R5LiverLeakSignature"}:
+    if shot.component in {"ZoomChain", "VnLabSheet", "CreditCard", "R5LiverLeakSignature", "MythOpener"}:
         return False
     if shot.component == "ScaleChain":
         return _is_scale_chain_keypoint(scene, shot)
@@ -673,7 +673,7 @@ def _partition_presentation_layout(
             if not 0 <= sf < ef <= denominator:
                 continue
             comp = sh.component
-            if comp in {"ZoomChain", "R5LiverLeakSignature", "CreditCard"}:
+            if comp in {"ZoomChain", "R5LiverLeakSignature", "CreditCard", "MythOpener"}:
                 # CreditCard displays mandatory license/source attribution rather than
                 # text substituting for an illustration, so guaranteeing readable credit
                 # duration (FX.20) must not inflate the D1 text-only screen fraction.
@@ -968,9 +968,11 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
                 continue
             shots.append(QualityShotInterval(scene_id=scene.id, shot_id=shot.id, kind=shot.kind,
                                              start_frame=start, end_frame=end))
-            if shot.kind in groups:
+            if shot.kind in groups and shot.component != "MythOpener":
                 groups[shot.kind].append(end-start)
             for window in shot.text_windows:
+                if shot.component == "MythOpener":
+                    continue
                 sources.append(QualitySourceInterval(scene_id=scene.id, shot_id=shot.id, kind=window.kind,
                     start_frame=scene.start_frame+window.start_frame, end_frame=scene.start_frame+window.end_frame))
                 if window.kind not in {"label", "scale_bar"}:

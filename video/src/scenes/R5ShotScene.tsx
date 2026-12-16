@@ -44,6 +44,7 @@ import {
   type StoryShotMascot,
   type StoryShotSceneVisual,
 } from '../components/r5/StoryShot';
+import {MythOpener} from '../components/r5/MythOpener';
 import {
   isValidRelativeAssetPath,
   TakeawayCard,
@@ -1117,6 +1118,18 @@ const renderStoryShot: R5ShotRenderer = ({
   );
 };
 
+const renderMythOpener: R5ShotRenderer = ({
+  scene,
+  shot,
+  allShots,
+  layout,
+  assets,
+  frame,
+}) => {
+  assertShotValid(scene, shot, allShots, assets);
+  return <MythOpener shot={shot} layout={layout} frame={frame} />;
+};
+
 /** Fixed registry of allowed R5 shot components. Unknown component IDs always fail closed. */
 export const R5_COMPONENT_REGISTRY: Readonly<Record<R5ComponentId, R5ShotRenderer>> = Object.freeze({
   ScaleChain: renderScaleChain,
@@ -1127,6 +1140,7 @@ export const R5_COMPONENT_REGISTRY: Readonly<Record<R5ComponentId, R5ShotRendere
   CreditCard: renderCreditCard,
   R5LiverLeakSignature: renderLiverLeakSignature,
   StoryShot: renderStoryShot,
+  MythOpener: renderMythOpener,
 });
 
 export type ActiveR5ShotResolution = {

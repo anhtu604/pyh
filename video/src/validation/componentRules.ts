@@ -380,6 +380,29 @@ export const checkShot = (
       }
       break;
     }
+
+    case 'MythOpener': {
+      const hasQuote = textWindows.some((w) => {
+        if (w.kind === 'credit' || w.kind === 'scale_bar') return false;
+        let text = w.text.trim();
+        if (
+          text.length >= 2 &&
+          ((text.startsWith('“') && text.endsWith('”')) ||
+            (text.startsWith('"') && text.endsWith('"')) ||
+            (text.startsWith('«') && text.endsWith('»')))
+        ) {
+          text = text.slice(1, -1).trim();
+        }
+        return text.length > 0;
+      });
+      if (!hasQuote) {
+        push(
+          'component.MythOpener.missing_quote',
+          'MythOpener requires a non-empty text_window containing the quoted folk myth',
+        );
+      }
+      break;
+    }
   }
 
   return issues;

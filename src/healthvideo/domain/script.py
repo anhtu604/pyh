@@ -12,6 +12,38 @@ DEFAULT_DELIVERY_TAGS = frozenset({
     "sarcastic", "curious", "excited", "chuckles", "sighs", "whispers", "pause",
 })
 _DELIVERY_TAG = re.compile(r"\[([^\[\]]+)\]")
+MYTH_LABEL_PREFIX = "Mẹo truyền miệng:"
+_MYTH_LABEL_PREFIX_RE = re.compile(
+    r"^\s*(?:Mẹo\s+truyền\s+miệng|Mẹo\s+sai)\s*:\s*",
+    re.IGNORECASE,
+)
+_MYTH_QUOTE_RE = re.compile(r'^[“"]([^“”"]+)[”"]\s*[.!?…]*$')
+
+
+def has_myth_label(text: str) -> bool:
+    """Return True when ``text`` opens with a recognized myth label prefix."""
+    return _MYTH_LABEL_PREFIX_RE.match(text or "") is not None
+
+
+def extract_myth_quote(text: str) -> str | None:
+    """Extract the quoted folk myth inside ``“...”`` or ``"..."`` (after optional label prefix)."""
+    body = _MYTH_LABEL_PREFIX_RE.sub("", text or "", count=1).strip()
+    match = _MYTH_QUOTE_RE.fullmatch(body)
+    if match is None:
+        return None
+    inner = match.group(1).strip()
+    return inner or None
+
+
+def normalize_myth_quote(text: str) -> str:
+    """Normalize outer quotes and whitespace for exact script/storyboard myth matching."""
+    cleaned = (text or "").strip()
+    if len(cleaned) >= 2 and (
+        (cleaned[0] == "“" and cleaned[-1] == "”")
+        or (cleaned[0] == '"' and cleaned[-1] == '"')
+    ):
+        cleaned = cleaned[1:-1].strip()
+    return " ".join(cleaned.split())
 
 
 def allowed_delivery_tags() -> frozenset[str]:
@@ -57,7 +89,7 @@ class ScriptLine(BaseModel):
     schema_version: str = "1.0"
     id: str
     text: str
-    purpose: Literal["content", "outro", "clip_hook", "clip_outro"] = "content"
+    purpose: Literal["content", "outro", "clip_hook", "clip_outro", "myth_quote"] = "content"
     clip_id: str | None = Field(default=None, pattern=r"^CL\d{2}$", exclude_if=lambda v: v is None)
     claim_id: str | None = None
     source_marker: str | None = None

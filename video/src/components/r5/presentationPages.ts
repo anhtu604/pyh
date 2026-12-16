@@ -165,6 +165,7 @@ export const isPageableR5Shot = (scene: Scene, shot: ResolvedR5Shot): boolean =>
     case 'VnLabSheet':
     case 'CreditCard':
     case 'R5LiverLeakSignature':
+    case 'MythOpener':
       return false;
     case 'ScaleChain':
       return selectScaleChainPresentation(scene, shot).mode === 'key_point_card';

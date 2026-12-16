@@ -284,7 +284,7 @@ def _longest_run_start(
 
 
 def _is_exempt_line(line: ScriptLine) -> bool:
-    if line.purpose == "outro":
+    if line.purpose in {"outro", "myth_quote"}:
         return True
     if line.claim_id is None:
         folded = line.text.casefold()

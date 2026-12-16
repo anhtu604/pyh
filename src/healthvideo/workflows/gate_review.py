@@ -1137,7 +1137,25 @@ def validate_medical_gate(
                 revision=rev_id,
             ) from error
         from healthvideo.domain.clip_plan import validate_clip_script
+        from healthvideo.domain.quality_standards import validate_pb_storyboard
+        from healthvideo.project_codes import is_myth_rebuttal_project
+        from healthvideo.qa.script import review_pb_script
 
+        is_pb = is_myth_rebuttal_project(project_dir)
+        if is_pb:
+            pb_script_errors = [
+                issue for issue in review_pb_script(script, project_dir=project_dir)
+                if issue.severity == "error"
+            ]
+            if pb_script_errors:
+                first_pb = pb_script_errors[0]
+                raise validation_error(
+                    "submit_medical",
+                    f"medical.{first_pb.code}",
+                    Target(file="script/script.yaml"),
+                    first_pb.message,
+                    revision=rev_id,
+                )
         distribution = revision_distribution(revision_root)
         try:
             validate_clip_script(script, storyboard, distribution=distribution)
@@ -1153,7 +1171,7 @@ def validate_medical_gate(
             ) from error
         if storyboard.quality_profile == "r5_v1":
             try:
-                validate_r5_contract(storyboard, script)
+                validate_r5_contract(storyboard, script, is_pb=is_pb)
                 # Same timing source as submission (measured draft voice, else estimate); a raw
                 # agent-frame check here let a submitted draft fail approval on S17 (PYH-001).
                 from healthvideo.workflows.draft import validate_estimated_layout
@@ -1169,6 +1187,8 @@ def validate_medical_gate(
                     str(error),
                     revision=rev_id,
                 ) from error
+        elif is_pb:
+            validate_pb_storyboard(storyboard, script)
         try:
             validate_hook_outro(script, storyboard, require_brand=True, allow_line_references=True)
         except IncidentError:

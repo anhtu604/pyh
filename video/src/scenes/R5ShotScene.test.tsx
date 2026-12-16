@@ -61,13 +61,15 @@ const makeShotForComponent = (
       ? 'credit'
       : component === 'TakeawayCard'
         ? 'recap'
-        : component === 'VnLabSheet' || component === 'StoryShot'
+        : component === 'VnLabSheet' || component === 'StoryShot' || component === 'MythOpener'
           ? 'story'
           : 'mechanism') as ResolvedR5Shot['kind'],
-    tier: component === 'CreditCard' || component === 'StoryShot' ? null : 'organ',
+    tier: component === 'CreditCard' || component === 'StoryShot' || component === 'MythOpener' ? null : 'organ',
     component,
     asset_paths:
-      component === 'TakeawayCard'
+      component === 'MythOpener'
+        ? []
+        : component === 'TakeawayCard'
         ? ['assets/brand/mascot/explain.png']
         : component === 'R5LiverLeakSignature'
           ? [
@@ -180,7 +182,17 @@ const makeShotForComponent = (
                     ]
                   : component === 'StoryShot'
                     ? []
-                    : [
+                    : component === 'MythOpener'
+                      ? [
+                          {
+                            kind: 'label' as const,
+                            text: 'Nuốt than vào là hút sạch độc trong người',
+                            claim_ids: [],
+                            start_frame: 0,
+                            end_frame: 180,
+                          },
+                        ]
+                      : [
                         {
                           kind: 'label' as const,
                           text: 'Tế bào gan',

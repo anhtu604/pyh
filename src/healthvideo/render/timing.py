@@ -64,7 +64,7 @@ def calibrated_rate(project_dir: Path, language: str, *,
     return characters / seconds if characters and seconds else None
 
 
-def estimate_line_ms(script: Script, project_dir: Path, *,
+def estimate_line_ms(script: Script, project_dir: Path | None = None, *,
                      voice_profile: dict | None = None) -> dict[str, int]:
     """Character-based estimates calibrated only on verified, matching cache receipts.
 
@@ -77,7 +77,11 @@ def estimate_line_ms(script: Script, project_dir: Path, *,
         load_pronunciation_lexicon,
     )
 
-    rate = calibrated_rate(project_dir, script.language, voice_profile=voice_profile)         or FALLBACK_CHARACTERS_PER_SECOND
+    rate = (
+        calibrated_rate(project_dir, script.language, voice_profile=voice_profile)
+        if project_dir is not None
+        else None
+    ) or FALLBACK_CHARACTERS_PER_SECOND
     lexicon = load_pronunciation_lexicon(PRONUNCIATION_PROFILE_PATH)
     if len({line.id for line in script.lines}) != len(script.lines):
         raise ValueError('Script line IDs must be unique for estimated timing')

@@ -990,7 +990,15 @@ def _analyze_r5_presentation(
     try:
         # 3D.52: pass the manifest so the 3D.42/3D.44 illustration checks (repeated,
         # duplicate-byte or caption-mismatched images) run in the same contract.
-        validate_r5_contract(storyboard, script, asset_manifest=manifest, revision_root=revision_root)
+        from healthvideo.project_codes import is_myth_rebuttal_project
+
+        validate_r5_contract(
+            storyboard,
+            script,
+            asset_manifest=manifest,
+            revision_root=revision_root,
+            is_pb=is_myth_rebuttal_project(revision_root),
+        )
     except incidents.IncidentError as exc:
         raw_findings = (exc.incident.details or {}).get("findings") or ()
         parsed = [dict(row) for row in raw_findings if isinstance(row, Mapping)]

@@ -33,9 +33,37 @@ def _read_codes(path: Path) -> dict[str, str]:
         raise ValueError('Invalid project-code registry') from exc
 
 
+_PB_SERIES_CODE_RE = re.compile(r'PB-[DN][0-9]{2,}')
+
+
 def _series_code(code: str) -> bool:
     """Series codes set by hand, e.g. PB-D01 (long) or PB-N01 (short); never auto-allocated."""
     return re.fullmatch(r'[A-Z]{2,4}-[DN][0-9]{2,}', code) is not None
+
+
+def is_myth_rebuttal_code(code: str | None) -> bool:
+    """Return True when ``code`` belongs to the PB myth-rebuttal series (``PB-[DN]\\d{2,}``)."""
+    return isinstance(code, str) and _PB_SERIES_CODE_RE.fullmatch(code) is not None
+
+
+def is_myth_rebuttal_series(root: Path, slug: str) -> bool:
+    """Return True when ``slug`` maps to a ``PB-[DN]\\d{2,}`` code in ``topics/project-codes.yaml``.
+
+    Read-only: never mutates the registry or allocates codes.
+    """
+    if not slug:
+        return False
+    codes = _read_codes(root / 'topics/project-codes.yaml')
+    return is_myth_rebuttal_code(codes.get(slug))
+
+
+def is_myth_rebuttal_project(project_dir: Path) -> bool:
+    """Check PB series membership from a project directory or a revision/staging directory."""
+    resolved = project_dir
+    if resolved.parent.name == 'revisions' and len(resolved.parents) >= 2:
+        resolved = resolved.parents[1]
+    root = resolved.parent.parent if resolved.parent.name == 'projects' else resolved.parent
+    return is_myth_rebuttal_series(root, resolved.name)
 
 
 def project_codes(root: Path) -> dict[str, str]:

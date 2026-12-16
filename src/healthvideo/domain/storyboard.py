@@ -649,6 +649,7 @@ class Scene(BaseModel):
         if self.visual == "whiteboard" and not (
             (self.on_screen_text or "").strip()
             or any(asset.role == "whiteboard" for asset in self.visual_assets)
+            or any(shot.component == "MythOpener" for shot in (*self.shots, *self.resolved_shots))
         ):
             raise ValueError(f"Scene {self.id}: whiteboard requires on_screen_text "
                              "or a visual_assets reference with role whiteboard")
@@ -967,6 +968,9 @@ def validate_style_a_mascot_poses(storyboard: Storyboard) -> None:
     seen_chapter: str | None = None
     last_index = len(scenes) - 1
     for index, scene in enumerate(scenes):
+        shots = scene.resolved_shots or scene.shots
+        if shots and all(shot.component == "MythOpener" for shot in shots):
+            continue
         roles: list[str] = []
         if index == 0:
             roles.append("hook")

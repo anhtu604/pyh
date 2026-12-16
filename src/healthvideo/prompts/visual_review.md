@@ -1,5 +1,5 @@
 # Kiểm trực quan sau bản render ứng viên
-Project: {project}
+Project: {project} | Series PB: {pb_series}
 Chủ đề: {title}. Câu hỏi: {question}
 Ghi chú bác sĩ: {doctor_note}
 
@@ -15,6 +15,7 @@ Kiểm bắt buộc bản quyền và thương hiệu ở MỌI ảnh (kể cả
 Kiểm và chọn tư thế mascot theo bảng 9 tư thế mục 2 (`welcome`, `explain`, `point_up`, `thinking`, `surprised`, `caution`, `myth_bust`, `blank_board`, `thumbs_up`) khớp đúng ý lời đọc.
 Asset có `cutout: true` trong `assets/asset-manifest.yaml` sẽ được tách nền: ứng viên cần là một người hoặc một vật đứng riêng trên nền trơn một màu; nếu nền rối, nhiều người hoặc có bàn ghế thì ghi `layout_issues`, `reject` và viết `new_prompt` yêu cầu nền trơn.
 Kiểm contact sheet: video dài 16:9 không có phụ đề cháy cứng (không trừ điểm vì thiếu phụ đề); 9:16 giữ phụ đề, cho highlight từ/cụm khi có timing và không đè ảnh/nhãn/mascot, nhãn đọc được ở 720p, không bị cắt; zoom y khoa dùng kính lúp mục 3b (không cross-fade chồng mờ).
+Nếu Series PB là Có: cảnh mở đầu dùng `MythOpener` tự vẽ (không dùng clip thật người khác, không nêu tên người thật/kênh khác); kiểm nhân vật người mách mẹo rõ và khác mascot bác sĩ, bong bóng đúng câu mẹo trong ngoặc kèm nhãn "MẸO TRUYỀN MIỆNG", dấu **SAI** đỏ gạch chéo rõ trong 4 giây đầu, chữ đọc rõ và không tràn/đè phụ đề 9:16.
 Không sửa script, storyboard, manifest, candidate index, ảnh hoặc approval.
 
 Ghi `reviews/visual-review.yaml`:

@@ -956,7 +956,8 @@
             "ReferenceDistribution",
             "CreditCard",
             "R5LiverLeakSignature",
-            "StoryShot"
+            "StoryShot",
+            "MythOpener"
           ],
           "title": "Component",
           "type": "string"
@@ -1172,7 +1173,8 @@
             "ReferenceDistribution",
             "CreditCard",
             "R5LiverLeakSignature",
-            "StoryShot"
+            "StoryShot",
+            "MythOpener"
           ],
           "title": "Component",
           "type": "string"

@@ -48,6 +48,7 @@ from healthvideo.domain.storyboard import (
     validate_anatomy_subjects,
 )
 from healthvideo.domain.visual_budget import validate_visual_budget
+from healthvideo.project_codes import is_myth_rebuttal_project
 from healthvideo.qa.script import review_script, review_script_structure
 from healthvideo.render.input import (
     R5RevisionAsset,
@@ -184,8 +185,12 @@ def validate_estimated_layout(
                 f'({vf_spec.min_frames // 30}–{vf_spec.max_frames // 30}s); owner=writer'
             )
     r5_findings: list[dict] = []
+    is_pb = is_myth_rebuttal_project(project_dir)
     if storyboard.quality_profile == 'r5_v1':
-        from healthvideo.domain.quality_standards import validate_r5_contract
+        from healthvideo.domain.quality_standards import (
+            pb_storyboard_findings,
+            validate_r5_contract,
+        )
         from healthvideo.render.quality import (
             R5RuntimeStoryboard,
             measure_r5_quality,
@@ -203,6 +208,7 @@ def validate_estimated_layout(
                 check_visual_variety=check_visual_variety,
                 asset_manifest=assets,
                 revision_root=revision,
+                is_pb=is_pb,
             )
         except IncidentError as error:
             r5_findings.extend(
@@ -251,6 +257,14 @@ def validate_estimated_layout(
                 check_board = resolve_r5_shots(check_board)
                 if not use_vertical_full:
                     timed = check_board
+                if is_pb and not r5_findings:
+                    for finding in pb_storyboard_findings(check_board, script):
+                        r5_findings.append(finding)
+                        sid = finding['scenes'][0] if finding.get('scenes') else '*'
+                        shot_ref = finding.get('shot') or '*'
+                        errors.append(
+                            f'Scene {sid} shot {shot_ref} frame [0,0): {finding["message"]}; owner=storyboard_director'
+                        )
             except ValueError as error:
                 errors.append(str(error))
     try:
@@ -541,7 +555,16 @@ def _validate(
                 f"Scene {scene.id}: visual must match explainer layer "
                 f"{layer.id}: {layer.visual.kind}"
             )
-    issues = review_script(script, claims, [], explainer=explainer)
+    project_root_dir = revision.parents[1] if revision.parent.name == "revisions" else revision
+    is_pb = is_myth_rebuttal_project(revision)
+    issues = review_script(
+        script,
+        claims,
+        [],
+        explainer=explainer,
+        is_pb=is_pb,
+        project_dir=project_root_dir,
+    )
     if check_script_structure:
         outline_path = revision / "script/outline.yaml"
         outline_obj = Outline.model_validate(read_yaml(outline_path)) if outline_path.is_file() else None
@@ -586,7 +609,15 @@ def _validate(
                 revision.parents[1], script, storyboard, assets,
                 check_visual_variety=check_visual_variety,
             )
+        elif is_pb:
+            from healthvideo.domain.quality_standards import validate_pb_storyboard
+
+            validate_pb_storyboard(storyboard, script)
     else:
+        if is_pb:
+            from healthvideo.domain.quality_standards import validate_pb_storyboard
+
+            validate_pb_storyboard(storyboard, script)
         draft_visual_rhythm_qa(long_form_scenes(storyboard))
     validate_hook_outro(script, storyboard, require_brand=True, allow_line_references=True)
     resolve_citations(
@@ -658,7 +689,14 @@ def submit_script_draft(
                         f"outline chapter {chapter.id} references unknown claim: {unknown[0]}"
                     )
         explainer = read_explainer(staging)
-        issues = review_script(script, claims, [], explainer=explainer)
+        issues = review_script(
+            script,
+            claims,
+            [],
+            explainer=explainer,
+            is_pb=is_myth_rebuttal_project(project_dir),
+            project_dir=project_dir,
+        )
         active_outline = outline
         if active_outline is None and (staging / "script/outline.yaml").is_file():
             active_outline = Outline.model_validate(read_yaml(staging / "script/outline.yaml"))
