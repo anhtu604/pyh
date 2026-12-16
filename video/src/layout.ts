@@ -30,8 +30,16 @@ export const captionBox = (layout: FrameLayout): Box => ({
   height: layout.captions.height,
 });
 
-/** Safe region for 9:16 TikTok/Shorts/Reels captions: clears the right action-button rail (>=148 px) and bottom UI (>=22% of frame height).
- * Captions keep a 3-point buffer above that line (25%) so a reviewer never reads the box as touching the platform UI. */
+/** Safe region for 9:16 TikTok/Shorts/Reels captions & content:
+ * clears top platform UI (>=15% of frame height = 288px, mirroring Python SAFE_ZONE_9X16.top_margin_px),
+ * left safe margin (60px, mirroring SAFE_ZONE_9X16.left_margin_px),
+ * right action-button rail (>=148 px >= SAFE_ZONE_9X16.right_margin_px=120),
+ * and bottom UI (>=22% of frame height; captions keep a 3-point buffer at 25%). */
+export const SHORTS_TOP_SAFE_RATIO = 0.15;
+export const shortsTopSafeMargin = (frameHeight: number): number =>
+  Math.ceil(frameHeight * SHORTS_TOP_SAFE_RATIO);
+export const SHORTS_TOP_SAFE_MARGIN = shortsTopSafeMargin(1920);
+export const SHORTS_LEFT_SAFE_MARGIN = 60;
 export const SHORTS_RIGHT_SAFE_MARGIN = 148;
 export const SHORTS_BOTTOM_SAFE_RATIO = 0.25;
 export const shortsBottomSafeMargin = (frameHeight: number): number =>
@@ -45,6 +53,20 @@ export const shortsCaptionSafeBox = (layout: FrameLayout, hasMascot = false): Bo
   const bottomMargin = shortsBottomSafeMargin(layout.frame.height);
   const top = layout.frame.height - bottomMargin - height;
   return {left, top, width, height};
+};
+
+/** Safe content region for 9:16 vertical clips: below top 15% UI, above captions + SAFE_GAP, clear of left/right rails. */
+export const shortsContentSafeBox = (layout: FrameLayout): Box => {
+  const top = shortsTopSafeMargin(layout.frame.height);
+  const captionTop = Math.min(
+    shortsCaptionSafeBox(layout, false).top,
+    shortsCaptionSafeBox(layout, true).top,
+    captionBox(layout).top,
+  );
+  const bottom = captionTop - SAFE_GAP;
+  const left = SHORTS_LEFT_SAFE_MARGIN;
+  const width = Math.max(0, layout.frame.width - left - SHORTS_RIGHT_SAFE_MARGIN);
+  return {left, top, width, height: Math.max(0, bottom - top)};
 };
 
 // Region above the caption band (plus SAFE_GAP) where source imagery may be placed.

@@ -3,7 +3,12 @@ import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
 import {FONT_FAMILY} from '../fonts';
 import {assertNoR5TabLayout} from '../components/AuthoredPanels';
 import {Captions, shouldRenderCaptions} from '../components/Captions';
-import {CreditCard} from '../components/r5/CreditCard';
+import {
+  computeCreditMinDurationFrames,
+  CREDIT_MAX_PAGE_FRAMES,
+  CREDIT_MIN_ADJACENT_SHOT_FRAMES,
+  CreditCard,
+} from '../components/r5/CreditCard';
 import {
   resolveScaleChainDiagram,
   type R5MechanismDiagramId,
@@ -1003,7 +1008,7 @@ const renderCreditCard: R5ShotRenderer = ({
   }
   let effectiveShot = shot;
   if (scene.visual === 'brand_outro') {
-    const {brandStartFrame} = computeR5BrandOutroWindow(scene.duration_frames);
+    const {brandStartFrame} = computeR5BrandOutroWindow(scene.duration_frames, allShots);
     if (brandStartFrame > shot.start_frame && shot.end_frame > brandStartFrame) {
       effectiveShot = {...shot, end_frame: brandStartFrame};
     }
@@ -1145,6 +1150,114 @@ const normalizeResolvedShot = (raw: RawResolvedShot): ResolvedR5Shot => ({
   })),
 });
 
+const clampIntervalToShot = <T extends {start_frame: number; end_frame: number}>(
+  item: T,
+  shotStart: number,
+  shotEnd: number,
+): T => {
+  const origDur = Math.max(1, item.end_frame - item.start_frame);
+  const start = Math.max(shotStart, Math.min(shotEnd - 1, item.start_frame));
+  const end = Math.max(start + 1, Math.min(shotEnd, Math.max(item.end_frame, start + Math.min(origDur, shotEnd - start))));
+  return {...item, start_frame: start, end_frame: end};
+};
+
+/**
+ * Ensures every CreditCard shot receives enough readable time (based on its word count)
+ * by borrowing frames from adjacent non-CreditCard shots in the SAME scene without ever
+ * extending the scene duration or narration. On `brand_outro` scenes, guarantees the
+ * CreditCard finishes its reading window cleanly BEFORE `R5BrandOutroCard` takes over.
+ * Mirrored in Python `src/healthvideo/render/quality.py::_rebalance_credit_card_shots`.
+ */
+export const rebalanceCreditCardShots = (
+  shots: readonly ResolvedR5Shot[],
+  durationFrames: number,
+  isBrandOutro: boolean,
+): ResolvedR5Shot[] => {
+  if (shots.length < 2) {
+    return [...shots];
+  }
+  const creditIndices: number[] = [];
+  for (let i = 0; i < shots.length; i += 1) {
+    if (shots[i].component === 'CreditCard') {
+      creditIndices.push(i);
+    }
+  }
+  if (creditIndices.length === 0) {
+    return [...shots];
+  }
+
+  const brandStartFrame = isBrandOutro
+    ? computeR5BrandOutroWindow(durationFrames, shots).brandStartFrame
+    : durationFrames;
+  const durations = shots.map((s) => Math.max(1, s.end_frame - s.start_frame));
+  const minPreserved = shots.map((s) =>
+    Math.min(Math.max(1, s.end_frame - s.start_frame), CREDIT_MIN_ADJACENT_SHOT_FRAMES),
+  );
+
+  for (const ci of creditIndices) {
+    const startBefore = durations.slice(0, ci).reduce((acc, d) => acc + d, 0);
+    const endBefore = startBefore + durations[ci];
+    const visibleEnd = isBrandOutro ? Math.min(endBefore, brandStartFrame) : endBefore;
+    const minNeeded = computeCreditMinDurationFrames(shots[ci]);
+    const currentVisible = Math.max(0, visibleEnd - startBefore);
+    let deficit = Math.max(0, minNeeded - currentVisible);
+    if (deficit === 0) continue;
+
+    // 1) Borrow from preceding non-CreditCard shots (nearest first) so CreditCard starts earlier.
+    for (let j = ci - 1; j >= 0 && deficit > 0; j -= 1) {
+      if (shots[j].component === 'CreditCard') continue;
+      const spare = Math.max(0, durations[j] - minPreserved[j]);
+      if (spare === 0) continue;
+      const take = Math.min(spare, deficit);
+      durations[j] -= take;
+      durations[ci] += take;
+      deficit -= take;
+    }
+
+    // 2) If still short and not capped by brandStartFrame at endBefore, borrow from following shots.
+    if (deficit > 0 && (!isBrandOutro || endBefore < brandStartFrame)) {
+      const capAfter = isBrandOutro ? Math.max(0, brandStartFrame - endBefore) : deficit;
+      let borrowAfter = Math.min(deficit, capAfter);
+      for (let j = ci + 1; j < shots.length && borrowAfter > 0; j += 1) {
+        if (shots[j].component === 'CreditCard') continue;
+        const spare = Math.max(0, durations[j] - minPreserved[j]);
+        if (spare === 0) continue;
+        const take = Math.min(spare, borrowAfter);
+        durations[j] -= take;
+        durations[ci] += take;
+        borrowAfter -= take;
+      }
+    }
+  }
+
+  let cursor = 0;
+  return shots.map((shot, idx) => {
+    const newStart = cursor;
+    const newEnd = idx === shots.length - 1 ? durationFrames : cursor + durations[idx];
+    cursor = newEnd;
+    if (newStart === shot.start_frame && newEnd === shot.end_frame) {
+      return shot;
+    }
+    const isCredit = shot.component === 'CreditCard';
+    const creditVisibleEnd = isCredit && isBrandOutro
+      ? Math.max(newStart + 1, Math.min(newEnd, brandStartFrame))
+      : newEnd;
+    return {
+      ...shot,
+      start_frame: newStart,
+      end_frame: newEnd,
+      actions: shot.actions.map((a) => clampIntervalToShot(a, newStart, newEnd)),
+      text_windows: shot.text_windows.map((w) => {
+        if (isCredit && w.kind === 'credit') {
+          const maxEnd = Math.min(creditVisibleEnd, newStart + CREDIT_MAX_PAGE_FRAMES);
+          return {...w, start_frame: newStart, end_frame: Math.max(newStart + 1, maxEnd)};
+        }
+        return clampIntervalToShot(w, newStart, newEnd);
+      }),
+    };
+  });
+};
+
 /**
  * Validates all resolved shots on an R5 scene and selects the single primary shot for `frame`.
  * Fails closed with scene and shot IDs on missing data, unknown components, tabs, or invalid bounds.
@@ -1159,10 +1272,10 @@ export const resolveActiveR5Shot = (
   if (!rawShots || rawShots.length === 0) {
     return failShot(scene.id, null, 'missing resolved_shots', 'component.R5ShotScene.missing_shots');
   }
-  const shots: ResolvedR5Shot[] = rawShots.map(normalizeResolvedShot);
+  const normalizedShots: ResolvedR5Shot[] = rawShots.map(normalizeResolvedShot);
 
-  for (let i = 0; i < shots.length; i++) {
-    const shot = shots[i];
+  for (let i = 0; i < normalizedShots.length; i++) {
+    const shot = normalizedShots[i];
     if (!Object.prototype.hasOwnProperty.call(R5_COMPONENT_REGISTRY, shot.component)) {
       failShot(scene.id, shot.id, `unknown R5 component "${String(shot.component)}"`);
     }
@@ -1173,11 +1286,11 @@ export const resolveActiveR5Shot = (
         `invalid frame interval [${shot.start_frame}, ${shot.end_frame})`,
       );
     }
-    if (i > 0 && shot.start_frame < shots[i - 1].end_frame) {
+    if (i > 0 && shot.start_frame < normalizedShots[i - 1].end_frame) {
       failShot(
         scene.id,
         shot.id,
-        `overlapping shot interval [${shot.start_frame}, ${shot.end_frame}) after ${shots[i - 1].id}`,
+        `overlapping shot interval [${shot.start_frame}, ${shot.end_frame}) after ${normalizedShots[i - 1].id}`,
       );
     }
     for (const win of shot.text_windows) {
@@ -1186,6 +1299,12 @@ export const resolveActiveR5Shot = (
       }
     }
   }
+
+  const shots = rebalanceCreditCardShots(
+    normalizedShots,
+    scene.duration_frames,
+    scene.visual === 'brand_outro',
+  );
 
   let activeIndex = shots.findIndex((s) => frame >= s.start_frame && frame < s.end_frame);
   if (activeIndex < 0) {
@@ -1227,15 +1346,35 @@ export type R5BrandOutroWindow = {
 /**
  * Reserves the tail of every R5 `brand_outro` scene (at least 2 seconds and the final frame)
  * for the flat brand card showing the PYH logo and channel name after credits finish.
+ * When a CreditCard shot precedes the brand tail, yields preferred hold down to the 2.0s
+ * minimum if needed so CreditCard gets its full reading window without extending the scene.
  */
-export const computeR5BrandOutroWindow = (durationFrames: number): R5BrandOutroWindow => {
+export const computeR5BrandOutroWindow = (
+  durationFrames: number,
+  shots?: readonly Pick<ResolvedR5Shot, 'component' | 'start_frame' | 'end_frame' | 'text_windows' | 'asset_paths'>[],
+): R5BrandOutroWindow => {
   const safeDuration = Math.max(1, Math.floor(durationFrames));
-  const holdFrames =
+  let holdFrames =
     safeDuration >= 150
       ? R5_BRAND_OUTRO_PREFERRED_HOLD_FRAMES
       : safeDuration >= 100
         ? R5_BRAND_OUTRO_MIN_HOLD_FRAMES + R5_BRAND_OUTRO_FADE_FRAMES
         : Math.min(safeDuration, R5_BRAND_OUTRO_MIN_HOLD_FRAMES);
+
+  if (shots && shots.length > 0 && holdFrames > R5_BRAND_OUTRO_MIN_HOLD_FRAMES) {
+    const creditIndex = shots.findIndex((s) => s.component === 'CreditCard');
+    if (creditIndex >= 0) {
+      const minPreFrames = shots
+        .slice(0, creditIndex)
+        .reduce((acc, s) => acc + Math.min(Math.max(1, s.end_frame - s.start_frame), CREDIT_MIN_ADJACENT_SHOT_FRAMES), 0);
+      const minCreditFrames = computeCreditMinDurationFrames(shots[creditIndex]);
+      const neededBeforeBrand = minPreFrames + minCreditFrames;
+      if (safeDuration - holdFrames < neededBeforeBrand) {
+        holdFrames = Math.max(R5_BRAND_OUTRO_MIN_HOLD_FRAMES, safeDuration - neededBeforeBrand);
+      }
+    }
+  }
+
   const brandStartFrame = Math.max(0, safeDuration - holdFrames);
   const fadeFrames = brandStartFrame === 0 ? 0 : Math.min(R5_BRAND_OUTRO_FADE_FRAMES, holdFrames);
   return {brandStartFrame, holdFrames, fadeFrames};
@@ -1481,7 +1620,7 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
     : 0;
   const hasMascot = Boolean(scene.visual_assets?.some((a) => a.role === 'mascot'));
   const isBrandOutro = scene.visual === 'brand_outro';
-  const brandOutroWindow = isBrandOutro ? computeR5BrandOutroWindow(scene.duration_frames) : null;
+  const brandOutroWindow = isBrandOutro ? computeR5BrandOutroWindow(scene.duration_frames, shots) : null;
   const showBrandOutro = Boolean(brandOutroWindow && effectiveFrame >= brandOutroWindow.brandStartFrame);
   const brandOutroOpacity =
     showBrandOutro && brandOutroWindow

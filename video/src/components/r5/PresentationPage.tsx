@@ -3,7 +3,7 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {IllustrationImg} from '../illustrationVariants';
 import {Captions, shouldRenderCaptions} from '../Captions';
 import {FONT_FAMILY} from '../../fonts';
-import {useLayout, type Box} from '../../layout';
+import {shortsContentSafeBox, useLayout, type Box} from '../../layout';
 import type {Scene} from '../../types';
 import {formatDisplayText, isDuplicateOrNearDuplicateLine} from './displayText';
 import {
@@ -108,37 +108,39 @@ export const computePresentationPageGeometry = (
   const titleChars = Array.from(page.title ?? '').length;
 
   if (portrait) {
-    const paddingX = 44;
-    const width = layout.frame.width - paddingX * 2; // 992px
+    // FX.20: Keep 9:16 header, split illustration, cards, and footer strictly inside the project's
+    // vertical safe zone (top >= 15% = 288px, left >= 60px, right >= SHORTS_RIGHT_SAFE_MARGIN = 148px,
+    // bottom <= r5PortraitContentBottom).
+    const safe = shortsContentSafeBox(layout);
     const contentBottom = r5PortraitContentBottom(layout);
     const footerHeight = hasFooter ? 92 : 0;
     const footerGap = hasFooter ? 16 : 0;
     const footerTop = contentBottom - footerHeight;
     const bodyBottom = hasFooter ? footerTop - footerGap : contentBottom - 8;
 
-    const kickerBox: Box = {left: paddingX, top: 72, width, height: 46};
-    const titleBox: Box = {left: paddingX, top: 124, width, height: 136};
-    const dividerBox: Box = {left: paddingX, top: 268, width, height: 4};
-    const bodyTop = 286;
-    const availableBodyH = Math.max(420, bodyBottom - bodyTop);
+    const kickerBox: Box = {left: safe.left, top: safe.top, width: safe.width, height: 42};
+    const titleBox: Box = {left: safe.left, top: safe.top + 48, width: safe.width, height: 126};
+    const dividerBox: Box = {left: safe.left, top: safe.top + 180, width: safe.width, height: 4};
+    const bodyTop = safe.top + 196;
+    const availableBodyH = Math.max(360, bodyBottom - bodyTop);
 
     const splitImageBox: Box | null = isSplit
       ? {
-          left: paddingX,
+          left: safe.left,
           top: bodyTop,
-          width,
+          width: safe.width,
           height: hasFooter
-            ? Math.min(440, Math.round(availableBodyH * 0.48))
-            : Math.min(520, Math.round(availableBodyH * 0.53)),
+            ? Math.min(320, Math.round(availableBodyH * 0.44))
+            : Math.min(370, Math.round(availableBodyH * 0.46)),
         }
       : null;
 
     const listTop = splitImageBox ? splitImageBox.top + splitImageBox.height + 16 : bodyTop;
     const listBox: Box = {
-      left: paddingX,
+      left: safe.left,
       top: listTop,
-      width,
-      height: Math.max(280, bodyBottom - listTop),
+      width: safe.width,
+      height: Math.max(240, bodyBottom - listTop),
     };
 
     const cardMetrics = getPresentationCardStyleMetrics(true, page.layoutKind, lineCount);
@@ -152,15 +154,15 @@ export const computePresentationPageGeometry = (
       listBox,
       footerBox: hasFooter
         ? {
-            left: paddingX,
+            left: safe.left,
             top: footerTop,
-            width,
+            width: safe.width,
             height: footerHeight,
           }
         : null,
       mascotBox: null, // Never float mascot on 9:16
       kickerFontSize: PRESENTATION_MIN_SECONDARY_FONT_16X9,
-      titleFontSize: titleChars > 56 ? 50 : 54,
+      titleFontSize: titleChars > 52 ? 46 : 50,
       bodyFontSize: cardMetrics.bodyFontSize,
       footerBadgeFontSize: 28,
       footerTextFontSize: 34,

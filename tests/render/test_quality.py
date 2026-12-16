@@ -303,3 +303,220 @@ def test_zero_length_aligned_word_inside_scene_resolves():
              s.shots[1].model_copy(update={"start": boundary}))
     b = b.model_copy(update={"scenes": (s.model_copy(update={"words": words, "shots": shots}),)})
     assert resolve_r5_shots(b).scenes[0].resolved_shots[0].end_frame == 300
+
+
+def test_fx20_partition_splits_licensed_storyshot_and_distinct_fresh_illustrations():
+    from healthvideo.render.quality import _partition_presentation_layout
+
+    start = {"kind": "scene_start"}
+    end = {"kind": "scene_end"}
+    contract = {
+        "questions": [
+            {"id": "Q1", "text": "Câu hỏi 1?", "hook_line_id": "N01", "answer_line_ids": ["N01", "N02", "N59", "N60"]},
+            {"id": "Q2", "text": "Câu hỏi 2?", "hook_line_id": "N59", "answer_line_ids": ["N59", "N60"]},
+        ],
+        "blocks": [
+            {
+                "id": "B1",
+                "line_ids": ["N01", "N02", "N59", "N60"],
+                "question_ids": ["Q1", "Q2"],
+                "takeaway_line_id": "N60",
+                "professional_update": True,
+            },
+        ],
+    }
+    sb = R5RuntimeStoryboard.model_validate({
+        "title": "FX20 page boundaries",
+        "format_profile": "youtube_long",
+        "quality_profile": "r5_v1",
+        "estimated": True,
+        "chapters": [{"id": "CH01", "title": "Chương 1"}],
+        "r5_contract": contract,
+        "scenes": [
+            {
+                "id": "S01", "chapter_id": "CH01", "start_frame": 0, "duration_frames": 159,
+                "narration": "Cảnh một có hình minh họa riêng.", "script_line_id": "N01",
+                "visual": "whiteboard", "on_screen_text": "Cảnh một",
+                "visual_assets": [{"path": "assets/illustrations/s01.png", "role": "whiteboard"}],
+                "shots": [{
+                    "id": "S01_SH01", "kind": "story", "tier": None, "component": "StoryShot",
+                    "asset_paths": ["assets/illustrations/s01.png"], "question_ids": ["Q1"],
+                    "start": start, "end": end, "actions": [], "text_windows": [],
+                }],
+            },
+            {
+                "id": "S02", "chapter_id": "CH01", "start_frame": 159, "duration_frames": 123,
+                "narration": "Cảnh hai dùng hình giải phẫu có phép.", "script_line_id": "N02",
+                "visual": "whiteboard", "on_screen_text": "Cảnh hai giải phẫu",
+                "visual_assets": [{"path": "assets/r5/servier-skin-cross-section.png", "role": "whiteboard"}],
+                "shots": [{
+                    "id": "S02_SH01", "kind": "story", "tier": None, "component": "StoryShot",
+                    "asset_paths": ["assets/r5/servier-skin-cross-section.png"], "question_ids": ["Q1"],
+                    "start": start, "end": end, "actions": [], "text_windows": [],
+                }],
+            },
+            {
+                "id": "S59", "chapter_id": "CH01", "start_frame": 282, "duration_frames": 121,
+                "narration": "Qua 72 giờ vẫn đi khám để theo dõi.", "script_line_id": "N59",
+                "visual": "whiteboard", "on_screen_text": "Qua 72 giờ: vẫn đi khám",
+                "visual_assets": [{"path": "assets/illustrations/s59.png", "role": "whiteboard"}],
+                "shots": [{
+                    "id": "S59_SH01", "kind": "story", "tier": None, "component": "StoryShot",
+                    "asset_paths": ["assets/illustrations/s59.png"], "question_ids": ["Q1"],
+                    "start": start, "end": end, "actions": [], "text_windows": [],
+                }],
+            },
+            {
+                "id": "S60", "chapter_id": "CH01", "start_frame": 403, "duration_frames": 116,
+                "narration": "Nếu được kê thuốc, uống đủ 28 ngày liên tục.", "script_line_id": "N60",
+                "visual": "whiteboard", "on_screen_text": "Uống đủ 28 ngày liên tục.",
+                "visual_assets": [{"path": "assets/illustrations/s60.png", "role": "whiteboard"}],
+                "shots": [{
+                    "id": "S60_SH01", "kind": "recap", "tier": None, "component": "TakeawayCard",
+                    "asset_paths": ["assets/illustrations/s60.png"], "question_ids": ["Q1"],
+                    "start": start, "end": end, "actions": [],
+                    "text_windows": [{"kind": "takeaway", "text": "Uống đủ 28 ngày liên tục.", "start": start, "end": end}],
+                }],
+            },
+        ],
+    })
+    resolved = resolve_r5_shots(sb)
+    layout, text_segs = _partition_presentation_layout(resolved, 519)
+    # S01 is its own slice (single-shot isolated before non-pageable S02), S02 is its own licensed slice,
+    # S59 and S60 each get their own split page (never merged across distinct fresh illustrations).
+    summary = [
+        (item[0], item[1].id if item[0] == "slice" else "+".join(c.scene.id for c in item[1]))
+        for item in layout
+    ]
+    assert summary == [("slice", "S01"), ("slice", "S02"), ("page", "S59"), ("page", "S60")]
+    assert text_segs == []
+
+
+def test_fx20_credit_card_rebalances_duration_within_scene_and_matches_ts_constants():
+    import re
+
+    from healthvideo.qa.safe_zone import SAFE_ZONE_9X16
+    from healthvideo.render.quality import (
+        CREDIT_BASE_SETTLE_SECONDS,
+        CREDIT_MAX_READ_SECONDS,
+        CREDIT_MIN_ADJACENT_SHOT_FRAMES,
+        CREDIT_MIN_READ_SECONDS,
+        CREDIT_WORDS_PER_SECOND,
+        R5_BRAND_OUTRO_MIN_HOLD_FRAMES,
+        _brand_outro_start_frame,
+        compute_credit_min_duration_frames,
+    )
+
+    credit_text = (
+        "Hình y khoa: Servier Medical Art (CC BY 4.0, https://smart.servier.com/); "
+        "NIAID Visual & Medical Arts (Public Domain, https://bioart.niaid.nih.gov/)."
+    )
+    words = [
+        {"text": "a", "start_frame": 0, "end_frame": 76},
+        {"text": "b", "start_frame": 76, "end_frame": 197},
+        {"text": "c", "start_frame": 197, "end_frame": 255},
+    ]
+    contract = {
+        "questions": [
+            {"id": "Q1", "text": "Câu hỏi 1?", "hook_line_id": "N89", "answer_line_ids": ["N89"]},
+            {"id": "Q2", "text": "Câu hỏi 2?", "hook_line_id": "N89", "answer_line_ids": ["N89"]},
+        ],
+        "blocks": [
+            {
+                "id": "B1",
+                "line_ids": ["N89"],
+                "question_ids": ["Q1", "Q2"],
+                "takeaway_line_id": "N89",
+                "professional_update": True,
+            },
+        ],
+    }
+    sb = Storyboard.model_validate({
+        "title": "FX20 S89 CreditCard",
+        "format_profile": "youtube_long",
+        "quality_profile": "r5_v1",
+        "chapters": [{"id": "CH01", "title": "Chương 1"}],
+        "r5_contract": contract,
+        "scenes": [{
+            "id": "S89", "chapter_id": "CH01", "start_frame": 0, "duration_frames": 255,
+            "narration": "a b c", "script_line_id": "N89",
+            "visual": "brand_outro", "words": words,
+            "shots": [
+                {
+                    "id": "S89_SH01", "kind": "story", "tier": None, "component": "StoryShot",
+                    "asset_paths": [], "question_ids": ["Q1"],
+                    "start": {"kind": "scene_start"}, "end": {"kind": "phrase", "line_id": "N89", "phrase": "b"},
+                    "actions": [], "text_windows": [],
+                },
+                {
+                    "id": "S89_SH02", "kind": "story", "tier": None, "component": "StoryShot",
+                    "asset_paths": [], "question_ids": ["Q1"],
+                    "start": {"kind": "phrase", "line_id": "N89", "phrase": "b"},
+                    "end": {"kind": "phrase", "line_id": "N89", "phrase": "c"},
+                    "actions": [], "text_windows": [],
+                },
+                {
+                    "id": "S89_SH03", "kind": "story", "tier": None, "component": "CreditCard",
+                    "asset_paths": ["assets/r5/servier-skin-cross-section.png"], "question_ids": ["Q1"],
+                    "start": {"kind": "phrase", "line_id": "N89", "phrase": "c"}, "end": {"kind": "scene_end"},
+                    "actions": [],
+                    "text_windows": [{
+                        "kind": "credit", "text": credit_text,
+                        "start": {"kind": "phrase", "line_id": "N89", "phrase": "c"}, "end": {"kind": "scene_end"},
+                    }],
+                },
+            ],
+        }],
+    })
+    resolved = resolve_r5_shots(sb)
+    s89 = resolved.scenes[0]
+    assert s89.duration_frames == 255
+    sh1, sh2, sh3 = s89.resolved_shots
+    brand_start = _brand_outro_start_frame(s89.duration_frames, s89.resolved_shots)
+    assert s89.duration_frames - brand_start >= R5_BRAND_OUTRO_MIN_HOLD_FRAMES
+    assert sh1.start_frame == 0 and sh1.end_frame - sh1.start_frame >= CREDIT_MIN_ADJACENT_SHOT_FRAMES
+    assert sh2.start_frame == sh1.end_frame and sh2.end_frame - sh2.start_frame >= CREDIT_MIN_ADJACENT_SHOT_FRAMES
+    assert sh3.start_frame == sh2.end_frame and sh3.end_frame == 255
+    assert brand_start - sh3.start_frame >= int(CREDIT_MIN_READ_SECONDS * 30)
+    assert compute_credit_min_duration_frames(sh3) == 138
+    assert sh3.text_windows[0].end_frame - sh3.text_windows[0].start_frame <= int(CREDIT_MAX_READ_SECONDS * 30)
+
+    # FX.20 vòng sửa 1: mandatory CreditCard attribution does not inflate D1 text-only screen fraction
+    # even when extended by borrowing from adjacent visual shots.
+    from healthvideo.render.quality import screen_text_only_segments
+
+    s89_segs = screen_text_only_segments(sb)
+    assert all(seg.kind != "slice:CreditCard" for seg in s89_segs)
+    assert sum(seg.duration_frames for seg in s89_segs) == sh1.end_frame - sh1.start_frame + sh2.end_frame - sh2.start_frame
+    visual_plus_credit = sb.model_copy(
+        update={
+            "scenes": (
+                sb.scenes[0].model_copy(
+                    update={
+                        "visual": "whiteboard",
+                        "shots": (
+                            sb.scenes[0].shots[0].model_copy(update={"component": "ZoomChain", "tier": "Cơ quan"}),
+                            sb.scenes[0].shots[1].model_copy(update={"component": "ZoomChain", "tier": "Tế bào"}),
+                            sb.scenes[0].shots[2],
+                        ),
+                    }
+                ),
+            )
+        }
+    )
+    visual_report = measure_r5_quality(visual_plus_credit)
+    assert visual_report.numerator_frames == 0
+    assert screen_text_only_segments(visual_plus_credit) == ()
+
+    # TS <-> Python parity check for FX.20 constants (CreditCard + 9:16 safe-zone)
+    cc_ts = Path("video/src/components/r5/CreditCard.tsx").read_text(encoding="utf-8")
+    cc_consts = dict(re.findall(r"export const (CREDIT_\w+) = ([\d.]+);", cc_ts))
+    assert float(cc_consts["CREDIT_MIN_READ_SECONDS"]) == CREDIT_MIN_READ_SECONDS
+    assert float(cc_consts["CREDIT_BASE_SETTLE_SECONDS"]) == CREDIT_BASE_SETTLE_SECONDS
+    assert float(cc_consts["CREDIT_WORDS_PER_SECOND"]) == CREDIT_WORDS_PER_SECOND
+
+    layout_ts = Path("video/src/layout.ts").read_text(encoding="utf-8")
+    layout_consts = dict(re.findall(r"export const (SHORTS_\w+) = ([\d.]+);", layout_ts))
+    assert round(float(layout_consts["SHORTS_TOP_SAFE_RATIO"]) * SAFE_ZONE_9X16.height) == SAFE_ZONE_9X16.top_margin_px
+    assert int(layout_consts["SHORTS_LEFT_SAFE_MARGIN"]) == SAFE_ZONE_9X16.left_margin_px
+    assert int(layout_consts["SHORTS_RIGHT_SAFE_MARGIN"]) >= SAFE_ZONE_9X16.right_margin_px

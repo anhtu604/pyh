@@ -1,4 +1,4 @@
-import {LAYOUTS, type FrameLayout} from '../../layout';
+import {LAYOUTS, shortsContentSafeBox, type FrameLayout} from '../../layout';
 import {r5PortraitContentBottom} from './ScaleChain';
 
 export const PRESENTATION_MIN_TITLE_FONT_16X9 = 56;
@@ -168,24 +168,23 @@ export const getPresentationListBoxDimensions = (
   const isSplit = layoutKind === 'split';
 
   if (portrait) {
-    const paddingX = 44;
-    const width = layout.frame.width - paddingX * 2; // 992px
+    const safe = shortsContentSafeBox(layout);
     const contentBottom = r5PortraitContentBottom(layout);
     const footerHeight = hasFooter ? 92 : 0;
     const footerGap = hasFooter ? 16 : 0;
     const footerTop = contentBottom - footerHeight;
     const bodyBottom = hasFooter ? footerTop - footerGap : contentBottom - 8;
-    const bodyTop = 286;
-    const availableBodyH = Math.max(420, bodyBottom - bodyTop);
+    const bodyTop = safe.top + 196;
+    const availableBodyH = Math.max(360, bodyBottom - bodyTop);
     const splitImageH = isSplit
       ? hasFooter
-        ? Math.min(440, Math.round(availableBodyH * 0.48))
-        : Math.min(520, Math.round(availableBodyH * 0.53))
+        ? Math.min(320, Math.round(availableBodyH * 0.44))
+        : Math.min(370, Math.round(availableBodyH * 0.46))
       : 0;
     const listTop = isSplit ? bodyTop + splitImageH + 16 : bodyTop;
     return {
-      width,
-      height: Math.max(280, bodyBottom - listTop),
+      width: safe.width,
+      height: Math.max(240, bodyBottom - listTop),
     };
   }
 

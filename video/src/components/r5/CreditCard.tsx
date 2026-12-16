@@ -18,6 +18,44 @@ import {
 export const CREDIT_MAX_PAGE_SECONDS = D1_MAX_TEXT_SECONDS;
 export const CREDIT_MAX_PAGE_FRAMES = CREDIT_MAX_PAGE_SECONDS * R5_FPS;
 
+/** Minimum on-screen reading duration policy for CreditCard shots (FX.20).
+ * Mirrored in Python `src/healthvideo/render/quality.py` (mandatory attribution:
+ * bounded by CREDIT_MAX_READ_SECONDS / D1_MAX_TEXT_SECONDS, excluded from D1
+ * text-only screen fraction so readable credit holds never trip the 15% cap). */
+export const CREDIT_MIN_READ_SECONDS = 3.5;
+export const CREDIT_MAX_READ_SECONDS = CREDIT_MAX_PAGE_SECONDS;
+export const CREDIT_BASE_SETTLE_SECONDS = 1.0;
+export const CREDIT_WORDS_PER_SECOND = 5.0;
+export const CREDIT_FALLBACK_WORDS_PER_ASSET = 6;
+export const CREDIT_MIN_ADJACENT_SHOT_FRAMES = R5_FPS; // 1.0s minimum preserved on borrowed adjacent shots
+
+export const countCreditCardWords = (
+  shot: Pick<ResolvedR5Shot, 'text_windows' | 'asset_paths'>,
+): number => {
+  const creditText = shot.text_windows
+    .filter((w) => w.kind === 'credit')
+    .map((w) => w.text.trim())
+    .filter(Boolean)
+    .join(' ');
+  if (creditText) {
+    return creditText.split(/\s+/).filter(Boolean).length;
+  }
+  const uniqueAssets = new Set(shot.asset_paths).size;
+  return Math.min(uniqueAssets, 3) * CREDIT_FALLBACK_WORDS_PER_ASSET;
+};
+
+export const computeCreditMinDurationFrames = (
+  shot: Pick<ResolvedR5Shot, 'text_windows' | 'asset_paths'>,
+  fps = R5_FPS,
+): number => {
+  const words = countCreditCardWords(shot);
+  const seconds = Math.max(
+    CREDIT_MIN_READ_SECONDS,
+    Math.min(CREDIT_MAX_READ_SECONDS, CREDIT_BASE_SETTLE_SECONDS + words / CREDIT_WORDS_PER_SECOND),
+  );
+  return Math.ceil(seconds * fps);
+};
+
 const KNOWN_ASSET_DISPLAY_NAMES_VI: Readonly<Record<string, string>> = {
   'servier-liver-gallbladder': 'Hình giải phẫu gan và túi mật — Servier Medical Art',
   'servier-kidney-section': 'Hình mặt cắt dọc thận — Servier Medical Art',

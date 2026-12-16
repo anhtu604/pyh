@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from math import ceil
+from typing import Any
 
 from pydantic import Field
 
@@ -171,7 +172,10 @@ def _resolve(board: Storyboard) -> tuple[Storyboard, list[_Issue]]:
         if end != scene.duration_frames:
             issues.append(_issue(scene, scene.shots[-1].id if scene.shots else "*", end,
                                  scene.duration_frames, "shots must cover scene end"))
-        scenes.append(scene.model_copy(update={"resolved_shots": tuple(resolved)}))
+            resolved_tuple = tuple(resolved)
+        else:
+            resolved_tuple = _rebalance_credit_card_shots(scene, tuple(resolved))
+        scenes.append(scene.model_copy(update={"resolved_shots": resolved_tuple}))
     return board.model_copy(update={"scenes": tuple(scenes)}), issues
 
 
@@ -218,6 +222,7 @@ def causal_actions(shot: ResolvedR5Shot) -> tuple[ResolvedR5Action, ...]:
 
 
 _NON_ANATOMY_ILLUSTRATION_PREFIX = "assets/illustrations/"
+_BRAND_ASSET_PREFIX = "assets/brand/"
 _FALLBACK_KEYPOINT_ILLUSTRATION_PATHS = frozenset({
     "assets/illustrations/medical-literature-stack.png",
 })
@@ -235,6 +240,157 @@ _MAX_LINES_LIST_16X9 = 5
 _MAX_LINES_SPLIT_16X9 = 4
 _MAX_LINES_LIST_9X16 = 4
 _MAX_LINES_SPLIT_9X16 = 3
+
+# Mirror of video/src/components/r5/CreditCard.tsx + video/src/scenes/R5ShotScene.tsx (FX.20).
+CREDIT_MIN_READ_SECONDS = 3.5
+CREDIT_MAX_READ_SECONDS = float(D1_MAX_TEXT_SECONDS)
+CREDIT_BASE_SETTLE_SECONDS = 1.0
+CREDIT_WORDS_PER_SECOND = 5.0
+CREDIT_FALLBACK_WORDS_PER_ASSET = 6
+CREDIT_MIN_ADJACENT_SHOT_FRAMES = 30
+R5_BRAND_OUTRO_MIN_HOLD_FRAMES = 60
+R5_BRAND_OUTRO_PREFERRED_HOLD_FRAMES = 90
+R5_BRAND_OUTRO_FADE_FRAMES = 10
+
+
+def count_credit_card_words(shot: ResolvedR5Shot) -> int:
+    """Count readable words on a CreditCard shot (mirrors CreditCard.tsx:countCreditCardWords)."""
+    credit_text = " ".join(
+        w.text.strip() for w in shot.text_windows if w.kind == "credit" and w.text.strip()
+    )
+    if credit_text:
+        return len(credit_text.split())
+    return min(len(set(shot.asset_paths)), 3) * CREDIT_FALLBACK_WORDS_PER_ASSET
+
+
+def compute_credit_min_duration_frames(shot: ResolvedR5Shot, fps: int = 30) -> int:
+    """Minimum reading duration in frames for a CreditCard shot (mirrors CreditCard.tsx)."""
+    words = count_credit_card_words(shot)
+    seconds = max(
+        CREDIT_MIN_READ_SECONDS,
+        min(CREDIT_MAX_READ_SECONDS, CREDIT_BASE_SETTLE_SECONDS + words / CREDIT_WORDS_PER_SECOND),
+    )
+    return ceil(seconds * fps)
+
+
+def _brand_outro_start_frame(duration_frames: int, shots: tuple[ResolvedR5Shot, ...]) -> int:
+    safe_duration = max(1, int(duration_frames))
+    if safe_duration >= 150:
+        hold = R5_BRAND_OUTRO_PREFERRED_HOLD_FRAMES
+    elif safe_duration >= 100:
+        hold = R5_BRAND_OUTRO_MIN_HOLD_FRAMES + R5_BRAND_OUTRO_FADE_FRAMES
+    else:
+        hold = min(safe_duration, R5_BRAND_OUTRO_MIN_HOLD_FRAMES)
+    if shots and hold > R5_BRAND_OUTRO_MIN_HOLD_FRAMES:
+        credit_index = next((i for i, s in enumerate(shots) if s.component == "CreditCard"), -1)
+        if credit_index >= 0:
+            min_pre = sum(
+                min(max(1, s.end_frame - s.start_frame), CREDIT_MIN_ADJACENT_SHOT_FRAMES)
+                for s in shots[:credit_index]
+            )
+            needed_before_brand = min_pre + compute_credit_min_duration_frames(shots[credit_index])
+            if safe_duration - hold < needed_before_brand:
+                hold = max(R5_BRAND_OUTRO_MIN_HOLD_FRAMES, safe_duration - needed_before_brand)
+    return max(0, safe_duration - hold)
+
+
+def _clamp_interval_to_shot(item: Any, shot_start: int, shot_end: int) -> Any:
+    orig_dur = max(1, item.end_frame - item.start_frame)
+    start = max(shot_start, min(shot_end - 1, item.start_frame))
+    end = max(start + 1, min(shot_end, max(item.end_frame, start + min(orig_dur, shot_end - start))))
+    return item.model_copy(update={"start_frame": start, "end_frame": end})
+
+
+def _rebalance_credit_card_shots(
+    scene: Scene,
+    shots: tuple[ResolvedR5Shot, ...],
+) -> tuple[ResolvedR5Shot, ...]:
+    """Mirror R5ShotScene.tsx:rebalanceCreditCardShots without extending scene duration."""
+    if len(shots) < 2:
+        return shots
+    credit_indices = [i for i, s in enumerate(shots) if s.component == "CreditCard"]
+    if not credit_indices:
+        return shots
+    is_brand_outro = scene.visual == "brand_outro"
+    duration_frames = scene.duration_frames
+    brand_start = _brand_outro_start_frame(duration_frames, shots) if is_brand_outro else duration_frames
+    durations = [max(1, s.end_frame - s.start_frame) for s in shots]
+    min_preserved = [min(d, CREDIT_MIN_ADJACENT_SHOT_FRAMES) for d in durations]
+
+    for ci in credit_indices:
+        start_before = sum(durations[:ci])
+        end_before = start_before + durations[ci]
+        visible_end = min(end_before, brand_start) if is_brand_outro else end_before
+        min_needed = compute_credit_min_duration_frames(shots[ci])
+        current_visible = max(0, visible_end - start_before)
+        deficit = max(0, min_needed - current_visible)
+        if deficit == 0:
+            continue
+        for j in range(ci - 1, -1, -1):
+            if deficit <= 0:
+                break
+            if shots[j].component == "CreditCard":
+                continue
+            spare = max(0, durations[j] - min_preserved[j])
+            if spare == 0:
+                continue
+            take = min(spare, deficit)
+            durations[j] -= take
+            durations[ci] += take
+            deficit -= take
+        if deficit > 0 and (not is_brand_outro or end_before < brand_start):
+            cap_after = max(0, brand_start - end_before) if is_brand_outro else deficit
+            borrow_after = min(deficit, cap_after)
+            for j in range(ci + 1, len(shots)):
+                if borrow_after <= 0:
+                    break
+                if shots[j].component == "CreditCard":
+                    continue
+                spare = max(0, durations[j] - min_preserved[j])
+                if spare == 0:
+                    continue
+                take = min(spare, borrow_after)
+                durations[j] -= take
+                durations[ci] += take
+                borrow_after -= take
+
+    cursor = 0
+    rebuilt: list[ResolvedR5Shot] = []
+    max_credit_frames = D1_MAX_TEXT_SECONDS * 30
+    for idx, shot in enumerate(shots):
+        new_start = cursor
+        new_end = duration_frames if idx == len(shots) - 1 else cursor + durations[idx]
+        cursor = new_end
+        if new_start == shot.start_frame and new_end == shot.end_frame:
+            rebuilt.append(shot)
+            continue
+        is_credit = shot.component == "CreditCard"
+        credit_visible_end = (
+            max(new_start + 1, min(new_end, brand_start)) if is_credit and is_brand_outro else new_end
+        )
+        new_actions = tuple(_clamp_interval_to_shot(a, new_start, new_end) for a in shot.actions)
+        new_windows = tuple(
+            w.model_copy(
+                update={
+                    "start_frame": new_start,
+                    "end_frame": max(new_start + 1, min(credit_visible_end, new_start + max_credit_frames)),
+                }
+            )
+            if is_credit and w.kind == "credit"
+            else _clamp_interval_to_shot(w, new_start, new_end)
+            for w in shot.text_windows
+        )
+        rebuilt.append(
+            shot.model_copy(
+                update={
+                    "start_frame": new_start,
+                    "end_frame": new_end,
+                    "actions": new_actions,
+                    "text_windows": new_windows,
+                }
+            )
+        )
+    return tuple(rebuilt)
 
 
 @dataclass(frozen=True)
@@ -295,6 +451,28 @@ def _is_scale_chain_keypoint(scene: Scene, shot: ResolvedR5Shot) -> bool:
     )
 
 
+def _is_licensed_non_illustration_path(path: str) -> bool:
+    return bool(
+        path
+        and path == path.strip()
+        and _SAFE_RELATIVE_ASSET_PATH_RE.match(path)
+        and not path.startswith(_NON_ANATOMY_ILLUSTRATION_PREFIX)
+        and not path.startswith(_BRAND_ASSET_PREFIX)
+    )
+
+
+def _has_licensed_non_illustration_asset(scene: Scene, shot: ResolvedR5Shot) -> bool:
+    if any(_is_licensed_non_illustration_path(path) for path in shot.asset_paths):
+        return True
+    has_shot_illus = any(path.startswith(_NON_ANATOMY_ILLUSTRATION_PREFIX) for path in shot.asset_paths)
+    if not has_shot_illus:
+        return any(
+            asset.role in {"whiteboard", "illustration"} and _is_licensed_non_illustration_path(asset.path)
+            for asset in scene.visual_assets
+        )
+    return False
+
+
 def _is_pageable_r5_shot(scene: Scene, shot: ResolvedR5Shot) -> bool:
     """Mirror video/src/components/r5/presentationPages.ts:isPageableR5Shot."""
     if scene.visual in {"anatomy_3d", "brand_outro"}:
@@ -310,7 +488,9 @@ def _is_pageable_r5_shot(scene: Scene, shot: ResolvedR5Shot) -> bool:
             scene.narration,
         )
         return mode == "key_point_card"
-    return shot.component in {"StoryShot", "TakeawayCard"}
+    if shot.component in {"StoryShot", "TakeawayCard"}:
+        return not _has_licensed_non_illustration_asset(scene, shot)
+    return False
 
 
 def _get_shot_illustration_path(
@@ -408,12 +588,13 @@ def _partition_presentation_layout(
     - Counted as text-only: full-frame list PresentationPages (no illustration),
       standalone/suppressed TakeawayCard and StoryShot KeyPointCard fallbacks,
       ReferenceDistribution shots rendered as key_point_card, ScaleChain shots
-      falling back to key_point_card, CreditCard shots, VnLabSheet large-text
-      windows, and large-text windows on ScaleChain shots without an anatomy
-      diagram.
+      falling back to key_point_card, VnLabSheet large-text windows, and
+      large-text windows on ScaleChain shots without an anatomy diagram.
     - Not counted as text-only: split PresentationPages with a fresh illustration
       (~45% width), ReferenceDistribution forest_plot / venn_overlap / distribution
       charts, ScaleChain with an anatomy diagram, ZoomChain, R5LiverLeakSignature,
+      CreditCard (mandatory copyright/license attribution, not text substituting
+      for a visual; credit text windows remain capped at D1_MAX_TEXT_SECONDS),
       StoryShot/TakeawayCard displaying a fresh stage illustration, and anatomy_3d.
     """
     suppressed_by_scene = _compute_repeated_illustration_map(resolved.scenes)
@@ -491,10 +672,12 @@ def _partition_presentation_layout(
             if not 0 <= sf < ef <= denominator:
                 continue
             comp = sh.component
-            if comp in {"ZoomChain", "R5LiverLeakSignature"}:
-                continue
-            if comp == "CreditCard":
-                text_segments.append(ScreenTextSegment("slice:CreditCard", (scene.id,), sf, ef))
+            if comp in {"ZoomChain", "R5LiverLeakSignature", "CreditCard"}:
+                # CreditCard displays mandatory license/source attribution rather than
+                # text substituting for an illustration, so guaranteeing readable credit
+                # duration (FX.20) must not inflate the D1 text-only screen fraction.
+                # Per-window credit caps (<= D1_MAX_TEXT_SECONDS) and r5.in_scene_credit
+                # still apply in measure_r5_quality / quality_standards.
                 continue
             if comp == "ReferenceDistribution":
                 mode = select_reference_distribution_mode(
@@ -599,6 +782,14 @@ def _partition_presentation_layout(
                 if group[-1].is_block_takeaway:
                     break
 
+                # FX.20: Never merge across a scene boundary when both sides carry distinct fresh illustrations.
+                if (
+                    active_fresh
+                    and next_chunk.fresh_illustration_path
+                    and next_chunk.fresh_illustration_path != active_fresh
+                ):
+                    break
+
                 is_next_trailing_short = (
                     next_chunk.duration_frames < _MIN_PRESENTATION_PAGE_FRAMES
                     and (next_chunk.is_block_takeaway or group_end == len(run) - 1)
@@ -618,7 +809,7 @@ def _partition_presentation_layout(
 
                 if (
                     is_next_trailing_short
-                    and (not next_chunk.fresh_illustration_path or next_chunk.duration_frames < _MIN_PRESENTATION_PAGE_FRAMES)
+                    and not next_chunk.fresh_illustration_path
                     and group_line_est <= cap_lines
                 ):
                     group.append(next_chunk)
@@ -663,6 +854,21 @@ def _partition_presentation_layout(
                     continue
 
                 break
+
+            is_unmerged_short_partial_scene = (
+                len(group) == 1
+                and group[0].duration_frames < _MIN_PRESENTATION_PAGE_FRAMES
+                and (
+                    group[0].start_frame != group[0].scene.start_frame
+                    or group[0].end_frame != group[0].scene.start_frame + group[0].scene.duration_frames
+                )
+            )
+            if is_unmerged_short_partial_scene:
+                only = group[0]
+                out.append(("slice", only.scene, only.shots))
+                _emit_slice_shots(only.scene, only.shots)
+                group_start = group_end
+                continue
 
             page_illus = _choose_page_illustration(group)
             out.append(("page", tuple(group), max_lines_split if page_illus else max_lines_list))
@@ -712,14 +918,16 @@ def measure_r5_quality(board: Storyboard) -> QualityReport:
       standalone/suppressed ``TakeawayCard`` and ``StoryShot`` (``KeyPointCard``
       fallback), ``ReferenceDistribution`` in ``key_point_card`` mode when not
       absorbed into a split page, ``ScaleChain`` falling back to ``key_point_card``,
-      ``CreditCard``, ``VnLabSheet`` large-text windows, and large-text windows on
-      ``ScaleChain`` shots lacking an anatomy diagram.
-    - Visual-dominant frames NOT counted as text-only:
+      ``VnLabSheet`` large-text windows, and large-text windows on ``ScaleChain``
+      shots lacking an anatomy diagram.
+    - Visual-dominant or mandatory-attribution frames NOT counted as text-only:
       ``PresentationPage`` in ``split`` layout (~45% width fresh illustration),
       ``ReferenceDistribution`` in ``forest_plot`` / ``venn_overlap`` /
       ``distribution`` mode, ``ScaleChain`` with an anatomy diagram, ``ZoomChain``,
-      ``R5LiverLeakSignature``, ``StoryShot`` / ``TakeawayCard`` with a fresh
-      stage illustration, and ``anatomy_3d`` scenes.
+      ``R5LiverLeakSignature``, ``CreditCard`` (mandatory license attribution;
+      credit text windows remain capped at ``D1_MAX_TEXT_SECONDS``),
+      ``StoryShot`` / ``TakeawayCard`` with a fresh stage illustration, and
+      ``anatomy_3d`` scenes.
     """
     board = long_form_storyboard(board)
     if board.quality_profile != "r5_v1":

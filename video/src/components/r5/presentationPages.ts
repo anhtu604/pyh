@@ -15,6 +15,25 @@ import {selectReferenceDistributionMode} from './ReferenceDistribution';
 import {isValidRelativeAssetPath} from './TakeawayCard';
 
 const NON_ANATOMY_ILLUSTRATION_PREFIX = 'assets/illustrations/';
+const BRAND_ASSET_PREFIX = 'assets/brand/';
+
+const isLicensedNonIllustrationPath = (path: string): boolean =>
+  isValidRelativeAssetPath(path) &&
+  !path.startsWith(NON_ANATOMY_ILLUSTRATION_PREFIX) &&
+  !path.startsWith(BRAND_ASSET_PREFIX);
+
+const hasLicensedNonIllustrationAsset = (scene: Scene, shot: ResolvedR5Shot): boolean => {
+  if (shot.asset_paths.some(isLicensedNonIllustrationPath)) {
+    return true;
+  }
+  const hasShotIllus = shot.asset_paths.some((p) => p.startsWith(NON_ANATOMY_ILLUSTRATION_PREFIX));
+  if (!hasShotIllus) {
+    return (scene.visual_assets ?? []).some(
+      (a) => a.role === 'whiteboard' && isLicensedNonIllustrationPath(a.path),
+    );
+  }
+  return false;
+};
 
 export const MIN_PRESENTATION_PAGE_FRAMES = 240; // 8.0s at 30fps
 export const MAX_PRESENTATION_PAGE_FRAMES = 780; // 26.0s cap before splitting text runs
@@ -153,7 +172,7 @@ export const isPageableR5Shot = (scene: Scene, shot: ResolvedR5Shot): boolean =>
       return selectReferenceDistributionMode(scene, shot) === 'key_point_card';
     case 'StoryShot':
     case 'TakeawayCard':
-      return true;
+      return !hasLicensedNonIllustrationAsset(scene, shot);
     default:
       return false;
   }
@@ -654,13 +673,52 @@ const buildPageFromChunks = (
     }
   }
 
+  // Ensure no non-footer scene that owns a distinct title on a multi-scene page is left with an empty card column.
+  if (chunks.length > 1) {
+    for (const chunk of nonFooterChunks) {
+      if (candidateLines.length >= maxLines) break;
+      if (candidateLines.some((l) => l.sceneId === chunk.scene.id)) continue;
+      const chunkTitle = formatDisplayText(chunk.scene.on_screen_text);
+      if (!chunkTitle) continue;
+      const existingLineTexts = candidateLines.map((l) => l.text);
+      const sentence = splitSentences(chunk.scene.narration)
+        .map((s) => formatDisplayText(s))
+        .find(
+          (s) =>
+            Boolean(s) &&
+            isCompleteKeyPoint(s) &&
+            !hasSpokenFormText(s) &&
+            !isDuplicateOrNearDuplicateLine(s, existingLineTexts),
+        );
+      const fallback = sentence || chunkTitle;
+      if (
+        fallback &&
+        !hasSpokenFormText(fallback) &&
+        !isDuplicateOrNearDuplicateLine(fallback, existingLineTexts)
+      ) {
+        const trialTexts = [...existingLineTexts, fallback];
+        if (
+          canSplitIntoSteadySubpages ||
+          doesPresentationPageFit(trialTexts, portrait, layoutKind, effectiveFooter).fits
+        ) {
+          candidateLines.push({
+            text: fallback,
+            revealFrame: chunk.startFrame,
+            kind: fallback.endsWith('?') ? 'question' : 'point',
+            sceneId: chunk.scene.id,
+          });
+        }
+      }
+    }
+  }
+
   // Last-resort guarantee: ensure at least 1 complete line from approved display text or a full narration sentence
   if (candidateLines.length === 0) {
     const firstFullSentence = splitSentences(first.scene.narration)
       .map((s) => formatDisplayText(s))
-      .find((s) => Boolean(s) && !hasSpokenFormText(s));
+      .find((s) => Boolean(s) && isCompleteKeyPoint(s) && !hasSpokenFormText(s));
     const fallbackText =
-      formatDisplayText(first.scene.on_screen_text) || firstFullSentence || '';
+      firstFullSentence || formatDisplayText(first.scene.on_screen_text) || '';
     if (fallbackText && !hasSpokenFormText(fallbackText)) {
       candidateLines.push({
         text: fallbackText,
@@ -1165,6 +1223,16 @@ export const planPresentationTimeline = (
           break;
         }
 
+        // FX.20: Never merge across a scene boundary when both sides carry distinct fresh illustrations.
+        // Merging would drop one scene's bespoke illustration and keep the prior/other scene's card/image.
+        if (
+          activeFreshIllus &&
+          nextChunk.freshIllustrationPath &&
+          nextChunk.freshIllustrationPath !== activeFreshIllus
+        ) {
+          break;
+        }
+
         const isNextTrailingShortTakeaway =
           nextChunk.durationFrames < MIN_PRESENTATION_PAGE_FRAMES &&
           (nextChunk.isBlockTakeawayScene || groupEnd === run.length - 1);
@@ -1188,7 +1256,7 @@ export const planPresentationTimeline = (
           hasEffectiveFooterForPage(trialMerged, portrait),
         ).fits;
 
-        // Must merge if current page is shorter than 8s AND either nextChunk doesn't start a brand-new fresh illustration OR merging leaves both aligned cleanly.
+        // Must merge if current page is shorter than 8s AND nextChunk doesn't introduce a distinct fresh illustration.
         if (groupFrames < MIN_PRESENTATION_PAGE_FRAMES) {
           if (
             (!mergedFits && group.length >= 2 && !isNextTrailingShortTakeaway) ||
@@ -1206,10 +1274,10 @@ export const planPresentationTimeline = (
         }
 
         // Absorb trailing short (< 8s) chunks (like S08=2.3s, S33=2.1s, S38=7.6s, S46=7.9s, S47=2.2s)
-        // when the chunk doesn't introduce a distinct fresh illustration.
+        // ONLY when the chunk does not introduce a distinct fresh illustration.
         if (
           isNextTrailingShortTakeaway &&
-          (!nextChunk.freshIllustrationPath || nextChunk.durationFrames < MIN_PRESENTATION_PAGE_FRAMES) &&
+          !nextChunk.freshIllustrationPath &&
           groupLineEst <= capLines
         ) {
           group.push(nextChunk);
@@ -1270,6 +1338,28 @@ export const planPresentationTimeline = (
         }
 
         break;
+      }
+
+      const isUnmergedShortPartialScene =
+        group.length === 1 &&
+        group[0].durationFrames < MIN_PRESENTATION_PAGE_FRAMES &&
+        (group[0].startFrame !== group[0].scene.start_frame ||
+          group[0].endFrame !== group[0].scene.start_frame + group[0].scene.duration_frames);
+      if (isUnmergedShortPartialScene) {
+        const only = group[0];
+        timeline.push({
+          kind: 'scene_slice',
+          id: `slice-${only.scene.id}-${only.shots[0].id}`,
+          scene: only.scene,
+          sceneIndex: only.sceneIndex,
+          startFrame: only.startFrame,
+          endFrame: only.endFrame,
+          frameOffset: only.startFrame - only.scene.start_frame,
+          shotIds: only.shots.map((s) => s.id),
+        });
+        runInheritedIllustration = null;
+        groupStart = groupEnd;
+        continue;
       }
 
       const rawPage = buildPageFromChunks(

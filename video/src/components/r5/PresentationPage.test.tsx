@@ -2,7 +2,15 @@ import React from 'react';
 // @ts-expect-error @types/react-dom is not installed
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
-import {LAYOUTS, LayoutContext, type FrameLayout} from '../../layout';
+import {
+  LAYOUTS,
+  LayoutContext,
+  SHORTS_LEFT_SAFE_MARGIN,
+  SHORTS_RIGHT_SAFE_MARGIN,
+  SHORTS_TOP_SAFE_MARGIN,
+  shortsContentSafeBox,
+  type FrameLayout,
+} from '../../layout';
 import type {R5Contract, Scene} from '../../types';
 import {computeRepeatedIllustrationMap} from '../../scenes/R5ShotScene';
 import {
@@ -371,8 +379,15 @@ describe('planPresentationTimeline & PresentationPage', () => {
       const pPage = portraitTimeline[0].page;
       expect(resolveEffectivePresentationFooter(pPage, true)).toBeNull();
       const pGeom = computePresentationPageGeometry(LAYOUTS.vertical_clip, pPage);
+      const portraitSafe = shortsContentSafeBox(LAYOUTS.vertical_clip);
       expect(pGeom.bodyFontSize).toBeGreaterThanOrEqual(PRESENTATION_MIN_BODY_FONT_9X16);
-      expect(pGeom.splitImageBox!.width).toBeGreaterThanOrEqual(900);
+      expect(pGeom.kickerBox.top).toBeGreaterThanOrEqual(SHORTS_TOP_SAFE_MARGIN);
+      expect(pGeom.titleBox.top).toBeGreaterThanOrEqual(SHORTS_TOP_SAFE_MARGIN);
+      expect(pGeom.kickerBox.left).toBeGreaterThanOrEqual(SHORTS_LEFT_SAFE_MARGIN);
+      expect(LAYOUTS.vertical_clip.frame.width - (pGeom.kickerBox.left + pGeom.kickerBox.width)).toBeGreaterThanOrEqual(
+        SHORTS_RIGHT_SAFE_MARGIN,
+      );
+      expect(pGeom.splitImageBox!.width).toBe(portraitSafe.width);
       expect(pGeom.footerBox).toBeNull();
       const pEndHtml = renderWithLayout(
         <PresentationPage page={pPage} frame={pPage.endFrame - 5} />,
@@ -878,5 +893,233 @@ describe('planPresentationTimeline & PresentationPage', () => {
       }
     }
     expect(checkedSplit).toBe(true);
+  });
+
+  it('FX.20 Bug 1: never merges licensed R5 StoryShot (S01->S02), fresh-illustration takeaway (S59->S60), or distinct-illustration scenes (S85-S88)', () => {
+    const contract: R5Contract = {
+      questions: [{id: 'Q1', text: 'Xử trí nghi phơi nhiễm HIV?', hook_line_id: 'N01', answer_line_ids: ['N01', 'N02', 'N59', 'N60', 'N85', 'N86', 'N87', 'N88']}],
+      blocks: [
+        {id: 'B1', line_ids: ['N01', 'N02'], question_ids: ['Q1'], takeaway_line_id: 'N02', professional_update: false},
+        {id: 'B5', line_ids: ['N59', 'N60'], question_ids: ['Q1'], takeaway_line_id: 'N60', professional_update: false},
+        {id: 'B7', line_ids: ['N85', 'N86', 'N87', 'N88'], question_ids: ['Q1'], takeaway_line_id: 'N88', professional_update: false},
+      ],
+    };
+
+    const scenes: Scene[] = [
+      // S01 (whiteboard illustration) -> S02 (licensed assets/r5/ Servier diagram)
+      makeScene({
+        id: 'S01',
+        script_line_id: 'N01',
+        start_frame: 0,
+        duration_frames: 159,
+        on_screen_text: 'Rách bao hay dẫm kim: xử trí sao?',
+        narration: 'Bao cao su vừa rách khi bạn đang quan hệ.',
+        visual_assets: [{path: 'assets/illustrations/nightstand-clock-decision.png', role: 'whiteboard'}],
+        resolved_shots: [
+          {
+            id: 'S01_SH01', kind: 'story', tier: null, component: 'StoryShot',
+            asset_paths: ['assets/illustrations/nightstand-clock-decision.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 0, end_frame: 65, actions: [], text_windows: [],
+          },
+          {
+            id: 'S01_SH02', kind: 'story', tier: null, component: 'TakeawayCard',
+            asset_paths: ['assets/illustrations/nightstand-clock-decision.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 65, end_frame: 159, actions: [],
+            text_windows: [{kind: 'question', text: 'Rách bao hay dẫm kim: xử trí sao?', claim_ids: [], exception_reason: null, start_frame: 65, end_frame: 159}],
+          },
+        ],
+      }),
+      makeScene({
+        id: 'S02',
+        script_line_id: 'N02',
+        start_frame: 159,
+        duration_frames: 123,
+        on_screen_text: 'Hàng rào bề mặt da → Vị trí tiếp xúc',
+        narration: 'Vi rút có vào cơ thể qua chỗ vừa tiếp xúc không?',
+        visual_assets: [{path: 'assets/r5/servier-skin-cross-section.png', role: 'whiteboard'}],
+        resolved_shots: [
+          {
+            id: 'S02_SH01', kind: 'story', tier: null, component: 'StoryShot',
+            asset_paths: ['assets/r5/servier-skin-cross-section.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 0, end_frame: 123, actions: [],
+            text_windows: [{kind: 'label', text: 'Hàng rào bề mặt', claim_ids: [], exception_reason: null, start_frame: 0, end_frame: 123}],
+          },
+        ],
+      }),
+      // S59 -> S60 (trailing takeaway with its own fresh illustration medicine-28day-pack.png)
+      makeScene({
+        id: 'S59',
+        script_line_id: 'N59',
+        start_frame: 282,
+        duration_frames: 121,
+        on_screen_text: 'Qua 72 giờ: vẫn đi khám để theo dõi',
+        narration: 'Qua mốc đó, vẫn đi khám. Hướng dẫn không khuyên bắt đầu PEP thường quy lúc này.',
+        visual_assets: [{path: 'assets/illustrations/s55-after-window-clinic-visit.png', role: 'whiteboard'}],
+        resolved_shots: [
+          {
+            id: 'S59_SH01', kind: 'story', tier: null, component: 'StoryShot',
+            asset_paths: ['assets/illustrations/s55-after-window-clinic-visit.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 0, end_frame: 121, actions: [], text_windows: [],
+          },
+        ],
+      }),
+      makeScene({
+        id: 'S60',
+        script_line_id: 'N60',
+        start_frame: 403,
+        duration_frames: 116,
+        on_screen_text: 'Uống theo đơn đủ 28 ngày liên tục.',
+        narration: 'Nếu được kê thuốc, uống mỗi ngày theo đơn, đủ hai mươi tám ngày liên tục.',
+        visual_assets: [{path: 'assets/illustrations/medicine-28day-pack.png', role: 'whiteboard'}],
+        resolved_shots: [
+          {
+            id: 'S60_SH01', kind: 'recap', tier: null, component: 'TakeawayCard',
+            asset_paths: ['assets/illustrations/medicine-28day-pack.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 0, end_frame: 116, actions: [],
+            text_windows: [{kind: 'takeaway', text: 'Uống theo đơn đủ 28 ngày liên tục.', claim_ids: ['C01'], exception_reason: null, start_frame: 0, end_frame: 116}],
+          },
+        ],
+      }),
+      // S85..S88 (each has its own distinct fresh illustration and scene title)
+      makeScene({
+        id: 'S85',
+        script_line_id: 'N85',
+        start_frame: 519,
+        duration_frames: 96,
+        on_screen_text: 'Quá mốc 72 giờ: bạn vẫn cần đi khám',
+        narration: 'Nếu đã quá mốc bảy mươi hai giờ, bạn vẫn cần đi khám.',
+        visual_assets: [{path: 'assets/illustrations/s81-summary-followup-desk.png', role: 'whiteboard'}],
+        resolved_shots: [
+          {
+            id: 'S85_SH01', kind: 'story', tier: null, component: 'StoryShot',
+            asset_paths: ['assets/illustrations/s81-summary-followup-desk.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 0, end_frame: 96, actions: [], text_windows: [],
+          },
+        ],
+      }),
+      makeScene({
+        id: 'S86',
+        script_line_id: 'N86',
+        start_frame: 615,
+        duration_frames: 122,
+        on_screen_text: 'Được kê đơn: uống mỗi ngày đủ 28 ngày',
+        narration: 'Nếu được kê thuốc, hãy uống theo đơn mỗi ngày, đủ hai mươi tám ngày liên tục.',
+        visual_assets: [{path: 'assets/illustrations/s80-summary-28day-water.png', role: 'whiteboard'}],
+        resolved_shots: [
+          {
+            id: 'S86_SH01', kind: 'story', tier: null, component: 'StoryShot',
+            asset_paths: ['assets/illustrations/s80-summary-28day-water.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 0, end_frame: 122, actions: [], text_windows: [],
+          },
+        ],
+      }),
+      makeScene({
+        id: 'S87',
+        script_line_id: 'N87',
+        start_frame: 737,
+        duration_frames: 86,
+        on_screen_text: 'Hỏi bác sĩ lịch cần quay lại xét nghiệm',
+        narration: 'Trước khi về, hỏi bác sĩ khi nào cần xét nghiệm lại.',
+        visual_assets: [{path: 'assets/illustrations/s77-doctor-questions-card.png', role: 'whiteboard'}],
+        resolved_shots: [
+          {
+            id: 'S87_SH01', kind: 'story', tier: null, component: 'StoryShot',
+            asset_paths: ['assets/illustrations/s77-doctor-questions-card.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 0, end_frame: 86, actions: [], text_windows: [],
+          },
+        ],
+      }),
+      makeScene({
+        id: 'S88',
+        script_line_id: 'N88',
+        start_frame: 823,
+        duration_frames: 121,
+        on_screen_text: 'Lưu điều cần kể và câu hỏi khi đi khám',
+        narration: 'Bạn có thể lưu lại những điều cần kể và câu hỏi muốn mang theo khi đi khám.',
+        visual_assets: [{path: 'assets/illustrations/s88-save-checklist-bookmark.png', role: 'whiteboard'}],
+        resolved_shots: [
+          {
+            id: 'S88_SH01', kind: 'story', tier: null, component: 'StoryShot',
+            asset_paths: ['assets/illustrations/s88-save-checklist-bookmark.png'], question_ids: ['Q1'],
+            long_shot_reason: null, start_frame: 0, end_frame: 121, actions: [], text_windows: [],
+          },
+        ],
+      }),
+    ];
+
+    const repeated = computeRepeatedIllustrationMap(scenes);
+    const timeline = planPresentationTimeline(scenes, contract, repeated, 'youtube_long');
+
+    // S01 is its own page; S02 renders intact as a licensed StoryShot scene_slice (never merged into S01).
+    expect(timeline[0].kind).toBe('page');
+    expect(timeline[1].kind).toBe('scene_slice');
+    if (timeline[1].kind === 'scene_slice') {
+      expect(timeline[1].scene.id).toBe('S02');
+      expect(timeline[1].shotIds).toEqual(['S02_SH01']);
+    }
+
+    // S59, S60, S85, S86, S87, S88 are ALL separate single-scene pages with their own title, illustration, and non-empty card.
+    const pagesByScene = new Map(
+      timeline
+        .filter((seg): seg is Extract<typeof seg, {kind: 'page'}> => seg.kind === 'page')
+        .map((seg) => [seg.page.sceneSlices.map((sl) => sl.scene.id).join('+'), seg.page]),
+    );
+    for (const [sid, expectedIllus, expectedTitle] of [
+      ['S59', 'assets/illustrations/s55-after-window-clinic-visit.png', 'Qua 72 giờ: vẫn đi khám để theo dõi'],
+      ['S60', 'assets/illustrations/medicine-28day-pack.png', 'Uống theo đơn đủ 28 ngày liên tục.'],
+      ['S85', 'assets/illustrations/s81-summary-followup-desk.png', 'Quá mốc 72 giờ: bạn vẫn cần đi khám'],
+      ['S86', 'assets/illustrations/s80-summary-28day-water.png', 'Được kê đơn: uống mỗi ngày đủ 28 ngày'],
+      ['S87', 'assets/illustrations/s77-doctor-questions-card.png', 'Hỏi bác sĩ lịch cần quay lại xét nghiệm'],
+      ['S88', 'assets/illustrations/s88-save-checklist-bookmark.png', 'Lưu điều cần kể và câu hỏi khi đi khám'],
+    ] as const) {
+      const page = pagesByScene.get(sid);
+      expect(page, `Expected ${sid} to be its own page`).toBeDefined();
+      expect(page!.illustrationPath).toBe(expectedIllus);
+      expect(page!.title).toBe(expectedTitle);
+      expect(page!.lines.length).toBeGreaterThanOrEqual(1);
+      const html = renderWithLayout(<PresentationPage page={page!} frame={page!.startFrame + 15} />, LAYOUTS.youtube_long);
+      expect(html).toContain(expectedTitle);
+      expect(html).toContain(expectedIllus);
+      expect(html).not.toContain('data-revealed-count="0"');
+    }
+  });
+
+  it('FX.20 Bug 3: keeps 9:16 portrait header, title, split image, cards, and footer strictly inside the vertical safe zone', () => {
+    const safe = shortsContentSafeBox(LAYOUTS.vertical_clip);
+    const portraitCases = [
+      {layoutKind: 'split' as const, withFooter: false},
+      {layoutKind: 'split' as const, withFooter: true},
+      {layoutKind: 'list' as const, withFooter: false},
+      {layoutKind: 'list' as const, withFooter: true},
+    ];
+    for (const {layoutKind, withFooter} of portraitCases) {
+      const geom = computePresentationPageGeometry(LAYOUTS.vertical_clip, {
+        layoutKind,
+        title: 'Quá mốc 72 giờ: bạn vẫn cần đi khám',
+        lines: [{id: 'L1', text: 'Nếu đã quá mốc 72 giờ, bạn vẫn cần đi khám.', revealFrame: 0, endFrame: 96, kind: 'point', sceneId: 'S85'}],
+        mascotPath: null,
+        takeawayFooter: withFooter ? {text: 'Đi khám sớm để được bác sĩ đánh giá.', revealFrame: 30, sceneId: 'S85'} : null,
+        sceneSlices: [],
+      });
+      // Top header clears 15% (288px) safe margin
+      expect(geom.kickerBox.top).toBeGreaterThanOrEqual(SHORTS_TOP_SAFE_MARGIN);
+      expect(geom.titleBox.top).toBeGreaterThanOrEqual(geom.kickerBox.top + geom.kickerBox.height);
+      expect(geom.dividerBox.top).toBeGreaterThanOrEqual(geom.titleBox.top + geom.titleBox.height);
+      // Every box clears left (60px) and right (148px) action-rail safe margins and stays above captions
+      const allBoxes = [
+        geom.kickerBox,
+        geom.titleBox,
+        geom.dividerBox,
+        geom.listBox,
+        ...(geom.splitImageBox ? [geom.splitImageBox] : []),
+        ...(geom.footerBox ? [geom.footerBox] : []),
+      ];
+      for (const box of allBoxes) {
+        expect(box.left).toBeGreaterThanOrEqual(SHORTS_LEFT_SAFE_MARGIN);
+        expect(LAYOUTS.vertical_clip.frame.width - (box.left + box.width)).toBeGreaterThanOrEqual(SHORTS_RIGHT_SAFE_MARGIN);
+        expect(box.top).toBeGreaterThanOrEqual(safe.top);
+        expect(box.top + box.height).toBeLessThanOrEqual(safe.top + safe.height);
+      }
+    }
   });
 });

@@ -16,6 +16,11 @@ import {
   type Scene,
 } from '../types';
 import {
+  computeCreditMinDurationFrames,
+  CREDIT_MAX_READ_SECONDS,
+  CREDIT_MIN_READ_SECONDS,
+} from '../components/r5/CreditCard';
+import {
   computeIntraSceneSuppressedMap,
   computeR5BrandOutroWindow,
   computeRepeatedIllustrationMap,
@@ -25,6 +30,7 @@ import {
   R5_COMPONENT_REGISTRY,
   R5_SHOT_CROSSFADE_FRAMES,
   R5ShotScene,
+  rebalanceCreditCardShots,
   resolveActiveR5Shot,
   selectScaleChainPresentation,
   type R5ComponentId,
@@ -1546,5 +1552,105 @@ with TemporaryDirectory() as tmp:
     expect(extractActiveTierLabel(renderScene(s06Scene, LAYOUTS.youtube_long, 0))).toBe('Động mạch thận');
     // At frame 158 (exact start of "Ống thận"), tier bar must highlight "Ống thận" (not "Thận").
     expect(extractActiveTierLabel(renderScene(s06Scene, LAYOUTS.youtube_long, 158))).toBe('Ống thận');
+  });
+
+  it('FX.20 Bug 4: rebalances short CreditCard (PYH-006 S89_SH03 ~1.9s) by borrowing from adjacent shots in the same scene without extending scene or hiding under brand_outro', () => {
+    const duration = 255; // 8.5s (exact PYH-006 S89 duration)
+    const creditText =
+      'Hình y khoa: Servier Medical Art (CC BY 4.0, https://smart.servier.com/); NIAID Visual & Medical Arts (Public Domain, https://bioart.niaid.nih.gov/).';
+    const rawShots: ResolvedR5Shot[] = [
+      makeShotForComponent('StoryShot', {
+        id: 'S89_SH01',
+        start_frame: 0,
+        end_frame: 76,
+        asset_paths: [],
+        actions: [],
+        text_windows: [],
+      }),
+      makeShotForComponent('StoryShot', {
+        id: 'S89_SH02',
+        start_frame: 76,
+        end_frame: 197,
+        asset_paths: [],
+        actions: [],
+        text_windows: [],
+      }),
+      makeShotForComponent('CreditCard', {
+        id: 'S89_SH03',
+        kind: 'story',
+        start_frame: 197,
+        end_frame: duration, // originally only 58 frames (~1.93s) and buried under brand outro!
+        actions: [],
+        text_windows: [
+          {kind: 'credit', text: creditText, claim_ids: [], exception_reason: null, start_frame: 197, end_frame: duration},
+        ],
+      }),
+    ];
+
+    const minFrames = computeCreditMinDurationFrames(rawShots[2]);
+    expect(minFrames).toBeGreaterThanOrEqual(CREDIT_MIN_READ_SECONDS * 30);
+    expect(minFrames).toBeLessThanOrEqual(CREDIT_MAX_READ_SECONDS * 30);
+
+    const outroWindow = computeR5BrandOutroWindow(duration, rawShots);
+    expect(outroWindow.holdFrames).toBeGreaterThanOrEqual(R5_BRAND_OUTRO_MIN_HOLD_FRAMES);
+
+    const rebalanced = rebalanceCreditCardShots(rawShots, duration, true);
+    expect(rebalanced[0].start_frame).toBe(0);
+    expect(rebalanced[rebalanced.length - 1].end_frame).toBe(duration);
+    // Adjacent shots stay contiguous and non-zero (>= 30 frames each)
+    expect(rebalanced[0].end_frame - rebalanced[0].start_frame).toBeGreaterThanOrEqual(30);
+    expect(rebalanced[1].end_frame - rebalanced[1].start_frame).toBeGreaterThanOrEqual(30);
+    expect(rebalanced[1].start_frame).toBe(rebalanced[0].end_frame);
+    expect(rebalanced[2].start_frame).toBe(rebalanced[1].end_frame);
+
+    // CreditCard gets >= 3.5s unobstructed before R5BrandOutroCard begins!
+    const visibleCreditFrames = outroWindow.brandStartFrame - rebalanced[2].start_frame;
+    expect(visibleCreditFrames).toBeGreaterThanOrEqual(CREDIT_MIN_READ_SECONDS * 30);
+    expect(rebalanced[2].text_windows[0].end_frame - rebalanced[2].text_windows[0].start_frame).toBeLessThanOrEqual(
+      CREDIT_MAX_READ_SECONDS * 30,
+    );
+
+    const s89Scene = makeScene(rawShots, {
+      id: 'S89',
+      duration_frames: duration,
+      visual: 'brand_outro',
+      visual_assets: [
+        {path: 'assets/brand/pyh-logo.svg', role: 'brand'},
+        {path: 'assets/brand/thumbs_up.png', role: 'mascot', pose: 'thumbs_up'},
+      ],
+    });
+
+    // Mid-credit frame renders CreditCard cleanly (NOT buried under R5BrandOutroCard).
+    const midCreditFrame = Math.floor((rebalanced[2].start_frame + outroWindow.brandStartFrame) / 2);
+    const creditHtml = renderScene(s89Scene, LAYOUTS.youtube_long, midCreditFrame);
+    expect(creditHtml).toContain('data-r5-component="CreditCard"');
+    expect(creditHtml).toContain('Nguồn hình ảnh khoa học');
+    expect(creditHtml).not.toContain('data-r5-brand-outro="true"');
+
+    // Final >= 2s still renders R5BrandOutroCard cleanly through the last frame.
+    const tailHtml = renderScene(s89Scene, LAYOUTS.youtube_long, duration - 1);
+    expect(tailHtml).toContain('data-r5-brand-outro="true"');
+    expect(tailHtml).toContain(R5_BRAND_OUTRO_CHANNEL_NAME);
+
+    // Non-outro scene with a short CreditCard borrows from its adjacent StoryShot without extending the scene.
+    const nonOutroRebalanced = rebalanceCreditCardShots(
+      [
+        makeShotForComponent('StoryShot', {id: 'SH01', start_frame: 0, end_frame: 200, actions: []}),
+        makeShotForComponent('CreditCard', {
+          id: 'SH02',
+          start_frame: 200,
+          end_frame: 250,
+          actions: [],
+          text_windows: [{kind: 'credit', text: 'Servier Medical Art CC BY 4.0', claim_ids: [], exception_reason: null, start_frame: 200, end_frame: 250}],
+        }),
+      ],
+      250,
+      false,
+    );
+    expect(nonOutroRebalanced[1].end_frame).toBe(250);
+    expect(nonOutroRebalanced[1].end_frame - nonOutroRebalanced[1].start_frame).toBeGreaterThanOrEqual(
+      CREDIT_MIN_READ_SECONDS * 30,
+    );
+    expect(nonOutroRebalanced[0].end_frame).toBe(nonOutroRebalanced[1].start_frame);
   });
 });

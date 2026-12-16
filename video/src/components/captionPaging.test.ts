@@ -1,5 +1,11 @@
 import {describe, expect, it} from 'vitest';
-import {endsWithNegation, paginateCaptions, paginateShortsCaptions, type CaptionPage} from './captionPaging';
+import {
+  endsWithNegation,
+  paginateCaptions,
+  paginateShortsCaptions,
+  splitsVietnameseCompound,
+  type CaptionPage,
+} from './captionPaging';
 
 const lineText = (line: {text: string}[]) => line.map((w) => w.text).join(' ');
 const pageText = (page: CaptionPage) => page.lines.flat().map((w) => w.text).join(' ');
@@ -145,5 +151,81 @@ describe('caption negation paging safety (3D.17)', () => {
     expect(paginateCaptions([], 42)).toEqual([]);
     expect(() => paginateCaptions(['gan'], 42)).toThrow(/four words/);
     expect(() => paginateCaptions(['a'.repeat(42), 'b'.repeat(42), 'c'.repeat(42), 'd'.repeat(42)], 42)).toThrow(/line budget/);
+  });
+});
+
+describe('9:16 Vietnamese compound protection (FX.20)', () => {
+  const assertNoSplitCompounds = (words: readonly string[], pages: readonly CaptionPage[]) => {
+    expect(pages.flatMap((p) => p.lines.flat().map((w) => w.text))).toEqual(words);
+    for (let pi = 0; pi < pages.length; pi++) {
+      const page = pages[pi];
+      for (let li = 0; li < page.lines.length - 1; li++) {
+        const lineEnd = page.lines[li][page.lines[li].length - 1].index + 1;
+        expect(
+          splitsVietnameseCompound(words, lineEnd),
+          `Line break split compound "${words[lineEnd - 1]} ${words[lineEnd]}" in page "${pageText(page)}"`,
+        ).toBe(false);
+      }
+      if (pi < pages.length - 1) {
+        const pEnd = pageEndIndex(page);
+        expect(
+          splitsVietnameseCompound(words, pEnd),
+          `Page break split compound "${words[pEnd - 1]} ${words[pEnd]}" after "${pageText(page)}"`,
+        ).toBe(false);
+      }
+    }
+  };
+
+  it('never splits "âm đạo" or "hậu môn" across lines or pages on PYH-006 CL01 S81', () => {
+    const s81 =
+      'Nếu bao rách lúc quan hệ qua đường âm đạo hoặc hậu môn và có khả năng tiếp xúc dịch mang HIV, bạn cũng cần sớm gặp bác sĩ.';
+    const words = s81.split(' ');
+    for (const maxChars of [22, 18, 24]) {
+      const pages = paginateShortsCaptions(words, maxChars, 2);
+      assertNoNegationPageEnd(words, pages);
+      assertNoSplitCompounds(words, pages);
+      pages.forEach((p) => {
+        expect(p.lines.length).toBeLessThanOrEqual(2);
+        p.lines.forEach((l) => expect(lineText(l).length).toBeLessThanOrEqual(maxChars));
+      });
+      const amDaoLine = pages.flatMap((p) => p.lines).find((l) => lineText(l).includes('âm đạo'));
+      const hauMonLine = pages.flatMap((p) => p.lines).find((l) => lineText(l).includes('hậu môn'));
+      expect(amDaoLine).toBeDefined();
+      expect(hauMonLine).toBeDefined();
+    }
+  });
+
+  it('protects common medical/clinical compounds and spoken numbers across CL01 narrations in 9:16', () => {
+    const samples = [
+      'Tìm bệnh viện chuyên khoa truyền nhiễm hoặc phòng khám ngoại trú HIV có thuốc dự phòng. Hỏi hướng chuyển nếu nơi đó chưa cấp được.',
+      'Ghi lại giờ xảy ra sự cố. Khi gặp bác sĩ, hãy kể rõ dịch có thể đã chạm vào đâu.',
+      'Hỏi xem bạn có cần bắt đầu thuốc dự phòng ngay không. Nếu được chỉ định, bắt đầu càng sớm càng tốt, lý tưởng trong hai mươi bốn giờ đầu. Mốc muộn nhất là bảy mươi hai giờ từ sự cố.',
+      'Nếu được kê thuốc, hãy uống theo đơn mỗi ngày, đủ hai mươi tám ngày liên tục.',
+      'Nếu bị kim đâm xuyên da, rửa ngay dưới vòi nước sạch bằng xà phòng, tránh nặn bóp rồi đến cơ sở y tế.',
+    ];
+    for (const sample of samples) {
+      const words = sample.split(' ');
+      const pages = paginateShortsCaptions(words, 22, 2);
+      assertNoNegationPageEnd(words, pages);
+      assertNoSplitCompounds(words, pages);
+      pages.forEach((p) => {
+        expect(p.lines.length).toBeLessThanOrEqual(2);
+        p.lines.forEach((l) => expect(lineText(l).length).toBeLessThanOrEqual(22));
+      });
+    }
+  });
+
+  it('does not split compounds in the shorts fallback chunker', () => {
+    const words = ['Siêu_dài_một_hai_ba_bốn', 'b', 'c', 'd', 'e', 'âm', 'đạo', 'hậu', 'môn'];
+    const pages = paginateShortsCaptions(words, 10, 2);
+    assertNoSplitCompounds(words, pages);
+  });
+
+  it('keeps 16:9 landscape paging behavior unchanged (compound rule only applies to 9:16)', () => {
+    const line = 'Nếu bao rách lúc quan hệ qua đường âm đạo hoặc hậu môn và có khả năng tiếp xúc dịch mang HIV.';
+    const words = line.split(' ');
+    const landscapeDefault = paginateCaptions(words, 42, 2);
+    const landscapeExplicitOff = paginateCaptions(words, 42, 2, {protectVietnameseCompounds: false});
+    expect(landscapeDefault).toEqual(landscapeExplicitOff);
   });
 });
