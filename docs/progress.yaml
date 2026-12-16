@@ -1772,7 +1772,7 @@ phases:
     updated: '2026-12-16'
   - id: FX.25
     title: 'Nhãn giải phẫu chỉ vào chỗ trống ở 39 component có cue (HIV S36/S39/S45; gốc chung FX.16, FX.18): nhãn hiện ⇒ hình đích được vẽ, anchor nằm trên hình; test quét toàn registry'
-    status: doing
+    status: done
     owner: agy
-    note: 'Phát hiện khi dựng thử HIV sau FX.21 (bố cục FX.21 đạt); giao agy Neon xhigh, song song FX.22 (khác file)'
+    note: '2026-12-16 merge 62d7369: nhãn hiện thì hình đích được vẽ, anchor trên hình (39 component, test quét registry); gốc thứ hai: ScaleChain chia cả bộ nhãn theo thời gian, nay lấy nhãn storyboard của cảnh. Dựng thật HIV S36/S39/S45 và PB-N01 S21–S24 đạt; vòng 1 làm hỏng PB-N01 (bắt được khi dựng thử), vòng 2 sửa'
     updated: '2026-12-16'
