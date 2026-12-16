@@ -1855,6 +1855,82 @@ def _ticket_target_sha256(root: Path, slug: str, revision: str, target_file: str
         return None
 
 
+def notify_repair_inbox(root: Path, ticket: dict) -> Path | None:
+    """Write a short Vietnamese inbox note for a code_defect dev ticket."""
+    from healthvideo.project_codes import project_codes
+    from healthvideo.workflows import dev_loop
+
+    slug = str(ticket.get("slug") or "").strip()
+    incident_key = str(ticket.get("incident_key") or "").strip()
+    ticket_id = str(ticket.get("id") or "").strip()
+    if not ticket_id and slug and incident_key:
+        ticket_id = f"{slug}-{incident_key[:12]}"
+    suffix = ticket_id[-12:]
+    if not ticket_id or not suffix:
+        return None
+
+    inbox_dir = root / "topics/inbox/factory-errors"
+    done_dir = inbox_dir / "done"
+    try:
+        for folder in (inbox_dir, done_dir):
+            if folder.is_dir():
+                for entry in folder.iterdir():
+                    if suffix in entry.name:
+                        return None
+
+        label = slug or "unknown"
+        if slug:
+            try:
+                label = project_codes(root).get(slug) or slug
+            except (OSError, ValueError):
+                label = slug
+
+        stamp = _now().astimezone().strftime("%Y%m%d-%H%M")
+        note_path = inbox_dir / f"{stamp}-{label}-{suffix}.md"
+
+        revision = str(ticket.get("revision") or "").strip()
+        station = str(ticket.get("station") or "").strip()
+        code = str(ticket.get("code") or "").strip()
+        cause = str(ticket.get("cause") or "").strip()
+        raw_files = ticket.get("files") or ()
+        files = [str(item).strip() for item in raw_files if str(item).strip()]
+        files_text = ", ".join(f"`{item}`" for item in files) if files else "(chưa ghi)"
+
+        diag_rel: str | None = None
+        if slug:
+            diag_path = dev_loop.diag_path_for_ticket(root, ticket)
+            if diag_path.is_file() and not diag_path.is_symlink():
+                try:
+                    diag_rel = diag_path.relative_to(root).as_posix()
+                except ValueError:
+                    diag_rel = None
+
+        lines = [
+            f"# Phiếu dev `{ticket_id}`",
+            "",
+            f"- Ticket ID: `{ticket_id}`",
+            f"- Dự án: `{label}` (slug: `{slug}`)" if label != slug else f"- Slug: `{slug}`",
+            f"- Revision: `{revision}`",
+            f"- Station: `{station}`",
+            f"- Code: `{code}`",
+            f"- Nguyên nhân: {cause}",
+            f"- Files: {files_text}",
+        ]
+        if diag_rel:
+            lines.append(f"- Chẩn đoán: `{diag_rel}`")
+        lines.extend([
+            "",
+            f"Kiểm `topics/dev-tickets/{ticket_id}.yaml`; nếu đã `fixed`/`obsolete` thì chuyển file này vào `done/`.",
+            "",
+        ])
+
+        inbox_dir.mkdir(parents=True, exist_ok=True)
+        note_path.write_text("\n".join(lines), encoding="utf-8")
+        return note_path
+    except OSError:
+        return None
+
+
 def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
                 files: Sequence[str] = ()) -> Path:
     from healthvideo.workflows import app_update
@@ -1908,15 +1984,20 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
         payload["files"] = sorted(set((existing or {}).get("files", [])).union(files))
         if (incident.details or {}).get("findings"):
             payload["details"] = incident.details
-        if (existing is None or existing["status"] not in {"open", "wontfix"}) and (
-            paths := ticket_asset_paths(payload)
-        ):
+        created_or_reopened = existing is None or existing["status"] not in {"open", "wontfix"}
+        if created_or_reopened and (paths := ticket_asset_paths(payload)):
             revision = _ticket_asset_root(root, payload)
             payload["asset_baseline"] = {
                 name: {key: value for key, value in row.items() if not key.endswith("_mtime")}
                 for name, row in _ticket_asset_evidence(revision, paths).items()
             }
         write_yaml_atomic(path, payload)
+    if created_or_reopened and payload.get("klass") == "code_defect":
+        from healthvideo.workflows import dev_loop
+
+        ticket = {**payload, "id": path.stem}
+        if not dev_loop.is_doctor_decision_ticket(ticket):
+            notify_repair_inbox(root, ticket)
     return path
 
 

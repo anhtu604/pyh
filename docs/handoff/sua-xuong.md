@@ -14,6 +14,7 @@ Bác sĩ quyết định ngày 2026-12-12. Mô hình làm việc gồm hai loạ
    `origin/main`, còn `master` thường có commit chưa push.
 4. Đọc hộp thư lỗi `topics/inbox/factory-errors/` (thư mục này bị git ignore):
    - Mỗi file `<thời gian>-<mã dự án>.md` là một lỗi chưa xử lý.
+   - File cũng có thể do xưởng tự ghi khi mở phiếu dev (tên có đuôi id phiếu).
    - Lỗi đã xử lý nằm trong `done/`.
    - Lỗi cũ xử lý trước, trừ lỗi đang tốn lượt.
 
