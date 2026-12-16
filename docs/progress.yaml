@@ -1712,13 +1712,13 @@ phases:
     updated: '2026-12-16'
   - id: FX.16
     title: 'IntestinalVitaminCAbsorption: đường dẫn nhãn "Tế bào hấp thu"/"Lòng ruột" chấm sai chỗ, mũi tên hấp thu hiện trước action absorb (PB-N01 PR1-01)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Sửa điểm neo nhãn và chỉ bật mũi tên xuyên biểu mô ở action absorb; thêm test'
+    note: '2026-12-16 merge 35e7146: "Lòng ruột" chấm khoảng trống trên hạt chất, "Tế bào hấp thu" chấm biểu mô nhung mao 3, leader không cắt hạt; mũi tên hấp thu chỉ hiện khi cue absorb > 0; Vitest anatomy 207/207; phiếu 62bea5392ed1 đóng kèm 35e7146'
     updated: '2026-12-16'
   - id: FX.17
     title: 'Phiếu dev code_defect mở khi xưởng dừng thì không ai nhận, không báo cửa sổ Sửa xưởng (PB-N01 62bea5392ed1)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Mở phiếu dev thì ghi luôn hộp thư topics/inbox/factory-errors để cửa sổ Sửa xưởng nhận'
+    note: '2026-12-16 merge 1f80c42: open_ticket mở mới/mở lại phiếu code_defect (không phải phiếu quyết định bác sĩ) thì ghi topics/inbox/factory-errors/<giờ>-<mã>-<id12>.md, một lần mỗi phiếu; lỗi ghi không làm hỏng việc mở phiếu'
     updated: '2026-12-16'
