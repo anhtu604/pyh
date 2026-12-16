@@ -1,7 +1,7 @@
 import React from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations, ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
 import {ENTITY_COLORS} from './entityColors';
 import {brand} from './palette';
 import {hexToRgba} from '../style/pyhStyle';
@@ -14,10 +14,10 @@ export const FOCUS_REGIONS = {
   composition: {left: 268, top: 112, width: 248, height: 344},
 };
 
-export const LABELS = {
-  scale: {text: 'Cái cân', region: 'scale', x: 42, y: 42, width: 176, height: 46, anchor: [146, 224] as const},
-  muscle: {text: 'Khối cơ', region: 'composition', x: 288, y: 468, width: 182, height: 46, anchor: [345, 368] as const},
-  fat: {text: 'Mỡ che hộ', region: 'composition', x: 332, y: 42, width: 192, height: 46, anchor: [446, 232] as const},
+export const LABELS: DiagramLabels = {
+  scale: {text: 'Cái cân', region: 'scale', x: 42, y: 42, width: 176, height: 46, anchor: [146, 224] as const, target: 'scale', targetBox: {left: 44, top: 148, width: 202, height: 242}},
+  muscle: {text: 'Khối cơ', region: 'composition', x: 288, y: 468, width: 182, height: 46, anchor: [345, 368] as const, target: 'muscle', targetBox: {left: 312, top: 250, width: 66, height: 168}},
+  fat: {text: 'Mỡ che hộ', region: 'composition', x: 332, y: 42, width: 192, height: 46, anchor: [345, 205] as const, target: 'fat', targetBox: {left: 312, top: 154, width: 66, height: 200}},
 };
 
 export const CUE_ACTIONS = ['waste', 'withdraw', 'recycle'] as const;
@@ -71,7 +71,7 @@ export const ScaleVsMuscleComposition: React.FC<OrganProps> = ({
       data-view="scale_composition"
     >
       {/* Left: Home scale showing a single lumped total without distinguishing muscle vs fat */}
-      <g data-layer="home-scale-lumped">
+      <g data-layer="home-scale-lumped" data-label-target="scale">
         <rect
           x="44"
           y="148"
@@ -154,6 +154,7 @@ export const ScaleVsMuscleComposition: React.FC<OrganProps> = ({
         />
         {/* Muscle slice at bottom of column */}
         <rect
+          data-label-target="muscle"
           x="312"
           y={baseY - muscleH}
           width="66"
@@ -165,6 +166,7 @@ export const ScaleVsMuscleComposition: React.FC<OrganProps> = ({
         />
         {/* Fat slice stacked above muscle */}
         <rect
+          data-label-target="fat"
           x="312"
           y={baseY - combinedH}
           width="66"

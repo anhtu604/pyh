@@ -3,7 +3,7 @@ import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {ENTITY_COLORS} from './entityColors';
 import {brand} from './palette';
-import {DiagramAnnotations, ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, resolveCueLevel} from './annotations';
 import type {DiagramLabels} from './annotations';
 import {hexToRgba} from '../style/pyhStyle';
 
@@ -287,6 +287,7 @@ export const HepatocyteDiagram: React.FC<OrganProps & {view: HepaticView; labels
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const g = hepaticMechanics(state, severity, frame, fps, cueProgress);
+  const scarOpacity = resolveCueLevel('scar', g.scar, labels, visibleLabels);
 
   const tissueHex = ENTITY_COLORS.tissue_normal.hex;
   const injuredHex = ENTITY_COLORS.tissue_injured.hex;
@@ -344,7 +345,7 @@ export const HepatocyteDiagram: React.FC<OrganProps & {view: HepaticView; labels
   return (
     <svg viewBox="0 0 560 560" width="100%" height="100%" role="img" aria-label="Tế bào gan cạnh dòng máu và đường mật" data-view={view} data-state={state}>
       {/* Sinusoid (bottom vascular pole): blood_flow teal lines + subtle translucent lumen */}
-      <g data-layer="sinusoid">
+      <g data-layer="sinusoid" data-label-target="blood">
         <rect x="28" y="398" width="504" height="82" rx="18" fill={hexToRgba(bloodHex, lightBackground ? 0.16 : 0.22)} stroke={bloodHex} strokeWidth="3.5" />
         {/* Fenestrated sinusoidal endothelial inner lining */}
         <line x1="44" y1="408" x2="516" y2="408" stroke={bloodHex} strokeOpacity="0.65" strokeWidth="2.5" strokeDasharray="16 10" strokeLinecap="round" />
@@ -371,7 +372,7 @@ export const HepatocyteDiagram: React.FC<OrganProps & {view: HepaticView; labels
       </g>
 
       {/* Hepatocyte body: rounded hexagonal cell with emphasized sinusoidal membrane, nucleus, and focal enzymes */}
-      <g data-layer="hepatocyte-membrane" data-leak={g.leak}>
+      <g data-layer="hepatocyte-membrane" data-label-target="cell" data-leak={g.leak}>
         <path d={outerCellPath} fill={hexToRgba(membraneStroke, 0.24)} stroke={membraneStroke} strokeWidth="5" strokeLinejoin="round" />
         <path d={innerCellPath} fill={cytoplasmFill} stroke={innerRimStroke} strokeWidth="2" strokeLinejoin="round" />
         {injuredWashOpacity > 0 && (
@@ -399,7 +400,7 @@ export const HepatocyteDiagram: React.FC<OrganProps & {view: HepaticView; labels
 
         {/* Intracellular ALT/AST enzyme granules: strictly enzyme_marker (navy) with crisp rim & highlight */}
         {baselineEnzymes.map((e, i) => (
-          <g key={`base-${i}`} data-enzyme-baseline="true">
+          <g key={`base-${i}`} data-enzyme-baseline="true" data-label-target={view === 'unit' && i === 4 ? 'enzyme' : undefined}>
             <circle cx={e.cx} cy={e.cy} r={e.r} fill={enzymeHex} stroke={brand.off_white} strokeWidth="2" />
             <circle cx={e.cx - e.r * 0.28} cy={e.cy - e.r * 0.28} r={e.r * 0.26} fill={brand.off_white} fillOpacity="0.42" />
           </g>
@@ -435,7 +436,7 @@ export const HepatocyteDiagram: React.FC<OrganProps & {view: HepaticView; labels
       {(view === 'function' || view === 'injury') && (
         <g data-layer="mitochondria" data-toxic={g.toxic}>
           {[142, 412].map(x => (
-            <g key={x} transform={`translate(${x} 224)`}>
+            <g key={x} data-label-target={x === 142 ? 'mitochondria' : undefined} transform={`translate(${x} 224)`}>
               <ellipse rx="36" ry="22" fill={g.toxic > 0 ? injuredHex : tissueHex} fillOpacity={g.toxic > 0 ? 0.85 : 0.72} stroke={brand.navy} strokeWidth="2.2" />
               <path d="M-22 0 l7 -9 8 18 8 -18 8 18 7 -9" fill="none" stroke={brand.off_white} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
             </g>
@@ -444,7 +445,7 @@ export const HepatocyteDiagram: React.FC<OrganProps & {view: HepaticView; labels
       )}
 
       {/* Bile canaliculus (top biliary pole): bile_flow yellow */}
-      <g data-layer="bile-canaliculus" data-block={g.bile}>
+      <g data-layer="bile-canaliculus" data-label-target="bile" data-block={g.bile}>
         <rect x="68" y="44" width="424" height="24" rx="12" fill={ENTITY_COLORS.bile_flow.rgba} stroke={bileHex} strokeWidth="2.8" />
         {/* Subtle canalicular lumen dashes */}
         <line x1="92" y1="56" x2="468" y2="56" stroke={bileHex} strokeOpacity="0.5" strokeWidth="2" strokeDasharray="12 12" strokeLinecap="round" />
@@ -462,7 +463,7 @@ export const HepatocyteDiagram: React.FC<OrganProps & {view: HepaticView; labels
 
       {/* Fibrous septa (scar view): charcoal cross-hatched strokes, never solid fill */}
       {view === 'scar' && (
-        <g data-layer="fibrous-septa" opacity={g.scar}>
+        <g data-layer="fibrous-septa" data-label-target="scar" opacity={scarOpacity}>
           {[116, 198, 362, 444].map(x => (
             <g key={x}>
               <path d={`M${x} 96 Q${x + 26} 230 ${x} 370`} fill="none" stroke={lightBackground ? scarHex : brand.off_white} strokeOpacity={ENTITY_COLORS.scar_fibrosis.opacity} strokeWidth="14" strokeDasharray="10 7" strokeLinecap="round" />

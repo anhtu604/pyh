@@ -1,7 +1,7 @@
 import React from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations, ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
 import {ENTITY_COLORS} from './entityColors';
 import {brand} from './palette';
 import {hexToRgba} from '../style/pyhStyle';
@@ -15,10 +15,10 @@ export const FOCUS_REGIONS = {
   micronutrients: {left: 52, top: 346, width: 456, height: 90},
 };
 
-export const LABELS = {
-  energy: {text: 'Năng lượng', region: 'energy', x: 30, y: 42, width: 196, height: 46, anchor: [160, 175] as const},
-  protein: {text: 'Đạm', region: 'protein', x: 356, y: 42, width: 162, height: 46, anchor: [280, 282] as const},
-  micronutrients: {text: 'Vi chất', region: 'micronutrients', x: 340, y: 474, width: 178, height: 46, anchor: [390, 390] as const},
+export const LABELS: DiagramLabels = {
+  energy: {text: 'Năng lượng', region: 'energy', x: 30, y: 42, width: 196, height: 46, anchor: [160, 175] as const, target: 'energy', targetBox: {left: 68, top: 136, width: 424, height: 80}},
+  protein: {text: 'Đạm', region: 'protein', x: 356, y: 42, width: 162, height: 46, anchor: [280, 282] as const, target: 'protein', targetBox: {left: 68, top: 244, width: 424, height: 80}},
+  micronutrients: {text: 'Vi chất', region: 'micronutrients', x: 340, y: 474, width: 178, height: 46, anchor: [390, 390] as const, target: 'micronutrients', targetBox: {left: 68, top: 352, width: 424, height: 80}},
 };
 
 export const CUE_ACTIONS = ['withdraw', 'waste'] as const;
@@ -87,7 +87,7 @@ export const RestrictiveDietGap: React.FC<OrganProps> = ({
           const retainedW = Math.round(fullWidth * retainedRatio);
           const gapW = fullWidth - retainedW;
           return (
-            <g key={band.id} data-deficit-band={band.id}>
+            <g key={band.id} data-deficit-band={band.id} data-label-target={band.id}>
               {/* Full baseline requirement outline */}
               <rect
                 x={barX}

@@ -14,9 +14,9 @@ export const FOCUS_REGIONS = {
   nucleus: {left: 164, top: 176, width: 212, height: 212},
 };
 export const LABELS: DiagramLabels = {
-  cell: {text: 'Tế bào T hỗ trợ', region: 'cell', x: 24, y: 20, width: 204, height: 36, anchor: [168, 174]},
-  cd4: {text: 'Thụ thể CD4', region: 'cd4', x: 344, y: 20, width: 184, height: 36, anchor: [374, 152]},
-  nucleus: {text: 'Nhân tế bào', region: 'nucleus', x: 24, y: 504, width: 176, height: 36, anchor: [248, 326]},
+  cell: {text: 'Tế bào T hỗ trợ', region: 'cell', x: 24, y: 20, width: 204, height: 36, anchor: [216, 176], target: 'cell', targetBox: {left: 118, top: 138, width: 306, height: 304}},
+  cd4: {text: 'Thụ thể CD4', region: 'cd4', x: 344, y: 20, width: 184, height: 36, anchor: [374, 152], target: 'cd4', targetBox: {left: 348, top: 132, width: 44, height: 48}},
+  nucleus: {text: 'Nhân tế bào', region: 'nucleus', x: 24, y: 504, width: 176, height: 36, anchor: [248, 326], target: 'nucleus', targetBox: {left: 162, top: 200, width: 186, height: 188}},
 };
 
 const CELL_CX = 270;
@@ -221,7 +221,7 @@ export const CD4HelperCell: React.FC<OrganProps> = ({state, severity, cueProgres
       </g>
 
       {/* 2. Prominent helper T-lymphocyte silhouette (4 flat teal tones + specular rim + drop shadow) */}
-      <g data-layer="helper-t-cell" transform={cellTransform}>
+      <g data-layer="helper-t-cell" data-label-target="cell" transform={cellTransform}>
         <path d={CELL_SHADOW_PATH} fill={brand.night} opacity="0.24" />
         <path d={CELL_DEEP_PATH} fill={tealTones[3]} />
         <path d={CELL_SHADE_PATH} fill={tealTones[2]} />
@@ -231,7 +231,7 @@ export const CD4HelperCell: React.FC<OrganProps> = ({state, severity, cueProgres
       </g>
 
       {/* 3. Large rounded/slightly indented lymphocyte nucleus (4 flat navy tones + heterochromatin + pores + nucleolus) */}
-      <g data-layer="cell-nucleus">
+      <g data-layer="cell-nucleus" data-label-target="nucleus">
         <path d={NUC_SHADOW_PATH} fill={brand.night} opacity="0.28" />
         <path d={NUC_DEEP_PATH} fill={navyTones[3]} />
         <path d={NUC_SHADE_PATH} fill={navyTones[2]} />
@@ -359,6 +359,7 @@ export const CD4HelperCell: React.FC<OrganProps> = ({state, severity, cueProgres
             key={rec.index}
             data-cd4-receptor="true"
             data-cd4-focal={rec.isFocal ? 'true' : undefined}
+            data-label-target={rec.isFocal ? 'cd4' : undefined}
             transform={`translate(${rec.x} ${rec.y}) rotate(${rec.deg})`}
           >
             <ellipse cx="0" cy="4.5" rx="2.8" ry="4.5" fill={yellowTones[3]} />

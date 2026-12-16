@@ -1,12 +1,16 @@
 import React from 'react';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations,ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
 import {brand} from './palette';
 import {ENTITY_COLORS} from './entityColors';
 import {hexToRgba} from '../style/pyhStyle';
 export const CONTENT_BOX={left:40,top:55,width:480,height:450};
 export const FOCUS_REGIONS={"overview": {"left": 0, "top": 0, "width": 560, "height": 560}, "detail": {"left": 65, "top": 125, "width": 430, "height": 310}};
-export const LABELS={"vitamin": {"text": "Vitamin C", "region": "detail", "x": 30, "y": 55, "width": 230, "height": 36, "anchor": [95, 220] as const}, "oxidized": {"text": "Dạng oxy hóa", "region": "detail", "x": 300, "y": 55, "width": 230, "height": 36, "anchor": [265, 220] as const}, "oxalate": {"text": "Oxalat", "region": "detail", "x": 160, "y": 490, "width": 230, "height": 36, "anchor": [435, 350] as const}};
+export const LABELS: DiagramLabels = {
+  vitamin: {text: 'Vitamin C', region: 'detail', x: 30, y: 55, width: 230, height: 36, anchor: [95, 220] as const, target: 'vitamin', targetBox: {left: 51, top: 176, width: 88, height: 88}},
+  oxidized: {text: 'Dạng oxy hóa', region: 'detail', x: 300, y: 55, width: 230, height: 36, anchor: [265, 220] as const, target: 'oxidized', targetBox: {left: 221, top: 176, width: 88, height: 88}},
+  oxalate: {text: 'Oxalat', region: 'detail', x: 160, y: 490, width: 230, height: 36, anchor: [435, 350] as const, target: 'oxalate', targetBox: {left: 391, top: 306, width: 88, height: 88}},
+};
 export const CUE_ACTIONS=['flow','reclaim','convert','crystallize'] as const;
 /** Qualitative mechanism only: no biological timescale, stone probability or dose mapping. */
 export const VitaminCOxalatePathway:React.FC<OrganProps>=({state,severity,cueProgress,visibleLabels=[]})=>{
@@ -32,7 +36,7 @@ export const VitaminCOxalatePathway:React.FC<OrganProps>=({state,severity,cuePro
  <ProcessArrow d="M70 475 H475 L462 464 M475 475 L462 486"/>
  </g>:view==='pathway'?<g data-layer="ascorbate-catabolism">
  <rect x="40" y="115" width="480" height="330" rx="40" fill={brand.off_white} stroke={brand.navy}/>
- {[95,265,435].map((x,i)=><g key={x}><ellipse cx={x} cy={i===2?350:220} rx="44" ry="44" fill={i===2?ENTITY_COLORS.enzyme_marker.hex:i===1?hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.45):ENTITY_COLORS.warning_threshold.hex} stroke={i===2?ENTITY_COLORS.warning_threshold.hex:brand.navy} strokeWidth="3"/><ellipse cx={x-8} cy={(i===2?350:220)-10} rx="26" ry="23" fill={brand.off_white} opacity="0.28"/></g>)}
+ {[95,265,435].map((x,i)=><g key={x} data-label-target={(['vitamin','oxidized','oxalate'] as const)[i]}><ellipse cx={x} cy={i===2?350:220} rx="44" ry="44" fill={i===2?ENTITY_COLORS.enzyme_marker.hex:i===1?hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.45):ENTITY_COLORS.warning_threshold.hex} stroke={i===2?ENTITY_COLORS.warning_threshold.hex:brand.navy} strokeWidth="3"/><ellipse cx={x-8} cy={(i===2?350:220)-10} rx="26" ry="23" fill={brand.off_white} opacity="0.28"/></g>)}
  <ProcessArrow d="M147 220 H207 L195 208 M207 220 L195 232"/>
  <ProcessArrow d="M310 239 Q435 250 435 295 L423 282 M435 295 L447 282"/>
  <path d="M265 165 Q179 92 95 165" fill="none" stroke={brand.teal} strokeWidth="3"/>

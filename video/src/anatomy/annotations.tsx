@@ -1,8 +1,94 @@
 ﻿import React from 'react';
 import {brand} from './palette';
 export type FocusRegion = {left: number; top: number; width: number; height: number};
-export type DiagramLabel = {text: string; region: string; x: number; y: number; width: number; height: number; anchor: readonly [number, number]};
+export type TargetBox = {left: number; top: number; width: number; height: number};
+export type DiagramLabel = {
+  text: string;
+  region: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  anchor: readonly [number, number];
+  /** Target element id matching SVG `data-label-target="<target>"`. */
+  target?: string;
+  /** Cue action(s) required to draw the target; omitted when the target is always drawn. */
+  requires?: string | readonly string[];
+  /** Declared bounding box of the target graphic in diagram viewBox coordinates. */
+  targetBox?: TargetBox;
+};
 export type DiagramLabels = Record<string, DiagramLabel>;
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+
+/** Normalize `label.requires` into an array of cue action names. */
+export const labelRequiredCues = (label?: DiagramLabel): readonly string[] => {
+  if (!label?.requires) return [];
+  return typeof label.requires === 'string' ? [label.requires] : label.requires;
+};
+
+/** Collect all cue actions required by currently visible labels. */
+export const requiredCuesForLabels = (
+  labels: DiagramLabels,
+  visibleLabels?: readonly string[],
+): Set<string> => {
+  const required = new Set<string>();
+  if (!visibleLabels || visibleLabels.length === 0) return required;
+  for (const id of visibleLabels) {
+    for (const action of labelRequiredCues(labels[id])) {
+      required.add(action);
+    }
+  }
+  return required;
+};
+
+/**
+ * FX.25 unified cue-visibility rule (following FX.18b):
+ * - When a visible label requires an action, force that cue level to `Math.max(base, 1)`
+ *   so the target graphic is drawn in full and no label ever points at empty space.
+ * - When no visible label requires an action, keep `base` unchanged so sequential cue
+ *   reveals are unaffected.
+ */
+export const resolveCueLevel = (
+  action: string,
+  baseValue: number,
+  labels: DiagramLabels,
+  visibleLabels?: readonly string[],
+): number => {
+  const base = Number.isFinite(baseValue) ? clamp01(baseValue) : 0;
+  return requiredCuesForLabels(labels, visibleLabels).has(action)
+    ? Math.max(base, 1)
+    : base;
+};
+
+/** Resolve every cue action in `actions` with the FX.25 label-target guarantee. */
+export const resolveCuesForLabels = <T extends string>(
+  actions: readonly T[],
+  cueProgress: Record<string, number> | undefined,
+  labels: DiagramLabels,
+  visibleLabels?: readonly string[],
+  defaultWhenUndefined = 1,
+): Record<T, number> => {
+  const required = requiredCuesForLabels(labels, visibleLabels);
+  const resolved = {} as Record<T, number>;
+  for (const action of actions) {
+    const raw = cueProgress ? (cueProgress[action] ?? 0) : defaultWhenUndefined;
+    const base = Number.isFinite(raw) ? clamp01(raw) : 0;
+    resolved[action] = required.has(action) ? Math.max(base, 1) : base;
+  }
+  return resolved;
+};
+
+/** Check whether `[x, y]` lies inside `box` (inclusive of borders). */
+export const pointInTargetBox = (
+  point: readonly [number, number],
+  box: TargetBox,
+): boolean =>
+  point[0] >= box.left &&
+  point[0] <= box.left + box.width &&
+  point[1] >= box.top &&
+  point[1] <= box.top + box.height;
+
 /** Fixed terminology only. Screen-space overlay may reuse this renderer after camera motion. */
 export const DiagramAnnotations: React.FC<{labels: DiagramLabels; visibleLabels?: readonly string[]; fontSize?: number}> = ({labels, visibleLabels = [], fontSize = 18}) => <g data-layer="annotations" pointerEvents="none">
   {[...new Set(visibleLabels)].slice(0, 6).map(id => {

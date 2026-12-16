@@ -11,8 +11,8 @@ export const FOCUS_REGIONS = {
   mtp1: {left: 300, top: 326, width: 190, height: 170},
 };
 export const LABELS: DiagramLabels = {
-  mtp1: {text: 'Khớp MTP1', region: 'mtp1', x: 306, y: 72, width: 206, height: 36, anchor: [402, 405]},
-  bone: {text: 'Xương bàn chân', region: 'foot', x: 42, y: 72, width: 218, height: 36, anchor: [258, 349]},
+  mtp1: {text: 'Khớp MTP1', region: 'mtp1', x: 306, y: 72, width: 206, height: 36, anchor: [402, 405], target: 'mtp1', targetBox: {left: 356, top: 361, width: 86, height: 86}},
+  bone: {text: 'Xương bàn chân', region: 'foot', x: 42, y: 72, width: 218, height: 36, anchor: [258, 349], target: 'bone', targetBox: {left: 56, top: 64, width: 448, height: 392}},
 };
 
 const normalSkin = fourTones('#E8DFC8');
@@ -58,7 +58,7 @@ export const GoutFootOverview: React.FC<OrganProps> = ({state, severity, cueProg
     </g>
 
     {/* 2. Articulated foot & ankle skeleton (drawn back-to-front, 4 flat tones per bone) */}
-    <g data-layer="foot-bones">
+    <g data-layer="foot-bones" data-label-target="bone">
       {/* Background lateral rays (Fibula, Cuboid, Lateral/Intermediate Cuneiforms, Metatarsals II–IV & lesser toes) */}
       <g fill={c.boneDeep} stroke={c.adventitia} strokeWidth="0.85" opacity="0.88">
         {/* Distal Fibula behind Tibia */}
@@ -169,7 +169,7 @@ export const GoutFootOverview: React.FC<OrganProps> = ({state, severity, cueProg
     </g>
 
     {/* 3. First metatarsophalangeal (MTP1) joint capsule & target highlight */}
-    <g>
+    <g data-label-target="mtp1">
       <circle cx="399" cy="404" r={30 + level * 8} fill={level > 0 ? c.bloodInset : c.fluidDeep} fillOpacity={level > 0 ? 0.22 : 0.14}/>
       {level > 0 && <g fill={c.crystalLight} opacity="0.9">
         <path d="M393 388 L398 386 L395 392Z M395 398 L401 397 L397 403Z M394 409 L400 408 L396 414Z"/>

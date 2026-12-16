@@ -1,7 +1,7 @@
 import React from 'react';
 import type {OrganProps} from './ArterySection';
 import {brand} from './palette';
-import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
+import {DiagramAnnotations, ProcessArrow, resolveCuesForLabels, type DiagramLabels} from './annotations';
 import {fourTones, mixHex, smoothstep} from './shade';
 
 export const CONTENT_BOX = {left: 28, top: 28, width: 504, height: 504};
@@ -14,10 +14,10 @@ export const FOCUS_REGIONS = {
   nucleus: {left: 164, top: 336, width: 256, height: 176},
 };
 export const LABELS: DiagramLabels = {
-  hiv: {text: 'HIV', region: 'hiv', x: 24, y: 18, width: 108, height: 36, anchor: [118, 120]},
-  block_rt: {text: 'Chặn sao chép ngược', region: 'block_rt', x: 294, y: 18, width: 242, height: 36, anchor: [222, 268]},
-  block_integrate: {text: 'Chặn tích hợp', region: 'block_integrate', x: 342, y: 504, width: 194, height: 36, anchor: [324, 376]},
-  host_dna: {text: 'DNA tế bào', region: 'nucleus', x: 24, y: 504, width: 164, height: 36, anchor: [244, 434]},
+  hiv: {text: 'HIV', region: 'hiv', x: 24, y: 18, width: 108, height: 36, anchor: [118, 120], target: 'hiv', requires: 'enter', targetBox: {left: 83, top: 85, width: 70, height: 70}},
+  block_rt: {text: 'Chặn sao chép ngược', region: 'block_rt', x: 294, y: 18, width: 242, height: 36, anchor: [222, 268], target: 'block_rt', requires: 'block_rt', targetBox: {left: 198, top: 240, width: 48, height: 55}},
+  block_integrate: {text: 'Chặn tích hợp', region: 'block_integrate', x: 342, y: 504, width: 194, height: 36, anchor: [324, 376], target: 'block_integrate', requires: 'block_integrate', targetBox: {left: 298, top: 356, width: 52, height: 46}},
+  host_dna: {text: 'DNA tế bào', region: 'nucleus', x: 24, y: 504, width: 164, height: 36, anchor: [244, 434], target: 'host_dna', targetBox: {left: 188, top: 414, width: 124, height: 40}},
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -86,15 +86,17 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
   const isDiseased = state === 'diseased';
   const level = isDiseased ? clamp01(severity) : 0;
 
-  const enter = isDiseased
-    ? clamp01(cueProgress ? (cueProgress.enter ?? 0) : level)
-    : 0;
-  const blockRt = isDiseased
-    ? clamp01(cueProgress ? (cueProgress.block_rt ?? 0) : level)
-    : 0;
-  const blockIntegrate = isDiseased
-    ? clamp01(cueProgress ? (cueProgress.block_integrate ?? 0) : level)
-    : 0;
+  const baseCues: Record<string, number> = {
+    enter: isDiseased ? clamp01(cueProgress ? (cueProgress.enter ?? 0) : level) : 0,
+    block_rt: isDiseased ? clamp01(cueProgress ? (cueProgress.block_rt ?? 0) : level) : 0,
+    block_integrate: isDiseased ? clamp01(cueProgress ? (cueProgress.block_integrate ?? 0) : level) : 0,
+  };
+  const {enter, block_rt: blockRt, block_integrate: blockIntegrate} = resolveCuesForLabels(
+    CUE_ACTIONS,
+    baseCues,
+    LABELS,
+    visibleLabels,
+  );
 
   const enterEase = smoothstep(enter);
   const rtEase = smoothstep(blockRt);
@@ -223,7 +225,7 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
         ))}
 
         {/* Intact, unintegrated host double-stranded DNA */}
-        <g data-host-dna="intact">
+        <g data-host-dna="intact" data-label-target="host_dna">
           {dnaRungs.map((rx, idx) => {
             const phase = (rx - 196) * 0.095;
             const yTop = 434 + Math.sin(phase) * 12;
@@ -257,38 +259,40 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
 
       {/* 4. Viral entry: HIV docking on CD4 and releasing viral RNA */}
       <g data-layer="viral-entry">
-        {isDiseased && enter > 0 && (
+        {enter > 0 && (
           <g data-step="enter" opacity={0.25 + 0.75 * enterEase}>
-            <circle cx="120" cy={virionY + 3} r="31" fill={brand.night} opacity="0.34" />
-            {virionSpikeAngles.map((deg) => {
-              const rad = (deg * Math.PI) / 180;
-              const sx = 118 + Math.cos(rad) * 28;
-              const sy = virionY + Math.sin(rad) * 28;
-              const ex = 118 + Math.cos(rad) * 35;
-              const ey = virionY + Math.sin(rad) * 35;
-              return (
-                <g key={deg}>
-                  <path d={`M${sx} ${sy} L${ex} ${ey}`} stroke={yellowTones[2]} strokeWidth="2.4" strokeLinecap="round" />
-                  <circle cx={ex} cy={ey} r="3.4" fill={brand.yellow} stroke={navyTones[3]} strokeWidth="0.7" />
-                </g>
-              );
-            })}
-            <circle cx="118" cy={virionY} r="28" fill={charcoalTones[3]} />
-            <circle cx="118" cy={virionY} r="24" fill={charcoalTones[1]} />
-            <circle cx="112" cy={virionY - 5} r="17" fill={charcoalTones[0]} opacity="0.5" />
-            <path
-              d={`M107 ${virionY - 12} L129 ${virionY - 12} L123 ${virionY + 13} L113 ${virionY + 13} Z`}
-              fill={navyTones[2]}
-              stroke={navyTones[0]}
-              strokeWidth="1"
-            />
-            <path
-              d={`M114 ${virionY - 6} Q118 ${virionY} 115 ${virionY + 7} M121 ${virionY - 6} Q117 ${virionY + 1} 120 ${virionY + 8}`}
-              fill="none"
-              stroke={brand.off_white}
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
+            <g data-label-target="hiv">
+              <circle cx="120" cy={virionY + 3} r="31" fill={brand.night} opacity="0.34" />
+              {virionSpikeAngles.map((deg) => {
+                const rad = (deg * Math.PI) / 180;
+                const sx = 118 + Math.cos(rad) * 28;
+                const sy = virionY + Math.sin(rad) * 28;
+                const ex = 118 + Math.cos(rad) * 35;
+                const ey = virionY + Math.sin(rad) * 35;
+                return (
+                  <g key={deg}>
+                    <path d={`M${sx} ${sy} L${ex} ${ey}`} stroke={yellowTones[2]} strokeWidth="2.4" strokeLinecap="round" />
+                    <circle cx={ex} cy={ey} r="3.4" fill={brand.yellow} stroke={navyTones[3]} strokeWidth="0.7" />
+                  </g>
+                );
+              })}
+              <circle cx="118" cy={virionY} r="28" fill={charcoalTones[3]} />
+              <circle cx="118" cy={virionY} r="24" fill={charcoalTones[1]} />
+              <circle cx="112" cy={virionY - 5} r="17" fill={charcoalTones[0]} opacity="0.5" />
+              <path
+                d={`M107 ${virionY - 12} L129 ${virionY - 12} L123 ${virionY + 13} L113 ${virionY + 13} Z`}
+                fill={navyTones[2]}
+                stroke={navyTones[0]}
+                strokeWidth="1"
+              />
+              <path
+                d={`M114 ${virionY - 6} Q118 ${virionY} 115 ${virionY + 7} M121 ${virionY - 6} Q117 ${virionY + 1} 120 ${virionY + 8}`}
+                fill="none"
+                stroke={brand.off_white}
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </g>
             {/* Released viral RNA entering cytoplasm */}
             <path
               d="M124 156 Q138 190 156 208 Q174 224 188 240"
@@ -315,7 +319,7 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
 
       {/* 5. Reverse transcription block */}
       <g data-layer="reverse-transcription-block">
-        {isDiseased && blockRt > 0 && (
+        {blockRt > 0 && (
           <g data-block="rt" opacity={0.25 + 0.75 * rtEase}>
             {/* Reverse transcriptase enzyme attempting RNA copy */}
             <ellipse cx="196" cy="258" rx="22" ry="14" fill={charcoalTones[3]} />
@@ -339,7 +343,7 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
               opacity="0.45"
             />
             {/* 4-tone yellow + navy blocking shield/clamp at (222, 268) */}
-            <g transform={`translate(222 268) scale(${shieldPulse})`}>
+            <g data-label-target="block_rt" transform={`translate(222 268) scale(${shieldPulse})`}>
               <path d="M0 -28 L24 -17 L21 10 L0 27 L-21 10 L-24 -17 Z" fill={brand.night} opacity="0.34" transform="translate(2 3)" />
               <path d="M0 -28 L24 -17 L21 10 L0 27 L-21 10 L-24 -17 Z" fill={navyTones[3]} />
               <path d="M0 -24 L20 -14 L17 8 L0 23 L-17 8 L-20 -14 Z" fill={yellowTones[2]} />
@@ -355,7 +359,7 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
 
       {/* 6. Integration block across nuclear pore */}
       <g data-layer="integration-block">
-        {isDiseased && blockIntegrate > 0 && (
+        {blockIntegrate > 0 && (
           <g data-block="integrate" opacity={0.25 + 0.75 * intEase}>
             {/* Pre-integration complex stalled before nuclear pore */}
             <ellipse cx="294" cy="342" rx="20" ry="12" fill={charcoalTones[3]} />
@@ -370,7 +374,7 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
               strokeLinecap="round"
             />
             {/* 4-tone yellow + navy blocking shield/clamp at (324, 376) */}
-            <g transform={`translate(324 376) scale(${shieldPulse})`}>
+            <g data-label-target="block_integrate" transform={`translate(324 376) scale(${shieldPulse})`}>
               <path d="M-26 -20 H26 L22 12 L0 26 L-22 12 Z" fill={brand.night} opacity="0.34" transform="translate(2 3)" />
               <path d="M-26 -20 H26 L22 12 L0 26 L-22 12 Z" fill={navyTones[3]} />
               <path d="M-22 -16 H22 L18 10 L0 22 L-18 10 Z" fill={yellowTones[2]} />
@@ -386,7 +390,7 @@ export const PepBlockSteps: React.FC<OrganProps> = ({
 
       {/* 7. Halted budding at upper-right membrane: no new virions produced */}
       <g data-layer="halted-budding">
-        {isDiseased && (blockRt > 0 || blockIntegrate > 0) && (
+        {(blockRt > 0 || blockIntegrate > 0) && (
           <g data-halted-budding="true">
             <circle
               cx="432"

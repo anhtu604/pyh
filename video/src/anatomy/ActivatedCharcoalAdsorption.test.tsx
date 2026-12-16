@@ -254,43 +254,50 @@ describe('ActivatedCharcoalAdsorption', () => {
       return match ? Number(match[1]) : 0;
     };
 
-    const renderScene = (cueProgress?: Record<string, number>) =>
+    const renderScene = (
+      cueProgress?: Record<string, number>,
+      visibleLabels: readonly string[] = allLabels,
+    ) =>
       renderToStaticMarkup(
         <ActivatedCharcoalAdsorption
           state="diseased"
           severity={0.8}
           cueProgress={cueProgress}
-          visibleLabels={allLabels}
+          visibleLabels={visibleLabels}
         />,
       );
 
-    // S21: pores + bind, no non_binding label
-    const s21 = renderScene(sceneCues.S21);
+    // S21: pores + bind with scene labels (no non_binding requested -> pass stays hidden)
+    const s21Labels = ['charcoal', 'pores', 'adsorption'] as const;
+    const s21 = renderScene(sceneCues.S21, s21Labels);
     expect(cueOpacity(layerMarkup(s21, 'charcoal-pores', 'adsorbed-molecules'), 'pores')).toBeGreaterThan(0);
     expect(cueOpacity(layerMarkup(s21, 'adsorbed-molecules', 'mucosal-absorption'), 'bind')).toBeGreaterThan(0);
     expect(s21).not.toContain('data-label="non_binding"');
+    expect(s21).not.toContain('data-cue="pass"');
 
-    // S22: pores + bind + absorb, no non_binding label
-    const s22 = renderScene(sceneCues.S22);
+    // S22: pores + bind + absorb with scene labels (no non_binding requested)
+    const s22Labels = ['charcoal', 'pores', 'adsorption', 'absorption', 'capillary'] as const;
+    const s22 = renderScene(sceneCues.S22, s22Labels);
     expect(cueOpacity(layerMarkup(s22, 'charcoal-pores', 'adsorbed-molecules'), 'pores')).toBeGreaterThan(0);
     expect(cueOpacity(layerMarkup(s22, 'adsorbed-molecules', 'mucosal-absorption'), 'bind')).toBeGreaterThan(0);
     expect(cueOpacity(layerMarkup(s22, 'mucosal-absorption', 'affinity-comparison'), 'absorb')).toBeGreaterThan(0);
     expect(s22).not.toContain('data-label="non_binding"');
+    expect(s22).not.toContain('data-cue="pass"');
 
     // Đầu cảnh S22: absorb mới bắt đầu (0.05), bind = 0 -> adsorbed-molecules vẫn opacity = 1
-    const s22Start = renderScene({pores: 0, bind: 0, absorb: 0.05, affinity: 0, pass: 0});
+    const s22Start = renderScene({pores: 0, bind: 0, absorb: 0.05, affinity: 0, pass: 0}, s22Labels);
     expect(
       cueOpacity(layerMarkup(s22Start, 'adsorbed-molecules', 'mucosal-absorption'), 'bind'),
     ).toBe(1);
 
     // Đầu cảnh S23: bind = 0.05, affinity = 0.05 -> chất bám vẫn opacity = 1
-    const s23Start = renderScene({pores: 0, bind: 0.05, absorb: 0, affinity: 0.05, pass: 0});
+    const s23Start = renderScene({pores: 0, bind: 0.05, absorb: 0, affinity: 0.05, pass: 0}, s21Labels);
     expect(
       cueOpacity(layerMarkup(s23Start, 'adsorbed-molecules', 'mucosal-absorption'), 'bind'),
     ).toBe(1);
 
     // S23: pores + adsorbed molecules remain visible (opacity > 0), pores & adsorption labels on, no non_binding
-    const s23 = renderScene(sceneCues.S23);
+    const s23 = renderScene(sceneCues.S23, s21Labels);
     const s23Pores = layerMarkup(s23, 'charcoal-pores', 'adsorbed-molecules');
     const s23Adsorbed = layerMarkup(s23, 'adsorbed-molecules', 'mucosal-absorption');
     expect(cueOpacity(s23Pores, 'pores')).toBeGreaterThan(0);
@@ -302,7 +309,8 @@ describe('ActivatedCharcoalAdsorption', () => {
     expect(s23).not.toContain('data-label="non_binding"');
 
     // S24: pores + adsorbed molecules + non-binding triangles, non_binding label on
-    const s24 = renderScene(sceneCues.S24);
+    const s24Labels = ['charcoal', 'pores', 'adsorption', 'non_binding'] as const;
+    const s24 = renderScene(sceneCues.S24, s24Labels);
     const s24Pass = layerMarkup(s24, 'non-binding-pass', 'annotations');
     expect(cueOpacity(layerMarkup(s24, 'charcoal-pores', 'adsorbed-molecules'), 'pores')).toBeGreaterThan(0);
     expect(cueOpacity(layerMarkup(s24, 'adsorbed-molecules', 'mucosal-absorption'), 'bind')).toBeGreaterThan(0);
@@ -310,7 +318,7 @@ describe('ActivatedCharcoalAdsorption', () => {
     expect(s24Pass).toContain('<polygon');
     expect(s24).toContain('data-label="non_binding"');
 
-    // Every rendered label across S21-S24 must have its corresponding graphic layer visible (opacity > 0)
+    // FX.25 unified rule: every requested label guarantees its graphic layer is drawn (opacity > 0)
     const labelCueRequirements: Record<string, {layer: string; nextLayer: string; cue: string} | null> = {
       charcoal: null,
       pores: {layer: 'charcoal-pores', nextLayer: 'adsorbed-molecules', cue: 'pores'},
@@ -321,7 +329,7 @@ describe('ActivatedCharcoalAdsorption', () => {
     };
 
     for (const [sceneId, cues] of Object.entries(sceneCues)) {
-      const svg = renderScene(cues);
+      const svg = renderScene(cues, allLabels);
       const renderedLabels = [...svg.matchAll(/data-label="([^"]+)"/g)].map((m) => m[1]);
       expect(renderedLabels, `${sceneId} labels match labelsForCues`).toEqual(
         labelsForCues(allLabels, cues),
@@ -329,8 +337,8 @@ describe('ActivatedCharcoalAdsorption', () => {
       for (const labelId of renderedLabels) {
         const req = labelCueRequirements[labelId];
         if (!req) {
-          expect(svg, `${sceneId} label ${labelId} needs charcoal-granule`).toContain(
-            'data-layer="charcoal-granule"',
+          expect(svg, `${sceneId} label ${labelId} target exists`).toContain(
+            `data-label-target="${labelId}"`,
           );
         } else {
           const markup = layerMarkup(svg, req.layer, req.nextLayer);
@@ -343,7 +351,7 @@ describe('ActivatedCharcoalAdsorption', () => {
     }
 
     // labelsForCues never adds labels outside the scene's requested visibleLabels
-    expect(labelsForCues(['charcoal', 'non_binding'], sceneCues.S21)).toEqual(['charcoal']);
+    expect(labelsForCues(['charcoal', 'pores'], sceneCues.S21)).toEqual(['charcoal', 'pores']);
     expect(labelsForCues(['charcoal', 'non_binding'], sceneCues.S24)).toEqual([
       'charcoal',
       'non_binding',

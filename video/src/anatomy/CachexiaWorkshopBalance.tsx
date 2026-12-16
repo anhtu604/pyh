@@ -1,7 +1,7 @@
 import React from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations, ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
 import {ENTITY_COLORS} from './entityColors';
 import {brand} from './palette';
 import {hexToRgba} from '../style/pyhStyle';
@@ -15,10 +15,10 @@ export const FOCUS_REGIONS = {
   teardown: {left: 225, top: 205, width: 250, height: 215},
 };
 
-export const LABELS = {
-  supply: {text: 'Ít vật liệu vào', region: 'supply', x: 26, y: 42, width: 244, height: 46, anchor: [110, 275] as const},
-  workshop: {text: 'Xưởng cơ thể', region: 'workshop', x: 294, y: 42, width: 232, height: 46, anchor: [345, 132] as const},
-  teardown: {text: 'Tăng tháo dỡ', region: 'teardown', x: 288, y: 468, width: 234, height: 46, anchor: [365, 345] as const},
+export const LABELS: DiagramLabels = {
+  supply: {text: 'Ít vật liệu vào', region: 'supply', x: 26, y: 42, width: 244, height: 46, anchor: [110, 275] as const, target: 'supply', targetBox: {left: 42, top: 224, width: 136, height: 112}},
+  workshop: {text: 'Xưởng cơ thể', region: 'workshop', x: 294, y: 42, width: 232, height: 46, anchor: [345, 132] as const, target: 'workshop', targetBox: {left: 196, top: 114, width: 316, height: 332}},
+  teardown: {text: 'Tăng tháo dỡ', region: 'teardown', x: 288, y: 468, width: 234, height: 46, anchor: [365, 345] as const, target: 'teardown', targetBox: {left: 244, top: 214, width: 214, height: 176}},
 };
 
 export const CUE_ACTIONS = ['withdraw', 'inflammation', 'waste', 'recycle'] as const;
@@ -67,7 +67,7 @@ export const CachexiaWorkshopBalance: React.FC<OrganProps> = ({
       data-view="workshop_balance"
     >
       {/* Left intake chute: narrowed material inflow */}
-      <g data-layer="reduced-material-supply">
+      <g data-layer="reduced-material-supply" data-label-target="supply">
         <rect
           x="42"
           y="224"
@@ -113,7 +113,7 @@ export const CachexiaWorkshopBalance: React.FC<OrganProps> = ({
       </g>
 
       {/* Main workshop building: internal breakdown vs repair */}
-      <g data-layer="repair-workshop-shell">
+      <g data-layer="repair-workshop-shell" data-label-target="workshop">
         <path
           d="M196 176 L354 114 L512 176 V446 H196 Z"
           fill={brand.off_white}
@@ -134,7 +134,7 @@ export const CachexiaWorkshopBalance: React.FC<OrganProps> = ({
       </g>
 
       {/* Internal structural beams being dismantled */}
-      <g data-layer="internal-teardown">
+      <g data-layer="internal-teardown" data-label-target="teardown">
         {Array.from({length: 5}, (_, i) => {
           const beamH = Math.round(166 * g.structureRemaining);
           const beamY = 224 + (166 - beamH);

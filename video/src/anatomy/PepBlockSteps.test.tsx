@@ -226,4 +226,38 @@ describe('PepBlockSteps', () => {
     expect(combinedVisible).not.toMatch(/\b(72|28|24)\b/);
     expect(combinedVisible).not.toContain('%');
   });
+
+  // FX.25: HIV rev 001 real regression case S39
+  it('draws HIV virion and blocking shields for requested labels in HIV S39 while keeping unrequested cues hidden', () => {
+    // S39 (frame 5783): block_rt cue active (0.8), enter=0 & block_integrate=0, labels ['hiv', 'block_rt', 'block_integrate']
+    const s39 = renderToStaticMarkup(
+      <PepBlockSteps
+        state="diseased"
+        severity={0.25}
+        cueProgress={{enter: 0, block_rt: 0.8, block_integrate: 0}}
+        visibleLabels={['hiv', 'block_rt', 'block_integrate']}
+      />,
+    );
+    for (const id of ['hiv', 'block_rt', 'block_integrate'] as const) {
+      expect(s39, `S39 missing target for ${id}`).toContain(`data-label-target="${id}"`);
+      expect(s39, `S39 missing label for ${id}`).toContain(`data-label="${id}"`);
+    }
+    expect(s39).toContain('data-step="enter"');
+    expect(s39).toContain('data-block="rt"');
+    expect(s39).toContain('data-block="integrate"');
+
+    // Only host_dna requested with all cues 0 -> host_dna target exists, cue-gated steps stay hidden
+    const hostOnly = renderToStaticMarkup(
+      <PepBlockSteps
+        state="diseased"
+        severity={0.25}
+        cueProgress={{enter: 0, block_rt: 0, block_integrate: 0}}
+        visibleLabels={['host_dna']}
+      />,
+    );
+    expect(hostOnly).toContain('data-label-target="host_dna"');
+    expect(hostOnly).not.toContain('data-step="enter"');
+    expect(hostOnly).not.toContain('data-block="rt"');
+    expect(hostOnly).not.toContain('data-block="integrate"');
+  });
 });

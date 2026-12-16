@@ -1,12 +1,16 @@
 import React from 'react';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations,ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, resolveCueLevel, type DiagramLabels} from './annotations';
 import {brand} from './palette';
 import {ENTITY_COLORS} from './entityColors';
 import {hexToRgba} from '../style/pyhStyle';
 export const CONTENT_BOX={left:40,top:55,width:480,height:450};
 export const FOCUS_REGIONS={"overview": {"left": 0, "top": 0, "width": 560, "height": 560}, "detail": {"left": 65, "top": 125, "width": 430, "height": 310}};
-export const LABELS={"fluid": {"text": "Nước tiểu", "region": "detail", "x": 30, "y": 55, "width": 230, "height": 36, "anchor": [115, 230] as const}, "crystal": {"text": "Tinh thể canxi oxalat", "region": "detail", "x": 300, "y": 55, "width": 230, "height": 36, "anchor": [280, 300] as const}, "ions": {"text": "Canxi và oxalat", "region": "detail", "x": 160, "y": 490, "width": 230, "height": 36, "anchor": [430, 250] as const}};
+export const LABELS: DiagramLabels = {
+  fluid: {text: 'Nước tiểu', region: 'detail', x: 30, y: 55, width: 230, height: 36, anchor: [115, 230] as const, target: 'fluid', targetBox: {left: 45, top: 95, width: 470, height: 370}},
+  crystal: {text: 'Tinh thể canxi oxalat', region: 'detail', x: 300, y: 55, width: 230, height: 36, anchor: [280, 300] as const, target: 'crystal', requires: 'crystallize', targetBox: {left: 175, top: 186, width: 210, height: 188}},
+  ions: {text: 'Canxi và oxalat', region: 'detail', x: 160, y: 490, width: 230, height: 36, anchor: [456, 251] as const, target: 'ions', targetBox: {left: 93, top: 143, width: 374, height: 274}},
+};
 export const CUE_ACTIONS=['flow','reclaim','convert','crystallize'] as const;
 /** Qualitative mechanism only: no biological timescale, stone probability or dose mapping. */
 export const CalciumOxalateCrystal:React.FC<OrganProps>=({state,severity,cueProgress,visibleLabels=[]})=>{
@@ -14,6 +18,7 @@ export const CalciumOxalateCrystal:React.FC<OrganProps>=({state,severity,cueProg
  const phase=0.5;
  const active=(key:string)=>Math.max(0,Math.min(1,cueProgress?.[key]??1));
  const disease=state==='diseased'?Math.max(0,Math.min(1,severity)):0;
+ const crystalScale = 0.25 + resolveCueLevel('crystallize', disease * active('crystallize'), LABELS, visibleLabels) * 0.7;
  const view='crystal' as string;
  return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img" aria-label="Kết tinh canxi oxalat trong nước tiểu" data-state={state} data-view={view}>
  {view==='tubule'||view==='transport'?<g data-layer="renal-epithelium">
@@ -39,9 +44,9 @@ export const CalciumOxalateCrystal:React.FC<OrganProps>=({state,severity,cueProg
  <path d="M95 165 L98 148 M95 165 L111 161" fill="none" stroke={brand.teal} strokeWidth="3"/>
  <circle cx={310+phase*120} cy={247+phase*42} r="6" fill={brand.teal} opacity={active('convert')*(.3+disease*.7)}/>
  </g>:<g data-layer="calcium-oxalate-crystallization">
- <ellipse cx="280" cy="280" rx="235" ry="185" fill={hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.18)} stroke={brand.navy} strokeWidth="3"/>
- {Array.from({length:18},(_,i)=>{const angle=i*Math.PI*2/18+phase*.25;return <g key={i}><circle cx={280+Math.cos(angle)*180} cy={280+Math.sin(angle)*130} r="7" fill={i%2?ENTITY_COLORS.enzyme_marker.hex:ENTITY_COLORS.warning_threshold.hex} stroke={brand.navy}/></g>;})}
- <g transform={`translate(280 280) scale(${.25+disease*active('crystallize')*.7})`} data-crystal="true">
+ <ellipse data-label-target="fluid" cx="280" cy="280" rx="235" ry="185" fill={hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.18)} stroke={brand.navy} strokeWidth="3"/>
+ <g data-label-target="ions">{Array.from({length:18},(_,i)=>{const angle=i*Math.PI*2/18+phase*.25;return <g key={i}><circle cx={280+Math.cos(angle)*180} cy={280+Math.sin(angle)*130} r="7" fill={i%2?ENTITY_COLORS.enzyme_marker.hex:ENTITY_COLORS.warning_threshold.hex} stroke={brand.navy}/></g>;})}</g>
+ <g transform={`translate(280 280) scale(${crystalScale})`} data-crystal="true" data-label-target="crystal">
  <path d="M0 -98 L110 0 L0 98 L-110 0Z" fill={hexToRgba(brand.yellow, 0.65)} stroke={brand.navy} strokeWidth="3"/>
  <path d="M0 -98 L0 0 L-110 0Z" fill={brand.off_white} opacity="0.7"/><path d="M0 0 L110 0 L0 98Z" fill={hexToRgba(brand.navy, 0.35)}/>
  <path d="M0 -98 V98 M-110 0 H110" stroke={brand.navy} strokeWidth="2"/>

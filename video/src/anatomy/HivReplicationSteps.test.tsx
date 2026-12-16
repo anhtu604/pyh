@@ -169,4 +169,58 @@ describe('HivReplicationSteps', () => {
       expect(labeled).toContain(`data-leader="${id}"`);
     }
   });
+
+  // FX.25: HIV rev 001 real regression cases S45 & S36
+  it('draws target graphics for requested labels in HIV S45 and S36 without revealing unrequested steps', () => {
+    // S45 (frame 6934): only reverse_transcribe cue active (0.8), all 5 labels visible
+    const s45 = renderToStaticMarkup(
+      <HivReplicationSteps
+        state="diseased"
+        severity={0.4}
+        cueProgress={{bind: 0, enter: 0, reverse_transcribe: 0.8, integrate: 0, bud: 0}}
+        visibleLabels={['hiv', 'viral_rna', 'viral_dna', 'host_dna', 'new_virus']}
+      />,
+    );
+    for (const id of ['hiv', 'viral_rna', 'viral_dna', 'host_dna', 'new_virus'] as const) {
+      expect(s45, `S45 missing target for ${id}`).toContain(`data-label-target="${id}"`);
+      expect(s45, `S45 missing label for ${id}`).toContain(`data-label="${id}"`);
+    }
+    expect(s45).toContain('data-step="bind"');
+    expect(s45).toContain('data-step="enter"');
+    expect(s45).toContain('data-step="reverse_transcribe"');
+    expect(s45).toContain('data-step="bud"');
+    // integrate was neither cued nor requested by any visible label -> stays hidden
+    expect(s45).not.toContain('data-step="integrate"');
+
+    // S45 without any cues (cueProgress=undefined) still draws every requested label target
+    const s45NoCue = renderToStaticMarkup(
+      <HivReplicationSteps
+        state="diseased"
+        severity={0.4}
+        visibleLabels={['hiv', 'viral_rna', 'viral_dna', 'host_dna', 'new_virus']}
+      />,
+    );
+    for (const id of ['hiv', 'viral_rna', 'viral_dna', 'host_dna', 'new_virus'] as const) {
+      expect(s45NoCue).toContain(`data-label-target="${id}"`);
+    }
+
+    // S36 (frame 5355): bind cue active (0.7), labels ['hiv', 'viral_rna', 'viral_dna'] visible
+    const s36 = renderToStaticMarkup(
+      <HivReplicationSteps
+        state="diseased"
+        severity={0.45}
+        cueProgress={{bind: 0.7, enter: 0, reverse_transcribe: 0, integrate: 0, bud: 0}}
+        visibleLabels={['hiv', 'viral_rna', 'viral_dna']}
+      />,
+    );
+    for (const id of ['hiv', 'viral_rna', 'viral_dna'] as const) {
+      expect(s36, `S36 missing target for ${id}`).toContain(`data-label-target="${id}"`);
+      expect(s36, `S36 missing label for ${id}`).toContain(`data-label="${id}"`);
+    }
+    expect(s36).toContain('data-step="bind"');
+    expect(s36).toContain('data-step="enter"');
+    expect(s36).toContain('data-step="reverse_transcribe"');
+    expect(s36).not.toContain('data-step="integrate"');
+    expect(s36).not.toContain('data-step="bud"');
+  });
 });

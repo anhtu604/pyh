@@ -141,9 +141,26 @@ describe('SmallIntestinalEpitheliumAndCapillaries', () => {
     expect(atHold).toBe(at06s);
     expect(atFull).toBe(at06s);
 
-    // Mid-entrance (9/45 = 0.2 = 0.30 s) must differ from both 0 and settled 0.60 s.
+    // Mid-entrance (9/45 = 0.2 = 0.30 s) without label forcing must differ from both 0 and settled 0.60 s.
     const cuesAt03s = Object.fromEntries(CUE_ACTIONS.map((a) => [a, 9 / 45]));
-    const at03s = renderToStaticMarkup(
+    const at03sNoLabels = renderToStaticMarkup(
+      <SmallIntestinalEpitheliumAndCapillaries
+        state="diseased"
+        severity={0.6}
+        cueProgress={cuesAt03s}
+      />,
+    );
+    const at06sNoLabels = renderToStaticMarkup(
+      <SmallIntestinalEpitheliumAndCapillaries
+        state="diseased"
+        severity={0.6}
+        cueProgress={cuesAt06s}
+      />,
+    );
+    expect(at03sNoLabels).not.toBe(at06sNoLabels);
+
+    // FX.25: when all labels ARE requested at mid-entrance, targets are drawn in full (opacity 1).
+    const at03sLabeled = renderToStaticMarkup(
       <SmallIntestinalEpitheliumAndCapillaries
         state="diseased"
         severity={0.6}
@@ -151,7 +168,7 @@ describe('SmallIntestinalEpitheliumAndCapillaries', () => {
         visibleLabels={Object.keys(LABELS)}
       />,
     );
-    expect(at03s).not.toBe(at06s);
+    expect(at03sLabeled).toBe(at06s);
   });
 
   it('renders identical static markup across different frames after reveal (no drift, loop, or pulse)', () => {

@@ -1,7 +1,7 @@
 import React from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations, ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
 import {ENTITY_COLORS} from './entityColors';
 import {brand} from './palette';
 import {hexToRgba} from '../style/pyhStyle';
@@ -15,10 +15,10 @@ export const FOCUS_REGIONS = {
   muscle: {left: 300, top: 120, width: 220, height: 360},
 };
 
-export const LABELS = {
-  energy: {text: 'Năng lượng', region: 'energy', x: 34, y: 42, width: 196, height: 46, anchor: [148, 185] as const},
-  protein: {text: 'Đạm', region: 'protein', x: 40, y: 472, width: 150, height: 46, anchor: [148, 410] as const},
-  muscle: {text: 'Tổng khẩu phần', region: 'muscle', x: 292, y: 42, width: 234, height: 46, anchor: [410, 220] as const},
+export const LABELS: DiagramLabels = {
+  energy: {text: 'Năng lượng', region: 'energy', x: 34, y: 42, width: 196, height: 46, anchor: [148, 185] as const, target: 'energy', targetBox: {left: 74, top: 134, width: 162, height: 152}},
+  protein: {text: 'Đạm', region: 'protein', x: 40, y: 472, width: 150, height: 46, anchor: [148, 410] as const, target: 'protein', targetBox: {left: 74, top: 302, width: 162, height: 122}},
+  muscle: {text: 'Tổng khẩu phần', region: 'muscle', x: 292, y: 42, width: 234, height: 46, anchor: [410, 220] as const, target: 'muscle', targetBox: {left: 310, top: 134, width: 192, height: 290}},
 };
 
 export const CUE_ACTIONS = ['recycle', 'waste', 'withdraw'] as const;
@@ -85,7 +85,7 @@ export const EnergyProteinMealBalance: React.FC<OrganProps> = ({
         />
       </g>
 
-      <g data-layer="energy-fuel">
+      <g data-layer="energy-fuel" data-label-target="energy">
         <rect
           x="74"
           y="134"
@@ -126,7 +126,7 @@ export const EnergyProteinMealBalance: React.FC<OrganProps> = ({
         />
       </g>
 
-      <g data-layer="protein-blocks">
+      <g data-layer="protein-blocks" data-label-target="protein">
         <rect
           x="74"
           y="302"
@@ -165,7 +165,7 @@ export const EnergyProteinMealBalance: React.FC<OrganProps> = ({
         <circle cx={246 + g.phase * 52} cy={362 - g.phase * 42} r="6" fill={brand.teal} />
       </g>
 
-      <g data-layer="muscle-repair-stage">
+      <g data-layer="muscle-repair-stage" data-label-target="muscle">
         <rect
           x="310"
           y="134"

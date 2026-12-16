@@ -1,12 +1,16 @@
 import React from 'react';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations,ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, resolveCueLevel, type DiagramLabels} from './annotations';
 import {brand} from './palette';
 import {ENTITY_COLORS} from './entityColors';
 import {hexToRgba} from '../style/pyhStyle';
 export const CONTENT_BOX={left:40,top:55,width:480,height:450};
 export const FOCUS_REGIONS={"overview": {"left": 0, "top": 0, "width": 560, "height": 560}, "detail": {"left": 65, "top": 125, "width": 430, "height": 310}};
-export const LABELS={"lumen": {"text": "Lòng ống thận", "region": "detail", "x": 30, "y": 55, "width": 230, "height": 36, "anchor": [240, 245] as const}, "wall": {"text": "Tế bào ống thận", "region": "detail", "x": 300, "y": 55, "width": 230, "height": 36, "anchor": [130, 170] as const}, "oxalate": {"text": "Oxalat hòa tan", "region": "detail", "x": 160, "y": 490, "width": 230, "height": 36, "anchor": [370, 280] as const}};
+export const LABELS: DiagramLabels = {
+  lumen: {text: 'Lòng ống thận', region: 'detail', x: 30, y: 55, width: 230, height: 36, anchor: [240, 245] as const, target: 'lumen', targetBox: {left: 110, top: 185, width: 280, height: 200}},
+  wall: {text: 'Tế bào ống thận', region: 'detail', x: 300, y: 55, width: 230, height: 36, anchor: [130, 170] as const, target: 'wall', targetBox: {left: 70, top: 125, width: 405, height: 53}},
+  oxalate: {text: 'Oxalat hòa tan', region: 'detail', x: 160, y: 490, width: 230, height: 36, anchor: [341, 268] as const, target: 'oxalate', requires: 'convert', targetBox: {left: 136, top: 229, width: 212, height: 78}},
+};
 export const CUE_ACTIONS=['flow','reclaim','convert','crystallize'] as const;
 /** Qualitative mechanism only: no biological timescale, stone probability or dose mapping. */
 export const RenalTubuleOxalate:React.FC<OrganProps>=({state,severity,cueProgress,visibleLabels=[]})=>{
@@ -14,20 +18,21 @@ export const RenalTubuleOxalate:React.FC<OrganProps>=({state,severity,cueProgres
  const phase=0.5;
  const active=(key:string)=>Math.max(0,Math.min(1,cueProgress?.[key]??1));
  const disease=state==='diseased'?Math.max(0,Math.min(1,severity)):0;
+ const oxalateOpacity = resolveCueLevel('convert', disease * active('convert'), LABELS, visibleLabels);
  const view='tubule' as string;
  return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img" aria-label="Ống thận và oxalat hòa tan" data-state={state} data-view={view}>
  {view==='tubule'||view==='transport'?<g data-layer="renal-epithelium">
  <rect x="45" y="115" width="470" height="330" rx="80" fill={brand.off_white} stroke={brand.navy} strokeWidth="3"/>
  <rect x="75" y="145" width="410" height="270" rx="65" fill={hexToRgba(brand.navy, 0.06)}/>
- <rect x="110" y="185" width="280" height="200" rx="55" fill={hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.16)} stroke={ENTITY_COLORS.blood_flow.hex} strokeWidth="2"/>
- {Array.from({length:12},(_,i)=><g key={i}><rect x={70+i*34} y="125" width="31" height="53" rx="12" fill={hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.28)} stroke={brand.navy}/><rect x={73+i*34} y="128" width="25" height="43" rx="10" fill={hexToRgba(brand.off_white, 0.72)}/><ellipse cx={85+i*34} cy="152" rx="6" ry="8" fill={hexToRgba(brand.navy, 0.45)}/>
- <rect x={70+i*34} y="391" width="31" height="44" rx="12" fill={hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.28)} stroke={brand.navy}/><rect x={74+i*34} y="394" width="23" height="30" rx="9" fill={hexToRgba(brand.off_white, 0.72)}/></g>)}
+ <rect data-label-target="lumen" x="110" y="185" width="280" height="200" rx="55" fill={hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.16)} stroke={ENTITY_COLORS.blood_flow.hex} strokeWidth="2"/>
+ <g data-label-target="wall">{Array.from({length:12},(_,i)=><g key={i}><rect x={70+i*34} y="125" width="31" height="53" rx="12" fill={hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.28)} stroke={brand.navy}/><rect x={73+i*34} y="128" width="25" height="43" rx="10" fill={hexToRgba(brand.off_white, 0.72)}/><ellipse cx={85+i*34} cy="152" rx="6" ry="8" fill={hexToRgba(brand.navy, 0.45)}/>
+ <rect x={70+i*34} y="391" width="31" height="44" rx="12" fill={hexToRgba(ENTITY_COLORS.tissue_normal.hex, 0.28)} stroke={brand.navy}/><rect x={74+i*34} y="394" width="23" height="30" rx="9" fill={hexToRgba(brand.off_white, 0.72)}/></g>)}</g>
  <path d="M411 181 V386 Q435 405 464 382 V181" fill={hexToRgba(ENTITY_COLORS.blood_flow.hex, 0.22)} stroke={ENTITY_COLORS.blood_flow.hex} strokeWidth="3"/>
  {Array.from({length:10},(_,i)=><circle key={i} cx={144+((phase+i/10)%1)*220} cy={225+(i%4)*34} r="6" fill={i%2?brand.yellow:brand.teal}/>)}
  {view==='transport'&&<g data-layer="reabsorption"><path d="M395 250 V348" stroke={brand.navy} strokeWidth="8"/>
  <ProcessArrow d="M350 300 H445 L433 289 M445 300 L433 311"/>
  <circle cx={350+phase*90*active('reclaim')*(1-disease*.7)} cy="300" r="8" fill={brand.yellow}/></g>}
- {view==='tubule'&&<g data-layer="urinary-oxalate" opacity={disease*active('convert')}>
+ {view==='tubule'&&<g data-layer="urinary-oxalate" data-label-target="oxalate" opacity={oxalateOpacity}>
  {Array.from({length:10},(_,i)=><circle key={i} cx={143+((phase+i/10)%1)*220} cy={236+(i%3)*32} r="7" fill={ENTITY_COLORS.enzyme_marker.hex} stroke={ENTITY_COLORS.warning_threshold.hex} strokeWidth="2"/>)}</g>}
  <ProcessArrow d="M70 475 H475 L462 464 M475 475 L462 486"/>
  </g>:view==='pathway'?<g data-layer="ascorbate-catabolism">

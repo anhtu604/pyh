@@ -10,24 +10,25 @@ export const CONTENT_BOX = {left: 28, top: 44, width: 504, height: 472};
 export const FOCUS_REGIONS = {overview: {left: 0, top: 0, width: 560, height: 560}};
 export const CUE_ACTIONS: readonly string[] = ['liver', 'muscle'];
 export const LABELS: DiagramLabels = {
-  liver: {text: 'Gan', region: 'overview', x: 32, y: 12, width: 112, height: 34, anchor: [118, 92]},
-  alt: {text: 'ALT', region: 'overview', x: 168, y: 12, width: 108, height: 34, anchor: [188, 174]},
-  ast: {text: 'AST', region: 'overview', x: 396, y: 12, width: 116, height: 34, anchor: [436, 252]},
-  muscle: {text: 'Cơ vân', region: 'overview', x: 64, y: 514, width: 156, height: 34, anchor: [148, 456]},
-  heart: {text: 'Cơ tim', region: 'overview', x: 356, y: 514, width: 156, height: 34, anchor: [420, 424]},
+  liver: {text: 'Gan', region: 'overview', x: 32, y: 12, width: 112, height: 34, anchor: [118, 92], target: 'liver', targetBox: {left: 34, top: 62, width: 240, height: 194}},
+  alt: {text: 'ALT', region: 'overview', x: 168, y: 12, width: 108, height: 34, anchor: [188, 174], target: 'alt', targetBox: {left: 172, top: 158, width: 32, height: 32}},
+  ast: {text: 'AST', region: 'overview', x: 396, y: 12, width: 116, height: 34, anchor: [436, 252], target: 'ast', targetBox: {left: 420, top: 236, width: 32, height: 32}},
+  muscle: {text: 'Cơ vân', region: 'overview', x: 64, y: 514, width: 156, height: 34, anchor: [148, 456], target: 'muscle', targetBox: {left: 40, top: 288, width: 216, height: 204}},
+  heart: {text: 'Cơ tim', region: 'overview', x: 356, y: 514, width: 156, height: 34, anchor: [420, 424], target: 'heart', targetBox: {left: 316, top: 192, width: 192, height: 260}},
 };
 
 /** Reusable enzyme marker badge: strictly enzyme_marker (navy) core; teal ring for ALT, yellow ring for AST. */
-const EnzymeDot: React.FC<{cx: number; cy: number; kind: 'ALT' | 'AST'; r?: number}> = ({
+const EnzymeDot: React.FC<{cx: number; cy: number; kind: 'ALT' | 'AST'; r?: number; targetId?: string}> = ({
   cx,
   cy,
   kind,
   r = 10.5,
+  targetId,
 }) => {
   const enzymeFill = ENTITY_COLORS.enzyme_marker.hex;
   const ringHex = kind === 'AST' ? ENTITY_COLORS.warning_threshold.hex : ENTITY_COLORS.blood_flow.hex;
   return (
-    <g data-enzyme={kind}>
+    <g data-enzyme={kind} data-label-target={targetId}>
       <circle cx={cx} cy={cy} r={r + 5.5} fill={brand.off_white} fillOpacity={0.86} stroke={ringHex} strokeWidth={3} />
       <circle cx={cx} cy={cy} r={r} fill={enzymeFill} stroke={brand.off_white} strokeWidth={1.6} />
       <circle cx={cx - r * 0.3} cy={cy - r * 0.3} r={r * 0.26} fill={brand.off_white} fillOpacity={0.45} />
@@ -57,7 +58,7 @@ export const AltAstTissueDistribution: React.FC<OrganProps> = ({visibleLabels = 
 
   return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img" aria-label="ALT ở gan; AST ở gan, cơ vân và cơ tim">
     {/* 1. Liver (top-left): recognizable anterior bilobed organ silhouette */}
-    <g data-layer="liver-tissue" opacity={liverOpacity}>
+    <g data-layer="liver-tissue" data-label-target="liver" opacity={liverOpacity}>
       <path
         d="M34 148 C34 94 74 62 132 62 C172 62 194 76 218 92 C244 108 264 114 274 138 C268 184 234 214 182 228 C154 234 134 252 104 256 C62 260 34 226 34 148 Z"
         fill={liverFill}
@@ -76,12 +77,12 @@ export const AltAstTissueDistribution: React.FC<OrganProps> = ({visibleLabels = 
       <path d="M62 108 C84 82 118 74 150 82" fill="none" stroke={brand.off_white} strokeOpacity="0.5" strokeWidth="4" strokeLinecap="round" />
       {/* ALT markers (2) + AST marker (1) in liver */}
       <EnzymeDot cx={104} cy={156} kind="ALT" />
-      <EnzymeDot cx={188} cy={174} kind="ALT" />
+      <EnzymeDot cx={188} cy={174} kind="ALT" targetId="alt" />
       <EnzymeDot cx={92} cy={208} kind="AST" r={9.5} />
     </g>
 
     {/* 2. Skeletal muscle (bottom-left): organic fusiform bundle of vertical parallel fibers with horizontal cross-striations */}
-    <g data-layer="skeletal-muscle" opacity={muscleOpacity}>
+    <g data-layer="skeletal-muscle" data-label-target="muscle" opacity={muscleOpacity}>
       {/* Smooth fusiform muscle belly tapering into top/bottom tendon ends */}
       <path
         d="M116 292 C140 288 156 288 180 292 C214 302 246 324 252 362 C256 388 256 400 252 426 C246 462 214 480 180 488 C156 492 140 492 116 488 C82 480 50 462 44 426 C40 400 40 388 44 362 C50 324 82 302 116 292 Z"
@@ -120,7 +121,7 @@ export const AltAstTissueDistribution: React.FC<OrganProps> = ({visibleLabels = 
     </g>
 
     {/* 3. Cardiac muscle (right): recognizable stylized anterior heart silhouette with myocardial fiber arcs */}
-    <g data-layer="cardiac-muscle" opacity={muscleOpacity}>
+    <g data-layer="cardiac-muscle" data-label-target="heart" opacity={muscleOpacity}>
       {/* Superior vena cava (behind aortic arch) */}
       <path
         d="M342 126 L372 126 L376 212 L346 218 Z"
@@ -189,7 +190,7 @@ export const AltAstTissueDistribution: React.FC<OrganProps> = ({visibleLabels = 
         <path d="M372 332 Q410 342 448 398" />
       </g>
       {/* AST marker on cardiac myocardium */}
-      <EnzymeDot cx={436} cy={252} kind="AST" />
+      <EnzymeDot cx={436} cy={252} kind="AST" targetId="ast" />
     </g>
     <DiagramAnnotations labels={LABELS} visibleLabels={visibleLabels}/>
   </svg>;

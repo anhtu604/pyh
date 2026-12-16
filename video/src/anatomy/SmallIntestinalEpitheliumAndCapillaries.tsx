@@ -1,6 +1,6 @@
 import React from 'react';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
+import {DiagramAnnotations, ProcessArrow, resolveCuesForLabels, type DiagramLabels} from './annotations';
 import {ENTITY_COLORS} from './entityColors';
 import {brand} from './palette';
 import {fourTones, mixHex, smoothstep} from './shade';
@@ -48,6 +48,9 @@ export const LABELS: DiagramLabels = {
     width: 170,
     height: 36,
     anchor: [104, 120],
+    target: 'lumen',
+    requires: 'lumen',
+    targetBox: {left: 32, top: 32, width: 496, height: 222},
   },
   charcoal: {
     text: 'Than bám, không qua',
@@ -57,6 +60,9 @@ export const LABELS: DiagramLabels = {
     width: 230,
     height: 36,
     anchor: [434, 118],
+    target: 'charcoal',
+    requires: 'charcoal_bind',
+    targetBox: {left: 380, top: 96, width: 128, height: 100},
   },
   microvilli: {
     text: 'Vi nhung mao',
@@ -66,6 +72,9 @@ export const LABELS: DiagramLabels = {
     width: 150,
     height: 36,
     anchor: [262, 232],
+    target: 'microvilli',
+    requires: 'epithelium',
+    targetBox: {left: 251, top: 222, width: 56, height: 26},
   },
   epithelium: {
     text: 'Tế bào biểu mô',
@@ -75,6 +84,9 @@ export const LABELS: DiagramLabels = {
     width: 172,
     height: 36,
     anchor: [279, 286],
+    target: 'epithelium',
+    requires: 'epithelium',
+    targetBox: {left: 248, top: 246, width: 62, height: 108},
   },
   absorption: {
     text: 'Hấp thu vào máu',
@@ -84,6 +96,9 @@ export const LABELS: DiagramLabels = {
     width: 188,
     height: 36,
     anchor: [212, 454],
+    target: 'absorption',
+    requires: 'absorb',
+    targetBox: {left: 147, top: 180, width: 266, height: 282},
   },
   capillary: {
     text: 'Mao mạch',
@@ -93,6 +108,9 @@ export const LABELS: DiagramLabels = {
     width: 150,
     height: 36,
     anchor: [442, 454],
+    target: 'capillary',
+    requires: 'capillary',
+    targetBox: {left: 40, top: 375, width: 480, height: 95},
   },
 };
 
@@ -237,11 +255,13 @@ export const SmallIntestinalEpitheliumAndCapillaries: React.FC<OrganProps> = ({
   // Không trôi, không loop, không pulse lặp; không dùng useCurrentFrame.
   const loadLevel = state === 'diseased' ? clamp01(severity) : 0;
 
-  const lumen = clamp01(cueProgress?.lumen ?? 1);
-  const epithelium = clamp01(cueProgress?.epithelium ?? 1);
-  const capillary = clamp01(cueProgress?.capillary ?? 1);
-  const absorb = clamp01(cueProgress?.absorb ?? 1);
-  const charcoalBind = clamp01(cueProgress?.charcoal_bind ?? 1);
+  const {
+    lumen,
+    epithelium,
+    capillary,
+    absorb,
+    charcoal_bind: charcoalBind,
+  } = resolveCuesForLabels(CUE_ACTIONS, cueProgress, LABELS, visibleLabels, 1);
 
   const lumenEase = revealEase(lumen);
   const epitheliumEase = revealEase(epithelium);
@@ -296,7 +316,7 @@ export const SmallIntestinalEpitheliumAndCapillaries: React.FC<OrganProps> = ({
       {/* 2. Small intestinal lumen & dissolved drug/toxin particles — cue: lumen */}
       <g data-layer="intestinal-lumen">
         {lumen > 0 && (
-          <g data-cue="lumen" opacity={lumenEase}>
+          <g data-cue="lumen" data-label-target="lumen" opacity={lumenEase}>
             <path
               d="M32 58 Q32 32 58 32 H502 Q528 32 528 58 V254 H32 Z"
               fill={lumenBg}
@@ -408,6 +428,7 @@ export const SmallIntestinalEpitheliumAndCapillaries: React.FC<OrganProps> = ({
                   {/* Apical microvilli brush border (vi nhung mao) facing the lumen */}
                   <path
                     data-microvilli="true"
+                    data-label-target={idx === 3 ? 'microvilli' : undefined}
                     d={buildMicrovilliPath(x)}
                     fill={microvilliFill}
                     stroke={brand.navy}
@@ -416,6 +437,7 @@ export const SmallIntestinalEpitheliumAndCapillaries: React.FC<OrganProps> = ({
                   />
                   {/* Columnar enterocyte body */}
                   <rect
+                    data-label-target={idx === 3 ? 'epithelium' : undefined}
                     x={x}
                     y="246"
                     width="62"
@@ -494,7 +516,7 @@ export const SmallIntestinalEpitheliumAndCapillaries: React.FC<OrganProps> = ({
       {/* 4. Sub-epithelial capillary plexus inside lamina propria — cue: capillary */}
       <g data-layer="submucosal-capillaries">
         {capillary > 0 && (
-          <g data-cue="capillary" opacity={capillaryEase}>
+          <g data-cue="capillary" data-label-target="capillary" opacity={capillaryEase}>
             {/* Pass 1: Soft shadow & outer navy vessel outlines (arches + main trunk seamlessly joined) */}
             <path
               d="M56 456 H504"
@@ -602,7 +624,7 @@ export const SmallIntestinalEpitheliumAndCapillaries: React.FC<OrganProps> = ({
       {/* 5. Drug/toxin absorption crossing epithelium into capillaries — cue: absorb */}
       <g data-layer="mucosal-absorption">
         {absorb > 0 && (
-          <g data-cue="absorb" opacity={absorbEase}>
+          <g data-cue="absorb" data-label-target="absorption" opacity={absorbEase}>
             {/* Trans-epithelial absorption arrow: lumen -> enterocyte -> sub-epithelial capillary lumen */}
             <path
               d="M156 186 V389 M147 378 L156 389 L165 378"
@@ -712,7 +734,7 @@ export const SmallIntestinalEpitheliumAndCapillaries: React.FC<OrganProps> = ({
             </g>
 
             {/* Primary porous activated charcoal granule strictly in lumen (y <= 192 < microvilli 224) */}
-            <g data-charcoal-granule="primary">
+            <g data-charcoal-granule="primary" data-label-target="charcoal">
               <path
                 d="M402 114 Q436 96 476 108 Q508 122 504 156 Q498 186 458 192 Q414 196 394 170 Q380 140 402 114 Z"
                 fill={hexToRgba(brand.navy, 0.2)}

@@ -1,0 +1,1525 @@
+{
+  "title": "Uống nhầm thuốc, than hoạt tính có giúp được không?",
+  "format_profile": "vertical_full",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "scenes": [
+    {
+      "schema_version": "1.0",
+      "id": "S21",
+      "start_frame": 3033,
+      "duration_frames": 183,
+      "narration": "Than hoạt tính có nhiều lỗ xốp. Một số chất khi chạm vào than có thể bám trên mặt ngoài và cả những mặt nằm bên trong lỗ xốp.",
+      "shots": [
+        {
+          "id": "SH_S21_01",
+          "kind": "story",
+          "tier": "Lỗ xốp của than hoạt tính",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "end": {
+            "kind": "phrase",
+            "line_id": "N21",
+            "phrase": "có thể bám"
+          },
+          "actions": [
+            {
+              "actor": "Hạt than hoạt tính có mạng lỗ xốp",
+              "compartment": "Vùng hạt than trong lòng ruột",
+              "change": "pores",
+              "outcome": "Làm lộ mạng khe và lỗ xốp phân nhánh ăn sâu từ vỏ ngoài vào lõi hạt than hoạt tính rồi đứng yên",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N21",
+                "phrase": "có thể bám"
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Lỗ xốp",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N21",
+                "phrase": "có thể bám"
+              },
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        },
+        {
+          "id": "SH_S21_02",
+          "kind": "story",
+          "tier": "Lỗ xốp của than hoạt tính",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N21",
+            "phrase": "có thể bám"
+          },
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "actions": [
+            {
+              "actor": "Phân tử chất bám trên mặt và vách lỗ xốp",
+              "compartment": "Mặt ngoài và vách trong lỗ xốp",
+              "change": "bind",
+              "outcome": "Hiện mũi tên và các hạt chất vàng áp sát, bám cố định trên cả mặt ngoài hạt than lẫn vách trong các lỗ xốp rồi đứng yên",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N21",
+                "phrase": "có thể bám"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Chất bám",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N21",
+                "phrase": "có thể bám"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "resolved_shots": [
+        {
+          "start_frame": 0,
+          "end_frame": 80,
+          "id": "SH_S21_01",
+          "kind": "story",
+          "tier": "Lỗ xốp của than hoạt tính",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "actions": [
+            {
+              "start_frame": 0,
+              "end_frame": 80,
+              "actor": "Hạt than hoạt tính có mạng lỗ xốp",
+              "compartment": "Vùng hạt than trong lòng ruột",
+              "change": "pores",
+              "outcome": "Làm lộ mạng khe và lỗ xốp phân nhánh ăn sâu từ vỏ ngoài vào lõi hạt than hoạt tính rồi đứng yên"
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 0,
+              "end_frame": 80,
+              "kind": "label",
+              "text": "Lỗ xốp",
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        },
+        {
+          "start_frame": 80,
+          "end_frame": 183,
+          "id": "SH_S21_02",
+          "kind": "story",
+          "tier": "Lỗ xốp của than hoạt tính",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "actions": [
+            {
+              "start_frame": 80,
+              "end_frame": 183,
+              "actor": "Phân tử chất bám trên mặt và vách lỗ xốp",
+              "compartment": "Mặt ngoài và vách trong lỗ xốp",
+              "change": "bind",
+              "outcome": "Hiện mũi tên và các hạt chất vàng áp sát, bám cố định trên cả mặt ngoài hạt than lẫn vách trong các lỗ xốp rồi đứng yên"
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 80,
+              "end_frame": 183,
+              "kind": "label",
+              "text": "Chất bám",
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "visual_takeaway": "Hạt than hoạt tính trong lòng ruột có mạng lỗ xốp ăn sâu vào trong; các phân tử chất bám trên cả mặt ngoài lẫn vách trong lỗ xốp.",
+      "words": [
+        {
+          "text": "Than",
+          "start_frame": 0,
+          "end_frame": 5
+        },
+        {
+          "text": "hoạt",
+          "start_frame": 5,
+          "end_frame": 11
+        },
+        {
+          "text": "tính",
+          "start_frame": 11,
+          "end_frame": 17
+        },
+        {
+          "text": "có",
+          "start_frame": 17,
+          "end_frame": 20
+        },
+        {
+          "text": "nhiều",
+          "start_frame": 20,
+          "end_frame": 25
+        },
+        {
+          "text": "lỗ",
+          "start_frame": 25,
+          "end_frame": 30
+        },
+        {
+          "text": "xốp.",
+          "start_frame": 30,
+          "end_frame": 43
+        },
+        {
+          "text": "Một",
+          "start_frame": 43,
+          "end_frame": 54
+        },
+        {
+          "text": "số",
+          "start_frame": 54,
+          "end_frame": 56
+        },
+        {
+          "text": "chất",
+          "start_frame": 56,
+          "end_frame": 62
+        },
+        {
+          "text": "khi",
+          "start_frame": 62,
+          "end_frame": 65
+        },
+        {
+          "text": "chạm",
+          "start_frame": 65,
+          "end_frame": 71
+        },
+        {
+          "text": "vào",
+          "start_frame": 71,
+          "end_frame": 74
+        },
+        {
+          "text": "than",
+          "start_frame": 74,
+          "end_frame": 80
+        },
+        {
+          "text": "có",
+          "start_frame": 80,
+          "end_frame": 86
+        },
+        {
+          "text": "thể",
+          "start_frame": 86,
+          "end_frame": 90
+        },
+        {
+          "text": "bám",
+          "start_frame": 90,
+          "end_frame": 97
+        },
+        {
+          "text": "trên",
+          "start_frame": 97,
+          "end_frame": 100
+        },
+        {
+          "text": "mặt",
+          "start_frame": 100,
+          "end_frame": 105
+        },
+        {
+          "text": "ngoài",
+          "start_frame": 105,
+          "end_frame": 114
+        },
+        {
+          "text": "và",
+          "start_frame": 114,
+          "end_frame": 122
+        },
+        {
+          "text": "cả",
+          "start_frame": 122,
+          "end_frame": 129
+        },
+        {
+          "text": "những",
+          "start_frame": 129,
+          "end_frame": 133
+        },
+        {
+          "text": "mặt",
+          "start_frame": 133,
+          "end_frame": 139
+        },
+        {
+          "text": "nằm",
+          "start_frame": 139,
+          "end_frame": 145
+        },
+        {
+          "text": "bên",
+          "start_frame": 145,
+          "end_frame": 146
+        },
+        {
+          "text": "trong",
+          "start_frame": 146,
+          "end_frame": 151
+        },
+        {
+          "text": "lỗ",
+          "start_frame": 151,
+          "end_frame": 157
+        },
+        {
+          "text": "xốp.",
+          "start_frame": 157,
+          "end_frame": 173
+        }
+      ],
+      "beats": [
+        {
+          "at": "lỗ xốp",
+          "focus": "pores",
+          "labels": [
+            "charcoal",
+            "pores"
+          ],
+          "action": "pores"
+        },
+        {
+          "at": "có thể bám",
+          "focus": "pores",
+          "labels": [
+            "pores",
+            "adsorption"
+          ],
+          "action": "bind"
+        }
+      ],
+      "on_screen_text": "Lỗ xốp của than hoạt tính",
+      "script_line_id": "N21",
+      "claim_id": "M03",
+      "chapter_id": "CH02",
+      "source_marker": "[12]",
+      "visual": "anatomy_animation",
+      "explainer_layer_id": "L1",
+      "anatomy": {
+        "subject": "activated_charcoal_adsorption",
+        "state": "normal",
+        "severity": 0.0,
+        "motion": "Phóng vào vùng hạt than hoạt tính trong lòng ruột, làm lộ mạng lỗ xốp phân nhánh sáng màu ăn sâu từ viền ngoài vào lõi hạt, rồi hiện các hạt chất vàng áp sát và bám cố định lên cả bề mặt ngoài lẫn vách trong các khe lỗ xốp, hiện theo lời rồi đứng yên, không lặp, không trôi.",
+        "cues": [
+          {
+            "word": "lỗ xốp",
+            "action": "pores",
+            "start_frame": 25
+          },
+          {
+            "word": "có thể bám",
+            "action": "bind",
+            "start_frame": 80
+          }
+        ]
+      },
+      "evidence_highlight": null,
+      "visual_assets": []
+    },
+    {
+      "schema_version": "1.0",
+      "id": "S22",
+      "start_frame": 3216,
+      "duration_frames": 160,
+      "narration": "Hai chữ nghe gần giống nhau. Thuốc đi qua niêm mạc là hấp thu. Chất bám vào mặt than là hấp phụ.",
+      "shots": [
+        {
+          "id": "SH_S22_01",
+          "kind": "story",
+          "tier": "So sánh hấp thu và hấp phụ",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "end": {
+            "kind": "phrase",
+            "line_id": "N22",
+            "phrase": "Chất bám"
+          },
+          "actions": [
+            {
+              "actor": "Thuốc đi qua niêm mạc là hấp thu",
+              "compartment": "Biểu mô ruột và mao mạch",
+              "change": "absorb",
+              "outcome": "Hiện mũi tên cùng các hạt thuốc đi xuyên qua hàng tế bào niêm mạc ruột vào mao mạch để định nghĩa hấp thu rồi đứng yên",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N22",
+                "phrase": "Chất bám"
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Hấp thu",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N22",
+                "phrase": "Chất bám"
+              },
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        },
+        {
+          "id": "SH_S22_02",
+          "kind": "story",
+          "tier": "So sánh hấp thu và hấp phụ",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N22",
+            "phrase": "Chất bám"
+          },
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "actions": [
+            {
+              "actor": "Chất bám vào mặt than là hấp phụ",
+              "compartment": "Mặt ngoài và lỗ xốp hạt than",
+              "change": "bind",
+              "outcome": "Hiện các hạt chất bám cố định lên mặt ngoài và vách lỗ xốp hạt than trong lòng ruột để phân biệt hấp phụ rồi đứng yên",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N22",
+                "phrase": "Chất bám"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Hấp phụ",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N22",
+                "phrase": "Chất bám"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "resolved_shots": [
+        {
+          "start_frame": 0,
+          "end_frame": 87,
+          "id": "SH_S22_01",
+          "kind": "story",
+          "tier": "So sánh hấp thu và hấp phụ",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "actions": [
+            {
+              "start_frame": 0,
+              "end_frame": 87,
+              "actor": "Thuốc đi qua niêm mạc là hấp thu",
+              "compartment": "Biểu mô ruột và mao mạch",
+              "change": "absorb",
+              "outcome": "Hiện mũi tên cùng các hạt thuốc đi xuyên qua hàng tế bào niêm mạc ruột vào mao mạch để định nghĩa hấp thu rồi đứng yên"
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 0,
+              "end_frame": 87,
+              "kind": "label",
+              "text": "Hấp thu",
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        },
+        {
+          "start_frame": 87,
+          "end_frame": 160,
+          "id": "SH_S22_02",
+          "kind": "story",
+          "tier": "So sánh hấp thu và hấp phụ",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "actions": [
+            {
+              "start_frame": 87,
+              "end_frame": 160,
+              "actor": "Chất bám vào mặt than là hấp phụ",
+              "compartment": "Mặt ngoài và lỗ xốp hạt than",
+              "change": "bind",
+              "outcome": "Hiện các hạt chất bám cố định lên mặt ngoài và vách lỗ xốp hạt than trong lòng ruột để phân biệt hấp phụ rồi đứng yên"
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 87,
+              "end_frame": 160,
+              "kind": "label",
+              "text": "Hấp phụ",
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "visual_takeaway": "So sánh hai quá trình: thuốc đi qua niêm mạc ruột vào mao mạch là hấp thu; chất bám lên mặt ngoài và lỗ xốp hạt than trong lòng ruột là hấp phụ.",
+      "words": [
+        {
+          "text": "Hai",
+          "start_frame": 0,
+          "end_frame": 5
+        },
+        {
+          "text": "chữ",
+          "start_frame": 5,
+          "end_frame": 13
+        },
+        {
+          "text": "nghe",
+          "start_frame": 13,
+          "end_frame": 19
+        },
+        {
+          "text": "gần",
+          "start_frame": 19,
+          "end_frame": 23
+        },
+        {
+          "text": "giống",
+          "start_frame": 23,
+          "end_frame": 28
+        },
+        {
+          "text": "nhau.",
+          "start_frame": 28,
+          "end_frame": 34
+        },
+        {
+          "text": "Thuốc",
+          "start_frame": 36,
+          "end_frame": 51
+        },
+        {
+          "text": "đi",
+          "start_frame": 51,
+          "end_frame": 53
+        },
+        {
+          "text": "qua",
+          "start_frame": 53,
+          "end_frame": 57
+        },
+        {
+          "text": "niêm",
+          "start_frame": 57,
+          "end_frame": 64
+        },
+        {
+          "text": "mạc",
+          "start_frame": 64,
+          "end_frame": 70
+        },
+        {
+          "text": "là",
+          "start_frame": 70,
+          "end_frame": 73
+        },
+        {
+          "text": "hấp",
+          "start_frame": 73,
+          "end_frame": 79
+        },
+        {
+          "text": "thu.",
+          "start_frame": 79,
+          "end_frame": 83
+        },
+        {
+          "text": "Chất",
+          "start_frame": 87,
+          "end_frame": 101
+        },
+        {
+          "text": "bám",
+          "start_frame": 101,
+          "end_frame": 107
+        },
+        {
+          "text": "vào",
+          "start_frame": 107,
+          "end_frame": 111
+        },
+        {
+          "text": "mặt",
+          "start_frame": 111,
+          "end_frame": 115
+        },
+        {
+          "text": "than",
+          "start_frame": 115,
+          "end_frame": 120
+        },
+        {
+          "text": "là",
+          "start_frame": 120,
+          "end_frame": 128
+        },
+        {
+          "text": "hấp",
+          "start_frame": 128,
+          "end_frame": 134
+        },
+        {
+          "text": "phụ.",
+          "start_frame": 134,
+          "end_frame": 139
+        }
+      ],
+      "beats": [
+        {
+          "at": "hấp thu",
+          "focus": "compare",
+          "labels": [
+            "absorption",
+            "capillary"
+          ],
+          "action": "absorb"
+        },
+        {
+          "at": "Chất bám",
+          "focus": "compare",
+          "labels": [
+            "absorption",
+            "adsorption"
+          ],
+          "action": "bind"
+        }
+      ],
+      "on_screen_text": "Hấp thu và hấp phụ",
+      "script_line_id": "N22",
+      "claim_id": "M03",
+      "chapter_id": "CH02",
+      "source_marker": "[12]",
+      "visual": "anatomy_animation",
+      "explainer_layer_id": "L1",
+      "anatomy": {
+        "subject": "activated_charcoal_adsorption",
+        "state": "normal",
+        "severity": 0.0,
+        "motion": "Đặt khung đối chiếu nửa dưới: bên trái hiện mũi tên và các hạt chất vàng đi xuyên qua hàng tế bào biểu mô ruột xuống mao mạch (hấp thu), sau đó bên phải hiện các hạt chất vàng áp sát và bám cố định lên mặt ngoài cùng khe lỗ xốp của hạt than trong lòng ruột (hấp phụ), hiện theo lời rồi đứng yên, không lặp, không trôi.",
+        "cues": [
+          {
+            "word": "hấp thu",
+            "action": "absorb",
+            "start_frame": 73
+          },
+          {
+            "word": "Chất bám",
+            "action": "bind",
+            "start_frame": 87
+          }
+        ]
+      },
+      "evidence_highlight": null,
+      "visual_assets": []
+    },
+    {
+      "schema_version": "1.0",
+      "id": "S23",
+      "start_frame": 3376,
+      "duration_frames": 167,
+      "narration": "Khi một phần chất đã bám vào than, lượng còn tự do để được hấp thu có thể giảm. Mức bám thay đổi theo từng chất.",
+      "shots": [
+        {
+          "id": "SH_S23_01",
+          "kind": "story",
+          "tier": "Giảm lượng chất tự do",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "end": {
+            "kind": "phrase",
+            "line_id": "N23",
+            "phrase": "để được hấp thu"
+          },
+          "actions": [
+            {
+              "actor": "Một phần chất đã bám vào hạt than",
+              "compartment": "Vùng lòng ruột quanh hạt than",
+              "change": "bind",
+              "outcome": "Hiện nhiều hạt chất bám vào bề mặt than khiến lượng chất còn tự do trong lòng ruột giảm đi rồi đứng yên",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N23",
+                "phrase": "để được hấp thu"
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Chất bám",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N23",
+                "phrase": "để được hấp thu"
+              },
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        },
+        {
+          "id": "SH_S23_02",
+          "kind": "story",
+          "tier": "Giảm lượng chất tự do",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N23",
+            "phrase": "để được hấp thu"
+          },
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "actions": [
+            {
+              "actor": "Mức bám khác nhau theo từng chất",
+              "compartment": "Lòng ruột và mép hạt than",
+              "change": "affinity",
+              "outcome": "Đối chiếu hạt ái lực cao bám dày trên than với hạt ái lực thấp phần lớn còn tự do cho thấy mức bám tùy từng chất rồi đứng yên",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N23",
+                "phrase": "để được hấp thu"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Tùy từng chất",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N23",
+                "phrase": "để được hấp thu"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "resolved_shots": [
+        {
+          "start_frame": 0,
+          "end_frame": 67,
+          "id": "SH_S23_01",
+          "kind": "story",
+          "tier": "Giảm lượng chất tự do",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "actions": [
+            {
+              "start_frame": 0,
+              "end_frame": 67,
+              "actor": "Một phần chất đã bám vào hạt than",
+              "compartment": "Vùng lòng ruột quanh hạt than",
+              "change": "bind",
+              "outcome": "Hiện nhiều hạt chất bám vào bề mặt than khiến lượng chất còn tự do trong lòng ruột giảm đi rồi đứng yên"
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 0,
+              "end_frame": 67,
+              "kind": "label",
+              "text": "Chất bám",
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        },
+        {
+          "start_frame": 67,
+          "end_frame": 167,
+          "id": "SH_S23_02",
+          "kind": "story",
+          "tier": "Giảm lượng chất tự do",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "actions": [
+            {
+              "start_frame": 67,
+              "end_frame": 167,
+              "actor": "Mức bám khác nhau theo từng chất",
+              "compartment": "Lòng ruột và mép hạt than",
+              "change": "affinity",
+              "outcome": "Đối chiếu hạt ái lực cao bám dày trên than với hạt ái lực thấp phần lớn còn tự do cho thấy mức bám tùy từng chất rồi đứng yên"
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 67,
+              "end_frame": 167,
+              "kind": "label",
+              "text": "Tùy từng chất",
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "visual_takeaway": "Trong lòng ruột, chất ái lực cao bám lên than làm giảm lượng tự do; chất ái lực thấp (hình thoi xanh) phần lớn vẫn tự do quanh than.",
+      "words": [
+        {
+          "text": "Khi",
+          "start_frame": 0,
+          "end_frame": 7
+        },
+        {
+          "text": "một",
+          "start_frame": 7,
+          "end_frame": 9
+        },
+        {
+          "text": "phần",
+          "start_frame": 9,
+          "end_frame": 14
+        },
+        {
+          "text": "chất",
+          "start_frame": 14,
+          "end_frame": 19
+        },
+        {
+          "text": "đã",
+          "start_frame": 19,
+          "end_frame": 23
+        },
+        {
+          "text": "bám",
+          "start_frame": 23,
+          "end_frame": 28
+        },
+        {
+          "text": "vào",
+          "start_frame": 28,
+          "end_frame": 31
+        },
+        {
+          "text": "than,",
+          "start_frame": 31,
+          "end_frame": 37
+        },
+        {
+          "text": "lượng",
+          "start_frame": 41,
+          "end_frame": 53
+        },
+        {
+          "text": "còn",
+          "start_frame": 53,
+          "end_frame": 56
+        },
+        {
+          "text": "tự",
+          "start_frame": 56,
+          "end_frame": 63
+        },
+        {
+          "text": "do",
+          "start_frame": 63,
+          "end_frame": 67
+        },
+        {
+          "text": "để",
+          "start_frame": 67,
+          "end_frame": 71
+        },
+        {
+          "text": "được",
+          "start_frame": 71,
+          "end_frame": 74
+        },
+        {
+          "text": "hấp",
+          "start_frame": 74,
+          "end_frame": 79
+        },
+        {
+          "text": "thu",
+          "start_frame": 79,
+          "end_frame": 83
+        },
+        {
+          "text": "có",
+          "start_frame": 83,
+          "end_frame": 87
+        },
+        {
+          "text": "thể",
+          "start_frame": 87,
+          "end_frame": 91
+        },
+        {
+          "text": "giảm.",
+          "start_frame": 91,
+          "end_frame": 101
+        },
+        {
+          "text": "Mức",
+          "start_frame": 101,
+          "end_frame": 116
+        },
+        {
+          "text": "bám",
+          "start_frame": 116,
+          "end_frame": 122
+        },
+        {
+          "text": "thay",
+          "start_frame": 122,
+          "end_frame": 128
+        },
+        {
+          "text": "đổi",
+          "start_frame": 128,
+          "end_frame": 132
+        },
+        {
+          "text": "theo",
+          "start_frame": 132,
+          "end_frame": 136
+        },
+        {
+          "text": "từng",
+          "start_frame": 136,
+          "end_frame": 142
+        },
+        {
+          "text": "chất.",
+          "start_frame": 142,
+          "end_frame": 147
+        }
+      ],
+      "beats": [
+        {
+          "at": "lượng còn tự do",
+          "focus": "free_pool",
+          "labels": [
+            "charcoal",
+            "adsorption"
+          ],
+          "action": "affinity"
+        }
+      ],
+      "on_screen_text": "Giảm lượng chất tự do",
+      "script_line_id": "N23",
+      "claim_id": "M03",
+      "chapter_id": "CH02",
+      "source_marker": "[12]",
+      "visual": "anatomy_animation",
+      "explainer_layer_id": "L1",
+      "anatomy": {
+        "subject": "activated_charcoal_adsorption",
+        "state": "diseased",
+        "severity": 0.5,
+        "motion": "Tập trung vào vùng lòng ruột và hạt than: giữ các hạt chất vàng bám trên mặt than làm thưa vùng chất tự do (hiện vòng tròn nét đứt và chỉ còn rất ít hạt vàng tự do), đồng thời hiện nhóm phân tử ái lực thấp hình thoi xanh chủ yếu trôi tự do và chỉ một vài hạt chạm lỏng mép than, hiện theo lời rồi đứng yên, không lặp, không trôi.",
+        "cues": [
+          {
+            "word": "lượng còn tự do",
+            "action": "affinity",
+            "start_frame": 41
+          }
+        ]
+      },
+      "evidence_highlight": null,
+      "visual_assets": []
+    },
+    {
+      "schema_version": "1.0",
+      "id": "S24",
+      "start_frame": 3543,
+      "duration_frames": 231,
+      "narration": "Nhưng không phải thứ gì chạm mặt than cũng chịu bám. Những chất hầu như không có ái lực với bề mặt than thì dù có uống than vào gặp ngay trong ruột, than cũng chẳng giữ lại được.",
+      "shots": [
+        {
+          "id": "SH_S24_01",
+          "kind": "story",
+          "tier": "Giới hạn ái lực bề mặt",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "end": {
+            "kind": "phrase",
+            "line_id": "N24",
+            "phrase": "bề mặt than"
+          },
+          "actions": [
+            {
+              "actor": "Chất hầu như không có ái lực với than",
+              "compartment": "Vùng lòng ruột quanh hạt than",
+              "change": "affinity",
+              "outcome": "Hiện nhóm phân tử hầu như không có ái lực với bề mặt than nên không gắn kết dù chạm gần hạt than rồi đứng yên",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N24",
+                "phrase": "bề mặt than"
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Than hoạt tính",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N24",
+                "phrase": "bề mặt than"
+              },
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        },
+        {
+          "id": "SH_S24_02",
+          "kind": "story",
+          "tier": "Giới hạn ái lực bề mặt",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N24",
+            "phrase": "bề mặt than"
+          },
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "actions": [
+            {
+              "actor": "Chất không bám đi ngang qua hạt than",
+              "compartment": "Lòng ruột",
+              "change": "pass",
+              "outcome": "Hiện mũi tên dẫn các phân tử không có ái lực trôi ngang qua hạt than và giữ nguyên trạng thái tự do trong ruột rồi đứng yên",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N24",
+                "phrase": "bề mặt than"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Chất không bám",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N24",
+                "phrase": "bề mặt than"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "resolved_shots": [
+        {
+          "start_frame": 0,
+          "end_frame": 106,
+          "id": "SH_S24_01",
+          "kind": "story",
+          "tier": "Giới hạn ái lực bề mặt",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "actions": [
+            {
+              "start_frame": 0,
+              "end_frame": 106,
+              "actor": "Chất hầu như không có ái lực với than",
+              "compartment": "Vùng lòng ruột quanh hạt than",
+              "change": "affinity",
+              "outcome": "Hiện nhóm phân tử hầu như không có ái lực với bề mặt than nên không gắn kết dù chạm gần hạt than rồi đứng yên"
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 0,
+              "end_frame": 106,
+              "kind": "label",
+              "text": "Than hoạt tính",
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        },
+        {
+          "start_frame": 106,
+          "end_frame": 231,
+          "id": "SH_S24_02",
+          "kind": "story",
+          "tier": "Giới hạn ái lực bề mặt",
+          "component": "ScaleChain",
+          "asset_paths": [],
+          "question_ids": [
+            "Q2"
+          ],
+          "actions": [
+            {
+              "start_frame": 106,
+              "end_frame": 231,
+              "actor": "Chất không bám đi ngang qua hạt than",
+              "compartment": "Lòng ruột",
+              "change": "pass",
+              "outcome": "Hiện mũi tên dẫn các phân tử không có ái lực trôi ngang qua hạt than và giữ nguyên trạng thái tự do trong ruột rồi đứng yên"
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 106,
+              "end_frame": 231,
+              "kind": "label",
+              "text": "Chất không bám",
+              "claim_ids": [],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "visual_takeaway": "Trong lòng ruột, các phân tử không có ái lực (hình tam giác) đi vòng qua hạt than theo đường nét đứt và vẫn tự do, không bị than giữ lại.",
+      "words": [
+        {
+          "text": "Nhưng",
+          "start_frame": 0,
+          "end_frame": 6
+        },
+        {
+          "text": "không",
+          "start_frame": 6,
+          "end_frame": 9
+        },
+        {
+          "text": "phải",
+          "start_frame": 9,
+          "end_frame": 13
+        },
+        {
+          "text": "thứ",
+          "start_frame": 13,
+          "end_frame": 16
+        },
+        {
+          "text": "gì",
+          "start_frame": 16,
+          "end_frame": 22
+        },
+        {
+          "text": "chạm",
+          "start_frame": 22,
+          "end_frame": 27
+        },
+        {
+          "text": "mặt",
+          "start_frame": 27,
+          "end_frame": 31
+        },
+        {
+          "text": "than",
+          "start_frame": 31,
+          "end_frame": 35
+        },
+        {
+          "text": "cũng",
+          "start_frame": 35,
+          "end_frame": 41
+        },
+        {
+          "text": "chịu",
+          "start_frame": 41,
+          "end_frame": 47
+        },
+        {
+          "text": "bám.",
+          "start_frame": 47,
+          "end_frame": 53
+        },
+        {
+          "text": "Những",
+          "start_frame": 56,
+          "end_frame": 69
+        },
+        {
+          "text": "chất",
+          "start_frame": 69,
+          "end_frame": 76
+        },
+        {
+          "text": "hầu",
+          "start_frame": 76,
+          "end_frame": 82
+        },
+        {
+          "text": "như",
+          "start_frame": 82,
+          "end_frame": 84
+        },
+        {
+          "text": "không",
+          "start_frame": 84,
+          "end_frame": 89
+        },
+        {
+          "text": "có",
+          "start_frame": 89,
+          "end_frame": 93
+        },
+        {
+          "text": "ái",
+          "start_frame": 93,
+          "end_frame": 99
+        },
+        {
+          "text": "lực",
+          "start_frame": 99,
+          "end_frame": 103
+        },
+        {
+          "text": "với",
+          "start_frame": 103,
+          "end_frame": 106
+        },
+        {
+          "text": "bề",
+          "start_frame": 106,
+          "end_frame": 110
+        },
+        {
+          "text": "mặt",
+          "start_frame": 110,
+          "end_frame": 113
+        },
+        {
+          "text": "than",
+          "start_frame": 113,
+          "end_frame": 119
+        },
+        {
+          "text": "thì",
+          "start_frame": 119,
+          "end_frame": 130
+        },
+        {
+          "text": "dù",
+          "start_frame": 130,
+          "end_frame": 136
+        },
+        {
+          "text": "có",
+          "start_frame": 136,
+          "end_frame": 138
+        },
+        {
+          "text": "uống",
+          "start_frame": 138,
+          "end_frame": 144
+        },
+        {
+          "text": "than",
+          "start_frame": 144,
+          "end_frame": 148
+        },
+        {
+          "text": "vào",
+          "start_frame": 148,
+          "end_frame": 154
+        },
+        {
+          "text": "gặp",
+          "start_frame": 154,
+          "end_frame": 161
+        },
+        {
+          "text": "ngay",
+          "start_frame": 161,
+          "end_frame": 167
+        },
+        {
+          "text": "trong",
+          "start_frame": 167,
+          "end_frame": 169
+        },
+        {
+          "text": "ruột,",
+          "start_frame": 169,
+          "end_frame": 176
+        },
+        {
+          "text": "than",
+          "start_frame": 178,
+          "end_frame": 187
+        },
+        {
+          "text": "cũng",
+          "start_frame": 187,
+          "end_frame": 193
+        },
+        {
+          "text": "chẳng",
+          "start_frame": 193,
+          "end_frame": 200
+        },
+        {
+          "text": "giữ",
+          "start_frame": 200,
+          "end_frame": 205
+        },
+        {
+          "text": "lại",
+          "start_frame": 205,
+          "end_frame": 207
+        },
+        {
+          "text": "được.",
+          "start_frame": 207,
+          "end_frame": 211
+        }
+      ],
+      "beats": [
+        {
+          "at": "không có ái lực",
+          "focus": "free_pool",
+          "labels": [
+            "non_binding",
+            "charcoal"
+          ],
+          "action": "pass"
+        }
+      ],
+      "on_screen_text": "Chất không bám vào than",
+      "script_line_id": "N24",
+      "claim_id": "M03",
+      "chapter_id": "CH02",
+      "source_marker": "[12]",
+      "visual": "anatomy_animation",
+      "explainer_layer_id": "L1",
+      "anatomy": {
+        "subject": "activated_charcoal_adsorption",
+        "state": "diseased",
+        "severity": 0.5,
+        "motion": "Tập trung vào vùng lòng ruột phía trên và quanh hạt than: hiện đường cong nét đứt kèm mũi tên và các phân tử hình tam giác trắng viền xanh đậm không có ái lực đi vòng ngang qua hạt than mà không bám vào bề mặt, hiện theo lời rồi đứng yên, không lặp, không trôi.",
+        "cues": [
+          {
+            "word": "không có ái lực",
+            "action": "pass",
+            "start_frame": 84
+          }
+        ]
+      },
+      "evidence_highlight": null,
+      "visual_assets": []
+    }
+  ]
+}

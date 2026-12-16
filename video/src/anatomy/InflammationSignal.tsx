@@ -2,7 +2,7 @@ import React from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {anatomyColors as c, brand} from './palette';
-import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
+import {DiagramAnnotations, ProcessArrow, requiredCuesForLabels, type DiagramLabels} from './annotations';
 import {FacetedNeedle, fourTones, smoothstep} from './shade';
 
 // Tissue sample boundary contains all vessel, cell and signal motion.
@@ -33,13 +33,19 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const g = signalGeometry(state, severity, frame, fps);
+  const required = requiredCuesForLabels(LABELS, visibleLabels);
   const cue = (action: string) => Math.max(0, Math.min(1, cueProgress?.[action] ?? 0));
-  const alarm = g.level * (cueProgress ? cue('alarm') : 1);
+  const baseAlarm = g.level * (cueProgress ? cue('alarm') : 1);
+  const alarm = required.has('alarm') ? Math.max(baseAlarm, 1) : baseAlarm;
+  const recruitForced = required.has('recruit');
   if (cueProgress) {
     g.engulfment = cue('engulf');
-    g.migration = cue('recruit');
-    g.recruited = Math.ceil(g.level * 6 * cue('recruit'));
+    g.migration = recruitForced ? 1 : cue('recruit');
+    g.recruited = recruitForced ? 6 : Math.ceil(g.level * 6 * cue('recruit'));
     g.capillaryRadius = 25 + 13 * alarm;
+  } else if (recruitForced) {
+    g.migration = 1;
+    g.recruited = 6;
   }
   const easedEngulf = smoothstep(g.engulfment);
 
@@ -93,7 +99,7 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
     </g>
 
     {/* 5. Subsynovial capillary / post-capillary venule (4 flat tones + endothelium + biconcave RBCs) */}
-    <g data-layer="capillary" data-lumen-radius={g.capillaryRadius}>
+    <g data-layer="capillary" data-label-target="vessel" data-lumen-radius={g.capillaryRadius}>
       <rect x="42" y={436 - g.capillaryRadius - 10} width="476" height={2 * g.capillaryRadius + 22} rx={g.capillaryRadius + 10} fill={brand.night} opacity="0.25"/>
       <rect x="44" y={436 - g.capillaryRadius - 7} width="472" height={2 * g.capillaryRadius + 14} rx={g.capillaryRadius + 7} fill={alarm > 0 ? c.bloodInset : c.adventitia} stroke={c.synoviumLight} strokeWidth="0.75"/>
       <rect x="48" y={436 - g.capillaryRadius - 3} width="464" height={2 * g.capillaryRadius + 6} rx={g.capillaryRadius + 3} fill={alarm > 0 ? c.heartDeep : c.synoviumShade}/>
@@ -121,7 +127,7 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
     </g>
 
     {/* 6. Resident synovial macrophage (4 flat tones + reniform nucleus + organelles + NLRP3 inflammasome) */}
-    <g data-layer="resident-cell">
+    <g data-layer="resident-cell" data-label-target="macrophage">
       <path d="M82 212 C74 171 98 123 139 115 C168 98 207 111 221 132 C234 143 254 125 267 138 C284 159 257 180 253 193 C276 225 249 264 221 276 C189 295 154 275 132 285 C98 278 76 247 82 212Z"
         fill={brand.night} opacity="0.26"/>
       <path data-phagocytosis={g.level > 0 && (!cueProgress || g.engulfment > 0) ? 'true' : undefined}
@@ -147,7 +153,7 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
       </g>)}
       {/* NLRP3 inflammasome wheel complex */}
       <g data-layer="inflammasome">
-        {alarm > 0 && <g data-activation="true" opacity={.55 + .45 * alarm}>
+        {alarm > 0 && <g data-activation="true" data-label-target="nlrp3" opacity={.55 + .45 * alarm}>
           <circle cx="206" cy="201" r={25} fill={brand.night} opacity="0.35"/>
           <circle cx="206" cy="201" r={22} fill="none" stroke={signalTones[2]} strokeWidth="3.2"/>
           <circle cx="206" cy="201" r={17} fill="none" stroke={signalTones[0]} strokeWidth="0.9" strokeDasharray="3 2"/>
@@ -180,7 +186,7 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
 
     {/* 8. Secreted IL-1β alarm signal cascade */}
     <g data-layer="alarm-signal" fill={brand.yellow}>
-      {alarm > 0 && <>
+      {alarm > 0 && <g data-label-target="il1b">
         <path d="M248 206 Q298 248 344 334 M262 196 Q322 242 378 338" fill="none" stroke={signalTones[1]} strokeWidth="0.8" strokeDasharray="3 3" opacity="0.5"/>
         {Array.from({length: Math.ceil(alarm * 7)}, (_, i) => {
           const t = (g.phase + i / 7) % 1;
@@ -193,7 +199,7 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
             <circle cx={sx - r * 0.3} cy={sy - r * 0.3} r={r * 0.38} fill={c.crystalLight}/>
           </g>;
         })}
-      </>}
+      </g>}
     </g>
 
     {/* 9. Recruited neutrophils undergoing transendothelial migration */}
@@ -205,7 +211,7 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
         const y = 431 - (183 + (i % 3) * 27) * t;
         const rx = 19 - 3.5 * Math.sin(t * Math.PI);
         const ry = 19 + 3 * Math.sin(t * Math.PI);
-        return <g key={i} data-neutrophil="true" data-migration="transendothelial" transform={`translate(${x} ${y})`}>
+        return <g key={i} data-neutrophil="true" data-migration="transendothelial" data-label-target={i === 4 ? 'neutrophil' : undefined} transform={`translate(${x} ${y})`}>
           <ellipse rx={rx + 1.5} ry={ry + 1.5} cy="2" fill={brand.night} opacity="0.24"/>
           <ellipse rx={rx} ry={ry} fill={c.synoviumShade} stroke={brand.off_white} strokeWidth="1.2"/>
           <ellipse rx={rx * 0.88} ry={ry * 0.88} cy="-1" fill={c.heartLight}/>
@@ -228,4 +234,10 @@ export const InflammationSignal: React.FC<OrganProps> = ({state, severity, cuePr
 };
 
 export const FOCUS_REGIONS = {"macrophage": {"left": 64, "top": 86, "width": 220, "height": 205}, "nlrp3": {"left": 174, "top": 171, "width": 66, "height": 66}, "il1b": {"left": 252, "top": 188, "width": 150, "height": 165}, "vessel": {"left": 44, "top": 390, "width": 472, "height": 100}, "neutrophil": {"left": 128, "top": 215, "width": 330, "height": 230}, "synovium": {"left": 28, "top": 263, "width": 504, "height": 70}};
-export const LABELS: DiagramLabels = {"macrophage": {"text": "Đại thực bào", "region": "macrophage", "x": 34, "y": 36, "width": 180, "height": 34, "anchor": [120, 135]}, "nlrp3": {"text": "NLRP3", "region": "nlrp3", "x": 346, "y": 82, "width": 172, "height": 34, "anchor": [206, 201]}, "il1b": {"text": "IL-1β", "region": "il1b", "x": 346, "y": 138, "width": 172, "height": 34, "anchor": [301, 260]}, "neutrophil": {"text": "BC trung tính", "region": "neutrophil", "x": 346, "y": 194, "width": 172, "height": 34, "anchor": [334, 308]}, "vessel": {"text": "Mạch máu", "region": "vessel", "x": 346, "y": 492, "width": 172, "height": 34, "anchor": [416, 435]}};
+export const LABELS: DiagramLabels = {
+  macrophage: {text: 'Đại thực bào', region: 'macrophage', x: 34, y: 36, width: 180, height: 34, anchor: [120, 135], target: 'macrophage', targetBox: {left: 72, top: 92, width: 208, height: 197}},
+  nlrp3: {text: 'NLRP3', region: 'nlrp3', x: 346, y: 82, width: 172, height: 34, anchor: [206, 201], target: 'nlrp3', requires: 'alarm', targetBox: {left: 181, top: 176, width: 50, height: 50}},
+  il1b: {text: 'IL-1β', region: 'il1b', x: 346, y: 138, width: 172, height: 34, anchor: [308, 258], target: 'il1b', requires: 'alarm', targetBox: {left: 256, top: 196, width: 140, height: 175}},
+  neutrophil: {text: 'BC trung tính', region: 'neutrophil', x: 346, y: 194, width: 172, height: 34, anchor: [338, 225], target: 'neutrophil', requires: 'recruit', targetBox: {left: 319, top: 206, width: 38, height: 38}},
+  vessel: {text: 'Mạch máu', region: 'vessel', x: 346, y: 492, width: 172, height: 34, anchor: [416, 435], target: 'vessel', targetBox: {left: 44, top: 390, width: 472, height: 92}},
+};

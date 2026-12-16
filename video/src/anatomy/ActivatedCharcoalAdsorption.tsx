@@ -1,6 +1,6 @@
 import React from 'react';
 import type {OrganProps} from './ArterySection';
-import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
+import {DiagramAnnotations, ProcessArrow, resolveCuesForLabels, type DiagramLabels} from './annotations';
 import {ENTITY_COLORS} from './entityColors';
 import {brand} from './palette';
 import {fourTones, mixHex, smoothstep} from './shade';
@@ -43,6 +43,8 @@ export const LABELS: DiagramLabels = {
     width: 202,
     height: 34,
     anchor: [396, 146],
+    target: 'charcoal',
+    targetBox: {left: 222, top: 108, width: 292, height: 292},
   },
   pores: {
     text: 'Lỗ xốp',
@@ -52,6 +54,9 @@ export const LABELS: DiagramLabels = {
     width: 118,
     height: 34,
     anchor: [420, 314],
+    target: 'pores',
+    requires: 'pores',
+    targetBox: {left: 238, top: 119, width: 262, height: 273},
   },
   adsorption: {
     text: 'Chất bám (hấp phụ)',
@@ -61,6 +66,9 @@ export const LABELS: DiagramLabels = {
     width: 204,
     height: 34,
     anchor: [386, 348],
+    target: 'adsorption',
+    requires: 'bind',
+    targetBox: {left: 238, top: 128, width: 264, height: 228},
   },
   absorption: {
     text: 'Hấp thu qua niêm mạc',
@@ -70,6 +78,9 @@ export const LABELS: DiagramLabels = {
     width: 198,
     height: 34,
     anchor: [112, 336],
+    target: 'absorption',
+    requires: 'absorb',
+    targetBox: {left: 104, top: 252, width: 132, height: 252},
   },
   capillary: {
     text: 'Mao mạch',
@@ -79,6 +90,9 @@ export const LABELS: DiagramLabels = {
     width: 118,
     height: 28,
     anchor: [248, 490],
+    target: 'capillary',
+    requires: 'absorb',
+    targetBox: {left: 44, top: 474, width: 244, height: 42},
   },
   non_binding: {
     text: 'Chất không bám',
@@ -88,6 +102,9 @@ export const LABELS: DiagramLabels = {
     width: 176,
     height: 34,
     anchor: NON_BINDING_MOLECULES[1].to,
+    target: 'non_binding',
+    requires: 'pass',
+    targetBox: {left: 78, top: 78, width: 430, height: 66},
   },
 };
 
@@ -98,30 +115,20 @@ const resolveCueLevels = (
   cueProgress?: Record<string, number>,
   visibleLabels: readonly string[] = [],
 ) => {
-  if (!cueProgress) {
-    return {
-      poresShown: 1,
-      bindShown: 1,
-      absorb: 1,
-      affinity: 1,
-      pass: 1,
-    };
-  }
-  const rawPores = clamp01(cueProgress.pores ?? 0);
-  const rawBind = clamp01(cueProgress.bind ?? 0);
-  const absorb = clamp01(cueProgress.absorb ?? 0);
-  const affinity = clamp01(cueProgress.affinity ?? 0);
-  const pass = clamp01(cueProgress.pass ?? 0);
+  const cues = resolveCuesForLabels(CUE_ACTIONS, cueProgress, LABELS, visibleLabels, 1);
+  const rawPores = cues.pores;
+  const rawBind = cues.bind;
+  const absorb = cues.absorb;
+  const affinity = cues.affinity;
+  const pass = cues.pass;
 
   const poresShown = Math.max(
     rawPores,
-    visibleLabels.includes('pores') || rawBind > 0 || absorb > 0 || affinity > 0 || pass > 0
-      ? 1
-      : 0,
+    rawBind > 0 || absorb > 0 || affinity > 0 || pass > 0 ? 1 : 0,
   );
   const bindShown = Math.max(
     rawBind,
-    visibleLabels.includes('adsorption') || absorb > 0 || affinity > 0 || pass > 0 ? 1 : 0,
+    absorb > 0 || affinity > 0 || pass > 0 ? 1 : 0,
   );
 
   return {poresShown, bindShown, absorb, affinity, pass};
@@ -402,46 +409,48 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
         ))}
 
         {/* Sub-mucosal capillary */}
-        <rect
-          x="44"
-          y="474"
-          width="244"
-          height="42"
-          rx="21"
-          fill={tealTones[3]}
-          stroke={brand.navy}
-          strokeWidth="2.2"
-        />
-        <rect
-          x="48"
-          y="480"
-          width="236"
-          height="30"
-          rx="15"
-          fill={ENTITY_COLORS.blood_flow.hex}
-        />
-        <path
-          d="M64 490 H268"
-          stroke={hexToRgba(brand.off_white, 0.45)}
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
-        {/* Endothelial wall markers */}
-        {[86, 152, 224].map((cx) => (
-          <ellipse
-            key={cx}
-            cx={cx}
-            cy="478"
-            rx="12"
-            ry="3"
-            fill={tealTones[0]}
-            opacity="0.7"
+        <g data-label-target="capillary">
+          <rect
+            x="44"
+            y="474"
+            width="244"
+            height="42"
+            rx="21"
+            fill={tealTones[3]}
+            stroke={brand.navy}
+            strokeWidth="2.2"
           />
-        ))}
+          <rect
+            x="48"
+            y="480"
+            width="236"
+            height="30"
+            rx="15"
+            fill={ENTITY_COLORS.blood_flow.hex}
+          />
+          <path
+            d="M64 490 H268"
+            stroke={hexToRgba(brand.off_white, 0.45)}
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          {/* Endothelial wall markers */}
+          {[86, 152, 224].map((cx) => (
+            <ellipse
+              key={cx}
+              cx={cx}
+              cy="478"
+              rx="12"
+              ry="3"
+              fill={tealTones[0]}
+              opacity="0.7"
+            />
+          ))}
+        </g>
       </g>
 
       {/* 3. Large porous activated charcoal granule (4-tone flat craft) */}
-      <g data-layer="charcoal-granule">
+      <g data-layer="charcoal-granule" data-label-target="charcoal">
         {/* Flat drop shadow */}
         <path
           d="M276 146 Q336 112 408 134 Q478 156 498 226 Q516 294 468 352 Q420 404 342 396 Q266 386 244 316 Q224 244 276 146 Z"
@@ -476,7 +485,7 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
       {/* 4. Branching hollow pore cavities (open-mouthed notches + bright channels + thin dark walls) — cue: pores */}
       <g data-layer="charcoal-pores">
         {poresShown > 0 && (
-          <g data-cue="pores" opacity={poresEase}>
+          <g data-cue="pores" data-label-target="pores" opacity={poresEase}>
             {PORE_CAVITY_PATHS.map((d, idx) => (
               <path
                 key={`pore-cavity-${idx}`}
@@ -504,7 +513,7 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
       {/* 5. Adsorbed high-affinity molecules (outer surface + inside bright pore cavities) — cue: bind */}
       <g data-layer="adsorbed-molecules">
         {bindShown > 0 && (
-          <g data-cue="bind" opacity={bindEase}>
+          <g data-cue="bind" data-label-target="adsorption" opacity={bindEase}>
             {/* Binding direction arrows into outer surface & open pore mouths */}
             <ProcessArrow
               visible={bindShown > 0}
@@ -569,7 +578,7 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
       {/* 6. Mucosal absorption pathway (lumen -> enterocytes -> capillary) — cue: absorb */}
       <g data-layer="mucosal-absorption">
         {absorb > 0 && (
-          <g data-cue="absorb" opacity={absorbEase}>
+          <g data-cue="absorb" data-label-target="absorption" opacity={absorbEase}>
             <ProcessArrow
               visible={absorb > 0}
               d="M132 308 V470 M122 458 L132 470 L142 458"
@@ -659,7 +668,7 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
       {/* 8. Non-binding molecules passing straight past charcoal — cue: pass */}
       <g data-layer="non-binding-pass">
         {pass > 0 && (
-          <g data-cue="pass" opacity={passEase}>
+          <g data-cue="pass" data-label-target="non_binding" opacity={passEase}>
             {/* Bypass path curving above the charcoal granule */}
             <path
               d="M66 112 Q220 82 376 92 Q448 98 504 138"

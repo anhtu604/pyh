@@ -2,7 +2,7 @@ import React from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {brand} from './palette';
-import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
+import {DiagramAnnotations, ProcessArrow, requiredCuesForLabels, type DiagramLabels} from './annotations';
 import {fourTones, mixHex, smoothstep} from './shade';
 
 export const CONTENT_BOX = {left: 28, top: 28, width: 504, height: 504};
@@ -16,11 +16,11 @@ export const FOCUS_REGIONS = {
   bud: {left: 344, top: 76, width: 184, height: 196},
 };
 export const LABELS: DiagramLabels = {
-  hiv: {text: 'HIV', region: 'bind', x: 24, y: 18, width: 108, height: 36, anchor: [118, 114]},
-  viral_rna: {text: 'RNA vi rút', region: 'rna', x: 150, y: 18, width: 148, height: 36, anchor: [198, 224]},
-  viral_dna: {text: 'DNA vi rút', region: 'dna', x: 24, y: 312, width: 148, height: 36, anchor: [224, 304]},
-  host_dna: {text: 'DNA tế bào', region: 'nucleus', x: 194, y: 504, width: 162, height: 36, anchor: [288, 412]},
-  new_virus: {text: 'Vi rút mới', region: 'bud', x: 386, y: 18, width: 150, height: 36, anchor: [446, 134]},
+  hiv: {text: 'HIV', region: 'bind', x: 24, y: 18, width: 108, height: 36, anchor: [118, 114], target: 'hiv', requires: 'bind', targetBox: {left: 86, top: 82, width: 64, height: 64}},
+  viral_rna: {text: 'RNA vi rút', region: 'rna', x: 150, y: 18, width: 148, height: 36, anchor: [198, 224], target: 'viral_rna', requires: 'enter', targetBox: {left: 170, top: 210, width: 58, height: 28}},
+  viral_dna: {text: 'DNA vi rút', region: 'dna', x: 24, y: 312, width: 148, height: 36, anchor: [224, 310], target: 'viral_dna', requires: 'reverse_transcribe', targetBox: {left: 192, top: 298, width: 68, height: 24}},
+  host_dna: {text: 'DNA tế bào', region: 'nucleus', x: 194, y: 504, width: 162, height: 36, anchor: [288, 412], target: 'host_dna', targetBox: {left: 208, top: 398, width: 148, height: 28}},
+  new_virus: {text: 'Vi rút mới', region: 'bud', x: 386, y: 18, width: 150, height: 36, anchor: [446, 134], target: 'new_virus', requires: 'bud', targetBox: {left: 417, top: 105, width: 58, height: 58}},
 };
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -149,12 +149,16 @@ export const HivReplicationSteps: React.FC<OrganProps> = ({
   const level = state === 'normal' ? 0 : clamp(severity);
   const t = clamp(frame / Math.max(1, fps) / 6);
 
+  const requiredCues = requiredCuesForLabels(LABELS, visibleLabels);
+
   const resolveStep = (action: (typeof CUE_ACTIONS)[number], start: number, span: number) => {
-    if (level <= 0) return 0;
-    if (cueProgress) {
-      return level * clamp(cueProgress[action] ?? 0);
-    }
-    return level * (0.35 + 0.65 * smoothstep((t - start) / span));
+    const base =
+      level <= 0
+        ? 0
+        : cueProgress
+          ? level * clamp(cueProgress[action] ?? 0)
+          : level * (0.35 + 0.65 * smoothstep((t - start) / span));
+    return requiredCues.has(action) ? Math.max(base, 1) : base;
   };
 
   const bind = resolveStep('bind', 0, 0.25);
@@ -163,11 +167,11 @@ export const HivReplicationSteps: React.FC<OrganProps> = ({
   const integrate = resolveStep('integrate', 0.54, 0.25);
   const bud = resolveStep('bud', 0.72, 0.28);
 
-  const bindActive = state === 'diseased' && bind > 0;
-  const enterActive = state === 'diseased' && enter > 0;
-  const rtActive = state === 'diseased' && reverseTranscribe > 0;
-  const integrateActive = state === 'diseased' && integrate > 0;
-  const budActive = state === 'diseased' && bud > 0;
+  const bindActive = bind > 0;
+  const enterActive = enter > 0;
+  const rtActive = reverseTranscribe > 0;
+  const integrateActive = integrate > 0;
+  const budActive = bud > 0;
 
   const bindVirionY = 114 - (1 - smoothstep(bind)) * 18;
   const budVirionY = 138 - smoothstep(bud) * 4;
@@ -399,7 +403,7 @@ export const HivReplicationSteps: React.FC<OrganProps> = ({
         <circle cx="348" cy="436" r="4.5" fill={navyTones[0]} opacity="0.5" />
 
         {/* Intact double-stranded host DNA helix centered at (288, 412) */}
-        <g>
+        <g data-label-target="host_dna">
           {hostDnaRungs.map((rx, idx) => {
             const wave = Math.sin((rx - 216) * 0.085) * 11;
             const yTop = 412 - Math.abs(wave) - 2;
@@ -447,13 +451,15 @@ export const HivReplicationSteps: React.FC<OrganProps> = ({
             strokeWidth="2"
             opacity={0.45 + 0.55 * smoothstep(bind)}
           />
-          <HivVirion
-            cx={118}
-            cy={bindVirionY}
-            radius={25}
-            spikeCount={10}
-            opacity={0.45 + 0.55 * smoothstep(bind)}
-          />
+          <g data-label-target="hiv">
+            <HivVirion
+              cx={118}
+              cy={bindVirionY}
+              radius={25}
+              spikeCount={10}
+              opacity={0.45 + 0.55 * smoothstep(bind)}
+            />
+          </g>
         </g>
       ) : (
         <g data-layer="hiv-binding" />
@@ -479,7 +485,7 @@ export const HivReplicationSteps: React.FC<OrganProps> = ({
             fill={capsidLit}
           />
           {/* Released single-stranded viral RNA centered at (198, 224) */}
-          <g opacity={0.45 + 0.55 * smoothstep(enter)}>
+          <g data-label-target="viral_rna" opacity={0.45 + 0.55 * smoothstep(enter)}>
             <path
               d={`M172 ${220 + rnaWaveShift * 0.4} Q185 ${208 - rnaWaveShift} 198 ${224 + rnaWaveShift * 0.5} T226 ${232 - rnaWaveShift * 0.4}`}
               fill="none"
@@ -535,8 +541,8 @@ export const HivReplicationSteps: React.FC<OrganProps> = ({
             <ellipse cx="228" cy="292" rx="17" ry="11" fill={enzymeColor} />
             <ellipse cx="222" cy="286" rx="11" ry="6" fill={tealTones[0]} opacity="0.6" />
           </g>
-          {/* Synthesized double-stranded viral DNA centered at (224, 304) */}
-          <g opacity={0.45 + 0.55 * smoothstep(reverseTranscribe)}>
+          {/* Synthesized double-stranded viral DNA centered at (224, 310) */}
+          <g data-label-target="viral_dna" opacity={0.45 + 0.55 * smoothstep(reverseTranscribe)}>
             {[202, 212, 222, 232, 242, 252].map((dx, idx) => (
               <rect
                 key={dx}
@@ -654,13 +660,15 @@ export const HivReplicationSteps: React.FC<OrganProps> = ({
             strokeLinecap="round"
           />
           {/* Primary newly budded HIV virion centered around (446, 134) */}
-          <HivVirion
-            cx={446}
-            cy={budVirionY}
-            radius={22}
-            spikeCount={8}
-            opacity={0.45 + 0.55 * smoothstep(bud)}
-          />
+          <g data-label-target="new_virus">
+            <HivVirion
+              cx={446}
+              cy={budVirionY}
+              radius={22}
+              spikeCount={8}
+              opacity={0.45 + 0.55 * smoothstep(bud)}
+            />
+          </g>
           {/* Secondary releasing HIV virion */}
           <HivVirion
             cx={490}

@@ -1,0 +1,827 @@
+{
+  "title": "Rách bao hoặc dẫm kim tiêm: Khi nào cần thuốc dự phòng HIV?",
+  "format_profile": "vertical_full",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "scenes": [
+    {
+      "schema_version": "1.0",
+      "id": "S36",
+      "start_frame": 5322,
+      "duration_frames": 66,
+      "narration": "HIV có thể nhắm vào nhóm này.",
+      "shots": [
+        {
+          "id": "S36_SH01",
+          "kind": "story",
+          "tier": "Hạt vi rút HIV → Tế bào T CD4",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/servier-hiv-virion.png"
+          ],
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "actions": [
+            {
+              "actor": "Sơ đồ Hạt vi rút HIV → Tế bào T CD4",
+              "compartment": "Hạt vi rút HIV → Tế bào T CD4",
+              "change": "bind",
+              "outcome": "HIV nhận diện và hướng đích trực tiếp vào nhóm tế bào T CD4.",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "HIV gắn CD4",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "claim_ids": [
+                "M04"
+              ],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "resolved_shots": [
+        {
+          "start_frame": 0,
+          "end_frame": 66,
+          "id": "S36_SH01",
+          "kind": "story",
+          "tier": "Hạt vi rút HIV → Tế bào T CD4",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/servier-hiv-virion.png"
+          ],
+          "question_ids": [
+            "Q3"
+          ],
+          "actions": [
+            {
+              "start_frame": 0,
+              "end_frame": 66,
+              "actor": "Sơ đồ Hạt vi rút HIV → Tế bào T CD4",
+              "compartment": "Hạt vi rút HIV → Tế bào T CD4",
+              "change": "bind",
+              "outcome": "HIV nhận diện và hướng đích trực tiếp vào nhóm tế bào T CD4."
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 0,
+              "end_frame": 66,
+              "kind": "label",
+              "text": "HIV gắn CD4",
+              "claim_ids": [
+                "M04"
+              ],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "visual_takeaway": "HIV nhận diện và hướng đích trực tiếp vào nhóm tế bào T CD4.",
+      "words": [
+        {
+          "text": "HIV",
+          "start_frame": 0,
+          "end_frame": 8
+        },
+        {
+          "text": "có",
+          "start_frame": 8,
+          "end_frame": 23
+        },
+        {
+          "text": "thể",
+          "start_frame": 23,
+          "end_frame": 28
+        },
+        {
+          "text": "nhắm",
+          "start_frame": 28,
+          "end_frame": 34
+        },
+        {
+          "text": "vào",
+          "start_frame": 34,
+          "end_frame": 38
+        },
+        {
+          "text": "nhóm",
+          "start_frame": 38,
+          "end_frame": 44
+        },
+        {
+          "text": "này.",
+          "start_frame": 44,
+          "end_frame": 47
+        }
+      ],
+      "on_screen_text": "Hạt vi rút HIV → Tế bào T CD4",
+      "script_line_id": "N36",
+      "claim_id": "M04",
+      "chapter_id": "CH04",
+      "source_marker": "[9, 2]",
+      "visual": "process_animation",
+      "explainer_layer_id": "L4",
+      "anatomy": {
+        "subject": "hiv_replication_steps",
+        "state": "diseased",
+        "severity": 0.45,
+        "motion": "Đưa hạt vi rút HIV tiến sát và gắn vào dấu nhận diện trên màng tế bào T CD4."
+      },
+      "evidence_highlight": null,
+      "visual_assets": []
+    },
+    {
+      "schema_version": "1.0",
+      "id": "S39",
+      "start_frame": 5722,
+      "duration_frames": 122,
+      "narration": "Thuốc dùng trong PEP tác động vào những bước HIV cần để tạo thêm vi rút.",
+      "shots": [
+        {
+          "id": "S39_SH01",
+          "kind": "story",
+          "tier": "Chuỗi nhân lên → Điểm chặn PEP",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/niaid-hiv-virion-659.png"
+          ],
+          "question_ids": [
+            "Q3"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "actions": [
+            {
+              "actor": "Sơ đồ Chuỗi nhân lên → Điểm chặn PEP",
+              "compartment": "Chuỗi nhân lên → Điểm chặn PEP",
+              "change": "block_rt",
+              "outcome": "Thuốc PEP can thiệp trực tiếp vào các bước cần thiết để HIV không tạo thêm vi rút mới.",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "text_windows": [
+            {
+              "kind": "label",
+              "text": "Thuốc chặn nhân lên",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "claim_ids": [
+                "M04"
+              ],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "resolved_shots": [
+        {
+          "start_frame": 0,
+          "end_frame": 122,
+          "id": "S39_SH01",
+          "kind": "story",
+          "tier": "Chuỗi nhân lên → Điểm chặn PEP",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/niaid-hiv-virion-659.png"
+          ],
+          "question_ids": [
+            "Q3"
+          ],
+          "actions": [
+            {
+              "start_frame": 0,
+              "end_frame": 122,
+              "actor": "Sơ đồ Chuỗi nhân lên → Điểm chặn PEP",
+              "compartment": "Chuỗi nhân lên → Điểm chặn PEP",
+              "change": "block_rt",
+              "outcome": "Thuốc PEP can thiệp trực tiếp vào các bước cần thiết để HIV không tạo thêm vi rút mới."
+            }
+          ],
+          "text_windows": [
+            {
+              "start_frame": 0,
+              "end_frame": 122,
+              "kind": "label",
+              "text": "Thuốc chặn nhân lên",
+              "claim_ids": [
+                "M04"
+              ],
+              "exception_reason": null
+            }
+          ],
+          "long_shot_reason": null
+        }
+      ],
+      "visual_takeaway": "Thuốc PEP can thiệp trực tiếp vào các bước cần thiết để HIV không tạo thêm vi rút mới.",
+      "words": [
+        {
+          "text": "Thuốc",
+          "start_frame": 0,
+          "end_frame": 10
+        },
+        {
+          "text": "dùng",
+          "start_frame": 10,
+          "end_frame": 17
+        },
+        {
+          "text": "trong",
+          "start_frame": 17,
+          "end_frame": 20
+        },
+        {
+          "text": "PEP",
+          "start_frame": 20,
+          "end_frame": 29
+        },
+        {
+          "text": "tác",
+          "start_frame": 29,
+          "end_frame": 39
+        },
+        {
+          "text": "động",
+          "start_frame": 39,
+          "end_frame": 44
+        },
+        {
+          "text": "vào",
+          "start_frame": 44,
+          "end_frame": 48
+        },
+        {
+          "text": "những",
+          "start_frame": 48,
+          "end_frame": 50
+        },
+        {
+          "text": "bước",
+          "start_frame": 50,
+          "end_frame": 56
+        },
+        {
+          "text": "HIV",
+          "start_frame": 56,
+          "end_frame": 61
+        },
+        {
+          "text": "cần",
+          "start_frame": 61,
+          "end_frame": 77
+        },
+        {
+          "text": "để",
+          "start_frame": 77,
+          "end_frame": 85
+        },
+        {
+          "text": "tạo",
+          "start_frame": 85,
+          "end_frame": 91
+        },
+        {
+          "text": "thêm",
+          "start_frame": 91,
+          "end_frame": 97
+        },
+        {
+          "text": "vi",
+          "start_frame": 97,
+          "end_frame": 105
+        },
+        {
+          "text": "rút.",
+          "start_frame": 105,
+          "end_frame": 113
+        }
+      ],
+      "on_screen_text": "Chuỗi nhân lên → Điểm chặn PEP",
+      "script_line_id": "N39",
+      "claim_id": "M04",
+      "chapter_id": "CH04",
+      "source_marker": "[9, 2]",
+      "visual": "process_animation",
+      "explainer_layer_id": "L4",
+      "anatomy": {
+        "subject": "pep_block_steps",
+        "state": "diseased",
+        "severity": 0.25,
+        "motion": "Hiển thị điểm chặn của thuốc PEP ngay trên chuỗi bước nhân lên của HIV trong tế bào đích."
+      },
+      "evidence_highlight": null,
+      "visual_assets": []
+    },
+    {
+      "schema_version": "1.0",
+      "id": "S45",
+      "start_frame": 6811,
+      "duration_frames": 247,
+      "narration": "Biết mốc bảy mươi hai giờ rồi, nhiều người vẫn băn khoăn vì sao không thể đợi xem mình có sốt hay không. Lý do là cơ thể có thể có biểu hiện muộn hơn khoảng thời gian có thể bắt đầu thuốc.",
+      "shots": [
+        {
+          "id": "S45_SH01",
+          "kind": "story",
+          "tier": "Khung 72 giờ → Triệu chứng muộn",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/niaid-hiv-virion-659.png"
+          ],
+          "question_ids": [
+            "Q4"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "end": {
+            "kind": "phrase",
+            "line_id": "N45",
+            "phrase": "thể đợi xem"
+          },
+          "actions": [
+            {
+              "actor": "Sơ đồ Khung 72 giờ → Triệu chứng muộn",
+              "compartment": "Khung 72 giờ → Triệu chứng muộn",
+              "change": "bind",
+              "outcome": "Giữ cố định vị trí giải phẫu tầng Khung 72 giờ → Triệu chứng muộn.",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N45",
+                "phrase": "thể đợi xem"
+              }
+            }
+          ],
+          "text_windows": [],
+          "long_shot_reason": null
+        },
+        {
+          "id": "S45_SH02",
+          "kind": "story",
+          "tier": "Khung 72 giờ → Triệu chứng muộn",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/niaid-hiv-virion-659.png"
+          ],
+          "question_ids": [
+            "Q4"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N45",
+            "phrase": "thể đợi xem"
+          },
+          "end": {
+            "kind": "phrase",
+            "line_id": "N45",
+            "phrase": "Lý do là"
+          },
+          "actions": [
+            {
+              "actor": "Sơ đồ Khung 72 giờ → Triệu chứng muộn",
+              "compartment": "Khung 72 giờ → Triệu chứng muộn",
+              "change": "reverse_transcribe",
+              "outcome": "Giữ cố định vị trí giải phẫu tầng Khung 72 giờ → Triệu chứng muộn.",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N45",
+                "phrase": "thể đợi xem"
+              },
+              "end": {
+                "kind": "phrase",
+                "line_id": "N45",
+                "phrase": "Lý do là"
+              }
+            }
+          ],
+          "text_windows": [],
+          "long_shot_reason": null
+        },
+        {
+          "id": "S45_SH03",
+          "kind": "story",
+          "tier": "Khung 72 giờ → Triệu chứng muộn",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/niaid-hiv-virion-659.png"
+          ],
+          "question_ids": [
+            "Q4"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N45",
+            "phrase": "Lý do là"
+          },
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "actions": [
+            {
+              "actor": "Sơ đồ Khung 72 giờ → Triệu chứng muộn",
+              "compartment": "Khung 72 giờ → Triệu chứng muộn",
+              "change": "bud",
+              "outcome": "Biểu hiện lâm sàng thường xuất hiện muộn hơn nhiều so với cửa sổ 72 giờ bắt đầu thuốc.",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N45",
+                "phrase": "Lý do là"
+              },
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "text_windows": [],
+          "long_shot_reason": null
+        }
+      ],
+      "resolved_shots": [
+        {
+          "start_frame": 0,
+          "end_frame": 83,
+          "id": "S45_SH01",
+          "kind": "story",
+          "tier": "Khung 72 giờ → Triệu chứng muộn",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/niaid-hiv-virion-659.png"
+          ],
+          "question_ids": [
+            "Q4"
+          ],
+          "actions": [
+            {
+              "start_frame": 0,
+              "end_frame": 83,
+              "actor": "Sơ đồ Khung 72 giờ → Triệu chứng muộn",
+              "compartment": "Khung 72 giờ → Triệu chứng muộn",
+              "change": "bind",
+              "outcome": "Giữ cố định vị trí giải phẫu tầng Khung 72 giờ → Triệu chứng muộn."
+            }
+          ],
+          "text_windows": [],
+          "long_shot_reason": null
+        },
+        {
+          "start_frame": 83,
+          "end_frame": 133,
+          "id": "S45_SH02",
+          "kind": "story",
+          "tier": "Khung 72 giờ → Triệu chứng muộn",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/niaid-hiv-virion-659.png"
+          ],
+          "question_ids": [
+            "Q4"
+          ],
+          "actions": [
+            {
+              "start_frame": 83,
+              "end_frame": 133,
+              "actor": "Sơ đồ Khung 72 giờ → Triệu chứng muộn",
+              "compartment": "Khung 72 giờ → Triệu chứng muộn",
+              "change": "reverse_transcribe",
+              "outcome": "Giữ cố định vị trí giải phẫu tầng Khung 72 giờ → Triệu chứng muộn."
+            }
+          ],
+          "text_windows": [],
+          "long_shot_reason": null
+        },
+        {
+          "start_frame": 133,
+          "end_frame": 247,
+          "id": "S45_SH03",
+          "kind": "story",
+          "tier": "Khung 72 giờ → Triệu chứng muộn",
+          "component": "ScaleChain",
+          "asset_paths": [
+            "assets/r5/niaid-hiv-virion-659.png"
+          ],
+          "question_ids": [
+            "Q4"
+          ],
+          "actions": [
+            {
+              "start_frame": 133,
+              "end_frame": 247,
+              "actor": "Sơ đồ Khung 72 giờ → Triệu chứng muộn",
+              "compartment": "Khung 72 giờ → Triệu chứng muộn",
+              "change": "bud",
+              "outcome": "Biểu hiện lâm sàng thường xuất hiện muộn hơn nhiều so với cửa sổ 72 giờ bắt đầu thuốc."
+            }
+          ],
+          "text_windows": [],
+          "long_shot_reason": null
+        }
+      ],
+      "visual_takeaway": "Biểu hiện lâm sàng thường xuất hiện muộn hơn nhiều so với cửa sổ 72 giờ bắt đầu thuốc.",
+      "words": [
+        {
+          "text": "Biết",
+          "start_frame": 0,
+          "end_frame": 7
+        },
+        {
+          "text": "mốc",
+          "start_frame": 7,
+          "end_frame": 10
+        },
+        {
+          "text": "bảy",
+          "start_frame": 10,
+          "end_frame": 12
+        },
+        {
+          "text": "mươi",
+          "start_frame": 12,
+          "end_frame": 14
+        },
+        {
+          "text": "hai",
+          "start_frame": 14,
+          "end_frame": 16
+        },
+        {
+          "text": "giờ",
+          "start_frame": 16,
+          "end_frame": 27
+        },
+        {
+          "text": "rồi,",
+          "start_frame": 27,
+          "end_frame": 32
+        },
+        {
+          "text": "nhiều",
+          "start_frame": 37,
+          "end_frame": 50
+        },
+        {
+          "text": "người",
+          "start_frame": 50,
+          "end_frame": 55
+        },
+        {
+          "text": "vẫn",
+          "start_frame": 55,
+          "end_frame": 59
+        },
+        {
+          "text": "băn",
+          "start_frame": 59,
+          "end_frame": 63
+        },
+        {
+          "text": "khoăn",
+          "start_frame": 63,
+          "end_frame": 71
+        },
+        {
+          "text": "vì",
+          "start_frame": 71,
+          "end_frame": 73
+        },
+        {
+          "text": "sao",
+          "start_frame": 73,
+          "end_frame": 79
+        },
+        {
+          "text": "không",
+          "start_frame": 79,
+          "end_frame": 83
+        },
+        {
+          "text": "thể",
+          "start_frame": 83,
+          "end_frame": 87
+        },
+        {
+          "text": "đợi",
+          "start_frame": 87,
+          "end_frame": 93
+        },
+        {
+          "text": "xem",
+          "start_frame": 93,
+          "end_frame": 97
+        },
+        {
+          "text": "mình",
+          "start_frame": 97,
+          "end_frame": 101
+        },
+        {
+          "text": "có",
+          "start_frame": 101,
+          "end_frame": 105
+        },
+        {
+          "text": "sốt",
+          "start_frame": 105,
+          "end_frame": 111
+        },
+        {
+          "text": "hay",
+          "start_frame": 111,
+          "end_frame": 113
+        },
+        {
+          "text": "không.",
+          "start_frame": 113,
+          "end_frame": 119
+        },
+        {
+          "text": "Lý",
+          "start_frame": 133,
+          "end_frame": 142
+        },
+        {
+          "text": "do",
+          "start_frame": 142,
+          "end_frame": 145
+        },
+        {
+          "text": "là",
+          "start_frame": 145,
+          "end_frame": 150
+        },
+        {
+          "text": "cơ",
+          "start_frame": 150,
+          "end_frame": 155
+        },
+        {
+          "text": "thể",
+          "start_frame": 155,
+          "end_frame": 160
+        },
+        {
+          "text": "có",
+          "start_frame": 160,
+          "end_frame": 165
+        },
+        {
+          "text": "thể",
+          "start_frame": 165,
+          "end_frame": 169
+        },
+        {
+          "text": "có",
+          "start_frame": 169,
+          "end_frame": 174
+        },
+        {
+          "text": "biểu",
+          "start_frame": 174,
+          "end_frame": 180
+        },
+        {
+          "text": "hiện",
+          "start_frame": 180,
+          "end_frame": 183
+        },
+        {
+          "text": "muộn",
+          "start_frame": 183,
+          "end_frame": 192
+        },
+        {
+          "text": "hơn",
+          "start_frame": 192,
+          "end_frame": 194
+        },
+        {
+          "text": "khoảng",
+          "start_frame": 194,
+          "end_frame": 202
+        },
+        {
+          "text": "thời",
+          "start_frame": 202,
+          "end_frame": 204
+        },
+        {
+          "text": "gian",
+          "start_frame": 204,
+          "end_frame": 212
+        },
+        {
+          "text": "có",
+          "start_frame": 212,
+          "end_frame": 214
+        },
+        {
+          "text": "thể",
+          "start_frame": 214,
+          "end_frame": 217
+        },
+        {
+          "text": "bắt",
+          "start_frame": 217,
+          "end_frame": 221
+        },
+        {
+          "text": "đầu",
+          "start_frame": 221,
+          "end_frame": 224
+        },
+        {
+          "text": "thuốc.",
+          "start_frame": 224,
+          "end_frame": 232
+        }
+      ],
+      "on_screen_text": "Khung 72 giờ → Triệu chứng muộn",
+      "script_line_id": "N45",
+      "claim_id": "M05",
+      "chapter_id": "CH05",
+      "source_marker": "[10]",
+      "visual": "process_animation",
+      "explainer_layer_id": "L4",
+      "anatomy": {
+        "subject": "hiv_replication_steps",
+        "state": "diseased",
+        "severity": 0.4,
+        "motion": "Tách rõ giai đoạn khởi trị sớm trong 72 giờ với thời điểm cơ thể mới có thể xuất hiện triệu chứng."
+      },
+      "evidence_highlight": null,
+      "mascot_pose": "thinking",
+      "visual_assets": []
+    }
+  ]
+}

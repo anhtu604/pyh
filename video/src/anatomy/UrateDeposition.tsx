@@ -1,7 +1,7 @@
 import React from 'react';
 import type {OrganProps} from './ArterySection';
 import {anatomyColors as c, brand} from './palette';
-import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
+import {DiagramAnnotations, ProcessArrow, requiredCuesForLabels, type DiagramLabels} from './annotations';
 import {FacetedNeedle, smoothstep} from './shade';
 
 export const CONTENT_BOX = {left: 28, top: 28, width: 504, height: 504};
@@ -13,10 +13,10 @@ export const FOCUS_REGIONS = {
   fluid: {left: 148, top: 55, width: 355, height: 240},
 };
 export const LABELS: DiagramLabels = {
-  cartilage: {text: 'Sụn khớp', region: 'cartilage', x: 304, y: 466, width: 202, height: 36, anchor: [380, 370]},
-  synovium: {text: 'Màng hoạt dịch', region: 'synovium', x: 40, y: 40, width: 220, height: 36, anchor: [88, 233]},
-  crystal: {text: 'Lắng đọng urat', region: 'crystal', x: 288, y: 40, width: 222, height: 36, anchor: [350, 297]},
-  fluid: {text: 'Dịch khớp', region: 'fluid', x: 40, y: 466, width: 202, height: 36, anchor: [240, 175]},
+  cartilage: {text: 'Sụn khớp', region: 'cartilage', x: 304, y: 466, width: 202, height: 36, anchor: [380, 370], target: 'cartilage', targetBox: {left: 68, top: 274, width: 464, height: 141}},
+  synovium: {text: 'Màng hoạt dịch', region: 'synovium', x: 40, y: 40, width: 220, height: 36, anchor: [72, 233], target: 'synovium', targetBox: {left: 28, top: 54, width: 62, height: 478}},
+  crystal: {text: 'Lắng đọng urat', region: 'crystal', x: 288, y: 40, width: 222, height: 36, anchor: [350, 297], target: 'crystal', requires: 'deposit', targetBox: {left: 120, top: 282, width: 380, height: 55}},
+  fluid: {text: 'Dịch khớp', region: 'fluid', x: 40, y: 466, width: 202, height: 36, anchor: [240, 175], target: 'fluid', targetBox: {left: 28, top: 28, width: 504, height: 312}},
 };
 
 const superficialChondrocytes = [[138, 332], [192, 320], [248, 312], [306, 309], [364, 312], [422, 318], [480, 326]] as const;
@@ -32,7 +32,9 @@ const synoviocyteRow = [82, 118, 154, 190, 226, 262, 298, 334, 370, 406, 442, 47
 
 /** Tissue surface perspective separates deposition from an active inflammatory flare. */
 export const UrateDeposition: React.FC<OrganProps> = ({state, severity, cueProgress, visibleLabels}) => {
-  const rawBurden = (state === 'normal' ? 0 : Math.max(0, Math.min(1, severity))) * (cueProgress ? cueProgress.deposit ?? 0 : 1);
+  const required = requiredCuesForLabels(LABELS, visibleLabels);
+  const baseBurden = (state === 'normal' ? 0 : Math.max(0, Math.min(1, severity))) * (cueProgress ? cueProgress.deposit ?? 0 : 1);
+  const rawBurden = required.has('deposit') ? Math.max(baseBurden, 1) : baseBurden;
   const burden = smoothstep(rawBurden);
   const surfaceCount = rawBurden > 0 ? Math.ceil(rawBurden * 9) : 0;
   const membraneCount = rawBurden > 0 ? Math.ceil(rawBurden * 4) : 0;
@@ -41,7 +43,7 @@ export const UrateDeposition: React.FC<OrganProps> = ({state, severity, cueProgr
     aria-label="Urate deposition along cartilage and synovium without automatic inflammation" data-state={state}>
     {/* 1. Synovial joint fluid cavity (4 flat tones + calm mucin contour lines) */}
     <rect x="32" y="32" width="500" height="500" rx="30" fill={brand.night} opacity="0.22"/>
-    <rect data-layer="joint-fluid" x="28" y="28" width="504" height="504" rx="30" fill={c.fluidDeep}/>
+    <rect data-layer="joint-fluid" data-label-target="fluid" x="28" y="28" width="504" height="504" rx="30" fill={c.fluidDeep}/>
     <path d="M28 54 Q28 34 54 34 H501 Q526 34 526 59 V340 Q296 286 72 342 Q48 250 70 170 Q93 88 28 54Z" fill={c.fluidShade}/>
     <path d="M28 54 Q28 34 54 34 H500 Q526 34 526 60 V320 Q300 270 78 325 Q54 252 75 170 Q98 88 28 54Z" fill={c.fluidMid}/>
     <path d="M44 58 Q106 88 83 170 T86 312 Q302 266 518 308 V64 Q518 40 492 40 H64 Q40 40 44 58Z" fill={c.vesselDeep} opacity="0.72"/>
@@ -66,7 +68,7 @@ export const UrateDeposition: React.FC<OrganProps> = ({state, severity, cueProgr
     </g>
 
     {/* 3. Articular hyaline cartilage (4 histological zones + tidemark + chondrocytes + Benninghoff arcades) */}
-    <g data-layer="cartilage">
+    <g data-layer="cartilage" data-label-target="cartilage">
       <path d="M74 326 Q276 269 532 317 V402 Q303 354 68 412Z" fill={brand.night} opacity="0.2"/>
       {/* Calcified zone & deep radial zone */}
       <path d="M74 331 Q276 274 532 322 V405 Q303 357 68 415Z" fill={c.cartilageDeep}/>
@@ -98,7 +100,7 @@ export const UrateDeposition: React.FC<OrganProps> = ({state, severity, cueProgr
     </g>
 
     {/* 4. Lateral synovial membrane reflection & villi (4 flat tones + capillaries + intimal synoviocytes) */}
-    <g data-layer="synovium">
+    <g data-layer="synovium" data-label-target="synovium">
       <path d="M28 52 Q105 86 82 170 T85 325 Q109 423 77 532 H28Z" fill={brand.night} opacity="0.24"/>
       <path d="M28 54 Q101 88 78 170 T81 325 Q105 423 73 532 H28Z" fill={c.synoviumDeep}/>
       <path d="M28 58 Q95 90 72 170 T75 325 Q99 423 67 532 H28Z" fill={c.synoviumShade}/>
@@ -124,14 +126,16 @@ export const UrateDeposition: React.FC<OrganProps> = ({state, severity, cueProgr
 
     {/* 5. Articular cartilage surface urate crystal deposits (quiet double-contour coating) */}
     <g data-layer="surface-deposits" fill={brand.off_white}>
-      {Array.from({length: surfaceCount}, (_, i) => {
-        const x = 142 + i * 42;
-        const y = 313 - 19 * Math.sin(i / 2.6);
-        const rot = (i % 2 ? 14 : -14) - (4 - i) * 2.2;
-        return <g data-crystal="true" key={i} transform={`translate(${x} ${y}) rotate(${rot})`}>
-          <FacetedNeedle halfLen={16 + 6 * burden} halfWidth={3.1} accent/>
-        </g>;
-      })}
+      {surfaceCount > 0 && <g data-label-target="crystal">
+        {Array.from({length: surfaceCount}, (_, i) => {
+          const x = 142 + i * 42;
+          const y = 313 - 19 * Math.sin(i / 2.6);
+          const rot = (i % 2 ? 14 : -14) - (4 - i) * 2.2;
+          return <g data-crystal="true" key={i} transform={`translate(${x} ${y}) rotate(${rot})`}>
+            <FacetedNeedle halfLen={16 + 6 * burden} halfWidth={3.1} accent/>
+          </g>;
+        })}
+      </g>}
     </g>
 
     {/* 6. Synovial membrane embedded urate crystal deposits */}

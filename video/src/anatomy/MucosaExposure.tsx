@@ -17,9 +17,9 @@ export const FOCUS_REGIONS = {
 };
 
 export const LABELS: DiagramLabels = {
-  mucosa: {text: 'Niêm mạc', region: 'mucosa', x: 24, y: 18, width: 148, height: 36, anchor: [112, 174]},
-  epithelium: {text: 'Biểu mô', region: 'epithelium', x: 396, y: 18, width: 140, height: 36, anchor: [432, 224]},
-  immune: {text: 'Tế bào miễn dịch', region: 'immune', x: 320, y: 504, width: 216, height: 36, anchor: [348, 344]},
+  mucosa: {text: 'Niêm mạc', region: 'mucosa', x: 24, y: 18, width: 148, height: 36, anchor: [112, 174], target: 'mucosa', targetBox: {left: 32, top: 152, width: 496, height: 38}},
+  epithelium: {text: 'Biểu mô', region: 'epithelium', x: 396, y: 18, width: 140, height: 36, anchor: [432, 224], target: 'epithelium', targetBox: {left: 32, top: 160, width: 496, height: 146}},
+  immune: {text: 'Tế bào miễn dịch', region: 'immune', x: 320, y: 504, width: 216, height: 36, anchor: [348, 344], target: 'immune', targetBox: {left: 324, top: 324, width: 48, height: 40}},
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -287,7 +287,7 @@ export const MucosaExposure: React.FC<OrganProps> = ({
       </g>
 
       {/* 4. Non-keratinized stratified squamous epithelium with moist intact film */}
-      <g data-layer="epithelium">
+      <g data-layer="epithelium" data-label-target="epithelium">
         <path
           d={basementPath}
           fill="none"
@@ -366,45 +366,47 @@ export const MucosaExposure: React.FC<OrganProps> = ({
           );
         })}
 
-        {/* Superficial flattened nucleated squamous cells (non-keratinized hallmark) */}
-        {superficialX.map((cx, index) => {
-          const sy = 180 + (index % 2 === 0 ? -1 : 1.5);
-          return (
-            <g key={index}>
-              <ellipse
-                cx={cx}
-                cy={sy}
-                rx="30"
-                ry="7.5"
-                fill={epiSuperficial}
-                stroke={epiTones[1]}
-                strokeWidth="1"
-              />
-              <ellipse cx={cx} cy={sy} rx="9.5" ry="3" fill={epiNucleusMid} />
-            </g>
-          );
-        })}
+        {/* Superficial flattened nucleated squamous cells & moist mucus film (mucosal surface) */}
+        <g data-label-target="mucosa">
+          {superficialX.map((cx, index) => {
+            const sy = 180 + (index % 2 === 0 ? -1 : 1.5);
+            return (
+              <g key={index}>
+                <ellipse
+                  cx={cx}
+                  cy={sy}
+                  rx="30"
+                  ry="7.5"
+                  fill={epiSuperficial}
+                  stroke={epiTones[1]}
+                  strokeWidth="1"
+                />
+                <ellipse cx={cx} cy={sy} rx="9.5" ry="3" fill={epiNucleusMid} />
+              </g>
+            );
+          })}
 
-        {/* Smooth, unbroken moist mucosal mucus film */}
-        <path
-          d="M32 158 Q160 152 280 158 T528 158 V167 Q400 163 280 167 T32 167Z"
-          fill={epiApicalFilm}
-        />
-        <path
-          d="M40 160 Q160 154 280 160 T520 160"
-          fill="none"
-          stroke={brand.off_white}
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          opacity="0.9"
-        />
-        <path
-          d="M32 166 Q160 160 280 166 T528 166"
-          fill="none"
-          stroke={brand.teal}
-          strokeWidth="1.4"
-          opacity="0.7"
-        />
+          {/* Smooth, unbroken moist mucosal mucus film */}
+          <path
+            d="M32 158 Q160 152 280 158 T528 158 V167 Q400 163 280 167 T32 167Z"
+            fill={epiApicalFilm}
+          />
+          <path
+            d="M40 160 Q160 154 280 160 T520 160"
+            fill="none"
+            stroke={brand.off_white}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            opacity="0.9"
+          />
+          <path
+            d="M32 166 Q160 160 280 166 T528 166"
+            fill="none"
+            stroke={brand.teal}
+            strokeWidth="1.4"
+            opacity="0.7"
+          />
+        </g>
         <path
           d={basementPath}
           fill="none"
@@ -531,7 +533,7 @@ export const MucosaExposure: React.FC<OrganProps> = ({
         </g>
 
         {/* Primary lamina propria immune sentinel at anchor (348, 344) */}
-        <g transform="translate(348 344)">
+        <g data-label-target="immune" transform="translate(348 344)">
           <path
             d="M-22 0 C-23 -12 -12 -20 0 -18 C12 -21 23 -11 22 1 C24 13 12 21 0 18 C-12 21 -21 12 -22 0Z"
             fill={brand.night}

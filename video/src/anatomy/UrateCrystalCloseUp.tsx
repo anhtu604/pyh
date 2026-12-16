@@ -2,7 +2,7 @@ import React from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {anatomyColors as c, brand} from './palette';
-import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
+import {DiagramAnnotations, ProcessArrow, requiredCuesForLabels, type DiagramLabels} from './annotations';
 import {FacetedNeedle, fourTones, smoothstep} from './shade';
 
 export const CONTENT_BOX = {left: 28, top: 28, width: 504, height: 504};
@@ -13,9 +13,9 @@ export const FOCUS_REGIONS = {
   crystal: {left: 100, top: 170, width: 370, height: 240},
 };
 export const LABELS: DiagramLabels = {
-  dissolved: {text: 'Urat hòa tan', region: 'fluid', x: 45, y: 48, width: 200, height: 36, anchor: [132, 170]},
-  seed: {text: 'Mầm tinh thể', region: 'seed', x: 310, y: 48, width: 200, height: 36, anchor: [280, 280]},
-  crystal: {text: 'Tinh thể urat dạng kim', region: 'crystal', x: 132, y: 474, width: 296, height: 36, anchor: [360, 320]},
+  dissolved: {text: 'Urat hòa tan', region: 'fluid', x: 45, y: 48, width: 200, height: 36, anchor: [136, 167], target: 'dissolved', targetBox: {left: 85, top: 96, width: 390, height: 336}},
+  seed: {text: 'Mầm tinh thể', region: 'seed', x: 310, y: 48, width: 200, height: 36, anchor: [280, 280], target: 'seed', requires: 'seed', targetBox: {left: 268, top: 268, width: 24, height: 24}},
+  crystal: {text: 'Tinh thể urat dạng kim', region: 'crystal', x: 132, y: 474, width: 296, height: 36, anchor: [360, 320], target: 'crystal', requires: ['seed', 'grow'], targetBox: {left: 278, top: 280, width: 164, height: 80}},
 };
 
 const seedSites = [
@@ -39,8 +39,14 @@ export const crystalGeometry = (state: OrganProps['state'], severity: number, se
 export const UrateCrystalCloseUp: React.FC<OrganProps> = ({state, severity, cueProgress, visibleLabels}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const growInput = cueProgress?.grow ?? smoothstep(Math.min(1, Math.max(0, frame / fps / 5)));
-  const g = crystalGeometry(state, severity, cueProgress?.seed ?? 1, growInput);
+  const required = requiredCuesForLabels(LABELS, visibleLabels);
+  const baseSeed = cueProgress?.seed ?? 1;
+  const baseGrow = cueProgress?.grow ?? smoothstep(Math.min(1, Math.max(0, frame / fps / 5)));
+  const seedInput = required.has('seed') ? Math.max(baseSeed, 1) : baseSeed;
+  const growInput = required.has('grow') ? Math.max(baseGrow, 1) : baseGrow;
+  const effectiveState = required.size > 0 ? 'diseased' : state;
+  const effectiveSeverity = required.size > 0 ? Math.max(severity, 1) : severity;
+  const g = crystalGeometry(effectiveState, effectiveSeverity, seedInput, growInput);
   // FX2 (bác sĩ 2026-12-12, 1a): hạt hòa tan đứng yên, không trôi lặp theo thời gian.
 
   return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img"
@@ -90,7 +96,7 @@ export const UrateCrystalCloseUp: React.FC<OrganProps> = ({state, severity, cueP
     <rect x="36" y="36" width="488" height="488" rx="26" fill="none" stroke={c.cartilageLight} strokeWidth="0.8" opacity="0.55"/>
 
     {/* 2. Dissolved urate solute particles (38 particles with hydration shell + core) */}
-    <g data-layer="dissolved-urate" fill={brand.teal}>
+    <g data-layer="dissolved-urate" data-label-target="dissolved" fill={brand.teal}>
       {Array.from({length: 38}, (_, i) => {
         const angle = i * 2.4, r = 45 + 150 * Math.sqrt(i / 37);
         const cx = 280 + r * Math.cos(angle) + 3.5 * Math.sin(i);
@@ -105,7 +111,7 @@ export const UrateCrystalCloseUp: React.FC<OrganProps> = ({state, severity, cueP
 
     {/* 3. Crystal nucleation seeds (4-tone micro-lattice clusters) */}
     <g data-layer="crystal-seeds" fill={brand.yellow}>
-      {seedSites.slice(0, g.count).map(([cx, cy], i) => <g data-seed="true" key={i} transform={`translate(${cx} ${cy})`}>
+      {seedSites.slice(0, g.count).map(([cx, cy], i) => <g data-seed="true" data-label-target={i === 2 ? 'seed' : undefined} key={i} transform={`translate(${cx} ${cy})`}>
         <circle r="10" cy="1.8" fill={brand.night} opacity="0.3"/>
         <circle r="12" fill="none" stroke={seedTones[1]} strokeWidth="0.75" strokeDasharray="2.5 2.5" opacity="0.65"/>
         <polygon points="0,-8 7,-3 5,6 -5,6 -7,-3" fill={seedTones[3]}/>
@@ -117,7 +123,7 @@ export const UrateCrystalCloseUp: React.FC<OrganProps> = ({state, severity, cueP
 
     {/* 4. Multi-faceted needle crystals suspended in synovial fluid */}
     <g data-layer="needle-crystals" fill={brand.off_white}>
-      {g.length > 10 && seedSites.slice(0, g.count).map(([cx, cy, deg], i) => <g data-crystal="true" key={i}
+      {g.length > 10 && seedSites.slice(0, g.count).map(([cx, cy, deg], i) => <g data-crystal="true" data-label-target={i === 4 ? 'crystal' : undefined} key={i}
         transform={`translate(${cx} ${cy}) rotate(${deg})`}>
         {g.length > 75 && <g transform="rotate(14)">
           <FacetedNeedle halfLen={g.length * 0.36} halfWidth={2.6}/>

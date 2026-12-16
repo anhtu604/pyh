@@ -1,6 +1,10 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {
+  labelRequiredCues,
+  type DiagramLabels,
+} from '../../anatomy/annotations';
+import {
   resolveScaleChainDiagram,
   type R5MechanismDiagramId,
 } from '../../anatomy/registry';
@@ -15,7 +19,7 @@ import {
   type Box,
   type FrameLayout,
 } from '../../layout';
-import type {Anatomy, ResolvedR5Shot} from '../../types';
+import type {Anatomy, ResolvedR5Shot, SceneBeat} from '../../types';
 import {localizeTierLabel, resolveApprovedTierLabel} from './tierLabels';
 
 /** Brand palette tokens required by R5 (navy, teal, yellow, warm off-white). */
@@ -66,6 +70,7 @@ export type ScaleChainProps = {
   activeTierId?: string | null;
   anatomy?: Anatomy | null;
   diagramId?: R5MechanismDiagramId | null;
+  beats?: readonly SceneBeat[] | null;
   frame?: number;
 };
 
@@ -212,12 +217,160 @@ export const computeScaleChainGeometry = (
   };
 };
 
+const normalizeStoryboardLabel = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[()[\]{}.,:;!?/\\–—-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const extractLabelAliases = (labelText: string): string[] => {
+  const aliases = new Set<string>();
+  const full = normalizeStoryboardLabel(labelText);
+  if (full) {
+    aliases.add(full);
+  }
+  const withoutParens = normalizeStoryboardLabel(labelText.replace(/\([^)]*\)/g, ' '));
+  if (withoutParens) {
+    aliases.add(withoutParens);
+  }
+  for (const match of labelText.matchAll(/\(([^)]+)\)/g)) {
+    const inner = normalizeStoryboardLabel(match[1]);
+    if (inner) {
+      aliases.add(inner);
+    }
+  }
+  return [...aliases];
+};
+
+const containsWholePhrase = (haystack: string, needle: string): boolean =>
+  needle.length > 0 && ` ${haystack} `.includes(` ${needle} `);
+
+/**
+ * Resolve a storyboard label text (from `shot.text_windows` kind `label` or `scene.beats[].labels`)
+ * into valid label IDs declared in a diagram's `LABELS`.
+ */
+export const matchStoryboardTextToLabelIds = (
+  text: string,
+  labels: DiagramLabels,
+): string[] => {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return [];
+  }
+  const allIds = Object.keys(labels);
+  if (allIds.length === 0) {
+    return [];
+  }
+
+  // 1. Direct label ID match (exact or case-insensitive).
+  if (Object.prototype.hasOwnProperty.call(labels, trimmed)) {
+    return [trimmed];
+  }
+  const lowerKey = trimmed.toLowerCase();
+  const ciKey = allIds.find((id) => id.toLowerCase() === lowerKey);
+  if (ciKey) {
+    return [ciKey];
+  }
+
+  const normText = normalizeStoryboardLabel(trimmed);
+  if (!normText) {
+    return [];
+  }
+
+  // 2. Exact match against normalized label text or parenthetical/main clause.
+  const exactMatches: string[] = [];
+  for (const id of allIds) {
+    const aliases = extractLabelAliases(labels[id].text);
+    if (aliases.some((alias) => alias === normText)) {
+      exactMatches.push(id);
+    }
+  }
+  if (exactMatches.length > 0) {
+    return exactMatches;
+  }
+
+  // 3. Whole-word phrase containment (without single-word substring noise).
+  const isMultiWordText = normText.includes(' ');
+  const phraseMatches: string[] = [];
+  for (const id of allIds) {
+    const normFull = normalizeStoryboardLabel(labels[id].text);
+    const aliases = extractLabelAliases(labels[id].text);
+    const labelInText =
+      containsWholePhrase(normText, normFull) ||
+      aliases.some((alias) => alias.includes(' ') && containsWholePhrase(normText, alias));
+    const textInLabel =
+      isMultiWordText &&
+      (containsWholePhrase(normFull, normText) ||
+        aliases.some((alias) => containsWholePhrase(alias, normText)));
+    if (labelInText || textInLabel) {
+      phraseMatches.push(id);
+    }
+  }
+  return phraseMatches;
+};
+
+const resolveBeatStoryboardLabels = (
+  beats: readonly SceneBeat[] | null | undefined,
+  labels: DiagramLabels,
+  frame: number,
+  activeCueSet: ReadonlySet<string>,
+): {hasStoryboardLabels: boolean; visibleLabels: string[]} => {
+  if (!beats || beats.length === 0) {
+    return {hasStoryboardLabels: false, visibleLabels: []};
+  }
+  const mappedBeats = beats.map((beat) => {
+    const ids: string[] = [];
+    for (const raw of beat.labels ?? []) {
+      for (const id of matchStoryboardTextToLabelIds(raw, labels)) {
+        if (!ids.includes(id)) {
+          ids.push(id);
+        }
+      }
+    }
+    return {beat, ids};
+  });
+  const hasStoryboardLabels = mappedBeats.some((entry) => entry.ids.length > 0);
+  if (!hasStoryboardLabels) {
+    return {hasStoryboardLabels: false, visibleLabels: []};
+  }
+
+  const hasTimedBeats = mappedBeats.some((entry) => entry.beat.start_frame !== undefined);
+  let selected = mappedBeats;
+  if (hasTimedBeats) {
+    const started = mappedBeats.filter(
+      (entry) => entry.beat.start_frame !== undefined && entry.beat.start_frame <= frame,
+    );
+    selected = started.length > 0 ? [started[started.length - 1]] : [];
+  } else if (activeCueSet.size > 0) {
+    const cueMatched = mappedBeats.filter(
+      (entry) => entry.beat.action != null && activeCueSet.has(entry.beat.action),
+    );
+    if (cueMatched.length > 0) {
+      selected = cueMatched;
+    }
+  }
+
+  const result: string[] = [];
+  for (const entry of selected) {
+    for (const id of entry.ids) {
+      if (!result.includes(id)) {
+        result.push(id);
+      }
+    }
+  }
+  return {hasStoryboardLabels: true, visibleLabels: result};
+};
+
 export const computeScaleChainAnatomyState = (
   shot: ResolvedR5Shot,
   layoutInput: R5LayoutInput,
   anatomy: Anatomy,
   frame: number,
   diagramId?: R5MechanismDiagramId | null,
+  beats?: readonly SceneBeat[] | null,
 ): ScaleChainAnatomyState => {
   const layout = resolveR5Layout(layoutInput);
   const portrait = isPortraitLayout(layout);
@@ -297,30 +450,6 @@ export const computeScaleChainAnatomyState = (
     cueProgress = result;
   }
 
-  const allLabelIds = Object.keys(resolvedDiagram.labels);
-  let visibleLabels: string[] = [];
-  if (allLabelIds.length > 0) {
-    if (resolvedAnatomyCues.length > 0) {
-      const startedCues = resolvedAnatomyCues.filter((c) => frame >= c.start_frame!).length;
-      const count = Math.max(
-        1,
-        Math.min(
-          allLabelIds.length,
-          Math.ceil((Math.max(1, startedCues) / resolvedAnatomyCues.length) * allLabelIds.length),
-        ),
-      );
-      visibleLabels = allLabelIds.slice(0, count);
-    } else if (actions.length > 1) {
-      const ratio = (activeActionIndex + 1) / actions.length;
-      const count = Math.max(1, Math.min(allLabelIds.length, Math.ceil(ratio * allLabelIds.length)));
-      visibleLabels = allLabelIds.slice(0, count);
-    } else {
-      const stepFrames = Math.min(105, Math.max(1, Math.floor(duration / allLabelIds.length)));
-      const count = Math.min(allLabelIds.length, 1 + Math.floor(localFrame / stepFrames));
-      visibleLabels = allLabelIds.slice(0, count);
-    }
-  }
-
   const labelWindows = shot.text_windows.filter((w) => w.kind === 'label');
   const sameWindowGroups = new Map<string, number[]>();
   labelWindows.forEach((w, idx) => {
@@ -330,25 +459,26 @@ export const computeScaleChainAnatomyState = (
     sameWindowGroups.set(key, group);
   });
 
-  const activeLabelWindows = labelWindows
-    .map((w, idx) => {
-      const key = `${w.start_frame}:${w.end_frame}`;
-      const sameWindowGroup = sameWindowGroups.get(key)!;
-      let revealStart = w.start_frame;
-      if (sameWindowGroup.length >= 2) {
-        const posInGroup = sameWindowGroup.indexOf(idx);
-        const groupDur = Math.max(1, w.end_frame - w.start_frame);
-        const stepFrames = Math.min(105, Math.max(1, Math.floor(groupDur / sameWindowGroup.length)));
-        revealStart = w.start_frame + posInGroup * stepFrames;
-      }
-      return {
-        id: `${shot.id}-label-${idx}`,
-        text: w.text,
-        claimIds: w.claim_ids,
-        startFrame: revealStart,
-        endFrame: w.end_frame,
-      };
-    })
+  const scheduledLabelWindows = labelWindows.map((w, idx) => {
+    const key = `${w.start_frame}:${w.end_frame}`;
+    const sameWindowGroup = sameWindowGroups.get(key)!;
+    let revealStart = w.start_frame;
+    if (sameWindowGroup.length >= 2) {
+      const posInGroup = sameWindowGroup.indexOf(idx);
+      const groupDur = Math.max(1, w.end_frame - w.start_frame);
+      const stepFrames = Math.min(105, Math.max(1, Math.floor(groupDur / sameWindowGroup.length)));
+      revealStart = w.start_frame + posInGroup * stepFrames;
+    }
+    return {
+      id: `${shot.id}-label-${idx}`,
+      text: w.text,
+      claimIds: w.claim_ids,
+      startFrame: revealStart,
+      endFrame: w.end_frame,
+    };
+  });
+
+  const activeLabelWindows = scheduledLabelWindows
     .filter((w) => frame >= w.startFrame && frame < w.endFrame)
     .slice(-R5_MAX_SIMULTANEOUS_LABELS)
     .map(({id, text, claimIds, startFrame}) => ({
@@ -357,6 +487,96 @@ export const computeScaleChainAnatomyState = (
       claimIds,
       startFrame,
     }));
+
+  const activeCueSet = new Set<string>();
+  for (const cue of resolvedAnatomyCues) {
+    if (cueActions.includes(cue.action) && frame >= cue.start_frame!) {
+      activeCueSet.add(cue.action);
+    }
+  }
+  for (const action of actions) {
+    if (frame < action.start_frame) {
+      continue;
+    }
+    if (cueActions.includes(action.change)) {
+      activeCueSet.add(action.change);
+    } else if (cueActions.includes(action.outcome)) {
+      activeCueSet.add(action.outcome);
+    }
+  }
+
+  const allLabelIds = Object.keys(resolvedDiagram.labels);
+  let visibleLabels: string[] = [];
+  if (allLabelIds.length > 0) {
+    const beatSelection = resolveBeatStoryboardLabels(
+      beats,
+      resolvedDiagram.labels,
+      frame,
+      activeCueSet,
+    );
+    const matchedWindows = scheduledLabelWindows.map((w) => ({
+      ...w,
+      labelIds: matchStoryboardTextToLabelIds(w.text, resolvedDiagram.labels),
+    }));
+    const hasWindowStoryboardLabels = matchedWindows.some((w) => w.labelIds.length > 0);
+
+    if (beatSelection.hasStoryboardLabels) {
+      visibleLabels = beatSelection.visibleLabels;
+    } else if (hasWindowStoryboardLabels) {
+      const revealed: string[] = [];
+      for (const w of matchedWindows) {
+        if (frame >= w.startFrame) {
+          for (const id of w.labelIds) {
+            if (!revealed.includes(id)) {
+              revealed.push(id);
+            }
+          }
+        }
+      }
+      visibleLabels = revealed;
+    } else {
+      // Fallback only when the scene/shot has no matched storyboard labels.
+      // Scope cue-requiring labels to cues actually active in this shot/scene so later steps never leak.
+      const hasCueContext =
+        cueActions.length > 0 && (resolvedAnatomyCues.length > 0 || actions.length > 0);
+      const eligibleLabelIds = hasCueContext
+        ? allLabelIds.filter((id) => {
+            const reqs = labelRequiredCues(resolvedDiagram.labels[id]);
+            return reqs.length === 0 || reqs.every((cue) => activeCueSet.has(cue));
+          })
+        : allLabelIds;
+
+      if (eligibleLabelIds.length > 0) {
+        if (resolvedAnatomyCues.length > 0) {
+          const startedCues = resolvedAnatomyCues.filter((c) => frame >= c.start_frame!).length;
+          const count = Math.max(
+            1,
+            Math.min(
+              eligibleLabelIds.length,
+              Math.ceil(
+                (Math.max(1, startedCues) / resolvedAnatomyCues.length) * eligibleLabelIds.length,
+              ),
+            ),
+          );
+          visibleLabels = eligibleLabelIds.slice(0, count);
+        } else if (actions.length > 1) {
+          const ratio = (activeActionIndex + 1) / actions.length;
+          const count = Math.max(
+            1,
+            Math.min(eligibleLabelIds.length, Math.ceil(ratio * eligibleLabelIds.length)),
+          );
+          visibleLabels = eligibleLabelIds.slice(0, count);
+        } else {
+          const stepFrames = Math.min(
+            105,
+            Math.max(1, Math.floor(duration / eligibleLabelIds.length)),
+          );
+          const count = Math.min(eligibleLabelIds.length, 1 + Math.floor(localFrame / stepFrames));
+          visibleLabels = eligibleLabelIds.slice(0, count);
+        }
+      }
+    }
+  }
 
   // FX2 (bác sĩ 2026-12-12, 1a): bỏ phóng/lia chậm liên tục theo shotProgress;
   // chỉ bước vào nhẹ khi sang action mới theo lời đọc rồi đứng yên.
@@ -391,6 +611,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
   activeTierId,
   anatomy = null,
   diagramId = null,
+  beats = null,
   frame,
 }) => {
   const currentFrame = useCurrentFrame();
@@ -485,7 +706,14 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
     return tierBar;
   }
 
-  const anatomyState = computeScaleChainAnatomyState(shot, layout, anatomy, effectiveFrame, diagramId);
+  const anatomyState = computeScaleChainAnatomyState(
+    shot,
+    layout,
+    anatomy,
+    effectiveFrame,
+    diagramId,
+    beats,
+  );
   const hasPortraitPill = portrait && anatomyState.activeLabelWindows.length > 0;
   const diagramSize = Math.min(
     anatomyState.stageBox.width - (portrait ? 44 : 48),

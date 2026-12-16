@@ -2,10 +2,12 @@ import React from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import type {OrganProps} from './ArterySection';
 import {brand, anatomyColors as c} from './palette';
-import {DiagramAnnotations, ProcessArrow} from './annotations';
+import {DiagramAnnotations, ProcessArrow, type DiagramLabels} from './annotations';
 export const CONTENT_BOX = {left:35,top:45,width:490,height:445};
 export const FOCUS_REGIONS = {overview:{left:0,top:0,width:560,height:560}, muscle:{left:40,top:70,width:480,height:420}, blood:{left:245,top:120,width:85,height:370}, tumor:{left:345,top:175,width:190,height:300}};
-export const LABELS = {muscle:{text:'Cơ xương',region:'muscle',x:35,y:45,width:155,height:36,anchor:[280,280] as const}};
+export const LABELS: DiagramLabels = {
+  muscle: {text: 'Cơ xương', region: 'muscle', x: 35, y: 45, width: 155, height: 36, anchor: [280, 280] as const, target: 'muscle', targetBox: {left: 40, top: 70, width: 480, height: 420}},
+};
 export const CUE_ACTIONS = ['recycle','inflammation','withdraw','waste'] as const;
 /** Qualitative tissue state, not a growth rate, clinical score, or treatment prediction. */
 // FX2 (bác sĩ 2026-12-12, 1a): vào xong đứng yên, không lặp.
@@ -18,7 +20,7 @@ export const MuscleWastingSection:React.FC<OrganProps> = ({state,severity,cuePro
  const frame=useCurrentFrame(); const {fps}=useVideoConfig(); const g=proteinGeometry(state,severity,frame,fps,cueProgress);
  const view='section';
  return <svg viewBox="0 0 560 560" width="100%" height="100%" role="img" aria-label="Vietnamese qualitative protein metabolism diagram" data-state={state} data-view={view}>
- <g data-layer="muscle-fibres">
+ <g data-layer="muscle-fibres" data-label-target="muscle">
  <ellipse cx="280" cy="280" rx="240" ry="210" fill={c.heartDeep} stroke={brand.navy} strokeWidth="3"/>
  <ellipse cx="280" cy="280" rx="229" ry="199" fill={c.heartMid}/>
  <ellipse cx="280" cy="280" rx="218" ry="188" fill={c.heartLight}/>
