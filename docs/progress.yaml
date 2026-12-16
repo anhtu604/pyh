@@ -1764,3 +1764,9 @@ phases:
     owner: agy
     note: 'Đã ghi quyết định vào doctor-feedback; brief sẵn, giao ngay khi FX.21 merge (sửa chung file storyboard/types)'
     updated: '2026-12-16'
+  - id: FX.24
+    title: 'Chấm video: ảnh đối chiếu trước/đúng/sau mỗi động tác ở cảnh cơ chế (review_frames), để bắt nhãn hiện sớm hoặc chỉ chỗ trống'
+    status: todo
+    owner: codex
+    note: 'Bác sĩ 16/12: làm sau khi FX.21 merge. Phương án 1 trong cache/external/report-explainer-video.md; không đụng video/src, không thêm dependency; nghiệm thu trên ca FX.16 và FX.18b S21–S24'
+    updated: '2026-12-16'
