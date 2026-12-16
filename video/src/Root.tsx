@@ -60,6 +60,14 @@ export const verticalClipDefaults: RenderInput = {
     mascot_path: 'clips/cta/welcome.svg', logo_path: 'clips/cta/logo.svg', duration_frames: 90},
 };
 
+export const verticalFullDefaults: RenderInput = {
+  ...defaultProps,
+  format_profile: 'vertical_full',
+  width: 1080,
+  height: 1920,
+  scenes: [{...defaultProps.scenes[0], duration_frames: 1800, chapter_id: 'CH01'}],
+};
+
 export const RemotionRoot: React.FC = () => (
   <>
     <Composition id="Thumbnail" component={Thumbnail} durationInFrames={1} fps={30}
@@ -88,6 +96,16 @@ export const RemotionRoot: React.FC = () => (
       id="VerticalClip"
       component={HealthVideo}
       defaultProps={verticalClipDefaults}
+      durationInFrames={1800}
+      fps={30}
+      width={1080}
+      height={1920}
+      calculateMetadata={({props}) => metadataFromProps(props)}
+    />
+    <Composition
+      id="VerticalFull"
+      component={HealthVideo}
+      defaultProps={verticalFullDefaults}
       durationInFrames={1800}
       fps={30}
       width={1080}

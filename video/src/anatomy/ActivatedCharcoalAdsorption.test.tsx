@@ -135,10 +135,10 @@ describe('ActivatedCharcoalAdsorption', () => {
     expect(entries.length).toBeLessThanOrEqual(6);
     entries.forEach(([id, a], idx) => {
       expect(a.region in FOCUS_REGIONS, `${id} region`).toBe(true);
-      expect(a.x).toBeGreaterThanOrEqual(0);
-      expect(a.y).toBeGreaterThanOrEqual(0);
-      expect(a.x + a.width).toBeLessThanOrEqual(560);
-      expect(a.y + a.height).toBeLessThanOrEqual(560);
+      expect(a.x).toBeGreaterThanOrEqual(CONTENT_BOX.left);
+      expect(a.y).toBeGreaterThanOrEqual(CONTENT_BOX.top);
+      expect(a.x + a.width).toBeLessThanOrEqual(CONTENT_BOX.left + CONTENT_BOX.width);
+      expect(a.y + a.height).toBeLessThanOrEqual(CONTENT_BOX.top + CONTENT_BOX.height);
       for (const [otherId, b] of entries.slice(idx + 1)) {
         const overlaps =
           a.x < b.x + b.width &&
@@ -148,6 +148,9 @@ describe('ActivatedCharcoalAdsorption', () => {
         expect(overlaps, `${id} overlaps ${otherId}`).toBe(false);
       }
     });
+
+    // Anchor adsorption points directly to a bound yellow molecule inside the lower pore ([386, 348]).
+    expect(LABELS.adsorption.anchor).toEqual([386, 348]);
 
     // Anchor capillary nằm ngoài hộp nhãn của chính nó và nằm trên dải mao mạch (|y - 490| <= 10, 64 <= x <= 268)
     const cap = LABELS.capillary;

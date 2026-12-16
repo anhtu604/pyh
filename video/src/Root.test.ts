@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {metadataFromProps, verticalClipDefaults} from './Root';
+import {metadataFromProps, verticalClipDefaults, verticalFullDefaults} from './Root';
 import {parseRenderInput} from './types';
 
 const scene = {id: 'S01', start_frame: 0, duration_frames: 1800, narration: 'N',
@@ -95,5 +95,44 @@ describe('vertical clip CTA duration bounds', () => {
     };
     expect(() => parseRenderInput(input))
       .toThrow(/CTA clip duration must be at most 180 s with non-empty content/);
+  });
+});
+
+describe('vertical_full (TikTok full 9:16)', () => {
+  it('defaults VerticalFull to 1080x1920 without youtube_cta', () => {
+    expect(verticalFullDefaults.format_profile).toBe('vertical_full');
+    expect(verticalFullDefaults.youtube_cta).toBeUndefined();
+    expect(metadataFromProps(verticalFullDefaults))
+      .toEqual({durationInFrames: 1800, width: 1080, height: 1920});
+  });
+
+  it('accepts full-length vertical video over 180 s (e.g. 456.8 s PB-N01)', () => {
+    const input = {
+      ...verticalFullDefaults,
+      scenes: [{...scene, duration_frames: 13704}],
+    };
+    expect(metadataFromProps(input)).toEqual({durationInFrames: 13704, width: 1080, height: 1920});
+  });
+
+  it('rejects dimension mismatch on vertical_full', () => {
+    expect(() => parseRenderInput({
+      ...verticalFullDefaults,
+      width: 1920,
+      height: 1080,
+    })).toThrow(/vertical_full requires 1080x1920/);
+  });
+
+  it('allows CTA up to 600 s on vertical_full and rejects > 600 s', () => {
+    const cta = {text: 'Xem thêm', mascot_path: 'clips/cta/welcome.svg', duration_frames: 90 as const};
+    expect(metadataFromProps({
+      ...verticalFullDefaults,
+      scenes: [{...scene, duration_frames: 17910}],
+      youtube_cta: cta,
+    })).toEqual({durationInFrames: 18000, width: 1080, height: 1920});
+    expect(() => parseRenderInput({
+      ...verticalFullDefaults,
+      scenes: [{...scene, duration_frames: 17911}],
+      youtube_cta: cta,
+    })).toThrow(/CTA clip duration must be at most 600 s/);
   });
 });

@@ -2336,10 +2336,10 @@
         "charcoal": {
           "text": "Hạt than hoạt tính",
           "region": "pores",
-          "x": 332,
-          "y": 34,
-          "width": 204,
-          "height": 36,
+          "x": 320,
+          "y": 38,
+          "width": 202,
+          "height": 34,
           "anchor": [
             396,
             146
@@ -2348,10 +2348,10 @@
         "pores": {
           "text": "Lỗ xốp",
           "region": "pores",
-          "x": 406,
-          "y": 422,
-          "width": 130,
-          "height": 36,
+          "x": 404,
+          "y": 416,
+          "width": 118,
+          "height": 34,
           "anchor": [
             420,
             314
@@ -2360,46 +2360,46 @@
         "adsorption": {
           "text": "Chất bám (hấp phụ)",
           "region": "compare",
-          "x": 326,
-          "y": 486,
-          "width": 210,
-          "height": 36,
+          "x": 318,
+          "y": 480,
+          "width": 204,
+          "height": 34,
           "anchor": [
-            338,
-            344
+            386,
+            348
           ]
         },
         "absorption": {
           "text": "Hấp thu qua niêm mạc",
           "region": "compare",
-          "x": 34,
-          "y": 274,
-          "width": 224,
-          "height": 36,
+          "x": 36,
+          "y": 266,
+          "width": 198,
+          "height": 34,
           "anchor": [
-            132,
-            386
+            112,
+            336
           ]
         },
         "capillary": {
           "text": "Mao mạch",
           "region": "compare",
-          "x": 34,
-          "y": 524,
-          "width": 148,
-          "height": 32,
+          "x": 176,
+          "y": 442,
+          "width": 118,
+          "height": 28,
           "anchor": [
-            220,
+            248,
             490
           ]
         },
         "non_binding": {
           "text": "Chất không bám",
           "region": "free_pool",
-          "x": 34,
-          "y": 34,
-          "width": 184,
-          "height": 36,
+          "x": 38,
+          "y": 38,
+          "width": 176,
+          "height": 34,
           "anchor": [
             168,
             96

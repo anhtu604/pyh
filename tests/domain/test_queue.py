@@ -3,7 +3,12 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
-from healthvideo.domain.queue import QueueEntry
+from healthvideo.domain.queue import (
+    DEFAULT_DISTRIBUTION,
+    SERIES_DISTRIBUTION,
+    TIKTOK_FULL_DISTRIBUTION,
+    QueueEntry,
+)
 
 
 @pytest.mark.parametrize("bad_slug", ["AB", "co dau", "x" * 81])
@@ -23,4 +28,8 @@ def test_distribution_is_serialized_only_for_series():
     assert legacy.distribution == "youtube_clips"
     assert legacy.model_dump(mode="json") == {**raw, "doctor_note": None}
     series = QueueEntry.model_validate({**raw, "distribution": "youtube_tiktok_series"})
-    assert series.model_dump(mode="json")["distribution"] == "youtube_tiktok_series"
+    assert series.model_dump(mode="json")["distribution"] == SERIES_DISTRIBUTION
+    tiktok = QueueEntry.model_validate({**raw, "distribution": TIKTOK_FULL_DISTRIBUTION})
+    assert tiktok.distribution == "tiktok_full"
+    assert tiktok.model_dump(mode="json")["distribution"] == "tiktok_full"
+    assert DEFAULT_DISTRIBUTION == "youtube_clips"

@@ -662,7 +662,8 @@ def submission_fingerprint(root: Path, project: Path, state: WorkflowState, step
     revision = project / "revisions" / runner._active_revision_id(project)
     patterns = _SUBMISSION_OUTPUTS.get(step, ())
     if step == "shorts_plan":
-        patterns = (_shorts_plan_artifact(revision),)
+        artifact = _shorts_plan_artifact(revision)
+        patterns = (artifact,) if artifact else ()
     outputs = {
         path.relative_to(revision).as_posix(): sha256_file(path)
         for pattern in patterns for path in revision.glob(pattern)
@@ -701,21 +702,27 @@ def review_status(revision: Path, stage: str) -> dict:
     return review_budget.review_budget_status(revision, stage)
 
 
-def _shorts_plan_artifact(revision: Path) -> str:
-    from healthvideo.domain.queue import SERIES_DISTRIBUTION
+def _shorts_plan_artifact(revision: Path) -> str | None:
+    from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
     from healthvideo.workflows.create_project_v2 import revision_distribution
     from healthvideo.workflows.shorts_plan import (
         SERIES_PLAN_ARTIFACT,
         SHORTS_PLAN_ARTIFACT,
     )
 
-    return SERIES_PLAN_ARTIFACT if revision_distribution(revision) == SERIES_DISTRIBUTION else SHORTS_PLAN_ARTIFACT
+    dist = revision_distribution(revision)
+    if dist == TIKTOK_FULL_DISTRIBUTION:
+        return None
+    return SERIES_PLAN_ARTIFACT if dist == SERIES_DISTRIBUTION else SHORTS_PLAN_ARTIFACT
 
 
 def _invalid_shorts(project: Path, revision: Path) -> bool:
     from healthvideo.workflows import shorts_plan
 
-    path = revision / _shorts_plan_artifact(revision)
+    artifact = _shorts_plan_artifact(revision)
+    if not artifact:
+        return False
+    path = revision / artifact
     if not path.is_file():
         return False
     try:

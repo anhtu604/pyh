@@ -60,8 +60,8 @@ def validate_outline(outline: Outline, storyboard: Storyboard, claim_ids: Abstra
     storyboard = long_form_storyboard(storyboard)
     if outline.format_profile == "youtube_long" and storyboard.format_profile != "youtube_long":
         raise ValueError("outline requires a youtube_long storyboard")
-    if outline.format_profile == "flexible_v1" and storyboard.format_profile not in {"youtube_long", "vertical_clip"}:
-        raise ValueError("flexible outline requires a youtube_long or vertical_clip storyboard")
+    if outline.format_profile == "flexible_v1" and storyboard.format_profile not in {"youtube_long", "vertical_clip", "vertical_full"}:
+        raise ValueError("flexible outline requires a youtube_long, vertical_clip, or vertical_full storyboard")
     order: list[str] = []
     for scene in storyboard.scenes:
         if scene.chapter_id is not None and (not order or order[-1] != scene.chapter_id):

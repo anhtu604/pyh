@@ -16,6 +16,7 @@ from typing import Any
 from pydantic import Field
 
 from healthvideo.audio.align import normalize_word
+from healthvideo.domain.format_profile import is_vertical_format
 from healthvideo.domain.long_form import long_form_storyboard
 from healthvideo.domain.quality_standards import (
     D1_MAX_TEXT_PERCENT,
@@ -598,7 +599,7 @@ def _partition_presentation_layout(
       StoryShot/TakeawayCard displaying a fresh stage illustration, and anatomy_3d.
     """
     suppressed_by_scene = _compute_repeated_illustration_map(resolved.scenes)
-    portrait = resolved.format_profile == "vertical_clip"
+    portrait = is_vertical_format(resolved.format_profile)
     max_lines_split = _MAX_LINES_SPLIT_9X16 if portrait else _MAX_LINES_SPLIT_16X9
     max_lines_list = _MAX_LINES_LIST_9X16 if portrait else _MAX_LINES_LIST_16X9
 

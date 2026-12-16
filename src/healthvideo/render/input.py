@@ -9,8 +9,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from healthvideo.domain.asset_manifest import AssetKind, AssetManifest
-from healthvideo.domain.clip_plan import CTA_FRAMES, MAX_CLIP_FRAMES
-from healthvideo.domain.format_profile import FORMAT_SPECS, FormatProfile
+from healthvideo.domain.clip_plan import CTA_FRAMES
+from healthvideo.domain.format_profile import (
+    FORMAT_SPECS,
+    FormatProfile,
+    is_vertical_format,
+)
 from healthvideo.domain.long_form import long_form_storyboard
 from healthvideo.domain.quality_standards import (
     QualityProfile,
@@ -241,13 +245,14 @@ class RenderInput(BaseModel):
             final_frame = max(
                 (scene.start_frame + scene.duration_frames for scene in self.scenes), default=0
             ) + self.youtube_cta.duration_frames
+            max_cta_frames = spec.max_frames
             if (
-                self.format_profile != "vertical_clip"
+                not is_vertical_format(self.format_profile)
                 or final_frame <= self.youtube_cta.duration_frames
-                or final_frame > MAX_CLIP_FRAMES
+                or final_frame > max_cta_frames
             ):
                 raise ValueError(
-                    f"YouTube CTA clip duration must be at most {MAX_CLIP_FRAMES} frames "
+                    f"YouTube CTA clip duration must be at most {max_cta_frames} frames "
                     "with non-empty clip content"
                 )
         if self.visual_budget_profile != "m6_5_v1":
@@ -288,7 +293,7 @@ def build_render_input(
         raise ValueError("Scene <none>: storyboard must contain at least one scene")
     spec = FORMAT_SPECS[storyboard.format_profile]
     if (
-        storyboard.format_profile == "youtube_long"
+        storyboard.format_profile in {"youtube_long", "vertical_full"}
         and not spec.min_frames <= expected_start <= spec.max_frames
     ):
         raise ValueError(

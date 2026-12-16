@@ -78,34 +78,37 @@ export const evidenceFrame = (layout: FrameLayout): {width: number; height: numb
 export const boxesIntersect = (a: Box, b: Box): boolean =>
   a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
 
-export const LAYOUTS: Record<FormatProfile, FrameLayout> = {
-  vertical_clip: {
-    mechanism: {
-      subject: {left: 40, top: 180, width: 1000, height: 1100},
-      comparison: [{left: 290, top: 180, width: 500, height: 530}, {left: 290, top: 740, width: 500, height: 530}],
-      axis: 'column', mascot: {left: 48, top: 1280, width: 378.125, height: 330},
-    },
-    frame: {width: 1080, height: 1920},
-    // Preserve the caption band's top while padding the bundled font's stacked accents.
-    captions: {left: 72, bottom: 150, width: 936, height: 160, fontSize: 48,
-      maxTextWidth: 900, rowY: [64, 140], maxWords: 6},
-    narration: {left: 96, right: 96, top: 760, fontSize: 72},
-    sourceCard: {left: 72, top: 250, width: 936, height: 1336, padding: 48, fontSize: 48},
-    whiteboardText: {left: 96, top: 760, width: 888, height: 240},
-    illustrationText: {left: 96, top: 760, width: 888, height: 240},
-    whiteboardPath: 'M180 1050 C 420 1010, 680 1090, 900 1040',
-    chart: {image: {left: 40, top: 210, width: 1000, height: 1368}},
-    outroText: {left: 90, top: 480, width: 900, height: 520, fontSize: 54},
-    quote: {bottom: 390, inset: 72, fontSize: 46},
-    assets: {
-      brand: {left: 210, top: 250, width: 660, height: 480},
-      outroBrand: {left: 280, top: 180, width: 520, height: 260},
-      outroMascot: {left: 48, top: 1034, width: 660, height: 576},
-      whiteboard: {left: 90, top: 180, width: 900, height: 550},
-      explain: {left: 48, top: 1034, width: 660, height: 576},
-      standard: {left: 48, top: 1034, width: 660, height: 576},
-    },
+const VERTICAL_LAYOUT: FrameLayout = {
+  mechanism: {
+    subject: {left: 40, top: 180, width: 1000, height: 1100},
+    comparison: [{left: 290, top: 180, width: 500, height: 530}, {left: 290, top: 740, width: 500, height: 530}],
+    axis: 'column', mascot: {left: 48, top: 1280, width: 378.125, height: 330},
   },
+  frame: {width: 1080, height: 1920},
+  // Preserve the caption band's top while padding the bundled font's stacked accents.
+  captions: {left: 72, bottom: 150, width: 936, height: 160, fontSize: 48,
+    maxTextWidth: 900, rowY: [64, 140], maxWords: 6},
+  narration: {left: 96, right: 96, top: 760, fontSize: 72},
+  sourceCard: {left: 72, top: 250, width: 936, height: 1336, padding: 48, fontSize: 48},
+  whiteboardText: {left: 96, top: 760, width: 888, height: 240},
+  illustrationText: {left: 96, top: 760, width: 888, height: 240},
+  whiteboardPath: 'M180 1050 C 420 1010, 680 1090, 900 1040',
+  chart: {image: {left: 40, top: 210, width: 1000, height: 1368}},
+  outroText: {left: 90, top: 480, width: 900, height: 520, fontSize: 54},
+  quote: {bottom: 390, inset: 72, fontSize: 46},
+  assets: {
+    brand: {left: 210, top: 250, width: 660, height: 480},
+    outroBrand: {left: 280, top: 180, width: 520, height: 260},
+    outroMascot: {left: 48, top: 1034, width: 660, height: 576},
+    whiteboard: {left: 90, top: 180, width: 900, height: 550},
+    explain: {left: 48, top: 1034, width: 660, height: 576},
+    standard: {left: 48, top: 1034, width: 660, height: 576},
+  },
+};
+
+export const LAYOUTS: Record<FormatProfile, FrameLayout> = {
+  vertical_clip: VERTICAL_LAYOUT,
+  vertical_full: VERTICAL_LAYOUT,
   youtube_long: {
     mechanism: {
       subject: {left: 520, top: 40, width: 880, height: 820},

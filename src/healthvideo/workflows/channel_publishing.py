@@ -18,6 +18,7 @@ from healthvideo.domain.clip_plan import series_render_plan
 from healthvideo.domain.gate_review import GateKind
 from healthvideo.domain.posts import PostSet
 from healthvideo.domain.project_v2 import WorkflowState
+from healthvideo.domain.queue import TIKTOK_FULL_DISTRIBUTION
 from healthvideo.storage.files import (
     canonical_json_hash,
     read_yaml,
@@ -25,6 +26,7 @@ from healthvideo.storage.files import (
     write_text_atomic,
 )
 from healthvideo.workflows import package
+from healthvideo.workflows.create_project_v2 import revision_distribution
 
 YT_SCOPE = 'https://www.googleapis.com/auth/youtube.upload'
 TT_BASE = 'https://open.tiktokapis.com/v2/post/publish/'
@@ -62,12 +64,18 @@ def _validated(root, slug, platform, clip_id, title_index):
         raise ValueError('Unsupported platform')
     if clip_id is not None and (not isinstance(clip_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', clip_id)):
         raise ValueError('Invalid clip ID')
-    if platform == 'tiktok' and not clip_id:
-        raise ValueError('TikTok requires an approved clip')
     layout = project_layout(Path(root), slug)
     if layout.manifest.state is not WorkflowState.PACKAGED:
         raise ValueError('Publication requires packaged active revision')
     rev = layout.artifact_root
+    distribution = revision_distribution(rev)
+    if distribution == TIKTOK_FULL_DISTRIBUTION:
+        if platform != 'tiktok':
+            raise ValueError('Dự án TikTok dọc trọn bộ chỉ đăng lên TikTok')
+        if clip_id is not None:
+            raise ValueError('TikTok dọc trọn bộ không có clip cắt')
+    elif platform == 'tiktok' and not clip_id:
+        raise ValueError('TikTok requires an approved clip')
     # Constrain all gate inputs as well as the selected payload before gate hashing.
     for path in rev.rglob('*'):
         _inside(rev, path)
@@ -116,6 +124,8 @@ def _validated(root, slug, platform, clip_id, title_index):
     package._require_approved_hash(approvals['video'], original, digest)
     if part:
         copy = package.series_part_copy(posts, part, title_index)
+    elif distribution == TIKTOK_FULL_DISTRIBUTION:
+        copy = package.tiktok_full_copy(posts, title_index)
     else:
         caption = (getattr(posts.clip_captions[clip_id], 'tiktok' if platform == 'tiktok' else 'shorts')
                    if clip_id else posts.youtube_description)

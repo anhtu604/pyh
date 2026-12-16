@@ -43,7 +43,11 @@ from healthvideo.domain.evidence import EvidenceClaim, SourceRecord
 from healthvideo.domain.gate_review import GateApprovalRecord
 from healthvideo.domain.hook_outro import CHANNEL_OUTRO_TEXT, OUTRO_TEXT
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.domain.queue import SERIES_DISTRIBUTION, QueueEntry
+from healthvideo.domain.queue import (
+    SERIES_DISTRIBUTION,
+    TIKTOK_FULL_DISTRIBUTION,
+    QueueEntry,
+)
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import lint_script_style
 from healthvideo.process import process_token
@@ -426,8 +430,8 @@ def render_prompt(
         else step
     )
     text = (PROMPTS_DIR / f"{template}.md").read_text(encoding="utf-8")
-    if fields.get("distribution") != SERIES_DISTRIBUTION:
-        # Only the series workflow needs the distribution-specific paragraph.
+    if fields.get("distribution") not in {SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION}:
+        # Only non-default distribution workflows need the distribution-specific paragraph.
         text = re.sub(r"(?m)^.*\{distribution\}.*\n\n?", "", text)
     if step in _CRITIC_STEPS:
         # The source templates still contain old budget policy. Keep the quality
@@ -443,6 +447,9 @@ def render_prompt(
     if step == "draft" and fields.get("distribution") == SERIES_DISTRIBUTION:
         text = (f"{text.rstrip()}\n\nDạng dự án là youtube_tiktok_series. Chỉ viết lời bản dài, "
                 "không viết dòng clip_hook hoặc clip_outro. Xưởng tự chia phần.\n")
+    elif step == "draft" and fields.get("distribution") == TIKTOK_FULL_DISTRIBUTION:
+        text = (f"{text.rstrip()}\n\nDạng dự án là tiktok_full (TikTok dọc trọn bộ 1080×1920, 1–10 phút). "
+                "Chỉ viết lời bản dài, không viết dòng clip_hook hoặc clip_outro.\n")
     if step in {"draft", "script_review", "revise_medical"}:
         for name in ("style_examples.vi.md", "ai_writing_signs.vi.md"):
             examples_path = PROMPTS_DIR / name
@@ -1998,7 +2005,7 @@ def _missing_shorts_handoff(
     deps: RunDeps,
 ) -> bool:
     if (not (project_dir / "project.yaml").is_file()
-            or project_distribution(project_dir) == SERIES_DISTRIBUTION):
+            or project_distribution(project_dir) in {SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION}):
         return False
     try:
         rev = resolve_project_layout(project_dir).artifact_root
@@ -2384,6 +2391,8 @@ def _run_agent_invocation(
     from healthvideo.workflows import storyboard_parts
 
     revision = _active_revision_id(project_dir)
+    if step == "shorts_plan" and project_distribution(project_dir) == TIKTOK_FULL_DISTRIBUTION:
+        return "ok", None, None, None
     if step == "shorts_plan" and project_distribution(project_dir) == SERIES_DISTRIBUTION:
         try:
             save_estimated_series_plan(project_dir)
@@ -3718,7 +3727,10 @@ def _shorts_plan_validation_problem(project_dir: Path) -> str | None:
     revision_root, root_err = _revision_root_or_error(project_dir)
     if revision_root is None:
         return f"{SHORTS_PLAN_ARTIFACT} chưa hợp lệ ({root_err})"
-    if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+    dist = project_distribution(project_dir)
+    if dist == TIKTOK_FULL_DISTRIBUTION:
+        return None
+    if dist == SERIES_DISTRIBUTION:
         try:
             load_estimated_series_plan(revision_root)
         except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
@@ -3763,8 +3775,11 @@ def _diagnose_shorts_plan_error(project_dir: Path) -> str:
 
 def _existing_invalid_shorts_plan(deps: RunDeps, project_dir: Path) -> bool:
     """Missing plans keep the original visual-first order for new projects."""
+    dist = project_distribution(project_dir)
+    if dist == TIKTOK_FULL_DISTRIBUTION:
+        return False
     revision_root, _ = _revision_root_or_error(project_dir)
-    artifact = (SERIES_PLAN_ARTIFACT if project_distribution(project_dir) == SERIES_DISTRIBUTION
+    artifact = (SERIES_PLAN_ARTIFACT if dist == SERIES_DISTRIBUTION
                 else SHORTS_PLAN_ARTIFACT)
     return (revision_root is not None
             and (revision_root / artifact).is_file()
@@ -4590,7 +4605,10 @@ def _run_topic(
                         step = "shorts_plan"
                 elif step == "produce" and not retrying_production and not forced_step:
                     need_posts = not deps.posts_ready(project_dir)
-                    need_shorts = not deps.shorts_plan_ready(project_dir)
+                    need_shorts = (
+                        project_distribution(project_dir) != TIKTOK_FULL_DISTRIBUTION
+                        and not deps.shorts_plan_ready(project_dir)
+                    )
                     need_produce = not deps.product_review_pending(project_dir)
                     if deps.parallel_branches and (need_posts or need_shorts):
                         branches_to_run: list[str] = []
@@ -5852,7 +5870,8 @@ def validate_step_outputs(root: Path, slug: str, step: str) -> list[str]:
         if err := _posts_validation_problem(project_dir):
             errors.append(err)
     elif step == "shorts_plan":
-        errors.extend(_readonly_shorts_plan_errors(revision_root))
+        if project_distribution(project_dir) != TIKTOK_FULL_DISTRIBUTION:
+            errors.extend(_readonly_shorts_plan_errors(revision_root))
     elif step in {"revise_product", "revise_production"}:
         allowed_scenes: set[str] | None = None
         if step == "revise_product":
@@ -5878,7 +5897,11 @@ def validate_step_outputs(root: Path, slug: str, step: str) -> list[str]:
             err := _voice_prep_validation_problem(project_dir)
         ):
             errors.append(err)
-        if step == "revise_production" and (revision_root / SHORTS_PLAN_ARTIFACT).is_file():
+        if (
+            step == "revise_production"
+            and project_distribution(project_dir) != TIKTOK_FULL_DISTRIBUTION
+            and (revision_root / SHORTS_PLAN_ARTIFACT).is_file()
+        ):
             shorts_errors = _readonly_shorts_plan_errors(revision_root)
             if shorts_errors and _presentation_only_drift(revision_root):
                 # step resume re-stamps the plan with the approval hashes (gate_review.resume_gate).

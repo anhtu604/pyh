@@ -39,7 +39,7 @@ from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import scene_visual_matches_layer
 from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
 from healthvideo.domain.hook_outro import validate_hook_outro
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import (
     Storyboard,
@@ -401,11 +401,36 @@ def render_hash(project: Path) -> str:
 
 
 def verify_series_render(revision: Path) -> None:
-    """Trạm 12 kiểm toàn bộ phần theo timeline thật, hash và QA của từng clip."""
+    """Trạm 12 kiểm toàn bộ phần (youtube_tiktok_series) hoặc bản dọc trọn bộ (tiktok_full)."""
+    from healthvideo.domain.format_profile import FORMAT_SPECS
     from healthvideo.workflows.create_project_v2 import revision_distribution
     from healthvideo.workflows.produce import _clip_qa_is_valid
 
-    if revision_distribution(revision) != SERIES_DISTRIBUTION:
+    dist = revision_distribution(revision)
+    if dist == TIKTOK_FULL_DISTRIBUTION:
+        manifest = json.loads((revision / RENDER_MANIFEST).read_text(encoding='utf-8'))
+        renders = revision / 'renders'
+        if manifest.get('format_profile') != 'vertical_full' or manifest.get('clips'):
+            raise ValueError('Trạm 12: bản dựng TikTok dọc trọn bộ phải có format_profile=vertical_full và không có clip cắt.')
+        if not (renders / 'video.mp4').is_file() or not (renders / 'render-input.json').is_file():
+            raise ValueError('Trạm 12: thiếu video.mp4 hoặc render-input.json cho bản dọc trọn bộ.')
+        ri = json.loads((renders / 'render-input.json').read_text(encoding='utf-8'))
+        if manifest.get('render_input_sha256') != canonical_json_hash(ri):
+            raise ValueError('Trạm 12: render-input.json không khớp manifest bản dựng.')
+        spec = FORMAT_SPECS['vertical_full']
+        scenes = ri.get('scenes') or []
+        total_frames = sum(int(scene.get('duration_frames', 0)) for scene in scenes)
+        if (
+            ri.get('format_profile') != 'vertical_full'
+            or ri.get('width') != spec.width
+            or ri.get('height') != spec.height
+            or ri.get('youtube_cta') is not None
+            or not scenes
+            or not spec.min_frames <= total_frames <= spec.max_frames
+        ):
+            raise ValueError('Trạm 12: bản dựng không khớp định dạng dọc trọn bộ (1080×1920, 60–600s, không thẻ cuối YouTube).')
+        return
+    if dist != SERIES_DISTRIBUTION:
         return
     manifest = json.loads((revision / RENDER_MANIFEST).read_text(encoding='utf-8'))
     series = series_render_plan(manifest)
@@ -443,11 +468,14 @@ def verify_series_render(revision: Path) -> None:
 
 def review_bundle_hash(project: Path) -> str:
     """Hash the full bundle inspected by product_critic."""
+    from healthvideo.workflows.create_project_v2 import revision_distribution
+
     rev = _root(project)
+    is_tiktok_full = revision_distribution(rev) == TIKTOK_FULL_DISTRIBUTION
     bundle_paths = (
         'renders/video.mp4',
         'posts/posts.yaml',
-        'posts/shorts-plan.yaml',
+        *( () if is_tiktok_full else ('posts/shorts-plan.yaml',) ),
         'posts/thumbnail.png',
         'reviews/video-qa.json',
         'renders/pronunciation-qa.json',
@@ -780,6 +808,12 @@ def render_is_stale(project: Path) -> bool:
     except (OSError, json.JSONDecodeError):
         return True
     if not isinstance(manifest, Mapping):
+        return True
+    from healthvideo.workflows.create_project_v2 import revision_distribution
+
+    if revision_distribution(rev) == TIKTOK_FULL_DISTRIBUTION and (
+        manifest.get('format_profile') != 'vertical_full' or manifest.get('clips')
+    ):
         return True
 
     if 'pronunciation_sha256' in manifest:
@@ -2836,7 +2870,13 @@ def _verify_presentation_recovery_invariants(
         storyboard = _validate_storyboard_domain_and_refs(root, before_sb, after_sb)
         checked_fields.extend(['storyboard.schema_and_subjects', 'storyboard.citations_and_assets'])
         clip_path = root / 'script/clip-plan.yaml'
-        if clip_path.is_file() and storyboard.format_profile == 'youtube_long':
+        from healthvideo.workflows.create_project_v2 import revision_distribution
+
+        if (
+            clip_path.is_file()
+            and storyboard.format_profile == 'youtube_long'
+            and revision_distribution(root) != TIKTOK_FULL_DISTRIBUTION
+        ):
             clip_plan = ClipPlan.model_validate(read_yaml(clip_path))
             sb_before_model = Storyboard.model_validate(before_sb)
             for clip in clip_plan.clips:
@@ -2981,7 +3021,13 @@ def validate_revise_product_storyboard(project: Path) -> str | None | object:
                 project, script, before_data, storyboard, manifest, before_manifest=before_manifest,
             )
         clip_path = root / 'script/clip-plan.yaml'
-        if storyboard.format_profile == 'youtube_long' and clip_path.is_file():
+        from healthvideo.workflows.create_project_v2 import revision_distribution
+
+        if (
+            storyboard.format_profile == 'youtube_long'
+            and clip_path.is_file()
+            and revision_distribution(root) != TIKTOK_FULL_DISTRIBUTION
+        ):
             ClipPlan.model_validate(read_yaml(clip_path))
         outline_path = root / 'script/outline.yaml'
         if outline_path.is_file():

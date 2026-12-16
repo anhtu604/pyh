@@ -27,7 +27,7 @@ from healthvideo.domain.posts import (
     validate_style_a_thumbnail,
 )
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import Storyboard
@@ -136,9 +136,14 @@ def _package_v2(layout: ProjectLayout) -> Path:
     render_manifest = json.loads(
         render_manifest_path.read_text(encoding="utf-8")
     )
+    distribution = revision_distribution(layout.artifact_root)
     series = series_render_plan(render_manifest)
-    if bool(series) != (revision_distribution(layout.artifact_root) == SERIES_DISTRIBUTION):
+    if bool(series) != (distribution == SERIES_DISTRIBUTION):
         raise ValueError("Kế hoạch bản dựng không khớp dạng phân phối đã duyệt")
+    if distribution == TIKTOK_FULL_DISTRIBUTION and (
+        render_manifest.get("format_profile") != "vertical_full" or render_manifest.get("clips")
+    ):
+        raise ValueError("Bản dựng TikTok dọc trọn bộ phải có format_profile=vertical_full và không có clip cắt")
     if series:
         _require_approved_hash(
             video_approval, "renders/render-manifest.json", canonical_json_hash(render_manifest),
@@ -152,6 +157,8 @@ def _package_v2(layout: ProjectLayout) -> Path:
             "render input does not match the approved video render manifest"
         )
     render_input = RenderInput.model_validate(render_input_data)
+    if distribution == TIKTOK_FULL_DISTRIBUTION and render_input.format_profile != "vertical_full":
+        raise ValueError("Bản dựng TikTok dọc trọn bộ phải có render-input format_profile=vertical_full")
     citations = _citations(script, ledger, render_input)
     subtitles = None
     if render_input.format_profile == 'youtube_long':
@@ -242,6 +249,7 @@ def _package_v2(layout: ProjectLayout) -> Path:
                 video_approval=video_approval,
                 staging_dir=staging_dir,
                 citations=citations,
+                distribution=distribution,
             ),
         )
         replace_directory_atomic(staging_dir, publish_dir)
@@ -573,6 +581,26 @@ def series_part_copy(posts: PostSet, clip: ClipSpec, title_index: int = 0) -> di
     return {"title": title, "caption": caption}
 
 
+def tiktok_full_copy(posts: PostSet, title_index: int = 0) -> dict[str, str]:
+    """Tạo tiêu đề và chú thích TikTok trọn bộ từ bài đăng đã duyệt."""
+    title = CLAIM_REF.sub("", posts.youtube_titles[title_index]).strip()
+    description = CLAIM_REF.sub("", posts.youtube_description).strip()
+    paragraphs = re.split(r"\n\s*\n", description)
+    caption = paragraphs[0].strip()
+    cap = 2200 - len(title) - 2
+    if len(caption) > cap:
+        sentences = re.split(r"(?<=[.!?…])\s+", caption)
+        caption = ""
+        for sentence in sentences:
+            candidate = f"{caption} {sentence}".strip()
+            if len(candidate) > cap:
+                break
+            caption = candidate
+    if not caption:
+        caption = title
+    return {"title": title, "caption": caption}
+
+
 def _posts_markdown(posts: PostSet) -> str:
     """Write a readable Markdown summary of the approved multi-channel posts."""
     lines: list[str] = [
@@ -642,6 +670,7 @@ def _manifest_json(
     video_approval: GateApprovalRecord,
     staging_dir: Path,
     citations: Mapping[str, list[SourceRecord]],
+    distribution: str | None = None,
 ) -> str:
     """Describe the package: what was approved, by whom, and the file hashes."""
     manifest = {
@@ -649,6 +678,15 @@ def _manifest_json(
         "slug": project.slug,
         "language": project.language,
         "title": script.title,
+        **(
+            {
+                "distribution": TIKTOK_FULL_DISTRIBUTION,
+                "format_profile": "vertical_full",
+                "target_platform": "tiktok",
+            }
+            if distribution == TIKTOK_FULL_DISTRIBUTION
+            else {}
+        ),
         "production_input_hash": project.artifact_hashes[PRODUCTION_ARTIFACT],
         "approval_stale": False,
         "approval_bindings": {

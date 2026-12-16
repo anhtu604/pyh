@@ -68,6 +68,34 @@
           "default": null,
           "title": "Outro Scene Id"
         },
+        "series_index": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Series Index"
+        },
+        "series_total": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Series Total"
+        },
         "subtitle_position": {
           "anyOf": [
             {
@@ -105,10 +133,20 @@
       "items": {
         "$ref": "#/$defs/ClipSpec"
       },
-      "maxItems": 6,
+      "maxItems": 12,
       "minItems": 1,
       "title": "Clips",
       "type": "array"
+    },
+    "distribution": {
+      "default": "youtube_clips",
+      "enum": [
+        "youtube_clips",
+        "youtube_tiktok_series",
+        "tiktok_full"
+      ],
+      "title": "Distribution",
+      "type": "string"
     },
     "schema_version": {
       "const": "1.0",

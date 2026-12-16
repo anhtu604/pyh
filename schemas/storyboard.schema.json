@@ -2280,6 +2280,7 @@
       "default": "vertical_clip",
       "enum": [
         "vertical_clip",
+        "vertical_full",
         "youtube_long"
       ],
       "title": "Format Profile",

@@ -407,6 +407,7 @@ def preview(
         render_input = json.loads(props.read_text(encoding="utf-8"))
         composition = (
             "LongForm (16:9)" if render_input.get("format_profile") == "youtube_long"
+            else "VerticalFull (9:16)" if render_input.get("format_profile") == "vertical_full"
             else "VerticalClip (9:16)"
         )
         argv = resolve_pnpm_argv([
@@ -1283,6 +1284,30 @@ def import_external_revision(
         _echo_error(exc)
         raise typer.Exit(code=1) from exc
     typer.echo(f'Đã nhập revision {revision}: awaiting_medical_review; cần critic lời trước PIN y khoa.')
+
+
+@project_app.command("set-distribution")
+def project_set_distribution(
+    slug: Annotated[str, typer.Argument(help="Slug dự án cần đổi dạng phân phối")],
+    distribution: Annotated[
+        Distribution,
+        typer.Argument(help="Dạng phân phối mới (youtube_clips | youtube_tiktok_series | tiktok_full)"),
+    ],
+    root: Root = Path("."),
+) -> None:
+    """Đổi dạng phân phối của dự án đã có theo đúng quy tắc bảo toàn cổng duyệt."""
+    from healthvideo.workflows.create_project_v2 import set_project_distribution
+
+    try:
+        result = set_project_distribution(root, slug, distribution)
+    except (FileNotFoundError, OSError, TypeError, ValueError) as error:
+        _echo_error(error)
+        raise typer.Exit(code=1) from error
+    typer.echo(
+        f"Đã đổi dạng phân phối {result['slug']}: "
+        f"{result['from_distribution']} → {result['distribution']} "
+        f"(trạng thái: {result['state']})."
+    )
 
 
 @project_app.command("adopt-r5")

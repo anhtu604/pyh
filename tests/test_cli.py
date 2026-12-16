@@ -749,7 +749,7 @@ def test_public_command_surface():
              "import-revision", "ticket", "incidents", "research", "quota", "analytics"},
         ("analytics",): {"retention"},
         ("topic",): {"discover", "add", "list", "sync-sheet", "discover-ai"},
-        ("project",): {"adopt-r5"},
+        ("project",): {"adopt-r5", "set-distribution"},
         ("channel",): {"sync-sheet", "import-csv", "analyze", "create-sheet"},
         ("telegram",): {"status", "start", "stop", "run"},
         ("review",): {"open", "approve", "reject", "reopen", "set-pin"},
@@ -941,6 +941,12 @@ def test_topic_add_distribution(tmp_path):
     added = runner.invoke(app, [*args, "youtube_tiktok_series"])
     assert added.exit_code == 0, added.output
     assert load_queue(tmp_path)[0].distribution == "youtube_tiktok_series"
+    tiktok = runner.invoke(app, [
+        "topic", "add", "--slug", "tiktok-full-test", "--title", "TikTok Full",
+        "--question", "TikTok?", "--root", str(tmp_path), "--distribution", "tiktok_full",
+    ])
+    assert tiktok.exit_code == 0, tiktok.output
+    assert load_queue(tmp_path)[1].distribution == "tiktok_full"
 
 
 def test_run_empty_queue_exits_zero(tmp_path):

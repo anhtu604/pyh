@@ -327,4 +327,19 @@ describe('validateRenderInput', () => {
       }),
     );
   });
+
+  it('validates vertical_full R5 render inputs at 1080x1920 over 180 s and rejects wrong dimensions', () => {
+    const payload = {
+      ...makeValidR5Payload(),
+      format_profile: 'vertical_full',
+      width: 1080,
+      height: 1920,
+    };
+    expect(validateRenderInput(payload, 'tiktok-full.json')).toEqual({ok: true, issues: []});
+
+    const badSize = {...payload, width: 1920, height: 1080};
+    const badResult = validateRenderInput(badSize, 'tiktok-full-bad.json');
+    expect(badResult.ok).toBe(false);
+    expect(badResult.issues[0]?.message).toMatch(/vertical_full requires 1080x1920/);
+  });
 });

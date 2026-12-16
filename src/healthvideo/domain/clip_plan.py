@@ -214,6 +214,27 @@ def vertical_clip_storyboard(storyboard: Storyboard, scenes: Sequence[Scene]) ->
     )
 
 
+def vertical_full_storyboard(storyboard: Storyboard) -> Storyboard:
+    """Build a retimed 9:16 vertical_full storyboard from approved long-form scenes without modifying disk."""
+    scenes = long_form_scenes(storyboard)
+    retimed: list[Scene] = []
+    start = 0
+    for scene in scenes:
+        retimed.append(scene.model_copy(update={"start_frame": start, "clip_only": None}))
+        start += scene.duration_frames
+    return Storyboard(
+        title=storyboard.title,
+        quality_profile=storyboard.quality_profile,
+        r5_contract=storyboard.r5_contract,
+        visual_style=storyboard.visual_style,
+        sfx_defaults=storyboard.sfx_defaults,
+        scenes=tuple(retimed),
+        visual_budget_profile=storyboard.visual_budget_profile,
+        visual_budget_override=storyboard.visual_budget_override,
+        format_profile="vertical_full",
+    )
+
+
 def build_series_plan(storyboard: Storyboard, claims: Mapping[str, EvidenceClaim]) -> ClipPlan:
     """Tìm phương án ít phần nhất, cân độ dài và ưu tiên ranh giới chương."""
     if storyboard.format_profile != "youtube_long":

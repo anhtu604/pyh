@@ -19,7 +19,7 @@ from healthvideo.domain.evidence import EvidenceClaim, SourceRecord
 from healthvideo.domain.long_form import long_form_lines, long_form_scenes
 from healthvideo.domain.outline import Outline
 from healthvideo.domain.posts import PostSet, packaging_warnings
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import lint_script_style
 from healthvideo.domain.storyboard import Storyboard
@@ -161,11 +161,14 @@ def _render_long_form_section(revision_root: Path, storyboard: Storyboard) -> st
         "<th>Chương</th><th>Tiêu đề</th><th>Mục tiêu</th><th>Claim</th><th>Giây dự kiến</th>"
         f"</tr></thead><tbody>{chapter_rows}</tbody></table></section>"
     )
-    if revision_distribution(revision_root) == SERIES_DISTRIBUTION:
+    dist = revision_distribution(revision_root)
+    if dist == SERIES_DISTRIBUTION:
         from healthvideo.workflows.shorts_plan import load_estimated_series_plan
 
         count = len(load_estimated_series_plan(revision_root).clips)
         return chapters + f"<p>Dạng: YouTube + TikTok trọn bộ, dự kiến {count} phần</p>"
+    if dist == TIKTOK_FULL_DISTRIBUTION:
+        return chapters + "<p>Dạng: TikTok dọc trọn bộ (1080×1920, không clip cắt)</p>"
 
     clip_rows = "".join(
         f"<tr><td>{escape(clip_id)}</td>"

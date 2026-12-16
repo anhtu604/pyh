@@ -1,4 +1,4 @@
-import type {FormatProfile} from '../../format';
+import {isVerticalFormat, type FormatProfile} from '../../format';
 import type {R5Contract, ResolvedR5Shot, Scene} from '../../types';
 import {
   FALLBACK_KEYPOINT_ILLUSTRATION_PATHS,
@@ -1058,7 +1058,7 @@ export const planPresentationTimeline = (
   suppressedIllustrationPathsByScene?: ReadonlyMap<string, ReadonlySet<string>> | null,
   formatProfile: FormatProfile = 'youtube_long',
 ): PresentationTimelineSegment[] => {
-  const portrait = formatProfile === 'vertical_clip';
+  const portrait = isVerticalFormat(formatProfile);
   const maxLinesSplit = portrait ? MAX_LINES_SPLIT_9X16 : MAX_LINES_SPLIT_16X9;
   const maxLinesList = portrait ? MAX_LINES_LIST_9X16 : MAX_LINES_LIST_16X9;
 

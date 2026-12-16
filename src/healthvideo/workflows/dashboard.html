@@ -1616,6 +1616,7 @@ body.has-alert-bar .view{top:48px}
             <legend>Dạng dự án</legend>
             <label class="res-radio-opt"><input type="radio" name="distribution" value="youtube_clips" checked><span>YouTube + clip trích (như hiện nay)</span></label>
             <label class="res-radio-opt"><input type="radio" name="distribution" value="youtube_tiktok_series"><span>YouTube + TikTok trọn bộ (P1, P2… mỗi phần ≤ 3 phút)</span></label>
+            <label class="res-radio-opt"><input type="radio" name="distribution" value="tiktok_full"><span>TikTok dọc trọn bộ</span></label>
           </fieldset>
           <label>Ghi chú của bác sĩ<textarea class="inp" name="doctor_note" maxlength="2000"></textarea></label>
           <button class="btn primary" type="submit">Thêm vào hàng đợi</button>
@@ -2838,7 +2839,9 @@ function projectStatePlainLabel(stateVal, ovp = null){
 
 function projectDistribution(p, ovp = null){
   const raw = String(ovp?.distribution || p?.distribution || '').trim().toLowerCase();
-  return raw === 'youtube_tiktok_series' ? 'youtube_tiktok_series' : 'youtube_clips';
+  if(raw === 'youtube_tiktok_series') return 'youtube_tiktok_series';
+  if(raw === 'tiktok_full') return 'tiktok_full';
+  return 'youtube_clips';
 }
 
 function isSeriesProject(p, ovp = null){
@@ -2846,7 +2849,10 @@ function isSeriesProject(p, ovp = null){
 }
 
 function seriesBadgeHtml(p, ovp = null){
-  return isSeriesProject(p, ovp) ? '<span class="chip series-badge">TikTok trọn bộ</span>' : '';
+  const dist = projectDistribution(p, ovp);
+  if(dist === 'youtube_tiktok_series') return '<span class="chip series-badge">TikTok trọn bộ</span>';
+  if(dist === 'tiktok_full') return '<span class="chip series-badge">TikTok dọc trọn bộ</span>';
+  return '';
 }
 
 function formatDurationMmSs(seconds){
@@ -3035,6 +3041,7 @@ function renderResearchList(){
           <fieldset class="res-radio-group" aria-label="Dạng dự án">
             <label class="res-radio-opt"><input type="radio" name="${esc(radioName)}" value="youtube_clips" checked><span>YouTube + clip trích (như hiện nay)</span></label>
             <label class="res-radio-opt"><input type="radio" name="${esc(radioName)}" value="youtube_tiktok_series"><span>YouTube + TikTok trọn bộ (P1, P2… mỗi phần ≤ 3 phút)</span></label>
+            <label class="res-radio-opt"><input type="radio" name="${esc(radioName)}" value="tiktok_full"><span>TikTok dọc trọn bộ</span></label>
           </fieldset>
           <label style="display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)">Ghi chú bác sĩ (tùy chọn)<textarea class="res-promote-note" name="doctor_note" placeholder="Lưu ý chuyên môn hoặc góc kể cho nhóm viết…"></textarea></label>
           <div class="res-promote-acts">
@@ -5774,7 +5781,8 @@ function tabVideo(b,dm){
   const defaultIdx = Math.max(0, mediaList.findIndex(m => m.kind === 'mp4' && !/^Clip\s/i.test(m.label || '')));
   const firstVideo = mediaList.find(m => m.kind === 'mp4') || null;
   const activeMedia = mediaList[defaultIdx] || firstVideo || mediaList[0] || null;
-  const isInitVertical = activeMedia ? (/^Clip\s/i.test(activeMedia.label || '') || (activeMedia.kind === 'mp4' && model.formatProfile === 'vertical_clip')) : (model.formatProfile === 'vertical_clip');
+  const isPortraitProfile = model.formatProfile === 'vertical_clip' || model.formatProfile === 'vertical_full';
+  const isInitVertical = activeMedia ? (/^Clip\s/i.test(activeMedia.label || '') || (activeMedia.kind === 'mp4' && isPortraitProfile)) : isPortraitProfile;
   const totalF = model.totalFrames;
   const fps = model.fps;
   const safeDenom = Math.max(1, totalF);
@@ -5784,7 +5792,7 @@ function tabVideo(b,dm){
     const label = m.label || ('Nguồn ' + (idx + 1));
     const isMp4 = m.kind === 'mp4';
     const clipMatch = isMp4 ? /^Clip\s+(.+)$/i.exec(label.trim()) : null;
-    const pubPlatform = clipMatch ? 'tiktok' : 'youtube';
+    const pubPlatform = (clipMatch || model.formatProfile === 'vertical_full') ? 'tiktok' : 'youtube';
     const pubClipId = clipMatch ? clipMatch[1].trim() : '';
     const pubBtn = (isPackaged && isMp4)
       ? `<button type="button" class="pv-pub-btn" data-pv-pub="${idx}" data-pub-platform="${esc(pubPlatform)}" data-pub-clip="${esc(pubClipId)}" title="Đăng ${esc(label)}">Đăng</button>`
@@ -6369,7 +6377,7 @@ function wireVideoNle(body, b){
           if(typeof vid.load === 'function') vid.load();
         }
         if(stageFrame){
-          const vert = /^Clip\s/i.test(item.label || '') || model.formatProfile === 'vertical_clip';
+          const vert = /^Clip\s/i.test(item.label || '') || model.formatProfile === 'vertical_clip' || model.formatProfile === 'vertical_full';
           stageFrame.classList.toggle('is-vertical', vert);
         }
       } else {

@@ -24,15 +24,17 @@ from healthvideo.domain.clip_plan import (
     validate_clip_plan,
     validate_clip_script,
     vertical_clip_storyboard,
+    vertical_full_storyboard,
 )
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import scene_visual_matches_layer
+from healthvideo.domain.format_profile import FORMAT_SPECS
 from healthvideo.domain.hook_outro import validate_hook_outro
 from healthvideo.domain.long_form import CLIP_PURPOSES, long_form_scenes
 from healthvideo.domain.mascot_usage import lint_mascot_usage
 from healthvideo.domain.outline import Outline
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.script_style import StyleIssue, lint_script_style
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
@@ -163,6 +165,24 @@ def validate_estimated_layout(
     timed, _ = retime_storyboard(storyboard, line_ms)
     errors: list[str] = []
     anatomy_previews = _anatomy3d_estimated_layout(timed, script, line_ms, errors)
+    distribution = project_distribution(project_dir)
+    is_series = distribution == SERIES_DISTRIBUTION
+    is_tiktok_full = distribution == TIKTOK_FULL_DISTRIBUTION
+    use_vertical_full = is_tiktok_full and timed.format_profile == 'youtube_long'
+    check_board = timed
+    if use_vertical_full:
+        try:
+            check_board = vertical_full_storyboard(timed)
+        except ValueError as error:
+            errors.append(f'{error}; owner=storyboard_director')
+        vf_spec = FORMAT_SPECS['vertical_full']
+        vf_frames = sum(scene.duration_frames for scene in long_form_scenes(timed))
+        if not vf_spec.min_frames <= vf_frames <= vf_spec.max_frames:
+            errors.append(
+                f'vertical_full total duration {vf_frames} frames ({vf_frames / 30:.1f}s) '
+                f'must be between {vf_spec.min_frames} and {vf_spec.max_frames} frames '
+                f'({vf_spec.min_frames // 30}–{vf_spec.max_frames // 30}s); owner=writer'
+            )
     r5_findings: list[dict] = []
     if storyboard.quality_profile == 'r5_v1':
         from healthvideo.domain.quality_standards import validate_r5_contract
@@ -173,10 +193,12 @@ def validate_estimated_layout(
             validate_r5_quality,
         )
 
-        timed = R5RuntimeStoryboard.model_validate({**timed.model_dump(), 'estimated': True})
+        check_board = R5RuntimeStoryboard.model_validate({**check_board.model_dump(), 'estimated': True})
+        if not use_vertical_full:
+            timed = check_board
         try:
             validate_r5_contract(
-                timed,
+                check_board,
                 script,
                 check_visual_variety=check_visual_variety,
                 asset_manifest=assets,
@@ -189,7 +211,7 @@ def validate_estimated_layout(
             errors.append(str(error))
         except ValueError as error:
             errors.append(f'{error}; owner=storyboard_director')
-        report = measure_r5_quality(timed)
+        report = measure_r5_quality(check_board)
         try:
             validate_r5_quality(report, estimated=True)
         except ValueError as error:
@@ -199,6 +221,11 @@ def validate_estimated_layout(
         seen = set(report.issues)
         for factor in (0.9, 1.1):
             scaled, _ = retime_storyboard(storyboard, {k: round(v * factor) for k, v in line_ms.items()})
+            if use_vertical_full:
+                try:
+                    scaled = vertical_full_storyboard(scaled)
+                except ValueError:
+                    pass
             scaled = R5RuntimeStoryboard.model_validate({**scaled.model_dump(), 'estimated': True})
             scaled_report = measure_r5_quality(scaled)
             extra = [i for i in scaled_report.issues if i not in seen]
@@ -221,15 +248,17 @@ def validate_estimated_layout(
                     )
         if not report.issues:
             try:
-                timed = resolve_r5_shots(timed)
+                check_board = resolve_r5_shots(check_board)
+                if not use_vertical_full:
+                    timed = check_board
             except ValueError as error:
                 errors.append(str(error))
     try:
-        validate_visual_budget(timed, assets, margin_percent=1)
+        validate_visual_budget(check_board, assets, margin_percent=1)
     except ValueError as error:
         errors.append(str(error) + '; scenes: ' + ', '.join(
-            f'{s.id}={s.duration_frames} frames ({s.visual})' for s in timed.scenes))
-    for scene in timed.scenes:
+            f'{s.id}={s.duration_frames} frames ({s.visual})' for s in check_board.scenes))
+    for scene in check_board.scenes:
         if storyboard.quality_profile == 'r5_v1':
             continue  # Same frame measurement above is reused after TTS.
         try:
@@ -267,8 +296,7 @@ def validate_estimated_layout(
                                       'in assets/r5/catalog.yaml (stage licensed assets with `healthvideo step '
                                       'stage-r5-assets`, or drop asset_paths and use the scene mascot for '
                                       'StoryShot); owner=storyboard_director')
-    is_series = project_distribution(project_dir) == SERIES_DISTRIBUTION
-    if is_series:
+    if is_series or is_tiktok_full:
         clip_plan = None
     resolved_clips: dict[str, tuple] = {}
     if timed.format_profile == 'youtube_long':
@@ -276,7 +304,7 @@ def validate_estimated_layout(
             # The medical gate reads the outline; fail here so the writer adds it, not at approval.
             errors.append('youtube_long requires script/outline.yaml (writer: `healthvideo step draft-script '
                           '<project> --script script/script.yaml --outline <file>`, script unchanged); owner=writer')
-        if not is_series and clip_plan is None:
+        if not is_series and not is_tiktok_full and clip_plan is None:
             if revision is None or not (revision / 'script/clip-plan.yaml').is_file():
                 # The storyboard director writes it in storyboard_design; say so instead of crashing.
                 # Keep going so the failure still names the R5 scenes: an early bare ValueError
@@ -290,7 +318,7 @@ def validate_estimated_layout(
 
             clip_plan = plan_series_for_timing(revision, timed)
             resolved_clips = resolve_series_scenes(clip_plan, timed)
-    if timed.format_profile == 'youtube_long' and clip_plan is not None and not is_series:
+    if timed.format_profile == 'youtube_long' and clip_plan is not None and not is_series and not is_tiktok_full:
         if claims is None:
             ledger = read_yaml(revision / 'evidence/ledger.yaml') if revision else {}
             claims = {item.id: item for item in (
@@ -389,7 +417,8 @@ def validate_estimated_layout(
             )})
 
         long_input = build_render_input(
-            with_anatomy_previews(timed), 'audio/placeholder.wav', r5_assets=r5_assets,
+            with_anatomy_previews(check_board if use_vertical_full else timed),
+            'audio/placeholder.wav', r5_assets=r5_assets, asset_manifest=assets,
         )
         if timed.quality_profile == 'r5_v1':
             from healthvideo.domain.quality_standards import (
@@ -416,7 +445,7 @@ def validate_estimated_layout(
                     ),
                     details={'findings': pres_findings},
                 )
-        long_path = tmp / 'long-form.render-input.json'
+        long_path = tmp / ('vertical-full.render-input.json' if use_vertical_full else 'long-form.render-input.json')
         long_path.write_text(
             json.dumps(long_input.model_dump(mode='json'), ensure_ascii=False),
             encoding='utf-8',
@@ -542,6 +571,13 @@ def _validate(
         raise ValueError(f"script style block: {details}")
     validate_visual_budget(storyboard, assets)
     validate_anatomy_subjects(storyboard)
+    if (
+        revision_distribution(revision) == TIKTOK_FULL_DISTRIBUTION
+        and storyboard.format_profile == "youtube_long"
+    ):
+        vf_board = vertical_full_storyboard(storyboard)
+        validate_visual_budget(vf_board, assets)
+        validate_anatomy_subjects(vf_board)
     from healthvideo.render.beats import draft_visual_rhythm_qa
 
     if storyboard.quality_profile == 'r5_v1':

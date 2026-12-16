@@ -9,7 +9,7 @@ from typing import Any
 import yaml
 
 from healthvideo.domain.gate_review import GateKind
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.storage.files import canonical_json_hash, read_yaml, write_yaml_atomic
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.workflows import (
@@ -29,8 +29,8 @@ _CLIP_PLAN = 'script/clip-plan.yaml'
 
 
 def _discard_series_clip_scope(root: Path, plan: dict) -> dict:
-    if revision_distribution(root) == SERIES_DISTRIBUTION:
-        # Older scoped requests may have captured a clip input the series never uses.
+    if revision_distribution(root) in {SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION}:
+        # Older scoped requests may have captured a clip input that series / tiktok_full never use.
         for key in ('scope', 'snapshot'):
             plan.get(key, {}).pop(_CLIP_PLAN, None)
     return plan
@@ -414,9 +414,9 @@ def _scan_scope(root: Path, effective_note: str, *, whole_script: bool = False
                 ) -> tuple[dict[str, list[str]], dict[str, str]]:
     scope: dict[str, list[str]] = {}
     snapshot: dict[str, str] = {}
-    is_series = revision_distribution(root) == SERIES_DISTRIBUTION
+    no_clip_plan = revision_distribution(root) in {SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION}
     for relative, collection in COLLECTIONS.items():
-        if is_series and relative == _CLIP_PLAN:
+        if no_clip_plan and relative == _CLIP_PLAN:
             continue
         file = root / relative
         if not file.is_file():

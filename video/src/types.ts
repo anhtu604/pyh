@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {FORMAT_SIZES} from './format';
+import {FORMAT_MAX_FRAMES, FORMAT_SIZES, isVerticalFormat} from './format';
 import anatomyLibrary from './anatomy/library.json';
 
 const unitCoordinate = z.number().min(0).max(1);
@@ -508,7 +508,7 @@ const BaseRenderInputSchema = z.object({
   scenes: z.array(SceneSchema).default([]),
   visualStyle: VisualStyleSchema.optional(),
   visual_budget_profile: z.enum(['m6_5_v1', 'explain_first_v1']).default('explain_first_v1'),
-  format_profile: z.enum(['vertical_clip', 'youtube_long']).default('vertical_clip'),
+  format_profile: z.enum(['vertical_clip', 'vertical_full', 'youtube_long']).default('vertical_clip'),
   width: z.union([z.literal(1080), z.literal(1920)]).default(1080),
   height: z.union([z.literal(1920), z.literal(1080)]).default(1920),
   fps: z.literal(30).default(30),
@@ -537,11 +537,12 @@ const BaseRenderInputSchema = z.object({
   }
   if (input.youtube_cta) {
     const frames = Math.max(0, ...input.scenes.map((s) => s.start_frame + s.duration_frames)) + 90;
-    if (input.format_profile !== 'vertical_clip' || frames <= 90 || frames > 5400) {
+    const maxFrames = FORMAT_MAX_FRAMES[input.format_profile];
+    if (!isVerticalFormat(input.format_profile) || frames <= 90 || frames > maxFrames) {
       context.addIssue({
         code: 'custom',
         path: ['youtube_cta'],
-        message: 'CTA clip duration must be at most 180 s with non-empty content',
+        message: `CTA clip duration must be at most ${maxFrames / 30} s with non-empty content`,
       });
     }
   }

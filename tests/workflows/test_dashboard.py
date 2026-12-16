@@ -51,7 +51,11 @@ def test_series_topic_and_publication_routes(server, monkeypatch):
     from types import SimpleNamespace
 
     from healthvideo.domain.gate_review import GateKind
-    from healthvideo.domain.queue import DEFAULT_DISTRIBUTION, SERIES_DISTRIBUTION
+    from healthvideo.domain.queue import (
+        DEFAULT_DISTRIBUTION,
+        SERIES_DISTRIBUTION,
+        TIKTOK_FULL_DISTRIBUTION,
+    )
     from healthvideo.domain.topic import TopicDossier
     from healthvideo.storage.files import write_text_atomic
     from healthvideo.workflows import channel_publishing, researcher
@@ -72,15 +76,30 @@ def test_series_topic_and_publication_routes(server, monkeypatch):
     assert status == 200, added
     assert added['distribution'] == SERIES_DISTRIBUTION
 
+    status, added_tt = post_json(
+        srv, route, {**body, 'slug': 'tiktok-full-added', 'distribution': TIKTOK_FULL_DISTRIBUTION},
+    )
+    assert status == 200, added_tt
+    assert added_tt['distribution'] == TIKTOK_FULL_DISTRIBUTION
+
     dossier = TopicDossier.model_validate({**body, 'slug': 'series-promoted'})
     researcher.save_dossier(root, dossier)
     status, promoted = post_json(srv, '/api/research/promote',
                                  {'slug': dossier.slug, 'distribution': SERIES_DISTRIBUTION})
     assert status == 200, promoted
     assert promoted['entry']['distribution'] == SERIES_DISTRIBUTION
+    dossier_tt = TopicDossier.model_validate({**body, 'slug': 'tiktok-full-promoted'})
+    researcher.save_dossier(root, dossier_tt)
+    status, promoted_tt = post_json(srv, '/api/research/promote',
+                                    {'slug': dossier_tt.slug, 'distribution': TIKTOK_FULL_DISTRIBUTION})
+    assert status == 200, promoted_tt
+    assert promoted_tt['entry']['distribution'] == TIKTOK_FULL_DISTRIBUTION
     _, raw = request(srv, 'GET', '/api/topics')
     assert {item['slug']: item['distribution'] for item in json.loads(raw)['entries']} == {
-        'series-added': SERIES_DISTRIBUTION, 'series-promoted': SERIES_DISTRIBUTION,
+        'series-added': SERIES_DISTRIBUTION,
+        'tiktok-full-added': TIKTOK_FULL_DISTRIBUTION,
+        'series-promoted': SERIES_DISTRIBUTION,
+        'tiktok-full-promoted': TIKTOK_FULL_DISTRIBUTION,
     }
 
     project, _ = produce_series_fixture(root / 'fixture', monkeypatch)

@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
 import {FONT_FAMILY} from '../../fonts';
-import {boxesIntersect, type Box} from '../../layout';
+import {boxesIntersect, shortsContentSafeBox, type Box} from '../../layout';
 import type {ResolvedR5Shot} from '../../types';
 import {
   isPortraitLayout,
@@ -396,12 +396,14 @@ export const computeZoomChainGeometry = (
   const maxScale = portrait ? Math.min(rawMaxScale, 1.55) : rawMaxScale;
 
   const portraitBottom = r5PortraitContentBottom(layout);
-  const stageBox: Box = portrait
+  const portraitSafe = portrait ? shortsContentSafeBox(layout) : null;
+  const portraitStageTop = portraitSafe ? portraitSafe.top + 80 : 184;
+  const stageBox: Box = portraitSafe
     ? {
-        left: 48,
-        top: 184,
-        width: layout.frame.width - 96,
-        height: Math.min(860, portraitBottom - 184 - 208),
+        left: portraitSafe.left,
+        top: portraitStageTop,
+        width: portraitSafe.width,
+        height: Math.min(676, Math.max(480, portraitBottom - portraitStageTop - 232)),
       }
     : {
         left: 64,
@@ -544,8 +546,8 @@ export const computeZoomChainGeometry = (
 
   const pillHeight = portrait ? LABEL_PILL_HEIGHT_PORTRAIT : LABEL_PILL_HEIGHT_LANDSCAPE;
   const charW = portrait ? 17.5 : 21.5;
-  const safeLeft = portrait ? 48 : 56;
-  const safeRight = layout.frame.width - safeLeft;
+  const safeLeft = portraitSafe ? portraitSafe.left : 56;
+  const safeRight = portraitSafe ? portraitSafe.left + portraitSafe.width : layout.frame.width - safeLeft;
   const maxPillWidth = safeRight - safeLeft;
   const safeTop = portrait ? stageBox.top + 16 : stageBox.top;
   const safeBottom = portrait ? portraitBottom - 12 : layout.frame.height - 56;
@@ -716,9 +718,9 @@ export const ZoomChain: React.FC<ZoomChainProps> = ({
   const hasPairedPanels = Boolean(pairedPanels && pairedPanels.length >= 2);
 
   if (hasPairedPanels && pairedPanels) {
-    const stageWidth = portrait ? layout.frame.width - 96 : layout.frame.width - 128;
-    const stageLeft = portrait ? 48 : 64;
-    const stageTop = portrait ? 184 : 120;
+    const stageWidth = portrait ? geom.stageBox.width : layout.frame.width - 128;
+    const stageLeft = portrait ? geom.stageBox.left : 64;
+    const stageTop = portrait ? geom.stageBox.top : 120;
     const stageHeight = portrait ? geom.stageBox.height : 872;
     return (
       <AbsoluteFill

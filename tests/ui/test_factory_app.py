@@ -2186,6 +2186,8 @@ def test_ux23_research_inbox_series_and_error_dedup():
     assert 'data-res-tier' not in html, 'old Tier A/B/C filter buttons must be removed'
     assert 'name="distribution" value="youtube_clips" checked' in html, 'ops-topic must default distribution to youtube_clips'
     assert 'name="distribution" value="youtube_tiktok_series"' in html, 'ops-topic must include youtube_tiktok_series radio'
+    assert 'name="distribution" value="tiktok_full"' in html, 'ops-topic must include tiktok_full radio'
+    assert 'TikTok dọc trọn bộ' in html, 'dashboard must label tiktok_full as TikTok dọc trọn bộ'
 
     _run_workshop_js(r'''
     const { pyh, doc, setFetchHandler } = ctx;

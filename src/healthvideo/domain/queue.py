@@ -7,9 +7,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Distribution = Literal["youtube_clips", "youtube_tiktok_series"]
+Distribution = Literal["youtube_clips", "youtube_tiktok_series", "tiktok_full"]
 DEFAULT_DISTRIBUTION: Distribution = "youtube_clips"
 SERIES_DISTRIBUTION: Distribution = "youtube_tiktok_series"
+TIKTOK_FULL_DISTRIBUTION: Distribution = "tiktok_full"
 
 
 class QueueError(ValueError):

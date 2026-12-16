@@ -20,6 +20,7 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from healthvideo.domain.format_profile import is_vertical_format
 from healthvideo.domain.long_form import long_form_storyboard
 from healthvideo.domain.storyboard import Scene, Storyboard
 from healthvideo.render import motion_report
@@ -384,7 +385,7 @@ def estimate_motion_report(board: Storyboard, *, renderer: str = "pages") -> dic
     scenes = list(long_board.scenes)
     total = sum(s.duration_frames for s in scenes)
     line = _Timeline(total)
-    portrait = long_board.format_profile == "vertical_clip"
+    portrait = is_vertical_format(long_board.format_profile)
     sources: dict[str, list[str]] = {}
     if long_board.quality_profile == "r5_v1":
         resolved, _issues = render_quality._resolve(long_board)

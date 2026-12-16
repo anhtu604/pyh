@@ -28,7 +28,7 @@ from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.explainer import Nonblank
 from healthvideo.domain.hook_outro import narration_matches_script
 from healthvideo.domain.project_v2 import WorkflowState
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.storyboard import Storyboard
 from healthvideo.storage.files import (
@@ -387,8 +387,11 @@ def load_effective_clip_specs(
 
 def save_shorts_plan(project_dir: Path, file_path: Path) -> Path:
     """Validate a shorts plan against storyboard, ledger and clip-plan rules, then save atomically."""
-    if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+    dist = project_distribution(project_dir)
+    if dist == SERIES_DISTRIBUTION:
         raise ValueError("Kế hoạch bộ phần do xưởng tính trực tiếp từ storyboard")
+    if dist == TIKTOK_FULL_DISTRIBUTION:
+        raise ValueError("Dự án TikTok dọc trọn bộ (tiktok_full) không dùng kế hoạch clip cắt (shorts-plan)")
     project = _project(project_dir)
     revision = project_dir / "revisions" / project.active_revision
     with revision_tx_lock(revision):
@@ -440,7 +443,10 @@ def shorts_plan_ready(project_dir: Path) -> bool:
         project = _project(project_dir)
         revision = project_dir / "revisions" / project.active_revision
         with revision_tx_lock(revision):
-            if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+            dist = project_distribution(project_dir)
+            if dist == TIKTOK_FULL_DISTRIBUTION:
+                return True
+            if dist == SERIES_DISTRIBUTION:
                 pre_gate = project.state in {WorkflowState.DRAFT_READY, WorkflowState.AWAITING_MEDICAL_REVIEW}
                 _verify_medical_gate(revision, require_medical_approval=not pre_gate)
                 load_estimated_series_plan(revision)

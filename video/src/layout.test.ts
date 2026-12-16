@@ -3,6 +3,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
 import {visualAssetBox} from './components/VisualAsset';
+import {isVerticalFormat} from './format';
 import {LAYOUTS, LayoutContext} from './layout';
 import {WhiteboardScene} from './scenes/WhiteboardScene';
 import type {Box} from './layout';
@@ -16,8 +17,8 @@ const overlaps = (a: Box, b: Box) => a.left < b.left + b.width && b.left < a.lef
 it.each(Object.keys(LAYOUTS) as (keyof typeof LAYOUTS)[])('%s reserves large mechanism and separate whiteboard text areas', format => {
   const l = LAYOUTS[format];
   const caption = {...l.captions, top: l.frame.height - l.captions.bottom - l.captions.height};
-  expect(l.mechanism.subject.width).toBeGreaterThanOrEqual(format === 'vertical_clip' ? 1000 : 880);
-  expect(l.mechanism.subject.height).toBeGreaterThanOrEqual(format === 'vertical_clip' ? 1100 : 820);
+  expect(l.mechanism.subject.width).toBeGreaterThanOrEqual(isVerticalFormat(format) ? 1000 : 880);
+  expect(l.mechanism.subject.height).toBeGreaterThanOrEqual(isVerticalFormat(format) ? 1100 : 820);
   for (const box of [l.mechanism.subject, ...l.mechanism.comparison]) {
     expect(inside(box, l.frame)).toBe(true);
     expect(overlaps(box, caption)).toBe(false);
@@ -41,8 +42,8 @@ describe('layouts', () => {
   it.each(Object.keys(LAYOUTS) as (keyof typeof LAYOUTS)[])('%s enlarges the chart into the space above captions', (format) => {
     const l = LAYOUTS[format];
     const image = l.chart.image;
-    expect(image.width).toBeGreaterThan(format === 'vertical_clip' ? 940 : 1400);
-    expect(image.height).toBeGreaterThan(format === 'vertical_clip' ? 1040 : 700);
+    expect(image.width).toBeGreaterThan(isVerticalFormat(format) ? 940 : 1400);
+    expect(image.height).toBeGreaterThan(isVerticalFormat(format) ? 1040 : 700);
     expect(image.top + image.height + 24).toBeLessThanOrEqual(l.frame.height - l.captions.bottom - l.captions.height);
     expect(inside(image, l.frame)).toBe(true);
   });
@@ -54,12 +55,12 @@ describe('layouts', () => {
     expect(scale).toBeGreaterThanOrEqual((700 / 720) * 1.15);
     expect(image.top).toBeLessThanOrEqual(60);
   });
-  it('keeps vertical captions and narrative geometry', () => {
+  it('keeps vertical captions and narrative geometry (vertical_clip and vertical_full)', () => {
     const v = LAYOUTS.vertical_clip;
     expect(v.frame).toEqual({width: 1080, height: 1920});
     expect(v.captions).toMatchObject({left: 72, bottom: 150, width: 936, height: 160, fontSize: 48, maxWords: 6});
     expect(v.narration).toEqual({left: 96, right: 96, top: 760, fontSize: 72});
-
+    expect(LAYOUTS.vertical_full).toEqual(LAYOUTS.vertical_clip);
   });
 
   it('every landscape box fits in 1920x1080', () => {
@@ -86,6 +87,7 @@ describe('layouts', () => {
     expect(landscape).toContain('width:1200px');
     expect(landscape).toContain('top:300px');
     expect(html(LAYOUTS.vertical_clip)).toContain('viewBox="0 0 936 160"');
+    expect(html(LAYOUTS.vertical_full)).toContain('viewBox="0 0 936 160"');
   });
 });
 

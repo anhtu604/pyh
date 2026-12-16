@@ -11,6 +11,7 @@ import {
   LAYOUTS,
   SAFE_GAP,
   shortsCaptionSafeBox,
+  shortsContentSafeBox,
   type Box,
   type FrameLayout,
 } from '../../layout';
@@ -155,8 +156,9 @@ export const computeScaleChainGeometry = (
     }
   }
 
-  const box: Box = portrait
-    ? {left: 48, top: 82, width: layout.frame.width - 96, height: 78}
+  const portraitSafe = portrait ? shortsContentSafeBox(layout) : null;
+  const box: Box = portraitSafe
+    ? {left: portraitSafe.left, top: portraitSafe.top, width: portraitSafe.width, height: 68}
     : {left: 48, top: 24, width: layout.frame.width - 96, height: 76};
 
   if (approvedTiers.length === 0) {
@@ -223,13 +225,14 @@ export const computeScaleChainAnatomyState = (
   const localFrame = Math.max(0, Math.min(duration, frame - shot.start_frame));
   const shotProgress = r5Clamp01(localFrame / duration);
 
-  const portraitBottom = r5PortraitContentBottom(layout);
-  const stageBox: Box = portrait
+  const portraitSafe = portrait ? shortsContentSafeBox(layout) : null;
+  const portraitStageTop = portraitSafe ? portraitSafe.top + 80 : 172;
+  const stageBox: Box = portraitSafe
     ? {
-        left: 48,
-        top: 172,
-        width: layout.frame.width - 96,
-        height: Math.max(480, portraitBottom - 172 - 16),
+        left: portraitSafe.left,
+        top: portraitStageTop,
+        width: portraitSafe.width,
+        height: Math.max(480, portraitSafe.top + portraitSafe.height - portraitStageTop),
       }
     : {
         left: 64,
@@ -430,7 +433,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
         border: `2.5px solid ${R5_PALETTE.navy}`,
         boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
         fontFamily: FONT_FAMILY,
-        fontSize: portrait ? 30 : 34,
+        fontSize: portrait ? 28 : 34,
         fontWeight: 800,
         opacity: Number(enterOpacity.toFixed(3)),
         boxSizing: 'border-box',
@@ -483,9 +486,10 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
   }
 
   const anatomyState = computeScaleChainAnatomyState(shot, layout, anatomy, effectiveFrame, diagramId);
+  const hasPortraitPill = portrait && anatomyState.activeLabelWindows.length > 0;
   const diagramSize = Math.min(
-    anatomyState.stageBox.width - 48,
-    anatomyState.stageBox.height - 56,
+    anatomyState.stageBox.width - (portrait ? 44 : 48),
+    anatomyState.stageBox.height - (hasPortraitPill ? 96 : 56),
   );
 
   return (
@@ -514,6 +518,7 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          paddingTop: hasPortraitPill ? 58 : 0,
           boxSizing: 'border-box',
           zIndex: 1,
         }}
@@ -541,12 +546,12 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
             data-scalechain-labels="true"
             style={{
               position: 'absolute',
-              left: 24,
-              top: 24,
+              left: portrait ? 20 : 24,
+              top: portrait ? 16 : 24,
               display: 'flex',
               flexDirection: 'column',
               gap: 12,
-              maxWidth: Math.min(560, anatomyState.stageBox.width - 48),
+              maxWidth: Math.min(560, anatomyState.stageBox.width - 40),
             }}
           >
             {anatomyState.activeLabelWindows.map((win) => {
@@ -568,13 +573,13 @@ export const ScaleChain: React.FC<ScaleChainProps> = ({
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 12,
-                    padding: '10px 22px',
+                    padding: portrait ? '8px 18px' : '10px 22px',
                     borderRadius: 999,
                     backgroundColor: 'rgba(247, 244, 236, 0.96)',
                     border: `3px solid ${R5_PALETTE.navy}`,
                     boxShadow: '0 6px 16px rgba(18, 48, 74, 0.12)',
                     fontFamily: FONT_FAMILY,
-                    fontSize: portrait ? 32 : 36,
+                    fontSize: portrait ? 28 : 36,
                     fontWeight: 800,
                     color: R5_PALETTE.navy,
                     opacity: pillOpacity,

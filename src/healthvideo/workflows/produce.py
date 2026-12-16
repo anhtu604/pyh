@@ -62,6 +62,7 @@ from healthvideo.domain.clip_plan import (
     MAX_CLIP_FRAMES,
     resolve_series_scenes,
     series_render_plan,
+    vertical_full_storyboard,
 )
 from healthvideo.domain.format_profile import FORMAT_SPECS
 from healthvideo.domain.gate_review import GateApprovalRecord, GateKind
@@ -76,7 +77,7 @@ from healthvideo.domain.quality_standards import (
     render_input_presentation_findings,
     validate_r5_contract,
 )
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import TransitionContext, transition_v2
 from healthvideo.domain.storyboard import (
@@ -382,6 +383,7 @@ def _build_v2_input_hash(
     clip_payload: dict[str, Any] | None,
     clip_brand: Any,
     r5_assets: tuple[R5RevisionAsset, ...] = (),
+    distribution_mode: str | None = None,
 ) -> str:
     return canonical_json_hash(
         {
@@ -413,6 +415,11 @@ def _build_v2_input_hash(
                     "clip_brand": clip_brand.model_dump(mode="json"),
                 }
                 if clip_payload is not None and clip_brand is not None
+                else {}
+            ),
+            **(
+                {"distribution": distribution_mode, "format_profile": "vertical_full"}
+                if distribution_mode == TIKTOK_FULL_DISTRIBUTION
                 else {}
             ),
         }
@@ -1106,6 +1113,7 @@ def _pending_candidates_match_current_inputs(
     clip_payload: dict[str, Any] | None,
     clip_brand: Any,
     r5_assets: tuple[R5RevisionAsset, ...],
+    distribution_mode: str | None = None,
 ) -> bool:
     """Return True only when pending candidates.yaml and renders/video.mp4 match current inputs and code."""
     from healthvideo.workflows.product_review import rebuild_requested
@@ -1169,6 +1177,7 @@ def _pending_candidates_match_current_inputs(
         clip_payload=clip_payload,
         clip_brand=clip_brand,
         r5_assets=r5_assets,
+        distribution_mode=distribution_mode,
     )
     return manifest.get("input_hash") == expected_input_hash
 
@@ -1370,15 +1379,19 @@ def _produce_v2_inner(
             "blender": blender,
             "identity": anatomy_identity,
         }
-    clip_brand = (
-        load_brand_profile(BRAND_PROFILE_PATH)
-        if storyboard.format_profile == "youtube_long" else None
-    )
-    effective_clip_payload: dict[str, Any] | None = None
-    is_series = revision_distribution(layout.artifact_root) == SERIES_DISTRIBUTION
+    distribution = revision_distribution(layout.artifact_root)
+    is_series = distribution == SERIES_DISTRIBUTION
+    is_tiktok_full = distribution == TIKTOK_FULL_DISTRIBUTION
     if is_series and storyboard.format_profile != "youtube_long":
         raise ValueError("Dự án bộ phần cần storyboard youtube_long")
-    if storyboard.format_profile == "youtube_long":
+    if is_tiktok_full and storyboard.format_profile != "youtube_long":
+        raise ValueError("Dự án TikTok dọc trọn bộ cần storyboard youtube_long")
+    clip_brand = (
+        load_brand_profile(BRAND_PROFILE_PATH)
+        if storyboard.format_profile == "youtube_long" and not is_tiktok_full else None
+    )
+    effective_clip_payload: dict[str, Any] | None = None
+    if storyboard.format_profile == "youtube_long" and not is_tiktok_full:
         effective_clip_payload, _ = _effective_clip_plan_payload(layout.artifact_root)
     music_settings = {
         "model_id": MODEL_ID, "mood": _music_mood(layout.artifact_root),
@@ -1418,6 +1431,7 @@ def _produce_v2_inner(
                 clip_payload=effective_clip_payload,
                 clip_brand=clip_brand,
                 r5_assets=r5_assets,
+                distribution_mode=distribution,
             ):
                 visual_identity(layout.artifact_root)
                 return ProduceResult(
@@ -1522,6 +1536,7 @@ def _produce_v2_inner(
         clip_payload=effective_clip_payload,
         clip_brand=clip_brand,
         r5_assets=r5_assets,
+        distribution_mode=distribution,
     )
     approved_storyboard = storyboard
     final_scene = long_form_scenes(storyboard)[-1]
@@ -1529,6 +1544,7 @@ def _produce_v2_inner(
     require_timing = True
     renders_dir = layout.artifact_root / "renders"
     output = renders_dir / OUTPUT_NAME
+    expected_format_profile = "vertical_full" if is_tiktok_full else None
     cache_valid = _v2_run_is_valid(
         renders_dir, input_hash, provider_name, asset_hashes,
         pronunciation_sha256=pronunciation_sha256,
@@ -1536,6 +1552,7 @@ def _produce_v2_inner(
         renderer_identity=renderer_identity_data,
         music_settings=music_settings,
         require_timing=False,
+        expected_format_profile=expected_format_profile,
     )
     if cache_valid:
         try:
@@ -1543,26 +1560,30 @@ def _produce_v2_inner(
             if timing_record["fps"] != 30 or timing_record["pad_frames"] != PAD_FRAMES:
                 raise ValueError("Cached scene timing uses another timing policy")
             storyboard = restore_timed_storyboard(approved_storyboard, timing_record)
-            visual_budget_report = validate_visual_budget(storyboard, asset_manifest, station="produce")
+            render_board = vertical_full_storyboard(storyboard) if is_tiktok_full else storyboard
+            visual_budget_report = validate_visual_budget(render_board, asset_manifest, station="produce")
             visual_budget_qa = visual_budget_report.model_dump(mode="json")
-            final_scene = long_form_scenes(storyboard)[-1]
+            final_scene = render_board.scenes[-1] if is_tiktok_full else long_form_scenes(storyboard)[-1]
             final_frame = final_scene.start_frame + final_scene.duration_frames
             cached_alignment = _read_alignment(renders_dir, script)
             storyboard = apply_alignment(storyboard, cached_alignment)
             storyboard = storyboard.model_copy(update={"scenes": tuple(
                 resolve_scene_beats(scene, clamp_outside=True) for scene in storyboard.scenes
             )})
-            if storyboard.quality_profile == "r5_v1":
-                storyboard = resolve_r5_shots(storyboard)
-                validate_rendered_r5_quality(measure_r5_quality(storyboard))
-            storyboard = apply_visual_fallbacks(layout.artifact_root, storyboard)
+            render_board = vertical_full_storyboard(storyboard) if is_tiktok_full else storyboard
+            if render_board.quality_profile == "r5_v1":
+                render_board = resolve_r5_shots(render_board)
+                validate_rendered_r5_quality(measure_r5_quality(render_board))
+                if not is_tiktok_full:
+                    storyboard = render_board
+            render_board = apply_visual_fallbacks(layout.artifact_root, render_board)
             if anatomy_options is not None:
-                storyboard = _prepare_anatomy3d(
-                    storyboard, script, timing_record, cached_alignment,
+                render_board = _prepare_anatomy3d(
+                    render_board, script, timing_record, cached_alignment,
                     public_dir=renders_dir, reuse_public=True, **anatomy_options,
                 )
             expected_input = with_illustration_variants(build_render_input(
-                storyboard, audio_file="audio/narration.wav", r5_assets=r5_assets,
+                render_board, audio_file="audio/narration.wav", r5_assets=r5_assets,
             ), illustration_variants).model_dump(mode="json")
             cached_input = json.loads((renders_dir / RENDER_INPUT_NAME).read_text(encoding="utf-8"))
             cache_valid = canonical_json_hash(expected_input) == canonical_json_hash(cached_input)
@@ -1571,7 +1592,7 @@ def _produce_v2_inner(
                 cache_valid = series_render_plan(cached_manifest) == plan_series_for_timing(
                     layout.artifact_root, storyboard,
                 )
-            if cache_valid and storyboard.quality_profile == "r5_v1":
+            if cache_valid and render_board.quality_profile == "r5_v1":
                 validate_r5_render_report(layout.artifact_root, renders_dir)
         except (OSError, ValueError, KeyError, TypeError, AnatomyQAError):
             cache_valid = False
@@ -1816,19 +1837,22 @@ def _produce_v2_inner(
         storyboard = storyboard.model_copy(update={"scenes": tuple(
             resolve_scene_beats(scene, clamp_outside=True) for scene in storyboard.scenes
         )})
+        render_board = vertical_full_storyboard(storyboard) if is_tiktok_full else storyboard
         r5_quality_report = None
-        if storyboard.quality_profile == "r5_v1":
+        if render_board.quality_profile == "r5_v1":
             try:
-                storyboard = resolve_r5_shots(storyboard)
-                r5_quality_report = measure_r5_quality(storyboard)
+                render_board = resolve_r5_shots(render_board)
+                r5_quality_report = measure_r5_quality(render_board)
                 validate_rendered_r5_quality(r5_quality_report)
+                if not is_tiktok_full:
+                    storyboard = render_board
             except IncidentError as error:
                 raise _r5_runtime_incident_error(
                     error,
                     revision=project.active_revision,
                     input_hash=input_hash,
                 ) from error
-        narration_board = long_form_storyboard(storyboard)
+        narration_board = render_board if is_tiktok_full else long_form_storyboard(storyboard)
         narration_lines = {scene.script_line_id for scene in narration_board.scenes
                            if scene.script_line_id is not None}
         timing_record["audio_alignment"] = concat_scene_audio(
@@ -1837,8 +1861,9 @@ def _produce_v2_inner(
         # Keyword-timed SFX read the alignment just written to staging, not the previous run's.
         sfx_events = resolve_sfx(narration_board, staging_dir)
         narration_scene_ids = {scene.id for scene in narration_board.scenes}
-        clip_only_scenes = tuple(scene for scene in storyboard.scenes
-                                 if scene.id not in narration_scene_ids)
+        clip_only_scenes = () if is_tiktok_full else tuple(
+            scene for scene in storyboard.scenes if scene.id not in narration_scene_ids
+        )
         all_sfx_events = list(sfx_events)
         if clip_only_scenes:
             all_sfx_events.extend(resolve_sfx(
@@ -1897,7 +1922,7 @@ def _produce_v2_inner(
             and shutil.which("ffmpeg") is not None
         ):
             normalize_master_wav(
-                staged_audio, staged_audio, format_profile=storyboard.format_profile,
+                staged_audio, staged_audio, format_profile=render_board.format_profile,
             )
             if "audio/narration.wav" in generated_audio_hashes:
                 generated_audio_hashes["audio/narration.wav"] = sha256_file(staged_audio)
@@ -1912,27 +1937,31 @@ def _produce_v2_inner(
                 generated_visual_hashes = {entry.path: entry.sha256 for entry in illustration_rights}
                 generated_visual_hashes["license-ledger.yaml"] = ledger_hash
         _write_json_atomic(staging_dir / "scene-timing.json", timing_record)
-        visual_budget_report = validate_visual_budget(storyboard, asset_manifest, station="produce")
+        visual_budget_report = validate_visual_budget(render_board, asset_manifest, station="produce")
         visual_budget_qa = visual_budget_report.model_dump(mode="json")
-        storyboard = apply_visual_fallbacks(layout.artifact_root, storyboard)
+        render_board = apply_visual_fallbacks(layout.artifact_root, render_board)
+        if not is_tiktok_full:
+            storyboard = render_board
         if anatomy_options is not None:
             with (
                 _gpu_mutex(telemetry_root),
                 station_span(telemetry_root, project.slug, "anatomy3d",
                              revision=project.active_revision, gpu=True),
             ):
-                storyboard = _prepare_anatomy3d(
-                    storyboard, script, timing_record, alignment,
+                render_board = _prepare_anatomy3d(
+                    render_board, script, timing_record, alignment,
                     public_dir=staging_dir, **anatomy_options,
                 )
+                if not is_tiktok_full:
+                    storyboard = render_board
             generated_visual_hashes.update({
                 path.relative_to(staging_dir).as_posix(): sha256_file(path)
                 for path in sorted((staging_dir / "anatomy3d").glob("*/*")) if path.is_file()
             })
         render_input = with_illustration_variants(build_render_input(
-            storyboard, audio_file="audio/narration.wav", r5_assets=r5_assets,
+            render_board, audio_file="audio/narration.wav", r5_assets=r5_assets,
         ), illustration_variants)
-        if storyboard.quality_profile == "r5_v1":
+        if render_board.quality_profile == "r5_v1":
             pres_findings = [
                 row for row in render_input_presentation_findings(render_input)
                 if not is_presentation_warning(row.get("rule"))
@@ -1951,7 +1980,7 @@ def _produce_v2_inner(
                     "R5 presentation check failed:\n" + "\n".join(f["message"] for f in pres_findings),
                     details={"findings": pres_findings},
                 )
-        final_scene = long_form_scenes(storyboard)[-1]
+        final_scene = render_board.scenes[-1] if is_tiktok_full else long_form_scenes(storyboard)[-1]
         final_frame = final_scene.start_frame + final_scene.duration_frames
         audio_report = inspect_wav(staged_audio)
         timing_qa = audio_timing_qa(
@@ -2111,6 +2140,27 @@ def _produce_v2_inner(
                                     renderer_identity=renderer_identity_data,
                                     runner=render_runner,
                                 )
+                        elif render_input.format_profile == "vertical_full" and render_input.quality_profile == "r5_v1":
+                            chapter_parts = render_chunked(
+                                render_input_path=staged_render_input,
+                                render_input=render_input,
+                                public_dir=staging_dir,
+                                audio=staged_audio,
+                                output=staged_output,
+                                cache_dir=layout.artifact_root / "render-chunks",
+                                asset_hashes=asset_hashes,
+                                renderer_identity=renderer_identity_data,
+                                audio_identity={
+                                    "provider": provider_identity_data,
+                                    "pronunciation_sha256": pronunciation_sha256,
+                                    "line_audio_sha256": {
+                                        path.relative_to(staging_dir).as_posix(): sha256_file(path)
+                                        for path in line_wavs.values()
+                                    },
+                                },
+                                runner=render_runner,
+                                verify_media=use_real_remotion,
+                            )
                         else:
                             argv = build_render_argv(staged_render_input, staged_output, staging_dir)
                             before_logs = snapshot_render_logs()
@@ -2152,6 +2202,7 @@ def _produce_v2_inner(
                 "visual_review": visual_identity(layout.artifact_root),
                 **({"style_spec": style_spec} if style_spec is not None else {}),
                 "output": OUTPUT_NAME,
+                "format_profile": render_input.format_profile,
                 "provider": provider_name,
                 "asset_sha256": dict(asset_hashes),
                 "render_input_sha256": canonical_json_hash(render_input_data),
@@ -2239,6 +2290,7 @@ def _produce_v2_inner(
                 require_timing=require_timing,
                 final_frame=final_frame,
                 expected_visual_budget=visual_budget_qa,
+                expected_format_profile=expected_format_profile,
             )
             if r5_quality_report is not None:
                 validate_r5_render_report(layout.artifact_root, staging_dir)
@@ -2297,6 +2349,7 @@ def _v2_run_is_valid(
     require_timing: bool = True,
     final_frame: int | None = None,
     expected_visual_budget: Mapping[str, Any] | None = None,
+    expected_format_profile: str | None = None,
 ) -> bool:
     required_paths = (
         run_dir / "audio" / "narration.wav",
@@ -2335,6 +2388,14 @@ def _v2_run_is_valid(
         and manifest.get("scene_timing_sha256") == sha256_file(run_dir / "scene-timing.json")
         and manifest.get("render_input_sha256")
         == canonical_json_hash(render_input)
+        and (
+            expected_format_profile is None
+            or (
+                manifest.get("format_profile") == expected_format_profile
+                and render_input.get("format_profile") == expected_format_profile
+                and (expected_format_profile != "vertical_full" or not manifest.get("clips"))
+            )
+        )
     ):
         return False
     alignment_hashes = manifest.get("alignment_sha256", {})
@@ -2449,6 +2510,7 @@ def _validate_v2_staged_run(
     require_timing: bool = True,
     final_frame: int | None = None,
     expected_visual_budget: Mapping[str, Any] | None = None,
+    expected_format_profile: str | None = None,
 ) -> None:
     if not _v2_run_is_valid(
         staging_dir, input_hash, provider_name, asset_hashes,
@@ -2459,6 +2521,7 @@ def _validate_v2_staged_run(
         require_timing=require_timing,
         final_frame=final_frame,
         expected_visual_budget=expected_visual_budget,
+        expected_format_profile=expected_format_profile,
     ):
         raise ValueError("Staged v2 production run is incomplete")
 

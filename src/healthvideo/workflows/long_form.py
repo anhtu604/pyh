@@ -24,6 +24,7 @@ from healthvideo.domain.clip_plan import (
     ClipPlan,
     validate_clip_plan,
     vertical_clip_storyboard,
+    vertical_full_storyboard,
 )
 from healthvideo.domain.evidence import EvidenceClaim
 from healthvideo.domain.license_ledger import LicenseEntry, LicenseLedger
@@ -306,6 +307,22 @@ def load_clip_scenes(
             raise IncidentError(
                 replace(error.incident, revision=revision.name, station="produce", target=target)
             ) from error
+
+
+def vertical_full_render_input(
+    storyboard: Storyboard,
+    audio_file: str,
+    *,
+    r5_assets: tuple[R5RevisionAsset, ...] = (),
+    asset_manifest: AssetManifest | None = None,
+    illustration_variants: Mapping[str, Mapping[str, str]] | None = None,
+) -> RenderInput:
+    """Build a 9:16 vertical_full render input from approved long-form scenes (no YouTube end card)."""
+    board = vertical_full_storyboard(storyboard)
+    return with_illustration_variants(
+        build_render_input(board, audio_file, r5_assets=r5_assets, asset_manifest=asset_manifest),
+        illustration_variants,
+    )
 
 
 def clip_render_input(

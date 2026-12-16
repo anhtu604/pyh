@@ -232,8 +232,8 @@ def render_chunked(
                 returncode=exit_code,
             )
         return ()
-    if render_input.quality_profile != "r5_v1" or (render_input.width, render_input.height) != (1920, 1080):
-        raise ValueError("Chunk rendering requires R5 16:9 input")
+    if render_input.quality_profile != "r5_v1" or (render_input.width, render_input.height) not in {(1920, 1080), (1080, 1920)}:
+        raise ValueError("Chunk rendering requires R5 16:9 or 9:16 input")
     spans = chunk_spans(render_input)
     data = render_input.model_dump(mode="json")
     if json.loads(render_input_path.read_text(encoding="utf-8")) != data:

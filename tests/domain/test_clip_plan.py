@@ -116,6 +116,64 @@ def test_r5_vertical_clip_preserves_opt_in_and_contract():
     assert original.model_dump_json() == before
 
 
+def test_vertical_full_storyboard_retimes_long_scenes_drops_clip_only_and_preserves_source():
+    from healthvideo.domain.clip_plan import vertical_full_storyboard
+    from healthvideo.domain.format_profile import FORMAT_SPECS, is_vertical_format
+    from healthvideo.render.input import RenderInput, YouTubeCTA, build_render_input
+    from healthvideo.render.motion_estimate import estimate_motion_report
+    from healthvideo.render.quality import measure_r5_quality, resolve_r5_shots
+    from tests.render.test_quality import board, shot
+
+    assert FORMAT_SPECS["vertical_full"].width == 1080
+    assert FORMAT_SPECS["vertical_full"].height == 1920
+    assert FORMAT_SPECS["vertical_full"].min_frames == 60 * 30
+    assert FORMAT_SPECS["vertical_full"].max_frames == 600 * 30
+    assert is_vertical_format("vertical_clip") is True
+    assert is_vertical_format("vertical_full") is True
+    assert is_vertical_format("youtube_long") is False
+
+    b1 = board([shot(0, 6000, id="SH01")], frames=6000)
+    b2 = board([shot(0, 7500, id="SH02")], frames=7500)
+    b3 = board([shot(0, 120, id="SH99")], frames=120)
+    s1 = b1.scenes[0].model_copy(update={"id": "S01", "start_frame": 0, "chapter_id": "CH01"})
+    s2 = b2.scenes[0].model_copy(update={"id": "S02", "start_frame": 6000, "chapter_id": "CH02"})
+    clip_only = b3.scenes[0].model_copy(update={"id": "S99", "start_frame": 0, "chapter_id": None, "clip_only": "CL01"})
+    original = b1.model_copy(update={"format_profile": "youtube_long", "scenes": (s1, s2, clip_only)})
+    before = original.model_dump_json()
+
+    vf = vertical_full_storyboard(original)
+    assert original.model_dump_json() == before
+    assert vf.format_profile == "vertical_full"
+    assert [scene.id for scene in vf.scenes] == ["S01", "S02"]
+    assert [(scene.start_frame, scene.duration_frames) for scene in vf.scenes] == [(0, 6000), (6000, 7500)]
+    assert all(scene.clip_only is None for scene in vf.scenes)
+    assert vf.r5_contract == original.r5_contract
+
+    resolved = resolve_r5_shots(vf)
+    # 450s (> 180s Shorts limit, <= 600s TikTok limit) must pass build_render_input.
+    ri = build_render_input(resolved, "audio/narration.wav")
+    assert (ri.format_profile, ri.width, ri.height, ri.youtube_cta) == ("vertical_full", 1080, 1920, None)
+
+    # CTA validator treats vertical_full as portrait with 600s cap (not 180s).
+    with_cta = RenderInput.model_validate({
+        **ri.model_dump(),
+        "youtube_cta": YouTubeCTA(text="Xem thêm").model_dump(),
+    })
+    assert with_cta.youtube_cta is not None
+
+    # > 600s (18000 frames) is rejected for vertical_full.
+    b_too_long = board([shot(0, 12001, id="SH02")], frames=12001)
+    too_long_s2 = b_too_long.scenes[0].model_copy(update={"id": "S02", "start_frame": 6000, "chapter_id": "CH02"})
+    too_long = vertical_full_storyboard(original.model_copy(update={"scenes": (s1, too_long_s2)}))
+    with pytest.raises(ValueError, match="between 1800 and 18000 frames"):
+        build_render_input(resolve_r5_shots(too_long), "audio/narration.wav")
+
+    # quality.py and motion_estimate.py treat vertical_full as portrait identically to vertical_clip.
+    vc = vf.model_copy(update={"format_profile": "vertical_clip"})
+    assert measure_r5_quality(resolved) == measure_r5_quality(resolve_r5_shots(vc))
+    assert estimate_motion_report(resolved) == estimate_motion_report(vc)
+
+
 def _clip(clip_id: str, first: str, last: str, **extra: str) -> dict:
     return {"id": clip_id, "title": f"Clip {clip_id}", "first_scene_id": first,
             "last_scene_id": last, **extra}

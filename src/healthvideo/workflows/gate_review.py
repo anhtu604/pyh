@@ -55,7 +55,7 @@ from healthvideo.domain.posts import (
 )
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.quality_standards import QualityReport, validate_r5_contract
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.domain.state_graph import (
     _POST_MEDICAL_GATE_STATES,
@@ -665,19 +665,33 @@ def medical_reviewed_paths(revision_root: Path) -> dict[str, Path]:
     }
     if (revision_root / 'workflow/standards.yaml').is_file():
         paths['workflow/standards.yaml'] = revision_root / 'workflow/standards.yaml'
-    series = revision_distribution(revision_root) == SERIES_DISTRIBUTION
+    distribution = revision_distribution(revision_root)
+    series = distribution == SERIES_DISTRIBUTION
+    tiktok_full = distribution == TIKTOK_FULL_DISTRIBUTION
     if series:
         # Bác sĩ duyệt dạng phân phối và lời đọc. Ranh giới phần được tính lại
         # từ thời lượng TTS nên chỉ bản dựng và cổng video ràng buộc ranh giới.
         paths[DISTRIBUTION_ARTIFACT] = revision_root.parent.parent / DISTRIBUTION_ARTIFACT
+    # Với `tiktok_full`, cố tình KHÔNG thêm `distribution.yaml` vào hash cổng y khoa
+    # và giữ `script/clip-plan.yaml` nếu tệp có sẵn giống hệt `youtube_clips`.
+    # Lý do: dự án `youtube_clips` đã qua cổng y khoa (như PB-N01) đổi sang `tiktok_full`
+    # thì lượt duyệt y khoa vẫn còn hiệu lực; bác sĩ xem bản dọc trọn bộ ở cổng video.
     manifest_path = paths["assets/asset-manifest.yaml"]
     storyboard_path = paths["storyboard/storyboard.yaml"]
     if (
         storyboard_path.is_file()
         and read_yaml(storyboard_path).get("format_profile") == "youtube_long"
     ):
-        for name in (OUTLINE_ARTIFACT,) if series else (OUTLINE_ARTIFACT, CLIP_PLAN_ARTIFACT):
-            paths[name] = revision_root / name
+        if series:
+            paths[OUTLINE_ARTIFACT] = revision_root / OUTLINE_ARTIFACT
+        elif tiktok_full:
+            paths[OUTLINE_ARTIFACT] = revision_root / OUTLINE_ARTIFACT
+            clip_plan_path = revision_root / CLIP_PLAN_ARTIFACT
+            if clip_plan_path.is_file():
+                paths[CLIP_PLAN_ARTIFACT] = clip_plan_path
+        else:
+            for name in (OUTLINE_ARTIFACT, CLIP_PLAN_ARTIFACT):
+                paths[name] = revision_root / name
     if manifest_path.is_file():
         manifest = load_asset_manifest(manifest_path)
         rights_path = revision_root / "assets" / "license-ledger.yaml"
@@ -714,6 +728,8 @@ def video_reviewed_paths(revision_root: Path) -> dict[str, Path]:
         paths.update(r5_reviewed_paths(revision_root, include_illustrations=True))
         for relative in ("renders/render-input.json", "renders/quality-report.json", R5_QUALITY_REPORT):
             paths[relative] = revision_root / relative
+    elif revision_distribution(revision_root) == TIKTOK_FULL_DISTRIBUTION:
+        paths["renders/render-input.json"] = renders / "render-input.json"
     if (revision_root / 'workflow/standards.yaml').is_file():
         paths['workflow/standards.yaml'] = revision_root / 'workflow/standards.yaml'
     from healthvideo.workflows.review_frames import imported_reviewed_paths
@@ -1187,6 +1203,33 @@ def validate_medical_gate(
                     ) from error
                 if not shorts_plan_ready(project_dir):
                     save_estimated_series_plan(project_dir)
+            elif distribution == TIKTOK_FULL_DISTRIBUTION:
+                ledger = read_yaml(revision_root / "evidence/ledger.yaml")
+                outline_target = Target(file=OUTLINE_ARTIFACT)
+                try:
+                    outline = Outline.model_validate(read_yaml(revision_root / OUTLINE_ARTIFACT))
+                    validate_outline(outline, storyboard, {claim["id"] for claim in ledger.get("claims", [])})
+                except IncidentError:
+                    raise
+                except FileNotFoundError as error:
+                    raise _missing_data_error(rev_id, "medical.outline", outline_target, str(error)) from error
+                except (ValueError, yaml.YAMLError) as error:
+                    raise validation_error(
+                        "submit_medical", "medical.outline", outline_target, str(error), revision=rev_id,
+                    ) from error
+                # R5 boards already ran validate_estimated_layout (on vertical_full) above;
+                # run the same vertical_full pre-gate layout/visual-budget/TS checks for non-R5 too.
+                if storyboard.quality_profile != "r5_v1":
+                    from healthvideo.workflows.draft import validate_estimated_layout
+
+                    try:
+                        validate_estimated_layout(project_dir, script, storyboard, manifest)
+                    except IncidentError:
+                        raise
+                    except ValueError as error:
+                        raise validation_error(
+                            "submit_medical", "medical.vertical_full", board_target, str(error), revision=rev_id,
+                        ) from error
             else:
                 clip_target = Target(file="storyboard/storyboard.yaml", field=CLIP_PLAN_ARTIFACT)
                 try:
@@ -2259,6 +2302,7 @@ def reject_gate(
     resume_state: WorkflowState,
     now: datetime,
     reason_code: str | None = None,
+    record_feedback: bool = True,
 ) -> GateRejectionRecord:
     """Reject `kind`'s gate: record why, enter the matching side state."""
     project = _load_project(project_dir)
@@ -2302,8 +2346,9 @@ def reject_gate(
 
     write_yaml_once(rejection_path, record.model_dump(mode="json"))
     write_yaml_atomic(project_dir / "project.yaml", changed.model_dump(mode="json"))
-    remember(project_dir, gate=kind.value, revision=project.active_revision,
-             kind="reject", text=reason, reviewer=reviewer, at=now)
+    if record_feedback:
+        remember(project_dir, gate=kind.value, revision=project.active_revision,
+                 kind="reject", text=reason, reviewer=reviewer, at=now)
     if kind is GateKind.MEDICAL:
         from healthvideo.workflows import review_budget
 

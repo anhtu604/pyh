@@ -261,6 +261,18 @@ describe('HealthVideo visual asset layer', () => {
     expect(shortHtml).toContain('aria-label="Phụ đề đang đọc"');
     expect(shortHtml).toContain('data-outro-text="true"');
     expect(shortHtml).toContain('Để lại 1 lượt like và subscribe');
+
+    const fullVerticalProps = parseRenderInput({
+      ...input('whiteboard'),
+      format_profile: 'vertical_full',
+      width: 1080,
+      height: 1920,
+      scenes: baseScenes,
+    });
+    const fullVerticalHtml = renderToStaticMarkup(<HealthVideo {...fullVerticalProps} />);
+    expect(fullVerticalHtml).toContain('aria-label="Phụ đề đang đọc"');
+    expect(fullVerticalHtml).toContain('data-outro-text="true"');
+    expect(fullVerticalHtml).toContain('Để lại 1 lượt like và subscribe');
   });
 
   it('drops marker-underline-title on ScaleZoomStage scenes while keeping wipe-transitions and whiteboard emphasis', () => {

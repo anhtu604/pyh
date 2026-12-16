@@ -6,7 +6,7 @@ from pathlib import Path
 
 from healthvideo.domain.clip_plan import series_render_plan
 from healthvideo.domain.project_v2 import ProjectManifestV2
-from healthvideo.domain.queue import SERIES_DISTRIBUTION
+from healthvideo.domain.queue import SERIES_DISTRIBUTION, TIKTOK_FULL_DISTRIBUTION
 from healthvideo.domain.script import Script
 from healthvideo.qa.safe_zone import review_vertical_safe_zone
 from healthvideo.qa.script import QAIssue, lint_project_script
@@ -31,7 +31,10 @@ def lint_project_qa(project_dir: Path) -> list[QAIssue]:
         if srt_path.is_file():
             issues.extend(review_srt_file(srt_path, script=script, require_nonempty=True))
 
-    if project_distribution(project_dir) == SERIES_DISTRIBUTION:
+    dist = project_distribution(project_dir)
+    if dist == TIKTOK_FULL_DISTRIBUTION:
+        return issues
+    if dist == SERIES_DISTRIBUTION:
         from healthvideo.workflows.shorts_plan import (
             SERIES_PLAN_ARTIFACT,
             load_estimated_series_plan,

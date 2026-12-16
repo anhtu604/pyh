@@ -1,7 +1,7 @@
 # Bước: Sửa theo góp ý cổng y khoa (`revise_medical`)
 
 ## Bối cảnh
-Dạng dự án do xưởng cấp là `{distribution}`. Nếu dự án là `youtube_tiktok_series`, chỉ sửa lời bản dài và outline trong phạm vi góp ý. Không sửa `script/clip-plan.yaml`, tạo dòng `clip_hook`/`clip_outro`, tạo cảnh `clip_only` hay chuyển yêu cầu chia phần cho `shorts_producer`. Xưởng tự tính lại kế hoạch từ bản dài sau sửa.
+Dạng dự án do xưởng cấp là `{distribution}`. Nếu dự án là `youtube_tiktok_series` hoặc `tiktok_full`, chỉ sửa lời bản dài và outline trong phạm vi góp ý. Không sửa `script/clip-plan.yaml`, tạo dòng `clip_hook`/`clip_outro`, tạo cảnh `clip_only` hay chuyển yêu cầu chia phần cho `shorts_producer`. Xưởng tự dựng theo dạng đã chọn sau sửa.
 
 - Project: `{project}`
 - Slug: `{slug}`

@@ -8,6 +8,7 @@ import {
   LAYOUTS,
   LayoutContext,
   shortsCaptionSafeBox,
+  shortsContentSafeBox,
   type Box,
   type FrameLayout,
 } from '../../layout';
@@ -154,6 +155,10 @@ describe('ScaleChain', () => {
     if (label === '9:16') {
       expect(geom.compacted).toBe(true);
       assertClearsPortraitCaptions(geom.box, layout);
+      const safe = shortsContentSafeBox(layout);
+      expect(geom.box.left).toBeGreaterThanOrEqual(safe.left);
+      expect(geom.box.top).toBeGreaterThanOrEqual(safe.top);
+      expect(geom.box.left + geom.box.width).toBeLessThanOrEqual(safe.left + safe.width);
     } else {
       expect(geom.compacted).toBe(false);
       expect(html).not.toContain('aria-label="Phụ đề đang đọc"');
@@ -251,6 +256,11 @@ describe('ScaleChain', () => {
 
       if (label === '9:16') {
         assertClearsPortraitCaptions(earlyState.stageBox, layout);
+        const safe = shortsContentSafeBox(layout);
+        expect(earlyState.stageBox.left).toBeGreaterThanOrEqual(safe.left);
+        expect(earlyState.stageBox.top).toBeGreaterThanOrEqual(safe.top);
+        expect(earlyState.stageBox.left + earlyState.stageBox.width).toBeLessThanOrEqual(safe.left + safe.width);
+        expect(earlyState.stageBox.top + earlyState.stageBox.height).toBeLessThanOrEqual(safe.top + safe.height);
       }
     },
   );
