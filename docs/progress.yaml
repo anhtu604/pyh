@@ -1784,7 +1784,7 @@ phases:
     updated: '2026-12-16'
   - id: FX.27
     title: 'Nút "Mở lại cổng y khoa" (PIN) không chạy ở needs_production_revision: gate_review chưa coi trạng thái này là đã qua cổng y khoa'
-    status: todo
+    status: doing
     owner: agy
     note: 'Điều phối chốt 16/12: việc riêng sau FX.26; chỉ khi bác sĩ gõ PIN, không mở đường duyệt nào, test cả production_in_progress và needs_production_revision'
     updated: '2026-12-16'
