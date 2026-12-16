@@ -1748,9 +1748,9 @@ phases:
     updated: '2026-12-16'
   - id: FX.21
     title: 'Chế độ phân phối tiktok_full: dựng toàn bộ video 1080×1920 (≤10 phút), QA dọc trước cổng, gói đăng file dọc; chuyển PB-N01..N03, D01..D03 (bác sĩ duyệt 16/12)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đang giao: distribution mới dùng storyboard đã duyệt, không đổi hash cổng y khoa; PB-N01 dựng lại dọc'
+    note: '2026-12-16 merge 0b29b0f: distribution tiktok_full + khổ vertical_full 1080×1920 ≤600 s, dựng từ storyboard đã duyệt; hash cổng y khoa giữ nguyên khi đổi từ youtube_clips; QA dọc trước cổng; produce/cổng video/đóng gói/đăng một file dọc; lệnh healthvideo project set-distribution. Đã đổi 6 dự án PB sang tiktok_full (N01 về needs_production_revision). Dựng thật 12 khung dọc S21–S24 PB-N01'
     updated: '2026-12-16'
   - id: FX.23
     title: 'Thử astra 6.3: phân tích repo doorlessai/explainer-video, đề xuất cách dùng cho xưởng'
