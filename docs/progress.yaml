@@ -1746,3 +1746,9 @@ phases:
     owner: agy
     note: '2026-12-16 merge de56264: chất bám giữ khi có absorb/affinity/pass hoặc khi cảnh hiện nhãn của nó; nhãn Mao mạch dưới ống, có đường dẫn; nhãn Chất không bám chỉ vào tam giác; đã dựng khung thật S21–S24 (đầu/giữa/cuối) và xem; Vitest anatomy 209/209'
     updated: '2026-12-16'
+  - id: FX.21
+    title: 'Chế độ phân phối tiktok_full: dựng toàn bộ video 1080×1920 (≤10 phút), QA dọc trước cổng, gói đăng file dọc; chuyển PB-N01..N03, D01..D03 (bác sĩ duyệt 16/12)'
+    status: doing
+    owner: agy
+    note: 'Đang giao: distribution mới dùng storyboard đã duyệt, không đổi hash cổng y khoa; PB-N01 dựng lại dọc'
+    updated: '2026-12-16'
