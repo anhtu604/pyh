@@ -1698,3 +1698,9 @@ phases:
     owner: claude
     note: '2026-12-15: hướng tự mở theo hash code bị bỏ (agy chỉ ra: lỗi chưa phân loại là code_defect, phải qua phiếu dev). Gốc thật: phiếu dev chỉ mở ở lượt runner kế tiếp (runner.py:3997); khi xưởng nền tắt, cửa sổ dự án điều phối trực tiếp thì không có phiếu để dev lead đóng kèm commit, chỉ còn bác sĩ bấm. Việc sau: lệnh cho dev lead mở phiếu cho hold hiện tại bằng hàm của xưởng'
     updated: '2026-12-15'
+  - id: FX.15
+    title: 'Lỗi trình bày R5 sau cổng y khoa (ScaleChain rỗng) không được giao ai sửa (PYH-006 Lỗi 7)'
+    status: doing
+    owner: codex
+    note: '2026-12-16 codex Sol trên nhánh fix/fx15: giao revise_product storyboard_director đúng phạm vi shot lỗi'
+    updated: '2026-12-16'
