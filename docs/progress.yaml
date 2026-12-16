@@ -1778,7 +1778,13 @@ phases:
     updated: '2026-12-16'
   - id: FX.26
     title: 'Yêu cầu sửa kịch bản (edit_script) bị từ chối khi dự án ở needs_production_revision (PB-N01 sau FX.21 không thêm được cảnh mở đầu FX.22)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Cho edit_script đi từ needs_production_revision sang needs_medical_revision (bỏ hiệu lực duyệt y khoa như các state sau cổng); test bằng trạng thái thật của PB-N01'
+    note: '2026-12-16 merge 43f5252: edit_script ở needs_production_revision mở lại cổng y khoa (dời cả hai duyệt sang superseded); nguồn sửa tự động không được huỷ duyệt y khoa ở state đang dựng, chỉ doctor-escalation. Nút PIN mở lại cổng là FX.27'
+    updated: '2026-12-16'
+  - id: FX.27
+    title: 'Nút "Mở lại cổng y khoa" (PIN) không chạy ở needs_production_revision: gate_review chưa coi trạng thái này là đã qua cổng y khoa'
+    status: todo
+    owner: agy
+    note: 'Điều phối chốt 16/12: việc riêng sau FX.26; chỉ khi bác sĩ gõ PIN, không mở đường duyệt nào, test cả production_in_progress và needs_production_revision'
     updated: '2026-12-16'
