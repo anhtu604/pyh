@@ -1710,6 +1710,18 @@ phases:
     owner: codex
     note: 'Bác sĩ 2026-12-16 cho thử astra một việc khó; nhánh fix/fx18-red-tests'
     updated: '2026-12-16'
+  - id: FX.19
+    title: 'revise_product chế độ parts sửa shot nhưng part vẫn invalid, không assemble; xưởng dựng và chấm lại storyboard cũ, cạn ngân sách (PYH-006 Lỗi 8)'
+    status: doing
+    owner: agy
+    note: 'Sửa phải validate + assemble trước khi dựng; part còn invalid thì trả agent phân cảnh, không dựng/chấm lại bản không đổi; nhánh fix/fx19-parts-assemble'
+    updated: '2026-12-16'
+  - id: FX.20
+    title: 'Bộ dựng: gộp trang StoryShot giữ thẻ cảnh trước, phụ đề 9:16 tách từ ghép, tiêu đề đầu trang 9:16 sai vùng an toàn, CreditCard quá ngắn (PYH-006 Lỗi 8)'
+    status: doing
+    owner: agy
+    note: 'Bốn lỗi bộ dựng storyboard không sửa được; nhánh fix/fx20-renderer-006'
+    updated: '2026-12-16'
   - id: FX.16
     title: 'IntestinalVitaminCAbsorption: đường dẫn nhãn "Tế bào hấp thu"/"Lòng ruột" chấm sai chỗ, mũi tên hấp thu hiện trước action absorb (PB-N01 PR1-01)'
     status: done
