@@ -1706,9 +1706,9 @@ phases:
     updated: '2026-12-16'
   - id: FX.18
     title: 'Thử codex gpt-6.3-astra: sửa gốc 3 test đỏ lâu nay (2 replay HIV, 1 hồi quy FLUX hội chẩn)'
-    status: doing
+    status: done
     owner: codex
-    note: 'Bác sĩ 2026-12-16 cho thử astra một việc khó; nhánh fix/fx18-red-tests'
+    note: '2026-12-16 merge 7b6ec9f: astra 20 phút, tự bisect ra 91d5adb, d1ddae9/44a11f4, 9d14820; cả ba là đổi hành vi có chủ đích nên chỉ sửa test, siết thêm kiểm (đúng bộ lỗi, đúng ảnh S09, dựng trước rồi mới duyệt hình). tests/replay 102/102'
     updated: '2026-12-16'
   - id: FX.19
     title: 'revise_product chế độ parts sửa shot nhưng part vẫn invalid, không assemble; xưởng dựng và chấm lại storyboard cũ, cạn ngân sách (PYH-006 Lỗi 8)'
