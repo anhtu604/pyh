@@ -1716,7 +1716,7 @@ phases:
     owner: agy
     note: 'Sửa phải validate + assemble trước khi dựng; part còn invalid thì trả agent phân cảnh, không dựng/chấm lại bản không đổi; nhánh fix/fx19-parts-assemble'
     updated: '2026-12-16'
-  - id: FX.20
+  - id: FX.18b
     title: 'Bộ dựng: gộp trang StoryShot giữ thẻ cảnh trước, phụ đề 9:16 tách từ ghép, tiêu đề đầu trang 9:16 sai vùng an toàn, CreditCard quá ngắn (PYH-006 Lỗi 8)'
     status: doing
     owner: agy
@@ -1740,7 +1740,7 @@ phases:
     owner: agy
     note: '2026-12-16 merge 4c3cd9b: cue sau (bind/absorb/affinity/pass) giữ lớp lỗ xốp, affinity/pass giữ chất bám; nhãn lọc theo lớp đang hiện (non_binding chỉ khi pass); test cue thật S21–S24; Vitest anatomy 208/208; phiếu b7979c87a299 đóng'
     updated: '2026-12-16'
-  - id: FX.20
+  - id: FX.18b
     title: 'ActivatedCharcoalAdsorption dựng thật S21–S24: chất bám chớp tắt đầu S22/S23, nhãn "Mao mạch" đè mao mạch, nhãn "Chất không bám" chỉ chỗ trống (PB-N01)'
     status: doing
     owner: agy
