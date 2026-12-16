@@ -8,6 +8,7 @@ import {
   CUE_ACTIONS,
   FOCUS_REGIONS,
   LABELS,
+  NON_BINDING_MOLECULES,
   labelsForCues,
 } from './ActivatedCharcoalAdsorption';
 
@@ -81,7 +82,7 @@ describe('ActivatedCharcoalAdsorption', () => {
     const expectedVisibleForSingleCue: Record<(typeof CUE_ACTIONS)[number], readonly string[]> = {
       pores: ['pores'],
       bind: ['pores', 'bind'],
-      absorb: ['pores', 'absorb'],
+      absorb: ['pores', 'bind', 'absorb'],
       affinity: ['pores', 'bind', 'affinity'],
       pass: ['pores', 'bind', 'pass'],
     };
@@ -147,6 +148,29 @@ describe('ActivatedCharcoalAdsorption', () => {
         expect(overlaps, `${id} overlaps ${otherId}`).toBe(false);
       }
     });
+
+    // Anchor capillary nằm ngoài hộp nhãn của chính nó và nằm trên dải mao mạch (|y - 490| <= 10, 64 <= x <= 268)
+    const cap = LABELS.capillary;
+    const [capAx, capAy] = cap.anchor;
+    const capAnchorInsideBox =
+      capAx >= cap.x &&
+      capAx <= cap.x + cap.width &&
+      capAy >= cap.y &&
+      capAy <= cap.y + cap.height;
+    expect(capAnchorInsideBox, 'capillary anchor must be outside its label box').toBe(false);
+    expect(Math.abs(capAy - 490)).toBeLessThanOrEqual(10);
+    expect(capAx).toBeGreaterThanOrEqual(64);
+    expect(capAx).toBeLessThanOrEqual(268);
+
+    // Anchor non_binding trùng tâm to của một phần tử trong NON_BINDING_MOLECULES (sai số <= 2)
+    const [nbAx, nbAy] = LABELS.non_binding.anchor;
+    const matchesNonBindingTarget = NON_BINDING_MOLECULES.some(
+      (m) => Math.hypot(nbAx - m.to[0], nbAy - m.to[1]) <= 2,
+    );
+    expect(
+      matchesNonBindingTarget,
+      'non_binding anchor must align with a NON_BINDING_MOLECULES target center',
+    ).toBe(true);
 
     const labeled = renderToStaticMarkup(
       <ActivatedCharcoalAdsorption
@@ -250,6 +274,18 @@ describe('ActivatedCharcoalAdsorption', () => {
     expect(cueOpacity(layerMarkup(s22, 'mucosal-absorption', 'affinity-comparison'), 'absorb')).toBeGreaterThan(0);
     expect(s22).not.toContain('data-label="non_binding"');
 
+    // Đầu cảnh S22: absorb mới bắt đầu (0.05), bind = 0 -> adsorbed-molecules vẫn opacity = 1
+    const s22Start = renderScene({pores: 0, bind: 0, absorb: 0.05, affinity: 0, pass: 0});
+    expect(
+      cueOpacity(layerMarkup(s22Start, 'adsorbed-molecules', 'mucosal-absorption'), 'bind'),
+    ).toBe(1);
+
+    // Đầu cảnh S23: bind = 0.05, affinity = 0.05 -> chất bám vẫn opacity = 1
+    const s23Start = renderScene({pores: 0, bind: 0.05, absorb: 0, affinity: 0.05, pass: 0});
+    expect(
+      cueOpacity(layerMarkup(s23Start, 'adsorbed-molecules', 'mucosal-absorption'), 'bind'),
+    ).toBe(1);
+
     // S23: pores + adsorbed molecules remain visible (opacity > 0), pores & adsorption labels on, no non_binding
     const s23 = renderScene(sceneCues.S23);
     const s23Pores = layerMarkup(s23, 'charcoal-pores', 'adsorbed-molecules');
@@ -316,5 +352,51 @@ describe('ActivatedCharcoalAdsorption', () => {
       expect(cueOpacity(undefinedSvg, action)).toBeGreaterThan(0);
     }
     expect(labelsForCues(allLabels, undefined)).toEqual(allLabels);
+  });
+
+  it('shows structural pores/adsorbed layers at opacity 1 when requested via visibleLabels even at zero cues', () => {
+    const zeroCues = {pores: 0, bind: 0, absorb: 0, affinity: 0, pass: 0};
+
+    const layerMarkup = (svg: string, layer: string, nextLayer: string): string => {
+      const pattern = new RegExp(
+        `<g[^>]*data-layer="${layer}"[^>]*>([\\s\\S]*?)<\\/g>\\s*<g[^>]*data-layer="${nextLayer}"`,
+      );
+      return svg.match(pattern)?.[1] ?? '';
+    };
+
+    const cueOpacity = (markup: string, cue: string): number => {
+      const match = markup.match(new RegExp(`<g[^>]*data-cue="${cue}"[^>]*opacity="([^"]+)"`));
+      return match ? Number(match[1]) : 0;
+    };
+
+    const withStructuralLabels = renderToStaticMarkup(
+      <ActivatedCharcoalAdsorption
+        state="diseased"
+        severity={0.8}
+        cueProgress={zeroCues}
+        visibleLabels={['charcoal', 'pores', 'adsorption']}
+      />,
+    );
+    expect(
+      cueOpacity(layerMarkup(withStructuralLabels, 'charcoal-pores', 'adsorbed-molecules'), 'pores'),
+    ).toBe(1);
+    expect(
+      cueOpacity(layerMarkup(withStructuralLabels, 'adsorbed-molecules', 'mucosal-absorption'), 'bind'),
+    ).toBe(1);
+    expect(withStructuralLabels).toContain('data-label="pores"');
+    expect(withStructuralLabels).toContain('data-label="adsorption"');
+
+    const charcoalOnly = renderToStaticMarkup(
+      <ActivatedCharcoalAdsorption
+        state="diseased"
+        severity={0.8}
+        cueProgress={zeroCues}
+        visibleLabels={['charcoal']}
+      />,
+    );
+    expect(charcoalOnly).not.toContain('data-cue="pores"');
+    expect(charcoalOnly).not.toContain('data-cue="bind"');
+    expect(charcoalOnly).not.toContain('data-label="pores"');
+    expect(charcoalOnly).not.toContain('data-label="adsorption"');
   });
 });

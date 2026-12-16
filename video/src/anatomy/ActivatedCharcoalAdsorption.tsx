@@ -24,6 +24,16 @@ export const FOCUS_REGIONS = {
   free_pool: {left: 44, top: 68, width: 472, height: 310},
 };
 
+/** Non-binding molecules (off-white/navy triangles): passing right past charcoal, staying free. */
+export const NON_BINDING_MOLECULES = [
+  {from: [64, 114], to: [88, 108]},
+  {from: [136, 98], to: [168, 96]},
+  {from: [224, 92], to: [260, 92]},
+  {from: [308, 86], to: [348, 88]},
+  {from: [406, 96], to: [446, 106]},
+  {from: [464, 116], to: [498, 134]},
+] as const;
+
 export const LABELS: DiagramLabels = {
   charcoal: {
     text: 'Hạt than hoạt tính',
@@ -65,10 +75,10 @@ export const LABELS: DiagramLabels = {
     text: 'Mao mạch',
     region: 'compare',
     x: 34,
-    y: 486,
+    y: 524,
     width: 148,
-    height: 36,
-    anchor: [164, 498],
+    height: 32,
+    anchor: [220, 490],
   },
   non_binding: {
     text: 'Chất không bám',
@@ -77,14 +87,17 @@ export const LABELS: DiagramLabels = {
     y: 34,
     width: 184,
     height: 36,
-    anchor: [174, 128],
+    anchor: NON_BINDING_MOLECULES[1].to,
   },
 };
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-const resolveCueLevels = (cueProgress?: Record<string, number>) => {
+const resolveCueLevels = (
+  cueProgress?: Record<string, number>,
+  visibleLabels: readonly string[] = [],
+) => {
   if (!cueProgress) {
     return {
       poresShown: 1,
@@ -100,14 +113,16 @@ const resolveCueLevels = (cueProgress?: Record<string, number>) => {
   const affinity = clamp01(cueProgress.affinity ?? 0);
   const pass = clamp01(cueProgress.pass ?? 0);
 
-  const poresShown =
-    rawPores > 0
-      ? rawPores
-      : rawBind > 0 || absorb > 0 || affinity > 0 || pass > 0
-        ? 1
-        : 0;
-  const bindShown =
-    rawBind > 0 ? rawBind : affinity > 0 || pass > 0 ? 1 : 0;
+  const poresShown = Math.max(
+    rawPores,
+    visibleLabels.includes('pores') || rawBind > 0 || absorb > 0 || affinity > 0 || pass > 0
+      ? 1
+      : 0,
+  );
+  const bindShown = Math.max(
+    rawBind,
+    visibleLabels.includes('adsorption') || absorb > 0 || affinity > 0 || pass > 0 ? 1 : 0,
+  );
 
   return {poresShown, bindShown, absorb, affinity, pass};
 };
@@ -116,7 +131,7 @@ export const labelsForCues = (
   visibleLabels: readonly string[],
   cueProgress?: Record<string, number>,
 ): string[] => {
-  const {poresShown, bindShown, absorb, pass} = resolveCueLevels(cueProgress);
+  const {poresShown, bindShown, absorb, pass} = resolveCueLevels(cueProgress, visibleLabels);
   return visibleLabels.filter((id) => {
     switch (id) {
       case 'charcoal':
@@ -233,16 +248,6 @@ const LOW_AFFINITY_LOOSE_BOUND = [
   [358, 376],
 ] as const;
 
-/** Non-binding molecules (off-white/navy triangles): passing right past charcoal, staying free. */
-const NON_BINDING_MOLECULES = [
-  {from: [64, 114], to: [88, 108]},
-  {from: [136, 98], to: [168, 96]},
-  {from: [224, 92], to: [260, 92]},
-  {from: [308, 86], to: [348, 88]},
-  {from: [406, 96], to: [446, 106]},
-  {from: [464, 116], to: [498, 134]},
-] as const;
-
 const diamondPoints = (cx: number, cy: number, r: number): string =>
   `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
 
@@ -259,7 +264,10 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
   // Không lặp, không dùng useCurrentFrame để tạo chuyển động liên tục.
   const loadLevel = state === 'diseased' ? clamp01(severity) : 0;
 
-  const {poresShown, bindShown, absorb, affinity, pass} = resolveCueLevels(cueProgress);
+  const {poresShown, bindShown, absorb, affinity, pass} = resolveCueLevels(
+    cueProgress,
+    visibleLabels,
+  );
 
   const poresEase = smoothstep(poresShown);
   const bindEase = smoothstep(bindShown);

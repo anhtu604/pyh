@@ -2385,12 +2385,12 @@
           "text": "Mao mạch",
           "region": "compare",
           "x": 34,
-          "y": 486,
+          "y": 524,
           "width": 148,
-          "height": 36,
+          "height": 32,
           "anchor": [
-            164,
-            498
+            220,
+            490
           ]
         },
         "non_binding": {
@@ -2401,8 +2401,8 @@
           "width": 184,
           "height": 36,
           "anchor": [
-            174,
-            128
+            168,
+            96
           ]
         }
       }
