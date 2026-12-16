@@ -1700,7 +1700,7 @@ phases:
     updated: '2026-12-16'
   - id: FX.15
     title: 'Lỗi trình bày R5 sau cổng y khoa (ScaleChain rỗng) không được giao ai sửa (PYH-006 Lỗi 7)'
-    status: doing
+    status: done
     owner: codex
-    note: '2026-12-16 codex Sol trên nhánh fix/fx15: giao revise_product storyboard_director đúng phạm vi shot lỗi'
+    note: '2026-12-16 merge 2d7df64: lỗi trình bày R5 sau cổng y khoa giao revise_product storyboard_director đúng 41 shot/20 cảnh của 006; incident dữ liệu có owner không còn decision None; 341 test đạt (2 replay HIV hỏng có sẵn)'
     updated: '2026-12-16'
