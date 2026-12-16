@@ -84,6 +84,58 @@ export const LABELS: DiagramLabels = {
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+const resolveCueLevels = (cueProgress?: Record<string, number>) => {
+  if (!cueProgress) {
+    return {
+      poresShown: 1,
+      bindShown: 1,
+      absorb: 1,
+      affinity: 1,
+      pass: 1,
+    };
+  }
+  const rawPores = clamp01(cueProgress.pores ?? 0);
+  const rawBind = clamp01(cueProgress.bind ?? 0);
+  const absorb = clamp01(cueProgress.absorb ?? 0);
+  const affinity = clamp01(cueProgress.affinity ?? 0);
+  const pass = clamp01(cueProgress.pass ?? 0);
+
+  const poresShown =
+    rawPores > 0
+      ? rawPores
+      : rawBind > 0 || absorb > 0 || affinity > 0 || pass > 0
+        ? 1
+        : 0;
+  const bindShown =
+    rawBind > 0 ? rawBind : affinity > 0 || pass > 0 ? 1 : 0;
+
+  return {poresShown, bindShown, absorb, affinity, pass};
+};
+
+export const labelsForCues = (
+  visibleLabels: readonly string[],
+  cueProgress?: Record<string, number>,
+): string[] => {
+  const {poresShown, bindShown, absorb, pass} = resolveCueLevels(cueProgress);
+  return visibleLabels.filter((id) => {
+    switch (id) {
+      case 'charcoal':
+        return true;
+      case 'pores':
+        return poresShown > 0;
+      case 'adsorption':
+        return bindShown > 0;
+      case 'absorption':
+      case 'capillary':
+        return absorb > 0;
+      case 'non_binding':
+        return pass > 0;
+      default:
+        return false;
+    }
+  });
+};
+
 const charcoalTones = fourTones(brand.charcoal);
 const tealTones = fourTones(brand.teal);
 const yellowTones = fourTones(brand.yellow);
@@ -207,14 +259,10 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
   // Không lặp, không dùng useCurrentFrame để tạo chuyển động liên tục.
   const loadLevel = state === 'diseased' ? clamp01(severity) : 0;
 
-  const pores = clamp01(cueProgress?.pores ?? 1);
-  const bind = clamp01(cueProgress?.bind ?? 1);
-  const absorb = clamp01(cueProgress?.absorb ?? 1);
-  const affinity = clamp01(cueProgress?.affinity ?? 1);
-  const pass = clamp01(cueProgress?.pass ?? 1);
+  const {poresShown, bindShown, absorb, affinity, pass} = resolveCueLevels(cueProgress);
 
-  const poresEase = smoothstep(pores);
-  const bindEase = smoothstep(bind);
+  const poresEase = smoothstep(poresShown);
+  const bindEase = smoothstep(bindShown);
   const absorbEase = smoothstep(absorb);
   const affinityEase = smoothstep(affinity);
   const passEase = smoothstep(pass);
@@ -419,7 +467,7 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
 
       {/* 4. Branching hollow pore cavities (open-mouthed notches + bright channels + thin dark walls) — cue: pores */}
       <g data-layer="charcoal-pores">
-        {pores > 0 && (
+        {poresShown > 0 && (
           <g data-cue="pores" opacity={poresEase}>
             {PORE_CAVITY_PATHS.map((d, idx) => (
               <path
@@ -447,15 +495,15 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
 
       {/* 5. Adsorbed high-affinity molecules (outer surface + inside bright pore cavities) — cue: bind */}
       <g data-layer="adsorbed-molecules">
-        {bind > 0 && (
+        {bindShown > 0 && (
           <g data-cue="bind" opacity={bindEase}>
             {/* Binding direction arrows into outer surface & open pore mouths */}
             <ProcessArrow
-              visible={bind > 0}
+              visible={bindShown > 0}
               d="M206 228 L236 228 M228 221 L236 228 L228 235"
             />
             <ProcessArrow
-              visible={bind > 0}
+              visible={bindShown > 0}
               d="M326 94 L331 118 M323 111 L331 118 L337 109"
             />
 
@@ -637,7 +685,10 @@ export const ActivatedCharcoalAdsorption: React.FC<OrganProps> = ({
         )}
       </g>
 
-      <DiagramAnnotations labels={LABELS} visibleLabels={visibleLabels} />
+      <DiagramAnnotations
+        labels={LABELS}
+        visibleLabels={labelsForCues(visibleLabels, cueProgress)}
+      />
     </svg>
   );
 };
