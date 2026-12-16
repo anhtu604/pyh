@@ -601,11 +601,88 @@ def test_reopen_refusal_writes_nothing(tmp_path: Path, kind, changed, resume, ma
     assert {p.relative_to(project): p.read_bytes() for p in project.rglob("*") if p.is_file()} == before
 
 
-def test_reopen_refuses_pre_gate_state(tmp_path: Path) -> None:
-    project = create_v2_project_fixture(tmp_path, state=WorkflowState.AWAITING_MEDICAL_REVIEW)
-    with pytest.raises(ValueError, match="awaiting_medical_review"):
+@pytest.mark.parametrize(
+    "state",
+    [WorkflowState.DRAFT_READY, WorkflowState.AWAITING_MEDICAL_REVIEW],
+)
+def test_reopen_refuses_pre_gate_state(tmp_path: Path, state: WorkflowState) -> None:
+    project = create_v2_project_fixture(tmp_path, state=state)
+    before = (project / "project.yaml").read_bytes()
+    with pytest.raises(ValueError, match=state.value):
         reopen_gate(project, GateKind.MEDICAL, reviewer=REVIEWER, reason="Revise",
                     changed=["script/script.yaml"], resume_state=WorkflowState.DRAFT_READY, now=NOW)
+    assert (project / "project.yaml").read_bytes() == before
+    assert not (project / "revisions/001/reviews/medical").exists()
+
+
+def _project_in_production_state(tmp_path: Path, state: WorkflowState) -> Path:
+    project = _approved_project(tmp_path)
+    manifest = ProjectManifestV2.model_validate(read_yaml(project / "project.yaml"))
+    context = TransitionContext(
+        active_revision="001",
+        current_input_hash="0" * 64,
+        validated_artifacts=frozenset({MEDICAL_APPROVAL_ARTIFACT}),
+    )
+    manifest = transition_v2(manifest, WorkflowState.PRODUCTION_IN_PROGRESS, context)
+    if state is WorkflowState.NEEDS_PRODUCTION_REVISION:
+        manifest = transition_v2(
+            manifest,
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            TransitionContext(
+                active_revision="001",
+                current_input_hash="0" * 64,
+                validated_artifacts=frozenset(),
+            ),
+            reason_code="distribution_changed",
+            resume_state=WorkflowState.PRODUCTION_IN_PROGRESS,
+            entered_at=NOW,
+        )
+    write_yaml_atomic(project / "project.yaml", manifest.model_dump(mode="json"))
+    return project
+
+
+@pytest.mark.parametrize(
+    "state",
+    [WorkflowState.PRODUCTION_IN_PROGRESS, WorkflowState.NEEDS_PRODUCTION_REVISION],
+)
+def test_reopen_allows_production_in_progress_and_needs_production_revision(
+    tmp_path: Path, state: WorkflowState,
+) -> None:
+    from healthvideo.domain.state_graph import _POST_MEDICAL_GATE_STATES
+
+    assert WorkflowState.NEEDS_PRODUCTION_REVISION not in _POST_MEDICAL_GATE_STATES
+
+    project = _project_in_production_state(tmp_path, state)
+    revision = project / "revisions/001"
+    approval_path = revision / MEDICAL_APPROVAL_ARTIFACT
+    old_bytes = approval_path.read_bytes()
+    prior_hashes = read_yaml(approval_path)["artifact_hashes"]
+
+    # Non-medical artifact changes are still refused from both states without mutation.
+    before_manifest = (project / "project.yaml").read_bytes()
+    with pytest.raises(ValueError, match="medical re-review: video"):
+        reopen_gate(
+            project, GateKind.MEDICAL, reviewer=REVIEWER, reason="Chỉnh render",
+            changed=["renders/video.mp4"], resume_state=WorkflowState.DRAFT_READY, now=NOW,
+        )
+    assert (project / "project.yaml").read_bytes() == before_manifest
+    assert approval_path.read_bytes() == old_bytes
+
+    record = reopen_gate(
+        project, GateKind.MEDICAL, reviewer=REVIEWER, reason="Sửa kịch bản sau đổi phân phối",
+        changed=["script/script.yaml"], resume_state=WorkflowState.DRAFT_READY, now=NOW,
+    )
+    manifest = ProjectManifestV2.model_validate(read_yaml(project / "project.yaml"))
+    assert record.from_state is state
+    assert record.resume_state is WorkflowState.DRAFT_READY
+    assert record.prior_approval_hashes == prior_hashes
+    assert manifest.state is WorkflowState.NEEDS_MEDICAL_REVISION
+    assert manifest.side_state is not None
+    assert manifest.side_state.resume_state is WorkflowState.DRAFT_READY
+    assert manifest.side_state.reason_code.startswith("medical_reopen:")
+    assert not approval_path.exists()
+    assert (revision / record.superseded_approvals["medical"]).read_bytes() == old_bytes
+    assert len(list((revision / "reviews/medical").glob("*-reopened.yaml"))) == 1
 
 
 def test_reopen_resume_resubmit_and_approve(tmp_path: Path) -> None:

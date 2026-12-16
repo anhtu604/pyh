@@ -351,6 +351,95 @@ def test_reopen_refuses_reviews_junction_before_any_external_mutation(project):
     assert {p.relative_to(outside): p.read_bytes() for p in outside.rglob('*') if p.is_file()} == before
 
 
+@pytest.mark.parametrize('state_name', ['production_in_progress', 'needs_production_revision'])
+def test_reopen_dashboard_allows_production_states_and_enforces_pin(project, state_name):
+    from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
+    from healthvideo.domain.state_graph import TransitionContext, transition_v2
+
+    root, project_dir = project
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+    manifest = ProjectManifestV2.model_validate(read_yaml(project_dir / 'project.yaml'))
+    manifest = transition_v2(
+        manifest,
+        WorkflowState.PRODUCTION_IN_PROGRESS,
+        TransitionContext(
+            active_revision='001',
+            current_input_hash='0' * 64,
+            validated_artifacts=frozenset({'reviews/medical-approval.yaml'}),
+        ),
+    )
+    if state_name == 'needs_production_revision':
+        manifest = transition_v2(
+            manifest,
+            WorkflowState.NEEDS_PRODUCTION_REVISION,
+            TransitionContext(
+                active_revision='001',
+                current_input_hash='0' * 64,
+                validated_artifacts=frozenset(),
+            ),
+            reason_code='distribution_changed',
+            resume_state=WorkflowState.PRODUCTION_IN_PROGRESS,
+            entered_at=now,
+        )
+    write_yaml_atomic(project_dir / 'project.yaml', manifest.model_dump(mode='json'))
+
+    rev = project_dir / 'revisions/001'
+    approval_path = rev / 'reviews/medical-approval.yaml'
+    old_approval = approval_path.read_bytes()
+    before_manifest = (project_dir / 'project.yaml').read_bytes()
+    server = SimpleNamespace(root=root, limiter=dashboard.PinLimiter())
+    route = ['api', 'project', project_dir.name, 'reopen']
+    base_body = {
+        'expected_revision': '001',
+        'reviewer': 'Fixture doctor',
+        'reason': 'Sửa kịch bản sau đổi phân phối',
+        'changed': ['script/script.yaml'],
+        'confirmed': True,
+    }
+
+    for bad_body in (base_body, {**base_body, 'pin': ''}, {**base_body, 'pin': '000000'}):
+        with pytest.raises(PermissionError, match='PIN'):
+            ops.post_route(server, route, bad_body)
+        assert (project_dir / 'project.yaml').read_bytes() == before_manifest
+        assert approval_path.read_bytes() == old_approval
+        assert not (rev / 'reviews/medical').exists()
+
+    result = ops.post_route(server, route, {**base_body, 'pin': '918273'})
+    assert result['from_state'] == state_name
+    updated = read_yaml(project_dir / 'project.yaml')
+    assert updated['state'] == 'needs_medical_revision'
+    assert updated['side_state']['resume_state'] == 'draft_ready'
+    assert not approval_path.exists()
+    superseded = list((rev / 'reviews/medical').glob('*-superseded-approval.yaml'))
+    assert len(superseded) == 1
+    assert superseded[0].read_bytes() == old_approval
+
+
+def test_reopen_dashboard_refuses_pre_gate_state_even_with_valid_pin(tmp_path, monkeypatch):
+    from healthvideo.approver_pin import set_pin
+
+    pin = tmp_path / 'config/pin.json'
+    set_pin('918273', path=pin)
+    monkeypatch.setattr(dashboard, 'pin_path', lambda: pin)
+    monkeypatch.setattr(dashboard, 'reviewer_name', lambda: '')
+    monkeypatch.setattr(ops.factory, 'running_pid', lambda _: None)
+    draft_project = create_v2_project_fixture(tmp_path / 'projects', state='draft_ready')
+    before_manifest = (draft_project / 'project.yaml').read_bytes()
+    with pytest.raises(ValueError, match='draft_ready'):
+        ops.reopen_project(
+            tmp_path,
+            draft_project.name,
+            expected_revision='001',
+            reviewer='Fixture doctor',
+            reason='Thử mở lại trước cổng',
+            changed=['script/script.yaml'],
+            limiter=dashboard.PinLimiter(),
+            pin='918273',
+        )
+    assert (draft_project / 'project.yaml').read_bytes() == before_manifest
+    assert not (draft_project / 'revisions/001/reviews/medical').exists()
+
+
 @pytest.mark.parametrize('slug', ['../escape', 'C:/secret', 'a\\b'])
 def test_project_traversal(tmp_path, slug):
     with pytest.raises((ValueError, LookupError)):

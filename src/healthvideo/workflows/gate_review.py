@@ -424,6 +424,9 @@ _GATE_SIDE_STATE: dict[GateKind, WorkflowState] = {
     GateKind.MEDICAL: WorkflowState.NEEDS_MEDICAL_REVISION,
     GateKind.VIDEO: WorkflowState.NEEDS_PRODUCTION_REVISION,
 }
+_MEDICAL_REOPENABLE_STATES: frozenset[WorkflowState] = _POST_MEDICAL_GATE_STATES | {
+    WorkflowState.NEEDS_PRODUCTION_REVISION,
+}
 
 
 def check_revision_posts(
@@ -2439,7 +2442,7 @@ def reopen_gate(
     if kind is not GateKind.MEDICAL:
         raise ValueError("only the medical gate can be reopened")
     project = _load_project(project_dir)
-    if project.state not in _POST_MEDICAL_GATE_STATES:
+    if project.state not in _MEDICAL_REOPENABLE_STATES:
         raise ValueError(f"medical reopen is not allowed from {project.state.value}")
     if not changed:
         raise ValueError("changed artifacts must be nonempty")
