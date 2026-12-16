@@ -1758,3 +1758,9 @@ phases:
     owner: codex
     note: 'Astra clone vào cache/external, chỉ đọc và viết báo cáo phù hợp/giấy phép/cách tích hợp; chưa cài hay chạy code của repo'
     updated: '2026-12-16'
+  - id: FX.22
+    title: 'Series PB: cảnh mở đầu "mẹo sai" 3–5 s (người mách mẹo + dấu SAI), luật người viết/storyboard, kiểm tự động, thành phần MythOpener 16:9 và dọc (bác sĩ duyệt 16/12)'
+    status: doing
+    owner: agy
+    note: 'Đã ghi quyết định vào doctor-feedback; brief sẵn, giao ngay khi FX.21 merge (sửa chung file storyboard/types)'
+    updated: '2026-12-16'
