@@ -739,6 +739,19 @@ def ticket_list(root: Root = Path(".")) -> None:
         typer.echo(f"{ticket['id']}  {ticket.get('slug', '')}  {ticket.get('cause', '')}")
 
 
+@ticket_app.command("open")
+def ticket_open(slug: str, *, root: Root = Path(".")) -> None:
+    """Mở phiếu kỹ thuật cho hold sự cố hiện hành của dự án khi quyết định là ticket."""
+    from healthvideo.workflows.incidents import open_ticket_for_hold
+
+    try:
+        ticket_id = open_ticket_for_hold(root, slug)
+    except (OSError, ValueError) as error:
+        _echo_error(error)
+        raise typer.Exit(1) from None
+    typer.echo(ticket_id)
+
+
 @ticket_app.command("close")
 def ticket_close(ticket_id: str, *, commit: Annotated[str | None, typer.Option("--commit")] = None,
                  assets: Annotated[bool, typer.Option("--assets", help="Dùng hình mới để đóng phiếu dựng hình")] = False,

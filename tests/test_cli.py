@@ -755,7 +755,7 @@ def test_public_command_surface():
         ("review",): {"open", "approve", "reject", "reopen", "set-pin"},
         ("research",): {"rescore"},
         ("evidence",): {"elsevier-search", "elsevier-abstract"},
-        ("ticket",): {"list", "close", "requeue-assets"},
+        ("ticket",): {"list", "open", "close", "requeue-assets"},
         ("incidents",): {"reclassify"},
         ("quota",): {"restore"},
     }

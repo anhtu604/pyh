@@ -156,8 +156,137 @@ def validation_error(
                                             message, evidence, details))
 
 
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[3]
+
+
+def _strip_win_extended_prefix(text: str) -> str:
+    return re.sub(r"^\\\\\?\\([A-Za-z]:)", r"\1", text)
+
+
+def _path_regex(base: Path) -> re.Pattern[str]:
+    parts = base.parts
+    if not parts:
+        return re.compile(r"(?!)")
+    sep = r"(?:\\\\|\\|/)"
+    escaped: list[str] = []
+    for idx, part in enumerate(parts):
+        cleaned = part.rstrip("\\/")
+        if idx == 0 and part in ("\\", "/"):
+            escaped.append(sep)
+        else:
+            escaped.append(re.escape(cleaned))
+    if len(parts) == 1:
+        pattern = escaped[0]
+    elif parts[0] in ("\\", "/"):
+        pattern = escaped[0] + sep.join(escaped[1:])
+    else:
+        pattern = sep.join(escaped)
+    flags = re.IGNORECASE if sys.platform == "win32" else 0
+    return re.compile(pattern, flags)
+
+
+def _format_evidence_path(raw: object, *, root: Path | None = None) -> str | None:
+    if raw is None:
+        return None
+    text = os.fsdecode(raw) if isinstance(raw, bytes) else str(raw)
+    text = _strip_win_extended_prefix(text.strip())
+    if not text:
+        return None
+    try:
+        candidate = Path(text).resolve(strict=False)
+    except (OSError, ValueError):
+        return _scrub_paths_in_text(text, root=root)
+    roots: list[Path] = []
+    if root is not None:
+        roots.append(root.resolve(strict=False))
+    else:
+        for base in (Path.cwd(), _repo_root()):
+            resolved = base.resolve(strict=False)
+            if resolved not in roots:
+                roots.append(resolved)
+    for base in roots:
+        if candidate.is_relative_to(base):
+            rel = candidate.relative_to(base).as_posix()
+            return rel or "."
+    try:
+        home = Path.home().resolve(strict=False)
+    except (OSError, RuntimeError):
+        home = None
+    if home is not None and candidate.is_relative_to(home):
+        rel = candidate.relative_to(home).as_posix()
+        return f"~/{rel}" if rel else "~"
+    return candidate.as_posix()
+
+
+def _scrub_paths_in_text(text: str, *, root: Path | None = None) -> str:
+    if not text:
+        return text
+    cleaned = text
+    roots: list[Path] = []
+    if root is not None:
+        roots.append(root.resolve(strict=False))
+    else:
+        for base in (Path.cwd(), _repo_root()):
+            resolved = base.resolve(strict=False)
+            if resolved not in roots:
+                roots.append(resolved)
+    sep = r"(?:\\\\|\\|/)"
+    for base in roots:
+        pattern = _path_regex(base)
+        cleaned = re.sub(pattern.pattern + sep, "", cleaned, flags=pattern.flags)
+        cleaned = pattern.sub(".", cleaned)
+    try:
+        home = Path.home().resolve(strict=False)
+    except (OSError, RuntimeError):
+        home = None
+    if home is not None:
+        cleaned = _path_regex(home).sub("~", cleaned)
+    return cleaned
+
+
+def _unclassified_evidence(exc: BaseException, *, root: Path | None = None) -> tuple[str, ...]:
+    from healthvideo.workflows.production_retry import _sanitize_reason
+
+    items: list[str] = []
+    frames: list[str] = []
+    origin = None
+    tb = exc.__traceback__
+    while tb is not None:
+        origin = tb
+        frame = tb.tb_frame
+        module_name = frame.f_globals.get("__name__")
+        if not module_name:
+            module_name = _format_evidence_path(frame.f_code.co_filename, root=root) or frame.f_code.co_filename
+        frames.append(f"{module_name}:{frame.f_code.co_name}:{tb.tb_lineno}")
+        tb = tb.tb_next
+    items.extend(frames[-5:])
+
+    clean_message = _scrub_paths_in_text(_sanitize_reason(exc), root=root)
+    if clean_message:
+        items.append(f"message: {clean_message}")
+
+    if isinstance(exc, OSError):
+        recorded_paths = False
+        for attr in ("filename", "filename2"):
+            formatted = _format_evidence_path(getattr(exc, attr, None), root=root)
+            if formatted:
+                items.append(f"{attr}: {formatted}")
+                recorded_paths = True
+        if not recorded_paths and origin is not None:
+            frame_locals = origin.tb_frame.f_locals
+            for name in ("src", "dst", "path", "filename", "target"):
+                val = frame_locals.get(name)
+                if isinstance(val, (os.PathLike, str)) and str(val).strip():
+                    formatted = _format_evidence_path(val, root=root)
+                    if formatted:
+                        items.append(f"{name}: {formatted}")
+
+    return tuple(items)
+
+
 def classify_exception(
-    exc: BaseException, *, revision: str, station: str, input_hash: str = "",
+    exc: BaseException, *, revision: str, station: str, input_hash: str = "", root: Path | None = None,
 ) -> Incident:
     from healthvideo.workflows.production_retry import _sanitize_reason
 
@@ -180,13 +309,23 @@ def classify_exception(
     else:
         frame = origin.tb_frame
         location = f"{frame.f_globals.get('__name__', frame.f_code.co_filename)}:{frame.f_code.co_name}"
-    return Incident(revision, station, f"unclassified.{type(current).__name__}",
-                    Target(field=location), input_hash, "code_defect", _sanitize_reason(current))
+    return Incident(
+        revision,
+        station,
+        f"unclassified.{type(current).__name__}",
+        Target(field=location),
+        input_hash,
+        "code_defect",
+        _sanitize_reason(current),
+        _unclassified_evidence(current, root=root),
+    )
 
 
-def exception_incident(exc: BaseException, *, revision: str, station: str, input_hash: str = "") -> Incident:
+def exception_incident(
+    exc: BaseException, *, revision: str, station: str, input_hash: str = "", root: Path | None = None,
+) -> Incident:
     """Bind runtime context where the runner or retry ledger persists a failure."""
-    failure = classify_exception(exc, revision=revision, station=station, input_hash=input_hash)
+    failure = classify_exception(exc, revision=revision, station=station, input_hash=input_hash, root=root)
     return replace(failure, revision=failure.revision or revision, input_hash=failure.input_hash or input_hash)
 
 
@@ -1712,6 +1851,52 @@ def open_ticket(root: Path, slug: str, incident: Incident, *, cause: str,
             }
         write_yaml_atomic(path, payload)
     return path
+
+
+def _active_revision_for_project(root: Path, slug: str) -> str:
+    project_yaml = root / "projects" / slug / "project.yaml"
+    if not project_yaml.is_file():
+        raise ValueError(f"Không tìm thấy hồ sơ dự án: {project_yaml}")
+    manifest = read_yaml(project_yaml)
+    raw_rev = manifest.get("active_revision", manifest.get("revision")) if isinstance(manifest, Mapping) else None
+    if raw_rev is None:
+        raise ValueError(f"Dự án {slug} chưa có active_revision.")
+    return f"{raw_rev:03d}" if type(raw_rev) is int else str(raw_rev).strip()
+
+
+def open_ticket_for_hold(root: Path, slug: str) -> str:
+    """Open (or reuse) a dev ticket for the project's active hold incident when policy requires ``ticket``."""
+    from healthvideo.workflows import holds
+
+    _logs(root, slug)
+    active_revision = _active_revision_for_project(root, slug)
+    hold_path = holds.path_for(root, slug)
+    incident: Incident | None = None
+    for section in ("production", "block"):
+        record = holds.read(hold_path, section)
+        if isinstance(record, Mapping) and isinstance(record.get("incident"), Mapping):
+            candidate = incident_from_data(dict(record["incident"]))
+            if candidate.revision == active_revision:
+                incident = candidate
+                break
+    if incident is None:
+        raise ValueError(f"Không có hold sự cố hiện hành ở revision {active_revision} cho dự án {slug}.")
+    decision = preview_decision(root, slug, incident, dispatch=True)
+    if decision.action != "ticket":
+        raise ValueError(
+            f"Sự cố hiện hành có quyết định '{decision.action}' (không phải 'ticket'): {decision.reason}"
+        )
+    key = incident.key()
+    existing = next(
+        (ticket for ticket in open_tickets(root) if ticket.get("slug") == slug and ticket["incident_key"] == key),
+        None,
+    )
+    if existing is not None:
+        return str(existing["id"])
+    cause = incident.message or decision.reason
+    files = (incident.target.file,) if incident.target.file else ()
+    path = open_ticket(root, slug, incident, cause=cause, files=files)
+    return path.stem
 
 
 def _canonical_target_dict(raw: object) -> dict[str, str | None]:
