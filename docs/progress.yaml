@@ -1823,3 +1823,9 @@ phases:
     owner: agy
     note: '2026-12-17 merge 4055544a: bước posts chặn background_prompt chuỗi trần có " #" và prompt cụt/quá ngắn; vòng Trạm 12 trượt còn issue posts fixable thì đi revise_product; posts/thumbnail đã sửa được đúng một lượt chấm lại ngoài hạn mức theo hash (render, posts, thumbnail). Thử trên dữ liệu thật PB-N01: next_product_action = product_review. 445 test liên quan đạt, Ruff sạch.'
     updated: '2026-12-17'
+  - id: FX.34
+    title: 'PB-N01 lên cổng video khi Trạm 12 chưa ĐẠT; hold conference_unresolved PR1-01 "chưa có vai nào được phép sửa đích này" (đích rỗng) với issue posts'
+    status: todo
+    owner: claude
+    note: '2026-12-17 18:19: healthvideo produce (code trước FX.33) sinh lại thumbnail rồi tự submit_video vì product 3/3 hết và cảnh báo đủ điều kiện; FX.33 đã chặn đường này cho lần sau. Còn: conference không tìm ra vai sửa cho issue at=posts (target rỗng) dù posts thuộc phạm vi revise_product. Đưa dự án ra khỏi cổng video là quyết định của bác sĩ.'
+    updated: '2026-12-17'
