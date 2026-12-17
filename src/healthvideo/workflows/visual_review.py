@@ -7,8 +7,8 @@ import re
 import shutil
 import subprocess
 import time
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import replace
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -52,6 +52,10 @@ RETIRED_NEEDS_ASSETS = 'reviews/visual/retired-needs-assets.yaml'
 REJECTED_CANDIDATES = 'reviews/visual/rejected-candidates.yaml'
 TICKET_REPLACEMENTS_DIR = 'reviews/visual/ticket-replacements'
 MAX_REGENERATIONS = 2
+# FX.28 (2026-12-17): PYH-006 rev 001 (146 ảnh / 68 asset) vượt ngưỡng 900 s của agy,
+# còn lượt ≤ 30 ảnh hoàn tất < 600 s. Giới hạn 40 ảnh/lần gọi để chia lô tuần tự trong
+# cùng một vòng chấm mà không tăng timeout hay đổi ngân sách review_budget.
+VISUAL_REVIEW_MAX_IMAGES_PER_CALL = 40
 EXHAUSTED_CODE = 'needs_asset.visual_exhausted'
 EXHAUSTED_CODES = frozenset({EXHAUSTED_CODE, 'needs_new_visual.exhausted'})
 CONTACT_SHEET_TIMEOUT = 15 * 60  # Decode the full video and sample every scene/beat.
@@ -421,7 +425,7 @@ def review_complete(root: Path) -> bool:
     return all_locked or complete
 
 
-def prepare_stale_review(root: Path) -> str:
+def prepare_stale_review(root: Path, *, asset_paths: Collection[str] | None = None) -> str:
     """Prepare the candidate review and retire any consumed stale report."""
     if not (root / CANDIDATES).is_file():
         return ''
@@ -441,21 +445,453 @@ def prepare_stale_review(root: Path) -> str:
             write_yaml_atomic(root / CANDIDATES, data)
     if not data.get('stale_review_count'):
         return multi_image_note
+    target_assets = (
+        [asset for asset in data['assets'] if asset['path'] in asset_paths]
+        if asset_paths is not None
+        else data['assets']
+    )
     selections = [
         {'scenes': asset['scenes'], 'decision': 'select' if asset.get('selected') else 'reject',
          'asset_path': asset['path'], 'selected': asset.get('selected'), 'locked': bool(asset.get('locked'))}
-        for asset in data['assets']
+        for asset in target_assets
     ]
+    scope_phrase = (
+        'Phải mở lại mọi candidate của lô này và mọi contact sheet hiện tại; '
+        'báo cáo đủ mọi cảnh của lô này, kể cả cảnh đã có selected/fallback. '
+        if asset_paths is not None
+        else 'Phải mở lại mọi candidate và contact sheet hiện tại; báo cáo đủ mọi cảnh, '
+        'kể cả cảnh đã có selected/fallback. '
+    )
     return (
         multi_image_note
         + 'Báo cáo cũ lệch chỉ mục: đây là ngoại lệ cho quy tắc bỏ qua cảnh đã chọn. '
-        'Phải mở lại mọi candidate và contact sheet hiện tại; báo cáo đủ mọi cảnh, '
-        'kể cả cảnh đã có selected/fallback. Đối chiếu đường dẫn trong chỉ mục hiện tại, '
+        + scope_phrase
+        + 'Đối chiếu đường dẫn trong chỉ mục hiện tại, '
         'không sao chép báo cáo cũ. Giữ nguyên ảnh đã chọn, đặc biệt ảnh locked; '
         'nếu phát hiện lỗi an toàn, ghi blocking_safety và dừng, không chọn cho xong. '
         'Ghi reason, layout_issues và inspected_images trung thực. Quyết định cần đối chiếu:\n'
         + json.dumps(selections, ensure_ascii=False)
     )
+
+
+@dataclass(frozen=True)
+class InspectionBatch:
+    """One sequential agent call inside a single visual_review round."""
+
+    index: int
+    total: int
+    assets: tuple[Mapping[str, Any], ...]
+    candidate_paths: tuple[str, ...]
+    contact_sheet_paths: tuple[str, ...]
+
+    @property
+    def image_paths(self) -> tuple[str, ...]:
+        seen: set[str] = set()
+        ordered: list[str] = []
+        for rel in (*self.candidate_paths, *self.contact_sheet_paths):
+            if rel not in seen:
+                seen.add(rel)
+                ordered.append(rel)
+        return tuple(ordered)
+
+    @property
+    def image_count(self) -> int:
+        return len(self.image_paths)
+
+    @property
+    def asset_paths(self) -> frozenset[str]:
+        return frozenset(
+            asset['path']
+            for asset in self.assets
+            if isinstance(asset.get('path'), str)
+        )
+
+
+def _contact_sheet_paths(data: Mapping[str, Any]) -> list[str]:
+    raw_sheets = data.get('contact_sheets')
+    if isinstance(raw_sheets, list) and raw_sheets:
+        sheets = raw_sheets
+    elif isinstance(data.get('contact_sheet'), Mapping):
+        sheets = [data['contact_sheet']]
+    else:
+        return []
+    seen: set[str] = set()
+    paths: list[str] = []
+    for sheet in sheets:
+        if not isinstance(sheet, Mapping):
+            continue
+        rel = sheet.get('path')
+        if isinstance(rel, str) and rel.strip() and rel not in seen:
+            seen.add(rel)
+            paths.append(rel)
+    return paths
+
+
+def _pending_inspection_assets(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    include_all = bool(data.get('stale_review_count'))
+    return [
+        asset
+        for asset in (data.get('assets') or ())
+        if isinstance(asset, Mapping)
+        and (include_all or (not asset.get('selected') and not asset.get('fallback')))
+    ]
+
+
+def _asset_candidate_paths(asset: Mapping[str, Any]) -> list[str]:
+    seen: set[str] = set()
+    paths: list[str] = []
+    for candidate in asset.get('candidates') or ():
+        if not isinstance(candidate, Mapping):
+            continue
+        rel = candidate.get('path')
+        if isinstance(rel, str) and rel.strip() and rel not in seen:
+            seen.add(rel)
+            paths.append(rel)
+    return paths
+
+
+def required_inspection_paths(root: Path, data: Mapping[str, Any] | None = None) -> set[str]:
+    """Return the exact relative image paths required in inspected_images for this round."""
+    if data is None:
+        index_path = root / CANDIDATES
+        if not index_path.is_file():
+            return set()
+        data = read_yaml(index_path)
+    if not isinstance(data, Mapping):
+        return set()
+    pending = _pending_inspection_assets(data)
+    candidate_paths = {rel for asset in pending for rel in _asset_candidate_paths(asset)}
+    return candidate_paths | set(_contact_sheet_paths(data))
+
+
+def plan_inspection_batches(
+    root: Path,
+    data: Mapping[str, Any] | None = None,
+    *,
+    max_images: int = VISUAL_REVIEW_MAX_IMAGES_PER_CALL,
+) -> list[InspectionBatch]:
+    """Split pending visual_review assets into sequential batches capped at max_images per call."""
+    if max_images < 1:
+        raise ValueError('VISUAL_REVIEW_MAX_IMAGES_PER_CALL must be >= 1')
+    if data is None:
+        index_path = root / CANDIDATES
+        if not index_path.is_file():
+            return []
+        data = read_yaml(index_path)
+    if not isinstance(data, Mapping):
+        return []
+    pending = _pending_inspection_assets(data)
+    sheet_paths = tuple(_contact_sheet_paths(data))
+    if not pending:
+        if not sheet_paths:
+            return []
+        return [
+            InspectionBatch(
+                index=1,
+                total=1,
+                assets=(),
+                candidate_paths=(),
+                contact_sheet_paths=sheet_paths,
+            )
+        ]
+    all_required = required_inspection_paths(root, data)
+    if len(all_required) <= max_images:
+        ordered_cands: list[str] = []
+        seen_cands: set[str] = set()
+        for asset in pending:
+            for rel in _asset_candidate_paths(asset):
+                if rel not in seen_cands:
+                    seen_cands.add(rel)
+                    ordered_cands.append(rel)
+        return [
+            InspectionBatch(
+                index=1,
+                total=1,
+                assets=tuple(pending),
+                candidate_paths=tuple(ordered_cands),
+                contact_sheet_paths=sheet_paths,
+            )
+        ]
+    sheet_set = set(sheet_paths)
+    chunks: list[tuple[list[Mapping[str, Any]], list[str]]] = []
+    cur_assets: list[Mapping[str, Any]] = []
+    cur_cands: list[str] = []
+    cur_cand_set: set[str] = set()
+    for asset in pending:
+        asset_cands = _asset_candidate_paths(asset)
+        proposed_total = len((cur_cand_set | set(asset_cands)) | sheet_set)
+        if cur_assets and proposed_total > max_images:
+            chunks.append((cur_assets, cur_cands))
+            cur_assets = []
+            cur_cands = []
+            cur_cand_set = set()
+        cur_assets.append(asset)
+        for rel in asset_cands:
+            if rel not in cur_cand_set:
+                cur_cand_set.add(rel)
+                cur_cands.append(rel)
+    if cur_assets:
+        chunks.append((cur_assets, cur_cands))
+    total = len(chunks)
+    return [
+        InspectionBatch(
+            index=idx + 1,
+            total=total,
+            assets=tuple(assets_chunk),
+            candidate_paths=tuple(cands_chunk),
+            contact_sheet_paths=sheet_paths,
+        )
+        for idx, (assets_chunk, cands_chunk) in enumerate(chunks)
+    ]
+
+
+def inspection_prompt_parts(
+    root: Path,
+    data: Mapping[str, Any] | None = None,
+    *,
+    batch: InspectionBatch | None = None,
+    max_images: int = VISUAL_REVIEW_MAX_IMAGES_PER_CALL,
+) -> tuple[str, str]:
+    """Return (top_header, scope_section) listing the exact images to open in this call."""
+    if data is None:
+        index_path = root / CANDIDATES
+        if not index_path.is_file():
+            return '', ''
+        data = read_yaml(index_path)
+    if not isinstance(data, Mapping):
+        return '', ''
+    all_assets = [a for a in (data.get('assets') or ()) if isinstance(a, Mapping)]
+    pending_all = _pending_inspection_assets(data)
+    all_required = required_inspection_paths(root, data)
+    if batch is None:
+        batches = plan_inspection_batches(root, data, max_images=max_images)
+        active = (
+            batches[0]
+            if batches
+            else InspectionBatch(index=1, total=1, assets=(), candidate_paths=(), contact_sheet_paths=())
+        )
+    else:
+        active = batch
+
+    header_lines = [f'Ảnh cần mở: {active.image_count}']
+    if active.total > 1:
+        header_lines.append(
+            f'Số lô: {active.index}/{active.total} (tổng vòng: {len(all_required)} ảnh)'
+        )
+    else:
+        header_lines.append(f'Số lô: {active.index}/{active.total}')
+    header = '\n'.join(header_lines)
+
+    heading = (
+        f'## Danh sách ảnh cần mở ở lượt này (Lô {active.index}/{active.total})'
+        if active.total > 1
+        else '## Danh sách ảnh cần mở ở lượt này'
+    )
+    lines = [
+        heading,
+        (
+            f'- Tổng số ảnh cần mở ở lượt này: {active.image_count} ảnh '
+            f'({len(active.candidate_paths)} ảnh ứng viên của {len(active.assets)} asset '
+            f'+ {len(active.contact_sheet_paths)} contact sheet).'
+        ),
+    ]
+    stale_mode = bool(data.get('stale_review_count'))
+    skipped_assets = max(0, len(all_assets) - len(pending_all))
+    if active.total > 1:
+        lines.append(
+            f'- Lô {active.index}/{active.total} trong cùng một vòng chấm '
+            f'(tổng vòng: {len(pending_all)} asset cần chấm, {len(all_required)} ảnh). '
+            f'Chỉ mở đúng {active.image_count} ảnh bên dưới; không mở ảnh của các lô khác'
+            + (f' hay {skipped_assets} asset đã chọn/fallback.' if skipped_assets and not stale_mode else '.')
+        )
+        lines.append(
+            f'- Chỉ ghi quyết định trong `scenes` cho đúng {len(active.assets)} asset thuộc lô này '
+            f'vào `reviews/visual-review.yaml` và liệt kê đủ {active.image_count} đường dẫn đã mở '
+            f'vào `inspected_images`. Python sẽ tự gộp báo cáo của cả {active.total} lô thành một báo cáo vòng.'
+        )
+    elif stale_mode:
+        lines.append(
+            '- Chế độ đối chiếu báo cáo cũ (stale_review_count): mở toàn bộ ảnh ứng viên và contact sheet bên dưới.'
+        )
+    else:
+        skip_note = (
+            f' Không mở ảnh ứng viên của {skipped_assets} asset đã chọn/fallback.'
+            if skipped_assets
+            else ''
+        )
+        lines.append(
+            f'- Chỉ mở đúng các đường dẫn ứng viên và contact sheet liệt kê dưới đây.{skip_note}'
+        )
+
+    lines.append('')
+    lines.append(
+        f'### Ảnh ứng viên theo asset/cảnh ({len(active.assets)} asset, {len(active.candidate_paths)} ảnh)'
+    )
+    if active.assets:
+        for asset in active.assets:
+            scenes_label = ', '.join(str(s) for s in (asset.get('scenes') or ())) or '(không rõ cảnh)'
+            asset_path = str(asset.get('path') or '')
+            round_num = asset.get('round', 0)
+            cands = _asset_candidate_paths(asset)
+            lines.append(f'- Cảnh {scenes_label} | `{asset_path}` (vòng {round_num}, {len(cands)} ảnh):')
+            for cand_rel in cands:
+                lines.append(f'  - `{cand_rel}`')
+    else:
+        lines.append('- Không có ảnh ứng viên nào còn chờ chấm ở lượt này.')
+
+    lines.append('')
+    lines.append(f'### Contact sheet ({len(active.contact_sheet_paths)} ảnh)')
+    if active.contact_sheet_paths:
+        for sheet_rel in active.contact_sheet_paths:
+            lines.append(f'- `{sheet_rel}`')
+    else:
+        lines.append('- Chưa có contact sheet trong chỉ mục.')
+
+    return header, '\n'.join(lines)
+
+
+def report_has_blocking_safety(report: Mapping[str, Any]) -> bool:
+    """Return True if a visual review report raises a top-level or per-scene safety stop."""
+    if report.get('blocking_safety'):
+        return True
+    rows = report.get('scenes')
+    if not isinstance(rows, list):
+        return False
+    return any(isinstance(row, Mapping) and row.get('blocking_safety') for row in rows)
+
+
+def _batch_decision_keys(batch: InspectionBatch) -> set[tuple[str, str]]:
+    return {
+        (str(scene), str(asset['path']))
+        for asset in batch.assets
+        if isinstance(asset.get('path'), str)
+        for scene in (asset.get('scenes') or ())
+    }
+
+
+def validate_batch_report(
+    root: Path,
+    data: Mapping[str, Any],
+    batch: InspectionBatch,
+    report: Mapping[str, Any],
+    *,
+    expected_index_sha: str | None = None,
+) -> dict[str, Any]:
+    """Validate one batch report before accepting it for merging into the round report."""
+    if not isinstance(report, Mapping):
+        raise TypeError(f'Visual review batch {batch.index}/{batch.total} report must be a mapping')
+    index_sha = expected_index_sha
+    if index_sha is None and (root / CANDIDATES).is_file():
+        index_sha = sha256_file(root / CANDIDATES)
+    if index_sha is not None and report.get('candidate_index_sha256') != index_sha:
+        raise ValueError('Visual review does not match current candidate index')
+    if report_has_blocking_safety(report):
+        return dict(report)
+    raw_inspected = report.get('inspected_images')
+    if not isinstance(raw_inspected, list):
+        raise TypeError('Agent must inspect all candidates and the rendered contact sheet')
+    inspected = {item for item in raw_inspected if isinstance(item, str)}
+    if not set(batch.image_paths).issubset(inspected):
+        raise ValueError('Agent must inspect all candidates and the rendered contact sheet')
+    decisions = report.get('scenes')
+    if not isinstance(decisions, list):
+        raise TypeError('Visual review needs exactly one decision for each illustration in a scene')
+    paths = _scene_illustrations(dict(data))
+    keys = [_decision_key(dict(row), paths) if isinstance(row, Mapping) else None for row in decisions]
+    if None in keys or len(keys) != len(set(keys)):
+        raise ValueError(
+            'Visual review has duplicate or nonexistent scene/asset; use asset_path for multi-image scenes'
+        )
+    expected_keys = _batch_decision_keys(batch)
+    if not expected_keys.issubset(set(keys)):
+        raise ValueError('Visual review needs exactly one decision for each illustration in a scene')
+    return dict(report)
+
+
+def merge_batch_reports(
+    root: Path,
+    data: Mapping[str, Any],
+    batches: Sequence[InspectionBatch],
+    batch_reports: Sequence[Mapping[str, Any]],
+    *,
+    expected_index_sha: str | None = None,
+    allow_early_safety_stop: bool = False,
+) -> dict[str, Any]:
+    """Merge sequential batch reports from one visual_review round into one canonical report."""
+    if not batches or not batch_reports:
+        raise ValueError('Visual review batch merge requires at least one batch report')
+    if len(batch_reports) > len(batches):
+        raise ValueError('Visual review batch merge received more reports than planned batches')
+    if len(batch_reports) < len(batches) and not allow_early_safety_stop:
+        raise ValueError('Visual review batch merge is incomplete')
+    index_sha = expected_index_sha
+    if index_sha is None and (root / CANDIDATES).is_file():
+        index_sha = sha256_file(root / CANDIDATES)
+    paths = _scene_illustrations(dict(data))
+    merged_inspected: list[str] = []
+    seen_inspected: set[str] = set()
+    merged_scenes: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str]] = set()
+    blocking_safety = False
+    blocking_reasons: list[str] = []
+    resolved_sha: str | None = index_sha
+
+    for batch, raw_report in zip(batches, batch_reports, strict=False):
+        validated = validate_batch_report(
+            root, data, batch, raw_report, expected_index_sha=resolved_sha,
+        )
+        if resolved_sha is None and isinstance(validated.get('candidate_index_sha256'), str):
+            resolved_sha = validated['candidate_index_sha256']
+        for item in validated.get('inspected_images') or ():
+            if isinstance(item, str) and item not in seen_inspected:
+                seen_inspected.add(item)
+                merged_inspected.append(item)
+        if validated.get('blocking_safety'):
+            blocking_safety = True
+            reason_text = str(validated.get('blocking_reason') or '').strip()
+            if reason_text and reason_text not in blocking_reasons:
+                blocking_reasons.append(reason_text)
+        expected_keys = _batch_decision_keys(batch)
+        is_safety_batch = report_has_blocking_safety(validated)
+        for row in validated.get('scenes') or ():
+            if not isinstance(row, Mapping):
+                continue
+            key = _decision_key(dict(row), paths)
+            if key is None:
+                if is_safety_batch and row.get('blocking_safety'):
+                    merged_scenes.append(dict(row))
+                    continue
+                raise ValueError(
+                    'Visual review has duplicate or nonexistent scene/asset; use asset_path for multi-image scenes'
+                )
+            keep = (key in expected_keys) or bool(row.get('blocking_safety'))
+            if not keep:
+                continue
+            if key in seen_keys:
+                if row.get('blocking_safety'):
+                    merged_scenes = [
+                        dict(row) if _decision_key(existing, paths) == key else existing
+                        for existing in merged_scenes
+                    ]
+                continue
+            seen_keys.add(key)
+            merged_scenes.append(dict(row))
+
+    if len(batch_reports) < len(batches) and not (
+        blocking_safety or any(row.get('blocking_safety') for row in merged_scenes)
+    ):
+        raise ValueError('Visual review batch merge stopped early without blocking_safety')
+
+    merged: dict[str, Any] = {
+        'candidate_index_sha256': resolved_sha or '',
+        'inspected_images': merged_inspected,
+        'scenes': merged_scenes,
+    }
+    if blocking_safety:
+        merged['blocking_safety'] = True
+        if blocking_reasons:
+            merged['blocking_reason'] = '; '.join(blocking_reasons)
+    return merged
 
 
 def _safe_path(root: Path, relative: str) -> Path:
@@ -550,9 +986,7 @@ def _consume_report(
     # A safety stop may end the review early (prompt: "ghi blocking_safety và dừng"),
     # so route it as a content stop before the completeness checks.
     _raise_safety_stop(root, report_path, report)
-    pending = [a for a in data['assets']
-               if data.get('stale_review_count') or (not a.get('selected') and not a.get('fallback'))]
-    required = {c['path'] for a in pending for c in a['candidates']} | {s['path'] for s in sheets}
+    required = required_inspection_paths(root, data)
     if not required.issubset(set(report.get('inspected_images', []))):
         raise ValueError('Agent must inspect all candidates and the rendered contact sheet')
     decisions = list(report.get('scenes', []))

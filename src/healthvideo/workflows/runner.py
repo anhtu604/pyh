@@ -1311,6 +1311,7 @@ def _build_step_prompt(
     answering: bool = False,
     role: Role | None = None,
     use_fixer: bool = False,
+    visual_batch: visual_review.InspectionBatch | None = None,
 ) -> str:
     is_pb = is_myth_rebuttal_series(root, entry.slug)
     prompt_fields: dict[str, str] = {
@@ -1549,10 +1550,19 @@ def _build_step_prompt(
                         + storyboard_design_mod.format_scene_measures(pc_findings, measure_scenes[:16])
                     )
     standards_block = prompt_block(root, slug=entry.slug, step=step)
-    stale_visual_note = (
-        prepare_stale_review(resolve_project_layout(project_dir).artifact_root)
-        if step == 'visual_review' and (project_dir / 'project.yaml').is_file() else ''
-    )
+    stale_visual_note = ''
+    visual_scope_header = ''
+    visual_scope_block = ''
+    if step == 'visual_review' and (project_dir / 'project.yaml').is_file():
+        visual_root = resolve_project_layout(project_dir).artifact_root
+        stale_visual_note = prepare_stale_review(
+            visual_root,
+            asset_paths=visual_batch.asset_paths if visual_batch is not None else None,
+        )
+        visual_scope_header, visual_scope_block = visual_review.inspection_prompt_parts(
+            visual_root,
+            batch=visual_batch,
+        )
     conference_note = ''
     if step == 'visual_review' and (project_dir / 'project.yaml').is_file():
         from healthvideo.workflows.conference_run import visual_closure_notes
@@ -1595,6 +1605,7 @@ def _build_step_prompt(
             r5_note,
             presentation_contract_note,
             standards_block.rstrip(),
+            visual_scope_block,
             stale_visual_note,
             conference_note,
             shorts_plan_note,
@@ -1610,6 +1621,8 @@ def _build_step_prompt(
             prompt = f"{body.rstrip()}\n\n{extra_blocks}\n\n{heading}{rules}"
         else:
             prompt = f"{prompt.rstrip()}\n\n{extra_blocks}\n"
+    if visual_scope_header:
+        prompt = f"{visual_scope_header}\n\n{prompt}"
     return prompt
 
 
@@ -2484,26 +2497,40 @@ def _run_agent_invocation(
         if is_fixer and FIXER_ROLE in deps.company.roles
         else owner_role
     )
-    prompt = _build_step_prompt(
-        root, deps, entry, project_dir, step,
-        rewriting=rewriting, answering=answering, role=owner_role, use_fixer=is_fixer,
-    )
-    if review_correction:
-        body, heading, rules = prompt.rpartition("## Quy tắc cứng")
-        prompt = (
-            f"{body.rstrip()}\n\n{review_correction}\n\n{heading}{rules}"
-            if heading else f"{prompt.rstrip()}\n\n{review_correction}"
-        )
-        # The correction is an instruction, not a change to the reviewed inputs.
-        brief_context = brief_context.removesuffix('\n\n' + review_correction)
     from healthvideo.workflows.external_revision import is_external
 
     external_root, _ = _revision_root_or_error(project_dir)
-    if external_root is not None and is_external(external_root):
-        prompt += ('\nHồ sơ này là bản dựng ngoài (external): không có storyboard/Remotion. '
-                   'Chỉ chấm lời nhập cùng evidence/ledger.yaml hoặc video/clip/posts nhập và QA ffprobe. '
-                   'Không viết lại lời, nguồn, video hay tạo storyboard. Không tự nhận đã nghe/xem nếu chưa kiểm. '
-                   'Giữ nguyên schema báo cáo critic, chấm theo bằng chứng thực tế; thiếu dữ liệu thì ghi vấn đề.')
+    external_note = (
+        '\nHồ sơ này là bản dựng ngoài (external): không có storyboard/Remotion. '
+        'Chỉ chấm lời nhập cùng evidence/ledger.yaml hoặc video/clip/posts nhập và QA ffprobe. '
+        'Không viết lại lời, nguồn, video hay tạo storyboard. Không tự nhận đã nghe/xem nếu chưa kiểm. '
+        'Giữ nguyên schema báo cáo critic, chấm theo bằng chứng thực tế; thiếu dữ liệu thì ghi vấn đề.'
+        if external_root is not None and is_external(external_root)
+        else ''
+    )
+
+    def _build_turn_prompt(
+        visual_batch: visual_review.InspectionBatch | None = None,
+    ) -> str:
+        built = _build_step_prompt(
+            root, deps, entry, project_dir, step,
+            rewriting=rewriting, answering=answering, role=owner_role, use_fixer=is_fixer,
+            visual_batch=visual_batch,
+        )
+        if review_correction:
+            body, heading, rules = built.rpartition("## Quy tắc cứng")
+            built = (
+                f"{body.rstrip()}\n\n{review_correction}\n\n{heading}{rules}"
+                if heading else f"{built.rstrip()}\n\n{review_correction}"
+            )
+        if external_note:
+            built += external_note
+        return built
+
+    prompt = _build_turn_prompt()
+    if review_correction:
+        # The correction is an instruction, not a change to the reviewed inputs.
+        brief_context = brief_context.removesuffix('\n\n' + review_correction)
     fingerprint = agent_fingerprint(root, project_dir, step, brief_context)
     pre_incident, missing_inputs, preflight_errors = _pre_dispatch_incident(
         root,
@@ -2926,6 +2953,9 @@ def _run_agent_invocation(
             # Preserve its allow/block decision; escalation never resets a retry hold.
             if exec_role.tier == 'medium' and exec_role.models is None and status.get('consecutive_failures', 0) >= 2:
                 slots = list(deps.company.tiers['hard'])
+            visual_batches: list[visual_review.InspectionBatch] = []
+            visual_index_data: dict[str, Any] | None = None
+            visual_index_sha: str | None = None
             if critic_step:
                 if step == 'script_review' and (project_dir / 'project.yaml').is_file():
                     handoff = _handoff_invalid_storyboard_parts(root, project_dir, entry.slug)
@@ -2945,6 +2975,12 @@ def _run_agent_invocation(
                     else project_dir
                 )
                 report_path = revision / f'reviews/{step.replace("_", "-")}.yaml'
+                if step == 'visual_review' and (project_dir / "project.yaml").is_file():
+                    visual_index_path = revision / visual_review.CANDIDATES
+                    if visual_index_path.is_file():
+                        visual_index_data = read_yaml(visual_index_path)
+                        visual_index_sha = sha256_file(visual_index_path)
+                        visual_batches = visual_review.plan_inspection_batches(revision, visual_index_data)
                 if step == 'script_review':
                     _quarantine_review(project_dir, step, log_dir)
                 else:
@@ -2960,29 +2996,125 @@ def _run_agent_invocation(
                     budget_root = revision
                     budget_event = uuid4().hex
                     review_budget.consume_review_budget(revision, budget_stage, budget_event)
-            try:
-                result = invoke_agent(
-                    slots,
-                    prompt,
-                    cwd=root,
-                    log_dir=log_dir,
-                    role=exec_role.id,
-                    slug=entry.slug,
-                    step=step,
-                    **invoke_kwargs,
-                )
-                quota_exhausted = getattr(result, "quota_exhausted", False)
-                if not result.ok and (quota_exhausted
-                                      or result.failure_kind in {'configuration', 'model_unavailable'}):
-                    now = datetime.now(UTC)
-                    quota = QuotaBook(root / QUOTA_FILE)
-                    if (quota_exhausted or result.failure_kind == 'model_unavailable'
-                            or all(quota.resting(slot, now) for slot in slots)):
-                        back = quota.earliest_return(slots, now)
+
+            batched_visual_review = (
+                len(visual_batches) > 1
+                and visual_index_data is not None
+                and report_path is not None
+            )
+            batched_report_written = False
+            batch_detail_prefix = ""
+
+            def _raise_if_slots_exhausted(invoked_result: AgentResult) -> None:
+                quota_exhausted = getattr(invoked_result, "quota_exhausted", False)
+                if not invoked_result.ok and (
+                    quota_exhausted
+                    or invoked_result.failure_kind in {'configuration', 'model_unavailable'}
+                ):
+                    now_utc = datetime.now(UTC)
+                    quota_book = QuotaBook(root / QUOTA_FILE)
+                    if (
+                        quota_exhausted
+                        or invoked_result.failure_kind == 'model_unavailable'
+                        or all(quota_book.resting(slot, now_utc) for slot in slots)
+                    ):
+                        back = quota_book.earliest_return(slots, now_utc)
                         if back is None:
-                            back = now + (DEFAULT_REST if quota_exhausted else BUSY_REST)
+                            back = now_utc + (DEFAULT_REST if quota_exhausted else BUSY_REST)
                         raise AllAgentsExhausted(back)
+
+            def _restore_review_artifact() -> None:
+                if not preserve_review or report_path is None:
+                    return
+                if prior_review_bytes is not None:
+                    _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
+                elif batched_visual_review:
+                    report_path.unlink(missing_ok=True)
+
+            try:
+                if batched_visual_review:
+                    assert visual_index_data is not None and report_path is not None
+                    batch_reports: list[dict[str, Any]] = []
+                    completed_batches: list[visual_review.InspectionBatch] = []
+                    stopped_for_safety = False
+                    result = AgentResult(slots[0].cli, False, False, log_dir / "visual-review-batch.log")
+                    for batch in visual_batches:
+                        if batch.index > 1 and is_project_paused(root, entry.slug):
+                            result = replace(result, ok=False, failure_kind='cancelled')
+                            break
+                        report_path.unlink(missing_ok=True)
+                        batch_prompt = _build_turn_prompt(visual_batch=batch)
+                        result = invoke_agent(
+                            slots,
+                            batch_prompt,
+                            cwd=root,
+                            log_dir=log_dir,
+                            role=exec_role.id,
+                            slug=entry.slug,
+                            step=step,
+                            **invoke_kwargs,
+                        )
+                        _raise_if_slots_exhausted(result)
+                        if not result.ok or is_project_paused(root, entry.slug):
+                            if is_project_paused(root, entry.slug):
+                                result = replace(result, ok=False, failure_kind='cancelled')
+                            break
+                        if not report_path.is_file():
+                            missing_review = (
+                                f"Agent không ghi báo cáo mới cho lô {batch.index}/{batch.total} "
+                                f"tại reviews/{step.replace('_', '-')}.yaml"
+                            )
+                            result = replace(result, ok=False, failure_kind='transient')
+                            break
+                        try:
+                            batch_report = read_agent_yaml(report_path)
+                        except AgentEncodingError as error:
+                            raise incidents.encoding_error(step, visual_review.REPORT, error) from error
+                        validated_batch = visual_review.validate_batch_report(
+                            revision,
+                            visual_index_data,
+                            batch,
+                            batch_report,
+                            expected_index_sha=visual_index_sha,
+                        )
+                        batch_archive = (
+                            log_dir
+                            / "review-artifacts"
+                            / f"visual_review-batch-{batch.index:02d}-of-{batch.total:02d}-{uuid4().hex[:8]}.yaml"
+                        )
+                        batch_archive.parent.mkdir(parents=True, exist_ok=True)
+                        batch_archive.write_bytes(report_path.read_bytes())
+                        batch_reports.append(validated_batch)
+                        completed_batches.append(batch)
+                        if visual_review.report_has_blocking_safety(validated_batch):
+                            stopped_for_safety = True
+                            break
+                    if result.ok and not is_project_paused(root, entry.slug):
+                        merged_report = visual_review.merge_batch_reports(
+                            revision,
+                            visual_index_data,
+                            completed_batches,
+                            batch_reports,
+                            expected_index_sha=visual_index_sha,
+                            allow_early_safety_stop=stopped_for_safety,
+                        )
+                        write_yaml_atomic(report_path, merged_report)
+                        batched_report_written = True
+                        batch_detail_prefix = f"batches={len(completed_batches)}/{len(visual_batches)}; "
+                else:
+                    result = invoke_agent(
+                        slots,
+                        prompt,
+                        cwd=root,
+                        log_dir=log_dir,
+                        role=exec_role.id,
+                        slug=entry.slug,
+                        step=step,
+                        **invoke_kwargs,
+                    )
+                    _raise_if_slots_exhausted(result)
             except AllAgentsExhausted:
+                _restore_review_artifact()
                 if budget_root is not None and budget_event is not None:
                     # This reservation never reached a provider. Preserve all other ledger entries.
                     with revision_lock(budget_root / "reviews/budget"):
@@ -2992,17 +3124,15 @@ def _run_agent_invocation(
                         write_yaml_atomic(budget_root / review_budget.LEDGER, ledger)
                 raise
             except BaseException as exc:
-                if preserve_review and prior_review_bytes is not None and report_path is not None:
-                    _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
+                _restore_review_artifact()
                 if budget_root is not None and budget_event is not None:
                     review_budget.finish_attempt(budget_root, budget_stage, budget_event,
                                                  outcome='failed', detail=_sanitize_reason(exc))
                 raise
             if preserve_review:
                 if not result.ok or is_project_paused(root, entry.slug):
-                    if prior_review_bytes is not None and report_path is not None:
-                        _restore_file_if_changed(report_path, prior_review_bytes, prior_review_times)
-                elif report_path is not None and _review_file_untouched(
+                    _restore_review_artifact()
+                elif not batched_report_written and report_path is not None and _review_file_untouched(
                     report_path, prior_review_bytes, prior_review_sig,
                 ):
                     if prior_review_bytes is not None and not report_path.is_file():
@@ -3017,10 +3147,15 @@ def _run_agent_invocation(
                 missing_review = f"Agent không ghi báo cáo mới tại reviews/{step.replace('_', '-')}.yaml"
                 result = replace(result, ok=False, failure_kind='transient')
             if budget_root is not None and budget_event is not None:
+                attempt_detail = (
+                    f'{missing_review}; {result.log_path}'
+                    if missing_review
+                    else f'{batch_detail_prefix}{result.log_path}'
+                )
                 review_budget.finish_attempt(
                     budget_root, budget_stage, budget_event,
                     outcome='reported' if result.ok else 'failed',
-                    detail=f'{missing_review}; {result.log_path}' if missing_review else str(result.log_path),
+                    detail=attempt_detail,
                     report=report_path if result.ok else None)
             if pending_review and not missing_review:
                 from healthvideo.workflows.repair_service import _doctor_release

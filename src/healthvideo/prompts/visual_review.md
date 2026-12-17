@@ -3,10 +3,10 @@ Project: {project} | Series PB: {pb_series}
 Chủ đề: {title}. Câu hỏi: {question}
 Ghi chú bác sĩ: {doctor_note}
 
-Mục tiêu: xem thật mọi ảnh ứng viên và contact sheet trước khi Python dựng bản cuối.
+Mục tiêu: xem thật các ảnh ứng viên cần chấm ở lượt này và contact sheet trước khi Python dựng bản cuối.
 Đọc project.yaml để xác định revision; chỉ ghi trong revision này.
 Đọc `reviews/visual/candidates.yaml`, storyboard, lời thoại đã duyệt và chuẩn phong cách `docs/superpowers/specs/2026-11-17-pyh-style-a-mascot-host.md` (mục 1–3b).
-Dùng công cụ xem ảnh để mở TỪNG candidate và MỌI `contact_sheets[].path` trong index.
+Dùng công cụ xem ảnh để mở đúng các ảnh trong mục "Danh sách ảnh cần mở ở lượt này" bên dưới và mọi contact sheet trong danh sách đó; không mở ảnh của asset đã chọn.
 Không suy đoán nội dung ảnh từ tên file hay prompt. Ghi trung thực những gì đã xem.
 Kiểm từng ảnh/FLUX theo mục 1: nền `off_white #F7F4EC`, nét/chữ `navy #12304A` phẳng 2D matte, nhấn `teal #18A6A6` / `yellow #F4B942`, tối đa 3 màu nổi, không đỏ báo động, không gradient/bóng đổ/grain/chữ AI trong minh họa; hình khoa học có phép giữ màu giải phẫu khi cần; FLUX chỉ cho cảnh đời sống (không dùng FLUX cho hình y khoa).
 Kiểm bắt buộc lỗi tạo hình AI và lệch lời đọc ở MỌI ảnh/cảnh: bắt lỗi mặt trống không mắt mũi miệng, tay cụt/giấu sau bàn, bút chì đâm xuyên đồng hồ cát, gọng kính xuyên kính lúp, sổ đặt đè đĩa, cân không kim/thước dây đứt rời (`style_anatomy_defect`); bắt hình nghèo nàn như bìa hồ sơ chỉ là 2 khối chữ nhật trống hoặc sơ đồ/minh họa trái ngược lời đọc như mũi tên `Cơ xương → Máu → Khối u` khi lời đọc phủ định "đừng hiểu khối u đang ngoạm cơ" (`style_content_mismatch`). Gặp các lỗi này PHẢI `reject` kèm `new_prompt` sửa bố cục cụ thể, cấm `select`.
