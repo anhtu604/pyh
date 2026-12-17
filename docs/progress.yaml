@@ -1831,7 +1831,7 @@ phases:
     updated: '2026-12-17'
   - id: FX.35
     title: 'Sơ đồ 2D hiv_exposure_timeline (72 giờ PEP ↔ biểu hiện 2–4 tuần) cho PYH-006 S45–S48 (Trạm 12 PR8-01)'
-    status: doing
+    status: done
     owner: agy
-    note: 'Đã xong ở nhánh feat/fx35-hiv-timeline sau 2 vòng (vitest 551, pytest 867, tsc, ruff sạch; dev lead soi ảnh tĩnh S45–S48). Chờ merge: PB-N01 còn ở cổng video, merge video/src làm bản dựng của nó lỗi thời.'
+    note: 'Vào master 32b24aae (cửa sổ PYH-006 cherry-pick theo quyết định bác sĩ 2026-12-17, chấp nhận bản dựng PB-N01 ở cổng video thành cũ). vitest 551, pytest 867, tsc, ruff sạch; dev lead soi ảnh tĩnh S45–S48 sau 2 vòng.'
     updated: '2026-12-17'
