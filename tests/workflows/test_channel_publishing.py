@@ -387,7 +387,7 @@ def test_thumbnail_manifest_tampering_cannot_authorize_new_image(approved_thumbn
     thumb = rev / 'publish/thumbnail.png'
     thumb.write_bytes(b'new image')
     manifest_path = rev / 'publish/manifest.json'
-    manifest = json.loads(manifest_path.read_text())
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     manifest['payload_sha256']['thumbnail.png'] = pub.sha256_file(thumb)
     manifest_path.write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match='approved|approval'):
