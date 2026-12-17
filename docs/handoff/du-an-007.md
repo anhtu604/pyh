@@ -15,7 +15,8 @@ Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `promp
 
 ## Nhật ký
 
-- 2026-12-17: tạo file khi tạm dừng; dự án chờ quyết định của bác sĩ.
+- 2026-12-17: tạo file khi tạm dừng. Bác sĩ cùng ngày cấp thêm **2 lượt chấm kịch bản** để sửa SR1-09 ở S17,
+  S32, S33. Mở cửa sổ dự án ở giai đoạn 2 của kế hoạch khởi động lại.
 
 ## Bước tiếp
 

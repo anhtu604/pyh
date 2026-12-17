@@ -30,6 +30,8 @@ Cách hai bên liên lạc:
    sau khi PYH-006 qua cổng video (đề xuất); (b) làm ngay, chấp nhận PYH-006 dựng lại.
 4. Dọn khoảng 90 worktree: (a) cửa sổ sửa xưởng lập danh sách để bác sĩ duyệt (đề xuất); (b) chưa dọn.
 
+**Bác sĩ trả lời ngày 2026-12-17: chọn (a) cả 4 câu.** Đã push `master` lên `origin/main` cùng ngày.
+
 ## 3. Giai đoạn 1: ba cửa sổ chạy song song
 
 **`PYH · Sửa xưởng`**, theo thứ tự:
