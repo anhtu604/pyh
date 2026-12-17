@@ -1829,3 +1829,9 @@ phases:
     owner: claude
     note: '2026-12-17 18:19: healthvideo produce (code trước FX.33) sinh lại thumbnail rồi tự submit_video vì product 3/3 hết và cảnh báo đủ điều kiện; FX.33 đã chặn đường này cho lần sau. Còn: conference không tìm ra vai sửa cho issue at=posts (target rỗng) dù posts thuộc phạm vi revise_product. Đưa dự án ra khỏi cổng video là quyết định của bác sĩ.'
     updated: '2026-12-17'
+  - id: FX.35
+    title: 'Sơ đồ 2D hiv_exposure_timeline (72 giờ PEP ↔ biểu hiện 2–4 tuần) cho PYH-006 S45–S48 (Trạm 12 PR8-01)'
+    status: doing
+    owner: agy
+    note: 'agy dựng component + cue + test từ render-input S45–S48 thật ở nhánh feat/fx35-hiv-timeline; merge video/src chờ không còn dự án nào ở cổng video (PB-N01 đang chờ).'
+    updated: '2026-12-17'
