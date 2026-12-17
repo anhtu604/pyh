@@ -1766,9 +1766,9 @@ phases:
     updated: '2026-12-16'
   - id: FX.24
     title: 'Chấm video: ảnh đối chiếu trước/đúng/sau mỗi động tác ở cảnh cơ chế (review_frames), để bắt nhãn hiện sớm hoặc chỉ chỗ trống'
-    status: todo
-    owner: codex
-    note: 'Bác sĩ 16/12: làm sau khi FX.21 merge. Phương án 1 trong cache/external/report-explainer-video.md; không đụng video/src, không thêm dependency; nghiệm thu trên ca FX.16 và FX.18b S21–S24'
+    status: doing
+    owner: agy
+    note: '2026-12-17 đã giao agy (Neon xhigh), nhánh fix/fx24-action-frames. Bác sĩ 16/12: làm sau khi FX.21 merge. Phương án 1 trong cache/external/report-explainer-video.md; không đụng video/src, không thêm dependency; nghiệm thu trên ca FX.16 và FX.18b S21–S24'
     updated: '2026-12-16'
   - id: FX.25
     title: 'Nhãn giải phẫu chỉ vào chỗ trống ở 39 component có cue (HIV S36/S39/S45; gốc chung FX.16, FX.18): nhãn hiện ⇒ hình đích được vẽ, anchor nằm trên hình; test quét toàn registry'
