@@ -1817,3 +1817,9 @@ phases:
     owner: claude
     note: '2026-12-17: update_pending làm _run_topic return False với outcomes rỗng; cần ghi lý do chờ vào RunReport để cửa sổ dự án thấy.'
     updated: '2026-12-17'
+  - id: FX.33
+    title: 'Lỗi bài đăng fixable (prompt nền thumbnail cụt) lặp 4 vòng Trạm 12 mà không lần nào tới revise_product (PB-N01)'
+    status: todo
+    owner: claude
+    note: '2026-12-17: 4 vòng đều có issue posts fixable=True, mọi issue hình khác fixable=False; mỗi vòng sau là một bản dựng mới nên next_product_action luôn dispatch product_review thay vì revise_product; nay hết 3/3 nên trả submit_video với cảnh báo. Cần: issue posts fixable lặp lại thì phải sửa posts trước khi chấm lại; tìm vì sao bước posts ghi background_prompt cụt.'
+    updated: '2026-12-17'
