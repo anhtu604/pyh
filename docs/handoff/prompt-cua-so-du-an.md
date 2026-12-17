@@ -29,11 +29,10 @@ scratchpad, tự đủ, ghi rõ file được sửa, tiêu chí xong, lệnh tes
 `projects/` thì sao lưu storyboard trước mỗi vòng, đối chiếu diff sau khi agy xong, đồng bộ hash trình bày bằng
 `product_review.recover_presentation_approval_drift` trước khi dựng.
 
-**Sửa mã** (bác sĩ cho làm ngay trong cửa sổ dự án): worktree riêng, `git merge --ff-only master` đầu phiên,
-nối `video\node_modules` bằng junction tới checkout chính (gỡ junction trước khi xóa worktree). Kiểm đủ pytest,
-ruff, vitest, tsc (không chạy pytest cùng lúc vitest). Test đỏ thì kiểm lại trên `master` sạch xem có sẵn từ
-trước không. Commit từng việc, `git merge --ff-only` vào `master`; push cần bác sĩ đồng ý mỗi lần. Đổi
-`video/src` làm mọi dự án dựng lại toàn bộ: báo bác sĩ.
+**Không sửa mã** (bác sĩ nhắc lại ngày 2026-12-17): cửa sổ dự án không sửa `src/`, `video/src/`, `tests/`,
+`tools/`, `profiles/`, không commit, không push. Lỗi code hoặc component ghi vào `topics/inbox/factory-errors/` rồi
+`SendMessage` sang `PYH · Sửa xưởng` (xem `dieu-phoi-du-an.md` mục 3). Không bật hay dừng xưởng nền. Kế hoạch
+hiện hành: `docs/handoff/ke-hoach-khoi-dong-lai-2026-12-17.md`.
 
 **Bài học PYH-004 (đừng lặp lại):**
 - Không nộp cổng video khi Trạm 12 chưa có lượt ĐẠT trên đúng bản dựng hiện tại (đã có chốt trong mã từ

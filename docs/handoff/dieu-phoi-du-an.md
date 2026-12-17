@@ -21,9 +21,9 @@ Quy định này có từ ngày 2026-12-12, theo quyết định của bác sĩ.
 ## 2. Việc của cửa sổ dự án
 
 - **Giữ cho dự án chạy:**
-  - Xưởng nền (`xuong`) phải đang chạy. Nếu xưởng tắt, chạy `healthvideo xuong --background`.
-  - Không dừng xưởng nền. Xưởng chạy chung cho mọi dự án; để dừng dự án của mình, dùng nút
-    tạm dừng của chính dự án đó.
+  - Từ 2026-12-13, xưởng nền (`xuong`) tắt. Chạy từng bước cho riêng dự án bằng
+    `tools/run_one_step.py <slug>` (xem `prompt-cua-so-du-an.md`). Không bật, không dừng xưởng nền;
+    việc đó do bác sĩ quyết (`ke-hoach-khoi-dong-lai-2026-12-17.md` mục 6).
   - Tạm dừng hoặc tiếp tục dự án qua app (`/api/project/<slug>/pause` và `/resume`). Bấm "thử
     lại" khi cửa sổ sửa xưởng báo đã sửa xong.
 - **Theo dõi:**
