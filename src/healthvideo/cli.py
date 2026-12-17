@@ -228,6 +228,42 @@ def record_script_edit(
     )
 
 
+@step_app.command("prepend-line")
+def prepend_line(
+    project: Annotated[Path, typer.Argument(help="Thư mục dự án (hoặc slug dưới projects/)")],
+    file: Annotated[
+        Path,
+        typer.Option("--file", "--line", help="Tệp YAML chứa dòng mới cần chèn ở đầu kịch bản"),
+    ],
+    reason: Annotated[
+        str,
+        typer.Option("--reason", help="Lý do chèn dòng đầu (mặc định lấy từ tệp hoặc yêu cầu bác sĩ)"),
+    ] = "",
+) -> None:
+    """Chèn 1 dòng trước dòng đầu, dời part S01…Sn → S02…Sn+1, dời clip-plan và làm mới hash."""
+    from pydantic import ValidationError
+
+    from healthvideo.workflows.prepend_line import prepend_script_line
+
+    target = project
+    if (
+        target.parent == Path(".")
+        and not (target / "project.yaml").is_file()
+        and (Path("projects") / target.name / "project.yaml").is_file()
+    ):
+        target = Path("projects") / target.name
+    try:
+        result = prepend_script_line(target, line_file=file, reason=reason)
+    except (OSError, TypeError, ValueError, ValidationError, yaml.YAMLError) as error:
+        _echo_error(error)
+        raise typer.Exit(code=1) from error
+    typer.echo(
+        f"Đã chèn dòng {result.new_line_id} trước {result.before_line_id} "
+        f"(cảnh mới {result.new_scene_id}; dời {result.shifted_parts} part; "
+        f"sha256={result.script_sha256[:12]})."
+    )
+
+
 ProjectDir = Annotated[Path, typer.Argument(help="Thư mục dự án")]
 Reviewer = Annotated[str, typer.Option("--reviewer", help="Tên bác sĩ duyệt")]
 Note = Annotated[str, typer.Option("--note", help="Ghi chú của người duyệt")]

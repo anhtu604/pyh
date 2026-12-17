@@ -489,17 +489,19 @@ def record_review(project: Path, reviewed_hash: str, *, event_id: str | None = N
         else []
     )
     coordinator_lines = {line for item in coordinator_edits for line in item['lines']}
+    prepend_lines = set(previous.get('prepend_lines') or ()) if previous else set()
     # A failed round without issues (decisions only) still freezes every accepted line.
-    allowed = base_allowed | coordinator_lines
+    allowed = base_allowed | coordinator_lines | prepend_lines
+    structural_allowed = coordinator_lines | prepend_lines
     if previous and not previous.get('whole_script') and (allowed or failed_round):
         scoped_review.check_script(
             previous['snapshot']['script/script.yaml'].encode('utf-8'),
             script_path(project).read_bytes(),
             allowed,
-            allow_add_remove=coordinator_lines or None,
+            allow_add_remove=structural_allowed or None,
         )
     has_extra_scope = bool(
-        previous and (previous.get('scope', {}).get('script/script.yaml') or coordinator_lines)
+        previous and (previous.get('scope', {}).get('script/script.yaml') or coordinator_lines or prepend_lines)
     )
     report = ScriptReviewReport.model_validate(scoped_review.reconcile(
         previous if not (previous and previous.get('whole_script')) else None,
@@ -760,9 +762,10 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
         else []
     )
     coordinator_lines = {line for item in coordinator_edits for line in item['lines']}
-    allowed = base_allowed | coordinator_lines
+    prepend_lines = set(latest.get('prepend_lines') or ())
+    allowed = base_allowed | coordinator_lines | prepend_lines
     extra_scope = ''
-    if latest.get('scope', {}).get('script/script.yaml') or coordinator_lines:
+    if latest.get('scope', {}).get('script/script.yaml') or coordinator_lines or prepend_lines:
         extra_scope += '\nDòng được giao thêm trong phạm vi sửa: ' + ', '.join(sorted(allowed))
     if coordinator_edits:
         edit_notes = [
@@ -798,16 +801,18 @@ def ensure_repair_baseline(project: Path) -> None:
 
 
 def medical_baseline(project: Path) -> dict | None:
-    from healthvideo.workflows.rework import PLAN
+    from healthvideo.workflows.rework import PLAN, effective_prepend_declaration
 
     path = _root(project) / PLAN
     rounds = _rounds(_root(project))
     if not path.is_file() or not rounds:
         return None
     plan = read_yaml(path)
+    added_lines, _, _ = effective_prepend_declaration(plan)
     return {**rounds[-1], 'snapshot': {'script/script.yaml': plan['snapshot']['script/script.yaml']},
             'issues': plan['issues'], 'scope': plan.get('scope', {}),
-            'issue_statuses': {}, 'whole_script': bool(plan.get('whole_script'))}
+            'issue_statuses': {}, 'whole_script': bool(plan.get('whole_script')),
+            **({'prepend_lines': sorted(added_lines)} if added_lines else {})}
 
 
 def check_rewrite(project: Path, before: bytes, after: bytes) -> None:

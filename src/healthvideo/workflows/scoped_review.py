@@ -1,6 +1,7 @@
 """Shared incremental-review protocol; no gate, score threshold or timing changes."""
 
 import re
+from collections.abc import Mapping
 from copy import deepcopy
 from difflib import SequenceMatcher, unified_diff
 from hashlib import sha256
@@ -226,28 +227,85 @@ def _validate_envelope(before_text: str, before_meta: dict, after_text: str, aft
             raise ValueError(f'Repair scope violation: metadata {key} modified')
 
 
-def diff_nodes(before: bytes, after: bytes, collection: str) -> dict[str, list[str]]:
+def _validate_id_map(id_map: Mapping[str, str] | None) -> dict[str, str]:
+    if not id_map:
+        return {}
+    clean: dict[str, str] = {}
+    seen_targets: set[str] = set()
+    for src, dst in id_map.items():
+        if not isinstance(src, str) or not src or not isinstance(dst, str) or not dst:
+            raise ValueError('Repair scope violation: invalid node id_map')
+        if dst in seen_targets:
+            raise ValueError(f'Repair scope violation: duplicate mapped node id {dst}')
+        seen_targets.add(dst)
+        clean[src] = dst
+    return clean
+
+
+def _expected_node_payload(
+    identity: str,
+    mapped_id: str,
+    b_parsed: object,
+    field_shift: tuple[tuple[str, ...], Mapping[str, str]] | None,
+) -> object:
+    if mapped_id == identity and field_shift is None:
+        return b_parsed
+    if not isinstance(b_parsed, dict):
+        return b_parsed
+    expected = dict(b_parsed)
+    if mapped_id != identity:
+        expected['id'] = mapped_id
+    if field_shift is not None:
+        fields, shift_map = field_shift
+        for key in fields:
+            value = expected.get(key)
+            if isinstance(value, str) and value in shift_map:
+                expected[key] = shift_map[value]
+    return expected
+
+
+def diff_nodes(
+    before: bytes,
+    after: bytes,
+    collection: str,
+    *,
+    id_map: Mapping[str, str] | None = None,
+    field_shift: tuple[tuple[str, ...], Mapping[str, str]] | None = None,
+) -> dict[str, list[str]]:
     """Return node IDs modified, added, or removed while enforcing envelope integrity."""
     try:
-        before_text, before_meta, before_nodes, before_by_id = _extract_nodes(before, collection)
+        before_text, before_meta, before_nodes, _before_by_id = _extract_nodes(before, collection)
         after_text, after_meta, after_nodes, after_by_id = _extract_nodes(after, collection)
     except (yaml.YAMLError, UnicodeError, AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ValueError('Repair scope violation: malformed document') from exc
 
     _validate_envelope(before_text, before_meta, after_text, after_meta)
-    removed = [identity for identity, _, _, _ in before_nodes if identity not in after_by_id]
-    added = [identity for identity, _, _, _ in after_nodes if identity not in before_by_id]
+    if before == after:
+        return {'modified': [], 'added': [], 'removed': []}
+
+    mapping = _validate_id_map(id_map)
+    expected_after_ids = {mapping.get(identity, identity) for identity, _, _, _ in before_nodes}
+    removed = [
+        identity for identity, _, _, _ in before_nodes
+        if mapping.get(identity, identity) not in after_by_id
+    ]
+    added = [identity for identity, _, _, _ in after_nodes if identity not in expected_after_ids]
     modified = []
     for identity, b_start, b_end, b_parsed in before_nodes:
-        if identity not in after_by_id:
+        mapped_id = mapping.get(identity, identity)
+        if mapped_id not in after_by_id:
             continue
-        a_start, a_end, a_parsed = after_by_id[identity]
-        if before_text[b_start:b_end] == after_text[a_start:a_end]:
+        a_start, a_end, a_parsed = after_by_id[mapped_id]
+        if (
+            mapped_id == identity
+            and field_shift is None
+            and before_text[b_start:b_end] == after_text[a_start:a_end]
+        ):
             continue
-        if b_parsed != a_parsed:
-            modified.append(identity)
-    if before != after:
-        validate_agent_text(yaml.safe_load(after), 'repair')
+        expected = _expected_node_payload(identity, mapped_id, b_parsed, field_shift)
+        if expected != a_parsed:
+            modified.append(mapped_id)
+    validate_agent_text(yaml.safe_load(after), 'repair')
     return {'modified': modified, 'added': added, 'removed': removed}
 
 
@@ -262,32 +320,45 @@ def check_nodes(
     collection: str,
     *,
     allow_add_remove: set[str] | None = None,
+    id_map: Mapping[str, str] | None = None,
+    field_shift: tuple[tuple[str, ...], Mapping[str, str]] | None = None,
 ) -> None:
     """Compare YAML nodes by span outside explicitly editable IDs, preserving byte integrity."""
     try:
-        before_text, before_meta, before_nodes, before_by_id = _extract_nodes(before, collection)
+        before_text, before_meta, before_nodes, _before_by_id = _extract_nodes(before, collection)
         after_text, after_meta, after_nodes, after_by_id = _extract_nodes(after, collection)
     except (yaml.YAMLError, UnicodeError, AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ValueError('Repair scope violation: malformed document') from exc
 
     _validate_envelope(before_text, before_meta, after_text, after_meta)
+    if before == after:
+        return
+
+    mapping = _validate_id_map(id_map)
+    expected_after_ids = {mapping.get(identity, identity) for identity, _, _, _ in before_nodes}
     structural_allowed = allow_add_remove or set()
     for identity, _, _, _ in before_nodes:
-        if identity not in after_by_id and identity not in structural_allowed:
+        mapped_id = mapping.get(identity, identity)
+        if mapped_id not in after_by_id and mapped_id not in structural_allowed:
             raise ValueError(f'Repair scope violation: out-of-scope node {identity} removed')
     for identity, _, _, _ in after_nodes:
-        if identity not in before_by_id and identity not in structural_allowed:
+        if identity not in expected_after_ids and identity not in structural_allowed:
             raise ValueError(f'Repair scope violation: unexpected node {identity} added')
     for identity, b_start, b_end, b_parsed in before_nodes:
-        if identity in allowed or identity not in after_by_id:
+        mapped_id = mapping.get(identity, identity)
+        if mapped_id in allowed or mapped_id not in after_by_id:
             continue
-        a_start, a_end, a_parsed = after_by_id[identity]
-        if before_text[b_start:b_end] == after_text[a_start:a_end]:
+        a_start, a_end, a_parsed = after_by_id[mapped_id]
+        if (
+            mapped_id == identity
+            and field_shift is None
+            and before_text[b_start:b_end] == after_text[a_start:a_end]
+        ):
             continue
-        if b_parsed != a_parsed:
-            raise ValueError(f'Repair scope violation: out-of-scope node {identity} modified')
-    if before != after:
-        validate_agent_text(yaml.safe_load(after), 'repair')
+        expected = _expected_node_payload(identity, mapped_id, b_parsed, field_shift)
+        if expected != a_parsed:
+            raise ValueError(f'Repair scope violation: out-of-scope node {mapped_id} modified')
+    validate_agent_text(yaml.safe_load(after), 'repair')
 
 
 def check_script(

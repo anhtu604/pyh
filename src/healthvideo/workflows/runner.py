@@ -265,13 +265,17 @@ _SCRIPT_LINE_ID_RE = re.compile(r"(?<![\w])L\d+(?![\w])")
 
 
 def _request_mentions_script_lines(project_dir: Path, note: str) -> bool:
-    """Return True when the request explicitly targets script lines or the whole script."""
+    """Return True when the request explicitly targets script lines, a prepend, or the whole script."""
     if _SCRIPT_LINE_ID_RE.search(note) or change_request.whole_script_requested(project_dir, note):
         return True
     try:
-        script_file = resolve_project_layout(project_dir).artifact_root / "script/script.yaml"
+        artifact_root = resolve_project_layout(project_dir).artifact_root
+        script_file = artifact_root / "script/script.yaml"
         if not script_file.is_file():
             return False
+        script_raw = script_file.read_bytes().decode("utf-8")
+        if rework.detect_prepend_request(note, {"script/script.yaml": script_raw}) is not None:
+            return True
         data = read_yaml(script_file)
         lines = data.get("lines", []) if isinstance(data, dict) else []
         for item in lines:
@@ -283,6 +287,97 @@ def _request_mentions_script_lines(project_dir: Path, note: str) -> bool:
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return False
     return False
+
+
+def _authorized_medical_prepend_paths(
+    repair_root: Path,
+    checkpoint: Mapping[Path, bytes],
+) -> set[Path]:
+    """Return paths legitimately written/removed by an authorized `step prepend-line` during revise_medical."""
+    from healthvideo.workflows import script_review as script_review_mod
+    from healthvideo.workflows import storyboard_parts
+
+    plan_path = repair_root / rework.PLAN
+    before_plan_bytes = checkpoint.get(plan_path)
+    if before_plan_bytes is None or not plan_path.is_file():
+        return set()
+    if plan_path.read_bytes() == before_plan_bytes:
+        return set()
+    try:
+        before_plan = yaml.safe_load(before_plan_bytes)
+        after_plan = read_yaml(plan_path)
+    except (OSError, TypeError, ValueError, yaml.YAMLError):
+        return set()
+    if not isinstance(before_plan, Mapping) or not isinstance(after_plan, Mapping):
+        return set()
+    if not before_plan.get("prepend"):
+        return set()
+    if (
+        after_plan.get("request") != before_plan.get("request")
+        or after_plan.get("snapshot") != before_plan.get("snapshot")
+        or after_plan.get("note") != before_plan.get("note")
+    ):
+        return set()
+    before_edits = list(before_plan.get("prepend_edits") or [])
+    after_edits = list(after_plan.get("prepend_edits") or [])
+    if len(after_edits) <= len(before_edits) or after_edits[: len(before_edits)] != before_edits:
+        return set()
+    added_lines, added_scenes, scene_shift = rework.effective_prepend_declaration(after_plan)
+    if not added_lines or not scene_shift:
+        return set()
+
+    # Verify every pre-existing shifted part kept its scene content intact outside id/hashes.
+    ignored_part_keys = {"id", "script_sha256", "input_hash", "contract_version"}
+    parts_dir = repair_root / "storyboard/parts"
+    for old_id, new_id in scene_shift.items():
+        old_path = parts_dir / f"{old_id}.yaml"
+        if old_path not in checkpoint:
+            continue
+        new_path = parts_dir / f"{new_id}.yaml"
+        if not new_path.is_file():
+            return set()
+        try:
+            old_part = yaml.safe_load(checkpoint[old_path])
+            new_part = read_yaml(new_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return set()
+        if not isinstance(old_part, Mapping) or not isinstance(new_part, Mapping):
+            return set()
+        if new_part.get("id") != new_id:
+            return set()
+        old_stripped = {k: v for k, v in old_part.items() if k not in ignored_part_keys}
+        new_stripped = {k: v for k, v in new_part.items() if k not in ignored_part_keys}
+        if old_stripped != new_stripped:
+            return set()
+
+    allowed: set[Path] = {
+        plan_path,
+        repair_root / "storyboard/parts-validation.yaml",
+        repair_root / rework.STORYBOARD_PLAN,
+        repair_root / storyboard_parts.METADATA,
+    }
+    for sid in (*added_scenes, *scene_shift.values()):
+        allowed.add(parts_dir / f"{sid}.yaml")
+
+    log_path = repair_root / script_review_mod.LOG
+    if log_path in checkpoint and log_path.is_file() and log_path.read_bytes() != checkpoint[log_path]:
+        try:
+            before_log = yaml.safe_load(checkpoint[log_path])
+            after_log = read_yaml(log_path)
+        except (OSError, TypeError, ValueError, yaml.YAMLError):
+            return set()
+        if not isinstance(before_log, Mapping) or not isinstance(after_log, Mapping):
+            return set()
+        if {k: v for k, v in before_log.items() if k != "coordinator_edits"} != {
+            k: v for k, v in after_log.items() if k != "coordinator_edits"
+        }:
+            return set()
+        prior_ce = list(before_log.get("coordinator_edits") or [])
+        after_ce = list(after_log.get("coordinator_edits") or [])
+        if len(after_ce) <= len(prior_ce) or after_ce[: len(prior_ce)] != prior_ce:
+            return set()
+        allowed.add(log_path)
+    return allowed
 
 
 def _has_open_questions(project_dir: Path) -> bool:
@@ -3190,6 +3285,8 @@ def _run_agent_invocation(
                     extra_allowed = ({repair_root / 'script/questions.yaml'} if scoped_medical
                                      and deps.read_state(project_dir) == WorkflowState.RESEARCH_IN_PROGRESS
                                      else set())
+                    if scoped_medical:
+                        extra_allowed |= _authorized_medical_prepend_paths(repair_root, checkpoint)
                     if scoped_storyboard:
                         extra_allowed.add(repair_root / 'reviews/storyboard-rework.yaml')
                     if (protected_after - extra_allowed) != (protected_before - extra_allowed):

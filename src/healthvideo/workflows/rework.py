@@ -26,6 +26,19 @@ COLLECTIONS = {'script/script.yaml': 'lines', 'storyboard/storyboard.yaml': 'sce
                'assets/asset-manifest.yaml': 'assets'}
 STORYBOARD_PLAN = 'reviews/storyboard-rework.yaml'
 _CLIP_PLAN = 'script/clip-plan.yaml'
+CLIP_SCENE_FIELDS = ('first_scene_id', 'last_scene_id', 'hook_scene_id', 'outro_scene_id')
+_LINE_ID_NUM_RE = re.compile(r'^([A-Za-z][A-Za-z0-9_-]*?)(\d+)$')
+_INSERT_VERB_RE = r'(?:chèn|thêm|bổ\s+sung|tạo\s+thêm|đặt\s+thêm|prepend|insert)'
+_OPENING_POS_RE = (
+    r'(?:đầu\s+bản\s+dài'
+    r'|(?:ở\s+)?đầu\s+kịch\s+bản'
+    r'|dòng\s+đầu(?:\s+tiên)?(?:\s+(?:của\s+)?(?:bản\s+dài|kịch\s+bản))?'
+    r'|cảnh\s+đầu(?:\s+tiên)?(?:\s+(?:của\s+)?(?:bản\s+dài|kịch\s+bản))?'
+    r'|(?:dòng|cảnh)\s+mở\s+đầu)'
+)
+_NON_INSERT_BEFORE_WORDS = frozenset({
+    'lần', 'vòng', 'xem', 'như', 'bản', 'phần', 'bước', 'đoạn', 'câu', 'đọc',
+})
 
 
 def _discard_series_clip_scope(root: Path, plan: dict) -> dict:
@@ -144,12 +157,34 @@ def check_storyboard(project: Path, files: dict[str, Path], *, plan: dict | None
         raise incidents.validation_error("storyboard_design", "visual_review.editorial_stop",
                     incidents.Target(file=PLAN),
                     'Storyboard cần hướng dẫn: cùng issue kẹt hai vòng; chờ bác sĩ hướng dẫn.', klass='content_quality')
+    _, added_scenes, scene_shift = effective_prepend_declaration(plan)
+    if not scene_shift and (root / PLAN).is_file():
+        med_plan = read_yaml(root / PLAN)
+        if (
+            isinstance(med_plan, Mapping)
+            and (med_plan.get('snapshot') or {}).get('storyboard/storyboard.yaml')
+            == (plan.get('snapshot') or {}).get('storyboard/storyboard.yaml')
+        ):
+            _, added_scenes, scene_shift = effective_prepend_declaration(med_plan)
     for relative, before in plan['snapshot'].items():
         file = files.get(relative)
         if file is None:
             raise ValueError('Repair scope violation: omitted storyboard input')
-        scoped_review.check_nodes(before.encode('utf-8'), file.read_bytes(),
-                                  set(plan['scope'][relative]), COLLECTIONS[relative])
+        allowed = set(plan['scope'][relative])
+        if relative == 'storyboard/storyboard.yaml' and scene_shift:
+            scoped_review.check_nodes(
+                before.encode('utf-8'), file.read_bytes(), allowed | added_scenes,
+                COLLECTIONS[relative], allow_add_remove=added_scenes or None, id_map=scene_shift,
+            )
+        elif relative == _CLIP_PLAN and scene_shift:
+            scoped_review.check_nodes(
+                before.encode('utf-8'), file.read_bytes(), allowed, COLLECTIONS[relative],
+                field_shift=(CLIP_SCENE_FIELDS, scene_shift),
+            )
+        else:
+            scoped_review.check_nodes(
+                before.encode('utf-8'), file.read_bytes(), allowed, COLLECTIONS[relative],
+            )
 
 
 def storyboard_context(project: Path) -> str:
@@ -481,6 +516,196 @@ def _infer_feedback_scope(note: str, snapshot: dict[str, str]) -> list[str]:
     return sorted(matches) if len(matches) == 1 else []
 
 
+def next_prepend_line_id(existing_ids: Sequence[str]) -> str:
+    """Return a clean unique ID for a line inserted before the first existing line."""
+    clean = [str(item).strip() for item in existing_ids if str(item or '').strip()]
+    existing = set(clean)
+    if clean:
+        match = _LINE_ID_NUM_RE.fullmatch(clean[0])
+        if match:
+            prefix, num_str = match.groups()
+            num = int(num_str)
+            if num >= 1:
+                candidate = f'{prefix}{num - 1:0{len(num_str)}d}'
+                if candidate not in existing:
+                    return candidate
+            width = max(2, len(num_str))
+            for idx in range(26):
+                candidate = f'{prefix}{0:0{width}d}{chr(ord("A") + idx)}'
+                if candidate not in existing:
+                    return candidate
+    for idx in range(1, 1000):
+        candidate = f'P{idx:02d}'
+        if candidate not in existing:
+            return candidate
+    raise ValueError('Không thể tạo ID duy nhất cho dòng chèn đầu.')
+
+
+def _first_revision_anchors(snapshot: Mapping[str, str]) -> tuple[str | None, str | None, list[str]]:
+    """Return (first_long_line_id, first_long_scene_id, all_line_ids) from snapshot YAMLs."""
+    all_line_ids: list[str] = []
+    first_line_id: str | None = None
+    first_any_line: str | None = None
+    script_raw = snapshot.get('script/script.yaml')
+    if script_raw:
+        try:
+            script_data = yaml.safe_load(script_raw)
+        except yaml.YAMLError:
+            script_data = None
+        if isinstance(script_data, Mapping):
+            for line in script_data.get('lines') or ():
+                if not isinstance(line, Mapping):
+                    continue
+                lid = str(line.get('id') or '').strip()
+                if not lid:
+                    continue
+                all_line_ids.append(lid)
+                if first_any_line is None:
+                    first_any_line = lid
+                if first_line_id is None and line.get('purpose') not in {'clip_hook', 'clip_outro'}:
+                    first_line_id = lid
+    first_line_id = first_line_id or first_any_line
+
+    first_scene_id: str | None = None
+    first_any_scene: str | None = None
+    board_raw = snapshot.get('storyboard/storyboard.yaml')
+    if board_raw:
+        try:
+            board_data = yaml.safe_load(board_raw)
+        except yaml.YAMLError:
+            board_data = None
+        if isinstance(board_data, Mapping):
+            for scene in board_data.get('scenes') or ():
+                if not isinstance(scene, Mapping):
+                    continue
+                sid = str(scene.get('id') or '').strip()
+                if not sid:
+                    continue
+                if first_any_scene is None:
+                    first_any_scene = sid
+                if first_scene_id is None and not scene.get('clip_only'):
+                    first_scene_id = sid
+    first_scene_id = first_scene_id or first_any_scene
+    return first_line_id, first_scene_id, all_line_ids
+
+
+def _has_bare_before_anchor(text: str, anchor_pattern: str) -> bool:
+    for match in re.finditer(rf'(?<![\w])trước\s+{anchor_pattern}', text, re.IGNORECASE):
+        before_text = text[:match.start()].rstrip()
+        prev_match = re.search(r'([^\W\d_]+)$', before_text)
+        prev_word = prev_match.group(1).casefold() if prev_match else ''
+        if prev_word in _NON_INSERT_BEFORE_WORDS:
+            continue
+        return True
+    return False
+
+
+def detect_prepend_request(
+    note: str,
+    snapshot: Mapping[str, str] | None = None,
+) -> dict[str, Any] | None:
+    """Detect an unambiguous request to insert a line/scene before the first line."""
+    text = unicodedata.normalize('NFC', str(note or '')).strip()
+    if not text:
+        return None
+    first_line_id, first_scene_id, all_line_ids = _first_revision_anchors(snapshot or {})
+    if not first_line_id:
+        return None
+
+    anchor_parts = [
+        r'dòng\s+đầu(?:\s+tiên)?',
+        r'cảnh\s+đầu(?:\s+tiên)?',
+        r'first\s+(?:line|scene)',
+        re.escape(first_line_id),
+    ]
+    if first_scene_id:
+        anchor_parts.append(re.escape(first_scene_id))
+    anchor_re = '(?:' + '|'.join(anchor_parts) + r')(?![\w])'
+
+    matched = bool(
+        re.search(rf'\b(?:insert[_\s]+before|prepend(?:\s+before)?)\s+{anchor_re}', text, re.IGNORECASE)
+        or re.search(
+            rf'\b{_INSERT_VERB_RE}[^.\n;]{{0,80}}?(?:\btrước\s+{anchor_re}|\bbefore\s+{anchor_re})',
+            text,
+            re.IGNORECASE,
+        )
+        or _has_bare_before_anchor(text, anchor_re)
+        or re.search(rf'\b{_INSERT_VERB_RE}[^.\n;]{{0,80}}?{_OPENING_POS_RE}', text, re.IGNORECASE)
+        or re.search(
+            rf'(?:đầu\s+bản\s+dài|(?:ở\s+)?đầu\s+kịch\s+bản)[^.\n;]{{0,40}}?\b{_INSERT_VERB_RE}\b',
+            text,
+            re.IGNORECASE,
+        )
+    )
+    if not matched:
+        for clause in re.split(r'[.\n;]+', text):
+            if (
+                re.search(rf'\b{_INSERT_VERB_RE}\b', clause, re.IGNORECASE)
+                and re.search(r'(?:ở\s+)?đầu\s+(?:video|bài)(?![\w])', clause, re.IGNORECASE)
+                and re.search(r'\b(?:dòng|cảnh|myth_quote|mythopener|mở\s+đầu)\b', clause, re.IGNORECASE)
+            ):
+                matched = True
+                break
+    if not matched:
+        return None
+
+    return {
+        'position': 'before_first',
+        'before_line_id': first_line_id,
+        'before_scene_id': first_scene_id,
+        'suggested_line_id': next_prepend_line_id(all_line_ids),
+        'new_scene_id': 'S01',
+    }
+
+
+def _mentioned_only_as_prepend_anchor(note: str, ident: str) -> bool:
+    """Return True when every mention of ``ident`` only anchors a prepend/keep clause."""
+    token_re = re.compile(r'(?<![\w])' + re.escape(ident) + r'(?![\w])')
+    if not token_re.search(note):
+        return False
+    # Strip explicit prepend-before or keep-unchanged references to `ident` (e.g. "trước N01/S01", "giữ nguyên N01").
+    cleaned = re.sub(
+        r'(?:trước|before|insert[_\s]+before|prepend(?:\s+before)?|giữ\s+nguyên(?:\s+(?:dòng|cảnh))?)'
+        r'\s+(?:[A-Za-z0-9_-]+\s*/\s*)?' + re.escape(ident) + r'(?![\w])',
+        '',
+        note,
+        flags=re.IGNORECASE,
+    )
+    return not token_re.search(cleaned)
+
+
+def effective_prepend_declaration(plan: Mapping[str, Any]) -> tuple[set[str], set[str], dict[str, str]]:
+    """Compose recorded prepend declarations into (added_lines, added_scenes, scene_shift)."""
+    raw_edits = plan.get('prepend_edits')
+    if not isinstance(raw_edits, list) or not raw_edits:
+        return set(), set(), {}
+    added_lines: set[str] = set()
+    added_scenes: set[str] = set()
+    scene_shift: dict[str, str] = {}
+    for item in raw_edits:
+        if not isinstance(item, Mapping):
+            continue
+        new_line = str(item.get('new_line_id') or '').strip()
+        if new_line:
+            added_lines.add(new_line)
+        raw_shift = item.get('scene_shift')
+        step_shift = (
+            {str(k): str(v) for k, v in raw_shift.items() if str(k) and str(v)}
+            if isinstance(raw_shift, Mapping)
+            else {}
+        )
+        if step_shift:
+            if not scene_shift:
+                scene_shift = dict(step_shift)
+            else:
+                scene_shift = {orig: step_shift.get(curr, curr) for orig, curr in scene_shift.items()}
+            added_scenes = {step_shift.get(sid, sid) for sid in added_scenes}
+        new_scene = str(item.get('new_scene_id') or 'S01').strip()
+        if new_scene:
+            added_scenes.add(new_scene)
+    return added_lines, added_scenes, scene_shift
+
+
 def prepare(project: Path, note: str, *, persist: bool = True) -> dict:
     layout = resolve_project_layout(project)
     root = layout.artifact_root
@@ -498,7 +723,7 @@ def prepare(project: Path, note: str, *, persist: bool = True) -> dict:
     if path.is_file():
         existing = _discard_series_clip_scope(root, read_yaml(path))
         if existing.get('request') == request and bool(existing.get('whole_script')) == whole_script and (
-            any((existing.get('scope') or {}).values())
+            any((existing.get('scope') or {}).values()) or bool(existing.get('prepend_edits'))
         ):
             if 'target_ids' not in existing:
                 scope_map = existing.get('scope') or {}
@@ -514,17 +739,41 @@ def prepare(project: Path, note: str, *, persist: bool = True) -> dict:
     scope, snapshot = _scan_scope(root, note, whole_script=whole_script)
     effective_note = note
     used_clarification = None
-    if not any(scope.values()) and (inferred := _infer_feedback_scope(note, snapshot)):
+    prepend_info = None if whole_script else detect_prepend_request(effective_note, snapshot)
+    if prepend_info is None and not any(scope.values()) and (inferred := _infer_feedback_scope(note, snapshot)):
         effective_note = attach_locations_to_reason(note, inferred)
         scope, snapshot = _scan_scope(root, effective_note)
-    if not any(scope.values()) and clarified_text:
+    if prepend_info is None and not any(scope.values()) and clarified_text:
         effective_note = f'{note}\n[Bác sĩ bổ sung vị trí ({clarified_qid})]: {clarified_text}'
         scope, snapshot = _scan_scope(root, effective_note)
-        if not any(scope.values()) and (inferred := _infer_feedback_scope(clarified_text, snapshot)):
+        prepend_info = None if whole_script else detect_prepend_request(clarified_text, snapshot)
+        if prepend_info is None and not any(scope.values()) and (inferred := _infer_feedback_scope(clarified_text, snapshot)):
             effective_note = attach_locations_to_reason(effective_note, inferred)
             scope, snapshot = _scan_scope(root, effective_note)
-        if any(scope.values()):
+        if any(scope.values()) or prepend_info is not None:
             used_clarification = clarified_qid
+
+    if prepend_info is not None:
+        before_line_id = prepend_info['before_line_id']
+        before_scene_id = prepend_info.get('before_scene_id')
+        suggested_line_id = prepend_info['suggested_line_id']
+        new_scene_id = prepend_info['new_scene_id']
+        if 'script/script.yaml' in scope:
+            script_scope = list(scope['script/script.yaml'])
+            if before_line_id in script_scope and _mentioned_only_as_prepend_anchor(effective_note, before_line_id):
+                script_scope.remove(before_line_id)
+            if suggested_line_id not in script_scope:
+                script_scope.insert(0, suggested_line_id)
+            scope['script/script.yaml'] = script_scope
+        if 'storyboard/storyboard.yaml' in scope:
+            board_scope = list(scope['storyboard/storyboard.yaml'])
+            if before_scene_id and before_scene_id in board_scope and _mentioned_only_as_prepend_anchor(
+                effective_note, before_scene_id
+            ):
+                board_scope.remove(before_scene_id)
+            if new_scene_id not in board_scope:
+                board_scope.insert(0, new_scene_id)
+            scope['storyboard/storyboard.yaml'] = board_scope
 
     target_ids_map = {
         'line_ids': list(dict.fromkeys(scope.get('script/script.yaml', []))),
@@ -543,6 +792,7 @@ def prepare(project: Path, note: str, *, persist: bool = True) -> dict:
         'snapshot': snapshot,
         'issues': issues,
         'note': effective_note,
+        **({'prepend': prepend_info} if prepend_info else {}),
         **({'whole_script': True} if whole_script else {}),
         **({'legacy_note': note, 'clarified_by_question': used_clarification} if used_clarification else {}),
     }
@@ -563,7 +813,7 @@ def target_ids(project: Path, note: str) -> dict[str, list[str]]:
 
 def context(project: Path, note: str) -> str:
     plan = prepare(project, note)
-    if not any(plan['scope'].values()):
+    if not any(plan['scope'].values()) and not plan.get('prepend'):
         request_legacy_location_clarification(project, note)
         raise incidents.validation_error("revise_medical", "medical_revision.missing_location",
                     incidents.Target(file='script/script.yaml'),
@@ -572,10 +822,19 @@ def context(project: Path, note: str) -> str:
         f'- `{relative}`: {", ".join(identities)}'
         for relative, identities in plan['scope'].items() if identities
     )
-    instruction = (
-        'Bác sĩ đã xác nhận sắp lại toàn bộ kịch bản, gồm cả hook và outro của clip.'
-        if plan.get('whole_script') else 'Giữ nguyên từng chữ ngoài các ID được giao.'
-    )
+    if plan.get('whole_script'):
+        instruction = 'Bác sĩ đã xác nhận sắp lại toàn bộ kịch bản, gồm cả hook và outro của clip.'
+    elif prepend := plan.get('prepend'):
+        instruction = (
+            f'Chèn 1 dòng mới trước dòng đầu `{prepend["before_line_id"]}` '
+            f'(mã dòng mới dự kiến `{prepend["suggested_line_id"]}`, cảnh mới `{prepend["new_scene_id"]}`); '
+            'giữ nguyên mọi dòng và cảnh cũ. '
+            'Soạn nội dung dòng mới (không bịa) vào tệp YAML UTF-8 rồi chạy '
+            f'`healthvideo step prepend-line {project} --file <tệp-dòng.yaml> --reason "<lý do>"` '
+            'để dời part, cập nhật clip-plan/hash và ghi nhận phạm vi sửa.'
+        )
+    else:
+        instruction = 'Giữ nguyên từng chữ ngoài các ID được giao.'
     return (
         f'{plan["note"]}\n\n{instruction}\n'
         f'target_ids theo file:\n{scope}\n'
@@ -584,9 +843,59 @@ def context(project: Path, note: str) -> str:
     )
 
 
+def _diff_plan(root: Path, plan: Mapping[str, Any]) -> dict[str, dict[str, list[str]]]:
+    _, _, scene_shift = effective_prepend_declaration(plan)
+    diffs: dict[str, dict[str, list[str]]] = {}
+    for relative, before in (plan.get('snapshot') or {}).items():
+        after = (root / relative).read_bytes()
+        before_bytes = before.encode('utf-8')
+        if relative == 'storyboard/storyboard.yaml' and scene_shift:
+            diffs[relative] = scoped_review.diff_nodes(
+                before_bytes, after, COLLECTIONS[relative], id_map=scene_shift,
+            )
+        elif relative == _CLIP_PLAN and scene_shift:
+            diffs[relative] = scoped_review.diff_nodes(
+                before_bytes, after, COLLECTIONS[relative],
+                field_shift=(CLIP_SCENE_FIELDS, scene_shift),
+            )
+        else:
+            diffs[relative] = scoped_review.diff_nodes(before_bytes, after, COLLECTIONS[relative])
+    return diffs
+
+
+def _check_plan(root: Path, plan: Mapping[str, Any]) -> None:
+    added_lines, added_scenes, scene_shift = effective_prepend_declaration(plan)
+    for relative, before in (plan.get('snapshot') or {}).items():
+        after = (root / relative).read_bytes()
+        before_bytes = before.encode('utf-8')
+        allowed = set((plan.get('scope') or {}).get(relative) or ())
+        if relative == 'script/script.yaml':
+            scoped_review.check_nodes(
+                before_bytes, after, allowed | added_lines, COLLECTIONS[relative],
+                allow_add_remove=added_lines or None,
+            )
+        elif relative == 'storyboard/storyboard.yaml' and scene_shift:
+            scoped_review.check_nodes(
+                before_bytes, after, allowed | added_scenes, COLLECTIONS[relative],
+                allow_add_remove=added_scenes or None, id_map=scene_shift,
+            )
+        elif relative == _CLIP_PLAN and scene_shift:
+            scoped_review.check_nodes(
+                before_bytes, after, allowed, COLLECTIONS[relative],
+                field_shift=(CLIP_SCENE_FIELDS, scene_shift),
+            )
+        else:
+            scoped_review.check_nodes(before_bytes, after, allowed, COLLECTIONS[relative])
+
+
+def scope_diff(project: Path) -> dict[str, dict[str, list[str]]]:
+    """Return effective scope diffs per file, treating declared shifted scenes as unchanged."""
+    root = resolve_project_layout(project).artifact_root
+    plan = _discard_series_clip_scope(root, read_yaml(root / PLAN))
+    return _diff_plan(root, plan)
+
+
 def check(project: Path) -> None:
     root = resolve_project_layout(project).artifact_root
     plan = _discard_series_clip_scope(root, read_yaml(root / PLAN))
-    for relative, before in plan['snapshot'].items():
-        scoped_review.check_nodes(before.encode('utf-8'), (root / relative).read_bytes(),
-                                  set(plan['scope'][relative]), COLLECTIONS[relative])
+    _check_plan(root, plan)
