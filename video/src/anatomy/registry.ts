@@ -25,6 +25,7 @@ import * as MucosaExposureModule from './MucosaExposure';
 import * as CD4HelperCellModule from './CD4HelperCell';
 import * as HivReplicationStepsModule from './HivReplicationSteps';
 import * as PepBlockStepsModule from './PepBlockSteps';
+import * as HivExposureTimelineModule from './HivExposureTimeline';
 import * as EsophagusFoodBolusModule from './EsophagusFoodBolus';
 import * as EsophagusAorticArchModule from './EsophagusAorticArch';
 import type React from 'react';
@@ -63,6 +64,7 @@ export const ANATOMY_CUE_ACTIONS: Record<AnatomySubject, readonly string[]> = {
   cd4_helper_cell: CD4HelperCellModule.CUE_ACTIONS,
   hiv_replication_steps: HivReplicationStepsModule.CUE_ACTIONS,
   pep_block_steps: PepBlockStepsModule.CUE_ACTIONS,
+  hiv_exposure_timeline: HivExposureTimelineModule.CUE_ACTIONS,
   muscle_wasting_section: MuscleWastingSectionModule.CUE_ACTIONS,
   tumor_protein_uptake: TumorProteinUptakeModule.CUE_ACTIONS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.CUE_ACTIONS,
@@ -100,6 +102,7 @@ export const ANATOMY_CONTENT_BOXES: Record<AnatomySubject, FocusRegion> = {
   cd4_helper_cell: CD4HelperCellModule.CONTENT_BOX,
   hiv_replication_steps: HivReplicationStepsModule.CONTENT_BOX,
   pep_block_steps: PepBlockStepsModule.CONTENT_BOX,
+  hiv_exposure_timeline: HivExposureTimelineModule.CONTENT_BOX,
   muscle_wasting_section: MuscleWastingSectionModule.CONTENT_BOX,
   tumor_protein_uptake: TumorProteinUptakeModule.CONTENT_BOX,
   muscle_protein_turnover: MuscleProteinTurnoverModule.CONTENT_BOX,
@@ -137,6 +140,7 @@ export const ANATOMY_FOCUS_REGIONS: Record<AnatomySubject, Record<string, FocusR
   cd4_helper_cell: CD4HelperCellModule.FOCUS_REGIONS,
   hiv_replication_steps: HivReplicationStepsModule.FOCUS_REGIONS,
   pep_block_steps: PepBlockStepsModule.FOCUS_REGIONS,
+  hiv_exposure_timeline: HivExposureTimelineModule.FOCUS_REGIONS,
   muscle_wasting_section: MuscleWastingSectionModule.FOCUS_REGIONS,
   tumor_protein_uptake: TumorProteinUptakeModule.FOCUS_REGIONS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.FOCUS_REGIONS,
@@ -174,6 +178,7 @@ export const ANATOMY_LABELS: Record<AnatomySubject, DiagramLabels> = {
   cd4_helper_cell: CD4HelperCellModule.LABELS,
   hiv_replication_steps: HivReplicationStepsModule.LABELS,
   pep_block_steps: PepBlockStepsModule.LABELS,
+  hiv_exposure_timeline: HivExposureTimelineModule.LABELS,
   muscle_wasting_section: MuscleWastingSectionModule.LABELS,
   tumor_protein_uptake: TumorProteinUptakeModule.LABELS,
   muscle_protein_turnover: MuscleProteinTurnoverModule.LABELS,
@@ -211,6 +216,7 @@ export const ANATOMY_COMPONENTS: Record<AnatomySubject, React.FC<OrganProps>> = 
   cd4_helper_cell: CD4HelperCellModule.CD4HelperCell,
   hiv_replication_steps: HivReplicationStepsModule.HivReplicationSteps,
   pep_block_steps: PepBlockStepsModule.PepBlockSteps,
+  hiv_exposure_timeline: HivExposureTimelineModule.HivExposureTimeline,
   muscle_wasting_section: MuscleWastingSectionModule.MuscleWastingSection,
   tumor_protein_uptake: TumorProteinUptakeModule.TumorProteinUptake,
   muscle_protein_turnover: MuscleProteinTurnoverModule.MuscleProteinTurnover,
@@ -248,6 +254,7 @@ export const ANATOMY_VIEW_BOXES: Record<AnatomySubject, FocusRegion> = {
   cd4_helper_cell: CD4HelperCellModule.FOCUS_REGIONS.overview,
   hiv_replication_steps: HivReplicationStepsModule.FOCUS_REGIONS.overview,
   pep_block_steps: PepBlockStepsModule.FOCUS_REGIONS.overview,
+  hiv_exposure_timeline: HivExposureTimelineModule.FOCUS_REGIONS.overview,
   muscle_wasting_section: {left:0,top:0,width:560,height:560},
   tumor_protein_uptake: {left:0,top:0,width:560,height:560},
   muscle_protein_turnover: {left:0,top:0,width:560,height:560},
@@ -300,6 +307,7 @@ export const ANATOMY_REGISTRY: Readonly<Record<AnatomySubject, AnatomyRegistryEn
   esophagus_aortic_arch_impaction: entry('esophagus_aortic_arch_impaction', 'organ'),
   esophagus_food_bolus: entry('esophagus_food_bolus', 'organ'),
   esophagus_transverse_impaction: entry('esophagus_transverse_impaction', 'organ'),
+  hiv_exposure_timeline: entry('hiv_exposure_timeline', 'organ'),
 
   liver_lobule: entry('liver_lobule', 'tissue'),
   artery_cross_section: entry('artery_cross_section', 'tissue'),

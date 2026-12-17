@@ -434,6 +434,7 @@ _ANATOMY_DOMAINS: dict[str, dict[str, Any]] = {
             "cd4_helper_cell",
             "hiv_replication_steps",
             "pep_block_steps",
+            "hiv_exposure_timeline",
         }),
         "keywords": (
             "t cd4", "tế bào cd4", "tế bào t", "cd4", "hiv", "pep", "arv",

@@ -2911,6 +2911,177 @@
         }
       }
     },
+    "hiv_exposure_timeline": {
+      "file": "HivExposureTimeline.tsx",
+      "layers": [
+        "stage-frame",
+        "timeline-axis",
+        "pep-window-band",
+        "symptom-window-band",
+        "viral-rise-curve",
+        "feeling-flat-curve"
+      ],
+      "focus_regions": {
+        "overview": {
+          "left": 0,
+          "top": 0,
+          "width": 560,
+          "height": 560
+        },
+        "axis": {
+          "left": 28,
+          "top": 140,
+          "width": 504,
+          "height": 100
+        },
+        "pep_window": {
+          "left": 44,
+          "top": 140,
+          "width": 196,
+          "height": 100
+        },
+        "symptom_band": {
+          "left": 288,
+          "top": 140,
+          "width": 196,
+          "height": 100
+        },
+        "viral_rise": {
+          "left": 44,
+          "top": 292,
+          "width": 472,
+          "height": 164
+        },
+        "feeling_flat": {
+          "left": 44,
+          "top": 400,
+          "width": 472,
+          "height": 60
+        }
+      },
+      "labels": {
+        "exposure_zero": {
+          "text": "Lúc tiếp xúc",
+          "region": "axis",
+          "x": 44,
+          "y": 240,
+          "width": 134,
+          "height": 34,
+          "anchor": [
+            64,
+            194
+          ],
+          "target": "exposure_zero",
+          "requires": "axis",
+          "targetBox": {
+            "left": 52,
+            "top": 172,
+            "width": 24,
+            "height": 24
+          }
+        },
+        "pep_window": {
+          "text": "Trong 72 giờ: có thể bắt đầu PEP",
+          "region": "pep_window",
+          "x": 44,
+          "y": 44,
+          "width": 286,
+          "height": 34,
+          "anchor": [
+            141,
+            162
+          ],
+          "target": "pep_window",
+          "requires": "pep_window",
+          "targetBox": {
+            "left": 64,
+            "top": 162,
+            "width": 154,
+            "height": 44
+          }
+        },
+        "symptom_band": {
+          "text": "2–4 tuần: có thể có biểu hiện giống cúm",
+          "region": "symptom_band",
+          "x": 182,
+          "y": 88,
+          "width": 334,
+          "height": 34,
+          "anchor": [
+            384,
+            162
+          ],
+          "target": "symptom_band",
+          "requires": "symptom_band",
+          "targetBox": {
+            "left": 312,
+            "top": 162,
+            "width": 144,
+            "height": 44
+          }
+        },
+        "viral_rise": {
+          "text": "Vi rút có thể đang nhân lên",
+          "region": "viral_rise",
+          "x": 148,
+          "y": 304,
+          "width": 246,
+          "height": 34,
+          "anchor": [
+            357,
+            381
+          ],
+          "target": "viral_rise",
+          "requires": "viral_rise",
+          "targetBox": {
+            "left": 70,
+            "top": 344,
+            "width": 424,
+            "height": 90
+          }
+        },
+        "feeling_flat": {
+          "text": "Cảm giác của bạn",
+          "region": "feeling_flat",
+          "x": 196,
+          "y": 474,
+          "width": 168,
+          "height": 34,
+          "anchor": [
+            280,
+            434
+          ],
+          "target": "feeling_flat",
+          "requires": "feeling_flat",
+          "targetBox": {
+            "left": 70,
+            "top": 426,
+            "width": 424,
+            "height": 16
+          }
+        },
+        "no_symptom": {
+          "text": "Có người không có biểu hiện",
+          "region": "symptom_band",
+          "x": 264,
+          "y": 240,
+          "width": 252,
+          "height": 34,
+          "anchor": [
+            384,
+            206
+          ],
+          "target": "no_symptom",
+          "requires": "no_symptom",
+          "targetBox": {
+            "left": 312,
+            "top": 162,
+            "width": 144,
+            "height": 44
+          }
+        }
+      }
+    },
     "mucosa_exposure": {
       "file": "MucosaExposure.tsx",
       "layers": [

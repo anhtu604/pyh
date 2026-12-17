@@ -41,6 +41,7 @@ export const SUBJECT_SCALE_LEVEL: Readonly<Record<AnatomySubject, ScaleLevel>> =
   esophagus_aortic_arch_impaction: 'organ',
   esophagus_food_bolus: 'organ',
   esophagus_transverse_impaction: 'organ',
+  hiv_exposure_timeline: 'organ',
 
   // Tissue / structural unit level (~1 mm)
   liver_lobule: 'tissue',

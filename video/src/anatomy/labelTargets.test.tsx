@@ -156,10 +156,10 @@ describe('FX.25 label-target contract across all registered anatomy components',
     expect(visible[0].hasVisibleContent).toBe(true);
   });
 
-  it('scans all 39 registered diagrams from registry.ts', () => {
-    expect(ALL_REGISTERED_DIAGRAMS.length).toBe(39);
+  it('scans all 40 registered diagrams from registry.ts', () => {
+    expect(ALL_REGISTERED_DIAGRAMS.length).toBe(40);
     const withCues = ALL_REGISTERED_DIAGRAMS.filter((d) => d.cueActions.length > 0);
-    expect(withCues.length).toBeGreaterThanOrEqual(35);
+    expect(withCues.length).toBeGreaterThanOrEqual(36);
   });
 
   it('helper resolveCueLevel and resolveCuesForLabels force only cues required by visibleLabels', () => {
