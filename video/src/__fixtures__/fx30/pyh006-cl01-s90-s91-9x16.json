@@ -1,0 +1,883 @@
+{
+  "schema_version": "1.0",
+  "title": "Rách bao hoặc dẫm kim tiêm: Khi nào cần thuốc dự phòng HIV?",
+  "audio_file": "audio/clips/CL01.wav",
+  "format_profile": "vertical_clip",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "quality_profile": "r5_v1",
+  "visual_budget_profile": "explain_first_v1",
+  "r5_contract": {
+    "blocks": [
+      {
+        "id": "B1",
+        "line_ids": [
+          "N01",
+          "N02",
+          "N03",
+          "N04",
+          "N05",
+          "N06",
+          "N07",
+          "N08",
+          "N09",
+          "N10"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q1",
+          "Q2",
+          "Q4"
+        ],
+        "takeaway_line_id": "N10"
+      },
+      {
+        "id": "B2",
+        "line_ids": [
+          "N11",
+          "N12",
+          "N13",
+          "N14",
+          "N15",
+          "N16",
+          "N17",
+          "N18",
+          "N19",
+          "N20",
+          "N21",
+          "N22",
+          "N23",
+          "N24",
+          "N25",
+          "N26",
+          "N27",
+          "N28",
+          "N29",
+          "N30",
+          "N31",
+          "N32"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q1"
+        ],
+        "takeaway_line_id": "N32"
+      },
+      {
+        "id": "B3",
+        "line_ids": [
+          "N33",
+          "N34",
+          "N35",
+          "N36",
+          "N37",
+          "N38",
+          "N39",
+          "N40",
+          "N41",
+          "N42",
+          "N43",
+          "N44"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q3"
+        ],
+        "takeaway_line_id": "N40"
+      },
+      {
+        "id": "B4",
+        "line_ids": [
+          "N45",
+          "N46",
+          "N47",
+          "N48",
+          "N49",
+          "N50",
+          "N51"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q4"
+        ],
+        "takeaway_line_id": "N50"
+      },
+      {
+        "id": "B5",
+        "line_ids": [
+          "N52",
+          "N53",
+          "N54",
+          "N55",
+          "N56",
+          "N57",
+          "N58",
+          "N59",
+          "N60",
+          "N61",
+          "N62",
+          "N63",
+          "N64",
+          "N65"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q2",
+          "Q3"
+        ],
+        "takeaway_line_id": "N60"
+      },
+      {
+        "id": "B5U",
+        "line_ids": [
+          "N66",
+          "N67",
+          "N68",
+          "N69",
+          "N70"
+        ],
+        "professional_update": true,
+        "question_ids": [
+          "Q2",
+          "Q3"
+        ],
+        "takeaway_line_id": "N69"
+      },
+      {
+        "id": "B6",
+        "line_ids": [
+          "N71",
+          "N72",
+          "N73",
+          "N74",
+          "N75",
+          "N76",
+          "N77"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q4"
+        ],
+        "takeaway_line_id": "N74"
+      },
+      {
+        "id": "B7",
+        "line_ids": [
+          "N78",
+          "N79",
+          "N80",
+          "N81",
+          "N82",
+          "N83",
+          "N84",
+          "N85",
+          "N86",
+          "N87",
+          "N88"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q1",
+          "Q2",
+          "Q3",
+          "Q4"
+        ],
+        "takeaway_line_id": "N78"
+      }
+    ],
+    "questions": [
+      {
+        "answer_line_ids": [
+          "N11",
+          "N12",
+          "N13",
+          "N14",
+          "N15",
+          "N16",
+          "N17",
+          "N18",
+          "N19",
+          "N20",
+          "N21",
+          "N22",
+          "N23",
+          "N24",
+          "N25",
+          "N26",
+          "N27",
+          "N28",
+          "N29",
+          "N30",
+          "N31",
+          "N32",
+          "N80",
+          "N81",
+          "N83"
+        ],
+        "hook_line_id": "N02",
+        "id": "Q1",
+        "text": "Vi rút có vào cơ thể qua chỗ vừa tiếp xúc không?"
+      },
+      {
+        "answer_line_ids": [
+          "N05",
+          "N06",
+          "N07",
+          "N08",
+          "N09",
+          "N10",
+          "N52",
+          "N53",
+          "N54",
+          "N55",
+          "N70",
+          "N79",
+          "N82"
+        ],
+        "hook_line_id": "N04",
+        "id": "Q2",
+        "text": "Trước khi tìm hiểu nguy cơ cụ thể, nếu kim đã đâm xuyên da, hãy bắt đầu bằng việc xử lý vết thương."
+      },
+      {
+        "answer_line_ids": [
+          "N33",
+          "N34",
+          "N35",
+          "N36",
+          "N37",
+          "N39",
+          "N40",
+          "N41",
+          "N42",
+          "N43",
+          "N44",
+          "N56",
+          "N57",
+          "N58",
+          "N59",
+          "N60",
+          "N61",
+          "N62",
+          "N63",
+          "N64",
+          "N65",
+          "N66",
+          "N67",
+          "N68",
+          "N69",
+          "N84",
+          "N85",
+          "N86"
+        ],
+        "hook_line_id": "N38",
+        "id": "Q3",
+        "text": "Bác sĩ có thể kê thuốc để phòng nhiễm HIV sau một lần tiếp xúc có nguy cơ."
+      },
+      {
+        "answer_line_ids": [
+          "N45",
+          "N46",
+          "N47",
+          "N48",
+          "N49",
+          "N50",
+          "N51",
+          "N71",
+          "N72",
+          "N73",
+          "N74",
+          "N75",
+          "N76",
+          "N77",
+          "N78",
+          "N87"
+        ],
+        "hook_line_id": "N03",
+        "id": "Q4",
+        "text": "Nếu lo vừa tiếp xúc với HIV, hãy đi đánh giá ngay, kể cả khi vẫn thấy khỏe."
+      }
+    ]
+  },
+  "youtube_cta": {
+    "duration_frames": 90,
+    "logo_path": "clips/cta/logo.svg",
+    "mascot_path": "clips/cta/welcome.png",
+    "text": "Xem bản đầy đủ trên YouTube"
+  },
+  "scenes": [
+    {
+      "chapter_id": null,
+      "claim_id": null,
+      "duration_frames": 108,
+      "evidence_highlight": null,
+      "id": "S90",
+      "mascot_pose": "thinking",
+      "motion": {
+        "emphasis": "marker-underline-title",
+        "emphasis_text": "Bao vừa rách",
+        "transition_in": "crash-zoom-punch"
+      },
+      "narration": "Bao vừa rách hay vừa dẫm phải kim tiêm? Đây là việc cần làm ngay.",
+      "on_screen_text": "Rách bao hay dẫm kim: làm gì ngay?",
+      "resolved_shots": [
+        {
+          "actions": [
+            {
+              "actor": "Thẻ mở đầu clip và mascot",
+              "change": "Hiện câu hỏi trọng tâm ngay hai giây đầu",
+              "compartment": "Khung dọc mở đầu",
+              "end_frame": 54,
+              "outcome": "Giữ sự chú ý và nêu rõ tình huống nghi phơi nhiễm.",
+              "start_frame": 0
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/s87-summary-prescribed-only.png"
+          ],
+          "component": "TakeawayCard",
+          "end_frame": 54,
+          "id": "S90_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start_frame": 0,
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end_frame": 54,
+              "exception_reason": null,
+              "kind": "question",
+              "start_frame": 0,
+              "text": "Rách bao hay dẫm kim: làm gì ngay?"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "Hình minh họa bối cảnh xử trí",
+              "change": "Chuyển sang hình bối cảnh chuẩn bị đi đánh giá nguy cơ",
+              "compartment": "Khung dọc chính",
+              "end_frame": 108,
+              "outcome": "Dẫn mượt vào đoạn hướng dẫn chính của clip.",
+              "start_frame": 54
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/s87-summary-prescribed-only.png"
+          ],
+          "component": "StoryShot",
+          "end_frame": 108,
+          "id": "S90_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start_frame": 54,
+          "text_windows": [],
+          "tier": null
+        }
+      ],
+      "schema_version": "1.0",
+      "script_line_id": "CL01-H",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "Thẻ mở đầu clip và mascot",
+              "change": "Hiện câu hỏi trọng tâm ngay hai giây đầu",
+              "compartment": "Khung dọc mở đầu",
+              "end": {
+                "kind": "phrase",
+                "line_id": "CL01-H",
+                "phrase": "Đây là việc"
+              },
+              "outcome": "Giữ sự chú ý và nêu rõ tình huống nghi phơi nhiễm.",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/s87-summary-prescribed-only.png"
+          ],
+          "component": "TakeawayCard",
+          "end": {
+            "kind": "phrase",
+            "line_id": "CL01-H",
+            "phrase": "Đây là việc"
+          },
+          "id": "S90_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "phrase",
+                "line_id": "CL01-H",
+                "phrase": "Đây là việc"
+              },
+              "exception_reason": null,
+              "kind": "question",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Rách bao hay dẫm kim: làm gì ngay?"
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "Hình minh họa bối cảnh xử trí",
+              "change": "Chuyển sang hình bối cảnh chuẩn bị đi đánh giá nguy cơ",
+              "compartment": "Khung dọc chính",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "Dẫn mượt vào đoạn hướng dẫn chính của clip.",
+              "start": {
+                "kind": "phrase",
+                "line_id": "CL01-H",
+                "phrase": "Đây là việc"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/illustrations/s87-summary-prescribed-only.png"
+          ],
+          "component": "StoryShot",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S90_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "CL01-H",
+            "phrase": "Đây là việc"
+          },
+          "text_windows": [],
+          "tier": null
+        }
+      ],
+      "source_marker": null,
+      "start_frame": 0,
+      "visual": "whiteboard",
+      "visual_assets": [
+        {
+          "path": "assets/illustrations/s87-summary-prescribed-only.png",
+          "pose": null,
+          "role": "whiteboard"
+        },
+        {
+          "path": "assets/brand/thinking.png",
+          "pose": "thinking",
+          "role": "mascot"
+        }
+      ],
+      "words": [
+        {
+          "end_frame": 7,
+          "start_frame": 0,
+          "text": "Bao"
+        },
+        {
+          "end_frame": 16,
+          "start_frame": 7,
+          "text": "vừa"
+        },
+        {
+          "end_frame": 22,
+          "start_frame": 16,
+          "text": "rách"
+        },
+        {
+          "end_frame": 28,
+          "start_frame": 22,
+          "text": "hay"
+        },
+        {
+          "end_frame": 34,
+          "start_frame": 28,
+          "text": "vừa"
+        },
+        {
+          "end_frame": 38,
+          "start_frame": 34,
+          "text": "dẫm"
+        },
+        {
+          "end_frame": 41,
+          "start_frame": 38,
+          "text": "phải"
+        },
+        {
+          "end_frame": 46,
+          "start_frame": 41,
+          "text": "kim"
+        },
+        {
+          "end_frame": 54,
+          "start_frame": 46,
+          "text": "tiêm?"
+        },
+        {
+          "end_frame": 70,
+          "start_frame": 54,
+          "text": "Đây"
+        },
+        {
+          "end_frame": 75,
+          "start_frame": 70,
+          "text": "là"
+        },
+        {
+          "end_frame": 79,
+          "start_frame": 75,
+          "text": "việc"
+        },
+        {
+          "end_frame": 83,
+          "start_frame": 79,
+          "text": "cần"
+        },
+        {
+          "end_frame": 88,
+          "start_frame": 83,
+          "text": "làm"
+        },
+        {
+          "end_frame": 94,
+          "start_frame": 88,
+          "text": "ngay."
+        }
+      ]
+    },
+    {
+      "chapter_id": null,
+      "claim_id": "E07",
+      "duration_frames": 122,
+      "evidence_highlight": null,
+      "id": "S91",
+      "mascot_pose": "point_up",
+      "narration": "Đi đánh giá ngay. Xem bản đầy đủ trên kênh để biết nên hỏi gì khi đi khám.",
+      "on_screen_text": "Đi đánh giá ngay. Xem bản đầy đủ trên kênh.",
+      "resolved_shots": [
+        {
+          "actions": [
+            {
+              "actor": "Thẻ chốt hành động và mascot",
+              "change": "Hiện thông điệp đi đánh giá ngay ở nửa đầu đoạn kết",
+              "compartment": "Khung dọc kết clip",
+              "end_frame": 20,
+              "outcome": "Khắc sâu hành động quan trọng nhất của clip.",
+              "start_frame": 0
+            }
+          ],
+          "asset_paths": [],
+          "component": "TakeawayCard",
+          "end_frame": 20,
+          "id": "S91_SH01",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q4"
+          ],
+          "start_frame": 0,
+          "text_windows": [
+            {
+              "claim_ids": [
+                "E07"
+              ],
+              "end_frame": 20,
+              "exception_reason": null,
+              "kind": "takeaway",
+              "start_frame": 0,
+              "text": "Đi đánh giá ngay, đừng chờ sốt."
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "Logo PYH và mascot chỉ dẫn",
+              "change": "Mời người xem theo dõi bản đầy đủ trên kênh",
+              "compartment": "Khung dọc cuối clip",
+              "end_frame": 122,
+              "outcome": "Tạo cầu nối mượt quay lại câu hỏi mở đầu clip.",
+              "start_frame": 20
+            }
+          ],
+          "asset_paths": [],
+          "component": "StoryShot",
+          "end_frame": 122,
+          "id": "S91_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q4"
+          ],
+          "start_frame": 20,
+          "text_windows": [],
+          "tier": null
+        }
+      ],
+      "schema_version": "1.0",
+      "script_line_id": "CL01-O",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "Thẻ chốt hành động và mascot",
+              "change": "Hiện thông điệp đi đánh giá ngay ở nửa đầu đoạn kết",
+              "compartment": "Khung dọc kết clip",
+              "end": {
+                "kind": "phrase",
+                "line_id": "CL01-O",
+                "phrase": "Xem bản đầy đủ"
+              },
+              "outcome": "Khắc sâu hành động quan trọng nhất của clip.",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "TakeawayCard",
+          "end": {
+            "kind": "phrase",
+            "line_id": "CL01-O",
+            "phrase": "Xem bản đầy đủ"
+          },
+          "id": "S91_SH01",
+          "kind": "recap",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q4"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [
+            {
+              "claim_ids": [
+                "E07"
+              ],
+              "end": {
+                "kind": "phrase",
+                "line_id": "CL01-O",
+                "phrase": "Xem bản đầy đủ"
+              },
+              "exception_reason": null,
+              "kind": "takeaway",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              },
+              "text": "Đi đánh giá ngay, đừng chờ sốt."
+            }
+          ],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "Logo PYH và mascot chỉ dẫn",
+              "change": "Mời người xem theo dõi bản đầy đủ trên kênh",
+              "compartment": "Khung dọc cuối clip",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "Tạo cầu nối mượt quay lại câu hỏi mở đầu clip.",
+              "start": {
+                "kind": "phrase",
+                "line_id": "CL01-O",
+                "phrase": "Xem bản đầy đủ"
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "StoryShot",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S91_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q4"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "CL01-O",
+            "phrase": "Xem bản đầy đủ"
+          },
+          "text_windows": [],
+          "tier": null
+        }
+      ],
+      "source_marker": "[2, 4, 8]",
+      "start_frame": 1744,
+      "visual": "whiteboard",
+      "visual_assets": [
+        {
+          "path": "assets/brand/point_up.png",
+          "pose": "point_up",
+          "role": "mascot"
+        }
+      ],
+      "words": [
+        {
+          "end_frame": 6,
+          "start_frame": 0,
+          "text": "Đi"
+        },
+        {
+          "end_frame": 10,
+          "start_frame": 6,
+          "text": "đánh"
+        },
+        {
+          "end_frame": 13,
+          "start_frame": 10,
+          "text": "giá"
+        },
+        {
+          "end_frame": 19,
+          "start_frame": 13,
+          "text": "ngay."
+        },
+        {
+          "end_frame": 35,
+          "start_frame": 20,
+          "text": "Xem"
+        },
+        {
+          "end_frame": 41,
+          "start_frame": 35,
+          "text": "bản"
+        },
+        {
+          "end_frame": 47,
+          "start_frame": 41,
+          "text": "đầy"
+        },
+        {
+          "end_frame": 50,
+          "start_frame": 47,
+          "text": "đủ"
+        },
+        {
+          "end_frame": 53,
+          "start_frame": 50,
+          "text": "trên"
+        },
+        {
+          "end_frame": 63,
+          "start_frame": 53,
+          "text": "kênh"
+        },
+        {
+          "end_frame": 66,
+          "start_frame": 63,
+          "text": "để"
+        },
+        {
+          "end_frame": 71,
+          "start_frame": 66,
+          "text": "biết"
+        },
+        {
+          "end_frame": 76,
+          "start_frame": 71,
+          "text": "nên"
+        },
+        {
+          "end_frame": 82,
+          "start_frame": 76,
+          "text": "hỏi"
+        },
+        {
+          "end_frame": 86,
+          "start_frame": 82,
+          "text": "gì"
+        },
+        {
+          "end_frame": 92,
+          "start_frame": 86,
+          "text": "khi"
+        },
+        {
+          "end_frame": 97,
+          "start_frame": 92,
+          "text": "đi"
+        },
+        {
+          "end_frame": 105,
+          "start_frame": 97,
+          "text": "khám."
+        }
+      ]
+    }
+  ],
+  "illustration_variants": {
+    "assets/illustrations/s87-summary-prescribed-only.png": {
+      "hd": "assets/illustrations/s87-summary-prescribed-only.hd.png",
+      "hd_sha256": "4b6577956f452d4f11947cfdabb2abd1611fe047842b2ccff204c4c6458770d6"
+    }
+  }
+}

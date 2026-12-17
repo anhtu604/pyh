@@ -47,6 +47,29 @@ export const outroFontSize = (text: string, width: number, height: number, prefe
   return MIN_OUTRO_FONT_SIZE;
 };
 
+export const DEFAULT_OUTRO_CREDITS =
+  'Hình giải phẫu: NIAID NIH BioArt (PD) · Servier Medical Art · DBCLS · Reactome (CC BY 4.0)';
+
+const resolveDeclaredOutroCredit = (scene: Scene, frame: number): string | null => {
+  const seen = new Set<string>();
+  const texts: string[] = [];
+  for (const shot of scene.resolved_shots ?? []) {
+    const inShot = frame >= shot.start_frame && frame < shot.end_frame;
+    if (!inShot) continue;
+    for (const win of shot.text_windows) {
+      if (win.kind !== 'credit') continue;
+      const inWindow = shot.component === 'CreditCard' || (frame >= win.start_frame && frame < win.end_frame);
+      if (!inWindow) continue;
+      const cleaned = win.text.replace(/\s+/g, ' ').trim();
+      if (cleaned && !seen.has(cleaned)) {
+        seen.add(cleaned);
+        texts.push(cleaned);
+      }
+    }
+  }
+  return texts.length > 0 ? texts.join(' · ') : null;
+};
+
 export const OutroScene: React.FC<{scene: Scene; transition?: SceneTransitionProps}> = ({scene, transition}) => {
   const frame = useCurrentFrame();
   const layout = useLayout();
@@ -55,6 +78,7 @@ export const OutroScene: React.FC<{scene: Scene; transition?: SceneTransitionPro
   const env = computeSceneEnvelope(frame, transition);
   const envelopeOpacity = transition && transition.durationFrames >= 45 ? env.opacity : baseOpacity;
   const envelopeTransform = transition && transition.durationFrames >= 45 ? env.transform : undefined;
+  const declaredCredit = resolveDeclaredOutroCredit(scene, frame);
   if (isLandscape) {
     const brandBox = layout.assets.outroBrand;
     const accentWidth = 180;
@@ -88,7 +112,7 @@ export const OutroScene: React.FC<{scene: Scene; transition?: SceneTransitionPro
             opacity: baseOpacity * 0.78,
           }}
         >
-          Hình giải phẫu: NIAID NIH BioArt (PD) · Servier Medical Art · DBCLS · Reactome (CC BY 4.0)
+          {declaredCredit ?? DEFAULT_OUTRO_CREDITS}
         </div>
       </AbsoluteFill>
     );

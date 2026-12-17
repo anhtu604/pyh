@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
 import {IllustrationImg} from '../illustrationVariants';
 import {Captions, shouldRenderCaptions} from '../Captions';
 import {FONT_FAMILY} from '../../fonts';
@@ -108,8 +108,8 @@ export const computePresentationPageGeometry = (
   const titleChars = Array.from(page.title ?? '').length;
 
   if (portrait) {
-    // FX.20: Keep 9:16 header, split illustration, cards, and footer strictly inside the project's
-    // vertical safe zone (top >= 15% = 288px, left >= 60px, right >= SHORTS_RIGHT_SAFE_MARGIN = 148px,
+    // FX.20 + FX.30: Keep 9:16 header, split illustration, cards, mascot, and footer strictly inside
+    // the project's vertical safe zone (top >= 15% = 288px, left >= 60px, right >= SHORTS_RIGHT_SAFE_MARGIN = 148px,
     // bottom <= r5PortraitContentBottom).
     const safe = shortsContentSafeBox(layout);
     const contentBottom = r5PortraitContentBottom(layout);
@@ -123,27 +123,140 @@ export const computePresentationPageGeometry = (
     const dividerBox: Box = {left: safe.left, top: safe.top + 180, width: safe.width, height: 4};
     const bodyTop = safe.top + 196;
     const availableBodyH = Math.max(360, bodyBottom - bodyTop);
+    const hasPortraitMascot = isValidRelativeAssetPath(page.mascotPath);
 
-    const splitImageBox: Box | null = isSplit
-      ? {
+    const cardMetrics = getPresentationCardStyleMetrics(true, page.layoutKind, lineCount);
+    let splitImageBox: Box | null = null;
+    let listBox: Box;
+    let mascotBox: Box | null = null;
+
+    if (hasPortraitMascot) {
+      const estimatedListH = estimatePresentationLinesHeight(
+        page.lines.map((l) => l.text),
+        true,
+        page.layoutKind,
+        safe.width,
+      );
+      const mascotGap = 16;
+      const maxMascotWidth = Math.min(280, Math.floor(layout.frame.width * 0.27)); // <= 28% clip-plan budget
+
+      if (isSplit) {
+        const preferredSplitH = hasFooter
+          ? Math.min(250, Math.round(availableBodyH * 0.37))
+          : Math.min(300, Math.round(availableBodyH * 0.39));
+        const minSplitH = hasFooter ? 200 : 230;
+        const roomWithPreferred =
+          bodyBottom - (bodyTop + preferredSplitH + 16 + estimatedListH + mascotGap);
+        const splitH =
+          roomWithPreferred >= 160
+            ? preferredSplitH
+            : Math.max(
+                minSplitH,
+                Math.min(preferredSplitH, availableBodyH - estimatedListH - 16 - mascotGap - 160),
+              );
+        splitImageBox = {
           left: safe.left,
           top: bodyTop,
           width: safe.width,
-          height: hasFooter
-            ? Math.min(320, Math.round(availableBodyH * 0.44))
-            : Math.min(370, Math.round(availableBodyH * 0.46)),
+          height: splitH,
+        };
+        const listTop = splitImageBox.top + splitImageBox.height + 16;
+        const remainingForListAndMascot = Math.max(200, bodyBottom - listTop);
+        const verticalMascotH = Math.min(
+          260,
+          remainingForListAndMascot - estimatedListH - mascotGap,
+        );
+        if (verticalMascotH >= 140) {
+          const mascotWidth = Math.min(maxMascotWidth, Math.round(verticalMascotH * 0.76));
+          const listHeight = Math.max(120, remainingForListAndMascot - verticalMascotH - mascotGap);
+          listBox = {
+            left: safe.left,
+            top: listTop,
+            width: safe.width,
+            height: listHeight,
+          };
+          mascotBox = {
+            left: safe.left + Math.round((safe.width - mascotWidth) / 2),
+            top: bodyBottom - verticalMascotH,
+            width: mascotWidth,
+            height: verticalMascotH,
+          };
+        } else {
+          const mascotWidth = 148;
+          const mascotHeight = Math.min(200, remainingForListAndMascot);
+          listBox = {
+            left: safe.left,
+            top: listTop,
+            width: Math.max(400, safe.width - mascotWidth - 16),
+            height: remainingForListAndMascot,
+          };
+          mascotBox = {
+            left: safe.left + safe.width - mascotWidth,
+            top: bodyBottom - mascotHeight,
+            width: mascotWidth,
+            height: mascotHeight,
+          };
         }
-      : null;
+      } else {
+        const verticalMascotH = Math.min(360, availableBodyH - estimatedListH - 24);
+        if (verticalMascotH >= 150) {
+          const mascotWidth = Math.min(maxMascotWidth, Math.round(verticalMascotH * 0.76));
+          const maxListH = availableBodyH - verticalMascotH - 24;
+          const listHeight = Math.min(
+            maxListH,
+            Math.max(estimatedListH + 36, Math.round(maxListH * 0.55)),
+          );
+          const groupHeight = listHeight + 24 + verticalMascotH;
+          const groupTop = bodyTop + Math.max(0, Math.round((availableBodyH - groupHeight) / 2));
+          listBox = {
+            left: safe.left,
+            top: groupTop,
+            width: safe.width,
+            height: listHeight,
+          };
+          mascotBox = {
+            left: safe.left + Math.round((safe.width - mascotWidth) / 2),
+            top: listBox.top + listBox.height + 24,
+            width: mascotWidth,
+            height: verticalMascotH,
+          };
+        } else {
+          const mascotWidth = 148;
+          const mascotHeight = Math.min(200, availableBodyH);
+          listBox = {
+            left: safe.left,
+            top: bodyTop,
+            width: Math.max(400, safe.width - mascotWidth - 16),
+            height: availableBodyH,
+          };
+          mascotBox = {
+            left: safe.left + safe.width - mascotWidth,
+            top: bodyBottom - mascotHeight,
+            width: mascotWidth,
+            height: mascotHeight,
+          };
+        }
+      }
+    } else {
+      splitImageBox = isSplit
+        ? {
+            left: safe.left,
+            top: bodyTop,
+            width: safe.width,
+            height: hasFooter
+              ? Math.min(320, Math.round(availableBodyH * 0.44))
+              : Math.min(370, Math.round(availableBodyH * 0.46)),
+          }
+        : null;
 
-    const listTop = splitImageBox ? splitImageBox.top + splitImageBox.height + 16 : bodyTop;
-    const listBox: Box = {
-      left: safe.left,
-      top: listTop,
-      width: safe.width,
-      height: Math.max(240, bodyBottom - listTop),
-    };
-
-    const cardMetrics = getPresentationCardStyleMetrics(true, page.layoutKind, lineCount);
+      const listTop = splitImageBox ? splitImageBox.top + splitImageBox.height + 16 : bodyTop;
+      listBox = {
+        left: safe.left,
+        top: listTop,
+        width: safe.width,
+        height: Math.max(240, bodyBottom - listTop),
+      };
+    }
 
     return {
       portrait: true,
@@ -160,7 +273,7 @@ export const computePresentationPageGeometry = (
             height: footerHeight,
           }
         : null,
-      mascotBox: null, // Never float mascot on 9:16
+      mascotBox,
       kickerFontSize: PRESENTATION_MIN_SECONDARY_FONT_16X9,
       titleFontSize: titleChars > 52 ? 46 : 50,
       bodyFontSize: cardMetrics.bodyFontSize,
@@ -492,6 +605,16 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
   const activeSlice =
     page.sceneSlices.find((s) => globalFrame >= s.startFrame && globalFrame < s.endFrame) ??
     page.sceneSlices[page.sceneSlices.length - 1];
+  const activeSliceMascot = (activeSlice?.scene.visual_assets ?? []).find(
+    (a) => a.role === 'mascot' && isValidRelativeAssetPath(a.path),
+  );
+  const effectiveMascotPath =
+    activeSliceMascot?.path ??
+    (page.sceneSlices.length <= 1 && isValidRelativeAssetPath(page.mascotPath)
+      ? page.mascotPath
+      : null);
+  const effectiveMascotPose =
+    activeSliceMascot?.pose ?? (effectiveMascotPath ? page.mascotPose : null);
 
   const footerMinFrame = effectiveFooter
     ? Math.max(
@@ -924,6 +1047,52 @@ export const PresentationPage: React.FC<PresentationPageProps> = ({page, frame: 
           );
         })}
       </div>
+
+      {/* 9:16 portrait mascot when declared in visual_assets (role="mascot"), strictly inside safe zone */}
+      {geom.portrait && geom.mascotBox && effectiveMascotPath ? (
+        <div
+          data-page-mascot="true"
+          data-mascot-path={effectiveMascotPath}
+          data-mascot-pose={effectiveMascotPose ?? ''}
+          style={{
+            position: 'absolute',
+            left: geom.mascotBox.left,
+            top: geom.mascotBox.top,
+            width: geom.mascotBox.width,
+            height: geom.mascotBox.height,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          {page.layoutKind === 'list' ? (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                width: Math.round(Math.min(geom.mascotBox.width, geom.mascotBox.height) * 0.94),
+                height: Math.round(Math.min(geom.mascotBox.width, geom.mascotBox.height) * 0.94),
+                borderRadius: '50%',
+                backgroundColor: 'rgba(24, 166, 166, 0.08)',
+                border: '2.5px solid rgba(24, 166, 166, 0.18)',
+              }}
+            />
+          ) : null}
+          <Img
+            aria-label="PYH mascot"
+            src={staticFile(effectiveMascotPath)}
+            style={{
+              position: 'relative',
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              objectPosition: 'bottom center',
+              filter: 'drop-shadow(0 8px 18px rgba(18, 48, 74, 0.18))',
+            }}
+          />
+        </div>
+      ) : null}
 
       {/* At most ONE closing "Chốt" footer per page (suppressed on 9:16 if duplicating live subtitle) */}
       {effectiveFooter && geom.footerBox && showFooter ? (

@@ -1,5 +1,5 @@
 import {RenderInputSchema} from '../types';
-import {checkR5Scene} from './componentRules';
+import {checkR5Scene, checkSceneRenderCapabilities} from './componentRules';
 
 export type ValidationIssue = {
   file: string;
@@ -80,20 +80,16 @@ export const validateRenderInput = (json: unknown, file: string): ValidationResu
   const issues: ValidationIssue[] = [];
   const data = parsed.data;
 
-  if (data.quality_profile === 'r5_v1') {
-    data.scenes.forEach((scene, sceneIdx) => {
-      if (scene.visual === 'anatomy_3d') {
-        return;
+  data.scenes.forEach((scene, sceneIdx) => {
+    const shotIndexById = new Map<string, number>();
+    (scene.resolved_shots ?? []).forEach((shot, shotIdx) => {
+      if (!shotIndexById.has(shot.id)) {
+        shotIndexById.set(shot.id, shotIdx);
       }
-      const shotIndexById = new Map<string, number>();
-      (scene.resolved_shots ?? []).forEach((shot, shotIdx) => {
-        if (!shotIndexById.has(shot.id)) {
-          shotIndexById.set(shot.id, shotIdx);
-        }
-      });
+    });
 
-      const sceneIssues = checkR5Scene(scene, data.r5_assets);
-      for (const ruleIssue of sceneIssues) {
+    const pushRuleIssues = (ruleIssues: ReturnType<typeof checkSceneRenderCapabilities>): void => {
+      for (const ruleIssue of ruleIssues) {
         const shotIdx = ruleIssue.shot_id ? shotIndexById.get(ruleIssue.shot_id) : undefined;
         issues.push({
           file,
@@ -108,8 +104,15 @@ export const validateRenderInput = (json: unknown, file: string): ValidationResu
           message: ruleIssue.message,
         });
       }
-    });
-  }
+    };
+
+    if (data.quality_profile === 'r5_v1' && scene.visual !== 'anatomy_3d') {
+      pushRuleIssues(checkR5Scene(scene, data.r5_assets));
+    }
+    pushRuleIssues(
+      checkSceneRenderCapabilities(scene, data.format_profile, data.quality_profile),
+    );
+  });
 
   return {ok: issues.length === 0, issues};
 };

@@ -1171,13 +1171,14 @@ export const planPresentationTimeline = (
       continue;
     }
 
-    // Collect contiguous pageable_chunk run sharing blockId
+    // Collect contiguous pageable_chunk run sharing blockId (never merge across a timeline gap)
     const run: PageableChunk[] = [seg.chunk];
     let j = i + 1;
     while (j < rawSegments.length) {
       const next = rawSegments[j];
       if (next.kind !== 'pageable_chunk') break;
       if (next.chunk.blockId !== run[0].blockId) break;
+      if (next.chunk.startFrame > run[run.length - 1].endFrame) break;
       run.push(next.chunk);
       j += 1;
     }

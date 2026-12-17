@@ -4,10 +4,12 @@ import {FONT_FAMILY} from '../fonts';
 import {assertNoR5TabLayout} from '../components/AuthoredPanels';
 import {Captions, shouldRenderCaptions} from '../components/Captions';
 import {
+  buildCreditSummaryLine,
   computeCreditMinDurationFrames,
   CREDIT_MAX_PAGE_FRAMES,
   CREDIT_MIN_ADJACENT_SHOT_FRAMES,
   CreditCard,
+  extractCreditWindowTexts,
 } from '../components/r5/CreditCard';
 import {
   resolveScaleChainDiagram,
@@ -60,7 +62,7 @@ import {
   type ZoomLandmark,
   type ZoomPairedPanel,
 } from '../components/r5/ZoomChain';
-import {useLayout, type FrameLayout} from '../layout';
+import {shortsContentSafeBox, useLayout, type Box, type FrameLayout} from '../layout';
 import {
   R5LiverLeakSignature,
   type R5LeakStageActions,
@@ -1394,19 +1396,97 @@ export const computeR5BrandOutroWindow = (
   return {brandStartFrame, holdFrames, fadeFrames};
 };
 
+export type R5BrandOutroGeometry = {
+  readonly portrait: boolean;
+  readonly contentBox: Box;
+  readonly mascotBox: Box | null;
+  readonly creditBox: Box | null;
+};
+
+/**
+ * Computes disjoint, safe-zone boxes for R5BrandOutroCard so logo/CTA, mascot,
+ * and optional CreditCard attribution line never collide on 16:9 or 9:16.
+ */
+export const computeR5BrandOutroGeometry = (
+  layout: FrameLayout,
+  hasMascot: boolean,
+  hasCredit: boolean,
+): R5BrandOutroGeometry => {
+  const portrait = isPortraitLayout(layout);
+  if (portrait) {
+    const safe = shortsContentSafeBox(layout);
+    const contentBottom = r5PortraitContentBottom(layout);
+    const creditHeight = hasCredit ? 124 : 0;
+    const creditGap = hasCredit ? 16 : 0;
+    const creditBox: Box | null = hasCredit
+      ? {
+          left: safe.left,
+          top: contentBottom - creditHeight - 12,
+          width: safe.width,
+          height: creditHeight,
+        }
+      : null;
+    const top = 110;
+    const bottomLimit = creditBox ? creditBox.top - creditGap : contentBottom - 32;
+    return {
+      portrait: true,
+      contentBox: {
+        left: safe.left,
+        top,
+        width: safe.width,
+        height: Math.max(420, bottomLimit - top),
+      },
+      mascotBox: null,
+      creditBox,
+    };
+  }
+
+  const left = 112;
+  const rightMargin = hasMascot ? 420 : 112;
+  const colWidth = layout.frame.width - left - rightMargin;
+  const mascotBox: Box | null = hasMascot
+    ? {
+        left: layout.frame.width - 96 - 300,
+        top: layout.frame.height - 64 - 380,
+        width: 300,
+        height: 380,
+      }
+    : null;
+  const creditHeight = hasCredit ? 124 : 0;
+  const creditBox: Box | null = hasCredit
+    ? {
+        left,
+        top: layout.frame.height - 60 - creditHeight,
+        width: colWidth,
+        height: creditHeight,
+      }
+    : null;
+  const contentTop = 64;
+  const contentBottom = creditBox ? creditBox.top - 24 : layout.frame.height - 72;
+  return {
+    portrait: false,
+    contentBox: {
+      left,
+      top: contentTop,
+      width: colWidth,
+      height: Math.max(480, contentBottom - contentTop),
+    },
+    mascotBox,
+    creditBox,
+  };
+};
+
 const R5BrandOutroCard: React.FC<{
   layout: FrameLayout;
   brandAssetPath: string | null;
   mascotAssetPath: string | null;
   mascotPose?: string | null;
+  creditText?: string | null;
   opacity: number;
-}> = ({layout, brandAssetPath, mascotAssetPath, mascotPose, opacity}) => {
-  const portrait = isPortraitLayout(layout);
-  const contentBottom = portrait ? r5PortraitContentBottom(layout) : layout.frame.height - 60;
-  const centerTop = portrait ? 110 : 72;
-  const centerHeight = portrait
-    ? Math.max(460, contentBottom - centerTop - 32)
-    : layout.frame.height - 144;
+}> = ({layout, brandAssetPath, mascotAssetPath, mascotPose, creditText = null, opacity}) => {
+  const geom = computeR5BrandOutroGeometry(layout, Boolean(mascotAssetPath), Boolean(creditText));
+  const {portrait} = geom;
+  const contentOpacity = Number((0.92 + 0.08 * opacity).toFixed(4));
 
   return (
     <AbsoluteFill
@@ -1416,22 +1496,24 @@ const R5BrandOutroCard: React.FC<{
         backgroundColor: R5_PALETTE.navy,
         color: R5_PALETTE.bg,
         fontFamily: FONT_FAMILY,
-        opacity,
+        opacity: 1,
         overflow: 'hidden',
       }}
     >
       <div
+        data-r5-outro-content="true"
         style={{
           position: 'absolute',
-          left: portrait ? 56 : 112,
-          right: portrait ? 56 : mascotAssetPath ? 420 : 112,
-          top: centerTop,
-          height: centerHeight,
+          left: geom.contentBox.left,
+          top: geom.contentBox.top,
+          width: geom.contentBox.width,
+          height: geom.contentBox.height,
           display: 'flex',
           flexDirection: 'column',
           alignItems: portrait ? 'center' : 'flex-start',
           justifyContent: 'center',
-          gap: portrait ? 24 : 28,
+          gap: portrait ? (creditText ? 18 : 24) : 28,
+          opacity: contentOpacity,
         }}
       >
         {brandAssetPath ? (
@@ -1536,8 +1618,8 @@ const R5BrandOutroCard: React.FC<{
             data-mascot-pose={mascotPose ?? ''}
             style={{
               marginTop: 8,
-              width: 220,
-              height: 260,
+              width: creditText ? 190 : 220,
+              height: creditText ? 220 : 260,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1552,19 +1634,20 @@ const R5BrandOutroCard: React.FC<{
         ) : null}
       </div>
 
-      {!portrait && mascotAssetPath ? (
+      {!portrait && mascotAssetPath && geom.mascotBox ? (
         <div
           data-r5-outro-mascot="true"
           data-mascot-pose={mascotPose ?? ''}
           style={{
             position: 'absolute',
-            right: 96,
-            bottom: 64,
-            width: 300,
-            height: 380,
+            left: geom.mascotBox.left,
+            top: geom.mascotBox.top,
+            width: geom.mascotBox.width,
+            height: geom.mascotBox.height,
             display: 'flex',
             alignItems: 'flex-end',
             justifyContent: 'center',
+            opacity: contentOpacity,
           }}
         >
           <Img
@@ -1572,6 +1655,41 @@ const R5BrandOutroCard: React.FC<{
             src={staticFile(mascotAssetPath)}
             style={{width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'bottom center'}}
           />
+        </div>
+      ) : null}
+
+      {creditText && geom.creditBox ? (
+        <div
+          data-r5-outro-credit="true"
+          style={{
+            position: 'absolute',
+            left: geom.creditBox.left,
+            top: geom.creditBox.top,
+            width: geom.creditBox.width,
+            height: geom.creditBox.height,
+            padding: portrait ? '10px 18px' : '14px 24px',
+            borderRadius: 16,
+            backgroundColor: 'rgba(255, 255, 255, 0.10)',
+            border: '2px solid rgba(110, 231, 231, 0.5)',
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            overflow: 'hidden',
+            opacity: contentOpacity,
+          }}
+        >
+          <div
+            style={{
+              fontSize: portrait ? 20 : 24,
+              fontWeight: 600,
+              lineHeight: portrait ? 1.3 : 1.35,
+              color: R5_PALETTE.bg,
+              textAlign: portrait ? 'center' : 'left',
+              width: '100%',
+            }}
+          >
+            {creditText}
+          </div>
         </div>
       ) : null}
     </AbsoluteFill>
@@ -1657,6 +1775,27 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
         (a) => a.role === 'mascot' && isValidRelativeAssetPath(a.path),
       ) ?? null
     : null;
+  const outroCreditText = (() => {
+    if (!showBrandOutro) return null;
+    if (activeShot.component === 'CreditCard') {
+      const merged: R5RevisionAsset[] = [];
+      const seen = new Set<string>();
+      for (const asset of [...shotAssets, ...(creditAssets ?? [])]) {
+        if (!seen.has(asset.path)) {
+          seen.add(asset.path);
+          merged.push(asset);
+        }
+      }
+      return buildCreditSummaryLine(activeShot, merged);
+    }
+    const activeCreditWindows = activeShot.text_windows.filter(
+      (w) => w.kind === 'credit' && effectiveFrame >= w.start_frame && effectiveFrame < w.end_frame,
+    );
+    if (activeCreditWindows.length > 0) {
+      return extractCreditWindowTexts([{text_windows: activeCreditWindows}]).join(' · ') || null;
+    }
+    return null;
+  })();
 
   const element = renderer({
     scene,
@@ -1733,6 +1872,7 @@ export const R5ShotScene: React.FC<R5ShotSceneProps> = ({
           brandAssetPath={brandOutroAsset?.path ?? null}
           mascotAssetPath={brandOutroMascot?.path ?? null}
           mascotPose={brandOutroMascot?.pose ?? null}
+          creditText={outroCreditText}
           opacity={brandOutroOpacity}
         />
       ) : null}

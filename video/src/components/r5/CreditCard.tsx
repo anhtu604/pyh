@@ -56,6 +56,55 @@ export const computeCreditMinDurationFrames = (
   return Math.ceil(seconds * fps);
 };
 
+/** Extracts unique, non-empty `kind: 'credit'` text window strings declared on the given shots. */
+export const extractCreditWindowTexts = (
+  shots: readonly Pick<ResolvedR5Shot, 'text_windows'>[],
+): string[] => {
+  const seen = new Set<string>();
+  const texts: string[] = [];
+  for (const shot of shots) {
+    for (const win of shot.text_windows) {
+      if (win.kind !== 'credit') continue;
+      const cleaned = win.text.replace(/\s+/g, ' ').trim();
+      if (cleaned && !seen.has(cleaned)) {
+        seen.add(cleaned);
+        texts.push(cleaned);
+      }
+    }
+  }
+  return texts;
+};
+
+/**
+ * Builds the concise attribution line for a CreditCard shot (or brand_outro card):
+ * prefers explicit storyboard `kind: 'credit'` text windows, falling back to unique
+ * author/repository/license entries from the resolved asset provenance list.
+ */
+export const buildCreditSummaryLine = (
+  shot: Pick<ResolvedR5Shot, 'text_windows'>,
+  assets: readonly R5RevisionAsset[],
+): string | null => {
+  const declared = extractCreditWindowTexts([shot]);
+  if (declared.length > 0) {
+    return declared.join(' · ');
+  }
+  if (assets.length === 0) {
+    return null;
+  }
+  const grouped: string[] = [];
+  const seen = new Set<string>();
+  for (const asset of assets) {
+    const entry = asset.repository
+      ? `${asset.author} (${asset.license}, ${asset.repository})`
+      : `${asset.author} (${asset.license})`;
+    if (!seen.has(entry)) {
+      seen.add(entry);
+      grouped.push(entry);
+    }
+  }
+  return grouped.length > 0 ? `Nguồn hình ảnh: ${grouped.join('; ')}.` : null;
+};
+
 const KNOWN_ASSET_DISPLAY_NAMES_VI: Readonly<Record<string, string>> = {
   'servier-liver-gallbladder': 'Hình giải phẫu gan và túi mật — Servier Medical Art',
   'servier-kidney-section': 'Hình mặt cắt dọc thận — Servier Medical Art',
@@ -222,6 +271,8 @@ export const CreditCard: React.FC<CreditCardProps> = ({
   // FX2 (bác sĩ 2026-12-12, 1a): mỗi trang credit chỉ fade vào một lần rồi đứng yên (không lặp modulo ở trang cuối).
   const pageLocalFrame = Math.max(0, localFrame - pagination.currentPageIndex * pagination.pageDurationFrames);
   const opacity = Number((0.92 + 0.08 * r5EaseOut(pageLocalFrame / 10)).toFixed(3));
+  const declaredCreditTexts = extractCreditWindowTexts([shot]);
+  const declaredCreditLine = declaredCreditTexts.length > 0 ? declaredCreditTexts.join(' · ') : null;
 
   return (
     <AbsoluteFill
@@ -280,11 +331,11 @@ export const CreditCard: React.FC<CreditCardProps> = ({
           data-credit-list="true"
           style={{
             listStyle: 'none',
-            margin: '24px 0',
+            margin: declaredCreditLine ? '16px 0' : '24px 0',
             padding: 0,
             display: 'flex',
             flexDirection: 'column',
-            gap: portrait ? 18 : 22,
+            gap: portrait ? (declaredCreditLine ? 14 : 18) : (declaredCreditLine ? 16 : 22),
             flex: 1,
           }}
         >
@@ -328,6 +379,25 @@ export const CreditCard: React.FC<CreditCardProps> = ({
             );
           })}
         </ul>
+
+        {declaredCreditLine ? (
+          <div
+            data-credit-window-text="true"
+            style={{
+              backgroundColor: 'rgba(24, 166, 166, 0.16)',
+              border: '2px solid rgba(110, 231, 231, 0.55)',
+              borderRadius: 16,
+              padding: portrait ? '12px 18px' : '12px 24px',
+              marginBottom: portrait ? 12 : 14,
+              fontSize: portrait ? 24 : 26,
+              fontWeight: 700,
+              color: R5_PALETTE.bg,
+              lineHeight: 1.32,
+            }}
+          >
+            {declaredCreditLine}
+          </div>
+        ) : null}
 
         <div style={{fontSize: portrait ? 26 : 34, fontWeight: 700, color: '#D9E2EC', textAlign: 'right', lineHeight: 1.25}}>
           {disclaimer}

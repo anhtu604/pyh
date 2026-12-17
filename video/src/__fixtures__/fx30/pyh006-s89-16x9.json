@@ -1,0 +1,902 @@
+{
+  "schema_version": "1.0",
+  "title": "Rách bao hoặc dẫm kim tiêm: Khi nào cần thuốc dự phòng HIV?",
+  "audio_file": "audio/narration.wav",
+  "format_profile": "youtube_long",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "quality_profile": "r5_v1",
+  "visual_budget_profile": "explain_first_v1",
+  "visual_style": "scale_zoom",
+  "r5_contract": {
+    "blocks": [
+      {
+        "id": "B1",
+        "line_ids": [
+          "N01",
+          "N02",
+          "N03",
+          "N04",
+          "N05",
+          "N06",
+          "N07",
+          "N08",
+          "N09",
+          "N10"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q1",
+          "Q2",
+          "Q4"
+        ],
+        "takeaway_line_id": "N10"
+      },
+      {
+        "id": "B2",
+        "line_ids": [
+          "N11",
+          "N12",
+          "N13",
+          "N14",
+          "N15",
+          "N16",
+          "N17",
+          "N18",
+          "N19",
+          "N20",
+          "N21",
+          "N22",
+          "N23",
+          "N24",
+          "N25",
+          "N26",
+          "N27",
+          "N28",
+          "N29",
+          "N30",
+          "N31",
+          "N32"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q1"
+        ],
+        "takeaway_line_id": "N32"
+      },
+      {
+        "id": "B3",
+        "line_ids": [
+          "N33",
+          "N34",
+          "N35",
+          "N36",
+          "N37",
+          "N38",
+          "N39",
+          "N40",
+          "N41",
+          "N42",
+          "N43",
+          "N44"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q3"
+        ],
+        "takeaway_line_id": "N40"
+      },
+      {
+        "id": "B4",
+        "line_ids": [
+          "N45",
+          "N46",
+          "N47",
+          "N48",
+          "N49",
+          "N50",
+          "N51"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q4"
+        ],
+        "takeaway_line_id": "N50"
+      },
+      {
+        "id": "B5",
+        "line_ids": [
+          "N52",
+          "N53",
+          "N54",
+          "N55",
+          "N56",
+          "N57",
+          "N58",
+          "N59",
+          "N60",
+          "N61",
+          "N62",
+          "N63",
+          "N64",
+          "N65"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q2",
+          "Q3"
+        ],
+        "takeaway_line_id": "N60"
+      },
+      {
+        "id": "B5U",
+        "line_ids": [
+          "N66",
+          "N67",
+          "N68",
+          "N69",
+          "N70"
+        ],
+        "professional_update": true,
+        "question_ids": [
+          "Q2",
+          "Q3"
+        ],
+        "takeaway_line_id": "N69"
+      },
+      {
+        "id": "B6",
+        "line_ids": [
+          "N71",
+          "N72",
+          "N73",
+          "N74",
+          "N75",
+          "N76",
+          "N77"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q4"
+        ],
+        "takeaway_line_id": "N74"
+      },
+      {
+        "id": "B7",
+        "line_ids": [
+          "N78",
+          "N79",
+          "N80",
+          "N81",
+          "N82",
+          "N83",
+          "N84",
+          "N85",
+          "N86",
+          "N87",
+          "N88"
+        ],
+        "professional_update": false,
+        "question_ids": [
+          "Q1",
+          "Q2",
+          "Q3",
+          "Q4"
+        ],
+        "takeaway_line_id": "N78"
+      }
+    ],
+    "questions": [
+      {
+        "answer_line_ids": [
+          "N11",
+          "N12",
+          "N13",
+          "N14",
+          "N15",
+          "N16",
+          "N17",
+          "N18",
+          "N19",
+          "N20",
+          "N21",
+          "N22",
+          "N23",
+          "N24",
+          "N25",
+          "N26",
+          "N27",
+          "N28",
+          "N29",
+          "N30",
+          "N31",
+          "N32",
+          "N80",
+          "N81",
+          "N83"
+        ],
+        "hook_line_id": "N02",
+        "id": "Q1",
+        "text": "Vi rút có vào cơ thể qua chỗ vừa tiếp xúc không?"
+      },
+      {
+        "answer_line_ids": [
+          "N05",
+          "N06",
+          "N07",
+          "N08",
+          "N09",
+          "N10",
+          "N52",
+          "N53",
+          "N54",
+          "N55",
+          "N70",
+          "N79",
+          "N82"
+        ],
+        "hook_line_id": "N04",
+        "id": "Q2",
+        "text": "Trước khi tìm hiểu nguy cơ cụ thể, nếu kim đã đâm xuyên da, hãy bắt đầu bằng việc xử lý vết thương."
+      },
+      {
+        "answer_line_ids": [
+          "N33",
+          "N34",
+          "N35",
+          "N36",
+          "N37",
+          "N39",
+          "N40",
+          "N41",
+          "N42",
+          "N43",
+          "N44",
+          "N56",
+          "N57",
+          "N58",
+          "N59",
+          "N60",
+          "N61",
+          "N62",
+          "N63",
+          "N64",
+          "N65",
+          "N66",
+          "N67",
+          "N68",
+          "N69",
+          "N84",
+          "N85",
+          "N86"
+        ],
+        "hook_line_id": "N38",
+        "id": "Q3",
+        "text": "Bác sĩ có thể kê thuốc để phòng nhiễm HIV sau một lần tiếp xúc có nguy cơ."
+      },
+      {
+        "answer_line_ids": [
+          "N45",
+          "N46",
+          "N47",
+          "N48",
+          "N49",
+          "N50",
+          "N51",
+          "N71",
+          "N72",
+          "N73",
+          "N74",
+          "N75",
+          "N76",
+          "N77",
+          "N78",
+          "N87"
+        ],
+        "hook_line_id": "N03",
+        "id": "Q4",
+        "text": "Nếu lo vừa tiếp xúc với HIV, hãy đi đánh giá ngay, kể cả khi vẫn thấy khỏe."
+      }
+    ]
+  },
+  "r5_assets": [
+    {
+      "author": "NIAID Visual & Medical Arts (Courtesy of NIAID)",
+      "id": "niaid-blood-vessel-55",
+      "license": "Public Domain",
+      "license_url": null,
+      "path": "assets/r5/niaid-blood-vessel-55.png",
+      "repository": "bioart.niaid.nih.gov",
+      "sha256": "08d382cdae72d96a172b9685eb0fd19e32203f29805ff5d1ba92cdc65c45bb26",
+      "source_page": "https://bioart.niaid.nih.gov/bioart/55",
+      "title": "Mặt cắt dọc thành mạch máu"
+    },
+    {
+      "author": "NIAID Visual & Medical Arts (Courtesy of NIAID)",
+      "id": "niaid-hiv-virion-659",
+      "license": "Public Domain",
+      "license_url": null,
+      "path": "assets/r5/niaid-hiv-virion-659.png",
+      "repository": "bioart.niaid.nih.gov",
+      "sha256": "5526028b26a18cb8a2106a2ac5c5b6721113ba71ff4d1aadfd32f67210443896",
+      "source_page": "https://bioart.niaid.nih.gov/bioart/659",
+      "title": "Mặt cắt cấu trúc hạt vi rút HIV"
+    },
+    {
+      "author": "NIAID Visual & Medical Arts (Courtesy of NIAID)",
+      "id": "niaid-red-blood-cell-443",
+      "license": "Public Domain",
+      "license_url": null,
+      "path": "assets/r5/niaid-red-blood-cell-443.png",
+      "repository": "bioart.niaid.nih.gov",
+      "sha256": "41285d8da539e68e59a12df6a42bce577d09be6210f8a967bf300a689f8184d1",
+      "source_page": "https://bioart.niaid.nih.gov/bioart/443",
+      "title": "Hồng cầu dạng đĩa lõm hai mặt"
+    },
+    {
+      "author": "NIAID Visual & Medical Arts (Courtesy of NIAID)",
+      "id": "niaid-syringe-505",
+      "license": "Public Domain",
+      "license_url": null,
+      "path": "assets/r5/niaid-syringe-505.png",
+      "repository": "bioart.niaid.nih.gov",
+      "sha256": "48c6b6be9e1d81bb6cfa8227f22b5db86f546b2a55b148ced3122df3e01970ce",
+      "source_page": "https://bioart.niaid.nih.gov/bioart/505",
+      "title": "Ống tiêm y tế có vạch chia"
+    },
+    {
+      "author": "NIAID Visual & Medical Arts (Courtesy of NIAID)",
+      "id": "niaid-t-cell-508",
+      "license": "Public Domain",
+      "license_url": null,
+      "path": "assets/r5/niaid-t-cell-508.png",
+      "repository": "bioart.niaid.nih.gov",
+      "sha256": "eb44f5705b5bbcc96e62f88bc1b7742dedcfe7cce0f95a39c4cb2a737bb1c484",
+      "source_page": "https://bioart.niaid.nih.gov/bioart/508",
+      "title": "Tế bào miễn dịch lympho T"
+    },
+    {
+      "author": "Servier Medical Art (Laboratoires Servier)",
+      "id": "servier-columnar-mucosa-goblet",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "path": "assets/r5/servier-columnar-mucosa-goblet.png",
+      "repository": "smart.servier.com",
+      "sha256": "d137ad0b8fe37133ddd7862531f1dd1a5517ead22fb6223e77ebcb8724d8eba0",
+      "source_page": "https://smart.servier.com/smart_image/smart-epithelium-ov/",
+      "title": "Biểu mô trụ đơn niêm mạc có tế bào đài"
+    },
+    {
+      "author": "Servier Medical Art (Laboratoires Servier)",
+      "id": "servier-hiv-virion",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "path": "assets/r5/servier-hiv-virion.png",
+      "repository": "smart.servier.com",
+      "sha256": "5282763534f2f6e160cb937e23d473f86f5b8627c31f502fa6b2bdaf2fc2abae",
+      "source_page": "https://smart.servier.com/smart_image/hiv/",
+      "title": "Hạt vi rút HIV nhìn từ bên ngoài"
+    },
+    {
+      "author": "Servier Medical Art (Laboratoires Servier)",
+      "id": "servier-skin-cross-section",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "path": "assets/r5/servier-skin-cross-section.png",
+      "repository": "smart.servier.com",
+      "sha256": "990ab3a1fdf86db02862b9c504692f63a5234dc5e88b25b41db6f27d6b640866",
+      "source_page": "https://smart.servier.com/smart_image/integumentary-system/",
+      "title": "Mặt cắt giải phẫu các lớp da"
+    },
+    {
+      "author": "Servier Medical Art (Laboratoires Servier)",
+      "id": "servier-skin-epidermis-dermis",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "path": "assets/r5/servier-skin-epidermis-dermis.png",
+      "repository": "smart.servier.com",
+      "sha256": "de956f4c83fdb799aa7e681d5b97d81597c7d96233fc320791d6ea39ccefcf27",
+      "source_page": "https://smart.servier.com/smart_image/epidermis/",
+      "title": "Vi thể lớp biểu bì và trung bì"
+    },
+    {
+      "author": "Servier Medical Art (Laboratoires Servier)",
+      "id": "servier-stratified-squamous-epithelium",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "path": "assets/r5/servier-stratified-squamous-epithelium.png",
+      "repository": "smart.servier.com",
+      "sha256": "f509bdd1ca15398f66a17d17bc056413b483af5b08db26bf7a125cabe5b56eea",
+      "source_page": "https://smart.servier.com/smart_image/smart-stratified-squamous-epithelium/",
+      "title": "Biểu mô lát tầng không sừng hóa"
+    }
+  ],
+  "scenes": [
+    {
+      "chapter_id": "CH08",
+      "claim_id": null,
+      "duration_frames": 255,
+      "evidence_highlight": null,
+      "id": "S89",
+      "mascot_pose": "thumbs_up",
+      "narration": "Trên đây chỉ là thông tin tổng hợp, không phải là lời khuyên y khoa. Nếu thấy hay và thích video, xin hãy để lại 1 lượt like và subscribe cho chúng mình. Cảm ơn bạn đã xem video!",
+      "resolved_shots": [
+        {
+          "actions": [
+            {
+              "actor": "Logo PYH và mascot chào kết",
+              "change": "Hiển thị lời nhắc thông tin tổng hợp không thay thế khám y khoa",
+              "compartment": "Khung kết kênh",
+              "end_frame": 30,
+              "outcome": "Giữ rõ ranh giới truyền thông sức khỏe trước khi khép video.",
+              "start_frame": 0
+            }
+          ],
+          "asset_paths": [],
+          "component": "StoryShot",
+          "end_frame": 30,
+          "id": "S89_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start_frame": 0,
+          "text_windows": [],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "Mascot chào thân thiện và logo PYH",
+              "change": "Mời khán giả thích và đăng ký kênh theo dõi các tập tiếp theo",
+              "compartment": "Khung kết kênh",
+              "end_frame": 60,
+              "outcome": "Khép mạch trò chuyện tự nhiên trước thẻ ghi công.",
+              "start_frame": 59
+            }
+          ],
+          "asset_paths": [],
+          "component": "StoryShot",
+          "end_frame": 60,
+          "id": "S89_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start_frame": 30,
+          "text_windows": [],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "Thẻ ghi công nguồn hình y khoa",
+              "change": "Hiện ghi công Servier Medical Art (CC BY 4.0) và NIAID BioArt (Public Domain)",
+              "compartment": "Khung ghi công cuối video",
+              "end_frame": 255,
+              "outcome": "Hoàn tất ghi công nguồn hình ảnh có phép ở cuối video.",
+              "start_frame": 197
+            }
+          ],
+          "asset_paths": [
+            "assets/r5/niaid-blood-vessel-55.png",
+            "assets/r5/niaid-hiv-virion-659.png",
+            "assets/r5/niaid-red-blood-cell-443.png",
+            "assets/r5/niaid-syringe-505.png",
+            "assets/r5/niaid-t-cell-508.png",
+            "assets/r5/servier-columnar-mucosa-goblet.png",
+            "assets/r5/servier-hiv-virion.png",
+            "assets/r5/servier-skin-cross-section.png",
+            "assets/r5/servier-skin-epidermis-dermis.png",
+            "assets/r5/servier-stratified-squamous-epithelium.png"
+          ],
+          "component": "CreditCard",
+          "end_frame": 255,
+          "id": "S89_SH03",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start_frame": 60,
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end_frame": 195,
+              "exception_reason": "Thẻ ghi công nguồn hình có phép cuối video",
+              "kind": "credit",
+              "start_frame": 60,
+              "text": "Hình y khoa: Servier Medical Art (CC BY 4.0, https://smart.servier.com/); NIAID Visual & Medical Arts (Public Domain, https://bioart.niaid.nih.gov/)."
+            }
+          ],
+          "tier": null
+        }
+      ],
+      "schema_version": "1.0",
+      "script_line_id": "N89",
+      "shots": [
+        {
+          "actions": [
+            {
+              "actor": "Logo PYH và mascot chào kết",
+              "change": "Hiển thị lời nhắc thông tin tổng hợp không thay thế khám y khoa",
+              "compartment": "Khung kết kênh",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N89",
+                "phrase": "Nếu thấy hay"
+              },
+              "outcome": "Giữ rõ ranh giới truyền thông sức khỏe trước khi khép video.",
+              "start": {
+                "kind": "scene_start",
+                "line_id": null,
+                "phrase": null
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "StoryShot",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N89",
+            "phrase": "Nếu thấy hay"
+          },
+          "id": "S89_SH01",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start": {
+            "kind": "scene_start",
+            "line_id": null,
+            "phrase": null
+          },
+          "text_windows": [],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "Mascot chào thân thiện và logo PYH",
+              "change": "Mời khán giả thích và đăng ký kênh theo dõi các tập tiếp theo",
+              "compartment": "Khung kết kênh",
+              "end": {
+                "kind": "phrase",
+                "line_id": "N89",
+                "phrase": "Cảm ơn bạn"
+              },
+              "outcome": "Khép mạch trò chuyện tự nhiên trước thẻ ghi công.",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N89",
+                "phrase": "Nếu thấy hay"
+              }
+            }
+          ],
+          "asset_paths": [],
+          "component": "StoryShot",
+          "end": {
+            "kind": "phrase",
+            "line_id": "N89",
+            "phrase": "Cảm ơn bạn"
+          },
+          "id": "S89_SH02",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N89",
+            "phrase": "Nếu thấy hay"
+          },
+          "text_windows": [],
+          "tier": null
+        },
+        {
+          "actions": [
+            {
+              "actor": "Thẻ ghi công nguồn hình y khoa",
+              "change": "Hiện ghi công Servier Medical Art (CC BY 4.0) và NIAID BioArt (Public Domain)",
+              "compartment": "Khung ghi công cuối video",
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "outcome": "Hoàn tất ghi công nguồn hình ảnh có phép ở cuối video.",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N89",
+                "phrase": "Cảm ơn bạn"
+              }
+            }
+          ],
+          "asset_paths": [
+            "assets/r5/niaid-blood-vessel-55.png",
+            "assets/r5/niaid-hiv-virion-659.png",
+            "assets/r5/niaid-red-blood-cell-443.png",
+            "assets/r5/niaid-syringe-505.png",
+            "assets/r5/niaid-t-cell-508.png",
+            "assets/r5/servier-columnar-mucosa-goblet.png",
+            "assets/r5/servier-hiv-virion.png",
+            "assets/r5/servier-skin-cross-section.png",
+            "assets/r5/servier-skin-epidermis-dermis.png",
+            "assets/r5/servier-stratified-squamous-epithelium.png"
+          ],
+          "component": "CreditCard",
+          "end": {
+            "kind": "scene_end",
+            "line_id": null,
+            "phrase": null
+          },
+          "id": "S89_SH03",
+          "kind": "story",
+          "long_shot_reason": null,
+          "question_ids": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "start": {
+            "kind": "phrase",
+            "line_id": "N89",
+            "phrase": "Cảm ơn bạn"
+          },
+          "text_windows": [
+            {
+              "claim_ids": [],
+              "end": {
+                "kind": "scene_end",
+                "line_id": null,
+                "phrase": null
+              },
+              "exception_reason": "Thẻ ghi công nguồn hình có phép cuối video",
+              "kind": "credit",
+              "start": {
+                "kind": "phrase",
+                "line_id": "N89",
+                "phrase": "Cảm ơn bạn"
+              },
+              "text": "Hình y khoa: Servier Medical Art (CC BY 4.0, https://smart.servier.com/); NIAID Visual & Medical Arts (Public Domain, https://bioart.niaid.nih.gov/)."
+            }
+          ],
+          "tier": null
+        }
+      ],
+      "source_marker": null,
+      "start_frame": 12976,
+      "visual": "brand_outro",
+      "visual_assets": [
+        {
+          "path": "assets/brand/pyh-logo.svg",
+          "pose": null,
+          "role": "brand"
+        },
+        {
+          "path": "assets/brand/thumbs_up.png",
+          "pose": "thumbs_up",
+          "role": "mascot"
+        }
+      ],
+      "words": [
+        {
+          "end_frame": 7,
+          "start_frame": 0,
+          "text": "Trên"
+        },
+        {
+          "end_frame": 10,
+          "start_frame": 7,
+          "text": "đây"
+        },
+        {
+          "end_frame": 14,
+          "start_frame": 10,
+          "text": "chỉ"
+        },
+        {
+          "end_frame": 17,
+          "start_frame": 14,
+          "text": "là"
+        },
+        {
+          "end_frame": 23,
+          "start_frame": 17,
+          "text": "thông"
+        },
+        {
+          "end_frame": 26,
+          "start_frame": 23,
+          "text": "tin"
+        },
+        {
+          "end_frame": 33,
+          "start_frame": 26,
+          "text": "tổng"
+        },
+        {
+          "end_frame": 40,
+          "start_frame": 33,
+          "text": "hợp,"
+        },
+        {
+          "end_frame": 46,
+          "start_frame": 40,
+          "text": "không"
+        },
+        {
+          "end_frame": 50,
+          "start_frame": 46,
+          "text": "phải"
+        },
+        {
+          "end_frame": 53,
+          "start_frame": 50,
+          "text": "là"
+        },
+        {
+          "end_frame": 57,
+          "start_frame": 53,
+          "text": "lời"
+        },
+        {
+          "end_frame": 63,
+          "start_frame": 57,
+          "text": "khuyên"
+        },
+        {
+          "end_frame": 65,
+          "start_frame": 63,
+          "text": "y"
+        },
+        {
+          "end_frame": 76,
+          "start_frame": 65,
+          "text": "khoa."
+        },
+        {
+          "end_frame": 93,
+          "start_frame": 76,
+          "text": "Nếu"
+        },
+        {
+          "end_frame": 96,
+          "start_frame": 93,
+          "text": "thấy"
+        },
+        {
+          "end_frame": 103,
+          "start_frame": 96,
+          "text": "hay"
+        },
+        {
+          "end_frame": 108,
+          "start_frame": 103,
+          "text": "và"
+        },
+        {
+          "end_frame": 113,
+          "start_frame": 108,
+          "text": "thích"
+        },
+        {
+          "end_frame": 120,
+          "start_frame": 113,
+          "text": "video,"
+        },
+        {
+          "end_frame": 139,
+          "start_frame": 126,
+          "text": "xin"
+        },
+        {
+          "end_frame": 142,
+          "start_frame": 139,
+          "text": "hãy"
+        },
+        {
+          "end_frame": 143,
+          "start_frame": 142,
+          "text": "để"
+        },
+        {
+          "end_frame": 148,
+          "start_frame": 143,
+          "text": "lại"
+        },
+        {
+          "end_frame": 152,
+          "start_frame": 148,
+          "text": "1"
+        },
+        {
+          "end_frame": 158,
+          "start_frame": 152,
+          "text": "lượt"
+        },
+        {
+          "end_frame": 163,
+          "start_frame": 158,
+          "text": "like"
+        },
+        {
+          "end_frame": 169,
+          "start_frame": 163,
+          "text": "và"
+        },
+        {
+          "end_frame": 176,
+          "start_frame": 169,
+          "text": "subscribe"
+        },
+        {
+          "end_frame": 188,
+          "start_frame": 176,
+          "text": "cho"
+        },
+        {
+          "end_frame": 191,
+          "start_frame": 188,
+          "text": "chúng"
+        },
+        {
+          "end_frame": 197,
+          "start_frame": 191,
+          "text": "mình."
+        },
+        {
+          "end_frame": 214,
+          "start_frame": 197,
+          "text": "Cảm"
+        },
+        {
+          "end_frame": 217,
+          "start_frame": 214,
+          "text": "ơn"
+        },
+        {
+          "end_frame": 220,
+          "start_frame": 217,
+          "text": "bạn"
+        },
+        {
+          "end_frame": 222,
+          "start_frame": 220,
+          "text": "đã"
+        },
+        {
+          "end_frame": 226,
+          "start_frame": 222,
+          "text": "xem"
+        },
+        {
+          "end_frame": 231,
+          "start_frame": 226,
+          "text": "video!"
+        }
+      ]
+    }
+  ]
+}

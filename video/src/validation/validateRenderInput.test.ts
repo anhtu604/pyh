@@ -342,4 +342,122 @@ describe('validateRenderInput', () => {
     expect(badResult.ok).toBe(false);
     expect(badResult.issues[0]?.message).toMatch(/vertical_full requires 1080x1920/);
   });
+
+  it('FX.30: flags credit text_window on non-CreditCard component and mascot on non-mascot vertical/anatomy_3d scenes', () => {
+    // 1) Credit text_window declared on StoryShot (does not render credit) -> rejected early.
+    const creditOnStory = makeValidR5Payload();
+    creditOnStory.scenes[0].resolved_shots = [
+      {
+        id: 'S01_SH01',
+        kind: 'story',
+        tier: null,
+        component: 'StoryShot',
+        asset_paths: ['assets/medanim/sample-organ.svg'],
+        question_ids: ['Q1'],
+        start_frame: 0,
+        end_frame: 180,
+        actions: [],
+        text_windows: [
+          {
+            kind: 'credit',
+            text: 'Servier Medical Art (CC BY 4.0)',
+            claim_ids: [],
+            start_frame: 0,
+            end_frame: 180,
+          },
+        ],
+      },
+    ];
+    const creditResult = validateRenderInput(creditOnStory, 'credit-on-story.json');
+    expect(creditResult.ok).toBe(false);
+    expect(creditResult.issues).toContainEqual(
+      expect.objectContaining({
+        scene_id: 'S01',
+        shot_id: 'S01_SH01',
+        code: 'component.credit.unsupported_component',
+      }),
+    );
+
+    // 2) Vertical R5 scene declaring role="mascot" when only ZoomChain shots exist -> rejected early.
+    const mascotOnVerticalZoom = {
+      ...makeValidR5Payload(),
+      format_profile: 'vertical_clip',
+      width: 1080,
+      height: 1920,
+      scenes: [
+        {
+          id: 'S10',
+          start_frame: 0,
+          duration_frames: 180,
+          narration: 'Zoom vào cơ quan.',
+          visual: 'whiteboard',
+          visual_assets: [
+            {path: 'assets/brand/point_up.png', role: 'mascot', pose: 'point_up'},
+          ],
+          resolved_shots: [
+            {
+              id: 'S10_SH01',
+              kind: 'mechanism',
+              tier: 'organ',
+              component: 'ZoomChain',
+              asset_paths: ['assets/medanim/sample-organ.svg'],
+              question_ids: ['Q1'],
+              start_frame: 0,
+              end_frame: 180,
+              actions: [],
+              text_windows: [
+                {kind: 'label', text: 'Gan', claim_ids: ['C01'], start_frame: 0, end_frame: 180},
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const verticalMascotResult = validateRenderInput(mascotOnVerticalZoom, 'vertical-mascot-zoom.json');
+    expect(verticalMascotResult.ok).toBe(false);
+    expect(verticalMascotResult.issues).toContainEqual(
+      expect.objectContaining({
+        scene_id: 'S10',
+        shot_id: 'S10_SH01',
+        code: 'component.mascot.unsupported_scene',
+      }),
+    );
+
+    // 3) anatomy_3d scene declaring role="mascot" -> rejected early (Anatomy3DScene never renders mascot).
+    const mascotOn3d = {
+      ...makeValidR5Payload(),
+      scenes: [
+        {
+          id: 'S3D',
+          start_frame: 0,
+          duration_frames: 150,
+          narration: 'Hình 3D lá gan.',
+          visual: 'anatomy_3d',
+          visual_assets: [
+            {path: 'assets/brand/point_up.png', role: 'mascot', pose: 'point_up'},
+          ],
+          anatomy3d: {
+            clipSrc: 'anatomy3d/S3D.mp4',
+            anchors: {
+              fps: 30,
+              width: 1920,
+              height: 1080,
+              frames: {'1': {liver: [960, 540]}},
+            },
+            zoomChain: ['Gan'],
+            zoomSteps: [{fromFrame: 0, tier: 'Gan'}],
+            labels: [{anchor: 'liver', text: 'Gan', fromFrame: 0, toFrame: 149}],
+          },
+        },
+      ],
+    };
+    const anatomy3dMascotResult = validateRenderInput(mascotOn3d, 'anatomy3d-mascot.json');
+    expect(anatomy3dMascotResult.ok).toBe(false);
+    expect(anatomy3dMascotResult.issues).toContainEqual(
+      expect.objectContaining({
+        scene_id: 'S3D',
+        code: 'component.mascot.unsupported_scene',
+      }),
+    );
+  });
 });

@@ -1,4 +1,5 @@
 import type {z} from 'zod';
+import {isVerticalFormat, type FormatProfile} from '../format';
 import {localizeTierLabel} from '../components/r5/tierLabels';
 import {
   R5_COMPONENT_IDS,
@@ -502,6 +503,86 @@ export const checkR5Scene = (
         textWindows: shot.text_windows,
       }),
     );
+  }
+
+  return issues;
+};
+
+const NEVER_RENDERS_MASCOT_COMPONENTS: ReadonlySet<string> = new Set([
+  'ZoomChain',
+  'VnLabSheet',
+  'R5LiverLeakSignature',
+  'MythOpener',
+  'CreditCard',
+]);
+
+const shotCannotRenderMascot = (scene: Scene, shot: ResolvedR5Shot): boolean => {
+  if (NEVER_RENDERS_MASCOT_COMPONENTS.has(shot.component)) {
+    return true;
+  }
+  if (
+    shot.component === 'ScaleChain' &&
+    scene.anatomy != null &&
+    shot.text_windows.some((w) => w.kind === 'scale_bar')
+  ) {
+    return true;
+  }
+  return false;
+};
+
+/**
+ * FX.30 early renderability check: flags storyboard declarations whose target component
+ * cannot render them (credit text_windows on non-CreditCard shots, or mascot visual_assets
+ * on anatomy_3d / non-mascot vertical R5 scenes) before Remotion renders.
+ */
+export const checkSceneRenderCapabilities = (
+  scene: Scene,
+  formatProfile: FormatProfile,
+  qualityProfile: 'r5_v1' | null | undefined,
+): RuleIssue[] => {
+  const issues: RuleIssue[] = [];
+  const hasMascot = (scene.visual_assets ?? []).some((asset) => asset.role === 'mascot');
+
+  if (hasMascot && scene.visual === 'anatomy_3d') {
+    issues.push({
+      code: 'component.mascot.unsupported_scene',
+      message: `Scene ${scene.id} declares a mascot asset on anatomy_3d, which does not render mascot overlays`,
+      scene_id: scene.id,
+      shot_id: '',
+    });
+  }
+
+  if (qualityProfile !== 'r5_v1' || scene.visual === 'anatomy_3d') {
+    return issues;
+  }
+
+  const shots = (scene.resolved_shots ?? []).map(normalizeShot);
+  for (const shot of shots) {
+    const hasCreditWindow = shot.text_windows.some((w) => w.kind === 'credit');
+    if (hasCreditWindow && shot.component !== 'CreditCard') {
+      issues.push({
+        code: 'component.credit.unsupported_component',
+        message: `Shot ${shot.id} declares a credit text_window on ${shot.component}, which does not render credit attribution; use CreditCard`,
+        scene_id: scene.id,
+        shot_id: shot.id,
+      });
+    }
+  }
+
+  if (
+    hasMascot &&
+    isVerticalFormat(formatProfile) &&
+    scene.visual !== 'brand_outro' &&
+    shots.length > 0 &&
+    shots.every((shot) => shotCannotRenderMascot(scene, shot))
+  ) {
+    const components = [...new Set(shots.map((s) => s.component))].join(', ');
+    issues.push({
+      code: 'component.mascot.unsupported_scene',
+      message: `Scene ${scene.id} declares a mascot asset on ${formatProfile}, but none of its target components (${components}) render mascots`,
+      scene_id: scene.id,
+      shot_id: shots[0].id,
+    });
   }
 
   return issues;
