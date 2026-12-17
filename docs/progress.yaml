@@ -1835,3 +1835,15 @@ phases:
     owner: agy
     note: 'Vào master 32b24aae (cửa sổ PYH-006 cherry-pick theo quyết định bác sĩ 2026-12-17, chấp nhận bản dựng PB-N01 ở cổng video thành cũ). vitest 551, pytest 867, tsc, ruff sạch; dev lead soi ảnh tĩnh S45–S48 sau 2 vòng.'
     updated: '2026-12-17'
+  - id: FX.36
+    title: 'Sơ đồ nhiều cảnh (hiv_exposure_timeline) không mang phần đã hiện ở cảnh trước sang cảnh sau; S46–S48 bắt đầu từ khung trống'
+    status: todo
+    owner: claude
+    note: '2026-12-17 PYH-006 thấy trên bản dựng thật, đi tiếp bằng cách khai lại phần cũ trong beats. Test FX.35 chỉ chụp ảnh tĩnh từng cảnh nên không bắt được. Cần: trạng thái tích lũy qua các cảnh liền nhau cùng subject (hoặc kiểm trước dựng báo thiếu), và test dựng chuỗi S45→S48.'
+    updated: '2026-12-17'
+  - id: FX.37
+    title: 'Kiểm R5 trước dựng đạt (0,9×/1,0×/1,1×) nhưng S48 trượt kiểm dồn đầu cảnh trên bản dựng thật (mốc khung 22, ngưỡng 22,65)'
+    status: todo
+    owner: claude
+    note: '2026-12-17 PYH-006, trượt hai lần. Nghi chốt kiểm sớm không dùng cùng timing giọng đọc (hoặc cùng cách làm tròn khung) với bản dựng; cần tìm nguyên nhân trước, không nới ngưỡng.'
+    updated: '2026-12-17'
