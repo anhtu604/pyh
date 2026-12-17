@@ -30,7 +30,7 @@ from healthvideo.storage.files import canonical_json_hash, read_yaml
 from healthvideo.workflows import product_review
 from healthvideo.workflows.create_project_v2 import revision_distribution
 from healthvideo.workflows.long_form import OUTLINE_ARTIFACT, load_clip_scenes
-from healthvideo.workflows.review_frames import mechanism_sheets
+from healthvideo.workflows.review_frames import action_cue_sheets, mechanism_sheets
 from healthvideo.workflows.script_review import review_view
 
 _NOT_YET_MODELED = (
@@ -588,6 +588,18 @@ def render_video_packet(revision_root: Path) -> str:
             '</figure>' for path in sheets
         ) + '</section>' if sheets else ""
     )
+    cue_sheets = action_cue_sheets(revision_root)
+    action_cue_section = (
+        '<section><h2>Action-cue contact sheets (QA)</h2>'
+        '<p>Ảnh đối chiếu trước / đúng / sau mỗi mốc động tác (hỗ trợ quan sát; '
+        'vẫn cần duyệt y khoa và duyệt video).</p>'
+        + "".join(
+            f'<figure><img style="max-width:100%" alt="{escape(path.parent.parent.name)} '
+            f'action-cue frames" src="../{escape(path.relative_to(revision_root).as_posix())}">'
+            f'<figcaption>{escape(path.parent.parent.name)} / action-cues / {escape(path.name)}</figcaption>'
+            '</figure>' for path in cue_sheets
+        ) + '</section>' if cue_sheets else ""
+    )
     posts_section = _render_posts_section(revision_root)
     pronunciation_section = _render_pronunciation_section(revision_root, storyboard)
     sfx_section = '<section><h2>SFX đã dùng</h2><ul>' + ''.join(
@@ -601,6 +613,7 @@ def render_video_packet(revision_root: Path) -> str:
         '<video controls src="../renders/video.mp4"></video>'
         + clip_videos
         + sheet_section
+        + action_cue_section
         + mascot_warning
         + budget_section
         + posts_section

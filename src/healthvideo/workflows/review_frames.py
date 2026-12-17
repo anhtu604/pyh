@@ -3,6 +3,7 @@
 import json
 import math
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import pairwise
@@ -11,7 +12,8 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from healthvideo.domain.storyboard import MECHANISM_VISUALS
+from healthvideo.domain.quality_standards import resolve_myth_stamp_frame
+from healthvideo.domain.storyboard import MECHANISM_VISUALS, Anatomy3DRenderProps
 from healthvideo.render.input import RenderInput
 from healthvideo.render.remotion import (
     RemotionRunner,
@@ -27,6 +29,9 @@ from healthvideo.visuals.anatomy_library import (
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+ACTION_CUE_FONT_PATH = (
+    REPOSITORY_ROOT / "video" / "public" / "fonts" / "BeVietnamPro-SemiBold.woff2"
+)
 UNAPPROVED_COMPONENTS_HEADING = "Component giải phẫu mới hoặc vừa sửa cần soát kỹ"
 FFMPEG_SELECT_BATCH_SIZE = 50
 LABEL_STRIP_HEIGHT = 30
@@ -172,10 +177,55 @@ class FrameSample:
     tag: str = ""
 
 
+@dataclass(frozen=True)
+class ActionCueRow:
+    scene_id: str
+    cue: str
+    before_frame: int
+    at_frame: int
+    after_frame: int
+    priority: int = 0
+
+    @property
+    def frames(self) -> tuple[int, int, int]:
+        return (self.before_frame, self.at_frame, self.after_frame)
+
+
+@dataclass(frozen=True)
+class _SheetCell:
+    image: Path
+    label: str
+    entry: dict
+
+
 HOOK_WINDOW_SECONDS = 3.0
 HOOK_SAMPLE_STEP_SECONDS = 0.5
 TRANSITION_BEFORE_SECONDS = 0.2
 TRANSITION_AFTER_SECONDS = 0.4
+ACTION_CUE_BEFORE_FRAMES = 3
+ACTION_CUE_AFTER_SECONDS = 0.3
+ACTION_CUE_MAX_PER_SCENE = 8
+ACTION_CUE_MAX_TOTAL_FRAMES = 240
+ACTION_CUE_COLS = 3
+ACTION_CUE_MAX_ROWS_LANDSCAPE = 4
+ACTION_CUE_MAX_ROWS_PORTRAIT = 2
+_ACTION_CUE_R5_COMPONENTS = frozenset({
+    "ScaleChain",
+    "ZoomChain",
+    "R5LiverLeakSignature",
+    "MythOpener",
+})
+_ACTION_CUE_BACKGROUND_TOKENS = frozenset({
+    "background",
+    "background motion",
+    "nền",
+    "chuyển động nền",
+})
+_ACTION_CUE_PHASES = (
+    ("before", "trước"),
+    ("at", "đúng"),
+    ("after", "sau"),
+)
 KEYFRAME_720P_COUNT = 6
 KEYFRAME_720P_HOOK_SECONDS = 0.5
 KEYFRAME_720P_OUTRO_MARGIN_SECONDS = 1.0
@@ -244,6 +294,170 @@ def sample_hook_and_transition_frames(
         if scene is not None:
             samples.append(FrameSample(scene.id, frame, "+".join(tagged[frame])))
     return samples
+
+
+def sample_action_cue_rows(
+    data: RenderInput,
+    *,
+    start: float | None = None,
+    end: float | None = None,
+    max_per_scene: int = ACTION_CUE_MAX_PER_SCENE,
+    max_total_frames: int = ACTION_CUE_MAX_TOTAL_FRAMES,
+) -> list[ActionCueRow]:
+    """Sample before/at/after triplets around anatomy/R5 action cues and timed beats."""
+    for value in (start, end):
+        if value is not None and (not math.isfinite(value) or value < 0):
+            raise ValueError("Sampling seconds must be finite and nonnegative")
+    if max_per_scene < 1:
+        raise ValueError("max_per_scene must be at least 1")
+    if max_total_frames < ACTION_CUE_COLS:
+        raise ValueError(f"max_total_frames must be at least {ACTION_CUE_COLS}")
+    if not data.scenes:
+        raise ValueError("Render input has no scenes")
+
+    ordered_scenes = sorted(data.scenes, key=lambda s: s.start_frame)
+    last = max(s.start_frame + s.duration_frames for s in ordered_scenes) - 1
+    first_frame = math.ceil((start or 0) * data.fps)
+    last_frame = min(last, math.floor(end * data.fps) if end is not None else last)
+    if first_frame > last_frame:
+        return []
+
+    after_offset = max(1, round(ACTION_CUE_AFTER_SECONDS * data.fps))
+    all_rows: list[ActionCueRow] = []
+
+    for scene in ordered_scenes:
+        scene_start = scene.start_frame
+        scene_end = scene_start + scene.duration_frames - 1
+        beat_label_actions = {
+            beat.action.strip()
+            for beat in scene.beats
+            if beat.action and beat.labels
+        }
+        by_frame: dict[int, dict] = {}
+
+        def _add(
+            local_frame: int,
+            *,
+            action_name: str | None = None,
+            label_name: str | None = None,
+            zoom_name: str | None = None,
+            priority: int,
+            _scene_start: int = scene_start,
+            _scene_dur: int = scene.duration_frames,
+            _by_frame: dict[int, dict] = by_frame,
+        ) -> None:
+            clamped_local = max(0, min(_scene_dur - 1, local_frame))
+            abs_frame = _scene_start + clamped_local
+            if not (first_frame <= abs_frame <= last_frame):
+                return
+            entry = _by_frame.get(abs_frame)
+            if entry is None:
+                entry = {
+                    "priority": priority,
+                    "action_names": [],
+                    "label_names": [],
+                    "zoom_names": [],
+                }
+                _by_frame[abs_frame] = entry
+            elif priority < entry["priority"]:
+                entry["priority"] = priority
+            if action_name and action_name not in entry["action_names"]:
+                entry["action_names"].append(action_name)
+            if label_name and label_name not in entry["label_names"]:
+                entry["label_names"].append(label_name)
+            if zoom_name and zoom_name not in entry["zoom_names"]:
+                entry["zoom_names"].append(zoom_name)
+
+        if scene.anatomy is not None:
+            for cue in scene.anatomy.cues:
+                if cue.start_frame is not None:
+                    cue_name = " ".join(cue.action.split())
+                    prio = 0 if cue_name in beat_label_actions else 1
+                    _add(cue.start_frame, action_name=cue_name, priority=prio)
+
+        for beat in scene.beats:
+            if beat.start_frame is not None:
+                prio = 0 if beat.labels else (1 if (beat.action or beat.focus) else 2)
+                action_name = " ".join(beat.action.split()) if beat.action else None
+                label_name = (
+                    " ".join(beat.focus.split())
+                    if beat.focus
+                    else (" / ".join(beat.labels[:2]) if beat.labels else None)
+                )
+                _add(
+                    beat.start_frame,
+                    action_name=action_name,
+                    label_name=label_name,
+                    priority=prio,
+                )
+
+        for shot in scene.resolved_shots:
+            is_action_comp = shot.component in _ACTION_CUE_R5_COMPONENTS
+            label_starts = {w.start_frame for w in shot.text_windows if w.kind == "label"}
+            if is_action_comp:
+                for action in shot.actions:
+                    actor_norm = " ".join(action.actor.lower().split())
+                    comp_norm = " ".join(action.compartment.lower().split())
+                    if (
+                        actor_norm in _ACTION_CUE_BACKGROUND_TOKENS
+                        or comp_norm in _ACTION_CUE_BACKGROUND_TOKENS
+                    ):
+                        continue
+                    change = " ".join(action.change.split())
+                    outcome = " ".join(action.outcome.split())
+                    name = outcome if (len(change) > 28 and 0 < len(outcome) <= 28) else change
+                    has_label = (action.start_frame in label_starts) or (name in beat_label_actions)
+                    _add(action.start_frame, action_name=name, priority=0 if has_label else 1)
+                if shot.component == "MythOpener":
+                    _add(resolve_myth_stamp_frame(shot), action_name="SAI", priority=0)
+            for window in shot.text_windows:
+                if window.kind == "label":
+                    _add(
+                        window.start_frame,
+                        label_name=" ".join(window.text.split()),
+                        priority=0 if is_action_comp else 2,
+                    )
+
+        if isinstance(scene.anatomy3d, Anatomy3DRenderProps):
+            for label in scene.anatomy3d.labels:
+                _add(label.fromFrame, label_name=" ".join(label.text.split()), priority=0)
+            for step in scene.anatomy3d.zoomSteps:
+                _add(step.fromFrame, zoom_name=" ".join(step.tier.split()), priority=1)
+
+        scene_rows: list[ActionCueRow] = []
+        for at_frame, meta in by_frame.items():
+            if meta["action_names"]:
+                cue_text = "+".join(meta["action_names"][:2])
+            elif meta["label_names"]:
+                cue_text = " / ".join(meta["label_names"][:2])
+            elif meta["zoom_names"]:
+                cue_text = f"zoom:{meta['zoom_names'][0]}"
+            else:
+                cue_text = "beat"
+            before_frame = max(scene_start, at_frame - ACTION_CUE_BEFORE_FRAMES)
+            after_frame = min(scene_end, at_frame + after_offset)
+            scene_rows.append(
+                ActionCueRow(
+                    scene_id=scene.id,
+                    cue=cue_text,
+                    before_frame=before_frame,
+                    at_frame=at_frame,
+                    after_frame=after_frame,
+                    priority=meta["priority"],
+                )
+            )
+        if len(scene_rows) > max_per_scene:
+            scene_rows.sort(key=lambda row: (row.priority, row.at_frame))
+            scene_rows = scene_rows[:max_per_scene]
+        scene_rows.sort(key=lambda row: row.at_frame)
+        all_rows.extend(scene_rows)
+
+    max_rows = max_total_frames // ACTION_CUE_COLS
+    if len(all_rows) > max_rows:
+        all_rows.sort(key=lambda row: (row.priority, row.at_frame, row.scene_id))
+        all_rows = all_rows[:max_rows]
+        all_rows.sort(key=lambda row: (row.at_frame, row.scene_id))
+    return all_rows
 
 
 def sample_keyframes(
@@ -466,6 +680,111 @@ def timestamp(frame: int, fps: int) -> str:
     return f"{tenths // 600:02}:{tenths // 10 % 60:02}.{tenths % 10}"
 
 
+def _strip_vietnamese_diacritics(text: str) -> str:
+    """Convert Vietnamese text to ASCII (preserving '·') for fallback fonts lacking diacritics."""
+    replaced = text.replace("đ", "d").replace("Đ", "D").replace("…", "...")
+    normalized = unicodedata.normalize("NFD", replaced)
+    stripped = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
+    return "".join(ch for ch in stripped if ch.isascii() or ch == "·")
+
+
+def _load_action_cue_font(
+    size: int,
+    *,
+    font_path: Path | None = None,
+) -> tuple[ImageFont.ImageFont | ImageFont.FreeTypeFont, bool]:
+    """Load Be Vietnam Pro for action-cue labels; return (font, supports_vietnamese)."""
+    path = ACTION_CUE_FONT_PATH if font_path is None else font_path
+    if path.is_file():
+        try:
+            return ImageFont.truetype(str(path), size=size), True
+        except OSError:
+            pass
+    return ImageFont.load_default(size=size), False
+
+
+def _tile_sheet_cells(
+    cells: list[_SheetCell],
+    output: Path,
+    *,
+    width: int,
+    height: int,
+    cols: int,
+    rows: int,
+    cell_width: int = 360,
+    font_size: int = 18,
+    font: ImageFont.ImageFont | ImageFont.FreeTypeFont | None = None,
+    trim_empty_rows: bool = False,
+    context: str = "tile_frames",
+) -> list[dict]:
+    """Render paginated contact sheets with a non-overlapping label strip below every cell."""
+    output.mkdir(parents=True, exist_ok=True)
+    for old_sheet in output.glob("sheet-*.png"):
+        if re.fullmatch(r"sheet-\d{2,}\.png", old_sheet.name):
+            old_sheet.unlink()
+    frame_height = round(cell_width * height / width)
+    cell_height = frame_height + LABEL_STRIP_HEIGHT
+    assert_label_outside_frame(frame_height, frame_height, cell_height, context=context)
+    resolved_font = font if font is not None else ImageFont.load_default(size=font_size)
+    page_capacity = cols * rows
+    text_offset_y = 4 if font_size == 18 else max(2, (LABEL_STRIP_HEIGHT - font_size) // 2 - 2)
+    entries: list[dict] = []
+    for offset in range(0, len(cells), page_capacity):
+        page_cells = cells[offset : offset + page_capacity]
+        page_rows = math.ceil(len(page_cells) / cols) if trim_empty_rows else rows
+        name = f"sheet-{offset // page_capacity + 1:02}.png"
+        sheet = Image.new("RGB", (cell_width * cols, cell_height * page_rows), "#151b25")
+        sheet_draw = ImageDraw.Draw(sheet)
+        for cell_idx, item in enumerate(page_cells):
+            with Image.open(item.image) as image:
+                tile = ImageOps.pad(
+                    image.convert("RGB"), (cell_width, frame_height), color="black"
+                )
+            x = cell_idx % cols * cell_width
+            y = cell_idx // cols * cell_height
+            sheet.paste(tile, (x, y))
+            sheet_draw.rectangle(
+                (x, y + frame_height, x + cell_width, y + cell_height),
+                fill="black",
+            )
+            sheet_draw.text(
+                (x + 8, y + frame_height + text_offset_y),
+                item.label,
+                font=resolved_font,
+                fill="white",
+            )
+            entries.append({**item.entry, "sheet": name, "cell": cell_idx})
+        sheet.save(output / name)
+    return entries
+
+
+def _format_action_cue_label(
+    scene_id: str,
+    cue: str,
+    phase_vi: str,
+    frame: int,
+    fps: int,
+    font: ImageFont.ImageFont | ImageFont.FreeTypeFont,
+    max_width: int,
+    *,
+    supports_vietnamese: bool = True,
+) -> str:
+    if not supports_vietnamese:
+        scene_id = _strip_vietnamese_diacritics(scene_id)
+        cue = _strip_vietnamese_diacritics(cue)
+        phase_vi = _strip_vietnamese_diacritics(phase_vi)
+    ellipsis = "…" if supports_vietnamese else "..."
+    suffix = f" ({phase_vi}) · khung {frame} · {timestamp(frame, fps)}"
+    prefix = f"{scene_id} · "
+    full = f"{prefix}{cue}{suffix}"
+    if font.getlength(full) <= max_width:
+        return full
+    trimmed = cue
+    while len(trimmed) > 1 and font.getlength(f"{prefix}{trimmed}{ellipsis}{suffix}") > max_width:
+        trimmed = trimmed[:-1]
+    return f"{prefix}{trimmed}{ellipsis}{suffix}"
+
+
 def tile_frames(
     samples: list[FrameSample],
     images: list[Path],
@@ -473,56 +792,96 @@ def tile_frames(
     data: RenderInput,
 ) -> list[dict]:
     """4 by 2 sheets, 360px wide cells with the target's original aspect ratio."""
-    output.mkdir(parents=True, exist_ok=True)
-    for old_sheet in output.glob("sheet-*.png"):
-        if re.fullmatch(r"sheet-\d{2,}\.png", old_sheet.name):
-            old_sheet.unlink()
-    width, frame_height = 360, round(360 * data.height / data.width)
-    cell_height = frame_height + LABEL_STRIP_HEIGHT
-    assert_label_outside_frame(frame_height, frame_height, cell_height, context="tile_frames")
-    font = ImageFont.load_default(size=18)
-    entries = []
-    for offset in range(0, len(samples), 8):
-        name = f"sheet-{offset // 8 + 1:02}.png"
-        sheet = Image.new("RGB", (width * 4, cell_height * 2), "#151b25")
-        sheet_draw = ImageDraw.Draw(sheet)
-        for cell, (sample, path) in enumerate(
-            zip(samples[offset : offset + 8], images[offset : offset + 8], strict=True)
+    cells: list[_SheetCell] = []
+    for sample, path in zip(samples, images, strict=True):
+        label = (
+            f"{sample.scene_id} [{sample.tag}] {timestamp(sample.frame, data.fps)}"
+            if sample.tag
+            else f"{sample.scene_id}  {timestamp(sample.frame, data.fps)}"
+        )
+        entry: dict = {
+            "scene_id": sample.scene_id,
+            "frame": sample.frame,
+            "time": sample.frame / data.fps,
+        }
+        if sample.tag:
+            entry["tag"] = sample.tag
+        cells.append(_SheetCell(image=path, label=label, entry=entry))
+    return _tile_sheet_cells(
+        cells,
+        output,
+        width=data.width,
+        height=data.height,
+        cols=4,
+        rows=2,
+        cell_width=360,
+        font_size=18,
+        trim_empty_rows=False,
+        context="tile_frames",
+    )
+
+
+def tile_action_cue_sheets(
+    rows: list[ActionCueRow],
+    frame_images: Mapping[int, Path],
+    output: Path,
+    data: RenderInput,
+) -> list[dict]:
+    """Row-per-milestone contact sheets: 3 cells per row (before / at / after)."""
+    rows_per_sheet = (
+        ACTION_CUE_MAX_ROWS_PORTRAIT
+        if data.height > data.width
+        else ACTION_CUE_MAX_ROWS_LANDSCAPE
+    )
+    cell_width = 360
+    font_size = 13
+    font, supports_vietnamese = _load_action_cue_font(font_size)
+    cells: list[_SheetCell] = []
+    for row_idx, row in enumerate(rows):
+        row_on_page = row_idx % rows_per_sheet
+        for col_idx, ((phase_key, phase_vi), frame) in enumerate(
+            zip(_ACTION_CUE_PHASES, row.frames, strict=True)
         ):
-            with Image.open(path) as image:
-                tile = ImageOps.pad(
-                    image.convert("RGB"), (width, frame_height), color="black"
+            label = _format_action_cue_label(
+                row.scene_id,
+                row.cue,
+                phase_vi,
+                frame,
+                data.fps,
+                font,
+                cell_width - 16,
+                supports_vietnamese=supports_vietnamese,
+            )
+            cells.append(
+                _SheetCell(
+                    image=frame_images[frame],
+                    label=label,
+                    entry={
+                        "scene_id": row.scene_id,
+                        "scene": row.scene_id,
+                        "cue": row.cue,
+                        "phase": phase_key,
+                        "cue_frame": row.at_frame,
+                        "frame": frame,
+                        "time": frame / data.fps,
+                        "row": row_on_page,
+                        "col": col_idx,
+                    },
                 )
-            x = cell % 4 * width
-            y = cell // 4 * cell_height
-            sheet.paste(tile, (x, y))
-            sheet_draw.rectangle(
-                (x, y + frame_height, x + width, y + cell_height),
-                fill="black",
             )
-            label = (
-                f"{sample.scene_id} [{sample.tag}] {timestamp(sample.frame, data.fps)}"
-                if sample.tag
-                else f"{sample.scene_id}  {timestamp(sample.frame, data.fps)}"
-            )
-            sheet_draw.text(
-                (x + 8, y + frame_height + 4),
-                label,
-                font=font,
-                fill="white",
-            )
-            entry = {
-                "scene_id": sample.scene_id,
-                "frame": sample.frame,
-                "time": sample.frame / data.fps,
-                "sheet": name,
-                "cell": cell,
-            }
-            if sample.tag:
-                entry["tag"] = sample.tag
-            entries.append(entry)
-        sheet.save(output / name)
-    return entries
+    return _tile_sheet_cells(
+        cells,
+        output,
+        width=data.width,
+        height=data.height,
+        cols=ACTION_CUE_COLS,
+        rows=rows_per_sheet,
+        cell_width=cell_width,
+        font_size=font_size,
+        font=font,
+        trim_empty_rows=True,
+        context="tile_action_cue_sheets",
+    )
 
 
 def target_paths(renders: Path, clip: str | None) -> tuple[Path, Path, Path]:
@@ -622,14 +981,17 @@ def review_frames(
         raise ValueError("No scene samples in the requested range; use --every")
     focus_samples = sample_hook_and_transition_frames(data, start=start, end=end)
     keyframe_samples = sample_keyframes(data)
+    action_cue_rows = sample_action_cue_rows(data, start=start, end=end)
     output.mkdir(parents=True, exist_ok=True)
     # Invalidate the old QA index before doing work, including on failed retries.
     (output / "index.json").unlink(missing_ok=True)
     (output / "mechanism/index.json").unlink(missing_ok=True)
     (output / "hook-transitions/index.json").unlink(missing_ok=True)
+    (output / "action-cues/index.json").unlink(missing_ok=True)
     (output / "unapproved-components.md").unlink(missing_ok=True)
     (output / "mechanism/unapproved-components.md").unlink(missing_ok=True)
     (output / "hook-transitions/unapproved-components.md").unlink(missing_ok=True)
+    (output / "action-cues/unapproved-components.md").unlink(missing_ok=True)
     input_hash = sha256_file(input_path)
     if not video.is_file():
         video = output / "draft.mp4"
@@ -656,6 +1018,7 @@ def review_frames(
             {sample.frame for sample in samples}
             | {sample.frame for sample in focus_samples}
             | {sample.frame for sample in keyframe_samples}
+            | {frame for row in action_cue_rows for frame in row.frames}
         )
         frame_images = _extract_selected_frames(
             video, selected_frames, Path(temp), runner=runner
@@ -679,6 +1042,12 @@ def review_frames(
             focus_samples,
             focus_images,
             output / "hook-transitions",
+            data,
+        )
+        action_cue_entries = tile_action_cue_sheets(
+            action_cue_rows,
+            frame_images,
+            output / "action-cues",
             data,
         )
         keyframe_entries = _write_keyframes_720p(
@@ -715,6 +1084,7 @@ def review_frames(
         (output, entries),
         (output / "mechanism", mechanism_entries),
         (output / "hook-transitions", focus_entries),
+        (output / "action-cues", action_cue_entries),
     ):
         (directory / "index.json").write_text(
             json.dumps({**metadata, "frames": items}, ensure_ascii=False, indent=2)
@@ -729,11 +1099,12 @@ def review_frames(
     return output
 
 
-def mechanism_sheets(revision_root: Path) -> list[Path]:
+def _verified_review_sheets(revision_root: Path, subdir: str) -> list[Path]:
     """Only current, local QA sheets may be attached; missing/stale QA never blocks a gate."""
     renders = revision_root / "renders"
-    sheets = []
-    for index in sorted((renders / "review-frames").glob("*/mechanism/index.json")):
+    rev_resolved = revision_root.resolve()
+    sheets: list[Path] = []
+    for index in sorted((renders / "review-frames").glob(f"*/{subdir}/index.json")):
         target = index.parent.parent.name
         try:
             input_path, video, output = target_paths(
@@ -742,15 +1113,28 @@ def mechanism_sheets(revision_root: Path) -> list[Path]:
             metadata = json.loads(index.read_text(encoding="utf-8"))
             if not video.is_file():
                 video = output / "draft.mp4"
-            if metadata["render_input_sha256"] != sha256_file(input_path) or metadata[
-                "video_sha256"
-            ] != sha256_file(video):
+            if not input_path.is_file() or not video.is_file():
+                continue
+            if (
+                metadata["render_input_sha256"] != sha256_file(input_path)
+                or metadata["video_sha256"] != sha256_file(video)
+            ):
                 continue
             for name in dict.fromkeys(item["sheet"] for item in metadata["frames"]):
-                if re.fullmatch(r"sheet-\d{2,}\.png", name):
+                if isinstance(name, str) and re.fullmatch(r"sheet-\d{2,}\.png", name):
                     path = index.parent / name
-                    if path.is_file():
+                    if path.is_file() and path.resolve().is_relative_to(rev_resolved):
                         sheets.append(path)
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return sheets
+
+
+def mechanism_sheets(revision_root: Path) -> list[Path]:
+    """Only current, local QA sheets may be attached; missing/stale QA never blocks a gate."""
+    return _verified_review_sheets(revision_root, "mechanism")
+
+
+def action_cue_sheets(revision_root: Path) -> list[Path]:
+    """Only current, local action-cue QA sheets may be attached; missing/stale QA never blocks a gate."""
+    return _verified_review_sheets(revision_root, "action-cues")

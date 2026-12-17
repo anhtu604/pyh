@@ -737,3 +737,741 @@ def test_contact_sheet_no_overlap_invariant_enforced_across_all_builders(tmp_pat
         for x in (10, 180, 350):
             r, g, b = sheet.getpixel((x, 219))
             assert r < 80 and g > 210 and b < 90, f"imported bottom pixel covered at x={x}: {(r, g, b)}"
+
+
+def _r5_contract_fixture() -> dict:
+    return {
+        "questions": [
+            {
+                "id": "Q1",
+                "text": "Than hoạt tính bám chất thế nào?",
+                "hook_line_id": "L01",
+                "answer_line_ids": ["L01"],
+            },
+            {
+                "id": "Q2",
+                "text": "Chất không bám đi đâu?",
+                "hook_line_id": "L02",
+                "answer_line_ids": ["L02"],
+            },
+        ],
+        "blocks": [
+            {
+                "id": "B1",
+                "line_ids": ["L01", "L02"],
+                "question_ids": ["Q1", "Q2"],
+                "takeaway_line_id": "L02",
+                "professional_update": True,
+            }
+        ],
+    }
+
+
+def _charcoal_scene(
+    scene_id: str,
+    start_frame: int,
+    duration_frames: int,
+    narration: str,
+    *,
+    cues: list[dict],
+    beats: list[dict],
+    resolved_shots: list[dict],
+) -> Scene:
+    return Scene(
+        id=scene_id,
+        start_frame=start_frame,
+        duration_frames=duration_frames,
+        narration=narration,
+        visual="anatomy_animation",
+        anatomy={
+            "subject": "activated_charcoal_adsorption",
+            "state": "normal",
+            "severity": 0,
+            "motion": "Static cue progression",
+            "cues": cues,
+        },
+        beats=beats,
+        resolved_shots=resolved_shots,
+    )
+
+
+def _fx18b_charcoal_render_input() -> RenderInput:
+    """Synthetic ActivatedCharcoalAdsorption S21-S24 mirroring PB-N01 FX.18b cues."""
+    s21 = _charcoal_scene(
+        "S21",
+        0,
+        180,
+        "Hạt than có lỗ xốp nhỏ để phân tử chất có thể bám vào bề mặt.",
+        cues=[
+            {"word": "lỗ xốp", "action": "pores", "start_frame": 25},
+            {"word": "có thể bám", "action": "bind", "start_frame": 80},
+        ],
+        beats=[
+            {
+                "at": "lỗ xốp",
+                "focus": "pores",
+                "labels": ["charcoal", "pores"],
+                "action": "pores",
+            },
+            {
+                "at": "có thể bám",
+                "focus": "pores",
+                "labels": ["pores", "adsorption"],
+                "action": "bind",
+            },
+        ],
+        resolved_shots=[
+            {
+                "id": "SH_S21_01",
+                "kind": "story",
+                "tier": "Lòng ruột",
+                "component": "ScaleChain",
+                "asset_paths": [],
+                "question_ids": ["Q1"],
+                "start_frame": 0,
+                "end_frame": 80,
+                "actions": [
+                    {
+                        "actor": "Hạt than",
+                        "compartment": "Lòng ruột",
+                        "change": "pores",
+                        "outcome": "Hiện mạng lỗ xốp",
+                        "start_frame": 0,
+                        "end_frame": 80,
+                    }
+                ],
+                "text_windows": [
+                    {"kind": "label", "text": "Lỗ xốp", "start_frame": 0, "end_frame": 80}
+                ],
+            },
+            {
+                "id": "SH_S21_02",
+                "kind": "story",
+                "tier": "Lòng ruột",
+                "component": "ScaleChain",
+                "asset_paths": [],
+                "question_ids": ["Q1"],
+                "start_frame": 80,
+                "end_frame": 180,
+                "actions": [
+                    {
+                        "actor": "Phân tử chất",
+                        "compartment": "Lòng ruột",
+                        "change": "bind",
+                        "outcome": "Chất bám trên mặt than",
+                        "start_frame": 80,
+                        "end_frame": 180,
+                    }
+                ],
+                "text_windows": [
+                    {"kind": "label", "text": "Chất bám", "start_frame": 80, "end_frame": 180}
+                ],
+            },
+        ],
+    )
+    s22 = _charcoal_scene(
+        "S22",
+        180,
+        160,
+        "Thuốc đi qua niêm mạc là hấp thu còn chất bám vào than là hấp phụ.",
+        cues=[
+            {"word": "hấp thu", "action": "absorb", "start_frame": 73},
+            {"word": "chất bám", "action": "bind", "start_frame": 87},
+        ],
+        beats=[
+            {
+                "at": "hấp thu",
+                "focus": "compare",
+                "labels": ["absorption", "capillary"],
+                "action": "absorb",
+            },
+            {
+                "at": "chất bám",
+                "focus": "compare",
+                "labels": ["absorption", "adsorption"],
+                "action": "bind",
+            },
+        ],
+        resolved_shots=[
+            {
+                "id": "SH_S22_01",
+                "kind": "story",
+                "tier": "Niêm mạc",
+                "component": "ScaleChain",
+                "asset_paths": [],
+                "question_ids": ["Q1"],
+                "start_frame": 0,
+                "end_frame": 87,
+                "actions": [
+                    {
+                        "actor": "Thuốc",
+                        "compartment": "Niêm mạc",
+                        "change": "absorb",
+                        "outcome": "Hấp thu qua niêm mạc",
+                        "start_frame": 0,
+                        "end_frame": 87,
+                    }
+                ],
+                "text_windows": [
+                    {"kind": "label", "text": "Hấp thu", "start_frame": 0, "end_frame": 87}
+                ],
+            },
+            {
+                "id": "SH_S22_02",
+                "kind": "story",
+                "tier": "Lòng ruột",
+                "component": "ScaleChain",
+                "asset_paths": [],
+                "question_ids": ["Q1"],
+                "start_frame": 87,
+                "end_frame": 160,
+                "actions": [
+                    {
+                        "actor": "Chất bám",
+                        "compartment": "Lòng ruột",
+                        "change": "bind",
+                        "outcome": "Hấp phụ trên than",
+                        "start_frame": 87,
+                        "end_frame": 160,
+                    }
+                ],
+                "text_windows": [
+                    {"kind": "label", "text": "Hấp phụ", "start_frame": 87, "end_frame": 160}
+                ],
+            },
+        ],
+    )
+    s23 = _charcoal_scene(
+        "S23",
+        340,
+        160,
+        "Lượng còn tự do trong lòng ruột giảm tùy theo ái lực từng chất.",
+        cues=[{"word": "lượng còn tự do", "action": "affinity", "start_frame": 41}],
+        beats=[
+            {
+                "at": "lượng còn tự do",
+                "focus": "free_pool",
+                "labels": ["charcoal", "adsorption"],
+                "action": "affinity",
+            }
+        ],
+        resolved_shots=[
+            {
+                "id": "SH_S23_01",
+                "kind": "story",
+                "tier": "Lòng ruột",
+                "component": "ScaleChain",
+                "asset_paths": [],
+                "question_ids": ["Q1"],
+                "start_frame": 0,
+                "end_frame": 67,
+                "actions": [
+                    {
+                        "actor": "Chất bám",
+                        "compartment": "Lòng ruột",
+                        "change": "bind",
+                        "outcome": "Giảm lượng tự do",
+                        "start_frame": 0,
+                        "end_frame": 67,
+                    }
+                ],
+                "text_windows": [
+                    {"kind": "label", "text": "Chất bám", "start_frame": 0, "end_frame": 67}
+                ],
+            },
+            {
+                "id": "SH_S23_02",
+                "kind": "story",
+                "tier": "Lòng ruột",
+                "component": "ScaleChain",
+                "asset_paths": [],
+                "question_ids": ["Q1"],
+                "start_frame": 67,
+                "end_frame": 160,
+                "actions": [
+                    {
+                        "actor": "Ái lực",
+                        "compartment": "Lòng ruột",
+                        "change": "affinity",
+                        "outcome": "Mức bám tùy từng chất",
+                        "start_frame": 67,
+                        "end_frame": 160,
+                    }
+                ],
+                "text_windows": [
+                    {"kind": "label", "text": "Tùy từng chất", "start_frame": 67, "end_frame": 160}
+                ],
+            },
+        ],
+    )
+    s24 = _charcoal_scene(
+        "S24",
+        500,
+        220,
+        "Nhóm chất không có ái lực sẽ đi ngang qua hạt than.",
+        cues=[{"word": "không có ái lực", "action": "pass", "start_frame": 84}],
+        beats=[
+            {
+                "at": "không có ái lực",
+                "focus": "free_pool",
+                "labels": ["non_binding", "charcoal"],
+                "action": "pass",
+            }
+        ],
+        resolved_shots=[
+            {
+                "id": "SH_S24_01",
+                "kind": "story",
+                "tier": "Lòng ruột",
+                "component": "ScaleChain",
+                "asset_paths": [],
+                "question_ids": ["Q2"],
+                "start_frame": 0,
+                "end_frame": 106,
+                "actions": [
+                    {
+                        "actor": "Phân tử",
+                        "compartment": "Lòng ruột",
+                        "change": "affinity",
+                        "outcome": "Không gắn kết với than",
+                        "start_frame": 0,
+                        "end_frame": 106,
+                    }
+                ],
+                "text_windows": [
+                    {"kind": "label", "text": "Than hoạt tính", "start_frame": 0, "end_frame": 106}
+                ],
+            },
+            {
+                "id": "SH_S24_02",
+                "kind": "story",
+                "tier": "Lòng ruột",
+                "component": "ScaleChain",
+                "asset_paths": [],
+                "question_ids": ["Q2"],
+                "start_frame": 106,
+                "end_frame": 220,
+                "actions": [
+                    {
+                        "actor": "Chất không bám",
+                        "compartment": "Lòng ruột",
+                        "change": "pass",
+                        "outcome": "Trôi ngang qua hạt than",
+                        "start_frame": 106,
+                        "end_frame": 220,
+                    }
+                ],
+                "text_windows": [
+                    {"kind": "label", "text": "Chất không bám", "start_frame": 106, "end_frame": 220}
+                ],
+            },
+        ],
+    )
+    return RenderInput(
+        title="Synthetic FX.18b Charcoal",
+        quality_profile="r5_v1",
+        r5_contract=_r5_contract_fixture(),
+        format_profile="youtube_long",
+        width=1920,
+        height=1080,
+        audio_file="audio/narration.wav",
+        scenes=(s21, s22, s23, s24),
+    )
+
+
+def test_sample_action_cue_rows_offsets_clamping_dedup_and_caps():
+    # 1. Exact -3 / 0 / +0.3s (+9 frames at 30fps), scene clamping, and deduplication.
+    s1 = Scene(
+        id="S01",
+        start_frame=0,
+        duration_frames=90,
+        narration="Lỗ xốp và chất bám xuất hiện rồi hấp thu cuối cảnh.",
+        visual="anatomy_animation",
+        anatomy={
+            "subject": "activated_charcoal_adsorption",
+            "state": "normal",
+            "severity": 0,
+            "motion": "Synthetic cues",
+            "cues": [
+                {"word": "Lỗ xốp", "action": "pores", "start_frame": 1},
+                {"word": "chất bám", "action": "bind", "start_frame": 30},
+                {"word": "hấp thu", "action": "absorb", "start_frame": 87},
+            ],
+        },
+        beats=[
+            # Same local frame 30 as cue 'bind' -> must deduplicate to 1 row with label priority.
+            {
+                "at": 1.0,
+                "focus": "pores",
+                "labels": ["pores", "adsorption"],
+                "action": "bind",
+                "start_frame": 30,
+            },
+        ],
+    )
+    s2 = Scene(
+        id="S02",
+        start_frame=90,
+        duration_frames=90,
+        narration="Chất không bám đi ngang qua than ở đầu cảnh hai.",
+        visual="anatomy_animation",
+        anatomy={
+            "subject": "activated_charcoal_adsorption",
+            "state": "normal",
+            "severity": 0,
+            "motion": "Synthetic cues",
+            "cues": [{"word": "không bám", "action": "pass", "start_frame": 0}],
+        },
+    )
+    data = RenderInput(
+        title="Offsets & Clamping",
+        audio_file="audio/test.wav",
+        scenes=(s1, s2),
+    )
+    rows = frames.sample_action_cue_rows(data)
+    assert [(r.scene_id, r.cue, r.frames) for r in rows] == [
+        ("S01", "pores", (0, 1, 10)),       # before clamped to S01 start (0)
+        ("S01", "bind", (27, 30, 39)),      # deduped cue+beat, exact -3 / 0 / +9
+        ("S01", "absorb", (84, 87, 89)),    # after clamped to S01 end (89)
+        ("S02", "pass", (90, 90, 99)),      # before clamped to S02 start (90), never bleeds into S01
+    ]
+    assert rows[1].priority == 0
+
+    # 2. Per-scene cap (max 8) prioritizes labeled milestones over unlabeled cues.
+    ten_cues = [
+        {"word": "Lỗ xốp", "action": "pores", "start_frame": 5 + i * 10}
+        for i in range(6)
+    ] + [
+        {"word": "chất bám", "action": "bind", "start_frame": 65 + i * 10}
+        for i in range(4)
+    ]
+    labeled_beats = [
+        {
+            "at": (65 + i * 10) / 30,
+            "focus": "pores",
+            "labels": ["adsorption"],
+            "action": "bind",
+            "start_frame": 65 + i * 10,
+        }
+        for i in range(4)
+    ]
+    dense_scene = Scene(
+        id="S10",
+        start_frame=0,
+        duration_frames=120,
+        narration="Lỗ xốp và chất bám trên hạt than hoạt tính.",
+        visual="anatomy_animation",
+        anatomy={
+            "subject": "activated_charcoal_adsorption",
+            "state": "normal",
+            "severity": 0,
+            "motion": "Dense cues",
+            "cues": ten_cues,
+        },
+        beats=labeled_beats,
+    )
+    dense_data = RenderInput(
+        title="Per-scene cap",
+        audio_file="audio/test.wav",
+        scenes=(dense_scene,),
+    )
+    capped_scene_rows = frames.sample_action_cue_rows(dense_data)
+    assert len(capped_scene_rows) == frames.ACTION_CUE_MAX_PER_SCENE == 8
+    kept_frames = {r.at_frame for r in capped_scene_rows}
+    # All 4 labeled milestones (65, 75, 85, 95) survive the 8-per-scene cap.
+    assert {65, 75, 85, 95}.issubset(kept_frames)
+    assert [r.at_frame for r in capped_scene_rows] == sorted(kept_frames)
+
+    # 3. Global cap (max 240 frames = 80 rows) prioritizes labeled milestones across scenes.
+    many_scenes = []
+    for idx in range(20):
+        start = idx * 90
+        has_labels = idx >= 12  # 8 later scenes * 5 cues = 40 priority-0 milestones
+        cues = [
+            {"word": "Lỗ xốp", "action": "pores", "start_frame": 10 + j * 15}
+            for j in range(5)
+        ]
+        beats = (
+            [
+                {
+                    "at": (10 + j * 15) / 30,
+                    "focus": "pores",
+                    "labels": ["pores"],
+                    "action": "pores",
+                    "start_frame": 10 + j * 15,
+                }
+                for j in range(5)
+            ]
+            if has_labels
+            else []
+        )
+        many_scenes.append(
+            Scene(
+                id=f"S{idx + 1:02d}",
+                start_frame=start,
+                duration_frames=90,
+                narration="Lỗ xốp trên bề mặt hạt than.",
+                visual="anatomy_animation",
+                anatomy={
+                    "subject": "activated_charcoal_adsorption",
+                    "state": "normal",
+                    "severity": 0,
+                    "motion": "Many cues",
+                    "cues": cues,
+                },
+                beats=beats,
+            )
+        )
+    big_data = RenderInput(
+        title="Global cap 240",
+        audio_file="audio/test.wav",
+        scenes=tuple(many_scenes),
+    )
+    capped_global = frames.sample_action_cue_rows(big_data)
+    assert len(capped_global) * 3 <= frames.ACTION_CUE_MAX_TOTAL_FRAMES == 240
+    assert len(capped_global) == 80
+    # All 40 labeled milestones from S13..S20 must be retained despite occurring later.
+    labeled_kept = [r for r in capped_global if r.priority == 0]
+    assert len(labeled_kept) == 40
+    assert [r.at_frame for r in capped_global] == sorted(r.at_frame for r in capped_global)
+
+
+def test_action_cue_regression_fx18b_activated_charcoal_s21_to_s24(tmp_path):
+    project, renders, _ = setup_project(tmp_path, video=True)
+    data = _fx18b_charcoal_render_input()
+    (renders / "render-input.json").write_text(data.model_dump_json(), encoding="utf-8")
+
+    calls: list[list[str]] = []
+
+    def colored_runner(argv):
+        calls.append(argv)
+        if argv[0] == "ffmpeg":
+            selection = Path(argv[argv.index("-filter_script:v") + 1]).read_text(encoding="ascii")
+            for index, _ in enumerate(re.findall(r"eq\(n\\,\d+\)", selection)):
+                img = Image.new("RGB", (640, 360), (20, 50, 90))
+                for y in range(340, 360):
+                    for x in range(640):
+                        img.putpixel((x, y), (240, 30, 180))
+                img.save(argv[-1] % index)
+        return 0
+
+    output = frames.review_frames(project, runner=colored_runner)
+
+    # No extra draft render when video.mp4 already exists.
+    assert not any(c[0] == "pnpm" for c in calls)
+
+    # action-cues/index.json has the same hash contract as mechanism/index.json.
+    mech_index = json.loads((output / "mechanism/index.json").read_text(encoding="utf-8"))
+    cue_index = json.loads((output / "action-cues/index.json").read_text(encoding="utf-8"))
+    assert cue_index["render_input_sha256"] == mech_index["render_input_sha256"]
+    assert cue_index["video_sha256"] == mech_index["video_sha256"]
+
+    cue_entries = cue_index["frames"]
+    assert cue_entries
+    assert all({"scene", "scene_id", "cue", "phase", "frame", "sheet"} <= set(e) for e in cue_entries)
+
+    # Every FX.18b cue (pores, bind, absorb, affinity, pass) across S21-S24 has a 3-cell row.
+    by_row: dict[tuple[str, str, int], list[dict]] = {}
+    for entry in cue_entries:
+        by_row.setdefault((entry["scene"], entry["cue"], entry["cue_frame"]), []).append(entry)
+    assert all(len(cells) == 3 for cells in by_row.values())
+    assert all([c["phase"] for c in cells] == ["before", "at", "after"] for cells in by_row.values())
+
+    cues_by_scene: dict[str, set[str]] = {}
+    for scene_id, cue_name, _ in by_row:
+        cues_by_scene.setdefault(scene_id, set()).add(cue_name)
+    assert {"pores", "bind"} <= cues_by_scene["S21"]
+    assert {"absorb", "bind"} <= cues_by_scene["S22"]
+    assert {"bind", "affinity"} <= cues_by_scene["S23"]
+    assert {"affinity", "pass"} <= cues_by_scene["S24"]
+    # S21 local frame 80 (anatomy.cue bind + ScaleChain bind + label) deduplicates to 1 row.
+    assert len([k for k in by_row if k[0] == "S21" and k[2] == 80]) == 1
+
+    # Verify generated action-cue sheets keep 3 columns and unobstructed bottom frame strip.
+    sheets = frames.action_cue_sheets(renders.parent)
+    assert sheets
+    frame_h = round(360 * 1080 / 1920)
+    cell_h = frame_h + frames.LABEL_STRIP_HEIGHT
+    with Image.open(sheets[0]) as sheet:
+        assert sheet.width == 360 * frames.ACTION_CUE_COLS
+        assert sheet.height % cell_h == 0
+        # Bottom video row stays magenta; label strip sits strictly below frame_h.
+        r, g, b = sheet.getpixel((180, frame_h - 1))
+        assert r > 200 and g < 60 and b > 140
+        strip_pixels = [
+            sheet.getpixel((x, y))
+            for y in range(frame_h, cell_h)
+            for x in range(360)
+        ]
+        assert (0, 0, 0) in strip_pixels
+        assert any(pr > 200 and pg > 200 and pb > 200 for (pr, pg, pb) in strip_pixels)
+
+    # Existing root/mechanism/hook-transitions indexes keep their schema untouched.
+    main_index = json.loads((output / "index.json").read_text(encoding="utf-8"))
+    assert "action_cues_index" not in main_index
+    assert main_index["hook_transitions_index"] == "hook-transitions/index.json"
+    assert len(main_index["keyframes_720p"]) == 6
+
+
+def test_action_cue_sheets_ignores_stale_hashes_missing_video_and_failed_runs(tmp_path):
+    project, renders, _ = setup_project(tmp_path, video=True)
+    revision = renders.parent
+    data = _fx18b_charcoal_render_input()
+    (renders / "render-input.json").write_text(data.model_dump_json(), encoding="utf-8")
+
+    output = frames.review_frames(project, runner=fake_runner([]))
+    initial = frames.action_cue_sheets(revision)
+    assert initial and all(p.parent == output / "action-cues" for p in initial)
+
+    # 1. Stale video hash -> ignored cleanly.
+    video_path = renders / "video.mp4"
+    original_video = video_path.read_bytes()
+    video_path.write_bytes(b"different-video-bytes")
+    assert frames.action_cue_sheets(revision) == []
+    video_path.write_bytes(original_video)
+    assert frames.action_cue_sheets(revision) == initial
+
+    # 2. Stale render-input hash -> ignored cleanly.
+    input_path = renders / "render-input.json"
+    original_input = input_path.read_text(encoding="utf-8")
+    input_path.write_text(original_input + " ", encoding="utf-8")
+    assert frames.action_cue_sheets(revision) == []
+    input_path.write_text(original_input, encoding="utf-8")
+    assert frames.action_cue_sheets(revision) == initial
+
+    # 3. Missing video (and no draft.mp4) -> ignored cleanly, never raises.
+    video_path.unlink()
+    assert frames.action_cue_sheets(revision) == []
+    video_path.write_bytes(original_video)
+    assert frames.action_cue_sheets(revision) == initial
+
+    # 4. Path traversal or corrupt index.json -> ignored cleanly.
+    cue_index_path = output / "action-cues/index.json"
+    raw = json.loads(cue_index_path.read_text(encoding="utf-8"))
+    raw["frames"] = [{**raw["frames"][0], "sheet": "../escape.png"}]
+    cue_index_path.write_text(json.dumps(raw), encoding="utf-8")
+    assert frames.action_cue_sheets(revision) == []
+    cue_index_path.write_text("{broken json", encoding="utf-8")
+    assert frames.action_cue_sheets(revision) == []
+
+    # 5. Failed review_frames run invalidates old action-cues/index.json at the start.
+    frames.review_frames(project, runner=fake_runner([]))
+    assert cue_index_path.is_file()
+    with pytest.raises(RuntimeError, match="FFmpeg"):
+        frames.review_frames(project, runner=lambda argv: 1)
+    assert not cue_index_path.exists()
+    assert frames.action_cue_sheets(revision) == []
+
+
+def test_product_review_prompt_includes_action_cues_guidance():
+    repo_root = Path(__file__).resolve().parents[2]
+    prompt = (repo_root / "src/healthvideo/prompts/product_review.md").read_text(encoding="utf-8")
+    assert "action-cues/" in prompt
+    assert "hình đích" in prompt
+    assert "đường chỉ" in prompt
+    assert "chớp tắt" in prompt
+    assert "số khung" in prompt
+    assert "không tự kết luận đúng giải phẫu" in prompt
+
+
+def test_action_cue_font_uses_be_vietnam_pro_with_vietnamese_glyphs():
+    from PIL import ImageFont
+
+    assert frames.ACTION_CUE_FONT_PATH.is_file()
+    font, supports_vi = frames._load_action_cue_font(13)
+    assert supports_vi is True
+    assert isinstance(font, ImageFont.FreeTypeFont)
+    family, style = font.getname()
+    assert family == "Be Vietnam Pro"
+    assert style == "SemiBold"
+
+    sample_label = frames._format_action_cue_label(
+        "S17",
+        "Tĩnh mạch cửa",
+        "trước",
+        2287,
+        30,
+        font,
+        360 - 16,
+        supports_vietnamese=supports_vi,
+    )
+    assert sample_label == "S17 · Tĩnh mạch cửa (trước) · khung 2287 · 01:16.2"
+
+    # Also verify "đúng" and "Đ" alongside every non-space character in the sample label.
+    missing_mask = font.getmask("\uffff")
+    missing_sig = (missing_mask.size, bytes(missing_mask))
+    for ch in set(sample_label + "đúngĐường…"):
+        if ch.isspace():
+            continue
+        mask = font.getmask(ch)
+        assert mask.getbbox() is not None, f"missing glyph bbox for {ch!r}"
+        assert (mask.size, bytes(mask)) != missing_sig, f"tofu glyph for {ch!r}"
+
+
+def test_action_cue_font_missing_or_corrupt_falls_back_to_ascii_labels(tmp_path, monkeypatch):
+    missing_path = tmp_path / "missing.woff2"
+    corrupt_path = tmp_path / "corrupt.woff2"
+    corrupt_path.write_bytes(b"not-a-valid-woff2-font")
+
+    for bad_path in (missing_path, corrupt_path):
+        font, supports_vi = frames._load_action_cue_font(13, font_path=bad_path)
+        assert supports_vi is False
+        short_label = frames._format_action_cue_label(
+            "S17",
+            "Tĩnh mạch cửa / Đường thở",
+            "trước",
+            2287,
+            30,
+            font,
+            360 - 16,
+            supports_vietnamese=supports_vi,
+        )
+        assert "Tinh mach cua" in short_label
+        assert "(truoc)" in short_label
+        assert "khung 2287" in short_label
+        assert all(ch.isascii() or ch == "·" for ch in short_label), short_label
+
+        # Even a very long Vietnamese cue that triggers truncation stays ASCII + '·' only.
+        long_label = frames._format_action_cue_label(
+            "S17",
+            "Tĩnh mạch cửa và động mạch gan chung đi vào tiểu thùy gan",
+            "đúng",
+            2287,
+            30,
+            font,
+            360 - 16,
+            supports_vietnamese=supports_vi,
+        )
+        assert "(dung)" in long_label
+        assert "..." in long_label
+        assert "khung 2287" in long_label
+        assert all(ch.isascii() or ch == "·" for ch in long_label), long_label
+
+    # End-to-end through tile_action_cue_sheets when ACTION_CUE_FONT_PATH is missing.
+    monkeypatch.setattr(frames, "ACTION_CUE_FONT_PATH", missing_path)
+    captured_labels: list[str] = []
+    orig_tile = frames._tile_sheet_cells
+
+    def spy_tile(cells, *args, **kwargs):
+        captured_labels.extend(cell.label for cell in cells)
+        return orig_tile(cells, *args, **kwargs)
+
+    monkeypatch.setattr(frames, "_tile_sheet_cells", spy_tile)
+    frame_img = tmp_path / "f.png"
+    Image.new("RGB", (64, 36), "navy").save(frame_img)
+    data = RenderInput(
+        title="Fallback Sheet",
+        format_profile="youtube_long",
+        width=1920,
+        height=1080,
+        audio_file="audio/test.wav",
+        scenes=(scene(1, 0, 90),),
+    )
+    rows = [frames.ActionCueRow("S17", "Tĩnh mạch cửa / Đường thở", 0, 0, 9)]
+    frames.tile_action_cue_sheets(rows, {0: frame_img, 9: frame_img}, tmp_path / "out", data)
+    assert len(captured_labels) == 3
+    assert any("(truoc)" in lbl for lbl in captured_labels)
+    assert any("(dung)" in lbl for lbl in captured_labels)
+    assert any("(sau)" in lbl for lbl in captured_labels)
+    for lbl in captured_labels:
+        assert all(ch.isascii() or ch == "·" for ch in lbl), lbl

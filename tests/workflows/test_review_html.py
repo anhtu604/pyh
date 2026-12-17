@@ -340,3 +340,88 @@ def test_video_packet_shows_recomputed_m6_5_budget_against_recorded_qa(
     assert "Ngân sách visual M6.5" in html
     assert "7500 bp" in html and "2500 bp" in html and "Kết quả: đạt" in html
     assert status in html
+
+
+def test_video_packet_attaches_action_cue_sheets_when_current_without_changing_gate_hashes(
+    tmp_path: Path,
+) -> None:
+    import re
+
+    from PIL import Image
+
+    from healthvideo.domain.storyboard import Scene
+    from healthvideo.render.input import RenderInput
+    from healthvideo.workflows import review_frames as frames
+    from healthvideo.workflows.gate_review import (
+        hash_reviewed_artifacts,
+        video_reviewed_paths,
+    )
+
+    project = tmp_path / "synthetic-action-cues"
+    write_yaml_atomic(
+        project / "project.yaml",
+        {
+            "schema_version": "2.0",
+            "slug": "synthetic-action-cues",
+            "active_revision": "001",
+        },
+    )
+    revision = project / "revisions/001"
+    renders = revision / "renders"
+    renders.mkdir(parents=True, exist_ok=True)
+    cue_scene = Scene(
+        id="S21",
+        start_frame=0,
+        duration_frames=90,
+        narration="Hạt than có lỗ xốp giúp chất bám lại.",
+        visual="anatomy_animation",
+        anatomy={
+            "subject": "activated_charcoal_adsorption",
+            "state": "normal",
+            "severity": 0,
+            "motion": "Static cue progression",
+            "cues": [
+                {"word": "lỗ xốp", "action": "pores", "start_frame": 15},
+                {"word": "chất bám", "action": "bind", "start_frame": 45},
+            ],
+        },
+    )
+    data = RenderInput(
+        title="Synthetic Action Cues HTML",
+        audio_file="audio/narration.wav",
+        scenes=(cue_scene,),
+    )
+    (renders / "render-input.json").write_text(data.model_dump_json(), encoding="utf-8")
+    (renders / "video.mp4").write_bytes(b"fake-video-bytes")
+    (renders / "render-manifest.json").write_text("{}", encoding="utf-8")
+    write_yaml_atomic(revision / "assets/asset-manifest.yaml", {"assets": []})
+    write_yaml_atomic(
+        revision / "storyboard/storyboard.yaml",
+        {
+            "title": data.title,
+            "scenes": [s.model_dump(mode="json") for s in data.scenes],
+        },
+    )
+
+    before_hashes = hash_reviewed_artifacts(video_reviewed_paths(revision))
+    assert "action-cues/sheet-01.png" not in render_video_packet(revision)
+
+    def runner(argv):
+        if argv[0] == "ffmpeg":
+            selection = Path(argv[argv.index("-filter_script:v") + 1]).read_text(encoding="ascii")
+            for idx, _ in enumerate(re.findall(r"eq\(n\\,\d+\)", selection)):
+                Image.new("RGB", (54, 96), "navy").save(argv[-1] % idx)
+        return 0
+
+    frames.review_frames(project, runner=runner)
+    html = render_video_packet(revision)
+    assert "Action-cue contact sheets (QA)" in html
+    assert "review-frames/long/action-cues/sheet-01.png" in html
+    assert "review-frames/long/mechanism/sheet-01.png" in html
+    assert hash_reviewed_artifacts(video_reviewed_paths(revision)) == before_hashes
+
+    # Stale video hash or missing video omits action-cue sheets and never raises.
+    (renders / "video.mp4").write_bytes(b"changed-video-bytes")
+    assert "action-cues/sheet-01.png" not in render_video_packet(revision)
+    (renders / "video.mp4").unlink()
+    assert "action-cues/sheet-01.png" not in render_video_packet(revision)
