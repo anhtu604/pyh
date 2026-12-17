@@ -1833,5 +1833,5 @@ phases:
     title: 'Sơ đồ 2D hiv_exposure_timeline (72 giờ PEP ↔ biểu hiện 2–4 tuần) cho PYH-006 S45–S48 (Trạm 12 PR8-01)'
     status: doing
     owner: agy
-    note: 'agy dựng component + cue + test từ render-input S45–S48 thật ở nhánh feat/fx35-hiv-timeline; merge video/src chờ không còn dự án nào ở cổng video (PB-N01 đang chờ).'
+    note: 'Đã xong ở nhánh feat/fx35-hiv-timeline sau 2 vòng (vitest 551, pytest 867, tsc, ruff sạch; dev lead soi ảnh tĩnh S45–S48). Chờ merge: PB-N01 còn ở cổng video, merge video/src làm bản dựng của nó lỗi thời.'
     updated: '2026-12-17'
