@@ -1799,3 +1799,9 @@ phases:
     owner: agy
     note: '2026-12-17 merge ae38d16: healthvideo step prepend-line chèn dòng trước N01, dời part/clip-plan/shorts-plan, làm mới hash bằng hàm có sẵn, khai báo dời mã để kiểm phạm vi chỉ mở dòng/cảnh mới; nguyên tử, từ chối sau duyệt y khoa; rework không hỏi vị trí khi yêu cầu nói rõ đầu bản dài. Thử trên bản sao PB-N01: 76/76 part dời, 0 byte lệch. 1000 test đạt.'
     updated: '2026-12-17'
+  - id: FX.30
+    title: 'Màn kết brand_outro bỏ CreditCard ghi công CC BY (PR5-09) và mascot mất ở hook/kết clip 9:16 (PR5-11), PYH-006'
+    status: doing
+    owner: agy
+    note: '2026-12-17 giao agy Neon xhigh, nhánh fix/fx30-outro-credit-mascot (E:\\pyh-fx30), đổi video/src; PYH-006 chờ bản này rồi mới dựng lại và chấm Trạm 12.'
+    updated: '2026-12-17'
