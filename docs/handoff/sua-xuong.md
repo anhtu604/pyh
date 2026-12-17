@@ -127,6 +127,18 @@ Phải hỏi bác sĩ trước khi bật lại. Lệnh bật: `healthvideo dev-l
 4. **Dọn worktree cũ** `E:\pyh-3d49` … `E:\pyh-3d66`. Trước `git worktree remove`, phải `rmdir`
    junction `node_modules`.
 
+Kết quả xử lý ngày 2026-12-17:
+1. Không phải treo: 14/229 lượt agy hết 900 s từ 10/12, dồn vào kiểm hình và Trạm 12. Prompt bắt mở mọi
+   ứng viên (146 ảnh PYH-006) trong khi Python chỉ cần asset còn chờ cùng contact sheet. Sửa ở FX.28
+   (6fbc7cf), không nâng trần. Theo dõi tái phát: dòng `Ảnh cần mở: N` ở đầu `*-agy-prompt.md`.
+2. Hợp lệ: lúc 09:03:48 xưởng cấp grant `auto:visual:6566…:6` cho bộ 4 lỗi mới (S25/S31/S35/S41).
+   Đây là grant tự động thứ 6, cũng là cuối cùng, của revision (`MAX_AUTO_ROUNDS_PER_REVISION`). Lượt
+   09:23 dùng grant này. Chỉ có câu báo "hết lượt 6/6" là ghi ra trước khi cấp grant.
+3. Đã chặn từ FX.19 (c98c8cd): sửa sau cổng thì chép ngược vào part; `assemble` từ chối ghép lại khi đã
+   duyệt y khoa. Part S13–S15 của PYH-001 (packaged) chỉ còn là dữ liệu cũ, chỉ có tác dụng nếu mở lại
+   cổng y khoa.
+4. Danh sách dọn worktree chờ bác sĩ duyệt (2026-12-17).
+
 ### Bài học từ các lỗi ngày 2026-12-11/12
 
 | Commit | Bài học |

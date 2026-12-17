@@ -1789,9 +1789,9 @@ phases:
     updated: '2026-12-16'
   - id: FX.28
     title: 'Kiểm hình chỉ mở đúng ảnh cần chấm: prompt bắt mở mọi ứng viên (146 ảnh PYH-006) làm agy hết 900 s'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-17 giao agy Neon xhigh, nhánh fix/fx28-visual-review-scope (E:\pyh-fx28): prompt nhận danh sách ảnh cần mở từ cùng hàm Python kiểm; chia lô khi quá 40 ảnh, ngân sách vẫn một vòng.'
+    note: '2026-12-17 merge 6fbc7cf: prompt và kiểm dùng chung required_inspection_paths, prompt liệt kê đúng ảnh cần mở; vòng quá 40 ảnh chia lô tuần tự, gộp một báo cáo, một lượt ngân sách; đầu prompt ghi "Ảnh cần mở: N" để theo dõi tái phát. 508 test đạt.'
     updated: '2026-12-17'
   - id: FX.29
     title: 'Chèn một dòng đầu kịch bản (MythOpener) giữ phạm vi sửa: part đổi mã theo vị trí, clip-plan lệch (PB-N01)'
