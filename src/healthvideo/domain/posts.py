@@ -10,6 +10,7 @@ import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Annotated, Any, Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from healthvideo.domain.brand import MascotPose
@@ -19,6 +20,155 @@ THUMBNAIL_MAX_WORDS = 4
 THUMBNAIL_FONT_FAMILY = "Be Vietnam Pro"
 THUMBNAIL_FONT_WEIGHT = 800
 THUMBNAIL_BACKGROUND_THEMES = ("off_white", "night")
+THUMBNAIL_BACKGROUND_PROMPT_MIN_CHARS = 24
+THUMBNAIL_BACKGROUND_PROMPT_MIN_WORDS = 4
+_YAML_INLINE_COMMENT_RE = re.compile(r"[ \t]#")
+_YAML_WRAPPED_HEX_COMMENT_RE = re.compile(r"^[ \t]+#[^\s]")
+_PROMPT_DANGLING_END_RE = re.compile(r"(?:\.{2,}|…|[,;:\-–—/\\&+=(\[{\"'`])$")
+_PROMPT_DANGLING_WORDS: frozenset[str] = frozenset(
+    unicodedata.normalize("NFC", word)
+    for word in (
+        # English articles / determiners
+        "a",
+        "an",
+        "the",
+        "this",
+        "that",
+        "these",
+        "those",
+        "some",
+        "any",
+        "each",
+        "every",
+        "both",
+        "no",
+        "its",
+        "their",
+        "our",
+        "your",
+        # English prepositions
+        "on",
+        "in",
+        "at",
+        "of",
+        "to",
+        "for",
+        "with",
+        "without",
+        "by",
+        "from",
+        "into",
+        "onto",
+        "upon",
+        "near",
+        "beside",
+        "behind",
+        "under",
+        "over",
+        "above",
+        "below",
+        "between",
+        "among",
+        "through",
+        "across",
+        "around",
+        "against",
+        "toward",
+        "towards",
+        "within",
+        "along",
+        "amid",
+        "via",
+        # English conjunctions / connectors
+        "and",
+        "or",
+        "but",
+        "nor",
+        "yet",
+        "so",
+        "as",
+        "than",
+        "plus",
+        "versus",
+        "vs",
+        # English dangling participles / verbs expecting an object
+        "showing",
+        "depicting",
+        "featuring",
+        "including",
+        "containing",
+        "holding",
+        "pointing",
+        "leaving",
+        "using",
+        "keeping",
+        "placing",
+        "limiting",
+        "limited",
+        "colored",
+        "tinted",
+        "styled",
+        "positioned",
+        "placed",
+        "centered",
+        "aligned",
+        # Color / surface / style pre-modifiers typically preceding #HEX background/canvas
+        "off-white",
+        "off_white",
+        "warm",
+        "cool",
+        "pale",
+        "soft",
+        "muted",
+        "clean",
+        "solid",
+        "plain",
+        "matte",
+        "flat",
+        "minimalist",
+        "minimal",
+        "simple",
+        "subtle",
+        "uniform",
+        "crisp",
+        "bold",
+        "bright",
+        "light",
+        "dark",
+        "deep",
+        "editorial",
+        "medical",
+        "anatomical",
+        "schematic",
+        "vector",
+        "2d",
+        "3d",
+        # Vietnamese prepositions / conjunctions / unfinished head nouns
+        "trên",
+        "trong",
+        "với",
+        "của",
+        "cho",
+        "và",
+        "hoặc",
+        "bằng",
+        "từ",
+        "đến",
+        "tới",
+        "ở",
+        "như",
+        "gồm",
+        "một",
+        "các",
+        "những",
+        "theo",
+        "tại",
+        "về",
+        "để",
+        "màu",
+        "nền",
+    )
+)
 YOUTUBE_TITLE_DESKTOP_LIMIT = 60
 YOUTUBE_TITLE_MOBILE_LIMIT = 40
 YOUTUBE_MIN_CHAPTERS = 3
@@ -337,6 +487,116 @@ def _shorten(sentence: str, limit: int = 80) -> str:
     return compact if len(compact) <= limit else compact[: limit - 1] + "…"
 
 
+def validate_posts_yaml_source(raw_yaml: str) -> list[str]:
+    """Catch unquoted YAML plain scalars for ``thumbnail.background_prompt`` truncated by `` #``."""
+    try:
+        doc = yaml.compose(raw_yaml, Loader=yaml.SafeLoader)
+    except yaml.YAMLError:
+        return []
+    if not isinstance(doc, yaml.MappingNode):
+        return []
+
+    thumbnail_node: yaml.Node | None = None
+    for key_node, val_node in doc.value:
+        if isinstance(key_node, yaml.ScalarNode) and key_node.value == "thumbnail":
+            thumbnail_node = val_node
+            break
+    if not isinstance(thumbnail_node, yaml.MappingNode):
+        return []
+
+    prompt_pair: tuple[yaml.ScalarNode, yaml.Node] | None = None
+    for key_node, val_node in thumbnail_node.value:
+        if isinstance(key_node, yaml.ScalarNode) and key_node.value == "background_prompt":
+            prompt_pair = (key_node, val_node)
+            break
+    if prompt_pair is None:
+        return []
+
+    key_node, val_node = prompt_pair
+    if not isinstance(val_node, yaml.ScalarNode) or val_node.style in ('"', "'", "|", ">"):
+        return []
+
+    lines = raw_yaml.splitlines()
+    key_line = key_node.start_mark.line
+    if not (0 <= key_line < len(lines)):
+        return []
+
+    error_msg = (
+        'thumbnail.background_prompt: chuỗi YAML trần chứa " #" nên phần sau bị đọc thành chú thích '
+        'và làm cụt prompt — hãy bọc chuỗi trong nháy ("..." hoặc \'...\') hoặc dùng khối >-'
+    )
+
+    after_key = lines[key_line][key_node.end_mark.column :]
+    colon_idx = after_key.find(":")
+    after_colon = after_key[colon_idx + 1 :] if colon_idx >= 0 else after_key
+    if _YAML_INLINE_COMMENT_RE.search(after_colon):
+        return [error_msg]
+
+    val_end_line = (
+        val_node.end_mark.line - 1
+        if val_node.end_mark.column == 0
+        else val_node.end_mark.line
+    )
+    val_end_line = max(key_line, min(val_end_line, len(lines) - 1))
+    for idx in range(key_line + 1, val_end_line + 1):
+        if _YAML_INLINE_COMMENT_RE.search(lines[idx]):
+            return [error_msg]
+
+    key_col = key_node.start_mark.column
+    for idx in range(val_end_line + 1, len(lines)):
+        line = lines[idx]
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip(" \t"))
+        if indent <= key_col:
+            break
+        if _YAML_WRAPPED_HEX_COMMENT_RE.match(line):
+            return [error_msg]
+
+    return []
+
+
+def validate_thumbnail_background_prompt(prompt: str) -> list[str]:
+    """Validate parsed ``thumbnail.background_prompt`` length and completeness for fresh posts."""
+    errors: list[str] = []
+    cleaned = " ".join(prompt.split()).strip()
+    words = [word for word in cleaned.split() if word]
+    if (
+        len(cleaned) < THUMBNAIL_BACKGROUND_PROMPT_MIN_CHARS
+        or len(words) < THUMBNAIL_BACKGROUND_PROMPT_MIN_WORDS
+    ):
+        errors.append(
+            f"thumbnail.background_prompt: quá ngắn ({len(cleaned)} ký tự, {len(words)} từ; "
+            f"cần tối thiểu {THUMBNAIL_BACKGROUND_PROMPT_MIN_CHARS} ký tự và "
+            f"{THUMBNAIL_BACKGROUND_PROMPT_MIN_WORDS} từ mô tả đầy đủ nền và chủ thể)"
+        )
+    if (
+        cleaned.count("(") != cleaned.count(")")
+        or cleaned.count("[") != cleaned.count("]")
+        or cleaned.count("{") != cleaned.count("}")
+        or cleaned.count('"') % 2 != 0
+    ):
+        errors.append(
+            "thumbnail.background_prompt: bị cụt giữa cụm (dấu ngoặc hoặc nháy kép chưa đóng)"
+        )
+    if _PROMPT_DANGLING_END_RE.search(cleaned):
+        errors.append(
+            "thumbnail.background_prompt: bị cụt giữa cụm "
+            f'(kết thúc dở dang: "{_shorten(cleaned, 40)}")'
+        )
+    elif cleaned and not cleaned.endswith((".", "!", "?")):
+        last_token = unicodedata.normalize(
+            "NFC",
+            re.split(r"[\s/]+", cleaned)[-1].strip(".,!?;:\"'`()[]{}").lower(),
+        )
+        if last_token in _PROMPT_DANGLING_WORDS:
+            errors.append(
+                "thumbnail.background_prompt: bị cụt giữa cụm "
+                f'(kết thúc bằng từ phụ/bổ ngữ "{last_token}")'
+            )
+    return errors
+
+
 def validate_posts(
     posts: PostSet,
     *,
@@ -345,14 +605,22 @@ def validate_posts(
     source_labels: Sequence[str],
     require_style_a_thumbnail: bool = False,
     video_duration_seconds: float | None = None,
+    raw_yaml: str | None = None,
+    check_thumbnail_prompt: bool = False,
 ) -> list[str]:
     """Return validation errors for ``posts`` (empty list when valid)."""
     errors: list[str] = []
+
+    if raw_yaml is not None:
+        errors.extend(validate_posts_yaml_source(raw_yaml))
 
     if not 2 <= len(posts.youtube_titles) <= 3:
         errors.append(
             f"youtube_titles: cần 2–3 tiêu đề, hiện có {len(posts.youtube_titles)}"
         )
+
+    if posts.thumbnail is not None and check_thumbnail_prompt:
+        errors.extend(validate_thumbnail_background_prompt(posts.thumbnail.background_prompt))
 
     if posts.thumbnail is not None and (
         require_style_a_thumbnail or posts.thumbnail.has_style_a_fields()

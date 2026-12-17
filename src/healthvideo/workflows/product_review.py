@@ -257,6 +257,9 @@ def exhausted_presentation_warnings_for_revision(
         return False, []
     if latest.get('render_sha256') != sha256_file(revision_root / RENDER_MANIFEST):
         return False, []
+    if (review_budget.has_open_fixable_posts_issue(latest, revision_root)
+            and review_budget.posts_changed_from_round(latest, revision_root)):
+        return False, []
     try:
         verify_series_render(revision_root)
     except (OSError, KeyError, TypeError, ValueError):
@@ -275,7 +278,11 @@ def exhausted_presentation_warnings_for_revision(
         )
     except (OSError, TypeError, ValueError, yaml.YAMLError):
         return False, []
-    if gate_review.check_revision_posts(revision_root, require_medical_approval=False):
+    if gate_review.check_revision_posts(
+        revision_root,
+        require_medical_approval=False,
+        check_thumbnail_prompt=False,
+    ):
         return False, []
 
     open_issues = conference_run._open_issues(latest, 'at')
@@ -588,6 +595,39 @@ def reusable_review(project: Path, *, rereview_reason: str | None = None) -> dic
     return dict(latest)
 
 
+def _allows_posts_rereview(rev: Path, history: Sequence[Mapping[str, Any]], current_render: str) -> bool:
+    if not history:
+        return False
+    latest = history[-1]
+    if latest.get('passed') is not False or latest.get('render_sha256') != current_render:
+        return False
+    if not review_budget.has_open_fixable_posts_issue(latest, rev):
+        return False
+    if not review_budget.posts_changed_from_round(latest, rev):
+        return False
+    cur_posts, cur_thumb = review_budget._posts_files_hashes(rev)
+    return not any(
+        row.get('render_sha256') == current_render
+        and review_budget._round_matches_posts_state(row, cur_posts, cur_thumb)
+        for row in history
+    )
+
+
+def _posts_recheck_candidate(
+    rev: Path,
+    latest: Mapping[str, Any] | None,
+    render_sha: str,
+) -> str | None:
+    if latest is None or latest.get('passed') is not False or latest.get('render_sha256') != render_sha:
+        return None
+    if not review_budget.has_open_fixable_posts_issue(latest, rev):
+        return None
+    if not review_budget.posts_changed_from_round(latest, rev):
+        return None
+    cur_posts, cur_thumb = review_budget._posts_files_hashes(rev)
+    return review_budget._posts_recheck_digest(render_sha, cur_posts, cur_thumb)
+
+
 def dispatch_review_block_reason(project: Path, *, allow_rereview: bool = False) -> str | None:
     """Fail closed before reserving a product-review attempt for a stale or unchanged cut."""
     from healthvideo.workflows.external_revision import is_external
@@ -602,7 +642,8 @@ def dispatch_review_block_reason(project: Path, *, allow_rereview: bool = False)
         return None
     current = render_hash(project)
     # A rebuild may archive the prior cycle without replacing the rendered cut.
-    if any(not row.get('passed') and row.get('render_sha256') == current for row in history):
+    if (any(not row.get('passed') and row.get('render_sha256') == current for row in history)
+            and not _allows_posts_rereview(rev, history, current)):
         return 'Bản dựng chưa đổi từ lượt chấm không đạt; cần dựng bản mới trước khi chấm.'
     unchanged = unchanged_review_incident(project)
     if unchanged is not None:
@@ -1206,6 +1247,19 @@ def next_product_action(
     render_sha = render_hash(project)
     rounds = _cycle(rev)
     latest = rounds[-1] if rounds else None
+    posts_recheck = _posts_recheck_candidate(rev, latest, render_sha)
+    if posts_recheck is not None:
+        blocked = dispatch_review_block_reason(project)
+        if blocked is not None:
+            unchanged = unchanged_review_incident(project)
+            if unchanged is not None and unchanged.message == blocked:
+                raise incidents.ValidationIncidentError(unchanged)
+            raise ValueError(blocked)
+        if review_budget.enabled(rev):
+            status = review_budget.review_budget_status(rev, 'product')
+            if status['exhausted'] and review_budget.product_posts_recheck_hash(rev, status) != posts_recheck:
+                raise review_budget.ReviewBudgetExhausted(rev, status)
+        return 'product_review'
     if latest and latest['render_sha256'] == render_sha and not latest['passed']:
         attempts = _fix_attempt_count(latest)
         if attempts == 1:
@@ -1242,7 +1296,9 @@ def next_product_action(
             raise ValueError(blocked)
         if review_budget.enabled(rev):
             status = review_budget.review_budget_status(rev, 'product')
-            if status['exhausted'] and review_budget.product_recheck_hash(rev, status) != render_sha:
+            if (status['exhausted']
+                    and review_budget.product_recheck_hash(rev, status) != render_sha
+                    and review_budget.product_posts_recheck_hash(rev, status) is None):
                 raise review_budget.ReviewBudgetExhausted(rev, status)
         return 'product_review'
     if not latest['passed'] and review_budget.enabled(rev):
@@ -1267,7 +1323,8 @@ def next_product_action(
     status = review_budget.review_budget_status(rev, 'product')
     pending_grant = any(grant['source'] == 'auto' and grant.get('at_used') == status['used']
                         for grant in status['grants'])
-    if scoped_review.stuck(rounds) and not latest['passed'] and not pending_grant:
+    if (scoped_review.stuck(rounds) and not latest['passed'] and not pending_grant
+            and not (len(rounds) >= 2 and review_budget.unattempted_posts_repeat(rev, rounds[-2], rounds[-1]))):
         if not create_question:
             return 'retry_auto'
         factory_root = root or project.resolve().parents[1]
@@ -1749,7 +1806,8 @@ def incremental_context(project: Path, *, writer: bool = False) -> str:
     latest = rounds[-1]
     if not writer and review_budget.enabled(root):
         status = review_budget.review_budget_status(root, 'product')
-        if review_budget.product_recheck_hash(root, status) is not None:
+        if (review_budget.product_recheck_hash(root, status) is not None
+                or review_budget.product_posts_recheck_hash(root, status) is not None):
             return ''
     if writer:
         editor_issues = [item for item in latest['issues'] if item.get('kind', 'defect') == 'defect']

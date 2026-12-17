@@ -1,9 +1,12 @@
 """Revision-local D4 ledger. Submission markers and model choices grant no credit."""
 
+import hashlib
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
+from typing import Any
 
 from healthvideo.domain.quality_standards import (
     D4_EXHAUSTED_POLICY,
@@ -11,7 +14,12 @@ from healthvideo.domain.quality_standards import (
     D4_SCRIPT_REVIEW_ROUNDS,
     D4_VISUAL_REVIEW_ROUNDS,
 )
-from healthvideo.storage.files import read_yaml, sha256_file, write_yaml_atomic
+from healthvideo.storage.files import (
+    canonical_json_hash,
+    read_yaml,
+    sha256_file,
+    write_yaml_atomic,
+)
 from healthvideo.storage.project_layout import resolve_project_layout
 from healthvideo.storage.revision_lock import revision_lock
 from healthvideo.workflows import incidents
@@ -144,6 +152,11 @@ def review_budget_status(revision: Path, stage: str) -> dict:
             # Prior approval of scoped changes permits rechecking the new cut
             # within the remaining count. The next result evaluates repetition anew.
             repeated_blocks = False
+        elif len(counted) >= 2:
+            previous = counted[-2]
+            prev_result = previous.get('recorded_result') or previous.get('evidence')
+            if unattempted_posts_repeat(revision, prev_result, result):
+                repeated_blocks = False
     return {'stage': stage, 'limit': limit, 'used': len(counted), 'events': events,
             'grants': grants, 'repeated_issues': repeated,
             'exhausted': len(counted) >= limit or repeated_blocks,
@@ -166,6 +179,9 @@ def _counts_as_round(stage: str, event: dict) -> bool:
     if (stage == 'product' and event.get('recheck_render_sha256') and isinstance(result, dict)
             and result.get('render_sha256') == event['recheck_render_sha256']):
         return False
+    if (stage == 'product' and event.get('recheck_posts_sha256') and isinstance(result, dict)
+            and event.get('posts_sha256') == event['recheck_posts_sha256']):
+        return False
     passed = result.get('passed') if isinstance(result, dict) else None
     return passed is False if stage == 'visual' else isinstance(passed, bool)
 
@@ -175,6 +191,162 @@ def _product_render_reviewed(revision: Path, render_sha256: str, events: list[di
         (event.get('recorded_result') or event.get('evidence') or {}).get('render_sha256') == render_sha256
         for event in [*events, *_historical_events(revision, 'product')]
     )
+
+
+def _posts_files_hashes(revision: Path) -> tuple[str | None, str | None]:
+    posts_path = revision / 'posts/posts.yaml'
+    thumb_path = revision / 'posts/thumbnail.png'
+    return (
+        sha256_file(posts_path) if posts_path.is_file() else None,
+        sha256_file(thumb_path) if thumb_path.is_file() else None,
+    )
+
+
+def _posts_recheck_digest(render_sha256: str, posts_sha: str | None, thumb_sha: str | None) -> str:
+    return canonical_json_hash({
+        'render_sha256': render_sha256,
+        'posts_yaml_sha256': posts_sha,
+        'thumbnail_sha256': thumb_sha,
+    })
+
+
+def _round_posts_hashes(row: Mapping[str, Any]) -> tuple[bool, str | None, bool, str | None]:
+    pi = row.get('product_inputs')
+    if isinstance(pi, Mapping):
+        files = pi.get('files')
+        has_posts = isinstance(files, Mapping)
+        posts_sha = files.get('posts/posts.yaml') if has_posts else None
+        has_thumb = 'thumbnail_sha256' in pi
+        thumb_sha = pi.get('thumbnail_sha256') if has_thumb else None
+        return has_posts, posts_sha, has_thumb, thumb_sha
+    snapshot = row.get('snapshot')
+    if isinstance(snapshot, Mapping):
+        for key, value in snapshot.items():
+            if isinstance(key, str) and isinstance(value, str) and (
+                key == 'posts/posts.yaml' or key.endswith('/posts/posts.yaml')
+            ):
+                return True, hashlib.sha256(value.encode('utf-8')).hexdigest(), False, None
+    return False, None, False, None
+
+
+def posts_changed_from_round(row: Mapping[str, Any], revision: Path) -> bool:
+    """Return True when current ``posts/posts.yaml`` or ``posts/thumbnail.png`` differs from ``row``."""
+    cur_posts, cur_thumb = _posts_files_hashes(revision)
+    if cur_posts is None and cur_thumb is None:
+        return False
+    has_posts, rec_posts, has_thumb, rec_thumb = _round_posts_hashes(row)
+    if not has_posts and not has_thumb:
+        return False
+    return (has_posts and rec_posts != cur_posts) or (has_thumb and rec_thumb != cur_thumb)
+
+
+def _round_matches_posts_state(
+    row: Mapping[str, Any],
+    cur_posts: str | None,
+    cur_thumb: str | None,
+) -> bool:
+    has_posts, rec_posts, has_thumb, rec_thumb = _round_posts_hashes(row)
+    if not has_posts and not has_thumb:
+        return False
+    if has_posts and rec_posts != cur_posts:
+        return False
+    return not (has_thumb and rec_thumb != cur_thumb)
+
+
+def has_open_fixable_posts_issue(row: Mapping[str, Any], revision: Path) -> bool:
+    """Return True when ``row`` failed with an open fixable ``posts`` issue needing review/repair."""
+    if not isinstance(row, Mapping) or row.get('passed') is not False:
+        return False
+    from healthvideo.domain.posts import is_chapter_timestamp_issue
+    from healthvideo.workflows import gate_review
+
+    statuses = row.get('issue_statuses') or {}
+    chapters_synced: bool | None = None
+    for issue in row.get('issues') or ():
+        if not isinstance(issue, Mapping):
+            continue
+        if issue.get('kind', 'defect') != 'defect' or issue.get('fixable') is not True:
+            continue
+        iid = str(issue.get('issue_id') or '')
+        if iid and statuses.get(iid) == 'resolved':
+            continue
+        at = str(issue.get('at') or '').strip().casefold().replace('\\', '/')
+        if at == 'posts' or at.startswith('posts/'):
+            if is_chapter_timestamp_issue(issue):
+                if chapters_synced is None:
+                    chapters_synced = gate_review.revision_post_chapters_synced(revision)
+                if chapters_synced:
+                    continue
+            return True
+    return False
+
+
+def unattempted_posts_repeat(revision: Path, prev_result: object, cur_result: object) -> bool:
+    """Return True when a repeated fixable posts issue only recurred across a rebuild without posts edits."""
+    from healthvideo.workflows.product_review import RENDER_MANIFEST
+
+    if not isinstance(prev_result, Mapping) or not isinstance(cur_result, Mapping):
+        return False
+    if cur_result.get('passed') is not False:
+        return False
+    manifest = revision / RENDER_MANIFEST
+    if not manifest.is_file():
+        return False
+    cur_render = cur_result.get('render_sha256')
+    prev_render = prev_result.get('render_sha256')
+    if not cur_render or cur_render != sha256_file(manifest) or not prev_render or prev_render == cur_render:
+        return False
+    if prev_result.get('fix_attempts') or prev_result.get('fix_attempted'):
+        return False
+    if not has_open_fixable_posts_issue(cur_result, revision):
+        return False
+    if posts_changed_from_round(cur_result, revision):
+        return False
+    p_has_posts, p_posts, p_has_thumb, p_thumb = _round_posts_hashes(prev_result)
+    c_has_posts, c_posts, c_has_thumb, c_thumb = _round_posts_hashes(cur_result)
+    if p_has_posts and c_has_posts and p_posts != c_posts:
+        return False
+    return not (p_has_thumb and c_has_thumb and p_thumb != c_thumb)
+
+
+def _latest_product_round(revision: Path, events: list[dict]) -> dict | None:
+    log_path = revision / 'reviews/product-review-log.yaml'
+    rounds = list(read_yaml(log_path).get('rounds', [])) if log_path.is_file() else []
+    committed = [event['recorded_result'] for event in events if isinstance(event.get('recorded_result'), dict)]
+    rounds = [*rounds, *_unprojected(rounds, committed)]
+    return rounds[-1] if rounds else None
+
+
+def _evidence_posts_pair(revision: Path, evidence: Mapping[str, Any]) -> tuple[str | None, str | None]:
+    pi = evidence.get('product_inputs')
+    if isinstance(pi, Mapping):
+        files = pi.get('files')
+        posts_sha = files.get('posts/posts.yaml') if isinstance(files, Mapping) else None
+        thumb_sha = pi.get('thumbnail_sha256')
+        return posts_sha, thumb_sha
+    return _posts_files_hashes(revision)
+
+
+def _product_posts_recheck_consumed(
+    revision: Path,
+    render_sha256: str,
+    cur_posts: str | None,
+    cur_thumb: str | None,
+    posts_hash: str,
+    events: list[dict],
+) -> bool:
+    for event in events:
+        if event.get('recheck_posts_sha256') == posts_hash:
+            outcome = (event.get('evidence') or {}).get('outcome')
+            if 'recorded_result' in event or outcome != 'failed':
+                return True
+    for event in [*events, *_historical_events(revision, 'product')]:
+        res = event.get('recorded_result') or event.get('evidence')
+        if (isinstance(res, Mapping)
+                and res.get('render_sha256') == render_sha256
+                and _round_matches_posts_state(res, cur_posts, cur_thumb)):
+            return True
+    return False
 
 
 def product_recheck_hash(revision: Path, status: dict) -> str | None:
@@ -188,6 +360,32 @@ def product_recheck_hash(revision: Path, status: dict) -> str | None:
         return None
     render_sha256 = sha256_file(manifest)
     return None if _product_render_reviewed(revision, render_sha256, status['events']) else render_sha256
+
+
+def product_posts_recheck_hash(revision: Path, status: dict) -> str | None:
+    """Find an edited posts/thumbnail state eligible for one Station 12 recheck outside the budget."""
+    from healthvideo.workflows.external_revision import is_external
+    from healthvideo.workflows.product_review import RENDER_MANIFEST
+
+    manifest = revision / RENDER_MANIFEST
+    if (not status['exhausted'] or is_external(revision)
+            or not manifest.is_file() or not (revision / 'renders/video.mp4').is_file()):
+        return None
+    render_sha256 = sha256_file(manifest)
+    latest = _latest_product_round(revision, status['events'])
+    if latest is None or latest.get('passed') is not False or latest.get('render_sha256') != render_sha256:
+        return None
+    if not has_open_fixable_posts_issue(latest, revision):
+        return None
+    if not posts_changed_from_round(latest, revision):
+        return None
+    cur_posts, cur_thumb = _posts_files_hashes(revision)
+    posts_hash = _posts_recheck_digest(render_sha256, cur_posts, cur_thumb)
+    if _product_posts_recheck_consumed(
+        revision, render_sha256, cur_posts, cur_thumb, posts_hash, status['events'],
+    ):
+        return None
+    return posts_hash
 
 
 def grant_extra_round(
@@ -276,9 +474,17 @@ def consume_review_budget(revision: Path, stage: str, event_id: str) -> int:
         event = {'event_id': event_id, 'consumed_at': datetime.now(UTC).isoformat()}
         if status['exhausted']:
             recheck_hash = product_recheck_hash(revision, status) if stage == 'product' else None
-            if recheck_hash is None:
+            posts_recheck = (
+                product_posts_recheck_hash(revision, status)
+                if stage == 'product' and recheck_hash is None
+                else None
+            )
+            if recheck_hash is not None:
+                event['recheck_render_sha256'] = recheck_hash
+            elif posts_recheck is not None:
+                event['recheck_posts_sha256'] = posts_recheck
+            else:
                 raise ReviewBudgetExhausted(revision, status)
-            event['recheck_render_sha256'] = recheck_hash
         events.append(event)
         write_yaml_atomic(revision / LEDGER, data)
         return len(events)
@@ -305,12 +511,25 @@ def record_evidence(revision: Path, stage: str, event_id: str, evidence: dict, *
                         raise ValueError('Review result requires a report binding and input hash')
                     # Check again under the ledger lock: a concurrent result may have used the last round.
                     recheck_hash = event.get('recheck_render_sha256') if stage == 'product' else None
+                    recheck_posts_hash = event.get('recheck_posts_sha256') if stage == 'product' else None
                     if recheck_hash:
                         if input_hash != recheck_hash:
                             raise ValueError('Station 12 recheck result does not match its reserved render')
                         events = data['stages'][stage]
                         if _product_render_reviewed(revision, recheck_hash, events):
                             raise ReviewBudgetExhausted(revision, review_budget_status(revision, stage))
+                    elif recheck_posts_hash:
+                        ev_posts, ev_thumb = _evidence_posts_pair(revision, evidence)
+                        actual_posts_hash = _posts_recheck_digest(input_hash, ev_posts, ev_thumb)
+                        if actual_posts_hash != recheck_posts_hash:
+                            raise ValueError('Station 12 posts recheck result does not match its reserved posts')
+                        events = data['stages'][stage]
+                        other_events = [item for item in events if item['event_id'] != event_id]
+                        if _product_posts_recheck_consumed(
+                            revision, input_hash, ev_posts, ev_thumb, recheck_posts_hash, other_events,
+                        ):
+                            raise ReviewBudgetExhausted(revision, review_budget_status(revision, stage))
+                        event['posts_sha256'] = recheck_posts_hash
                     elif stage != 'visual' or (
                         evidence['passed'] is False and not _is_exempt_visual_result(stage, evidence)
                     ):
@@ -400,7 +619,8 @@ def recorded_result(revision: Path, stage: str, event_id: str | None) -> dict | 
 
 def is_product_recheck(revision: Path, event_id: str) -> bool:
     return any(
-        event['event_id'] == event_id and event.get('recheck_render_sha256')
+        event['event_id'] == event_id
+        and (event.get('recheck_render_sha256') or event.get('recheck_posts_sha256'))
         for event in _read(revision)['stages'].get('product', [])
     )
 

@@ -52,6 +52,7 @@ from healthvideo.domain.posts import (
     packaging_warnings,
     sync_youtube_description_chapters,
     validate_posts,
+    validate_posts_yaml_source,
 )
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
 from healthvideo.domain.quality_standards import QualityReport, validate_r5_contract
@@ -433,17 +434,28 @@ def check_revision_posts(
     revision_root: Path,
     *,
     require_medical_approval: bool = False,
+    check_thumbnail_prompt: bool = True,
 ) -> list[str]:
     """Validate ``posts/posts.yaml`` against the revision's approved ledger and outline."""
     posts_path = revision_root / POSTS_ARTIFACT
     if not posts_path.is_file():
         return [f"{POSTS_ARTIFACT}: thiếu file bài đăng"]
 
+    raw_text: str | None = None
+    yaml_source_errors: list[str] = []
+    if check_thumbnail_prompt:
+        try:
+            raw_text = posts_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            raw_text = None
+        if raw_text is not None:
+            yaml_source_errors = validate_posts_yaml_source(raw_text)
+
     try:
         raw_posts = read_agent_yaml(posts_path)
         posts = PostSet.model_validate(raw_posts)
     except Exception as exc:  # noqa: BLE001
-        return [f"{POSTS_ARTIFACT}: {exc}"]
+        return [*yaml_source_errors, f"{POSTS_ARTIFACT}: {exc}"]
 
     ledger_path = revision_root / "evidence" / "ledger.yaml"
     if not ledger_path.is_file():
@@ -498,6 +510,8 @@ def check_revision_posts(
         chapter_titles=chapter_titles,
         source_labels=source_labels,
         video_duration_seconds=_revision_video_duration_seconds(revision_root),
+        raw_yaml=raw_text if check_thumbnail_prompt else None,
+        check_thumbnail_prompt=check_thumbnail_prompt,
     )
 
 
@@ -1450,6 +1464,7 @@ def approve_gate(
         post_errors = check_revision_posts(
             revision_root,
             require_medical_approval=False,
+            check_thumbnail_prompt=False,
         )
         if post_errors:
             raise ValueError(
