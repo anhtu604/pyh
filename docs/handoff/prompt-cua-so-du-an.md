@@ -12,6 +12,11 @@
 repo, không dùng graphify. Xem trạng thái bằng `projects/<slug>/project.yaml`, `topics/logs/<slug>/blocked.txt`,
 `reviews/product-review-log.yaml`. Cuối mỗi chặng ghi nhật ký vào `du-an-<MÃ>.md`.
 
+**Không gỡ lỗi mã** (bác sĩ 2026-12-17, sau khi PYH-006 tốn token vì lần theo từng dòng runner): không đọc
+`src/`, không trace, không gọi thẳng hàm nội bộ, không đọc trọn log (chỉ `tail -n 30`). Một bước chạy hai lần mà
+không ra gì hoặc hỏng cùng lỗi thì dừng ngay, ghi phiếu lỗi xưởng kèm `blocked.txt` và 30 dòng log cuối, gửi
+`PYH · Sửa xưởng`, rồi chờ. Chờ tác vụ nền bằng thông báo, không poll. Báo bác sĩ ngắn, tối đa 5 dòng.
+
 **Điều phối trực tiếp, không mở xưởng nền** (`xuong`/nút Chạy). Chạy từng bước cho riêng dự án này, ở checkout
 chính `E:\Protect Your Health`:
 

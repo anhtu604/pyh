@@ -10,6 +10,11 @@ Bác sĩ quyết định ngày 2026-12-12. Mô hình làm việc gồm hai loạ
 
 1. Đặt tên phiên là **`PYH · Sửa xưởng`**. Cửa sổ dự án tìm cửa sổ này bằng đúng tên đó.
 2. Đọc `CLAUDE.md` mục 1 và mục 3, rồi đọc file này.
+   **Tiết kiệm token** (bác sĩ 2026-12-17): chỉ đọc đúng phần liên quan tới lỗi đang sửa. Hỏi
+   `graphify query` hoặc `grep -n` trước, rồi đọc đoạn hàm bằng `offset`/`limit`, không đọc trọn
+   file lớn (`runner.py`, `produce.py`, `dashboard.*`) hay trọn log (`tail -n 50`). Không đọc plan,
+   handoff dự án hay `progress.yaml` toàn bộ. Việc trên 30 dòng giao agy/codex với brief ngắn, và chỉ
+   đọc diff của họ. Mỗi lần một lỗi; báo lại ngắn.
 3. Trong worktree, chạy ngay `git merge --ff-only master`. Lý do: worktree được cắt từ
    `origin/main`, còn `master` thường có commit chưa push.
 4. Đọc hộp thư lỗi `topics/inbox/factory-errors/` (thư mục này bị git ignore):
