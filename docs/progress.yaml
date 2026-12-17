@@ -1801,7 +1801,7 @@ phases:
     updated: '2026-12-17'
   - id: FX.30
     title: 'Màn kết brand_outro bỏ CreditCard ghi công CC BY (PR5-09) và mascot mất ở hook/kết clip 9:16 (PR5-11), PYH-006'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-17 giao agy Neon xhigh, nhánh fix/fx30-outro-credit-mascot (E:\\pyh-fx30), đổi video/src; PYH-006 chờ bản này rồi mới dựng lại và chấm Trạm 12.'
+    note: '2026-12-17 merge 423ff79: R5BrandOutroCard phủ shot CreditCard mà không vẽ ghi công, PresentationPage gán cứng mascotBox null; nay vẽ dòng credit trên màn kết và CreditCard, vẽ mascot khai báo trong vùng an toàn 9:16, không gộp chunk qua khoảng trống thời gian, kiểm credit/mascot khai báo. Khung thật S89 440,2 s và CL01 1,5 s/61 s đạt; Vitest 804/804, tsc sạch. Đổi video/src: mọi dự án dựng lại.'
     updated: '2026-12-17'
