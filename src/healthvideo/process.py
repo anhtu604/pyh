@@ -6,6 +6,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -111,6 +112,31 @@ class _WindowsJob:
     def kill(self):
         self.kernel.TerminateJobObject(self.handle, 1)
 
+    def terminate_and_wait(self, timeout):
+        """Kill every job process and wait until each has released its handles."""
+        import ctypes
+        from ctypes import wintypes
+
+        class PidList(ctypes.Structure):
+            _fields_ = [('Assigned', wintypes.DWORD), ('Listed', wintypes.DWORD),
+                        ('Ids', ctypes.c_size_t * 256)]
+
+        pids = PidList()
+        self.kernel.QueryInformationJobObject(wintypes.HANDLE(self.handle), 3, ctypes.byref(pids),
+                                              ctypes.sizeof(pids), None)
+        self.kernel.OpenProcess.restype = wintypes.HANDLE
+        handles = [h for h in (self.kernel.OpenProcess(0x100000, False, wintypes.DWORD(pid))
+                               for pid in pids.Ids[:pids.Listed]) if h]
+        self.kill()
+        deadline = time.monotonic() + timeout
+        try:
+            for handle in handles:  # A process is signaled only after handle rundown.
+                remaining = max(0, int((deadline - time.monotonic()) * 1000))
+                self.kernel.WaitForSingleObject(wintypes.HANDLE(handle), remaining)
+        finally:
+            for handle in handles:
+                self.kernel.CloseHandle(handle)
+
     def close(self):
         if self.handle:
             self.kernel.CloseHandle(self.handle)
@@ -206,6 +232,9 @@ def run_bounded(argv, *, timeout, on_spawn=None, **subprocess_run_kwargs):
             child.kill()  # Also handles failure before Windows job assignment.
             child.wait(timeout=5)
         if job:
+            # 2026-12-16 PYH-006: descendants (Remotion, Chrome) can outlive a
+            # successful direct child and keep inherited log handles open.
+            job.terminate_and_wait(10)
             job.close()
         if child is not None:
             for pipe in (child.stdin, child.stdout, child.stderr):

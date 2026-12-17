@@ -194,3 +194,19 @@ def test_direct_pnpm_executable_is_used_when_available(monkeypatch) -> None:
     )
 
     assert process.resolve_pnpm_argv(["test"]) == [r"C:\tools\pnpm.exe", "test"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows job-object handle inheritance")
+def test_bounded_success_releases_inherited_stdout_before_return(tmp_path):
+    # PYH-006 2026-12-16: pnpm exited 0 but Remotion descendants still held the
+    # inherited render-log handle, so log.unlink() raised WinError 32 and a good
+    # render failed produce (ticket ...-b31f825f5044).
+    grandchild = "import time; time.sleep(30)"
+    parent = (f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {grandchild!r}]); "
+              "print('parent done', flush=True)")
+    log = tmp_path / "render.log"
+    with log.open("w", encoding="utf-8") as stream:
+        result = process.run_bounded([sys.executable, "-c", parent], timeout=20,
+                                     stdout=stream, stderr=subprocess.STDOUT)
+    assert result.returncode == 0
+    log.unlink()  # Must not raise: no descendant may outlive run_bounded.
