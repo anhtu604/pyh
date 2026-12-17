@@ -1839,11 +1839,17 @@ phases:
     title: 'Sơ đồ nhiều cảnh (hiv_exposure_timeline) không mang phần đã hiện ở cảnh trước sang cảnh sau; S46–S48 bắt đầu từ khung trống'
     status: todo
     owner: claude
-    note: '2026-12-17 PYH-006 thấy trên bản dựng thật, đi tiếp bằng cách khai lại phần cũ trong beats. Test FX.35 chỉ chụp ảnh tĩnh từng cảnh nên không bắt được. Cần: trạng thái tích lũy qua các cảnh liền nhau cùng subject (hoặc kiểm trước dựng báo thiếu), và test dựng chuỗi S45→S48.'
+    note: '2026-12-17 PYH-006 thấy trên bản dựng thật, đi tiếp bằng cách khai lại phần cũ trong beats. Test FX.35 chỉ chụp ảnh tĩnh từng cảnh nên không bắt được. Nguyên nhân (PYH-006 tìm): R5ShotScene không truyền scene.beats vào ScaleChain nên nhãn khai trong beat bị bỏ; PYH-006 đã sửa 1 dòng trong checkout chính, chưa commit, sẽ commit sau Trạm 12. Còn: test vitest R5ShotScene truyền beats, test dựng chuỗi S45→S48.'
     updated: '2026-12-17'
   - id: FX.37
     title: 'Kiểm R5 trước dựng đạt (0,9×/1,0×/1,1×) nhưng S48 trượt kiểm dồn đầu cảnh trên bản dựng thật (mốc khung 22, ngưỡng 22,65)'
     status: todo
     owner: claude
     note: '2026-12-17 PYH-006, trượt hai lần. Nghi chốt kiểm sớm không dùng cùng timing giọng đọc (hoặc cùng cách làm tròn khung) với bản dựng; cần tìm nguyên nhân trước, không nới ngưỡng.'
+    updated: '2026-12-17'
+  - id: FX.38
+    title: 'video/src/types.test.ts "round trips actual Python serialization" hỏng: chữ Việt (tier "Tế bào") thành mojibake'
+    status: todo
+    owner: claude
+    note: 'Nguyên nhân: lần gọi Python thứ hai nhận JSON qua stdin, Windows đọc stdin bằng cp1252. Sửa: thêm PYTHONUTF8: "1" vào env ở types.test.ts:269. Hoãn commit vì đổi video/src làm hash renderer đổi giữa lúc PYH-006 đang dựng; gộp với FX.36.'
     updated: '2026-12-17'
