@@ -63,6 +63,31 @@ Cửa sổ dự án chỉ đọc file này (cùng `CLAUDE.md` mục 1 và `promp
   sản phẩm (hình 4/10): 46 shot `kind: story` bị đổi sang ScaleChain rỗng để qua luật StoryShot ≤ 50% → khung trống
   (Lỗi 6). Cửa sổ sửa xưởng làm FX.5. DỪNG ở production_in_progress, không chạy vòng sửa tự động.
 
+- 2026-12-17 (cửa sổ PYH-006): soát lại trạng thái, nhật ký trên thiếu chặng 12-15/16. `storyboard/storyboard.yaml`
+  (12-16 12:36) **đã sạch**: 106 StoryShot đều có ảnh, 31 ScaleChain còn lại đều ở cảnh có `anatomy`, không còn
+  ScaleChain rỗng. Trạm 12 đã chấm 7 vòng, vòng 7 (render `f8e66d12…`) trượt với 9 issue mở PR5-02..PR5-09, PR5-11.
+  Bẫy: 20 file `storyboard/parts/` (S02 S03 S04 S11 S12 S13 S23–S29 S31 S38 S41 S42 S52 S71 S84) còn 40 shot
+  ScaleChain rỗng, `status: invalid`, xen với bản sửa vòng 12-16 13:10 (S02 anatomy, S08/S79 đổi ảnh cho PR5-03).
+  Sau cổng y khoa `storyboard_parts.assemble` không ghép parts nữa, nên các sửa đó chưa vào bản dựng (vòng 7 ghi
+  "video chưa thay đổi"). Việc 1 trong brief (trả 46 shot về StoryShot) đã xong trên storyboard.yaml; không giao agy
+  lại. Phiếu `…-b31f825f5044` (khóa log render, dựng 14:28 ngày 12-16) vẫn `open` → chưa dựng.
+- 2026-12-17 12:47: Sửa xưởng đóng phiếu `…-b31f825f5044` (2f80d33). `run_one_step` dựng xong (`submitted`), không
+  còn WinError 32; video sha `4485bce5…`. Mã 60b0742/62d7369 (sau bản dựng 12-16) đã sửa gộp trang: soi khung đạt
+  PR5-02 (S02), PR5-03 (S79), PR5-04 (S85/S87), PR5-05 (S60), PR5-06 (S36), PR5-08 và tiêu đề/thẻ 9:16. Không cần sửa
+  storyboard. Còn lỗi mã PR5-09 (S89 không vẽ CreditCard ghi công CC BY 4.0) và mascot S90/S91 ở CL01 →
+  `topics/inbox/factory-errors/20261217-1300-PYH-006.md`, đã gửi Sửa xưởng. Chưa chạy Trạm 12 (chờ sửa để khỏi tốn
+  lượt). PR5-07 (S45–S48 lặp sơ đồ nội bào thay vì trục thời gian) còn mở, cần ảnh/sơ đồ mới. `blocked.txt` 12-16 còn cũ.
+- 2026-12-17: Sửa xưởng nhận PR5-09 + mascot CL01, giao agy FX.30 (nhánh `fix/fx30-outro-credit-mascot`). Không dựng,
+  không chạy Trạm 12 cho tới khi Sửa xưởng báo merge và app nạp code; sau đó dựng lại cả 16:9 và CL01.
+- 2026-12-17 13:55: FX.30 merge `423ff79` (credit S89, mascot CL01). `render_is_stale` = True, next_action = produce.
+  Đã gỡ `blocked.txt` cũ (`holds.clear_block`). `run_one_step` vẫn no-op (`outcomes={}`) vì
+  `cache/app-update-pending.json` (13:51, restart_factory) → runner thoát lặng. Đã báo Sửa xưởng, chờ app nạp xong rồi dựng.
+- 2026-12-17 14:31: app nạp 3d67ed22. Ba lượt `run_one_step` no-op: `_execute_produce` trả `(None, …)` (nhường GPU cho xưởng
+  nền đang dựng dự án khác) mà runner không báo. Gọi thẳng `_execute_produce`: dựng xong CL01 14:14 + video 14:21, soi khung
+  đạt (S89 có dòng credit CC BY 4.0, CL01 S90/S91 có mascot, S02/S60/S79/S85 đúng ảnh). Rồi hỏng ở thumbnail: Chrome connect
+  timeout 25 s → phiếu `…-b5e222818596`. Ghi `topics/inbox/factory-errors/20261217-1435-PYH-006.md`, đã báo Sửa xưởng.
+  Chưa chạy Trạm 12.
+
 ## Bước tiếp
 
 1. Chờ cửa sổ sửa xưởng báo FX.5 đã merge và app đã nạp code.
