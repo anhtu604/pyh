@@ -1805,3 +1805,15 @@ phases:
     owner: agy
     note: '2026-12-17 merge 423ff79: R5BrandOutroCard phủ shot CreditCard mà không vẽ ghi công, PresentationPage gán cứng mascotBox null; nay vẽ dòng credit trên màn kết và CreditCard, vẽ mascot khai báo trong vùng an toàn 9:16, không gộp chunk qua khoảng trống thời gian, kiểm credit/mascot khai báo. Khung thật S89 440,2 s và CL01 1,5 s/61 s đạt; Vitest 804/804, tsc sạch. Đổi video/src: mọi dự án dựng lại.'
     updated: '2026-12-17'
+  - id: FX.31
+    title: 'Yêu cầu sửa kịch bản sau cổng không cấp lượt chấm kịch bản như từ chối y khoa: PB-N01 kẹt review_budget.exhausted.script 2/2'
+    status: done
+    owner: agy
+    note: '2026-12-17 merge 3d67ed22: request_change edit_script (không early) cấp 2 lượt chấm như từ chối y khoa; yêu cầu đang treo được cấp bù một lần, bỏ qua nếu bác sĩ đã tự cấp lượt sau thời điểm yêu cầu (PB-N01 không bị cấp trùng). 622 test liên quan đạt, Ruff sạch.'
+    updated: '2026-12-17'
+  - id: FX.32
+    title: 'runner._run_topic thoát lặng khi app chờ cập nhật: RunReport không có dòng blocked/waiting (PYH-006 báo)'
+    status: todo
+    owner: claude
+    note: '2026-12-17: update_pending làm _run_topic return False với outcomes rỗng; cần ghi lý do chờ vào RunReport để cửa sổ dự án thấy.'
+    updated: '2026-12-17'
