@@ -2,7 +2,7 @@
 
 import os
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -46,9 +46,86 @@ def whole_script_requested(project_dir: Path, note: str) -> bool:
     )
 
 
+def grant_script_review_credit(revision: Path, request_path: Path) -> list[dict]:
+    """Grant 2 script critic rounds for a post-gate/revising edit_script request (idempotent)."""
+    from healthvideo.workflows import review_budget
+
+    return review_budget.grant_script_rewrite_rounds(
+        revision,
+        source='doctor-change-request',
+        issue_key=f'change-request:{request_path.name}',
+    )
+
+
+def _parse_timestamp(raw: object) -> datetime | None:
+    if isinstance(raw, datetime):
+        return raw.astimezone(UTC) if raw.tzinfo is not None else raw.replace(tzinfo=UTC)
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.strip())
+    except ValueError:
+        return None
+    return parsed.astimezone(UTC) if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def _has_doctor_script_grant_since(grants: list[dict], request_path: Path, record: dict) -> bool:
+    requested_at = _parse_timestamp(record.get('at'))
+    if requested_at is None:
+        return False
+    own_issue_key = f'change-request:{request_path.name}'
+    own_prefix = f'{own_issue_key}:'
+    for grant in grants:
+        if not isinstance(grant, dict):
+            continue
+        source = str(grant.get('source') or '').strip()
+        if not (source == 'doctor' or source.startswith('doctor')):
+            continue
+        if source == 'doctor-change-request' and (
+            grant.get('issue_key') == own_issue_key
+            or str(grant.get('grant_id') or '').startswith(own_prefix)
+        ):
+            continue
+        granted_at = _parse_timestamp(grant.get('granted_at'))
+        if granted_at is not None and granted_at >= requested_at:
+            return True
+    return False
+
+
+def ensure_pending_script_review_credit(project_dir: Path) -> list[dict]:
+    """Ensure every unapplied non-early edit_script request has its script review credit."""
+    from healthvideo.workflows import review_budget
+
+    if not (project_dir / 'project.yaml').is_file():
+        return []
+    requests = [
+        (request_path, record)
+        for request_path, record in pending(project_dir)
+        if isinstance(record, dict)
+        and record.get('kind') == 'edit_script'
+        and not is_dispatch_request(record)
+    ]
+    if not requests:
+        return []
+    layout = resolve_project_layout(project_dir)
+    if layout.manifest.state in EARLY or not review_budget.enabled(layout.artifact_root):
+        return []
+    existing_grants = review_budget.review_budget_status(layout.artifact_root, 'script')['grants']
+    granted: list[dict] = []
+    for request_path, record in requests:
+        if _has_doctor_script_grant_since(existing_grants, request_path, record):
+            continue
+        granted.extend(grant_script_review_credit(layout.artifact_root, request_path))
+    return granted
+
+
 def request_change(project_dir: Path, kind: Literal['edit_production', 'edit_script'],
                    brief: str, context: dict, *, now: datetime) -> dict:
-    """Record a confirmed request and invalidate approvals without granting any."""
+    """Record a confirmed request and invalidate approvals.
+
+    Không cấp duyệt cổng; cấp lượt chấm kịch bản như từ chối y khoa
+    khi yêu cầu ``edit_script`` không phải ``early``.
+    """
     layout = resolve_project_layout(project_dir)
     project, revision = layout.manifest, layout.artifact_root
     if not brief.strip():
@@ -95,13 +172,16 @@ def request_change(project_dir: Path, kind: Literal['edit_production', 'edit_scr
         (revision / STORYBOARD_PLAN).unlink(missing_ok=True)
     if not early:
         product_review.mark_submitted(revision)
-    write_yaml_atomic(revision / 'reviews/changes' / f'{stamp}-requested.yaml', record)
+    request_path = revision / 'reviews/changes' / f'{stamp}-requested.yaml'
+    write_yaml_atomic(request_path, record)
     if updated is not project:
         write_yaml_atomic(project_dir / 'project.yaml', updated.model_dump(mode='json'))
         if project_dir.parent.name == 'projects':
             from healthvideo.workflows.decision import retire_route_tickets
 
             retire_route_tickets(project_dir.parent.parent, project_dir, updated, changed_at=now)
+    if kind == 'edit_script' and not early:
+        grant_script_review_credit(revision, request_path)
     return record
 
 

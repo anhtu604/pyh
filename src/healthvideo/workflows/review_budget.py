@@ -237,6 +237,30 @@ def grant_extra_round(
         return dict(entry)
 
 
+def grant_script_rewrite_rounds(
+    revision: Path,
+    *,
+    source: str,
+    issue_key: str,
+    rounds: int = 2,
+) -> list[dict]:
+    """Grant script critic rounds (first check + fix round) when enabled, idempotently."""
+    if not enabled(revision):
+        return []
+    granted: list[dict] = []
+    for index in range(1, rounds + 1):
+        entry = grant_extra_round(
+            revision,
+            'script',
+            source=source,
+            issue_key=issue_key,
+            grant_id=f'{issue_key}:{index}',
+        )
+        if entry is not None:
+            granted.append(entry)
+    return granted
+
+
 def consume_review_budget(revision: Path, stage: str, event_id: str) -> int:
     """Reserve one attempt atomically; replay returns its original ordinal."""
     _limit(stage)

@@ -2911,6 +2911,8 @@ def _run_agent_invocation(
             scoped_medical = (step == 'revise_medical' or whole_draft_rework) and (
                 project_dir / 'project.yaml'
             ).is_file()
+            if step == 'revise_medical' and (project_dir / 'project.yaml').is_file():
+                change_request.ensure_pending_script_review_credit(project_dir)
             scoped = scoped_script or scoped_product or scoped_medical or scoped_storyboard or station07_storyboard
             repair_root = resolve_project_layout(project_dir).artifact_root if scoped else project_dir
             if scoped_product:
@@ -4717,6 +4719,7 @@ def _run_topic(
                     clear_obsolete_holds(root, project_dir)
                     product_review.reconcile_doctor_question(root, project_dir)
                     repair_service.reconcile_stale_repair_incident(root, entry.slug)
+                    change_request.ensure_pending_script_review_credit(project_dir)
                 state = deps.read_state(project_dir) if project_dir.exists() else None
                 action = _queue_action(root, entry.slug, report, deps, brief_context, state)
                 if action.kind != "run" or action.step == "repair":
@@ -4784,6 +4787,8 @@ def _run_topic(
                         pending_change = change_request.pending_note(project_dir)
                         request_path = None
                     else:
+                        if state == WorkflowState.NEEDS_MEDICAL_REVISION:
+                            change_request.ensure_pending_script_review_credit(project_dir)
                         pending_edit_script = (req_path, req_data)
                         touches_script = _change_touches_script(project_dir, pending_change)
                         reset_for_doctor_guidance(project_dir, str(req_path), require_script_rewrite=touches_script)

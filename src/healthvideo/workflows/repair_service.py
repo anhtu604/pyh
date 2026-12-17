@@ -7457,9 +7457,14 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
     from healthvideo.workflows.runner import guidance_step_allowed
 
     if stage and review_budget.enabled(layout.artifact_root):
+        if stage == 'script':
+            change_request.ensure_pending_script_review_credit(project)
         budget_status = project_decision.review_status(layout.artifact_root, stage)
-        if (not budget_status['exhausted']
-                and guidance_step_allowed(layout.manifest.state, _REVIEW_STATIONS[stage])):
+        can_guide_review = guidance_step_allowed(layout.manifest.state, _REVIEW_STATIONS[stage])
+        if not budget_status['exhausted'] and (
+            can_guide_review
+            or (stage == 'script' and layout.manifest.state == WorkflowState.NEEDS_MEDICAL_REVISION)
+        ):
             question = doctor_questions.open_question(root, slug)
             if question is not None and (question.get('kind') != 'escalation'
                     or _question_review_station(question) != _REVIEW_STATIONS[stage]):
@@ -7468,17 +7473,18 @@ def _repair_once(root: Path, slug: str, *, invoke, respect_cooldown: bool) -> st
                    and not _is_obsolete_review_budget_ticket(root, ticket, project)
                    for ticket in incidents.open_tickets(root)):
                 return 'awaiting_dev'
-            guidance = logs / 'leader-guidance.yaml'
-            current = read_yaml(guidance) if guidance.is_file() else {}
-            if current.get('revision') == layout.manifest.active_revision:
-                if current.get('step') != _REVIEW_STATIONS[stage]:
-                    return 'waiting_input'
-            else:
-                write_yaml_atomic(guidance, {
-                    'guidance_version': persisted_guidance.VERSION,
-                    'revision': layout.manifest.active_revision, 'step': _REVIEW_STATIONS[stage],
-                    'source': 'review-budget-recovery',
-                })
+            if can_guide_review:
+                guidance = logs / 'leader-guidance.yaml'
+                current = read_yaml(guidance) if guidance.is_file() else {}
+                if current.get('revision') == layout.manifest.active_revision:
+                    if current.get('step') != _REVIEW_STATIONS[stage]:
+                        return 'waiting_input'
+                else:
+                    write_yaml_atomic(guidance, {
+                        'guidance_version': persisted_guidance.VERSION,
+                        'revision': layout.manifest.active_revision, 'step': _REVIEW_STATIONS[stage],
+                        'source': 'review-budget-recovery',
+                    })
             _release(root, slug)
             return 'retry_requested'
     val_outcome = _handle_validation_rejection(

@@ -591,12 +591,13 @@ def next_action(root: Path, slug: str, *, now: datetime | None = None,
                         and incidents.routing_code(failure).startswith("needs_asset.")
                         and not production_retry.agent_records(root, slug)):
                     return _repair_action(root, slug, layout, failure, now)
+                stage = incidents.review_stage(failure, exhausted=True)
                 if (guided is None and not resume and not agent
                         and not production_retry.agent_records(root, slug)
                         and repair.get("revision") == revision
-                        and repair.get("phase") == "needs_attention"):
+                        and repair.get("phase") == "needs_attention"
+                        and not (stage and not review_status(layout.artifact_root, stage)["exhausted"])):
                     return _repair_action(root, slug, layout, failure, now)
-                stage = incidents.review_stage(failure, exhausted=True)
                 if stage and review_status(layout.artifact_root, stage)["exhausted"]:
                     return _repair_action(root, slug, layout, failure, now)
         if (selected == "produce" and not (agent or resume or guided)
@@ -815,6 +816,7 @@ def agent_loop_action(root: Path, slug: str, revision: str, station: str) -> Act
 def prepare_action(root: Path, slug: str, *, at_step_boundary: bool = False, **context) -> Action:
     """Migrate at a worker boundary and materialize an ownerless-stop ticket."""
     from healthvideo.workflows import (
+        change_request,
         conference_run,
         doctor_questions,
         repair_service,
@@ -862,6 +864,7 @@ def prepare_action(root: Path, slug: str, *, at_step_boundary: bool = False, **c
         if at_step_boundary or not repair_service._active(root, slug):
             repair_service.retire_script_dispatch(root, slug)
         if layout and (at_step_boundary or not repair_service._active(root, slug)):
+            change_request.ensure_pending_script_review_credit(project)
             retire_route_tickets(root, project, layout.manifest)
             repair_service.reconcile_delegated_dev_tickets(root, slug=slug)
             if not repair_service.recover_auto_resolution_tickets(root, slug, layout):
