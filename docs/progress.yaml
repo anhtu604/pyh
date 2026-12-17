@@ -236,15 +236,14 @@ phases:
     title: Xưởng chạy A–Z, chỉ quan sát và ghi chỗ phải can thiệp
     status: doing
     owner: xưởng
-    note: '2026-11-16 21:45: PYH-002 chờ bác sĩ duyệt y khoa; PYH-003 bị chặn ở Trạm
-      07 sau vòng 16 (xử lý ở R2.1); PYH-001, PYH-004 tạm dừng ở bước kịch bản.'
+    note: '2026-12-17: chưa có dự án nào đi từ hàng đợi tới packaged mà không phát sinh lỗi xưởng mới. PYH-001…004 đã packaged nhưng cần sửa xưởng giữa đường. Xưởng nền và dev-loop đang tắt; các dự án chạy từng bước trong cửa sổ riêng theo docs/handoff/ke-hoach-khoi-dong-lai-2026-12-17.md. Mục này đạt khi một dự án ở giai đoạn 2 đi A–Z sạch.'
+    updated: '2026-12-17'
   - id: '4.3'
     title: Sửa các chỗ đã ghi
     status: doing
-    owner: codex
-    note: Đã sửa src/healthvideo/agents.py phân loại CLI thoát khác 0 kèm log rỗng
-      0 byte thành transient (failover + thử lại có giới hạn thay vì khóa agent_error);
-      tiếp tục theo dõi lượt chạy thật trong Bước 4.2.
+    owner: claude
+    note: '2026-12-17: thay bằng quy trình cửa sổ "PYH · Sửa xưởng" (docs/handoff/sua-xuong.md): mỗi lỗi một phiếu/hộp thư, sửa gốc kèm test dữ liệu thật. Đạt khi dự án thứ ba sau 4.2 không cần can thiệp.'
+    updated: '2026-12-17'
   - id: '4.4'
     title: Cài thử trên checkout sạch và kiểm lệnh /pyh
     status: done
@@ -1178,9 +1177,9 @@ phases:
     updated: '2026-12-05'
   - id: 3D.6
     title: Làm lại các dự án đang dở theo chuẩn 3D, PYH-001 trước
-    status: doing
+    status: done
     owner: claude
-    note: '[2026-12-09 12h: sau 3D.45, AI chấm lượt 7 (lượt cuối bác sĩ cấp) ĐẠT;
+    note: '[2026-12-17 đóng: PYH-001 rev 004 đã packaged, bác sĩ duyệt video; không còn việc.] [2026-12-09 12h: sau 3D.45, AI chấm lượt 7 (lượt cuối bác sĩ cấp) ĐẠT;
       001 r004 đang chờ bác sĩ duyệt video trong app (PIN), sau đó xưởng đóng gói
       và đăng qua kết nối đã cấp] [2026-12-09 09h: đóng phiếu cũ S05; AI chấm lượt
       6 (lượt bác sĩ cấp) không đạt: 8 lỗi, phần lớn là báo nhầm do tờ ghép khung
@@ -1197,7 +1196,7 @@ phases:
       phải lệnh đăng, không phải duyệt thay đổi y khoa] PYH-001 bản 004 và PYH-004
       đã mở lại cổng y khoa, cảnh 3D đang làm; PYH-006 chạy tiếp hình 2D (danh mục
       chưa có da/tế bào miễn dịch); PYH-002 chờ 3D.7.'
-    updated: '2026-12-09'
+    updated: '2026-12-17'
   - id: 3D.7
     title: Thêm thực quản, động mạch chủ ngực vào danh mục 3D cho PYH-002
     status: done
@@ -1470,13 +1469,13 @@ phases:
   - id: 3D.41
     title: 'PYH-002: rà và chuẩn bị bản sửa ba cảnh 3D S05/S06/S16 (chỉ phần trình
       bày)'
-    status: doing
+    status: done
     owner: claude
-    note: 'Agy đã xong bản đề xuất (ngoài thư mục dự án): S16 trở lại 3D khung cổ–ngực,
+    note: '[2026-12-17 đóng, không áp đề xuất: PYH-002 rev 002 đã packaged với video-approval.yaml của bác sĩ (S16 giữ comparison).] Agy đã xong bản đề xuất (ngoài thư mục dự án): S16 trở lại 3D khung cổ–ngực,
       S06 nhãn chỗ hẹp và động mạch chủ tách rõ; trường y khoa khóa giữ nguyên hash.
       Chờ anh Tú quyết áp vào dự án; nên áp sau khi bản sửa chuyển động 3D (6edff97,
       nhánh PYH-001) vào master.'
-    updated: '2026-12-07'
+    updated: '2026-12-17'
   - id: 3D.42
     title: Kiểm trước cổng rút từ lần rà PYH-001 (hình lặp/lệch lời, credit và nhãn
       nội bộ, biểu đồ sai cách, mạch TOFU/MOFU/BOFU, không tốn lượt chấm cho bản không
@@ -1505,14 +1504,14 @@ phases:
     updated: '2026-12-10'
   - id: 3D.48
     title: Thử xưởng tự chạy A–Z với 002 (hóc xương cá), sửa lỗi lộ ra
-    status: doing
+    status: done
     owner: claude
-    note: 'Bác sĩ 2026-12-10 cho chạy A–Z: bỏ tạm dừng 002, bật xưởng nền, theo dõi;
+    note: '[2026-12-17 đóng: PYH-002 chạy A–Z tới packaged; lỗi lộ ra đã sửa theo các mục 3D/FX.] Bác sĩ 2026-12-10 cho chạy A–Z: bỏ tạm dừng 002, bật xưởng nền, theo dõi;
       lỗi xưởng lộ ra thì giao agy sửa; dừng ở cổng duyệt, không tự duyệt. [09:02]
       Lỗi 1: revise_product chỉ nhận S08–S19 trong khi hợp đồng R5 lúc dựng chặn S01–S43;
       hết lượt nên mở nhầm phiếu code_defect, 002 đứng await_dev. Agy sửa, merge 7b42c24
       (4564 test đạt); đã khởi động lại xưởng, theo dõi tiếp.'
-    updated: '2026-12-10'
+    updated: '2026-12-17'
   - id: 3D.47
     title: Lịch dev-loop chưa từng chạy được (đường dẫn tương đối, lỗi im lặng)
     status: done
@@ -1766,9 +1765,9 @@ phases:
     updated: '2026-12-16'
   - id: FX.24
     title: 'Chấm video: ảnh đối chiếu trước/đúng/sau mỗi động tác ở cảnh cơ chế (review_frames), để bắt nhãn hiện sớm hoặc chỉ chỗ trống'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-17 TẠM DỪNG theo bác sĩ (job agy đã dừng, worktree chưa có thay đổi; xem docs/handoff/tam-dung-2026-12-17.md). Trước đó đã giao agy (Neon xhigh), nhánh fix/fx24-action-frames. Bác sĩ 16/12: làm sau khi FX.21 merge. Phương án 1 trong cache/external/report-explainer-video.md; không đụng video/src, không thêm dependency; nghiệm thu trên ca FX.16 và FX.18b S21–S24'
+    note: '2026-12-17 merge b679cd0: sheet action-cues trước/đúng/sau mỗi cue giải phẫu/R5 và beat (kẹp trong cảnh, bỏ trùng, 8 mốc/cảnh, 240 khung), nhãn Be Vietnam Pro, index kèm hash, đính vào gói chấm video; nghiệm thu trên video thật PB-N01 rev 002 S12–S24 (FX.16, FX.18b S21–S24); vòng 2 sửa nhãn tiếng Việt vỡ chữ.'
     updated: '2026-12-17'
   - id: FX.25
     title: 'Nhãn giải phẫu chỉ vào chỗ trống ở 39 component có cue (HIV S36/S39/S45; gốc chung FX.16, FX.18): nhãn hiện ⇒ hình đích được vẽ, anchor nằm trên hình; test quét toàn registry'
@@ -1788,3 +1787,15 @@ phases:
     owner: agy
     note: 'Merge 2026-12-17: reopen_gate nhận needs_production_revision (tập cục bộ, không đổi state_graph); PIN giữ nguyên; test cả hai state, 750 đạt'
     updated: '2026-12-16'
+  - id: FX.28
+    title: 'Kiểm hình chỉ mở đúng ảnh cần chấm: prompt bắt mở mọi ứng viên (146 ảnh PYH-006) làm agy hết 900 s'
+    status: doing
+    owner: agy
+    note: '2026-12-17 giao agy Neon xhigh, nhánh fix/fx28-visual-review-scope (E:\pyh-fx28): prompt nhận danh sách ảnh cần mở từ cùng hàm Python kiểm; chia lô khi quá 40 ảnh, ngân sách vẫn một vòng.'
+    updated: '2026-12-17'
+  - id: FX.29
+    title: 'Chèn một dòng đầu kịch bản (MythOpener) giữ phạm vi sửa: part đổi mã theo vị trí, clip-plan lệch (PB-N01)'
+    status: doing
+    owner: agy
+    note: '2026-12-17 giao agy Neon xhigh, nhánh fix/fx29-prepend-line (E:\pyh-fx29): thao tác chèn trước dòng đầu, dời part/clip-plan, làm mới hash, khai báo sửa; không hỏi bác sĩ vị trí khi đã rõ.'
+    updated: '2026-12-17'
