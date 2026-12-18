@@ -1839,7 +1839,7 @@ phases:
     title: 'Sơ đồ nhiều cảnh (hiv_exposure_timeline) không mang phần đã hiện ở cảnh trước sang cảnh sau; S46–S48 bắt đầu từ khung trống'
     status: todo
     owner: claude
-    note: '2026-12-17 PYH-006 thấy trên bản dựng thật, đi tiếp bằng cách khai lại phần cũ trong beats. Test FX.35 chỉ chụp ảnh tĩnh từng cảnh nên không bắt được. Nguyên nhân (PYH-006 tìm): R5ShotScene không truyền scene.beats vào ScaleChain nên nhãn khai trong beat bị bỏ; dòng sửa đang nằm chưa commit ở checkout chính; Sửa xưởng commit nó cùng test FX.36 và bản sửa FX.38 khi PYH-006 dựng xong. Còn: test vitest R5ShotScene truyền beats, test dựng chuỗi S45→S48.'
+    note: '2026-12-17 PYH-006 thấy trên bản dựng thật, đi tiếp bằng cách khai lại phần cũ trong beats. Test FX.35 chỉ chụp ảnh tĩnh từng cảnh nên không bắt được. Nguyên nhân (PYH-006 tìm): R5ShotScene không truyền scene.beats vào ScaleChain nên nhãn khai trong beat bị bỏ; dòng sửa đã commit riêng (hash renderer không đổi vì file đã có trong bản dựng PYH-006 22:03). Test chờ PYH-006 qua cổng video, vì hash renderer tính cả file test (FX.39). Còn: test vitest R5ShotScene truyền beats, test dựng chuỗi S45→S48.'
     updated: '2026-12-17'
   - id: FX.37
     title: 'Kiểm R5 trước dựng đạt (0,9×/1,0×/1,1×) nhưng S48 trượt kiểm dồn đầu cảnh trên bản dựng thật (mốc khung 22, ngưỡng 22,65)'
@@ -1853,6 +1853,18 @@ phases:
     owner: claude
     note: 'Nguyên nhân: lần gọi Python thứ hai nhận JSON qua stdin, Windows đọc stdin bằng cp1252. Sửa: thêm PYTHONUTF8: "1" vào env ở types.test.ts:269. Hoãn commit vì đổi video/src làm hash renderer đổi giữa lúc PYH-006 đang dựng; gộp với FX.36.'
     updated: '2026-12-17'
+  - id: FX.39
+    title: 'Hash renderer (render/remotion.py renderer_identity) tính cả file test và __fixtures__ trong video/src, nên thêm test cũng làm mọi bản dựng thành cũ'
+    status: todo
+    owner: claude
+    note: '2026-12-18: chặn việc thêm test FX.36 và sửa FX.38 khi PYH-006 đang chờ cổng video. Cần loại *.test.ts(x) và __fixtures__ khỏi hash; đổi này tự làm hash đổi một lần cho mọi dự án, nên chỉ merge khi không dự án nào ở giữa dựng xong và duyệt video.'
+    updated: '2026-12-18'
+  - id: FX.40
+    title: 'SkinBarrierCrossSection reset trạng thái kim khi sang shot mới trong cùng cảnh (PYH-006 PR9-01 S20, không chặn)'
+    status: todo
+    owner: claude
+    note: '2026-12-18 Trạm 12 vòng 9. Cùng loại lỗi giữ trạng thái qua ranh giới như FX.36, lần này giữa các shot. Tìm nguyên nhân chung trước khi sửa.'
+    updated: '2026-12-18'
   - id: FX.39
     title: 'Luật đạo diễn từ explainer-video (MIT): mở đầu bằng hình, hậu quả vật lý mỗi cảnh, ngân sách chữ, nhịp lộ hình + âm; cảnh báo tự động'
     status: done
