@@ -622,6 +622,7 @@ const renderScaleChain: R5ShotRenderer = ({
       activeTierId={resolveScaleChainActiveTierId(shot, tiers, frame)}
       anatomy={scene.anatomy ?? null}
       diagramId={presentation.diagramId}
+      beats={scene.beats ?? null}
       frame={frame}
     />
   );
