@@ -75,6 +75,25 @@ def select(
     typer.echo(changed.state.value)
 
 
+def _echo_director_lint(project_dir: Path, revision: str) -> None:
+    director_path = (
+        project_dir / "revisions" / revision / "reviews/director-lint.json"
+    )
+    if not director_path.is_file():
+        return
+    try:
+        director_data = json.loads(director_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    issues = director_data.get("issues", []) if isinstance(director_data, dict) else []
+    for item in issues:
+        if isinstance(item, dict) and item.get("severity") == "warn":
+            typer.echo(
+                f"warn [{item.get('scene_id')}] ({item.get('rule')}): "
+                f"{item.get('message')}"
+            )
+
+
 @app.command("draft")
 def draft(
     project_dir: Annotated[Path, typer.Argument(help="Thư mục project")],
@@ -100,6 +119,7 @@ def draft(
                     f"warn [{item.get('line_id')}] ({item.get('rule')}): "
                     f"{item.get('excerpt')}"
                 )
+    _echo_director_lint(project_dir, changed.active_revision)
     typer.echo(changed.state.value)
 
 
@@ -154,6 +174,7 @@ def storyboard(
     except (OSError, TypeError, ValueError) as error:
         typer.echo(str(error))
         raise typer.Exit(code=1) from error
+    _echo_director_lint(project_dir, changed.active_revision)
     typer.echo(changed.state.value)
 
 

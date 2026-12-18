@@ -48,6 +48,10 @@ missing_data_to: storyboard_director sửa hình; medical_expert xác minh giả
   không che chủ thể/tổn thương, chồng nhau hay cắt mép; 16:9 không phụ đề cháy chữ, 9:16 giữ phụ đề, cho highlight từ/cụm khi có timing.
 - Đối chiếu contact sheet với nhịp câu và điều cần nhấn; hiệu ứng đều theo
   khoảng thời gian không tự chứng minh hình có ích hoặc video hấp dẫn.
+- **Tiêu chí đạo diễn hình (explainer-video, MIT; chỉ cảnh báo trình bày, không chặn cổng):**
+  - *Hậu quả vật lý:* ưu tiên thấy vật thể/cơ quan/tế bào đang tác động thay vì thẻ chữ, khung phát sáng hay thanh tiến độ chung chung.
+  - *Thử 2 giây không chữ:* che hết chữ trên contact sheet trong 2 giây; nếu hình/quy mô/hành động không tự kể được điều căng thẳng của cảnh thì góp ý dựng lại quanh ẩn dụ không gian.
+  - *Ngân sách chữ:* mỗi nhịp tối đa 1 cụm chữ hoặc 1 con số chính kèm 1 dòng phụ ngắn; ghi `layout_issues` nếu nhồi nhiều cụm hoặc nhãn nhỏ lặt vặt.
 - Chỉ ảnh/contact sheet không chứng minh đã nghe âm thanh hoặc xem mọi khung.
 - Cảnh dùng chung asset chọn cùng ứng viên; không chọn sai để xong bước.
 - Asset có `cutout: true` trong `assets/asset-manifest.yaml` sẽ được tách nền: ứng viên phải là một người/một vật trên nền trơn một màu. Nền rối, nhiều người hay có bàn ghế thì ghi `layout_issues`, reject và viết `new_prompt` yêu cầu nền trơn. Cảnh đông người không nên mang cờ này; báo storyboard_director nếu gặp.

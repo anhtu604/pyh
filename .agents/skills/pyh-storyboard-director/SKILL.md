@@ -49,6 +49,24 @@ missing_data_to: medical_expert xác minh cấu trúc; shorts_producer chốt ra
 - shorts_producer sở hữu cut range/hook/payoff/caveat trước khóa; chỉ hiện thực range đó vào clip-plan và layout 9:16. Thiếu range trả shorts_producer; sau khóa muốn đổi đi luồng mở lại, không tự sửa.
 - Không giải được không gian sau một lượt thì gửi một brief hữu hạn cho coordinator; tuyến tăng cường orchestrator-neon chưa có ID xác thực nên không tự gọi/cấu hình hay lặp suy luận vô hạn.
 
+## Luật đạo diễn (explainer-video, MIT)
+Theo doorlessai/explainer-video (MIT), chỉ lấy luật; giữ nguyên quy tắc đã chốt của bác sĩ (hình lộ theo lời đọc rồi đứng yên, không lặp GIF/trôi/camera vô cớ; giải phẫu dùng hình thật có phép; 16:9 không phụ đề cháy chữ; lỗi trình bày chỉ cảnh báo, không chặn).
+1. **Câu hậu quả vật lý.** Trước khi dựng cảnh, viết theo mẫu "người xem thấy [vật/cấu trúc] làm [hành động] ở [nơi], lộ ra [ý]" (vd: "người xem thấy hạt than bám vào thành ruột, giữ lại phân tử thuốc, lộ ra vì sao than chỉ có tác dụng trong lòng ruột"). Ưu tiên vật/cơ quan/tế bào đang làm việc thay cho thẻ, khung phát sáng hay thanh tiến độ; với cảnh mechanism, đưa câu này vào `visual_takeaway` (không chép lời/chữ màn hình như mục trên).
+2. **Thử 2 giây không chữ.** Che hết chữ trong 2 giây: nếu hình, quy mô và hành động không tự kể được điều căng thẳng của cảnh thì dựng lại quanh một ẩn dụ không gian (phù hợp chuẩn giảm màn hình chữ D1 ở trên).
+3. **Ngân sách chữ.** Mỗi nhịp chỉ một cụm chữ hoặc một con số chính, cộng tối đa một dòng phụ ngắn (không nhồi >2 cụm vào `on_screen_text`); không có nhãn nhỏ lặt vặt — tuân theo giới hạn chữ/nhãn D1 ở trên.
+4. **Mở đầu bằng hình (0–3,5 s).** Không mở bằng thẻ tiêu đề lặp `title` hay lời chào ("xin chào", "chào các bạn", ...); đi đôi với dòng "Hook động" ở trên và dạng mở đầu của `pyh-writer`, chọn một dạng:
+   - *Gạch câu đồn sai:* hiện câu mọi người vẫn tin, gạch chữ sai, đóng dấu sự thật lên trên (hợp series PB, tương thích `MythOpener` ở trên).
+   - *Sốc quy mô:* đặt vật quen thuộc nhỏ cạnh thứ lớn gấp nhiều lần (chỉ khi có số trong claim).
+   - *Hai đường tách nhau:* hai nhóm cùng xuất phát rồi rẽ hẳn, khoảng cách có nhãn (chỉ dùng số từ ledger).
+   - *Zoom vào điểm nghẽn:* từ toàn thân zoom ~3 lần vào đúng chỗ hẹp quyết định (vd: ống mật, van tim).
+5. **Trình tự lộ hình trong một nhịp.** Khung vào 0–0,3 s → cấu trúc chính 0,3–1,6 s (ease-out) → điểm nhấn 1,6–2,4 s kèm 1 `sfx` phù hợp → giữ yên 0,8–1,2 s rồi mới chuyển. Hiện theo đúng thứ tự lời đọc, không bày mọi thứ ngay từ khung đầu.
+6. **Bản đồ âm theo hành động hình.** Chỉ dùng ID có trong `assets/sfx/catalog.yaml` (`audio/sfx.py`), giữ giới hạn tối đa 2 âm/cảnh:
+   - Thẻ hay trang vào: `whoosh-soft`.
+   - Một con số bật lên: `pop-soft` hoặc `chime-soft`.
+   - Kết luận hay dấu đóng (takeaway): `chime-warm` hoặc `tap-soft`.
+   - Trước khi lộ đáp án: `swell-low`.
+7. **Đổi tiêu điểm thị giác.** Mỗi 3,5–5 s đổi tiêu điểm hoặc khung hình một lần (bước mới, zoom, hay vật mới hiện ra), trừ các khoảng giữ yên có chủ đích sau điểm nhấn; phối hợp nhịp bước D2 ở trên.
+
 ## Giải phẫu 3D
 - Chọn `visual: anatomy_3d` khi lời đọc mô tả vị trí, cấu trúc hoặc đường đi thật của cơ quan, mô, mạch hay cơ. Dùng cảnh 2D cho số liệu, lời khuyên, so sánh và kể chuyện. Ước lượng tổng thời lượng **cả cảnh** 3D trong video chính, tối đa 35%. Đây là mức trần. Video có thể dùng 0% 3D.
 - Chọn `organ_zoom` cho toàn thân → cơ quan → mô học, `organ_cutaway` cho mặt cắt cơ quan đặc, `vessel_flow` cho hạt trong lòng mạch, `muscle_zoom` cho cơ → bó sợi → hạt axit amin. Mỗi cảnh có một `template`.

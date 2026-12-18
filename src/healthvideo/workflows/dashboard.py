@@ -2384,6 +2384,7 @@ def review_bundle(
                 'outline': _safe_yaml(rev / 'script/outline.yaml'),
                 'voice_prep': voice_prep,
                 'style_lint': _safe_json(rev / 'reviews/style-lint.json'),
+                'director_lint': _safe_json(rev / 'reviews/director-lint.json'),
                 'script_review': review_view(rev),
                 'script_review_rounds': _safe_yaml_any(rev / 'reviews/script-review-log.yaml'),
             }
@@ -2615,6 +2616,7 @@ def review_bundle(
         'clip_plan': _safe_yaml(rev / 'script/clip-plan.yaml') or _safe_yaml(rev / 'storyboard/clip-plan.yaml'),
         'voice_prep': voice_prep,
         'style_lint': _safe_json(rev / 'reviews/style-lint.json'),
+        'director_lint': _safe_json(rev / 'reviews/director-lint.json'),
         'script_review_rounds': _safe_yaml_any(rev / 'reviews/script-review-log.yaml'),
         'product_review_rounds': _safe_yaml_any(rev / 'reviews/product-review-log.yaml'),
         'visual_review': _safe_yaml(rev / 'reviews/visual-review.yaml'),

@@ -42,6 +42,13 @@ Use linear motion only for continuous drift or steady rotation.
 - Use PYH brand font `Be Vietnam Pro` and palette tokens from `profiles/brand.vi.yaml` (`off_white #F7F4EC`, `navy #12304A`, `teal #18A6A6`, `yellow #F4B942`, `night #0A1C2E`; max 3 accent colors, no alarm red).
 - Ensure labels remain readable on mobile/720p (≤ 6 labels per anatomy diagram, no overlap or edge clipping).
 
+## 7. Trình tự lộ hình & Bản đồ âm (explainer-video, MIT)
+
+- **Trình tự lộ hình (1 nhịp):** khung vào `0–0,3 s` → cấu trúc chính `0,3–1,6 s` (`easeOut`) → điểm nhấn `1,6–2,4 s` kèm 1 `sfx` → giữ yên `0,8–1,2 s` rồi mới chuyển; hiện theo đúng thứ tự lời đọc rồi đứng yên, không bày hết ngay từ khung đầu.
+- **Bản đồ âm (`audio/sfx.py`, tối đa 2 âm/cảnh, chỉ dùng ID trong `assets/sfx/catalog.yaml`):**
+  - Thẻ hay trang vào: `whoosh-soft` · Một con số bật lên: `pop-soft` hoặc `chime-soft`.
+  - Kết luận hay dấu đóng: `chime-warm` hoặc `tap-soft` · Trước khi lộ đáp án: `swell-low`.
+
 ## Anti-patterns
 
 - Everything fading in at once or with identical timing.

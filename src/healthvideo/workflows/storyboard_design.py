@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import shutil
 from collections.abc import Iterable, Mapping, Sequence
@@ -24,6 +25,7 @@ from healthvideo.anatomy3d.catalog import (
 )
 from healthvideo.domain.asset_manifest import AssetManifest
 from healthvideo.domain.clip_plan import ClipPlan
+from healthvideo.domain.director_lint import lint_storyboard_direction
 from healthvideo.domain.hook_outro import CHANNEL_OUTRO_TEXT, OUTRO_TEXT
 from healthvideo.domain.outline import Outline, validate_outline
 from healthvideo.domain.project_v2 import ProjectManifestV2, WorkflowState
@@ -57,6 +59,7 @@ from healthvideo.workflows.create_project_v2 import project_distribution
 from healthvideo.workflows.draft import _project, _validate, validate_estimated_layout
 from healthvideo.workflows.factory_standards import style_a_active
 
+_LOG = logging.getLogger(__name__)
 _PINNED_OUTRO_TEXTS = frozenset({CHANNEL_OUTRO_TEXT, OUTRO_TEXT})
 STORYBOARD_CONTRACT_VERSION = 1
 _STORYBOARD_INPUT_FILES = (
@@ -663,6 +666,24 @@ def _submit_storyboard_design(
             )
             + "\n",
         )
+        try:
+            director_issues = lint_storyboard_direction(storyboard)
+            write_text_atomic(
+                staging / "reviews/director-lint.json",
+                json.dumps(
+                    {"issues": [issue.to_dict() for issue in director_issues]},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                + "\n",
+            )
+        except Exception:  # noqa: BLE001
+            _LOG.warning(
+                "director lint failed for %s/%s; continuing submission",
+                project_dir.name,
+                project.active_revision,
+                exc_info=True,
+            )
         changed = project
         if project.state is WorkflowState.EVIDENCE_READY:
             context = TransitionContext(

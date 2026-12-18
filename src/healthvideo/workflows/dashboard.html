@@ -5462,9 +5462,12 @@ function tabScript(b,dm,opts={}){
   if(rounds.length>1){
     h+=`<div class="sec-card"><details><summary>Lịch sử các vòng chấm kịch bản (${rounds.length} vòng)</summary><ul style="margin:8px 0 0 18px">${rounds.map((r,idx)=>`<li>Vòng ${esc(r.round??idx+1)} · ${r.passed?'Đạt':'Chưa đạt'}${r.summary?' — '+esc(r.summary):''}</li>`).join('')}</ul></details></div>`;
   }
-  const lintIssues=b.style_lint?.issues||[];
+  const styleIssues=b.style_lint?.issues||[];
+  const directorIssues=b.director_lint?.issues||[];
+  const lintIssues=[...styleIssues,...directorIssues];
   if(lintIssues.length){
-    h+=`<div class="warnbox"><b>Style lint (${lintIssues.length} lưu ý)</b><ul style="margin:6px 0 0 18px">${lintIssues.slice(0,25).map(i=>`<li>${esc(i.line?`${i.line}: `:'')}${esc(i.message||i.problem||i.rule||JSON.stringify(i))}</li>`).join('')}</ul></div>`;
+    const lintTitle=styleIssues.length&&directorIssues.length?`Style &amp; đạo diễn lint (${lintIssues.length} lưu ý)`:(directorIssues.length?`Đạo diễn lint (${directorIssues.length} lưu ý)`:`Style lint (${styleIssues.length} lưu ý)`);
+    h+=`<div class="warnbox"><b>${lintTitle}</b><ul style="margin:6px 0 0 18px">${lintIssues.slice(0,25).map(i=>{const loc=i.scene_id||i.line||i.line_id||'';const rule=i.rule&&i.scene_id?`(${i.rule}) `:'';return `<li>${esc(loc?`${loc}: `:'')}${esc(rule)}${esc(i.message||i.problem||i.excerpt||i.rule||JSON.stringify(i))}</li>`;}).join('')}</ul></div>`;
   }
   const outl=b.outline||{};
   const chs=Array.isArray(outl.chapters)?outl.chapters:[];
