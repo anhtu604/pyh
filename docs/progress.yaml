@@ -1855,7 +1855,7 @@ phases:
     updated: '2026-12-17'
   - id: FX.39
     title: 'Luật đạo diễn từ explainer-video (MIT): mở đầu bằng hình, hậu quả vật lý mỗi cảnh, ngân sách chữ, nhịp lộ hình + âm; cảnh báo tự động'
-    status: doing
+    status: done
     owner: agy
-    note: '2026-12-18 bác sĩ chọn lấy luật vào skill + kiểm, không cài engine, giữ Remotion và lộ hình rồi đứng yên. agy kiểm phần đã có (D1/D2, style lint) rồi chỉ thêm cảnh báo còn thiếu.'
+    note: 'Vào master 0def0323. Luật 1–7 vào skill storyboard-director/motion-design/art-director; director-lint.json chỉ cảnh báo (title_card_opening, type_budget, punch_without_sfx, long_static), ngoài hash cổng. Trên 738 cảnh thật: 0 / 11 / 118 / 7 cảnh báo; bỏ takeaway_not_physical vì báo 71% cảnh mechanism. 294 pytest, ruff sạch.'
     updated: '2026-12-18'
