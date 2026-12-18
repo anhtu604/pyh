@@ -1853,3 +1853,9 @@ phases:
     owner: claude
     note: 'Nguyên nhân: lần gọi Python thứ hai nhận JSON qua stdin, Windows đọc stdin bằng cp1252. Sửa: thêm PYTHONUTF8: "1" vào env ở types.test.ts:269. Hoãn commit vì đổi video/src làm hash renderer đổi giữa lúc PYH-006 đang dựng; gộp với FX.36.'
     updated: '2026-12-17'
+  - id: FX.39
+    title: 'Luật đạo diễn từ explainer-video (MIT): mở đầu bằng hình, hậu quả vật lý mỗi cảnh, ngân sách chữ, nhịp lộ hình + âm; cảnh báo tự động'
+    status: doing
+    owner: agy
+    note: '2026-12-18 bác sĩ chọn lấy luật vào skill + kiểm, không cài engine, giữ Remotion và lộ hình rồi đứng yên. agy kiểm phần đã có (D1/D2, style lint) rồi chỉ thêm cảnh báo còn thiếu.'
+    updated: '2026-12-18'
